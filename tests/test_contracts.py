@@ -41,6 +41,21 @@ CHECKSUMS = {
     "rpc/zeus_budget_sank.args.schema.json": "d00e08abccb363a1b94f24402b93da468fbde43505d8ed94b280ef07bf164c57",
     "rpc/zeus_projekt_lagg_till.args.schema.json": "2acb31d26b8c9fb987299a2d383fa4c7814798e93782d1830751ab8fb2f19fbe",
     "rpc/zeus_projekt_lagg_till.response.schema.json": "aca8e7269625ec93ea82ccd91169ccf3aaa8cbe8525494fabfc11ebe849bb0cc",
+    "rpc/zeus_projekt_puls.response.schema.json": "f231f5adc05afe491147579116aa1fac875b88093ee3d5b999b57745284ab6c2",
+    "rpc/zeus_projekt_tidslinje.args.schema.json": "a13e0d5e552e306a20c6b04241ea473fe421e5fea669321c947e2e6d080f44c6",
+    "rpc/zeus_projekt_tidslinje.response.schema.json": "07012f56d376394f3c65839c8afe56e522efbd6330029183713574d26643e424",
+    "rpc/zeus_riktning_korrigera.args.schema.json": "f5a51fc8f50b9db33237688b78c7c261e318c469b8aedc470d012cbbdbb39683",
+    "rpc/zeus_riktning_korrigera.response.schema.json": "4208a02a9c2c3c5678bcecaf47d1c31abf2c62509528fcf50c6e552036b85a44",
+    "rpc/zeus_beslut_overstyr.args.schema.json": "6c886b8666cdf156601ec9cb2965085e520a3b251c1b4fc67f9aed5ab89ac0df",
+    "rpc/zeus_beslut_overstyr.response.schema.json": "abcd4d2b14c167815cb8db9fff8d41e3423a5903b29678fc2e689626e89dba2c",
+    "rpc/zeus_projekt_pausa_checkpoint.args.schema.json": "806cf1620e46da484f45c6225102031efcb34b0ac97a7ae51dcfaebd72146378",
+    "rpc/zeus_projekt_pausa_checkpoint.response.schema.json": "09e314c6b42a4b297083be2f4822bc2c6e374e2ee9a16ba1c0e7d88a40d45876",
+    "rpc/zeus_projekt_ateruppta.args.schema.json": "f4b87a638b853526e9971ece76494abc584284a52bc672e80fab23b851653310",
+    "rpc/zeus_projekt_ateruppta.response.schema.json": "c65f26a902ef9f355564ac06cc3545cc02db733ab10810741541eb978b998b02",
+    "rpc/zeus_aterstall_forhandsvisa.args.schema.json": "35a2bd15aeb69ff928213d72014d8573708e3d501cc04ddcb03eb0685f7efe40",
+    "rpc/zeus_aterstall_forhandsvisa.response.schema.json": "7e518e2d78813697cddcdf4206a56bb6b4ab4108d5bf55a51172b275dc4e8958",
+    "rpc/zeus_aterstall.args.schema.json": "4a5933fed97f774351318f587db4ba6bddb70bd12d91a3f4619fcaab3b63456e",
+    "rpc/zeus_aterstall.response.schema.json": "64e00fccd53d0ae7fc9915a2365dd66905d67c66dab538c3be452c5772fe3128",
     "rpc/zeus_projekt_sammanslagning_avvisa.args.schema.json": "89e157dcf35e5abf7f92d8cd607c8d7a5268a071d7c74bdb79b14e79dcb376e9",
     "rpc/zeus_projekt_sammanslagning_avvisa.response.schema.json": "60c1cb72afa03102928bcd518aa84f1eff021e0f96597d6bed9fbd8ff223bfdb",
     "rpc/zeus_projekt_sammanslagning_begar.args.schema.json": "0230dd0a76dfbaf1d816aaef7c9f7763b35c0c58285cd706271b66de0d7e3a81",
@@ -65,7 +80,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "93bf22a28711dbe52c7b41ac1ebdc0fed10e683e9391bf8d1c4811d391a36941",
+    "installningar.json": "5ae2aaaa36e05fbf1cfb8475b46dc93e78e406af3af2be0c80915a13c6f61138",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -204,7 +219,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "772190108eadac3986466121a27551098ec09fedcd871306d8dc1674a4ee0a94",
+    "sites-access.json": "08f5a0091e6d8d580ac91e23ba52aa5a282726c970ede6edb7e066e65ef86afe",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
@@ -775,7 +790,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

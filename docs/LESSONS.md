@@ -681,3 +681,16 @@ kvarlämnad som "öppna punkter".
 - `@contract("…")` bäddar in hela kontraktet, även `description`. En beskrivning som nämner serverrollen fäller sidans test "ingen hemlig nyckel i sidan". Bädda då in delarna med `#type`, `#required` och `#properties`, och ändra inte kontraktet.
 
 
+
+- **v3: två agenter i samma vy (2026-11-02).** När en annan gren äger en v3-fil (t.ex. 41-beslut.js) byggs tillägget i en egen fil som lindar in den ägda funktionen (`beslutKort` i 41b-styrelse.js) i stället för att ändra filen; testet kräver resultatet så att en namnändring syns direkt vid sammanslagningen. RPC:er som svarar `void` (zeus_budget_besluta/sank) räknas klara först när raden läses om och har det beslutade läget.
+
+
+### 2026-11-03 — Parallellitet kräver databasgrindar och orderunika artefakter
+- En unik GitHub Actions-concurrency-grupp räcker inte: `zeus_moln_hinder`, aktiv-körningsindex och orderkön måste ändras tillsammans, annars är systemet fortfarande seriellt eller får race.
+- Parallella order får bara väljas när explicita beroenden är godkända och sökvägar inte överlappar. Saknat `beror_pa` betyder sekventiellt för bakåtkompatibilitet.
+- Gemensamma skrivbara artefakter skapar mergekonflikter. Använd en journal per order.
+- Ägarens uppgiftsspecifika rollbeslut gäller framför äldre stående rolltext: Codex bygger migration 212; Claude får endast granska exakt sluthead.
+
+### 2026-11-04 — Ett driftkvitto omfattar också status och genererad karta
+
+Flytta migrationen till `i_drift`, skriv om dess `driftordning`, uppdatera `KARTA.migration`/`datum` och bygg om sidan i samma kvitto. Ange loggtid i UTC och skilj historiska driftprov från ännu oprövat skarpt utfall. Bevara senare main-ändringar när en äldre kvittogren kompletteras.

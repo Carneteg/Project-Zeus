@@ -17,7 +17,11 @@ if str(ROOT) not in sys.path:
 from cloud import projektpr as pp  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
-from cloud.test_projektbygge import FakeVaxel, order, tool, text as meddelande_text, journal as journal_anrop  # noqa: E402
+from cloud.test_projektbygge import FakeVaxel, order, tool, text as meddelande_text, journal as _journal_anrop  # noqa: E402
+
+
+def journal_anrop(i, del_nr=1):
+    return _journal_anrop(i, del_nr, sokvag=pb.journal_path(order()))
 
 URL = 'https://github.com/zeus-projekt/polymorphic.git'
 
@@ -128,10 +132,14 @@ class Flodet(unittest.TestCase):
                                        [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh)
         self.assertTrue(res['ok'])
         self.assertEqual(res['pr'], 7)
-        # Grenen finns i projektrepot med Zeus ORDER.md och byggarens fil, inget annat.
+        # Grenen har orderunik orderfil, orderunik journal och byggarens fil.
         files = subprocess.run(['git', '--git-dir', str(self.bare), 'show', '--name-only', '--format=',
                                 'refs/heads/zeus/p-polymorphic-123'], capture_output=True, text=True).stdout.split()
-        self.assertEqual(sorted(files), ['ORDER.md', 'docs/zeus/BYGGJOURNAL.md', 'index.html'])
+        self.assertEqual(sorted(files), [
+            'docs/zeus/builds/11111111-bbbb-4333-8444-555555555555.md',
+            'docs/zeus/orders/11111111-bbbb-4333-8444-555555555555.md',
+            'index.html',
+        ])
         main = subprocess.run(['git', '--git-dir', str(self.bare), 'rev-parse', 'main'], capture_output=True, text=True).stdout
         self.assertNotEqual(main.strip(), res['head'])  # aldrig en push till main; merge sker via PR:en
         # Läsnyckeln först, sedan publiceringens; inget administration.
@@ -153,6 +161,41 @@ class Flodet(unittest.TestCase):
         self.assertEqual(granskare.anrop, [])
         self.assertIn('CI är röd', db.rpcs[-1][1]['p_motivering'])
         self.assertNotIn('PUT', [m for m, _, _ in gh.anrop])
+
+    def test_forsoket_far_pr_head_och_prov_209(self):
+        # 209: tidslinjen visar PR, exakt head och projektets prov för varje försök.
+        for ci, grona, roda, resultat in (('success', 1, 0, 'godkand'), ('failure', 0, 1, 'underkand')):
+            with self.subTest(ci=ci):
+                self.tearDown()
+                self.setUp()
+                o = order()
+                byggare = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='x')],
+                                     [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]])
+                granskare = FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                         'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+                fabrik = {'koda-liten': byggare, 'granska': granskare}
+                res = pp.run_order(o, db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, pv: fabrik[k],
+                                   workroot=self.work / 'r', run_id=3, request=FakeGitHub(ci=ci),
+                                   sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git, sleep=lambda s: None)
+                u = fbm.forsok_utfall(o, resultat=resultat, sekunder=60, version='abc zeus_projektbygge_v1')
+                self.assertEqual(u['pr_nummer'], 7)
+                self.assertRegex(u['head_sha'], r'^[0-9a-f]{40}$')
+                self.assertEqual(u['head_sha'], res['head'])
+                self.assertEqual(u['tester'], {'grona': grona, 'roda': roda, 'lage': 'gron' if roda == 0 else 'rod',
+                                               'ci_url': f"https://github.com/zeus-projekt/polymorphic/commit/{res['head']}/checks"})
+                json.dumps(u)  # skickas som jsonb
+
+    def test_forsok_bar_mjuk_varning_216(self):
+        o = order()
+        o['_forsok'] = {'mjuk_varning': {'typ': 'kostnad', 'varv': 9, 'varde': 4.1, 'tak': 5.0}}
+        u = fbm.forsok_utfall(o, resultat='stoppad', fel='Stoppad vid kostnadstak', sekunder=5)
+        self.assertEqual(u['mjuk_varning'], {'typ': 'kostnad', 'varv': 9, 'varde': 4.1, 'tak': 5.0})
+        self.assertNotIn('mjuk_varning', fbm.forsok_utfall(order(), resultat='fel', fel='x', sekunder=5))
+
+    def test_forsok_utan_pr_saknar_pr_falten_209(self):
+        u = fbm.forsok_utfall(order(), resultat='fel', fel='Bygget stoppades: x', sekunder=5)
+        for nyckel in ('pr_nummer', 'head_sha', 'tester'):
+            self.assertNotIn(nyckel, u)
 
     def test_bara_projektets_egen_ci_avgor(self):
         # Polymorphic del 1 (2026-11-01): projektets test var grönt men Vercel nekade commits från
@@ -533,6 +576,11 @@ class Styrskydd(Flodet):
         u = pb.bygg(order(), FakeVaxel(list(lasa), kostnad=0.01), ws, tak={'sek': 5, 'min': 10, 'steg': 40},
                     now=lambda: next(klocka))
         self.assertEqual(u['orsak'], 'Stoppad vid tidstak (10 min)')
+        # 207: ägarens godkända tid gäller även över de gamla 15 minuterna.
+        klocka = iter([0, 10, 20 * 60, 30 * 60 + 1, 30 * 60 + 2])
+        u = pb.bygg(order(), FakeVaxel(list(lasa), kostnad=0.01), ws, tak={'sek': 5, 'min': 30, 'steg': 40},
+                    now=lambda: next(klocka))
+        self.assertEqual(u['orsak'], 'Stoppad vid tidstak (30 min)')
         # Taket kan aldrig höja orderns budget eller tidsgräns.
         u = pb.bygg(order(budget_sek=1), FakeVaxel(list(lasa), kostnad=0.5), ws, tak={'sek': 99, 'min': 999, 'steg': 999})
         self.assertTrue(u['orsak'].startswith('Stoppad vid kostnadstak'), u['orsak'])
@@ -645,8 +693,8 @@ class Workflowet(unittest.TestCase):
     def test_grindar_i_flodet(self):
         src = (ROOT / '.github' / 'workflows' / 'zeus-project-build.yml').read_text()
         self.assertIn("github.ref == 'refs/heads/main' && github.run_attempt == 1", src)
-        self.assertIn('group: zeus-cloud-executor', src)  # en exekverare åt gången, som molnkörningen
-        self.assertIn('timeout-minutes: 30', src)
+        self.assertIn('group: zeus-build-${{ inputs.korning_id }}', src)  # en exekverare åt gången, som molnkörningen
+        self.assertIn('timeout-minutes: 240', src)  # 207: högsta godkända tid 200 min plus CI och granskning
         self.assertIn('persist-credentials: false', src)
         for line in src.splitlines():
             if 'uses:' in line:

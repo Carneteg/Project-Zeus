@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_aterstall.response.v1.json",
+  "title": "RPC zeus_aterstall(): svar",
+  "description": "Kvittot för typen.",
+  "type": "object",
+  "required": [
+    "overstyrning_id",
+    "typ",
+    "status"
+  ],
+  "properties": {
+    "overstyrning_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "typ": {
+      "enum": [
+        "kod",
+        "plan",
+        "autonomi"
+      ]
+    },
+    "status": {
+      "enum": [
+        "begard",
+        "forslag",
+        "klar"
+      ]
+    },
+    "aterstallning_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "gren": {
+      "type": "string",
+      "pattern": "^zeus/aterstall-[0-9]+$"
+    },
+    "mal_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "plan_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "version": {
+      "type": "integer"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "fran_plan_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "fran_version": {
+      "type": "integer"
+    },
+    "agarbeslut": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "sjalvandring": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "angrad": {
+      "type": "object"
+    },
+    "niva_nu": {
+      "enum": [
+        "A",
+        "B",
+        "C"
+      ]
+    }
+  }
+}

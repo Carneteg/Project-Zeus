@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_tidslinje.response.v1.json",
+  "title": "RPC zeus_projekt_tidslinje(p_projekt): underlag, beslut, modell, kostnad, effekt och nästa steg per steg (209)",
+  "description": "En rad per steg i tidsordning (högst de 1 000 senaste): planversion (zeus_byggplaner), byggorder (zeus_byggorder), forsok (zeus_forsok med förbedömningen ur zeus_byggorder_forbedomning), agarbeslut (zeus_agarbeslut) och, från 210, overstyrning (zeus_overstyrningar: ägarens riktning, överstyrning, paus och återställning; beslut har fran, till och orsak, resultat.kvitto är kvittot). Varje rad har åtta objekt: observation (underlaget), bedomning (förbedömning, motivering eller rekommendation), alternativ, beslut (vem och vad), atgard (roll, modell, version och sha, PR), resultat (utfall, tester, kostnad_sek, minuter, avvikelse mot prognos; för byggordern också händelser ur zeus_handelselogg), nasta_steg (regel enligt styrningen och faktiskt nästa steg i tidslinjen) och mandat (budget kvar nu, autonominivå, regel och tak). verifierad_sha finns bara när delen är godkänd. Ingen rå modelltext: bara strukturerade fält och kortade motiveringar och sammanfattningar.",
+  "type": "array",
+  "maxItems": 1000,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["steg_nr", "tid", "typ", "kalla_id", "rubrik", "observation", "bedomning", "alternativ", "beslut",
+                 "atgard", "resultat", "nasta_steg", "mandat"],
+    "properties": {
+      "steg_nr": {"type": "integer", "minimum": 1},
+      "tid": {"type": "string"},
+      "typ": {"enum": ["planversion", "byggorder", "forsok", "agarbeslut", "overstyrning"]},
+      "kalla_id": {"type": "string", "minLength": 1, "maxLength": 64},
+      "rubrik": {"type": "string", "minLength": 1, "maxLength": 300},
+      "observation": {"type": "object"},
+      "bedomning": {"type": "object"},
+      "alternativ": {"type": "object"},
+      "beslut": {
+        "type": "object",
+        "required": ["av"],
+        "properties": {"av": {"enum": ["zeus", "agaren", null]}}
+      },
+      "atgard": {
+        "type": "object",
+        "required": ["roll"],
+        "properties": {
+          "roll": {"type": "string"},
+          "modell": {"type": ["string", "null"]},
+          "version": {"type": ["string", "integer", "null"]},
+          "pr_nummer": {"type": ["integer", "null"], "minimum": 1},
+          "head_sha": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"},
+          "verifierad_sha": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"}
+        }
+      },
+      "resultat": {
+        "type": "object",
+        "required": ["utfall", "tester", "kostnad_sek", "minuter", "avvikelse"],
+        "properties": {
+          "utfall": {"type": "string"},
+          "tester": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "grona": {"type": ["integer", "null"], "minimum": 0},
+              "roda": {"type": ["integer", "null"], "minimum": 0},
+              "ci_url": {"type": ["string", "null"], "pattern": "^https://github\\.com/"},
+              "lage": {"enum": ["gron", "rod", "vantar", "ingen", null]}
+            }
+          },
+          "kostnad_sek": {"type": ["number", "null"]},
+          "minuter": {"type": ["number", "null"], "minimum": 0},
+          "avvikelse": {"type": ["object", "null"]}
+        }
+      },
+      "nasta_steg": {
+        "type": "object",
+        "required": ["regel", "faktiskt"],
+        "properties": {
+          "regel": {"type": "string"},
+          "faktiskt": {
+            "type": ["object", "null"],
+            "required": ["typ", "rubrik", "tid"],
+            "properties": {
+              "typ": {"enum": ["planversion", "byggorder", "forsok", "agarbeslut", "overstyrning"]},
+              "rubrik": {"type": "string"},
+              "tid": {"type": "string"}
+            }
+          }
+        }
+      },
+      "mandat": {
+        "type": "object",
+        "required": ["budget_kvar_sek", "autonomi", "regel"],
+        "properties": {
+          "budget_bygge_sek": {"type": ["number", "null"]},
+          "budget_kvar_sek": {"type": ["number", "null"]},
+          "autonomi": {"enum": ["A", "B", "C"]},
+          "autonomi_last": {"type": "boolean"},
+          "regel": {"type": "string"},
+          "tak": {"type": "object"}
+        }
+      }
+    }
+  }
+}

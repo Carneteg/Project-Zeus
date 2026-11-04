@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_aterstall_forhandsvisa.response.v1.json",
+  "title": "RPC zeus_aterstall_forhandsvisa(): svar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "typ",
+    "giltig",
+    "hinder",
+    "mal",
+    "fran",
+    "till",
+    "kandidater"
+  ],
+  "properties": {
+    "typ": {
+      "enum": [
+        "kod",
+        "plan",
+        "autonomi"
+      ]
+    },
+    "giltig": {
+      "type": "boolean"
+    },
+    "hinder": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mal": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fran": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "till": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "kandidater": {
+      "type": "array",
+      "maxItems": 20
+    }
+  }
+}

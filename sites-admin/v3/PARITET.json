@@ -387,7 +387,7 @@
    "ny": "#projekt/drift",
    "niva": "projekt",
    "skiva": 7,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.paus",
@@ -450,7 +450,7 @@
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.huvud",
@@ -495,7 +495,7 @@
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.lagg-till",
@@ -522,7 +522,7 @@
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "projekt.board",
@@ -531,7 +531,7 @@
    "ny": "#beslut",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "byggkarta.vy",
@@ -594,7 +594,7 @@
    "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "pengar.budget",
@@ -621,16 +621,16 @@
    "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "pengar.budgetbegaran",
    "funktion": "Budgetbegäran (zeus_budget_besluta, zeus_budget_sank)",
    "idag": "#pengar",
-   "ny": "#beslut",
+   "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd"
   },
   {
    "id": "pengar.zeus-separat",
@@ -955,6 +955,56 @@
    "niva": "global",
    "skiva": 5,
    "status": "byggd"
+  },
+  {
+   "id": "styr.tidslinje",
+   "funktion": "Tidslinje: varje autonomt steg med observation, bedömning, alternativ, beslut, åtgärd, resultat, nästa steg och mandat (zeus_projekt_tidslinje)",
+   "idag": "",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "byggd",
+   "motivering": "Styrningsgrinden B (209): ägaren granskar varje steg i efterhand. Sektionen Tidslinje och styrning i cellens Styrning, 30 senaste överst med Visa fler."
+  },
+  {
+   "id": "styr.riktning",
+   "funktion": "Korrigera riktning: ägarens instruktion ger ett nytt planförslag i beslutskön (zeus_riktning_korrigera)",
+   "idag": "",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "byggd",
+   "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus i Tidslinje och styrning; inget byggs på den nya riktningen före ägarens ja."
+  },
+  {
+   "id": "styr.overstyr",
+   "funktion": "Överstyr ett beslut: modell, godkänd tid och dela för nästa försök på en del (zeus_beslut_overstyr)",
+   "idag": "",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "byggd",
+   "motivering": "Styrningsgrinden C (210). På försök och byggorder i tidslinjen; ett försök överstyrs via sin byggorder."
+  },
+  {
+   "id": "styr.paus-checkpoint",
+   "funktion": "Pausa efter pågående del och återuppta (zeus_projekt_pausa_checkpoint, zeus_projekt_ateruppta)",
+   "idag": "",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "byggd",
+   "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus visar läget ur zeus_projekt_paus: pausar, pausad eller aktiv."
+  },
+  {
+   "id": "styr.aterstall",
+   "funktion": "Återställ kod, plan eller autonomi med förhandsvisning före bekräftelse (zeus_aterstall_forhandsvisa, zeus_aterstall)",
+   "idag": "",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "byggd",
+   "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus; bekräfta kräver orsak och är avstängd när förhandsvisningen inte är giltig."
   }
  ]
 }

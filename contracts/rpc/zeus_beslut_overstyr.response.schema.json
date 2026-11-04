@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_beslut_overstyr.response.v1.json",
+  "title": "RPC zeus_beslut_overstyr(): svar",
+  "description": "fran är förbedömningens eller orderns val; till är ägarens hela gällande val; ersatter är en tidigare överstyrning som nu är ersatt.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "overstyrning_id",
+    "order_id",
+    "fran",
+    "till",
+    "ersatter"
+  ],
+  "properties": {
+    "overstyrning_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "order_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "fran": {
+      "type": "object"
+    },
+    "till": {
+      "type": "object",
+      "minProperties": 1
+    },
+    "ersatter": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    }
+  }
+}

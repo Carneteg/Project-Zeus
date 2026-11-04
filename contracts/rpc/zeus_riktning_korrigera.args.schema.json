@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_riktning_korrigera.args.v1.json",
+  "title": "RPC zeus_riktning_korrigera(): ägaren korrigerar ett projekts riktning (210)",
+  "description": "Bara ägaren (is_admin). Projektet ska vara aktivt med byggbudget och inget planeringsuppdrag får pågå. Instruktionen (10–2 000 tecken) läggs först i ett planeringsuppdrag ([TEXTLÄGE] [BYGGPLAN <projekt>]); Zeus föreslår en ny planversion som ägaren godkänner. Den godkända planen gäller tills dess; inget byggs på den nya riktningen före ja. Loggas i zeus_overstyrningar (kontroll riktning).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_projekt",
+    "p_instruktion"
+  ],
+  "properties": {
+    "p_projekt": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_instruktion": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 2000
+    }
+  }
+}

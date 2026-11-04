@@ -13,14 +13,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zeus-cloud-executor
+  group: zeus-build-${{ inputs.korning_id }}
   cancel-in-progress: false
 jobs:
   build_order:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    # zeus_moln_timeout_min() = 30; svepet avslutar en hängd körning efter 35 minuter.
-    timeout-minutes: 30
+    # 207: bygget får ägarens godkända tid plus 20 % (högst 200 min) plus CI och granskning. Svepet avslutar en
+    # hängd körning efter zeus_moln_korning_timeout_min() + 5 minuter.
+    timeout-minutes: 240
     environment: zeus-cloud
     env:
       SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co

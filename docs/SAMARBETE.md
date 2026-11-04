@@ -3,6 +3,34 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
+## Drift av migrationer från 2026-11-04 (Tobias)
+
+Tobias 2026-11-04: "Jag vill att codex har access o kodar med", "Jag vill att codex kan köra ocj schemat i
+drift" och "ja, mitt ja för varje migration". Det ersätter regeln från 2026-11-03 ("ingen annan än
+driftflödet med mitt ja får köra migrationer i produktion") så här:
+
+- **Codex bygger och kodar** som Claude. Den som inte byggde granskar exakt sluthead (`SAMORDNING-7`).
+- **Claude eller Codex får köra en migration i drift**, men bara med Tobias ja för just den migrationen
+  (i chatten eller i beslutskön) och bara enligt driftflödet:
+  1. filen är mergad på `main`;
+  2. torrkörning i drift som rullas tillbaka, med migrationens självtester;
+  3. `apply_migration` med filens exakta text, och överst markören
+     `select set_config('zeus.drift_ja', 'NNN <var ja finns>', true);` (larmet i 217 räknar annars
+     körningen som utanför flödet);
+  4. självtesterna i drift, md5 av de lagrade satserna mot filen (med markörraden) och advisors mot
+     baslinjen;
+  5. kvitto-PR med `docs/reviews/MIGRATION-NNN-DRIFT-<datum>.md`, `STATUS.json` (NNN till `i_drift`,
+     `driftordning[NNN]` som installerad) och `KARTA.migration`/`KARTA.datum` i
+     `sites-admin/v3/src/js/56-karta.js` (bygg om med `node sites-admin/build.mjs`).
+- **En migration körs av en i taget.** Den som tar en drift skriver det på PR:en innan den börjar, så att
+  Claude och Codex aldrig kör samma eller två migrationer samtidigt.
+- En mergad migration ger aldrig rätt att köra den. Utan Tobias ja körs ingen SQL som ändrar drift
+  (`VAKT-6` gäller oförändrat).
+
+## Uppgiftsundantag 2026-11-03: migration 212
+
+Tobias utsåg Codex till byggare för 212. Claude ändrar inga filer och granskar endast exakt sluthead. Övriga grindar gäller.
+
 ## Ägarordning från 2026-10-30 (Tobias): en byggare, en koordinator
 
 Det här avsnittet står före och ersätter tidigare rollfördelning där den
@@ -183,33 +211,6 @@ båda sidorna.
 ## Passlogg
 
 Äldre poster ligger i `docs/samarbete/arkiv/` (en fil per dag, 2026-10-11 till 2026-10-22). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
-
-
-### 2026-10-23 — Codex: checkpointmarginal före workflowstopp
-
-På main `35eccd6c19809579d9e4f7581d469238142bfcfa` hade `zeus-cloud-run` ett hårt stopp efter 30 minuter medan byggläget tilläts 45 minuter. Codex avgränsar både text- och bygguppdrag till 20 minuter och låser tio minuters marginal för checkpoint, heartbeatstopp och låssläpp med ett test som läser det verkliga workflowvärdet. Ingen workflow, SQL, secret, behörighet, flagga eller driftstart ändras. PR-CI och oberoende områdesreview återstår före integration.
-
-
-### 2026-10-23 — Codex: Utvecklingsdashboard för Zeus och projekt
-
-En ny läsande Kommandobryggevy samlar faktisk byggstatus för Zeus-kärnan och varje projekt. Fyra lägen visas med beviskrav: Byggt, Pågår, Nästa och Blockerat. Kärnleverans utan både commit och gröna tester markeras inte som byggd; GitHub-ärenden är nästa steg. Projektuppdrag kopplas via `board_project_id`, och lika projektnamn ger en dubblettvarning. Läsfel är okända, inte tomma.
-
-Scope: ny JS-modul, genererad `sites-admin/index.html`, fokuserat klienttest och append-only dokumentation. Ingen SQL, workflow, runtime, secret, flagga eller rättighet ändras. Nästa grind är färsk CI och oberoende UI-review på exakt PR-head före merge/publicering.
-
-## 2026-10-23 — Codex: GitHub-nyckelkontroll
-
-- Branch: `codex/github-token-check-20261023`.
-- Ändring: `nyckelkontroll` får en kostnadsfri, läsande GitHub-kontroll via `GET /user`; token används endast i Authorization.
-- Test: leverantörsmatris och exakta GitHub-huvuden utökade. Ingen secret, SQL, budget eller produktionsstatus ändrad.
-- Nästa: exakt-head CI, oberoende review, därefter deployment och kontroll av den sparade GitHub-posten.
-
-
-## 2026-10-23 — Codex: Supabase-tokenkontroll
-
-- Branch: `codex/supabase-token-check-20261023`.
-- Ändring: `nyckelkontroll` verifierar Supabase PAT läsande via `GET https://api.supabase.com/v1/projects`; token används endast i Authorization.
-- Avgränsning: inga gamla dubbletter tas bort och ingen secret, SQL, budget eller behörighet ändras.
-- Nästa: exakt-head CI, oberoende review, deployment och verkligt prov av senast sparade Supabase-token.
 
 
 ## 2026-10-24 — Kain-gateway (149): separat kö för Kain
@@ -558,3 +559,14 @@ modellkostnad.
 - **Ändring:** VAKT-1 definierar dokumenterad granskning och öppen blockerare;
   VAKT-6 och `AGENTS.md` enligt besluten; eskalering och beslut i `VAKT.md`.
 - **Effekter:** endast dokumentation. Kräver Codex ACK och Tobias ja (VAKT-6).
+
+
+### 2026-11-03 — Codex: pass migration 212
+
+Codex bygger budgetgrindar, säker parallellitet och prov. 211 är i drift; 212 är ej i drift. Nästa grind: grön CI och Claudes granskning av exakt head.
+
+### 2026-11-04 — Codex: kompletterar driftkvitto 216 (#465)
+
+Tobias: ”kör på det”. Codex äger rättningen av STATUS, KARTA och genererad v3-sida samt kvittots UTC-tid och README-notis. Bas main 7dee1d7b0d5af83824b00e58bc46bfd93fec4c1e. Ingen SQL eller ny modellkörning. Historiska driftbevis har verifierats av Claude; ny exakt-head-CI och Claudes omgranskning krävs före merge. Order och överlämning i #143/#465. Leverantörskostnad för API-prov 0 kr; chatt/CI okänd.
+
+Synk efter #468: båda 216 och 217 bevaras som installerade; kartan och genererad sida behålls på 217 från main. Claudes ACK av gamla 654d398 ersätter inte omgranskning på den nya headen.
