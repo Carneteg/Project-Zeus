@@ -98,6 +98,7 @@ function ckHandelserUr(d){
  }
  for(const h of d.handelser){
   if(!h||!h.tid)continue;
+  if(h.kalla_id&&d.larm&&d.larm.has(h.kalla_id))continue; // ägarens svar på ett larm (217): bara i Beslutskön
   ev.push({k:'h:'+h.tid+':'+h.typ+':'+(h.kalla_id||''),tid:h.tid,lev:null,prj:h.project_id||null,kp:true,
    riktning:CK_UT_TYPER.has(h.typ)?'ut':'in',vem:h.aktor||h.typ||'',farg:h.niva==='projekt'?'var(--projekt)':'var(--zeus)',
    text:(h.rubrik||'')+(h.detalj?' · '+String(h.detalj).slice(0,80):'')});
@@ -153,7 +154,7 @@ function ckSenasteVaxelPerProjekt(d){
 function ckNodSvg(n){
  // n: {id,x,y,r,farg,klass,namn,sub,subKlass,mitt,ring,agent,titel}
  const r=n.r;
- let h='<g class="nod '+n.klass+'" data-ck-k="nod:'+esc(n.id)+'" data-ck-nodg="'+esc(n.id)+'" data-ck-nod="'+esc(n.id)+'" role="button" tabindex="0" aria-label="'+esc(n.namn+', '+n.sub)+'">'
+ let h='<g class="nod '+n.klass+'" style="color:'+n.farg+'" data-ck-k="nod:'+esc(n.id)+'" data-ck-nodg="'+esc(n.id)+'" data-ck-nod="'+esc(n.id)+'" role="button" tabindex="0" aria-label="'+esc(n.namn+', '+n.sub)+'">'
   +'<circle class="statusring" cx="'+n.x+'" cy="'+n.y+'" r="'+(r+6)+'" style="stroke:'+n.farg+'"></circle>';
  if(n.ring){
   const rr=r-5,C=2*Math.PI*rr,off=C*(1-Math.max(0,Math.min(1,n.ring.andel)));
@@ -161,7 +162,8 @@ function ckNodSvg(n){
    +'<circle class="bage" cx="'+n.x+'" cy="'+n.y+'" r="'+rr+'" style="stroke:'+n.farg+';stroke-dasharray:'+C.toFixed(1)+';stroke-dashoffset:'+off.toFixed(1)+'" transform="rotate(-90 '+n.x+' '+n.y+')"><title>'+esc(n.ring.etikett)+'</title></circle>'
    +'<circle class="kropp" cx="'+n.x+'" cy="'+n.y+'" r="'+(r-9)+'" style="stroke:'+n.farg+'"></circle>';
  }else{
-  h+='<circle class="kropp" cx="'+n.x+'" cy="'+n.y+'" r="'+r+'" style="stroke:'+n.farg+'"></circle>'
+  h+='<circle class="ytterring" cx="'+n.x+'" cy="'+n.y+'" r="'+(r+5)+'" style="stroke:'+n.farg+'"></circle>'
+   +'<circle class="kropp" cx="'+n.x+'" cy="'+n.y+'" r="'+r+'" style="stroke:'+n.farg+'"></circle>'
    +'<circle cx="'+n.x+'" cy="'+n.y+'" r="'+(r*0.35).toFixed(1)+'" style="fill:'+n.farg+';opacity:.85"></circle>';
  }
  if(n.mitt!=null)h+='<text class="nod-mitt" x="'+n.x+'" y="'+(n.y+4)+'" text-anchor="middle">'+esc(n.mitt)+'</text>';
@@ -175,7 +177,7 @@ function ckLinjeSvg(id,d,farg,klass){
   +'<circle class="paket" data-ck-paket="'+esc(id)+'" r="3.5" cx="-20" cy="-20" style="fill:'+farg+'"></circle></g>';
 }
 function ckHubSvg(x,y,r,namn,sub,halo){
- return '<g class="nod arbetar hub">'
+ return '<g class="nod arbetar hub" style="color:var(--du)">'
   +'<circle cx="'+x+'" cy="'+y+'" r="'+halo+'" class="halo"></circle>'
   +'<circle class="statusring" cx="'+x+'" cy="'+y+'" r="'+(r+8)+'" style="stroke:var(--du)"></circle>'
   +'<circle class="kropp hubkropp" cx="'+x+'" cy="'+y+'" r="'+r+'"></circle>'
@@ -201,14 +203,14 @@ function ckKartaAgenter(d,m){
   const id='lev:'+l.p;
   const dd='M'+HX+','+HY+' C'+(HX+(x-HX)*0.38).toFixed(0)+','+(HY+(y-HY)*0.27).toFixed(0)+' '+(HX+(x-HX)*0.73).toFixed(0)+','+(HY+(y-HY)*0.67).toFixed(0)+' '+x+','+y;
   linjer+=ckLinjeSvg(id,dd,ckFarg(l.p),(l.stoppad?'stoppad':'')+(ckArbetar(id)?' aktiv':''));
-  noder+=ckNodSvg({id,x,y,r:38,farg:ckFarg(l.p),klass:(l.stoppad?'stoppad':l.st==='inaktiv'?'vilar':'')+(ckArbetar(id)?' arbetar':''),
+  noder+=ckNodSvg({id,x,y,r:46,farg:ckFarg(l.p),klass:(l.stoppad?'stoppad':l.st==='inaktiv'?'vilar':'')+(ckArbetar(id)?' arbetar':''),
    namn:ckLevNamn(l.p),sub:l.stoppad?'■ STOPPAD':l.st==='aktiv'?'AKTIV':l.st==='vantar'?ckSedanText(l.a?.senast).toUpperCase():'INAKTIV',subKlass:l.stoppad?'stopp':''});
  });
- const kpd='M'+HX+','+HY+' C'+HX+',360 '+HX+',430 '+HX+',486';
+ const kpd='M'+HX+','+HY+' C'+HX+',360 '+HX+',430 '+HX+',482';
  linjer+=ckLinjeSvg('kp',kpd,'var(--dampad)',ckArbetar('kp')?'aktiv':'');
- noder+=ckNodSvg({id:'kp',x:HX,y:486,r:30,farg:'var(--dampad)',klass:ckArbetar('kp')?'arbetar':'',namn:'Händelseloggen',sub:'ZEUS_HANDELSELOGG'});
+ noder+=ckNodSvg({id:'kp',x:HX,y:482,r:34,farg:'var(--dampad)',klass:ckArbetar('kp')?'arbetar':'',namn:'Händelseloggen',sub:'ZEUS_HANDELSELOGG'});
  return '<svg class="ck-svg" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc('Kontrollplanet med '+m.lev.length+' leverantörer')+'">'
-  +linjer+noder+ckHubSvg(HX,HY,52,'Kontrollplan · Zeus','SUPABASE · ORKESTRERAR',74)+'</svg>';
+  +linjer+noder+ckHubSvg(HX,HY,58,'Kontrollplan · Zeus','SUPABASE · ORKESTRERAR',82)+'</svg>';
 }
 function ckKortAgenter(d,m){
  return m.lev.map(l=>{
@@ -256,13 +258,13 @@ function ckKartaProjekt(d,m){
    const linjeKl=q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':'';
    linjer+=ckLinjeSvg(id,'M'+HX+','+HY+' C'+mx+','+HY+' '+mx+','+y+' '+(x-52)+','+y,farg,linjeKl+(ckArbetar(id)&&!linjeKl?' aktiv':''));
    const sub=q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(String(q.p.fas||'').toUpperCase()+' · '+(q.lage==='arbetar'?'ARBETAR':'VÄNTAR'));
-   noder+=ckNodSvg({id,x,y,r:40,farg,klass:(q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':q.lage==='arbetar'?'arbetar':'')+(ckArbetar(id)&&q.lage!=='dodad'?' arbetar':''),
+   noder+=ckNodSvg({id,x,y,r:46,farg,klass:(q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':q.lage==='arbetar'?'arbetar':'')+(ckArbetar(id)&&q.lage!=='dodad'?' arbetar':''),
     namn:String(q.p.namn||'').slice(0,22),sub,subKlass:q.lage==='stillast'?'still':q.lage==='dodad'?'dod':'',
     ring:q.ring,mitt:q.lage==='dodad'?'✕':q.ring.mitt,
     agent:q.agent?{farg:ckFarg(q.agent.provider),titel:'Senast: '+ckLevNamn(q.agent.provider)+' · '+(q.agent.model||'')}:null});
   });
  });
- return h+linjer+noder+ckHubSvg(HX,HY,46,'Zeus Core','KONTROLLPLAN',66)+'</svg>';
+ return h+linjer+noder+ckHubSvg(HX,HY,54,'Zeus Core','KONTROLLPLAN',76)+'</svg>';
 }
 function ckKortProjekt(d,m){
  return m.projekt.map(q=>{
@@ -273,7 +275,7 @@ function ckKortProjekt(d,m){
    :q.puls?q.puls.rubrik:('Intäkt verifierad: '+kr(p.intakt_verifierad_sek)+(p.dagar_sedan_start!=null?' · '+p.dagar_sedan_start+' dagar':''));
   const agent=q.agent?'senast byggt av <b style="color:'+ckFarg(q.agent.provider)+'">'+esc(ckLevNamn(q.agent.provider))+'</b> · '+esc(q.agent.model||''):'<span class="dampad">ej tilldelad — ingen modell har arbetat i projektet ännu</span>';
   return '<div class="ck-kort'+(q.lage==='stillast'?' stillast':q.lage==='pausad'?' pausad':q.lage==='dodad'?' dodad':'')+'" data-ck-k="kort:'+esc(id)+'" data-ck-nod="'+esc(id)+'" role="button" tabindex="0">'
-   +'<div class="huvud"><span class="prick'+(q.lage==='arbetar'?' pulserar':'')+'" style="background:var(--projekt)"></span><span class="namn">'+esc(p.namn||'')+'</span>'+badge+'</div>'
+   +'<div class="huvud"><span class="prick'+(q.lage==='arbetar'?' pulserar':'')+'" style="background:var(--projekt)"></span><span class="namn" style="color:var(--projekt)">'+esc(p.namn||'')+'</span>'+badge+'</div>'
    +'<div class="uppgift">'+esc(uppgift)+'</div>'
    +'<div class="agent-rad"><span class="aprick" style="background:'+(q.agent?ckFarg(q.agent.provider):'var(--kant)')+'"></span>'+agent+'</div>'
    +'<div class="ck-minilogg" data-ck-lista="mini:'+esc(id)+'">'+ckMiniRader(id)+'</div>'
@@ -293,9 +295,10 @@ function ckMiniRader(id){return (ckLive.mini.get(id)||[]).map(e=>ckRad(e,true)).
 function ckTalSpan(v,fmt){return '<span data-ck-tal="'+esc(String(ckTal(v)))+'" data-ck-fmt="'+fmt+'">'+esc(fmt==='kr'?kr(v):String(Math.round(ckTal(v))))+'</span>';}
 function ckFormat(v,fmt){return fmt==='kr'?kr(v):String(Math.round(v));}
 function ckBeslutStack(d){
+ const beslut=ckUtanLarm(d);
  const stopp=new Set((d.agarRader||[]).filter(a=>a&&a.fragat_av==='stoppvakt'&&a.status==='vantar').map(a=>a.id));
  const prio={hog:0,normal:1,lag:2};
- const ko=[...d.beslut].sort((a,b)=>(stopp.has(b.id)-stopp.has(a.id))||((prio[a.prioritet]??1)-(prio[b.prioritet]??1))||String(b.skapad_at).localeCompare(String(a.skapad_at)));
+ const ko=[...beslut].sort((a,b)=>(stopp.has(b.id)-stopp.has(a.id))||((prio[a.prioritet]??1)-(prio[b.prioritet]??1))||String(b.skapad_at).localeCompare(String(a.skapad_at)));
  const visa=ko.slice(0,3);
  let h='<div class="ck-beslut-stack" data-ck-lista="stack" aria-live="polite">';
  for(const b of visa){
@@ -311,12 +314,18 @@ function ckBeslutStack(d){
  if(ko.length>visa.length)h+='<div class="ck-beslut-fler" data-ck-r="fler"><a href="#beslut">+'+esc(String(ko.length-visa.length))+' till i Beslutskön →</a></div>';
  return h+'</div>';
 }
+// Larmen från 217 (merge_vakt, ddl_vakt) är informationsfrågor om merges och schemaändringar utanför
+// verkställaren. De besvaras i Beslutskön och fyller annars cockpitens logg och stack (Tobias 2026-11-04).
+const CK_LARM=new Set(['merge_vakt','ddl_vakt']);
+function ckLarmIds(agarRader){return new Set((agarRader||[]).filter(a=>a&&CK_LARM.has(a.fragat_av)).map(a=>a.id));}
+function ckUtanLarm(d){return d.beslut.filter(b=>!(d.larm&&d.larm.has(b.id)));}
 function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett){
- const n=d.beslut.length;
+ const n=ckUtanLarm(d).length,larm=d.beslut.length-n;
  return '<div class="ck-huvud" data-ck-k="huvud">'
   +'<span class="ck-chip">'+esc(etikett)+'</span>'
   +'<div class="ck-piller"><span>'+esc(ckFlik==='agenter'?'AGENTER':'PROJEKT')+' <b>'+ckTalSpan(aktiva,'int')+'/'+esc(String(totalt))+'</b> aktiva</span>'
   +'<a href="#beslut" class="ck-raknare'+(n?' har':'')+'"><b>'+ckTalSpan(n,'int')+'</b> beslut väntar</a>'
+  +(larm>0?'<a href="#beslut" class="ck-larmlank">+'+esc(String(larm))+' larm</a>':'')
   +'<span>FELKÖ <b>'+ckTalSpan(d.felko.length,'int')+'</b></span>'
   +'<span>'+esc(kostEtikett)+' <span class="ck-budgetmini"><i style="width:'+(tak?Math.min(100,Math.round(kostnad/tak*100)):0)+'%"></i></span> '+ckTalSpan(kostnad,'kr')+(tak?' / '+esc(kr(tak)):'')+'</span>'
   +'<span class="ck-system"><span class="ck-puls" aria-hidden="true"></span>SYSTEM LIVE</span></div></div>';
@@ -440,8 +449,7 @@ function ckVyHtml(d){
   +'<div class="ck-kortrad">'+kort+'</div></div>'
   +'<div class="ck-hoger"><div class="ck-paneltitel">Live Activity Log <span class="live-tag">'+esc(ckFlik==='agenter'?'agent_events':'projekthändelser')+'</span></div>'
   +'<div class="ck-terminal" data-ck-lista="terminal">'+(logg||'')+'</div>'
-  +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')+'</div></div>'
-  +ckBeslutStack(d)
+  +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')+ckBeslutStack(d)+'</div></div>'
   +'<div class="cockpit-bakgrund'+(ckLive.lada?' oppna':'')+'" id="ckBakgrund" data-ck-k="bakgrund"></div>'
   +'<aside class="cockpit-lada'+(ckLive.lada?' oppna':'')+'" id="ckLada" data-ck-k="lada" aria-label="Detaljer"'+(ckLive.lada?' role="dialog" aria-modal="true"':'')+'>'+ckLadaHtml(d,ckLive.lada)+'</aside>'
   +(ckLive.modal?ckModalHtml(d):'<div data-ck-k="modal" hidden></div>')
@@ -582,8 +590,10 @@ async function vyCockpit(){
  try{
   const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut]=await Promise.all([
    lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls()]);
-  const [vaxelProjekt,agarRader]=await Promise.all([lasVaxelProjekt(vaxel),lasAgarbeslutRader(beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id))]);
-  ckData={vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader};
+  // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
+  const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
+  const [vaxelProjekt,agarRader]=await Promise.all([lasVaxelProjekt(vaxel),lasAgarbeslutRader(agarIds)]);
+  ckData={vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader)};
   const nya=ckDiff(ckData);
   ckApplicera(ckData);
   ckSpelaUpp(nya);
