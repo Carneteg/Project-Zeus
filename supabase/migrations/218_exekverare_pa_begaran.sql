@@ -32,7 +32,11 @@
 --    service_role) och ändras eller töms aldrig; ägaren läser. zeus_exekverare_dygn_lage är den enda nya
 --    funktion inloggade får anropa (vyn behöver den) och den kräver ägaren, Claude eller en agent.
 -- 7. zeus_exekverare_puls_logga: last_seen_at före år 2000 (molnets låssläpp 1970-01-01) loggas inte.
--- 8. zeus_selftest_exekverare_218(); tests/db/exekverare_acl_218.sql prövar rättigheterna som service_role.
+-- 8. zeus_selftest_exekverare_218() prövar regeln med syntetiskt underlag (zeus_exekverare_bedom_dygn) och loggen
+--    och vyn med en testklocka i 2001 (zeus_exekverare_dygn_lage_vid), så det aldrig rör riktiga dygn eller
+--    körningar och fungerar med verklig historik och pågående körningar (Codex R6).
+--    tests/db/exekverare_acl_218.sql prövar rättigheterna som service_role; tests/db/exekverare_historik_218.sql
+--    kör självtestet med förifylld historik och en pågående körning.
 
 -- ------------------------------------------------------------------ tabeller
 
@@ -172,29 +176,40 @@ begin
   return v;
 end $$;
 
--- Ett dygns läge och underlag fram till p_nu (för ett stängt dygn: dygnets slut).
-create or replace function zeus_exekverare_underlag(p_dag date, p_nu timestamptz default now())
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+-- Ett dygns läge ur givet underlag (ren funktion, inga tabeller): svepets tider, hälsoproven som
+-- [{tid, hinder, forsummat}] och molnkörningarna som [{task_id, status, orsak, begard_at, klar_at}].
+-- Självtestet prövar regeln med syntetiskt underlag, så det rör aldrig riktiga dygn eller körningar (R6).
+create or replace function zeus_exekverare_bedom_dygn(
+  p_dag date, p_nu timestamptz, p_svep timestamptz[], p_prov jsonb, p_korningar jsonb
+)
+returns jsonb language plpgsql immutable set search_path = public as $$
 declare
   v_start timestamptz := p_dag::timestamp at time zone 'Europe/Stockholm';
   v_slut timestamptz := least(p_nu, (p_dag + 1)::timestamp at time zone 'Europe/Stockholm');
   v_svep int; v_prov int; v_hinder int; v_forsummat int; v_fel int; v_korningar int; v_lage text;
 begin
-  v_svep := zeus_exekverare_saknade_timmar(p_dag, v_slut, zeus_exekverare_svep_tider(v_start, v_slut));
-  v_prov := zeus_exekverare_saknade_timmar(p_dag, v_slut,
-              (select array_agg(tid) from zeus_exekverare_prov where tid >= v_start and tid < v_slut));
-  select count(*) filter (where hinder is not null and hinder <> 'korning_pagar'),
-         count(*) filter (where forsummat)
-    into v_hinder, v_forsummat
-    from zeus_exekverare_prov where tid >= v_start and tid < v_slut;
-  select count(*) into v_korningar from zeus_moln_korningar where begard_at >= v_start and begard_at < v_slut;
-  select count(*) into v_fel
-    from zeus_moln_korningar m
-   where m.klar_at >= v_start and m.klar_at < v_slut
-     and zeus_exekverare_korning_fel(m.status, m.orsak,
-           exists (select 1 from zeus_moln_korningar s
-                    where s.task_id = m.task_id and s.status = 'klar'
-                      and s.begard_at > m.begard_at and s.klar_at >= m.klar_at and s.klar_at < v_slut));
+  v_svep := zeus_exekverare_saknade_timmar(p_dag, v_slut,
+              array(select t from unnest(coalesce(p_svep, '{}'::timestamptz[])) t where t >= v_start and t < v_slut));
+  with pr as (
+    select (e ->> 'tid')::timestamptz as tid, e ->> 'hinder' as hinder, coalesce((e ->> 'forsummat')::boolean, false) as fs
+      from jsonb_array_elements(coalesce(p_prov, '[]'::jsonb)) e
+  )
+  select zeus_exekverare_saknade_timmar(p_dag, v_slut, array(select tid from pr where tid >= v_start and tid < v_slut)),
+         count(*) filter (where tid >= v_start and tid < v_slut and hinder is not null and hinder <> 'korning_pagar'),
+         count(*) filter (where tid >= v_start and tid < v_slut and fs)
+    into v_prov, v_hinder, v_forsummat from pr;
+  with k as (
+    select e ->> 'task_id' as task_id, e ->> 'status' as status, e ->> 'orsak' as orsak,
+           (e ->> 'begard_at')::timestamptz as begard_at, (e ->> 'klar_at')::timestamptz as klar_at
+      from jsonb_array_elements(coalesce(p_korningar, '[]'::jsonb)) e
+  )
+  select count(*) filter (where m.begard_at >= v_start and m.begard_at < v_slut),
+         count(*) filter (where m.klar_at >= v_start and m.klar_at < v_slut
+                            and zeus_exekverare_korning_fel(m.status, m.orsak,
+                                  exists (select 1 from k s
+                                           where s.task_id = m.task_id and s.status = 'klar' and s.begard_at > m.begard_at
+                                             and s.klar_at >= m.klar_at and s.klar_at < v_slut)))
+    into v_korningar, v_fel from k m;
   v_lage := zeus_exekverare_bedom(v_svep, v_prov, v_hinder, v_forsummat, v_fel, v_korningar);
   return jsonb_build_object(
     'lage', v_lage, 'svep_saknade_timmar', v_svep, 'prov_saknade_timmar', v_prov, 'prov_med_hinder', v_hinder,
@@ -206,6 +221,23 @@ begin
                     case when v_hinder > 0 then v_hinder || ' prov med hinder' end,
                     case when v_forsummat > 0 then v_forsummat || ' prov med liggande arbete' end,
                     case when v_fel > 0 then v_fel || ' molnkörningar med fel' end) end);
+end $$;
+
+-- Ett dygns läge fram till p_nu (för ett stängt dygn: dygnets slut) ur riktiga data.
+create or replace function zeus_exekverare_underlag(p_dag date, p_nu timestamptz default now())
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_start timestamptz := p_dag::timestamp at time zone 'Europe/Stockholm';
+  v_slut timestamptz := least(p_nu, (p_dag + 1)::timestamp at time zone 'Europe/Stockholm');
+begin
+  return zeus_exekverare_bedom_dygn(p_dag, p_nu,
+    zeus_exekverare_svep_tider(v_start, v_slut),
+    (select coalesce(jsonb_agg(jsonb_build_object('tid', tid, 'hinder', hinder, 'forsummat', forsummat)), '[]')
+       from zeus_exekverare_prov where tid >= v_start and tid < v_slut),
+    (select coalesce(jsonb_agg(jsonb_build_object('task_id', task_id, 'status', status, 'orsak', orsak,
+                                                  'begard_at', begard_at, 'klar_at', klar_at)), '[]')
+       from zeus_moln_korningar
+      where (begard_at >= v_start and begard_at < v_slut) or (klar_at >= v_start and klar_at < v_slut)));
 end $$;
 
 -- ------------------------------------------------------------------ provet och stängningen
@@ -251,34 +283,40 @@ begin
   return jsonb_build_object('hinder', v_hinder, 'forsummat', v_forsummat, 'stangda_dygn', n);
 end $$;
 
--- Läget per dygn de senaste 60 dygnen från p_fran: stängda dygn ur loggen, dagen hittills live,
--- avslutade dygn utan loggrad som fel. Före p_fran: null (pulsmåttet gäller).
-create or replace function zeus_exekverare_dygn_lage(p_fran date)
+-- Läget per dygn för de 60 dygnen fram till p_idag från p_fran: stängda dygn ur loggen, p_idag fram till p_nu,
+-- avslutade dygn utan loggrad som fel. Före p_fran: null (pulsmåttet gäller). Självtestet anropar den med
+-- en testklocka långt före Zeus, så den aldrig rör riktiga dygnsrader (R6).
+create or replace function zeus_exekverare_dygn_lage_vid(p_fran date, p_idag date, p_nu timestamptz)
 returns table (dag date, lage text, orsak text)
 language plpgsql stable security definer set search_path = public as $$
 declare
-  v_idag date := (now() at time zone 'Europe/Stockholm')::date;
   u jsonb;
 begin
   if zeus_request_role() not in ('service_role', '') and not coalesce(public.is_admin(), false) then
     raise exception 'zeus_spärr: bara ägaren, Claude och agenter läser exekverarens dygn';
   end if;
-  if p_fran is not null and p_fran <= v_idag then
-    u := zeus_exekverare_underlag(v_idag, now());
+  if p_fran is not null and p_fran <= p_idag then
+    u := zeus_exekverare_underlag(p_idag, p_nu);
   end if;
   return query
   select g::date,
          case when p_fran is null or g::date < p_fran then null
-              when g::date = v_idag then u ->> 'lage'
+              when g::date = p_idag then u ->> 'lage'
               else coalesce(l.lage, 'fel') end,
          case when p_fran is null or g::date < p_fran then null
-              when g::date = v_idag then u ->> 'orsak'
+              when g::date = p_idag then u ->> 'orsak'
               when l.dag is null then 'inget dygnsunderlag'
               else l.orsak end
-    from generate_series(v_idag - 59, v_idag, interval '1 day') g
+    from generate_series(p_idag - 59, p_idag, interval '1 day') g
     left join zeus_exekverare_dygnslogg l on l.dag = g::date
    order by 1;
 end $$;
+
+create or replace function zeus_exekverare_dygn_lage(p_fran date)
+returns table (dag date, lage text, orsak text)
+language sql stable security definer set search_path = public as $$
+  select * from zeus_exekverare_dygn_lage_vid(p_fran, (now() at time zone 'Europe/Stockholm')::date, now())
+$$;
 
 revoke all on function zeus_exekverare_tabell_guard() from public, anon, authenticated, service_role;
 revoke all on function zeus_exekverare_saknade_timmar(date, timestamptz, timestamptz[]) from public, anon;
@@ -287,6 +325,8 @@ revoke all on function zeus_exekverare_korning_fel(text, text, boolean) from pub
 revoke all on function zeus_exekverare_forsummat(timestamptz, uuid, timestamptz, uuid, boolean) from public, anon;
 revoke all on function zeus_exekverare_svep_tider(timestamptz, timestamptz) from public, anon, authenticated, service_role;
 revoke all on function zeus_exekverare_underlag(date, timestamptz) from public, anon, authenticated, service_role;
+revoke all on function zeus_exekverare_bedom_dygn(date, timestamptz, timestamptz[], jsonb, jsonb) from public, anon;
+revoke all on function zeus_exekverare_dygn_lage_vid(date, date, timestamptz) from public, anon, authenticated, service_role;
 revoke all on function zeus_exekverare_prova() from public, anon, authenticated;
 revoke all on function zeus_exekverare_dygn_lage(date) from public, anon;
 grant execute on function zeus_exekverare_prova() to service_role;
@@ -386,7 +426,7 @@ create or replace function zeus_selftest_exekverare_218()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
-  msg text; wid uuid; t uuid; k1 uuid; k2 uuid; n int; d date; u jsonb;
+  msg text; wid uuid; n int; d date; u jsonb;
   v_idag date := (now() at time zone 'Europe/Stockholm')::date;
   ws_zeus uuid := (select id from zeus_workspaces where slug = 'zeus');
   t0 timestamptz := '2026-11-02 00:00+01';
@@ -431,41 +471,85 @@ begin
     and not zeus_exekverare_forsummat(null, null, t0, ws_zeus, false);
   detalj := case when ok then 'ok' else 'en körning eller ett prov klassades fel' end; return next;
 
-  -- R2: en räddning dygnet efter gör inte ett runtime_fel grönt; ett stängt dygn ändras aldrig.
+  -- R2 och R6: regeln för ett dygn prövas med syntetiskt underlag (inga riktiga körningar eller dygn rörs), och
+  -- dygnsloggen och vyn med en testklocka i 2001, långt före Zeus. Oberoende av pågående körningar och historik.
+  d := date '2001-03-10';
+  u := zeus_exekverare_bedom_dygn(d, (d + 1)::timestamp at time zone 'Europe/Stockholm',
+         array(select g from generate_series(d::timestamp at time zone 'Europe/Stockholm',
+                                             (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '1 hour',
+                                             interval '1 hour') g),
+         (select jsonb_agg(jsonb_build_object('tid', g, 'hinder', null, 'forsummat', false))
+            from generate_series(d::timestamp at time zone 'Europe/Stockholm',
+                                 (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '10 minutes',
+                                 interval '10 minutes') g),
+         jsonb_build_array(
+           jsonb_build_object('task_id', 'a', 'status', 'misslyckad', 'orsak', 'runtime_fel',
+                              'begard_at', '2001-03-10 10:00+01', 'klar_at', '2001-03-10 10:05+01'),
+           jsonb_build_object('task_id', 'a', 'status', 'klar', 'orsak', null,
+                              'begard_at', '2001-03-11 08:00+01', 'klar_at', '2001-03-11 08:05+01')));
+  msg := null;
+  if (u ->> 'korningar_fel')::int <> 1 or u ->> 'lage' <> 'fel' or (u ->> 'svep_saknade_timmar')::int <> 0
+     or (u ->> 'prov_saknade_timmar')::int <> 0 then
+    msg := 'räddningen dygnet efter gjorde runtime_fel grönt: ' || u::text;
+  end if;
+  -- Samma uppdrag räddat samma dygn: arbetade.
+  u := zeus_exekverare_bedom_dygn(d, (d + 1)::timestamp at time zone 'Europe/Stockholm',
+         array(select g from generate_series(d::timestamp at time zone 'Europe/Stockholm',
+                                             (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '1 hour',
+                                             interval '1 hour') g),
+         (select jsonb_agg(jsonb_build_object('tid', g, 'hinder', null, 'forsummat', false))
+            from generate_series(d::timestamp at time zone 'Europe/Stockholm',
+                                 (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '10 minutes',
+                                 interval '10 minutes') g),
+         jsonb_build_array(
+           jsonb_build_object('task_id', 'a', 'status', 'misslyckad', 'orsak', 'runtime_fel',
+                              'begard_at', '2001-03-10 10:00+01', 'klar_at', '2001-03-10 10:05+01'),
+           jsonb_build_object('task_id', 'a', 'status', 'klar', 'orsak', null,
+                              'begard_at', '2001-03-10 11:00+01', 'klar_at', '2001-03-10 11:05+01')));
+  if msg is null and (u ->> 'lage' <> 'arbetade' or (u ->> 'korningar')::int <> 2) then
+    msg := 'en räddning samma dygn räknades inte: ' || u::text;
+  end if;
+  -- Molnet av hela dygnet (hinder i proven) och en tom kö: fel respektive vilande; ett prov saknas en timme: fel.
+  u := zeus_exekverare_bedom_dygn(d, (d + 1)::timestamp at time zone 'Europe/Stockholm',
+         array(select g from generate_series(d::timestamp at time zone 'Europe/Stockholm',
+                                             (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '1 hour',
+                                             interval '1 hour') g),
+         (select jsonb_agg(jsonb_build_object('tid', g, 'hinder', 'molnet_av', 'forsummat', false))
+            from generate_series(d::timestamp at time zone 'Europe/Stockholm',
+                                 (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '10 minutes',
+                                 interval '10 minutes') g), '[]');
+  if msg is null and u ->> 'lage' <> 'fel' then msg := 'molnet av hela dygnet blev inte fel'; end if;
+  u := zeus_exekverare_bedom_dygn(d, (d + 1)::timestamp at time zone 'Europe/Stockholm',
+         array(select g from generate_series(d::timestamp at time zone 'Europe/Stockholm',
+                                             (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '1 hour',
+                                             interval '1 hour') g),
+         (select jsonb_agg(jsonb_build_object('tid', g, 'hinder', 'korning_pagar', 'forsummat', false))
+            from generate_series(d::timestamp at time zone 'Europe/Stockholm',
+                                 (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '10 minutes',
+                                 interval '10 minutes') g), '[]');
+  if msg is null and u ->> 'lage' <> 'vilande' then msg := 'en verifierat tom kö blev inte vilande: ' || u::text; end if;
+  u := zeus_exekverare_bedom_dygn(d, (d + 1)::timestamp at time zone 'Europe/Stockholm',
+         array(select g from generate_series(d::timestamp at time zone 'Europe/Stockholm',
+                                             (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '1 hour',
+                                             interval '1 hour') g),
+         (select jsonb_agg(jsonb_build_object('tid', g, 'hinder', null, 'forsummat', false))
+            from generate_series(d::timestamp at time zone 'Europe/Stockholm' + interval '1 hour',
+                                 (d + 1)::timestamp at time zone 'Europe/Stockholm' - interval '10 minutes',
+                                 interval '10 minutes') g), '[]');
+  if msg is null and (u ->> 'prov_saknade_timmar')::int <> 1 then msg := 'en timme utan hälsoprov räknades inte'; end if;
+  test := 'dygnsregeln: räddning bara samma dygn, avstängt moln är fel, tom kö är vilande, timme utan prov är fel';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
   msg := null;
   begin
     perform set_config('request.jwt.claims', '', true);
-    if exists (select 1 from zeus_moln_korningar where status in ('begard', 'startad')) then
-      raise exception 'zeus_selftest_rollback';  -- en verklig körning pågår: delen prövas i nästa natt
-    end if;
-    perform set_config('zeus.moln_bygge_uppdrag', '1', true);
-    insert into agent_tasks (goal, workspace_id) values ('selftest-218', ws_zeus) returning id into t;
-    perform set_config('zeus.moln_korning_fn', '1', true);
-    d := v_idag - 30;
-    insert into zeus_moln_korningar (task_id, forsok, begard_at)
-    values (t, 0, (d::timestamp + interval '10 hours') at time zone 'Europe/Stockholm') returning id into k1;
-    update zeus_moln_korningar set status = 'startad', github_run_id = 1, startad_at = begard_at where id = k1;
-    update zeus_moln_korningar set status = 'misslyckad', orsak = 'runtime_fel', klar_at = startad_at + interval '5 minutes'
-     where id = k1;
-    insert into zeus_moln_korningar (task_id, forsok, begard_at)
-    values (t, 1, ((d + 1)::timestamp + interval '8 hours') at time zone 'Europe/Stockholm') returning id into k2;
-    update zeus_moln_korningar set status = 'startad', github_run_id = 2, startad_at = begard_at where id = k2;
-    update zeus_moln_korningar set status = 'klar', klar_at = startad_at + interval '5 minutes' where id = k2;
-    u := zeus_exekverare_underlag(d, (d + 1)::timestamp at time zone 'Europe/Stockholm');
-    if (u ->> 'korningar_fel')::int <> 1 or u ->> 'lage' <> 'fel' then
-      msg := 'räddningen dygnet efter gjorde runtime_fel grönt: ' || u::text;
-    end if;
-    u := zeus_exekverare_underlag(d + 1, (d + 2)::timestamp at time zone 'Europe/Stockholm');
-    if msg is null and ((u ->> 'korningar')::int <> 1 or (u ->> 'korningar_fel')::int <> 0) then
-      msg := 'dygnet efter fick fel underlag: ' || u::text;
-    end if;
     perform set_config('zeus.exekverare_fn', '1', true);
-    insert into zeus_exekverare_dygnslogg (dag, lage, orsak, underlag) values (d, 'fel', 'prov', '{}');
+    insert into zeus_exekverare_dygnslogg (dag, lage, orsak, underlag) values (d, 'vilande', null, '{}');
     perform set_config('zeus.exekverare_fn', '', true);
     begin
-      update zeus_exekverare_dygnslogg set lage = 'vilande' where dag = d;
-      if msg is null then msg := 'ett stängt dygn gick att ändra'; end if;
-    exception when others then if sqlerrm not like 'zeus_spärr:%' then msg := coalesce(msg, sqlerrm); end if;
+      update zeus_exekverare_dygnslogg set lage = 'arbetade' where dag = d;
+      msg := 'ett stängt dygn gick att ändra';
+    exception when others then if sqlerrm not like 'zeus_spärr:%' then msg := sqlerrm; end if;
     end;
     begin
       delete from zeus_exekverare_dygnslogg where dag = d;
@@ -473,48 +557,40 @@ begin
     exception when others then if sqlerrm not like 'zeus_spärr:%' then msg := coalesce(msg, sqlerrm); end if;
     end;
     begin
-      insert into zeus_exekverare_dygnslogg (dag, lage, orsak, underlag) values (d - 1, 'vilande', null, '{}');
+      insert into zeus_exekverare_dygnslogg (dag, lage, orsak, underlag) values (d - 2, 'vilande', null, '{}');
       if msg is null then msg := 'dygnsloggen gick att skriva utanför funktionerna'; end if;
     exception when others then if sqlerrm not like 'zeus_spärr:%' then msg := coalesce(msg, sqlerrm); end if;
     end;
-    raise exception 'zeus_selftest_rollback';
-  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
-  end;
-  test := 'stängda dygn: senare räddning ändrar inte dygnet, loggraden ändras och tas aldrig bort';
-  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
-
-  -- R5: vyn före och efter bytesdagen, med stängt, ostängt och dagens dygn.
-  msg := null;
-  begin
-    perform set_config('request.jwt.claims', '', true);
-    perform set_config('zeus.exekverare_fn', '1', true);
-    insert into zeus_exekverare_dygnslogg (dag, lage, orsak, underlag) values (v_idag - 2, 'vilande', null, '{}');
-    perform set_config('zeus.exekverare_fn', '', true);
-    select count(*) into n from zeus_exekverare_dygn_lage(v_idag - 2);
-    if n <> 60 then msg := 'gav ' || n || ' dygn, väntat 60'; end if;
-    if msg is null and (select lage from zeus_exekverare_dygn_lage(v_idag - 2) where dag = v_idag - 3) is not null then
+    -- Testklockan: i dag = d + 1 (2001-03-11), bytesdag = d - 1. d - 2 före bytet, d - 1 utan logg, d ur loggen.
+    select count(*) into n from zeus_exekverare_dygn_lage_vid(d - 1, d + 1, (d + 1)::timestamp at time zone 'Europe/Stockholm' + interval '12 hours');
+    if msg is null and n <> 60 then msg := 'gav ' || n || ' dygn, väntat 60'; end if;
+    if msg is null and (select x.lage from zeus_exekverare_dygn_lage_vid(d - 1, d + 1, (d + 1)::timestamp at time zone 'Europe/Stockholm' + interval '12 hours') x where x.dag = d - 2) is not null then
       msg := 'dygnet före bytet fick det nya måttet';
     end if;
-    if msg is null and (select lage from zeus_exekverare_dygn_lage(v_idag - 2) where dag = v_idag - 2) <> 'vilande' then
-      msg := 'det stängda dygnet lästes inte ur loggen';
-    end if;
-    if msg is null and (select lage from zeus_exekverare_dygn_lage(v_idag - 2) where dag = v_idag - 1) <> 'fel' then
+    if msg is null and (select x.lage from zeus_exekverare_dygn_lage_vid(d - 1, d + 1, (d + 1)::timestamp at time zone 'Europe/Stockholm' + interval '12 hours') x where x.dag = d - 1) <> 'fel' then
       msg := 'ett avslutat dygn utan underlag blev inte fel';
     end if;
-    if msg is null and (select lage from zeus_exekverare_dygn_lage(v_idag - 2) where dag = v_idag) not in ('arbetade', 'vilande', 'fel') then
+    if msg is null and (select x.lage from zeus_exekverare_dygn_lage_vid(d - 1, d + 1, (d + 1)::timestamp at time zone 'Europe/Stockholm' + interval '12 hours') x where x.dag = d) <> 'vilande' then
+      msg := 'det stängda dygnet lästes inte ur loggen';
+    end if;
+    if msg is null and (select x.lage from zeus_exekverare_dygn_lage_vid(d - 1, d + 1, (d + 1)::timestamp at time zone 'Europe/Stockholm' + interval '12 hours') x where x.dag = d + 1) not in ('arbetade', 'vilande', 'fel') then
       msg := 'dagens dygn saknar läge';
     end if;
-    if msg is null and exists (select 1 from zeus_exekverare_dygn_lage(null) where lage is not null) then
+    if msg is null and exists (select 1 from zeus_exekverare_dygn_lage(null) x where x.lage is not null) then
       msg := 'utan bytesdag fick ett dygn det nya måttet';
     end if;
     if msg is null and exists (select 1 from zeus_drift_dygn dd join zeus_exekverare_matt m on true
                                 where dd.dag < m.fran and dd.exekverare_lage is not null) then
       msg := 'vyn använde det nya måttet före bytesdagen';
     end if;
+    if msg is null and exists (select 1 from zeus_drift_dygn dd join zeus_exekverare_dygn_lage((select fran from zeus_exekverare_matt)) x on x.dag = dd.dag
+                                where x.lage is not null and dd.exekverare_ok is distinct from (x.lage <> 'fel')) then
+      msg := 'exekverare_ok följer inte läget efter bytet';
+    end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := 'dygnsvyn: pulsmåttet före bytet, loggen för stängda dygn, fel utan underlag, dagen live';
+  test := 'dygnsloggen och vyn (testklocka 2001): fryst logg, pulsmåttet före bytet, fel utan underlag, dagen live';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   msg := null;
@@ -524,6 +600,11 @@ begin
       perform zeus_exekverare_dygn_lage(v_idag);
       msg := 'en inloggad som inte är ägaren läste exekverarens dygn';
     exception when others then if sqlerrm not like 'zeus_spärr:%' then msg := sqlerrm; end if;
+    end;
+    begin
+      perform zeus_exekverare_dygn_lage_vid(v_idag, v_idag, now());
+      if msg is null then msg := 'en inloggad som inte är ägaren läste exekverarens dygn (testklocka)'; end if;
+    exception when others then if sqlerrm not like 'zeus_spärr:%' then msg := coalesce(msg, sqlerrm); end if;
     end;
     begin
       perform zeus_exekverare_prova();
