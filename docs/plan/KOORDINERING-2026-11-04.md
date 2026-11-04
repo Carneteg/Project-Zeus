@@ -291,7 +291,8 @@ arbetar i. En skrivare per fil gäller även underagenter.
 | 2026-11-04 | Växel-PR #479 (byggorder d033dd6f: beslutskön visar ja/nej-betydelse) | claude via växeln | **granskad + mergad** | 25 kr | Escaping-tester, byggjournal, koordinatorgranskning på PR:en |
 | 2026-11-04 | Öppet för granskning: #480 (v3-paritet etapp A), #478 (självbygge-test), utkast | claude | väntar | — | Koordinatorn granskar nästa runda |
 | 2026-11-04 | O5 cockpit (flik D agenter + flik E projekt) → PR #487 | kimi | **mergad, i produktion** | inom tak | Ägarens design D+E godkänd; riktig data, ägaråtgärder pausa/återstart |
-| 2026-11-04 | Ägarfeedback: designen sitter men noll rörelse — animationslagret saknas. O7 skapad åt Claude (issue #490), koordinatorn kodar inte vidare på den | claude | **tilldelad** | 100 kr | Väntar på bygge |
+| 2026-11-04 | Ägarfeedback: designen sitter men noll rörelse — animationslagret saknas. O7 skapad åt Claude (issue #490), koordinatorn kodar inte vidare på den | claude | tilldelad | 100 kr | Väntar på bygge |
+| 2026-11-04 | O7 cockpit live-lager → PR #493 (claude) | claude | **granskad + mergad 15:50** | inom tak | Noll simulering, baslinje→exakt händelse per rad, webbläsarprov i CI, RPC:er mot 210/081 |
 | 2026-11-04 | Ägaren godkände Mission Control för HELA v3 → O8 (skin, Skiva A) + O9 (per-vy-polish, Skiva B) skapade åt Claude; mockuperna F1–F4 i repot som normativ referens | claude | **tilldelade** | 100 kr st | Väntar på bygge |
 
 ## Byggorder (kö för växeln, exekveringsklara)
