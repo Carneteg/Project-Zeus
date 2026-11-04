@@ -55,7 +55,7 @@ function ritaBeslut(){
  const rader=sorteraKo(beslutRader).filter(r=>beslutFilter==='alla'||r.niva===beslutFilter);
  const n=v=>beslutRader.filter(r=>v==='alla'||r.niva===v).length;
  let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
- h+='<p class="dampad" role="status" id="beslutStatus"></p>';
+ h+='<p class="dampad" role="status" id="beslutStatus"></p>'+pcNotisHtml();
  if(beslutFilter!=='projekt')h+=larmAllaHtml();
  h+=rader.length?rader.map(beslutKort).join(''):'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
  if(beslutFilter!=='projekt')h+=ritaLevBestallningar();
@@ -63,7 +63,7 @@ function ritaBeslut(){
  const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
 }
 async function vyBeslut(){
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutRader=ko;levData=lev;ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
 }
 // Larmen som visas i kön just nu, i köns ordning.
 function larmIKon(){const ids=new Set(beslutLarm);return sorteraKo(beslutRader).filter(r=>r.kalla==='agarbeslut'&&ids.has(r.id));}
