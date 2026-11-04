@@ -1,82 +1,199 @@
-/* Kommandobryggan v3: Cockpit (O5). Mission Control-känsla byggd på 00-tokens,
-   så att ljust och mörkt tema båda håller WCAG AA. Glow/glas förstärks i mörkt
-   tema via html[data-theme="dark"]- och prefers-color-scheme-reglerna längst ned. */
-.cockpit-flikar{display:flex;gap:8px;margin-bottom:14px}
+/* Kommandobryggan v3: Cockpit (O5 + O7). Live-lagret är en funktionell kopia av
+   docs/ux/cockpit-mockups/D-nodkarta-swarm.html och E-projekt-niva.html: samma keyframes
+   (ring, nodpuls, flyt, stillapuls, in, beslutIn, blinka), samma tidskonstanter och samma
+   tillstånd (arbetar, stoppad, stillast, pausad, dodad), men färgerna kommer ur 00-tokens så
+   att ljust och mörkt tema båda håller WCAG AA. Status bärs alltid av text också (badge,
+   etikett under noden), aldrig av färg ensam. All rörelse stängs av vid prefers-reduced-motion. */
+.ck-skal{position:relative}
+.cockpit-flikar{display:flex;gap:8px;margin-bottom:12px}
 .cockpit-flikar button{border-radius:99px;padding:8px 18px;font-weight:600}
-.cockpit-flikar button[aria-selected="true"]{background:var(--lank);border-color:var(--lank);color:#fff}
-.cockpit-rad{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
-.cockpit-mat{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:14px 16px;position:relative;overflow:hidden}
-.cockpit-mat .etikett{font-family:var(--mono);font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dampad);margin-bottom:8px}
-.cockpit-mat .varde{font-family:var(--mono);font-size:26px;font-weight:600;line-height:1.1;transition:color .3s}
-.cockpit-mat .und{font-size:12px;color:var(--dampad);margin-top:5px}
-.cockpit-mat .stapel{margin-top:10px;height:4px;border-radius:99px;background:var(--yta-2);overflow:hidden}
-.cockpit-mat .stapel>i{display:block;height:100%;transition:width .8s cubic-bezier(.2,.8,.2,1)}
-.cockpit-split{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;align-items:stretch}
-.cockpit-karta{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:12px;min-height:430px}
-.cockpit-karta svg{width:100%;height:auto;display:block}
-.cockpit-logg{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:12px 16px;display:flex;flex-direction:column;max-height:560px;overflow:hidden}
-.cockpit-logg h3{font-size:13px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
-.cockpit-logg .flode{flex:1;overflow-y:auto;font-family:var(--mono);font-size:11.5px;line-height:1.9}
-.cockpit-logg .hnd{display:flex;gap:10px;opacity:0;animation:cockpitIn .35s forwards}
-.cockpit-logg .hnd:first-child{animation:none;opacity:1}
-@keyframes cockpitIn{to{opacity:1}}
-.cockpit-logg .htid{color:var(--dampad);flex-shrink:0;font-size:10.5px;padding-top:1px}
-.cockpit-logg .hkalla{flex-shrink:0;font-weight:600;width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.live-tag{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:1px;color:#fff;background:var(--ok);border-radius:4px;padding:2px 6px}
-/* Noder och flöden i SVG-kartan */
-.flode-linje{fill:none;stroke-width:1.6;stroke-dasharray:5 7;opacity:.4;transition:opacity .3s}
-.flode-linje.aktiv{opacity:1;animation:cockpitFlyt 1.1s linear infinite}
-.flode-linje.stillast{stroke-dasharray:3 5;opacity:.5;animation:cockpitFlyt 2.8s linear infinite}
-.flode-linje.inaktiv{stroke-dasharray:2 6;opacity:.15;animation:none}
-@keyframes cockpitFlyt{to{stroke-dashoffset:-24}}
-.nod-kropp{transition:filter .3s}
-.nod-grupp{cursor:pointer}
-.nod-grupp:hover .nod-kropp{filter:brightness(1.3)}
-.nod-text{font-family:var(--mono);pointer-events:none}
-/* Per-rad-kort (agenter eller projekt) */
-.cockpit-kortrad{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:14px}
-.cockpit-kort{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:13px 15px;cursor:pointer;transition:transform .18s,border-color .18s;display:flex;flex-direction:column;gap:8px}
-.cockpit-kort:hover{transform:translateY(-2px);border-color:var(--lank)}
-.cockpit-kort .huvud{display:flex;align-items:center;gap:9px}
-.cockpit-kort .prick{width:9px;height:9px;border-radius:50%;flex-shrink:0}
-.cockpit-kort .prick.pulserar{animation:cockpitBlinka 1.2s ease-in-out infinite}
-@keyframes cockpitBlinka{50%{opacity:.3}}
-.cockpit-kort .namn{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cockpit-kort .badge{margin-left:auto;font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:1px;padding:2.5px 7px;border-radius:5px;text-transform:uppercase;flex-shrink:0}
-.cockpit-kort .badge.aktiv{color:var(--ok);border:1px solid var(--ok)}
-.cockpit-kort .badge.vantar{color:var(--varning);border:1px solid var(--varning)}
-.cockpit-kort .badge.stillast{color:var(--varning);border:1px solid var(--varning);animation:cockpitBlinka 1.4s ease-in-out infinite}
-.cockpit-kort .badge.inaktiv{color:var(--dampad);border:1px solid var(--kant)}
-.cockpit-kort .badge.fel{color:var(--fel);border:1px solid var(--fel)}
-.cockpit-kort .rad2{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:10.5px;color:var(--dampad)}
-.cockpit-kort .uppgift{font-size:12px;color:var(--dampad);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cockpit-kort .stapel{height:4px;border-radius:99px;background:var(--yta-2);overflow:hidden}
-.cockpit-kort .stapel>i{display:block;height:100%;transition:width .8s}
-/* Detaljlåda */
+.cockpit-flikar button[aria-selected="true"]{background:var(--lank);border-color:var(--lank);color:var(--yta)}
+
+/* Huvudrad (mockupens header med statuspiller) */
+.ck-huvud{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px;
+  background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie)}
+.ck-chip{font-family:var(--mono);font-size:10px;letter-spacing:1.6px;color:var(--dampad);border:1px solid var(--kant);border-radius:99px;padding:4px 10px}
+.ck-piller{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--dampad)}
+.ck-piller b{color:var(--text)}
+.ck-raknare{border:1px solid var(--kant);border-radius:99px;padding:3px 10px;color:var(--dampad);text-decoration:none}
+.ck-raknare.har{color:var(--du);border-color:var(--du);animation:blinka 1.6s ease-in-out infinite}
+.ck-raknare.har b{color:var(--du)}
+.ck-budgetmini{display:inline-block;width:110px;height:4px;border-radius:99px;background:var(--yta-2);overflow:hidden;vertical-align:middle}
+.ck-budgetmini>i{display:block;height:100%;background:var(--du);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.ck-system{display:inline-flex;align-items:center;gap:8px;color:var(--ok);font-weight:600}
+.ck-puls{position:relative;width:9px;height:9px;border-radius:50%;background:var(--ok)}
+.ck-puls::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--ok);animation:ring 1.8s ease-out infinite}
+
+/* Layout: karta + kort till vänster, terminal till höger (mockupens 1.55fr/1fr) */
+.ck-layout{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;align-items:start}
+.ck-paneltitel{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dampad);margin:2px 4px 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.live-tag{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:1px;color:var(--yta);background:var(--ok);border-radius:4px;padding:2px 6px;text-transform:none}
+.ck-karta{background:var(--yta);border:1px solid var(--kant);border-radius:18px;padding:8px}
+.ck-svg{width:100%;height:auto;display:block}
+
+/* SVG: flödeslinjer, paket, noder (mockup D/E) */
+.flode{fill:none;stroke-width:1.6;stroke-dasharray:5 7;opacity:.35;transition:opacity .3s}
+.flode.aktiv{opacity:.95;animation:flyt 1.1s linear infinite}
+.flode.stillast{stroke:var(--varning)!important;stroke-dasharray:3 5;opacity:.55;animation:flyt 2.8s linear infinite}
+.flode.pausad,.flode.dodad,.flode.stoppad{stroke-dasharray:2 6;opacity:.15;animation:none}
+.paket{opacity:0;transition:opacity .2s}
+.paket.aktiv{opacity:1}
+.nod{cursor:pointer}
+.nod .statusring{fill:none;opacity:0;stroke-width:2}
+.nod.arbetar .statusring{animation:nodpuls 1.4s ease-out infinite}
+.nod .kropp{fill:var(--yta);stroke-width:2;transition:filter .3s}
+.nod:hover .kropp,.nod:focus .kropp{filter:brightness(1.35)}
+.nod:focus{outline:none}
+.nod:focus-visible .kropp{stroke-width:3.5}
+.nod .bana{fill:none;stroke:var(--kant);stroke-width:4}
+.nod .bage{fill:none;stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
+.nod.stillast .kropp{animation:stillapuls 1.6s ease-in-out infinite;stroke:var(--varning)!important}
+.nod.pausad .kropp,.nod.dodad .kropp,.nod.stoppad .kropp{filter:grayscale(1) brightness(.75)}
+.nod.vilar .kropp{opacity:.7}
+.nod text{font-family:var(--mono);pointer-events:none}
+.nod-namn{font-size:12px;fill:var(--text);font-weight:600}
+.hubnamn{font-size:13.5px}
+.nod-sub{font-size:9.5px;letter-spacing:1px;fill:var(--dampad)}
+.nod-sub.stopp{fill:var(--fel)}
+.nod-sub.still{fill:var(--varning)}
+.nod-sub.dod,.nod.dodad text{fill:var(--dampad)}
+.nod-mitt{font-size:12px;font-weight:600;fill:var(--text)}
+.agentprick{stroke:var(--yta);stroke-width:2}
+.hub{cursor:default}
+.hub .halo{fill:none;stroke:var(--du);stroke-width:1;stroke-dasharray:3 6;opacity:.18}
+.hubkropp{stroke:var(--du)!important;stroke-width:2.5!important}
+.fasetikett{font-family:var(--mono);font-size:10px;letter-spacing:2.5px;fill:var(--dampad)}
+.faslinje{stroke:var(--kant);stroke-dasharray:2 6}
+
+/* Per-rad-kort med egen minilogg (mockup D/E) */
+.ck-kortrad{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:12px}
+.ck-kort{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:7px;min-height:150px;
+  transition:transform .18s,border-color .18s,opacity .3s}
+.ck-kort:hover,.ck-kort:focus-visible{transform:translateY(-2px);border-color:var(--lank)}
+.ck-kort .huvud{display:flex;align-items:center;gap:8px}
+.ck-kort .prick{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.ck-kort .prick.pulserar{animation:blinka 1.1s ease-in-out infinite}
+.ck-kort .namn{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-kort .roll{margin-left:auto;font-family:var(--mono);font-size:9.5px;color:var(--dampad);text-transform:uppercase}
+.ck-kort .badge{margin-left:auto;font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:1px;padding:2.5px 7px;border-radius:5px;text-transform:uppercase;flex-shrink:0;border:1px solid currentColor}
+.ck-kort .badge.fas{color:var(--projekt)}
+.ck-kort .badge.stopp{color:var(--fel);animation:blinka 1.4s ease-in-out infinite}
+.ck-kort .badge.still{color:var(--varning);animation:blinka 1.4s ease-in-out infinite}
+.ck-kort .badge.paus,.ck-kort .badge.dod{color:var(--dampad)}
+.ck-kort.stoppad{border-color:var(--fel);background:var(--fel-bg)}
+.ck-kort.stoppad .namn{color:var(--fel)!important}
+.ck-kort.stillast{border-color:var(--varning);background:var(--varning-bg)}
+.ck-kort.stillast .namn{color:var(--varning)}
+.ck-kort.pausad{opacity:.8}
+.ck-kort.dodad{opacity:.65}
+.ck-kort .uppgift{font-size:12px;color:var(--dampad);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ck-kort .agent-rad{font-size:11.5px;color:var(--dampad);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-kort .aprick{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.ck-minilogg{display:flex;flex-direction:column;justify-content:flex-end;min-height:56px;font-family:var(--mono);font-size:10.5px;line-height:1.5;color:var(--dampad);overflow:hidden}
+.ck-minilogg .mrad{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-stapel{height:4px;border-radius:99px;background:var(--yta-2);overflow:hidden}
+.ck-stapel>i{display:block;height:100%;transition:width .8s}
+.ck-kort .fot{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--dampad)}
+.ck-atgarder{display:flex;gap:6px}
+.ck-atgarder .mini{font-size:11px;padding:4px 9px;border-radius:7px}
+.ck-atgarder .mini.ja,.cockpit-knappar .ja,.ck-modal .ja{border-color:var(--projekt);color:var(--projekt)}
+.ck-atgarder .mini.auk,.cockpit-knappar .auk{border-color:var(--du);color:var(--du)}
+
+/* Terminalen (Live Activity Log) */
+.ck-hoger{position:sticky;top:12px}
+.ck-terminal{background:var(--yta);border:1px solid var(--kant);border-radius:18px;padding:12px 16px;height:560px;overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-end;font-family:var(--mono);font-size:11.5px;line-height:1.9}
+.ck-terminal .tl{display:flex;gap:10px}
+.ck-terminal .tid{color:var(--dampad);flex-shrink:0;font-size:10.5px}
+.ck-terminal .vem{flex-shrink:0;width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ck-terminal .txt{overflow:hidden;text-overflow:ellipsis}
+.ck-terminal .nu-rad{background:var(--du-bg);border-left:2px solid var(--du);margin:0 -16px;padding:0 16px 0 14px}
+.ck-tomlogg{margin:8px 4px}
+/* Nya rader glider in (mockupens .tl / minilogg med @keyframes in) */
+.ck-ny{opacity:0;transform:translateY(5px);animation:in .3s forwards}
+
+/* Beslutsstacken nere till höger (mockup) */
+.ck-beslut-stack{position:fixed;right:18px;bottom:18px;z-index:30;width:400px;max-width:calc(100vw - 32px);display:flex;flex-direction:column;gap:10px}
+.ck-beslut-kort{background:var(--yta);border:1px solid var(--du);border-radius:14px;padding:14px 16px;box-shadow:0 8px 32px rgba(0,0,0,.25)}
+.ck-beslut-kort.ck-ny{opacity:1;transform:none;animation:beslutIn .35s cubic-bezier(.2,.8,.2,1)}
+.bk-titel{font-family:var(--mono);font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--du);display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.bk-prick{width:7px;height:7px;border-radius:50%;background:var(--du)}
+.bk-text{font-size:13px;color:var(--dampad);margin-bottom:10px}
+.bk-text b{color:var(--text)}
+.bk-knappar{display:flex;gap:7px;flex-wrap:wrap}
+.bk-knapp{font-family:var(--mono);font-size:11px;padding:6px 10px;border-radius:8px;border:1px solid var(--kant);background:var(--yta-2);color:var(--text);text-decoration:none;cursor:pointer;transition:transform .15s}
+.bk-knapp:hover{transform:translateY(-1px)}
+.bk-knapp.ja{border-color:var(--projekt);color:var(--projekt)}
+.bk-knapp.auktoritet{border-color:var(--du);color:var(--du)}
+.bk-knapp.nej{color:var(--dampad)}
+.ck-beslut-fler{font-family:var(--mono);font-size:11px;text-align:right}
+
+/* Detaljlåda (mockup: från höger, 0,3 s) */
 .cockpit-bakgrund{position:fixed;inset:0;background:rgba(10,12,18,.55);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
 .cockpit-bakgrund.oppna{opacity:1;pointer-events:auto}
-.cockpit-lada{position:fixed;top:0;right:0;bottom:0;width:460px;max-width:94vw;background:var(--yta);border-left:1px solid var(--kant);
+.cockpit-lada{position:fixed;top:0;right:0;bottom:0;width:450px;max-width:94vw;background:var(--yta);border-left:1px solid var(--kant);
   transform:translateX(102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:50;display:flex;flex-direction:column;box-shadow:-18px 0 50px rgba(0,0,0,.35)}
 .cockpit-lada.oppna{transform:none}
 .cockpit-lada .lh{padding:18px 20px;border-bottom:1px solid var(--kant);display:flex;align-items:center;gap:11px}
-.cockpit-lada .lh h3{font-size:17px}
+.cockpit-lada .lh h3{font-size:17px;font-family:var(--display)}
 .cockpit-lada .lh .roll{font-family:var(--mono);font-size:9.5px;letter-spacing:1.5px;color:var(--dampad);text-transform:uppercase}
+.cockpit-lada .lh .stang{margin-left:auto}
+.lprick{width:11px;height:11px;border-radius:50%;flex-shrink:0}
 .cockpit-lada .kropp{flex:1;overflow-y:auto;padding:18px 20px}
 .cockpit-statrad{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
 .cockpit-stat{background:var(--yta-2);border:1px solid var(--kant);border-radius:10px;padding:10px 12px}
+.cockpit-stat.bred{grid-column:1/-1}
 .cockpit-stat .l{font-family:var(--mono);font-size:9px;letter-spacing:1.3px;color:var(--dampad);text-transform:uppercase;margin-bottom:4px}
 .cockpit-stat .v{font-family:var(--mono);font-size:13px;font-weight:600}
 .cockpit-sektion{font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--dampad);text-transform:uppercase;margin:15px 0 7px}
+.ck-orderkort{background:var(--moln-bg);border:1px solid var(--kant);border-radius:10px;padding:10px 12px;font-size:13px}
+.ck-orderkort.varn{background:var(--varning-bg);border-color:var(--varning)}
 .cockpit-historik{font-family:var(--mono);font-size:11px;line-height:1.7}
 .cockpit-historik .hnd{display:flex;gap:9px;padding:4px 0;border-bottom:1px dashed var(--kant)}
 .cockpit-historik .hnd:last-child{border-bottom:none}
+.cockpit-historik .htid{color:var(--dampad);flex-shrink:0}
 .cockpit-milstolpe{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--kant);font-size:13px}
 .cockpit-milstolpe:last-child{border-bottom:none}
 .cockpit-milstolpe .kill{font-family:var(--mono);font-size:10px;color:var(--dampad);margin-left:auto}
 .cockpit-knappar{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px}
-/* Mörkt tema: glas och glow */
+.cockpit-knappar .farlig,.farlig-knapp{border:1px solid var(--fel);color:var(--fel);background:var(--fel-bg)}
+.farlig-knapp{display:inline-block;padding:8px 12px;border-radius:var(--radie-s);text-decoration:none;font-weight:600}
+
+/* Modaler (auktoritet, riktning, stoppa) */
+.ck-modal-bak{position:fixed;inset:0;background:rgba(3,5,10,.6);z-index:60;display:grid;place-items:center;padding:16px}
+.ck-modal{background:var(--yta);border:1px solid var(--du);border-radius:16px;padding:20px 22px;width:540px;max-width:100%;animation:beslutIn .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;gap:12px}
+.ck-modal h3{font-family:var(--display);font-size:18px}
+.ck-modal textarea{min-height:110px;width:100%}
+.ck-modal-knappar{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.auk-rad{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;padding:11px 13px;border:1px solid var(--kant);border-radius:10px;background:var(--yta-2);color:var(--text);text-decoration:none;cursor:pointer}
+.auk-rad:hover,.auk-rad:focus-visible{border-color:var(--du);background:var(--du-bg)}
+.auk-rad .t{display:block;font-weight:600}
+.auk-rad .d{display:block;font-size:12px;color:var(--dampad)}
+.auk-rad .pris{font-family:var(--mono);font-size:11px;color:var(--du);flex-shrink:0}
+.auk-notis{font-family:var(--mono);font-size:10px;color:var(--dampad);text-align:center}
+
+/* Keyframes (exakt mockupens) */
+@keyframes ring{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.9);opacity:0}}
+@keyframes blinka{50%{opacity:.35}}
+@keyframes flyt{to{stroke-dashoffset:-24}}
+@keyframes nodpuls{0%{opacity:.9;stroke-width:2}100%{opacity:0;stroke-width:14}}
+@keyframes stillapuls{0%,100%{stroke-width:2}50%{stroke-width:5}}
+@keyframes in{to{opacity:1}}
+@keyframes beslutIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+
+/* Mörkt tema: glas och glow som i mockupen */
 @media (prefers-color-scheme:dark){
-  html:not([data-theme="light"]) .cockpit-mat,html:not([data-theme="light"]) .cockpit-karta,html:not([data-theme="light"]) .cockpit-logg,html:not([data-theme="light"]) .cockpit-kort{background:rgba(255,255,255,.035);backdrop-filter:blur(10px)}
+  html:not([data-theme="light"]) .ck-karta,html:not([data-theme="light"]) .ck-terminal,html:not([data-theme="light"]) .ck-kort,html:not([data-theme="light"]) .ck-huvud{background:rgba(255,255,255,.035);backdrop-filter:blur(10px)}
+  html:not([data-theme="light"]) .nod.arbetar .kropp{filter:drop-shadow(0 0 10px currentColor)}
 }
-html[data-theme="dark"] .cockpit-mat,html[data-theme="dark"] .cockpit-karta,html[data-theme="dark"] .cockpit-logg,html[data-theme="dark"] .cockpit-kort{background:rgba(255,255,255,.035);backdrop-filter:blur(10px)}
-@media(max-width:1000px){.cockpit-split{grid-template-columns:1fr}.cockpit-rad{grid-template-columns:repeat(2,1fr)}}
+html[data-theme="dark"] .ck-karta,html[data-theme="dark"] .ck-terminal,html[data-theme="dark"] .ck-kort,html[data-theme="dark"] .ck-huvud{background:rgba(255,255,255,.035);backdrop-filter:blur(10px)}
+html[data-theme="dark"] .nod.arbetar .kropp{filter:drop-shadow(0 0 10px currentColor)}
+
+/* Mindre rörelse: ingen animation, inga övergångar, inga paket. Allt innehåll och all
+   statustext finns kvar (WCAG 2.3.3). */
+@media (prefers-reduced-motion:reduce){
+  .ck-skal *,.ck-skal *::before,.ck-skal *::after{animation:none!important;transition:none!important}
+  .ck-skal .paket{display:none}
+  .ck-skal .ck-ny{opacity:1;transform:none}
+}
+@media(max-width:1100px){.ck-layout{grid-template-columns:1fr}.ck-hoger{position:static}.ck-terminal{height:320px}.ck-kortrad{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.ck-kortrad{grid-template-columns:1fr}.ck-piller{gap:10px}.ck-beslut-stack{position:static;width:auto;max-width:none;margin-top:12px}}
