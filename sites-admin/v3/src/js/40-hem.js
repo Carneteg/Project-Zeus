@@ -10,6 +10,7 @@ async function vyHem(){
   const proj=celler.filter(c=>c.niva==='projekt'),zeus=celler.find(c=>c.niva==='zeus'),tot=celler.find(c=>c.niva==='totalt');
   const nP=ko.filter(r=>r.niva==='projekt').length,nZ=ko.length-nP;
   const a=$('beslutAntal');if(a){a.hidden=!ko.length;a.textContent=ko.length;}
+  pcNotisKo(ko);
   const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0);
   const nasta=trappa&&trappa.next_threshold?Number(trappa.next_threshold):null;
   const andel=nasta?Math.max(0,Math.min(100,Math.round(100*Number(trappa.net_this_month)/nasta))):0;

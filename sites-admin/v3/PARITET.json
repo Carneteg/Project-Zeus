@@ -846,7 +846,8 @@
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
-   "status": "ej_byggd"
+   "status": "byggd",
+   "motivering": "Paritet C etapp A: sektionen Versioner i cellens Under huven listar godkända delar med verifierad sha (zeus_byggorder) och återställningarna (zeus_kod_aterstallningar). Återställningen begärs i Styrning (210)."
   },
   {
    "id": "spec.export",
@@ -855,7 +856,8 @@
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
-   "status": "ej_byggd"
+   "status": "byggd",
+   "motivering": "Paritet C etapp B: knappen Exportera projektets data i Under huven sparar zeus_projekt_export (219) som JSON. Security invoker, bara ägaren, utan Stripe-kontots id och rådata om besökare. Koden finns i projektets repo. Fungerar när migration 219 är i drift."
   },
   {
    "id": "spec.initiativ",
@@ -882,20 +884,22 @@
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 1,
-   "status": "ej_byggd"
+   "status": "byggd",
+   "motivering": "Paritet C etapp A: sektionen Händelselogg i Läge och drift läser zeus_handelselogg (192) med filter på nivå och typ och Visa fler."
   },
   {
    "id": "spec.notiser",
    "funktion": "Notiser för nya beslut",
    "idag": "",
-   "ny": "#projekt/drift",
-   "niva": "projekt",
+   "ny": "#beslut",
+   "niva": "global",
    "skiva": 7,
-   "status": "ej_byggd"
+   "status": "byggd",
+   "motivering": "Paritet C etapp A: webbläsarens notis för nya beslut medan Kommandobryggan är öppen, slås på i Beslutskön. Push utan öppen sida kräver en ny nyckel och är inte byggt."
   },
   {
    "id": "spec.agent",
-   "funktion": "Agent per cell: instruktioner, skills, MCP",
+   "funktion": "Agent per cell: instruktioner och skills (MCP per cell flyttat till roadmapen)",
    "idag": "",
    "ny": "#projekt/agent",
    "niva": "projekt",
@@ -909,7 +913,8 @@
    "ny": "#portfolj",
    "niva": "projekt",
    "skiva": 8,
-   "status": "ej_byggd"
+   "status": "byggd",
+   "motivering": "Paritet C etapp B: kolumnen Mot prognos i Portföljen läser zeus_prognos_utfall (219): utfall mot prognos för försök med båda, testfall räknas inte. Fungerar när migration 219 är i drift; innan dess visas okänt."
   },
   {
    "id": "spec.import",
@@ -918,7 +923,8 @@
    "ny": "#portfolj",
    "niva": "projekt",
    "skiva": 8,
-   "status": "ej_byggd"
+   "status": "struken",
+   "motivering": "Flyttad till roadmapen (Tobias 2026-11-04: \"flytta MCP och import\"). Import av befintligt projekt i karantän är ett eget produktsteg med karantänrepo, licens- och hemlighetsskanning och godkännandeflöde, inte ett krav för att byta från gamla sidan. Steg 1 finns i projektmottagningen (#434)."
   },
   {
    "id": "spec.stripe",
@@ -927,7 +933,8 @@
    "ny": "#projekt/drift",
    "niva": "projekt",
    "skiva": 7,
-   "status": "ej_byggd"
+   "status": "byggd",
+   "motivering": "Paritet C etapp A: Drift visar besök, köpklick och köp senaste 7 dagarna (zeus_projekt_besok_7d) och bokade annonser (zeus_projekt_annonser) bredvid den verifierade Stripe-intäkten."
   },
   {
    "id": "spec.roadmap-zeus",

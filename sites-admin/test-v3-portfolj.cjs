@@ -97,8 +97,22 @@ const sektion = (h, id) => { const i = h.indexOf('id="ark-' + id + '"'); assert(
   assert(!h.includes('Pausad sak') && !h.includes('>Gammal<'), 'standardfiltret visar bara aktiva');
   assert(h.includes('Väntar på dig · 1') && h.includes('<b>Beta &lt;elpris&gt;:</b></a> Godkänn produktkraven'), 'det som väntar på dig står överst, escapat');
   assert(h.indexOf('data-pf-projekt="' + B + '"') < h.indexOf('data-pf-projekt="' + A + '"'), 'projektet som väntar på dig via förloppet sorteras först');
-  assert(h.includes('<th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th>'), 'portföljens sex kolumner');
+  assert(h.includes('<th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num" title="Utfall mot prognos för byggförsöken">Mot prognos</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th>'), 'portföljens sju kolumner');
   const a = radAv(h, A);
+  // 219: prognos mot utfall. Utan rad i vyn står ett streck (inte 0 %); med rad avvikelsen och underlaget i titeln.
+  assert(radAv(h, A).includes('data-pf-prognos title="Inga försök med både prognos och utfall än">–<'), 'ingen prognos ger ett streck');
+  {
+    const d = bas(); d.zeus_prognos_utfall = [{ project_id: A, forsok: 3, jamforda: 2, prognos_sek: 20, utfall_sek: 26, avvikelse_procent: 30, prognos_min: 10, utfall_min: 12, kostnad_totalt_sek: 27, senast: new Date().toISOString() },
+      { project_id: B, forsok: 1, jamforda: 1, prognos_sek: '10.0000', utfall_sek: '8.0000', avvikelse_procent: '-20.0', prognos_min: 1, utfall_min: 1, kostnad_totalt_sek: 8, senast: new Date().toISOString() }];
+    const t = setup(d); await t.ctx.vyPortfolj(); const g = t.h();
+    assert(radAv(g, A).includes('title="Prognos 20 kr, utfall 26 kr i 2 försök">+30 %<'), 'en överskriden prognos');
+    assert(radAv(g, B).includes('>−20 %<'), 'en underskriden prognos med numeriska strängar');
+    d.zeus_prognos_utfall[0].project_id = 'inte-ett-id';
+    const u = setup(d); await u.ctx.vyPortfolj();
+    assert(radAv(u.h(), A).includes('data-pf-prognos title="Prognosen kunde inte läsas">okänt<'), 'en rad som bryter kontraktet gör prognosen okänd');
+    const v = setup(bas(), { felTabell: 'zeus_prognos_utfall' }); await v.ctx.vyPortfolj();
+    assert(radAv(v.h(), A).includes('>okänt<') && v.h().includes('Beta'), 'en oläsbar prognos är okänd, portföljen visas ändå');
+  }
   assert(a.includes('<b>Bygge</b> i 5 dagar') && a.includes('class="klar"') && a.includes('class="nu"'), 'fas, dagar i fasen och fasstegen');
   assert(a.includes('data-halsa="pagar">Pågår<'), 'ett friskt aktivt projekt har hälsan Pågår');
   assert(a.includes('>okänt</td>'), 'budget bygge utan förlopp är okänd, inte 0');
