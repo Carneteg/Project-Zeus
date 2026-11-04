@@ -690,3 +690,7 @@ kvarlämnad som "öppna punkter".
 - Parallella order får bara väljas när explicita beroenden är godkända och sökvägar inte överlappar. Saknat `beror_pa` betyder sekventiellt för bakåtkompatibilitet.
 - Gemensamma skrivbara artefakter skapar mergekonflikter. Använd en journal per order.
 - Ägarens uppgiftsspecifika rollbeslut gäller framför äldre stående rolltext: Codex bygger migration 212; Claude får endast granska exakt sluthead.
+
+### 2026-11-04 — Ett driftkvitto omfattar också status och genererad karta
+
+Flytta migrationen till `i_drift`, skriv om dess `driftordning`, uppdatera `KARTA.migration`/`datum` och bygg om sidan i samma kvitto. Ange loggtid i UTC och skilj historiska driftprov från ännu oprövat skarpt utfall. Bevara senare main-ändringar när en äldre kvittogren kompletteras.
