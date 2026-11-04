@@ -7,7 +7,7 @@
    kontrasten för varje färgpar i båda temana. */
 :root{
   color-scheme: light dark;
-  --bg:        light-dark(#f3f4f7, #12141b);
+  --bg:        light-dark(#f3f4f7, #07090f);
   --yta:       light-dark(#ffffff, #1b1e28);
   --yta-2:     light-dark(#eceef3, #242836);
   --kant:      light-dark(#d9dce5, #2e3242);
@@ -31,6 +31,30 @@
   --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --radie: 12px; --radie-s: 8px;
+  /* Mission Control (O8, #495; referens docs/ux/mission-control/mc-skin.css). Glasytor och glow i mörkt
+     tema; i ljust tema är ytorna solida och glow genomskinlig, så den platta karaktären behålls.
+     --yta förblir solid: den används som textfärg på fyllda etiketter. */
+  --glas:        light-dark(#ffffff, rgba(255,255,255,.04));
+  --glas-2:      light-dark(#eceef3, rgba(255,255,255,.07));
+  --glas-kant:   light-dark(#d9dce5, rgba(255,255,255,.09));
+  --glas-kant-2: light-dark(#c4c8d4, rgba(255,255,255,.16));
+  --du-ton:      light-dark(#fbeedd, rgba(240,166,78,.05));
+  --du-kant:     light-dark(#e3c39c, rgba(240,166,78,.3));
+  --du-kant-2:   light-dark(#c98a43, rgba(240,166,78,.55));
+  --projekt-ton: light-dark(#e1f3ea, rgba(111,211,191,.13));
+  --zeus-ton:    light-dark(#e7e8fb, rgba(179,182,255,.13));
+  --glow-du:      light-dark(transparent, rgba(240,166,78,.16));
+  --glow-zeus:    light-dark(transparent, rgba(179,182,255,.16));
+  --glow-moln:    light-dark(transparent, rgba(124,184,226,.16));
+  --glow-projekt: light-dark(transparent, rgba(111,211,191,.16));
+  --lada-bg:     light-dark(#ffffff, #0c0f18);
+  --snabb: .22s; --normal: .45s; --andning: 3.2s; --glid: cubic-bezier(.2,.8,.2,1);
+  --blur: 0px; --bg-glod: none;
 }
+/* Det som inte är en färg kan inte bära light-dark(): blur och bakgrundens glöd följer temat här. */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--blur:14px;
+  --bg-glod:radial-gradient(1100px 500px at 20% -10%, rgba(179,182,255,.08), transparent 60%),radial-gradient(900px 500px at 90% 110%, rgba(111,211,191,.05), transparent 60%)}}
+:root[data-theme="dark"]{--blur:14px;
+  --bg-glod:radial-gradient(1100px 500px at 20% -10%, rgba(179,182,255,.08), transparent 60%),radial-gradient(900px 500px at 90% 110%, rgba(111,211,191,.05), transparent 60%)}
 :root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{color-scheme:dark}

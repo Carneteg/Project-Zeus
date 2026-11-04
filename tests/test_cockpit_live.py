@@ -83,26 +83,30 @@ class CockpitLive(unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
 
-    def _sida(self, **ctx):
+    def _svara(self, route):
+        u = urlparse(route.request.url)
+        if u.hostname == "esm.sh":
+            return route.fulfill(content_type="application/javascript", body=STUB)
+        if u.hostname == "kommandobryggan.test" and u.path == "/v3/":
+            return route.fulfill(content_type="text/html", body=self.html)
+        if u.hostname == "kommandobryggan.test" and u.path == "/v3/PARITET.json":
+            return route.fulfill(content_type="application/json", body=self.paritet)
+        return route.abort()  # inget annat når nätet
+
+    def _kontext(self, tema="dark", **ctx):
+        """En sida med den fejkade Supabase-klienten; delas med tests/test_mission_control.py."""
         c = self.browser.new_context(viewport=ctx.pop("viewport", {"width": 1440, "height": 1000}),
-                                     color_scheme="dark", **ctx)
+                                     color_scheme=tema, **ctx)
         self.addCleanup(c.close)
         p = c.new_page()
         fel = []
         p.on("pageerror", lambda e: fel.append(str(e)))
         p.on("dialog", lambda d: d.dismiss())
+        p.route("**/*", self._svara)
+        return p, fel
 
-        def svara(route):
-            u = urlparse(route.request.url)
-            if u.hostname == "esm.sh":
-                return route.fulfill(content_type="application/javascript", body=STUB)
-            if u.hostname == "kommandobryggan.test" and u.path == "/v3/":
-                return route.fulfill(content_type="text/html", body=self.html)
-            if u.hostname == "kommandobryggan.test" and u.path == "/v3/PARITET.json":
-                return route.fulfill(content_type="application/json", body=self.paritet)
-            return route.abort()  # inget annat når nätet
-
-        p.route("**/*", svara)
+    def _sida(self, **ctx):
+        p, fel = self._kontext(**ctx)
         p.goto(HEM)
         p.wait_for_selector("#ckSkal", timeout=10000)
         return p, fel
