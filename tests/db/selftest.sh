@@ -47,6 +47,10 @@ $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
 $Q -d "$DB" -f "$DIR/governance_acl_163.sql"
 $Q -d "$DB" -f "$DIR/vaxel_avstam_acl_163.sql"
 $Q -d "$DB" -f "$DIR/vaxel_osaker_164.sql"
+# 218 (Codex R1): ingen app-roll skriver exekverarens bytesdag, prov eller dygnslogg.
+$Q -d "$DB" -f "$DIR/exekverare_acl_218.sql"
+# 218 (Codex R6): självtestet med verklig historik och en pågående molnkörning.
+$Q -d "$DB" -f "$DIR/exekverare_historik_218.sql"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

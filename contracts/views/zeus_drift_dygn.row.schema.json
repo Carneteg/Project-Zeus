@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://zeus.contracts/views/zeus_drift_dygn.row.v3.json",
-  "title": "Vy zeus_drift_dygn: stabil drift per dygn (fas 0, 040, 042 och 071)",
-  "description": "Bara läsning, bara ägaren. Ett dygn i svensk tid de senaste 60 dagarna. stabil är sant när alla villkor är sanna: nattens självtester gröna, exekveraren sedd varje timme, minst ett lyckat växelanrop för zeus med under 5 % fel, budgeten hållen och inget uppdrag i felkön. Grind 0 kräver 14 stabila dygn i rad. Sites visar de senaste 14 dygnen: order dag desc, limit 14.",
+  "$id": "https://zeus.contracts/views/zeus_drift_dygn.row.v4.json",
+  "title": "Vy zeus_drift_dygn: stabil drift per dygn (fas 0, 040, 042, 071 och 218)",
+  "description": "Bara läsning, bara ägaren. Ett dygn i svensk tid de senaste 60 dagarna. stabil är sant när alla villkor är sanna: nattens självtester gröna, exekveraren i drift, minst ett lyckat växelanrop för zeus med under 5 % fel, budgeten hållen och inget uppdrag i felkön. Exekveraren (218): från bytesdagen i zeus_exekverare_matt mäts molnexekvering på begäran: svepet och hälsoprovet i varje avslutad timme, inga hinder, inget startbart arbete som blev liggande och inga molnkörningar som uteblev, hängde eller fick runtime_fel utan räddning samma dygn. exekverare_lage är arbetade, vilande eller fel (stängda dygn ur zeus_exekverare_dygnslogg, dagen hittills live); före bytesdagen null och pulsmåttet från 040 gäller. Grind 0 kräver 14 stabila dygn i rad. Sites visar de senaste dygnen: order dag desc.",
   "type": "object",
   "required": [
     "dag",
@@ -37,6 +37,18 @@
     },
     "stabil": {
       "type": "boolean"
+    },
+    "exekverare_lage": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "arbetade",
+        "vilande",
+        "fel",
+        null
+      ]
     }
   }
 }
