@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_export.response.v1.json",
+  "title": "RPC zeus_projekt_export(): svar",
+  "description": "tabeller har en lista per nyckel, högst tak_per_tabell rader var; en nyckel som nådde taket står i trunkerade.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "project_id",
+    "exporterad_at",
+    "projekt",
+    "tabeller",
+    "trunkerade",
+    "tak_per_tabell"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "exporterad_at": {
+      "type": "string"
+    },
+    "projekt": {
+      "type": "object",
+      "not": {
+        "required": [
+          "stripe_account_id"
+        ]
+      }
+    },
+    "tabeller": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mandat",
+        "byggplaner",
+        "byggordrar",
+        "forsok",
+        "tillagg",
+        "overstyrningar",
+        "kodaterstallningar",
+        "projektfiler",
+        "annonser",
+        "roadmap",
+        "styrelsearenden",
+        "kostnadsposter_styrelse",
+        "besok_7d"
+      ],
+      "properties": {
+        "mandat": {
+          "type": "array"
+        },
+        "byggplaner": {
+          "type": "array"
+        },
+        "byggordrar": {
+          "type": "array"
+        },
+        "forsok": {
+          "type": "array"
+        },
+        "tillagg": {
+          "type": "array"
+        },
+        "overstyrningar": {
+          "type": "array"
+        },
+        "kodaterstallningar": {
+          "type": "array"
+        },
+        "projektfiler": {
+          "type": "array"
+        },
+        "annonser": {
+          "type": "array"
+        },
+        "roadmap": {
+          "type": "array"
+        },
+        "styrelsearenden": {
+          "type": "array"
+        },
+        "kostnadsposter_styrelse": {
+          "type": "array"
+        },
+        "besok_7d": {
+          "type": "array"
+        }
+      }
+    },
+    "trunkerade": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tak_per_tabell": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

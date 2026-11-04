@@ -2353,7 +2353,7 @@ function vySaFunkar(){
 // projekt_id och board_revenue. Varje källa läses för sig; en källa som inte kan läsas eller har
 // oväntad form visas som okänd, aldrig som tom eller 0. Vyerna läser bara och visar aldrig Zeus
 // egna inställningar eller hälsa.
-const PF_V3={forlopp:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_forlopp.row.v3.json","title":"Vy zeus_projekt_forlopp: förlopp, estimat och vad ägaren behöver göra per projekt (133)","description":"Bara ägaren. Byggen, kostnad per bygge, systemkartans komponenter (utom de ägaren lagt utanför scope), uppskattat antal uppdrag kvar, trolig totalkostnad och kraver_atgard när budgeten inte räcker eller kostnadstaket stoppade ett bygge. Estimatet är en uppskattning. 143: kravversion (senaste), levererad_kravversion, tillagg_vantar och vantar_pa visas skilt från den levererade produkten.","type":"object","required":["project_id","projekt","budget_bygge_sek","uppdrag_kvar_uppskattning","trolig_total_sek"],"properties":{"project_id":{"type":"string"},"projekt":{"type":"string"},"bygg_status":{"type":["string","null"]},"url":{"type":["string","null"]},"budget_bygge_sek":{"type":"number"},"hojningar_sek":{"type":"number"},"forbrukat_bygge_sek":{"type":["number","null"]},"bygg_uppdrag":{"type":"integer"},"bygg_klara":{"type":"integer"},"bygg_misslyckade":{"type":"integer"},"pagaende":{"type":"integer"},"snitt_per_bygg_sek":{"type":["number","null"]},"senast":{"type":["string","null"]},"karta_ritad_at":{"type":["string","null"]},"komponenter_finns":{"type":"integer"},"komponenter_delvis":{"type":"integer"},"komponenter_saknas":{"type":"integer"},"kvar":{"type":"array","items":{"type":"object"}},"uppdrag_tak_sek":{"type":"number"},"utanfor_scope":{"type":"array","items":{"type":"string"}},"scope_instruktion":{"type":["string","null"]},"senaste_fel":{"type":["string","null"]},"stoppad_av_kostnad":{"type":"boolean"},"uppdrag_kvar_uppskattning":{"type":"integer"},"kostnad_per_uppdrag_uppskattning":{"type":"number"},"budget_kvar_sek":{"type":"number"},"trolig_total_sek":{"type":"number"},"kraver_atgard":{"type":["string","null"]},"kravversion":{"type":["integer","null"]},"levererad_kravversion":{"type":["integer","null"]},"tillagg_vantar":{"type":"integer","minimum":0},"vantar_pa":{"type":["string","null"],"enum":["aktivt_uppdrag","nodstopp","mandat","kvot","budget","schema",null]}}}};
+const PF_V3={forlopp:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_forlopp.row.v3.json","title":"Vy zeus_projekt_forlopp: förlopp, estimat och vad ägaren behöver göra per projekt (133)","description":"Bara ägaren. Byggen, kostnad per bygge, systemkartans komponenter (utom de ägaren lagt utanför scope), uppskattat antal uppdrag kvar, trolig totalkostnad och kraver_atgard när budgeten inte räcker eller kostnadstaket stoppade ett bygge. Estimatet är en uppskattning. 143: kravversion (senaste), levererad_kravversion, tillagg_vantar och vantar_pa visas skilt från den levererade produkten.","type":"object","required":["project_id","projekt","budget_bygge_sek","uppdrag_kvar_uppskattning","trolig_total_sek"],"properties":{"project_id":{"type":"string"},"projekt":{"type":"string"},"bygg_status":{"type":["string","null"]},"url":{"type":["string","null"]},"budget_bygge_sek":{"type":"number"},"hojningar_sek":{"type":"number"},"forbrukat_bygge_sek":{"type":["number","null"]},"bygg_uppdrag":{"type":"integer"},"bygg_klara":{"type":"integer"},"bygg_misslyckade":{"type":"integer"},"pagaende":{"type":"integer"},"snitt_per_bygg_sek":{"type":["number","null"]},"senast":{"type":["string","null"]},"karta_ritad_at":{"type":["string","null"]},"komponenter_finns":{"type":"integer"},"komponenter_delvis":{"type":"integer"},"komponenter_saknas":{"type":"integer"},"kvar":{"type":"array","items":{"type":"object"}},"uppdrag_tak_sek":{"type":"number"},"utanfor_scope":{"type":"array","items":{"type":"string"}},"scope_instruktion":{"type":["string","null"]},"senaste_fel":{"type":["string","null"]},"stoppad_av_kostnad":{"type":"boolean"},"uppdrag_kvar_uppskattning":{"type":"integer"},"kostnad_per_uppdrag_uppskattning":{"type":"number"},"budget_kvar_sek":{"type":"number"},"trolig_total_sek":{"type":"number"},"kraver_atgard":{"type":["string","null"]},"kravversion":{"type":["integer","null"]},"levererad_kravversion":{"type":["integer","null"]},"tillagg_vantar":{"type":"integer","minimum":0},"vantar_pa":{"type":["string","null"],"enum":["aktivt_uppdrag","nodstopp","mandat","kvot","budget","schema",null]}}},prognos:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_prognos_utfall.row.v1.json","title":"Vy zeus_prognos_utfall: prognos mot utfall per projektcell (219)","description":"Security invoker över zeus_forsok, så bara ägaren ser rader. Bara försök med både prognos och utfall jämförs (jamforda); testfall räknas aldrig. avvikelse_procent = 100 × (utfall − prognos) / prognos, null utan jämförbar prognos. Sites: filtrera på project_id.","type":"object","additionalProperties":false,"required":["project_id","forsok","jamforda","prognos_sek","utfall_sek","avvikelse_procent","prognos_min","utfall_min","kostnad_totalt_sek","senast"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"forsok":{"type":"integer","minimum":0},"jamforda":{"type":"integer","minimum":0},"prognos_sek":{"type":["number","string"]},"utfall_sek":{"type":["number","string"]},"avvikelse_procent":{"type":["number","string","null"]},"prognos_min":{"type":["number","string"]},"utfall_min":{"type":["number","string"]},"kostnad_totalt_sek":{"type":["number","string"]},"senast":{"type":"string","format":"date-time"}}}};
 const PF_FASER=['Idé','Validering','Bygge','Lansering','Intäkt','Skala'];
 const PF_FILTER={aktiv:'Aktiva',pausad:'Pausade',dödad:'Avvecklade'};
 const PF_UPPDRAG_MAX=1000,PF_INTAKT_MAX=1000,BK_UPPDRAG_MAX=200;
@@ -2428,6 +2428,16 @@ function pfBudgetText(r){
  if(!r||!Number.isFinite(Number(r.budget_bygge_sek)))return 'okänt';
  return kr(Number(r.forbrukat_bygge_sek||0))+' av '+kr(Number(r.budget_bygge_sek));
 }
+// Prognos mot utfall (219): avvikelsen i procent för försök med både prognos och utfall. Utan läsbar vy
+// är den okänd; utan jämförbara försök står ett streck, aldrig 0 %.
+function pfPrognos(prognos,pid){
+ if(!prognos||prognos.fel)return {text:'okänt',titel:'Prognosen kunde inte läsas'};
+ const r=prognos.data.find(x=>x.project_id===pid);
+ if(!r||!(Number(r.jamforda)>0)||r.avvikelse_procent===null||r.avvikelse_procent==='')return {text:'–',titel:'Inga försök med både prognos och utfall än'};
+ const a=Number(r.avvikelse_procent);
+ if(!Number.isFinite(a))return {text:'okänt',titel:'Avvikelsen kunde inte läsas'};
+ return {text:(a>0?'+':a<0?'−':'')+Math.abs(a).toLocaleString('sv-SE')+' %',titel:'Prognos '+kr(r.prognos_sek)+', utfall '+kr(r.utfall_sek)+' i '+r.jamforda+' försök'};
+}
 // Verifierad intäkt: exakt bara när hela underlaget är läst; annars "minst" eller "okänt".
 function pfIntaktText(intakt,pid){
  if(!intakt||intakt.fel||!intakt.data)return 'okänt';
@@ -2452,6 +2462,7 @@ const pfLasProjekt=()=>las(async()=>{
  return d;
 });
 const pfLasForlopp=()=>las(()=>lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>q));
+const pfLasPrognos=()=>las(()=>lasVy('zeus_prognos_utfall',PF_V3.prognos,q=>q.limit(500)));
 // Uppdragen för portföljens projekt via båda kopplingarna i en omgång. Når svaret taket är listan ofullständig.
 function pfLasUppdrag(ids){
  ids=ids.filter(id=>PF_UUID.test(id));
@@ -2481,10 +2492,10 @@ function pfLasIntakt(ids){
 // ---- Portfölj ----
 let pfFilter='aktiv',pfData=null,pfRitad='';
 async function lasPortfolj(){
- const [projekt,forlopp]=await Promise.all([pfLasProjekt(),pfLasForlopp()]);
+ const [projekt,forlopp,prognos]=await Promise.all([pfLasProjekt(),pfLasForlopp(),pfLasPrognos()]);
  const ids=projekt.data?projekt.data.map(p=>p.id):[];
  const [uppdrag,intakt]=projekt.data?await Promise.all([pfLasUppdrag(ids),pfLasIntakt(ids)]):[{fel:'Projekten kunde inte läsas'},{fel:'Projekten kunde inte läsas'}];
- return {projekt,forlopp,uppdrag,intakt};
+ return {projekt,forlopp,uppdrag,intakt,prognos};
 }
 function pfRadFor(d){return id=>d.forlopp.fel?undefined:d.forlopp.data.find(r=>r.project_id===id)||null;}
 function pfRadHtml(p,d){
@@ -2499,6 +2510,7 @@ function pfRadHtml(p,d){
   +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text"><b>'+esc(p.phase||'Fas okänd')+'</b>'+(dagar!==null&&Number.isFinite(dagar)?' i '+dagar+' '+(dagar===1?'dag':'dagar'):'')+'</span></td>'
   +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')+'</td>'
   +'<td class="num">'+esc(pfBudgetText(r))+'</td>'
+  +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
   +'<td class="pf-nasta'+(nasta.du?' du':'')+'">'+esc(nasta.text)+(p.keep_alive_reason?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
   +'</tr>';
@@ -2521,7 +2533,7 @@ function ritaPortfolj(d){
  else if(d.intakt.data.partiell)noter.push('Intäktsunderlaget är större än det som lästes; summorna är minimivärden.');
  h+='<section class="kort" aria-label="Projektportfölj">'+(noter.length?'<p class="pf-not" role="status">'+esc(noter.join(' '))+'</p>':'')
   +'<p class="dampad">Klicka på en rad för att öppna projektets cell. Byggt, pågår och backlogg per område finns i projektets flikar.</p>'
-  +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
+  +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num" title="Utfall mot prognos för byggförsöken">Mot prognos</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
    +urval.map(p=>pfRadHtml(p,d)).join('')+'</tbody></table></div>'
    :'<p class="dampad">Inga '+PF_FILTER[pfFilter].toLowerCase()+' projekt.</p>')+'</section>';
  return h;
@@ -6825,7 +6837,7 @@ function uhRapporterHtml(d){
  if(v)h+=v.fel?'<p role="alert">'+esc(v.fel)+'</p>':'<h3>'+esc(v.rad.title||v.rad.path)+'</h3><pre style="white-space:pre-wrap;word-break:break-word">'+esc(v.rad.content||'Rapporten är tom.')+'</pre>';
  return h+'</section>';
 }
-function uhRita(){if(uhData&&$('vy'))$('vy').innerHTML='<div data-uh-vy>'+uhRepoHtml(uhData)+uhFilerHtml(uhData)+uhRapporterHtml(uhData)+'</div>';}
+function uhRita(){if(uhData&&$('vy'))$('vy').innerHTML='<div data-uh-vy>'+uhRepoHtml(uhData)+uhFilerHtml(uhData)+uhRapporterHtml(uhData)+exHtml(uhData.pid)+'</div>';}
 async function vyProjektUnderhuven(projekt){
  const vy=$('vy');
  if(!uhUuid(projekt)){uhData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
@@ -6930,6 +6942,51 @@ document.addEventListener('click',e=>{
  const t=e.target?.closest?.('[data-uh-ta-bort]');if(t&&!t.disabled){uhTaBort(t.dataset.uhTaBort);return;}
  const r=e.target?.closest?.('[data-uh-rapport]');if(r)uhOppnaRapport(r.dataset.uhRapport);
 });
+// ---------- v3: paritet C etapp B, export av cellens data (219) ----------
+// Knappen i Under huven hämtar zeus_projekt_export(p_projekt) och sparar svaret som en JSON-fil i
+// webbläsaren. Funktionen är security invoker och nekar alla utom ägaren; Stripe-kontots id och rådata om
+// besökare finns aldrig med. Argumenten och svaret prövas mot kontrakten, och en fil skapas bara av ett
+// svar som gäller exakt det projekt som är öppet. Koden ligger i projektets eget repo och laddas inte ner här.
+const EX_V3={
+ args:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_export.args.v1.json","title":"RPC zeus_projekt_export(): cellens data för nedladdning (219)","description":"Bara ägaren (is_admin). Security invoker: läser bara det RLS ger den inloggade. Ändrar ingenting. Stripe-kontots id och rådata om besökare tas aldrig med.","type":"object","additionalProperties":false,"required":["p_projekt"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ svar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_export.response.v1.json","title":"RPC zeus_projekt_export(): svar","description":"tabeller har en lista per nyckel, högst tak_per_tabell rader var; en nyckel som nådde taket står i trunkerade.","type":"object","additionalProperties":false,"required":["schema","project_id","exporterad_at","projekt","tabeller","trunkerade","tak_per_tabell"],"properties":{"schema":{"const":1},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"exporterad_at":{"type":"string"},"projekt":{"type":"object","not":{"required":["stripe_account_id"]}},"tabeller":{"type":"object","additionalProperties":false,"required":["mandat","byggplaner","byggordrar","forsok","tillagg","overstyrningar","kodaterstallningar","projektfiler","annonser","roadmap","styrelsearenden","kostnadsposter_styrelse","besok_7d"],"properties":{"mandat":{"type":"array"},"byggplaner":{"type":"array"},"byggordrar":{"type":"array"},"forsok":{"type":"array"},"tillagg":{"type":"array"},"overstyrningar":{"type":"array"},"kodaterstallningar":{"type":"array"},"projektfiler":{"type":"array"},"annonser":{"type":"array"},"roadmap":{"type":"array"},"styrelsearenden":{"type":"array"},"kostnadsposter_styrelse":{"type":"array"},"besok_7d":{"type":"array"}}},"trunkerade":{"type":"array","items":{"type":"string"}},"tak_per_tabell":{"type":"integer","minimum":1}}}
+};
+let exUpptagen=false,exMeddelande={pid:null,text:''};
+function exHtml(pid){
+ const m=exMeddelande.pid===pid?exMeddelande.text:'';
+ return '<section class="kort" id="exExport"><h2>Exportera projektets data</h2><p class="dampad">Hela cellens data i en JSON-fil: mandat, planer, byggordrar, försök, tillägg, överstyrningar, återställningar, projektfilernas uppgifter, annonser, roadmap, styrelseärenden och besök de senaste 7 dagarna. Koden finns i projektets repo. Stripe-kontots id och enskilda besökare tas inte med.</p>'
+  +'<p><button type="button" data-ex-export="'+esc(pid)+'"'+(exUpptagen?' disabled':'')+'>Ladda ner som JSON</button></p><p class="dampad" role="status" id="exStatus">'+esc(m)+'</p></section>';
+}
+function exSatt(pid,text){exMeddelande={pid,text};const s=$('exStatus');if(s)s.textContent=text;}
+// Returnerar filen som sparas ({namn, text}) eller null; själva nedladdningen sker i exLaddaNer.
+async function exHamta(pid){
+ const args={p_projekt:pid};
+ if(!PF_UUID.test(String(pid))||!schemaCheck(EX_V3.args,args)){exSatt(pid,'Projektet kunde inte identifieras.');return null;}
+ if(exUpptagen)return null;
+ exUpptagen=true;exSatt(pid,'Hämtar projektets data…');
+ try{
+  const {data,error}=await sb.rpc('zeus_projekt_export',args);
+  if(error){exSatt(pid,'Exporten kunde inte göras: '+String(error.message||'okänt fel').replace(/^zeus_spärr:\s*/,''));return null;}
+  if(!data||!schemaCheck(EX_V3.svar,data)||data.project_id!==pid||Object.hasOwn(data.projekt||{},'stripe_account_id')){exSatt(pid,'Svaret följer inte kontraktet. Ingen fil sparades.');return null;}
+  const slug=/^[a-z0-9][a-z0-9-]{0,60}$/.test(String(data.projekt.slug||''))?data.projekt.slug:pid.slice(0,8);
+  const dag=String(data.exporterad_at||'').slice(0,10).replace(/[^0-9-]/g,'')||'export';
+  const rader=Object.values(data.tabeller).reduce((s,t)=>s+t.length,0);
+  exSatt(pid,'Klar: '+rader+' rader'+(data.trunkerade.length?'. Taket '+data.tak_per_tabell+' rader nåddes för '+data.trunkerade.join(', ')+', så de delarna är ofullständiga.':'.'));
+  return {namn:'zeus-'+slug+'-'+dag+'.json',text:JSON.stringify(data,null,2)};
+ }catch{exSatt(pid,'Exporten kunde inte göras. Försök igen.');return null;}
+ finally{exUpptagen=false;}
+}
+async function exLaddaNer(pid){
+ const fil=await exHamta(pid);
+ if(!fil)return false;
+ try{
+  const url=URL.createObjectURL(new Blob([fil.text],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download=fil.namn;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  return true;
+ }catch{exSatt(pid,'Filen kunde inte sparas i webbläsaren.');return false;}
+}
+document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-ex-export]');if(b)exLaddaNer(b.dataset.exExport);});
 // ---------- v3: start ----------
 starta();
 

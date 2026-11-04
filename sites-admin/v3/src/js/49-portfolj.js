@@ -6,7 +6,7 @@
 // projekt_id och board_revenue. Varje källa läses för sig; en källa som inte kan läsas eller har
 // oväntad form visas som okänd, aldrig som tom eller 0. Vyerna läser bara och visar aldrig Zeus
 // egna inställningar eller hälsa.
-const PF_V3={forlopp:@contract("views/zeus_projekt_forlopp.row.schema.json")};
+const PF_V3={forlopp:@contract("views/zeus_projekt_forlopp.row.schema.json"),prognos:@contract("views/zeus_prognos_utfall.row.schema.json")};
 const PF_FASER=['Idé','Validering','Bygge','Lansering','Intäkt','Skala'];
 const PF_FILTER={aktiv:'Aktiva',pausad:'Pausade',dödad:'Avvecklade'};
 const PF_UPPDRAG_MAX=1000,PF_INTAKT_MAX=1000,BK_UPPDRAG_MAX=200;
@@ -81,6 +81,16 @@ function pfBudgetText(r){
  if(!r||!Number.isFinite(Number(r.budget_bygge_sek)))return 'okänt';
  return kr(Number(r.forbrukat_bygge_sek||0))+' av '+kr(Number(r.budget_bygge_sek));
 }
+// Prognos mot utfall (219): avvikelsen i procent för försök med både prognos och utfall. Utan läsbar vy
+// är den okänd; utan jämförbara försök står ett streck, aldrig 0 %.
+function pfPrognos(prognos,pid){
+ if(!prognos||prognos.fel)return {text:'okänt',titel:'Prognosen kunde inte läsas'};
+ const r=prognos.data.find(x=>x.project_id===pid);
+ if(!r||!(Number(r.jamforda)>0)||r.avvikelse_procent===null||r.avvikelse_procent==='')return {text:'–',titel:'Inga försök med både prognos och utfall än'};
+ const a=Number(r.avvikelse_procent);
+ if(!Number.isFinite(a))return {text:'okänt',titel:'Avvikelsen kunde inte läsas'};
+ return {text:(a>0?'+':a<0?'−':'')+Math.abs(a).toLocaleString('sv-SE')+' %',titel:'Prognos '+kr(r.prognos_sek)+', utfall '+kr(r.utfall_sek)+' i '+r.jamforda+' försök'};
+}
 // Verifierad intäkt: exakt bara när hela underlaget är läst; annars "minst" eller "okänt".
 function pfIntaktText(intakt,pid){
  if(!intakt||intakt.fel||!intakt.data)return 'okänt';
@@ -105,6 +115,7 @@ const pfLasProjekt=()=>las(async()=>{
  return d;
 });
 const pfLasForlopp=()=>las(()=>lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>q));
+const pfLasPrognos=()=>las(()=>lasVy('zeus_prognos_utfall',PF_V3.prognos,q=>q.limit(500)));
 // Uppdragen för portföljens projekt via båda kopplingarna i en omgång. Når svaret taket är listan ofullständig.
 function pfLasUppdrag(ids){
  ids=ids.filter(id=>PF_UUID.test(id));
@@ -134,10 +145,10 @@ function pfLasIntakt(ids){
 // ---- Portfölj ----
 let pfFilter='aktiv',pfData=null,pfRitad='';
 async function lasPortfolj(){
- const [projekt,forlopp]=await Promise.all([pfLasProjekt(),pfLasForlopp()]);
+ const [projekt,forlopp,prognos]=await Promise.all([pfLasProjekt(),pfLasForlopp(),pfLasPrognos()]);
  const ids=projekt.data?projekt.data.map(p=>p.id):[];
  const [uppdrag,intakt]=projekt.data?await Promise.all([pfLasUppdrag(ids),pfLasIntakt(ids)]):[{fel:'Projekten kunde inte läsas'},{fel:'Projekten kunde inte läsas'}];
- return {projekt,forlopp,uppdrag,intakt};
+ return {projekt,forlopp,uppdrag,intakt,prognos};
 }
 function pfRadFor(d){return id=>d.forlopp.fel?undefined:d.forlopp.data.find(r=>r.project_id===id)||null;}
 function pfRadHtml(p,d){
@@ -152,6 +163,7 @@ function pfRadHtml(p,d){
   +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text"><b>'+esc(p.phase||'Fas okänd')+'</b>'+(dagar!==null&&Number.isFinite(dagar)?' i '+dagar+' '+(dagar===1?'dag':'dagar'):'')+'</span></td>'
   +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')+'</td>'
   +'<td class="num">'+esc(pfBudgetText(r))+'</td>'
+  +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
   +'<td class="pf-nasta'+(nasta.du?' du':'')+'">'+esc(nasta.text)+(p.keep_alive_reason?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
   +'</tr>';
@@ -174,7 +186,7 @@ function ritaPortfolj(d){
  else if(d.intakt.data.partiell)noter.push('Intäktsunderlaget är större än det som lästes; summorna är minimivärden.');
  h+='<section class="kort" aria-label="Projektportfölj">'+(noter.length?'<p class="pf-not" role="status">'+esc(noter.join(' '))+'</p>':'')
   +'<p class="dampad">Klicka på en rad för att öppna projektets cell. Byggt, pågår och backlogg per område finns i projektets flikar.</p>'
-  +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
+  +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num" title="Utfall mot prognos för byggförsöken">Mot prognos</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
    +urval.map(p=>pfRadHtml(p,d)).join('')+'</tbody></table></div>'
    :'<p class="dampad">Inga '+PF_FILTER[pfFilter].toLowerCase()+' projekt.</p>')+'</section>';
  return h;
