@@ -71,11 +71,73 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .beslut .huvud{border-bottom-color:var(--glas-kant)}
 .beslut .vid-ja,.beslut .vid-nej{font-size:13px;padding-left:12px;border-left:2px solid var(--glas-kant)}
 .beslut .vid-ja{border-left-color:var(--ok)}.beslut .vid-nej{border-left-color:var(--fel)}
+.lada-vid .vid-ja,.lada-vid .vid-nej{font-size:13px;padding-left:12px;border-left:2px solid var(--glas-kant)}
+.lada-vid .vid-ja{border-left-color:var(--ok)}.lada-vid .vid-nej{border-left-color:var(--fel)}
+.lada-vid{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
 .beslut .ja,.beslut.niva-zeus .ja{background:var(--projekt-ton);border-color:var(--projekt);color:var(--projekt)}
 .beslut .ja:hover{background:var(--projekt);color:var(--yta)}
 .beslut.niva-zeus .ja{background:var(--zeus-ton);border-color:var(--zeus);color:var(--zeus)}
 .beslut.niva-zeus .ja:hover{background:var(--zeus);color:var(--yta)}
 .beslut .nej:hover{color:var(--fel);border-color:var(--fel)}
+
+/* ---------------------------------------------------------------- Vy-komponenter (O9, F1–F4)
+   Delade byggstenar för Hem, Beslutskö, Ekonomi och Portfölj. Uttrycket ligger här, inte i vyerna. */
+/* Mätkort (mockupens .mat/.matrad) med count-up-värde och stapel */
+.matrad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.matrad.tre{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mat{background:var(--glas);border:1px solid var(--glas-kant);border-radius:var(--radie);padding:14px 16px;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));transition:transform var(--snabb),border-color var(--snabb);min-width:0}
+.mat:hover{transform:translateY(-2px);border-color:var(--glas-kant-2)}
+.mat .etikett{font-family:var(--mono);font-size:9.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dampad);margin-bottom:8px}
+.mat .varde{font-family:var(--mono);font-size:25px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;transition:color .3s;overflow-wrap:anywhere}
+.mat .und{font-size:11.5px;color:var(--dampad);margin-top:5px}
+.mat .stapel,.cellrad .stapel,.projrad .stapel{height:4px;border-radius:99px;background:var(--glas-2);overflow:hidden;min-width:0}
+.mat .stapel{margin-top:10px}
+.mat .stapel>i,.cellrad .stapel>i,.projrad .stapel>i{display:block;height:100%;background:var(--text);transition:width .9s var(--glid)}
+.stapel>i.du{background:var(--du)}.stapel>i.moln{background:var(--moln)}.stapel>i.projekt{background:var(--projekt)}
+.stapel>i.zeus{background:var(--zeus)}.stapel>i.fel{background:var(--fel)}.stapel>i.varning{background:var(--varning)}.stapel>i.dampad{background:var(--dampad)}
+.mat .varde.du{color:var(--du)}.mat .varde.moln{color:var(--moln)}.mat .varde.projekt{color:var(--projekt)}.mat .varde.zeus{color:var(--zeus)}.mat .varde.fel{color:var(--fel)}.mat .varde.varning{color:var(--varning)}.mat .varde.ok{color:var(--ok)}
+/* Beslutskön (F2): kortlista, knapprad med Detaljer till höger */
+.beslut-lista{display:flex;flex-direction:column;gap:12px;max-width:900px}
+.beslut-lista .beslut{margin-top:0}
+.beslut .rad .detalj-knapp{margin-left:auto}
+.beslut .rad .detalj-knapp+[role="status"]{flex-basis:100%}
+.vantar-lista{display:flex;flex-direction:column;gap:12px;margin:8px 0 16px}
+/* Kostnad per cell och per leverantör (F3): rad med namn, stapel och belopp; varningsglöd nära taket */
+.ek-split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:16px}
+.ek-split>.kort,.ek-split>div>.kort{margin-top:0}
+.ek-split>div>.kort+.kort{margin-top:12px}
+.cellrad{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--glas-kant)}
+.cellrad:last-child{border-bottom:none}
+.cellrad .namn{width:160px;flex-shrink:0;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cellrad .stapel{flex:1;height:5px}
+.cellrad .belopp{font-family:var(--mono);font-size:11px;color:var(--dampad);width:130px;flex-shrink:0;text-align:right}
+.cellrad.nara .belopp{color:var(--varning)}
+.cellrad.nara .stapel>i{background:var(--varning);box-shadow:0 0 8px var(--varning)}
+.cellrad.over .belopp{color:var(--fel)}
+.cellrad.over .stapel>i{background:var(--fel);box-shadow:0 0 8px var(--fel)}
+.puls-lista li>.chip{align-self:flex-start}
+.spark{display:flex;align-items:flex-end;gap:3px;height:64px;margin-top:14px}
+.spark i{flex:1;min-height:2px;border-radius:2px 2px 0 0;background:var(--moln);opacity:.85;transition:height .6s var(--glid)}
+.spark i:last-child{background:var(--varning);opacity:1}
+.spark-axel{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--dampad);margin-top:6px}
+/* Portföljens projektrader (F4): pulsprick i fasfärg, fas-etikett, budgetstapel */
+.projektlista{display:flex;flex-direction:column;gap:10px;max-width:1000px;margin:16px 0}
+.projrad{display:flex;align-items:center;gap:14px;padding:13px 16px;border-radius:12px;background:var(--glas);border:1px solid var(--glas-kant);backdrop-filter:blur(calc(var(--blur)*.7));-webkit-backdrop-filter:blur(calc(var(--blur)*.7));color:var(--text);text-decoration:none;transition:border-color var(--snabb),transform var(--snabb)}
+.projrad:hover{border-color:var(--glas-kant-2);transform:translateX(3px)}
+.projrad .namn{font-weight:700;font-size:14px;min-width:150px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.projrad .stapel{flex:1;min-width:60px}
+.projrad .belopp{font-family:var(--mono);font-size:11.5px;color:var(--dampad);width:130px;flex-shrink:0;text-align:right}
+.projrad.stillast{border-color:var(--varning)}
+.projrad.stillast .belopp{color:var(--varning)}
+.projrad.dodad{opacity:.55}
+.faschip{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.8px;padding:3px 8px;border-radius:5px;text-transform:uppercase;flex-shrink:0;border:1px solid currentColor;white-space:nowrap}
+.faschip.ide,.faschip.analys{color:var(--zeus)}.faschip.bygge{color:var(--moln)}.faschip.marknad{color:var(--projekt)}
+.faschip.stilla{color:var(--varning);animation:mcBlinkaStark 1.4s ease-in-out infinite}
+.faschip.pausad,.faschip.dodad{color:var(--dampad)}
+@media (max-width:900px){.matrad,.matrad.tre{grid-template-columns:repeat(2,minmax(0,1fr))}.ek-split{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.matrad,.matrad.tre{grid-template-columns:minmax(0,1fr)}
+  .projrad{flex-wrap:wrap}.projrad .namn{min-width:0;flex:1 1 60%}.projrad .stapel{flex-basis:100%;order:5}.projrad .belopp{width:auto}
+  .cellrad .namn{width:110px}.cellrad .belopp{width:96px}}
 
 /* ---------------------------------------------------------------- Delad rörelse */
 .mc-in{animation:mcIn var(--normal) var(--glid) both}
@@ -86,6 +148,7 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .mc-puls.zeus{background:var(--zeus)}.mc-puls.zeus::after{color:var(--zeus)}
 .mc-puls.moln{background:var(--moln)}.mc-puls.moln::after{color:var(--moln)}
 .mc-puls.projekt{background:var(--projekt)}.mc-puls.projekt::after{color:var(--projekt)}
+.mc-puls.vilar{background:var(--dampad)}.mc-puls.vilar::after{display:none}
 /* Krok för count-up (värdet sätts av JS, t.ex. cockpitens ckRaknaUpp): tabulära siffror så att talet inte hoppar. */
 [data-mc-tal],[data-ck-tal]{font-variant-numeric:tabular-nums}
 
@@ -242,11 +305,11 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .ck-beslut-fler{font-family:var(--mono);font-size:11px;text-align:right}
 
 /* Detaljlåda (mockup: från höger, 0,3 s) */
-.cockpit-bakgrund{position:fixed;inset:0;background:rgba(5,7,13,.55);backdrop-filter:blur(3px);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
-.cockpit-bakgrund.oppna{opacity:1;pointer-events:auto}
-.cockpit-lada{position:fixed;top:0;right:0;bottom:0;width:450px;max-width:94vw;background:var(--lada-bg);border-left:1px solid var(--kant);
+.cockpit-bakgrund,.mc-bakgrund{position:fixed;inset:0;background:rgba(5,7,13,.55);backdrop-filter:blur(3px);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+.cockpit-bakgrund.oppna,.mc-bakgrund.oppna{opacity:1;pointer-events:auto}
+.cockpit-lada,.mc-lada{position:fixed;top:0;right:0;bottom:0;width:450px;max-width:94vw;background:var(--lada-bg);border-left:1px solid var(--kant);
   transform:translateX(102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:50;display:flex;flex-direction:column;box-shadow:-18px 0 50px rgba(0,0,0,.35)}
-.cockpit-lada.oppna{transform:none}
+.cockpit-lada.oppna,.mc-lada.oppna{transform:none}
 .cockpit-lada .lh{padding:18px 20px;border-bottom:1px solid var(--kant);display:flex;align-items:center;gap:11px}
 .cockpit-lada .lh h3{font-size:17px;font-family:var(--display)}
 .cockpit-lada .lh .roll{font-family:var(--mono);font-size:9.5px;letter-spacing:1.5px;color:var(--dampad);text-transform:uppercase}

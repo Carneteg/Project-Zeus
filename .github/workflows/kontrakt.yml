@@ -73,6 +73,7 @@ jobs:
           node sites-admin/test-v3-export.cjs
           node sites-admin/test-v3-beslut-larm.cjs
           node sites-admin/test-v3-cockpit.cjs
+          node sites-admin/test-v3-o9.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs

@@ -75,7 +75,8 @@ const ckKl=s=>new Date(s).toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm
 const ckAttr=s=>String(s).replace(/["\\]/g,'\\$&');
 // Rörelse bara när ägaren inte har bett om mindre rörelse (WCAG 2.3.3). CSS stänger av all
 // animation i samma läge; JS hoppar då över paket och count-up och sätter slutvärdet direkt.
-function ckRorelse(){try{return !(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);}catch{return true;}}
+// Rörelse, format och count-up är delade med de andra vyerna (35-mc.js).
+const ckRorelse=()=>mcRorelse();
 
 // ---- Tillstånd mellan läsningarna ----
 let ckFlik='agenter',ckData=null,ckLadaLyssnare=false;
@@ -293,7 +294,7 @@ function ckRad(e,kort){
 }
 function ckMiniRader(id){return (ckLive.mini.get(id)||[]).map(e=>ckRad(e,true)).join('');}
 function ckTalSpan(v,fmt){return '<span data-ck-tal="'+esc(String(ckTal(v)))+'" data-ck-fmt="'+fmt+'">'+esc(fmt==='kr'?kr(v):String(Math.round(ckTal(v))))+'</span>';}
-function ckFormat(v,fmt){return fmt==='kr'?kr(v):String(Math.round(v));}
+const ckFormat=(v,fmt)=>mcFormat(v,fmt);
 function ckBeslutStack(d){
  const beslut=ckUtanLarm(d);
  const stopp=new Set((d.agarRader||[]).filter(a=>a&&a.fragat_av==='stoppvakt'&&a.status==='vantar').map(a=>a.id));
@@ -467,12 +468,7 @@ function ckEnhetsText(el){
  for(const l of c.querySelectorAll?c.querySelectorAll('[data-ck-lista]'):[])l.innerHTML='';
  return c.outerHTML;
 }
-function ckRaknaUpp(el,fran,till,fmt){
- if(!ckRorelse()||fran===till||typeof requestAnimationFrame!=='function'){el.textContent=ckFormat(till,fmt);return;}
- const start=performance.now(),dur=600;
- const steg=t=>{const p=Math.min(1,(t-start)/dur),e=1-Math.pow(1-p,3);el.textContent=ckFormat(fran+(till-fran)*e,fmt);if(p<1)requestAnimationFrame(steg);else el.textContent=ckFormat(till,fmt);};
- requestAnimationFrame(steg);
-}
+const ckRaknaUpp=(el,fran,till,fmt)=>mcRakna(el,fran,till,fmt);
 function ckListaSynka(levande,ny){
  const finns=new Map([...levande.children].map(c=>[c.getAttribute('data-ck-r'),c]));
  const ordning=[...ny.children];
