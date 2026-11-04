@@ -475,6 +475,7 @@ class ReferenceRegistry(unittest.TestCase):
             "ever-works",
             "last30days-skill",
             "openbot",
+            "pandaos",
         }
         self.assertEqual(set(by_id), expected)
         self.assertTrue(
