@@ -6,11 +6,11 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 
 ## Läget just nu
 
-**Uppdaterad 2026-11-03.** Det här är den enda platsen som säger vad som gäller nu. Sektionen uppdateras i samma PR som ändringen och får aldrig beskriva något som inte längre finns.
+**Uppdaterad 2026-11-04.** Det här är den enda platsen som säger vad som gäller nu. Sektionen uppdateras i samma PR som ändringen och får aldrig beskriva något som inte längre finns.
 
-- **I drift:** Supabase-kontrollplanet, workern på PC:n och Kommandobryggan på Vercel. Inget projekt är live och ingen intäkt är verifierad.
-- **Byggs nu:** migration 212 för säkra parallella projekt- och självbyggen. Den är inte i drift före merge, grön CI, oberoende granskning och verifierad migrationskörning.
-- **Väntar på ägaren:** merge av de öppna PR:erna, och arbetssättet där Claude bygger ensam och koordinatorn i PandaOS granskar (`docs/SAMARBETE.md`, 2026-10-30).
+- **I drift:** Supabase-kontrollplanet, molnets uppdragsväg och Kommandobryggan på Vercel. PC-workern är avvecklad. Inget projekt är live och ingen intäkt är verifierad.
+- **Byggs nu:** rättning av molnets driftmätning i migration 218. Hälsobevis följer befintliga budgeterade körningar; ett vilande dygn räknas inte som verifierat stabilt. Ändringen är inte installerad eller aktiverad. Se [driftmätningen](docs/cloud/MOLN-HALSOBEVIS-218.md).
+- **Arbetssätt:** Codex och Claude bygger och korsgranskar enligt beslutet 2026-11-04 i `docs/SAMARBETE.md`. Installation av 218 och aktivering väntar på granskning och ägarens separata beslut.
 
 **Driftkvitto 216 (kompletterat 2026-11-04):** mjuk kostnadsvarning är installerad sedan 2026-11-03, med 4/4 godkända driftprov. Ett skarpt 80 %-utfall är ännu inte verifierat. Se [kvittot](docs/reviews/MIGRATION-216-DRIFT-2026-11-03.md).
 

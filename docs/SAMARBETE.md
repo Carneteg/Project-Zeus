@@ -570,3 +570,7 @@ Codex bygger budgetgrindar, säker parallellitet och prov. 211 är i drift; 212 
 Tobias: ”kör på det”. Codex äger rättningen av STATUS, KARTA och genererad v3-sida samt kvittots UTC-tid och README-notis. Bas main 7dee1d7b0d5af83824b00e58bc46bfd93fec4c1e. Ingen SQL eller ny modellkörning. Historiska driftbevis har verifierats av Claude; ny exakt-head-CI och Claudes omgranskning krävs före merge. Order och överlämning i #143/#465. Leverantörskostnad för API-prov 0 kr; chatt/CI okänd.
 
 Synk efter #468: båda 216 och 217 bevaras som installerade; kartan och genererad sida behålls på 217 från main. Claudes ACK av gamla 654d398 ersätter inte omgranskning på den nya headen.
+
+### 2026-11-04 — Codex: molnets driftmätning (#470, 218)
+
+Tobias ”kör på”. Bas main a3a9cec6c72608b9844eb4bb620a0336b188a0d5. Codex är skrivägare för 218, hälsoskript, valfritt steg i befintliga molnjobb och tester/status/dokumentation. Ingen ny schemakörning: hälsosteget följer budgeterade jobb och är av tills ägaren aktiverar det efter installation. Vilande ger aldrig stabilt; historik och 14 dygn bevaras. Claude granskar exakt sluthead. Ingen SQL i drift, flaggändring eller modellkörning; chatt/CI-kostnad okänd.

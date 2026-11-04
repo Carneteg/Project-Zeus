@@ -42,6 +42,14 @@ jobs:
         run: python -c "import supabase, anthropic, pypdf, worker_v1_2, desktop_agent_v1_2, safety_v2, browser_controller"
       - run: python -m unittest discover -s cloud -v
       - run: python cloud_runtime.py --preflight
+      - name: Attest control-plane health within this budgeted run
+        if: vars.ZEUS_HEALTHCHECK_ENABLED == 'true'
+        env:
+          ZEUS_HEALTHCHECK_ENABLED: ${{ vars.ZEUS_HEALTHCHECK_ENABLED }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_KORNING_ID: ${{ inputs.korning_id }}
+        run: python scripts/moln_halsoprov.py
       - name: Run exactly the requested cloud run
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

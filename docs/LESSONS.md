@@ -694,3 +694,7 @@ kvarlämnad som "öppna punkter".
 ### 2026-11-04 — Ett driftkvitto omfattar också status och genererad karta
 
 Flytta migrationen till `i_drift`, skriv om dess `driftordning`, uppdatera `KARTA.migration`/`datum` och bygg om sidan i samma kvitto. Ange loggtid i UTC och skilj historiska driftprov från ännu oprövat skarpt utfall. Bevara senare main-ändringar när en äldre kvittogren kompletteras.
+
+### 2026-11-04 — Molnhälsa är skild från arbetslås
+
+Använd aldrig en avslutad workers lease-puls som bevis för kontinuerlig molndrift. Bind hälsobevis till verklig run/attempt/commit och serverklocka, håll idle utanför verifierad stabilitet och frys gamla dygn vid byte av mätmetod. Återanvänd budgeterade körningar innan nya scheman övervägs.

@@ -47,6 +47,14 @@ jobs:
         run: python -m unittest cloud.test_projektbygge cloud.test_projektpr -v
       - name: Pull the pinned sandbox image (no credentials)
         run: docker pull "$(python -c 'from cloud.projektbygge import IMAGE; print(IMAGE)')"
+      - name: Attest control-plane health within this budgeted run
+        if: vars.ZEUS_HEALTHCHECK_ENABLED == 'true'
+        env:
+          ZEUS_HEALTHCHECK_ENABLED: ${{ vars.ZEUS_HEALTHCHECK_ENABLED }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_KORNING_ID: ${{ inputs.korning_id }}
+        run: python scripts/moln_halsoprov.py
       - name: Build exactly the requested order
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
