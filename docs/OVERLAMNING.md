@@ -4,15 +4,20 @@ Det här är öppna punkter som någon måste göra något åt. Det är ingen lo
 punkt tas bort när den är klar. Allt som är avslutat ligger i
 `docs/overlamningar/arkiv/`, och historiken finns i git.
 
-**Rollerna ändrades 2026-10-30 (Tobias).** Claude är enda byggaren. Codex och
-ChatGPT tar inga pass. Koordinatorn i ägarens PandaOS-chatt planerar, granskar
-och ger utlåtandet på exakt head före merge. Se `docs/SAMARBETE.md`, avsnittet
-"Ägarordning från 2026-10-30".
+**Rollerna ändrades 2026-11-04 (Tobias).** Kimi (i ägarens Kimi Code-session)
+är koordinator och granskare: planerar, delar upp arbetet i isolerade paket,
+granskar exakt head före merge och ger utlåtandet. Byggandet görs av modeller
+via Zeus egen växel (anthropic, gemini_vertex_eu, moonshot, mistral) genom
+byggorderflödet (185/188/190/211/212). Ägarbeslutet 2026-10-30 om Claude som
+enda byggare är ersatt. Att Codex och ChatGPT inte tar bygg- eller
+granskningspass gäller fortsatt; Codex kan efter explicit ägar-ja per
+tillfälle användas som migrationsoperatör (som vid 216). Arbetsordningen står
+i `docs/plan/KOORDINERING-2026-11-04.md`.
 
 **`README.md` läses först och uppdateras i samma PR** när ändringen påverkar vad
 som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 
-## Regler (Tobias 2026-10-18, rolljusterade 2026-10-30)
+## Regler (Tobias 2026-10-18, rolljusterade 2026-10-30 och 2026-11-04)
 
 1. **Det som körs är det som ligger på main.**
    - Kommandobryggan publiceras bara från main, av Vercel
@@ -23,10 +28,10 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 2. **Överlämningar skrivs här**, inte bara i chatten: vem, vad, och vad den
    andra ska göra.
 3. **En punkt som rör någon annans arbete skrivs här eller på PR:en**, och
-   svaret antecknas innan PR:en slås ihop. Claude äger allt som byggs:
-   `worker_v1_2.py`, `desktop_agent_v1_2.py`, `safety_v2.py`, `supabase/`,
-   `contracts/`, `tests/`, `sites-admin/`, `cloud_runtime.py` och `cloud/`.
-   Koordinatorn granskar och skriver inte i de filerna i samma pass.
+   svaret antecknas innan PR:en slås ihop. Byggaren i en byggorder äger de
+   filer ordern rör — en skrivare per fil. Koordinatorn granskar och skriver
+   inte i de filerna i samma pass. Koordinatorn äger
+   `docs/plan/KOORDINERING-2026-11-04.md` och den här filen.
 4. **Före "klart" kontrolleras driftstatus**: `zeus_driftstatus()`, workerns
    faktiska commit och migrationerna. Kör workern inte main är leveransen inte
    klar.
@@ -37,17 +42,32 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
    push och radering är avstängda. GitHub kräver inget godkännande, så
    koordinatorns granskning skrivs här eller på PR:en.
 
-## Uppgiftsundantag 2026-11-03
-
-Codex bygger migration 212 enligt Tobias uttryckliga beslut. Claude är inte byggare i denna uppgift och ska endast granska exakt sluthead efter grön CI.
-
 ## Öppna punkter just nu
 
 | Punkt | Läge |
 |---|---|
 | Fördelaren (180, #337–#342) | i drift i skuggläge till 2026-11-27; scheman: fördelning och boardens beslut den 1:a, utfall måndagar. Ger 0 kr tills ett projekt är öppet |
 | Städning som tar bort innehåll | kräver ägarens ja per post; listan står i `README.md` |
-| Migration 212: parallellbygge och budget | Codex bygger. Efter grön CI ska Claude granska exakt sluthead. Ej mergad och ej i drift. |
+| PR #434 (projektmottagning) | Godkänd av koordinatorn 2026-11-04 (docs-only); väntar på ägarmerge |
+| Koordinering 2026-11-04 (denna PR) | Ägarbeslut om rollbyte + arbetspaket WP-1..WP-6 + aktiveringspaket i `docs/plan/KOORDINERING-2026-11-04.md`. Ägaren: merga, slå på `sjalvbygge.pa`, aktivera Zeus-cellen (B1), kontrollera växelns nycklar per leverantör |
+| WP-1 (BO-ZEUS-03→04, molnexekvering) | Startar när aktiveringspaketet är gjort; orderspec och fas A-belägg i koordineringsdokumentet |
+
+## Beslut 2026-11-04
+
+- **Rollbyte till Kimi som koordinator** (se rubriken ovan). Ersätter
+  2026-10-30-beslutet om Claude som enda byggare; övriga delar av
+  2026-10-30-ordningen (Codex/ChatGPT tar inga pass) står kvar.
+- **WP-0, rensning av öppna PR:ar:** #309 stängd (passerad — 191 i drift
+  täcker samma search_path-fix), #324 stängd (passerad — 197–212 byggde
+  molnbygget; fas A-beläggen bevarade i WP-1), #299 stängd (codex-draft;
+  ämnet täcks av 203/197 i drift), #434 godkänd för merge.
+- **Migration 213 utredd:** numret hoppades över — det finns ingen
+  `213_*.sql` i repot och 213 står inte i driftordning (212 → 214). Ingen
+  migration saknas i drift; punkten är stängd.
+- **Raderna om migration 212 och uppgiftsundantaget 2026-11-03 är borttagna**
+  ur punkttabellen: 212 är mergad och i drift sedan 2026-11-03
+  (`zeus_selftest_parallelbygge` 8/8, kvitto i `docs/reviews/`,
+  STATUS.json `i_drift`). Historiken finns i git.
 
 ## Beslut 2026-10-30
 
