@@ -2,6 +2,8 @@
 // Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
 // beställningar, eskaleringar och agenternas godkännanden besvaras här via 58-leverans.js; övriga köer
 // besvaras tills vidare där de besvaras i dag, och raden länkar dit.
+// Varje ägarbeslut visar 'Ja betyder' och 'Nej betyder' ovanför knapparna (vid_ja och vid_nej ur zeus_agarbeslut,
+// lasAgarbeslutRader i 30-data.js). Saknas en text visas ingenting för den.
 // En fråga om merge för en byggd del i ett projekt (zeus_agarbeslut typ merge_pr med project_id, 211) får en
 // tredje knapp: Ja, och stanna efter denna del. Den pausar projektet vid nästa säkra checkpoint
 // (zeus_projekt_pausa_checkpoint, 210/215) och svarar sedan ja, så att nästa del aldrig startar vid mergen.
@@ -9,20 +11,18 @@ const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
 const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
-let beslutFilter='alla',beslutRader=[],beslutStanna=new Set();
+let beslutFilter='alla',beslutRader=[],beslutStanna=new Set(),beslutVid=new Map();
 const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
-// Vilka ägarbeslut i kön som är en fråga om merge av en byggd del i ett projekt. Kön (192) visar inte typen,
-// så frågorna läses i zeus_agarbeslut (bara kolumnerna som behövs; tabellen har fler kolumner än radkontraktet).
-// Kan de inte läsas visas ingen tredje knapp (Ja och Nej finns kvar).
+// Kön (192) visar varken typen eller vid_ja/vid_nej, så ägarbesluten läses i zeus_agarbeslut (lasAgarbeslutRader).
+// Dels vilka som är en fråga om merge av en byggd del i ett projekt (stanna-knappen), dels texterna vid_ja och vid_nej.
+// Kan de inte läsas visas ingen tredje knapp och inga förklaringar (Ja och Nej finns kvar).
 async function lasStannaIds(ko){
- const ids=ko.filter(r=>r.kalla==='agarbeslut'&&UUID_RE.test(r.project_id||'')).map(r=>r.id);
- if(!ids.length)return new Set();
- try{
-  const {data,error}=await sb.from('zeus_agarbeslut').select('id,typ,status,project_id').in('id',ids);
-  if(error||!Array.isArray(data))return new Set();
-  const ko2=new Map(ko.map(r=>[r.id,r]));
-  return new Set(data.filter(a=>a&&a.typ==='merge_pr'&&a.status==='vantar'&&UUID_RE.test(a.project_id||'')&&ko2.get(a.id)?.project_id===a.project_id).map(a=>a.id));
- }catch{return new Set();}
+ const rader=await lasAgarbeslutRader(ko.filter(r=>r.kalla==='agarbeslut').map(r=>r.id));
+ const ko2=new Map(ko.map(r=>[r.id,r]));
+ const stanna=new Set(rader.filter(a=>a.typ==='merge_pr'&&a.status==='vantar'&&UUID_RE.test(a.project_id||'')&&ko2.get(a.id)?.project_id===a.project_id).map(a=>a.id));
+ const text=v=>typeof v==='string'?v.trim():'';
+ const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej)}]));
+ return {stanna,vid};
 }
 function beslutKort(r){
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
@@ -31,7 +31,9 @@ function beslutKort(r){
   +'<span class="nar">'+esc(tid(r.skapad_at))+(r.forfaller_at?' · förfaller '+esc(tid(r.forfaller_at)):'')+'</span></div><div class="kropp"><h2>'+esc(r.rubrik)+'</h2>'
   +(r.beskrivning?'<p>'+esc(r.beskrivning)+'</p>':'')+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
  if(r.kalla==='agarbeslut'){
-  h+='<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
+  const vid=beslutVid.get(r.id)||{};
+  h+=(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')
+   +'<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
    +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button>'
    +(beslutStanna.has(r.id)?'<button type="button" data-svar="ja" data-stanna="1">Ja, och stanna efter denna del</button>':'')
    +'<button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
@@ -55,7 +57,7 @@ function ritaBeslut(){
  const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
 }
 async function vyBeslut(){
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);beslutStanna=await lasStannaIds(ko);beslutRader=ko;levData=lev;ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutRader=ko;levData=lev;ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
 }
 // stanna: pausa projektet först; misslyckas pausen (utom när den redan är begärd) skickas inget ja.
 async function svaraBeslut(kort,svar,stanna){
