@@ -138,6 +138,25 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(p.locator("#ckLada.oppna").count(), 0, "Esc stänger lådan")
         self.assertEqual(fel, [])
 
+    def test_bred_skarm_som_mockupen(self):
+        """O7b: full bredd bredvid menyn, stacken i högerspalten, korten på en rad, noder som andas."""
+        p, fel = self._sida(viewport={"width": 1920, "height": 1080})
+        hoger, kant = p.evaluate("""() => { const i = document.querySelector('.innehall');
+            return [document.querySelector('#ckSkal').getBoundingClientRect().right,
+                    document.documentElement.clientWidth - parseFloat(getComputedStyle(i).paddingRight)]; }""")
+        self.assertGreaterEqual(hoger, kant - 1, f"cockpiten når fönstrets högerkant ({hoger} av {kant} px), inget tak på 1600 px")
+        inom = p.evaluate("""() => { const s = document.querySelector('.ck-beslut-stack').getBoundingClientRect(),
+            h = document.querySelector('.ck-hoger').getBoundingClientRect();
+            return s.left >= h.left - 1 && s.right <= h.right + 1 && s.bottom <= h.bottom + 1; }""")
+        self.assertTrue(inom, "beslutsstacken ligger över terminalen i högerspalten")
+        rader = p.evaluate("() => new Set([...document.querySelectorAll('.ck-kortrad .ck-kort')].map(k => Math.round(k.getBoundingClientRect().top))).size")
+        self.assertEqual(rader, 1, "alla kort på en rad")
+        andas = p.eval_on_selector('[data-ck-nodg="lev:mistral"] .kropp', "e => getComputedStyle(e).animationName")
+        self.assertEqual(andas, "mcNodAndas", "en levande nod andas även utan ny aktivitet")
+        dod = p.eval_on_selector('[data-ck-nodg="lev:openai"] .kropp', "e => getComputedStyle(e).animationName")
+        self.assertEqual(dod, "none", "en stoppad nod andas inte")
+        self.assertEqual(fel, [])
+
     def test_reduced_motion_inga_animationer_men_all_text(self):
         p, fel = self._sida(reduced_motion="reduce")
         p.click('[data-ck-flik="projekt"]')

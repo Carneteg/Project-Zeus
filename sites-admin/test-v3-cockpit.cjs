@@ -186,6 +186,27 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   await s.ctx.ckPausa(P1, true, 'Refraim');
   assert.equal(s.rpc.filter(([n]) => n === 'zeus_projekt_pausa').length, 1, 'inget nytt försök efter nekat svar');
 
+  // ---- Larmen (217: merge_vakt, ddl_vakt) hålls utanför cockpiten men finns kvar i Beslutskön ----
+  {
+    const g = grund();
+    g.zeus_beslutsko.push({ kalla: 'agarbeslut', id: U(42), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Merge utanför verkställaren: PR #9', beskrivning: null, prioritet: 'hog', forfaller_at: null, belopp_sek: null, skapad_at: min(1), svar: 'zeus_agarbeslut_svara' });
+    g.zeus_agarbeslut.push({ id: U(42), typ: 'ovrigt', status: 'vantar', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'merge_vakt' },
+      { id: U(43), typ: 'ovrigt', status: 'ja', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'ddl_vakt' },
+      { id: U(44), typ: 'merge_pr', status: 'ja', project_id: P1, vid_ja: null, vid_nej: null, fragat_av: 'claude' });
+    g.zeus_handelselogg.push({ tid: min(1), niva: 'zeus', project_id: null, typ: 'beslut', rubrik: 'Schemaändring utanför driftflödet · Svar: ja', detalj: null, kostnad_sek: null, aktor: 'agaren', kalla_id: U(43) },
+      { tid: min(1), niva: 'projekt', project_id: P1, typ: 'beslut', rubrik: 'Merga del 2 · Svar: ja', detalj: null, kostnad_sek: null, aktor: 'agaren', kalla_id: U(44) });
+    const ls = setup(g);
+    await ls.ctx.vyCockpit();
+    const lh = ls.h();
+    const texter = ls.ctx.ckLive.logg.map(e => e.text).join('|');
+    assert(!texter.includes('Schemaändring utanför driftflödet'), 'ägarens svar på ett larm syns inte i cockpitens logg');
+    assert(texter.includes('Merga del 2'), 'ett vanligt beslut syns i loggen');
+    const st = lh.slice(lh.indexOf('ck-beslut-stack'));
+    assert(!st.includes('Merge utanför verkställaren') && st.includes('Frisör står still'), 'stacken utelämnar larm men visar stoppvaktens fråga');
+    assert(/<b>(<span[^>]*>)?2(<\/span>)?<\/b> beslut väntar/.test(lh) && lh.includes('+1 larm</a>'), 'räknaren visar beslut utan larm, och larmen som länk till Beslutskön');
+    assert(lh.indexOf('ck-beslut-stack') > lh.indexOf('ck-hoger'), 'stacken ligger i högerspalten');
+  }
+
   // ---- En källa som inte går att läsa visas ärligt ----
   const trasig = grund(); trasig.zeus_vaxel_log = [{ id: 'inte-ett-id' }];
   s = setup(trasig);
