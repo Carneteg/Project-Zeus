@@ -283,4 +283,28 @@ arbetar i. En skrivare per fil gäller även underagenter.
 | Datum | Paket/order | Modell (faktisk) | Utfall | Kostnad | Notering |
 |---|---|---|---|---|---|
 | 2026-11-04 | WP-0 rensning (#299/#309/#324 stängda, #434 godkänd) | – | klart | 0 kr | Koordinatorn startade |
-| 2026-11-04 | PR #474: rollbyte + WP-specar + aktiveringspaket | – | CI 8/8 grön | 0 kr | Väntar på ägarmerge |
+| 2026-11-04 | PR #474: rollbyte + WP-specar + aktiveringspaket | – | **mergad** | 0 kr | Rollbytet i kraft |
+| 2026-11-04 | WP-0: #434 + #476 mergade, #299/#309/#324 stängda | – | klart | 0 kr | Kören ren |
+| 2026-11-04 | O3 + O4 sända till Kimi-underagenter (research) | kimi | pågår | inom researchtak | Två PR väntas |
+| 2026-11-04 | O4 importkarantän-spec → PR #481 | kimi (underagent) | **mergad** | researchtak | A3 deterministisk, ingen modell ser innehåll förrän skanning grön |
+| 2026-11-04 | O3 distributionskanalval → PR #483 | kimi (underagent) | **mergad** | researchtak | GSC API 0 kr + X free m. guardrails; kanalkostnad 0 kr/mån |
+| 2026-11-04 | Växel-PR #479 (byggorder d033dd6f: beslutskön visar ja/nej-betydelse) | claude via växeln | **granskad + mergad** | 25 kr | Escaping-tester, byggjournal, koordinatorgranskning på PR:en |
+| 2026-11-04 | Öppet för granskning: #480 (v3-paritet etapp A), #478 (självbygge-test), utkast | claude | väntar | — | Koordinatorn granskar nästa runda |
+
+## Byggorder (kö för växeln, exekveringsklara)
+
+Köns innehåll. Växeln väljer nästa order per sina regler (190/199/200) när
+en plats finns inom 212:s ram. Varje order bär modelldirektiv enligt
+modellmatrisen. Läses före varje uppdrag: README → detta dokument → OVERLAMNING.
+
+| # | Order | Mål | Berörda filer | Modelldirektiv | Tak | Beroende |
+|---|---|---|---|---|---|---|
+| O1 | Molnexekvering verifierad (WP-1, BO-03→04) | Hela kedjan i molnet med belägg per steg + återhämtningsbart flöde | `cloud_runtime.py`, `cloud/`, `.github/workflows/zeus-cloud-run.yml`, `docs/cloud/`, ev. migration i egen PR | koda → starkaste anropbara (Opus-klass) + research → billigaste godkända | 100 kr | Aktiveringspaketet |
+| O2 | Första affärsmallen (WP-2, BO-05) | Godkänt projekt → byggbar statisk sajt med betallänk, utan handgrepp | `projektmall/`, `products/`, `ship/`, `contracts/`, `tests/` | koda-stor → Opus 5.5-klass; granskare annan leverantör | 100 kr | O1 |
+| O3 | Research: distributionskanalval (WP-4R) | Underlag för WP-4: SEO-mätning + en social kanal med KPI:er och kostnad | `docs/plan/DISTRIBUTION-KANALVAL.md` (egen PR) | research → billigaste godkända | inom researchtak | — (körs redan av Kimi-underagent) |
+| O4 | Research: importkarantän-spec (lucka A1–4 från #434) | Byggbar spec för mottagande av befintliga repon | `docs/plan/IMPORT-KARANTAN-SPEC.md` (egen PR) | research → billigaste godkända | inom researchtak | — (körs redan av Kimi-underagent) |
+| O5 | Cockpit v3 (WP-7) — två flikar | Flik D (agent-nivå: orkestratören i mitten, per-modell-kort, auktoritetsflöde) + flik E (projektnivå: pipeline, agenttilldelning, riktnings-/paus-/kill-kontroller) med riktig data | `sites-admin/v3/src/css/00-tokens.css`, ny `sites-admin/v3/src/js/60-cockpit.js`, startsida, assemblerad `index.html` | koda-stor → Opus 5.5-klass | 100 kr | **Ägarens designbeslut** (mockuper D/E godkända 2026-11-04 — väntar formellt ja) |
+| O6 | sites-admin-monolit (WP-6) | Dela `sites-admin/index.html` (904 KB) i moduler utan funktionsändring | `sites-admin/index.html` + `sites-admin/src/` | koda → Sonnet-klass (mekanisk refaktorering) | 100 kr | — |
+
+Körd ordning efter aktivering: O3/O4 är redan igång via Kimi-underagenter →
+därefter O1 → O2 → O5 (efter designbeslut) / O6 parallellt då plats finns.
