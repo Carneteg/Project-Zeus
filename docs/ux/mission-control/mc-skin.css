@@ -1,0 +1,124 @@
+/* Mission Control-skin för hela Kommandobryggan — mockup (delad av F1–F4).
+   Bygger på Zeus tokens: du=orange (väntar på dig), zeus=blålila (systemet),
+   moln=blått (molnet/växeln), projekt=grön (cellerna). */
+:root{
+  --bg:#07090f; --yta:rgba(255,255,255,.04); --yta2:rgba(255,255,255,.07);
+  --kant:rgba(255,255,255,.09); --kant2:rgba(255,255,255,.16);
+  --text:#e8e9ef; --dampad:#8b90a5;
+  --du:#f0a64e; --zeus:#b3b6ff; --moln:#7cb8e2; --projekt:#6fd3bf;
+  --varning:#f2b277; --fel:#f59a9a; --ok:#8fe0c8;
+  --radie:14px; --radie-s:9px;
+  --font:"Source Sans 3",system-ui,sans-serif;
+  --display:"Bricolage Grotesque","Source Sans 3",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --snabb:.22s; --normal:.45s;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.55;min-height:100vh;
+  background-image:radial-gradient(1100px 500px at 20% -10%, rgba(179,182,255,.08), transparent 60%),
+                   radial-gradient(900px 500px at 90% 110%, rgba(111,211,191,.05), transparent 60%);}
+h1,h2,h3{font-family:var(--display);line-height:1.15}
+a{color:var(--moln);text-decoration:none}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.dampad{color:var(--dampad)}
+/* --- Shell --- */
+.topp{display:flex;align-items:center;gap:16px;padding:12px 22px;border-bottom:1px solid var(--kant);
+  background:rgba(255,255,255,.02);backdrop-filter:blur(12px);position:sticky;top:0;z-index:20}
+.marke{font-family:var(--display);font-weight:700;font-size:17px;color:var(--text)}
+.topp-status{font-family:var(--mono);font-size:11px;display:flex;align-items:center;gap:8px;color:var(--ok)}
+.puls{width:8px;height:8px;border-radius:50%;background:var(--ok);position:relative;flex-shrink:0}
+.puls::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--ok);animation:mcRing 1.8s ease-out infinite}
+.puls.du{background:var(--du)}.puls.du::after{border-color:var(--du)}
+.puls.zeus{background:var(--zeus)}.puls.zeus::after{border-color:var(--zeus)}
+.puls.moln{background:var(--moln)}.puls.moln::after{border-color:var(--moln)}
+.puls.projekt{background:var(--projekt)}.puls.projekt::after{border-color:var(--projekt)}
+@keyframes mcRing{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.9);opacity:0}}
+.topp-hoger{margin-left:auto;display:flex;align-items:center;gap:14px}
+.budgetmini{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;color:var(--dampad)}
+.budgetmini .b{width:100px;height:4px;border-radius:99px;background:var(--yta2);overflow:hidden}
+.budgetmini .b>i{display:block;height:100%;background:var(--du);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.knapp-lank{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--kant);color:var(--text);font-weight:600;font-size:13px;background:var(--yta)}
+.knapp-lank:hover{border-color:var(--kant2);background:var(--yta2)}
+.app{display:flex;min-height:calc(100vh - 58px)}
+.meny{width:248px;flex-shrink:0;padding:18px 12px;border-right:1px solid var(--kant);
+  background:rgba(255,255,255,.02);backdrop-filter:blur(14px);display:flex;flex-direction:column;gap:2px}
+.meny a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:var(--radie-s);color:var(--text);font-size:14px;transition:background var(--snabb)}
+.meny a:hover{background:var(--yta2)}
+.meny a[aria-current="page"]{background:var(--yta2);font-weight:600;box-shadow:inset 3px 0 0 var(--moln)}
+.meny a.niva-projekt[aria-current="page"]{box-shadow:inset 3px 0 0 var(--projekt);color:var(--projekt)}
+.meny a.niva-zeus[aria-current="page"]{box-shadow:inset 3px 0 0 var(--zeus);color:var(--zeus)}
+.meny .antal{margin-left:auto;background:var(--du);color:#17110a;border-radius:9px;padding:1px 8px;font-size:11px;font-family:var(--mono);font-weight:600;animation:mcBlinka 1.6s ease-in-out infinite}
+@keyframes mcBlinka{50%{opacity:.4}}
+.meny-rubrik{margin:16px 12px 5px;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--dampad)}
+.meny-rubrik::before{content:"";width:7px;height:7px;border-radius:2px;background:currentColor}
+.meny-rubrik.projekt{color:var(--projekt)}.meny-rubrik.zeus{color:var(--zeus)}
+.innehall{flex:1;min-width:0;padding:26px clamp(16px,3vw,40px) 48px;max-width:1500px}
+.vy-niva{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dampad)}
+.innehall h1{font-size:clamp(24px,3vw,30px);font-weight:700;letter-spacing:-.01em;margin:2px 0 3px}
+.vy-beskrivning{color:var(--dampad);font-size:13.5px;margin-bottom:20px}
+/* --- Ytor --- */
+.kort{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:18px 20px;
+  backdrop-filter:blur(14px);transition:border-color var(--snabb),transform var(--snabb)}
+.kort:hover{border-color:var(--kant2)}
+.matrad{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.mat{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:14px 16px;backdrop-filter:blur(14px);transition:transform var(--snabb),border-color var(--snabb)}
+.mat:hover{transform:translateY(-2px);border-color:var(--kant2)}
+.mat .etikett{font-family:var(--mono);font-size:9.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dampad);margin-bottom:8px}
+.mat .varde{font-family:var(--mono);font-size:25px;font-weight:600;line-height:1.1;transition:color .3s}
+.mat .und{font-size:11.5px;color:var(--dampad);margin-top:5px}
+.mat .stapel{margin-top:10px;height:4px;border-radius:99px;background:var(--yta2);overflow:hidden}
+.mat .stapel>i{display:block;height:100%;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.du{color:var(--du)}.zeus{color:var(--zeus)}.moln{color:var(--moln)}.projekt{color:var(--projekt)}.fel{color:var(--fel)}.ok{color:var(--ok)}
+/* --- Väntar på dig / beslutskort --- */
+.beslut{background:rgba(240,166,78,.05);border:1px solid rgba(240,166,78,.3);border-radius:var(--radie);
+  padding:16px 18px;backdrop-filter:blur(14px);animation:mcAndning 3.2s ease-in-out infinite;transition:border-color var(--snabb)}
+.beslut:hover{border-color:rgba(240,166,78,.55)}
+@keyframes mcAndning{0%,100%{box-shadow:0 0 0 rgba(240,166,78,0)}50%{box-shadow:0 0 18px rgba(240,166,78,.16)}}
+.beslut .huvud{display:flex;align-items:center;gap:9px;margin-bottom:8px;flex-wrap:wrap}
+.chip{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.8px;padding:3px 8px;border-radius:5px;text-transform:uppercase}
+.chip.projekt{color:var(--projekt);border:1px solid rgba(111,211,191,.4)}
+.chip.zeus{color:var(--zeus);border:1px solid rgba(179,182,255,.4)}
+.chip.moln{color:var(--moln);border:1px solid rgba(124,184,226,.4)}
+.chip.du{color:var(--du);border:1px solid rgba(240,166,78,.4)}
+.chip.hog{color:var(--fel);border:1px solid rgba(245,154,154,.45)}
+.beslut h2{font-size:16px;margin:4px 0}
+.beslut .text{font-size:13.5px;color:var(--text)}
+.beslut .vidja,.beslut .vidnej{font-size:12.5px;margin-top:8px;padding-left:12px;border-left:2px solid var(--kant)}
+.beslut .vidja{border-left-color:var(--ok)}.beslut .vidnej{border-left-color:var(--fel)}
+.knapp{font:inherit;font-size:13px;font-weight:600;padding:9px 18px;border-radius:9px;cursor:pointer;transition:var(--snabb);border:1px solid var(--kant);background:var(--yta2);color:var(--text)}
+.knapp:hover{transform:translateY(-1px);border-color:var(--kant2)}
+.knapp.ja{background:rgba(111,211,191,.13);border-color:rgba(111,211,191,.5);color:var(--projekt)}
+.knapp.ja:hover{background:var(--projekt);color:#0a1512}
+.knapp.nej{color:var(--dampad)}
+.knapp.nej:hover{color:var(--fel);border-color:rgba(245,154,154,.4)}
+/* --- Logg/feed --- */
+.flode{font-family:var(--mono);font-size:11.5px;line-height:2}
+.hnd{display:flex;gap:10px;opacity:0;animation:mcIn var(--normal) forwards}
+.hnd:first-child{animation:none;opacity:1}
+@keyframes mcIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.htid{color:var(--dampad);flex-shrink:0;font-size:10.5px;padding-top:1px}
+.hkalla{flex-shrink:0;font-weight:600;width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-tag{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:1px;color:#0a1512;background:var(--ok);border-radius:4px;padding:2px 7px}
+/* --- Projektlistor/tabeller --- */
+.projkort{display:flex;align-items:center;gap:14px;padding:13px 16px;border-radius:12px;background:var(--yta);
+  border:1px solid var(--kant);backdrop-filter:blur(10px);transition:border-color var(--snabb),transform var(--snabb)}
+.projkort:hover{border-color:var(--kant2);transform:translateX(3px)}
+.projkort .namn{font-weight:700;font-size:14px;min-width:160px}
+.projkort .stapel{flex:1;height:4px;border-radius:99px;background:var(--yta2);overflow:hidden}
+.projkort .stapel>i{display:block;height:100%;transition:width 1s}
+.tabell{width:100%;border-collapse:collapse;font-size:13px}
+.tabell th{text-align:left;font-family:var(--mono);font-size:9.5px;letter-spacing:1.4px;color:var(--dampad);text-transform:uppercase;padding:0 10px 9px;border-bottom:1px solid var(--kant)}
+.tabell td{padding:10px;border-bottom:1px solid rgba(255,255,255,.05)}
+.tabell tr:hover td{background:rgba(255,255,255,.02)}
+/* --- Drawer --- */
+.bakgrund{position:fixed;inset:0;background:rgba(5,7,13,.55);backdrop-filter:blur(3px);z-index:40;opacity:0;pointer-events:none;transition:opacity var(--snabb)}
+.bakgrund.oppna{opacity:1;pointer-events:auto}
+.lada{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:92vw;background:#0c0f18;border-left:1px solid var(--kant);
+  transform:translateX(102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:50;display:flex;flex-direction:column;box-shadow:-18px 0 50px rgba(0,0,0,.45)}
+.lada.oppna{transform:none}
+.lada .lh{padding:18px 20px;border-bottom:1px solid var(--kant);display:flex;align-items:center;gap:11px}
+.lada .kropp{flex:1;overflow-y:auto;padding:18px 20px}
+/* --- Reduced motion --- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
