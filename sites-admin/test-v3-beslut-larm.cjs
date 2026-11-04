@@ -21,7 +21,7 @@ const beslut = [
   { id: U(5), typ: 'ovrigt', status: 'vantar', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'stoppvakt' },
 ];
 
-function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, lasFel = false } = {}) {
+function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, kastVid = null, lasFel = false } = {}) {
   const noder = new Map(), rpc = [], fragor = [], toasts = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const fraga = (tabell) => {
@@ -40,6 +40,7 @@ function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, la
     rpc: async (n, a) => {
       rpc.push([n, a]);
       if (n === 'zeus_agarbeslut_svara') {
+        if (kastVid !== null && rpc.filter(([m]) => m === n).length === kastVid) throw new Error('transport bortkopplad');
         if (felVid !== null && rpc.filter(([m]) => m === n).length === felVid) return { data: null, error: { message: 'zeus_spärr: frågan är redan besvarad (ja)' } };
         const b = rader.find((x) => x.id === a.p_id); if (b) b.status = a.p_svar;
         return { data: { id: a.p_id, status: a.p_svar }, error: null };
@@ -89,6 +90,26 @@ function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, la
   assert.equal(s.svar().length, 2, 'inget tredje anrop efter felet');
   const st = nbsp(s.nod('larmStatus').textContent);
   assert(st.startsWith('1 av 3 sparade; stannade vid Merge utanför verkställaren: PR #<b>434</b>') && st.includes('redan besvarad') && !st.includes('zeus_spärr'), 'status visar var det stannade: ' + st);
+
+  // Ett anrop som kastar på larm 2 av 3: inget tredje anrop, inget ohanterat fel, och larmet visas som okänt.
+  s = setup({ rader: beslut.map((x) => ({ ...x })), kastVid: 2 });
+  await s.ctx.vyBeslut();
+  assert.equal(await s.ctx.allaLarm(), 1, 'kastat fel stoppar utan undantag');
+  assert.equal(s.svar().length, 2, 'inget nytt försök och inget tredje anrop');
+  const st2 = nbsp(s.nod('larmStatus').textContent);
+  assert(st2.startsWith('1 av 3 bekräftade; okänt om Merge utanför verkställaren: PR #<b>434</b> sparades') && !st2.includes('Sparar'), 'status visar okänt utfall: ' + st2);
+  assert.equal(await s.ctx.allaLarm() >= 0, true, 'knappen kan användas igen efter felet');
+
+  // Fel typ med en larmavsändare (merge_pr, drift_migration): räknas aldrig, listas aldrig och besvaras aldrig.
+  for (const typ of ['merge_pr', 'drift_migration']) {
+    const rx = beslut.map((x) => ({ ...x })); rx[0].typ = typ; rx[0].pr_nummer = 999;
+    s = setup({ rader: rx });
+    await s.ctx.vyBeslut();
+    assert(s.h().includes('Ja till alla 2 larm'), typ + ' räknas inte som larm');
+    assert.equal(await s.ctx.allaLarm(), 2);
+    assert(!s.fragor[0].includes('PR #473'), typ + ' listas inte i confirm');
+    assert(!s.svar().some((a) => a.p_id === U(1)) && rx[0].status === 'vantar', typ + ' besvaras aldrig');
+  }
 
   // Bara ett larm, ett besvarat larm eller en läsning som inte går: ingen knapp.
   s = setup({ rader: beslut.map((x, i) => ({ ...x, status: i === 0 ? 'vantar' : i < 3 ? 'ja' : x.status })) });
