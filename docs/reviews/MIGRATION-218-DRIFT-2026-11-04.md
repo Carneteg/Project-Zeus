@@ -38,6 +38,7 @@ select set_config('zeus.drift_ja', '218 Tobias ja i chatten 2026-11-04; Codex op
 | Regressionsprov i drift | `zeus_selftest_larm_217`: 8/8 |
 | DDL-vakt | På, `evtenabled=O`; 38 loggrader med driftmarkör, 0 utanför flödet |
 | Hälsoprovets cron | Jobb 28, `zeus-exekverare-prov`, `*/10 * * * *`, active=true |
+| Schemalagda prov | 08:30:00 och 08:40:00 UTC: cron runid 18349/18373 succeeded; båda prov med hinder=null, försummat=false, nästa uppdrag/bygge=null |
 | Första manuella prov | 08:25:57 UTC: hinder=null, försummat=false, nästa uppdrag/bygge=null |
 | Bytesdag | 2026-11-05 i Europe/Stockholm |
 | Historik | 0 dygn före bytesdagen med nytt exekverarläge |
@@ -60,10 +61,15 @@ Den enda nytillkomna säkerhetsvarningen gäller `public.zeus_exekverare_dygn_la
 
 ## Vad som återstår
 
-- Första schemalagda hälsoprovet är ännu inte observerat i detta kvitto. Ett manuellt lyckat prov bevisar inte att pg_cron har kört.
 - Första avslutade dygnet enligt det nya måttet kan observeras efter 2026-11-06 00:00 svensk tid. Ingen dygnslogg eller 14-dygnsstabilitet påstås vara verifierad ännu.
-- STATUS/README/kvittot levereras i separat PR med CI och oberoende granskning före merge. Ingen ny migration behövs för dokumentationen.
+- Kvitto-PR #477 uppdaterar även KARTA.migration till 218 och den byggda v3-sidan; CI och oberoende granskning krävs på rättningens sluthead före merge. Ingen ny migration behövs.
 - Ingen modellstart, budgethöjning, projektaktivering eller pilotstart utfördes.
+
+## Samordningsavvikelse och rättning
+
+Claude dokumenterade på #471 att ett parallellt installationsförsök gjordes innan operatörskommentaren uppmärksammades. Databasens spärr nekade det med `zeus_spärr: bytesdagen sätts bara av migration 218`; ingen andra migrationsrad registrerades. Codex förblir operatör för den lyckade installationen. [Claudes kontroll och händelsebeskrivning](https://github.com/Carneteg/Project-Zeus/pull/471#issuecomment-6626219046).
+
+Claudes oberoende granskning av kvitto-PR #477 hittade K1: statusen visade 218 men kartan 217. Rättningen sätter KARTA.migration till 218 och kör `node sites-admin/build.mjs`. Lokalt passerade `test-v3-karta.cjs`, `test-v3-drift.cjs` och `build.mjs --check`. Den genererade v3-filens Git-blob `c8a4dff3c2a4ad09cfc59b2b1b4febd0faf424c3` är identisk mellan lokal Node-byggning och uppladdat innehåll. Ny exakt-head-CI och Claudes omgranskning återstår vid rättningens inlämning.
 
 ## Kostnad och modeller
 
