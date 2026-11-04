@@ -1265,6 +1265,9 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("0 / 2", tal)
         self.assertIn("av 250 kr", tal)
         self.assertIn("ingen försäljning än", tal)
+        # Körningslistan läses efter resten av projektfliken; vänta in den innan raderna räknas
+        # (count() väntar inte, och i CI hann listan ibland inte ritas: "0 != 2").
+        p.wait_for_function("() => document.querySelectorAll('#view-projekt .d2p-korningar li').length >= 2", timeout=15000)
         korningar = p.locator("#view-projekt .d2p-korningar li")
         self.assertEqual(korningar.count(), 2)
         self.assertIn("lokala-ai-nyhetspoddar-2", korningar.nth(0).inner_text())
