@@ -73,7 +73,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(!fs.existsSync(path.join(__dirname, 'v3/src/css/03-cockpit.css')), 'cockpitens stil ligger i det delade skinnet, inte i en egen fil');
   const rm = css.slice(css.indexOf('@media (prefers-reduced-motion:reduce)'));
   assert(rm.includes('animation:none!important') && rm.includes('transition:none!important') && rm.includes('.paket{display:none}'), 'reduced-motion stänger av animation, övergångar och paket');
-  assert(/ckRorelse\(\)/.test(kalla) && kalla.includes("prefers-reduced-motion: reduce"), 'JS frågar efter reduced-motion före paket och count-up');
+  assert(/ckRorelse\(\)/.test(kalla) && /ckRorelse=\(\)=>mcRorelse\(\)/.test(kalla) && read('v3/src/js/35-mc.js').includes("prefers-reduced-motion: reduce"), 'JS frågar efter reduced-motion (delad mcRorelse i 35-mc.js) före paket och count-up');
   assert(!/color:#fff\b/.test(css), 'ingen vit text på färgade etiketter (AA i mörkt tema)');
 
   // ---- Baslinje: första läsningen ger inga händelser men fyller loggen ----

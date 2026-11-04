@@ -7,7 +7,9 @@ test-v3-design.cjs inte kan mäta:
   * mörkt tema är glas (backdrop-filter med blur) på kort, meny och topp, och ljust tema är platt;
   * väntande beslut andas (animation på .beslut) i mörkt tema;
   * prefers-reduced-motion: inga animationer alls på Hem och i Beslutskön, och all text finns kvar;
-  * mobil (390 px): ingen horisontell rullning.
+  * mobil (390 px): ingen horisontell rullning, även i Ekonomi och Portfölj (O9);
+  * O9 (#496): Beslutsköns detaljlåda öppnas, visar frågan och stängs med Esc; Hem och Ekonomi
+    har mätraden, och count-up slutar på det lästa värdet.
 """
 import unittest
 
@@ -18,6 +20,8 @@ HAR_PLAYWRIGHT, KRAV = live.HAR_PLAYWRIGHT, live.KRAV
 
 HEM = "https://kommandobryggan.test/v3/#hem"
 BESLUT = "https://kommandobryggan.test/v3/#beslut"
+EKONOMI = "https://kommandobryggan.test/v3/#ekonomi"
+PORTFOLJ = "https://kommandobryggan.test/v3/#portfolj"
 
 
 @unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")
@@ -61,11 +65,35 @@ class MissionControl(unittest.TestCase):
             self.assertEqual(fel, [])
 
     def test_mobil_utan_horisontell_rullning(self):
-        for url in (HEM, BESLUT):
+        for url in (HEM, BESLUT, EKONOMI, PORTFOLJ):
             p, fel = self._sida(url, "dark", viewport={"width": 390, "height": 844})
             bredd = p.evaluate("() => document.documentElement.scrollWidth")
             self.assertLessEqual(bredd, 390, f"{url}: sidan är {bredd} px bred")
             self.assertEqual(fel, [])
+
+    def test_beslut_detaljlada_oppnas_och_esc_stanger(self):
+        p, fel = self._sida(BESLUT, "dark")
+        p.click("[data-beslut-detalj]")
+        p.wait_for_selector("#mcLada.oppna", timeout=3000)
+        self.assertEqual(p.get_attribute("#mcLada", "aria-hidden"), "false")
+        self.assertIn("Frisörbokning står still", p.inner_text("#mcLada"))
+        p.keyboard.press("Escape")
+        p.wait_for_selector("#mcLada:not(.oppna)", state="attached", timeout=3000)
+        self.assertEqual(p.get_attribute("#mcLada", "aria-hidden"), "true")
+        self.assertEqual(fel, [])
+
+    def test_matrad_och_count_up_slutar_pa_last_varde(self):
+        # Portföljens mätrad prövas i test-v3-o9.cjs; provdatan här har inga board_projects.
+        for url in (HEM, EKONOMI):
+            p, fel = self._sida(url, "dark")
+            self.assertGreaterEqual(p.locator(".matrad .mat").count(), 3, f"{url}: mätraden finns")
+            p.wait_for_timeout(800)
+            for el in p.query_selector_all("[data-mc-tal][data-mc-varde]:not([data-mc-varde=''])"):
+                self.assertNotEqual(el.inner_text().strip(), "", f"{url}: talet syns")
+            self.assertEqual(fel, [])
+        p, _ = self._sida(EKONOMI, "dark")
+        p.wait_for_timeout(800)
+        self.assertEqual(p.inner_text("[data-mc-tal='ek-kost']").replace("\u00a0", " ").strip(), "958 kr")
 
 
 if __name__ == "__main__":
