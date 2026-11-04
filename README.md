@@ -12,6 +12,8 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 - **Byggs nu:** migration 212 för säkra parallella projekt- och självbyggen. Den är inte i drift före merge, grön CI, oberoende granskning och verifierad migrationskörning.
 - **Väntar på ägaren:** merge av de öppna PR:erna, och arbetssättet där Claude bygger ensam och koordinatorn i PandaOS granskar (`docs/SAMARBETE.md`, 2026-10-30).
 
+**Driftkvitto 216 (kompletterat 2026-11-04):** mjuk kostnadsvarning är installerad sedan 2026-11-03, med 4/4 godkända driftprov. Ett skarpt 80 %-utfall är ännu inte verifierat. Se [kvittot](docs/reviews/MIGRATION-216-DRIFT-2026-11-03.md).
+
 ## Från idé till försäljning
 
 1. **Idéer:** veckovis idébevakning, daglig GitHub-bevakning och Tobias egna förslag. Underlaget ska beskriva problem, målgrupp, belagd efterfrågan, konkurrens, intäktsmodell, kostnad, risker och stoppvillkor.

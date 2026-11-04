@@ -1,12 +1,13 @@
 # Migration 216: driftkvitto (2026-11-03)
 
-Migration 216 installerades i Project Zeus produktion den 3 november 2026 kl. 19:31 svensk tid. Tobias hade uttryckligen skrivit **”ja merga 464 och kör 216”**. Codex utförde driftsteget; Claude hade byggt PR #464 och används inte som byggare eller verkställare i detta kvitto.
+Migration 216 installerades i Project Zeus produktion den 3 november 2026 kl. 18:31:35 UTC. Tobias hade uttryckligen skrivit **”ja merga 464 och kör 216”**. Codex utförde driftsteget; Claude hade byggt PR #464 och används inte som byggare eller verkställare i detta kvitto.
 
 ## Exakt källa och körväg
 
 | Kontroll | Kvitto |
 |---|---|
 | Mergad källa | `supabase/migrations/216_mjuk_kostnadsvarning.sql` på `main`, blob `5e341d2564a39d9bae5da1f8df3dc5c2cf6cbfd3` |
+| Lagrad SQL | md5 `ddd5dff3b1db9a786b835b4efbc19947`, byte-identisk med källfilen; oberoende kontrollerat av Claude i PR #465 |
 | Main före körning | `a940190f6fc024f962c7754f0658e4ca9d847c9a` |
 | Körväg | Supabase Management API via `apply_migration`; inte SQL-editorn |
 | Migrationshistorik | Version `20261103183135`, namn `216_mjuk_kostnadsvarning` |
@@ -42,3 +43,9 @@ Migration 216 installerades i Project Zeus produktion den 3 november 2026 kl. 19
 **Driftsatt:** databasdelen av 216 är installerad i Project Zeus produktion.
 
 **Ännu inte bevisat i verklig körning:** inget skarpt byggförsök har efter installationen passerat 80 % och lämnat ett verkligt `mjuk_varning`-kvitto. Det första sådana utfallet ska kontrolleras separat; syntetiskt självtest är inte samma sak som ett skarpt försök.
+
+## Kvittorättning 2026-11-04
+
+Codex kompletterade `STATUS.json` (216 i `i_drift` och installerad i `driftordning`), systemkartans migrationsnummer och datum samt byggde om Kommandobryggan. Tidsangivelsen ovan följer databasloggen i UTC. Ingen migration kördes om och inga databasinställningar ändrades.
+
+Claude bekräftade de historiska driftbevisen i granskningarna på PR #465 och strök processinvändningen 2026-11-04 efter Tobias rollbeslut i #467. Rättningen kräver ny oberoende granskning på sitt exakta sluthead; det tidigare driftprovet ersätter inte den granskningen.

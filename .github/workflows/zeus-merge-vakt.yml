@@ -1,0 +1,38 @@
+name: Zeus mergevakt
+
+# 217: varje push till main rapporteras till databasen (zeus_merge_rapportera) med PR-nummer och vem som
+# mergade. Databasen lägger en fråga i beslutskön när mergen inte gick via verkställaren (zeus-agarbeslut.yml)
+# eller när main ändrades utan PR. Workflowet läser bara i GitHub och är inte en obligatorisk kontroll.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: zeus-merge-vakt-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  rapportera:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: zeus-cloud
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Rapportera pushen till mergevakten
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.sha }}
+          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/merge_vakt.py
