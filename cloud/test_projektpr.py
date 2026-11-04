@@ -390,6 +390,17 @@ class GitHubKlienten(unittest.TestCase):
         self.assertNotIn('hemligt', ' '.join(env.values()))  # base64 i ett huvud, aldrig i URL
         self.assertEqual(env['GIT_CONFIG_VALUE_1'], '/dev/null')
 
+    def test_inget_underhall_i_bakgrunden(self):
+        # Ett frånkopplat `git maintenance --auto` skrev i objects/ under städningen (main bcf81aa, test_sjalvbygge).
+        sett = []
+        pp.git('/x.git', '/x', 'status', run=lambda cmd, **kw: sett.append(kw['env']) or
+               subprocess.CompletedProcess(cmd, 0, '', ''))
+        pp.git('/x.git', '/x', 'fetch', token='t', run=lambda cmd, **kw: sett.append(kw['env']) or
+               subprocess.CompletedProcess(cmd, 0, '', ''))
+        for env in sett:
+            konf = {env[f'GIT_CONFIG_KEY_{i}']: env[f'GIT_CONFIG_VALUE_{i}'] for i in range(int(env['GIT_CONFIG_COUNT']))}
+            self.assertEqual((konf['gc.auto'], konf['maintenance.auto']), ('0', 'false'))
+
 
 class Appnyckeln(unittest.TestCase):
     def test_ci_kan_bara_lasas_och_okanda_nekas(self):

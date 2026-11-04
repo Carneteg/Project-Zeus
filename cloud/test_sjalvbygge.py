@@ -4,11 +4,13 @@ Ett lokalt bare-repo står för Carneteg/Project-Zeus; git-anropen till github.c
 GitHub-API:t, växeln och databasen är attrappar.
 """
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -121,6 +123,11 @@ class Sparren(unittest.TestCase):
 
 class Flodet(unittest.TestCase):
     def setUp(self):
+        # Testets egna git-anrop (sh, rev-parse) ärver miljön: inget frånkopplat underhåll som skriver i
+        # objects/ medan tearDown städar (main bcf81aa). Kodens git-anrop har samma regel i projektpr.git.
+        miljo = mock.patch.dict(os.environ, sandlada.GIT_NO_AUTO)
+        miljo.start()
+        self.addCleanup(miljo.stop)
         self.tmp = tempfile.TemporaryDirectory()
         t = Path(self.tmp.name)
         self.bare = t / 'remote.git'

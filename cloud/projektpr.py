@@ -92,19 +92,24 @@ class Databas:
 def _auth_env(token):
     """Nyckeln bara i git-processens miljö, aldrig i en fil eller en URL."""
     basic = base64.b64encode(f'x-access-token:{token}'.encode()).decode()
-    return {'GIT_CONFIG_COUNT': '3',
+    return {'GIT_CONFIG_COUNT': '4',
             'GIT_CONFIG_KEY_0': 'http.https://github.com/.extraheader',
             'GIT_CONFIG_VALUE_0': f'AUTHORIZATION: basic {basic}',
             'GIT_CONFIG_KEY_1': 'core.hooksPath', 'GIT_CONFIG_VALUE_1': os.devnull,
-            'GIT_CONFIG_KEY_2': 'gc.auto', 'GIT_CONFIG_VALUE_2': '0'}
+            'GIT_CONFIG_KEY_2': 'gc.auto', 'GIT_CONFIG_VALUE_2': '0',
+            'GIT_CONFIG_KEY_3': 'maintenance.auto', 'GIT_CONFIG_VALUE_3': 'false'}
 
 
 def git(gitdir, worktree, *args, token=None, run=subprocess.run, timeout=180):
+    # Ingen automatisk gc eller underhåll i bakgrunden (samma regel som sandlada.GIT_NO_AUTO): nyare git kör
+    # `maintenance --auto` frånkopplat efter fetch och push, och en sådan process kan skriva i objects/ medan
+    # arbetskatalogen städas bort.
     env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tempfile.gettempdir(), **GIT_SAFE,
            'GIT_DIR': str(gitdir), 'GIT_WORK_TREE': str(worktree),
-           **(_auth_env(token) if token else {'GIT_CONFIG_COUNT': '2',
+           **(_auth_env(token) if token else {'GIT_CONFIG_COUNT': '3',
                                               'GIT_CONFIG_KEY_0': 'core.hooksPath', 'GIT_CONFIG_VALUE_0': os.devnull,
-                                              'GIT_CONFIG_KEY_1': 'gc.auto', 'GIT_CONFIG_VALUE_1': '0'})}
+                                              'GIT_CONFIG_KEY_1': 'gc.auto', 'GIT_CONFIG_VALUE_1': '0',
+                                              'GIT_CONFIG_KEY_2': 'maintenance.auto', 'GIT_CONFIG_VALUE_2': 'false'})}
     try:
         r = run(['git', *args], capture_output=True, text=True, timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
