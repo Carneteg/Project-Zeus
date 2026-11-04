@@ -290,6 +290,7 @@ arbetar i. En skrivare per fil gäller även underagenter.
 | 2026-11-04 | O3 distributionskanalval → PR #483 | kimi (underagent) | **mergad** | researchtak | GSC API 0 kr + X free m. guardrails; kanalkostnad 0 kr/mån |
 | 2026-11-04 | Växel-PR #479 (byggorder d033dd6f: beslutskön visar ja/nej-betydelse) | claude via växeln | **granskad + mergad** | 25 kr | Escaping-tester, byggjournal, koordinatorgranskning på PR:en |
 | 2026-11-04 | Öppet för granskning: #480 (v3-paritet etapp A), #478 (självbygge-test), utkast | claude | väntar | — | Koordinatorn granskar nästa runda |
+| 2026-11-04 | O5 cockpit (flik D agenter + flik E projekt) → PR #487 | kimi | **mergad, i produktion** | inom tak | Ägarens design D+E godkänd; riktig data, ägaråtgärder pausa/återstart |
 
 ## Byggorder (kö för växeln, exekveringsklara)
 
