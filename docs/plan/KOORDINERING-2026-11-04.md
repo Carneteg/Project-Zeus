@@ -22,7 +22,7 @@ migration och ingen budget.
 - BO-ZEUS-03 står KOD KLAR; 04–08 är EJ STARTADE (se
   `docs/build-orders/INDEX.md`).
 - Säkra parallellbyggen är i drift (212, kvitto 2026-11-03): högst 100 kr per
-  parallell order, självbyggpilot 250 kr (500 kr efter verifierad pilot),
+  parallell order, självbyggbudget 500 kr (ägarbeslut 2026-11-04: piloten körs direkt på 500 kr, 212:s 250-kronorsfas hoppas över),
   global modellbudget 2 000 kr av totalen 2 500 kr.
 - Växelns modellval, eskaleringstrappa, förbedömning, skyddsregler och
   försökslogg är i drift (190, 199–201, 203–205).
@@ -146,7 +146,7 @@ någon agent.
 - Kontrakt + tester i samma PR som funktionen; README, KAPACITETSREGISTER
   och build-orders/INDEX uppdateras i samma PR när något ändrar vad som
   körs eller finns.
-- Budgettak (2 000/250/500/100 kr) och skyddsreglerna (203) rörs inte.
+- Budgettak (2 000 globalt / 500 självbygge enligt ägarbeslut 2026-11-04 / 100 kr per parallell order) och skyddsreglerna (203) rörs inte.
 - Migrationer: icke-destruktiva enligt uppdragets driftprotokoll
   (torrkörning, sha256, självtester, advisors, STATUS.json-PR + kvitto);
   destruktiva kräver explicit ägar-ja efter visad SQL och branch-test.
@@ -156,8 +156,8 @@ någon agent.
 
 1. **Merga** PR #434 och denna PR (båda docs-only).
 2. **Slå på självbygget:** inställningen `sjalvbygge.pa` (Kommandobryggan) och
-   bekräfta `sjalvbygge.budget_sek` (250 kr pilot enligt 212, höjs till 500 kr
-   först efter verifierad pilot).
+   bekräfta `sjalvbygge.budget_sek` = 500 kr (ägarbeslut 2026-11-04 — piloten körs
+   direkt på 500 kr i stället för 212:s 250 kr).
 3. **Aktivera Zeus-cellen** (B1): cellen "Zeus" (`project-zeus`) finns sedan
    211 med status pausad — aktivera den i Kommandobryggan.
 4. **Kontrollera växelns leverantörer:** i Kommandobryggans växelvy ska
@@ -225,7 +225,7 @@ förbereder, ägaren klickar.
 ## 2. Kontinuerligt flöde — ingen modell sysslolös
 
 Backlog i prioritetsordning (uppdrag som kan köras parallellt matas så fort
-en plats inom 212:s ram finns — högst 100 kr/parallell order, pilot 250 kr):
+en plats inom ramen finns — högst 100 kr/parallell order, självbyggbudget 500 kr):
 
 | # | Uppdrag | Klass | Kan köras nu? |
 |---|---|---|---|
@@ -291,6 +291,7 @@ arbetar i. En skrivare per fil gäller även underagenter.
 | 2026-11-04 | Växel-PR #479 (byggorder d033dd6f: beslutskön visar ja/nej-betydelse) | claude via växeln | **granskad + mergad** | 25 kr | Escaping-tester, byggjournal, koordinatorgranskning på PR:en |
 | 2026-11-04 | Öppet för granskning: #480 (v3-paritet etapp A), #478 (självbygge-test), utkast | claude | väntar | — | Koordinatorn granskar nästa runda |
 | 2026-11-04 | O5 cockpit (flik D agenter + flik E projekt) → PR #487 | kimi | **mergad, i produktion** | inom tak | Ägarens design D+E godkänd; riktig data, ägaråtgärder pausa/återstart |
+| 2026-11-04 | Ägarbeslut: självbyggbudget 500 kr direkt (212:s 250-kronorspilot hoppas över). Väg för första planen: Arbetsrum → Planera i Zeus-cellen (196), förbi mandatgaten i 189 | – | **registrerat** | 0 kr | Väntar på att planförslaget landar i beslutskön |
 | 2026-11-04 | Ägarfeedback: designen sitter men noll rörelse — animationslagret saknas. O7 skapad åt Claude (issue #490), koordinatorn kodar inte vidare på den | claude | tilldelad | 100 kr | Väntar på bygge |
 | 2026-11-04 | O7 cockpit live-lager → PR #493 (claude) | claude | **granskad + mergad 15:50** | inom tak | Noll simulering, baslinje→exakt händelse per rad, webbläsarprov i CI, RPC:er mot 210/081 |
 | 2026-11-04 | Ägaren godkände Mission Control för HELA v3 → O8 (skin, Skiva A) + O9 (per-vy-polish, Skiva B) skapade åt Claude; mockuperna F1–F4 i repot som normativ referens | claude | **tilldelade** | 100 kr st | Väntar på bygge |
