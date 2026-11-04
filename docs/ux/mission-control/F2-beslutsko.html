@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F2 — Beslutskö · Mission Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mc-skin.css">
+<style>
+.filter{display:flex;gap:8px;margin-bottom:16px}
+.filter button{border-radius:99px;padding:7px 16px;font-size:13px;font-weight:600}
+.filter button[aria-selected="true"]{background:var(--moln);border-color:var(--moln);color:#0a0f14}
+.lista{display:flex;flex-direction:column;gap:12px;max-width:860px}
+</style>
+</head>
+<body>
+<header class="topp">
+  <span class="marke">ϟ Kommandobryggan</span>
+  <span class="topp-status"><span class="puls"></span>Ansluten</span>
+  <div class="topp-hoger">
+    <div class="budgetmini"><span>MODELLKOSTNAD</span><div class="b"><i style="width:64%"></i></div><span class="num" style="color:var(--du)">1 394 / 2 000 kr</span></div>
+    <a class="knapp-lank" href="F1-shell-hem.html">← Hem</a>
+  </div>
+</header>
+<div class="app">
+  <nav class="meny">
+    <a href="F1-shell-hem.html">Hem</a>
+    <a href="#">Zeus just nu</a>
+    <a href="#">Cockpit</a>
+    <a href="#" aria-current="page">Beslutskö<span class="antal">2</span></a>
+    <a href="F3-ekonomi.html">Ekonomi</a>
+    <a href="#">Arkiv</a>
+    <p class="meny-rubrik projekt">Projekt</p>
+    <a href="F4-portfolj.html" class="niva-projekt">Portfölj</a>
+    <a href="#" class="niva-projekt">Idéer</a>
+    <a href="#" class="niva-projekt">Kunder</a>
+    <p class="meny-rubrik zeus">Zeus · systemet</p>
+    <a href="#" class="niva-zeus">Läge och drift</a>
+    <a href="#" class="niva-zeus">Växeln och leverantörer</a>
+    <a href="#" class="niva-zeus">Inställningar</a>
+  </nav>
+  <main class="innehall">
+    <p class="vy-niva">Global</p>
+    <h1>Beslutskö</h1>
+    <p class="vy-beskrivning">Alla beslut som väntar på dig, från projekten och från Zeus.</p>
+
+    <div class="filter" role="tablist">
+      <button class="knapp" role="tab" aria-selected="true">Alla · 2</button>
+      <button class="knapp" role="tab" aria-selected="false">Projekt · 1</button>
+      <button class="knapp" role="tab" aria-selected="false">Zeus · 1</button>
+    </div>
+
+    <div class="lista">
+      <article class="beslut" data-detalj="tid">
+        <div class="huvud"><span class="chip zeus">Zeus · systemet</span><span class="chip">Ägarbeslut</span><span class="chip hog">Prioritet hög</span><span class="dampad" style="font-size:11.5px;margin-left:auto">2 h 14 min sedan · förfaller i morgon</span></div>
+        <h2>Tidsbeslut · WP-1 molnexekveringen</h2>
+        <p class="text">Molnexekveringen ber om 45 min godkänd tid för återhämtningsprovet.</p>
+        <p class="vidja"><b class="ok">Ja betyder:</b> tiden godkänns och körningen återupptas direkt.</p>
+        <p class="vidnej"><b class="fel">Nej betyder:</b> körningen stannar och ordern omförbedöms.</p>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center"><button class="knapp ja">Ja</button><button class="knapp nej">Nej</button><button class="knapp" style="margin-left:auto">Detaljer →</button></div>
+      </article>
+
+      <article class="beslut" data-detalj="merge">
+        <div class="huvud"><span class="chip projekt">Projekt · Refraim</span><span class="chip">merge_pr</span><span class="dampad" style="font-size:11.5px;margin-left:auto">40 min sedan</span></div>
+        <h2>Merga del 3: kundpanelens historik</h2>
+        <p class="text">Granskad head <span class="num">3fa91c2</span> av Gemini — 0 kritiska fynd, CI grön (8/8).</p>
+        <p class="vidja"><b class="ok">Ja betyder:</b> delen mergas och nästa byggorder startar.</p>
+        <p class="vidnej"><b class="fel">Nej betyder:</b> delen underkänns med rättningsinstruktion till byggaren.</p>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center"><button class="knapp ja">Ja</button><button class="knapp ja">Ja, och stanna efter denna del</button><button class="knapp nej">Nej</button><button class="knapp" style="margin-left:auto">Detaljer →</button></div>
+      </article>
+    </div>
+  </main>
+</div>
+
+<div class="bakgrund" id="bakgrund"></div>
+<aside class="lada" id="lada">
+  <div class="lh"><div class="puls du" style="position:static"></div><div><h3 id="ladaTitel" style="font-size:17px"></h3><div class="vy-niva" id="ladaSub"></div></div>
+    <button class="knapp" style="margin-left:auto;padding:6px 12px" id="stang">Stäng ✕</button></div>
+  <div class="kropp" id="ladaKropp"></div>
+</aside>
+
+<script>
+const DETALJ={
+ tid:{titel:'Tidsbeslut · WP-1',sub:'ÄGARBESLUT · ZEUS · SYSTEMET',
+  html:`<div class="matrad" style="grid-template-columns:1fr 1fr"><div class="mat"><div class="etikett">Begärd tid</div><div class="varde du">45 min</div><div class="und">+ 20 % marginal enligt 207</div></div><div class="mat"><div class="etikett">Prognos baserad på</div><div class="varde" style="font-size:14px">3 tidigare körningar</div><div class="und">zeus_forsok_tid_prognos</div></div></div>
+  <h3 style="font-size:14px;margin:14px 0 8px">Varför frågan ställs</h3><p class="dampad" style="font-size:13px">Återhämtningsprovet överstiger den godkända tiden för ordern. Enligt migration 207 byggs inget utan godkänd tid som räcker.</p>
+  <h3 style="font-size:14px;margin:14px 0 8px">Alternativ</h3><p class="dampad" style="font-size:13px">Ja (godkänn 45 min) · Nej (ordern omförbedöms, kan delas) · Överstyr (välj annan tid — loggas i zeus_overstyrningar).</p>`},
+ merge:{titel:'Merga del 3 · Refraim',sub:'MERGE_PR · PROJEKT',
+  html:`<div class="matrad" style="grid-template-columns:1fr 1fr"><div class="mat"><div class="etikett">Head</div><div class="varde" style="font-size:14px">3fa91c2</div><div class="und">exakt granskad SHA</div></div><div class="mat"><div class="etikett">CI</div><div class="varde ok">8/8</div><div class="und">alla obligatoriska gröna</div></div></div>
+  <h3 style="font-size:14px;margin:14px 0 8px">Granskningen (Gemini)</h3><p class="dampad" style="font-size:13px">0 kritiska fynd, 2 förbättringsförslag loggade. Tester följer med i PR:en. Escaping verifierad.</p>
+  <h3 style="font-size:14px;margin:14px 0 8px">Vad som händer vid Ja</h3><p class="dampad" style="font-size:13px">Squash-merge till main, delen markeras godkänd (verifierad_sha låses), nästa byggorder i planen startar automatiskt.</p>`}
+};
+document.querySelectorAll('[data-detalj] .knapp:last-child').forEach(b=>{
+  b.addEventListener('click',e=>{
+    e.stopPropagation();
+    const k=b.closest('[data-detalj]').dataset.detalj;
+    document.getElementById('ladaTitel').textContent=DETALJ[k].titel;
+    document.getElementById('ladaSub').textContent=DETALJ[k].sub;
+    document.getElementById('ladaKropp').innerHTML=DETALJ[k].html;
+    document.getElementById('lada').classList.add('oppna');
+    document.getElementById('bakgrund').classList.add('oppna');
+  });
+});
+function stang(){document.getElementById('lada').classList.remove('oppna');document.getElementById('bakgrund').classList.remove('oppna');}
+document.getElementById('stang').addEventListener('click',stang);
+document.getElementById('bakgrund').addEventListener('click',stang);
+</script>
+</body>
+</html>
