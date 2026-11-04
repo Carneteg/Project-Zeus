@@ -291,6 +291,7 @@ arbetar i. En skrivare per fil gäller även underagenter.
 | 2026-11-04 | Växel-PR #479 (byggorder d033dd6f: beslutskön visar ja/nej-betydelse) | claude via växeln | **granskad + mergad** | 25 kr | Escaping-tester, byggjournal, koordinatorgranskning på PR:en |
 | 2026-11-04 | Öppet för granskning: #480 (v3-paritet etapp A), #478 (självbygge-test), utkast | claude | väntar | — | Koordinatorn granskar nästa runda |
 | 2026-11-04 | O5 cockpit (flik D agenter + flik E projekt) → PR #487 | kimi | **mergad, i produktion** | inom tak | Ägarens design D+E godkänd; riktig data, ägaråtgärder pausa/återstart |
+| 2026-11-04 | Ägarfeedback: designen sitter men noll rörelse — animationslagret saknas. O7 skapad åt Claude (issue #490), koordinatorn kodar inte vidare på den | claude | **tilldelad** | 100 kr | Väntar på bygge |
 
 ## Byggorder (kö för växeln, exekveringsklara)
 
@@ -306,6 +307,7 @@ modellmatrisen. Läses före varje uppdrag: README → detta dokument → OVERLA
 | O4 | Research: importkarantän-spec (lucka A1–4 från #434) | Byggbar spec för mottagande av befintliga repon | `docs/plan/IMPORT-KARANTAN-SPEC.md` (egen PR) | research → billigaste godkända | inom researchtak | — (körs redan av Kimi-underagent) |
 | O5 | Cockpit v3 (WP-7) — två flikar | Flik D (agent-nivå: orkestratören i mitten, per-modell-kort, auktoritetsflöde) + flik E (projektnivå: pipeline, agenttilldelning, riktnings-/paus-/kill-kontroller) med riktig data | `sites-admin/v3/src/css/00-tokens.css`, ny `sites-admin/v3/src/js/60-cockpit.js`, startsida, assemblerad `index.html` | koda-stor → Opus 5.5-klass | 100 kr | **Ägarens designbeslut** (mockuper D/E godkända 2026-11-04 — väntar formellt ja) |
 | O6 | sites-admin-monolit (WP-6) | Dela `sites-admin/index.html` (904 KB) i moduler utan funktionsändring | `sites-admin/index.html` + `sites-admin/src/` | koda → Sonnet-klass (mekanisk refaktorering) | 100 kr | — |
+| O7 | Cockpit live-lager | Animationer och flöden ovanpå #487: flödespaket vid riktiga händelser, pulsringar, mjuka övergångar, reduced-motion | `sites-admin/v3/src/js/60-cockpit.js`, `03-cockpit.css`, `test-v3-cockpit.cjs` | **koda → Claude (Opus-klass), ägarbeslut 2026-11-04** — issue #490 | 100 kr | #487 (mergad) |
 
 Körd ordning efter aktivering: O3/O4 är redan igång via Kimi-underagenter →
 därefter O1 → O2 → O5 (efter designbeslut) / O6 parallellt då plats finns.
