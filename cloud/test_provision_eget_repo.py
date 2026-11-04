@@ -102,7 +102,7 @@ class OwnRepoTests(unittest.TestCase):
         self.prepare()
         self.assertEqual(json.loads(self.tree['ZEUS-PROJECT.json']), MARKER)
         for f in ('.github/workflows/ci.yml', 'package.json', 'package-lock.json', 'tests/mall.test.js',
-                  'ORDER.md', 'README.md', 'index.html', '.zeus/mall.json'):
+                  'ORDER.md', 'README.md', 'index.html', '.zeus/mall.json', 'AGENTS.md'):
             self.assertIn(f, self.tree)
         self.assertEqual(json.loads(self.tree['package.json'])['name'], 'poddar')
         self.assertNotIn('{{slug}}', ''.join(self.tree.values()))
