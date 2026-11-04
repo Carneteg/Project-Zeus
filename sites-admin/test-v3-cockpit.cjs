@@ -38,7 +38,8 @@ function grund() {
 }
 
 function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
-  const noder = new Map(), rpc = [], from = [], toasts = [];
+  const noder = new Map(), rpc = [], from = [], toasts = [], lyssnare = { document: {}, window: {} };
+  const lyssna = (dar) => (typ, fn) => { (lyssnare[dar][typ] = lyssnare[dar][typ] || []).push(fn); };
   const nod = (id) => {
     if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {} });
     return noder.get(id);
@@ -52,16 +53,19 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   };
   const ctx = {
     createClient: () => sb,
-    document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null },
-    window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' },
+    document: { getElementById: nod, addEventListener: lyssna('document'), hidden: false, title: '', activeElement: null },
+    window: { addEventListener: lyssna('window') }, location: { hash: '', href: 'https://kb.test/v3/' },
     setInterval() {}, setTimeout() {}, clearTimeout() {}, fetch: async () => ({ ok: false }),
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console,
     confirm: () => bekrafta,
   };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyCockpit=vyCockpit;this.ckOppnaLada=ckOppnaLada;this.ckPausa=ckPausa;this.ckRiktning=ckRiktning;this.ckAggregera=ckAggregera;this.ckLevStatus=ckLevStatus;'
-    + 'this.ckDiff=ckDiff;this.ckHandelserUr=ckHandelserUr;this.ckLive=ckLive;this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckOppnaModal=ckOppnaModal;this.ckData=()=>ckData;this.toastar=[];toast=(t)=>this.toastar.push(t);', ctx);
-  return { ctx, nod, rpc, from, h: () => nod('vy').innerHTML };
+    + 'this.ckDiff=ckDiff;this.ckHandelserUr=ckHandelserUr;this.ckLive=ckLive;this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckOppnaModal=ckOppnaModal;this.ckData=()=>ckData;this.toastar=[];toast=(t)=>this.toastar.push(t);'
+    + 'this.VY_MINNE=VY_MINNE;this.sattRutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
+  // Skicka en händelse till de lyssnare sidan registrerat (bara cockpitens, som filtrerar själva).
+  const skicka = (dar, typ, e) => { for (const fn of lyssnare[dar][typ] || []) fn(e); };
+  return { ctx, nod, rpc, from, skicka, h: () => nod('vy').innerHTML };
 }
 
 (async () => {
@@ -221,6 +225,32 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert.equal(s.ctx.ckLevStatus(min(5)), 'aktiv');
   assert.equal(s.ctx.ckLevStatus(min(60)), 'vantar');
   assert.equal(s.ctx.ckLevStatus(min(60 * 30)), 'inaktiv');
+
+  // ---- #506: modal och låda överlever inte ett vybyte, och en sen läsning ritar inte över en annan vy ----
+  // Ett klickmål som bara matchar de angivna väljarna (cockpitens lyssnare frågar med closest/matches).
+  const mal = (...valjare) => ({ closest: (v) => (valjare.includes(v) ? {} : null), matches: () => false });
+  s = setup(grund()); s.ctx.sattRutt('cockpit'); s.ctx.satt('projekt');
+  await s.ctx.vyCockpit();
+  s.ctx.ckOppnaLada('prj:' + P1); s.ctx.ckOppnaModal('auktoritet', P1);
+  s.ctx.VY_MINNE.set('cockpit|', s.h());
+  assert(s.h().includes('ck-modal-bak'), 'modalen är öppen före länkklicket');
+  s.skicka('document', 'click', { target: mal('.ck-modal a[href], #ckLada a[href]'), stopPropagation() {} });
+  assert.equal(s.ctx.ckLive.modal, null, 'länk i modalen stänger modalen');
+  assert.equal(s.ctx.ckLive.lada, null, 'länk i modalen stänger lådan');
+  assert(!s.h().includes('ck-modal-bak') && !s.h().includes('cockpit-lada oppna'), 'cockpiten ritas utan modal och låda innan navigeringen');
+  assert(!s.ctx.VY_MINNE.has('cockpit|'), 'minnesbilden med modalen tas bort');
+  // Vybyte via adressen (bakåt, menyn, en länk i lådan) stänger också.
+  s.ctx.ckOppnaModal('riktning', P1);
+  s.ctx.location.hash = '#ekonomi'; s.skicka('window', 'hashchange', {});
+  assert.equal(s.ctx.ckLive.modal, null, 'hashchange bort från cockpiten stänger modalen');
+  s.ctx.ckOppnaModal('riktning', P1);
+  s.ctx.location.hash = '#cockpit'; s.skicka('window', 'hashchange', {});
+  assert.equal(s.ctx.ckLive.modal?.typ, 'riktning', 'hashchange till cockpiten rör inte en öppen modal');
+  // En läsning som blir klar efter vybytet ritar inte cockpiten över den nya vyn.
+  // (Egen uppsättning: hashchange ovan startar också routerns visaRutt, som ritar Ekonomi när den blir klar.)
+  s = setup(grund()); s.ctx.sattRutt('ekonomi'); s.nod('vy').innerHTML = 'EKONOMI';
+  await s.ctx.vyCockpit();
+  assert.equal(s.h(), 'EKONOMI', 'en sen cockpitläsning skriver inte över Ekonomi');
 
   console.log('test-v3-cockpit: ok');
 })().catch((e) => { console.error('test-v3-cockpit: FEL', e.message); process.exit(1); });

@@ -589,11 +589,20 @@ async function vyCockpit(){
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   const [vaxelProjekt,agarRader]=await Promise.all([lasVaxelProjekt(vaxel),lasAgarbeslutRader(agarIds)]);
+  // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
+  if(aktuellRutt&&aktuellRutt.id!=='cockpit')return;
   ckData={vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader)};
   const nya=ckDiff(ckData);
   ckApplicera(ckData);
   ckSpelaUpp(nya);
  }catch(e){ckLive.sig='';$('vy').innerHTML=felRuta(e);}
+}
+// Modal och låda hör till ett besök i cockpiten. När vyn lämnas stängs de, och routerns minnesbild av
+// cockpiten tas bort om den visade dem; annars visas bilden, med modalen, direkt vid återkomst (#506).
+function ckLamnaOverlager(){
+ const oppen=!!(ckLive.modal||ckLive.lada);
+ ckLive.modal=null;ckLive.lada=null;
+ if(oppen){VY_MINNE.delete('cockpit|');if(ckData&&aktuellRutt?.id==='cockpit')ckApplicera(ckData);}
 }
 // Klick och tangenter delegeras på document så att de överlever omritningar.
 if(!ckLadaLyssnare){
@@ -602,6 +611,8 @@ if(!ckLadaLyssnare){
   const t=e.target;
   const flik=t?.closest?.('button[data-ck-flik]');
   if(flik){ckFlik=flik.getAttribute('data-ck-flik');ckLive.lada=null;ckLive.modal=null;ckLive.sig='';if(ckData)ckApplicera(ckData);vyCockpit();return;}
+  // En länk i modalen eller lådan leder till en annan vy: stäng båda först, så att de inte ritas igen vid återkomst (#506).
+  if(t?.closest?.('.ck-modal a[href], #ckLada a[href]')){ckLamnaOverlager();return;}
   const modal=t?.closest?.('[data-ck-modal]');
   if(modal){e.stopPropagation?.();ckOppnaModal(modal.getAttribute('data-ck-modal'),modal.getAttribute('data-pid'));return;}
   if(t?.closest?.('[data-ck-modalstang]')){ckStangModal();return;}
@@ -617,6 +628,7 @@ if(!ckLadaLyssnare){
   const nod=t?.closest?.('[data-ck-nod]');
   if(nod){ckOppnaLada(nod.getAttribute('data-ck-nod'));return;}
  });
+ window.addEventListener('hashchange',()=>{if(tolkaHash(location.hash).rutt.id!=='cockpit')ckLamnaOverlager();});
  document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&(ckLive.modal||ckLive.lada)){if(ckLive.modal)ckStangModal();else ckStangLada();return;}
   if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('[data-ck-nod]')&&!e.target.closest('button,a,textarea')){e.preventDefault?.();ckOppnaLada(e.target.closest('[data-ck-nod]').getAttribute('data-ck-nod'));}
