@@ -64,6 +64,7 @@ function setup(data, rpcFel = {}) {
   assert(!h.includes('<b>Byggorder</b>') && h.includes('&lt;b&gt;Byggorder'), 'rubriken escapas');
   assert(!h.includes('/v2/#tasks'), 'eskaleringar besvaras i v3, inte i den gamla sidan');
   assert.equal((h.match(/data-svar="ja"/g) || []).length, 2, 'bara ägarbeslut får Ja/Nej här');
+  assert(!h.includes('Ja betyder') && !h.includes('Nej betyder'), 'utan vid_ja/vid_nej visas inget extra');
 
   // Svar: bara zeus_agarbeslut_svara, med argument som följer kontraktet.
   const status = { textContent: '' }, knappar = [{ disabled: false }, { disabled: false }];
@@ -99,6 +100,29 @@ function setup(data, rpcFel = {}) {
   h = nbsp(s.nod('vy').innerHTML);
   assert(h.includes('Del 1: Bryggans') && h.includes('Del 2: Modelladapter') && !h.includes('Skiva 0') && !h.includes('Stabil drift'), 'projektets roadmap och audit visar bara projektet');
   assert(!h.includes('javascript:'), 'en osäker länk visas aldrig');
+
+  // Del 3: Ja betyder / Nej betyder ovanför knapparna, ur vid_ja och vid_nej i zeus_agarbeslut, escapade.
+  const vidRader = [
+    { id: U(1), typ: 'ovrigt', status: 'vantar', project_id: null, vid_ja: 'Zeus <i>verkställer</i> & går vidare', vid_nej: 'Inget händer "alls"' },
+    { id: U(3), typ: 'ovrigt', status: 'vantar', project_id: U(9), vid_ja: '<script>alert(1)</script>', vid_nej: '' },
+  ];
+  s = setup({ ...ok, zeus_agarbeslut: vidRader });
+  await s.ctx.vyBeslut();
+  h = nbsp(s.nod('vy').innerHTML);
+  const kortDel = (id) => h.slice(h.indexOf('data-id="' + id + '"'), h.indexOf('</article>', h.indexOf('data-id="' + id + '"')));
+  const k1 = kortDel(U(1)), k3 = kortDel(U(3));
+  assert(k1.includes('Ja betyder:</b> Zeus &lt;i&gt;verkställer&lt;/i&gt; &amp; går vidare'), 'Ja betyder visas och escapas');
+  assert(k1.includes('Nej betyder:</b> Inget händer &quot;alls&quot;'), 'Nej betyder visas och escapas');
+  assert(!k1.includes('<i>') && !h.includes('<script>'), 'HTML i texterna blir aldrig markup');
+  assert(k1.indexOf('Ja betyder') < k1.indexOf('Nej betyder') && k1.indexOf('Nej betyder') < k1.indexOf('<button'), 'texterna ligger ovanför knapparna');
+  assert(k3.includes('Ja betyder:</b> &lt;script&gt;alert(1)&lt;/script&gt;') && !k3.includes('Nej betyder'), 'en saknad text visar inget extra');
+  assert(!kortDel(U(2)).includes('betyder'), 'bara ägarbeslut får texterna');
+  // Texterna läses i zeus_agarbeslut utan ny vy, och Ja/Nej finns kvar när de inte kan läsas.
+  assert(s.from.includes('zeus_agarbeslut') && !s.from.some((v) => /vid_/.test(v)), 'texterna läses ur zeus_agarbeslut');
+  s = setup({ ...ok, zeus_agarbeslut: [{ id: U(1), typ: 'ovrigt', status: 'vantar', project_id: null }] });
+  await s.ctx.vyBeslut();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(!h.includes('betyder') && h.includes('data-svar="nej"'), 'utan texter visas inget extra och knapparna finns kvar');
 
   // 215: Ja, och stanna efter denna del. Bara på en väntande fråga merge_pr med projekt (läses i zeus_agarbeslut).
   const agarbeslut = [
