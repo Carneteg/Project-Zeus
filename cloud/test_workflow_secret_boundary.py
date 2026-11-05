@@ -54,10 +54,11 @@ WORKFLOWS = {
         "placements": [("sync", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },
     ".github/workflows/zeus-agarbeslut.yml": {
-        # 183: verkställer ägarens ja i beslutskön; samma enda hemlighet i sista steget, som arbetslägessynken.
-        "blob": "9fbd4a07f923c8a12f8c00b6e5ac85f69fd6b1a6",
-        "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY"}},
-        "placements": [("verkstall", 2, "SUPABASE_SERVICE_ROLE_KEY")],
+        # 183: verkställer ägarens ja i beslutskön; hemligheterna bara i sista steget.
+        # 211: appens nyckel (Zeus byggare) för att ta in main i en självbyggd PR så att CI startar.
+        "blob": "62970d177d623abf6897a68fff5bee93111edf15",
+        "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
+        "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY")],
     },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
