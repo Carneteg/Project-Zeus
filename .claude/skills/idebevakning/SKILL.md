@@ -74,7 +74,7 @@ Ett kort per idé, med exakt dessa fält och i den här ordningen:
 
 - Skillen startar aldrig ett bygge, en kampanj, ett utskick eller ett köp.
   Ett idékort är ett underlag, inte ett godkännande.
-- Skillen fattar inga beslut. Beslutet fattas i nästa steg enligt
+- Lägg inget i beslutskön. Skillen fattar inga beslut. Beslutet fattas i nästa steg enligt
   `docs/zeus/AUTONOMI.md`: interna starter är BK-A, och det som första
   gången involverar andra människor är BK-B.
 - Kortet går vidare till rådets skills, Domaren och The board. Deras
