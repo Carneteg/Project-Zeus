@@ -551,6 +551,22 @@ export function personuppgiftSkip(route: Route, utanPersonuppgifter: unknown, pe
   return "leverantören tar inte emot personuppgifter och anropet saknar utan_personuppgifter: true";
 }
 
+/** 225: leverantörerna där ägaren har satt personuppgifter_ok. Bara exakt true räknas; false, null och ett saknat
+ *  fält räknas inte. */
+export function personuppgifterOk(aktiva: { id: string; personuppgifter_ok?: unknown }[]): string[] {
+  return aktiva.filter((p) => p.personuppgifter_ok === true).map((p) => p.id);
+}
+
+/** Ett steg i kaskaden: skipReason först, sedan personuppgiftsspärren (225). null betyder att modellen kan anropas. */
+export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string; personuppgifter_ok?: unknown }[],
+                           price: Price | undefined, utanPersonuppgifter: unknown): string | null {
+  const reason = skipReason(route, allowed, aktiva.map((p) => p.id), price);
+  if (reason) return reason;
+  const pu = personuppgiftSkip(route, utanPersonuppgifter, personuppgifterOk(aktiva));
+  if (pu) return pu;
+  return null;
+}
+
 /** Ett heltal ur zeus_installningar, eller kodens standardvärde om raden saknas. */
 export function settingInt(settings: Record<string, unknown>, key: string, standard: number): number {
   const v = Number(settings[key]);

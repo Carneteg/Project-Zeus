@@ -8,7 +8,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
-  arFelkuvert, researchAvrakning, orderLock, personuppgiftSkip,
+  arFelkuvert, researchAvrakning, orderLock, personuppgiftSkip, personuppgifterOk, kaskadSkip,
 } from "./core.ts";
 import { IMPLEMENTERADE, OPENAI_FORMAT, PERSONUPPGIFTSSPARR } from "./contract.ts";
 
@@ -372,6 +372,33 @@ Deno.test("225 (P2-1): utan utan_personuppgifter: true väljs aldrig DeepSeek el
   assert(personuppgiftSkip(routes[0], undefined, [])!.includes("utan_personuppgifter"));
 });
 
+Deno.test("225 (P3-1): personuppgifter_ok räknas bara när det är true, och kaskadsteget hoppar över då", () => {
+  const pris = (provider: string, model: string) => ({ provider, model, tier: "billig", aktiv: true, sek_per_mtok_in: 1, sek_per_mtok_out: 1 });
+  const alla = ["anthropic", "deepseek", "xiaomi_mimo"];
+  const ds = { ordning: 1, provider: "deepseek", model: "deepseek-flash" };
+  const mimo = { ordning: 2, provider: "xiaomi_mimo", model: "mimo-v2.6-pro" };
+  const an = { ordning: 3, provider: "anthropic", model: "claude-haiku" };
+  // false, null och saknat fält räknas inte som ok; bara true.
+  const aktiva = [{ id: "deepseek", personuppgifter_ok: false }, { id: "xiaomi_mimo", personuppgifter_ok: null }, { id: "anthropic" }];
+  assertEquals(personuppgifterOk(aktiva), []);
+  assertEquals(personuppgifterOk([{ id: "deepseek", personuppgifter_ok: "true" }, { id: "xiaomi_mimo", personuppgifter_ok: 1 }]), []);
+  assertEquals(personuppgifterOk([{ id: "deepseek", personuppgifter_ok: true }, { id: "xiaomi_mimo" }]), ["deepseek"]);
+  const steg = (r: typeof ds, a: typeof aktiva, flagga: unknown) => kaskadSkip(r, alla, a, pris(r.provider, r.model), flagga);
+  for (const flagga of [undefined, false, null]) {
+    for (const r of [ds, mimo]) {
+      const orsak = steg(r, aktiva, flagga);
+      assert(orsak !== null && orsak.includes("utan_personuppgifter"), `${r.provider} hoppas över utan flagga (${String(flagga)})`);
+    }
+    assertEquals(steg(an, aktiva, flagga), null, "anthropic påverkas inte");
+  }
+  assertEquals(steg(ds, aktiva, true), null, "med flaggan kan DeepSeek väljas");
+  assertEquals(steg(ds, [{ id: "deepseek", personuppgifter_ok: true }, ...aktiva.slice(1)], undefined), null, "ägarens ja gäller");
+  assertEquals(steg(mimo, [{ id: "deepseek", personuppgifter_ok: true }, ...aktiva.slice(1)], undefined)?.includes("utan_personuppgifter"), true,
+               "ägarens ja för en leverantör gäller inte den andra");
+  // skipReason prövas först: en avstängd leverantör får den orsaken.
+  assertEquals(steg(ds, aktiva.slice(1), true), "leverantören är avstängd");
+});
+
 Deno.test("225 (P2-1): fältet finns i kontraktet, är bara true/false, och växeln prövar det för varje steg", async () => {
   const schema = await readJson("schemas/request.schema.json");
   assertEquals(schema.properties.utan_personuppgifter.type, "boolean");
@@ -381,12 +408,12 @@ Deno.test("225 (P2-1): fältet finns i kontraktet, är bara true/false, och väx
   assertEquals(validateRequest(bas), []);
   assertEquals(validateRequest({ ...bas, utan_personuppgifter: true }), []);
   assert(validateRequest({ ...bas, utan_personuppgifter: "ja" }).includes("utan_personuppgifter ska vara true/false"));
-  // index.ts: spärren ligger i kaskadens loop direkt efter skipReason, före översättning och nyckelläsning.
+  // index.ts: kaskadSkip (skipReason + spärren) är det första provet i kaskadens loop, före översättning och nyckelläsning.
   const src = await Deno.readTextFile(new URL("index.ts", here));
-  const loop = src.indexOf("const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);");
-  const sparr = src.indexOf("const pu = personuppgiftSkip(route, r.utan_personuppgifter, personuppgifterOk);");
+  const sparr = src.indexOf("const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price, r.utan_personuppgifter);");
   const nyckel = src.indexOf('db("rpc/zeus_edge_read_secret"');
-  assert(loop > 0 && sparr > loop && sparr < loop + 200 && sparr < nyckel, "spärren prövas i varje steg före nyckeln");
+  assert(sparr > 0 && sparr < nyckel, "spärren prövas i varje steg före nyckeln");
+  assert(!/skipReason\(|personuppgiftSkip\(|personuppgifter_ok ===/.test(src), "index.ts använder kaskadSkip, inte en egen kopia");
   assert(src.includes('zeus_providers?aktiv=is.true&select=id,personuppgifter_ok'));
   // Ingen anropare sätter flaggan i dag: Zeus-dialogen (ägarens fritext), workern och molnjobben.
   const rot = new URL("../../../", import.meta.url);

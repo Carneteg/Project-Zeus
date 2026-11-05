@@ -7,7 +7,8 @@ runner med bara de rättigheter det behöver:
             repo och inte redan i piloten. Pilotens räkning görs mot ett underlag som inte går att ta bort med en
             etikett: avslutade körningar av det här workflowet där jobbet plats lyckades. En körning som tagit sin
             plats räknas alltså även om Qodo eller publiceringen sedan misslyckas. Är fem platser tagna kör inget.
-            Platsen tas (etiketten qodo-pilot) innan Qodo körs.
+            Platsen tas (etiketten qodo-pilot) innan Qodo körs. En omkörning (GITHUB_RUN_ATTEMPT > 1) nekas här och
+            i testa, så att samma körning aldrig ger en extra Qodo-körning.
   testa     (bara QODO_API_KEY i Qodo-steget)  en ögonblicksbild av PR:ens filer tas, Qodo Command (låst med
             cloud/qodo/package-lock.json, installerad med npm ci) körs i --ci-läge med uppdraget att skriva tester
             för de ändrade filerna, och skillnaden räknas utan git. Bara NYA testfiler godtas: ändrar eller tar Qodo
@@ -49,13 +50,19 @@ MAX_ANDRADE_I_UPPDRAG = 60
 MAX_KORNINGAR_SIDOR = 5
 SHA = re.compile(r"^[0-9a-f]{40}$")
 GREN = re.compile(r"^zeus/[A-Za-z0-9._/-]{1,200}$")
-# Testfiler i Zeus repo. Allt annat som ändras gör att ingenting committas.
+# Testfiler i Zeus repo. Allt annat som ändras gör att ingenting committas. Även under tests/ krävs ett testfilnamn.
 TESTFIL = re.compile(
-    r"^(?:tests/.+|cloud/test_[^/]+\.py|sites-admin/test-[^/]+\.cjs|"
+    r"^(?:tests/(?:.+/)?(?:test_[^/]+\.py|[^/]+\.test\.m?js|test_[^/]+\.mjs)|cloud/test_[^/]+\.py|sites-admin/test-[^/]+\.cjs|"
     r"(?:.+/)?test_[^/]+\.py|(?:.+/)?[^/]+_test\.(?:py|ts|mjs|js)|(?:.+/)?[^/]+\.test\.(?:mjs|js|ts|cjs))$"
 )
-# Aldrig, även om mönstret ovan matchar: databasproven, workflowens säkerhetsprov och självtestets skript.
-NEKADE = re.compile(r"^(?:tests/db/.*|cloud/test_workflow_[^/]*|(?:.*/)?selftest\.sh)$")
+# Aldrig, även om mönstret ovan matchar och oavsett skiftläge: databasproven, workflowens säkerhetsprov,
+# självtestets skript och filer eller mappar som Python laddar av sig själv (__init__, conftest, sitecustomize,
+# usercustomize) på alla nivåer.
+NEKADE = re.compile(
+    r"^(?:tests/db/.*|cloud/test_workflow_[^/]*|(?:.*/)?selftest\.sh|"
+    r"(?:.*/)?(?:__init__|conftest|sitecustomize|usercustomize)(?:\.[^/]*)?(?:/.*)?)$",
+    re.IGNORECASE,
+)
 UTESLUTNA_MAPPAR = {".git", "node_modules", "__pycache__", ".qodo"}
 
 
@@ -65,6 +72,30 @@ class Stopp(Exception):
 
 def tillaten_testfil(sokvag):
     return bool(TESTFIL.match(sokvag)) and not NEKADE.match(sokvag)
+
+
+def krockar(nya, filer, mappar=()):
+    """Nya sökvägar som krockar med det som finns, oavsett skiftläge: samma sökväg som en befintlig fil eller mapp,
+    en förälderkatalog som finns med annat skiftläge, eller ett prefix som är en befintlig fil. Två nya sökvägar som
+    bara skiljer i skiftläge krockar också. filer är befintliga filer (blobbar), mappar befintliga kataloger; alla
+    föräldrar till filerna räknas som kataloger."""
+    filer_cf = {f.casefold() for f in filer}
+    mapp_namn = {}
+    for m in list(mappar) + [str(PurePosixPath(f).parent) for f in filer]:
+        p = PurePosixPath(m)
+        for d in [p, *p.parents]:
+            if str(d) not in (".", ""):
+                mapp_namn.setdefault(str(d).casefold(), set()).add(str(d))
+    ut, sedda = [], set()
+    for f in nya:
+        cf = f.casefold()
+        foraldrar = [str(d) for d in PurePosixPath(f).parents if str(d) not in (".", "")]
+        if (cf in filer_cf or cf in mapp_namn or cf in sedda
+                or any(d.casefold() in filer_cf for d in foraldrar)
+                or any(d.casefold() in mapp_namn and d not in mapp_namn[d.casefold()] for d in foraldrar)):
+            ut.append(f)
+        sedda.add(cf)
+    return ut
 
 
 # ------------------------------------------------------------------ GitHub
@@ -166,8 +197,8 @@ def uppdrag(andrade):
     return (
         "Du är testarbetare i Zeus-piloten. Skriv automatiska tester för beteendet i de här ändrade filerna:\n"
         f"{filer}\n\n"
-        "Regler: skapa BARA NYA testfiler (tests/…, cloud/test_*.py, sites-admin/test-*.cjs, *_test.ts, *.test.mjs). "
-        "Ändra eller ta aldrig bort en befintlig fil, inte heller befintliga tester. Rör aldrig tests/db, "
+        "Regler: skapa BARA NYA testfiler (tests/…/test_*.py, tests/…/*.test.mjs, cloud/test_*.py, sites-admin/test-*.cjs, *_test.ts, *.test.mjs). "
+        "Ändra eller ta aldrig bort en befintlig fil, inte heller befintliga tester. Rör aldrig tests/db, conftest, __init__, "
         "cloud/test_workflow_*, selftest.sh, koden som testas, workflows, migrationer, nycklar eller konfiguration. "
         "Följ repots befintliga teststil. Skriv aldrig nycklar, tokens eller personuppgifter i testerna. "
         "Kör inte git commit eller git push. Avsluta med en kort lista över testerna och vad de prövar."
@@ -224,6 +255,10 @@ def kor_qodo(rot, andrade, nyckel, run=subprocess.Popen, qodo_bin=QODO_BIN):
     otillatna = [f for f in nya if not tillaten_testfil(f) or efter[f].startswith("symlink:")]
     if otillatna:
         raise Stopp("Qodo skapade annat än tillåtna testfiler; ingenting committas: " + ", ".join(otillatna[:10]))
+    krock = krockar(nya, fore)
+    if krock:
+        raise Stopp("nya testfiler krockar med befintliga sökvägar (skiftläge eller fil som mapp); ingenting committas: "
+                    + ", ".join(krock[:10]))
     return nya
 
 
@@ -275,8 +310,9 @@ def publicera(gh, pr_nr, ref, sha, nummer, filer, run_url=""):
         trad_head = gh.call("GET", f"/git/trees/{bas['tree']['sha']}?recursive=1")
         if trad_head.get("truncated"):
             raise Stopp("trädet i head är för stort för att pröva att testerna är nya; ingenting committas")
-        finns = {e.get("path") for e in trad_head.get("tree") or []}
-        redan = [f for f, _ in filer if f in finns]
+        poster = [e for e in trad_head.get("tree") or [] if isinstance(e.get("path"), str)]
+        redan = krockar([f for f, _ in filer], [e["path"] for e in poster if e.get("type") != "tree"],
+                        [e["path"] for e in poster if e.get("type") == "tree"])
         if redan:
             raise Stopp("testfiler som redan finns i head skrivs inte över; ingenting committas: " + ", ".join(redan[:10]))
         trad = []
@@ -313,6 +349,13 @@ def _skriv_utdata(par):
             f.write(f"{k}={v}\n")
 
 
+def _forsta_forsoket(env):
+    """En omkörning (GITHUB_RUN_ATTEMPT > 1) får ingen ny Qodo-körning: platsen räknas per körning, inte per försök."""
+    forsok = str(env.get("GITHUB_RUN_ATTEMPT", "1") or "1")
+    if not forsok.isdigit() or int(forsok) != 1:
+        raise Stopp(f"omkörning (försök {forsok[:10]}) kör inte piloten igen; starta en ny körning")
+
+
 def main(argv=None, env=None):
     env = os.environ if env is None else env
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -325,6 +368,8 @@ def main(argv=None, env=None):
     p.add_argument("--dir", required=True); p.add_argument("--resultat", required=True)
     a = ap.parse_args(argv)
     try:
+        if a.steg in ("plats", "kor"):
+            _forsta_forsoket(env)
         if a.steg == "plats":
             egen = int(env["GITHUB_RUN_ID"]) if str(env.get("GITHUB_RUN_ID", "")).isdigit() else None
             plan = plats(GitHub(env.get("GITHUB_TOKEN", "")), a.pr, egen)

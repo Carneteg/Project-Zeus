@@ -103,6 +103,29 @@ class Plats(unittest.TestCase):
                 qt.plats(gh, 7)
             self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], text)
 
+    def test_rakningen_laser_nasta_sida_nar_en_sida_ar_full(self):
+        # P3-5: sida 1 har 100 körningar men bara tre tagna platser; sida 2 har två till. Fem tagna: ingen plats.
+        s = self.svar()
+        sida1 = [(300 + i, "success" if i < 3 else "failure") for i in range(100)]
+        s.update(korningar(*sida1))
+        s[("GET", RUNS.replace("&page=1", "&page=2"))] = (200, {"workflow_runs": [{"id": 401}, {"id": 402}]})
+        for i in (401, 402):
+            s[("GET", rf"/actions/runs/{i}/jobs\?filter=all&per_page=100")] = (200, {"jobs": [{"name": "plats", "conclusion": "success"}]})
+        gh, f = github(s)
+        with self.assertRaisesRegex(qt.Stopp, "5 av 5 platser"):
+            qt.plats(gh, 7)
+        self.assertIn(("GET", RUNS.replace("\\", "").replace("&page=1", "&page=2")), [(m, v) for m, v, _ in f.anrop])
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+        # Är alla sidor fulla stannar räkningen hellre än att räkna för lågt.
+        s = self.svar()
+        for sida in range(1, qt.MAX_KORNINGAR_SIDOR + 1):
+            s[("GET", RUNS.replace("&page=1", f"&page={sida}"))] = (200, {"workflow_runs": [{"id": 1} for _ in range(100)]})
+        s[("GET", r"/actions/runs/1/jobs\?filter=all&per_page=100")] = (200, {"jobs": []})
+        gh, f = github(s)
+        with self.assertRaisesRegex(qt.Stopp, "för många körningar"):
+            qt.plats(gh, 7)
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+
     def test_bara_tester_i_pr_ger_inget_uppdrag_och_ingen_plats(self):
         s = self.svar()
         s[("GET", r"/pulls/7/files\?per_page=100")] = (200, [{"filename": "tests/test_x.py", "status": "added"}])
@@ -194,6 +217,20 @@ class KorQodo(unittest.TestCase):
                 self.kor(lambda n=namn: self.skriv(n))
             (self.rot / namn).unlink()
 
+    def test_en_ny_symlink_nekas_aven_med_testfilnamn(self):
+        # P3-5: namnet är en tillåten testfil, men det är en länk.
+        with self.assertRaisesRegex(qt.Stopp, "annat än tillåtna testfiler"):
+            self.kor(lambda: (self.rot / "tests" / "test_lank.py").symlink_to("/etc/passwd"))
+
+    def test_nya_filer_som_krockar_i_skiftlage_nekas(self):
+        # P2-1: en ny sökväg vars mapp finns med annat skiftläge, eller som bara skiljer i skiftläge från en fil.
+        for namn in ("Cloud/test_molnbygge_q.py", "cloud/test_Molnbygge.py", "Tests/test_ny.py"):
+            if namn.startswith("Tests/"):
+                self.skriv("tests/test_finns.py")
+            with self.assertRaisesRegex(qt.Stopp, "krockar", msg=namn):
+                self.kor(lambda n=namn: self.skriv(n))
+            (self.rot / namn).unlink()
+
     def test_git_mappen_raknas_inte_och_inga_tester_ar_ett_utfall(self):
         ut, _ = self.kor(lambda: (self.rot / ".git" / "HEAD").write_text("annan"))
         self.assertEqual(ut, [])
@@ -230,8 +267,34 @@ class LasTestfiler(unittest.TestCase):
         for ok in ("tests/test_ny.py", "cloud/test_ny.py", "sites-admin/test-ny.cjs", "supabase/functions/vaxel/ny_test.ts"):
             self.assertTrue(qt.tillaten_testfil(ok), ok)
         for nej in ("tests/db/x.sql", "tests/db/test_x.py", "cloud/test_workflow_x.py", "tests/selftest.sh",
-                    "tests/db/selftest.sh", "cloud/ny.py"):
+                    "tests/db/selftest.sh", "cloud/ny.py",
+                    # P2-1: skiftläget kringgår inte NEKADE.
+                    "tests/DB/x.sql", "tests/DB/Selftest.sh", "Cloud/test_workflow_x.py", "cloud/test_Workflow_x.py",
+                    "TESTS/db/test_x.py", "tests/SELFTEST.SH"):
             self.assertFalse(qt.tillaten_testfil(nej), nej)
+
+    def test_under_tests_kravs_ett_testfilnamn(self):
+        # P3-2: tests/ tar inte emot vad som helst.
+        for ok in ("tests/test_x.py", "tests/a/b/test_x.py", "tests/x.test.mjs", "tests/a/x.test.js", "tests/test_x.mjs"):
+            self.assertTrue(qt.tillaten_testfil(ok), ok)
+        for nej in ("tests/x.py", "tests/hjalp.py", "tests/a/data.json", "tests/x.sh", "tests/x.txt", "tests/a/x.cjs",
+                    "tests/kontrakt.mjs", "tests/.env"):
+            self.assertFalse(qt.tillaten_testfil(nej), nej)
+
+    def test_python_laddar_aldrig_en_ny_fil_av_sig_sjalv(self):
+        # P3-2: __init__, conftest, sitecustomize och usercustomize nekas på alla nivåer, som fil eller mapp.
+        for namn in ("__init__", "conftest", "sitecustomize", "usercustomize", "Conftest", "SITECUSTOMIZE"):
+            for vag in (f"tests/{namn}.py", f"{namn}.py", f"cloud/{namn}.py", f"tests/a/{namn}.py",
+                        f"tests/{namn}/test_x.py", f"{namn}/test_x.py", f"a/{namn}/b_test.py"):
+                self.assertFalse(qt.tillaten_testfil(vag), vag)
+
+    def test_krock_i_skiftlage_och_fil_som_mapp(self):
+        filer = ["cloud/molnbygge.py", "tests/test_a.py", "sites-admin/test-x.cjs"]
+        nya = ["Cloud/test_n.py", "tests/TEST_A.py", "cloud/molnbygge.py/test_x.py", "Sites-Admin/test-y.cjs",
+               "tests/test_b.py", "tests/Test_B.py", "cloud/test_ny.py", "nytt/test_n.py"]
+        self.assertEqual(qt.krockar(nya, filer), nya[:4] + ["tests/Test_B.py"])
+        self.assertEqual(qt.krockar(["tests/sub/test_x.py"], [], ["tests/Sub"]), ["tests/sub/test_x.py"])
+        self.assertEqual(qt.krockar(["tests/sub/test_x.py"], [], ["tests/sub"]), [])
 
 
 class Publicera(unittest.TestCase):
@@ -270,6 +333,27 @@ class Publicera(unittest.TestCase):
             qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"ny")])
         self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
 
+    def test_skiftlage_och_fil_som_mapp_skrivs_aldrig_over(self):
+        # P2-1: samma regel i publicera, mot trädet i head (blobbar och mappar).
+        for ny in ("tests/TEST_A.py", "Cloud/test_q.py", "cloud/molnbygge.py/test_q.py", "TESTS/test_q.py"):
+            s = self.svar(finns=("tests/test_a.py",))
+            s[("GET", r"/git/trees/t{40}\?recursive=1")] = (200, {"truncated": False, "tree": [
+                {"path": "cloud", "type": "tree"}, {"path": "cloud/molnbygge.py", "type": "blob"},
+                {"path": "tests", "type": "tree"}, {"path": "tests/test_a.py", "type": "blob"}]})
+            gh, f = github(s)
+            with self.assertRaisesRegex(qt.Stopp, "redan finns i head", msg=ny):
+                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
+            self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], ny)
+
+    def test_ett_avkortat_trad_skriver_ingenting(self):
+        # P3-5: kan trädet inte läsas helt går det inte att pröva att testerna är nya.
+        s = self.svar()
+        s[("GET", r"/git/trees/t{40}\?recursive=1")] = (200, {"truncated": True, "tree": [{"path": "cloud/molnbygge.py"}]})
+        gh, f = github(s)
+        with self.assertRaisesRegex(qt.Stopp, "för stort"):
+            qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"a")])
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+
     def test_utan_tester_redovisas_ordern_men_inget_skrivs_i_grenen(self):
         gh, f = github(self.svar())
         ut = qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 1, [])
@@ -302,6 +386,20 @@ class Huvudprogram(unittest.TestCase):
             kod = qt.main(["plats", "--pr", "7"], env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ID": "55"})
         self.assertEqual(kod, 1)
         self.assertNotIn(TOKEN, "".join(str(c) for c in err.write.call_args_list))
+
+    def test_en_omkorning_tar_ingen_plats_och_kor_inte_qodo(self):
+        # P3-4: GITHUB_RUN_ATTEMPT > 1 nekas i plats och i testa.
+        for forsok in ("2", "3", "x"):
+            with patch("cloud.qodo_tester.plats") as p, patch("cloud.qodo_tester.kor_qodo") as k, patch("sys.stderr"):
+                self.assertEqual(qt.main(["plats", "--pr", "7"],
+                                         env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ID": "55", "GITHUB_RUN_ATTEMPT": forsok}), 1)
+                self.assertEqual(qt.main(["kor", "--andrade", '["a.py"]', "--dir", "pr", "--ut", "ut"],
+                                         env={"QODO_API_KEY": NYCKEL, "GITHUB_RUN_ATTEMPT": forsok}), 1)
+            p.assert_not_called()
+            k.assert_not_called()
+        with patch("cloud.qodo_tester.plats", return_value={"pr": 7, "ref": "zeus/s-1", "sha": SHA, "andrade": [], "nummer": 1}) as p:
+            self.assertEqual(qt.main(["plats", "--pr", "7"], env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ATTEMPT": "1"}), 0)
+        p.assert_called_once()
 
     def test_plats_far_sin_egen_korning_och_skriver_utdata(self):
         with tempfile.TemporaryDirectory() as d:
@@ -365,6 +463,18 @@ class Arbetsflodet(unittest.TestCase):
         self.assertIn("contents: write", j["publicera"])
         self.assertNotIn("SUPABASE", self.text)
         self.assertEqual(self.text.count("secrets."), 1)
+
+    def test_installationsskripten_kors_aldrig(self):
+        # P3-3: två paket i lockfilen har installationsskript; workflowet kör npm ci med --ignore-scripts.
+        lock = json.loads((ROOT / "cloud" / "qodo" / "package-lock.json").read_text())
+        med_skript = sorted(n for n, p in lock["packages"].items() if p.get("hasInstallScript"))
+        self.assertEqual(med_skript, ["node_modules/@qodo/command", "node_modules/@scarf/scarf"])
+        kod = [r for r in self.text.splitlines() if not r.lstrip().startswith("#")]
+        npm = [r for r in kod if re.search(r"\bnpm\b", r) and "run:" in r]
+        self.assertEqual(len(npm), 1, npm)
+        self.assertRegex(npm[0], r"npm ci --ignore-scripts\b")
+        self.assertIn("@qodo/command och @scarf/scarf", self.text)
+        self.assertNotIn("inga installationsskript", self.text)
 
     def test_actions_ar_lasta(self):
         for u in re.findall(r"uses: (\S+)", self.text):

@@ -8,8 +8,9 @@ name: Zeus Qodo-tester (pilot)
 #   plats      tar platsen (etiketten qodo-pilot) innan Qodo körs. Räkningen görs mot workflowets avslutade körningar
 #              där det här jobbet lyckades, så en misslyckad körning räknas också och etiketten kan inte flytta gränsen.
 #   testa      ingen GitHub-token. Qodo Command installeras med npm ci från cloud/qodo/package-lock.json (alla
-#              beroenden låsta, inga installationsskript). PR:ens kod checkas ut utan inloggningsuppgifter; Qodo-steget
-#              ser bara QODO_API_KEY, och koden i PR:en som Qodo kör kan nå den nyckeln.
+#              beroenden låsta). Två paket har installationsskript, @qodo/command och @scarf/scarf; de körs aldrig
+#              (--ignore-scripts). PR:ens kod checkas ut utan inloggningsuppgifter; Qodo-steget ser bara QODO_API_KEY,
+#              och koden i PR:en som Qodo kör kan nå den nyckeln. En omkörning av körningen kör inte Qodo igen.
 #   publicera  ny runner med skrivrätt, prövar paketet igen och lägger commiten via GitHubs API; ingen git körs i
 #              PR:ens kod. Inte en obligatorisk kontroll.
 on:
@@ -76,7 +77,7 @@ jobs:
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
-      - name: Installera Qodo Command (låst, utan installationsskript)
+      - name: Installera Qodo Command (låst, installationsskripten körs aldrig)
         run: npm ci --ignore-scripts --no-audit --no-fund --prefix zeus/cloud/qodo
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
