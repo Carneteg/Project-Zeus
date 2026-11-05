@@ -1,6 +1,15 @@
 # Migration 126 i drift (2026-11-05)
 
-Tobias sa ja i chatten 2026-11-05. Först skrev han ”ja på allt”, som svar på rekommendationen att köra 126, sedan 128 och sedan 132, en i taget med driftflödet. Sedan skrev han ”Jag godkänner härifrån då jag inte är vid datorn”. Frågan i beslutskön (`cb6fb0dd`) stängdes som redan utförd.
+Tobias sa ja i chatten 2026-11-05.
+
+**Underlag för ja:et.** Claude rekommenderade i chatten en uttrycklig lista:
+- 126 i drift först, sedan 128 och sedan 132, en i taget med driftflödet;
+- 130;
+- 039 när Tobias sitter vid skärmen;
+- 131 vilar;
+- merge av #543.
+
+Tobias svarade på den listan med ”ja på allt”. Ja:et gäller alltså bara punkterna i listan, och för 126 bara driften av filen som den ser ut på main (`1c3b7ae`). Därefter skrev han ”Jag godkänner härifrån då jag inte är vid datorn”. Det handlade om hur han godkänner (i chatten i stället för i beslutskön), inte om vad han godkänner. Frågan i beslutskön (`cb6fb0dd`) stängdes som redan utförd.
 
 126 ger idékortet signaltyper: teknik, kundproblem och betalningsvilja. Frågan till rådet grupperar beläggen per typ, och vyn `zeus_ide_status` får kolumnen `signaler`, som kontrakten och idévyn redan läser.
 
