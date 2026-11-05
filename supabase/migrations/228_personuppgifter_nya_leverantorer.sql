@@ -123,8 +123,17 @@ returns boolean language sql stable security definer set search_path = public as
     select 1 from zeus_projekt_infra i
      where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus')
 $$;
-revoke all on function zeus_ar_egen_cell(uuid) from public, anon, authenticated;
-grant execute on function zeus_ar_egen_cell(uuid) to service_role;
+revoke all on function zeus_ar_egen_cell(uuid) from public, anon, authenticated, service_role;
+
+-- Växelns uppslag (rpc): en egen funktion för service_role, så att en senare migration som ersätter eller stänger
+-- zeus_ar_egen_cell (230 gör det, med samma innebörd) inte tar bort växelns väg. service_role läser inte
+-- zeus_projekt_infra direkt (139).
+create or replace function zeus_vaxel_egen_cell(p_projekt uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select zeus_ar_egen_cell(p_projekt)
+$$;
+revoke all on function zeus_vaxel_egen_cell(uuid) from public, anon, authenticated;
+grant execute on function zeus_vaxel_egen_cell(uuid) to service_role;
 
 -- Varför ett uppdrag inte får vara intern kod, eller null. Rätten kommer bara ur uppdragets ursprung, aldrig ur fritext:
 -- uppdraget hör till Zeus egen cell (zeus_ar_egen_cell, slås upp i zeus_projekt_infra) och en byggorder i cellen pekar

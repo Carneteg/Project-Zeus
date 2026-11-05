@@ -38,7 +38,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
      använda cellens modeller; det är avsiktligt.
    - **Växeln** (`KUNDDATA_VILLKOR`): de två får bara ett anrop från `zeus-cloud` vars uppdrag växeln själv läser
      som `intern_kod`, `claimed` eller `running`, i samma arbetsyta som anropet (`zeus` eller `projekt`), utan
-     `board_project_id`, inte en byggplan eller projektanalys, med cellen bekräftad av `rpc/zeus_ar_egen_cell` och en
+     `board_project_id`, inte en byggplan eller projektanalys, med cellen bekräftad av `rpc/zeus_vaxel_egen_cell` och en
      cellorder som bygger eller granskas med uppdraget. Utan `task_id`, eller vid ett läsfel, nekas de. I arbetsytan
      `projekt` släpps de igenom leverantörsfiltret som ett smalt undantag; nyckelns status prövas och nyckeln läses då
      i arbetsytan `zeus` (`nyckelArbetsyta`), aldrig i en blandning av arbetsytor.

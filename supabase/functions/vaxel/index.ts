@@ -252,14 +252,14 @@ Deno.serve(async (req: Request) => {
         uppdrag = t.length === 1 ? t[0] : null;
       } catch { uppdrag = null; }
     }
-    // Zeus egen cell slås upp i databasen (rpc/zeus_ar_egen_cell: sjalv och exakt repot; service_role läser inte
+    // Zeus egen cell slås upp i databasen (rpc/zeus_vaxel_egen_cell: sjalv och exakt repot; service_role läser inte
     // zeus_projekt_infra direkt, 139), aldrig ur anropet. Cellens order ska bygga eller granskas med uppdraget.
     // Ett läsfel ger false.
     let egenCell = false;
     let cellorderAktiv = false;
     if (uppdrag && typeof uppdrag.projekt_id === "string") {
       try {
-        egenCell = await db("rpc/zeus_ar_egen_cell", {
+        egenCell = await db("rpc/zeus_vaxel_egen_cell", {
           method: "POST", body: JSON.stringify({ p_projekt: uppdrag.projekt_id }),
         }) === true;
       } catch { egenCell = false; }

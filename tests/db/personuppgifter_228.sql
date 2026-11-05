@@ -275,7 +275,7 @@ begin
   if not nekad then raise exception '228 ACL: service_role märkte ett uppdrag utan självbyggets ursprung'; end if;
   if (select datakategori from agent_tasks where id = x) <> 'kund' then raise exception '228 ACL: uppdraget är inte längre kund'; end if;
   -- Växelns uppslag av cellen (granskningen P2): service_role läser inte zeus_projekt_infra (139), men får
-  -- anropa zeus_ar_egen_cell, som växeln gör (rpc/zeus_ar_egen_cell).
+  -- anropa zeus_vaxel_egen_cell, som växeln gör (rpc/zeus_vaxel_egen_cell).
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   execute 'set local role service_role';
   nekad := false;
@@ -283,12 +283,12 @@ begin
     perform 1 from zeus_projekt_infra limit 1;
   exception when insufficient_privilege then nekad := true;
   end;
-  if zeus_ar_egen_cell(gen_random_uuid()) then raise exception '228 ACL: ett okänt projekt var cellen'; end if;
+  if zeus_vaxel_egen_cell(gen_random_uuid()) then raise exception '228 ACL: ett okänt projekt var cellen'; end if;
   execute 'reset role';
   if not nekad then raise exception '228 ACL: service_role läser zeus_projekt_infra direkt'; end if;
   x := (select project_id from zeus_projekt_infra where sjalv);
   execute 'set local role service_role';
-  if not zeus_ar_egen_cell(x) then raise exception '228 ACL: service_role känner inte igen Zeus egen cell'; end if;
+  if not zeus_vaxel_egen_cell(x) then raise exception '228 ACL: service_role känner inte igen Zeus egen cell'; end if;
   execute 'reset role';
 end $$;
 rollback;

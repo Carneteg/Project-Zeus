@@ -501,12 +501,12 @@ Deno.test("228: kunddata når aldrig DeepSeek eller MiMo: standardnej, bara Zeus
   }
   assert(kaskadSkip({ ordning: 1, provider: "openai", model: "x" }, projektTillatna, [...aktiva, { id: "openai" }], pris("openai", "x"), INTERN) !== null,
          "undantaget gäller bara KUNDDATASPARR");
-  // index.ts: cellen slås upp med rpc/zeus_ar_egen_cell (service_role läser inte zeus_projekt_infra), aldrig ur
+  // index.ts: cellen slås upp med rpc/zeus_vaxel_egen_cell (service_role läser inte zeus_projekt_infra), aldrig ur
   // anropet; cellens order ska bygga eller granskas med uppdraget; ett läsfel ger false. Nyckeln för cellens DeepSeek
   // och MiMo läses i arbetsytan zeus.
   const srcCell = await Deno.readTextFile(new URL("index.ts", here));
   assert(!srcCell.includes("zeus_projekt_infra?"), "växeln läser inte zeus_projekt_infra direkt");
-  assert(srcCell.includes('egenCell = await db("rpc/zeus_ar_egen_cell", {'));
+  assert(srcCell.includes('egenCell = await db("rpc/zeus_vaxel_egen_cell", {'));
   assert(srcCell.includes("body: JSON.stringify({ p_projekt: uppdrag.projekt_id }),\n        }) === true;"));
   assert(srcCell.includes("} catch { egenCell = false; }"));
   assert(srcCell.includes("cellorderAktiv = o.some((x) => x.project_id === uppdrag!.projekt_id && (x.status === \"byggs\" || x.status === \"granskas\"));"));
