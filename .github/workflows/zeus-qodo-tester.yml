@@ -11,6 +11,9 @@ name: Zeus Qodo-tester (pilot)
 #              beroenden låsta). Två paket har installationsskript, @qodo/command och @scarf/scarf; de körs aldrig
 #              (--ignore-scripts). PR:ens kod checkas ut utan inloggningsuppgifter; Qodo-steget ser bara QODO_API_KEY,
 #              och koden i PR:en som Qodo kör kan nå den nyckeln. En omkörning av körningen kör inte Qodo igen.
+#              Qodo och PR:ens kod körs som en egen användare utan sudo och grupper, i en kopia av PR:en; den kan inte
+#              skriva i runnerns kataloger. Efteråt dödas alla dess processer (även frikopplade) och det prövas att
+#              ingen finns kvar. Paketet skrivs sedan i en NY katalog (qodo-paket) och prövas där; bara den laddas upp.
 #   publicera  ny runner med skrivrätt, prövar paketet igen och lägger commiten via GitHubs API; ingen git körs i
 #              PR:ens kod. Inte en obligatorisk kontroll.
 on:
@@ -84,15 +87,15 @@ jobs:
           ref: ${{ needs.plats.outputs.sha }}
           path: pr
           persist-credentials: false
-      - name: Qodo skriver tester (bara Qodo-nyckeln)
+      - name: Qodo skriver tester (isolerad användare, bara Qodo-nyckeln)
         env:
           QODO_API_KEY: ${{ secrets.QODO_API_KEY }}
           ANDRADE: ${{ needs.plats.outputs.andrade }}
-        run: python3 zeus/cloud/qodo_tester.py kor --andrade "$ANDRADE" --dir pr --ut "$RUNNER_TEMP/qodo-ut"
+        run: python3 zeus/cloud/qodo_tester.py kor --andrade "$ANDRADE" --dir pr --ut "$RUNNER_TEMP/qodo-paket"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: qodo-tester
-          path: ${{ runner.temp }}/qodo-ut
+          path: ${{ runner.temp }}/qodo-paket
           retention-days: 7
           if-no-files-found: error
 

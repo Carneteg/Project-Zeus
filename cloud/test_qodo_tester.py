@@ -3,6 +3,7 @@ import base64
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -155,6 +156,28 @@ class FalskProcess:
         return self.ut, None
 
 
+class FalskIsolering:
+    """Isoleringen utan sudo: kopiorna görs lokalt och varje steg loggas i ordning."""
+    def __init__(self, bas):
+        self.bas, self.logg = Path(bas), []
+
+    def forbered(self, rot, qodo_rot):
+        self.logg.append("forbered")
+        shutil.copytree(rot, self.bas / "arbete", symlinks=True)
+        return self.bas / "arbete", Path("/iso/qodo")
+
+    def kommando(self, cmd):
+        return ["sudo", "-u", "zeus-qodo", "--", *cmd]
+
+    def stoppa(self):
+        self.logg.append("stoppa")
+
+    def hemta(self, arbete, mal):
+        self.logg.append("hemta")
+        shutil.copytree(arbete, Path(mal) / "pr", symlinks=True)
+        return Path(mal) / "pr"
+
+
 class KorQodo(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -166,21 +189,25 @@ class KorQodo(unittest.TestCase):
         (self.rot / "tests" / "db").mkdir(parents=True)
         (self.rot / ".git").mkdir()
         (self.rot / ".git" / "HEAD").write_text("ref")
-        self.bin = Path(self.tmp.name) / "qodo.js"
+        self.bin = Path(self.tmp.name) / "qodo" / "node_modules" / "@qodo" / "command" / "bin" / "qodo.js"
+        self.bin.parent.mkdir(parents=True)
         self.bin.write_text("// attrapp")
 
     def kor(self, gora=None, **kw):
         anrop = {}
+        self.iso = FalskIsolering(Path(self.tmp.name) / ("iso" + str(len(list(Path(self.tmp.name).glob("iso*"))))))
 
         def popen(cmd, **k):
             anrop.update(cmd=cmd, **k)
+            self.iso.logg.append("qodo")
             return FalskProcess(gora, **kw)
-        with patch("cloud.qodo_tester.os.killpg"):
-            ut = qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin)
+        ut, self.granskad = qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin,
+                                        isolering=self.iso)
         return ut, anrop
 
     def skriv(self, namn, text="x"):
-        p = self.rot / namn
+        # Qodo skriver i isoleringens kopia, aldrig i runnerns utcheckning.
+        p = self.iso.bas / "arbete" / namn
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
 
@@ -188,14 +215,19 @@ class KorQodo(unittest.TestCase):
         with patch.dict("os.environ", {"GITHUB_TOKEN": TOKEN, "SUPABASE_SERVICE_ROLE_KEY": "srk"}):
             ut, anrop = self.kor(lambda: self.skriv("cloud/test_molnbygge_qodo.py", "def test_x(): pass\n"))
         self.assertEqual(ut, ["cloud/test_molnbygge_qodo.py"])
-        self.assertEqual(anrop["cmd"][:4], ["node", str(self.bin), "--ci", "--yes"])
-        self.assertIn("cloud/molnbygge.py", anrop["cmd"][4])
-        self.assertIn("BARA NYA testfiler", anrop["cmd"][4])
+        self.assertEqual(anrop["cmd"][:4], ["sudo", "-u", "zeus-qodo", "--"])
+        self.assertTrue(anrop["cmd"][4].endswith("node"))
+        self.assertEqual(anrop["cmd"][5:8], ["/iso/qodo/node_modules/@qodo/command/bin/qodo.js", "--ci", "--yes"])
+        self.assertIn("cloud/molnbygge.py", anrop["cmd"][8])
+        self.assertIn("BARA NYA testfiler", anrop["cmd"][8])
+        self.assertNotIn(NYCKEL, " ".join(anrop["cmd"]), "nyckeln går aldrig på kommandoraden")
         self.assertEqual(anrop["env"]["QODO_API_KEY"], NYCKEL)
         self.assertNotIn("GITHUB_TOKEN", anrop["env"])
         self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", anrop["env"])
-        self.assertTrue(anrop["start_new_session"], "Qodo körs i en egen processgrupp som dödas efteråt")
-        self.assertEqual(anrop["cwd"], str(self.rot))
+        self.assertEqual(anrop["cwd"], str(self.iso.bas / "arbete"), "Qodo körs i isoleringens kopia")
+        self.assertEqual(self.iso.logg, ["forbered", "qodo", "stoppa", "hemta"])
+        self.assertTrue((self.granskad / "cloud" / "test_molnbygge_qodo.py").is_file())
+        self.assertFalse((self.rot / "cloud" / "test_molnbygge_qodo.py").exists())
 
     def test_lasta_paketet_ar_installerat_med_lockfil(self):
         self.assertEqual(qt.QODO_BIN, ROOT / "cloud" / "qodo" / "node_modules" / "@qodo" / "command" / "bin" / "qodo.js")
@@ -207,53 +239,48 @@ class KorQodo(unittest.TestCase):
             if namn:
                 self.assertTrue(p.get("integrity", "").startswith("sha512-"), namn + " saknar låst kontrollsumma")
         with self.assertRaisesRegex(qt.Stopp, "npm ci"):
-            qt.kor_qodo(self.rot, ["a"], NYCKEL, run=lambda *a, **k: self.fail("startad utan paket"), qodo_bin=self.rot / "saknas.js")
+            qt.kor_qodo(self.rot, ["a"], NYCKEL, run=lambda *a, **k: self.fail("startad utan paket"), qodo_bin=self.rot / "saknas.js",
+                        isolering=FalskIsolering(self.tmp.name))
 
     def test_befintliga_filer_far_aldrig_andras_eller_tas_bort(self):
         for gora in (lambda: self.skriv("cloud/molnbygge.py", "x = 2\n"),
                      lambda: self.skriv("cloud/test_molnbygge.py", "def test_omskriven(): pass\n"),
-                     lambda: (self.rot / "cloud" / "test_molnbygge.py").unlink()):
+                     lambda: (self.iso.bas / "arbete" / "cloud" / "test_molnbygge.py").unlink()):
             with self.assertRaisesRegex(qt.Stopp, "ändrade eller tog bort befintliga filer"):
                 self.kor(gora)
-            self.skriv("cloud/molnbygge.py", "x = 1\n")
-            self.skriv("cloud/test_molnbygge.py", "def test_gammal(): pass\n")
 
     def test_nya_filer_utanfor_tillatna_tester_nekas(self):
         for namn in (".github/workflows/x.yml", "supabase/migrations/999_x.sql", "cloud/ny.py",
                      "tests/db/ny_225.sql", "cloud/test_workflow_ny.py", "tests/selftest.sh", "tests/db/selftest.sh"):
             with self.assertRaisesRegex(qt.Stopp, "annat än tillåtna testfiler", msg=namn):
                 self.kor(lambda n=namn: self.skriv(n))
-            (self.rot / namn).unlink()
 
     def test_en_ny_symlink_nekas_aven_med_testfilnamn(self):
         # P3-5: namnet är en tillåten testfil, men det är en länk.
         with self.assertRaisesRegex(qt.Stopp, "annat än tillåtna testfiler"):
-            self.kor(lambda: (self.rot / "tests" / "test_lank.py").symlink_to("/etc/passwd"))
+            self.kor(lambda: (self.iso.bas / "arbete" / "tests" / "test_lank.py").symlink_to("/etc/passwd"))
 
     def test_nya_filer_som_krockar_i_skiftlage_nekas(self):
         # P2-1: en ny sökväg vars mapp finns med annat skiftläge, eller som bara skiljer i skiftläge från en fil.
+        (self.rot / "tests" / "test_finns.py").write_text("x")
         for namn in ("Cloud/test_molnbygge_q.py", "cloud/test_Molnbygge.py", "Tests/test_ny.py"):
-            if namn.startswith("Tests/"):
-                self.skriv("tests/test_finns.py")
             with self.assertRaisesRegex(qt.Stopp, "krockar", msg=namn):
                 self.kor(lambda n=namn: self.skriv(n))
-            (self.rot / namn).unlink()
 
     def test_bakstreck_och_namn_utanfor_nfc_nekas(self):
         # P2/P3: på Linux är \\ ett vanligt tecken i ett filnamn, och ett NFD-namn ser ut som ett NFC-namn.
         for namn in ("tests\\db\\x_test.py", "tests\\test_x.py", "tests/cafe\u0301_test.py"):
             with self.assertRaisesRegex(qt.Stopp, "annat än tillåtna testfiler", msg=repr(namn)):
                 self.kor(lambda n=namn: self.skriv(n))
-            (self.rot / namn).unlink()
 
     def test_nfc_krock_med_befintlig_fil_nekas(self):
         # Ett befintligt NFD-namn och en ny fil med samma namn i NFC.
-        self.skriv("cloud/test_cafe\u0301.py")
+        (self.rot / "cloud" / "test_cafe\u0301.py").write_text("x")
         with self.assertRaisesRegex(qt.Stopp, "krockar"):
             self.kor(lambda: self.skriv("cloud/test_caf\u00e9.py"))
 
     def test_git_mappen_raknas_inte_och_inga_tester_ar_ett_utfall(self):
-        ut, _ = self.kor(lambda: (self.rot / ".git" / "HEAD").write_text("annan"))
+        ut, _ = self.kor(lambda: (self.iso.bas / "arbete" / ".git" / "HEAD").write_text("annan"))
         self.assertEqual(ut, [])
 
     def test_fel_och_tidsgrans_stoppar_och_nyckeln_maskas(self):
@@ -264,8 +291,24 @@ class KorQodo(unittest.TestCase):
         with patch("builtins.print") as p:
             self.kor(ut=("läckte " + NYCKEL).encode())
         self.assertNotIn(NYCKEL, " ".join(str(c) for c in p.call_args_list))
+        self.assertEqual(self.iso.logg, ["forbered", "qodo", "stoppa", "hemta"])
         with self.assertRaisesRegex(qt.Stopp, "QODO_API_KEY saknas"):
             qt.kor_qodo(self.rot, ["a"], "", run=lambda *a, **k: self.fail("Qodo startades utan nyckel"), qodo_bin=self.bin)
+
+    def test_fel_och_tidsgrans_dodar_ocksa_allt_och_inget_hamtas(self):
+        for kw in ({"kod": 2}, {"timeout": True}):
+            with self.assertRaises(qt.Stopp):
+                self.kor(**kw)
+            self.assertEqual(self.iso.logg, ["forbered", "qodo", "stoppa"], kw)
+
+    def test_stoppas_aven_nar_qodo_inte_kunde_startas(self):
+        self.iso = FalskIsolering(Path(self.tmp.name) / "isox")
+
+        def popen(cmd, **k):
+            raise OSError("ingen sudo")
+        with self.assertRaises(OSError):
+            qt.kor_qodo(self.rot, ["a"], NYCKEL, run=popen, qodo_bin=self.bin, isolering=self.iso)
+        self.assertEqual(self.iso.logg, ["forbered", "stoppa"])
 
 
 class LasTestfiler(unittest.TestCase):
@@ -484,7 +527,7 @@ class Huvudprogram(unittest.TestCase):
             d = Path(d)
             (d / "pr" / "tests").mkdir(parents=True)
             (d / "pr" / "tests" / "test_q.py").write_text("q")
-            with patch("cloud.qodo_tester.kor_qodo", return_value=["tests/test_q.py"]):
+            with patch("cloud.qodo_tester.kor_qodo", return_value=(["tests/test_q.py"], d / "pr")):
                 kod = qt.main(["kor", "--andrade", '["a.py"]', "--dir", str(d / "pr"), "--ut", str(d / "ut")],
                               env={"QODO_API_KEY": NYCKEL})
             self.assertEqual(kod, 0)
