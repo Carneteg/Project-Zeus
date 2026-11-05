@@ -13,17 +13,16 @@ numera att köra utanför EU". Qodo: "Pilot först".
 
 1. **Aldrig nycklar.** Ingen nyckel, token eller hemlighet skickas till en modell, skrivs i en prompt, en commit,
    en logg eller ett testfall. Växeln vägrar ett anrop som innehåller en hemlighet (`containsSecret`).
-2. **Personuppgiftsspärren är borttagen** enligt Tobias beslut 2026-11-05 (migration
-   228). Båda leverantörerna har `personuppgifter_ok = true`, och **data till DeepSeek och MiMo kan behandlas
-   utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). De är fortfarande tillåtna bara i
+2. **Personuppgiftsspärren är borttagen** enligt Tobias beslut 2026-11-05 (migration 228), för alla leverantörer.
+   Varje rad i `zeus_providers` har `personuppgifter_ok = true`, och **data till DeepSeek och MiMo kan behandlas
+   utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). Kunddata spärras inte heller; ägaren
+   vill bara ha en grind första gången något involverar andra människor. De två är fortfarande tillåtna bara i
    arbetsytorna `zeus` och `projekt`, aldrig i `mingle`, `refraim` eller `aurefold` utan ett nytt ägarbeslut.
-   Bakgrund: 225 satte `personuppgifter_ok = false`, och växeln hoppade då över dem i varje steg om anropet inte
-   satte `utan_personuppgifter: true`. Ingen anropare sätter flaggan, så med en nyckel i `projekt` valde modellvalet
-   MiMo som granskare (billigast i `granska`) medan växeln nekade den, och orderlåset gav `ingen_modell` (Qodos
-   granskning av #539). Spärren i växeln (`personuppgiftSkip`, `PERSONUPPGIFTSSPARR`) styrs bara av
-   `zeus_providers.personuppgifter_ok`; med flaggan true släpps båda igenom, även som reserv och vid orderlås, utan
-   ändrad kod. Fältet `utan_personuppgifter` finns kvar i kontraktet men påverkar inte längre valet av dem. Sätts
-   flaggan till false igen spärras leverantören som i 225. Moonshot, Mistral och övriga är oförändrade.
+   Bakgrund: 225 satte `personuppgifter_ok = false` för de två, och växeln hoppade då över dem i varje steg om
+   anropet inte satte ett fält som ingen anropare satte. Med en nyckel i `projekt` valde modellvalet MiMo som
+   granskare (billigast i `granska`) medan växeln nekade den, och orderlåset gav `ingen_modell` (Qodos granskning av
+   #539). 228 tar bort spärren helt ur växeln (listan, provet och kontraktsfältet), så att den inte kan komma tillbaka
+   genom en flagga; kolumnen `personuppgifter_ok` visas fortfarande i Kommandobryggan men styr ingenting.
 3. **Utanför EU är tillåtet** (Tobias 2026-11-05), även för källkod, med ett undantag: **klassen `las-stor` är
    bara Vertex AI i EU** (migration 223, hårt stopp, ingen reserv). Spärren `zeus_las_stor_guard` nekar varje annan
    leverantör i routningen, låsen och växelns logg. 225 och 228 ändrar inte det. Ägaren kan senare öppna frågan om
@@ -82,7 +81,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
 | Vilka klasser en modell får användas i, och ordningen | `zeus_routing` (225 lägger raderna sist) |
 | Varför en leverantör finns, vad den aldrig får | `zeus_providers.anteckning` (visas i Växeln) och `MODELLROLLER` i `supabase/functions/_shared/uppdrag.ts` |
 | `las-stor` bara i EU | `zeus_las_stor_guard` (223) och växelns hårda stopp `las_stor_eu_nere` |
-| Personuppgifter | `zeus_providers.personuppgifter_ok` (true för DeepSeek och MiMo sedan 228) styr växelns spärr (`personuppgiftSkip`); `zeus_workspaces.tillatna_leverantorer` håller dem utanför `mingle`, `refraim` och `aurefold` |
+| Personuppgifter | Ingen spärr (228, Tobias 2026-11-05): `personuppgifter_ok = true` för alla och växeln läser inte fältet; `zeus_workspaces.tillatna_leverantorer` håller DeepSeek och MiMo utanför `mingle`, `refraim` och `aurefold` |
 | Pris och budget | `zeus_model_prices`, budgettriggers, Budget per modell (201) |
 | Byggare ≠ granskare | modellvalet i databasen (`provider <> byggarens` för `granska`) och `MODELLRUTT-5` |
 

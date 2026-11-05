@@ -95,7 +95,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "9967222e10c77adfd1e395d21550248680d90f60d4cb4b41599f4b7e0db7c507",
+    "providers.json": "850454201998ce4c5ff92f143545f8658913a9cd9016f5f7558711fb71271f13",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -232,7 +232,7 @@ CHECKSUMS = {
     "zeus/governance.v1.json": "9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "ad223c5aca54bc503dbcdc032466c60292e143c9d3fa0a363d65624490918c98",
-    "vaxel/request.schema.json": "8fc5a4f8b36e0c01ceee7f9bc9f496a8cf87f3c1a264679c864a1b0f6b063a2d",
+    "vaxel/request.schema.json": "ab55ffa2f330784ec0078d6ce19f164be5edcd8c3a0aeaec03a1c58c5835ba7f",
     "vaxel/response.schema.json": "24bf747e8bd543f4143698433abfb8f2bdaa6f425939b873d28a3c53354407e1",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
@@ -770,10 +770,20 @@ class Leverantorer(unittest.TestCase):
         self.assertNotRegex(self.all_sql, r"tillatna_leverantorer\s*=\s*(?:array\[[^\]]*'mistral'|array_append\([^)]*'mistral'|"
                                           r"[^;]*\|\|[^;]*'mistral')", "mistral tillåts i en migration")
 
+    def test_personuppgiftssparren_ar_borttagen_for_alla_228(self):
+        """Tobias 2026-11-05: spärren för personuppgifter tas bort, för alla leverantörer."""
+        self.assertEqual([p["id"] for p in self.prov["leverantorer"] if p["personuppgifter_ok"] is not True], [])
+        sql = (MIGRATIONS / "228_personuppgifter_nya_leverantorer.sql").read_text(encoding="utf-8")
+        self.assertIn("update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok;", sql)
+        self.assertIn("not exists (select 1 from zeus_providers where not personuppgifter_ok)", sql)
+        schema = load("vaxel/request.schema.json")
+        self.assertNotIn("utan_personuppgifter", schema["properties"])
+
     def test_mistral_follows_adr_001(self):
-        """EU, ej personuppgifter förrän Tobias bekräftar, och växelns adress bara till Mistral."""
+        """EU och växelns adress bara till Mistral. 228 (Tobias 2026-11-05): spärren för personuppgifter är borttagen
+        för alla leverantörer, så personuppgifter_ok är true."""
         m = next(p for p in self.prov["leverantorer"] if p["id"] == "mistral")
-        self.assertEqual((m["api"], m["region"], m["personuppgifter_ok"]), ("openai_chat", "eu", False))
+        self.assertEqual((m["api"], m["region"], m["personuppgifter_ok"]), ("openai_chat", "eu", True))
         sql = (MIGRATIONS / "046_mistral.sql").read_text(encoding="utf-8")
         self.assertIn("'mistral', 'Mistral (EU)', 'openai_chat', 'eu', 'api_nyckel', false", sql)
         self.assertIn('"https://api.eu.mistral.ai/v1"', sql)

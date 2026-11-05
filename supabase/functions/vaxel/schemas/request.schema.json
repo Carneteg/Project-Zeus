@@ -45,11 +45,6 @@
     "kritisk": {
       "type": "boolean"
     },
-    "utan_personuppgifter": {
-      "type": "boolean",
-      "default": false,
-      "description": "225 (docs/specs/MODELLROLLER.md): anroparen intygar att anropet inte bär personuppgifter, kunddata, leads eller ägarens fritext. Utan true hoppar växeln över en leverantör i växelns PERSONUPPGIFTSSPARR så länge zeus_providers.personuppgifter_ok är false för den, även som reserv och vid orderlås. 228 (Tobias 2026-11-05: spärren för personuppgifter tas bort): personuppgifter_ok är true för DeepSeek och Xiaomi MiMo, så fältet påverkar inte längre valet av dem. Sätts bara när det är bevisat; vid tvekan utelämnas fältet."
-    },
     "underkannanden": {
       "type": "integer",
       "minimum": 0,

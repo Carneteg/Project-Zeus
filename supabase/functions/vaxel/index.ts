@@ -241,7 +241,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!order.length && !lasStor) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
-    const aktiva = await db("zeus_providers?aktiv=is.true&select=id,personuppgifter_ok") as { id: string; personuppgifter_ok?: unknown }[];
+    const aktiva = await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[];
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
     // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
     // Går statusen inte att läsa prövas leverantörerna som förut.
@@ -277,7 +277,7 @@ Deno.serve(async (req: Request) => {
       const route = order[i];
       const steg = Math.min(i + 1, 10);
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
-      const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price, r.utan_personuppgifter);
+      const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);
       if (reason) { await skip(route, steg, reason); continue; }
       // Policy v1 is opt-in until attestations and activation are installed
       // atomically. Neither a catalog flag nor a saved key is a live receipt.

@@ -69,6 +69,14 @@ WORKFLOWS = {
         "jobs": {"forhandsvisning": {"VERCEL_TOKEN"}},
         "placements": [("forhandsvisning", 6, "VERCEL_TOKEN")],
     },
+    ".github/workflows/zeus-qodo-tester.yml": {
+        # 225/228: Qodo-piloten. QODO_API_KEY bara i Qodo-steget (testa, steg 4) och i publiceringssteget
+        # (publicera, steg 3), där den bara används för att pröva testfilerna mot nyckeln; jobbet plats har ingen
+        # hemlighet. Spärrarna i övrigt: cloud/test_qodo_tester.py.
+        "blob": "0baeb3bea0057b544de2a783d55e0f4821f563ea",
+        "jobs": {"testa": {"QODO_API_KEY"}, "publicera": {"QODO_API_KEY"}},
+        "placements": [("testa", 4, "QODO_API_KEY"), ("publicera", 3, "QODO_API_KEY")],
+    },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(

@@ -1,34 +1,51 @@
--- 228: personuppgiftsspärren för DeepSeek och Xiaomi MiMo tas bort (Qodos granskning av #539, fynd 1).
+-- 228: personuppgiftsspärren tas bort för alla leverantörer (Qodos granskning av #539, fynd 1).
 -- Regelverket: docs/specs/MODELLROLLER.md.
 --
--- Tobias 2026-11-05: spärren för personuppgifter mot DeepSeek och Xiaomi MiMo ska tas bort.
+-- Tobias 2026-11-05: spärren för personuppgifter tas bort. Beslutet gäller alla leverantörer, inte bara DeepSeek och
+-- Xiaomi MiMo. Grind gäller bara första gången något involverar andra människor (inte en flagga per leverantör).
 --
 -- Fyndet (Qodo, High): med en nyckel för DeepSeek eller MiMo i arbetsytan projekt är modellerna anropbara
 -- (zeus_modell_anropbar, 190). Modellvalet kan då välja dem: zeus_granskare_kandidater sorterar klassen granska efter
 -- utpris, så MiMo blir granskare före Claude Sonnet, och växeln låser ordern till modellen (orderLock). Med 225:s
--- personuppgifter_ok = false nekar växeln den (personuppgiftSkip), eftersom ingen anropare sätter
--- utan_personuppgifter, och ett lås har ingen reserv: ordern stoppas med ingen_modell.
+-- personuppgifter_ok = false nekade växeln den (personuppgiftSkip), eftersom ingen anropare satte
+-- utan_personuppgifter, och ett lås har ingen reserv: ordern stoppades med ingen_modell.
 --
--- Rättningen följer ägarens beslut: personuppgifter_ok = true för de två. Växelns spärr styrs bara av flaggan
--- (supabase/functions/vaxel/core.ts: personuppgifterOk läser zeus_providers.personuppgifter_ok, och kaskadSkip
--- prövar varje steg, även reserv och orderlås, med den), så ingen kod i växeln behöver ändras. Databasens modellval
--- och växeln säger då samma sak: en anropbar modell kan också anropas.
---
--- 1. zeus_providers: personuppgifter_ok = true och ny anteckning för deepseek och xiaomi_mimo.
--- 2. 225:s självtest prövade personuppgifter_ok = false; det prövar nu true (övriga sex prov oförändrade).
--- 3. zeus_selftest_personuppgifter_228(): flaggan och anteckningen, las-stor oförändrad (bara Vertex EU, 223), och en
---    testorder med aktiva nycklar som får MiMo som granskare och DeepSeek som byggare utan att stoppas.
+-- Rättningen följer ägarens beslut:
+-- 1. zeus_providers: personuppgifter_ok = true för alla rader. Anteckningarna som sade att en leverantör inte fick
+--    personuppgifter (eller krävde tillstånd för dem) får den meningen utbytt mot att spärren är borttagen. Bara den
+--    meningen byts (replace), så att en ägaredit i övrigt står kvar; saknas meningen läggs beslutet till sist.
+--    Kolumnen står kvar (Kommandobryggan visar den) men styr ingenting.
+-- 2. Växeln (samma PR): PERSONUPPGIFTSSPARR, personuppgiftSkip och kontraktsfältet utan_personuppgifter är
+--    borttagna, så spärren kan inte komma tillbaka genom en flagga. Växeln måste driftsättas om med 228.
+-- 3. 225:s självtest prövade personuppgifter_ok = false; det prövar nu true (övriga sex prov oförändrade).
+-- 4. zeus_selftest_personuppgifter_228(): ingen rad har kvar false, anteckningarna, las-stor oförändrad (bara
+--    Vertex EU, 223), och en testorder med aktiva nycklar som får MiMo som granskare och DeepSeek som byggare utan
+--    att stoppas.
 --
 -- Klassen las-stor (223) ändras inte: där gäller fortfarande bara Vertex AI i EU. Inga data raderas. Kör efter 225.
 
 -- ================================================================ 1. leverantörerna
 
-update zeus_providers set personuppgifter_ok = true,
-       anteckning = 'OpenAI-format på https://api.deepseek.com (leverantor.deepseek.bas_url). Roll (225, docs/specs/MODELLROLLER.md): billig arbetare för stora volymer och asynkrona jobb där kostnaden avgör: klassa, sammanfatta, skriva, koda-liten. Data behandlas i Kina; utanför EU är tillåtet (Tobias 2026-11-05). Tobias 2026-11-05: spärren för personuppgifter tas bort (228). Aldrig nycklar och aldrig las-stor.'
- where id = 'deepseek';
-update zeus_providers set personuppgifter_ok = true,
-       anteckning = 'OpenAI-format på https://api.xiaomimimo.com/v1 (leverantor.xiaomi_mimo.bas_url). Roll (225, docs/specs/MODELLROLLER.md): komplexa uppgifter med stor kontext (1M tokens): koda-stor och granska av en annan leverantörs bygge. Bild, ljud och video används inte genom växeln än. Var data behandlas är inte kontrollerat; utanför EU är tillåtet (Tobias 2026-11-05). Tobias 2026-11-05: spärren för personuppgifter tas bort (228). Aldrig nycklar och aldrig las-stor.'
- where id = 'xiaomi_mimo';
+update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok;
+
+-- Meningen som spärrade personuppgifter byts mot beslutet; resten av anteckningen (och en ägaredit) står kvar.
+update zeus_providers
+   set anteckning = replace(anteckning, ' men aldrig personuppgifter, kunddata eller nycklar, och aldrig las-stor.',
+                            '. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228). Aldrig nycklar och aldrig las-stor.')
+ where id in ('deepseek', 'xiaomi_mimo');
+update zeus_providers set anteckning = replace(anteckning, 'Inte för personuppgifter (0.8).', 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')
+ where id = 'gemini_aistudio';
+update zeus_providers
+   set anteckning = replace(anteckning, '0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd.', 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')
+ where id = 'moonshot';
+update zeus_providers set anteckning = replace(anteckning, 'personuppgifter_ok sätts av Tobias när villkoren är uppfyllda.', 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')
+ where id = 'mistral';
+update zeus_providers
+   set anteckning = replace(anteckning, 'Delad endpoint garanterar inte region; personuppgifter kräver dessutom en dedikerad EU-endpoint (ADR-001).',
+                            'Delad endpoint garanterar inte region (ADR-001). Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')
+ where id = 'nebius';
+update zeus_providers set anteckning = coalesce(nullif(btrim(anteckning), '') || ' ', '') || 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'
+ where coalesce(anteckning, '') not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%';
 
 -- ================================================================ 2. 225:s självtest
 
@@ -194,16 +211,23 @@ declare
                        'klart_nar', jsonb_build_array('CI grön'), 'sokvagar', jsonb_build_array('index.html'), 'uppskattad_sek', 5));
 begin
   begin
-    -- 1. Flaggan och anteckningen.
+    -- 1. Ingen leverantör har kvar personuppgifter_ok = false, och varje anteckning säger att spärren är borttagen
+    --    utan kvar en mening som spärrar personuppgifter.
     msg := null;
-    for v in select id, personuppgifter_ok, anteckning from zeus_providers where id in ('deepseek', 'xiaomi_mimo') loop
-      if v.personuppgifter_ok is not true then msg := coalesce(msg || '; ', '') || v.id || ': personuppgifter_ok är inte true'; end if;
-      if v.anteckning not like '%Tobias 2026-11-05: spärren för personuppgifter tas bort%' then
+    ok := not exists (select 1 from zeus_providers where not personuppgifter_ok);
+    if not ok then
+      msg := 'personuppgifter_ok är false för: ' || (select string_agg(id, ', ' order by id) from zeus_providers where not personuppgifter_ok);
+    end if;
+    for v in select id, anteckning from zeus_providers order by id loop
+      if coalesce(v.anteckning, '') not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%' then
         msg := coalesce(msg || '; ', '') || v.id || ': anteckningen säger inte att spärren är borttagen';
+      end if;
+      if v.anteckning ~* '(inte för personuppgifter|inga personuppgifter|aldrig personuppgifter|personuppgifter kräver|personuppgifter_ok sätts av)' then
+        msg := coalesce(msg || '; ', '') || v.id || ': anteckningen spärrar fortfarande personuppgifter';
       end if;
     end loop;
     if (select count(*) from zeus_providers where id in ('deepseek', 'xiaomi_mimo')) <> 2 then msg := coalesce(msg || '; ', '') || 'en leverantör saknas'; end if;
-    test := 'deepseek och xiaomi_mimo: personuppgifter_ok = true, anteckningen säger att spärren är borttagen';
+    test := 'alla leverantörer: personuppgifter_ok = true, anteckningen säger att spärren är borttagen (Tobias 2026-11-05)';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 2. las-stor är oförändrad: en rad, Vertex EU, och spärren nekar de två.

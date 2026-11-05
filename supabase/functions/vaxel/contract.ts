@@ -44,10 +44,6 @@ export const IMPLEMENTERADE = ["anthropic", "gemini_vertex_eu", "moonshot", "mis
 // MiMos bild-, ljud- och videoförmåga används inte genom växeln; ett sådant anrop hoppar över modellen.
 export const OPENAI_FORMAT = ["mistral", "moonshot", "deepseek", "xiaomi_mimo"];
 
-// 225 (granskningen P2-1): de här leverantörerna får bara ett anrop som uttryckligen sätter
-// utan_personuppgifter: true, så länge zeus_providers.personuppgifter_ok är false för dem. Utan flaggan hoppas de
-// över, även som reserv. Regeln gäller i dag bara de nya leverantörerna: att låta den gälla Moonshot, Mistral och
-// övriga med personuppgifter_ok = false ändrar nuvarande byggvägar och är ett eget ägarbeslut.
-// 228 (Tobias 2026-11-05: spärren för personuppgifter tas bort): personuppgifter_ok = true för båda, så spärren
-// släpper igenom dem. Listan står kvar för att en leverantör som får flaggan false igen spärras på samma sätt.
-export const PERSONUPPGIFTSSPARR = ["deepseek", "xiaomi_mimo"];
+// 228 (Tobias 2026-11-05: spärren för personuppgifter tas bort, för alla leverantörer): växeln har ingen
+// personuppgiftsspärr. 225:s PERSONUPPGIFTSSPARR, personuppgiftSkip och fältet utan_personuppgifter är borttagna, så
+// spärren kan inte komma tillbaka genom en flagga i databasen. Ett anrop med fältet nekas som okänt fält.
