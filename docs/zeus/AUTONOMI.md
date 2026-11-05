@@ -64,8 +64,8 @@ ett flöde i Kommandobryggan, inte i beslutskön.
   `zeus_eskalera`);
 - driftflödet för migrationer (fas 2, steg 6): `scripts/drift_klassa.py`, `scripts/zeus_drift.py`,
   `scripts/drift_lint.py`, `.github/workflows/zeus-drift-lint.yml`,
-  `supabase/advisors_baslinje.json`, `.github/workflows/zeus-drift.yml` och deras prov
-  (`tests/test_drift_klassa.py`, `tests/test_zeus_drift.py`);
+  `supabase/advisors_baslinje.json`, `.github/workflows/zeus-drift.yml`, beskrivningen `docs/zeus/DRIFT.md` och
+  deras prov (`tests/test_drift_klassa.py`, `tests/test_zeus_drift.py`);
 - larmen i 217, `zeus_ddl_vakt` (händelsetriggern) och `zeus_merge_vakt` (pg_cron-jobbet `zeus-merge-vakt`,
   `.github/workflows/zeus-merge-vakt.yml`), och varje migration eller inställning som kan stänga av, ta bort eller
   försvaga dem;

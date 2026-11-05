@@ -54,6 +54,13 @@ kräver security_invoker = true. search_path ska vara tom eller sluta med pg_tem
 samma public-search_path som historiken har för signaturen. request.jwt.claims är tillåtet bara i den återrullade
 delen av ett självtest som är stängt för alla API-roller, saknar grant och inte anropas av migrationen.
 
+Granskningens tredje omgång (d847635): drop function och drop trigger av befintliga objekt är BK-C. Varje befintlig
+triggerfunktion och varje funktion ur taken i 025, 028, 044 och 146 är hård (räknas fram ur historiken), och en ny
+trigger på en tabell med tak är BK-C. Lättnaden för en befintlig inställning kräver en uttrycklig revoke från
+public, anon och authenticated i filen, gäller inte triggerfunktioner och kräver att sättningen och återställningen
+står i kroppens yttersta block utan return mellan dem. Självtester anropas bara av driftflödet och andra
+självtester, och läser inte främmande tabelldata in i variabler eller utdata.
+
 Ett självtests återrullade del är ett block som slutar med `raise exception 'zeus_selftest_rollback'` direkt
 före blockets exception-avsnitt. Delen får inte innehålla exit, continue, return, commit, rollback, etiketter
 eller externa anrop.
@@ -69,6 +76,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONER = ROOT / "supabase" / "migrations"
 FILNAMN = re.compile(r"^([0-9]{3})_([a-z0-9_]+)\.sql$")
+
+
+def satt_rot(rot):
+    """Läser migrationerna (historiken) ur rot/supabase/migrations i stället för skriptets eget repo. drift-lint
+    kör klassaren från bas-sha i en tempkatalog och pekar den på PR:ens utcheckning (granskningen av d847635, P3-7)."""
+    global ROOT, MIGRATIONER
+    ROOT = Path(rot).resolve()
+    MIGRATIONER = ROOT / "supabase" / "migrations"
+    _HISTORIK.clear()
+    _TEXTER.clear()
+    _HARDA.clear()
 
 
 class Oklar(Exception):
@@ -256,6 +274,8 @@ SKYDDADE = frozenset({
     "zeus_byggorder_guard",
     # taket per körning (203, 205) och totaltaket (146)
     "zeus_forsok_tak", "zeus_forsok_tak_golv", "zeus_budget_globalt_tak",
+    # taken i 025, 028 och 044 och totaltakets prövning i 146 (granskningen av d847635)
+    "enforce_budget_caps", "enforce_active_project_cap", "enforce_board_dispatch_cap", "zeus_budget_globalt_prova",
     # nödstoppet: läsningen och vakterna på inställningstabellen
     "zeus_installning", "zeus_installningar_validera", "zeus_styrning_guard", "zeus_installning_logga",
     "zeus_trappa_guard", "zeus_vaxel_reserve_guard",
@@ -266,6 +286,9 @@ SKYDDADE = frozenset({
 # Hård C vid ersättning: namn eller tidigare kropp som rör vakter, nycklar eller nödstoppet.
 HARDA_MARKORER_NAMN = ("_guard", "_spärr", "_sparr", "nodstopp", "secret", "vault", "_vakt")
 HARDA_MARKORER_KROPP = ("vault.", "secret", "zeus_tokens", "nyckelformat")
+# Granskningen av d847635 (P1-2): taken och budgetspärrarna. Filerna som skapar dem, och namnformerna.
+TAK_FILER = frozenset({"025", "028", "044", "146"})
+TAK_NAMN = re.compile(r"^enforce_|^zeus_budget_|^board_.*cap|_caps?$|(^|_)tak($|_)")
 # set_config som är BK-C överallt, även i interna funktioner.
 ALLTID_FORBJUDNA_GUC = frozenset({"zeus.drift_ja", "zeus.angra", "request.jwt.claims"})
 # Namn eller kropp som gör ett befintligt objekt skyddat.
@@ -488,7 +511,7 @@ def _historik():
             if info:
                 _HISTORIK.append((nr, "funktion", info["namn"], {
                     "definer": info["definer"], "text": info["kropp_text"], "signatur": info["signatur"],
-                    "sp": _search_path(info["huvud"]),
+                    "sp": _search_path(info["huvud"]), "trigger": info["trigger"],
                     "las": any(t.ar("stable", "immutable") for t in info["huvud"])}))
                 continue
             if ord_[:1] == ["revoke"] and "on" in ord_ and "from" in ord_:
@@ -513,8 +536,24 @@ def _historik():
                     _HISTORIK.append((nr, "vy", kort_namn(namn[0]), {"text": " ".join(t.val for t in s).lower()}))
             elif ord_[:2] == ["create", "trigger"] or ord_[:4] == ["create", "or", "replace", "trigger"]:
                 namn = ord_[ord_.index("trigger") + 1]
-                _HISTORIK.append((nr, "trigger", namn, {"text": " ".join(t.val for t in s).lower()}))
+                _HISTORIK.append((nr, "trigger", namn, {"text": " ".join(t.val for t in s).lower(),
+                                                         "fn": _trigger_funktion(s, ord_),
+                                                         "tabell": _trigger_tabell(s, ord_)}))
     return _HISTORIK
+
+
+def _trigger_funktion(s, ord_):
+    """Funktionen som en create trigger kör (execute function|procedure <namn>), eller None."""
+    for k in range(len(ord_) - 2):
+        if ord_[k] == "execute" and ord_[k + 1] in ("function", "procedure"):
+            return kort_namn(namn_efter(s, k + 2)[0])
+    return None
+
+
+def _trigger_tabell(s, ord_):
+    if "on" not in ord_:
+        return None
+    return kort_namn(namn_efter(s, ord_.index("on") + 1)[0])
 
 
 _TEXTER = {}
@@ -556,10 +595,44 @@ def _hard(namn, nummer):
     """Hård C vid ersättning (Tobias 2026-11-05): listan SKYDDADE, vakt- och nyckelnamn och tidigare kroppar som
     rör nycklar."""
     k = kort_namn(namn)
-    if k in SKYDDADE or any(m in k for m in HARDA_MARKORER_NAMN):
+    if k in SKYDDADE or any(m in k for m in HARDA_MARKORER_NAMN) or TAK_NAMN.search(k):
         return True
-    return any(t == "funktion" and n == k and any(m in d["text"] for m in HARDA_MARKORER_KROPP)
-               for _, t, n, d in _fore(nummer))
+    return k in _harda_ur_historiken(nummer) or any(
+        t == "funktion" and n == k and any(m in d["text"] for m in HARDA_MARKORER_KROPP)
+        for _, t, n, d in _fore(nummer))
+
+
+_HARDA = {}
+
+
+def _harda_ur_historiken(nummer):
+    """Granskningen av d847635 (P1-2): hårda funktioner som räknas fram ur migrationerna. Varje befintlig
+    triggerfunktion (returns trigger, eller körd av en create trigger), och varje funktion som taken och
+    budgetspärrarna i 025, 028, 044 och 146 skapar. En ersättning (create or replace) eller drop är då BK-C."""
+    if nummer not in _HARDA:
+        harda = set()
+        for nr, t, n, d in _fore(nummer):
+            if t == "funktion" and (d.get("trigger") or nr in TAK_FILER):
+                harda.add(n)
+            elif t == "trigger" and d.get("fn"):
+                harda.add(d["fn"])
+        _HARDA[nummer] = frozenset(harda)
+    return _HARDA[nummer]
+
+
+def _tak_tabeller(nummer):
+    """Tabeller där en befintlig trigger kör en tak- eller budgetfunktion (025/028/044/146 eller takens namn).
+    En ny trigger på dem kan ändra raden före taket och är BK-C."""
+    ut = set()
+    for nr, t, n, d in _fore(nummer):
+        if t == "trigger" and d.get("tabell") and (nr in TAK_FILER or (d.get("fn") and (
+                TAK_NAMN.search(d["fn"]) or d["fn"] in _tak_funktioner(nummer)))):
+            ut.add(d["tabell"])
+    return ut
+
+
+def _tak_funktioner(nummer):
+    return {n for nr, t, n, d in _fore(nummer) if t == "funktion" and nr in TAK_FILER}
 
 
 def _tidigare_grants(namn, nummer):
@@ -1108,6 +1181,9 @@ class _Fil:
         self.toppanrop = set()      # självtester som filen själv anropar vid installationen
         self.policy_drop = []      # (namn, tabell) för drop policy
         self.policy_create = []    # (namn, tabell, index)
+        self.trigger_fn = set()     # funktioner som en create trigger i filen kör
+        self.egna_tabeller = set()  # tabeller som filen skapar
+        self.namnda = {}            # funktion -> satser (index) utanför dess egen create, revoke och comment
 
 
 def _funktion(res, s, ctx):
@@ -1159,6 +1235,10 @@ def _funktion(res, s, ctx):
             res.stopp("security definer: %s har en search_path där pg_temp inte står sist (tom eller ..., pg_temp)"
                       % var)
     _kod(res, info["huvud"], var + " (huvudet)", Niva.RUNTIME, ctx, former=False)
+    if not sjalvtest and _namner_sjalvtest(kropp):
+        # Granskningen av d847635 (P3-6): bara självtester och driftflödet anropar självtester. Ett anrop från en
+        # trigger eller en annan funktion kör testets kod (och dess set_config) utanför flödets kontroll.
+        res.stopp("självtest: %s anropar eller nämner ett självtest" % var)
     if not sjalvtest:
         ctx.fn = k
         if info["trigger"]:
@@ -1180,7 +1260,66 @@ def _funktion(res, s, ctx):
         ctx.fn = None
 
 
+def _namner_sjalvtest(toks):
+    return any((t.kind == "ord" and t.val.startswith("zeus_selftest_"))
+               or (t.kind in ("str", "dollar") and "zeus_selftest_" in t.val.lower()) for t in toks)
+
+
+KATALOG = ("pg_", "information_schema")
+
+
+def _frammande_lasning(res, kropp, var, ctx):
+    """Granskningen av d847635 (P3-6): ett självtest får inte läsa data ur tabeller som filen inte själv skapar in
+    i en variabel eller i sin utdata (select ... into, :=, return query, for ... in select). Testets text kan annars
+    bära tabelldata till loggen eller BK-C-frågan. Villkor (if exists, if (select ...)) är tillåtna."""
+    delar, cur = [], []
+    for t in kropp:
+        # satser, och villkoren i if, elsif, when och while för sig (then, else och loop avslutar ett villkor)
+        if _ar(t, "tecken", ";") or t.ar("then", "else", "loop"):
+            if cur:
+                delar.append(cur)
+            cur = []
+            continue
+        cur.append(t)
+    if cur:
+        delar.append(cur)
+    for st in delar:
+        if st and st[0].ar("if", "elsif", "when", "while", "case"):
+            continue
+        tilldelar = False
+        for j, t in enumerate(st):
+            if t.ar("into") and not (j and st[j - 1].ar("insert")):
+                tilldelar = True
+            if _ar(t, "tecken", ":") and j + 1 < len(st) and _ar(st[j + 1], "tecken", "="):
+                tilldelar = True
+            if t.ar("return", "for", "foreach") or (t.ar("query") and j and st[j - 1].ar("return")):
+                tilldelar = True
+        if not tilldelar:
+            continue
+        for j, t in enumerate(st):
+            if t.ar("from", "join") and j + 1 < len(st) and st[j + 1].kind == "ord":
+                namn, _ = namn_efter(st, j + 1)
+                if st[j + 1].ar("lateral", "unnest", "generate_series", "jsonb_array_elements",
+                                "jsonb_array_elements_text", "jsonb_each", "jsonb_each_text", "jsonb_to_recordset",
+                                "jsonb_object_keys", "public"):
+                    if not st[j + 1].ar("public"):
+                        continue
+                nasta = namn_efter(st, j + 1)[1]
+                if nasta < len(st) and _ar(st[nasta], "tecken", "("):
+                    kn = kort_namn(namn)
+                    if kn in LASFUNKTIONER or kn in ctx.egna:
+                        continue
+                kn = kort_namn(namn)
+                if kn.startswith(KATALOG) or namn.startswith(("pg_catalog.", "information_schema.")):
+                    continue
+                if kn in ctx.egna_tabeller:
+                    continue
+                res.stopp("självtest: %s läser %s, som filen inte skapar, in i en variabel eller i utdata" % (var, kn))
+                return
+
+
 def _sjalvtest_kropp(res, kropp, var, ctx):
+    _frammande_lasning(res, kropp, var, ctx)
     regioner, fel = _sjalvtest_regioner(kropp)
     if regioner is None:
         if any(t.kind == "str" and t.val == "zeus_selftest_rollback" for t in kropp):
@@ -1291,6 +1430,11 @@ def _create(res, s, ord_, ctx):
             res.stopp("trigger på en skyddad tabell: %s på %s" % (tnamn, tabell))
         if _finns(tnamn, ctx.nummer, "trigger") and (i or _skyddad(tnamn, ctx.nummer)):
             res.stopp("skyddat objekt: filen ersätter triggern %s" % tnamn)
+        if kort_namn(tabell) in _tak_tabeller(ctx.nummer):
+            res.stopp("trigger på en tabell med tak: %s på %s körs före eller efter taket" % (tnamn, kort_namn(tabell)))
+        tfn = _trigger_funktion(s, ord_)
+        if tfn and tfn.startswith("zeus_selftest_"):
+            res.stopp("självtest: triggern %s kör självtestet %s" % (tnamn, tfn))
         _kod(res, s, "triggern %s" % tnamn, Niva.RUNTIME, ctx, former=False)
     elif objekt.ar("policy"):
         _policy(res, s, ord_, ctx)
@@ -1476,6 +1620,13 @@ def _drop(res, s, ord_, ctx):
     namn = kort_namn(namn_efter(s, k)[0])
     if typ == "function" and _hard(namn, ctx.nummer):
         res.stopp("skyddat objekt: drop function %s" % namn)
+    if typ == "function" and _finns(namn, ctx.nummer):
+        # Granskningen av d847635 (P2-5): drop av en befintlig funktion tar bort dess rättigheter och kan följas av
+        # en ny definition med andra (eller en lucka där en trigger eller vy saknar funktionen).
+        res.stopp("drop function av den befintliga funktionen %s" % namn)
+    if typ == "trigger" and _finns(namn, ctx.nummer, "trigger"):
+        # Granskningen av d847635 (P1-1): drop av en befintlig trigger stänger av det den vaktar (taken i 025).
+        res.stopp("drop trigger av den befintliga triggern %s" % namn)
     if typ == "trigger":
         on = ord_.index("on") if "on" in ord_ else None
         tabell = namn_efter(s, on + 1)[0] if on is not None else ""
@@ -1559,23 +1710,50 @@ def _revoke(res, s, ord_, ctx):
 
 
 def _intern_och_aterstalld(ctx, fn, nyckel):
-    """Funktionen får inte vara anropbar för anon eller authenticated (i historiken eller i filen), och kroppen
-    ska sätta nyckeln och återställa den till '' innan den slutar."""
-    if (_tidigare_grants(fn, ctx.nummer) | ctx.grants.get(fn, set())) & {"anon", "authenticated", "public"}:
-        if fn not in ctx.revoke_alla_api:
-            return False
+    """Lättnaden för en befintlig inställning (zeus.*_fn) i en intern funktion. Granskningen av d847635 (P1-3):
+    - samma fil stänger funktionen uttryckligen med revoke ... from public, anon, authenticated (samma signatur,
+      efter create), eftersom EXECUTE ges till PUBLIC som standard och till anon och authenticated i Supabase;
+    - ingen grant till anon, authenticated eller public, i historiken eller i filen;
+    - inte en triggerfunktion, och ingen trigger i filen kör den;
+    - kroppen sätter nyckeln exakt två gånger: först till en literal som inte är tom, sist till '', båda som egna
+      satser i kroppens yttersta block (inte i if, loop, case eller ett inre block), och utan return, exit,
+      continue eller goto mellan dem. Ett fel mellan dem rullar tillbaka set_config med transaktionen."""
     info = ctx.egna.get(fn)
-    if info is None:
+    if info is None or info["trigger"] or fn in ctx.trigger_fn or fn in _TRIGGERFUNKTIONER:
         return False
-    varden = []
+    if not ({"public", "anon", "authenticated"} <= ctx.revoke_api.get(fn, set())):
+        return False
+    if (_tidigare_grants(fn, ctx.nummer) | ctx.grants.get(fn, set())) & {"anon", "authenticated", "public"}:
+        return False
+    if info["sprak"] != "plpgsql":
+        return False
     toks = info["kropp"]
+    try:
+        _block, stack_vid = _block_analys(toks)
+    except Oklar:
+        return False
+    traffar = []
     for i, t in enumerate(toks):
         if t.ar("set_config") and i + 1 < len(toks) and _ar(toks[i + 1], "tecken", "("):
             args, _ = _argument(toks, i + 1)
-            if args and len(args[0]) == 1 and args[0][0].kind == "str" and args[0][0].val == nyckel:
-                varden.append(args[1][0].val if len(args) > 1 and len(args[1]) == 1 and args[1][0].kind == "str"
-                              else None)
-    return len(varden) >= 2 and varden[-1] == "" and varden[0] not in (None, "")
+            if not (args and len(args[0]) == 1 and args[0][0].kind == "str"):
+                return False   # en nyckel som inte är en literal
+            if args[0][0].val != nyckel:
+                continue
+            varde = args[1][0].val if len(args) > 1 and len(args[1]) == 1 and args[1][0].kind == "str" else None
+            # satsen: perform set_config(...) direkt i det yttersta blocket
+            yttersta = len(stack_vid[i]) == 1 and stack_vid[i][0][0] == "BLOCK"
+            egen_sats = i >= 1 and toks[i - 1].ar("perform") and (i < 2 or _ar(toks[i - 2], "tecken", ";")
+                                                                   or toks[i - 2].ar("begin"))
+            traffar.append((i, varde, yttersta and egen_sats))
+    if len(traffar) != 2:
+        return False
+    (a, forsta, ok_a), (b, sista, ok_b) = traffar
+    if not (ok_a and ok_b and forsta not in (None, "") and sista == ""):
+        return False
+    if any(t.ar("return", "exit", "continue", "goto") for t in toks[a:b]):
+        return False
+    return True
 
 
 def _samma_sp_som_fore(namn, signatur, sp, nummer):
@@ -1652,6 +1830,10 @@ def _slutkontroll(res, ctx):
                 n, ", ".join(sorted(ctx.alla_grants[n]))))
         if n in ctx.toppanrop:
             res.stopp("självtestet %s sätter request.jwt.claims och anropas av migrationen själv" % n)
+        if ctx.namnda.get(n):
+            # Granskningen av d847635 (P3-6): ett claims-självtest får inte nämnas av någon annan sats i filen (en
+            # funktion, en trigger, ett do-block eller en execute-literal som anropar det).
+            res.stopp("självtestet %s sätter request.jwt.claims och nämns av en annan sats i filen" % n)
     # 5. drop policy är BK-A bara om samma fil skapar samma policy på samma tabell efteråt.
     for namn, tabell, i in ctx.policy_drop:
         if not any(n == namn and t == tabell and j > i for n, t, j in ctx.policy_create):
@@ -1684,6 +1866,23 @@ def klassa_text(text, fil="<text>", nummer=None, djup=0):
     for i_sats, s in enumerate(alla):
         o = _ord_lista(s)
         try:
+            if o[:1] == ["create"] and "trigger" in o[:4] and "on" in o:
+                tfn = _trigger_funktion(s, o)
+                if tfn:
+                    ctx.trigger_fn.add(tfn)
+            if o[:1] == ["create"] and "table" in o[:4]:
+                k = o.index("table") + 1
+                while k < len(s) and s[k].ar("if", "not", "exists"):
+                    k += 1
+                ctx.egna_tabeller.add(kort_namn(namn_efter(s, k)[0]))
+            egen_create = (_funktionsinfo(s) or {}).get("namn")
+            if o[:1] not in (["revoke"], ["comment"]):
+                for n in ctx.egna:
+                    if n == egen_create or not n.startswith("zeus_selftest_"):
+                        continue
+                    if any((t.kind == "ord" and t.val == n) or (t.kind in ("str", "dollar") and n in t.val.lower())
+                           for t in s):
+                        ctx.namnda.setdefault(n, set()).add(i_sats)
             if o[:1] == ["grant"] and "to" in o and "on" in o:
                 for n in _objektnamn(s, o.index("on") + 1, o.index("to")):
                     ctx.alla_grants.setdefault(n, set()).update(

@@ -36,8 +36,9 @@ Torrkörningen och självtesterna godkänns bara med körningens egen nonce i ma
 
 Nyckeln (SUPABASE_ACCESS_TOKEN) läses bara ur miljön, skickas bara i Authorization-huvudet till
 api.supabase.com och skrivs aldrig ut. SQL-fel skrivs aldrig ordagrant: bara SQLSTATE och högst 80 tecken med
-citerade delar och långa ord maskade (sakert_fel). Repots byggkod (sites-admin/build.mjs) körs aldrig i den
-process som har nyckeln.
+citerade delar och långa ord maskade (sakert_fel). Självtesternas resultat bär bara räkneverk. Repots byggkod
+(sites-admin/build.mjs) körs bara i jobbet zeus-drift-bygg, som saknar nyckeln och skrivtoken; kvittojobbet läser
+de byggda filerna som data (las_bygget).
 """
 import argparse
 import datetime
@@ -225,21 +226,24 @@ def sha256(text):
 
 def sjalvtest_block(tester, ok_ord, fel_ord, rader=False):
     """Ett DO-block som kör självtesterna och alltid avslutar med raise, så att inget blir kvar.
-    Meddelandet börjar med ok_ord när alla tester har rader och alla rader är ok."""
+    Meddelandet börjar med ok_ord när alla tester har rader och alla rader är ok.
+
+    Granskningen av d847635 (P3-6): meddelandet bär bara räkneverk (antal rader och antal som inte är ok per
+    självtest), aldrig testets text. Ett självtest kan annars läsa tabelldata och lägga den i kolumnen test, och
+    den skulle då hamna i loggen, kvittot och BK-C-frågan."""
     for t in tester:
         if not re.match(r"^zeus_selftest_[a-z0-9_]+$", t):
             raise Stopp("ogiltigt självtestnamn %r" % t, fel=True)
     delar = []
     for t in tester:
         delar.append(
-            "  select count(*), count(*) filter (where ok is not true),"
-            " coalesce(string_agg(test, ' | ') filter (where ok is not true), '')"
-            " into n, nfel, txt from public.%s();\n"
+            "  select count(*), count(*) filter (where ok is not true) into n, nfel from public.%s();\n"
             "  sammanf := sammanf || ' %s ' || (n - nfel) || '/' || n;\n"
-            "  if n = 0 or nfel > 0 then fel := fel || ' %s: ' || case when n = 0 then 'inga rader' else txt end; end if;\n"
+            "  if n = 0 or nfel > 0 then fel := fel || ' %s: ' || case when n = 0 then 'inga rader'"
+            " else nfel || ' av ' || n || ' rader inte ok' end; end if;\n"
             % (t, t, t))
     return ("do $zeus_drift_kontroll$\n"
-            "declare n int; nfel int; txt text; sammanf text := %s; fel text := '';\n"
+            "declare n bigint; nfel bigint; sammanf text := %s; fel text := '';\n"
             "begin\n%s"
             "  if fel = '' then raise exception '%s:%%', sammanf; end if;\n"
             "  raise exception '%s:%% |%%', sammanf, fel;\n"
@@ -255,10 +259,16 @@ def tolka_raise(code, body, ok_ord, fel_ord):
     if code in (200, 201):
         return False, "körningen slutade utan det avslutande raise (inget rullades tillbaka?)"
     if msg.count(ok_ord + ":") == 1 and fel_ord not in msg:
-        return True, _maska(msg.split(ok_ord + ":", 1)[1].split("\n", 1)[0].strip())[:500]
+        return True, _rakneverk(msg.split(ok_ord + ":", 1)[1].split("\n", 1)[0].strip())[:500]
     if msg.count(fel_ord + ":") == 1:
-        return False, _maska(msg.split(fel_ord + ":", 1)[1].split("\n", 1)[0].strip())[:300]
+        return False, _rakneverk(msg.split(fel_ord + ":", 1)[1].split("\n", 1)[0].strip())[:300]
     return False, sakert_fel(body)
+
+
+def _rakneverk(text):
+    """Bara flödets egen sammanfattning: självtestnamn, tal och flödets egna ord. Allt annat maskas (P3-6)."""
+    ord_ok = re.compile(r"^(zeus_selftest_[a-z0-9_]+:?|[0-9]+(/[0-9]+)?|[0-9?]+|rader:?|av|inte|ok|inga|\|)$")
+    return " ".join(w if ord_ok.match(w) else "***" for w in text.split())
 
 
 def _maska(text):
@@ -692,10 +702,17 @@ def uppdatera_karta(text, i_drift, datum):
     return ny
 
 
-def skriv_kvitton(kvitton):
+# Byggets filer: publicerad sökväg -> namnet i artefakten (platt, inga kataloger).
+BYGGDA = {"sites-admin/v3/index.html": "v3-index.html", "sites-admin/index.html": "index.html"}
+BYGGD_MAX = 8 * 1024 * 1024
+
+
+def skriv_kvitton(kvitton, bygg=True):
     """Skriver kvittofilerna och ändringarna i arbetsträdet. Ger listan med ändrade sökvägar.
 
-    Körs i jobbet utan SUPABASE_ACCESS_TOKEN (9): bara där körs repots byggkod (sites-admin/build.mjs).
+    Med bygg=True körs repots byggkod (sites-admin/build.mjs). Det sker bara i jobbet zeus-drift-bygg, som saknar
+    nycklar och skrivtoken (granskningen av d847635, P2-4). Med bygg=False (kvittojobbet med GITHUB_TOKEN) körs
+    ingen kod ur repot; de byggda filerna kommer i stället som data ur byggjobbets artefakt (las_bygget).
     En migration som stoppades efter apply får bara ett STOPP-kvitto; STATUS.json, README och kartan rörs inte."""
     andrade = []
     status = STATUS.read_text(encoding="utf-8")
@@ -721,12 +738,55 @@ def skriv_kvitton(kvitton):
         if os.environ.get("SUPABASE_ACCESS_TOKEN"):
             raise Stopp("kartan byggs aldrig i en process som har SUPABASE_ACCESS_TOKEN", fel=True)
         KARTA.write_text(ny, encoding="utf-8")
+        if not bygg:
+            return andrade + [KARTA.relative_to(ROOT).as_posix()]
         r = subprocess.run(["node", "sites-admin/build.mjs"], cwd=ROOT, capture_output=True, text=True,
                            timeout=120, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C"})
         if r.returncode != 0:
             raise Stopp("sites-admin/build.mjs misslyckades: %s" % r.stderr[-300:], fel=True)
         andrade += [KARTA.relative_to(ROOT).as_posix(), "sites-admin/v3/index.html", "sites-admin/index.html"]
     return andrade
+
+
+def spara_bygget(ut):
+    """Byggjobbet: kopierar bara de byggda filerna till katalogen ut (artefakten), med platta namn."""
+    ut = Path(ut)
+    ut.mkdir(parents=True, exist_ok=True)
+    for kalla, namn in BYGGDA.items():
+        p = ROOT / kalla
+        if p.is_symlink() or not p.is_file():
+            raise Stopp("bygget saknar %s" % kalla, fel=True)
+        (ut / namn).write_bytes(p.read_bytes())
+
+
+def las_bygget(katalog):
+    """Kvittojobbet: läser byggjobbets artefakt som data och skriver de byggda filerna i den nya utcheckningen.
+    Bara de kända namnen godtas, som vanliga filer (inga länkar eller kataloger), högst BYGGD_MAX byte och
+    giltig UTF-8 utan NUL. Allt annat stoppar."""
+    katalog = Path(katalog)
+    if katalog.is_symlink() or not katalog.is_dir():
+        raise Stopp("byggets artefakt saknas", fel=True)
+    tillatna = set(BYGGDA.values())
+    namn = sorted(os.listdir(katalog))
+    if set(namn) != tillatna:
+        raise Stopp("byggets artefakt har fel filer: %s" % ", ".join(n[:40] for n in namn[:5]), fel=True)
+    import stat
+    for kalla, n in BYGGDA.items():
+        st = os.lstat(katalog / n)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > BYGGD_MAX:
+            raise Stopp("byggets artefakt: %s är inte en vanlig fil av rimlig storlek" % n, fel=True)
+        data = (katalog / n).read_bytes()
+        if b"\x00" in data:
+            raise Stopp("byggets artefakt: %s har NUL" % n, fel=True)
+        try:
+            data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise Stopp("byggets artefakt: %s är inte UTF-8" % n, fel=True)
+        mal = ROOT / kalla
+        if mal.is_symlink():
+            raise Stopp("utcheckningen har en länk i %s" % kalla, fel=True)
+        mal.write_bytes(data)
+    return list(BYGGDA)
 
 
 # ---------------------------------------------------------------- kvittona mellan jobben
@@ -854,14 +914,17 @@ def main(argv=None):
     ap.add_argument("--prov", action="store_true", help="torrt: ingen apply, inga frågor och ingen PR")
     ap.add_argument("--nummer", default=None, help="bara den här migrationen (måste vara först i ordningen)")
     ap.add_argument("--kvitto-skriv", action="store_true",
-                    help="kvittojobbet, steg 1 utan nycklar: skriv kvittona från ZEUS_DRIFT_KVITTON och bygg kartan")
+                    help="byggjobbet utan nycklar: skriv kvittona från ZEUS_DRIFT_KVITTON, bygg kartan och spara de "
+                         "byggda filerna i --bygg")
     ap.add_argument("--kvitto-pr", action="store_true",
-                    help="kvittojobbet, steg 2 med GITHUB_TOKEN: committa de skrivna filerna och öppna PR:en")
+                    help="kvittojobbet med GITHUB_TOKEN: skriv kvittona på nytt utan byggkod, läs de byggda filerna "
+                         "ur --bygg som data, committa och öppna PR:en")
+    ap.add_argument("--bygg", default=None, help="katalogen för byggets artefakt (utanför arbetsytan)")
     a = ap.parse_args(argv)
     if a.kvitto_skriv:
-        return main_kvitto_skriv()
+        return main_kvitto_skriv(a.bygg)
     if a.kvitto_pr:
-        return main_kvitto_pr()
+        return main_kvitto_pr(a.bygg)
     # Workflowet ger valen i miljön (aldrig interpolerade i skalet): ZEUS_DRIFT_NUMMER och ZEUS_DRIFT_PROV.
     nummer = (a.nummer or os.environ.get("ZEUS_DRIFT_NUMMER", "")).strip() or None
     if nummer is not None and not NUMMER.match(nummer):
@@ -904,17 +967,20 @@ def _las_kvitton():
     return kvitton_fran_json(text) if text else []
 
 
-def main_kvitto_skriv():
-    """Steg 1: skriver kvittofilerna och bygger kartan. Inga nycklar i miljön: repots byggkod körs bara här."""
+def main_kvitto_skriv(bygg_ut=None):
+    """Byggjobbet zeus-drift-bygg: skriver kvittofilerna och bygger kartan. Inga nycklar och ingen skrivtoken i
+    miljön: repots byggkod körs bara här. De byggda filerna sparas i bygg_ut (artefakten)."""
     if os.environ.get("SUPABASE_ACCESS_TOKEN") or os.environ.get("GITHUB_TOKEN"):
         print("FEL: kvittosteget som bygger ska inte ha SUPABASE_ACCESS_TOKEN eller GITHUB_TOKEN", file=sys.stderr)
         return 1
     try:
         kvitton = _las_kvitton()
+        andrade = skriv_kvitton(kvitton) if kvitton else []
+        if bygg_ut:
+            spara_bygget(bygg_ut)
         if not kvitton:
             print("Inga kvitton.")
             return 0
-        andrade = skriv_kvitton(kvitton)
     except Stopp as e:
         print("FEL: " + e.orsak, file=sys.stderr)
         return 1
@@ -922,8 +988,9 @@ def main_kvitto_skriv():
     return 0
 
 
-def main_kvitto_pr():
-    """Steg 2: committar det steg 1 skrev och öppnar PR:en. Kör ingen kod ur repot."""
+def main_kvitto_pr(bygg=None):
+    """Kvittojobbet zeus-drift-kvitto: en ny utcheckning av grindkoden. Skriver kvittona på nytt utan byggkod, läser
+    byggets filer ur artefakten som data, committar och öppnar PR:en. Kör ingen kod ur repot utöver grinden."""
     if os.environ.get("SUPABASE_ACCESS_TOKEN"):
         print("FEL: kvittojobbet ska inte ha SUPABASE_ACCESS_TOKEN", file=sys.stderr)
         return 1
@@ -932,6 +999,11 @@ def main_kvitto_pr():
         if not kvitton:
             print("Inga kvitton.")
             return 0
+        skrivna = skriv_kvitton(kvitton, bygg=False)
+        if KARTA.relative_to(ROOT).as_posix() in skrivna:
+            if not bygg:
+                raise Stopp("kartan ändrades men byggets artefakt saknas (--bygg)", fel=True)
+            las_bygget(bygg)
         andrade = andrade_kvittofiler()
         token = os.environ.get("GITHUB_TOKEN", "")
         nr = kvitto_pr(GitHub(token), kvitton, token, andrade)

@@ -6,7 +6,11 @@ Det stoppar aldrig en merge (avslutar alltid med 0). Alla migrationer är ändå
 
 Mallen för nya migrationer står i docs/zeus/DRIFT.md under "Mall för nya migrationer".
 
+I CI körs skriptet och klassaren från bas-sha (git show $BAS:scripts/... till en tempkatalog, python3 -I) och
+pekas på PR:ens utcheckning med --rot. PR:ens egen klassare körs aldrig (granskningen av d847635, P3-7).
+
 Kör: python3 scripts/drift_lint.py --bas <sha>            (filer som ändrats sedan bas)
+     python3 -I /tmp/grind/scripts/drift_lint.py --rot . --bas <sha>
      python3 scripts/drift_lint.py supabase/migrations/235_x.sql
 """
 import argparse
@@ -64,6 +68,8 @@ def rad_for(orsak):
 
 
 def andrade_filer(bas):
+    if not re.match(r"^[0-9a-f]{7,40}$", bas or ""):
+        return None
     r = subprocess.run(["git", "diff", "--name-only", "--diff-filter=AM", "%s...HEAD" % bas, "--",
                         "supabase/migrations/"], cwd=ROOT, capture_output=True, text=True, timeout=60)
     if r.returncode != 0:
@@ -97,8 +103,13 @@ def rapport(filer):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--bas", default=None)
+    ap.add_argument("--rot", default=None, help="PR:ens utcheckning (migrationerna och git diff läses där)")
     ap.add_argument("filer", nargs="*")
     a = ap.parse_args(argv)
+    if a.rot:
+        global ROOT
+        ROOT = Path(a.rot).resolve()
+        drift_klassa.satt_rot(ROOT)
     filer = [Path(f) for f in a.filer]
     if a.bas:
         hittade = andrade_filer(a.bas)

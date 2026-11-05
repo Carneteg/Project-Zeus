@@ -26,8 +26,10 @@ Det här är BK-A:
 - grant execute till authenticated på en funktion som börjar med en ägarkontroll;
 - `revoke … from service_role`;
 - att ersätta en policy (drop och create av samma policy i samma fil);
-- `set_config` av en befintlig inställning i en intern funktion som sätter och återställer den;
-- `drop function`, `drop trigger` och `drop index` av objekt som inte är skyddade;
+- `set_config` av en befintlig inställning i en intern funktion som sätter och återställer den (villkoren i
+  punkt 6);
+- `drop function` och `drop trigger` av objekt som inte finns i historiken, och `drop index` av index som inte är
+  skyddade;
 - `alter table … drop constraint`, `drop default` och `drop not null`;
 - nya inställningsrader;
 - `execute` med en enda strängliteral. Literalen klassas med samma regler.
@@ -49,9 +51,16 @@ BK-C (stopp):
    - listan `SKYDDADE`: 057, 059, 061, 217, F36, `zeus_byggorder_guard`, taket per körning, totaltaket,
      nödstoppets vakter, `is_admin`, `zeus_request_role`, `zeus_require_owner` och `zeus_save_workspace_secret`;
    - namn med `_guard`, `_vakt`, `_spärr`, `nodstopp`, `secret` eller `vault`;
-   - funktioner vars tidigare kropp rör vault, secret, `zeus_tokens` eller `nyckelformat`.
+   - funktioner vars tidigare kropp rör vault, secret, `zeus_tokens` eller `nyckelformat`;
+   - taken och triggerfunktionerna (granskningen av d847635). Listan räknas fram ur migrationerna: varje befintlig
+     triggerfunktion (`returns trigger`, eller körd av en `create trigger`) och varje funktion som 025, 028, 044 och
+     146 skapar (taken och budgetspärrarna). Namnformerna `enforce_*`, `zeus_budget_*`, `board_*cap*`, `*_cap`,
+     `*_caps` och `tak` som eget ord räknas också. Uttryckligen i `SKYDDADE`: `enforce_budget_caps`,
+     `enforce_active_project_cap`, `enforce_board_dispatch_cap` och `zeus_budget_globalt_prova`.
 
-   Att ersätta eller ta bort ett sådant objekt är BK-C. Andra befintliga funktioner, även security definer,
+   Att ersätta eller ta bort ett sådant objekt är BK-C. `drop function` och `drop trigger` av ett objekt som finns
+   i historiken är alltid BK-C, och en ny trigger på en tabell där en befintlig trigger kör ett tak (till exempel
+   `board_ledger`, `board_projects` och `agent_tasks`) är BK-C. Andra befintliga funktioner, även security definer,
    får ersättas när allt detta gäller:
    - samma fil stänger dem för public och anon;
    - de har en fast `set search_path`. En ersatt funktion får behålla samma `public`, `public, pg_temp` eller tomma
@@ -99,9 +108,16 @@ BK-C (stopp):
    med tre undantag:
    - en funktionskropp får sätta en egen inställning som ingen tidigare migration använder, med
      `set_config(…, true)`;
-   - en befintlig inställning, till exempel `zeus.byggorder_fn`, `zeus.uppdrag_fn` eller `zeus.ide_fn`, får
-     sättas i en funktion som inte är anropbar för anon eller authenticated, och bara när funktionen sätter den
-     och återställer den till `''` i samma kropp;
+   - en befintlig inställning, till exempel `zeus.uppdrag_fn` eller `zeus.ide_fn`, får sättas i en intern
+     funktion när allt detta gäller (granskningen av d847635):
+     - samma fil stänger funktionen uttryckligen med `revoke all … from public, anon, authenticated` (samma
+       signatur, efter create). EXECUTE ges annars till PUBLIC som standard, och till anon och authenticated i
+       Supabase. Ingen grant till anon, authenticated eller public, i historiken eller i filen;
+     - funktionen är inte en triggerfunktion, och ingen trigger i filen kör den;
+     - kroppen sätter inställningen exakt två gånger: först till en literal som inte är tom och sist till `''`,
+       båda som egna `perform`-satser i kroppens yttersta block (inte i if, loop, case eller ett inre block);
+     - det finns ingen `return`, `exit`, `continue` eller `goto` mellan dem. Ett fel mellan dem rullar tillbaka
+       `set_config` tillsammans med transaktionen;
    - i ett självtests återrullade del tillåts `set_config(…, true)` för `zeus.*`.
 
    `zeus.drift_ja` och `zeus.angra` är BK-C överallt. `request.jwt.claims` är BK-C utom när alla dessa villkor
@@ -109,7 +125,12 @@ BK-C (stopp):
    - funktionen heter `zeus_selftest_*`;
    - sättningen är `set_config(…, true)` och står i den återrullade delen, tillsammans med skrivningarna;
    - funktionen stängs med `revoke all … from public, anon, authenticated, service_role` och har ingen grant;
-   - migrationen anropar den inte själv. Självtestet körs av driftflödet. `set <inställning>`
+   - migrationen anropar den inte själv, och ingen annan sats i filen nämner den. Självtestet körs av driftflödet.
+
+   Självtester anropas bara av driftflödet och av andra självtester. Ett anrop från en trigger, en annan funktion
+   eller en execute-literal är BK-C. Ett självtest får inte läsa data ur en tabell som filen inte själv skapar in i
+   en variabel eller i sin utdata (`select … into`, `:=`, `return query`, `for … in select`). Villkor som
+   `if exists (…)` och `if (select …) then` är tillåtna. `set <inställning>`
    i ett funktionshuvud är BK-C för varje inställning som redan finns i historiken. En `update` av
    `zeus_installningar` måste ha exakt `where nyckel = '<literal>'`, utan `like`, `||` eller `in`. I ett självtests
    återrullade del får rollen sänkas med `set local role` till anon, authenticated eller service_role.
@@ -148,6 +169,7 @@ migrationer klarar grinden. En ny migration blir BK-A när den följer de här r
      som är rak kod och slutar med `raise exception 'zeus_selftest_rollback';`;
    - funktionen stängs med `revoke all … from public, anon, authenticated, service_role` och har ingen grant;
    - migrationen anropar den aldrig själv.
+   - testet läser inte tabelldata in i variabler eller utdata, utom ur tabeller som filen själv skapar;
 3. **Ingen `delete` i funktionskroppar.** Markera raden i stället, till exempel `status = 'arkiverad'`.
 4. **`zeus_installningar`:**
    - nya rader läggs till med `insert … on conflict (nyckel) do nothing`;
@@ -160,13 +182,15 @@ definer-funktion, ett självtest, en funktion för ägaren med grant till authen
 ny inställning som uppdateras. Det är provat mot en lokal Postgres 16, där självtestet ger 2/2.
 
 I en PR som ändrar `supabase/migrations/**` kör `.github/workflows/zeus-drift-lint.yml` klassaren på de nya och
-ändrade filerna (`scripts/drift_lint.py`). Den skriver orsaken och hur filen kan skrivas för att bli BK-A. Det är
+ändrade filerna (`scripts/drift_lint.py`). Klassaren och lint-skriptet tas från PR:ens bas-sha med
+`git show $BAS:scripts/…` till en tempkatalog och körs med `python3 -I`; PR:ens utcheckning läses bara som data
+(`--rot`). PR:ens egen klassare körs aldrig. Den skriver orsaken och hur filen kan skrivas för att bli BK-A. Det är
 bara information: steget stoppar aldrig en merge och är inte en obligatorisk kontroll. Alla migrationer är ändå
 BK-C i merge-steget.
 
 ## Vad som körs
 
-Workflowet har två jobb.
+Workflowet har tre jobb.
 
 **`zeus-drift`** har miljön `zeus-drift` och `SUPABASE_ACCESS_TOKEN`. Det kör bara grindkoden
 (`scripts/zeus_drift.py` med `scripts/drift_klassa.py`) och får bara läsa i GitHub. Det går igenom `ej_i_drift`
@@ -196,15 +220,21 @@ i `STATUS.json`, i listans ordning. För varje migration:
 
 Jobbet skriver kvittona som utdata och skriver en sammanfattning i körningsvyn. SQL-fel skrivs aldrig ordagrant,
 varken i loggen, i sammanfattningen eller i frågan. Bara SQLSTATE och högst 80 tecken visas, med citerade delar
-och långa ord maskade.
+och långa ord maskade. Självtesternas resultat bär bara räkneverk: antal rader och antal som inte är ok per
+självtest. Kolumnen `test` lämnar aldrig databasen, och allt i svaret som inte är självtestnamn, tal eller
+flödets egna ord maskas.
 
-**`zeus-drift-kvitto`** har ingen miljö och ingen hemlighet. Det har två steg.
+**`zeus-drift-bygg`** har ingen miljö, ingen hemlighet och bara läsrätt (granskningen av d847635). Det prövar
+varje fält i kvittona, skriver `docs/reviews/MIGRATION-NNN-DRIFT-<datum>.md`, flyttar posten till `i_drift` på sin
+plats (efter det närmaste lägre numret, utan att resten sorteras om), lägger en rad i README, uppdaterar `KARTA`
+och bygger sidan med `sites-admin/build.mjs`. Sedan laddar det upp bara de två byggda filerna
+(`sites-admin/v3/index.html` och `sites-admin/index.html`) som artefakten `zeus-drift-bygg`.
 
-1. **Steget utan nycklar** prövar varje fält i kvittona och skriver `docs/reviews/MIGRATION-NNN-DRIFT-<datum>.md`.
-   Det flyttar posten till `i_drift` på sin plats (efter det närmaste lägre numret, utan att resten sorteras om),
-   lägger en rad i README, uppdaterar `KARTA` och bygger sidan med `sites-admin/build.mjs`.
-2. **Steget med `GITHUB_TOKEN`** kör ingen kod ur repot. Det prövar att bara tillåtna filer ändrades, och
-   sedan committar det och öppnar kvitto-PR:en.
+**`zeus-drift-kvitto`** har ingen miljö och ingen hemlighet, bara `GITHUB_TOKEN` med skrivrätt. Det checkar ut
+grindkoden på nytt från samma main-sha (`persist-credentials: false`) och laddar ner artefakten utanför
+arbetsytan. Med `python3 -I scripts/zeus_drift.py --kvitto-pr` skriver det kvittot, STATUS, README och `KARTA` på
+nytt utan byggkod, och läser de byggda filerna ur artefakten som data: bara de två kända namnen, vanliga filer,
+högst 8 MB, UTF-8 utan NUL. Sedan prövar det att bara tillåtna filer ändrades, committar och öppnar kvitto-PR:en.
 
 Repots byggkod körs alltså aldrig där Supabase-nyckeln eller en GitHub-token med skrivrätt finns.
 

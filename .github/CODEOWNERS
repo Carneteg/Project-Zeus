@@ -11,3 +11,4 @@
 /tests/test_drift_klassa.py @Carneteg
 /tests/test_zeus_drift.py @Carneteg
 /scripts/drift_lint.py @Carneteg
+/docs/zeus/DRIFT.md @Carneteg

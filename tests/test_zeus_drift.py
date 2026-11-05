@@ -471,6 +471,48 @@ class Kvitto(unittest.TestCase):
                 self.assertIn("ska inte mergas som ett lyckat kvitto", md)
                 self.assertIn("**inte godkänd**", md)
 
+    def test_bygget_som_artefakt(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            kalla, ut, mal = tmp / "kalla", tmp / "ut", tmp / "mal"
+            for rot in (kalla, mal):
+                (rot / "sites-admin" / "v3").mkdir(parents=True)
+            (kalla / "sites-admin" / "v3" / "index.html").write_text("<p>v3</p>", encoding="utf-8")
+            (kalla / "sites-admin" / "index.html").write_text("<p>admin</p>", encoding="utf-8")
+            with mock.patch.object(z, "ROOT", kalla):
+                z.spara_bygget(ut)
+            self.assertEqual(sorted(p.name for p in ut.iterdir()), ["index.html", "v3-index.html"])
+            with mock.patch.object(z, "ROOT", mal):
+                self.assertEqual(z.las_bygget(ut), list(z.BYGGDA))
+                self.assertEqual((mal / "sites-admin" / "v3" / "index.html").read_text(encoding="utf-8"), "<p>v3</p>")
+                (ut / "extra.sh").write_text("x", encoding="utf-8")
+                with self.assertRaisesRegex(z.Stopp, "fel filer"):
+                    z.las_bygget(ut)
+                (ut / "extra.sh").unlink()
+                (ut / "index.html").unlink()
+                (ut / "index.html").symlink_to(tmp / "kalla" / "sites-admin" / "index.html")
+                with self.assertRaisesRegex(z.Stopp, "vanlig fil"):
+                    z.las_bygget(ut)
+                (ut / "index.html").unlink()
+                (ut / "index.html").write_bytes(b"a\x00b")
+                with self.assertRaisesRegex(z.Stopp, "NUL"):
+                    z.las_bygget(ut)
+                with self.assertRaisesRegex(z.Stopp, "saknas"):
+                    z.las_bygget(tmp / "finns_inte")
+
+    def test_sjalvtestens_text_lamnar_aldrig_databasen(self):
+        # Granskningen av d847635 (P3-6): bara räkneverk, aldrig kolumnen test.
+        sql = z.sjalvtest_block(["zeus_selftest_a"], "ok_x", "fel_x")
+        self.assertNotIn("string_agg", sql)
+        self.assertNotIn("test", sql.replace("zeus_selftest_a", ""))
+        ok, text = z.tolka_raise(400, {"message": "ERROR: P0001: fel_x: | zeus_selftest_a: hemlig_projekt Kund AB 1 av 2 rader inte ok"},
+                                 "ok_x", "fel_x")
+        self.assertFalse(ok)
+        self.assertNotIn("hemlig", text)
+        self.assertNotIn("Kund", text)
+        self.assertIn("zeus_selftest_a: *** *** *** 1 av 2 rader inte ok", text)
+
     def test_lit(self):
         self.assertEqual(z.lit("it's"), "'it''s'")
         with self.assertRaises(ValueError):
@@ -550,22 +592,36 @@ class Arbetsflodet(unittest.TestCase):
         self.assertNotIn("id-token", self.wf)
 
     def test_nyckeln_och_byggkoden_ar_i_olika_jobb(self):
-        drift, kvitto = self.jobb("zeus-drift"), self.jobb("zeus-drift-kvitto")
+        drift, bygg, kvitto = self.jobb("zeus-drift"), self.jobb("zeus-drift-bygg"), self.jobb("zeus-drift-kvitto")
         self.assertIn("secrets.SUPABASE_ACCESS_TOKEN", drift)
-        self.assertNotIn("secrets", kvitto)
-        self.assertNotIn("environment", kvitto)
+        for jobb in (bygg, kvitto):
+            self.assertNotIn("secrets", jobb)
+            self.assertNotIn("environment", jobb)
+            self.assertIn("persist-credentials: false", jobb)
         self.assertNotIn("node", drift)
         self.assertNotIn("build.mjs", drift)
-        self.assertIn("run: python3 scripts/zeus_drift.py --kvitto-skriv\n", kvitto)
-        self.assertIn("run: python3 scripts/zeus_drift.py --kvitto-pr\n", kvitto)
-        steg = kvitto.split("      - ")
-        skriv = next(x for x in steg if "--kvitto-skriv" in x)
-        pr = next(x for x in steg if "--kvitto-pr" in x)
-        self.assertNotIn("GITHUB_TOKEN", skriv, "build.mjs körs utan GITHUB_TOKEN")
-        self.assertIn("GITHUB_TOKEN: ${{ github.token }}", pr)
-        self.assertEqual(kvitto.count("ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}\n"), 2)
-        self.assertIn("needs: zeus-drift\n", kvitto)
-        self.assertIn("if: always() && github.ref == 'refs/heads/main' &&", kvitto)
+        # Granskningen av d847635 (P2-4): byggkoden körs i ett eget jobb utan skrivtoken; kvittojobbet med
+        # GITHUB_TOKEN checkar ut grinden på nytt och läser bara artefakten.
+        self.assertIn("    permissions:\n      contents: read\n    steps:", bygg)
+        self.assertNotIn("GITHUB_TOKEN", bygg)
+        self.assertNotIn("github.token", bygg)
+        self.assertIn('run: python3 scripts/zeus_drift.py --kvitto-skriv --bygg "$RUNNER_TEMP/zeus-drift-bygg"\n', bygg)
+        self.assertIn("actions/upload-artifact@", bygg)
+        self.assertIn("path: ${{ runner.temp }}/zeus-drift-bygg/\n", bygg)
+        self.assertNotIn("--kvitto-skriv", kvitto)
+        self.assertNotIn("upload-artifact", kvitto)
+        self.assertIn("actions/download-artifact@", kvitto)
+        self.assertIn("path: ${{ runner.temp }}/zeus-drift-bygg\n", kvitto)
+        self.assertIn('run: python3 -I scripts/zeus_drift.py --kvitto-pr --bygg "$RUNNER_TEMP/zeus-drift-bygg"\n',
+                      kvitto)
+        self.assertIn("GITHUB_TOKEN: ${{ github.token }}", kvitto)
+        self.assertEqual(kvitto.count("run: "), 1, "kvittojobbet kör bara grinden")
+        for jobb in (bygg, kvitto):
+            self.assertEqual(jobb.count("ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}\n"), 1)
+            self.assertIn("if: always() && github.ref == 'refs/heads/main' &&", jobb)
+        self.assertIn("needs: zeus-drift\n", bygg)
+        self.assertIn("needs: [zeus-drift, zeus-drift-bygg]\n", kvitto)
+        self.assertIn("needs.zeus-drift-bygg.result == 'success'", kvitto)
         # Bara grindkoden körs i jobbet med nyckeln: scripts/zeus_drift.py importerar bara scripts/drift_klassa.py.
         kod = (ROOT / "scripts" / "zeus_drift.py").read_text(encoding="utf-8")
         egna = set(re.findall(r"^from (scripts|cloud)[ .](\S+)", kod, re.M))

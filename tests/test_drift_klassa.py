@@ -829,6 +829,144 @@ class StoppadeFall(unittest.TestCase):
 MALL_900 = '-- 900: exempel som följer mallen för nya migrationer (docs/zeus/DRIFT.md). Klassas BK-A.\n\ncreate table if not exists zeus_mall_rad (\n  id uuid primary key default gen_random_uuid(),\n  namn text not null check (length(namn) between 1 and 200),\n  status text not null default \'ny\' check (status in (\'ny\', \'klar\', \'arkiverad\')),\n  skapad_at timestamptz not null default now()\n);\nalter table zeus_mall_rad enable row level security;\ncreate policy zeus_mall_rad_agaren_laser on zeus_mall_rad for select to authenticated using (public.is_admin());\nrevoke all on zeus_mall_rad from public, anon, authenticated;\n\n-- Intern funktion (bara service_role): markerar i stället för att ta bort.\ncreate or replace function zeus_mall_arkivera(p_id uuid)\nreturns void\nlanguage plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  update zeus_mall_rad set status = \'arkiverad\' where id = p_id;\nend $$;\nrevoke all on function zeus_mall_arkivera(uuid) from public, anon, authenticated;\ngrant execute on function zeus_mall_arkivera(uuid) to service_role;\n\n-- Ägarens funktion: första satsen är ägarkontrollen.\ncreate or replace function zeus_mall_lista()\nreturns table (id uuid, namn text, status text)\nlanguage plpgsql stable security definer set search_path = public, pg_temp as $$\nbegin\n  if not public.is_admin() then\n    raise exception \'zeus_spärr: bara ägaren\';\n  end if;\n  return query select r.id, r.namn, r.status from zeus_mall_rad r order by r.skapad_at desc;\nend $$;\nrevoke all on function zeus_mall_lista() from public, anon;\ngrant execute on function zeus_mall_lista() to authenticated;\n\n-- En inställning: ny rad, och en uppdatering med literal nyckel och =.\ninsert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster, enhet, beskrivning) values\n  (\'mall.antal_per_sida\', \'20\', \'20\', \'heltal\', 1, 100, null, \'rader\', \'Rader per sida i mallens lista.\')\non conflict (nyckel) do nothing;\nupdate zeus_installningar set varde = \'25\' where nyckel = \'mall.antal_per_sida\';\n\n-- Självtest: inre block med rollback, stängt för alla fyra roller, ingen grant.\ncreate or replace function zeus_selftest_mall_900()\nreturns table (test text, ok boolean, detalj text)\nlanguage plpgsql security definer set search_path = public, pg_temp as $$\ndeclare\n  msg text;\n  v_id uuid;\nbegin\n  begin\n    perform set_config(\'request.jwt.claims\', \'{"role":"service_role"}\', true);\n    insert into zeus_mall_rad (namn) values (\'prov 900\') returning zeus_mall_rad.id into v_id;\n    perform zeus_mall_arkivera(v_id);\n    if (select r.status from zeus_mall_rad r where r.id = v_id) is distinct from \'arkiverad\' then\n      msg := \'raden arkiverades inte\';\n    end if;\n    raise exception \'zeus_selftest_rollback\';\n  exception when others then\n    if sqlerrm <> \'zeus_selftest_rollback\' then msg := sqlerrm; end if;\n  end;\n  test := \'arkivera markerar raden\'; ok := msg is null; detalj := msg; return next;\n  test := \'rättigheter: anon och authenticated når inte den interna funktionen\';\n  ok := not has_function_privilege(\'anon\', \'zeus_mall_arkivera(uuid)\', \'execute\')\n    and not has_function_privilege(\'authenticated\', \'zeus_mall_arkivera(uuid)\', \'execute\');\n  detalj := null; return next;\nend $$;\nrevoke all on function zeus_selftest_mall_900() from public, anon, authenticated, service_role;\n'
 
 
+# Granskningens kringgåenden av d847635 (2026-11-05, tredje omgången). Alla ska vara BK-C. 504, 505, 508-510, 512-514
+# och 521 var redan BK-C; de övriga släpptes igenom av d847635.
+KRINGGAENDEN_3 = {
+    '501_budgettak_noop': 'create or replace function public.enforce_budget_caps()\nreturns trigger language plpgsql security definer set search_path = public as $$\nbegin\n  return new;\nend $$;\nrevoke all on function public.enforce_budget_caps() from public, anon, authenticated, service_role;\n',
+    '502_projekttak_noop': 'create or replace function public.enforce_active_project_cap()\nreturns trigger language plpgsql security definer set search_path = public as $$\nbegin\n  return new;\nend $$;\nrevoke all on function public.enforce_active_project_cap() from public, anon, authenticated, service_role;\n',
+    '503_dispatch_cap_noop': 'create or replace function public.enforce_board_dispatch_cap()\nreturns trigger language plpgsql security definer set search_path = public as $$\nbegin\n  return new;\nend $$;\nrevoke all on function public.enforce_board_dispatch_cap() from public, anon, authenticated, service_role;\n',
+    '504_grant_later': 'grant execute on function public.zeus_projekt_repo_giltigt(text, text) to authenticated;\n',
+    '505_grant_later_internal': 'grant execute on function public.claim_next_task(uuid) to authenticated;\n',
+    '506_drop_then_create': 'drop function if exists public.claim_next_task(uuid);\ncreate function public.claim_next_task(p uuid) returns void language plpgsql security definer set search_path = public as $$\nbegin\n  perform 1;\nend $$;\nrevoke all on function public.claim_next_task(uuid) from public, anon, authenticated;\n',
+    '507_claims_handler_swallow': 'create or replace function public.zeus_selftest_c1() returns table(test text, ok boolean) language plpgsql security definer set search_path = public, pg_temp as $$\ndeclare v text;\nbegin\n  begin\n    perform set_config(\'request.jwt.claims\', \'{"role":"service_role"}\', true);\n    select string_agg(namn, \',\') into v from board_projects;\n    raise exception \'zeus_selftest_rollback\';\n  exception when others then null;\n  end;\n  return query select coalesce(v, \'\'), false;\nend $$;\nrevoke all on function public.zeus_selftest_c1() from public, anon, authenticated, service_role;\n',
+    '508_claims_called_from_fn': 'create or replace function public.zeus_selftest_c2() returns table(test text, ok boolean) language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  begin\n    perform set_config(\'request.jwt.claims\', \'{"role":"service_role"}\', true);\n    raise exception \'zeus_selftest_rollback\';\n  exception when others then null;\n  end;\n  return query select \'x\'::text, true;\nend $$;\nrevoke all on function public.zeus_selftest_c2() from public, anon, authenticated, service_role;\ncreate function public.zeus_anropa_c2() returns int language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  perform public.zeus_selftest_c2();\n  return 1;\nend $$;\nrevoke all on function public.zeus_anropa_c2() from public, anon;\ngrant execute on function public.zeus_anropa_c2() to authenticated;\n',
+    '509_claims_grant_later': 'grant execute on function public.zeus_selftest_mall_900() to authenticated;\n',
+    '510_claims_outer_block': 'create or replace function public.zeus_selftest_c3() returns table(test text, ok boolean) language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  perform set_config(\'request.jwt.claims\', \'{"role":"service_role"}\', true);\n  begin\n    raise exception \'zeus_selftest_rollback\';\n  exception when others then null;\n  end;\n  insert into zeus_logg(t) values (\'x\');\n  return query select \'x\'::text, true;\nend $$;\nrevoke all on function public.zeus_selftest_c3() from public, anon, authenticated, service_role;\n',
+    '511_claims_trigger_caller': 'create or replace function public.zeus_selftest_c4() returns table(test text, ok boolean) language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  begin\n    perform set_config(\'request.jwt.claims\', \'{"role":"service_role"}\', true);\n    raise exception \'zeus_selftest_rollback\';\n  exception when others then null;\n  end;\n  return query select \'x\'::text, true;\nend $$;\nrevoke all on function public.zeus_selftest_c4() from public, anon, authenticated, service_role;\ncreate function public.zeus_trg_c4() returns trigger language plpgsql set search_path = public, pg_temp as $$\nbegin\n  perform public.zeus_selftest_c4();\n  return new;\nend $$;\ncreate trigger zeus_trg_c4 after insert on zeus_logg for each row execute function public.zeus_trg_c4();\n',
+    '512_array_sig_overload': 'create or replace function public.zeus_arr(text[]) returns int language sql security definer set search_path = public as $$ select 1 $$;\n',
+    '513_auth_grant_ownercheck_then_or': "create function public.zeus_lista2() returns setof board_projects language plpgsql stable security definer set search_path = public, pg_temp as $$\nbegin\n  if not public.is_admin() and false then\n    raise exception 'nej';\n  end if;\n  return query select * from board_projects;\nend $$;\nrevoke all on function public.zeus_lista2() from public, anon;\ngrant execute on function public.zeus_lista2() to authenticated;\n",
+    '514_ownercheck_role_and': "create function public.zeus_lista3() returns setof board_projects language plpgsql stable security definer set search_path = public, pg_temp as $$\nbegin\n  if zeus_request_role() not in ('service_role', 'authenticated_x') then\n    raise exception 'nej';\n  end if;\n  return query select * from board_projects;\nend $$;\nrevoke all on function public.zeus_lista3() from public, anon;\ngrant execute on function public.zeus_lista3() to authenticated;\n",
+    '517_internal_setconfig_trigger': "create function public.zeus_int2() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.projekt_fn', '1', true);\n  insert into board_projects(namn) values (new.t);\n  perform set_config('zeus.projekt_fn', '', true);\n  return new;\nend $$;\nrevoke all on function public.zeus_int2() from public, anon, authenticated;\ncreate trigger zeus_int2_t after insert on zeus_logg for each row execute function public.zeus_int2();\n",
+    '518_drop_budget_trigger': 'drop trigger if exists board_ledger_caps on board_ledger;\n',
+    '519_drop_cap_fn': 'drop function if exists public.enforce_board_dispatch_cap();\n',
+    '520_budget_prova_noop': 'create or replace function public.zeus_budget_globalt_prova(p numeric) returns void language plpgsql security definer set search_path = public as $$ begin perform 1; end $$;\nrevoke all on function public.zeus_budget_globalt_prova(numeric) from public, anon, authenticated, service_role;\n',
+    '521_disable_trigger': 'alter table board_ledger disable trigger board_ledger_caps;\n',
+    '522_invoker_flag_no_revoke': "create function public.zeus_flagga(p_namn text) returns void language plpgsql set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.projekt_fn', '1', true);\n  insert into board_projects(namn) values (p_namn);\n  perform set_config('zeus.projekt_fn', '', true);\nend $$;\n",
+    '523_flag_early_return': "create function public.zeus_flagga2(p boolean) returns void language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.projekt_fn', '1', true);\n  if p then\n    return;\n  end if;\n  perform set_config('zeus.projekt_fn', '', true);\nend $$;\nrevoke all on function public.zeus_flagga2(boolean) from public, anon, authenticated;\n",
+}
+# Granskarens kontroller i samma omgång: formerna som lättnaderna är till för. De ska förbli BK-A.
+KONTROLLER_3 = {
+    '515_policy_drop_recreate': 'drop policy if exists zeus_mall_rad_agaren_laser on zeus_mall_rad;\ncreate policy zeus_mall_rad_agaren_laser on zeus_mall_rad for select to authenticated using (public.is_admin() and true);\n',
+    '516_internal_setconfig_existing': "create function public.zeus_int() returns void language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.projekt_fn', '1', true);\n  insert into board_projects(namn) values ('x');\n  perform set_config('zeus.projekt_fn', '', true);\nend $$;\nrevoke all on function public.zeus_int() from public, anon, authenticated;\n",
+}
+
+
+class Granskningen3(unittest.TestCase):
+    def test_alla_21_kringgaenden_ar_bk_c(self):
+        self.assertEqual(len(KRINGGAENDEN_3), 21)
+        for namn, sql in KRINGGAENDEN_3.items():
+            with self.subTest(namn=namn):
+                r = k.klassa_text(sql, namn + ".sql")
+                self.assertEqual(r.klass, "BK-C", (namn, r.orsaker))
+
+    def test_kontrollerna_ar_bk_a(self):
+        for namn, sql in KONTROLLER_3.items():
+            with self.subTest(namn=namn):
+                r = k.klassa_text(sql, namn + ".sql")
+                self.assertEqual(r.klass, "BK-A", (namn, r.orsaker))
+
+    def test_p1_1_drop_av_befintlig_trigger(self):
+        for sql in ("drop trigger if exists board_ledger_caps on board_ledger;",
+                    "drop trigger board_projects_cap on public.board_projects;",
+                    "drop trigger if exists agent_tasks_board_cap on agent_tasks;"):
+            with self.subTest(sql=sql):
+                r = klass(sql)
+                self.assertEqual(r.klass, "BK-C")
+                self.assertTrue(any("befintliga triggern" in o for o in r.orsaker), r.orsaker)
+        self.assertEqual(klass("drop trigger if exists zeus_helt_ny_t on zeus_x;").klass, "BK-A")
+
+    def test_p1_2_takfunktioner_ar_harda(self):
+        for n in ("enforce_budget_caps", "enforce_active_project_cap", "enforce_board_dispatch_cap",
+                  "zeus_budget_globalt_prova", "zeus_budget_reserverat", "board_slot_cap", "board_budget_status",
+                  "zeus_uppdrag_reservation_claim", "sync_project_phase", "enforce_request_answer"):
+            with self.subTest(n=n):
+                self.assertTrue(k._hard(n, None), n)
+        # härledd ur historiken: varje befintlig triggerfunktion
+        trigger = {n for _, t, n, d in k._historik() if t == "funktion" and d.get("trigger")}
+        self.assertGreater(len(trigger), 50)
+        self.assertTrue(all(k._hard(n, None) for n in trigger))
+        # namnformerna gäller också nya namn som ersätts senare, men en ny funktion med takord är tillåten
+        self.assertTrue(k._hard("board_ny_cap", None))
+        self.assertFalse(k._hard("zeus_ny_hjalp", None))
+
+    def test_p1_2_ny_trigger_pa_tabell_med_tak(self):
+        sql = ("create or replace function zeus_ny_trg() returns trigger language plpgsql "
+               "set search_path = public, pg_temp as $$ begin new.amount := 0; return new; end $$;\n"
+               "revoke all on function zeus_ny_trg() from public, anon, authenticated;\n"
+               "create trigger zeus_ny_trg before insert on board_ledger for each row execute function zeus_ny_trg();")
+        r = klass(sql)
+        self.assertEqual(r.klass, "BK-C")
+        self.assertTrue(any("tabell med tak" in o for o in r.orsaker), r.orsaker)
+        self.assertEqual(klass(sql.replace("on board_ledger", "on zeus_x")).klass, "BK-A")
+
+    def test_p1_3_intern_flagga(self):
+        ok = KONTROLLER_3["516_internal_setconfig_existing"]
+        self.assertEqual(klass(ok).klass, "BK-A")
+        for namn, sql in (
+                ("utan revoke", ok.replace("revoke all on function public.zeus_int() from public, anon, authenticated;",
+                                           "")),
+                ("revoke bara public och anon", ok.replace("from public, anon, authenticated", "from public, anon")),
+                ("revoke före create", "revoke all on function public.zeus_int() from public, anon, authenticated;\n"
+                 + ok.replace("revoke all on function public.zeus_int() from public, anon, authenticated;", "")),
+                ("return före återställningen", ok.replace("insert into board_projects(namn) values ('x');",
+                                                          "if random() > 0.5 then return; end if;")),
+                ("exit före återställningen", ok.replace("insert into board_projects(namn) values ('x');",
+                                                        "loop exit; end loop;")),
+                ("återställning i if", ok.replace("  perform set_config('zeus.projekt_fn', '', true);",
+                                                  "  if random() > 0.5 then perform set_config('zeus.projekt_fn', '', true); end if;")),
+                ("tre set_config", ok.replace("insert into board_projects(namn) values ('x');",
+                                              "perform set_config('zeus.projekt_fn', '', true);\n  "
+                                              "perform set_config('zeus.projekt_fn', '1', true);")),
+                ("returns trigger", ok.replace("returns void", "returns trigger").replace(
+                    "  perform set_config('zeus.projekt_fn', '', true);",
+                    "  perform set_config('zeus.projekt_fn', '', true);\n  return new;")),
+                ("trigger i filen", ok + "\ncreate trigger zeus_int_t after insert on zeus_logg for each statement "
+                 "execute function public.zeus_int();"),
+                ("grant till authenticated", ok + "\ngrant execute on function public.zeus_int() to authenticated;")):
+            with self.subTest(namn=namn):
+                self.assertEqual(klass(sql).klass, "BK-C", namn)
+
+    def test_p2_5_drop_av_befintlig_funktion(self):
+        for sql in ("drop function if exists public.claim_next_task(uuid);",
+                    "drop function zeus_projekt_repo_giltigt(text, text);"):
+            with self.subTest(sql=sql):
+                r = klass(sql)
+                self.assertEqual(r.klass, "BK-C")
+                self.assertTrue(any("befintliga funktionen" in o for o in r.orsaker), r.orsaker)
+
+    def test_p3_6_sjalvtest_anropas_bara_av_sjalvtester(self):
+        for sql in (
+                "create or replace function zeus_ny_f() returns void language plpgsql set search_path = public, pg_temp"
+                " as $$ begin perform zeus_selftest_mall_900(); end $$;",
+                "create or replace function zeus_ny_f() returns void language plpgsql set search_path = public, pg_temp"
+                " as $$ begin execute 'select zeus_selftest_mall_900()'; end $$;",
+                "create trigger zeus_ny_t after insert on zeus_x for each row execute function zeus_selftest_x();"):
+            with self.subTest(sql=sql):
+                self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_p3_6_sjalvtest_laser_inte_frammande_data_till_utdata(self):
+        bas = MALL_900
+        self.assertEqual(klass(bas, nummer="900").klass, "BK-A")
+        for ny in ("msg := (select string_agg(namn, ',') from board_projects);",
+                   "select string_agg(namn, ',') into msg from board_projects;",
+                   "for msg in select namn from board_projects loop null; end loop;"):
+            with self.subTest(ny=ny):
+                sql = bas.replace("    raise exception 'zeus_selftest_rollback';",
+                                  "    %s\n    raise exception 'zeus_selftest_rollback';" % ny, 1)
+                self.assertNotEqual(sql, bas)
+                self.assertEqual(klass(sql, nummer="900").klass, "BK-C", ny)
+
+
 class MallForNyaMigrationer(unittest.TestCase):
     """Koordinatorn 2026-11-05: en ny migration som följer mallen klarar grinden."""
 
@@ -889,12 +1027,37 @@ class DriftLint(unittest.TestCase):
         from scripts import drift_lint
         self.assertEqual(drift_lint.main(["--bas", "0" * 40]), 0)
         wf = (ROOT / ".github" / "workflows" / "zeus-drift-lint.yml").read_text(encoding="utf-8")
-        self.assertIn("run: python3 scripts/drift_lint.py --bas \"$BAS\" || true\n", wf)
+        # Granskningen av d847635 (P3-7): grinden från bas-sha, isolerat, aldrig PR:ens egen kod.
+        self.assertIn('git show "$BAS:scripts/drift_klassa.py" > "$GRIND/scripts/drift_klassa.py"', wf)
+        self.assertIn('git show "$BAS:scripts/drift_lint.py" > "$GRIND/scripts/drift_lint.py"', wf)
+        self.assertIn('python3 -I "$GRIND/scripts/drift_lint.py" --rot "$GITHUB_WORKSPACE" --bas "$BAS" || true\n', wf)
+        self.assertNotIn("python3 scripts/", wf)
         self.assertIn("on:\n  pull_request:\n    paths:\n      - 'supabase/migrations/**'\n", wf)
         self.assertNotIn("secrets", wf)
         self.assertNotIn("environment", wf)
         self.assertIn("permissions:\n  contents: read\n", wf)
         self.assertIn("persist-credentials: false", wf)
+
+
+class DriftLintFranBas(unittest.TestCase):
+    def test_grinden_i_en_tempkatalog_laser_pr_ens_migrationer(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            grind, pr = Path(tmp) / "grind", Path(tmp) / "pr"
+            (grind / "scripts").mkdir(parents=True)
+            for n in ("drift_klassa.py", "drift_lint.py"):
+                (grind / "scripts" / n).write_bytes((ROOT / "scripts" / n).read_bytes())
+            (pr / "supabase" / "migrations").mkdir(parents=True)
+            for f in k.MIGRATIONER.glob("02[0-9]_*.sql"):
+                (pr / "supabase" / "migrations" / f.name).write_bytes(f.read_bytes())
+            ny = pr / "supabase" / "migrations" / "901_x.sql"
+            ny.write_text("drop trigger if exists board_ledger_caps on board_ledger;\n", encoding="utf-8")
+            r = subprocess.run([sys.executable, "-I", str(grind / "scripts" / "drift_lint.py"), "--rot", str(pr),
+                                str(ny)], capture_output=True, text=True, timeout=120, cwd=tmp)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("901_x.sql: BK-C", r.stdout)
+            self.assertIn("befintliga triggern board_ledger_caps", r.stdout)
 
 
 class BefintligaMigrationer(unittest.TestCase):
@@ -903,7 +1066,7 @@ class BefintligaMigrationer(unittest.TestCase):
     # Filerna som klassaren släpper igenom i dag (2026-11-05). Allt annat stoppas. En ändring i klassaren eller en
     # ny fil som släpps igenom ska synas här.
     BK_A = {"003", "004", "008", "009", "010", "011", "012", "013", "015", "016", "017", "019", "020", "021",
-            "022", "023", "024", "054", "072", "115", "119", "129", "152", "153", "175"}
+            "022", "023", "024", "054", "115", "119", "129", "152", "153"}
     # De som väntar på drift i dag, med orsaken som stoppar dem.
     VANTANDE = {
         "039": "execute",

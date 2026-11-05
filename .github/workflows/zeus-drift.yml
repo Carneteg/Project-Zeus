@@ -10,8 +10,10 @@ name: Zeus drift (mergade migrationer)
 # - Jobbet zeus-drift har miljön zeus-drift (deployment branch policy: endast main) och den enda hemligheten
 #   SUPABASE_ACCESS_TOKEN, bara i sista steget. Det kör bara grindkoden (scripts/zeus_drift.py och
 #   scripts/drift_klassa.py), aldrig repots byggkod, och får bara läsa i GitHub.
-# - Jobbet zeus-drift-kvitto har ingen miljö och ingen hemlighet. Ett steg utan nycklar skriver kvittot och bygger
-#   kartan (sites-admin/build.mjs); nästa steg har GITHUB_TOKEN, kör ingen kod ur repot och öppnar kvitto-PR:en.
+# - Jobbet zeus-drift-bygg har ingen miljö, ingen hemlighet och bara läsrätt. Det skriver kvittot, bygger kartan
+#   (sites-admin/build.mjs) och laddar upp bara de byggda filerna som artefakt.
+# - Jobbet zeus-drift-kvitto har ingen miljö och ingen hemlighet, bara GITHUB_TOKEN. Det checkar ut grindkoden på
+#   nytt, skriver kvittot utan byggkod, läser byggets filer ur artefakten som data och öppnar kvitto-PR:en.
 # - Hemligheten maskeras uttryckligen och skrivs aldrig ut; skalets kommandospårning slås aldrig på.
 on:
   push:
@@ -72,9 +74,39 @@ jobs:
           echo "::add-mask::${SUPABASE_ACCESS_TOKEN}"
           python3 scripts/zeus_drift.py
 
-  zeus-drift-kvitto:
+  zeus-drift-bygg:
+    # Granskningen av d847635 (P2-4): repots byggkod (sites-admin/build.mjs) körs i ett eget jobb utan miljö,
+    # hemligheter och skrivtoken. Jobbet laddar bara upp de byggda filerna som artefakt.
     needs: zeus-drift
     if: always() && github.ref == 'refs/heads/main' && needs.zeus-drift.outputs.kvitton != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Skriv kvittot och bygg kartan (ingen nyckel och ingen token)
+        env:
+          ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}
+        run: python3 scripts/zeus_drift.py --kvitto-skriv --bygg "$RUNNER_TEMP/zeus-drift-bygg"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zeus-drift-bygg
+          path: ${{ runner.temp }}/zeus-drift-bygg/
+          if-no-files-found: error
+          retention-days: 1
+
+  zeus-drift-kvitto:
+    # Checkar ut grindkoden på nytt och läser byggets artefakt som data, utanför arbetsytan. Kör ingen kod ur repot
+    # utöver grinden (scripts/zeus_drift.py och scripts/drift_klassa.py, med python3 -I).
+    needs: [zeus-drift, zeus-drift-bygg]
+    if: always() && github.ref == 'refs/heads/main' && needs.zeus-drift.outputs.kvitton != '' && needs.zeus-drift-bygg.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -88,12 +120,12 @@ jobs:
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
-      - name: Skriv kvittot och bygg kartan (ingen nyckel i miljön)
-        env:
-          ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}
-        run: python3 scripts/zeus_drift.py --kvitto-skriv
-      - name: Kvitto-PR (kör ingen kod ur repot)
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: zeus-drift-bygg
+          path: ${{ runner.temp }}/zeus-drift-bygg
+      - name: Kvitto-PR (byggets filer läses som data)
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}
-        run: python3 scripts/zeus_drift.py --kvitto-pr
+        run: python3 -I scripts/zeus_drift.py --kvitto-pr --bygg "$RUNNER_TEMP/zeus-drift-bygg"
