@@ -10,7 +10,7 @@ export const CONTRACT_VERSION = 2;
 
 export const KLASSER = [
   "klassa", "sammanfatta", "skriva", "koda-liten",
-  "koda-stor", "granska", "research", "bild/media",
+  "koda-stor", "granska", "research", "bild/media", "las-stor",
 ] as const;
 export type Klass = typeof KLASSER[number];
 
@@ -25,6 +25,8 @@ export const FEL_HTTP = {
   ingen_modell: 409,
   budget_sparr: 402,
   nodstopp: 503,
+  // 223: klassen las-stor kunde inte anropa Vertex AI i EU. Ingen annan leverantör prövas (hårt stopp).
+  las_stor_eu_nere: 503,
   leverantor_fel: 502,
   internt_fel: 500,
 } as const;

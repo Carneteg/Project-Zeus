@@ -46,6 +46,10 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
 - **Merge efter ja i chatten (Tobias 2026-11-05):** säger Tobias ja till en merge i chatten mergar Claude inte själv.
   Claude ställer en `merge_pr`-fråga i kön för PR:en (med chattens ordalydelse i förklaringen) och verkställaren
   mergar när Tobias klickar ja. Då blir det ett klick i stället för ett ja i chatten plus ett larm från merge-vakten.
+- **tidsestimat (207, från 224):** en del i en godkänd byggplan frågar inte om tiden när den väntade tiden är
+  högst `bygge.tid_auto_max_min` (30 min) och kostnaden ryms i orderns budget; ägarens ja till planen täcker
+  tiden (händelsen `byggorder_tid_auto`). Längre tid, eller gränsen 0, ger frågan "väntar på ditt ja till
+  tiden" som förut.
 
 ## Arbetsläget
 
