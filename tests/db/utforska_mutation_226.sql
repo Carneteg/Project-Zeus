@@ -170,6 +170,31 @@ rollback;
 -- Inte heller o.bygg_modell is null i zeus_byggorder_byggare: zeus_modell_anropbar med en tom modell är falskt.
 -- Molnets urval
 begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'perform pg_advisory_xact_lock(hashtext(''zeus_forbedomning_projekt''), hashtext(o.project_id::text));',
+  'null;', 'låset');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  E'o.id),\n                              ''granskare_leverantor'', gr ->> ''leverantor'', ''granskare_modell'', gr ->> ''modell'');  -- 226',
+  'o.id));', '(b) utforskningen loggas');
+rollback;
+begin;
+select pg_temp.mutera('zeus_moln_bygge_start(uuid,bigint)',
+  'and zeus_byggorder_byggare(o.id) ->> ''leverantor'' in (a.bygg_leverantor, ga.leverantor)) then',
+  'and false) then', 'molnet: ett ägarval som byts');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_starta(uuid,uuid)',
+  E'valmotivering = case when b is null then valmotivering\n',
+  E'valmotivering = case when true then valmotivering\n', 'molnet: modellkravet');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_starta(uuid,uuid)',
+  'vald_at = case when b is null then vald_at else now() end',
+  'vald_at = vald_at', 'molnet: modellkravet');
+rollback;
+begin;
 select pg_temp.mutera('zeus_moln_nasta_bygge()',
   'and hb.b is not null',
   'and true', 'molnet: modellkravet');
