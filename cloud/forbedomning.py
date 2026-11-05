@@ -121,8 +121,34 @@ def tolka(svar):
     return ut
 
 
+class UppdragetInteIgang(Exception):
+    """227: förbedömningen gav inget svar och uppdraget är inte längre igång (till exempel väntande efter att
+    databasen lämnat tillbaka det). Bygget får då inte fortsätta med orderns modellval."""
+
+
 def forbedom(order, ws, client, db):
-    """Kör förbedömningen. Returnerar databasens svar ({bygg, ...}) eller None (bygget fortsätter som förut)."""
+    """Kör förbedömningen. Returnerar databasens svar ({bygg, ...}) eller None (bygget fortsätter som förut).
+    227: utan svar läses uppdragets status; är uppdraget inte igång kastas UppdragetInteIgang."""
+    svar = _forbedom(order, ws, client, db)
+    if svar is None:
+        status = uppdragets_status(db, order.get('task_id'))
+        if status is not None and status != 'running':
+            raise UppdragetInteIgang(status)
+    return svar
+
+
+def uppdragets_status(db, task_id):
+    """Uppdragets status, eller None när den inte kan läsas (bygget fortsätter då som förut)."""
+    las = getattr(db, 'uppdrag_status', None)
+    if las is None or not task_id:
+        return None
+    try:
+        return las(task_id)
+    except Exception:  # noqa: BLE001  en läsning som misslyckas stoppar inte bygget
+        return None
+
+
+def _forbedom(order, ws, client, db):
     try:
         underlag = db.rpc('zeus_byggorder_forbedomning_underlag', {'p_task': order['task_id']})
         if not underlag:

@@ -81,6 +81,11 @@ class Databas:
             raise pb.ByggFel('ogiltig skärmdump')
         self._c.storage.from_('zeus-bevis').upload(sokvag, data, {'content-type': 'image/png', 'upsert': 'true'})
 
+    def uppdrag_status(self, task_id):
+        """227: uppdragets status (för förbedömningen när den inte gav något svar)."""
+        rows = self._c.table('agent_tasks').select('status').eq('id', task_id).execute().data
+        return rows[0]['status'] if rows else None
+
     def installning(self, nyckel):
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
         return rows[0]['varde'] if rows else None
@@ -384,7 +389,11 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     tidigare = None
     tak = {'sek': standardtak_sek(order, kontext), 'min': fbm.TIDSGRANS_MIN, 'steg': pb.MAX_VARV}
     if forbedom is not None:
-        fb = forbedom(order, ws)
+        try:
+            fb = forbedom(order, ws)
+        except fbm.UppdragetInteIgang as e:
+            # 227: uppdraget är inte längre igång (databasen har till exempel lämnat tillbaka det som väntande).
+            raise Vantar(f'uppdraget är {e} efter förbedömningen') from None
         if fb is not None:
             if not fb.get('bygg'):
                 if fb.get('vanta'):

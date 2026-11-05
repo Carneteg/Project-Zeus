@@ -324,6 +324,37 @@ class Forbedomningen(Flodet):
         self.assertIsNone(fbm.forbedom(order(), ws, Trasig(), db))
         self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': 'vet inte'}]]), db))
 
+    def test_utan_svar_lases_uppdragets_status(self):
+        # 227: förbedömningen ger inget svar. Är uppdraget inte längre igång avbryts bygget; annars fortsätter det.
+        class Db:
+            def __init__(self, status):
+                self.status = status
+
+            def rpc(self, name, args):
+                if name == 'zeus_byggorder_forbedomning_underlag':
+                    return {'kvar_sek': 100, 'risk': [], 'forsok': [], 'modeller': []}
+                raise RuntimeError('svaret kom aldrig fram')
+
+            def uppdrag_status(self, task_id):
+                return self.status
+        ws = pb.Arbetskatalog(self.work, ['index.html'])
+        (self.work / 'index.html').write_text('<h1>x</h1>')
+        with self.assertRaises(fbm.UppdragetInteIgang) as cm:
+            fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]]), Db('pending'))
+        self.assertEqual(str(cm.exception), 'pending')
+        self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]]), Db('running')))
+        self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': 'vet inte'}]]), Db(None)))
+        # run_order gör det till Vantar: inget byggs.
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+
+        def forbedom(o, w):
+            raise fbm.UppdragetInteIgang('pending')
+        with self.assertRaises(pp.Vantar):
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'rs', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None, forbedom=forbedom)
+        self.assertEqual(byggare.anrop, [])
+
     def test_forbedomningen_haller_sig_inom_klassens_tak(self):
         # 204: växeln svarar 400 när max_tokens är över klassens tak (zeus_klasser.max_tokens_tak för klassa).
         sql = (ROOT / 'supabase' / 'migrations' / '038_leverantorer_installningar.sql').read_text(encoding='utf-8')
