@@ -12,7 +12,7 @@
 --    Tillägget (märkt 224): en order i en godkänd plan får den väntade tiden som godkänd tid (godkand_min) utan
 --    en egen fråga, när tiden är högst bygge.tid_auto_max_min (ny, standard 30 min, 0 = av) och den väntade
 --    kostnaden ryms i orderns återstående budget. Händelsen byggorder_tid_auto loggas. Annars frågar Zeus precis
---    som i 207. Den godkända tiden är minst 10 min. En tid som ägaren själv har godkänt (210:s val eller ett ja på
+--    som i 207. Den godkända tiden är minst 10 min men aldrig mer än bygge.tid_auto_max_min. En tid som ägaren själv har godkänt (210:s val eller ett ja på
 --    207:s fråga) höjs aldrig automatiskt; är den för kort frågar Zeus som i 207. En väntande fråga om tiden för
 --    ordern blir inaktuell (zeus_agarbeslut_verkstall), så att ett sent ja inte ändrar den godkända tiden.
 -- 2. En vilande order håller inte sina sökvägar. zeus_byggorder_vilar(order): planerad order vars uppdrag ligger
@@ -370,7 +370,8 @@ begin
     v_est := zeus_forsok_tid_prognos(o.id, v_min);
     -- 224: tiden ingår i ägarens ja till planen. En order i en godkänd plan får den väntade tiden som godkänd tid
     -- utan en egen fråga, om tiden är högst bygge.tid_auto_max_min och kostnaden ryms i orderns återstående budget.
-    -- Annars frågar Zeus som i 207. Godkänd tid är minst 10 min. En tid som ägaren själv har godkänt (210:s val
+    -- Annars frågar Zeus som i 207. Godkänd tid är minst 10 min men aldrig mer än gränsen (v_est <= gränsen, så den
+    -- räcker alltid för prognosen; samma krav som 207 ställer på en godkänd tid). En tid som ägaren själv har godkänt (210:s val
     -- eller ett ja på 207:s fråga) höjs aldrig automatiskt: bara en tid som 224 själv har satt (händelsen
     -- byggorder_tid_auto med samma godkand_min) får höjas. Är ägarens tid för kort frågar Zeus som i 207.
     if (o.godkand_min is null
@@ -382,7 +383,7 @@ begin
        and k.prognos <= v_kvar  -- extra skydd: en prognos över budgeten har redan stoppats ovan (v_orsak)
        and exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = 'godkand') then
       perform set_config('zeus.byggorder_fn', '1', true);
-      update zeus_byggorder set godkand_min = greatest(v_est, 10), uppdaterad_at = now() where id = o.id returning * into o;
+      update zeus_byggorder set godkand_min = least(greatest(v_est, 10), v_auto_max), uppdaterad_at = now() where id = o.id returning * into o;
       perform set_config('zeus.byggorder_fn', '', true);
       insert into agent_events (task_id, event_type, data) values (p_task, 'byggorder_tid_auto',
         jsonb_build_object('order', o.id, 'plan', o.plan_id, 'minuter', v_est, 'godkand_min', o.godkand_min,
@@ -593,6 +594,7 @@ declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   r jsonb; v jsonb; ide uuid; p uuid; o1 uuid; o2 uuid; o3 uuid; tk1 uuid; tk2 uuid; x uuid; msg text; i int; fel text;
   m text[] := array[]::text[];
+  golv text;
   res text[] := array[]::text[];
   stopp text := 'Bygget stoppades: byggaren stoppade: ordern går inte att bygga: klart-när kräver filer utanför sökvägarna';
   bed jsonb := jsonb_build_object('typ', 'kod', 'svarighet', 'medel', 'min_niva', 2, 'tokens_in', 200000, 'tokens_out', 3000,
@@ -741,6 +743,14 @@ begin
     res := res || (case when (v ->> 'bygg')::boolean or (select godkand_min from zeus_byggorder where id = o2) is not null
                         then 'gränsen 0 godkände tiden' else 'ok' end);
     update zeus_installningar set varde = '30' where nyckel = 'bygge.tid_auto_max_min';
+    -- 1. golvet går aldrig över gränsen: gräns 5 min och prognos 3 min ger 5 min, ingen fråga
+    update zeus_installningar set varde = '5' where nyckel = 'bygge.tid_auto_max_min';
+    v := zeus_byggorder_forbedomning_spara(tk2, bed || jsonb_build_object('minuter', 3));
+    update zeus_installningar set varde = '30' where nyckel = 'bygge.tid_auto_max_min';
+    golv := (case when not coalesce((v ->> 'bygg')::boolean, false) then 'delen byggdes inte med gränsen 5: ' || v::text
+                        when (select godkand_min from zeus_byggorder where id = o2) is distinct from 5
+                        then 'godkänd tid är ' || coalesce((select godkand_min from zeus_byggorder where id = o2)::text, 'tom') || ', inte 5'
+                        else 'ok' end);
     -- 1. positivt: 8 min i en godkänd plan, kostnaden ryms: tiden godkänns (golvet 10 min), händelsen loggas, delen byggs
     x := (select t.agarbeslut_id from zeus_tidsbeslut t where t.order_id = o2 limit 1);
     v := zeus_byggorder_forbedomning_spara(tk2, bed);
@@ -903,6 +913,7 @@ begin
   test := 'molnet: en stor order startar inte bredvid en annan'; ok := m[4] = 'ok'; detalj := m[4]; return next;
   test := 'molnet: krockande sökvägar mot en order som byggs'; ok := m[5] = 'ok'; detalj := m[5]; return next;
   test := 'tid: 224:s egen tid höjs, ägarens godkända tid (207) höjs aldrig automatiskt'; ok := res[12] = 'ok'; detalj := res[12]; return next;
+  test := 'tid: golvet 10 min går aldrig över gränsen (gräns 5, prognos 3 ger 5)'; ok := golv = 'ok'; detalj := golv; return next;
   test := 'molnet: gränserna för samtidiga körningar per projekt och globalt, utan undantag'; ok := m[6] = 'ok'; detalj := m[6]; return next;
   test := 'molnet: inget omförsök när cellens budget är överbokad'; ok := m[7] = 'ok'; detalj := m[7]; return next;
   test := 'rättigheter: API-rollerna når inte zeus_byggorder_vilar eller listan över genererade filer';
