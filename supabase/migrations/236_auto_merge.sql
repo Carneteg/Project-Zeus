@@ -562,8 +562,11 @@ begin
   return null;
 end $$;
 revoke all on function zeus_automerge_larm_svar() from public, anon, authenticated, service_role;
--- TODO (P3-1, uppföljning efter 239 i drift): kräv också besvarad_via = 'svara' i triggerns villkor, så att bara
--- ett svar via zeus_agarbeslut_svara räknas som att en människa har tittat. Görs i en egen migration efter 239.
+-- TODO (P3-1, uppföljning efter 239 i drift): varje människo-ja eller -nej som auto-mergen litar på ska kräva
+-- besvarad_via = 'svara', alltså ett svar via zeus_agarbeslut_svara. I dag är det bara kvitteringen här (triggerns
+-- villkor); zeus_sjalv_mergad (211, kopierad ovan) litar på ett ja som zeus_automerge_besluta själv har satt. Görs
+-- i en egen migration efter 239. Obs: även besvarad_via går att förfalska med direkt SQL eller med falska claims
+-- (request.jwt.claims) tills spärren på session_user = 'authenticator' finns (pågår i #557).
 drop trigger if exists zeus_automerge_larm_svar on zeus_agarbeslut;
 create trigger zeus_automerge_larm_svar after update of status on zeus_agarbeslut
   for each row when (new.fragat_av = 'automerge' and new.status in ('ja', 'nej') and old.status = 'vantar'
