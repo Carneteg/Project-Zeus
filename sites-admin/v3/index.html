@@ -7905,7 +7905,6 @@ const CK_SCHEMAS={
  mbudget:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_modell_budget_status.row.v1.json","title":"Vy zeus_modell_budget_status: budget per modell (201)","description":"Per modell i kodklasserna eller med ett tak: pris i kr per miljon token, prognos för en liten och en stor byggdel, månadstak, förbrukat och kvar denna kalendermånad. security_invoker; bara ägaren läser taken.","type":"object","additionalProperties":false,"required":["provider","model","sek_per_mtok_in","sek_per_mtok_out","prognos_liten_sek","prognos_stor_sek","tak_sek_manad","forbrukat_manad_sek","kvar_manad_sek"],"properties":{"provider":{"type":"string","minLength":1},"model":{"type":"string","minLength":1},"sek_per_mtok_in":{"type":"number","minimum":0},"sek_per_mtok_out":{"type":"number","minimum":0},"prognos_liten_sek":{"type":["number","null"]},"prognos_stor_sek":{"type":["number","null"]},"tak_sek_manad":{"type":["number","null"]},"forbrukat_manad_sek":{"type":"number","minimum":0},"kvar_manad_sek":{"type":["number","null"]}}},
  milstolpar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_milstolpar_status.row.v1.json","title":"Vy zeus_milstolpar_status: milstolpar med mål och kill-kriterier (195)","description":"Bara ägaren (security_invoker och RLS). kill_utlost: initiativet är aktivt och milstolpen är markerad utlöst eller inte nådd sista datumet (Europe/Stockholm). kill_orsak säger vilket.","type":"object","additionalProperties":false,"required":["milstolpe_id","initiativ_id","initiativ","initiativ_status","project_id","titel","mal","kill_kriterium","status","kill_utlost"],"properties":{"milstolpe_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"initiativ_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"initiativ":{"type":"string"},"initiativ_status":{"enum":["aktivt","avslutat","stoppat"]},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"titel":{"type":"string"},"mal":{"type":"string"},"kill_kriterium":{"type":"string"},"kill_senast":{"type":["string","null"],"pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"till_steg":{"type":["integer","null"],"minimum":1,"maximum":5},"status":{"enum":["oppen","nadd","utlost","stoppad"]},"kill_utlost":{"type":"boolean"},"kill_orsak":{"type":["string","null"]},"bevis_kalla":{"type":["string","null"]},"bevis_text":{"type":["string","null"]},"markerad_at":{"type":["string","null"],"format":"date-time"},"skapad_at":{"type":"string","format":"date-time"}}},
  felko:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_felko.row.v2.json","title":"Vy zeus_felko: uppdrag som gett upp (0.7)","description":"Bara läsning, bara ägaren (RLS på agent_tasks). Ett uppdrag hamnar här när ett fel inte är tillfälligt, när en körning blev klar utan att lyckas, eller när ett tillfälligt fel kvarstod efter alla omförsök (exekverare.omforsok). Åtgärder via zeus_felko_atgard.","type":"object","required":["id","forsok","felko_orsak","created_at","felko_at"],"properties":{"id":{"type":"string"},"arbetsyta":{"type":["string","null"]},"kalla":{"type":["string","null"]},"schedule_id":{"type":["string","null"]},"mal":{"type":["string","null"],"description":"Uppdragets mål, högst 200 tecken."},"forsok":{"type":"integer","minimum":0},"felko_orsak":{"type":"string"},"senaste_fel":{"type":["string","null"],"description":"Senaste felmeddelandet, högst 300 tecken."},"cost_sek":{"type":["number","null"],"description":"Kostnad för alla försök tillsammans."},"created_at":{"type":"string"},"felko_at":{"type":"string"}}},
- blockerade:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_uppdrag_blockerade.row.v2.json","title":"Vy zeus_uppdrag_blockerade: väntande uppdrag som ingen aktiv worker kan ta (131)","description":"Bara läsning, bara ägaren (RLS på agent_tasks och agent_workers). Ett väntande uppdrag hamnar här när det kräver en förmåga (projekt, bygge eller ide_underlag) som ingen aktiv worker rapporterar. Orsaken står i klartext och visas under Kräver åtgärd.","type":"object","required":["id","kravd_formaga","orsak","created_at"],"properties":{"id":{"type":"string"},"arbetsyta":{"type":["string","null"]},"mal":{"type":["string","null"],"description":"Uppdragets mål, högst 200 tecken."},"kravd_formaga":{"type":"string","enum":["projekt","bygge","ide_underlag"]},"orsak":{"type":"string"},"created_at":{"type":"string"}}},
  kostnadspost:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_kostnadsposter.row.v1.json","title":"Vy zeus_kostnadsposter: kostnadsposter med projekt (192)","description":"Bara ägaren. Exakt de poster som zeus_manad_kostnad räknar (i_budget true) plus GitHub-minuter för molnkörningar (kalla github, i_budget false, räknas inte mot taket). project_id tas från posten, annars uppdraget, annars byggordern som uppdraget kör.","type":"object","additionalProperties":false,"required":["kalla","post_id","tid","belopp_sek","i_budget"],"properties":{"kalla":{"enum":["ai","modul","uppdrag","kop","pilot","github"]},"post_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"tid":{"type":"string","format":"date-time"},"belopp_sek":{"type":["number","string"]},"workspace_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"i_budget":{"type":"boolean"}}},
  lev:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_providers.row.v2.json","title":"Tabell zeus_providers: leverantörer (0.8)","description":"Ägaren ändrar aktiv, personuppgifter_ok, namn och anteckning. Nya leverantörer kommer bara via en migration.","type":"object","required":["id","namn","region","nyckelformat","personuppgifter_ok","aktiv"],"properties":{"id":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev"]},"namn":{"type":"string"},"api":{"type":"string"},"region":{"enum":["us","eu","global","cn","okand"]},"nyckelformat":{"enum":["api_nyckel","servicekonto_json"]},"personuppgifter_ok":{"type":"boolean"},"aktiv":{"type":"boolean"},"anteckning":{"type":["string","null"]},"updated_at":{"type":"string"}}},
  korning:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_trad_korningar.row.v1.json","title":"Vy zeus_trad_korningar: körningar och kostnad per meddelande (196)","description":"Bara ägaren (security_invoker och RLS). En rad per meddelande och körning. kalla uppdrag: ett uppdrag (agent_tasks) med status och kostnad ur växelns anrop för uppdraget, annars uppdragets cost_sek (null när ingen kostnad är känd än). kalla moln: en molnkörning för uppdraget (GitHub-minuter, i_budget false). kalla dialog: växelns anrop för ett svar (trace_id). via: planering, tillagg, byggorder eller svar.","type":"object","additionalProperties":false,"required":["meddelande_id","trad_id","project_id","kalla","via","korning_id","status","kostnad_sek","i_budget","anrop"],"properties":{"meddelande_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"trad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kalla":{"enum":["uppdrag","moln","dialog"]},"via":{"enum":["planering","tillagg","byggorder","svar"]},"korning_id":{"type":"string"},"task_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"type":["string","null"]},"kostnad_sek":{"type":["number","null"],"minimum":0},"i_budget":{"type":"boolean"},"modell":{"type":["string","null"]},"anrop":{"type":"integer","minimum":0},"startad_at":{"type":["string","null"],"format":"date-time"},"klar_at":{"type":["string","null"],"format":"date-time"}}},
@@ -7928,7 +7927,6 @@ const lasProjektStatus=()=>lasVy('zeus_projekt_status',CK_SCHEMAS.projekt,q=>q);
 const lasModellBudget=()=>lasVy('zeus_modell_budget_status',CK_SCHEMAS.mbudget,q=>q);
 const lasMilstolparStatus=()=>lasVy('zeus_milstolpar_status',CK_SCHEMAS.milstolpar,q=>q.limit(400));
 const lasFelko=()=>lasVy('zeus_felko',CK_SCHEMAS.felko,q=>q.order('felko_at',{ascending:false}).limit(50)).catch(()=>null);
-const lasBlockerade=()=>lasVy('zeus_uppdrag_blockerade',CK_SCHEMAS.blockerade,q=>q.order('created_at',{ascending:false}).limit(50)).catch(()=>null);
 // Kartan kan falla tillbaka på växelloggen. Uppdragslistan skiljer ett läsfel från en tom kö.
 const lasLeverantorer=()=>lasVy('zeus_providers',CK_SCHEMAS.lev,q=>q.order('id')).catch(()=>[]);
 const lasKorningar=()=>lasVy('zeus_trad_korningar',CK_SCHEMAS.korning,q=>q.order('startad_at',{ascending:false,nullsFirst:false}).limit(200)).catch(()=>null);
@@ -8260,6 +8258,17 @@ function ckMolnByggen(rader){
   +' · uppdrag '+esc(r.task_id)+' · försök '+esc(r.forsok)+' · '+esc(tid(r.startad_at||r.begard_at))
   +(r.github_run_id?'<a href="https://github.com/Carneteg/Project-Zeus/actions/runs/'+esc(r.github_run_id)+'"> · Visa körning</a>':'')+'</li>').join('')+'</ul>';
 }
+function ckProjektBlockerare(puls,projekt){
+ if(puls===null)return '<p>Projektens vänteläge kunde inte läsas.</p>';
+ const rader=[...puls.values()].filter(r=>['koar','vantar','star_still'].includes(r.lage));
+ if(!rader.length)return '<p>Inga projekt i kön eller med rapporterade blockerare.</p>';
+ return '<ul>'+rader.map(r=>{
+  const mal=r.lage==='vantar'?'#beslut':'#projekt/'+r.project_id+'/styrning';
+  const lank=r.lage==='vantar'?'Öppna Beslutskön':'Öppna Styrning';
+  return '<li><b>'+esc(projekt.get(r.project_id)||r.projekt)+'</b> · '+esc(PULS_LAGEN[r.lage][0])+' · '+esc(r.rubrik)
+   +(r.orsak?'<p>Orsak: '+esc(r.orsak)+'</p>':'')+'<p><a href="'+esc(mal)+'">'+lank+'</a></p></li>';
+ }).join('')+'</ul>';
+}
 function ckArbetsko(d){
  const projekt=new Map(d.projekt.map(p=>[p.project_id,p.namn]));
  const pagaende=ckPagaende(d.korningar);
@@ -8279,10 +8288,7 @@ function ckArbetsko(d){
   +'<h3>Pågående körningar</h3>'
   +(d.korningar===null?'<p>Körningsstatus kunde inte läsas.</p>':pagaende.length?'<ul>'+pagaende.map(k=>'<li>'+korning(k)+'</li>').join('')+'</ul>':'<p>Inga rapporterade pågående körningar.</p>')
   +(gamla.size?'<h3>Körningar att kontrollera</h3><p>Start för mer än sex timmar sedan. Slutstatus saknas.</p><ul>'+[...gamla.values()].map(k=>'<li>'+korning(k)+' · <a href="#projekt/'+esc(k.project_id)+'/styrning">Öppna Styrning</a></li>').join('')+'</ul>':'')
-  +'<h3>Väntar på köragent</h3>'
-  +(d.blockerade===null?'<p>Blockerade uppdrag kunde inte läsas.</p>':d.blockerade.length
-   ?'<ul>'+d.blockerade.map(b=>'<li><b>'+esc(b.mal||b.id)+'</b> · '+esc(b.arbetsyta||'Arbetsyta okänd')+'<p>Orsak: '+esc(b.orsak)+'</p><a href="#zeus">Kontrollera köragenter i Läge och drift</a></li>').join('')+'</ul>'
-   :'<p>Inga rapporterade uppdrag saknar köragent.</p>')
+  +'<h3>Projekt som väntar eller står still</h3>'+ckProjektBlockerare(d.puls,projekt)
   +'<h3>Fastnade uppdrag</h3><p class="dampad">Kör igen köar uppdraget på nytt. Tidigare kostnader ligger kvar.</p>'
   +'<p role="status" id="ckFelkoStatus">'+esc(ckFelkoStatus)+'</p>'
   +(d.felko===null?'<p>Felkön kunde inte läsas.</p>':d.felko.length?'<ul>'+d.felko.map(f=>{
@@ -8313,8 +8319,10 @@ async function ckFelkoAtgard(id,atgard){
  }catch{
   ckFelkoStatus='Svaret kunde inte läsas. Kontrollera kön före ett nytt försök.';
  }finally{
-  ckFelkoPagar.delete(id);
+  const fore=ckData;
   await vyCockpit();
+  ckFelkoPagar.delete(id);
+  if(ckData!==fore&&(!aktuellRutt||aktuellRutt.id==='cockpit'))ckApplicera(ckData);
  }
 }
 function ckBeslutStack(d){
@@ -8652,14 +8660,14 @@ function ckStangModal(){
 async function vyCockpit(){
  const aktuell=vyLasning('cockpit');if(!aktuell())return;
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,modellTak,puls,leverantorer,korningar,agentAktivitet,molnByggen,blockerade]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasGlobaltModelltak(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasMolnByggen(),lasBlockerade()]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,modellTak,puls,leverantorer,korningar,agentAktivitet,molnByggen]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasGlobaltModelltak(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasMolnByggen()]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   const [vaxelProjekt,agarRader]=await Promise.all([lasVaxelProjekt(vaxel),lasAgarbeslutRader(agarIds)]);
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
   if(!aktuell())return;
-  ckData={vaxel,mbudget,modellTak,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),puls,leverantorer,korningar,agentAktivitet,molnByggen,blockerade,verifieradAt:new Date().toISOString()};
+  ckData={vaxel,mbudget,modellTak,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),puls,leverantorer,korningar,agentAktivitet,molnByggen,verifieradAt:new Date().toISOString()};
   ckLevRader=new Map(leverantorer.map(r=>[r.id,r]));
   ckLive.pagar=new Set(ckAgentModell(ckData).lev.filter(l=>l.pagar.length&&!l.avstangd&&!l.stoppad).map(l=>'lev:'+l.p));
   const nya=ckDiff(ckData);

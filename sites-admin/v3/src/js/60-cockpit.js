@@ -24,7 +24,6 @@ const CK_SCHEMAS={
  mbudget:@contract("views/zeus_modell_budget_status.row.schema.json"),
  milstolpar:@contract("views/zeus_milstolpar_status.row.schema.json"),
  felko:@contract("views/zeus_felko.row.schema.json"),
- blockerade:@contract("views/zeus_uppdrag_blockerade.row.schema.json"),
  kostnadspost:@contract("views/zeus_kostnadsposter.row.schema.json"),
  lev:@contract("views/zeus_providers.row.schema.json"),
  korning:@contract("views/zeus_trad_korningar.row.schema.json"),
@@ -47,7 +46,6 @@ const lasProjektStatus=()=>lasVy('zeus_projekt_status',CK_SCHEMAS.projekt,q=>q);
 const lasModellBudget=()=>lasVy('zeus_modell_budget_status',CK_SCHEMAS.mbudget,q=>q);
 const lasMilstolparStatus=()=>lasVy('zeus_milstolpar_status',CK_SCHEMAS.milstolpar,q=>q.limit(400));
 const lasFelko=()=>lasVy('zeus_felko',CK_SCHEMAS.felko,q=>q.order('felko_at',{ascending:false}).limit(50)).catch(()=>null);
-const lasBlockerade=()=>lasVy('zeus_uppdrag_blockerade',CK_SCHEMAS.blockerade,q=>q.order('created_at',{ascending:false}).limit(50)).catch(()=>null);
 // Kartan kan falla tillbaka på växelloggen. Uppdragslistan skiljer ett läsfel från en tom kö.
 const lasLeverantorer=()=>lasVy('zeus_providers',CK_SCHEMAS.lev,q=>q.order('id')).catch(()=>[]);
 const lasKorningar=()=>lasVy('zeus_trad_korningar',CK_SCHEMAS.korning,q=>q.order('startad_at',{ascending:false,nullsFirst:false}).limit(200)).catch(()=>null);
@@ -379,6 +377,17 @@ function ckMolnByggen(rader){
   +' · uppdrag '+esc(r.task_id)+' · försök '+esc(r.forsok)+' · '+esc(tid(r.startad_at||r.begard_at))
   +(r.github_run_id?'<a href="https://github.com/Carneteg/Project-Zeus/actions/runs/'+esc(r.github_run_id)+'"> · Visa körning</a>':'')+'</li>').join('')+'</ul>';
 }
+function ckProjektBlockerare(puls,projekt){
+ if(puls===null)return '<p>Projektens vänteläge kunde inte läsas.</p>';
+ const rader=[...puls.values()].filter(r=>['koar','vantar','star_still'].includes(r.lage));
+ if(!rader.length)return '<p>Inga projekt i kön eller med rapporterade blockerare.</p>';
+ return '<ul>'+rader.map(r=>{
+  const mal=r.lage==='vantar'?'#beslut':'#projekt/'+r.project_id+'/styrning';
+  const lank=r.lage==='vantar'?'Öppna Beslutskön':'Öppna Styrning';
+  return '<li><b>'+esc(projekt.get(r.project_id)||r.projekt)+'</b> · '+esc(PULS_LAGEN[r.lage][0])+' · '+esc(r.rubrik)
+   +(r.orsak?'<p>Orsak: '+esc(r.orsak)+'</p>':'')+'<p><a href="'+esc(mal)+'">'+lank+'</a></p></li>';
+ }).join('')+'</ul>';
+}
 function ckArbetsko(d){
  const projekt=new Map(d.projekt.map(p=>[p.project_id,p.namn]));
  const pagaende=ckPagaende(d.korningar);
@@ -398,10 +407,7 @@ function ckArbetsko(d){
   +'<h3>Pågående körningar</h3>'
   +(d.korningar===null?'<p>Körningsstatus kunde inte läsas.</p>':pagaende.length?'<ul>'+pagaende.map(k=>'<li>'+korning(k)+'</li>').join('')+'</ul>':'<p>Inga rapporterade pågående körningar.</p>')
   +(gamla.size?'<h3>Körningar att kontrollera</h3><p>Start för mer än sex timmar sedan. Slutstatus saknas.</p><ul>'+[...gamla.values()].map(k=>'<li>'+korning(k)+' · <a href="#projekt/'+esc(k.project_id)+'/styrning">Öppna Styrning</a></li>').join('')+'</ul>':'')
-  +'<h3>Väntar på köragent</h3>'
-  +(d.blockerade===null?'<p>Blockerade uppdrag kunde inte läsas.</p>':d.blockerade.length
-   ?'<ul>'+d.blockerade.map(b=>'<li><b>'+esc(b.mal||b.id)+'</b> · '+esc(b.arbetsyta||'Arbetsyta okänd')+'<p>Orsak: '+esc(b.orsak)+'</p><a href="#zeus">Kontrollera köragenter i Läge och drift</a></li>').join('')+'</ul>'
-   :'<p>Inga rapporterade uppdrag saknar köragent.</p>')
+  +'<h3>Projekt som väntar eller står still</h3>'+ckProjektBlockerare(d.puls,projekt)
   +'<h3>Fastnade uppdrag</h3><p class="dampad">Kör igen köar uppdraget på nytt. Tidigare kostnader ligger kvar.</p>'
   +'<p role="status" id="ckFelkoStatus">'+esc(ckFelkoStatus)+'</p>'
   +(d.felko===null?'<p>Felkön kunde inte läsas.</p>':d.felko.length?'<ul>'+d.felko.map(f=>{
@@ -432,8 +438,10 @@ async function ckFelkoAtgard(id,atgard){
  }catch{
   ckFelkoStatus='Svaret kunde inte läsas. Kontrollera kön före ett nytt försök.';
  }finally{
-  ckFelkoPagar.delete(id);
+  const fore=ckData;
   await vyCockpit();
+  ckFelkoPagar.delete(id);
+  if(ckData!==fore&&(!aktuellRutt||aktuellRutt.id==='cockpit'))ckApplicera(ckData);
  }
 }
 function ckBeslutStack(d){
@@ -771,14 +779,14 @@ function ckStangModal(){
 async function vyCockpit(){
  const aktuell=vyLasning('cockpit');if(!aktuell())return;
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,modellTak,puls,leverantorer,korningar,agentAktivitet,molnByggen,blockerade]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasGlobaltModelltak(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasMolnByggen(),lasBlockerade()]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,modellTak,puls,leverantorer,korningar,agentAktivitet,molnByggen]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasGlobaltModelltak(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasMolnByggen()]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   const [vaxelProjekt,agarRader]=await Promise.all([lasVaxelProjekt(vaxel),lasAgarbeslutRader(agarIds)]);
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
   if(!aktuell())return;
-  ckData={vaxel,mbudget,modellTak,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),puls,leverantorer,korningar,agentAktivitet,molnByggen,blockerade,verifieradAt:new Date().toISOString()};
+  ckData={vaxel,mbudget,modellTak,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),puls,leverantorer,korningar,agentAktivitet,molnByggen,verifieradAt:new Date().toISOString()};
   ckLevRader=new Map(leverantorer.map(r=>[r.id,r]));
   ckLive.pagar=new Set(ckAgentModell(ckData).lev.filter(l=>l.pagar.length&&!l.avstangd&&!l.stoppad).map(l=>'lev:'+l.p));
   const nya=ckDiff(ckData);

@@ -329,7 +329,6 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
       { id: U(911), task_id: task, forsok: 0, status: 'begard', begard_at: min(5), startad_at: null, github_run_id: null },
       { id: U(912), task_id: U(913), forsok: 1, status: 'startad', begard_at: min(3), startad_at: min(2), github_run_id: 123456 },
     ];
-    g.zeus_uppdrag_blockerade = [{ id: U(914), mal: 'Bygg B', arbetsyta: 'zeus', kravd_formaga: 'bygge', orsak: 'Ingen köragent med förmågan', created_at: min(7) }];
     g.zeus_agent_aktivitet = [{ agent: 'kimi', oppna_pr: 1, senaste_aktivitet: min(20), senaste_pr: 521, senaste_titel: '<b>Granskning</b>', mergade_7d: 0 }];
     g.zeus_felko = [{ id: task, mal: 'Bygg A', arbetsyta: 'zeus', forsok: 2, felko_orsak: 'timeout', cost_sek: null, felko_at: min(30), created_at: min(31) }];
     let klart;
@@ -337,7 +336,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     await ps.ctx.vyCockpit();
     assert(ps.h().includes('Start begärd') && ps.h().includes('Start kvitterad') && ps.h().includes('/actions/runs/123456'));
     assert(ps.h().includes('Kimi · 1 öppna PR') && ps.h().includes('&lt;b&gt;Granskning&lt;/b&gt;'));
-    assert(ps.h().includes('Orsak: Ingen köragent med förmågan'));
+    assert(ps.h().includes('Orsak: Inget har hänt på 6 timmar'));
     assert(ps.h().includes('Orsak: timeout') && ps.h().includes('Kostnad okänd'));
     const kommando = ps.ctx.ckFelkoAtgard(task, 'kor_igen');
     await ps.ctx.ckFelkoAtgard(task, 'avfarda');
