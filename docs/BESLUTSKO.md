@@ -41,6 +41,11 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   billigaste prognosen i frågan avrundad uppåt till hela kronor. Funktionen nekar mer än `bygge.order_max_sek`
   (100 kr), mer än cellens återstående byggbudget, en order som inte är planerad och ett ja för en annan order,
   och verkställer ja:et i samma transaktion. Nekas höjningen skriver passet `misslyckad` med spärrens text.
+  Har ägaren redan svarat på en modellbudget-fråga för en order släpper 222 inte in en ny fråga för samma order
+  förrän budgeten har höjts (händelsen `modellbudget_fraga_undertryckt` loggas).
+- **Merge efter ja i chatten (Tobias 2026-11-05):** säger Tobias ja till en merge i chatten mergar Claude inte själv.
+  Claude ställer en `merge_pr`-fråga i kön för PR:en (med chattens ordalydelse i förklaringen) och verkställaren
+  mergar när Tobias klickar ja. Då blir det ett klick i stället för ett ja i chatten plus ett larm från merge-vakten.
 
 ## Arbetsläget
 
