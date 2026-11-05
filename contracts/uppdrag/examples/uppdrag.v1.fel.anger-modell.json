@@ -1,0 +1,82 @@
+{
+  "format": "zeus.uppdrag.v1",
+  "roll": "bygg",
+  "klass": "koda-liten",
+  "projekt": {
+    "id": "11111111-2222-4333-8444-555555555555",
+    "namn": "Exempelbutik",
+    "tes": "En liten butik för mallar.",
+    "mal": "Första betalande kund inom 30 dagar."
+  },
+  "plan": {
+    "id": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+    "version": 2,
+    "del_nr": 3,
+    "delar": [
+      {
+        "nr": 1,
+        "titel": "Skelett med CI och förhandsvisning",
+        "status": "godkand"
+      },
+      {
+        "nr": 2,
+        "titel": "Produktlista",
+        "status": "godkand",
+        "beror_pa": [
+          1
+        ]
+      },
+      {
+        "nr": 3,
+        "titel": "Kassa",
+        "status": "byggs",
+        "beror_pa": [
+          1
+        ]
+      },
+      {
+        "nr": 4,
+        "titel": "Kvittosida",
+        "status": "planerad",
+        "beror_pa": [
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  "uppgift": {
+    "titel": "Kassa",
+    "mal": "En kassasida som visar varukorgen och skickar vidare till betalning i testläge.",
+    "klart_nar": [
+      "Sidan /kassa visar varukorgens rader och summa",
+      "Knappen Betala leder till testbetalningen",
+      "CI är grön"
+    ],
+    "sokvagar": [
+      "products/exempelbutik/src/kassa/",
+      "products/exempelbutik/tests/kassa.test.ts"
+    ]
+  },
+  "beroenden": [
+    {
+      "del_nr": 1,
+      "titel": "Skelett med CI och förhandsvisning",
+      "utfall": "Next-app med en startsida, CI och förhandsvisning.",
+      "commit": "a1b2c3d"
+    }
+  ],
+  "kontext": {
+    "kalla": "inline",
+    "uppskattade_tokens": 6000
+  },
+  "utdata": {
+    "typ": "kod"
+  },
+  "grindar": {
+    "budget_sek": 5,
+    "max_tokens_ut": 8000,
+    "publicera": false
+  },
+  "modell": "kimi"
+}

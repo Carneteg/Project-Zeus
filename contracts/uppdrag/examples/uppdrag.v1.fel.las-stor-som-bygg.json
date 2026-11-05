@@ -1,0 +1,49 @@
+{
+  "format": "zeus.uppdrag.v1",
+  "roll": "bygg",
+  "klass": "las-stor",
+  "projekt": {
+    "id": "11111111-2222-4333-8444-555555555555",
+    "namn": "Exempelbutik"
+  },
+  "uppgift": {
+    "titel": "Karta över repot",
+    "mal": "Läs hela repot och beskriv moduler, ingångar, tester och var betalningen hanteras.",
+    "klart_nar": [
+      "Varje katalog under src/ har en rad",
+      "Svaret följer schemat"
+    ],
+    "sokvagar": [
+      "src/"
+    ]
+  },
+  "kontext": {
+    "kalla": "repo",
+    "uppskattade_tokens": 420000,
+    "referenser": [
+      {
+        "typ": "repo",
+        "repo": "Carneteg/exempelbutik",
+        "ref": "main"
+      }
+    ]
+  },
+  "utdata": {
+    "typ": "json",
+    "schema": {
+      "type": "object",
+      "required": [
+        "moduler"
+      ],
+      "properties": {
+        "moduler": {
+          "type": "array"
+        }
+      }
+    }
+  },
+  "grindar": {
+    "budget_sek": 20,
+    "publicera": false
+  }
+}
