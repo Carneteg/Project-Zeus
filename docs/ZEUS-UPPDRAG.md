@@ -5,6 +5,8 @@ Gäller från: 2026-10-16, Europe/Stockholm
 Status: v2.0 ersätter avsnitt A i v1.3 där de krockar. v1.3 och dess ändringslista (B1–B12) står kvar nedan som historik och gäller där v2.0 inte säger annat. SQL-villkoret gäller oförändrat. Från 2026-10-19 får mergade migrationer som inte är destruktiva installeras utan nytt ja (se "Driftsättning av mergade migrationer").
 Källa: Tobias förtydligande i Claude-chatten 2026-10-16.
 
+**Autonomi från 2026-11-05:** [zeus/AUTONOMI.md](zeus/AUTONOMI.md) gäller före allt i detta dokument där de krockar. Zeus beslutar själv om interna saker inom taken (klass A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (klass B), och nycklar, konton, destruktiv SQL, nödstopp och höjning av totaltaket kräver alltid en människa (klass C). Där texten nedan kräver Tobias klick för ett A-beslut gäller AUTONOMI.md.
+
 ## v2.1 — Sanningskällor, kostnadsosäkerhet och arbetsmandat
 
 Beslutad av: Tobias Carneteg  
@@ -41,7 +43,7 @@ Okänd kostnad är aldrig noll. Ett omförsök eller modellbyte får aldrig ske 
 
 Följande får genomföras utan en ny fråga: läsning, felsökning, tester utan externa sidoeffekter, arbete på separat branch, draft-PR, dokumentation och reversibla kodändringar inom ett redan beställt uppdrag. Mergade icke-destruktiva migrationer följer det särskilda driftsättningsvillkoret nedan.
 
-Följande förblir hårda ägargrindar: merge till `main`, destruktiva produktionsändringar, ny eller höjd budget, nya konton/avtal/hemligheter, extern kommunikation utanför befintligt mandat samt aktivering som skapar en ny löpande kostnad.
+Följande förblir hårda ägargrindar: destruktiva produktionsändringar, höjning av totaltaket, nya konton och hemligheter (klass C), samt första avtal och första externa kommunikation per projekt och kategori (klass B). Merge till `main` av icke-destruktiva ändringar och budget inom cellens och planens ram är klass A enligt [zeus/AUTONOMI.md](zeus/AUTONOMI.md) (ändrat 2026-11-05).
 
 ### Kommandobryggans statuskontrakt
 
@@ -57,18 +59,18 @@ Zeus hämtar och tar emot idéer som Tobias godkänner. När en idé är godkän
 ### Flödet
 1. **Idéer:** Zeus bevakar själv varje vecka (schemat Idébevakning, måndag) och lägger 3–5 idékort. Tobias kan också lägga en idé själv. Dessutom går Zeus varje dag igenom GitHubs mest populära och snabbast växande projekt och lägger upp till 3 med hög affärspotential (schemat GitHub-bevakning, 075). Licensen står i kortet och vägs av skills och The board. Ett idékort har problem, målgrupp, belagd efterfrågan med källor, konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor.
 2. **Analys, alltid:** varje idé analyseras av rådets skills (alla aktiva skills), sedan Domaren och sist The board. Det gäller alla idéer, även Tobias egna. The board körs som ett eget steg i Zeus med The boards instruktioner (skill the-board). Rekommendationerna är aldrig ett godkännande.
-3. **Tobias beslutar:** godkänn, avslå eller mer research. Ett godkännande gäller The boards senaste utlåtande och anger budget per post (bygge, verktyg, annonser, utskick) och mandat. Mer pengar eller nya handlingar kräver ett nytt godkännande.
+3. **Tobias beslutar:** godkänn, avslå eller mer research. Ett godkännande gäller The boards senaste utlåtande och anger budget per post (bygge, verktyg, annonser, utskick) och mandat. Mer pengar eller nya handlingar kräver ett nytt godkännande. Ändrat 2026-11-05: Zeus beslutar om interna idéer och projektstarter själv inom totaltaket (klass A), och Tobias ja krävs första gången projektet involverar andra människor (klass B, [zeus/AUTONOMI.md](zeus/AUTONOMI.md)).
 4. **Efter godkännandet** får Zeus utan att fråga igen, inom mandatet och budgeten:
    - bygga produkten och publicera sajt och produkt;
    - marknadsföra organiskt (sidor för sökmotorer, inlägg och nyhetsbrev till folk som själva har anmält sig);
    - köpa annonser inom annonsbudgeten;
    - sälja och ta betalt, och svara kunder;
    - kalla utskick till företag inom utskicksbudgeten (efter Tobias granskning av första omgången).
-5. **Uppföljning:** varje projekt får en veckorapport mot budget och stoppvillkor. Zeus föreslår att stoppa ett projekt som inte når sitt mål. Tobias bekräftar.
+5. **Uppföljning:** varje projekt får en veckorapport mot budget och stoppvillkor. Zeus stoppar själv ett internt projekt som inte når sitt mål och loggar beslutet (klass A, ändrat 2026-11-05).
 
 ### Driftsättning av mergade migrationer (Tobias 2026-10-19)
 Claude och ChatGPT/Codex får installera en migration i produktion utan att fråga Tobias igen när alla villkor nedan är uppfyllda:
-1. **Mergad:** Tobias har mergat migrationen till main. Merge är hans klick. Den som installerar använder exakt filen från merge-commiten och jämför den med den granskade versionen.
+1. **Mergad:** migrationen är mergad till main, av Tobias eller av Zeus enligt klass A i [zeus/AUTONOMI.md](zeus/AUTONOMI.md) (ändrat 2026-11-05). Den som installerar använder exakt filen från merge-commiten och jämför den med den granskade versionen.
 2. **Grön CI:** alla kontroller är gröna på den commit som mergades.
 3. **Inte destruktiv:** migrationen tar inte bort eller skriver över befintlig data. DROP, DELETE eller TRUNCATE mot riktiga rader, UPDATE av befintliga rader, ALTER … DROP och omdöpning av kolumner eller tabeller räknas som destruktivt. Sådana migrationer följer SQL-villkoret: visad SQL, torrkörning och Tobias uttryckliga ja. Följande räknas inte som destruktivt:
    - ord som DELETE inuti funktionskroppar eller triggerspärrar, som inte körs vid installationen;
@@ -86,10 +88,10 @@ Claude och ChatGPT/Codex får installera en migration i produktion utan att frå
 - den lagrade SQL-texten skiljer sig från filen;
 - migrationen kräver något utanför villkoren, till exempel budget, mandat, molnaktivering, nya konton eller hemligheter.
 
-Ändringar av budget, mandat och molnaktivering, och merge till main, gör Tobias som förut. SQL-villkoret gäller oförändrat för allt som tar bort eller skriver över data.
+Ändringar av mandat, totaltaket och molnaktivering gör Tobias som förut. Merge till main och budget inom cellens och planens ram följer klasserna i [zeus/AUTONOMI.md](zeus/AUTONOMI.md). SQL-villkoret gäller oförändrat för allt som tar bort eller skriver över data.
 
 ### Gränser som ligger kvar
-- Bara Tobias godkänner idéer och sätter eller höjer en budget, med ett klick i Kommandobryggan. Ingen agent tilldelar pengar.
+- Bara Tobias höjer totaltaket (klass C). Inom totaltaket fördelar Zeus budget och startar interna projekt själv (klass A, [zeus/AUTONOMI.md](zeus/AUTONOMI.md), ändrat 2026-11-05).
 - Konton, avtal och domäner skapar Tobias själv, en gång per tjänst. Zeus får nycklarna via nyckelsidan.
 - Zeus utger sig aldrig för att vara en annan person eller ett annat företag och skriver inga påhittade omdömen.
 - **Kalla utskick (Tobias beslut 2026-10-16, migration 077):** Zeus får skicka uppsökande mejl när projektets mandat innehåller `utskick` och har en utskicksbudget. Reglerna ligger som spärrar i databasen:
@@ -100,13 +102,13 @@ Claude och ChatGPT/Codex får installera en migration i produktion utan att frå
   - utskick går från en separat utskicksdomän, aldrig från Tobias huvuddomän, och via en leverantör vars villkor tillåter B2B-utskick;
   - laglig grund är berättigat intresse (B2B); mottagare som inte svarar avidentifieras efter 6 månader, och den rensningen godkänns av Tobias enligt SQL-villkoret.
 - Intäkter tillhör Tobias. Zeus flyttar aldrig pengar från kontot. Utbetalningar och återbetalningar över en gräns går via Tobias.
-- Ändringar i Zeus egen kod och regler kräver Tobias klick. Produktens egen kod publicerar Zeus inom mandatet.
+- Ändringar i Zeus egen kod mergar Zeus enligt villkoren för klass A i [zeus/AUTONOMI.md](zeus/AUTONOMI.md). Ändringar i Zeus regler och i AUTONOMI.md kräver Tobias klick. Produktens egen kod publicerar Zeus inom mandatet; första offentliga publiceringen är klass B.
 - Zeus egen drift (bevakning, analyser, modeller) har taket 500 kr per månad. Projektbudgetarna sätts utöver det av Tobias, per idé.
 - **Tobias 2026-10-29 (migration 177):** det samlade månadstaket är 2 500 kr, varav arbetsytan zeus 1 500 kr och arbetsytan projekt 1 000 kr. Där texten nedan anger 500 kr i månaden gäller 2 500 kr.
 - Nödstopp, budgettak som databastriggers, SQL-villkoret och hemligheter i Vault gäller som förut.
 
 ### Vad som ändras i v1.3
-- A1 (Zeus bygger bara det Tobias beställer) och A4 (inga egna starter) ersätts av flödet ovan. Zeus startar fortfarande inget projekt själv; allt går via analysen och Tobias godkännande.
+- A1 (Zeus bygger bara det Tobias beställer) och A4 (inga egna starter) ersätts av flödet ovan. Från 2026-11-05 startar Zeus interna projekt själv efter analysen (klass A, [zeus/AUTONOMI.md](zeus/AUTONOMI.md)).
 - B2: bevakningen är påslagen igen som veckobevakning av idéer. Självständig sökning efter nya skills är fortfarande pausad.
 - A5 och B9: budgeten per projekt är inte längre begränsad till Zeus 500 kr. Den sätts av Tobias vid godkännandet.
 
@@ -144,7 +146,7 @@ Databasändringar som tar bort eller skriver över data (DROP, DELETE, TRUNCATE,
 1. Uppdrag: Zeus är ett leveranssystem. Zeus bygger de lösningar Tobias beställer – sömlöst, automatiskt och med AI – från beställning till färdig leverans.
 2. Modellval: Tobias kopplar in olika AI-modeller via API-nycklar. För varje uppgift väljer Zeus det mest prisvärda alternativet som ändå löser uppgiften effektivt. Kostnad, kvalitet och tid vägs ihop. Modellväxeln blir därmed en kärnfunktion och ska prioriteras.
 3. Förslagsgranskning: Innan något byggs utvärderar Zeus Tobias förslag med sina skills (rådet): genomförbarhet, kostnad, intäktspotential och risker, med en rekommendation – kör, justera eller stoppa. Inget byggs innan Tobias har godkänt utvärderingen.
-4. Idéer som förslag, inga egna starter (ändrad i v1.3, avsnitt F): Zeus får föreslå idéer och utreda dem själv, inom Zeus budget. Zeus får aldrig själv starta ett projekt eller ett bygge, och självständig sökning efter nya skills är fortfarande pausad. Allt som ska byggas går via rådets utvärdering och Tobias godkännande. Fokus är att leverera till Tobias.
+4. Idéer som förslag, inga egna starter (ändrad i v1.3, avsnitt F; ersatt 2026-11-05 av [zeus/AUTONOMI.md](zeus/AUTONOMI.md), där Zeus startar och stoppar interna projekt själv): Zeus får föreslå idéer och utreda dem själv, inom Zeus budget. Zeus får aldrig själv starta ett projekt eller ett bygge, och självständig sökning efter nya skills är fortfarande pausad. Allt som ska byggas går via rådets utvärdering och Tobias godkännande. Fokus är att leverera till Tobias.
 5. Mål och budget: Systemet ska sömlöst generera intäkter till Tobias. Vissa uppdrag får en egen budget som Tobias sätter; Zeus håller sig inom den och redovisar förbrukning mot resultat. Befintliga godkännanderegler gäller fortsatt: pengar utöver budget, avtal, konton, publicering och externa meddelanden går via Tobias.
 
 ### Tillämpning för Claude och ChatGPT
@@ -180,7 +182,7 @@ Underlaget är senaste main d7b2cce samt läskontrollen av Zeus drift kl. 16:05 
 
 | ID | Område | Nuvarande läge | Föreslagen åtgärd efter godkännande | Klart när |
 |---|---|---|---|---|
-| B1 | Styrelsecykel och självstart | Måndag 09:00 är aktivt schema. Board OS kan skapa projekt och dela ut egen research. | Pausa den gamla styrelsecykeln och stoppa självstart/egen uppdragsgenerering även i dispatcher och verktygsmandat. Behåll historiken. | Inga projekt eller uppdrag startar utan koppling till Tobias beställning och tillämpligt godkännande. |
+| B1 | Styrelsecykel och självstart | Måndag 09:00 är aktivt schema. Board OS kan skapa projekt och dela ut egen research. | Pausa den gamla styrelsecykeln och stoppa självstart/egen uppdragsgenerering även i dispatcher och verktygsmandat. Behåll historiken. | Inga projekt eller uppdrag startar utan koppling till Tobias beställning och tillämpligt godkännande. Ersatt 2026-11-05: interna starter är klass A i [zeus/AUTONOMI.md](zeus/AUTONOMI.md). |
 | B2 | Bevakning och egna skills | Gamla Market Scout-, morgonbrief-, retro-, marknadssyntes- och knowledge-lint-scheman finns men var avstängda vid kontrollen. | Behåll dem avstängda; ta bort självständig skill-sökning. v1.3: idéförslag och egen utredning av idéer är tillåtna inom Zeus budget, men leder aldrig själva till projekt- eller byggstart. | Inget schema eller agentverktyg återaktiverar egen bevakning eller skill-jakt. |
 | B3 | Elprisuppdraget i felkön | Affiliate-/prisresearch misslyckades med Playwright Sync/async-felet. En rad i felkön. | Kör inte om uppdraget. v1.3, Tobias beslut: det blir ett idéförslag som rådet kan utvärdera när Tobias startar det. | Inget gammalt autonomt researchuppdrag körs om av misstag. |
 | B4 | Befintliga projekt och publiceringsflöden | Elprisjämförelse och Beslutsaccelerator är aktiva i validering. Elpris har ett tidigare begränsat publiceringsmandat. | Inventera ursprung och mandat. Parkera egna initiativ tills Tobias beställer dem. Bevara material; radera inte. Stäm av elprisets automatiska publicering mot uttryckligen godkänt mandat. v1.3, Tobias beslut: den dagliga elprispubliceringen behålls som tidigare godkänd och utvidgas inte. | Varje fortsatt projekt/flöde har spårbar beställning och tydligt mandat; inga gamla mandat utvidgas. |

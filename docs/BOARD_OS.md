@@ -1,5 +1,7 @@
 # Board OS — styrelsen driver portföljen
 
+> **Underordnat [`docs/zeus/AUTONOMI.md`](zeus/AUTONOMI.md) från 2026-11-05.** Zeus beslutar själv om interna saker inom taken, även att starta och stoppa interna projekt (klass A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (klass B), och nycklar, konton, destruktiv SQL, nödstopp och höjning av totaltaket (2 500 kr/mån) kräver alltid en människa (klass C). Det gäller före stycket nedan och resten av stadgan där de krockar.
+>
 > **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
 
 *Ägarens kursändring 2026-09-16. Detta dokument är stadgan. Där den
@@ -37,7 +39,7 @@ live, meddelanden till människor i hans namn, och allt som inte går att
 ångra. Läggs i beslutskön med rekommendation, motivering, konsekvens av
 tystnad och deadline.
 
-**Obesvarat är aldrig godkänt.** Databasen vägrar dessutom styrelsen
+**Obesvarat är aldrig godkänt** (gäller frågor i klass B och C). Databasen vägrar dessutom styrelsen
 (service_role) att sätta en begäran till godkänd eller avslagen — bara
 en inloggad ägare kan det.
 

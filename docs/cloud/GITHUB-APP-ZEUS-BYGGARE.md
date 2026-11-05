@@ -49,7 +49,7 @@ Skriv organisationens namn i chatten, till exempel "organisationen heter zeus-pr
 
 ## Självbygget: appen i Zeus eget repo (migration 211)
 
-Självbygget låter Zeus bygga små ändringar i sin egen kod som en PR i `Carneteg/Project-Zeus`. Zeus mergar aldrig själv: du mergar alltid genom att svara ja på frågan i beslutskön, och bara när CI är grön. Designen står i `docs/plan/SJALVBYGGE.md`.
+Självbygget låter Zeus bygga små ändringar i sin egen kod som en PR i `Carneteg/Project-Zeus`. I dag mergar Zeus aldrig själv: du mergar genom att svara ja på frågan i beslutskön, och bara när CI är grön. Enligt [AUTONOMI.md](../zeus/AUTONOMI.md) (2026-11-05) är merge av egen kod klass A; verkställaren som mergar själv byggs i fas 2, och fram till dess får Claude verkställa frågan utan ditt klick. Designen står i `docs/plan/SJALVBYGGE.md`.
 
 ### Varför projektvägen fortfarande nekar Carneteg
 Projektvägen (`cloud/projektpr.py`, `installation_token` och databasens `zeus_projekt_repo_giltigt`) är oförändrad och nekar fortfarande `Carneteg` och `Project-Zeus`. Ett kundprojekt ska aldrig kunna hamna i Zeus repo, oavsett vad en order eller en inställning säger. Självbygget är en egen väg med egna spärrar:

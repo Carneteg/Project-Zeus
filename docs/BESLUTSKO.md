@@ -3,6 +3,10 @@
 Tobias 2026-10-30: "här vill jag kunna ta beslut i zeus". Frågor till ägaren ställs i Zeus, inte bara i chatten
 eller som en länk till GitHub.
 
+Från 2026-11-05 får kön bara frågor i klass B och C ([zeus/AUTONOMI.md](zeus/AUTONOMI.md)). Ett beslut i klass A, till
+exempel merge eller drift av en icke-destruktiv ändring, loggas i stället och kan ångras. Tills 232 är i drift får
+Claude verkställa en sådan fråga utan Tobias svar och stänger den med motiveringen "Zeus beslutade".
+
 ## Ställa en fråga (Claude, agenter)
 
 ```sql

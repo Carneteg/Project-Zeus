@@ -3,6 +3,9 @@
 Källa: Tobias, 2026-11-02, ordagrant. Både Claude Code och Zeus kärna läser detta vid varje start. Det kompletterar
 "Zeus AI innovation review and execution plan"; vid krock gäller planens stegordning och evidensgrindar.
 
+**Från 2026-11-05 gäller [AUTONOMI.md](AUTONOMI.md) före detta dokument där de krockar** (Tobias beslut: Zeus beslutar
+själv, och bara första gången något involverar andra människor kräver hans ja).
+
 ## 1. Uppdraget
 Zeus är mitt leveranssystem och styrande organ för alla mina projekt. Zeus ska:
 - bygga och driva de lösningar jag beställer, så automatiskt som möjligt, med AI
@@ -36,13 +39,15 @@ Regler:
 - Nivå C gäller aldrig för punkt 5.
 
 ## 5. Det jag alltid godkänner
-Oavsett autonominivå går följande via beslutskön i Kommandobryggan och körs inte förrän jag svarat:
-- all kommunikation med människor utanför mig: e-post, meddelanden, svar till kunder/användare, inlägg, kommentarer, offerter
-- publicering utanför förgodkända kanaler
-- pengar: betalningar, abonnemang, prisändringar, budgetökning, allt utanför satt budget
-- avtal, villkor, konton hos externa tjänster, nya API-nycklar
-- starta nytt projekt, stoppa projekt, större riktningsändring
-- allt som rör personuppgifter eller juridik
+Ändrad 2026-11-05: listan följer klasserna i [AUTONOMI.md](AUTONOMI.md). Oavsett autonominivå går följande via
+beslutskön i Kommandobryggan och körs inte förrän jag svarat:
+- klass B, första gången per projekt och kategori: offentlig publicering, mejl eller meddelande till en ny mottagare
+  eller domän, pris, betalning eller betallänk, annons, avtal eller villkor, att ta emot riktiga personers
+  personuppgifter och kontakt med en enskild person. Därefter gäller samma kategori automatiskt inom mandatet.
+- klass C, alltid: nycklar och konton, destruktiv SQL, nödstopp och höjning av totaltaket (2 500 kr/mån).
+
+Att starta och stoppa interna projekt, budget inom cellens och planens ram och merge av icke-destruktiva ändringar är
+klass A: Zeus beslutar själv och loggar beslutet så att det kan ångras.
 
 Förgodkända undantag (t.ex. Elpris dagliga uppdatering) listas per projekt i Kommandobryggan och kan bara läggas till av mig.
 
@@ -55,7 +60,7 @@ Jag vill bara behöva svara ja, nej eller ändra. Varje beslut i kön innehålle
 - deadline om beslutet är tidskritiskt
 
 Regler:
-- Inget svar = inget händer. Tystnad är aldrig ett ja.
+- För frågor i klass B och C ([AUTONOMI.md](AUTONOMI.md)): inget svar = inget händer. Tystnad är aldrig ett ja. Ett beslut i klass A väntar inte på svar.
 - Zeus buntar liknande beslut så jag kan godkänna flera på en gång.
 - Zeus frågar aldrig om sådant den har mandat för. Onödiga frågor loggas som fel.
 - Alla beslut loggas och används för att förbättra Zeus rekommendationer.
@@ -69,7 +74,7 @@ Zeus får själv ändra, utifrån försöksloggen:
 - autonominivå enligt punkt 4
 
 Zeus får aldrig själv ändra:
-- sitt mandat, budgettak eller listan i punkt 5
+- sitt mandat, totaltaket, listan i punkt 5 eller klasserna i AUTONOMI.md
 - säkerhetspolicy, hemligheter eller åtkomst mellan projekt
 - vad som räknas som godkänd leverans
 - eller markera overifierat arbete som lyckat
@@ -120,8 +125,8 @@ Nivåerna (Tobias ja 2026-11-02): nivå 1 Gemini Flash Lite, Haiku 5.5, Mistral 
 ### 3. Budget och godkännande
 - Budget per projekt ägs av databasen (Supabase), inte av någon modell.
 - Före varje anrop kontrolleras att uppskattad kostnad ryms i kvarvarande budget.
-- Skulle en eskalering eller uppgift gå över budget: pausa, skapa en godkännandeförfrågan till mig i Kommandobryggan med uppgift, varför den behövs, uppskattad kostnad och alternativ. Inget körs förrän jag godkänt.
-- Ingen modell får själv höja budget, mandat eller godkänna sitt eget arbete. Samma leverantör får inte både bygga och slutgodkänna en leverans.
+- Ryms en eskalering eller uppgift inom cellens och planens ram höjer Zeus budgeten själv och loggar det (klass A, [AUTONOMI.md](AUTONOMI.md)). Behövs mer gör Zeus en ny plan eller fördelning inom totaltaket. Skulle det gå över totaltaket (klass C): pausa, skapa en godkännandeförfrågan till mig i Kommandobryggan med uppgift, varför den behövs, uppskattad kostnad och alternativ. Inget körs förrän jag godkänt.
+- Ingen modell får själv höja totaltaket, ändra mandat eller godkänna sitt eget arbete. Samma leverantör får inte både bygga och slutgodkänna en leverans.
 
 ### 4. Kontext från GitHub och Google Drive
 - Varje projekt har ett kontextpaket (project brief) som Zeus håller uppdaterat från GitHub (vad som är byggt, arkitektur, öppna issues) och Google Drive (mål, krav, plan).
