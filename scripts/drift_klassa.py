@@ -50,7 +50,9 @@ Granskningens andra omgång (542c6ba): revoke räknas per signatur och bara efte
 är BK-C. Ägarkontrollen ska stå som eget konjunkt och aldrig i ett or. set <inställning> i ett funktionshuvud
 är BK-C för befintliga inställningar. update av zeus_installningar kräver where nyckel = '<literal>'. delete i
 funktionskroppar och update i triggerfunktioner är BK-C. En revoke i historiken gör ett objekt skyddat. Vyer
-kräver security_invoker = true. search_path ska vara tom eller sluta med pg_temp.
+kräver security_invoker = true. search_path ska vara tom eller sluta med pg_temp; en ersatt funktion får behålla
+samma public-search_path som historiken har för signaturen. request.jwt.claims är tillåtet bara i den återrullade
+delen av ett självtest som är stängt för alla API-roller, saknar grant och inte anropas av migrationen.
 
 Ett självtests återrullade del är ett block som slutar med `raise exception 'zeus_selftest_rollback'` direkt
 före blockets exception-avsnitt. Delen får inte innehålla exit, continue, return, commit, rollback, etiketter
@@ -486,6 +488,7 @@ def _historik():
             if info:
                 _HISTORIK.append((nr, "funktion", info["namn"], {
                     "definer": info["definer"], "text": info["kropp_text"], "signatur": info["signatur"],
+                    "sp": _search_path(info["huvud"]),
                     "las": any(t.ar("stable", "immutable") for t in info["huvud"])}))
                 continue
             if ord_[:1] == ["revoke"] and "on" in ord_ and "from" in ord_:
@@ -751,6 +754,10 @@ def _kod(res, toks, var, niva, ctx, djup=0, former=True):
             args, _ = _argument(toks, i + 1)
             nyckel = args[0][0].val if args and len(args[0]) == 1 and args[0][0].kind == "str" else None
             lokal = len(args) == 3 and len(args[2]) == 1 and args[2][0].ar("true")
+            if nyckel == "request.jwt.claims" and niva == Niva.REGION and lokal and ctx.fn \
+                    and ctx.fn.startswith("zeus_selftest_"):
+                ctx.claims_sjalvtester.add(ctx.fn)   # villkoren prövas i slutkontrollen
+                continue
             if nyckel in ALLTID_FORBJUDNA_GUC:
                 res.stopp("farligt: %s använder set_config(%s)" % (var, nyckel))
                 continue
@@ -933,6 +940,8 @@ def _ar_triggerfunktion(var):
 def _anropskontroll(res, toks, var, niva, ctx, djup):
     for _, a in _anrop(toks):
         k = kort_namn(a)
+        if k.startswith("zeus_selftest_") and niva == Niva.INSTALL:
+            ctx.toppanrop.add(k)
         if a in LASFUNKTIONER or k.startswith("zeus_selftest_") or a == "set_config":
             continue
         egen = ctx.egna.get(k) if a.replace("public.", "") == k else None
@@ -1094,6 +1103,9 @@ class _Fil:
         self.fn = None             # funktionen vars kropp prövas just nu
         self.invoker_vyer = set()
         self.index = 0
+        self.claims_sjalvtester = set()
+        self.alla_grants = {}       # objekt -> alla roller med grant i filen
+        self.toppanrop = set()      # självtester som filen själv anropar vid installationen
         self.policy_drop = []      # (namn, tabell) för drop policy
         self.policy_create = []    # (namn, tabell, index)
 
@@ -1141,7 +1153,9 @@ def _funktion(res, s, ctx):
             res.stopp("security definer: %s saknar set search_path" % var)
         elif sp[:1] == ["from"] or any(v.startswith("$") for v in sp):
             res.stopp("security definer: %s har en search_path som inte är fast" % var)
-        elif sp and sp[-1] != "pg_temp":
+        elif sp and sp[-1] != "pg_temp" and not _samma_sp_som_fore(k, info["signatur"], sp, ctx.nummer):
+            # Koordinatorn 2026-11-05: en ersatt funktion får behålla search_path = public (eller public, pg_temp
+            # eller tom) från historiken. Nya funktioner och de som byter search_path ska ha pg_temp sist.
             res.stopp("security definer: %s har en search_path där pg_temp inte står sist (tom eller ..., pg_temp)"
                       % var)
     _kod(res, info["huvud"], var + " (huvudet)", Niva.RUNTIME, ctx, former=False)
@@ -1159,6 +1173,14 @@ def _funktion(res, s, ctx):
         res.stopp("%s: självtestet returnerar inte en tabell med ok boolean" % var)
     elif k not in res.sjalvtester and not info["argument"]:
         res.sjalvtester.append(k)
+    ctx.fn = k
+    try:
+        _sjalvtest_kropp(res, kropp, var, ctx)
+    finally:
+        ctx.fn = None
+
+
+def _sjalvtest_kropp(res, kropp, var, ctx):
     regioner, fel = _sjalvtest_regioner(kropp)
     if regioner is None:
         if any(t.kind == "str" and t.val == "zeus_selftest_rollback" for t in kropp):
@@ -1556,6 +1578,17 @@ def _intern_och_aterstalld(ctx, fn, nyckel):
     return len(varden) >= 2 and varden[-1] == "" and varden[0] not in (None, "")
 
 
+def _samma_sp_som_fore(namn, signatur, sp, nummer):
+    """Sant om den senaste tidigare definitionen med samma signatur hade exakt samma search_path, och den är
+    public, public, pg_temp eller tom."""
+    defs = [(nr, d.get("sp")) for nr, t, n, d in _fore(nummer)
+            if t == "funktion" and n == kort_namn(namn) and d.get("signatur") == signatur]
+    if not defs:
+        return False
+    fore = max(defs, key=lambda x: x[0])[1]
+    return fore == sp and sp in (["public"], ["public", "pg_temp"], [])
+
+
 def _search_path(huvud):
     """Värdena i set search_path (= eller to) i funktionshuvudet, eller None om det saknas."""
     for i in range(len(huvud) - 2):
@@ -1607,6 +1640,18 @@ def _slutkontroll(res, ctx):
         if oppen and not _agarkontroll_forst(info["kropp"], info["sprak"]):
             res.stopp("skyddat objekt: den ersatta funktionen %s kan anropas av %s och börjar inte med en "
                       "ägarkontroll" % (n, ", ".join(sorted(oppen))))
+    # 2 (koordinatorn 2026-11-05): request.jwt.claims i ett självtest kräver att självtestet är stängt för alla
+    # API-roller inklusive service_role, saknar grant och inte anropas av migrationen själv.
+    for n in ctx.claims_sjalvtester:
+        stangd = ctx.revoke_api.get(n, set())
+        if not ({"public", "anon", "authenticated", "service_role"} <= stangd):
+            res.stopp("självtestet %s sätter request.jwt.claims men stängs inte för public, anon, authenticated "
+                      "och service_role" % n)
+        if ctx.alla_grants.get(n):
+            res.stopp("självtestet %s sätter request.jwt.claims men har grant till %s" % (
+                n, ", ".join(sorted(ctx.alla_grants[n]))))
+        if n in ctx.toppanrop:
+            res.stopp("självtestet %s sätter request.jwt.claims och anropas av migrationen själv" % n)
     # 5. drop policy är BK-A bara om samma fil skapar samma policy på samma tabell efteråt.
     for namn, tabell, i in ctx.policy_drop:
         if not any(n == namn and t == tabell and j > i for n, t, j in ctx.policy_create):
@@ -1639,6 +1684,10 @@ def klassa_text(text, fil="<text>", nummer=None, djup=0):
     for i_sats, s in enumerate(alla):
         o = _ord_lista(s)
         try:
+            if o[:1] == ["grant"] and "to" in o and "on" in o:
+                for n in _objektnamn(s, o.index("on") + 1, o.index("to")):
+                    ctx.alla_grants.setdefault(n, set()).update(
+                        r for r in o[o.index("to") + 1:] if r not in (",", "with", "grant", "option"))
             if o[:1] == ["grant"] and "to" in o and "on" in o and o[o.index("on") + 1] in (
                     "function", "procedure", "routine"):
                 till = set(o[o.index("to") + 1:]) & {"anon", "authenticated", "public"}

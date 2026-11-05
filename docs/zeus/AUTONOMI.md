@@ -63,6 +63,7 @@ ett flöde i Kommandobryggan, inte i beslutskön.
   `cloud/github_app.py`, `cloud_runtime.py` och eskaleringskoden i `worker_v1_2.py` (`eskalera` och anropet till
   `zeus_eskalera`);
 - driftflödet för migrationer (fas 2, steg 6): `scripts/drift_klassa.py`, `scripts/zeus_drift.py`,
+  `scripts/drift_lint.py`, `.github/workflows/zeus-drift-lint.yml`,
   `supabase/advisors_baslinje.json`, `.github/workflows/zeus-drift.yml` och deras prov
   (`tests/test_drift_klassa.py`, `tests/test_zeus_drift.py`), och dess beskrivning `docs/zeus/DRIFT.md`;
 - auto-mergen (fas 2, steg 5): `scripts/auto_merge.py` och dess prov `tests/test_auto_merge.py`;

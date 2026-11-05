@@ -390,6 +390,102 @@ class BefintligaInstallningar(unittest.TestCase):
                 self.assertEqual(klass(sql).klass, "BK-C")
 
 
+class SearchPathBeslut(unittest.TestCase):
+    """Koordinatorn 2026-11-05: en ersatt funktion får behålla search_path från historiken (public, public, pg_temp
+    eller tom). Nya security definer-funktioner och funktioner som byter search_path ska ha pg_temp sist."""
+
+    def test_ersatt_behaller_public(self):
+        # zeus_felko_atgard(uuid, text) har search_path = public i 042.
+        sql = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace("search_path = public, pg_temp",
+                                                                            "search_path = public")
+        self.assertEqual(klass(sql).klass, "BK-A", klass(sql).orsaker)
+
+    def test_ersatt_som_byter_search_path(self):
+        for sp in ("public, extensions", "extensions, public", "pg_temp, public"):
+            with self.subTest(sp=sp):
+                sql = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace(
+                    "search_path = public, pg_temp", "search_path = " + sp)
+                self.assertEqual(klass(sql).klass, "BK-C")
+        sql = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace(
+            "search_path = public, pg_temp", "search_path from current")
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_ny_definer_utan_pg_temp(self):
+        for sp in ("public", "'public'", "public, extensions"):
+            with self.subTest(sp=sp):
+                self.assertEqual(klass(definer(sp=sp)).klass, "BK-C")
+        self.assertEqual(klass(definer(sp="public, pg_temp")).klass, "BK-A")
+
+    def test_annan_signatur_raknas_inte(self):
+        sql = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace(
+            "search_path = public, pg_temp", "search_path = public").replace(
+            "zeus_felko_atgard(p_task uuid, p_atgard text)", "zeus_felko_atgard(p_task uuid)")
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+
+CLAIMS = """create or replace function zeus_selftest_claims()
+returns table (test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public as $$
+declare msg text;
+begin
+  begin
+    %s
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  %s
+  test := 'claims'; ok := msg is null; detalj := msg; return next;
+end $$;
+%s"""
+CLAIMS_SATT = "perform set_config('request.jwt.claims', '{\"role\":\"authenticated\"}', true);\n    update zeus_x set a = 1;"
+STANGD_ALLA = "revoke all on function zeus_selftest_claims() from public, anon, authenticated, service_role;"
+
+
+class ClaimsISjalvtest(unittest.TestCase):
+    """Koordinatorn 2026-11-05: request.jwt.claims är tillåtet bara i ett zeus_selftest_* där claims och skrivningar
+    står i den återrullade delen, funktionen är stängd för alla API-roller och saknar grant, och migrationen inte
+    anropar den själv."""
+
+    def test_tillatet(self):
+        r = klass(CLAIMS % (CLAIMS_SATT, "", STANGD_ALLA))
+        self.assertEqual(r.klass, "BK-A", r.orsaker)
+
+    def test_utan_rollback(self):
+        sql = (CLAIMS % (CLAIMS_SATT, "", STANGD_ALLA)).replace("    raise exception 'zeus_selftest_rollback';\n", "")
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_utanfor_den_aterrullade_delen(self):
+        sql = CLAIMS % ("null;", "perform set_config('request.jwt.claims', '{}', true);", STANGD_ALLA)
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_inte_lokal(self):
+        sql = CLAIMS % (CLAIMS_SATT.replace("', true);", "', false);"), "", STANGD_ALLA)
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_med_grant_eller_utan_revoke(self):
+        for ratt in (STANGD_ALLA + "\ngrant execute on function zeus_selftest_claims() to service_role;",
+                     STANGD_ALLA + "\ngrant execute on function zeus_selftest_claims() to authenticated;",
+                     "revoke all on function zeus_selftest_claims() from public, anon, authenticated;", ""):
+            with self.subTest(ratt=ratt):
+                self.assertEqual(klass(CLAIMS % (CLAIMS_SATT, "", ratt)).klass, "BK-C")
+
+    def test_anropat_pa_toppnivan(self):
+        for anrop in ("select * from zeus_selftest_claims();", "do $$ begin perform zeus_selftest_claims(); end $$;"):
+            with self.subTest(anrop=anrop):
+                self.assertEqual(klass(CLAIMS % (CLAIMS_SATT, "", STANGD_ALLA) + "\n" + anrop).klass, "BK-C")
+
+    def test_inte_sjalvtest(self):
+        sql = (CLAIMS % (CLAIMS_SATT, "", STANGD_ALLA)).replace("zeus_selftest_claims", "zeus_prov_claims")
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_drift_ja_och_angra_ar_alltid_bk_c(self):
+        for nyckel in ("zeus.drift_ja", "zeus.angra"):
+            with self.subTest(nyckel=nyckel):
+                sql = CLAIMS % (CLAIMS_SATT.replace("request.jwt.claims", nyckel), "", STANGD_ALLA)
+                self.assertEqual(klass(sql).klass, "BK-C")
+
+
 class Policyer(unittest.TestCase):
     """Att ersätta en policy (drop och create med samma namn på samma tabell i filen) är BK-A när den nya inte
     vidgar åtkomsten. En ensam drop policy är BK-C."""
@@ -662,7 +758,6 @@ class StoppadeFall(unittest.TestCase):
                     "set session authorization postgres;", "select set_config('search_path', 'pg_temp', false);",
                     sjalvtest("perform set_config('role', 'postgres', true);"),
                     sjalvtest("perform set_config('request.jwt.claims', 'x', false);"),
-                    sjalvtest("perform set_config('request.jwt.claims', 'x', true);"),
                     sjalvtest("set local role postgres;")):
             with self.subTest(sql=sql):
                 self.stopp(sql)
@@ -727,6 +822,79 @@ class StoppadeFall(unittest.TestCase):
     def test_sjalvtest_som_ar_definer_maste_stangas(self):
         self.stopp(sjalvtest().replace("revoke all on function zeus_selftest_prov() from public, anon, "
                                        "authenticated, service_role;", ""), "stängs inte")
+
+
+# Exempel som följer mallen för nya migrationer (docs/zeus/DRIFT.md). Provat mot en lokal Postgres 16: självtestet
+# ger 2/2 och lämnar inga rader.
+MALL_900 = '-- 900: exempel som följer mallen för nya migrationer (docs/zeus/DRIFT.md). Klassas BK-A.\n\ncreate table if not exists zeus_mall_rad (\n  id uuid primary key default gen_random_uuid(),\n  namn text not null check (length(namn) between 1 and 200),\n  status text not null default \'ny\' check (status in (\'ny\', \'klar\', \'arkiverad\')),\n  skapad_at timestamptz not null default now()\n);\nalter table zeus_mall_rad enable row level security;\ncreate policy zeus_mall_rad_agaren_laser on zeus_mall_rad for select to authenticated using (public.is_admin());\nrevoke all on zeus_mall_rad from public, anon, authenticated;\n\n-- Intern funktion (bara service_role): markerar i stället för att ta bort.\ncreate or replace function zeus_mall_arkivera(p_id uuid)\nreturns void\nlanguage plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  update zeus_mall_rad set status = \'arkiverad\' where id = p_id;\nend $$;\nrevoke all on function zeus_mall_arkivera(uuid) from public, anon, authenticated;\ngrant execute on function zeus_mall_arkivera(uuid) to service_role;\n\n-- Ägarens funktion: första satsen är ägarkontrollen.\ncreate or replace function zeus_mall_lista()\nreturns table (id uuid, namn text, status text)\nlanguage plpgsql stable security definer set search_path = public, pg_temp as $$\nbegin\n  if not public.is_admin() then\n    raise exception \'zeus_spärr: bara ägaren\';\n  end if;\n  return query select r.id, r.namn, r.status from zeus_mall_rad r order by r.skapad_at desc;\nend $$;\nrevoke all on function zeus_mall_lista() from public, anon;\ngrant execute on function zeus_mall_lista() to authenticated;\n\n-- En inställning: ny rad, och en uppdatering med literal nyckel och =.\ninsert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster, enhet, beskrivning) values\n  (\'mall.antal_per_sida\', \'20\', \'20\', \'heltal\', 1, 100, null, \'rader\', \'Rader per sida i mallens lista.\')\non conflict (nyckel) do nothing;\nupdate zeus_installningar set varde = \'25\' where nyckel = \'mall.antal_per_sida\';\n\n-- Självtest: inre block med rollback, stängt för alla fyra roller, ingen grant.\ncreate or replace function zeus_selftest_mall_900()\nreturns table (test text, ok boolean, detalj text)\nlanguage plpgsql security definer set search_path = public, pg_temp as $$\ndeclare\n  msg text;\n  v_id uuid;\nbegin\n  begin\n    perform set_config(\'request.jwt.claims\', \'{"role":"service_role"}\', true);\n    insert into zeus_mall_rad (namn) values (\'prov 900\') returning zeus_mall_rad.id into v_id;\n    perform zeus_mall_arkivera(v_id);\n    if (select r.status from zeus_mall_rad r where r.id = v_id) is distinct from \'arkiverad\' then\n      msg := \'raden arkiverades inte\';\n    end if;\n    raise exception \'zeus_selftest_rollback\';\n  exception when others then\n    if sqlerrm <> \'zeus_selftest_rollback\' then msg := sqlerrm; end if;\n  end;\n  test := \'arkivera markerar raden\'; ok := msg is null; detalj := msg; return next;\n  test := \'rättigheter: anon och authenticated når inte den interna funktionen\';\n  ok := not has_function_privilege(\'anon\', \'zeus_mall_arkivera(uuid)\', \'execute\')\n    and not has_function_privilege(\'authenticated\', \'zeus_mall_arkivera(uuid)\', \'execute\');\n  detalj := null; return next;\nend $$;\nrevoke all on function zeus_selftest_mall_900() from public, anon, authenticated, service_role;\n'
+
+
+class MallForNyaMigrationer(unittest.TestCase):
+    """Koordinatorn 2026-11-05: en ny migration som följer mallen klarar grinden."""
+
+    def test_exemplet_ar_bk_a(self):
+        r = klass(MALL_900, nummer="900")
+        self.assertEqual(r.klass, "BK-A", r.orsaker)
+        self.assertEqual(r.sjalvtester, ["zeus_selftest_mall_900"])
+        self.assertEqual(r.dataandringar, ["update: update av befintliga rader i zeus_installningar"])
+
+    def test_varje_avsteg_fran_mallen_ger_bk_c(self):
+        for gammalt, nytt in (
+                ("security definer set search_path = public, pg_temp as $$\nbegin\n  update",
+                 "security definer set search_path = public as $$\nbegin\n  update"),
+                ("revoke all on function zeus_mall_arkivera(uuid) from public, anon, authenticated;", ""),
+                ("  if not public.is_admin() then\n    raise exception 'zeus_spärr: bara ägaren';\n  end if;\n", ""),
+                ("revoke all on function zeus_selftest_mall_900() from public, anon, authenticated, service_role;",
+                 "revoke all on function zeus_selftest_mall_900() from public, anon, authenticated;"),
+                ("    raise exception 'zeus_selftest_rollback';\n", ""),
+                ("where nyckel = 'mall.antal_per_sida';", "where nyckel like 'mall.%';"),
+                ("  update zeus_mall_rad set status = 'arkiverad' where id = p_id;",
+                 "  delete from zeus_mall_rad where id = p_id;")):
+            with self.subTest(nytt=nytt[:60] or gammalt[:60]):
+                self.assertIn(gammalt, MALL_900)
+                self.assertEqual(klass(MALL_900.replace(gammalt, nytt), nummer="900").klass, "BK-C")
+
+
+class DriftLint(unittest.TestCase):
+    """CI-informationen (scripts/drift_lint.py, zeus-drift-lint.yml): orsaken och hur filen blir BK-A."""
+
+    def test_rapport_visar_orsak_och_rad(self):
+        import tempfile
+        from scripts import drift_lint
+        with tempfile.TemporaryDirectory() as d:
+            ok = Path(d) / "900_mall.sql"
+            ok.write_text(MALL_900, encoding="utf-8")
+            fel = Path(d) / "901_fel.sql"
+            fel.write_text(MALL_900.replace("set search_path = public, pg_temp as $$\nbegin\n  update",
+                                            "set search_path = public as $$\nbegin\n  update"), encoding="utf-8")
+            text = drift_lint.rapport([ok, fel])
+        self.assertIn("### 900_mall.sql: BK-A", text)
+        self.assertIn("### 901_fel.sql: BK-C", text)
+        self.assertIn("Så blir det BK-A: Skriv `set search_path = public, pg_temp`", text)
+        self.assertIn("stoppar inte merge", text)
+
+    def test_raden_for_varje_vanlig_orsak(self):
+        from scripts import drift_lint
+        for orsak, ord_ in (("security definer: f har en search_path där pg_temp inte står sist", "pg_temp"),
+                            ("security definer: f stängs inte för anon i samma fil", "revoke all"),
+                            ("destruktiv SQL: funktionen f delete (AUTONOMI ...)", "Markera raden"),
+                            ("skyddad tabell: update update av zeus_installningar utan where nyckel = '<literal>'",
+                             "where nyckel"),
+                            ("farligt: funktionen f använder set_config(zeus.angra)", "kräver en människa"),
+                            ("försvagad säkerhet: vyn v saknar security_invoker = true", "security_invoker")):
+            with self.subTest(orsak=orsak):
+                self.assertIn(ord_, drift_lint.rad_for(orsak))
+
+    def test_lint_stoppar_aldrig(self):
+        from scripts import drift_lint
+        self.assertEqual(drift_lint.main(["--bas", "0" * 40]), 0)
+        wf = (ROOT / ".github" / "workflows" / "zeus-drift-lint.yml").read_text(encoding="utf-8")
+        self.assertIn("run: python3 scripts/drift_lint.py --bas \"$BAS\" || true\n", wf)
+        self.assertIn("on:\n  pull_request:\n    paths:\n      - 'supabase/migrations/**'\n", wf)
+        self.assertNotIn("secrets", wf)
+        self.assertNotIn("environment", wf)
+        self.assertIn("permissions:\n  contents: read\n", wf)
+        self.assertIn("persist-credentials: false", wf)
 
 
 class BefintligaMigrationer(unittest.TestCase):

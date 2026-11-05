@@ -42,5 +42,18 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
   (`git config user.email`) som inte är medlem i Vercel-teamet utan att först
   fråga Tobias (`docs/SAMARBETE.md`, Regler 7).
 
+## Nya migrationer
+
+Skriv nya migrationer enligt mallen i `docs/zeus/DRIFT.md` ("Mall för nya migrationer"), så att driftflödet
+`zeus-drift` kan köra dem utan människa:
+- security definer har `set search_path = public, pg_temp` och `revoke all ... from public, anon, authenticated`
+  direkt efter create, med samma signatur;
+- grant till authenticated bara om första satsen är `if not public.is_admin() then raise ...; end if;`;
+- självtest `zeus_selftest_*` har en inre rollback, revoke från alla fyra roller och ingen grant;
+- ingen `delete` i funktionskroppar;
+- `zeus_installningar` uppdateras bara med `where nyckel = '<nyckel>'`.
+
+`scripts/drift_lint.py` visar i PR:en vad som stoppar och hur filen blir BK-A.
+
 `docs/SAMARBETE.md` är den auktoritativa fulltexten. Den här filen får inte
 användas för att försvaga budget-, säkerhets-, behörighets- eller driftgrindar.
