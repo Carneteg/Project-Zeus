@@ -5,7 +5,7 @@ Beslutad av Tobias 2026-10-11. Bygget följer den nya ordningen: ChatGPT bygger 
 **Kompletterande beslut 2026-10-25:** rollfördelning mellan modeller, den obligatoriska bygg-/granskningsloopen och gränsen mellan Zeus kärna och isolerade projektceller finns i [`MODELLROLLER-OCH-PROJEKTISOLERING.md`](MODELLROLLER-OCH-PROJEKTISOLERING.md). Säkerhets-, budget-, mandat- och isoleringsreglerna här gäller fortsatt före modellvalet.
 
 ## 0. Spec v4: gäller före allt annat (Tobias, 2026-10-11)
-Avsnitt 0 gäller före avsnitt 1–17. Det som säger emot avsnitt 0 är pausat.
+Avsnitt 0 gäller före avsnitt 1–17. Det som säger emot avsnitt 0 är pausat. Från 2026-11-05 gäller [`docs/zeus/AUTONOMI.md`](../zeus/AUTONOMI.md) före hela specen där de krockar.
 
 ### 0.1 Växeln flyttas till Supabase (stoppa bygget i Sites)
 - Växeln byggs som **Supabase Edge Function** i projektet Zeus (`zxxxmxrhvhxpvgqebqhb`), bredvid Vault. Den läser nycklarna internt i Supabase.
@@ -21,7 +21,7 @@ Bygg allt för **en arbetsyta (`zeus`/elpris)** så att det fungerar från börj
 5. Vyn Växeln och en projektvy i Kommandobryggan
 
 Den tunna versionen räknas som klar när den har fungerat i 14 dagar. Först då blir den ett mönster för de andra arbetsytorna.
-**Pausat tills dess:** Jev, svarscache, inlärd routning, röststyrning, mallar, automatiskt godkännande och regeln att AI-jobb blir kod. Det ligger kvar i specen men byggs inte.
+**Pausat tills dess:** Jev, svarscache, röststyrning, mallar och regeln att AI-jobb blir kod. Det ligger kvar i specen men byggs inte. Inlärd routning och automatiskt godkännande av beslut i BK-A är inte längre pausade (2026-11-05, [AUTONOMI.md](../zeus/AUTONOMI.md)): Zeus lär sig själv och beslutar inom taken.
 
 ### 0.3 Gränssnittet ligger i kod
 - Gränssnittet ligger i repot: SQL-migrationer och JSON-scheman i `contracts/` för växelns anrop och svar och för de RPC-funktioner som Sites använder.
@@ -32,12 +32,12 @@ Den tunna versionen räknas som klar när den har fungerat i 14 dagar. Först d�
 ### 0.4 Provuppgifter före inlärning
 - Provuppgifter med facit läggs in från dag ett, 10 per klass som används.
 - De körs automatiskt varje gång en prompt eller routningen ändras, så att det syns direkt om resultaten blir sämre.
-- Inlärd routning slås på först när en kombination av klass och modell har minst cirka 50 loggade uppgifter.
+- Inlärd routning slås på av Zeus själv (BK-A, [AUTONOMI.md](../zeus/AUTONOMI.md)) när en kombination av klass och modell har tillräckligt underlag, mätt med Wilsons gränser (105) och med minst cirka 50 loggade uppgifter som riktvärde. Provuppgifterna körs som förut, och försämras resultaten backar Zeus själv.
 
 ### 0.5 Säkerhet för agenter
 - Varje arbetsyta har en lista över tillåtna verktyg, adresser och leverantörer.
 - **Läsa och agera är skilda åt:** steget som läser innehåll utifrån (webb, GitHub, mejl) har inga verktyg som publicerar eller spenderar.
-- Allt som påverkar något utanför Zeus går via beslutskön eller en regel som Tobias godkänt.
+- Allt som påverkar något utanför Zeus går via beslutskön första gången per projekt och kategori (BK-B), och därefter automatiskt inom mandatet. Nycklar, konton, destruktiv SQL, nödstopp och totaltaket kräver alltid en människa (BK-C, [AUTONOMI.md](../zeus/AUTONOMI.md)).
 - Nycklar och hemligheter hamnar aldrig i en prompt.
 
 ### 0.6 Data och leverantörer
@@ -185,7 +185,7 @@ Det finns fortfarande bara en exekverare: först den lokala workern, sedan molna
 
 ## 12. Automatik som växer
 - **Automatiskt godkännande**: Tobias kan sätta regler per arbetsyta, till exempel "klass `skriva` under 50 kr i `mingle`". Reglerna kan bara göra det mindre strängt än mandatet tillåter, och i `aurefold` kan publicering aldrig godkännas automatiskt.
-- **Mandatet kan växa**: efter 20 godkända beslut i rad av samma typ, utan att något senare behövt rättas, föreslår Zeus en regel för automatiskt godkännande. Tobias säger ja eller nej en gång.
+- **Mandatet kan växa**: efter 20 godkända beslut i rad av samma typ, utan att något senare behövt rättas, föreslår Zeus en regel för automatiskt godkännande. För beslut i BK-A sätter Zeus regeln själv och loggar den så att den kan ångras. För BK-B räcker Tobias första ja per projekt och kategori ([AUTONOMI.md](../zeus/AUTONOMI.md)); BK-C täcks aldrig av en regel.
 - **Notiser**: en sammanfattning per dag klockan 07:45. Bara det som brådskar eller har deadline inom 24 timmar skickas direkt.
 - **Zeus lagar sig själv**: när en nyckel slutar fungera, när en leverantör ligger nere eller när ett projekt ökar sin kostnad mer än tre gånger på en dag pausas just den arbetsytan och ett ärende hamnar i kön.
 - **Veckorapport**: kostnad per projekt, modeller som bytts ut, vad besparingarna gav och vad som kan automatiseras härnäst.

@@ -1,6 +1,6 @@
 # Zeus utvecklingsplan
 
-> **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
+> **Underordnat [`docs/zeus/AUTONOMI.md`](zeus/AUTONOMI.md) (2026-11-05) och `docs/ZEUS-UPPDRAG.md`.** Zeus beslutar själv om interna saker inom taken, även projekt- och byggstarter (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, nödstopp och höjning av totaltaket kräver alltid en människa (BK-C). Totaltaket för projekten är 2 500 kr/mån (`budget.manadstak_totalt_sek`). Zeus egen cell har inget penningtak (Tobias 2026-11-05, genomförs i migration 235); kvar finns skydd mot loopar, larm om takten och nödstoppet. Där texten nedan säger annat är den historik och gäller inte.
 
 **Levande färdplan.** Ägare: Claude Code. Beslut: Tobias.
 Läget i tabellen nedan är från 2026-10-12 och är historik. Aktuellt läge står i
@@ -22,7 +22,7 @@ Det här mäter Zeus i dag. Allt läses ur databasen; leveransrapporten (063) sk
 | Kostnad för hela Zeus mot taket 500 kr/mån | `zeus_manad_kostnad` |
 | Stabila dygn (grind 0) | `zeus_drift_dygn` |
 
-Målet om 75 000 kr/mån och intäktstrappan nedan står kvar som långsiktiga mått. **De utlöser aldrig egna projekt- eller byggstarter**: varje start är en beställning som Tobias godkänner (ZEUS-UPPDRAG B1, B7, B8).
+Målet om 75 000 kr/mån och intäktstrappan nedan står kvar som långsiktiga mått. Zeus får starta interna projekt och byggen själv för att nå dem, inom totaltaket och med loggade beslut (BK-A, [AUTONOMI.md](zeus/AUTONOMI.md), ersätter B1, B7 och B8 där de krockar).
 
 ## Målet
 
@@ -208,7 +208,7 @@ Migrationsnumren är preliminära och följer byggordningen. Varje migration gå
 
 ## Riskklasser
 
-Varje operation som en agent kan utföra har en riskklass. Klassen avgör vem som får säga ja. Det ligger i databasen som spärrar, inte i prompter.
+Varje operation som en agent kan utföra har en riskklass. Från 2026-11-05 avgör beslutsklasserna i [AUTONOMI.md](zeus/AUTONOMI.md) vem som säger ja där de krockar: riskklass C blir en BK-B-fråga första gången per projekt och kategori och sker sedan automatiskt inom mandatet. Riskklass D är BK-C (konton, pengar som lämnar Tobias konto, bokföring och destruktiv radering), utom första avtal eller villkor utan nytt konto, som är BK-B. Tabellen visar riskklassen. Det ligger i databasen som spärrar, inte i prompter.
 
 | Klass | Exempel | Vem säger ja | Hur det upprätthålls |
 |---|---|---|---|
@@ -255,7 +255,7 @@ Nycklar ligger i Vault per arbetsyta (034). Kontrakten läggs i `contracts/modul
   - minst 3 betalningar eller förbeställningar,
   - minst 20 registreringar från riktad trafik,
   - minst 5 dokumenterade svar från målgruppen som bekräftar betalningsviljan vid angivet pris.
-- **Stoppkriterier.** Följande blir ett förslag till Tobias i beslutskön, aldrig ett automatiskt stopp:
+- **Stoppkriterier.** För ett internt projekt pausar eller stoppar Zeus själv och loggar beslutet (BK-A, [AUTONOMI.md](zeus/AUTONOMI.md)). Rör stoppet kunder eller andra människor gäller den strängare klassen. Kriterierna:
   - ingen efterfrågan efter 90 dagar,
   - ingen intäkt efter 6 månader,
   - under 3 000 kr/mån efter 12 månader.
