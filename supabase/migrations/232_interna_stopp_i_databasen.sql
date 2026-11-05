@@ -176,7 +176,14 @@ begin
   if coalesce(new.status, 'vantar') <> 'vantar' then
     return new;
   end if;
-  v := zeus_beslut_zeus_bedom(new);
+  begin
+    v := zeus_beslut_zeus_bedom(new);
+  exception when others then
+    -- Ett fel i bedömningen stoppar aldrig frågan; den går till ägaren som förut.
+    insert into agent_events (event_type, data)
+    values ('zeus_beslut_a_fel', jsonb_build_object('fragat_av', new.fragat_av, 'fel', left(sqlerrm, 300)));
+    return new;
+  end;
   if v ->> 'hinder' is null then
     new.status := 'ja';
     new.besvarad_at := now();
@@ -223,8 +230,21 @@ end $$;
 create or replace function zeus_agarbeslut_bk_a_logg()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  perform zeus_beslut_zeus_registrera(new.id, null);
-  perform zeus_beslut_zeus_verkstall(new.id);
+  begin
+    perform zeus_beslut_zeus_registrera(new.id, null);
+  exception when others then
+    -- Gick beslutet inte att registrera går frågan till ägaren som förut.
+    update zeus_agarbeslut set status = 'vantar', besvarad_at = null, kommentar = null where id = new.id and status = 'ja';
+    insert into agent_events (event_type, data)
+    values ('zeus_beslut_a_fel', jsonb_build_object('agarbeslut', new.id, 'fel', left(sqlerrm, 300)));
+    return null;
+  end;
+  begin
+    perform zeus_beslut_zeus_verkstall(new.id);
+  exception when others then
+    insert into agent_events (event_type, data)
+    values ('zeus_beslut_a_fel', jsonb_build_object('agarbeslut', new.id, 'fel', left(sqlerrm, 300)));
+  end;
   return null;
 end $$;
 
