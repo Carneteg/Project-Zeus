@@ -375,7 +375,8 @@ a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
 .puls-lista li{display:flex;flex-direction:column;gap:6px}
 .puls-senaste{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--kant);display:flex;flex-direction:column;gap:6px;font-size:13px}
 /* Ja och Nej på frågor som väntar i Zeus just nu (56b-karta-svar.js) */
-.karta-svar{display:grid;gap:6px}
+.karta-svar{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.karta-panel-text{min-width:0;overflow-wrap:anywhere}
 .karta-rad>.karta-svar{grid-column:2;font-size:13px}
 .karta-svar p{margin:0}
 .karta-svar .rad{gap:8px}
