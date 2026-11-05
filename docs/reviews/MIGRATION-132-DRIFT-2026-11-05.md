@@ -9,7 +9,7 @@ Tobias sa ja i chatten 2026-11-05, i två steg:
 - Nästa rond startar bara om utlåtandet är ÄNDRA, idén väntar på ägaren och det finns ronder kvar under `ide.max_ronder`. The boards utlåtande följer med i frågan.
 - Vid KÖR, VÄNTA, STOPPA, ett oklart utlåtande eller en idé vid taket stannar idén hos ägaren som förut.
 - Bara workern (service_role) får anropa funktionen.
-- Kostnadstaket per idé (128) gäller som förut. Inga data tas bort eller skrivs över.
+- Kostnadstaket från 128 gäller per rond, och en ny rond börjar om från noll. Eftersom 132 startar upp till `ide.max_ronder` ronder (i dag 3) utan ägarens klick kan en idé kosta upp till ungefär tre gånger taket (3 × 25 kr) innan den hamnar hos ägaren. Inga data tas bort eller skrivs över.
 
 ## Versionskedja
 
