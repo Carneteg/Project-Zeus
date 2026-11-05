@@ -4,10 +4,13 @@ Det här är öppna punkter som någon måste göra något åt. Det är ingen lo
 punkt tas bort när den är klar. Allt som är avslutat ligger i
 `docs/overlamningar/arkiv/`, och historiken finns i git.
 
-**Rollerna ändrades 2026-11-04 (Tobias).** Kimi (i ägarens Kimi Code-session)
-är koordinator och granskare: planerar, delar upp arbetet i isolerade paket,
+**Rollerna ändrades 2026-11-04 och 2026-11-05 (Tobias).** Claude är
+koordinator och granskare sedan 2026-11-05 (ersätter Kimi, som var det från
+2026-11-04; grenprefixet `koordinator/` står kvar och visas i Kommandobryggan
+som Claude (koordinator)): planerar, delar upp arbetet i isolerade paket,
 granskar exakt head före merge och ger utlåtandet. Byggandet görs av modeller
-via Zeus egen växel (anthropic, gemini_vertex_eu, moonshot, mistral) genom
+via Zeus egen växel (anthropic, gemini_vertex_eu, moonshot, mistral; deepseek och
+xiaomi_mimo när 225 är i drift, docs/specs/MODELLROLLER.md) genom
 byggorderflödet (185/188/190/211/212). Ägarbeslutet 2026-10-30 om Claude som
 enda byggare är ersatt. Att Codex och ChatGPT inte tar bygg- eller
 granskningspass gäller fortsatt; Codex kan efter explicit ägar-ja per
