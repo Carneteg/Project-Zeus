@@ -167,6 +167,7 @@ Deno.serve(async (req: Request) => {
     // Ett anrop som Vertex inte kan ta emot (strukturerat svar, bilder, dokumentblock, servertjänster) är fel i
     // anropet, inte ett avbrott i EU: 400 direkt, så att uppdraget inte väntar på ett avbrott som inte finns.
     if (lasStor) {
+      // Modellnamnet påverkar bara kroppen, som kastas; här prövas bara om anropet går att översätta.
       const prov = toOpenAIChat(r.request, LAS_STOR_LEVERANTOR);
       if ("orsak" in prov) {
         return json(400, errorBody("ogiltigt_anrop", `las-stor går bara via ${LAS_STOR_LEVERANTOR}, som inte tar emot anropet: ${prov.orsak}`, trace));

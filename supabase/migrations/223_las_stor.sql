@@ -68,8 +68,10 @@ create trigger zeus_model_locks_las_stor before insert or update on zeus_model_l
 -- Även växelns logg (reservationen före varje anrop): ett fel i växelns kod kan aldrig reservera och anropa
 -- en annan leverantör i klassen las-stor utan att databasen nekar (granskningen av #529).
 drop trigger if exists zeus_vaxel_log_las_stor on zeus_vaxel_log;
+-- En hoppad rad (status hoppad, kostnad 0) är bara loggen över att växeln vägrade en väg, till exempel ett lås utan
+-- klass som pekar ut ur EU; den ska skrivas så att det hårda stoppet las_stor_eu_nere blir kvar och syns.
 create trigger zeus_vaxel_log_las_stor before insert or update on zeus_vaxel_log
-  for each row execute function zeus_las_stor_guard();
+  for each row when (new.status is distinct from 'hoppad') execute function zeus_las_stor_guard();
 
 -- ================================================================ 4. routningen
 
@@ -180,6 +182,12 @@ begin
       msg := coalesce(msg, 'en reservation i las-stor hos ' || annan.provider || ' godtogs i zeus_vaxel_log');
     exception when others then
       if sqlerrm not like 'zeus_spärr: las-stor går bara till gemini_vertex_eu%' then msg := coalesce(msg, 'zeus_vaxel_log: ' || sqlerrm); end if;
+    end;
+    -- ... men en hoppad rad (växeln loggar att den vägrade vägen) skrivs, annars blir det hårda stoppet ett internt fel.
+    begin
+      insert into zeus_vaxel_log (workspace_id, klass, provider, model, kostnad_sek, status, fel)
+      values (ws, 'las-stor', annan.provider, annan.model, 0, 'hoppad', 'självtest 223: ett lås utanför EU följs inte');
+    exception when others then msg := coalesce(msg, 'en hoppad rad i las-stor nekades: ' || sqlerrm);
     end;
     test := 'zeus_model_locks och zeus_vaxel_log: las-stor nekar varje annan leverantör, låset godtar gemini_vertex_eu';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
