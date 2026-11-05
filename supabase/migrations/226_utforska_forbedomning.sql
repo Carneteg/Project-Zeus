@@ -43,11 +43,23 @@
 --    den leverantör som faktiskt kör (bygg_leverantor) och med sitt eget ägarval för nästa försök; ägarvalet
 --    frigör aldrig ett syskon som kör. zeus_byggorder_agarval anropas en gång per order och syskon (lateral).
 --    Utan ägarval är urvalet oförändrat.
+--    Den effektiva byggaren räknas ut på ett ställe, zeus_byggorder_byggare(order). Utan ägarval är det orderns
+--    modell och granskare, med samma krav som förut (finns och kan anropas). Med ägarval är det ägarens modell, i
+--    en klass där den kan väljas, och en granskare från en annan leverantör (orderns egen om den duger, annars den
+--    första kandidaten). Går valet inte att använda är svaret null. Urvalet kräver ett svar i stället för en lagrad
+--    bygg_modell, så en order utan lagrad modell men med ett användbart ägarval kan starta.
+--    Starten använder samma byggare. zeus_byggorder_starta (187:s, kopierad i sin helhet) skriver in ägarens val
+--    som orderns byggare, klass och granskare när ordern startar (händelsen byggorder_agarval_startad). Den nekar ett
+--    ägarval som inte kan användas. Utan ägarval kräver den som förut en lagrad modell.
+--    zeus_moln_bygge_start (188:s, kopierad i sin helhet) avbryter körningen före start (orsak
+--    stoppad_fore_start:byggare) om byggaren inte längre går att använda. Molnet får därför alltid den modell och
+--    den granskare som urvalet godkände, även när förbedömningen sedan inte svarar och molnbygget fortsätter med
+--    orderns modellval (cloud/forbedomning.py).
 --    Valt framför att zeus_beslut_overstyr skriver bygg_leverantor och bygg_modell: urvalet läser bara, ägarvalet
 --    finns redan som en källa (zeus_byggorder_agarval, som förbedömningen använder), ingen data i drift behöver
 --    skrivas om för att en redan gjord överstyrning (t.ex. nr 265) ska gälla, och ordern behåller sitt eget
 --    modellval om ägaren ersätter eller tar bort sitt val.
--- 6. zeus_selftest_utforska_226(): 32 prov i en återrullad transaktion. bygge.modell_utforska_procent har max 50 i
+-- 6. zeus_selftest_utforska_226(): 34 prov i en återrullad transaktion. bygge.modell_utforska_procent har max 50 i
 --    Kommandobryggan; provet höjer max till 100 inom sin egen transaktion. tests/db/utforska_mutation_226.sql slår
 --    ut varje nytt villkor ett i taget och kräver att rätt prov blir rött.
 --
@@ -372,6 +384,173 @@ revoke all on function zeus_byggorder_forbedomning_spara(uuid, jsonb) from publi
 grant execute on function zeus_byggorder_forbedomning_spara(uuid, jsonb) to service_role;
 
 -- ================================================================ 5. ägarens modellval gäller i molnets urval (224:s funktion, 226)
+-- Den effektiva byggaren för en order: ägarens val (zeus_byggorder_agarval) om det finns, annars orderns modellval.
+-- Svaret har leverantor, modell, klass och granskaren, eller null när valet inte går att använda. Urvalet,
+-- starten (zeus_byggorder_starta) och molnets start (zeus_moln_bygge_start) använder samma funktion.
+create or replace function zeus_byggorder_byggare(p_order uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  o zeus_byggorder;
+  v_lev text;
+  v_mod text;
+  v_klass text;
+  gr jsonb;
+begin
+  select * into o from zeus_byggorder where id = p_order;
+  if o.id is null then
+    return null;
+  end if;
+  select g ->> 'leverantor', g ->> 'modell' into v_lev, v_mod
+    from zeus_byggorder_agarval(o.id) g where g ->> 'modell' is not null;
+  if v_mod is null then
+    -- Utan ägarval: orderns eget val, med samma krav som urvalet hade före 226.
+    if o.bygg_modell is null or o.granskare_modell is null
+       or not zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)
+       or not zeus_modell_anropbar(o.granskare_leverantor, o.granskare_modell) then
+      return null;
+    end if;
+    return jsonb_build_object('leverantor', o.bygg_leverantor, 'modell', o.bygg_modell, 'klass', o.klass,
+                              'granskare_leverantor', o.granskare_leverantor, 'granskare_modell', o.granskare_modell,
+                              'agarval', false);
+  end if;
+  -- Ägarens val: klassen som förbedömningen väljer (nivå 2 och högre koda-stor), annars den andra; modellen ska
+  -- kunna väljas i klassen (zeus_modell_valbar, som också kräver att den kan anropas).
+  select case when f.niva >= 2 then 'koda-stor' else 'koda-liten' end into v_klass
+    from zeus_modell_formaga f where f.vag = 'api' and f.provider = v_lev and f.model = v_mod;
+  if not coalesce(zeus_modell_valbar(v_klass, v_lev, v_mod), false) then
+    v_klass := case when v_klass = 'koda-liten' then 'koda-stor' else 'koda-liten' end;
+    if not zeus_modell_valbar(v_klass, v_lev, v_mod) then
+      return null;
+    end if;
+  end if;
+  -- Granskaren är från en annan leverantör: orderns egen om den duger, annars den första kandidaten.
+  if o.granskare_modell is not null and o.granskare_leverantor <> v_lev
+     and zeus_modell_anropbar(o.granskare_leverantor, o.granskare_modell) then
+    gr := jsonb_build_object('leverantor', o.granskare_leverantor, 'modell', o.granskare_modell);
+  else
+    select g into gr from jsonb_array_elements(zeus_granskare_kandidater()) g where g ->> 'leverantor' <> v_lev limit 1;
+    if gr is null then
+      return null;
+    end if;
+  end if;
+  return jsonb_build_object('leverantor', v_lev, 'modell', v_mod, 'klass', v_klass,
+                            'granskare_leverantor', gr ->> 'leverantor', 'granskare_modell', gr ->> 'modell',
+                            'agarval', true);
+end $$;
+revoke all on function zeus_byggorder_byggare(uuid) from public, anon, authenticated, service_role;
+
+-- 187:s funktion (senast i 187), kopierad i sin helhet. Tilläggen är märkta 226.
+create or replace function zeus_byggorder_starta(p_order uuid, p_task uuid default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  b jsonb;  -- 226: den effektiva byggaren när ägaren har valt modell
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara Zeus startar en byggorder';
+  end if;
+  -- 226: med ägarens modellval startar ordern med den effektiva byggaren (zeus_byggorder_byggare), som skrivs in i
+  -- ordern med en granskare från en annan leverantör. Kan ägarens val inte användas startar ordern inte.
+  if exists (select 1 from zeus_byggorder_agarval(p_order) g where g ->> 'modell' is not null) then
+    b := zeus_byggorder_byggare(p_order);
+    if b is null then
+      raise exception 'zeus_spärr: ägarens modellval för ordern kan inte användas';
+    end if;
+  elsif exists (select 1 from zeus_byggorder where id = p_order and status = 'planerad' and bygg_modell is null) then
+    raise exception 'zeus_spärr: Zeus har inte valt modell för ordern';
+  end if;
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = 'byggs', task_id = coalesce(p_task, task_id), uppdaterad_at = now(),
+         klass = coalesce(b ->> 'klass', klass),  -- 226
+         bygg_leverantor = coalesce(b ->> 'leverantor', bygg_leverantor), bygg_modell = coalesce(b ->> 'modell', bygg_modell),
+         granskare_leverantor = coalesce(b ->> 'granskare_leverantor', granskare_leverantor),
+         granskare_modell = coalesce(b ->> 'granskare_modell', granskare_modell)
+   where id = p_order and status = 'planerad';
+  if not found then
+    raise exception 'zeus_spärr: ordern är inte planerad';
+  end if;
+  perform set_config('zeus.byggorder_fn', '', true);
+  if b is not null then  -- 226
+    insert into agent_events (event_type, data) values ('byggorder_agarval_startad',
+      jsonb_build_object('order', p_order, 'bygg', (b ->> 'leverantor') || '/' || (b ->> 'modell'),
+                         'granskare', (b ->> 'granskare_leverantor') || '/' || (b ->> 'granskare_modell'), 'klass', b ->> 'klass'));
+  end if;
+end $$;
+revoke all on function zeus_byggorder_starta(uuid, uuid) from public, anon, authenticated;
+grant execute on function zeus_byggorder_starta(uuid, uuid) to service_role;
+
+-- 188:s funktion, kopierad i sin helhet. Tilläggen är märkta 226.
+create or replace function zeus_moln_bygge_start(p_korning uuid, p_github_run_id bigint)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  k zeus_moln_korningar;
+  o zeus_byggorder;
+  i zeus_projekt_infra;
+  v_task uuid;
+  v_moln uuid := (select id from agent_workers where name = 'zeus-cloud' limit 1);
+begin
+  if zeus_request_role() <> 'service_role' then
+    raise exception 'zeus_spärr: bara molnflödet startar ett projektbygge';
+  end if;
+  select * into k from zeus_moln_korningar where id = p_korning;
+  if k.id is null or k.byggorder_id is null then
+    raise exception 'zeus_spärr: körningen är inget projektbygge';
+  end if;
+  select * into o from zeus_byggorder where id = k.byggorder_id for update;
+  -- Ordern har stoppats eller ersatts sedan begäran: körningen avbryts innan något byggs.
+  if k.status = 'begard' and (o.status <> 'planerad' or o.task_id is distinct from k.task_id) then
+    perform set_config('zeus.moln_korning_fn', '1', true);
+    update zeus_moln_korningar
+       set status = 'avbruten', klar_at = now(), sekunder = 0, ore_per_minut = 0, kostnad_sek = 0,
+           orsak = 'stoppad_fore_start:order_' || o.status
+     where id = k.id;
+    perform set_config('zeus.moln_korning_fn', '', true);
+    insert into agent_events (task_id, event_type, data)
+    values (k.task_id, 'moln_stoppad_fore_start', jsonb_build_object('korning_id', k.id, 'orsak', 'order_' || o.status));
+    return null;
+  end if;
+  -- 226: urvalet godkände ordern med den effektiva byggaren (zeus_byggorder_byggare). Går den inte längre att
+  -- använda avbryts körningen innan något byggs; molnet bygger aldrig med en modell som urvalet inte godkänt.
+  if k.status = 'begard' and o.status = 'planerad' and zeus_byggorder_byggare(o.id) is null then
+    perform set_config('zeus.moln_korning_fn', '1', true);
+    update zeus_moln_korningar
+       set status = 'avbruten', klar_at = now(), sekunder = 0, ore_per_minut = 0, kostnad_sek = 0,
+           orsak = 'stoppad_fore_start:byggare'
+     where id = k.id;
+    perform set_config('zeus.moln_korning_fn', '', true);
+    insert into agent_events (task_id, event_type, data)
+    values (k.task_id, 'moln_stoppad_fore_start', jsonb_build_object('korning_id', k.id, 'orsak', 'byggare'));
+    return null;
+  end if;
+  v_task := zeus_moln_start(p_korning, p_github_run_id);
+  if v_task is null then
+    return null;
+  end if;
+  if o.status = 'planerad' then
+    perform zeus_byggorder_starta(o.id, v_task);  -- 226: skriver in ägarens val som byggare och granskare
+    update agent_tasks set status = 'running', claimed_by = v_moln, claimed_at = now(), started_at = now()
+     where id = v_task and status = 'pending';
+    if not found then
+      raise exception 'zeus_spärr: orderns uppdrag väntar inte';
+    end if;
+    insert into agent_events (task_id, worker_id, event_type, data)
+    values (v_task, v_moln, 'byggorder_startad', jsonb_build_object('order', o.id, 'korning_id', k.id));
+    select * into o from zeus_byggorder where id = o.id;
+  elsif o.status <> 'byggs' or o.task_id is distinct from v_task then
+    raise exception 'zeus_spärr: ordern är %', o.status;
+  end if;
+  select * into i from zeus_projekt_infra where project_id = o.project_id;
+  return jsonb_build_object(
+    'korning_id', k.id, 'task_id', v_task, 'order_id', o.id, 'project_id', o.project_id,
+    'slug', i.slug, 'repo', i.repo, 'del_nr', o.del_nr, 'forsok', o.forsok, 'titel', o.titel,
+    'mal', zeus_byggorder_mal(o.id), 'klart_nar', to_jsonb(o.klart_nar), 'sokvagar', to_jsonb(o.sokvagar),
+    'budget_sek', o.budget_sek, 'klass', o.klass,
+    'bygg', jsonb_build_object('leverantor', o.bygg_leverantor, 'modell', o.bygg_modell),
+    'granskare', jsonb_build_object('leverantor', o.granskare_leverantor, 'modell', o.granskare_modell));
+end $$;
+revoke all on function zeus_moln_bygge_start(uuid, bigint) from public, anon, authenticated;
+grant execute on function zeus_moln_bygge_start(uuid, bigint) to service_role;
+
+-- 224:s urval
 -- Kopierad i sin helhet från 224 (som kopierade 212). Tilläggen (märkta 226): 211:s leverantörsspärr och
 -- zeus_modell_anropbar för byggaren använder den effektiva byggaren, alltså ägarens val (zeus_byggorder_agarval:
 -- leverantor och modell) när det finns, annars orderns bygg_leverantor och bygg_modell. Det gäller både ordern och
@@ -388,19 +567,16 @@ returns uuid language sql stable security definer set search_path = public as $$
             and coalesce((zeus_installning('sjalvbygge.pa') #>> '{}')::boolean, false)))
   join zeus_workspaces w on w.slug = 'projekt' and w.status = 'aktiv'
   left join agent_tasks t on t.id = o.task_id
-  -- 226: den effektiva byggaren är ägarens val (zeus_byggorder_agarval, en gång per order) när det finns,
-  -- annars orderns modellval.
-  left join lateral (select g ->> 'leverantor' as leverantor, g ->> 'modell' as modell
-                       from zeus_byggorder_agarval(o.id) g where g ->> 'modell' is not null) ag on true
-  cross join lateral (select case when ag.modell is not null then ag.leverantor else o.bygg_leverantor end as leverantor,
-                             case when ag.modell is not null then ag.modell else o.bygg_modell end as modell) eb
+  -- 226: den effektiva byggaren (zeus_byggorder_byggare, en gång per order): ägarens val när det finns, annars
+  -- orderns modellval, eller null när valet inte går att använda.
+  left join lateral zeus_byggorder_byggare(o.id) as hb(b) on true
+  cross join lateral (select hb.b ->> 'leverantor' as leverantor, hb.b ->> 'modell' as modell) eb
   where coalesce((zeus_installning('bygge.molnet') #>> '{}')::boolean, false)
     and o.status = 'planerad' and not zeus_projekt_pausar(o.project_id)
     -- Ett stopp kräver ägarbeslut: inte ens redan planerade syskon eller rättningsförsök får starta.
     and not exists (select 1 from zeus_byggorder s where s.plan_id = o.plan_id and s.status = 'stoppad')
-    and o.bygg_modell is not null and o.granskare_modell is not null
-    and zeus_modell_anropbar(eb.leverantor, eb.modell)  -- 226: ägarens val, annars orderns
-    and zeus_modell_anropbar(o.granskare_leverantor, o.granskare_modell)
+    -- 226: en byggare och en granskare som går att använda, ägarens val eller orderns (samma krav som starten)
+    and hb.b is not null
     and not exists (
       select 1 from zeus_byggorder a
       left join zeus_moln_korningar k on k.byggorder_id = a.id and k.status in ('begard', 'startad')
@@ -458,6 +634,9 @@ declare
   v_tal int; n_s int; g_s int; n_k int;
   x record;
   byggs_fel text;
+  start_fel text;
+  stopp_fel text;
+  kid uuid;
   son text := 'claude-sonnet-5-5';
   kim text := 'kimi-k3';
   res text[] := array[]::text[];
@@ -796,6 +975,20 @@ begin
     update zeus_byggorder set bygg_leverantor = 'anthropic', bygg_modell = son, created_at = '2000-01-01',
            granskare_leverantor = 'gemini_vertex_eu', granskare_modell = 'gemini-3.5-flash-lite' where id = o2;
     perform set_config('zeus.byggorder_fn', '', true);
+    -- Utan ägarval och utan lagrad modell startar ordern inte (kravet på en användbar modell gäller som förut).
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set bygg_leverantor = null, bygg_modell = null where id = o2;
+    perform set_config('zeus.byggorder_fn', '', true);
+    start_fel := case when zeus_moln_nasta_bygge() is not distinct from o2 then 'del 2 utan modell och utan ägarval valdes' end;
+    -- Utan ägarval och med en lagrad modell som inte kan anropas startar ordern inte heller (som förut).
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set bygg_leverantor = 'deepinfra', bygg_modell = 'moonshotai/Kimi-K3' where id = o2;
+    perform set_config('zeus.byggorder_fn', '', true);
+    start_fel := coalesce(start_fel, case when zeus_moln_nasta_bygge() is not distinct from o2
+                                          then 'del 2 med en lagrad modell som inte kan anropas valdes' end);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set bygg_leverantor = 'anthropic', bygg_modell = son where id = o2;
+    perform set_config('zeus.byggorder_fn', '', true);
     -- Utan ägarval oförändrat: samma leverantör som syskonet väntar, en annan startar.
     m := m || (case when zeus_moln_nasta_bygge() is not distinct from o2 then 'del 2 startade bredvid samma leverantör utan ägarval'
                     when not zeus_modell_anropbar('gemini_vertex_eu', 'gemini-3.5-flash-lite') then 'provets granskare kan inte anropas'
@@ -888,6 +1081,90 @@ begin
                                  when not zeus_modell_anropbar('anthropic', son) then 'kontroll: sonnet kan inte anropas'
                                  when zeus_moln_nasta_bygge() is not distinct from o2
                                  then 'ägarens modell som inte kan anropas startade del 2' else 'ok' end);
+    update zeus_model_prices set aktiv = true where provider = 'anthropic' and model = 'claude-opus-5-5';
+
+    -- Starten använder den effektiva byggaren. Del 2 har ingen lagrad modell och en granskare från moonshot; ägaren
+    -- har valt kimi. Del 1 kör inte. Urvalet väljer del 2, och molnets start ger kimi med en granskare från en
+    -- annan leverantör, skrivet i ordern.
+    -- Utgångsläge som i 188:s självtest: bara zeus-cloud påslagen, växeln och molnet på, inget anrop till GitHub.
+    update agent_tasks set status = 'cancelled' where status = 'pending' and projekt_id is null;
+    update agent_workers set enabled = false where enabled;
+    if exists (select 1 from agent_workers where name = 'zeus-cloud') then
+      update agent_workers set enabled = true where name = 'zeus-cloud';
+    else
+      insert into agent_workers (name, enabled, capabilities) values ('zeus-cloud', true, array['board', 'cloud']);
+    end if;
+    update zeus_installningar set varde = 'true' where nyckel in ('exekverare.molnet', 'exekverare.via_vaxel');
+    update zeus_installningar set varde = '100' where nyckel = 'moln.tak_sek_per_manad';
+    update zeus_installningar set varde = '8' where nyckel = 'moln.ore_per_minut';
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'planerad', bygg_leverantor = 'anthropic', bygg_modell = son where id = o1;
+    update zeus_byggorder set bygg_leverantor = null, bygg_modell = null,
+           granskare_leverantor = 'moonshot', granskare_modell = kim where id = o2;
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform zeus_beslut_overstyr('byggorder', o2::text, jsonb_build_object('leverantor', 'moonshot', 'modell', kim),
+                                 'Selftest 226: ägaren vill ha kimi för del 2.');
+    perform set_config('request.jwt.claims', '', true);
+    start_fel := coalesce(start_fel, case when zeus_moln_nasta_bygge() is distinct from o2
+                                          then 'del 2 utan lagrad modell men med ägarval valdes inte' end);
+    -- Säkert stopp: ägarens val går inte längre att använda när körningen startar. Körningen avbryts före start.
+    perform set_config('zeus.moln_korning_fn', '1', true);
+    update zeus_moln_korningar set status = 'avbruten', klar_at = now(), sekunder = 0, kostnad_sek = 0, orsak = 'prov226'
+     where status in ('begard', 'startad');
+    perform set_config('zeus.moln_korning_fn', '', true);
+    kid := zeus_moln_begar_intern();
+    if start_fel is null and (select byggorder_id from zeus_moln_korningar where id = kid) is distinct from o2 then
+      start_fel := 'ingen körning begärdes för del 2: ' || coalesce(zeus_moln_bygghinder(), 'inget hinder');
+    end if;
+    update zeus_model_prices set aktiv = false where provider = 'moonshot' and model = kim;
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    begin
+      v := zeus_moln_bygge_start(kid, 4226);
+    exception when others then
+      stopp_fel := 'starten kastade i stället för att avbryta: ' || sqlerrm;
+    end;
+    perform set_config('request.jwt.claims', '', true);
+    -- Starten av ordern (zeus_byggorder_starta) nekar också ett ägarval som inte kan användas.
+    begin
+      perform zeus_byggorder_starta(o2);
+      stopp_fel := coalesce(stopp_fel, 'zeus_byggorder_starta startade ordern med ett ägarval som inte kan anropas');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: ägarens modellval%' then
+        stopp_fel := coalesce(stopp_fel, 'zeus_byggorder_starta nekade av fel orsak: ' || sqlerrm);
+      end if;
+    end;
+    stopp_fel := coalesce(stopp_fel, case when v is not null then 'starten gav en order fast ägarens val inte kan anropas: ' || v::text
+                      when (select status || ':' || coalesce(orsak, '') from zeus_moln_korningar where id = kid)
+                           is distinct from 'avbruten:stoppad_fore_start:byggare'
+                      then 'körningen avbröts inte före start: '
+                           || coalesce((select status || ':' || coalesce(orsak, '') from zeus_moln_korningar where id = kid), 'ingen')
+                      when (select status from zeus_byggorder where id = o2) <> 'planerad'
+                        or (select status from agent_tasks where id = tk2) <> 'pending'
+                      then 'ordern eller uppdraget startade' end);
+    update zeus_model_prices set aktiv = true where provider = 'moonshot' and model = kim;
+    -- Nu går valet att använda: starten ger den effektiva byggaren och granskaren.
+    kid := zeus_moln_begar_intern();
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    begin
+      v := zeus_moln_bygge_start(kid, 4227);
+    exception when others then
+      start_fel := coalesce(start_fel, 'starten kastade: ' || sqlerrm);
+    end;
+    perform set_config('request.jwt.claims', '', true);
+    start_fel := coalesce(start_fel, case
+      when v is null then 'starten gav ingen order'
+      when v #>> '{bygg,leverantor}' is distinct from 'moonshot' or v #>> '{bygg,modell}' is distinct from kim
+      then 'starten gav inte ägarens modell: ' || v::text
+      when coalesce(v #>> '{granskare,leverantor}', 'moonshot') = 'moonshot' or v #>> '{granskare,modell}' is null
+      then 'granskaren är inte från en annan leverantör: ' || v::text
+      when (select bygg_leverantor || '/' || bygg_modell || ':' || status from zeus_byggorder where id = o2)
+           is distinct from 'moonshot/' || kim || ':byggs'
+      then 'ordern fick inte den effektiva byggaren'
+      when (select granskare_leverantor from zeus_byggorder where id = o2) is distinct from v #>> '{granskare,leverantor}'
+      then 'orderns granskare stämmer inte med starten'
+      when not exists (select 1 from agent_events where event_type = 'byggorder_agarval_startad' and data ->> 'order' = o2::text)
+      then 'händelsen byggorder_agarval_startad saknas' end);
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', '', true);
@@ -929,13 +1206,21 @@ begin
   test := 'molnet: ett syskon som kör spärrar också med sitt ägarval för nästa försök'; ok := m[7] = 'ok'; detalj := m[7]; return next;
   test := 'molnet: kontroll, annan leverantör startar och ett syskon som inte kör spärrar inte'; ok := m[8] = 'ok'; detalj := m[8]; return next;
   test := 'molnet: modelldelen av ägarvalet, en modell hos samma leverantör som inte kan anropas startar inte'; ok := m[9] = 'ok'; detalj := m[9]; return next;
-  test := '(g) rättigheter: förbedömningen bara för service_role, självtestet för ingen API-roll';
+  test := 'molnet: modellkravet med den effektiva byggaren (utan modell och ägarval väljs ordern inte, med ägarval väljs den); starten ger ägarens modell och en granskare från en annan leverantör'; ok := start_fel is null; detalj := start_fel; return next;
+  test := 'molnet: går ägarens val inte att använda vid starten avbryts körningen före start'; ok := stopp_fel is null; detalj := stopp_fel; return next;
+  test := '(g) rättigheter: förbedömningen och molnets start bara för service_role, byggaren och självtestet för ingen API-roll';
   ok := not has_function_privilege('authenticated', 'zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'execute')
     and not has_function_privilege('anon', 'zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'execute')
     and has_function_privilege('service_role', 'zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_selftest_utforska_226()', 'execute')
     and not has_function_privilege('anon', 'zeus_selftest_utforska_226()', 'execute')
-    and not has_function_privilege('service_role', 'zeus_selftest_utforska_226()', 'execute');
+    and not has_function_privilege('service_role', 'zeus_selftest_utforska_226()', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggorder_byggare(uuid)', 'execute')
+    and not has_function_privilege('anon', 'zeus_byggorder_byggare(uuid)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_byggorder_byggare(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggorder_starta(uuid,uuid)', 'execute')
+    and has_function_privilege('service_role', 'zeus_moln_bygge_start(uuid,bigint)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_moln_bygge_start(uuid,bigint)', 'execute');
   detalj := null; return next;
   test := 'inställningen: bygge.modell_utforska_procent finns med standard 10 och max 50';
   ok := exists (select 1 from zeus_installningar where nyckel = 'bygge.modell_utforska_procent' and standard = '10'::jsonb and max = 50);

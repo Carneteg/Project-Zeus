@@ -167,26 +167,72 @@ select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
 rollback;
 -- Villkoret p.prognos is not null i utforskningens urval prövas inte här: zeus_modell_anropbar kräver priser, så en
 -- anropbar modell har alltid en prognos och mutationen är ekvivalent. Villkoret står kvar som i det vanliga valet.
+-- Inte heller o.bygg_modell is null i zeus_byggorder_byggare: zeus_modell_anropbar med en tom modell är falskt.
 -- Molnets urval
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'and hb.b is not null',
+  'and true', 'molnet: modellkravet');
+rollback;
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'and hb.b is not null',
+  'and true', 'molnet: ägarval till en modell som inte kan anropas');
+rollback;
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'select hb.b ->> ''leverantor'' as leverantor',
+  'select o.bygg_leverantor as leverantor', 'molnet: ägarval till en annan leverantör');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_byggare(uuid)',
+  'from zeus_byggorder_agarval(o.id) g where g ->> ''modell'' is not null;',
+  'from zeus_byggorder_agarval(o.id) g where false;', 'molnet: ägarval till en annan leverantör');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_byggare(uuid)',
+  E'if not coalesce(zeus_modell_valbar(v_klass, v_lev, v_mod), false) then\n    v_klass := case when v_klass = ''koda-liten'' then ''koda-stor'' else ''koda-liten'' end;\n    if not zeus_modell_valbar(v_klass, v_lev, v_mod) then',
+  E'if not coalesce(zeus_modell_valbar(v_klass, v_lev, v_mod), false) then\n    v_klass := case when v_klass = ''koda-liten'' then ''koda-stor'' else ''koda-liten'' end;\n    if false then', 'molnet: ägarval till en modell som inte kan anropas');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_byggare(uuid)',
+  'and o.granskare_leverantor <> v_lev',
+  '', 'molnet: modellkravet');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_byggare(uuid)',
+  E'       or not zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)\n',
+  '', 'molnet: modellkravet');
+rollback;
+begin;
+select pg_temp.mutera('zeus_moln_bygge_start(uuid,bigint)',
+  'if k.status = ''begard'' and o.status = ''planerad'' and zeus_byggorder_byggare(o.id) is null then',
+  'if false then', 'molnet: går ägarens val inte att använda');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_starta(uuid,uuid)',
+  E'    if b is null then\n      raise exception ''zeus_spärr: ägarens modellval för ordern kan inte användas'';',
+  E'    if false then\n      raise exception ''zeus_spärr: ägarens modellval för ordern kan inte användas'';', 'molnet: går ägarens val inte att använda');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_starta(uuid,uuid)',
+  'bygg_leverantor = coalesce(b ->> ''leverantor'', bygg_leverantor)',
+  'bygg_leverantor = bygg_leverantor', 'molnet: modellkravet');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_starta(uuid,uuid)',
+  'granskare_leverantor = coalesce(b ->> ''granskare_leverantor'', granskare_leverantor)',
+  'granskare_leverantor = granskare_leverantor', 'molnet: modellkravet');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_starta(uuid,uuid)',
+  'insert into agent_events (event_type, data) values (''byggorder_agarval_startad'',',
+  'insert into agent_events (event_type, data) values (''byggorder_annat'',', 'molnet: modellkravet');
+rollback;
 begin;
 select pg_temp.mutera('zeus_moln_nasta_bygge()',
   'and (a.status in (''byggs'', ''granskas'') or k.id is not null))',
   'and (a.status in (''granskas'') or k.id is not null))', 'molnet: samma leverantör som ett syskon som bygger');
-rollback;
-begin;
-select pg_temp.mutera('zeus_moln_nasta_bygge()',
-  'and zeus_modell_anropbar(eb.leverantor, eb.modell)',
-  'and zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)', 'molnet: ägarval till en modell som inte kan anropas');
-rollback;
-begin;
-select pg_temp.mutera('zeus_moln_nasta_bygge()',
-  'zeus_modell_anropbar(eb.leverantor, eb.modell)',
-  'zeus_modell_anropbar(eb.leverantor, o.bygg_modell)', 'molnet: modelldelen');
-rollback;
-begin;
-select pg_temp.mutera('zeus_moln_nasta_bygge()',
-  'case when ag.modell is not null then ag.leverantor else o.bygg_leverantor end as leverantor',
-  'o.bygg_leverantor as leverantor', 'molnet: ägarval till en annan leverantör');
 rollback;
 begin;
 select pg_temp.mutera('zeus_moln_nasta_bygge()',
