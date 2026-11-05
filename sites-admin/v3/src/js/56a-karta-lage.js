@@ -1,5 +1,5 @@
 // ---------- v3: Zeus just nu → läget per kort och Senast hänt ----------
-// Läget räknas bara ur det vyn redan läser (beslutskön, felkön, audit, styrningen och instruktionerna).
+// Läget räknas bara ur det vyn redan läser (beslutskön, felkön, audit, styrningen, instruktionerna och byggordrarna).
 // Okänt är okänt: en källa som inte kan läsas ger läget "Okänt", aldrig grönt. Inga siffror hittas på:
 // texterna för röda kort bygger på auditradens eget bevis.
 let kartaData=null;
@@ -58,7 +58,7 @@ function kartaKortLage(d,D){
   const n=(D.instr.data||[]).filter(i=>i.status==='ny'||i.status==='pagar').length;
   ut.lage=D.instr.fel?okand('Instruktionerna',D.instr):{niva:'ok',text:n?kartaAntal(n,'instruktion väntar','instruktioner väntar')+' på Claudes svar. Inget väntar på dig.':'Claude har inga obesvarade instruktioner.'};
  }else if(k==='bryggan'){
-  const ej=[['beslutskön',D.ko],['roadmapen',D.road],['audit',D.audit],['cellerna',D.celler],['styrningen',D.styr],['felkön',D.felko],['händelseloggen',D.hand],['instruktionerna',D.instr]].filter(([,x])=>x&&x.fel).map(([n])=>n);
+  const ej=[['byggordrarna',D.bygg],['beslutskön',D.ko],['roadmapen',D.road],['audit',D.audit],['cellerna',D.celler],['styrningen',D.styr],['felkön',D.felko],['händelseloggen',D.hand],['instruktionerna',D.instr]].filter(([,x])=>x&&x.fel).map(([n])=>n);
   if(ej.length){ut.lage={niva:'fel',text:kartaAntal(ej.length,'källa','källor')+' kunde inte läsas.'};
    ut.fel=[{vad:'Sidan kunde inte läsa '+ej.join(', ')+'. Det som visas för dem är okänt, inte tomt.',nasta:'Uppdatera sidan. Står felet kvar, skriv till Claude här nedanför.'}];}
   else ut.lage={niva:'ok',text:'Sidan läser läget ur databasen nu och var 20:e sekund. Alla källor gick att läsa.'};
@@ -73,6 +73,7 @@ function kartaKortLage(d,D){
     ut.lage={niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'};
     ut.atgarder=kartaUnika(ut.fel.flatMap(f=>f.atgarder).concat(ut.atgarder));}
    else if(gula.length)ut.lage={niva:'varning',text:'Gult i audit: '+gula.map(a=>namn(a)+a.bevis).join('; ')+'.'};
+   else if(rader.some(a=>a.lage==='info'))ut.lage={niva:'info',text:'Pågår: '+rader.filter(a=>a.lage==='info').map(a=>namn(a)+a.bevis).join('; ')+'.'};
    else ut.lage={niva:'ok',text:rader.length===1?'Grönt i audit: '+rader[0].bevis+'.':'Alla '+rader.length+' kontroller i audit är gröna.'};
   }
  }else if(k==='grind'){
@@ -138,4 +139,82 @@ function hantTabell(rader){
   +rader.map(r=>'<div class="hant-rad" role="row"><span class="hant-tid" role="cell">'+esc(hantTid(r.tid))+'</span>'
    +'<span class="hant-vad" role="cell" title="'+esc(r.vad)+'">'+esc(r.vad)+'</span>'
    +'<span class="hant-utfall" role="cell"><span class="chip'+(r.klass?' '+r.klass:'')+'">'+esc(r.bricka)+'</span>'+(r.forklaring?'<span class="hant-forklaring" title="'+esc(r.forklaring)+'">'+esc(r.forklaring.slice(0,160))+'</span>':'')+'</span></div>').join('')+'</div>';
+}
+
+// ---- Byggordrarna: vem som bygger och granskar, och senaste bygget i den godkända planen ----
+// Leverantörens namn kommer ur ckLevNamn (zeus_providers eller den allmänna namnlistan); modellnamnet görs
+// läsbart ur modellsträngen i ordern. Inga modeller står i koden. En order utan vald modell visar inget.
+async function lasKartaBygg(){
+ const [planer,ordrar]=await Promise.all([
+  lasTabell(sb.from('zeus_byggplaner').select('id,project_id,version,status').order('created_at',{ascending:false}).limit(500),'Byggplanerna'),
+  lasTabell(sb.from('zeus_byggorder').select('id,plan_id,project_id,del_nr,status,kostnad_sek,utfall,bygg_leverantor,bygg_modell,granskare_leverantor,granskare_modell,created_at,uppdaterad_at').order('uppdaterad_at',{ascending:false}).limit(500),'Byggordrarna')]);
+ return {planStatus:Object.fromEntries(planer.map(p=>[p.id,p.status])),ordrar};
+}
+// "claude-sonnet-4-6" → "Claude Sonnet 4.6", "gemini-2.5-pro" → "Gemini 2.5 Pro". Datum och sökväg tas bort.
+function kartaModellNamn(m){
+ const ord=String(m).split('/').pop().split('@')[0].split(/[-_\s]+/).filter(t=>t&&!/^\d{6,}$/.test(t));
+ const ut=[];for(const t of ord){const siffra=/^\d+(\.\d+)*$/.test(t);
+  if(siffra&&ut.length&&/^\d+(\.\d+)*$/.test(ut[ut.length-1]))ut[ut.length-1]+='.'+t;else ut.push(siffra?t:t[0].toUpperCase()+t.slice(1));}
+ return ut.join(' ');
+}
+// Leverantören bredvid modellen: "Anthropic (Claude)" blir "Anthropic", "Gemini (Vertex EU)" blir "Vertex EU"
+// när modellen redan börjar med Gemini. Utan modell visas leverantörens hela namn.
+function kartaLevNamn(l,modell){
+ const n=String((typeof ckLevNamn==='function'?ckLevNamn(l):l)||l),m=/^(.+?)\s*\((.+)\)$/.exec(n);
+ if(!modell||!m)return n;
+ // "Google Gemini (Vertex AI, EU)" med modellen Gemini … blir "Vertex AI, EU", så att Vertex och AI Studio skiljs åt.
+ const ml=modell.toLowerCase();
+ return m[1].split(/\s+/).some(w=>w&&ml.startsWith(w.toLowerCase()))?m[2]:m[1];
+}
+function kartaRoll(l,m){
+ const mn=m?kartaModellNamn(m):'';
+ return mn?(l?mn+' ('+kartaLevNamn(l,mn)+')':mn):l?kartaLevNamn(l,''):'';
+}
+function kartaModellText(o){
+ if(!o)return '';
+ const b=kartaRoll(o.bygg_leverantor,o.bygg_modell),g=kartaRoll(o.granskare_leverantor,o.granskare_modell);
+ return [b&&'byggare '+b,g&&'granskare '+g].filter(Boolean).join(' · ');
+}
+// Ordern för en del i roadmapen: samma del i projektets godkända plan, senast skapade (som zeus_roadmap).
+function kartaOrderForDel(r,B){
+ if(!r||r.kalla!=='byggplan'||!B?.data)return null;
+ const {planStatus,ordrar}=B.data;
+ return ordrar.filter(o=>o.project_id===r.project_id&&o.del_nr===r.ordning&&planStatus[o.plan_id]==='godkand')
+  .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]||null;
+}
+// Senaste ordern för ett projekt: i den godkända planen, annars den senast ändrade som inte hör till en ersatt plan.
+function kartaSenasteOrder(pid,B){
+ const {planStatus,ordrar}=B.data,egna=ordrar.filter(o=>o.project_id===pid)
+  .sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)));
+ return egna.find(o=>planStatus[o.plan_id]==='godkand')||egna.find(o=>planStatus[o.plan_id]&&planStatus[o.plan_id]!=='ersatt')||null; // okänd planstatus räknas inte som aktuell
+}
+const KARTA_ORDER_ORD={planerad:'planerad',byggs:'byggs',granskas:'granskas',godkand:'godkänd',underkand:'underkänd',stoppad:'stoppad'};
+// Auditens Senaste bygge och granskning tar senaste avslutade ordern oavsett plan, så en stoppad order ur en
+// ersatt plan kan stå kvar som röd. Med byggordrarna läsbara byts raden mot senaste ordern i den godkända planen.
+// Godkänd är grönt, underkänd och stoppad rött, en order som inte är klar (planerad, byggs, granskas) är info.
+// Vyn zeus_audit (Roadmap och audit) har kvar den gamla regeln tills en migration rättar den.
+function kartaRattaSenasteBygge(audit,B){
+ if(!audit.data||!B?.data)return audit;
+ const rad=(a,o)=>{
+  const klar=['godkand','underkand','stoppad'].includes(o.status),mt=kartaModellText(o);
+  const bevis='Del '+o.del_nr+' '+(KARTA_ORDER_ORD[o.status]||o.status)+(klar&&o.utfall?': '+String(o.utfall).slice(0,200):'')+(mt?' · '+mt:'');
+  return {...a,lage:o.status==='godkand'?'ok':o.status==='underkand'||o.status==='stoppad'?'fel':'info',bevis};
+ };
+ const sedda=new Set();
+ const data=audit.data.map(a=>{
+  if(a.kontroll!=='senaste_bygge'||!a.project_id)return a;
+  sedda.add(a.project_id);
+  const o=kartaSenasteOrder(a.project_id,B);
+  if(o)return rad(a,o);
+  // Läsningen lyckades men alla projektets ordrar hör till ersatta planer: ingen aktuell order, inget rött.
+  if(B.data.ordrar.some(x=>x.project_id===a.project_id))return {...a,lage:'info',bevis:'Ingen aktuell byggorder: planerna är ersatta'};
+  return a;
+ });
+ // Auditen har ingen rad förrän en order är avslutad. Ett projekts första order (planerad, byggs, granskas) visas ändå.
+ for(const pid of [...new Set(B.data.ordrar.map(o=>o.project_id))]){
+  if(!pid||sedda.has(pid))continue;
+  const o=kartaSenasteOrder(pid,B);
+  if(o)data.push(rad({niva:'projekt',project_id:pid,kontroll:'senaste_bygge',rubrik:'Senaste bygge och granskning',kalla:'byggorder'},o));
+ }
+ return {data};
 }

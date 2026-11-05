@@ -40,6 +40,8 @@ DOCKERFILE = Path(__file__).resolve().parent / 'sandlada-sjalv.Dockerfile'
 PROV_TID_S = 600
 # Provet före commit, i sandlådan utan nät. Kommandobryggans prov bara när sites-admin/ ändras.
 PROV_MOLN = ('python3', '-m', 'unittest', 'discover', '-s', 'cloud')
+# 224: sidan byggs om ur src/ före --check, så att den genererade index.html alltid följer källan.
+PROV_BYGG = ('node', 'sites-admin/build.mjs')
 PROV_SIDA = ('node', 'sites-admin/build.mjs', '--check')
 
 
@@ -124,10 +126,11 @@ def sidprov(wt):
 
 
 def prov(wt, paths, *, sandbox=sandbox):
-    """Zeus egna prov i sandlådan innan något committas: molnets prov alltid, Kommandobryggans när den ändras."""
+    """Zeus egna prov i sandlådan innan något committas: molnets prov alltid, Kommandobryggans när den ändras.
+    224: när sites-admin/ ändras byggs sidorna först om (PROV_BYGG); run_order tar med den ombyggda filen."""
     kommandon = [PROV_MOLN]
     if any(p.startswith('sites-admin/') for p in paths):
-        kommandon.append(PROV_SIDA)
+        kommandon += [PROV_BYGG, PROV_SIDA]
         kommandon += [('node', f) for f in sidprov(wt)]
     for cmd in kommandon:
         code, out = sandbox(wt, list(cmd), timeout=PROV_TID_S)

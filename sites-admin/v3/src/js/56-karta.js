@@ -8,6 +8,9 @@
 //    uppdatera kartan.
 //  - Väntar på dig, pågår, runt hörnet, cellerna och senast hänt läses ur databasen varje gång vyn
 //    ritas (och var 20:e sekund medan vyn är öppen). En källa som inte kan läsas visas som okänd.
+//  - Byggordrarna och planerna läses direkt (zeus_byggorder, zeus_byggplaner; ägaren får läsa båda): en del i
+//    byggplanen visar vilken modell som bygger och granskar, och Senaste bygge och granskning visar senaste
+//    ordern i den godkända planen, inte en stoppad order ur en ersatt plan (56a-karta-lage.js).
 //  - Varje kort går att klicka på (Tobias 2026-11-03: "vad skall jag göra här? Det måste framgå tydligare").
 //    Panelen visar Läge (grönt, gult eller rött och vad det betyder), vad kortet är, vad som är fel och
 //    nästa steg för röda kort, Det här kan du göra (länkar ur kortets atgarder) och sist fältet
@@ -15,7 +18,7 @@
 //    Claude läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'221',
+ migration:'224',
  datum:'2026-11-05',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Claude)
@@ -82,6 +85,7 @@ let kartaOppen=null;          // nyckeln för det öppna kortet
 let kartaUtkast={};           // osparad text per kort, så att omritningen inte tappar den
 let kartaSkickar=false, kartaLast=false, kartaMeddelande='';
 let kartaInstr={data:[]};
+let kartaGen=0;               // omläsningens nummer: en äldre omläsning ritar aldrig över en nyare
 const KARTA_STATUS={ny:['Ny','hog'],pagar:['Claude arbetar','zeus'],klar:['Klar','projekt'],avbojd:['Avböjd','fel']};
 async function kartaLas(fn){try{return {data:await fn()};}catch(e){return {fel:e.message||'kunde inte läsas'};}}
 function kartaNyckel(s){return String(s).toLowerCase().replace(/[åä]/g,'a').replace(/ö/g,'o').replace(/[^a-z0-9:_/.-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,100)||'kort';}
@@ -104,7 +108,7 @@ function kartaCell(c,s,D){
   +'<span>Budget '+kr(c.budget_sek)+' · förbrukat '+kr(c.forbrukat_totalt_sek)+' · intäkt '+kr(c.intakt_verifierad_sek)+'</span></div>';
 }
 function kartaRad(k,o,chip,chipKlass,under){
- return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+'</li>';
+ return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+kartaSvarHtml(o,false)+'</li>';
 }
 // Ett kort ur KARTA (ritningen eller skyddsnäten) med läge och åtgärder ur datan.
 function kartaStatiskt(d,klass,D){
@@ -119,20 +123,29 @@ function kartaVagSteg(c,s){
  return i('Byggorder');
 }
 async function vyKarta(){
- const vy=$('vy');
- const [ko,road,audit,celler,styr,felko,hand,instr]=await Promise.all([
+ const vy=$('vy'),gen=++kartaGen;
+ const [ko,road,audit0,celler,styr,felko,hand,instr,bygg]=await Promise.all([
   kartaLas(()=>lasBeslutsko()),kartaLas(()=>lasRoadmap()),kartaLas(()=>lasAudit()),kartaLas(()=>lasCeller()),
   kartaLas(()=>lasVy('zeus_cell_styrning',KARTA_V3.styrning,q=>q.limit(50))),
   kartaLas(()=>lasVy('zeus_felko',KARTA_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(50))),
   kartaLas(()=>lasHandelser(16)),
-  kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200)))]);
+  kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200))),
+  kartaLas(()=>lasKartaBygg())]);
+ const svarBild=await kartaSvarLas(ko); // Ja och Nej på frågor som väntar (56b-karta-svar.js)
+ // En nyare omläsning har startat, eller ägaren har gått till en annan vy: rita ingenting och ändra inget läge.
+ if(gen!==kartaGen||(aktuellRutt&&aktuellRutt.id!=='karta'))return;
+ kartaSvarSatt(svarBild);
  kartaInstr=instr.fel?{data:[],fel:instr.fel}:instr;
+ const audit=kartaRattaSenasteBygge(audit0,bygg);
  kartaKort={};
  const styrMap=Object.fromEntries((styr.data||[]).map(s=>[s.project_id,s]));
  const cellNamn=Object.fromEntries((celler.data||[]).map(c=>[c.project_id,String(c.namn).split(':')[0]]));
- const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn};
+ const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn,bygg};
  kartaData=D;
  const projektRoadmap=r=>r.niva==='projekt'&&r.project_id?'#projekt/'+r.project_id+'/roadmap':'#zeus/roadmap';
+ // En roadmaprad; en del i byggplanen visar också vem som bygger och granskar (ur byggordern).
+ const roadRad=(r,lageText,exempel)=>{const under=[r.detalj,kartaModellText(kartaOrderForDel(r,bygg))].filter(Boolean).join(' · ');
+  return kartaRad('roadmap:'+kartaNyckel(r.rubrik),{rubrik:r.rubrik,text:[under,r.ref].filter(Boolean).join(' · '),lage:{niva:'info',text:lageText},atgarder:[{t:'Öppna Roadmap och audit',h:projektRoadmap(r)}],exempel,projekt:r.project_id||null},r.niva==='projekt'?'Projekt':'Zeus',r.niva==='projekt'?'projekt':'zeus',under);};
  let h='<p class="dampad karta-stampel">Ritningen gäller till och med migration '+esc(KARTA.migration)+' ('+esc(KARTA.datum)+'). Läget läses ur databasen nu. Klicka på ett kort för att se läget, vad du kan göra och säga till Claude.</p>';
 
  h+='<section class="karta-lage" aria-label="Läget nu">';
@@ -142,7 +155,7 @@ async function vyKarta(){
  else if(!ko.data.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
  else h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
    lage:{niva:'vantar',text:'Frågan väntar på ditt svar.'+(r.prioritet==='hog'?' Hög prioritet.':'')+(r.forfaller_at?' Svara senast '+tid(r.forfaller_at)+'.':'')+(r.belopp_sek!=null&&r.belopp_sek!==''?' Belopp '+kr(r.belopp_sek)+'.':'')},
-   atgarder:[{t:'Svara i beslutskön',h:'#beslut'}],exempel:'Vänta med det här tills del 2 är klar.',projekt:r.project_id||null},
+   atgarder:[{t:'Svara i beslutskön',h:'#beslut'}],exempel:'Vänta med det här tills del 2 är klar.',projekt:r.project_id||null,svar:r.kalla==='agarbeslut'?r.id:null},
    r.niva==='projekt'?String(r.projekt||'Projekt').split(':')[0]:'Zeus',r.prioritet==='hog'?'hog':r.niva==='projekt'?'projekt':'zeus',r.forfaller_at?'Svara senast '+tid(r.forfaller_at):'')).join('')
    +(ko.data.length>6?'<li class="karta-rad"><a href="#beslut">'+(ko.data.length-6)+' till i beslutskön →</a></li>':'');
  h+='</ul></div>';
@@ -150,7 +163,7 @@ async function vyKarta(){
  h+='<div class="kort"><h2>Pågår</h2><ul class="karta-lista">';
  if(road.fel)h+=kartaOkand('Roadmap',road.fel);
  else{const p=road.data.filter(r=>r.kolumn==='pagar').sort((a,b)=>a.ordning-b.ordning);
-  h+=p.length?p.map(r=>kartaRad('roadmap:'+kartaNyckel(r.rubrik),{rubrik:r.rubrik,text:[r.detalj,r.ref].filter(Boolean).join(' · '),lage:{niva:'info',text:'Pågår enligt roadmapen. Inget här väntar på dig.'},atgarder:[{t:'Öppna Roadmap och audit',h:projektRoadmap(r)}],exempel:'Gör klart det här före nästa skiva.',projekt:r.project_id||null},r.niva==='projekt'?'Projekt':'Zeus',r.niva==='projekt'?'projekt':'zeus',r.detalj)).join('')
+  h+=p.length?p.map(r=>roadRad(r,'Pågår enligt roadmapen. Inget här väntar på dig.','Gör klart det här före nästa skiva.')).join('')
    :'<li class="karta-rad"><span class="dampad">Inget pågår i roadmapen.</span></li>';}
  if(felko.fel)h+=kartaOkand('Felkön',felko.fel);
  else if(felko.data.length)h+=kartaRad('felko',{rubrik:felko.data.length+' uppdrag i felkön',text:felko.data.slice(0,5).map(f=>(f.arbetsyta||'')+': '+String(f.mal||f.id).slice(0,90)).join('\n'),...kartaKortLage({kalla:'felko',atgarder:[{t:'Visa felkön',h:'#zeus',n:'felko'},{t:'Öppna beslutskön',h:'#beslut',n:'ko'}]},D),exempel:'Avfärda gamla Del 1 och kör om Del 2.'},'Fastnat','fel','Stoppvakten frågar dig om dem i beslutskön.');
@@ -163,7 +176,7 @@ async function vyKarta(){
  h+='<div class="kort"><h2>Runt hörnet</h2><ul class="karta-lista">';
  if(road.fel)h+=kartaOkand('Roadmap',road.fel);
  else{const p=road.data.filter(r=>r.kolumn==='planerat').sort((a,b)=>a.ordning-b.ordning).slice(0,6);
-  h+=p.length?p.map(r=>kartaRad('roadmap:'+kartaNyckel(r.rubrik),{rubrik:r.rubrik,text:[r.detalj,r.ref].filter(Boolean).join(' · '),lage:{niva:'info',text:'Planerat i roadmapen. Inget här väntar på dig.'},atgarder:[{t:'Öppna Roadmap och audit',h:projektRoadmap(r)}],exempel:'Ta det här före allt annat som är planerat.',projekt:r.project_id||null},r.niva==='projekt'?'Projekt':'Zeus',r.niva==='projekt'?'projekt':'zeus',r.detalj)).join('')
+  h+=p.length?p.map(r=>roadRad(r,'Planerat i roadmapen. Inget här väntar på dig.','Ta det här före allt annat som är planerat.')).join('')
    :'<li class="karta-rad"><span class="dampad">Inget planerat i roadmapen.</span></li>';}
  h+='</ul></div></section>';
 
@@ -219,6 +232,7 @@ function kartaPanelHtml(){
  return '<div class="karta-panel-huvud"><h2 id="kartaPanelRubrik">'+esc(o.rubrik)+'</h2><button type="button" data-karta-stang>Stäng</button></div>'
   +'<div class="karta-panel-lage '+esc(lage.niva)+'" data-karta-lage="'+esc(lage.niva)+'"><span class="karta-panel-etikett">Läge</span><span class="chip'+(lageKlass?' '+lageKlass:'')+'">'+esc(lageText)+'</span>'+(lage.text?'<span>'+esc(lage.text)+'</span>':'')+'</div>'
   +(o.text?'<p class="karta-panel-text">'+esc(o.text)+'</p>':'')
+  +kartaSvarHtml(o,true)
   +(fel.length?'<section class="karta-panel-fel" aria-label="Vad som är fel"><h3>Vad är fel</h3><ul>'+fel.map(f=>'<li><p>'+esc(f.vad)+'</p><p><b>Nästa steg:</b> '+esc(f.nasta)+'</p></li>').join('')+'</ul></section>':'')
   +'<section class="karta-panel-gora" aria-label="Det här kan du göra"><h3>Det här kan du göra</h3>'
   +(atg.length?'<div class="karta-panel-lankar">'+atg.map(([t,href])=>'<a class="knapp-lank" href="'+esc(href)+'">'+esc(t)+' →</a>').join('')+'</div>':'<p class="dampad">Inget behöver göras nu.</p>')+'</section>'
@@ -226,6 +240,7 @@ function kartaPanelHtml(){
   +(kartaInstr.fel?'<p class="dampad" role="alert">Instruktionerna kunde inte läsas; fältet är avstängt tills de kan det.</p>':'')
   +'<label class="karta-dold" for="kartaText">Instruktion till Claude om '+esc(o.rubrik)+'</label>'
   +'<textarea id="kartaText" rows="4" maxlength="4000" placeholder="Till exempel: '+esc(o.exempel||'Kör det här först nästa pass.')+'"'+(kartaLast||kartaSkickar||kartaInstr.fel?' disabled':'')+'>'+esc(kartaUtkast[k]||'')+'</textarea>'
+  +kartaSvarHint(o)
   +'<div class="rad"><button type="button" class="primar" data-karta-skicka'+(kartaLast||kartaSkickar||kartaInstr.fel?' disabled':'')+'>'+(kartaSkickar?'Skickar…':'Skicka till Claude')+'</button></div>'
   +'<p class="dampad" role="status" id="kartaStatus">'+esc(kartaMeddelande)+'</p></section>'
   +(tidigare.length?'<h3>Tidigare om det här kortet</h3><ul class="karta-lista">'+tidigare.map(i=>{const [t,kl]=KARTA_STATUS[i.status];return '<li class="karta-rad"><span class="chip '+kl+'">'+esc(t)+'</span><b>'+esc(i.text.slice(0,200))+'</b>'+(i.svar?'<span class="dampad">Claude: '+esc(i.svar)+'</span>':'<span class="dampad">Skickad '+esc(tid(i.skapad_at))+'</span>')+'</li>';}).join('')+'</ul>':'');
