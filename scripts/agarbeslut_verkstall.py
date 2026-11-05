@@ -23,18 +23,26 @@ så att ordern blir godkänd och nästa del planeras; den faktiskt mergade heade
 Rapporten görs före verkstalld; misslyckas den står frågan kvar som ja och nästa körning rapporterar igen.
 
 Ligger en självbyggd PR efter main (behind) eller har den konflikt (dirty) tar verkställaren själv in main i
-grenen (merge, aldrig rebase eller force). En konflikt som bara gäller genererade filer löses med mains version;
-annan konflikt ger misslyckad. Sedan byggs de genererade filerna (GENERERADE) om med
-node sites-admin/build.mjs. Pushen görs med appen Zeus byggare så att CI startar. Nekas den (appen saknar
-Workflows, så en merge som tar in ändrade workflows kan nekas) och GitHubs update-branch inte heller går, väntar
-frågan på att Claude uppdaterar grenen (högst 72 timmar efter ja); nästa körning provar den nya headen. En head som inte är R godtas
-bara om samma prov håller för den, och provet görs om vid varje körning utan sparat läge:
+grenen (merge, aldrig rebase eller force). Först avvisas PR:en om den granskade headen ändrar sites-admin/build.mjs
+eller har en symlänk eller submodul under sites-admin/; inget byggs då. En konflikt som bara gäller genererade
+filer löses med mains version; annan konflikt ger misslyckad. Sedan byggs de genererade filerna (GENERERADE) om
+med mains egen sites-admin/build.mjs (aldrig PR:ens). Pushen görs med appen Zeus byggare så att CI startar. Nekas
+den (appen saknar Workflows, så en merge som tar in ändrade workflows kan nekas) och GitHubs update-branch inte
+heller går, väntar frågan på att Claude uppdaterar grenen. Gränsen är 72 timmar efter ja, och den gäller före
+allt annat i den vägen: även ett tillfälligt fel (git, nätet, appens nyckel) ger väntar fram till gränsen.
+Nästa körning provar den nya headen. En head som inte är R godtas bara om samma prov håller för den, och provet
+görs om vid varje körning utan sparat läge:
 
-- R finns i headens historik,
-- samma ändrade filer som i den granskade PR:en, utom de genererade,
-- för varje sådan fil samma ändring från merge-basen mot main som R hade (diffen utan radnummer),
-- de genererade filerna är byggda från källan (node sites-admin/build.mjs --check),
-- PR:en ändrar inte sites-admin/build.mjs (det skriptet körs här, utan nycklar i miljön).
+- headen ligger i samma repo (ingen fork) och R finns i headens historik,
+- ingen symlänk eller submodul under sites-admin/ i R eller headen, och R ändrar inte sites-admin/build.mjs,
+- headens träd är, utom de genererade filerna, exakt det träd som git merge-tree ger för R och den main-commit
+  som headen har tagit in (M = merge-base(head, main): den senaste main-commiten i headens historik, och
+  nuvarande main när headen är exakt merge(R, main)). En konflikt mellan R och M utanför de genererade
+  filerna avvisar headen. Så kan en granskad ändring inte flyttas till ett annat ställe i en fil,
+- de genererade filerna är byggda från källan (M:s sites-admin/build.mjs --check).
+
+build.mjs körs med bara PATH, HOME och LC_ALL i miljön. Det är ingen sandlåda: node kan läsa föräldraprocessens
+miljö (till exempel via /proc), därför körs bara mains egen byggfil.
 
 Sedan krävs grön CI på den nya headen före squash-mergen med exakt sha. Allt annat blir misslyckad med
 orsaken i klartext. Övriga frågor som förut.
@@ -54,6 +62,10 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from cloud.github_app import AppTokenError  # noqa: E402
+
 REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 GRON = {"success", "neutral", "skipped"}
 VANTA_MAX = datetime.timedelta(hours=72)
@@ -61,9 +73,11 @@ VANTA_MAX = datetime.timedelta(hours=72)
 # Sidorna som sites-admin/build.mjs skriver (dess TARGETS); tests/test_agarbeslut.py håller listan lika.
 GENERERADE = frozenset({"sites-admin/index.html", "sites-admin/v3/index.html"})
 BYGGSKRIPT = "sites-admin/build.mjs"
+# Filer som bygget kör. build.mjs importerar i dag bara node:-moduler och har inga egna hjälpfiler.
+BYGGFILER = frozenset({BYGGSKRIPT})
+LANK_LAGEN = ("120000", "160000")   # symlänk och submodul
 SJALV_GREN = re.compile(r"zeus/s-[0-9a-f]{8}-[1-9][0-9]{0,19}")   # cloud/sjalvbygge.branch
 SHA = re.compile(r"[0-9a-f]{40}")
-HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", re.M)
 VERKSTALLARE = ("Zeus verkställare", "zeus-verkstallare@users.noreply.github.com")
 
 
@@ -153,7 +167,7 @@ class Gren:
     """211: git-arbetet för en självbyggd PR. Läser med las_token, pushar med skriv_token() (appen).
 
     Nycklarna finns bara i git-processens miljö (extraheader), aldrig i en fil, en URL eller loggen.
-    node kör main:s sites-admin/build.mjs med en tom miljö."""
+    node kör mains sites-admin/build.mjs med bara PATH, HOME och LC_ALL (ingen sandlåda, se modulens text)."""
 
     def __init__(self, katalog, remote, las_token=None, skriv_token=None, uppdatera_via_api=None,
                  pr_ref=None, node="node"):
@@ -204,11 +218,37 @@ class Gren:
         ut = self.git("diff", "--name-only", "--no-renames", "-z", a, b).stdout
         return {f for f in ut.split("\0") if f}
 
-    def _patch(self, a, b, fil):
-        ut = self.git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--binary",
-                      "-U3", a, b, "--", fil).stdout
-        # Radnummer och blob-id ändras när main har ändrat annat i filen; själva ändringen ska vara lika.
-        return HUNK.sub("@@", "\n".join(r for r in ut.split("\n") if not r.startswith("index ")))
+    def _bas(self, a, b):
+        baser = self.git("merge-base", "--all", a, b, ok=(0, 1)).stdout.split()
+        if len(baser) != 1:
+            raise Avvikelse("ingen entydig merge-bas mellan %s och %s" % (a[:7], b[:7]))
+        return baser[0]
+
+    def _granskad_ok(self, granskad, head, main):
+        """Prov före allt bygge: ingen symlänk eller submodul under sites-admin/, och R ändrar inte bygget."""
+        for sha in (granskad, head):
+            ut = self.git("ls-tree", "-r", "-z", "--full-tree", sha, "--", "sites-admin").stdout
+            for post in ut.split("\0"):
+                lage, _, rest = post.partition(" ")
+                if lage in LANK_LAGEN:
+                    raise Avvikelse("%s i %s är en symlänk eller submodul" % (rest.partition("\t")[2], sha[:7]))
+        andrade = self._andrade(self._bas(granskad, main), granskad) & BYGGFILER
+        if andrade:
+            raise Avvikelse("PR:en ändrar %s, som verkställaren inte kör" % ", ".join(sorted(andrade)))
+
+    def _forvantat(self, granskad, main_i_head):
+        """Trädet för R med main_i_head intagen (git merge-tree). Konflikt utanför GENERERADE -> Avvikelse."""
+        r = self.git("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z",
+                     "--merge-base", self._bas(granskad, main_i_head), main_i_head, granskad, ok=(0, 1))
+        delar = r.stdout.split("\0")
+        if r.returncode == 1:
+            utanfor = {f for f in delar[1:] if f} - GENERERADE
+            if utanfor or not any(delar[1:]):
+                raise Avvikelse("den granskade headen och main %s krockar (%s)"
+                                % (main_i_head[:7], ", ".join(sorted(utanfor)[:5]) or "okänd fil"))
+        if not SHA.fullmatch(delar[0]):
+            raise Avvikelse("git merge-tree gav inget träd")
+        return delar[0]
 
     def _worktree(self, sha):
         d = tempfile.mkdtemp(prefix="zeus-verkstall-")
@@ -219,14 +259,27 @@ class Gren:
         self.git("worktree", "remove", "--force", d, ok=(0, 128))
         self.git("worktree", "prune", ok=(0, 128))
 
-    def _bygg(self, d, *flaggor):
-        if not os.path.isfile(os.path.join(d, BYGGSKRIPT)):
-            raise Avvikelse("%s saknas" % BYGGSKRIPT)
+    def _bygg(self, d, main, *flaggor):
+        """Kör mains build.mjs (aldrig worktreens) mot worktreens sites-admin/.
+
+        build.mjs hittar sina sökvägar via import.meta.url (sin egen plats), inte via cwd eller argument.
+        Därför läggs mains fil i en egen tillfällig fil i worktreens sites-admin/; den committas aldrig."""
+        kod = self.git("cat-file", "blob", "%s:%s" % (main, BYGGSKRIPT), ok=(0, 128))
+        if kod.returncode != 0:
+            raise Avvikelse("%s saknas i main" % BYGGSKRIPT)
+        mapp = os.path.join(d, os.path.dirname(BYGGSKRIPT))
+        if os.path.islink(mapp) or not os.path.isdir(mapp):
+            raise Avvikelse("%s saknas" % os.path.dirname(BYGGSKRIPT))
+        fd, skript = tempfile.mkstemp(prefix=".zeus-bygg-main-", suffix=".mjs", dir=mapp)
         try:
-            r = subprocess.run([self.node, BYGGSKRIPT, *flaggor], cwd=d, capture_output=True, text=True, timeout=120,
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(kod.stdout)
+            r = subprocess.run([self.node, skript, *flaggor], cwd=d, capture_output=True, text=True, timeout=120,
                                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": d, "LC_ALL": "C"})
         except subprocess.TimeoutExpired:
             raise Avvikelse("%s tog för lång tid" % BYGGSKRIPT) from None
+        finally:
+            os.unlink(skript)
         return r.returncode == 0
 
     def verifiera(self, granskad, head, main):
@@ -235,28 +288,31 @@ class Gren:
             raise Avvikelse("ogiltig sha")
         if self.git("merge-base", "--is-ancestor", granskad, head, ok=(0, 1, 128)).returncode != 0:
             raise Avvikelse("den granskade headen %s finns inte i grenens historik" % granskad[:7])
-        bas_r = self.git("merge-base", granskad, main).stdout.strip()
-        bas_h = self.git("merge-base", head, main).stdout.strip()
-        fore, nu = self._andrade(bas_r, granskad), self._andrade(bas_h, head)
-        if BYGGSKRIPT in fore | nu:
-            raise Avvikelse("PR:en ändrar %s, som verkställaren inte kör" % BYGGSKRIPT)
-        fore, nu = fore - GENERERADE, nu - GENERERADE
-        if fore != nu:
-            raise Avvikelse("andra filer än de granskade har ändrats (%s)" % ", ".join(sorted(fore ^ nu)[:5]))
-        for fil in sorted(fore):
-            if self._patch(bas_r, granskad, fil) != self._patch(bas_h, head, fil):
-                raise Avvikelse("ändringen i %s är inte den granskade" % fil)
+        self._granskad_ok(granskad, head, main)
+        # Den main som headen faktiskt har tagit in: den senaste main-commiten i headens historik.
+        # Är headen exakt merge(R, main) är det nuvarande main.
+        main_i_head = self._bas(head, main)
+        forvantat = self._forvantat(granskad, main_i_head)
+        avvikande = self._andrade(forvantat, head + "^{tree}") - GENERERADE
+        if avvikande:
+            raise Avvikelse("andra ändringar än de granskade med main %s intagen (%s)"
+                            % (main_i_head[:7], ", ".join(sorted(avvikande)[:5])))
         d = self._worktree(head)
         try:
-            if not self._bygg(d, "--check"):
+            if not self._bygg(d, main_i_head, "--check"):
                 raise Avvikelse("de genererade filerna är inte byggda från källan (%s --check)" % BYGGSKRIPT)
         finally:
             self._bort(d)
 
-    def uppdatera(self, nr, ref, granskad, head, main):
+    def uppdatera(self, nr, ref, granskad, head, main, repo=None):
         """Tar in main i grenen med en merge-commit, bygger om, provar och pushar. Ger den nya headen."""
         if not isinstance(ref, str) or not SJALV_GREN.fullmatch(ref):
             raise Avvikelse("grenen %s är ingen självbyggd gren" % ref)
+        if _ar_fork(repo):
+            raise Avvikelse("headen ligger i ett annat repo")
+        if not all(isinstance(s, str) and SHA.fullmatch(s) for s in (granskad, head, main)):
+            raise Avvikelse("ogiltig sha")
+        self._granskad_ok(granskad, head, main)   # före merge och bygge
         d = self._worktree(head)
         try:
             if self.git("merge", "--no-ff", "--no-edit", "-m", "Tar in main (%s) i PR #%d (verkställaren, 211)"
@@ -271,7 +327,7 @@ class Gren:
                 self.git("checkout", "--theirs", "--", *sorted(konflikter), cwd=d)
                 self.git("add", "--", *sorted(konflikter), cwd=d)
                 self.git("commit", "--no-edit", "--quiet", cwd=d)
-            if not self._bygg(d):
+            if not self._bygg(d, main):
                 raise Avvikelse("%s gick inte att köra efter mergen" % BYGGSKRIPT)
             self.git("add", "--", *sorted(f for f in GENERERADE if os.path.isfile(os.path.join(d, f))), cwd=d)
             ombyggd = self.git("diff", "--cached", "--quiet", cwd=d, ok=(0, 1)).returncode == 1
@@ -293,6 +349,15 @@ class Gren:
         raise PushNekad("pushen av merge-commiten %s nekades" % ny[:7])
 
 
+def _ar_fork(repo):
+    """Sant om headen inte ligger i Zeus eget repo. Saknat repo (borttagen fork) räknas som fork."""
+    return not isinstance(repo, str) or repo.lower() != REPO.lower()
+
+
+def _head_repo(pr):
+    return ((pr.get("head") or {}).get("repo") or {}).get("full_name")
+
+
 def _avvikelse(gren, pr, nr, sjalv):
     """None om headen är den granskade eller provet i Gren.verifiera håller för den; annars orsaken."""
     head = pr["head"]["sha"]
@@ -300,8 +365,7 @@ def _avvikelse(gren, pr, nr, sjalv):
         return None
     if gren is None:
         raise RuntimeError("git-arbetet för självbyggda PR:er saknas")
-    repo = ((pr.get("head") or {}).get("repo") or {}).get("full_name", REPO)
-    if str(repo).lower() != REPO.lower():
+    if _ar_fork(_head_repo(pr)):
         return "headen ligger i ett annat repo"
     h, main = gren.hamta(nr, pr["head"].get("ref"))
     if h != head:
@@ -311,6 +375,42 @@ def _avvikelse(gren, pr, nr, sjalv):
     except Avvikelse as e:
         return str(e)
     return None
+
+
+_ANDRAD = ("PR #%d har ändrats efter Zeus granskning (%s, granskad %s) på annat sätt än att main togs in: %s. "
+           "Den mergas inte.")
+
+
+def _efter_main(zeus, fraga, pr, nr, sjalv, nu, gren):
+    """211: verkställaren tar själv in main i en självbyggd PR (före CI-kollen: en PR med konflikt får ingen CI)."""
+    head = pr["head"]["sha"]
+    # Gränsen först, oavsett vad som hände förra gången: main kan röra sig snabbare än CI blir klar.
+    if nu - _besvarad(fraga) > VANTA_MAX:
+        zeus.verkstall(fraga["id"], "misslyckad",
+                       "PR #%d kunde inte uppdateras mot main och mergas inom 72 timmar efter ditt ja." % nr)
+        return "#%d gav upp efter 72 h" % nr
+    try:
+        if fel := _avvikelse(gren, pr, nr, sjalv):
+            zeus.verkstall(fraga["id"], "misslyckad", _ANDRAD % (nr, head[:7], sjalv["head_sha"][:7], fel))
+            return "#%d ändrad efter granskningen" % nr
+        if gren is None:
+            raise RuntimeError("git-arbetet för självbyggda PR:er saknas")
+        h, main = gren.hamta(nr, pr["head"].get("ref"))
+        if h != head:
+            raise RuntimeError("grenen ändrades under körningen")
+        ny = gren.uppdatera(nr, pr["head"].get("ref"), sjalv["head_sha"], head, main, _head_repo(pr))
+    except Avvikelse as e:
+        zeus.verkstall(fraga["id"], "misslyckad",
+                       "PR #%d ligger efter main och kunde inte uppdateras säkert: %s. Den mergas inte." % (nr, e))
+        return "#%d kunde inte uppdateras" % nr
+    except PushNekad:
+        # Claude uppdaterar då grenen med sin egen nyckel; nästa körning provar den nya headen.
+        return ("#%d kunde inte uppdateras av appen (troligen workflowfiler från main); "
+                "väntar på att Claude uppdaterar grenen (högst 72 timmar efter ditt ja)" % nr)
+    except (RuntimeError, AppTokenError) as e:
+        # Tillfälligt fel (git, nätet, appens nyckel): frågan väntar och provas igen, högst 72 timmar efter ja.
+        return "#%d kunde inte uppdateras nu (%s); väntar, högst 72 timmar efter ditt ja" % (nr, e)
+    return "#%d: main togs in (%s); väntar på CI på den nya headen" % (nr, (ny or "via GitHub")[:7])
 
 
 def ci_lage(gh, sha):
@@ -366,34 +466,12 @@ def hantera(gh, zeus, fraga, nu, gren=None):
         return "#%d markerad klar för granskning (HTTP %s)" % (nr, code)
 
     head = pr["head"]["sha"]
-    if sjalv and (fel := _avvikelse(gren, pr, nr, sjalv)):
-        zeus.verkstall(fraga["id"], "misslyckad",
-                       "PR #%d har ändrats efter Zeus granskning (%s, granskad %s) på annat sätt än att main "
-                       "togs in: %s. Den mergas inte." % (nr, head[:7], sjalv["head_sha"][:7], fel))
-        return "#%d ändrad efter granskningen" % nr
     state = pr.get("mergeable_state")
     if sjalv and state in ("behind", "dirty"):
-        # 211: verkställaren tar själv in main (före CI-kollen: en PR med konflikt får ingen CI).
-        if gren is None:
-            raise RuntimeError("git-arbetet för självbyggda PR:er saknas")
-        h, main = gren.hamta(nr, pr["head"].get("ref"))
-        if h != head:
-            raise RuntimeError("grenen ändrades under körningen")
-        try:
-            ny = gren.uppdatera(nr, pr["head"].get("ref"), sjalv["head_sha"], head, main)
-        except Avvikelse as e:
-            zeus.verkstall(fraga["id"], "misslyckad",
-                           "PR #%d ligger efter main och kunde inte uppdateras säkert: %s. Den mergas inte." % (nr, e))
-            return "#%d kunde inte uppdateras" % nr
-        except PushNekad:
-            # Claude uppdaterar då grenen med sin egen nyckel; nästa körning provar den nya headen.
-            if nu - _besvarad(fraga) > VANTA_MAX:
-                zeus.verkstall(fraga["id"], "misslyckad",
-                               "PR #%d kunde inte uppdateras mot main inom 72 timmar efter ditt ja." % nr)
-                return "#%d gav upp efter 72 h" % nr
-            return ("#%d kunde inte uppdateras av appen (troligen workflowfiler från main); "
-                    "väntar på att Claude uppdaterar grenen" % nr)
-        return "#%d: main togs in (%s); väntar på CI på den nya headen" % (nr, (ny or "via GitHub")[:7])
+        return _efter_main(zeus, fraga, pr, nr, sjalv, nu, gren)
+    if sjalv and (fel := _avvikelse(gren, pr, nr, sjalv)):
+        zeus.verkstall(fraga["id"], "misslyckad", _ANDRAD % (nr, head[:7], sjalv["head_sha"][:7], fel))
+        return "#%d ändrad efter granskningen" % nr
     lage, roda = ci_lage(gh, head)
     besvarad = _besvarad(fraga)
     if lage != "gron":
@@ -430,8 +508,6 @@ def hantera(gh, zeus, fraga, nu, gren=None):
 def app_token():
     """211: nyckel från appen Zeus byggare för Project-Zeus (Contents och Pull requests), så att pushen
     startar CI. En push med workflowets egen token startar inga workflows."""
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
     from cloud import github_app
     return github_app.installation_token_sjalv(
         os.environ.get("ZEUS_BYGGARE_APP_ID", ""), os.environ.get("ZEUS_BYGGARE_APP_KEY", ""),
