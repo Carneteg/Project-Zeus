@@ -374,6 +374,28 @@ class Forbedomningen(Flodet):
         self.assertIn('Tidigare försök med ordern (kort)', forsta)
         self.assertIn('ci_rod – testet saknades', forsta)
 
+    def test_forbedomningens_granskare_foljer_med(self):
+        # 226: byter förbedömningen byggare och granskare följer granskaren med i ordern (och historiken).
+        fabrik_klasser = []
+
+        def fabrik(klass, pv):
+            fabrik_klasser.append(klass)
+            if klass == 'granska':
+                return FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                    'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+            return FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                              [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]])
+        o = order()
+        res = pp.run_order(o, db=FakeDb(), tokens=self.token, vaxel_factory=fabrik, workroot=self.work / 'r3',
+                           run_id=3, request=FakeGitHub(), sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git,
+                           sleep=lambda s: None,
+                           forbedom=lambda o, ws: {'bygg': True, 'klass': 'koda-stor', 'leverantor': 'moonshot',
+                                                   'modell': 'kimi-k3', 'granskare_leverantor': 'gemini_vertex_eu',
+                                                   'granskare_modell': 'gemini-3.5-flash-lite'})
+        self.assertTrue(res['ok'])
+        self.assertEqual(o['granskare'], {'leverantor': 'gemini_vertex_eu', 'modell': 'gemini-3.5-flash-lite'})
+        self.assertEqual(o['_forsok']['granskare'], 'gemini_vertex_eu/gemini-3.5-flash-lite')
+
     def test_databasen_tillater_forbedomningens_anrop(self):
         for namn in ('zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga'):
             self.assertIn(namn, pp.RPC)
