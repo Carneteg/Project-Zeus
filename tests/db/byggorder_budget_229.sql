@@ -1,4 +1,4 @@
--- 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas. Självtestet ska ge 21 av 21 gröna och
+-- 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas. Självtestet ska ge 23 av 23 gröna och
 -- rättigheterna stämma; sedan mutationsprov: tas en spärr, loggningen, återstarten, Zeus egen höjning eller golvet bort
 -- ska rätt prov i zeus_selftest_byggorder_budget_229() bli rött. Varje mutation rullas tillbaka.
 -- Körs av tests/db/selftest.sh.
@@ -11,7 +11,7 @@ begin
     n := n + 1;
     if not r.ok then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
-  if n <> 21 then raise exception '229: väntade 21 prov, fick %: %', n, fel; end if;
+  if n <> 23 then raise exception '229: väntade 23 prov, fick %: %', n, fel; end if;
   if fel <> '' then raise exception '229: självtest rött: %', fel; end if;
   if has_function_privilege('anon', 'zeus_byggorder_hoj_budget(uuid, numeric, text)', 'execute')
      or has_function_privilege('anon', 'zeus_byggorder_budget_zeus(uuid, numeric, text)', 'execute')
@@ -287,5 +287,15 @@ rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_budget_svep()',
   'if coalesce((zeus_installning(''nodstopp'') #>> ''{}'')::boolean, false) then', 'if false then', '(t)');
+rollback;
+-- 229 på 227 (95e0865): väntan för budgetens skull löses med höjningen.
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'if v_vanta is not null and coalesce(current_setting(''zeus.modellbudget_prov'', true), '''') <> ''1'' then',
+  'if false then', '(v)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)', '          v_vanta := null;
+', '', '(v)');
 rollback;
 
