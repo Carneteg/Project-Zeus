@@ -2,7 +2,7 @@
 -- Regelverket: docs/specs/MODELLROLLER.md.
 --
 -- Tobias 2026-11-05: spärren för personuppgifter tas bort. Beslutet gäller alla leverantörer, inte bara DeepSeek och
--- Xiaomi MiMo. Grind gäller bara första gången något involverar andra människor (inte en flagga per leverantör).
+-- Xiaomi MiMo. Kunddata ingår inte i beslutet (Tobias 2026-11-05): DeepSeek och MiMo får aldrig kunddata eller nycklar.
 --
 -- Fyndet (Qodo, High): med en nyckel för DeepSeek eller MiMo i arbetsytan projekt är modellerna anropbara
 -- (zeus_modell_anropbar, 190). Modellvalet kan då välja dem: zeus_granskare_kandidater sorterar klassen granska efter
@@ -15,8 +15,9 @@
 --    personuppgifter (eller krävde tillstånd för dem) får den meningen utbytt mot att spärren är borttagen. Bara den
 --    meningen byts (replace), så att en ägaredit i övrigt står kvar; saknas meningen läggs beslutet till sist.
 --    Moonshots krav på Tobias uttryckliga tillstånd innan opublicerat material skickas (0.6) står kvar.
---    En redigerad anteckning: varje mening som fortfarande spärrar personuppgifter tas bort oavsett formulering
---    (zeus_personuppgifter_sparrmonster_228). Standardvärdet för kolumnen blir true.
+--    Finns inte den exakta ursprungliga meningen (ägaren har redigerat anteckningen) tas ingenting bort; bara
+--    beslutsraden läggs till sist. Anteckningen är information, och spärren är redan borta. Standardvärdet för
+--    kolumnen blir true.
 --    Kolumnen står kvar (Kommandobryggan visar den) men styr ingenting.
 -- 2. Växeln (samma PR): PERSONUPPGIFTSSPARR, personuppgiftSkip och kontraktsfältet utan_personuppgifter är
 --    borttagna, så spärren kan inte komma tillbaka genom en flagga. Växeln måste driftsättas om med 228.
@@ -34,33 +35,27 @@ update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok
 -- den inte.
 alter table zeus_providers alter column personuppgifter_ok set default true;
 
--- En mening som spärrar personuppgifter, i de formuleringar anteckningarna har haft (inga/inte för/aldrig/utan/ej
--- personuppgifter, personuppgifter kräver/sätts/får inte, personuppgifter_ok sätts). Beslutsmeningen matchar inte.
-create or replace function zeus_personuppgifter_sparrmonster_228()
-returns text language sql immutable set search_path = '' as $$
-  select '(\m(inga|inte|aldrig|utan|ej|förbjud\w*)\s+([^\s.!?]+\s+){0,3}personuppgift(er|erna)?\M)'
-         || '|(\mpersonuppgift(er|erna)?\s+(kräver|krävs|sätts|får\s+inte|ska\s+inte|skickas\s+inte|tillåts\s+inte)\M)'
-         || '|(\mpersonuppgifter_ok\s+(sätts|är\s+false)\M)'
-$$;
-revoke all on function zeus_personuppgifter_sparrmonster_228() from public, anon, authenticated, service_role;
-
--- Den nya anteckningen för en leverantör: meningen som spärrade personuppgifter byts mot beslutet, och resten av
--- anteckningen (även en ägaredit) står kvar. Saknas beslutet läggs det till sist. För moonshot byts bara delen om
--- personuppgifter: kravet på Tobias uttryckliga tillstånd innan opublicerat material skickas (0.6) står kvar, och
--- läggs till om en redigerad anteckning inte längre har det. Egen funktion så att självtestet kan pröva redigerade
--- anteckningar.
+-- Den nya anteckningen för en leverantör: bara de kända, exakta ursprungliga spärrmeningarna byts mot beslutet.
+-- Allt annat (även en ägaredit, och en mening som inte är exakt den ursprungliga) står kvar oförändrat; saknas
+-- beslutet läggs det till sist. För moonshot byts bara delen om personuppgifter: kravet på Tobias uttryckliga
+-- tillstånd innan opublicerat material skickas (0.6) står kvar, och läggs till om det saknas (aldrig två gånger).
+-- Samma för deepseek och xiaomi_mimo med kravet att aldrig skicka kunddata eller nycklar (kunddata ingår inte i
+-- Tobias beslut).
+-- Egen funktion så att självtestet kan pröva redigerade anteckningar.
 create or replace function zeus_personuppgifter_anteckning_228(p_id text, p_anteckning text)
 returns text language plpgsql immutable set search_path = '' as $$
 declare
   beslut constant text := 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).';
   krav constant text := '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.';
+  -- Kunddata ingår inte i beslutet (Tobias 2026-11-05): kravet står kvar för deepseek och xiaomi_mimo.
+  kunddata constant text := 'Aldrig kunddata eller nycklar och aldrig las-stor.';
   a text := coalesce(p_anteckning, '');
 begin
   a := case p_id
     when 'deepseek' then replace(a, ' men aldrig personuppgifter, kunddata eller nycklar, och aldrig las-stor.',
-                                 '. ' || beslut || ' Aldrig nycklar och aldrig las-stor.')
+                                 '. ' || beslut || ' ' || kunddata)
     when 'xiaomi_mimo' then replace(a, ' men aldrig personuppgifter, kunddata eller nycklar, och aldrig las-stor.',
-                                    '. ' || beslut || ' Aldrig nycklar och aldrig las-stor.')
+                                    '. ' || beslut || ' ' || kunddata)
     when 'gemini_aistudio' then replace(a, 'Inte för personuppgifter (0.8).', beslut)
     when 'moonshot' then replace(a, '0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd.',
                                  krav || ' ' || beslut)
@@ -68,11 +63,9 @@ begin
     when 'nebius' then replace(a, 'Delad endpoint garanterar inte region; personuppgifter kräver dessutom en dedikerad EU-endpoint (ADR-001).',
                                'Delad endpoint garanterar inte region (ADR-001). ' || beslut)
     else a end;
-  -- Qodo (#546): en redigerad anteckning kan formulera spärren annorlunda. Varje mening som fortfarande spärrar
-  -- personuppgifter tas bort, oavsett hur den är formulerad; övriga meningar står kvar.
-  a := coalesce((select string_agg(m, ' ' order by n)
-                   from unnest(regexp_split_to_array(btrim(a), '(?<=[.!?])\s+')) with ordinality x(m, n)
-                  where m <> '' and m !~* public.zeus_personuppgifter_sparrmonster_228()), '');
+  if p_id in ('deepseek', 'xiaomi_mimo') and position('aldrig kunddata' in lower(a)) = 0 then
+    a := coalesce(nullif(btrim(a), '') || ' ', '') || kunddata;
+  end if;
   if p_id = 'moonshot' and position('inget opublicerat material utan Tobias uttryckliga tillstånd' in a) = 0 then
     a := coalesce(nullif(btrim(a), '') || ' ', '') || krav;
   end if;
@@ -261,7 +254,10 @@ begin
       if coalesce(v.anteckning, '') not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%' then
         msg := coalesce(msg || '; ', '') || v.id || ': anteckningen säger inte att spärren är borttagen';
       end if;
-      if v.anteckning ~* zeus_personuppgifter_sparrmonster_228() then
+      if v.anteckning like any (array['%men aldrig personuppgifter, kunddata eller nycklar%', '%Inte för personuppgifter (0.8).%',
+                                       '%0.6: inga personuppgifter och inget opublicerat material%',
+                                       '%personuppgifter_ok sätts av Tobias när villkoren är uppfyllda.%',
+                                       '%personuppgifter kräver dessutom en dedikerad EU-endpoint%']) then
         msg := coalesce(msg || '; ', '') || v.id || ': anteckningen spärrar fortfarande personuppgifter';
       end if;
     end loop;
@@ -270,34 +266,37 @@ begin
          and column_name = 'personuppgifter_ok') is distinct from 'true' then
       msg := coalesce(msg || '; ', '') || 'standardvärdet för personuppgifter_ok är inte true';
     end if;
+    -- DeepSeek och MiMo: kunddata är fortfarande spärrat (Tobias 2026-11-05).
+    if exists (select 1 from zeus_providers where id in ('deepseek', 'xiaomi_mimo') and anteckning not like '%Aldrig kunddata eller nycklar%') then
+      msg := coalesce(msg || '; ', '') || 'deepseek/xiaomi_mimo: kravet att aldrig skicka kunddata saknas';
+    end if;
     -- Moonshot: kravet på tillstånd för opublicerat material står kvar (0.6), också efter en ägaredit.
     if (select anteckning from zeus_providers where id = 'moonshot') not like '%inget opublicerat material utan Tobias uttryckliga tillstånd%' then
       msg := coalesce(msg || '; ', '') || 'moonshot: kravet på tillstånd för opublicerat material saknas';
     end if;
+    -- Redigerade anteckningar: bara de exakta ursprungliga meningarna byts; allt annat står kvar oförändrat och
+    -- beslutsraden läggs till sist. Moonshots krav läggs till om det saknas, aldrig två gånger.
     for v in select * from (values
-        ('0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd. Ägarens rad.', 'Ägarens rad.'),
-        ('OpenAI-format. 0.6: Inga personuppgifter eller opublicerat material utan Tobias tillstånd! Lagring i Singapore.', 'Lagring i Singapore.'),
-        ('Skicka aldrig några personuppgifter hit. Ägarens rad.', 'Ägarens rad.'),
-        ('Ägarens rad. Personuppgifter kräver Tobias uttryckliga tillstånd.', 'Ägarens rad.'),
-        ('OpenAI-format. Ägaren skrev om allt.', 'Ägaren skrev om allt.'),
-        ('', ''),
-        (null, '')) x(fore, kvar) loop
-      k := zeus_personuppgifter_anteckning_228('moonshot', v.fore);
-      if k not like '%inget opublicerat material utan Tobias uttryckliga tillstånd%' or k not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%'
-         -- oberoende av mönstret: utöver beslutsmeningen nämns inte personuppgifter alls
-         or replace(k, 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).', '') ~* 'personuppgift'
-         or position(v.kvar in k) = 0 then
-        msg := coalesce(msg || '; ', '') || 'moonshot efter redigering (' || coalesce(v.fore, 'null') || '): ' || coalesce(k, 'null');
+        ('moonshot', '0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd. Ägarens rad.', '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228). Ägarens rad.'),
+        ('moonshot', 'Ägarens rad. 0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.', 'Ägarens rad. 0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('moonshot', 'OpenAI-format. Ägaren skrev om allt.', 'OpenAI-format. Ägaren skrev om allt. 0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('moonshot', '', '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('moonshot', null, '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('nebius', 'Personuppgifter kräver kryptering. Aldrig nycklar.', 'Personuppgifter kräver kryptering. Aldrig nycklar. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('deepseek', 'Personuppgifter kräver kryptering. Aldrig nycklar.', 'Personuppgifter kräver kryptering. Aldrig nycklar. Aldrig kunddata eller nycklar och aldrig las-stor. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('deepseek', 'Ägarens rad. Aldrig kunddata.', 'Ägarens rad. Aldrig kunddata. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('xiaomi_mimo', 'Skicka aldrig personuppgifter hit. Aldrig las-stor.', 'Skicka aldrig personuppgifter hit. Aldrig las-stor. Aldrig kunddata eller nycklar och aldrig las-stor. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('xiaomi_mimo', 'OpenAI-format. Data behandlas var som helst (Tobias 2026-11-05) men aldrig personuppgifter, kunddata eller nycklar, och aldrig las-stor.',
+         'OpenAI-format. Data behandlas var som helst (Tobias 2026-11-05). Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228). Aldrig kunddata eller nycklar och aldrig las-stor.'),
+        ('gemini_aistudio', 'AI Studio-nyckel. Inte för personuppgifter (0.8).', 'AI Studio-nyckel. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('mistral', 'Mistral. personuppgifter_ok sätts av Tobias när villkoren är uppfyllda.', 'Mistral. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('anthropic', 'Ägarens egen text. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).', 'Ägarens egen text. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')) x(id, fore, vantat) loop
+      k := zeus_personuppgifter_anteckning_228(v.id, v.fore);
+      if k is distinct from v.vantat then
+        msg := coalesce(msg || '; ', '') || v.id || ' (' || coalesce(v.fore, 'null') || '): fick ' || coalesce(k, 'null');
       end if;
     end loop;
-    if 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).' ~* zeus_personuppgifter_sparrmonster_228()
-       or '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.' ~* zeus_personuppgifter_sparrmonster_228()
-       or 'inget publicerat personuppgiftsbiträdesavtal (ADR-001).' ~* zeus_personuppgifter_sparrmonster_228() then
-      msg := coalesce(msg || '; ', '') || 'spärrmönstret träffar beslutet, kravet eller ett faktum';
-    end if;
-    k := zeus_personuppgifter_anteckning_228('deepseek', 'Ägarens egen text.');
-    if k <> 'Ägarens egen text. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).' then msg := coalesce(msg || '; ', '') || 'en ägaredit bevarades inte: ' || k; end if;
-    test := 'alla leverantörer: personuppgifter_ok = true, anteckningen säger att spärren är borttagen (Tobias 2026-11-05); moonshot behåller kravet på tillstånd för opublicerat material';
+    test := 'alla leverantörer: personuppgifter_ok = true, anteckningen säger att spärren är borttagen (Tobias 2026-11-05); moonshot behåller kravet på tillstånd för opublicerat material, deepseek och xiaomi_mimo kravet att aldrig skicka kunddata';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 2. las-stor är oförändrad: en rad, Vertex EU, och spärren nekar de två.

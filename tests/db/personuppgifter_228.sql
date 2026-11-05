@@ -75,10 +75,42 @@ end $$;
 select pg_temp.rott('kravet läggs inte till efter en ägaredit', array[1]);
 rollback;
 
--- A5. Spärrmönstret träffar ingenting (bara exakta meningar byts, som före Qodos fynd): prov 1 rött.
+-- A5. Den exakta ursprungliga meningen byts inte längre (gemini_aistudio): prov 1 rött.
 begin;
-create or replace function zeus_personuppgifter_sparrmonster_228() returns text language sql immutable set search_path = '' as $f$ select '^$' $f$;
-select pg_temp.rott('redigerad spärrmening står kvar', array[1]);
+do $$ begin
+  execute replace(pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure),
+                  'replace(a, ''Inte för personuppgifter (0.8).'', beslut)', 'a');
+  if pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure) like '%Inte för personuppgifter (0.8)%' then
+    raise exception 'mutationen hittade inte texten';
+  end if;
+end $$;
+select pg_temp.rott('den exakta spärrmeningen byts inte', array[1]);
+rollback;
+-- A6. En mening som inte är exakt den ursprungliga tas bort (som med 5079405:s mönster): prov 1 rött.
+begin;
+do $$ begin
+  execute replace(pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure),
+                  '  if p_id = ''moonshot'' and position(',
+                  '  a := replace(a, ''Personuppgifter kräver kryptering. '', '''');' || chr(10) || '  if p_id = ''moonshot'' and position(');
+end $$;
+select pg_temp.rott('en redigerad mening tas bort', array[1]);
+rollback;
+
+-- A7. Kunddatakravet borttaget ur deepseeks anteckning: prov 1 rött.
+begin;
+update zeus_providers set anteckning = replace(anteckning, 'Aldrig kunddata eller nycklar', 'Aldrig nycklar') where id = 'deepseek';
+select pg_temp.rott('kunddatakravet borttaget', array[1]);
+rollback;
+-- A8. Funktionen lägger inte till kunddatakravet efter en ägaredit: prov 1 rött.
+begin;
+do $$ begin
+  execute replace(pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure),
+                  'if p_id in (''deepseek'', ''xiaomi_mimo'') and position(', 'if false and position(');
+  if pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure) not like '%if false and position(''aldrig kunddata''%' then
+    raise exception 'mutationen hittade inte texten';
+  end if;
+end $$;
+select pg_temp.rott('kunddatakravet läggs inte till', array[1]);
 rollback;
 
 -- B. En uteslutning av de två i zeus_modell_anropbar (den spärr Tobias inte vill ha): proven 3 och 4 röda.

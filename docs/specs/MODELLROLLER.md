@@ -15,8 +15,9 @@ numera att köra utanför EU". Qodo: "Pilot först".
    en logg eller ett testfall. Växeln vägrar ett anrop som innehåller en hemlighet (`containsSecret`).
 2. **Personuppgiftsspärren är borttagen** enligt Tobias beslut 2026-11-05 (migration 228), för alla leverantörer.
    Varje rad i `zeus_providers` har `personuppgifter_ok = true`, och **data till DeepSeek och MiMo kan behandlas
-   utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). Kunddata spärras inte heller; ägaren
-   vill bara ha en grind första gången något involverar andra människor. De två är fortfarande tillåtna bara i
+   utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). **Kunddata är fortfarande spärrat:**
+   kunddata ingår inte i beslutet (Tobias 2026-11-05), så DeepSeek och MiMo får aldrig kunddata eller nycklar
+   (anteckningen i `zeus_providers` och `MODELLROLLER` i `_shared/uppdrag.ts`). De två är fortfarande tillåtna bara i
    arbetsytorna `zeus` och `projekt`, aldrig i `mingle`, `refraim` eller `aurefold` utan ett nytt ägarbeslut.
    Bakgrund: 225 satte `personuppgifter_ok = false` för de två, och växeln hoppade då över dem i varje steg om
    anropet inte satte ett fält som ingen anropare satte. Med en nyckel i `projekt` valde modellvalet MiMo som
@@ -42,7 +43,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
 |---|---|
 | **Varför** | Mycket billig och kapabel öppen modell. Den sänker kostnaden per godkänt resultat där volymen är stor och kvalitetskravet är avgränsat. |
 | **När** | Asynkrona jobb i stora volymer där kostnaden avgör och ett fel fångas av ett prov: `klassa`, `sammanfatta`, `skriva`, `koda-liten`. |
-| **Inte** | Arkitektur, säkerhet, rotorsak (`MODELLRUTT-4`), slutgranskning, `las-stor`, publicering. |
+| **Inte** | Arkitektur, säkerhet, rotorsak (`MODELLRUTT-4`), slutgranskning, `las-stor`, publicering, kunddata. |
 | **Hur** | Växeln i OpenAI-format mot `https://api.deepseek.com` (`leverantor.deepseek.bas_url`; bara DeepSeeks egna adresser godtas). Modell `deepseek-flash` (DeepSeeks alias som i dag pekar på V4.1 Flash; priset kontrolleras igen när aliaset byter modell). Leverantören tänker som standard (resonemang), och resonemangets tokens räknas som utdata. |
 | **Ordning** | Sist i de fyra klasserna. Den flyttas fram av rekommendationen (billigast *godkända* först, 0.9) när den klarat klassens provuppgifter, eller av ägaren med Sätt först. |
 | **Pris** | 3,30 kr in, 13,20 kr ut, 0,07 kr cacheträff per miljon tokens (DeepSeeks toppris × 11 kr/USD; lågpriset räknas inte). Ett `klassa`-anrop med 2 000 tokens in och 200 ut kostar högst cirka 0,01 kr. |
@@ -54,7 +55,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
 |---|---|
 | **Varför** | Den starkaste öppna modellen vi har tillgång till, med 1M tokens kontext och förståelse av text, bild, ljud och video. Den ger en tredje leverantör för stora kodändringar och en granskare som inte är byggaren. |
 | **När** | `koda-stor` (flerstegsuppdrag) och `granska` (en annan leverantörs bygge). |
-| **Inte** | `las-stor` (EU-spärren), slutligt beslut i säkerhetsfrågor utan en andra granskare. **Bild, ljud och video används inte genom växeln än:** OpenAI-översättningen tar bara text och verktyg, och ett anrop med bilder hoppar över modellen. Multimodal användning kräver en egen ändring i växeln och ett eget ja. |
+| **Inte** | `las-stor` (EU-spärren), kunddata, slutligt beslut i säkerhetsfrågor utan en andra granskare. **Bild, ljud och video används inte genom växeln än:** OpenAI-översättningen tar bara text och verktyg, och ett anrop med bilder hoppar över modellen. Multimodal användning kräver en egen ändring i växeln och ett eget ja. |
 | **Hur** | Växeln i OpenAI-format mot `https://api.xiaomimimo.com/v1` (`leverantor.xiaomi_mimo.bas_url`; Token Plan-värdarna har egna nycklar och godtas inte). Modell `mimo-v2.6-pro`. Taket på svaret skickas som `max_completion_tokens`. Modellen tänker som standard; resonemanget räknas som utdata. |
 | **Ordning** | Sist i `koda-stor` och `granska`, samma regel för framflyttning som DeepSeek. |
 | **Pris** | 4,79 kr in, 9,57 kr ut, 0,04 kr cacheträff per miljon tokens (Overseas-priset × 11 kr/USD; cacheskrivning är tillfälligt gratis). |

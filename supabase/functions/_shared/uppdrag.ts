@@ -180,19 +180,19 @@ export interface Modellroll {
 }
 
 /** Tobias 2026-11-05: nycklar för DeepSeek och Xiaomi MiMo; utanför EU är tillåtet utom las-stor. Samma dag (228):
- *  spärren för personuppgifter tas bort. */
+ *  spärren för personuppgifter tas bort; kunddata ingår inte i beslutet och är fortfarande spärrat. */
 export const MODELLROLLER: Readonly<Record<string, Modellroll>> = Object.freeze({
   deepseek: Object.freeze({
     syfte: "billig arbetare för stora volymer och asynkrona jobb där kostnaden avgör",
     roller: Object.freeze(["bygg", "typa"] as Roll[]),
     klasser: Object.freeze(["klassa", "sammanfatta", "skriva", "koda-liten"] as Klass[]),
-    aldrig: "nycklar, las-stor, arkitektur, säkerhet, slutgranskning",
+    aldrig: "nycklar, kunddata, las-stor, arkitektur, säkerhet, slutgranskning",
   }),
   xiaomi_mimo: Object.freeze({
     syfte: "komplexa uppgifter med stor kontext och granskning av en annan leverantörs bygge",
     roller: Object.freeze(["bygg", "granska"] as Roll[]),
     klasser: Object.freeze(["koda-stor", "granska"] as Klass[]),
-    aldrig: "nycklar, las-stor, granska sitt eget bygge, bild/ljud/video genom växeln",
+    aldrig: "nycklar, kunddata, las-stor, granska sitt eget bygge, bild/ljud/video genom växeln",
   }),
 });
 
