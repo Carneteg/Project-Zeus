@@ -1,8 +1,8 @@
 # Board OS — styrelsen driver portföljen
 
-> **Underordnat [`docs/zeus/AUTONOMI.md`](zeus/AUTONOMI.md) från 2026-11-05.** Zeus beslutar själv om interna saker inom taken, även att starta och stoppa interna projekt (klass A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (klass B), och nycklar, konton, destruktiv SQL, nödstopp och höjning av totaltaket (2 500 kr/mån) kräver alltid en människa (klass C). Det gäller före stycket nedan och resten av stadgan där de krockar.
+> **Underordnat [`docs/zeus/AUTONOMI.md`](zeus/AUTONOMI.md) från 2026-11-05.** Zeus beslutar själv om interna saker inom taken, även att starta och stoppa interna projekt (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B), och nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak (2 500 kr/mån) kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, genomförs i migration 235). Det gäller före stycket nedan och resten av stadgan där de krockar.
 >
-> **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
+> **Underordnat `docs/ZEUS-UPPDRAG.md` (2026-10-14, B11, historik där AUTONOMI.md säger annat).** Zeus är ett leveranssystem: uppdrag som Tobias beställt, idéer får föreslås och utredas inom budget, men inga egna projekt- eller byggstarter. Ett bygge kräver rådets utlåtande och Tobias uttryckliga godkännande. Hela Zeus har ett tak på 500 kr/mån. Där texten nedan säger annat är den historik och gäller inte.
 
 *Ägarens kursändring 2026-09-16. Detta dokument är stadgan. Där den
 krockar med äldre text i ROADMAP gäller detta, och den äldre texten är
@@ -27,19 +27,23 @@ maskinen, binder ägaren eller rör pengar är hans klick.
 
 - Genererar initiativ och idéer (Board OS-mötet: sex platser, debatt,
   omröstning, memo).
-- Pausar och avslutar projekt. **Bara ägaren startar eller återaktiverar ett projekt** (059, B1); styrelsen föreslår med `board_idea`. Max 10 aktiva — databastrigger.
+- Pausar och avslutar projekt. Interna projekt startas och återaktiveras av Zeus (BK-A, [AUTONOMI.md](zeus/AUTONOMI.md)); spärren i 059 tas bort i en migration i fas 1. Tills dess startar bara ägaren eller SQL ett projekt, och styrelsen föreslår med `board_idea`. Max 10 aktiva — databastrigger.
 - Prioriterar, delar ut uppdrag (**max 12 per dag** — databastrigger).
 - Veckovis portföljgenomgång: BUILD / CHANGE / WAIT / KILL per projekt
   med motivering, röster per plats och ordförandens syntes.
 
 ## Vad som kräver ägarens klick
 
-Utgifter, avtal, villkor, nya konton, publicering, annonser som går
-live, meddelanden till människor i hans namn, och allt som inte går att
-ångra. Läggs i beslutskön med rekommendation, motivering, konsekvens av
-tystnad och deadline.
+Det som [AUTONOMI.md](zeus/AUTONOMI.md) lägger i BK-B och BK-C (ändrat 2026-11-05):
+första gången per projekt och kategori för publicering, meddelanden till
+nya mottagare, pris och betalning från kund, annonser, avtal och villkor,
+personuppgifter, kontakt med en enskild person och större riktningsändring
+av portföljen (BK-B); alltid för nycklar, konton, destruktiv SQL, pengar
+ut från hans konto, juridik, nödstopp och projektens totaltak (BK-C).
+Läggs i beslutskön med rekommendation, motivering, konsekvens av
+tystnad och deadline. Interna utgifter inom taken är BK-A.
 
-**Obesvarat är aldrig godkänt** (gäller frågor i klass B och C). Databasen vägrar dessutom styrelsen
+**Obesvarat är aldrig godkänt** (gäller frågor i BK-B och BK-C). Databasen vägrar dessutom styrelsen
 (service_role) att sätta en begäran till godkänd eller avslagen — bara
 en inloggad ägare kan det.
 

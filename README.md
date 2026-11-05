@@ -1,6 +1,6 @@
 # Project Zeus
 
-> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (klass A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (klass B). Nycklar, konton, destruktiv SQL, nödstopp och höjning av totaltaket kräver alltid en människa (klass C).
+> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, genomförs i migration 235).
 >
 > **Styrande uppdrag: [Zeus v2.0](docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version, och AUTONOMI.md före båda.
 
@@ -29,15 +29,15 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 1. **Idéer:** veckovis idébevakning, daglig GitHub-bevakning och Tobias egna förslag. Underlaget ska beskriva problem, målgrupp, belagd efterfrågan, konkurrens, intäktsmodell, kostnad, risker och stoppvillkor.
 2. **Analys:** alla aktiva rådsskills, sedan Domaren och sist The board. En rekommendation är aldrig ett godkännande.
-3. **Beslut:** Zeus beslutar om interna starter, budget inom taken och mandat (klass A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (klass B).
+3. **Beslut:** Zeus beslutar om interna starter, budget inom taken och mandat (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B).
 4. **Genomförande:** inom godkänd budget och mandat bygger och publicerar Zeus produkten, marknadsför, säljer, tar betalt och svarar kunder. Kalla B2B-utskick kräver även granskning av första omgången enligt uppdraget.
 5. **Uppföljning:** varje projekt rapporterar mot budget och stoppvillkor. Zeus stoppar ett internt projekt själv och loggar beslutet.
 
 **Modellväxeln är en kärnfunktion:** modellval ska väga kvalitet, faktisk kostnad och tid per uppgift. Betalda modellsteg ska gå genom samma budgetkontroll och loggning.
 
-**Budget:** när migration 212 är verifierad i drift är den globala modellbudgeten **2 000 kr per månad**, under Zeus totala tak **2 500 kr**. Första självbyggpiloten har **250 kr**, därefter **500 kr**, och varje parallellt körd byggorder högst **100 kr**; större order körs seriellt. Fram till dess gäller driftens nuvarande inställningar. Zeus höjer en budget själv bara inom cellens och planens ram; totaltaket höjer bara Tobias (AUTONOMI.md).
+**Budget:** när migration 212 är verifierad i drift är den globala modellbudgeten **2 000 kr per månad**, under det totala taket för projekten **2 500 kr**. Zeus egen cell har inget penningtak (Tobias 2026-11-05, genomförs i migration 235); kvar finns skydd mot loopar, larm om takten och nödstoppet. Första självbyggpiloten har **250 kr**, därefter **500 kr**, och varje parallellt körd byggorder högst **100 kr**; större order körs seriellt. Fram till dess gäller driftens nuvarande inställningar. Zeus höjer en budget själv bara inom cellens och planens ram; totaltaket höjer bara Tobias (AUTONOMI.md).
 
-**Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton och domäner skapar Tobias, och första avtalet per projekt kräver hans ja. Ändringar i Zeus egen kod mergas enligt klass A i AUTONOMI.md; ändringar i Zeus regler kräver hans klick. Produktkod får publiceras inom projektets mandat efter hans första ja per projekt. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
+**Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton och domäner skapar Tobias, och första avtalet per projekt kräver hans ja. Ändringar i Zeus egen kod mergas enligt BK-A i AUTONOMI.md; ändringar i Zeus regler kräver hans klick. Produktkod får publiceras inom projektets mandat efter hans första ja per projekt. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 
 **Privat projekt. Publicera inget härifrån, forka inte publikt, dela aldrig
 nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
@@ -82,7 +82,7 @@ Full genomgång: `OPERATIONS.md`.
 
 ## Doktrin och dokument
 
-- `docs/zeus/AUTONOMI.md` — överordnad styrregel: beslutsklasserna A, B och C, vad som når beslutskön och vilka grindar som ändras i 229–233
+- `docs/zeus/AUTONOMI.md` — överordnad styrregel: beslutsklasserna BK-A, BK-B och BK-C, vad som når beslutskön och vilka grindar som ändras i 229–233
 - `docs/BOARD_OS.md` — styrelsens stadga: mandat, grindar, tak, trappa, Stripe
 - `docs/LESSONS.md` — bindande arbets- och säkerhetsregler, läses före varje uppdrag
 - `docs/ROADMAP.md` — vision och säkerhetscharter
