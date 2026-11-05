@@ -28,6 +28,7 @@ const CK_SCHEMAS={
  lev:@contract("views/zeus_providers.row.schema.json"),
  korning:@contract("views/zeus_trad_korningar.row.schema.json"),
  agentakt:@contract("views/zeus_agent_aktivitet.row.schema.json"),
+ infra:@contract("views/zeus_projekt_infrastruktur.row.schema.json"),
  riktningArgs:@contract("rpc/zeus_riktning_korrigera.args.schema.json"),
  riktningSvar:@contract("rpc/zeus_riktning_korrigera.response.schema.json"),
 };
@@ -51,6 +52,9 @@ const lasLeverantorer=()=>lasVy('zeus_providers',CK_SCHEMAS.lev,q=>q.order('id')
 // O7e: byggagenternas PR-aktivitet (221). Samma regel: läsfel eller en rad som bryter kontraktet ger tom
 // lista, och de fyra byggagentkorten säger då "ingen aktivitet rapporterad".
 const lasAgentAktivitet=()=>lasVy('zeus_agent_aktivitet',CK_SCHEMAS.agentakt,q=>q.order('agent')).catch(()=>[]);
+// Zeus egen cell (211) känns igen på sin infrarad: zeus_projekt_status har varken repo, slug eller sjalv
+// (arbetsyta är arbetsytans slug, inte projektets). Läsfel ger tom lista; då ritas cellen som ett projekt.
+const lasProjektInfra=()=>lasVy('zeus_projekt_infrastruktur',CK_SCHEMAS.infra,q=>q).catch(()=>[]);
 const lasKorningar=()=>lasVy('zeus_trad_korningar',CK_SCHEMAS.korning,q=>q.order('startad_at',{ascending:false,nullsFirst:false}).limit(200)).catch(()=>[]);
 // Vilket projekt varje växelanrop hör till: zeus_kostnadsposter (kalla ai, post_id = anropets id)
 // tar projektet från uppdraget eller byggordern. Kan vyn inte läsas blir kopplingen tom och kortet
@@ -175,8 +179,20 @@ function ckPrjLage(p){
  return {lage:'vantar',puls};
 }
 const CK_FASER=[['IDÉ',250],['ANALYS',430],['BYGGE',610],['MARKNAD',790]];
-function ckFasIndex(fas){const f=String(fas||'').toLowerCase();
- if(/id[eé]/.test(f))return 0;if(/analys|valid|utred|plan/.test(f))return 1;if(/bygg|utveckl/.test(f))return 2;return 3;}
+// Kolumnen för en känd fas, annars -1. Bara Lansering, Intäkt och Skala är MARKNAD; Pausat, Stoppad,
+// Avvecklat, tom och okänd fas är ingen kolumn (Tobias 2026-11-05: Zeus egen cell gick till MARKNAD
+// för att allt okänt hamnade där).
+function ckFasKand(fas){const f=String(fas||'').trim().toLowerCase();
+ if(/^id[eé]/.test(f))return 0;if(/analys|valid|utred|plan/.test(f))return 1;if(/bygg|utveckl/.test(f))return 2;
+ if(/^(lansering|int[äa]kt|skala)/.test(f))return 3;return -1;}
+// Okänd eller pausad fas: projektets senaste kända fas (sedd i en tidigare läsning), annars IDÉ.
+function ckFasIndex(fas,senaste){const i=ckFasKand(fas);if(i>=0)return i;const j=ckFasKand(senaste);return j>=0?j:0;}
+const ckSenasteFas=new Map();
+// Zeus egen cell: infraradens sjalv, eller exakt Zeus repo eller slug (211). Fälten prövas också på
+// projektraden ifall vyn en dag bär dem.
+const CK_SJALV_REPO='Carneteg/Project-Zeus',CK_SJALV_SLUG='project-zeus';
+const ckArSjalvRad=r=>!!r&&(r.sjalv===true||r.repo===CK_SJALV_REPO||r.slug===CK_SJALV_SLUG);
+const ckArSjalv=(p,infra)=>ckArSjalvRad(p)||(infra||[]).some(r=>r&&r.project_id===p.project_id&&ckArSjalvRad(r));
 function ckSenasteVaxelPerProjekt(d){
  const m=new Map();
  for(const r of d.vaxel){const pid=d.vaxelProjekt.get(r.id);if(!pid)continue;
@@ -367,32 +383,54 @@ function ckProjektModell(d){
   const agent=vaxelPer.get(p.project_id)||null;
   const ring=puls&&puls.delar>0?{andel:puls.klara/puls.delar,mitt:puls.klara+'/'+puls.delar,etikett:puls.klara+' av '+puls.delar+' delar klara (godkänd plan)'}
    :{andel:t?b/t:0,mitt:(t?Math.round(b/t*100):0)+'%',etikett:cell?'Budget denna månad: '+kr(b)+(t?' av '+kr(t):''):'Ingen budgetcell: köpt hittills '+kr(b)};
-  return {p,cell,b,t,lage,puls,agent,ring,fas:ckFasIndex(p.fas)};
+  const kand=ckFasKand(p.fas);
+  if(kand>=0)ckSenasteFas.set(p.project_id,p.fas);
+  // Zeus egen cell går aldrig till marknaden: den ritas som självbygge bredvid hubben, inte i en faskolumn.
+  // fasOkand: varken fasen eller en tidigare sedd fas är känd (t.ex. pausad vid första läsningen). Projektet
+  // står då i IDÉ, men noden säger att fasen är okänd i stället för att låtsas att det är en idé.
+  const senaste=ckSenasteFas.get(p.project_id);
+  return {p,cell,b,t,lage,puls,agent,ring,sjalv:ckArSjalv(p,d.infra),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
  });
- return {projekt};
+ // De vanliga projekten: pipelinen och rubrikens antal räknar samma rader, utan självbygget.
+ return {projekt,vanliga:projekt.filter(q=>!q.sjalv),sjalv:projekt.filter(q=>q.sjalv)};
 }
 function ckKartaProjekt(d,m){
  const HX=130,HY=290;
- let h='<svg class="ck-svg" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc('Pipeline med '+m.projekt.length+' projekt')+'">';
+ let h='<svg class="ck-svg" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc('Pipeline med '+m.vanliga.length+' projekt')+'">';
  for(const [namn,x] of CK_FASER)h+='<text class="fasetikett" x="'+(x-40)+'" y="36">'+esc(namn)+'</text><line class="faslinje" x1="'+(x+55)+'" y1="48" x2="'+(x+55)+'" y2="540"></line>';
- const perKol=[[],[],[],[]];for(const q of m.projekt)perKol[q.fas].push(q);
+ const perKol=[[],[],[],[]];for(const q of m.vanliga)perKol[q.fas].push(q);
  let linjer='',noder='';
  perKol.forEach((kol,i)=>{
   // Som mockup E: noderna sprids i höjdled så att linjerna från hubben inte ligger på varandra.
-  const x=CK_FASER[i][1],bas=[200,400,160,330][i],steg=kol.length>1?Math.min(150,380/(kol.length-1)):0;
-  const start=kol.length>1?Math.max(110,Math.min(bas-steg*(kol.length-1)/2,490-steg*(kol.length-1))):bas;
+  // Självbygget (130,120) har sina etiketter ned till y ≈ 192. IDÉ-kolumnens översta nod börjar då på y 150,
+  // så att dess etiketter (y+64 och uppåt) alltid ligger under satellitens, hur långt namnet än är.
+  const ovre=i===0&&m.sjalv.length?150:110;
+  const x=CK_FASER[i][1],bas=[200,400,160,330][i],steg=kol.length>1?Math.min(150,(490-ovre)/(kol.length-1)):0;
+  const start=kol.length>1?Math.max(ovre,Math.min(bas-steg*(kol.length-1)/2,490-steg*(kol.length-1))):bas;
   kol.forEach((q,j)=>{
    const y=Math.round(start+j*steg),id='prj:'+q.p.project_id,mx=(HX+x)/2;
    const farg=q.lage==='dodad'||q.lage==='pausad'?'var(--dampad)':'var(--projekt)';
    const linjeKl=q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':'';
    linjer+=ckLinjeSvg(id,'M'+HX+','+HY+' C'+mx+','+HY+' '+mx+','+y+' '+(x-52)+','+y,farg,linjeKl+(ckArbetar(id)&&!linjeKl?' aktiv':''));
-   const sub=q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(String(q.p.fas||'').toUpperCase()+' · '+(q.lage==='arbetar'?'ARBETAR':'VÄNTAR'));
+   const sub=(q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(String(q.p.fas||'').toUpperCase()+' · '+(q.lage==='arbetar'?'ARBETAR':'VÄNTAR')))
+    +(q.fasOkand&&q.lage!=='arbetar'&&q.lage!=='vantar'?' · FAS OKÄND':'');
    noder+=ckNodSvg({id,x,y,r:46,farg,klass:(q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':q.lage==='arbetar'?'arbetar':'')+(ckArbetar(id)&&q.lage!=='dodad'?' arbetar':''),
     namn:String(q.p.namn||'').slice(0,22),sub,subKlass:q.lage==='stillast'?'still':q.lage==='dodad'?'dod':'',
     ring:q.ring,mitt:q.lage==='dodad'?'✕':q.ring.mitt,
     agent:q.agent?{farg:ckFarg(q.agent.provider),titel:'Senast: '+ckLevNamn(q.agent.provider)+' · '+(q.agent.model||'')}:null});
   });
  });
+ // Självbygget: Zeus egen cell som satellit ovanför hubben, med delarna som ring. Klick öppnar cellen som förut.
+ for(const q of m.sjalv){
+  const id='prj:'+q.p.project_id,x=HX,y=120,farg=q.lage==='dodad'||q.lage==='pausad'?'var(--dampad)':'var(--du)';
+  const linjeKl=q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':'';
+  linjer+=ckLinjeSvg(id,'M'+(HX-54)+','+HY+' C'+(HX-110)+','+HY+' '+(HX-110)+','+y+' '+(x-34)+','+y,farg,'sjalv '+linjeKl+(ckArbetar(id)&&!linjeKl?' aktiv':''));
+  const sub=q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(q.lage==='arbetar'?'BYGGER SIG SJÄLV':'VÄNTAR');
+  noder+=ckNodSvg({id,x,y,r:34,farg,klass:'sjalv '+(q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':q.lage==='arbetar'?'arbetar':'')+(ckArbetar(id)&&q.lage!=='dodad'?' arbetar':''),
+   namn:'Självbygge',etikett:'Självbygge, Zeus egen cell',sub,subKlass:q.lage==='stillast'?'still':q.lage==='dodad'?'dod':'',
+   ring:q.ring,mitt:q.lage==='dodad'?'✕':q.ring.mitt,
+   agent:q.agent?{farg:ckFarg(q.agent.provider),titel:'Senast: '+ckLevNamn(q.agent.provider)+' · '+(q.agent.model||'')}:null});
+ }
  return h+linjer+noder+ckHubSvg(HX,HY,54,'Zeus Core','KONTROLLPLAN',76)+'</svg>';
 }
 function ckKortProjekt(d,m){
@@ -564,7 +602,7 @@ function ckVyHtml(d){
  }else{
   const m=ckProjektModell(d);
   const totalt=d.celler.find(c=>c.niva==='totalt');
-  huvud=ckHuvud(d,'PROJEKTKARTA · CELLNIVÅ',m.projekt.filter(q=>q.lage==='arbetar'||q.lage==='vantar').length,m.projekt.length,
+  huvud=ckHuvud(d,'PROJEKTKARTA · CELLNIVÅ',m.vanliga.filter(q=>q.lage==='arbetar'||q.lage==='vantar').length,m.vanliga.length,
    totalt?ckTal(totalt.forbrukat_manad_sek):m.projekt.reduce((s,q)=>s+q.b,0),totalt?ckTal(totalt.budget_sek):0,'PORTFÖLJ DENNA MÅNAD');
   karta=ckKartaProjekt(d,m);kort=ckKortProjekt(d,m);titel='Pipeline · projektens färd genom faserna';tagg='LIVE · zeus_projekt_puls';
  }
@@ -717,14 +755,14 @@ function ckStangModal(){ckLive.modal=null;if(ckData)ckApplicera(ckData);}
 // ---- Huvudvy ----
 async function vyCockpit(){
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet()]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra()]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   const [vaxelProjekt,agarRader]=await Promise.all([lasVaxelProjekt(vaxel),lasAgarbeslutRader(agarIds)]);
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
   if(aktuellRutt&&aktuellRutt.id!=='cockpit')return;
-  ckData={vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),leverantorer,korningar,agentAktivitet};
+  ckData={vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),leverantorer,korningar,agentAktivitet,infra};
   ckLevRader=new Map(leverantorer.map(r=>[r.id,r]));
   ckLive.pagar=new Set(ckAgentModell(ckData).lev.filter(l=>l.pagar.length&&!l.avstangd&&!l.stoppad).map(l=>'lev:'+l.p));
   const nya=ckDiff(ckData);
