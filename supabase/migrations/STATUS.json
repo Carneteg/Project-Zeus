@@ -176,7 +176,8 @@
     "217",
     "218",
     "219",
-    "220"
+    "220",
+    "221"
   ],
   "ej_i_drift": [
     "039",
@@ -185,8 +186,7 @@
     "129",
     "130",
     "131",
-    "132",
-    "221"
+    "132"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -255,6 +255,6 @@
     "218": "Driftsatt 2026-11-04 kl. 08:23:34 UTC från merge 9329a372f07988735fc0eb6ba931153434c4c2d6 (#471), Supabase-version 20261104082334. Markör zeus.drift_ja: '218 Tobias ja i chatten 2026-11-04; Codex operator'. Exakt körtext verifierad mot lagrad SQL; md5 464879b2dfc4e8048881e84f67ea3488. Torrkörning med rollback och driftprov 7/7; larm_217 8/8. Cron zeus-exekverare-prov jobb 28 aktivt */10. Bytesdag 2026-11-05, inga historiska dygn byter mått. Security 13/0/132/1: enbart väntat nytt authenticated-fynd för zeus_exekverare_dygn_lage(date). Performance oförändrat. Första manuella provet och cronproven 08:30/08:40 UTC lyckades utan hinder. Första avslutade dygn ännu inte verifierat. Kvitto docs/reviews/MIGRATION-218-DRIFT-2026-11-04.md.",
     "219": "Driftsatt 2026-11-05 kl. 06:05:03 UTC från merge 0d259cd (#488, självtestets testprojekt pausade), Supabase-version 20261105060503. Markör zeus.drift_ja: '219 Tobias i chatten 2026-11-05: ja merga 488 och kör 219'. Exakt körtext verifierad mot lagrad SQL; md5 ad47c942cc5e34475032893c74e984d9. Torrkörning med rollback 3/3 och driftprov zeus_selftest_paritet_219 3/3. DDL-vakt: 3 rader med markör, 0 utanför flödet. Security oförändrat 13/0/132/1, performance oförändrat 117/14/1. Kvitto docs/reviews/MIGRATION-219-DRIFT-2026-11-05.md.",
     "220": "Driftsatt 2026-11-05 kl. 06:28:17 UTC från merge 2f4d81a (#517), Supabase-version 20261105062817. Markör zeus.drift_ja: '220 Tobias i chatten 2026-11-05: ja merga 517 och kör 220'. Exakt körtext verifierad mot lagrad SQL; md5 6ab8cebc5adbf5202b2059c75b8fa350. Torrkörning med rollback: aterstallning 4/4, leveranssteg 8/8, driftstatus 4/4. Samma i drift efter installation. DDL-vakt: 2 rader med markör, 0 utanför flödet. Platstaket oförändrat (platser_max 10, platser_fran_start 3). Security oförändrat 13/0/132/1. Kvitto docs/reviews/MIGRATION-220-DRIFT-2026-11-05.md.",
-    "221": "Ej i drift. Kör efter 220. Migrationen ger tabellen zeus_agent_pr, vyn zeus_agent_aktivitet (security invoker) och zeus_agent_pr_rapportera(jsonb) bara för service_role; självtestet zeus_selftest_agentaktivitet_221 är security invoker och bara för postgres. Ingen ny security definer som authenticated kan köra: säkerhetsrapportens baslinje 13/0/132/1 ska vara oförändrad efter installation. Workflowet .github/workflows/zeus-agentaktivitet.yml (bara schemalagt var tionde minut, kör alltid main) avslutas grönt med en notis tills 221 är i drift (PGRST202); därefter rapporterar det."
+    "221": "Driftsatt 2026-11-05 kl. 07:13:37 UTC från merge fcbe700 (#521), Supabase-version 20261105071337. Markör zeus.drift_ja: '221 Tobias i chatten 2026-11-05: ja merga 519 och 521 och kör 221'. Exakt körtext verifierad mot lagrad SQL; md5 6b61153551b788094c481a40526672a3. Torrkörning med rollback och driftprov zeus_selftest_agentaktivitet_221 5/5. DDL-vakt: 8 rader med markör, 0 utanför flödet. Första installationsförsöket 07:06 avbröts av Supabase-kopplingens säkerhetsfråga (drop policy if exists) utan att något ändrades; andra försöket med Tobias vid skärmen lyckades. Security oförändrat 13/0/132/1. Workflowet zeus-agentaktivitet.yml rapporterar från och med nu. Kvitto docs/reviews/MIGRATION-221-DRIFT-2026-11-05.md."
   }
 }
