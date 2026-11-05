@@ -1,4 +1,4 @@
--- 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas. Självtestet ska ge 17 av 17 gröna och
+-- 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas. Självtestet ska ge 21 av 21 gröna och
 -- rättigheterna stämma; sedan mutationsprov: tas en spärr, loggningen, återstarten, Zeus egen höjning eller golvet bort
 -- ska rätt prov i zeus_selftest_byggorder_budget_229() bli rött. Varje mutation rullas tillbaka.
 -- Körs av tests/db/selftest.sh.
@@ -11,7 +11,7 @@ begin
     n := n + 1;
     if not r.ok then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
-  if n <> 17 then raise exception '229: väntade 17 prov, fick %: %', n, fel; end if;
+  if n <> 21 then raise exception '229: väntade 21 prov, fick %: %', n, fel; end if;
   if fel <> '' then raise exception '229: självtest rött: %', fel; end if;
   if has_function_privilege('anon', 'zeus_byggorder_hoj_budget(uuid, numeric, text)', 'execute')
      or has_function_privilege('anon', 'zeus_byggorder_budget_zeus(uuid, numeric, text)', 'execute')
@@ -183,7 +183,7 @@ select pg_temp.mutera('zeus_byggorder_nasta(uuid)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_budgetstopp(uuid)',
-  '(Budgeten räcker inte|budget_sp|budget tog slut|Stoppad vid kostnadstak|ingen modell ryms)', '.', '(h)');
+  '(Budgeten räcker inte|budget_spärr: uppdraget har förbrukat|budget tog slut|Stoppad vid kostnadstak|ingen modell ryms)', '.', '(h)');
 rollback;
 -- 229 efter granskningen: felkön, svepet och låset.
 begin;
@@ -199,7 +199,8 @@ select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
-  'v_hinder := zeus_byggorder_budget_hinder(o.id, p_budget);', 'null;', '(n)');
+  'v_hinder := coalesce(zeus_byggorder_budget_sjalv_tak(o.id), zeus_byggorder_budget_hinder(o.id, p_budget));',
+  'v_hinder := zeus_byggorder_budget_sjalv_tak(o.id);', '(n)');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
@@ -221,5 +222,70 @@ begin;
 select pg_temp.mutera('zeus_byggorder_budget_sjalv(uuid,numeric,text,text,jsonb)', 'perform zeus_byggorder_budget_las(p_order);', 'null;', '(q)');
 rollback;
 begin;
-select pg_temp.mutera('zeus_byggorder_budget_las(uuid)', 'for update', '', '(q)');
+select pg_temp.mutera('zeus_byggorder_budget_las(uuid)', 'pg_advisory_xact_lock(', 'pg_advisory_xact_lock_shared(', '(q)');
 rollback;
+-- Andra granskningen av #549 (3d5c7e6): taket, svepets händelser, låset i förbedömningen, behovet och vakterna.
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv(uuid,numeric,text,text,jsonb)',
+  'coalesce(zeus_byggorder_budget_sjalv_tak(o.id), ', 'coalesce(null, ', '(r)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
+  'coalesce(zeus_byggorder_budget_sjalv_tak(o.id), ', 'coalesce(null, ', '(r)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_tak(uuid)', 'if s.skapad_at > now() - interval ''1 day'' then', 'if false then', '(i)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_tak(uuid)',
+  'if not exists (select 1 from zeus_forsok f where f.order_id = p_order and f.skapad_at > s.skapad_at)',
+  'if false and not exists (select 1 from zeus_forsok f where f.order_id = p_order and f.skapad_at > s.skapad_at)', '(r)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_svep()',
+  'and e.created_at > coalesce((select max(f.skapad_at) from zeus_forsok f where f.order_id = o.id), ''-infinity''::timestamptz))', ')', '(r)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'perform zeus_byggorder_budget_las((select x.id', 'perform ((select x.id', '(q)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_behov(uuid)', '''uppdraget har förbrukat (', '''förbrukat (', '(u)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_behov(uuid)', 'v_brist := m[1]::numeric + m[3]::numeric - m[2]::numeric;', 'v_brist := 400;', '(u)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_behov(uuid)', 'return ceil(o.budget_sek * 1.5);', 'return 499;', '(u)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_kor_igen(uuid,uuid,boolean,text,text)',
+  'and ((status = ''failed'' and i_felko) or (p_avfardat and status = ''cancelled''))', '', '(u)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_hoj_budget(uuid,numeric,text)',
+  'if t.id is not null and zeus_projekt_pausar(o.project_id) then', 'if false then', '(s)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
+  'when zeus_projekt_pausar(o.project_id) then ''projektet pausar''', 'when false then ''x''', '(s)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_svep()', 'and not zeus_projekt_pausar(o.project_id)
+     order by o.created_at limit 20', '
+     order by o.created_at limit 20', '(s)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
+  'then ''ordern har en begärd eller startad körning''', 'and false then ''x''', '(t)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
+  'when not exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = ''godkand'') then ''planen är inte godkänd''',
+  'when false then ''x''', '(t)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_svep()',
+  'if coalesce((zeus_installning(''nodstopp'') #>> ''{}'')::boolean, false) then', 'if false then', '(t)');
+rollback;
+
