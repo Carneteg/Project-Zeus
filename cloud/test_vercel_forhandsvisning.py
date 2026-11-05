@@ -14,12 +14,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import mock
+import contextlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 import unittest
+import urllib.error
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vercel_forhandsvisning as vf  # noqa: E402
@@ -376,7 +379,7 @@ class Skriptet(unittest.TestCase):
         self.assertFalse(any("build" == a or "production" in a for a in cmd))
         self.assertFalse(any("token" in a.lower() for a in cmd), "token går bara via miljön")
 
-    def deploy(self, miljo, kor=None, projekt="admin,ship", filer=()):
+    def deploy(self, miljo, kor=None, projekt="admin,ship", filer=(), vercel=None):
         kalla = Path(self.tmp.name) / "kalla"
         kalla.mkdir(exist_ok=True)
         for f in filer:
@@ -385,7 +388,8 @@ class Skriptet(unittest.TestCase):
         ut = Path(self.tmp.name) / "resultat.json"
         args = SimpleNamespace(projekt=projekt, kalla=str(kalla), cli="/cli/vercel", head="b" * 40, pr="12", ut=str(ut))
         with mock.patch.dict(os.environ, miljo, clear=True):
-            kod = vf.deploy(args, kor=kor or (lambda *a, **k: self.fail("CLI:n får inte köras")))
+            kod = vf.deploy(args, kor=kor or (lambda *a, **k: self.fail("CLI:n får inte köras")),
+                            hamta=vercel or VercelAttrapp())
         return kod, json.loads(ut.read_text(encoding="utf-8"))
 
     def test_utan_token_gront_och_ingen_cli(self):
@@ -465,6 +469,208 @@ class Skriptet(unittest.TestCase):
                                     "url": "https://evil.example/x.vercel.app", "fel": ""}])
         self.assertEqual(poster[0]["state"], "failure")
         self.assertNotIn("target_url", poster[0])
+
+
+
+HEMLIGT = "HEMLIGT-VARDE-SOM-ALDRIG-FAR-SYNAS"
+
+
+class Lassparrad(dict):
+    """En env-post vars värde inte får läsas: försöker koden läsa value faller provet."""
+
+    def __getitem__(self, nyckel):
+        if nyckel == "value":
+            raise AssertionError("värdet lästes")
+        return super().__getitem__(nyckel)
+
+    def get(self, nyckel, standard=None):
+        if nyckel == "value":
+            raise AssertionError("värdet lästes")
+        return super().get(nyckel, standard)
+
+
+def env(key, target, **extra):
+    return Lassparrad(key=key, target=target, type="encrypted", value=HEMLIGT, **extra)
+
+
+class VercelAttrapp:
+    """Svarar som Vercels API för de tre projekten. Standard: inga Preview-variabler och SSO för previews."""
+
+    def __init__(self, envs=None, skydd=None, projekt=None):
+        self.envs = envs or {}
+        self.skydd = skydd or {}
+        self.projekt = projekt or {}
+        self.urls = []
+
+    def __call__(self, url, token):
+        self.urls.append((url, token))
+        for rot, (_, pid) in vf.PROJEKT.items():
+            if url == vf.env_url(pid):
+                return {"envs": self.envs.get(rot, [env("PUBLIC_X", ["production", "development"])]),
+                        "pagination": {"count": 1, "next": None, "prev": None}}
+            if url == vf.projekt_url(pid):
+                if rot in self.projekt:
+                    return self.projekt[rot]
+                return {"id": pid, "name": vf.PROJEKT[rot][0], **self.skydd.get(
+                    rot, {"ssoProtection": {"deploymentType": "all_except_custom_domains"}})}
+        raise AssertionError(f"oväntad adress {url}")
+
+
+class Svar:
+    def __init__(self, status, kropp):
+        self.status, self.kropp = status, kropp
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self.kropp
+
+
+class Projektkontrollen(unittest.TestCase):
+    """Före varje deploy: inga miljövariabler för Preview och Deployment Protection för Preview."""
+
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def deploy(self, vercel, projekt="admin,ship,sites-admin"):
+        kalla = Path(self.tmp.name) / "kalla"
+        kalla.mkdir(exist_ok=True)
+        ut = Path(self.tmp.name) / "resultat.json"
+        anrop = self.anrop = []
+
+        def kor(cmd, **kw):
+            anrop.append(kw["env"]["VERCEL_PROJECT_ID"])
+            return SimpleNamespace(returncode=0, stdout="https://p-abc.vercel.app\n", stderr="")
+
+        args = SimpleNamespace(projekt=projekt, kalla=str(kalla), cli="/cli/vercel", head="b" * 40, pr="12", ut=str(ut))
+        with mock.patch.dict(os.environ, {"VERCEL_TOKEN": "t"}, clear=True):
+            kod = vf.deploy(args, kor=kor, hamta=vercel)
+        return kod, anrop
+
+    def nekas(self, vercel, projekt="admin,ship,sites-admin"):
+        with self.assertRaises(vf.Nekad) as fel:
+            self.deploy(vercel, projekt)
+        self.assertNotIn(HEMLIGT, str(fel.exception))
+        self.assertEqual(self.anrop, [], "inget projekt får deployas när ett nekas")
+        return str(fel.exception)
+
+    def test_rena_projekt_deployas_och_bara_metadata_lases(self):
+        vercel = VercelAttrapp()
+        kod, anrop = self.deploy(vercel)
+        self.assertEqual(kod, 0)
+        self.assertEqual(anrop, [pid for _, pid in vf.PROJEKT.values()])
+        self.assertEqual(len(vercel.urls), 6)
+        for url, token in vercel.urls:
+            self.assertEqual(token, "t")
+            self.assertTrue(url.startswith("https://api.vercel.com/v"))
+            self.assertTrue(url.endswith(f"?teamId={vf.TEAM_ID}"))
+            self.assertNotIn("decrypt", url.lower())
+
+    def test_preview_variabel_nekas_for_varje_projekt_innan_nagot_deployas(self):
+        for rot in vf.PROJEKT:
+            for target in (["preview"], ["production", "preview"], "preview", ["development", "preview"]):
+                with self.subTest(rot=rot, target=target):
+                    vercel = VercelAttrapp(envs={rot: [env("PUBLIC_OK", ["production"]), env("API_NYCKEL", target)]})
+                    text = self.nekas(vercel)
+                    self.assertIn(vf.PROJEKT[rot][0], text)
+                    self.assertIn("API_NYCKEL", text)
+                    self.assertNotIn("PUBLIC_OK", text)
+
+    def test_egen_miljo_nekas(self):
+        vercel = VercelAttrapp(envs={"ship": [env("STAGING_X", [], customEnvironmentIds=["env_abc"])]})
+        self.assertIn("STAGING_X", self.nekas(vercel))
+
+    def test_bara_production_och_development_godtas(self):
+        for target in (["production"], ["development"], ["production", "development"], "production", None):
+            with self.subTest(target=target):
+                vercel = VercelAttrapp(envs={rot: [env("X", target)] for rot in vf.PROJEKT})
+                self.assertEqual(self.deploy(vercel)[0], 0)
+
+    def test_saknat_skydd_nekas(self):
+        for skydd in ({}, {"ssoProtection": None}, {"ssoProtection": {}},
+                      {"ssoProtection": {"deploymentType": "prod_deployment_urls"}},
+                      {"ssoProtection": {"deploymentType": "production"}},
+                      {"ssoProtection": "all"}, {"passwordProtection": None},
+                      {"passwordProtection": {"deploymentType": "prod_deployment_urls"}}):
+            for rot in vf.PROJEKT:
+                with self.subTest(skydd=skydd, rot=rot):
+                    text = self.nekas(VercelAttrapp(skydd={rot: skydd}))
+                    self.assertIn("Deployment Protection saknas", text)
+                    self.assertIn(vf.PROJEKT[rot][0], text)
+
+    def test_varje_skydd_som_tacker_preview_godtas(self):
+        self.assertEqual(vf.SKYDD_FOR_PREVIEW, {"preview", "all", "prod_deployment_urls_and_all_previews",
+                                                "all_except_custom_domains"})
+        for falt in ("ssoProtection", "passwordProtection"):
+            for typ in sorted(vf.SKYDD_FOR_PREVIEW):
+                with self.subTest(falt=falt, typ=typ):
+                    skydd = {rot: {falt: {"deploymentType": typ}} for rot in vf.PROJEKT}
+                    self.assertEqual(self.deploy(VercelAttrapp(skydd=skydd))[0], 0)
+
+    def test_fel_fran_api_nekas(self):
+        def trasig(url, token):
+            raise vf.Nekad("Vercels API gav HTTP 403")
+
+        self.nekas(trasig)
+        for svar in ({"error": {"code": "forbidden"}}, {"envs": None}, {"envs": {}},
+                     {"envs": [], "pagination": {"next": 123}}, {"envs": ["x"]},
+                     {"envs": [Lassparrad(key="X", target=7)]}):
+            with self.subTest(svar=svar):
+                normal = VercelAttrapp()
+                self.nekas(lambda url, token, svar=svar: svar if "/env?" in url else normal(url, token), "admin")
+        for projekt in ({"id": "prj_annat", "ssoProtection": {"deploymentType": "all"}}, {}):
+            with self.subTest(projekt=projekt):
+                self.nekas(VercelAttrapp(projekt={"admin": projekt}), "admin")
+
+    def test_hamta_json_nekar_allt_utom_200(self):
+        url = vf.env_url(vf.PROJEKT["admin"][1])
+        fall = [
+            Svar(201, b"{}"), Svar(204, b""), Svar(200, b"inte json"), Svar(200, b"[]"),
+            urllib.error.HTTPError(url, 403, "Forbidden", {}, None),
+            urllib.error.HTTPError(url, 500, "Server Error", {}, None),
+            urllib.error.URLError("nere"), TimeoutError("tid"), ConnectionResetError("reset"),
+        ]
+        for utfall in fall:
+            with self.subTest(utfall=utfall):
+                kwargs = {"side_effect": utfall} if isinstance(utfall, BaseException) else {"return_value": utfall}
+                with mock.patch.object(vf.urllib.request, "urlopen", **kwargs):
+                    with self.assertRaises(vf.Nekad):
+                        vf._hamta_json(url, "t")
+        with mock.patch.object(vf.urllib.request, "urlopen", return_value=Svar(200, b'{"envs": []}')) as uo:
+            self.assertEqual(vf._hamta_json(url, "t"), {"envs": []})
+        begaran = uo.call_args.args[0]
+        self.assertEqual((begaran.get_method(), begaran.full_url), ("GET", url))
+        self.assertNotIn("decrypt", begaran.full_url)
+        self.assertEqual(begaran.unredirected_hdrs.get("Authorization"), "Bearer t")
+        self.assertNotIn("Authorization", begaran.headers, "token följer inte med vid omdirigering")
+
+    def test_main_nekar_med_exit_2_och_visar_aldrig_vardet(self):
+        kalla = Path(self.tmp.name) / "kalla"
+        kalla.mkdir()
+        ut = Path(self.tmp.name) / "r.json"
+        vercel = VercelAttrapp(envs={"ship": [env("DATABASE_URL", ["preview"])]})
+        utskrift = io.StringIO()
+        with mock.patch.dict(os.environ, {"VERCEL_TOKEN": "t"}, clear=True), \
+                mock.patch.object(vf, "_hamta_json", vercel), \
+                mock.patch.object(vf.subprocess, "run", side_effect=AssertionError("ingen deploy")), \
+                contextlib.redirect_stdout(utskrift):
+            kod = vf.main(["deploy", "--projekt", "admin,ship", "--kalla", str(kalla), "--cli", "/cli",
+                           "--head", "b" * 40, "--pr", "12", "--ut", str(ut)])
+        self.assertEqual(kod, 2)
+        self.assertIn("DATABASE_URL", utskrift.getvalue())
+        self.assertNotIn(HEMLIGT, utskrift.getvalue())
+        self.assertFalse(ut.exists())
+
+    def test_kallkoden_begar_aldrig_dekryptering_eller_varden(self):
+        kod_text = (ROOT / "cloud" / "vercel_forhandsvisning.py").read_text(encoding="utf-8")
+        self.assertNotIn("decrypt=", kod_text)
+        self.assertNotIn('"value"', kod_text)
+        self.assertNotIn("'value'", kod_text)
 
 
 if __name__ == "__main__":

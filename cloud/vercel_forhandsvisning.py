@@ -9,7 +9,9 @@ Workflowet (pull_request_target) och skriptet kommer alltid från main, aldrig f
   valj    listar filerna PR:en ändrar (git diff bas...head), väljer projekten vars rot berörs, packar exakt
           head-SHA:n med git archive till en egen mapp utan .git och nekar konfigurationsfiler som Vercel CLI
           skulle köra lokalt (vercel.ts och liknande). Ingen token.
-  deploy  det enda steget med VERCEL_TOKEN. En förhandsdeploy per projekt (aldrig produktion): Vercel CLI laddar
+  deploy  det enda steget med VERCEL_TOKEN. Först läses varje projekts metadata hos Vercel (aldrig värden):
+          en miljövariabel för Preview eller ett saknat skydd för Preview nekar hela steget innan något deployas.
+          Sedan en förhandsdeploy per projekt (aldrig produktion): Vercel CLI laddar
           upp källan och Vercel bygger på sin sida. Ingen vercel build, ingen --prebuilt, inga npm-skript.
           Saknas token avslutas steget grönt med en notis.
   status  en commit-status per projekt på exakt head-SHA:n med GITHUB_TOKEN. Samma kontext ersätter den
@@ -25,6 +27,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -49,6 +52,10 @@ TARFILE_SAKER = {(3, 9): 23, (3, 10): 18, (3, 11): 13, (3, 12): 11, (3, 13): 4}
 PR_NR = re.compile(r"[1-9][0-9]{0,6}")
 URL = re.compile(r"https://[a-z0-9][a-z0-9.-]*\.vercel\.app")
 STATUS_KONTEXT = "Vercel-förhandsvisning / {namn}"
+VERCEL_API = "https://api.vercel.com"
+# deploymentType-värden i ssoProtection/passwordProtection som skyddar förhandsadresserna.
+SKYDD_FOR_PREVIEW = frozenset({"preview", "all", "prod_deployment_urls_and_all_previews", "all_except_custom_domains"})
+ENV_NAMN = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,255}")
 TIDSGRANS = 900
 
 
@@ -136,6 +143,90 @@ def aldrig_produktion(kommando):
     return kommando
 
 
+def _hamta_json(url, token):
+    """GET mot Vercels API. Allt utom HTTP 200 med ett JSON-objekt blir Nekad, så kontrollen aldrig blir grön av misstag."""
+    begaran = urllib.request.Request(url, method="GET", headers={"Accept": "application/json"})
+    # Token följer aldrig med vid en omdirigering.
+    begaran.add_unredirected_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(begaran, timeout=30) as svar:
+            if svar.status != 200:
+                raise Nekad(f"Vercels API gav HTTP {svar.status}")
+            data = json.loads(svar.read().decode("utf-8"))
+    except urllib.error.HTTPError as fel:
+        raise Nekad(f"Vercels API gav HTTP {fel.code}") from None
+    except (urllib.error.URLError, OSError, ValueError) as fel:
+        raise Nekad(f"Vercels API svarade inte: {type(fel).__name__}") from None
+    if not isinstance(data, dict):
+        raise Nekad("Vercels API gav ett oväntat svar")
+    return data
+
+
+def env_url(projekt_id):
+    # Bara metadata: ingen decrypt-parameter, och fältet value läses aldrig.
+    return f"{VERCEL_API}/v10/projects/{projekt_id}/env?teamId={TEAM_ID}"
+
+
+def projekt_url(projekt_id):
+    return f"{VERCEL_API}/v9/projects/{projekt_id}?teamId={TEAM_ID}"
+
+
+def _env_namn(env):
+    namn = env.get("key") if isinstance(env, dict) else None
+    return namn if isinstance(namn, str) and ENV_NAMN.fullmatch(namn) else "<namn som inte kan visas>"
+
+
+def preview_variabler(envs):
+    """Namnen på variabler som når Preview: target preview, eller bundna till en egen miljö (custom environment).
+
+    En egen miljö kan vara av preview-typ. Typen syns inte i env-listan, så varje bindning nekas (stängt läge).
+    """
+    trafade = []
+    for env in envs:
+        if not isinstance(env, dict):
+            raise Nekad("Vercels env-lista har en oväntad post")
+        target = env.get("target")
+        if isinstance(target, str):
+            target = [target]
+        if target is None:
+            target = []
+        if not isinstance(target, list):
+            raise Nekad(f"{_env_namn(env)}: oväntat target")
+        egna = env.get("customEnvironmentIds") or []
+        if "preview" in target or egna:
+            trafade.append(_env_namn(env))
+    return trafade
+
+
+def preview_skyddat(projekt):
+    """Sant om Vercel Authentication (ssoProtection) eller lösenordsskydd täcker förhandsadresserna."""
+    for falt in ("ssoProtection", "passwordProtection"):
+        skydd = projekt.get(falt)
+        if isinstance(skydd, dict) and skydd.get("deploymentType") in SKYDD_FOR_PREVIEW:
+            return True
+    return False
+
+
+def kontrollera_projekt(rot, token, hamta=_hamta_json):
+    """Nekar ett projekt som har miljövariabler för Preview eller saknar Deployment Protection för Preview."""
+    namn, projekt_id = PROJEKT[rot]
+    lista = hamta(env_url(projekt_id), token)
+    envs = lista.get("envs")
+    if not isinstance(envs, list):
+        raise Nekad(f"{namn}: Vercels env-lista saknas i svaret")
+    if (lista.get("pagination") or {}).get("next") is not None:
+        raise Nekad(f"{namn}: env-listan har fler sidor än en, så den kan inte kontrolleras helt")
+    trafade = preview_variabler(envs)
+    if trafade:
+        raise Nekad(f"{namn}: miljövariabler når Preview: {', '.join(sorted(trafade))}. "
+                    "Se docs/cloud/VERCEL-FORHANDSVISNING.md")
+    projekt = hamta(projekt_url(projekt_id), token)
+    if projekt.get("id") != projekt_id:
+        raise Nekad(f"{namn}: Vercel svarade med ett annat projekt")
+    if not preview_skyddat(projekt):
+        raise Nekad(f"{namn}: Deployment Protection saknas för Preview. Se docs/cloud/VERCEL-FORHANDSVISNING.md")
+
+
 def _skriv_utdata(namn, varde):
     fil = os.environ.get("GITHUB_OUTPUT")
     if fil:
@@ -171,7 +262,7 @@ def _projektlista(text):
     return rotar
 
 
-def deploy(args, kor=subprocess.run):
+def deploy(args, kor=subprocess.run, hamta=None):
     rotar = _projektlista(args.projekt)
     if not PR_NR.fullmatch(args.pr or ""):
         raise Nekad("ogiltigt PR-nummer")
@@ -185,6 +276,9 @@ def deploy(args, kor=subprocess.run):
         return 0
     kalla = Path(args.kalla)
     kontrollera_kalla(kalla)
+    # Alla projekt kontrolleras innan något deployas.
+    for rot in rotar:
+        kontrollera_projekt(rot, token, hamta or _hamta_json)
     resultat = []
     for rot in rotar:
         namn, projekt_id = PROJEKT[rot]

@@ -55,6 +55,22 @@ ingen obligatorisk kontroll på main, men den röda raden skymde de tre obligato
 - **Token finns bara i deploy-steget.** `VERCEL_TOKEN` läses bara i steget "Förhandsvisa hos Vercel" och
   skickas till CLI:n via miljön, aldrig som argument. Låsningen står i `cloud/test_workflow_secret_boundary.py`
   (blob, miljö och steg 6), `cloud/test_workflow_secret_discovery.py` och `cloud/test_vercel_forhandsvisning.py`.
+- **Projektkontrollen före varje deploy.** Deploy-steget läser varje berört projekts metadata hos Vercel
+  med samma `VERCEL_TOKEN`, innan något projekt deployas. Skriptet läser
+  `GET /v10/projects/{id}/env?teamId=...` och `GET /v9/projects/{id}?teamId=...`. Det begär aldrig
+  `decrypt` och läser aldrig fältet `value`. Felmeddelanden nämner variabelns namn, aldrig värdet.
+  Steget nekas (exit 2, jobbet rött, ingen deploy och ingen commit-status) om något av följande gäller för
+  något av projekten:
+  - En miljövariabel har `preview` i `target`.
+  - En miljövariabel är bunden till en egen miljö (`customEnvironmentIds`). En egen miljö kan vara av
+    preview-typ, och typen syns inte i env-listan, så varje sådan bindning nekas.
+  - Deployment Protection saknas för Preview. Godkänt är `ssoProtection` (Vercel Authentication) eller
+    `passwordProtection` (lösenordsskydd) med `deploymentType` `preview`, `all`,
+    `prod_deployment_urls_and_all_previews` eller `all_except_custom_domains`. Saknas fältet, är det `null`
+    eller täcker det bara produktionsadresser, nekas projektet.
+  - API:et svarar inte, svarar med annat än HTTP 200 eller ger ett oväntat svar: ett annat projekt-ID,
+    ingen env-lista, eller en env-lista med fler sidor än en. Kontrollen blir aldrig grön av misstag.
+  Token skickas bara till `api.vercel.com` och följer aldrig med vid en omdirigering.
 - **Minimala rättigheter.** Workflowet har `permissions: {}`. Jobbet har `contents: read` och
   `statuses: write`. Actions är låsta på SHA.
 
@@ -63,7 +79,9 @@ ingen obligatorisk kontroll på main, men den röda raden skymde de tre obligato
 - Token saknas i miljön: jobbet blir grönt med notisen "VERCEL_TOKEN saknas i miljön zeus-forhandsvisning".
 - Miljön finns inte eller dess regler stoppar jobbet: jobbet blir **rött**, inte grönt. GitHub avgör det
   innan något steg körs.
-- Deployen misslyckas eller token är ogiltig: statusen för projektet blir `failure` och jobbet rött.
+- Projektkontrollen nekar, eller token är ogiltig: deploy-steget blir **rött** med `Nekad: <projekt>: ...`,
+  och inget projekt deployas.
+- Deployen misslyckas: statusen för projektet blir `failure` och jobbet rött.
 
 ### Kvarvarande risk
 
@@ -78,7 +96,8 @@ ingen obligatorisk kontroll på main, men den röda raden skymde de tre obligato
   `cloud/sjalvvakt.py`). Med `pull_request_target` påverkar en ändrad workflowfil i en PR inte heller det här
   jobbet, eftersom filen läses från main.
 - **Vercel bygger PR-koden med projektens Preview-variabler.** Koden på en gren `zeus/*` kan läsa dem under
-  bygget hos Vercel och i förhandsdeployen. Preview får därför inte innehålla produktionsnycklar.
+  bygget hos Vercel och i förhandsdeployen. Därför nekar projektkontrollen varje variabel för Preview. En
+  variabel som läggs till mellan kontrollen och deployen hinner dock med; kontrollen körs vid varje deploy.
 
 ## Vad Tobias behöver göra
 
@@ -96,10 +115,29 @@ Claude och Zeus ser aldrig tokenvärdet. Det klistras bara in i GitHub.
 4. **Ta bort den ur `zeus-cloud`.** Om `VERCEL_TOKEN` redan har lagts i `zeus-cloud`, radera den där.
    Öppna inte `zeus-cloud` för grenar `zeus/*`.
 5. **Kontrollera Preview-variablerna.** I vart och ett av de tre Vercel-projekten: **Settings** →
-   **Environment Variables**. Ingen variabel med produktionsnycklar (till exempel service role-nyckeln) får
-   vara vald för **Preview**.
-6. **Prova.** Nästa PR från en gren `zeus/<namn>` som rör `admin/`, `ship/` eller `sites-admin/` ska få
+   **Environment Variables**. Ingen variabel får vara vald för **Preview**. Projektkontrollen nekar annars
+   deployen.
+6. **Slå på Deployment Protection för Preview.** I vart och ett av de tre Vercel-projekten: **Settings** →
+   **Deployment Protection** → **Vercel Authentication** på, med **Standard Protection** (eller strängare).
+   Lösenordsskydd för Preview godtas också. 2026-11-05 svarade ship-förhandsvisningen 200 utan inloggning,
+   medan admin och sites-admin skickade vidare till inloggningen hos Vercel.
+7. **Prova.** Nästa PR från en gren `zeus/<namn>` som rör `admin/`, `ship/` eller `sites-admin/` ska få
    statusen `Vercel-förhandsvisning / <projekt>` med en länk.
+
+### Om ett projekt nekas
+
+Felraden i deploy-steget säger vilket projekt och vad. Värden visas aldrig.
+
+- **`miljövariabler når Preview: NAMN, ...`.** Öppna projektet i Vercel → **Settings** → **Environment
+  Variables** och bocka ur **Preview** för de namngivna variablerna, eller ta bort dem. Är en variabel bunden
+  till en egen miljö, ta bort den bindningen. Kontrollen godtar ingen variabel alls för Preview, inte ens
+  en som inte är hemlig. Ska en förhandsvisning få en variabel krävs ett beslut och en ändring av
+  kontrollen i en egen PR.
+- **`Deployment Protection saknas för Preview`.** Slå på det enligt punkt 6 ovan.
+- **`Vercels API gav HTTP 401/403` eller `svarade inte`.** Kontrollera att token gäller teamet och inte har
+  gått ut. Kör sedan om jobbet med **Re-run jobs**.
+
+Ändra sedan inget i workflowet. Kör om jobbet när projektet är rättat.
 
 Återkalla token under **Tokens** i Vercel om den läcker eller inte behövs längre. Jobbet blir då grönt med
 notisen om den också tas bort ur miljön, annars rött i statusen.
