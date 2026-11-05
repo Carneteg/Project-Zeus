@@ -236,7 +236,7 @@ class Krav(unittest.TestCase):
         self.assertEqual({n for n, k in klasser.items() if k == "A"}, {"vaxel", "zeus-dialog"})
         self.assertEqual({n for n, k in klasser.items() if k == "C"}, {"nyckelkontroll"})
         self.assertIn("225", med["nyckelkontroll"]["migrationer"])
-        filer = ed.migrationsfiler(ROOT)
+        filer = ed.migrationsfiler()
         for namn, krav in med.items():
             for m in krav["migrationer"]:
                 self.assertIn(m, filer, "%s kräver %s, som inte finns i supabase/migrations" % (namn, m))
@@ -284,7 +284,7 @@ class Migrationer(unittest.TestCase):
         namn = ["agarbeslut_183", "budget_2500_177", "styrning_fasgrind", "arbetsrum_tradar", "forbedomning",
                 "tak_golv", "utskick_leverans_sjalvtest_080", "nyckelkontroll", "223_las_stor",
                 "065_installningar_sjalvtest_utan_039", "repair_vaxel_cache_columns_129"]
-        inst = ed.installerade([{"name": n} for n in namn], ed.migrationsfiler(ROOT))
+        inst = ed.installerade([{"name": n} for n in namn], ed.migrationsfiler())
         self.assertTrue({"183", "177", "195", "196", "203", "205", "079", "080", "041", "223", "129"} <= inst)
         self.assertNotIn("039", inst)
 
@@ -324,7 +324,7 @@ class Nodstopp(unittest.TestCase):
 
 
 class FakeSb:
-    def __init__(self, nodstopp=True, funktioner=None, migrationer=("223",), kvitton=None, versioner=None,
+    def __init__(self, nodstopp=True, funktioner=None, migrationer=("223", "239"), kvitton=None, versioner=None,
                  senast=None, fragor=None):
         self._fragor = list(fragor or [])
         self.fragerader, self.verkstallda = [], []
@@ -363,11 +363,14 @@ class FakeSb:
         return "fraga-1"
 
     def fragor(self, namn, commit=None):
-        markor = "Bindning: " + ed.bindning(namn, commit or "")
-        return [dict(f) for f in self._fragor if markor in f["forklaring"]]
+        if commit:
+            return [dict(f) for f in self._fragor if f.get("bindning") == ed.bindning(namn, commit)]
+        return [dict(f) for f in self._fragor if (f.get("bindning") or "").startswith("edge-deploy:%s@" % namn)]
 
-    def fraga(self, rubrik, forklaring, vid_ja, vid_nej):
-        ny = {"id": "f%d" % (len(self._fragor) + 1), "status": "vantar", "forklaring": forklaring}
+    def fraga_skapa(self, namn, commit, k, forklaring, vid_ja, vid_nej):
+        rubrik = ed.rubriker(namn)[k]
+        ny = {"id": "f%d" % (len(self._fragor) + 1), "status": "vantar", "rubrik": rubrik,
+              "bindning": ed.bindning(namn, commit), "besvarad_at": None, "besvarad_via": None}
         self._fragor.append(ny)
         self.fragerader.append((rubrik, forklaring, vid_ja, vid_nej))
         return ny["id"]
@@ -379,8 +382,12 @@ class FakeSb:
                 f["status"] = status
 
 
-def fraga(namn, commit, status, id_="f9"):
-    return {"id": id_, "status": status, "forklaring": "x\nBindning: " + ed.bindning(namn, commit)}
+def fraga(namn, commit, status, id_="f9", k="B", via="svara", rubrik=None):
+    """En rad i beslutskön med exakt bindning. Ett ja eller nej är ägarens svar om inget annat anges."""
+    besvarad = status in ("ja", "nej", "verkstalld", "misslyckad")
+    return {"id": id_, "status": status, "rubrik": rubrik or ed.rubriker(namn)[k],
+            "bindning": ed.bindning(namn, commit), "besvarad_at": "2026-11-05T12:00:00Z" if besvarad else None,
+            "besvarad_via": via if besvarad else None}
 
 
 def drift(version, updated_at, verify_jwt=False):
@@ -412,9 +419,15 @@ class Planera(unittest.TestCase):
         self.assertIn("`ny`: saknar kraver.json", text)
 
     def test_saknad_migration_ger_vantan(self):
-        plan, rader = ed.planera(FakeSb(funktioner=self.funktioner(), migrationer=()), "schedule", "", self.head)
+        plan, rader = ed.planera(FakeSb(funktioner=self.funktioner(), migrationer=("239",)), "schedule", "", self.head)
         self.assertEqual([p["namn"] for p in plan], ["publicera"])
         self.assertIn("`vaxel`: väntar på migration 223", "\n".join(rader))
+
+    def test_inget_deployas_forran_239_ar_i_drift(self):
+        sb = FakeSb(funktioner=self.funktioner(), migrationer=("223",))
+        plan, rader = ed.planera(sb, "workflow_dispatch", "", self.head, "vaxel")
+        self.assertEqual(plan, [])
+        self.assertIn("Migration 239", "\n".join(rader))
 
     def test_verify_jwt_och_import_map_maste_stamma_med_driften(self):
         f = self.funktioner(vaxel=dict(drift(3, self.fore_ms), verify_jwt=True),
@@ -546,10 +559,14 @@ class Driftsattning(unittest.TestCase):
         self.assertEqual(sb.kvittorader[0]["status"], "test_rod")
 
     def test_saknad_migration_vid_deploy_ger_vantan(self):
-        sb = FakeSb(migrationer=())
+        sb = FakeSb(migrationer=("239",))
         (status, text), _ = self.kor(sb, [])
         self.assertEqual((status, self.deployer), ("vantar", []))
         self.assertIn("223", text)
+        sb = FakeSb(migrationer=("223",))
+        (status, text), _ = self.kor(sb, [])
+        self.assertEqual((status, self.deployer), ("vantar", []))
+        self.assertIn("239", text)
 
     def test_misslyckat_rokprov_aterstaller_verifierad_version_och_larmar_fore_kvittot(self):
         sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000), drift(5, self.start + 9000)],
@@ -783,14 +800,64 @@ class Manniska(unittest.TestCase):
             self.assertEqual((status, self.deployer), ("vantar_ja", []))
             self.assertEqual(sb.fragerader[0][0], "BK-C: deploy av publicera kräver en människa")
             self.assertIn("aldrig", sb.fragerader[0][2])
-            sb = FakeSb(fragor=[fraga("publicera", self.b, "ja", "fb")])
+            sb = FakeSb(fragor=[fraga("publicera", self.b, "ja", "fb", k="C")])
             status, _ = self.driftsattare(sb).kor(self.post(self.b, fraga="fb"))
             self.assertEqual((status, self.deployer, sb.verkstallda), ("vantar_ja", [], []))
             drift_ = {"publicera": dict(drift(2, 0, True), slug="publicera")}
-            plan, rader = ed.planera(FakeSb(funktioner=drift_, fragor=[fraga("publicera", self.b, "ja")]),
+            plan, rader = ed.planera(FakeSb(funktioner=drift_, fragor=[fraga("publicera", self.b, "ja", k="C")]),
                                      "schedule", "", self.b)
             self.assertEqual(plan, [])
             self.assertIn("BK-C", "\n".join(rader))
+
+    def test_bara_agarens_ja_galler(self):
+        """P1-A: ett ja utan besvarad_at eller utan besvarad_via 'svara', ett nej, flera rader, fel rubrik eller
+        fel bindning stoppar."""
+        b = self.b
+        fall = {
+            "ja utan svara": [fraga("publicera", b, "ja", "f1", via=None)],
+            "ja utan besvarad_at": [dict(fraga("publicera", b, "ja", "f1"), besvarad_at=None)],
+            "nej och ja": [fraga("publicera", b, "ja", "f1"), fraga("publicera", b, "nej", "f2")],
+            "två ja": [fraga("publicera", b, "ja", "f1"), fraga("publicera", b, "ja", "f2")],
+            "fel rubrik": [fraga("publicera", b, "ja", "f1", rubrik="BK-B: deploy av publicera")],
+            "fel bindning": [dict(fraga("publicera", b, "ja", "f1"), bindning=ed.bindning("publicera", b) + "x")],
+        }
+        for namn, rader in fall.items():
+            with self.subTest(fall=namn):
+                lage, _ = ed.fragelage(rader, "publicera", b, "B")
+                self.assertIn(lage, ("ogiltig", "nej"))
+                if namn == "fel bindning":
+                    continue  # databasens fråga är exakt på bindningen, så en sådan rad kommer aldrig tillbaka
+                sb = FakeSb(fragor=rader, versioner=[drift(2, 1, True), drift(3, 1793900005000, True)])
+                status, _ = self.driftsattare(sb).kor(self.post(b, fraga="f1"))
+                self.assertEqual((status, self.deployer, sb.fragerader), ("vantar_ja", [], []))
+                drift_ = {"publicera": dict(drift(2, 0, True), slug="publicera")}
+                plan, rader_ = ed.planera(FakeSb(funktioner=drift_, fragor=rader), "schedule", "", b)
+                self.assertEqual(plan, [])
+        self.assertEqual(ed.fragelage([fraga("publicera", b, "ja", "f1")], "publicera", b, "B"), ("ja", "f1"))
+        self.assertEqual(ed.fragelage([fraga("publicera", b, "nej", "f2"), fraga("publicera", b, "nej", "f3")],
+                                      "publicera", b, "B")[0], "nej")
+
+    def test_funktion_som_nar_manniskor_aterstalls_aldrig_automatiskt(self):
+        sb = FakeSb(fragor=[fraga("publicera", self.a, "ja", "fa")], senast=self.repo.forsta,
+                    versioner=[drift(2, 1, True), drift(3, 1793900005000, True)])
+        d = ed.Driftsattare(sb, "sbp_x", deploy=self.deploy, prov=mock.Mock(return_value=(False, 503)),
+                            klocka=lambda: 1793900000000)
+        status, text = d.kor(self.post(self.a, fraga="fa"))
+        self.assertEqual(status, "aterstallning_misslyckad")
+        self.assertEqual(len(self.deployer), 1)
+        self.assertIn("BK-B", text)
+        self.assertEqual(len(sb.larmrader), 1)
+        self.assertEqual(sb.verkstallda[0][:2], ("fa", "misslyckad"))
+
+    def test_fragan_har_diffsammanfattning_och_ett_fel_i_verkstall_stoppar_den_inte(self):
+        sb = FakeSb(senast=self.a, fragor=[fraga("publicera", self.a, "vantar", "fa")])
+        sb.verkstall = mock.Mock(side_effect=RuntimeError("HTTP 500"))
+        status, _ = self.driftsattare(sb).kor(self.post(self.b))
+        self.assertEqual(status, "vantar_ja")
+        forklaring = sb.fragerader[0][1]
+        self.assertIn("1 file changed", forklaring)
+        self.assertIn("- supabase/functions/nyckel/kontroll.ts", forklaring)
+        sb.verkstall.assert_called_once()
 
     def test_dispatch_kraver_ocksa_ja(self):
         drift_ = {"publicera": dict(drift(2, 0, True), slug="publicera")}
@@ -815,7 +882,7 @@ class ForstaKorningen(unittest.TestCase):
         funk = {n: {"slug": n, "version": 1, "updated_at": u, "verify_jwt": self.JWT[n], "import_map": False}
                 for n, u in self.UPDATED.items()}
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        sb = FakeSb(funktioner=funk, migrationer=status["i_drift"])
+        sb = FakeSb(funktioner=funk, migrationer=status["i_drift"] + ["239"])
         plan, _ = ed.planera(sb, "schedule", "", head)
         for post in plan:
             if post["namn"] in ed.MANNISKA:
@@ -832,6 +899,66 @@ class ForstaKorningen(unittest.TestCase):
         self.assertEqual({r[0] for r in sb.fragerader},
                          {"BK-B: deploy av %s väntar på ditt ja" % p["namn"] for p in plan
                           if p["namn"] in ed.MANNISKA})
+
+
+class StatiskSparr(unittest.TestCase):
+    """P2-C: det som deployas automatiskt får inte läsa andra nycklar, skicka mejl, ta betalt eller publicera."""
+
+    def test_repots_bk_a_funktioner_klarar_sparren(self):
+        for namn in ("vaxel", "zeus-dialog"):
+            filer = ed.importstangning(ROOT, namn)
+            texter = {f: (ROOT / f).read_text(encoding="utf-8") for f in filer}
+            self.assertEqual(ed.statisk_klass(texter), ("A", []), namn)
+
+    def test_traffar(self):
+        v = ed.FUNKTIONER + "/vaxel/index.ts"
+        x = ed.FUNKTIONER + "/x/index.ts"
+        fall = [
+            ({x: 'rpc("zeus_edge_read_secret", { p_workspace: "zeus", p_kind: "anthropic" });'}, "A"),
+            ({x: 'rpc("zeus_edge_read_secret", { p_workspace: "zeus", p_kind: "glasser" });'}, "C"),
+            ({x: 'rpc("zeus_edge_read_secret", { p_kind: route.provider });'}, "C"),
+            ({v: 'db("rpc/zeus_edge_read_secret", { body: JSON.stringify({ p_kind: route.provider }) });'}, "A"),
+            ({v: 'db("rpc/zeus_edge_read_secret", { body: JSON.stringify({ p_kind: annat }) });'}, "C"),
+            ({x: 'rpc("zeus_edge_read_secret_for_check", { p_kind: "openai" });'}, "C"),
+            ({x: 'const k = await rpc("zeus_edge_read_secret", args);'}, "C"),
+            ({x: 'await fetch("https://api.stripe.com/v1/prices");'}, "B"),
+            ({x: 'await fetch("https://api.instantly.ai/api/v2/x");'}, "B"),
+            ({x: 'await fetch("https://api.resend.com/emails");'}, "B"),
+            ({x: 'await fetch("https://api.vercel.com/v10/projects");'}, "B"),
+            ({x: 'await db("rpc/zeus_utskick_skickad", {});'}, "B"),
+            ({x: '// läser zeus_edge_read_secret och stripe.com i en kommentar\nexport {};'}, "A"),
+            ({x: 'const o = "https://project-zeus-sites-admin.vercel.app";'}, "A"),
+        ]
+        for texter, vantad in fall:
+            with self.subTest(texter=texter):
+                self.assertEqual(ed.statisk_klass(texter)[0], vantad)
+
+    def test_klassen_skarps_av_sparren(self):
+        self.assertEqual(ed.klass("vaxel", KRAV_OK, (), {"x": 'fetch("https://api.stripe.com")'}), "B")
+        self.assertEqual(ed.klass("vaxel", KRAV_OK, (), {"x": 'rpc("zeus_edge_read_secret", {p_kind: "x"})'}), "C")
+        # En funktion som redan är BK-B förblir BK-B med tjänstens egen nyckel.
+        self.assertEqual(ed.klass("stripe", KRAV_OK, (), {"x": 'rpc("zeus_edge_read_secret", {p_kind: "stripe"})'}),
+                         "B")
+
+
+class MigrationerIDrift(unittest.TestCase):
+    def test_bade_schema_migrations_och_status_maste_saga_i_drift(self):
+        anrop = []
+
+        def http(url, method="GET", headers=None, body=None, timeout=60):
+            anrop.append(body)
+            return 201, json.dumps([{"name": "223_las_stor"}, {"name": "225_nya_leverantorer"}]).encode()
+        with mock.patch("builtins.print"):
+            sb = ed.Supabase("sbp_" + "a" * 40, http=http)
+        filer = {"223": "las_stor", "225": "nya_leverantorer", "239": "edge_deploy_skydd"}
+        self.assertEqual(sb.migrationer(filer, status={"223", "239"}), {"223"})
+
+    def test_migrationsfilerna_lases_ur_git(self):
+        repo = Repo()
+        self.addCleanup(repo.close)
+        with mock.patch.object(ed, "ROOT", repo.rot):
+            (repo.rot / "supabase/migrations/240_inte_incheckad.sql").write_text("select 1;\n", encoding="utf-8")
+            self.assertEqual(ed.migrationsfiler(), {"223": "las_stor", "225": "nya_leverantorer"})
 
 
 class MellanJobben(unittest.TestCase):
@@ -917,20 +1044,34 @@ class SupabaseAnrop(unittest.TestCase):
         self.assertIn("'edge-deploy'", query)
 
     def test_kvittot_ar_en_rad_i_handelseloggen(self):
-        self.sb.kvitto({"funktion": "vaxel", "orsak": "it's"})
+        self.sb.kvitto({"funktion": "vaxel", "orsak": "it's", "ezbr_sha256": "inte hex"})
         query = self.anrop[-1][3]["query"]
-        self.assertTrue(query.startswith("insert into agent_events (event_type, data) values ('edge_deploy', '"))
+        self.assertTrue(query.startswith("select zeus_edge_kvittera('"))
         self.assertIn("it''s", query)
+        self.assertNotIn("ezbr_sha256", query)
         self.assertTrue(query.endswith("'::jsonb)"))
+        self.sb.kvitton()
+        self.assertIn("from zeus_edge_kvitto", self.anrop[-1][3]["query"])
+        self.sb.senast_driftsatt("vaxel")
+        q = self.anrop[-1][3]["query"]
+        self.assertIn("from zeus_edge_kvitto where funktion = 'vaxel' and status = 'driftsatt' and test = 'gron'", q)
+        self.assertNotIn("agent_events", (ROOT / "scripts" / "edge_deploy.py").read_text(encoding="utf-8"))
 
     def test_fragor_och_verkstallning(self):
         self.sb.fragor("utskick", "a" * 40)
         q = self.anrop[-1][3]["query"]
-        self.assertIn("from zeus_agarbeslut where fragat_av = 'edge-deploy'", q)
-        self.assertIn("'Bindning: edge-deploy:utskick@%s'" % ("a" * 40), q)
-        self.sb.fraga("BK-B: deploy av utskick väntar på ditt ja", "Förklaring som är lång nog.", "ja", "nej")
+        self.assertIn("from zeus_agarbeslut where bindning = 'edge-deploy:utskick@%s'" % ("a" * 40), q)
+        self.assertNotIn("like", q)
+        self.assertNotIn("position(", q)
+        self.sb.fragor("utskick")
+        q = self.anrop[-1][3]["query"]
+        self.assertIn("substring(bindning from '^edge-deploy:([a-z0-9-]+)@') = 'utskick'", q)
+        self.sb.fraga_skapa("utskick", "a" * 40, "B", "Förklaring som är lång nog.", "ja", "nej")
         self.assertTrue(self.anrop[-1][3]["query"].startswith(
-            "select zeus_agarbeslut_skapa('ovrigt', 'BK-B: deploy av utskick väntar på ditt ja', "))
+            "select zeus_edge_fraga_skapa('utskick', '%s', 'B', " % ("a" * 40)))
+        self.sb.fraga("Edge function vaxel: larm", "Förklaring som är lång nog.", "ja", "nej")
+        self.assertTrue(self.anrop[-1][3]["query"].startswith(
+            "select zeus_agarbeslut_skapa('ovrigt', 'Edge function vaxel: larm', "))
         self.sb.verkstall("f1", "verkstalld", "klart")
         self.assertEqual(self.anrop[-1][3]["query"],
                          "select zeus_agarbeslut_verkstall('f1'::uuid, 'verkstalld', 'klart')")
