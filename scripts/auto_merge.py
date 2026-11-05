@@ -19,30 +19,42 @@ Villkoren, i den ordning de prövas:
               klassas med samma klassare som driftflödet (scripts/drift_klassa.py, #555) på exakt head: bara en
               ny eller ändrad fil NNN_namn.sql som klassaren ger BK-A räknas som BK-A. Allt annat där är C,
               också när klassaren saknas eller filen inte kan läsas.
+              Allt under .github/, cloud/ och scripts/ och rotfilerna som körs med hemligheter är C (NACK P1-1).
+  sites-admin en ändring i Kommandobryggan (körs med Tobias session) är BK-A bara inom tillåtlistan i
+              sites_orsak: källfil i src/ eller klientprov, och de tillagda raderna har inget rpc utan strängliteral,
+              ingen skyddad RPC (härledd ur migrationernas grants), inget nät utom Supabase, ingen dynamisk kod,
+              ingen session, inga fördolda strängar och inga tabellskrivningar. build.mjs och allt annat är C.
+  sökvägar    varje sökväg ska vara kanonisk.
+  grenen      ska vara självbyggets gren för just ordern (zeus/s-<orderns första 8 tecken>-<körning>).
   draft       markeras klar för granskning; prövas igen vid nästa körning.
   efter main  main tas in i grenen (merge, aldrig rebase eller force) med verkställarens Gren.uppdatera, och
               grinden väntar på CI på den nya headen. En head som inte är den granskade godtas bara om
               Gren.verifiera visar att den är den granskade med main intagen.
   CI          de obligatoriska kontrollerna (OBLIGATORISKA, jobben i kontrakt.yml) är gröna på exakt aktuell head,
               och ingen annan kontroll på headen är röd.
+              En obligatorisk kontroll räknas bara från appen github-actions.
   mergeable   mergeable och merge-läget clean.
+  en i taget  högst en merge per körning, och databasen beslutar ingen ny medan CI på main väntar.
 
 Sedan: zeus_automerge_besluta (frågan blir ja med "Zeus beslutade"), squash-merge med exakt head (sha) med appen
 Zeus byggare, så att Kontrakt och mergevakten körs på main, zeus_automerge_mergad (loggas i zeus_sjalvandring),
 zeus_sjalv_mergad och verkstalld. Mergevakten (217) ser då en verkställd merge_pr-fråga och larmar inte. Nekar GitHub
-mergen blir frågan väntande igen (zeus_automerge_atergang).
+mergen läses PR:en igen; är den inte mergad blir frågan väntande igen (zeus_automerge_atergang).
 
 Efter mergen bevakas CI på main. Blir någon obligatorisk kontroll röd skapar Zeus en revert-PR (git revert av
 mergecommiten, en ny commit på en ny gren, aldrig force och aldrig direkt mot main) och zeus_automerge_main_ci
 pausar auto-merge och lägger en fråga merge_pr om revert-PR:en. Kommer ingen CI inom två timmar pausas auto-merge
-också. Pausen hävs när en människa har svarat på frågan eller kvitterat (zeus_automerge_kvittera).
+också. Pausen hävs när en människa har svarat på frågan eller kvitterat (zeus_automerge_kvittera) och main är
+grön igen på en commit efter mergen (zeus_automerge_gron_igen).
 
 Nycklarna (service-nyckeln, workflowets token och appens nyckel) loggas aldrig. Före migration 236 i drift gör
 skriptet ingenting.
 """
 import datetime
 import fnmatch
+import functools
 import os
+import re
 import sys
 from pathlib import Path, PurePosixPath
 
@@ -86,6 +98,13 @@ C_FRAN_AUTONOMI = (
 
 # Strängare än dokumentet ("vid tvekan väljs den strängare klassen"), med skälet.
 C_EXTRA = (
+    # All kod som körs med hemligheter (#556 NACK P1-1): allt under .github/ (workflows, CODEOWNERS, lokala actions),
+    # cloud/ (molnadaptern, växelns klient som ger ACK:en, förbedömningen, låsfilerna) och scripts/ (körs med
+    # nycklar). tests/test_auto_merge.py härleder mängden ur workflowens run:-rader och importer och kräver att
+    # varje sådan fil är C-listad.
+    (".github/", "workflows, CODEOWNERS och lokala actions"),
+    ("cloud/", "molnkod som körs med hemligheter"),
+    ("scripts/", "skript som körs med nycklar"),
     # Växeln hämtar nycklar och håller budgettaken.
     ("supabase/functions/", "växeln hanterar nycklar och budgettak"),
     # Den här grinden och proven som håller den och de andra grindarna.
@@ -102,12 +121,17 @@ C_EXTRA = (
     ("safety_v2.py", "säkerhetsgrinden"),
 )
 
+# Rotfiler som importeras av kod som körs med hemligheter (härledda av tests/test_auto_merge.py).
+C_ROTFILER = ("beslut.py", "browser_controller.py", "desktop_agent_v1_2.py", "efterkontroll.py", "granskning.py",
+              "komponent.py", "leverans.py", "mutation.py", "nathamtning.py", "projekt.py", "rokprov.py", "scb.py",
+              "sokvagar.py", "stegkontroll.py", "visuell.py")
+
 # Hantering av hemligheter och nycklar, och beroendelåsningen (samma namn som självbyggets spärr nekar).
 C_NAMN = ('.env', '.env.*', '*.env', '*.pem', '*.key', '*.p12', '*.pfx', '*.jks', '*.keystore', '*.crt',
           '*secret*', '*hemlig*', '*nyckel*', '*token*', 'id_rsa*', 'id_ed25519*', 'id_ecdsa*', 'requirements*.txt',
           '.npmrc', '.netrc', '.pypirc')
 
-C_LISTA = tuple(dict.fromkeys(C_FRAN_AUTONOMI + tuple(p for p, _ in C_EXTRA)))
+C_LISTA = tuple(dict.fromkeys(C_FRAN_AUTONOMI + tuple(p for p, _ in C_EXTRA) + C_ROTFILER))
 
 # Migrationer och inställningar som rör tak, F36, nödstoppet, 057, 059, RLS, auth, loopskyddet eller larmen (217)
 # är C-listade. Det avgör driftflödets klassare (drift_klassa) från filens innehåll, inte namnet.
@@ -125,14 +149,24 @@ MAIN_CI_MAX = datetime.timedelta(hours=2)
 REVERT_GREN = "zeus/revert-%d-%s"
 
 
+def kanonisk(path):
+    """Sant bara för en kanonisk relativ sökväg: inga tomma, "." eller ".."-delar, inget / först eller sist, inga
+    blanksteg i kanterna, inga styrtecken eller omvända snedstreck."""
+    if not isinstance(path, str) or not path or path != path.strip() or path.startswith("/") or path.endswith("/"):
+        return False
+    if "\\" in path or any(ord(c) < 32 or ord(c) == 127 for c in path):
+        return False
+    return all(d not in ("", ".", "..") for d in path.split("/"))
+
+
 def c_listad(path):
     """None om filen inte ligger i C-listan, annars orsaken. Skiftläget spelar ingen roll (strängare)."""
-    if not isinstance(path, str) or not path.strip() or "\\" in path or "\x00" in path:
-        return "ogiltig sökväg"
-    p = path.strip().lstrip("/")
+    if not kanonisk(path):
+        return "ogiltig sökväg (inte kanonisk)"
+    p = path
     lag = p.lower()
     delar = [d for d in PurePosixPath(lag).parts]
-    if any(d in ("..", ".git") for d in delar):
+    if any(d == ".git" for d in delar):
         return "ogiltig sökväg"
     if lag.startswith(MIGRATIONER) or lag == MIGRATIONER.rstrip("/"):
         # Utan filens innehåll kan en migration inte klassas: C. Grinden använder fil_orsak.
@@ -171,12 +205,117 @@ def migration_orsak(fil, text):
 def fil_orsak(fil, hamta):
     """None om filen får mergas som BK-A, annars orsaken. hamta(path) ger innehållet på exakt head eller None."""
     namn, forra = fil.get("filename"), fil.get("previous_filename")
+    if not kanonisk(namn) or (forra is not None and not kanonisk(forra)):
+        return "ogiltig sökväg (inte kanonisk)"
     if forra is not None and (o := c_listad(forra)):
         return o        # flyttad ut ur C-listan eller ur migrationerna
-    if isinstance(namn, str) and namn.strip().lstrip("/").lower().startswith(MIGRATIONER):
+    if namn.lower().startswith(MIGRATIONER):
         las = fil.get("status") in ("added", "modified") and forra is None
         return migration_orsak(fil, hamta(namn) if las else None)
-    return c_listad(namn)
+    if (o := c_listad(namn)):
+        return o
+    if namn.lower().startswith(SITES) or (forra or "").lower().startswith(SITES):
+        return sites_orsak(fil)
+    return None
+
+
+# ---------------------------------------------------------------- sites-admin (körs med Tobias session)
+
+SITES = "sites-admin/"
+SITES_KALLOR = re.compile(r"^sites-admin/(?:v3/)?src/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\.(?:js|css|html|svg)$")
+SITES_PROV = re.compile(r"^sites-admin/test-[a-z0-9-]+\.cjs$")
+SUPABASE = "https://zxxxmxrhvhxpvgqebqhb.supabase.co"
+TILLATNA_VARDAR = ("zxxxmxrhvhxpvgqebqhb.supabase.co", "github.com/carneteg/project-zeus",
+                   "project-zeus-sites-admin.vercel.app")
+# Uttryckligen skyddade RPC:er (NACK P1-2), utöver de som härleds ur migrationerna.
+SKYDDADE_RPC = ("zeus_agarbeslut_svara", "zeus_automerge_kvittera", "zeus_steg_verkstall", "zeus_budget_besluta",
+                "zeus_projekt_hoj_budget", "zeus_save_workspace_secret")
+SKYDDADE_PREFIX = ("zeus_installning", "zeus_nodstopp", "zeus_secret", "zeus_nyckel")
+# Mönster som aldrig får läggas till i Kommandobryggans källa (nät, kod som körs dynamiskt, sessionen, fördolda
+# strängar och skrivningar direkt i tabeller).
+SITES_FORBJUDNA = (
+    ("XMLHttpRequest", r"XMLHttpRequest"), ("sendBeacon", r"sendBeacon"), ("WebSocket", r"WebSocket"),
+    ("EventSource", r"EventSource"), ("eval", r"\beval\s*\("), ("new Function", r"\bFunction\s*\("),
+    ("dynamisk import", r"\bimport\s*\("), ("importScripts", r"importScripts"), ("script-tagg", r"<\s*script"),
+    ("iframe", r"<\s*iframe|srcdoc"), ("window.open", r"window\s*\.\s*open"), ("postMessage", r"postMessage"),
+    ("cookie", r"document\s*\.\s*cookie"), ("lagring", r"localStorage|sessionStorage|indexedDB"),
+    ("sessionen", r"getSession|access_token|refresh_token|auth\s*\.\s*(?:set|get|update|refresh)"),
+    ("bild-beacon", r"new\s+Image\b"), ("src", r"\bsrc(?:set)?\s*="), ("href", r"\.href\s*="),
+    ("location", r"\blocation\s*[.=\[]"), ("formulär", r"\b(?:form)?action\s*="),
+    ("fördold sträng", r"\batob\s*\(|fromCharCode|\\x[0-9a-f]{2}|\\u[0-9a-f{]"),
+    ("global uppslagning", r"\b(?:globalThis|window|self|document|top|parent|frames)\s*\["),
+    ("timer med sträng", r"\bset(?:Timeout|Interval)\s*\(\s*['\"`]"),
+    ("css import", r"@import|url\s*\(\s*['\"]?\s*(?:https?:)?//"),
+    ("tabellskrivning", r"\.\s*(?:insert|update|upsert|delete)\s*\("),
+    ("sammansatt RPC-namn", r"(['\"`])zeus_[a-z0-9_]*\1\s*\+|\+\s*(['\"`])zeus_|`[^`]*zeus_[^`]*\$\{"),
+)
+RPC_ANROP = re.compile(r"\.\s*rpc\s*\(\s*(['\"])([a-z0-9_]+)\1")
+URL = re.compile(r"(?:https?:)?//([a-z0-9.-]+(?:/[a-z0-9._-]+){0,2})", re.I)
+FETCH = re.compile(r"\bfetch\s*\(")
+FETCH_SUPABASE = re.compile(r"\bfetch\s*\(\s*(['\"])" + re.escape(SUPABASE) + r"/")
+
+
+@functools.lru_cache(maxsize=1)
+def skyddade_rpc():
+    """De skyddade RPC:erna: de uttryckliga och varje funktion som migrationerna ger authenticated rätt att köra och
+    som inte är stable eller immutable (den kan ändra något), enligt sin senaste definition."""
+    mapp = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
+    granted, senaste = set(), {}
+    for f in sorted(mapp.glob("[0-9][0-9][0-9]_*.sql")):
+        text = f.read_text(encoding="utf-8").lower()
+        for m in re.finditer(r"grant\s+execute\s+on\s+function\s+(?:public\.)?([a-z0-9_]+)\s*\([^)]*\)\s+to\s+([^;]+);", text):
+            if "authenticated" in m.group(2):
+                granted.add(m.group(1))
+        for m in re.finditer(r"create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?([a-z0-9_]+)\s*\((.*?)\bas\s+\$", text, re.S):
+            senaste[m.group(1)] = m.group(2)
+    andrar = {n for n in granted if not re.search(r"\b(?:stable|immutable)\b", senaste.get(n, ""))}
+    return frozenset(andrar | set(SKYDDADE_RPC))
+
+
+def _skyddad(namn):
+    return namn in skyddade_rpc() or namn.startswith(SKYDDADE_PREFIX)
+
+
+def sites_tillagda(patch):
+    """De tillagda raderna i en unified diff (utan +++-huvudet)."""
+    return [r[1:] for r in patch.split("\n") if r.startswith("+") and not r.startswith("+++")]
+
+
+def sites_orsak(fil):
+    """None om en ändring i sites-admin/ är BK-A enligt tillåtlistan (NACK P1-2), annars orsaken.
+
+    BK-A bara när filen är en källfil (src/) eller ett klientprov, läggs till eller ändras (ingen flytt eller
+    borttagning), har en diff, och de tillagda raderna inte innehåller ett rpc-anrop utan strängliteral, ett anrop
+    eller namn på en skyddad RPC, fetch till något annat än Supabase, nät, dynamisk kod, sessionen, fördolda strängar,
+    tabellskrivningar eller adresser utanför Supabase och Zeus repo. De genererade sidorna (v.GENERERADE) byggs av
+    mains build.mjs ur src/ och contracts/; CI:s obligatoriska kontroll "Kommandobryggan är byggd från src/ och
+    contracts/" håller dem lika med källan, så de prövas genom sin källa. build.mjs och allt annat är C."""
+    namn = fil.get("filename") or ""
+    if fil.get("previous_filename") or fil.get("status") not in ("added", "modified"):
+        return "C-listan: sites-admin-filen flyttas eller tas bort (%s)" % fil.get("status")
+    if namn in v.GENERERADE:
+        return None
+    if not (SITES_KALLOR.match(namn) or SITES_PROV.match(namn)):
+        return "C-listan: %s är ingen källfil i sites-admin/src/ (build.mjs och övriga filer är C)" % namn
+    patch = fil.get("patch")
+    if not isinstance(patch, str) or not patch:
+        return "C-listan: diffen för %s saknas (för stor eller binär)" % namn
+    for rad in sites_tillagda(patch):
+        # Varje "rpc" på raden ska vara .rpc('<namn>' med en strängliteral; annars kan namnet vara vad som helst.
+        if len(re.findall(r"\brpc\b", rad, re.I)) != len(RPC_ANROP.findall(rad)):
+            return "C-listan: rpc utan strängliteral som funktionsnamn i %s" % namn
+        for ord_ in re.findall(r"[a-z0-9_]+", rad.lower()):
+            if ord_.startswith("zeus_") and _skyddad(ord_):
+                return "C-listan: skyddad RPC %s i %s" % (ord_, namn)
+        for etikett, monster in SITES_FORBJUDNA:
+            if re.search(monster, rad, re.I):
+                return "C-listan: %s i %s" % (etikett, namn)
+        if FETCH.search(rad) and len(FETCH.findall(rad)) != len(FETCH_SUPABASE.findall(rad)):
+            return "C-listan: fetch till något annat än Supabase i %s" % namn
+        for u in URL.findall(rad):
+            if not u.lower().startswith(TILLATNA_VARDAR):
+                return "C-listan: adress utanför Supabase och Zeus repo (%s) i %s" % (u[:60], namn)
+    return None
 
 
 # ---------------------------------------------------------------- databasen
@@ -204,9 +343,16 @@ class Zeus(v.Zeus):
             raise RuntimeError("kandidaterna har fel form")
         return svar
 
-    def besluta(self, fraga, head, motivering):
-        return int(self._rpc("zeus_automerge_besluta", {"p_fraga": fraga, "p_head": head, "p_motivering": motivering},
-                             "databasen nekade auto-mergen"))
+    def besluta(self, fraga, head, gren, motivering):
+        return int(self._rpc("zeus_automerge_besluta", {"p_fraga": fraga, "p_head": head, "p_gren": gren,
+                                                        "p_motivering": motivering}, "databasen nekade auto-mergen"))
+
+    def verifierad_head(self, fraga, head):
+        return self._rpc("zeus_automerge_verifierad_head", {"p_fraga": fraga, "p_head": head},
+                         "den verifierade headen kunde inte registreras")
+
+    def gron_igen(self, am, sha):
+        return self._rpc("zeus_automerge_gron_igen", {"p_id": am, "p_sha": sha}, "grön main kunde inte rapporteras")
 
     def atergang(self, am, orsak):
         return self._rpc("zeus_automerge_atergang", {"p_id": am, "p_orsak": orsak[:2000]}, "beslutet kunde inte återgå")
@@ -216,7 +362,12 @@ class Zeus(v.Zeus):
 
     def main_ci(self, am, lage, revert_pr, text):
         return self._rpc("zeus_automerge_main_ci", {"p_id": am, "p_lage": lage, "p_revert_pr": revert_pr,
-                                                     "p_text": (text or "")[:600]}, "CI på main kunde inte rapporteras")
+                                                     "p_text": enrad(text)}, "CI på main kunde inte rapporteras")
+
+
+def enrad(text, langd=300):
+    """Ett stycke utan radbrytningar, högst langd tecken (frågans femradersgräns får aldrig stoppa pausen)."""
+    return " ".join(str(text or "").split())[:langd]
 
 
 # ---------------------------------------------------------------- GitHub
@@ -285,6 +436,13 @@ def kontroller(gh, sha):
             namn = r.get("name")
             if not isinstance(namn, str):
                 continue
+            # En obligatorisk kontroll räknas bara från GitHub Actions; en annan app med samma namn räknas inte som
+            # grön (men en röd körning från vilken app som helst räknas som röd, se ci_lage).
+            if namn in OBLIGATORISKA and ((r.get("app") or {}).get("slug") != "github-actions"):
+                if r.get("status") == "completed" and r.get("conclusion") not in v.GRON:
+                    namn = "%s (annan app)" % namn
+                else:
+                    continue
             if namn not in senaste or (r.get("id") or 0) > senaste[namn][0]:
                 senaste[namn] = (r.get("id") or 0, r.get("status"), r.get("conclusion"))
         if len(runs) < 100:
@@ -353,8 +511,11 @@ def hantera(gh, skriv, zeus, k, gren):
         return "#%d: ingen auto-merge: PR:en går inte mot main" % nr
     if v._ar_fork(v._head_repo(pr)):
         return "#%d: ingen auto-merge: headen ligger i ett annat repo" % nr
-    if not isinstance(pr["head"].get("ref"), str) or not v.SJALV_GREN.fullmatch(pr["head"]["ref"]):
+    ref = pr["head"].get("ref")
+    if not isinstance(ref, str) or not v.SJALV_GREN.fullmatch(ref):
         return "#%d: ingen auto-merge: grenen är ingen självbyggd gren" % nr
+    if not ref.startswith("zeus/s-%s-" % str(k.get("order_id") or "")[:8]):
+        return "#%d: ingen auto-merge: grenen %s hör inte till ordern" % (nr, ref)
     filer, fel = andrade_filer(gh, nr)
     if fel:
         return "#%d: ingen auto-merge: %s" % (nr, fel)
@@ -385,7 +546,10 @@ def hantera(gh, skriv, zeus, k, gren):
            "(%d filer)." % (head[:7], ", ".join(OBLIGATORISKA), k.get("granskare_leverantor"), granskad[:7],
                             k.get("bygg_leverantor"), len(filer)))
     try:
-        am = zeus.besluta(k["fraga"], head, mot)
+        if head != granskad:
+            # Gren.verifiera höll ovan: headen är den granskade med main intagen. Databasen godtar bara en sådan.
+            zeus.verifierad_head(k["fraga"], head)
+        am = zeus.besluta(k["fraga"], head, ref, mot)
     except RuntimeError as e:
         return "#%d: ingen auto-merge: %s" % (nr, e)
     try:
@@ -393,9 +557,20 @@ def hantera(gh, skriv, zeus, k, gren):
     except AppTokenError as e:
         code, svar = 0, {"message": "appens nyckel: %s" % e}
     if code == 200 and isinstance(svar, dict) and svar.get("merged") and v.SHA.fullmatch(str(svar.get("sha"))):
-        return _efter_merge(zeus, am, k, nr, head, svar["sha"])
+        return MERGAD + _efter_merge(zeus, am, k, nr, head, svar["sha"])
+    # Läs PR:en igen innan beslutet återgår: mergen kan ha gått igenom trots ett fel i svaret.
+    code2, nu_pr = gh.get("/pulls/%d" % nr)
+    if code2 == 200 and isinstance(nu_pr, dict) and nu_pr.get("merged") \
+            and v.SHA.fullmatch(str(nu_pr.get("merge_commit_sha"))):
+        return MERGAD + _efter_merge(zeus, am, k, nr, head, nu_pr["merge_commit_sha"])
+    if code2 != 200 or not isinstance(nu_pr, dict):
+        return "#%d: mergens utfall är okänt (HTTP %s, sedan %s); beslutet står kvar och prövas nästa körning" % (
+            nr, code, code2)
     zeus.atergang(am, "GitHub nekade mergen (HTTP %s: %s)" % (code, (svar or {}).get("message", "")[:200]))
     return "#%d kunde inte mergas nu (HTTP %s); frågan väntar igen" % (nr, code)
+
+
+MERGAD = "MERGAD "   # en merge per körning: kor slutar efter den första
 
 
 def _efter_merge(zeus, am, k, nr, head, merge_sha, redan=False):
@@ -492,6 +667,35 @@ def bevaka(gh, skriv, zeus, gren, lage, nu):
                 ut.append("ingen CI på main efter #%d; auto-merge pausad" % nr)
             else:
                 ut.append("väntar på CI på main efter #%d (%s)" % (nr, detalj))
+    ut += gron_igen(gh, zeus, lage)
+    return ut
+
+
+def gron_igen(gh, zeus, lage):
+    """En pausad auto-merge: när main är grön igen på en commit efter den röda mergen rapporteras det. Pausen hävs
+    först när också en människa har tittat (svar på frågan eller kvittering), vilket databasen håller."""
+    ut = []
+    pausade = [b for b in lage.get("pausade") or [] if not b.get("gron_igen")]
+    if not pausade:
+        return ut
+    code, svar = gh.get("/commits/main")
+    main = (svar or {}).get("sha") if code == 200 and isinstance(svar, dict) else None
+    if not isinstance(main, str) or not v.SHA.fullmatch(main):
+        return ["main kunde inte läsas (HTTP %s); pausen står kvar" % code]
+    ci, detalj = ci_lage(gh, main, bara_obligatoriska=True)
+    for b in pausade:
+        nr, sha = b["pr_nummer"], b["merge_sha"]
+        if main == sha:
+            ut.append("pausad efter #%d: main är fortfarande den röda mergen" % nr)
+            continue
+        code, jfr = gh.get("/compare/%s...%s" % (sha, main))
+        if code != 200 or not isinstance(jfr, dict) or jfr.get("status") != "ahead":
+            ut.append("pausad efter #%d: main %s ligger inte efter mergen" % (nr, main[:7]))
+        elif ci != "gron":
+            ut.append("pausad efter #%d: main %s är inte grön (%s)" % (nr, main[:7], detalj))
+        else:
+            zeus.gron_igen(b["id"], main)
+            ut.append("main grön igen efter #%d (%s); pausen hävs när en människa har tittat" % (nr, main[:7]))
     return ut
 
 
@@ -510,7 +714,11 @@ def kor(gh, skriv, zeus, gren, nu):
             print("auto-merge: %s" % e, file=sys.stderr)
     for k in zeus.kandidater():
         try:
-            print("auto-merge: " + hantera(gh, skriv, zeus, k, gren))
+            rad = hantera(gh, skriv, zeus, k, gren)
+            print("auto-merge: " + rad.removeprefix(MERGAD))
+            if rad.startswith(MERGAD):
+                print("auto-merge: en merge per körning; nästa prövas när CI på main är klar")
+                break
         except Exception as e:  # noqa: BLE001  en kandidat får inte stoppa de andra
             fel += 1
             print("auto-merge: fråga %s: %s" % (k.get("fraga"), e), file=sys.stderr)

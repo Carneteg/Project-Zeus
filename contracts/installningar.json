@@ -1806,7 +1806,7 @@
       "angra": true,
       "status": "migration 236",
       "sites": "att_bygga",
-      "anmarkning": "På: Zeus mergar självbyggda PR:er (BK-A) när CI är grön på exakt head, en granskare från en annan leverantör har sagt ja, ingen skyddsregel slog till och ingen fil i C-listan ändras; röd main pausar och ger en revert-PR (standard på)."
+      "anmarkning": "På: Zeus mergar självbyggda PR:er (BK-A) när CI är grön på exakt head, en granskare från en annan leverantör har sagt ja, ingen skyddsregel slog till och ingen fil i C-listan ändras; röd main pausar och ger en revert-PR (standard av; Tobias slår på efter första övervakade körningen)."
     },
     {
       "id": "sjalvbygge.budget_sek",

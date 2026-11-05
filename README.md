@@ -81,7 +81,7 @@ när Kontrakt blir klart och vid `check_suite`. Först `scripts/auto_merge.py`: 
 `docs/zeus/AUTONOMI.md`) när CI är grön på exakt head, en granskare från en annan leverantör än byggaren har sagt ja
 (raden i `zeus_sjalvbygge_pr`), ingen skyddsregel (F36) slog till, nödstoppet är av och ingen fil i C-listan ändras.
 Mergen loggas i `zeus_sjalvandring` och frågan stängs med "Zeus beslutade". Blir main röd efteråt öppnar Zeus en
-revert-PR och pausar auto-merge tills Tobias svarat. Av: `automerge.pa`. Sedan verkställs ägarens ja som förut
+revert-PR och pausar auto-merge tills en människa har tittat och main är grön igen. `automerge.pa` är av från start; Tobias slår på den efter första övervakade körningen. Sedan verkställs ägarens ja som förut
 (`scripts/agarbeslut_verkstall.py`).
 
 För utveckling kan workern köras lokalt med `python worker_v1_2.py` och en `.env`
