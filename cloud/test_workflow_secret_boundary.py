@@ -74,7 +74,7 @@ WORKFLOWS = {
         # (bara SUPABASE_ACCESS_TOKEN, bara main), aldrig zeus-cloud. Token bara i sista steget (steg 2) i jobbet
         # zeus-drift; kvittojobbet zeus-drift-kvitto har ingen miljö och ingen hemlighet.
         # Spärrarna i övrigt: tests/test_zeus_drift.py.
-        "blob": "5471e6c102a65c0dcba6ac3498d60a81e794be8e",
+        "blob": "d5faab7fc97b43e71582a6b63dc9fcbc02a4122e",
         "environment": "zeus-drift",
         "jobs": {"zeus-drift": {"SUPABASE_ACCESS_TOKEN"}},
         "placements": [("zeus-drift", 2, "SUPABASE_ACCESS_TOKEN")],

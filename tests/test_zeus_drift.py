@@ -16,8 +16,8 @@ from scripts import zeus_drift as z  # noqa: E402
 
 WF = ROOT / ".github" / "workflows" / "zeus-drift.yml"
 TOKEN = "sbp_hemlig_prov_0123456789abcdef"
-FIL = "supabase/migrations/067_drift_sjalvtest.sql"
-NAMN = "067_drift_sjalvtest"
+FIL = "supabase/migrations/119_mutationstest.sql"
+NAMN = "119_mutationstest"
 STOPPAD = "supabase/migrations/225_nya_leverantorer.sql"
 
 
@@ -94,11 +94,11 @@ class FakeApi:
             return 201, [{"id": "f%d" % len(self.skapade)}]
         if sql.startswith("begin;"):
             ok = re.search(r"raise exception '(zeus_drift_torr_ok_[0-9a-f]{32}):%'", sql).group(1)
-            svar = self.torr_svar or (400, {"message": "ERROR: P0001: %s:rader: inga | zeus_selftest_drift 2/2" % ok})
+            svar = self.torr_svar or (400, {"message": "ERROR: P0001: %s:rader: inga | zeus_selftest_mutationstest 2/2" % ok})
             return svar
         if sql.startswith("do $zeus_drift_kontroll$"):
             ok = re.search(r"raise exception '(zeus_drift_sjalvtest_ok_[0-9a-f]{32}):%'", sql).group(1)
-            return self.test_svar or (400, {"message": "ERROR: P0001: %s: zeus_selftest_drift 2/2" % ok})
+            return self.test_svar or (400, {"message": "ERROR: P0001: %s: zeus_selftest_mutationstest 2/2" % ok})
         if "clock_timestamp()" in sql:
             return 201, [{"t": "2026-11-05 18:00:00+00"}]
         if "supabase_migrations.schema_migrations" in sql:
@@ -118,13 +118,13 @@ class Flode(unittest.TestCase):
         self.logg = []
         self.nu = datetime.datetime(2026, 11, 5, 18, 0, 0, tzinfo=datetime.timezone.utc)
 
-    def drift(self, ej=("067",), prov=False):
+    def drift(self, ej=("119",), prov=False):
         d = z.Drift(z.Supabase(TOKEN, http=self.api), z.GitHub("gh-prov", http=self.api), prov=prov,
                     logg=self.logg.append, nu=lambda: self.nu)
         status = copy.deepcopy(d.status)
         status["i_drift"] = [x for x in status["i_drift"] if x not in ej]
         status["ej_i_drift"] = list(ej)
-        status["driftordning"].pop("067", None)
+        status["driftordning"].pop("119", None)
         d.status = status
         return d
 
@@ -139,7 +139,7 @@ class Flode(unittest.TestCase):
         apply = self.api.applicerat[0]
         self.assertEqual(apply["name"], NAMN)
         text = (ROOT / FIL).read_text(encoding="utf-8")
-        forvantat = "select set_config('zeus.drift_ja','067 zeus-drift BK-A %s',true);\n%s" % (self.head, text[:-1])
+        forvantat = "select set_config('zeus.drift_ja','119 zeus-drift BK-A %s',true);\n%s" % (self.head, text[:-1])
         self.assertEqual(apply["query"], forvantat)
         sql = self.api.sql()
         torr = next(s for s in sql if s.startswith("begin;"))
@@ -147,7 +147,7 @@ class Flode(unittest.TestCase):
         self.assertIn("pg_stat_xact_user_tables", z.RADER)
         self.assertIn("current_setting('zeus.drift_rader', true)", torr)
         self.assertTrue(torr.endswith("rollback;"))
-        self.assertIn("zeus_selftest_drift()", torr)
+        self.assertIn("zeus_selftest_mutationstest()", torr)
         # Ordningen: nödstopp, torrkörning, nödstopp igen, apply, självtest, md5, DDL, advisors.
         url_ordning = [a[0].rsplit("/", 2)[-1] + ":" + a[1] for a in self.api.anrop if "supabase" in a[0]]
         self.assertLess(url_ordning.index("migrations:POST"), len(url_ordning) - 1)
@@ -170,7 +170,7 @@ class Flode(unittest.TestCase):
                 self.assertEqual(bool(a[3].get("read_only")), not skriver, q[:80])
 
     def test_bkc_ger_fraga_och_blockerar_resten(self):
-        d = self.drift(ej=("225", "067"))
+        d = self.drift(ej=("225", "119"))
         with self.assertRaises(z.Stopp) as e:
             d.kor()
         self.assertTrue(e.exception.bkc)
@@ -185,7 +185,7 @@ class Flode(unittest.TestCase):
         self.assertLessEqual(len(p["forklaring"].split("\n")), 5)
         # Nästa körning: frågan väntar, ingen ny fråga och fortfarande ingen apply.
         with self.assertRaises(z.Stopp):
-            self.drift(ej=("225", "067")).kor()
+            self.drift(ej=("225", "119")).kor()
         self.assertEqual(len(self.api.skapade), 1)
         self.assertEqual(self.api.applicerat, [])
 
@@ -202,13 +202,13 @@ class Flode(unittest.TestCase):
             self.drift().kor()
 
     def test_prov_installerar_inte_och_fragar_inte(self):
-        d = self.drift(ej=("067",), prov=True)
+        d = self.drift(ej=("119",), prov=True)
         d.kor()
         self.assertEqual(self.api.applicerat, [])
         self.assertTrue(any(s.startswith("begin;") for s in self.api.sql()))
         self.assertEqual(self.api.skapade, [])
         self.assertEqual(d.kvitton, [])
-        d = self.drift(ej=("225", "067"), prov=True)
+        d = self.drift(ej=("225", "119"), prov=True)
         with self.assertRaises(z.Stopp):
             d.kor()
         self.assertEqual(self.api.skapade, [])
@@ -219,7 +219,7 @@ class Flode(unittest.TestCase):
         with self.assertRaisesRegex(z.Stopp, "torrkörningen"):
             self.drift().kor()
         self.assertEqual(self.api.applicerat, [])
-        self.assertEqual(self.api.skapade[0]["migration"], "067")
+        self.assertEqual(self.api.skapade[0]["migration"], "119")
 
     def test_torrkorningens_markor_kan_inte_forfalskas(self):
         # En migration som själv kastar ok-markören utan körningens nonce godtas inte.
@@ -261,13 +261,13 @@ class Flode(unittest.TestCase):
             with self.subTest(ord_=ord_):
                 self.setUp()
                 satt(self.api)
-                d = self.drift(ej=("067", "131"))
+                d = self.drift(ej=("119", "131"))
                 with self.assertRaisesRegex(z.Stopp, ord_):
                     d.kor()
                 self.assertEqual(len(self.api.applicerat), 1, "131 körs aldrig efter ett stopp")
                 self.assertEqual(len(d.kvitton), 1)
                 self.assertIn(ord_.split()[0][:5], d.kvitton[0]["stopp"])
-                self.assertEqual(self.api.skapade[0]["migration"], "067")
+                self.assertEqual(self.api.skapade[0]["migration"], "119")
 
     def test_samma_antal_men_nytt_fynd_stoppar(self):
         efter = baslinje_lints()
@@ -286,7 +286,7 @@ class Flode(unittest.TestCase):
         self.api.apply_kod = 400
         with self.assertRaisesRegex(z.Stopp, "apply"):
             self.drift().kor()
-        self.assertEqual(self.api.skapade[0]["migration"], "067")
+        self.assertEqual(self.api.skapade[0]["migration"], "119")
 
     def test_redan_i_drift_utan_kvitto_gor_ingenting(self):
         self.api.installerade.append({"version": "1", "name": NAMN})
@@ -328,28 +328,28 @@ class Flode(unittest.TestCase):
 
     def test_nummer_maste_sta_forst(self):
         with self.assertRaisesRegex(z.Stopp, "inte först"):
-            self.drift(ej=("225", "067")).kor("067")
+            self.drift(ej=("225", "119")).kor("119")
         with self.assertRaisesRegex(z.Stopp, "ej_i_drift"):
-            self.drift(ej=("067",)).kor("224")
+            self.drift(ej=("119",)).kor("224")
 
     def test_tillsammans_med_kraver_att_den_andra_ar_i_drift(self):
-        d = self.drift(ej=("067",))
-        d.status["driftordning"]["067"] = "Kör tillsammans med 039, direkt efter. Inga data ändras."
+        d = self.drift(ej=("119",))
+        d.status["driftordning"]["119"] = "Kör tillsammans med 039, direkt efter. Inga data ändras."
         with self.assertRaisesRegex(z.Stopp, "efter 039"):
             d.kor()
         self.assertEqual(self.api.applicerat, [])
         self.setUp()
-        d = self.drift(ej=("067",))
-        d.status["driftordning"]["067"] = "Kör tillsammans med 039, direkt efter. Inga data ändras."
+        d = self.drift(ej=("119",))
+        d.status["driftordning"]["119"] = "Kör tillsammans med 039, direkt efter. Inga data ändras."
         d.status["i_drift"].append("039")
         d.kor()
         self.assertEqual(len(self.api.applicerat), 1)
 
     def test_kor_efter_kraver_tidigare_migration(self):
-        d = self.drift(ej=("067",))
-        d.status["driftordning"]["067"] = "Kör efter 066. Inga resultat ändras."
-        d.status["i_drift"].remove("066")
-        with self.assertRaisesRegex(z.Stopp, "efter 066"):
+        d = self.drift(ej=("119",))
+        d.status["driftordning"]["119"] = "Kör efter 118. Inga resultat ändras."
+        d.status["i_drift"].remove("118")
+        with self.assertRaisesRegex(z.Stopp, "efter 118"):
             d.kor()
         self.assertEqual(self.api.applicerat, [])
 
@@ -447,7 +447,10 @@ class Kvitto(unittest.TestCase):
 
     def test_kvittojobbet_vagrar_med_nyckeln(self):
         with mock.patch.dict("os.environ", {"SUPABASE_ACCESS_TOKEN": TOKEN, "ZEUS_DRIFT_KVITTON": "[]"}):
-            self.assertEqual(z.main(["--kvitto"]), 1)
+            self.assertEqual(z.main(["--kvitto-skriv"]), 1)
+            self.assertEqual(z.main(["--kvitto-pr"]), 1)
+        with mock.patch.dict("os.environ", {"GITHUB_TOKEN": "gh", "ZEUS_DRIFT_KVITTON": "[]"}):
+            self.assertEqual(z.main(["--kvitto-skriv"]), 1, "byggsteget får inte ha GITHUB_TOKEN")
 
     def test_stopp_flyttar_inte_numret(self):
         import shutil
@@ -553,8 +556,14 @@ class Arbetsflodet(unittest.TestCase):
         self.assertNotIn("environment", kvitto)
         self.assertNotIn("node", drift)
         self.assertNotIn("build.mjs", drift)
-        self.assertIn("run: python3 scripts/zeus_drift.py --kvitto\n", kvitto)
-        self.assertIn("ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}\n", kvitto)
+        self.assertIn("run: python3 scripts/zeus_drift.py --kvitto-skriv\n", kvitto)
+        self.assertIn("run: python3 scripts/zeus_drift.py --kvitto-pr\n", kvitto)
+        steg = kvitto.split("      - ")
+        skriv = next(x for x in steg if "--kvitto-skriv" in x)
+        pr = next(x for x in steg if "--kvitto-pr" in x)
+        self.assertNotIn("GITHUB_TOKEN", skriv, "build.mjs körs utan GITHUB_TOKEN")
+        self.assertIn("GITHUB_TOKEN: ${{ github.token }}", pr)
+        self.assertEqual(kvitto.count("ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}\n"), 2)
         self.assertIn("needs: zeus-drift\n", kvitto)
         self.assertIn("if: always() && github.ref == 'refs/heads/main' &&", kvitto)
         # Bara grindkoden körs i jobbet med nyckeln: scripts/zeus_drift.py importerar bara scripts/drift_klassa.py.

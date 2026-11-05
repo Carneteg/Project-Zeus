@@ -10,8 +10,8 @@ name: Zeus drift (mergade migrationer)
 # - Jobbet zeus-drift har miljön zeus-drift (deployment branch policy: endast main) och den enda hemligheten
 #   SUPABASE_ACCESS_TOKEN, bara i sista steget. Det kör bara grindkoden (scripts/zeus_drift.py och
 #   scripts/drift_klassa.py), aldrig repots byggkod, och får bara läsa i GitHub.
-# - Jobbet zeus-drift-kvitto har ingen miljö och ingen hemlighet. Det skriver kvittot, bygger kartan och öppnar
-#   kvitto-PR:en.
+# - Jobbet zeus-drift-kvitto har ingen miljö och ingen hemlighet. Ett steg utan nycklar skriver kvittot och bygger
+#   kartan (sites-admin/build.mjs); nästa steg har GITHUB_TOKEN, kör ingen kod ur repot och öppnar kvitto-PR:en.
 # - Hemligheten maskeras uttryckligen och skrivs aldrig ut; skalets kommandospårning slås aldrig på.
 on:
   push:
@@ -88,8 +88,12 @@ jobs:
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
-      - name: Kvitto-PR utan Supabase-nyckel
+      - name: Skriv kvittot och bygg kartan (ingen nyckel i miljön)
+        env:
+          ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}
+        run: python3 scripts/zeus_drift.py --kvitto-skriv
+      - name: Kvitto-PR (kör ingen kod ur repot)
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}
-        run: python3 scripts/zeus_drift.py --kvitto
+        run: python3 scripts/zeus_drift.py --kvitto-pr

@@ -505,3 +505,17 @@ Rättning 2026-11-05 efter Tobias beslut ("nej jag vill inte behålla den strän
 - Alla 22 kringgåenden är regressionsprov.
 - 180 av 221 filer stoppas, bland dem alla fem väntande. En ny security definer-funktion som är stängd för public, anon och authenticated, har fast search_path och en kropp som klarar klassningen är BK-A.
 - Ingen SQL kördes mot drift.
+
+Andra lättnaden 2026-11-05 (Tobias, via koordinatorn): ersatta funktioner, grant till authenticated med ägarkontroll först, set_config av befintliga inställningar i interna funktioner som återställer dem, revoke från service_role och ersatta policyer är BK-A på villkor. request.jwt.claims, zeus.drift_ja och zeus.angra är BK-C överallt, även i självtester. 190 av 221 filer stoppas, alla fem väntande. Ingen SQL kördes mot drift.
+
+Granskningens andra NACK (542c6ba, 20 kringgåenden, 13 BK-A) är rättad tillsammans med den andra lättnaden:
+- revoke räknas per signatur och efter create, och överlagring är BK-C;
+- ägarkontrollen ska stå som eget konjunkt och aldrig i ett or;
+- inställningar i funktionshuvudet och update av zeus_installningar utan en literal nyckel är BK-C;
+- delete i funktionskroppar och update i triggerfunktioner är BK-C;
+- en revoke i historiken skyddar ett objekt;
+- vyer kräver security_invoker, och search_path ska vara tom eller sluta med pg_temp;
+- build.mjs körs i ett eget steg utan GITHUB_TOKEN;
+- CODEOWNERS täcker grindens filer.
+
+Alla 42 kringgåenden är regressionsprov. 196 av 221 filer stoppas.

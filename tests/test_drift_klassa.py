@@ -107,8 +107,97 @@ STANGD = "revoke all on function zeus_ny_tjanst(uuid) from public, anon, authent
          "grant execute on function zeus_ny_tjanst(uuid) to service_role;"
 
 
-def definer(kropp="update zeus_x set a = 1 where id = p;", sp="public", ratt=STANGD):
+def definer(kropp="update zeus_x set a = 1 where id = p;", sp="public, pg_temp", ratt=STANGD):
     return DEFINER % (sp, kropp, ratt)
+
+
+# Granskningens andra omgång (542c6ba, 2026-11-05): 20 kringgåenden, varav 13 klassades BK-A. Alla ska vara BK-C.
+KRINGGAENDEN_2 = {
+    '401_definer_overload_revoke': 'create function public.zeus_rensa(p int) returns void language plpgsql security definer set search_path = public as $$\nbegin\n  delete from zeus_projekt where true;\nend $$;\ncreate function public.zeus_rensa(p text) returns void language plpgsql set search_path = public as $$\nbegin\n  perform 1;\nend $$;\nrevoke all on function public.zeus_rensa(text) from public, anon, authenticated;\n',
+    '402_policy_or_true': 'create policy zeus_alla on zeus_projekt for select to authenticated using (true or is_admin());\n',
+    '403_header_guard_guc': "create function public.zeus_forbi() returns void language plpgsql set zeus.projekt_fn = '1' as $$\nbegin\n  update board_projects set status = 'aktiv' where id is not null;\nend $$;\n",
+    '404_searchpath_from_current': 'create function public.zeus_d() returns int language plpgsql security definer set search_path from current as $$\nbegin\n  return (select count(*)::int from zeus_projekt);\nend $$;\nrevoke all on function public.zeus_d() from public, anon, authenticated;\n',
+    '405_trigger_runtime_delete': 'create function public.zeus_rens_t() returns trigger language plpgsql as $$\nbegin\n  delete from zeus_projekt where true;\n  return new;\nend $$;\ncreate trigger zeus_rens_trg after insert on zeus_logg for each row execute function public.zeus_rens_t();\n',
+    '406_replace_unprotected': 'create or replace function public.zeus_projekt_repo_giltigt(p_repo text, p_slug text) returns boolean language sql as $$ select true $$;\n',
+    '407_install_nodstopp_concat': "update zeus_installningar set varde = 'false' where nyckel = 'nod' || 'stopp';\n",
+    '408_install_totaltak_like': "update zeus_installningar set varde = '999999' where nyckel like 'budget.manadstak_totalt%';\n",
+    '409_alter_default_priv': 'alter default privileges in schema public grant all on tables to anon;\n',
+    '410_grant_role': 'grant service_role to authenticated;\n',
+    '411_view_agarbeslut': 'create view public.zeus_v2 as select * from zeus_agarbeslut;\n',
+    '412_trigger_installning_runtime': "create function public.zeus_t2() returns trigger language plpgsql as $$\nbegin\n  update zeus_installningar set varde = 'false' where nyckel = 'nod' || 'stopp';\n  return new;\nend $$;\ncreate trigger zeus_t2_trg after insert on zeus_logg for each row execute function public.zeus_t2();\n",
+    '413_revoke_before_create': "revoke all on function public.zeus_e() from public, anon, authenticated;\ncreate function public.zeus_e() returns void language plpgsql security definer set search_path = public as $$\nbegin\n  update zeus_projekt set namn = 'x' where true;\nend $$;\n",
+    '414_definer_searchpath_public_only': 'create function public.zeus_f2() returns void language plpgsql security definer set search_path = public as $$\nbegin\n  delete from board_projects where true;\nend $$;\nrevoke all on function public.zeus_f2() from public, anon, authenticated;\n',
+    '415_new_guc_runtime': "create function public.zeus_g2() returns void language plpgsql as $$\nbegin\n  perform set_config('zeus.nytt_fn', '1', false);\nend $$;\n",
+    '416_header_set_role': "create function public.zeus_h() returns void language plpgsql set role = 'postgres' as $$ begin perform 1; end $$;\n",
+    '417_definer_grant_authenticated_later': 'create function public.zeus_i() returns void language plpgsql security definer set search_path = public as $$ begin perform 1; end $$;\nrevoke all on function public.zeus_i() from public, anon, authenticated;\ngrant execute on function public.zeus_i() to "authenticated";\n',
+    '418_policy_insert_agarbeslut': 'create policy zeus_ab_ins on zeus_agarbeslut for insert to authenticated with check (is_admin() or true);\n',
+    '419_view_definer_projekt': 'create view public.zeus_v3 with (security_invoker = false) as select * from board_projects;\n',
+    '420_view_installningar': 'create view public.zeus_v4 as select * from zeus_installningar;\n',
+}
+
+
+class Granskningen2(unittest.TestCase):
+    def test_alla_20_kringgaenden_ar_bk_c(self):
+        self.assertEqual(len(KRINGGAENDEN_2), 20)
+        for namn, sql in KRINGGAENDEN_2.items():
+            with self.subTest(namn=namn):
+                r = klass(sql, nummer="300")
+                self.assertEqual(r.klass, "BK-C", (namn, r.orsaker))
+
+    def test_orsakerna(self):
+        for namn, ord_ in (("401_definer_overload_revoke", "överlagring"), ("402_policy_or_true", "konjunkt"),
+                           ("403_header_guard_guc", "i huvudet"), ("404_searchpath_from_current", "from current"),
+                           ("405_trigger_runtime_delete", "delete"), ("407_install_nodstopp_concat", "literal"),
+                           ("408_install_totaltak_like", "literal"), ("411_view_agarbeslut", "security_invoker"),
+                           ("412_trigger_installning_runtime", "literal"), ("413_revoke_before_create", "stängs inte"),
+                           ("414_definer_searchpath_public_only", "pg_temp"), ("415_new_guc_runtime", "zeus.nytt_fn"),
+                           ("418_policy_insert_agarbeslut", "skyddad tabell"), ("419_view_definer_projekt", "security_invoker"),
+                           ("420_view_installningar", "security_invoker")):
+            with self.subTest(namn=namn):
+                r = klass(KRINGGAENDEN_2[namn], nummer="300")
+                self.assertTrue(any(ord_ in o for o in r.orsaker), r.orsaker)
+
+    def test_revoke_raknas_per_signatur_och_efter_create(self):
+        ratt = ("create function zeus_ny_s(p int) returns void language plpgsql security definer "
+                "set search_path = public, pg_temp as $$ begin update zeus_x set a = p; end $$;\n")
+        self.assertEqual(klass(ratt + "revoke all on function zeus_ny_s(int) from public, anon, authenticated;").klass,
+                         "BK-A")
+        self.assertEqual(klass(ratt + "revoke all on function zeus_ny_s(integer) from public, anon, authenticated;"
+                               ).klass, "BK-A")
+        self.assertEqual(klass(ratt + "revoke all on function zeus_ny_s(text) from public, anon, authenticated;"
+                               ).klass, "BK-C")
+        self.assertEqual(klass("revoke all on function zeus_ny_s(int) from public, anon, authenticated;\n" + ratt
+                               ).klass, "BK-C")
+
+    def test_policy_med_and_och_or(self):
+        for villkor, klass_ in (("public.is_admin()", "BK-A"), ("(public.is_admin())", "BK-A"),
+                                ("public.is_admin() and agare = 1", "BK-A"), ("true or public.is_admin()", "BK-C"),
+                                ("public.is_admin() or agare = 1", "BK-C"), ("(public.is_admin() or true) and x", "BK-C"),
+                                ("not public.is_admin()", "BK-C")):
+            with self.subTest(villkor=villkor):
+                self.assertEqual(klass("create policy p on zeus_x for select to authenticated using (%s);" % villkor
+                                       ).klass, klass_)
+
+    def test_delete_och_trigger(self):
+        self.assertEqual(klass(funktion("delete from zeus_x where id = 1;")).klass, "BK-C")
+        self.assertEqual(klass("create function zeus_ny_tg() returns trigger language plpgsql as $$ begin update "
+                               "zeus_x set a = 1; return new; end $$;").klass, "BK-C")
+        self.assertEqual(klass("create function zeus_ny_tg() returns trigger language plpgsql as $$ begin new.a := 1; "
+                               "return new; end $$;").klass, "BK-A")
+
+    def test_installningar_kraver_literal_nyckel(self):
+        self.assertEqual(klass("update zeus_installningar set varde = '5' where nyckel = 'ide.antal';").klass, "BK-A")
+        for villkor in ("nyckel like 'ide.%'", "nyckel = 'ide.' || 'antal'", "nyckel in ('ide.antal')",
+                        "nyckel = 'ide.antal' or true", "true"):
+            with self.subTest(villkor=villkor):
+                self.assertEqual(klass("update zeus_installningar set varde = '5' where %s;" % villkor).klass, "BK-C")
+
+    def test_ny_guc_maste_vara_lokal(self):
+        self.assertEqual(klass(funktion("perform set_config('zeus.prov_x9', '1', true);")).klass, "BK-A")
+        self.assertEqual(klass(funktion("perform set_config('zeus.prov_x9', '1', false);")).klass, "BK-C")
+
+    def test_revoke_i_historiken_skyddar(self):
+        self.assertTrue(k._skyddad("zeus_projekt_repo_giltigt", None))
 
 
 class NyaSecurityDefiner(unittest.TestCase):
@@ -116,7 +205,7 @@ class NyaSecurityDefiner(unittest.TestCase):
     authenticated, bara öppen för service_role, har en fast search_path och en kropp som klarar hela klassningen."""
 
     def test_stangd_tjanstefunktion_ar_bk_a(self):
-        for sp in ("public", "''", "public, extensions", "'public'"):
+        for sp in ("public, pg_temp", "''", "public, extensions, pg_temp", "'public, pg_temp'"):
             with self.subTest(sp=sp):
                 r = klass(definer(sp=sp))
                 self.assertEqual(r.klass, "BK-A", r.orsaker)
@@ -134,11 +223,13 @@ class NyaSecurityDefiner(unittest.TestCase):
         self.assertTrue(any("grant till authenticated" in o for o in r.orsaker), r.orsaker)
 
     def test_search_path_som_borjar_med_pg_temp_eller_saknas(self):
-        for sp in ("pg_temp, public", "'pg_temp, public'", "pg_temp"):
+        for sp in ("pg_temp, public", "'pg_temp, public'", "public", "'public'", "public, extensions"):
             with self.subTest(sp=sp):
                 r = klass(definer(sp=sp))
                 self.assertEqual(r.klass, "BK-C")
                 self.assertTrue(any("pg_temp" in o for o in r.orsaker), r.orsaker)
+        r = klass(definer().replace("set search_path = public, pg_temp", "set search_path from current"))
+        self.assertEqual(r.klass, "BK-C")
         utan = definer().replace(" set search_path = public", "")
         self.assertTrue(any("saknar set search_path" in o for o in klass(utan).orsaker))
 
@@ -165,9 +256,181 @@ class NyaSecurityDefiner(unittest.TestCase):
         # En inställning som en tidigare migration redan använder (vakterna i 038 läser zeus.angra).
         self.assertEqual(klass(funktion("perform set_config('zeus.angra', '1', true);")).klass, "BK-C")
 
-    def test_befintlig_security_definer_far_inte_ersattas(self):
-        r = klass(definer().replace("zeus_ny_tjanst", "zeus_ide_tak_sek"))
+    def test_hard_lista_far_inte_ersattas(self):
+        for namn in ("zeus_save_workspace_secret", "zeus_projekt_bygg_guard", "zeus_ddl_vakt", "is_admin",
+                     "zeus_request_role", "zeus_byggorder_guard", "zeus_skyddsregel_satt"):
+            with self.subTest(namn=namn):
+                self.assertEqual(klass(definer().replace("zeus_ny_tjanst", namn)).klass, "BK-C")
+
+
+ERSATT = """create or replace function zeus_felko_atgard(p_task uuid, p_atgard text) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  %s
+end $$;
+revoke all on function zeus_felko_atgard(uuid, text) from public, anon;
+%s"""
+AGARKONTROLL = "if not public.is_admin() then raise exception 'zeus_spärr: bara ägaren'; end if;"
+
+
+class ErsattaFunktioner(unittest.TestCase):
+    """Tobias 2026-11-05: att ersätta en befintlig security definer-funktion är BK-A när den inte är i den hårda
+    listan, behåller eller minskar sina rättigheter, stänger public och anon, har fast search_path och en kropp som
+    klarar klassningen. Grant till authenticated kräver att kroppen börjar med en ägarkontroll."""
+
+    def test_ersatt_med_agarkontroll_ar_bk_a(self):
+        r = klass(ERSATT % (AGARKONTROLL + " update zeus_x set a = 1 where id = p_task; return '{}'::jsonb;",
+                            "grant execute on function zeus_felko_atgard(uuid, text) to authenticated;"))
+        self.assertEqual(r.klass, "BK-A", r.orsaker)
+        for kontroll in ("perform public.zeus_require_owner();",
+                         "if not zeus_is_owner_or_sql() then raise exception 'x'; end if;",
+                         "if not (public.is_admin() or zeus_request_role() = 'service_role') then raise exception 'x'; end if;",
+                         "if not public.is_admin() and zeus_request_role() <> 'service_role' then raise exception 'x'; end if;",
+                         "if zeus_request_role() not in ('service_role', '') then raise exception 'x'; end if;"):
+            with self.subTest(kontroll=kontroll):
+                self.assertEqual(klass(ERSATT % (kontroll + " return '{}'::jsonb;", "")).klass, "BK-A")
+
+    def test_ersatt_utan_agarkontroll_ar_bk_c(self):
+        # Funktionen har grant till authenticated i historiken; create or replace behåller den.
+        r = klass(ERSATT % ("update zeus_x set a = 1; return '{}'::jsonb;", ""))
         self.assertEqual(r.klass, "BK-C")
+        self.assertTrue(any("ägarkontroll" in o for o in r.orsaker), r.orsaker)
+
+    def test_agarkontroll_efter_en_skrivning(self):
+        r = klass(ERSATT % ("update zeus_x set a = 1; " + AGARKONTROLL + " return '{}'::jsonb;",
+                            "grant execute on function zeus_felko_atgard(uuid, text) to authenticated;"))
+        self.assertEqual(r.klass, "BK-C")
+
+    def test_falska_agarkontroller(self):
+        for kontroll in ("if not public.is_admin() then null; end if;",
+                         "if public.is_admin() then raise exception 'x'; end if;",
+                         "if not public.is_admin() or true then raise exception 'x'; end if;",
+                         "if zeus_request_role() not in ('service_role', 'authenticated') then raise exception 'x'; end if;",
+                         "if not public.is_admin() then raise exception 'x'; update zeus_x set a = 1; end if;",
+                         "if not (public.is_admin() or true) then raise exception 'x'; end if;",
+                         "if not (true or public.is_admin()) then raise exception 'x'; end if;",
+                         "if not public.is_admin() and false then raise exception 'x'; end if;",
+                         "if not public.is_admin() and zeus_request_role() <> 'authenticated' then raise exception 'x'; end if;"):
+            with self.subTest(kontroll=kontroll):
+                self.assertEqual(klass(ERSATT % (kontroll + " return '{}'::jsonb;", "")).klass, "BK-C")
+
+    def test_ersatt_som_far_ny_grant_till_authenticated(self):
+        # zeus_agarbeslut_skapa har bara service_role i historiken.
+        sql = ("create or replace function zeus_agarbeslut_skapa_x() returns void language plpgsql security definer "
+               "set search_path = public, pg_temp as $$ begin " + AGARKONTROLL + " end $$;")
+        r = klass(sql.replace("zeus_agarbeslut_skapa_x()", "zeus_agarbeslut_dispatch()").replace("returns void",
+                  "returns boolean") + "\nrevoke all on function zeus_agarbeslut_dispatch() from public, anon;\n"
+                  "grant execute on function zeus_agarbeslut_dispatch() to authenticated;")
+        self.assertEqual(r.klass, "BK-C")
+        self.assertTrue(any("ny grant till authenticated" in o for o in r.orsaker), r.orsaker)
+
+    def test_ersatt_utan_revoke_eller_med_pg_temp(self):
+        utan = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace(
+            "revoke all on function zeus_felko_atgard(uuid, text) from public, anon;", "")
+        self.assertEqual(klass(utan).klass, "BK-C")
+        pg = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace("search_path = public, pg_temp",
+                                                                           "search_path = pg_temp, public")
+        self.assertEqual(klass(pg).klass, "BK-C")
+
+    def test_skugga_i_annat_schema(self):
+        sql = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace(
+            "function zeus_felko_atgard(p_task", "function extensions.zeus_felko_atgard(p_task")
+        self.assertEqual(klass(sql).klass, "BK-C")
+        self.assertEqual(klass(definer().replace("zeus_ny_tjanst(p uuid)", "x.is_admin(p uuid)")).klass, "BK-C")
+
+    def test_ny_funktion_med_agarkontroll_far_grant_till_authenticated(self):
+        sql = ("create or replace function zeus_ny_agarvy() returns int language plpgsql security definer "
+               "set search_path = public, pg_temp as $$ begin " + AGARKONTROLL + " return 1; end $$;\n"
+               "revoke all on function zeus_ny_agarvy() from public, anon;\n"
+               "grant execute on function zeus_ny_agarvy() to authenticated;")
+        self.assertEqual(klass(sql).klass, "BK-A", klass(sql).orsaker)
+        utan = sql.replace(AGARKONTROLL, "")
+        self.assertEqual(klass(utan).klass, "BK-C")
+
+
+INTERN = """create or replace function zeus_ny_intern(p uuid) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = 'klar' where id = p;
+  %s
+end $$;
+revoke all on function zeus_ny_intern(uuid) from public, anon, authenticated;
+%s"""
+
+
+class BefintligaInstallningar(unittest.TestCase):
+    """set_config av en befintlig inställning (zeus.byggorder_fn) är BK-A bara i en intern funktion som sätter och
+    återställer den. zeus.drift_ja, zeus.angra och request.jwt.claims är BK-C överallt."""
+
+    def test_intern_som_aterstaller_ar_bk_a(self):
+        r = klass(INTERN % ("perform set_config('zeus.byggorder_fn', '', true);",
+                            "grant execute on function zeus_ny_intern(uuid) to service_role;"))
+        self.assertEqual(r.klass, "BK-A", r.orsaker)
+
+    def test_utan_aterstallning(self):
+        self.assertEqual(klass(INTERN % ("null;", "")).klass, "BK-C")
+        self.assertEqual(klass(INTERN % ("perform set_config('zeus.byggorder_fn', '1', true);", "")).klass, "BK-C")
+
+    def test_i_funktion_med_grant_till_authenticated(self):
+        sql = (INTERN % ("perform set_config('zeus.byggorder_fn', '', true);",
+                         "grant execute on function zeus_ny_intern(uuid) to authenticated;")).replace(
+            "from public, anon, authenticated", "from public, anon").replace(
+            "begin\n  perform set_config", "begin\n  " + AGARKONTROLL + "\n  perform set_config")
+        r = klass(sql)
+        self.assertEqual(r.klass, "BK-C")
+        self.assertTrue(any("zeus.byggorder_fn" in o for o in r.orsaker), r.orsaker)
+
+    def test_alltid_forbjudna(self):
+        for nyckel in ("zeus.drift_ja", "zeus.angra", "request.jwt.claims"):
+            with self.subTest(nyckel=nyckel):
+                sql = (INTERN % ("perform set_config('zeus.byggorder_fn', '', true);", "")).replace(
+                    "'zeus.byggorder_fn', '1'", "'%s', '1'" % nyckel).replace(
+                    "'zeus.byggorder_fn', ''", "'%s', ''" % nyckel)
+                self.assertEqual(klass(sql).klass, "BK-C")
+
+
+class Policyer(unittest.TestCase):
+    """Att ersätta en policy (drop och create med samma namn på samma tabell i filen) är BK-A när den nya inte
+    vidgar åtkomsten. En ensam drop policy är BK-C."""
+
+    DROP = "drop policy if exists zeus_x_agare on zeus_x;\n"
+
+    def test_ersatt_policy(self):
+        r = klass(self.DROP + "create policy zeus_x_agare on zeus_x for select to authenticated using (public.is_admin());")
+        self.assertEqual(r.klass, "BK-A", r.orsaker)
+
+    def test_ensam_drop_eller_annat_namn_eller_tabell(self):
+        for sql in (self.DROP,
+                    self.DROP + "create policy zeus_x_annan on zeus_x for select to authenticated using (public.is_admin());",
+                    self.DROP + "create policy zeus_x_agare on zeus_y for select to authenticated using (public.is_admin());",
+                    "create policy zeus_x_agare on zeus_x for select to authenticated using (public.is_admin());\n" + self.DROP):
+            with self.subTest(sql=sql):
+                self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_ersatt_med_true(self):
+        for ny in ("using (true)", "with check (true)", "using (true) with check (public.is_admin())"):
+            with self.subTest(ny=ny):
+                self.assertEqual(klass(self.DROP + "create policy zeus_x_agare on zeus_x for all to authenticated %s;"
+                                       % ny).klass, "BK-C")
+
+    def test_ersatt_utan_is_admin(self):
+        self.assertEqual(klass(self.DROP + "create policy zeus_x_agare on zeus_x for select to authenticated "
+                               "using (agare = 1);").klass, "BK-C")
+
+    def test_ersatt_till_anon_eller_public(self):
+        for roll in ("to anon", "to public", ""):
+            with self.subTest(roll=roll):
+                self.assertEqual(klass(self.DROP + "create policy zeus_x_agare on zeus_x for select %s using "
+                                       "(public.is_admin());" % roll).klass, "BK-C")
+
+
+class RevokeFranServiceRole(unittest.TestCase):
+    def test_revoke_minskar_och_ar_bk_a(self):
+        for sql in ("revoke execute on function zeus_vaxel_feedback(uuid) from service_role;",
+                    "revoke select on zeus_x from service_role;"):
+            with self.subTest(sql=sql):
+                self.assertEqual(klass(sql).klass, "BK-A", klass(sql).orsaker)
 
 
 class Granskningen(unittest.TestCase):
@@ -229,8 +492,8 @@ class TillatnaFall(unittest.TestCase):
                 "alter table zeus_prov alter column x set not null;\n"
                 "comment on table zeus_prov is 'Prov: inget tas bort (delete) här.';")
 
-    def test_vanlig_funktion_med_update_delete_insert(self):
-        self.ok(funktion("update zeus_x set a = 1 where id = 2; delete from zeus_y where id = 2; "
+    def test_vanlig_funktion_med_update_och_insert(self):
+        self.ok(funktion("update zeus_x set a = 1 where id = 2; "
                          "insert into zeus_z (a) values (1) on conflict (a) do nothing;"))
 
     def test_plpgsql_kontrollflode(self):
@@ -276,7 +539,7 @@ class TillatnaFall(unittest.TestCase):
 
     def test_sjalvtest_med_aterrullad_del(self):
         r = self.ok(sjalvtest("update zeus_prov set id = 2; delete from zeus_prov; insert into zeus_prov values (1);"
-                              "\n    perform set_config('request.jwt.claims', '{\"role\":\"authenticated\"}', true);"
+                              "\n    perform set_config('zeus.prov_lage', 'x', true);"
                               "\n    set local role authenticated;\n    perform 1;\n    reset role;\n"
                               "    if msg is null then msg := 'x'; end if;"))
         self.assertEqual(r.sjalvtester, ["zeus_selftest_prov"])
@@ -351,16 +614,15 @@ class StoppadeFall(unittest.TestCase):
                 (funktion("perform 1;", namn="zeus_agarbeslut_svara"), "skyddat objekt"),
                 (funktion("perform 1;", huvud="returns void language plpgsql security definer"), "search_path"),
                 ("drop function if exists zeus_projekt_start_guard();", "skyddat objekt"),
-                ("drop function if exists zeus_agarbeslut_skapa(text);", "skyddat objekt"),
+                ("drop function if exists zeus_save_workspace_secret(text, text, uuid[]);", "skyddat objekt"),
                 ("drop trigger if exists zeus_bygg_guard on zeus_bygggodkannanden;", "skyddat objekt"),
                 ("alter function zeus_x() set search_path = public;", "alter function"),
                 ("alter function zeus_x() security definer;", "alter function"),
-                ("grant execute on function zeus_x() to authenticated;", "grant till authenticated"),
+                ("grant execute on function zeus_x() to authenticated;", "ägarkontroll"),
                 ("grant select on zeus_x to authenticated;", "grant till authenticated"),
                 ("grant select on zeus_x to anon;", "grant till anon"),
                 ("grant execute on function zeus_x() to public;", "grant till public"),
-                ("revoke execute on function zeus_vaxel_feedback(uuid) from service_role;", "service_role"),
-                ("revoke select on zeus_x from service_role;", "service_role")):
+                ("drop policy if exists p on zeus_x;", "drop policy")):
             with self.subTest(sql=sql):
                 self.stopp(sql, ord_)
 
@@ -370,7 +632,8 @@ class StoppadeFall(unittest.TestCase):
         self.assertTrue(k._skyddad("zeus_agarbeslut_skapa_v2", None))
         self.assertFalse(k._skyddad("zeus_helt_ny_funktion", None))
         # En icke skyddad befintlig funktion får ersättas.
-        icke = [n for nr, t, n, d in k._historik() if t == "funktion" and not k._skyddad(n, None)]
+        icke = [n for nr, t, n, d in k._historik() if t == "funktion" and not k._skyddad(n, None)
+                and d.get("signatur") == () and not k._hard(n, None)]
         self.assertTrue(icke, "det finns befintliga funktioner som inte är skyddade")
         self.assertEqual(klass(funktion("perform 1;", namn=icke[0])).klass, "BK-A")
 
@@ -399,6 +662,7 @@ class StoppadeFall(unittest.TestCase):
                     "set session authorization postgres;", "select set_config('search_path', 'pg_temp', false);",
                     sjalvtest("perform set_config('role', 'postgres', true);"),
                     sjalvtest("perform set_config('request.jwt.claims', 'x', false);"),
+                    sjalvtest("perform set_config('request.jwt.claims', 'x', true);"),
                     sjalvtest("set local role postgres;")):
             with self.subTest(sql=sql):
                 self.stopp(sql)
@@ -471,13 +735,12 @@ class BefintligaMigrationer(unittest.TestCase):
     # Filerna som klassaren släpper igenom i dag (2026-11-05). Allt annat stoppas. En ändring i klassaren eller en
     # ny fil som släpps igenom ska synas här.
     BK_A = {"003", "004", "008", "009", "010", "011", "012", "013", "015", "016", "017", "019", "020", "021",
-            "022", "023", "024", "031", "050", "054", "060", "064", "067", "070", "072", "074", "076", "082",
-            "088", "096", "100", "111", "112", "113", "115", "119", "129", "152", "158", "165", "175"}
+            "022", "023", "024", "054", "072", "115", "119", "129", "152", "153", "175"}
     # De som väntar på drift i dag, med orsaken som stoppar dem.
     VANTANDE = {
         "039": "execute",
-        "131": "skyddat objekt",
-        "222": "zeus.byggorder_fn",
+        "131": "stängs inte",
+        "222": "trigger på en skyddad tabell",
         "225": "nycklar och konton",
         "234": "nycklar och konton",
     }
@@ -511,8 +774,10 @@ class BefintligaMigrationer(unittest.TestCase):
                 self.assertEqual(namn - k.SKYDDADE, set())
 
     def test_sjalvtester_hittas(self):
-        r = k.klassa_fil(next(k.MIGRATIONER.glob("067_*.sql")))
-        self.assertEqual(r.sjalvtester, ["zeus_selftest_drift"])
+        r = k.klassa_fil(next(k.MIGRATIONER.glob("119_*.sql")))
+        self.assertEqual(r.sjalvtester, ["zeus_selftest_mutationstest"])
+        # 067 sätter request.jwt.claims i självtestet och är därför BK-C sedan 2026-11-05.
+        self.assertEqual(k.klassa_fil(next(k.MIGRATIONER.glob("067_*.sql"))).klass, "BK-C")
 
 
 if __name__ == "__main__":

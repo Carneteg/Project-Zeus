@@ -262,7 +262,8 @@ def tolka_raise(code, body, ok_ord, fel_ord):
 
 
 def _maska(text):
-    return re.sub(r"[A-Za-z0-9+/=\-]{24,}", "***", text)
+    # Självtestens namn (zeus_selftest_...) kan vara långa; bara ord utan understreck på 48+ tecken maskas.
+    return re.sub(r"[A-Za-z0-9+/=\-]{48,}", "***", text)
 
 
 def advisor_rakning(lints):
@@ -774,11 +775,31 @@ def kvitton_fran_json(text):
     return ut
 
 
-def kvitto_pr(gh, kvitton, token):
+TILLATNA_KVITTOFILER = re.compile(
+    r"^(docs/reviews/MIGRATION-[0-9]{3}-DRIFT-(STOPP-)?[0-9]{4}-[0-9]{2}-[0-9]{2}\.md|supabase/migrations/STATUS\.json"
+    r"|README\.md|sites-admin/v3/src/js/56-karta\.js|sites-admin/v3/index\.html|sites-admin/index\.html)$")
+
+
+def andrade_kvittofiler():
+    """Filerna som kvittosteget ändrade (git status). Allt utanför den tillåtna listan stoppar."""
+    r = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT, capture_output=True,
+                       text=True, timeout=60)
+    if r.returncode != 0:
+        raise Stopp("git status misslyckades", fel=True)
+    filer = [rad[3:].strip() for rad in r.stdout.splitlines() if rad.strip()]
+    fel = [f for f in filer if not TILLATNA_KVITTOFILER.match(f)]
+    if fel:
+        raise Stopp("kvittosteget ändrade filer utanför listan: %s" % ", ".join(fel[:5]), fel=True)
+    if not filer:
+        raise Stopp("kvittosteget ändrade inga filer", fel=True)
+    return filer
+
+
+def kvitto_pr(gh, kvitton, token, andrade):
+    """Committar, pushar och öppnar PR:en. Kör ingen kod ur repot (build.mjs körs i ett eget steg utan token)."""
     nr = "-".join(k["nr"] for k in kvitton)
     datum = kvitton[-1]["installerad"].strftime("%Y%m%d-%H%M%S")
     gren = KVITTO_GREN + nr + "-" + datum
-    andrade = skriv_kvitton(kvitton)
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("RUNNER_TEMP", "/tmp"),
            "LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
            "GIT_AUTHOR_NAME": "Zeus drift", "GIT_AUTHOR_EMAIL": "zeus-drift@users.noreply.github.com",
@@ -832,11 +853,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--prov", action="store_true", help="torrt: ingen apply, inga frågor och ingen PR")
     ap.add_argument("--nummer", default=None, help="bara den här migrationen (måste vara först i ordningen)")
-    ap.add_argument("--kvitto", action="store_true",
-                    help="andra jobbet, utan Supabase-nyckel: skriv kvittona från ZEUS_DRIFT_KVITTON och öppna PR:en")
+    ap.add_argument("--kvitto-skriv", action="store_true",
+                    help="kvittojobbet, steg 1 utan nycklar: skriv kvittona från ZEUS_DRIFT_KVITTON och bygg kartan")
+    ap.add_argument("--kvitto-pr", action="store_true",
+                    help="kvittojobbet, steg 2 med GITHUB_TOKEN: committa de skrivna filerna och öppna PR:en")
     a = ap.parse_args(argv)
-    if a.kvitto:
-        return main_kvitto()
+    if a.kvitto_skriv:
+        return main_kvitto_skriv()
+    if a.kvitto_pr:
+        return main_kvitto_pr()
     # Workflowet ger valen i miljön (aldrig interpolerade i skalet): ZEUS_DRIFT_NUMMER och ZEUS_DRIFT_PROV.
     nummer = (a.nummer or os.environ.get("ZEUS_DRIFT_NUMMER", "")).strip() or None
     if nummer is not None and not NUMMER.match(nummer):
@@ -874,17 +899,42 @@ def main(argv=None):
     return kod
 
 
-def main_kvitto():
+def _las_kvitton():
+    text = os.environ.get("ZEUS_DRIFT_KVITTON", "").strip()
+    return kvitton_fran_json(text) if text else []
+
+
+def main_kvitto_skriv():
+    """Steg 1: skriver kvittofilerna och bygger kartan. Inga nycklar i miljön: repots byggkod körs bara här."""
+    if os.environ.get("SUPABASE_ACCESS_TOKEN") or os.environ.get("GITHUB_TOKEN"):
+        print("FEL: kvittosteget som bygger ska inte ha SUPABASE_ACCESS_TOKEN eller GITHUB_TOKEN", file=sys.stderr)
+        return 1
+    try:
+        kvitton = _las_kvitton()
+        if not kvitton:
+            print("Inga kvitton.")
+            return 0
+        andrade = skriv_kvitton(kvitton)
+    except Stopp as e:
+        print("FEL: " + e.orsak, file=sys.stderr)
+        return 1
+    print("skrev %d filer" % len(andrade))
+    return 0
+
+
+def main_kvitto_pr():
+    """Steg 2: committar det steg 1 skrev och öppnar PR:en. Kör ingen kod ur repot."""
     if os.environ.get("SUPABASE_ACCESS_TOKEN"):
         print("FEL: kvittojobbet ska inte ha SUPABASE_ACCESS_TOKEN", file=sys.stderr)
         return 1
-    text = os.environ.get("ZEUS_DRIFT_KVITTON", "").strip()
-    if not text:
-        print("Inga kvitton.")
-        return 0
     try:
-        kvitton = kvitton_fran_json(text)
-        nr = kvitto_pr(GitHub(os.environ.get("GITHUB_TOKEN", "")), kvitton, os.environ.get("GITHUB_TOKEN", ""))
+        kvitton = _las_kvitton()
+        if not kvitton:
+            print("Inga kvitton.")
+            return 0
+        andrade = andrade_kvittofiler()
+        token = os.environ.get("GITHUB_TOKEN", "")
+        nr = kvitto_pr(GitHub(token), kvitton, token, andrade)
     except Stopp as e:
         print("FEL: " + e.orsak, file=sys.stderr)
         return 1

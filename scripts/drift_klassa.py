@@ -18,22 +18,24 @@ BK-C (stopp):
    helst i koden.
 3. Nödstoppet, totaltaket och Zeus egna gränser (bygge.order_max_sek, bygge.zeus_samma_fel_max,
    zeus.takt_larm_sek_per_timme): skrivning av inställningen.
-4. Skyddade objekt. Mängden räknas fram ur alla tidigare migrationsfiler. Ett objekt är skyddat om det är
-   security definer, har fått grant till anon eller authenticated, nämns i en policy, eller om namnet eller
-   kroppen rör auth., vault., secret, is_admin, zeus_request_role, _guard, _spärr, nodstopp, zeus_agarbeslut eller
-   zeus_installningar. Därtill finns en uttrycklig lista (057, 059, 061, 217, F36, zeus_byggorder_guard och
-   taket per körning). Att ersätta, ändra eller ta bort ett skyddat objekt är BK-C. En ny security
-   definer-funktion är BK-A bara om samma fil stänger den för public, anon och authenticated, den inte får grant
-   till någon annan än service_role, den har set search_path (aldrig med pg_temp först) och kroppen klarar hela
-   klassningen; ett självtest räcker att stänga för anon och authenticated. Grant till anon, authenticated eller
-   public, `alter function` och `revoke ... from service_role` på något som redan finns är BK-C.
+4. Skyddade objekt (Tobias 2026-11-05, andra lättnaden). Hård C: listan SKYDDADE (057, 059, 061, 217, F36,
+   zeus_byggorder_guard, taket per körning, totaltaket, nödstoppets vakter, is_admin, zeus_request_role och
+   zeus_save_workspace_secret), namn med _guard, _vakt, _spärr, nodstopp, secret eller vault, och funktioner vars
+   tidigare kropp rör nycklar. Andra befintliga funktioner, även security definer, får ersättas när samma fil
+   stänger dem för public och anon, de har fast search_path, kroppen klarar klassningen, rättigheterna behålls
+   eller minskar och en funktion som authenticated kan anropa börjar med en ägarkontroll. Grant execute till
+   authenticated kräver en ägarkontroll som första sats (formerna ur historiken, se _agarkontroll_forst). Grant
+   på tabeller och vyer till authenticated, grant till anon eller public och alter function är BK-C. Revoke
+   från service_role är BK-A.
 5. Triggers på zeus_agarbeslut, zeus_installningar, board_projects, zeus_providers, zeus_workspaces eller i
-   auth och vault.
+   auth och vault. En ensam drop policy är BK-C; drop och create av samma policy på samma tabell i filen är BK-A
+   när den nya policyn inte vidgar åtkomsten.
 6. Farligt var som helst: cron och pg_cron, dblink, lo_*, copy, pg_read*, net.*, http, pg_stat_activity,
-   current_query, set role och set session authorization, och set_config. Undantag: en funktionskropp får sätta
-   en egen inställning som ingen tidigare migration använder, och i ett självtests återrullade del tillåts
-   set_config(..., true) för request.jwt.* och zeus.*, och att sänka rollen med set local role till anon,
-   authenticated eller service_role. zeus.byggorder_fn, zeus.drift_ja och zeus.angra är alltid BK-C.
+   current_query, set role och set session authorization, och set_config. Undantag: en egen ny inställning i en
+   funktionskropp; en befintlig inställning (zeus.byggorder_fn, zeus.ide_fn ...) i en funktion som inte är
+   anropbar för anon eller authenticated och som återställer den till ''; set_config(..., true) för zeus.* i ett
+   självtests återrullade del. zeus.drift_ja, zeus.angra och request.jwt.claims är BK-C överallt. I den
+   återrullade delen får rollen sänkas med set local role till anon, authenticated eller service_role.
 7. execute är tillåtet bara med en enda strängliteral, utan ||, concat, format, variabler eller using. Literalen
    klassas med samma regler. Allt annat är BK-C.
 8. En sats i kod (do-block och funktionskroppar) måste börja med ett känt ord: raise, perform, select, insert,
@@ -43,6 +45,12 @@ BK-C (stopp):
    delen) får bara gå till kända läsfunktioner, självtester, befintliga funktioner som är stable eller
    immutable och inte skyddade, och filens egna funktioner, vars kroppar då prövas som installationskod.
 10. Allt som inte går att tolka.
+
+Granskningens andra omgång (542c6ba): revoke räknas per signatur och bara efter create function, och överlagring
+är BK-C. Ägarkontrollen ska stå som eget konjunkt och aldrig i ett or. set <inställning> i ett funktionshuvud
+är BK-C för befintliga inställningar. update av zeus_installningar kräver where nyckel = '<literal>'. delete i
+funktionskroppar och update i triggerfunktioner är BK-C. En revoke i historiken gör ett objekt skyddat. Vyer
+kräver security_invoker = true. search_path ska vara tom eller sluta med pg_temp.
 
 Ett självtests återrullade del är ett block som slutar med `raise exception 'zeus_selftest_rollback'` direkt
 före blockets exception-avsnitt. Delen får inte innehålla exit, continue, return, commit, rollback, etiketter
@@ -249,9 +257,15 @@ SKYDDADE = frozenset({
     # nödstoppet: läsningen och vakterna på inställningstabellen
     "zeus_installning", "zeus_installningar_validera", "zeus_styrning_guard", "zeus_installning_logga",
     "zeus_trappa_guard", "zeus_vaxel_reserve_guard",
-    # ägar- och rollkontrollerna
+    # ägar- och rollkontrollerna och nyckelsparandet
     "is_admin", "zeus_require_owner", "zeus_request_role", "zeus_is_owner_or_sql", "zeus_owner_actor",
+    "zeus_save_workspace_secret",
 })
+# Hård C vid ersättning: namn eller tidigare kropp som rör vakter, nycklar eller nödstoppet.
+HARDA_MARKORER_NAMN = ("_guard", "_spärr", "_sparr", "nodstopp", "secret", "vault", "_vakt")
+HARDA_MARKORER_KROPP = ("vault.", "secret", "zeus_tokens", "nyckelformat")
+# set_config som är BK-C överallt, även i interna funktioner.
+ALLTID_FORBJUDNA_GUC = frozenset({"zeus.drift_ja", "zeus.angra", "request.jwt.claims"})
 # Namn eller kropp som gör ett befintligt objekt skyddat.
 MARKORER = ("auth.", "vault.", "secret", "is_admin", "zeus_request_role", "_guard", "_spärr", "_sparr",
             "nodstopp", "zeus_agarbeslut", "zeus_installningar")
@@ -471,14 +485,21 @@ def _historik():
                 info = None
             if info:
                 _HISTORIK.append((nr, "funktion", info["namn"], {
-                    "definer": info["definer"], "text": info["kropp_text"],
+                    "definer": info["definer"], "text": info["kropp_text"], "signatur": info["signatur"],
                     "las": any(t.ar("stable", "immutable") for t in info["huvud"])}))
                 continue
+            if ord_[:1] == ["revoke"] and "on" in ord_ and "from" in ord_:
+                try:
+                    for n, _sig in _objekt_med_signatur(s, ord_.index("on") + 1, ord_.index("from")):
+                        _HISTORIK.append((nr, "revoke", n, {}))
+                except (Oklar, IndexError):
+                    pass
             if ord_[:1] == ["grant"] and "to" in ord_:
                 till = ord_[ord_.index("to") + 1:]
-                if any(r in till for r in ("anon", "authenticated", "public")):
+                roller = [r for r in ("anon", "authenticated", "public") if r in till]
+                if roller:
                     for n in _namn_i(s[1:ord_.index("to")]):
-                        _HISTORIK.append((nr, "grant", kort_namn(n), {}))
+                        _HISTORIK.append((nr, "grant", kort_namn(n), {"roller": roller}))
             elif ord_[:2] == ["create", "policy"] or ord_[:2] == ["alter", "policy"]:
                 for n in _namn_i(s[2:]):
                     _HISTORIK.append((nr, "policy", kort_namn(n), {}))
@@ -519,13 +540,41 @@ def _skyddad(namn, nummer):
     for nr, typ, n, data in _fore(nummer):
         if n != k:
             continue
-        if typ in ("grant", "policy"):
+        if typ in ("grant", "policy", "revoke"):
             return True
         if typ == "funktion" and (data["definer"] or any(m in data["text"] for m in MARKORER)):
             return True
         if typ in ("vy", "trigger") and any(m in data["text"] for m in MARKORER):
             return True
     return False
+
+
+def _hard(namn, nummer):
+    """Hård C vid ersättning (Tobias 2026-11-05): listan SKYDDADE, vakt- och nyckelnamn och tidigare kroppar som
+    rör nycklar."""
+    k = kort_namn(namn)
+    if k in SKYDDADE or any(m in k for m in HARDA_MARKORER_NAMN):
+        return True
+    return any(t == "funktion" and n == k and any(m in d["text"] for m in HARDA_MARKORER_KROPP)
+               for _, t, n, d in _fore(nummer))
+
+
+def _tidigare_grants(namn, nummer):
+    """Rollerna (anon, authenticated, public) som funktionen eller tabellen fått grant till i tidigare filer."""
+    roller = set()
+    for nr, t, n, d in _fore(nummer):
+        if t == "grant" and n == kort_namn(namn):
+            roller |= set(d.get("roller", ()))
+    return roller
+
+
+def _senaste_kropp(namn, nummer):
+    defs = [(nr, d["text"]) for nr, t, n, d in _fore(nummer) if t == "funktion" and n == kort_namn(namn)]
+    return max(defs)[1] if defs else None
+
+
+def _tidigare_markor(namn, nummer, markor):
+    return any(t == "funktion" and n == kort_namn(namn) and markor in d["text"] for nr, t, n, d in _fore(nummer))
 
 
 def _finns(namn, nummer, typ="funktion"):
@@ -548,7 +597,8 @@ def _funktionsinfo(s):
         i += 2
     if i >= len(s) or not s[i].ar("function", "procedure"):
         return None
-    namn, _ = namn_efter(s, i + 1)
+    namn, jn = namn_efter(s, i + 1)
+    signatur = _signatur(s, jn)
     if _har_ord(s, "atomic"):
         raise Oklar("funktionen %s har en begin atomic-kropp" % kort_namn(namn))
     kroppar = [t for k, t in enumerate(s) if t.kind in ("dollar", "str") and k > 0 and s[k - 1].ar("as")]
@@ -562,7 +612,41 @@ def _funktionsinfo(s):
             "kropp_text": kroppar[0].val.lower(), "huvud": huvud, "sprak": sprak[0],
             "definer": any(huvud[k].ar("security") and huvud[k + 1].ar("definer") for k in range(len(huvud) - 1)),
             "argument": _har_argument(s), "trigger": _returnerar(huvud, "trigger", "event_trigger"),
-            "las": any(t.ar("stable", "immutable") for t in huvud)}
+            "las": any(t.ar("stable", "immutable") for t in huvud), "signatur": signatur}
+
+
+TYPORD = frozenset({"double", "character", "timestamp", "time", "bit", "national", "char", "varchar", "interval"})
+TYPALIAS = {"int": "integer", "int4": "integer", "int8": "bigint", "int2": "smallint", "bool": "boolean",
+            "float8": "double precision", "float4": "real", "varchar": "character varying",
+            "timestamptz": "timestamp with time zone", "timetz": "time with time zone", "decimal": "numeric"}
+
+
+def _signatur(s, j):
+    """Argumenttyperna för en funktion vars '(' står på index j (namn, lägen och defaults tas bort)."""
+    if not (j < len(s) and _ar(s[j], "tecken", "(")):
+        return None
+    args, _ = _argument(s, j)
+    typer = []
+    for a in args:
+        a = list(a)
+        if not a:
+            continue
+        lage = "in"
+        if a[0].ar("in", "out", "inout", "variadic"):
+            lage = a[0].val
+            a = a[1:]
+        if lage == "out":
+            continue
+        for k, t in enumerate(a):
+            if t.ar("default") or _ar(t, "tecken", "="):
+                a = a[:k]
+                break
+        if len(a) >= 2 and a[0].kind == "ord" and a[0].val not in TYPORD and not _ar(a[1], "tecken", "."):
+            a = a[1:]
+        text = " ".join(t.val for t in a)
+        text = re.sub(r"\(\s*[0-9 ,]+\)", "", text).replace(" [ ]", "[]").replace("public . ", "").strip()
+        typer.append(TYPALIAS.get(text, text))
+    return tuple(typer)
 
 
 def _returnerar(huvud, *typ):
@@ -667,11 +751,17 @@ def _kod(res, toks, var, niva, ctx, djup=0, former=True):
             args, _ = _argument(toks, i + 1)
             nyckel = args[0][0].val if args and len(args[0]) == 1 and args[0][0].kind == "str" else None
             lokal = len(args) == 3 and len(args[2]) == 1 and args[2][0].ar("true")
+            if nyckel in ALLTID_FORBJUDNA_GUC:
+                res.stopp("farligt: %s använder set_config(%s)" % (var, nyckel))
+                continue
             if niva == Niva.REGION and nyckel and REGION_SET_CONFIG.match(nyckel) and lokal \
                     and nyckel not in FORBJUDNA_GUC:
                 continue
-            if niva == Niva.RUNTIME and nyckel and _ny_guc(nyckel, ctx.nummer):
-                continue   # en funktionslokal inställning som filen själv inför
+            if niva == Niva.RUNTIME and nyckel and lokal and _ny_guc(nyckel, ctx.nummer):
+                continue   # en transaktionslokal inställning som filen själv inför
+            if niva == Niva.RUNTIME and nyckel and lokal and nyckel not in ALLTID_FORBJUDNA_GUC \
+                    and EGEN_GUC.match(nyckel) and ctx.fn is not None and _intern_och_aterstalld(ctx, ctx.fn, nyckel):
+                continue   # befintlig inställning i en intern funktion som sätter och återställer den
             res.stopp("farligt: %s använder set_config(%s)" % (var, nyckel or "okänd nyckel"))
         if t.val == "copy" and (i == 0 or _ar(toks[i - 1], "tecken", ";")):
             res.stopp("farligt: %s använder copy" % var)
@@ -811,11 +901,33 @@ def _skrivning(res, s, var, niva):
             res.stopp("skyddad tabell: %s insert i zeus_agarbeslut vid installationen" % var)
         if tabell == "zeus_installningar" and t.val == "delete":
             res.stopp("skyddad tabell: %s tar bort inställningar" % var)
+        if tabell == "zeus_installningar" and t.val == "update":
+            # 5. Bara where nyckel = '<literal>'.
+            o = [x for x in s[i:]]
+            w = [j for j, x in enumerate(o) if x.ar("where")]
+            villkor = o[w[0] + 1:] if w else []
+            if not (len(villkor) == 3 and villkor[0].ar("nyckel") and _ar(villkor[1], "tecken", "=")
+                    and villkor[2].kind == "str"):
+                res.stopp("skyddad tabell: %s update av zeus_installningar utan where nyckel = '<literal>'" % var)
         if niva == Niva.INSTALL:
             if t.val == "delete":
                 res.stopp("destruktiv SQL vid installationen: %s delete" % var)
             elif t.val == "update":
                 res.data("%s: update av befintliga rader i %s" % (var, tabell))
+        elif niva == Niva.RUNTIME:
+            if t.val == "delete":
+                res.stopp("destruktiv SQL: %s delete (AUTONOMI: delete i en funktionskropp är BK-C)" % var)
+            elif t.val == "update" and _ar_triggerfunktion(var):
+                res.stopp("destruktiv SQL: %s update i en triggerfunktion" % var)
+            elif t.val == "update" and tabell in SKYDDADE_TABELLER:
+                res.stopp("skyddad tabell: %s update av %s" % (var, tabell))
+
+
+_TRIGGERFUNKTIONER = set()
+
+
+def _ar_triggerfunktion(var):
+    return any(var == "funktionen %s" % n for n in _TRIGGERFUNKTIONER)
 
 
 def _anropskontroll(res, toks, var, niva, ctx, djup):
@@ -838,6 +950,90 @@ def _anropskontroll(res, toks, var, niva, ctx, djup):
 
 
 # ---------------------------------------------------------------- självtest
+
+def _agarkontroll_forst(kropp, sprak="plpgsql"):
+    """Sant om kroppens första körbara sats är en ägarkontroll. Formerna kommer ur historiken (de 93 vanligaste):
+    `perform zeus_require_owner();`, och `if <villkor> then raise ...; end if;` där villkoret är
+    `not is_admin()`, `not zeus_is_owner_or_sql()`, `not (is_admin() or ...)`, `not is_admin() and ...` eller
+    `zeus_request_role() not in ('service_role', ...)` utan authenticated."""
+    t = [x for x in kropp]
+    i = 0
+    if sprak != "plpgsql":
+        return False
+    if t and t[0].ar("declare"):
+        while i < len(t) and not t[i].ar("begin"):
+            i += 1
+    if i < len(t) and t[i].ar("begin"):
+        i += 1
+    rest = t[i:]
+
+    def ar_namn(j, *namn):
+        if j < len(rest) and rest[j].ar("public") and j + 2 < len(rest) and _ar(rest[j + 1], "tecken", "."):
+            j += 2
+        return (j < len(rest) and rest[j].ar(*namn) and j + 2 < len(rest) and _ar(rest[j + 1], "tecken", "(")
+                and _ar(rest[j + 2], "tecken", ")"), j + 3)
+
+    if rest and rest[0].ar("perform"):
+        ok, j = ar_namn(1, "zeus_require_owner")
+        return ok and j < len(rest) and _ar(rest[j], "tecken", ";")
+    if not rest or not rest[0].ar("if"):
+        return False
+    try:
+        then = next(j for j in range(len(rest)) if rest[j].ar("then"))
+    except StopIteration:
+        return False
+    villkor = rest[1:then]
+    if not _agarvillkor(villkor):
+        return False
+    # then: bara raise ...; end if
+    j = then + 1
+    if not (j < len(rest) and rest[j].ar("raise")):
+        return False
+    while j < len(rest) and not _ar(rest[j], "tecken", ";"):
+        j += 1
+    return j + 2 < len(rest) and rest[j + 1].ar("end") and rest[j + 2].ar("if")
+
+
+def _agarvillkor(villkor):
+    """Villkoret i `if <villkor> then raise`. Godtagna former (ur historiken), utan or som kan släppa igenom:
+    `not is_admin()`, `not zeus_is_owner_or_sql()`, `not is_admin() and <rollvillkor>` och `<rollvillkor>`, där
+    rollvillkoret är `zeus_request_role() <> 'service_role'` eller `zeus_request_role() not in (...)` utan
+    authenticated. `not (is_admin() or zeus_request_role() = 'service_role')` godtas också."""
+    def roll(t):
+        t = _utan_parenteser(t)
+        if len(t) >= 2 and t[0].ar("public") and _ar(t[1], "tecken", "."):
+            t = t[2:]
+        text = " ".join(x.val if x.kind != "str" else "'%s'" % x.val for x in t)
+        if re.match(r"^zeus_request_role \( \) (<>|! =|!=) 'service_role'$", text.replace("< >", "<>")):
+            return True
+        m = re.match(r"^zeus_request_role \( \) not in \( ('[a-z_]*'( , '[a-z_]*')*) \)$", text)
+        return bool(m) and "authenticated" not in m.group(1) and "anon" not in m.group(1)
+
+    def ar_admin(t):
+        return _ar_anrop(t, "is_admin", "zeus_is_owner_or_sql")
+
+    v = _utan_parenteser(villkor)
+    if not v:
+        return False
+    if v[0].ar("not"):
+        efter = v[1:]
+        ands = _toppniva(efter, "and")
+        if any(t.ar("or") for t in efter):
+            inre = _utan_parenteser(efter)
+            ors = _toppniva(inre, "or")
+            if len(ors) != 1 or ands:
+                return False
+            vanster, hoger = inre[:ors[0]], inre[ors[0] + 1:]
+            hoger_text = " ".join(x.val if x.kind != "str" else "'%s'" % x.val for x in _utan_parenteser(hoger))
+            return ar_admin(vanster) and bool(re.match(r"^(public \. )?zeus_request_role \( \) = 'service_role'$",
+                                                       hoger_text))
+        if not ands:
+            return ar_admin(efter)
+        if len(ands) != 1:
+            return False
+        return ar_admin(efter[:ands[0]]) and roll(efter[ands[0] + 1:])
+    return roll(v)
+
 
 def _sjalvtest_regioner(toks):
     """Regionerna: block vars sista sats före exception är raise exception 'zeus_selftest_rollback'. Ger
@@ -892,6 +1088,14 @@ class _Fil:
         self.revoke_api = {}     # funktion -> roller som stängs
         self.triggers = set()
         self.nya_definer = set()
+        self.ersatta = {}          # ersatt funktion -> roller i historiken
+        self.grants = {}           # objekt -> roller som filen ger grant till
+        self.revoke_alla_api = set()
+        self.fn = None             # funktionen vars kropp prövas just nu
+        self.invoker_vyer = set()
+        self.index = 0
+        self.policy_drop = []      # (namn, tabell) för drop policy
+        self.policy_create = []    # (namn, tabell, index)
 
 
 def _funktion(res, s, ctx):
@@ -904,25 +1108,52 @@ def _funktion(res, s, ctx):
         res.stopp("%s skapas i schemat %s" % (var, info["fullt"].split(".")[0]))
     finns = _finns(k, ctx.nummer)
     sjalvtest = k.startswith("zeus_selftest_")
-    if finns and not sjalvtest and _skyddad(k, ctx.nummer):
-        res.stopp("skyddat objekt: filen ersätter %s" % k)
+    if finns and not sjalvtest and _hard(k, ctx.nummer):
+        res.stopp("skyddat objekt: filen ersätter %s (hård C)" % k)
     elif not finns and (k in SKYDDADE or any(m in k for m in ("auth.", "vault.", "secret"))):
         res.stopp("skyddat objekt: filen skapar %s med ett skyddat namn" % k)
-    if info["definer"] and not sjalvtest:
-        if finns:
-            res.stopp("skyddat objekt: %s är security definer och finns redan" % var)
-        else:
-            # Prövas i slutkontrollen: stängd för public, anon och authenticated, ingen grant utom service_role,
-            # fast search_path och en kropp som klarar hela klassningen.
+    if finns and not sjalvtest:
+        if _tidigare_markor(k, ctx.nummer, NODSTOPP) and NODSTOPP not in info["kropp_text"]:
+            res.stopp("nödstoppet: %s kontrollerade nödstoppet förut men gör det inte längre" % var)
+        ctx.ersatta[k] = _tidigare_grants(k, ctx.nummer)
+        tidigare_sig = {d.get("signatur") for _, t, n, d in _fore(ctx.nummer) if t == "funktion" and n == k}
+        if info["signatur"] not in tidigare_sig:
+            res.stopp("överlagring: %s finns redan med en annan signatur" % var)
+        if _skyddad(k, ctx.nummer):
+            # En skyddad funktion (security definer, grant, policy, revoke eller markörer i historiken) ersätts
+            # bara med samma villkor som en security definer-funktion.
             ctx.nya_definer.add(k)
-            sp = _search_path(info["huvud"])
-            if sp is None:
-                res.stopp("security definer: %s saknar set search_path" % var)
-            elif sp[:1] == ["pg_temp"] or any(v.startswith("$") for v in sp):
-                res.stopp("security definer: %s har en search_path som börjar med pg_temp" % var)
+    # 3. set <inställning> i huvudet: bara search_path och nya egna inställningar.
+    huvud = info["huvud"]
+    for j in range(len(huvud) - 1):
+        if huvud[j].ar("set") and huvud[j + 1].kind == "ord" and not huvud[j + 1].ar("search_path"):
+            nyckel, _ = namn_efter(huvud, j + 1)
+            if not _ny_guc(nyckel, ctx.nummer):
+                res.stopp("farligt: %s sätter %s i huvudet" % (var, nyckel))
+        if huvud[j].ar("from") and huvud[j + 1].ar("current"):
+            res.stopp("farligt: %s använder set ... from current" % var)
+    if (info["definer"] or k in ctx.nya_definer) and not sjalvtest:
+        # Prövas i slutkontrollen: stängd för public och anon (och för authenticated om den inte börjar med en
+        # ägarkontroll), och kroppen klarar hela klassningen. search_path ska vara tom eller sluta med pg_temp.
+        ctx.nya_definer.add(k)
+        sp = _search_path(huvud)
+        if sp is None:
+            res.stopp("security definer: %s saknar set search_path" % var)
+        elif sp[:1] == ["from"] or any(v.startswith("$") for v in sp):
+            res.stopp("security definer: %s har en search_path som inte är fast" % var)
+        elif sp and sp[-1] != "pg_temp":
+            res.stopp("security definer: %s har en search_path där pg_temp inte står sist (tom eller ..., pg_temp)"
+                      % var)
     _kod(res, info["huvud"], var + " (huvudet)", Niva.RUNTIME, ctx, former=False)
     if not sjalvtest:
-        _kod(res, kropp, var, Niva.RUNTIME, ctx)
+        ctx.fn = k
+        if info["trigger"]:
+            _TRIGGERFUNKTIONER.add(k)
+        try:
+            _kod(res, kropp, var, Niva.RUNTIME, ctx)
+        finally:
+            _TRIGGERFUNKTIONER.discard(k)
+            ctx.fn = None
         return
     if not _ar_tabellform(s):
         res.stopp("%s: självtestet returnerar inte en tabell med ok boolean" % var)
@@ -1018,6 +1249,12 @@ def _create(res, s, ord_, ctx):
         k = next(j for j in range(1, len(s)) if s[j].kind == "ord" and not s[j].ar(
             "or", "replace", "view", "materialized", "recursive", "temp", "temporary", "if", "not", "exists"))
         namn = kort_namn(namn_efter(s, k)[0])
+        ord_v = " ".join(ord_)
+        if re.search(r"\bwith \( security_invoker( = (true|on|1))? \)", ord_v):
+            ctx.invoker_vyer.add(namn)
+        else:
+            # 7. En vy utan security_invoker går förbi RLS på tabellerna under den.
+            res.stopp("försvagad säkerhet: vyn %s saknar security_invoker = true" % namn)
         if i and _finns(namn, ctx.nummer, "vy") and _skyddad(namn, ctx.nummer):
             res.stopp("skyddat objekt: filen ersätter vyn %s" % kort_namn(namn))
         if objekt.ar("materialized"):
@@ -1051,7 +1288,9 @@ def _policy(res, s, ord_, ctx):
     if "on" not in ord_:
         raise Oklar("policy utan tabell")
     tabell = namn_efter(s, ord_.index("on") + 1)[0]
-    if tabell.startswith(("auth.", "vault.")) or kort_namn(tabell) in SKYDDADE_TABELLER - {"zeus_agarbeslut"}:
+    if ord_[0] == "create":
+        ctx.policy_create.append((ord_[2], kort_namn(tabell), ctx.index))
+    if tabell.startswith(("auth.", "vault.")) or kort_namn(tabell) in SKYDDADE_TABELLER:
         res.stopp("policy på en skyddad tabell: %s" % tabell)
     if "restrictive" in ord_:
         return
@@ -1069,15 +1308,73 @@ def _policy(res, s, ord_, ctx):
         return
     if roller == ["service_role"]:
         return
-    if "using" in ord_:
-        uttryck = s[ord_.index("using"):]
-    elif "with" in ord_:
-        uttryck = s[ord_.index("with"):]
-    else:
-        uttryck = []
-    if not _agarkontroll(uttryck):
+    for nyckel in ("using", "check"):
+        if nyckel in ord_:
+            j = ord_.index(nyckel) + 1
+            if j < len(s) and _ar(s[j], "tecken", "("):
+                uttr, _ = _argument(s, j)
+                inne = [t for a in uttr for t in a if t.kind != "tecken"]
+                if not inne or all(t.ar("true") for t in inne):
+                    res.stopp("försvagad säkerhet: policyn har %s (true)" % ("using" if nyckel == "using" else
+                                                                             "with check"))
+    uttryck = []
+    hittad = False
+    for nyckel in ("using", "check"):
+        if nyckel in ord_:
+            j = ord_.index(nyckel) + 1
+            if j < len(s) and _ar(s[j], "tecken", "("):
+                uttr, _ = _argument(s, j)
+                inne = [t for a in uttr for t in a]
+                uttryck += inne
+                hittad = True
+                if not _agarkonjunkt(inne):
+                    res.stopp("försvagad säkerhet: policyns %s har ingen ägarkontroll som eget konjunkt (och inget "
+                              "or)" % ("using" if nyckel == "using" else "with check"))
+    if not hittad:
         res.stopp("försvagad säkerhet: policyn saknar ägarkontroll (is_admin eller motsvarande)")
     _kod(res, uttryck, "policyn", Niva.RUNTIME, ctx, former=False)
+
+
+def _toppniva(toks, ord_):
+    """Index för ord_ på parentesnivå 0."""
+    ut, djup = [], 0
+    for i, t in enumerate(toks):
+        if _ar(t, "tecken", "("):
+            djup += 1
+        elif _ar(t, "tecken", ")"):
+            djup -= 1
+        elif djup == 0 and t.ar(ord_):
+            ut.append(i)
+    return ut
+
+
+def _utan_parenteser(toks):
+    while len(toks) >= 2 and _ar(toks[0], "tecken", "(") and _ar(toks[-1], "tecken", ")"):
+        inre, slut = _argument(toks, 0)
+        if slut != len(toks) or len(inre) != 1:
+            break
+        toks = inre[0]
+    return toks
+
+
+def _ar_anrop(toks, *namn):
+    t = _utan_parenteser(toks)
+    if len(t) >= 2 and t[0].ar("public") and _ar(t[1], "tecken", "."):
+        t = t[2:]
+    return len(t) == 3 and t[0].ar(*namn) and _ar(t[1], "tecken", "(") and _ar(t[2], "tecken", ")")
+
+
+def _agarkonjunkt(toks):
+    """2 (granskningen 2026-11-05): ägarkontrollen ska vara ett eget konjunkt i ett AND, och uttrycket får inte
+    innehålla or på någon nivå."""
+    toks = _utan_parenteser(toks)
+    if any(t.ar("or") for t in toks):
+        return False
+    delar, start = [], 0
+    for i in _toppniva(toks, "and") + [len(toks)]:
+        delar.append(toks[start:i])
+        start = i + 1
+    return any(_ar_anrop(d, "is_admin", "zeus_is_owner_or_sql") for d in delar)
 
 
 ALTER_TABLE_OK = re.compile(
@@ -1137,6 +1434,15 @@ def _alter(res, s, ord_, ctx):
 
 def _drop(res, s, ord_, ctx):
     typ = ord_[1] if len(ord_) > 1 else ""
+    if typ == "policy" and "on" in ord_ and not _har_ord(s, "cascade"):
+        k = 2
+        while k < len(s) and s[k].ar("if", "exists"):
+            k += 1
+        tabell = namn_efter(s, ord_.index("on") + 1)[0]
+        if tabell.startswith(("auth.", "vault.")) or kort_namn(tabell) in SKYDDADE_TABELLER:
+            res.stopp("drop policy på en skyddad tabell: %s" % tabell)
+        ctx.policy_drop.append((s[k].val, kort_namn(tabell), ctx.index))   # prövas i slutkontrollen
+        return
     if typ not in ("function", "trigger", "index"):
         res.stopp("destruktiv SQL vid installationen: drop %s" % typ)
         return
@@ -1146,7 +1452,7 @@ def _drop(res, s, ord_, ctx):
     while k < len(s) and s[k].ar("if", "exists"):
         k += 1
     namn = kort_namn(namn_efter(s, k)[0])
-    if typ == "function" and _skyddad(namn, ctx.nummer):
+    if typ == "function" and _hard(namn, ctx.nummer):
         res.stopp("skyddat objekt: drop function %s" % namn)
     if typ == "trigger":
         on = ord_.index("on") if "on" in ord_ else None
@@ -1164,9 +1470,42 @@ def _grant(res, s, ord_, ctx):
         res.stopp("grant av en roll")
         return
     till = [o for o in ord_[ord_.index("to") + 1:] if o not in (",", "with", "grant", "option")]
-    if any(r != "service_role" for r in till):
-        res.stopp("försvagad säkerhet: grant till %s" % ", ".join(r for r in till if r != "service_role"))
+    andra = [r for r in till if r not in ("service_role", "authenticated")]
+    if andra:
+        res.stopp("försvagad säkerhet: grant till %s" % ", ".join(andra))
+    on = ord_.index("on")
+    objekt = ord_[on + 1] if on + 1 < len(ord_) else ""
+    namn = _objektnamn(s, on + 1, ord_.index("to"))
+    if "authenticated" in till:
+        if objekt in ("function", "procedure", "routine") and ord_[:2] == ["grant", "execute"]:
+            for n in namn:
+                ctx.grants.setdefault(n, set()).add("authenticated")   # prövas i slutkontrollen
+        elif objekt in ("function", "procedure", "routine", "all", "schema", "sequence", "database", "large"):
+            res.stopp("försvagad säkerhet: grant till authenticated på %s" % objekt)
+        else:
+            for n in namn:
+                if n not in ctx.invoker_vyer:
+                    res.stopp("försvagad säkerhet: grant till authenticated på %s (bara vyer med security_invoker)" % n)
     _kod(res, s, "grant", Niva.RUNTIME, ctx, former=False)
+
+
+def _objekt_med_signatur(s, start, slut):
+    """(namn, signatur eller None) för objekten i en grant eller revoke."""
+    ut, k = [], start
+    while k < slut:
+        t = s[k]
+        if t.kind == "ord" and t.val not in ("function", "functions", "table", "tables", "procedure", "routine",
+                                             "sequence", "all", "in", "schema", "view"):
+            n, j = namn_efter(s, k)
+            sig = None
+            if j < slut and _ar(s[j], "tecken", "("):
+                sig = _signatur(s, j)
+                _, j = _argument(s, j)
+            ut.append((kort_namn(n), sig))
+            k = j
+            continue
+        k += 1
+    return ut
 
 
 def _objektnamn(s, start, slut):
@@ -1192,13 +1531,29 @@ def _revoke(res, s, ord_, ctx):
         return
     fran = ord_[ord_.index("from") + 1:]
     namn = _objektnamn(s, ord_.index("on") + 1, ord_.index("from"))
-    if "service_role" in fran and (not namn or any(n not in ctx.egna or _finns(n, ctx.nummer) for n in namn)):
-        # Undantag: en funktion som filen skapar för första gången har inga rättigheter att ta bort.
-        res.stopp("försvagad säkerhet: revoke från service_role på något som redan finns")
-    for n in namn:
-        if n in ctx.egna:
-            ctx.revoke_api.setdefault(n, set()).update(fran)
+    # 4. revoke från service_role minskar rättigheter och är BK-A (Tobias 2026-11-05). Rättigheterna räknas i
+    # förväg i klassa_text, per signatur och bara efter create function.
     _kod(res, s, "revoke", Niva.RUNTIME, ctx, former=False)
+
+
+def _intern_och_aterstalld(ctx, fn, nyckel):
+    """Funktionen får inte vara anropbar för anon eller authenticated (i historiken eller i filen), och kroppen
+    ska sätta nyckeln och återställa den till '' innan den slutar."""
+    if (_tidigare_grants(fn, ctx.nummer) | ctx.grants.get(fn, set())) & {"anon", "authenticated", "public"}:
+        if fn not in ctx.revoke_alla_api:
+            return False
+    info = ctx.egna.get(fn)
+    if info is None:
+        return False
+    varden = []
+    toks = info["kropp"]
+    for i, t in enumerate(toks):
+        if t.ar("set_config") and i + 1 < len(toks) and _ar(toks[i + 1], "tecken", "("):
+            args, _ = _argument(toks, i + 1)
+            if args and len(args[0]) == 1 and args[0][0].kind == "str" and args[0][0].val == nyckel:
+                varden.append(args[1][0].val if len(args) > 1 and len(args[1]) == 1 and args[1][0].kind == "str"
+                              else None)
+    return len(varden) >= 2 and varden[-1] == "" and varden[0] not in (None, "")
 
 
 def _search_path(huvud):
@@ -1229,8 +1584,33 @@ def _slutkontroll(res, ctx):
     självtest som är security definer för anon och authenticated."""
     for n in ctx.nya_definer:
         stangd = ctx.revoke_api.get(n, set())
-        if not ({"public", "anon", "authenticated"} <= stangd):
-            res.stopp("security definer: %s stängs inte för public, anon och authenticated i samma fil" % n)
+        info = ctx.egna[n]
+        agare = _agarkontroll_forst(info["kropp"], info["sprak"])
+        kraver = {"public", "anon"} | (set() if agare else {"authenticated"})
+        if not (kraver <= stangd):
+            res.stopp("security definer: %s stängs inte för %s i samma fil" % (n, ", ".join(sorted(kraver - stangd))))
+    for n, roller in ctx.grants.items():
+        if "authenticated" in roller:
+            info = ctx.egna.get(n)
+            kropp = info["kropp"] if info else (lexa(_senaste_kropp(n, ctx.nummer)) if _senaste_kropp(n, ctx.nummer)
+                                                 else None)
+            sprak = info["sprak"] if info else "plpgsql"
+            if kropp is None or not _agarkontroll_forst(kropp, sprak):
+                res.stopp("försvagad säkerhet: grant till authenticated på %s, som inte börjar med en ägarkontroll" % n)
+            elif n in ctx.ersatta and "authenticated" not in ctx.ersatta[n]:
+                res.stopp("försvagad säkerhet: den ersatta funktionen %s får en ny grant till authenticated" % n)
+    # 1. En ersatt funktion behåller sina rättigheter (create or replace): är den anropbar för anon, authenticated
+    # eller public enligt historiken, och stängs inte i filen, måste den börja med en ägarkontroll.
+    for n, tidigare in ctx.ersatta.items():
+        info = ctx.egna[n]
+        oppen = (tidigare & {"anon", "authenticated", "public"}) - ctx.revoke_api.get(n, set())
+        if oppen and not _agarkontroll_forst(info["kropp"], info["sprak"]):
+            res.stopp("skyddat objekt: den ersatta funktionen %s kan anropas av %s och börjar inte med en "
+                      "ägarkontroll" % (n, ", ".join(sorted(oppen))))
+    # 5. drop policy är BK-A bara om samma fil skapar samma policy på samma tabell efteråt.
+    for namn, tabell, i in ctx.policy_drop:
+        if not any(n == namn and t == tabell and j > i for n, t, j in ctx.policy_create):
+            res.stopp("försvagad säkerhet: drop policy %s utan en ny create policy %s på %s" % (namn, namn, tabell))
     for n, info in ctx.egna.items():
         if info["definer"] and n.startswith("zeus_selftest_"):
             stangd = ctx.revoke_api.get(n, set())
@@ -1245,15 +1625,42 @@ def klassa_text(text, fil="<text>", nummer=None, djup=0):
     try:
         toks = lexa(text)
         alla = satser(toks)
-        for s in alla:
+        for i, s in enumerate(alla):
             fi = _funktionsinfo(s)
             if fi:
+                fi["index"] = i
+                if fi["namn"] in ctx.egna and ctx.egna[fi["namn"]]["signatur"] != fi["signatur"]:
+                    res.stopp("överlagring: filen skapar %s med två olika signaturer" % fi["namn"])
                 ctx.egna[fi["namn"]] = fi
     except Oklar as e:
         res.stopp("filen går inte att tolka säkert: %s" % e)
         return res
     res.funktioner = set(ctx.egna)
-    for s in alla:
+    for i_sats, s in enumerate(alla):
+        o = _ord_lista(s)
+        try:
+            if o[:1] == ["grant"] and "to" in o and "on" in o and o[o.index("on") + 1] in (
+                    "function", "procedure", "routine"):
+                till = set(o[o.index("to") + 1:]) & {"anon", "authenticated", "public"}
+                for n in _objektnamn(s, o.index("on") + 1, o.index("to")):
+                    if till:
+                        ctx.grants.setdefault(n, set()).update(till)
+            if o[:1] == ["revoke"] and "from" in o and "on" in o:
+                for n, sig in _objekt_med_signatur(s, o.index("on") + 1, o.index("from")):
+                    egen = ctx.egna.get(n)
+                    if egen is not None:
+                        # 1. Revoke räknas bara för samma signatur och bara efter create function.
+                        if sig is not None and sig != egen["signatur"]:
+                            continue
+                        if i_sats <= egen["index"]:
+                            continue
+                    ctx.revoke_api.setdefault(n, set()).update(o[o.index("from") + 1:])
+        except (Oklar, IndexError, ValueError):
+            pass
+    for n, r in ctx.revoke_api.items():
+        if {"anon", "authenticated"} <= r:
+            ctx.revoke_alla_api.add(n)
+    for ctx.index, s in enumerate(alla):
         try:
             _sats(res, s, ctx)
         except (Oklar, IndexError, ValueError) as e:
