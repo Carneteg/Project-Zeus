@@ -530,6 +530,22 @@
       "anmarkning": "Så länge hoppas en leverantör över när dess nyckel saknade krediter eller avvisades (standard 60 min). Därefter prövas den igen; Kontrollera igen släpper den direkt."
     },
     {
+      "id": "vaxel.stor_kontext_tokens",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "vaxel.stor_kontext_tokens"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "vaxel.stor_kontext_tokens"
+      },
+      "angra": true,
+      "status": "migration 223",
+      "sites": "att_bygga",
+      "anmarkning": "Tröskeln för stor kontext (Tobias 2026-11-05: 100 000 tokens). Ett sammanfatta-anrop med minst så många uppskattade tokens inmatning går till klassen las-stor: bara Vertex AI i EU, ingen reserv."
+    },
+    {
       "id": "budget.manadstak_totalt_sek",
       "omrade": "Board OS och intäktstrappan",
       "kalla": {

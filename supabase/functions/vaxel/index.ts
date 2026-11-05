@@ -29,12 +29,19 @@
 // sparar prisvärdena; avräkningen använder dem. Ett svar utan tolkbar usage,
 // ett transportfel eller 5xx blir osaker: reservationen ligger kvar tills
 // ägaren stämt av (zeus_vaxel_avstam).
+//
+// Klassen las-stor (223, lucka 3) läser stor kontext: bara Vertex AI i EU, ingen
+// reserv, ingen topp och inget lås utanför EU. Ett sammanfatta-anrop vars
+// uppskattade inmatning är minst vaxel.stor_kontext_tokens flyttas hit före
+// routningen; svaret och loggraderna har då klassen las-stor. Kan Vertex EU inte
+// anropas blir svaret las_stor_eu_nere (503) utan något annat försök (hårt stopp).
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   serviceRoleCaller, settingInt, shouldFallBack, skipReason,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
+  estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
@@ -133,7 +140,7 @@ Deno.serve(async (req: Request) => {
   if (containsSecret(incoming.request)) {
     return json(400, errorBody("ogiltigt_anrop", "anropet innehåller något som liknar en nyckel; hemligheter får aldrig skickas i en prompt", trace));
   }
-  const r = injectGovernance(incoming);
+  let r = injectGovernance(incoming);
 
   let anropId: string | null = null;
   const hoppade: Skipped[] = [];
@@ -143,6 +150,28 @@ Deno.serve(async (req: Request) => {
     const settings = Object.fromEntries(rows.map((x) => [x.nyckel, x.varde]));
     if (settings["nodstopp"] === true) {
       return json(503, errorBody("nodstopp", "nödstoppet är på i Kommandobryggan", trace));
+    }
+    // 223 (lucka 3): ett läsuppdrag med stor kontext går till las-stor. Uppskattningen gäller anroparens
+    // egen text (fyra tecken per token), inte styrkontraktet som växeln lägger till.
+    const tokensIn = estimateInputTokens(incoming.request);
+    const effektivKlass = stortKontextKlass(r.klass, tokensIn,
+      settingInt(settings, "vaxel.stor_kontext_tokens", STOR_KONTEXT_STANDARD));
+    if (effektivKlass !== r.klass) {
+      console.log(JSON.stringify({ vaxel: "stor_kontext", fran: r.klass, till: effektivKlass, tokens: tokensIn, trace_id: trace }));
+      r = { ...r, klass: effektivKlass };
+    }
+    const lasStor = r.klass === "las-stor";
+    const lasStorNere = (meddelande: string, id: string | null = null) =>
+      json(errorStatus("las_stor_eu_nere"), errorBody("las_stor_eu_nere",
+        `las-stor: ${meddelande}; ingen annan leverantör prövas (hårt stopp)`, trace, id, hoppade));
+    // Ett anrop som Vertex inte kan ta emot (strukturerat svar, bilder, dokumentblock, servertjänster) är fel i
+    // anropet, inte ett avbrott i EU: 400 direkt, så att uppdraget inte väntar på ett avbrott som inte finns.
+    if (lasStor) {
+      // Modellnamnet påverkar bara kroppen, som kastas; här prövas bara om anropet går att översätta.
+      const prov = toOpenAIChat(r.request, LAS_STOR_LEVERANTOR);
+      if ("orsak" in prov) {
+        return json(400, errorBody("ogiltigt_anrop", `las-stor går bara via ${LAS_STOR_LEVERANTOR}, som inte tar emot anropet: ${prov.orsak}`, trace));
+      }
     }
     // 146 (C1 §7.2d): webbsökningens regler prövas före allt annat, och research
     // kräver lärandeförsökets nyckel, ett känt sökpris och att spärren är av.
@@ -183,7 +212,8 @@ Deno.serve(async (req: Request) => {
 
     // 4. Modellerna i ordning.
     // Research trappar aldrig upp: toppmodellerna kan vara andra leverantörer.
-    const topp = !research && useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
+    // las-stor trappar inte heller upp: toppmodellerna ligger utanför EU.
+    const topp = !research && !lasStor && useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
     const routing = (klass: string) =>
       db(`zeus_routing?klass=eq.${encodeURIComponent(klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Promise<Route[]>;
     const routes = await routing(r.klass);
@@ -198,13 +228,18 @@ Deno.serve(async (req: Request) => {
     const lock = orderLock(byggordrar, r.klass)
       ?? locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
     // Research: bara Anthropic, ingen reservleverantör (en annan skulle tyst tappa sökningen).
+    // las-stor: bara Vertex EU. Ett lås till en annan leverantör följs inte ut ur EU: det loggas som hoppat
+    // nedan och anropet stoppas (databasens låsregel skulle ändå neka en reservation hos Vertex).
+    const lasStorPlan = lasStor ? planRoutes(routes, lock, 0, false) : [];
     const order = research
       ? planRoutes(routes, lock, 0, false).filter((x) => x.provider === "anthropic")
+      : lasStor
+      ? lasStorRoutes(lasStorPlan)
       : planEscalation(toppRoutes, routes, lock, r.underkannanden ?? 0, topp);
     if (research && !order.length) {
       return json(409, errorBody("ingen_modell", "zeus_spärr: research otillgänglig: ingen Anthropic-modell i routningen", trace));
     }
-    if (!order.length) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
+    if (!order.length && !lasStor) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
     const active = (await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[]).map((p) => p.id);
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
@@ -229,6 +264,12 @@ Deno.serve(async (req: Request) => {
       hoppade.push({ provider: route.provider, model: route.model, orsak });
       await insertLog({ ...base, provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: orsak });
     };
+    if (lasStor) {
+      for (const x of lasStorPlan) {
+        if (x.provider !== LAS_STOR_LEVERANTOR) await skip(x, 1, `las-stor går bara till ${LAS_STOR_LEVERANTOR}; låset följs inte`);
+      }
+      if (!order.length) return lasStorNere(`ingen ${LAS_STOR_LEVERANTOR}-modell att anropa`);
+    }
 
     let lastError = "leverantören svarade inte";
     let forsok = 0;
@@ -369,6 +410,7 @@ Deno.serve(async (req: Request) => {
         } catch {
           return json(500, errorBody("internt_fel", "den osända reservationen kunde inte avslutas", trace, anropId, hoppade));
         }
+        if (lasStor) return lasStorNere("tillgänglighetsbeslutet återkallades eller löpte ut före transport", anropId);
         return json(409, errorBody("ingen_modell", "tillgänglighetsbeslutet återkallades eller löpte ut före transport", trace, anropId, hoppade));
       }
       forsok++;
@@ -407,7 +449,10 @@ Deno.serve(async (req: Request) => {
               });
             } catch { /* statusen är en hjälp; anropet fortsätter ändå */ }
           }
-          if (shouldFallBack(status, data)) continue;
+          // las-stor: inget nästa försök. Är Vertex EU nere eller utan krediter blir det las_stor_eu_nere;
+          // ett felaktigt anrop blir leverantor_fel som i andra klasser.
+          if (lasStor && shouldFallBack(status, data)) return lasStorNere(lastError, anropId);
+          if (!lasStor && shouldFallBack(status, data)) continue;
           return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
         }
         // 8. Avsluta loggraden med verklig kostnad.
@@ -479,8 +524,13 @@ Deno.serve(async (req: Request) => {
           // Research (146): mark uncertain explicitly so zeus_vaxel_avstam finds the row.
           await finish(anropId, { ...(research ? { status: "osaker" } : {}), latency_ms: Date.now() - started, fel: lastError });
         } catch { /* Original reservation remains durable even if metadata fails. */ }
+        // las-stor: ett transportfel är Vertex EU nere; reservationen ligger kvar som för andra klasser.
+        if (lasStor && !accounting) return lasStorNere(lastError, anropId);
         return json(accounting ? 500 : 502, errorBody(accounting ? "internt_fel" : "leverantor_fel", lastError, trace, anropId, hoppade));
       }
+    }
+    if (lasStor) {
+      return lasStorNere(forsok === 0 ? `${LAS_STOR_LEVERANTOR} kunde inte anropas (se hoppade)` : lastError, anropId);
     }
     if (forsok === 0) {
       return json(409, errorBody("ingen_modell", `ingen modell i klassen ${r.klass} är tillgänglig för arbetsytan ${r.workspace}`, trace, null, hoppade));
