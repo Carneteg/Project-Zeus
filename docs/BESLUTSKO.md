@@ -85,7 +85,9 @@ också ger en fråga i kön". Två vakter lägger en fråga i kön när drift el
   snubbeltråd, inte ett lås: den som känner till markören kan sätta den.
 - **`merge_vakt`** (`zeus_merge_vakt`, pg_cron var tionde minut, rapporter från
   `.github/workflows/zeus-merge-vakt.yml`): en merge till main utan en fråga `merge_pr` för PR:en med status
-  `verkstalld`, rubrik "Merge utanför verkställaren: PR #N", och en push till main utan PR.
+  `verkstalld`, rubrik "Merge utanför verkställaren: PR #N", och en push till main utan PR. Från 2026-11-05 förväntas
+  larmet vid varje BK-A-merge som Claude gör ([zeus/AUTONOMI.md](zeus/AUTONOMI.md)). Det kvitteras med "Zeus beslutade"
+  tills larmet ändras i fas 2.
 
 Båda är **informationsfrågor** (typ `ovrigt`, som `stoppvakt`): ja = känt och godkänt i efterhand, nej = Claude
 utreder och föreslår en återställning. Timpasset får inte verkställa något för dem. Vid ja skriver passet bara

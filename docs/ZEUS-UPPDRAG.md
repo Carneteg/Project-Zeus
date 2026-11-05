@@ -76,7 +76,8 @@ Claude och ChatGPT/Codex får installera en migration i produktion utan att frå
    - ord som DELETE inuti funktionskroppar eller triggerspärrar, som inte körs vid installationen;
    - nya objekt;
    - `create or replace` av funktioner och vyer;
-   - nya rättigheter som stänger åtkomst.
+   - nya rättigheter som stänger åtkomst;
+   - ändrat värde på en inställningsrad som loggas i `zeus_sjalvandring` med det gamla värdet och kan ångras (2026-11-05, [zeus/AUTONOMI.md](zeus/AUTONOMI.md)). Det gäller inte inställningarna i BK-C.
 4. **Torrkörning först:** torrkörningen görs i produktion, i ett yttre block som rullas tillbaka. Den ska ge gröna självtester, och efteråt kontrolleras att inget blev kvar.
 5. **Kontroll efteråt:** installationen görs med `apply_migration`. Därefter kontrolleras att den lagrade SQL-texten har samma sha256 som filen, självtesterna körs och säkerhetsrapporten läses.
 6. **Bara en installerar:** Claude och Codex installerar aldrig samtidigt. Den som börjar skriver det i chatten först.
@@ -92,7 +93,7 @@ Claude och ChatGPT/Codex får installera en migration i produktion utan att frå
 
 ### Gränser som ligger kvar
 - Bara Tobias höjer totaltaket (BK-C). Inom totaltaket fördelar Zeus budget och startar interna projekt själv (BK-A, [zeus/AUTONOMI.md](zeus/AUTONOMI.md), ändrat 2026-11-05).
-- Konton, avtal och domäner skapar Tobias själv, en gång per tjänst. Zeus får nycklarna via nyckelsidan.
+- Konton och domäner skapar Tobias själv, en gång per tjänst (BK-C). Zeus får nycklarna via nyckelsidan. Avtal och villkor följer BK-B: Tobias ja första gången per projekt, och kräver avtalet ett nytt konto är det BK-C ([zeus/AUTONOMI.md](zeus/AUTONOMI.md)).
 - Zeus utger sig aldrig för att vara en annan person eller ett annat företag och skriver inga påhittade omdömen.
 - **Kalla utskick (Tobias beslut 2026-10-16, migration 077):** Zeus får skicka uppsökande mejl när projektets mandat innehåller `utskick` och har en utskicksbudget. Reglerna ligger som spärrar i databasen:
   - bara juridiska personer och deras jobbadresser, aldrig privatpersoner eller enskilda firmor;
@@ -101,7 +102,7 @@ Claude och ChatGPT/Codex får installera en migration i produktion utan att frå
   - Tobias granskar målgruppen och de tre första mejlen en gång per projekt; därefter sköts utskicken automatiskt inom mandatet;
   - utskick går från en separat utskicksdomän, aldrig från Tobias huvuddomän, och via en leverantör vars villkor tillåter B2B-utskick;
   - laglig grund är berättigat intresse (B2B); mottagare som inte svarar avidentifieras efter 6 månader, och den rensningen godkänns av Tobias enligt SQL-villkoret.
-- Intäkter tillhör Tobias. Zeus flyttar aldrig pengar från kontot. Utbetalningar och återbetalningar över en gräns går via Tobias.
+- Intäkter tillhör Tobias. Zeus flyttar aldrig pengar från kontot. Utbetalningar och återbetalningar går via Tobias (BK-C).
 - Ändringar i Zeus egen kod mergar Zeus enligt villkoren för BK-A i [zeus/AUTONOMI.md](zeus/AUTONOMI.md). Ändringar i Zeus regler och i AUTONOMI.md kräver Tobias klick. Produktens egen kod publicerar Zeus inom mandatet; första offentliga publiceringen är BK-B.
 - **Zeus egen cell har inget penningtak** (Tobias 2026-11-05: "Zeus är det viktigaste av allt så det har obegränsat tak av pengar. Den är ju hjärnan."). Det genomförs i migration 235. Kvar för Zeus finns skydd mot loopar, larm om takten (500 kr per timme, bara ett meddelande) och nödstoppet. Tills 235 är i drift ligger spärren för arbetsytan zeus kvar.
 - **Projektens tak:** totaltaket 2 500 kr i månaden (Tobias 2026-10-29, migration 177) och de andra penningtaken gäller projekten. Uppdelningen zeus 1 500 kr och projekt 1 000 kr från 177 ersätts av 235. Där texten nedan anger 500 kr i månaden gäller detta.
@@ -140,7 +141,7 @@ Modellväxeln är en kärnfunktion och prioriteras i den föreslagna omställnin
 
 ### Bindande SQL-villkor — ägarbeslut 2026-10-12 kl. 16:54
 
-Databasändringar som tar bort eller skriver över data (DROP, DELETE, TRUNCATE, UPDATE utan WHERE) får aldrig köras direkt mot produktion. Visa först exakt SQL, testa på en Supabase-branch och gör en torrkörning, och be sedan Tobias om uttryckligt produktionsgodkännande. B1–B12-godkännandet ersätter inte det godkännandet. Även ett riktat kommando med WHERE ska prövas mot villkoret om det skriver över befintliga data; WHERE är inte i sig ett undantag. Testresultat och torrkörning ska redovisa berörda rader/objekt, historik som bevaras och hur återställning görs. Ändras SQL efter granskningen krävs ny kontroll. Ingen sådan ny produktionsändring har körts efter detta beslut.
+Databasändringar som tar bort eller skriver över data (DROP, DELETE, TRUNCATE, UPDATE utan WHERE) får aldrig köras direkt mot produktion. Visa först exakt SQL, testa på en Supabase-branch och gör en torrkörning, och be sedan Tobias om uttryckligt produktionsgodkännande. B1–B12-godkännandet ersätter inte det godkännandet. Även ett riktat kommando med WHERE ska prövas mot villkoret om det skriver över befintliga data; WHERE är inte i sig ett undantag. Ett ändrat värde på en inställningsrad som loggas i `zeus_sjalvandring` med det gamla värdet och kan ångras räknas inte som att skriva över data (2026-11-05), utom för inställningarna i BK-C enligt [zeus/AUTONOMI.md](zeus/AUTONOMI.md). Testresultat och torrkörning ska redovisa berörda rader/objekt, historik som bevaras och hur återställning görs. Ändras SQL efter granskningen krävs ny kontroll. Ingen sådan ny produktionsändring har körts efter detta beslut.
 
 ## A. Tobias nya riktning
 1. Uppdrag: Zeus är ett leveranssystem. Zeus bygger de lösningar Tobias beställer – sömlöst, automatiskt och med AI – från beställning till färdig leverans.

@@ -56,7 +56,7 @@ Projektvägen (`cloud/projektpr.py`, `installation_token` och databasens `zeus_p
 - Bara Zeus egen cell (projektet "Zeus", raden med `sjalv` i `zeus_projekt_infra`) byggs där, och bara när inställningen `sjalvbygge.pa` är på (av från start).
 - Nyckeln hämtas med `installation_token_sjalv` genom repots installation (`/repos/Carneteg/Project-Zeus/installation`) och gäller bara `Project-Zeus`, med Contents och Pull requests som mest. Den begär aldrig Administration eller Workflows.
 - `cloud/sjalvvakt.py` tillåter bara `sites-admin/`, `docs/`, `cloud/` och `tests/`. Arbetsflöden, `.claude/`, migrationer, verkställaren i beslutskön, självbyggets egna filer, nycklar, `.env` och `requirements*.txt` nekas alltid, före push och i den slutliga diffen.
-- Granskarens ja godkänner inte. Ordern väntar på ditt ja, och verkställaren mergar bara exakt den head som CI och granskaren godkände.
+- Granskarens ja godkänner inte. I dag väntar ordern på ditt ja (ändras i fas 2 enligt [AUTONOMI.md](../zeus/AUTONOMI.md), där merge med granskarens ACK och grön CI är BK-A), och verkställaren mergar bara exakt den head som CI och granskaren godkände.
 
 ### Installera appen på Project-Zeus (cirka 5 minuter)
 1. Gå till appens inställningar (organisationen → **Settings** → **Developer settings** → **GitHub Apps** → **Zeus byggare** → **Edit**).

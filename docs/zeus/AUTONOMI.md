@@ -39,7 +39,7 @@ Allt internt, inom de tak som gäller:
   kör igen;
 - merge och drift av ändringar som inte är destruktiva, med villkoren nedan;
 - SQL i drift som inte är destruktiv, och flaggor och inställningar, utom de som hör till BK-C (totaltaket,
-  nödstoppet, skyddsreglerna F36 och ägarspärrarna);
+  nödstoppet, skyddsreglerna F36, ägarspärrarna, skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning);
 - Vercel-byggen av Zeus egna sidor (`admin/`, `sites-admin/`);
 - att starta och stoppa interna projekt.
 
@@ -57,9 +57,15 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 - `docs/zeus/AUTONOMI.md`, `CLAUDE.md`, `.claude/` och `docs/SAMARBETE.md`;
 - kontrakten i `contracts/` som rör rättigheter, budget eller säkerhet;
 - hantering av hemligheter och nycklar;
-- migrationer som ändrar budgetspärrar, totaltaket, skyddsreglerna F36, nödstoppet, ägarspärrarna (057, 059) eller
-  RLS och auth;
+- migrationer och inställningar som ändrar budgetspärrar, totaltaket, skyddsreglerna F36, nödstoppet, ägarspärrarna
+  (057, 059), RLS och auth, eller skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
+- grindkoden: `scripts/merge_vakt.py`, `scripts/agarbeslut_verkstall.py`, `cloud/sjalvbygge.py` och `cloud_runtime.py`;
+- Zeus instruktioner och styrdokument: `docs/cloud/KONTEXT.md`, `AGENTS.md`, `docs/ZEUS-UPPDRAG.md`,
+  `docs/zeus/UPPDRAG.md` och `docs/BESLUTSKO.md`;
 - destruktiv SQL.
+
+Namnen `bygge.zeus_samma_fel_max` och `zeus.takt_larm_sek_per_timme` är planerade inställningar (235). Tills de finns
+gäller samma sak för de spärrar som i dag ger skyddet mot loopar och taket per körning.
 
 ### BK-B: Första gången
 
@@ -80,9 +86,11 @@ ny kategori ger en ny BK-B-fråga.
 
 - nycklar och konton, även ett avtal som kräver ett nytt konto;
 - destruktiv SQL: allt som tar bort eller skriver över data enligt SQL-villkoret i `docs/ZEUS-UPPDRAG.md`
-  (punkt 3, "Inte destruktiv", under "Driftsättning av mergade migrationer", och "Bindande SQL-villkor"). Undantaget är
-  prov som rullas tillbaka;
-- pengar som lämnar Tobias konto: utbetalningar, överföringar och bokföring;
+  (punkt 3, "Inte destruktiv", under "Driftsättning av mergade migrationer", och "Bindande SQL-villkor"). Undantag:
+  prov som rullas tillbaka, och ändrat värde på en inställningsrad som loggas i `zeus_sjalvandring` med det gamla
+  värdet och kan ångras. Undantaget för inställningar gäller inte inställningarna i BK-C;
+- pengar som lämnar Tobias konto: utbetalningar, återbetalningar, överföringar och bokföring;
+- att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
 - juridik utöver avtal och villkor;
 - nödstopp;
 - att höja totaltaket för projekten (2 500 kr i månaden, `budget.manadstak_totalt_sek`, 177). Det är Tobias ram,
@@ -141,6 +149,7 @@ senare fas utan ett migrationsnummer än.
 | Öppna BK-A-frågor i beslutskön | 183 | BK-A | 232 (planerad) |
 | Penningtaket för arbetsytan zeus | 146, 177 | BK-A (inget tak) | 235 (planerad) |
 | Merge av Zeus egen kod (`merge_pr`, `automerge: False`) | 183, 211 | BK-A med villkoren ovan | fas 2, verkställaren (inte numrerad) |
+| Larmet `merge_vakt` vid merge utan `merge_pr`-fråga | 217 | BK-A (larmet kvitteras med "Zeus beslutade") | fas 2: larmet ändras så att en BK-A-merge inte larmar (inte numrerad) |
 | Drift av icke-destruktiv migration (`drift_migration`) | 183 | BK-A | fas 2, `zeus-drift.yml` (inte numrerad) |
 | Deploy av edge functions | – | BK-A | fas 2, `zeus-edge-deploy.yml` (inte numrerad) |
 | Bara ägaren startar eller återaktiverar ett projekt (`zeus_projekt_start_guard`) | 059 | BK-A för interna projekt | migration i fas 1 (inte numrerad); inte i fas 0 |
