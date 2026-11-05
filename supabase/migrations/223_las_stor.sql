@@ -10,7 +10,7 @@
 --    inte reservera ett anrop i klassen.
 -- 2. zeus_klasser: las-stor med tak 8 000 tokens utdata.
 -- 3. zeus_routing: en enda rad, gemini_vertex_eu / gemini-3.8-flash. Ingen reserv.
--- 4. Spärren zeus_las_stor_guard på zeus_routing och zeus_model_locks: en rad i klassen las-stor med en annan
+-- 4. Spärren zeus_las_stor_guard på zeus_routing, zeus_model_locks och zeus_vaxel_log: en rad i klassen las-stor med en annan
 --    leverantör än gemini_vertex_eu nekas, även för ägaren. Ett lås utan klass (alla klasser) nekas inte här;
 --    växeln följer aldrig ett sådant lås ut ur EU för las-stor, utan stoppar med las_stor_eu_nere.
 -- 5. Inställningen vaxel.stor_kontext_tokens (100 000). Växeln flyttar ett sammanfatta-anrop vars uppskattade
@@ -64,6 +64,11 @@ create trigger zeus_routing_las_stor before insert or update on zeus_routing
   for each row execute function zeus_las_stor_guard();
 drop trigger if exists zeus_model_locks_las_stor on zeus_model_locks;
 create trigger zeus_model_locks_las_stor before insert or update on zeus_model_locks
+  for each row execute function zeus_las_stor_guard();
+-- Även växelns logg (reservationen före varje anrop): ett fel i växelns kod kan aldrig reservera och anropa
+-- en annan leverantör i klassen las-stor utan att databasen nekar (granskningen av #529).
+drop trigger if exists zeus_vaxel_log_las_stor on zeus_vaxel_log;
+create trigger zeus_vaxel_log_las_stor before insert or update on zeus_vaxel_log
   for each row execute function zeus_las_stor_guard();
 
 -- ================================================================ 4. routningen
@@ -168,7 +173,15 @@ begin
     exception when others then
       if sqlerrm not like 'zeus_spärr: las-stor går bara till gemini_vertex_eu%' then msg := coalesce(msg, sqlerrm); end if;
     end;
-    test := 'zeus_model_locks: las-stor nekar varje annan leverantör och godtar gemini_vertex_eu';
+    -- Växelns logg: en reservation i las-stor hos en annan leverantör nekas.
+    begin
+      insert into zeus_vaxel_log (workspace_id, klass, provider, model, kostnad_sek)
+      values (ws, 'las-stor', annan.provider, annan.model, 0);
+      msg := coalesce(msg, 'en reservation i las-stor hos ' || annan.provider || ' godtogs i zeus_vaxel_log');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: las-stor går bara till gemini_vertex_eu%' then msg := coalesce(msg, 'zeus_vaxel_log: ' || sqlerrm); end if;
+    end;
+    test := 'zeus_model_locks och zeus_vaxel_log: las-stor nekar varje annan leverantör, låset godtar gemini_vertex_eu';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 5. Inställningen.
