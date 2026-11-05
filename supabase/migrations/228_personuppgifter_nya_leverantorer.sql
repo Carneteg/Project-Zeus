@@ -14,6 +14,7 @@
 -- 1. zeus_providers: personuppgifter_ok = true för alla rader. Anteckningarna som sade att en leverantör inte fick
 --    personuppgifter (eller krävde tillstånd för dem) får den meningen utbytt mot att spärren är borttagen. Bara den
 --    meningen byts (replace), så att en ägaredit i övrigt står kvar; saknas meningen läggs beslutet till sist.
+--    Moonshots krav på Tobias uttryckliga tillstånd innan opublicerat material skickas (0.6) står kvar.
 --    Kolumnen står kvar (Kommandobryggan visar den) men styr ingenting.
 -- 2. Växeln (samma PR): PERSONUPPGIFTSSPARR, personuppgiftSkip och kontraktsfältet utan_personuppgifter är
 --    borttagna, så spärren kan inte komma tillbaka genom en flagga. Växeln måste driftsättas om med 228.
@@ -28,24 +29,42 @@
 
 update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok;
 
--- Meningen som spärrade personuppgifter byts mot beslutet; resten av anteckningen (och en ägaredit) står kvar.
-update zeus_providers
-   set anteckning = replace(anteckning, ' men aldrig personuppgifter, kunddata eller nycklar, och aldrig las-stor.',
-                            '. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228). Aldrig nycklar och aldrig las-stor.')
- where id in ('deepseek', 'xiaomi_mimo');
-update zeus_providers set anteckning = replace(anteckning, 'Inte för personuppgifter (0.8).', 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')
- where id = 'gemini_aistudio';
-update zeus_providers
-   set anteckning = replace(anteckning, '0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd.', 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')
- where id = 'moonshot';
-update zeus_providers set anteckning = replace(anteckning, 'personuppgifter_ok sätts av Tobias när villkoren är uppfyllda.', 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')
- where id = 'mistral';
-update zeus_providers
-   set anteckning = replace(anteckning, 'Delad endpoint garanterar inte region; personuppgifter kräver dessutom en dedikerad EU-endpoint (ADR-001).',
-                            'Delad endpoint garanterar inte region (ADR-001). Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')
- where id = 'nebius';
-update zeus_providers set anteckning = coalesce(nullif(btrim(anteckning), '') || ' ', '') || 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'
- where coalesce(anteckning, '') not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%';
+-- Den nya anteckningen för en leverantör: meningen som spärrade personuppgifter byts mot beslutet, och resten av
+-- anteckningen (även en ägaredit) står kvar. Saknas beslutet läggs det till sist. För moonshot byts bara delen om
+-- personuppgifter: kravet på Tobias uttryckliga tillstånd innan opublicerat material skickas (0.6) står kvar, och
+-- läggs till om en redigerad anteckning inte längre har det. Egen funktion så att självtestet kan pröva redigerade
+-- anteckningar.
+create or replace function zeus_personuppgifter_anteckning_228(p_id text, p_anteckning text)
+returns text language plpgsql immutable set search_path = '' as $$
+declare
+  beslut constant text := 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).';
+  krav constant text := '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.';
+  a text := coalesce(p_anteckning, '');
+begin
+  a := case p_id
+    when 'deepseek' then replace(a, ' men aldrig personuppgifter, kunddata eller nycklar, och aldrig las-stor.',
+                                 '. ' || beslut || ' Aldrig nycklar och aldrig las-stor.')
+    when 'xiaomi_mimo' then replace(a, ' men aldrig personuppgifter, kunddata eller nycklar, och aldrig las-stor.',
+                                    '. ' || beslut || ' Aldrig nycklar och aldrig las-stor.')
+    when 'gemini_aistudio' then replace(a, 'Inte för personuppgifter (0.8).', beslut)
+    when 'moonshot' then replace(a, '0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd.',
+                                 krav || ' ' || beslut)
+    when 'mistral' then replace(a, 'personuppgifter_ok sätts av Tobias när villkoren är uppfyllda.', beslut)
+    when 'nebius' then replace(a, 'Delad endpoint garanterar inte region; personuppgifter kräver dessutom en dedikerad EU-endpoint (ADR-001).',
+                               'Delad endpoint garanterar inte region (ADR-001). ' || beslut)
+    else a end;
+  if p_id = 'moonshot' and position('inget opublicerat material utan Tobias uttryckliga tillstånd' in a) = 0 then
+    a := coalesce(nullif(btrim(a), '') || ' ', '') || krav;
+  end if;
+  if position(beslut in a) = 0 then
+    a := coalesce(nullif(btrim(a), '') || ' ', '') || beslut;
+  end if;
+  return a;
+end $$;
+revoke all on function zeus_personuppgifter_anteckning_228(text, text) from public, anon, authenticated, service_role;
+
+update zeus_providers set anteckning = zeus_personuppgifter_anteckning_228(id, anteckning)
+ where anteckning is distinct from zeus_personuppgifter_anteckning_228(id, anteckning);
 
 -- ================================================================ 2. 225:s självtest
 
@@ -227,7 +246,24 @@ begin
       end if;
     end loop;
     if (select count(*) from zeus_providers where id in ('deepseek', 'xiaomi_mimo')) <> 2 then msg := coalesce(msg || '; ', '') || 'en leverantör saknas'; end if;
-    test := 'alla leverantörer: personuppgifter_ok = true, anteckningen säger att spärren är borttagen (Tobias 2026-11-05)';
+    -- Moonshot: kravet på tillstånd för opublicerat material står kvar (0.6), också efter en ägaredit.
+    if (select anteckning from zeus_providers where id = 'moonshot') not like '%inget opublicerat material utan Tobias uttryckliga tillstånd%' then
+      msg := coalesce(msg || '; ', '') || 'moonshot: kravet på tillstånd för opublicerat material saknas';
+    end if;
+    for v in select * from (values
+        ('0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd. Ägarens rad.', 'Ägarens rad.'),
+        ('OpenAI-format. Ägaren skrev om allt.', 'Ägaren skrev om allt.'),
+        ('', ''),
+        (null, '')) x(fore, kvar) loop
+      k := zeus_personuppgifter_anteckning_228('moonshot', v.fore);
+      if k not like '%inget opublicerat material utan Tobias uttryckliga tillstånd%' or k not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%'
+         or k ~* 'inga personuppgifter' or position(v.kvar in k) = 0 then
+        msg := coalesce(msg || '; ', '') || 'moonshot efter redigering (' || coalesce(v.fore, 'null') || '): ' || coalesce(k, 'null');
+      end if;
+    end loop;
+    k := zeus_personuppgifter_anteckning_228('deepseek', 'Ägarens egen text.');
+    if k <> 'Ägarens egen text. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).' then msg := coalesce(msg || '; ', '') || 'en ägaredit bevarades inte: ' || k; end if;
+    test := 'alla leverantörer: personuppgifter_ok = true, anteckningen säger att spärren är borttagen (Tobias 2026-11-05); moonshot behåller kravet på tillstånd för opublicerat material';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 2. las-stor är oförändrad: en rad, Vertex EU, och spärren nekar de två.

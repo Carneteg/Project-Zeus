@@ -58,6 +58,23 @@ update zeus_providers set anteckning = anteckning || ' Inte för personuppgifter
 select pg_temp.rott('spärrmeningen tillbaka i gemini_aistudio', array[1]);
 rollback;
 
+-- A3. Moonshots krav på tillstånd för opublicerat material borttaget ur anteckningen: prov 1 rött.
+begin;
+update zeus_providers set anteckning = replace(anteckning, '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.', '') where id = 'moonshot';
+select pg_temp.rott('moonshots krav borttaget', array[1]);
+rollback;
+-- A4. Funktionen tappar kravet för en redigerad anteckning (den gamla replace-raden): prov 1 rött.
+begin;
+do $$ begin
+  execute replace(pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure),
+                  'if p_id = ''moonshot'' and position(', 'if false and position(');
+  if pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure) not like '%if false and position(%' then
+    raise exception 'mutationen hittade inte texten';
+  end if;
+end $$;
+select pg_temp.rott('kravet läggs inte till efter en ägaredit', array[1]);
+rollback;
+
 -- B. En uteslutning av de två i zeus_modell_anropbar (den spärr Tobias inte vill ha): proven 3 och 4 röda.
 begin;
 do $$ begin

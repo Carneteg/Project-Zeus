@@ -457,6 +457,48 @@ def publicera(gh, pr_nr, ref, sha, nummer, filer, run_url="", nyckel=""):
     return {"commit": commit_sha, "filer": [f for f, _ in filer], "nummer": nummer}
 
 
+# ------------------------------------------------------------------ paketet (228)
+
+def tom_utkatalog(ut):
+    """--ut ska saknas eller vara en tom vanlig katalog (ingen symbolisk länk). Allt i den laddas upp som paketet."""
+    ut = Path(ut)
+    if ut.is_symlink():
+        raise Stopp("utkatalogen är en symbolisk länk; ingenting paketeras")
+    if not ut.exists():
+        return
+    if not ut.is_dir():
+        raise Stopp("utkatalogen finns och är inte en katalog; ingenting paketeras")
+    if any(ut.iterdir()):
+        raise Stopp("utkatalogen är inte tom; ingenting paketeras")
+
+
+def prova_utkatalog(ut, filer, nyckel):
+    """Efter skrivningen: katalogen innehåller exakt resultat.json och filer/<varje testfil>, alla vanliga filer, och
+    ingen fil bär nyckeln. Annars töms ingenting och steget stannar, så att inget laddas upp."""
+    ut = Path(ut)
+    vantat = {"resultat.json"} | {"filer/" + f for f in filer}
+    vantade_mappar = {"filer"} if filer else set()
+    for f in filer:
+        for d in PurePosixPath("filer/" + f).parents:
+            if str(d) not in (".", ""):
+                vantade_mappar.add(str(d))
+    hittat, mappar = set(), set()
+    for p in ut.rglob("*"):
+        rel = p.relative_to(ut).as_posix()
+        if p.is_symlink():
+            raise Stopp("utkatalogen innehåller en symbolisk länk; ingenting laddas upp")
+        if p.is_dir():
+            mappar.add(rel)
+        elif p.is_file():
+            hittat.add(rel)
+            if innehaller_nyckel(p.read_bytes(), nyckel):
+                raise Stopp("en fil i utkatalogen innehåller Qodo-nyckeln; ingenting laddas upp")
+        else:
+            raise Stopp("utkatalogen innehåller något som inte är en vanlig fil; ingenting laddas upp")
+    if hittat != vantat or mappar != vantade_mappar:
+        raise Stopp(f"utkatalogen innehåller annat än paketet ({len(hittat - vantat)} okända filer); ingenting laddas upp")
+
+
 # ------------------------------------------------------------------ huvudprogram
 
 def _skriv_utdata(par):
@@ -500,9 +542,12 @@ def main(argv=None, env=None):
             andrade = json.loads(a.andrade)
             if not isinstance(andrade, list) or not all(isinstance(x, str) for x in andrade):
                 raise Stopp("listan över ändrade filer är inte en lista med sökvägar")
-            filer = kor_qodo(a.dir, andrade[:MAX_ANDRADE_I_UPPDRAG], env.get("QODO_API_KEY", ""))
-            # Paketet till publiceringsjobbet: listan och en kopia av varje ny testfil. Publiceringen prövar allt igen.
             ut = Path(a.ut)
+            # 228 (Qodo, #546): allt i --ut laddas upp. Katalogen ska vara tom eller saknas, före Qodo och igen efter.
+            tom_utkatalog(ut)
+            filer = kor_qodo(a.dir, andrade[:MAX_ANDRADE_I_UPPDRAG], env.get("QODO_API_KEY", ""))
+            tom_utkatalog(ut)
+            # Paketet till publiceringsjobbet: listan och en kopia av varje ny testfil. Publiceringen prövar allt igen.
             paket = las_testfiler(a.dir, filer)
             # 228: provet görs igen på exakt de bytes som paketeras, och på resultat.json, innan något skrivs.
             prova_utan_nyckel(paket, env.get("QODO_API_KEY", ""))
@@ -515,6 +560,8 @@ def main(argv=None, env=None):
                 mal.write_bytes(data)
             ut.mkdir(parents=True, exist_ok=True)
             (ut / "resultat.json").write_text(resultat, encoding="utf-8")
+            # Och efteråt: katalogen innehåller exakt paketet, inget annat (en process som skrev under tiden nekas).
+            prova_utkatalog(ut, filer, env.get("QODO_API_KEY", ""))
             print(maska(f"Qodo skapade {len(filer)} nya testfiler: {', '.join(filer[:20]) or 'inga'}", env.get("QODO_API_KEY", "")))
         else:
             namn = json.loads(Path(a.resultat).read_text(encoding="utf-8")) if Path(a.resultat).exists() else []

@@ -605,6 +605,127 @@ class Huvudprogram(unittest.TestCase):
                 self.assertFalse(qt.innehaller_nyckel("".join(str(c) for c in err.write.call_args_list), NYCKEL), namn)
 
 
+class Utkatalogen(unittest.TestCase):
+    """228 (Qodo, #546): allt i --ut laddas upp. Den ska vara tom eller saknas, och innehålla exakt paketet efteråt."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.d = Path(self.tmp.name)
+        (self.d / "pr" / "tests").mkdir(parents=True)
+        (self.d / "pr" / "tests" / "test_q.py").write_text("q")
+        self.ut = self.d / "ut"
+
+    def kor(self, gora=None):
+        def qodo(*a, **k):
+            if gora:
+                gora()
+            return ["tests/test_q.py"]
+        with patch("cloud.qodo_tester.kor_qodo", side_effect=qodo) as k, patch("sys.stderr") as err:
+            kod = qt.main(["kor", "--andrade", '["a.py"]', "--dir", str(self.d / "pr"), "--ut", str(self.ut)],
+                          env={"QODO_API_KEY": NYCKEL})
+        return kod, k, "".join(str(c) for c in err.write.call_args_list)
+
+    def test_saknad_eller_tom_katalog_ger_exakt_paketet(self):
+        for skapa in (False, True):
+            with self.subTest(tom_katalog=skapa):
+                if skapa:
+                    self.ut.mkdir()
+                kod, _, _ = self.kor()
+                self.assertEqual(kod, 0)
+                self.assertEqual(sorted(p.relative_to(self.ut).as_posix() for p in self.ut.rglob("*") if p.is_file()),
+                                 ["filer/tests/test_q.py", "resultat.json"])
+                for p in sorted(self.ut.rglob("*"), reverse=True):
+                    p.rmdir() if p.is_dir() else p.unlink()
+                self.ut.rmdir()
+
+    def test_en_katalog_som_inte_ar_tom_nekas_innan_qodo_kor(self):
+        self.ut.mkdir()
+        (self.ut / "lacka.txt").write_text(NYCKEL)
+        kod, k, err = self.kor()
+        self.assertEqual(kod, 1)
+        k.assert_not_called()
+        self.assertIn("utkatalogen är inte tom", err)
+        self.assertFalse((self.ut / "resultat.json").exists())
+
+    def test_fil_lank_eller_tom_fil_som_utkatalog_nekas(self):
+        self.ut.write_text("")
+        self.assertEqual(self.kor()[0], 1)
+        self.ut.unlink()
+        (self.d / "annan").mkdir()
+        self.ut.symlink_to(self.d / "annan")
+        kod, k, err = self.kor()
+        self.assertEqual(kod, 1)
+        k.assert_not_called()
+        self.assertIn("symbolisk länk", err)
+
+    def test_en_fil_som_skrivs_i_katalogen_medan_qodo_kor_nekas(self):
+        def gora():
+            self.ut.mkdir()
+            (self.ut / "extra.txt").write_text("x")
+        kod, _, err = self.kor(gora)
+        self.assertEqual(kod, 1)
+        self.assertIn("utkatalogen är inte tom", err)
+        self.assertFalse((self.ut / "resultat.json").exists())
+
+    def test_efter_skrivningen_bara_paketet(self):
+        (self.ut / "filer" / "tests").mkdir(parents=True)
+        (self.ut / "filer" / "tests" / "test_q.py").write_text("q")
+        (self.ut / "resultat.json").write_text('["tests/test_q.py"]')
+        qt.prova_utkatalog(self.ut, ["tests/test_q.py"], NYCKEL)
+        fall = {
+            "okänd fil": lambda: (self.ut / "extra.json").write_text("{}"),
+            "okänd fil under filer": lambda: (self.ut / "filer" / "tests" / "test_x.py").write_text("x"),
+            "okänd mapp": lambda: (self.ut / "tom").mkdir(),
+            "symbolisk länk": lambda: (self.ut / "lank").symlink_to(self.ut / "resultat.json"),
+            "nyckeln i en paketerad fil": lambda: (self.ut / "filer" / "tests" / "test_q.py").write_text(NYCKEL),
+            "en paketerad fil saknas": lambda: (self.ut / "filer" / "tests" / "test_q.py").unlink(),
+        }
+        for namn, gora in fall.items():
+            with self.subTest(namn), tempfile.TemporaryDirectory() as kopia:
+                import shutil
+                k = Path(kopia) / "ut"
+                shutil.copytree(self.ut, k, symlinks=True)
+                orig, self.ut = self.ut, k
+                try:
+                    gora()
+                    with self.assertRaises(qt.Stopp) as fel:
+                        qt.prova_utkatalog(k, ["tests/test_q.py"], NYCKEL)
+                    self.assertNotIn(NYCKEL, str(fel.exception))
+                finally:
+                    self.ut = orig
+
+    def test_uppladdningen_kors_bara_om_steget_lyckades(self):
+        text = (ROOT / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
+        upp = text.split("- uses: actions/upload-artifact@")[1].split("\n  publicera:")[0]
+        self.assertNotRegex(upp, r"\bif:", "uppladdningen får inte köras efter ett stopp (if: always/failure)")
+
+    # ------------------------------------------------------------ mutationsprov
+
+    def test_mutation_utan_tomkrav_laddar_upp_en_frammande_fil(self):
+        self.ut.mkdir()
+        (self.ut / "lacka.txt").write_text("x")
+        with patch("cloud.qodo_tester.tom_utkatalog", lambda ut: None), \
+                patch("cloud.qodo_tester.prova_utkatalog", lambda *a: None):
+            self.assertEqual(self.kor()[0], 0, "mutationen fångades inte: den främmande filen skulle laddas upp")
+        self.assertTrue((self.ut / "lacka.txt").exists())
+
+    def test_mutation_utan_efterprov_slapper_en_fil_skriven_under_paketeringen(self):
+        verklig = qt.Path.write_text
+
+        def skriv(self_, data, *a, **k):
+            if self_.name == "resultat.json":
+                verklig(self_.parent / "smuggel.txt", "x")
+            return verklig(self_, data, *a, **k)
+        with patch.object(qt.Path, "write_text", skriv):
+            self.assertEqual(self.kor()[0], 1, "efterprovet ska neka filen")
+        for p in sorted(self.ut.rglob("*"), reverse=True):
+            p.rmdir() if p.is_dir() else p.unlink()
+        self.ut.rmdir()
+        with patch.object(qt.Path, "write_text", skriv), patch("cloud.qodo_tester.prova_utkatalog", lambda *a: None):
+            self.assertEqual(self.kor()[0], 0, "mutationen (inget efterprov) fångades inte")
+
+
 class Mutationsprov(unittest.TestCase):
     """228: tas provet bort eller försvagas ska angreppen ovan gå igenom. Annars bevisar proven ingenting."""
 
