@@ -73,6 +73,7 @@ function kartaKortLage(d,D){
     ut.lage={niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'};
     ut.atgarder=kartaUnika(ut.fel.flatMap(f=>f.atgarder).concat(ut.atgarder));}
    else if(gula.length)ut.lage={niva:'varning',text:'Gult i audit: '+gula.map(a=>namn(a)+a.bevis).join('; ')+'.'};
+   else if(rader.some(a=>a.lage==='info'))ut.lage={niva:'info',text:'Pågår: '+rader.filter(a=>a.lage==='info').map(a=>namn(a)+a.bevis).join('; ')+'.'};
    else ut.lage={niva:'ok',text:rader.length===1?'Grönt i audit: '+rader[0].bevis+'.':'Alla '+rader.length+' kontroller i audit är gröna.'};
   }
  }else if(k==='grind'){
@@ -145,7 +146,7 @@ function hantTabell(rader){
 // läsbart ur modellsträngen i ordern. Inga modeller står i koden. En order utan vald modell visar inget.
 async function lasKartaBygg(){
  const [planer,ordrar]=await Promise.all([
-  lasTabell(sb.from('zeus_byggplaner').select('id,project_id,version,status').limit(500),'Byggplanerna'),
+  lasTabell(sb.from('zeus_byggplaner').select('id,project_id,version,status').order('created_at',{ascending:false}).limit(500),'Byggplanerna'),
   lasTabell(sb.from('zeus_byggorder').select('id,plan_id,project_id,del_nr,status,kostnad_sek,utfall,bygg_leverantor,bygg_modell,granskare_leverantor,granskare_modell,created_at,uppdaterad_at').order('uppdaterad_at',{ascending:false}).limit(500),'Byggordrarna')]);
  return {planStatus:Object.fromEntries(planer.map(p=>[p.id,p.status])),ordrar};
 }
@@ -188,6 +189,8 @@ function kartaSenasteOrder(pid,B){
 const KARTA_ORDER_ORD={planerad:'planerad',byggs:'byggs',granskas:'granskas',godkand:'godkänd',underkand:'underkänd',stoppad:'stoppad'};
 // Auditens Senaste bygge och granskning tar senaste avslutade ordern oavsett plan, så en stoppad order ur en
 // ersatt plan kan stå kvar som röd. Med byggordrarna läsbara byts raden mot senaste ordern i den godkända planen.
+// Godkänd är grönt, underkänd och stoppad rött, en order som inte är klar (planerad, byggs, granskas) är info.
+// Vyn zeus_audit (Roadmap och audit) har kvar den gamla regeln tills en migration rättar den.
 function kartaRattaSenasteBygge(audit,B){
  if(!audit.data||!B?.data)return audit;
  return {data:audit.data.map(a=>{
@@ -195,6 +198,6 @@ function kartaRattaSenasteBygge(audit,B){
   const o=kartaSenasteOrder(a.project_id,B);if(!o)return a;
   const klar=['godkand','underkand','stoppad'].includes(o.status),mt=kartaModellText(o);
   const bevis='Del '+o.del_nr+' '+(KARTA_ORDER_ORD[o.status]||o.status)+(klar&&o.utfall?': '+String(o.utfall).slice(0,200):'')+(mt?' · '+mt:'');
-  return {...a,lage:o.status==='underkand'||o.status==='stoppad'?'fel':'ok',bevis};
+  return {...a,lage:o.status==='godkand'?'ok':o.status==='underkand'||o.status==='stoppad'?'fel':'info',bevis};
  })};
 }

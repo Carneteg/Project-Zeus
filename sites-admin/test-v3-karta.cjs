@@ -213,7 +213,11 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
     s.ctx.oppna('roadmap:del-1:-skelett'); p = s.p();
     assert(p.includes(modeller) && p.includes('plan v5'), 'panelen visar samma rader');
     s.ctx.oppna('byggplan'); p = s.p();
-    assert(p.includes('data-karta-lage="ok"') && p.includes('Del 1 granskas · ' + modeller) && !p.includes('stoppad'), 'Senaste bygge visar den godkända planens order');
+    assert(p.includes('data-karta-lage="info"') && p.includes('Del 1 granskas · ' + modeller) && !p.includes('stoppad'), 'Senaste bygge visar den godkända planens order, som info medan den granskas');
+    // En godkänd order i den godkända planen är grön.
+    { const g = { ...d, zeus_byggorder: d.zeus_byggorder.map((o) => o.id === U(71) ? { ...o, status: 'godkand', utfall: 'Klar' } : o) };
+      const t = await lagen(g); t.ctx.oppna('byggplan');
+      assert(t.p().includes('data-karta-lage="ok"') && t.p().includes('Del 1 godkänd: Klar'), 'godkänd order är grön'); }
     s.ctx.oppna('cell:' + P); p = s.p();
     assert(!p.includes('Planen ersattes') && !p.includes('data-karta-lage="fel"'), 'cellen är inte röd av den ersatta planen');
     // Utan godkänd plan: senast ändrade ordern som inte hör till en ersatt plan. Okänd leverantör visas rått, escapat.
