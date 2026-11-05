@@ -53,7 +53,7 @@ Varje punkt får Stark, Oklar eller Svag och en mening med motivering. Den hitta
 | `zeus_fordelning_utfall` | per förslag och projekt: förbrukat, intäkt och leveranser efter månaden. Det är detta fördelaren lär sig av. |
 
 **Inställningar:**
-- `fordelning.lage` (`av`, `skugga` eller `skarp`). Standard är `skugga`, och bara Tobias ändrar den.
+- `fordelning.lage` (`av`, `skugga` eller `skarp`). Standard är `skugga`, och bara Tobias ändrar den i dag. Enligt [AUTONOMI.md](../zeus/AUTONOMI.md) blir `fordelning.lage` BK-A i fas 3, och då sätter Zeus det skarpa läget själv inom totaltaket.
 - `fordelning.skugga_till`: datum. Före det datumet blir läget aldrig `skarp`.
 
 **Tak:**

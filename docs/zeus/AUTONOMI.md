@@ -59,13 +59,22 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 - hantering av hemligheter och nycklar;
 - migrationer och inställningar som ändrar budgetspärrar, totaltaket, skyddsreglerna F36, nödstoppet, ägarspärrarna
   (057, 059), RLS och auth, eller skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
-- grindkoden: `scripts/merge_vakt.py`, `scripts/agarbeslut_verkstall.py`, `cloud/sjalvbygge.py` och `cloud_runtime.py`;
+- grindkoden: `scripts/merge_vakt.py`, `scripts/agarbeslut_verkstall.py`, `cloud/sjalvbygge.py`, `cloud/sjalvvakt.py`,
+  `cloud/github_app.py`, `cloud_runtime.py` och eskaleringskoden i `worker_v1_2.py` (`eskalera` och anropet till
+  `zeus_eskalera`);
+- larmen i 217, `zeus_ddl_vakt` (händelsetriggern) och `zeus_merge_vakt` (pg_cron-jobbet `zeus-merge-vakt`,
+  `.github/workflows/zeus-merge-vakt.yml`), och varje migration eller inställning som kan stänga av, ta bort eller
+  försvaga dem;
 - Zeus instruktioner och styrdokument: `docs/cloud/KONTEXT.md`, `AGENTS.md`, `docs/ZEUS-UPPDRAG.md`,
   `docs/zeus/UPPDRAG.md` och `docs/BESLUTSKO.md`;
 - destruktiv SQL.
 
 Namnen `bygge.zeus_samma_fel_max` och `zeus.takt_larm_sek_per_timme` är planerade inställningar (235). Tills de finns
-gäller samma sak för de spärrar som i dag ger skyddet mot loopar och taket per körning.
+gäller samma sak för de spärrar som finns i dag:
+- skyddet mot loopar: `zeus_eskalera` (061) och `attempts` i `contracts/zeus/governance.v1.json` (högst två försök,
+  två leverantörsanrop per begäran och två kvalitetsrevisioner, sedan eskalering);
+- taket per körning: `zeus_forsok_tak` (203, 205), som sätter taket för ett försök till 1,5 × prognosen, minst
+  golvet och aldrig mer än det som är kvar, och inställningen `bygge.order_max_sek` (212, 100 kr per order).
 
 ### BK-B: Första gången
 
