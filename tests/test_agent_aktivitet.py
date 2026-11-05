@@ -148,12 +148,21 @@ class Korning(unittest.TestCase):
         self.assertNotIn("gh-token", logg)
 
 
+    def test_fore_drift_av_221_ar_korningen_gron_och_tyst(self):
+        kod, http, logg = kor({
+            ("GET", lista()): (200, [pr(31, "codex/a", state="closed")]),
+            ("POST", RPC): (404, {"code": "PGRST202", "message": "Could not find the function"}),
+        })
+        self.assertEqual(kod, 0)
+        self.assertIn("221 inte i drift", logg)
+        self.assertNotIn(NYCKEL, logg)
+
 class Arbetsflode(unittest.TestCase):
     text = (REPO / ".github" / "workflows" / "zeus-agentaktivitet.yml").read_text(encoding="utf-8")
 
-    def test_bara_schema_och_manuellt_med_lasratt(self):
+    def test_bara_schema_med_lasratt(self):
         on = re.search(r"^on:\n((?:  .*\n)+)", self.text, re.M).group(1)
-        self.assertEqual(on, "  schedule:\n    - cron: '*/10 * * * *'\n  workflow_dispatch:\n")
+        self.assertEqual(on, "  schedule:\n    - cron: '*/10 * * * *'\n")
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.text, re.M).group(1)
         self.assertEqual(perms, "  contents: read\n  pull-requests: read\n")
         self.assertIn("environment: zeus-cloud", self.text)

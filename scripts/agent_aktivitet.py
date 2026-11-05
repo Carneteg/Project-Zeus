@@ -47,6 +47,10 @@ class GitHub:
         return _req("https://api.github.com/repos/" + REPO + path, headers=self.h)
 
 
+class InteInstallerad(Exception):
+    """RPC:n finns inte: migration 221 är mergad men ännu inte i drift. Inget fel att larma om."""
+
+
 class Zeus:
     def __init__(self, url, key):
         self.url = url.rstrip("/")
@@ -54,6 +58,8 @@ class Zeus:
 
     def rapportera(self, rader):
         code, svar = _req(self.url + "/rest/v1/rpc/zeus_agent_pr_rapportera", "POST", self.h, {"p_rader": rader})
+        if code == 404 and isinstance(svar, dict) and svar.get("code") == "PGRST202":
+            raise InteInstallerad()
         if code != 200 or not isinstance(svar, dict):
             msg = svar.get("message") if isinstance(svar, dict) else None
             raise RuntimeError("PR:erna kunde inte rapporteras (HTTP %s): %s" % (code, msg))
@@ -140,6 +146,9 @@ def main():
     zeus = Zeus(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
     try:
         print(kor(gh, zeus))
+    except InteInstallerad:
+        print("agentaktiviteten: zeus_agent_pr_rapportera finns inte ännu (221 inte i drift); inget rapporterat")
+        return 0
     except Exception as e:
         print("agentaktiviteten: %s" % e, file=sys.stderr)
         return 1

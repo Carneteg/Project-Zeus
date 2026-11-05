@@ -4,12 +4,11 @@ name: Zeus agentaktivitet
 # minut till databasen (zeus_agent_pr_rapportera) så att Kommandobryggan visar verklig aktivitet. Agenten
 # härleds i databasen ur grenens prefix. Workflowet läser bara i GitHub.
 #
-# Inga pull_request-triggers: schemalagda körningar och workflow_dispatch kör koden från main, så en gren kan
-# inte ändra koden som ser service-nyckeln. Inte en obligatorisk kontroll.
+# Inga pull_request-triggers och ingen workflow_dispatch: schemalagda körningar kör alltid koden från main, så en gren
+# kan inte ändra koden som ser service-nyckeln. Inte en obligatorisk kontroll.
 on:
   schedule:
     - cron: '*/10 * * * *'
-  workflow_dispatch:
 
 permissions:
   contents: read
