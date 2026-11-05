@@ -177,7 +177,9 @@
     "218",
     "219",
     "220",
-    "221"
+    "221",
+    "223",
+    "224"
   ],
   "ej_i_drift": [
     "039",
@@ -186,7 +188,8 @@
     "129",
     "130",
     "131",
-    "132"
+    "132",
+    "222"
   ],
   "driftordning": {
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
@@ -255,6 +258,9 @@
     "218": "Driftsatt 2026-11-04 kl. 08:23:34 UTC från merge 9329a372f07988735fc0eb6ba931153434c4c2d6 (#471), Supabase-version 20261104082334. Markör zeus.drift_ja: '218 Tobias ja i chatten 2026-11-04; Codex operator'. Exakt körtext verifierad mot lagrad SQL; md5 464879b2dfc4e8048881e84f67ea3488. Torrkörning med rollback och driftprov 7/7; larm_217 8/8. Cron zeus-exekverare-prov jobb 28 aktivt */10. Bytesdag 2026-11-05, inga historiska dygn byter mått. Security 13/0/132/1: enbart väntat nytt authenticated-fynd för zeus_exekverare_dygn_lage(date). Performance oförändrat. Första manuella provet och cronproven 08:30/08:40 UTC lyckades utan hinder. Första avslutade dygn ännu inte verifierat. Kvitto docs/reviews/MIGRATION-218-DRIFT-2026-11-04.md.",
     "219": "Driftsatt 2026-11-05 kl. 06:05:03 UTC från merge 0d259cd (#488, självtestets testprojekt pausade), Supabase-version 20261105060503. Markör zeus.drift_ja: '219 Tobias i chatten 2026-11-05: ja merga 488 och kör 219'. Exakt körtext verifierad mot lagrad SQL; md5 ad47c942cc5e34475032893c74e984d9. Torrkörning med rollback 3/3 och driftprov zeus_selftest_paritet_219 3/3. DDL-vakt: 3 rader med markör, 0 utanför flödet. Security oförändrat 13/0/132/1, performance oförändrat 117/14/1. Kvitto docs/reviews/MIGRATION-219-DRIFT-2026-11-05.md.",
     "220": "Driftsatt 2026-11-05 kl. 06:28:17 UTC från merge 2f4d81a (#517), Supabase-version 20261105062817. Markör zeus.drift_ja: '220 Tobias i chatten 2026-11-05: ja merga 517 och kör 220'. Exakt körtext verifierad mot lagrad SQL; md5 6ab8cebc5adbf5202b2059c75b8fa350. Torrkörning med rollback: aterstallning 4/4, leveranssteg 8/8, driftstatus 4/4. Samma i drift efter installation. DDL-vakt: 2 rader med markör, 0 utanför flödet. Platstaket oförändrat (platser_max 10, platser_fran_start 3). Security oförändrat 13/0/132/1. Kvitto docs/reviews/MIGRATION-220-DRIFT-2026-11-05.md.",
-    "221": "Driftsatt 2026-11-05 kl. 07:13:37 UTC från merge fcbe700 (#521), Supabase-version 20261105071337. Markör zeus.drift_ja: '221 Tobias i chatten 2026-11-05: ja merga 519 och 521 och kör 221'. Exakt körtext verifierad mot lagrad SQL; md5 6b61153551b788094c481a40526672a3. Torrkörning med rollback och driftprov zeus_selftest_agentaktivitet_221 5/5. DDL-vakt: 8 rader med markör, 0 utanför flödet. Första installationsförsöket 07:06 avbröts av Supabase-kopplingens säkerhetsfråga (drop policy if exists) utan att något ändrades; andra försöket med Tobias vid skärmen lyckades. Security oförändrat 13/0/132/1. Workflowet zeus-agentaktivitet.yml rapporterar från och med nu. Kvitto docs/reviews/MIGRATION-221-DRIFT-2026-11-05.md."
+    "221": "Driftsatt 2026-11-05 kl. 07:13:37 UTC från merge fcbe700 (#521), Supabase-version 20261105071337. Markör zeus.drift_ja: '221 Tobias i chatten 2026-11-05: ja merga 519 och 521 och kör 221'. Exakt körtext verifierad mot lagrad SQL; md5 6b61153551b788094c481a40526672a3. Torrkörning med rollback och driftprov zeus_selftest_agentaktivitet_221 5/5. DDL-vakt: 8 rader med markör, 0 utanför flödet. Första installationsförsöket 07:06 avbröts av Supabase-kopplingens säkerhetsfråga (drop policy if exists) utan att något ändrades; andra försöket med Tobias vid skärmen lyckades. Security oförändrat 13/0/132/1. Workflowet zeus-agentaktivitet.yml rapporterar från och med nu. Kvitto docs/reviews/MIGRATION-221-DRIFT-2026-11-05.md.",
+    "222": "Kör efter 221. Budgethöjning för en planerad byggorder efter ägarens ja på en modellbudget-fråga (201): zeus_byggorder_budget_hoj(order, belopp, beslut), bara service_role, högst bygge.order_max_sek och inom cellens återstående byggbudget; verkställer ja:et i samma transaktion. Självtest zeus_selftest_budget_hoj_222 7/7. Ej i drift; kräver eget ja.",
+    "223": "Driftsatt 2026-11-05 kl. 11:15:52 UTC från main eacc51e (#529 + #534), Supabase-version 20261105111552. Markör zeus.drift_ja: '223 Tobias ja i beslutskön 2026-11-05 (fråga 4a5c235b)'. Exakt körtext verifierad mot lagrad SQL; md5 735262b4c6683dbc9af1c3b38f014509. Torrkörning med rollback och driftprov zeus_selftest_las_stor_223 6/6. DDL-vakt: 16 rader med markör, 0 utanför flödet. Security oförändrat 13/0/132/1. Växeln måste driftsättas om innan regeln gäller i anropen. Kvitto docs/reviews/MIGRATION-223-DRIFT-2026-11-05.md.",
+    "224": "Kör efter 223 (oberoende av 222 och 223). Tiden ingår i planens ja: en order i en godkänd plan får sin väntade tid (minst 10 min, högst gränsen) godkänd utan egen fråga upp till bygge.tid_auto_max_min (30 min) när kostnaden ryms i orderns budget, annars frågar Zeus som i 207 (händelsen byggorder_tid_auto); en tid som ägaren godkänt höjs aldrig automatiskt. En planerad order vars byggare stoppade (zeus_byggorder_vilar) håller inte sina sökvägar i zeus_byggorder_nasta; zeus_moln_nasta_bygge startar ingen order mot en order som byggs, granskas eller körs när sökvägarna krockar eller någon av dem är stor (över bygge.order_max_sek), inget omförsök när cellens budget är överbokad, och ingen order över 212:s gränser för samtidiga byggkörningar (per projekt och globalt). En väntande fråga om tiden blir inaktuell när tiden godkänns automatiskt. bygge.genererade_sokvagar (sites-admin/v3/index.html) krockar aldrig i zeus_byggsokvagar_krock. 207:s självtest kopierat med gränsen avslagen i provet. Självtest zeus_selftest_flode_224 23/23. Ej i drift; kräver eget ja."
   }
 }

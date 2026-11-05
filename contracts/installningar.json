@@ -530,6 +530,22 @@
       "anmarkning": "Så länge hoppas en leverantör över när dess nyckel saknade krediter eller avvisades (standard 60 min). Därefter prövas den igen; Kontrollera igen släpper den direkt."
     },
     {
+      "id": "vaxel.stor_kontext_tokens",
+      "omrade": "kaskadens trösklar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "vaxel.stor_kontext_tokens"
+      },
+      "kommandobryggan": {
+        "vy": "Växeln",
+        "falt": "vaxel.stor_kontext_tokens"
+      },
+      "angra": true,
+      "status": "migration 223",
+      "sites": "att_bygga",
+      "anmarkning": "Tröskeln för stor kontext (Tobias 2026-11-05: 100 000 tokens). Ett sammanfatta-anrop med minst så många uppskattade tokens inmatning går till klassen las-stor: bara Vertex AI i EU, ingen reserv."
+    },
+    {
       "id": "budget.manadstak_totalt_sek",
       "omrade": "Board OS och intäktstrappan",
       "kalla": {
@@ -2079,6 +2095,38 @@
       "status": "migration 212",
       "sites": "att_bygga",
       "anmarkning": "Högst fyra samtidiga byggkörningar i portföljen; kontrollplanet förblir ensamt."
+    },
+    {
+      "id": "bygge.tid_auto_max_min",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.tid_auto_max_min"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.tid_auto_max_min"
+      },
+      "angra": true,
+      "status": "migration 224",
+      "sites": "att_bygga",
+      "anmarkning": "30 min: en order i en godkänd plan får sin väntade tid godkänd utan egen fråga om kostnaden ryms i orderns budget; längre tid frågar ägaren (207). 0 = fråga alltid."
+    },
+    {
+      "id": "bygge.genererade_sokvagar",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.genererade_sokvagar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.genererade_sokvagar"
+      },
+      "angra": true,
+      "status": "migration 224",
+      "sites": "att_bygga",
+      "anmarkning": "Kommaseparerade genererade filer (standard sites-admin/v3/index.html) som aldrig ger en sökvägskrock mellan byggordrar; en konflikt löses genom ombyggnad (node sites-admin/build.mjs)."
     }
   ],
   "ej_styrande_kolumner": {
