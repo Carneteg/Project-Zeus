@@ -108,11 +108,18 @@ BK-C (stopp):
    med tre undantag:
    - en funktionskropp får sätta en egen inställning som ingen tidigare migration använder, med
      `set_config(…, true)`;
-   - en befintlig inställning, till exempel `zeus.uppdrag_fn` eller `zeus.ide_fn`, får sättas i en intern
+   - en befintlig inställning, till exempel `zeus.granskning_fn` eller `zeus.utfall_fn`, får sättas i en intern
      funktion när allt detta gäller (granskningen av d847635):
      - samma fil stänger funktionen uttryckligen med `revoke all … from public, anon, authenticated` (samma
        signatur, efter create). EXECUTE ges annars till PUBLIC som standard, och till anon och authenticated i
        Supabase. Ingen grant till anon, authenticated eller public, i historiken eller i filen;
+     - flaggan läses inte av en vakt som skyddar något i C-listan eller B (koordinatorn 2026-11-05). Listan
+       räknas fram ur migrationerna: flaggor som läses av en funktion i `SKYDDADE` (057, 059, 061 …), av en
+       funktion vars namn rör budget, tak, nödstopp, nycklar, utskick, publicering, deploy, Stripe, ägarbeslut,
+       mandat eller drift, eller av en triggerfunktion på en tabell med tak, `zeus_agarbeslut`, `board_projects`,
+       `zeus_installningar` eller en tabell för sådant. Till exempel är `zeus.projekt_fn`, `zeus.bygg_fn`,
+       `zeus.byggorder_fn`, `zeus.utskick_fn`, `zeus.salj_fn` och `zeus.secret_fn` BK-C, medan
+       `zeus.granskning_fn`, `zeus.utfall_fn` och `zeus.steg_fn` får sättas;
      - funktionen är inte en triggerfunktion, och ingen trigger i filen kör den;
      - kroppen sätter inställningen exakt två gånger: först till en literal som inte är tom och sist till `''`,
        båda som egna `perform`-satser i kroppens yttersta block (inte i if, loop, case eller ett inre block);

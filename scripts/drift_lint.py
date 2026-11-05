@@ -51,7 +51,9 @@ RAD = (
      "zeus.drift_ja och zeus.angra får aldrig sättas av en migration. Den delen kräver en människa (BK-C)."),
     (r"security_invoker", "Skapa vyn med `with (security_invoker = true)`."),
     (r"set_config", "Använd en ny egen inställning med `set_config(..., true)`, eller sätt och återställ en "
-                    "befintlig (till exempel zeus.byggorder_fn) i en intern funktion utan grant till authenticated."),
+                    "befintlig (till exempel zeus.granskning_fn) i en intern funktion som stängs med revoke från "
+                    "public, anon och authenticated. Flaggor för vakter som skyddar C- eller B-saker (budget, "
+                    "projektstart, utskick, nycklar ...) kräver alltid en människa."),
     (r"policy", "En policy ska vara `to authenticated` med `public.is_admin()` som eget konjunkt, utan or och utan true."),
     (r"överlagring", "Ge funktionen ett eget namn i stället för en ny signatur på ett befintligt namn."),
     (r"execute", "Använd `execute` bara med en enda strängliteral, eller skriv satsen direkt."),

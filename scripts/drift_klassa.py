@@ -87,6 +87,7 @@ def satt_rot(rot):
     _HISTORIK.clear()
     _TEXTER.clear()
     _HARDA.clear()
+    _SKYDDS_FLAGGOR.clear()
 
 
 class Oklar(Exception):
@@ -629,6 +630,45 @@ def _tak_tabeller(nummer):
                 TAK_NAMN.search(d["fn"]) or d["fn"] in _tak_funktioner(nummer)))):
             ut.add(d["tabell"])
     return ut
+
+
+# Koordinatorn 2026-11-05 (beslut om 516, mellanväg): en flagga (zeus.*_fn) som läses av en vakt som skyddar något
+# i C-listan eller B får aldrig sättas av en migration. Tabellerna och namnen som räknas som sådant skydd (budget och
+# tak, 059 projektstart, ägarbeslut och mandat, nycklar, utskick, publicering och deploy, Stripe, nödstoppet, drift):
+SKYDD_TABELLER = frozenset({"zeus_agarbeslut", "board_projects", "zeus_installningar"})
+SKYDD_TABELL_NAMN = re.compile(r"utskick|sparrlista|publicer|stripe|betal|secret|token|vault|budget|tak($|_)|"
+                               r"forsaljning|annons|erbjudand|bygggodkann|agarbeslut|nodstopp|reservation|mandat|"
+                               r"overstyrning|beslut|paus|deploy|preview|drift|migration")
+SKYDD_VAKT_NAMN = re.compile(r"budget|(^|_)tak($|_)|cap|nodstopp|secret|vault|utskick|publicer|stripe|forsaljning|"
+                             r"agarbeslut|projekt_start|reservation|kostnad|mandat|overstyrning|beslut|paus|sjalv|"
+                             r"deploy|preview|drift|migration")
+_SKYDDS_FLAGGOR = {}
+
+
+def _skyddande_flaggor(nummer):
+    """Flaggorna som läses (current_setting) av en vakt som skyddar C- eller B-saker: en funktion i SKYDDADE (057,
+    059, 061 ...), en funktion vars namn rör budget, tak, nödstopp, nycklar, utskick, publicering, Stripe eller
+    ägarbeslut, eller en triggerfunktion på en tabell med tak, zeus_agarbeslut, board_projects, zeus_installningar
+    eller en tabell för utskick, publicering, Stripe, nycklar eller budget. Härleds ur migrationerna."""
+    if nummer not in _SKYDDS_FLAGGOR:
+        tabeller = {}
+        for nr, t, n, d in _fore(nummer):
+            if t == "trigger" and d.get("fn") and d.get("tabell"):
+                tabeller.setdefault(d["fn"], set()).add(d["tabell"])
+        skydd = SKYDD_TABELLER | _tak_tabeller(nummer)
+        ut = set()
+        for nr, t, n, d in _fore(nummer):
+            if t != "funktion":
+                continue
+            flaggor = re.findall(r"current_setting\(\s*'([a-z0-9_.]+)'", d["text"])
+            if not flaggor:
+                continue
+            tab = tabeller.get(n, set())
+            if (n in SKYDDADE or SKYDD_VAKT_NAMN.search(n) or tab & skydd
+                    or any(SKYDD_TABELL_NAMN.search(x) for x in tab)):
+                ut.update(flaggor)
+        _SKYDDS_FLAGGOR[nummer] = frozenset(ut)
+    return _SKYDDS_FLAGGOR[nummer]
 
 
 def _tak_funktioner(nummer):
@@ -1721,6 +1761,8 @@ def _intern_och_aterstalld(ctx, fn, nyckel):
     info = ctx.egna.get(fn)
     if info is None or info["trigger"] or fn in ctx.trigger_fn or fn in _TRIGGERFUNKTIONER:
         return False
+    if nyckel in _skyddande_flaggor(ctx.nummer):
+        return False   # koordinatorn 2026-11-05: vakten skyddar C- eller B-saker
     if not ({"public", "anon", "authenticated"} <= ctx.revoke_api.get(fn, set())):
         return False
     if (_tidigare_grants(fn, ctx.nummer) | ctx.grants.get(fn, set())) & {"anon", "authenticated", "public"}:

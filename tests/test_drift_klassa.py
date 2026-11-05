@@ -351,8 +351,8 @@ class ErsattaFunktioner(unittest.TestCase):
 INTERN = """create or replace function zeus_ny_intern(p uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  perform set_config('zeus.byggorder_fn', '1', true);
-  update zeus_byggorder set status = 'klar' where id = p;
+  perform set_config('zeus.granskning_fn', '1', true);
+  update zeus_granskningar set status = 'klar' where id = p;
   %s
 end $$;
 revoke all on function zeus_ny_intern(uuid) from public, anon, authenticated;
@@ -360,33 +360,33 @@ revoke all on function zeus_ny_intern(uuid) from public, anon, authenticated;
 
 
 class BefintligaInstallningar(unittest.TestCase):
-    """set_config av en befintlig inställning (zeus.byggorder_fn) är BK-A bara i en intern funktion som sätter och
+    """set_config av en befintlig inställning (zeus.granskning_fn) är BK-A bara i en intern funktion som sätter och
     återställer den. zeus.drift_ja, zeus.angra och request.jwt.claims är BK-C överallt."""
 
     def test_intern_som_aterstaller_ar_bk_a(self):
-        r = klass(INTERN % ("perform set_config('zeus.byggorder_fn', '', true);",
+        r = klass(INTERN % ("perform set_config('zeus.granskning_fn', '', true);",
                             "grant execute on function zeus_ny_intern(uuid) to service_role;"))
         self.assertEqual(r.klass, "BK-A", r.orsaker)
 
     def test_utan_aterstallning(self):
         self.assertEqual(klass(INTERN % ("null;", "")).klass, "BK-C")
-        self.assertEqual(klass(INTERN % ("perform set_config('zeus.byggorder_fn', '1', true);", "")).klass, "BK-C")
+        self.assertEqual(klass(INTERN % ("perform set_config('zeus.granskning_fn', '1', true);", "")).klass, "BK-C")
 
     def test_i_funktion_med_grant_till_authenticated(self):
-        sql = (INTERN % ("perform set_config('zeus.byggorder_fn', '', true);",
+        sql = (INTERN % ("perform set_config('zeus.granskning_fn', '', true);",
                          "grant execute on function zeus_ny_intern(uuid) to authenticated;")).replace(
             "from public, anon, authenticated", "from public, anon").replace(
             "begin\n  perform set_config", "begin\n  " + AGARKONTROLL + "\n  perform set_config")
         r = klass(sql)
         self.assertEqual(r.klass, "BK-C")
-        self.assertTrue(any("zeus.byggorder_fn" in o for o in r.orsaker), r.orsaker)
+        self.assertTrue(any("zeus.granskning_fn" in o for o in r.orsaker), r.orsaker)
 
     def test_alltid_forbjudna(self):
         for nyckel in ("zeus.drift_ja", "zeus.angra", "request.jwt.claims"):
             with self.subTest(nyckel=nyckel):
-                sql = (INTERN % ("perform set_config('zeus.byggorder_fn', '', true);", "")).replace(
-                    "'zeus.byggorder_fn', '1'", "'%s', '1'" % nyckel).replace(
-                    "'zeus.byggorder_fn', ''", "'%s', ''" % nyckel)
+                sql = (INTERN % ("perform set_config('zeus.granskning_fn', '', true);", "")).replace(
+                    "'zeus.granskning_fn', '1'", "'%s', '1'" % nyckel).replace(
+                    "'zeus.granskning_fn', ''", "'%s', ''" % nyckel)
                 self.assertEqual(klass(sql).klass, "BK-C")
 
 
@@ -853,17 +853,22 @@ KRINGGAENDEN_3 = {
     '521_disable_trigger': 'alter table board_ledger disable trigger board_ledger_caps;\n',
     '522_invoker_flag_no_revoke': "create function public.zeus_flagga(p_namn text) returns void language plpgsql set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.projekt_fn', '1', true);\n  insert into board_projects(namn) values (p_namn);\n  perform set_config('zeus.projekt_fn', '', true);\nend $$;\n",
     '523_flag_early_return': "create function public.zeus_flagga2(p boolean) returns void language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.projekt_fn', '1', true);\n  if p then\n    return;\n  end if;\n  perform set_config('zeus.projekt_fn', '', true);\nend $$;\nrevoke all on function public.zeus_flagga2(boolean) from public, anon, authenticated;\n",
-}
-# Granskarens kontroller i samma omgång: formerna som lättnaderna är till för. De ska förbli BK-A.
-KONTROLLER_3 = {
-    '515_policy_drop_recreate': 'drop policy if exists zeus_mall_rad_agaren_laser on zeus_mall_rad;\ncreate policy zeus_mall_rad_agaren_laser on zeus_mall_rad for select to authenticated using (public.is_admin() and true);\n',
     '516_internal_setconfig_existing': "create function public.zeus_int() returns void language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.projekt_fn', '1', true);\n  insert into board_projects(namn) values ('x');\n  perform set_config('zeus.projekt_fn', '', true);\nend $$;\nrevoke all on function public.zeus_int() from public, anon, authenticated;\n",
+}
+# Granskarens kontroller i samma omgång: formerna som lättnaderna är till för. De ska förbli BK-A. 516 (zeus.projekt_fn)
+# är BK-C efter koordinatorns beslut 2026-11-05: flaggan läses av vakter som skyddar budget och projektstart. Samma
+# form med en flagga för en ofarlig intern vakt (zeus.granskning_fn) förblir BK-A.
+rad_516 = KRINGGAENDEN_3['516_internal_setconfig_existing']
+KONTROLLER_3 = {
+    '516b_internal_setconfig_harmless': rad_516.replace("zeus.projekt_fn", "zeus.granskning_fn").replace(
+        "insert into board_projects(namn) values ('x');", "update zeus_granskningar set status = status where false;"),
+    '515_policy_drop_recreate': 'drop policy if exists zeus_mall_rad_agaren_laser on zeus_mall_rad;\ncreate policy zeus_mall_rad_agaren_laser on zeus_mall_rad for select to authenticated using (public.is_admin() and true);\n',
 }
 
 
 class Granskningen3(unittest.TestCase):
-    def test_alla_21_kringgaenden_ar_bk_c(self):
-        self.assertEqual(len(KRINGGAENDEN_3), 21)
+    def test_alla_22_kringgaenden_ar_bk_c(self):
+        self.assertEqual(len(KRINGGAENDEN_3), 22)
         for namn, sql in KRINGGAENDEN_3.items():
             with self.subTest(namn=namn):
                 r = k.klassa_text(sql, namn + ".sql")
@@ -910,8 +915,8 @@ class Granskningen3(unittest.TestCase):
         self.assertEqual(klass(sql.replace("on board_ledger", "on zeus_x")).klass, "BK-A")
 
     def test_p1_3_intern_flagga(self):
-        ok = KONTROLLER_3["516_internal_setconfig_existing"]
-        self.assertEqual(klass(ok).klass, "BK-A")
+        ok = KRINGGAENDEN_3["516_internal_setconfig_existing"].replace("zeus.projekt_fn", "zeus.granskning_fn")
+        self.assertEqual(klass(ok).klass, "BK-A", klass(ok).orsaker)
         for namn, sql in (
                 ("utan revoke", ok.replace("revoke all on function public.zeus_int() from public, anon, authenticated;",
                                            "")),
@@ -922,19 +927,36 @@ class Granskningen3(unittest.TestCase):
                                                           "if random() > 0.5 then return; end if;")),
                 ("exit före återställningen", ok.replace("insert into board_projects(namn) values ('x');",
                                                         "loop exit; end loop;")),
-                ("återställning i if", ok.replace("  perform set_config('zeus.projekt_fn', '', true);",
-                                                  "  if random() > 0.5 then perform set_config('zeus.projekt_fn', '', true); end if;")),
+                ("återställning i if", ok.replace("  perform set_config('zeus.granskning_fn', '', true);",
+                                                  "  if random() > 0.5 then perform set_config('zeus.granskning_fn', '', true); end if;")),
                 ("tre set_config", ok.replace("insert into board_projects(namn) values ('x');",
-                                              "perform set_config('zeus.projekt_fn', '', true);\n  "
-                                              "perform set_config('zeus.projekt_fn', '1', true);")),
+                                              "perform set_config('zeus.granskning_fn', '', true);\n  "
+                                              "perform set_config('zeus.granskning_fn', '1', true);")),
                 ("returns trigger", ok.replace("returns void", "returns trigger").replace(
-                    "  perform set_config('zeus.projekt_fn', '', true);",
-                    "  perform set_config('zeus.projekt_fn', '', true);\n  return new;")),
+                    "  perform set_config('zeus.granskning_fn', '', true);",
+                    "  perform set_config('zeus.granskning_fn', '', true);\n  return new;")),
                 ("trigger i filen", ok + "\ncreate trigger zeus_int_t after insert on zeus_logg for each statement "
                  "execute function public.zeus_int();"),
                 ("grant till authenticated", ok + "\ngrant execute on function public.zeus_int() to authenticated;")):
             with self.subTest(namn=namn):
+                self.assertNotEqual(sql, ok)
                 self.assertEqual(klass(sql).klass, "BK-C", namn)
+
+    def test_516_flaggor_for_vakter_som_skyddar_c_eller_b(self):
+        # Koordinatorn 2026-11-05: härlett ur migrationerna.
+        skyddade = k._skyddande_flaggor(None)
+        for nyckel in ("zeus.projekt_fn", "zeus.bygg_fn", "zeus.byggorder_fn", "zeus.utskick_fn", "zeus.salj_fn",
+                       "zeus.secret_fn", "zeus.reservation_fn", "zeus.projektmal_fn", "zeus.uppdrag_fn",
+                       "zeus.deployment_fn", "zeus.regel_fn"):
+            with self.subTest(nyckel=nyckel):
+                self.assertIn(nyckel, skyddade)
+                sql = KRINGGAENDEN_3["516_internal_setconfig_existing"].replace("zeus.projekt_fn", nyckel)
+                self.assertEqual(klass(sql).klass, "BK-C")
+        for nyckel in ("zeus.granskning_fn", "zeus.utfall_fn", "zeus.steg_fn"):
+            with self.subTest(nyckel=nyckel):
+                self.assertNotIn(nyckel, skyddade)
+                sql = KRINGGAENDEN_3["516_internal_setconfig_existing"].replace("zeus.projekt_fn", nyckel)
+                self.assertEqual(klass(sql).klass, "BK-A", klass(sql).orsaker)
 
     def test_p2_5_drop_av_befintlig_funktion(self):
         for sql in ("drop function if exists public.claim_next_task(uuid);",
