@@ -314,13 +314,18 @@ class CockpitLive(unittest.TestCase):
                 p.evaluate("""() => { const D = window.__ckD, U = window.__ckU, Z = U(14), r = D.zeus_projekt_status[0];
                     D.zeus_projekt_status.push({...r, project_id: Z, namn: 'Zeus', status: 'pausad', fas: 'Pausat'});
                     D.zeus_projekt_infrastruktur = [{project_id: Z, slug: 'project-zeus', repo: 'Carneteg/Project-Zeus', team_id: '', status: 'klar', retry_at: r.startad, created_at: r.startad, service: null, code: null, repo_id: null, repo_sha: null, vercel_project: null, checked_at: null, hinder: null, http_status: null}];
-                    D.puls.push({...D.puls[3], project_id: Z, projekt: 'Zeus', delar: 5, klara: 1}); }""")
+                    D.puls.push({...D.puls[3], project_id: Z, projekt: 'Zeus', delar: 5, klara: 1});
+                    // Tre projekt i IDÉ, ett med långt namn (22 tecken ritas): etiketterna får inte nå satelliten.
+                    D.zeus_projekt_status.push({...r, project_id: U(15), namn: 'Ett mycket långt idénamn med svans', fas: 'Idé'},
+                      {...r, project_id: U(16), namn: 'Andra idén', fas: 'Idé'}); }""")
                 p.clock.run_for(21000)
                 sel = '[data-ck-nodg="prj:00000000-0000-4000-8000-000000000014"]'
                 p.wait_for_selector(".ck-svg " + sel, timeout=10000)
                 self.assertEqual(p.eval_on_selector(sel + " .statusring", "e => e.getAttribute('cx')"), "130", f"{namn}: satellit vid hubben, inte i en faskolumn")
                 self.assertIn("Självbygge", p.eval_on_selector(".ck-svg " + sel, "e => e.textContent"))
-                self.assertEqual(p.evaluate(KROCK_JS), [], f"{namn}: inga etiketter över andra noder eller etiketter")
+                # Bara par med satelliten: att ett långt IDÉ-namn kan nå hubbens kropp fanns före självbygget.
+                sat = "prj:00000000-0000-4000-8000-000000000014"
+                self.assertEqual([k for k in p.evaluate(KROCK_JS) if sat in k], [], f"{namn}: inga etiketter över självbygget eller dess etiketter")
                 p.click(".ck-svg " + sel)
                 p.wait_for_selector(".cockpit-lada.oppna", timeout=5000)
                 self.assertEqual(fel, [], namn)

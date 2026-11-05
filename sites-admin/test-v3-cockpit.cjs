@@ -181,6 +181,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert(!hz.includes('PAUSAT · VÄNTAR'), 'ingen "PAUSAT · VÄNTAR" i MARKNAD');
     assert(hz.includes('>Självbygge</text>') && hz.includes('>1/5</text>') && hz.includes('1 av 5 delar klara'), 'etiketten Självbygge och delarna som ring (1/5)');
     assert(hz.includes('Pipeline med 4 projekt'), 'självbygget räknas inte som ett projekt i pipelinen');
+    assert(/PROJEKT <b>.*?\/4<\/b> aktiva/.test(hz), 'rubrikens antal räknar samma fyra vanliga projekt, utan självbygget');
     assert(hz.includes('data-ck-nod="prj:' + PZ + '"') && hz.includes('role="button"'), 'satelliten är klickbar');
     sz.ctx.ckOppnaLada('prj:' + PZ);
     assert(sz.h().includes('cockpit-lada oppna') && sz.h().includes('<h3>Zeus</h3>'), 'ett klick öppnar fortfarande cellen');
@@ -189,6 +190,27 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     const s2 = setup(g2); s2.ctx.satt('projekt'); await s2.ctx.vyCockpit();
     assert(new RegExp('data-ck-nodg="prj:' + PZ + '"[^>]*><circle class="statusring" cx="250"').test(s2.h()), 'utan känd fas: IDÉ');
     assert(sz.from.some(([t]) => t === 'zeus_projekt_infrastruktur'), 'infraraden läses');
+    // Tre projekt i IDÉ med självbygget: kolumnens översta nod hålls under satellitens etiketter (y ≈ 192).
+    const g3 = grund();
+    g3.zeus_projekt_status.push(prj(PZ, 'Zeus', 'pausad', 'Pausat'), prj(U(15), 'Ett mycket långt idénamn x', 'aktiv', 'Idé'), prj(U(16), 'Andra idén', 'aktiv', 'Idé'));
+    g3.zeus_projekt_infrastruktur = g.zeus_projekt_infrastruktur;
+    const s3 = setup(g3); s3.ctx.satt('projekt'); await s3.ctx.vyCockpit();
+    const ideY = [...s3.h().matchAll(/data-ck-nodg="prj:[^"]+"[^>]*><circle class="statusring" cx="250" cy="(\d+)"/g)].map((x) => Number(x[1]));
+    assert.equal(ideY.length, 3, 'tre projekt i IDÉ');
+    assert(Math.min(...ideY) >= 150, 'översta IDÉ-noden börjar under självbygget (y ' + Math.min(...ideY) + ')');
+    assert(Math.max(...ideY) <= 490, 'nedersta IDÉ-noden ryms');
+    // Utan självbygget får kolumnen använda hela höjden som förut.
+    const g4 = grund(); g4.zeus_projekt_status.push(prj(U(15), 'Ett', 'aktiv', 'Idé'), prj(U(16), 'Två', 'aktiv', 'Idé'));
+    const s4 = setup(g4); s4.ctx.satt('projekt'); await s4.ctx.vyCockpit();
+    assert.equal(Math.min(...[...s4.h().matchAll(/data-ck-nodg="prj:[^"]+"[^>]*><circle class="statusring" cx="250" cy="(\d+)"/g)].map((x) => Number(x[1]))), 110);
+  }
+  // Kall laddning: ett projekt som redan är pausat har ingen känd fas. Det står i IDÉ men säger att fasen är okänd.
+  {
+    const PK = U(17), g = grund(); g.zeus_projekt_status.push(prj(PK, 'Kallpausad', 'pausad', 'Pausat'));
+    const sk = setup(g); sk.ctx.satt('projekt'); await sk.ctx.vyCockpit();
+    assert(new RegExp('data-ck-nodg="prj:' + PK + '"[^>]*><circle class="statusring" cx="250"').test(sk.h()), 'kall laddning: IDÉ-kolumnen');
+    assert(sk.h().includes('■ PAUSAD · FAS OKÄND'), 'noden säger att fasen är okänd');
+    assert(!sk.h().includes('Nordlic, ■ PAUSAD · FAS OKÄND'), 'ett pausat projekt med känd fas (Idé) märks inte okänt');
   }
 
   // ---- Lådan och ägarkontrollerna ----

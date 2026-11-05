@@ -386,26 +386,34 @@ function ckProjektModell(d){
   const kand=ckFasKand(p.fas);
   if(kand>=0)ckSenasteFas.set(p.project_id,p.fas);
   // Zeus egen cell går aldrig till marknaden: den ritas som självbygge bredvid hubben, inte i en faskolumn.
-  return {p,cell,b,t,lage,puls,agent,ring,sjalv:ckArSjalv(p,d.infra),fas:ckFasIndex(p.fas,ckSenasteFas.get(p.project_id))};
+  // fasOkand: varken fasen eller en tidigare sedd fas är känd (t.ex. pausad vid första läsningen). Projektet
+  // står då i IDÉ, men noden säger att fasen är okänd i stället för att låtsas att det är en idé.
+  const senaste=ckSenasteFas.get(p.project_id);
+  return {p,cell,b,t,lage,puls,agent,ring,sjalv:ckArSjalv(p,d.infra),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
  });
- return {projekt};
+ // De vanliga projekten: pipelinen och rubrikens antal räknar samma rader, utan självbygget.
+ return {projekt,vanliga:projekt.filter(q=>!q.sjalv),sjalv:projekt.filter(q=>q.sjalv)};
 }
 function ckKartaProjekt(d,m){
  const HX=130,HY=290;
- let h='<svg class="ck-svg" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc('Pipeline med '+m.projekt.filter(q=>!q.sjalv).length+' projekt')+'">';
+ let h='<svg class="ck-svg" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc('Pipeline med '+m.vanliga.length+' projekt')+'">';
  for(const [namn,x] of CK_FASER)h+='<text class="fasetikett" x="'+(x-40)+'" y="36">'+esc(namn)+'</text><line class="faslinje" x1="'+(x+55)+'" y1="48" x2="'+(x+55)+'" y2="540"></line>';
- const perKol=[[],[],[],[]];for(const q of m.projekt)if(!q.sjalv)perKol[q.fas].push(q);
+ const perKol=[[],[],[],[]];for(const q of m.vanliga)perKol[q.fas].push(q);
  let linjer='',noder='';
  perKol.forEach((kol,i)=>{
   // Som mockup E: noderna sprids i höjdled så att linjerna från hubben inte ligger på varandra.
-  const x=CK_FASER[i][1],bas=[200,400,160,330][i],steg=kol.length>1?Math.min(150,380/(kol.length-1)):0;
-  const start=kol.length>1?Math.max(110,Math.min(bas-steg*(kol.length-1)/2,490-steg*(kol.length-1))):bas;
+  // Självbygget (130,120) har sina etiketter ned till y ≈ 192. IDÉ-kolumnens översta nod börjar då på y 150,
+  // så att dess etiketter (y+64 och uppåt) alltid ligger under satellitens, hur långt namnet än är.
+  const ovre=i===0&&m.sjalv.length?150:110;
+  const x=CK_FASER[i][1],bas=[200,400,160,330][i],steg=kol.length>1?Math.min(150,(490-ovre)/(kol.length-1)):0;
+  const start=kol.length>1?Math.max(ovre,Math.min(bas-steg*(kol.length-1)/2,490-steg*(kol.length-1))):bas;
   kol.forEach((q,j)=>{
    const y=Math.round(start+j*steg),id='prj:'+q.p.project_id,mx=(HX+x)/2;
    const farg=q.lage==='dodad'||q.lage==='pausad'?'var(--dampad)':'var(--projekt)';
    const linjeKl=q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':'';
    linjer+=ckLinjeSvg(id,'M'+HX+','+HY+' C'+mx+','+HY+' '+mx+','+y+' '+(x-52)+','+y,farg,linjeKl+(ckArbetar(id)&&!linjeKl?' aktiv':''));
-   const sub=q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(String(q.p.fas||'').toUpperCase()+' · '+(q.lage==='arbetar'?'ARBETAR':'VÄNTAR'));
+   const sub=(q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(String(q.p.fas||'').toUpperCase()+' · '+(q.lage==='arbetar'?'ARBETAR':'VÄNTAR')))
+    +(q.fasOkand&&q.lage!=='arbetar'&&q.lage!=='vantar'?' · FAS OKÄND':'');
    noder+=ckNodSvg({id,x,y,r:46,farg,klass:(q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':q.lage==='arbetar'?'arbetar':'')+(ckArbetar(id)&&q.lage!=='dodad'?' arbetar':''),
     namn:String(q.p.namn||'').slice(0,22),sub,subKlass:q.lage==='stillast'?'still':q.lage==='dodad'?'dod':'',
     ring:q.ring,mitt:q.lage==='dodad'?'✕':q.ring.mitt,
@@ -413,7 +421,7 @@ function ckKartaProjekt(d,m){
   });
  });
  // Självbygget: Zeus egen cell som satellit ovanför hubben, med delarna som ring. Klick öppnar cellen som förut.
- for(const q of m.projekt.filter(x=>x.sjalv)){
+ for(const q of m.sjalv){
   const id='prj:'+q.p.project_id,x=HX,y=120,farg=q.lage==='dodad'||q.lage==='pausad'?'var(--dampad)':'var(--du)';
   const linjeKl=q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':'';
   linjer+=ckLinjeSvg(id,'M'+(HX-54)+','+HY+' C'+(HX-110)+','+HY+' '+(HX-110)+','+y+' '+(x-34)+','+y,farg,'sjalv '+linjeKl+(ckArbetar(id)&&!linjeKl?' aktiv':''));
@@ -594,7 +602,7 @@ function ckVyHtml(d){
  }else{
   const m=ckProjektModell(d);
   const totalt=d.celler.find(c=>c.niva==='totalt');
-  huvud=ckHuvud(d,'PROJEKTKARTA · CELLNIVÅ',m.projekt.filter(q=>q.lage==='arbetar'||q.lage==='vantar').length,m.projekt.length,
+  huvud=ckHuvud(d,'PROJEKTKARTA · CELLNIVÅ',m.vanliga.filter(q=>q.lage==='arbetar'||q.lage==='vantar').length,m.vanliga.length,
    totalt?ckTal(totalt.forbrukat_manad_sek):m.projekt.reduce((s,q)=>s+q.b,0),totalt?ckTal(totalt.budget_sek):0,'PORTFÖLJ DENNA MÅNAD');
   karta=ckKartaProjekt(d,m);kort=ckKortProjekt(d,m);titel='Pipeline · projektens färd genom faserna';tagg='LIVE · zeus_projekt_puls';
  }
