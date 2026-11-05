@@ -8,7 +8,7 @@ declare
   p1 uuid := '00000000-0000-4000-8000-000000000219'; p2 uuid := '00000000-0000-4000-8000-000000000220';
   n int; e jsonb; nekad boolean;
 begin
-  insert into board_projects (id, name) values (p1, 'acl-219 a'), (p2, 'acl-219 b');
+  insert into board_projects (id, name, status) values (p1, 'acl-219 a', 'pausad'), (p2, 'acl-219 b', 'pausad');
   insert into zeus_forsok (project_id, uppgiftstyp, resultat, roll, verktyg, kostnad_sek, prognos_sek)
   values (p1, 'bygg', 'godkand', 'bygg', '{}', 12, 10), (p2, 'bygg', 'godkand', 'bygg', '{}', 5, 5);
 
@@ -56,5 +56,18 @@ begin
   if not nekad then raise exception '219 ACL: anon fick anropa exporten'; end if;
   execute 'reset role';
 end $$;
+-- Självtestet ska gå igenom också när platstaket är fullt, som i drift 2026-11-04 (torrkörningen föll på
+-- board_projects_cap): testprojekten skapas som pausade och tar ingen plats.
+do $$
+declare i int := 0; r record;
+begin
+  while (select count(*) from board_projects where status = 'aktiv') < public.board_slot_cap() and i < 20 loop
+    insert into board_projects (id, name) values (gen_random_uuid(), 'acl-219 fyller platstaket ' || i);
+    i := i + 1;
+  end loop;
+  for r in select * from zeus_selftest_paritet_219() loop
+    if not r.ok then raise exception '219: självtestet föll med fullt platstak: % (%)', r.test, r.detalj; end if;
+  end loop;
+end $$;
 rollback;
-\echo 'paritet_acl_219: ägaren, annan inloggad och anon ok'
+\echo 'paritet_acl_219: ägaren, annan inloggad och anon ok; självtestet klarar fullt platstak'
