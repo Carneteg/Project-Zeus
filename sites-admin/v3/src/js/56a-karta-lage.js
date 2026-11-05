@@ -162,7 +162,9 @@ function kartaModellNamn(m){
 function kartaLevNamn(l,modell){
  const n=String((typeof ckLevNamn==='function'?ckLevNamn(l):l)||l),m=/^(.+?)\s*\((.+)\)$/.exec(n);
  if(!modell||!m)return n;
- return modell.toLowerCase().startsWith(m[1].toLowerCase())?m[2]:m[1];
+ // "Google Gemini (Vertex AI, EU)" med modellen Gemini … blir "Vertex AI, EU", så att Vertex och AI Studio skiljs åt.
+ const ml=modell.toLowerCase();
+ return m[1].split(/\s+/).some(w=>w&&ml.startsWith(w.toLowerCase()))?m[2]:m[1];
 }
 function kartaRoll(l,m){
  const mn=m?kartaModellNamn(m):'';
@@ -184,7 +186,7 @@ function kartaOrderForDel(r,B){
 function kartaSenasteOrder(pid,B){
  const {planStatus,ordrar}=B.data,egna=ordrar.filter(o=>o.project_id===pid)
   .sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)));
- return egna.find(o=>planStatus[o.plan_id]==='godkand')||egna.find(o=>planStatus[o.plan_id]!=='ersatt')||null;
+ return egna.find(o=>planStatus[o.plan_id]==='godkand')||egna.find(o=>planStatus[o.plan_id]&&planStatus[o.plan_id]!=='ersatt')||null; // okänd planstatus räknas inte som aktuell
 }
 const KARTA_ORDER_ORD={planerad:'planerad',byggs:'byggs',granskas:'granskas',godkand:'godkänd',underkand:'underkänd',stoppad:'stoppad'};
 // Auditens Senaste bygge och granskning tar senaste avslutade ordern oavsett plan, så en stoppad order ur en

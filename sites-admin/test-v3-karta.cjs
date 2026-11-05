@@ -236,6 +236,11 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
         zeus_byggplaner: [{ id: U(61), project_id: P, version: 5, status: 'godkand' }], zeus_byggorder: [order(71, 61, 1, 'granskas')] };
       const t = await lagen(f); t.ctx.oppna('byggplan');
       assert(t.p().includes('data-karta-lage="info"') && t.p().includes('Del 1 granskas'), 'första ordern visas innan auditen har en rad'); }
+    // Leverantörens namn ur databasen behåller vilken Gemini-väg det är.
+    { vm.runInContext("ckLevRader=new Map([['gemini_vertex_eu',{namn:'Google Gemini (Vertex AI, EU)'}],['gemini_aistudio',{namn:'Google Gemini (AI Studio)'}]]);this.levN=kartaLevNamn;", s.ctx);
+      const v = s.ctx.levN('gemini_vertex_eu', 'Gemini 9 Pro'), a = s.ctx.levN('gemini_aistudio', 'Gemini 9 Pro');
+      vm.runInContext('ckLevRader=new Map();', s.ctx);
+      assert(v === 'Vertex AI, EU' && a === 'AI Studio', 'Vertex EU och AI Studio skiljs åt: ' + v + ' / ' + a); }
     // Byggordrarna som inte kan läsas: auditraden står kvar som den är och källan sägs ut.
     s = setup(d, 'zeus_byggorder'); await s.ctx.vyKarta();
     s.ctx.oppna('bryggan'); assert(s.p().includes('byggordrarna') && s.h().includes('Planen ersattes'), 'oläsbara byggordrar ändrar inget och sägs ut');
