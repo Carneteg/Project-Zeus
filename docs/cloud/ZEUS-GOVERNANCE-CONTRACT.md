@@ -30,7 +30,7 @@ Ett redan startat uppdrag får använda marginalen för att leverera ett använd
 
 ## Ändring
 
-Modeller får föreslå en ändring men aldrig aktivera den. Tobias godkänner en ny version efter separat granskning. Ny version får en ny fil, ny SHA och en ny append-only databasrad; gamla uppdrag behåller sin bindning.
+Modeller får föreslå en ändring men aldrig aktivera den. Tobias godkänner en ny version efter separat granskning. Kontraktet rör rättigheter, budget och säkerhet och ligger därför i C-listan i [AUTONOMI.md](../zeus/AUTONOMI.md) (BK-C). Ny version får en ny fil, ny SHA och en ny append-only databasrad; gamla uppdrag behåller sin bindning.
 
 ## Kända aktiveringsblockerare
 

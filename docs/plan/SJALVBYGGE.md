@@ -35,7 +35,7 @@ Se `docs/cloud/GITHUB-APP-ZEUS-BYGGARE.md`, avsnittet Självbygget: installera a
 
 Status: byggd i PR men inte driftsatt. Efter verifierad installation gäller:
 
-- global modellbudget 2 000 kr/månad, under Zeus totala tak 2 500 kr,
+- global modellbudget 2 000 kr/månad, under Zeus totala tak 2 500 kr (från 2026-11-05 gäller [AUTONOMI.md](../zeus/AUTONOMI.md): taket 2 500 kr gäller projekten, och Zeus egen cell har inget penningtak enligt migration 235),
 - första verifierade självbyggpiloten 250 kr, därefter 500 kr,
 - högst 100 kr per parallellt körd byggorder; större order körs seriellt,
 - högst två samtidiga byggen per projekt och fyra globalt,
