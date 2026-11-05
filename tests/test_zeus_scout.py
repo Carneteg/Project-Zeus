@@ -5,6 +5,7 @@ import json
 import re
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -30,7 +31,7 @@ def rapport(**over):
     falt.update(over)
     rader = ["Inledning.", "", zs.RUBRIK]
     rader += ["* **%s:** %s" % (k, v) for k, v in falt.items() if v is not None]
-    return "\n".join(rader + ["", "🤖 Generated"])
+    return "\n".join(rader + ["", "\U0001f916 Generated"])
 
 
 class FakeGitHub:
@@ -49,12 +50,26 @@ def lic_svar(spdx, agare="acme", repo="fastlib", ref=SHA):
     return {"/repos/%s/%s/license?ref=%s" % (agare, repo, ref): (200, {"license": lic, "html_url": "u"})}
 
 
-def fil_svar(ref=SHA, mapp_src=None, mapp_fast=None):
+def b64(text):
+    import base64
+    return base64.b64encode(text.encode("utf-8")).decode("ascii")
+
+
+def fil_svar(ref=SHA, mapp_src=None, mapp_fast=None, rot=None, innehall="def rensa(c):\n    return c\n",
+             full_name="acme/fastlib", jamforelse="behind", extra=None):
     q = "?ref=" + ref
+    rotlista = rot if rot is not None else [{"name": "LICENSE", "type": "file"}, {"name": "src", "type": "dir"}]
     return {
-        "/repos/acme/fastlib/contents/src/fast/cache.py" + q: (200, {"type": "file", "name": "cache.py"}),
+        "/repos/acme/fastlib": (200, {"full_name": full_name, "default_branch": "main"}),
+        "/repos/acme/fastlib/compare/main...%s" % ref: (200, {"status": jamforelse}),
+        "/repos/acme/fastlib/contents/src/fast/cache.py" + q: (200, {"type": "file", "name": "cache.py",
+                                                                      "encoding": "base64", "content": b64(innehall)}),
+        "/repos/acme/fastlib/contents" + q: (200, rotlista),
+        "/repos/acme/fastlib/contents/LICENSE" + q: (200, {"type": "file", "encoding": "base64",
+                                                           "content": b64("MIT License\n\nPermission is hereby granted")}),
         "/repos/acme/fastlib/contents/src" + q: (200, mapp_src if mapp_src is not None else [{"name": "fast"}]),
         "/repos/acme/fastlib/contents/src/fast" + q: (200, mapp_fast if mapp_fast is not None else [{"name": "cache.py"}]),
+        **(extra or {}),
     }
 
 
@@ -334,7 +349,7 @@ class Kopplingarna(unittest.TestCase):
         self.assertNotRegex(w, r"secrets\.")
         self.assertNotIn("head.sha", w)
         self.assertNotRegex(w, r"run:.*\$\{\{", "PR-data får bara gå in som miljövariabler")
-        self.assertRegex(w, r"permissions:\s*\n\s+contents: read\n\s+pull-requests: read\n")
+        self.assertRegex(w, r"\n    permissions:\n      contents: read\n      pull-requests: read\n")
 
     def test_migration_238_har_taket_och_schemat(self):
         sql = (REPO / "supabase" / "migrations" / "238_zeus_scout.sql").read_text(encoding="utf-8")
@@ -344,6 +359,340 @@ class Kopplingarna(unittest.TestCase):
         self.assertIn("where slug = 'zeus'", sql)
         self.assertIn("'06:40', null, false, true,", sql, "schemat läggs avstängt; Tobias slår på det")
         self.assertNotRegex(sql, re.compile(r"^\s*(delete|truncate|drop table|update)\b", re.I | re.M))
+
+def lic_ok(**kw):
+    return {**lic_svar("MIT"), **fil_svar(**kw)}
+
+
+def fil_beslut(gh, fil="src/fast/cache.py"):
+    return zs.licens_for_fil("acme", "fastlib", SHA, fil, gh)
+
+
+def innehall(text):
+    return (200, {"type": "file", "encoding": "base64", "content": b64(text)})
+
+
+Q = "?ref=" + SHA
+
+
+class LicensfilerOchInnehall(unittest.TestCase):
+    """P2-1: roten listas, fler licensfiler känns igen och filens innehåll avkodas."""
+
+    def test_roten_listas(self):
+        gh = FakeGitHub(lic_ok())
+        self.assertTrue(fil_beslut(gh).tillaten)
+        self.assertIn("/repos/acme/fastlib/contents" + Q, gh.anrop)
+        self.assertIn("/repos/acme/fastlib/contents/LICENSE" + Q, gh.anrop)
+
+    def test_licensfilnamnen_kanns_igen(self):
+        for n in ("LICENSE", "LICENCE.md", "COPYING", "COPYING.LESSER", "NOTICE", "NOTICE.txt", "COPYRIGHT",
+                  "foo.LICENSE", "gpl-3.0.txt", "LGPL-2.1.txt", "UNLICENSE"):
+            self.assertTrue(zs.LICENSFIL.match(n), n)
+        for n in ("cache.py", "notices.py", "README.md", "gplot.py"):
+            self.assertFalse(zs.LICENSFIL.match(n), n)
+
+    def test_roten_med_gpl_fil_nekas(self):
+        for namn, text in (("gpl-3.0.txt", "x"), ("COPYING.GPL", "x"),
+                           ("COPYING", "GNU GENERAL PUBLIC LICENSE\nVersion 3"),
+                           ("COPYING.LESSER", "GNU Lesser General\n Public License"),
+                           ("NOTICE", "This product includes code under the GNU Affero General Public License"),
+                           ("NOTICE", "SPDX-License-Identifier: GPL-2.0-only"),
+                           ("COPYRIGHT", "SPDX-License-Identifier: BSD-3-Clause")):
+            rot = [{"name": "LICENSE", "type": "file"}, {"name": namn, "type": "file"}, {"name": "src", "type": "dir"}]
+            gh = FakeGitHub(lic_ok(rot=rot, extra={"/repos/acme/fastlib/contents/%s%s" % (namn, Q): innehall(text)}))
+            b = fil_beslut(gh)
+            self.assertFalse(b.tillaten, (namn, text))
+            self.assertIn(namn, b.orsak)
+
+    def test_roten_med_tillaten_notice_godtas(self):
+        rot = [{"name": "LICENSE", "type": "file"}, {"name": "NOTICE", "type": "file"}, {"name": "src", "type": "dir"}]
+        gh = FakeGitHub(lic_ok(rot=rot, extra={"/repos/acme/fastlib/contents/NOTICE" + Q:
+                                                innehall("Copyright 2024 Acme. SPDX-License-Identifier: Apache-2.0")}))
+        self.assertTrue(fil_beslut(gh).tillaten, fil_beslut(gh).orsak)
+
+    def test_licensfil_i_roten_som_inte_kan_lasas_nekas(self):
+        rot = [{"name": "LICENSE", "type": "file"}, {"name": "NOTICE", "type": "file"}]
+        self.assertFalse(fil_beslut(FakeGitHub(lic_ok(rot=rot))).tillaten)
+        gh = FakeGitHub({**lic_ok(), "/repos/acme/fastlib/contents" + Q: (500, None)})
+        self.assertIn("roten", fil_beslut(gh).orsak)
+
+    def test_licenses_mappen_i_roten(self):
+        rot = [{"name": "LICENSE", "type": "file"}, {"name": "LICENSES", "type": "dir"}, {"name": "src", "type": "dir"}]
+        mapp = "/repos/acme/fastlib/contents/LICENSES" + Q
+        for innehallet, ok in (([{"name": "MIT.txt"}, {"name": "Apache-2.0.txt"}], True),
+                               ([{"name": "MIT.txt"}, {"name": "GPL-3.0-or-later.txt"}], False),
+                               ([{"name": "LicenseRef-proprietary.txt"}], False),
+                               ([], False)):
+            gh = FakeGitHub(lic_ok(rot=rot, extra={mapp: (200, innehallet)}))
+            self.assertEqual(fil_beslut(gh).tillaten, ok, innehallet)
+        self.assertFalse(fil_beslut(FakeGitHub(lic_ok(rot=rot))).tillaten, "mappen kunde inte läsas")
+
+    def test_undermapp_med_licenses_mapp_eller_namnad_licensfil_nekas(self):
+        for post in ({"name": "LICENSES", "type": "dir"}, {"name": "cache.LICENSE"}, {"name": "NOTICE"},
+                     {"name": "gpl-3.0.txt"}):
+            gh = FakeGitHub(lic_ok(mapp_src=[{"name": "fast"}, post]))
+            b = fil_beslut(gh)
+            self.assertFalse(b.tillaten, post)
+            self.assertIn("egen licensfil", b.orsak)
+
+    def test_filens_spdx_rad_provas(self):
+        for rad, ok in (("# SPDX-License-Identifier: MIT", True),
+                        ("// SPDX-License-Identifier: MIT OR Apache-2.0", True),
+                        ("/* SPDX-License-Identifier: (MIT AND Unlicense) */", True),
+                        ("# SPDX-License-Identifier: GPL-2.0-or-later", False),
+                        ("# spdx-license-identifier: LGPL-3.0", False),
+                        ("// SPDX-License-Identifier: MIT OR GPL-2.0", False),
+                        ("// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception", False),
+                        ("# SPDX-License-Identifier: BSD-3-Clause", False),
+                        ("# SPDX-License-Identifier:", False)):
+            gh = FakeGitHub(lic_ok(innehall="x = 1\n%s\ny = 2\n" % rad))
+            self.assertEqual(fil_beslut(gh).tillaten, ok, rad)
+
+    def test_filens_gnu_text_nekas(self):
+        for t in ("GNU General Public License", "GNU Lesser General Public License",
+                  "gnu affero general\n#   public license"):
+            gh = FakeGitHub(lic_ok(innehall="# This file is part of X under the %s v3\n" % t))
+            b = fil_beslut(gh)
+            self.assertFalse(b.tillaten, t)
+            self.assertIn("GNU", b.orsak)
+
+    def test_fil_utan_base64_nekas(self):
+        gh = FakeGitHub({**lic_ok(), "/repos/acme/fastlib/contents/src/fast/cache.py" + Q:
+                         (200, {"type": "file", "encoding": "none", "content": ""})})
+        self.assertFalse(fil_beslut(gh).tillaten)
+
+
+class StandardgrenOchVendor(unittest.TestCase):
+    """P2-2: commiten ska nås från standardgrenen; vendorad kod nekas."""
+
+    def test_commiten_maste_nas_fran_standardgrenen(self):
+        for status, ok in (("behind", True), ("identical", True), ("ahead", False), ("diverged", False), (None, False)):
+            gh = FakeGitHub(lic_ok(jamforelse=status))
+            self.assertEqual(fil_beslut(gh).tillaten, ok, status)
+        self.assertIn("/repos/acme/fastlib/compare/main...%s" % SHA, gh.anrop)
+        gh = FakeGitHub({**lic_ok(), "/repos/acme/fastlib/compare/main...%s" % SHA: (404, None)})
+        self.assertIn("standardgrenen", fil_beslut(gh).orsak)
+
+    def test_standardgrenen_kodas_i_sokvagen(self):
+        svar = lic_ok()
+        svar["/repos/acme/fastlib"] = (200, {"full_name": "acme/fastlib", "default_branch": "dev/x"})
+        svar["/repos/acme/fastlib/compare/dev%%2Fx...%s" % SHA] = (200, {"status": "identical"})
+        self.assertTrue(fil_beslut(FakeGitHub(svar)).tillaten)
+
+    def test_vendorade_sokvagar_nekas_utan_anrop(self):
+        for fil in ("vendor/x.py", "src/vendor/x.py", "third_party/lib/a.py", "external/a.c", "deps/a.js",
+                    "web/node_modules/a/index.js", "src/Vendor/x.py"):
+            gh = FakeGitHub(lic_ok())
+            b = fil_beslut(gh, fil)
+            self.assertFalse(b.tillaten, fil)
+            self.assertEqual(gh.anrop, [], fil)
+        self.assertTrue(fil_beslut(FakeGitHub(lic_ok())).tillaten)
+
+    def test_rapportens_kalla_under_vendor_nekas(self):
+        kalla = "https://github.com/acme/fastlib/blob/%s/third_party/fast/cache.py" % SHA
+        ok, fel, _ = zs.validera_rapport(rapport(**{"Varifrån (Källa)": kalla}), PROJEKT)
+        self.assertFalse(ok)
+        self.assertTrue(any("vendor" in f for f in fel), fel)
+
+
+class SkyddadeFiler(unittest.TestCase):
+    """P2-3: previous_filename prövas; Zeus egna spärrar, beroenden och CI skyddas."""
+
+    def test_skyddade_sokvagar(self):
+        for f in ("requirements.txt", "requirements-dev.txt", "requirements.in", "cloud/requirements-moln.txt",
+                  "scripts/auto_merge.py", "scripts/annat.sh", "contracts/installningar.json",
+                  "cloud/sjalvvakt.py", "cloud/github_app.py", "cloud/sjalvbygge.py", "CODEOWNERS",
+                  "docs/CODEOWNERS", ".github/CODEOWNERS", ".githooks/pre-commit", ".github/workflows/x.yml",
+                  ".env", "cloud/.env.local", "cloud/nyckel.pem", "x/node_modules/y.js", "vendor/y.py",
+                  "cloud/third_party/a.py", "../cloud/x.py", "", None, "a//b"):
+            self.assertIsNotNone(zs.egen_grind(f), f)
+        for f in ("cloud/cache.py", "supabase/functions/zeus-dialog/cache.ts", "tests/test_cache.py",
+                  "docs/scout/cache.md"):
+            self.assertIsNone(zs.egen_grind(f), f)
+
+    def test_sjalvvaktens_listor_lases_som_data(self):
+        sys.path.insert(0, str(REPO))
+        from cloud import sjalvvakt as sv
+        listor = zs.sjalvvakt_listor()
+        self.assertIsNotNone(listor)
+        for namn in ("NEKADE_MAPPAR", "NEKADE_FILER", "NEKADE_MONSTER", "NEKADE_NAMN", "NEKADE_DELAR"):
+            self.assertEqual(listor[namn], tuple(x.lower() for x in getattr(sv, namn)), namn)
+        for f in sv.NEKADE_FILER:
+            self.assertIsNotNone(zs.egen_grind(f), f)
+
+    def test_utan_sjalvvaktens_lista_nekas_allt(self):
+        self.assertIsNone(zs.sjalvvakt_listor(REPO / "finns-inte.py"))
+        with unittest.mock.patch.object(zs, "SJALVVAKT", REPO / "finns-inte.py"):
+            self.assertIsNotNone(zs.egen_grind("cloud/cache.py"))
+
+    def test_previous_filename_provas(self):
+        class GH:
+            def get(self, path):
+                return 200, [{"filename": "cloud/cache.py", "previous_filename": "scripts/zeus_scout.py"},
+                             {"filename": "tests/test_cache.py"}]
+        filer = zs._filer(GH(), "a/b", 1)
+        self.assertEqual(filer, ["cloud/cache.py", "scripts/zeus_scout.py", "tests/test_cache.py"])
+        ok, fel = zs.validera_pr(rapport(), "zeus-scout/snabb-cache", filer, None, PROJEKT)
+        self.assertFalse(ok)
+        self.assertTrue(any(f.startswith("scripts/zeus_scout.py:") for f in fel), fel)
+
+
+class Omdirigering(unittest.TestCase):
+    """P2-5: ingen tyst omdirigering; repot ska svara under exakt det namnet."""
+
+    def test_full_name_maste_stamma(self):
+        self.assertTrue(fil_beslut(FakeGitHub(lic_ok(full_name="ACME/FastLib"))).tillaten)
+        for namn in ("acme/annat", "annan/fastlib", "", None):
+            b = fil_beslut(FakeGitHub(lic_ok(full_name=namn)))
+            self.assertFalse(b.tillaten, namn)
+            self.assertIn("exakt det namnet", b.orsak)
+        gh = FakeGitHub({**lic_ok(), "/repos/acme/fastlib": (301, None)})
+        self.assertFalse(fil_beslut(gh).tillaten)
+
+    def test_lasaren_foljer_aldrig_en_omdirigering(self):
+        import http.server
+        import os
+        import threading
+        from unittest import mock
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/repos/gammal"):
+                    self.send_response(301)
+                    self.send_header("Location", "/repos/ny/x/license")
+                    self.end_headers()
+                    return
+                body = b'{"license": {"spdx_id": "MIT"}}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with mock.patch.dict(os.environ, {"no_proxy": "127.0.0.1,localhost", "NO_PROXY": "127.0.0.1,localhost"}):
+                gh = zs.GitHubLasare(api="http://127.0.0.1:%d" % srv.server_address[1], timeout=5)
+                self.assertEqual(gh.get("/repos/ny/x/license")[0], 200)
+                self.assertEqual(gh.get("/repos/gammal/x/license"), (301, None))
+                self.assertFalse(zs.licens("gammal", "x", SHA, gh).tillaten)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
+class RapportensForm(unittest.TestCase):
+    """P3-2 och P3-5: dold text, länkar, okända fältnamn, exakt en källa och stegets sammanfattning."""
+
+    def ok(self, text):
+        return zs.validera_rapport(text, PROJEKT)
+
+    def test_html_kommentar_nekas(self):
+        self.assertFalse(self.ok("<!-- dold -->\n" + rapport())[0])
+        self.assertFalse(self.ok(rapport(**{"Gjorda anpassningar": "Omskriven från grunden <!-- x --> med tester."}))[0])
+
+    def test_markdownlank_nekas(self):
+        ok, fel, _ = self.ok(rapport(**{"Varför": "[#412](https://github.com/Carneteg/Project-Zeus/issues/412)"}))
+        self.assertFalse(ok)
+        self.assertTrue(any("markdown-länk" in f for f in fel), fel)
+
+    def test_okant_eller_falskt_faltnamn_nekas(self):
+        falsk = rapport().replace("* **Licens:** MIT", "* **Licens:** MIT\n* **Lic\u0435ns:** GPL-3.0")
+        ok, fel, _ = self.ok(falsk)
+        self.assertFalse(ok)
+        self.assertTrue(any("ASCII" in f for f in fel), fel)
+        self.assertFalse(self.ok(rapport() .replace("* **Licens:** MIT", "* **Licens:** MIT\n* **Extra:** text"))[0])
+
+    def test_exakt_en_kalla(self):
+        tva = KALLA + " " + KALLA.replace("cache.py", "lru.py")
+        ok, fel, _ = self.ok(rapport(**{"Varifrån (Källa)": tva}))
+        self.assertFalse(ok)
+        self.assertTrue(any("exakt en" in f for f in fel), fel)
+
+    def test_rubriken_bara_en_gang(self):
+        self.assertFalse(self.ok(rapport() + "\n" + zs.RUBRIK + "\n")[0])
+
+    def test_rubrik_med_variationsvaljare_godtas(self):
+        text = rapport().replace(zs.RUBRIK, zs.RUBRIK.replace("\N{LEFT-POINTING MAGNIFYING GLASS}",
+                                                              "\N{LEFT-POINTING MAGNIFYING GLASS}\ufe0f"))
+        ok, fel, _ = self.ok(text)
+        self.assertTrue(ok, fel)
+
+    def test_stegets_sammanfattning(self):
+        import os
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            fil = os.path.join(d, "summary.md")
+            with mock.patch.dict(os.environ, {"PR_BODY": rapport(**{"Målprojekt": "Okänt `projekt`"}),
+                                              "PR_HEAD_REF": "zeus-scout/snabb-cache", "SUPABASE_URL": "",
+                                              "GITHUB_STEP_SUMMARY": fil}):
+                self.assertEqual(zs.main(["validera", "--pr", "1", "--repo", "a/b", "--utan-github"]), 1)
+            ut = open(fil, encoding="utf-8").read()
+        self.assertIn("avvisad", ut)
+        self.assertIn("`acme/fastlib`", ut)
+        self.assertIn("`%s`" % SHA, ut)
+        self.assertIn("`src/fast/cache.py`", ut)
+        self.assertIn("`Ok?nt projekt`", ut)
+        self.assertNotIn("``", ut)
+        self.assertIn("`MIT`", ut)
+
+
+class Normalisering(unittest.TestCase):
+    """P3-3: NFKC och formattecken före textkontrollen i scout_hinder."""
+
+    def test_dolda_och_breda_tecken_fangas(self):
+        for t in ("Zeus\u200b Scout Rapport", "Zeus Scout\u2060 Rapport", "\uff3a\uff45\uff55\uff53 Scout Rapport",
+                  "ZEUS  SCOUT\nRAPPORT", "Zeus Sc­out Rapport"):
+            self.assertIsNotNone(zs.scout_hinder("zeus/s-11111111-42", t), repr(t))
+        for g in ("\u200bzeus-scout/x", "\uff5a\uff45\uff55\uff53-scout/x", "zeus-scout\ufeff/x"):
+            self.assertIsNotNone(zs.scout_hinder(g), repr(g))
+        self.assertIsNone(zs.scout_hinder("zeus/s-11111111-42", "Zeus Scouting rapporterar"))
+
+
+class Workflowet(unittest.TestCase):
+    """P2-4 och P3-1."""
+
+    def setUp(self):
+        self.w = (REPO / ".github" / "workflows" / "zeus-scout.yml").read_text(encoding="utf-8")
+
+    def test_checkout_pinnad(self):
+        self.assertIn("actions/checkout@11d5960a326750d5838078e36cf38b85af677262", self.w)
+        self.assertNotRegex(self.w, r"uses:\s*[^@\s]+@(?![0-9a-f]{40}\b)")
+
+    def test_rattigheter_per_jobb(self):
+        self.assertRegex(self.w, r"(?m)^permissions: \{\}$")
+        self.assertRegex(self.w, r"\n    permissions:\n      contents: read\n      pull-requests: read\n")
+
+    def test_bara_egna_pr_mot_main_och_en_korning_per_pr(self):
+        self.assertIn("github.event.pull_request.base.ref == 'main'", self.w)
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", self.w)
+        self.assertIn("group: zeus-scout-${{ github.event.pull_request.number }}", self.w)
+        self.assertIn("cancel-in-progress: true", self.w)
+
+
+class PushVagen(unittest.TestCase):
+    """P2-6 och P2-7: kraven på scoutens push-väg står i skillen och i 238:s mål."""
+
+    KRAV = ("utan workflows", "sjalvvakt", "strukturerade fält", "otillförlitlig")
+
+    def test_skillen_har_kraven(self):
+        s = (REPO / ".claude" / "skills" / "zeus-scout" / "SKILL.md").read_text(encoding="utf-8")
+        for k in self.KRAV + ("ägare, repo, sha, fil, behovs-id",):
+            self.assertIn(k, s)
+
+    def test_238_malet_har_kraven(self):
+        sql = (REPO / "supabase" / "migrations" / "238_zeus_scout.sql").read_text(encoding="utf-8")
+        mal = sql[sql.index("insert into agent_schedules"):sql.index("'06:40'")]
+        for k in self.KRAV:
+            self.assertIn(k, mal)
+        self.assertIn("schemats mål har kraven på push-vägen", sql)
+        self.assertIn("ägare, repo, sha, fil, behovs-id", mal)
 
 
 if __name__ == "__main__":

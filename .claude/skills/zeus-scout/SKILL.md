@@ -74,8 +74,10 @@ säger att licensen är en annan.
 - Skapa grenen `zeus-scout/<funktion>` (gemener, siffror och bindestreck), lägg till filerna och öppna en PR för
   mänsklig granskning. Börja som draft.
 - En scout-PR mergas aldrig automatiskt (`scout_hinder`), oavsett beslutsklass. En människa granskar och mergar.
-- En scout-PR ändrar aldrig `.github/`, `.claude/`, `supabase/migrations/` eller scoutens egen grind
-  (`scripts/zeus_scout.py`, `tests/test_zeus_scout.py`, `contracts/zeus/scout.v1.json`).
+- En scout-PR ändrar aldrig `.github/`, `.claude/`, `.githooks/`, `supabase/migrations/`, `scripts/`,
+  `contracts/`, `CODEOWNERS`, `requirements*`, självbyggets nekade filer (`cloud/sjalvvakt.py`,
+  `cloud/github_app.py` med flera) eller scoutens egen grind (`scripts/zeus_scout.py`,
+  `tests/test_zeus_scout.py`, `contracts/zeus/scout.v1.json`), och vendorar aldrig kod.
 - En källa per PR.
 
 ## 5. PR-texten
@@ -99,7 +101,29 @@ Krav som grinden prövar:
 - Varför har en länk till ett issue eller en backlogpost;
 - Varifrån (Källa) har full URL till filen, låst till en full commit (40 tecken), och pekar på ett enda repo;
 - Licens är ett av de fyra SPDX-id:na och samma som GitHub anger för repot på den commiten;
-- filen finns på commiten och ingen mapp på vägen dit har en egen licensfil.
+- exakt en källa; ingen markdown-länk (`](`), ingen HTML-kommentar (`<!--`) och inga andra fältnamn än de sex;
+- repot svarar under exakt det namnet (ingen omdirigering) och commiten nås från standardgrenen;
+- filen ligger inte under `vendor/`, `third_party/`, `external/`, `deps/` eller `node_modules/`;
+- filen finns på commiten, dess innehåll har ingen otillåten `SPDX-License-Identifier` och ingen GNU-licenstext;
+- rotens licensfiler (`LICENSE`, `COPYING*`, `NOTICE`, `COPYRIGHT`, `*.LICENSE`, `gpl-*.txt`, `LICENSES/`) har bara
+  tillåtna licenser, och ingen mapp på vägen till filen har en egen licensfil.
+
+## Push-vägen (krav innan schemat slås på)
+
+Scouten har i dag ingen egen push-väg; den byggs inte i 238. När den byggs gäller de här kraven, och tills de
+håller skrivs koden och PR:en av en session med git enligt kraven nedan:
+
+- **Eget token utan workflows.** Push-vägen får ett eget token, bara `contents` och `pull-requests` på målrepot,
+  aldrig rättigheten `workflows` och aldrig självbyggets eller appens nycklar.
+- **sjalvvakt-kontrollen före push.** Diffen prövas mot `cloud/sjalvvakt.py` (den nekade listan) och
+  `egen_grind` i `scripts/zeus_scout.py` före varje push, också omdöpta filers gamla namn. En nekad sökväg
+  stoppar pushen.
+- **Hämtad text når aldrig sessionen med git.** Mellan körningen som läser GitHub och sessionen som skriver och
+  pushar går bara strukturerade fält: ägare, repo, sha, fil, behovs-id, vart och ett prövat mot sitt mönster
+  (GitHub-namn, 40 tecken hex, ren sökväg, issue- eller backlog-id). Ingen README, kod, issue-, commit- eller
+  licenstext följer med; sessionen läser källan själv som data.
+- **Resultatet märks otillförlitligt.** PR:en öppnas som draft och märks som otillförlitlig extern kod; den
+  granskas av en människa och mergas aldrig automatiskt.
 
 ## Kostnadstak
 
