@@ -1,9 +1,9 @@
 {
- "beskrivning": "Paritetslista för Kommandobryggan v3. Varje funktion i dagens sida (och varje nytt krav ur specen) har en ny plats. status: ej_byggd | byggd | flyttad | struken (struken kräver motivering). Bytet av standard kräver 0 ej_byggd.",
+ "beskrivning": "Paritetslista fÃ¶r Kommandobryggan v3. Varje funktion i dagens sida (och varje nytt krav ur specen) har en ny plats. status: ej_byggd | byggd | flyttad | struken (struken krÃ¤ver motivering). Bytet av standard krÃ¤ver 0 ej_byggd.",
  "rader": [
   {
    "id": "oversikt.vad-vantar",
-   "funktion": "Vad väntar på dig (beslut att ta)",
+   "funktion": "Vad vÃ¤ntar pÃ¥ dig (beslut att ta)",
    "idag": "#overview",
    "ny": "#beslut",
    "niva": "global",
@@ -12,7 +12,7 @@
   },
   {
    "id": "oversikt.vad-hander",
-   "funktion": "Vad händer nu (pågående arbete)",
+   "funktion": "Vad hÃ¤nder nu (pÃ¥gÃ¥ende arbete)",
    "idag": "#overview",
    "ny": "#hem",
    "niva": "global",
@@ -30,7 +30,7 @@
   },
   {
    "id": "oversikt.statusrader",
-   "funktion": "Statusrader för moln, bygge och databas",
+   "funktion": "Statusrader fÃ¶r moln, bygge och databas",
    "idag": "#overview",
    "ny": "#zeus",
    "niva": "zeus",
@@ -39,7 +39,7 @@
   },
   {
    "id": "oversikt.kraver-atgard",
-   "funktion": "Kräver åtgärd",
+   "funktion": "KrÃ¤ver Ã¥tgÃ¤rd",
    "idag": "#overview",
    "ny": "#beslut",
    "niva": "global",
@@ -48,7 +48,7 @@
   },
   {
    "id": "oversikt.arbetslage",
-   "funktion": "Arbetsläge (byggläge och prioritet)",
+   "funktion": "ArbetslÃ¤ge (bygglÃ¤ge och prioritet)",
    "idag": "#overview",
    "ny": "#zeus/utveckling",
    "niva": "zeus",
@@ -57,7 +57,7 @@
   },
   {
    "id": "oversikt.bestallning-till-leverans",
-   "funktion": "Beställning till leverans (förlopp)",
+   "funktion": "BestÃ¤llning till leverans (fÃ¶rlopp)",
    "idag": "#overview",
    "ny": "#hem",
    "niva": "global",
@@ -66,7 +66,7 @@
   },
   {
    "id": "oversikt.nasta-schema",
-   "funktion": "Nästa schemalagda körning",
+   "funktion": "NÃ¤sta schemalagda kÃ¶rning",
    "idag": "#overview",
    "ny": "#zeus",
    "niva": "zeus",
@@ -84,7 +84,7 @@
   },
   {
    "id": "hem.bestall",
-   "funktion": "Beställ: Vad ska Zeus leverera? (zeus_bestallning_skapa)",
+   "funktion": "BestÃ¤ll: Vad ska Zeus leverera? (zeus_bestallning_skapa)",
    "idag": "#overview",
    "ny": "#hem",
    "niva": "global",
@@ -129,7 +129,7 @@
   },
   {
    "id": "uppdrag.bestallningar",
-   "funktion": "Beställningar och bygg-godkännande",
+   "funktion": "BestÃ¤llningar och bygg-godkÃ¤nnande",
    "idag": "#tasks",
    "ny": "#beslut",
    "niva": "global",
@@ -147,7 +147,7 @@
   },
   {
    "id": "uppdrag.nytt-forslag",
-   "funktion": "Nytt förslag till rådet",
+   "funktion": "Nytt fÃ¶rslag till rÃ¥det",
    "idag": "#tasks",
    "ny": "#zeus/utveckling",
    "niva": "zeus",
@@ -156,17 +156,17 @@
   },
   {
    "id": "uppdrag.spara-forslag",
-   "funktion": "Spara som förslag (saknar handler idag, rättas)",
+   "funktion": "Spara som fÃ¶rslag (saknar handler idag, rÃ¤ttas)",
    "idag": "#tasks",
    "ny": "#zeus/utveckling",
    "niva": "zeus",
    "skiva": 2,
    "status": "struken",
-   "motivering": "Knappen hörde till idéinkastet (irrText) och hade aldrig någon handler. Det finns inget RPC eller kontrakt för att spara ett förslag till rådet som utkast; ett förslag blir en beställning via zeus_bestallning_skapa (byggt här) och en idé läggs in via zeus_ide_skapa under Idéer."
+   "motivering": "Knappen hÃ¶rde till idÃ©inkastet (irrText) och hade aldrig nÃ¥gon handler. Det finns inget RPC eller kontrakt fÃ¶r att spara ett fÃ¶rslag till rÃ¥det som utkast; ett fÃ¶rslag blir en bestÃ¤llning via zeus_bestallning_skapa (byggt hÃ¤r) och en idÃ© lÃ¤ggs in via zeus_ide_skapa under IdÃ©er."
   },
   {
    "id": "uppdrag.zeus-uppdrag",
-   "funktion": "Zeus egna uppdrag och körningar",
+   "funktion": "Zeus egna uppdrag och kÃ¶rningar",
    "idag": "#tasks",
    "ny": "#zeus/utveckling",
    "niva": "zeus",
@@ -175,7 +175,7 @@
   },
   {
    "id": "chat.text",
-   "funktion": "Fråga Zeus med text (zeus-dialog)",
+   "funktion": "FrÃ¥ga Zeus med text (zeus-dialog)",
    "idag": "#dialog",
    "ny": "#fraga",
    "niva": "global",
@@ -184,7 +184,7 @@
   },
   {
    "id": "chat.rost",
-   "funktion": "Fråga Zeus med röst",
+   "funktion": "FrÃ¥ga Zeus med rÃ¶st",
    "idag": "#dialog",
    "ny": "#fraga",
    "niva": "global",
@@ -193,7 +193,7 @@
   },
   {
    "id": "ideer.uppladdning",
-   "funktion": "Idéuppladdning (zeus_ide_underlag_skicka, lagring zeus-ideunderlag)",
+   "funktion": "IdÃ©uppladdning (zeus_ide_underlag_skicka, lagring zeus-ideunderlag)",
    "idag": "#ideas",
    "ny": "#hem",
    "niva": "global",
@@ -202,7 +202,7 @@
   },
   {
    "id": "ideer.manuellt",
-   "funktion": "Fyll i själv: manuellt idékort (zeus_ide_skapa)",
+   "funktion": "Fyll i sjÃ¤lv: manuellt idÃ©kort (zeus_ide_skapa)",
    "idag": "#ideas",
    "ny": "#hem",
    "niva": "global",
@@ -211,7 +211,7 @@
   },
   {
    "id": "ideer.underlag",
-   "funktion": "Dina underlag: komplettera, kör igen, höj budget",
+   "funktion": "Dina underlag: komplettera, kÃ¶r igen, hÃ¶j budget",
    "idag": "#ideas",
    "ny": "#ideer",
    "niva": "projekt",
@@ -220,7 +220,7 @@
   },
   {
    "id": "ideer.lista",
-   "funktion": "Idétratt: lista och flikar",
+   "funktion": "IdÃ©tratt: lista och flikar",
    "idag": "#ideas",
    "ny": "#ideer",
    "niva": "projekt",
@@ -229,7 +229,7 @@
   },
   {
    "id": "ideer.kort",
-   "funktion": "Idékort med bedömningar",
+   "funktion": "IdÃ©kort med bedÃ¶mningar",
    "idag": "#ideas",
    "ny": "#ideer",
    "niva": "projekt",
@@ -238,7 +238,7 @@
   },
   {
    "id": "ideer.kostnadstak",
-   "funktion": "Kostnadstak per idé",
+   "funktion": "Kostnadstak per idÃ©",
    "idag": "#ideas",
    "ny": "#ideer",
    "niva": "projekt",
@@ -256,7 +256,7 @@
   },
   {
    "id": "ideer.godkann",
-   "funktion": "Godkänn version (zeus_ide_godkann_kriterier, zeus_ide_besluta)",
+   "funktion": "GodkÃ¤nn version (zeus_ide_godkann_kriterier, zeus_ide_besluta)",
    "idag": "#ideas",
    "ny": "#beslut",
    "niva": "global",
@@ -274,7 +274,7 @@
   },
   {
    "id": "ideer.avsla",
-   "funktion": "Avslå idé",
+   "funktion": "AvslÃ¥ idÃ©",
    "idag": "#ideas",
    "ny": "#beslut",
    "niva": "global",
@@ -283,7 +283,7 @@
   },
   {
    "id": "ideer.ateruppta",
-   "funktion": "Återuppta idé (zeus_ide_ateruppta)",
+   "funktion": "Ã…teruppta idÃ© (zeus_ide_ateruppta)",
    "idag": "#archive",
    "ny": "#arkiv",
    "niva": "global",
@@ -292,7 +292,7 @@
   },
   {
    "id": "ideer.radera",
-   "funktion": "Radera idé (zeus_ide_radera)",
+   "funktion": "Radera idÃ© (zeus_ide_radera)",
    "idag": "#ideas",
    "ny": "#ideer",
    "niva": "projekt",
@@ -301,7 +301,7 @@
   },
   {
    "id": "ideer.board-overstyr",
-   "funktion": "Styrelsens överstyrning (zeus_ide_board_overstyr)",
+   "funktion": "Styrelsens Ã¶verstyrning (zeus_ide_board_overstyr)",
    "idag": "#ideas",
    "ny": "#ideer",
    "niva": "projekt",
@@ -310,7 +310,7 @@
   },
   {
    "id": "ideer.leveranssteg",
-   "funktion": "Leveranssteg som väntar (besluta, kvittera, verifiera, period, koppla)",
+   "funktion": "Leveranssteg som vÃ¤ntar (besluta, kvittera, verifiera, period, koppla)",
    "idag": "#ideas",
    "ny": "#projekt/styrning",
    "niva": "projekt",
@@ -319,7 +319,7 @@
   },
   {
    "id": "arkiv.ideer",
-   "funktion": "Arkiv: avslagna idéer",
+   "funktion": "Arkiv: avslagna idÃ©er",
    "idag": "#archive",
    "ny": "#arkiv",
    "niva": "global",
@@ -337,7 +337,7 @@
   },
   {
    "id": "arkiv.bestallningar",
-   "funktion": "Arkiv: stoppade beställningar",
+   "funktion": "Arkiv: stoppade bestÃ¤llningar",
    "idag": "#archive",
    "ny": "#arkiv",
    "niva": "global",
@@ -355,7 +355,7 @@
   },
   {
    "id": "arkiv.sok",
-   "funktion": "Sök i arkivet",
+   "funktion": "SÃ¶k i arkivet",
    "idag": "#archive",
    "ny": "#arkiv",
    "niva": "global",
@@ -364,7 +364,7 @@
   },
   {
    "id": "projekt.portfoljtabell",
-   "funktion": "Portföljtabell",
+   "funktion": "PortfÃ¶ljtabell",
    "idag": "#projects",
    "ny": "#portfolj",
    "niva": "projekt",
@@ -373,7 +373,7 @@
   },
   {
    "id": "projekt.kort",
-   "funktion": "Projektkort på Hem",
+   "funktion": "Projektkort pÃ¥ Hem",
    "idag": "#projects",
    "ny": "#hem",
    "niva": "global",
@@ -391,7 +391,7 @@
   },
   {
    "id": "projekt.paus",
-   "funktion": "Pausa och återstarta projekt",
+   "funktion": "Pausa och Ã¥terstarta projekt",
    "idag": "#projects",
    "ny": "#projekt/styrning",
    "niva": "projekt",
@@ -400,7 +400,7 @@
   },
   {
    "id": "projekt.forlopp",
-   "funktion": "Förlopp, budget och scope",
+   "funktion": "FÃ¶rlopp, budget och scope",
    "idag": "#projects",
    "ny": "#projekt/styrning",
    "niva": "projekt",
@@ -409,7 +409,7 @@
   },
   {
    "id": "projekt.hoj-budget",
-   "funktion": "Höj projektbudget (zeus_projekt_hoj_budget)",
+   "funktion": "HÃ¶j projektbudget (zeus_projekt_hoj_budget)",
    "idag": "#projects",
    "ny": "#projekt/styrning",
    "niva": "projekt",
@@ -436,7 +436,7 @@
   },
   {
    "id": "projekt.installningar",
-   "funktion": "Projektinställningar (granskning.*, bygge.*, projekt.*) som läsvy",
+   "funktion": "ProjektinstÃ¤llningar (granskning.*, bygge.*, projekt.*) som lÃ¤svy",
    "idag": "#projects",
    "ny": "#projekt/styrning",
    "niva": "projekt",
@@ -463,7 +463,7 @@
   },
   {
    "id": "projekt.kor-igen",
-   "funktion": "Kör bygget igen (letar idag bara i zeus felkö, rättas)",
+   "funktion": "KÃ¶r bygget igen (letar idag bara i zeus felkÃ¶, rÃ¤ttas)",
    "idag": "#projekt/<id>",
    "ny": "#projekt/styrning",
    "niva": "projekt",
@@ -472,7 +472,7 @@
   },
   {
    "id": "projekt.omradesflikar",
-   "funktion": "Områdesflikar i projektvyn",
+   "funktion": "OmrÃ¥desflikar i projektvyn",
    "idag": "#projekt/<id>",
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
@@ -481,7 +481,7 @@
   },
   {
    "id": "projekt.mal",
-   "funktion": "Mål (zeus_projektmal_satt)",
+   "funktion": "MÃ¥l (zeus_projektmal_satt)",
    "idag": "#projekt/<id>",
    "ny": "#projekt/styrning",
    "niva": "projekt",
@@ -499,7 +499,7 @@
   },
   {
    "id": "projekt.lagg-till",
-   "funktion": "Lägg till i projektet (zeus_projekt_lagg_till)",
+   "funktion": "LÃ¤gg till i projektet (zeus_projekt_lagg_till)",
    "idag": "#projekt/<id>",
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
@@ -517,7 +517,7 @@
   },
   {
    "id": "projekt.repo",
-   "funktion": "Repo-länk och versioner",
+   "funktion": "Repo-lÃ¤nk och versioner",
    "idag": "#projekt/<id>",
    "ny": "#projekt/underhuven",
    "niva": "projekt",
@@ -526,7 +526,7 @@
   },
   {
    "id": "projekt.board",
-   "funktion": "Projektbeslut och styrelseärenden (board_requests, board_ledger, board_projects)",
+   "funktion": "Projektbeslut och styrelseÃ¤renden (board_requests, board_ledger, board_projects)",
    "idag": "#projects",
    "ny": "#beslut",
    "niva": "global",
@@ -535,7 +535,7 @@
   },
   {
    "id": "byggkarta.vy",
-   "funktion": "Byggkarta i fyra lägen",
+   "funktion": "Byggkarta i fyra lÃ¤gen",
    "idag": "#byggkarta",
    "ny": "#byggkarta",
    "niva": "projekt",
@@ -553,7 +553,7 @@
   },
   {
    "id": "kunder.avsandare",
-   "funktion": "Avsändare",
+   "funktion": "AvsÃ¤ndare",
    "idag": "#outreach",
    "ny": "#kunder",
    "niva": "projekt",
@@ -562,7 +562,7 @@
   },
   {
    "id": "kunder.granska",
-   "funktion": "Granska målgrupp och mejl",
+   "funktion": "Granska mÃ¥lgrupp och mejl",
    "idag": "#outreach",
    "ny": "#kunder",
    "niva": "projekt",
@@ -589,7 +589,7 @@
   },
   {
    "id": "pengar.kostnader",
-   "funktion": "Kostnader per månad, typ och projekt",
+   "funktion": "Kostnader per mÃ¥nad, typ och projekt",
    "idag": "#pengar",
    "ny": "#ekonomi",
    "niva": "global",
@@ -616,7 +616,7 @@
   },
   {
    "id": "pengar.fordelning",
-   "funktion": "Fördelning",
+   "funktion": "FÃ¶rdelning",
    "idag": "#pengar",
    "ny": "#ekonomi",
    "niva": "global",
@@ -625,7 +625,7 @@
   },
   {
    "id": "pengar.budgetbegaran",
-   "funktion": "Budgetbegäran (zeus_budget_besluta, zeus_budget_sank)",
+   "funktion": "BudgetbegÃ¤ran (zeus_budget_besluta, zeus_budget_sank)",
    "idag": "#pengar",
    "ny": "#ekonomi",
    "niva": "global",
@@ -634,7 +634,7 @@
   },
   {
    "id": "pengar.zeus-separat",
-   "funktion": "Zeus egen kostnad separat (tak 2 500 kr/månad)",
+   "funktion": "Zeus egen kostnad separat (tak 2 500 kr/mÃ¥nad)",
    "idag": "#pengar",
    "ny": "#ekonomi",
    "niva": "global",
@@ -643,7 +643,7 @@
   },
   {
    "id": "kor.driftstatus",
-   "funktion": "Samlad körstatus (zeus_driftstatus)",
+   "funktion": "Samlad kÃ¶rstatus (zeus_driftstatus)",
    "idag": "#operations",
    "ny": "#zeus",
    "niva": "zeus",
@@ -652,7 +652,7 @@
   },
   {
    "id": "kor.korlage",
-   "funktion": "Körläge",
+   "funktion": "KÃ¶rlÃ¤ge",
    "idag": "#operations",
    "ny": "#zeus",
    "niva": "zeus",
@@ -661,7 +661,7 @@
   },
   {
    "id": "kor.felko",
-   "funktion": "Fastnade uppdrag (felkö, båda arbetsytorna)",
+   "funktion": "Fastnade uppdrag (felkÃ¶, bÃ¥da arbetsytorna)",
    "idag": "#operations",
    "ny": "#zeus",
    "niva": "zeus",
@@ -670,7 +670,7 @@
   },
   {
    "id": "kor.koragenter",
-   "funktion": "Köragenter (agent_workers.enabled)",
+   "funktion": "KÃ¶ragenter (agent_workers.enabled)",
    "idag": "#operations",
    "ny": "#zeus",
    "niva": "zeus",
@@ -679,7 +679,7 @@
   },
   {
    "id": "kor.nodstopp",
-   "funktion": "Nödstopp per worker och globalt (inställningen nås inte idag, rättas)",
+   "funktion": "NÃ¶dstopp per worker och globalt (instÃ¤llningen nÃ¥s inte idag, rÃ¤ttas)",
    "idag": "#operations",
    "ny": "#zeus",
    "niva": "zeus",
@@ -688,7 +688,7 @@
   },
   {
    "id": "kor.stabil",
-   "funktion": "Stabil körning och självtester",
+   "funktion": "Stabil kÃ¶rning och sjÃ¤lvtester",
    "idag": "#operations",
    "ny": "#zeus",
    "niva": "zeus",
@@ -715,7 +715,7 @@
   },
   {
    "id": "kor.godkannanden",
-   "funktion": "Godkännanden för agenter (agent_approvals)",
+   "funktion": "GodkÃ¤nnanden fÃ¶r agenter (agent_approvals)",
    "idag": "#operations",
    "ny": "#beslut",
    "niva": "global",
@@ -742,7 +742,7 @@
   },
   {
    "id": "system.vaxeln",
-   "funktion": "Växeln: modellval, routning, modellås, priser, klasser, rekommendationer",
+   "funktion": "VÃ¤xeln: modellval, routning, modellÃ¥s, priser, klasser, rekommendationer",
    "idag": "#system",
    "ny": "#zeus/vaxeln",
    "niva": "zeus",
@@ -751,7 +751,7 @@
   },
   {
    "id": "system.utskick",
-   "funktion": "Utskicksinställningar",
+   "funktion": "UtskicksinstÃ¤llningar",
    "idag": "#system",
    "ny": "#zeus/installningar",
    "niva": "zeus",
@@ -760,7 +760,7 @@
   },
   {
    "id": "system.andringslogg",
-   "funktion": "Ändringslogg för inställningar",
+   "funktion": "Ã„ndringslogg fÃ¶r instÃ¤llningar",
    "idag": "#system",
    "ny": "#zeus/installningar",
    "niva": "zeus",
@@ -769,7 +769,7 @@
   },
   {
    "id": "system.installningsregister",
-   "funktion": "Hela inställningsregistret, även de cirka 25 utan skärm idag",
+   "funktion": "Hela instÃ¤llningsregistret, Ã¤ven de cirka 25 utan skÃ¤rm idag",
    "idag": "#system",
    "ny": "#zeus/installningar",
    "niva": "zeus",
@@ -778,7 +778,7 @@
   },
   {
    "id": "zeus.bygglogg",
-   "funktion": "Bygglogg: byggt, pågår, väntar, backlogg",
+   "funktion": "Bygglogg: byggt, pÃ¥gÃ¥r, vÃ¤ntar, backlogg",
    "idag": "#zeus",
    "ny": "#zeus/utveckling",
    "niva": "zeus",
@@ -796,7 +796,7 @@
   },
   {
    "id": "zeus.systemhalsa",
-   "funktion": "Systemhälsa",
+   "funktion": "SystemhÃ¤lsa",
    "idag": "#zeus",
    "ny": "#zeus/utveckling",
    "niva": "zeus",
@@ -805,7 +805,7 @@
   },
   {
    "id": "zeus.rad",
-   "funktion": "Förslag och rådet (zeus_bestallning_*, zeus_bygg_*)",
+   "funktion": "FÃ¶rslag och rÃ¥det (zeus_bestallning_*, zeus_bygg_*)",
    "idag": "#zeus",
    "ny": "#zeus/utveckling",
    "niva": "zeus",
@@ -814,7 +814,7 @@
   },
   {
    "id": "zeus.agarbeslut",
-   "funktion": "Zeus ägarbeslut i kön (zeus_agarbeslut_svara)",
+   "funktion": "Zeus Ã¤garbeslut i kÃ¶n (zeus_agarbeslut_svara)",
    "idag": "#overview",
    "ny": "#beslut",
    "niva": "global",
@@ -823,7 +823,7 @@
   },
   {
    "id": "flow.sa-funkar",
-   "funktion": "Så funkar Zeus",
+   "funktion": "SÃ¥ funkar Zeus",
    "idag": "#flow",
    "ny": "#zeus/sa-funkar",
    "niva": "zeus",
@@ -832,7 +832,7 @@
   },
   {
    "id": "spec.tradar",
-   "funktion": "Trådar och samtal per cell",
+   "funktion": "TrÃ¥dar och samtal per cell",
    "idag": "",
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
@@ -841,13 +841,13 @@
   },
   {
    "id": "spec.versioner",
-   "funktion": "Versioner per cell med återställ",
+   "funktion": "Versioner per cell med Ã¥terstÃ¤ll",
    "idag": "",
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
    "status": "byggd",
-   "motivering": "Paritet C etapp A: sektionen Versioner i cellens Under huven listar godkända delar med verifierad sha (zeus_byggorder) och återställningarna (zeus_kod_aterstallningar). Återställningen begärs i Styrning (210)."
+   "motivering": "Paritet C etapp A: sektionen Versioner i cellens Under huven listar godkÃ¤nda delar med verifierad sha (zeus_byggorder) och Ã¥terstÃ¤llningarna (zeus_kod_aterstallningar). Ã…terstÃ¤llningen begÃ¤rs i Styrning (210)."
   },
   {
    "id": "spec.export",
@@ -857,7 +857,7 @@
    "niva": "projekt",
    "skiva": 6,
    "status": "byggd",
-   "motivering": "Paritet C etapp B: knappen Exportera projektets data i Under huven sparar zeus_projekt_export (219) som JSON. Security invoker, bara ägaren, utan Stripe-kontots id och rådata om besökare. Koden finns i projektets repo. Fungerar när migration 219 är i drift."
+   "motivering": "Paritet C etapp B: knappen Exportera projektets data i Under huven sparar zeus_projekt_export (219) som JSON. Security invoker, bara Ã¤garen, utan Stripe-kontots id och rÃ¥data om besÃ¶kare. Koden finns i projektets repo. Fungerar nÃ¤r migration 219 Ã¤r i drift."
   },
   {
    "id": "spec.initiativ",
@@ -879,23 +879,23 @@
   },
   {
    "id": "spec.handelselogg",
-   "funktion": "Sammanhållen händelselogg",
+   "funktion": "SammanhÃ¥llen hÃ¤ndelselogg",
    "idag": "",
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 1,
    "status": "byggd",
-   "motivering": "Paritet C etapp A: sektionen Händelselogg i Läge och drift läser zeus_handelselogg (192) med filter på nivå och typ och Visa fler."
+   "motivering": "Paritet C etapp A: sektionen HÃ¤ndelselogg i LÃ¤ge och drift lÃ¤ser zeus_handelselogg (192) med filter pÃ¥ nivÃ¥ och typ och Visa fler."
   },
   {
    "id": "spec.notiser",
-   "funktion": "Notiser för nya beslut",
+   "funktion": "Notiser fÃ¶r nya beslut",
    "idag": "",
    "ny": "#beslut",
    "niva": "global",
    "skiva": 7,
    "status": "byggd",
-   "motivering": "Paritet C etapp A: webbläsarens notis för nya beslut medan Kommandobryggan är öppen, slås på i Beslutskön. Push utan öppen sida kräver en ny nyckel och är inte byggt."
+   "motivering": "Paritet C etapp A: webblÃ¤sarens notis fÃ¶r nya beslut medan Kommandobryggan Ã¤r Ã¶ppen, slÃ¥s pÃ¥ i BeslutskÃ¶n. Push utan Ã¶ppen sida krÃ¤ver en ny nyckel och Ã¤r inte byggt."
   },
   {
    "id": "spec.agent",
@@ -914,31 +914,31 @@
    "niva": "projekt",
    "skiva": 8,
    "status": "byggd",
-   "motivering": "Paritet C etapp B: kolumnen Mot prognos i Portföljen läser zeus_prognos_utfall (219): utfall mot prognos för försök med båda, testfall räknas inte. Fungerar när migration 219 är i drift; innan dess visas okänt."
+   "motivering": "Paritet C etapp B: kolumnen Mot prognos i PortfÃ¶ljen lÃ¤ser zeus_prognos_utfall (219): utfall mot prognos fÃ¶r fÃ¶rsÃ¶k med bÃ¥da, testfall rÃ¤knas inte. Fungerar nÃ¤r migration 219 Ã¤r i drift; innan dess visas okÃ¤nt."
   },
   {
    "id": "spec.import",
-   "funktion": "Import av befintligt projekt i karantän",
+   "funktion": "Import av befintligt projekt i karantÃ¤n",
    "idag": "",
    "ny": "#portfolj",
    "niva": "projekt",
    "skiva": 8,
    "status": "struken",
-   "motivering": "Flyttad till roadmapen (Tobias 2026-11-04: \"flytta MCP och import\"). Import av befintligt projekt i karantän är ett eget produktsteg med karantänrepo, licens- och hemlighetsskanning och godkännandeflöde, inte ett krav för att byta från gamla sidan. Steg 1 finns i projektmottagningen (#434)."
+   "motivering": "Flyttad till roadmapen (Tobias 2026-11-04: \"flytta MCP och import\"). Import av befintligt projekt i karantÃ¤n Ã¤r ett eget produktsteg med karantÃ¤nrepo, licens- och hemlighetsskanning och godkÃ¤nnandeflÃ¶de, inte ett krav fÃ¶r att byta frÃ¥n gamla sidan. Steg 1 finns i projektmottagningen (#434)."
   },
   {
    "id": "spec.stripe",
-   "funktion": "Stripe, intäkt, annonser och besök per cell",
+   "funktion": "Stripe, intÃ¤kt, annonser och besÃ¶k per cell",
    "idag": "",
    "ny": "#projekt/drift",
    "niva": "projekt",
    "skiva": 7,
    "status": "byggd",
-   "motivering": "Paritet C etapp A: Drift visar besök, köpklick och köp senaste 7 dagarna (zeus_projekt_besok_7d) och bokade annonser (zeus_projekt_annonser) bredvid den verifierade Stripe-intäkten."
+   "motivering": "Paritet C etapp A: Drift visar besÃ¶k, kÃ¶pklick och kÃ¶p senaste 7 dagarna (zeus_projekt_besok_7d) och bokade annonser (zeus_projekt_annonser) bredvid den verifierade Stripe-intÃ¤kten."
   },
   {
    "id": "spec.roadmap-zeus",
-   "funktion": "Roadmap och audit för Zeus: byggt, pågår, väntar, planerat och om det fungerar",
+   "funktion": "Roadmap och audit fÃ¶r Zeus: byggt, pÃ¥gÃ¥r, vÃ¤ntar, planerat och om det fungerar",
    "idag": "",
    "ny": "#zeus/roadmap",
    "niva": "zeus",
@@ -956,7 +956,7 @@
   },
   {
    "id": "spec.zeus-just-nu",
-   "funktion": "Zeus just nu: ritningen över Zeus, läget och klickbara kort med Administrera och Säg till Claude",
+   "funktion": "Zeus just nu: ritningen Ã¶ver Zeus, lÃ¤get och klickbara kort med Administrera och SÃ¤g till Claude",
    "idag": "",
    "ny": "#karta",
    "niva": "global",
@@ -965,57 +965,57 @@
   },
   {
    "id": "styr.tidslinje",
-   "funktion": "Tidslinje: varje autonomt steg med observation, bedömning, alternativ, beslut, åtgärd, resultat, nästa steg och mandat (zeus_projekt_tidslinje)",
+   "funktion": "Tidslinje: varje autonomt steg med observation, bedÃ¶mning, alternativ, beslut, Ã¥tgÃ¤rd, resultat, nÃ¤sta steg och mandat (zeus_projekt_tidslinje)",
    "idag": "",
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
    "status": "byggd",
-   "motivering": "Styrningsgrinden B (209): ägaren granskar varje steg i efterhand. Sektionen Tidslinje och styrning i cellens Styrning, 30 senaste överst med Visa fler."
+   "motivering": "Styrningsgrinden B (209): Ã¤garen granskar varje steg i efterhand. Sektionen Tidslinje och styrning i cellens Styrning, 30 senaste Ã¶verst med Visa fler."
   },
   {
    "id": "styr.riktning",
-   "funktion": "Korrigera riktning: ägarens instruktion ger ett nytt planförslag i beslutskön (zeus_riktning_korrigera)",
+   "funktion": "Korrigera riktning: Ã¤garens instruktion ger ett nytt planfÃ¶rslag i beslutskÃ¶n (zeus_riktning_korrigera)",
    "idag": "",
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
    "status": "byggd",
-   "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus i Tidslinje och styrning; inget byggs på den nya riktningen före ägarens ja."
+   "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus i Tidslinje och styrning; inget byggs pÃ¥ den nya riktningen fÃ¶re Ã¤garens ja."
   },
   {
    "id": "styr.overstyr",
-   "funktion": "Överstyr ett beslut: modell, godkänd tid och dela för nästa försök på en del (zeus_beslut_overstyr)",
+   "funktion": "Ã–verstyr ett beslut: modell, godkÃ¤nd tid och dela fÃ¶r nÃ¤sta fÃ¶rsÃ¶k pÃ¥ en del (zeus_beslut_overstyr)",
    "idag": "",
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
    "status": "byggd",
-   "motivering": "Styrningsgrinden C (210). På försök och byggorder i tidslinjen; ett försök överstyrs via sin byggorder."
+   "motivering": "Styrningsgrinden C (210). PÃ¥ fÃ¶rsÃ¶k och byggorder i tidslinjen; ett fÃ¶rsÃ¶k Ã¶verstyrs via sin byggorder."
   },
   {
    "id": "styr.paus-checkpoint",
-   "funktion": "Pausa efter pågående del och återuppta (zeus_projekt_pausa_checkpoint, zeus_projekt_ateruppta)",
+   "funktion": "Pausa efter pÃ¥gÃ¥ende del och Ã¥teruppta (zeus_projekt_pausa_checkpoint, zeus_projekt_ateruppta)",
    "idag": "",
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
    "status": "byggd",
-   "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus visar läget ur zeus_projekt_paus: pausar, pausad eller aktiv."
+   "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus visar lÃ¤get ur zeus_projekt_paus: pausar, pausad eller aktiv."
   },
   {
    "id": "styr.aterstall",
-   "funktion": "Återställ kod, plan eller autonomi med förhandsvisning före bekräftelse (zeus_aterstall_forhandsvisa, zeus_aterstall)",
+   "funktion": "Ã…terstÃ¤ll kod, plan eller autonomi med fÃ¶rhandsvisning fÃ¶re bekrÃ¤ftelse (zeus_aterstall_forhandsvisa, zeus_aterstall)",
    "idag": "",
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
    "status": "byggd",
-   "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus; bekräfta kräver orsak och är avstängd när förhandsvisningen inte är giltig."
+   "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus; bekrÃ¤fta krÃ¤ver orsak och Ã¤r avstÃ¤ngd nÃ¤r fÃ¶rhandsvisningen inte Ã¤r giltig."
   },
   {
    "id": "cockpit.agenter",
-   "funktion": "Cockpit: agentkarta med v�xelns leverant�rer, verklig aktivitet, status och kostnad per leverant�r (zeus_vaxel_log, zeus_modell_budget_status)",
+   "funktion": "Cockpit: agentkarta med alla leverantörer, verklig aktivitet, status (aktiv, vilar, aldrig använd, avstängd), pågående körningar och kostnad per leverantör (zeus_providers, zeus_vaxel_log, zeus_trad_korningar, zeus_modell_budget_status)",
    "idag": null,
    "ny": "#cockpit",
    "niva": "global",
@@ -1024,7 +1024,7 @@
   },
   {
    "id": "cockpit.projekt",
-   "funktion": "Cockpit: projektkarta med cellerna, fas, status, budget och int�kt (zeus_projekt_status, zeus_cell_ekonomi)",
+   "funktion": "Cockpit: projektkarta med cellerna, fas, status, budget och intäkt (zeus_projekt_status, zeus_cell_ekonomi)",
    "idag": null,
    "ny": "#cockpit",
    "niva": "global",
@@ -1033,7 +1033,7 @@
   },
   {
    "id": "cockpit.detalj",
-   "funktion": "Cockpit: detaljl�da per leverant�r eller projekt med historik, milstolpar och �garkontroller (pausa/�terstart via zeus_projekt_pausa)",
+   "funktion": "Cockpit: detaljlåda per leverantör eller projekt med historik, milstolpar och ägarkontroller (pausa/återstart via zeus_projekt_pausa)",
    "idag": null,
    "ny": "#cockpit",
    "niva": "global",

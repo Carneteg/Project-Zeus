@@ -1,0 +1,40 @@
+name: Zeus agentaktivitet
+
+# 221: byggagenternas PR:er (Codex, Claude Code, Kimi-koordinatorn, Zeus byggare) rapporteras var tionde
+# minut till databasen (zeus_agent_pr_rapportera) så att Kommandobryggan visar verklig aktivitet. Agenten
+# härleds i databasen ur grenens prefix. Workflowet läser bara i GitHub.
+#
+# Inga pull_request-triggers och ingen workflow_dispatch: schemalagda körningar kör alltid koden från main, så en gren
+# kan inte ändra koden som ser service-nyckeln. Inte en obligatorisk kontroll.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: zeus-agentaktivitet
+  cancel-in-progress: false
+
+jobs:
+  rapportera:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: zeus-cloud
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Rapportera agenternas PR:er
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/agent_aktivitet.py
