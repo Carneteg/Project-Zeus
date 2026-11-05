@@ -296,7 +296,7 @@ def mig(namn):
     return (MIG / namn).read_text(encoding="utf-8")
 
 
-BKA = "191_search_path_konstanter.sql"
+BKA = "004_approvals_index.sql"
 
 
 @unittest.skipIf(am.drift_klassa is None, "scripts/drift_klassa.py (#555) saknas")

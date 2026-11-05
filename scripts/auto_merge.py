@@ -94,6 +94,13 @@ C_FRAN_AUTONOMI = (
     "docs/zeus/UPPDRAG.md",
     "docs/BESLUTSKO.md",
     "contracts/zeus/governance.v1.json",
+    # #555: driftflödet och dess klassare.
+    ".github/workflows/zeus-drift.yml",
+    "scripts/zeus_drift.py",
+    "scripts/drift_klassa.py",
+    "supabase/advisors_baslinje.json",
+    "tests/test_drift_klassa.py",
+    "tests/test_zeus_drift.py",
 )
 
 # Strängare än dokumentet ("vid tvekan väljs den strängare klassen"), med skälet.
