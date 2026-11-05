@@ -20,9 +20,10 @@ Källor:
 Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs när CI (Kontrakt) eller
 beslutskön blir klar, alltså efter varje push, PR och merge, och varje timme som reserv, med
 GitHubs egen token (GITHUB_TOKEN) och SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY. Inga värden skrivs ut.
-Alla öppna PR:er hämtas sida för sida, och stängda tills sjudygnsgränsen passerats. Blir bilden större
-än 200 rader skrivs ingenting (fail-closed). Workflowen `.github/workflows/zeus-arbetslage-synk.yml`
-kör synken från standardgrenen med samma granskade script och skyddade environment.
+Alla öppna PR:er hämtas sida för sida, och stängda tills sjudygnsgränsen passerats. Bilden har högst
+200 rader (databasens tak): öppna PR:er och steg tas alltid med, och de senast mergade fyller resten.
+Ryms inte öppna PR:er och steg i 200 rader skrivs ingenting (fail-closed). Workflowen
+`.github/workflows/zeus-arbetslage-synk.yml` kör synken från standardgrenen med samma granskade script och skyddade environment.
 
   python3 scripts/arbetslage_synk.py --torr   # visar bilden, skriver inget
 """
@@ -152,19 +153,28 @@ def rader_fran_steg(steg: list[dict], start: int) -> list[dict]:
     return ut
 
 
+MAX_RADER = 200  # samma tak som zeus_arbetslage_synk (147_arbetslage.sql)
+
+
 def ogonblicksbild(prs: list[dict], checks: dict[int, list[dict]], steg: list[dict], nu: dt.datetime) -> list[dict]:
-    """Hela bilden: öppna PR:er och nyligen mergade, sedan stegen. Mergade äldre än en vecka tas inte med."""
+    """Hela bilden: öppna PR:er och nyligen mergade, sedan stegen. Mergade äldre än en vecka tas inte med.
+    Öppna PR:er och steg tas alltid med; mergade (klara) fyller resten av taket, senast mergade först
+    (2026-11-05: 196 mergade på en vecka sprängde taket). Ryms inte öppna och steg stoppas synken."""
     grans = nu - dt.timedelta(days=MERGAD_DAGAR)
+    def mergad_tid(pr):
+        return dt.datetime.fromisoformat(pr["merged_at"].replace("Z", "+00:00"))
+    aktuella = [p for p in prs if not (p.get("merged_at") and mergad_tid(p) < grans)]
+    oppna = [p for p in aktuella if not p.get("merged_at") and p.get("state") != "closed"]
+    plats = MAX_RADER - len(oppna) - len(steg)
+    mergade = sorted((p for p in aktuella if p.get("merged_at")), key=mergad_tid, reverse=True)[:max(plats, 0)]
     rader = []
-    for pr in sorted(prs, key=lambda p: -int(p["number"])):
-        if pr.get("merged_at") and dt.datetime.fromisoformat(pr["merged_at"].replace("Z", "+00:00")) < grans:
-            continue
+    for pr in sorted(oppna + mergade, key=lambda p: -int(p["number"])):
         rad = rad_fran_pr(pr, checks.get(int(pr["number"])), len(rader) + 1)
         if rad:
             rader.append(rad)
     rader += rader_fran_steg(steg, len(rader) + 1)
-    if len(rader) > 200:
-        raise ValueError("fler än 200 rader i arbetsläget")
+    if len(rader) > MAX_RADER:
+        raise ValueError(f"fler än {MAX_RADER} rader i arbetsläget")
     return rader
 
 
