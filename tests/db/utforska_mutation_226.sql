@@ -1,0 +1,127 @@
+-- Mutationsprov för 226: slås ett av de nya villkoren ut ska zeus_selftest_utforska_226() bli rött i rätt prov.
+-- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh efter självtesterna.
+\set ON_ERROR_STOP 1
+
+create function pg_temp.mutera(p_fn regprocedure, p_gammal text, p_ny text, p_test text)
+returns text language plpgsql as $$
+declare
+  v_def text := pg_get_functiondef(p_fn);
+  v_fall text;
+begin
+  if (length(v_def) - length(replace(v_def, p_gammal, ''))) / length(p_gammal) <> 1 then
+    raise exception 'mutationen hittar inte texten exakt en gång i %: %', p_fn, p_gammal;
+  end if;
+  execute replace(v_def, p_gammal, p_ny);
+  select string_agg(test, ' | ') into v_fall from zeus_selftest_utforska_226() where ok is not true;
+  if v_fall is null or position(p_test in v_fall) = 0 then
+    raise exception 'mutationen "%" i % fångades inte av "%": röda prov %', p_gammal, p_fn, p_test, coalesce(v_fall, 'inga');
+  end if;
+  return p_fn::text || ': ' || p_gammal || ' fångas av ' || p_test;
+end $$;
+
+-- Förbedömningen
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'if v_tal < v_utforska', 'if v_tal <= v_utforska', 'gränsen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'substr(md5(o.id::text), 1, 7)', 'substr(md5(o.id::text), 2, 7)', 'gränsen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'and not exists (select 1 from zeus_forsok x where x.order_id = o.id and x.resultat <> ''godkand'')', '', '(c) omförsök');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'x.order_id = o.id and x.resultat <> ''godkand''', 'x.order_id = o.id', '(c) negativt');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'if u.kandidater >= 2 then', 'if u.kandidater >= 1 then', '(f)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'if u.prognos <= v_kvar and zeus_modell_inom_tak', 'if zeus_modell_inom_tak', '(e) utforskningsmodellen över budget');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'and zeus_modell_inom_tak(u.provider, u.model, u.prognos) then', 'then', '(e) utforskningsmodellens månadstak');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'order by c.provade, c.per_godkand', 'order by c.per_godkand', '(b) 100 %');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'order by c.provade, c.per_godkand, c.prognos', 'order by c.provade, c.prognos', 'lika många');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  ' and x.uppgiftstyp = ''bygg''', '', '(b) 100 %');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'and (x.resultat = ''godkand'' or zeus_forsok_underkant(x.resultat, x.felsignatur))) as provade', ') as provade', '(b) 100 %');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'where f.vag = ''api'' and f.niva = k.niva', 'where f.niva = k.niva', 'samma villkor');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'f.niva = k.niva', 'f.niva >= k.niva', '(b) 100 %');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  E'r.klass in (''koda-liten'', ''koda-stor''))\n                 and zeus_modell_anropbar(f.provider, f.model)) c',
+  E'r.klass in (''koda-liten'', ''koda-stor'') or true)\n                 and zeus_modell_anropbar(f.provider, f.model)) c', 'samma villkor');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'and zeus_modell_anropbar(f.provider, f.model)) c', ') c', '(b) 100 %');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  E'          k := u;\n', '', '(b) 100 %');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'v_val := v_val || jsonb_build_object(''utforskning'', v_utf);', 'null;', '(a)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'v_val := v_val || jsonb_build_object(''utforskning_avstod'', v_utf_avstod);', 'null;', '(e) utforskningsmodellen över budget');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  '|| case when v_utf  -- 226', '|| case when false', '(b) utforskningen loggas');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  '''utforskning_billigast'', v_billigast', '''utforskning_billigast'', null', '(b) utforskningen loggas');
+rollback;
+-- Villkoret p.prognos is not null i utforskningens urval prövas inte här: zeus_modell_anropbar kräver priser, så en
+-- anropbar modell har alltid en prognos och mutationen är ekvivalent. Villkoret står kvar som i det vanliga valet.
+-- Molnets urval
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'and zeus_modell_anropbar(eb.leverantor, eb.modell)', 'and zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)',
+  'molnet: ägarval till en modell som inte kan anropas');
+rollback;
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'else a.bygg_leverantor end) = eb.leverantor', 'else a.bygg_leverantor end) = o.bygg_leverantor',
+  'molnet: ägarval till en annan leverantör');
+rollback;
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'and (case when zeus_byggorder_agarval(a.id) ->> ''modell'' is not null then zeus_byggorder_agarval(a.id) ->> ''leverantor''
+                   else a.bygg_leverantor end) = eb.leverantor', 'and a.bygg_leverantor = eb.leverantor',
+  'molnet: syskonets ägarval');
+rollback;
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'case when ag.v ->> ''modell'' is not null then ag.v ->> ''leverantor'' else o.bygg_leverantor end as leverantor',
+  'o.bygg_leverantor as leverantor', 'molnet: ägarval till');
+rollback;
