@@ -91,7 +91,7 @@ declare
 begin
   msg := null;
   begin
-    insert into board_projects (id, name, stripe_account_id) values (p1, 'selftest-219 a', null), (p2, 'selftest-219 b', null);
+    insert into board_projects (id, name, status, stripe_account_id) values (p1, 'selftest-219 a', 'pausad', null), (p2, 'selftest-219 b', 'pausad', null);
     insert into zeus_forsok (project_id, uppgiftstyp, resultat, roll, verktyg, kostnad_sek, prognos_sek, minuter, prognos_min, testfall)
     values (p1, 'bygg', 'godkand', 'bygg', '{}', 12, 10, 6, 5, false),
            (p1, 'bygg', 'godkand', 'bygg', '{}', 8, 10, 4, 5, false),
@@ -114,7 +114,7 @@ begin
 
   msg := null;
   begin
-    insert into board_projects (id, name, stripe_account_id) values (p1, 'selftest-219 a', null), (p2, 'selftest-219 b', null);
+    insert into board_projects (id, name, status, stripe_account_id) values (p1, 'selftest-219 a', 'pausad', null), (p2, 'selftest-219 b', 'pausad', null);
     insert into zeus_forsok (project_id, uppgiftstyp, resultat, roll, verktyg, kostnad_sek)
     values (p1, 'bygg', 'godkand', 'bygg', '{}', 1), (p2, 'bygg', 'godkand', 'bygg', '{}', 2);
     perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com"}', true);
