@@ -121,6 +121,7 @@
     "158",
     "159",
     "162",
+    "129",
     "163",
     "164",
     "165",
@@ -185,13 +186,13 @@
     "039",
     "126",
     "128",
-    "129",
     "130",
     "131",
     "132",
     "222"
   ],
   "driftordning": {
+    "129": "Ursprungliga 129 struken 2026-11-05 (Tobias: \"okey, städa migrationerna\"); filen ligger i supabase/migrations/strukna/ som historik och körs aldrig. Kolumnerna cache_las_tokens och cache_skriv_tokens finns redan i drift sedan 2026-10-26 (Supabase-migration 20261026051246 / repair_vaxel_cache_columns_129) och 129:s uppdateringsgrind är ersatt av 146, 163 och 164. 129_repair_vaxel_cache_columns.sql har samma satser som den driftsatta reparationen (bara kommentaren överst skiljer); den är inte idempotent och ska inte köras igen.",
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas.",
     "148": "Uppdaterad worker_v1_2.py och desktop_agent_v1_2.py ska driftsättas före eller samtidigt med migration 148; annars stoppas bevakningsfynd utan anvandning fail-closed.",
     "152": "Kör efter migration 146; återställer färsk-gren-ACL för Board OS-triggerfunktionerna.",
