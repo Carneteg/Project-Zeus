@@ -25,10 +25,14 @@
 --       standard 4) sedan den första väntan i följden byggs ordern som i 226, med trappans billigaste val oavsett
 --       syskon (vantetak i valet). Ingen ägarfråga: valet är detsamma som före 227 och loggas.
 --    g) Väntetiden växer: 2, 4, 8, 16, 32 och sedan 60 minuter (zeus_byggorder_vantetid).
+--    i) Väntan är på bara med bygge.vanta_pa (ny, standard av). Av: finns ingen ledig modell eller eget val gäller
+--       trappans val som i 226 (vanta_av i valet), och urvalet väntar aldrig. Slås på när molnbyggets kod från 227
+--       är i drift, så att ingen äldre körning avslutar en väntan som misslyckad.
 --    h) Lås: förbedömningar i samma projekt körs en i taget (pg_advisory_xact_lock på projektet, infört i 226).
 -- 2. Molnets urval (226:s zeus_moln_nasta_bygge, kopierad i sin helhet) avgör väntan innan en körning startas:
 --    zeus_byggorder_vantar(order) är sant så länge väntetiden inte har gått, eller ingen leverantör med en modell
---    på den sparade nivån (eller orderns eget val) är ledig. Då startas ingen körning och ingen förbedömning. En
+--    på den sparade nivån som ryms i orderns budget (eller orderns eget val) är ledig. Med ägarens modellval (210)
+--    eller med väntan av väntar urvalet aldrig. Då startas ingen körning och ingen förbedömning. En
 --    körning med orsaken vantar_leverantor hindrar inte en senare start och räknas inte som en utebliven start.
 -- 3. En väntande order tar ingen av projektets platser: zeus_byggorder_nasta (224:s, kopierad i sin helhet) räknar
 --    den inte bland de öppna ordrarna. Den håller sina sökvägar som förut.
@@ -37,10 +41,11 @@
 -- 5. zeus_selftest_trappan_227(): prov i en återrullad transaktion. tests/db/trappan_mutation_227.sql slår ut varje
 --    nytt villkor ett i taget.
 --
--- Driftordning: cloud/projektpr.py och cloud/forbedomning.py från 227 ska vara i drift före migrationen. En äldre
--- körning avslutar annars en väntan som misslyckad (bygge_fel), och uppdraget startas inte igen förrän ägaren kör det.
+-- Driftordning: cloud/projektpr.py och cloud/forbedomning.py från 227 i drift, sedan migrationen, sedan slås
+-- bygge.vanta_pa på. En äldre körning avslutar annars en väntan som misslyckad (bygge_fel), och uppdraget startas
+-- inte igen förrän ägaren kör det. Med bygge.vanta_pa av väntar ingen order.
 --
--- Inga ändrade rättigheter och inga befintliga data ändras; två inställningar läggs till. Ej i drift; kräver eget ja.
+-- Inga ändrade rättigheter och inga befintliga data ändras; tre inställningar läggs till. Ej i drift; kräver eget ja.
 
 -- ================================================================ 0. kräver 226
 do $$
@@ -56,7 +61,9 @@ insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster,
   ('bygge.vanta_max_antal', '6', '6', 'heltal', 1, 50, null, 'väntor',
    'En order vars leverantörer på nivån är upptagna av syskon väntar högst så här många gånger i följd; sedan byggs den med trappans billigaste val (227).'),
   ('bygge.vanta_max_timmar', '4', '4', 'heltal', 1, 72, null, 'h',
-   'En order väntar på en ledig leverantör högst så här många timmar sedan den första väntan i följden; sedan byggs den med trappans billigaste val (227).')
+   'En order väntar på en ledig leverantör högst så här många timmar sedan den första väntan i följden; sedan byggs den med trappans billigaste val (227).'),
+  ('bygge.vanta_pa', 'false', 'false', 'bool', null, null, null, null,
+   'Väntan på en ledig leverantör (227) är på. Slås på först när molnbyggets kod från 227 är i drift; av betyder att trappans val gäller som i 226 när ingen ledig modell finns.')
 on conflict (nyckel) do nothing;
 
 -- ================================================================ hjälpfunktioner
@@ -165,6 +172,13 @@ declare
   v jsonb := zeus_byggorder_vantan(p_order);
   u text[];
 begin
+  -- Väntan är av (bygge.vanta_pa), ägarens modellval gäller före Zeus eget (210), eller taket är nått: ingen väntan.
+  if not coalesce((zeus_installning('bygge.vanta_pa') #>> '{}')::boolean, false) then
+    return false;
+  end if;
+  if zeus_byggorder_agarval(p_order) ->> 'modell' is not null then
+    return false;
+  end if;
   if v is null or zeus_byggorder_vantetak(p_order) then
     return false;
   end if;
@@ -172,7 +186,8 @@ begin
     return true;
   end if;
   u := zeus_byggorder_upptagna(p_order);
-  return zeus_byggorder_fri_modell((v ->> 'niva')::int, (v ->> 'tokens_in')::bigint, (v ->> 'tokens_out')::bigint, u, null) is null
+  return zeus_byggorder_fri_modell((v ->> 'niva')::int, (v ->> 'tokens_in')::bigint, (v ->> 'tokens_out')::bigint, u,
+                                   zeus_byggorder_kvar_sek(p_order)) is null
      and zeus_byggorder_egen_modell(p_order, (v ->> 'niva')::int, (v ->> 'tokens_in')::bigint, (v ->> 'tokens_out')::bigint, u, null) is null;
 end $$;
 revoke all on function zeus_byggorder_vantar(uuid) from public, anon, authenticated, service_role;
@@ -214,6 +229,7 @@ declare
   v_egen boolean := false;  -- 227: orderns eget modellval behölls, inget ledigt val på nivån
   v_vanta text;  -- 227: ordern väntar på en ledig leverantör
   v_vantetak boolean := false;  -- 227: taket för väntan är nått, ordern byggs som i 226
+  v_vanta_av boolean := false;  -- 227: väntan är av (bygge.vanta_pa), ordern byggs som i 226
   v_n int;  -- 227: den här väntans nummer
 begin
   if zeus_request_role() not in ('service_role', '') then
@@ -331,6 +347,8 @@ begin
                  (v_x ->> 'prognos')::numeric as prognos, (v_x ->> 'per_godkand')::numeric as per_godkand
             into k;
           v_egen := coalesce((v_x ->> 'egen')::boolean, false);
+        elsif not coalesce((zeus_installning('bygge.vanta_pa') #>> '{}')::boolean, false) then
+          v_vanta_av := true;  -- 227: väntan är av (bygge.vanta_pa); trappans val gäller som i 226
         else
           v_vanta := 'Alla leverantörer med en modell på nivå ' || k.niva || ' som ryms i budget och tak har ett syskon '
                      || 'som bygger, granskas eller körs (' || array_to_string(v_upptagna, ', ') || '), och orderns eget val '
@@ -529,7 +547,7 @@ begin
   end if;
   if v_upptagen_billigast is not null then
     v_val := v_val || jsonb_build_object('upptagen_billigast', v_upptagen_billigast, 'egen_modell', v_egen,
-                                         'vantetak', v_vantetak);
+                                         'vantetak', v_vantetak, 'vanta_av', v_vanta_av);
   end if;
   perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggorder
@@ -548,6 +566,7 @@ begin
                               || coalesce('Utforskning (226) avstod: ' || v_utf_avstod || ' ', '')  -- 226
                               || coalesce('Upptagen leverantör (227): ' || v_upptagen_billigast || ' har ett syskon som kör; '
                                           || case when v_vantetak then 'taket för väntan är nått, trappans val gäller. '
+                                                  when v_vanta_av then 'väntan är av, trappans val gäller. '
                                                   when v_egen then 'orderns eget val behölls. '
                                                   else 'billigaste lediga valdes. ' end, '')
                               || v_mot, 1000),
@@ -1373,7 +1392,7 @@ declare
   fla text := 'gemini-3.5-flash-lite';
   res text[] := array[]::text[];
   w text[] := array[]::text[];
-  o4 uuid; f_id bigint;
+  o4 uuid; f_id bigint; av_fel text;
   bed jsonb := jsonb_build_object('typ', 'kod', 'svarighet', 'medel', 'min_niva', 2, 'tokens_in', 200000, 'tokens_out', 3000,
                                   'minuter', 8, 'risk_tid', 'lag', 'dela', false, 'delningsforslag', '[]'::jsonb,
                                   'motivering', 'Selftest 227: en liten del.');
@@ -1405,6 +1424,7 @@ begin
     update zeus_installningar set varde = '100' where nyckel = 'bygge.order_max_sek';
     update zeus_installningar set varde = '6' where nyckel = 'bygge.vanta_max_antal';
     update zeus_installningar set varde = '4' where nyckel = 'bygge.vanta_max_timmar';
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.vanta_pa';
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
     update zeus_installningar set varde = '"zeus-projekt-prov"' where nyckel = 'projekt.github_org';  -- 188
     delete from zeus_modell_budget;
@@ -1520,6 +1540,20 @@ begin
                           or (select f.steg from zeus_byggorder_forbedomning f where f.order_id = o1 order by f.id desc limit 1) is distinct from 2
                         then 'förbedömningens rad saknar väntan eller lämnade nivå 2' else 'ok' end);
 
+    -- Med väntan av (bygge.vanta_pa) byggs ordern som i 226 med trappans val, och urvalet väntar inte.
+    update zeus_installningar set varde = 'false' where nyckel = 'bygge.vanta_pa';
+    begin
+      v := zeus_byggorder_forbedomning_spara(tk1, bed);
+      av_fel := case when not coalesce((v ->> 'bygg')::boolean, false) or v ->> 'modell' is distinct from son
+                       or (v ->> 'vanta_av') is distinct from 'true'
+                     then 'väntan av gav inte trappans val: ' || v::text
+                     when (select f.val ->> 'vanta' from zeus_byggorder_forbedomning f where f.order_id = o1 order by f.id desc limit 1)
+                          is not distinct from 'true' then 'väntan av gav en väntan' end;
+      raise exception 'zeus_selftest_delrollback';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_delrollback' then av_fel := coalesce(av_fel, 'undantag: ' || sqlerrm); end if;
+    end;
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.vanta_pa';
     -- Väntetiden växer: 2, 4, 8 … minuter, högst 60. Den andra väntan ger 4 minuter.
     update agent_tasks set status = 'running', started_at = now() where id = tk1;
     v := zeus_byggorder_forbedomning_spara(tk1, bed);
@@ -1769,12 +1803,39 @@ begin
      where id = (select max(id) from zeus_byggorder_forbedomning where order_id = o2);
     fel := coalesce(fel, case when zeus_moln_nasta_bygge() is distinct from o2
                               then 'del 2 startades inte när moonshot blev ledig och väntetiden hade gått' end);
+    -- Den lediga modellen ryms inte i del 2:s budget (3 kr): del 2 väntar kvar.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set budget_sek = 3 where id = o2;
+    perform set_config('zeus.byggorder_fn', '', true);
+    fel := coalesce(fel, case when zeus_moln_nasta_bygge() is not distinct from o2
+                              then 'del 2 startades fast den lediga modellen inte ryms i budgeten' end);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set budget_sek = 100 where id = o2;
+    perform set_config('zeus.byggorder_fn', '', true);
     -- Och omvänt: väntetiden har gått men ingen leverantör på nivån är ledig: del 2 startas inte.
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set status = 'byggs', bygg_leverantor = 'moonshot', bygg_modell = kim where id = o3;
     perform set_config('zeus.byggorder_fn', '', true);
     w := w || coalesce(fel, case when zeus_moln_nasta_bygge() is not distinct from o2
                                  then 'del 2 startades fast ingen leverantör på nivån är ledig' else 'ok' end);
+    -- Ägarens modellval gäller före väntan (210), och med väntan av väntar urvalet inte. Prövas i en återrullad
+    -- deltransaktion, så att ägarvalet inte påverkar proven efter.
+    fel := case when not zeus_byggorder_vantar(o2) then 'kontroll: del 2 väntar inte' end;
+    begin
+      perform set_config('request.jwt.claims', owner_claims, true);
+      perform zeus_beslut_overstyr('byggorder', o2::text, jsonb_build_object('leverantor', 'anthropic', 'modell', son),
+                                   'Selftest 227: ägaren vill ha sonnet för del 2.');
+      perform set_config('request.jwt.claims', '', true);
+      fel := coalesce(fel, case when zeus_byggorder_vantar(o2) then 'del 2 väntar fast ägaren har valt modell' end);
+      raise exception 'zeus_selftest_delrollback';
+    exception when others then
+      perform set_config('request.jwt.claims', '', true);
+      if sqlerrm <> 'zeus_selftest_delrollback' then fel := coalesce(fel, 'undantag: ' || sqlerrm); end if;
+    end;
+    w := w || coalesce(fel, 'ok');
+    update zeus_installningar set varde = 'false' where nyckel = 'bygge.vanta_pa';
+    av_fel := coalesce(av_fel, case when zeus_byggorder_vantar(o2) then 'urvalet väntar fast väntan är av' end);
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.vanta_pa';
 
     -- 10. Utan syskon och utan anropbar modell på nivån stoppar Zeus som förut med "Ingen modell".
     update zeus_model_prices set aktiv = false where provider = 'anthropic' and model in ('claude-opus-5-5', 'claude-fable-5-1');
@@ -1814,6 +1875,8 @@ begin
   test := 'inget dödläge: två samtidiga ordrar bygger med olika leverantörer'; ok := w[7] = 'ok'; detalj := w[7]; return next;
   test := 'platser: en väntande order tar ingen av projektets platser'; ok := w[8] = 'ok'; detalj := w[8]; return next;
   test := 'urvalet avgör väntan: ingen körning under väntan, start först när en leverantör är ledig och väntetiden gått'; ok := w[9] = 'ok'; detalj := w[9]; return next;
+  test := 'ägarens modellval gäller före väntan i urvalet (210)'; ok := w[10] = 'ok'; detalj := w[10]; return next;
+  test := 'bygge.vanta_pa av: trappans val som i 226 och ingen väntan i urvalet'; ok := av_fel is null; detalj := av_fel; return next;
   test := 'rättigheter: förbedömningen bara för service_role, självtestet för ingen API-roll';
   ok := not has_function_privilege('authenticated', 'zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'execute')
     and not has_function_privilege('anon', 'zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'execute')

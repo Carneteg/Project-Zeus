@@ -2145,6 +2145,22 @@
       "anmarkning": "30 min: en order i en godkänd plan får sin väntade tid godkänd utan egen fråga om kostnaden ryms i orderns budget; längre tid frågar ägaren (207). 0 = fråga alltid."
     },
     {
+      "id": "bygge.vanta_pa",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.vanta_pa"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.vanta_pa"
+      },
+      "angra": true,
+      "status": "migration 227",
+      "sites": "att_bygga",
+      "anmarkning": "Av: väntan på en ledig leverantör är avslagen och trappans val gäller som i 226. Slås på när molnbyggets kod från 227 är i drift."
+    },
+    {
       "id": "bygge.vanta_max_antal",
       "omrade": "byggstyrning",
       "kalla": {

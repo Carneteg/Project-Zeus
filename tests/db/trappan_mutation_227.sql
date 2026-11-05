@@ -199,3 +199,23 @@ select pg_temp.mutera('zeus_byggorder_nasta(uuid)',
   'and not zeus_byggorder_vantar(id);  -- 227: en väntande order tar ingen plats',
   ';', 'platser');
 rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_vantar(uuid)',
+  E'if not coalesce((zeus_installning(''bygge.vanta_pa'') #>> ''{}'')::boolean, false) then\n    return false;',
+  E'if false then\n    return false;', 'bygge.vanta_pa av');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_vantar(uuid)',
+  'if zeus_byggorder_agarval(p_order) ->> ''modell'' is not null then',
+  'if false then', 'ägarens modellval gäller före väntan');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_vantar(uuid)',
+  E'u,\n                                   zeus_byggorder_kvar_sek(p_order)) is null',
+  E'u,\n                                   null) is null', 'urvalet avgör väntan');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  E'elsif not coalesce((zeus_installning(''bygge.vanta_pa'') #>> ''{}'')::boolean, false) then\n          v_vanta_av := true;',
+  E'elsif false then\n          v_vanta_av := true;', 'bygge.vanta_pa av');
+rollback;
