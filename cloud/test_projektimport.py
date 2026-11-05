@@ -105,6 +105,15 @@ class ImportVerificationTests(unittest.TestCase):
         sent = [a for n, a in self.rpc_calls if n == 'zeus_projekt_infra_resultat'][0]['p_result']
         self.assertEqual((sent['service'], sent['code'], sent['http_status']), ('github', 'permission', 404))
 
+    def test_a_new_repository_id_behind_the_same_name_is_a_conflict(self):
+        fake = GitHubFake(self, repo_id=99)
+        with self.assertRaises(Blocked) as e:
+            provision.verify_import(dict(JOB, repo_id='1261338101'), gh=provision.API('github', 'synthetic-key', fake),
+                                    gate=lambda: None)
+        self.assertEqual(e.exception.code, 'conflict')
+        self.assertEqual(provision.verify_import(dict(JOB, repo_id='99'), gh=provision.API('github', 'synthetic-key', fake),
+                                                 gate=lambda: None)['repo_id'], '99')
+
     def test_another_repository_with_the_same_name_is_refused(self):
         fake = GitHubFake(self, full_name='Carneteg/Other')
         fake.full_name = 'Carneteg/Other'
@@ -148,7 +157,7 @@ class UnderlagTests(unittest.TestCase):
     def setUp(self):
         self.sent = []
         self.owner_file = 'Videoutvärdering: korta klipp.'.encode()
-        self.job = {'project_id': PROJECT, 'lease': LEASE, 'run_id': 9, 'omgang': 1, 'repo': 'Carneteg/Mingle',
+        self.job = {'project_id': PROJECT, 'lease': LEASE, 'run_id': 9, 'omgang': 1, 'repo': 'Carneteg/Mingle', 'repo_id': '1261338101',
                     'importerad': True, 'las_forst': ['AGENTS.md', 'docs/GO_NO_GO.md'],
                     'filer': [{'id': FILE_ID, 'filnamn': 'video.md', 'typ': 'md',
                                'storage_sokvag': PROJECT + '/' + FILE_ID + '/video.md',
@@ -203,9 +212,17 @@ class UnderlagTests(unittest.TestCase):
                                    storage=lambda path: None, request=GitHubFake(self))
         self.assertEqual(receipt['status'], 'blockerad')
 
+    def test_underlag_with_another_repository_id_is_a_conflict(self):
+        self.job['repo_id'] = '5'
+        receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                   storage=lambda path: self.owner_file, request=GitHubFake(self))
+        self.assertEqual(receipt['status'], 'blockerad')
+        self.assertFalse([a for n, a in self.sent if n == 'zeus_projekt_underlag_fil' and a['p_fil']['kalla'] == 'repo'])
+
     def test_job_shape_is_checked(self):
         for bad in (dict(self.job, repo='Carneteg/Project-Zeus'), dict(self.job, las_forst=['../x']),
-                    dict(self.job, extra=1), dict(self.job, importerad=True, repo=None)):
+                    dict(self.job, extra=1), dict(self.job, importerad=True, repo=None), dict(self.job, repo_id=None),
+                    dict(self.job, repo_id='x')):
             with self.assertRaises(Blocked):
                 underlag_identity(bad)
         f = dict(self.job['filer'][0], storage_sokvag='44444444-4444-4444-8444-444444444444/' + FILE_ID + '/video.md')

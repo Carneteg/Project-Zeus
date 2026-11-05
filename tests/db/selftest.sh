@@ -86,8 +86,10 @@ if ! $Q -d "$DB" -f "$DIR/styrkontroller_mutation_210.sql" >/dev/null; then echo
 if ! $Q -d "$DB" -f "$DIR/utforska_mutation_226.sql" >/dev/null; then echo "mutationsprov 226 misslyckades" >&2; fail=1; else echo "mutationsprov 226: 49/49"; fi
 # 227: mutationsprov för trappan, väntan, taket, budgeten, urvalet och platserna.
 if ! $Q -d "$DB" -f "$DIR/trappan_mutation_227.sql" >/dev/null; then echo "mutationsprov 227 misslyckades" >&2; fail=1; else echo "mutationsprov 227: 40/40"; fi
+# 237: den gemensamma provtabellen för skyddade sökvägar (samma som tests/test_skydd_237.py kör mot path_allowed).
+if ! $Q -d "$DB" -v tabell="$(cat "$REPO/tests/fixtures/skyddade_sokvagar_237.json")" -f "$DIR/skydd_237.sql" >/dev/null; then echo "skyddade sökvägar 237 misslyckades" >&2; fail=1; else echo "skyddade sökvägar 237: ok"; fi
 # 237: mutationsprov för importen, baslinjen och grindarna före Proceed.
-if ! $Q -d "$DB" -f "$DIR/projektimport_mutation_237.sql" >/dev/null; then echo "mutationsprov 237 misslyckades" >&2; fail=1; else echo "mutationsprov 237: 42/42"; fi
+if ! $Q -d "$DB" -f "$DIR/projektimport_mutation_237.sql" >/dev/null; then echo "mutationsprov 237 misslyckades" >&2; fail=1; else echo "mutationsprov 237: 48/48"; fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga

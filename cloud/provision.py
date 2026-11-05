@@ -72,8 +72,9 @@ JOB_KEYS = {'project_id','slug','repo','team_id','lease','run_id','existing_proj
 
 def identity(job):
     # 237: the job also says whether the repository is imported; older databases do not send the key.
-    if (not isinstance(job, dict) or set(job) not in (JOB_KEYS, JOB_KEYS | {'importerad'})
+    if (not isinstance(job, dict) or set(job) not in (JOB_KEYS, JOB_KEYS | {'importerad'}, JOB_KEYS | {'importerad', 'repo_id'})
             or job.get('importerad', False) not in (True, False)
+            or not (job.get('repo_id') is None or (isinstance(job['repo_id'], str) and re.fullmatch('[1-9][0-9]{0,19}', job['repo_id'])))
             or not _uuid(job['project_id']) or not _uuid(job['lease'])
             or not (imported_repo(job['repo']) if job.get('importerad') else
                     (job['repo'] == REPO or own_repo(job['repo'], job['slug'])))
@@ -271,6 +272,9 @@ def verify_import(job, *, gh, gate):
             or repo.get('archived') or repo.get('disabled')
             or type(repo.get('id')) is not int or repo['id'] <= 0):
         raise Blocked('github', 'configuration')
+    # 237: a repository with the same name but another id is another repository; never adopted.
+    if job.get('repo_id') is not None and str(repo['id']) != job['repo_id']:
+        raise Blocked('github', 'conflict')
     branch = _ref_path(repo.get('default_branch'))
     status, ref = gh.call(path + '/git/ref/heads/' + branch)
     head = ref.get('object', {}).get('sha') if isinstance(ref, dict) else None
@@ -282,7 +286,7 @@ def verify_import(job, *, gh, gate):
 
 # ================================================================ 237: projektets underlag, skrivskyddat
 
-UNDERLAG_JOB_KEYS = {'project_id', 'lease', 'run_id', 'omgang', 'repo', 'importerad', 'las_forst', 'filer'}
+UNDERLAG_JOB_KEYS = {'project_id', 'lease', 'run_id', 'omgang', 'repo', 'repo_id', 'importerad', 'las_forst', 'filer'}
 UTDRAG_MAX = 12000
 RPC_MAX = 36000
 MAX_FILES = 40
@@ -298,6 +302,8 @@ def underlag_identity(job):
             or type(job['omgang']) is not int or job['omgang'] <= 0 or job['importerad'] not in (True, False)
             or not (job['repo'] is None or imported_repo(job['repo']))
             or (job['importerad'] and job['repo'] is None)
+            or (job['repo'] is not None and not (isinstance(job['repo_id'], str) and re.fullmatch('[1-9][0-9]{0,19}', job['repo_id'])))
+            or (job['repo'] is None and job['repo_id'] is not None)
             or not isinstance(job['las_forst'], list) or not 1 <= len(job['las_forst']) <= 12
             or not all(isinstance(x, str) and re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_./-]{0,199}', x) and '..' not in x
                        for x in job['las_forst'])
@@ -375,6 +381,8 @@ def collect(job, *, gh, storage):
         if not isinstance(repo, dict) or not isinstance(repo.get('full_name'), str) \
                 or repo['full_name'].lower() != job['repo'].lower():
             raise Blocked('github', 'configuration')
+        if str(repo.get('id')) != job['repo_id']:
+            raise Blocked('github', 'conflict')
         status, ref = gh.call(path + '/git/ref/heads/' + _ref_path(repo.get('default_branch')))
         head = ref.get('object', {}).get('sha') if isinstance(ref, dict) else None
         if status != 200 or not _sha(head):

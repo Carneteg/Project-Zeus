@@ -123,12 +123,6 @@
         "utfall": "Första kronan utan betalvägg",
         "typ": "agare"
       }
-    ],
-    "godkand": {
-      "svar": "proceed",
-      "kalla": "chatt",
-      "datum": "2026-11-05",
-      "av": "Tobias"
-    }
+    ]
   }
 }

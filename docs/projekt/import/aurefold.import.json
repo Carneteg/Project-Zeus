@@ -24,7 +24,7 @@
     "content/lore/",
     "wiki/",
     "docs/",
-    "**/*.docx",
+    "*.docx",
     "Aurefold_*.md",
     "AUREFOLD_*.md",
     "lore-bible.md",
@@ -123,12 +123,6 @@
         "utfall": "Tryckintäkt",
         "typ": "agare"
       }
-    ],
-    "godkand": {
-      "svar": "proceed",
-      "kalla": "chatt",
-      "datum": "2026-11-05",
-      "av": "Tobias"
-    }
+    ]
   }
 }

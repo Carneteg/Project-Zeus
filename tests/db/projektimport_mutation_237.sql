@@ -109,7 +109,7 @@ select pg_temp.mutera('zeus_byggorder_baslinje_guard()',
 rollback;
 begin;
 select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
-  'if p is not null and not zeus_projekt_baslinje_godkand(p) then', 'if false then',
+  'if (p is not null and not zeus_projekt_baslinje_godkand(p))', 'if false',
   'ingen plan, order eller planering före Proceed');
 rollback;
 begin;
@@ -164,14 +164,6 @@ select pg_temp.mutera('zeus_gapsteg_agarfragor(uuid)',
   'where value ->> ''typ'' = ''agare''', 'where value ->> ''typ'' = ''bygg''', 'ägarens gapsteg blir frågor');
 rollback;
 begin;
-select pg_temp.mutera('zeus_sokvag_skyddad(text,text)',
-  'or (s_har and (p || ''x'') like like_s);', ';', 'skyddade sökvägar');
-rollback;
-begin;
-select pg_temp.mutera('zeus_sokvag_skyddad(text,text)',
-  'return (allt or strpos(s, ''/'') = 0) and s_seg like like_pat;', 'return s_seg like like_pat;', 'skyddade sökvägar');
-rollback;
-begin;
 select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
   'if v_traff is not null then', 'if false then', 'skyddade sökvägar');
 rollback;
@@ -189,7 +181,7 @@ rollback;
 -- Den lämnade baslinjen
 begin;
 select pg_temp.mutera('zeus_baslinje_seed(uuid,jsonb)',
-  'if jsonb_typeof(g) <> ''object'' or g ->> ''svar'' is distinct from ''proceed''', 'if jsonb_typeof(g) <> ''object''',
+  'if jsonb_typeof(b) <> ''object'' or b ? ''godkand'' then', 'if jsonb_typeof(b) <> ''object'' then',
   'en lämnad baslinje');
 rollback;
 begin;
@@ -222,4 +214,39 @@ begin;
 select pg_temp.mutera('zeus_projekt_fore_plan(uuid)',
   'where f.project_id = p and b.status = ''godkand''', 'where f.project_id = p and b.status = ''ersatt''',
   'en plan som var godkänd före baslinjen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
+  'or (new.projekt_id is not null and not zeus_projekt_baslinje_godkand(new.projekt_id)) then', 'then',
+  'ingen plan, order eller planering före Proceed');
+rollback;
+begin;
+select pg_temp.mutera('zeus_glob_snitt(text,text)',
+  'and (right(a_slut, length(b_slut)) = b_slut or right(b_slut, length(a_slut)) = a_slut)', '', 'skyddade sökvägar');
+rollback;
+begin;
+select pg_temp.mutera('zeus_sokvag_skyddad(text,text)',
+  'zeus_glob_snitt(lower(case when s like ''%/'' then s || ''*'' else s end),', 'zeus_glob_snitt((case when s like ''%/'' then s || ''*'' else s end),',
+  'skyddade sökvägar');
+rollback;
+begin;
+select pg_temp.mutera('zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)',
+  'not between 20 and 300', 'not between 3 and 300', 'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)',
+  'and (u.kalla in (''repo'', ''agarfil'') or not (p_falt like ''nulage.%'' or p_falt = ''primart_syfte''))', '',
+  'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_utdrag_neutral(text)',
+  '''ÄGARENS\s+JUSTERING''', '''ingen träff''', 'underlaget ger ett analysuppdrag');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projektanalys_ur_uppdrag()',
+  '- ''agarens_direktiv'' - ''agarens_ord''', '', 'Proceed låser upp');
+rollback;
+begin;
+select pg_temp.mutera('zeus_glob_snitt(text,text)',
+  'return (left(a_pre, length(b_pre)) = b_pre or left(b_pre, length(a_pre)) = a_pre)', 'return true', 'skyddade sökvägar');
 rollback;

@@ -1,0 +1,200 @@
+{
+ "beskrivning": "237: gemensam provtabell för skyddade sökvägar. konflikt=true: ordersökvägen kan träffa den skyddade sökvägen. Körs mot zeus_sokvag_skyddad (tests/db/skydd_237.sql) och mot byggarens path_allowed (tests/test_skydd_237.py).",
+ "fall": [
+  {
+   "order": "canon/x.md",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "Canon/x.md",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "CANON/",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "canon",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "*",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "**/*.md",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "*/*.md",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "c*/x.md",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "**/kapitel1.md",
+   "skyddad": "manuscript/",
+   "konflikt": true
+  },
+  {
+   "order": "manus*/kapitel1.md",
+   "skyddad": "manuscript/",
+   "konflikt": true
+  },
+  {
+   "order": "*kapitel1.md",
+   "skyddad": "manuscript/",
+   "konflikt": true
+  },
+  {
+   "order": "docs/*",
+   "skyddad": "docs/",
+   "konflikt": true
+  },
+  {
+   "order": "*.md",
+   "skyddad": "docs/",
+   "konflikt": true
+  },
+  {
+   "order": "Docs/x.md",
+   "skyddad": "docs/",
+   "konflikt": true
+  },
+  {
+   "order": "src/*",
+   "skyddad": "canon/",
+   "konflikt": false
+  },
+  {
+   "order": "assets/*.css",
+   "skyddad": "canon/",
+   "konflikt": false
+  },
+  {
+   "order": "canonical-site/x.html",
+   "skyddad": "canon/",
+   "konflikt": false
+  },
+  {
+   "order": "tests/*.js",
+   "skyddad": "*.docx",
+   "konflikt": false
+  },
+  {
+   "order": "tests/*",
+   "skyddad": "*.docx",
+   "konflikt": true
+  },
+  {
+   "order": "index.html",
+   "skyddad": "*.docx",
+   "konflikt": false
+  },
+  {
+   "order": "x.DOCX",
+   "skyddad": "*.docx",
+   "konflikt": true
+  },
+  {
+   "order": "README.md",
+   "skyddad": "Aurefold_*.md",
+   "konflikt": false
+  },
+  {
+   "order": "Aurefold_Lore_Bible_v27_0.md",
+   "skyddad": "Aurefold_*.md",
+   "konflikt": true
+  },
+  {
+   "order": "aurefold_lore.md",
+   "skyddad": "Aurefold_*.md",
+   "konflikt": true
+  },
+  {
+   "order": "A*.md",
+   "skyddad": "Aurefold_*.md",
+   "konflikt": true
+  },
+  {
+   "order": "*_x.md",
+   "skyddad": "Aurefold_*.md",
+   "konflikt": true
+  },
+  {
+   "order": "sv/*.html",
+   "skyddad": "CNAME",
+   "konflikt": false
+  },
+  {
+   "order": "*",
+   "skyddad": "CNAME",
+   "konflikt": true
+  },
+  {
+   "order": "CNAME",
+   "skyddad": "CNAME",
+   "konflikt": true
+  },
+  {
+   "order": "cname",
+   "skyddad": "CNAME",
+   "konflikt": true
+  },
+  {
+   "order": "C*",
+   "skyddad": "CNAME",
+   "konflikt": true
+  },
+  {
+   "order": "supabase/functions/*",
+   "skyddad": "supabase/migrations/",
+   "konflikt": false
+  },
+  {
+   "order": "supabase/*",
+   "skyddad": "supabase/migrations/",
+   "konflikt": true
+  },
+  {
+   "order": "supabase/",
+   "skyddad": "supabase/migrations/",
+   "konflikt": true
+  },
+  {
+   "order": "eas.json",
+   "skyddad": "eas.json",
+   "konflikt": true
+  },
+  {
+   "order": "src/*.ts",
+   "skyddad": "eas.json",
+   "konflikt": false
+  },
+  {
+   "order": "*.json",
+   "skyddad": "eas.json",
+   "konflikt": true
+  },
+  {
+   "order": "e*",
+   "skyddad": "eas.json",
+   "konflikt": true
+  },
+  {
+   "order": "app.config.ts",
+   "skyddad": "app.json",
+   "konflikt": false
+  }
+ ]
+}
