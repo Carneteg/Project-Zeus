@@ -84,7 +84,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "1bb697aa8abaf4f1611e217d754c7dc2976f6f5f2cfd4daa89253d48292e3a20",
+    "installningar.json": "08904092aba80e8e31aaca34d3906601760dd9f11051a21aa508a684ff0de38e",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -230,6 +230,7 @@ CHECKSUMS = {
     "zeus-dialog/request.schema.json": "2809d40afe08a012059635d783ce304976bc6c0edd9aefcaf6a75c3f5064b11b",
     "zeus-dialog/response.schema.json": "085f6b2ebb4b66a2c035ac44a8b45567707920ac24acb2899e9c7501cec866ba",
     "zeus/governance.v1.json": "9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd",
+    "zeus/scout.v1.json": "85cb32ecd2c18ceff03334f9b4257288db66b9b854f3853bcac86f7ec820b120",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "ad223c5aca54bc503dbcdc032466c60292e143c9d3fa0a363d65624490918c98",
     "vaxel/request.schema.json": "d778d6cca30b486514614a8fba559e5036322aa4916164c07a496989455aee22",
@@ -281,7 +282,6 @@ CHECKSUMS = {
     "views/zeus_workspace_moduler.row.schema.json": "92ad62967da3371021d102dcbfed268e459f8d0cb20047d760c89c5ac6e0a992",
     "views/zeus_workspace_oversikt.row.schema.json": "f5515b6c97d70ef41becb9467ac2a606d1daa077b69b72ade0fbcfa40c774401",
     "views/zeus_workspaces.row.schema.json": "7a443346553db24374c42f39d76c7bb384de70acf9bdb576aaab68aee55f2640",
-    "zeus/scout.v1.json": "85cb32ecd2c18ceff03334f9b4257288db66b9b854f3853bcac86f7ec820b120",
 }
 
 
@@ -798,7 +798,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 238"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 238"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
