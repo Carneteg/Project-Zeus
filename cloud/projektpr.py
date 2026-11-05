@@ -414,6 +414,14 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         vakt([e[2] for e in entries])
     if prov is not None:
         prov(wt, [e[2] for e in entries])
+        # 224: provet kan bygga om en genererad fil (sites-admin/v3/index.html). Den följer med i commit och prövas
+        # mot orderns sökvägar och spärren precis som byggarens egna ändringar.
+        efter = changed_entries(gitdir, wt, base, run=run)
+        if efter != entries:
+            entries = efter
+            pb.check_changes(entries, arbetsvagar)
+            if vakt is not None:
+                vakt([e[2] for e in entries])
     meddelande = f"Del {order['del_nr']}: {order['titel']}\n\nByggorder {order['order_id']}, försök {order['forsok']}."
     git(gitdir, wt, '-c', 'user.name=Zeus byggare', '-c', 'user.email=zeus-byggare@users.noreply.github.com',
         'commit', '-q', '--no-verify', '-m', meddelande, run=run)

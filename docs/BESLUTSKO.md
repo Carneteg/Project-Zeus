@@ -41,6 +41,10 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   billigaste prognosen i frågan avrundad uppåt till hela kronor. Funktionen nekar mer än `bygge.order_max_sek`
   (100 kr), mer än cellens återstående byggbudget, en order som inte är planerad och ett ja för en annan order,
   och verkställer ja:et i samma transaktion. Nekas höjningen skriver passet `misslyckad` med spärrens text.
+- **tidsestimat (207, från 224):** en del i en godkänd byggplan frågar inte om tiden när den väntade tiden är
+  högst `bygge.tid_auto_max_min` (30 min) och kostnaden ryms i orderns budget; ägarens ja till planen täcker
+  tiden (händelsen `byggorder_tid_auto`). Längre tid, eller gränsen 0, ger frågan "väntar på ditt ja till
+  tiden" som förut.
 
 ## Arbetsläget
 
