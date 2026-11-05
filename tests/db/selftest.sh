@@ -86,6 +86,8 @@ if ! $Q -d "$DB" -f "$DIR/styrkontroller_mutation_210.sql" >/dev/null; then echo
 if ! $Q -d "$DB" -f "$DIR/utforska_mutation_226.sql" >/dev/null; then echo "mutationsprov 226 misslyckades" >&2; fail=1; else echo "mutationsprov 226: 49/49"; fi
 # 227: mutationsprov för trappan, väntan, taket, budgeten, urvalet och platserna.
 if ! $Q -d "$DB" -f "$DIR/trappan_mutation_227.sql" >/dev/null; then echo "mutationsprov 227 misslyckades" >&2; fail=1; else echo "mutationsprov 227: 40/40"; fi
+# 230: mutationsprov för nästa steg (klar plan, backfill, hindret, stoppvakten, Zeus fassteg och 057, egen cell, ångra).
+if ! $Q -d "$DB" -f "$DIR/nasta_steg_230.sql" >/dev/null; then echo "mutationsprov 230 misslyckades" >&2; fail=1; else echo "mutationsprov 230: 33/33"; fi
 # 237: den gemensamma provtabellen för skyddade sökvägar (samma som tests/test_skydd_237.py kör mot path_allowed).
 if ! $Q -d "$DB" -v tabell="$(cat "$REPO/tests/fixtures/skyddade_sokvagar_237.json")" -f "$DIR/skydd_237.sql" >/dev/null; then echo "skyddade sökvägar 237 misslyckades" >&2; fail=1; else echo "skyddade sökvägar 237: ok"; fi
 # 237: mutationsprov för importen, baslinjen och grindarna före Proceed.

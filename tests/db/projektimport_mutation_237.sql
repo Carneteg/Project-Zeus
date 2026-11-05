@@ -113,8 +113,8 @@ select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
   'ingen plan, order eller planering före Proceed');
 rollback;
 begin;
-select pg_temp.mutera('zeus_byggplan_planera()',
-  'and zeus_projekt_baslinje_godkand(p.id)', '', 'ingen plan, order eller planering före Proceed');
+select pg_temp.mutera('zeus_nasta_plan_hinder(uuid)',
+  'if not zeus_projekt_baslinje_godkand(p_projekt) then', 'if false then', 'ingen plan, order eller planering före Proceed');
 rollback;
 begin;
 select pg_temp.mutera('zeus_projekt_baslinje_godkand(uuid)',

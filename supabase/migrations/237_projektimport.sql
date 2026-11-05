@@ -846,26 +846,9 @@ create trigger zeus_projektanalys_ur_uppdrag after update of status on agent_tas
 -- Den första skivan av gapet: ett planeringsuppdrag när baslinjen är godkänd (som 189:s planera).
 create or replace function zeus_byggplan_planera_projekt(p uuid)
 returns uuid language plpgsql security definer set search_path = public as $$
-declare
-  v_id uuid;
 begin
-  if not coalesce((zeus_installning('bygge.planera_auto') #>> '{}')::boolean, false)
-     or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false)
-     or not zeus_projekt_baslinje_godkand(p)
-     or not exists (select 1 from board_projects b join zeus_projektmandat m on m.project_id = b.id
-                     where b.id = p and b.status = 'aktiv' and m.budget_bygge_sek > 0)
-     or zeus_byggplan_kvar(p) < 5
-     or exists (select 1 from zeus_byggplaner b where b.project_id = p and b.status in ('forslag', 'godkand'))
-     or exists (select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%'
-                  and t.status in ('pending', 'claimed', 'running', 'waiting_approval')) then
-    return null;
-  end if;
-  insert into agent_tasks (goal, workspace_id)
-  values (zeus_byggplan_planeringsmal(p), (select id from zeus_workspaces where slug = 'zeus'))
-  returning id into v_id;
-  insert into agent_events (task_id, event_type, data)
-  values (v_id, 'byggplan_planering', jsonb_build_object('project_id', p, 'via', 'baslinje'));
-  return v_id;
+  -- 230:s väg: hindret (med 237:s baslinje), uppdraget och händelsen.
+  return zeus_nasta_plan_lagg(p, 'baslinje');
 end $$;
 revoke all on function zeus_byggplan_planera_projekt(uuid) from public, anon, authenticated, service_role;
 
@@ -1609,40 +1592,75 @@ $$;
 revoke all on function zeus_byggorder_mal(uuid) from public, anon, authenticated;
 grant execute on function zeus_byggorder_mal(uuid) to service_role;
 
--- 189:s timplanering, kopierad. Tillägg: bara projekt vars baslinje är godkänd planeras.
-create or replace function zeus_byggplan_planera()
-returns uuid language plpgsql security definer set search_path = public as $$
+-- 230:s hinder för nästa plan, kopierat i sin helhet. Tillägget (märkt 237): ett projekt som följer baslinjen planeras
+-- inte förrän ägaren har svarat Proceed. Timplaneringen (230:s zeus_byggplan_planera) och stoppvakten
+-- (zeus_nasta_plan_lagg) går båda genom hindret, så inget av dem väljer eller fastnar på ett sådant projekt.
+create or replace function zeus_nasta_plan_hinder(p_projekt uuid)
+returns text language plpgsql stable security definer set search_path = public as $$
 declare
-  v_projekt uuid;
-  v_id uuid;
+  v_min int := greatest(coalesce((zeus_installning('bygge.nasta_plan_min_timmar') #>> '{}')::int, 1), 0);
+  bp board_projects;
+  pl zeus_byggplaner;
 begin
-  if not coalesce((zeus_installning('bygge.planera_auto') #>> '{}')::boolean, false)
-     or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
-    return null;
+  if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
+    return 'vantar: nödstoppet är på';
   end if;
-  select p.id into v_projekt
-    from board_projects p join zeus_projektmandat m on m.project_id = p.id
-   where p.status = 'aktiv' and m.budget_bygge_sek > 0
-     and zeus_byggplan_kvar(p.id) >= 5
-     and zeus_projekt_baslinje_godkand(p.id)
-     and not exists (select 1 from zeus_byggplaner b where b.project_id = p.id and b.status in ('forslag', 'godkand'))
-     and not exists (select 1 from agent_tasks t
-                      where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || p.id || ']%'
-                        and (t.status in ('pending', 'claimed', 'running', 'waiting_approval')
-                             or t.created_at > now() - interval '24 hours'))
-   order by p.created_at
-   limit 1;
-  if v_projekt is null then
-    return null;
+  if not coalesce((zeus_installning('bygge.planera_auto') #>> '{}')::boolean, false) then
+    return 'vantar: Zeus planerar inte själv (bygge.planera_auto är av)';
   end if;
-  insert into agent_tasks (goal, workspace_id)
-  values (zeus_byggplan_planeringsmal(v_projekt), (select id from zeus_workspaces where slug = 'zeus'))
-  returning id into v_id;
-  insert into agent_events (task_id, event_type, data)
-  values (v_id, 'byggplan_planering', jsonb_build_object('project_id', v_projekt));
-  return v_id;
+  select * into bp from board_projects where id = p_projekt;
+  if bp.id is null or bp.status <> 'aktiv' or bp.phase in ('Pausat', 'Avvecklat') or zeus_projekt_pausar(p_projekt) then
+    return 'vantar: projektet är inte aktivt eller pausas';
+  end if;
+  -- Zeus egen cell planeras av självbygget (211), inte här.
+  if exists (select 1 from zeus_projekt_infra i where i.project_id = p_projekt and i.sjalv) then
+    return 'vantar: Zeus egen cell planeras av självbygget (211)';
+  end if;
+  -- 237: ett projekt som följer baslinjen planeras först efter ägarens Proceed.
+  if not zeus_projekt_baslinje_godkand(p_projekt) then
+    return 'vantar: projektets baslinje väntar på ägarens Proceed eller Adjust (237)';
+  end if;
+  if not exists (select 1 from zeus_projektmandat m where m.project_id = p_projekt and m.budget_bygge_sek > 0) then
+    return 'budget: projektet har inget mandat med byggbudget';
+  end if;
+  if zeus_byggplan_kvar(p_projekt) < 5 then
+    return 'budget: mindre än 5 kr återstår av byggbudgeten (' || round(zeus_byggplan_kvar(p_projekt), 2) || ' kr)';
+  end if;
+  if exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.status in ('forslag', 'godkand')) then
+    return 'vantar: en plan väntar på ja eller byggs';
+  end if;
+  if exists (select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || p_projekt || ']%'
+               and t.status in ('pending', 'claimed', 'running', 'waiting_approval')) then
+    return 'vantar: ett planeringsuppdrag pågår';
+  end if;
+  if exists (select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || p_projekt || ']%'
+               and t.created_at > now() - interval '24 hours') then
+    return 'vantar: högst ett planeringsuppdrag per projekt och dygn';
+  end if;
+  -- Ett nej utan kommentar: Zeus väntar 7 dagar. Ett nej med kommentar, eller ny information efteråt (ägarens
+  -- kommentar på ett beslut eller en riktning, samma regel som timspärren), släpper spärren: Zeus föreslår en ny
+  -- inom ett dygn med kommentaren som underlag (189).
+  if exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.status = 'avslagen'
+               and b.beslutad_at > now() - interval '7 days'
+               and not exists (select 1 from zeus_agarbeslut a where a.byggplan_id = b.id
+                                 and nullif(btrim(coalesce(a.kommentar, '')), '') is not null)
+               and not exists (select 1 from zeus_agarbeslut a where a.project_id = p_projekt
+                                 and nullif(btrim(coalesce(a.kommentar, '')), '') is not null and a.besvarad_at > b.beslutad_at)
+               and not exists (select 1 from zeus_overstyrningar o where o.project_id = p_projekt and o.kontroll = 'riktning'
+                                 and o.skapad_at > b.beslutad_at)) then
+    return 'vantar: ägaren sa nej till ett planförslag utan kommentar för mindre än 7 dagar sedan';
+  end if;
+  select * into pl from zeus_byggplaner where project_id = p_projekt order by version desc limit 1;
+  if pl.status = 'klar' and coalesce(pl.klar_at, pl.created_at) > now() - make_interval(hours => v_min)
+     and not exists (select 1 from zeus_agarbeslut a where a.project_id = p_projekt and a.kommentar is not null
+                       and a.besvarad_at > coalesce(pl.klar_at, pl.created_at))
+     and not exists (select 1 from zeus_overstyrningar o where o.project_id = p_projekt and o.kontroll = 'riktning'
+                       and o.skapad_at > coalesce(pl.klar_at, pl.created_at)) then
+    return 'vantar: plan v' || pl.version || ' blev klar för mindre än ' || v_min || ' timmar sedan och ingen ny information har kommit';
+  end if;
+  return null;
 end $$;
-revoke all on function zeus_byggplan_planera() from public, anon, authenticated, service_role;
+revoke all on function zeus_nasta_plan_hinder(uuid) from public, anon, authenticated, service_role;
 
 -- En färdig rapport som ägaren lämnar med importen (till exempel Claudes läsning av repot på hans uppdrag). Den sparas
 -- som version 1 och blir frågan i beslutskön; ägaren svarar Proceed eller Adjust där. Inget svar tas emot via SQL, och
@@ -2104,6 +2122,15 @@ begin
     if (select count(*) from agent_events where event_type = 'uppdrag_vantar_baslinje') <> n then
       m[9] := coalesce(m[9], 'timplaneringen valde ett projekt utan Proceed');
     end if;
+    -- 230:s hinder säger varför, och stoppvakten avbryts inte av ett projekt utan Proceed.
+    if zeus_nasta_plan_hinder(pm) is distinct from 'vantar: projektets baslinje väntar på ägarens Proceed eller Adjust (237)' then
+      m[9] := coalesce(m[9], 'hindret för nästa plan nämner inte baslinjen: ' || coalesce(zeus_nasta_plan_hinder(pm), 'inget'));
+    end if;
+    begin
+      perform zeus_stoppvakt();
+    exception when others then
+      m[9] := coalesce(m[9], 'stoppvakten avbröts: ' || sqlerrm);
+    end;
     if zeus_byggplan_planera_projekt(pm) is not null then
       m[9] := coalesce(m[9], 'planeringen gick före Proceed');
     end if;
