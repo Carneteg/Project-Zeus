@@ -20,6 +20,13 @@
 --    den föregående order som en rättningsorder pekar på i foregaende) utforskar inte; trappan styr som förut.
 --    Bara det närmaste ledet i kedjan prövas: rättningsordern skapas när den föregående ordern underkänts, så det
 --    försöket finns på den föregående ordern. En längre kedja har sitt underkända försök i varje led.
+--    En leverantör som har ett syskon i projektet som bygger, granskas eller har en aktiv körning (med sin
+--    bygg_leverantor eller sitt ägarval, samma villkor som 211:s spärr i zeus_moln_nasta_bygge nedan) utforskas inte,
+--    eftersom förbedömningen körs efter starten och annars kunde ge två samtidiga byggen hos samma leverantör. Finns
+--    ingen kandidat kvar gäller trappans billigaste val med utforskning false (utforskning_avstod loggas).
+--    Kvar (oförändrat från 224): trappans eget billigaste val ser inte på syskon som kör. Urvalet startar ordern för
+--    dess bygg_leverantor eller ägarval, men förbedömningen kan sedan välja en annan leverantör som är upptagen. Det
+--    rättas inte här, eftersom en uteslutning i trappan ändrar nivåvalet och stoppet "Ingen modell" för alla ordrar.
 -- 3. Ryms utforskningsmodellen inte i orderns återstående budget eller i modellens månadstak (zeus_modell_inom_tak)
 --    blir valet det billigaste, som förut, i stället för att ordern stoppas. Budget, tak, granskare från en annan
 --    leverantör, valbarhet och tiden prövas sedan oförändrat på det valda.
@@ -40,7 +47,7 @@
 --    finns redan som en källa (zeus_byggorder_agarval, som förbedömningen använder), ingen data i drift behöver
 --    skrivas om för att en redan gjord överstyrning (t.ex. nr 265) ska gälla, och ordern behåller sitt eget
 --    modellval om ägaren ersätter eller tar bort sitt val.
--- 6. zeus_selftest_utforska_226(): 27 prov i en återrullad transaktion. bygge.modell_utforska_procent har max 50 i
+-- 6. zeus_selftest_utforska_226(): 32 prov i en återrullad transaktion. bygge.modell_utforska_procent har max 50 i
 --    Kommandobryggan; provet höjer max till 100 inom sin egen transaktion. tests/db/utforska_mutation_226.sql slår
 --    ut varje nytt villkor ett i taget och kräver att rätt prov blir rött.
 --
@@ -77,6 +84,7 @@ declare
   v_billigast text;  -- 226: trappans billigaste val när utforskningen valde en annan
   u record;  -- 226: den minst prövade kandidaten på steget
   v_provade bigint;  -- 226: avslutade byggförsök för den utforskade modellen
+  v_upptagna text[];  -- 226: leverantörer med ett syskon i projektet som bygger, granskas eller körs
 begin
   if zeus_request_role() not in ('service_role', '') then
     raise exception 'zeus_spärr: bara molnbygget sparar en förbedömning';
@@ -178,9 +186,20 @@ begin
     -- resultat. Det är utforskning bara när modellen skiljer sig från trappans billigaste val (alltså minst två
     -- kandidater). Inte vid ett omförsök efter ett försök som inte godkändes, på ordern eller på den föregående order
     -- som en rättningsorder pekar på (foregaende). Ryms modellen inte i budget eller månadstak gäller trappans val.
+    -- En leverantör som har ett syskon i projektet som bygger, granskas eller har en aktiv körning (med sin
+    -- bygg_leverantor eller sitt ägarval, samma villkor som 211:s spärr i zeus_moln_nasta_bygge) utforskas inte;
+    -- utforskningen får inte ge två samtidiga byggen hos samma leverantör.
     v_tal := abs(('x' || substr(md5(o.id::text), 1, 7))::bit(28)::int) % 100;
     if v_tal < v_utforska
        and not exists (select 1 from zeus_forsok x where x.order_id in (o.id, o.foregaende) and x.resultat <> 'godkand') then
+      select coalesce(array_agg(distinct l.leverantor) filter (where l.leverantor is not null), '{}') into v_upptagna
+        from zeus_byggorder a
+        left join zeus_moln_korningar km on km.byggorder_id = a.id and km.status in ('begard', 'startad')
+        left join lateral (select g ->> 'leverantor' as leverantor
+                             from zeus_byggorder_agarval(a.id) g where g ->> 'modell' is not null) ga on true
+        cross join lateral (values (a.bygg_leverantor), (ga.leverantor)) l(leverantor)
+       where a.project_id = o.project_id and a.id <> o.id
+         and (a.status in ('byggs', 'granskas') or km.id is not null);
       select c.* into u
         from (select f.provider, f.model, f.niva, p.prognos,
                      round(p.prognos / greatest(coalesce(zeus_modell_andel_godkanda(f.provider, f.model, 'bygg'), 1), 0.2), 2) as per_godkand,
@@ -191,10 +210,13 @@ begin
                where f.vag = 'api' and f.niva = k.niva and p.prognos is not null
                  and exists (select 1 from zeus_routing r where r.provider = f.provider and r.model = f.model
                                and r.klass in ('koda-liten', 'koda-stor'))
-                 and zeus_modell_anropbar(f.provider, f.model)) c
+                 and zeus_modell_anropbar(f.provider, f.model)
+                 and not f.provider = any(v_upptagna)) c
        order by c.provade, c.per_godkand, c.prognos, c.provider, c.model
        limit 1;
-      if (u.provider, u.model) is distinct from (k.provider, k.model) then
+      if u.model is null then
+        v_utf_avstod := 'Alla leverantörer på steget har ett syskon som bygger, granskas eller körs. Trappans billigaste val gäller.';
+      elsif (u.provider, u.model) is distinct from (k.provider, k.model) then
         if u.prognos <= v_kvar and zeus_modell_inom_tak(u.provider, u.model, u.prognos) then
           v_billigast := k.provider || '/' || k.model;
           v_provade := u.provade;
@@ -435,6 +457,7 @@ declare
   r jsonb; v jsonb; ide uuid; p uuid; o1 uuid; o2 uuid; o3 uuid; tk1 uuid; tk2 uuid; tk3 uuid; msg text; i int; fel text;
   v_tal int; n_s int; g_s int; n_k int;
   x record;
+  byggs_fel text;
   son text := 'claude-sonnet-5-5';
   kim text := 'kimi-k3';
   res text[] := array[]::text[];
@@ -559,6 +582,7 @@ begin
     res := res || (case when (v ->> 'utforskning') is distinct from 'true' then 'utforskning true saknas i valet'
                         when v ->> 'utforskning_billigast' is distinct from 'anthropic/' || son then 'billigaste valet saknas: ' || v::text
                         when (v ->> 'utforskning_provade')::int is distinct from 2 then 'antalet försök är inte 2: ' || v::text
+                        when (v ->> 'utforskning_procent')::int is distinct from 100 then 'procenten loggades inte som 100: ' || v::text
                         when (select f.val ->> 'utforskning' from zeus_byggorder_forbedomning f where f.order_id = o1 order by f.id desc limit 1)
                              is distinct from 'true' then 'förbedömningens rad saknar utforskning true'
                         when not exists (select 1 from agent_events e where e.task_id = tk1 and e.event_type = 'byggorder_forbedomning'
@@ -639,6 +663,15 @@ begin
                         then 'samma modell som det billigaste loggades som utforskning: ' || v::text else 'ok' end);
     delete from zeus_forsok where provider = 'moonshot' and model = kim and felsignatur = 'tidsgrans226';
 
+    -- Försöken räknas per modell, inte per leverantör: opus (anthropic, inga försök) på steget är minst prövad fast
+    -- anthropic har fler försök än moonshot.
+    update zeus_modell_formaga set niva = 2 where provider = 'anthropic' and model = 'claude-opus-5-5';
+    v := zeus_byggorder_forbedomning_spara(tk1, bed);
+    res := res || (case when v ->> 'modell' is distinct from 'claude-opus-5-5' or (v ->> 'utforskning') is distinct from 'true'
+                          or (v ->> 'utforskning_provade')::int is distinct from 0
+                        then 'försöken räknades inte per modell: ' || v::text else 'ok' end);
+    update zeus_modell_formaga set niva = 3 where provider = 'anthropic' and model = 'claude-opus-5-5';
+
     -- Samma villkor som vanliga valet: en anropbar modell utan kodroutning, eller som inte går via api, prövas inte.
     update zeus_modell_formaga set niva = 2 where provider = 'anthropic' and model = 'claude-haiku-5-5';
     v := zeus_byggorder_forbedomning_spara(tk1, bed);
@@ -658,6 +691,12 @@ begin
     v := zeus_byggorder_forbedomning_spara(tk2, bed);
     res := res || (case when v ->> 'modell' is distinct from kim or (v ->> 'utforskning') is distinct from 'true'
                         then 'ett godkänt försök stoppade utforskningen: ' || coalesce(v ->> 'modell', v::text) else 'ok' end);
+    -- (c) omförsök efter ett försök som slog i tidsgränsen (fel, inte underkänt): utforskar inte heller
+    insert into zeus_forsok (project_id, order_id, task_id, uppgiftstyp, niva, provider, model, resultat, felsignatur)
+    values (p, o2, tk2, 'bygg', 2, 'anthropic', son, 'fel', 'tidsgrans');
+    v := zeus_byggorder_forbedomning_spara(tk2, bed);
+    res := res || (case when v ->> 'modell' is distinct from son or (v ->> 'utforskning') is distinct from 'false'
+                        then 'omförsöket efter tidsgränsen utforskade: ' || v::text else 'ok' end);
     -- (c) omförsök efter ett underkänt försök: trappan styr (samma val som med 0 %)
     insert into zeus_forsok (project_id, order_id, task_id, uppgiftstyp, niva, provider, model, resultat, felsignatur)
     values (p, o2, tk2, 'bygg', 2, 'anthropic', son, 'underkand', 'ci_rod');
@@ -699,6 +738,35 @@ begin
                         when (v ->> 'utforskning') is distinct from 'false' or not v ? 'agarval'
                         then 'ägarens val loggades som utforskning: ' || v::text else 'ok' end);
 
+    -- Utforskningen väljer aldrig en leverantör som har ett syskon som bygger, granskas eller körs. Del 3 bygger med
+    -- moonshot: del 1 (100 %) får trappans val i stället för kimi, och byggs inte bredvid ett moonshot-bygge.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'byggs', bygg_leverantor = 'moonshot', bygg_modell = kim where id = o3;
+    perform set_config('zeus.byggorder_fn', '', true);
+    v := zeus_byggorder_forbedomning_spara(tk1, bed);
+    res := res || (case when not coalesce((v ->> 'bygg')::boolean, false) then 'delen byggdes inte: ' || v::text
+                        when v ->> 'leverantor' = 'moonshot' then 'utforskningen valde moonshot bredvid ett moonshot-bygge: ' || v::text
+                        when v ->> 'modell' is distinct from son or (v ->> 'utforskning') is distinct from 'false'
+                        then 'trappans val gällde inte: ' || v::text else 'ok' end);
+    -- Del 3 granskas med en annan leverantör men ägaren har valt moonshot för dess nästa försök: moonshot är upptagen.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'granskas', bygg_leverantor = 'gemini_vertex_eu', bygg_modell = 'gemini-3.5-flash-lite' where id = o3;
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform zeus_beslut_overstyr('byggorder', o3::text, jsonb_build_object('leverantor', 'moonshot', 'modell', kim),
+                                 'Selftest 226: ägaren vill ha kimi för del 3.');
+    perform set_config('request.jwt.claims', '', true);
+    v := zeus_byggorder_forbedomning_spara(tk1, bed);
+    fel := case when v ->> 'modell' is distinct from son or (v ->> 'utforskning') is distinct from 'false'
+                then 'syskonets ägarval räknades inte som upptaget: ' || v::text end;
+    -- Kontroll: del 3 kör inte (planerad): kimi utforskas som förut.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'planerad' where id = o3;
+    perform set_config('zeus.byggorder_fn', '', true);
+    v := zeus_byggorder_forbedomning_spara(tk1, bed);
+    res := res || coalesce(fel, case when v ->> 'modell' is distinct from kim or (v ->> 'utforskning') is distinct from 'true'
+                                     then 'kontroll: ett syskon som inte kör hindrade utforskningen: ' || v::text else 'ok' end);
+
     -- Lika många försök: billigast per godkänt resultat. Sonnet får så många underkända att kimi blir billigast per
     -- godkänt, och kimi lika många avslutade försök som sonnet. Den minst prövade är då trappans val, alltså ingen
     -- utforskning; med en annan ordning vid lika (t.ex. prognosen) hade sonnet valts.
@@ -732,6 +800,14 @@ begin
     m := m || (case when zeus_moln_nasta_bygge() is not distinct from o2 then 'del 2 startade bredvid samma leverantör utan ägarval'
                     when not zeus_modell_anropbar('gemini_vertex_eu', 'gemini-3.5-flash-lite') then 'provets granskare kan inte anropas'
                     else 'ok' end);
+    -- Samma med ett syskon som bygger (status byggs) i stället för granskas.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'byggs' where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    byggs_fel := case when zeus_moln_nasta_bygge() is not distinct from o2 then 'del 2 startade bredvid ett syskon som bygger med samma leverantör' end;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'granskas' where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set bygg_leverantor = 'moonshot', bygg_modell = kim where id = o2;
     perform set_config('zeus.byggorder_fn', '', true);
@@ -833,13 +909,18 @@ begin
   test := '(e) utforskningsmodellens månadstak nås: billigast i stället, inget stopp'; ok := res[8] = 'ok'; detalj := res[8]; return next;
   test := '(f) bara en kandidat på steget: billigast, ingen utforskning'; ok := res[9] = 'ok'; detalj := res[9]; return next;
   test := 'fel och tidsgräns räknas som prövade; samma modell som billigast är ingen utforskning'; ok := res[10] = 'ok'; detalj := res[10]; return next;
-  test := 'samma villkor: utan kodroutning eller utan api prövas modellen inte'; ok := res[11] = 'ok'; detalj := res[11]; return next;
-  test := '(c) negativt: ett godkänt försök på ordern hindrar inte utforskningen'; ok := res[12] = 'ok'; detalj := res[12]; return next;
-  test := '(c) omförsök efter ett underkänt försök: trappan styr, ingen utforskning'; ok := res[13] = 'ok'; detalj := res[13]; return next;
-  test := '(c) rättningsorder: ett underkänt försök på föregående order hindrar utforskningen'; ok := res[14] = 'ok'; detalj := res[14]; return next;
-  test := '(d) ägarens modellval gäller före utforskningen'; ok := res[15] = 'ok'; detalj := res[15]; return next;
-  test := 'lika många försök: billigast per godkänt resultat'; ok := res[16] = 'ok'; detalj := res[16]; return next;
+  test := 'försöken räknas per modell, inte per leverantör'; ok := res[11] = 'ok'; detalj := res[11]; return next;
+  test := 'samma villkor: utan kodroutning eller utan api prövas modellen inte'; ok := res[12] = 'ok'; detalj := res[12]; return next;
+  test := '(c) negativt: ett godkänt försök på ordern hindrar inte utforskningen'; ok := res[13] = 'ok'; detalj := res[13]; return next;
+  test := '(c) omförsök efter ett försök som slog i tidsgränsen: ingen utforskning'; ok := res[14] = 'ok'; detalj := res[14]; return next;
+  test := '(c) omförsök efter ett underkänt försök: trappan styr, ingen utforskning'; ok := res[15] = 'ok'; detalj := res[15]; return next;
+  test := '(c) rättningsorder: ett underkänt försök på föregående order hindrar utforskningen'; ok := res[16] = 'ok'; detalj := res[16]; return next;
+  test := '(d) ägarens modellval gäller före utforskningen'; ok := res[17] = 'ok'; detalj := res[17]; return next;
+  test := 'upptagen leverantör: ett syskon som bygger med leverantören utforskas inte'; ok := res[18] = 'ok'; detalj := res[18]; return next;
+  test := 'upptagen leverantör: syskonets ägarval räknas, ett syskon som inte kör hindrar inte'; ok := res[19] = 'ok'; detalj := res[19]; return next;
+  test := 'lika många försök: billigast per godkänt resultat'; ok := res[20] = 'ok'; detalj := res[20]; return next;
   test := 'molnet: utan ägarval oförändrat, samma leverantör som ett syskon som granskas väntar'; ok := m[1] = 'ok'; detalj := m[1]; return next;
+  test := 'molnet: samma leverantör som ett syskon som bygger väntar'; ok := byggs_fel is null; detalj := byggs_fel; return next;
   test := 'molnet: utan ägarval oförändrat, en annan leverantör startar'; ok := m[2] = 'ok'; detalj := m[2]; return next;
   test := 'molnet: ägarval till syskonets leverantör väntar'; ok := m[3] = 'ok'; detalj := m[3]; return next;
   test := 'molnet: ägarval till en annan leverantör startar bredvid syskonet med den ursprungliga'; ok := m[4] = 'ok'; detalj := m[4]; return next;

@@ -1,5 +1,5 @@
 -- 226: förbedömningen utforskar enligt bygge.modell_utforska_procent, och molnets urval använder ägarens modellval.
--- Självtestet ska ge 27 av 27 gröna; allt rullas tillbaka. Körs av tests/db/selftest.sh.
+-- Självtestet ska ge 32 av 32 gröna; allt rullas tillbaka. Körs av tests/db/selftest.sh.
 \set ON_ERROR_STOP on
 begin;
 do $$
@@ -9,7 +9,7 @@ begin
     n := n + 1;
     if not r.ok then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
-  if n <> 27 then raise exception '226: väntade 27 prov, fick %: %', n, fel; end if;
+  if n <> 32 then raise exception '226: väntade 32 prov, fick %: %', n, fel; end if;
   if fel <> '' then raise exception '226: självtest rött: %', fel; end if;
   if has_function_privilege('authenticated', 'zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'execute')
      or has_function_privilege('anon', 'zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'execute')

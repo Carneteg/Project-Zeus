@@ -102,13 +102,13 @@ select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  E'r.klass in (''koda-liten'', ''koda-stor''))\n                 and zeus_modell_anropbar(f.provider, f.model)) c',
-  E'r.klass in (''koda-liten'', ''koda-stor'') or true)\n                 and zeus_modell_anropbar(f.provider, f.model)) c', 'samma villkor');
+  E'r.klass in (''koda-liten'', ''koda-stor''))\n                 and zeus_modell_anropbar(f.provider, f.model)\n',
+  E'r.klass in (''koda-liten'', ''koda-stor'') or true)\n                 and zeus_modell_anropbar(f.provider, f.model)\n', 'samma villkor');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'and zeus_modell_anropbar(f.provider, f.model)) c',
-  ') c', '(b) 100 %');
+  E'and zeus_modell_anropbar(f.provider, f.model)\n                 and not f.provider',
+  'and not f.provider', '(b) 100 %');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
@@ -135,9 +135,44 @@ select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
   '''utforskning_billigast'', v_billigast',
   '''utforskning_billigast'', null', '(b) utforskningen loggas');
 rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  ' and not f.provider = any(v_upptagna)',
+  '', 'upptagen leverantör: ett syskon som bygger');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  '(values (a.bygg_leverantor), (ga.leverantor))',
+  '(values (a.bygg_leverantor))', 'upptagen leverantör: syskonets ägarval');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'and (a.status in (''byggs'', ''granskas'') or km.id is not null);',
+  'and true;', 'upptagen leverantör: syskonets ägarval');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'x.resultat <> ''godkand''',
+  'x.resultat = ''underkand''', '(c) omförsök efter ett försök som slog i tidsgränsen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'x.model = f.model and ',
+  '', 'försöken räknas per modell');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  '''utforskning_procent'', v_utforska',
+  '''utforskning_procent'', null', '(b) utforskningen loggas');
+rollback;
 -- Villkoret p.prognos is not null i utforskningens urval prövas inte här: zeus_modell_anropbar kräver priser, så en
 -- anropbar modell har alltid en prognos och mutationen är ekvivalent. Villkoret står kvar som i det vanliga valet.
 -- Molnets urval
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'and (a.status in (''byggs'', ''granskas'') or k.id is not null))',
+  'and (a.status in (''granskas'') or k.id is not null))', 'molnet: samma leverantör som ett syskon som bygger');
+rollback;
 begin;
 select pg_temp.mutera('zeus_moln_nasta_bygge()',
   'and zeus_modell_anropbar(eb.leverantor, eb.modell)',
