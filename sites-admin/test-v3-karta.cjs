@@ -190,6 +190,42 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
     assert((tab.match(/class="hant-rad"/g) || []).length === 3, 'en rad per händelse');
   }
 
+  // Byggordrarna: vem som bygger och granskar på en del i planen, och Senaste bygge ur den godkända planen.
+  {
+    const T2 = new Date(Date.now() - 72e5).toISOString();
+    const order = (id, plan, del, status, x = {}) => ({ id: U(id), plan_id: U(plan), project_id: P, del_nr: del, status, kostnad_sek: null, utfall: null,
+      bygg_leverantor: null, bygg_modell: null, granskare_leverantor: null, granskare_modell: null, created_at: T2, uppdaterad_at: T2, ...x });
+    const d = bas();
+    d.zeus_byggplaner = [{ id: U(60), project_id: P, version: 4, status: 'ersatt' }, { id: U(61), project_id: P, version: 5, status: 'godkand' }];
+    d.zeus_byggorder = [
+      // Den gamla stoppade ordern ur den ersatta planen är senast ändrad, men ska inte visas.
+      order(70, 60, 1, 'stoppad', { utfall: 'Planen ersattes av version 5', uppdaterad_at: T, bygg_leverantor: 'anthropic', bygg_modell: 'claude-gammal-1' }),
+      order(71, 61, 1, 'granskas', { kostnad_sek: 6.19, bygg_leverantor: 'anthropic', bygg_modell: 'claude-sonnet-9', granskare_leverantor: 'gemini_vertex_eu', granskare_modell: 'gemini-9-pro' }),
+      order(72, 61, 3, 'planerad'),
+    ];
+    d.zeus_roadmap.push({ niva: 'projekt', project_id: P, kolumn: 'pagar', rubrik: 'Del 1: Skelett', detalj: 'Granskas · 6.19 kr', ref: 'plan v5', ordning: 1, kalla: 'byggplan' });
+    d.zeus_audit.push(audit('senaste_bygge', 'Senaste bygge och granskning', 'Del 1 stoppad: Planen ersattes av version 5', 'fel', P));
+    s = await lagen(d); h = s.h();
+    const modeller = 'byggare Claude Sonnet 9 (Anthropic) · granskare Gemini 9 Pro (Vertex EU)';
+    assert(h.includes('Granskas · 6.19 kr · ' + modeller), 'en order som granskas visar byggare och granskare på kortet');
+    assert(/<b>Del 3: Fristående körare<\/b>(?!<span class="dampad">[^<]*byggare)/.test(h) && !/Del 3: Fristående körare<\/b><span[^>]*>[^<]*(byggare|granskare)/.test(h), 'en planerad order utan vald modell visar ingen modell');
+    assert(!h.includes('Planen ersattes') && !h.includes('Gammal'), 'den ersatta planens stoppade order visas inte');
+    s.ctx.oppna('roadmap:del-1:-skelett'); p = s.p();
+    assert(p.includes(modeller) && p.includes('plan v5'), 'panelen visar samma rader');
+    s.ctx.oppna('byggplan'); p = s.p();
+    assert(p.includes('data-karta-lage="ok"') && p.includes('Del 1 granskas · ' + modeller) && !p.includes('stoppad'), 'Senaste bygge visar den godkända planens order');
+    s.ctx.oppna('cell:' + P); p = s.p();
+    assert(!p.includes('Planen ersattes') && !p.includes('data-karta-lage="fel"'), 'cellen är inte röd av den ersatta planen');
+    // Utan godkänd plan: senast ändrade ordern som inte hör till en ersatt plan. Okänd leverantör visas rått, escapat.
+    d.zeus_byggplaner = [{ id: U(60), project_id: P, version: 4, status: 'ersatt' }, { id: U(61), project_id: P, version: 5, status: 'forslag' }];
+    d.zeus_byggorder[1] = order(71, 61, 1, 'underkand', { utfall: 'Testerna <b>röda</b>', granskare_leverantor: '<i>lev' });
+    s = await lagen(d); h = s.h();
+    assert(h.includes('Del 1 underkänd: Testerna &lt;b&gt;röda&lt;/b&gt; · granskare &lt;i&gt;lev') && !h.includes('<i>lev') && !h.includes('Planen ersattes'), 'senaste icke ersatta ordern, escapat');
+    // Byggordrarna som inte kan läsas: auditraden står kvar som den är och källan sägs ut.
+    s = setup(d, 'zeus_byggorder'); await s.ctx.vyKarta();
+    s.ctx.oppna('bryggan'); assert(s.p().includes('byggordrarna') && s.h().includes('Planen ersattes'), 'oläsbara byggordrar ändrar inget och sägs ut');
+  }
+
   // Tom databas: inget väntar, inget påhittat.
   s = setup({ zeus_beslutsko: [], zeus_roadmap: [], zeus_audit: [], zeus_cell_ekonomi: [], zeus_cell_styrning: [], zeus_felko: [], zeus_handelselogg: [], zeus_claude_instruktioner: [] });
   await s.ctx.vyKarta(); h = s.h();
