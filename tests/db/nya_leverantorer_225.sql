@@ -1,7 +1,7 @@
 -- 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp. Självtestet zeus_selftest_nya_leverantorer_225 ska
--- vara grönt i alla sex delar: leverantörerna finns utan personuppgifter, routningen ligger sist i rollens
+-- vara grönt i alla sju delar: leverantörerna finns utan personuppgifter, routningen ligger sist i rollens
 -- klasser med pris, las-stor är kvar bara i Vertex EU, adresserna godtar bara leverantörens egna värdar,
--- nycklarna kan sparas (bara i zeus och projekt) och modellerna är inte anropbara utan nyckel. Provet kräver
+-- nycklarna kan sparas (bara i zeus och projekt) och modellerna är inte anropbara utan nyckel men är det med en aktiv nyckel i projekt. Provet kräver
 -- också att routningen, inställningarna och nycklarna är oförändrade efteråt. Allt rullas tillbaka. Körs av
 -- tests/db/selftest.sh.
 \set ON_ERROR_STOP on
@@ -23,7 +23,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.aktiv::text, '|' order by x.id) from zeus_secrets x), ''))
     into efter;
   if fel <> '' then raise exception '225: självtestet är rött: %', fel; end if;
-  if n <> 6 then raise exception '225: självtestet gav % rader, väntade 6', n; end if;
+  if n <> 7 then raise exception '225: självtestet gav % rader, väntade 7', n; end if;
   if fore <> efter then raise exception '225: självtestet lämnade ändrad routning, adress eller nyckel efter sig'; end if;
   -- Den nuvarande förstahanden i varje klass är densamma som före 225: ingen ny leverantör står först.
   if exists (select 1 from zeus_routing x

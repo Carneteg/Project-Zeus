@@ -38,7 +38,7 @@
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
-  serviceRoleCaller, settingInt, shouldFallBack, skipReason,
+  personuppgiftSkip, serviceRoleCaller, settingInt, shouldFallBack, skipReason,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
@@ -241,7 +241,9 @@ Deno.serve(async (req: Request) => {
     }
     if (!order.length && !lasStor) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
-    const active = (await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[]).map((p) => p.id);
+    const aktiva = await db("zeus_providers?aktiv=is.true&select=id,personuppgifter_ok") as { id: string; personuppgifter_ok?: boolean }[];
+    const active = aktiva.map((p) => p.id);
+    const personuppgifterOk = aktiva.filter((p) => p.personuppgifter_ok === true).map((p) => p.id);
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
     // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
     // Går statusen inte att läsa prövas leverantörerna som förut.
@@ -279,6 +281,8 @@ Deno.serve(async (req: Request) => {
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
       const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);
       if (reason) { await skip(route, steg, reason); continue; }
+      const pu = personuppgiftSkip(route, r.utan_personuppgifter, personuppgifterOk);
+      if (pu) { await skip(route, steg, pu); continue; }
       // Policy v1 is opt-in until attestations and activation are installed
       // atomically. Neither a catalog flag nor a saved key is a live receipt.
       const availability = settings[AVAILABILITY_SETTING];
@@ -336,7 +340,7 @@ Deno.serve(async (req: Request) => {
           if (!region) { await skip(route, steg, "leverantor.gemini_vertex_eu.region är inte en EU-region"); continue; }
         } else {
           const u = openAIUrl(route.provider, settings);
-          if (!u) { await skip(route, steg, `leverantor.${route.provider}.bas_url är inte en https-adress`); continue; }
+          if (!u) { await skip(route, steg, `leverantor.${route.provider}.bas_url är inte leverantörens egen adress`); continue; }
           url = u;
         }
         payload = t.body;

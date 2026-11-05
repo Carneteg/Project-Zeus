@@ -30,7 +30,7 @@
 --    OpenAI-formatet än; MiMos bild-, ljud- och videoförmåga används inte genom växeln).
 -- 6. zeus_vaxel_implementerade(): samma lista som IMPLEMENTERADE i supabase/functions/vaxel/contract.ts, med
 --    191:s fasta search_path; 191:s självtest (zeus_selftest_search_path_konstanter) får den nya listan.
--- 7. zeus_selftest_nya_leverantorer_225(): körs av postgres, rullas tillbaka.
+-- 7. zeus_selftest_nya_leverantorer_225(): körs av postgres, rullas tillbaka (7 prov, varav ett positivt med nyckel).
 --
 -- Nyckelkontrollen (supabase/functions/nyckelkontroll) prövar deepseek och xiaomi_mimo mot modellistan
 -- (200 = fungerar). Qodo har ingen kostnadsfri kontroll: statusen blir okänd tills Qodo-piloten har körts.
@@ -250,6 +250,25 @@ begin
       msg := coalesce(msg || '; ', '') || 'qodo går genom växeln';
     end if;
     test := 'växeln kan anropa dem, men inte utan nyckel; qodo går aldrig genom växeln';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 7. Positivt prov (granskningen P3-1): med en aktiv, fungerande nyckel i projekt blir båda anropbara.
+    msg := null;
+    if pws is null then
+      msg := 'arbetsytan projekt saknas';
+    else
+      perform set_config('zeus.secret_fn', '1', true);
+      update zeus_workspaces set status = 'aktiv' where id = pws and status <> 'aktiv';
+      foreach k in array array['deepseek', 'xiaomi_mimo'] loop
+        insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+        values (gen_random_uuid(), pws, k, 'självtest 225 positivt', gen_random_uuid(), 'yyyy', 'fungerar');
+      end loop;
+      if not zeus_modell_anropbar('deepseek', 'deepseek-flash') then msg := 'deepseek-flash är inte anropbar med nyckel'; end if;
+      if not zeus_modell_anropbar('xiaomi_mimo', 'mimo-v2.6-pro') then
+        msg := coalesce(msg || '; ', '') || 'mimo-v2.6-pro är inte anropbar med nyckel';
+      end if;
+    end if;
+    test := 'med en aktiv nyckel i projekt är båda modellerna anropbara';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     raise exception 'zeus_selftest_rollback';

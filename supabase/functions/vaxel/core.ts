@@ -1,10 +1,10 @@
 // Växelns rena logik: inget nätverk, ingen databas. Testas i vaxel_test.ts.
-import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER } from "./contract.ts";
+import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, PERSONUPPGIFTSSPARR } from "./contract.ts";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
-const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
+const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "utan_personuppgifter", "underkannanden", "trace_id",
   "prompt_version", "idempotency_key", "exekverare", "request"];
 const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config"];
 
@@ -22,6 +22,8 @@ export type VaxelRequest = {
   task_id?: string | null;
   klass: string;
   kritisk?: boolean;
+  /** 225: anroparen intygar att anropet inte bär personuppgifter, kunddata, leads eller ägarens fritext. Standard false. */
+  utan_personuppgifter?: boolean;
   underkannanden?: number;
   trace_id: string;
   prompt_version: string;
@@ -90,6 +92,7 @@ export function validateRequest(body: unknown): string[] {
   if (b.task_id != null && !(typeof b.task_id === "string" && UUID.test(b.task_id))) e.push("ogiltigt task_id");
   if ("klass" in b && !(KLASSER as readonly string[]).includes(b.klass as string)) e.push("okänd klass");
   if ("kritisk" in b && typeof b.kritisk !== "boolean") e.push("kritisk ska vara true/false");
+  if ("utan_personuppgifter" in b && typeof b.utan_personuppgifter !== "boolean") e.push("utan_personuppgifter ska vara true/false");
   if ("underkannanden" in b && !(Number.isInteger(b.underkannanden) && (b.underkannanden as number) >= 0 &&
       (b.underkannanden as number) <= 10)) {
     e.push("underkannanden ska vara 0–10");
@@ -536,6 +539,16 @@ export function skipReason(route: Route, allowed: string[], activeProviders: str
     return "modellen saknar aktivt pris";
   }
   return null;
+}
+
+/** 225 (P2-1): en leverantör i PERSONUPPGIFTSSPARR hoppas över om anropet inte uttryckligen sätter
+ *  utan_personuppgifter: true, eller om inte ägaren har satt personuppgifter_ok för leverantören. Gäller varje
+ *  steg i kaskaden, även reserven, toppmodellerna och ett modellås. */
+export function personuppgiftSkip(route: Route, utanPersonuppgifter: unknown, personuppgifterOk: string[]): string | null {
+  if (!PERSONUPPGIFTSSPARR.includes(route.provider)) return null;
+  if (personuppgifterOk.includes(route.provider)) return null;
+  if (utanPersonuppgifter === true) return null;
+  return "leverantören tar inte emot personuppgifter och anropet saknar utan_personuppgifter: true";
 }
 
 /** Ett heltal ur zeus_installningar, eller kodens standardvärde om raden saknas. */

@@ -232,7 +232,7 @@ CHECKSUMS = {
     "zeus/governance.v1.json": "9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "ad223c5aca54bc503dbcdc032466c60292e143c9d3fa0a363d65624490918c98",
-    "vaxel/request.schema.json": "ab55ffa2f330784ec0078d6ce19f164be5edcd8c3a0aeaec03a1c58c5835ba7f",
+    "vaxel/request.schema.json": "d778d6cca30b486514614a8fba559e5036322aa4916164c07a496989455aee22",
     "vaxel/response.schema.json": "24bf747e8bd543f4143698433abfb8f2bdaa6f425939b873d28a3c53354407e1",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",

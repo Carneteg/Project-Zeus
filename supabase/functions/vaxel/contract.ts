@@ -43,3 +43,9 @@ export const IMPLEMENTERADE = ["anthropic", "gemini_vertex_eu", "moonshot", "mis
 // 225: DeepSeek och Xiaomi MiMo (docs/specs/MODELLROLLER.md) i OpenAI-format. Bilder översätts inte än, så
 // MiMos bild-, ljud- och videoförmåga används inte genom växeln; ett sådant anrop hoppar över modellen.
 export const OPENAI_FORMAT = ["mistral", "moonshot", "deepseek", "xiaomi_mimo"];
+
+// 225 (granskningen P2-1): de här leverantörerna får bara ett anrop som uttryckligen sätter
+// utan_personuppgifter: true, så länge zeus_providers.personuppgifter_ok är false för dem. Utan flaggan hoppas de
+// över, även som reserv. Regeln gäller i dag bara de nya leverantörerna: att låta den gälla Moonshot, Mistral och
+// övriga med personuppgifter_ok = false ändrar nuvarande byggvägar och är ett eget ägarbeslut.
+export const PERSONUPPGIFTSSPARR = ["deepseek", "xiaomi_mimo"];

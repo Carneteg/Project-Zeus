@@ -36,9 +36,10 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   `apply_migration` med filens exakta text, självtest, lagrad md5 = filens, advisors och kvitto-PR. Passet
   skriver resultatet med `zeus_agarbeslut_verkstall(id, 'verkstalld' | 'misslyckad', text)`. Faller ett steg
   stoppar passet där och skriver `misslyckad` med orsaken; inget körs vidare utan en ny fråga.
-- **qodo-pilot (225, docs/specs/MODELLROLLER.md):** efter fem byggordrar med Qodos tester (etiketten `qodo-pilot`)
-  vägrar `zeus-qodo-tester.yml` att köra. Koordinatorn lägger då en fråga (ovrigt) med pilotens utfall: tester per
-  order, vad granskaren fångade tack vare dem och kostnaden. Ett ja betyder fortsatt drift i en egen PR; ett nej att
+- **qodo-pilot (225, docs/specs/MODELLROLLER.md):** efter fem tagna platser (avslutade körningar av
+  `zeus-qodo-tester.yml` där jobbet `plats` lyckades, även om resten misslyckades) vägrar workflowet att köra.
+  Koordinatorn lägger då en fråga (ovrigt) med pilotens utfall: tester per order, vad granskaren fångade tack vare
+  dem och kostnaden. Ett ja betyder fortsatt drift i en egen PR; ett nej att
   jobbet tas bort. Piloten mergar aldrig och godkänner aldrig.
 - **modellbudget (201, verkställs från 222):** ett ja på "Budgeten räcker inte för Del N" verkställs med
   `zeus_byggorder_budget_hoj(order, belopp, beslut)`. Beloppet är det ägaren skriver i kommentaren, annars den
