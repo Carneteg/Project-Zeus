@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/vaxel/error.v2.json",
   "title": "Växeln: svar vid fel (HTTP 4xx/5xx)",
-  "description": "HTTP-status per fel: ogiltigt_anrop 400, obehorig 401, workspace_ej_tillaten 403, isolering 403, ingen_nyckel 409, modell_last 409, redan_kort 409, ingen_modell 409 (alla modeller i ordningen hoppades över; se hoppade), budget_sparr 402, nodstopp 503, leverantor_fel 502, internt_fel 500.",
+  "description": "HTTP-status per fel: ogiltigt_anrop 400, obehorig 401, workspace_ej_tillaten 403, isolering 403, ingen_nyckel 409, modell_last 409, redan_kort 409, ingen_modell 409 (alla modeller i ordningen hoppades över; se hoppade), budget_sparr 402, nodstopp 503, las_stor_eu_nere 503 (klassen las-stor kunde inte anropa Vertex AI i EU; ingen annan leverantör prövas), leverantor_fel 502, internt_fel 500.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -26,6 +26,7 @@
         "ingen_modell",
         "budget_sparr",
         "nodstopp",
+        "las_stor_eu_nere",
         "leverantor_fel",
         "internt_fel"
       ]
