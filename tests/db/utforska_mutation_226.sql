@@ -1,5 +1,7 @@
 -- Mutationsprov för 226: slås ett av de nya villkoren ut ska zeus_selftest_utforska_226() bli rött i rätt prov.
 -- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh efter självtesterna.
+-- Texterna är så långa att de är unika även i 227:s funktion, som har fler urval med samma villkor. Listan över
+-- upptagna leverantörer ligger sedan 227 i zeus_byggorder_upptagna.
 \set ON_ERROR_STOP 1
 
 create function pg_temp.mutera(p_fn regprocedure, p_gammal text, p_ny text, p_test text)
@@ -92,13 +94,13 @@ select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'where f.vag = ''api'' and f.niva = k.niva',
-  'where f.niva = k.niva', 'samma villkor');
+  '               where f.vag = ''api'' and f.niva = k.niva',
+  '               where f.niva = k.niva', 'samma villkor');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'f.niva = k.niva',
-  'f.niva >= k.niva', '(b) 100 %');
+  '               where f.vag = ''api'' and f.niva = k.niva',
+  '               where f.vag = ''api'' and f.niva >= k.niva', '(b) 100 %');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
@@ -137,18 +139,18 @@ select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  ' and not f.provider = any(v_upptagna)',
-  '', 'upptagen leverantör: ett syskon som bygger');
+  E'\n                 and not f.provider = any(v_upptagna)) c',
+  ') c', 'upptagen leverantör: ett syskon som bygger');
 rollback;
 begin;
-select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+select pg_temp.mutera('zeus_byggorder_upptagna(uuid)',
   '(values (a.bygg_leverantor), (ga.leverantor))',
   '(values (a.bygg_leverantor))', 'upptagen leverantör: syskonets ägarval');
 rollback;
 begin;
-select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'and (a.status in (''byggs'', ''granskas'') or km.id is not null);',
-  'and true;', 'upptagen leverantör: syskonets ägarval');
+select pg_temp.mutera('zeus_byggorder_upptagna(uuid)',
+  'and (a.status in (''byggs'', ''granskas'') or km.id is not null)',
+  'and true', 'upptagen leverantör: syskonets ägarval');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
