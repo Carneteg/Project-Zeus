@@ -22,16 +22,18 @@ BK-C (stopp):
    security definer, har fått grant till anon eller authenticated, nämns i en policy, eller om namnet eller
    kroppen rör auth., vault., secret, is_admin, zeus_request_role, _guard, _spärr, nodstopp, zeus_agarbeslut eller
    zeus_installningar. Därtill finns en uttrycklig lista (057, 059, 061, 217, F36, zeus_byggorder_guard och
-   taket per körning). Att ersätta, ändra eller ta bort ett skyddat objekt är BK-C. Det är också BK-C att skapa
-   en ny security definer-funktion (utom självtester som stängs för anon och authenticated i samma fil), att
-   ge grant till anon, authenticated eller public, att köra `alter function` och att använda
-   `revoke ... from service_role` på något som redan finns.
+   taket per körning). Att ersätta, ändra eller ta bort ett skyddat objekt är BK-C. En ny security
+   definer-funktion är BK-A bara om samma fil stänger den för public, anon och authenticated, den inte får grant
+   till någon annan än service_role, den har set search_path (aldrig med pg_temp först) och kroppen klarar hela
+   klassningen; ett självtest räcker att stänga för anon och authenticated. Grant till anon, authenticated eller
+   public, `alter function` och `revoke ... from service_role` på något som redan finns är BK-C.
 5. Triggers på zeus_agarbeslut, zeus_installningar, board_projects, zeus_providers, zeus_workspaces eller i
    auth och vault.
 6. Farligt var som helst: cron och pg_cron, dblink, lo_*, copy, pg_read*, net.*, http, pg_stat_activity,
-   current_query, set role och set session authorization, och set_config med någon annan nyckel än
-   zeus.drift_ja. I ett självtests återrullade del tillåts också set_config(..., true) för request.jwt.* och
-   zeus.*, och att sänka rollen med set local role till anon, authenticated eller service_role.
+   current_query, set role och set session authorization, och set_config. Undantag: en funktionskropp får sätta
+   en egen inställning som ingen tidigare migration använder, och i ett självtests återrullade del tillåts
+   set_config(..., true) för request.jwt.* och zeus.*, och att sänka rollen med set local role till anon,
+   authenticated eller service_role. zeus.byggorder_fn, zeus.drift_ja och zeus.angra är alltid BK-C.
 7. execute är tillåtet bara med en enda strängliteral, utan ||, concat, format, variabler eller using. Literalen
    klassas med samma regler. Allt annat är BK-C.
 8. En sats i kod (do-block och funktionskroppar) måste börja med ett känt ord: raise, perform, select, insert,
@@ -271,6 +273,9 @@ FARLIGA_PREFIX = ("cron.", "pg_cron", "dblink", "lo_", "pg_read", "net.", "http"
                   "pg_terminate_backend", "pg_cancel_backend", "pg_reload_conf", "pg_ls_", "pg_file", "pg_stat_file",
                   "pg_stat_activity", "current_query", "pg_advisory_lock", "pg_try_advisory_lock",
                   "pg_logical", "pg_replication", "pg_switch_wal", "pg_promote")
+# set_config: inställningar som aldrig får sättas av en migration (markören, vakterna, ångringen).
+FORBJUDNA_GUC = frozenset({"zeus.drift_ja", "zeus.byggorder_fn", "zeus.angra"})
+EGEN_GUC = re.compile(r"^[a-z][a-z0-9_]*\.[a-z0-9_.]+$")
 # set_config: nycklar som är tillåtna i ett självtests återrullade del (med is_local true).
 REGION_SET_CONFIG = re.compile(r"^(request\.jwt\.claims|request\.jwt\.claim\.[a-z_]+|zeus\.[a-z0-9_.]+)$")
 # Ord som får börja en sats i kod (plpgsql och SQL-funktioner).
@@ -488,6 +493,20 @@ def _historik():
     return _HISTORIK
 
 
+_TEXTER = {}
+
+
+def _ny_guc(nyckel, nummer):
+    """Sant om nyckeln är en egen inställning som ingen tidigare migration använder (och inte förbjuden)."""
+    if nyckel in FORBJUDNA_GUC or not EGEN_GUC.match(nyckel) or nyckel.startswith(
+            ("request.", "pgrst.", "pg_", "role", "session", "search_path", "app.settings", "supabase")):
+        return False
+    if not _TEXTER:
+        for f in sorted(MIGRATIONER.glob("[0-9][0-9][0-9]_*.sql")):
+            _TEXTER[f.name[:3]] = f.read_text(encoding="utf-8").lower()
+    return not any("'%s'" % nyckel in text for nr, text in _TEXTER.items() if nummer is None or nr < nummer)
+
+
 def _fore(nummer):
     return [h for h in _historik() if nummer is None or h[0] < nummer]
 
@@ -648,10 +667,11 @@ def _kod(res, toks, var, niva, ctx, djup=0, former=True):
             args, _ = _argument(toks, i + 1)
             nyckel = args[0][0].val if args and len(args[0]) == 1 and args[0][0].kind == "str" else None
             lokal = len(args) == 3 and len(args[2]) == 1 and args[2][0].ar("true")
-            if nyckel == "zeus.drift_ja":
+            if niva == Niva.REGION and nyckel and REGION_SET_CONFIG.match(nyckel) and lokal \
+                    and nyckel not in FORBJUDNA_GUC:
                 continue
-            if niva == Niva.REGION and nyckel and REGION_SET_CONFIG.match(nyckel) and lokal:
-                continue
+            if niva == Niva.RUNTIME and nyckel and _ny_guc(nyckel, ctx.nummer):
+                continue   # en funktionslokal inställning som filen själv inför
             res.stopp("farligt: %s använder set_config(%s)" % (var, nyckel or "okänd nyckel"))
         if t.val == "copy" and (i == 0 or _ar(toks[i - 1], "tecken", ";")):
             res.stopp("farligt: %s använder copy" % var)
@@ -871,6 +891,7 @@ class _Fil:
         self.besokta = set()
         self.revoke_api = {}     # funktion -> roller som stängs
         self.triggers = set()
+        self.nya_definer = set()
 
 
 def _funktion(res, s, ctx):
@@ -888,7 +909,17 @@ def _funktion(res, s, ctx):
     elif not finns and (k in SKYDDADE or any(m in k for m in ("auth.", "vault.", "secret"))):
         res.stopp("skyddat objekt: filen skapar %s med ett skyddat namn" % k)
     if info["definer"] and not sjalvtest:
-        res.stopp("skyddat objekt: %s är security definer" % var)
+        if finns:
+            res.stopp("skyddat objekt: %s är security definer och finns redan" % var)
+        else:
+            # Prövas i slutkontrollen: stängd för public, anon och authenticated, ingen grant utom service_role,
+            # fast search_path och en kropp som klarar hela klassningen.
+            ctx.nya_definer.add(k)
+            sp = _search_path(info["huvud"])
+            if sp is None:
+                res.stopp("security definer: %s saknar set search_path" % var)
+            elif sp[:1] == ["pg_temp"] or any(v.startswith("$") for v in sp):
+                res.stopp("security definer: %s har en search_path som börjar med pg_temp" % var)
     _kod(res, info["huvud"], var + " (huvudet)", Niva.RUNTIME, ctx, former=False)
     if not sjalvtest:
         _kod(res, kropp, var, Niva.RUNTIME, ctx)
@@ -1170,8 +1201,36 @@ def _revoke(res, s, ord_, ctx):
     _kod(res, s, "revoke", Niva.RUNTIME, ctx, former=False)
 
 
+def _search_path(huvud):
+    """Värdena i set search_path (= eller to) i funktionshuvudet, eller None om det saknas."""
+    for i in range(len(huvud) - 2):
+        if huvud[i].ar("set") and huvud[i + 1].ar("search_path"):
+            j = i + 2
+            if huvud[j].ar("to") or _ar(huvud[j], "tecken", "="):
+                j += 1
+            ut = []
+            while j < len(huvud) and (huvud[j].kind in ("str", "ord") or _ar(huvud[j], "tecken", ",")):
+                t = huvud[j]
+                if t.kind == "ord" and t.val in ("as", "language", "security", "set", "stable", "immutable",
+                                                 "volatile", "returns", "cost", "rows", "strict", "leakproof",
+                                                 "parallel", "begin"):
+                    break
+                if t.kind == "str":
+                    ut += [v.strip().strip('"') for v in t.val.split(",") if v.strip()]
+                elif t.kind == "ord":
+                    ut.append(t.val)
+                j += 1
+            return ut
+    return None
+
+
 def _slutkontroll(res, ctx):
-    """Ett självtest som är security definer ska stängas för anon och authenticated i samma fil."""
+    """En ny security definer-funktion ska stängas för public, anon och authenticated i samma fil, och ett
+    självtest som är security definer för anon och authenticated."""
+    for n in ctx.nya_definer:
+        stangd = ctx.revoke_api.get(n, set())
+        if not ({"public", "anon", "authenticated"} <= stangd):
+            res.stopp("security definer: %s stängs inte för public, anon och authenticated i samma fil" % n)
     for n, info in ctx.egna.items():
         if info["definer"] and n.startswith("zeus_selftest_"):
             stangd = ctx.revoke_api.get(n, set())

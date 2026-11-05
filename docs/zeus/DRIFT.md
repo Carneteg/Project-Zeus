@@ -50,8 +50,16 @@ BK-C (stopp):
 
    Det här är BK-C:
    - att ersätta eller ta bort ett skyddat objekt;
-   - att skapa en ny security definer-funktion. Undantaget är självtester som stängs för anon och authenticated
-     i samma fil;
+   - att ersätta en befintlig security definer-funktion;
+   - att skapa en ny security definer-funktion, utom när allt detta gäller:
+     - samma fil stänger den för public, anon och authenticated (`revoke all on function … from public, anon,
+       authenticated`), eftersom EXECUTE annars går till PUBLIC;
+     - den får grant bara till service_role, eller till ingen;
+     - den har `set search_path` med public eller en fast lista, aldrig med pg_temp först;
+     - kroppen klarar hela klassningen.
+
+     Självtester räcker det att stänga för anon och authenticated. En ny security definer-funktion med grant till
+     authenticated är alltid BK-C;
    - varje grant till anon, authenticated eller public, även på funktioner;
    - `alter function`;
    - `revoke … from service_role` på något som redan finns.
@@ -59,9 +67,15 @@ BK-C (stopp):
    `zeus_workspaces` eller i auth och vault, och en policy som vidgar åtkomsten (`true`, anon, public eller ingen
    ägarkontroll).
 6. **Farligt var som helst:** cron och pg_cron, dblink, `lo_*`, copy, `pg_read*`, `net.*`, http,
-   `pg_stat_activity`, `current_query`, set role, set session authorization och `set_config` med någon annan nyckel
-   än `zeus.drift_ja`. I ett självtests återrullade del tillåts dessutom `set_config(…, true)` för `request.jwt.*`
-   och `zeus.*`, och att sänka rollen med `set local role` till anon, authenticated eller service_role.
+   `pg_stat_activity`, `current_query`, set role och set session authorization. `set_config` är också BK-C,
+   med två undantag:
+   - en funktionskropp får sätta en egen inställning som filen själv inför, alltså ett namn som ingen tidigare
+     migration använder;
+   - i ett självtests återrullade del tillåts `set_config(…, true)` för `request.jwt.*` och `zeus.*`.
+
+   `zeus.byggorder_fn`, `zeus.drift_ja`, `zeus.angra` och inställningar som redan används i historiken är alltid
+   BK-C. I ett självtests återrullade del får rollen också sänkas med `set local role` till anon, authenticated
+   eller service_role.
 7. **`execute`** med något annat än en enda strängliteral, till exempel `||`, concat, format, en variabel eller
    `using`.
 8. **DDL i kod.** En sats i ett do-block eller en funktionskropp måste börja med ett känt ord, till exempel raise,
