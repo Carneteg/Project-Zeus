@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_agent_aktivitet.row.v1.json",
+  "title": "Vy zeus_agent_aktivitet: byggagenternas PR-aktivitet per agent (221)",
+  "description": "Security invoker över zeus_agent_pr, så bara ägaren ser rader. En rad per agent som har minst en rapporterad PR; agenten härleds i databasen ur grenens prefix (claude/ claude_code, codex/ codex, koordinator/ kimi, zeus/ zeus_byggare, research/ research, annars annat). Rapporteras var tionde minut av .github/workflows/zeus-agentaktivitet.yml. oppna_pr = öppna och utkast; senaste_aktivitet = senaste av uppdaterad_at, senaste_commit_at och mergad_at; senaste_pr och senaste_titel hör till den PR:en; mergade_7d = mergade de senaste sju dygnen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "agent",
+    "oppna_pr",
+    "senaste_aktivitet",
+    "senaste_pr",
+    "senaste_titel",
+    "mergade_7d"
+  ],
+  "properties": {
+    "agent": {
+      "type": "string",
+      "enum": [
+        "claude_code",
+        "codex",
+        "kimi",
+        "zeus_byggare",
+        "research",
+        "annat"
+      ]
+    },
+    "oppna_pr": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "senaste_aktivitet": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "senaste_pr": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "senaste_titel": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "mergade_7d": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
