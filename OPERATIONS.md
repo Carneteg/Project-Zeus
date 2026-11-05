@@ -38,7 +38,7 @@ GitHub-miljön `zeus-cloud`, aldrig i repot.
 
 ## Kommandobryggan
 
-https://project-zeus-sites-admin.vercel.app (Vercel-projektet `project-zeus-sites-admin`, rotmapp `sites-admin/`). Den driftsätts automatiskt vid varje push till main, men inte från byggrenarna `zeus/b-*`. Logga in med e-post och lösenord. Versionen står längst ned.
+https://project-zeus-sites-admin.vercel.app (Vercel-projektet `project-zeus-sites-admin`, rotmapp `sites-admin/`). Den driftsätts automatiskt vid varje push till main, men inte via Git från Zeus grenar `zeus/*`; deras PR:er förhandsvisas av `zeus-forhandsvisning.yml` (docs/cloud/VERCEL-FORHANDSVISNING.md). Logga in med e-post och lösenord. Versionen står längst ned.
 
 ## Adminsidan
 
