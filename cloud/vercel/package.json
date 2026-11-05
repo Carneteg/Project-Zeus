@@ -1,0 +1,8 @@
+{
+  "name": "zeus-vercel-forhandsvisning",
+  "private": true,
+  "description": "Förhandsvisningen av zeus/-grenar: Vercel CLI låst med lockfil, installeras med npm ci --ignore-scripts.",
+  "dependencies": {
+    "vercel": "64.7.0"
+  }
+}
