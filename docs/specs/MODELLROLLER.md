@@ -14,15 +14,24 @@ numera att köra utanför EU". Qodo: "Pilot först".
 1. **Aldrig nycklar.** Ingen nyckel, token eller hemlighet skickas till en modell, skrivs i en prompt, en commit,
    en logg eller ett testfall. Växeln vägrar ett anrop som innehåller en hemlighet (`containsSecret`).
 2. **Personuppgiftsspärren är borttagen** enligt Tobias beslut 2026-11-05 (migration 228), för alla leverantörer.
-   Varje rad i `zeus_providers` har `personuppgifter_ok = true`, och **data till DeepSeek och MiMo kan behandlas
+   Varje rad i `zeus_providers` utom DeepSeek och MiMo har `personuppgifter_ok = true`, och **data till DeepSeek och MiMo kan behandlas
    utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). **Kunddata är fortfarande spärrat:**
    kunddata ingår inte i beslutet (Tobias 2026-11-05), så DeepSeek och MiMo får aldrig kunddata eller nycklar
-   (anteckningen i `zeus_providers` och `MODELLROLLER` i `_shared/uppdrag.ts`). Spärren verkställs på två ställen:
-   de två är **bara tillåtna i arbetsytan `zeus`** (intern kod och interna jobb; 228 tar bort dem ur `projekt`, och de
-   läggs aldrig i `mingle`, `refraim` eller `aurefold`), så modellvalet för byggordrar väljer dem aldrig; och växeln
-   hoppar över dem (`KUNDDATASPARR`, `kunddataSkip`) i varje steg, även reserv och orderlås, när anropet kommer från
-   Zeus-dialogen, från en annan arbetsyta än `zeus` eller hör till ett uppdrag med projekt (går det inte att avgöra
-   räknas det som projekt).
+   (anteckningen i `zeus_providers` och `MODELLROLLER` i `_shared/uppdrag.ts`). **DeepSeek och MiMo används bara för
+   Zeus egen kod och granskning.** Spärren är standardnej och verkställs på tre ställen:
+   - **Växeln** (`KUNDDATASPARR`, `KUNDDATA_VILLKOR`, `kunddataSkip`): de två får bara ett anrop som hör till ett
+     uppdrag med `agent_tasks.datakategori = intern_kod`, i arbetsytan `zeus`, utan `projekt_id` och
+     `board_project_id`, från `zeus-cloud` eller `zeus-worker`. Växeln läser uppdraget själv; utan `task_id`, eller om
+     läsningen misslyckas, nekas de. Det gäller varje steg: förstahand, reserv, toppmodeller och orderlås.
+   - **Databasen:** varje uppdrag är `kund` tills `zeus_uppdrag_intern_kod` (bara service_role, bara Zeus eget repo)
+     märker det, och aldrig med projekt, styrelseprojekt, schema, råd, källorna `board`, `ide_underlag` eller
+     `stripe` eller en kundmarkör i målet. En trigger nekar allt annat. En check på `zeus_workspaces` håller de två
+     borta från alla arbetsytor utom `zeus`, så modellvalet för byggordrar väljer dem aldrig.
+   - **Arbetaren:** ett intern-kod-uppdrag får aldrig verktygen för utskick, idéer, underlag, fördelning, styrelse,
+     systemkarta eller Stripe; bär det en sådan markör körs det inte.
+   Inget befintligt flöde märker ett uppdrag som intern kod än (självbyggets uppdrag ligger i arbetsytan `projekt` med
+   Zeus egen cell som projekt), så de två används inte förrän ägaren beslutar hur Zeus egen kod ska köras.
+   `personuppgifter_ok` är `false` för just de två, för att den växel som är i drift i dag fortfarande läser kolumnen.
    Bakgrund: 225 satte `personuppgifter_ok = false` för de två, och växeln hoppade då över dem i varje steg om
    anropet inte satte ett fält som ingen anropare satte. Med en nyckel i `projekt` valde modellvalet MiMo som
    granskare (billigast i `granska`) medan växeln nekade den, och orderlåset gav `ingen_modell` (Qodos granskning av
@@ -86,7 +95,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
 | Vilka klasser en modell får användas i, och ordningen | `zeus_routing` (225 lägger raderna sist) |
 | Varför en leverantör finns, vad den aldrig får | `zeus_providers.anteckning` (visas i Växeln) och `MODELLROLLER` i `supabase/functions/_shared/uppdrag.ts` |
 | `las-stor` bara i EU | `zeus_las_stor_guard` (223) och växelns hårda stopp `las_stor_eu_nere` |
-| Personuppgifter och kunddata | Ingen personuppgiftsspärr (228, Tobias 2026-11-05): `personuppgifter_ok = true` för alla och växeln läser inte fältet. Kunddata är spärrat för DeepSeek och MiMo: bara arbetsytan `zeus` (`zeus_workspaces.tillatna_leverantorer`) och växelns `KUNDDATASPARR` (Zeus-dialogen, andra arbetsytor och uppdrag med projekt nekas) |
+| Personuppgifter och kunddata | Ingen personuppgiftsspärr (228, Tobias 2026-11-05); växeln läser inte `personuppgifter_ok`. Kunddata: standardnej för DeepSeek och MiMo, bara Zeus egen kod (`agent_tasks.datakategori = intern_kod`, `zeus_uppdrag_intern_kod`), arbetsytan `zeus` (`zeus_workspaces_kunddata_check`) och växelns `KUNDDATA_VILLKOR`; arbetaren ger intern kod inga kundverktyg |
 | Pris och budget | `zeus_model_prices`, budgettriggers, Budget per modell (201) |
 | Byggare ≠ granskare | modellvalet i databasen (`provider <> byggarens` för `granska`) och `MODELLRUTT-5` |
 

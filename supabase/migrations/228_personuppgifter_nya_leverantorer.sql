@@ -22,8 +22,11 @@
 -- 2. Växeln (samma PR): PERSONUPPGIFTSSPARR, personuppgiftSkip och kontraktsfältet utan_personuppgifter är
 --    borttagna, så spärren kan inte komma tillbaka genom en flagga. Växeln måste driftsättas om med 228.
 -- 3. 225:s självtest prövade personuppgifter_ok = false; det prövar nu true (övriga sex prov oförändrade).
--- 4. Kunddata (Tobias 2026-11-05: ingår inte i beslutet): DeepSeek och MiMo bara i arbetsytan zeus; växeln
---    spärrar dem för Zeus-dialogen, andra arbetsytor och uppdrag med projekt.
+-- 4. Kunddata (Tobias 2026-11-05: ingår inte i beslutet), standardnej: DeepSeek och MiMo bara i arbetsytan zeus
+--    (check på zeus_workspaces), agent_tasks.datakategori ('kund' som standard, 'intern_kod' bara genom
+--    zeus_uppdrag_intern_kod), och växeln släpper bara igenom dem för intern kod (KUNDDATA_VILLKOR).
+--    personuppgifter_ok förblir false för de två, eftersom den driftsatta växeln läser kolumnen.
+--    DRIFTORDNING: växeln driftsätts om först, sedan 228.
 -- 5. zeus_selftest_personuppgifter_228(): ingen rad har kvar false och beslutsraden finns, las-stor oförändrad (bara
 --    Vertex EU, 223), en testorder med aktiva nycklar där ingen av de två väljs, och anteckningsfunktionen.
 --
@@ -31,7 +34,10 @@
 
 -- ================================================================ 1. leverantörerna
 
-update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok;
+-- DeepSeek och MiMo behåller false (granskningen av #546, P2): den driftsatta växeln läser fortfarande kolumnen, så
+-- körs 228 före omdriftsättningen öppnar true Zeus-dialogen för dem. Efter omdriftsättningen läser växeln inte
+-- kolumnen; där gäller kunddataspärren (standardnej, datakategori).
+update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo');
 -- Qodo (#546, Low): en ny leverantör får true. Kolumnen är bara information (Kommandobryggan visar den); växeln läser
 -- den inte.
 alter table zeus_providers alter column personuppgifter_ok set default true;
@@ -88,6 +94,88 @@ update zeus_workspaces
    set tillatna_leverantorer = array_remove(array_remove(tillatna_leverantorer, 'deepseek'), 'xiaomi_mimo')
  where slug <> 'zeus' and tillatna_leverantorer && array['deepseek', 'xiaomi_mimo'];
 
+-- Ingen arbetsyta utom zeus får ha DeepSeek eller MiMo bland sina tillåtna leverantörer (228, kunddata).
+alter table zeus_workspaces drop constraint if exists zeus_workspaces_kunddata_check;
+alter table zeus_workspaces add constraint zeus_workspaces_kunddata_check
+  check (slug = 'zeus' or not (tillatna_leverantorer && array['deepseek', 'xiaomi_mimo']));
+
+-- ================================================================ 1b. datakategori (standardnej)
+
+-- Varje uppdrag är kund tills databasen har märkt det som Zeus egen kod. Bara zeus_uppdrag_intern_kod sätter
+-- intern_kod, och bara för ett uppdrag i arbetsytan zeus utan projekt, styrelseprojekt, schema eller råd, som inte
+-- kommer från board, ide_underlag eller stripe och inte bär en markör för kunddata. Växeln läser fältet själv och
+-- släpper bara då igenom DeepSeek och MiMo (KUNDDATASPARR).
+alter table agent_tasks add column if not exists datakategori text not null default 'kund';
+alter table agent_tasks drop constraint if exists agent_tasks_datakategori_check;
+alter table agent_tasks add constraint agent_tasks_datakategori_check check (datakategori in ('kund', 'intern_kod'));
+
+-- Varför ett uppdrag inte får vara intern kod, eller null.
+create or replace function zeus_datakategori_hinder(t agent_tasks)
+returns text language sql stable security definer set search_path = public as $$
+  select case
+    when coalesce((select w.slug from zeus_workspaces w where w.id = t.workspace_id), '') <> 'zeus' then 'arbetsytan är inte zeus'
+    when t.projekt_id is not null then 'uppdraget har projekt_id'
+    when t.board_project_id is not null then 'uppdraget har board_project_id'
+    when t.schedule_id is not null then 'uppdraget har schedule_id'
+    when t.rad_id is not null then 'uppdraget hör till rådet (rad_id)'
+    when coalesce(t.source, '') in ('board', 'ide_underlag', 'stripe') then 'uppdraget kommer från ' || t.source
+    when coalesce(t.goal, '') ~ '\[(UTSKICK|IDÉBEVAKNING|IDÉUNDERLAG|FORDELNING|FORDELNING-BESLUT|FORDELNING-UTFALL|STYRELSE|SYSTEMKARTA)\]'
+      then 'målet bär en markör för kunddata'
+    else null end
+$$;
+revoke all on function zeus_datakategori_hinder(agent_tasks) from public, anon, authenticated, service_role;
+
+create or replace function zeus_datakategori_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_hinder text;
+begin
+  if new.datakategori = 'intern_kod' then
+    if tg_op = 'INSERT' or old.datakategori is distinct from 'intern_kod' then
+      if current_setting('zeus.datakategori_fn', true) is distinct from '1'
+         or zeus_request_role() in ('authenticated', 'anon') or session_user in ('authenticated', 'anon') then
+        raise exception 'zeus_spärr: bara zeus_uppdrag_intern_kod märker ett uppdrag som intern kod';
+      end if;
+    end if;
+    v_hinder := zeus_datakategori_hinder(new);
+    if v_hinder is not null then
+      raise exception 'zeus_spärr: uppdraget kan inte vara intern kod: %', v_hinder;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function zeus_datakategori_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_datakategori_guard on agent_tasks;
+create trigger zeus_datakategori_guard before insert or update on agent_tasks
+  for each row execute function zeus_datakategori_guard();
+
+-- Märker ett av Zeus egna bygg- eller granskningsuppdrag mot Carneteg/Project-Zeus som intern kod. Bara service_role
+-- och SQL. Nekar allt som inte uppfyller zeus_datakategori_hinder.
+create or replace function zeus_uppdrag_intern_kod(p_task uuid, p_repo text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  t agent_tasks;
+  v_hinder text;
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara Zeus märker ett uppdrag som intern kod';
+  end if;
+  if p_repo is distinct from 'Carneteg/Project-Zeus' then
+    raise exception 'zeus_spärr: intern kod gäller bara Zeus eget repo (Carneteg/Project-Zeus)';
+  end if;
+  select * into t from agent_tasks where id = p_task for update;
+  if t.id is null then raise exception 'zeus_spärr: uppdraget finns inte'; end if;
+  v_hinder := zeus_datakategori_hinder(t);
+  if v_hinder is not null then
+    raise exception 'zeus_spärr: uppdraget kan inte vara intern kod: %', v_hinder;
+  end if;
+  perform set_config('zeus.datakategori_fn', '1', true);
+  update agent_tasks set datakategori = 'intern_kod' where id = p_task;
+  perform set_config('zeus.datakategori_fn', '', true);
+end $$;
+revoke all on function zeus_uppdrag_intern_kod(uuid, text) from public, anon, authenticated;
+grant execute on function zeus_uppdrag_intern_kod(uuid, text) to service_role;
+
 -- ================================================================ 2. 225:s självtest
 
 -- Kopierad från 225 i sin helhet; prov 1 (personuppgifter_ok är true), 5 (bara arbetsytan zeus) och 7 (inte anropbara
@@ -104,11 +192,11 @@ declare
   k text;
 begin
   begin
-    -- 1. Leverantörerna finns, i OpenAI-format. 228: personuppgifter_ok är true (Tobias 2026-11-05).
+    -- 1. Leverantörerna finns, i OpenAI-format, med personuppgifter_ok = false (228 behåller det för den driftsatta växeln).
     select count(*) into n from zeus_providers
      where id in ('deepseek', 'xiaomi_mimo') and api = 'openai_chat' and nyckelformat = 'api_nyckel'
-       and personuppgifter_ok and aktiv and anteckning like '%MODELLROLLER.md%';
-    test := 'deepseek och xiaomi_mimo finns: OpenAI-format, API-nyckel, personuppgifter_ok (228), roll i anteckningen';
+       and not personuppgifter_ok and aktiv and anteckning like '%MODELLROLLER.md%';
+    test := 'deepseek och xiaomi_mimo finns: OpenAI-format, API-nyckel, personuppgifter_ok false, roll i anteckningen';
     ok := n = 2; detalj := case when ok then 'ok' else n || ' av 2' end; return next;
 
     -- 2. Routningen: bara de avsedda klasserna, sist, med aktivt pris och cachepris.
@@ -247,7 +335,7 @@ returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
 declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
-  r jsonb; ide uuid; p uuid; o uuid; pws uuid; msg text; k text; v record;
+  r jsonb; ide uuid; p uuid; o uuid; pws uuid; msg text; k text; v record; x uuid;
   delar jsonb := jsonb_build_array(
     jsonb_build_object('nr', 1, 'titel', 'Skelett', 'mal', 'Minsta sida med CI.',
                        'klart_nar', jsonb_build_array('CI grön'), 'sokvagar', jsonb_build_array('index.html'), 'uppskattad_sek', 5));
@@ -256,9 +344,14 @@ begin
     -- 1. Ingen leverantör har kvar personuppgifter_ok = false, och varje anteckning har beslutsraden. Bara det: en
     --    anteckning är information som ägaren får redigera, och en redigering ska inte ge rött.
     msg := null;
-    ok := not exists (select 1 from zeus_providers where not personuppgifter_ok);
+    ok := not exists (select 1 from zeus_providers where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo'));
     if not ok then
-      msg := 'personuppgifter_ok är false för: ' || (select string_agg(id, ', ' order by id) from zeus_providers where not personuppgifter_ok);
+      msg := 'personuppgifter_ok är false för: ' || (select string_agg(id, ', ' order by id) from zeus_providers
+                                                      where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo'));
+    end if;
+    -- DeepSeek och MiMo: false tills den nya växeln är driftsatt (den gamla läser kolumnen).
+    if exists (select 1 from zeus_providers where id in ('deepseek', 'xiaomi_mimo') and personuppgifter_ok) then
+      msg := coalesce(msg || '; ', '') || 'personuppgifter_ok är true för deepseek eller xiaomi_mimo (öppnar den driftsatta växeln)';
     end if;
     for v in select id, anteckning from zeus_providers order by id loop
       if coalesce(v.anteckning, '') not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%' then
@@ -269,7 +362,7 @@ begin
          and column_name = 'personuppgifter_ok') is distinct from 'true' then
       msg := coalesce(msg || '; ', '') || 'standardvärdet för personuppgifter_ok är inte true';
     end if;
-    test := 'alla leverantörer: personuppgifter_ok = true och beslutsraden i anteckningen (Tobias 2026-11-05)';
+    test := 'alla leverantörer utom deepseek och xiaomi_mimo: personuppgifter_ok = true; beslutsraden i varje anteckning (Tobias 2026-11-05)';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
 
@@ -392,6 +485,70 @@ begin
       end if;
     end loop;
     test := 'anteckningsfunktionen: bara exakta spärrmeningar byts; moonshot behåller kravet på tillstånd, deepseek och xiaomi_mimo kravet att aldrig skicka kunddata';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 6. Datakategorin (standardnej): ett nytt uppdrag är kund; bara zeus_uppdrag_intern_kod märker intern kod, och
+    --    bara utan projekt, styrelseprojekt, schema, råd och kundkällor; ingen arbetsyta utom zeus får DeepSeek eller MiMo.
+    msg := null;
+    if has_function_privilege('authenticated', 'zeus_uppdrag_intern_kod(uuid,text)', 'execute')
+       or has_function_privilege('anon', 'zeus_uppdrag_intern_kod(uuid,text)', 'execute') then
+      msg := 'authenticated eller anon får anropa zeus_uppdrag_intern_kod';
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+    insert into agent_tasks (goal, workspace_id) values ('självtest 228 intern kod', (select id from zeus_workspaces where slug = 'zeus'))
+    returning id into x;
+    if (select datakategori from agent_tasks where id = x) <> 'kund' then msg := coalesce(msg || '; ', '') || 'standardvärdet är inte kund'; end if;
+    begin
+      update agent_tasks set datakategori = 'intern_kod' where id = x;
+      msg := coalesce(msg || '; ', '') || 'intern_kod sattes direkt';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: bara zeus_uppdrag_intern_kod%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
+    end;
+    begin
+      perform zeus_uppdrag_intern_kod(x, 'Carneteg/annat-repo');
+      msg := coalesce(msg || '; ', '') || 'ett annat repo godtogs';
+    exception when others then null;
+    end;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    begin
+      perform zeus_uppdrag_intern_kod(x, 'Carneteg/Project-Zeus');
+      msg := coalesce(msg || '; ', '') || 'ägarens inloggning (authenticated) märkte intern kod';
+    exception when others then null;
+    end;
+    begin
+      perform set_config('zeus.datakategori_fn', '1', true);
+      update agent_tasks set datakategori = 'intern_kod' where id = x;
+      msg := coalesce(msg || '; ', '') || 'authenticated satte intern_kod med flaggan';
+    exception when others then null;
+    end;
+    perform set_config('zeus.datakategori_fn', '', true);
+    perform set_config('request.jwt.claims', '', true);
+    for k in select unnest(array['projekt_id', 'board_project_id', 'schedule_id', 'rad_id', 'source:board', 'source:ide_underlag',
+                                 'source:stripe', 'goal:[UTSKICK]', 'goal:[IDÉBEVAKNING]', 'goal:[STYRELSE]', 'workspace:projekt']) loop
+      if zeus_datakategori_hinder(jsonb_populate_record((select t from agent_tasks t where t.id = x),
+           case when k like 'source:%' then jsonb_build_object('source', split_part(k, ':', 2))
+                when k like 'goal:%' then jsonb_build_object('goal', split_part(k, ':', 2) || ' självtest')
+                when k like 'workspace:%' then jsonb_build_object('workspace_id', (select id from zeus_workspaces where slug = 'projekt'))
+                else jsonb_build_object(k, gen_random_uuid()) end)) is null then
+        msg := coalesce(msg || '; ', '') || 'intern kod godtogs med ' || k;
+      end if;
+    end loop;
+    perform zeus_uppdrag_intern_kod(x, 'Carneteg/Project-Zeus');
+    if (select datakategori from agent_tasks where id = x) <> 'intern_kod' then msg := coalesce(msg || '; ', '') || 'ett giltigt uppdrag märktes inte'; end if;
+    begin
+      perform set_config('zeus.projekt_fn', '1', true);
+      update agent_tasks set projekt_id = p where id = x;
+      msg := coalesce(msg || '; ', '') || 'ett intern-kod-uppdrag fick projekt_id';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: uppdraget kan inte vara intern kod%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
+    end;
+    perform set_config('zeus.projekt_fn', '', true);
+    begin
+      update zeus_workspaces set tillatna_leverantorer = tillatna_leverantorer || array['xiaomi_mimo'] where slug = 'projekt';
+      msg := coalesce(msg || '; ', '') || 'xiaomi_mimo godtogs i projekt';
+    exception when check_violation then null;
+    end;
+    test := 'datakategori: standard kund, bara zeus_uppdrag_intern_kod märker intern kod och aldrig med projekt eller kundkälla; deepseek och mimo bara i zeus';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     raise exception 'zeus_selftest_rollback';

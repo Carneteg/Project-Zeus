@@ -3423,6 +3423,30 @@ REMOVED_TOOLS = ("list_windows", "open_app", "type_text", "click_control",
                  "youtube_lookup", "instagram_lookup")
 
 
+# 228 (Tobias 2026-11-05: DeepSeek och MiMo får aldrig kunddata): ett uppdrag som databasen har märkt som Zeus egen
+# kod (agent_tasks.datakategori = intern_kod) får aldrig verktyg som läser kunddata: utskick, idébevakning, underlag,
+# fördelning, styrelse, systemkarta, råd eller Stripe. Bär det något av det körs det inte (inget modellanrop).
+INTERN_KOD_NEKADE_MARKORER = (UTSKICK_MARKER, IDEA_SCOUT_MARKER, IDEA_UNDERLAG_MARKER, FORDELNING_MARKER,
+                              FORDELNING_BESLUT_MARKER, FORDELNING_UTFALL_MARKER, BOARD_MODE_MARKER, SYSTEMKARTA_MARKER)
+INTERN_KOD_NEKADE_KALLOR = ("board", "ide_underlag", "stripe")
+
+
+def intern_kod_hinder(task):
+    """Varför ett intern-kod-uppdrag inte får köras, eller None. Ett kunduppdrag (standard) prövas inte här."""
+    if task.get("datakategori") != "intern_kod":
+        return None
+    goal = task.get("goal") or ""
+    markorer = [m for m in INTERN_KOD_NEKADE_MARKORER if m in goal]
+    if markorer:
+        return "målet bär " + ", ".join(markorer)
+    for falt in ("rad_id", "schedule_id", "projekt_id", "board_project_id"):
+        if task.get(falt):
+            return f"uppdraget har {falt}"
+    if task.get("source") in INTERN_KOD_NEKADE_KALLOR:
+        return f"uppdraget kommer från {task.get('source')}"
+    return None
+
+
 def run_task(client, worker_id, task, timeout_seconds, runner=None):
     task_id = task["id"]
     goal = task["goal"]
@@ -3444,6 +3468,14 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         }, owner=worker_id)
         log_db_event(client, "task_skipped_stale", {"placeholders": stale},
                      task_id=task_id, worker_id=worker_id)
+        return
+
+    hinder = intern_kod_hinder(task)
+    if hinder:
+        reason = (f"Zeus egen kod (datakategori intern_kod) får aldrig verktyg som läser kunddata: {hinder}. "
+                  "Inget modellanrop gjordes.")
+        set_task_status(client, task_id, {"status": "failed", "error": reason, "completed_at": now_iso()}, owner=worker_id)
+        log_db_event(client, "task_failed", {"error": reason}, task_id=task_id, worker_id=worker_id)
         return
 
     if FORDELNING_UTFALL_MARKER in goal:
@@ -3746,7 +3778,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 model=run_model,
                 effort=run_effort,
                 nudge_check=make_nudge_reader(client, task_id),
-                board_ops=(make_board_ops(client, worker_id, task_id)
+                # 228: Zeus egen kod får inga kundverktyg (intern_kod_hinder har redan nekat markörerna).
+                board_ops=(None if task.get("datakategori") == "intern_kod"
+                           else make_board_ops(client, worker_id, task_id)
                            if BOARD_MODE_MARKER in goal and not task.get("rad_id")
                            else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")))
                            if underlag and not task.get("rad_id")

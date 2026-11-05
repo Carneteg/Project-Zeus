@@ -95,7 +95,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "850454201998ce4c5ff92f143545f8658913a9cd9016f5f7558711fb71271f13",
+    "providers.json": "ca44f36919ce96d0b44738b1085fd19d7c3912c1b5d8462ff50921415f1a7873",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -772,10 +772,15 @@ class Leverantorer(unittest.TestCase):
 
     def test_personuppgiftssparren_ar_borttagen_for_alla_228(self):
         """Tobias 2026-11-05: spärren för personuppgifter tas bort, för alla leverantörer."""
-        self.assertEqual([p["id"] for p in self.prov["leverantorer"] if p["personuppgifter_ok"] is not True], [])
+        # DeepSeek och MiMo behåller false: den driftsatta växeln läser kolumnen (granskningen av #546, P2).
+        self.assertEqual([p["id"] for p in self.prov["leverantorer"] if p["personuppgifter_ok"] is not True], ["deepseek", "xiaomi_mimo"])
         sql = (MIGRATIONS / "228_personuppgifter_nya_leverantorer.sql").read_text(encoding="utf-8")
-        self.assertIn("update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok;", sql)
-        self.assertIn("not exists (select 1 from zeus_providers where not personuppgifter_ok)", sql)
+        self.assertIn("update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo');", sql)
+        self.assertIn("not exists (select 1 from zeus_providers where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo'))", sql)
+        # Kunddata: standardnej i datakategorin och arbetsytespärren.
+        self.assertIn("add column if not exists datakategori text not null default 'kund'", sql)
+        self.assertIn("check (slug = 'zeus' or not (tillatna_leverantorer && array['deepseek', 'xiaomi_mimo']))", sql)
+        self.assertIn("grant execute on function zeus_uppdrag_intern_kod(uuid, text) to service_role;", sql)
         schema = load("vaxel/request.schema.json")
         self.assertNotIn("utan_personuppgifter", schema["properties"])
 

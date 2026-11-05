@@ -38,7 +38,7 @@
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
-  kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
+  kaskadSkip, type KundUppdrag, type Kundkontext, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
@@ -242,16 +242,17 @@ Deno.serve(async (req: Request) => {
     if (!order.length && !lasStor) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
     const aktiva = await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[];
-    // 228: kunddataspärren. Ett uppdrag med projekt (eller en byggorder) är projektkontext; går uppdraget inte att
-    // läsa räknas det som projekt (fail closed).
-    let projekt = Boolean(byggordrar && byggordrar.length);
-    if (r.task_id && !projekt) {
+    // 228: kunddataspärren (standardnej). Växeln läser uppdraget själv; utan task_id, eller om läsningen misslyckas,
+    // är uppdraget null och DeepSeek och MiMo nekas.
+    let uppdrag: KundUppdrag = null;
+    if (r.task_id) {
       try {
-        const t = await db(`agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=projekt_id`) as { projekt_id: string | null }[];
-        projekt = t.length !== 1 || t[0].projekt_id !== null;
-      } catch { projekt = true; }
+        const t = await db(`agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=datakategori,workspace_id,projekt_id,board_project_id`) as
+          { datakategori: unknown; workspace_id: unknown; projekt_id: unknown; board_project_id: unknown }[];
+        uppdrag = t.length === 1 ? t[0] : null;
+      } catch { uppdrag = null; }
     }
-    const kundkontext = { workspace: r.workspace, exekverare: r.exekverare, projekt };
+    const kundkontext: Kundkontext = { workspace: r.workspace, workspaceId: wsId, exekverare: r.exekverare, uppdrag };
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
     // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
     // Går statusen inte att läsa prövas leverantörerna som förut.
