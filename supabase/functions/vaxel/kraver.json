@@ -1,0 +1,6 @@
+{
+  "kommentar": "Läser och skriver växelns tabeller (167, 209), klassen las-stor (223) och leverantörerna deepseek och xiaomi_mimo (225). OPTIONS ger 405 utan anrop.",
+  "migrationer": ["167", "209", "223", "225"],
+  "verify_jwt": false,
+  "rokprov": {"metod": "OPTIONS", "status": 405}
+}

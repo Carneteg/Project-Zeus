@@ -1,0 +1,6 @@
+{
+  "kommentar": "Trådarna i Arbetsrummet (196) och cellens styrning (195). OPTIONS ger 200 (CORS).",
+  "migrationer": ["195", "196"],
+  "verify_jwt": true,
+  "rokprov": {"metod": "OPTIONS", "status": 200}
+}

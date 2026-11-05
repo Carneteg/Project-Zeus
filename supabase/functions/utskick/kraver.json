@@ -1,0 +1,6 @@
+{
+  "kommentar": "Utskickets RPC:er (079). OPTIONS ger 405.",
+  "migrationer": ["079"],
+  "verify_jwt": true,
+  "rokprov": {"metod": "OPTIONS", "status": 405}
+}

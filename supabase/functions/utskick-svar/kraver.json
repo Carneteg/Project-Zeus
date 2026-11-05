@@ -1,0 +1,6 @@
+{
+  "kommentar": "Svarshändelserna (079). Huvudet prövas i databasen. OPTIONS ger 405.",
+  "migrationer": ["079"],
+  "verify_jwt": false,
+  "rokprov": {"metod": "OPTIONS", "status": 405}
+}

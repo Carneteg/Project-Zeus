@@ -1,0 +1,131 @@
+name: Zeus edge-deploy
+
+# Fas 2, steg 7 (Tobias 2026-11-05): edge functions deployas efter merge utan människa. AUTONOMI.md: "Deploy av
+# edge functions" är BK-A. Allt görs av scripts/edge_deploy.py; reglerna står i dess modultext.
+#
+# - Startar när main ändrar supabase/functions/**, när zeus-drift.yml har kört (en migration som en funktion
+#   väntade på kan då vara i drift), var 30:e minut som reserv, och för hand (valfri funktion och commit,
+#   för återställning).
+# - En körning åt gången (concurrency), bara på main.
+# - planera och driftsatt körs i miljön zeus-drift (bara main) med den enda hemligheten SUPABASE_ACCESS_TOKEN,
+#   bara i sista steget. testa (deno check och deno test) körs utan hemligheter. Nyckeln maskeras och skrivs
+#   aldrig ut; skalets kommandospårning slås aldrig på.
+# - Deno och Supabase CLI är låsta till version och sha256.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+  workflow_run:
+    workflows: ['Zeus drift (mergade migrationer)']
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      funktion:
+        description: 'Bara den här funktionen (till exempel vaxel). Tomt = alla som berörs.'
+        required: false
+        default: ''
+        type: string
+      commit:
+        description: 'Deploya funktionens version vid den här commiten på main (återställning). Tomt = main.'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeus-edge-deploy
+  cancel-in-progress: false
+
+jobs:
+  planera:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: zeus-drift
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Vilka funktioner, nödstopp och migrationer
+        id: plan
+        env:
+          EDGE_HANDELSE: ${{ github.event_name }}
+          EDGE_FORE: ${{ github.event.before }}
+          EDGE_EFTER: ${{ github.sha }}
+          EDGE_FUNKTION: ${{ inputs.funktion }}
+          EDGE_COMMIT: ${{ inputs.commit }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 scripts/edge_deploy.py planera
+
+  testa:
+    needs: planera
+    if: needs.planera.outputs.plan != '' && needs.planera.outputs.plan != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      resultat: ${{ steps.test.outputs.resultat }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Deno 2.5.6 (låst sha256)
+        run: |
+          set -eu
+          curl -fsSL -o "$RUNNER_TEMP/deno.zip" https://github.com/denoland/deno/releases/download/v2.5.6/deno-x86_64-unknown-linux-gnu.zip
+          echo "fd4f6abc1b6a134fa9a4dba56519f1631f44c88e04e4e3e9a8ff5975dfa66e1a  $RUNNER_TEMP/deno.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/deno"
+          unzip -q "$RUNNER_TEMP/deno.zip" -d "$RUNNER_TEMP/deno"
+          echo "$RUNNER_TEMP/deno" >> "$GITHUB_PATH"
+      - name: deno check och deno test vid commiten, utan hemligheter
+        id: test
+        env:
+          EDGE_PLAN: ${{ needs.planera.outputs.plan }}
+        run: python3 scripts/edge_deploy.py testa
+
+  driftsatt:
+    needs: [planera, testa]
+    if: ${{ !cancelled() && needs.testa.outputs.resultat != '' && needs.testa.outputs.resultat != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: zeus-drift
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Supabase CLI 2.121.0 (låst sha256)
+        run: |
+          set -eu
+          curl -fsSL -o "$RUNNER_TEMP/supabase.tgz" https://github.com/supabase/cli/releases/download/v2.121.0/supabase_linux_amd64.tar.gz
+          echo "4b481189efbdc57cf2d37bdee5f1a0d29574314398564b32a6dfb76c0fcf275f  $RUNNER_TEMP/supabase.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/supabase"
+          tar -xzf "$RUNNER_TEMP/supabase.tgz" -C "$RUNNER_TEMP/supabase"
+          test "$("$RUNNER_TEMP/supabase/supabase" --version)" = "2.121.0"
+          echo "$RUNNER_TEMP/supabase" >> "$GITHUB_PATH"
+      - name: Deploy, versionskontroll, rökprov, återställning och kvitto
+        env:
+          EDGE_RESULTAT: ${{ needs.testa.outputs.resultat }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 scripts/edge_deploy.py driftsatt

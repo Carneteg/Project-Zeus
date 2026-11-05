@@ -69,6 +69,15 @@ WORKFLOWS = {
         "jobs": {"forhandsvisning": {"VERCEL_TOKEN"}},
         "placements": [("forhandsvisning", 6, "VERCEL_TOKEN")],
     },
+    ".github/workflows/zeus-edge-deploy.yml": {
+        # Fas 2 steg 7 (Tobias 2026-11-05): deploy av edge functions efter merge. Miljön zeus-drift (bara main,
+        # bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Nyckeln bara i sista steget i planera och driftsatt;
+        # testjobbet (deno test) har ingen. Spärrarna i övrigt: tests/test_edge_deploy.py.
+        "blob": "e292b98abb25b0df29ca368c5926276f3be358d8",
+        "environment": "zeus-drift",
+        "jobs": {"planera": {"SUPABASE_ACCESS_TOKEN"}, "driftsatt": {"SUPABASE_ACCESS_TOKEN"}},
+        "placements": [("planera", 2, "SUPABASE_ACCESS_TOKEN"), ("driftsatt", 3, "SUPABASE_ACCESS_TOKEN")],
+    },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(
@@ -388,8 +397,36 @@ class WorkflowCredentialBoundary(unittest.TestCase):
         self.assertEqual(WORKFLOWS[path]["environment"], "zeus-forhandsvisning")
         self.assertTrue(all(
             contract.get("environment", DEFAULT_ENVIRONMENT) == DEFAULT_ENVIRONMENT
-            for other, contract in WORKFLOWS.items() if other != path
+            for other, contract in WORKFLOWS.items()
+            if other not in (path, ".github/workflows/zeus-edge-deploy.yml")
         ))
+
+    def test_edge_deploy_token_only_in_last_steps_and_never_in_tests(self):
+        path = ".github/workflows/zeus-edge-deploy.yml"
+        text = (ROOT / path).read_text(encoding="utf-8")
+        needle = "          EDGE_PLAN: ${{ needs.planera.outputs.plan }}\n"
+        changed = text.replace(
+            needle,
+            needle + "          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}\n",
+            1,
+        )
+        self.assertNotEqual(changed, text)
+        with self.assertRaisesRegex(
+                CredentialBoundaryError, "without environment zeus-drift"):
+            validate_reviewed_semantics(path, changed)
+        self.assert_unreviewed_mutation(
+            path, lambda data: data.replace(needle.encode(), b"", 1))
+
+    def test_edge_deploy_never_uses_zeus_cloud(self):
+        path = ".github/workflows/zeus-edge-deploy.yml"
+        text = (ROOT / path).read_text(encoding="utf-8")
+        changed = text.replace(
+            "    environment: zeus-drift\n", "    environment: zeus-cloud\n", 1)
+        self.assertNotEqual(changed, text)
+        with self.assertRaisesRegex(
+                CredentialBoundaryError, "without environment zeus-drift"):
+            validate_reviewed_semantics(path, changed)
+        self.assertEqual(WORKFLOWS[path]["environment"], "zeus-drift")
 
 
 if __name__ == "__main__":

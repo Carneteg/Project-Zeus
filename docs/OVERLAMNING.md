@@ -53,6 +53,7 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 | Städning som tar bort innehåll | kräver ägarens ja per post; listan står i `README.md` |
 | PR #434 (projektmottagning) | Godkänd av koordinatorn 2026-11-04 (docs-only); väntar på ägarmerge |
 | Koordinering 2026-11-04 (denna PR) | Ägarbeslut om rollbyte + arbetspaket WP-1..WP-6 + aktiveringspaket i `docs/plan/KOORDINERING-2026-11-04.md`. Ägaren: merga, slå på `sjalvbygge.pa`, aktivera Zeus-cellen (B1), kontrollera växelns nycklar per leverantör |
+| `zeus-edge-deploy.yml` (fas 2 steg 7) | Draft-PR; C-listan (`.github/workflows/`), så en människa mergar. Efter merge provar första schemakörningen `publicera`, `stripe` och `utskick`, eftersom `nyckelkontroll/kontroll.ts` ändrades i 225 (`stripe` saknar Deno-tester och deployas därför inte); `vaxel` och `nyckelkontroll` väntar på 225 |
 | WP-1 (BO-ZEUS-03→04, molnexekvering) | Startar när aktiveringspaketet är gjort; orderspec och fas A-belägg i koordineringsdokumentet |
 
 ## Beslut 2026-11-04

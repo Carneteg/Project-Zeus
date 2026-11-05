@@ -36,6 +36,10 @@ GitHub-miljön `zeus-cloud`, aldrig i repot.
 - Allt loggas i `zeus_drift_logg`.
 - Godkännanden och nya pengar är fortfarande ditt klick i Kommandobryggan. Claude kan inte godkänna, ändra budget eller svara på ett godkännande.
 
+## Edge functions
+
+Deployas automatiskt efter merge av `zeus-edge-deploy.yml` (miljön `zeus-drift`), en åt gången: ändringsdetektering, `deno test`, migrationerna i `supabase/functions/<namn>/kraver.json`, nödstoppet, rökprov och återställning med larm. Regler i `scripts/edge_deploy.py`. För hand: kör workflowet med funktion och commit för att återställa en äldre version. En funktion utan `kraver.json` (`jev-prova`, `marknadsdata`) och en funktion som inte finns i drift deployas aldrig av workflowet.
+
 ## Kommandobryggan
 
 https://project-zeus-sites-admin.vercel.app (Vercel-projektet `project-zeus-sites-admin`, rotmapp `sites-admin/`). Den driftsätts automatiskt vid varje push till main, men inte via Git från Zeus grenar `zeus/*`; deras PR:er förhandsvisas av `zeus-forhandsvisning.yml` (docs/cloud/VERCEL-FORHANDSVISNING.md). Logga in med e-post och lösenord. Versionen står längst ned.

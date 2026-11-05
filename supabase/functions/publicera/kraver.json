@@ -1,0 +1,6 @@
+{
+  "kommentar": "Publiceringsläget (143). OPTIONS ger 405.",
+  "migrationer": ["143"],
+  "verify_jwt": true,
+  "rokprov": {"metod": "OPTIONS", "status": 405}
+}
