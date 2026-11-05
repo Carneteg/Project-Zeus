@@ -2215,7 +2215,10 @@ function nyckelStatus(lage,p){
  const r=rader.find(k=>k.status&&k.status!=='checking')||rader[0];
  return {state:'problem',id:r.id,status:r.status,text:{invalid:'Fel nyckel',exhausted:'Saldo slut',pending_budget:'Väntar på budget',unknown:'Okänd status',checking:'Kontrolleras'}[r.status]||'Åtgärd krävs',klass:r.status==='invalid'||r.status==='exhausted'?'fel':'hog',tid:r.checked_at};
 }
-const tillaten=(lage,p)=>{const x=lage.providers.find(y=>y.id===p);return !NYCKEL_MODELLER.includes(p)||!!x&&x.active&&lage.workspaces.some(w=>w.allowed_providers.includes(p));};
+// En nyckel kan sparas innan leverantören är aktiv eller ens registrerad (225): samma regel som
+// zeus_save_workspace_secret. Bara en registrerad leverantör som ingen arbetsyta tillåter spärras.
+const tillaten=(lage,p)=>{const x=lage.providers.find(y=>y.id===p);return !NYCKEL_MODELLER.includes(p)||!x||lage.workspaces.some(w=>w.allowed_providers.includes(p));};
+const nyckelNot=(lage,p)=>{if(!NYCKEL_MODELLER.includes(p))return '';const x=lage.providers.find(y=>y.id===p);if(!x)return ' (aktiveras när migrationen är i drift)';if(!tillaten(lage,p))return ' (inte tillåten)';return x.active?'':' (inaktiv – nyckeln sparas, aktivera i Växeln)';};
 async function lasNycklar(){
  const [v,ui,wid]=await Promise.all([sb.rpc('zeus_contract_version'),sb.rpc('zeus_key_ui_state'),zeusWorkspaceId()]);
  if(v.error||!schemaCheck(V3_NYCKEL.version,v.data)||v.data.nycklar!==2||ui.error||!wid)throw new Error('Nyckelregistret kunde inte läsas');
@@ -2236,7 +2239,7 @@ function ritaNycklar(lage){
   +'<h3>Övriga tjänster</h3><div class="nyckel-lista">'+NYCKEL_TJANSTER.filter(p=>!['github','supabase'].includes(p)).map(rad).join('')+'</div>';
  const forsta=Object.keys(NYCKEL_LEVERANTORER).find(id=>tillaten(lage,id))||'';
  h+='<details id="nyckelFormular" class="nyckel-sektion"><summary>Lägg till eller byt en nyckel</summary><form id="nyckelForm" class="formular" autocomplete="off">'
-  +'<label for="nyckelLev">Leverantör</label><select id="nyckelLev">'+Object.entries(NYCKEL_LEVERANTORER).map(([id,t])=>'<option value="'+id+'"'+(tillaten(lage,id)?'':' disabled')+(id===forsta?' selected':'')+'>'+esc(t)+(tillaten(lage,id)?'':' (inte tillåten)')+'</option>').join('')+'</select>'
+  +'<label for="nyckelLev">Leverantör</label><select id="nyckelLev">'+Object.entries(NYCKEL_LEVERANTORER).map(([id,t])=>'<option value="'+id+'"'+(tillaten(lage,id)?'':' disabled')+(id===forsta?' selected':'')+'>'+esc(t)+nyckelNot(lage,id)+'</option>').join('')+'</select>'
   +'<p class="dampad nyckel-syfte" id="nyckelSyfte" role="status">'+esc(nyckelSyfte(forsta))+'</p>'
   +'<label for="nyckelNamn">Namn på kopplingen</label><input id="nyckelNamn" maxlength="80" required>'
   +'<label for="nyckelVarde">Nyckel (visas aldrig igen; för Vertex AI: servicekontots JSON)</label><textarea id="nyckelVarde" rows="2" spellcheck="false" autocomplete="off" required></textarea>'
