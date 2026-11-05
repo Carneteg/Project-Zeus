@@ -5,25 +5,42 @@
 -- 1. zeus_agarbeslut får två kolumner:
 --    besvarad_via  'svara' när ägaren svarade ja eller nej med zeus_agarbeslut_svara, annars null;
 --    bindning      'edge-deploy:<funktion>@<commit>' för en fråga om en deploy, unik.
---    zeus_agarbeslut_svara (ägaren, is_admin) sätter flaggan zeus.agarbeslut_svar i sin egen kropp, före sin
---    uppdatering, och nollställer den direkt efter. Bara då, och bara när is_admin() gäller, skriver triggern
---    besvarad_via = 'svara'.
+--    zeus_agarbeslut_svara (ägaren, is_admin) sätter flaggan zeus.agarbeslut_svar till frågans id i sin egen
+--    kropp, före sin uppdatering, och nollställer den direkt efter. Triggern skriver besvarad_via = 'svara' bara
+--    när flaggan gäller just den raden OCH zeus_agarens_session() gäller: anropet kommer genom PostgREST
+--    (session_user 'authenticator'), med claims-rollen 'authenticated' och is_admin(). Flaggan räcker aldrig
+--    ensam, och falska claims i direkt SQL (Management API, MCP execute_sql, SQL-editorn) ger aldrig 'svara'
+--    eller ett ja eller nej på en fråga från edge-deploy (granskningens P1-A på b3cd5fe). Det bygger på att
+--    direkt SQL inte kan bli session_user 'authenticator' (SET SESSION AUTHORIZATION kräver superuser, och
+--    rollen postgres i Supabase är inte superuser). Den som har direkt SQL som tabellägare kan fortfarande
+--    ändra själva triggern (DDL); det stoppar inte 239, men edge_deploy.py prövar att triggern och
+--    funktionerna finns innan den litar på ett svar.
 -- 2. Triggern zeus_agarbeslut_svarsgrind (BEFORE INSERT, UPDATE och DELETE):
 --    - INSERT: besvarad_via är alltid null. En rad från edge-deploy (fragat_av 'edge-deploy' eller en bindning)
---      har status 'vantar', inget svar och skapas med direkt SQL (Management API, roll ''), aldrig av
---      service_role eller webbläsaren. En rad med bindning har exakt rubriken 'BK-B: deploy av <f> väntar på
+--      har status 'vantar', inget svar och skapas med direkt SQL (zeus_edge_direkt_sql(): ingen roll i claims
+--      och aldrig genom PostgREST), aldrig av service_role eller webbläsaren. En rad med bindning har exakt rubriken 'BK-B: deploy av <f> väntar på
 --      ditt ja' eller 'BK-C: deploy av <f> kräver en människa', där <f> är funktionen i bindningen.
 --    - UPDATE: besvarad_via ändras bara av svaret ovan; ett annat statusbyte nollställer det. bindning och
 --      fragat_av ändras aldrig. En rad från edge-deploy får ja eller nej bara via svaret, går aldrig tillbaka till
---      'vantar' och får aldrig ett nytt besvarad_at.
+--      'vantar' och får aldrig ett nytt besvarad_at. Alla andra kolumner än status, besvarad_at, besvarad_via,
+--      kommentar, resultat och verkstalld_at är låsta efter INSERT (rubrik, forklaring, vid_ja, vid_nej, typ,
+--      prioritet med flera). kommentar ändras bara av ägarens svar; resultat och verkstalld_at bara när frågan
+--      verkställs, misslyckas eller blir inaktuell.
 --    - DELETE: en rad från edge-deploy tas aldrig bort.
 --    Andra frågor påverkas bara av att besvarad_via är null utan ägarens svar: självtester som lägger in ett ja
 --    (222, 230) och Zeus egna BK-A-beslut (236) fungerar som förut, men räknas aldrig som ägarens svar.
--- 3. zeus_edge_kvitto: kvittona för deployerna. Bara zeus_edge_kvittera skriver, med direkt SQL (roll ''); aldrig
---    service_role eller webbläsaren. Rader ändras eller tas aldrig bort. 'driftsatt' kräver gröna tester.
+-- 3. zeus_edge_kvitto: kvittona för deployerna. Bara zeus_edge_kvittera skriver, med direkt SQL
+--    (zeus_edge_direkt_sql()); aldrig service_role eller webbläsaren. Rader ändras eller tas aldrig bort. 'driftsatt' kräver gröna tester.
 --    Så kan en falsk rad varken peka ut ett återställningsmål eller blockera en deploy.
--- 4. zeus_edge_fraga_skapa: lägger BK-B- eller BK-C-frågan med bindning och rubrik (direkt SQL, roll '').
--- 5. zeus_selftest_edge_skydd_239(): 6 prov. Mutationsprov: tests/db/edge_skydd_mutation_239.sql.
+-- 4. zeus_edge_fraga_skapa: lägger BK-B- eller BK-C-frågan med bindning och rubrik (direkt SQL).
+--    Workflowet når databasen bara med direkt SQL (Management API /database/query med SUPABASE_ACCESS_TOKEN),
+--    inte som service_role. Den snäva vägen är därför zeus_edge_direkt_sql(): inga claims med roll och
+--    session_user är inte 'authenticator', så varken webbläsaren, service_role eller en edge function når
+--    zeus_edge_fraga_skapa och zeus_edge_kvittera, ens om en rättighet skulle ges av misstag. Annan direkt SQL
+--    (en agent med samma token) kan också anropa dem; därför kan en fråga eller ett kvitto bara be om ett
+--    svar eller blockera en deploy, aldrig ge ett ja eller peka ut ett återställningsmål som inte deployats.
+-- 5. zeus_selftest_edge_skydd_239(): 7 prov. Ägarens riktiga väg (session_user 'authenticator') prövas i
+--    tests/db/edge_agare_239.sql. Mutationsprov för båda: tests/db/edge_skydd_mutation_239.sql.
 
 alter table zeus_agarbeslut add column if not exists besvarad_via text
   check (besvarad_via is null or besvarad_via = 'svara');
@@ -38,10 +55,25 @@ returns text[] language sql immutable set search_path = public as $$
 $$;
 revoke all on function zeus_edge_rubrik(text) from public, anon, authenticated, service_role;
 
+-- Ägaren genom Kommandobryggan: PostgREST (session_user 'authenticator'), claims-rollen 'authenticated' och
+-- is_admin(). Direkt SQL med falska claims är inte ägarens session.
+create or replace function zeus_agarens_session()
+returns boolean language sql stable set search_path = public as $$
+  select session_user::text = 'authenticator' and zeus_request_role() = 'authenticated' and public.is_admin()
+$$;
+revoke all on function zeus_agarens_session() from public, anon, authenticated, service_role;
+
+-- Workflowet: direkt SQL utan roll i claims, aldrig genom PostgREST.
+create or replace function zeus_edge_direkt_sql()
+returns boolean language sql stable set search_path = public as $$
+  select session_user::text <> 'authenticator' and zeus_request_role() = ''
+$$;
+revoke all on function zeus_edge_direkt_sql() from public, anon, authenticated, service_role;
+
 create or replace function zeus_agarbeslut_svarsgrind()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
-  v_svar boolean := coalesce(current_setting('zeus.agarbeslut_svar', true), '') = '1' and public.is_admin();
+  v_svar boolean := false;
   v_edge_ny boolean;
   v_edge boolean;
 begin
@@ -51,7 +83,7 @@ begin
     end if;
     v_edge_ny := new.fragat_av = 'edge-deploy' or new.bindning is not null;
     if v_edge_ny then
-      if zeus_request_role() <> '' then
+      if not zeus_edge_direkt_sql() then
         raise exception 'zeus_spärr: frågor från edge-deploy skapas bara av workflowet (239)';
       end if;
       if new.status <> 'vantar' or new.besvarad_at is not null or new.kommentar is not null
@@ -72,6 +104,8 @@ begin
     end if;
     return old;
   end if;
+  -- Ägarens svar: flaggan gäller just den här raden och anropet är ägarens session (P1-A).
+  v_svar := coalesce(current_setting('zeus.agarbeslut_svar', true), '') = old.id::text and zeus_agarens_session();
   if new.bindning is distinct from old.bindning or new.fragat_av is distinct from old.fragat_av then
     if v_edge or new.fragat_av = 'edge-deploy' or new.bindning is not null then
       raise exception 'zeus_spärr: bindning och fragat_av för edge-deploy ändras aldrig (239)';
@@ -96,6 +130,19 @@ begin
     if new.besvarad_at is distinct from old.besvarad_at and not (v_svar and old.besvarad_at is null) then
       raise exception 'zeus_spärr: besvarad_at för edge-deploy sätts bara av ägarens svar (239)';
     end if;
+    -- P2-A: allt utom svaret och resultatet är låst efter INSERT.
+    if (to_jsonb(new) - array['status', 'besvarad_at', 'besvarad_via', 'kommentar', 'resultat', 'verkstalld_at'])
+       is distinct from
+       (to_jsonb(old) - array['status', 'besvarad_at', 'besvarad_via', 'kommentar', 'resultat', 'verkstalld_at']) then
+      raise exception 'zeus_spärr: en fråga från edge-deploy ändras aldrig efter att den ställts (239)';
+    end if;
+    if new.kommentar is distinct from old.kommentar and not v_svar then
+      raise exception 'zeus_spärr: kommentaren för edge-deploy skrivs bara av ägarens svar (239)';
+    end if;
+    if (new.resultat is distinct from old.resultat or new.verkstalld_at is distinct from old.verkstalld_at)
+       and not (new.status is distinct from old.status and new.status in ('verkstalld', 'misslyckad', 'inaktuell')) then
+      raise exception 'zeus_spärr: resultatet för edge-deploy skrivs bara när frågan verkställs (239)';
+    end if;
   end if;
   return new;
 end $$;
@@ -105,7 +152,9 @@ drop trigger if exists zeus_agarbeslut_svarsgrind on zeus_agarbeslut;
 create trigger zeus_agarbeslut_svarsgrind before insert or update or delete on zeus_agarbeslut
   for each row execute function zeus_agarbeslut_svarsgrind();
 
--- 183:s zeus_agarbeslut_svara, oförändrad utom flaggan runt uppdateringen (märkt 239).
+-- 183:s zeus_agarbeslut_svara, oförändrad utom flaggan runt uppdateringen (märkt 239). Flaggan är frågans id,
+-- och triggern kräver dessutom zeus_agarens_session(). is_admin()-grinden överst är 183:s och gäller som förut
+-- för andra frågor (även med falska claims i direkt SQL; se PR #557 om uppföljningen).
 create or replace function zeus_agarbeslut_svara(p_id uuid, p_svar text, p_kommentar text default null)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -128,7 +177,7 @@ begin
   if b.status <> 'vantar' then
     raise exception 'zeus_spärr: frågan är redan besvarad (%)', b.status;
   end if;
-  perform set_config('zeus.agarbeslut_svar', '1', true);  -- 239
+  perform set_config('zeus.agarbeslut_svar', p_id::text, true);  -- 239
   update zeus_agarbeslut
      set status = p_svar, kommentar = nullif(btrim(coalesce(p_kommentar, '')), ''), besvarad_at = now()
    where id = p_id;
@@ -147,7 +196,7 @@ declare
   v_bindning text := 'edge-deploy:' || coalesce(p_funktion, '') || '@' || coalesce(p_commit, '');
   v_id uuid;
 begin
-  if zeus_request_role() <> '' then
+  if not zeus_edge_direkt_sql() then
     raise exception 'zeus_spärr: bara workflowet frågar om en deploy (239)';
   end if;
   if p_klass not in ('B', 'C') or v_bindning !~ '^edge-deploy:[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{40}$' then
@@ -202,7 +251,7 @@ create or replace function zeus_edge_kvittera(p jsonb)
 returns bigint language plpgsql security definer set search_path = public as $$
 declare v_id bigint;
 begin
-  if zeus_request_role() <> '' then
+  if not zeus_edge_direkt_sql() then
     raise exception 'zeus_spärr: bara workflowet skriver ett kvitto (239)';
   end if;
   if p ->> 'status' = 'driftsatt' and (p ->> 'test') is distinct from 'gron' then
@@ -230,7 +279,8 @@ declare
   b2 uuid;
   k bigint;
 begin
-  -- 1. Ett ja som inte kommer från ägarens svar godtas aldrig.
+  -- 1. Ett ja som inte kommer från ägarens svar godtas aldrig: insert, service_role, flaggan, och direkt SQL med
+  --    ägarens claims (P1-A: Management API eller MCP execute_sql är inte ägarens session).
   msg := null;
   begin
     perform set_config('request.jwt.claims', agent_claims, true);
@@ -276,54 +326,57 @@ begin
     if msg is null then
       perform set_config('request.jwt.claims', '', true);
       begin
-        perform set_config('zeus.agarbeslut_svar', '1', true);
+        perform set_config('zeus.agarbeslut_svar', b::text, true);
         update zeus_agarbeslut set status = 'ja' where id = b;
         msg := 'flaggan utan ägaren gav ett ja';
       exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
       end;
       perform set_config('zeus.agarbeslut_svar', '', true);
     end if;
+    -- P1-A: direkt SQL med ägarens claims och zeus_agarbeslut_svara.
+    if msg is null then
+      perform set_config('request.jwt.claims', owner_claims, true);
+      begin
+        perform zeus_agarbeslut_svara(b, 'ja', null);
+        msg := 'direkt SQL med ägarens claims svarade ja med zeus_agarbeslut_svara';
+      exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
+      end;
+    end if;
+    -- P1-A: direkt SQL med ägarens claims, flaggan och en direkt UPDATE.
+    if msg is null then
+      begin
+        perform set_config('zeus.agarbeslut_svar', b::text, true);
+        update zeus_agarbeslut set status = 'ja', besvarad_at = now() where id = b;
+        msg := 'direkt SQL med ägarens claims och flaggan gav ett ja';
+      exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
+      end;
+      perform set_config('zeus.agarbeslut_svar', '', true);
+    end if;
+    if msg is null and (select status || '|' || coalesce(besvarad_via, '-') from zeus_agarbeslut where id = b)
+                       is distinct from 'vantar|-' then
+      msg := 'frågan ändrades av ett falskt svar';
+    end if;
+    if msg is null and zeus_agarens_session() then
+      msg := 'direkt SQL med ägarens claims räknas som ägarens session';
+    end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := 'falskt ja: insert, service_role och flaggan utan ägaren nekas';
+  test := 'falskt ja: insert, service_role, flaggan och ägarens claims i direkt SQL nekas';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-  -- 2. Ägarens svar ger besvarad_via, och svaret är slutgiltigt.
+  -- 2. En fråga från edge-deploy som stängts går aldrig tillbaka, tas aldrig bort och byter aldrig bindning.
+  --    Ägarens riktiga svar (session_user authenticator) prövas i tests/db/edge_agare_239.sql, eftersom
+  --    SET SESSION AUTHORIZATION inte går i en funktion med security definer.
   msg := null;
   begin
     perform set_config('request.jwt.claims', '', true);
     b := zeus_edge_fraga_skapa('vaxel', c, 'B', 'Självtest: en fråga om en deploy.', 'Deploya.', 'Vänta.');
-    perform set_config('request.jwt.claims', owner_claims, true);
-    perform zeus_agarbeslut_svara(b, 'nej', null);
-    if (select besvarad_via || '|' || status from zeus_agarbeslut where id = b) is distinct from 'svara|nej'
-       or (select besvarad_at from zeus_agarbeslut where id = b) is null then
-      msg := 'svaret gav inte besvarad_via svara';
-    elsif coalesce(current_setting('zeus.agarbeslut_svar', true), '') <> '' then
-      msg := 'flaggan nollställdes inte efter svaret';
-    end if;
-    if msg is null then
-      perform set_config('request.jwt.claims', '', true);
-      begin
-        update zeus_agarbeslut set status = 'vantar' where id = b;
-        msg := 'ett nej gick tillbaka till vantar';
-      exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
-      end;
-    end if;
-    if msg is null then
-      begin
-        update zeus_agarbeslut set status = 'ja' where id = b;
-        msg := 'ett nej blev ja utan ägaren';
-      exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
-      end;
-    end if;
-    if msg is null then
-      begin
-        delete from zeus_agarbeslut where id = b;
-        msg := 'ett nej från edge-deploy togs bort';
-      exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
-      end;
-    end if;
+    begin
+      delete from zeus_agarbeslut where id = b;
+      msg := 'en väntande fråga från edge-deploy togs bort';
+    exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
+    end;
     if msg is null then
       begin
         update zeus_agarbeslut set bindning = 'edge-deploy:vaxel@' || c2 where id = b;
@@ -331,25 +384,42 @@ begin
       exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
       end;
     end if;
+    if msg is null then
+      perform set_config('request.jwt.claims', agent_claims, true);
+      b2 := zeus_agarbeslut_skapa('ovrigt', 'Prov 239 annan', 'Självtest: en annan fråga blir edge-deploy.', 'Gör.', 'Gör inte.');
+      perform set_config('request.jwt.claims', '', true);
+      begin
+        update zeus_agarbeslut set fragat_av = 'edge-deploy' where id = b2;
+        msg := 'en annan fråga blev en fråga från edge-deploy';
+      exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
+      end;
+    end if;
+    if msg is null then
+      perform zeus_agarbeslut_verkstall(b, 'inaktuell', 'Självtest: frågan gäller inte längre.');
+      begin
+        update zeus_agarbeslut set status = 'vantar' where id = b;
+        msg := 'en stängd fråga gick tillbaka till vantar';
+      exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
+      end;
+    end if;
+    if msg is null then
+      begin
+        update zeus_agarbeslut set status = 'ja' where id = b;
+        msg := 'en stängd fråga blev ja utan ägaren';
+      exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
+      end;
+    end if;
+    if msg is null then
+      begin
+        delete from zeus_agarbeslut where id = b;
+        msg := 'en stängd fråga från edge-deploy togs bort';
+      exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
+      end;
+    end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  if msg is null then
-    begin
-      perform set_config('request.jwt.claims', '', true);
-      b := zeus_edge_fraga_skapa('vaxel', c, 'B', 'Självtest: ja och verkställ.', 'Deploya.', 'Vänta.');
-      perform set_config('request.jwt.claims', owner_claims, true);
-      perform zeus_agarbeslut_svara(b, 'ja', null);
-      perform set_config('request.jwt.claims', '', true);
-      perform zeus_agarbeslut_verkstall(b, 'verkstalld', 'Självtest: deployad.');
-      if (select besvarad_via || '|' || status from zeus_agarbeslut where id = b) is distinct from 'svara|verkstalld' then
-        msg := 'verkställandet tappade besvarad_via';
-      end if;
-      raise exception 'zeus_selftest_rollback';
-    exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
-    end;
-  end if;
-  test := 'ägarens svar ger besvarad_via svara; ett nej ändras, återställs eller tas aldrig bort';
+  test := 'slutgiltigt: en fråga från edge-deploy går aldrig tillbaka, tas aldrig bort, byter aldrig bindning';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 3. Andra frågor fungerar som förut, men ett ja utan ägaren räknas aldrig som ägarens svar.
@@ -371,12 +441,21 @@ begin
       exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak: ' || sqlerrm; end if;
       end;
     end if;
+    -- P1-A: 183:s is_admin()-grind släpper igenom ägarens claims i direkt SQL för andra frågor (uppföljning),
+    -- men svaret räknas aldrig som ägarens.
+    if msg is null then
+      b := zeus_agarbeslut_skapa('ovrigt', 'Prov 239 claims', 'Självtest: falska claims på en annan fråga.', 'Gör.', 'Gör inte.');
+      perform set_config('request.jwt.claims', owner_claims, true);
+      perform zeus_agarbeslut_svara(b, 'ja', null);
+      if (select coalesce(besvarad_via, '-') from zeus_agarbeslut where id = b) <> '-' then
+        msg := 'direkt SQL med ägarens claims fick besvarad_via svara';
+      end if;
+    end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := 'andra frågor: ett ja utan ägaren godtas men får aldrig besvarad_via';
+  test := 'andra frågor: ett ja utan ägarens session godtas men får aldrig besvarad_via';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
-
   -- 4. Bindning och rubrik hör ihop, och en bindning har bara en fråga.
   msg := null;
   begin
@@ -480,6 +559,33 @@ begin
   test := 'kvitton: bara zeus_edge_kvittera med direkt SQL, append-only, driftsatt kräver gröna tester';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
+  -- 6. P2-A: en fråga från edge-deploy ändras aldrig efter att den ställts (rubrik, förklaring, vid ja och nej,
+  --    övriga kolumner, kommentaren utan ägarens svar, resultatet utan att frågan verkställs).
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    b := zeus_edge_fraga_skapa('besok', c, 'B', 'Självtest: ursprunglig förklaring.', 'Deploya.', 'Vänta.');
+    declare
+      f text;
+      falt text[] := array[
+        'forklaring = ''Självtest: en ofarlig ändring.''', 'vid_ja = ''Ofarligt.''', 'vid_nej = ''Ofarligt.''',
+        'rubrik = ''BK-B: deploy av besok väntar på ditt ja.''', 'prioritet = ''hog''', 'typ = ''merge_pr'', pr_nummer = 1',
+        'kommentar = ''Självtest.''', 'resultat = ''Självtest.''', 'verkstalld_at = now()'];
+    begin
+      foreach f in array falt loop
+        begin
+          execute format('update zeus_agarbeslut set %s where id = %L', f, b);
+          msg := 'en fråga från edge-deploy ändrades: ' || f;
+        exception when others then if sqlerrm not like 'zeus_spärr%' then msg := 'fel orsak (' || f || '): ' || sqlerrm; end if;
+        end;
+        exit when msg is not null;
+      end loop;
+    end;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'låst: en fråga från edge-deploy ändras aldrig efter att den ställts';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
   test := 'rättigheter: ägaren svarar, ingen API-roll skriver kvitton eller frågor om en deploy';
   ok := has_function_privilege('authenticated', 'zeus_agarbeslut_svara(uuid,text,text)', 'execute')
     and not has_function_privilege('anon', 'zeus_agarbeslut_svara(uuid,text,text)', 'execute')
@@ -491,6 +597,8 @@ begin
     and not has_table_privilege('authenticated', 'zeus_edge_kvitto', 'insert')
     and not has_table_privilege('anon', 'zeus_edge_kvitto', 'select')
     and has_table_privilege('authenticated', 'zeus_edge_kvitto', 'select')
+    and not has_function_privilege('authenticated', 'zeus_agarens_session()', 'execute')
+    and not has_function_privilege('service_role', 'zeus_edge_direkt_sql()', 'execute')
     and not has_function_privilege('service_role', 'zeus_selftest_edge_skydd_239()', 'execute')
     and not has_function_privilege('authenticated', 'zeus_selftest_edge_skydd_239()', 'execute');
   detalj := case when ok then 'ok' else 'en rättighet är fel' end; return next;

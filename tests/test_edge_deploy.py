@@ -274,6 +274,13 @@ class Migrationer(unittest.TestCase):
                  {"version": "20261013174533", "name": "065_installningar_sjalvtest_utan_039"}]
         self.assertEqual(ed.installerade(rader, self.FILER), {"079", "080", "177", "195", "223"})
 
+    def test_namn_utan_nummer_bara_for_de_kanda(self):
+        """P3-2: ett namn utan nummer räknas bara för 041 och 195-205; hela filnamnet räknas alltid."""
+        filer = {"195": "styrning_fasgrind", "239": "edge_deploy_skydd", "240": "las_stor"}
+        self.assertEqual(ed.installerade([{"name": "edge_deploy_skydd"}, {"name": "las_stor"}], filer), set())
+        self.assertEqual(ed.installerade([{"name": "239_edge_deploy_skydd"}], filer), {"239"})
+        self.assertEqual(ed.installerade([{"name": "styrning_fasgrind"}], filer), {"195"})
+
     def test_saknad_migration_hindrar(self):
         i_drift = {"223"}
         self.assertEqual(ed.saknade_migrationer({"migrationer": ["223", "228"]}, i_drift), ["228"])
@@ -928,10 +935,45 @@ class StatiskSparr(unittest.TestCase):
             ({x: 'await db("rpc/zeus_utskick_skickad", {});'}, "B"),
             ({x: '// läser zeus_edge_read_secret och stripe.com i en kommentar\nexport {};'}, "A"),
             ({x: 'const o = "https://project-zeus-sites-admin.vercel.app";'}, "A"),
+            # P2-B (granskningen av b3cd5fe): sammansatta strängar, värd ur databasen, okänd leverantör, '*'.
+            ({x: 'await fetch("https://api.str" + "ipe.com/v1/prices");'}, "B"),
+            ({x: 'const rad = await db("x"); await fetch(rad.host + "/send");'}, "B"),
+            ({x: 'await fetch(`https://${host}/v1/email`, {});'}, "B"),
+            ({x: 'await fetch(url, {});'}, "B"),
+            ({x: 'await fetch(new URL(p, bas));'}, "B"),
+            ({x: 'await fetch("https://api.mailersend.com/v1/email");'}, "B"),
+            ({x: 'const U = "https://api.mailersend.com/v1/email";\nawait fetch(U);'}, "B"),
+            ({x: 'await fetch("https://hooks.slack.com/services/x");'}, "B"),
+            ({x: 'const x = 1\n * Number(await fetch("https://api.stripe.com/v1/prices"));'}, "B"),
+            ({x: 'const a = "/*"; await fetch("https://api.stripe.com"); const b = "*/";'}, "B"),
+            ({x: 'await sb.rpc(namn, {});'}, "B"),
+            ({x: 'await db("rpc/" + namn, {});'}, "B"),
+            ({x: 'await db(`rpc/${namn}`, {});'}, "B"),
+            ({x: 'const s = new WebSocket("wss://exempel.se");'}, "B"),
+            ({x: 'const c = await Deno.connect({ hostname: h, port: 25 });'}, "B"),
+            ({x: 'await fetch(SUPABASE_URL + "/functions/v1/utskick", {});'}, "B"),
+            # Fortfarande BK-A: kommentarer, Supabase egen URL, en konstant med en literal, en rpc med literal.
+            ({x: '/**\n * stripe.com och fetch(url) i en dokumentkommentar\n */\nexport {};'}, "A"),
+            ({x: 'await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {});'}, "A"),
+            ({x: 'await fetch(SUPABASE_URL + "/rest/v1/" + path, {});'}, "A"),
+            ({x: 'const API = "https://api.anthropic.com/v1/messages";\nawait fetch(API, {});'}, "A"),
+            ({x: 'await sb.rpc("zeus_dialog_las", {});\nasync function rpc(name: string) {}'}, "A"),
+            ({v: 'const res = await fetch(url, {});'}, "A"),
         ]
         for texter, vantad in fall:
             with self.subTest(texter=texter):
                 self.assertEqual(ed.statisk_klass(texter)[0], vantad)
+
+    def test_sparren_ar_dokumenterad_som_stod(self):
+        """P2-B: spärren är ett stöd för granskaren, inte en säkerhetsgräns, och det står i koden."""
+        text = (ROOT / "scripts" / "edge_deploy.py").read_text(encoding="utf-8")
+        self.assertIn("SPÄRREN ÄR ETT STÖD FÖR GRANSKAREN, INTE EN SÄKERHETSGRÄNS", text)
+
+    def test_kommentarer(self):
+        t = 'a // b\n"//" /* c\n * d */ e'
+        self.assertEqual([t[a:b] for a, b in ed.kommentarer(t)], ["// b", "/* c\n * d */"])
+        self.assertTrue(ed.kodrad(t, t.index("e")))
+        self.assertFalse(ed.kodrad(t, t.index("d")))
 
     def test_klassen_skarps_av_sparren(self):
         self.assertEqual(ed.klass("vaxel", KRAV_OK, (), {"x": 'fetch("https://api.stripe.com")'}), "B")
@@ -952,6 +994,34 @@ class MigrationerIDrift(unittest.TestCase):
             sb = ed.Supabase("sbp_" + "a" * 40, http=http)
         filer = {"223": "las_stor", "225": "nya_leverantorer", "239": "edge_deploy_skydd"}
         self.assertEqual(sb.migrationer(filer, status={"223", "239"}), {"223"})
+
+    def test_svarsgrindens_objekt_maste_finnas(self):
+        """P3-2: 239 räknas bara när triggern och funktionerna finns i drift."""
+        def sb_med(ok):
+            def http(url, method="GET", headers=None, body=None, timeout=60):
+                if "pg_trigger" in body["query"]:
+                    return 201, json.dumps([{"ok": ok}]).encode()
+                return 201, json.dumps([{"name": "223_las_stor"}, {"name": "239_edge_deploy_skydd"}]).encode()
+            with mock.patch("builtins.print"):
+                return ed.Supabase("sbp_" + "a" * 40, http=http)
+        filer = {"223": "las_stor", "239": "edge_deploy_skydd"}
+        with mock.patch("builtins.print"):
+            self.assertEqual(sb_med(True).migrationer(filer, status={"223", "239"}), {"223", "239"})
+            for ok in (False, None, "true"):
+                self.assertEqual(sb_med(ok).migrationer(filer, status={"223", "239"}), {"223"}, ok)
+        for namn in ed.SVARSGRIND_FUNKTIONER:
+            self.assertIn("'%s'" % namn, ed.SVARSGRIND_SQL)
+        self.assertIn("zeus_agarens_session()", ed.SVARSGRIND_SQL)
+
+    def test_dubbla_migrationsnummer_stoppar(self):
+        """P3-2: en påhittad fil med samma nummer ersätter aldrig en annan."""
+        repo = Repo()
+        self.addCleanup(repo.close)
+        repo.skriv({"supabase/migrations/223_styrning_fasgrind.sql": "select 1;\n"})
+        repo.commit("dubbel", "2026-11-02T10:00:00Z")
+        with mock.patch.object(ed, "ROOT", repo.rot):
+            with self.assertRaises(ed.Stopp):
+                ed.migrationsfiler()
 
     def test_migrationsfilerna_lases_ur_git(self):
         repo = Repo()

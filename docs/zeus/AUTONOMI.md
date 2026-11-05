@@ -68,7 +68,8 @@ ett flöde i Kommandobryggan, inte i beslutskön.
   `supabase/.env*`, `deno.json`, `deno.jsonc` och import maps under `supabase/` och i roten, och listorna `MANNISKA`
   (når andra människor, BK-B per commit) och `NYCKLAR` (nycklar, BK-C) och den statiska spärren i
   `scripts/edge_deploy.py`, och migration 239 (`zeus_agarbeslut_svarsgrind`, `besvarad_via`, `bindning`,
-  `zeus_agarbeslut_svara`, `zeus_edge_kvitto`, `zeus_edge_kvittera`, `zeus_edge_fraga_skapa`) och varje migration eller
+  `zeus_agarbeslut_svara`, `zeus_agarens_session`, `zeus_edge_direkt_sql`, `zeus_edge_kvitto`, `zeus_edge_kvittera`,
+  `zeus_edge_fraga_skapa`) och varje migration eller
   inställning som kan försvaga dem;
 - larmen i 217, `zeus_ddl_vakt` (händelsetriggern) och `zeus_merge_vakt` (pg_cron-jobbet `zeus-merge-vakt`,
   `.github/workflows/zeus-merge-vakt.yml`), och varje migration eller inställning som kan stänga av, ta bort eller

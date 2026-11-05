@@ -30,9 +30,16 @@ funktionen deployas inte automatiskt, och en människa får ta den. Testernas fj
 supabase/functions/deno.lock (--frozen) och körs i jobbet utan hemligheter.
 
 Inget deployas förrän migration 239 är i drift: den skyddar ägarens svar (besvarad_via 'svara' sätts bara av
-zeus_agarbeslut_svara, frågorna från edge-deploy har en exakt bindning och kan inte läggas in som ja, ändras
-tillbaka eller tas bort) och kvittona (zeus_edge_kvitto skrivs bara av zeus_edge_kvittera med direkt SQL och
-ändras aldrig).
+zeus_agarbeslut_svara i ägarens session, det vill säga genom PostgREST med session_user 'authenticator',
+claims-rollen 'authenticated' och is_admin(); direkt SQL med falska claims ger aldrig 'svara'. Frågorna från
+edge-deploy har en exakt bindning och kan inte läggas in som ja, ändras efter att de ställts, gå tillbaka eller
+tas bort) och kvittona (zeus_edge_kvitto skrivs bara av zeus_edge_kvittera med direkt SQL och ändras aldrig).
+239 räknas som i drift bara när den står i schema_migrations under sitt nummer, i i_drift i STATUS.json, och
+dess triggrar (påslagna) och funktioner finns (pg_trigger, pg_proc). Två migrationsfiler med samma nummer
+stoppar körningen.
+
+Workflowet når databasen med direkt SQL (Management API). Samma väg har varje agent med samma token, så en
+fråga eller ett kvitto från direkt SQL kan bara be om ett svar eller blockera en deploy, aldrig ge ett ja.
 
 En funktion deployas bara om
 - den har supabase/functions/<namn>/kraver.json med migrationer, verify_jwt och rökprov (annars aldrig);
@@ -57,10 +64,12 @@ Beslutsklasser (Tobias 2026-11-05):
   av ägaren (besvarad_at satt, besvarad_via 'svara') för exakt den bindningen deployas, och frågan verkställs
   (verkstalld eller misslyckad). Varje nej stoppar, liksom mer än en rad eller en rad med fel rubrik. En
   väntande fråga för en äldre commit blir inaktuell när en nyare läggs.
-- Statisk spärr i allt som deployas (P2-C): zeus_edge_read_secret med ett annat slag än modellnycklarna (eller
-  ett dynamiskt slag utanför TILLATNA_DYNAMISKA_NYCKLAR) och andra nyckelfunktioner ger BK-C; fetch till
-  utskicks-, betal- och publiceringsvärdar (instantly, stripe, resend, sendgrid, mailgun, postmark, brevo,
-  api.vercel.com och liknande) och zeus_utskick*, zeus_stripe* och zeus_projekt_publicer* ger BK-B.
+- Statisk spärr i allt som deployas (P2-C, P2-B): zeus_edge_read_secret med ett annat slag än modellnycklarna
+  (eller ett dynamiskt slag utanför TILLATNA_DYNAMISKA_NYCKLAR) och andra nyckelfunktioner ger BK-C; värdar för
+  utskick, meddelanden, betalning och publicering (instantly, stripe, resend, mailersend, slack och liknande),
+  zeus_utskick*, zeus_stripe*, zeus_projekt_publicer*, fetch med en URL som inte är en literal (utanför
+  TILLATNA_DYNAMISKA_ANROP), dynamiska RPC-namn, sockets och underprocesser ger BK-B. Spärren är ett stöd för
+  granskaren, inte en säkerhetsgräns (se kommentaren vid MANNISKA_VARDAR).
 - BK-A: övriga.
 Listorna i koden är ett golv: kraver.json kan lägga till men inte ta bort.
 
@@ -131,8 +140,18 @@ MANNISKA_MODULER = frozenset({FUNKTIONER + "/_shared/instantly.ts", FUNKTIONER +
 # Filer som kan ändra vad CLI eller deno gör. Finns någon av dem deployas inget från den commiten.
 STYRFILNAMN = frozenset({"deno.json", "deno.jsonc", "package.json", "import_map.json", "config.toml"})
 
-# Statisk spärr för det som deployas automatiskt (granskningen 2026-11-05, P2-C). En träff gör funktionen till
-# BK-B (utskick, betalning, publicering) eller BK-C (andra nycklar än modellnycklarna).
+# Statisk spärr för det som deployas automatiskt (granskningen 2026-11-05, P2-C; skärpt efter P2-B på b3cd5fe).
+# En träff gör funktionen till BK-B (utskick, betalning, publicering, okänd nätväg) eller BK-C (andra nycklar än
+# modellnycklarna).
+#
+# SPÄRREN ÄR ETT STÖD FÖR GRANSKAREN, INTE EN SÄKERHETSGRÄNS. Den läser texten i det som deployas med reguljära
+# uttryck och kan kringgås av kod som vill det: globalThis["fe" + "tch"], eval, en värd som byggs i en annan
+# modul och skickas in, en dynamisk REST-väg genom en hjälpfunktion, regex-literaler som lurar kommentarsläsningen
+# och liknande. Den fångar vanliga och oavsiktliga vägar billigt: literala värdar för utskick, betalning,
+# publicering och meddelanden; fetch till en URL som inte är en literal, Supabase egen URL eller en granskad
+# undantagsväg (TILLATNA_DYNAMISKA_ANROP); dynamiska RPC-namn; råa sockets, WebSocket och underprocesser.
+# Det som skyddar på riktigt är granskningen av PR:en (C-listan) och spärrar i databasen (se PR #557 om
+# uppföljningen: zeus_edge_read_secret per funktion, zeus_utskick_* som kräver BK-B).
 MODELLNYCKLAR = frozenset({"anthropic", "openai", "mistral", "gemini_vertex_eu", "gemini_aistudio", "deepseek",
                            "xiaomi_mimo", "moonshot", "deepinfra"})
 # Dynamiska nyckelslag som är granskade: växeln läser nyckeln för leverantören i routningen (zeus_routing), som
@@ -143,7 +162,31 @@ NYCKELSLAG = re.compile(r"\bp_kind\s*:\s*([^,}\)\n]+)")
 MANNISKA_VARDAR = re.compile(
     r"(?i)instantly\.ai|stripe\.com|resend\.com|sendgrid\.(?:com|net)|mailgun\.(?:org|net|com)|postmarkapp\.com|"
     r"brevo\.com|sendinblue\.com|mandrillapp\.com|mailchimp\.com|twilio\.com|api\.vercel\.com|\bsmtp\b|"
-    r"zeus_utskick|zeus_stripe|zeus_projekt_publicer")
+    # P2-B: fler leverantörer för mejl, sms, meddelanden, betalning och publicering.
+    r"mailersend\.(?:com|net)|sparkpost(?:mail)?\.com|mailjet\.com|elasticemail\.com|smtp2go\.com|"
+    r"sendpulse\.com|klaviyo\.com|hubapi\.com|customer\.io|loops\.so|plunk\.email|zeptomail\.|"
+    r"email[.-][a-z0-9-]+\.amazonaws\.com|\bses\.|sns\.[a-z0-9-]+\.amazonaws\.com|messagebird\.com|"
+    r"vonage\.com|nexmo\.com|46elks\.(?:com|se)|sinch\.com|hooks\.slack\.com|slack\.com/api|"
+    r"discord(?:app)?\.com/api|api\.telegram\.org|graph\.facebook\.com|api\.twitter\.com|api\.x\.com|"
+    r"api\.linkedin\.com|paypal\.com|klarna\.com|adyen\.com|mollie\.com|swish\.|lemonsqueezy\.com|"
+    r"paddle\.com|api\.netlify\.com|api\.cloudflare\.com|"
+    r"zeus_utskick|zeus_stripe|zeus_projekt_publicer|"
+    # Supabase egna funktioner som når människor, anropade från en annan funktion.
+    r"functions/v1/(?:utskick|utskick-svar|avregistrera|publicera|stripe|stripe-webhook|besok)\b")
+# Nätvägar utan URL-literal: råa sockets, WebSocket, underprocesser och nya arbetare ger BK-B.
+ANDRA_NATVAGAR = re.compile(r"\bDeno\.(?:connect(?:Tls)?|listen(?:Tls)?|Command|run|startTls)\b|"
+                            r"\bnew\s+(?:WebSocket|Worker|EventSource)\b|\bnavigator\.sendBeacon\b|"
+                            r"\bXMLHttpRequest\b|node:(?:net|tls|http|https|child_process|dgram)\b")
+FETCH = re.compile(r"\bfetch\s*\(")
+# Dynamiska RPC-namn: "rpc/" + x, `rpc/${x}` eller .rpc(x) / rpc(x) med något annat än en literal.
+DYNAMISK_RPC = re.compile(r"""rpc/(?:\$\{|["']\s*\+)|(?<![\w$])(?:\.\s*)?rpc\s*\(\s*(?![\s"'`)])""")
+# Granskade undantag (fil, första argumentet): växeln anropar leverantören i routningen (zeus_routing, bara
+# modelleverantörer) och växelns tillgänglighetsfunktion; zeus-dialog har en rpc-hjälp som anropas med literaler.
+TILLATNA_DYNAMISKA_ANROP = frozenset({
+    (FUNKTIONER + "/vaxel/index.ts", "url"),
+    (FUNKTIONER + "/vaxel/index.ts", "`rpc/${AVAILABILITY_SNAPSHOT_RPC}`"),
+    (FUNKTIONER + "/zeus-dialog/index.ts", '"rpc/" + name'),
+})
 SVARSGRIND = "239"  # skyddet av ägarens svar och kvittona; inget deployas förrän 239 är i drift
 
 FRAGAT_AV = "edge-deploy"
@@ -278,16 +321,90 @@ def tolka_krav(text):
             "manniska": manniska}
 
 
-def kodrad(text, pos):
-    rad = text[text.rfind("\n", 0, pos) + 1:pos].lstrip()
-    return not (rad.startswith("//") or rad.startswith("*") or rad.startswith("/*"))
+def kommentarer(text):
+    """Spannen [start, slut) för // och /* */ i text, utanför strängar och mallar (P2-B: en rad som börjar med '*'
+    är bara en kommentar inne i /* */). Regex-literaler tolkas inte; spärren är ett stöd, ingen säkerhetsgräns."""
+    spann, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in "\"'`":
+            j = i + 1
+            while j < n and text[j] != c:
+                if text[j] == "\\":
+                    j += 1
+                elif c != "`" and text[j] == "\n":
+                    break
+                j += 1
+            i = j + 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            spann.append((i, j))
+            i = j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            spann.append((i, j))
+            i = j
+        else:
+            i += 1
+    return spann
+
+
+def kodrad(text, pos, spann=None):
+    """True när pos är kod, inte en kommentar."""
+    for a, b in (kommentarer(text) if spann is None else spann):
+        if a <= pos < b:
+            return False
+    return True
+
+
+def forsta_argument(text, pos):
+    """Texten i det första argumentet efter '(' vid pos, till ',' eller ')' på samma nivå."""
+    djup, i, n = 0, pos, len(text)
+    while i < n:
+        c = text[i]
+        if c in "\"'`":
+            j = i + 1
+            while j < n and text[j] != c:
+                j += 2 if text[j] == "\\" else 1
+            i = j + 1
+            continue
+        if c in "([{":
+            djup += 1
+        elif c in ")]}":
+            if djup == 0:
+                break
+            djup -= 1
+        elif c == "," and djup == 0:
+            break
+        i += 1
+    return text[pos:i].strip()
+
+
+def literal_url(arg, konstanter):
+    """True när arg är en literal URL utan ${}, en konstant med en sådan literal, eller Supabase egen URL."""
+    if re.fullmatch(r"""(["'])[^"'\n]*\1""", arg) or re.fullmatch(r"`[^`$]*`", arg):
+        return True
+    if re.fullmatch(r"[A-Za-z_$][\w$]*", arg) and arg in konstanter:
+        return True
+    return bool(re.match(r"""`\$\{SUPABASE_URL\}/|SUPABASE_URL\s*\+\s*["']/""", arg))
 
 
 def statisk_klass(texter):
-    """('A'|'B'|'C', orsaker) ur innehållet i det som deployas (P2-C)."""
+    """('A'|'B'|'C', orsaker) ur innehållet i det som deployas (P2-C, P2-B). Ett stöd för granskaren, inte en
+    säkerhetsgräns: se kommentaren vid MANNISKA_VARDAR."""
     nivå, orsaker = "A", []
+
+    def bk_b(orsak):
+        nonlocal nivå
+        if nivå == "A":
+            nivå = "B"
+        orsaker.append(orsak)
+
     for sokvag, text in sorted((texter or {}).items()):
-        anrop = [m for m in NYCKELFUNKTION.finditer(text) if kodrad(text, m.start())]
+        spann = kommentarer(text)
+        anrop = [m for m in NYCKELFUNKTION.finditer(text) if kodrad(text, m.start(), spann)]
         if anrop:
             if any(m.group(0) != "zeus_edge_read_secret" for m in anrop):
                 nivå = "C"
@@ -305,11 +422,38 @@ def statisk_klass(texter):
                 nivå = "C"
                 orsaker.append("%s läser nyckeln %s, som inte är en modellnyckel" % (sokvag, v))
         for m in MANNISKA_VARDAR.finditer(text):
-            if kodrad(text, m.start()):
-                if nivå == "A":
-                    nivå = "B"
-                orsaker.append("%s når %s" % (sokvag, m.group(0)))
+            if kodrad(text, m.start(), spann):
+                bk_b("%s når %s" % (sokvag, m.group(0)))
                 break
+        for m in ANDRA_NATVAGAR.finditer(text):
+            if kodrad(text, m.start(), spann):
+                bk_b("%s använder %s" % (sokvag, m.group(0)))
+                break
+        konstanter = {m.group(1) for m in re.finditer(
+            r"""\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(["'`])[^"'`$\n]*\2\s*[;\n]""", text)}
+        for m in FETCH.finditer(text):
+            if not kodrad(text, m.start(), spann):
+                continue
+            arg = forsta_argument(text, m.end())
+            if literal_url(arg, konstanter) or (sokvag, arg) in TILLATNA_DYNAMISKA_ANROP:
+                continue
+            bk_b("%s anropar fetch med en URL som inte är en literal: %s" % (sokvag, arg[:60]))
+            break
+        for m in DYNAMISK_RPC.finditer(text):
+            if not kodrad(text, m.start(), spann):
+                continue
+            fore = text[max(0, m.start() - 12):m.start()]
+            if re.search(r"\bfunction\s*$", fore):
+                continue  # definitionen av en rpc-hjälp, inte ett anrop
+            if text.startswith("rpc/", m.start()):
+                start = max(text.rfind(q, 0, m.start()) for q in "\"'`")  # strängen som börjar med rpc/
+            else:
+                start = m.end()
+            arg = forsta_argument(text, start)
+            if (sokvag, arg) in TILLATNA_DYNAMISKA_ANROP:
+                continue
+            bk_b("%s anropar en RPC med ett dynamiskt namn: %s" % (sokvag, arg[:60]))
+            break
     return nivå, orsaker
 
 
@@ -371,12 +515,18 @@ def fragelage(rader, namn, commit, k="B"):
 
 
 def migrationsfiler(ref="HEAD"):
-    """{'223': 'las_stor', ...} ur supabase/migrations/NNN_namn.sql i git vid ref (den granskade commiten)."""
+    """{'223': 'las_stor', ...} ur supabase/migrations/NNN_namn.sql i git vid ref (den granskade commiten).
+
+    Två filer med samma nummer är ett fel (P3-2): en påhittad fil får aldrig ersätta en annan och få en
+    migration att räknas som installerad."""
     filer = {}
     ut = git("ls-tree", "--name-only", "-z", ref, "--", "supabase/migrations/").stdout
     for sokvag in ut.split("\0"):
         m = re.fullmatch(r"supabase/migrations/([0-9]{3})_(.+)\.sql", sokvag)
         if m:
+            if m.group(1) in filer:
+                raise Stopp("två migrationsfiler med nummer %s: %s_%s.sql och %s_%s.sql" % (
+                    m.group(1), m.group(1), filer[m.group(1)], m.group(1), m.group(2)))
             filer[m.group(1)] = m.group(2)
     return filer
 
@@ -393,15 +543,33 @@ def status_i_drift(ref="HEAD"):
 # Migrationer som installerades tillsammans med en annan och därför saknar egen rad i drift.
 # 079 och 080 kördes som en migration, 'utskick_leverans_sjalvtest_080' (2026-10-17).
 SAMMANSLAGNA = {"079": "080"}
+# Migrationer som ligger i drift under filnamnet utan nummer (041 och 195-205). Bara för dem räknas ett namn utan
+# nummer (P3-2); alla andra kräver numret som eget led i namnet.
+UTAN_NUMMER = frozenset({"041"} | {str(n) for n in range(195, 206)})
+# 239:s objekt, som edge_deploy.py prövar i drift innan den litar på ett svar eller ett kvitto (P3-2).
+SVARSGRIND_FUNKTIONER = ("zeus_agarens_session", "zeus_edge_direkt_sql", "zeus_agarbeslut_svarsgrind",
+                         "zeus_agarbeslut_svara", "zeus_edge_fraga_skapa", "zeus_edge_kvittera",
+                         "zeus_edge_kvitto_skydd")
+SVARSGRIND_SQL = (
+    "select coalesce((select t.tgenabled in ('O', 'A') from pg_trigger t"
+    " where t.tgrelid = to_regclass('public.zeus_agarbeslut') and t.tgname = 'zeus_agarbeslut_svarsgrind'), false)"
+    " and coalesce((select t.tgenabled in ('O', 'A') from pg_trigger t"
+    " where t.tgrelid = to_regclass('public.zeus_edge_kvitto') and t.tgname = 'zeus_edge_kvitto_skydd'), false)"
+    " and (select count(distinct p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace"
+    " where n.nspname = 'public' and p.proname in (%s)) = %d"
+    " and coalesce((select bool_and(position('zeus_agarens_session()' in p.prosrc) > 0) from pg_proc p"
+    " join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'"
+    " and p.proname = 'zeus_agarbeslut_svarsgrind'), false) as ok"
+) % (", ".join("'%s'" % f for f in SVARSGRIND_FUNKTIONER), len(SVARSGRIND_FUNKTIONER))
 
 
 def installerade(rader, filer):
     """Migrationsnumren i drift ur schema_migrations-rader ({'version', 'name'}).
 
-    Namnen i drift följer inte en form: '223_las_stor', 'agarbeslut_183', 'budget_2500_177' och för 195-205
-    bara filnamnet utan nummer ('styrning_fasgrind'). En migration räknas som installerad när ett namn börjar
-    eller slutar med dess nummer som eget led, eller är filnamnet utan nummer. Ett namn som '..._utan_039'
-    räknas inte för 039."""
+    Namnen i drift följer inte en form: '223_las_stor', 'agarbeslut_183', 'budget_2500_177' och för 041 och
+    195-205 bara filnamnet utan nummer ('styrning_fasgrind'). En migration räknas som installerad när ett namn är
+    hela filnamnet, börjar eller slutar med dess nummer som eget led, eller (bara i UTAN_NUMMER) är filnamnet utan
+    nummer. Ett namn som '..._utan_039' räknas inte för 039."""
     namn = [str(r.get("name") or "") for r in rader or [] if isinstance(r, dict)]
     nummer = set()
     for nr, rest in filer.items():
@@ -409,7 +577,7 @@ def installerade(rader, filer):
             led = n.split("_")
             forsta = led[0] == nr
             sista = led[-1] == nr and not (len(led) > 1 and led[-2] == "utan")
-            if n == rest or forsta or sista:
+            if n == nr + "_" + rest or forsta or sista or (nr in UTAN_NUMMER and n == rest):
                 nummer.add(nr)
                 break
     for nr, med in SAMMANSLAGNA.items():
@@ -686,7 +854,22 @@ class Supabase:
         commiten. Båda listorna ska säga samma sak (P3)."""
         rader = self.sql("select version, name from supabase_migrations.schema_migrations")
         i_drift = installerade(rader, migrationsfiler() if filer is None else filer)
-        return i_drift & (status_i_drift() if status is None else set(status))
+        i_drift &= status_i_drift() if status is None else set(status)
+        if SVARSGRIND in i_drift and not self.svarsgrind_finns():
+            # P3-2: 239 räknas bara när dess trigger och funktioner finns och triggern är på.
+            print("::warning::migration %s står som installerad, men dess trigger eller funktioner saknas"
+                  % SVARSGRIND, flush=True)
+            i_drift.discard(SVARSGRIND)
+        return i_drift
+
+    def svarsgrind_finns(self):
+        """239:s triggrar (påslagna) och funktioner finns, och svarsgrinden kräver ägarens session (P3-2)."""
+        try:
+            rader = self.sql(SVARSGRIND_SQL)
+        except Exception:  # noqa: BLE001 - oläsbart räknas som saknas
+            return False
+        return (isinstance(rader, list) and len(rader) == 1 and isinstance(rader[0], dict)
+                and rader[0].get("ok") is True)
 
     def nodstopp_av(self):
         try:

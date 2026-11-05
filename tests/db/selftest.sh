@@ -15,6 +15,9 @@ $Q -d postgres -c "drop database if exists $DB" -c "create database $DB"
 $Q -d postgres -c "do \$\$ begin
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 exception when duplicate_object then null; end \$\$"
+# PostgREST:s inloggningsroll som i Supabase (239 prövar ägarens väg med session_user authenticator).
+$Q -d postgres -c "do \$\$ begin create role authenticator noinherit nologin;
+exception when duplicate_object then null; end \$\$" -c "grant anon, authenticated, service_role to authenticator"
 $Q -d "$DB" -f "$DIR/supabase_stubs.sql"
 
 applicera() {
@@ -86,8 +89,10 @@ if ! $Q -d "$DB" -f "$DIR/styrkontroller_mutation_210.sql" >/dev/null; then echo
 if ! $Q -d "$DB" -f "$DIR/utforska_mutation_226.sql" >/dev/null; then echo "mutationsprov 226 misslyckades" >&2; fail=1; else echo "mutationsprov 226: 49/49"; fi
 # 227: mutationsprov för trappan, väntan, taket, budgeten, urvalet och platserna.
 if ! $Q -d "$DB" -f "$DIR/trappan_mutation_227.sql" >/dev/null; then echo "mutationsprov 227 misslyckades" >&2; fail=1; else echo "mutationsprov 227: 40/40"; fi
-# 239: mutationsprov för skyddet av ägarens svar och kvittona för zeus-edge-deploy.yml.
-if ! $Q -d "$DB" -f "$DIR/edge_skydd_mutation_239.sql" >/dev/null; then echo "mutationsprov 239 misslyckades" >&2; fail=1; else echo "mutationsprov 239: 16/16"; fi
+# 239: ägarens riktiga väg (session_user authenticator, som PostgREST), sedan mutationsprov för skyddet av
+# ägarens svar och kvittona för zeus-edge-deploy.yml.
+if ! $Q -d "$DB" -f "$DIR/edge_agare_239.sql" >/dev/null; then echo "ägarens väg 239 misslyckades" >&2; fail=1; else echo "ägarens väg 239: 4/4"; fi
+if ! $Q -d "$DB" -f "$DIR/edge_skydd_mutation_239.sql" >/dev/null; then echo "mutationsprov 239 misslyckades" >&2; fail=1; else echo "mutationsprov 239: 25/25"; fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
