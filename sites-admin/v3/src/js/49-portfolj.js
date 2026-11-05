@@ -6,7 +6,7 @@
 // projekt_id och board_revenue. Varje källa läses för sig; en källa som inte kan läsas eller har
 // oväntad form visas som okänd, aldrig som tom eller 0. Vyerna läser bara och visar aldrig Zeus
 // egna inställningar eller hälsa.
-const PF_V3={forlopp:@contract("views/zeus_projekt_forlopp.row.schema.json")};
+const PF_V3={forlopp:@contract("views/zeus_projekt_forlopp.row.schema.json"),prognos:@contract("views/zeus_prognos_utfall.row.schema.json")};
 const PF_FASER=['Idé','Validering','Bygge','Lansering','Intäkt','Skala'];
 const PF_FILTER={aktiv:'Aktiva',pausad:'Pausade',dödad:'Avvecklade'};
 const PF_UPPDRAG_MAX=1000,PF_INTAKT_MAX=1000,BK_UPPDRAG_MAX=200;
@@ -81,6 +81,16 @@ function pfBudgetText(r){
  if(!r||!Number.isFinite(Number(r.budget_bygge_sek)))return 'okänt';
  return kr(Number(r.forbrukat_bygge_sek||0))+' av '+kr(Number(r.budget_bygge_sek));
 }
+// Prognos mot utfall (219): avvikelsen i procent för försök med både prognos och utfall. Utan läsbar vy
+// är den okänd; utan jämförbara försök står ett streck, aldrig 0 %.
+function pfPrognos(prognos,pid){
+ if(!prognos||prognos.fel)return {text:'okänt',titel:'Prognosen kunde inte läsas'};
+ const r=prognos.data.find(x=>x.project_id===pid);
+ if(!r||!(Number(r.jamforda)>0)||r.avvikelse_procent===null||r.avvikelse_procent==='')return {text:'–',titel:'Inga försök med både prognos och utfall än'};
+ const a=Number(r.avvikelse_procent);
+ if(!Number.isFinite(a))return {text:'okänt',titel:'Avvikelsen kunde inte läsas'};
+ return {text:(a>0?'+':a<0?'−':'')+Math.abs(a).toLocaleString('sv-SE')+' %',titel:'Prognos '+kr(r.prognos_sek)+', utfall '+kr(r.utfall_sek)+' i '+r.jamforda+' försök'};
+}
 // Verifierad intäkt: exakt bara när hela underlaget är läst; annars "minst" eller "okänt".
 function pfIntaktText(intakt,pid){
  if(!intakt||intakt.fel||!intakt.data)return 'okänt';
@@ -105,6 +115,7 @@ const pfLasProjekt=()=>las(async()=>{
  return d;
 });
 const pfLasForlopp=()=>las(()=>lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>q));
+const pfLasPrognos=()=>las(()=>lasVy('zeus_prognos_utfall',PF_V3.prognos,q=>q.limit(500)));
 // Uppdragen för portföljens projekt via båda kopplingarna i en omgång. Når svaret taket är listan ofullständig.
 function pfLasUppdrag(ids){
  ids=ids.filter(id=>PF_UUID.test(id));
@@ -134,10 +145,10 @@ function pfLasIntakt(ids){
 // ---- Portfölj ----
 let pfFilter='aktiv',pfData=null,pfRitad='';
 async function lasPortfolj(){
- const [projekt,forlopp]=await Promise.all([pfLasProjekt(),pfLasForlopp()]);
+ const [projekt,forlopp,prognos]=await Promise.all([pfLasProjekt(),pfLasForlopp(),pfLasPrognos()]);
  const ids=projekt.data?projekt.data.map(p=>p.id):[];
  const [uppdrag,intakt]=projekt.data?await Promise.all([pfLasUppdrag(ids),pfLasIntakt(ids)]):[{fel:'Projekten kunde inte läsas'},{fel:'Projekten kunde inte läsas'}];
- return {projekt,forlopp,uppdrag,intakt};
+ return {projekt,forlopp,uppdrag,intakt,prognos};
 }
 function pfRadFor(d){return id=>d.forlopp.fel?undefined:d.forlopp.data.find(r=>r.project_id===id)||null;}
 function pfRadHtml(p,d){
@@ -152,19 +163,50 @@ function pfRadHtml(p,d){
   +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text"><b>'+esc(p.phase||'Fas okänd')+'</b>'+(dagar!==null&&Number.isFinite(dagar)?' i '+dagar+' '+(dagar===1?'dag':'dagar'):'')+'</span></td>'
   +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')+'</td>'
   +'<td class="num">'+esc(pfBudgetText(r))+'</td>'
+  +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
   +'<td class="pf-nasta'+(nasta.du?' du':'')+'">'+esc(nasta.text)+(p.keep_alive_reason?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
   +'</tr>';
 }
-function ritaPortfolj(d){
- if(d.projekt.fel)return kortFel('Portföljen',d.projekt.fel+'; projektläget är okänt, inte tomt');
+// Mission Control (O9, F4): mätkort och en rad per projekt med pulsprick i fasfärg, fas-etikett och
+// budgetstapel. Samma källor som tabellen: board_projects, zeus_projekt_forlopp (budget bygge) och
+// zeus_projekt_puls (står still). Saknas förloppet är budgeten okänd, och staplen ritas inte.
+const PF_FASFARG={'Idé':'zeus','Validering':'zeus','Bygge':'moln','Lansering':'projekt','Intäkt':'projekt','Skala':'projekt'};
+const PF_FASKLASS={'Idé':'ide','Validering':'analys','Bygge':'bygge','Lansering':'marknad','Intäkt':'marknad','Skala':'marknad'};
+function pfStarStill(id){return !!(pulsData&&pulsData.get(id)?.lage==='star_still');}
+function pfProjRad(p,r){
+ const dod=p.status==='dödad',paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
+ const farg=dod||paus?'':PF_FASFARG[p.phase]||'moln';
+ const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:[PF_FASKLASS[p.phase]||'bygge',p.phase||'Fas okänd'];
+ const budget=r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
+ const andel=budget?Math.max(1,Math.min(100,Math.round(100*forb/budget))):null;
+ return '<a class="projrad'+(dod?' dodad':still?' stillast':'')+'" href="'+pfHref(p.id)+'">'
+  +(dod||paus?'<span class="mc-puls vilar" aria-hidden="true"></span>':'<span class="mc-puls '+(still?'du':farg)+'" aria-hidden="true"></span>')
+  +'<span class="namn">'+esc(p.name||'Namnlöst projekt')+'</span><span class="faschip '+chip[0]+'">'+esc(chip[1])+'</span>'
+  +'<span class="stapel" role="img" aria-label="'+(andel==null?'Budget okänd':andel+' procent av byggbudgeten')+'"><i class="'+(still?'varning':dod||paus?'dampad':farg)+'" style="width:'+(andel==null?0:andel)+'%"></i></span>'
+  +'<span class="belopp">'+(budget?esc(kr(forb))+' / '+esc(krHel(budget)):'budget okänd')+'</span></a>';
+}
+function pfMissionControl(d,alla,radFor){
+ const aktiva=alla.filter(p=>p.status==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));
+ const kost=d.forlopp.fel?NaN:alla.reduce((s,p)=>s+(Number(radFor(p.id)?.forbrukat_bygge_sek)||0),0);
+ const budget=d.forlopp.fel?NaN:alla.filter(p=>p.status!=='dödad').reduce((s,p)=>s+(Number(radFor(p.id)?.budget_bygge_sek)||0),0);
+ return '<section class="matrad tre" aria-label="Nyckeltal">'
+  +mcMat({nyckel:'pf-aktiva',etikett:'Aktiva projekt',varde:aktiva.length,fmt:'int',under:'av '+alla.length+' celler',andel:alla.length?100*aktiva.length/alla.length:null,farg:'projekt'})
+  +mcMat({nyckel:'pf-kost',etikett:'Portföljkostnad · bygge',varde:kost,fmt:'kr',under:d.forlopp.fel?'förloppet kunde inte läsas':budget>0?'av '+krHel(budget)+' i byggbudget':'ingen byggbudget',andel:budget>0?100*kost/budget:null,farg:'du'})
+  +mcMat({nyckel:'pf-still',etikett:'Står still',varde:pulsData?still.length:NaN,fmt:'int',under:pulsData?(still.length?'väntar på ditt beslut':'inget står still'):'pulsen kunde inte läsas',andel:pulsData&&aktiva.length?100*still.length/aktiva.length:null,farg:'varning'})
+  +'</section>';
+}
+// puls: pulsens "Just nu" (59-puls.js). F4 visar mätraden och projektraderna först, därefter pulsen.
+function ritaPortfolj(d,puls=''){
+ if(d.projekt.fel)return puls+kortFel('Portföljen',d.projekt.fel+'; projektläget är okänt, inte tomt');
  const alla=d.projekt.data;
- if(!alla.length)return '<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
+ if(!alla.length)return puls+'<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
   +'<ol><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><p><a href="#ideer">Gå till Idéer</a></p></section>';
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d);
  const urval=pfSortera(alla.filter(p=>p.status===pfFilter),radFor);
  const dig=alla.filter(p=>p.status!=='dödad').flatMap(p=>pfVantar(p,radFor(p.id)).map(x=>({p,x})));
- let h='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
+ let h=pfMissionControl(d,alla,radFor);
+ h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
  if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+dig.length+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(x.x)+'</li>').join('')+'</ul></section>';
  const noter=[];
  if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så det som väntar på dig och budgeten kan vara ofullständiga.');
@@ -172,9 +214,11 @@ function ritaPortfolj(d){
  else if(d.uppdrag.data.partiell)noter.push('Portföljen har fler än '+PF_UPPDRAG_MAX+' uppdrag; det som körs kan ligga utanför urvalet.');
  if(d.intakt.fel)noter.push('Intäkterna kunde inte läsas och är okända.');
  else if(d.intakt.data.partiell)noter.push('Intäktsunderlaget är större än det som lästes; summorna är minimivärden.');
+ if(urval.length)h+='<div class="projektlista" aria-label="Projekt i översikt">'+urval.map(p=>pfProjRad(p,radFor(p.id))).join('')+'</div>';
+ h+=puls;
  h+='<section class="kort" aria-label="Projektportfölj">'+(noter.length?'<p class="pf-not" role="status">'+esc(noter.join(' '))+'</p>':'')
   +'<p class="dampad">Klicka på en rad för att öppna projektets cell. Byggt, pågår och backlogg per område finns i projektets flikar.</p>'
-  +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
+  +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num" title="Utfall mot prognos för byggförsöken">Mot prognos</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
    +urval.map(p=>pfRadHtml(p,d)).join('')+'</tbody></table></div>'
    :'<p class="dampad">Inga '+PF_FILTER[pfFilter].toLowerCase()+' projekt.</p>')+'</section>';
  return h;
@@ -190,7 +234,8 @@ function pfVisa(html){
 }
 async function vyPortfolj(){
  [pfData]=await Promise.all([lasPortfolj(),lasPuls()]);
- pfVisa(pulsLista()+ritaPortfolj(pfData));
+ pfVisa(ritaPortfolj(pfData,pulsLista()));
+ mcRaknaUpp($('vy'));
 }
 
 // ---- Byggkarta (28, med 14a utvLage och 24a projektUtvecklingPoster) ----
@@ -242,7 +287,7 @@ async function vyByggkarta(){$('vy').innerHTML=ritaByggkarta(await lasByggkarta(
 
 document.addEventListener('click',e=>{
  const f=e.target?.closest?.('[data-pf-filter]');
- if(f){if(Object.hasOwn(PF_FILTER,f.dataset.pfFilter)&&pfData){pfFilter=f.dataset.pfFilter;pfVisa(pulsLista()+ritaPortfolj(pfData));}return;}
+ if(f){if(Object.hasOwn(PF_FILTER,f.dataset.pfFilter)&&pfData){pfFilter=f.dataset.pfFilter;pfVisa(ritaPortfolj(pfData,pulsLista()));}return;}
  // Länken i namnet navigerar själv; resten av raden öppnar samma projektcell.
  if(e.target?.closest?.('a[href]'))return;
  const rad=e.target?.closest?.('tr[data-pf-projekt]');

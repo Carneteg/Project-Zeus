@@ -1,0 +1,159 @@
+"""Agentaktiviteten (221): rapporterar byggagenternas PR:er till databasen.
+
+Körs av .github/workflows/zeus-agentaktivitet.yml var tionde minut. Skriptet hämtar PR:er som uppdaterats de
+senaste 48 timmarna (GitHub /pulls, sorterade på updated), sätter tillståndet (utkast, mergad, stangd eller
+oppen) och, för öppna PR:er, head-commitens committer-datum. Raderna skickas till zeus_agent_pr_rapportera i
+omgångar om högst 100. Databasen härleder agenten ur grenen; skriptet skickar ingen agent.
+
+Skriptet ändrar ingenting i GitHub. Går något anrop fel blir körningen röd. Nycklarna loggas aldrig.
+"""
+import datetime as dt
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
+FONSTER = dt.timedelta(hours=48)
+MAX_SIDOR = 5
+MAX_COMMITUPPSLAG = 30
+OMGANG = 100
+
+
+def _req(url, method="GET", headers=None, body=None):
+    data = None if body is None else json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+            return r.status, (json.loads(raw) if raw else None)
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try:
+            return e.code, json.loads(raw)
+        except Exception:
+            return e.code, {"message": raw.decode("utf-8", "replace")[:300]}
+
+
+class GitHub:
+    def __init__(self, token):
+        self.h = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "zeus-agentaktivitet"}
+
+    def get(self, path):
+        return _req("https://api.github.com/repos/" + REPO + path, headers=self.h)
+
+
+class InteInstallerad(Exception):
+    """RPC:n finns inte: migration 221 är mergad men ännu inte i drift. Inget fel att larma om."""
+
+
+class Zeus:
+    def __init__(self, url, key):
+        self.url = url.rstrip("/")
+        self.h = {"apikey": key, "Authorization": "Bearer " + key}
+
+    def rapportera(self, rader):
+        code, svar = _req(self.url + "/rest/v1/rpc/zeus_agent_pr_rapportera", "POST", self.h, {"p_rader": rader})
+        if code == 404 and isinstance(svar, dict) and svar.get("code") == "PGRST202":
+            raise InteInstallerad()
+        if code != 200 or not isinstance(svar, dict):
+            msg = svar.get("message") if isinstance(svar, dict) else None
+            raise RuntimeError("PR:erna kunde inte rapporteras (HTTP %s): %s" % (code, msg))
+        return svar
+
+
+def _tid(s):
+    return dt.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+
+
+def tillstand(pr):
+    if pr.get("merged_at"):
+        return "mergad"
+    if pr.get("state") == "closed":
+        return "stangd"
+    if pr.get("draft"):
+        return "utkast"
+    return "oppen"
+
+
+def rad(pr, commit_at=None):
+    head = pr.get("head") or {}
+    return {
+        "pr_nummer": int(pr["number"]),
+        "gren": head.get("ref") or "",
+        "titel": (pr.get("title") or "")[:200],
+        "tillstand": tillstand(pr),
+        "head_sha": head.get("sha"),
+        "skapad_at": pr["created_at"],
+        "uppdaterad_at": pr["updated_at"],
+        "mergad_at": pr.get("merged_at"),
+        "senaste_commit_at": commit_at,
+    }
+
+
+def hamta_prs(gh, nu):
+    """PR:er uppdaterade inom fönstret, nyast först."""
+    gräns = nu - FONSTER
+    ut = []
+    for sida in range(1, MAX_SIDOR + 1):
+        code, prs = gh.get("/pulls?state=all&sort=updated&direction=desc&per_page=100&page=%d" % sida)
+        if code != 200 or not isinstance(prs, list):
+            raise RuntimeError("PR:erna kunde inte hämtas (HTTP %s)" % code)
+        for p in prs:
+            if _tid(p["updated_at"]) < gräns:
+                return ut
+            ut.append(p)
+        if len(prs) < 100:
+            break
+    return ut
+
+
+def commit_datum(gh, sha):
+    """Head-commitens committer-datum, eller None om uppslaget inte går."""
+    if not sha:
+        return None
+    code, c = gh.get("/commits/" + sha)
+    if code != 200 or not isinstance(c, dict):
+        return None
+    return ((c.get("commit") or {}).get("committer") or {}).get("date")
+
+
+def kor(gh, zeus, nu=None):
+    nu = nu or dt.datetime.now(dt.timezone.utc)
+    prs = hamta_prs(gh, nu)
+    rader, uppslag = [], 0
+    for p in prs:
+        commit_at = None
+        # Billigt: bara öppna PR:er och högst MAX_COMMITUPPSLAG per körning.
+        if tillstand(p) in ("oppen", "utkast") and uppslag < MAX_COMMITUPPSLAG:
+            uppslag += 1
+            commit_at = commit_datum(gh, (p.get("head") or {}).get("sha"))
+        rader.append(rad(p, commit_at))
+    nya = uppdaterade = 0
+    for i in range(0, len(rader), OMGANG):
+        svar = zeus.rapportera(rader[i:i + OMGANG])
+        nya += int(svar.get("nya", 0))
+        uppdaterade += int(svar.get("uppdaterade", 0))
+    return "%d PR:er rapporterade: %d nya, %d uppdaterade" % (len(rader), nya, uppdaterade)
+
+
+def main():
+    gh = GitHub(os.environ["GITHUB_TOKEN"])
+    zeus = Zeus(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+    try:
+        print(kor(gh, zeus))
+    except InteInstallerad:
+        print("agentaktiviteten: zeus_agent_pr_rapportera finns inte ännu (221 inte i drift); inget rapporterat")
+        return 0
+    except Exception as e:
+        print("agentaktiviteten: %s" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_prognos_utfall.row.v1.json",
+  "title": "Vy zeus_prognos_utfall: prognos mot utfall per projektcell (219)",
+  "description": "Security invoker över zeus_forsok, så bara ägaren ser rader. Bara försök med både prognos och utfall jämförs (jamforda); testfall räknas aldrig. avvikelse_procent = 100 × (utfall − prognos) / prognos, null utan jämförbar prognos. Sites: filtrera på project_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "forsok",
+    "jamforda",
+    "prognos_sek",
+    "utfall_sek",
+    "avvikelse_procent",
+    "prognos_min",
+    "utfall_min",
+    "kostnad_totalt_sek",
+    "senast"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "forsok": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "jamforda": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "prognos_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "utfall_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "avvikelse_procent": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "prognos_min": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "utfall_min": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "kostnad_totalt_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "senast": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

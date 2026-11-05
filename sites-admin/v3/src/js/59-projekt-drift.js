@@ -19,7 +19,8 @@ async function lasProjektDrift(pid){
   las(async()=>(await lasVy('zeus_projekt_drift',STYR_V3.drift,q=>egen(q).limit(1))).find(r=>r.project_id===pid)||null),
   las(async()=>(await lasVy('zeus_projekt_infrastruktur',STYR_V3.infra,q=>egen(q).limit(1))).find(r=>r.project_id===pid)||null)
  ]);
- return {pid,drift,infra};
+ const forsaljning=await pcLasForsaljning(pid);
+ return {pid,drift,infra,forsaljning};
 }
 function pdDriftHtml(d){
  if(d.drift.fel)return pdOkand('Drift',d.drift.fel);
@@ -54,5 +55,5 @@ async function vyProjektDrift(projekt){
  if(!(typeof projekt==='string'&&PF_UUID.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
  const gen=++pdGen,d=await lasProjektDrift(projekt);
  if(gen!==pdGen||aktuellRutt&&aktuellRutt.id!=='projekt/drift')return;
- vy.innerHTML=pdDriftHtml(d)+pdInfraHtml(d);
+ vy.innerHTML=pdDriftHtml(d)+pcForsaljningHtml(d.forsaljning)+pdInfraHtml(d);
 }

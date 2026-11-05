@@ -1,0 +1,363 @@
+// Kommandobryggan v3: Cockpit (O5 + O7, #490). Agent- och projektnivå ritas ur kontrakterade vyer och
+// live-lagret drivs av verkliga dataförändringar: första läsningen är baslinje (inga paket), en ny
+// eller ändrad rad i växelloggen eller händelseloggen blir en händelse med riktning (order ut,
+// resultat in), lägen (stoppad, står still, pausad, dödad) syns som klass OCH text, och ägarens
+// knappar anropar bara RPC:er som finns (pausa, korrigera riktning). Webbläsarbeteendet (paket som
+// rör sig, puls, glidande rader, reduced-motion, lådan över en omläsning) prövas i
+// tests/test_cockpit_live.py. Kör den byggda sidan i en vm med en låtsasklient.
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const html = read('v3/index.html');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
+  .replace(/^import \{ createClient \} from .*$/m, '');
+const kalla = read('v3/src/js/60-cockpit.js').replace(/^\s*\/\/.*$/gm, ''), css = read('v3/src/css/04-mission-control.css');
+assert(kod.includes('function ckDiff'), 'cockpit-modulen finns i den byggda sidan');
+
+const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const min = (m) => new Date(Date.now() - m * 60000).toISOString();
+const vrad = (i, prov, status, m, extra = {}) => ({ id: U(100 + i), workspace_id: U(50), task_id: null, klass: 'koda', provider: prov, model: prov + '-modell', tier: null, steg: 1, kritisk: false, topp: false, status, tokens_in: 1, tokens_out: 1, kostnad_sek: 1.25, godkand: status === 'klar', latency_ms: 900, fel: status === 'fel' ? 'timeout' : null, exekverare: 'moln', prompt_version: null, trace_id: null, idempotency_key: null, created_at: min(m), updated_at: min(m), cache_las_tokens: null, cache_skriv_tokens: null, ...extra });
+const P1 = U(9), P2 = U(10), P3 = U(11), P4 = U(12);
+const prj = (id, namn, status, fas) => ({ project_id: id, namn, status, fas, arbetsyta: 'projekt', startad: '2026-10-01T00:00:00+00:00', dagar_sedan_start: 34, betalningar: 0, registreringar: 0, svar: 0, bevis_uppfyllt: false, bevis_forfallet: false, kop_sek: 10, kop_utan_bevis_max_sek: null, intakt_verifierad_sek: 0, intakt_forra_manaden_sek: 0, stoppkriterier: [] });
+const puls = (id, lage, extra = {}) => ({ project_id: id, projekt: 'x', lage, rubrik: 'Rubrik ' + lage, del_nr: null, titel: null, delar: 4, klara: 1, sedan: null, kostnad_sek: null, vantande_beslut: 0, orsak: lage === 'star_still' ? 'Inget har hänt på 6 timmar' : null, senaste: [], ...extra });
+function grund() {
+  return {
+    zeus_vaxel_log: [vrad(1, 'anthropic', 'klar', 3), vrad(2, 'mistral', 'klar', 4), vrad(3, 'openai', 'fel', 30)],
+    zeus_kostnadsposter: [{ kalla: 'ai', post_id: U(101), tid: min(3), belopp_sek: 1.25, workspace_id: U(50), project_id: P1, i_budget: true }],
+    zeus_modell_budget_status: [['anthropic', 900, 310], ['mistral', 600, 120], ['openai', 300, 300]].map(([p, t, f]) => ({ provider: p, model: 'x', sek_per_mtok_in: 1, sek_per_mtok_out: 1, prognos_liten_sek: null, prognos_stor_sek: null, tak_sek_manad: t, forbrukat_manad_sek: f, kvar_manad_sek: t - f })),
+    zeus_projekt_status: [prj(P1, 'Refraim <b>x</b>', 'aktiv', 'Bygge'), prj(P2, 'Frisör', 'aktiv', 'Analys'), prj(P3, 'Nordlic', 'pausad', 'Idé'), prj(P4, 'Kain', 'dödad', 'Marknad')],
+    zeus_cell_ekonomi: [{ niva: 'projekt', project_id: P1, namn: 'Refraim', budget_sek: 500, forbrukat_manad_sek: 220, github_manad_sek: 0, forbrukat_totalt_sek: 300, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -300, manad_start: '2026-11-01T00:00:00+00:00' },
+      { niva: 'totalt', project_id: null, namn: 'Hela Zeus', budget_sek: 2500, forbrukat_manad_sek: 470, github_manad_sek: 0, forbrukat_totalt_sek: 600, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -600, manad_start: '2026-11-01T00:00:00+00:00' }],
+    zeus_milstolpar_status: [{ milstolpe_id: U(20), initiativ_id: U(21), initiativ: 'Refraim', initiativ_status: 'aktivt', project_id: P1, titel: 'Första betalande kund', mal: 'x', kill_kriterium: '0 kr på 45 d', kill_senast: null, till_steg: null, status: 'oppen', kill_utlost: false, kill_orsak: null, bevis_kalla: null, bevis_text: null, markerad_at: null, skapad_at: min(600) }],
+    zeus_felko: [],
+    zeus_handelselogg: [{ tid: min(2), niva: 'projekt', project_id: P1, typ: 'byggorder', rubrik: 'Del 2 <i>byggs</i>', detalj: null, kostnad_sek: 2.1, aktor: 'zeus', kalla_id: U(30) }],
+    zeus_beslutsko: [{ kalla: 'agarbeslut', id: U(41), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Merga kvitto', beskrivning: null, prioritet: 'hog', forfaller_at: null, belopp_sek: null, skapad_at: min(5), svar: 'zeus_agarbeslut_svara' },
+      { kalla: 'agarbeslut', id: U(40), niva: 'projekt', project_id: P2, projekt: 'Frisör', rubrik: 'Frisör står still', beskrivning: 'Inget har hänt', prioritet: 'normal', forfaller_at: null, belopp_sek: null, skapad_at: min(30), svar: 'zeus_agarbeslut_svara' }],
+    zeus_agarbeslut: [{ id: U(40), typ: 'ovrigt', status: 'vantar', project_id: P2, vid_ja: null, vid_nej: null, fragat_av: 'stoppvakt' }, { id: U(41), typ: 'merge_pr', status: 'vantar', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'claude' }],
+    puls: [puls(P1, 'arbetar'), puls(P2, 'star_still'), puls(P3, 'pausad', { delar: 0, klara: 0 })],
+  };
+}
+
+function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
+  const noder = new Map(), rpc = [], from = [], toasts = [], lyssnare = { document: {}, window: {} };
+  const lyssna = (dar) => (typ, fn) => { (lyssnare[dar][typ] = lyssnare[dar][typ] || []).push(fn); };
+  const nod = (id) => {
+    if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {} });
+    return noder.get(id);
+  };
+  const svar = (t) => { const f = []; const k = { select() { return k; }, order() { return k; }, limit() { return k; }, eq(c, v) { f.push((r) => r[c] === v); return k; }, in(c, v) { f.push((r) => v.includes(r[c])); return k; },
+    then(ok, nej) { from.push([t, f.length]); return Promise.resolve({ data: (data[t] || []).filter((r) => f.every((fn) => fn(r))), error: null }).then(ok, nej); } }; return k; };
+  const sb = {
+    auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
+    from: svar,
+    rpc: async (n, a) => { rpc.push([n, a]); if (n === 'zeus_projekt_puls') return { data: data.puls, error: null }; if (rpcSvar[n]) return rpcSvar[n](a); return { data: null, error: { message: 'okänt anrop' } }; },
+  };
+  const ctx = {
+    createClient: () => sb,
+    document: { getElementById: nod, addEventListener: lyssna('document'), hidden: false, title: '', activeElement: null },
+    window: { addEventListener: lyssna('window') }, location: { hash: '', href: 'https://kb.test/v3/' },
+    setInterval() {}, setTimeout() {}, clearTimeout() {}, fetch: async () => ({ ok: false }),
+    URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console,
+    confirm: () => bekrafta,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(kod + ';this.vyCockpit=vyCockpit;this.ckOppnaLada=ckOppnaLada;this.ckPausa=ckPausa;this.ckRiktning=ckRiktning;this.ckAggregera=ckAggregera;this.ckLevStatus=ckLevStatus;'
+    + 'this.ckDiff=ckDiff;this.ckHandelserUr=ckHandelserUr;this.ckLive=ckLive;this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckOppnaModal=ckOppnaModal;this.ckData=()=>ckData;this.toastar=[];toast=(t)=>this.toastar.push(t);'
+    + 'this.VY_MINNE=VY_MINNE;this.sattRutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
+  // Skicka en händelse till de lyssnare sidan registrerat (bara cockpitens, som filtrerar själva).
+  const skicka = (dar, typ, e) => { for (const fn of lyssnare[dar][typ] || []) fn(e); };
+  return { ctx, nod, rpc, from, skicka, h: () => nod('vy').innerHTML };
+}
+
+(async () => {
+  // ---- Ingen simulering i källan ----
+  assert(!/Math\.random|setInterval\(/.test(kalla), 'cockpiten simulerar inget: inga slumpvärden och ingen egen klocka');
+  assert(!/simuler|exempeldata|lorem/i.test(kalla), 'ingen simulerad data i koden');
+  // ---- Mockupens keyframes finns, och reduced-motion stänger av all rörelse ----
+  for (const k of ['mcRing', 'mcNodpuls', 'mcFlyt', 'mcStillapuls', 'mcTona', 'mcBeslutIn', 'mcBlinkaStark']) assert(new RegExp('@keyframes ' + k + '\\{').test(css), 'keyframe ' + k + ' finns (mockupens, i det delade skinnet 04)');
+  assert(!fs.existsSync(path.join(__dirname, 'v3/src/css/03-cockpit.css')), 'cockpitens stil ligger i det delade skinnet, inte i en egen fil');
+  const rm = css.slice(css.indexOf('@media (prefers-reduced-motion:reduce)'));
+  assert(rm.includes('animation:none!important') && rm.includes('transition:none!important') && rm.includes('.paket{display:none}'), 'reduced-motion stänger av animation, övergångar och paket');
+  assert(/ckRorelse\(\)/.test(kalla) && /ckRorelse=\(\)=>mcRorelse\(\)/.test(kalla) && read('v3/src/js/35-mc.js').includes("prefers-reduced-motion: reduce"), 'JS frågar efter reduced-motion (delad mcRorelse i 35-mc.js) före paket och count-up');
+  assert(!/color:#fff\b/.test(css), 'ingen vit text på färgade etiketter (AA i mörkt tema)');
+
+  // ---- Baslinje: första läsningen ger inga händelser men fyller loggen ----
+  {
+    const b = setup(grund()), g = grund();
+    const dd = { vaxel: g.zeus_vaxel_log, handelser: g.zeus_handelselogg, vaxelProjekt: new Map() };
+    assert.equal(b.ctx.ckDiff(dd).length, 0, 'första läsningen är baslinje: inga paket för gammal data');
+    assert.equal(b.ctx.ckDiff(dd).length, 0, 'oförändrad data ger inga paket');
+    dd.vaxel = [vrad(8, 'mistral', 'reserverad', 0), ...dd.vaxel];
+    assert.equal(b.ctx.ckDiff(dd).length, 1, 'en ny rad ger exakt en händelse');
+  }
+  const d = grund();
+  let s = setup(d);
+  await s.ctx.vyCockpit();
+  let h = s.h();
+  assert(!h.includes('kunde inte läsas'), 'alla källor läses');
+  assert.equal(s.ctx.ckLive.init, true);
+  assert(s.ctx.ckLive.logg.length >= 4, 'terminalen fylls med de senaste verkliga raderna');
+  assert(!/class="flode[^"]*aktiv/.test(h) && !/class="nod [^"]*arbetar[^"]*" data-ck-k/.test(h), 'baslinjen animerar inget');
+  // Agentfliken: leverantörer som noder och kort, hubben är kontrollplanet.
+  assert(h.includes('Anthropic (Claude)') && h.includes('Mistral') && h.includes('OpenAI (GPT)') && !/class="nod-namn"[^>]*>Codex/.test(h) && h.includes('Kontrollplan · Zeus'), 'leverantörer och kontrollplan (Codex är ingen leverantörsnod)');
+  assert(/data-ck-linje="lev:anthropic"/.test(h) && /data-ck-paket="lev:anthropic"/.test(h), 'linje och paket per leverantör');
+  assert(/class="nod stoppad"[^>]*data-ck-nodg="lev:openai"/.test(h) && h.includes('■ STOPPAD') && h.includes('badge stopp">STOPPAD'), 'en leverantör vars senaste anrop föll (och som nått taket) är STOPPAD med text');
+  assert(/class="flode stoppad" data-ck-linje="lev:openai"/.test(h), 'stoppad leverantör har dämpad linje');
+  assert(h.includes('ck-raknare har') && h.includes('beslut väntar'), 'beslutsräknaren lyser när kön inte är tom');
+  // Beslutsstacken: stoppvaktens fråga överst trots lägre prioritet.
+  const stack = h.slice(h.indexOf('ck-beslut-stack'));
+  assert(stack.indexOf('Stoppvakt · projekt står still') > -1 && stack.indexOf('Frisör står still') < stack.indexOf('Merga kvitto'), 'stoppvaktens fråga överst i stacken');
+  assert(stack.includes('href="#beslut"') && !/data-ck-svar/.test(stack), 'beslut besvaras i Beslutskön, inte härifrån');
+  // esc: data med HTML visas som text.
+  assert(!h.includes('<i>byggs</i>') && h.includes('&lt;i&gt;byggs'), 'loggrader escapas');
+
+  // ---- Diffmotorn: ny och ändrad rad ger händelser med riktning ----
+  d.zeus_vaxel_log.unshift(vrad(9, 'anthropic', 'reserverad', 0));
+  await s.ctx.vyCockpit();
+  let nya = [...s.ctx.ckLive.logg].slice(-1)[0];
+  assert.equal(nya.k, 'v:' + U(109) + ':reserverad');
+  assert.equal(nya.riktning, 'ut', 'ett reserverat anrop är en order ut');
+  d.zeus_vaxel_log[0] = { ...d.zeus_vaxel_log[0], status: 'klar', updated_at: new Date().toISOString() };
+  const fore = s.ctx.ckLive.logg.length;
+  const ev = s.ctx.ckDiff({ ...s.ctx.ckData(), vaxel: d.zeus_vaxel_log });
+  assert.equal(ev.length, 1, 'samma anrop som blir klart ger en ny händelse');
+  assert.equal(ev[0].riktning, 'in', 'ett klart anrop är ett resultat in');
+  assert.equal(s.ctx.ckDiff({ ...s.ctx.ckData(), vaxel: d.zeus_vaxel_log }).length, 0, 'samma rad två gånger ger ingen ny händelse');
+  assert(s.ctx.ckLive.logg.length <= 14 && s.ctx.ckLive.logg.length >= Math.min(14, fore), 'terminalen har högst 14 rader');
+  // Ägarens handling i händelseloggen är en order ut, systemets resultat in.
+  const hev = s.ctx.ckHandelserUr({ vaxel: [], vaxelProjekt: new Map(), handelser: [{ tid: min(0), niva: 'projekt', project_id: P1, typ: 'beslut', rubrik: 'Ja', detalj: null, kostnad_sek: null, aktor: 'agaren', kalla_id: U(1) }, { tid: min(0), niva: 'projekt', project_id: P1, typ: 'byggorder', rubrik: 'Klar', detalj: null, kostnad_sek: null, aktor: 'zeus', kalla_id: U(2) }] });
+  assert.deepEqual(hev.map((e) => e.riktning), ['ut', 'in']);
+  // Växelanrop knyts till projekt via zeus_kostnadsposter (kalla ai), aldrig via arbetsyta.
+  assert(s.from.some(([t, n]) => t === 'zeus_kostnadsposter' && n === 2), 'kostnadsposter läses filtrerat på kalla och post_id');
+  assert.equal(s.ctx.ckData().vaxelProjekt.get(U(101)), P1);
+  // Minilogg per nod: högst 4 rader.
+  for (let i = 0; i < 6; i++) d.zeus_handelselogg.unshift({ tid: new Date(Date.now() + i * 1000).toISOString(), niva: 'projekt', project_id: P1, typ: 'byggorder', rubrik: 'Rad ' + i, detalj: null, kostnad_sek: null, aktor: 'zeus', kalla_id: U(60 + i) });
+  await s.ctx.vyCockpit();
+  assert.equal(s.ctx.ckLive.mini.get('prj:' + P1).length, 4, 'miniloggen har högst 4 rader');
+
+  // ---- Projektfliken: lägen, ring, agentprick ----
+  s.ctx.satt('projekt');
+  await s.ctx.vyCockpit();
+  h = s.h();
+  assert(h.includes('Zeus Core') && h.includes('IDÉ') && h.includes('MARKNAD'), 'hubb och fasernas kolumner');
+  assert(h.includes('Refraim &lt;b&gt;x&lt;/b&gt;') && !h.includes('<b>x</b>'), 'projektnamn escapas');
+  assert(/class="nod stillast"[^>]*prj:00000000-0000-4000-8000-000000000010/.test(h) && h.includes('■ STÅR STILL') && h.includes('badge still">STÅR STILL'), 'står still ur pulsen (stoppvakt), med text');
+  assert(/class="flode stillast" data-ck-linje="prj:00000000-0000-4000-8000-000000000010"/.test(h), 'står-still-linjen är orange och långsam');
+  assert(h.includes('■ PAUSAD') && /class="flode pausad"/.test(h), 'pausat projekt dämpat med text');
+  assert(h.includes('■ DÖDAD') && /class="flode dodad"/.test(h) && h.includes('>✕</text>'), 'dödat projekt grått med ✕');
+  assert(h.includes('1/4') && h.includes('1 av 4 delar klara (godkänd plan)'), 'ringen visar delar ur pulsen, märkt ärligt');
+  assert(h.includes('Ingen budgetcell: köpt hittills 10') && !h.includes('Budget denna månad: 10'), 'utan delar och utan budgetcell säger ringen det ärligt');
+  assert(h.includes('senast byggt av') && h.includes('ej tilldelad'), 'agentprick ur växeln, annars ärligt ej tilldelad');
+  assert(h.includes('data-ck-modal="riktning"') && h.includes('Planera steg'), 'kortet som står still har mockupens åtgärdsknappar');
+
+  // ---- Lådan och ägarkontrollerna ----
+  s.ctx.ckOppnaLada('prj:' + P1);
+  h = s.h();
+  assert(h.includes('cockpit-lada oppna') && h.includes('Första betalande kund') && h.includes('0 kr på 45 d'), 'lådan med milstolpar och kill-kriterium');
+  for (const t of ['Korrigera riktning…', 'Ge auktoritet…', 'Pausa', 'Stoppa projektet…']) assert(h.includes(t), 'ägarkontroll ' + t);
+  assert(h.includes('data-ck-pausa="' + P1 + '"'), 'pausa kopplad till projektet');
+  await s.ctx.vyCockpit();
+  assert(s.h().includes('cockpit-lada oppna'), 'lådan förblir öppen när vyn läses om');
+  // Auktoritet och kill: bara länkar, ingen RPC.
+  s.ctx.ckOppnaModal('auktoritet', P1);
+  h = s.h();
+  assert(h.includes('href="#ekonomi"') && h.includes('href="#projekt/' + P1 + '/styrning"') && h.includes('nu 500 kr'), 'auktoritet länkar till Ekonomi och Styrning med verkligt tak');
+  s.ctx.ckOppnaModal('stoppa', P1);
+  assert(s.h().includes('Öppna Styrning för att stoppa'), 'kill går via Styrning');
+  const fore2 = s.rpc.filter(([n]) => n !== 'zeus_projekt_puls').length;
+  assert.equal(fore2, 0, 'inga ägar-RPC:er anropade av att öppna låda och modaler');
+
+  // ---- Korrigera riktning: kontrakterade argument, kort text nekas, svaret prövas ----
+  s = setup(grund(), { zeus_riktning_korrigera: (a) => ({ data: { overstyrning_id: 7, project_id: a.p_projekt, uppdrag: U(77), galler_nu: null, status: 'planering_lagd' }, error: null }) });
+  await s.ctx.vyCockpit();
+  assert.equal(await s.ctx.ckRiktning(P1, 'kort'), false);
+  assert.equal(s.rpc.filter(([n]) => n === 'zeus_riktning_korrigera').length, 0, 'under 10 tecken anropas inget');
+  assert.equal(await s.ctx.ckRiktning(P1, '  Bygg kassan före kundpanelen  '), true);
+  assert.deepEqual(s.rpc.find(([n]) => n === 'zeus_riktning_korrigera'), ['zeus_riktning_korrigera', { p_projekt: P1, p_instruktion: 'Bygg kassan före kundpanelen' }]);
+  s = setup(grund(), { zeus_riktning_korrigera: () => ({ data: { status: 'ok' }, error: null }) });
+  await s.ctx.vyCockpit();
+  assert.equal(await s.ctx.ckRiktning(P1, 'Bygg kassan före kundpanelen'), false, 'ett svar som inte följer kontraktet räknas inte som klart');
+  s = setup(grund(), { zeus_riktning_korrigera: () => { throw new Error('ska inte anropas'); } }, { bekrafta: false });
+  await s.ctx.vyCockpit();
+  assert.equal(await s.ctx.ckRiktning(P1, 'Bygg kassan före kundpanelen'), false, 'avbrutet confirm skickar inget');
+
+  // ---- Pausa: samma RPC som i #487, bekräftat svar ----
+  s = setup(grund(), { zeus_projekt_pausa: (a) => ({ data: { project_id: a.p_projekt, status: 'pausad' }, error: null }) });
+  await s.ctx.vyCockpit();
+  await s.ctx.ckPausa(P1, true, 'Refraim');
+  assert.deepEqual(s.rpc.find(([n]) => n === 'zeus_projekt_pausa'), ['zeus_projekt_pausa', { p_projekt: P1, p_pausa: true }]);
+  s = setup(grund(), { zeus_projekt_pausa: () => ({ data: null, error: { message: 'nekad' } }) });
+  await s.ctx.vyCockpit();
+  await s.ctx.ckPausa(P1, true, 'Refraim');
+  assert.equal(s.rpc.filter(([n]) => n === 'zeus_projekt_pausa').length, 1, 'inget nytt försök efter nekat svar');
+
+  // ---- Larmen (217: merge_vakt, ddl_vakt) hålls utanför cockpiten men finns kvar i Beslutskön ----
+  {
+    const g = grund();
+    g.zeus_beslutsko.push({ kalla: 'agarbeslut', id: U(42), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Merge utanför verkställaren: PR #9', beskrivning: null, prioritet: 'hog', forfaller_at: null, belopp_sek: null, skapad_at: min(1), svar: 'zeus_agarbeslut_svara' });
+    g.zeus_agarbeslut.push({ id: U(42), typ: 'ovrigt', status: 'vantar', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'merge_vakt' },
+      { id: U(43), typ: 'ovrigt', status: 'ja', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'ddl_vakt' },
+      { id: U(44), typ: 'merge_pr', status: 'ja', project_id: P1, vid_ja: null, vid_nej: null, fragat_av: 'claude' });
+    g.zeus_handelselogg.push({ tid: min(1), niva: 'zeus', project_id: null, typ: 'beslut', rubrik: 'Schemaändring utanför driftflödet · Svar: ja', detalj: null, kostnad_sek: null, aktor: 'agaren', kalla_id: U(43) },
+      { tid: min(1), niva: 'projekt', project_id: P1, typ: 'beslut', rubrik: 'Merga del 2 · Svar: ja', detalj: null, kostnad_sek: null, aktor: 'agaren', kalla_id: U(44) });
+    const ls = setup(g);
+    await ls.ctx.vyCockpit();
+    const lh = ls.h();
+    const texter = ls.ctx.ckLive.logg.map(e => e.text).join('|');
+    assert(!texter.includes('Schemaändring utanför driftflödet'), 'ägarens svar på ett larm syns inte i cockpitens logg');
+    assert(texter.includes('Merga del 2'), 'ett vanligt beslut syns i loggen');
+    const st = lh.slice(lh.indexOf('ck-beslut-stack'));
+    assert(!st.includes('Merge utanför verkställaren') && st.includes('Frisör står still'), 'stacken utelämnar larm men visar stoppvaktens fråga');
+    assert(/<b>(<span[^>]*>)?2(<\/span>)?<\/b> beslut väntar/.test(lh) && lh.includes('+1 larm</a>'), 'räknaren visar beslut utan larm, och larmen som länk till Beslutskön');
+    assert(lh.indexOf('ck-beslut-stack') > lh.indexOf('ck-hoger'), 'stacken ligger i högerspalten');
+  }
+
+  // ---- En källa som inte går att läsa visas ärligt ----
+  const trasig = grund(); trasig.zeus_vaxel_log = [{ id: 'inte-ett-id' }];
+  s = setup(trasig);
+  await s.ctx.vyCockpit();
+  assert(s.h().includes('kunde inte') || s.h().includes('följer inte kontraktet'), 'en rad som bryter kontraktet visar felet');
+  // Utan kostnadsposter blir kopplingen tom, och kortet säger ej tilldelad (ingen gissning).
+  const utan = grund(); utan.zeus_kostnadsposter = [];
+  s = setup(utan); s.ctx.satt('projekt');
+  await s.ctx.vyCockpit();
+  assert(!s.h().includes('senast byggt av'), 'utan koppling gissas ingen agent');
+  // Statusgränser oförändrade från #487.
+  assert.equal(s.ctx.ckLevStatus(min(5)), 'aktiv');
+  assert.equal(s.ctx.ckLevStatus(min(60)), 'vantar');
+  assert.equal(s.ctx.ckLevStatus(min(60 * 30)), 'inaktiv');
+
+  // ---- #506: modal och låda överlever inte ett vybyte, och en sen läsning ritar inte över en annan vy ----
+  // Ett klickmål som bara matchar de angivna väljarna (cockpitens lyssnare frågar med closest/matches).
+  const mal = (...valjare) => ({ closest: (v) => (valjare.includes(v) ? {} : null), matches: () => false });
+  s = setup(grund()); s.ctx.sattRutt('cockpit'); s.ctx.satt('projekt');
+  await s.ctx.vyCockpit();
+  s.ctx.ckOppnaLada('prj:' + P1); s.ctx.ckOppnaModal('auktoritet', P1);
+  s.ctx.VY_MINNE.set('cockpit|', s.h());
+  assert(s.h().includes('ck-modal-bak'), 'modalen är öppen före länkklicket');
+  s.skicka('document', 'click', { target: mal('.ck-modal a[href], #ckLada a[href]'), stopPropagation() {} });
+  assert.equal(s.ctx.ckLive.modal, null, 'länk i modalen stänger modalen');
+  assert.equal(s.ctx.ckLive.lada, null, 'länk i modalen stänger lådan');
+  assert(!s.h().includes('ck-modal-bak') && !s.h().includes('cockpit-lada oppna'), 'cockpiten ritas utan modal och låda innan navigeringen');
+  assert(!s.ctx.VY_MINNE.has('cockpit|'), 'minnesbilden med modalen tas bort');
+  // Vybyte via adressen (bakåt, menyn, en länk i lådan) stänger också.
+  s.ctx.ckOppnaModal('riktning', P1);
+  s.ctx.location.hash = '#ekonomi'; s.skicka('window', 'hashchange', {});
+  assert.equal(s.ctx.ckLive.modal, null, 'hashchange bort från cockpiten stänger modalen');
+  s.ctx.ckOppnaModal('riktning', P1);
+  s.ctx.location.hash = '#cockpit'; s.skicka('window', 'hashchange', {});
+  assert.equal(s.ctx.ckLive.modal?.typ, 'riktning', 'hashchange till cockpiten rör inte en öppen modal');
+  // En läsning som blir klar efter vybytet ritar inte cockpiten över den nya vyn.
+  // (Egen uppsättning: hashchange ovan startar också routerns visaRutt, som ritar Ekonomi när den blir klar.)
+  s = setup(grund()); s.ctx.sattRutt('ekonomi'); s.nod('vy').innerHTML = 'EKONOMI';
+  await s.ctx.vyCockpit();
+  assert.equal(s.h(), 'EKONOMI', 'en sen cockpitläsning skriver inte över Ekonomi');
+
+  // ---- O7d: alla leverantörer ur zeus_providers, med riktig status, och pågående körningar ----
+  {
+    const lev = (id, namn, aktiv, anteckning = null) => ({ id, namn, api: 'openai_chat', region: 'eu', nyckelformat: 'api_nyckel', personuppgifter_ok: false, aktiv, anteckning, updated_at: min(60) });
+    const kor = (i, status, startad, klar, modell, extra = {}) => ({ meddelande_id: U(700 + i), trad_id: U(690), project_id: P1, kalla: 'uppdrag', via: 'byggorder', korning_id: U(710 + i), task_id: U(710 + i), status, kostnad_sek: null, i_budget: true, modell, anrop: modell ? 1 : 0, startad_at: startad, klar_at: klar, ...extra });
+    const g = grund();
+    g.zeus_providers = [lev('anthropic', 'Anthropic (Claude)', true), lev('deepinfra', 'DeepInfra (Kimi K3)', false, 'Nyckeln avvisas av DeepInfra. Pausad tills vidare.'),
+      lev('gemini_aistudio', 'Google Gemini (AI Studio)', true), lev('gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)', true), lev('jev', 'Jev (TypeSafe AI)', true),
+      lev('mistral', 'Mistral (EU)', true), lev('moonshot', 'Moonshot (Kimi K3)', true), lev('nebius', 'Nebius Token Factory (Kimi K3, EU)', false), lev('openai', 'OpenAI (GPT)', true)];
+    // Gammalt anrop för Gemini (2 d), en pågående körning hos Jev, en klar och en för gammal (zombie) körning.
+    g.zeus_vaxel_log.push(vrad(20, 'gemini_vertex_eu', 'klar', 60 * 48));
+    g.zeus_trad_korningar = [kor(1, 'running', min(4), null, 'jev/jev-kod'), kor(1, 'running', min(4), null, 'jev/jev-kod', { meddelande_id: U(799) }),
+      kor(2, 'completed', min(30), min(20), 'mistral/mistral-large'), kor(3, 'running', min(60 * 9), null, 'moonshot/kimi-k3'), kor(4, 'claimed', min(2), null, null)];
+    const ps = setup(g);
+    await ps.ctx.vyCockpit();
+    const ph = ps.h();
+    const noder = [...ph.matchAll(/data-ck-nodg="lev:([a-z_]+)"/g)].map((x) => x[1]);
+    assert.deepEqual([...noder].sort(), g.zeus_providers.map((r) => r.id).sort(), 'varje rad i zeus_providers ger exakt en nod');
+    assert.equal(noder.length, 9, 'nio noder');
+    assert(noder.indexOf('deepinfra') > noder.indexOf('gemini_aistudio') && noder.slice(-2).sort().join() === 'deepinfra,nebius', 'avstängda sist, efter aldrig använda');
+    assert.deepEqual(noder.slice(0, 3), ['anthropic', 'jev', 'mistral'], 'aktiva först (pågående körning räknas som aktiv), stabilt efter id');
+    const pos = [...ph.matchAll(/<g class="nod [^"]*"[^>]*data-ck-nodg="lev:[a-z_]+"[^>]*>\s*<circle class="statusring" cx="(\d+)" cy="(\d+)"/g)].map((x) => x[1] + ',' + x[2]);
+    assert.equal(new Set(pos).size, 9, 'nio olika positioner, ingen nod på en annan');
+    // Avstängd: klass och text, anteckningens första mening i kort och låda.
+    assert(/class="nod avstangd"[^>]*data-ck-nodg="lev:deepinfra"/.test(ph) && /class="nod avstangd"[^>]*data-ck-nodg="lev:nebius"/.test(ph), 'aktiv=false ger avstängd-läge');
+    assert(/class="flode avstangd" data-ck-linje="lev:nebius"/.test(ph), 'avstängd linje');
+    assert(ph.includes('■ AVSTÄNGD') && ph.includes('badge avst">AVSTÄNGD') && ph.includes('AVSTÄNGD — Nyckeln avvisas av DeepInfra.') && !ph.includes('Pausad tills vidare'), 'anteckningens första mening');
+    assert(ph.includes('AVSTÄNGD — avstängd'), 'utan anteckning står bara avstängd');
+    // Aldrig använd: aktiv men inga anrop och ingen förbrukning.
+    assert(/class="nod alder-aldrig vilar"[^>]*data-ck-nodg="lev:gemini_aistudio"/.test(ph) && ph.includes('ALDRIG ANVÄND'), 'aktiv utan anrop ger aldrig');
+    // Namn ur zeus_providers; för långa namn kortas på kartan men står hela i kortet.
+    assert(ph.includes('>Gemini (Vertex EU)</text>') && ph.includes('Google Gemini (Vertex AI, EU)') && ph.includes('Mistral (EU)'), 'namn ur zeus_providers, kort på kartan');
+    // Blekning med ålder och "senast X sedan" i underraden.
+    assert(/class="nod alder-gammal vilar"[^>]*data-ck-nodg="lev:gemini_vertex_eu"/.test(ph) && ph.includes('VILAR · 2 D SEDAN'), 'gammalt anrop bleknar och visar senast-tid');
+    assert(/class="nod alder-nu"[^>]*data-ck-nodg="lev:anthropic"/.test(ph) && ph.includes('AKTIV · 3 MIN SEDAN'), 'färsk nod full styrka med tid');
+    // Pågående körning: linjen och noden arbetar redan vid baslinjen och tills körningen är klar.
+    assert(/class="flode alder-nu aktiv" data-ck-linje="lev:jev"/.test(ph) && /class="nod alder-nu arbetar"[^>]*data-ck-nodg="lev:jev"/.test(ph), 'pågående körning ger arbetar-markering');
+    assert(ph.includes('ARBETAR · BYGGORDER') && ph.includes('Arbetar: byggorder · jev/jev-kod'), 'texten säger vad som pågår');
+    assert(!/class="flode[^"]*aktiv" data-ck-linje="lev:(mistral|moonshot)"/.test(ph), 'klar körning och körning äldre än 6 h ger ingen markering');
+    assert(ph.includes('2 KÖRNINGAR PÅGÅR'), 'kontrollplanet räknar pågående körningar en gång var (dubblett och gammal räknas inte)');
+    assert.equal(ps.ctx.ckLive.pagar.has('lev:jev'), true);
+    assert(ph.includes('LIVE · zeus_providers'), 'taggen nämner källan');
+    // Körningen blir klar: markeringen släpper vid nästa läsning.
+    g.zeus_trad_korningar = g.zeus_trad_korningar.map((k) => ({ ...k, status: 'completed', klar_at: min(0) }));
+    await ps.ctx.vyCockpit();
+    assert(!/class="flode[^"]*aktiv" data-ck-linje="lev:jev"/.test(ps.h()) && !ps.ctx.ckLive.pagar.has('lev:jev') && ps.h().includes('SUPABASE · ORKESTRERAR'), 'klar körning släpper markeringen');
+    assert(/class="nod alder-aldrig vilar"[^>]*data-ck-nodg="lev:jev"/.test(ps.h()), 'utan körning och anrop är Jev åter aldrig använd');
+    // Lådan för en avstängd leverantör.
+    ps.ctx.ckOppnaLada('lev:deepinfra');
+    assert(ps.h().includes('Avstängd i zeus_providers') && ps.h().includes('DeepInfra (Kimi K3)'), 'lådan säger avstängd');
+    // Läsfel ger tom data, inte krasch: utan zeus_providers och körningar blir kartan som förut.
+    const fel = grund(); fel.zeus_providers = [{ id: 'okand' }]; fel.zeus_trad_korningar = [{ trasig: true }];
+    const fs2 = setup(fel); await fs2.ctx.vyCockpit();
+    assert(!fs2.h().includes('kunde inte') && fs2.h().includes('Anthropic (Claude)') && !fs2.h().includes('AVSTÄNGD'), 'trasiga leverantörs- och körningsrader ger tom data');
+  }
+
+  // ---- O7e: byggagenterna via GitHub (zeus_agent_aktivitet) ----
+  {
+    const BYGG = ['codex', 'claude_code', 'kimi', 'zeus_byggare'];
+    const byggKort = (html) => [...html.matchAll(/class="ck-kort ck-bygg ([a-z-]+)" data-ck-k="kort:bygg:([a-z_]+)"/g)].map((x) => [x[2], x[1]]);
+    // Utan rader: fyra fasta kort, alla "ingen aktivitet rapporterad".
+    const tom = setup(grund()); await tom.ctx.vyCockpit();
+    let th = tom.h();
+    assert.deepEqual(byggKort(th).map((x) => x[0]), BYGG, 'fyra byggagentkort alltid, i fast ordning');
+    assert(byggKort(th).every((x) => x[1] === 'alder-aldrig'), 'utan rad: aldrig-läge');
+    assert.equal((th.match(/ck-bygg-status">INGEN AKTIVITET RAPPORTERAD/g) || []).length, 4, 'utan rad står ingen aktivitet rapporterad');
+    for (const n of ['>Codex<', '>Claude Code<', '>Kimi (koordinator)<', '>Zeus byggare<']) assert(th.includes(n), 'namn ' + n);
+    assert(th.includes('Byggagenter · GitHub') && th.includes('via GitHub · uppdateras var 10:e min'), 'källan och fördröjningen står på raden');
+    assert(tom.from.some(([t]) => t === 'zeus_agent_aktivitet'), 'vyn läses');
+    // Med rader: rätt antal, senaste PR, länk och ålder.
+    const g = grund();
+    const akt = (agent, oppna, m, pr, titel, merg) => ({ agent, oppna_pr: oppna, senaste_aktivitet: min(m), senaste_pr: pr, senaste_titel: titel, mergade_7d: merg });
+    g.zeus_agent_aktivitet = [akt('claude_code', 2, 4, 522, 'Cockpit O7e: <b>byggagenter</b>', 5), akt('codex', 1, 60 * 30, 498, 'Codex-gren', 0),
+      akt('kimi', 0, 60 * 3, 520, 'Koordinatorns plan', 1), akt('research', 3, 1, 600, 'Research', 2)];
+    const bs = setup(g); await bs.ctx.vyCockpit();
+    const bh = bs.h();
+    assert.deepEqual(byggKort(bh), [['codex', 'alder-gammal'], ['claude_code', 'alder-nu'], ['kimi', 'alder-timmar'], ['zeus_byggare', 'alder-aldrig']], 'ålder ur senaste_aktivitet; research får ingen egen plats');
+    assert(!bh.includes('kort:bygg:research') && !bh.includes('kort:bygg:annat'), 'research och annat har inget kort');
+    assert(bh.includes('AKTIV · 4 MIN SEDAN') && bh.includes('VILAR · 3 H SEDAN') && bh.includes('VILAR · 1 D SEDAN'), 'status och senast X sedan');
+    assert(bh.includes('Senaste PR: #522 Cockpit O7e: &lt;b&gt;byggagenter&lt;/b&gt;') && !bh.includes('<b>byggagenter</b>'), 'senaste PR med nummer och titel, escapad');
+    assert(/data-ck-tal="2" data-ck-fmt="int">2<\/span> öppna PR/.test(bh) && /data-ck-tal="5" data-ck-fmt="int">5<\/span> mergade 7 d/.test(bh), 'öppna PR och mergade 7 d');
+    assert.equal((bh.match(/ck-bygg-status">INGEN AKTIVITET RAPPORTERAD/g) || []).length, 1, 'bara Zeus byggare saknar rad');
+    assert.equal([...bh.matchAll(/data-ck-nodg="lev:/g)].length, 3, 'leverantörsnoderna är oförändrade (inga byggagenter i kartan)');
+    // Lådan: öppna PR, senaste PR med länk till GitHub, mergade 7 d, senast X sedan.
+    bs.ctx.ckOppnaLada('bygg:claude_code');
+    const lh = bs.h();
+    assert(lh.includes('cockpit-lada oppna') && lh.includes('<h3>Claude Code</h3>'), 'lådan öppnas för byggagenten');
+    assert(lh.includes('href="https://github.com/Carneteg/Project-Zeus/pull/522"') && lh.includes('target="_blank" rel="noopener noreferrer"'), 'länk till PR:en');
+    assert(lh.includes('#522 Cockpit O7e: &lt;b&gt;byggagenter&lt;/b&gt;') && lh.includes('senast 4 min sedan'), 'senaste PR och senast-tid i lådan');
+    assert(/Öppna PR<\/div><div class="v">2</.test(lh) && /Mergade 7 d<\/div><div class="v">5</.test(lh), 'öppna och mergade i lådan');
+    assert(lh.includes('uppdateras var 10:e min'.toUpperCase()) && lh.includes('~10 min efter'), 'lådan säger att källan är GitHub med fördröjning');
+    bs.ctx.ckOppnaLada('bygg:zeus_byggare');
+    assert(bs.h().includes('Ingen aktivitet rapporterad.') && !bs.h().includes('github.com/Carneteg/Project-Zeus/pull/'), 'utan rad: ingen påhittad PR');
+    // Läsfel (en rad som bryter kontraktet) ger tom lista, inte krasch.
+    const fel = grund(); fel.zeus_agent_aktivitet = [{ agent: 'codex', oppna_pr: 'många' }];
+    const fs3 = setup(fel); await fs3.ctx.vyCockpit();
+    assert(!fs3.h().includes('kunde inte') && (fs3.h().match(/ck-bygg-status">INGEN AKTIVITET RAPPORTERAD/g) || []).length === 4 && fs3.h().includes('Anthropic (Claude)'), 'trasig rad ger tom lista och kartan som förut');
+    // Projektfliken visar inte byggagenterna.
+    tom.ctx.satt('projekt'); await tom.ctx.vyCockpit();
+    assert(!tom.h().includes('ck-byggrad'), 'byggagenterna hör till agentfliken');
+    // Varje vy cockpiten läser med lasVy står i sites-access.json.
+    const access = JSON.parse(read('../contracts/sites-access.json'));
+    const vyer = [...new Set([...kalla.matchAll(/lasVy\('([a-z_]+)'/g)].map((x) => x[1]))];
+    assert(vyer.includes('zeus_agent_aktivitet'));
+    for (const v of vyer) assert(access.tables.includes(v), v + ' finns i sites-access.json');
+    assert(JSON.parse(read('v3/PARITET.json')).rader.find((r) => r.id === 'cockpit.agenter').funktion.includes('zeus_agent_aktivitet'), 'PARITET nämner vyn');
+  }
+
+  console.log('test-v3-cockpit: ok');
+})().catch((e) => { console.error('test-v3-cockpit: FEL', e.message); process.exit(1); });

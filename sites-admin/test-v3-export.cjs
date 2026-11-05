@@ -1,0 +1,162 @@
+// Kommandobryggan v3, paritet C etapp B: export av cellens data i Under huven (zeus_projekt_export, 219).
+// Argument och svar prövas mot kontrakten, en fil skapas bara av ett svar för exakt det öppna projektet och
+// aldrig med Stripe-kontots id. Kör den byggda sidan i en vm med samma låtsasklient som test-v3-paritet-b.cjs.
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const html = read('v3/index.html');
+const nbsp = (s) => s.replace(/[  ]/g, ' ');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
+  .replace(/^import \{ createClient \} from .*$/m, '');
+
+const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const T = new Date(Date.now() - 36e5).toISOString();
+const P = U(1), Q = U(2), F1 = U(21), F2 = U(22), REQ = U(77), B1 = U(31), B2 = U(32), R1 = U(41), R2 = U(42), L1 = U(51);
+const nuManad = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit' }).format(new Date());
+const drift = (pid, namn, extra = {}) => ({ project_id: pid, projekt: namn, slug: pid === P ? 'alfa' : 'beta', projekt_status: 'aktiv', bygg_status: 'klar', url: 'https://alfa.example.se', publicerad_at: T, klar_at: T, sammanfattning: 'Byggde <kassan>', mandat: ['publicera', 'salja'], budget_bygge_sek: 500, budget_verktyg_sek: 50, budget_annonser_sek: 0, budget_utskick_sek: 100, forbrukat_bygge_sek: 120.5, forbrukat_utskick_sek: 10, intakt_verifierad_sek: 99, stoppvillkor: 'Stoppa vid 0 köp', senaste_uppdrag: T, godkand_at: T, bokat_annonser_sek: 0, erbjudanden: 2, ...extra });
+const infra = (pid, slug) => ({ project_id: pid, slug, repo: 'Carneteg/zeus-produkter', team_id: 't', status: 'klar', retry_at: T, created_at: T, service: null, code: null, repo_id: null, repo_sha: 'abc', vercel_project: 'zeus-' + slug, checked_at: T, hinder: null, http_status: null });
+const bas = () => ({
+  zeus_projekt_drift: [drift(P, 'Alfa <b>butik</b>'), drift(Q, 'Beta', { url: 'https://beta.example.se', sammanfattning: 'Hemligt beta' })],
+  zeus_projekt_infrastruktur: [infra(P, 'alfa'), infra(Q, 'beta')],
+  zeus_projekt_forlopp: [{ project_id: P, projekt: 'Alfa', budget_bygge_sek: 500, forbrukat_bygge_sek: 120, uppdrag_kvar_uppskattning: 1, trolig_total_sek: 520, kravversion: 4 }],
+  zeus_projektbygge_referens: [{ project_id: P, slug: 'alfa', senaste_commit: 'deadbeef12', url: 'https://alfa.example.se', referens: 'zeus://projekt/' + P + '/bygge/deadbeef12' }],
+  zeus_projektfil_status: [
+    { id: F1, project_id: P, storage_sokvag: P + '/' + U(91) + '/plan.md', filnamn: 'plan<1>.md', typ: 'md', storlek: 10, sha256: 'a'.repeat(64), anteckning: 'Vår <plan>', anvand_i_ai: true, radering_begard: false, referens: 'zeus://projekt/' + P + '/fil/' + F1, skapad: T },
+    { id: F2, project_id: P, storage_sokvag: P + '/' + U(92) + '/krav.pdf', filnamn: 'krav.pdf', typ: 'pdf', storlek: 10, sha256: 'b'.repeat(64), anteckning: null, anvand_i_ai: false, radering_begard: false, referens: 'zeus://projekt/' + P + '/fil/' + F2, skapad: T },
+  ],
+  agent_reports: [
+    { id: 1, path: 'docs/rapporter/alfa/vecka-44.md', title: 'Alfa <vecka>', updated_at: T, content: 'Sålde <2>' },
+    { id: 2, path: 'docs/rapporter/projekt-2026-V44.md', title: 'Portföljen', updated_at: T, content: 'alla projekt' },
+    { id: 3, path: 'docs/rapporter/alfabet/x.md', title: 'Fel projekt', updated_at: T, content: 'nej' },
+  ],
+  zeus_kostnadsposter: [
+    { kalla: 'ai', post_id: U(61), tid: T, belopp_sek: 1.2345, workspace_id: null, project_id: P, i_budget: true },
+    { kalla: 'kop', post_id: U(62), tid: T, belopp_sek: '10.0000', workspace_id: null, project_id: P, i_budget: true },
+    { kalla: 'modul', post_id: U(63), tid: T, belopp_sek: 0.5, workspace_id: null, project_id: null, i_budget: true },
+    { kalla: 'github', post_id: U(64), tid: T, belopp_sek: 2, workspace_id: null, project_id: P, i_budget: false },
+  ],
+  board_projects: [{ id: P, name: 'Alfa: butik', status: 'aktiv' }, { id: Q, name: 'Beta', status: 'aktiv' }],
+  zeus_installningar: [{ nyckel: 'boardos.manadstak_sek', varde: 1000 }, { nyckel: 'fordelning.skugga_till', varde: '2026-12-01' }],
+  zeus_budgetbegaran: [
+    { id: B1, manad: nuManad + '-01', begart_sek: 300, motivering: 'Behöver <mer> för annonser i Alfa under månaden.', status: 'vantar', beviljat_sek: null, ursprungligt_beviljat_sek: null, kommentar: null, skapad_at: T },
+    { id: B2, manad: '2026-01-01', begart_sek: 100, motivering: 'Gammal begäran från januari med lång motivering.', status: 'beviljad', beviljat_sek: 100, ursprungligt_beviljat_sek: null, kommentar: null, skapad_at: T },
+  ],
+  zeus_fordelning_forslag: [{ id: U(71), manad: nuManad + '-01', version: 1, lage: 'skugga', poster: [{ project_id: P, belopp_sek: 200, motivering: 'Säljer <bäst>' }], summa_sek: 200, tak_sek: 1000, risk_beslut: 'godkand', sammanfattning: 'Ge Alfa mer pengar i månaden.', skapad_at: T }],
+  zeus_fordelning_beslut: [{ forslag_id: U(71), beslut: 'godkand', motivering: 'Rimligt förslag.', beslutad_at: T }],
+  zeus_fordelning_utfall: [{ forslag_id: U(71), project_id: P, forbrukat_sek: 150, intakt_sek: 99, leveranser: 3, matt_at: T }],
+  board_requests: [
+    { id: R1, project_id: P, kind: 'beslut', title: 'Köp <domän>', status: 'öppen', ledger_id: L1, value_sek: 120, created_at: T },
+    { id: R2, project_id: P, kind: 'beslut', title: 'Annat', status: 'öppen', ledger_id: null, created_at: T },
+  ],
+  board_ledger: [{ id: L1, project_id: P, kind: 'köp', amount_sek: 120, status: 'föreslagen' }],
+  zeus_beslutsko: [
+    { kalla: 'styrelse', id: R1, niva: 'projekt', project_id: P, projekt: 'Alfa: butik', rubrik: 'Köp <domän>', beskrivning: 'Styrelsen rekommenderar', prioritet: 'normal', forfaller_at: null, belopp_sek: 120, skapad_at: T, svar: 'board_requests' },
+    { kalla: 'agarbeslut', id: U(81), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Merga', beskrivning: null, prioritet: 'normal', forfaller_at: null, belopp_sek: null, skapad_at: T, svar: 'zeus_agarbeslut_svara' },
+  ],
+  zeus_cell_ekonomi: [{ niva: 'totalt', project_id: null, namn: 'Hela Zeus', budget_sek: 2500, forbrukat_manad_sek: 13.7, github_manad_sek: 2, forbrukat_totalt_sek: 13.7, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -13.7, manad_start: T }],
+  zeus_handelselogg: [],
+});
+
+function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage = 'skugga', lagring = {} } = {}) {
+  const klickat = [], noder = new Map(), anrop = [], fragor = [], fragorDb = [], skrivningar = [], lagrat = [];
+  const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
+  const fraga = (tabell) => {
+    const q = { filter: [], limit: null, upd: null, kol: null, range: null, count: false };
+    const k = {
+      select(c, o) { if (q.kol === null) q.kol = c; if (o?.count) q.count = true; return k; }, order() { return k; }, limit(n) { q.limit = n; return k; },
+      eq(c, v) { q.filter.push(['eq', c, v]); return k; }, in(c, v) { q.filter.push(['in', c, v]); return k; },
+      gte(c, v) { q.filter.push(['gte', c, v]); return k; }, lt(c, v) { q.filter.push(['lt', c, v]); return k; },
+      ilike(c, v) { q.filter.push(['ilike', c, v]); return k; }, range(a, b) { q.range = [a, b]; return k; },
+      update(v) { q.upd = v; return k; },
+      then(f, r) {
+        fragorDb.push([tabell, q]);
+        if (tabell === felTabell) return Promise.resolve({ data: null, error: { message: 'nej' } }).then(f, r);
+        const passar = (x) => q.filter.every(([op, c, v]) => op === 'in' ? v.includes(x[c]) : op === 'eq' ? x[c] === v : op === 'gte' ? x[c] >= v : op === 'lt' ? x[c] < v
+          : String(x[c]).toLowerCase().includes(String(v).replace(/%/g, '').toLowerCase()));
+        let rader = (data[tabell] || []).filter(passar);
+        if (q.upd) { skrivningar.push([tabell, q.upd, q.filter]); rader = rader.map((x) => Object.assign(x, q.upd)).map((x) => ({ id: x.id, status: x.status })); }
+        const count = rader.length;
+        if (q.range) rader = rader.slice(q.range[0], q.range[1] + 1);
+        if (q.limit) rader = rader.slice(0, q.limit);
+        if (q.kol && q.kol !== '*' && !q.upd) { const kol = q.kol.split(','); rader = rader.map((x) => Object.fromEntries(Object.entries(x).filter(([c]) => kol.includes(c)))); }
+        return Promise.resolve({ data: rader.map((x) => ({ ...x })), error: null, count: q.count ? count : null }).then(f, r);
+      },
+    };
+    return k;
+  };
+  const sb = {
+    auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
+    from: fraga,
+    storage: { from: (b) => ({ upload: async (p, f, o) => { lagrat.push(['upload', b, p, o]); return lagring.upload || { data: { path: p }, error: null }; }, remove: async (p) => { lagrat.push(['remove', b, p]); return lagring.remove || { data: [], error: null }; } }) },
+    rpc: async (n, a) => {
+      anrop.push([n, a]);
+      if (Object.hasOwn(rpcSvar, n)) { const s = rpcSvar[n]; return typeof s === 'function' ? s(a) : s; }
+      if (n === 'zeus_fordelning_lage') return { data: lage, error: null };
+      if (n === 'zeus_projektfil_anvand') return { data: { id: a.p_fil, anvand_i_ai: a.p_anvand_i_ai }, error: null };
+      if (n === 'zeus_projektfil_registrera') return { data: { id: U(99), project_id: a.p_project }, error: null };
+      if (n === 'zeus_projektfil_borttagning_borja') { const f = data.zeus_projektfil_status.find((x) => x.id === a.p_fil); return { data: { id: a.p_fil, project_id: f.project_id, storage_sokvag: f.storage_sokvag }, error: null }; }
+      if (n === 'zeus_projektfil_borttagning_slutfor') return { data: { id: a.p_fil, borttagen: true }, error: null };
+      if (n === 'zeus_budget_besluta') { const b = data.zeus_budgetbegaran.find((x) => x.id === a.p_id); Object.assign(b, { status: a.p_beviljat === 0 ? 'avslagen' : 'beviljad', beviljat_sek: a.p_beviljat }); return { data: null, error: null }; }
+      if (n === 'zeus_budget_sank') { const b = data.zeus_budgetbegaran.find((x) => x.id === a.p_id); Object.assign(b, { status: 'sankt', beviljat_sek: a.p_nytt }); return { data: null, error: null }; }
+      if (n === 'board_ladder_status') return { data: [], error: null };
+      return { data: null, error: { message: 'okänt anrop' } };
+    },
+  };
+  const filer = [];
+  const Blob = class { constructor(d, o) { this.text = d.join(''); this.type = o.type; } };
+  const URL2 = { createObjectURL: (b) => { filer.push(b); return 'blob:x'; }, revokeObjectURL() {} };
+  const ctx = { Blob, createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null, createElement: () => { const a = { click() { klickat.push(a.download); }, remove() {} }; return a; }, body: { appendChild() {} } }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => REQ, subtle: { digest: async () => new Uint8Array(32).fill(171).buffer } }, URL: Object.assign(function () {}, URL2), Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, BigInt, Uint8Array, ArrayBuffer, Error, console };
+  vm.createContext(ctx);
+  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.RUTT=RUTT;this.satt=(r)=>{aktuellRutt=RUTT[r];};this.drift=vyProjektDrift;this.uh=vyProjektUnderhuven;this.ekonomi=vyEkonomi;this.beslut=vyBeslut;'
+    + 'this.anvand=uhAnvand;this.taBort=uhTaBort;this.ladda=uhLaddaUpp;this.rapport=uhOppnaRapport;this.uhLage=()=>({m:uhMeddelande});this.fdBeslut=fdBeslut;this.fdArgs=fdArgs;this.fdLage=()=>({osaker:fdOsaker,m:fdMeddelande});'
+    + 'this.exHamta=exHamta;this.exLadda=exLaddaNer;this.exHtml=exHtml;this.exM=()=>exMeddelande;this.bst=bstSvara;this.summera=ekSummera;this.rapportHor=uhRapportHor;this.filnamn=uhFilnamn;', ctx);
+  return { ctx, filer, klickat, nod, anrop, fragor, fragorDb, skrivningar, lagrat, h: () => nbsp(nod('vy').innerHTML) };
+}
+
+
+const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exporterad_at: '2026-11-04T10:00:00Z', projekt: { id: pid, name: 'Alfa', slug: 'alfa' },
+  tabeller: Object.fromEntries(['mandat', 'byggplaner', 'byggordrar', 'forsok', 'tillagg', 'overstyrningar', 'kodaterstallningar', 'projektfiler', 'annonser', 'roadmap', 'styrelsearenden', 'kostnadsposter_styrelse', 'besok_7d'].map((k) => [k, k === 'forsok' ? [{ id: 1 }, { id: 2 }] : []])),
+  trunkerade: [], tak_per_tabell: 2000, ...extra });
+(async () => {
+  // Knappen står i Under huven.
+  let s = setup(bas()); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  assert(s.h().includes('data-ex-export="' + P + '"') && s.h().includes('Stripe-kontots id och enskilda besökare tas inte med'), 'exportknappen och vad som inte tas med');
+
+  // Ett giltigt svar blir en fil med projektets slug och datum.
+  s = setup(bas(), { rpcSvar: { zeus_projekt_export: { data: exportSvar(P), error: null } } });
+  assert.equal(await s.ctx.exLadda(P), true);
+  assert.deepEqual(s.anrop.filter(([n]) => n === 'zeus_projekt_export').map(([, a]) => a), [{ p_projekt: P }], 'rätt RPC och argument');
+  assert.deepEqual(s.klickat, ['zeus-alfa-2026-11-04.json'], 'filnamnet');
+  assert.equal(s.filer[0].type, 'application/json');
+  assert.equal(JSON.parse(s.filer[0].text).project_id, P);
+  assert(s.ctx.exM().text.includes('2 rader'), 'antalet rader sägs ut');
+
+  // Trunkerade delar sägs ut.
+  s = setup(bas(), { rpcSvar: { zeus_projekt_export: { data: exportSvar(P, { trunkerade: ['forsok'] }), error: null } } });
+  assert.equal(await s.ctx.exLadda(P), true);
+  assert(s.ctx.exM().text.includes('ofullständiga') && s.ctx.exM().text.includes('forsok'), 'trunkerade delar');
+
+  // Inget av detta får bli en fil.
+  for (const [namn, svar] of [
+    ['ett annat projekts svar', { data: exportSvar(Q), error: null }],
+    ['Stripe-kontots id', { data: exportSvar(P, { projekt: { id: P, name: 'Alfa', stripe_account_id: U(9) } }), error: null }],
+    ['ett svar som bryter kontraktet', { data: { ...exportSvar(P), extra: 1 }, error: null }],
+    ['en saknad tabell', { data: (() => { const x = exportSvar(P); delete x.tabeller.forsok; return x; })(), error: null }],
+    ['ett nekat anrop', { data: null, error: { message: 'zeus_spärr: bara ägaren exporterar ett projekt' } }],
+  ]) {
+    s = setup(bas(), { rpcSvar: { zeus_projekt_export: svar } });
+    assert.equal(await s.ctx.exLadda(P), false, namn);
+    assert(!s.filer.length && !s.klickat.length, namn + ' blir ingen fil');
+  }
+  assert(s.ctx.exM().text.includes('bara ägaren exporterar') && !s.ctx.exM().text.includes('zeus_spärr'), 'spärren sägs ut utan prefix');
+
+  // Ett ogiltigt projekt-id skickas aldrig.
+  s = setup(bas());
+  assert.equal(await s.ctx.exLadda('javascript:x'), false);
+  assert(!s.anrop.some(([n]) => n === 'zeus_projekt_export'), 'inget anrop med ogiltigt id');
+  // Slug som inte är säker i ett filnamn ersätts.
+  s = setup(bas(), { rpcSvar: { zeus_projekt_export: { data: exportSvar(P, { projekt: { id: P, name: 'x', slug: '../etc' } }), error: null } } });
+  assert.equal(await s.ctx.exLadda(P), true);
+  assert.deepEqual(s.klickat, ['zeus-' + P.slice(0, 8) + '-2026-11-04.json'], 'osäker slug byts mot id');
+  assert(!s.skrivningar.length, 'exporten skriver aldrig');
+  console.log('test-v3-export: ok');
+})().catch((e) => { console.error(e); process.exit(1); });

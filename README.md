@@ -10,6 +10,9 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 
 - **I drift:** Supabase-kontrollplanet, molnexekveringen och Kommandobryggan på Vercel. PC:n behövs inte för molnkörningar. Migration 212 för säkra parallellbyggen är installerad och verifierad enligt STATUS.json. Inget projekt är live och ingen intäkt är verifierad.
 - **Driftmätning 218:** installerad 2026-11-04, självtest 7/7. Det nya måttet för körning på begäran börjar 2026-11-05; tidigare dygn behåller pulsmåttet. Manuellt hälsoprov och schemaproven 4 november kl. 09:30 och 09:40 svensk tid var utan hinder. Första avslutade dygnet är ännu inte verifierat. Se [driftkvittot](docs/reviews/MIGRATION-218-DRIFT-2026-11-04.md).
+- **Prognos och export 219:** installerad 2026-11-05, självtest 3/3, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-219-DRIFT-2026-11-05.md).
+- **Självtester mot platstaket 220:** installerad 2026-11-05; aterstallning 4/4 och leveranssteg 8/8 i drift, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-220-DRIFT-2026-11-05.md).
+- **Byggagenternas aktivitet 221:** installerad 2026-11-05, självtest 5/5, advisors oförändrade. Codex, Claude Code, Kimi och Zeus byggare rapporteras var tionde minut. Se [driftkvittot](docs/reviews/MIGRATION-221-DRIFT-2026-11-05.md).
 - **Samordning:** aktuella roller och beroenden står i [koordineringsplanen](docs/plan/KOORDINERING-2026-11-04.md). Öppna PR:er, ägarbeslut och verifierade driftbevis är skilda steg.
 
 **Driftkvitto 216 (kompletterat 2026-11-04):** mjuk kostnadsvarning är installerad sedan 2026-11-03, med 4/4 godkända driftprov. Ett skarpt 80 %-utfall är ännu inte verifierat. Se [kvittot](docs/reviews/MIGRATION-216-DRIFT-2026-11-03.md).
