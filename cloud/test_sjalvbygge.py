@@ -423,7 +423,8 @@ class Sandladan(unittest.TestCase):
             self.assertEqual(kor, [list(sb.PROV_MOLN)])
             kor.clear()
             sb.prov(tmp, ['sites-admin/src/x.js'], sandbox=sandbox)
-            self.assertEqual(kor, [list(sb.PROV_MOLN), list(sb.PROV_SIDA), ['node', 'sites-admin/test-keys.cjs']])
+            self.assertEqual(kor, [list(sb.PROV_MOLN), list(sb.PROV_BYGG), list(sb.PROV_SIDA),
+                                   ['node', 'sites-admin/test-keys.cjs']])
             with self.assertRaises(pb.ByggFel):
                 sb.prov(tmp, ['cloud/x.py'], sandbox=lambda wt, cmd, **kw: (1, 'FAILED'))
 
