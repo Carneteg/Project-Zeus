@@ -1024,7 +1024,7 @@
   },
   {
    "id": "cockpit.projekt",
-   "funktion": "Cockpit: projektkarta med cellerna, fas, status, budget och intäkt (zeus_projekt_status, zeus_cell_ekonomi)",
+   "funktion": "Cockpit: projektkarta med cellerna, fas, status, budget och intäkt; Zeus egen cell som självbygge bredvid hubben, aldrig i en faskolumn (zeus_projekt_status, zeus_cell_ekonomi, zeus_projekt_infrastruktur)",
    "idag": null,
    "ny": "#cockpit",
    "niva": "global",

@@ -43,7 +43,7 @@ function data(){
   zeus_vaxel_log:[v(1,'anthropic','claude-modell','koda','klar',1.25,3),v(2,'mistral','mistral-large','research','klar',0.4,4),v(3,'moonshot','kimi-k3','granska','klar',0.3,6),v(4,'gemini_vertex_eu','gemini-3-pro','research','klar',0.2,9),v(5,'openai','codex','koda','fel',0,60*30)],
   zeus_kostnadsposter:[{kalla:'ai',post_id:U(101),tid:min(3),belopp_sek:1.25,workspace_id:U(50),project_id:P1,i_budget:true},{kalla:'ai',post_id:U(103),tid:min(6),belopp_sek:0.3,workspace_id:U(50),project_id:P2,i_budget:true}],
   zeus_modell_budget_status:[['anthropic',900,310],['mistral',600,120],['moonshot',500,40],['gemini_vertex_eu',400,60],['openai',300,300]].map(([p,t,f])=>({provider:p,model:'x',sek_per_mtok_in:1,sek_per_mtok_out:1,prognos_liten_sek:null,prognos_stor_sek:null,tak_sek_manad:t,forbrukat_manad_sek:f,kvar_manad_sek:t-f})),
-  zeus_projekt_status:[['Refraim',P1,'aktiv','Bygge'],['Sites',P2,'aktiv','Marknad'],['Frisörbokning',P3,'aktiv','Analys'],['Nordlic',P4,'pausad','Idé']].map(([n,id,st,fas])=>({project_id:id,namn:n,status:st,fas,arbetsyta:'projekt',startad:'2026-10-01T00:00:00+00:00',dagar_sedan_start:34,betalningar:0,registreringar:4,svar:1,bevis_uppfyllt:true,bevis_forfallet:false,kop_sek:118.5,kop_utan_bevis_max_sek:null,intakt_verifierad_sek:0,intakt_forra_manaden_sek:0,stoppkriterier:[]})),
+  zeus_projekt_status:[['Refraim',P1,'aktiv','Bygge'],['Sites',P2,'aktiv','Lansering'],['Frisörbokning',P3,'aktiv','Analys'],['Nordlic',P4,'pausad','Idé']].map(([n,id,st,fas])=>({project_id:id,namn:n,status:st,fas,arbetsyta:'projekt',startad:'2026-10-01T00:00:00+00:00',dagar_sedan_start:34,betalningar:0,registreringar:4,svar:1,bevis_uppfyllt:true,bevis_forfallet:false,kop_sek:118.5,kop_utan_bevis_max_sek:null,intakt_verifierad_sek:0,intakt_forra_manaden_sek:0,stoppkriterier:[]})),
   zeus_cell_ekonomi:[{niva:'projekt',project_id:P1,namn:'Refraim',budget_sek:500,forbrukat_manad_sek:220,github_manad_sek:2,forbrukat_totalt_sek:300,intakt_verifierad_sek:0,intakt_antagen_sek:0,netto_sek:-300,manad_start:'2026-11-01T00:00:00+00:00'},{niva:'projekt',project_id:P2,namn:'Sites',budget_sek:300,forbrukat_manad_sek:90,github_manad_sek:0,forbrukat_totalt_sek:90,intakt_verifierad_sek:0,intakt_antagen_sek:0,netto_sek:-90,manad_start:'2026-11-01T00:00:00+00:00'},{niva:'totalt',project_id:null,namn:'Hela Zeus',budget_sek:2500,forbrukat_manad_sek:958,github_manad_sek:3,forbrukat_totalt_sek:1200,intakt_verifierad_sek:0,intakt_antagen_sek:0,netto_sek:-1200,manad_start:'2026-11-01T00:00:00+00:00'}],
   zeus_milstolpar_status:[{milstolpe_id:U(20),initiativ_id:U(21),initiativ:'Refraim',initiativ_status:'aktivt',project_id:P1,titel:'Första betalande kund',mal:'En verifierad betalning',kill_kriterium:'0 kr på 45 d',kill_senast:null,till_steg:null,status:'oppen',kill_utlost:false,kill_orsak:null,bevis_kalla:null,bevis_text:null,markerad_at:null,skapad_at:min(600)}],
   zeus_felko:[],
@@ -298,6 +298,32 @@ class CockpitLive(unittest.TestCase):
                 self.assertIn("#522 Cockpit O7e", lank.inner_text())
                 self.assertIn("4 min sedan", p.inner_text("#ckLada"))
                 self.assertEqual(fel, [])
+
+    def test_zeus_egen_cell_ar_sjalvbygge_vid_hubben(self):
+        """Tobias 2026-11-05: Zeus egen cell går aldrig till marknaden. Satellit vid Zeus Core, utan krockar."""
+        for bredd, hojd in ((1280, 900), (390, 844)):
+            for bred_font in (False, True):
+                namn = f"{bredd} px{' DejaVu' if bred_font else ''}"
+                p, fel = self._kontext(viewport={"width": bredd, "height": hojd})
+                if bred_font:
+                    p.add_init_script(BRED_FONT)
+                p.clock.install()
+                p.goto(HEM)
+                p.wait_for_selector("#ckSkal", timeout=10000)
+                p.click('[data-ck-flik="projekt"]')
+                p.evaluate("""() => { const D = window.__ckD, U = window.__ckU, Z = U(14), r = D.zeus_projekt_status[0];
+                    D.zeus_projekt_status.push({...r, project_id: Z, namn: 'Zeus', status: 'pausad', fas: 'Pausat'});
+                    D.zeus_projekt_infrastruktur = [{project_id: Z, slug: 'project-zeus', repo: 'Carneteg/Project-Zeus', team_id: '', status: 'klar', retry_at: r.startad, created_at: r.startad, service: null, code: null, repo_id: null, repo_sha: null, vercel_project: null, checked_at: null, hinder: null, http_status: null}];
+                    D.puls.push({...D.puls[3], project_id: Z, projekt: 'Zeus', delar: 5, klara: 1}); }""")
+                p.clock.run_for(21000)
+                sel = '[data-ck-nodg="prj:00000000-0000-4000-8000-000000000014"]'
+                p.wait_for_selector(".ck-svg " + sel, timeout=10000)
+                self.assertEqual(p.eval_on_selector(sel + " .statusring", "e => e.getAttribute('cx')"), "130", f"{namn}: satellit vid hubben, inte i en faskolumn")
+                self.assertIn("Självbygge", p.eval_on_selector(".ck-svg " + sel, "e => e.textContent"))
+                self.assertEqual(p.evaluate(KROCK_JS), [], f"{namn}: inga etiketter över andra noder eller etiketter")
+                p.click(".ck-svg " + sel)
+                p.wait_for_selector(".cockpit-lada.oppna", timeout=5000)
+                self.assertEqual(fel, [], namn)
 
     def test_auktoritetsmodal_hela_flodet(self):
         """#506: modalens val får effekt, och modalen återkommer inte efter svar eller navigation."""

@@ -13,6 +13,7 @@ const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastInd
 const kalla = read('v3/src/js/60-cockpit.js').replace(/^\s*\/\/.*$/gm, ''), css = read('v3/src/css/04-mission-control.css');
 assert(kod.includes('function ckDiff'), 'cockpit-modulen finns i den byggda sidan');
 
+const CK_KOLUMNER = [250, 430, 610, 790];
 const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const min = (m) => new Date(Date.now() - m * 60000).toISOString();
 const vrad = (i, prov, status, m, extra = {}) => ({ id: U(100 + i), workspace_id: U(50), task_id: null, klass: 'koda', provider: prov, model: prov + '-modell', tier: null, steg: 1, kritisk: false, topp: false, status, tokens_in: 1, tokens_out: 1, kostnad_sek: 1.25, godkand: status === 'klar', latency_ms: 900, fel: status === 'fel' ? 'timeout' : null, exekverare: 'moln', prompt_version: null, trace_id: null, idempotency_key: null, created_at: min(m), updated_at: min(m), cache_las_tokens: null, cache_skriv_tokens: null, ...extra });
@@ -24,7 +25,7 @@ function grund() {
     zeus_vaxel_log: [vrad(1, 'anthropic', 'klar', 3), vrad(2, 'mistral', 'klar', 4), vrad(3, 'openai', 'fel', 30)],
     zeus_kostnadsposter: [{ kalla: 'ai', post_id: U(101), tid: min(3), belopp_sek: 1.25, workspace_id: U(50), project_id: P1, i_budget: true }],
     zeus_modell_budget_status: [['anthropic', 900, 310], ['mistral', 600, 120], ['openai', 300, 300]].map(([p, t, f]) => ({ provider: p, model: 'x', sek_per_mtok_in: 1, sek_per_mtok_out: 1, prognos_liten_sek: null, prognos_stor_sek: null, tak_sek_manad: t, forbrukat_manad_sek: f, kvar_manad_sek: t - f })),
-    zeus_projekt_status: [prj(P1, 'Refraim <b>x</b>', 'aktiv', 'Bygge'), prj(P2, 'Frisör', 'aktiv', 'Analys'), prj(P3, 'Nordlic', 'pausad', 'Idé'), prj(P4, 'Kain', 'dödad', 'Marknad')],
+    zeus_projekt_status: [prj(P1, 'Refraim <b>x</b>', 'aktiv', 'Bygge'), prj(P2, 'Frisör', 'aktiv', 'Analys'), prj(P3, 'Nordlic', 'pausad', 'Idé'), prj(P4, 'Kain', 'dödad', 'Lansering')],
     zeus_cell_ekonomi: [{ niva: 'projekt', project_id: P1, namn: 'Refraim', budget_sek: 500, forbrukat_manad_sek: 220, github_manad_sek: 0, forbrukat_totalt_sek: 300, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -300, manad_start: '2026-11-01T00:00:00+00:00' },
       { niva: 'totalt', project_id: null, namn: 'Hela Zeus', budget_sek: 2500, forbrukat_manad_sek: 470, github_manad_sek: 0, forbrukat_totalt_sek: 600, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -600, manad_start: '2026-11-01T00:00:00+00:00' }],
     zeus_milstolpar_status: [{ milstolpe_id: U(20), initiativ_id: U(21), initiativ: 'Refraim', initiativ_status: 'aktivt', project_id: P1, titel: 'Första betalande kund', mal: 'x', kill_kriterium: '0 kr på 45 d', kill_senast: null, till_steg: null, status: 'oppen', kill_utlost: false, kill_orsak: null, bevis_kalla: null, bevis_text: null, markerad_at: null, skapad_at: min(600) }],
@@ -62,7 +63,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyCockpit=vyCockpit;this.ckOppnaLada=ckOppnaLada;this.ckPausa=ckPausa;this.ckRiktning=ckRiktning;this.ckAggregera=ckAggregera;this.ckLevStatus=ckLevStatus;'
     + 'this.ckDiff=ckDiff;this.ckHandelserUr=ckHandelserUr;this.ckLive=ckLive;this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckOppnaModal=ckOppnaModal;this.ckData=()=>ckData;this.toastar=[];toast=(t)=>this.toastar.push(t);'
-    + 'this.VY_MINNE=VY_MINNE;this.sattRutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
+    + 'this.ckFasIndex=ckFasIndex;this.ckSenasteFas=ckSenasteFas;this.VY_MINNE=VY_MINNE;this.sattRutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
   // Skicka en händelse till de lyssnare sidan registrerat (bara cockpitens, som filtrerar själva).
   const skicka = (dar, typ, e) => { for (const fn of lyssnare[dar][typ] || []) fn(e); };
   return { ctx, nod, rpc, from, skicka, h: () => nod('vy').innerHTML };
@@ -148,6 +149,47 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(h.includes('Ingen budgetcell: köpt hittills 10') && !h.includes('Budget denna månad: 10'), 'utan delar och utan budgetcell säger ringen det ärligt');
   assert(h.includes('senast byggt av') && h.includes('ej tilldelad'), 'agentprick ur växeln, annars ärligt ej tilldelad');
   assert(h.includes('data-ck-modal="riktning"') && h.includes('Planera steg'), 'kortet som står still har mockupens åtgärdsknappar');
+
+  // ---- Faserna: bara Lansering, Intäkt och Skala är MARKNAD (Tobias 2026-11-05) ----
+  for (const f of ['Lansering', 'Intäkt', 'Skala']) assert.equal(s.ctx.ckFasIndex(f), 3, f + ' ger MARKNAD');
+  for (const f of ['Pausat', 'Stoppad', '', null, 'Avvecklat', 'Okänd', 'Marknad']) assert.equal(s.ctx.ckFasIndex(f), 0, JSON.stringify(f) + ' ger IDÉ utan känd fas, aldrig MARKNAD');
+  assert.equal(s.ctx.ckFasIndex('Pausat', 'Bygge'), 2, 'Pausat ger senaste kända fas');
+  assert.equal(s.ctx.ckFasIndex('Stoppad', 'Validering'), 1, 'Stoppad ger senaste kända fas (Validering är ANALYS, inte IDÉ)');
+  assert.equal(s.ctx.ckFasIndex('Pausat', 'Pausat'), 0, 'en okänd senaste fas ger IDÉ');
+  assert.equal(s.ctx.ckFasIndex('Idé'), 0); assert.equal(s.ctx.ckFasIndex('Validering'), 1); assert.equal(s.ctx.ckFasIndex('Bygge'), 2);
+  // Ett projekt som pausas står kvar i sin senaste kända kolumn mellan läsningarna.
+  {
+    const PX = U(13), g = grund();
+    g.zeus_projekt_status.push(prj(PX, 'Pausbart', 'aktiv', 'Bygge'));
+    const sp = setup(g); sp.ctx.satt('projekt'); await sp.ctx.vyCockpit();
+    g.zeus_projekt_status[4].fas = 'Pausat'; g.zeus_projekt_status[4].status = 'pausad';
+    await sp.ctx.vyCockpit();
+    assert.equal(sp.ctx.ckSenasteFas.get(PX), 'Bygge', 'senaste kända fas minns');
+    assert(new RegExp('data-ck-nodg="prj:' + PX + '"[^>]*><circle class="statusring" cx="610"').test(sp.h()), 'pausat projekt står kvar i BYGGE');
+  }
+  // ---- Zeus egen cell går aldrig till marknaden: satellit vid hubben, inte en faskolumn ----
+  {
+    const PZ = U(14), g = grund();
+    g.zeus_projekt_status.push(prj(PZ, 'Zeus', 'pausad', 'Pausat'));
+    g.zeus_projekt_infrastruktur = [{ project_id: PZ, slug: 'project-zeus', repo: 'Carneteg/Project-Zeus', team_id: '', status: 'klar', retry_at: min(60), created_at: min(600), service: null, code: null, repo_id: null, repo_sha: null, vercel_project: null, checked_at: null, hinder: null, http_status: null }];
+    g.puls.push(puls(PZ, 'pausad', { delar: 5, klara: 1 }));
+    const sz = setup(g); sz.ctx.satt('projekt'); await sz.ctx.vyCockpit();
+    const hz = sz.h(), nod = hz.match(new RegExp('<g class="nod ([^"]*)"[^>]*data-ck-nodg="prj:' + PZ + '"[^>]*><circle class="statusring" cx="(\\d+)" cy="(\\d+)"'));
+    assert(nod, 'Zeus-cellen ritas');
+    assert(!CK_KOLUMNER.includes(Number(nod[2])), 'Zeus-cellen står inte i någon faskolumn (x ' + nod[2] + ')');
+    assert(nod[1].includes('sjalv') && nod[2] === '130', 'Zeus-cellen är satellit vid hubben Zeus Core (x 130)');
+    assert(!hz.includes('PAUSAT · VÄNTAR'), 'ingen "PAUSAT · VÄNTAR" i MARKNAD');
+    assert(hz.includes('>Självbygge</text>') && hz.includes('>1/5</text>') && hz.includes('1 av 5 delar klara'), 'etiketten Självbygge och delarna som ring (1/5)');
+    assert(hz.includes('Pipeline med 4 projekt'), 'självbygget räknas inte som ett projekt i pipelinen');
+    assert(hz.includes('data-ck-nod="prj:' + PZ + '"') && hz.includes('role="button"'), 'satelliten är klickbar');
+    sz.ctx.ckOppnaLada('prj:' + PZ);
+    assert(sz.h().includes('cockpit-lada oppna') && sz.h().includes('<h3>Zeus</h3>'), 'ett klick öppnar fortfarande cellen');
+    // Utan infraraden (läsfel) finns inget som säger att cellen är Zeus: den ritas då som ett projekt i IDÉ, aldrig MARKNAD.
+    const g2 = grund(); g2.zeus_projekt_status.push(prj(PZ, 'Zeus', 'pausad', 'Pausat'));
+    const s2 = setup(g2); s2.ctx.satt('projekt'); await s2.ctx.vyCockpit();
+    assert(new RegExp('data-ck-nodg="prj:' + PZ + '"[^>]*><circle class="statusring" cx="250"').test(s2.h()), 'utan känd fas: IDÉ');
+    assert(sz.from.some(([t]) => t === 'zeus_projekt_infrastruktur'), 'infraraden läses');
+  }
 
   // ---- Lådan och ägarkontrollerna ----
   s.ctx.ckOppnaLada('prj:' + P1);
