@@ -1,4 +1,4 @@
--- 129: cachekolumnerna i växelns logg, som de kördes i drift.
+-- 129: cachekolumnerna i växelns logg, som de kördes i drift. Filnamnet följer driftens namn repair_vaxel_cache_columns_129, så att driftstatusen (107, zeus_drift_migrationer_saknas) hittar den.
 --
 -- Den ursprungliga 129 (supabase/migrations/strukna/129_vaxel_cache_tokens.sql) installerades
 -- aldrig. Kolumnerna lades i stället till i drift 2026-10-26 som Supabase-migration
