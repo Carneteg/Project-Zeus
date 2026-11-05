@@ -1,5 +1,5 @@
 // Växelns rena logik: inget nätverk, ingen databas. Testas i vaxel_test.ts.
-import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER } from "./contract.ts";
+import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, KUNDDATA_ANROPARE, KUNDDATA_ARBETSYTA, KUNDDATASPARR } from "./contract.ts";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -538,10 +538,25 @@ export function skipReason(route: Route, allowed: string[], activeProviders: str
   return null;
 }
 
-/** Ett steg i kaskaden. 228 (Tobias 2026-11-05): ingen personuppgiftsspärr, så steget är skipReason med de aktiva
- *  leverantörerna. null betyder att modellen kan anropas. */
-export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string }[], price: Price | undefined): string | null {
-  return skipReason(route, allowed, aktiva.map((p) => p.id), price);
+/** Anropets sammanhang för kunddataspärren (228). projekt är sant när uppdraget hör till ett projekt, och när det inte
+ *  gick att avgöra (fail closed). */
+export type Kundkontext = { workspace: string; exekverare: string; projekt: boolean };
+
+/** 228 (Tobias 2026-11-05: kunddata ingår inte i beslutet): en leverantör i KUNDDATASPARR hoppas över för
+ *  Zeus-dialogen, för en annan arbetsyta än zeus och för ett uppdrag med projekt. */
+export function kunddataSkip(route: Route, k: Kundkontext): string | null {
+  if (!KUNDDATASPARR.includes(route.provider)) return null;
+  if (KUNDDATA_ANROPARE.includes(k.exekverare)) return "leverantören får aldrig kunddata; anropet kommer från Zeus-dialogen";
+  if (k.workspace !== KUNDDATA_ARBETSYTA) return `leverantören får aldrig kunddata; bara arbetsytan ${KUNDDATA_ARBETSYTA}, inte ${k.workspace}`;
+  if (k.projekt !== false) return "leverantören får aldrig kunddata; uppdraget hör till ett projekt";
+  return null;
+}
+
+/** Ett steg i kaskaden: skipReason och kunddataspärren (228). Ingen personuppgiftsspärr (Tobias 2026-11-05).
+ *  null betyder att modellen kan anropas. Gäller varje steg: förstahand, reserv, toppmodeller och orderlås. */
+export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string }[], price: Price | undefined,
+                           kontext: Kundkontext): string | null {
+  return skipReason(route, allowed, aktiva.map((p) => p.id), price) ?? kunddataSkip(route, kontext);
 }
 
 /** Ett heltal ur zeus_installningar, eller kodens standardvärde om raden saknas. */

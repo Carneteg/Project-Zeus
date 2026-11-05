@@ -22,9 +22,10 @@
 -- 2. Växeln (samma PR): PERSONUPPGIFTSSPARR, personuppgiftSkip och kontraktsfältet utan_personuppgifter är
 --    borttagna, så spärren kan inte komma tillbaka genom en flagga. Växeln måste driftsättas om med 228.
 -- 3. 225:s självtest prövade personuppgifter_ok = false; det prövar nu true (övriga sex prov oförändrade).
--- 4. zeus_selftest_personuppgifter_228(): ingen rad har kvar false, anteckningarna, las-stor oförändrad (bara
---    Vertex EU, 223), och en testorder med aktiva nycklar som får MiMo som granskare och DeepSeek som byggare utan
---    att stoppas.
+-- 4. Kunddata (Tobias 2026-11-05: ingår inte i beslutet): DeepSeek och MiMo bara i arbetsytan zeus; växeln
+--    spärrar dem för Zeus-dialogen, andra arbetsytor och uppdrag med projekt.
+-- 5. zeus_selftest_personuppgifter_228(): ingen rad har kvar false och beslutsraden finns, las-stor oförändrad (bara
+--    Vertex EU, 223), en testorder med aktiva nycklar där ingen av de två väljs, och anteckningsfunktionen.
 --
 -- Klassen las-stor (223) ändras inte: där gäller fortfarande bara Vertex AI i EU. Inga data raderas. Kör efter 225.
 
@@ -79,9 +80,18 @@ revoke all on function zeus_personuppgifter_anteckning_228(text, text) from publ
 update zeus_providers set anteckning = zeus_personuppgifter_anteckning_228(id, anteckning)
  where anteckning is distinct from zeus_personuppgifter_anteckning_228(id, anteckning);
 
+-- Kunddata ingår inte i beslutet (Tobias 2026-11-05): DeepSeek och MiMo bara i arbetsytan zeus (intern kod och
+-- interna jobb), inte i projekt, refraim, aurefold eller mingle. 225 lade dem också i projekt; det tas bort här, så att
+-- modellvalet för byggordrar (zeus_modell_anropbar läser projekts tillåtna leverantörer) aldrig väljer dem. Växeln
+-- spärrar dem dessutom för Zeus-dialogen, andra arbetsytor och uppdrag med projekt (KUNDDATASPARR i växeln).
+update zeus_workspaces
+   set tillatna_leverantorer = array_remove(array_remove(tillatna_leverantorer, 'deepseek'), 'xiaomi_mimo')
+ where slug <> 'zeus' and tillatna_leverantorer && array['deepseek', 'xiaomi_mimo'];
+
 -- ================================================================ 2. 225:s självtest
 
--- Kopierad från 225 i sin helhet; bara prov 1 ändras (personuppgifter_ok är true efter 228).
+-- Kopierad från 225 i sin helhet; prov 1 (personuppgifter_ok är true), 5 (bara arbetsytan zeus) och 7 (inte anropbara
+-- för byggordrar, även med nyckel i projekt) ändras efter 228.
 create or replace function zeus_selftest_nya_leverantorer_225()
 returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
@@ -166,13 +176,13 @@ begin
     ws := (select id from zeus_workspaces where slug = 'zeus');
     pws := (select id from zeus_workspaces where slug = 'projekt');
     if ws is null then msg := 'arbetsytan zeus saknas'; end if;
-    if exists (select 1 from zeus_workspaces w where w.slug in ('zeus', 'projekt')
+    if exists (select 1 from zeus_workspaces w where w.slug = 'zeus'
                and not (w.tillatna_leverantorer @> array['deepseek', 'xiaomi_mimo'])) then
-      msg := coalesce(msg || '; ', '') || 'inte tillåtna i zeus och projekt';
+      msg := coalesce(msg || '; ', '') || 'inte tillåtna i zeus';
     end if;
-    if exists (select 1 from zeus_workspaces w where w.slug not in ('zeus', 'projekt')
+    if exists (select 1 from zeus_workspaces w where w.slug <> 'zeus'
                and w.tillatna_leverantorer && array['deepseek', 'xiaomi_mimo']) then
-      msg := coalesce(msg || '; ', '') || 'tillåtna i en annan arbetsyta än zeus och projekt';
+      msg := coalesce(msg || '; ', '') || 'tillåtna i en annan arbetsyta än zeus (228: kunddata)';
     end if;
     perform set_config('zeus.secret_fn', '1', true);
     foreach k in array array['deepseek', 'xiaomi_mimo', 'qodo'] loop
@@ -182,7 +192,7 @@ begin
       exception when others then msg := coalesce(msg || '; ', '') || k || ': ' || sqlerrm;
       end;
     end loop;
-    test := 'nycklar för deepseek, xiaomi_mimo och qodo kan sparas; leverantörerna bara i zeus och projekt';
+    test := 'nycklar för deepseek, xiaomi_mimo och qodo kan sparas; leverantörerna bara i arbetsytan zeus (228)';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 6. Växelns kod och modellvalet: implementerade, men inte anropbara utan nyckel i projekt.
@@ -201,7 +211,7 @@ begin
     test := 'växeln kan anropa dem, men inte utan nyckel; qodo går aldrig genom växeln';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 7. Positivt prov (granskningen P3-1): med en aktiv, fungerande nyckel i projekt blir båda anropbara.
+    -- 7. 228 (kunddata): inte ens med en aktiv, fungerande nyckel i projekt blir de anropbara för byggordrar.
     msg := null;
     if pws is null then
       msg := 'arbetsytan projekt saknas';
@@ -212,12 +222,12 @@ begin
         insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
         values (gen_random_uuid(), pws, k, 'självtest 225 positivt', gen_random_uuid(), 'yyyy', 'fungerar');
       end loop;
-      if not zeus_modell_anropbar('deepseek', 'deepseek-flash') then msg := 'deepseek-flash är inte anropbar med nyckel'; end if;
-      if not zeus_modell_anropbar('xiaomi_mimo', 'mimo-v2.6-pro') then
-        msg := coalesce(msg || '; ', '') || 'mimo-v2.6-pro är inte anropbar med nyckel';
+      if zeus_modell_anropbar('deepseek', 'deepseek-flash') then msg := 'deepseek-flash är anropbar för byggordrar'; end if;
+      if zeus_modell_anropbar('xiaomi_mimo', 'mimo-v2.6-pro') then
+        msg := coalesce(msg || '; ', '') || 'mimo-v2.6-pro är anropbar för byggordrar';
       end if;
     end if;
-    test := 'med en aktiv nyckel i projekt är båda modellerna anropbara';
+    test := 'med en aktiv nyckel i projekt är ingen av dem anropbar för byggordrar (228: kunddata)';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     raise exception 'zeus_selftest_rollback';
@@ -243,8 +253,8 @@ declare
                        'klart_nar', jsonb_build_array('CI grön'), 'sokvagar', jsonb_build_array('index.html'), 'uppskattad_sek', 5));
 begin
   begin
-    -- 1. Ingen leverantör har kvar personuppgifter_ok = false, och varje anteckning säger att spärren är borttagen
-    --    utan kvar en mening som spärrar personuppgifter.
+    -- 1. Ingen leverantör har kvar personuppgifter_ok = false, och varje anteckning har beslutsraden. Bara det: en
+    --    anteckning är information som ägaren får redigera, och en redigering ska inte ge rött.
     msg := null;
     ok := not exists (select 1 from zeus_providers where not personuppgifter_ok);
     if not ok then
@@ -252,52 +262,16 @@ begin
     end if;
     for v in select id, anteckning from zeus_providers order by id loop
       if coalesce(v.anteckning, '') not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%' then
-        msg := coalesce(msg || '; ', '') || v.id || ': anteckningen säger inte att spärren är borttagen';
-      end if;
-      if v.anteckning like any (array['%men aldrig personuppgifter, kunddata eller nycklar%', '%Inte för personuppgifter (0.8).%',
-                                       '%0.6: inga personuppgifter och inget opublicerat material%',
-                                       '%personuppgifter_ok sätts av Tobias när villkoren är uppfyllda.%',
-                                       '%personuppgifter kräver dessutom en dedikerad EU-endpoint%']) then
-        msg := coalesce(msg || '; ', '') || v.id || ': anteckningen spärrar fortfarande personuppgifter';
+        msg := coalesce(msg || '; ', '') || v.id || ': anteckningen saknar beslutsraden';
       end if;
     end loop;
-    if (select count(*) from zeus_providers where id in ('deepseek', 'xiaomi_mimo')) <> 2 then msg := coalesce(msg || '; ', '') || 'en leverantör saknas'; end if;
     if (select column_default from information_schema.columns where table_schema = 'public' and table_name = 'zeus_providers'
          and column_name = 'personuppgifter_ok') is distinct from 'true' then
       msg := coalesce(msg || '; ', '') || 'standardvärdet för personuppgifter_ok är inte true';
     end if;
-    -- DeepSeek och MiMo: kunddata är fortfarande spärrat (Tobias 2026-11-05).
-    if exists (select 1 from zeus_providers where id in ('deepseek', 'xiaomi_mimo') and anteckning not like '%Aldrig kunddata eller nycklar%') then
-      msg := coalesce(msg || '; ', '') || 'deepseek/xiaomi_mimo: kravet att aldrig skicka kunddata saknas';
-    end if;
-    -- Moonshot: kravet på tillstånd för opublicerat material står kvar (0.6), också efter en ägaredit.
-    if (select anteckning from zeus_providers where id = 'moonshot') not like '%inget opublicerat material utan Tobias uttryckliga tillstånd%' then
-      msg := coalesce(msg || '; ', '') || 'moonshot: kravet på tillstånd för opublicerat material saknas';
-    end if;
-    -- Redigerade anteckningar: bara de exakta ursprungliga meningarna byts; allt annat står kvar oförändrat och
-    -- beslutsraden läggs till sist. Moonshots krav läggs till om det saknas, aldrig två gånger.
-    for v in select * from (values
-        ('moonshot', '0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd. Ägarens rad.', '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228). Ägarens rad.'),
-        ('moonshot', 'Ägarens rad. 0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.', 'Ägarens rad. 0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('moonshot', 'OpenAI-format. Ägaren skrev om allt.', 'OpenAI-format. Ägaren skrev om allt. 0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('moonshot', '', '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('moonshot', null, '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('nebius', 'Personuppgifter kräver kryptering. Aldrig nycklar.', 'Personuppgifter kräver kryptering. Aldrig nycklar. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('deepseek', 'Personuppgifter kräver kryptering. Aldrig nycklar.', 'Personuppgifter kräver kryptering. Aldrig nycklar. Aldrig kunddata eller nycklar och aldrig las-stor. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('deepseek', 'Ägarens rad. Aldrig kunddata.', 'Ägarens rad. Aldrig kunddata. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('xiaomi_mimo', 'Skicka aldrig personuppgifter hit. Aldrig las-stor.', 'Skicka aldrig personuppgifter hit. Aldrig las-stor. Aldrig kunddata eller nycklar och aldrig las-stor. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('xiaomi_mimo', 'OpenAI-format. Data behandlas var som helst (Tobias 2026-11-05) men aldrig personuppgifter, kunddata eller nycklar, och aldrig las-stor.',
-         'OpenAI-format. Data behandlas var som helst (Tobias 2026-11-05). Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228). Aldrig kunddata eller nycklar och aldrig las-stor.'),
-        ('gemini_aistudio', 'AI Studio-nyckel. Inte för personuppgifter (0.8).', 'AI Studio-nyckel. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('mistral', 'Mistral. personuppgifter_ok sätts av Tobias när villkoren är uppfyllda.', 'Mistral. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
-        ('anthropic', 'Ägarens egen text. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).', 'Ägarens egen text. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')) x(id, fore, vantat) loop
-      k := zeus_personuppgifter_anteckning_228(v.id, v.fore);
-      if k is distinct from v.vantat then
-        msg := coalesce(msg || '; ', '') || v.id || ' (' || coalesce(v.fore, 'null') || '): fick ' || coalesce(k, 'null');
-      end if;
-    end loop;
-    test := 'alla leverantörer: personuppgifter_ok = true, anteckningen säger att spärren är borttagen (Tobias 2026-11-05); moonshot behåller kravet på tillstånd för opublicerat material, deepseek och xiaomi_mimo kravet att aldrig skicka kunddata';
+    test := 'alla leverantörer: personuppgifter_ok = true och beslutsraden i anteckningen (Tobias 2026-11-05)';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
 
     -- 2. las-stor är oförändrad: en rad, Vertex EU, och spärren nekar de två.
     msg := null;
@@ -317,8 +291,8 @@ begin
     test := 'las-stor är kvar bara i Vertex EU och nekar deepseek och xiaomi_mimo (223 oförändrad)';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 3. En testorder med aktiva nycklar: MiMo blir granskare (billigast i granska, annan leverantör än byggaren)
-    --    och ordern väntar inte på ett modellval.
+    -- 3. En testorder med aktiva nycklar, även för deepseek och xiaomi_mimo i projekt: ingen av dem blir byggare eller
+    --    granskare (kunddata, 228), valet är anropbart och ordern väntar inte på ett modellval.
     msg := null;
     pws := (select id from zeus_workspaces where slug = 'projekt');
     perform zeus_testhjalp_projekt_nycklar();  -- 190
@@ -358,8 +332,10 @@ begin
     if o is null then raise exception 'provet fick ingen order'; end if;
     if (select bygg_modell from zeus_byggorder where id = o) is null then perform zeus_byggorder_valj_auto(o); end if;
     select * into v from zeus_byggorder where id = o;
-    if v.granskare_leverantor is distinct from 'xiaomi_mimo' or v.granskare_modell is distinct from 'mimo-v2.6-pro' then
-      msg := 'granskaren blev ' || coalesce(v.granskare_leverantor || '/' || v.granskare_modell, 'ingen') || ', inte xiaomi_mimo/mimo-v2.6-pro';
+    if v.bygg_modell is null or v.granskare_modell is null then
+      msg := 'ordern fick inget val';
+    elsif v.bygg_leverantor in ('deepseek', 'xiaomi_mimo') or v.granskare_leverantor in ('deepseek', 'xiaomi_mimo') then
+      msg := 'kunddata: ' || v.bygg_leverantor || ' som byggare, ' || v.granskare_leverantor || ' som granskare';
     elsif v.bygg_leverantor = v.granskare_leverantor then
       msg := 'byggaren och granskaren är samma leverantör';
     elsif not (zeus_modell_anropbar(v.bygg_leverantor, v.bygg_modell) and zeus_modell_anropbar(v.granskare_leverantor, v.granskare_modell)) then
@@ -367,27 +343,55 @@ begin
     elsif exists (select 1 from agent_events where event_type = 'byggorder_modellval_saknas' and data ->> 'order' = o::text) then
       msg := 'ordern fick byggorder_modellval_saknas';
     end if;
-    test := 'testorder med aktiva nycklar: MiMo blir granskare, valet är anropbart och ordern väntar inte';
+    test := 'testorder med aktiva nycklar (även deepseek och mimo i projekt): ingen av dem väljs (kunddata), valet är anropbart och ordern väntar inte';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 4. Samma order med DeepSeek först i klassen (som efter Sätt först): DeepSeek blir byggare, och granskaren är
-    --    en annan leverantör.
+    -- 4. Samma order med DeepSeek först i klassen (som efter Sätt först): DeepSeek väljs ändå inte.
     msg := null;
     update zeus_routing set ordning = ordning + 100
      where klass = 'koda-liten' and not (provider = 'deepseek' and model = 'deepseek-flash');
     update zeus_routing set ordning = 1 where klass = 'koda-liten' and provider = 'deepseek' and model = 'deepseek-flash';
     perform zeus_byggorder_valj_auto(o);
     select * into v from zeus_byggorder where id = o;
-    if v.bygg_leverantor is distinct from 'deepseek' or v.bygg_modell is distinct from 'deepseek-flash' then
-      msg := 'byggaren blev ' || coalesce(v.bygg_leverantor || '/' || v.bygg_modell, 'ingen') || ', inte deepseek/deepseek-flash';
-    elsif v.granskare_leverantor is null or v.granskare_leverantor = 'deepseek' then
-      msg := 'granskaren saknas eller är byggarens leverantör: ' || coalesce(v.granskare_leverantor, 'ingen');
+    if v.bygg_modell is null or v.granskare_modell is null then
+      msg := 'ordern fick inget val';
+    elsif v.bygg_leverantor in ('deepseek', 'xiaomi_mimo') or v.granskare_leverantor in ('deepseek', 'xiaomi_mimo') then
+      msg := 'kunddata: ' || v.bygg_leverantor || ' som byggare, ' || v.granskare_leverantor || ' som granskare';
+    elsif v.granskare_leverantor = v.bygg_leverantor then
+      msg := 'byggaren och granskaren är samma leverantör';
     elsif not (zeus_modell_anropbar(v.bygg_leverantor, v.bygg_modell) and zeus_modell_anropbar(v.granskare_leverantor, v.granskare_modell)) then
       msg := 'orderns val är inte anropbart';
     elsif exists (select 1 from agent_events where event_type = 'byggorder_modellval_saknas' and data ->> 'order' = o::text) then
       msg := 'ordern fick byggorder_modellval_saknas';
     end if;
-    test := 'med DeepSeek först i koda-liten blir DeepSeek byggare, med en annan leverantör som granskare';
+    test := 'med DeepSeek först i koda-liten väljs ändå ingen av dem för en byggorder (kunddata), och ordern får ett val';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 5. Anteckningsfunktionen, prövad på fasta texter (inte på driftens anteckningar, som ägaren får redigera).
+    msg := null;
+    -- Redigerade anteckningar: bara de exakta ursprungliga meningarna byts; allt annat står kvar oförändrat och
+    -- beslutsraden läggs till sist. Moonshots krav läggs till om det saknas, aldrig två gånger.
+    for v in select * from (values
+        ('moonshot', '0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd. Ägarens rad.', '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228). Ägarens rad.'),
+        ('moonshot', 'Ägarens rad. 0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.', 'Ägarens rad. 0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('moonshot', 'OpenAI-format. Ägaren skrev om allt.', 'OpenAI-format. Ägaren skrev om allt. 0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('moonshot', '', '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('moonshot', null, '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('nebius', 'Personuppgifter kräver kryptering. Aldrig nycklar.', 'Personuppgifter kräver kryptering. Aldrig nycklar. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('deepseek', 'Personuppgifter kräver kryptering. Aldrig nycklar.', 'Personuppgifter kräver kryptering. Aldrig nycklar. Aldrig kunddata eller nycklar och aldrig las-stor. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('deepseek', 'Ägarens rad. Aldrig kunddata.', 'Ägarens rad. Aldrig kunddata. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('xiaomi_mimo', 'Skicka aldrig personuppgifter hit. Aldrig las-stor.', 'Skicka aldrig personuppgifter hit. Aldrig las-stor. Aldrig kunddata eller nycklar och aldrig las-stor. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('xiaomi_mimo', 'OpenAI-format. Data behandlas var som helst (Tobias 2026-11-05) men aldrig personuppgifter, kunddata eller nycklar, och aldrig las-stor.',
+         'OpenAI-format. Data behandlas var som helst (Tobias 2026-11-05). Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228). Aldrig kunddata eller nycklar och aldrig las-stor.'),
+        ('gemini_aistudio', 'AI Studio-nyckel. Inte för personuppgifter (0.8).', 'AI Studio-nyckel. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('mistral', 'Mistral. personuppgifter_ok sätts av Tobias när villkoren är uppfyllda.', 'Mistral. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).'),
+        ('anthropic', 'Ägarens egen text. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).', 'Ägarens egen text. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).')) x(id, fore, vantat) loop
+      k := zeus_personuppgifter_anteckning_228(v.id, v.fore);
+      if k is distinct from v.vantat then
+        msg := coalesce(msg || '; ', '') || v.id || ' (' || coalesce(v.fore, 'null') || '): fick ' || coalesce(k, 'null');
+      end if;
+    end loop;
+    test := 'anteckningsfunktionen: bara exakta spärrmeningar byts; moonshot behåller kravet på tillstånd, deepseek och xiaomi_mimo kravet att aldrig skicka kunddata';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     raise exception 'zeus_selftest_rollback';

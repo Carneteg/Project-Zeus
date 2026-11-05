@@ -17,8 +17,12 @@ numera att köra utanför EU". Qodo: "Pilot först".
    Varje rad i `zeus_providers` har `personuppgifter_ok = true`, och **data till DeepSeek och MiMo kan behandlas
    utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). **Kunddata är fortfarande spärrat:**
    kunddata ingår inte i beslutet (Tobias 2026-11-05), så DeepSeek och MiMo får aldrig kunddata eller nycklar
-   (anteckningen i `zeus_providers` och `MODELLROLLER` i `_shared/uppdrag.ts`). De två är fortfarande tillåtna bara i
-   arbetsytorna `zeus` och `projekt`, aldrig i `mingle`, `refraim` eller `aurefold` utan ett nytt ägarbeslut.
+   (anteckningen i `zeus_providers` och `MODELLROLLER` i `_shared/uppdrag.ts`). Spärren verkställs på två ställen:
+   de två är **bara tillåtna i arbetsytan `zeus`** (intern kod och interna jobb; 228 tar bort dem ur `projekt`, och de
+   läggs aldrig i `mingle`, `refraim` eller `aurefold`), så modellvalet för byggordrar väljer dem aldrig; och växeln
+   hoppar över dem (`KUNDDATASPARR`, `kunddataSkip`) i varje steg, även reserv och orderlås, när anropet kommer från
+   Zeus-dialogen, från en annan arbetsyta än `zeus` eller hör till ett uppdrag med projekt (går det inte att avgöra
+   räknas det som projekt).
    Bakgrund: 225 satte `personuppgifter_ok = false` för de två, och växeln hoppade då över dem i varje steg om
    anropet inte satte ett fält som ingen anropare satte. Med en nyckel i `projekt` valde modellvalet MiMo som
    granskare (billigast i `granska`) medan växeln nekade den, och orderlåset gav `ingen_modell` (Qodos granskning av
@@ -82,7 +86,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
 | Vilka klasser en modell får användas i, och ordningen | `zeus_routing` (225 lägger raderna sist) |
 | Varför en leverantör finns, vad den aldrig får | `zeus_providers.anteckning` (visas i Växeln) och `MODELLROLLER` i `supabase/functions/_shared/uppdrag.ts` |
 | `las-stor` bara i EU | `zeus_las_stor_guard` (223) och växelns hårda stopp `las_stor_eu_nere` |
-| Personuppgifter | Ingen spärr (228, Tobias 2026-11-05): `personuppgifter_ok = true` för alla och växeln läser inte fältet; `zeus_workspaces.tillatna_leverantorer` håller DeepSeek och MiMo utanför `mingle`, `refraim` och `aurefold` |
+| Personuppgifter och kunddata | Ingen personuppgiftsspärr (228, Tobias 2026-11-05): `personuppgifter_ok = true` för alla och växeln läser inte fältet. Kunddata är spärrat för DeepSeek och MiMo: bara arbetsytan `zeus` (`zeus_workspaces.tillatna_leverantorer`) och växelns `KUNDDATASPARR` (Zeus-dialogen, andra arbetsytor och uppdrag med projekt nekas) |
 | Pris och budget | `zeus_model_prices`, budgettriggers, Budget per modell (201) |
 | Byggare ≠ granskare | modellvalet i databasen (`provider <> byggarens` för `granska`) och `MODELLRUTT-5` |
 
@@ -91,5 +95,5 @@ numera att köra utanför EU". Qodo: "Pilot först".
 Kommandobryggan → Zeus · systemet → Växeln → **Lägg till eller byt en nyckel**. Välj DeepSeek (V4.1 Flash),
 Xiaomi MiMo (V2.6-Pro) eller Qodo; syftet står under rullgardinen. Nyckeln sparas krypterat i Vault, fältet töms
 och bara namn och sista fyra tecken syns sedan. Nyckelkontrollen frågar DeepSeeks och MiMos kostnadsfria modellista
-(200 = Fungerar, 401/403 = Fel nyckel). För att byggordrar ska kunna använda modellerna behövs nyckeln i arbetsytan
-`projekt` också (samma som för övriga leverantörer).
+(200 = Fungerar, 401/403 = Fel nyckel). Nyckeln hör till arbetsytan `zeus`. Byggordrar (arbetsytan `projekt`) använder
+inte DeepSeek eller MiMo: kunddata är spärrat (228), så en nyckel i `projekt` gör dem inte valbara.

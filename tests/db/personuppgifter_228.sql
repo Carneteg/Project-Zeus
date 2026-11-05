@@ -1,8 +1,9 @@
--- 228: personuppgiftsspärren är borttagen för alla leverantörer (Tobias 2026-11-05). Självtestet
--- zeus_selftest_personuppgifter_228 ska vara grönt i alla fyra delar och lämna routning, nycklar och leverantörer
+-- 228: personuppgiftsspärren är borttagen för alla leverantörer (Tobias 2026-11-05); kunddata är fortfarande spärrat
+-- för DeepSeek och MiMo (bara arbetsytan zeus). Självtestet
+-- zeus_selftest_personuppgifter_228 ska vara grönt i alla fem delar och lämna routning, nycklar och leverantörer
 -- oförändrade, och ingen leverantör får ha kvar personuppgifter_ok = false. Mutationsproven visar att det blir rött
--- när flaggan återställs för någon leverantör, när en uteslutning av de två läggs i
--- zeus_modell_anropbar (Qodos fynd: anropbar i databasen men nekad i växeln) och när 223:s las-stor-spärr tas bort.
+-- när flaggan återställs för någon leverantör, när anteckningsfunktionen ändras, när DeepSeek och MiMo åter tillåts i
+-- projekt, när 223:s las-stor-spärr tas bort och när beslutsraden saknas. En ägaredit av anteckningarna ger inte rött.
 -- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh.
 \set ON_ERROR_STOP on
 begin;
@@ -23,7 +24,7 @@ begin
           || coalesce((select string_agg(x.id || x.personuppgifter_ok::text || x.anteckning, '|' order by x.id) from zeus_providers x), ''))
     into efter;
   if fel <> '' then raise exception '228: självtestet är rött: %', fel; end if;
-  if n <> 4 then raise exception '228: självtestet gav % rader, väntade 4', n; end if;
+  if n <> 5 then raise exception '228: självtestet gav % rader, väntade 5', n; end if;
   if fore <> efter then raise exception '228: självtestet lämnade ändrad routning, nyckel eller leverantör efter sig'; end if;
   -- Tobias beslut gäller alla leverantörer: ingen rad har kvar false.
   if exists (select 1 from zeus_providers where not personuppgifter_ok) then
@@ -52,18 +53,7 @@ begin;
 update zeus_providers set personuppgifter_ok = false where id = 'moonshot';
 select pg_temp.rott('personuppgifter_ok = false för moonshot', array[1]);
 rollback;
--- A2. En gammal spärrmening tillbaka i en anteckning: prov 1 rött.
-begin;
-update zeus_providers set anteckning = anteckning || ' Inte för personuppgifter (0.8).' where id = 'gemini_aistudio';
-select pg_temp.rott('spärrmeningen tillbaka i gemini_aistudio', array[1]);
-rollback;
-
--- A3. Moonshots krav på tillstånd för opublicerat material borttaget ur anteckningen: prov 1 rött.
-begin;
-update zeus_providers set anteckning = replace(anteckning, '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.', '') where id = 'moonshot';
-select pg_temp.rott('moonshots krav borttaget', array[1]);
-rollback;
--- A4. Funktionen tappar kravet för en redigerad anteckning (den gamla replace-raden): prov 1 rött.
+-- A4. Funktionen tappar kravet för en redigerad anteckning (den gamla replace-raden): prov 5 rött.
 begin;
 do $$ begin
   execute replace(pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure),
@@ -72,10 +62,10 @@ do $$ begin
     raise exception 'mutationen hittade inte texten';
   end if;
 end $$;
-select pg_temp.rott('kravet läggs inte till efter en ägaredit', array[1]);
+select pg_temp.rott('kravet läggs inte till efter en ägaredit', array[5]);
 rollback;
 
--- A5. Den exakta ursprungliga meningen byts inte längre (gemini_aistudio): prov 1 rött.
+-- A5. Den exakta ursprungliga meningen byts inte längre (gemini_aistudio): prov 5 rött.
 begin;
 do $$ begin
   execute replace(pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure),
@@ -84,24 +74,19 @@ do $$ begin
     raise exception 'mutationen hittade inte texten';
   end if;
 end $$;
-select pg_temp.rott('den exakta spärrmeningen byts inte', array[1]);
+select pg_temp.rott('den exakta spärrmeningen byts inte', array[5]);
 rollback;
--- A6. En mening som inte är exakt den ursprungliga tas bort (som med 5079405:s mönster): prov 1 rött.
+-- A6. En mening som inte är exakt den ursprungliga tas bort (som med 5079405:s mönster): prov 5 rött.
 begin;
 do $$ begin
   execute replace(pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure),
                   '  if p_id = ''moonshot'' and position(',
                   '  a := replace(a, ''Personuppgifter kräver kryptering. '', '''');' || chr(10) || '  if p_id = ''moonshot'' and position(');
 end $$;
-select pg_temp.rott('en redigerad mening tas bort', array[1]);
+select pg_temp.rott('en redigerad mening tas bort', array[5]);
 rollback;
 
--- A7. Kunddatakravet borttaget ur deepseeks anteckning: prov 1 rött.
-begin;
-update zeus_providers set anteckning = replace(anteckning, 'Aldrig kunddata eller nycklar', 'Aldrig nycklar') where id = 'deepseek';
-select pg_temp.rott('kunddatakravet borttaget', array[1]);
-rollback;
--- A8. Funktionen lägger inte till kunddatakravet efter en ägaredit: prov 1 rött.
+-- A8. Funktionen lägger inte till kunddatakravet efter en ägaredit: prov 5 rött.
 begin;
 do $$ begin
   execute replace(pg_get_functiondef('zeus_personuppgifter_anteckning_228(text,text)'::regprocedure),
@@ -110,21 +95,28 @@ do $$ begin
     raise exception 'mutationen hittade inte texten';
   end if;
 end $$;
-select pg_temp.rott('kunddatakravet läggs inte till', array[1]);
+select pg_temp.rott('kunddatakravet läggs inte till', array[5]);
 rollback;
 
--- B. En uteslutning av de två i zeus_modell_anropbar (den spärr Tobias inte vill ha): proven 3 och 4 röda.
+-- B. DeepSeek och MiMo tillbaka i arbetsytan projekt (225:s läge): proven 3 och 4 röda (kunddata).
 begin;
-do $$ begin
-  execute replace(pg_get_functiondef('zeus_modell_anropbar(text,text)'::regprocedure),
-                  'select coalesce(p_provider = any(zeus_vaxel_implementerade()), false)',
-                  'select coalesce(p_provider = any(zeus_vaxel_implementerade()), false) and p_provider not in (''deepseek'', ''xiaomi_mimo'')');
-  if pg_get_functiondef('zeus_modell_anropbar(text,text)'::regprocedure) not like '%not in (''deepseek'', ''xiaomi_mimo'')%' then
-    raise exception 'mutationen hittade inte texten i zeus_modell_anropbar';
-  end if;
-end $$;
-select pg_temp.rott('deepseek och xiaomi_mimo uteslutna i zeus_modell_anropbar', array[3, 4]);
+update zeus_workspaces set tillatna_leverantorer = tillatna_leverantorer || array['deepseek', 'xiaomi_mimo'] where slug = 'projekt';
+select pg_temp.rott('deepseek och xiaomi_mimo tillåtna i projekt', array[3, 4]);
 rollback;
+
+-- Positivt: en ägaredit av anteckningarna (spärrmeningen tillbaka, kraven borttagna) ger inte rött.
+do $$
+declare n int;
+begin
+  update zeus_providers set anteckning = anteckning || ' Inte för personuppgifter (0.8).' where id = 'gemini_aistudio';
+  update zeus_providers set anteckning = replace(anteckning, 'Aldrig kunddata eller nycklar', 'Ägarens text') where id = 'deepseek';
+  update zeus_providers set anteckning = replace(anteckning, '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.', '') where id = 'moonshot';
+  select count(*) into n from zeus_selftest_personuppgifter_228() where ok is not true;
+  if n <> 0 then raise exception '228: en redigerad anteckning gav % röda prov', n; end if;
+  raise exception 'zeus_selftest_rollback';
+exception when others then
+  if sqlerrm <> 'zeus_selftest_rollback' then raise; end if;
+end $$;
 
 -- C. 223:s las-stor-spärr borttagen: prov 2 rött.
 begin;

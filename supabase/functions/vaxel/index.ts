@@ -242,6 +242,16 @@ Deno.serve(async (req: Request) => {
     if (!order.length && !lasStor) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
     const aktiva = await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[];
+    // 228: kunddataspärren. Ett uppdrag med projekt (eller en byggorder) är projektkontext; går uppdraget inte att
+    // läsa räknas det som projekt (fail closed).
+    let projekt = Boolean(byggordrar && byggordrar.length);
+    if (r.task_id && !projekt) {
+      try {
+        const t = await db(`agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=projekt_id`) as { projekt_id: string | null }[];
+        projekt = t.length !== 1 || t[0].projekt_id !== null;
+      } catch { projekt = true; }
+    }
+    const kundkontext = { workspace: r.workspace, exekverare: r.exekverare, projekt };
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
     // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
     // Går statusen inte att läsa prövas leverantörerna som förut.
@@ -277,7 +287,7 @@ Deno.serve(async (req: Request) => {
       const route = order[i];
       const steg = Math.min(i + 1, 10);
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
-      const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);
+      const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price, kundkontext);
       if (reason) { await skip(route, steg, reason); continue; }
       // Policy v1 is opt-in until attestations and activation are installed
       // atomically. Neither a catalog flag nor a saved key is a live receipt.

@@ -47,3 +47,11 @@ export const OPENAI_FORMAT = ["mistral", "moonshot", "deepseek", "xiaomi_mimo"];
 // 228 (Tobias 2026-11-05: spärren för personuppgifter tas bort, för alla leverantörer): växeln har ingen
 // personuppgiftsspärr. 225:s PERSONUPPGIFTSSPARR, personuppgiftSkip och fältet utan_personuppgifter är borttagna, så
 // spärren kan inte komma tillbaka genom en flagga i databasen. Ett anrop med fältet nekas som okänt fält.
+
+// 228 (Tobias 2026-11-05: kunddata ingår inte i beslutet): de här leverantörerna får aldrig kunddata. Växeln hoppar
+// över dem (kunddataSkip i core.ts) i varje steg, även reserv och orderlås, när anropet kommer från Zeus-dialogen
+// (ägarens och kundernas fritext), från en annan arbetsyta än zeus (projekt och kundarbetsytor) eller hör till ett
+// uppdrag med projekt. Kvar: arbetsytan zeus, intern kod och interna jobb utan projekt.
+export const KUNDDATASPARR = ["deepseek", "xiaomi_mimo"];
+export const KUNDDATA_ARBETSYTA = "zeus";
+export const KUNDDATA_ANROPARE = ["zeus-dialog"];
