@@ -24,7 +24,7 @@ Rapporten görs före verkstalld; misslyckas den står frågan kvar som ja och n
 
 Ligger en självbyggd PR efter main (behind) eller har den konflikt (dirty) tar verkställaren själv in main i
 grenen (merge, aldrig rebase eller force). Först avvisas PR:en om den granskade headen ändrar sites-admin/build.mjs
-eller har en symlänk eller submodul under sites-admin/; inget byggs då. En konflikt som bara gäller genererade
+eller har en symlänk eller submodul under sites-admin/ eller contracts/ (som bygget läser); inget byggs då. En konflikt som bara gäller genererade
 filer löses med mains version; annan konflikt ger misslyckad. Sedan byggs de genererade filerna (GENERERADE) om
 med mains egen sites-admin/build.mjs (aldrig PR:ens). Pushen görs med appen Zeus byggare så att CI startar. Nekas
 den (appen saknar Workflows, så en merge som tar in ändrade workflows kan nekas) och GitHubs update-branch inte
@@ -34,12 +34,14 @@ Nästa körning provar den nya headen. En head som inte är R godtas bara om sam
 görs om vid varje körning utan sparat läge:
 
 - headen ligger i samma repo (ingen fork) och R finns i headens historik,
-- ingen symlänk eller submodul under sites-admin/ i R eller headen, och R ändrar inte sites-admin/build.mjs,
+- ingen symlänk eller submodul under sites-admin/ eller contracts/ i R eller headen, och R ändrar inte
+  sites-admin/build.mjs,
 - headens träd är, utom de genererade filerna, exakt det träd som git merge-tree ger för R och den main-commit
   som headen har tagit in (M = merge-base(head, main): den senaste main-commiten i headens historik, och
   nuvarande main när headen är exakt merge(R, main)). En konflikt mellan R och M utanför de genererade
   filerna avvisar headen. Så kan en granskad ändring inte flyttas till ett annat ställe i en fil,
-- de genererade filerna är byggda från källan (M:s sites-admin/build.mjs --check).
+- de genererade filerna är byggda från källan (M:s sites-admin/build.mjs --check, som ska ge beskedet
+  "<sida> är aktuell" för varje sida; ett tyst exit 0 godtas inte).
 
 build.mjs körs med bara PATH, HOME och LC_ALL i miljön. Det är ingen sandlåda: node kan läsa föräldraprocessens
 miljö (till exempel via /proc), därför körs bara mains egen byggfil.
@@ -76,6 +78,8 @@ BYGGSKRIPT = "sites-admin/build.mjs"
 # Filer som bygget kör. build.mjs importerar i dag bara node:-moduler och har inga egna hjälpfiler.
 BYGGFILER = frozenset({BYGGSKRIPT})
 LANK_LAGEN = ("120000", "160000")   # symlänk och submodul
+# Kataloger som bygget läser: sites-admin/ och ../contracts/*.json. Ingen symlänk eller submodul får finnas där.
+BYGGKATALOGER = ("sites-admin", "contracts")
 SJALV_GREN = re.compile(r"zeus/s-[0-9a-f]{8}-[1-9][0-9]{0,19}")   # cloud/sjalvbygge.branch
 SHA = re.compile(r"[0-9a-f]{40}")
 VERKSTALLARE = ("Zeus verkställare", "zeus-verkstallare@users.noreply.github.com")
@@ -225,9 +229,9 @@ class Gren:
         return baser[0]
 
     def _granskad_ok(self, granskad, head, main):
-        """Prov före allt bygge: ingen symlänk eller submodul under sites-admin/, och R ändrar inte bygget."""
+        """Prov före allt bygge: ingen symlänk eller submodul under BYGGKATALOGER, och R ändrar inte bygget."""
         for sha in (granskad, head):
-            ut = self.git("ls-tree", "-r", "-z", "--full-tree", sha, "--", "sites-admin").stdout
+            ut = self.git("ls-tree", "-r", "-z", "--full-tree", sha, "--", *BYGGKATALOGER).stdout
             for post in ut.split("\0"):
                 lage, _, rest = post.partition(" ")
                 if lage in LANK_LAGEN:
@@ -263,7 +267,11 @@ class Gren:
         """Kör mains build.mjs (aldrig worktreens) mot worktreens sites-admin/.
 
         build.mjs hittar sina sökvägar via import.meta.url (sin egen plats), inte via cwd eller argument.
-        Därför läggs mains fil i en egen tillfällig fil i worktreens sites-admin/; den committas aldrig."""
+        Därför läggs mains fil i en egen tillfällig fil i worktreens sites-admin/; den committas aldrig.
+        node får filens verkliga sökväg (realpath): build.mjs kör bara när process.argv[1] är exakt dess egen
+        sökväg, och går den via en symlänk (till exempel /tmp på macOS) hoppas allt över med exit 0. Därför krävs
+        också build.mjs besked för varje sida ("<sida> är aktuell" vid --check, "<sida> byggd (..." annars);
+        saknas det blir det Avvikelse. Ger True om build.mjs lyckades, False om det avslutades med fel."""
         kod = self.git("cat-file", "blob", "%s:%s" % (main, BYGGSKRIPT), ok=(0, 128))
         if kod.returncode != 0:
             raise Avvikelse("%s saknas i main" % BYGGSKRIPT)
@@ -274,13 +282,26 @@ class Gren:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(kod.stdout)
-            r = subprocess.run([self.node, skript, *flaggor], cwd=d, capture_output=True, text=True, timeout=120,
+            r = subprocess.run([self.node, os.path.realpath(skript), *flaggor], cwd=d, capture_output=True,
+                               text=True, timeout=120,
                                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": d, "LC_ALL": "C"})
         except subprocess.TimeoutExpired:
             raise Avvikelse("%s tog för lång tid" % BYGGSKRIPT) from None
         finally:
             os.unlink(skript)
-        return r.returncode == 0
+        if r.returncode != 0:
+            return False
+        rader = r.stdout.splitlines()
+        check = "--check" in flaggor
+        saknas = []
+        for sida in sorted(GENERERADE):
+            namn = sida[len(os.path.dirname(BYGGSKRIPT)) + 1:]
+            if not any(rad == namn + " är aktuell" if check else rad.startswith(namn + " byggd (") for rad in rader):
+                saknas.append(sida)
+        if saknas:
+            raise Avvikelse("%s%s gav inget besked för %s; inget kontrollerades"
+                            % (BYGGSKRIPT, " --check" if check else "", ", ".join(saknas)))
+        return True
 
     def verifiera(self, granskad, head, main):
         """Godtar head bara om den är den granskade PR:en med main intagen och genererade filer ombyggda."""

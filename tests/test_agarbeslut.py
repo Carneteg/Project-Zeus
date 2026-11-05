@@ -245,23 +245,39 @@ class Sjalvbygget(unittest.TestCase):
         self.assertEqual(anrop, [("https://x/rest/v1/rpc/zeus_sjalv_mergad", "POST", {"p_order": ORDER, "p_sha": HEAD})])
 
 # En liten byggfil med samma gränssnitt som sites-admin/build.mjs: src/*.txt sätts ihop till index.html.
+# Som den riktiga kör den bara när process.argv[1] är dess egen sökväg, och skriver ett besked per sida.
 BYGG_MJS = """import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 const T = [["sites-admin/src", "sites-admin/index.html"], ["sites-admin/v3/src", "sites-admin/v3/index.html"]];
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
 const check = process.argv.includes("--check");
 let fel = false;
 for (const [s, o] of T) {
   const h = readdirSync(s).sort().map((f) => readFileSync(s + "/" + f, "utf8")).join("");
-  if (check) { if (readFileSync(o, "utf8") !== h) fel = true; } else writeFileSync(o, h);
+  const n = o.slice("sites-admin/".length);
+  if (check) { if (readFileSync(o, "utf8") !== h) fel = true; else console.log(n + " är aktuell"); }
+  else { writeFileSync(o, h); console.log(n + " byggd (" + h.length + " tecken)"); }
 }
 if (fel) process.exit(1);
+}
 """
 GREN = "zeus/s-11111111-42"
 
 
+def _git_env():
+    # Ingen lokal git-konfiguration och en egen identitet: CI-runnern har ingen (#540).
+    return dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t",
+                GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+
+def _git_kor(cwd, *args):
+    """Som _git men utan check=True, för kommandon som får misslyckas (till exempel en merge med konflikt)."""
+    return subprocess.run(["git", *args], cwd=cwd, env=_git_env(), capture_output=True, text=True)
+
+
 def _git(cwd, *args):
-    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t",
-               GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
-    return subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=cwd, env=_git_env(), check=True, capture_output=True,
+                          text=True).stdout.strip()
 
 
 @unittest.skipUnless(shutil.which("node") and shutil.which("git"), "node och git krävs")
@@ -269,7 +285,8 @@ class SjalvbyggetEfterMain(unittest.TestCase):
     """211: verkställaren tar själv in main i en självbyggd PR, bara med de granskade ändringarna."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="zeus-test-verk-")
+        # realpath: testets egen byggfil kör, som den riktiga, bara när sökvägen inte går via en symlänk.
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="zeus-test-verk-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.origin = os.path.join(self.tmp, "origin.git")
         self.dev = os.path.join(self.tmp, "dev")
@@ -569,8 +586,8 @@ class SjalvbyggetEfterMain(unittest.TestCase):
 
     def test_provet_kors_fore_push(self):
         # Mains byggfil skriver en sida som dess --check inte godtar: provet efter mergen stoppar pushen.
-        self.main_andras({"sites-admin/build.mjs": BYGG_MJS.replace("else writeFileSync(o, h)",
-                                                                    'else writeFileSync(o, h + "x")')})
+        self.main_andras({"sites-admin/build.mjs": BYGG_MJS.replace("writeFileSync(o, h)",
+                                                                    'writeFileSync(o, h + "x")')})
         _, z, _ = self.kor(self.granskad, "behind")
         self.assertEqual(z.skrivet[0][1], "misslyckad")
         self.assertIn("inte byggda från källan", z.skrivet[0][2])
@@ -658,7 +675,7 @@ class SjalvbyggetEfterMain(unittest.TestCase):
         # Claude löser en konflikt i app.js för hand; den lösningen är inte granskad.
         self.main_andras({"app.js": self.las("app.js").replace("rad 25\n", "rad 25 på main\n")})
         _git(self.dev, "checkout", "-q", "-B", GREN, self.granskad)
-        subprocess.run(["git", "merge", "-q", "main"], cwd=self.dev, capture_output=True)
+        self.assertEqual(_git_kor(self.dev, "merge", "-q", "main").returncode, 1)   # konflikt, inte avbruten
         self.skriv("app.js", self.las("app.js").split("<<<<<<<")[0] + "rad 25 löst\n" +
                    self.las("app.js").split(">>>>>>> main\n")[1])
         self.bygg()
@@ -679,6 +696,167 @@ class SjalvbyggetEfterMain(unittest.TestCase):
         self.assertEqual(z.skrivet[0][1], "misslyckad")
         self.assertIn("72 timmar", z.skrivet[0][2])
         self.assertEqual(self.origin_head(), self.granskad)
+
+
+    # Den oberoende granskningen av PR #540 (P3-1 till P3-3).
+
+    def test_bygget_via_symlankad_katalog_kontrollerar_och_kraver_besked(self):
+        # P3-1: worktreen nås via en symlänk (som /tmp på macOS). node får den verkliga sökvägen.
+        h, main = self.gren.hamta(351, GREN)
+        d = self.gren._worktree(h)
+        lank = os.path.join(self.tmp, "via-lank")
+        os.symlink(d, lank)
+        try:
+            self.assertTrue(self.gren._bygg(lank, main, "--check"))
+            self.assertTrue(self.gren._bygg(lank, main))
+            Path(lank, "sites-admin", "index.html").write_text("fel\n", encoding="utf-8")
+            self.assertFalse(self.gren._bygg(lank, main, "--check"))
+        finally:
+            self.gren._bort(d)
+        # En byggfil som avslutar med 0 utan besked godtas inte, varken vid --check eller vid bygge.
+        self.main_andras({"sites-admin/build.mjs": BYGG_MJS.replace("console.log(", "(")}, bygg=False)
+        h, tyst = self.gren.hamta(351, GREN)
+        d = self.gren._worktree(h)
+        try:
+            for flaggor in (("--check",), ()):
+                with self.assertRaises(v.Avvikelse, msg=flaggor) as e:
+                    self.gren._bygg(d, tyst, *flaggor)
+                self.assertIn("gav inget besked för sites-admin/index.html, sites-admin/v3/index.html", str(e.exception))
+        finally:
+            self.gren._bort(d)
+
+    def test_bygg_godtar_inte_sites_admin_som_symlank(self):
+        # Extra skydd bakom ls-tree: en worktree där sites-admin/ är en symlänk byggs inte.
+        h, main = self.gren.hamta(351, GREN)
+        d = self.gren._worktree(h)
+        try:
+            shutil.move(os.path.join(d, "sites-admin"), os.path.join(d, "riktig"))
+            os.symlink("riktig", os.path.join(d, "sites-admin"))
+            with self.assertRaises(v.Avvikelse) as e:
+                self.gren._bygg(d, main, "--check")
+            self.assertIn("sites-admin saknas", str(e.exception))
+        finally:
+            self.gren._bort(d)
+
+    def test_symlank_eller_submodul_under_contracts_avvisas_fore_bygget(self):
+        # P3-3: build.mjs läser ../contracts/*.json, så spärren gäller även contracts/.
+        _git(self.dev, "checkout", "-q", GREN)
+        os.makedirs(os.path.join(self.dev, "contracts"))
+        os.symlink("/etc/hostname", os.path.join(self.dev, "contracts", "x.json"))
+        self.granskad = self.commit("symlänk i contracts")
+        _git(self.dev, "push", "-q", "origin", GREN)
+        self.main_andras({"annat.txt": "annat ändrat\n"})
+        byggen = self.rakna_byggen()
+        _, z, _ = self.kor(self.granskad, "behind")
+        self.assertEqual(z.skrivet[0][1], "misslyckad")
+        self.assertIn("contracts/x.json i", z.skrivet[0][2])
+        self.assertIn("symlänk eller submodul", z.skrivet[0][2])
+        self.assertEqual(byggen, [])
+        self.assertEqual(self.origin_head(), self.granskad)
+
+    def symlankad_sida(self):
+        """sites-admin/index.html som symlänk till en fil utanför repot med rätt innehåll."""
+        sida = os.path.join(self.dev, "sites-admin", "index.html")
+        utanfor = os.path.join(self.tmp, "sida-utanfor.html")
+        Path(utanfor).write_text(Path(sida).read_text(encoding="utf-8"), encoding="utf-8")
+        os.remove(sida)
+        os.symlink(utanfor, sida)
+
+    def test_symlank_pa_genererad_sida_i_headen_avvisas(self):
+        # P3-2, mutationen for sha in (granskad,): bara headen har symlänken, och den ligger på en
+        # genererad sökväg som trädjämförelsen hoppar över och som --check läser igenom.
+        self.main_andras({"annat.txt": "annat ändrat\n"})
+        self.claude_tar_in_main()
+        self.symlankad_sida()
+        ny = self.commit("sidan som symlänk")
+        _git(self.dev, "push", "-q", "origin", GREN)
+        gh, z, _ = self.kor(ny, "clean")
+        self.assertFalse([a for a in gh.anrop if a[0] == "PUT"])
+        self.assertEqual(z.skrivet[0][1], "misslyckad")
+        self.assertIn("sites-admin/index.html i %s är en symlänk" % ny[:7], z.skrivet[0][2])
+
+    def test_symlank_bara_i_granskad_avvisas(self):
+        # P3-2, mutationen for sha in (head,): R har symlänken, headen har en vanlig ombyggd sida.
+        _git(self.dev, "checkout", "-q", GREN)
+        self.symlankad_sida()
+        self.granskad = self.commit("R med sidan som symlänk")
+        _git(self.dev, "push", "-q", "origin", GREN)
+        self.main_andras({"annat.txt": "annat ändrat\n"})
+        self.claude_tar_in_main()
+        os.remove(os.path.join(self.dev, "sites-admin", "index.html"))
+        self.bygg()
+        ny = self.commit("sidan ombyggd")
+        _git(self.dev, "push", "-q", "origin", GREN)
+        self.assertEqual(_git(self.dev, "ls-tree", ny, "sites-admin/index.html").split()[0], "100644")
+        gh, z, _ = self.kor(ny, "clean")
+        self.assertFalse([a for a in gh.anrop if a[0] == "PUT"])
+        self.assertEqual(z.skrivet[0][1], "misslyckad")
+        self.assertIn("sites-admin/index.html i %s är en symlänk" % self.granskad[:7], z.skrivet[0][2])
+
+    def test_submodul_i_granskad_avvisas(self):
+        # P3-2, LANK_LAGEN utan 160000: R har en submodul som headen behåller oförändrad.
+        _git(self.dev, "checkout", "-q", GREN)
+        _git(self.dev, "update-index", "--add", "--cacheinfo", "160000," + self.granskad + ",sites-admin/sub")
+        _git(self.dev, "commit", "-q", "-m", "R med submodul")
+        self.granskad = _git(self.dev, "rev-parse", "HEAD")
+        _git(self.dev, "push", "-q", "origin", GREN)
+        _git(self.dev, "checkout", "-q", "main")
+        self.main_andras({"annat.txt": "annat ändrat\n"})
+        byggen = self.rakna_byggen()
+        _, z, _ = self.kor(self.granskad, "behind")
+        self.assertEqual(z.skrivet[0][1], "misslyckad")
+        self.assertIn("sites-admin/sub i %s är en symlänk eller submodul" % self.granskad[:7], z.skrivet[0][2])
+        self.assertEqual(byggen, [])
+        self.assertEqual(self.origin_head(), self.granskad)
+
+    def test_criss_cross_merge_avvisas(self):
+        # P3-2, len(baser) < 1: två merge-baser mellan R och main ger ingen entydig bas.
+        x = self.main_andras({"annat.txt": "annat ändrat\n"})
+        _git(self.dev, "checkout", "-q", "main")
+        _git(self.dev, "merge", "-q", "--no-edit", "--no-ff", self.granskad)
+        _git(self.dev, "push", "-q", "origin", "main")
+        _git(self.dev, "checkout", "-q", GREN)
+        _git(self.dev, "merge", "-q", "--no-edit", "--no-ff", x)
+        self.granskad = _git(self.dev, "rev-parse", "HEAD")
+        _git(self.dev, "push", "-q", "origin", GREN)
+        _git(self.dev, "checkout", "-q", "main")
+        self.assertEqual(len(_git(self.dev, "merge-base", "--all", "main", GREN).split()), 2)
+        byggen = self.rakna_byggen()
+        _, z, _ = self.kor(self.granskad, "behind")
+        self.assertEqual(z.skrivet[0][1], "misslyckad")
+        self.assertIn("ingen entydig merge-bas", z.skrivet[0][2])
+        self.assertEqual(byggen, [])
+        self.assertEqual(self.origin_head(), self.granskad)
+
+    def test_merge_tree_med_konflikt_utan_fillista_avvisas(self):
+        # P3-2, if utanfor: git merge-tree avslutar med 1 (konflikt) men listar ingen fil.
+        h, main = self.gren.hamta(351, GREN)
+        orig = self.gren.git
+
+        def git(*args, **kw):
+            if args[0] == "merge-tree":
+                return subprocess.CompletedProcess(args, 1, "b" * 40 + "\0", "")
+            return orig(*args, **kw)
+        self.gren.git = git
+        with self.assertRaises(v.Avvikelse) as e:
+            self.gren._forvantat(self.granskad, main)
+        self.assertIn("krockar (okänd fil)", str(e.exception))
+
+    def test_head_med_aldre_main_intagen_godtas_nar_main_gatt_vidare(self):
+        # P3-2, main_i_head = main: headen tog in main, sedan gick main vidare. Provet görs mot den main
+        # som headen faktiskt har tagit in (merge-base), inte mot nuvarande main.
+        self.main_andras({"annat.txt": "annat ändrat\n"})
+        ny = self.claude_tar_in_main()
+        _git(self.dev, "push", "-q", "origin", GREN)
+        _git(self.dev, "checkout", "-q", "main")
+        self.main_andras({"annat.txt": "annat ändrat igen\n", "app.js": "ny första rad\n" + self.las("app.js")})
+        h, main = self.gren.hamta(351, GREN)
+        self.assertNotEqual(self.gren._bas(h, main), main)
+        self.gren.verifiera(self.granskad, ny, main)        # kastar inget
+        gh, z, ut = self.kor(ny, "behind")
+        self.assertEqual(z.skrivet, [])
+        self.assertIn("main togs in", ut)
+        self.assertNotEqual(self.origin_head(), ny)
 
 
 class SjalvbyggetTillfalligtFel(unittest.TestCase):
