@@ -71,12 +71,12 @@ WORKFLOWS = {
     },
     ".github/workflows/zeus-edge-deploy.yml": {
         # Fas 2 steg 7 (Tobias 2026-11-05): deploy av edge functions efter merge. Miljön zeus-drift (bara main,
-        # bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Nyckeln bara i sista steget i planera och driftsatt;
+        # bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Nyckeln bara i sista steget i planera (1) och driftsatt (2);
         # testjobbet (deno test) har ingen. Spärrarna i övrigt: tests/test_edge_deploy.py.
-        "blob": "e292b98abb25b0df29ca368c5926276f3be358d8",
+        "blob": "1b4a70edca6e58a87a71de09aaab4b06caf8075c",
         "environment": "zeus-drift",
         "jobs": {"planera": {"SUPABASE_ACCESS_TOKEN"}, "driftsatt": {"SUPABASE_ACCESS_TOKEN"}},
-        "placements": [("planera", 2, "SUPABASE_ACCESS_TOKEN"), ("driftsatt", 3, "SUPABASE_ACCESS_TOKEN")],
+        "placements": [("planera", 1, "SUPABASE_ACCESS_TOKEN"), ("driftsatt", 2, "SUPABASE_ACCESS_TOKEN")],
     },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")

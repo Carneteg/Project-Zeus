@@ -53,7 +53,7 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 | Städning som tar bort innehåll | kräver ägarens ja per post; listan står i `README.md` |
 | PR #434 (projektmottagning) | Godkänd av koordinatorn 2026-11-04 (docs-only); väntar på ägarmerge |
 | Koordinering 2026-11-04 (denna PR) | Ägarbeslut om rollbyte + arbetspaket WP-1..WP-6 + aktiveringspaket i `docs/plan/KOORDINERING-2026-11-04.md`. Ägaren: merga, slå på `sjalvbygge.pa`, aktivera Zeus-cellen (B1), kontrollera växelns nycklar per leverantör |
-| `zeus-edge-deploy.yml` (fas 2 steg 7) | Draft-PR; C-listan (`.github/workflows/`), så en människa mergar. Efter merge provar första schemakörningen `publicera`, `stripe` och `utskick`, eftersom `nyckelkontroll/kontroll.ts` ändrades i 225 (`stripe` saknar Deno-tester och deployas därför inte); `vaxel` och `nyckelkontroll` väntar på 225 |
+| `zeus-edge-deploy.yml` (fas 2 steg 7) | Draft-PR; C-listan (`.github/workflows/`), så en människa mergar. Efter merge deployar första schemakörningen inget som når andra människor: `publicera` och `utskick` får var sin BK-B-fråga för `de25dd2` (Tobias 2026-11-05), `stripe` saknar Deno-tester och får ingen fråga; `vaxel` och `nyckelkontroll` väntar på 225, och `nyckelkontroll` (BK-C) deployas sedan bara av en människa. Granskningens NACK på `82e358b` (P1-1–P3) är åtgärdad i nästa head |
 | WP-1 (BO-ZEUS-03→04, molnexekvering) | Startar när aktiveringspaketet är gjort; orderspec och fas A-belägg i koordineringsdokumentet |
 
 ## Beslut 2026-11-04

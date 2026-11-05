@@ -1,5 +1,6 @@
 {
-  "kommentar": "Webhookhändelserna (089). Signaturen prövas i databasen. OPTIONS ger 405.",
+  "kommentar": "Når andra människor: deployas bara efter Tobias ja per commit (BK-B). Webhookhändelserna (089). Signaturen prövas i databasen. OPTIONS ger 405.",
+  "manniska": true,
   "migrationer": ["089"],
   "verify_jwt": false,
   "rokprov": {"metod": "OPTIONS", "status": 405}

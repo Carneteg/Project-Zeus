@@ -1,5 +1,6 @@
 {
-  "kommentar": "Besöksräkningen (091). OPTIONS ger 200 (CORS).",
+  "kommentar": "Når andra människor (besöksdata): deployas bara efter Tobias ja per commit (BK-B). Besöksräkningen (091). OPTIONS ger 200 (CORS).",
+  "manniska": true,
   "migrationer": ["091"],
   "verify_jwt": false,
   "rokprov": {"metod": "OPTIONS", "status": 200}

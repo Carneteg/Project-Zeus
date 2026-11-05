@@ -1,5 +1,5 @@
 {
-  "kommentar": "Nyckelkontrollens RPC:er (041) och modellistan för deepseek och xiaomi_mimo (225). OPTIONS ger 200 (CORS).",
+  "kommentar": "BK-C (nycklar i Vault): deployas aldrig av zeus-edge-deploy.yml, bara av en människa. Nyckelkontrollens RPC:er (041) och modellistan för deepseek och xiaomi_mimo (225). OPTIONS ger 200 (CORS).",
   "migrationer": ["041", "225"],
   "verify_jwt": true,
   "rokprov": {"metod": "OPTIONS", "status": 200}

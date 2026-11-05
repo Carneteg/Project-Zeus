@@ -59,9 +59,14 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 - hantering av hemligheter och nycklar;
 - migrationer och inställningar som ändrar budgetspärrar, totaltaket, skyddsreglerna F36, nödstoppet, ägarspärrarna
   (057, 059), RLS och auth, eller skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
-- grindkoden: `scripts/merge_vakt.py`, `scripts/agarbeslut_verkstall.py`, `cloud/sjalvbygge.py`, `cloud/sjalvvakt.py`,
+- grindkoden: `scripts/merge_vakt.py`, `scripts/agarbeslut_verkstall.py`, `scripts/edge_deploy.py` och varje annan fil
+  i `scripts/` som körs med `SUPABASE_ACCESS_TOKEN`, `cloud/sjalvbygge.py`, `cloud/sjalvvakt.py`,
   `cloud/github_app.py`, `cloud_runtime.py` och eskaleringskoden i `worker_v1_2.py` (`eskalera` och anropet till
   `zeus_eskalera`);
+- det som styr deployen av edge functions (Tobias 2026-11-05): `supabase/functions/*/kraver.json` (migrationskrav,
+  `rokprov`, `verify_jwt` och märkningen `"manniska"`), `supabase/functions/deno.lock`, `supabase/config.toml`,
+  `supabase/.env*`, `deno.json`, `deno.jsonc` och import maps under `supabase/` och i roten, och listorna `MANNISKA`
+  (når andra människor, BK-B per commit) och `NYCKLAR` (nycklar, BK-C) i `scripts/edge_deploy.py`;
 - larmen i 217, `zeus_ddl_vakt` (händelsetriggern) och `zeus_merge_vakt` (pg_cron-jobbet `zeus-merge-vakt`,
   `.github/workflows/zeus-merge-vakt.yml`), och varje migration eller inställning som kan stänga av, ta bort eller
   försvaga dem;
@@ -160,7 +165,7 @@ senare fas utan ett migrationsnummer än.
 | Merge av Zeus egen kod (`merge_pr`, `automerge: False`) | 183, 211 | BK-A med villkoren ovan | fas 2, verkställaren (inte numrerad) |
 | Larmet `merge_vakt` vid merge utan `merge_pr`-fråga | 217 | BK-A (larmet kvitteras med "Zeus beslutade") | fas 2: larmet ändras så att en BK-A-merge inte larmar (inte numrerad) |
 | Drift av icke-destruktiv migration (`drift_migration`) | 183 | BK-A | fas 2, `zeus-drift.yml` (inte numrerad) |
-| Deploy av edge functions | – | BK-A | fas 2, `zeus-edge-deploy.yml` (inte numrerad) |
+| Deploy av edge functions | – | BK-A, utom funktioner som når andra människor (`utskick`, `utskick-svar`, `avregistrera`, `publicera`, `stripe`, `stripe-webhook`, `besok` och allt som importerar `_shared/instantly.ts`, `_shared/stripe.ts` eller `_shared/vercel.ts`): Tobias ja per commit; `nyckelkontroll` (nycklar): BK-C, aldrig av workflowet | fas 2, `zeus-edge-deploy.yml` (inte numrerad) |
 | Bara ägaren startar eller återaktiverar ett projekt (`zeus_projekt_start_guard`) | 059 | BK-A för interna projekt | migration i fas 1 (inte numrerad); inte i fas 0 |
 | Styrelsens uppdrag får bara vara research eller värdering (`zeus_styrelse_uppdrag_guard`) | 059 | BK-A för interna projekt | migration i fas 1 (inte numrerad); inte i fas 0 |
 | Stoppkriterier blir förslag, aldrig automatiskt stopp | 045 | BK-A för interna projekt | fas 3 (inte numrerad) |

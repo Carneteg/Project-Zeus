@@ -1,51 +1,83 @@
-"""Deploy av edge functions efter merge (fas 2 steg 7, AUTONOMI.md: "Deploy av edge functions" är BK-A).
+"""Deploy av edge functions efter merge (fas 2 steg 7, AUTONOMI.md: "Deploy av edge functions").
+
+Filen är grindkod i C-listan (AUTONOMI.md): den körs med SUPABASE_ACCESS_TOKEN och avgör vad som når drift.
+Den körs alltid som `python3 -I scripts/edge_deploy.py ...` med systemets python och bara standardbiblioteket,
+så att en fil i scripts/ (till exempel json.py) inte kan ta över en import.
 
 Körs av .github/workflows/zeus-edge-deploy.yml i tre jobb:
 
   planera    (miljön zeus-drift)  vilka funktioner som ska deployas, vid vilken commit
-  testa      (utan hemligheter)   deno check och deno test för varje funktion vid den commiten
-  driftsatt  (miljön zeus-drift)  deploy, versionskontroll, rökprov, återställning, kvitto och larm
+  testa      (utan hemligheter)   deno check och deno test vid commiten, med låsfilen supabase/functions/deno.lock
+  driftsatt  (miljön zeus-drift)  räknar om planen, läser bara grönt/rött från testa, deployar, kontrollerar,
+                                   återställer, larmar och skriver kvitto
 
 Vilka funktioner:
 - push till main: filerna som ändrats mellan github.event.before och github.sha. En funktion räknas som ändrad
   när index.ts eller en fil som den importerar, direkt eller genom andra filer, har ändrats (till exempel
   _shared/vertex.ts eller nyckelkontroll/kontroll.ts). Det är de filer som deployas; tester och kraver.json
-  ingår inte. Saknas before används läget nedan.
-- schema var 30:e minut (det finns inget zeus-drift-workflow att lyssna på med workflow_run än): varje funktion
-  vars senaste ändring på main (committid för dess filer) är nyare än funktionens updated_at i drift. Så tas
-  en funktion som väntade på en migration, och en push vars körning ersattes i kön, med automatiskt.
-- workflow_dispatch (återställning): funktion och commit är valfria. Med commit deployas den commitens version
-  (den måste finnas i mains historik); med funktion bara den. Utan något av dem som schemat.
+  ingår inte. En funktion vars importer inte kan följas räknas som ändrad och stoppas med orsaken; de andra
+  planeras som vanligt. Saknas before används läget nedan.
+- schema var 30:e minut och workflow_run från zeus-drift.yml: varje funktion vars senaste ändring på main är
+  nyare än funktionens updated_at i drift.
+- workflow_dispatch: funktion och commit är valfria. Commiten måste finnas i mains historik.
+
+Commiten för en funktion är den senaste commiten på main som ändrade det som deployas, så en orelaterad commit
+på main ändrar inte vad frågor och kvitton är bundna till.
+
+Importerna som deployas får bara vara relativa sökvägar inom supabase/functions. En fjärrimport (jsr:, npm:,
+https:, node:) eller ett import() utan fast sökväg (till exempel en template literal) är ett okänt beroende:
+funktionen deployas inte automatiskt, och en människa får ta den. Testernas fjärrberoenden är låsta med
+supabase/functions/deno.lock (--frozen) och körs i jobbet utan hemligheter.
 
 En funktion deployas bara om
 - den har supabase/functions/<namn>/kraver.json med migrationer, verify_jwt och rökprov (annars aldrig);
 - den redan finns i drift. En första deploy är ett eget beslut och görs inte här;
-- verify_jwt i kraver.json är samma som i drift och funktionen i drift saknar import map (repot har ingen).
-  Deployen behåller alltså verify_jwt exakt (--no-verify-jwt bara när värdet är false);
-- varje migration i kraver.json finns i supabase_migrations.schema_migrations (Management API). Saknas en
-  väntar funktionen och provas igen vid nästa schemakörning;
-- nödstoppet (inställningen nodstopp) är av. Det läses vid start och igen före varje deploy; kan det inte
-  läsas stoppar allt;
-- deno check och deno test är gröna vid commiten (testjobbet saknar hemligheter);
+- verify_jwt i kraver.json är samma som i drift och funktionen i drift saknar import map;
+- repot vid commiten saknar supabase/config.toml, supabase/.env*, deno.json, deno.jsonc, package.json och
+  import maps under supabase/ och i roten. Finns någon av dem stoppas den commiten (på main: hela körningen);
+- varje migration i kraver.json finns i supabase_migrations.schema_migrations (Management API);
+- nödstoppet (inställningen nodstopp) är bevisligen av, läst vid start och igen före varje deploy;
+- deno check och deno test är gröna vid commiten;
 - ingen tidigare körning för samma funktion och commit har gett röda tester, återställning eller larm, och
   högst två försök har misslyckats (utom vid workflow_dispatch).
 
-Efter deployen hämtas funktionen igen: versionen ska ha ökat, updated_at vara från deployen, verify_jwt vara
-oförändrad och import map saknas. Sedan ett rökprov: ett OPTIONS-anrop som ska ge statusen i kraver.json.
-Inga funktioner gör betalda anrop eller modellanrop på OPTIONS (de svarar 200 eller 405 direkt). Faller
-rökprovet eller kontrollen deployas den version som låg i drift före (commiten i senaste kvittot
-"driftsatt", annars den senaste commiten på main före funktionens updated_at), och ett larm läggs i
-beslutskön som en fråga av typen ovrigt med zeus_agarbeslut_skapa, samma funktion i databasen som
-beslutskön i övrigt använder (183).
+Beslutsklasser (Tobias 2026-11-05):
+- BK-C, NYCKLAR: nyckelkontroll läser nycklarna i Vault. Den deployas aldrig av workflowet, inte heller efter
+  ett ja. En väntande ändring ger en fråga "BK-C: deploy av <funktion> kräver en människa".
+- BK-B, MANNISKA och "manniska": true i kraver.json, och varje funktion som importerar _shared/instantly.ts,
+  _shared/stripe.ts eller _shared/vercel.ts: når andra människor. En väntande ändring med gröna tester ger
+  frågan "BK-B: deploy av <funktion> väntar på ditt ja", bunden till funktion och commit (raden
+  "Bindning: edge-deploy:<funktion>@<commit>"). Bara ett ja för exakt den funktionen och commiten deployas,
+  och frågan verkställs (verkstalld eller misslyckad) med zeus_agarbeslut_verkstall. Ett nej stoppar commiten.
+  En väntande fråga för en äldre commit blir inaktuell när en nyare läggs.
+- BK-A: övriga.
+Listorna i koden är ett golv: kraver.json kan lägga till men inte ta bort.
 
-Kvittot för varje försök skrivs som en rad i händelseloggen agent_events (event_type edge_deploy) och i
-körningens sammanfattning. Databasen nås bara via Management API med SUPABASE_ACCESS_TOKEN, som aldrig skrivs
-ut och bara ges till Supabase CLI i deploysteget. deno får aldrig nyckeln.
+Deployen görs från en ren tillfällig katalog med bara funktionens importslutning, tagen ur git vid commiten, och
+en genererad supabase/config.toml (project_id och verify_jwt). CLI får bara PATH, en tom HOME, LC_ALL och
+nyckeln i miljön, så inga filer i repot kan peka den mot en annan API-värd. verify_jwt tas från driften före
+deployen.
+
+Efter deployen (allt därefter fångas; ett oväntat fel ger alltid larm):
+- funktionen hämtas igen: versionen ska ha ökat, updated_at vara från deployen, verify_jwt oförändrad och
+  import map saknas. En timeout eller exit skilt från 0 i CLI räknas som "kanske deployad": kontrollen körs
+  ändå, och det blir larm;
+- rökprov: ett OPTIONS-anrop utan nyckel som ska ge statusen i kraver.json (inga betalda anrop, inga
+  modellanrop);
+- faller något av det deployas den senaste versionen med ett kvitto "driftsatt" efter gröna tester, för exakt
+  den commiten, om commiten finns i mains historik. Annars deployas inget och det blir larm. Larmet läggs före
+  kvittot, som en fråga av typen ovrigt med zeus_agarbeslut_skapa (183);
+- det tredje misslyckade försöket för samma commit ger ett larm.
+
+Kvittot för varje försök är en rad i agent_events (event_type edge_deploy) och körningens sammanfattning.
+Databasen nås bara via Management API med SUPABASE_ACCESS_TOKEN, som maskeras och bara ges till CLI-processen.
+deno får aldrig nyckeln.
 """
-import datetime
 import json
 import os
+import posixpath
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -61,6 +93,7 @@ API = "https://api.supabase.com/v1/projects/" + PROJEKT_REF
 FUNKTIONS_URL = "https://%s.supabase.co/functions/v1/" % PROJEKT_REF
 FUNKTIONER = "supabase/functions"
 KRAVFIL = "kraver.json"
+LASFIL = FUNKTIONER + "/deno.lock"
 CLI_VERSION = "2.121.0"
 REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 ORIGIN = "https://project-zeus-sites-admin.vercel.app"
@@ -70,15 +103,30 @@ SHA = re.compile(r"[0-9a-f]{40}")
 KORT_SHA = re.compile(r"[0-9a-f]{7,40}")
 MIGRATION = re.compile(r"[0-9]{3}")
 NOLL_SHA = "0" * 40
-# Statiska och dynamiska importer: import ... from "x", export ... from "x", import "x", import("x").
+# Statiska och dynamiska importer med fast sökväg: import ... from "x", export ... from "x", import "x",
+# import("x").
 IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1""")
+DYNAMISK = re.compile(r"\bimport\s*\(")
+DYNAMISK_FAST = re.compile(r"""\bimport\s*\(\s*(["'])[^"'\n]+\1\s*[,)]""")
+
+# BK-C (Tobias 2026-11-05): nycklarna i Vault. Deployas aldrig av workflowet.
+NYCKLAR = frozenset({"nyckelkontroll"})
+# BK-B (Tobias 2026-11-05): når andra människor (mejl, betalningar, publicering, besöksdata). Deployas bara
+# efter Tobias ja för exakt funktion och commit. Listorna är ett golv; C-listan i AUTONOMI.md.
+MANNISKA = frozenset({"utskick", "utskick-svar", "avregistrera", "publicera", "stripe", "stripe-webhook", "besok"})
+MANNISKA_MODULER = frozenset({FUNKTIONER + "/_shared/instantly.ts", FUNKTIONER + "/_shared/stripe.ts",
+                              FUNKTIONER + "/_shared/vercel.ts"})
+# Filer som kan ändra vad CLI eller deno gör. Finns någon av dem deployas inget från den commiten.
+STYRFILNAMN = frozenset({"deno.json", "deno.jsonc", "package.json", "import_map.json", "config.toml"})
+
+FRAGAT_AV = "edge-deploy"
 # Ett kvitto med någon av dessa för samma funktion och commit gör att körningen inte provas igen automatiskt.
 STOPPANDE = frozenset({"test_rod", "aterstalld", "aterstallning_misslyckad", "larm"})
 MAX_MISSLYCKADE = 3
 
 
 class KravFel(ValueError):
-    """kraver.json saknas inte men är ogiltig."""
+    """Funktionen kan inte deployas automatiskt (ogiltig kraver.json, okänt beroende, styrfil i repot)."""
 
 
 class Stopp(RuntimeError):
@@ -95,52 +143,89 @@ def funktionsnamn(rot):
 
 
 def importer(text):
-    """Lokala importer (./ eller ../) i en TypeScript-fil."""
-    return [spec for _, spec in IMPORT.findall(text) if spec.startswith("./") or spec.startswith("../")]
+    """Alla importer i en TypeScript-fil. Ett import() utan fast sökväg är ett KravFel."""
+    if len(DYNAMISK.findall(text)) != len(DYNAMISK_FAST.findall(text)):
+        raise KravFel("import() utan fast sökväg (okänt beroende) kräver en människa")
+    return [spec for _, spec in IMPORT.findall(text)]
 
 
-def importstangning(rot, namn):
+def las_fran_disk(rot):
+    rot = Path(rot)
+
+    def las(sokvag):
+        p = rot / sokvag
+        if p.is_symlink() or not p.is_file():
+            return None
+        return p.read_text(encoding="utf-8")
+    return las
+
+
+def importstangning(rot, namn, las=None):
     """Filerna (relativa repot) som deployas: index.ts och allt den importerar, direkt eller genom andra filer.
 
-    Det är samma filer som Supabase CLI laddar upp. Tester, kraver.json och scheman som inte importeras ingår
-    inte, så en ändring i dem deployar ingenting. En import som inte finns, eller som pekar utanför
-    supabase/functions, är ett fel (fail closed)."""
-    rot = Path(rot).resolve()
-    bas = (rot / FUNKTIONER).resolve()
-    start = (bas / namn / "index.ts").resolve()
-    if not start.is_file():
-        raise KravFel("%s/%s/index.ts finns inte" % (FUNKTIONER, namn))
+    Samma filer som Supabase CLI laddar upp. Bara relativa importer inom supabase/functions godtas; en
+    fjärrimport, ett import() utan fast sökväg, en import som saknas eller pekar utanför är ett KravFel."""
+    las = las or las_fran_disk(rot)
+    start = "%s/%s/index.ts" % (FUNKTIONER, namn)
+    if las(start) is None:
+        raise KravFel("%s finns inte" % start)
     filer = {start}
     ko = [start]
     while ko:
         fil = ko.pop()
-        for spec in importer(fil.read_text(encoding="utf-8")):
-            mal = (fil.parent / spec).resolve()
-            if bas not in mal.parents:
-                raise KravFel("%s importerar %s utanför %s" % (fil.relative_to(rot), spec, FUNKTIONER))
-            if not mal.is_file():
-                raise KravFel("%s importerar %s, som inte finns" % (fil.relative_to(rot), spec))
+        text = las(fil)
+        if text is None:
+            raise KravFel("%s finns inte (eller är en symlänk)" % fil)
+        for spec in importer(text):
+            if not (spec.startswith("./") or spec.startswith("../")):
+                raise KravFel("%s importerar %s: fjärrimport eller okänt beroende kräver en människa" % (fil, spec))
+            mal = posixpath.normpath(posixpath.join(posixpath.dirname(fil), spec))
+            if not mal.startswith(FUNKTIONER + "/"):
+                raise KravFel("%s importerar %s utanför %s" % (fil, spec, FUNKTIONER))
             if mal not in filer:
+                if las(mal) is None:
+                    raise KravFel("%s importerar %s, som inte finns" % (fil, spec))
                 filer.add(mal)
                 ko.append(mal)
-    return {p.relative_to(rot).as_posix() for p in filer}
+    return filer
 
 
-def berorda(rot, andrade, namnlista=None):
-    """Funktionerna som berörs av de ändrade filerna (relativa repot)."""
+def berorda(rot, andrade, namnlista=None, las=None):
+    """Funktionerna som berörs av de ändrade filerna. En funktion vars importer inte kan följas räknas som
+    berörd, så att planen visar orsaken; den stoppar inte de andra."""
     andrade = set(andrade)
-    return sorted(n for n in (namnlista or funktionsnamn(rot)) if importstangning(rot, n) & andrade)
+    ut = []
+    for n in namnlista or funktionsnamn(rot):
+        try:
+            if importstangning(rot, n, las) & andrade:
+                ut.append(n)
+        except KravFel:
+            ut.append(n)
+    return sorted(ut)
+
+
+def styrfiler(sokvagar):
+    """Filer som kan ändra vad CLI eller deno gör: supabase/config.toml, .env, deno.json, import maps."""
+    ut = []
+    for s in sokvagar:
+        bas = posixpath.basename(s)
+        under = s.startswith("supabase/")
+        if under and (bas in STYRFILNAMN or bas.startswith(".env") or re.fullmatch(r"import_map.*\.json", bas)):
+            ut.append(s)
+        elif "/" not in s and bas in {"deno.json", "deno.jsonc", "import_map.json"}:
+            ut.append(s)
+    return sorted(ut)
 
 
 def tolka_krav(text):
-    """Validerar kraver.json. Ger {'migrationer': [...], 'verify_jwt': bool, 'rokprov': {...}}."""
+    """Validerar kraver.json."""
     try:
         data = json.loads(text)
     except ValueError as e:
         raise KravFel("kraver.json är inte JSON: %s" % e) from None
     if not isinstance(data, dict):
         raise KravFel("kraver.json ska vara ett objekt")
-    tillatna = {"migrationer", "verify_jwt", "rokprov", "kommentar"}
+    tillatna = {"migrationer", "verify_jwt", "rokprov", "kommentar", "manniska"}
     okanda = set(data) - tillatna
     if okanda:
         raise KravFel("okända fält i kraver.json: %s" % ", ".join(sorted(okanda)))
@@ -159,7 +244,42 @@ def tolka_krav(text):
     if not isinstance(status, int) or isinstance(status, bool) or not 200 <= status < 500 or status in (401, 403, 404):
         raise KravFel("rokprov.status ska vara en HTTP-status som visar att funktionen själv svarade (2xx-4xx, "
                       "inte 401, 403 eller 404)")
-    return {"migrationer": sorted(mig), "verify_jwt": jwt, "rokprov": {"metod": "OPTIONS", "status": status}}
+    manniska = data.get("manniska", False)
+    if not isinstance(manniska, bool):
+        raise KravFel("manniska ska vara true eller false")
+    return {"migrationer": sorted(mig), "verify_jwt": jwt, "rokprov": {"metod": "OPTIONS", "status": status},
+            "manniska": manniska}
+
+
+def klass(namn, krav, filer=()):
+    """'C' (aldrig av workflowet), 'B' (Tobias ja per commit) eller 'A'. Märkningen kan bara skärpa."""
+    if namn in NYCKLAR:
+        return "C"
+    if namn in MANNISKA or bool((krav or {}).get("manniska")) or set(filer) & MANNISKA_MODULER:
+        return "B"
+    return "A"
+
+
+def kraver_manniska(namn, krav, filer=()):
+    return klass(namn, krav, filer) != "A"
+
+
+def bindning(namn, commit):
+    return "edge-deploy:%s@%s" % (namn, commit)
+
+
+def fragelage(rader):
+    """Läget för frågorna om en funktion och commit: ('ja', id), ('vantar', id), ('nej', id), ('klar', id),
+    ('ingen', None). 'klar' är verkstalld, misslyckad eller inaktuell."""
+    rader = [r for r in rader or [] if isinstance(r, dict)]
+    for status in ("ja", "vantar", "nej"):
+        for r in rader:
+            if r.get("status") == status:
+                return status, r.get("id")
+    for r in rader:
+        if r.get("status") in ("verkstalld", "misslyckad", "inaktuell"):
+            return "klar", r.get("id")
+    return "ingen", None
 
 
 def migrationsfiler(rot=None):
@@ -239,21 +359,21 @@ def provas_igen(lage, namn, commit):
     return None
 
 
-def bedom_version(fore, efter, start_ms, krav):
-    """(ok, orsak, aterstall) efter deployen. aterstall=True när något annat än det avsedda ligger i drift."""
+def bedom_version(fore, efter, start_ms, verify_jwt):
+    """(ok, orsak, nytt) efter deployen. nytt=True när en ny version ligger i drift."""
     if not isinstance(efter, dict):
         return False, "funktionen kunde inte läsas efter deployen", False
-    if int(efter.get("version") or 0) <= int(fore.get("version") or 0):
-        return False, "versionen ökade inte (%s -> %s)" % (fore.get("version"), efter.get("version")), False
+    if int(efter.get("version") or 0) <= int((fore or {}).get("version") or 0):
+        return False, "versionen ökade inte (%s -> %s)" % ((fore or {}).get("version"), efter.get("version")), False
     if int(efter.get("updated_at") or 0) < start_ms - 60_000:
-        return False, "updated_at är äldre än deployen", False
-    if efter.get("verify_jwt") is not krav["verify_jwt"]:
-        return False, "verify_jwt blev %s, ska vara %s" % (efter.get("verify_jwt"), krav["verify_jwt"]), True
+        return False, "updated_at är äldre än deployen", True
+    if efter.get("verify_jwt") is not verify_jwt:
+        return False, "verify_jwt blev %s, ska vara %s" % (efter.get("verify_jwt"), verify_jwt), True
     if efter.get("import_map"):
         return False, "funktionen fick en import map", True
     if efter.get("status") not in (None, "ACTIVE"):
         return False, "status %s" % efter.get("status"), True
-    return True, "version %s, updated_at %s" % (efter.get("version"), efter.get("updated_at")), False
+    return True, "version %s, updated_at %s" % (efter.get("version"), efter.get("updated_at")), True
 
 
 def rokprov_ok(status, krav):
@@ -283,6 +403,15 @@ def plan_fran_env(text):
     return plan
 
 
+def testresultat(text):
+    """Bara grönt eller rött per (funktion, commit) från testjobbet; allt annat ignoreras."""
+    ut = {}
+    for post in plan_fran_env(text):
+        if post.get("test") in ("gron", "rod"):
+            ut[(post["namn"], post["commit"])] = post["test"]
+    return ut
+
+
 # ------------------------------------------------------------------ git
 
 def git(*args, cwd=None, ok=(0,)):
@@ -298,6 +427,10 @@ def commit_finns(sha):
     return git("cat-file", "-e", sha + "^{commit}", ok=(0, 1, 128)).returncode == 0
 
 
+def ar_forfader(sha, ref="HEAD"):
+    return git("merge-base", "--is-ancestor", sha, ref, ok=(0, 1, 128)).returncode == 0
+
+
 def andrade_filer(fore, efter):
     ut = git("diff", "--name-only", "--no-renames", "-z", fore, efter, "--", FUNKTIONER).stdout
     return {f for f in ut.split("\0") if f}
@@ -308,16 +441,43 @@ def senaste_andring(filer, ref="HEAD"):
     return int(ut) if ut else 0
 
 
-def commit_fore(filer, fore_ms, ref="HEAD"):
-    """Den senaste commiten på main som ändrade funktionens filer och är äldre än versionen i drift."""
-    fore = datetime.datetime.fromtimestamp(fore_ms / 1000, datetime.timezone.utc).isoformat()
-    ut = git("log", "-1", "--format=%H", "--before=" + fore, ref, "--", *sorted(filer)).stdout.strip()
-    return ut if SHA.fullmatch(ut) else None
+def senaste_commit(filer, ref="HEAD"):
+    """Den senaste commiten (i ref:s historik) som ändrade filerna; ref om ingen gjorde det."""
+    ut = git("log", "-1", "--format=%H", ref, "--", *sorted(filer)).stdout.strip()
+    return ut if SHA.fullmatch(ut) else git("rev-parse", ref).stdout.strip()
+
+
+def andrade_i(filer, fran, till):
+    """Funktionens filer som skiljer mellan två commits (bara namn)."""
+    if not fran:
+        return sorted(filer)
+    ut = git("diff", "--name-only", "--no-renames", "-z", fran, till, "--", *sorted(filer)).stdout
+    return sorted(f for f in ut.split("\0") if f)
 
 
 def las_vid(commit, sokvag):
     r = git("show", "%s:%s" % (commit, sokvag), ok=(0, 128))
     return r.stdout if r.returncode == 0 else None
+
+
+def las_commit(commit):
+    """Läser filer ur git vid commiten. Symlänkar och undermoduler räknas som saknade."""
+    lagen = {}
+    for rad in git("ls-tree", "-r", "-z", commit, "--", FUNKTIONER).stdout.split("\0"):
+        if "\t" in rad:
+            meta, sokvag = rad.split("\t", 1)
+            lagen[sokvag] = meta.split(" ")[0]
+
+    def las(sokvag):
+        if lagen.get(sokvag) not in ("100644", "100755"):
+            return None
+        return las_vid(commit, sokvag)
+    return las
+
+
+def styrfiler_vid(commit):
+    ut = git("ls-tree", "-r", "--name-only", "-z", commit).stdout
+    return styrfiler(f for f in ut.split("\0") if f)
 
 
 def krav_vid(commit, namn):
@@ -330,7 +490,7 @@ def krav_vid(commit, namn):
 
 
 class Utcheckning:
-    """En frånkopplad worktree vid en commit, som tas bort efteråt."""
+    """En frånkopplad worktree vid en commit (för deno test), som tas bort efteråt."""
 
     def __init__(self, commit):
         self.commit = commit
@@ -342,6 +502,35 @@ class Utcheckning:
 
     def __exit__(self, *_):
         git("worktree", "remove", "--force", str(self.katalog), ok=(0, 128))
+        shutil.rmtree(self.katalog, ignore_errors=True)
+
+
+def config_toml(namn, verify_jwt):
+    return 'project_id = "%s"\n\n[functions.%s]\nverify_jwt = %s\n' % (
+        PROJEKT_REF, namn, "true" if verify_jwt else "false")
+
+
+class Ren:
+    """En ren katalog för deployen: bara importslutningen ur git vid commiten och en genererad config.toml."""
+
+    def __init__(self, commit, namn, verify_jwt):
+        self.commit, self.namn, self.verify_jwt = commit, namn, verify_jwt
+        self.katalog = Path(tempfile.mkdtemp(prefix="edge-ren-"))
+
+    def __enter__(self):
+        styr = styrfiler_vid(self.commit)
+        if styr:
+            raise KravFel("styrfiler i repot vid %s: %s" % (self.commit[:7], ", ".join(styr)))
+        las = las_commit(self.commit)
+        for sokvag in sorted(importstangning(None, self.namn, las)):
+            mal = self.katalog / sokvag
+            mal.parent.mkdir(parents=True, exist_ok=True)
+            mal.write_text(las(sokvag), encoding="utf-8")
+        (self.katalog / "supabase" / "config.toml").write_text(config_toml(self.namn, self.verify_jwt),
+                                                                encoding="utf-8")
+        return self.katalog
+
+    def __exit__(self, *_):
         shutil.rmtree(self.katalog, ignore_errors=True)
 
 
@@ -404,21 +593,39 @@ class Supabase:
             "and created_at > now() - interval '60 days' group by 1, 2, 3"))
 
     def senast_driftsatt(self, namn):
+        """(commit, ezbr_sha256) ur det senaste kvittot 'driftsatt' efter gröna tester, eller (None, None)."""
         rader = self.sql(
-            "select data->>'commit' as commit from agent_events where event_type = 'edge_deploy' "
-            "and data->>'funktion' = %s and data->>'status' = 'driftsatt' order by id desc limit 1" % sql_text(namn))
-        sha = (rader[0].get("commit") if rader else None) or ""
-        return sha if SHA.fullmatch(sha) else None
+            "select data->>'commit' as commit, data->>'ezbr_sha256' as ezbr from agent_events "
+            "where event_type = 'edge_deploy' and data->>'funktion' = %s and data->>'status' = 'driftsatt' "
+            "and data->>'test' = 'gron' order by id desc limit 1" % sql_text(namn))
+        rad = rader[0] if rader else {}
+        sha = rad.get("commit") or ""
+        return (sha, rad.get("ezbr")) if SHA.fullmatch(sha) else (None, None)
 
     def kvitto(self, data):
         self.sql("insert into agent_events (event_type, data) values ('edge_deploy', %s::jsonb)"
                  % sql_text(json.dumps(data, ensure_ascii=False, sort_keys=True)))
 
     def larm(self, rubrik, forklaring, vid_ja, vid_nej):
-        rader = self.sql("select zeus_agarbeslut_skapa('ovrigt', %s, %s, %s, %s, null, null, null, 'edge-deploy') as id"
+        return self.fraga(rubrik, forklaring, vid_ja, vid_nej)
+
+    def fragor(self, namn, commit=None):
+        """Frågorna i beslutskön som edge-deploy lagt om funktionen (och commiten)."""
+        markor = bindning(namn, commit) if commit else bindning(namn, "")
+        return self.sql(
+            "select id::text as id, status, forklaring from zeus_agarbeslut where fragat_av = %s "
+            "and position(%s in forklaring) > 0 order by skapad_at desc"
+            % (sql_text(FRAGAT_AV), sql_text("Bindning: " + markor))) or []
+
+    def fraga(self, rubrik, forklaring, vid_ja, vid_nej):
+        rader = self.sql("select zeus_agarbeslut_skapa('ovrigt', %s, %s, %s, %s, null, null, null, %s) as id"
                          % (sql_text(rubrik[:200]), sql_text(forklaring[:4000]), sql_text(vid_ja[:1000]),
-                            sql_text(vid_nej[:1000])))
+                            sql_text(vid_nej[:1000]), sql_text(FRAGAT_AV)))
         return rader[0].get("id") if rader else None
+
+    def verkstall(self, fraga_id, status, resultat):
+        self.sql("select zeus_agarbeslut_verkstall(%s::uuid, %s, %s)"
+                 % (sql_text(fraga_id), sql_text(status), sql_text(resultat[:2000])))
 
 
 # ------------------------------------------------------------------ utdata
@@ -446,6 +653,13 @@ def korning_url():
     return "https://github.com/%s/actions/runs/%s" % (REPO, run) if run else None
 
 
+def utan_kommandon(text):
+    """Skriver ut text (deno, CLI) utan att den kan ge workflow-kommandon (::set-output, ::add-mask osv.)."""
+    nyckel = secrets.token_hex(16)
+    sys.stdout.write("::stop-commands::%s\n%s\n::%s::\n" % (nyckel, text, nyckel))
+    sys.stdout.flush()
+
+
 # ------------------------------------------------------------------ planera
 
 def valj(handelse, fore, efter, funktion, commit, rot=None):
@@ -463,7 +677,7 @@ def valj(handelse, fore, efter, funktion, commit, rot=None):
             if not KORT_SHA.fullmatch(commit) or not commit_finns(commit):
                 raise Stopp("okänd commit: %r" % commit[:80])
             mal = git("rev-parse", "--verify", commit + "^{commit}").stdout.strip()
-            if git("merge-base", "--is-ancestor", mal, efter, ok=(0, 1)).returncode != 0:
+            if not ar_forfader(mal, efter):
                 raise Stopp("commiten %s finns inte i mains historik" % mal[:7])
         valda = [funktion] if funktion else namnlista
         return [(n, mal, True) for n in valda], "dispatch"
@@ -473,11 +687,17 @@ def valj(handelse, fore, efter, funktion, commit, rot=None):
 
 
 def planera(sb, handelse, fore, efter, funktion="", commit="", rot=None):
-    """Ger (plan, rader för sammanfattningen)."""
+    """Ger (plan, rader för sammanfattningen).
+
+    'fraga' i en post: None för BK-A, 'skapa' när en BK-B- eller BK-C-fråga ska läggas efter gröna tester (ingen
+    deploy), eller frågans id när Tobias har svarat ja för exakt funktionen och commiten (BK-B)."""
     rot = rot or ROOT
     rader = ["## Zeus edge-deploy: plan", "", "Händelse `%s`, main `%s`." % (handelse, efter[:7]), ""]
     if not sb.nodstopp_av():
         return [], rader + ["**Nödstoppet är på (eller kunde inte läsas). Inget deployas.**"]
+    styr = styrfiler_vid(efter)
+    if styr:
+        raise Stopp("styrfiler på main som kan ändra deployen: %s" % ", ".join(styr))
     kandidater, lage = valj(handelse, fore, efter, funktion, commit, rot)
     i_drift_fn = sb.funktioner()
     i_drift_mig = sb.migrationer()
@@ -485,9 +705,16 @@ def planera(sb, handelse, fore, efter, funktion="", commit="", rot=None):
     plan = []
     for namn, mal, tvingad in kandidater:
         try:
+            if lage != "dispatch":
+                # Den senaste commiten som ändrade det som deployas.
+                mal = senaste_commit(importstangning(rot, namn, las_commit(mal)), mal)
+            filer = importstangning(rot, namn, las_commit(mal))
+            styr = styrfiler_vid(mal)
+            if styr:
+                raise KravFel("styrfiler vid %s: %s" % (mal[:7], ", ".join(styr)))
             krav = krav_vid(mal, namn)
         except KravFel as e:
-            rader.append("- `%s`: ogiltig kraver.json (%s), deployas inte" % (namn, e))
+            rader.append("- `%s`: %s; deployas inte automatiskt" % (namn, e))
             continue
         if krav is None:
             rader.append("- `%s`: saknar kraver.json, deployas aldrig automatiskt" % namn)
@@ -504,12 +731,7 @@ def planera(sb, handelse, fore, efter, funktion="", commit="", rot=None):
             rader.append("- `%s`: har en import map i drift, som repot saknar; deployas inte" % namn)
             continue
         if lage == "vantande":
-            try:
-                andring = senaste_andring(importstangning(rot, namn), mal)
-            except KravFel as e:
-                rader.append("- `%s`: %s, deployas inte" % (namn, e))
-                continue
-            if not vantar_pa_deploy(andring, drift.get("updated_at") or 0):
+            if not vantar_pa_deploy(senaste_andring(filer, mal), drift.get("updated_at") or 0):
                 continue
         if not tvingad:
             hinder = provas_igen(kvitton, namn, mal)
@@ -521,8 +743,37 @@ def planera(sb, handelse, fore, efter, funktion="", commit="", rot=None):
             rader.append("- `%s`: väntar på migration %s i drift; provas igen vid nästa schemakörning"
                          % (namn, ", ".join(saknas)))
             continue
-        plan.append({"namn": namn, "commit": mal, "lage": lage, "version_i_drift": drift.get("version")})
-        rader.append("- `%s`: deployas vid `%s` (%s)" % (namn, mal[:7], lage))
+        k = klass(namn, krav, filer)
+        fraga = None
+        if k in ("B", "C"):
+            lage_ja, fraga_id = fragelage(sb.fragor(namn, mal))
+            if k == "C" and lage_ja != "ingen":
+                rader.append("- `%s`: BK-C, deployas bara av en människa (fråga %s, %s)" % (namn, fraga_id, lage_ja))
+                continue
+            if lage_ja == "ja":
+                fraga = fraga_id
+            elif lage_ja == "vantar":
+                rader.append("- `%s`: väntar på Tobias ja för `%s` (fråga %s), deployas inte"
+                             % (namn, mal[:7], fraga_id))
+                continue
+            elif lage_ja == "nej":
+                rader.append("- `%s`: Tobias sa nej för `%s` (fråga %s); deployas inte" % (namn, mal[:7], fraga_id))
+                continue
+            elif lage_ja == "klar" and not tvingad:
+                rader.append("- `%s`: frågan för `%s` är redan avslutad (%s); ingen ny fråga automatiskt"
+                             % (namn, mal[:7], fraga_id))
+                continue
+            else:
+                fraga = "skapa"
+        plan.append({"namn": namn, "commit": mal, "lage": lage, "klass": k, "fraga": fraga,
+                     "version_i_drift": drift.get("version")})
+        if fraga == "skapa":
+            rader.append("- `%s`: BK-%s; testas vid `%s` och får en fråga i beslutskön, ingen deploy"
+                         % (namn, k, mal[:7]))
+        elif fraga:
+            rader.append("- `%s`: deployas vid `%s` efter Tobias ja (fråga %s)" % (namn, mal[:7], fraga))
+        else:
+            rader.append("- `%s`: deployas vid `%s` (%s)" % (namn, mal[:7], lage))
     if not plan:
         rader.append("- inget att deploya")
     return plan, rader
@@ -545,48 +796,60 @@ def deno_env(miljo=None):
 
 
 def kor_deno(katalog, namn):
-    """deno check och deno test för funktionen. Ger (gron, text)."""
+    """deno check och deno test för funktionen, med mains låsfil (--frozen). Ger gron (bool)."""
     fn = "%s/%s" % (FUNKTIONER, namn)
-    steg = [["deno", "check", fn + "/index.ts"],
-            ["deno", "test", "--allow-read", "--allow-env", fn + "/"]]
+    las = ["--lock=" + str(ROOT / LASFIL), "--frozen"]
+    steg = [["deno", "check", *las, fn + "/index.ts"],
+            ["deno", "test", *las, "--allow-read", "--allow-env", fn + "/"]]
     for cmd in steg:
         try:
             r = subprocess.run(cmd, cwd=str(katalog), env=deno_env(), capture_output=True, text=True, timeout=600)
         except subprocess.TimeoutExpired:
-            return False, "%s tog för lång tid" % " ".join(cmd[:2])
-        sys.stdout.write(r.stdout[-4000:])
-        sys.stdout.write(r.stderr[-4000:])
+            utan_kommandon("%s tog för lång tid" % " ".join(cmd[:2]))
+            return False
+        utan_kommandon((r.stdout[-4000:] + r.stderr[-4000:]))
         if r.returncode != 0:
-            return False, "%s rött (exit %s)" % (" ".join(cmd[:2]), r.returncode)
-    return True, "deno check och deno test gröna"
+            return False
+    return True
 
 
 def testa(plan, kor=kor_deno):
+    """Testjobbet. Utdata är bara namn, commit och grönt eller rött."""
     resultat = []
     rader = ["## Zeus edge-deploy: deno test", ""]
     for post in plan:
-        with Utcheckning(post["commit"]) as katalog:
-            gron, text = kor(katalog, post["namn"])
-        resultat.append(dict(post, test="gron" if gron else "rod", test_text=text))
-        rader.append("- `%s` vid `%s`: %s" % (post["namn"], post["commit"][:7], text))
+        try:
+            with Utcheckning(post["commit"]) as katalog:
+                gron = bool(kor(katalog, post["namn"]))
+        except Exception:  # noqa: BLE001 - ett fel i utcheckningen är rött
+            gron = False
+        resultat.append({"namn": post["namn"], "commit": post["commit"], "test": "gron" if gron else "rod"})
+        rader.append("- `%s` vid `%s`: %s" % (post["namn"], post["commit"][:7], "grönt" if gron else "rött"))
     return resultat, rader
 
 
 # ------------------------------------------------------------------ driftsatt
+
+def cli_env(token, hem):
+    """CLI får bara det här: ingen SUPABASE_*-variabel utom nyckeln, och en tom HOME utan profiler."""
+    return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(hem), "XDG_CONFIG_HOME": str(hem),
+            "LC_ALL": "C", "SUPABASE_ACCESS_TOKEN": token, "DO_NOT_TRACK": "1"}
+
 
 def cli_deploy(katalog, namn, verify_jwt, token):
     cmd = ["supabase", "functions", "deploy", namn, "--project-ref", PROJEKT_REF, "--use-api",
            "--workdir", str(katalog)]
     if not verify_jwt:
         cmd.append("--no-verify-jwt")
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": tempfile.gettempdir(), "LC_ALL": "C",
-           "SUPABASE_ACCESS_TOKEN": token, "DO_NOT_TRACK": "1"}
+    hem = Path(tempfile.mkdtemp(prefix="edge-hem-"))
     try:
-        r = subprocess.run(cmd, cwd=str(katalog), env=env, capture_output=True, text=True, timeout=600)
+        r = subprocess.run(cmd, cwd=str(katalog), env=cli_env(token, hem), capture_output=True, text=True,
+                           timeout=600)
     except subprocess.TimeoutExpired:
         return False, "supabase functions deploy tog för lång tid"
-    utskrift = (r.stdout + r.stderr).replace(token, "***")
-    sys.stdout.write(utskrift[-4000:])
+    finally:
+        shutil.rmtree(hem, ignore_errors=True)
+    utan_kommandon((r.stdout + r.stderr).replace(token, "***")[-4000:])
     return r.returncode == 0, "exit %s" % r.returncode
 
 
@@ -611,104 +874,218 @@ def rokprov(namn, krav, http=_http, forsok=5, paus=6):
 
 class Driftsattare:
     def __init__(self, sb, token, deploy=cli_deploy, prov=rokprov, klocka=lambda: int(time.time() * 1000),
-                 utcheckning=Utcheckning, rot=None):
+                 ren=Ren, rot=None):
         self.sb, self.token, self.deploy, self.prov, self.klocka = sb, token, deploy, prov, klocka
-        self.utcheckning, self.rot = utcheckning, rot or ROOT
+        self.ren, self.rot = ren, rot or ROOT
 
-    def _deploya(self, namn, commit, krav):
-        """Deploy och kontroll. Ger (deployad, ok, orsak, fore, efter, aterstall)."""
-        fore = self.sb.funktion(namn)
-        start = self.klocka()
-        with self.utcheckning(commit) as katalog:
-            klar, text = self.deploy(katalog, namn, krav["verify_jwt"], self.token)
-        if not klar:
-            return False, False, "deployen misslyckades (%s)" % text, fore, None, False
-        efter = self.sb.funktion(namn)
-        ok, orsak, aterstall = bedom_version(fore, efter, start, krav)
-        if not ok:
-            return aterstall, False, orsak, fore, efter, aterstall
-        prov_ok, status = self.prov(namn, krav)
-        if not prov_ok:
-            return True, False, "rökprovet gav %s, väntat %s" % (status, krav["rokprov"]["status"]), fore, efter, True
-        return True, True, "%s; rökprov %s" % (orsak, status), fore, efter, False
+    # --- larm och kvitto: var för sig, så att det ena inte stoppar det andra
 
-    def aterstallningsmal(self, namn, fore_ms, commit):
-        mal = self.sb.senast_driftsatt(namn)
-        if mal and mal != commit:
-            return mal
+    def _larma(self, rubrik, forklaring):
         try:
-            filer = importstangning(self.rot, namn)
-        except KravFel:
+            return self.sb.larm(
+                rubrik[:200], (forklaring + "\nKörning: %s" % (korning_url() or "-"))[:4000],
+                "Claude felsöker funktionen och deployar en rättad version via en ny PR.",
+                "Versionen som ligger i drift ligger kvar tills en ny commit ändrar funktionen.")
+        except Exception as e:  # noqa: BLE001
+            utan_kommandon("larmet kunde inte läggas: %s" % e)
             return None
-        mal = commit_fore(filer, fore_ms, commit)
-        return mal if mal and mal != commit else None
+
+    def _kvittera(self, data):
+        try:
+            self.sb.kvitto(data)
+        except Exception as e:  # noqa: BLE001
+            utan_kommandon("kvittot kunde inte skrivas: %s" % e)
 
     def kor(self, post):
         namn, commit = post["namn"], post["commit"]
         bas = {"funktion": namn, "commit": commit, "lage": post.get("lage"), "korning": korning_url(),
                "cli": CLI_VERSION}
         if post.get("test") != "gron":
-            self.sb.kvitto(dict(bas, status="test_rod", orsak=post.get("test_text") or "deno test rött"))
+            self._kvittera(dict(bas, status="test_rod", orsak="deno check eller deno test rött"))
             return "test_rod", "deno test rött, ingen deploy"
         if not self.sb.nodstopp_av():
             raise Stopp("nödstoppet slogs på under körningen")
-        krav = krav_vid(commit, namn)
+        try:
+            filer = importstangning(self.rot, namn, las_commit(commit))
+            krav = krav_vid(commit, namn)
+        except KravFel as e:
+            return "nekad", str(e)
+        if krav is None:
+            return "nekad", "saknar kraver.json"
         saknas = saknade_migrationer(krav, self.sb.migrationer())
         if saknas:
             return "vantar", "väntar på migration %s" % ", ".join(saknas)
-        deployad, ok, orsak, fore, efter, aterstall = self._deploya(namn, commit, krav)
-        data = dict(bas, verify_jwt=krav["verify_jwt"], migrationer=krav["migrationer"],
-                    version_fore=(fore or {}).get("version"), version_efter=(efter or {}).get("version"),
-                    updated_at=(efter or {}).get("updated_at"), orsak=orsak)
-        if ok:
-            self.sb.kvitto(dict(data, status="driftsatt"))
-            return "driftsatt", orsak
-        if not aterstall:
-            self.sb.kvitto(dict(data, status="misslyckad"))
-            return "misslyckad", orsak
-        return self._aterstall(namn, commit, krav, fore, data, orsak)
+        k = klass(namn, krav, filer)
+        fraga_id = None
+        if k == "C":
+            lage_ja, _ = fragelage(self.sb.fragor(namn, commit))
+            if lage_ja == "ingen":
+                return self._fraga(post, namn, commit, filer, "C")
+            return "vantar_ja", "BK-C: deployas bara av en människa"
+        if k == "B":
+            # BK-B: bara ett ja för exakt den här funktionen och commiten deployas, och det prövas igen här.
+            lage_ja, fraga_id = fragelage(self.sb.fragor(namn, commit))
+            if lage_ja == "ingen" or (lage_ja == "klar" and post.get("fraga") == "skapa"
+                                       and post.get("lage") == "dispatch"):
+                return self._fraga(post, namn, commit, filer, "B")
+            if lage_ja != "ja" or post.get("fraga") != fraga_id:
+                return "vantar_ja", "når andra människor; inget ja för `%s` (%s), ingen deploy" % (commit[:7], lage_ja)
+        try:
+            status, text = self._driftsatt(namn, commit, krav, bas)
+        except Exception as e:  # noqa: BLE001 - allt efter att deployen startat: larm, aldrig tyst
+            text = "oväntat fel efter att deployen startade: %s" % str(e)[:500]
+            fraga = self._larma("Edge function %s: fel under deploy av %s" % (namn, commit[:7]),
+                                "Edge function %s vid %s: %s. Läget i drift är okänt." % (namn, commit, text))
+            self._kvittera(dict(bas, status="larm", orsak=text, larm=fraga))
+            status = "larm"
+        if fraga_id:
+            try:
+                self.sb.verkstall(fraga_id, "verkstalld" if status == "driftsatt" else "misslyckad",
+                                  "%s vid %s: %s. %s" % (namn, commit[:7], status, text))
+            except Exception as e:  # noqa: BLE001
+                utan_kommandon("frågan kunde inte verkställas: %s" % e)
+        return status, text
 
-    def _aterstall(self, namn, commit, krav, fore, data, orsak):
-        mal = self.aterstallningsmal(namn, int(fore.get("updated_at") or 0), commit)
-        if mal is None:
-            aterstalld, text = False, "ingen tidigare commit att återställa till"
+    def _fraga(self, post, namn, commit, filer, k):
+        """Lägger BK-B- eller BK-C-frågan för funktionen och commiten och gör äldre väntande frågor inaktuella."""
+        bas, _ = self.sb.senast_driftsatt(namn)
+        andrade = andrade_i(filer, bas, commit)
+        lista = "\n".join("- " + f for f in andrade[:40]) or "- (inga filer i funktionen skiljer)"
+        if len(andrade) > 40:
+            lista += "\n- och %d till" % (len(andrade) - 40)
+        if k == "C":
+            rubrik = "BK-C: deploy av %s kräver en människa" % namn
+            inledning = ("Edge function %s läser nycklar i Vault (BK-C, Tobias 2026-11-05). zeus-edge-deploy.yml "
+                         "deployar den aldrig, inte heller efter ett ja." % namn)
+            vid_ja = "En människa deployar %s vid exakt %s med Supabase CLI. Workflowet gör det aldrig." % (
+                namn, commit[:7])
         else:
-            _, ok, text, _, efter, _ = self._deploya(namn, mal, krav_vid(mal, namn) or krav)
-            aterstalld = ok
-            data["version_aterstalld"] = (efter or {}).get("version")
-        status = "aterstalld" if aterstalld else "aterstallning_misslyckad"
-        data.update(status=status, aterstalld_till=mal, aterstallning=text)
-        self.sb.kvitto(data)
-        kort = commit[:7]
+            rubrik = "BK-B: deploy av %s väntar på ditt ja" % namn
+            inledning = ("Edge function %s når andra människor och deployas bara efter ditt ja (BK-B, Tobias "
+                         "2026-11-05)." % namn)
+            vid_ja = ("zeus-edge-deploy.yml deployar %s vid exakt %s vid nästa körning, kör rökprovet och "
+                      "återställer den senast verifierade versionen om det faller." % (namn, commit[:7]))
         forklaring = (
-            "Edge function %s deployades automatiskt från main %s (zeus-edge-deploy.yml), men kontrollen efter "
-            "deployen föll: %s.\n%s\nKörning: %s"
-            % (namn, kort, orsak,
-               ("Föregående version (%s) är deployad igen och rökprovet gick igenom." % mal[:7]) if aterstalld else
-               ("Återställningen lyckades inte (%s). Funktionen i drift kan vara trasig." % text),
-               korning_url() or "-"))
-        fraga = self.sb.larm("Edge function %s: rökprovet föll efter deploy av %s" % (namn, kort), forklaring,
-                             "Claude felsöker %s vid %s och deployar en rättad version via en ny PR." % (namn, kort),
-                             "Föregående version ligger kvar i drift tills en ny commit ändrar funktionen.")
+            "%s\nCommit: %s (main). Version i drift: %s.\n"
+            "Skäl: funktionens filer har ändrats på main sedan versionen i drift; deno check och deno test är gröna "
+            "och migrationerna den kräver är i drift.\n"
+            "Ändrade filer sedan %s:\n%s\nKörning: %s\nBindning: %s"
+            % (inledning, commit, post.get("version_i_drift"), (bas or "okänd version")[:7], lista,
+               korning_url() or "-", bindning(namn, commit)))
+        for aldre in self.sb.fragor(namn):
+            if aldre.get("status") == "vantar" and bindning(namn, commit) not in (aldre.get("forklaring") or ""):
+                self.sb.verkstall(aldre["id"], "inaktuell", "En nyare commit (%s) ersätter frågan." % commit[:7])
+        fraga = self.sb.fraga(rubrik, forklaring, vid_ja,
+                              "Versionen i drift ligger kvar. Commiten %s deployas inte; en ny ändring ger en ny "
+                              "fråga." % commit[:7])
+        return "vantar_ja", "BK-%s-fråga %s lagd för `%s`, ingen deploy" % (k, fraga, commit[:7])
+
+    def _driftsatt(self, namn, commit, krav, bas):
+        fore = self.sb.funktion(namn)
+        jwt = fore.get("verify_jwt")
+        if jwt is not krav["verify_jwt"]:
+            return "nekad", "verify_jwt i drift (%s) skiljer från kraver.json" % jwt
+        start = self.klocka()
+        with self.ren(commit, namn, jwt) as katalog:
+            klar, cli_text = self.deploy(katalog, namn, jwt, self.token)
+        efter = self.sb.funktion(namn)
+        ok, orsak, nytt = bedom_version(fore, efter, start, jwt)
+        data = dict(bas, test="gron", verify_jwt=jwt, migrationer=krav["migrationer"],
+                    version_fore=(fore or {}).get("version"), version_efter=(efter or {}).get("version"),
+                    updated_at=(efter or {}).get("updated_at"), ezbr_sha256=(efter or {}).get("ezbr_sha256"),
+                    cli=CLI_VERSION, cli_utfall=cli_text, orsak=orsak)
+        if not nytt:
+            # Inget nytt i drift. CLI-fel larmar alltid; annars larmar det tredje försöket.
+            tidigare = self.sb.kvitton().get((namn, commit), {}).get("misslyckad", 0)
+            if not klar or tidigare + 1 >= MAX_MISSLYCKADE:
+                fraga = self._larma(
+                    "Edge function %s: deploy av %s misslyckades" % (namn, commit[:7]),
+                    "Edge function %s vid %s: CLI %s, %s. Försök %d för samma commit. Versionen i drift (%s) är "
+                    "oförändrad." % (namn, commit, cli_text, orsak, tidigare + 1, (fore or {}).get("version")))
+                data["larm"] = fraga
+            self._kvittera(dict(data, status="misslyckad"))
+            return "misslyckad", "%s (CLI %s)" % (orsak, cli_text)
+        if ok:
+            prov_ok, status = self.prov(namn, krav)
+            if prov_ok:
+                if not klar:
+                    data["larm"] = self._larma(
+                        "Edge function %s: CLI gav fel men %s ligger i drift" % (namn, commit[:7]),
+                        "CLI svarade %s, men version %s ligger i drift och rökprovet gav %s." % (
+                            cli_text, efter.get("version"), status))
+                self._kvittera(dict(data, status="driftsatt", rokprov=status))
+                return "driftsatt", "%s; rökprov %s" % (orsak, status)
+            orsak = "rökprovet gav %s, väntat %s" % (status, krav["rokprov"]["status"])
+        return self._aterstall(namn, commit, krav, fore, efter, data, orsak)
+
+    def _aterstall(self, namn, commit, krav, fore, efter, data, orsak):
+        """Deployar den senast verifierade versionen igen, om det finns en. Larmet läggs före kvittot."""
+        mal, ezbr = self.sb.senast_driftsatt(namn)
+        jwt = fore.get("verify_jwt")
+        if not mal or mal == commit or not commit_finns(mal) or not ar_forfader(mal, "HEAD"):
+            text = "ingen verifierad tidigare version (kvitto 'driftsatt' efter gröna tester, i mains historik)"
+            aterstalld = False
+        else:
+            try:
+                start = self.klocka()
+                with self.ren(mal, namn, jwt) as katalog:
+                    klar, cli_text = self.deploy(katalog, namn, jwt, self.token)
+                efter2 = self.sb.funktion(namn)
+                ok2, text2, _ = bedom_version(efter, efter2, start, jwt)
+                prov_ok, status = self.prov(namn, krav) if ok2 else (False, None)
+                aterstalld = ok2 and prov_ok
+                text = "%s återställd: CLI %s, %s, rökprov %s" % (mal[:7], cli_text, text2, status)
+                data["version_aterstalld"] = (efter2 or {}).get("version")
+            except Exception as e:  # noqa: BLE001
+                aterstalld, text = False, "återställningen gav fel: %s" % str(e)[:300]
+        status = "aterstalld" if aterstalld else "aterstallning_misslyckad"
+        jamfor = ""
+        if ezbr and fore.get("ezbr_sha256"):
+            jamfor = (" Versionen i drift före deployen var %s den i kvittot för %s." % (
+                "samma som" if ezbr == fore.get("ezbr_sha256") else "INTE", mal[:7]))
+        forklaring = (
+            "Edge function %s deployades från main %s (zeus-edge-deploy.yml), men kontrollen efter deployen "
+            "föll: %s.\n%s%s"
+            % (namn, commit, orsak,
+               ("Den senast verifierade versionen är deployad igen och rökprovet gick igenom: %s." % text)
+               if aterstalld else ("Ingen återställning: %s. Funktionen i drift kan vara trasig." % text), jamfor))
+        fraga = self._larma("Edge function %s: rökprovet föll efter deploy av %s" % (namn, commit[:7]), forklaring)
+        data.update(status=status, aterstalld_till=mal if aterstalld else None, aterstallning=text, larm=fraga,
+                    orsak=orsak)
+        self._kvittera(data)
         return status, "%s; %s; larm %s" % (orsak, text, fraga)
 
 
-def driftsatt(sb, token, resultat, **kw):
+def driftsatt(sb, token, plan, tester, **kw):
+    """Deployar planen som driftsatt-jobbet själv räknade fram, med bara grönt eller rött från testjobbet."""
     d = Driftsattare(sb, token, **kw)
     rader = ["## Zeus edge-deploy: kvitto", ""]
     fel = False
-    for post in resultat:
-        status, text = d.kor(post)
-        fel = fel or status not in ("driftsatt", "vantar")
+    for post in plan:
+        test = tester.get((post["namn"], post["commit"]))
+        if test is None:
+            rader.append("- `%s` vid `%s`: inte testad i den här körningen, provas nästa gång"
+                         % (post["namn"], post["commit"][:7]))
+            continue
+        status, text = d.kor(dict(post, test=test))
+        fel = fel or status not in ("driftsatt", "vantar", "vantar_ja")
         rader.append("- `%s` vid `%s`: **%s**, %s" % (post["namn"], post["commit"][:7], status, text))
     return fel, rader
 
 
 # ------------------------------------------------------------------ main
 
+def _planera_fran_env(sb):
+    efter = os.environ.get("EDGE_EFTER", "")
+    if not SHA.fullmatch(efter):
+        raise Stopp("EDGE_EFTER saknas")
+    return planera(sb, os.environ.get("EDGE_HANDELSE", ""), os.environ.get("EDGE_FORE", ""), efter,
+                   os.environ.get("EDGE_FUNKTION", ""), os.environ.get("EDGE_COMMIT", ""))
+
+
 def main(argv):
     if len(argv) != 2 or argv[1] not in ("planera", "testa", "driftsatt"):
-        print("användning: edge_deploy.py planera|testa|driftsatt", file=sys.stderr)
+        print("användning: python3 -I scripts/edge_deploy.py planera|testa|driftsatt", file=sys.stderr)
         return 2
     steg = argv[1]
     try:
@@ -720,17 +1097,13 @@ def main(argv):
         token = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
         sb = Supabase(token)
         if steg == "planera":
-            efter = os.environ.get("EDGE_EFTER", "")
-            if not SHA.fullmatch(efter):
-                raise Stopp("EDGE_EFTER saknas")
-            plan, rader = planera(sb, os.environ.get("EDGE_HANDELSE", ""), os.environ.get("EDGE_FORE", ""), efter,
-                                  os.environ.get("EDGE_FUNKTION", ""), os.environ.get("EDGE_COMMIT", ""))
+            plan, rader = _planera_fran_env(sb)
             utdata("plan", plan)
             sammanfattning(rader)
             return 0
-        resultat = plan_fran_env(os.environ.get("EDGE_RESULTAT"))
-        fel, rader = driftsatt(sb, token, resultat)
-        sammanfattning(rader)
+        plan, rader = _planera_fran_env(sb)
+        fel, kvitto = driftsatt(sb, token, plan, testresultat(os.environ.get("EDGE_RESULTAT")))
+        sammanfattning(rader + [""] + kvitto)
         return 1 if fel else 0
     except (Stopp, KravFel) as e:
         sammanfattning(["## Zeus edge-deploy stoppad", "", str(e)])

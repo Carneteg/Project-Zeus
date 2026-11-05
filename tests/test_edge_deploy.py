@@ -6,6 +6,7 @@ rökprovet är ersatta. Git körs i ett tillfälligt repo.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -84,7 +85,44 @@ class ImporterOchAndringar(unittest.TestCase):
         text = ('import { a } from "./a.ts";\nimport type { B } from \'../_shared/b.ts\';\n'
                 'export * from "./c.ts";\nimport "./d.ts";\nconst e = await import("./e.ts");\n'
                 'import { f } from "jsr:@std/assert@1";\nimport x from "npm:y";\n')
-        self.assertEqual(ed.importer(text), ["./a.ts", "../_shared/b.ts", "./c.ts", "./d.ts", "./e.ts"])
+        self.assertEqual(ed.importer(text), ["./a.ts", "../_shared/b.ts", "./c.ts", "./d.ts", "./e.ts",
+                                             "jsr:@std/assert@1", "npm:y"])
+
+    def test_dynamisk_import_utan_fast_sokvag_kraver_manniska(self):
+        for text in ("const m = await import(`./${namn}.ts`);", "await import(sokvag);",
+                     "await import('./a' + b);"):
+            with self.subTest(text=text), self.assertRaisesRegex(ed.KravFel, "människa"):
+                ed.importer(text)
+        self.assertEqual(ed.importer("await import( './a.ts' );"), ["./a.ts"])
+
+    def test_fjarrimport_i_deployad_kod_kraver_manniska(self):
+        for spec in ("jsr:@std/assert@1", "npm:x@1", "https://deno.land/x.ts", "node:fs", "x"):
+            with self.subTest(spec=spec):
+                self.repo.skriv({"supabase/functions/ny/index.ts": 'import "%s";\n' % spec})
+                with self.assertRaisesRegex(ed.KravFel, "människa"):
+                    ed.importstangning(self.repo.rot, "ny")
+
+    def test_trasig_funktion_stoppar_inte_planen_for_de_andra(self):
+        self.repo.skriv({"supabase/functions/ny/index.ts": "await import(`./${x}`);\n",
+                         "supabase/functions/_shared/vertex.ts": "export const V = 5;\n"})
+        efter = self.repo.commit("trasig", "2026-11-02T10:00:00Z")
+        self.assertEqual(ed.berorda(self.repo.rot, {"supabase/functions/_shared/vertex.ts"}),
+                         ["ny", "nyckel", "vaxel"])
+        kand, _ = ed.valj("push", self.repo.forsta, efter, "", "")
+        self.assertEqual([k[0] for k in kand], ["ny", "nyckel", "vaxel"])
+        drift_ = {"vaxel": drift(3, 0), "ny": dict(drift(1, 0), slug="ny")}
+        plan, rader = ed.planera(FakeSb(funktioner=drift_), "push", self.repo.forsta, efter)
+        self.assertEqual([p["namn"] for p in plan], ["vaxel"])
+        self.assertIn("`ny`: import() utan fast sökväg", "\n".join(rader))
+
+    def test_symlank_i_funktionen_godtas_inte(self):
+        os.symlink("/etc/passwd", self.repo.rot / "supabase/functions/vaxel/core.ts.lank")
+        self.repo.skriv({"supabase/functions/vaxel/index.ts": 'import "./core.ts.lank";\n'})
+        c = self.repo.commit("lank", "2026-11-02T10:00:00Z")
+        with self.assertRaises(ed.KravFel):
+            ed.importstangning(self.repo.rot, "vaxel", ed.las_commit(c))
+        with self.assertRaises(ed.KravFel):
+            ed.importstangning(self.repo.rot, "vaxel")
 
     def test_funktionsnamn_utan_shared(self):
         self.assertEqual(ed.funktionsnamn(self.repo.rot), ["ny", "nyckel", "publicera", "vaxel"])
@@ -156,7 +194,8 @@ class ImporterOchAndringar(unittest.TestCase):
 class Krav(unittest.TestCase):
     def test_giltig_kravfil(self):
         self.assertEqual(ed.tolka_krav(json.dumps(dict(KRAV_OK, migrationer=["225", "223"], kommentar="x"))),
-                         dict(KRAV_OK, migrationer=["223", "225"]))
+                         dict(KRAV_OK, migrationer=["223", "225"], manniska=False))
+        self.assertTrue(ed.tolka_krav(json.dumps(dict(KRAV_OK, manniska=True)))["manniska"])
 
     def test_ogiltiga_kravfiler(self):
         fel = [
@@ -170,6 +209,7 @@ class Krav(unittest.TestCase):
             json.dumps(dict(KRAV_OK, rokprov={"metod": "OPTIONS", "status": 404})),
             json.dumps(dict(KRAV_OK, rokprov={"metod": "OPTIONS", "status": True})),
             json.dumps(dict(KRAV_OK, import_map="x.json")),
+            json.dumps(dict(KRAV_OK, manniska="true")), json.dumps(dict(KRAV_OK, manniska=1)),
         ]
         for text in fel:
             with self.subTest(text=text), self.assertRaises(ed.KravFel):
@@ -183,6 +223,18 @@ class Krav(unittest.TestCase):
         self.assertEqual({n for n, k in med.items() if not k["verify_jwt"]},
                          {"vaxel", "stripe-webhook", "utskick-svar", "avregistrera", "besok"})
         self.assertEqual(med["vaxel"]["migrationer"], ["167", "209", "223", "225"])
+        # Golvet i koden och märkningen i kraver.json är samma lista (Tobias 2026-11-05).
+        self.assertEqual({n for n, k in med.items() if k["manniska"]}, ed.MANNISKA)
+        self.assertEqual(ed.MANNISKA, {"utskick", "utskick-svar", "avregistrera", "publicera", "stripe",
+                                       "stripe-webhook", "besok"})
+        self.assertEqual(ed.NYCKLAR, {"nyckelkontroll"})
+        self.assertEqual(ed.MANNISKA_MODULER, {"supabase/functions/_shared/instantly.ts",
+                                               "supabase/functions/_shared/stripe.ts",
+                                               "supabase/functions/_shared/vercel.ts"})
+        # Klassen per funktion i repot, med importslutningen.
+        klasser = {n: ed.klass(n, k, ed.importstangning(ROOT, n)) for n, k in med.items()}
+        self.assertEqual({n for n, k in klasser.items() if k == "A"}, {"vaxel", "zeus-dialog"})
+        self.assertEqual({n for n, k in klasser.items() if k == "C"}, {"nyckelkontroll"})
         self.assertIn("225", med["nyckelkontroll"]["migrationer"])
         filer = ed.migrationsfiler(ROOT)
         for namn, krav in med.items():
@@ -273,7 +325,9 @@ class Nodstopp(unittest.TestCase):
 
 class FakeSb:
     def __init__(self, nodstopp=True, funktioner=None, migrationer=("223",), kvitton=None, versioner=None,
-                 senast=None):
+                 senast=None, fragor=None):
+        self._fragor = list(fragor or [])
+        self.fragerader, self.verkstallda = [], []
         self._nodstopp = nodstopp
         self._funktioner = funktioner or {}
         self._migrationer = set(migrationer)
@@ -299,7 +353,7 @@ class FakeSb:
         return self._versioner.pop(0)
 
     def senast_driftsatt(self, namn):
-        return self._senast
+        return self._senast, None
 
     def kvitto(self, data):
         self.kvittorader.append(data)
@@ -307,6 +361,26 @@ class FakeSb:
     def larm(self, *args):
         self.larmrader.append(args)
         return "fraga-1"
+
+    def fragor(self, namn, commit=None):
+        markor = "Bindning: " + ed.bindning(namn, commit or "")
+        return [dict(f) for f in self._fragor if markor in f["forklaring"]]
+
+    def fraga(self, rubrik, forklaring, vid_ja, vid_nej):
+        ny = {"id": "f%d" % (len(self._fragor) + 1), "status": "vantar", "forklaring": forklaring}
+        self._fragor.append(ny)
+        self.fragerader.append((rubrik, forklaring, vid_ja, vid_nej))
+        return ny["id"]
+
+    def verkstall(self, fraga_id, status, resultat):
+        self.verkstallda.append((fraga_id, status, resultat))
+        for f in self._fragor:
+            if f["id"] == fraga_id:
+                f["status"] = status
+
+
+def fraga(namn, commit, status, id_="f9"):
+    return {"id": id_, "status": status, "forklaring": "x\nBindning: " + ed.bindning(namn, commit)}
 
 
 def drift(version, updated_at, verify_jwt=False):
@@ -333,7 +407,7 @@ class Planera(unittest.TestCase):
 
     def test_vantande_lage_tar_funktioner_som_andrats_efter_driften(self):
         plan, rader = ed.planera(FakeSb(funktioner=self.funktioner()), "schedule", "", self.head)
-        self.assertEqual([p["namn"] for p in plan], ["publicera", "vaxel"])
+        self.assertEqual([(p["namn"], p["fraga"]) for p in plan], [("publicera", "skapa"), ("vaxel", None)])
         text = "\n".join(rader)
         self.assertIn("`ny`: saknar kraver.json", text)
 
@@ -396,30 +470,73 @@ class Driftsattning(unittest.TestCase):
         self.ny = self.repo.commit("ny", "2026-11-03T10:00:00Z")
         self.start = 1793700000000
         self.deployer = []
+        self.kataloger = []
 
-    def deploy(self, ok=True):
+    def deploy(self, ok=True, fel=None):
         def gor(katalog, namn, verify_jwt, token):
+            if fel:
+                raise fel
+            filer = sorted(p.relative_to(katalog).as_posix() for p in Path(katalog).rglob("*") if p.is_file())
+            self.kataloger.append((filer, (Path(katalog) / "supabase/config.toml").read_text(encoding="utf-8")))
             core = (Path(katalog) / "supabase/functions/vaxel/core.ts").read_text(encoding="utf-8")
             self.deployer.append((namn, verify_jwt, token, core.strip()))
             return ok, "exit 0" if ok else "exit 1"
         return gor
 
-    def kor(self, sb, prov_svar, deploy_ok=True, post=None):
+    def kor(self, sb, prov_svar, deploy_ok=True, post=None, fel=None):
         prov = mock.Mock(side_effect=list(prov_svar))
-        d = ed.Driftsattare(sb, "sbp_hemlig", deploy=self.deploy(deploy_ok), prov=prov, klocka=lambda: self.start)
+        d = ed.Driftsattare(sb, "sbp_hemlig", deploy=self.deploy(deploy_ok, fel), prov=prov,
+                            klocka=lambda: self.start)
         return d.kor(post or {"namn": "vaxel", "commit": self.ny, "test": "gron", "lage": "push"}), prov
 
     def test_lyckad_deploy_ger_kvitto(self):
-        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000)])
+        sb = FakeSb(versioner=[drift(3, 1), dict(drift(4, self.start + 5000), ezbr_sha256="e4")])
         (status, text), prov = self.kor(sb, [(True, 405)])
         self.assertEqual(status, "driftsatt")
         self.assertEqual(self.deployer, [("vaxel", False, "sbp_hemlig", "export const K = 2;")])
         prov.assert_called_once()
         rad = sb.kvittorader[0]
-        self.assertEqual((rad["status"], rad["commit"], rad["version_fore"], rad["version_efter"]),
-                         ("driftsatt", self.ny, 3, 4))
+        self.assertEqual((rad["status"], rad["commit"], rad["version_fore"], rad["version_efter"], rad["test"],
+                          rad["ezbr_sha256"]), ("driftsatt", self.ny, 3, 4, "gron", "e4"))
         self.assertNotIn("sbp_hemlig", json.dumps(sb.kvittorader))
         self.assertEqual(sb.larmrader, [])
+
+    def test_deployen_gors_fran_en_ren_katalog_med_genererad_config(self):
+        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000)])
+        self.kor(sb, [(True, 405)])
+        filer, config = self.kataloger[0]
+        self.assertEqual(filer, ["supabase/config.toml", "supabase/functions/_shared/vertex.ts",
+                                 "supabase/functions/vaxel/core.ts", "supabase/functions/vaxel/index.ts"])
+        self.assertEqual(config, 'project_id = "zxxxmxrhvhxpvgqebqhb"\n\n[functions.vaxel]\nverify_jwt = false\n')
+
+    def test_verify_jwt_tas_fran_driften_fore_deployen(self):
+        sb = FakeSb(versioner=[drift(3, 1, True)])
+        (status, text), _ = self.kor(sb, [])
+        self.assertEqual((status, self.deployer), ("nekad", []))
+        self.assertIn("verify_jwt", text)
+
+    def test_styrfiler_i_repot_stoppar_deployen(self):
+        for fil in ("supabase/config.toml", "supabase/.env", "supabase/functions/deno.json",
+                    "supabase/functions/vaxel/import_map.json", "deno.json"):
+            with self.subTest(fil=fil):
+                self.repo.skriv({fil: "x"})
+                c = self.repo.commit("styr", "2026-11-04T10:00:00Z")
+                self.assertEqual(ed.styrfiler_vid(c), [fil])
+                with self.assertRaises(ed.KravFel):
+                    with ed.Ren(c, "vaxel", False):
+                        pass
+                with self.assertRaisesRegex(ed.Stopp, "styrfiler"):
+                    ed.planera(FakeSb(), "schedule", "", c)
+                _git(self.repo.rot, "rm", "-q", fil)
+                self.repo.commit("bort", "2026-11-04T11:00:00Z")
+        self.assertEqual(ed.styrfiler(["supabase/functions/deno.lock", "supabase/migrations/STATUS.json",
+                                       "sites-admin/package.json"]), [])
+
+    def test_cli_far_bara_ren_miljo(self):
+        with mock.patch.dict(os.environ, {"SUPABASE_API_URL": "https://ond.example", "PATH": "/bin"}):
+            env = ed.cli_env("sbp_x", "/tmp/hem")
+        self.assertEqual(set(env), {"PATH", "HOME", "XDG_CONFIG_HOME", "LC_ALL", "SUPABASE_ACCESS_TOKEN", "DO_NOT_TRACK"})
+        self.assertEqual(env["HOME"], "/tmp/hem")
 
     def test_rod_test_ger_ingen_deploy(self):
         sb = FakeSb()
@@ -434,70 +551,340 @@ class Driftsattning(unittest.TestCase):
         self.assertEqual((status, self.deployer), ("vantar", []))
         self.assertIn("223", text)
 
-    def test_misslyckat_rokprov_aterstaller_foregaende_och_larmar(self):
-        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000), drift(4, self.start + 5000),
-                               drift(5, self.start + 9000)], senast=self.gammal)
+    def test_misslyckat_rokprov_aterstaller_verifierad_version_och_larmar_fore_kvittot(self):
+        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000), drift(5, self.start + 9000)],
+                    senast=self.gammal)
+        ordning = []
+        sb.larm = lambda *a: ordning.append("larm") or sb.larmrader.append(a) or "fraga-1"
+        sb.kvitto = lambda d: ordning.append("kvitto") or sb.kvittorader.append(d)
         (status, text), _ = self.kor(sb, [(False, 503), (True, 405)])
         self.assertEqual(status, "aterstalld")
         self.assertEqual([d[3] for d in self.deployer], ["export const K = 2;", "export const K = 1;"])
+        self.assertEqual([d[1] for d in self.deployer], [False, False])
         rad = sb.kvittorader[-1]
         self.assertEqual((rad["status"], rad["aterstalld_till"], rad["version_aterstalld"]),
                          ("aterstalld", self.gammal, 5))
-        self.assertEqual(len(sb.larmrader), 1)
+        self.assertEqual(ordning, ["larm", "kvitto"])
         rubrik, forklaring = sb.larmrader[0][:2]
         self.assertIn("vaxel", rubrik)
         self.assertIn("503", forklaring)
-        self.assertIn(self.gammal[:7], forklaring)
 
-    def test_aterstallningsmal_utan_kvitto_ar_commiten_fore_driftens_tid(self):
-        # Versionen i drift deployades 2026-11-02, alltså efter forsta (11-01) men före ny (11-03).
-        fore_ms = 1793620800000
-        sb = FakeSb(versioner=[drift(3, fore_ms), drift(4, self.start + 5000), drift(4, self.start + 5000),
-                               drift(5, self.start + 9000)])
-        (status, _), _ = self.kor(sb, [(False, 500), (True, 405)])
-        self.assertEqual(status, "aterstalld")
-        self.assertEqual(sb.kvittorader[-1]["aterstalld_till"], self.gammal)
-
-    def test_misslyckad_aterstallning_larmar(self):
-        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000), drift(4, self.start + 5000),
-                               drift(5, self.start + 9000)], senast=self.gammal)
-        (status, _), _ = self.kor(sb, [(False, 503), (False, 503)])
-        self.assertEqual(status, "aterstallning_misslyckad")
-        self.assertIn("lyckades inte", sb.larmrader[0][1])
-
-    def test_ingen_tidigare_commit_larmar_utan_aterstallning(self):
+    def test_utan_verifierat_kvitto_ingen_aterstallning_men_larm(self):
         sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000)])
-        post = {"namn": "vaxel", "commit": self.gammal, "test": "gron"}
-        (status, _), _ = self.kor(sb, [(False, 503)], post=post)
+        (status, text), _ = self.kor(sb, [(False, 500)])
         self.assertEqual(status, "aterstallning_misslyckad")
         self.assertEqual(len(self.deployer), 1)
         self.assertEqual(len(sb.larmrader), 1)
+        self.assertIn("ingen verifierad tidigare version", text)
 
-    def test_misslyckad_deploy_utan_ny_version_aterstalls_inte(self):
-        sb = FakeSb(versioner=[drift(3, 1)])
+    def test_aterstallningsmal_utanfor_main_godtas_inte(self):
+        _git(self.repo.rot, "checkout", "-q", "-b", "sido")
+        self.repo.skriv({"supabase/functions/vaxel/core.ts": "export const K = 9;\n"})
+        sido = self.repo.commit("sido", "2026-11-02T10:00:00Z")
+        _git(self.repo.rot, "checkout", "-q", "main")
+        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000)], senast=sido)
+        (status, _), _ = self.kor(sb, [(False, 500)])
+        self.assertEqual((status, len(self.deployer)), ("aterstallning_misslyckad", 1))
+
+    def test_misslyckad_aterstallning_larmar(self):
+        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000), drift(5, self.start + 9000)],
+                    senast=self.gammal)
+        (status, _), _ = self.kor(sb, [(False, 503), (False, 503)])
+        self.assertEqual(status, "aterstallning_misslyckad")
+        self.assertIn("Ingen återställning", sb.larmrader[0][1])
+
+    def test_cli_fel_utan_ny_version_larmar(self):
+        sb = FakeSb(versioner=[drift(3, 1), drift(3, 1)])
         (status, _), prov = self.kor(sb, [], deploy_ok=False)
         self.assertEqual(status, "misslyckad")
         prov.assert_not_called()
-        self.assertEqual(sb.larmrader, [])
-        sb = FakeSb(versioner=[drift(3, 1), drift(3, 1)])
-        (status, text), _ = self.kor(sb, [])
-        self.assertEqual(status, "misslyckad")
-        self.assertIn("versionen ökade inte", text)
+        self.assertEqual(len(sb.larmrader), 1)
+        self.assertEqual(sb.kvittorader[0]["status"], "misslyckad")
+
+    def test_cli_fel_men_ny_version_kontrolleras_och_larmar(self):
+        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000)])
+        (status, _), prov = self.kor(sb, [(True, 405)], deploy_ok=False)
+        self.assertEqual(status, "driftsatt")
+        prov.assert_called_once()
+        self.assertEqual(len(sb.larmrader), 1)
+        self.assertIn("CLI gav fel", sb.larmrader[0][0])
+
+    def test_tredje_misslyckade_forsoket_larmar_en_gang(self):
+        for tidigare, larm in ((0, 0), (1, 0), (2, 1)):
+            with self.subTest(tidigare=tidigare):
+                kv = {("vaxel", self.ny): {"misslyckad": tidigare}} if tidigare else {}
+                sb = FakeSb(versioner=[drift(3, 1), drift(3, 1)], kvitton=kv)
+                (status, text), _ = self.kor(sb, [])
+                self.assertEqual(status, "misslyckad")
+                self.assertIn("versionen ökade inte", text)
+                self.assertEqual(len(sb.larmrader), larm)
+
+    def test_ovantat_fel_efter_att_deployen_startat_larmar(self):
+        sb = FakeSb(versioner=[drift(3, 1)])
+        (status, text), _ = self.kor(sb, [], fel=RuntimeError("nätet föll"))
+        self.assertEqual(status, "larm")
+        self.assertEqual(len(sb.larmrader), 1)
+        self.assertEqual(sb.kvittorader[0]["status"], "larm")
+        # Larmet läggs även om kvittot inte kan skrivas, och kvittot även om larmet inte kan läggas.
+        sb = FakeSb(versioner=[drift(3, 1)])
+        sb.kvitto = mock.Mock(side_effect=RuntimeError("HTTP 500"))
+        (status, _), _ = self.kor(sb, [], fel=RuntimeError("x"))
+        self.assertEqual((status, len(sb.larmrader)), ("larm", 1))
+        sb = FakeSb(versioner=[drift(3, 1)])
+        sb.larm = mock.Mock(side_effect=RuntimeError("HTTP 500"))
+        (status, _), _ = self.kor(sb, [], fel=RuntimeError("x"))
+        self.assertEqual((status, sb.kvittorader[0]["status"]), ("larm", "larm"))
 
     def test_andrad_verify_jwt_efter_deploy_aterstalls(self):
-        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000, True), drift(4, self.start + 5000, True),
-                               drift(5, self.start + 9000)], senast=self.gammal)
-        (status, text), prov = self.kor(sb, [(True, 405)])
+        sb = FakeSb(versioner=[drift(3, 1), drift(4, self.start + 5000, True), drift(5, self.start + 9000)],
+                    senast=self.gammal)
+        (status, text), _ = self.kor(sb, [(True, 405)])
         self.assertEqual(status, "aterstalld")
         self.assertIn("verify_jwt", text)
 
     def test_bedom_version(self):
-        krav = KRAV_OK
-        self.assertTrue(ed.bedom_version(drift(1, 0), drift(2, 10_000), 10_000, krav)[0])
-        self.assertEqual(ed.bedom_version(drift(2, 0), drift(2, 10_000), 10_000, krav)[2], False)
-        self.assertFalse(ed.bedom_version(drift(1, 0), drift(2, 0), 100_000, krav)[0])
-        self.assertTrue(ed.bedom_version(drift(1, 0), dict(drift(2, 10_000), import_map=True), 10_000, krav)[2])
-        self.assertFalse(ed.bedom_version(drift(1, 0), None, 0, krav)[0])
+        self.assertTrue(ed.bedom_version(drift(1, 0), drift(2, 10_000), 10_000, False)[0])
+        self.assertEqual(ed.bedom_version(drift(2, 0), drift(2, 10_000), 10_000, False)[2], False)
+        self.assertEqual(ed.bedom_version(drift(1, 0), drift(2, 0), 100_000, False)[:3:2], (False, True))
+        self.assertEqual(ed.bedom_version(drift(1, 0), dict(drift(2, 10_000), import_map=True), 10_000, False)[2],
+                         True)
+        self.assertFalse(ed.bedom_version(drift(1, 0), None, 0, False)[0])
+
+
+class Manniska(unittest.TestCase):
+    """Funktioner som når andra människor deployas bara efter Tobias ja för exakt funktion och commit."""
+
+    def setUp(self):
+        self.repo = Repo()
+        self.addCleanup(self.repo.close)
+        patcher = mock.patch.object(ed, "ROOT", self.repo.rot)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.repo.skriv({"supabase/functions/nyckel/kontroll.ts": "export const R = 2;\n"})
+        self.a = self.repo.commit("a", "2026-11-03T10:00:00Z")
+        self.repo.skriv({"supabase/functions/nyckel/kontroll.ts": "export const R = 3;\n"})
+        self.b = self.repo.commit("b", "2026-11-04T10:00:00Z")
+        self.deployer = []
+
+    def deploy(self, katalog, namn, verify_jwt, token):
+        self.deployer.append((namn, (Path(katalog) / "supabase/functions/nyckel/kontroll.ts").read_text().strip()))
+        return True, "exit 0"
+
+    def driftsattare(self, sb):
+        return ed.Driftsattare(sb, "sbp_x", deploy=self.deploy, prov=mock.Mock(return_value=(True, 405)),
+                               klocka=lambda: 1793900000000)
+
+    def post(self, commit, fraga="skapa"):
+        return {"namn": "publicera", "commit": commit, "test": "gron", "lage": "vantande", "fraga": fraga,
+                "version_i_drift": 2, "deployad_updated_at": 1793440000000}
+
+    def test_golvet_galler_aven_utan_markning(self):
+        self.assertTrue(ed.kraver_manniska("utskick", {"manniska": False}))
+        self.assertTrue(ed.kraver_manniska("utskick", None))
+        self.assertTrue(ed.kraver_manniska("ny", {"manniska": True}))
+        self.assertFalse(ed.kraver_manniska("vaxel", {"manniska": False}))
+
+    def test_ingen_automatisk_deploy_och_en_fraga_laggs(self):
+        sb = FakeSb()
+        status, text = self.driftsattare(sb).kor(self.post(self.b))
+        self.assertEqual(status, "vantar_ja")
+        self.assertEqual(self.deployer, [])
+        self.assertEqual(len(sb.fragerader), 1)
+        rubrik, forklaring, vid_ja, vid_nej = sb.fragerader[0]
+        self.assertEqual(rubrik, "BK-B: deploy av publicera väntar på ditt ja")
+        self.assertIn("Commit: %s" % self.b, forklaring)
+        self.assertIn("- supabase/functions/nyckel/kontroll.ts", forklaring)
+        self.assertIn("Skäl:", forklaring)
+        self.assertIn("Bindning: edge-deploy:publicera@%s" % self.b, forklaring)
+        self.assertNotIn("export const", forklaring)  # bara filnamn, inget innehåll
+        self.assertEqual(sb.kvittorader, [])
+
+    def test_aven_en_plan_utan_fraga_deployar_inte(self):
+        sb = FakeSb()
+        status, _ = self.driftsattare(sb).kor(self.post(self.b, fraga=None))
+        self.assertEqual((status, self.deployer, len(sb.fragerader)), ("vantar_ja", [], 1))
+
+    def test_samma_commit_ger_bara_en_fraga(self):
+        sb = FakeSb(fragor=[fraga("publicera", self.b, "vantar")])
+        status, _ = self.driftsattare(sb).kor(self.post(self.b))
+        self.assertEqual((status, sb.fragerader, self.deployer), ("vantar_ja", [], []))
+
+    def test_ja_for_en_commit_galler_inte_en_annan(self):
+        sb = FakeSb(fragor=[fraga("publicera", self.a, "ja", "fa")])
+        status, _ = self.driftsattare(sb).kor(self.post(self.b, fraga="fa"))
+        self.assertEqual((status, self.deployer), ("vantar_ja", []))
+        self.assertEqual(len(sb.fragerader), 1)
+        self.assertIn(self.b, sb.fragerader[0][1])
+        # Ja för en annan funktion vid samma commit gäller inte heller.
+        sb = FakeSb(fragor=[fraga("utskick", self.b, "ja", "fu")])
+        status, _ = self.driftsattare(sb).kor(self.post(self.b, fraga="fu"))
+        self.assertEqual((status, self.deployer), ("vantar_ja", []))
+
+    def test_ja_for_exakt_commiten_deployar_och_verkstaller(self):
+        sb = FakeSb(fragor=[fraga("publicera", self.a, "ja", "fa")],
+                    versioner=[drift(2, 1, True), drift(3, 1793900005000, True)])
+        status, _ = self.driftsattare(sb).kor(self.post(self.a, fraga="fa"))
+        self.assertEqual(status, "driftsatt")
+        self.assertEqual(self.deployer, [("publicera", "export const R = 2;")])
+        self.assertEqual(sb.verkstallda[0][:2], ("fa", "verkstalld"))
+
+    def test_misslyckad_deploy_efter_ja_verkstalls_som_misslyckad(self):
+        sb = FakeSb(fragor=[fraga("publicera", self.a, "ja", "fa")], versioner=[drift(2, 1, True), drift(2, 1, True)])
+        status, _ = self.driftsattare(sb).kor(self.post(self.a, fraga="fa"))
+        self.assertEqual(status, "misslyckad")
+        self.assertEqual(sb.verkstallda[0][:2], ("fa", "misslyckad"))
+
+    def test_nej_stoppar(self):
+        sb = FakeSb(fragor=[fraga("publicera", self.b, "nej", "fn")])
+        status, text = self.driftsattare(sb).kor(self.post(self.b, fraga="fn"))
+        self.assertEqual((status, self.deployer, sb.fragerader), ("vantar_ja", [], []))
+        self.assertIn("nej", text)
+        drift_ = {"publicera": dict(drift(2, 0, True), slug="publicera")}
+        plan, rader = ed.planera(FakeSb(funktioner=drift_, fragor=[fraga("publicera", self.b, "nej")]),
+                                 "schedule", "", self.b)
+        self.assertEqual(plan, [])
+        self.assertIn("Tobias sa nej", "\n".join(rader))
+
+    def test_ny_commit_ger_ny_fraga_och_den_gamla_blir_inaktuell(self):
+        sb = FakeSb(fragor=[fraga("publicera", self.a, "vantar", "fa")])
+        self.driftsattare(sb).kor(self.post(self.b))
+        self.assertEqual(sb.verkstallda[0][:2], ("fa", "inaktuell"))
+        self.assertEqual(len(sb.fragerader), 1)
+
+    def test_planen_binder_till_funktionens_senaste_andring(self):
+        """En orelaterad commit på main ändrar inte commiten som frågan gäller."""
+        self.repo.skriv({"supabase/functions/vaxel/core.ts": "export const K = 7;\n"})
+        c = self.repo.commit("orelaterad", "2026-11-05T10:00:00Z")
+        drift_ = {"publicera": dict(drift(2, 0, True), slug="publicera")}
+        plan, _ = ed.planera(FakeSb(funktioner=drift_), "schedule", "", c)
+        self.assertEqual([(p["namn"], p["commit"], p["fraga"]) for p in plan], [("publicera", self.b, "skapa")])
+        plan, rader = ed.planera(FakeSb(funktioner=drift_, fragor=[fraga("publicera", self.b, "vantar")]),
+                                 "schedule", "", c)
+        self.assertEqual(plan, [])
+        self.assertIn("väntar på Tobias ja", "\n".join(rader))
+        plan, _ = ed.planera(FakeSb(funktioner=drift_, fragor=[fraga("publicera", self.b, "ja", "fb")]),
+                             "schedule", "", c)
+        self.assertEqual([(p["commit"], p["fraga"]) for p in plan], [(self.b, "fb")])
+
+    def test_import_av_utskicks_eller_betalmoduler_ger_bk_b(self):
+        self.repo.skriv({"supabase/functions/_shared/stripe.ts": "export const S = 1;\n",
+                         "supabase/functions/vaxel/index.ts": 'import { S } from "../_shared/stripe.ts";\n'})
+        c = self.repo.commit("stripe", "2026-11-05T10:00:00Z")
+        filer = ed.importstangning(self.repo.rot, "vaxel", ed.las_commit(c))
+        self.assertEqual(ed.klass("vaxel", KRAV_OK, filer), "B")
+        drift_ = {"vaxel": drift(3, 0)}
+        plan, _ = ed.planera(FakeSb(funktioner=drift_), "schedule", "", c)
+        self.assertEqual([(p["namn"], p["klass"], p["fraga"]) for p in plan], [("vaxel", "B", "skapa")])
+
+    def test_bk_c_deployas_aldrig_inte_ens_efter_ja(self):
+        with mock.patch.object(ed, "NYCKLAR", frozenset({"publicera"})):
+            sb = FakeSb()
+            status, _ = self.driftsattare(sb).kor(self.post(self.b))
+            self.assertEqual((status, self.deployer), ("vantar_ja", []))
+            self.assertEqual(sb.fragerader[0][0], "BK-C: deploy av publicera kräver en människa")
+            self.assertIn("aldrig", sb.fragerader[0][2])
+            sb = FakeSb(fragor=[fraga("publicera", self.b, "ja", "fb")])
+            status, _ = self.driftsattare(sb).kor(self.post(self.b, fraga="fb"))
+            self.assertEqual((status, self.deployer, sb.verkstallda), ("vantar_ja", [], []))
+            drift_ = {"publicera": dict(drift(2, 0, True), slug="publicera")}
+            plan, rader = ed.planera(FakeSb(funktioner=drift_, fragor=[fraga("publicera", self.b, "ja")]),
+                                     "schedule", "", self.b)
+            self.assertEqual(plan, [])
+            self.assertIn("BK-C", "\n".join(rader))
+
+    def test_dispatch_kraver_ocksa_ja(self):
+        drift_ = {"publicera": dict(drift(2, 0, True), slug="publicera")}
+        plan, _ = ed.planera(FakeSb(funktioner=drift_), "workflow_dispatch", "", self.b, "publicera", self.a)
+        self.assertEqual([(p["commit"], p["fraga"]) for p in plan], [(self.a, "skapa")])
+
+
+class ForstaKorningen(unittest.TestCase):
+    """Mot driften 2026-11-05: första schemakörningen efter merge deployar inget som når andra människor."""
+
+    UPDATED = {"nyckelkontroll": 1792940282089, "vaxel": 1793519133575, "avregistrera": 1792235849216,
+               "utskick-svar": 1792235878314, "utskick": 1792236049990, "publicera": 1792255634761,
+               "stripe-webhook": 1792243696438, "stripe": 1792248117447, "besok": 1792248123719,
+               "zeus-dialog": 1793639157075}
+    JWT = {"nyckelkontroll": True, "vaxel": False, "avregistrera": False, "utskick-svar": False, "utskick": True,
+           "publicera": True, "stripe-webhook": False, "stripe": True, "besok": False, "zeus-dialog": True}
+
+    def test_inget_ur_listan_deployas(self):
+        if not ed.commit_finns("de25dd2c2a02848294584ed59fbef92ee17b3c8f"):
+            self.skipTest("historiken till 225 saknas i utcheckningen")
+        head = ed.git("rev-parse", "HEAD").stdout.strip()
+        funk = {n: {"slug": n, "version": 1, "updated_at": u, "verify_jwt": self.JWT[n], "import_map": False}
+                for n, u in self.UPDATED.items()}
+        status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
+        sb = FakeSb(funktioner=funk, migrationer=status["i_drift"])
+        plan, _ = ed.planera(sb, "schedule", "", head)
+        for post in plan:
+            if post["namn"] in ed.MANNISKA:
+                self.assertEqual(post["fraga"], "skapa", post["namn"])
+        self.assertTrue({"publicera", "utskick"} <= {p["namn"] for p in plan})
+        self.assertFalse({"vaxel", "nyckelkontroll"} & {p["namn"] for p in plan})  # väntar på 225
+        deploy = mock.Mock()
+        d = ed.Driftsattare(sb, "sbp_x", deploy=deploy, prov=mock.Mock())
+        for post in plan:
+            if post["namn"] in ed.MANNISKA:
+                status_, _ = d.kor(dict(post, test="gron"))
+                self.assertEqual(status_, "vantar_ja")
+        deploy.assert_not_called()
+        self.assertEqual({r[0] for r in sb.fragerader},
+                         {"BK-B: deploy av %s väntar på ditt ja" % p["namn"] for p in plan
+                          if p["namn"] in ed.MANNISKA})
+
+
+class MellanJobben(unittest.TestCase):
+    def setUp(self):
+        self.repo = Repo()
+        self.addCleanup(self.repo.close)
+        patcher = mock.patch.object(ed, "ROOT", self.repo.rot)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_testjobbet_ger_bara_gront_eller_rott(self):
+        head = _git(self.repo.rot, "rev-parse", "HEAD")
+        plan = [{"namn": "vaxel", "commit": head, "fraga": None, "extra": "x"},
+                {"namn": "nyckel", "commit": head}]
+        utfall = iter([True, False])
+        resultat, _ = ed.testa(plan, kor=lambda katalog, namn: next(utfall))
+        self.assertEqual(resultat, [{"namn": "vaxel", "commit": head, "test": "gron"},
+                                    {"namn": "nyckel", "commit": head, "test": "rod"}])
+
+    def test_testresultat_lases_bara_som_gront_eller_rott(self):
+        a = "a" * 40
+        text = json.dumps([{"namn": "vaxel", "commit": a, "test": "gron", "fraga": "f1", "klass": "A"},
+                           {"namn": "besok", "commit": a, "test": "kanske"}])
+        self.assertEqual(ed.testresultat(text), {("vaxel", a): "gron"})
+
+    def test_driftsatt_anvander_sin_egen_plan(self):
+        a, b = "a" * 40, "b" * 40
+        kor = []
+
+        class D:
+            def __init__(self, *args, **kw):
+                pass
+
+            def kor(self, post):
+                kor.append((post["namn"], post["commit"], post["test"], post.get("fraga")))
+                return "driftsatt", "ok"
+        with mock.patch.object(ed, "Driftsattare", D):
+            fel, rader = ed.driftsatt(None, "sbp_x", [{"namn": "vaxel", "commit": a, "fraga": None},
+                                                      {"namn": "besok", "commit": b, "fraga": "skapa"}],
+                                      {("vaxel", a): "gron", ("zeus-dialog", a): "gron", ("besok", a): "gron"})
+        self.assertEqual(kor, [("vaxel", a, "gron", None)])
+        self.assertFalse(fel)
+        self.assertIn("inte testad", "\n".join(rader))
+
+    def test_utskrift_kan_inte_ge_workflowkommandon(self):
+        with mock.patch("sys.stdout") as ut:
+            ed.utan_kommandon("::set-output name=plan::[]\n::add-mask::x")
+        skrivet = "".join(c.args[0] for c in ut.write.call_args_list)
+        rader = skrivet.splitlines()
+        self.assertTrue(rader[0].startswith("::stop-commands::"))
+        nyckel = rader[0].split("::")[2]
+        self.assertEqual(rader[-1], "::%s::" % nyckel)
+        self.assertEqual(len(nyckel), 32)
 
 
 class SupabaseAnrop(unittest.TestCase):
@@ -535,6 +922,18 @@ class SupabaseAnrop(unittest.TestCase):
         self.assertTrue(query.startswith("insert into agent_events (event_type, data) values ('edge_deploy', '"))
         self.assertIn("it''s", query)
         self.assertTrue(query.endswith("'::jsonb)"))
+
+    def test_fragor_och_verkstallning(self):
+        self.sb.fragor("utskick", "a" * 40)
+        q = self.anrop[-1][3]["query"]
+        self.assertIn("from zeus_agarbeslut where fragat_av = 'edge-deploy'", q)
+        self.assertIn("'Bindning: edge-deploy:utskick@%s'" % ("a" * 40), q)
+        self.sb.fraga("BK-B: deploy av utskick väntar på ditt ja", "Förklaring som är lång nog.", "ja", "nej")
+        self.assertTrue(self.anrop[-1][3]["query"].startswith(
+            "select zeus_agarbeslut_skapa('ovrigt', 'BK-B: deploy av utskick väntar på ditt ja', "))
+        self.sb.verkstall("f1", "verkstalld", "klart")
+        self.assertEqual(self.anrop[-1][3]["query"],
+                         "select zeus_agarbeslut_verkstall('f1'::uuid, 'verkstalld', 'klart')")
 
     def test_migrationer_lases_ur_schema_migrations(self):
         self.sb.migrationer({"223": "las_stor"})
@@ -602,6 +1001,21 @@ class Workflowet(unittest.TestCase):
         for rad in self.text.splitlines():
             if "uses:" in rad:
                 self.assertRegex(rad, r"@[0-9a-f]{40}$")
+
+    def test_skriptet_kors_isolerat_med_systemets_python(self):
+        self.assertEqual(self.text.count("run: /usr/bin/python3 -I scripts/edge_deploy.py "), 3)
+        self.assertNotIn("setup-python", self.text)
+        src = (ROOT / "scripts" / "edge_deploy.py").read_text(encoding="utf-8")
+        importer = set(re.findall(r"^(?:import|from) ([a-z_.]+)", src, re.MULTILINE))
+        self.assertTrue(importer <= {"json", "os", "posixpath", "re", "secrets", "shutil", "subprocess", "sys",
+                                     "tempfile", "time", "urllib.error", "urllib.request", "pathlib"}, importer)
+        self.assertIn('"--lock=" + str(ROOT / LASFIL), "--frozen"', src)
+        self.assertTrue((ROOT / ed.LASFIL).is_file())
+
+    def test_driftsatt_raknar_om_planen(self):
+        jobb = self.text[self.text.index("  driftsatt:\n"):]
+        for rad in ("EDGE_HANDELSE", "EDGE_FORE", "EDGE_EFTER", "EDGE_FUNKTION", "EDGE_COMMIT", "EDGE_RESULTAT"):
+            self.assertIn("          %s: ${{ " % rad, jobb)
 
     def test_inga_uttryck_i_skalkod(self):
         for rad in self.text.splitlines():

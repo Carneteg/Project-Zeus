@@ -1,5 +1,6 @@
 {
-  "kommentar": "Stripe-RPC:erna (089). OPTIONS ger 405.",
+  "kommentar": "Når andra människor: deployas bara efter Tobias ja per commit (BK-B). Stripe-RPC:erna (089). OPTIONS ger 405.",
+  "manniska": true,
   "migrationer": ["089"],
   "verify_jwt": true,
   "rokprov": {"metod": "OPTIONS", "status": 405}

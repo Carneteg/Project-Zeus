@@ -1,5 +1,6 @@
 {
-  "kommentar": "Svarshändelserna (079). Huvudet prövas i databasen. OPTIONS ger 405.",
+  "kommentar": "Når andra människor: deployas bara efter Tobias ja per commit (BK-B). Svarshändelserna (079). Huvudet prövas i databasen. OPTIONS ger 405.",
+  "manniska": true,
   "migrationer": ["079"],
   "verify_jwt": false,
   "rokprov": {"metod": "OPTIONS", "status": 405}
