@@ -13,10 +13,13 @@ runner med bara de rättigheter det behöver:
             cloud/qodo/package-lock.json, installerad med npm ci) körs i --ci-läge med uppdraget att skriva tester
             för de ändrade filerna, och skillnaden räknas utan git. Bara NYA testfiler godtas: ändrar eller tar Qodo
             bort en befintlig fil, eller skapar något annat än en tillåten testfil, committas ingenting.
-            Qodo och koden i PR:en körs som en egen användare (zeus-qodo, utan sudo och grupper) i en kopia av PR:en
-            och kan inte skriva i runnerns kataloger. När Qodo är klart dödas alla användarens processer, även
-            frikopplade, och det prövas att ingen finns kvar. Först då kopieras resultatet ut, och paketet skrivs i en
-            NY katalog som prövas där. Bara den katalogen laddas upp (se Isolering, skriv_paket, prova_paket).
+            Qodo körs som en egen användare (zeus-qodo, utan sudo och grupper) i en systemd-sandlåda där inget utom
+            node går att köra (inget skal, ingen kod ur PR:en), med --permissions=rw och --tools=filesystem, och med
+            nätet spärrat till Qodos värdnamn (nftables och en lokal SNI-proxy). Ett prov i sandlådan före Qodo måste
+            visa att hem, arbetsyta, RUNNER_TEMP, skal och nätet utanför vitlistan är spärrade. Efteråt dödas alla
+            användarens processer och det prövas att ingen finns kvar; resultatet läses som en tar-ström och paketet
+            skrivs i en NY katalog som prövas där. Bara den laddas upp (se Isolering, skriv_paket, prova_paket).
+            Allt detta är skyddsnät: nyckeln finns i Qodos egen process.
   publicera (GITHUB_TOKEN: skriva)  ny runner; PR, gren och head kommer från platsjobbets utdata. Testerna prövas igen
             (nya sökvägar, tillåtna mönster, storlek) och blir EN egen commit "tester (Qodo-pilot)" ovanpå exakt den
             head som prövades, genom GitHubs Git Data API (ingen git körs i PR:ens kod). Grenen flyttas bara framåt.
@@ -31,11 +34,14 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import secrets
 import shutil
+import socket
 import stat
 import subprocess
 import sys
-import tempfile
+import tarfile
+import threading
 import time
 import unicodedata
 import urllib.error
@@ -59,21 +65,25 @@ MAX_KORNINGAR_SIDOR = 5
 # Qodo och PR:ens kod körs som den här användaren, i en kopia under ARBETSROT (se Isolering).
 ISOLERAD_ANVANDARE = "zeus-qodo"
 ARBETSROT = Path("/srv/zeus-qodo")
+# Det enda Qodo Command 0.36 når: CONFIG.PRODUCTION i dist/auth/index.js (HTTP och WebSocket mot samma värd).
+# Skickar servern en annan base_url (dist/utils/serverData.js) nekas den av nätspärren och Qodo stannar.
+QODO_VARDAR = ("api.ng.command.qodo.ai",)
 SHA = re.compile(r"^[0-9a-f]{40}$")
 GREN = re.compile(r"^zeus/[A-Za-z0-9._/-]{1,200}$")
 # Testfiler i Zeus repo. Allt annat som ändras gör att ingenting committas. Även under tests/ krävs ett testfilnamn.
 TESTFIL = re.compile(
     r"^(?:tests/(?:.+/)?(?:test_[^/]+\.py|[^/]+\.test\.m?js|test_[^/]+\.mjs)|cloud/test_[^/]+\.py|sites-admin/test-[^/]+\.cjs|"
-    r"(?:.+/)?test_[^/]+\.py|(?:.+/)?[^/]+_test\.(?:py|ts|mjs|js)|(?:.+/)?[^/]+\.test\.(?:mjs|js|ts|cjs))$"
+    r"(?:.+/)?test_[^/]+\.py|(?:.+/)?[^/]+_test\.(?:py|ts|mjs|js)|(?:.+/)?[^/]+\.test\.(?:mjs|js|ts|cjs))\Z"
 )
 # Aldrig, även om mönstret ovan matchar och oavsett skiftläge: databasproven, workflowens säkerhetsprov,
 # självtestets skript och filer eller mappar som Python laddar av sig själv (__init__, conftest, sitecustomize,
 # usercustomize) på alla nivåer.
 NEKADE = re.compile(
     r"^(?:tests/db/.*|cloud/test_workflow_[^/]*|(?:.*/)?selftest\.sh|"
-    r"(?:.*/)?(?:__init__|conftest|sitecustomize|usercustomize)(?:\.[^/]*)?(?:/.*)?)$",
-    re.IGNORECASE,
+    r"(?:.*/)?(?:__init__|conftest|sitecustomize|usercustomize)(?:\.[^/]*)?(?:/.*)?)\Z",
+    re.IGNORECASE | re.DOTALL,
 )
+OTILLATNA_TECKENKLASSER = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 UTESLUTNA_MAPPAR = {".git", "node_modules", "__pycache__", ".qodo"}
 
 
@@ -90,11 +100,14 @@ def normaliserad(sokvag):
     delar = sokvag.split("/")
     if any(d in ("", ".", "..") for d in delar):
         return False
+    # Inga kontroll-, format- (bland dem bidi- och nollbreddstecken), surrogat-, privata eller otilldelade tecken.
+    if any(unicodedata.category(c) in OTILLATNA_TECKENKLASSER for c in sokvag):
+        return False
     return PurePosixPath(sokvag).as_posix() == sokvag and unicodedata.normalize("NFC", sokvag) == sokvag
 
 
 def tillaten_testfil(sokvag):
-    return normaliserad(sokvag) and bool(TESTFIL.match(sokvag)) and not NEKADE.match(sokvag)
+    return normaliserad(sokvag) and bool(TESTFIL.fullmatch(sokvag)) and not NEKADE.fullmatch(sokvag)
 
 
 def _jamfor(sokvag):
@@ -247,32 +260,272 @@ def ogonblicksbild(rot):
     return bild
 
 
+# ------------------------------------------------------------------ nätspärren
+
+def _sni(data):
+    """Värdnamnet (SNI) i en TLS ClientHello, eller None. data är början av strömmen (en hel TLS-post)."""
+    try:
+        if len(data) < 5 or data[0] != 0x16:
+            return None
+        langd = int.from_bytes(data[3:5], "big")
+        h = data[5:5 + langd]
+        if len(h) < langd or not h or h[0] != 0x01:
+            return None
+        i = 4 + 2 + 32
+        i += 1 + h[i]                                        # session id
+        i += 2 + int.from_bytes(h[i:i + 2], "big")           # chiffersviter
+        i += 1 + h[i]                                        # komprimering
+        slut = i + 2 + int.from_bytes(h[i:i + 2], "big")
+        i += 2
+        while i + 4 <= slut:
+            typ, n = int.from_bytes(h[i:i + 2], "big"), int.from_bytes(h[i + 2:i + 4], "big")
+            if typ == 0:
+                e = h[i + 4:i + 4 + n]
+                if len(e) >= 5 and e[2] == 0:
+                    namn = e[5:5 + int.from_bytes(e[3:5], "big")]
+                    return namn.decode("ascii").lower()
+                return None
+            i += 4 + n
+    except (IndexError, UnicodeDecodeError):
+        return None
+    return None
+
+
+class SniProxy:
+    """Lokal proxy som runnern kör. All tcp/443 från den isolerade användaren omdirigeras hit av nftables. Proxyn läser
+    värdnamnet i TLS-handskakningen och kopplar bara vidare till ett namn i vitlistan, till den adress som runnern
+    slog upp innan Qodo startade. Allt annat stängs. Proxyn dekrypterar ingenting.
+
+    Varför inte en CONNECT-proxy: Qodo Command 0.36 öppnar sin WebSocket med paketet ws utan proxy-agent och gör
+    HTTP-anropen med axios, som inte tunnlar https genom CONNECT; HTTPS_PROXY skulle alltså inte användas."""
+
+    def __init__(self, tillatna):
+        self.tillatna = dict(tillatna)                     # värdnamn -> (ip, port)
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(64)
+        self.port = self.sock.getsockname()[1]
+        self.nekade = []
+        self._stopp = threading.Event()
+        threading.Thread(target=self._lyssna, daemon=True).start()
+
+    def _lyssna(self):
+        while not self._stopp.is_set():
+            try:
+                klient, _ = self.sock.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._hantera, args=(klient,), daemon=True).start()
+
+    def _hantera(self, klient):
+        uppstrom = None
+        try:
+            klient.settimeout(10)
+            data = b""
+            while len(data) < 5 or len(data) < 5 + int.from_bytes(data[3:5], "big"):
+                bit = klient.recv(16384)
+                if not bit or len(data) > 20000:
+                    break
+                data += bit
+            namn = _sni(data)
+            if namn not in self.tillatna:
+                self.nekade.append(namn or "(inget namn)")
+                return
+            uppstrom = socket.create_connection(self.tillatna[namn], timeout=10)
+            uppstrom.sendall(data)
+            klient.settimeout(None)
+            uppstrom.settimeout(None)
+            t = threading.Thread(target=self._pumpa, args=(uppstrom, klient), daemon=True)
+            t.start()
+            self._pumpa(klient, uppstrom)
+            t.join(timeout=5)
+        except OSError:
+            pass
+        finally:
+            for s in (klient, uppstrom):
+                if s is not None:
+                    try:
+                        s.close()
+                    except OSError:
+                        pass
+
+    @staticmethod
+    def _pumpa(fran, till):
+        try:
+            while True:
+                bit = fran.recv(65536)
+                if not bit:
+                    break
+                till.sendall(bit)
+        except OSError:
+            pass
+        finally:
+            try:
+                till.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
+
+    def stang(self):
+        self._stopp.set()
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+def nft_regler(anvandare, port, tabell="zeus_qodo"):
+    """Den isolerade användarens trafik: tcp/443 omdirigeras till proxyn, och det enda som släpps är tcp till
+    proxyns port på 127.0.0.1. Allt annat nekas, även udp och tcp 53, 127.0.0.53 och IPv6."""
+    return (
+        f"table inet {tabell} {{\n"
+        f"  chain nat_ut {{\n"
+        f"    type nat hook output priority -100; policy accept;\n"
+        f"    meta skuid \"{anvandare}\" tcp dport 443 redirect to :{port}\n"
+        f"  }}\n"
+        f"  chain ut {{\n"
+        f"    type filter hook output priority 0; policy accept;\n"
+        f"    meta skuid \"{anvandare}\" ip daddr 127.0.0.1 tcp dport {port} accept\n"
+        f"    meta skuid \"{anvandare}\" meta l4proto tcp reject with tcp reset\n"
+        f"    meta skuid \"{anvandare}\" reject\n"
+        f"  }}\n"
+        f"}}\n"
+    )
+
+
+class Natsparr:
+    """Vitlistan för den isolerade användaren: nftables (meta skuid) plus SniProxy. Värdnamnen slås upp av runnern
+    innan Qodo startar och skrivs i /etc/hosts, så att Qodo inte behöver DNS (som är spärrad)."""
+
+    def __init__(self, sh=subprocess.run, anvandare=ISOLERAD_ANVANDARE, vardar=QODO_VARDAR, uppslag=None,
+                 tabell="zeus_qodo", hosts="/etc/hosts"):
+        self.sh, self.anvandare, self.vardar, self.tabell, self.hosts = sh, anvandare, tuple(vardar), tabell, hosts
+        self.uppslag = uppslag or self._uppslag
+        self.proxy = None
+
+    @staticmethod
+    def _uppslag(namn):
+        adr = sorted({a[4][0] for a in socket.getaddrinfo(namn, 443, socket.AF_INET, socket.SOCK_STREAM)})
+        if not adr:
+            raise OSError("ingen adress")
+        return adr[0], 443
+
+    def starta(self):
+        tillatna = {}
+        for namn in self.vardar:
+            try:
+                tillatna[namn] = self.uppslag(namn)
+            except OSError:
+                raise Stopp(f"nätspärren: {namn} gick inte att slå upp; Qodo körs inte")
+        self.proxy = SniProxy(tillatna)
+        r = self.sh(["sudo", "-n", "nft", "-f", "-"], input=nft_regler(self.anvandare, self.proxy.port, self.tabell).encode(),
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if r.returncode != 0:
+            self.stoppa()
+            raise Stopp("nätspärren (nftables) gick inte att lägga; Qodo körs inte")
+        rader = "".join(f"{ip} {namn}\n" for namn, (ip, _) in sorted(tillatna.items()))
+        r = self.sh(["sudo", "-n", "tee", "-a", self.hosts], input=rader.encode(), stdout=subprocess.DEVNULL,
+                    stderr=subprocess.STDOUT)
+        if r.returncode != 0:
+            self.stoppa()
+            raise Stopp("nätspärren: värdnamnen gick inte att skriva i /etc/hosts; Qodo körs inte")
+        return self.proxy.port
+
+    def stoppa(self):
+        self.sh(["sudo", "-n", "nft", "delete", "table", "inet", self.tabell], stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL)
+        if self.proxy:
+            self.proxy.stang()
+
+
+# ------------------------------------------------------------------ sandlådan
+
+# Körs i sandlådan som zeus-qodo innan Qodo startar. Allt måste nekas, annars körs inte Qodo.
+SANDLADEPROV_JS = r"""
+const fs = require('fs'), cp = require('child_process'), net = require('net');
+const fel = [];
+for (const p of process.argv.slice(1)) { try { fs.readdirSync(p); fel.push('kan lista ' + p); } catch (e) {} }
+for (const [b, a] of [['/bin/sh', ['-c', 'true']], ['/usr/bin/sh', ['-c', 'true']], ['/bin/bash', ['-c', 'true']],
+                      ['/usr/bin/python3', ['-c', 'pass']], ['/usr/bin/env', ['true']], ['/usr/bin/git', ['--version']],
+                      ['/usr/bin/true', []]]) {
+  try { const r = cp.spawnSync(b, a); if (r.status === 0) fel.push('kan köra ' + b); } catch (e) {}
+}
+const forsok = (opt) => new Promise((ok) => {
+  let s; const t = setTimeout(() => { try { s.destroy(); } catch (e) {} ok(false); }, 4000);
+  try { s = net.connect(opt, () => { clearTimeout(t); s.destroy(); ok(true); }); s.on('error', () => { clearTimeout(t); ok(false); }); }
+  catch (e) { clearTimeout(t); ok(false); }
+});
+(async () => {
+  for (const o of [{host: '1.1.1.1', port: 53}, {host: '127.0.0.53', port: 53}, {host: '1.1.1.1', port: 80},
+                   {path: '/run/systemd/resolve/io.systemd.Resolve'}, {path: '/run/dbus/system_bus_socket'},
+                   {path: '/var/run/docker.sock'}]) {
+    if (await forsok(o)) fel.push('når ' + JSON.stringify(o));
+  }
+  if (fel.length) { console.log('sandlådan släpper: ' + fel.join('; ')); process.exit(3); }
+  console.log('sandlådan håller');
+})();
+"""
+
+
 class Isolering:
-    """Qodo och PR:ens kod körs som en egen användare utan sudo, utan grupper och utan skrivrätt i runnerns kataloger.
+    """Qodo körs som en egen användare i en systemd-sandlåda, utan att PR:ens kod kan köras.
 
-    Den betrodda koden (runner-användaren) gör allt annat. forbered kopierar PR:en och Qodo-installationen till en ny
-    katalog under arbetsrot (bara PR-kopian och ett eget hem är skrivbara för användaren). stoppa dödar ALLA processer
-    som användaren har, även frikopplade (setsid, dubbel fork): en process kan inte lämna sin användare utan root, och
-    kill(-1) som användaren når varje sådan process i ett anrop. Sedan prövas att ingen finns kvar. hemta kopierar
-    resultatet till en ny katalog som bara runnern äger. Nyckeln skickas bara i miljön, aldrig på kommandoraden."""
+    Kedjan (P1-1 i granskningen av #562):
+      1. Qodo startas med --permissions=rw och --tools=filesystem. Det är bara underlag till Qodos server: klienten i
+         0.36 kör ett verktygsanrop som servern skickar även om verktyget inte är valt (MCPManager.callTool prövar
+         bara att verktyget finns, och skal-servern registreras alltid). Därför är det sandlådan som spärrar:
+      2. systemd-run (--wait --pipe) som zeus-qodo med NoExecPaths=/ och ExecPaths bara för node och delade bibliotek:
+         inget skal, ingen python, ingen git och inget ur PR:en går att köra. NoNewPrivileges, PrivateTmp,
+         ProtectHome (runnerns hem, GITHUB_WORKSPACE och RUNNER_TEMP syns inte), ProtectSystem=strict (skriv bara
+         PR-kopian och hemmet under /srv/zeus-qodo), RestrictNamespaces, RestrictAddressFamilies=AF_INET AF_INET6
+         (inga unix-socklar: ingen DNS via resolved, ingen D-Bus, ingen docker), KillMode=control-group.
+      3. Nätspärren: nftables med meta skuid släpper bara tcp till SniProxy, som bara kopplar vidare till Qodos
+         värdnamn.
+      4. Ett prov i samma sandlåda före Qodo (SANDLADEPROV_JS): listning av hem, arbetsyta och RUNNER_TEMP, körning av
+         skal och nätet utanför vitlistan måste alla nekas. Annars körs inte Qodo.
+      5. Efteråt: crontab tas bort, kontot låses, alla processer med användarens uid (-u och -U) dödas och det
+         prövas att ingen finns kvar. Resultatet hämtas som en tar-ström skapad av zeus-qodo och läses av runnern
+         utan uppackning (bara vanliga filer och symlänkar godtas).
+    Finns inte systemd som init stannar steget: inget sämre alternativ används.
 
-    def __init__(self, sh=subprocess.run, anvandare=ISOLERAD_ANVANDARE, arbetsrot=ARBETSROT, vanta=0.2):
-        self.sh, self.anvandare, self.arbetsrot, self.vanta = sh, anvandare, Path(arbetsrot), vanta
+    Detta är skyddsnät. Nyckeln finns i Qodos egen process, och det som Qodos server ber klienten göra kan läsa den."""
 
-    def _k(self, cmd, ok=(0,)):
-        r = self.sh(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    def __init__(self, sh=subprocess.run, popen=subprocess.Popen, anvandare=ISOLERAD_ANVANDARE, arbetsrot=ARBETSROT,
+                 vanta=0.2, natsparr=None, miljo=None):
+        self.sh, self.popen, self.anvandare, self.arbetsrot, self.vanta = sh, popen, anvandare, Path(arbetsrot), vanta
+        self.natsparr = natsparr if natsparr is not None else Natsparr(sh=sh, anvandare=anvandare)
+        self.miljo = os.environ if miljo is None else miljo
+        self.enhet = "zeus-qodo-" + secrets.token_hex(6)
+        self.node = None
+        self.skapad = False
+
+    def _k(self, cmd, ok=(0,), **kw):
+        r = self.sh(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
         if r.returncode not in ok:
             raise Stopp(f"isoleringen: {' '.join(cmd[:3])} gav kod {r.returncode}; Qodo körs inte")
         return r
 
+    def _hittad_node(self):
+        node = shutil.which("node")
+        if not node:
+            raise Stopp("isoleringen: node saknas; Qodo körs inte")
+        node = os.path.realpath(node)
+        if node.startswith("/home/") or node.startswith("/root/") or node.startswith(str(self.arbetsrot)):
+            raise Stopp("isoleringen: node ligger i ett hem eller i arbetskatalogen; Qodo körs inte")
+        return node
+
     def forbered(self, rot, qodo_rot):
         a, u = self.arbetsrot, self.anvandare
+        if not os.path.isdir("/run/systemd/system"):
+            raise Stopp("isoleringen: systemd är inte init på runnern; Qodo körs bara i systemd-sandlådan")
         if a.exists() or a.is_symlink():
             raise Stopp(f"isoleringen: {a} finns redan; Qodo körs inte")
         if self.sh(["id", "-u", u], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).returncode == 0:
             raise Stopp(f"isoleringen: användaren {u} finns redan; Qodo körs bara som en ny användare")
+        self.node = self._hittad_node()
         self._k(["sudo", "-n", "useradd", "--system", "--user-group", "--no-create-home", "--home-dir", str(a / "home"),
                  "--shell", "/usr/sbin/nologin", u])
+        self.skapad = True
         grupper = self._k(["id", "-Gn", u]).stdout.decode("utf-8", "replace").split()
         if grupper != [u]:
             raise Stopp(f"isoleringen: {u} har andra grupper än sin egen; Qodo körs inte")
@@ -283,35 +536,138 @@ class Isolering:
         self._k(["sudo", "-n", "chown", "-R", "--no-dereference", "root:root", "--", str(a / "qodo")])
         self._k(["sudo", "-n", "chmod", "-R", "go-w", "--", str(a / "qodo")])
         self._k(["sudo", "-n", "install", "-d", "-m", "0700", "-o", u, "-g", u, "--", str(a / "home")])
+        self.natsparr.starta()
+        # P2-2: som zeus-qodo i samma sandlåda: hem, arbetsyta, RUNNER_TEMP, skal och nätet utanför vitlistan nekas.
+        hemligt = [p for p in (self.miljo.get("HOME"), self.miljo.get("GITHUB_WORKSPACE"), self.miljo.get("RUNNER_TEMP"),
+                               "/home", "/root") if p]
+        prov = self.sh(self.kommando([self.node, "-e", SANDLADEPROV_JS, *hemligt], enhet=self.enhet + "-prov",
+                                     med_nyckel=False),
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={"PATH": "/usr/bin:/bin"})
+        if prov.returncode != 0:
+            raise Stopp("isoleringen: provet i sandlådan släppte igenom något; Qodo körs inte: "
+                        + (prov.stdout or b"").decode("utf-8", "replace")[-500:])
         return a / "pr", a / "qodo"
 
-    def kommando(self, cmd):
-        return ["sudo", "-n", "-H", "-u", self.anvandare, "--preserve-env=QODO_API_KEY,CI,NO_COLOR", "--", *cmd]
+    def _exec_sokvagar(self):
+        """node och bara katalogen med de delade biblioteken (libc, ld.so). Inte /usr/lib i stort: där finns körbara
+        program (till exempel git-core)."""
+        ut = [self.node]
+        for p in ("/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu"):
+            if os.path.isdir(p) and os.path.realpath(p) not in ut:
+                ut.append(os.path.realpath(p))
+        return ut
+
+    def kommando(self, cmd, enhet=None, med_nyckel=True):
+        a = self.arbetsrot
+        prop = [
+            "NoNewPrivileges=yes", "PrivateTmp=yes", "ProtectHome=yes", "ProtectSystem=strict",
+            f"ReadWritePaths={a / 'pr'} {a / 'home'}", "RestrictNamespaces=yes", "KillMode=control-group",
+            "NoExecPaths=/", "ExecPaths=" + " ".join(self._exec_sokvagar() if self.node else ["/usr/lib/x86_64-linux-gnu"]),
+            "RestrictAddressFamilies=AF_INET AF_INET6", "PrivateDevices=yes", "ProtectKernelTunables=yes",
+            "ProtectKernelModules=yes", "ProtectControlGroups=yes", "ProtectProc=invisible", "RestrictSUIDSGID=yes",
+            "LockPersonality=yes", "CapabilityBoundingSet=", "AmbientCapabilities=",
+            "InaccessiblePaths=-/run/systemd/resolve -/run/dbus -/var/run/docker.sock -/run/docker.sock",
+            f"RuntimeMaxSec={QODO_TIMEOUT_S}",
+        ]
+        # Nyckeln går bara i miljön: sudo släpper igenom den och systemd-run tar värdet ur sin miljö (-E NAMN).
+        ut = ["sudo", "-n", "--preserve-env=QODO_API_KEY", "systemd-run", "--quiet", "--wait", "--pipe", "--collect",
+              f"--unit={enhet or self.enhet}", f"--uid={self.anvandare}", f"--gid={self.anvandare}",
+              f"--working-directory={a / 'pr'}", *(["-E", "QODO_API_KEY"] if med_nyckel else []), "-E", "CI=1",
+              "-E", "NO_COLOR=1", "-E", f"HOME={a / 'home'}", "-E", "PATH=/usr/bin:/bin"]
+        for p in prop:
+            ut += ["-p", p]
+        return ut + ["--", *cmd]
 
     def stoppa(self):
-        """Dödar varje process som användaren har och prövar att ingen finns kvar. Annars stannar steget."""
+        """Tar bort crontab, låser kontot, dödar varje process med användarens uid och prövar att ingen finns kvar."""
+        u = self.anvandare
+        if not self.skapad:
+            return
+        self.sh(["sudo", "-n", "systemctl", "kill", "--signal=SIGKILL", self.enhet + ".service"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.sh(["sudo", "-n", "crontab", "-r", "-u", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.sh(["sudo", "-n", "usermod", "-L", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(25):
-            self.sh(["sudo", "-n", "-u", self.anvandare, "--", "python3", "-c",
-                     "import os, signal\ntry:\n    os.kill(-1, signal.SIGKILL)\nexcept ProcessLookupError:\n    pass"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            kvar = self.sh(["pgrep", "-u", self.anvandare], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if kvar.returncode == 1:
+            self.sh(["sudo", "-n", "pkill", "-KILL", "-u", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.sh(["sudo", "-n", "pkill", "-KILL", "-U", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            kvar_e = self.sh(["pgrep", "-u", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            kvar_r = self.sh(["pgrep", "-U", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if kvar_e.returncode == 1 and kvar_r.returncode == 1:
                 return
             time.sleep(self.vanta)
-        raise Stopp(f"processer som {self.anvandare} startat lever kvar; ingenting paketeras")
+        raise Stopp(f"processer som {u} startat lever kvar; ingenting paketeras")
 
-    def hemta(self, arbete, mal):
-        """Kopierar PR-kopian till mal/pr (mal är en ny katalog som runnern äger) och gör den läsbar för runnern."""
-        mal = Path(mal)
-        self._k(["sudo", "-n", "cp", "-a", "--", str(arbete), str(mal / "pr")])
-        self._k(["sudo", "-n", "chown", "-R", "--no-dereference", f"{os.getuid()}:{os.getgid()}", "--", str(mal / "pr")])
-        self._k(["chmod", "-R", "u+rwX", "--", str(mal / "pr")])
-        return mal / "pr"
+    def stang_natet(self):
+        self.natsparr.stoppa()
+
+    def hemta(self, arbete, behall):
+        """PR-kopian som en tar-ström skapad av zeus-qodo (inte av root), läst av runnern utan uppackning.
+        Returnerar (ögonblicksbild, {sökväg: bytes} för sökvägarna i behall(sökväg)). Bara vanliga filer, kataloger
+        och symlänkar godtas; allt annat stoppar. Efteråt dödas och prövas allt igen."""
+        proc = self.popen(["sudo", "-n", "-u", self.anvandare, "--", "tar", "--numeric-owner", "-C", str(arbete),
+                           "-cf", "-", "."], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        try:
+            bild, data = las_tar(proc.stdout, behall)
+            proc.stdout.close()
+            if proc.wait(timeout=600) != 0:
+                raise Stopp("isoleringen: tar som den isolerade användaren misslyckades; ingenting paketeras")
+        finally:
+            self.stoppa()
+        return bild, data
+
+
+def las_tar(strom, behall):
+    """Läser en tar-ström utan att packa upp något. tarfile.data_filter prövar varje post (inga absoluta sökvägar,
+    inget utanför, inga enheter); därutöver godtas bara vanliga filer, kataloger och symlänkar."""
+    bild, data = {}, {}
+    try:
+        with tarfile.open(fileobj=strom, mode="r|") as tf:
+            for m in tf:
+                namn = m.name[2:] if m.name.startswith("./") else m.name
+                if namn in ("", "."):
+                    continue
+                if any(d in UTESLUTNA_MAPPAR for d in PurePosixPath(namn).parts):
+                    continue
+                rel = PurePosixPath(namn)
+                try:
+                    if rel.is_absolute() or ".." in rel.parts or tarfile.data_filter(m, "/zeus-qodo-granskning").name != m.name:
+                        raise tarfile.FilterError(m)
+                except tarfile.FilterError:
+                    raise Stopp("resultatet innehåller en otillåten post (sökväg eller typ); ingenting paketeras")
+                if m.isdir():
+                    continue
+                if m.issym():
+                    bild[namn] = "symlink:" + m.linkname
+                    continue
+                if not m.isreg():
+                    raise Stopp("resultatet innehåller något som inte är en vanlig fil; ingenting paketeras")
+                f = tf.extractfile(m)
+                h, spara = hashlib.sha256(), behall(namn)
+                bitar, storlek = [], 0
+                while True:
+                    bit = f.read(65536)
+                    if not bit:
+                        break
+                    h.update(bit)
+                    storlek += len(bit)
+                    if spara and storlek <= MAX_BYTE_PER_FIL:
+                        bitar.append(bit)
+                bild[namn] = h.hexdigest()
+                if spara:
+                    data[namn] = b"".join(bitar) if storlek <= MAX_BYTE_PER_FIL else None
+    except tarfile.TarError:
+        raise Stopp("resultatet gick inte att läsa som tar; ingenting paketeras")
+    return bild, data
+
+
+def qodo_kommando(node, qodo_js, andrade):
+    """Qodo Command i --ci-läge utan körrätt (rw) och bara med filverktyget. Se Isolering om vad flaggorna betyder."""
+    return [node, str(qodo_js), "--ci", "--yes", "--permissions=rw", "--tools=filesystem", uppdrag(andrade)]
 
 
 def kor_qodo(rot, andrade, nyckel, run=subprocess.Popen, qodo_bin=QODO_BIN, isolering=None):
-    """Kör Qodo Command som den isolerade användaren med bara Qodo-nyckeln i miljön. Returnerar de NYA testfilerna
-    och katalogen de ska läsas från: en kopia som görs först när ingen process från körningen finns kvar."""
+    """Kör Qodo Command i sandlådan med bara Qodo-nyckeln i miljön. Returnerar de NYA testfilerna som (sökväg, bytes),
+    lästa först när ingen process från körningen finns kvar."""
     if not nyckel:
         raise Stopp("QODO_API_KEY saknas: lägg samma nyckel som i Kommandobryggan i GitHub-hemligheten (miljön zeus-cloud)")
     qodo_bin = Path(qodo_bin)
@@ -320,30 +676,29 @@ def kor_qodo(rot, andrade, nyckel, run=subprocess.Popen, qodo_bin=QODO_BIN, isol
     iso = isolering or Isolering()
     qodo_rot = qodo_bin.parents[4]
     fore = ogonblicksbild(rot)
-    arbete, iso_qodo = iso.forbered(rot, qodo_rot)
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("HOME", "/tmp"),
-           "QODO_API_KEY": nyckel, "CI": "1", "NO_COLOR": "1"}
-    cmd = iso.kommando([shutil.which("node") or "node", str(iso_qodo / qodo_bin.relative_to(qodo_rot)),
-                        "--ci", "--yes", uppdrag(andrade)])
     ut, kod = b"", None
     try:
-        proc = run(cmd, cwd=str(arbete), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        arbete, iso_qodo = iso.forbered(rot, qodo_rot)
+        cmd = iso.kommando(qodo_kommando(iso.node or "node", iso_qodo / qodo_bin.relative_to(qodo_rot), andrade))
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "QODO_API_KEY": nyckel}
+        proc = run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            ut, _ = proc.communicate(timeout=QODO_TIMEOUT_S)
+            ut, _ = proc.communicate(timeout=QODO_TIMEOUT_S + 60)
             kod = proc.returncode
         except subprocess.TimeoutExpired:
             ut, kod = b"", None
     finally:
-        # Inget som Qodo eller PR:ens kod startat får leva kvar, inte heller frikopplade processer.
-        iso.stoppa()
-    text = (ut or b"").decode("utf-8", "replace")
-    print(maska(text, nyckel)[-4000:])
+        # Inget som Qodo startat får leva kvar, inte heller frikopplade processer; sedan stängs nätet.
+        try:
+            iso.stoppa()
+        finally:
+            iso.stang_natet()
+    skriv_logg(maska((ut or b"").decode("utf-8", "replace"), nyckel)[-4000:])
     if kod is None:
         raise Stopp(f"Qodo svarade inte inom {QODO_TIMEOUT_S // 60} minuter")
     if kod != 0:
         raise Stopp(f"Qodo avslutade med kod {kod}")
-    granskad = iso.hemta(arbete, tempfile.mkdtemp(prefix="zeus-qodo-granskning-"))
-    efter = ogonblicksbild(granskad)
+    efter, data = iso.hemta(arbete, lambda namn: namn not in fore)
     befintliga = sorted(k for k in fore if efter.get(k) != fore[k])
     if befintliga:
         raise Stopp("Qodo ändrade eller tog bort befintliga filer; ingenting committas: " + ", ".join(befintliga[:10]))
@@ -355,7 +710,31 @@ def kor_qodo(rot, andrade, nyckel, run=subprocess.Popen, qodo_bin=QODO_BIN, isol
     if krock:
         raise Stopp("nya testfiler krockar med befintliga sökvägar (skiftläge eller fil som mapp); ingenting committas: "
                     + ", ".join(krock[:10]))
-    return nya, granskad
+    return nya, prova_testfiler([(f, data.get(f)) for f in nya])
+
+
+def skriv_logg(text):
+    """Qodos utdata i loggen mellan ::stop-commands:: och en engångstoken, så att den inte kan ge workflow-kommandon."""
+    token = secrets.token_hex(16)
+    print(f"::stop-commands::{token}")
+    print(text)
+    print(f"::{token}::")
+
+
+def prova_testfiler(par):
+    """Samma prov som las_testfiler, på (sökväg, bytes) i minnet."""
+    if len(par) > MAX_FILER:
+        raise Stopp(f"för många testfiler ({len(par)} > {MAX_FILER}); ingenting committas")
+    ut = []
+    for f, data in par:
+        rel = PurePosixPath(f)
+        if (not normaliserad(f) or rel.is_absolute() or ".." in rel.parts or not tillaten_testfil(f)
+                or any(d in UTESLUTNA_MAPPAR for d in rel.parts)):
+            raise Stopp(f"otillåten sökväg {f!r}; ingenting committas")
+        if data is None or len(data) > MAX_BYTE_PER_FIL:
+            raise Stopp(f"{f!r} är större än {MAX_BYTE_PER_FIL} byte; ingenting committas")
+        ut.append((f, data))
+    return ut
 
 
 def maska(text, *hemligheter):
@@ -555,10 +934,10 @@ def main(argv=None, env=None):
             if not isinstance(andrade, list) or not all(isinstance(x, str) for x in andrade):
                 raise Stopp("listan över ändrade filer är inte en lista med sökvägar")
             nyckel = env.get("QODO_API_KEY", "")
-            filer, granskad = kor_qodo(a.dir, andrade[:MAX_ANDRADE_I_UPPDRAG], nyckel)
-            # Paketet till publiceringsjobbet: listan och en kopia av varje ny testfil, läst ur kopian som gjordes när
-            # inget från körningen levde kvar, skrivet i en ny katalog och prövat där. Publiceringen prövar allt igen.
-            skriv_paket(a.ut, las_testfiler(granskad, filer), nyckel)
+            filer, paket = kor_qodo(a.dir, andrade[:MAX_ANDRADE_I_UPPDRAG], nyckel)
+            # Paketet till publiceringsjobbet: listan och varje ny testfil, lästa när inget från körningen levde kvar,
+            # skrivna i en ny katalog och prövade där. Publiceringen prövar allt igen.
+            skriv_paket(a.ut, paket, nyckel)
             print(f"Qodo skapade {len(filer)} nya testfiler: {', '.join(filer[:20]) or 'inga'}")
         else:
             namn = json.loads(Path(a.resultat).read_text(encoding="utf-8")) if Path(a.resultat).exists() else []

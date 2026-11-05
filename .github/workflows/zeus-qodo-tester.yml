@@ -10,10 +10,14 @@ name: Zeus Qodo-tester (pilot)
 #   testa      ingen GitHub-token. Qodo Command installeras med npm ci från cloud/qodo/package-lock.json (alla
 #              beroenden låsta). Två paket har installationsskript, @qodo/command och @scarf/scarf; de körs aldrig
 #              (--ignore-scripts). PR:ens kod checkas ut utan inloggningsuppgifter; Qodo-steget ser bara QODO_API_KEY,
-#              och koden i PR:en som Qodo kör kan nå den nyckeln. En omkörning av körningen kör inte Qodo igen.
-#              Qodo och PR:ens kod körs som en egen användare utan sudo och grupper, i en kopia av PR:en; den kan inte
-#              skriva i runnerns kataloger. Efteråt dödas alla dess processer (även frikopplade) och det prövas att
-#              ingen finns kvar. Paketet skrivs sedan i en NY katalog (qodo-paket) och prövas där; bara den laddas upp.
+#              och det som Qodos server ber klienten göra kan nå nyckeln. En omkörning av körningen kör inte Qodo igen.
+#              Qodo körs som en egen användare utan sudo och grupper, i en systemd-sandlåda där bara node går att köra
+#              (inget skal, ingen kod ur PR:en), med --permissions=rw --tools=filesystem och nätet spärrat till Qodos
+#              värdnamn (nftables + lokal SNI-proxy). Ett prov i sandlådan före Qodo måste visa att spärrarna håller.
+#              Efteråt dödas alla dess processer och det prövas att ingen finns kvar. Paketet skrivs sedan i en NY
+#              katalog (qodo-paket) och prövas där; bara den laddas upp. Det är skyddsnät, inte en garanti: nyckeln
+#              finns i Qodos egen process. Ägaren roterar QODO_API_KEY efter pilotkörningar.
+#              Hotet är en manipulerad byggagent: start bara manuellt från main, och PR:en måste vara en zeus/-gren.
 #   publicera  ny runner med skrivrätt, prövar paketet igen och lägger commiten via GitHubs API; ingen git körs i
 #              PR:ens kod. Inte en obligatorisk kontroll.
 on:
@@ -35,7 +39,7 @@ jobs:
   plats:
     name: plats
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -66,7 +70,7 @@ jobs:
   testa:
     needs: plats
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: zeus-cloud
     permissions:
@@ -102,7 +106,7 @@ jobs:
   publicera:
     needs: [plats, testa]
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write

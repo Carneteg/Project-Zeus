@@ -1,21 +1,28 @@
 """Prov för Qodo-pilotens isolering (cloud/qodo_tester.py, .github/workflows/zeus-qodo-tester.yml).
 
-Fyndet (Qodo, High): kod från PR:en kunde starta en frikopplad process som överlevde städningen av processgruppen och
-skrev en fil med QODO_API_KEY i utkatalogen mellan kontrollen och artefaktuppladdningen. Nu körs Qodo och PR:ens kod
-som en egen användare som inte kan skriva i runnerns kataloger, allt den startat dödas och prövas vara borta, och
-paketet skrivs först därefter i en NY katalog som prövas där. Bara den katalogen laddas upp.
+Fyndet (Qodo, High) och granskningen av #562: kod från PR:en som Qodo kör kunde läsa QODO_API_KEY (miljön, även via
+/proc/<pid>/environ) och få ut den, genom artefakten eller över nätet. Nu körs Qodo i en systemd-sandlåda som en egen
+användare där inget utom node går att köra, med --permissions=rw --tools=filesystem, nätet spärrat till Qodos
+värdnamn, och paketet skrivs först efteråt i en NY katalog som prövas där. Det är skyddsnät, inte en garanti.
 
-Sudo och användare är attrapper här. Det riktiga provet (en riktig användare och en frikopplad process) körs bara med
-ZEUS_ISOLERINGSPROV=1 som root, eftersom det skapar och tar bort en systemanvändare.
+Sudo, systemd och användare är attrapper här. De riktiga proven (nftables, en riktig användare, frikopplade processer,
+tar-överföringen) körs bara med ZEUS_ISOLERINGSPROV=1 som root, eftersom de skapar en systemanvändare och lägger
+brandväggsregler. Provet av Qodos filverktyg kräver det installerade paketet (cloud/qodo/node_modules eller
+ZEUS_QODO_PAKET). systemd-sandlådan går inte att pröva utan systemd som init; där prövas kommandot.
 """
+import io
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
+import tarfile
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
@@ -38,10 +45,11 @@ class Svar:
 class FalskSh:
     """Loggar varje kommando. svar(cmd) ger Svar; standard är kod 0, `id -u` ger 1 (användaren finns inte)."""
     def __init__(self, svar=None):
-        self.anrop, self.svar = [], svar or (lambda cmd: None)
+        self.anrop, self.indata, self.svar = [], [], svar or (lambda cmd: None)
 
     def __call__(self, cmd, **k):
         self.anrop.append(list(cmd))
+        self.indata.append(k.get("input"))
         s = self.svar(cmd)
         if s is not None:
             return s
@@ -54,70 +62,265 @@ class FalskSh:
         return Svar(0)
 
 
-class IsoleringensKommandon(unittest.TestCase):
+class FalskNat:
+    def __init__(self):
+        self.logg = []
+
+    def starta(self):
+        self.logg.append("starta")
+
+    def stoppa(self):
+        self.logg.append("stoppa")
+
+
+_isdir = os.path.isdir
+
+
+class Sandladan(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.rot = Path(self.tmp.name) / "arbetsrot"
+        self.nat = FalskNat()
+        p1 = patch("cloud.qodo_tester.os.path.isdir", side_effect=lambda p: p == "/run/systemd/system" or _isdir(p))
+        p2 = patch("cloud.qodo_tester.shutil.which", return_value="/usr/bin/node")
+        p1.start(), p2.start()
+        self.addCleanup(p1.stop)
+        self.addCleanup(p2.stop)
 
-    def test_forbered_ger_en_ny_anvandare_utan_grupper_och_egna_kopior(self):
+    def iso(self, sh):
+        return qt.Isolering(sh=sh, arbetsrot=self.rot, natsparr=self.nat, vanta=0,
+                            miljo={"HOME": "/home/runner", "GITHUB_WORKSPACE": "/home/runner/work/z/z",
+                                   "RUNNER_TEMP": "/home/runner/work/_temp"})
+
+    def test_forbered_ger_ny_anvandare_utan_grupper_natsparr_och_prov_fore_qodo(self):
         sh = FalskSh()
-        arbete, qodo = qt.Isolering(sh=sh, arbetsrot=self.rot).forbered("/w/pr", "/w/zeus/cloud/qodo")
+        arbete, qodo = self.iso(sh).forbered("/w/pr", "/w/zeus/cloud/qodo")
         self.assertEqual((arbete, qodo), (self.rot / "pr", self.rot / "qodo"))
         text = [" ".join(c) for c in sh.anrop]
         useradd = next(c for c in sh.anrop if "useradd" in c)
-        self.assertEqual(useradd[:3], ["sudo", "-n", "useradd"])
-        self.assertIn("--system", useradd)
         self.assertNotIn("-G", useradd)
-        self.assertNotIn("--groups", useradd)
-        self.assertIn(f"sudo -n cp -a -- /w/pr {self.rot}/pr", text)
-        self.assertIn(f"sudo -n chown -R --no-dereference zeus-qodo:zeus-qodo -- {self.rot}/pr", text)
-        self.assertIn(f"sudo -n chown -R --no-dereference root:root -- {self.rot}/qodo", text,
-                      "Qodo-installationen ägs av root: användaren kan inte ändra den")
-        self.assertLess(text.index("id -u zeus-qodo"), text.index(" ".join(useradd)))
+        self.assertIn(f"sudo -n chown -R --no-dereference root:root -- {self.rot}/qodo", text)
+        self.assertEqual(self.nat.logg, ["starta"])
+        prov = sh.anrop[-1]
+        self.assertIn("systemd-run", prov, "provet körs i samma sandlåda som Qodo")
+        self.assertIn(qt.SANDLADEPROV_JS, prov)
+        for p in ("/home/runner", "/home/runner/work/z/z", "/home/runner/work/_temp"):
+            self.assertIn(p, prov[prov.index(qt.SANDLADEPROV_JS):], "P2-2: hem, arbetsyta och RUNNER_TEMP prövas")
+        self.assertNotIn("QODO_API_KEY", prov[prov.index("systemd-run"):], "provet får aldrig nyckeln")
+
+    def test_utan_systemd_kors_ingenting(self):
+        with patch("cloud.qodo_tester.os.path.isdir", side_effect=lambda p: False):
+            sh = FalskSh()
+            with self.assertRaisesRegex(qt.Stopp, "systemd är inte init"):
+                self.iso(sh).forbered("a", "b")
+        self.assertEqual(sh.anrop, [])
+
+    def test_ett_prov_som_slapper_igenom_nagot_stoppar_fore_qodo(self):
+        sh = FalskSh(lambda c: Svar(3, b"sandl\xc3\xa5dan sl\xc3\xa4pper: kan k\xc3\xb6ra /bin/sh") if "systemd-run" in c else None)
+        with self.assertRaisesRegex(qt.Stopp, "kan köra /bin/sh"):
+            self.iso(sh).forbered("a", "b")
+
+    def test_provet_spärrar_skal_listning_dns_och_unix_socklar(self):
+        js = qt.SANDLADEPROV_JS
+        for s in ("readdirSync", "/bin/sh", "/usr/bin/python3", "'127.0.0.53', port: 53", "'1.1.1.1', port: 53",
+                  "/run/systemd/resolve/io.systemd.Resolve", "/var/run/docker.sock", "process.exit(3)"):
+            self.assertIn(s, js)
 
     def test_forbered_nekar_befintlig_anvandare_grupper_och_befintlig_arbetsrot(self):
         with self.assertRaisesRegex(qt.Stopp, "finns redan"):
-            qt.Isolering(sh=FalskSh(lambda c: Svar(0) if c[:2] == ["id", "-u"] else None), arbetsrot=self.rot).forbered("a", "b")
+            self.iso(FalskSh(lambda c: Svar(0) if c[:2] == ["id", "-u"] else None)).forbered("a", "b")
         sh = FalskSh(lambda c: Svar(0, b"zeus-qodo sudo docker\n") if c[:2] == ["id", "-Gn"] else None)
         with self.assertRaisesRegex(qt.Stopp, "andra grupper"):
-            qt.Isolering(sh=sh, arbetsrot=self.rot).forbered("a", "b")
-        self.assertFalse(any("cp" in c for c in sh.anrop), "ingenting kopieras till en användare med grupper")
+            self.iso(sh).forbered("a", "b")
+        self.assertFalse(any("cp" in c for c in sh.anrop))
         self.rot.mkdir()
         with self.assertRaisesRegex(qt.Stopp, "finns redan"):
-            qt.Isolering(sh=FalskSh(), arbetsrot=self.rot).forbered("a", "b")
-        with self.assertRaisesRegex(qt.Stopp, "gav kod 1"):
-            qt.Isolering(sh=FalskSh(lambda c: Svar(1) if "cp" in c else None),
-                         arbetsrot=Path(self.tmp.name) / "ny").forbered("a", "b")
+            self.iso(FalskSh()).forbered("a", "b")
 
-    def test_kommandot_byter_anvandare_och_nyckeln_finns_bara_i_miljon(self):
-        cmd = qt.Isolering(sh=FalskSh()).kommando(["/usr/bin/node", "qodo.js"])
-        self.assertEqual(cmd[:5], ["sudo", "-n", "-H", "-u", "zeus-qodo"])
-        self.assertIn("--preserve-env=QODO_API_KEY,CI,NO_COLOR", cmd)
-        self.assertEqual(cmd[-3:], ["--", "/usr/bin/node", "qodo.js"])
+    def test_kommandot_ar_en_strikt_systemd_sandlada_och_nyckeln_bara_i_miljon(self):
+        iso = self.iso(FalskSh())
+        iso.node = "/usr/bin/node"
+        cmd = iso.kommando(qt.qodo_kommando("/usr/bin/node", "/srv/zeus-qodo/qodo/q.js", ["a.py"]))
+        self.assertEqual(cmd[:5], ["sudo", "-n", "--preserve-env=QODO_API_KEY", "systemd-run", "--quiet"])
+        for f in ("--wait", "--pipe", "--collect", "--uid=zeus-qodo", "--gid=zeus-qodo"):
+            self.assertIn(f, cmd)
+        self.assertEqual(cmd[cmd.index("QODO_API_KEY") - 1], "-E", "värdet tas ur miljön, aldrig på kommandoraden")
+        prop = [cmd[i + 1] for i, x in enumerate(cmd[:cmd.index("--")]) if x == "-p"]
+        for krav in ("NoNewPrivileges=yes", "PrivateTmp=yes", "ProtectHome=yes", "ProtectSystem=strict",
+                     "RestrictNamespaces=yes", "KillMode=control-group", "NoExecPaths=/",
+                     "RestrictAddressFamilies=AF_INET AF_INET6", "RestrictSUIDSGID=yes", "CapabilityBoundingSet="):
+            self.assertIn(krav, prop)
+        self.assertIn(f"ReadWritePaths={self.rot}/pr {self.rot}/home", prop, "skriv bara under arbetsroten")
+        exe = next(p for p in prop if p.startswith("ExecPaths="))
+        self.assertTrue(exe.startswith("ExecPaths=/usr/bin/node "), "bara node och delade bibliotek får köras")
+        self.assertNotIn("/usr/bin ", exe + " ")
+        self.assertNotIn("/usr/lib ", exe + " ", "inte /usr/lib i stort (git-core med flera)")
+        self.assertNotIn("/bin ", exe + " ")
+        self.assertNotIn(NYCKEL, " ".join(cmd))
+        qodo = cmd[cmd.index("--") + 1:]
+        self.assertEqual(qodo[2:6], ["--ci", "--yes", "--permissions=rw", "--tools=filesystem"])
 
-    def test_stoppa_dodar_allt_anvandaren_har_och_proevar_att_inget_finns_kvar(self):
-        kvar = iter([0, 0, 1])
+    def test_stoppa_tar_bort_cron_laser_kontot_och_proevar_u_och_U(self):
+        kvar = iter([0, 1, 1, 0, 1, 1])
         sh = FalskSh(lambda c: Svar(next(kvar)) if c[0] == "pgrep" else None)
-        qt.Isolering(sh=sh, vanta=0).stoppa()
-        doda = [c for c in sh.anrop if "python3" in c]
-        self.assertEqual(len(doda), 3)
-        self.assertEqual(doda[0][:5], ["sudo", "-n", "-u", "zeus-qodo", "--"])
-        self.assertIn("os.kill(-1, signal.SIGKILL)", doda[0][-1], "kill(-1) som användaren når även frikopplade processer")
-        self.assertEqual([c for c in sh.anrop if c[0] == "pgrep"][0], ["pgrep", "-u", "zeus-qodo"])
+        iso = self.iso(sh)
+        iso.stoppa()
+        self.assertEqual(sh.anrop, [], "ingen användare skapad: ingenting att döda")
+        iso.skapad = True
+        iso.stoppa()
+        text = [" ".join(c) for c in sh.anrop]
+        self.assertLess(text.index("sudo -n crontab -r -u zeus-qodo"), text.index("sudo -n pkill -KILL -u zeus-qodo"))
+        self.assertLess(text.index("sudo -n usermod -L zeus-qodo"), text.index("sudo -n pkill -KILL -u zeus-qodo"))
+        self.assertIn("sudo -n pkill -KILL -U zeus-qodo", text)
+        self.assertEqual([t for t in text if t.startswith("pgrep")], ["pgrep -u zeus-qodo", "pgrep -U zeus-qodo"] * 3)
 
     def test_stoppa_stannar_om_nagot_lever_kvar_eller_pgrep_inte_svarar(self):
-        for kod in (0, 2, 3):
-            with self.assertRaisesRegex(qt.Stopp, "lever kvar"):
-                qt.Isolering(sh=FalskSh(lambda c, k=kod: Svar(k) if c[0] == "pgrep" else None), vanta=0).stoppa()
+        for flagga in ("-u", "-U"):
+            for kod in (0, 2):
+                iso = self.iso(FalskSh(lambda c, f=flagga, k=kod: Svar(k) if c[:2] == ["pgrep", f] else None))
+                iso.skapad = True
+                with self.assertRaisesRegex(qt.Stopp, "lever kvar"):
+                    iso.stoppa()
 
-    def test_hemta_kopierar_till_en_ny_katalog_som_runnern_ager(self):
+
+class Natsparren(unittest.TestCase):
+    def test_reglerna_slapper_bara_proxyn(self):
+        r = qt.nft_regler("zeus-qodo", 40123)
+        self.assertIn('meta skuid "zeus-qodo" tcp dport 443 redirect to :40123', r)
+        self.assertIn('meta skuid "zeus-qodo" ip daddr 127.0.0.1 tcp dport 40123 accept', r)
+        self.assertIn('meta skuid "zeus-qodo" reject', r)
+        self.assertIn("table inet", r, "inet: även IPv6 spärras")
+        self.assertEqual(r.count("accept\n"), 1)
+
+    def test_starta_slar_upp_lagger_regler_och_hosts(self):
         sh = FalskSh()
-        ut = qt.Isolering(sh=sh, arbetsrot=self.rot).hemta(self.rot / "pr", "/tmp/g")
-        self.assertEqual(ut, Path("/tmp/g/pr"))
-        text = [" ".join(c) for c in sh.anrop]
-        self.assertEqual(text[0], f"sudo -n cp -a -- {self.rot}/pr /tmp/g/pr")
-        self.assertEqual(text[1], f"sudo -n chown -R --no-dereference {os.getuid()}:{os.getgid()} -- /tmp/g/pr")
+        n = qt.Natsparr(sh=sh, uppslag=lambda namn: ("192.0.2.10", 443))
+        port = n.starta()
+        self.addCleanup(n.stoppa)
+        self.assertEqual(sh.anrop[0], ["sudo", "-n", "nft", "-f", "-"])
+        self.assertIn(f"redirect to :{port}", sh.indata[0].decode())
+        self.assertEqual(sh.anrop[1], ["sudo", "-n", "tee", "-a", "/etc/hosts"])
+        self.assertEqual(sh.indata[1], b"192.0.2.10 api.ng.command.qodo.ai\n")
+        self.assertEqual(qt.QODO_VARDAR, ("api.ng.command.qodo.ai",))
+
+    def test_fel_stoppar_och_stadar(self):
+        sh = FalskSh(lambda c: Svar(1) if c[:4] == ["sudo", "-n", "nft", "-f"] else None)
+        with self.assertRaisesRegex(qt.Stopp, "nftables"):
+            qt.Natsparr(sh=sh, uppslag=lambda n: ("192.0.2.1", 443)).starta()
+        self.assertIn(["sudo", "-n", "nft", "delete", "table", "inet", "zeus_qodo"], sh.anrop)
+
+        def ingen(namn):
+            raise OSError("nej")
+        with self.assertRaisesRegex(qt.Stopp, "slå upp"):
+            qt.Natsparr(sh=FalskSh(), uppslag=ingen).starta()
+
+
+def client_hello(namn):
+    ctx = ssl.create_default_context()
+    inn, ut = ssl.MemoryBIO(), ssl.MemoryBIO()
+    s = ctx.wrap_bio(inn, ut, server_hostname=namn)
+    try:
+        s.do_handshake()
+    except ssl.SSLWantReadError:
+        pass
+    return ut.read()
+
+
+class SniProxyn(unittest.TestCase):
+    def test_sni_lases_ur_en_riktig_client_hello(self):
+        self.assertEqual(qt._sni(client_hello("api.ng.command.qodo.ai")), "api.ng.command.qodo.ai")
+        self.assertIsNone(qt._sni(b"GET / HTTP/1.1\r\n\r\n"))
+        self.assertIsNone(qt._sni(b"\x16\x03\x01\x00"))
+
+    def test_bara_vitlistade_namn_kopplas_vidare(self):
+        mottaget = []
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen()
+        self.addCleanup(srv.close)
+
+        def ta_emot():
+            while True:
+                try:
+                    c, _ = srv.accept()
+                except OSError:
+                    return
+                mottaget.append(c.recv(65536))
+                c.sendall(b"svar")
+                c.close()
+        threading.Thread(target=ta_emot, daemon=True).start()
+        proxy = qt.SniProxy({"zeus-prov.test": srv.getsockname()})
+        self.addCleanup(proxy.stang)
+        for namn, ska in (("zeus-prov.test", True), ("annan.example", False)):
+            c = socket.create_connection(("127.0.0.1", proxy.port), timeout=5)
+            c.sendall(client_hello(namn))
+            svar = c.recv(10)
+            c.close()
+            self.assertEqual(svar, b"svar" if ska else b"", namn)
+        self.assertEqual(len(mottaget), 1)
+        self.assertEqual(qt._sni(mottaget[0]), "zeus-prov.test")
+        self.assertEqual(proxy.nekade, ["annan.example"])
+
+
+def tar_av(poster):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tf:
+        for info, data in poster:
+            tf.addfile(info, io.BytesIO(data) if data is not None else None)
+    buf.seek(0)
+    return buf
+
+
+def post(namn, typ=tarfile.REGTYPE, data=b"", lank=""):
+    i = tarfile.TarInfo(namn)
+    i.type, i.size, i.linkname = typ, len(data) if typ == tarfile.REGTYPE else 0, lank
+    return i, data if typ == tarfile.REGTYPE else None
+
+
+class TarStrommen(unittest.TestCase):
+    def test_vanliga_filer_och_symlankar_lases_utan_uppackning(self):
+        strom = tar_av([post("./", tarfile.DIRTYPE), post("./tests/test_n.py", data=b"ny"), post("./a.py", data=b"x"),
+                        post("./l", tarfile.SYMTYPE, lank="a.py"), post("./.git/HEAD", data=b"ref")])
+        bild, data = qt.las_tar(strom, lambda n: n == "tests/test_n.py")
+        self.assertEqual(set(bild), {"tests/test_n.py", "a.py", "l"})
+        self.assertEqual(bild["l"], "symlink:a.py")
+        self.assertEqual(data, {"tests/test_n.py": b"ny"})
+
+    def test_allt_annat_an_vanliga_filer_stoppar(self):
+        for p in (post("./f", tarfile.FIFOTYPE), post("./h", tarfile.LNKTYPE, lank="a.py"),
+                  post("./c", tarfile.CHRTYPE), post("/etc/x", data=b"x"), post("../x", data=b"x"),
+                  post("./ut", tarfile.SYMTYPE, lank="/proc/self/environ")):
+            with self.assertRaises(qt.Stopp, msg=p[0].name):
+                qt.las_tar(tar_av([post("./a.py", data=b"x"), p]), lambda n: True)
+
+    def test_for_stora_nya_filer_nekas(self):
+        bild, data = qt.las_tar(tar_av([post("./tests/test_s.py", data=b"x" * (qt.MAX_BYTE_PER_FIL + 1))]), lambda n: True)
+        with self.assertRaisesRegex(qt.Stopp, "större än"):
+            qt.prova_testfiler([("tests/test_s.py", data["tests/test_s.py"])])
+
+
+class Sokvagar(unittest.TestCase):
+    def test_kontroll_och_bidi_tecken_nekas(self):
+        for namn in ("tests/test_a\n.py", "tests/test_a.py\n", "tests/test_‮a.py", "tests/test_​a.py",
+                     "tests/test_\x00.py", "tests/db/x\n_test.py", "tests/test_ .py"):
+            self.assertFalse(qt.tillaten_testfil(namn), repr(namn))
+        self.assertTrue(qt.tillaten_testfil("tests/test_å.py"))
+
+    def test_monstren_ar_forankrade_med_Z(self):
+        self.assertIn(r"\Z", qt.TESTFIL.pattern)
+        self.assertIn(r"\Z", qt.NEKADE.pattern)
+        self.assertIsNone(qt.TESTFIL.fullmatch("tests/test_a.py\n"))
+
+
+class Loggen(unittest.TestCase):
+    def test_utdata_ger_aldrig_workflow_kommandon(self):
+        with patch("builtins.print") as p:
+            qt.skriv_logg("::set-output name=x::y\n::add-mask::z")
+        rader = [c.args[0] for c in p.call_args_list]
+        token = re.fullmatch(r"::stop-commands::([0-9a-f]{32})", rader[0]).group(1)
+        self.assertEqual(rader[-1], f"::{token}::")
+        self.assertNotIn(token, rader[1])
 
 
 class Paketet(unittest.TestCase):
@@ -135,10 +338,8 @@ class Paketet(unittest.TestCase):
         prov.assert_called_once_with(self.ut, self.paket, NYCKEL)
         self.assertEqual(oct(self.ut.stat().st_mode & 0o777), oct(0o700))
         self.assertEqual(json.loads((self.ut / "resultat.json").read_text()), ["tests/test_q.py", "cloud/test_r.py"])
-        self.assertEqual((self.ut / "filer" / "tests" / "test_q.py").read_bytes(), b"def test(): pass\n")
 
     def test_en_katalog_som_redan_finns_paketeras_aldrig(self):
-        # En process som hann skapa katalogen (eller en fil i den) före paketeringen ger ingen uppladdning.
         self.ut.mkdir()
         (self.ut / "lacka.txt").write_text(NYCKEL)
         with self.assertRaisesRegex(qt.Stopp, "finns redan"):
@@ -181,8 +382,6 @@ class Ordningen(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.d = Path(self.tmp.name)
         os.chmod(self.d, 0o700)
-        (self.d / "granskad" / "tests").mkdir(parents=True)
-        (self.d / "granskad" / "tests" / "test_q.py").write_text("q")
         self.ut = self.d / "qodo-paket"
 
     def kor(self, sidoeffekt):
@@ -190,11 +389,11 @@ class Ordningen(unittest.TestCase):
             return qt.main(["kor", "--andrade", '["a.py"]', "--dir", str(self.d / "pr"), "--ut", str(self.ut)],
                            env={"QODO_API_KEY": NYCKEL})
 
-    def test_paketet_skapas_efter_qodo_och_lases_ur_den_granskade_kopian(self):
+    def test_paketet_skapas_efter_qodo(self):
         def qodo(rot, andrade, nyckel, **k):
             self.assertFalse(self.ut.exists(), "utkatalogen finns inte medan Qodo körs")
             self.assertNotIn("isolering", k, "huvudprogrammet kör alltid med den riktiga isoleringen")
-            return ["tests/test_q.py"], self.d / "granskad"
+            return ["tests/test_q.py"], [("tests/test_q.py", b"q")]
         with patch("cloud.qodo_tester.skriv_paket", wraps=qt.skriv_paket) as skriv:
             self.assertEqual(self.kor(qodo), 0)
         skriv.assert_called_once_with(str(self.ut), [("tests/test_q.py", b"q")], NYCKEL)
@@ -203,20 +402,19 @@ class Ordningen(unittest.TestCase):
     def test_en_process_som_skriver_i_utkatalogen_under_korningen_ger_ingen_uppladdning(self):
         def qodo(rot, andrade, nyckel, **k):
             self.ut.mkdir()
-            (self.ut / "resultat.json").write_text("[]")
             (self.ut / "nyckel.txt").write_text(NYCKEL)
-            return ["tests/test_q.py"], self.d / "granskad"
+            return ["tests/test_q.py"], [("tests/test_q.py", b"q")]
         self.assertEqual(self.kor(qodo), 1)
-        self.assertEqual(sorted(p.name for p in self.ut.iterdir()), ["nyckel.txt", "resultat.json"],
-                         "ingenting paketeras i en katalog som någon annan redan skrivit i")
+        self.assertEqual(sorted(p.name for p in self.ut.iterdir()), ["nyckel.txt"])
 
-    def test_kor_qodo_stoppar_innan_nagot_hamtas(self):
-        """kor_qodo hämtar resultatet först efter stoppa, och stoppa körs även om Qodo kraschar."""
+    def test_kor_qodo_stoppar_och_stanger_natet_innan_nagot_hamtas(self):
         src = Path(qt.__file__).read_text(encoding="utf-8")
-        kropp = src[src.index("def kor_qodo("):src.index("def maska(")]
+        kropp = src[src.index("def kor_qodo("):src.index("def skriv_logg(")]
         self.assertLess(kropp.index("iso.stoppa()"), kropp.index("iso.hemta("))
-        self.assertRegex(kropp, r"finally:\n\s+#[^\n]*\n\s+iso\.stoppa\(\)")
-        self.assertNotIn("killpg", src, "processgruppen räcker inte: frikopplade processer lämnar den")
+        self.assertLess(kropp.index("iso.stang_natet()"), kropp.index("iso.hemta("))
+        self.assertRegex(kropp, r"finally:\n\s+#[^\n]*\n\s+try:\n\s+iso\.stoppa\(\)\n\s+finally:\n\s+iso\.stang_natet\(\)")
+        self.assertNotIn("killpg", src)
+        self.assertNotIn('"cp", "-a", "--", str(arbete)', src, "resultatet kopieras aldrig av root")
 
 
 class Arbetsflodet(unittest.TestCase):
@@ -231,68 +429,188 @@ class Arbetsflodet(unittest.TestCase):
         kor = [i for i, s in enumerate(steg) if "qodo_tester.py kor" in s]
         upp = [i for i, s in enumerate(steg) if "actions/upload-artifact@" in s]
         self.assertEqual(len(kor), 1)
-        self.assertEqual(upp, [kor[0] + 1], "uppladdningen kommer direkt efter Qodo-steget")
+        self.assertEqual(upp, [kor[0] + 1])
         ut = re.search(r'--ut "\$RUNNER_TEMP/([^"]+)"', steg[kor[0]]).group(1)
         self.assertEqual(ut, "qodo-paket")
         self.assertIn("path: ${{ runner.temp }}/" + ut + "\n", steg[upp[0]] + "\n")
         kod = "\n".join(r for r in self.text.splitlines() if not r.lstrip().startswith("#"))
-        self.assertEqual(kod.count(ut), 2, "ingen annan del av workflowet skriver i paketkatalogen")
-        self.assertNotIn("--isolering", kod)
+        self.assertEqual(kod.count(ut), 2)
 
-    def test_qodo_steget_ar_det_enda_med_nyckeln_och_actions_ar_lasta(self):
-        steg = self.steg()
-        med_nyckel = [s for s in steg if "secrets.QODO_API_KEY" in s]
-        self.assertEqual(len(med_nyckel), 1)
-        self.assertIn("qodo_tester.py kor", med_nyckel[0])
+    def test_runnern_ar_last_och_actions_pa_sha(self):
+        self.assertEqual(re.findall(r"runs-on: (\S+)", self.text), ["ubuntu-24.04"] * 3)
         for u in re.findall(r"uses: (\S+)", self.text):
             self.assertRegex(u, r"@[0-9a-f]{40}$")
 
+    def test_dokumentationen_lovar_aldrig_att_nyckeln_inte_kan_komma_ut(self):
+        for fil in (".github/workflows/zeus-qodo-tester.yml", "cloud/qodo_tester.py", "docs/specs/MODELLROLLER.md"):
+            text = (ROOT / fil).read_text(encoding="utf-8").lower()
+            self.assertNotRegex(text, r"kan (inte|aldrig) (få|skicka|läsa|nå) ut nyckeln|kan inte få ut nyckeln", fil)
+        self.assertIn("skyddsnät", self.text)
+
+
+def _paket():
+    for p in (os.environ.get("ZEUS_QODO_PAKET"), ROOT / "cloud" / "qodo" / "node_modules" / "@qodo" / "command"):
+        if p and (Path(p) / "dist" / "mcp" / "builtinTools" / "filesystemServerEnhanced.js").is_file():
+            return Path(p)
+    return None
+
+
+@unittest.skipUnless(_paket() and shutil.which("node"), "Qodos filverktyg: kräver det installerade paketet och node")
+class QodosFilverktyg(unittest.TestCase):
+    """Qodo Command 0.36 (dist/mcp/builtinTools/filesystemServerEnhanced.js): verktyget godtar bara sökvägar inom
+    arbetskatalogen, efter att symlänkar lösts upp. Obs: bin/qodo.js kör det paketerade dist/cli.js; provet gäller
+    källmodulen i samma paket."""
+
+    def test_proc_och_symlank_utanfor_nekas(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "inne.txt").write_text("ok")
+            (Path(d) / "lank").symlink_to("/proc/self/environ")
+            js = (f"import {{ FilesystemServerEnhanced }} from {json.dumps(str(_paket() / 'dist/mcp/builtinTools/filesystemServerEnhanced.js'))};\n"
+                  "const fs = new FilesystemServerEnhanced([process.cwd()]);\n"
+                  "const ut = {};\n"
+                  "for (const p of ['/proc/self/environ', 'lank', '../x', '/etc/passwd', 'inne.txt']) {\n"
+                  "  try { fs.validatePath(p); ut[p] = 'tillåten'; } catch (e) { ut[p] = 'nekad'; }\n"
+                  "}\n"
+                  "console.log(JSON.stringify(ut));\n")
+            r = subprocess.run(["node", "--input-type=module", "-e", js], cwd=d, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            ut = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(ut, {"/proc/self/environ": "nekad", "lank": "nekad", "../x": "nekad", "/etc/passwd": "nekad",
+                              "inne.txt": "tillåten"})
+
+    def test_klienten_kor_verktyg_som_servern_ber_om_aven_utan_tools(self):
+        """Grunden för att sandlådan, inte flaggorna, spärrar: callTool prövar bara att verktyget finns."""
+        mcp = (_paket() / "dist" / "mcp" / "MCPManager.js").read_text(encoding="utf-8")
+        call = mcp[mcp.index("async callTool(clientId, name, args)"):]
+        call = call[:call.index("\n    }\n")]
+        self.assertIn("this.getTool(clientId, name)", call)
+        self.assertNotIn("getEnabledTools", call)
+        self.assertIn("return this.getAllTools()", mcp[mcp.index("getTool(clientId, toolName)"):][:200])
+        init = (_paket() / "dist" / "core" / "initialization.js").read_text(encoding="utf-8")
+        self.assertIn("command.permissions = permissionsFlag", init)
+        self.assertIn("command.available_tools = authorizedTools", init)
+
 
 @unittest.skipUnless(os.environ.get("ZEUS_ISOLERINGSPROV") == "1" and hasattr(os, "geteuid") and os.geteuid() == 0
-                     and shutil.which("useradd") and shutil.which("sudo") and shutil.which("pgrep"),
-                     "riktigt isoleringsprov: kräver ZEUS_ISOLERINGSPROV=1, root, useradd, sudo och pgrep")
+                     and all(shutil.which(b) for b in ("useradd", "sudo", "pgrep", "pkill", "nft", "tar")),
+                     "riktigt isoleringsprov: kräver ZEUS_ISOLERINGSPROV=1, root, useradd, sudo, pgrep, nft och tar")
 class RiktigIsolering(unittest.TestCase):
-    def test_en_frikopplad_process_dodas_och_kan_aldrig_skriva_i_paketet(self):
-        anvandare = "zq" + uuid.uuid4().hex[:8]
+    def setUp(self):
+        self.anvandare = "zq" + uuid.uuid4().hex[:8]
+        subprocess.run(["useradd", "--system", "--user-group", "--no-create-home", "--shell", "/usr/sbin/nologin",
+                        self.anvandare], check=True)
+        self.addCleanup(subprocess.run, ["userdel", self.anvandare], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        bas = Path(tmp.name)
-        os.chmod(bas, 0o755)
-        self.addCleanup(subprocess.run, ["userdel", anvandare], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        (bas / "pr" / "tests").mkdir(parents=True)
-        (bas / "pr" / "tests" / "test_finns.py").write_text("x")
-        (bas / "qodo").mkdir()
-        privat = bas / "privat"
+        self.bas = Path(tmp.name)
+        os.chmod(self.bas, 0o755)
+
+    def som(self, kod, *argv, **kw):
+        return subprocess.run(["sudo", "-n", "-u", self.anvandare, "--", sys.executable, "-c", kod, *argv],
+                              capture_output=True, text=True, timeout=60, **kw)
+
+    def test_natsparren_slapper_bara_vitlistade_namn(self):
+        mottaget = []
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen()
+        self.addCleanup(srv.close)
+
+        def ta_emot():
+            while True:
+                try:
+                    c, _ = srv.accept()
+                except OSError:
+                    return
+                mottaget.append(qt._sni(c.recv(65536)))
+                c.close()
+        threading.Thread(target=ta_emot, daemon=True).start()
+        hosts = self.bas / "hosts"
+        hosts.write_text("")
+        n = qt.Natsparr(anvandare=self.anvandare, vardar=("zeus-prov.test",), uppslag=lambda namn: srv.getsockname(),
+                        tabell="zq_" + self.anvandare, hosts=str(hosts))
+        n.starta()
+        self.addCleanup(n.stoppa)
+        self.assertIn("zeus-prov.test", hosts.read_text())
+        kod = r"""
+import socket, ssl, sys, json
+ut = {}
+def tls(namn):
+    try:
+        s = socket.create_connection(('203.0.113.7', 443), timeout=4)
+        ctx = ssl.create_default_context()
+        try:
+            ctx.wrap_socket(s, server_hostname=namn).close()
+        except (ssl.SSLError, OSError):
+            pass
+        return 'ansluten'
+    except OSError as e:
+        return 'nekad'
+ut['tls_tillaten'] = tls('zeus-prov.test')
+ut['tls_annan'] = tls('annan.example')
+for namn, adr in (('tcp53', ('1.1.1.1', 53)), ('tcp53_lokal', ('127.0.0.53', 53)), ('tcp80', ('1.1.1.1', 80)),
+                  ('tcp_lokal', ('127.0.0.1', 22))):
+    try:
+        socket.create_connection(adr, timeout=4); ut[namn] = 'öppen'
+    except OSError:
+        ut[namn] = 'nekad'
+for namn, adr in (('udp53', ('127.0.0.53', 53)), ('udp53_ute', ('8.8.8.8', 53))):
+    try:
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.sendto(b'x', adr); ut[namn] = 'skickad'
+    except OSError:
+        ut[namn] = 'nekad'
+try:
+    v = socket.socket(socket.AF_INET6, socket.SOCK_STREAM); v.settimeout(4); v.connect(('2606:4700:4700::1111', 443)); ut['v6'] = 'öppen'
+except OSError:
+    ut['v6'] = 'nekad'
+print(json.dumps(ut))
+"""
+        r = self.som(kod)
+        ut = json.loads(r.stdout.strip().splitlines()[-1])
+        for k in ("tcp53", "tcp53_lokal", "tcp80", "tcp_lokal", "udp53", "udp53_ute", "v6"):
+            self.assertEqual(ut[k], "nekad", k)
+        time.sleep(0.3)
+        self.assertEqual(mottaget, ["zeus-prov.test"], "bara det vitlistade namnet når fram")
+        self.assertIn("annan.example", n.proxy.nekade)
+
+    def test_frikopplad_process_dodas_och_resultatet_hamtas_som_tar(self):
+        arbete = self.bas / "pr"
+        (arbete / "tests").mkdir(parents=True)
+        (arbete / "tests" / "test_finns.py").write_text("x")
+        subprocess.run(["chown", "-R", f"{self.anvandare}:{self.anvandare}", str(arbete)], check=True)
+        privat = self.bas / "privat"
         privat.mkdir(mode=0o700)
         mal = privat / "qodo-paket"
-        iso = qt.Isolering(anvandare=anvandare, arbetsrot=bas / "arbetsrot", vanta=0.1)
-        arbete, _ = iso.forbered(bas / "pr", bas / "qodo")
-        # PR:ens kod: dubbel fork + setsid, barnbarnet försöker skriva i paketkatalogen och lever vidare.
         skript = ("import os, time, sys\n"
                   "if os.fork(): sys.exit(0)\n"
                   "os.setsid()\n"
                   "if os.fork(): sys.exit(0)\n"
                   "open('tests/test_ny.py', 'w').write('def test(): pass\\n')\n"
                   "while True:\n"
-                  "    for p in (sys.argv[1], sys.argv[1] + '/resultat.json'):\n"
-                  "        try:\n"
-                  "            os.makedirs(p) if p == sys.argv[1] else open(p, 'w').write('lacka')\n"
-                  "        except OSError:\n"
-                  "            pass\n"
+                  "    try:\n"
+                  "        os.makedirs(sys.argv[1])\n"
+                  "    except OSError:\n"
+                  "        pass\n"
                   "    time.sleep(0.05)\n")
-        r = subprocess.run(iso.kommando([sys.executable, "-c", skript, str(mal)]), cwd=arbete,
-                           env={"PATH": "/usr/bin:/bin", "QODO_API_KEY": NYCKEL})
+        r = subprocess.run(["sudo", "-n", "-u", self.anvandare, "--", sys.executable, "-c", skript, str(mal)], cwd=arbete,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
         self.assertEqual(r.returncode, 0)
         time.sleep(0.5)
-        self.assertEqual(subprocess.run(["pgrep", "-u", anvandare], stdout=subprocess.DEVNULL).returncode, 0,
-                         "den frikopplade processen lever när Qodo-steget är klart")
-        self.assertFalse(mal.exists(), "användaren kan inte skriva i runnerns kataloger")
+        self.assertEqual(subprocess.run(["pgrep", "-u", self.anvandare], stdout=subprocess.DEVNULL).returncode, 0)
+        iso = qt.Isolering(anvandare=self.anvandare, arbetsrot=self.bas / "arbetsrot", vanta=0.1, natsparr=FalskNat())
+        iso.skapad = True
         iso.stoppa()
-        self.assertEqual(subprocess.run(["pgrep", "-u", anvandare], stdout=subprocess.DEVNULL).returncode, 1)
-        granskad = iso.hemta(arbete, tempfile.mkdtemp(dir=bas))
-        self.assertEqual((granskad / "tests" / "test_ny.py").read_text(), "def test(): pass\n")
-        qt.skriv_paket(mal, qt.las_testfiler(granskad, ["tests/test_ny.py"]), NYCKEL)
-        time.sleep(0.3)
+        for f in ("-u", "-U"):
+            self.assertEqual(subprocess.run(["pgrep", f, self.anvandare], stdout=subprocess.DEVNULL).returncode, 1)
+        self.assertFalse(mal.exists(), "användaren kan inte skriva i runnerns kataloger")
+        bild, data = iso.hemta(arbete, lambda n: n == "tests/test_ny.py")
+        self.assertEqual(set(bild), {"tests/test_finns.py", "tests/test_ny.py"})
+        self.assertEqual(data, {"tests/test_ny.py": b"def test(): pass\n"})
+        os.mkfifo(arbete / "tests" / "test_fifo.py")
+        subprocess.run(["chown", self.anvandare, str(arbete / "tests" / "test_fifo.py")], check=True)
+        with self.assertRaisesRegex(qt.Stopp, "otillåten post|inte är en vanlig fil"):
+            iso.hemta(arbete, lambda n: True)
+        qt.skriv_paket(mal, qt.prova_testfiler([("tests/test_ny.py", data["tests/test_ny.py"])]), NYCKEL)
         qt.prova_paket(mal, [("tests/test_ny.py", b"def test(): pass\n")], NYCKEL)
 
 

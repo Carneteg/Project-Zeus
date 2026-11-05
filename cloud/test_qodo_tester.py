@@ -158,6 +158,8 @@ class FalskProcess:
 
 class FalskIsolering:
     """Isoleringen utan sudo: kopiorna görs lokalt och varje steg loggas i ordning."""
+    node = "/usr/bin/node"
+
     def __init__(self, bas):
         self.bas, self.logg = Path(bas), []
 
@@ -172,10 +174,14 @@ class FalskIsolering:
     def stoppa(self):
         self.logg.append("stoppa")
 
-    def hemta(self, arbete, mal):
+    def stang_natet(self):
+        self.logg.append("nät")
+
+    def hemta(self, arbete, behall):
         self.logg.append("hemta")
-        shutil.copytree(arbete, Path(mal) / "pr", symlinks=True)
-        return Path(mal) / "pr"
+        bild = qt.ogonblicksbild(arbete)
+        return bild, {k: (Path(arbete) / k).read_bytes() for k in bild
+                      if behall(k) and not bild[k].startswith("symlink:")}
 
 
 class KorQodo(unittest.TestCase):
@@ -201,7 +207,7 @@ class KorQodo(unittest.TestCase):
             anrop.update(cmd=cmd, **k)
             self.iso.logg.append("qodo")
             return FalskProcess(gora, **kw)
-        ut, self.granskad = qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin,
+        ut, self.paket = qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin,
                                         isolering=self.iso)
         return ut, anrop
 
@@ -216,17 +222,17 @@ class KorQodo(unittest.TestCase):
             ut, anrop = self.kor(lambda: self.skriv("cloud/test_molnbygge_qodo.py", "def test_x(): pass\n"))
         self.assertEqual(ut, ["cloud/test_molnbygge_qodo.py"])
         self.assertEqual(anrop["cmd"][:4], ["sudo", "-u", "zeus-qodo", "--"])
-        self.assertTrue(anrop["cmd"][4].endswith("node"))
-        self.assertEqual(anrop["cmd"][5:8], ["/iso/qodo/node_modules/@qodo/command/bin/qodo.js", "--ci", "--yes"])
-        self.assertIn("cloud/molnbygge.py", anrop["cmd"][8])
-        self.assertIn("BARA NYA testfiler", anrop["cmd"][8])
+        self.assertEqual(anrop["cmd"][4], "/usr/bin/node")
+        self.assertEqual(anrop["cmd"][5:10], ["/iso/qodo/node_modules/@qodo/command/bin/qodo.js", "--ci", "--yes",
+                                              "--permissions=rw", "--tools=filesystem"])
+        self.assertIn("cloud/molnbygge.py", anrop["cmd"][10])
+        self.assertIn("BARA NYA testfiler", anrop["cmd"][10])
         self.assertNotIn(NYCKEL, " ".join(anrop["cmd"]), "nyckeln går aldrig på kommandoraden")
         self.assertEqual(anrop["env"]["QODO_API_KEY"], NYCKEL)
         self.assertNotIn("GITHUB_TOKEN", anrop["env"])
         self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", anrop["env"])
-        self.assertEqual(anrop["cwd"], str(self.iso.bas / "arbete"), "Qodo körs i isoleringens kopia")
-        self.assertEqual(self.iso.logg, ["forbered", "qodo", "stoppa", "hemta"])
-        self.assertTrue((self.granskad / "cloud" / "test_molnbygge_qodo.py").is_file())
+        self.assertEqual(self.iso.logg, ["forbered", "qodo", "stoppa", "nät", "hemta"])
+        self.assertEqual(self.paket, [("cloud/test_molnbygge_qodo.py", b"def test_x(): pass\n")])
         self.assertFalse((self.rot / "cloud" / "test_molnbygge_qodo.py").exists())
 
     def test_lasta_paketet_ar_installerat_med_lockfil(self):
@@ -291,7 +297,7 @@ class KorQodo(unittest.TestCase):
         with patch("builtins.print") as p:
             self.kor(ut=("läckte " + NYCKEL).encode())
         self.assertNotIn(NYCKEL, " ".join(str(c) for c in p.call_args_list))
-        self.assertEqual(self.iso.logg, ["forbered", "qodo", "stoppa", "hemta"])
+        self.assertEqual(self.iso.logg, ["forbered", "qodo", "stoppa", "nät", "hemta"])
         with self.assertRaisesRegex(qt.Stopp, "QODO_API_KEY saknas"):
             qt.kor_qodo(self.rot, ["a"], "", run=lambda *a, **k: self.fail("Qodo startades utan nyckel"), qodo_bin=self.bin)
 
@@ -299,7 +305,7 @@ class KorQodo(unittest.TestCase):
         for kw in ({"kod": 2}, {"timeout": True}):
             with self.assertRaises(qt.Stopp):
                 self.kor(**kw)
-            self.assertEqual(self.iso.logg, ["forbered", "qodo", "stoppa"], kw)
+            self.assertEqual(self.iso.logg, ["forbered", "qodo", "stoppa", "nät"], kw)
 
     def test_stoppas_aven_nar_qodo_inte_kunde_startas(self):
         self.iso = FalskIsolering(Path(self.tmp.name) / "isox")
@@ -308,7 +314,7 @@ class KorQodo(unittest.TestCase):
             raise OSError("ingen sudo")
         with self.assertRaises(OSError):
             qt.kor_qodo(self.rot, ["a"], NYCKEL, run=popen, qodo_bin=self.bin, isolering=self.iso)
-        self.assertEqual(self.iso.logg, ["forbered", "stoppa"])
+        self.assertEqual(self.iso.logg, ["forbered", "stoppa", "nät"])
 
 
 class LasTestfiler(unittest.TestCase):
@@ -527,7 +533,7 @@ class Huvudprogram(unittest.TestCase):
             d = Path(d)
             (d / "pr" / "tests").mkdir(parents=True)
             (d / "pr" / "tests" / "test_q.py").write_text("q")
-            with patch("cloud.qodo_tester.kor_qodo", return_value=(["tests/test_q.py"], d / "pr")):
+            with patch("cloud.qodo_tester.kor_qodo", return_value=(["tests/test_q.py"], [("tests/test_q.py", b"q")])):
                 kod = qt.main(["kor", "--andrade", '["a.py"]', "--dir", str(d / "pr"), "--ut", str(d / "ut")],
                               env={"QODO_API_KEY": NYCKEL})
             self.assertEqual(kod, 0)
