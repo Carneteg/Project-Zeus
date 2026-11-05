@@ -24,6 +24,10 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vercel_forhandsvisning as vf  # noqa: E402
 
+# Den riktiga spärren. Skriptproven nedan kör den mot en vald version i stället för runnerns, så att de inte
+# beror på vilken patchversion CI:s Python råkar ha (ubuntu-latest har 3.12.3, som spärren nekar).
+TARFILE_SAKERT = vf.tarfile_sakert
+
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "zeus-forhandsvisning.yml"
@@ -273,6 +277,10 @@ class Skriptet(unittest.TestCase):
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", "bas")
         self.bas = git(self.repo, "rev-parse", "HEAD")
+        self.python = (3, 12, 11)
+        sparr = mock.patch.object(vf, "tarfile_sakert", lambda version=None: TARFILE_SAKERT(version or self.python))
+        sparr.start()
+        self.addCleanup(sparr.stop)
 
     def commit(self, filer):
         for f, innehall in filer.items():
@@ -338,16 +346,27 @@ class Skriptet(unittest.TestCase):
                 self.assertFalse((ut / "admin" / "lank").is_symlink())
 
     def test_tarfile_kraver_rattade_patchversioner(self):
-        self.assertTrue(vf.tarfile_sakert((3, 12, 11)))
-        self.assertTrue(vf.tarfile_sakert((3, 14, 0)))
-        self.assertTrue(vf.tarfile_sakert((3, 11, 13)))
-        self.assertFalse(vf.tarfile_sakert((3, 12, 10)))
-        self.assertFalse(vf.tarfile_sakert((3, 11, 12)))
-        self.assertFalse(vf.tarfile_sakert((3, 8, 99)))
-        with mock.patch.object(vf, "tarfile_sakert", return_value=False):
-            kod, _, ut = self.valj(self.commit({"admin/index.html": "i\n"}))
-        self.assertEqual(kod, 2)
+        self.assertTrue(TARFILE_SAKERT((3, 12, 11)))
+        self.assertTrue(TARFILE_SAKERT((3, 14, 0)))
+        self.assertTrue(TARFILE_SAKERT((3, 11, 13)))
+        self.assertFalse(TARFILE_SAKERT((3, 12, 10)))
+        self.assertFalse(TARFILE_SAKERT((3, 12, 3)))
+        self.assertFalse(TARFILE_SAKERT((3, 11, 12)))
+        self.assertFalse(TARFILE_SAKERT((3, 8, 99)))
+        # Utan argument läser spärren den körande Pythons version.
+        with mock.patch.object(sys, "version_info", (3, 12, 3, "final", 0)):
+            self.assertFalse(TARFILE_SAKERT())
+        with mock.patch.object(sys, "version_info", (3, 12, 11, "final", 0)):
+            self.assertTrue(TARFILE_SAKERT())
+
+    def test_valj_nekas_pa_python_utan_tarfile_rattelser(self):
+        head = self.commit({"admin/index.html": "i\n"})
+        self.python = (3, 12, 3)
+        kod, utdata, ut = self.valj(head)
+        self.assertEqual((kod, utdata), (2, ""))
         self.assertFalse(ut.exists())
+        self.python = (3, 12, 11)
+        self.assertEqual(self.valj(head)[:2], (0, "projekt=admin\n"))
 
     def test_kommandot_ar_alltid_forhandsvisning(self):
         cmd = vf.deploy_kommando("/cli/vercel", "/kalla", "a" * 40, "12")
