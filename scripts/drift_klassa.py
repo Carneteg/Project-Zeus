@@ -4,25 +4,47 @@ Driftflödet kör en mergad migration utan människa bara när den är BK-A enli
 Det här skriptet läser filen och svarar BK-A eller BK-C. BK-C betyder att flödet stannar och lägger en
 fråga i beslutskön i stället för att köra.
 
-Klassaren är medvetet strängare än SQL-villkoret. Vid tvekan svarar den BK-C:
-- en fil som inte går att tolka (oavslutad sträng, dollar-citat eller kommentar, `begin atomic`, okänd sats);
-- destruktiv SQL var som helst utom i den återrullade delen av ett självtest (`zeus_selftest_*`):
-  drop, delete, truncate, merge, update, `on conflict ... do update`, `alter ... drop|rename|type`,
-  `revoke ... from service_role`, dynamisk SQL med sådana ord och `execute` av en okänd text. Det gäller
-  också vanliga funktionskroppar, även om de inte körs vid installationen;
-- undantaget i AUTONOMI för inställningar: `update zeus_installningar set ... where nyckel = '<nyckel>'`
-  på en enda nyckel som inte hör till BK-C, när samma fil loggar nyckeln i zeus_sjalvandring;
-- C-listan: tak och budgetspärrar, totaltaket, skyddsreglerna F36, nödstoppet, ägarspärrarna 057 och 059,
-  RLS och auth, skyddet mot loopar, larmet om takten, taket per körning, larmen i 217 och
-  `zeus.byggorder_fn`. Det prövas med en konservativ lista över namn och ord i koden (kommentarer räknas
-  inte, strängar och funktionskroppar räknas);
-- satser som inte kan köras i en transaktion eller som byter roll, och anrop av befintliga funktioner vid
-  installationen (deras verkan syns inte i filen).
+Princip (granskningen av #555, 2026-11-05): en migration är BK-A bara om varje sats har en form som klassaren
+känner igen som säker. Allt okänt är BK-C. Tobias lättnad samma dag gäller ("nej jag vill inte behålla den
+stränga spärren"): update, insert och delete i vanliga funktionskroppar, update av rader vid installationen
+(redovisas som dataändring), orden budget och tak, nya objekt och drop av funktioner, triggers och index som inte
+är skyddade.
 
-Ett självtest godtas som återrullat bara om det slutar med `raise exception 'zeus_selftest_rollback'`
-direkt i ett block med ett exception-avsnitt, och om den delen inte har något `return`, `commit`,
-`rollback` eller `exit`/`continue` med etikett. Destruktiv SQL i självtestet är tillåten bara mellan blockets
-`begin` och dess `exception`.
+BK-C (stopp):
+1. Destruktiv SQL vid installationen (utanför den återrullade delen av ett självtest): drop av allt utom
+   funktion, trigger och index; truncate; delete; merge; alter-åtgärder utanför den kända listan (bland annat
+   drop column, type och rename).
+2. Nycklar och konton: vault, secret, auth, zeus_tokens, nyckelformat och zeus_save_workspace_secret, var som
+   helst i koden.
+3. Nödstoppet, totaltaket och Zeus egna gränser (bygge.order_max_sek, bygge.zeus_samma_fel_max,
+   zeus.takt_larm_sek_per_timme): skrivning av inställningen.
+4. Skyddade objekt. Mängden räknas fram ur alla tidigare migrationsfiler. Ett objekt är skyddat om det är
+   security definer, har fått grant till anon eller authenticated, nämns i en policy, eller om namnet eller
+   kroppen rör auth., vault., secret, is_admin, zeus_request_role, _guard, _spärr, nodstopp, zeus_agarbeslut eller
+   zeus_installningar. Därtill finns en uttrycklig lista (057, 059, 061, 217, F36, zeus_byggorder_guard och
+   taket per körning). Att ersätta, ändra eller ta bort ett skyddat objekt är BK-C. Det är också BK-C att skapa
+   en ny security definer-funktion (utom självtester som stängs för anon och authenticated i samma fil), att
+   ge grant till anon, authenticated eller public, att köra `alter function` och att använda
+   `revoke ... from service_role` på något som redan finns.
+5. Triggers på zeus_agarbeslut, zeus_installningar, board_projects, zeus_providers, zeus_workspaces eller i
+   auth och vault.
+6. Farligt var som helst: cron och pg_cron, dblink, lo_*, copy, pg_read*, net.*, http, pg_stat_activity,
+   current_query, set role och set session authorization, och set_config med någon annan nyckel än
+   zeus.drift_ja. I ett självtests återrullade del tillåts också set_config(..., true) för request.jwt.* och
+   zeus.*, och att sänka rollen med set local role till anon, authenticated eller service_role.
+7. execute är tillåtet bara med en enda strängliteral, utan ||, concat, format, variabler eller using. Literalen
+   klassas med samma regler. Allt annat är BK-C.
+8. En sats i kod (do-block och funktionskroppar) måste börja med ett känt ord: raise, perform, select, insert,
+   update, delete (bara i funktionskroppar), return, if, case, loop och liknande, eller en tilldelning. DDL i kod
+   är BK-C.
+9. Anrop vid installationen (toppnivån, do-block, defaults, index och självtester utanför den återrullade
+   delen) får bara gå till kända läsfunktioner, självtester, befintliga funktioner som är stable eller
+   immutable och inte skyddade, och filens egna funktioner, vars kroppar då prövas som installationskod.
+10. Allt som inte går att tolka.
+
+Ett självtests återrullade del är ett block som slutar med `raise exception 'zeus_selftest_rollback'` direkt
+före blockets exception-avsnitt. Delen får inte innehålla exit, continue, return, commit, rollback, etiketter
+eller externa anrop.
 
 Kör: python3 scripts/drift_klassa.py supabase/migrations/225_nya_leverantorer.sql
      python3 scripts/drift_klassa.py --alla        (alla filer i supabase/migrations, en rad per fil)
@@ -123,7 +145,7 @@ def lexa(text):
                 j = text.find('"', j + 2)
             if j < 0:
                 raise Oklar("oavslutat citerat namn")
-            toks.append(Tok("namn", text[i + 1:j].replace('""', '"').lower(), i))
+            toks.append(Tok("ord", text[i + 1:j].replace('""', '"').lower(), i))  # citerat namn: samma som ett ord
             i = j + 1
             continue
         if c == "$":
@@ -195,81 +217,105 @@ def kort_namn(namn):
     return namn.split(".")[-1]
 
 
-# ---------------------------------------------------------------- C-listan
-
-# Ord (delsträngar) i namn och strängar som gör att en migration rör något i C-listan (AUTONOMI.md).
-C_ORD = (
-    "budget", "manadstak", "totaltak", "nodstopp", "skyddsregel", "skyddsbrott", "styrskydd",
-    "eskal", "samma_fel", "takt_larm", "order_max_sek", "forsok_tak", "korningstak",
-    "ddl_vakt", "ddl_logg", "merge_vakt", "merge_rapport", "byggorder_fn", "drift_ja",
-    "row_level_security", "rowsecurity", "event_trigger", "governance",
-)
-# Ägar- och rollspärrar som nästan varje funktion anropar. Att anropa dem är vardag; att skapa, ersätta,
-# ändra, ta bort eller ändra rättigheter på dem är BK-C.
-C_DEFINITION = ("is_admin", "zeus_require_owner", "zeus_request_role", "zeus_agarbeslut_svara",
-                "zeus_agarbeslut_verkstall", "zeus_agarbeslut_skapa", "zeus_agarbeslut_skapa_v2",
-                "zeus_installning", "zeus_installning_satt", "zeus_sjalvandring_angra")
-# Namn på objekt som skapas i migrationerna med ägarspärrarna (057, 059), eskaleringen (061) och larmen
-# (217). En migration som nämner något av dem är BK-C.
-C_MIGRATIONER = ("057", "059", "061", "217")
-C_INSTALLNINGAR_ORD = C_ORD + ("tak", "takt", "max_ronder", "auto_max")
-# auth-schemat: att läsa vem som är inloggad är vardag, allt annat i auth är BK-C.
-AUTH_TILLATET = {"auth.uid", "auth.jwt", "auth.role"}
-SKAPA_ORD = re.compile(r"create\s+(?:or\s+replace\s+)?(?:function|procedure|trigger|table|view|policy)\s+"
-                       r"(?:if\s+not\s+exists\s+)?(?:public\.)?([a-z0-9_]+)", re.I)
 
 
-def _c_namn():
-    namn = set()
-    for nr in C_MIGRATIONER:
-        for f in MIGRATIONER.glob(nr + "_*.sql"):
-            text = re.sub(r"--[^\n]*", "", f.read_text(encoding="utf-8"))
-            for m in SKAPA_ORD.finditer(text):
-                if not m.group(1).startswith("zeus_selftest_"):
-                    namn.add(m.group(1).lower())
-    return frozenset(namn)
+# ---------------------------------------------------------------- listor
 
-
-C_NAMN = _c_namn()
-
-
-def _segment_tak(ident):
-    for seg in re.split(r"[_.\-\s]+", ident):
-        if seg == "tak" or seg == "takt" or seg.endswith("tak") or seg.endswith("taket"):
-            return True
-    return False
-
-
-def c_traff(text_eller_namn):
-    """Ger orsaken om ett namn eller en sträng rör C-listan, annars None."""
-    s = text_eller_namn.lower().replace("-", "_")
-    for o in C_ORD:
-        if o in s:
-            return o
-    for ident in re.findall(r"[a-z0-9_.]+", s):
-        if ident in C_NAMN or kort_namn(ident) in C_NAMN:
-            return ident
-        if _segment_tak(ident):
-            return ident
-    if re.search(r"row\s+level\s+security", s):
-        return "row level security"
-    return None
-
-
-# ---------------------------------------------------------------- destruktivt
-
-DYNAMISK_DESTRUKTIV = re.compile(
-    r"\b(delete\s+from|truncate\b|drop\s+[a-z]|merge\s+into|alter\s+[a-z ]*\bdrop\b|rename\s+(to|column)|"
-    r"update\s+[a-z_.\"%]+\s+(as\s+\w+\s+)?set\b|do\s+update|revoke\b[^;]*\bservice_role)", re.I)
-# Satser och ord som aldrig ska finnas i en migration som körs automatiskt.
-FORBJUDNA_START = {"begin", "commit", "rollback", "end", "savepoint", "release", "abort", "start",
-                   "vacuum", "cluster", "reindex", "copy", "set", "reset", "lock", "reassign", "security",
-                   "discard", "checkpoint", "load", "listen", "unlisten", "prepare", "execute", "deallocate",
-                   "call", "import", "refresh", "declare", "fetch", "move", "close", "explain"}
-# Anrop vid installationen av funktioner med dessa prefix som filen inte själv skapar: verkan syns inte här.
-EXTERNA_PREFIX = ("zeus_", "kain_", "board_", "cron.", "net.", "vault.", "pg_", "dblink", "lo_", "public.",
-                  "auth.", "storage.", "extensions.", "supabase_", "graphql")
-TILLATNA_ANROP = {"set_config", "current_setting", "cron.schedule"}
+# Uttryckligt skyddade (utöver mängden som räknas fram ur historiken). tests/test_drift_klassa.py kontrollerar
+# att listan täcker alla funktioner och triggers som 057, 059, 061 och 217 skapar.
+SKYDDADE = frozenset({
+    # 057: bygggodkännandet (ägarspärrar)
+    "zeus_bedomning_guard", "zeus_bygg_aterkalla", "zeus_bygg_godkann", "zeus_bygg_guard", "zeus_bygg_starta",
+    "zeus_frys_utlatande", "zeus_projekt_bygg_guard", "zeus_uppdrag_bygg_guard", "zeus_utlatande_kod",
+    # 059: bara ägaren startar projekt, styrelsens uppdrag
+    "zeus_projekt_start_guard", "zeus_styrelse_uppdrag_guard", "zeus_uppdrag_styrelse_guard",
+    # 061: beställningar och eskaleringstrappan (skyddet mot loopar)
+    "zeus_bestallning_andra", "zeus_bestallning_eskalera", "zeus_bestallning_folj_bygge",
+    "zeus_bestallning_folj_godkannande", "zeus_bestallning_folj_utlatande", "zeus_bestallning_guard",
+    "zeus_bestallning_overga", "zeus_bestallning_skapa", "zeus_bestallning_stoppa", "zeus_bestallning_tillaten",
+    "zeus_eskalera", "zeus_eskalering_svara", "zeus_godkannande_bestallning", "zeus_leverans_kvittera",
+    "zeus_rad_guard", "zeus_uppdrag_bestallning", "zeus_uppdrag_bestallning_guard",
+    # 217: larmen utanför flödet
+    "zeus_ddl_vakt", "zeus_ddl_logg", "zeus_merge_vakt", "zeus_merge_rapport", "zeus_merge_rapportera",
+    "zeus_larm_fraga",
+    # F36 (203): skyddsreglerna
+    "zeus_skyddsregler", "zeus_skyddsbrott", "zeus_skyddsregel_satt", "zeus_skyddsbrott_logga",
+    # 185: vakten för zeus.byggorder_fn
+    "zeus_byggorder_guard",
+    # taket per körning (203, 205) och totaltaket (146)
+    "zeus_forsok_tak", "zeus_forsok_tak_golv", "zeus_budget_globalt_tak",
+    # nödstoppet: läsningen och vakterna på inställningstabellen
+    "zeus_installning", "zeus_installningar_validera", "zeus_styrning_guard", "zeus_installning_logga",
+    "zeus_trappa_guard", "zeus_vaxel_reserve_guard",
+    # ägar- och rollkontrollerna
+    "is_admin", "zeus_require_owner", "zeus_request_role", "zeus_is_owner_or_sql", "zeus_owner_actor",
+})
+# Namn eller kropp som gör ett befintligt objekt skyddat.
+MARKORER = ("auth.", "vault.", "secret", "is_admin", "zeus_request_role", "_guard", "_spärr", "_sparr",
+            "nodstopp", "zeus_agarbeslut", "zeus_installningar")
+# Nycklar och konton: får inte röras alls.
+NYCKEL_ORD = ("secret", "vault", "zeus_tokens", "zeus_token_", "nyckelformat")
+NYCKEL_SCHEMAN = ("auth.", "vault.")
+NODSTOPP = "nodstopp"
+TOTALTAK = "budget.manadstak_totalt_sek"
+SKYDDADE_INSTALLNINGAR = frozenset({NODSTOPP, TOTALTAK, "bygge.order_max_sek", "bygge.zeus_samma_fel_max",
+                                    "zeus.takt_larm_sek_per_timme"})
+# Tabeller där en ny eller ändrad trigger är BK-C, och tabeller som bara får nya kolumner.
+TRIGGER_TABELLER = frozenset({"zeus_agarbeslut", "zeus_installningar", "board_projects", "zeus_providers",
+                              "zeus_workspaces"})
+SKYDDADE_TABELLER = TRIGGER_TABELLER | frozenset({"zeus_ddl_logg", "zeus_merge_rapport", "zeus_skyddsregler",
+                                                  "zeus_skyddsbrott", "zeus_sjalvandring", "zeus_installning_logg"})
+AGARKONTROLL = frozenset({"is_admin", "public.is_admin", "zeus_require_owner", "zeus_is_owner_or_sql"})
+# Farligt var som helst (även i funktionskroppar och självtester).
+FARLIGA_PREFIX = ("cron.", "pg_cron", "dblink", "lo_", "pg_read", "net.", "http", "extensions.http",
+                  "pg_terminate_backend", "pg_cancel_backend", "pg_reload_conf", "pg_ls_", "pg_file", "pg_stat_file",
+                  "pg_stat_activity", "current_query", "pg_advisory_lock", "pg_try_advisory_lock",
+                  "pg_logical", "pg_replication", "pg_switch_wal", "pg_promote")
+# set_config: nycklar som är tillåtna i ett självtests återrullade del (med is_local true).
+REGION_SET_CONFIG = re.compile(r"^(request\.jwt\.claims|request\.jwt\.claim\.[a-z_]+|zeus\.[a-z0-9_.]+)$")
+# Ord som får börja en sats i kod (plpgsql och SQL-funktioner).
+KOD_START = frozenset({"raise", "perform", "select", "insert", "update", "delete", "return", "null", "if",
+                       "elsif", "else", "end", "case", "when", "then", "loop", "for", "foreach", "while", "exit",
+                       "continue", "begin", "exception", "open", "fetch", "close", "move", "get", "assert",
+                       "with", "values", "execute", "declare", "table"})
+TILLATEN_EXTENSION = frozenset({"pgcrypto", "uuid-ossp", "pg_trgm", "citext"})
+# Kända läsfunktioner (inbyggda, utan sidoeffekter) och nyckelord som står före en parentes.
+LASFUNKTIONER = frozenset({
+    "current_setting", "now", "clock_timestamp", "statement_timestamp", "transaction_timestamp", "current_date",
+    "coalesce", "nullif", "greatest", "least", "count", "sum", "min", "max", "avg", "bool_and", "bool_or",
+    "array_agg", "string_agg", "jsonb_agg", "json_agg", "jsonb_object_agg", "jsonb_build_object",
+    "jsonb_build_array", "json_build_object", "json_build_array", "to_jsonb", "to_json", "jsonb_typeof",
+    "jsonb_array_length", "jsonb_array_elements", "jsonb_array_elements_text", "jsonb_each", "jsonb_each_text",
+    "jsonb_set", "jsonb_insert", "jsonb_strip_nulls", "jsonb_object_keys", "jsonb_extract_path_text",
+    "jsonb_path_query", "jsonb_pretty", "concat", "concat_ws", "lower", "upper", "length", "btrim", "ltrim",
+    "rtrim", "trim", "left", "right", "substr", "substring", "replace", "split_part", "regexp_replace",
+    "regexp_match", "regexp_matches", "starts_with", "md5", "sha256", "encode", "decode", "convert_to",
+    "convert_from", "gen_random_uuid", "array_length", "array_position", "array_positions", "array_fill",
+    "array_append", "array_prepend", "array_remove", "array_to_string", "string_to_array", "cardinality",
+    "unnest", "generate_series", "row_number", "rank", "dense_rank", "lag", "lead", "first_value",
+    "last_value", "round", "abs", "ceil", "ceiling", "floor", "trunc", "mod", "power", "sqrt", "random",
+    "extract", "date_trunc", "date_part", "age", "make_interval", "to_char", "to_timestamp", "to_date",
+    "to_number", "octet_length", "char_length", "lpad", "rpad", "reverse", "translate", "position", "repeat",
+    "num_nonnulls", "num_nulls", "has_table_privilege", "has_function_privilege", "has_schema_privilege",
+    "has_column_privilege", "has_sequence_privilege", "to_regclass", "to_regprocedure", "to_regproc",
+    "to_regtype", "pg_typeof", "format_type", "obj_description", "col_description", "pg_get_functiondef",
+    "pg_get_function_identity_arguments", "pg_get_indexdef", "pg_get_expr", "pg_get_constraintdef",
+    "pg_get_triggerdef", "pg_get_viewdef", "quote_ident", "quote_literal", "quote_nullable", "row_to_json",
+    "array_to_json", "json_typeof", "jsonb_populate_record", "jsonb_to_record", "jsonb_to_recordset",
+    "isfinite", "justify_interval", "uuid_generate_v4", "digest", "hmac", "crypt", "gen_salt",
+    "exists", "any", "all", "array", "row", "cast", "values", "in", "not", "and", "or", "elsif", "if", "when",
+    "then", "else", "where", "using", "select", "returning", "on", "as", "check", "filter", "over", "case",
+    "return", "with", "from", "join", "set", "into", "by", "having", "limit", "offset", "between", "like",
+    "ilike", "similar", "is", "distinct", "lateral", "union", "except", "intersect", "default", "references",
+    "key", "unique", "primary", "table", "returns", "numeric", "varchar", "char", "character", "decimal",
+    "timestamp", "timestamptz", "time", "interval", "bit", "varbit", "partition", "include", "within", "group",
+    "order", "rows", "range", "nulls", "only", "function", "procedure", "trigger", "execute", "language",
+    "generated", "stored", "identity", "always", "constraint", "foreign", "index", "view", "type", "enum",
+    "domain", "conflict", "do", "nothing", "update", "insert", "delete", "for", "each", "statement", "loop",
+    "while", "foreach", "perform", "raise", "notice", "exception", "query", "next", "format",
+    "btree", "gin", "gist", "hash", "brin", "spgist", "text", "int", "integer", "bigint", "uuid", "jsonb",
+    "json", "boolean", "bool", "date", "smallint", "real", "double", "bytea",
+})
 
 
 class Resultat:
@@ -277,11 +323,16 @@ class Resultat:
         self.fil = fil
         self.orsaker = []
         self.sjalvtester = []
+        self.dataandringar = []
         self.funktioner = set()
 
     def stopp(self, orsak):
         if orsak not in self.orsaker:
             self.orsaker.append(orsak)
+
+    def data(self, text):
+        if text not in self.dataandringar:
+            self.dataandringar.append(text)
 
     @property
     def klass(self):
@@ -290,56 +341,10 @@ class Resultat:
     def som_dict(self):
         m = FILNAMN.match(Path(self.fil).name)
         return {"fil": Path(self.fil).name, "nummer": m.group(1) if m else None, "klass": self.klass,
-                "orsaker": self.orsaker, "sjalvtester": self.sjalvtester}
+                "orsaker": self.orsaker, "sjalvtester": self.sjalvtester, "dataandringar": self.dataandringar}
 
 
-def _forsta_ord(sats):
-    return sats[0].val if sats and sats[0].kind == "ord" else None
-
-
-def _har_ord(sats, *ord_):
-    return any(t.ar(*ord_) for t in sats)
-
-
-def _ord_lista(sats):
-    return [t.val if t.kind in ("ord", "namn") else (t.val if t.kind == "tecken" else "") for t in sats]
-
-
-def _destruktiva_ord(toks, start=0, slut=None):
-    """Destruktiva nyckelord i kod (inte i strängar). Ger lista med (index, beskrivning)."""
-    slut = len(toks) if slut is None else slut
-    ut = []
-    for i in range(start, slut):
-        t = toks[i]
-        if t.kind != "ord":
-            continue
-        fore = toks[i - 1] if i > 0 else None
-        if t.val in ("delete", "update"):
-            # on delete/on update (främmande nyckel, trigger), for update/for no key update (radlås),
-            # before/after/instead of update (trigger), 'or update' i triggerhändelser.
-            if fore is not None and fore.ar("on", "for", "key", "before", "after", "of", "or"):
-                continue
-            if t.val == "update" and fore is not None and fore.ar("do"):
-                ut.append((i, "on conflict do update (skriver över rader)"))
-                continue
-            if t.val == "delete" and fore is not None and fore.ar("cascade"):
-                continue
-            ut.append((i, t.val))
-        elif t.val in ("truncate", "merge"):
-            ut.append((i, t.val))
-        elif t.val == "drop":
-            ut.append((i, "drop"))
-        elif t.val == "rename":
-            ut.append((i, "rename"))
-        elif t.val == "revoke":
-            j = i + 1
-            while j < slut and not (toks[j].kind == "tecken" and toks[j].val == ";"):
-                if toks[j].ar("service_role"):
-                    ut.append((i, "revoke från service_role"))
-                    break
-                j += 1
-    return ut
-
+# ---------------------------------------------------------------- anrop och block
 
 def _anrop(toks, start=0, slut=None):
     """Funktionsanrop name( i kod. Ger lista med (index, namn)."""
@@ -351,7 +356,8 @@ def _anrop(toks, start=0, slut=None):
         if t.kind in ("ord", "namn"):
             namn, j = namn_efter(toks, i)
             fore = toks[i - 1] if i > 0 else None
-            tabell = fore is not None and fore.ar("into", "references", "on", "table", "exists", "update")
+            tabell = fore is not None and (fore.ar("into", "references", "on", "table", "exists", "update", "as")
+                                           or (fore.kind == "tecken" and fore.val == ")"))
             if j < slut and toks[j].kind == "tecken" and toks[j].val == "(" and not tabell:
                 ut.append((i, namn))
             i = max(j, i + 1)
@@ -359,35 +365,6 @@ def _anrop(toks, start=0, slut=None):
         i += 1
     return ut
 
-
-def _dynamisk_kontroll(res, toks, var, start=0, slut=None):
-    """Strängar och dollar-citat som innehåller destruktiv SQL, och execute av okänd text."""
-    slut = len(toks) if slut is None else slut
-    for t in toks[start:slut]:
-        if t.kind in ("str", "dollar") and DYNAMISK_DESTRUKTIV.search(t.val):
-            res.stopp("%s: dynamisk SQL med destruktiva ord (%s)" % (var, DYNAMISK_DESTRUKTIV.search(t.val).group(0)))
-    for s in satser(toks[start:slut]):
-        if _har_ord(s, "execute"):
-            k = [i for i, t in enumerate(s) if t.ar("execute")]
-            for i in k:
-                efter = s[i + 1:]
-                if not any(t.kind in ("str", "dollar") for t in efter[:3]) and not (
-                        efter and efter[0].ar("format") and len(efter) > 2 and efter[2].kind in ("str", "dollar")):
-                    res.stopp("%s: execute av en text som inte står i filen" % var)
-
-
-def _c_kontroll(res, toks, var):
-    for t in toks:
-        if t.kind in ("ord", "namn", "str"):
-            o = c_traff(t.val)
-            if o:
-                res.stopp("C-listan: %s rör %s" % (var, o))
-    # auth-schemat: auth.<x> som två ord med punkt
-    for i in range(len(toks) - 2):
-        if toks[i].ar("auth") and toks[i + 1].kind == "tecken" and toks[i + 1].val == ".":
-            namn = "auth." + toks[i + 2].val
-            if namn not in AUTH_TILLATET:
-                res.stopp("C-listan: %s rör auth (%s)" % (var, namn))
 
 
 # ---------------------------------------------------------------- plpgsql-block i självtest
@@ -448,11 +425,403 @@ def _block_analys(toks):
     return block, stack_vid
 
 
-def _sjalvtest_regioner(toks):
-    """Ger (regioner, None) för de återrullade delarna av ett självtest, eller (None, orsak).
 
-    En region är ett block vars sista sats före exception är raise exception 'zeus_selftest_rollback',
-    direkt i blocket (inte i if, loop eller case). Allt i blocket rullas då alltid tillbaka."""
+
+def _forsta_ord(sats):
+    return sats[0].val if sats and sats[0].kind == "ord" else None
+
+
+def _har_ord(sats, *ord_):
+    return any(t.ar(*ord_) for t in sats)
+
+
+def _ord_lista(sats):
+    return [t.val if t.kind in ("ord", "tecken") else "" for t in sats]
+
+
+def _ar(t, kind, val=None):
+    return t is not None and t.kind == kind and (val is None or t.val == val)
+
+
+# ---------------------------------------------------------------- historiken (tidigare migrationsfiler)
+
+_HISTORIK = []      # (nr, typ, namn, data)
+
+
+def _historik():
+    """Händelser ur alla migrationsfiler: funktioner, vyer, triggers, grants och policyer."""
+    if _HISTORIK:
+        return _HISTORIK
+    for f in sorted(MIGRATIONER.glob("[0-9][0-9][0-9]_*.sql")):
+        nr = f.name[:3]
+        try:
+            alla = satser(lexa(f.read_text(encoding="utf-8")))
+        except Oklar:
+            continue
+        for s in alla:
+            ord_ = _ord_lista(s)
+            try:
+                info = _funktionsinfo(s)
+            except Oklar:
+                info = None
+            if info:
+                _HISTORIK.append((nr, "funktion", info["namn"], {
+                    "definer": info["definer"], "text": info["kropp_text"],
+                    "las": any(t.ar("stable", "immutable") for t in info["huvud"])}))
+                continue
+            if ord_[:1] == ["grant"] and "to" in ord_:
+                till = ord_[ord_.index("to") + 1:]
+                if any(r in till for r in ("anon", "authenticated", "public")):
+                    for n in _namn_i(s[1:ord_.index("to")]):
+                        _HISTORIK.append((nr, "grant", kort_namn(n), {}))
+            elif ord_[:2] == ["create", "policy"] or ord_[:2] == ["alter", "policy"]:
+                for n in _namn_i(s[2:]):
+                    _HISTORIK.append((nr, "policy", kort_namn(n), {}))
+            elif "view" in ord_[:5] and ord_[0] == "create":
+                namn = [t.val for t in s[1:] if t.kind == "ord" and not t.ar(
+                    "or", "replace", "view", "materialized", "recursive", "temp", "temporary", "if", "not", "exists")]
+                if namn:
+                    _HISTORIK.append((nr, "vy", kort_namn(namn[0]), {"text": " ".join(t.val for t in s).lower()}))
+            elif ord_[:2] == ["create", "trigger"] or ord_[:4] == ["create", "or", "replace", "trigger"]:
+                namn = ord_[ord_.index("trigger") + 1]
+                _HISTORIK.append((nr, "trigger", namn, {"text": " ".join(t.val for t in s).lower()}))
+    return _HISTORIK
+
+
+def _fore(nummer):
+    return [h for h in _historik() if nummer is None or h[0] < nummer]
+
+
+def _skyddad(namn, nummer):
+    """Sant om namn är skyddat enligt tidigare filer (eller listan SKYDDADE)."""
+    k = kort_namn(namn)
+    if k in SKYDDADE or k in SKYDDADE_TABELLER or any(m in k for m in MARKORER):
+        return True
+    for nr, typ, n, data in _fore(nummer):
+        if n != k:
+            continue
+        if typ in ("grant", "policy"):
+            return True
+        if typ == "funktion" and (data["definer"] or any(m in data["text"] for m in MARKORER)):
+            return True
+        if typ in ("vy", "trigger") and any(m in data["text"] for m in MARKORER):
+            return True
+    return False
+
+
+def _finns(namn, nummer, typ="funktion"):
+    return any(t == typ and n == kort_namn(namn) for _, t, n, _ in _fore(nummer))
+
+
+def _las_befintlig(namn, nummer):
+    """Befintlig funktion vars senaste definition är stable eller immutable och som inte är skyddad."""
+    defs = [(nr, d["las"]) for nr, t, n, d in _fore(nummer) if t == "funktion" and n == kort_namn(namn)]
+    return bool(defs) and max(defs)[1] and not _skyddad(namn, nummer)
+
+
+# ---------------------------------------------------------------- små delar
+
+def _funktionsinfo(s):
+    if _forsta_ord(s) != "create":
+        return None
+    i = 1
+    if i < len(s) and s[i].ar("or"):
+        i += 2
+    if i >= len(s) or not s[i].ar("function", "procedure"):
+        return None
+    namn, _ = namn_efter(s, i + 1)
+    if _har_ord(s, "atomic"):
+        raise Oklar("funktionen %s har en begin atomic-kropp" % kort_namn(namn))
+    kroppar = [t for k, t in enumerate(s) if t.kind in ("dollar", "str") and k > 0 and s[k - 1].ar("as")]
+    if len(kroppar) != 1:
+        raise Oklar("funktionen %s: kroppen hittas inte" % kort_namn(namn))
+    huvud = [t for t in s if t is not kroppar[0]]
+    sprak = [huvud[k + 1].val for k in range(len(huvud) - 1) if huvud[k].ar("language")]
+    if not sprak or sprak[0] not in ("plpgsql", "sql"):
+        raise Oklar("funktionen %s har språket %s" % (kort_namn(namn), sprak[0] if sprak else "?"))
+    return {"namn": kort_namn(namn), "fullt": namn, "typ": s[i].val, "kropp": lexa(kroppar[0].val),
+            "kropp_text": kroppar[0].val.lower(), "huvud": huvud, "sprak": sprak[0],
+            "definer": any(huvud[k].ar("security") and huvud[k + 1].ar("definer") for k in range(len(huvud) - 1)),
+            "argument": _har_argument(s), "trigger": _returnerar(huvud, "trigger", "event_trigger"),
+            "las": any(t.ar("stable", "immutable") for t in huvud)}
+
+
+def _returnerar(huvud, *typ):
+    return any(huvud[i].ar("returns") and huvud[i + 1].ar(*typ) for i in range(len(huvud) - 1))
+
+
+def _har_argument(sats):
+    for i, t in enumerate(sats):
+        if t.kind == "tecken" and t.val == "(":
+            return not (i + 1 < len(sats) and sats[i + 1].kind == "tecken" and sats[i + 1].val == ")")
+    return True
+
+
+def _ar_tabellform(sats):
+    s = " ".join(_ord_lista(sats))
+    return re.search(r"returns table \((?:[^)]*,)? ok boolean", s.replace(" ,", ",")) is not None
+
+
+def _namn_i(toks):
+    ut = set()
+    i = 0
+    while i < len(toks):
+        if toks[i].kind == "ord":
+            namn, j = namn_efter(toks, i)
+            ut.add(namn)
+            ut.add(kort_namn(namn))
+            i = max(j, i + 1)
+        else:
+            i += 1
+    return ut
+
+
+def _agarkontroll(toks):
+    return bool(_namn_i(toks) & AGARKONTROLL)
+
+
+def _argument(toks, i):
+    """Argumenten till anropet vars '(' står på index i. Ger (lista med token-listor, index efter ')')."""
+    args, cur, djup, j = [], [], 0, i
+    while j < len(toks):
+        t = toks[j]
+        if t.kind == "tecken" and t.val == "(":
+            djup += 1
+            if djup == 1:
+                j += 1
+                continue
+        elif t.kind == "tecken" and t.val == ")":
+            djup -= 1
+            if djup == 0:
+                args.append(cur)
+                return args, j + 1
+        elif t.kind == "tecken" and t.val == "," and djup == 1:
+            args.append(cur)
+            cur = []
+            j += 1
+            continue
+        cur.append(t)
+        j += 1
+    raise Oklar("oavslutad parentes")
+
+
+# ---------------------------------------------------------------- koden
+
+class Niva:
+    INSTALL = "vid installationen"
+    RUNTIME = "i funktionskroppen"
+    REGION = "i självtestets återrullade del"
+    UTE = "i självtestet utanför den återrullade delen"
+
+
+def _kod(res, toks, var, niva, ctx, djup=0, former=True):
+    """Prövar kod (do-block, funktionskropp, del av självtest eller toppnivåns uttryck) mot regel 2, 3, 6-9."""
+    if djup > 5:
+        res.stopp("%s: för djup nästling av execute eller anrop" % var)
+        return
+    # 2. nycklar och konton
+    for t in toks:
+        if t.kind == "ord" and (any(o in t.val for o in NYCKEL_ORD) or t.val.startswith(NYCKEL_SCHEMAN)):
+            res.stopp("nycklar och konton: %s rör %s" % (var, t.val))
+        if t.kind in ("str", "dollar") and re.search(r"vault|secret|auth\.|zeus_tokens|nyckelformat", t.val, re.I):
+            res.stopp("nycklar och konton: %s nämner vault, hemligheter eller auth i en sträng" % var)
+    for i in range(len(toks) - 1):
+        if toks[i].kind == "ord" and toks[i].val in ("auth", "vault") and _ar(toks[i + 1], "tecken", "."):
+            res.stopp("nycklar och konton: %s rör schemat %s" % (var, toks[i].val))
+    # 6. farligt
+    for i, t in enumerate(toks):
+        if t.kind != "ord":
+            continue
+        if t.val.startswith(FARLIGA_PREFIX) or (t.val in ("cron", "net", "extensions") and _ar(
+                toks[i + 1] if i + 1 < len(toks) else None, "tecken", ".")):
+            res.stopp("farligt: %s använder %s" % (var, t.val))
+        nasta = toks[i + 1] if i + 1 < len(toks) else None
+        nasta2 = toks[i + 2] if i + 2 < len(toks) else None
+        nasta3 = toks[i + 3] if i + 3 < len(toks) else None
+        if t.val in ("set", "reset") and nasta is not None and (nasta.ar("role", "session") or (
+                nasta.ar("local") and nasta2 is not None and nasta2.ar("role", "session"))):
+            sankt = t.val == "reset" or (nasta.ar("local") and nasta2.ar("role") and nasta3 is not None
+                                         and nasta3.ar("anon", "authenticated", "service_role"))
+            if not (sankt and niva == Niva.REGION):
+                res.stopp("farligt: %s byter roll" % var)
+        if t.val == "set_config" and _ar(nasta, "tecken", "("):
+            args, _ = _argument(toks, i + 1)
+            nyckel = args[0][0].val if args and len(args[0]) == 1 and args[0][0].kind == "str" else None
+            lokal = len(args) == 3 and len(args[2]) == 1 and args[2][0].ar("true")
+            if nyckel == "zeus.drift_ja":
+                continue
+            if niva == Niva.REGION and nyckel and REGION_SET_CONFIG.match(nyckel) and lokal:
+                continue
+            res.stopp("farligt: %s använder set_config(%s)" % (var, nyckel or "okänd nyckel"))
+        if t.val == "copy" and (i == 0 or _ar(toks[i - 1], "tecken", ";")):
+            res.stopp("farligt: %s använder copy" % var)
+    # 7. execute
+    for i, t in enumerate(toks):
+        if not t.ar("execute"):
+            continue
+        fore = toks[i - 1] if i > 0 else None
+        nasta = toks[i + 1] if i + 1 < len(toks) else None
+        if (nasta is not None and nasta.ar("function", "procedure")) or (fore is not None and fore.ar("grant", "revoke", ",")):
+            continue   # execute function i en trigger, grant execute
+        efter = toks[i + 1:i + 3]
+        enkel = len(efter) >= 1 and efter[0].kind in ("str", "dollar") and (
+            len(efter) == 1 or _ar(efter[1], "tecken", ";") or efter[1].ar("into"))
+        if enkel:
+            j = i + 2
+            while j < len(toks) and not _ar(toks[j], "tecken", ";"):
+                if toks[j].ar("using") or (toks[j].kind == "tecken" and toks[j].val in "|"):
+                    enkel = False
+                j += 1
+        if not enkel:
+            res.stopp("dynamisk SQL: %s använder execute med något annat än en enda strängliteral" % var)
+            continue
+        inre = klassa_text(efter[0].val, "execute", nummer=ctx.nummer, djup=djup + 1)
+        for o in inre.orsaker:
+            res.stopp("%s: execute-literalen: %s" % (var, o))
+        for d in inre.dataandringar:
+            res.data("%s: execute: %s" % (var, d))
+    # 8. satsernas form (bara i kod, inte i uttryck i en create- eller alter-sats)
+    if former:
+        _satsformer(res, toks, var, niva)
+    # 3. skyddade inställningar via *_satt-anrop
+    for s in satser(toks):
+        if any(t.kind == "ord" and t.val.endswith("_satt") for t in s) and \
+                {t.val for t in s if t.kind == "str"} & SKYDDADE_INSTALLNINGAR:
+            res.stopp("skyddad inställning: %s ändrar en skyddad inställning via ett *_satt-anrop" % var)
+    # 1 och 3. skrivningar (i kod och i toppnivåns insert, update och select)
+    if former:
+        for s in satser(toks):
+            _skrivning(res, s, var, niva)
+    # 9. anrop
+    if niva in (Niva.INSTALL, Niva.UTE):
+        _anropskontroll(res, toks, var, niva, ctx, djup)
+
+
+def _ar_rollsankning(toks, i):
+    return (i + 3 < len(toks) and toks[i].ar("set") and toks[i + 1].ar("local") and toks[i + 2].ar("role")
+            and toks[i + 3].ar("anon", "authenticated", "service_role"))
+
+
+KOD_PREFIX = frozenset({"begin", "else", "loop", "exception"})
+KOD_KONTROLL = frozenset({"if", "elsif", "when", "case", "for", "foreach", "while"})
+
+
+def _satsformer(res, toks, var, niva):
+    """Varje sats i kod måste börja med ett känt ord eller vara en tilldelning."""
+    huvud, kontroll, djup, i, deklarationer = True, False, 0, 0, False
+    while i < len(toks):
+        t = toks[i]
+        if deklarationer:
+            if t.ar("begin"):
+                deklarationer = False
+                huvud = True
+            i += 1
+            continue
+        if t.kind == "tecken" and t.val == "(":
+            djup += 1
+        elif t.kind == "tecken" and t.val == ")":
+            djup -= 1
+        if t.kind == "tecken" and t.val == ";":
+            huvud, kontroll, djup = True, False, 0
+            i += 1
+            continue
+        if huvud:
+            huvud = False
+            if t.kind == "tecken" and t.val == "<":
+                res.stopp("%s: etiketter (<<namn>>) godtas inte" % var)
+            elif t.kind != "ord":
+                res.stopp("%s: en sats börjar med %r" % (var, t.val))
+            elif t.val == "declare":
+                deklarationer = True
+            elif t.val in KOD_PREFIX:
+                huvud = True
+            elif t.val in KOD_KONTROLL:
+                kontroll = True
+            elif niva == Niva.REGION and (_ar_rollsankning(toks, i) or (t.ar("reset") and _ar(
+                    toks[i + 1] if i + 1 < len(toks) else None, "ord", "role"))):
+                pass   # set local role anon/authenticated/service_role eller reset role i den återrullade delen
+            elif t.val not in KOD_START:
+                nasta = toks[i + 1] if i + 1 < len(toks) else None
+                if not (nasta is not None and nasta.kind == "tecken" and nasta.val in (":", "=", ".", "[")):
+                    res.stopp("%s: satsen %s godtas inte i kod" % (var, t.val.upper()))
+            i += 1
+            continue
+        if kontroll and djup == 0 and t.ar("then", "loop"):
+            huvud, kontroll = True, False
+        i += 1
+
+
+def _mal_tabell(s, i):
+    return kort_namn(namn_efter([t for t in s[i:] if not t.ar("only", "if", "exists")], 0)[0])
+
+
+def _skrivning(res, s, var, niva):
+    f = _forsta_ord(s)
+    if f is None:
+        return
+    # satsen kan börja med kontrollord (if ... then update ...); leta upp skrivande ord på satsens toppnivå
+    for i, t in enumerate(s):
+        if t.kind != "ord" or t.val not in ("insert", "update", "delete", "truncate", "merge"):
+            continue
+        fore = s[i - 1] if i else None
+        if fore is not None and fore.ar("on", "for", "key", "before", "after", "of", "or", "do", "instead"):
+            if t.val == "update" and fore.ar("do"):
+                if niva == Niva.INSTALL:
+                    res.data("%s: insert ... on conflict do update" % var)
+            continue
+        if t.val in ("truncate", "merge"):
+            if niva != Niva.REGION:
+                res.stopp("destruktiv SQL: %s %s" % (var, t.val))
+            continue
+        try:
+            tabell = _mal_tabell(s, i + (2 if t.val in ("insert", "delete") else 1))
+        except IndexError:
+            tabell = "?"
+        nycklar = {x.val for x in s if x.kind == "str"}
+        if niva == Niva.REGION:
+            continue
+        if niva == Niva.UTE:
+            res.stopp("%s: %s skriver utanför den återrullade delen" % (var, t.val))
+            continue
+        if nycklar & SKYDDADE_INSTALLNINGAR and (tabell == "zeus_installningar" or t.val == "update"):
+            res.stopp("skyddad inställning: %s %s %s" % (var, t.val, ", ".join(sorted(nycklar & SKYDDADE_INSTALLNINGAR))))
+        if tabell in ("zeus_agarbeslut", "zeus_sjalvandring", "zeus_ddl_logg", "zeus_merge_rapport") and t.val != "insert":
+            res.stopp("skyddad tabell: %s %s %s" % (var, t.val, tabell))
+        if tabell == "zeus_agarbeslut" and t.val == "insert" and niva == Niva.INSTALL:
+            res.stopp("skyddad tabell: %s insert i zeus_agarbeslut vid installationen" % var)
+        if tabell == "zeus_installningar" and t.val == "delete":
+            res.stopp("skyddad tabell: %s tar bort inställningar" % var)
+        if niva == Niva.INSTALL:
+            if t.val == "delete":
+                res.stopp("destruktiv SQL vid installationen: %s delete" % var)
+            elif t.val == "update":
+                res.data("%s: update av befintliga rader i %s" % (var, tabell))
+
+
+def _anropskontroll(res, toks, var, niva, ctx, djup):
+    for _, a in _anrop(toks):
+        k = kort_namn(a)
+        if a in LASFUNKTIONER or k.startswith("zeus_selftest_") or a == "set_config":
+            continue
+        egen = ctx.egna.get(k) if a.replace("public.", "") == k else None
+        if egen is not None:
+            if k in ctx.besokta:
+                continue
+            ctx.besokta.add(k)
+            if egen["definer"] and not k.startswith("zeus_selftest_"):
+                res.stopp("%s anropar security definer-funktionen %s" % (var, k))
+            _kod(res, egen["kropp"], "funktionen %s (körs %s)" % (k, Niva.INSTALL), Niva.INSTALL, ctx, djup + 1)
+            continue
+        if a.replace("public.", "") == k and _las_befintlig(k, ctx.nummer):
+            continue
+        res.stopp("%s anropar %s, som inte är en känd läsfunktion" % (var, a))
+
+
+# ---------------------------------------------------------------- självtest
+
+def _sjalvtest_regioner(toks):
+    """Regionerna: block vars sista sats före exception är raise exception 'zeus_selftest_rollback'. Ger
+    (lista, None) eller (None, orsak)."""
     rader = [i for i in range(len(toks) - 2)
              if toks[i].ar("raise") and toks[i + 1].ar("exception")
              and toks[i + 2].kind == "str" and toks[i + 2].val == "zeus_selftest_rollback"]
@@ -461,7 +830,7 @@ def _sjalvtest_regioner(toks):
     block, stack_vid = _block_analys(toks)
     regioner = []
     for r in rader:
-        if not (r + 3 < len(toks) and toks[r + 3].kind == "tecken" and toks[r + 3].val == ";"):
+        if not (r + 3 < len(toks) and _ar(toks[r + 3], "tecken", ";")):
             return None, "raise 'zeus_selftest_rollback' har fler argument"
         oppna = stack_vid[r]
         if not oppna or oppna[-1][0] != "BLOCK":
@@ -475,18 +844,14 @@ def _sjalvtest_regioner(toks):
     for start, slut in regioner:
         for i in range(start, slut):
             t = toks[i]
-            nasta = toks[i + 1] if i + 1 < len(toks) else None
-            if t.ar("return") and not (nasta is not None and nasta.ar("next", "query")):
-                return None, "självtestets återrullade del har ett return som kan hoppa förbi rollback"
-            if t.ar("exit", "continue") and nasta is not None and nasta.kind == "ord" and not nasta.ar("when"):
-                return None, "självtestet har exit eller continue med etikett"
-    if any(t.ar("commit", "rollback") for t in toks):
-        return None, "självtestet har commit eller rollback"
+            if t.ar("exit", "continue", "return", "commit", "rollback", "goto"):
+                return None, "den återrullade delen har %s" % t.val
+            if t.kind == "tecken" and t.val == "<" and i + 1 < slut and _ar(toks[i + 1], "tecken", "<"):
+                return None, "den återrullade delen har en etikett"
     return regioner, None
 
 
 def _utanfor(regioner, n):
-    """Intervallen i [0, n) som ligger utanför regionerna."""
     ut, pos = [], 0
     for s, e in sorted(regioner):
         if s > pos:
@@ -497,263 +862,345 @@ def _utanfor(regioner, n):
     return ut
 
 
-# ---------------------------------------------------------------- satser
+# ---------------------------------------------------------------- satser på toppnivån
 
-def _funktion(res, sats, egna):
-    """create [or replace] function|procedure."""
-    i = 1
-    if i < len(sats) and sats[i].ar("or"):
-        i += 2
-    typ = sats[i].val
-    namn, j = namn_efter(sats, i + 1)
-    kort = kort_namn(namn)
-    var = "funktionen %s" % kort
-    if _har_ord(sats, "atomic"):
-        raise Oklar("%s har en begin atomic-kropp" % var)
-    kroppar = [t for t in sats[j:] if t.kind in ("dollar", "str") and _ar_kropp(sats, t)]
-    if typ == "procedure":
-        res.stopp("%s: procedurer kan göra commit och körs inte automatiskt" % var)
-    if len(kroppar) != 1:
-        raise Oklar("%s: kroppen hittas inte" % var)
-    kropp = lexa(kroppar[0].val)
-    _c_kontroll(res, [t for t in sats if t is not kroppar[0]], var)
-    _c_kontroll(res, kropp, var)
-    if c_traff(kort) or kort in C_DEFINITION:
-        res.stopp("C-listan: filen skapar eller ersätter %s" % kort)
-    if kort.startswith("zeus_selftest_"):
-        regioner, fel = _sjalvtest_regioner(kropp)
-        if not _ar_tabellform(sats):
-            res.stopp("%s: självtestet returnerar inte en tabell med ok boolean" % var)
-        elif kort not in res.sjalvtester and not _har_argument(sats):
-            res.sjalvtester.append(kort)
-        if regioner is None:
-            # Ingen giltig återrullning: hela kroppen prövas som en vanlig funktion.
-            for _, o in _destruktiva_ord(kropp):
-                res.stopp("%s: %s utan återrullning (%s)" % (var, o, fel))
-            _dynamisk_kontroll(res, kropp, var)
-            return
-        for s, e in _utanfor(regioner, len(kropp)):
-            for _, o in _destruktiva_ord(kropp, s, e):
-                res.stopp("%s: %s utanför den återrullade delen" % (var, o))
-            _dynamisk_kontroll(res, kropp, var, s, e)
-            for _, a in _anrop(kropp, s, e):
-                if _extern(a, egna):
-                    res.stopp("%s: anropar %s utanför den återrullade delen" % (var, a))
+class _Fil:
+    def __init__(self, nummer):
+        self.nummer = nummer
+        self.egna = {}
+        self.besokta = set()
+        self.revoke_api = {}     # funktion -> roller som stängs
+        self.triggers = set()
+
+
+def _funktion(res, s, ctx):
+    info = _funktionsinfo(s)
+    k, kropp = info["namn"], info["kropp"]
+    var = "funktionen %s" % k
+    if info["typ"] == "procedure":
+        res.stopp("%s: procedurer körs inte automatiskt" % var)
+    if info["fullt"] != k and not info["fullt"].startswith("public."):
+        res.stopp("%s skapas i schemat %s" % (var, info["fullt"].split(".")[0]))
+    finns = _finns(k, ctx.nummer)
+    sjalvtest = k.startswith("zeus_selftest_")
+    if finns and not sjalvtest and _skyddad(k, ctx.nummer):
+        res.stopp("skyddat objekt: filen ersätter %s" % k)
+    elif not finns and (k in SKYDDADE or any(m in k for m in ("auth.", "vault.", "secret"))):
+        res.stopp("skyddat objekt: filen skapar %s med ett skyddat namn" % k)
+    if info["definer"] and not sjalvtest:
+        res.stopp("skyddat objekt: %s är security definer" % var)
+    _kod(res, info["huvud"], var + " (huvudet)", Niva.RUNTIME, ctx, former=False)
+    if not sjalvtest:
+        _kod(res, kropp, var, Niva.RUNTIME, ctx)
         return
-    for _, o in _destruktiva_ord(kropp):
-        res.stopp("%s: %s i funktionskroppen" % (var, o))
-    _dynamisk_kontroll(res, kropp, var)
+    if not _ar_tabellform(s):
+        res.stopp("%s: självtestet returnerar inte en tabell med ok boolean" % var)
+    elif k not in res.sjalvtester and not info["argument"]:
+        res.sjalvtester.append(k)
+    regioner, fel = _sjalvtest_regioner(kropp)
+    if regioner is None:
+        if any(t.kind == "str" and t.val == "zeus_selftest_rollback" for t in kropp):
+            res.stopp("%s: %s" % (var, fel))
+        # Utan återrullad del får självtestet bara läsa (prövas som kod utanför den återrullade delen).
+        _kod(res, kropp, var, Niva.UTE, ctx)
+        return
+    for a, b in _utanfor(regioner, len(kropp)):
+        _kod(res, kropp[a:b], var + " (utanför den återrullade delen)", Niva.UTE, ctx)
+    for a, b in regioner:
+        _kod(res, kropp[a:b], var + " (återrullad del)", Niva.REGION, ctx)
 
 
-def _ar_kropp(sats, tok):
-    i = sats.index(tok)
-    return i > 0 and sats[i - 1].ar("as")
-
-
-def _ar_tabellform(sats):
-    s = " ".join(_ord_lista(sats))
-    return re.search(r"returns table \((?:[^)]*,)? ok boolean", s.replace(" ,", ",")) is not None
-
-
-def _har_argument(sats):
-    for i, t in enumerate(sats):
-        if t.kind == "tecken" and t.val == "(":
-            return not (i + 1 < len(sats) and sats[i + 1].kind == "tecken" and sats[i + 1].val == ")")
-    return True
-
-
-def _extern(namn, egna):
-    if namn in TILLATNA_ANROP or kort_namn(namn) in egna:
-        return False
-    return namn.startswith(EXTERNA_PREFIX)
-
-
-def _installning_undantag(sats, hela_texten):
-    """update zeus_installningar set ... where nyckel = '<x>' (en nyckel, inget annat villkor), x inte i
-    BK-C och x loggad i zeus_sjalvandring i samma fil. Ger nyckeln eller None."""
-    ord_ = _ord_lista(sats)
-    if len(sats) < 4 or ord_[:3] != ["update", "zeus_installningar", "set"]:
-        return None
-    try:
-        w = ord_.index("where")
-    except ValueError:
-        return None
-    rest = sats[w + 1:]
-    if not (len(rest) == 3 and rest[0].ar("nyckel") and rest[1].kind == "tecken" and rest[1].val == "="
-            and rest[2].kind == "str"):
-        return None
-    nyckel = rest[2].val
-    if any(o in nyckel.lower() for o in C_INSTALLNINGAR_ORD) or c_traff(nyckel):
-        return None
-    if not re.search(r"insert\s+into\s+zeus_sjalvandring\b[^;]*'" + re.escape(nyckel) + "'", hela_texten, re.I):
-        return None
-    return nyckel
-
-
-def klassa_text(text, fil="<text>"):
-    res = Resultat(fil)
-    try:
-        toks = lexa(text)
-        alla = satser(toks)
-    except Oklar as e:
-        res.stopp("filen går inte att tolka säkert: %s" % e)
-        return res
-    # Funktioner som filen själv skapar.
-    egna = set()
-    for s in alla:
-        if _forsta_ord(s) == "create":
-            i = 1
-            if i < len(s) and s[i].ar("or"):
-                i += 2
-            if i < len(s) and s[i].ar("function", "procedure"):
-                egna.add(kort_namn(namn_efter(s, i + 1)[0]))
-    res.funktioner = egna
-    for s in alla:
-        try:
-            _sats(res, s, egna, text)
-        except (Oklar, IndexError, ValueError) as e:
-            res.stopp("filen går inte att tolka säkert: %s" % (e or "oväntad sats"))
-    return res
-
-
-def _sats(res, s, egna, text):
+def _sats(res, s, ctx):
     f = _forsta_ord(s)
     ord_ = _ord_lista(s)
-    if f in ("alter", "drop", "grant", "revoke", "comment"):
-        for t in s:
-            if t.kind in ("ord", "namn") and kort_namn(t.val) in C_DEFINITION:
-                res.stopp("C-listan: %s på %s" % (f, kort_namn(t.val)))
     if f is None:
-        if s[0].kind == "tecken" and s[0].val == "(":
-            raise Oklar("sats som börjar med parentes")
-        raise Oklar("okänd sats")
-    if f in FORBJUDNA_START:
-        res.stopp("satsen %s körs aldrig automatiskt" % f.upper())
-        return
-    if f == "create":
-        i = 2 if s[1].ar("or") else 0
-        objekt = s[1 + i]
-        if objekt.ar("function", "procedure"):
-            _funktion(res, s, egna)
-            return
-        _c_kontroll(res, s, "create")
-        if objekt.ar("policy"):
-            res.stopp("C-listan: create policy (RLS)")
-        if objekt.ar("role", "user", "group", "rule", "publication", "subscription", "server", "database",
-                     "tablespace", "language", "foreign", "transform", "access", "conversion"):
-            res.stopp("create %s körs aldrig automatiskt" % objekt.val)
-        if objekt.ar("event"):
-            res.stopp("C-listan: create event trigger (larmen i 217)")
-        if _har_ord(s, "concurrently"):
-            res.stopp("create index concurrently kan inte köras i en transaktion")
-        for t in s:
-            if t.kind in ("dollar",):
-                _dynamisk_kontroll(res, lexa(t.val), "create")
-        return
-    if f == "alter":
-        _c_kontroll(res, s, "alter")
-        if _har_ord(s, "drop"):
-            res.stopp("alter ... drop")
-        if _har_ord(s, "rename"):
-            res.stopp("alter ... rename")
-        if "type" in ord_ and "column" in ord_ or re.search(r"\balter (column )?\S+ (set data )?type\b",
-                                                             " ".join(ord_)):
-            if not (len(s) > 1 and s[1].ar("type")):
-                res.stopp("alter column ... type skriver om data")
-        if "row" in ord_ and "security" in ord_:
-            res.stopp("C-listan: row level security (RLS)")
-        if s[1].ar("policy"):
-            res.stopp("C-listan: alter policy (RLS)")
-        if s[1].ar("default", "role", "user", "group", "database", "system", "publication", "subscription",
-                   "server", "event", "large", "tablespace", "operator", "language"):
-            res.stopp("alter %s körs aldrig automatiskt" % s[1].val)
-        if _har_ord(s, "disable") or _har_ord(s, "owner"):
-            res.stopp("alter ... %s" % ("disable" if _har_ord(s, "disable") else "owner"))
-        return
-    if f == "drop":
-        res.stopp("drop %s" % (s[1].val if len(s) > 1 else ""))
-        _c_kontroll(res, s, "drop")
-        return
-    if f in ("delete", "truncate", "merge"):
-        res.stopp(f)
-        return
-    if f == "update":
-        nyckel = _installning_undantag(s, text)
-        if nyckel is None:
-            res.stopp("update av befintliga rader")
-        return
-    if f == "grant":
-        _c_kontroll(res, s, "grant")
-        mottagare = ord_[ord_.index("to") + 1:] if "to" in ord_ else []
-        on = ord_.index("on") if "on" in ord_ else None
-        objekt = ord_[on + 1] if on is not None and on + 1 < len(ord_) else None
-        if "anon" in mottagare or "public" in mottagare:
-            res.stopp("C-listan: grant till %s" % ("anon" if "anon" in mottagare else "public"))
-        if "authenticated" in mottagare and objekt not in ("function", "functions", "procedure", "routine"):
-            if objekt == "all" and on + 2 < len(ord_) and ord_[on + 2] in ("functions", "routines"):
-                pass
-            else:
-                res.stopp("C-listan: grant till authenticated på %s" % (objekt or "okänt objekt"))
-        if on is None:
-            res.stopp("grant av en roll")
-        return
-    if f == "revoke":
-        _c_kontroll(res, s, "revoke")
-        if "service_role" in ord_:
-            on = ord_.index("on") if "on" in ord_ else None
-            mal = None
-            if on is not None and on + 2 < len(ord_) and ord_[on + 1] == "function":
-                mal = ord_[on + 2]
-            if mal is not None and mal.startswith("zeus_selftest_") and mal in egna:
-                pass
-            else:
-                res.stopp("revoke från service_role")
-        return
+        raise Oklar("sats som inte börjar med ett ord")
     if f == "comment":
         return
-    if f == "notify":
+    if f in ("notify", "analyze"):
         return
-    if f == "analyze":
+    if f == "create":
+        _create(res, s, ord_, ctx)
         return
-    if f == "insert":
-        _c_kontroll(res, s, "insert")
-        if _har_ord(s, "conflict") and "update" in ord_:
-            res.stopp("insert ... on conflict do update (skriver över rader)")
-        for _, a in _anrop(s):
-            if _extern(a, egna):
-                res.stopp("insert anropar %s vid installationen" % a)
+    if f == "alter":
+        _alter(res, s, ord_, ctx)
         return
-    if f in ("select", "with", "values", "table"):
-        _c_kontroll(res, s, "select")
-        for _, o in _destruktiva_ord(s):
-            res.stopp("%s i en select vid installationen" % o)
-        if _har_ord(s, "into"):
-            res.stopp("select into skapar eller skriver en tabell")
-        for _, a in _anrop(s):
-            if _extern(a, egna):
-                res.stopp("anropar %s vid installationen" % a)
-            if a in ("cron.unschedule", "cron.alter_job"):
-                res.stopp("%s ändrar ett befintligt schema" % a)
-        for t in s:
-            if t.kind in ("str", "dollar") and DYNAMISK_DESTRUKTIV.search(t.val):
-                res.stopp("schemalagd eller dynamisk SQL med destruktiva ord")
+    if f == "drop":
+        _drop(res, s, ord_, ctx)
+        return
+    if f in ("delete", "truncate", "merge"):
+        res.stopp("destruktiv SQL vid installationen: %s" % f)
+        return
+    if f in ("insert", "update", "select", "with", "values"):
+        if f in ("select", "with", "values") and _har_ord(s, "into"):
+            res.stopp("select into skapar en tabell")
+        if f == "with" and _har_ord(s, "insert", "update", "delete"):
+            res.stopp("with med en skrivande del vid installationen")
+        _kod(res, s, f, Niva.INSTALL, ctx)
+        if f in ("insert", "update"):
+            tabell = _mal_tabell(s, 2 if f == "insert" else 1)
+            if f == "update" and tabell == "zeus_installningar" and not _har_ord(s, "where"):
+                res.stopp("skyddad tabell: update av alla inställningar")
+            if tabell in SKYDDADE_TABELLER - {"zeus_installningar", "zeus_workspaces", "zeus_providers",
+                                              "board_projects"}:
+                res.stopp("skyddad tabell: %s %s vid installationen" % (f, tabell))
+        return
+    if f == "grant":
+        _grant(res, s, ord_, ctx)
+        return
+    if f == "revoke":
+        _revoke(res, s, ord_, ctx)
         return
     if f == "do":
         kroppar = [t for t in s if t.kind in ("dollar", "str")]
-        if len(kroppar) != 1:
-            raise Oklar("do-block utan kropp")
-        kropp = lexa(kroppar[0].val)
-        _c_kontroll(res, kropp, "do-blocket")
-        for _, o in _destruktiva_ord(kropp):
-            res.stopp("do-blocket: %s vid installationen" % o)
-        _dynamisk_kontroll(res, kropp, "do-blocket")
-        for _, a in _anrop(kropp):
-            if _extern(a, egna):
-                res.stopp("do-blocket anropar %s vid installationen" % a)
-        if _har_ord(kropp, "commit", "rollback"):
-            res.stopp("do-blocket har commit eller rollback")
+        if len(kroppar) != 1 or (len(s) > 2 and not s[-1] is kroppar[0] and not s[1].ar("language")):
+            raise Oklar("do-block med okänd form")
+        if _har_ord(s, "language") and not _har_ord(s, "plpgsql"):
+            res.stopp("do-block i ett annat språk än plpgsql")
+        _kod(res, lexa(kroppar[0].val), "do-blocket", Niva.INSTALL, ctx)
         return
-    res.stopp("okänd sats %s" % f.upper())
+    res.stopp("satsen %s körs aldrig automatiskt" % f.upper())
+
+
+def _create(res, s, ord_, ctx):
+    i = 2 if s[1].ar("or") else 0
+    objekt = s[1 + i]
+    if objekt.ar("function", "procedure"):
+        _funktion(res, s, ctx)
+        return
+    if objekt.ar("temp", "temporary", "unlogged"):
+        objekt = s[2 + i]
+        i += 1
+    namn = None
+    if objekt.ar("table"):
+        namn = _mal_tabell(s, 2 + i)
+        if _har_ord(s, "as") and _har_ord(s, "select", "with", "values", "execute"):
+            res.stopp("create table ... as kör en fråga vid installationen")
+        if any(t.ar("like", "inherits", "partition") for t in s):
+            res.stopp("create table med like, inherits eller partition")
+        _kod(res, s, "create table %s" % namn, Niva.INSTALL, ctx, former=False)
+    elif objekt.ar("unique", "index"):
+        if _har_ord(s, "concurrently"):
+            res.stopp("create index concurrently kan inte köras i en transaktion")
+        _kod(res, s, "create index", Niva.INSTALL, ctx, former=False)
+    elif objekt.ar("view", "materialized", "recursive"):
+        k = next(j for j in range(1, len(s)) if s[j].kind == "ord" and not s[j].ar(
+            "or", "replace", "view", "materialized", "recursive", "temp", "temporary", "if", "not", "exists"))
+        namn = kort_namn(namn_efter(s, k)[0])
+        if i and _finns(namn, ctx.nummer, "vy") and _skyddad(namn, ctx.nummer):
+            res.stopp("skyddat objekt: filen ersätter vyn %s" % kort_namn(namn))
+        if objekt.ar("materialized"):
+            res.stopp("create materialized view kör en fråga vid installationen")
+        _kod(res, s, "vyn %s" % kort_namn(namn), Niva.RUNTIME, ctx, former=False)
+    elif objekt.ar("trigger") or (objekt.ar("constraint") and _har_ord(s, "trigger")):
+        tnamn = ord_[ord_.index("trigger") + 1]
+        on = ord_.index("on")
+        tabell = namn_efter(s, on + 1)[0]
+        if kort_namn(tabell) in TRIGGER_TABELLER or tabell.startswith(("auth.", "vault.")) or (
+                tabell != kort_namn(tabell) and not tabell.startswith("public.")):
+            res.stopp("trigger på en skyddad tabell: %s på %s" % (tnamn, tabell))
+        if _finns(tnamn, ctx.nummer, "trigger") and (i or _skyddad(tnamn, ctx.nummer)):
+            res.stopp("skyddat objekt: filen ersätter triggern %s" % tnamn)
+        _kod(res, s, "triggern %s" % tnamn, Niva.RUNTIME, ctx, former=False)
+    elif objekt.ar("policy"):
+        _policy(res, s, ord_, ctx)
+    elif objekt.ar("type", "sequence", "domain"):
+        _kod(res, s, "create %s" % objekt.val, Niva.INSTALL, ctx, former=False)
+    elif objekt.ar("extension"):
+        namn = [t.val for t in s[2 + i:] if t.kind in ("ord", "str") and not t.ar("if", "not", "exists")]
+        if not namn or namn[0] not in TILLATEN_EXTENSION or _har_ord(s, "schema", "cascade"):
+            res.stopp("create extension %s" % (namn[0] if namn else "?"))
+    else:
+        res.stopp("create %s körs aldrig automatiskt" % objekt.val)
+    if namn and any(o in namn for o in NYCKEL_ORD):
+        res.stopp("nycklar och konton: create %s" % namn)
+
+
+def _policy(res, s, ord_, ctx):
+    if "on" not in ord_:
+        raise Oklar("policy utan tabell")
+    tabell = namn_efter(s, ord_.index("on") + 1)[0]
+    if tabell.startswith(("auth.", "vault.")) or kort_namn(tabell) in SKYDDADE_TABELLER - {"zeus_agarbeslut"}:
+        res.stopp("policy på en skyddad tabell: %s" % tabell)
+    if "restrictive" in ord_:
+        return
+    roller = []
+    if "to" in ord_:
+        k = ord_.index("to") + 1
+        while k < len(ord_) and ord_[k] not in ("using", "with"):
+            if ord_[k] != ",":
+                roller.append(ord_[k])
+            k += 1
+    else:
+        roller = ["public"]
+    if any(r not in ("authenticated", "service_role") for r in roller):
+        res.stopp("försvagad säkerhet: policyn gäller %s" % ", ".join(roller))
+        return
+    if roller == ["service_role"]:
+        return
+    if "using" in ord_:
+        uttryck = s[ord_.index("using"):]
+    elif "with" in ord_:
+        uttryck = s[ord_.index("with"):]
+    else:
+        uttryck = []
+    if not _agarkontroll(uttryck):
+        res.stopp("försvagad säkerhet: policyn saknar ägarkontroll (is_admin eller motsvarande)")
+    _kod(res, uttryck, "policyn", Niva.RUNTIME, ctx, former=False)
+
+
+ALTER_TABLE_OK = re.compile(
+    r"^(add (column )?(if not exists )?[a-z_0-9]+ .*"
+    r"|add (constraint [a-z_0-9]+ )?(check|unique|primary key|foreign key) .*"
+    r"|alter (column )?[a-z_0-9]+ (set default .*|drop default|set not null|drop not null)"
+    r"|drop constraint (if exists )?[a-z_0-9]+"
+    r"|validate constraint [a-z_0-9]+"
+    r"|(enable|force) row level security"
+    r"|enable trigger [a-z_0-9]+)$")
+
+
+def _alter(res, s, ord_, ctx):
+    mal = ord_[1] if len(ord_) > 1 else ""
+    if mal == "type" and "add" in ord_ and "value" in ord_:
+        return
+    if mal != "table":
+        res.stopp("alter %s körs aldrig automatiskt" % mal)
+        return
+    k = 2
+    while k < len(s) and s[k].ar("if", "exists", "only"):
+        k += 1
+    tabell, j = namn_efter(s, k)
+    kort = kort_namn(tabell)
+    if tabell != kort and not tabell.startswith("public."):
+        res.stopp("alter table i schemat %s" % tabell.split(".")[0])
+    if any(o in kort for o in NYCKEL_ORD):
+        res.stopp("nycklar och konton: alter table %s" % kort)
+    # Åtgärderna, delade vid komman på översta nivån.
+    atgarder, cur, djup = [], [], 0
+    for t in s[j:]:
+        if t.kind == "tecken" and t.val == "(":
+            djup += 1
+        elif t.kind == "tecken" and t.val == ")":
+            djup -= 1
+        if t.kind == "tecken" and t.val == "," and djup == 0:
+            atgarder.append(cur)
+            cur = []
+            continue
+        cur.append(t)
+    atgarder.append(cur)
+    for a in atgarder:
+        text = " ".join(t.val if t.kind != "str" else "'s'" for t in a)
+        text = re.sub(r" ([(),.:]) ", r"\1", " %s " % text).strip()
+        text_ord = " ".join(t.val for t in a if t.kind == "ord")
+        if not ALTER_TABLE_OK.match(" ".join(t.val if t.kind == "ord" else ("x" if t.kind != "tecken" else t.val)
+                                             for t in a)):
+            res.stopp("alter table %s: åtgärden %r känns inte igen som säker" % (kort, text_ord[:60]))
+            continue
+        if kort in SKYDDADE_TABELLER and not (a and a[0].ar("add") and not _har_ord(a, "constraint", "check")) \
+                and not (a and a[0].ar("enable", "force") and _har_ord(a, "security")):
+            res.stopp("skyddad tabell: alter table %s %s" % (kort, text_ord[:40]))
+        if _har_ord(a, "cascade"):
+            res.stopp("alter table %s: cascade" % kort)
+        _kod(res, a, "alter table %s" % kort, Niva.INSTALL, ctx, former=False)
+
+
+def _drop(res, s, ord_, ctx):
+    typ = ord_[1] if len(ord_) > 1 else ""
+    if typ not in ("function", "trigger", "index"):
+        res.stopp("destruktiv SQL vid installationen: drop %s" % typ)
+        return
+    if _har_ord(s, "cascade"):
+        res.stopp("drop ... cascade kan ta bort mer än objektet")
+    k = 2
+    while k < len(s) and s[k].ar("if", "exists"):
+        k += 1
+    namn = kort_namn(namn_efter(s, k)[0])
+    if typ == "function" and _skyddad(namn, ctx.nummer):
+        res.stopp("skyddat objekt: drop function %s" % namn)
+    if typ == "trigger":
+        on = ord_.index("on") if "on" in ord_ else None
+        tabell = namn_efter(s, on + 1)[0] if on is not None else ""
+        if kort_namn(tabell) in TRIGGER_TABELLER or tabell.startswith(("auth.", "vault.")):
+            res.stopp("drop trigger på en skyddad tabell: %s" % tabell)
+        if _skyddad(namn, ctx.nummer) or namn.endswith("_vakt"):
+            res.stopp("skyddat objekt: drop trigger %s" % namn)
+    if typ == "index" and any(o in namn for o in ("_pkey", "_guard")):
+        res.stopp("drop index %s" % namn)
+
+
+def _grant(res, s, ord_, ctx):
+    if "to" not in ord_ or "on" not in ord_:
+        res.stopp("grant av en roll")
+        return
+    till = [o for o in ord_[ord_.index("to") + 1:] if o not in (",", "with", "grant", "option")]
+    if any(r != "service_role" for r in till):
+        res.stopp("försvagad säkerhet: grant till %s" % ", ".join(r for r in till if r != "service_role"))
+    _kod(res, s, "grant", Niva.RUNTIME, ctx, former=False)
+
+
+def _objektnamn(s, start, slut):
+    """Namnen på objekten i en grant eller revoke (argumentlistor hoppas över)."""
+    ut, k = [], start
+    while k < slut:
+        t = s[k]
+        if t.kind == "ord" and t.val not in ("function", "functions", "table", "tables", "procedure", "routine",
+                                             "sequence", "all", "in", "schema", "view"):
+            n, j = namn_efter(s, k)
+            ut.append(kort_namn(n))
+            if j < slut and _ar(s[j], "tecken", "("):
+                _, j = _argument(s, j)
+            k = j
+            continue
+        k += 1
+    return ut
+
+
+def _revoke(res, s, ord_, ctx):
+    if "on" not in ord_ or "from" not in ord_:
+        res.stopp("revoke av en roll")
+        return
+    fran = ord_[ord_.index("from") + 1:]
+    namn = _objektnamn(s, ord_.index("on") + 1, ord_.index("from"))
+    if "service_role" in fran and (not namn or any(n not in ctx.egna or _finns(n, ctx.nummer) for n in namn)):
+        # Undantag: en funktion som filen skapar för första gången har inga rättigheter att ta bort.
+        res.stopp("försvagad säkerhet: revoke från service_role på något som redan finns")
+    for n in namn:
+        if n in ctx.egna:
+            ctx.revoke_api.setdefault(n, set()).update(fran)
+    _kod(res, s, "revoke", Niva.RUNTIME, ctx, former=False)
+
+
+def _slutkontroll(res, ctx):
+    """Ett självtest som är security definer ska stängas för anon och authenticated i samma fil."""
+    for n, info in ctx.egna.items():
+        if info["definer"] and n.startswith("zeus_selftest_"):
+            stangd = ctx.revoke_api.get(n, set())
+            if not ({"anon", "authenticated"} <= stangd):
+                res.stopp("självtestet %s är security definer men stängs inte för anon och authenticated" % n)
+
+
+def klassa_text(text, fil="<text>", nummer=None, djup=0):
+    res = Resultat(fil)
+    m = FILNAMN.match(Path(fil).name)
+    ctx = _Fil(nummer if nummer is not None else (m.group(1) if m else None))
+    try:
+        toks = lexa(text)
+        alla = satser(toks)
+        for s in alla:
+            fi = _funktionsinfo(s)
+            if fi:
+                ctx.egna[fi["namn"]] = fi
+    except Oklar as e:
+        res.stopp("filen går inte att tolka säkert: %s" % e)
+        return res
+    res.funktioner = set(ctx.egna)
+    for s in alla:
+        try:
+            _sats(res, s, ctx)
+        except (Oklar, IndexError, ValueError) as e:
+            res.stopp("filen går inte att tolka säkert: %s" % (e or "oväntad sats"))
+    _slutkontroll(res, ctx)
+    return res
 
 
 def klassa_fil(path):
@@ -771,7 +1218,8 @@ def main(argv):
         for p in filer:
             r = klassa_fil(p)
             stopp += r.klass == "BK-C"
-            print("%s %s %s" % (r.klass, p.name, "; ".join(r.orsaker[:3])))
+            print("%s %s %s%s" % (r.klass, p.name, "; ".join(r.orsaker[:3]),
+                                  (" [data: %s]" % "; ".join(r.dataandringar[:2])) if r.dataandringar else ""))
         print("%d av %d filer skulle stoppas" % (stopp, len(filer)))
         return 0
     ut = [klassa_fil(a).som_dict() for a in argv[1:]]

@@ -495,3 +495,13 @@ Rättning efter NACK på 7519897: beslutsklasserna heter BK-A (Själv), BK-B (F�
 ### 2026-11-05 — Claude: driftflödet zeus-drift (fas 2, steg 6)
 
 Tobias bad 2026-11-05 om ett workflow som kör mergade migrationer i drift utan människa, med samma driftflöde som Claude. Nytt: `.github/workflows/zeus-drift.yml` (miljön `zeus-drift`, bara main, bara `SUPABASE_ACCESS_TOKEN`, concurrency), `scripts/zeus_drift.py`, `scripts/drift_klassa.py`, `supabase/advisors_baslinje.json` (13/0/135/1), `docs/zeus/DRIFT.md` och prov i `tests/test_drift_klassa.py` och `tests/test_zeus_drift.py`. Workflowet är byte-låst i `cloud/test_workflow_secret_boundary.py`. Klassaren är strikt: 205 av 221 befintliga filer och alla fem väntande skulle ha stoppats. Ingen SQL kördes mot drift. Torrkörningens SQL provades bara mot en lokal Postgres. `.github/workflows/` och detta dokument hör till C-listan, så PR:en är BK-C och mergas bara med Tobias ja.
+
+Rättning 2026-11-05 efter Tobias beslut ("nej jag vill inte behålla den stränga spärren") och granskningens NACK på c4c6118 (22 kringgåenden som alla klassades BK-A).
+- Klassaren godkänner nu bara satser med en känd säker form. Update, insert och delete i funktionskroppar och orden budget och tak är tillåtna. Skyddade objekt räknas fram ur historiken, och execute godtas bara med en enda literal.
+- Nyckeln och byggkoden körs i skilda jobb.
+- Torrkörningen har en nonce, och SQL-fel maskas.
+- Ett fel efter apply ger en BK-C-fråga och ett STOPP-utkast utan att numret flyttas.
+- Grindens filer står i C-listan i AUTONOMI.md.
+- Alla 22 kringgåenden är regressionsprov.
+- 183 av 221 filer stoppas, bland dem alla fem väntande.
+- Ingen SQL kördes mot drift.
