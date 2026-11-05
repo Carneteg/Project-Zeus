@@ -8,6 +8,9 @@ inga nycklar används. Testet visar det vm-provet (sites-admin/test-v3-cockpit.c
     linje och nod, ett datapaket som faktiskt rör sig längs linjen och en ny terminalrad;
   * detaljlådan är öppen över läsningen (vyn uppdateras på plats, ritas inte om);
   * Esc stänger lådan;
+  * auktoritetsmodalen (#506): "Planera nästa steg" byter till riktningsformuläret, Avbryt stänger och
+    modalen kommer inte tillbaka vid nästa läsning, en länk i modalen navigerar och stänger, och vid
+    återkomst till cockpiten är modal och låda borta, både i minnesbilden och efter läsningen;
   * reduced-motion: inga animationer, inga paket, all text kvar;
   * mobil (390 px): ingen horisontell rullning.
 
@@ -176,6 +179,62 @@ class CockpitLive(unittest.TestCase):
             p.wait_for_timeout(300)
             bredd = p.evaluate("() => document.documentElement.scrollWidth")
             self.assertLessEqual(bredd, 390, f"{flik}: sidan är {bredd} px bred")
+        self.assertEqual(fel, [])
+
+    def test_auktoritetsmodal_hela_flodet(self):
+        """#506: modalens val får effekt, och modalen återkommer inte efter svar eller navigation."""
+        p, fel = self._kontext()
+        p.clock.install()
+        p.goto(HEM)
+        p.wait_for_selector("#ckSkal", timeout=10000)
+        kort = '.ck-kort[data-ck-nod="prj:00000000-0000-4000-8000-000000000011"]'
+        lasning = lambda: (p.clock.run_for(21000), p.wait_for_timeout(400))
+        def oppna_auktoritet():
+            if p.locator("#ckLada.oppna").count():
+                p.keyboard.press("Escape")  # lådan står med rätta kvar efter Avbryt i modalen
+            p.click('button[data-ck-flik="projekt"]')
+            p.wait_for_selector(kort)
+            p.click(kort)
+            p.wait_for_selector("#ckLada.oppna")
+            p.click('#ckLada [data-ck-modal="auktoritet"]')
+            p.wait_for_selector(".ck-modal h3:has-text('Ge auktoritet')")
+        def traffas(sel):
+            return p.eval_on_selector(sel, """e => { const r = e.getBoundingClientRect();
+                const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                return !!t && (t === e || e.contains(t)); }""")
+
+        oppna_auktoritet()
+        for sel in ('.ck-modal a.auk-rad[href="#ekonomi"]', '.ck-modal button.auk-rad[data-ck-modal="riktning"]', ".ck-modal [data-ck-modalstang]"):
+            self.assertTrue(traffas(sel), f"klick på {sel} når knappen, inget ligger över")
+        p.click('.ck-modal button.auk-rad[data-ck-modal="riktning"]')
+        self.assertTrue(p.locator("#ckRiktningText").is_visible(), "Planera nästa steg byter till riktningsformuläret")
+        p.click(".ck-modal [data-ck-modalstang]")
+        self.assertEqual(p.locator(".ck-modal").count(), 0, "Avbryt stänger modalen")
+        lasning()
+        self.assertEqual(p.locator(".ck-modal").count(), 0, "modalen kommer inte tillbaka vid nästa läsning")
+
+        oppna_auktoritet()
+        lasning()  # minnesbilden sparas med modalen öppen, som i drift
+        self.assertEqual(p.locator(".ck-modal").count(), 1, "modalen står kvar över en läsning medan den är öppen")
+        p.click('.ck-modal a.auk-rad[href="#ekonomi"]')
+        p.wait_for_function("() => location.hash === '#ekonomi'")
+        p.wait_for_selector("#vyRubrik:has-text('Ekonomi')")
+        self.assertEqual(p.locator(".ck-modal").count(), 0, "länken stänger modalen")
+        lasning()
+        self.assertEqual(p.locator(".ck-modal, #ckSkal").count(), 0, "en sen cockpitläsning ritar inte över Ekonomi")
+
+        # Minnesbilden ritas och ersätts inom samma uppgift som läsningen; en observatör ser varje ögonblick.
+        p.evaluate("""() => { window.__sett = []; const v = document.getElementById('vy');
+            const titta = () => { if (v.querySelector('.ck-modal')) window.__sett.push('modal');
+                                  if (v.querySelector('#ckLada.oppna')) window.__sett.push('lada'); };
+            new MutationObserver(titta).observe(v, {childList: true, subtree: true, attributes: true});
+            location.hash = '#cockpit'; }""")
+        p.wait_for_selector("#ckSkal")
+        p.wait_for_timeout(300)
+        self.assertEqual(p.evaluate("() => [...new Set(window.__sett)]"), [], "minnesbilden visar varken modal eller öppen låda vid återkomst")
+        lasning()
+        self.assertEqual(p.locator(".ck-modal").count(), 0, "ingen modal efter läsningen")
+        self.assertEqual(p.locator("#ckLada.oppna").count(), 0, "ingen öppen låda efter läsningen")
         self.assertEqual(fel, [])
 
 
