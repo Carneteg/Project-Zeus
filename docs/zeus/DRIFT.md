@@ -132,6 +132,38 @@ externa anrop. Citerade namn och scheman normaliseras före varje kontroll, så 
 
 `python3 scripts/drift_klassa.py --alla` visar klassningen av varje fil. Det kör ingen SQL.
 
+## Mall för nya migrationer
+
+`--alla` mäter gamla filer som skrevs innan reglerna fanns, och de är redan i drift. Det som räknas är att nya
+migrationer klarar grinden. En ny migration blir BK-A när den följer de här reglerna:
+
+1. **Security definer:** `set search_path = public, pg_temp`. Direkt efter `create function` står
+   `revoke all on function <namn>(<typer>) from public, anon, authenticated;`, med samma signatur.
+   - En intern funktion får grant bara till `service_role`.
+   - En funktion för ägaren får `grant execute … to authenticated` bara om första satsen är
+     `if not public.is_admin() then raise exception '…'; end if;`. Då stängs den bara för public och anon.
+2. **Självtest:**
+   - funktionen heter `zeus_selftest_*` och returnerar `table (test text, ok boolean, detalj text)`;
+   - alla skrivningar, och `set_config('request.jwt.claims', …, true)`, står i ett inre `begin … exception`-block
+     som är rak kod och slutar med `raise exception 'zeus_selftest_rollback';`;
+   - funktionen stängs med `revoke all … from public, anon, authenticated, service_role` och har ingen grant;
+   - migrationen anropar den aldrig själv.
+3. **Ingen `delete` i funktionskroppar.** Markera raden i stället, till exempel `status = 'arkiverad'`.
+4. **`zeus_installningar`:**
+   - nya rader läggs till med `insert … on conflict (nyckel) do nothing`;
+   - befintliga rader uppdateras bara med `where nyckel = '<nyckel>'`, alltså en literal nyckel och `=`.
+5. **Vyer:** `with (security_invoker = true)`.
+6. **Policyer:** `to authenticated using (public.is_admin())`, utan or och utan true.
+
+Exemplet `MALL_900` i `tests/test_drift_klassa.py` följer mallen och ger BK-A. Det har en ny intern security
+definer-funktion, ett självtest, en funktion för ägaren med grant till authenticated och ägarkontroll, och en
+ny inställning som uppdateras. Det är provat mot en lokal Postgres 16, där självtestet ger 2/2.
+
+I en PR som ändrar `supabase/migrations/**` kör `.github/workflows/zeus-drift-lint.yml` klassaren på de nya och
+ändrade filerna (`scripts/drift_lint.py`). Den skriver orsaken och hur filen kan skrivas för att bli BK-A. Det är
+bara information: steget stoppar aldrig en merge och är inte en obligatorisk kontroll. Alla migrationer är ändå
+BK-C i merge-steget.
+
 ## Vad som körs
 
 Workflowet har två jobb.
