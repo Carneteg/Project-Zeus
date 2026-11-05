@@ -27,6 +27,9 @@
 --    som standard; 'intern_kod' sätts bara ur ursprunget (uppdraget i cellen och en cellorder som pekar på det), av en
 --    trigger på zeus_byggorder.task_id som aldrig stoppar bygget. Check på zeus_workspaces: de två bara i arbetsytan
 --    zeus. Växeln släpper bara igenom dem för intern kod i cellen (KUNDDATA_VILLKOR, cellen uppslagen av växeln).
+--    Arbetaren kör aldrig intern kod (claim_next_task_ws och claim_specific_task_ws lämnar inte ut den); cellen byggs
+--    av zeus-sjalvbygge.yml. Ägarens val och dispatch får ett smalt undantag för cellen (zeus_modell_anropbar_cell).
+--    Cellens rad i zeus_projekt_infra är låst.
 --    personuppgifter_ok förblir false för de två, eftersom den driftsatta växeln läser kolumnen.
 --    DRIFTORDNING: växeln driftsätts om först, sedan 228.
 -- 5. zeus_selftest_personuppgifter_228(): flaggan och beslutsraden, las-stor oförändrad (bara Vertex EU, 223), en
@@ -140,7 +143,7 @@ returns text language sql stable security definer set search_path = public as $$
     when t.board_project_id is not null then 'uppdraget har board_project_id'
     when t.schedule_id is not null then 'uppdraget har schedule_id'
     when t.rad_id is not null then 'uppdraget hör till rådet (rad_id)'
-    when coalesce(t.source, '') in ('board', 'ide_underlag', 'stripe') then 'uppdraget kommer från ' || t.source
+    when t.source is distinct from 'projekt' then 'uppdraget kommer inte från självbyggets väg (source ' || coalesce(t.source, 'saknas') || ')'
     when coalesce(t.goal, '') ~ '\[(UTSKICK|IDÉBEVAKNING|IDÉUNDERLAG|FORDELNING|FORDELNING-BESLUT|FORDELNING-UTFALL|STYRELSE|SYSTEMKARTA)\]'
       then 'målet bär en markör för kunddata'
     else null end
@@ -213,23 +216,161 @@ drop trigger if exists zeus_datakategori_markera_sjalvbygge on agent_tasks;
 drop function if exists zeus_datakategori_markera_sjalvbygge();
 create or replace function zeus_datakategori_markera_cellorder()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_orsak text;
 begin
-  if not zeus_ar_egen_cell(new.project_id) then
+  -- Granskningen av #546 (P3): en cellorder som raderas eller pekas om lämnar sitt gamla uppdrag; det blir kund igen
+  -- om ingen annan cellorder pekar på det.
+  if tg_op in ('UPDATE', 'DELETE') and old.task_id is not null
+     and (tg_op = 'DELETE' or new.task_id is distinct from old.task_id)
+     and not exists (select 1 from zeus_byggorder o where o.task_id = old.task_id
+                       and (tg_op = 'DELETE' or o.id <> old.id) and zeus_ar_egen_cell(o.project_id)) then
+    update agent_tasks set datakategori = 'kund' where id = old.task_id and datakategori = 'intern_kod';
+  end if;
+  if tg_op = 'DELETE' or new.task_id is null or not zeus_ar_egen_cell(new.project_id) then
     return null;  -- ett annat projekt (Polymorphic, Mingle, Aurefold ...): uppdraget förblir kund
   end if;
   begin
     perform zeus_markera_intern_kod(new.task_id);
   exception when others then
-    insert into agent_events (task_id, event_type, data)
-    values (new.task_id, 'datakategori_ej_markerad', jsonb_build_object('order', new.id, 'orsak', left(sqlerrm, 300)));
+    v_orsak := left(sqlerrm, 300);
+    -- Loggen får aldrig stoppa bygget heller.
+    begin
+      insert into agent_events (task_id, event_type, data)
+      values (new.task_id, 'datakategori_ej_markerad', jsonb_build_object('order', new.id, 'orsak', v_orsak));
+    exception when others then null;
+    end;
   end;
   return null;
 end $$;
 revoke all on function zeus_datakategori_markera_cellorder() from public, anon, authenticated, service_role;
 drop trigger if exists zeus_datakategori_markera_cellorder on zeus_byggorder;
-create trigger zeus_datakategori_markera_cellorder after insert or update of task_id on zeus_byggorder
-  for each row when (new.task_id is not null)
-  execute function zeus_datakategori_markera_cellorder();
+create trigger zeus_datakategori_markera_cellorder after insert or update of task_id or delete on zeus_byggorder
+  for each row execute function zeus_datakategori_markera_cellorder();
+
+-- Granskningen av #546 (P3): Zeus egen cell är bunden till board_projects.slug = 'project-zeus'. sjalv kan bara vara
+-- sant för det projektet, raden med sjalv flyttas aldrig till ett annat projekt och tas aldrig bort (repo och slug
+-- låser redan zeus_projekt_infra_sjalv_repo). sjalv får stängas av (211:s och 215:s självtester gör det); cellen är
+-- då ingen cell, vilket bara nekar mer.
+create or replace function zeus_projekt_infra_sjalv_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op in ('UPDATE', 'DELETE') and old.sjalv then
+    if tg_op = 'DELETE' then
+      raise exception 'zeus_spärr: raden för Zeus egen cell tas aldrig bort';
+    end if;
+    if new.project_id is distinct from old.project_id then
+      raise exception 'zeus_spärr: Zeus egen cell flyttas aldrig till ett annat projekt';
+    end if;
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') and new.sjalv
+     and not exists (select 1 from board_projects p where p.id = new.project_id and p.slug = 'project-zeus') then
+    raise exception 'zeus_spärr: bara projektet project-zeus kan vara Zeus egen cell';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+revoke all on function zeus_projekt_infra_sjalv_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_projekt_infra_sjalv_guard on zeus_projekt_infra;
+create trigger zeus_projekt_infra_sjalv_guard before insert or update or delete on zeus_projekt_infra
+  for each row execute function zeus_projekt_infra_sjalv_guard();
+
+-- ================================================================ 1c. arbetaren kör aldrig intern kod
+
+-- Granskningens beslut (#546, P1): Zeus egen cell byggs av zeus-sjalvbygge.yml, aldrig av arbetaren. Arbetarens
+-- hämtning (claim_next_task_ws och claim_specific_task_ws) ger därför aldrig ett intern-kod-uppdrag. Villkoret läggs in
+-- i den version som är installerad (121 i drift, 131 i provkedjan), så att 228 inte skriver över en annan migrations
+-- ändring. En senare migration som ersätter funktionerna måste behålla villkoret; självtestet fångar det.
+do $$
+declare
+  f regprocedure;
+  v_def text;
+  ankare constant text := E'    and w.status = ''aktiv''\n';
+begin
+  foreach f in array array['claim_next_task_ws(uuid,text[])'::regprocedure, 'claim_specific_task_ws(uuid,text[],uuid)'::regprocedure] loop
+    v_def := pg_get_functiondef(f);
+    if position('t.datakategori <> ''intern_kod''' in v_def) > 0 then
+      continue;
+    end if;
+    if position(ankare in v_def) = 0 then
+      raise exception '228: ankaret saknas i %', f;
+    end if;
+    v_def := replace(v_def, ankare,
+                     ankare || E'    -- 228: Zeus egen cell byggs aldrig av arbetaren (zeus-sjalvbygge.yml).\n'
+                            || E'    and t.datakategori <> ''intern_kod''\n');
+    execute v_def;
+  end loop;
+end $$;
+revoke all on function claim_next_task_ws(uuid, text[]) from public, anon, authenticated;
+revoke all on function claim_specific_task_ws(uuid, text[], uuid) from public, anon, authenticated;
+grant execute on function claim_specific_task_ws(uuid, text[], uuid) to service_role;
+
+-- ================================================================ 1d. ägarens val för Zeus egen cell
+
+-- Ägarens överstyrning kräver att modellen finns bland de modeller Zeus bygger med. Trappan (227) och modellvalet
+-- prövar zeus_modell_anropbar (arbetsytan projekt), så raderna gör dem bara valbara för Zeus egen cell.
+insert into zeus_modell_formaga (provider, model, niva, vag, anteckning) values
+  ('deepseek', 'deepseek-flash', 1, 'api', '228: bara Zeus egen cell (kunddata spärrat)'),
+  ('xiaomi_mimo', 'mimo-v2.6-pro', 2, 'api', '228: bara Zeus egen cell (kunddata spärrat)')
+on conflict (provider, model) do nothing;
+
+-- Qodo (#546, High): ägaren ska kunna välja DeepSeek och MiMo för en order i Zeus egen cell. De finns bara i arbetsytan
+-- zeus (nyckeln också), så modellvalets vanliga prov (arbetsytan projekt) nekar dem. Ett smalt undantag: för cellen
+-- räknas de som anropbara och valbara när allt växeln prövar håller i arbetsytan zeus. Andra projekt påverkas inte.
+create or replace function zeus_modell_anropbar_cell(p_projekt uuid, p_provider text, p_model text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select zeus_modell_anropbar(p_provider, p_model)
+      or (zeus_ar_egen_cell(p_projekt)
+          and p_provider in ('deepseek', 'xiaomi_mimo')
+          and coalesce(p_provider = any(zeus_vaxel_implementerade()), false)
+          and exists (select 1 from zeus_providers pr where pr.id = p_provider and pr.aktiv)
+          and exists (select 1 from zeus_model_prices_idag m
+                       where m.provider = p_provider and m.model = p_model and m.aktiv is not false
+                         and coalesce(m.tier, '') <> 'abonnemang'
+                         and m.sek_per_mtok_in is not null and m.sek_per_mtok_out is not null)
+          and exists (select 1 from zeus_workspaces w
+                       where w.slug = 'zeus' and w.status = 'aktiv' and p_provider = any(w.tillatna_leverantorer))
+          and exists (select 1 from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id
+                       where w.slug = 'zeus' and s.kind = p_provider and s.aktiv
+                         and s.status not in ('fel_nyckel', 'saldo_slut')))
+$$;
+revoke all on function zeus_modell_anropbar_cell(uuid, text, text) from public, anon, authenticated;
+
+create or replace function zeus_modell_valbar_cell(p_projekt uuid, p_klass text, p_provider text, p_model text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select zeus_modell_valbar(p_klass, p_provider, p_model)
+      or (zeus_ar_egen_cell(p_projekt)
+          and exists (select 1 from zeus_routing r where r.klass = p_klass and r.provider = p_provider and r.model = p_model)
+          and zeus_modell_anropbar_cell(p_projekt, p_provider, p_model))
+$$;
+revoke all on function zeus_modell_valbar_cell(uuid, text, text, text) from public, anon, authenticated;
+
+-- Ägarvalet (zeus_byggorder_valj_modell) och den effektiva byggaren som dispatch och starten använder
+-- (zeus_byggorder_byggare, 226) får undantaget för cellen. Prövningen byts i den installerade versionen.
+do $$
+declare
+  v_def text;
+begin
+  v_def := pg_get_functiondef('zeus_byggorder_valj_modell(uuid,text,text,text,text,text,text)'::regprocedure);
+  if position('zeus_modell_valbar_cell(' in v_def) = 0 then
+    if position('if not zeus_modell_valbar(p_klass, p_bygg_leverantor, p_bygg_modell) then' in v_def) = 0 then
+      raise exception '228: ankaret saknas i zeus_byggorder_valj_modell';
+    end if;
+    execute replace(v_def, 'if not zeus_modell_valbar(p_klass, p_bygg_leverantor, p_bygg_modell) then',
+                    'if not zeus_modell_valbar_cell(o.project_id, p_klass, p_bygg_leverantor, p_bygg_modell) then  -- 228: Zeus egen cell');
+  end if;
+  v_def := pg_get_functiondef('zeus_byggorder_byggare(uuid)'::regprocedure);
+  if position('zeus_modell_valbar_cell(' in v_def) = 0 then
+    if position('or not zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)' in v_def) = 0
+       or position('zeus_modell_valbar(v_klass, v_lev, v_mod)' in v_def) = 0 then
+      raise exception '228: ankaret saknas i zeus_byggorder_byggare';
+    end if;
+    v_def := replace(v_def, 'or not zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)',
+                     'or not zeus_modell_anropbar_cell(o.project_id, o.bygg_leverantor, o.bygg_modell)');
+    v_def := replace(v_def, 'zeus_modell_valbar(v_klass, v_lev, v_mod)', 'zeus_modell_valbar_cell(o.project_id, v_klass, v_lev, v_mod)');
+    execute v_def;
+  end if;
+end $$;
+revoke all on function zeus_byggorder_byggare(uuid) from public, anon, authenticated;
 
 -- ================================================================ 2. 225:s självtest
 
@@ -390,7 +531,7 @@ returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
 declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
-  r jsonb; ide uuid; p uuid; o uuid; pws uuid; msg text; k text; v record; x uuid; y uuid; egen uuid;
+  r jsonb; ide uuid; p uuid; o uuid; pws uuid; msg text; k text; v record; x uuid; y uuid; egen uuid; poly uuid; v_order uuid;
   delar jsonb := jsonb_build_array(
     jsonb_build_object('nr', 1, 'titel', 'Skelett', 'mal', 'Minsta sida med CI.',
                        'klart_nar', jsonb_build_array('CI grön'), 'sokvagar', jsonb_build_array('index.html'), 'uppskattad_sek', 5));
@@ -679,7 +820,9 @@ begin
       returning id into x;
       perform set_config('zeus.byggorder_fn', '1', true);
       insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, task_id)
-      select o2.plan_id, y, length(k) % 7 + 2, k, 'Självtest 228: ' || k, array['a'], array['a'], 5, x from zeus_byggorder o2 where o2.id = o;
+      select o2.plan_id, y, length(k) % 7 + 2, k, 'Självtest 228: ' || k, array['a'], array['a'], 5, x from zeus_byggorder o2 where o2.id = o
+      returning id into v_order;
+      if k = 'Polymorphic' then poly := v_order; end if;
       perform set_config('zeus.byggorder_fn', '', true);
       if (select datakategori from agent_tasks where id = x) <> 'kund' then
         msg := coalesce(msg || '; ', '') || k || ' märktes som intern kod';
@@ -700,6 +843,97 @@ begin
     end loop;
     perform set_config('zeus.projekt_fn', '', true);
     test := 'utanför självbyggets väg: kundtext utan markörer, celluppdrag utan cellorder och Polymorphic, Mingle och Aurefold blir aldrig intern kod';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 8. Ägarens val för Zeus egen cell (Qodo #546, High): med nyckeln i arbetsytan zeus kan ägaren välja DeepSeek för
+    --    cellens order; den effektiva byggaren och dispatch godtar valet, och uppdraget är intern kod. Polymorphic nekas.
+    msg := null;
+    perform set_config('zeus.secret_fn', '1', true);
+    foreach k in array array['deepseek', 'xiaomi_mimo'] loop
+      insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+      values (gen_random_uuid(), (select id from zeus_workspaces where slug = 'zeus'), k, 'självtest 228 cell', gen_random_uuid(), 'cell', 'fungerar');
+    end loop;
+    perform set_config('zeus.secret_fn', '', true);
+    if zeus_modell_anropbar('deepseek', 'deepseek-flash') then msg := 'deepseek är anropbar för vanliga byggordrar'; end if;
+    if not zeus_modell_anropbar_cell(egen, 'deepseek', 'deepseek-flash') then msg := coalesce(msg || '; ', '') || 'deepseek är inte anropbar för cellen'; end if;
+    if zeus_modell_anropbar_cell(poly, 'deepseek', 'deepseek-flash') or zeus_modell_valbar_cell(poly, 'koda-liten', 'deepseek', 'deepseek-flash') then
+      msg := coalesce(msg || '; ', '') || 'deepseek är anropbar eller valbar för Polymorphic';
+    end if;
+    -- Ägarens överstyrning av cellens order (o, från prov 6).
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform zeus_beslut_overstyr('byggorder', o::text, jsonb_build_object('leverantor', 'deepseek', 'modell', 'deepseek-flash'),
+                                 'Självtest 228: ägaren väljer DeepSeek för Zeus egen cell.');
+    perform set_config('request.jwt.claims', '', true);
+    if (zeus_byggorder_byggare(o) ->> 'leverantor') is distinct from 'deepseek' then
+      msg := coalesce(msg || '; ', '') || 'den effektiva byggaren blev ' || coalesce(zeus_byggorder_byggare(o) ->> 'leverantor', 'ingen');
+    end if;
+    -- Dispatch: med molnet och självbygget på väljer urvalet cellens order.
+    update zeus_installningar set varde = 'true' where nyckel in ('bygge.molnet', 'sjalvbygge.pa');
+    if zeus_moln_nasta_bygge() is distinct from o then
+      msg := coalesce(msg || '; ', '') || 'dispatch valde ' || coalesce(zeus_moln_nasta_bygge()::text, 'ingen order') || ', inte cellens';
+    end if;
+    update zeus_installningar set varde = 'false' where nyckel in ('bygge.molnet', 'sjalvbygge.pa');
+    if (select datakategori from agent_tasks where id = (select task_id from zeus_byggorder where id = o)) <> 'intern_kod' then
+      msg := coalesce(msg || '; ', '') || 'cellens uppdrag är inte intern kod';
+    end if;
+    -- Zeus val av modell (zeus_byggorder_valj_modell): cellen godtar DeepSeek, Polymorphic nekas.
+    begin
+      perform zeus_byggorder_valj_modell(poly, 'koda-liten', 'deepseek', 'deepseek-flash', 'anthropic', 'claude-sonnet-5-5',
+                                         'Självtest 228: Polymorphic får aldrig DeepSeek.');
+      msg := coalesce(msg || '; ', '') || 'Polymorphic fick DeepSeek';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: byggaren deepseek/deepseek-flash%' then msg := coalesce(msg || '; ', '') || 'Polymorphic: ' || sqlerrm; end if;
+    end;
+    perform zeus_byggorder_valj_modell(o, 'koda-liten', 'deepseek', 'deepseek-flash', 'anthropic', 'claude-sonnet-5-5',
+                                       'Självtest 228: Zeus väljer DeepSeek för cellen.');
+    if (select bygg_leverantor from zeus_byggorder where id = o) <> 'deepseek' then msg := coalesce(msg || '; ', '') || 'cellen fick inte DeepSeek'; end if;
+    -- Arbetaren får aldrig cellens intern-kod-uppdrag (bara zeus-sjalvbygge.yml).
+    if position('t.datakategori <> ''intern_kod''' in pg_get_functiondef('claim_next_task_ws(uuid,text[])'::regprocedure)) = 0
+       or position('t.datakategori <> ''intern_kod''' in pg_get_functiondef('claim_specific_task_ws(uuid,text[],uuid)'::regprocedure)) = 0 then
+      msg := coalesce(msg || '; ', '') || 'arbetarens hämtning saknar spärren för intern kod';
+    end if;
+    -- Raden för Zeus egen cell ändras aldrig, och sjalv kan inte sättas på ett annat projekt.
+    begin
+      update zeus_projekt_infra set repo = 'Carneteg/annat' where project_id = egen;
+      msg := coalesce(msg || '; ', '') || 'cellens repo kunde ändras';
+    exception when others then null;
+    end;
+    begin
+      update zeus_projekt_infra set slug = 'x' where project_id = egen;
+      msg := coalesce(msg || '; ', '') || 'cellens slug kunde ändras';
+    exception when others then null;
+    end;
+    begin
+      -- Ett annat projekt kan inte bli Zeus egen cell, inte ens när cellen tillfälligt stängts av.
+      update zeus_projekt_infra set sjalv = false where project_id = egen;
+      update zeus_projekt_infra set sjalv = true, repo = 'Carneteg/Project-Zeus', slug = 'project-zeus'
+       where project_id = (select project_id from zeus_projekt_infra where slug = 'kopia-sjalvtest-228');
+      msg := coalesce(msg || '; ', '') || 'ett annat projekt blev Zeus egen cell';
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: bara projektet project-zeus%' and sqlerrm <> 'zeus_selftest_rollback' then
+        msg := coalesce(msg || '; ', '') || sqlerrm;
+      end if;
+    end;
+    begin
+      insert into board_projects (name, slug) values ('Flytt självtest 228', 'flytt-sjalvtest-228') returning id into y;
+      update zeus_projekt_infra set project_id = y where project_id = egen;
+      msg := coalesce(msg || '; ', '') || 'cellens rad kunde flyttas till ett annat projekt';
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: Zeus egen cell flyttas aldrig%' and sqlerrm <> 'zeus_selftest_rollback' then
+        msg := coalesce(msg || '; ', '') || sqlerrm;
+      end if;
+    end;
+    -- En cellorder som pekas om lämnar sitt uppdrag som kund.
+    y := (select task_id from zeus_byggorder where id = o);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set task_id = null where id = o;
+    perform set_config('zeus.byggorder_fn', '', true);
+    if (select datakategori from agent_tasks where id = y) <> 'kund' then
+      msg := coalesce(msg || '; ', '') || 'ett uppdrag som cellordern släppte förblev intern kod';
+    end if;
+    test := 'Zeus egen cell: ägarens val av DeepSeek godtas och når dispatch; Polymorphic nekas; arbetaren hämtar aldrig intern kod; cellens rad låst; omkopplad order ger kund';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     raise exception 'zeus_selftest_rollback';

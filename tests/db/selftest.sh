@@ -69,7 +69,11 @@ $Q -d "$DB" -f "$DIR/utforska_226.sql"
 # 227: trappans billigaste val ser på syskon som bygger.
 $Q -d "$DB" -f "$DIR/trappan_227.sql"
 # 228: personuppgiftsspärren borttagen för alla leverantörer (Tobias 2026-11-05), med mutationsprov.
-$Q -d "$DB" -f "$DIR/personuppgifter_228.sql"
+m228=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/personuppgifter_228.sql") || { echo "mutationsprov 228 misslyckades" >&2; exit 1; }
+n228=$(printf '%s\n' "$m228" | grep -c ' fångas av ' || true)
+v228=$(grep -cE '^select pg_temp\.(rott|mutera228)\(' "$DIR/personuppgifter_228.sql")
+echo "mutationsprov 228: $n228/$v228"
+if [ "$n228" != "$v228" ]; then echo "mutationsprov 228: $n228 av $v228 mutationer fångades" >&2; exit 1; fi
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

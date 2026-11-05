@@ -539,10 +539,12 @@ export function skipReason(route: Route, allowed: string[], activeProviders: str
 }
 
 /** Uppdraget som växeln läser själv (agent_tasks), eller null när anropet saknar task_id eller läsningen misslyckades. */
-export type KundUppdrag = { datakategori?: unknown; workspace_id?: unknown; projekt_id?: unknown; board_project_id?: unknown } | null;
+export type KundUppdrag = { datakategori?: unknown; workspace_id?: unknown; projekt_id?: unknown; board_project_id?: unknown;
+                             status?: unknown; goal?: unknown } | null;
 /** Anropets sammanhang för kunddataspärren (228). egenCell är sant bara när växeln själv har slagit upp att
  *  uppdragets projekt_id är Zeus egen cell (zeus_projekt_infra.sjalv, exakt repot); anropets kropp räknas aldrig. */
-export type Kundkontext = { workspace: string; workspaceId: string; exekverare: string; uppdrag: KundUppdrag; egenCell?: boolean };
+export type Kundkontext = { workspace: string; workspaceId: string; exekverare: string; uppdrag: KundUppdrag; egenCell?: boolean;
+                            cellorderAktiv?: boolean };
 
 /** 228: varje villkor måste hålla för att en leverantör i KUNDDATASPARR ska få anropet (standardnej). */
 export const KUNDDATA_VILLKOR: readonly (readonly [string, (k: Kundkontext) => boolean])[] = Object.freeze([
@@ -555,6 +557,12 @@ export const KUNDDATA_VILLKOR: readonly (readonly [string, (k: Kundkontext) => b
   [`Zeus egen cell körs bara i arbetsytan ${KUNDDATA_CELLENS_ARBETSYTOR.join(" eller ")}`,
    (k: Kundkontext) => KUNDDATA_CELLENS_ARBETSYTOR.includes(k.workspace)],
   ["uppdraget hör till ett styrelseprojekt", (k: Kundkontext) => k.uppdrag?.board_project_id === null],
+  // 237: en byggplan eller projektanalys bär projektets underlag, inte Zeus egen kod.
+  ["uppdraget är en byggplan eller projektanalys",
+   (k: Kundkontext) => typeof k.uppdrag?.goal === "string" && !/\[(BYGGPLAN|PROJEKTANALYS)/.test(k.uppdrag.goal)],
+  ["uppdraget körs inte (status claimed eller running)",
+   (k: Kundkontext) => k.uppdrag?.status === "claimed" || k.uppdrag?.status === "running"],
+  ["ingen byggorder i cellen bygger eller granskas med uppdraget", (k: Kundkontext) => k.cellorderAktiv === true],
   [`anroparen är inte ${KUNDDATA_TILLATNA_ANROPARE.join(" eller ")}`, (k: Kundkontext) => KUNDDATA_TILLATNA_ANROPARE.includes(k.exekverare)],
 ] as const);
 

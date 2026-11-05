@@ -3423,57 +3423,13 @@ REMOVED_TOOLS = ("list_windows", "open_app", "type_text", "click_control",
                  "youtube_lookup", "instagram_lookup")
 
 
-# 228 (Tobias 2026-11-05: DeepSeek och MiMo får aldrig kunddata): ett uppdrag som databasen har märkt som Zeus egen
-# kod (agent_tasks.datakategori = intern_kod) får aldrig verktyg som läser kunddata: utskick, idébevakning, underlag,
-# fördelning, styrelse, systemkarta, råd eller Stripe. Bär det något av det körs det inte (inget modellanrop).
-INTERN_KOD_NEKADE_MARKORER = (UTSKICK_MARKER, IDEA_SCOUT_MARKER, IDEA_UNDERLAG_MARKER, FORDELNING_MARKER,
-                              FORDELNING_BESLUT_MARKER, FORDELNING_UTFALL_MARKER, BOARD_MODE_MARKER, SYSTEMKARTA_MARKER)
-INTERN_KOD_NEKADE_KALLOR = ("board", "ide_underlag", "stripe")
-
-
-def intern_kod_hinder(task):
-    """Varför ett intern-kod-uppdrag inte får köras, eller None. Ett kunduppdrag (standard) prövas inte här."""
-    if task.get("datakategori") != "intern_kod":
-        return None
-    goal = task.get("goal") or ""
-    markorer = [m for m in INTERN_KOD_NEKADE_MARKORER if m in goal]
-    if markorer:
-        return "målet bär " + ", ".join(markorer)
-    # projekt_id är tillåtet: databasen märker bara Zeus egen cell (zeus_datakategori_hinder) som intern kod.
-    for falt in ("rad_id", "schedule_id", "board_project_id"):
-        if task.get(falt):
-            return f"uppdraget har {falt}"
-    if task.get("source") in INTERN_KOD_NEKADE_KALLOR:
-        return f"uppdraget kommer från {task.get('source')}"
-    return None
-
-
-# 228 (Qodo, #546): ett intern-kod-uppdrag får bara verifierade operationer på Zeus egen kod. Allt annat nekas innan
-# något hämtas, så att ingen extern text eller kundtext kommer in i samtalet: webbläsaren, fetch_url, sökning och alla
-# kund-, styrelse- och projektverktyg. Läsning och skrivning prövas också av byggets egen policy (de tillåtna
-# sökvägarna), och run_shell får bara köra testerna, utan kedjor, omdirigeringar eller ersättningar.
-INTERN_KOD_VERKTYG = ("read_file", "write_file", "run_shell", "note", "finish_task")
-INTERN_KOD_TESTKOMMANDO = re.compile(
-    r"(?:python3? -m unittest(?: [A-Za-z0-9_./:-]+)*"
-    r"|node --test(?: [A-Za-z0-9_./][A-Za-z0-9_./-]*)+"
-    r"|node sites-admin/test-[A-Za-z0-9-]+\.cjs"
-    r"|node sites-admin/build\.mjs --check"
-    r"|deno test(?: --allow-read)?(?: [A-Za-z0-9_./][A-Za-z0-9_./-]*)+)")
-INTERN_KOD_NEJ = ("Zeus egen kod (intern_kod) får bara läsa och skriva i byggets tillåtna sökvägar och köra testerna; "
-                  "webbläsare, hämtning, sökning och kundverktyg är avstängda.")
-
-
-def make_intern_kod_policy(inner=None):
-    """Tillåtelselistan för ett intern-kod-uppdrag. inner är byggets egen policy (sökvägarna), som prövas efteråt."""
-    def policy(name, args):
-        if name not in INTERN_KOD_VERKTYG:
-            return {"success": False, "message": INTERN_KOD_NEJ}
-        if name == "run_shell":
-            cmd = str((args or {}).get("command", "")).strip()
-            if not INTERN_KOD_TESTKOMMANDO.fullmatch(cmd):
-                return {"success": False, "message": INTERN_KOD_NEJ}
-        return inner(name, args) if inner else None
-    return policy
+# 228 (granskningen av #546): ett uppdrag som databasen har märkt som Zeus egen kod (agent_tasks.datakategori =
+# intern_kod) körs aldrig av arbetaren. Zeus egen cell byggs av zeus-sjalvbygge.yml (cloud/projektbygge.py, utan nät),
+# och claim_next_task_ws och claim_specific_task_ws lämnar aldrig ut sådana uppdrag. Får arbetaren ändå ett, misslyckas
+# det direkt utan modellanrop: arbetaren kör kod på värden med nät och läsrätt, och DeepSeek och MiMo får bara anrop
+# från zeus-cloud.
+INTERN_KOD_NEJ = ("Zeus egen cell (datakategori intern_kod) byggs bara av zeus-sjalvbygge.yml, aldrig av arbetaren. "
+                  "Inget modellanrop gjordes.")
 
 
 def run_task(client, worker_id, task, timeout_seconds, runner=None):
@@ -3499,12 +3455,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                      task_id=task_id, worker_id=worker_id)
         return
 
-    hinder = intern_kod_hinder(task)
-    if hinder:
-        reason = (f"Zeus egen kod (datakategori intern_kod) får aldrig verktyg som läser kunddata: {hinder}. "
-                  "Inget modellanrop gjordes.")
-        set_task_status(client, task_id, {"status": "failed", "error": reason, "completed_at": now_iso()}, owner=worker_id)
-        log_db_event(client, "task_failed", {"error": reason}, task_id=task_id, worker_id=worker_id)
+    if task.get("datakategori") == "intern_kod":
+        set_task_status(client, task_id, {"status": "failed", "error": INTERN_KOD_NEJ, "completed_at": now_iso()},
+                        owner=worker_id)
+        log_db_event(client, "task_failed", {"error": INTERN_KOD_NEJ}, task_id=task_id, worker_id=worker_id)
         return
 
     if FORDELNING_UTFALL_MARKER in goal:
@@ -3661,10 +3615,6 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         else:
             extra["tool_policy"] = make_text_policy(Path(__file__).resolve().parent)
 
-    # 228: Zeus egen kod får bara tillåtelselistans verktyg, ovanpå byggets egen policy.
-    if task.get("datakategori") == "intern_kod":
-        extra["tool_policy"] = make_intern_kod_policy(extra.get("tool_policy"))
-
     # 162: freeze and verify the exact same project context before växeln. A push that waits for
     # 143's reconciliation comes first: no context is read for it, and no model runs.
     projekt_avstams = bool(task.get("projekt_id")) and projekt_push_vantar(client, task_id, lev)
@@ -3811,9 +3761,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 model=run_model,
                 effort=run_effort,
                 nudge_check=make_nudge_reader(client, task_id),
-                # 228: Zeus egen kod får inga kundverktyg (intern_kod_hinder har redan nekat markörerna).
-                board_ops=(None if task.get("datakategori") == "intern_kod"
-                           else make_board_ops(client, worker_id, task_id)
+                board_ops=(make_board_ops(client, worker_id, task_id)
                            if BOARD_MODE_MARKER in goal and not task.get("rad_id")
                            else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")))
                            if underlag and not task.get("rad_id")

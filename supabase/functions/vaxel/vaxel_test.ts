@@ -379,8 +379,9 @@ const PROJEKT_WS = "55555555-5555-4555-8555-555555555555";
 const CELL = "afd516a2-0000-4000-8000-000000000001";
 // Zeus egen kod: uppdraget märkt intern_kod av databasen, i arbetsytan zeus, utan projekt, från molnet.
 // Självbygget i Zeus egen cell körs i arbetsytan projekt; växeln har själv slagit upp att projektet är cellen.
-const INTERN: Kundkontext = { workspace: "projekt", workspaceId: PROJEKT_WS, exekverare: "zeus-cloud", egenCell: true,
-  uppdrag: { datakategori: "intern_kod", workspace_id: PROJEKT_WS, projekt_id: CELL, board_project_id: null } };
+const INTERN: Kundkontext = { workspace: "projekt", workspaceId: PROJEKT_WS, exekverare: "zeus-cloud", egenCell: true, cellorderAktiv: true,
+  uppdrag: { datakategori: "intern_kod", workspace_id: PROJEKT_WS, projekt_id: CELL, board_project_id: null, status: "running",
+             goal: "[BYGGORDER x] Del 1: Zeus egen kod" } };
 
 Deno.test("228: alla leverantörer släpps igenom som förstahand, reserv och vid orderlås, oberoende av personuppgifter_ok", () => {
   const pris = (provider: string, model: string) => ({ provider, model, tier: "billig", aktiv: true, sek_per_mtok_in: 1, sek_per_mtok_out: 1 });
@@ -415,9 +416,18 @@ Deno.test("228: kunddata når aldrig DeepSeek eller MiMo: standardnej, bara Zeus
     // Qodos kedja (#546): det dagliga [UTSKICK] i arbetsytan zeus utan projekt, från arbetaren, med verktyg som läser
     // e-post, företag och organisationsnummer. Uppdraget är kund (standardvärdet).
     ["utskick i zeus utan projekt", { workspace: "zeus", workspaceId: ZEUS_WS, exekverare: "zeus-worker", egenCell: false,
-                                      uppdrag: { datakategori: "kund", workspace_id: ZEUS_WS, projekt_id: null, board_project_id: null } }],
+                                      uppdrag: { datakategori: "kund", workspace_id: ZEUS_WS, projekt_id: null, board_project_id: null,
+                                                 status: "running", goal: "[UTSKICK] dagens utskick" } }],
     ["intern kod i zeus utan projekt", { workspace: "zeus", workspaceId: ZEUS_WS, exekverare: "zeus-cloud", egenCell: false,
-                                         uppdrag: { datakategori: "intern_kod", workspace_id: ZEUS_WS, projekt_id: null, board_project_id: null } }],
+                                         uppdrag: { datakategori: "intern_kod", workspace_id: ZEUS_WS, projekt_id: null, board_project_id: null,
+                                                    status: "running", goal: "x" } }],
+    ["arbetaren (zeus-worker) kör aldrig cellen", med({ exekverare: "zeus-worker" })],
+    ["uppdraget väntar (pending)", med({}, { status: "pending" })],
+    ["uppdraget är klart", med({}, { status: "completed" })],
+    ["byggplan", med({}, { goal: "[BYGGPLAN p] Planera Zeus" })],
+    ["projektanalys", med({}, { goal: "[PROJEKTANALYS p] Analysera" })],
+    ["målet saknas", med({}, { goal: undefined })],
+    ["cellens order bygger inte", med({ cellorderAktiv: false })],
     ["datakategori kund i cellen", med({}, { datakategori: "kund" })],
     ["datakategori saknas (gammal databas)", med({}, { datakategori: undefined })],
     ["uppdraget saknas (inget task_id)", { ...INTERN, uppdrag: null }],
@@ -450,7 +460,7 @@ Deno.test("228: kunddata når aldrig DeepSeek eller MiMo: standardnej, bara Zeus
     assert(kaskadSkip(lasB[0], alla, aktiva, pris(lasB[0].provider, lasB[0].model), k)?.includes("kunddata"), namn);
   }
   // Tillåtet: Zeus egen kod, från molnet och från arbetaren, även som reserv och vid lås.
-  for (const k of [INTERN, med({ exekverare: "zeus-worker" }),
+  for (const k of [INTERN, med({}, { status: "claimed" }),
                    { ...INTERN, workspace: "zeus", workspaceId: ZEUS_WS, uppdrag: { ...INTERN.uppdrag, workspace_id: ZEUS_WS } }]) {
     for (const r of [ds, mimo]) assertEquals(kunddataSkip(r, k), null, `${r.provider} ${k.exekverare}`);
     const lasIntern = planEscalation([], [an], orderLock([{ status: "granskas", bygg_leverantor: "anthropic", bygg_modell: "x",
@@ -467,6 +477,9 @@ Deno.test("228: kunddata når aldrig DeepSeek eller MiMo: standardnej, bara Zeus
     ["uppdraget hör inte till Zeus egen cell (växeln slår upp cellen själv)", "ett annat projekt (Polymorphic)"],
     ["Zeus egen cell körs bara i arbetsytan zeus eller projekt", "cellen i mingle"],
     ["uppdraget hör till en annan arbetsyta än anropet", "uppdraget i en annan arbetsyta än anropet"],
+    ["uppdraget är en byggplan eller projektanalys", "byggplan"],
+    ["uppdraget körs inte (status claimed eller running)", "uppdraget väntar (pending)"],
+    ["ingen byggorder i cellen bygger eller granskas med uppdraget", "cellens order bygger inte"],
   ];
   for (const [villkor, namn] of mutationer) {
     assert(KUNDDATA_VILLKOR.some(([n]) => n === villkor), villkor);
@@ -476,6 +489,7 @@ Deno.test("228: kunddata når aldrig DeepSeek eller MiMo: standardnej, bara Zeus
   }
   const anropare = KUNDDATA_VILLKOR.filter(([n]) => !n.startsWith("anroparen"));
   assertEquals(kunddataSkip(ds, fall.get("Zeus-dialogen")!, anropare), null, "utan anroparvillkoret släpps dialogen igenom");
+  assertEquals(kunddataSkip(ds, fall.get("arbetaren (zeus-worker) kör aldrig cellen")!, anropare), null, "och arbetaren");
   // Arbetsytans filter: i projekt står DeepSeek och MiMo inte bland de tillåtna. Cellen släpps igenom som ett smalt
   // undantag; ett annat projekt i samma arbetsyta hoppas över ("inte tillåten").
   const projektTillatna = ["anthropic", "moonshot"];
@@ -487,18 +501,24 @@ Deno.test("228: kunddata når aldrig DeepSeek eller MiMo: standardnej, bara Zeus
   }
   assert(kaskadSkip({ ordning: 1, provider: "openai", model: "x" }, projektTillatna, [...aktiva, { id: "openai" }], pris("openai", "x"), INTERN) !== null,
          "undantaget gäller bara KUNDDATASPARR");
-  // index.ts: cellen slås upp i zeus_projekt_infra (sjalv och exakt repo), aldrig ur anropet; ett läsfel ger false.
+  // index.ts: cellen slås upp med rpc/zeus_ar_egen_cell (service_role läser inte zeus_projekt_infra), aldrig ur
+  // anropet; cellens order ska bygga eller granskas med uppdraget; ett läsfel ger false. Nyckeln för cellens DeepSeek
+  // och MiMo läses i arbetsytan zeus.
   const srcCell = await Deno.readTextFile(new URL("index.ts", here));
-  assert(srcCell.includes("zeus_projekt_infra?project_id=eq.${encodeURIComponent(uppdrag.projekt_id)}&sjalv=is.true&repo=eq.${encodeURIComponent(EGEN_CELL_REPO)}&select=project_id"));
-  assert(srcCell.includes("egenCell = c.length === 1 && c[0].project_id === uppdrag.projekt_id;"));
+  assert(!srcCell.includes("zeus_projekt_infra?"), "växeln läser inte zeus_projekt_infra direkt");
+  assert(srcCell.includes('egenCell = await db("rpc/zeus_ar_egen_cell", {'));
+  assert(srcCell.includes("body: JSON.stringify({ p_projekt: uppdrag.projekt_id }),\n        }) === true;"));
   assert(srcCell.includes("} catch { egenCell = false; }"));
+  assert(srcCell.includes("cellorderAktiv = o.some((x) => x.project_id === uppdrag!.projekt_id && (x.status === \"byggs\" || x.status === \"granskas\"));"));
+  assert(srcCell.includes("} catch { cellorderAktiv = false; }"));
+  assert(srcCell.includes("const nyckelArbetsyta = KUNDDATASPARR.includes(route.provider) && kunddataSkip(route, kundkontext) === null\n          ? KUNDDATA_NYCKEL_ARBETSYTA : r.workspace;"));
   // index.ts: uppdraget läses av växeln, och ett läsfel eller ett saknat task_id ger null (nej).
   const src = await Deno.readTextFile(new URL("index.ts", here));
-  assert(src.includes("agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=datakategori,workspace_id,projekt_id,board_project_id"));
+  assert(src.includes("agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=datakategori,workspace_id,projekt_id,board_project_id,status,goal"));
   assert(src.includes("uppdrag = t.length === 1 ? t[0] : null;"));
   assert(src.includes("} catch { uppdrag = null; }"));
   assert(src.includes("let uppdrag: KundUppdrag = null;"));
-  assert(src.includes("const kundkontext: Kundkontext = { workspace: r.workspace, workspaceId: wsId, exekverare: r.exekverare, uppdrag, egenCell };"));
+  assert(src.includes("const kundkontext: Kundkontext = { workspace: r.workspace, workspaceId: wsId, exekverare: r.exekverare, uppdrag, egenCell,"));
   const core = await Deno.readTextFile(new URL("core.ts", here));
   assert(core.includes("return skipReason(route, cellUndantag ? [...allowed, route.provider] : allowed, aktiva.map((p) => p.id), price)"));
 });

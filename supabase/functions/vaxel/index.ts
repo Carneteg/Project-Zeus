@@ -38,12 +38,12 @@
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
-  kaskadSkip, type KundUppdrag, type Kundkontext, serviceRoleCaller, settingInt, shouldFallBack,
+  kaskadSkip, kunddataSkip, type KundUppdrag, type Kundkontext, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
-import { EGEN_CELL_REPO, OPENAI_FORMAT } from "./contract.ts";
+import { KUNDDATA_NYCKEL_ARBETSYTA, KUNDDATASPARR, OPENAI_FORMAT } from "./contract.ts";
 import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
@@ -247,21 +247,32 @@ Deno.serve(async (req: Request) => {
     let uppdrag: KundUppdrag = null;
     if (r.task_id) {
       try {
-        const t = await db(`agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=datakategori,workspace_id,projekt_id,board_project_id`) as
-          { datakategori: unknown; workspace_id: unknown; projekt_id: unknown; board_project_id: unknown }[];
+        const t = await db(`agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=datakategori,workspace_id,projekt_id,board_project_id,status,goal`) as
+          { datakategori: unknown; workspace_id: unknown; projekt_id: unknown; board_project_id: unknown; status: unknown; goal: unknown }[];
         uppdrag = t.length === 1 ? t[0] : null;
       } catch { uppdrag = null; }
     }
-    // Zeus egen cell slås upp i databasen (zeus_projekt_infra), aldrig ur anropet; ett läsfel ger false.
+    // Zeus egen cell slås upp i databasen (rpc/zeus_ar_egen_cell: sjalv och exakt repot; service_role läser inte
+    // zeus_projekt_infra direkt, 139), aldrig ur anropet. Cellens order ska bygga eller granskas med uppdraget.
+    // Ett läsfel ger false.
     let egenCell = false;
+    let cellorderAktiv = false;
     if (uppdrag && typeof uppdrag.projekt_id === "string") {
       try {
-        const c = await db(`zeus_projekt_infra?project_id=eq.${encodeURIComponent(uppdrag.projekt_id)}&sjalv=is.true&repo=eq.${encodeURIComponent(EGEN_CELL_REPO)}&select=project_id`) as
-          { project_id: unknown }[];
-        egenCell = c.length === 1 && c[0].project_id === uppdrag.projekt_id;
+        egenCell = await db("rpc/zeus_ar_egen_cell", {
+          method: "POST", body: JSON.stringify({ p_projekt: uppdrag.projekt_id }),
+        }) === true;
       } catch { egenCell = false; }
+      if (egenCell) {
+        try {
+          const o = await db(`zeus_byggorder?task_id=eq.${encodeURIComponent(String(r.task_id))}&select=status,project_id`) as
+            { status: unknown; project_id: unknown }[];
+          cellorderAktiv = o.some((x) => x.project_id === uppdrag!.projekt_id && (x.status === "byggs" || x.status === "granskas"));
+        } catch { cellorderAktiv = false; }
+      }
     }
-    const kundkontext: Kundkontext = { workspace: r.workspace, workspaceId: wsId, exekverare: r.exekverare, uppdrag, egenCell };
+    const kundkontext: Kundkontext = { workspace: r.workspace, workspaceId: wsId, exekverare: r.exekverare, uppdrag, egenCell,
+                                       cellorderAktiv };
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
     // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
     // Går statusen inte att läsa prövas leverantörerna som förut.
@@ -369,8 +380,11 @@ Deno.serve(async (req: Request) => {
       }
       let key: string;
       try {
+        // 228: för Zeus egen cell ligger DeepSeeks och MiMos nycklar i arbetsytan zeus (de är inte tillåtna i projekt).
+        const nyckelArbetsyta = KUNDDATASPARR.includes(route.provider) && kunddataSkip(route, kundkontext) === null
+          ? KUNDDATA_NYCKEL_ARBETSYTA : r.workspace;
         key = await db("rpc/zeus_edge_read_secret", {
-          method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_kind: route.provider }),
+          method: "POST", body: JSON.stringify({ p_workspace: nyckelArbetsyta, p_kind: route.provider }),
         }) as string;
       } catch {
         await skip(route, steg, `arbetsytan saknar nyckel för ${route.provider}`);

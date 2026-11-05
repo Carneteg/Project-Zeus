@@ -56,5 +56,5 @@ export const OPENAI_FORMAT = ["mistral", "moonshot", "deepseek", "xiaomi_mimo"];
 // Gäller varje steg: förstahand, reserv, toppmodeller och orderlås.
 export const KUNDDATASPARR = ["deepseek", "xiaomi_mimo"];
 export const KUNDDATA_CELLENS_ARBETSYTOR = ["zeus", "projekt"];
-export const EGEN_CELL_REPO = "Carneteg/Project-Zeus";
-export const KUNDDATA_TILLATNA_ANROPARE = ["zeus-cloud", "zeus-worker"];
+export const KUNDDATA_NYCKEL_ARBETSYTA = "zeus";
+export const KUNDDATA_TILLATNA_ANROPARE = ["zeus-cloud"];

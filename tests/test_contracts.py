@@ -84,11 +84,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-<<<<<<< HEAD
-    "installningar.json": "7e3ed9250d078648b9595a853aabf1413ce3b002ef3aaeae202fa917d3cde0aa",
-=======
-    "installningar.json": "c221a37ae202e147593813e565cb8eb3a9aaaf1f485a752a74ca39de4975b2eb",
->>>>>>> origin/main
+    "installningar.json": "71fccdc662e55fe61c414bbc4ccd5a1131ffa11db76944db0f836ae44ee55033",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -785,7 +781,7 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("add column if not exists datakategori text not null default 'kund'", sql)
         self.assertIn("check (slug = 'zeus' or not (tillatna_leverantorer && array['deepseek', 'xiaomi_mimo']))", sql)
         self.assertIn("grant execute on function zeus_uppdrag_intern_kod(uuid) to service_role;", sql)
-        self.assertIn("create trigger zeus_datakategori_markera_cellorder after insert or update of task_id on zeus_byggorder", sql)
+        self.assertIn("create trigger zeus_datakategori_markera_cellorder after insert or update of task_id or delete on zeus_byggorder", sql)
         schema = load("vaxel/request.schema.json")
         self.assertNotIn("utan_personuppgifter", schema["properties"])
 

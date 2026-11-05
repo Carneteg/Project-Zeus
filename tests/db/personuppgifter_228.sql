@@ -1,9 +1,10 @@
--- 228: personuppgiftsspärren är borttagen för alla leverantörer (Tobias 2026-11-05); kunddata är fortfarande spärrat
--- för DeepSeek och MiMo (bara arbetsytan zeus). Självtestet
--- zeus_selftest_personuppgifter_228 ska vara grönt i alla fem delar och lämna routning, nycklar och leverantörer
--- oförändrade, och ingen leverantör får ha kvar personuppgifter_ok = false. Mutationsproven visar att det blir rött
--- när flaggan återställs för någon leverantör, när anteckningsfunktionen ändras, när DeepSeek och MiMo åter tillåts i
--- projekt, när 223:s las-stor-spärr tas bort och när beslutsraden saknas. En ägaredit av anteckningarna ger inte rött.
+-- 228: personuppgiftsspärren är borttagen för alla leverantörer (Tobias 2026-11-05); kunddata är fortfarande spärrat:
+-- DeepSeek och MiMo bara för Zeus egen cell (självbyggets väg, aldrig arbetaren). Självtestet
+-- zeus_selftest_personuppgifter_228 ska vara grönt i alla åtta delar och lämna routning, nycklar och leverantörer
+-- oförändrade. Mutationsproven tar bort varje villkor för intern kod, Zeus egen cell, cellundantaget, arbetarens
+-- hämtning, cellradens lås och anteckningsfunktionen, återställer flaggan och återinför DeepSeek och MiMo i projekt;
+-- varje mutation ska ge rött i rätt prov (selftest.sh skriver ut antalet). En ägaredit av anteckningarna ger inte
+-- rött. Rollprovet (E) prövar datakategorin och växelns uppslag av cellen som de riktiga rollerna.
 -- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh.
 \set ON_ERROR_STOP on
 begin;
@@ -24,7 +25,7 @@ begin
           || coalesce((select string_agg(x.id || x.personuppgifter_ok::text || x.anteckning, '|' order by x.id) from zeus_providers x), ''))
     into efter;
   if fel <> '' then raise exception '228: självtestet är rött: %', fel; end if;
-  if n <> 7 then raise exception '228: självtestet gav % rader, väntade 7', n; end if;
+  if n <> 8 then raise exception '228: självtestet gav % rader, väntade 8', n; end if;
   if fore <> efter then raise exception '228: självtestet lämnade ändrad routning, nyckel eller leverantör efter sig'; end if;
   -- Tobias beslut gäller alla leverantörer: ingen rad utom DeepSeek och MiMo (false för den driftsatta växeln) har false.
   if exists (select 1 from zeus_providers where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo')) then
@@ -170,13 +171,29 @@ begin;
 select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'when t.rad_id is not null then', 'when false then', array[6], 'rad_id');
 rollback;
 begin;
-select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'in (''board'', ''ide_underlag'', ''stripe'')', 'in (''board'', ''ide_underlag'')', array[6], 'källan stripe');
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'when t.source is distinct from ''projekt'' then', 'when false then', array[6], 'källan bara projekt (vitlista)');
 rollback;
 begin;
 select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', '\[(UTSKICK|IDÉBEVAKNING|', '\[(IDÉBEVAKNING|', array[6], 'markören UTSKICK');
 rollback;
 begin;
 select pg_temp.mutera228('zeus_ar_egen_cell(uuid)', 'and i.sjalv and', 'and', array[7], 'cellen kräver sjalv');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_modell_anropbar_cell(uuid,text,text)', 'or (zeus_ar_egen_cell(p_projekt)', 'or (true', array[8], 'cellundantaget gäller alla projekt');
+rollback;
+begin;
+select pg_temp.mutera228('claim_specific_task_ws(uuid,text[],uuid)', 'and t.datakategori <> ''intern_kod''', 'and true', array[8], 'arbetaren hämtar intern kod');
+rollback;
+begin;
+alter table zeus_projekt_infra disable trigger zeus_projekt_infra_sjalv_guard;
+select pg_temp.rott('cellens rad olåst', array[8]);
+rollback;
+begin;
+select pg_temp.mutera228('zeus_datakategori_markera_cellorder()', 'update agent_tasks set datakategori = ''kund''', 'update agent_tasks set datakategori = datakategori', array[8], 'omkopplad order lämnar intern kod');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_byggorder_byggare(uuid)', 'zeus_modell_valbar_cell(o.project_id, v_klass, v_lev, v_mod)', 'zeus_modell_valbar(v_klass, v_lev, v_mod)', array[8], 'ägarvalet utan cellundantag');
 rollback;
 begin;
 alter table zeus_byggorder disable trigger zeus_datakategori_markera_cellorder;
@@ -254,5 +271,21 @@ begin
   execute 'reset role';
   if not nekad then raise exception '228 ACL: service_role märkte ett uppdrag utan självbyggets ursprung'; end if;
   if (select datakategori from agent_tasks where id = x) <> 'kund' then raise exception '228 ACL: uppdraget är inte längre kund'; end if;
+  -- Växelns uppslag av cellen (granskningen P2): service_role läser inte zeus_projekt_infra (139), men får
+  -- anropa zeus_ar_egen_cell, som växeln gör (rpc/zeus_ar_egen_cell).
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  execute 'set local role service_role';
+  nekad := false;
+  begin
+    perform 1 from zeus_projekt_infra limit 1;
+  exception when insufficient_privilege then nekad := true;
+  end;
+  if zeus_ar_egen_cell(gen_random_uuid()) then raise exception '228 ACL: ett okänt projekt var cellen'; end if;
+  execute 'reset role';
+  if not nekad then raise exception '228 ACL: service_role läser zeus_projekt_infra direkt'; end if;
+  x := (select project_id from zeus_projekt_infra where sjalv);
+  execute 'set local role service_role';
+  if not zeus_ar_egen_cell(x) then raise exception '228 ACL: service_role känner inte igen Zeus egen cell'; end if;
+  execute 'reset role';
 end $$;
 rollback;

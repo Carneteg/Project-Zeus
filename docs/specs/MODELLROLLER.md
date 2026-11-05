@@ -18,28 +18,27 @@ numera att köra utanför EU". Qodo: "Pilot först".
    utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). **Kunddata är fortfarande spärrat:**
    kunddata ingår inte i beslutet (Tobias 2026-11-05), så DeepSeek och MiMo får aldrig kunddata eller nycklar
    (anteckningen i `zeus_providers` och `MODELLROLLER` i `_shared/uppdrag.ts`). **DeepSeek och MiMo används bara för
-   Zeus egen cell**: självbygget av Zeus egen kod och granskningen av det. Cellen är projektet vars
-   `zeus_projekt_infra` har `sjalv = true` och exakt repot `Carneteg/Project-Zeus`; den har inga kunddata. Spärren är
-   standardnej och verkställs på fyra ställen:
-   - **Databasen:** varje uppdrag är `kund`. `intern_kod` sätts bara ur uppdragets ursprung, aldrig ur fritext eller
-     ett repo som anroparen anger: uppdraget hör till cellen (`zeus_ar_egen_cell`) och en byggorder i cellen pekar på
-     det (`zeus_byggorder.task_id`, som självbyggets väg `zeus_byggorder_uppdrag` sätter i samma transaktion). En
-     trigger på den kopplingen märker uppdraget; nekas märkningen står uppdraget kvar som `kund`, orsaken loggas och
-     bygget fortsätter. Styrelseprojekt, schema, råd, källorna `board`, `ide_underlag` och `stripe`, en kundmarkör i
-     målet, andra arbetsytor än `zeus` och `projekt` och andra projekt (Polymorphic, Mingle, Aurefold) nekas alltid.
-     En check på `zeus_workspaces` håller de två borta från alla arbetsytors tillåtna leverantörer utom `zeus`.
-   - **Växeln** (`KUNDDATASPARR`, `KUNDDATA_VILLKOR`, `kunddataSkip`): de två får bara ett anrop vars uppdrag växeln
-     själv läser som `intern_kod`, i samma arbetsyta som anropet (`zeus` eller `projekt`), utan `board_project_id`,
-     från `zeus-cloud` eller `zeus-worker`, och vars `projekt_id` växeln själv slår upp som cellen i
-     `zeus_projekt_infra` (aldrig ur anropet). Utan `task_id`, eller vid ett läsfel, nekas de. I arbetsytan `projekt`
-     släpps de igenom arbetsytans leverantörsfilter som ett smalt undantag, bara när spärren redan godtar anropet.
-     Det gäller varje steg: förstahand, reserv, toppmodeller och orderlås.
-   - **Arbetaren:** ett intern-kod-uppdrag får en tillåtelselista (`make_intern_kod_policy`): `read_file` och
-     `write_file` inom byggets tillåtna sökvägar och `run_shell` bara för testerna, utan kedjor eller omdirigeringar.
-     Webbläsaren, `fetch_url`, sökning och alla kund-, styrelse- och projektverktyg nekas innan något hämtas.
-   - **Molnets byggare** (`cloud/projektbygge.py`) har redan bara repoverktyg och kör i en container utan nät.
-   Modellvalet för byggordrar (`zeus_modell_anropbar`) läser arbetsytan `projekt` och väljer därför inte de två; de
-   används i cellen först när ägaren väljer dem för en order.
+   Zeus egen cell**: självbygget av Zeus egen kod och granskningen av det, i `zeus-sjalvbygge.yml`
+   (`cloud/projektbygge.py`, bara repoverktyg, container utan nät). Cellen är projektet `project-zeus` vars
+   `zeus_projekt_infra` har `sjalv = true` och exakt repot `Carneteg/Project-Zeus`; raden kan inte ändras eller tas
+   bort, och cellen har inga kunddata. Spärren är standardnej:
+   - **Databasen:** varje uppdrag är `kund`. `intern_kod` sätts bara ur ursprunget, aldrig ur fritext eller ett repo
+     som anroparen anger: uppdraget hör till cellen (`zeus_ar_egen_cell`), en byggorder i cellen pekar på det
+     (`zeus_byggorder.task_id`, satt av självbyggets väg `zeus_byggorder_uppdrag`), `source = 'projekt'`,
+     `projekt_typ = 'bygg'`, utan styrelseprojekt, schema, råd eller kundmarkör. En trigger på kopplingen märker
+     uppdraget utan att stoppa bygget, och en order som raderas eller pekas om ger uppdraget `kund` igen. En check
+     håller de två borta från alla arbetsytors tillåtna leverantörer utom `zeus`.
+   - **Ägarens val:** för cellens order (och bara den) räknas de två som anropbara och valbara när nyckel, pris och
+     tillåtelse finns i arbetsytan `zeus` (`zeus_modell_anropbar_cell`, `zeus_modell_valbar_cell`), i
+     `zeus_byggorder_valj_modell`, i den effektiva byggaren och därmed i dispatch. Andra projekt påverkas inte.
+   - **Arbetaren kör aldrig intern kod:** `claim_next_task_ws` och `claim_specific_task_ws` lämnar aldrig ut ett
+     intern-kod-uppdrag, och får arbetaren ändå ett misslyckas det utan modellanrop. Lokala arbetare kan alltså inte
+     använda cellens modeller; det är avsiktligt.
+   - **Växeln** (`KUNDDATA_VILLKOR`): de två får bara ett anrop från `zeus-cloud` vars uppdrag växeln själv läser
+     som `intern_kod`, `claimed` eller `running`, i samma arbetsyta som anropet (`zeus` eller `projekt`), utan
+     `board_project_id`, inte en byggplan eller projektanalys, med cellen bekräftad av `rpc/zeus_ar_egen_cell` och en
+     cellorder som bygger eller granskas med uppdraget. Utan `task_id`, eller vid ett läsfel, nekas de. I arbetsytan
+     `projekt` släpps de igenom leverantörsfiltret som ett smalt undantag, och nyckeln läses då i arbetsytan `zeus`.
    `personuppgifter_ok` är `false` för just de två, för att den växel som är i drift i dag fortfarande läser kolumnen.
    Bakgrund: 225 satte `personuppgifter_ok = false` för de två, och växeln hoppade då över dem i varje steg om
    anropet inte satte ett fält som ingen anropare satte. Med en nyckel i `projekt` valde modellvalet MiMo som
