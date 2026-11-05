@@ -476,6 +476,43 @@ export function planEscalation(topRoutes: Route[], classRoutes: Route[], lock: L
   return [...toppar, ...egna];
 }
 
+// ------------------------------------------------------------------ stor kontext (223, lucka 3)
+
+/** Den enda leverantören i klassen las-stor (Tobias 2026-11-05): ingen reserv, källkoden lämnar aldrig EU. */
+export const LAS_STOR_LEVERANTOR = "gemini_vertex_eu";
+/** Kodens standardvärde om vaxel.stor_kontext_tokens saknas i databasen. */
+export const STOR_KONTEXT_STANDARD = 100000;
+
+/** Antal tecken text i ett systemfält eller ett meddelande: strängar, och fälten text och content i block
+ *  (även inuti tool_result). Bilder och andra binära källor räknas inte. */
+function textTecken(v: unknown): number {
+  if (typeof v === "string") return v.length;
+  if (Array.isArray(v)) return v.reduce((s: number, x) => s + textTecken(x), 0);
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return textTecken(o.text) + textTecken(o.content);
+  }
+  return 0;
+}
+
+/** Uppskattad inmatning i tokens: all text i system och messages, fyra tecken per token, avrundat uppåt.
+ *  Samma regel som uppskattaTokens() i _shared/uppdrag.ts. */
+export function estimateInputTokens(request: Record<string, unknown>): number {
+  return Math.ceil((textTecken(request.system) + textTecken(request.messages)) / 4);
+}
+
+/** Klassen anropet körs i. Ett sammanfatta-anrop (läsuppdraget) med minst tröskelns uppskattade tokens går
+ *  till las-stor. Alla andra klasser är oförändrade: ett bygguppdrag byter aldrig klass på grund av storlek,
+ *  och las-stor förblir las-stor. */
+export function stortKontextKlass(klass: string, tokens: number, troskel: number): string {
+  return klass === "sammanfatta" && tokens >= troskel ? "las-stor" : klass;
+}
+
+/** Bara Vertex AI i EU för las-stor, vad routningen eller ett lås än säger. */
+export function lasStorRoutes(routes: Route[]): Route[] {
+  return routes.filter((r) => r.provider === LAS_STOR_LEVERANTOR);
+}
+
 /** 101: en reservation som budgeten stoppar för en toppmodell prövar nästa,
  *  billigare modell; för klassens egna modeller är budgetspärren svaret. */
 export function budgetSkip(fel: Fel, route: Route): string | null {
