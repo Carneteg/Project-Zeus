@@ -36,6 +36,11 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   `apply_migration` med filens exakta text, självtest, lagrad md5 = filens, advisors och kvitto-PR. Passet
   skriver resultatet med `zeus_agarbeslut_verkstall(id, 'verkstalld' | 'misslyckad', text)`. Faller ett steg
   stoppar passet där och skriver `misslyckad` med orsaken; inget körs vidare utan en ny fråga.
+- **modellbudget (201, verkställs från 222):** ett ja på "Budgeten räcker inte för Del N" verkställs med
+  `zeus_byggorder_budget_hoj(order, belopp, beslut)`. Beloppet är det ägaren skriver i kommentaren, annars den
+  billigaste prognosen i frågan avrundad uppåt till hela kronor. Funktionen nekar mer än `bygge.order_max_sek`
+  (100 kr), mer än cellens återstående byggbudget, en order som inte är planerad och ett ja för en annan order,
+  och verkställer ja:et i samma transaktion. Nekas höjningen skriver passet `misslyckad` med spärrens text.
 
 ## Arbetsläget
 
