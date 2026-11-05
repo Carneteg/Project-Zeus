@@ -1,0 +1,556 @@
+"""Prov för Qodo-piloten (cloud/qodo_tester.py). Qodo Command och GitHub är attrapper: inget nätverk."""
+import base64
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cloud import qodo_tester as qt
+
+ROOT = Path(__file__).resolve().parents[1]
+SHA = "a" * 40
+NYCKEL = "qodo-hemlig-0123456789"
+TOKEN = "ghs-hemlig-abcdef"
+# P2 (granskningen av e6cd6a0): sökvägar som inte är i normal form. Varje variant skulle annars gå förbi de förankrade
+# mönstren i NEKADE eller jämförelsen med befintliga filer.
+ONORMALISERADE = (
+    "./tests/db/test_x.py", "tests//db/test_x.py", "tests/./db/test_x.py", "cloud//test_workflow_x.py",
+    "cloud/./test_workflow_x.py", "tests/../tests/db/test_x.py", "tests\\db\\x_test.py", "tests\\test_x.py",
+    "", "/tests/test_x.py", "//tests/test_x.py", "tests/test_x.py/", "./tests/test_a.py", "tests//test_a.py",
+    "tests/cafe\u0301_test.py", "tests/cafe\u0301/test_x.py",
+)
+RUNS = r"/actions/workflows/zeus-qodo-tester\.yml/runs\?status=completed&per_page=100&page=1"
+
+
+def pr(nr=7, ref="zeus/s-1234abcd-99", sha=SHA, state="open", labels=(), repo=qt.REPO, base="main"):
+    return {"number": nr, "state": state, "labels": [{"name": n} for n in labels],
+            "head": {"ref": ref, "sha": sha, "repo": {"full_name": repo}}, "base": {"ref": base}}
+
+
+class FalskGitHub:
+    """Svarar på (metod, väg) och sparar varje anrop."""
+
+    def __init__(self, svar):
+        self.svar, self.anrop = dict(svar), []
+
+    def __call__(self, url, method, headers, body):
+        assert headers["Authorization"] == "Bearer " + TOKEN
+        vag = url.replace("https://api.github.com/repos/" + qt.REPO, "").replace("https://api.github.com/", "")
+        self.anrop.append((method, vag, body))
+        for (m, monster), s in self.svar.items():
+            if m == method and re.fullmatch(monster, vag):
+                return s(body) if callable(s) else s
+        return 404, {"message": "okänd väg " + vag}
+
+
+def github(svar):
+    f = FalskGitHub(svar)
+    return qt.GitHub(TOKEN, request=f), f
+
+
+def korningar(*utfall):
+    """Avslutade körningar: (id, platsjobbets slutsats). Jobben besvaras per körning."""
+    svar = {("GET", RUNS): (200, {"workflow_runs": [{"id": i} for i, _ in utfall]})}
+    for i, slutsats in utfall:
+        jobb = [{"name": "plats", "conclusion": slutsats}, {"name": "testa", "conclusion": "failure"}]
+        svar[("GET", rf"/actions/runs/{i}/jobs\?filter=all&per_page=100")] = (200, {"jobs": jobb})
+    return svar
+
+
+class Plats(unittest.TestCase):
+    def svar(self, *utfall, **kw):
+        s = {("GET", r"/pulls/7"): (200, pr(**kw)),
+             ("GET", r"/pulls/7/files\?per_page=100"): (200, [
+                 {"filename": "cloud/molnbygge.py", "status": "modified"},
+                 {"filename": "cloud/test_molnbygge.py", "status": "modified"},
+                 {"filename": "gammal.py", "status": "removed"}]),
+             ("POST", r"/issues/7/labels"): (200, [{"name": "qodo-pilot"}])}
+        s.update(korningar(*utfall))
+        return s
+
+    def test_platsen_tas_med_etiketten_och_raknas_mot_korhistoriken(self):
+        # Två tagna platser (även en där Qodo sedan misslyckades), en nekad körning och den egna räknas inte.
+        gh, f = github(self.svar((101, "success"), (102, "success"), (103, "failure"), (104, "skipped"), (999, "success")))
+        plan = qt.plats(gh, 7, egen_korning=999)
+        self.assertEqual(plan, {"pr": 7, "ref": "zeus/s-1234abcd-99", "sha": SHA, "andrade": ["cloud/molnbygge.py"], "nummer": 3})
+        skriv = [(m, v) for m, v, _ in f.anrop if m != "GET"]
+        self.assertEqual(skriv, [("POST", "/issues/7/labels")], "platsjobbet skriver bara etiketten")
+        self.assertEqual(f.anrop[-1][:2], ("POST", "/issues/7/labels"), "etiketten sätts sist, efter alla prov")
+        self.assertFalse(any(v.startswith("search/") for _, v, _ in f.anrop), "räkningen går inte via etikettsökningen")
+
+    def test_fem_tagna_platser_stoppar_innan_qodo_och_utan_etikett(self):
+        # Fem körningar där platsen togs, oavsett om resten av körningen misslyckades.
+        gh, f = github(self.svar(*[(100 + i, "success") for i in range(5)]))
+        with self.assertRaisesRegex(qt.Stopp, "5 av 5 platser.*Ägaren beslutar"):
+            qt.plats(gh, 7)
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+
+    def test_en_borttagen_etikett_ger_ingen_ny_plats(self):
+        # Etiketterna är borta från alla PR:er, men körhistoriken har fem tagna platser.
+        s = self.svar(*[(200 + i, "success") for i in range(5)])
+        gh, _ = github(s)
+        with self.assertRaises(qt.Stopp):
+            qt.plats(gh, 7)
+
+    def test_nekar_fel_pr(self):
+        fall = [
+            (dict(state="closed"), "inte öppen"),
+            (dict(base="dev"), "mot main"),
+            (dict(repo="annan/fork"), "annat repo"),
+            (dict(ref="claude/x"), "byggorders gren"),
+            (dict(ref="zeus/../main"), "byggorders gren"),
+            (dict(sha="x"), "oväntad head"),
+            (dict(labels=["qodo-pilot"]), "redan i piloten"),
+        ]
+        for kw, text in fall:
+            gh, f = github(self.svar(**kw))
+            with self.assertRaisesRegex(qt.Stopp, text):
+                qt.plats(gh, 7)
+            self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], text)
+
+    def test_rakningen_laser_nasta_sida_nar_en_sida_ar_full(self):
+        # P3-5: sida 1 har 100 körningar men bara tre tagna platser; sida 2 har två till. Fem tagna: ingen plats.
+        s = self.svar()
+        sida1 = [(300 + i, "success" if i < 3 else "failure") for i in range(100)]
+        s.update(korningar(*sida1))
+        s[("GET", RUNS.replace("&page=1", "&page=2"))] = (200, {"workflow_runs": [{"id": 401}, {"id": 402}]})
+        for i in (401, 402):
+            s[("GET", rf"/actions/runs/{i}/jobs\?filter=all&per_page=100")] = (200, {"jobs": [{"name": "plats", "conclusion": "success"}]})
+        gh, f = github(s)
+        with self.assertRaisesRegex(qt.Stopp, "5 av 5 platser"):
+            qt.plats(gh, 7)
+        self.assertIn(("GET", RUNS.replace("\\", "").replace("&page=1", "&page=2")), [(m, v) for m, v, _ in f.anrop])
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+        # Är alla sidor fulla stannar räkningen hellre än att räkna för lågt.
+        s = self.svar()
+        for sida in range(1, qt.MAX_KORNINGAR_SIDOR + 1):
+            s[("GET", RUNS.replace("&page=1", f"&page={sida}"))] = (200, {"workflow_runs": [{"id": 1} for _ in range(100)]})
+        s[("GET", r"/actions/runs/1/jobs\?filter=all&per_page=100")] = (200, {"jobs": []})
+        gh, f = github(s)
+        with self.assertRaisesRegex(qt.Stopp, "för många körningar"):
+            qt.plats(gh, 7)
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+
+    def test_bara_tester_i_pr_ger_inget_uppdrag_och_ingen_plats(self):
+        s = self.svar()
+        s[("GET", r"/pulls/7/files\?per_page=100")] = (200, [{"filename": "tests/test_x.py", "status": "added"}])
+        gh, f = github(s)
+        with self.assertRaisesRegex(qt.Stopp, "inga filer utom tester"):
+            qt.plats(gh, 7)
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+
+
+class FalskProcess:
+    def __init__(self, gora=None, kod=0, ut=b"klart", timeout=False):
+        self.gora, self.returncode, self.ut, self.timeout, self.pid = gora, kod, ut, timeout, 999999
+
+    def communicate(self, timeout=None):
+        if self.timeout:
+            raise subprocess.TimeoutExpired("node", timeout)
+        if self.gora:
+            self.gora()
+        return self.ut, None
+
+
+class KorQodo(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.rot = Path(self.tmp.name) / "pr"
+        (self.rot / "cloud").mkdir(parents=True)
+        (self.rot / "cloud" / "molnbygge.py").write_text("x = 1\n")
+        (self.rot / "cloud" / "test_molnbygge.py").write_text("def test_gammal(): pass\n")
+        (self.rot / "tests" / "db").mkdir(parents=True)
+        (self.rot / ".git").mkdir()
+        (self.rot / ".git" / "HEAD").write_text("ref")
+        self.bin = Path(self.tmp.name) / "qodo.js"
+        self.bin.write_text("// attrapp")
+
+    def kor(self, gora=None, **kw):
+        anrop = {}
+
+        def popen(cmd, **k):
+            anrop.update(cmd=cmd, **k)
+            return FalskProcess(gora, **kw)
+        with patch("cloud.qodo_tester.os.killpg"):
+            ut = qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin)
+        return ut, anrop
+
+    def skriv(self, namn, text="x"):
+        p = self.rot / namn
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+
+    def test_bara_qodo_nyckeln_i_miljon_och_lasta_cli(self):
+        with patch.dict("os.environ", {"GITHUB_TOKEN": TOKEN, "SUPABASE_SERVICE_ROLE_KEY": "srk"}):
+            ut, anrop = self.kor(lambda: self.skriv("cloud/test_molnbygge_qodo.py", "def test_x(): pass\n"))
+        self.assertEqual(ut, ["cloud/test_molnbygge_qodo.py"])
+        self.assertEqual(anrop["cmd"][:4], ["node", str(self.bin), "--ci", "--yes"])
+        self.assertIn("cloud/molnbygge.py", anrop["cmd"][4])
+        self.assertIn("BARA NYA testfiler", anrop["cmd"][4])
+        self.assertEqual(anrop["env"]["QODO_API_KEY"], NYCKEL)
+        self.assertNotIn("GITHUB_TOKEN", anrop["env"])
+        self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", anrop["env"])
+        self.assertTrue(anrop["start_new_session"], "Qodo körs i en egen processgrupp som dödas efteråt")
+        self.assertEqual(anrop["cwd"], str(self.rot))
+
+    def test_lasta_paketet_ar_installerat_med_lockfil(self):
+        self.assertEqual(qt.QODO_BIN, ROOT / "cloud" / "qodo" / "node_modules" / "@qodo" / "command" / "bin" / "qodo.js")
+        pkg = json.loads((ROOT / "cloud" / "qodo" / "package.json").read_text())
+        lock = json.loads((ROOT / "cloud" / "qodo" / "package-lock.json").read_text())
+        self.assertEqual(pkg["dependencies"], {"@qodo/command": qt.QODO_VERSION})
+        self.assertEqual(lock["packages"]["node_modules/@qodo/command"]["version"], qt.QODO_VERSION)
+        for namn, p in lock["packages"].items():
+            if namn:
+                self.assertTrue(p.get("integrity", "").startswith("sha512-"), namn + " saknar låst kontrollsumma")
+        with self.assertRaisesRegex(qt.Stopp, "npm ci"):
+            qt.kor_qodo(self.rot, ["a"], NYCKEL, run=lambda *a, **k: self.fail("startad utan paket"), qodo_bin=self.rot / "saknas.js")
+
+    def test_befintliga_filer_far_aldrig_andras_eller_tas_bort(self):
+        for gora in (lambda: self.skriv("cloud/molnbygge.py", "x = 2\n"),
+                     lambda: self.skriv("cloud/test_molnbygge.py", "def test_omskriven(): pass\n"),
+                     lambda: (self.rot / "cloud" / "test_molnbygge.py").unlink()):
+            with self.assertRaisesRegex(qt.Stopp, "ändrade eller tog bort befintliga filer"):
+                self.kor(gora)
+            self.skriv("cloud/molnbygge.py", "x = 1\n")
+            self.skriv("cloud/test_molnbygge.py", "def test_gammal(): pass\n")
+
+    def test_nya_filer_utanfor_tillatna_tester_nekas(self):
+        for namn in (".github/workflows/x.yml", "supabase/migrations/999_x.sql", "cloud/ny.py",
+                     "tests/db/ny_225.sql", "cloud/test_workflow_ny.py", "tests/selftest.sh", "tests/db/selftest.sh"):
+            with self.assertRaisesRegex(qt.Stopp, "annat än tillåtna testfiler", msg=namn):
+                self.kor(lambda n=namn: self.skriv(n))
+            (self.rot / namn).unlink()
+
+    def test_en_ny_symlink_nekas_aven_med_testfilnamn(self):
+        # P3-5: namnet är en tillåten testfil, men det är en länk.
+        with self.assertRaisesRegex(qt.Stopp, "annat än tillåtna testfiler"):
+            self.kor(lambda: (self.rot / "tests" / "test_lank.py").symlink_to("/etc/passwd"))
+
+    def test_nya_filer_som_krockar_i_skiftlage_nekas(self):
+        # P2-1: en ny sökväg vars mapp finns med annat skiftläge, eller som bara skiljer i skiftläge från en fil.
+        for namn in ("Cloud/test_molnbygge_q.py", "cloud/test_Molnbygge.py", "Tests/test_ny.py"):
+            if namn.startswith("Tests/"):
+                self.skriv("tests/test_finns.py")
+            with self.assertRaisesRegex(qt.Stopp, "krockar", msg=namn):
+                self.kor(lambda n=namn: self.skriv(n))
+            (self.rot / namn).unlink()
+
+    def test_bakstreck_och_namn_utanfor_nfc_nekas(self):
+        # P2/P3: på Linux är \\ ett vanligt tecken i ett filnamn, och ett NFD-namn ser ut som ett NFC-namn.
+        for namn in ("tests\\db\\x_test.py", "tests\\test_x.py", "tests/cafe\u0301_test.py"):
+            with self.assertRaisesRegex(qt.Stopp, "annat än tillåtna testfiler", msg=repr(namn)):
+                self.kor(lambda n=namn: self.skriv(n))
+            (self.rot / namn).unlink()
+
+    def test_nfc_krock_med_befintlig_fil_nekas(self):
+        # Ett befintligt NFD-namn och en ny fil med samma namn i NFC.
+        self.skriv("cloud/test_cafe\u0301.py")
+        with self.assertRaisesRegex(qt.Stopp, "krockar"):
+            self.kor(lambda: self.skriv("cloud/test_caf\u00e9.py"))
+
+    def test_git_mappen_raknas_inte_och_inga_tester_ar_ett_utfall(self):
+        ut, _ = self.kor(lambda: (self.rot / ".git" / "HEAD").write_text("annan"))
+        self.assertEqual(ut, [])
+
+    def test_fel_och_tidsgrans_stoppar_och_nyckeln_maskas(self):
+        with self.assertRaisesRegex(qt.Stopp, "kod 2"):
+            self.kor(kod=2)
+        with self.assertRaisesRegex(qt.Stopp, "inom 20 minuter"):
+            self.kor(timeout=True)
+        with patch("builtins.print") as p:
+            self.kor(ut=("läckte " + NYCKEL).encode())
+        self.assertNotIn(NYCKEL, " ".join(str(c) for c in p.call_args_list))
+        with self.assertRaisesRegex(qt.Stopp, "QODO_API_KEY saknas"):
+            qt.kor_qodo(self.rot, ["a"], "", run=lambda *a, **k: self.fail("Qodo startades utan nyckel"), qodo_bin=self.bin)
+
+
+class LasTestfiler(unittest.TestCase):
+    def test_bara_vanliga_tillatna_testfiler_inom_mappen(self):
+        with tempfile.TemporaryDirectory() as d:
+            rot = Path(d)
+            (rot / "tests" / "db").mkdir(parents=True)
+            (rot / "tests" / "test_a.py").write_text("a")
+            (rot / "tests" / "db" / "test_b.py").write_text("b")
+            (rot / "tests" / "lank_test.py").symlink_to("/etc/passwd")
+            (rot / "tests" / "test_stor.py").write_bytes(b"x" * (qt.MAX_BYTE_PER_FIL + 1))
+            self.assertEqual(qt.las_testfiler(rot, ["tests/test_a.py"]), [("tests/test_a.py", b"a")])
+            for fel in (["tests/lank_test.py"], ["tests/test_stor.py"], ["../tests/test_a.py"], ["/etc/test_x.py"],
+                        ["cloud/molnbygge.py"], ["tests/db/test_b.py"], ["cloud/test_workflow_secret_discovery.py"],
+                        [f"tests/test_{i}.py" for i in range(qt.MAX_FILER + 1)]):
+                with self.assertRaises(qt.Stopp, msg=str(fel)):
+                    qt.las_testfiler(rot, fel)
+
+    def test_nekade_monster(self):
+        for ok in ("tests/test_ny.py", "cloud/test_ny.py", "sites-admin/test-ny.cjs", "supabase/functions/vaxel/ny_test.ts"):
+            self.assertTrue(qt.tillaten_testfil(ok), ok)
+        for nej in ("tests/db/x.sql", "tests/db/test_x.py", "cloud/test_workflow_x.py", "tests/selftest.sh",
+                    "tests/db/selftest.sh", "cloud/ny.py",
+                    # P2-1: skiftläget kringgår inte NEKADE.
+                    "tests/DB/x.sql", "tests/DB/Selftest.sh", "Cloud/test_workflow_x.py", "cloud/test_Workflow_x.py",
+                    "TESTS/db/test_x.py", "tests/SELFTEST.SH"):
+            self.assertFalse(qt.tillaten_testfil(nej), nej)
+
+    def test_bara_normaliserade_sokvagar(self):
+        for nej in ONORMALISERADE:
+            self.assertFalse(qt.normaliserad(nej), repr(nej))
+            self.assertFalse(qt.tillaten_testfil(nej), repr(nej))
+        for ok in ("tests/test_x.py", "tests/a/test_x.py", "tests/caf\u00e9_test.py", "cloud/test_ny.py"):
+            self.assertTrue(qt.normaliserad(ok), ok)
+        with tempfile.TemporaryDirectory() as d:
+            rot = Path(d)
+            (rot / "tests" / "db").mkdir(parents=True)
+            (rot / "tests" / "test_a.py").write_text("a")
+            (rot / "tests" / "db" / "test_x.py").write_text("x")
+            for nej in ONORMALISERADE:
+                with self.assertRaises(qt.Stopp, msg=repr(nej)):
+                    qt.las_testfiler(rot, [nej])
+
+    def test_krock_jamfor_normaliserat_och_i_nfc(self):
+        self.assertEqual(qt.krockar(["./tests/test_a.py", "tests//test_a.py"], ["tests/test_a.py"]),
+                         ["./tests/test_a.py", "tests//test_a.py"])
+        # Samma namn i NFC och NFD krockar, åt båda hållen.
+        self.assertEqual(qt.krockar(["tests/caf\u00e9/test_a.py"], ["tests/cafe\u0301/test_b.py"]), ["tests/caf\u00e9/test_a.py"])
+        self.assertEqual(qt.krockar(["tests/caf\u00e9_test.py"], ["tests/cafe\u0301_test.py"]), ["tests/caf\u00e9_test.py"])
+        self.assertEqual(qt.krockar(["tests/Caf\u00e9_test.py"], ["tests/cafe\u0301_test.py"]), ["tests/Caf\u00e9_test.py"])
+
+    def test_under_tests_kravs_ett_testfilnamn(self):
+        # P3-2: tests/ tar inte emot vad som helst.
+        for ok in ("tests/test_x.py", "tests/a/b/test_x.py", "tests/x.test.mjs", "tests/a/x.test.js", "tests/test_x.mjs"):
+            self.assertTrue(qt.tillaten_testfil(ok), ok)
+        for nej in ("tests/x.py", "tests/hjalp.py", "tests/a/data.json", "tests/x.sh", "tests/x.txt", "tests/a/x.cjs",
+                    "tests/kontrakt.mjs", "tests/.env"):
+            self.assertFalse(qt.tillaten_testfil(nej), nej)
+
+    def test_python_laddar_aldrig_en_ny_fil_av_sig_sjalv(self):
+        # P3-2: __init__, conftest, sitecustomize och usercustomize nekas på alla nivåer, som fil eller mapp.
+        for namn in ("__init__", "conftest", "sitecustomize", "usercustomize", "Conftest", "SITECUSTOMIZE"):
+            for vag in (f"tests/{namn}.py", f"{namn}.py", f"cloud/{namn}.py", f"tests/a/{namn}.py",
+                        f"tests/{namn}/test_x.py", f"{namn}/test_x.py", f"a/{namn}/b_test.py"):
+                self.assertFalse(qt.tillaten_testfil(vag), vag)
+
+    def test_krock_i_skiftlage_och_fil_som_mapp(self):
+        filer = ["cloud/molnbygge.py", "tests/test_a.py", "sites-admin/test-x.cjs"]
+        nya = ["Cloud/test_n.py", "tests/TEST_A.py", "cloud/molnbygge.py/test_x.py", "Sites-Admin/test-y.cjs",
+               "tests/test_b.py", "tests/Test_B.py", "cloud/test_ny.py", "nytt/test_n.py"]
+        self.assertEqual(qt.krockar(nya, filer), nya[:4] + ["tests/Test_B.py"])
+        self.assertEqual(qt.krockar(["tests/sub/test_x.py"], [], ["tests/Sub"]), ["tests/sub/test_x.py"])
+        self.assertEqual(qt.krockar(["tests/sub/test_x.py"], [], ["tests/sub"]), [])
+
+
+class Publicera(unittest.TestCase):
+    def svar(self, finns=(), **kw):
+        kw.setdefault("labels", ["qodo-pilot"])
+        return {
+            ("GET", r"/pulls/7"): (200, pr(**kw)),
+            ("GET", rf"/git/commits/{SHA}"): (200, {"tree": {"sha": "t" * 40}}),
+            ("GET", r"/git/trees/t{40}\?recursive=1"): (200, {"truncated": False, "tree": [{"path": p} for p in ("cloud/molnbygge.py", *finns)]}),
+            ("POST", r"/git/blobs"): (201, {"sha": "b" * 40}),
+            ("POST", r"/git/trees"): (201, {"sha": "c" * 40}),
+            ("POST", r"/git/commits"): (201, {"sha": "d" * 40}),
+            ("PATCH", r"/git/refs/heads/zeus/s-1234abcd-99"): (200, {}),
+            ("POST", r"/issues/7/comments"): (201, {}),
+        }
+
+    def test_en_egen_commit_med_nya_tester_ovanpa_exakt_head(self):
+        gh, f = github(self.svar())
+        ut = qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 4, [("tests/test_a.py", b"def test(): pass\n")], "https://x/run")
+        self.assertEqual(ut, {"commit": "d" * 40, "filer": ["tests/test_a.py"], "nummer": 4})
+        commit = next(b for m, v, b in f.anrop if (m, v) == ("POST", "/git/commits"))
+        self.assertEqual(commit["parents"], [SHA])
+        self.assertTrue(commit["message"].startswith("tester (Qodo-pilot)\n"))
+        self.assertEqual(next(b for m, v, b in f.anrop if m == "PATCH"), {"sha": "d" * 40, "force": False})
+        blob = next(b for m, v, b in f.anrop if v == "/git/blobs")
+        self.assertEqual(base64.b64decode(blob["content"]), b"def test(): pass\n")
+        self.assertFalse(any("merge" in v for _, v, _ in f.anrop), "piloten mergar aldrig")
+        self.assertFalse(any(v.endswith("/reviews") for _, v, _ in f.anrop), "piloten godkänner aldrig")
+        self.assertFalse(any("heads/main" in v for _, v, _ in f.anrop))
+        self.assertFalse(any(v.endswith("/labels") for _, v, _ in f.anrop), "platsen togs redan i platsjobbet")
+        self.assertIn("4/5", next(b for m, v, b in f.anrop if v == "/issues/7/comments")["body"])
+
+    def test_en_befintlig_sokvag_i_head_skrivs_aldrig_over(self):
+        gh, f = github(self.svar(finns=("tests/test_a.py",)))
+        with self.assertRaisesRegex(qt.Stopp, "redan finns i head"):
+            qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"ny")])
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+
+    def test_skiftlage_och_fil_som_mapp_skrivs_aldrig_over(self):
+        # P2-1: samma regel i publicera, mot trädet i head (blobbar och mappar).
+        for ny in ("tests/test_A.py", "Cloud/test_q.py", "cloud/molnbygge.py/test_q.py", "TESTS/test_q.py"):
+            s = self.svar(finns=("tests/test_a.py",))
+            s[("GET", r"/git/trees/t{40}\?recursive=1")] = (200, {"truncated": False, "tree": [
+                {"path": "cloud", "type": "tree"}, {"path": "cloud/molnbygge.py", "type": "blob"},
+                {"path": "tests", "type": "tree"}, {"path": "tests/test_a.py", "type": "blob"}]})
+            gh, f = github(s)
+            with self.assertRaisesRegex(qt.Stopp, "redan finns i head", msg=ny):
+                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
+            self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], ny)
+
+    def test_onormaliserade_sokvagar_skriver_ingenting(self):
+        # P2: paketet från testa-jobbet kan vara omskrivet; publicera prövar varje sökväg igen.
+        for ny in ONORMALISERADE:
+            gh, f = github(self.svar(finns=("tests/test_a.py",)))
+            with self.assertRaisesRegex(qt.Stopp, "otillåtna sökvägar", msg=repr(ny)):
+                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
+            self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], repr(ny))
+        # Även en normaliserad sökväg prövas mot mönstren igen i publicera.
+        for ny in ("tests/db/test_x.py", "Cloud/test_workflow_x.py", ".github/workflows/x.yml", "tests/conftest.py"):
+            gh, f = github(self.svar())
+            with self.assertRaisesRegex(qt.Stopp, "otillåtna sökvägar", msg=ny):
+                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
+            self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], ny)
+
+    def test_nfc_krock_mot_head_skrivs_aldrig_over(self):
+        s = self.svar()
+        s[("GET", r"/git/trees/t{40}\?recursive=1")] = (200, {"truncated": False, "tree": [
+            {"path": "tests", "type": "tree"}, {"path": "tests/cafe\u0301_test.py", "type": "blob"}]})
+        gh, f = github(s)
+        with self.assertRaisesRegex(qt.Stopp, "redan finns i head"):
+            qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/caf\u00e9_test.py", b"ny")])
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+
+    def test_ett_avkortat_trad_skriver_ingenting(self):
+        # P3-5: kan trädet inte läsas helt går det inte att pröva att testerna är nya.
+        s = self.svar()
+        s[("GET", r"/git/trees/t{40}\?recursive=1")] = (200, {"truncated": True, "tree": [{"path": "cloud/molnbygge.py"}]})
+        gh, f = github(s)
+        with self.assertRaisesRegex(qt.Stopp, "för stort"):
+            qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"a")])
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
+
+    def test_utan_tester_redovisas_ordern_men_inget_skrivs_i_grenen(self):
+        gh, f = github(self.svar())
+        ut = qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 1, [])
+        self.assertIsNone(ut["commit"])
+        self.assertFalse(any(v.startswith("/git/") for _, v, _ in f.anrop))
+
+    def test_femte_platsen_lamnar_beslutet_till_agaren(self):
+        gh, f = github(self.svar())
+        qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 5, [])
+        kommentar = next(b for m, v, b in f.anrop if v == "/issues/7/comments")["body"]
+        self.assertIn("5/5", kommentar)
+        self.assertIn("ägaren beslutar", kommentar)
+
+    def test_andrad_pr_eller_saknad_plats_skriver_ingenting(self):
+        for kw in (dict(sha="e" * 40), dict(ref="zeus/annan"), dict(state="closed"), dict(labels=[])):
+            gh, f = github(self.svar(**kw))
+            with self.assertRaises(qt.Stopp, msg=str(kw)):
+                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 1, [("tests/test_a.py", b"a")])
+            self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], str(kw))
+        for ref, sha, nr in (("main", SHA, 1), ("zeus/s-1", "x", 1), ("zeus/../main", SHA, 1), ("zeus/s-1", SHA, 6), ("zeus/s-1", SHA, 0)):
+            gh, f = github(self.svar())
+            with self.assertRaises(qt.Stopp):
+                qt.publicera(gh, 7, ref, sha, nr, [])
+            self.assertEqual(f.anrop, [])
+
+
+class Huvudprogram(unittest.TestCase):
+    def test_stopp_ger_kod_1_utan_nycklar_i_loggen(self):
+        with patch("cloud.qodo_tester.plats", side_effect=qt.Stopp("nej " + TOKEN)), patch("sys.stderr") as err:
+            kod = qt.main(["plats", "--pr", "7"], env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ID": "55"})
+        self.assertEqual(kod, 1)
+        self.assertNotIn(TOKEN, "".join(str(c) for c in err.write.call_args_list))
+
+    def test_en_omkorning_tar_ingen_plats_och_kor_inte_qodo(self):
+        # P3-4: GITHUB_RUN_ATTEMPT > 1 nekas i plats och i testa.
+        for forsok in ("2", "3", "x"):
+            with patch("cloud.qodo_tester.plats") as p, patch("cloud.qodo_tester.kor_qodo") as k, patch("sys.stderr"):
+                self.assertEqual(qt.main(["plats", "--pr", "7"],
+                                         env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ID": "55", "GITHUB_RUN_ATTEMPT": forsok}), 1)
+                self.assertEqual(qt.main(["kor", "--andrade", '["a.py"]', "--dir", "pr", "--ut", "ut"],
+                                         env={"QODO_API_KEY": NYCKEL, "GITHUB_RUN_ATTEMPT": forsok}), 1)
+            p.assert_not_called()
+            k.assert_not_called()
+        with patch("cloud.qodo_tester.plats", return_value={"pr": 7, "ref": "zeus/s-1", "sha": SHA, "andrade": [], "nummer": 1}) as p:
+            self.assertEqual(qt.main(["plats", "--pr", "7"], env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ATTEMPT": "1"}), 0)
+        p.assert_called_once()
+
+    def test_plats_far_sin_egen_korning_och_skriver_utdata(self):
+        with tempfile.TemporaryDirectory() as d:
+            ut = Path(d) / "out"
+            plan = {"pr": 7, "ref": "zeus/s-1", "sha": SHA, "andrade": ["a.py"], "nummer": 2}
+            with patch("cloud.qodo_tester.plats", return_value=plan) as p, patch.dict("os.environ", {"GITHUB_OUTPUT": str(ut)}):
+                self.assertEqual(qt.main(["plats", "--pr", "7"], env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ID": "55"}), 0)
+            self.assertEqual(p.call_args.args[1:], (7, 55))
+            rader = ut.read_text().splitlines()
+            self.assertIn('andrade=["a.py"]', rader)
+            self.assertIn("nummer=2", rader)
+
+    def test_kor_paketerar_nya_testfiler_for_publiceringsjobbet(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "pr" / "tests").mkdir(parents=True)
+            (d / "pr" / "tests" / "test_q.py").write_text("q")
+            with patch("cloud.qodo_tester.kor_qodo", return_value=["tests/test_q.py"]):
+                kod = qt.main(["kor", "--andrade", '["a.py"]', "--dir", str(d / "pr"), "--ut", str(d / "ut")],
+                              env={"QODO_API_KEY": NYCKEL})
+            self.assertEqual(kod, 0)
+            self.assertEqual(json.loads((d / "ut" / "resultat.json").read_text()), ["tests/test_q.py"])
+            self.assertEqual((d / "ut" / "filer" / "tests" / "test_q.py").read_text(), "q")
+
+
+class Arbetsflodet(unittest.TestCase):
+    text = (ROOT / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
+
+    def jobb(self):
+        delar = re.split(r"\n  (plats|testa|publicera):\n", self.text)
+        return dict(zip(delar[1::2], delar[2::2]))
+
+    def test_bara_manuell_start_fran_main(self):
+        kod = "\n".join(r for r in self.text.splitlines() if not r.lstrip().startswith("#"))
+        self.assertNotRegex(kod, r"pull_request(_target)?\s*:|schedule\s*:|push\s*:")
+        self.assertIn("workflow_dispatch:", kod)
+        self.assertEqual(kod.count("if: github.ref == 'refs/heads/main'"), 3)
+        self.assertEqual(kod.count("ref: main"), 3)
+        self.assertEqual(kod.count("persist-credentials: false"), 4)
+
+    def test_platsen_tas_i_ett_eget_forsta_jobb_fore_qodo(self):
+        j = self.jobb()
+        self.assertEqual(list(j), ["plats", "testa", "publicera"])
+        self.assertIn("name: plats\n", j["plats"])
+        self.assertIn("issues: write", j["plats"])
+        self.assertIn("actions: read", j["plats"])
+        self.assertIn("qodo_tester.py plats", j["plats"])
+        self.assertIn("needs: plats", j["testa"])
+        self.assertIn("needs: [plats, testa]", j["publicera"])
+
+    def test_nycklarna_ar_atskilda_per_jobb(self):
+        j = self.jobb()
+        self.assertNotIn("github.token", j["testa"], "Qodo-jobbet har ingen GitHub-token")
+        self.assertIn("permissions:\n      contents: read\n    steps:", j["testa"])
+        self.assertIn("QODO_API_KEY: ${{ secrets.QODO_API_KEY }}", j["testa"])
+        self.assertIn("npm ci --ignore-scripts", j["testa"])
+        self.assertNotIn("npx", self.text)
+        for namn in ("plats", "publicera"):
+            self.assertNotIn("QODO_API_KEY", j[namn])
+            self.assertNotIn("environment:", j[namn])
+        self.assertIn("contents: write", j["publicera"])
+        self.assertNotIn("SUPABASE", self.text)
+        self.assertEqual(self.text.count("secrets."), 1)
+
+    def test_installationsskripten_kors_aldrig(self):
+        # P3-3: två paket i lockfilen har installationsskript; workflowet kör npm ci med --ignore-scripts.
+        lock = json.loads((ROOT / "cloud" / "qodo" / "package-lock.json").read_text())
+        med_skript = sorted(n for n, p in lock["packages"].items() if p.get("hasInstallScript"))
+        self.assertEqual(med_skript, ["node_modules/@qodo/command", "node_modules/@scarf/scarf"])
+        kod = [r for r in self.text.splitlines() if not r.lstrip().startswith("#")]
+        npm = [r for r in kod if re.search(r"\bnpm\b", r) and "run:" in r]
+        self.assertEqual(len(npm), 1, npm)
+        self.assertRegex(npm[0], r"npm ci --ignore-scripts\b")
+        self.assertIn("@qodo/command och @scarf/scarf", self.text)
+        self.assertNotIn("inga installationsskript", self.text)
+
+    def test_actions_ar_lasta(self):
+        for u in re.findall(r"uses: (\S+)", self.text):
+            self.assertRegex(u, r"@[0-9a-f]{40}$")
+
+    def test_inte_obligatorisk_kontroll(self):
+        kontrakt = (ROOT / ".github" / "workflows" / "kontrakt.yml").read_text(encoding="utf-8")
+        self.assertNotIn("qodo", kontrakt.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()
