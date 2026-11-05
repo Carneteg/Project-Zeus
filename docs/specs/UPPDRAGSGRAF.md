@@ -1,6 +1,6 @@
 # Uppdragsgrafen: planerare, uppdragsformat och stor kontext
 
-**Status:** förslag. Inget är i drift: ingen migration, ingen ändring i växeln eller exekveraren.
+**Status:** förslag med Tobias beslut (2026-11-05, avsnitt 5). Inget är i drift: ingen migration, ingen ändring i växeln eller exekveraren.
 **Beställt:** Tobias i chatten 2026-11-05, "Skriv dokumentet utifrån det befintliga systemet … Fokusera blueprinten exakt på de tre identifierade luckorna."
 **Med i samma PR:** kontraktet `contracts/uppdrag/uppdrag.v1.schema.json` med exempel, typerna och prompt-mallarna i `supabase/functions/_shared/uppdrag.ts`, och proven i `tests/uppdrag.test.mjs`.
 
@@ -104,19 +104,21 @@ Lager 1 och 2 är identiska för alla uppdrag i samma plan och roll, så prompt-
 Det finns ingen routningsregel för storlek. Lång kontext påverkar bara priset (`lang_kontext_troskel` och `lang_kontext_faktor`, 038:132; `core.ts:313–323`). `zeus_byggorder_bedom_klass` (199:82–120) väljer `koda-stor` utifrån målets längd i tecken, inte tokens. Gemini ligger i dag i `klassa`, `sammanfatta`, `research` och `bild/media`, och Vertex EU med `gemini-3.8-flash` och `gemini-3.8-flash-lite` (072).
 
 ### Regeln
-> Ett **läsuppdrag** (`roll: las`) går alltid till klassen `las-stor` om det ska läsa ett helt repo (`kontext.kalla = repo`), eller om `kontext.uppskattade_tokens` är minst `vaxel.stor_kontext_tokens` (förslag: 100 000). `las-stor` börjar med `gemini_vertex_eu`. AI Studio används aldrig för `las-stor`, eftersom källkoden ska stanna i EU.
+> Ett **läsuppdrag** (`roll: las`) går alltid till klassen `las-stor` om det ska läsa ett helt repo (`kontext.kalla = repo`), eller om `kontext.uppskattade_tokens` är minst `vaxel.stor_kontext_tokens` (100 000, Tobias beslut). `las-stor` har bara `gemini_vertex_eu`. Det finns ingen reserv, och AI Studio används aldrig: källkoden får under inga omständigheter lämna EU. Är Vertex EU nere väntar uppdraget (hårt stopp) och felet loggas.
 >
 > Ett **bygguppdrag** byter aldrig klass på grund av storlek. Det delas i stället: planeraren lägger först ett `las`-uppdrag som sammanfattar kontexten, och bygget beror på det. Sammanfattningen kommer till byggaren via `beroenden`.
 
 Regeln finns som en ren funktion, `valjKlass()` i `uppdrag.ts`, och tröskeln, repo-fallet och regeln för andra roller provas. Uppskattningen är fyra tecken per token (`uppskattaTokens()`). Den räknas av Zeus när uppdraget byggs, aldrig av arbetaren.
 
 ### Förslag (migration C plus växeln)
-1. **Klassen:** `las-stor` läggs till i `zeus_klasser` med ett tak för utdata, och i kontrollen av `zeus_routing.klass`. Routningsrader: 1 `gemini_vertex_eu`, 2 reserv (se öppet beslut 2). Modellnamn och priser väljs i migrationen ur `zeus_providers` och prislistan, och ska ha ett kontextfönster över tröskeln.
+1. **Klassen:** `las-stor` läggs till i `zeus_klasser` med ett tak för utdata, och i kontrollen av `zeus_routing.klass`. En enda routningsrad, `gemini_vertex_eu`, och ingen reserv. Kontrollen i migrationen nekar varje annan leverantör i klassen. Modellnamn och priser väljs i migrationen ur `zeus_providers` och prislistan, och ska ha ett kontextfönster över tröskeln.
 2. **Inställningen:** `vaxel.stor_kontext_tokens` i `zeus_installningar`.
 3. **Växeln:** `vaxel/core.ts` får samma regel före `planRoutes`. Ett anrop med en annan klass men en uppskattad inmatning över tröskeln flyttas till `las-stor` och loggas, så att regeln gäller även om exekveraren har fel. Klassen läggs till i `contracts/vaxel/request.schema.json` och i kopian under `supabase/functions/vaxel/schemas/`. Det bryter inget för befintliga anropare, så `VERSION` ändras inte.
 
+4. **Hårt stopp:** när Vertex EU inte kan anropas returnerar växeln ett fel med orsaken `las_stor_eu_nere` utan att prova någon annan leverantör. Uppdraget går tillbaka till kön med `nasta_forsok_at` (omförsöken från 042), och efter sista försöket till felkön med samma orsak. Inget skickas utanför EU.
+
 **Prov:**
-- Växelns Deno-prov: anrop under och över tröskeln, repo-fallet, och att AI Studio aldrig väljs för `las-stor`.
+- Växelns Deno-prov: anrop under och över tröskeln, repo-fallet, att AI Studio och alla andra leverantörer aldrig väljs för `las-stor`, och att Vertex EU nere ger `las_stor_eu_nere` utan något annat anrop.
 - Självtest i SQL för klassen och inställningen.
 
 ## 5. Ordning, uppskattning och öppna beslut
@@ -133,10 +135,9 @@ Regeln finns som en ren funktion, `valjKlass()` i `uppdrag.ts`, och tröskeln, r
 - B är störst och har mest nytta när A redan ger planer med flera grenar.
 - Modellkostnaden för proven är 0 kr. De betalda proven efter varje steg kräver ett eget ja.
 
-**Öppna beslut för Tobias:**
-1. **Tröskeln för stor kontext:** 100 000 tokens (rekommenderas), eller annan nivå.
-2. **Reserven för `las-stor`:**
-   - Rekommendation: anthropic, eftersom det fungerar i dag.
-   - Alternativ: ingen reserv, så att uppdraget väntar om Vertex EU är nere och ingen källkod lämnar EU.
-3. **Lagringen av uppdraget:** `agent_tasks.uppdrag` (rekommenderas, generiskt) eller `zeus_byggorder.uppdrag` (bara byggvägen).
-4. **Jev:** utanför det här arbetet (rekommenderas). Kan prövas senare som pilot för klassningsbeslut.
+**Tobias beslut 2026-11-05:**
+1. **Tröskeln för stor kontext:** 100 000 tokens.
+2. **Reserv för `las-stor`:** ingen. Hårt stopp: uppdraget väntar och felet loggas om Vertex EU är nere. Källkoden lämnar aldrig EU.
+3. **Lagringen av uppdraget:** `agent_tasks.uppdrag`, där exekveringen och låsen finns.
+4. **Jev:** helt utanför arbetet. Valideringen sker med schemat och kod.
+5. **Ordningen C, A, B är godkänd.** Varje migration går genom driftflödet med eget ja.

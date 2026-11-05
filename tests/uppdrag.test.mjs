@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
-  kontrollera, startbara, kritiskKedja, valjKlass, uppskattaTokens, systemprompt, ROLLREGLER,
+  kontrollera, startbara, kritiskKedja, valjKlass, uppskattaTokens, systemprompt, ROLLREGLER, LAS_STOR_LEVERANTORER,
 } from "../supabase/functions/_shared/uppdrag.ts";
 
 const dir = new URL("../contracts/uppdrag/examples/", import.meta.url);
@@ -64,6 +64,11 @@ test("stor kontext: läsuppdrag över tröskeln eller ur ett repo går till las-
   assert.equal(valjKlass({ roll: "bygg", klass: "koda-stor", kontext: { kalla: "repo", uppskattade_tokens: 900000 } }, regel), "koda-stor");
   assert.equal(valjKlass({ roll: "las", klass: "sammanfatta" }, regel), "sammanfatta");
   assert.equal(uppskattaTokens(400001), 100001);
+});
+
+test("las-stor har bara Vertex EU och ingen reserv", () => {
+  assert.deepEqual([...LAS_STOR_LEVERANTORER], ["gemini_vertex_eu"]);
+  assert.ok(Object.isFrozen(LAS_STOR_LEVERANTORER));
 });
 
 test("systemprompten: stabil början delas av alla delar i planen, uppdraget kommer sist", () => {

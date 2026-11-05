@@ -147,20 +147,26 @@ export function kritiskKedja(delar: PlanDel[]): number {
 // ------------------------------------------------------------------ stor kontext (lucka 3)
 
 export interface StorKontextRegel {
-  /** zeus_installningar vaxel.stor_kontext_tokens. Förslag: 100 000. */
+  /** zeus_installningar vaxel.stor_kontext_tokens. Tobias beslut: 100 000. */
   troskel_tokens: number;
 }
 
 /**
  * Regeln för stor kontext: ett läsuppdrag över tröskeln, eller ett som ska läsa ett helt repo, går alltid till
- * klassen las-stor (Gemini via Vertex AI EU först). Andra roller byter aldrig klass här: ett bygguppdrag med stor
- * kontext delas i stället upp, eller får först ett läsuppdrag som sammanfattar kontexten.
+ * klassen las-stor. Andra roller byter aldrig klass här: ett bygguppdrag med stor kontext delas i stället upp,
+ * eller får först ett läsuppdrag som sammanfattar kontexten.
  */
 export function valjKlass(u: Pick<Uppdrag, "roll" | "klass" | "kontext">, regel: StorKontextRegel): Klass {
   if (u.roll !== "las" || !u.kontext) return u.klass;
   if (u.kontext.kalla === "repo" || u.kontext.uppskattade_tokens >= regel.troskel_tokens) return "las-stor";
   return u.klass;
 }
+
+/**
+ * Enda tillåtna leverantören för las-stor (Tobias 2026-11-05): ingen reserv, källkoden lämnar aldrig EU.
+ * Är Vertex EU nere väntar uppdraget och felet loggas (hårt stopp).
+ */
+export const LAS_STOR_LEVERANTORER: readonly string[] = Object.freeze(["gemini_vertex_eu"]);
 
 /** Grov uppskattning som Zeus använder när den bygger uppdraget: fyra tecken per token, avrundat uppåt. */
 export function uppskattaTokens(tecken: number): number {
