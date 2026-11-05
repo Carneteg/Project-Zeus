@@ -11,7 +11,7 @@ begin
     n := n + 1;
     if not r.ok then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
-  if n <> 26 then raise exception '229: väntade 25 prov, fick %: %', n, fel; end if;
+  if n <> 26 then raise exception '229: väntade 26 prov, fick %: %', n, fel; end if;
   if fel <> '' then raise exception '229: självtest rött: %', fel; end if;
   if has_function_privilege('anon', 'zeus_byggorder_hoj_budget(uuid, numeric, text)', 'execute')
      or has_function_privilege('anon', 'zeus_byggorder_budget_zeus(uuid, numeric, text)', 'execute')
@@ -349,5 +349,25 @@ rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_vantar(uuid)',
   'and zeus_modell_inom_tak(w ->> ''provider'', w ->> ''model'', (w ->> ''prognos'')::numeric)', '', '(y)');
+rollback;
+-- Andra granskningen av #561: självbyggets merge och svar tar låset först, ett stoppat försök släpper inte taket, och
+-- modellvalets gren i taket.
+begin;
+select pg_temp.mutera('zeus_sjalv_mergad(uuid,text)', 'perform zeus_byggorder_budget_las(p_order);  -- 229', 'null;  -- 229', '(q)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_sjalv_svar()', 'perform zeus_byggorder_budget_las(s.order_id);  -- 229', 'null;  -- 229', '(q)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_tak(uuid,boolean,text)',
+  'where f.order_id = p_order and f.resultat <> ''stoppad'');', 'where f.order_id = p_order);', '(z)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_tak(uuid,boolean,text)',
+  'v_slag text := case when p_via = ''modellval'' then ''modellval''', 'v_slag text := case when false then ''modellval''', '(z)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_tak(uuid,boolean,text)',
+  'and case when x.bevis ->> ''via'' = ''modellval'' then ''modellval''', 'and case when false then ''modellval''', '(z)');
 rollback;
 

@@ -41,8 +41,9 @@
 --    modellvalet och en från förbedömningen (ett omförsök enligt 042 höjer alltså inte varje gång); svepets omstarter
 --    ur felkön högst en per order och dygn och bara om den förra höjningen ledde till ett försök eller anrop; efter en
 --    ångrad höjning ingen ny samma dygn. Svepets modellval gäller bara en händelse efter orderns senaste försök.
---    Budgetlåset tas också först i zeus_byggplan_godkann_intern (189) och zeus_byggorder_granskad (185), båda kopierade
---    i sin helhet, så att golvet, nästa order och en rättning prövar planens återstod efter samma lås som höjningarna.
+--    Budgetlåset tas också före planens eller orderns rad i zeus_byggplan_godkann_intern (189), zeus_byggorder_granskad
+--    (185), zeus_sjalv_mergad och zeus_sjalv_svar (211), alla kopierade i sin helhet, så att golvet, nästa order och en
+--    rättning prövar planens återstod efter samma lås som höjningarna och ingen väg tar låsen i omvänd ordning.
 --    Låset: varje höjning tar ett transaktionslås per projekt (zeus_byggorder_budget_las; återstoden räknas per
 --    projekt) före orderns rad, och förbedömningen tar det först. Två samtidiga höjningar i samma projekt kan då inte
 --    tillsammans gå över återstoden.
@@ -207,7 +208,9 @@ end $$;
 revoke all on function zeus_byggorder_budget_skriv(uuid, numeric, text, text, text, text) from public, anon, authenticated, service_role;
 
 -- Låset för en höjning: ett transaktionslås per projekt (återstoden, zeus_byggplan_kvar, räknas per projekt), som
--- tas före orderns rad i alla höjningar, först i förbedömningen och före planens rad i zeus_byggorder_nasta. Två
+-- tas före orderns rad i alla höjningar, först i förbedömningen, före planens rad i zeus_byggorder_nasta och
+-- zeus_byggplan_godkann_intern, och före orderns rad i zeus_byggorder_granskad, zeus_sjalv_mergad och zeus_sjalv_svar.
+-- Andra vägar som låser en order och sedan når zeus_byggorder_nasta finns inte i 229 eller tidigare migrationer. Två
 -- höjningar, eller en höjning och golvet för en ny order, i samma projekt prövar då återstoden en i taget.
 create or replace function zeus_byggorder_budget_las_projekt(p_projekt uuid)
 returns void language plpgsql security definer set search_path = public as $$
@@ -226,7 +229,8 @@ revoke all on function zeus_byggorder_budget_las(uuid) from public, anon, authen
 -- Taket för Zeus egna höjningar av en order.
 -- * Kedjan från modellval till förbedömning (p_omstart false): mellan två försök på ordern högst en höjning från
 --   modellvalet (p_via modellval) och en från förbedömningen (forbedomning eller forbedomning_vantan). Ett omförsök
---   enligt 042, som kör förbedömningen igen utan att ett försök har loggats, höjer alltså inte budgeten varje gång.
+--   enligt 042, som kör förbedömningen igen utan att ett försök har loggats, höjer alltså inte budgeten varje gång, och
+--   inte heller ett försök som förbedömningen själv stoppade.
 --   Höjningar för den som verkställer (service_role) räknas inte här.
 -- * Svepets omstarter ur felkön (p_omstart true): högst en per order och dygn, och bara om den förra höjningen
 --   ledde någonstans (ett försök på ordern eller ett anrop i växeln för dess uppdrag efter den).
@@ -238,7 +242,9 @@ declare
   s zeus_sjalvandring;
   v_slag text := case when p_via = 'modellval' then 'modellval'
                       when p_via in ('forbedomning', 'forbedomning_vantan') then 'forbedomning' end;
-  v_senaste timestamptz := (select max(f.skapad_at) from zeus_forsok f where f.order_id = p_order);
+  -- Ett försök som förbedömningen stoppade (resultat stoppad, cloud/projektpr.py) räknas inte: annars släpps taket
+  -- av just det stopp som höjningen skulle lösa.
+  v_senaste timestamptz := (select max(f.skapad_at) from zeus_forsok f where f.order_id = p_order and f.resultat <> 'stoppad');
 begin
   select * into s from zeus_sjalvandring where vad = 'budget' and nyckel = 'byggorder:' || p_order
      and angrad_at > now() - interval '1 day' order by angrad_at desc limit 1;
@@ -1405,6 +1411,107 @@ end $$;
 revoke all on function zeus_byggorder_granskad(uuid, boolean, text) from public, anon, authenticated;
 grant execute on function zeus_byggorder_granskad(uuid, boolean, text) to service_role;
 
+-- 211:s funktioner, kopierade i sin helhet; tillägget (märkt 229) är budgetlåset före orderns rad. Båda kan ge
+-- nästa order (zeus_byggorder_nasta) eller en rättning som prövas mot planens återstod.
+create or replace function zeus_sjalv_mergad(p_order uuid, p_sha text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  o zeus_byggorder;
+  s zeus_sjalvbygge_pr;
+  v_svar text;
+  v_nasta uuid;
+begin
+  if zeus_request_role() <> 'service_role' then
+    raise exception 'zeus_spärr: bara verkställaren rapporterar en merge';
+  end if;
+  if p_sha is null or p_sha !~ '^[0-9a-f]{40}$' then
+    raise exception 'zeus_spärr: sha ska vara 40 tecken hex';
+  end if;
+  perform zeus_byggorder_budget_las(p_order);  -- 229: budgetlåset före orderns rad
+  select * into o from zeus_byggorder where id = p_order for update;
+  if o.id is null then
+    raise exception 'zeus_spärr: ordern finns inte';
+  end if;
+  if not exists (select 1 from zeus_projekt_infra i where i.project_id = o.project_id and i.sjalv
+                   and i.repo = 'Carneteg/Project-Zeus') then
+    raise exception 'zeus_spärr: ordern hör inte till Zeus egen cell';
+  end if;
+  -- Samma merge rapporterad igen (verkställaren körde om efter ett avbrott): ingenting ändras.
+  if o.status = 'godkand' and o.verifierad_sha = p_sha then
+    return jsonb_build_object('status', 'godkand', 'verifierad_sha', o.verifierad_sha, 'redan', true);
+  end if;
+  if o.status <> 'granskas' then
+    raise exception 'zeus_spärr: ordern granskas inte (%)', o.status;
+  end if;
+  select x.* into s from zeus_sjalvbygge_pr x where x.order_id = o.id order by x.id desc limit 1;
+  select a.status into v_svar from zeus_agarbeslut a where a.id = s.agarbeslut_id;
+  if s.id is null or v_svar is distinct from 'ja' then
+    raise exception 'zeus_spärr: ägaren har inte sagt ja till merge av ordern';
+  end if;
+  if s.head_sha <> p_sha then
+    raise exception 'zeus_spärr: den mergade headen är inte den som granskades';
+  end if;
+  perform set_config('zeus.byggorder_fn', '1', true);
+  perform set_config('zeus.sjalv_mergad_fn', '1', true);
+  update zeus_byggorder
+     set status = 'godkand', pr_nummer = s.pr_nummer, head_sha = p_sha, uppdaterad_at = now(),
+         utfall = left('Ägaren mergade PR #' || s.pr_nummer || ' efter grön CI på ' || left(p_sha, 7) || '. '
+                       || coalesce(o.utfall, ''), 2000)
+   where id = o.id;
+  perform set_config('zeus.sjalv_mergad_fn', '', true);
+  perform set_config('zeus.byggorder_fn', '', true);
+  v_nasta := zeus_byggorder_nasta(o.project_id);
+  return jsonb_build_object('status', 'godkand',
+                            'verifierad_sha', (select verifierad_sha from zeus_byggorder where id = o.id),
+                            'nasta_order', v_nasta);
+end $$;
+revoke all on function zeus_sjalv_mergad(uuid, text) from public, anon, authenticated;
+grant execute on function zeus_sjalv_mergad(uuid, text) to service_role;
+
+create or replace function zeus_sjalv_svar()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  s zeus_sjalvbygge_pr;
+  o zeus_byggorder;
+  v_max int := coalesce((zeus_installning('bygge.max_rattningar') #>> '{}')::int, 2);
+  v_motiv text;
+begin
+  select * into s from zeus_sjalvbygge_pr where agarbeslut_id = new.id;
+  if not found then
+    return null;
+  end if;
+  perform zeus_byggorder_budget_las(s.order_id);  -- 229: budgetlåset före orderns rad
+  select * into o from zeus_byggorder where id = s.order_id for update;
+  if o.id is null or o.status <> 'granskas' then
+    return null;
+  end if;
+  v_motiv := left(case new.status
+                    when 'nej' then 'Ägaren sa nej till merge av PR #' || s.pr_nummer
+                                    || coalesce(': ' || new.kommentar, '.')
+                    when 'misslyckad' then 'PR #' || s.pr_nummer || ' kunde inte mergas: '
+                                           || coalesce(new.resultat, 'okänd orsak')
+                    else 'PR #' || s.pr_nummer || ' mergades eller stängdes utanför beslutskön; inget är verifierat.'
+                  end, 2000);
+  perform set_config('zeus.byggorder_fn', '1', true);
+  if new.status = 'inaktuell' then
+    update zeus_byggorder set status = 'stoppad', utfall = v_motiv, uppdaterad_at = now() where id = o.id;
+  else
+    update zeus_byggorder set status = 'underkand', utfall = v_motiv, uppdaterad_at = now() where id = o.id;
+    if o.forsok < v_max and o.budget_sek <= zeus_byggplan_kvar(o.project_id) then
+      insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar,
+                                  sokvagar, budget_sek)
+      values (o.plan_id, o.project_id, o.del_nr, o.forsok + 1, o.id, o.titel,
+              left(o.mal || E'\n\nRättning ' || (o.forsok + 1) || ' av ' || v_max || '. ' || v_motiv, 4000),
+              o.klart_nar, o.sokvagar, o.budget_sek);
+    else
+      update zeus_byggorder set status = 'stoppad', uppdaterad_at = now() where id = o.id;
+    end if;
+  end if;
+  perform set_config('zeus.byggorder_fn', '', true);
+  return null;
+end $$;
+revoke all on function zeus_sjalv_svar() from public, anon, authenticated, service_role;
+
 -- 227:s funktion, kopierad i sin helhet; tilläggen (märkta 229) är budgeten för orderns eget val och att en väntan
 -- för budgetens skull släpps när Zeus kan höja.
 create or replace function zeus_byggorder_vantar(p_order uuid)
@@ -2199,8 +2306,45 @@ begin
       when not exists (select 1 from agent_events where event_type = 'byggorder_budget_sjalv_nekad' and data ->> 'order' = o1::text
                          and data ->> 'hinder' like 'Zeus har redan höjt ordern i förbedömningen sedan senaste försöket%')
         then 'hindret för omförsöket loggades inte' end;
+    -- ett försök som förbedömningen själv stoppade (resultat stoppad) släpper inte taket
+    insert into zeus_forsok (project_id, order_id, task_id, uppgiftstyp, resultat, felsignatur, kostnad_sek)
+    values (p, o1, t1, 'bygg', 'stoppad', 'forbedomning', 0);
+    fel := null; v := null;
+    begin v := zeus_byggorder_forbedomning_spara(t1, bed); exception when others then fel := sqlerrm; end;
+    fel2 := coalesce(fel2, case
+      when fel is not null then 'förbedömningen kastade efter ett stoppat försök: ' || fel
+      when coalesce((v ->> 'bygg')::boolean, false) then 'ett stoppat försök släppte taket' end);
+    -- modellvalet: en höjning, men inte en till före nästa försök
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set budget_sek = 0.01, bygg_leverantor = null, bygg_modell = null where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
+    update agent_tasks set budget_sek = 0.01 where id = t1;
+    perform set_config('request.jwt.claims', '', true);
+    fel := null; v := null;
+    begin v := zeus_byggorder_valj_auto(o1); exception when others then fel := sqlerrm; end;
+    fel2 := coalesce(fel2, case when fel is not null then 'modellvalet kastade: ' || fel
+                                when v is null then 'modellvalets första höjning gjordes inte' end);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set budget_sek = 0.01, bygg_leverantor = null, bygg_modell = null where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
+    update agent_tasks set budget_sek = 0.01 where id = t1;
+    perform set_config('request.jwt.claims', '', true);
+    fel := null; v := null;
+    begin v := zeus_byggorder_valj_auto(o1); exception when others then fel := sqlerrm; end;
+    fel2 := coalesce(fel2, case
+      when fel is not null then 'modellvalet kastade andra gången: ' || fel
+      when v is not null then 'modellvalet höjde två gånger utan försök emellan'
+      when not exists (select 1 from agent_events where event_type = 'byggorder_budget_sjalv_nekad' and data ->> 'order' = o1::text
+                         and data ->> 'hinder' like 'Zeus har redan höjt ordern i modellvalet sedan senaste försöket%')
+        then 'hindret för modellvalet loggades inte' end);
+    -- efter ett försök får förbedömningen höja igen
     insert into zeus_forsok (project_id, order_id, task_id, uppgiftstyp, resultat, felsignatur, kostnad_sek)
     values (p, o1, t1, 'bygg', 'fel', 'miljo', 0);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set bygg_leverantor = bp, bygg_modell = bm where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
     fel := null; v := null;
     begin v := zeus_byggorder_forbedomning_spara(t1, bed); exception when others then fel := sqlerrm; end;
     fel2 := coalesce(fel2, case
@@ -2723,7 +2867,7 @@ begin
   test := '(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja'; detalj := res ->> 'z'; ok := detalj = 'ok'; return next;
   test := '(y) urvalets väntan prövar orderns eget val mot budgeten och släpps när Zeus kan höja'; detalj := res ->> 'y'; ok := detalj = 'ok'; return next;
   test := '(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern'; detalj := res ->> 'w'; ok := detalj = 'ok'; return next;
-  test := '(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet och granskningen';
+  test := '(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar';
   ok := pg_get_functiondef('zeus_byggorder_budget_las_projekt(uuid)'::regprocedure) ~ 'pg_advisory_xact_lock\(hashtext\(''zeus_byggorder_budget''\), hashtext\(coalesce\(p_projekt::text'
     and pg_get_functiondef('zeus_byggorder_budget_las(uuid)'::regprocedure) like '%perform zeus_byggorder_budget_las_projekt((select o.project_id from zeus_byggorder o where o.id = p_order))%'
     and position('perform zeus_byggorder_budget_las_projekt(p_projekt);' in pg_get_functiondef('zeus_byggorder_nasta(uuid)'::regprocedure))
@@ -2732,6 +2876,10 @@ begin
         between 1 and position('select * into pl from zeus_byggplaner where id = p_plan for update' in pg_get_functiondef('zeus_byggplan_godkann_intern(uuid,text)'::regprocedure))
     and position('perform zeus_byggorder_budget_las(p_order);' in pg_get_functiondef('zeus_byggorder_granskad(uuid,boolean,text)'::regprocedure))
         between 1 and position('select * into o from zeus_byggorder where id = p_order for update' in pg_get_functiondef('zeus_byggorder_granskad(uuid,boolean,text)'::regprocedure))
+    and position('perform zeus_byggorder_budget_las(p_order);' in pg_get_functiondef('zeus_sjalv_mergad(uuid,text)'::regprocedure))
+        between 1 and position('select * into o from zeus_byggorder where id = p_order for update' in pg_get_functiondef('zeus_sjalv_mergad(uuid,text)'::regprocedure))
+    and position('perform zeus_byggorder_budget_las(s.order_id);' in pg_get_functiondef('zeus_sjalv_svar()'::regprocedure))
+        between 1 and position('select * into o from zeus_byggorder where id = s.order_id for update' in pg_get_functiondef('zeus_sjalv_svar()'::regprocedure))
     and position('perform zeus_byggorder_budget_las(' in pg_get_functiondef('zeus_byggorder_forbedomning_spara(uuid,jsonb)'::regprocedure))
         between 1 and position('select * into o from zeus_byggorder where task_id = p_task' in pg_get_functiondef('zeus_byggorder_forbedomning_spara(uuid,jsonb)'::regprocedure))
     and not exists (select 1 from unnest(array['zeus_byggorder_hoj_budget(uuid,numeric,text)', 'zeus_byggorder_budget_sjalv(uuid,numeric,text,text,jsonb)',
