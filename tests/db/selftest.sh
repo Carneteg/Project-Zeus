@@ -66,7 +66,7 @@ $Q -d "$DB" -f "$DIR/flode_224.sql"
 $Q -d "$DB" -f "$DIR/nya_leverantorer_225.sql"
 # 226: förbedömningen utforskar, och molnets urval använder ägarens modellval.
 $Q -d "$DB" -f "$DIR/utforska_226.sql"
-# 228: personuppgiftsspärren för DeepSeek och MiMo borttagen (Tobias 2026-11-05), med mutationsprov.
+# 228: personuppgiftsspärren borttagen för alla leverantörer (Tobias 2026-11-05), med mutationsprov.
 $Q -d "$DB" -f "$DIR/personuppgifter_228.sql"
 
 fail=0
