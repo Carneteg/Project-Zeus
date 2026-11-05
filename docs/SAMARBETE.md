@@ -571,12 +571,6 @@ Tobias: ”kör på det”. Codex äger rättningen av STATUS, KARTA och generer
 
 Synk efter #468: båda 216 och 217 bevaras som installerade; kartan och genererad sida behålls på 217 från main. Claudes ACK av gamla 654d398 ersätter inte omgranskning på den nya headen.
 
-### 2026-11-05 — Codex: Kommandobryggan efter produktionsanalysen
+### 2026-11-05 — Codex
 
-Tobias beställde rättningar från debuganalysen och en egen API-flik. Bas
-`main@4caaec6d055317f0dd075a85d432cfa5ef8ab3d0`. Codex äger detta frontendpass
-med tillhörande klientprov. API-fliken flyttar befintliga ägaråtgärder för
-nycklar. Kontrollplanet äger fortfarande budget, mandat och åtkomst.
-Inga driftändringar eller betalda modellanrop ingår. CI-kostnad okänd.
-Nästa grind är gröna kontroller och Kimi:s oberoende granskning av exakt head.
-Självtesternas projektplatser hanteras i separat databaspass.
+Kommandobryggans API-flik och drifträttningar: PR #513.
