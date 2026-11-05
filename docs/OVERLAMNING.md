@@ -50,7 +50,7 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 | Punkt | Läge |
 |---|---|
 | Fördelaren (180, #337–#342) | i drift i skuggläge till 2026-11-27; scheman: fördelning och boardens beslut den 1:a, utfall måndagar. Ger 0 kr tills ett projekt är öppet |
-| Zeus Scout (238, `claude/zeus-scout`) | BK-C (`.github/workflows/`, `.claude/`, `contracts/`). Tobias: granska och merga; 238 installeras efter eget ja. Patchen till `scripts/auto_merge.py` (#556) står i PR:en och ska in i #556 innan den mergas (`tests/test_zeus_scout.py` kräver den så snart `auto_merge.py` finns på main) |
+| Zeus Scout (238, `claude/zeus-scout`) | BK-C (`.github/workflows/`, `.claude/`, `contracts/`). Tobias: granska och merga; 238 installeras efter eget ja, och schemat ligger avstängt tills Tobias slår på det. Patchen till `scripts/auto_merge.py` (#556) står i PR:en och ska in i #556 innan den mergas (`tests/test_zeus_scout.py` kräver den så snart `auto_merge.py` finns på main) |
 | Städning som tar bort innehåll | kräver ägarens ja per post; listan står i `README.md` |
 | PR #434 (projektmottagning) | Godkänd av koordinatorn 2026-11-04 (docs-only); väntar på ägarmerge |
 | Koordinering 2026-11-04 (denna PR) | Ägarbeslut om rollbyte + arbetspaket WP-1..WP-6 + aktiveringspaket i `docs/plan/KOORDINERING-2026-11-04.md`. Ägaren: merga, slå på `sjalvbygge.pa`, aktivera Zeus-cellen (B1), kontrollera växelns nycklar per leverantör |

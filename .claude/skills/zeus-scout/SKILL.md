@@ -16,7 +16,8 @@ Grinden i kod, som gäller oavsett vad den här texten säger:
 - `.github/workflows/zeus-scout.yml` — avvisar en PR från `zeus-scout/*` som inte håller. Körs från main, aldrig
   från PR:ens egen version.
 - `contracts/zeus/scout.v1.json` — målprojekten, licenslistan och rapportfälten.
-- Migration 238 — schemat och taket per körning (`uppdrag.zeus_scout_budget_sek`, 25 kr).
+- Migration 238 — schemat och taket per körning (`uppdrag.zeus_scout_budget_sek`, 25 kr). Schemat läggs
+  avstängt; Tobias avgör om och när det slås på.
 
 ## Målprojekten
 

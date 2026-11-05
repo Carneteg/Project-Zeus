@@ -294,6 +294,18 @@ class AutoMerge(unittest.TestCase):
         self.assertFalse([a for a in gh.anrop if a[0] != "GET"])
 
 
+class Sjalvbygget(unittest.TestCase):
+    def test_sjalvbygget_kan_aldrig_andra_scoutens_grind(self):
+        sys.path.insert(0, str(REPO))
+        from cloud import sjalvvakt as sv
+        for p in ("tests/test_zeus_scout.py", "tests/Test_Zeus_Scout.py", "scripts/zeus_scout.py",
+                  "contracts/zeus/scout.v1.json", ".github/workflows/zeus-scout.yml",
+                  ".claude/skills/zeus-scout/SKILL.md", "supabase/migrations/238_zeus_scout.sql"):
+            self.assertFalse(sv.tillaten(p), p)
+        self.assertIn("tests/test_zeus_scout.py", sv.NEKADE_FILER)
+        self.assertTrue(sv.tillaten("tests/test_annat.py"))
+
+
 class Kopplingarna(unittest.TestCase):
     def test_kontraktet_och_koden_har_samma_listor(self):
         k = zs.kontrakt()
@@ -330,6 +342,7 @@ class Kopplingarna(unittest.TestCase):
         self.assertIn("('%s', '%d', '%d'" % (budget["installning"], budget["standard_sek"], budget["standard_sek"]), sql)
         self.assertIn("[ZEUS-SCOUT]", sql)
         self.assertIn("where slug = 'zeus'", sql)
+        self.assertIn("'06:40', null, false, true,", sql, "schemat läggs avstängt; Tobias slår på det")
         self.assertNotRegex(sql, re.compile(r"^\s*(delete|truncate|drop table|update)\b", re.I | re.M))
 
 

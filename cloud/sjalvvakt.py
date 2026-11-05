@@ -7,7 +7,7 @@ slutliga diffen före push. Allt som styr Zeus själv nekas alltid, även om ord
   tillåtet   sites-admin/**, docs/**, cloud/**, tests/**
   nekat      .github/, .claude/, supabase/migrations/, scripts/agarbeslut*, självbyggets egna filer
              (den här filen, cloud/sjalvbygge.py, cloud/github_app.py, cloud/projektpr.py och
-             självbyggets sandlåda), .env-filer, nycklar, hemligheter och certifikat, requirements*.txt,
+             självbyggets sandlåda), Zeus Scouts prov (tests/test_zeus_scout.py), .env-filer, nycklar, hemligheter och certifikat, requirements*.txt,
              .git och node_modules
 
 Filen ändras aldrig av självbygget själv (den står i sin egen nekade lista).
@@ -30,6 +30,8 @@ NEKADE_FILER = (
     'cloud/github_app.py',
     'cloud/projektpr.py',
     'cloud/sandlada-sjalv.Dockerfile',
+    # Zeus Scouts prov (scripts/zeus_scout.py ligger redan utanför de tillåtna mapparna).
+    'tests/test_zeus_scout.py',
 )
 NEKADE_MONSTER = ('scripts/agarbeslut*',)
 NEKADE_NAMN = ('.env', '.env.*', '*.env', '*.pem', '*.key', '*.p12', '*.pfx', '*.jks', '*.keystore', '*.crt',
