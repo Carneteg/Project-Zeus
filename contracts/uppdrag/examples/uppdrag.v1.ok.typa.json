@@ -1,0 +1,13 @@
+{
+  "format": "zeus.uppdrag.v1",
+  "roll": "typa",
+  "klass": "koda-liten",
+  "projekt": { "id": "11111111-2222-4333-8444-555555555555", "namn": "Exempelbutik" },
+  "uppgift": {
+    "titel": "Typ för varukorgen",
+    "mal": "Ta fram ett JSON-schema för varukorgen som kassan och kvittosidan delar.",
+    "klart_nar": ["Schemat är giltigt 2020-12", "Rader, antal och summa i öre finns"]
+  },
+  "utdata": { "typ": "json", "schema": { "type": "object", "required": ["schema"] } },
+  "grindar": { "budget_sek": 2, "publicera": false }
+}

@@ -100,6 +100,8 @@ jobs:
         run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs
       - name: Växelns bokföringsfel utan nätverk
         run: node --experimental-strip-types --test tests/vaxel-accounting.test.mjs
+      - name: Uppdragsformat v1 (kontroll, graf, stor kontext, prompter)
+        run: node --experimental-strip-types --test tests/uppdrag.test.mjs
       - name: Portföljvyn i båda adminsidorna
         run: |
           node tests/test_dashboard.mjs sites-admin/index.html

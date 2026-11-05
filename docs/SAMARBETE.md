@@ -210,113 +210,7 @@ båda sidorna.
 
 ## Passlogg
 
-Äldre poster ligger i `docs/samarbete/arkiv/` (en fil per dag, 2026-10-11 till 2026-10-22). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
-
-
-## 2026-10-24 — Kain-gateway (149): separat kö för Kain
-
-- Gren: `feat/kain-supabase-gateway-20261023`, DRAFT-PR (ej mergead).
-- Ändring: migration 149 (`kain_tokens`, `kain_uppdrag`, `kain_uppdrag_events`, vy `kain_lage`), Edge Function `kain-gateway` och poller `cloud/kain/`. Kain exponeras inte publikt: utgående HTTPS med bearer-token vars SHA-256 ligger i kontrollplanet; token allowlist per arbetsyta.
-- Avgränsning: ingen deploy, ingen verklig token, ingen ändring av `agent_tasks` (separat kö tar inte det globala exekverarlåset), workflows utöver teststeg, secrets eller befintliga grenar.
-- Kvar: exakt-head CI, oberoende granskning, ägarbeslut om drift (token-provisionering och `--no-verify-jwt`-deploy beskrivs i `docs/cloud/KAIN-GATEWAY.md`).
-
-### 2026-10-24 — Codex: Kimi-modellen kopplas till Växeln
-
-Tobias valde modell-API-vägen i stället för hostad Kimi Claw. På separat gren från `main@6a015c4` får den befintliga Växeln kodstöd för `moonshot`, OpenAI-format och en fast officiell Moonshot-origin. Arbetsytetillåtelse, Vault, pris, reservation, budget och terminal kostnadslogg återanvänds; ingen parallell motor byggs. Kimi Claw PR #181 förblir separat och får inte räknas som driftbevis. Detta pass gör ingen deployment och inget betalt modellanrop. Kostnad 0 kr; CI-plattformskostnad okänd.
-
-
-### 2026-10-24 — Codex: kompakt utvecklingsdashboard installerad från aktuell main
-
-Zeus utvecklingsvy hålls separat från affärsprojekten. Projekten använder en enda väljare och visar ett projekt i taget; varje projekt visar Byggt, Pågår, Nästa och Blockerat med strikt `board_project_id`-isolering. Genererad enkelfil, källmoduler, CSS, layout, regressioner och versionssignal `2026-10-24-projektutveckling-2` är bundna till samma leverans. Mockupdata ingår inte. Ingen SQL, secret, budget, modellkörning eller driftaktivering. Faktisk leverantörskostnad 0 kr; Vercel-preview och full CI/review krävs före produktion.
-
-
-### 2026-10-24 — Codex: stoppade projekt tillbaka i projektväljaren
-
-Produktionsslutprovet av `2026-10-24-projektutveckling-2` visade två stoppade projekt men väljaren sade “Inga aktiva projekt”. Rättningen utgår från `main@f452b28542f309c81fd1496cb83e9e4d43d1b764`: en enda väljare visar nu aktiva, pausade och stoppade projekt med status, aktiva först. Inga projekt återstartas och ingen databas, budget, secret eller integration ändras. Regressioner kräver att ett stoppat projekt är navigerbart; faktisk leverantörskostnad 0 kr. Nästa: exakt-head CI, separat review, merge och autentiserat produktionsprov.
-
-
-### 2026-10-24 — Codex: migration 152 återställer Board OS ACL-paritet
-
-Gren `codex/acl-parity-20261024` lägger en separat idempotent migration efter 146; ingen historisk migration ändras. På isolerad Supabase-gren `dvipzzrgbbympoalkxau` gav baslinjen fyra externa Security Advisor-varningar för triggerfunktioner. Ordningen 146 → 152 gav 10/10 gröna lärandesjälvtest, exakt produktions-ACL på fem Board OS-funktioner, `anon=false`, `authenticated=false`, `service_role=true` och noll riktade advisorfynd. Testgrenen raderades direkt. Ingen produktions-SQL, secret eller modellkörning. Direkt leverantörskostnad rapporterades inte av verktyget; ingen betalningsbekräftelse krävdes. Nästa: full exakt-head CI och oberoende review; därefter separat explicit godkännande av den destruktiva produktionssekvensen 146 → 152.
-
-
-### 2026-10-24 — Codex: framåtriktad ACL-korrigering 153
-
-Efter merge av #199 upptäcktes att 152 återgav `service_role` direkt `EXECUTE` på `enforce_budget_caps`, trots att 146 uttryckligen gör funktionen trigger-only. Gren `codex/budget-trigger-acl-20261024` lägger därför migration 153 utan att skriva om historiken. Målordning: 146 → 152 → 153. Kontraktstestet kräver inga browserroller på fem funktioner, `service_role` på fyra och ingen `service_role` på budgettriggern. Ingen produktions-SQL eller modellkostnad har uppstått. Isolerad gren `bipawwnimikrmvkgcyhm` verifierade 152 → 153: fyra funktioner behöll `service_role=true`, budgettriggern fick `service_role=false`, alla fem hade `anon/authenticated=false` och inga riktade advisorfynd; grenen raderades. Grenens bas saknade 143, så 146 kunde inte köras om där; det separata 146 → 152-provet i #199 gav 10/10. Nästa: exakt-head CI och oberoende review.
-
-
-### 2026-10-24 — Codex: 146 → 152 → 153 installerade i produktion
-
-Tobias godkände uttryckligen den destruktiva ordningen. Exakta filer från `main@25f68493ac1b0eb6f1bd40488f2a5f2fe454bf5c` installerades i Supabase `zxxxmxrhvhxpvgqebqhb`: 146 (blob `151ec43a...`), 152 (`b7dac415...`) och 153 (`f4f052ff...`). Migrationsloggen visar alla tre. `zeus_selftest_larande_kontroll()` gav 10/10, `kostnadsvag` har 0 NULL, research har en Anthropic-webbsökningsroute och inga andra providers, och fem triggerfunktioner saknar `anon/authenticated` EXECUTE; budgettriggern saknar även `service_role`. Security Advisor gav inga riktade fynd. `zeus_driftstatus()` kunde inte läsas via SQL-verktygets postgres-session eftersom funktionen kräver ägar-JWT; detta är ett läsbehörighetshinder, inte ett migrationsfel. Ingen modellkörning eller Vercel-deployment ingick.
-
-
-### 2026-10-24 — Codex: Kain-fix lyft till aktuell main-bas
-
-Den konfliktande draften #196 porterades utan gamla dokumentkonflikter till `codex/kain-finalize-20261024` från `main@5bf6bed7a8b44ca3aa8cac29f61be75f5ac543c8`. Skrivägare i denna leverans: Codex för fem filer under `cloud/kain/` samt dessa tre append-only journalposter. Kodkällan är exakt `#196@b5143a0fb487c578b35536dd486eef51c970264b`; tidigare exakt-head CI var grön men ny head måste provas och granskas självständigt. Ingen token, modellkörning, produktionsinstallation eller leverantörskostnad ingår ännu. Nästa: full CI/review, merge, smal hostinstallation och nätverksfritt systemd-prov.
-
-
-### 2026-10-24 — Kain budgetgrind 154
-- **Skrivägare:** Codex. Bas `e93f0b43e461d8e7c2716391a83de2cc7995293d`; scope migration 154, ett kontraktstest och Kain-dokumentation/loggar.
-- **Nytt bevis:** lokal statisk kontraktsvit 4/4 grön. Ändringen binder nya Kain-jobb till befintlig `agent_tasks`-reservation och nekar claim utan den.
-- **Kostnad:** 0 kr faktisk modell-/driftkostnad; inget Kain-modellanrop och ingen produktionsmigration körd.
-- **Nästa grind:** full GitHub-CI och oberoende review på exakt PR-head; därefter isolerat DB-självtest. Produktion och betalt liveprov är fortsatt blockerade tills dessa bevis finns och extern kostnadsgräns/PAYG-läge är verifierat.
-
-
-### 2026-10-25 — Codex: append-only kostnadsunderlag 156
-
-Codex bygger migration 156 från `main@b9c66f9070ffd7bfb1040f03b16e21b9444160d1`.
-En privat append-only-tabell och två ägar-RPC:er registrerar respektive läser
-typade providerbevis för Kain-reservationer som redan är `okand_kostnad`.
-Ingen funktion avräknar, frisläpper eller sätter `cost_sek`; läsmodellen visar
-fortsatt blockerad avstämning. 10/10 fokuserade kontraktstester är gröna.
-Endast produktionsgrenen fanns i Supabase, så inget DB-självtest eller advisor
-kördes och ingen ny betald gren skapades. 156 står `ej_i_drift`; exakt-head CI,
-isolerat PostgreSQL-prov och Claude-review krävs före merge eller produktion.
-
-
-### 2026-10-25 — Codex: verklig 156-verifiering och NaN-rättning
-
-Produktionsläsning bekräftade completed + ZEUS_KAIN_154_FINAL_OK för Kimi-provet; återrapportering saknas inte längre. Två okända kostnadsreservationer på totalt 2 kr saknar fortfarande verifierat leverantörsbelopp och får inte avräknas som noll. Isolerat Supabase-prov hittade NaN-belopp trots originalets 5/5; draftmigration 156 rättades att neka NaN och ±Infinity i både RPC och tabell. Korrigerad exakt kandidat gav 6/6, budget/gateway/puls 18/18, icke-ägarspärrar 2/2 och fokuserat Python 10/10. Riktade advisors är dokumenterade i granskningsunderlaget. Produktion, poller, token och modeller orörda. Ny exakt-head CI och oberoende Claude-review återstår före merge/produktion. Testgren städas efter provet. Full driftstatus nekades korrekt av ägargrinden i SQL-sessionen.
-
-
-### 2026-10-25 — Codex: precision före append-only-insert (PR #208)
-
-Oberoende agentreview på 62732d5f27305d77392458b278a9f38ae94270b2 hittade P2: oavrundade numeric-parametrar jämfördes med sexdecimaliga lagrade värden vid replay. Registrerings-RPC:n nekar nu överprecision innan insert för både kreditprocent och belopp; ingen tyst avrundning eller budgetändring införs. Nytt verkligt DB-prov kör båda typerna: sju decimaler nekas, sex decimaler skapas och återspelas med samma id. Före rättning: 5/7 gröna (precisionsprov och läsmodell röda); exakt korrigerad kandidat: 7/7. Budget/gateway/puls: 18/18; fokuserat Python: 10/10. Security/Performance Advisor oförändrade riktade observationer. SQL SHA-256 34bfc9901510fe0899bb4f1143012ea1b88b82adb3461a8c93c574824de5840c. Ny exakt-head CI och faktisk Claude-review krävs innan merge/produktion. Ingen produktion, poller, token eller modellkörning ändrad; testgrenen städas efter verifiering.
-
-
-### 2026-10-25 — Codex: migration 156 installerad efter Claude-ACK och Tobias Kör
-
-Tobias godkände konkret merge/installationsordning. PR #208 mergades som 57a2d593eaa39a779e73d367800ab27fa31aef26; Claude-ACK gäller kodhead 39971282aed1192f371127e2f11eafde936b6546 (kommentar 6394007598). Push-CI på merge-commiten: Kontrakt 40166455155 success. Exakt SQL från merge-commiten (Git-blob d6b8e95ada25232be163ad69c22ae0eb13dcfb26) kördes först i återställd produktions-torrkörning: 25/25, tabell och RPC saknades verifierat efteråt, två okända reservationer om 2 kr oförändrade.
-
-Därefter installerades 156_kain_cost_evidence med apply_migration som version 20261025054353 i Zeus-projektet. Lagrad SQL har exakt SHA-256 34bfc9901510fe0899bb4f1143012ea1b88b82adb3461a8c93c574824de5840c. Efterkontroll: 156 7/7, budget 1/1, gateway 14/14, puls 3/3 (25/25), icke-ägarspärrar läsning/registrering 2/2. RLS=true, anon/authenticated utan tabelläsning, service_role utan insert och RPC-execute. Självtesterna lämnade noll underlagsrader; två verkliga okända reservationer är fortfarande 2 kr.
-
-Advisors gav bara de på förhand granskade riktade observationerna: deny-by-default RLS utan policy, två authenticated SECURITY DEFINER-RPC:er med intern ägarkontroll och nytt oanvänt index. Inga nya typer av fynd. Status flyttas till i_drift och kontraktstestets förväntade installationsläge ändras i samma driftkvittopost; SQL eller körkod ändras inte.
-
-Full zeus_driftstatus via inloggad ägarsession är fortfarande en kvarstående läskontroll: Kommandobryggan visade inloggningssidan i denna browser. Ingen ägaridentitet/JWT simuleras för positiv åtkomst. Migrationens DB-verifiering ovan är klar, inte ett bevis på aktiv poller eller obemannad produktleverans. Ingen modellstart, token, budgetändring eller kostnadsavräkning gjordes. Verkligt Kimi-kvitto förblir saknat.
-
-### 2026-10-25 — Claude: migration 157 (draft-PR), budgetens självtest
-
-Rättar `zeus_selftest_budget()` fall 1 efter 146 (styrelsens total = global belastning, arbetsytan = bokfört), lägger ett regressionsfall med aktiv och okänd reservation och tar bort authenticated EXECUTE på `zeus_selftest_kain_budget()`. Bara självtest och ACL; ingen budget-, kostnads- eller reservationsändring. Codex granskar; ingen produktion är ändrad.
-
-
-### 2026-10-25, Codex — molnets egen driftrapport före claim
-
-Reproducerat att cloud_runtime.run_once inte anropar PC-loopens driftrapport: tre nya regressionsfall röda på main. Molnet rapporterar nu workflowens GITHUB_SHA som önskad körversion, faktisk HEAD och sin egen STATUS.json via befintlig zeus_drift_rapportera före claim, även vid tom kö. Saknad identitet/status eller RPC-fel loggas med fast händelse utan rå feltext; ingen uppdatering hittas på. 61/61 runtimeprov gröna lokalt. Befintliga processomstarts-/checkpoint-/lookup-prov 40/40 gröna, två guardmutationer fångade; detta är offlineprov med syntetisk RPC/HTTP, inte driftbevis. Ingen workflowstart, köändring, nyckel, budget eller produktionsskrivning. Nästa: oberoende Claude-granskning, CI och verkligt avgränsat molnprov. Driftläget är fortsatt inaktuellt tills en riktig körning har rapporterat.
-
-
-### 2026-10-25, Codex — 157 verifierad i produktion och ny självtestlogg
-
-PR211 granskad på731a0c7, grön9/9 och mergad somc1ac367. Merge-CI40169598275 grön efter en diagnostisk omkörning av omritnings-timeout i oförändrad UI-resa. Exakt granskad SQL först återrullad i produktion:7/7+ACL, definitioner/ACL och reservations-/loggfingerprint återställda. Installerad157_budget_sjalvtest_begrepp version20261025063954, lagrad SQL SHA256f527175b40205053189fbd154de00f0c23628aaa5b262e489a5083db749ef172. Budget6/6 och Kainbudget1/1 gröna; authenticated/service_role saknar Kain-självtestEXECUTE. Hela befintliga nattköraren därefter73sviter,499/499,0röda, ny logg06:40:21.996811Z. Gamla02:15Z3/4 ligger kvar. Reservationer2kr byteoförändrade (md5ccd759ad1b579a7a9de69feeeff17105), belastning160,4622kr oförändrad. Advisors: inga nya fynd; Kain-självtestets authenticated-fynd försvann. Ägarinloggad driftvy07:41Stockholm visar självtesterOK,73sviter,0röda; sammanfattning5konfigurerade,1OK,2inaktuella,0fel,1saknas. Ingen verifierad körning; molnets gamla rapport/puls kvar. Inga modell-/workerstarter eller köändringar. Detaljer i docs/reviews/MIGRATION-157-DRIFT-20261025.md.
-
-
-### 2026-10-25, Codex — exakt mål-ID före avgränsat molnprov
-
-Produktionsläsning visade 13 äldre pending-uppdrag som alla är kvalificerade för zeus-cloud. Det manuella byggflödet får därför inte köras med FIFO-claim. Kandidaten lägger till migration 158 med en separat service_role-only claim för exakt task_id, kräver workflow-inputen task_id och faller aldrig tillbaka till kön. Jobbtimeoutarna summerar till 94 minuter; med en minuts faktureringsavrundning per sex jobb blir den konservativa maxgränsen 100 Linuxminuter. Vid verifierat GitHubpris 0,006 USD/min, 13 SEK/USD och högst 2 kr modellbudget blir planeringstaket 9,80 kr. 71/71 riktade prov gröna. Ingen migration, approval, köpost, modell eller workflow har startats. Nästa: exakt-head CI, Claude-review och återrullat DB-prov före merge/installation.
-
-
-### 2026-10-25 — Migration 158 i drift, mål-ID-claim verifierad
-
-PR212 mergad som4e5a261 efter Claude-ACK och grön CI40172496214. Exakt SQL installerad som20261025072412; lagrad SHA2561a9f69fdbc14be258637fb73ffa79d74e3bbcc208663f281eaeff573deef59f5. ACL endast service_role. Återställt produktionsprov claimade exakt vald task, lämnade äldre task orörd och återställde båda; FIFO-hash och 13 pending oförändrade. Inget advisorfynd nämner funktionen. Ingen approval, modell eller workflow startad. Nästa: versionsbundet 2-kronorsuppdrag och exakt ett workflowförsök utan Re-run.
+Äldre poster ligger i `docs/samarbete/arkiv/` (en fil per dag, 2026-10-11 till 2026-10-25). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
 
 
 ## Projektfiler (162)
@@ -570,3 +464,7 @@ Codex bygger budgetgrindar, säker parallellitet och prov. 211 är i drift; 212 
 Tobias: ”kör på det”. Codex äger rättningen av STATUS, KARTA och genererad v3-sida samt kvittots UTC-tid och README-notis. Bas main 7dee1d7b0d5af83824b00e58bc46bfd93fec4c1e. Ingen SQL eller ny modellkörning. Historiska driftbevis har verifierats av Claude; ny exakt-head-CI och Claudes omgranskning krävs före merge. Order och överlämning i #143/#465. Leverantörskostnad för API-prov 0 kr; chatt/CI okänd.
 
 Synk efter #468: båda 216 och 217 bevaras som installerade; kartan och genererad sida behålls på 217 från main. Claudes ACK av gamla 654d398 ersätter inte omgranskning på den nya headen.
+
+### 2026-11-05 — Claude: förslag till uppdragsgraf, uppdragsformat v1 och stor kontext
+
+Tobias: ”Skriv dokumentet utifrån det befintliga systemet”. Nytt kontrakt `contracts/uppdrag/uppdrag.v1.schema.json` (inte brytande, `VERSION` oförändrad), typer och promptmallar i `supabase/functions/_shared/uppdrag.ts`, spec `docs/specs/UPPDRAGSGRAF.md`. Ingen SQL, ingen funktion importerar filen, modellkostnad 0 kr. Tobias beslut: tröskel 100 000 tokens, ingen reserv utanför EU, `agent_tasks.uppdrag`, Jev utanför; ordning C, A, B med eget ja per migration. Dagarna 2026-10-24 och 2026-10-25 flyttade ordagrant till arkivet.

@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/uppdrag/uppdrag.v1.json",
+  "title": "Uppdragsformat v1: det Zeus lägger i ett uppdrag till en arbetare",
+  "description": "Förslag (docs/specs/UPPDRAGSGRAF.md, lucka 2). Ett fristående uppdrag som en isolerad arbetare kan utföra utan att läsa något annat: projektets helhet, planen och var uppdraget ligger i den, beroendenas utfall, tillåtna sökvägar, prov för när det är klart och exakt svarsformat. Ännu inte i drift: inget i databasen eller exekveraren läser formatet förrän migrationen för lucka 2 är godkänd. Arbetaren väljer aldrig modell; växeln gör det ur klassen. Nycklar och hemligheter får aldrig finnas i fälten.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "roll", "klass", "projekt", "uppgift", "utdata", "grindar"],
+  "properties": {
+    "format": { "const": "zeus.uppdrag.v1" },
+    "roll": {
+      "description": "bygg = skriver kod inom sokvagar; granska = bedömer ett utfall mot klart_nar; las = läser och sammanfattar stor kontext; typa = tar fram typer eller JSON-scheman.",
+      "enum": ["bygg", "granska", "las", "typa"]
+    },
+    "klass": {
+      "description": "Routningsklass i zeus_routing. las-stor finns först efter migrationen för lucka 3.",
+      "enum": ["klassa", "sammanfatta", "skriva", "koda-liten", "koda-stor", "granska", "research", "las-stor"]
+    },
+    "projekt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "namn"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "namn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "tes": { "type": "string", "maxLength": 600 },
+        "mal": { "type": "string", "maxLength": 300 }
+      }
+    },
+    "plan": {
+      "description": "Helhetsbilden: hela planen i kort form och var uppdraget ligger. Saknas för uppdrag utanför en byggplan.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "del_nr", "delar"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "version": { "type": "integer", "minimum": 1 },
+        "del_nr": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "delar": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["nr", "titel", "status"],
+            "properties": {
+              "nr": { "type": "integer", "minimum": 1, "maximum": 20 },
+              "titel": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "status": { "enum": ["planerad", "byggs", "granskas", "godkand", "underkand", "stoppad"] },
+              "beror_pa": { "$ref": "#/$defs/delnummer" }
+            }
+          }
+        }
+      }
+    },
+    "uppgift": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["titel", "mal", "klart_nar"],
+      "properties": {
+        "titel": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mal": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "klart_nar": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "type": "string", "minLength": 1, "maxLength": 400 }
+        },
+        "sokvagar": {
+          "description": "Relativa sökvägar arbetaren får ändra. Samma regel som byggordern: utan .. och utan .github.",
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^(?!/)(?!.*\\.\\.)(?!\\.github(/|$)).+$" }
+        }
+      }
+    },
+    "beroenden": {
+      "description": "Utfallet av de delar uppdraget väntar på, i kort form. Arbetaren behöver aldrig läsa databasen.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["del_nr", "titel", "utfall"],
+        "properties": {
+          "del_nr": { "type": "integer", "minimum": 1, "maximum": 20 },
+          "titel": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "utfall": { "type": "string", "maxLength": 1500 },
+          "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" }
+        }
+      }
+    },
+    "kontext": {
+      "description": "Vad arbetaren ska läsa utöver uppdraget. uppskattade_tokens räknas av Zeus, inte av arbetaren, och styr regeln för stor kontext.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kalla", "uppskattade_tokens"],
+      "properties": {
+        "kalla": { "enum": ["inline", "repo", "dokument"] },
+        "uppskattade_tokens": { "type": "integer", "minimum": 0 },
+        "referenser": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["typ"],
+            "properties": {
+              "typ": { "enum": ["repo", "dokument"] },
+              "repo": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+              "ref": { "type": "string", "maxLength": 200 },
+              "sokvagar": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 300 } },
+              "dokument_id": { "$ref": "#/$defs/uuid" }
+            }
+          }
+        }
+      }
+    },
+    "utdata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["typ"],
+      "properties": {
+        "typ": { "enum": ["kod", "json", "text"] },
+        "schema": {
+          "description": "JSON-schema (2020-12) som svaret valideras mot. Krävs när typ är json.",
+          "type": "object"
+        },
+        "max_tecken": { "type": "integer", "minimum": 1, "maximum": 200000 }
+      },
+      "if": { "properties": { "typ": { "const": "json" } } },
+      "then": { "required": ["typ", "schema"] }
+    },
+    "grindar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["budget_sek", "publicera"],
+      "properties": {
+        "budget_sek": { "type": "number", "exclusiveMinimum": 0, "maximum": 500 },
+        "max_tokens_ut": { "type": "integer", "minimum": 1 },
+        "publicera": { "const": false }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "roll": { "const": "bygg" } } },
+      "then": {
+        "properties": { "uppgift": { "required": ["titel", "mal", "klart_nar", "sokvagar"], "properties": { "sokvagar": { "minItems": 1 } } } }
+      }
+    },
+    {
+      "if": { "properties": { "roll": { "const": "typa" } } },
+      "then": { "properties": { "utdata": { "properties": { "typ": { "const": "json" } } } } }
+    },
+    {
+      "if": { "properties": { "klass": { "const": "las-stor" } } },
+      "then": { "required": ["kontext"], "properties": { "roll": { "const": "las" } } }
+    }
+  ],
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "delnummer": {
+      "type": "array",
+      "maxItems": 19,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 1, "maximum": 19 }
+    }
+  }
+}
