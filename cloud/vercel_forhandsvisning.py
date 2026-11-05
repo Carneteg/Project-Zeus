@@ -5,7 +5,7 @@ Vercels Git-integration blockerar därför förhandsbygget ("GitHub couldn't ver
 Git-deployen är avstängd för zeus/* i vercel.json under admin/, ship/ och sites-admin/. I stället deployar
 .github/workflows/zeus-forhandsvisning.yml PR:ens källa med Vercel CLI och en team-token.
 
-Workflowet kör skriptet från main (PR:ens bas), aldrig från PR:en:
+Workflowet (pull_request_target) och skriptet kommer alltid från main, aldrig från PR:en:
   valj    listar filerna PR:en ändrar (git diff bas...head), väljer projekten vars rot berörs, packar exakt
           head-SHA:n med git archive till en egen mapp utan .git och nekar konfigurationsfiler som Vercel CLI
           skulle köra lokalt (vercel.ts och liknande). Ingen token.
@@ -42,6 +42,10 @@ NEKADE_KONFIG = frozenset({
     "vercel.ts", "vercel.mts", "vercel.js", "vercel.mjs", "vercel.cjs", "now.json",
 })
 SHA = re.compile(r"[0-9a-f]{40}")
+# Bara ett led efter zeus/, så att grenen matchar mönstret "zeus/*" i vercel.json (minimatch: * täcker inte /).
+GREN = re.compile(r"zeus/[A-Za-z0-9._-]+")
+# tarfile.extractall(filter="data") har kända brister före de här patchversionerna (CVE-2025-4517 m.fl.).
+TARFILE_SAKER = {(3, 9): 23, (3, 10): 18, (3, 11): 13, (3, 12): 11, (3, 13): 4}
 PR_NR = re.compile(r"[1-9][0-9]{0,6}")
 URL = re.compile(r"https://[a-z0-9][a-z0-9.-]*\.vercel\.app")
 STATUS_KONTEXT = "Vercel-förhandsvisning / {namn}"
@@ -56,6 +60,20 @@ def _sha(value, namn):
     if not SHA.fullmatch(value or ""):
         raise Nekad(f"{namn} är inte en hel SHA")
     return value
+
+
+def _gren(value):
+    if not GREN.fullmatch(value or ""):
+        raise Nekad("bara grenar zeus/<namn> utan fler snedstreck förhandsvisas")
+    return value
+
+
+def tarfile_sakert(version=None):
+    """Sant om Pythons tarfile-filter har säkerhetsrättelserna från juni 2025."""
+    major, minor, micro = (version or sys.version_info)[:3]
+    if (major, minor) in TARFILE_SAKER:
+        return micro >= TARFILE_SAKER[(major, minor)]
+    return (major, minor) > max(TARFILE_SAKER)
 
 
 def berorda_rotar(filer):
@@ -73,14 +91,19 @@ def andrade_filer(repo, bas, head):
 
 def exportera(repo, head, ut):
     """Exakt head-SHA:ns filer i en tom mapp, utan .git (ingen git-metadata följer med till Vercel)."""
+    if not tarfile_sakert():
+        raise Nekad(f"Python {sys.version.split()[0]} har inte tarfile-rättelserna")
     ut = Path(ut)
     ut.mkdir(parents=True, exist_ok=False)
     tar = subprocess.run(
         ["git", "-C", str(repo), "archive", "--format=tar", _sha(head, "head")],
         check=True, capture_output=True,
     ).stdout
-    with tarfile.open(fileobj=io.BytesIO(tar)) as arkiv:
-        arkiv.extractall(ut, filter="data")
+    try:
+        with tarfile.open(fileobj=io.BytesIO(tar)) as arkiv:
+            arkiv.extractall(ut, filter="data")
+    except (tarfile.AbsoluteLinkError, tarfile.FilterError) as fel:
+        raise Nekad(f"källan har en länk eller sökväg som inte får packas upp: {fel}") from fel
     return ut
 
 
@@ -103,7 +126,11 @@ def deploy_kommando(cli, kalla, head, pr):
         str(cli), "deploy", "--yes", "--environment=preview", "--archive=tgz", "--cwd", str(kalla),
         "--meta", f"zeusHeadSha={_sha(head, 'head')}", "--meta", f"zeusPr={pr}",
     ]
-    # Aldrig produktion. Spärren ligger här också, inte bara i proven.
+    return aldrig_produktion(kommando)
+
+
+def aldrig_produktion(kommando):
+    """Aldrig produktion. Spärren ligger i skriptet också, inte bara i proven."""
     if any(a == "--prod" or a.startswith("--prod=") or "production" in a for a in kommando):
         raise Nekad("en förhandsvisning får aldrig vara en produktionsdeploy")
     return kommando
@@ -124,6 +151,7 @@ def _sammanfattning(text):
 
 
 def valj(args):
+    _gren(args.gren)
     rotar = berorda_rotar(andrade_filer(args.repo, args.bas, args.head))
     if not rotar:
         print("::notice::PR:en rör varken admin/, ship/ eller sites-admin/. Ingen förhandsvisning behövs.")
@@ -149,7 +177,7 @@ def deploy(args, kor=subprocess.run):
         raise Nekad("ogiltigt PR-nummer")
     token = os.environ.get("VERCEL_TOKEN", "")
     if not token.strip():
-        text = ("VERCEL_TOKEN saknas i miljön zeus-cloud, så ingen förhandsvisning gjordes. "
+        text = ("VERCEL_TOKEN saknas i miljön zeus-forhandsvisning, så ingen förhandsvisning gjordes. "
                 "Se docs/cloud/VERCEL-FORHANDSVISNING.md.")
         print(f"::notice title=Förhandsvisning hoppades över::{text}")
         _sammanfattning(text)
@@ -163,7 +191,7 @@ def deploy(args, kor=subprocess.run):
         miljo = dict(os.environ, VERCEL_ORG_ID=TEAM_ID, VERCEL_PROJECT_ID=projekt_id,
                      VERCEL_TELEMETRY_DISABLED="1")
         try:
-            svar = kor(deploy_kommando(args.cli, kalla, args.head, args.pr), cwd=str(kalla), env=miljo,
+            svar = kor(deploy_kommando(args.cli, kalla, args.head, args.pr), cwd=str(kalla.parent), env=miljo,
                        capture_output=True, text=True, timeout=TIDSGRANS)
             rader = [r.strip() for r in svar.stdout.splitlines() if r.strip()]
             url = rader[-1] if rader and URL.fullmatch(rader[-1]) else None
@@ -227,6 +255,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="kommando", required=True)
     p = sub.add_parser("valj")
     p.add_argument("--repo", required=True)
+    p.add_argument("--gren", required=True)
     p.add_argument("--bas", required=True)
     p.add_argument("--head", required=True)
     p.add_argument("--ut", required=True)

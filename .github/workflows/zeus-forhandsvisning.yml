@@ -4,18 +4,19 @@ name: Zeus förhandsvisning (Vercel för zeus/-grenar)
 # zeus-byggare, som saknar konto i Vercel-teamet, så Vercels Git-integration blockerar förhandsbygget. Git-deployen
 # är avstängd för zeus/* i vercel.json; det här jobbet deployar i stället PR:ens källa med Vercel CLI.
 #
-# Bara PR:er mot main från en gren zeus/ i det här repot, aldrig från en fork. Ingen kod från PR:en körs på runnern:
-# skriptet och lockfilen checkas ut från PR:ens bas på main, Vercel CLI installeras med npm ci --ignore-scripts från
-# cloud/vercel/package-lock.json, källan packas med git archive och Vercel bygger på sin sida (ingen vercel build,
-# ingen --prebuilt, aldrig --prod). VERCEL_TOKEN finns bara i deploy-steget; saknas den blir jobbet grönt med en
-# notis. Resultatet blir en commit-status per projekt på exakt head-SHA:n. Inte en obligatorisk kontroll.
+# pull_request_target: workflowet, if-villkoret och skriptet kommer alltid från main, aldrig från PR:en. Bara PR:er
+# mot main från en gren zeus/<namn> i det här repot, aldrig från en fork. Ingen kod från PR:en körs på runnern:
+# Vercel CLI installeras med npm ci --ignore-scripts från main:s cloud/vercel/package-lock.json, PR:ens head hämtas
+# bara som data och packas med git archive, och Vercel bygger på sin sida (ingen vercel build, ingen --prebuilt,
+# aldrig --prod). Ingen cache. VERCEL_TOKEN finns i den egna miljön zeus-forhandsvisning (bara den, bara main) och
+# bara i deploy-steget; saknas den blir jobbet grönt med en notis. Resultatet blir en commit-status per projekt på
+# exakt head-SHA:n. Inte en obligatorisk kontroll. Miljön zeus-cloud används aldrig här.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened]
     branches: [main]
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: zeus-forhandsvisning-${{ github.event.pull_request.number }}
@@ -29,7 +30,7 @@ jobs:
       && github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: zeus-cloud
+    environment: zeus-forhandsvisning
     permissions:
       contents: read
       statuses: write
@@ -43,18 +44,18 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           if [[ "$HEAD_REPO" != "$REPO" ]]; then echo "PR från en fork förhandsvisas aldrig" >&2; exit 64; fi
-          if [[ ! "$HEAD_REF" =~ ^zeus/[A-Za-z0-9._/-]+$ ]]; then echo "Bara grenar zeus/" >&2; exit 64; fi
+          if [[ ! "$HEAD_REF" =~ ^zeus/[A-Za-z0-9._-]+$ ]]; then echo "Bara grenar zeus/<namn>" >&2; exit 64; fi
           for sha in "$HEAD_SHA" "$BASE_SHA"; do
             if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then echo "Ogiltig SHA" >&2; exit 64; fi
           done
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.sha }}
           path: zeus
           persist-credentials: false
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
-          python-version: '3.12'
+          python-version: '3.12.11'
       - name: Installera Vercel CLI (låst, utan installationsskript)
         run: npm ci --ignore-scripts --no-audit --no-fund --prefix zeus/cloud/vercel
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -66,9 +67,10 @@ jobs:
       - name: Välj projekt och packa källan (ingen token, ingen kod från PR:en)
         id: valj
         env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 -I zeus/cloud/vercel_forhandsvisning.py valj --repo pr --bas "$BASE_SHA" --head "$HEAD_SHA" --ut "$RUNNER_TEMP/kalla"
+        run: python3 -I zeus/cloud/vercel_forhandsvisning.py valj --repo pr --gren "$HEAD_REF" --bas "$BASE_SHA" --head "$HEAD_SHA" --ut "$RUNNER_TEMP/kalla"
       - name: Förhandsvisa hos Vercel (bara här finns VERCEL_TOKEN)
         if: steps.valj.outputs.projekt != ''
         env:

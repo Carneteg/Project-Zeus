@@ -2,7 +2,8 @@
 
 Workflowet läses som text, utan YAML-bibliotek, som i tests/test_sjalvbygge_arbetsflode.py. granska() samlar
 spärrarna; mutationsproven visar att varje spärr faller när den tas bort ur workflowet.
-1. Jobbet körs bara för PR:er mot main från en gren zeus/ i det här repot, aldrig från en fork.
+1. pull_request_target, så att workflow, villkor och skript alltid kommer från main. Jobbet körs bara för PR:er
+   mot main från en gren zeus/<namn> i det här repot, aldrig från en fork, i den egna miljön zeus-forhandsvisning.
 2. --prod och production förekommer aldrig; ingen vercel build och ingen --prebuilt.
 3. VERCEL_TOKEN finns bara i deploy-steget; inga andra hemligheter.
 4. Inga npm-skript och ingen kod från PR:en körs (npm ci --ignore-scripts, skriptet från basen på main).
@@ -62,10 +63,16 @@ def granska(text):
     k = kod(text)
     on = re.search(r"^on:\n((?:  .*\n)+)", k + "\n", re.MULTILINE)
     if on is None or on.group(1) != (
-            "  pull_request:\n    types: [opened, synchronize, reopened]\n    branches: [main]\n"):
-        fel.append("on ska vara exakt pull_request (opened, synchronize, reopened) mot main")
-    if "pull_request_target" in k or "workflow_run" in k:
-        fel.append("bara pull_request")
+            "  pull_request_target:\n    types: [opened, synchronize, reopened]\n    branches: [main]\n"):
+        fel.append("on ska vara exakt pull_request_target (opened, synchronize, reopened) mot main")
+    if re.search(r"\bpull_request:|workflow_run|workflow_dispatch|\bpush:", k):
+        fel.append("bara pull_request_target")
+    if "    environment: zeus-forhandsvisning\n" not in k or k.count("environment") != 1 or "zeus-cloud" in k:
+        fel.append("jobbet ska ha den egna miljön zeus-forhandsvisning och aldrig zeus-cloud")
+    if re.search(r"\bcache\b", k):
+        fel.append("ingen cache")
+    if "python-version: '3.12.11'" not in k:
+        fel.append("Python ska vara låst till 3.12.11")
     jobb = re.findall(r"^  ([A-Za-z0-9_-]+):\s*$", k.split("\njobs:\n", 1)[-1], re.MULTILINE)
     if jobb != ["forhandsvisning"]:
         fel.append(f"exakt ett jobb, fick {jobb}")
@@ -76,12 +83,12 @@ def granska(text):
             fel.append(f"{namn} saknas i jobbets if")
     if " || " in villkor or "!" in villkor.replace("!=", ""):
         fel.append("jobbets if får bara ha &&")
-    if '"$HEAD_REPO" != "$REPO"' not in k or "^zeus/[A-Za-z0-9._/-]+$" not in k:
+    if '"$HEAD_REPO" != "$REPO"' not in k or "^zeus/[A-Za-z0-9._-]+$" not in k:
         fel.append("första steget ska pröva fork och gren igen")
     if re.search(r"--prod\b|production|\bvercel\s+build\b|--prebuilt|vercel@|npx\b", k):
         fel.append("--prod, production, vercel build, --prebuilt och npx är förbjudna")
-    if not re.search(r"^permissions:\n  contents: read\n\n", k, re.MULTILINE):
-        fel.append("workflowets permissions ska vara bara contents: read")
+    if not re.search(r"^permissions: \{\}\n", k, re.MULTILINE):
+        fel.append("workflowets permissions ska vara tomma; rättigheterna sätts på jobbnivå")
     if "    permissions:\n      contents: read\n      statuses: write\n    steps:" not in k:
         fel.append("jobbets permissions ska vara contents: read och statuses: write")
     if "write-all" in k or "read-all" in k:
@@ -101,13 +108,18 @@ def granska(text):
         fel.append("första steget ska vara prövningen")
     kassa = [i for i, s in enumerate(alla) if "path: zeus" in s]
     pr = [i for i, s in enumerate(alla) if "path: pr" in s]
-    if len(kassa) != 1 or "ref: ${{ github.event.pull_request.base.sha }}" not in alla[kassa[0]]:
-        fel.append("skriptet och lockfilen ska checkas ut från PR:ens bas")
+    if len(kassa) != 1 or "ref: ${{ github.sha }}" not in alla[kassa[0]]:
+        fel.append("skriptet och lockfilen ska checkas ut från main (samma commit som workflowet)")
     if len(pr) != 1 or "ref: ${{ github.event.pull_request.head.sha }}" not in alla[pr[0]]:
         fel.append("PR:en ska checkas ut på exakt head-SHA")
     npm_steg = [i for i, s in enumerate(alla) if "npm ci" in s]
     if kassa and pr and npm_steg and not (kassa[0] < npm_steg[0] < pr[0]):
         fel.append("CLI:n ska installeras innan PR:en checkas ut")
+    valj = [s for s in alla if " valj " in s]
+    if len(valj) != 1 or '--gren "$HEAD_REF"' not in valj[0]:
+        fel.append("valj ska pröva grennamnet")
+    if re.search(r"working-directory|cd pr\b|--cwd pr", k):
+        fel.append("PR:en är aldrig arbetskatalog")
     for s in alla:
         if re.search(r"run:[^\n]*\bpython3\b", s) and "python3 -I zeus/cloud/vercel_forhandsvisning.py" not in s:
             fel.append("python körs bara med skriptet från basen")
@@ -145,11 +157,24 @@ class ArbetsflodetsSparrar(unittest.TestCase):
     def test_mutation_zeus_sparren(self):
         self.assert_faller(f"      && {GREN_SPARR}\n", "")
         self.assert_faller("'zeus/')", "'')")
-        self.assert_faller("^zeus/[A-Za-z0-9._/-]+$", "^.+$")
+        self.assert_faller("^zeus/[A-Za-z0-9._-]+$", "^zeus/[A-Za-z0-9._/-]+$")
+        self.assert_faller('--gren "$HEAD_REF" ', "")
 
     def test_mutation_bara_pull_request(self):
-        self.assert_faller("  pull_request:\n", "  pull_request_target:\n")
+        self.assert_faller("  pull_request_target:\n", "  pull_request:\n")
         self.assert_faller("    branches: [main]\n", "")
+        self.assert_faller("    types: [opened", "  push:\n    types: [opened")
+
+    def test_mutation_egen_miljo(self):
+        self.assert_faller("    environment: zeus-forhandsvisning\n", "    environment: zeus-cloud\n")
+        self.assert_faller("    environment: zeus-forhandsvisning\n", "")
+        self.assert_faller("          ref: ${{ github.sha }}\n", "          ref: ${{ github.event.pull_request.head.sha }}\n")
+        self.assert_faller("          path: zeus\n", "          path: zeus\n          working-directory: pr\n")
+
+    def test_mutation_ingen_cache_och_last_python(self):
+        self.assert_faller("          python-version: '3.12.11'\n",
+                           "          python-version: '3.12.11'\n          cache: pip\n")
+        self.assert_faller("'3.12.11'", "'3.12'")
 
     def test_mutation_aldrig_prod(self):
         for ny in ("--prod ", "--environment=production ", "--prebuilt "):
@@ -172,8 +197,8 @@ class ArbetsflodetsSparrar(unittest.TestCase):
         self.assert_faller("--prefix zeus/cloud/vercel", "--prefix pr/cloud/vercel")
         self.assert_faller("python3 -I zeus/cloud/vercel_forhandsvisning.py valj",
                            "python3 -I pr/cloud/vercel_forhandsvisning.py valj")
-        self.assert_faller("          ref: ${{ github.event.pull_request.base.sha }}\n          path: zeus",
-                           "          ref: ${{ github.event.pull_request.head.sha }}\n          path: zeus")
+        self.assert_faller("          ref: ${{ github.sha }}\n          path: zeus",
+                           "          ref: ${{ github.event.pull_request.base.sha }}\n          path: zeus")
         self.assert_faller("        run: python3 -I zeus/cloud/vercel_forhandsvisning.py valj",
                            "        run: (cd pr && npm install) && python3 -I zeus/cloud/vercel_forhandsvisning.py valj")
         self.assert_faller("        run: python3 -I zeus/cloud/vercel_forhandsvisning.py valj",
@@ -184,6 +209,7 @@ class ArbetsflodetsSparrar(unittest.TestCase):
         self.assert_faller("actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
                            "actions/checkout@v4", antal=2)
         self.assert_faller("      statuses: write\n", "      statuses: write\n      contents: write\n")
+        self.assert_faller("permissions: {}\n", "permissions:\n  contents: write\n")
         self.assert_faller("          persist-credentials: false\n", "", antal=2)
 
     def test_mutationsproven_tacker_varje_rad_i_granska(self):
@@ -256,11 +282,12 @@ class Skriptet(unittest.TestCase):
         git(self.repo, "commit", "-qm", "head")
         return git(self.repo, "rev-parse", "HEAD")
 
-    def valj(self, head):
+    def valj(self, head, gren="zeus/s-12345678-99"):
         ut = Path(self.tmp.name) / "kalla"
         utdata = Path(self.tmp.name) / "out"
         with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(utdata)}):
-            kod = vf.main(["valj", "--repo", str(self.repo), "--bas", self.bas, "--head", head, "--ut", str(ut)])
+            kod = vf.main(["valj", "--repo", str(self.repo), "--gren", gren, "--bas", self.bas, "--head", head,
+                           "--ut", str(ut)])
         return kod, utdata.read_text(encoding="utf-8") if utdata.exists() else "", ut
 
     def test_valj_bara_berorda_rotar_och_exakt_head(self):
@@ -286,8 +313,41 @@ class Skriptet(unittest.TestCase):
                 self.assertNotIn("projekt=ship", utdata)
 
     def test_ogiltig_sha_nekas(self):
-        kod = vf.main(["valj", "--repo", str(self.repo), "--bas", "main", "--head", self.bas, "--ut", "x"])
+        kod = vf.main(["valj", "--repo", str(self.repo), "--gren", "zeus/b-1", "--bas", "main", "--head", self.bas,
+                       "--ut", "x"])
         self.assertEqual(kod, 2)
+
+    def test_gren_med_fler_snedstreck_nekas(self):
+        head = self.commit({"admin/index.html": "g\n"})
+        for gren in ("zeus/a/b", "zeus/", "zeusx/a", "feature/a", "zeus/a b", "zeus/../main"):
+            with self.subTest(gren=gren):
+                kod, utdata, ut = self.valj(head, gren=gren)
+                self.assertEqual((kod, utdata), (2, ""))
+                self.assertFalse(ut.exists())
+        self.assertEqual(self.valj(head, gren="zeus/b-8e8e8e8e")[0], 0)
+
+    def test_lankar_ut_ur_kallan_nekas(self):
+        for mal in ("/etc/passwd", "../../../../etc/passwd"):
+            with self.subTest(mal=mal):
+                self.setUp()
+                (self.repo / "admin").mkdir(exist_ok=True)
+                os.symlink(mal, self.repo / "admin" / "lank")
+                head = self.commit({"admin/index.html": "h\n"})
+                kod, utdata, ut = self.valj(head)
+                self.assertEqual((kod, utdata), (2, ""))
+                self.assertFalse((ut / "admin" / "lank").is_symlink())
+
+    def test_tarfile_kraver_rattade_patchversioner(self):
+        self.assertTrue(vf.tarfile_sakert((3, 12, 11)))
+        self.assertTrue(vf.tarfile_sakert((3, 14, 0)))
+        self.assertTrue(vf.tarfile_sakert((3, 11, 13)))
+        self.assertFalse(vf.tarfile_sakert((3, 12, 10)))
+        self.assertFalse(vf.tarfile_sakert((3, 11, 12)))
+        self.assertFalse(vf.tarfile_sakert((3, 8, 99)))
+        with mock.patch.object(vf, "tarfile_sakert", return_value=False):
+            kod, _, ut = self.valj(self.commit({"admin/index.html": "i\n"}))
+        self.assertEqual(kod, 2)
+        self.assertFalse(ut.exists())
 
     def test_kommandot_ar_alltid_forhandsvisning(self):
         cmd = vf.deploy_kommando("/cli/vercel", "/kalla", "a" * 40, "12")
@@ -297,9 +357,12 @@ class Skriptet(unittest.TestCase):
         self.assertFalse(any("build" == a or "production" in a for a in cmd))
         self.assertFalse(any("token" in a.lower() for a in cmd), "token går bara via miljön")
 
-    def deploy(self, miljo, kor=None, projekt="admin,ship"):
+    def deploy(self, miljo, kor=None, projekt="admin,ship", filer=()):
         kalla = Path(self.tmp.name) / "kalla"
         kalla.mkdir(exist_ok=True)
+        for f in filer:
+            (kalla / f).parent.mkdir(parents=True, exist_ok=True)
+            (kalla / f).write_text("x", encoding="utf-8")
         ut = Path(self.tmp.name) / "resultat.json"
         args = SimpleNamespace(projekt=projekt, kalla=str(kalla), cli="/cli/vercel", head="b" * 40, pr="12", ut=str(ut))
         with mock.patch.dict(os.environ, miljo, clear=True):
@@ -327,6 +390,27 @@ class Skriptet(unittest.TestCase):
         self.assertEqual([(r["projekt"], r["ok"], r["url"]) for r in data["resultat"]],
                          [("project-zeus-admin", True, "https://project-zeus-admin-abc.vercel.app"),
                           ("project-zeus-ship", False, None)])
+
+    def test_deploy_provar_kallan_igen_innan_token_anvands(self):
+        with self.assertRaises(vf.Nekad):
+            self.deploy({"VERCEL_TOKEN": "t"}, filer=("admin/vercel.ts",))
+
+    def test_produktionsspärren_i_skriptet(self):
+        for extra in ("--prod", "--prod=true", "--environment=production", "--target=production"):
+            with self.subTest(extra=extra):
+                with self.assertRaises(vf.Nekad):
+                    vf.aldrig_produktion(["vercel", "deploy", extra])
+        self.assertEqual(vf.aldrig_produktion(["vercel", "deploy"]), ["vercel", "deploy"])
+        with mock.patch.object(vf, "aldrig_produktion", side_effect=vf.Nekad("x")):
+            with self.assertRaises(vf.Nekad):
+                vf.deploy_kommando("/cli", "/k", "a" * 40, "1")
+
+    def test_status_nekar_okant_projekt(self):
+        for rad in ({"rot": "zeus", "projekt": "project-zeus-admin"},
+                    {"rot": "admin", "projekt": "project-zeus-ship"}):
+            with self.subTest(rad=rad):
+                with self.assertRaises(vf.Nekad):
+                    vf.status_poster([dict(rad, ok=True, url="https://a.vercel.app", fel="")])
 
     def test_okant_projekt_nekas(self):
         for projekt in ("", "admin,admin", "admin,../x", "zeus"):

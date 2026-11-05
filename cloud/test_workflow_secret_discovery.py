@@ -200,5 +200,18 @@ class WorkflowCredentialDiscovery(unittest.TestCase):
         self.assertEqual(credential_workflows(sources), frozenset())
 
 
+    def test_preview_environment_is_separate_from_zeus_cloud(self):
+        # Förhandsvisningen (zeus/-grenar) har en egen miljö med bara VERCEL_TOKEN; zeus-cloud öppnas aldrig för den.
+        named = re.compile(r"(?m)^[ \t]*environment:[ \t]*([A-Za-z0-9_-]+)[ \t]*$")
+        preview = ".github/workflows/zeus-forhandsvisning.yml"
+        by_path = {path: set(named.findall(source)) for path, source in workflow_sources().items()}
+        self.assertEqual(by_path[preview], {"zeus-forhandsvisning"})
+        self.assertEqual(
+            {path for path, names in by_path.items() if "zeus-forhandsvisning" in names},
+            {preview},
+        )
+        self.assertNotIn("environment: zeus-cloud", workflow_sources()[preview])
+        self.assertIn(preview, CREDENTIAL_WORKFLOWS)
+
 if __name__ == "__main__":
     unittest.main()

@@ -60,9 +60,11 @@ WORKFLOWS = {
         "placements": [("verkstall", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },
     ".github/workflows/zeus-forhandsvisning.yml": {
-        # Alternativ A (Tobias 2026-11-05): förhandsvisning av zeus/-grenar hos Vercel. Bara VERCEL_TOKEN,
-        # bara i deploy-steget (steg 6). Spärrarna i övrigt: cloud/test_vercel_forhandsvisning.py.
-        "blob": "beaaf5c20bc417d3331e16cec2bbb67f3444820f",
+        # Alternativ A (Tobias 2026-11-05): förhandsvisning av zeus/-grenar hos Vercel. pull_request_target från main,
+        # den egna miljön zeus-forhandsvisning (bara VERCEL_TOKEN, bara main), aldrig zeus-cloud. Token bara i
+        # deploy-steget (steg 6). Spärrarna i övrigt: cloud/test_vercel_forhandsvisning.py.
+        "blob": "6cde7c2309f5d1f939bc81e2eaca2c5c33877b55",
+        "environment": "zeus-forhandsvisning",
         "jobs": {"forhandsvisning": {"VERCEL_TOKEN"}},
         "placements": [("forhandsvisning", 6, "VERCEL_TOKEN")],
     },
@@ -72,7 +74,14 @@ SECRET_REFERENCE = re.compile(
     r"\$\{\{\s*secrets\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}"
 )
 JOB = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$", re.MULTILINE)
-ENVIRONMENT = re.compile(r"^    environment:\s*zeus-cloud\s*$", re.MULTILINE)
+DEFAULT_ENVIRONMENT = "zeus-cloud"
+
+
+def environment_line(name):
+    return re.compile(r"^    environment:\s*%s\s*$" % re.escape(name), re.MULTILINE)
+
+
+ENVIRONMENT = environment_line(DEFAULT_ENVIRONMENT)
 STEP_ITEM = re.compile(r"^      -(?:\s|$)")
 
 
@@ -99,7 +108,7 @@ def reviewed_text(path, data=None):
         raise CredentialBoundaryError(f"{path}: workflow is not UTF-8") from error
 
 
-def credential_inventory(text):
+def credential_inventory(text, environment=DEFAULT_ENVIRONMENT):
     marker = re.search(r"^jobs:\s*$", text, re.MULTILINE)
     if marker is None:
         raise CredentialBoundaryError("workflow has no jobs mapping")
@@ -122,9 +131,9 @@ def credential_inventory(text):
             )
         if not references:
             continue
-        if not ENVIRONMENT.search(block):
+        if not environment_line(environment).search(block):
             raise CredentialBoundaryError(
-                f"{name}: secret reference without environment zeus-cloud"
+                f"{name}: secret reference without environment {environment}"
             )
         inventory[name] = set(references)
     return inventory
@@ -176,7 +185,8 @@ def credential_placements(text):
 
 
 def validate_reviewed_semantics(path, text):
-    inventory = credential_inventory(text)
+    environment = WORKFLOWS[path].get("environment", DEFAULT_ENVIRONMENT)
+    inventory = credential_inventory(text, environment)
     placements = credential_placements(text)
     contract = WORKFLOWS[path]
     if inventory != contract["jobs"]:
@@ -351,7 +361,7 @@ class WorkflowCredentialBoundary(unittest.TestCase):
         )
         self.assertNotEqual(changed, text)
         self.assertEqual(
-            credential_inventory(changed),
+            credential_inventory(changed, "zeus-forhandsvisning"),
             WORKFLOWS[path]["jobs"],
             "the job-to-secret set alone must reproduce the gap",
         )
@@ -360,6 +370,25 @@ class WorkflowCredentialBoundary(unittest.TestCase):
             validate_reviewed_semantics(path, changed)
         self.assert_unreviewed_mutation(
             path, lambda data: data.replace(needle.encode(), b"", 1))
+
+
+    def test_preview_never_uses_zeus_cloud(self):
+        path = ".github/workflows/zeus-forhandsvisning.yml"
+        text = (ROOT / path).read_text(encoding="utf-8")
+        changed = text.replace(
+            "    environment: zeus-forhandsvisning\n",
+            "    environment: zeus-cloud\n",
+            1,
+        )
+        self.assertNotEqual(changed, text)
+        with self.assertRaisesRegex(
+                CredentialBoundaryError, "without environment zeus-forhandsvisning"):
+            validate_reviewed_semantics(path, changed)
+        self.assertEqual(WORKFLOWS[path]["environment"], "zeus-forhandsvisning")
+        self.assertTrue(all(
+            contract.get("environment", DEFAULT_ENVIRONMENT) == DEFAULT_ENVIRONMENT
+            for other, contract in WORKFLOWS.items() if other != path
+        ))
 
 
 if __name__ == "__main__":
