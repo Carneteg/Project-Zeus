@@ -400,13 +400,59 @@ class SitesAdmin(unittest.TestCase):
             self.assertTrue(am.fil_orsak(sfil("+const a=1;\n", namn)), namn)
         self.assertFalse(hasattr(am, "sites_orsak"), "tillåtlistan för diffen är borttagen")
 
-    def test_klientprov_ensamma_ar_bk_a(self):
-        prov = ({"filename": "sites-admin/test-beslut.cjs", "status": "modified"},
-                {"filename": "sites-admin/tests/kort.test.mjs", "status": "added"})
-        gh, skriv, z, ut = kor(filer=prov)
+    PROV = ({"filename": "sites-admin/test-beslut.cjs", "status": "modified"},
+            {"filename": "sites-admin/tests/kort.test.mjs", "status": "added"})
+
+    def undantag_pa(self):
+        orig = am.KLIENTPROV_UNDANTAG
+        am.KLIENTPROV_UNDANTAG = True
+        self.addCleanup(setattr, am, "KLIENTPROV_UNDANTAG", orig)
+
+    def kor_prov(self, lagen, truncated=False):
+        z = FakeZeus()
+        gh, skriv = FakeGitHub(filer=self.PROV), FakeGitHub(filer=self.PROV)
+        orig = gh.get
+
+        def get(path):
+            if path.startswith("/git/trees/"):
+                gh.anrop.append(("GET", path))
+                return 200, {"truncated": truncated, "tree": [{"path": p, "mode": m} for p, m in lagen.items()]}
+            return orig(path)
+        gh.get = get
+        return gh, skriv, z, am.hantera(gh, skriv, z, kandidat(), None)
+
+    def test_undantaget_for_klientprov_ar_avstangt(self):
+        """P3-2: zeus-qodo-tester.yml kör PR-kod med QODO_API_KEY; tills den är rättad är klientprov C."""
+        self.assertIs(am.KLIENTPROV_UNDANTAG, False)
+        gh, skriv, z, ut = kor(filer=self.PROV)
+        self.assertEqual((skriv.puts(), z.anrop), ([], []))
+        self.assertIn("undantaget för klientproven är avstängt", ut)
+        wf = (REPO / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
+        self.assertIn("QODO_API_KEY", wf, "läckan finns kvar; slå på undantaget först när den är rättad")
+        autonomi = (REPO / am.AUTONOMI).read_text(encoding="utf-8")
+        self.assertIn("undantaget avstängt", autonomi)
+
+    def test_klientprov_ensamma_som_vanliga_filer_ar_bk_a_nar_undantaget_ar_pa(self):
+        self.undantag_pa()
+        lagen = {"sites-admin/test-beslut.cjs": "100644", "sites-admin/tests/kort.test.mjs": "100644"}
+        gh, skriv, z, ut = self.kor_prov(lagen)
         self.assertEqual(len(skriv.puts()), 1, ut)
+        self.assertIn(("GET", "/git/trees/%s?recursive=1" % R), gh.anrop, "läget läses på exakt head")
+
+    def test_symlank_eller_annat_lage_ar_c(self):
+        """P3-3: ett klientprov är BK-A bara med läget 100644."""
+        self.undantag_pa()
+        for lage in ("120000", "100755", "160000", None):
+            lagen = {"sites-admin/test-beslut.cjs": lage, "sites-admin/tests/kort.test.mjs": "100644"}
+            gh, skriv, z, ut = self.kor_prov({k: v_ for k, v_ in lagen.items() if v_})
+            self.assertEqual((skriv.puts(), z.anrop), ([], []), lage)
+            self.assertIn("inte en vanlig fil", ut)
+        gh, skriv, z, ut = self.kor_prov({"sites-admin/test-beslut.cjs": "100644",
+                                          "sites-admin/tests/kort.test.mjs": "100644"}, truncated=True)
+        self.assertEqual(skriv.puts(), [], "ett trunkerat träd ger C")
 
     def test_klientprov_med_annan_fil_ar_c(self):
+        self.undantag_pa()
         for annan in ("docs/plan/x.md", "sites-admin/src/js/a.js"):
             gh, skriv, z, ut = kor(filer=({"filename": "sites-admin/test-beslut.cjs", "status": "modified"},
                                           {"filename": annan, "status": "modified"}))
@@ -414,11 +460,12 @@ class SitesAdmin(unittest.TestCase):
             self.assertIn("BK-C", ut)
 
     def test_klientprov_som_flyttas_eller_tas_bort_ar_c(self):
+        self.undantag_pa()
         for f in ({"filename": "sites-admin/test-beslut.cjs", "status": "removed"},
                   {"filename": "sites-admin/test-ny.cjs", "status": "renamed", "previous_filename": "sites-admin/build.mjs"},
                   {"filename": "sites-admin/test-x.mjs", "status": "added"},
                   {"filename": "sites-admin/tests/x.test.cjs", "status": "added"}):
-            self.assertTrue(am.fil_orsak(f, True), f)
+            self.assertTrue(am.fil_orsak(dict(f, mode="100644"), True), f)
 
 
 class Skarpning(unittest.TestCase):

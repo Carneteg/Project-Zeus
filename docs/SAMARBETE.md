@@ -534,3 +534,5 @@ Koordinatorns beslut 2026-11-05: grinden lättas inte mer.
 - En mall för nya migrationer står i docs/zeus/DRIFT.md och AGENTS.md.
 - zeus-drift-lint.yml klassar nya och ändrade migrationer i varje PR, som information.
 - Exemplet MALL_900 ger BK-A och är provat mot en lokal Postgres 16.
+
+Rättning efter ACK med P3 på e0b9fd2: undantaget för klientproven är avstängt (`KLIENTPROV_UNDANTAG = False`) så länge `zeus-qodo-tester.yml` kör PR-kod med `QODO_API_KEY`; när det slås på krävs läget 100644 på exakt head (tree-API), annars C. TODO i 236: kvitteringstriggern ska kräva `besvarad_via = 'svara'` när 239 är i drift. #555 (d847635) är intagen; #556 mergas efter #555.

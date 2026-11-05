@@ -68,7 +68,9 @@ ett flöde i Kommandobryggan, inte i beslutskön.
   (`tests/test_drift_klassa.py`, `tests/test_zeus_drift.py`), och dess beskrivning `docs/zeus/DRIFT.md`;
 - auto-mergen (fas 2, steg 5): `scripts/auto_merge.py` och dess prov `tests/test_auto_merge.py`;
 - Kommandobryggan, `sites-admin/`, som körs med Tobias session. Undantag: klientproven (`test-*.cjs` och
-  `tests/*.test.mjs` under `sites-admin/`) är BK-A när ingen annan fil i PR:en ändras;
+  `tests/*.test.mjs` under `sites-admin/`) är BK-A när ingen annan fil i PR:en ändras och de är vanliga filer
+  (läge 100644, ingen symlänk). Tills `.github/workflows/zeus-qodo-tester.yml` inte längre kör PR-kod med Qodos
+  nyckel är undantaget avstängt, och klientproven är då C som resten av `sites-admin/`;
 - i auto-mergen varje migration i `supabase/migrations/`, också en ändrad migration som redan är i drift, oavsett
   vad driftflödets klassare säger. Kedjan auto-merge följd av drift går aldrig utan en människa; driftflödet gäller
   bara en migration som en människa har mergat;

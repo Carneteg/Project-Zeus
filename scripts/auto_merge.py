@@ -95,6 +95,9 @@ C_FRAN_AUTONOMI = (
     "tests/test_drift_klassa.py",
     "tests/test_zeus_drift.py",
     "docs/zeus/DRIFT.md",
+    "scripts/drift_lint.py",
+    ".github/workflows/zeus-drift-lint.yml",
+    ".github/workflows/zeus-qodo-tester.yml",
     "scripts/auto_merge.py",
     "tests/test_auto_merge.py",
     "sites-admin/",
@@ -139,6 +142,11 @@ C_LISTA = tuple(dict.fromkeys(C_FRAN_AUTONOMI + tuple(p for p, _ in C_EXTRA) + C
 MIGRATIONER = "supabase/migrations/"
 # Klientproven körs bara i CI (Kontrakt, utan hemligheter), aldrig med Tobias session.
 KLIENTPROV = re.compile(r"^sites-admin/(?:test-[a-z0-9-]+\.cjs|tests/[a-z0-9_-]+\.test\.mjs)$")
+# AVSTÄNGT (P3-2): .github/workflows/zeus-qodo-tester.yml kör PR-kod med QODO_API_KEY. Tills den läckan är rättad i
+# en egen PR är undantaget för klientproven avstängt, och ett klientprov är C som resten av sites-admin/. Slå på
+# (True) bara i samma PR som rättar Qodo-workflowet, och uppdatera då AUTONOMI.md.
+KLIENTPROV_UNDANTAG = False
+VANLIG_FIL = "100644"   # ett klientprov är BK-A bara som vanlig fil (ingen symlänk, inget körbart läge, ingen submodul)
 
 # De obligatoriska kontrollerna på main (jobben i .github/workflows/kontrakt.yml; provet håller listan lika).
 OBLIGATORISKA = (
@@ -188,9 +196,13 @@ def fil_orsak(fil, bara_klientprov=False):
     if not kanonisk(namn) or (forra is not None and not kanonisk(forra)):
         return "ogiltig sökväg (inte kanonisk)"
     if KLIENTPROV.match(namn) and forra is None and fil.get("status") in ("added", "modified"):
-        if bara_klientprov:
-            return None
-        return "C-listan: klientprovet %s är BK-A bara när ingen annan fil ändras" % namn
+        if not KLIENTPROV_UNDANTAG:
+            return "C-listan: undantaget för klientproven är avstängt (QODO_API_KEY i zeus-qodo-tester.yml)"
+        if not bara_klientprov:
+            return "C-listan: klientprovet %s är BK-A bara när ingen annan fil ändras" % namn
+        if fil.get("mode") != VANLIG_FIL:
+            return "C-listan: klientprovet %s är inte en vanlig fil (läge %s)" % (namn, fil.get("mode") or "okänt")
+        return None
     for p in (forra, namn):
         if p is not None and (o := c_listad(p)):
             return o
@@ -268,6 +280,14 @@ class LatGitHub:
 
     def call(self, method, path, body=None):
         return self._g().call(method, path, body)
+
+
+def fillagen(gh, sha):
+    """{sökväg: läge} för hela trädet på exakt sha (GitHubs tree-API), eller None om trädet inte kunde läsas helt."""
+    code, svar = gh.get("/git/trees/%s?recursive=1" % sha)
+    if code != 200 or not isinstance(svar, dict) or svar.get("truncated") or not isinstance(svar.get("tree"), list):
+        return None
+    return {t.get("path"): t.get("mode") for t in svar["tree"] if isinstance(t, dict)}
 
 
 def andrade_filer(gh, nr):
@@ -388,6 +408,9 @@ def hantera(gh, skriv, zeus, k, gren):
         return "#%d: ingen auto-merge: %s" % (nr, fel)
     head = pr["head"]["sha"]
     bara_prov = all(isinstance(f.get("filename"), str) and KLIENTPROV.match(f["filename"]) for f in filer)
+    if bara_prov and KLIENTPROV_UNDANTAG:
+        lagen = fillagen(gh, head)
+        filer = [dict(f, mode=(lagen or {}).get(f["filename"])) for f in filer]
     c = ["%s (%s)" % (f["filename"], o) for f in filer if (o := fil_orsak(f, bara_prov))]
     if c:
         return "#%d: ingen auto-merge: BK-C, filer i C-listan ändras: %s; Tobias beslutar" % (nr, "; ".join(c[:5]))

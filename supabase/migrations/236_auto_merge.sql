@@ -562,6 +562,8 @@ begin
   return null;
 end $$;
 revoke all on function zeus_automerge_larm_svar() from public, anon, authenticated, service_role;
+-- TODO (P3-1, uppföljning efter 239 i drift): kräv också besvarad_via = 'svara' i triggerns villkor, så att bara
+-- ett svar via zeus_agarbeslut_svara räknas som att en människa har tittat. Görs i en egen migration efter 239.
 drop trigger if exists zeus_automerge_larm_svar on zeus_agarbeslut;
 create trigger zeus_automerge_larm_svar after update of status on zeus_agarbeslut
   for each row when (new.fragat_av = 'automerge' and new.status in ('ja', 'nej') and old.status = 'vantar'
