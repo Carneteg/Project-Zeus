@@ -177,7 +177,8 @@
     "218",
     "219",
     "220",
-    "221"
+    "221",
+    "223"
   ],
   "ej_i_drift": [
     "039",
@@ -187,7 +188,6 @@
     "130",
     "131",
     "132",
-    "223",
     "222"
   ],
   "driftordning": {
@@ -258,7 +258,7 @@
     "219": "Driftsatt 2026-11-05 kl. 06:05:03 UTC från merge 0d259cd (#488, självtestets testprojekt pausade), Supabase-version 20261105060503. Markör zeus.drift_ja: '219 Tobias i chatten 2026-11-05: ja merga 488 och kör 219'. Exakt körtext verifierad mot lagrad SQL; md5 ad47c942cc5e34475032893c74e984d9. Torrkörning med rollback 3/3 och driftprov zeus_selftest_paritet_219 3/3. DDL-vakt: 3 rader med markör, 0 utanför flödet. Security oförändrat 13/0/132/1, performance oförändrat 117/14/1. Kvitto docs/reviews/MIGRATION-219-DRIFT-2026-11-05.md.",
     "220": "Driftsatt 2026-11-05 kl. 06:28:17 UTC från merge 2f4d81a (#517), Supabase-version 20261105062817. Markör zeus.drift_ja: '220 Tobias i chatten 2026-11-05: ja merga 517 och kör 220'. Exakt körtext verifierad mot lagrad SQL; md5 6ab8cebc5adbf5202b2059c75b8fa350. Torrkörning med rollback: aterstallning 4/4, leveranssteg 8/8, driftstatus 4/4. Samma i drift efter installation. DDL-vakt: 2 rader med markör, 0 utanför flödet. Platstaket oförändrat (platser_max 10, platser_fran_start 3). Security oförändrat 13/0/132/1. Kvitto docs/reviews/MIGRATION-220-DRIFT-2026-11-05.md.",
     "221": "Driftsatt 2026-11-05 kl. 07:13:37 UTC från merge fcbe700 (#521), Supabase-version 20261105071337. Markör zeus.drift_ja: '221 Tobias i chatten 2026-11-05: ja merga 519 och 521 och kör 221'. Exakt körtext verifierad mot lagrad SQL; md5 6b61153551b788094c481a40526672a3. Torrkörning med rollback och driftprov zeus_selftest_agentaktivitet_221 5/5. DDL-vakt: 8 rader med markör, 0 utanför flödet. Första installationsförsöket 07:06 avbröts av Supabase-kopplingens säkerhetsfråga (drop policy if exists) utan att något ändrades; andra försöket med Tobias vid skärmen lyckades. Security oförändrat 13/0/132/1. Workflowet zeus-agentaktivitet.yml rapporterar från och med nu. Kvitto docs/reviews/MIGRATION-221-DRIFT-2026-11-05.md.",
-    "223": "Kör efter 222, eller oberoende av den (223 rör inte 222:s objekt). Klassen las-stor (lucka 3): kontrollerna av klass i zeus_klasser, zeus_routing, zeus_model_locks och zeus_vaxel_log får las-stor, en routningsrad gemini_vertex_eu / gemini-3.8-flash, spärren zeus_las_stor_guard på zeus_routing och zeus_model_locks och inställningen vaxel.stor_kontext_tokens (100 000). Växeln (supabase/functions/vaxel) måste driftsättas om efter migrationen för att regeln och det hårda stoppet las_stor_eu_nere ska gälla i anropen. Självtest zeus_selftest_las_stor_223 6/6.",
+    "223": "Driftsatt 2026-11-05 kl. 11:15:52 UTC från main eacc51e (#529 + #534), Supabase-version 20261105111552. Markör zeus.drift_ja: '223 Tobias ja i beslutskön 2026-11-05 (fråga 4a5c235b)'. Exakt körtext verifierad mot lagrad SQL; md5 735262b4c6683dbc9af1c3b38f014509. Torrkörning med rollback och driftprov zeus_selftest_las_stor_223 6/6. DDL-vakt: 16 rader med markör, 0 utanför flödet. Security oförändrat 13/0/132/1. Växeln måste driftsättas om innan regeln gäller i anropen. Kvitto docs/reviews/MIGRATION-223-DRIFT-2026-11-05.md.",
     "222": "Kör efter 221. Budgethöjning för en planerad byggorder efter ägarens ja på en modellbudget-fråga (201): zeus_byggorder_budget_hoj(order, belopp, beslut), bara service_role, högst bygge.order_max_sek och inom cellens återstående byggbudget; verkställer ja:et i samma transaktion. Självtest zeus_selftest_budget_hoj_222 7/7. Ej i drift; kräver eget ja."
   }
 }
