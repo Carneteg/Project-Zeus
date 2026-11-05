@@ -319,7 +319,8 @@
       },
       "angra": true,
       "status": "migration 038",
-      "sites": "byggd"
+      "sites": "byggd",
+      "anmarkning": "Bara information sedan 228 (Tobias 2026-11-05: spärren för personuppgifter tas bort): växeln läser inte fältet och standardvärdet är true."
     },
     {
       "id": "leverantor.beskrivning",

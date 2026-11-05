@@ -75,6 +75,12 @@ end $$;
 select pg_temp.rott('kravet läggs inte till efter en ägaredit', array[1]);
 rollback;
 
+-- A5. Spärrmönstret träffar ingenting (bara exakta meningar byts, som före Qodos fynd): prov 1 rött.
+begin;
+create or replace function zeus_personuppgifter_sparrmonster_228() returns text language sql immutable set search_path = '' as $f$ select '^$' $f$;
+select pg_temp.rott('redigerad spärrmening står kvar', array[1]);
+rollback;
+
 -- B. En uteslutning av de två i zeus_modell_anropbar (den spärr Tobias inte vill ha): proven 3 och 4 röda.
 begin;
 do $$ begin

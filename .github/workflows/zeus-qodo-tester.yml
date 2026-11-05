@@ -16,6 +16,9 @@ name: Zeus Qodo-tester (pilot)
 #              PR:ens kod. 228: publiceringssteget ser QODO_API_KEY bara för att pröva filerna mot den innan något
 #              skrivs; ingen kod från PR:en körs i jobbet. Inte en obligatorisk kontroll.
 #   Kvar (docs/specs/MODELLROLLER.md 4): kod som Qodo kör kan skicka nyckeln ut över nätet.
+#   Grind (228, Qodo #546): jobben plats och testa avbryts i första steget, innan någon plats tas och innan
+#   nyckeln läses, om inte repo-variabeln QODO_PILOT_ISOLERAD är 'true'. Variabeln sätter bara Tobias (C-steget:
+#   kortlivad pilotnyckel och isolering). Nyckelskannern finns kvar som extra skydd.
 on:
   workflow_dispatch:
     inputs:
@@ -48,6 +51,14 @@ jobs:
       nummer: ${{ steps.plats.outputs.nummer }}
       andrade: ${{ steps.plats.outputs.andrade }}
     steps:
+      - name: Grind för Tobias C-steg (bara med isolerad pilot)
+        env:
+          ISOLERAD: ${{ vars.QODO_PILOT_ISOLERAD }}
+        run: |
+          if [ "$ISOLERAD" != "true" ]; then
+            echo "Qodo-piloten kör inte: repo-variabeln QODO_PILOT_ISOLERAD är inte true. Den sätts bara av Tobias när en kortlivad pilotnyckel och isolering finns (docs/specs/MODELLROLLER.md 4)." >&2
+            exit 1
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main
@@ -72,6 +83,14 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Grind för Tobias C-steg (bara med isolerad pilot)
+        env:
+          ISOLERAD: ${{ vars.QODO_PILOT_ISOLERAD }}
+        run: |
+          if [ "$ISOLERAD" != "true" ]; then
+            echo "Qodo-piloten kör inte: repo-variabeln QODO_PILOT_ISOLERAD är inte true. Den sätts bara av Tobias när en kortlivad pilotnyckel och isolering finns (docs/specs/MODELLROLLER.md 4)." >&2
+            exit 1
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main

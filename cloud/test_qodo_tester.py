@@ -822,6 +822,43 @@ class Arbetsflodet(unittest.TestCase):
         self.assertNotIn("SUPABASE", self.text)
         self.assertEqual(self.text.count("secrets."), 2)
 
+    GRIND = re.compile(
+        r"    steps:\n      - name: Grind för Tobias C-steg \(bara med isolerad pilot\)\n"
+        r"        env:\n          ISOLERAD: \$\{\{ vars\.QODO_PILOT_ISOLERAD \}\}\n"
+        r"        run: \|\n((?:          .*\n)+)      - ")
+
+    def grind(self, namn):
+        m = self.GRIND.search(self.jobb()[namn])
+        self.assertIsNotNone(m, f"{namn}: grinden är inte första steget")
+        return "\n".join(r[10:] for r in m.group(1).splitlines())
+
+    def test_grinden_isolerad_pilot_gar_forst_och_utan_nyckel(self):
+        # 228 (Qodo #546, High): utan Tobias C-steg (kortlivad pilotnyckel och isolering) kör inget jobb Qodo.
+        for namn in ("plats", "testa"):
+            run = self.grind(namn)
+            self.assertIn('if [ "$ISOLERAD" != "true" ]; then', run)
+            self.assertIn("exit 1", run)
+            self.assertNotIn("secrets.", run)
+            fore = self.jobb()[namn].split("- name: Grind för Tobias C-steg")[0]
+            self.assertNotIn("QODO_API_KEY", fore, namn)
+            self.assertNotIn("qodo_tester.py", fore, namn)
+        self.assertEqual(self.text.count("- name: Grind för Tobias C-steg"), 2)
+        self.assertEqual(self.text.count("${{ vars.QODO_PILOT_ISOLERAD }}"), 2)
+        self.assertIn("needs: [plats, testa]", self.jobb()["publicera"], "publicera kör bara efter båda grindarna")
+        self.assertIn("QODO_PILOT_ISOLERAD", (ROOT / "docs" / "specs" / "MODELLROLLER.md").read_text(encoding="utf-8"))
+
+    def test_grinden_stoppar_om_variabeln_inte_ar_exakt_true(self):
+        for namn in ("plats", "testa"):
+            run = self.grind(namn)
+            for varde, kod in (("", 1), ("false", 1), ("TRUE", 1), ("true ", 1), ("1", 1), ("true", 0)):
+                with self.subTest(namn=namn, varde=varde):
+                    r = subprocess.run(["sh", "-c", run], env={"ISOLERAD": varde, "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
+                    self.assertEqual(r.returncode, kod)
+            # Mutationsprov: utan exit 1 går jobbet vidare med variabeln osatt.
+            muterad = run.replace("exit 1", "true")
+            self.assertEqual(subprocess.run(["sh", "-c", muterad], env={"ISOLERAD": "", "PATH": "/usr/bin:/bin"},
+                                            capture_output=True).returncode, 0)
+
     def test_installationsskripten_kors_aldrig(self):
         # P3-3: två paket i lockfilen har installationsskript; workflowet kör npm ci med --ignore-scripts.
         lock = json.loads((ROOT / "cloud" / "qodo" / "package-lock.json").read_text())

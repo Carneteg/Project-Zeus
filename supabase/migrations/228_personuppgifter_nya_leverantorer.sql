@@ -15,6 +15,8 @@
 --    personuppgifter (eller krävde tillstånd för dem) får den meningen utbytt mot att spärren är borttagen. Bara den
 --    meningen byts (replace), så att en ägaredit i övrigt står kvar; saknas meningen läggs beslutet till sist.
 --    Moonshots krav på Tobias uttryckliga tillstånd innan opublicerat material skickas (0.6) står kvar.
+--    En redigerad anteckning: varje mening som fortfarande spärrar personuppgifter tas bort oavsett formulering
+--    (zeus_personuppgifter_sparrmonster_228). Standardvärdet för kolumnen blir true.
 --    Kolumnen står kvar (Kommandobryggan visar den) men styr ingenting.
 -- 2. Växeln (samma PR): PERSONUPPGIFTSSPARR, personuppgiftSkip och kontraktsfältet utan_personuppgifter är
 --    borttagna, så spärren kan inte komma tillbaka genom en flagga. Växeln måste driftsättas om med 228.
@@ -28,6 +30,19 @@
 -- ================================================================ 1. leverantörerna
 
 update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok;
+-- Qodo (#546, Low): en ny leverantör får true. Kolumnen är bara information (Kommandobryggan visar den); växeln läser
+-- den inte.
+alter table zeus_providers alter column personuppgifter_ok set default true;
+
+-- En mening som spärrar personuppgifter, i de formuleringar anteckningarna har haft (inga/inte för/aldrig/utan/ej
+-- personuppgifter, personuppgifter kräver/sätts/får inte, personuppgifter_ok sätts). Beslutsmeningen matchar inte.
+create or replace function zeus_personuppgifter_sparrmonster_228()
+returns text language sql immutable set search_path = '' as $$
+  select '(\m(inga|inte|aldrig|utan|ej|förbjud\w*)\s+([^\s.!?]+\s+){0,3}personuppgift(er|erna)?\M)'
+         || '|(\mpersonuppgift(er|erna)?\s+(kräver|krävs|sätts|får\s+inte|ska\s+inte|skickas\s+inte|tillåts\s+inte)\M)'
+         || '|(\mpersonuppgifter_ok\s+(sätts|är\s+false)\M)'
+$$;
+revoke all on function zeus_personuppgifter_sparrmonster_228() from public, anon, authenticated, service_role;
 
 -- Den nya anteckningen för en leverantör: meningen som spärrade personuppgifter byts mot beslutet, och resten av
 -- anteckningen (även en ägaredit) står kvar. Saknas beslutet läggs det till sist. För moonshot byts bara delen om
@@ -53,6 +68,11 @@ begin
     when 'nebius' then replace(a, 'Delad endpoint garanterar inte region; personuppgifter kräver dessutom en dedikerad EU-endpoint (ADR-001).',
                                'Delad endpoint garanterar inte region (ADR-001). ' || beslut)
     else a end;
+  -- Qodo (#546): en redigerad anteckning kan formulera spärren annorlunda. Varje mening som fortfarande spärrar
+  -- personuppgifter tas bort, oavsett hur den är formulerad; övriga meningar står kvar.
+  a := coalesce((select string_agg(m, ' ' order by n)
+                   from unnest(regexp_split_to_array(btrim(a), '(?<=[.!?])\s+')) with ordinality x(m, n)
+                  where m <> '' and m !~* public.zeus_personuppgifter_sparrmonster_228()), '');
   if p_id = 'moonshot' and position('inget opublicerat material utan Tobias uttryckliga tillstånd' in a) = 0 then
     a := coalesce(nullif(btrim(a), '') || ' ', '') || krav;
   end if;
@@ -241,26 +261,40 @@ begin
       if coalesce(v.anteckning, '') not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%' then
         msg := coalesce(msg || '; ', '') || v.id || ': anteckningen säger inte att spärren är borttagen';
       end if;
-      if v.anteckning ~* '(inte för personuppgifter|inga personuppgifter|aldrig personuppgifter|personuppgifter kräver|personuppgifter_ok sätts av)' then
+      if v.anteckning ~* zeus_personuppgifter_sparrmonster_228() then
         msg := coalesce(msg || '; ', '') || v.id || ': anteckningen spärrar fortfarande personuppgifter';
       end if;
     end loop;
     if (select count(*) from zeus_providers where id in ('deepseek', 'xiaomi_mimo')) <> 2 then msg := coalesce(msg || '; ', '') || 'en leverantör saknas'; end if;
+    if (select column_default from information_schema.columns where table_schema = 'public' and table_name = 'zeus_providers'
+         and column_name = 'personuppgifter_ok') is distinct from 'true' then
+      msg := coalesce(msg || '; ', '') || 'standardvärdet för personuppgifter_ok är inte true';
+    end if;
     -- Moonshot: kravet på tillstånd för opublicerat material står kvar (0.6), också efter en ägaredit.
     if (select anteckning from zeus_providers where id = 'moonshot') not like '%inget opublicerat material utan Tobias uttryckliga tillstånd%' then
       msg := coalesce(msg || '; ', '') || 'moonshot: kravet på tillstånd för opublicerat material saknas';
     end if;
     for v in select * from (values
         ('0.6: inga personuppgifter och inget opublicerat material utan Tobias uttryckliga tillstånd. Ägarens rad.', 'Ägarens rad.'),
+        ('OpenAI-format. 0.6: Inga personuppgifter eller opublicerat material utan Tobias tillstånd! Lagring i Singapore.', 'Lagring i Singapore.'),
+        ('Skicka aldrig några personuppgifter hit. Ägarens rad.', 'Ägarens rad.'),
+        ('Ägarens rad. Personuppgifter kräver Tobias uttryckliga tillstånd.', 'Ägarens rad.'),
         ('OpenAI-format. Ägaren skrev om allt.', 'Ägaren skrev om allt.'),
         ('', ''),
         (null, '')) x(fore, kvar) loop
       k := zeus_personuppgifter_anteckning_228('moonshot', v.fore);
       if k not like '%inget opublicerat material utan Tobias uttryckliga tillstånd%' or k not like '%Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).%'
-         or k ~* 'inga personuppgifter' or position(v.kvar in k) = 0 then
+         -- oberoende av mönstret: utöver beslutsmeningen nämns inte personuppgifter alls
+         or replace(k, 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).', '') ~* 'personuppgift'
+         or position(v.kvar in k) = 0 then
         msg := coalesce(msg || '; ', '') || 'moonshot efter redigering (' || coalesce(v.fore, 'null') || '): ' || coalesce(k, 'null');
       end if;
     end loop;
+    if 'Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).' ~* zeus_personuppgifter_sparrmonster_228()
+       or '0.6: inget opublicerat material utan Tobias uttryckliga tillstånd.' ~* zeus_personuppgifter_sparrmonster_228()
+       or 'inget publicerat personuppgiftsbiträdesavtal (ADR-001).' ~* zeus_personuppgifter_sparrmonster_228() then
+      msg := coalesce(msg || '; ', '') || 'spärrmönstret träffar beslutet, kravet eller ett faktum';
+    end if;
     k := zeus_personuppgifter_anteckning_228('deepseek', 'Ägarens egen text.');
     if k <> 'Ägarens egen text. Spärren för personuppgifter är borttagen enligt Tobias beslut 2026-11-05 (228).' then msg := coalesce(msg || '; ', '') || 'en ägaredit bevarades inte: ' || k; end if;
     test := 'alla leverantörer: personuppgifter_ok = true, anteckningen säger att spärren är borttagen (Tobias 2026-11-05); moonshot behåller kravet på tillstånd för opublicerat material';
