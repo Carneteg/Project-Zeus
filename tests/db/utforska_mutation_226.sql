@@ -22,55 +22,83 @@ end $$;
 -- Förbedömningen
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'if v_tal < v_utforska', 'if v_tal <= v_utforska', 'gränsen');
+  'if v_tal < v_utforska',
+  'if v_tal <= v_utforska', 'gränsen');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'substr(md5(o.id::text), 1, 7)', 'substr(md5(o.id::text), 2, 7)', 'gränsen');
+  'substr(md5(o.id::text), 1, 7)',
+  'substr(md5(o.id::text), 2, 7)', 'gränsen');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'and not exists (select 1 from zeus_forsok x where x.order_id = o.id and x.resultat <> ''godkand'')', '', '(c) omförsök');
+  'and not exists (select 1 from zeus_forsok x where x.order_id in (o.id, o.foregaende) and x.resultat <> ''godkand'')',
+  '', '(c) omförsök');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'x.order_id = o.id and x.resultat <> ''godkand''', 'x.order_id = o.id', '(c) negativt');
+  'x.order_id in (o.id, o.foregaende) and x.resultat <> ''godkand''',
+  'x.order_id in (o.id, o.foregaende)', '(c) negativt');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'if u.kandidater >= 2 then', 'if u.kandidater >= 1 then', '(f)');
+  'x.order_id in (o.id, o.foregaende)',
+  'x.order_id = o.id', '(c) rättningsorder');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'if u.prognos <= v_kvar and zeus_modell_inom_tak', 'if zeus_modell_inom_tak', '(e) utforskningsmodellen över budget');
+  'if (u.provider, u.model) is distinct from (k.provider, k.model) then',
+  'if true then', 'fel och tidsgräns');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'and zeus_modell_inom_tak(u.provider, u.model, u.prognos) then', 'then', '(e) utforskningsmodellens månadstak');
+  'if (u.provider, u.model) is distinct from (k.provider, k.model) then',
+  'if true then', '(f)');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'order by c.provade, c.per_godkand', 'order by c.per_godkand', '(b) 100 %');
+  'if u.prognos <= v_kvar and zeus_modell_inom_tak',
+  'if zeus_modell_inom_tak', '(e) utforskningsmodellen över budget');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'order by c.provade, c.per_godkand, c.prognos', 'order by c.provade, c.prognos', 'lika många');
+  'if u.prognos <= v_kvar and zeus_modell_inom_tak',
+  'if u.prognos < v_kvar and zeus_modell_inom_tak', '(e) gränsen');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  ' and x.uppgiftstyp = ''bygg''', '', '(b) 100 %');
+  'and zeus_modell_inom_tak(u.provider, u.model, u.prognos) then',
+  'then', '(e) utforskningsmodellens månadstak');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'and (x.resultat = ''godkand'' or zeus_forsok_underkant(x.resultat, x.felsignatur))) as provade', ') as provade', '(b) 100 %');
+  'order by c.provade, c.per_godkand',
+  'order by c.per_godkand', '(b) 100 %');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'where f.vag = ''api'' and f.niva = k.niva', 'where f.niva = k.niva', 'samma villkor');
+  'order by c.provade, c.per_godkand, c.prognos',
+  'order by c.provade, c.prognos', 'lika många');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'f.niva = k.niva', 'f.niva >= k.niva', '(b) 100 %');
+  ' and x.uppgiftstyp = ''bygg''',
+  '', '(b) 100 %');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'x.uppgiftstyp = ''bygg'') as provade',
+  'x.uppgiftstyp = ''bygg'' and (x.resultat = ''godkand'' or zeus_forsok_underkant(x.resultat, x.felsignatur))) as provade', 'fel och tidsgräns');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'where f.vag = ''api'' and f.niva = k.niva',
+  'where f.niva = k.niva', 'samma villkor');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'f.niva = k.niva',
+  'f.niva >= k.niva', '(b) 100 %');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
@@ -79,49 +107,59 @@ select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'and zeus_modell_anropbar(f.provider, f.model)) c', ') c', '(b) 100 %');
+  'and zeus_modell_anropbar(f.provider, f.model)) c',
+  ') c', '(b) 100 %');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  E'          k := u;\n', '', '(b) 100 %');
+  E'          k := u;\n',
+  '', '(b) 100 %');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'v_val := v_val || jsonb_build_object(''utforskning'', v_utf);', 'null;', '(a)');
+  'v_val := v_val || jsonb_build_object(''utforskning'', v_utf);',
+  'null;', '(a)');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  'v_val := v_val || jsonb_build_object(''utforskning_avstod'', v_utf_avstod);', 'null;', '(e) utforskningsmodellen över budget');
+  'v_val := v_val || jsonb_build_object(''utforskning_avstod'', v_utf_avstod);',
+  'null;', '(e) utforskningsmodellen över budget');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  '|| case when v_utf  -- 226', '|| case when false', '(b) utforskningen loggas');
+  '|| case when v_utf  -- 226',
+  '|| case when false', '(b) utforskningen loggas');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  '''utforskning_billigast'', v_billigast', '''utforskning_billigast'', null', '(b) utforskningen loggas');
+  '''utforskning_billigast'', v_billigast',
+  '''utforskning_billigast'', null', '(b) utforskningen loggas');
 rollback;
 -- Villkoret p.prognos is not null i utforskningens urval prövas inte här: zeus_modell_anropbar kräver priser, så en
 -- anropbar modell har alltid en prognos och mutationen är ekvivalent. Villkoret står kvar som i det vanliga valet.
 -- Molnets urval
 begin;
 select pg_temp.mutera('zeus_moln_nasta_bygge()',
-  'and zeus_modell_anropbar(eb.leverantor, eb.modell)', 'and zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)',
-  'molnet: ägarval till en modell som inte kan anropas');
+  'and zeus_modell_anropbar(eb.leverantor, eb.modell)',
+  'and zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)', 'molnet: ägarval till en modell som inte kan anropas');
 rollback;
 begin;
 select pg_temp.mutera('zeus_moln_nasta_bygge()',
-  'else a.bygg_leverantor end) = eb.leverantor', 'else a.bygg_leverantor end) = o.bygg_leverantor',
-  'molnet: ägarval till en annan leverantör');
+  'zeus_modell_anropbar(eb.leverantor, eb.modell)',
+  'zeus_modell_anropbar(eb.leverantor, o.bygg_modell)', 'molnet: modelldelen');
 rollback;
 begin;
 select pg_temp.mutera('zeus_moln_nasta_bygge()',
-  'and (case when zeus_byggorder_agarval(a.id) ->> ''modell'' is not null then zeus_byggorder_agarval(a.id) ->> ''leverantor''
-                   else a.bygg_leverantor end) = eb.leverantor', 'and a.bygg_leverantor = eb.leverantor',
-  'molnet: syskonets ägarval');
+  'case when ag.modell is not null then ag.leverantor else o.bygg_leverantor end as leverantor',
+  'o.bygg_leverantor as leverantor', 'molnet: ägarval till en annan leverantör');
 rollback;
 begin;
 select pg_temp.mutera('zeus_moln_nasta_bygge()',
-  'case when ag.v ->> ''modell'' is not null then ag.v ->> ''leverantor'' else o.bygg_leverantor end as leverantor',
-  'o.bygg_leverantor as leverantor', 'molnet: ägarval till');
+  '(a.bygg_leverantor = eb.leverantor or ga.leverantor = eb.leverantor)',
+  'coalesce(ga.leverantor, a.bygg_leverantor) = eb.leverantor', 'molnet: ett syskon som kör spärrar med sin faktiska');
+rollback;
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  ' or ga.leverantor = eb.leverantor',
+  '', 'molnet: ett syskon som kör spärrar också');
 rollback;
