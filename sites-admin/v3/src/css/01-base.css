@@ -6,6 +6,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;padding:0 16px;border:1px solid var(--kant);background:var(--yta);border-radius:10px;cursor:pointer}
 button.primar{background:var(--lank);border-color:var(--lank);color:#fff;font-weight:600}
 input,select,textarea{min-height:44px;width:100%;padding:0 12px;border:1px solid var(--kant);border-radius:10px;background:var(--yta)}
+/* 225 (Tobias skärmdump 2026-11-05): rullgardinens lista ritas av webbläsaren och ärvde ljus text på vit botten.
+   Listan följer temat (color-scheme) och varje val har temats yta och text; ett inaktiverat val är dämpat men läsbart. */
+select{color-scheme:light dark;color:var(--text)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) select{color-scheme:dark}}
+:root[data-theme="dark"] select{color-scheme:dark}:root[data-theme="light"] select{color-scheme:light}
+select option,select optgroup{background-color:var(--yta);color:var(--text)}
+select option:disabled{color:var(--dampad)}
 :focus-visible{outline:3px solid var(--lank);outline-offset:2px}
 .hidden,[hidden]{display:none!important}
 .dampad{color:var(--dampad)}

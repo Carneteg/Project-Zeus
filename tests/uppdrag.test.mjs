@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   kontrollera, startbara, kritiskKedja, valjKlass, uppskattaTokens, systemprompt, ROLLREGLER, LAS_STOR_LEVERANTORER,
+  MODELLROLLER, modellrollHinder,
 } from "../supabase/functions/_shared/uppdrag.ts";
 
 const dir = new URL("../contracts/uppdrag/examples/", import.meta.url);
@@ -89,4 +90,23 @@ test("systemprompten: stabil början delas av alla delar i planen, uppdraget kom
 test("json-svar visar schemat ordagrant i svarsformatet", () => {
   const u = exempel("uppdrag.v1.ok.las-repo.json");
   assert.ok(systemprompt(u).uppdrag.includes(JSON.stringify(u.utdata.schema)));
+});
+
+test("225: modellrollerna följer docs/specs/MODELLROLLER.md och 225:s routning", () => {
+  assert.deepEqual(Object.keys(MODELLROLLER).sort(), ["deepseek", "xiaomi_mimo"]);
+  assert.ok(Object.isFrozen(MODELLROLLER) && Object.isFrozen(MODELLROLLER.deepseek.klasser));
+  // Samma klasser som routningsraderna i migration 225.
+  const sql = readFileSync(new URL("../supabase/migrations/225_nya_leverantorer.sql", import.meta.url), "utf8");
+  const klasser = (lev) => [...sql.matchAll(new RegExp("unnest\\(array\\[([^\\]]*)\\]\\) k[^;]*?where r\\.klass = k and r\\.provider = '" + lev + "'", "g"))]
+    .flatMap((m) => [...m[1].matchAll(/'([a-z-]+)'/g)].map((x) => x[1]));
+  assert.deepEqual(klasser("deepseek"), [...MODELLROLLER.deepseek.klasser]);
+  assert.deepEqual(klasser("xiaomi_mimo"), [...MODELLROLLER.xiaomi_mimo.klasser]);
+  assert.equal(modellrollHinder("deepseek", "bygg", "koda-liten"), null);
+  assert.match(modellrollHinder("deepseek", "bygg", "koda-stor"), /klassen koda-stor/);
+  assert.match(modellrollHinder("deepseek", "granska", "granska"), /rollen granska/);
+  assert.equal(modellrollHinder("xiaomi_mimo", "granska", "granska", "anthropic"), null);
+  assert.match(modellrollHinder("xiaomi_mimo", "granska", "granska", "xiaomi_mimo"), /inte vara byggaren/);
+  for (const lev of ["deepseek", "xiaomi_mimo", "anthropic"]) assert.match(modellrollHinder(lev, "las", "las-stor"), /bara till Vertex AI i EU/);
+  assert.equal(modellrollHinder("gemini_vertex_eu", "las", "las-stor"), null);
+  assert.equal(modellrollHinder("anthropic", "bygg", "koda-stor"), null, "leverantörer utan roll här styrs bara av routningen");
 });

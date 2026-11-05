@@ -62,6 +62,8 @@ $Q -d "$DB" -f "$DIR/las_stor_223.sql"
 $Q -d "$DB" -f "$DIR/budget_hoj_222.sql"
 # 224: tiden ingår i planens ja, vilande order och genererade filer.
 $Q -d "$DB" -f "$DIR/flode_224.sql"
+# 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp (las-stor oförändrad).
+$Q -d "$DB" -f "$DIR/nya_leverantorer_225.sql"
 # 226: förbedömningen utforskar, och molnets urval använder ägarens modellval.
 $Q -d "$DB" -f "$DIR/utforska_226.sql"
 

@@ -28,6 +28,12 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
     }
     case "moonshot":
       return { url: "https://api.moonshot.ai/v1/models", headers: bearer };
+    case "deepseek":
+      // 225: GET /models (api-docs.deepseek.com) kostar inga tokens. Fast adress, nyckeln bara i Authorization.
+      return { url: "https://api.deepseek.com/models", headers: bearer };
+    case "xiaomi_mimo":
+      // 225: List Models (mimo.mi.com): Bearer godtas bredvid api-key. Fast adress.
+      return { url: "https://api.xiaomimimo.com/v1/models", headers: bearer };
     case "gemini_aistudio":
       return { url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": key } };
     case "jev":
@@ -119,6 +125,11 @@ export function utfall(kind: string, httpStatus: number | null): Utfall {
 }
 
 export function ingenKontroll(kind: string): Utfall {
+  if (kind === "qodo") {
+    // 225: Qodo har ingen dokumenterad kostnadsfri kontroll av en nyckel. Nyckeln prövas först när
+    // Qodo-piloten körs (docs/specs/MODELLROLLER.md); statusen är okänd tills dess.
+    return { status: "okant", detalj: "qodo: ingen kostnadsfri kontroll finns; nyckeln prövas först i Qodo-pilotens körning" };
+  }
   return { status: "okant", detalj: `${kind}: ingen automatisk kontroll för den här leverantören än` };
 }
 

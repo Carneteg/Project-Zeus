@@ -36,11 +36,21 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   `apply_migration` med filens exakta text, självtest, lagrad md5 = filens, advisors och kvitto-PR. Passet
   skriver resultatet med `zeus_agarbeslut_verkstall(id, 'verkstalld' | 'misslyckad', text)`. Faller ett steg
   stoppar passet där och skriver `misslyckad` med orsaken; inget körs vidare utan en ny fråga.
+- **qodo-pilot (225, docs/specs/MODELLROLLER.md):** efter fem tagna platser (avslutade körningar av
+  `zeus-qodo-tester.yml` där jobbet `plats` lyckades, även om resten misslyckades) vägrar workflowet att köra.
+  Koordinatorn lägger då en fråga (ovrigt) med pilotens utfall: tester per order, vad granskaren fångade tack vare
+  dem och kostnaden. Ett ja betyder fortsatt drift i en egen PR; ett nej att
+  jobbet tas bort. Piloten mergar aldrig och godkänner aldrig.
 - **modellbudget (201, verkställs från 222):** ett ja på "Budgeten räcker inte för Del N" verkställs med
   `zeus_byggorder_budget_hoj(order, belopp, beslut)`. Beloppet är det ägaren skriver i kommentaren, annars den
   billigaste prognosen i frågan avrundad uppåt till hela kronor. Funktionen nekar mer än `bygge.order_max_sek`
   (100 kr), mer än cellens återstående byggbudget, en order som inte är planerad och ett ja för en annan order,
   och verkställer ja:et i samma transaktion. Nekas höjningen skriver passet `misslyckad` med spärrens text.
+  Har ägaren redan svarat på en modellbudget-fråga för en order släpper 222 inte in en ny fråga för samma order
+  förrän budgeten har höjts (händelsen `modellbudget_fraga_undertryckt` loggas).
+- **Merge efter ja i chatten (Tobias 2026-11-05):** säger Tobias ja till en merge i chatten mergar Claude inte själv.
+  Claude ställer en `merge_pr`-fråga i kön för PR:en (med chattens ordalydelse i förklaringen) och verkställaren
+  mergar när Tobias klickar ja. Då blir det ett klick i stället för ett ja i chatten plus ett larm från merge-vakten.
 - **tidsestimat (207, från 224):** en del i en godkänd byggplan frågar inte om tiden när den väntade tiden är
   högst `bygge.tid_auto_max_min` (30 min) och kostnaden ryms i orderns budget; ägarens ja till planen täcker
   tiden (händelsen `byggorder_tid_auto`). Längre tid, eller gränsen 0, ger frågan "väntar på ditt ja till

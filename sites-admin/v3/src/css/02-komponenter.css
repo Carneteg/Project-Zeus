@@ -46,6 +46,19 @@ table.tabell tr.summa td{border-top:2px solid var(--text);font-weight:600}
 button.farlig{background:var(--fel);border-color:var(--fel);color:#fff;font-weight:600}
 .nodstopp-kort{border-top:3px solid var(--zeus)}.nodstopp-kort.pa{border-top-color:var(--fel);background:var(--fel-bg)}
 .rad.agent{padding:8px 0;border-top:1px solid var(--kant)}.rad.agent>button{margin-left:auto}
+/* 225: nycklar och kopplingar. Namn och syfte till vänster, statusbricka och knapp i linje till höger; sektionerna
+   under listan är tydliga hopfällbara rutor med pil, kantlinje och luft. Bara befintliga tokens. */
+.nyckel-lista{border:1px solid var(--kant);border-radius:var(--radie-s);padding:0 12px;margin:6px 0 12px}
+.nyckel-rad{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:10px 0;border-top:1px solid var(--kant)}
+.nyckel-rad:first-child{border-top:0}
+.nyckel-namn{display:flex;flex-direction:column;gap:2px;flex:1 1 260px;min-width:0}.nyckel-namn .dampad{font-size:13px}
+.nyckel-lage{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 10px;margin-left:auto}
+.nyckel-lage .chip.hog{color:var(--varning)}.nyckel-lage .chip.projekt{color:var(--ok)}.nyckel-lage .chip.fel{color:var(--fel)}
+.nyckel-sektion{margin-top:14px;border:1px solid var(--kant);border-radius:var(--radie-s);padding:0 14px;background:var(--yta)}
+.nyckel-sektion>summary{list-style:none;gap:8px;padding:6px 0}.nyckel-sektion>summary::-webkit-details-marker{display:none}
+.nyckel-sektion>summary::before{content:"\25B8";font-size:12px;color:var(--dampad)}.nyckel-sektion[open]>summary::before{content:"\25BE"}
+.nyckel-sektion>summary:focus-visible{outline:2px solid var(--lank);outline-offset:2px}
+.nyckel-sektion[open]{padding-bottom:14px}.nyckel-syfte{margin:4px 0 8px;font-size:13px}
 .lage-rader{display:grid;gap:8px}.lage-rad{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 14px}
 .formular{display:flex;flex-direction:column;gap:6px;margin-top:10px}.formular textarea{min-height:80px;padding:10px 12px}
 details>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
