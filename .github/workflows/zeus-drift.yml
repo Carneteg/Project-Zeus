@@ -1,0 +1,66 @@
+name: Zeus drift (mergade migrationer)
+
+# Fas 2, steg 6 (Tobias 2026-11-05): mergade migrationer installeras i drift utan människa, med samma flöde
+# som Claude använder (docs/SAMARBETE.md, docs/zeus/AUTONOMI.md). Bara BK-A: scripts/drift_klassa.py stoppar
+# destruktiv SQL och allt i C-listan och lägger en BK-C-fråga i beslutskön i stället. Allt görs av
+# scripts/zeus_drift.py; se docs/zeus/DRIFT.md.
+#
+# - Startar när main ändrar supabase/migrations/**, för hand (valfritt nummer, valfritt prov utan apply)
+#   och var 30:e minut som reserv.
+# - En körning åt gången (concurrency), bara på main, bara i miljön zeus-drift (deployment branch policy:
+#   endast main) med den enda hemligheten SUPABASE_ACCESS_TOKEN, bara i sista steget.
+# - Hemligheten maskeras uttryckligen och skrivs aldrig ut; skalets kommandospårning slås aldrig på.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+    inputs:
+      nummer:
+        description: 'Bara den här migrationen (tre siffror; måste stå först i ordningen). Tomt = alla i tur och ordning.'
+        required: false
+        default: ''
+        type: string
+      prov:
+        description: 'Prov: torrkörning mot drift utan apply, frågor eller PR'
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    - cron: '17,47 * * * *'
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+concurrency:
+  group: zeus-drift
+  cancel-in-progress: false
+
+jobs:
+  zeus-drift:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: zeus-drift
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Driftflödet för mergade migrationer
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_PROJECT_REF: zxxxmxrhvhxpvgqebqhb
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ZEUS_DRIFT_NUMMER: ${{ inputs.nummer }}
+          ZEUS_DRIFT_PROV: ${{ inputs.prov }}
+        run: |
+          echo "::add-mask::${SUPABASE_ACCESS_TOKEN}"
+          python3 scripts/zeus_drift.py

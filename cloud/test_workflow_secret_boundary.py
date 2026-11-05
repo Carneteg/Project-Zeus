@@ -69,6 +69,15 @@ WORKFLOWS = {
         "jobs": {"forhandsvisning": {"VERCEL_TOKEN"}},
         "placements": [("forhandsvisning", 6, "VERCEL_TOKEN")],
     },
+    ".github/workflows/zeus-drift.yml": {
+        # Fas 2, steg 6 (Tobias 2026-11-05): mergade migrationer i drift utan människa. Den egna miljön zeus-drift
+        # (bara SUPABASE_ACCESS_TOKEN, bara main), aldrig zeus-cloud. Token bara i sista steget (steg 2).
+        # Spärrarna i övrigt: tests/test_zeus_drift.py.
+        "blob": "21c6a83c1d290236a2c1eb45aa807213394b91e5",
+        "environment": "zeus-drift",
+        "jobs": {"zeus-drift": {"SUPABASE_ACCESS_TOKEN"}},
+        "placements": [("zeus-drift", 2, "SUPABASE_ACCESS_TOKEN")],
+    },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(
@@ -386,10 +395,32 @@ class WorkflowCredentialBoundary(unittest.TestCase):
                 CredentialBoundaryError, "without environment zeus-forhandsvisning"):
             validate_reviewed_semantics(path, changed)
         self.assertEqual(WORKFLOWS[path]["environment"], "zeus-forhandsvisning")
+        egna = {path: "zeus-forhandsvisning", ".github/workflows/zeus-drift.yml": "zeus-drift"}
         self.assertTrue(all(
-            contract.get("environment", DEFAULT_ENVIRONMENT) == DEFAULT_ENVIRONMENT
-            for other, contract in WORKFLOWS.items() if other != path
+            contract.get("environment", DEFAULT_ENVIRONMENT) == egna.get(other, DEFAULT_ENVIRONMENT)
+            for other, contract in WORKFLOWS.items()
         ))
+
+    def test_drift_token_only_in_zeus_drift_environment_and_last_step(self):
+        path = ".github/workflows/zeus-drift.yml"
+        text = (ROOT / path).read_text(encoding="utf-8")
+        self.assertEqual(validate_reviewed_semantics(path, text)[0], {"zeus-drift": {"SUPABASE_ACCESS_TOKEN"}})
+        for andrad, fel in (
+                (text.replace("    environment: zeus-drift\n", "    environment: zeus-cloud\n", 1),
+                 "without environment zeus-drift"),
+                (text.replace("    environment: zeus-drift\n", "", 1), "without environment zeus-drift"),
+                (text.replace("          python-version: '3.12'\n",
+                              "          python-version: '3.12'\n"
+                              "          token: ${{ secrets.SUPABASE_ACCESS_TOKEN }}\n", 1),
+                 "unexpected credential placements"),
+                (text.replace("          GITHUB_TOKEN: ${{ github.token }}\n",
+                              "          GITHUB_TOKEN: ${{ github.token }}\n"
+                              "          NYCKEL: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}\n", 1),
+                 "unexpected credential inventory")):
+            with self.subTest(fel=fel):
+                self.assertNotEqual(andrad, text)
+                with self.assertRaisesRegex(CredentialBoundaryError, fel):
+                    validate_reviewed_semantics(path, andrad)
 
 
 if __name__ == "__main__":

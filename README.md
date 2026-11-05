@@ -8,7 +8,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 ## Läget just nu
 
-**Uppdaterad 2026-11-04.** Det här är den enda platsen som säger vad som gäller nu. Sektionen uppdateras i samma PR som ändringen och får aldrig beskriva något som inte längre finns.
+**Uppdaterad 2026-11-05.** Det här är den enda platsen som säger vad som gäller nu. Sektionen uppdateras i samma PR som ändringen och får aldrig beskriva något som inte längre finns.
 
 - **I drift:** Supabase-kontrollplanet, molnexekveringen och Kommandobryggan på Vercel. PC:n behövs inte för molnkörningar. Migration 212 för säkra parallellbyggen är installerad och verifierad enligt STATUS.json. Inget projekt är live och ingen intäkt är verifierad.
 - **Driftmätning 218:** installerad 2026-11-04, självtest 7/7. Det nya måttet för körning på begäran börjar 2026-11-05; tidigare dygn behåller pulsmåttet. Manuellt hälsoprov och schemaproven 4 november kl. 09:30 och 09:40 svensk tid var utan hinder. Första avslutade dygnet är ännu inte verifierat. Se [driftkvittot](docs/reviews/MIGRATION-218-DRIFT-2026-11-04.md).
@@ -21,6 +21,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 - **Tak per idé 128:** installerad 2026-11-05, självtest 5/5. Analysen av en idé stoppas i växeln när ronden kostat taket (standard 25 kr), och ägaren kan sätta ett eget tak på idékortet. Advisors +3 avsiktliga rader (13/0/135/1). Se [driftkvittot](docs/reviews/MIGRATION-128-DRIFT-2026-11-05.md).
 - **Automatiska idéronder 132:** installerad 2026-11-05, självtest 4/4, advisors oförändrade. När styrelsen svarar ÄNDRA startar nästa rond utan ägarens klick, högst `ide.max_ronder` ronder med 25 kr per rond. Se [driftkvittot](docs/reviews/MIGRATION-132-DRIFT-2026-11-05.md).
 - **Automatiska leveranssteg 130:** installerad 2026-11-05, självtest 7/7 och 220 8/8, advisors oförändrade. Zeus kopplar och verifierar automatiska steg genom samma verifiering som ägaren, med återförsök. Se [driftkvittot](docs/reviews/MIGRATION-130-DRIFT-2026-11-05.md).
+- **Driftflödet zeus-drift (fas 2, steg 6):** `.github/workflows/zeus-drift.yml` installerar mergade BK-A-migrationer i drift utan människa: torrkörning, apply med markören `NNN zeus-drift BK-A <sha>`, självtest, md5, DDL-logg, advisors mot `supabase/advisors_baslinje.json` och kvitto-PR. `scripts/drift_klassa.py` stoppar destruktiv SQL och C-listan med en BK-C-fråga i beslutskön; i dag stoppas alla fem väntande (039, 131, 222, 225, 234). Kräver miljön `zeus-drift` med `SUPABASE_ACCESS_TOKEN`. Se [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
 - **Samordning:** aktuella roller och beroenden står i [koordineringsplanen](docs/plan/KOORDINERING-2026-11-04.md). Öppna PR:er, ägarbeslut och verifierade driftbevis är skilda steg.
 
 **Driftkvitto 216 (kompletterat 2026-11-04):** mjuk kostnadsvarning är installerad sedan 2026-11-03, med 4/4 godkända driftprov. Ett skarpt 80 %-utfall är ännu inte verifierat. Se [kvittot](docs/reviews/MIGRATION-216-DRIFT-2026-11-03.md).
