@@ -194,7 +194,7 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .ck-puls::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--ok);animation:mcRing 1.8s ease-out infinite}
 
 /* Layout: karta + kort till vänster, terminal till höger (mockupens 1.55fr/1fr) */
-.ck-layout{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;align-items:stretch}
+.ck-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;align-items:stretch}
 .ck-paneltitel{font-family:var(--mono);font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dampad);margin:2px 4px 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .live-tag{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:1px;color:var(--yta);background:var(--ok);border-radius:4px;padding:2px 6px;text-transform:none}
 .ck-karta{background:var(--glas);border:1px solid var(--glas-kant);backdrop-filter:blur(calc(var(--blur)*.7));-webkit-backdrop-filter:blur(calc(var(--blur)*.7));border-radius:18px;padding:8px}
@@ -215,7 +215,7 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .nod .ytterring{fill:none;stroke-width:1.5;opacity:.28}
 /* Levande noder andas i sin identitetsfärg även när inget händer (mockup D/E). Det är en statisk loop som
    visar att noden finns, inte aktivitet: paket och linjepuls kommer bara från verkliga rader. */
-.nod:not(.dodad):not(.pausad):not(.stoppad):not(.stillast):not(.hub) .kropp{animation:mcNodAndas var(--andning) ease-in-out infinite}
+.nod:not(.dodad):not(.pausad):not(.stoppad):not(.stillast):not(.hub):not(.avstangd):not(.alder-aldrig) .kropp{animation:mcNodAndas var(--andning) ease-in-out infinite}
 .hub .halo{animation:mcSnurr 30s linear infinite;transform-box:fill-box;transform-origin:center}
 .nod:hover .kropp,.nod:focus .kropp{filter:brightness(1.35)}
 .nod.arbetar .kropp{filter:drop-shadow(0 0 calc(var(--blur)*.7) currentColor)}
@@ -225,6 +225,24 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .nod .bage{fill:none;stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
 .nod.stillast .kropp{animation:mcStillapuls 1.6s ease-in-out infinite;stroke:var(--varning)!important}
 .nod.pausad .kropp,.nod.dodad .kropp,.nod.stoppad .kropp{filter:grayscale(1) brightness(.75)}
+/* O7d: noden bleknar stegvis med åldern på senaste anropet (ckAlder): full <15 min, sedan <6 h, <24 h,
+   äldre. Aldrig använd och avstängd är tydligt dämpade; avstängd har streckad kropp. Texten bleknar inte. */
+.nod.alder-timmar>circle{opacity:.85}
+.nod.alder-dygn>circle{opacity:.65}
+.nod.alder-gammal>circle{opacity:.5}
+.nod.alder-aldrig>circle{opacity:.4}
+.nod.avstangd>circle{opacity:.35}
+.nod.alder-aldrig .kropp,.nod.avstangd .kropp{stroke-dasharray:4 5}
+.nod.avstangd .kropp{filter:grayscale(1) brightness(.75);stroke:var(--dampad)!important}
+.nod.arbetar>circle{opacity:1}
+.nod.arbetar .kropp{stroke-dasharray:none}
+.nod-sub.avst{fill:var(--dampad)}
+.nod-sub.arb{fill:var(--ok)}
+.flode.alder-dygn{opacity:.28}
+.flode.alder-gammal{opacity:.2}
+.flode.alder-aldrig{stroke-dasharray:2 8;opacity:.14}
+.flode.avstangd{stroke-dasharray:1 9;opacity:.1;animation:none}
+.flode.aktiv{opacity:.95}
 
 .nod text{font-family:var(--mono);pointer-events:none}
 .nod-namn{font-family:var(--display);font-size:13.5px;fill:var(--text);font-weight:700}
@@ -242,20 +260,23 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .faslinje{stroke:var(--kant);stroke-dasharray:2 6}
 
 /* Per-rad-kort med egen minilogg (mockup D/E) */
-.ck-kortrad{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,1fr);gap:10px;margin-top:12px;overflow-x:auto}
-.ck-kort{background:var(--glas);border:1px solid var(--glas-kant);backdrop-filter:blur(calc(var(--blur)*.7));-webkit-backdrop-filter:blur(calc(var(--blur)*.7));border-radius:var(--radie);padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:7px;min-height:150px;
+/* O7d: nio leverantörer får inte göra sidan bredare; korten bryts till fler rader i stället. */
+.ck-kortrad{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin-top:12px}
+.ck-kort{min-width:0;background:var(--glas);border:1px solid var(--glas-kant);backdrop-filter:blur(calc(var(--blur)*.7));-webkit-backdrop-filter:blur(calc(var(--blur)*.7));border-radius:var(--radie);padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:7px;min-height:150px;
   transition:transform .18s,border-color .18s,opacity .3s}
 .ck-kort:hover,.ck-kort:focus-visible{transform:translateY(-2px);border-color:var(--lank)}
 .ck-kort .huvud{display:flex;align-items:center;gap:8px}
 .ck-kort .prick{width:9px;height:9px;border-radius:50%;flex-shrink:0}
 .ck-kort .prick.pulserar{animation:mcBlinkaStark 1.1s ease-in-out infinite}
-.ck-kort .namn{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-kort .namn{min-width:0;font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ck-kort .roll{margin-left:auto;font-family:var(--mono);font-size:9.5px;color:var(--dampad);text-transform:uppercase}
 .ck-kort .badge{margin-left:auto;font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:1px;padding:2.5px 7px;border-radius:5px;text-transform:uppercase;flex-shrink:0;border:1px solid currentColor}
 .ck-kort .badge.fas{color:var(--projekt)}
 .ck-kort .badge.stopp{color:var(--fel);animation:mcBlinkaStark 1.4s ease-in-out infinite}
 .ck-kort .badge.still{color:var(--varning);animation:mcBlinkaStark 1.4s ease-in-out infinite}
 .ck-kort .badge.paus,.ck-kort .badge.dod{color:var(--dampad)}
+.ck-kort .badge.avst,.ck-kort .badge.aldrig{color:var(--dampad)}
+.ck-kort.avstangd{opacity:.8;border-style:dashed}
 .ck-kort.stoppad{border-color:var(--fel);background:var(--fel-bg)}
 .ck-kort.stoppad .namn{color:var(--fel)!important}
 .ck-kort.stillast{border-color:var(--varning);background:var(--varning-bg)}

@@ -1015,7 +1015,7 @@
   },
   {
    "id": "cockpit.agenter",
-   "funktion": "Cockpit: agentkarta med växelns leverantörer, verklig aktivitet, status och kostnad per leverantör (zeus_vaxel_log, zeus_modell_budget_status)",
+   "funktion": "Cockpit: agentkarta med alla leverantörer, verklig aktivitet, status (aktiv, vilar, aldrig använd, avstängd), pågående körningar och kostnad per leverantör (zeus_providers, zeus_vaxel_log, zeus_trad_korningar, zeus_modell_budget_status)",
    "idag": null,
    "ny": "#cockpit",
    "niva": "global",

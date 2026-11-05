@@ -13,6 +13,8 @@ inga nycklar används. Testet visar det vm-provet (sites-admin/test-v3-cockpit.c
     återkomst till cockpiten är modal och låda borta, både i minnesbilden och efter läsningen;
   * reduced-motion: inga animationer, inga paket, all text kvar;
   * mobil (390 px): ingen horisontell rullning.
+  * O7d: alla nio leverantörer ur zeus_providers syns utan att etiketter överlappar (1280 och 390 px),
+    avstängda är dämpade, och en pågående körning håller linjen arbetande över flera läsningar.
 
 Kräver Playwright med Chromium. Utan dem hoppas testet över, utom när ZEUS_KRAV_WEBBLASARE=1 (CI).
 """
@@ -61,6 +63,16 @@ export function createClient(){
    if(n==='board_ladder_status')return {data:[],error:null};
    return {data:null,error:{message:'okänt anrop'}}},
   from:q}}"""
+
+
+# O7d: de nio leverantörerna i drift (zeus_providers) och en pågående körning hos Jev.
+LEVERANTORER_JS = r"""() => { const D = window.__ckD, min = m => new Date(Date.now() - m * 60000).toISOString(), U = window.__ckU;
+ const lev = (id, namn, aktiv, anteckning) => ({id, namn, api: 'openai_chat', region: 'eu', nyckelformat: 'api_nyckel', personuppgifter_ok: false, aktiv, anteckning: anteckning || null, updated_at: min(60)});
+ D.zeus_providers = [lev('anthropic','Anthropic (Claude)',true), lev('deepinfra','DeepInfra (Kimi K3)',false,'Nyckeln avvisas. Pausad 2026-11-05.'),
+  lev('gemini_aistudio','Google Gemini (AI Studio)',true), lev('gemini_vertex_eu','Google Gemini (Vertex AI, EU)',true), lev('jev','Jev (TypeSafe AI)',true),
+  lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('nebius','Nebius Token Factory (Kimi K3, EU)',false,'Ingen nyckel.'), lev('openai','OpenAI (GPT)',true)];
+ D.zeus_trad_korningar = [{meddelande_id: U(700), trad_id: U(690), project_id: U(9), kalla: 'uppdrag', via: 'byggorder', korning_id: U(710), task_id: U(710), status: 'running', kostnad_sek: null, i_budget: true, modell: 'jev/jev-kod', anrop: 1, startad_at: min(3), klar_at: null}];
+}"""
 
 
 @unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")
@@ -180,6 +192,41 @@ class CockpitLive(unittest.TestCase):
             bredd = p.evaluate("() => document.documentElement.scrollWidth")
             self.assertLessEqual(bredd, 390, f"{flik}: sidan är {bredd} px bred")
         self.assertEqual(fel, [])
+
+    def test_alla_leverantorer_och_pagaende_korning(self):
+        """O7d: varje rad i zeus_providers blir en nod; en körning som pågår håller linjen aktiv tills den är klar."""
+        for bredd, hojd in ((1280, 900), (390, 844)):
+            p, fel = self._kontext(viewport={"width": bredd, "height": hojd})
+            p.clock.install()
+            p.goto(HEM)
+            p.wait_for_selector("#ckSkal", timeout=10000)
+            p.evaluate(LEVERANTORER_JS)
+            p.clock.run_for(21000)
+            p.wait_for_selector('[data-ck-nodg="lev:nebius"]', timeout=10000)
+            self.assertEqual(p.locator('[data-ck-nodg^="lev:"]').count(), 9, "nio leverantörsnoder")
+            self.assertEqual(p.locator('.nod.avstangd').count(), 2, "deepinfra och nebius är avstängda")
+            krock = p.evaluate("""() => { const g = [...document.querySelectorAll('.ck-svg .nod')];
+                const lador = g.map(n => [...n.querySelectorAll('text')].map(t => t.getBoundingClientRect()));
+                const ut = [];
+                g.forEach((a, i) => g.forEach((b, j) => { if (j <= i) return;
+                  const kb = b.querySelector('.kropp').getBoundingClientRect();
+                  for (const r of lador[i]) for (const q of [...lador[j], kb])
+                    if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) ut.push([a.dataset.ckNodg || 'hub', b.dataset.ckNodg || 'hub']);
+                  const ka = a.querySelector('.kropp').getBoundingClientRect();
+                  for (const r of lador[j]) if (r.left < ka.right && ka.left < r.right && r.top < ka.bottom && ka.top < r.bottom) ut.push([b.dataset.ckNodg || 'hub', a.dataset.ckNodg || 'hub']);
+                })); return ut; }""")
+            self.assertEqual(krock, [], f"{bredd} px: inga etiketter över andra noder eller etiketter")
+            self.assertEqual(p.locator('.flode.aktiv[data-ck-linje="lev:jev"]').count(), 1, "pågående körning: linjen arbetar")
+            p.clock.run_for(21000)
+            p.wait_for_timeout(300)
+            p.clock.run_for(4000)
+            self.assertEqual(p.locator('.flode.aktiv[data-ck-linje="lev:jev"]').count(), 1, "linjen arbetar kvar efter nästa läsning och pulsens slut")
+            self.assertEqual(p.locator('.nod.arbetar[data-ck-nodg="lev:jev"]').count(), 1)
+            p.evaluate("() => { for (const k of window.__ckD.zeus_trad_korningar) { k.status = 'completed'; k.klar_at = new Date().toISOString(); } }")
+            p.clock.run_for(21000)
+            p.wait_for_function("() => !document.querySelector('.flode.aktiv[data-ck-linje=\"lev:jev\"]')", timeout=10000)
+            self.assertLessEqual(p.evaluate("() => document.documentElement.scrollWidth"), bredd)
+            self.assertEqual(fel, [])
 
     def test_auktoritetsmodal_hela_flodet(self):
         """#506: modalens val får effekt, och modalen återkommer inte efter svar eller navigation."""
