@@ -8,7 +8,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
-  arFelkuvert, researchAvrakning, orderLock, kaskadSkip, kunddataSkip, KUNDDATA_VILLKOR, type Kundkontext,
+  arFelkuvert, researchAvrakning, orderLock, kaskadSkip, kunddataSkip, KUNDDATA_VILLKOR, type Kundkontext, nyckelArbetsyta, nyckelstatusFor,
 } from "./core.ts";
 import { IMPLEMENTERADE, KUNDDATASPARR, OPENAI_FORMAT } from "./contract.ts";
 
@@ -511,7 +511,23 @@ Deno.test("228: kunddata når aldrig DeepSeek eller MiMo: standardnej, bara Zeus
   assert(srcCell.includes("} catch { egenCell = false; }"));
   assert(srcCell.includes("cellorderAktiv = o.some((x) => x.project_id === uppdrag!.projekt_id && (x.status === \"byggs\" || x.status === \"granskas\"));"));
   assert(srcCell.includes("} catch { cellorderAktiv = false; }"));
-  assert(srcCell.includes("const nyckelArbetsyta = KUNDDATASPARR.includes(route.provider) && kunddataSkip(route, kundkontext) === null\n          ? KUNDDATA_NYCKEL_ARBETSYTA : r.workspace;"));
+  assert(srcCell.includes("p_workspace: nyckelArbetsyta(route, kundkontext), p_kind: route.provider"));
+  assert(srcCell.includes("keySkipReason(nyckelstatusFor(route, kundkontext, nyckel, nyckelCell), new Date(), viloMinuter)"));
+  assert(!srcCell.includes("keySkipReason(nyckel.get(route.provider)"), "statusen läses aldrig ur fel arbetsyta");
+  // Statusen och nyckeln i samma arbetsyta (Qodo #546): en gammal projektnyckel med fel_nyckel får inte hoppa över en
+  // fungerande zeus-nyckel för cellen, och för allt annat gäller anropets arbetsyta.
+  const nu = new Date();
+  const projektNycklar = new Map([["deepseek", { id: "p", kind: "deepseek", status: "fel_nyckel", senast_kontrollerad: nu.toISOString() }],
+                                  ["anthropic", { id: "a", kind: "anthropic", status: "saldo_slut", senast_kontrollerad: nu.toISOString() }]]);
+  const zeusNycklar = new Map([["deepseek", { id: "z", kind: "deepseek", status: "fungerar", senast_kontrollerad: nu.toISOString() }]]);
+  assertEquals(nyckelArbetsyta(ds, INTERN), "zeus");
+  assertEquals(nyckelstatusFor(ds, INTERN, projektNycklar, zeusNycklar)?.id, "z");
+  assertEquals(keySkipReason(nyckelstatusFor(ds, INTERN, projektNycklar, zeusNycklar) as never, nu, 60), null, "cellens fungerande zeus-nyckel prövas");
+  assertEquals(nyckelArbetsyta(an, INTERN), "projekt");
+  assert(keySkipReason(nyckelstatusFor(an, INTERN, projektNycklar, zeusNycklar) as never, nu, 60) !== null, "övriga i anropets arbetsyta");
+  const kund = med({}, { datakategori: "kund" });
+  assertEquals(nyckelArbetsyta(ds, kund), "projekt", "utan cellen läses aldrig zeus-nyckeln");
+  assertEquals(nyckelstatusFor(ds, kund, projektNycklar, zeusNycklar)?.id, "p");
   // index.ts: uppdraget läses av växeln, och ett läsfel eller ett saknat task_id ger null (nej).
   const src = await Deno.readTextFile(new URL("index.ts", here));
   assert(src.includes("agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=datakategori,workspace_id,projekt_id,board_project_id,status,goal"));

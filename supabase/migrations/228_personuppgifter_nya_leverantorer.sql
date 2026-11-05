@@ -314,12 +314,27 @@ insert into zeus_modell_formaga (provider, model, niva, vag, anteckning) values
 on conflict (provider, model) do nothing;
 
 -- Qodo (#546, High): ägaren ska kunna välja DeepSeek och MiMo för en order i Zeus egen cell. De finns bara i arbetsytan
--- zeus (nyckeln också), så modellvalets vanliga prov (arbetsytan projekt) nekar dem. Ett smalt undantag: för cellen
--- räknas de som anropbara och valbara när allt växeln prövar håller i arbetsytan zeus. Andra projekt påverkas inte.
-create or replace function zeus_modell_anropbar_cell(p_projekt uuid, p_provider text, p_model text)
+-- zeus (nyckeln också), så modellvalets vanliga prov (arbetsytan projekt) nekar dem. Ett smalt undantag för en order:
+-- den hör till Zeus egen cell, och har den ett uppdrag ska uppdraget vara märkt intern kod (Qodo: en order vars
+-- uppdrag inte gick att märka får aldrig modellen). Saknar ordern uppdrag (det skapas först av självbyggets väg, som
+-- märker det) godtas den här, och starten (zeus_moln_bygge_start) prövar igen med uppdraget på plats. Växeln kräver
+-- alltid intern_kod. Andra projekt påverkas inte.
+drop function if exists zeus_modell_valbar_cell(uuid, text, text, text);
+drop function if exists zeus_modell_anropbar_cell(uuid, text, text);
+create or replace function zeus_order_cellundantag(p_order uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from zeus_byggorder o
+     where o.id = p_order and zeus_ar_egen_cell(o.project_id)
+       and (o.task_id is null
+            or exists (select 1 from agent_tasks t where t.id = o.task_id and t.datakategori = 'intern_kod')))
+$$;
+revoke all on function zeus_order_cellundantag(uuid) from public, anon, authenticated;
+
+create or replace function zeus_modell_anropbar_cell(p_order uuid, p_provider text, p_model text)
 returns boolean language sql stable security definer set search_path = public as $$
   select zeus_modell_anropbar(p_provider, p_model)
-      or (zeus_ar_egen_cell(p_projekt)
+      or (zeus_order_cellundantag(p_order)
           and p_provider in ('deepseek', 'xiaomi_mimo')
           and coalesce(p_provider = any(zeus_vaxel_implementerade()), false)
           and exists (select 1 from zeus_providers pr where pr.id = p_provider and pr.aktiv)
@@ -335,12 +350,12 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function zeus_modell_anropbar_cell(uuid, text, text) from public, anon, authenticated;
 
-create or replace function zeus_modell_valbar_cell(p_projekt uuid, p_klass text, p_provider text, p_model text)
+create or replace function zeus_modell_valbar_cell(p_order uuid, p_klass text, p_provider text, p_model text)
 returns boolean language sql stable security definer set search_path = public as $$
   select zeus_modell_valbar(p_klass, p_provider, p_model)
-      or (zeus_ar_egen_cell(p_projekt)
+      or (zeus_order_cellundantag(p_order)
           and exists (select 1 from zeus_routing r where r.klass = p_klass and r.provider = p_provider and r.model = p_model)
-          and zeus_modell_anropbar_cell(p_projekt, p_provider, p_model))
+          and zeus_modell_anropbar_cell(p_order, p_provider, p_model))
 $$;
 revoke all on function zeus_modell_valbar_cell(uuid, text, text, text) from public, anon, authenticated;
 
@@ -356,7 +371,7 @@ begin
       raise exception '228: ankaret saknas i zeus_byggorder_valj_modell';
     end if;
     execute replace(v_def, 'if not zeus_modell_valbar(p_klass, p_bygg_leverantor, p_bygg_modell) then',
-                    'if not zeus_modell_valbar_cell(o.project_id, p_klass, p_bygg_leverantor, p_bygg_modell) then  -- 228: Zeus egen cell');
+                    'if not zeus_modell_valbar_cell(o.id, p_klass, p_bygg_leverantor, p_bygg_modell) then  -- 228: Zeus egen cell');
   end if;
   v_def := pg_get_functiondef('zeus_byggorder_byggare(uuid)'::regprocedure);
   if position('zeus_modell_valbar_cell(' in v_def) = 0 then
@@ -365,8 +380,8 @@ begin
       raise exception '228: ankaret saknas i zeus_byggorder_byggare';
     end if;
     v_def := replace(v_def, 'or not zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)',
-                     'or not zeus_modell_anropbar_cell(o.project_id, o.bygg_leverantor, o.bygg_modell)');
-    v_def := replace(v_def, 'zeus_modell_valbar(v_klass, v_lev, v_mod)', 'zeus_modell_valbar_cell(o.project_id, v_klass, v_lev, v_mod)');
+                     'or not zeus_modell_anropbar_cell(o.id, o.bygg_leverantor, o.bygg_modell)');
+    v_def := replace(v_def, 'zeus_modell_valbar(v_klass, v_lev, v_mod)', 'zeus_modell_valbar_cell(o.id, v_klass, v_lev, v_mod)');
     execute v_def;
   end if;
 end $$;
@@ -855,9 +870,19 @@ begin
     end loop;
     perform set_config('zeus.secret_fn', '', true);
     if zeus_modell_anropbar('deepseek', 'deepseek-flash') then msg := 'deepseek är anropbar för vanliga byggordrar'; end if;
-    if not zeus_modell_anropbar_cell(egen, 'deepseek', 'deepseek-flash') then msg := coalesce(msg || '; ', '') || 'deepseek är inte anropbar för cellen'; end if;
+    if not zeus_modell_anropbar_cell(o, 'deepseek', 'deepseek-flash') then msg := coalesce(msg || '; ', '') || 'deepseek är inte anropbar för cellen'; end if;
     if zeus_modell_anropbar_cell(poly, 'deepseek', 'deepseek-flash') or zeus_modell_valbar_cell(poly, 'koda-liten', 'deepseek', 'deepseek-flash') then
       msg := coalesce(msg || '; ', '') || 'deepseek är anropbar eller valbar för Polymorphic';
+    end if;
+    -- Även en Polymorphic-order utan uppdrag (som cellens order innan självbyggets väg skapat uppdraget).
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek)
+    select b.plan_id, b.project_id, 15, 'Polymorphic utan uppdrag', 'Självtest 228: Polymorphic utan uppdrag', array['a'], array['a'], 5
+      from zeus_byggorder b where b.id = poly
+    returning id into v_order;
+    perform set_config('zeus.byggorder_fn', '', true);
+    if zeus_modell_anropbar_cell(v_order, 'deepseek', 'deepseek-flash') or zeus_modell_valbar_cell(v_order, 'koda-liten', 'deepseek', 'deepseek-flash') then
+      msg := coalesce(msg || '; ', '') || 'deepseek är anropbar eller valbar för en Polymorphic-order utan uppdrag';
     end if;
     -- Ägarens överstyrning av cellens order (o, från prov 6).
     perform set_config('request.jwt.claims', owner_claims, true);
@@ -876,6 +901,22 @@ begin
     if (select datakategori from agent_tasks where id = (select task_id from zeus_byggorder where id = o)) <> 'intern_kod' then
       msg := coalesce(msg || '; ', '') || 'cellens uppdrag är inte intern kod';
     end if;
+    -- Qodo (#546): en cellorder vars uppdrag inte är märkt intern kod (märkningen misslyckades) får aldrig modellen,
+    -- varken i ägarvalet, den effektiva byggaren eller dispatch.
+    y := (select task_id from zeus_byggorder where id = o);
+    update agent_tasks set datakategori = 'kund' where id = y;
+    if zeus_modell_anropbar_cell(o, 'deepseek', 'deepseek-flash') or zeus_modell_valbar_cell(o, 'koda-liten', 'deepseek', 'deepseek-flash') then
+      msg := coalesce(msg || '; ', '') || 'en cellorder med ett kunduppdrag godtog DeepSeek';
+    end if;
+    if (zeus_byggorder_byggare(o) ->> 'leverantor') is not distinct from 'deepseek' then
+      msg := coalesce(msg || '; ', '') || 'den effektiva byggaren blev DeepSeek för ett kunduppdrag';
+    end if;
+    update zeus_installningar set varde = 'true' where nyckel in ('bygge.molnet', 'sjalvbygge.pa');
+    if zeus_moln_nasta_bygge() is not distinct from o then
+      msg := coalesce(msg || '; ', '') || 'dispatch valde cellordern med DeepSeek för ett kunduppdrag';
+    end if;
+    update zeus_installningar set varde = 'false' where nyckel in ('bygge.molnet', 'sjalvbygge.pa');
+    perform zeus_markera_intern_kod(y);
     -- Zeus val av modell (zeus_byggorder_valj_modell): cellen godtar DeepSeek, Polymorphic nekas.
     begin
       perform zeus_byggorder_valj_modell(poly, 'koda-liten', 'deepseek', 'deepseek-flash', 'anthropic', 'claude-sonnet-5-5',

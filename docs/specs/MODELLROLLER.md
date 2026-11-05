@@ -30,7 +30,9 @@ numera att köra utanför EU". Qodo: "Pilot först".
      håller de två borta från alla arbetsytors tillåtna leverantörer utom `zeus`.
    - **Ägarens val:** för cellens order (och bara den) räknas de två som anropbara och valbara när nyckel, pris och
      tillåtelse finns i arbetsytan `zeus` (`zeus_modell_anropbar_cell`, `zeus_modell_valbar_cell`), i
-     `zeus_byggorder_valj_modell`, i den effektiva byggaren och därmed i dispatch. Andra projekt påverkas inte.
+     `zeus_byggorder_valj_modell`, i den effektiva byggaren och därmed i dispatch och start. Har ordern ett uppdrag
+     ska det vara märkt `intern_kod` (`zeus_order_cellundantag`); en order vars märkning misslyckades får aldrig
+     modellen. Andra projekt påverkas inte.
    - **Arbetaren kör aldrig intern kod:** `claim_next_task_ws` och `claim_specific_task_ws` lämnar aldrig ut ett
      intern-kod-uppdrag, och får arbetaren ändå ett misslyckas det utan modellanrop. Lokala arbetare kan alltså inte
      använda cellens modeller; det är avsiktligt.
@@ -38,7 +40,8 @@ numera att köra utanför EU". Qodo: "Pilot först".
      som `intern_kod`, `claimed` eller `running`, i samma arbetsyta som anropet (`zeus` eller `projekt`), utan
      `board_project_id`, inte en byggplan eller projektanalys, med cellen bekräftad av `rpc/zeus_ar_egen_cell` och en
      cellorder som bygger eller granskas med uppdraget. Utan `task_id`, eller vid ett läsfel, nekas de. I arbetsytan
-     `projekt` släpps de igenom leverantörsfiltret som ett smalt undantag, och nyckeln läses då i arbetsytan `zeus`.
+     `projekt` släpps de igenom leverantörsfiltret som ett smalt undantag; nyckelns status prövas och nyckeln läses då
+     i arbetsytan `zeus` (`nyckelArbetsyta`), aldrig i en blandning av arbetsytor.
    `personuppgifter_ok` är `false` för just de två, för att den växel som är i drift i dag fortfarande läser kolumnen.
    Bakgrund: 225 satte `personuppgifter_ok = false` för de två, och växeln hoppade då över dem i varje steg om
    anropet inte satte ett fält som ingen anropare satte. Med en nyckel i `projekt` valde modellvalet MiMo som

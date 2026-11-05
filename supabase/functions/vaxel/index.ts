@@ -38,7 +38,7 @@
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
-  kaskadSkip, kunddataSkip, type KundUppdrag, type Kundkontext, serviceRoleCaller, settingInt, shouldFallBack,
+  kaskadSkip, type KundUppdrag, type Kundkontext, nyckelArbetsyta, nyckelstatusFor, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
@@ -283,6 +283,20 @@ Deno.serve(async (req: Request) => {
     } catch { nycklar = []; }
     const nyckel = new Map<string, Nyckelstatus>();
     for (const k of nycklar) if (!nyckel.has(k.kind)) nyckel.set(k.kind, k);
+    // 228 (Qodo #546): för Zeus egen cell läses DeepSeeks och MiMos nycklar i arbetsytan zeus, och deras status läses
+    // där också, så att en gammal nyckel i anropets arbetsyta aldrig avgör.
+    const nyckelCell = new Map<string, Nyckelstatus>();
+    if (kundkontext.egenCell === true && r.workspace !== KUNDDATA_NYCKEL_ARBETSYTA) {
+      try {
+        const z = await db(`zeus_workspaces?slug=eq.${KUNDDATA_NYCKEL_ARBETSYTA}&select=id`) as { id: string }[];
+        if (z.length === 1) {
+          const zk = await db(`zeus_secrets?workspace_id=eq.${z[0].id}&aktiv=is.true&select=id,kind,status,senast_kontrollerad&order=nyckel_satt_den.desc`) as
+            Nyckelstatus[];
+          for (const k of zk) if (KUNDDATASPARR.includes(k.kind) && !nyckelCell.has(k.kind)) nyckelCell.set(k.kind, k);
+        }
+      } catch { /* statusen går inte att läsa: prövas som förut */ }
+    }
+    const nyckelMap = (route: Route) => nyckelArbetsyta(route, kundkontext) === r.workspace ? nyckel : nyckelCell;
     const viloMinuter = settingInt(settings, "vaxel.otillganglig_minuter", 60);
     // Research gör exakt ett HTTP-anrop (C1 §7.2d); annars högst två försök (#222).
     const maxForsok = research ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
@@ -349,7 +363,7 @@ Deno.serve(async (req: Request) => {
             freshPriceSnapshot(current.price_snapshot, price!, now);
         } catch { return false; }
       };
-      const nyckelOrsak = keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
+      const nyckelOrsak = keySkipReason(nyckelstatusFor(route, kundkontext, nyckel, nyckelCell), new Date(), viloMinuter);
       if (nyckelOrsak) { await skip(route, steg, nyckelOrsak); continue; }
 
       // Leverantörer i OpenAI-format: översätt innan nyckeln läses, så att
@@ -380,11 +394,10 @@ Deno.serve(async (req: Request) => {
       }
       let key: string;
       try {
-        // 228: för Zeus egen cell ligger DeepSeeks och MiMos nycklar i arbetsytan zeus (de är inte tillåtna i projekt).
-        const nyckelArbetsyta = KUNDDATASPARR.includes(route.provider) && kunddataSkip(route, kundkontext) === null
-          ? KUNDDATA_NYCKEL_ARBETSYTA : r.workspace;
+        // 228: för Zeus egen cell ligger DeepSeeks och MiMos nycklar i arbetsytan zeus (de är inte tillåtna i projekt);
+        // statusen ovan prövades i samma arbetsyta.
         key = await db("rpc/zeus_edge_read_secret", {
-          method: "POST", body: JSON.stringify({ p_workspace: nyckelArbetsyta, p_kind: route.provider }),
+          method: "POST", body: JSON.stringify({ p_workspace: nyckelArbetsyta(route, kundkontext), p_kind: route.provider }),
         }) as string;
       } catch {
         await skip(route, steg, `arbetsytan saknar nyckel för ${route.provider}`);
@@ -473,9 +486,10 @@ Deno.serve(async (req: Request) => {
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
           // resten av anropet och kommande anrop hoppar över leverantören.
           const otillganglig = providerUnavailable(status, data);
-          const k = nyckel.get(route.provider);
+          const nm = nyckelMap(route);
+          const k = nm.get(route.provider);
           if (otillganglig && k) {
-            nyckel.set(route.provider, { ...k, status: otillganglig, senast_kontrollerad: new Date().toISOString() });
+            nm.set(route.provider, { ...k, status: otillganglig, senast_kontrollerad: new Date().toISOString() });
             try {
               await db("rpc/zeus_edge_report_check", {
                 method: "POST",

@@ -1,5 +1,6 @@
 // Växelns rena logik: inget nätverk, ingen databas. Testas i vaxel_test.ts.
-import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, KUNDDATA_CELLENS_ARBETSYTOR, KUNDDATA_TILLATNA_ANROPARE, KUNDDATASPARR } from "./contract.ts";
+import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, KUNDDATA_CELLENS_ARBETSYTOR, KUNDDATA_NYCKEL_ARBETSYTA, KUNDDATA_TILLATNA_ANROPARE,
+  KUNDDATASPARR } from "./contract.ts";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -577,6 +578,17 @@ export function kunddataSkip(route: Route, k: Kundkontext,
     if (!ok) return "leverantören får aldrig kunddata: " + namn;
   }
   return null;
+}
+
+/** 228 (Qodo #546): arbetsytan vars nyckel en rutt använder. För Zeus egen cell ligger DeepSeeks och MiMos nycklar
+ *  i arbetsytan zeus; allt annat använder anropets arbetsyta. Nyckelns status prövas och nyckeln läses i samma yta. */
+export function nyckelArbetsyta(route: Route, kontext: Kundkontext): string {
+  return KUNDDATASPARR.includes(route.provider) && kunddataSkip(route, kontext) === null ? KUNDDATA_NYCKEL_ARBETSYTA : kontext.workspace;
+}
+
+/** Nyckelstatusen för rutten, ur samma arbetsyta som nyckeln läses i (egen = anropets arbetsyta, cell = zeus). */
+export function nyckelstatusFor<T>(route: Route, kontext: Kundkontext, egen: Map<string, T>, cell: Map<string, T>): T | undefined {
+  return (nyckelArbetsyta(route, kontext) === kontext.workspace ? egen : cell).get(route.provider);
 }
 
 /** Ett steg i kaskaden: skipReason och kunddataspärren (228). Ingen personuppgiftsspärr (Tobias 2026-11-05).
