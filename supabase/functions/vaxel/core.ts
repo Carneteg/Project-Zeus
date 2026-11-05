@@ -707,7 +707,20 @@ export function serviceRoleCaller(
 export const OPENAI_BAS: Record<string, string> = {
   mistral: "https://api.eu.mistral.ai/v1",
   moonshot: "https://api.moonshot.ai/v1",
+  // 225: DeepSeeks OpenAI-format ligger på roten (api-docs.deepseek.com), MiMo på /v1 (mimo.mi.com).
+  deepseek: "https://api.deepseek.com",
+  xiaomi_mimo: "https://api.xiaomimimo.com/v1",
 };
+
+/** 225: leverantörens egna adresser. Nyckeln får bara lämna funktionen dit, även om inställningen
+ *  leverantor.<id>.bas_url ändras (databasen prövar samma mönster, men koden litar inte på den ensam). */
+export const OPENAI_EGNA_ADRESSER: Record<string, RegExp> = {
+  deepseek: /^https:\/\/api\.deepseek\.com(\/v1)?$/,
+  xiaomi_mimo: /^https:\/\/api\.xiaomimimo\.com\/v1$/,
+};
+
+/** 225: MiMo tar taket på svaret som max_completion_tokens (mimo.mi.com, Chat Completions). */
+const MAX_COMPLETION_TOKENS = ["xiaomi_mimo"];
 
 type Block = Record<string, unknown>;
 const blocks = (c: unknown): Block[] =>
@@ -735,7 +748,7 @@ const textOf = (c: unknown): string | null => {
 
 /** Kontraktets request till en kropp för POST {bas}/chat/completions, eller
  *  en orsak att hoppa över modellen. */
-export function toOpenAIChat(request: Record<string, unknown>, model: string):
+export function toOpenAIChat(request: Record<string, unknown>, model: string, provider?: string):
   { body: Record<string, unknown> } | { orsak: string } {
   if ("output_config" in request) return { orsak: "output_config stöds inte i OpenAI-formatet" };
   const messages: Record<string, unknown>[] = [];
@@ -766,7 +779,9 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string):
       messages.push({ role: m.role, content: texts.join("\n"), ...(calls.length ? { tool_calls: calls } : {}) });
     }
   }
-  const body: Record<string, unknown> = { model, messages, max_tokens: request.max_tokens };
+  const body: Record<string, unknown> = provider && MAX_COMPLETION_TOKENS.includes(provider)
+    ? { model, messages, max_completion_tokens: request.max_tokens }
+    : { model, messages, max_tokens: request.max_tokens };
   if (Array.isArray(request.tools) && request.tools.length) {
     const tools: Record<string, unknown>[] = [];
     for (const t of request.tools as Block[]) {
@@ -826,6 +841,9 @@ export function openAIUrl(provider: string, settings: Record<string, unknown>): 
   const v = settings[`leverantor.${provider}.bas_url`];
   const bas = typeof v === "string" && v ? v : OPENAI_BAS[provider];
   if (!bas || !bas.startsWith("https://")) return null;
-  return `${bas.replace(/\/+$/, "")}/chat/completions`;
+  const ren = bas.replace(/\/+$/, "");
+  const egna = OPENAI_EGNA_ADRESSER[provider];
+  if (egna && !egna.test(ren)) return null;
+  return `${ren}/chat/completions`;
 }
 

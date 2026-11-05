@@ -766,6 +766,38 @@
       "anmarkning": "EU-endpointen som standard (ADR-001). Bara Mistrals egna adresser godtas."
     },
     {
+      "id": "leverantor.deepseek.bas_url",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "leverantor.deepseek.bas_url"
+      },
+      "kommandobryggan": {
+        "vy": "Nycklar",
+        "falt": "leverantor.deepseek.bas_url"
+      },
+      "angra": true,
+      "status": "migration 225",
+      "sites": "att_bygga",
+      "anmarkning": "DeepSeeks OpenAI-format på https://api.deepseek.com (225). Bara DeepSeeks egna adresser godtas, i databasen och i växelns kod."
+    },
+    {
+      "id": "leverantor.xiaomi_mimo.bas_url",
+      "omrade": "nycklar och tillåtna leverantörer",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "leverantor.xiaomi_mimo.bas_url"
+      },
+      "kommandobryggan": {
+        "vy": "Nycklar",
+        "falt": "leverantor.xiaomi_mimo.bas_url"
+      },
+      "angra": true,
+      "status": "migration 225",
+      "sites": "att_bygga",
+      "anmarkning": "Xiaomi MiMos OpenAI-format på https://api.xiaomimimo.com/v1 (225). Bara den adressen godtas; Token Plan-värdarna har egna nycklar."
+    },
+    {
       "id": "nyckel.rotera_efter_dagar",
       "omrade": "nycklar och tillåtna leverantörer",
       "kalla": {

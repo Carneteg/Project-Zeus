@@ -60,6 +60,8 @@ $Q -d "$DB" -f "$DIR/agentaktivitet_acl_221.sql"
 $Q -d "$DB" -f "$DIR/las_stor_223.sql"
 # 222: budgethöjning för en byggorder efter ägarens ja.
 $Q -d "$DB" -f "$DIR/budget_hoj_222.sql"
+# 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp (las-stor oförändrad).
+$Q -d "$DB" -f "$DIR/nya_leverantorer_225.sql"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

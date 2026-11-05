@@ -10,6 +10,7 @@ import {
   validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
   arFelkuvert, researchAvrakning, orderLock,
 } from "./core.ts";
+import { IMPLEMENTERADE, OPENAI_FORMAT } from "./contract.ts";
 
 const here = new URL(".", import.meta.url);
 const readJson = async (rel: string, base: URL = here) => JSON.parse(await Deno.readTextFile(new URL(rel, base)));
@@ -327,6 +328,44 @@ Deno.test("Moonshot: officiell endpoint är pinnad och kan inte styras om av ins
   assertEquals(toOpenAIChat({ messages: [{ role: "user", content: "Bygg nästa säkra steg." }], max_tokens: 50 }, "kimi-k3"), {
     body: { model: "kimi-k3", messages: [{ role: "user", content: "Bygg nästa säkra steg." }], max_tokens: 50 },
   });
+});
+
+Deno.test("225: DeepSeek och Xiaomi MiMo i OpenAI-format, bara till leverantörens egna adresser", () => {
+  assert(IMPLEMENTERADE.includes("deepseek") && IMPLEMENTERADE.includes("xiaomi_mimo"));
+  assert(OPENAI_FORMAT.includes("deepseek") && OPENAI_FORMAT.includes("xiaomi_mimo"));
+  assertEquals(openAIUrl("deepseek", {}), "https://api.deepseek.com/chat/completions");
+  assertEquals(openAIUrl("deepseek", { "leverantor.deepseek.bas_url": "https://api.deepseek.com/v1/" }),
+    "https://api.deepseek.com/v1/chat/completions");
+  assertEquals(openAIUrl("xiaomi_mimo", {}), "https://api.xiaomimimo.com/v1/chat/completions");
+  // En ändrad inställning kan aldrig styra nyckeln till en annan värd, inte ens en som liknar leverantörens.
+  for (const bad of ["https://evil.example/v1", "http://api.deepseek.com", "https://api.deepseek.com.evil.example",
+                     "https://api.deepseek.com/anthropic"]) {
+    assertEquals(openAIUrl("deepseek", { "leverantor.deepseek.bas_url": bad }), null, bad);
+  }
+  for (const bad of ["https://evil.example/v1", "https://token-plan-cn.xiaomimimo.com/v1", "https://api.xiaomimimo.com/anthropic"]) {
+    assertEquals(openAIUrl("xiaomi_mimo", { "leverantor.xiaomi_mimo.bas_url": bad }), null, bad);
+  }
+});
+
+Deno.test("225: DeepSeek tar max_tokens, MiMo max_completion_tokens; bilder hoppar över modellen", () => {
+  const req = { system: "Kort.", messages: [{ role: "user", content: "Sammanfatta." }], max_tokens: 64 };
+  assertEquals(toOpenAIChat(req, "deepseek-flash", "deepseek"), {
+    body: { model: "deepseek-flash", messages: [{ role: "system", content: "Kort." }, { role: "user", content: "Sammanfatta." }], max_tokens: 64 },
+  });
+  assertEquals(toOpenAIChat(req, "mimo-v2.6-pro", "xiaomi_mimo"), {
+    body: { model: "mimo-v2.6-pro", messages: [{ role: "system", content: "Kort." }, { role: "user", content: "Sammanfatta." }],
+            max_completion_tokens: 64 },
+  });
+  const bild = { messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/png", data: "AA==" } }] }],
+                 max_tokens: 10 };
+  const ut = toOpenAIChat(bild, "mimo-v2.6-pro", "xiaomi_mimo");
+  assert("orsak" in ut && ut.orsak.includes("image"), JSON.stringify(ut));
+  // DeepSeeks svar: cachade tokens i prompt_tokens_details räknas som cacheläsning, resonemanget ingår i utdata.
+  const s = fromOpenAIChat({ choices: [{ finish_reason: "stop", message: { content: "Klart.", reasoning_content: "..." } }],
+    usage: { prompt_tokens: 900, completion_tokens: 40, prompt_tokens_details: { cached_tokens: 800 },
+             completion_tokens_details: { reasoning_tokens: 30 } } });
+  assertEquals(s.content, [{ type: "text", text: "Klart." }]);
+  assertEquals(s.usage, { input_tokens: 100, output_tokens: 40, cache_read_input_tokens: 800 });
 });
 
 Deno.test("Mistral: verktygs-id blir 9 tecken och samma varje gång", () => {

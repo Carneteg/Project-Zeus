@@ -694,3 +694,7 @@ kvarlämnad som "öppna punkter".
 ### 2026-11-04 — Ett driftkvitto omfattar också status och genererad karta
 
 Flytta migrationen till `i_drift`, skriv om dess `driftordning`, uppdatera `KARTA.migration`/`datum` och bygg om sidan i samma kvitto. Ange loggtid i UTC och skilj historiska driftprov från ännu oprövat skarpt utfall. Bevara senare main-ändringar när en äldre kvittogren kompletteras.
+
+### 2026-11-05 — En ny leverantör rör fler ställen än migrationen
+
+`create or replace function` tar bort en tidigare `set search_path` (191): upprepa den, och uppdatera självtest som jämför med den gamla listan (191:s `zeus_selftest_search_path_konstanter`). Leverantörs-id:n står också i kontraktens enum-listor, `contracts/providers.json`, växelns `IMPLEMENTERADE`/`availability.ts`, nyckelkontrollen och båda nyckelsidornas listor (test-v3-vaxeln kräver samma lista). Kör selftest.sh som `PGUSER=postgres`; som annan roll stoppas den redan vid 159 (trigger måste ägas av postgres).

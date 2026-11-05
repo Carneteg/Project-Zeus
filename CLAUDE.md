@@ -58,8 +58,12 @@ after a verified acknowledgement and actual commit, review or result. A queued
 request, model name or subscription is not execution evidence. One writer owns
 each file, the builder cannot be the sole final reviewer, and merge or runtime
 requires the coordinator's review of the exact head plus green required checks.
-Codex and ChatGPT no longer take passes (2026-10-30); the coordinator in the
-owner's PandaOS chat is the reviewer. Failed work is reclassified and rerouted;
+Codex and ChatGPT no longer take passes (2026-10-30); Claude is the coordinator
+and reviewer (owner decision 2026-11-05). Model roles (when, how and why each
+provider is used, including DeepSeek, Xiaomi MiMo and the Qodo test worker) are
+in `docs/specs/MODELLROLLER.md`: never send keys or customer data to a model;
+running outside the EU is allowed except class `las-stor` (Vertex AI EU only);
+the builder is never the reviewer. Failed work is reclassified and rerouted;
 it is never blindly rerun.
 
 ## External APIs and research sources (owner decision, 2026-10-19)

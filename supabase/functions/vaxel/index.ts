@@ -330,7 +330,7 @@ Deno.serve(async (req: Request) => {
       let payload: Record<string, unknown> = { model: route.model, ...r.request };
       const region = vertex ? vertexRegion(settings) : null;
       if (openai) {
-        const t = toOpenAIChat(r.request, vertex ? vertexModel(route.model) : route.model);
+        const t = toOpenAIChat(r.request, vertex ? vertexModel(route.model) : route.model, route.provider);
         if ("orsak" in t) { await skip(route, steg, t.orsak); continue; }
         if (vertex) {
           if (!region) { await skip(route, steg, "leverantor.gemini_vertex_eu.region är inte en EU-region"); continue; }
