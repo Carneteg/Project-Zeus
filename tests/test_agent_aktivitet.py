@@ -160,9 +160,11 @@ class Korning(unittest.TestCase):
 class Arbetsflode(unittest.TestCase):
     text = (REPO / ".github" / "workflows" / "zeus-agentaktivitet.yml").read_text(encoding="utf-8")
 
-    def test_bara_schema_med_lasratt(self):
+    def test_schema_och_manuell_start_med_lasratt(self):
         on = re.search(r"^on:\n((?:  .*\n)+)", self.text, re.M).group(1)
-        self.assertEqual(on, "  schedule:\n    - cron: '*/10 * * * *'\n")
+        # Manuell start utan indata; jobbets villkor och utcheckningen håller den på main.
+        self.assertEqual(on, "  schedule:\n    - cron: '*/10 * * * *'\n  workflow_dispatch:\n")
+        self.assertIn("ref: main", self.text)
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.text, re.M).group(1)
         self.assertEqual(perms, "  contents: read\n  pull-requests: read\n")
         self.assertIn("environment: zeus-cloud", self.text)
