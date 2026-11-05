@@ -75,6 +75,14 @@ startfiler (`start-worker.bat` och liknande) togs bort 2026-10-29.
 
 Nödstopp: slå av `exekverare.molnet` eller använd nödstoppet i Kommandobryggan.
 
+Merge (migration 236, inte i drift förrän Tobias mergar och den körs): `zeus-agarbeslut.yml` kör var tionde minut,
+när Kontrakt blir klart och vid `check_suite`. Först `scripts/auto_merge.py`: Zeus mergar en självbyggd PR (BK-A,
+`docs/zeus/AUTONOMI.md`) när CI är grön på exakt head, en granskare från en annan leverantör än byggaren har sagt ja
+(raden i `zeus_sjalvbygge_pr`), ingen skyddsregel (F36) slog till, nödstoppet är av och ingen fil i C-listan ändras.
+Mergen loggas i `zeus_sjalvandring` och frågan stängs med "Zeus beslutade". Blir main röd efteråt öppnar Zeus en
+revert-PR och pausar auto-merge tills Tobias svarat. Av: `automerge.pa`. Sedan verkställs ägarens ja som förut
+(`scripts/agarbeslut_verkstall.py`).
+
 För utveckling kan workern köras lokalt med `python worker_v1_2.py` och en `.env`
 bredvid filen (aldrig mot drift samtidigt som molnet är på: en exekverare åt gången).
 

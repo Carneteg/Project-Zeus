@@ -1,0 +1,475 @@
+"""236: auto-merge av BK-A-PR:er i verkställaren (docs/zeus/AUTONOMI.md, "Merge som BK-A").
+
+Körs av .github/workflows/zeus-agarbeslut.yml före verkställningen av ägarens ja: var tionde minut, när CI-workflowet
+Kontrakt blir klart, vid check_suite completed och när databasen startar workflowet. Zeus mergar då en självbyggd PR
+(211) utan en Claude-session och utan Tobias klick, men bara när alla villkor håller. Annars görs ingenting, orsaken
+skrivs i körningens logg och frågan står kvar i beslutskön för Tobias.
+
+Villkoren, i den ordning de prövas:
+
+  databasen   zeus_automerge_kandidater() (236) ger hindret för varje väntande merge_pr-fråga från självbygget:
+              nödstoppet av, automerge.pa på, auto-merge inte pausad, en ACK från en granskare från en annan
+              leverantör än byggaren (raden i zeus_sjalvbygge_pr, som bara zeus_sjalv_granskad skriver, och
+              byggorderns bygg_leverantor och granskare_leverantor, som ska vara olika) och ingen träff på en
+              skyddsregel (F36) för ordern. zeus_automerge_besluta prövar samma hinder igen i samma transaktion som
+              beslutet, så att skriptet inte kan besluta förbi dem.
+  PR:en       öppen, mot main, i Zeus eget repo (ingen fork), på en självbyggd gren (zeus/s-...).
+  C-listan    ingen ändrad fil (också det gamla namnet vid en flytt) ligger i C-listan (C_LISTA nedan). Listan
+              hålls lika med AUTONOMI.md av tests/test_auto_merge.py.
+  draft       markeras klar för granskning; prövas igen vid nästa körning.
+  efter main  main tas in i grenen (merge, aldrig rebase eller force) med verkställarens Gren.uppdatera, och
+              grinden väntar på CI på den nya headen. En head som inte är den granskade godtas bara om
+              Gren.verifiera visar att den är den granskade med main intagen.
+  CI          de obligatoriska kontrollerna (OBLIGATORISKA, jobben i kontrakt.yml) är gröna på exakt aktuell head,
+              och ingen annan kontroll på headen är röd.
+  mergeable   mergeable och merge-läget clean.
+
+Sedan: zeus_automerge_besluta (frågan blir ja med "Zeus beslutade"), squash-merge med exakt head (sha) med appen
+Zeus byggare, så att Kontrakt och mergevakten körs på main, zeus_automerge_mergad (loggas i zeus_sjalvandring),
+zeus_sjalv_mergad och verkstalld. Mergevakten (217) ser då en verkställd merge_pr-fråga och larmar inte. Nekar GitHub
+mergen blir frågan väntande igen (zeus_automerge_atergang).
+
+Efter mergen bevakas CI på main. Blir någon obligatorisk kontroll röd skapar Zeus en revert-PR (git revert av
+mergecommiten, en ny commit på en ny gren, aldrig force och aldrig direkt mot main) och zeus_automerge_main_ci
+pausar auto-merge och lägger en fråga merge_pr om revert-PR:en. Kommer ingen CI inom två timmar pausas auto-merge
+också. Pausen hävs när en människa har svarat på frågan eller kvitterat (zeus_automerge_kvittera).
+
+Nycklarna (service-nyckeln, workflowets token och appens nyckel) loggas aldrig. Före migration 236 i drift gör
+skriptet ingenting.
+"""
+import datetime
+import fnmatch
+import os
+import sys
+from pathlib import Path, PurePosixPath
+
+HAR = Path(__file__).resolve().parent
+if str(HAR) not in sys.path:
+    sys.path.insert(0, str(HAR))
+import agarbeslut_verkstall as v  # noqa: E402
+
+AppTokenError = v.AppTokenError
+
+AUTONOMI = "docs/zeus/AUTONOMI.md"
+
+# C-listan i AUTONOMI.md, exakt de sökvägar som står där (tests/test_auto_merge.py jämför med dokumentet).
+# En post som slutar med / är en mapp.
+C_FRAN_AUTONOMI = (
+    ".github/workflows/",
+    "docs/zeus/AUTONOMI.md",
+    "CLAUDE.md",
+    ".claude/",
+    "docs/SAMARBETE.md",
+    "contracts/",
+    "scripts/merge_vakt.py",
+    "scripts/agarbeslut_verkstall.py",
+    "cloud/sjalvbygge.py",
+    "cloud/sjalvvakt.py",
+    "cloud/github_app.py",
+    "cloud_runtime.py",
+    "worker_v1_2.py",
+    ".github/workflows/zeus-merge-vakt.yml",
+    "docs/cloud/KONTEXT.md",
+    "AGENTS.md",
+    "docs/ZEUS-UPPDRAG.md",
+    "docs/zeus/UPPDRAG.md",
+    "docs/BESLUTSKO.md",
+    "contracts/zeus/governance.v1.json",
+)
+
+# Strängare än dokumentet ("vid tvekan väljs den strängare klassen"), med skälet.
+C_EXTRA = (
+    # Migrationer och inställningar som rör tak, F36, nödstoppet, 057, 059, RLS, auth, loopskyddet eller larmen
+    # (217) är C-listade. Grinden kan inte bevisa att en migration inte gör det, så alla migrationer räknas.
+    ("supabase/migrations/", "migrationer kan ändra tak, F36, nödstoppet, 057, 059, RLS eller larmen"),
+    # Växeln hämtar nycklar och håller budgettaken.
+    ("supabase/functions/", "växeln hanterar nycklar och budgettak"),
+    # Den här grinden och proven som håller den och de andra grindarna.
+    ("scripts/auto_merge.py", "auto-mergens egen grind"),
+    ("tests/test_auto_merge.py", "provet som håller C-listan lika med AUTONOMI.md"),
+    ("tests/test_agarbeslut.py", "verkställarens prov"),
+    ("tests/test_merge_vakt.py", "mergevaktens prov"),
+    ("cloud/test_sjalvbygge.py", "självbyggets prov"),
+    ("cloud/test_workflow_secret_boundary.py", "den byte-låsta listan över workflowens hemligheter"),
+    # Granskningen och ACK:en (zeus_sjalv_granskad), skyddsreglerna (F36), självbyggets sandlåda.
+    ("cloud/projektpr.py", "granskningen som ger ACK:en"),
+    ("cloud/skydd.py", "skyddsreglerna (F36)"),
+    ("cloud/sandlada-sjalv.Dockerfile", "självbyggets sandlåda"),
+    ("safety_v2.py", "säkerhetsgrinden"),
+)
+
+# Hantering av hemligheter och nycklar, och beroendelåsningen (samma namn som självbyggets spärr nekar).
+C_NAMN = ('.env', '.env.*', '*.env', '*.pem', '*.key', '*.p12', '*.pfx', '*.jks', '*.keystore', '*.crt',
+          '*secret*', '*hemlig*', '*nyckel*', '*token*', 'id_rsa*', 'id_ed25519*', 'id_ecdsa*', 'requirements*.txt',
+          '.npmrc', '.netrc', '.pypirc')
+
+C_LISTA = tuple(dict.fromkeys(C_FRAN_AUTONOMI + tuple(p for p, _ in C_EXTRA)))
+
+# De obligatoriska kontrollerna på main (jobben i .github/workflows/kontrakt.yml; provet håller listan lika).
+OBLIGATORISKA = (
+    "Kontrakt, Sites, databas och worker",
+    "Kommandobryggans klienttester",
+    "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+    "Växeln (Edge Function)",
+)
+MAX_FILER = 3000            # GitHub listar högst 3 000 filer för en PR; fler godtas aldrig
+MAIN_CI_MAX = datetime.timedelta(hours=2)
+REVERT_GREN = "zeus/revert-%d-%s"
+
+
+def c_listad(path):
+    """None om filen inte ligger i C-listan, annars orsaken. Skiftläget spelar ingen roll (strängare)."""
+    if not isinstance(path, str) or not path.strip() or "\\" in path or "\x00" in path:
+        return "ogiltig sökväg"
+    p = path.strip().lstrip("/")
+    lag = p.lower()
+    delar = [d for d in PurePosixPath(lag).parts]
+    if any(d in ("..", ".git") for d in delar):
+        return "ogiltig sökväg"
+    for post in C_LISTA:
+        mal = post.lower()
+        if (mal.endswith("/") and (lag.startswith(mal) or lag == mal.rstrip("/"))) or lag == mal:
+            return "C-listan: " + post
+    for d in delar:
+        for m in C_NAMN:
+            if fnmatch.fnmatchcase(d, m):
+                return "C-listan: hemligheter och nycklar (" + m + ")"
+    return None
+
+
+# ---------------------------------------------------------------- databasen
+
+class Zeus(v.Zeus):
+    """Verkställarens Zeus (verkstall, sjalv_mergad) och auto-mergens RPC:er (236)."""
+
+    def _rpc(self, namn, body, fel):
+        code, svar = v._req(self.url + "/rest/v1/rpc/" + namn, "POST", self.h, body)
+        if code != 200:
+            raise RuntimeError("%s (HTTP %s): %s" % (fel, code, (svar or {}).get("message") if isinstance(svar, dict) else svar))
+        return svar
+
+    def lage(self):
+        code, svar = v._req(self.url + "/rest/v1/rpc/zeus_automerge_lage", "POST", self.h, {})
+        if code == 404:
+            return None     # 236 är inte i drift
+        if code != 200 or not isinstance(svar, dict):
+            raise RuntimeError("auto-mergens läge kunde inte läsas (HTTP %s)" % code)
+        return svar
+
+    def kandidater(self):
+        svar = self._rpc("zeus_automerge_kandidater", {}, "kandidaterna kunde inte läsas")
+        if not isinstance(svar, list):
+            raise RuntimeError("kandidaterna har fel form")
+        return svar
+
+    def besluta(self, fraga, head, motivering):
+        return int(self._rpc("zeus_automerge_besluta", {"p_fraga": fraga, "p_head": head, "p_motivering": motivering},
+                             "databasen nekade auto-mergen"))
+
+    def atergang(self, am, orsak):
+        return self._rpc("zeus_automerge_atergang", {"p_id": am, "p_orsak": orsak[:2000]}, "beslutet kunde inte återgå")
+
+    def mergad(self, am, sha):
+        return self._rpc("zeus_automerge_mergad", {"p_id": am, "p_merge_sha": sha}, "mergen kunde inte loggas")
+
+    def main_ci(self, am, lage, revert_pr, text):
+        return self._rpc("zeus_automerge_main_ci", {"p_id": am, "p_lage": lage, "p_revert_pr": revert_pr,
+                                                     "p_text": (text or "")[:600]}, "CI på main kunde inte rapporteras")
+
+
+# ---------------------------------------------------------------- GitHub
+
+class LatGitHub:
+    """GitHub med appens nyckel (Zeus byggare), hämtad först när den behövs. En merge och en PR med appens nyckel
+    startar Kontrakt och mergevakten på main; workflowets egen token startar inga workflows."""
+
+    def __init__(self, token_fn):
+        self._token_fn, self._gh = token_fn, None
+
+    def _g(self):
+        if self._gh is None:
+            self._gh = v.GitHub(self._token_fn())
+        return self._gh
+
+    def get(self, path):
+        return self._g().get(path)
+
+    def call(self, method, path, body=None):
+        return self._g().call(method, path, body)
+
+
+def andrade_filer(gh, nr):
+    """Alla filer som PR:en ändrar, också det gamla namnet vid en flytt. Ger (filer, fel)."""
+    filer, sida = [], 1
+    while True:
+        code, svar = gh.get("/pulls/%d/files?per_page=100&page=%d" % (nr, sida))
+        if code != 200 or not isinstance(svar, list):
+            return None, "PR:ens filer kunde inte läsas (HTTP %s)" % code
+        for f in svar:
+            if not isinstance(f, dict) or not isinstance(f.get("filename"), str):
+                return None, "PR:ens fillista har fel form"
+            filer.append(f["filename"])
+            if isinstance(f.get("previous_filename"), str):
+                filer.append(f["previous_filename"])
+        if len(svar) < 100:
+            break
+        sida += 1
+        if sida > MAX_FILER // 100:
+            return None, "PR:en ändrar fler än %d filer" % MAX_FILER
+    if not filer:
+        return None, "PR:en ändrar inga filer"
+    return filer, None
+
+
+def kontroller(gh, sha):
+    """{namn: (status, conclusion)} för den senaste körningen av varje kontroll på exakt den här commiten."""
+    senaste, sida = {}, 1
+    while sida <= 5:
+        code, svar = gh.get("/commits/%s/check-runs?per_page=100&page=%d" % (sha, sida))
+        if code != 200 or not isinstance(svar, dict):
+            return None
+        runs = svar.get("check_runs") or []
+        for r in runs:
+            namn = r.get("name")
+            if not isinstance(namn, str):
+                continue
+            if namn not in senaste or (r.get("id") or 0) > senaste[namn][0]:
+                senaste[namn] = (r.get("id") or 0, r.get("status"), r.get("conclusion"))
+        if len(runs) < 100:
+            break
+        sida += 1
+    return {k: (s, c) for k, (_, s, c) in senaste.items()}
+
+
+def ci_lage(gh, sha, bara_obligatoriska=False):
+    """('gron' | 'vantar' | 'rod', detalj). Grön kräver att varje obligatorisk kontroll finns, är klar och grön på
+    exakt sha, och (före merge) att ingen annan kontroll på sha är röd."""
+    k = kontroller(gh, sha)
+    if k is None:
+        return "vantar", "kontrollerna kunde inte läsas"
+    granskas = k if not bara_obligatoriska else {n: x for n, x in k.items() if n in OBLIGATORISKA}
+    roda = sorted(n for n, (s, c) in granskas.items() if s == "completed" and c not in v.GRON)
+    if roda:
+        return "rod", ", ".join(roda[:5])
+    saknas = [n for n in OBLIGATORISKA if n not in k]
+    if saknas:
+        return "vantar", "saknas: " + ", ".join(saknas)
+    korda = sorted(n for n, (s, _) in granskas.items() if s != "completed")
+    if korda:
+        return "vantar", "körs: " + ", ".join(korda[:5])
+    return "gron", ""
+
+
+# ---------------------------------------------------------------- grinden
+
+def _uppdatera(gren, pr, nr, granskad):
+    """Efter main eller konflikt: main tas in i grenen (aldrig rebase eller force); grinden väntar sedan på CI."""
+    head, ref = pr["head"]["sha"], pr["head"].get("ref")
+    if gren is None:
+        return "#%d ligger efter main; git-arbetet saknas, väntar" % nr
+    try:
+        if head != granskad:
+            fel = v._avvikelse(gren, pr, nr, {"head_sha": granskad})
+            if fel:
+                return "#%d: ingen auto-merge: headen är inte den granskade med main intagen (%s)" % (nr, fel)
+        h, main = gren.hamta(nr, ref)
+        if h != head:
+            return "#%d: grenen ändrades under körningen; prövas igen" % nr
+        ny = gren.uppdatera(nr, ref, granskad, head, main, v._head_repo(pr))
+    except v.Avvikelse as e:
+        return "#%d: ingen auto-merge: main kan inte tas in säkert (%s)" % (nr, e)
+    except v.PushNekad:
+        return "#%d ligger efter main och appen fick inte pusha; väntar" % nr
+    except (RuntimeError, AppTokenError) as e:
+        return "#%d ligger efter main och kunde inte uppdateras nu (%s); väntar" % (nr, e)
+    return "#%d: main togs in (%s); väntar på CI på den nya headen" % (nr, (ny or "via GitHub")[:7])
+
+
+def hantera(gh, skriv, zeus, k, gren):
+    """En kandidat. Mergar bara när alla villkor håller; annars en rad med orsaken och ingen ändring."""
+    nr, granskad = k.get("pr_nummer"), k.get("granskad_head")
+    if type(nr) is not int or nr <= 0 or not isinstance(granskad, str) or not v.SHA.fullmatch(granskad):
+        return "kandidat %s: fel form; ingen auto-merge" % k.get("fraga")
+    if k.get("hinder"):
+        return "#%d: ingen auto-merge: %s" % (nr, k["hinder"])
+    code, pr = gh.get("/pulls/%d" % nr)
+    if code != 200 or not isinstance(pr, dict):
+        return "#%d kunde inte läsas (HTTP %s)" % (nr, code)
+    if pr.get("merged") or pr.get("state") != "open":
+        return "#%d är inte öppen; verkställaren tar frågan" % nr
+    if (pr.get("base") or {}).get("ref") != "main":
+        return "#%d: ingen auto-merge: PR:en går inte mot main" % nr
+    if v._ar_fork(v._head_repo(pr)):
+        return "#%d: ingen auto-merge: headen ligger i ett annat repo" % nr
+    if not isinstance(pr["head"].get("ref"), str) or not v.SJALV_GREN.fullmatch(pr["head"]["ref"]):
+        return "#%d: ingen auto-merge: grenen är ingen självbyggd gren" % nr
+    filer, fel = andrade_filer(gh, nr)
+    if fel:
+        return "#%d: ingen auto-merge: %s" % (nr, fel)
+    c = ["%s (%s)" % (f, o) for f in filer if (o := c_listad(f))]
+    if c:
+        return "#%d: ingen auto-merge: BK-C, filer i C-listan ändras: %s; Tobias beslutar" % (nr, "; ".join(c[:5]))
+    if pr.get("draft"):
+        code, _ = gh.graphql("mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){clientMutationId}}",
+                             {"id": pr["node_id"]})
+        return "#%d markerad klar för granskning (HTTP %s); prövas vid nästa körning" % (nr, code)
+    head, state = pr["head"]["sha"], pr.get("mergeable_state")
+    if state in ("behind", "dirty"):
+        return _uppdatera(gren, pr, nr, granskad)
+    if head != granskad:
+        if gren is None:
+            return "#%d: ingen auto-merge: headen är inte den granskade och git-arbetet saknas" % nr
+        fel = v._avvikelse(gren, pr, nr, {"head_sha": granskad})
+        if fel:
+            return "#%d: ingen auto-merge: ändrad efter granskningen (%s)" % (nr, fel)
+    lage, detalj = ci_lage(gh, head)
+    if lage != "gron":
+        return "#%d väntar: CI %s på %s (%s)" % (nr, "röd" if lage == "rod" else "inte klar", head[:7], detalj)
+    if pr.get("mergeable") is not True or state != "clean":
+        return "#%d väntar: merge-läget är %s" % (nr, state)
+    mot = ("CI grön på exakt head %s (%s), ACK från %s på %s (byggare %s), ingen skyddsregel, ingen fil i C-listan "
+           "(%d filer)." % (head[:7], ", ".join(OBLIGATORISKA), k.get("granskare_leverantor"), granskad[:7],
+                            k.get("bygg_leverantor"), len(filer)))
+    try:
+        am = zeus.besluta(k["fraga"], head, mot)
+    except RuntimeError as e:
+        return "#%d: ingen auto-merge: %s" % (nr, e)
+    try:
+        code, svar = skriv.call("PUT", "/pulls/%d/merge" % nr, {"merge_method": "squash", "sha": head})
+    except AppTokenError as e:
+        code, svar = 0, {"message": "appens nyckel: %s" % e}
+    if code == 200 and isinstance(svar, dict) and svar.get("merged") and v.SHA.fullmatch(str(svar.get("sha"))):
+        return _efter_merge(zeus, am, k, nr, head, svar["sha"])
+    zeus.atergang(am, "GitHub nekade mergen (HTTP %s: %s)" % (code, (svar or {}).get("message", "")[:200]))
+    return "#%d kunde inte mergas nu (HTTP %s); frågan väntar igen" % (nr, code)
+
+
+def _efter_merge(zeus, am, k, nr, head, merge_sha, redan=False):
+    """Mergen loggas först (zeus_sjalvandring, bevakningen av main), sedan ordern och frågan."""
+    zeus.mergad(am, merge_sha)
+    zeus.sjalv_mergad(k["order_id"], k["granskad_head"])
+    text = ("Zeus beslutade (BK-A, auto-merge 236): PR #%d squash-mergad som %s efter grön CI på %s och ACK från %s "
+            "(byggare %s)." % (nr, merge_sha[:7], head[:7], k.get("granskare_leverantor"), k.get("bygg_leverantor")))
+    try:
+        zeus.verkstall(k["fraga"], "verkstalld", text)
+    except RuntimeError:
+        if not redan:
+            raise
+    return "#%d auto-mergad som %s" % (nr, merge_sha[:7])
+
+
+def stada(gh, zeus, lage):
+    """Ett beslut utan rapporterad merge (körningen avbröts): mergad PR rapporteras, annars återgår frågan."""
+    ut = []
+    for b in lage.get("beslutade") or []:
+        nr = b["pr_nummer"]
+        code, pr = gh.get("/pulls/%d" % nr)
+        if code != 200 or not isinstance(pr, dict):
+            ut.append("beslut %s: #%d kunde inte läsas (HTTP %s)" % (b["id"], nr, code))
+            continue
+        if pr.get("merged") and v.SHA.fullmatch(str(pr.get("merge_commit_sha"))):
+            ut.append(_efter_merge(zeus, b["id"], {**b, "fraga": b["fraga"]}, nr, b["head_sha"],
+                                   pr["merge_commit_sha"], redan=True))
+        else:
+            zeus.atergang(b["id"], "körningen avbröts före mergen")
+            ut.append("beslut %s: #%d mergades inte; frågan väntar igen" % (b["id"], nr))
+    return ut
+
+
+def skapa_revert(gren, skriv, nr, merge_sha):
+    """En revert-PR för mergecommiten: ny commit ovanpå main på en ny gren, aldrig force, aldrig direkt mot main.
+    Ger PR-numret. Kastar Avvikelse eller RuntimeError när den inte kan skapas."""
+    if not v.SHA.fullmatch(merge_sha):
+        raise v.Avvikelse("ogiltig sha")
+    djup = gren.git("rev-parse", "--is-shallow-repository").stdout.strip() == "true"
+    gren.git("fetch", "--no-tags", "--quiet", *(["--unshallow"] if djup else []), gren.remote,
+             "+refs/heads/main:refs/zeus/main", token=gren.las_token)
+    main = gren._sha("refs/zeus/main")
+    if gren.git("merge-base", "--is-ancestor", merge_sha, main, ok=(0, 1, 128)).returncode != 0:
+        raise v.Avvikelse("mergecommiten %s finns inte på main" % merge_sha[:7])
+    foraldrar = gren.git("rev-list", "--parents", "-n", "1", merge_sha).stdout.split()[1:]
+    d = gren._worktree(main)
+    try:
+        args = ["revert", "--no-edit"] + (["-m", "1"] if len(foraldrar) > 1 else []) + [merge_sha]
+        if gren.git(*args, cwd=d, ok=(0, 1)).returncode != 0:
+            gren.git("revert", "--abort", cwd=d, ok=(0, 128))
+            raise v.Avvikelse("återställningen krockar med senare ändringar på main")
+        ny = gren.git("rev-parse", "HEAD", cwd=d).stdout.strip()
+    finally:
+        gren._bort(d)
+    grennamn = REVERT_GREN % (nr, merge_sha[:8])
+    if gren.git("ls-remote", gren.remote, "refs/heads/" + grennamn, token=gren.las_token).stdout.strip():
+        raise v.Avvikelse("grenen %s finns redan" % grennamn)
+    token = gren.skriv_token() if gren.skriv_token else None
+    if gren.git("push", "--quiet", "--no-verify", gren.push_remote, "%s:refs/heads/%s" % (ny, grennamn),
+                token=token, ok=(0, 1, 128)).returncode != 0:
+        raise RuntimeError("revert-grenen kunde inte pushas")
+    code, svar = skriv.call("POST", "/pulls", {
+        "title": "Återställ #%d (main röd efter auto-merge)" % nr, "head": grennamn, "base": "main",
+        "body": ("Zeus mergade #%d (%s) som BK-A och CI på main blev röd. Den här PR:en återställer mergecommiten med "
+                 "git revert; historiken på main ändras inte. Auto-merge är pausad tills en människa har svarat i "
+                 "beslutskön." % (nr, merge_sha[:7]))})
+    if code != 201 or not isinstance(svar, dict) or type(svar.get("number")) is not int:
+        raise RuntimeError("revert-PR:en kunde inte öppnas (HTTP %s)" % code)
+    return svar["number"]
+
+
+def bevaka(gh, skriv, zeus, gren, lage, nu):
+    """CI på main efter varje auto-merge: grön blir klar; röd ger revert-PR och paus; ingen CI på två timmar ger paus."""
+    ut = []
+    for b in lage.get("bevaka") or []:
+        nr, sha = b["pr_nummer"], b["merge_sha"]
+        ci, detalj = ci_lage(gh, sha, bara_obligatoriska=True)
+        if ci == "gron":
+            zeus.main_ci(b["id"], "gron", None, "")
+            ut.append("main grön efter #%d (%s)" % (nr, sha[:7]))
+        elif ci == "rod":
+            try:
+                revert = skapa_revert(gren, skriv, nr, sha) if gren is not None else None
+                text = "Röd på main: %s." % detalj
+            except (v.Avvikelse, RuntimeError, AppTokenError) as e:
+                revert, text = None, "Röd på main: %s. Revert-PR:en kunde inte skapas: %s." % (detalj, e)
+            zeus.main_ci(b["id"], "rod", revert, text)
+            ut.append("main röd efter #%d; auto-merge pausad%s" % (nr, " (revert-PR #%d)" % revert if revert else ""))
+        else:
+            mergad = datetime.datetime.fromisoformat(str(b["mergad_at"]).replace("Z", "+00:00"))
+            if nu - mergad > MAIN_CI_MAX:
+                zeus.main_ci(b["id"], "saknas", None, "Ingen CI på main inom två timmar (%s)." % detalj)
+                ut.append("ingen CI på main efter #%d; auto-merge pausad" % nr)
+            else:
+                ut.append("väntar på CI på main efter #%d (%s)" % (nr, detalj))
+    return ut
+
+
+def kor(gh, skriv, zeus, gren, nu):
+    lage = zeus.lage()
+    if lage is None:
+        print("auto-merge: migration 236 är inte i drift; ingenting görs")
+        return 0
+    fel = 0
+    for steg in (lambda: stada(gh, zeus, lage), lambda: bevaka(gh, skriv, zeus, gren, lage, nu)):
+        try:
+            for rad in steg():
+                print("auto-merge: " + rad)
+        except Exception as e:  # noqa: BLE001  ett fel här får inte stoppa resten
+            fel += 1
+            print("auto-merge: %s" % e, file=sys.stderr)
+    for k in zeus.kandidater():
+        try:
+            print("auto-merge: " + hantera(gh, skriv, zeus, k, gren))
+        except Exception as e:  # noqa: BLE001  en kandidat får inte stoppa de andra
+            fel += 1
+            print("auto-merge: fråga %s: %s" % (k.get("fraga"), e), file=sys.stderr)
+    return 1 if fel else 0
+
+
+def main():
+    gh = v.GitHub(os.environ["GITHUB_TOKEN"])
+    zeus = Zeus(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+    gren = v.Gren(v.ROOT, "https://github.com/%s.git" % v.REPO, las_token=os.environ["GITHUB_TOKEN"],
+                  skriv_token=v.app_token, uppdatera_via_api=v.uppdatera_via_api)
+    return kor(gh, LatGitHub(v.app_token), zeus, gren, datetime.datetime.now(datetime.timezone.utc))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

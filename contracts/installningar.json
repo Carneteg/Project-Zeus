@@ -1793,6 +1793,22 @@
       "anmarkning": "På: molnet bygger ordrar i Zeus egen cell som PR:er i Carneteg/Project-Zeus; ägaren mergar alltid själv i beslutskön (standard av)."
     },
     {
+      "id": "automerge.pa",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "automerge.pa"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "automerge.pa"
+      },
+      "angra": true,
+      "status": "migration 236",
+      "sites": "att_bygga",
+      "anmarkning": "På: Zeus mergar självbyggda PR:er (BK-A) när CI är grön på exakt head, en granskare från en annan leverantör har sagt ja, ingen skyddsregel slog till och ingen fil i C-listan ändras; röd main pausar och ger en revert-PR (standard på)."
+    },
+    {
       "id": "sjalvbygge.budget_sek",
       "omrade": "bygge",
       "kalla": {
