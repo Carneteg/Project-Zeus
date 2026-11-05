@@ -1,14 +1,17 @@
 name: Zeus drift (mergade migrationer)
 
 # Fas 2, steg 6 (Tobias 2026-11-05): mergade migrationer installeras i drift utan människa, med samma flöde
-# som Claude använder (docs/SAMARBETE.md, docs/zeus/AUTONOMI.md). Bara BK-A: scripts/drift_klassa.py stoppar
-# destruktiv SQL och allt i C-listan och lägger en BK-C-fråga i beslutskön i stället. Allt görs av
-# scripts/zeus_drift.py; se docs/zeus/DRIFT.md.
+# som Claude använder (docs/SAMARBETE.md, docs/zeus/AUTONOMI.md). Bara BK-A: scripts/drift_klassa.py godkänner
+# bara satser med en känd säker form och lägger annars en BK-C-fråga i beslutskön. Se docs/zeus/DRIFT.md.
 #
 # - Startar när main ändrar supabase/migrations/**, för hand (valfritt nummer, valfritt prov utan apply)
 #   och var 30:e minut som reserv.
-# - En körning åt gången (concurrency), bara på main, bara i miljön zeus-drift (deployment branch policy:
-#   endast main) med den enda hemligheten SUPABASE_ACCESS_TOKEN, bara i sista steget.
+# - En körning åt gången (concurrency), bara på main.
+# - Jobbet zeus-drift har miljön zeus-drift (deployment branch policy: endast main) och den enda hemligheten
+#   SUPABASE_ACCESS_TOKEN, bara i sista steget. Det kör bara grindkoden (scripts/zeus_drift.py och
+#   scripts/drift_klassa.py), aldrig repots byggkod, och får bara läsa i GitHub.
+# - Jobbet zeus-drift-kvitto har ingen miljö och ingen hemlighet. Det skriver kvittot, bygger kartan och öppnar
+#   kvitto-PR:en.
 # - Hemligheten maskeras uttryckligen och skrivs aldrig ut; skalets kommandospårning slås aldrig på.
 on:
   push:
@@ -31,9 +34,7 @@ on:
     - cron: '17,47 * * * *'
 
 permissions:
-  contents: write
-  pull-requests: write
-  checks: read
+  contents: read
 
 concurrency:
   group: zeus-drift
@@ -45,6 +46,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: zeus-drift
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      kvitton: ${{ steps.drift.outputs.kvitton }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -55,6 +61,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Driftflödet för mergade migrationer
+        id: drift
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SUPABASE_PROJECT_REF: zxxxmxrhvhxpvgqebqhb
@@ -64,3 +71,25 @@ jobs:
         run: |
           echo "::add-mask::${SUPABASE_ACCESS_TOKEN}"
           python3 scripts/zeus_drift.py
+
+  zeus-drift-kvitto:
+    needs: zeus-drift
+    if: always() && github.ref == 'refs/heads/main' && needs.zeus-drift.outputs.kvitton != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Kvitto-PR utan Supabase-nyckel
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ZEUS_DRIFT_KVITTON: ${{ needs.zeus-drift.outputs.kvitton }}
+        run: python3 scripts/zeus_drift.py --kvitto

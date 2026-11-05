@@ -500,3 +500,12 @@ Tobias godkände planen 2026-11-05 (enligt uppdraget). Ny grind `scripts/auto_me
 Tobias bad 2026-11-05 om ett workflow som kör mergade migrationer i drift utan människa, med samma driftflöde som Claude. Nytt: `.github/workflows/zeus-drift.yml` (miljön `zeus-drift`, bara main, bara `SUPABASE_ACCESS_TOKEN`, concurrency), `scripts/zeus_drift.py`, `scripts/drift_klassa.py`, `supabase/advisors_baslinje.json` (13/0/135/1), `docs/zeus/DRIFT.md` och prov i `tests/test_drift_klassa.py` och `tests/test_zeus_drift.py`. Workflowet är byte-låst i `cloud/test_workflow_secret_boundary.py`. Klassaren är strikt: 205 av 221 befintliga filer och alla fem väntande skulle ha stoppats. Ingen SQL kördes mot drift. Torrkörningens SQL provades bara mot en lokal Postgres. `.github/workflows/` och detta dokument hör till C-listan, så PR:en är BK-C och mergas bara med Tobias ja.
 
 Rättning efter NACK på f3ae986: allt under `.github/`, `cloud/` och `scripts/` och rotfilerna som körs med hemligheter är C (härlett ur workflowens `run:`-rader och importer i provet); `sites-admin/` är BK-A bara inom en tillåtlista på diffen (skyddade RPC:er härledda ur migrationernas grants); ACK:en kräver godkänt `zeus_forsok` för exakt headen, granskarens faktiska svar i `zeus_vaxel_log` från en annan leverantör, verifierad head och grenen för ordern; en merge i taget; pausen hävs bara när en människa har tittat och main är grön igen; frågetexten blir en rad och pausen gäller även om frågan inte kan skapas; `automerge.pa` är av från start. Självtest 12/12 lokalt.
+Rättning 2026-11-05 efter Tobias beslut ("nej jag vill inte behålla den stränga spärren") och granskningens NACK på c4c6118 (22 kringgåenden som alla klassades BK-A).
+- Klassaren godkänner nu bara satser med en känd säker form. Update, insert och delete i funktionskroppar och orden budget och tak är tillåtna. Skyddade objekt räknas fram ur historiken, och execute godtas bara med en enda literal.
+- Nyckeln och byggkoden körs i skilda jobb.
+- Torrkörningen har en nonce, och SQL-fel maskas.
+- Ett fel efter apply ger en BK-C-fråga och ett STOPP-utkast utan att numret flyttas.
+- Grindens filer står i C-listan i AUTONOMI.md.
+- Alla 22 kringgåenden är regressionsprov.
+- 183 av 221 filer stoppas, bland dem alla fem väntande.
+- Ingen SQL kördes mot drift.
