@@ -3,6 +3,7 @@ mot byggarens path_allowed: där databasen säger att ordersökvägen inte kan t
 byggaren inte heller kunna skriva en fil under den."""
 import fnmatch
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -31,6 +32,10 @@ class SkyddadeSokvagar(unittest.TestCase):
             tillatna = [k for k in kandidater(f['skyddad']) if path_allowed(k, [f['order']])]
             if not f['konflikt']:
                 self.assertEqual(tillatna, [], f"{f['order']} mot {f['skyddad']}: byggaren får skriva {tillatna}")
+                # Inte heller ett konstruerat vittne (en fil som båda mönstren täcker) får finnas.
+                o, sk = stjarna(f['order'].lower()), stjarna(f['skyddad'].lower())
+                self.assertIsNone(vittne(o + '*' if o.endswith('/') else o, sk + '*' if sk.endswith('/') else sk),
+                                  f"{f['order']} mot {f['skyddad']} har ett gemensamt vittne")
 
     def test_konflikterna_ar_verkliga_eller_skiftlagesvarianter(self):
         # Varje konflikt har ett vittne: en fil (eventuellt i annat skiftläge) som både ordern och skyddet täcker.
@@ -38,10 +43,16 @@ class SkyddadeSokvagar(unittest.TestCase):
             if not f['konflikt']:
                 continue
             o, sk = f['order'].lower(), f['skyddad'].lower()
-            w = vittne(o + '*' if o.endswith('/') else o, sk + '*' if sk.endswith('/') else sk)
+            w = vittne(stjarna(o) + '*' if o.endswith('/') else stjarna(o), stjarna(sk) + '*' if sk.endswith('/') else stjarna(sk))
             likadan = o.rstrip('/') == sk.rstrip('/') or sk.startswith(o.rstrip('/') + '/')
-            ok = likadan or (w is not None and path_allowed(w, [o]) and skyddad_fil(w, sk))
+            exakt = any(path_allowed(k, [o]) for k in kandidater(sk))
+            ok = likadan or exakt or (w is not None and path_allowed(w, [o]) and skyddad_fil(w, sk))
             self.assertTrue(ok, f"{f['order']} mot {f['skyddad']} är ingen verklig konflikt (vittne {w})")
+
+
+def stjarna(x):
+    """Som databasens zeus_glob_stjarna: ? och [...] tolkas som *."""
+    return re.sub(r'\?', '*', re.sub(r'\[[^]]*\]?', '*', x))
 
 
 def skyddad_fil(path, skyddad):

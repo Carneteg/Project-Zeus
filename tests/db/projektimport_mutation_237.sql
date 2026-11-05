@@ -2,7 +2,9 @@
 -- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh efter självtesterna.
 \set ON_ERROR_STOP 1
 
-create function pg_temp.mutera(p_fn regprocedure, p_gammal text, p_ny text, p_test text)
+-- p_agare: självtestet körs med ägarens session (session_user authenticator, som PostgREST); annars i direkt SQL,
+-- där provet är att falska ägarclaims nekas.
+create function pg_temp.mutera(p_fn regprocedure, p_gammal text, p_ny text, p_test text, p_agare boolean default true)
 returns text language plpgsql as $$
 declare
   v_def text := pg_get_functiondef(p_fn);
@@ -12,7 +14,14 @@ begin
     raise exception 'mutationen hittar inte texten exakt en gång i %: %', p_fn, p_gammal;
   end if;
   execute replace(v_def, p_gammal, p_ny);
+  if p_agare then
+    grant execute on function zeus_selftest_projektimport_237() to authenticator;
+    execute 'set local session authorization authenticator';
+  end if;
   select string_agg(test, ' | ') into v_fall from zeus_selftest_projektimport_237() where ok is not true;
+  if p_agare then
+    execute 'reset session authorization';
+  end if;
   if v_fall is null or position(p_test in v_fall) = 0 then
     raise exception 'mutationen "%" i % fångades inte av "%": röda prov %', p_gammal, p_fn, p_test, coalesce(v_fall, 'inga');
   end if;
@@ -22,7 +31,19 @@ end $$;
 -- Importen
 begin;
 select pg_temp.mutera('zeus_projekt_importera(jsonb)',
-  'if not public.is_admin() then', 'if false then', 'bara ägaren importerar');
+  'if not zeus_import_tillaten() then', 'if false then', 'bara ägaren importerar');
+rollback;
+begin;
+select pg_temp.mutera('zeus_import_tillaten()',
+  'or (zeus_request_role() = '''' and', 'or (true and', 'bara ägaren importerar', false);
+rollback;
+begin;
+select pg_temp.mutera('zeus_agarens_session()',
+  'select session_user::text = ''authenticator'' and', 'select', 'bara ägaren importerar', false);
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_svar()',
+  'if not zeus_agarens_session() then', 'if false then', 'bara ägaren svarar och sätter målprofilen', false);
 rollback;
 begin;
 select pg_temp.mutera('zeus_projekt_importera(jsonb)',
@@ -88,7 +109,7 @@ select pg_temp.mutera('zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)'
 rollback;
 begin;
 select pg_temp.mutera('zeus_citat_norm(text)',
-  'select lower(btrim(regexp_replace(coalesce(t, ''''), ''\s+'', '' '', ''g'')))', 'select coalesce(t, '''')',
+  'select lower(btrim(regexp_replace(zeus_text_ren(t), ''\s+'', '' '', ''g'')))', 'select zeus_text_ren(t)',
   'rapporten kräver äkta filcitat');
 rollback;
 begin;
@@ -138,11 +159,15 @@ select pg_temp.mutera('zeus_baslinje_svar()',
 rollback;
 begin;
 select pg_temp.mutera('zeus_malprofil_satt(uuid,jsonb,jsonb)',
-  'if not public.is_admin() then', 'if false then', 'bara ägaren svarar och sätter målprofilen');
+  'if not zeus_agarens_session() then', 'if false then', 'bara ägaren svarar och sätter målprofilen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_malprofil_satt(uuid,jsonb,jsonb)',
+  'if not zeus_agarens_session() then', 'if false then', 'bara ägaren svarar och sätter målprofilen', false);
 rollback;
 begin;
 select pg_temp.mutera('zeus_forstaelse_guard()',
-  'if not public.is_admin() then', 'if false then', 'bara ägaren svarar och sätter målprofilen');
+  'if not zeus_agarens_session() then', 'if false then', 'bara ägaren svarar och sätter målprofilen');
 rollback;
 
 -- Planlinten, de skyddade sökvägarna och ägarens gapsteg
@@ -226,7 +251,7 @@ select pg_temp.mutera('zeus_glob_snitt(text,text)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_sokvag_skyddad(text,text)',
-  'zeus_glob_snitt(lower(case when s like ''%/'' then s || ''*'' else s end),', 'zeus_glob_snitt((case when s like ''%/'' then s || ''*'' else s end),',
+  'zeus_glob_snitt(lower(zeus_glob_stjarna(case when s like ''%/'' then s || ''*'' else s end)),', 'zeus_glob_snitt((zeus_glob_stjarna(case when s like ''%/'' then s || ''*'' else s end)),',
   'skyddade sökvägar');
 rollback;
 begin;
@@ -249,4 +274,25 @@ rollback;
 begin;
 select pg_temp.mutera('zeus_glob_snitt(text,text)',
   'return (left(a_pre, length(b_pre)) = b_pre or left(b_pre, length(a_pre)) = a_pre)', 'return true', 'skyddade sökvägar');
+rollback;
+begin;
+select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
+  'if public.is_admin() then', 'if false then', 'ingen plan, order eller planering före Proceed');
+rollback;
+begin;
+select pg_temp.mutera('zeus_glob_stjarna(text)',
+  '''\?'', ''*''', '''\?'', ''?''', 'skyddade sökvägar');
+rollback;
+begin;
+select pg_temp.mutera('zeus_text_ren(text)',
+  'normalize(coalesce(t, ''''), NFKC)', 'coalesce(t, '''')', 'underlaget ger ett analysuppdrag');
+rollback;
+begin;
+select pg_temp.mutera('zeus_utdrag_neutral(text)',
+  '''DATABASENS\s+SIFFROR''', '''ingen träff''', 'underlaget ger ett analysuppdrag');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_underlag_jobb(zeus_projekt_underlag_ko)',
+  '''repo_id'', case when zeus_underlag_repo_last(i) then i.repo_id end', '''repo_id'', i.repo_id',
+  'en ny ägarfil ger ny omgång');
 rollback;

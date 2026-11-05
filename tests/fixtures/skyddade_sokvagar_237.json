@@ -195,6 +195,31 @@
    "order": "app.config.ts",
    "skyddad": "app.json",
    "konflikt": false
+  },
+  {
+   "order": "c?non/x.md",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "[c]anon/x.md",
+   "skyddad": "canon/",
+   "konflikt": true
+  },
+  {
+   "order": "src/[a-z]*.js",
+   "skyddad": "canon/",
+   "konflikt": false
+  },
+  {
+   "order": "tests/?.js",
+   "skyddad": "*.docx",
+   "konflikt": false
+  },
+  {
+   "order": "eas.jso?",
+   "skyddad": "eas.json",
+   "konflikt": true
   }
  ]
 }
