@@ -15,6 +15,8 @@ inga nycklar används. Testet visar det vm-provet (sites-admin/test-v3-cockpit.c
   * mobil (390 px): ingen horisontell rullning.
   * O7d: alla nio leverantörer ur zeus_providers syns utan att etiketter överlappar (1280 och 390 px),
     avstängda är dämpade, och en pågående körning håller linjen arbetande över flera läsningar.
+  * O7e: de fyra byggagentkorten (GitHub) syns under kartan vid 1280 och 390 px, även med ett bredare
+    reservtypsnitt (DejaVu Sans, som i CI utan Inter), utan krockar och utan horisontell rullning.
 
 Kräver Playwright med Chromium. Utan dem hoppas testet över, utom när ZEUS_KRAV_WEBBLASARE=1 (CI).
 """
@@ -73,6 +75,28 @@ LEVERANTORER_JS = r"""() => { const D = window.__ckD, min = m => new Date(Date.n
   lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('nebius','Nebius Token Factory (Kimi K3, EU)',false,'Ingen nyckel.'), lev('openai','OpenAI (GPT)',true)];
  D.zeus_trad_korningar = [{meddelande_id: U(700), trad_id: U(690), project_id: U(9), kalla: 'uppdrag', via: 'byggorder', korning_id: U(710), task_id: U(710), status: 'running', kostnad_sek: null, i_budget: true, modell: 'jev/jev-kod', anrop: 1, startad_at: min(3), klar_at: null}];
 }"""
+
+
+# O7e: byggagenternas aktivitet (zeus_agent_aktivitet). Zeus byggare saknar rad: kortet säger det.
+BYGG_JS = r"""() => { const D = window.__ckD, min = m => new Date(Date.now() - m * 60000).toISOString();
+ const a = (agent, oppna, m, pr, titel, merg) => ({agent, oppna_pr: oppna, senaste_aktivitet: min(m), senaste_pr: pr, senaste_titel: titel, mergade_7d: merg});
+ D.zeus_agent_aktivitet = [a('claude_code', 2, 4, 522, 'Cockpit O7e: byggagenterna via GitHub i agentfliken', 5),
+  a('codex', 1, 60 * 30, 498, 'Codex: kontraktstest för leverantörsvyn', 0), a('kimi', 0, 60 * 3, 520, 'Koordinatorns plan för vecka 45', 1),
+  a('research', 3, 1, 600, 'Research', 2)];
+}"""
+# CI har inte Inter och faller tillbaka på ett bredare typsnitt; samma tvång lokalt (#519 sprack så vid 390 px).
+BRED_FONT = "document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '*{font-family:\"DejaVu Sans\"!important}'; document.head.appendChild(s); });"
+
+KROCK_JS = """() => { const g = [...document.querySelectorAll('.ck-svg .nod')];
+    const lador = g.map(n => [...n.querySelectorAll('text')].map(t => t.getBoundingClientRect()));
+    const ut = [];
+    g.forEach((a, i) => g.forEach((b, j) => { if (j <= i) return;
+      const kb = b.querySelector('.kropp').getBoundingClientRect();
+      for (const r of lador[i]) for (const q of [...lador[j], kb])
+        if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) ut.push([a.dataset.ckNodg || 'hub', b.dataset.ckNodg || 'hub']);
+      const ka = a.querySelector('.kropp').getBoundingClientRect();
+      for (const r of lador[j]) if (r.left < ka.right && ka.left < r.right && r.top < ka.bottom && ka.top < r.bottom) ut.push([b.dataset.ckNodg || 'hub', a.dataset.ckNodg || 'hub']);
+    })); return ut; }"""
 
 
 @unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")
@@ -227,6 +251,53 @@ class CockpitLive(unittest.TestCase):
             p.wait_for_function("() => !document.querySelector('.flode.aktiv[data-ck-linje=\"lev:jev\"]')", timeout=10000)
             self.assertLessEqual(p.evaluate("() => document.documentElement.scrollWidth"), bredd)
             self.assertEqual(fel, [])
+
+    def test_byggagenter_via_github(self):
+        """O7e: fyra byggagentkort under kartan; leverantörsnoderna behåller sina platser och etiketter."""
+        for bredd, hojd in ((1280, 900), (390, 844)):
+            for bred_font in (False, True):
+                namn = f"{bredd} px{' DejaVu' if bred_font else ''}"
+                p, fel = self._kontext(viewport={"width": bredd, "height": hojd})
+                if bred_font:
+                    p.add_init_script(BRED_FONT)
+                p.clock.install()
+                p.goto(HEM)
+                p.wait_for_selector("#ckSkal", timeout=10000)
+                self.assertEqual(p.locator(".ck-bygg").count(), 4, f"{namn}: fyra byggagentkort även utan data")
+                self.assertEqual(p.locator(".ck-bygg.alder-aldrig").count(), 4)
+                p.evaluate(LEVERANTORER_JS)
+                p.evaluate(BYGG_JS)
+                p.clock.run_for(21000)
+                p.wait_for_selector('.ck-bygg.alder-nu[data-ck-nod="bygg:claude_code"]', timeout=10000)
+                if bred_font:
+                    self.assertIn("DejaVu", p.eval_on_selector(".ck-bygg .namn", "e => getComputedStyle(e).fontFamily"))
+                self.assertEqual(p.locator('[data-ck-nodg^="lev:"]').count(), 9, f"{namn}: nio leverantörsnoder kvar")
+                self.assertEqual(p.evaluate(KROCK_JS), [], f"{namn}: inga etiketter över andra noder eller etiketter")
+                kort = p.evaluate("""() => [...document.querySelectorAll('.ck-bygg')].map(k => { const r = k.getBoundingClientRect();
+                    const ut = [...k.querySelectorAll('.huvud, .ck-bygg-status, .uppgift, .fot, .namn, .roll, .badge')].filter(e => {
+                      const q = e.getBoundingClientRect(); return q.left < r.left - 0.5 || q.right > r.right + 0.5 || q.bottom > r.bottom + 0.5; }).map(e => e.className);
+                    return {id: k.dataset.ckNod, r: [r.left, r.top, r.right, r.bottom], ut, syns: r.width > 120 && r.height > 60,
+                      namn: k.querySelector('.namn').scrollWidth <= k.querySelector('.namn').clientWidth + 1}; })""")
+                self.assertEqual([k["id"] for k in kort], ["bygg:codex", "bygg:claude_code", "bygg:kimi", "bygg:zeus_byggare"])
+                for k in kort:
+                    self.assertTrue(k["syns"], f"{namn}: {k['id']} syns")
+                    self.assertEqual(k["ut"], [], f"{namn}: {k['id']}: inget sticker ut ur kortet")
+                    self.assertTrue(k["namn"], f"{namn}: {k['id']}: namnet får plats utan att kortas")
+                for i, a in enumerate(kort):
+                    for b in kort[i + 1:]:
+                        ra, rb = a["r"], b["r"]
+                        self.assertFalse(ra[0] < rb[2] and rb[0] < ra[2] and ra[1] < rb[3] and rb[1] < ra[3], f"{namn}: {a['id']} och {b['id']} överlappar")
+                karta = p.eval_on_selector(".ck-karta", "e => e.getBoundingClientRect().bottom")
+                self.assertGreaterEqual(min(k["r"][1] for k in kort), karta, f"{namn}: byggagenterna ligger under kartan")
+                self.assertIn("via GitHub · uppdateras var 10:e min", p.inner_text(".ck-byggtitel"))
+                self.assertLessEqual(p.evaluate("() => document.documentElement.scrollWidth"), bredd, f"{namn}: ingen horisontell rullning")
+                p.click('.ck-bygg[data-ck-nod="bygg:claude_code"]')
+                p.wait_for_selector("#ckLada.oppna")
+                lank = p.locator('#ckLada a[href="https://github.com/Carneteg/Project-Zeus/pull/522"]')
+                self.assertEqual(lank.count(), 1, f"{namn}: lådan länkar till PR:en")
+                self.assertIn("#522 Cockpit O7e", lank.inner_text())
+                self.assertIn("4 min sedan", p.inner_text("#ckLada"))
+                self.assertEqual(fel, [])
 
     def test_auktoritetsmodal_hela_flodet(self):
         """#506: modalens val får effekt, och modalen återkommer inte efter svar eller navigation."""

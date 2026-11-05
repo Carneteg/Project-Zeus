@@ -1015,7 +1015,7 @@
   },
   {
    "id": "cockpit.agenter",
-   "funktion": "Cockpit: agentkarta med alla leverantörer, verklig aktivitet, status (aktiv, vilar, aldrig använd, avstängd), pågående körningar och kostnad per leverantör (zeus_providers, zeus_vaxel_log, zeus_trad_korningar, zeus_modell_budget_status)",
+   "funktion": "Cockpit: agentkarta med alla leverantÃ¶rer, verklig aktivitet, status (aktiv, vilar, aldrig anvÃ¤nd, avstÃ¤ngd), pÃ¥gÃ¥ende kÃ¶rningar och kostnad per leverantÃ¶r, samt byggagenterna Codex, Claude Code, Kimi och Zeus byggare via GitHub (zeus_providers, zeus_vaxel_log, zeus_trad_korningar, zeus_modell_budget_status, zeus_agent_aktivitet)",
    "idag": null,
    "ny": "#cockpit",
    "niva": "global",
@@ -1024,7 +1024,7 @@
   },
   {
    "id": "cockpit.projekt",
-   "funktion": "Cockpit: projektkarta med cellerna, fas, status, budget och intäkt (zeus_projekt_status, zeus_cell_ekonomi)",
+   "funktion": "Cockpit: projektkarta med cellerna, fas, status, budget och intÃ¤kt (zeus_projekt_status, zeus_cell_ekonomi)",
    "idag": null,
    "ny": "#cockpit",
    "niva": "global",
@@ -1033,7 +1033,7 @@
   },
   {
    "id": "cockpit.detalj",
-   "funktion": "Cockpit: detaljlåda per leverantör eller projekt med historik, milstolpar och ägarkontroller (pausa/återstart via zeus_projekt_pausa)",
+   "funktion": "Cockpit: detaljlÃ¥da per leverantÃ¶r eller projekt med historik, milstolpar och Ã¤garkontroller (pausa/Ã¥terstart via zeus_projekt_pausa)",
    "idag": null,
    "ny": "#cockpit",
    "niva": "global",

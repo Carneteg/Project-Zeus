@@ -291,6 +291,25 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .ck-stapel{height:4px;border-radius:99px;background:var(--yta-2);overflow:hidden}
 .ck-stapel>i{display:block;height:100%;transition:width .8s}
 .ck-kort .fot{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--dampad)}
+/* O7e: byggagenterna via GitHub, en egen rad kort under leverantörerna (inga fler noder i kartan).
+   Fyra kort: fyra kolumner på bred skärm, två på mobil. Status bleknar med åldern som noderna; texten bleknar inte. */
+.ck-byggtitel{margin-top:16px}
+.live-tag.gh{background:transparent;color:var(--dampad);border:1px solid var(--kant)}
+.ck-byggyta{container-type:inline-size}
+.ck-byggrad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@container (min-width:860px){.ck-byggrad{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ck-kort.ck-bygg{min-height:0}
+.ck-bygg .namn{white-space:normal;overflow-wrap:anywhere}
+.ck-bygg .ck-bygg-status{font-family:var(--mono);font-size:10px;letter-spacing:.8px;color:var(--dampad);overflow-wrap:anywhere}
+.ck-bygg .fot{flex-wrap:wrap;gap:2px 10px}
+.ck-bygg.alder-nu .ck-bygg-status{color:var(--ok)}
+.ck-bygg.alder-timmar .prick{opacity:.85}
+.ck-bygg.alder-dygn .prick{opacity:.65}
+.ck-bygg.alder-gammal .prick{opacity:.5}
+.ck-bygg.alder-aldrig .prick{opacity:.4}
+.ck-bygg.alder-dygn,.ck-bygg.alder-gammal{border-color:var(--kant)}
+.ck-bygg.alder-aldrig{border-style:dashed}
+.ck-prlank{color:var(--lank);font-weight:600;overflow-wrap:anywhere}
 .ck-atgarder{display:flex;gap:6px}
 .ck-atgarder .mini{font-size:11px;padding:4px 9px;border-radius:7px}
 .ck-atgarder .mini.ja,.cockpit-knappar .ja,.ck-modal .ja{border-color:var(--projekt);color:var(--projekt)}

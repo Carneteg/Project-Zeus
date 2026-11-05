@@ -98,7 +98,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(s.ctx.ckLive.logg.length >= 4, 'terminalen fylls med de senaste verkliga raderna');
   assert(!/class="flode[^"]*aktiv/.test(h) && !/class="nod [^"]*arbetar[^"]*" data-ck-k/.test(h), 'baslinjen animerar inget');
   // Agentfliken: leverantörer som noder och kort, hubben är kontrollplanet.
-  assert(h.includes('Anthropic (Claude)') && h.includes('Mistral') && h.includes('OpenAI (GPT)') && !h.includes('Codex') && h.includes('Kontrollplan · Zeus'), 'leverantörer och kontrollplan');
+  assert(h.includes('Anthropic (Claude)') && h.includes('Mistral') && h.includes('OpenAI (GPT)') && !/class="nod-namn"[^>]*>Codex/.test(h) && h.includes('Kontrollplan · Zeus'), 'leverantörer och kontrollplan (Codex är ingen leverantörsnod)');
   assert(/data-ck-linje="lev:anthropic"/.test(h) && /data-ck-paket="lev:anthropic"/.test(h), 'linje och paket per leverantör');
   assert(/class="nod stoppad"[^>]*data-ck-nodg="lev:openai"/.test(h) && h.includes('■ STOPPAD') && h.includes('badge stopp">STOPPAD'), 'en leverantör vars senaste anrop föll (och som nått taket) är STOPPAD med text');
   assert(/class="flode stoppad" data-ck-linje="lev:openai"/.test(h), 'stoppad leverantör har dämpad linje');
@@ -305,6 +305,58 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     const fel = grund(); fel.zeus_providers = [{ id: 'okand' }]; fel.zeus_trad_korningar = [{ trasig: true }];
     const fs2 = setup(fel); await fs2.ctx.vyCockpit();
     assert(!fs2.h().includes('kunde inte') && fs2.h().includes('Anthropic (Claude)') && !fs2.h().includes('AVSTÄNGD'), 'trasiga leverantörs- och körningsrader ger tom data');
+  }
+
+  // ---- O7e: byggagenterna via GitHub (zeus_agent_aktivitet) ----
+  {
+    const BYGG = ['codex', 'claude_code', 'kimi', 'zeus_byggare'];
+    const byggKort = (html) => [...html.matchAll(/class="ck-kort ck-bygg ([a-z-]+)" data-ck-k="kort:bygg:([a-z_]+)"/g)].map((x) => [x[2], x[1]]);
+    // Utan rader: fyra fasta kort, alla "ingen aktivitet rapporterad".
+    const tom = setup(grund()); await tom.ctx.vyCockpit();
+    let th = tom.h();
+    assert.deepEqual(byggKort(th).map((x) => x[0]), BYGG, 'fyra byggagentkort alltid, i fast ordning');
+    assert(byggKort(th).every((x) => x[1] === 'alder-aldrig'), 'utan rad: aldrig-läge');
+    assert.equal((th.match(/ck-bygg-status">INGEN AKTIVITET RAPPORTERAD/g) || []).length, 4, 'utan rad står ingen aktivitet rapporterad');
+    for (const n of ['>Codex<', '>Claude Code<', '>Kimi (koordinator)<', '>Zeus byggare<']) assert(th.includes(n), 'namn ' + n);
+    assert(th.includes('Byggagenter · GitHub') && th.includes('via GitHub · uppdateras var 10:e min'), 'källan och fördröjningen står på raden');
+    assert(tom.from.some(([t]) => t === 'zeus_agent_aktivitet'), 'vyn läses');
+    // Med rader: rätt antal, senaste PR, länk och ålder.
+    const g = grund();
+    const akt = (agent, oppna, m, pr, titel, merg) => ({ agent, oppna_pr: oppna, senaste_aktivitet: min(m), senaste_pr: pr, senaste_titel: titel, mergade_7d: merg });
+    g.zeus_agent_aktivitet = [akt('claude_code', 2, 4, 522, 'Cockpit O7e: <b>byggagenter</b>', 5), akt('codex', 1, 60 * 30, 498, 'Codex-gren', 0),
+      akt('kimi', 0, 60 * 3, 520, 'Koordinatorns plan', 1), akt('research', 3, 1, 600, 'Research', 2)];
+    const bs = setup(g); await bs.ctx.vyCockpit();
+    const bh = bs.h();
+    assert.deepEqual(byggKort(bh), [['codex', 'alder-gammal'], ['claude_code', 'alder-nu'], ['kimi', 'alder-timmar'], ['zeus_byggare', 'alder-aldrig']], 'ålder ur senaste_aktivitet; research får ingen egen plats');
+    assert(!bh.includes('kort:bygg:research') && !bh.includes('kort:bygg:annat'), 'research och annat har inget kort');
+    assert(bh.includes('AKTIV · 4 MIN SEDAN') && bh.includes('VILAR · 3 H SEDAN') && bh.includes('VILAR · 1 D SEDAN'), 'status och senast X sedan');
+    assert(bh.includes('Senaste PR: #522 Cockpit O7e: &lt;b&gt;byggagenter&lt;/b&gt;') && !bh.includes('<b>byggagenter</b>'), 'senaste PR med nummer och titel, escapad');
+    assert(/data-ck-tal="2" data-ck-fmt="int">2<\/span> öppna PR/.test(bh) && /data-ck-tal="5" data-ck-fmt="int">5<\/span> mergade 7 d/.test(bh), 'öppna PR och mergade 7 d');
+    assert.equal((bh.match(/ck-bygg-status">INGEN AKTIVITET RAPPORTERAD/g) || []).length, 1, 'bara Zeus byggare saknar rad');
+    assert.equal([...bh.matchAll(/data-ck-nodg="lev:/g)].length, 3, 'leverantörsnoderna är oförändrade (inga byggagenter i kartan)');
+    // Lådan: öppna PR, senaste PR med länk till GitHub, mergade 7 d, senast X sedan.
+    bs.ctx.ckOppnaLada('bygg:claude_code');
+    const lh = bs.h();
+    assert(lh.includes('cockpit-lada oppna') && lh.includes('<h3>Claude Code</h3>'), 'lådan öppnas för byggagenten');
+    assert(lh.includes('href="https://github.com/Carneteg/Project-Zeus/pull/522"') && lh.includes('target="_blank" rel="noopener noreferrer"'), 'länk till PR:en');
+    assert(lh.includes('#522 Cockpit O7e: &lt;b&gt;byggagenter&lt;/b&gt;') && lh.includes('senast 4 min sedan'), 'senaste PR och senast-tid i lådan');
+    assert(/Öppna PR<\/div><div class="v">2</.test(lh) && /Mergade 7 d<\/div><div class="v">5</.test(lh), 'öppna och mergade i lådan');
+    assert(lh.includes('uppdateras var 10:e min'.toUpperCase()) && lh.includes('~10 min efter'), 'lådan säger att källan är GitHub med fördröjning');
+    bs.ctx.ckOppnaLada('bygg:zeus_byggare');
+    assert(bs.h().includes('Ingen aktivitet rapporterad.') && !bs.h().includes('github.com/Carneteg/Project-Zeus/pull/'), 'utan rad: ingen påhittad PR');
+    // Läsfel (en rad som bryter kontraktet) ger tom lista, inte krasch.
+    const fel = grund(); fel.zeus_agent_aktivitet = [{ agent: 'codex', oppna_pr: 'många' }];
+    const fs3 = setup(fel); await fs3.ctx.vyCockpit();
+    assert(!fs3.h().includes('kunde inte') && (fs3.h().match(/ck-bygg-status">INGEN AKTIVITET RAPPORTERAD/g) || []).length === 4 && fs3.h().includes('Anthropic (Claude)'), 'trasig rad ger tom lista och kartan som förut');
+    // Projektfliken visar inte byggagenterna.
+    tom.ctx.satt('projekt'); await tom.ctx.vyCockpit();
+    assert(!tom.h().includes('ck-byggrad'), 'byggagenterna hör till agentfliken');
+    // Varje vy cockpiten läser med lasVy står i sites-access.json.
+    const access = JSON.parse(read('../contracts/sites-access.json'));
+    const vyer = [...new Set([...kalla.matchAll(/lasVy\('([a-z_]+)'/g)].map((x) => x[1]))];
+    assert(vyer.includes('zeus_agent_aktivitet'));
+    for (const v of vyer) assert(access.tables.includes(v), v + ' finns i sites-access.json');
+    assert(JSON.parse(read('v3/PARITET.json')).rader.find((r) => r.id === 'cockpit.agenter').funktion.includes('zeus_agent_aktivitet'), 'PARITET nämner vyn');
   }
 
   console.log('test-v3-cockpit: ok');

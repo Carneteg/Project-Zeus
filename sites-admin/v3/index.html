@@ -795,6 +795,25 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .ck-stapel{height:4px;border-radius:99px;background:var(--yta-2);overflow:hidden}
 .ck-stapel>i{display:block;height:100%;transition:width .8s}
 .ck-kort .fot{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--dampad)}
+/* O7e: byggagenterna via GitHub, en egen rad kort under leverantörerna (inga fler noder i kartan).
+   Fyra kort: fyra kolumner på bred skärm, två på mobil. Status bleknar med åldern som noderna; texten bleknar inte. */
+.ck-byggtitel{margin-top:16px}
+.live-tag.gh{background:transparent;color:var(--dampad);border:1px solid var(--kant)}
+.ck-byggyta{container-type:inline-size}
+.ck-byggrad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@container (min-width:860px){.ck-byggrad{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ck-kort.ck-bygg{min-height:0}
+.ck-bygg .namn{white-space:normal;overflow-wrap:anywhere}
+.ck-bygg .ck-bygg-status{font-family:var(--mono);font-size:10px;letter-spacing:.8px;color:var(--dampad);overflow-wrap:anywhere}
+.ck-bygg .fot{flex-wrap:wrap;gap:2px 10px}
+.ck-bygg.alder-nu .ck-bygg-status{color:var(--ok)}
+.ck-bygg.alder-timmar .prick{opacity:.85}
+.ck-bygg.alder-dygn .prick{opacity:.65}
+.ck-bygg.alder-gammal .prick{opacity:.5}
+.ck-bygg.alder-aldrig .prick{opacity:.4}
+.ck-bygg.alder-dygn,.ck-bygg.alder-gammal{border-color:var(--kant)}
+.ck-bygg.alder-aldrig{border-style:dashed}
+.ck-prlank{color:var(--lank);font-weight:600;overflow-wrap:anywhere}
 .ck-atgarder{display:flex;gap:6px}
 .ck-atgarder .mini{font-size:11px;padding:4px 9px;border-radius:7px}
 .ck-atgarder .mini.ja,.cockpit-knappar .ja,.ck-modal .ja{border-color:var(--projekt);color:var(--projekt)}
@@ -7819,7 +7838,7 @@ document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-ex-expo
 //
 // Datakällor: zeus_providers (alla leverantörer, aktiv/avstängd, namn), zeus_vaxel_log (anrop),
 // zeus_trad_korningar (körningar som pågår: startade, inte klara), zeus_kostnadsposter (vilket projekt ett anrop hör till),
-// zeus_modell_budget_status, zeus_projekt_status, zeus_cell_ekonomi, zeus_projekt_puls() (läge och
+// zeus_agent_aktivitet (byggagenterna via GitHub, O7e), zeus_modell_budget_status, zeus_projekt_status, zeus_cell_ekonomi, zeus_projekt_puls() (läge och
 // delar), zeus_milstolpar_status, zeus_felko, zeus_handelselogg och zeus_beslutsko (+ zeus_agarbeslut
 // för fragat_av, så att stoppvaktens frågor hamnar överst).
 // Ägaråtgärder med riktig mottagare kopplas live: pausa/återuppta (zeus_projekt_pausa, 081) och
@@ -7835,6 +7854,7 @@ const CK_SCHEMAS={
  kostnadspost:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_kostnadsposter.row.v1.json","title":"Vy zeus_kostnadsposter: kostnadsposter med projekt (192)","description":"Bara ägaren. Exakt de poster som zeus_manad_kostnad räknar (i_budget true) plus GitHub-minuter för molnkörningar (kalla github, i_budget false, räknas inte mot taket). project_id tas från posten, annars uppdraget, annars byggordern som uppdraget kör.","type":"object","additionalProperties":false,"required":["kalla","post_id","tid","belopp_sek","i_budget"],"properties":{"kalla":{"enum":["ai","modul","uppdrag","kop","pilot","github"]},"post_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"tid":{"type":"string","format":"date-time"},"belopp_sek":{"type":["number","string"]},"workspace_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"i_budget":{"type":"boolean"}}},
  lev:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_providers.row.v2.json","title":"Tabell zeus_providers: leverantörer (0.8)","description":"Ägaren ändrar aktiv, personuppgifter_ok, namn och anteckning. Nya leverantörer kommer bara via en migration.","type":"object","required":["id","namn","region","nyckelformat","personuppgifter_ok","aktiv"],"properties":{"id":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev"]},"namn":{"type":"string"},"api":{"type":"string"},"region":{"enum":["us","eu","global","cn","okand"]},"nyckelformat":{"enum":["api_nyckel","servicekonto_json"]},"personuppgifter_ok":{"type":"boolean"},"aktiv":{"type":"boolean"},"anteckning":{"type":["string","null"]},"updated_at":{"type":"string"}}},
  korning:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_trad_korningar.row.v1.json","title":"Vy zeus_trad_korningar: körningar och kostnad per meddelande (196)","description":"Bara ägaren (security_invoker och RLS). En rad per meddelande och körning. kalla uppdrag: ett uppdrag (agent_tasks) med status och kostnad ur växelns anrop för uppdraget, annars uppdragets cost_sek (null när ingen kostnad är känd än). kalla moln: en molnkörning för uppdraget (GitHub-minuter, i_budget false). kalla dialog: växelns anrop för ett svar (trace_id). via: planering, tillagg, byggorder eller svar.","type":"object","additionalProperties":false,"required":["meddelande_id","trad_id","project_id","kalla","via","korning_id","status","kostnad_sek","i_budget","anrop"],"properties":{"meddelande_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"trad_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kalla":{"enum":["uppdrag","moln","dialog"]},"via":{"enum":["planering","tillagg","byggorder","svar"]},"korning_id":{"type":"string"},"task_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"type":["string","null"]},"kostnad_sek":{"type":["number","null"],"minimum":0},"i_budget":{"type":"boolean"},"modell":{"type":["string","null"]},"anrop":{"type":"integer","minimum":0},"startad_at":{"type":["string","null"],"format":"date-time"},"klar_at":{"type":["string","null"],"format":"date-time"}}},
+ agentakt:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_agent_aktivitet.row.v1.json","title":"Vy zeus_agent_aktivitet: byggagenternas PR-aktivitet per agent (221)","description":"Security invoker över zeus_agent_pr, så bara ägaren ser rader. En rad per agent som har minst en rapporterad PR; agenten härleds i databasen ur grenens prefix (claude/ claude_code, codex/ codex, koordinator/ kimi, zeus/ zeus_byggare, research/ research, annars annat). Rapporteras var tionde minut av .github/workflows/zeus-agentaktivitet.yml. oppna_pr = öppna och utkast; senaste_aktivitet = senaste av uppdaterad_at, senaste_commit_at och mergad_at; senaste_pr och senaste_titel hör till den PR:en; mergade_7d = mergade de senaste sju dygnen.","type":"object","additionalProperties":false,"required":["agent","oppna_pr","senaste_aktivitet","senaste_pr","senaste_titel","mergade_7d"],"properties":{"agent":{"type":"string","enum":["claude_code","codex","kimi","zeus_byggare","research","annat"]},"oppna_pr":{"type":"integer","minimum":0},"senaste_aktivitet":{"type":"string","format":"date-time"},"senaste_pr":{"type":"integer","minimum":1},"senaste_titel":{"type":"string","maxLength":200},"mergade_7d":{"type":"integer","minimum":0}}},
  riktningArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_riktning_korrigera.args.v1.json","title":"RPC zeus_riktning_korrigera(): ägaren korrigerar ett projekts riktning (210)","description":"Bara ägaren (is_admin). Projektet ska vara aktivt med byggbudget och inget planeringsuppdrag får pågå. Instruktionen (10–2 000 tecken) läggs först i ett planeringsuppdrag ([TEXTLÄGE] [BYGGPLAN <projekt>]); Zeus föreslår en ny planversion som ägaren godkänner. Den godkända planen gäller tills dess; inget byggs på den nya riktningen före ja. Loggas i zeus_overstyrningar (kontroll riktning).","type":"object","additionalProperties":false,"required":["p_projekt","p_instruktion"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_instruktion":{"type":"string","minLength":10,"maxLength":2000}}},
  riktningSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_riktning_korrigera.response.v1.json","title":"RPC zeus_riktning_korrigera(): svar","description":"Överstyrningen och planeringsuppdraget.","type":"object","additionalProperties":false,"required":["overstyrning_id","project_id","uppdrag","galler_nu","status"],"properties":{"overstyrning_id":{"type":"integer","minimum":1},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"uppdrag":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"galler_nu":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"planering_lagd"}}},
 };
@@ -7855,6 +7875,9 @@ const lasFelko=()=>lasVy('zeus_felko',CK_SCHEMAS.felko,q=>q.order('felko_at',{as
 // Leverantörerna och körningarna är tillägg på kartan: kan de inte läsas (eller bryter en rad kontraktet)
 // blir listan tom och kartan visar det växelloggen ensam visar, som före O7d.
 const lasLeverantorer=()=>lasVy('zeus_providers',CK_SCHEMAS.lev,q=>q.order('id')).catch(()=>[]);
+// O7e: byggagenternas PR-aktivitet (221). Samma regel: läsfel eller en rad som bryter kontraktet ger tom
+// lista, och de fyra byggagentkorten säger då "ingen aktivitet rapporterad".
+const lasAgentAktivitet=()=>lasVy('zeus_agent_aktivitet',CK_SCHEMAS.agentakt,q=>q.order('agent')).catch(()=>[]);
 const lasKorningar=()=>lasVy('zeus_trad_korningar',CK_SCHEMAS.korning,q=>q.order('startad_at',{ascending:false,nullsFirst:false}).limit(200)).catch(()=>[]);
 // Vilket projekt varje växelanrop hör till: zeus_kostnadsposter (kalla ai, post_id = anropets id)
 // tar projektet från uppdraget eller byggordern. Kan vyn inte läsas blir kopplingen tom och kortet
@@ -8105,6 +8128,61 @@ function ckKortAgenter(d,m){
  }).join('');
 }
 
+// ---- Byggagenter via GitHub (O7e) ----
+// Codex, Claude Code, Kimi (koordinatorn) och Zeus byggare arbetar genom PR:er, inte genom växeln. De får
+// en egen rad kort under leverantörerna i stället för fler noder i kartan: de nio leverantörsnoderna och
+// deras etiketter behåller sina platser, och en rad HTML-kort kan inte krocka vid någon bredd eller med
+// bredare reservtypsnitt. Fyra fasta kort, även utan rad i vyn. research och annat får ingen egen plats.
+// Källan är zeus_agent_aktivitet, som GitHub-jobbet fyller var tionde minut: aktiviteten ligger upp till
+// ~10 min efter, och det står på raden och i lådan.
+const CK_BYGG=[['codex','Codex','var(--lank)'],['claude_code','Claude Code','var(--moln)'],['kimi','Kimi (koordinator)','var(--du)'],['zeus_byggare','Zeus byggare','var(--zeus)']];
+const CK_GITHUB_PR='https://github.com/Carneteg/Project-Zeus/pull/';
+const CK_BYGG_KALLA='via GitHub · uppdateras var 10:e min';
+function ckByggModell(d){
+ const rader=new Map((d.agentAktivitet||[]).map(r=>[r.agent,r]));
+ return CK_BYGG.map(([agent,namn,farg])=>{
+  const rad=rader.get(agent)||null;
+  const alder=rad?ckAlder(rad.senaste_aktivitet):'aldrig';
+  const lage=!rad?'aldrig':alder==='nu'?'aktiv':'vilar';
+  return {agent,namn,farg,rad,alder,lage};
+ });
+}
+function ckByggSub(b){
+ if(!b.rad)return 'INGEN AKTIVITET RAPPORTERAD';
+ return (b.lage==='aktiv'?'AKTIV · ':'VILAR · ')+ckSedanText(b.rad.senaste_aktivitet).toUpperCase();
+}
+function ckByggPrText(r){return '#'+r.senaste_pr+' '+String(r.senaste_titel||'');}
+function ckKortBygg(d){
+ return ckByggModell(d).map(b=>{
+  const id='bygg:'+b.agent,r=b.rad;
+  return '<div class="ck-kort ck-bygg alder-'+b.alder+'" data-ck-k="kort:'+esc(id)+'" data-ck-nod="'+esc(id)+'" role="button" tabindex="0" aria-label="'+esc(b.namn+', '+ckByggSub(b))+'">'
+   +'<div class="huvud"><span class="prick'+(b.lage==='aktiv'?' pulserar':'')+'" style="background:'+b.farg+'"></span>'
+   +'<span class="namn" style="color:'+b.farg+'">'+esc(b.namn)+'</span></div>'
+   +'<div class="ck-bygg-status">'+esc(ckByggSub(b))+'</div>'
+   +'<div class="uppgift">'+esc(r?'Senaste PR: '+ckByggPrText(r):'Ingen aktivitet rapporterad från GitHub ännu.')+'</div>'
+   +'<div class="fot"><span>'+(r?ckTalSpan(r.oppna_pr,'int'):'0')+' öppna PR</span><span>'+(r?ckTalSpan(r.mergade_7d,'int'):'0')+' mergade 7 d</span></div>'
+   +'</div>';
+ }).join('');
+}
+function ckByggLadaHtml(d,agent){
+ const b=ckByggModell(d).find(x=>x.agent===agent);
+ if(!b)return '';
+ const r=b.rad;
+ return '<div class="lh"><span class="lprick" style="background:'+b.farg+'"></span><div><h3>'+esc(b.namn)+'</h3><div class="roll">'+esc('BYGGAGENT · '+CK_BYGG_KALLA.toUpperCase())+'</div></div>'
+  +'<button type="button" class="stang" data-ck-stang>Stäng ✕</button></div>'
+  +'<div class="kropp"><div class="cockpit-statrad">'
+  +'<div class="cockpit-stat"><div class="l">Status</div><div class="v" style="color:'+(b.lage==='aktiv'?'var(--ok)':'var(--dampad)')+'">'+esc({aktiv:'AKTIV',vilar:'VILAR',aldrig:'INGEN AKTIVITET'}[b.lage])+'</div></div>'
+  +'<div class="cockpit-stat"><div class="l">Senast</div><div class="v">'+esc(r?ckSedanText(r.senaste_aktivitet):'aldrig')+'</div></div>'
+  +'<div class="cockpit-stat"><div class="l">Öppna PR</div><div class="v">'+esc(String(r?r.oppna_pr:0))+'</div></div>'
+  +'<div class="cockpit-stat"><div class="l">Mergade 7 d</div><div class="v">'+esc(String(r?r.mergade_7d:0))+'</div></div>'
+  +'</div>'
+  +'<div class="cockpit-sektion">Senaste PR</div>'
+  +(r?'<div class="ck-orderkort"><a class="ck-prlank" data-ck-extern href="'+esc(CK_GITHUB_PR+r.senaste_pr)+'" target="_blank" rel="noopener noreferrer">'+esc(ckByggPrText(r))+'</a><br><span class="dampad">'+esc('senast '+ckSedanText(r.senaste_aktivitet))+'</span></div>'
+   :'<p class="dampad">Ingen aktivitet rapporterad. Agenten har ingen PR i zeus_agent_aktivitet.</p>')
+  +'<div class="cockpit-sektion">Källa</div><p class="dampad">'+esc('GitHub, rapporterat till zeus_agent_aktivitet var tionde minut. Aktiviteten kan ligga upp till ~10 min efter. Agenten härleds ur grenens prefix.')+'</p>'
+  +'</div>';
+}
+
 // ---- Flik Projekt (mockup E) ----
 function ckProjektModell(d){
  const vaxelPer=ckSenasteVaxelPerProjekt(d);
@@ -8211,6 +8289,7 @@ function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett){
 // ---- Detaljlåda ----
 function ckLadaHtml(d,id){
  if(!id)return '';
+ if(id.startsWith('bygg:'))return ckByggLadaHtml(d,id.slice(5));
  const tl=(ckLive.tl.get(id)||[]).slice().reverse();
  const tlHtml=tl.length?tl.map(e=>'<div class="hnd"><span class="htid">'+esc(ckKl(e.tid))+'</span><span>'+esc(e.text)+'</span></div>').join(''):'';
  if(id.startsWith('lev:')){
@@ -8302,12 +8381,12 @@ function ckModalHtml(d){
 
 // ---- Hela vyn som sträng ----
 function ckVyHtml(d){
- let huvud,karta,kort,titel,tagg;
+ let huvud,karta,kort,titel,tagg,bygg='';
  if(ckFlik==='agenter'){
   const m=ckAgentModell(d);
   const kost=m.lev.reduce((s,l)=>s+l.b,0),tak=m.lev.reduce((s,l)=>s+l.t,0);
   huvud=ckHuvud(d,'SWARM · V3 COCKPIT',m.lev.filter(l=>(l.st==='aktiv'||l.pagar.length)&&!l.stoppad&&!l.avstangd).length,m.lev.length,kost,tak,'MODELLKOSTNAD');
-  karta=ckKartaAgenter(d,m);kort=ckKortAgenter(d,m);titel='Systemkarta · kontrollplan och agenter';tagg='LIVE · zeus_providers · zeus_vaxel_log';
+  karta=ckKartaAgenter(d,m);kort=ckKortAgenter(d,m);bygg=ckKortBygg(d);titel='Systemkarta · kontrollplan och agenter';tagg='LIVE · zeus_providers · zeus_vaxel_log';
  }else{
   const m=ckProjektModell(d);
   const totalt=d.celler.find(c=>c.niva==='totalt');
@@ -8324,7 +8403,9 @@ function ckVyHtml(d){
   +'<div class="ck-layout"><div class="ck-vanster">'
   +'<div class="ck-paneltitel">'+esc(titel)+' <span class="live-tag">'+esc(tagg)+'</span></div>'
   +'<div class="ck-karta">'+karta+'</div>'
-  +'<div class="ck-kortrad">'+kort+'</div></div>'
+  +'<div class="ck-kortrad">'+kort+'</div>'
+  +(ckFlik==='agenter'?'<div class="ck-paneltitel ck-byggtitel">Byggagenter · GitHub <span class="live-tag gh">'+esc(CK_BYGG_KALLA)+'</span></div><div class="ck-byggyta"><div class="ck-byggrad">'+bygg+'</div></div>':'')
+  +'</div>'
   +'<div class="ck-hoger"><div class="ck-paneltitel">Live Activity Log <span class="live-tag">'+esc(ckFlik==='agenter'?'agent_events':'projekthändelser')+'</span></div>'
   +'<div class="ck-terminal" data-ck-lista="terminal">'+(logg||'')+'</div>'
   +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')+ckBeslutStack(d)+'</div></div>'
@@ -8462,14 +8543,14 @@ function ckStangModal(){ckLive.modal=null;if(ckData)ckApplicera(ckData);}
 // ---- Huvudvy ----
 async function vyCockpit(){
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar()]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet()]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   const [vaxelProjekt,agarRader]=await Promise.all([lasVaxelProjekt(vaxel),lasAgarbeslutRader(agarIds)]);
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
   if(aktuellRutt&&aktuellRutt.id!=='cockpit')return;
-  ckData={vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),leverantorer,korningar};
+  ckData={vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),leverantorer,korningar,agentAktivitet};
   ckLevRader=new Map(leverantorer.map(r=>[r.id,r]));
   ckLive.pagar=new Set(ckAgentModell(ckData).lev.filter(l=>l.pagar.length&&!l.avstangd&&!l.stoppad).map(l=>'lev:'+l.p));
   const nya=ckDiff(ckData);
@@ -8491,6 +8572,8 @@ if(!ckLadaLyssnare){
   const t=e.target;
   const flik=t?.closest?.('button[data-ck-flik]');
   if(flik){ckFlik=flik.getAttribute('data-ck-flik');ckLive.lada=null;ckLive.modal=null;ckLive.sig='';if(ckData)ckApplicera(ckData);vyCockpit();return;}
+  // En extern länk (PR på GitHub) öppnas i en ny flik; lådan står kvar.
+  if(t?.closest?.('a[data-ck-extern]'))return;
   // En länk i modalen eller lådan leder till en annan vy: stäng båda först, så att de inte ritas igen vid återkomst (#506).
   if(t?.closest?.('.ck-modal a[href], #ckLada a[href]')){ckLamnaOverlager();return;}
   const modal=t?.closest?.('[data-ck-modal]');
