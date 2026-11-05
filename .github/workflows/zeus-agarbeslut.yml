@@ -3,6 +3,9 @@ name: Zeus ägarbeslut (verkställ ja)
 # Beslutskön (183): mergar en PR när Tobias svarat ja i Kommandobryggan och CI är grön.
 # Startas av databasen när ett ja kommer (workflow_dispatch), när CI-workflowet Kontrakt blir klart
 # (svaret kom ofta medan CI körde; 2026-10-30 väntade #352 annars på schemat) och på schema som reserv.
+# 211: en självbyggd PR som ligger efter main får main intagen av skriptet (merge, ombyggda genererade filer,
+# samma prov på de egna ändringarna). Pushen görs med appen Zeus byggare så att Kontrakt startar; node finns
+# redan på runnern för sites-admin/build.mjs.
 on:
   workflow_dispatch:
   workflow_run:
@@ -24,7 +27,7 @@ jobs:
   verkstall:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     environment: zeus-cloud
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -34,9 +37,13 @@ jobs:
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
+      - name: Node för sites-admin/build.mjs (förinstallerad på runnern)
+        run: node --version
       - name: Verkställ ägarens ja
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
+          ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
         run: python3 scripts/agarbeslut_verkstall.py
