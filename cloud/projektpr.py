@@ -384,6 +384,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 order['klass'] = fb['klass']
             if fb.get('leverantor') and fb.get('modell'):
                 order['bygg'] = {'leverantor': fb['leverantor'], 'modell': fb['modell']}
+            # 226: förbedömningen kan byta granskare när byggaren byts; historiken ska ange den som granskar.
+            if fb.get('granskare_leverantor') and fb.get('granskare_modell'):
+                order['granskare'] = {'leverantor': fb['granskare_leverantor'], 'modell': fb['granskare_modell']}
             tidigare = fb.get('tidigare')
             if isinstance(fb.get('tak'), dict):
                 tak = fb['tak']
