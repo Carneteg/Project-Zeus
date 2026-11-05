@@ -519,3 +519,8 @@ Granskningens andra NACK (542c6ba, 20 kringgåenden, 13 BK-A) är rättad tillsa
 - CODEOWNERS täcker grindens filer.
 
 Alla 42 kringgåenden är regressionsprov. 196 av 221 filer stoppas.
+
+Koordinatorns beslut 2026-11-05:
+- En ersatt funktion får behålla search_path = public (eller public, pg_temp, eller tom) från historiken.
+- request.jwt.claims är tillåtet i ett självtest som rullas tillbaka, är stängt för alla API-roller, saknar grant och inte anropas av migrationen.
+- Effekten på befintliga filer är liten: 196 av 221 stoppas fortfarande, eftersom de flesta stopp gäller funktioner som är nya i sin fil.

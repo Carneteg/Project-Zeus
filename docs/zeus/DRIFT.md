@@ -54,7 +54,9 @@ BK-C (stopp):
    Att ersätta eller ta bort ett sådant objekt är BK-C. Andra befintliga funktioner, även security definer,
    får ersättas när allt detta gäller:
    - samma fil stänger dem för public och anon;
-   - de har `set search_path` som är tom (`''`) eller slutar med `pg_temp`, aldrig `from current`;
+   - de har en fast `set search_path`. En ersatt funktion får behålla samma `public`, `public, pg_temp` eller tomma
+     search_path som den senaste definitionen med samma signatur har i historiken. En ny funktion, eller en som
+     byter search_path, ska ha en tom search_path eller `pg_temp` sist. `from current` är alltid BK-C;
    - kroppen klarar hela klassningen;
    - rättigheterna behålls eller minskar. En ny grant till authenticated på en funktion som inte hade det är
      BK-C;
@@ -102,7 +104,12 @@ BK-C (stopp):
      och återställer den till `''` i samma kropp;
    - i ett självtests återrullade del tillåts `set_config(…, true)` för `zeus.*`.
 
-   `zeus.drift_ja`, `zeus.angra` och `request.jwt.claims` är BK-C överallt, även i självtester. `set <inställning>`
+   `zeus.drift_ja` och `zeus.angra` är BK-C överallt. `request.jwt.claims` är BK-C utom när alla dessa villkor
+   gäller:
+   - funktionen heter `zeus_selftest_*`;
+   - sättningen är `set_config(…, true)` och står i den återrullade delen, tillsammans med skrivningarna;
+   - funktionen stängs med `revoke all … from public, anon, authenticated, service_role` och har ingen grant;
+   - migrationen anropar den inte själv. Självtestet körs av driftflödet. `set <inställning>`
    i ett funktionshuvud är BK-C för varje inställning som redan finns i historiken. En `update` av
    `zeus_installningar` måste ha exakt `where nyckel = '<literal>'`, utan `like`, `||` eller `in`. I ett självtests
    återrullade del får rollen sänkas med `set local role` till anon, authenticated eller service_role.

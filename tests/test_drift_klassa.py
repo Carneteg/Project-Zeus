@@ -390,6 +390,102 @@ class BefintligaInstallningar(unittest.TestCase):
                 self.assertEqual(klass(sql).klass, "BK-C")
 
 
+class SearchPathBeslut(unittest.TestCase):
+    """Koordinatorn 2026-11-05: en ersatt funktion får behålla search_path från historiken (public, public, pg_temp
+    eller tom). Nya security definer-funktioner och funktioner som byter search_path ska ha pg_temp sist."""
+
+    def test_ersatt_behaller_public(self):
+        # zeus_felko_atgard(uuid, text) har search_path = public i 042.
+        sql = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace("search_path = public, pg_temp",
+                                                                            "search_path = public")
+        self.assertEqual(klass(sql).klass, "BK-A", klass(sql).orsaker)
+
+    def test_ersatt_som_byter_search_path(self):
+        for sp in ("public, extensions", "extensions, public", "pg_temp, public"):
+            with self.subTest(sp=sp):
+                sql = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace(
+                    "search_path = public, pg_temp", "search_path = " + sp)
+                self.assertEqual(klass(sql).klass, "BK-C")
+        sql = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace(
+            "search_path = public, pg_temp", "search_path from current")
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_ny_definer_utan_pg_temp(self):
+        for sp in ("public", "'public'", "public, extensions"):
+            with self.subTest(sp=sp):
+                self.assertEqual(klass(definer(sp=sp)).klass, "BK-C")
+        self.assertEqual(klass(definer(sp="public, pg_temp")).klass, "BK-A")
+
+    def test_annan_signatur_raknas_inte(self):
+        sql = (ERSATT % (AGARKONTROLL + " return '{}'::jsonb;", "")).replace(
+            "search_path = public, pg_temp", "search_path = public").replace(
+            "zeus_felko_atgard(p_task uuid, p_atgard text)", "zeus_felko_atgard(p_task uuid)")
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+
+CLAIMS = """create or replace function zeus_selftest_claims()
+returns table (test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public as $$
+declare msg text;
+begin
+  begin
+    %s
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  %s
+  test := 'claims'; ok := msg is null; detalj := msg; return next;
+end $$;
+%s"""
+CLAIMS_SATT = "perform set_config('request.jwt.claims', '{\"role\":\"authenticated\"}', true);\n    update zeus_x set a = 1;"
+STANGD_ALLA = "revoke all on function zeus_selftest_claims() from public, anon, authenticated, service_role;"
+
+
+class ClaimsISjalvtest(unittest.TestCase):
+    """Koordinatorn 2026-11-05: request.jwt.claims är tillåtet bara i ett zeus_selftest_* där claims och skrivningar
+    står i den återrullade delen, funktionen är stängd för alla API-roller och saknar grant, och migrationen inte
+    anropar den själv."""
+
+    def test_tillatet(self):
+        r = klass(CLAIMS % (CLAIMS_SATT, "", STANGD_ALLA))
+        self.assertEqual(r.klass, "BK-A", r.orsaker)
+
+    def test_utan_rollback(self):
+        sql = (CLAIMS % (CLAIMS_SATT, "", STANGD_ALLA)).replace("    raise exception 'zeus_selftest_rollback';\n", "")
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_utanfor_den_aterrullade_delen(self):
+        sql = CLAIMS % ("null;", "perform set_config('request.jwt.claims', '{}', true);", STANGD_ALLA)
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_inte_lokal(self):
+        sql = CLAIMS % (CLAIMS_SATT.replace("', true);", "', false);"), "", STANGD_ALLA)
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_med_grant_eller_utan_revoke(self):
+        for ratt in (STANGD_ALLA + "\ngrant execute on function zeus_selftest_claims() to service_role;",
+                     STANGD_ALLA + "\ngrant execute on function zeus_selftest_claims() to authenticated;",
+                     "revoke all on function zeus_selftest_claims() from public, anon, authenticated;", ""):
+            with self.subTest(ratt=ratt):
+                self.assertEqual(klass(CLAIMS % (CLAIMS_SATT, "", ratt)).klass, "BK-C")
+
+    def test_anropat_pa_toppnivan(self):
+        for anrop in ("select * from zeus_selftest_claims();", "do $$ begin perform zeus_selftest_claims(); end $$;"):
+            with self.subTest(anrop=anrop):
+                self.assertEqual(klass(CLAIMS % (CLAIMS_SATT, "", STANGD_ALLA) + "\n" + anrop).klass, "BK-C")
+
+    def test_inte_sjalvtest(self):
+        sql = (CLAIMS % (CLAIMS_SATT, "", STANGD_ALLA)).replace("zeus_selftest_claims", "zeus_prov_claims")
+        self.assertEqual(klass(sql).klass, "BK-C")
+
+    def test_drift_ja_och_angra_ar_alltid_bk_c(self):
+        for nyckel in ("zeus.drift_ja", "zeus.angra"):
+            with self.subTest(nyckel=nyckel):
+                sql = CLAIMS % (CLAIMS_SATT.replace("request.jwt.claims", nyckel), "", STANGD_ALLA)
+                self.assertEqual(klass(sql).klass, "BK-C")
+
+
 class Policyer(unittest.TestCase):
     """Att ersätta en policy (drop och create med samma namn på samma tabell i filen) är BK-A när den nya inte
     vidgar åtkomsten. En ensam drop policy är BK-C."""
@@ -662,7 +758,6 @@ class StoppadeFall(unittest.TestCase):
                     "set session authorization postgres;", "select set_config('search_path', 'pg_temp', false);",
                     sjalvtest("perform set_config('role', 'postgres', true);"),
                     sjalvtest("perform set_config('request.jwt.claims', 'x', false);"),
-                    sjalvtest("perform set_config('request.jwt.claims', 'x', true);"),
                     sjalvtest("set local role postgres;")):
             with self.subTest(sql=sql):
                 self.stopp(sql)
