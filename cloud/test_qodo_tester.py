@@ -25,6 +25,23 @@ ONORMALISERADE = (
 RUNS = r"/actions/workflows/zeus-qodo-tester\.yml/runs\?status=completed&per_page=100&page=1"
 
 
+def kodningar(nyckel):
+    """228: nyckeln som en PR skulle kunna lägga den i en testfil. Varje form ska nekas."""
+    r = nyckel.encode()
+    ut = {"klartext": r, "hex": r.hex().encode(), "HEX": r.hex().upper().encode(), "baklänges": r[::-1],
+          "utf-16": nyckel.encode("utf-16-le"), "procent": "%".join([""] + [f"{b:02X}" for b in r]).encode()}
+    for fore in ("", "x", "xy"):
+        for efter in ("", "z", "zz"):
+            ut[f"base64 {fore!r}+{efter!r}"] = base64.b64encode((fore + nyckel + efter).encode())
+            ut[f"urlsafe {fore!r}+{efter!r}"] = base64.urlsafe_b64encode((fore + nyckel + efter).encode()).rstrip(b"=")
+    return ut
+
+
+def publicera(*a, **k):
+    k.setdefault("nyckel", NYCKEL)
+    return qt.publicera(*a, **k)
+
+
 def pr(nr=7, ref="zeus/s-1234abcd-99", sha=SHA, state="open", labels=(), repo=qt.REPO, base="main"):
     return {"number": nr, "state": state, "labels": [{"name": n} for n in labels],
             "head": {"ref": ref, "sha": sha, "repo": {"full_name": repo}}, "base": {"ref": base}}
@@ -267,6 +284,34 @@ class KorQodo(unittest.TestCase):
         with self.assertRaisesRegex(qt.Stopp, "QODO_API_KEY saknas"):
             qt.kor_qodo(self.rot, ["a"], "", run=lambda *a, **k: self.fail("Qodo startades utan nyckel"), qodo_bin=self.bin)
 
+    # ---------------------------------------------------------------- 228: nyckeln i genererade filer
+
+    def test_nyckeln_i_en_genererad_fil_nekas_i_klartext_och_kodad(self):
+        for namn, v in kodningar(NYCKEL).items():
+            with self.subTest(namn):
+                fil = self.rot / "tests" / "test_lacka.py"
+                with self.assertRaisesRegex(qt.Stopp, "innehåller Qodo-nyckeln") as fel:
+                    self.kor(lambda: (fil.parent.mkdir(parents=True, exist_ok=True),
+                                      fil.write_bytes(b"X = '" + v + b"'\ndef test(): pass\n")))
+                self.assertNotIn(NYCKEL, str(fel.exception))
+                fil.unlink()
+
+    def test_nyckeln_i_ett_filnamn_nekas_utan_att_namnet_loggas(self):
+        with self.assertRaisesRegex(qt.Stopp, "ett filnamn innehåller Qodo-nyckeln") as fel:
+            self.kor(lambda: self.skriv(f"tests/test_{NYCKEL}.py", "def test(): pass\n"))
+        self.assertNotIn(NYCKEL, str(fel.exception))
+
+    def test_vanliga_tester_och_en_annan_hemlighet_ar_inget_falsklarm(self):
+        ut, _ = self.kor(lambda: self.skriv("tests/test_ok.py", "TOKEN = 'ghs-hemlig-abcdef'\nX = 'qodo-hemlig'\ndef test(): pass\n"))
+        self.assertEqual(ut, ["tests/test_ok.py"])
+
+    def test_qodos_utdata_loggas_aldrig_med_nyckeln_i_nagon_form(self):
+        for namn, v in kodningar(NYCKEL).items():
+            with self.subTest(namn), patch("builtins.print") as p:
+                self.kor(ut=b"svar " + v + b" slut")
+                logg = " ".join(str(c) for c in p.call_args_list).encode()
+                self.assertFalse(qt.innehaller_nyckel(logg, NYCKEL), namn)
+
 
 class LasTestfiler(unittest.TestCase):
     def test_bara_vanliga_tillatna_testfiler_inom_mappen(self):
@@ -357,7 +402,7 @@ class Publicera(unittest.TestCase):
 
     def test_en_egen_commit_med_nya_tester_ovanpa_exakt_head(self):
         gh, f = github(self.svar())
-        ut = qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 4, [("tests/test_a.py", b"def test(): pass\n")], "https://x/run")
+        ut = publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 4, [("tests/test_a.py", b"def test(): pass\n")], "https://x/run")
         self.assertEqual(ut, {"commit": "d" * 40, "filer": ["tests/test_a.py"], "nummer": 4})
         commit = next(b for m, v, b in f.anrop if (m, v) == ("POST", "/git/commits"))
         self.assertEqual(commit["parents"], [SHA])
@@ -374,7 +419,7 @@ class Publicera(unittest.TestCase):
     def test_en_befintlig_sokvag_i_head_skrivs_aldrig_over(self):
         gh, f = github(self.svar(finns=("tests/test_a.py",)))
         with self.assertRaisesRegex(qt.Stopp, "redan finns i head"):
-            qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"ny")])
+            publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"ny")])
         self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
 
     def test_skiftlage_och_fil_som_mapp_skrivs_aldrig_over(self):
@@ -386,7 +431,7 @@ class Publicera(unittest.TestCase):
                 {"path": "tests", "type": "tree"}, {"path": "tests/test_a.py", "type": "blob"}]})
             gh, f = github(s)
             with self.assertRaisesRegex(qt.Stopp, "redan finns i head", msg=ny):
-                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
+                publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
             self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], ny)
 
     def test_onormaliserade_sokvagar_skriver_ingenting(self):
@@ -394,13 +439,13 @@ class Publicera(unittest.TestCase):
         for ny in ONORMALISERADE:
             gh, f = github(self.svar(finns=("tests/test_a.py",)))
             with self.assertRaisesRegex(qt.Stopp, "otillåtna sökvägar", msg=repr(ny)):
-                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
+                publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
             self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], repr(ny))
         # Även en normaliserad sökväg prövas mot mönstren igen i publicera.
         for ny in ("tests/db/test_x.py", "Cloud/test_workflow_x.py", ".github/workflows/x.yml", "tests/conftest.py"):
             gh, f = github(self.svar())
             with self.assertRaisesRegex(qt.Stopp, "otillåtna sökvägar", msg=ny):
-                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
+                publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
             self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], ny)
 
     def test_nfc_krock_mot_head_skrivs_aldrig_over(self):
@@ -409,7 +454,7 @@ class Publicera(unittest.TestCase):
             {"path": "tests", "type": "tree"}, {"path": "tests/cafe\u0301_test.py", "type": "blob"}]})
         gh, f = github(s)
         with self.assertRaisesRegex(qt.Stopp, "redan finns i head"):
-            qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/caf\u00e9_test.py", b"ny")])
+            publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/caf\u00e9_test.py", b"ny")])
         self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
 
     def test_ett_avkortat_trad_skriver_ingenting(self):
@@ -418,18 +463,18 @@ class Publicera(unittest.TestCase):
         s[("GET", r"/git/trees/t{40}\?recursive=1")] = (200, {"truncated": True, "tree": [{"path": "cloud/molnbygge.py"}]})
         gh, f = github(s)
         with self.assertRaisesRegex(qt.Stopp, "för stort"):
-            qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"a")])
+            publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"a")])
         self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
 
     def test_utan_tester_redovisas_ordern_men_inget_skrivs_i_grenen(self):
         gh, f = github(self.svar())
-        ut = qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 1, [])
+        ut = publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 1, [])
         self.assertIsNone(ut["commit"])
         self.assertFalse(any(v.startswith("/git/") for _, v, _ in f.anrop))
 
     def test_femte_platsen_lamnar_beslutet_till_agaren(self):
         gh, f = github(self.svar())
-        qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 5, [])
+        publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 5, [])
         kommentar = next(b for m, v, b in f.anrop if v == "/issues/7/comments")["body"]
         self.assertIn("5/5", kommentar)
         self.assertIn("ägaren beslutar", kommentar)
@@ -438,13 +483,34 @@ class Publicera(unittest.TestCase):
         for kw in (dict(sha="e" * 40), dict(ref="zeus/annan"), dict(state="closed"), dict(labels=[])):
             gh, f = github(self.svar(**kw))
             with self.assertRaises(qt.Stopp, msg=str(kw)):
-                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 1, [("tests/test_a.py", b"a")])
+                publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 1, [("tests/test_a.py", b"a")])
             self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], str(kw))
         for ref, sha, nr in (("main", SHA, 1), ("zeus/s-1", "x", 1), ("zeus/../main", SHA, 1), ("zeus/s-1", SHA, 6), ("zeus/s-1", SHA, 0)):
             gh, f = github(self.svar())
             with self.assertRaises(qt.Stopp):
-                qt.publicera(gh, 7, ref, sha, nr, [])
+                publicera(gh, 7, ref, sha, nr, [])
             self.assertEqual(f.anrop, [])
+
+    # ---------------------------------------------------------------- 228
+
+    def test_nyckeln_i_en_fil_skriver_ingenting_alls(self):
+        for namn, v in kodningar(NYCKEL).items():
+            with self.subTest(namn):
+                gh, f = github(self.svar())
+                with self.assertRaisesRegex(qt.Stopp, "innehåller Qodo-nyckeln") as fel:
+                    publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"ok"), ("tests/test_b.py", b"x" + v)])
+                self.assertEqual(f.anrop, [], "inget anrop till GitHub, inte ens en läsning, före provet")
+                self.assertNotIn(NYCKEL, str(fel.exception))
+        gh, f = github(self.svar())
+        with self.assertRaisesRegex(qt.Stopp, "ett filnamn"):
+            publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(f"tests/test_{NYCKEL}.py", b"ok")])
+        self.assertEqual(f.anrop, [])
+
+    def test_utan_nyckel_provas_inget_och_inget_skrivs(self):
+        gh, f = github(self.svar())
+        with self.assertRaisesRegex(qt.Stopp, "QODO_API_KEY saknas i publiceringen"):
+            qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_a.py", b"ok")])
+        self.assertEqual(f.anrop, [])
 
 
 class Huvudprogram(unittest.TestCase):
@@ -491,6 +557,104 @@ class Huvudprogram(unittest.TestCase):
             self.assertEqual(json.loads((d / "ut" / "resultat.json").read_text()), ["tests/test_q.py"])
             self.assertEqual((d / "ut" / "filer" / "tests" / "test_q.py").read_text(), "q")
 
+    def test_kor_paketerar_inget_om_en_fil_andrats_efter_qodos_prov(self):
+        # 228: en process som överlevt Qodo kan skriva om filen efter provet i kor_qodo. Paketeringen prövar
+        # exakt de bytes den skriver, och varken filer/ eller resultat.json skapas.
+        for namn, v in (("klartext", NYCKEL.encode()), ("base64", base64.b64encode(("x" + NYCKEL).encode()))):
+            with self.subTest(namn), tempfile.TemporaryDirectory() as d:
+                d = Path(d)
+                (d / "pr" / "tests").mkdir(parents=True)
+                (d / "pr" / "tests" / "test_q.py").write_bytes(b"K = '" + v + b"'")
+                with patch("cloud.qodo_tester.kor_qodo", return_value=["tests/test_q.py"]), patch("sys.stderr") as err:
+                    kod = qt.main(["kor", "--andrade", '["a.py"]', "--dir", str(d / "pr"), "--ut", str(d / "ut")],
+                                  env={"QODO_API_KEY": NYCKEL})
+                self.assertEqual(kod, 1)
+                self.assertFalse((d / "ut").exists(), "ingenting paketerat")
+                self.assertFalse(qt.innehaller_nyckel("".join(str(c) for c in err.write.call_args_list), NYCKEL))
+
+    def test_resultat_json_far_aldrig_nyckeln(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            namn = f"tests/test_{NYCKEL}.py"
+            (d / "pr" / "tests").mkdir(parents=True)
+            (d / "pr" / namn).write_text("ok")
+            with patch("cloud.qodo_tester.kor_qodo", return_value=[namn]), patch("sys.stderr") as err:
+                kod = qt.main(["kor", "--andrade", '["a.py"]', "--dir", str(d / "pr"), "--ut", str(d / "ut")],
+                              env={"QODO_API_KEY": NYCKEL})
+            self.assertEqual(kod, 1)
+            self.assertFalse((d / "ut" / "resultat.json").exists())
+            self.assertNotIn(NYCKEL, "".join(str(c) for c in err.write.call_args_list))
+
+    def test_publicera_utan_nyckel_i_miljon_stannar(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "filer" / "tests").mkdir(parents=True)
+            (d / "filer" / "tests" / "test_q.py").write_text("ok")
+            (d / "resultat.json").write_text('["tests/test_q.py"]')
+            with patch("cloud.qodo_tester._req", side_effect=AssertionError("GitHub anropades")), patch("sys.stderr") as err:
+                kod = qt.main(["publicera", "--pr", "7", "--ref", "zeus/s-1", "--sha", SHA, "--nummer", "1",
+                               "--dir", str(d / "filer"), "--resultat", str(d / "resultat.json")], env={"GITHUB_TOKEN": TOKEN})
+            self.assertEqual(kod, 1)
+            self.assertIn("QODO_API_KEY saknas", "".join(str(c) for c in err.write.call_args_list))
+
+    def test_stopp_maskar_nyckeln_aven_kodad(self):
+        for namn, v in kodningar(NYCKEL).items():
+            with self.subTest(namn), patch("cloud.qodo_tester.kor_qodo", side_effect=qt.Stopp("fel " + v.decode("latin-1"))), \
+                    patch("sys.stderr") as err:
+                qt.main(["kor", "--andrade", '["a.py"]', "--dir", "pr", "--ut", "ut"], env={"QODO_API_KEY": NYCKEL})
+                self.assertFalse(qt.innehaller_nyckel("".join(str(c) for c in err.write.call_args_list), NYCKEL), namn)
+
+
+class Mutationsprov(unittest.TestCase):
+    """228: tas provet bort eller försvagas ska angreppen ovan gå igenom. Annars bevisar proven ingenting."""
+
+    def angrepp_i_kor(self, v):
+        with tempfile.TemporaryDirectory() as d:
+            rot = Path(d) / "pr"
+            rot.mkdir()
+            qbin = Path(d) / "qodo.js"
+            qbin.write_text("//")
+
+            def popen(cmd, **k):
+                return FalskProcess(lambda: (rot / "tests").mkdir() or (rot / "tests" / "test_x.py").write_bytes(v))
+            with patch("cloud.qodo_tester.os.killpg"):
+                try:
+                    qt.kor_qodo(rot, ["a.py"], NYCKEL, run=popen, qodo_bin=qbin)
+                    return False
+                except qt.Stopp:
+                    return True
+
+    def angrepp_i_publicera(self, v):
+        gh, f = github(Publicera().svar())
+        try:
+            publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/test_x.py", v)])
+            return False
+        except qt.Stopp:
+            return True
+
+    def test_utan_provet_gar_angreppen_igenom(self):
+        v = kodningar(NYCKEL)["klartext"]
+        self.assertTrue(self.angrepp_i_kor(v) and self.angrepp_i_publicera(v))
+        with patch("cloud.qodo_tester.prova_utan_nyckel", lambda *a: None):
+            self.assertFalse(self.angrepp_i_kor(v), "mutationen (inget prov i kor_qodo) fångades inte")
+            self.assertFalse(self.angrepp_i_publicera(v), "mutationen (inget prov i publicera) fångades inte")
+
+    def test_bara_klartext_slapper_igenom_kodningarna(self):
+        kodat = {n: v for n, v in kodningar(NYCKEL).items() if n != "klartext"}
+        for n, v in kodat.items():
+            self.assertTrue(self.angrepp_i_publicera(v), n)
+        with patch("cloud.qodo_tester.nyckelvarianter", lambda k: [k.encode()]), \
+                patch("cloud.qodo_tester._former", lambda d: iter([d])), \
+                patch("cloud.qodo_tester.MIN_NYCKEL_FOR_KODNINGAR", 10 ** 6):
+            slapps = [n for n, v in kodat.items() if not self.angrepp_i_publicera(v)]
+        self.assertEqual(sorted(slapps), sorted(kodat), "med bara klartext ska varje kodning gå igenom")
+
+    def test_utan_maskning_syns_nyckeln_i_loggen(self):
+        with patch("cloud.qodo_tester.maska", lambda text, *h: text), patch("sys.stderr") as err:
+            with patch("cloud.qodo_tester.kor_qodo", side_effect=qt.Stopp("fel " + NYCKEL)):
+                qt.main(["kor", "--andrade", '["a.py"]', "--dir", "pr", "--ut", "ut"], env={"QODO_API_KEY": NYCKEL})
+        self.assertIn(NYCKEL, "".join(str(c) for c in err.write.call_args_list))
+
 
 class Arbetsflodet(unittest.TestCase):
     text = (ROOT / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
@@ -524,12 +688,18 @@ class Arbetsflodet(unittest.TestCase):
         self.assertIn("QODO_API_KEY: ${{ secrets.QODO_API_KEY }}", j["testa"])
         self.assertIn("npm ci --ignore-scripts", j["testa"])
         self.assertNotIn("npx", self.text)
-        for namn in ("plats", "publicera"):
-            self.assertNotIn("QODO_API_KEY", j[namn])
-            self.assertNotIn("environment:", j[namn])
+        self.assertNotIn("QODO_API_KEY", j["plats"])
+        self.assertNotIn("environment:", j["plats"])
+        # 228: publiceringen prövar filerna mot nyckeln; nyckeln finns bara i publiceringssteget, och inget steg i
+        # jobbet kör kod från PR:en (bara skriptet från main).
         self.assertIn("contents: write", j["publicera"])
+        self.assertEqual(j["publicera"].count("QODO_API_KEY: ${{ secrets.QODO_API_KEY }}"), 1)
+        steg = j["publicera"].split("- name: Testerna som en egen commit (via API)")[1]
+        self.assertIn("QODO_API_KEY", steg)
+        self.assertNotIn("QODO_API_KEY", j["publicera"].split("- name: Testerna som en egen commit (via API)")[0])
+        self.assertNotRegex(j["publicera"], r"ref: \$\{\{ needs\.plats\.outputs\.sha")
         self.assertNotIn("SUPABASE", self.text)
-        self.assertEqual(self.text.count("secrets."), 1)
+        self.assertEqual(self.text.count("secrets."), 2)
 
     def test_installationsskripten_kors_aldrig(self):
         # P3-3: två paket i lockfilen har installationsskript; workflowet kör npm ci med --ignore-scripts.

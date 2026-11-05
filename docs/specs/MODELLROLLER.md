@@ -1,6 +1,6 @@
 # Modellroller: när, hur och varför DeepSeek, Xiaomi MiMo och Qodo används
 
-**Status:** regelverk med migration 225 (ej i drift; kräver eget ja). Kompletterar
+**Status:** regelverk med migration 225 och 228 (ej i drift; kräver eget ja; 228 körs efter 225). Kompletterar
 `docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md` (rollerna i stort) och `MODELLRUTT-1`–`MODELLRUTT-7` i
 `docs/SAMARBETE.md`. Vid konflikt gäller säkerhets-, mandat-, budget- och isoleringsreglerna före modellvalet.
 
@@ -13,21 +13,20 @@ numera att köra utanför EU". Qodo: "Pilot först".
 
 1. **Aldrig nycklar.** Ingen nyckel, token eller hemlighet skickas till en modell, skrivs i en prompt, en commit,
    en logg eller ett testfall. Växeln vägrar ett anrop som innehåller en hemlighet (`containsSecret`).
-2. **Aldrig kunddata eller personuppgifter.** Båda leverantörerna har `personuppgifter_ok = false`. De är tillåtna
-   bara i arbetsytorna `zeus` och `projekt`, aldrig i `mingle`, `refraim` eller `aurefold` utan ett nytt ägarbeslut.
-   Kundmeddelanden, e-postadresser, betalningsuppgifter och projekts privata minnen skickas inte.
-   **Växeln upprätthåller det:** DeepSeek och MiMo hoppas över i varje steg, även som reserv, toppmodell och vid ett
-   modellås, om anropet inte uttryckligen sätter `utan_personuppgifter: true` (contracts/vaxel/request.schema.json,
-   standard false). Anroparen sätter flaggan bara när det är bevisat att anropet inte bär personuppgifter, kunddata,
-   leads eller ägarens fritext. Zeus-dialogen, utskick, leads och allt med användartext sätter den aldrig.
-   Självbyggets `koda-*` och `granska` får sätta den först när det är bevisat att de bara skickar repokod; i dag
-   sätter ingen anropare den, så de nya modellerna används inte förrän ett sådant bevis finns. Sätter ägaren
-   `personuppgifter_ok` för leverantören gäller det i stället för flaggan. Spärren gäller i dag bara DeepSeek och
-   MiMo (`PERSONUPPGIFTSSPARR` i växeln): att låta den gälla Moonshot, Mistral och övriga med
-   `personuppgifter_ok = false` ändrar nuvarande byggvägar och är ett eget ägarbeslut.
+2. **Personuppgiftsspärren är borttagen** enligt Tobias beslut 2026-11-05 (migration
+   228). Båda leverantörerna har `personuppgifter_ok = true`, och **data till DeepSeek och MiMo kan behandlas
+   utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). De är fortfarande tillåtna bara i
+   arbetsytorna `zeus` och `projekt`, aldrig i `mingle`, `refraim` eller `aurefold` utan ett nytt ägarbeslut.
+   Bakgrund: 225 satte `personuppgifter_ok = false`, och växeln hoppade då över dem i varje steg om anropet inte
+   satte `utan_personuppgifter: true`. Ingen anropare sätter flaggan, så med en nyckel i `projekt` valde modellvalet
+   MiMo som granskare (billigast i `granska`) medan växeln nekade den, och orderlåset gav `ingen_modell` (Qodos
+   granskning av #539). Spärren i växeln (`personuppgiftSkip`, `PERSONUPPGIFTSSPARR`) styrs bara av
+   `zeus_providers.personuppgifter_ok`; med flaggan true släpps båda igenom, även som reserv och vid orderlås, utan
+   ändrad kod. Fältet `utan_personuppgifter` finns kvar i kontraktet men påverkar inte längre valet av dem. Sätts
+   flaggan till false igen spärras leverantören som i 225. Moonshot, Mistral och övriga är oförändrade.
 3. **Utanför EU är tillåtet** (Tobias 2026-11-05), även för källkod, med ett undantag: **klassen `las-stor` är
    bara Vertex AI i EU** (migration 223, hårt stopp, ingen reserv). Spärren `zeus_las_stor_guard` nekar varje annan
-   leverantör i routningen, låsen och växelns logg. 225 ändrar inte det. Ägaren kan senare öppna frågan om
+   leverantör i routningen, låsen och växelns logg. 225 och 228 ändrar inte det. Ägaren kan senare öppna frågan om
    `las-stor`; det kräver en egen migration och ett eget ja.
 4. **Byggare ≠ granskare.** Granskaren är en annan leverantör än byggaren (`MODELLRUTT-5`; modellvalet väljer
    granskare med `provider <> byggarens`). MiMo i klassen `granska` granskar alltså aldrig ett MiMo-bygge.
@@ -44,7 +43,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
 |---|---|
 | **Varför** | Mycket billig och kapabel öppen modell. Den sänker kostnaden per godkänt resultat där volymen är stor och kvalitetskravet är avgränsat. |
 | **När** | Asynkrona jobb i stora volymer där kostnaden avgör och ett fel fångas av ett prov: `klassa`, `sammanfatta`, `skriva`, `koda-liten`. |
-| **Inte** | Arkitektur, säkerhet, rotorsak (`MODELLRUTT-4`), slutgranskning, `las-stor`, publicering, något med kunddata. |
+| **Inte** | Arkitektur, säkerhet, rotorsak (`MODELLRUTT-4`), slutgranskning, `las-stor`, publicering. |
 | **Hur** | Växeln i OpenAI-format mot `https://api.deepseek.com` (`leverantor.deepseek.bas_url`; bara DeepSeeks egna adresser godtas). Modell `deepseek-flash` (DeepSeeks alias som i dag pekar på V4.1 Flash; priset kontrolleras igen när aliaset byter modell). Leverantören tänker som standard (resonemang), och resonemangets tokens räknas som utdata. |
 | **Ordning** | Sist i de fyra klasserna. Den flyttas fram av rekommendationen (billigast *godkända* först, 0.9) när den klarat klassens provuppgifter, eller av ägaren med Sätt först. |
 | **Pris** | 3,30 kr in, 13,20 kr ut, 0,07 kr cacheträff per miljon tokens (DeepSeeks toppris × 11 kr/USD; lågpriset räknas inte). Ett `klassa`-anrop med 2 000 tokens in och 200 ut kostar högst cirka 0,01 kr. |
@@ -56,12 +55,12 @@ numera att köra utanför EU". Qodo: "Pilot först".
 |---|---|
 | **Varför** | Den starkaste öppna modellen vi har tillgång till, med 1M tokens kontext och förståelse av text, bild, ljud och video. Den ger en tredje leverantör för stora kodändringar och en granskare som inte är byggaren. |
 | **När** | `koda-stor` (flerstegsuppdrag) och `granska` (en annan leverantörs bygge). |
-| **Inte** | `las-stor` (EU-spärren), personuppgifter, kunddata, slutligt beslut i säkerhetsfrågor utan en andra granskare. **Bild, ljud och video används inte genom växeln än:** OpenAI-översättningen tar bara text och verktyg, och ett anrop med bilder hoppar över modellen. Multimodal användning kräver en egen ändring i växeln och ett eget ja. |
+| **Inte** | `las-stor` (EU-spärren), slutligt beslut i säkerhetsfrågor utan en andra granskare. **Bild, ljud och video används inte genom växeln än:** OpenAI-översättningen tar bara text och verktyg, och ett anrop med bilder hoppar över modellen. Multimodal användning kräver en egen ändring i växeln och ett eget ja. |
 | **Hur** | Växeln i OpenAI-format mot `https://api.xiaomimimo.com/v1` (`leverantor.xiaomi_mimo.bas_url`; Token Plan-värdarna har egna nycklar och godtas inte). Modell `mimo-v2.6-pro`. Taket på svaret skickas som `max_completion_tokens`. Modellen tänker som standard; resonemanget räknas som utdata. |
 | **Ordning** | Sist i `koda-stor` och `granska`, samma regel för framflyttning som DeepSeek. |
 | **Pris** | 4,79 kr in, 9,57 kr ut, 0,04 kr cacheträff per miljon tokens (Overseas-priset × 11 kr/USD; cacheskrivning är tillfälligt gratis). |
 | **Kostnadstak** | Inget eget tak sätts av migrationen. Förslag till ägaren: 100 kr/mån under Växeln → Budget per modell. Byggordrarnas egna tak (`bygge.order_max_sek`) gäller som vanligt. |
-| **Data** | Var Xiaomi behandlar data för Overseas-kontot är inte kontrollerat (`region = okand`). Utanför EU är tillåtet, men därför skickas inget som inte redan får lämna Zeus. |
+| **Data** | Var Xiaomi behandlar data för Overseas-kontot är inte kontrollerat (`region = okand`). Utanför EU är tillåtet, och personuppgiftsspärren är borttagen (228, Tobias 2026-11-05). |
 
 ## 4. Qodo — testarbetare (pilot)
 
@@ -73,7 +72,8 @@ numera att köra utanför EU". Qodo: "Pilot först".
 | **Pilotens gränser** | Högst **fem platser**. Räkningen görs mot GitHubs körhistorik, inte mot etiketter som kan tas bort: avslutade körningar av `zeus-qodo-tester.yml` där jobbet `plats` lyckades. En körning som tagit sin plats räknas alltså även om Qodo eller publiceringen sedan misslyckas. Platsen tas före Qodo; en omkörning (`GITHUB_RUN_ATTEMPT` > 1) kör aldrig Qodo igen. Räkningen förutsätter att ingen raderar körningar. Vid fem tagna platser kör inget, koordinatorn lägger en fråga i beslutskön och **ägaren beslutar** om fortsättning. Jobbet **mergar aldrig** och godkänner aldrig. Det godtar bara **nya** testfiler: en sökväg som fanns före körningen får varken ändras eller tas bort, och `tests/db/**`, `cloud/test_workflow_*`, `selftest.sh`, `__init__`, `conftest`, `sitecustomize` och `usercustomize` nekas alltid, oavsett skiftläge. Även under `tests/` krävs ett testfilnamn. Varje sökväg måste vara i normal form (inga `.`, `..`, tomma komponenter, inledande `/` eller `\`, och redan i Unicode NFC), och den prövas igen i publiceringen. En ny sökväg som bara skiljer i skiftläge från en befintlig, vars mapp finns med annat skiftläge eller som ligger under en befintlig fil nekas. Annars committas ingenting. En körning som inte ger tester redovisas också. |
 | **Kostnad** | Qodos egen debitering (abonnemang eller krediter), utanför växeln. Okänd kostnad är aldrig noll: varje körning redovisas som okänd tills Qodos faktura eller saldo visar beloppet. |
 | **Nyckeln** | Jobbet läser GitHub-hemligheten `QODO_API_KEY` i miljön `zeus-cloud`. Nyckeln som klistras in i Kommandobryggan (typ `qodo`) är registret: samma värde läggs i GitHub-hemligheten. Molnjobb läser bara Vault genom smala RPC:er bundna till ett uppdrag, och någon sådan finns inte för Qodo; den byggs först om piloten fortsätter. Nyckelkontrollen kan inte pröva en Qodo-nyckel utan kostnad, så statusen är Okänd tills piloten har körts. |
-| **Risk** | Qodo har markerat Qodo Command CLI (`@qodo/command`) som utgånget (npm, docs.qodo.ai 2026-11-05) till förmån för Agentic Toolbox. Piloten använder den sista versionen (0.36.0) med alla beroenden låsta i lockfilen; en ny version kräver en egen PR. **Koden i PR:en som Qodo kör (till exempel tester) kan läsa `QODO_API_KEY`**, eftersom nyckeln finns i Qodo-stegets miljö; ingen annan nyckel finns i det jobbet. Fungerar CLI:t inte är det pilotens första resultat, inte ett fel att gå runt. |
+| **Risk** | Qodo har markerat Qodo Command CLI (`@qodo/command`) som utgånget (npm, docs.qodo.ai 2026-11-05) till förmån för Agentic Toolbox. Piloten använder den sista versionen (0.36.0) med alla beroenden låsta i lockfilen; en ny version kräver en egen PR. Fungerar CLI:t inte är det pilotens första resultat, inte ett fel att gå runt. |
+| **Nyckeln i PR:ens kod** | **Koden i PR:en som Qodo kör (till exempel tester) kan läsa `QODO_API_KEY`**, eftersom nyckeln finns i Qodo-stegets miljö; ingen annan nyckel finns i det jobbet. 228 (Qodos granskning av #539) stänger vägen via repot: varje genererad fil prövas, namn och innehåll, mot nyckeln i klartext och i vanliga kodningar (base64 och URL-säker base64 i alla tre lägen, hex i gemener och versaler även med `0x`, `\x`, `%` eller kolon mellan bytes, baklänges, UTF-16 och procentkodning). Provet görs i `testa` innan paketet skrivs och igen i `publicera` innan något anrop till GitHub görs; publiceringssteget ser nyckeln bara för den jämförelsen och kör ingen kod från PR:en. Qodos utdata, felmeddelanden och `resultat.json` maskeras eller nekas på samma sätt. **Kvar:** kod som Qodo kör kan fortfarande skicka nyckeln ut över nätet, eller lägga den i en egen kodning som provet inte känner igen. Förslag för att stänga det, i den ordningen: (1) en egen Qodo-nyckel för piloten med låg kvot och kort livslängd som roteras efter varje körning, så att en läckt nyckel är värd lite; (2) nätspärr i `testa`: Qodo körs i en container eller med en utgående brandvägg som bara släpper Qodos egna API-värdar; (3) Qodo får aldrig köra PR:ens kod (bara läsa den), om Qodo Command har ett sådant läge. Inget av det är byggt; det kräver ägarens ja före fler pilotkörningar. |
 
 ## 5. Var Zeus läser reglerna
 
@@ -82,7 +82,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
 | Vilka klasser en modell får användas i, och ordningen | `zeus_routing` (225 lägger raderna sist) |
 | Varför en leverantör finns, vad den aldrig får | `zeus_providers.anteckning` (visas i Växeln) och `MODELLROLLER` i `supabase/functions/_shared/uppdrag.ts` |
 | `las-stor` bara i EU | `zeus_las_stor_guard` (223) och växelns hårda stopp `las_stor_eu_nere` |
-| Inga personuppgifter | `zeus_workspaces.tillatna_leverantorer` (inte i `mingle`), `personuppgifter_ok = false` och växelns spärr: utan `utan_personuppgifter: true` i anropet hoppas DeepSeek och MiMo över (`personuppgiftSkip`) |
+| Personuppgifter | `zeus_providers.personuppgifter_ok` (true för DeepSeek och MiMo sedan 228) styr växelns spärr (`personuppgiftSkip`); `zeus_workspaces.tillatna_leverantorer` håller dem utanför `mingle`, `refraim` och `aurefold` |
 | Pris och budget | `zeus_model_prices`, budgettriggers, Budget per modell (201) |
 | Byggare ≠ granskare | modellvalet i databasen (`provider <> byggarens` för `granska`) och `MODELLRUTT-5` |
 

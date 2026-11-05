@@ -48,4 +48,6 @@ export const OPENAI_FORMAT = ["mistral", "moonshot", "deepseek", "xiaomi_mimo"];
 // utan_personuppgifter: true, så länge zeus_providers.personuppgifter_ok är false för dem. Utan flaggan hoppas de
 // över, även som reserv. Regeln gäller i dag bara de nya leverantörerna: att låta den gälla Moonshot, Mistral och
 // övriga med personuppgifter_ok = false ändrar nuvarande byggvägar och är ett eget ägarbeslut.
+// 228 (Tobias 2026-11-05: spärren för personuppgifter tas bort): personuppgifter_ok = true för båda, så spärren
+// släpper igenom dem. Listan står kvar för att en leverantör som får flaggan false igen spärras på samma sätt.
 export const PERSONUPPGIFTSSPARR = ["deepseek", "xiaomi_mimo"];

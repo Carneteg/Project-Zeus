@@ -11,8 +11,11 @@ name: Zeus Qodo-tester (pilot)
 #              beroenden låsta). Två paket har installationsskript, @qodo/command och @scarf/scarf; de körs aldrig
 #              (--ignore-scripts). PR:ens kod checkas ut utan inloggningsuppgifter; Qodo-steget ser bara QODO_API_KEY,
 #              och koden i PR:en som Qodo kör kan nå den nyckeln. En omkörning av körningen kör inte Qodo igen.
+#              228: varje genererad fil prövas mot nyckeln (klartext, base64, hex m.fl.) innan den paketeras.
 #   publicera  ny runner med skrivrätt, prövar paketet igen och lägger commiten via GitHubs API; ingen git körs i
-#              PR:ens kod. Inte en obligatorisk kontroll.
+#              PR:ens kod. 228: publiceringssteget ser QODO_API_KEY bara för att pröva filerna mot den innan något
+#              skrivs; ingen kod från PR:en körs i jobbet. Inte en obligatorisk kontroll.
+#   Kvar (docs/specs/MODELLROLLER.md 4): kod som Qodo kör kan skicka nyckeln ut över nätet.
 on:
   workflow_dispatch:
     inputs:
@@ -101,6 +104,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: zeus-cloud
     permissions:
       contents: write
       pull-requests: write
@@ -121,6 +125,7 @@ jobs:
       - name: Testerna som en egen commit (via API)
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          QODO_API_KEY: ${{ secrets.QODO_API_KEY }}
           PR_NR: ${{ inputs.pr }}
           PR_REF: ${{ needs.plats.outputs.ref }}
           PR_SHA: ${{ needs.plats.outputs.sha }}

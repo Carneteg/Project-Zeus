@@ -64,6 +64,8 @@ $Q -d "$DB" -f "$DIR/budget_hoj_222.sql"
 $Q -d "$DB" -f "$DIR/flode_224.sql"
 # 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp (las-stor oförändrad).
 $Q -d "$DB" -f "$DIR/nya_leverantorer_225.sql"
+# 228: personuppgiftsspärren för DeepSeek och MiMo borttagen (Tobias 2026-11-05), med mutationsprov.
+$Q -d "$DB" -f "$DIR/personuppgifter_228.sql"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

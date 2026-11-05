@@ -424,6 +424,41 @@ Deno.test("225 (P2-1): fältet finns i kontraktet, är bara true/false, och väx
   }
 });
 
+Deno.test("228: med migrationens personuppgifter_ok släpps DeepSeek och MiMo igenom utan utan_personuppgifter, som reserv och vid orderlås", async () => {
+  // Flaggan läses ur migration 228, inte ur en egen kopia: växeln och databasen säger samma sak.
+  const sql = await Deno.readTextFile(new URL("../../migrations/228_personuppgifter_nya_leverantorer.sql", here));
+  const flagga = (id: string) => new RegExp(`update zeus_providers set personuppgifter_ok = true,\\s+anteckning = '(?:[^']|'')*'\\s+where id = '${id}';`).test(sql);
+  assert(flagga("deepseek") && flagga("xiaomi_mimo"), "228 sätter personuppgifter_ok = true för båda");
+  assert(sql.includes("Tobias 2026-11-05: spärren för personuppgifter tas bort"));
+  const aktiva = [{ id: "anthropic", personuppgifter_ok: true }, { id: "deepseek", personuppgifter_ok: flagga("deepseek") },
+                  { id: "xiaomi_mimo", personuppgifter_ok: flagga("xiaomi_mimo") }];
+  const alla = aktiva.map((p) => p.id);
+  const pris = (provider: string, model: string) => ({ provider, model, tier: "billig", aktiv: true, sek_per_mtok_in: 1, sek_per_mtok_out: 1 });
+  const ds = { ordning: 1, provider: "deepseek", model: "deepseek-flash" };
+  const mimo = { ordning: 3, provider: "xiaomi_mimo", model: "mimo-v2.6-pro" };
+  const an = { ordning: 2, provider: "anthropic", model: "claude-sonnet-5-5" };
+  // Varje steg, utan flaggan i anropet (ingen anropare sätter den).
+  for (const utan of [undefined, false, null]) {
+    for (const r of [ds, mimo]) assertEquals(kaskadSkip(r, alla, aktiva, pris(r.provider, r.model), utan), null, `${r.provider} (${String(utan)})`);
+  }
+  // Som reserv: Anthropic är inte tillåten i arbetsytan, kaskaden går vidare till MiMo.
+  const kaskad = planEscalation([], [ds, an, mimo], null, 1, false);
+  const valda = kaskad.filter((r) => kaskadSkip(r, ["deepseek", "xiaomi_mimo"], aktiva, pris(r.provider, r.model), undefined) === null);
+  assertEquals(valda.map((r) => r.provider), ["xiaomi_mimo"], "reserven efter ett underkännande är MiMo");
+  // Vid orderlås (Qodos fynd): granskaren är MiMo, låset har ingen reserv, och steget hoppas inte över.
+  const las = orderLock([{ status: "granskas", bygg_leverantor: "anthropic", bygg_modell: "claude-sonnet-5-5",
+                           granskare_leverantor: "xiaomi_mimo", granskare_modell: "mimo-v2.6-pro" }], "granska");
+  const plan = planEscalation([], [an], las, 0, false);
+  assertEquals(plan.map((r) => r.provider), ["xiaomi_mimo"]);
+  assertEquals(kaskadSkip(plan[0], alla, aktiva, pris(plan[0].provider, plan[0].model), undefined), null, "låset till MiMo ger ingen ingen_modell");
+  const bygg = planEscalation([], [an], orderLock([{ status: "byggs", bygg_leverantor: "deepseek", bygg_modell: "deepseek-flash",
+                                                    granskare_leverantor: "anthropic", granskare_modell: "x" }], "koda-liten"), 0, false);
+  assertEquals(kaskadSkip(bygg[0], alla, aktiva, pris(bygg[0].provider, bygg[0].model), undefined), null, "låset till DeepSeek som byggare");
+  // Mutationsprov: utan 228:s flagga (225:s läge) stoppas samma lås, vilket var fyndet.
+  const fore = aktiva.map((p) => p.id === "anthropic" ? p : { ...p, personuppgifter_ok: false });
+  assert(kaskadSkip(plan[0], alla, fore, pris(plan[0].provider, plan[0].model), undefined)?.includes("utan_personuppgifter"));
+});
+
 Deno.test("225: DeepSeek tar max_tokens, MiMo max_completion_tokens; bilder hoppar över modellen", () => {
   const req = { system: "Kort.", messages: [{ role: "user", content: "Sammanfatta." }], max_tokens: 64 };
   assertEquals(toOpenAIChat(req, "deepseek-flash", "deepseek"), {
