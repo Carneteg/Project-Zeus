@@ -8,7 +8,7 @@ Zeus Scout letar varje dag på GitHub efter kod som kan snabba upp våra projekt
                GPL (alla versioner, också LGPL), AGPL, NOASSERTION, ett okänt id och varje fel nekas.
                licens_for_fil prövar dessutom att ingen mapp på vägen till den valda filen har en egen
                licensfil (en undermapp kan ha en annan licens än repot).
-  rapporten    validera_rapport(text) kräver avsnittet "### 🔍 Zeus Scout Rapport" med alla sex fält ifyllda,
+  rapporten    validera_rapport(text) kräver avsnittet "### <förstoringsglas> Zeus Scout Rapport" med alla sex fält ifyllda,
                ett målprojekt ur kontraktet contracts/zeus/scout.v1.json (eller ett aktivt projekt i databasen),
                en länk till ett issue eller en backlogpost, en källa
                https://github.com/ägare/repo/blob/<full commit>/<fil> och en tillåten licens. Med en GitHub-
@@ -45,7 +45,7 @@ GPL_FAMILJ = re.compile(r"^(?:A|L)?GPL-", re.IGNORECASE)
 
 GREN_PREFIX = "zeus-scout/"
 GREN = re.compile(r"zeus-scout/[a-z0-9][a-z0-9-]{1,48}[a-z0-9]")
-RUBRIK = "### 🔍 Zeus Scout Rapport"
+RUBRIK = "### \N{LEFT-POINTING MAGNIFYING GLASS} Zeus Scout Rapport"   # förstoringsglaset som escape: filerna ska gå att läsa som cp1252
 FALT = ("Målprojekt", "Vad har hämtats", "Varför", "Varifrån (Källa)", "Licens", "Gjorda anpassningar")
 
 NAMN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")            # GitHub-ägare
