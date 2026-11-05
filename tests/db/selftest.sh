@@ -58,6 +58,8 @@ $Q -d "$DB" -f "$DIR/platstak_220.sql"
 $Q -d "$DB" -f "$DIR/agentaktivitet_acl_221.sql"
 # 222: budgethöjning för en byggorder efter ägarens ja.
 $Q -d "$DB" -f "$DIR/budget_hoj_222.sql"
+# 224: tiden ingår i planens ja, vilande order och genererade filer.
+$Q -d "$DB" -f "$DIR/flode_224.sql"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
