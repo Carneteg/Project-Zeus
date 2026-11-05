@@ -503,5 +503,5 @@ Rättning 2026-11-05 efter Tobias beslut ("nej jag vill inte behålla den strän
 - Ett fel efter apply ger en BK-C-fråga och ett STOPP-utkast utan att numret flyttas.
 - Grindens filer står i C-listan i AUTONOMI.md.
 - Alla 22 kringgåenden är regressionsprov.
-- 183 av 221 filer stoppas, bland dem alla fem väntande.
+- 180 av 221 filer stoppas, bland dem alla fem väntande. En ny security definer-funktion som är stängd för public, anon och authenticated, har fast search_path och en kropp som klarar klassningen är BK-A.
 - Ingen SQL kördes mot drift.

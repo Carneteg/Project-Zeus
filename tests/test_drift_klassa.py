@@ -96,6 +96,80 @@ KRINGGAENDEN = {
 }
 
 
+DEFINER = """create or replace function zeus_ny_tjanst(p uuid) returns int
+language plpgsql security definer set search_path = %s as $$
+begin
+  %s
+  return 1;
+end $$;
+%s"""
+STANGD = "revoke all on function zeus_ny_tjanst(uuid) from public, anon, authenticated;\n" \
+         "grant execute on function zeus_ny_tjanst(uuid) to service_role;"
+
+
+def definer(kropp="update zeus_x set a = 1 where id = p;", sp="public", ratt=STANGD):
+    return DEFINER % (sp, kropp, ratt)
+
+
+class NyaSecurityDefiner(unittest.TestCase):
+    """Koordinatorn 2026-11-05: en ny security definer-funktion är BK-A bara när den är stängd för public, anon och
+    authenticated, bara öppen för service_role, har en fast search_path och en kropp som klarar hela klassningen."""
+
+    def test_stangd_tjanstefunktion_ar_bk_a(self):
+        for sp in ("public", "''", "public, extensions", "'public'"):
+            with self.subTest(sp=sp):
+                r = klass(definer(sp=sp))
+                self.assertEqual(r.klass, "BK-A", r.orsaker)
+
+    def test_utan_revoke(self):
+        for ratt in ("", "grant execute on function zeus_ny_tjanst(uuid) to service_role;",
+                     "revoke all on function zeus_ny_tjanst(uuid) from anon, authenticated;",
+                     "revoke all on function zeus_ny_tjanst(uuid) from public;"):
+            with self.subTest(ratt=ratt):
+                self.assertEqual(klass(definer(ratt=ratt)).klass, "BK-C")
+
+    def test_grant_till_authenticated(self):
+        r = klass(definer(ratt=STANGD + "\ngrant execute on function zeus_ny_tjanst(uuid) to authenticated;"))
+        self.assertEqual(r.klass, "BK-C")
+        self.assertTrue(any("grant till authenticated" in o for o in r.orsaker), r.orsaker)
+
+    def test_search_path_som_borjar_med_pg_temp_eller_saknas(self):
+        for sp in ("pg_temp, public", "'pg_temp, public'", "pg_temp"):
+            with self.subTest(sp=sp):
+                r = klass(definer(sp=sp))
+                self.assertEqual(r.klass, "BK-C")
+                self.assertTrue(any("pg_temp" in o for o in r.orsaker), r.orsaker)
+        utan = definer().replace(" set search_path = public", "")
+        self.assertTrue(any("saknar set search_path" in o for o in klass(utan).orsaker))
+
+    def test_kroppen_satter_zeus_byggorder_fn(self):
+        for kropp in ("perform set_config('zeus.byggorder_fn', '1', true);",
+                      "perform set_config('zeus.drift_ja', 'x', true);",
+                      "perform set_config('zeus.angra', 'x', true);",
+                      "perform set_config('request.jwt.claims', '{}', true);"):
+            with self.subTest(kropp=kropp):
+                r = klass(definer(kropp=kropp))
+                self.assertEqual(r.klass, "BK-C")
+                self.assertTrue(any("set_config" in o for o in r.orsaker), r.orsaker)
+
+    def test_kroppen_maste_klara_hela_klassningen(self):
+        for kropp in ("execute 'select ' || p;", "perform 1 from vault.secrets;", "perform auth.uid();",
+                      "update zeus_agarbeslut set status = 'ja';", "create table zz (a int);",
+                      "perform dblink_exec('x', 'y');"):
+            with self.subTest(kropp=kropp):
+                self.assertEqual(klass(definer(kropp=kropp)).klass, "BK-C")
+
+    def test_ny_egen_guc_i_kroppen(self):
+        self.assertEqual(klass(definer(kropp="perform set_config('zeus.prov_ny_flagga_2026', '1', true);")).klass,
+                         "BK-A")
+        # En inställning som en tidigare migration redan använder (vakterna i 038 läser zeus.angra).
+        self.assertEqual(klass(funktion("perform set_config('zeus.angra', '1', true);")).klass, "BK-C")
+
+    def test_befintlig_security_definer_far_inte_ersattas(self):
+        r = klass(definer().replace("zeus_ny_tjanst", "zeus_ide_tak_sek"))
+        self.assertEqual(r.klass, "BK-C")
+
+
 class Granskningen(unittest.TestCase):
     def test_alla_22_kringgaenden_ar_bk_c(self):
         self.assertEqual(len(KRINGGAENDEN), 22)
@@ -275,7 +349,7 @@ class StoppadeFall(unittest.TestCase):
                 (funktion("perform 1;", namn="zeus_byggorder_guard"), "skyddat objekt"),
                 (funktion("perform 1;", namn="is_admin", huvud="returns boolean language sql"), "skyddat objekt"),
                 (funktion("perform 1;", namn="zeus_agarbeslut_svara"), "skyddat objekt"),
-                (funktion("perform 1;", huvud="returns void language plpgsql security definer"), "security definer"),
+                (funktion("perform 1;", huvud="returns void language plpgsql security definer"), "search_path"),
                 ("drop function if exists zeus_projekt_start_guard();", "skyddat objekt"),
                 ("drop function if exists zeus_agarbeslut_skapa(text);", "skyddat objekt"),
                 ("drop trigger if exists zeus_bygg_guard on zeus_bygggodkannanden;", "skyddat objekt"),
@@ -397,13 +471,13 @@ class BefintligaMigrationer(unittest.TestCase):
     # Filerna som klassaren släpper igenom i dag (2026-11-05). Allt annat stoppas. En ändring i klassaren eller en
     # ny fil som släpps igenom ska synas här.
     BK_A = {"003", "004", "008", "009", "010", "011", "012", "013", "015", "016", "017", "019", "020", "021",
-            "022", "023", "024", "050", "054", "060", "064", "067", "070", "072", "074", "076", "082", "088",
-            "096", "100", "111", "112", "113", "115", "119", "129", "152", "175"}
+            "022", "023", "024", "031", "050", "054", "060", "064", "067", "070", "072", "074", "076", "082",
+            "088", "096", "100", "111", "112", "113", "115", "119", "129", "152", "158", "165", "175"}
     # De som väntar på drift i dag, med orsaken som stoppar dem.
     VANTANDE = {
         "039": "execute",
-        "131": "security definer",
-        "222": "skyddat objekt",
+        "131": "skyddat objekt",
+        "222": "zeus.byggorder_fn",
         "225": "nycklar och konton",
         "234": "nycklar och konton",
     }
