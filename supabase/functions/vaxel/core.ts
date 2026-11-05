@@ -483,22 +483,27 @@ export const LAS_STOR_LEVERANTOR = "gemini_vertex_eu";
 /** Kodens standardvärde om vaxel.stor_kontext_tokens saknas i databasen. */
 export const STOR_KONTEXT_STANDARD = 100000;
 
-/** Antal tecken text i ett systemfält eller ett meddelande: strängar, och fälten text och content i block
- *  (även inuti tool_result). Bilder och andra binära källor räknas inte. */
+/** Antal tecken text i ett systemfält eller ett meddelande: strängar, fälten text och content i block (även
+ *  inuti tool_result), textdokument (source.type text, fältet data) och verktygsanropens input. Bilder och
+ *  andra binära källor räknas inte. */
 function textTecken(v: unknown): number {
   if (typeof v === "string") return v.length;
   if (Array.isArray(v)) return v.reduce((s: number, x) => s + textTecken(x), 0);
   if (v && typeof v === "object") {
     const o = v as Record<string, unknown>;
-    return textTecken(o.text) + textTecken(o.content);
+    const kalla = o.source as Record<string, unknown> | undefined;
+    const dokument = kalla && typeof kalla === "object" && kalla.type === "text" ? textTecken(kalla.data) : 0;
+    const input = o.input !== undefined ? JSON.stringify(o.input).length : 0;
+    return textTecken(o.text) + textTecken(o.content) + dokument + input;
   }
   return 0;
 }
 
-/** Uppskattad inmatning i tokens: all text i system och messages, fyra tecken per token, avrundat uppåt.
- *  Samma regel som uppskattaTokens() i _shared/uppdrag.ts. */
+/** Uppskattad inmatning i tokens: all text i system, messages och verktygsdefinitionerna (tools), fyra tecken
+ *  per token, avrundat uppåt. Samma regel som uppskattaTokens() i _shared/uppdrag.ts. */
 export function estimateInputTokens(request: Record<string, unknown>): number {
-  return Math.ceil((textTecken(request.system) + textTecken(request.messages)) / 4);
+  const verktyg = request.tools !== undefined ? JSON.stringify(request.tools).length : 0;
+  return Math.ceil((textTecken(request.system) + textTecken(request.messages) + verktyg) / 4);
 }
 
 /** Klassen anropet körs i. Ett sammanfatta-anrop (läsuppdraget) med minst tröskelns uppskattade tokens går

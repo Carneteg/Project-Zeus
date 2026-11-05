@@ -164,6 +164,14 @@ Deno.serve(async (req: Request) => {
     const lasStorNere = (meddelande: string, id: string | null = null) =>
       json(errorStatus("las_stor_eu_nere"), errorBody("las_stor_eu_nere",
         `las-stor: ${meddelande}; ingen annan leverantör prövas (hårt stopp)`, trace, id, hoppade));
+    // Ett anrop som Vertex inte kan ta emot (strukturerat svar, bilder, dokumentblock, servertjänster) är fel i
+    // anropet, inte ett avbrott i EU: 400 direkt, så att uppdraget inte väntar på ett avbrott som inte finns.
+    if (lasStor) {
+      const prov = toOpenAIChat(r.request, LAS_STOR_LEVERANTOR);
+      if ("orsak" in prov) {
+        return json(400, errorBody("ogiltigt_anrop", `las-stor går bara via ${LAS_STOR_LEVERANTOR}, som inte tar emot anropet: ${prov.orsak}`, trace));
+      }
+    }
     // 146 (C1 §7.2d): webbsökningens regler prövas före allt annat, och research
     // kräver lärandeförsökets nyckel, ett känt sökpris och att spärren är av.
     const research = r.klass === "research";

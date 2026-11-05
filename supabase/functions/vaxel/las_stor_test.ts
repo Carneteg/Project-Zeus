@@ -2,11 +2,11 @@
 //   deno test --allow-read supabase/functions/vaxel/
 // index.ts har inga sömmar för prov (Deno.serve och env vid import), så här prövas de rena delarna som
 // index.ts använder för regeln och det hårda stoppet: uppskattningen, klassbytet, Vertex-filtret och felkoden.
-import { assertEquals } from "jsr:@std/assert@1.0.13";
+import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
   errorBody, errorStatus, estimateInputTokens, LAS_STOR_LEVERANTOR, lasStorRoutes, planRoutes, type Route,
-  STOR_KONTEXT_STANDARD, stortKontextKlass, validateRequest,
+  STOR_KONTEXT_STANDARD, stortKontextKlass, toOpenAIChat, validateRequest,
 } from "./core.ts";
 import { KLASSER } from "./contract.ts";
 
@@ -77,4 +77,20 @@ Deno.test("223: las-stor finns i kontraktet och hårda stoppet är las_stor_eu_n
   const fel = errorBody("las_stor_eu_nere", "las-stor: gemini_vertex_eu kunde inte anropas; ingen annan leverantör prövas",
     "task-223.steg-1", null, [{ provider: "gemini_vertex_eu", model: "gemini-3.8-flash", orsak: "arbetsytan saknar nyckel" }]);
   assertEquals(errorSchema(fel), true, JSON.stringify(errorSchema.errors));
+});
+
+Deno.test("las-stor: textdokument, verktygsanrop och verktygsdefinitioner räknas i uppskattningen", () => {
+  const dok = { type: "document", source: { type: "text", media_type: "text/plain", data: "x".repeat(400000) } };
+  assertEquals(estimateInputTokens({ messages: [{ role: "user", content: [dok] }] }), 100000);
+  const anrop = { type: "tool_use", id: "t1", name: "las", input: { fil: "y".repeat(4000) } };
+  assert(estimateInputTokens({ messages: [{ role: "assistant", content: [anrop] }] }) > 1000);
+  assert(estimateInputTokens({ messages: [], tools: [{ name: "x", description: "z".repeat(4000), input_schema: {} }] }) > 1000);
+  // En bild räknas fortfarande inte.
+  const bild = { type: "image", source: { type: "base64", media_type: "image/png", data: "A".repeat(400000) } };
+  assertEquals(estimateInputTokens({ messages: [{ role: "user", content: [bild] }] }), 0);
+});
+
+Deno.test("las-stor: ett anrop som Vertex inte tar emot känns igen före routningen", () => {
+  const t = toOpenAIChat({ messages: [{ role: "user", content: "hej" }], max_tokens: 10, output_config: { format: { type: "json_schema", schema: {} } } }, LAS_STOR_LEVERANTOR);
+  assert("orsak" in t);
 });
