@@ -1,0 +1,54 @@
+// ---------- v3: Zeus just nu → Ja och Nej på frågor som väntar ----------
+// Tobias 2026-11-05: "lägg till ja/nej-knappar på korten". Text under Säg till Claude svarar inte på frågan,
+// så kortet för ett ägarbeslut som väntar (kalla agarbeslut i zeus_beslutsko, alltså status vantar; 192) får
+// förklaringen kort och knapparna Ja och Nej, både i raden under Väntar på dig och i panelen. Andra kort
+// (larm i audit, felkön, roadmapen, andra köer) får inga knappar.
+// Svaret går som i Beslutskön (svaraBeslut i 41-beslut.js): zeus_agarbeslut_svara med p_id, p_svar och
+// p_kommentar null, prövat mot kontraktet; knapparna är avstängda medan det sparas, ett fel visas och knapparna
+// släpps, och ett sparat svar läser om vyn så att kortet försvinner. Ett anrop som kastar låser frågan
+// (okänt om svaret sparades), som Ja till alla larm.
+let kartaSvarVid=new Map();   // id -> {ja,nej} ur zeus_agarbeslut (lasAgarbeslutRader); tomt om de inte kan läsas
+const kartaSvarLage={};       // id -> {upptagen:'ja'|'nej'|'', last, klar, text}
+async function kartaSvarLas(ko){
+ const ids=ko&&!ko.fel&&Array.isArray(ko.data)?ko.data.filter(r=>r.kalla==='agarbeslut').map(r=>r.id):[];
+ const rader=await lasAgarbeslutRader(ids),text=v=>typeof v==='string'?v.trim():'';
+ kartaSvarVid=new Map(rader.map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),status:a.status}]));
+}
+// Frågans id om kortet är ett ägarbeslut som väntar, annars null.
+function kartaSvarId(o){const id=o&&o.svar;return id&&UUID_RE.test(id)&&(kartaSvarVid.get(id)?.status??'vantar')==='vantar'?id:null;}
+// panel=true: Ja betyder / Nej betyder ovanför knapparna. Annars förklaringen kort.
+function kartaSvarHtml(o,panel){
+ const id=kartaSvarId(o);if(!id)return '';
+ const s=kartaSvarLage[id]||{},vid=kartaSvarVid.get(id)||{},av=s.upptagen||s.last||s.klar?' disabled':'';
+ const kort=String(o.text||'').trim(),knapp=(v,t)=>'<button type="button"'+(v==='ja'?' class="primar"':'')+' data-karta-ja="'+v+'"'+av+'>'+(s.upptagen===v?'Sparar…':t)+'</button>';
+ return '<div class="karta-svar" data-karta-svar="'+esc(id)+'">'
+  +(panel?(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')
+   :kort?'<span class="dampad">'+esc(kort.length>140?kort.slice(0,140)+'…':kort)+'</span>':'')
+  +'<div class="rad">'+knapp('ja','Ja')+knapp('nej','Nej')+'</div>'
+  +'<p class="dampad" role="status">'+esc(s.text||'')+'</p></div>';
+}
+function kartaSvarHint(o){return kartaSvarId(o)?'<p class="dampad karta-svar-hint">Texten här svarar inte på frågan – använd Ja eller Nej.</p>':'';}
+function kartaSvarRita(id){
+ kartaRitaPanel();
+ const o=Object.values(kartaKort).find(x=>x.svar===id);
+ $('vy')?.querySelectorAll?.('.karta-rad [data-karta-svar="'+id+'"]').forEach(el=>{el.outerHTML=o?kartaSvarHtml(o,false):'';});
+}
+async function kartaSvara(id,svar){
+ const s=kartaSvarLage[id]||(kartaSvarLage[id]={});
+ if(s.upptagen||s.last||s.klar||!Object.values(kartaKort).some(o=>kartaSvarId(o)===id))return;
+ const args={p_id:id,p_svar:svar,p_kommentar:null};
+ if(!schemaCheck(V3_SCHEMAS.svara,args)){s.text='Svaret följer inte kontraktet och skickades inte.';kartaSvarRita(id);return;}
+ s.upptagen=svar;s.text='Sparar…';kartaSvarRita(id);
+ let error;
+ try{({error}=await sb.rpc('zeus_agarbeslut_svara',args));}
+ catch{s.upptagen='';s.last=true;s.text='Okänt om svaret sparades (svaret kom inte fram). Uppdatera sidan och kontrollera beslutskön innan du svarar igen.';kartaSvarRita(id);return;}
+ s.upptagen='';
+ if(error){s.text='Svaret sparades inte: '+String(error.message||'').replace(/^zeus_spärr:\s*/,'');kartaSvarRita(id);return;}
+ s.klar=true;s.text=svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.';kartaSvarRita(id);
+ toast(s.text);
+ await vyKarta();
+}
+document.addEventListener('click',e=>{
+ const b=e.target?.closest?.('[data-karta-ja]');if(!b)return;
+ const box=b.closest('[data-karta-svar]');if(box)kartaSvara(box.dataset.kartaSvar,b.dataset.kartaJa);
+});

@@ -104,7 +104,7 @@ function kartaCell(c,s,D){
   +'<span>Budget '+kr(c.budget_sek)+' · förbrukat '+kr(c.forbrukat_totalt_sek)+' · intäkt '+kr(c.intakt_verifierad_sek)+'</span></div>';
 }
 function kartaRad(k,o,chip,chipKlass,under){
- return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+'</li>';
+ return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+kartaSvarHtml(o,false)+'</li>';
 }
 // Ett kort ur KARTA (ritningen eller skyddsnäten) med läge och åtgärder ur datan.
 function kartaStatiskt(d,klass,D){
@@ -127,6 +127,7 @@ async function vyKarta(){
   kartaLas(()=>lasHandelser(16)),
   kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200)))]);
  kartaInstr=instr.fel?{data:[],fel:instr.fel}:instr;
+ await kartaSvarLas(ko); // Ja och Nej på frågor som väntar (56b-karta-svar.js)
  kartaKort={};
  const styrMap=Object.fromEntries((styr.data||[]).map(s=>[s.project_id,s]));
  const cellNamn=Object.fromEntries((celler.data||[]).map(c=>[c.project_id,String(c.namn).split(':')[0]]));
@@ -142,7 +143,7 @@ async function vyKarta(){
  else if(!ko.data.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
  else h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
    lage:{niva:'vantar',text:'Frågan väntar på ditt svar.'+(r.prioritet==='hog'?' Hög prioritet.':'')+(r.forfaller_at?' Svara senast '+tid(r.forfaller_at)+'.':'')+(r.belopp_sek!=null&&r.belopp_sek!==''?' Belopp '+kr(r.belopp_sek)+'.':'')},
-   atgarder:[{t:'Svara i beslutskön',h:'#beslut'}],exempel:'Vänta med det här tills del 2 är klar.',projekt:r.project_id||null},
+   atgarder:[{t:'Svara i beslutskön',h:'#beslut'}],exempel:'Vänta med det här tills del 2 är klar.',projekt:r.project_id||null,svar:r.kalla==='agarbeslut'?r.id:null},
    r.niva==='projekt'?String(r.projekt||'Projekt').split(':')[0]:'Zeus',r.prioritet==='hog'?'hog':r.niva==='projekt'?'projekt':'zeus',r.forfaller_at?'Svara senast '+tid(r.forfaller_at):'')).join('')
    +(ko.data.length>6?'<li class="karta-rad"><a href="#beslut">'+(ko.data.length-6)+' till i beslutskön →</a></li>':'');
  h+='</ul></div>';
@@ -219,6 +220,7 @@ function kartaPanelHtml(){
  return '<div class="karta-panel-huvud"><h2 id="kartaPanelRubrik">'+esc(o.rubrik)+'</h2><button type="button" data-karta-stang>Stäng</button></div>'
   +'<div class="karta-panel-lage '+esc(lage.niva)+'" data-karta-lage="'+esc(lage.niva)+'"><span class="karta-panel-etikett">Läge</span><span class="chip'+(lageKlass?' '+lageKlass:'')+'">'+esc(lageText)+'</span>'+(lage.text?'<span>'+esc(lage.text)+'</span>':'')+'</div>'
   +(o.text?'<p class="karta-panel-text">'+esc(o.text)+'</p>':'')
+  +kartaSvarHtml(o,true)
   +(fel.length?'<section class="karta-panel-fel" aria-label="Vad som är fel"><h3>Vad är fel</h3><ul>'+fel.map(f=>'<li><p>'+esc(f.vad)+'</p><p><b>Nästa steg:</b> '+esc(f.nasta)+'</p></li>').join('')+'</ul></section>':'')
   +'<section class="karta-panel-gora" aria-label="Det här kan du göra"><h3>Det här kan du göra</h3>'
   +(atg.length?'<div class="karta-panel-lankar">'+atg.map(([t,href])=>'<a class="knapp-lank" href="'+esc(href)+'">'+esc(t)+' →</a>').join('')+'</div>':'<p class="dampad">Inget behöver göras nu.</p>')+'</section>'
@@ -226,6 +228,7 @@ function kartaPanelHtml(){
   +(kartaInstr.fel?'<p class="dampad" role="alert">Instruktionerna kunde inte läsas; fältet är avstängt tills de kan det.</p>':'')
   +'<label class="karta-dold" for="kartaText">Instruktion till Claude om '+esc(o.rubrik)+'</label>'
   +'<textarea id="kartaText" rows="4" maxlength="4000" placeholder="Till exempel: '+esc(o.exempel||'Kör det här först nästa pass.')+'"'+(kartaLast||kartaSkickar||kartaInstr.fel?' disabled':'')+'>'+esc(kartaUtkast[k]||'')+'</textarea>'
+  +kartaSvarHint(o)
   +'<div class="rad"><button type="button" class="primar" data-karta-skicka'+(kartaLast||kartaSkickar||kartaInstr.fel?' disabled':'')+'>'+(kartaSkickar?'Skickar…':'Skicka till Claude')+'</button></div>'
   +'<p class="dampad" role="status" id="kartaStatus">'+esc(kartaMeddelande)+'</p></section>'
   +(tidigare.length?'<h3>Tidigare om det här kortet</h3><ul class="karta-lista">'+tidigare.map(i=>{const [t,kl]=KARTA_STATUS[i.status];return '<li class="karta-rad"><span class="chip '+kl+'">'+esc(t)+'</span><b>'+esc(i.text.slice(0,200))+'</b>'+(i.svar?'<span class="dampad">Claude: '+esc(i.svar)+'</span>':'<span class="dampad">Skickad '+esc(tid(i.skapad_at))+'</span>')+'</li>';}).join('')+'</ul>':'');

@@ -48,7 +48,7 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, rpc: async (n, a) => { anrop.push([n, a]); return rpcSvar ? rpcSvar(n, a) : { data: { id: U(50), kort: a.p_kort, status: 'ny', ny: true }, error: null }; } };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, crypto: { randomUUID: () => U(99) }, fetch: async () => ({ ok: false }), URL, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyKarta=vyKarta;this.KARTA=KARTA;this.vagSteg=kartaVagSteg;this.oppna=kartaOppnaKort;this.skicka=kartaSkicka;this.BYGGDA=BYGGDA;this.RUTTER=RUTTER;this.hantRader=hantRader;this.hantTabell=hantTabell;this.kort=(k,o)=>{kartaKort[k]=o;};', ctx);
+  vm.runInContext(kod + ';this.vyKarta=vyKarta;this.KARTA=KARTA;this.vagSteg=kartaVagSteg;this.oppna=kartaOppnaKort;this.skicka=kartaSkicka;this.BYGGDA=BYGGDA;this.RUTTER=RUTTER;this.hantRader=hantRader;this.hantTabell=hantTabell;this.svara=kartaSvara;this.kort=(k,o)=>{kartaKort[k]=o;};', ctx);
   return { ctx, nod, anrop, fragor, h: () => nbsp(nod('vy').innerHTML), p: () => nbsp(nod('kartaPanel').innerHTML) };
 }
 
@@ -204,8 +204,70 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
   await s.ctx.vyKarta(); h = s.h();
   assert(h.includes('Cellerna kunde inte läsas'), 'cellerna som inte kan läsas sägs ut');
 
-  // Inga skrivningar och ingen hemlig nyckel.
-  const src = read('v3/src/js/56-karta.js');
-  assert(!/\.insert\(|\.update\(|\.delete\(|service_role/.test(src) && (src.match(/sb\.rpc\(/g) || []).length === 1 && src.includes("sb.rpc('zeus_claude_instruktion_skapa'"), 'vyn läser och skriver bara instruktioner till Claude');
+  // Ja och Nej på frågor som väntar (56b-karta-svar.js, Tobias 2026-11-05): samma svar som i Beslutskön.
+  {
+    const med = (extra = {}) => { const d = bas();
+      d.zeus_agarbeslut = [{ id: U(10), typ: 'merge_pr', status: 'vantar', project_id: null, vid_ja: 'Kvittot <mergas>', vid_nej: 'Inget mergas', fragat_av: 'claude' },
+        { id: U(11), typ: 'ovrigt', status: 'vantar', project_id: P, vid_ja: 'Del 2 körs om', vid_nej: 'Del 2 stannar', fragat_av: 'stoppvakt' }];
+      d.zeus_beslutsko[1].beskrivning = 'Del 1 väntar på ditt ja till tiden. ' + 'x'.repeat(200);
+      return Object.assign(d, extra); };
+    // Knappar bara på ägarbeslut som väntar, inte på larm i audit, felkön eller andra köer.
+    let d = med(); d.zeus_beslutsko.push({ kalla: 'styrelse', id: U(12), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Styrelsen frågar', prioritet: 'normal', skapad_at: T, svar: 'board_requests' });
+    s = setup(d); await s.ctx.vyKarta(); h = s.h();
+    assert.equal((h.match(/data-karta-ja="ja"/g) || []).length, 2, 'Ja på de två ägarbesluten, inte på styrelsen, felkön eller rött i audit');
+    assert.equal((h.match(/data-karta-ja="nej"/g) || []).length, 2, 'Nej på de två ägarbesluten');
+    assert(h.includes('data-karta-svar="' + U(11) + '"') && h.includes('data-karta-svar="' + U(10) + '"') && !h.includes('data-karta-svar="' + U(12) + '"'), 'knapparna bär frågans id');
+    assert(h.includes('Del 1 väntar på ditt ja till tiden.') && h.includes('x'.repeat(100) + '…') && !h.includes('x'.repeat(141)), 'förklaringen kort på kortet');
+    for (const k of ['felko', 'audit:ci_main', 'beslutsko', 'beslut:' + U(12), 'cell:' + P]) {
+      s.ctx.oppna(k); p = s.p();
+      assert(!p.includes('data-karta-ja') && !p.includes('svarar inte på frågan'), k + ': inga knappar och ingen hänvisning');
+    }
+    s.ctx.oppna('beslut:' + U(10)); p = s.p();
+    ordning(p, ['data-karta-lage="vantar"', 'Ja betyder:', 'Kvittot &lt;mergas&gt;', 'Nej betyder:', 'data-karta-ja="ja"', 'data-karta-ja="nej"', 'Det här kan du göra', 'Säg till Claude', 'id="kartaText"', 'Texten här svarar inte på frågan – använd Ja eller Nej.', 'data-karta-skicka']);
+    assert(!p.includes('Kvittot <mergas>'), 'Ja betyder escapas');
+    // Ja: zeus_agarbeslut_svara med frågans id och ja, knappen visar Sparar… medan det sparas, sedan läses vyn om.
+    let underTiden = '';
+    d = med();
+    s = setup(d, null, { rpcSvar: (n, a) => { underTiden = s.p(); d.zeus_beslutsko = d.zeus_beslutsko.filter((r) => r.id !== a.p_id); return { data: { id: a.p_id, status: a.p_svar }, error: null }; } });
+    await s.ctx.vyKarta(); s.ctx.oppna('beslut:' + U(11));
+    await s.ctx.svara(U(11), 'ja');
+    assert.deepEqual(s.anrop, [['zeus_agarbeslut_svara', { p_id: U(11), p_svar: 'ja', p_kommentar: null }]], 'Ja svarar frågan');
+    assert(/data-karta-ja="ja" disabled>Sparar…</.test(underTiden) && /data-karta-ja="nej" disabled>Nej</.test(underTiden), 'avstängt med Sparar… medan det sparas');
+    assert.equal(s.nod('toast').textContent, 'Ja sparat. Zeus verkställer.', 'resultatet visas');
+    assert(!s.h().includes('data-karta-kort="beslut:' + U(11) + '"') && s.h().includes('data-karta-kort="beslut:' + U(10) + '"') && /id="kartaPanel"[^>]* hidden>/.test(s.h()), 'vyn läses om och kortet försvinner');
+    await s.ctx.svara(U(11), 'ja');
+    assert.equal(s.anrop.length, 1, 'ett besvarat kort svarar inte igen');
+    // Nej: samma anrop med nej, från raden utan att panelen är öppen.
+    d = med();
+    s = setup(d, null, { rpcSvar: (n, a) => { d.zeus_beslutsko = d.zeus_beslutsko.filter((r) => r.id !== a.p_id); return { data: { id: a.p_id, status: a.p_svar }, error: null }; } });
+    await s.ctx.vyKarta(); await s.ctx.svara(U(10), 'nej');
+    assert.deepEqual(s.anrop, [['zeus_agarbeslut_svara', { p_id: U(10), p_svar: 'nej', p_kommentar: null }]], 'Nej svarar frågan');
+    assert(s.nod('toast').textContent === 'Nej sparat.' && !s.h().includes('data-karta-svar="' + U(10) + '"'), 'nej sparat och kortet borta');
+    // Fel: visas i panelen utan prefix, knapparna släpps och vyn står kvar.
+    s = setup(med(), null, { rpcSvar: () => ({ data: null, error: { message: 'zeus_spärr: frågan är redan besvarad (ja)' } }) });
+    await s.ctx.vyKarta(); s.ctx.oppna('beslut:' + U(11)); await s.ctx.svara(U(11), 'ja');
+    p = s.p();
+    assert(p.includes('Svaret sparades inte: frågan är redan besvarad (ja)') && !p.includes('zeus_spärr') && /data-karta-ja="ja">Ja</.test(p) && !/data-karta-ja="[a-z]+" disabled/.test(p), 'felet visas och knapparna släpps');
+    assert.equal(s.anrop.length, 1, 'inget nytt försök av sig självt');
+    // Ett anrop som kastar låser frågan: okänt om svaret sparades.
+    s = setup(med(), null, { rpcSvar: () => { throw new Error('transport'); } });
+    await s.ctx.vyKarta(); s.ctx.oppna('beslut:' + U(11)); await s.ctx.svara(U(11), 'nej');
+    p = s.p();
+    assert(p.includes('Okänt om svaret sparades') && /data-karta-ja="ja" disabled/.test(p), 'kastat anrop låser');
+    await s.ctx.svara(U(11), 'ja'); assert.equal(s.anrop.length, 1, 'låst fråga svarar inte igen');
+    // En fråga som redan är besvarad i zeus_agarbeslut får inga knappar; okänt id och kort utan fråga skickar inget.
+    d = med(); d.zeus_agarbeslut[0].status = 'ja';
+    s = setup(d); await s.ctx.vyKarta();
+    assert(!s.h().includes('data-karta-svar="' + U(10) + '"') && s.h().includes('data-karta-svar="' + U(11) + '"'), 'besvarad fråga har inga knappar');
+    await s.ctx.svara(U(10), 'ja'); await s.ctx.svara(U(20), 'ja'); await s.ctx.svara(U(11), 'kanske');
+    assert.equal(s.anrop.length, 0, 'inget anrop utan väntande fråga eller med fel svar');
+  }
+
+  // Inga skrivningar och ingen hemlig nyckel. Vyn anropar exakt två RPC:er: instruktioner till Claude och
+  // ägarens svar på en fråga (samma som Beslutskön).
+  const src = read('v3/src/js/56-karta.js') + read('v3/src/js/56a-karta-lage.js') + read('v3/src/js/56b-karta-svar.js');
+  assert(!/\.insert\(|\.update\(|\.delete\(|service_role/.test(src), 'vyn skriver bara via RPC och utan hemlig nyckel');
+  assert.deepEqual((src.match(/sb\.rpc\(\s*'([a-z_]+)'/g) || []).sort(), ["sb.rpc('zeus_agarbeslut_svara'", "sb.rpc('zeus_claude_instruktion_skapa'"], 'bara zeus_claude_instruktion_skapa och zeus_agarbeslut_svara');
+  assert.equal((src.match(/sb\.rpc\(/g) || []).length, 2, 'inga andra RPC-anrop');
   console.log('test-v3-karta: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
