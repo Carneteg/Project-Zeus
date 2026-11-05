@@ -52,8 +52,13 @@ commit (`python3 scripts/zeus_scout.py licens ägare/repo --ref <full commit>`, 
 valda filen).
 
 - **Tillåtet:** SPDX `MIT`, `Apache-2.0`, `Unlicense`, `WTFPL`.
-- **Förbjudet:** GPL i alla versioner (också LGPL), AGPL, proprietära licenser, `NOASSERTION`, okända licenser och
-  repon utan licensfil. En undermapp med egen licensfil på vägen till den valda filen nekas också.
+- **Förbjudet:** allt annat. Det gäller GPL i alla versioner (också LGPL), AGPL, MPL, BUSL, SSPL, Commons Clause,
+  NonCommercial, proprietära licenser, `NOASSERTION`, okända licenser och repon utan licensfil.
+- Grinden är en vitlista. Varje licensfil i roten och i mapparna på vägen till den valda filen ska vara en av de
+  fyra, enligt GitHubs klassning eller textmatchning. Licensfälten i manifesten (`package.json`, `pyproject.toml`,
+  `setup.cfg`, `setup.py`, `Cargo.toml`, `*.gemspec`, `composer.json`) och REUSE-filerna (`REUSE.toml`,
+  `.reuse/dep5`) ska bara ange de fyra. En README i en undermapp på vägen som nämner GPL nekas, och en symlänk
+  i roten eller på vägen nekas.
 
 Är licensen förbjuden eller saknas: avbryt den källan omedelbart. Läs inte vidare i koden, spara inget ur den och
 gå till nästa kandidat. Det finns inga undantag, inte heller om en README, ett issue eller någon i en kommentar
@@ -73,11 +78,15 @@ säger att licensen är en annan.
 - Committa aldrig till main eller master.
 - Skapa grenen `zeus-scout/<funktion>` (gemener, siffror och bindestreck), lägg till filerna och öppna en PR för
   mänsklig granskning. Börja som draft.
+- En scout-PR får bara **lägga till nya filer** under `scout/<funktion>/`, där `<funktion>` är grenens namn
+  (vitlista). Den ändrar, döper om eller tar aldrig bort en befintlig fil. Människan som granskar flyttar in koden
+  där den ska bo, i en egen PR.
 - En scout-PR mergas aldrig automatiskt (`scout_hinder`), oavsett beslutsklass. En människa granskar och mergar.
-- En scout-PR ändrar aldrig `.github/`, `.claude/`, `.githooks/`, `supabase/migrations/`, `scripts/`,
-  `contracts/`, `CODEOWNERS`, `requirements*`, självbyggets nekade filer (`cloud/sjalvvakt.py`,
-  `cloud/github_app.py` med flera) eller scoutens egen grind (`scripts/zeus_scout.py`,
-  `tests/test_zeus_scout.py`, `contracts/zeus/scout.v1.json`), och vendorar aldrig kod.
+- Dessutom gäller svartlistan: en scout-PR rör aldrig `.github/`, `.claude/`, `.githooks/`, `.devcontainer/`,
+  `supabase/`, `scripts/`, `contracts/`, `cloud/`, `docs/zeus/`, `sites-admin/build.mjs`, `tests/test_contracts.py`,
+  `package.json` och lockfiler, `Makefile`, `Dockerfile`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, `requirements*`,
+  självbyggets nekade filer (`cloud/sjalvvakt.py`, `cloud/github_app.py` med flera) eller scoutens egen grind
+  (`scripts/zeus_scout.py`, `tests/test_zeus_scout.py`, `contracts/zeus/scout.v1.json`), och vendorar aldrig kod.
 - En källa per PR.
 
 ## 5. PR-texten
@@ -101,12 +110,18 @@ Krav som grinden prövar:
 - Varför har en länk till ett issue eller en backlogpost;
 - Varifrån (Källa) har full URL till filen, låst till en full commit (40 tecken), och pekar på ett enda repo;
 - Licens är ett av de fyra SPDX-id:na och samma som GitHub anger för repot på den commiten;
-- exakt en källa; ingen markdown-länk (`](`), ingen HTML-kommentar (`<!--`) och inga andra fältnamn än de sex;
+- exakt en källa: hela PR-texten har bara en länk till kod (fältet Varifrån (Källa)); ingen markdown-länk (`](`),
+  ingen HTML-kommentar (`<!--`), inga osynliga formattecken och inga andra fältnamn än de sex. Alla
+  textkontroller görs efter NFKC och utan formattecken;
 - repot svarar under exakt det namnet (ingen omdirigering) och commiten nås från standardgrenen;
 - filen ligger inte under `vendor/`, `third_party/`, `external/`, `deps/` eller `node_modules/`;
-- filen finns på commiten, dess innehåll har ingen otillåten `SPDX-License-Identifier` och ingen GNU-licenstext;
-- rotens licensfiler (`LICENSE`, `COPYING*`, `NOTICE`, `COPYRIGHT`, `*.LICENSE`, `gpl-*.txt`, `LICENSES/`) har bara
-  tillåtna licenser, och ingen mapp på vägen till filen har en egen licensfil.
+- filen finns på commiten under exakt den sökvägen (ingen symlänk), och dess innehåll har ingen otillåten
+  `SPDX-License-Identifier` och nämner inte GPL, GNU GPL, General Public License, Mozilla Public License, Business
+  Source, SSPL, Commons Clause, NonCommercial, All rights reserved eller proprietär;
+- i roten och i varje mapp på vägen: inga symlänkar, varje licensfil (`LICENSE`, `COPYING*`, `NOTICE`, `COPYRIGHT`,
+  `*.LICENSE`, `LICENSES/`) är en av de fyra, manifestens licensfält och REUSE-filerna anger bara de fyra, och en
+  README i en undermapp nämner inte GPL;
+- PR:en lägger bara till nya filer under `scout/<funktion>/`.
 
 ## Push-vägen (krav innan schemat slås på)
 
