@@ -2146,6 +2146,54 @@
       "anmarkning": "30 min: en order i en godkänd plan får sin väntade tid godkänd utan egen fråga om kostnaden ryms i orderns budget; längre tid frågar ägaren (207). 0 = fråga alltid."
     },
     {
+      "id": "bygge.vanta_pa",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.vanta_pa"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.vanta_pa"
+      },
+      "angra": true,
+      "status": "migration 227",
+      "sites": "att_bygga",
+      "anmarkning": "Av: väntan på en ledig leverantör är avslagen och trappans val gäller som i 226. Slås på när molnbyggets kod från 227 är i drift."
+    },
+    {
+      "id": "bygge.vanta_max_antal",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.vanta_max_antal"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.vanta_max_antal"
+      },
+      "angra": true,
+      "status": "migration 227",
+      "sites": "att_bygga",
+      "anmarkning": "6: en order vars leverantörer på nivån är upptagna av syskon väntar högst så många gånger i följd; sedan byggs den med trappans billigaste val (som i 226)."
+    },
+    {
+      "id": "bygge.vanta_max_timmar",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.vanta_max_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.vanta_max_timmar"
+      },
+      "angra": true,
+      "status": "migration 227",
+      "sites": "att_bygga",
+      "anmarkning": "4 h: en order väntar på en ledig leverantör högst så länge sedan den första väntan i följden; sedan byggs den med trappans billigaste val."
+    },
+    {
       "id": "bygge.genererade_sokvagar",
       "omrade": "byggstyrning",
       "kalla": {
