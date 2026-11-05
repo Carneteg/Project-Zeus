@@ -82,6 +82,7 @@ let kartaOppen=null;          // nyckeln för det öppna kortet
 let kartaUtkast={};           // osparad text per kort, så att omritningen inte tappar den
 let kartaSkickar=false, kartaLast=false, kartaMeddelande='';
 let kartaInstr={data:[]};
+let kartaGen=0;               // omläsningens nummer: en äldre omläsning ritar aldrig över en nyare
 const KARTA_STATUS={ny:['Ny','hog'],pagar:['Claude arbetar','zeus'],klar:['Klar','projekt'],avbojd:['Avböjd','fel']};
 async function kartaLas(fn){try{return {data:await fn()};}catch(e){return {fel:e.message||'kunde inte läsas'};}}
 function kartaNyckel(s){return String(s).toLowerCase().replace(/[åä]/g,'a').replace(/ö/g,'o').replace(/[^a-z0-9:_/.-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,100)||'kort';}
@@ -119,15 +120,18 @@ function kartaVagSteg(c,s){
  return i('Byggorder');
 }
 async function vyKarta(){
- const vy=$('vy');
+ const vy=$('vy'),gen=++kartaGen;
  const [ko,road,audit,celler,styr,felko,hand,instr]=await Promise.all([
   kartaLas(()=>lasBeslutsko()),kartaLas(()=>lasRoadmap()),kartaLas(()=>lasAudit()),kartaLas(()=>lasCeller()),
   kartaLas(()=>lasVy('zeus_cell_styrning',KARTA_V3.styrning,q=>q.limit(50))),
   kartaLas(()=>lasVy('zeus_felko',KARTA_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(50))),
   kartaLas(()=>lasHandelser(16)),
   kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200)))]);
+ const svarBild=await kartaSvarLas(ko); // Ja och Nej på frågor som väntar (56b-karta-svar.js)
+ // En nyare omläsning har startat, eller ägaren har gått till en annan vy: rita ingenting och ändra inget läge.
+ if(gen!==kartaGen||(aktuellRutt&&aktuellRutt.id!=='karta'))return;
+ kartaSvarSatt(svarBild);
  kartaInstr=instr.fel?{data:[],fel:instr.fel}:instr;
- await kartaSvarLas(ko); // Ja och Nej på frågor som väntar (56b-karta-svar.js)
  kartaKort={};
  const styrMap=Object.fromEntries((styr.data||[]).map(s=>[s.project_id,s]));
  const cellNamn=Object.fromEntries((celler.data||[]).map(c=>[c.project_id,String(c.namn).split(':')[0]]));

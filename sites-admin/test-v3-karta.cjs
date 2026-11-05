@@ -37,12 +37,14 @@ const bas = () => ({
   ],
 });
 
-function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
+function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = {}) {
   const noder = new Map(), anrop = [], fragor = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, dataset: {}, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {} }); return noder.get(id); };
   const fraga = (tabell) => {
     const k = { select() { return k; }, order() { return k; }, limit() { return k; }, eq() { return k; }, in() { return k; },
-      then(f, r) { return Promise.resolve(tabell === felTabell ? { data: null, error: { message: 'nej' } } : { data: data[tabell] || [], error: null }).then(f, r); } };
+      // vanta(tabell) kan hålla kvar en läsning: { vent: löfte, bild: data som läsningen ger när löftet släpps }.
+      then(f, r) { const g = vanta ? vanta(tabell) : null, bild = g ? g.bild : data[tabell] || [];
+        return Promise.resolve(g && g.vent).then(() => (tabell === felTabell ? { data: null, error: { message: 'nej' } } : { data: bild, error: null })).then(f, r); } };
     return k;
   };
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, rpc: async (n, a) => { anrop.push([n, a]); return rpcSvar ? rpcSvar(n, a) : { data: { id: U(50), kort: a.p_kort, status: 'ny', ny: true }, error: null }; } };
@@ -273,6 +275,40 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
     assert(!s.h().includes('data-karta-svar-rad="' + U(10) + '"') && s.h().includes('data-karta-svar-rad="' + U(11) + '"'), 'besvarad fråga har inga knappar');
     await s.ctx.svara(U(10), 'ja'); await s.ctx.svara(U(20), 'ja'); await s.ctx.svara(U(11), 'kanske');
     assert.equal(s.anrop.length, 0, 'inget anrop utan väntande fråga eller med fel svar');
+    // Kan zeus_agarbeslut inte läsas finns inga knappar, bara en väg till Beslutskön.
+    s = setup(med(), 'zeus_agarbeslut'); await s.ctx.vyKarta(); h = s.h();
+    assert(!h.includes('data-karta-ja') && (h.match(/Svara i Beslutskön\./g) || []).length === 2, 'oläst: raden hänvisar till Beslutskön');
+    s.ctx.oppna('beslut:' + U(10)); p = s.p();
+    assert(!p.includes('data-karta-ja') && p.includes('Svaren kunde inte läsas – svara i Beslutskön') && p.includes('href="#beslut"') && p.includes('svarar inte på frågan'), 'oläst: inga knappar i panelen, länk till Beslutskön');
+    await s.ctx.svara(U(10), 'ja'); assert.equal(s.anrop.length, 0, 'oläst fråga kan inte besvaras här');
+    // Saknas vid_nej visas inte heller några knappar.
+    d = med(); d.zeus_agarbeslut[1].vid_nej = ''; s = setup(d); await s.ctx.vyKarta(); s.ctx.oppna('beslut:' + U(11));
+    assert(!s.p().includes('data-karta-ja') && s.p().includes('Svaren kunde inte läsas'), 'utan Nej betyder inga knappar');
+    // Ett sparat svar står kvar (låst) tills en ny bild visar att kortet är borta.
+    d = med();
+    s = setup(d, null, { rpcSvar: (n, a) => ({ data: { id: a.p_id, status: a.p_svar }, error: null }) });
+    await s.ctx.vyKarta(); s.ctx.rutt('karta'); s.ctx.oppna('beslut:' + U(11)); await s.ctx.svara(U(11), 'ja');
+    p = s.p();
+    assert(p.includes('Ja sparat. Zeus verkställer.') && /data-karta-ja="ja" disabled/.test(p), 'sparat svar låst medan kortet syns');
+    await s.ctx.svara(U(11), 'nej'); assert.equal(s.anrop.length, 1, 'inget andra svar');
+    d.zeus_beslutsko = [d.zeus_beslutsko[0]]; await s.ctx.vyKarta(); d.zeus_beslutsko = med().zeus_beslutsko; await s.ctx.vyKarta(); s.ctx.oppna('beslut:' + U(11));
+    assert(!s.p().includes('Ja sparat') && !/data-karta-ja="ja" disabled/.test(s.p()), 'låset släpps först när kortet varit borta');
+    // Överlappande omläsningar: en äldre omläsning som blir klar sist ritar inte och ändrar inget läge.
+    {
+      let slapp, forsta = true; d = med();
+      const gammalBild = d.zeus_beslutsko.slice(), vent = new Promise((r) => { slapp = r; });
+      const vanta = (t) => (t === 'zeus_beslutsko' && forsta ? ((forsta = false), { vent, bild: gammalBild }) : null);
+      s = setup(d, null, { vanta });
+      const gammal = s.ctx.vyKarta();
+      d.zeus_beslutsko = [d.zeus_beslutsko[0]];
+      await s.ctx.vyKarta();
+      assert(!s.h().includes('beslut:' + U(11)), 'nyare bilden ritad');
+      slapp(); await gammal;
+      assert(!s.h().includes('beslut:' + U(11)) && s.h().includes('beslut:' + U(10)), 'den gamla bilden ritar inte över den nya');
+      // Har ägaren gått till en annan vy ritar en omläsning ingenting.
+      s.ctx.rutt('hem'); s.nod('vy').innerHTML = 'HEM'; await s.ctx.vyKarta();
+      assert.equal(s.h(), 'HEM', 'ingen omläsning över en annan vy');
+    }
   }
 
   // Inga skrivningar och ingen hemlig nyckel. Vyn anropar exakt två RPC:er: instruktioner till Claude och
