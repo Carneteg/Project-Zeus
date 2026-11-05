@@ -18,7 +18,7 @@ Beslutad av Tobias 2026-10-16 (ZEUS-UPPDRAG v2.0). Gäller tills Tobias säger a
 
    Inga andra skrivningar, ingen `service_role` och inga egna SQL-anrop. Databasen är spärren; vyn får aldrig försöka kringgå ett `zeus_spärr`-fel.
 4. **Visa aldrig påhittade siffror eller texter.** Allt som visas kommer från vyn. Saknas ett värde: visa "–" eller texten i kolumnen Saknas nedan. Platshållarna i mockupen (`[Exempel]`, `[X] kr`, `[YOUR PRICE]`) är bara platshållare.
-5. **Inga automatiska beslut.** Inget godkänns, avslås eller startas utan att Tobias klickar. Ingen knapp får förifyllas så att ett klick godkänner något annat än det som syns.
+5. **Inga dolda beslut.** Inget godkänns, avslås eller startas utan ett klick eller ett loggat BK-A-beslut enligt [AUTONOMI.md](../zeus/AUTONOMI.md). Det som är BK-B eller BK-C kräver Tobias klick. Ingen knapp får förifyllas så att ett klick godkänner något annat än det som syns.
 6. **Ändra inte annat i Kommandobryggan i samma leverans**, förutom en länk i menyn.
 
 ## 2. Layout (som mockupen)
