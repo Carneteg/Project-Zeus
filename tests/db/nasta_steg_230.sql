@@ -137,7 +137,7 @@ rollback;
 -- 7. Ägarens nej till ett planförslag hindrar inte ett nytt inom sju dagar.
 begin;
 select pg_temp.mutera('zeus_nasta_plan_hinder(uuid)',
-  'and b.beslutad_at > now() - interval ''7 days'') then', 'and false) then', '7.');
+  'and b.beslutad_at > now() - interval ''7 days''', 'and false', '7.');
 rollback;
 -- 7. zeus_nasta_plan_lagg prövar inte hindret själv.
 begin;
@@ -168,4 +168,24 @@ rollback;
 begin;
 select pg_temp.mutera('zeus_projekt_bygg_guard()',
   'and not coalesce((select (i.varde #>> ''{}'')::boolean from zeus_installningar i where i.nyckel = ''nodstopp''), false)', '', '8.');
+rollback;
+-- 7. Ett nej med kommentar släpper inte sju dagars spärren.
+begin;
+select pg_temp.mutera('zeus_nasta_plan_hinder(uuid)',
+  'and not exists (select 1 from zeus_agarbeslut a where a.byggplan_id = b.id', 'and not exists (select 1 from zeus_agarbeslut a where false', '7.');
+rollback;
+-- 7. Texten vid nej säger inte att Zeus väntar 7 dagar utan kommentar.
+begin;
+select pg_temp.mutera('zeus_byggplan_ur_uppdrag()',
+  'utan kommentar väntar Zeus 7 dagar.', 'Zeus föreslår en ny inom ett dygn.', '7.');
+rollback;
+-- 8. 057: flaggan räcker utan loggat fassteg.
+begin;
+select pg_temp.mutera('zeus_projekt_bygg_guard()',
+  'and s.fran = ''Validering'' and s.till = ''Bygge'' and s.angrad_at is null and s.skapad_at = now())', 'or true)', '8.');
+rollback;
+-- 8. 057: undantaget gäller också under paus.
+begin;
+select pg_temp.mutera('zeus_projekt_bygg_guard()',
+  'and not zeus_projekt_pausar(new.id)', '', '8.');
 rollback;
