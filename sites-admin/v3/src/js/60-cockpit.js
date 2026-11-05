@@ -11,7 +11,7 @@
 //
 // Datakällor: zeus_providers (alla leverantörer, aktiv/avstängd, namn), zeus_vaxel_log (anrop),
 // zeus_trad_korningar (körningar som pågår: startade, inte klara), zeus_kostnadsposter (vilket projekt ett anrop hör till),
-// zeus_modell_budget_status, zeus_projekt_status, zeus_cell_ekonomi, zeus_projekt_puls() (läge och
+// zeus_agent_aktivitet (byggagenterna via GitHub, O7e), zeus_modell_budget_status, zeus_projekt_status, zeus_cell_ekonomi, zeus_projekt_puls() (läge och
 // delar), zeus_milstolpar_status, zeus_felko, zeus_handelselogg och zeus_beslutsko (+ zeus_agarbeslut
 // för fragat_av, så att stoppvaktens frågor hamnar överst).
 // Ägaråtgärder med riktig mottagare kopplas live: pausa/återuppta (zeus_projekt_pausa, 081) och
@@ -27,7 +27,7 @@ const CK_SCHEMAS={
  kostnadspost:@contract("views/zeus_kostnadsposter.row.schema.json"),
  lev:@contract("views/zeus_providers.row.schema.json"),
  korning:@contract("views/zeus_trad_korningar.row.schema.json"),
- agentAktivitet:@contract("views/zeus_agent_aktivitet.row.schema.json"),
+ agentakt:@contract("views/zeus_agent_aktivitet.row.schema.json"),
  moln:@contract("moln/korning.schema.json"),
  riktningArgs:@contract("rpc/zeus_riktning_korrigera.args.schema.json"),
  riktningSvar:@contract("rpc/zeus_riktning_korrigera.response.schema.json"),
@@ -52,7 +52,7 @@ const lasKorningar=()=>lasVy('zeus_trad_korningar',CK_SCHEMAS.korning,q=>q.order
 const lasMolnByggen=()=>lasVy('zeus_moln_korningar',CK_SCHEMAS.moln,
  q=>q.not('byggorder_id','is',null).in('status',['begard','startad']).order('begard_at',{ascending:false}).limit(50),
  'id,task_id,forsok,status,begard_at,startad_at,github_run_id').catch(()=>null);
-const lasAgentAktivitet=()=>lasVy('zeus_agent_aktivitet',CK_SCHEMAS.agentAktivitet,q=>q.order('senaste_aktivitet',{ascending:false})).catch(()=>null);
+const lasAgentAktivitet=()=>lasVy('zeus_agent_aktivitet',CK_SCHEMAS.agentakt,q=>q.order('agent')).catch(()=>[]);
 // Vilket projekt varje växelanrop hör till: zeus_kostnadsposter (kalla ai, post_id = anropets id)
 // tar projektet från uppdraget eller byggordern. Kan vyn inte läsas blir kopplingen tom och kortet
 // säger ärligt "ej tilldelad" i stället för att gissa.
@@ -302,6 +302,61 @@ function ckKortAgenter(d,m){
  }).join('');
 }
 
+// ---- Byggagenter via GitHub (O7e) ----
+// Codex, Claude Code, Kimi (koordinatorn) och Zeus byggare arbetar genom PR:er, inte genom växeln. De får
+// en egen rad kort under leverantörerna i stället för fler noder i kartan: de nio leverantörsnoderna och
+// deras etiketter behåller sina platser, och en rad HTML-kort kan inte krocka vid någon bredd eller med
+// bredare reservtypsnitt. Fyra fasta kort, även utan rad i vyn. research och annat får ingen egen plats.
+// Källan är zeus_agent_aktivitet, som GitHub-jobbet fyller var tionde minut: aktiviteten ligger upp till
+// ~10 min efter, och det står på raden och i lådan.
+const CK_BYGG=[['codex','Codex','var(--lank)'],['claude_code','Claude Code','var(--moln)'],['kimi','Kimi (koordinator)','var(--du)'],['zeus_byggare','Zeus byggare','var(--zeus)']];
+const CK_GITHUB_PR='https://github.com/Carneteg/Project-Zeus/pull/';
+const CK_BYGG_KALLA='via GitHub · uppdateras var 10:e min';
+function ckByggModell(d){
+ const rader=new Map((d.agentAktivitet||[]).map(r=>[r.agent,r]));
+ return CK_BYGG.map(([agent,namn,farg])=>{
+  const rad=rader.get(agent)||null;
+  const alder=rad?ckAlder(rad.senaste_aktivitet):'aldrig';
+  const lage=!rad?'aldrig':alder==='nu'?'aktiv':'vilar';
+  return {agent,namn,farg,rad,alder,lage};
+ });
+}
+function ckByggSub(b){
+ if(!b.rad)return 'INGEN AKTIVITET RAPPORTERAD';
+ return (b.lage==='aktiv'?'AKTIV · ':'VILAR · ')+ckSedanText(b.rad.senaste_aktivitet).toUpperCase();
+}
+function ckByggPrText(r){return '#'+r.senaste_pr+' '+String(r.senaste_titel||'');}
+function ckKortBygg(d){
+ return ckByggModell(d).map(b=>{
+  const id='bygg:'+b.agent,r=b.rad;
+  return '<div class="ck-kort ck-bygg alder-'+b.alder+'" data-ck-k="kort:'+esc(id)+'" data-ck-nod="'+esc(id)+'" role="button" tabindex="0" aria-label="'+esc(b.namn+', '+ckByggSub(b))+'">'
+   +'<div class="huvud"><span class="prick'+(b.lage==='aktiv'?' pulserar':'')+'" style="background:'+b.farg+'"></span>'
+   +'<span class="namn" style="color:'+b.farg+'">'+esc(b.namn)+'</span></div>'
+   +'<div class="ck-bygg-status">'+esc(ckByggSub(b))+'</div>'
+   +'<div class="uppgift">'+esc(r?'Senaste PR: '+ckByggPrText(r):'Ingen aktivitet rapporterad från GitHub ännu.')+'</div>'
+   +'<div class="fot"><span>'+(r?ckTalSpan(r.oppna_pr,'int'):'0')+' öppna PR</span><span>'+(r?ckTalSpan(r.mergade_7d,'int'):'0')+' mergade 7 d</span></div>'
+   +'</div>';
+ }).join('');
+}
+function ckByggLadaHtml(d,agent){
+ const b=ckByggModell(d).find(x=>x.agent===agent);
+ if(!b)return '';
+ const r=b.rad;
+ return '<div class="lh"><span class="lprick" style="background:'+b.farg+'"></span><div><h3>'+esc(b.namn)+'</h3><div class="roll">'+esc('BYGGAGENT · '+CK_BYGG_KALLA.toUpperCase())+'</div></div>'
+  +'<button type="button" class="stang" data-ck-stang>Stäng ✕</button></div>'
+  +'<div class="kropp"><div class="cockpit-statrad">'
+  +'<div class="cockpit-stat"><div class="l">Status</div><div class="v" style="color:'+(b.lage==='aktiv'?'var(--ok)':'var(--dampad)')+'">'+esc({aktiv:'AKTIV',vilar:'VILAR',aldrig:'INGEN AKTIVITET'}[b.lage])+'</div></div>'
+  +'<div class="cockpit-stat"><div class="l">Senast</div><div class="v">'+esc(r?ckSedanText(r.senaste_aktivitet):'aldrig')+'</div></div>'
+  +'<div class="cockpit-stat"><div class="l">Öppna PR</div><div class="v">'+esc(String(r?r.oppna_pr:0))+'</div></div>'
+  +'<div class="cockpit-stat"><div class="l">Mergade 7 d</div><div class="v">'+esc(String(r?r.mergade_7d:0))+'</div></div>'
+  +'</div>'
+  +'<div class="cockpit-sektion">Senaste PR</div>'
+  +(r?'<div class="ck-orderkort"><a class="ck-prlank" data-ck-extern href="'+esc(CK_GITHUB_PR+r.senaste_pr)+'" target="_blank" rel="noopener noreferrer">'+esc(ckByggPrText(r))+'</a><br><span class="dampad">'+esc('senast '+ckSedanText(r.senaste_aktivitet))+'</span></div>'
+   :'<p class="dampad">Ingen aktivitet rapporterad. Agenten har ingen PR i zeus_agent_aktivitet.</p>')
+  +'<div class="cockpit-sektion">Källa</div><p class="dampad">'+esc('GitHub, rapporterat till zeus_agent_aktivitet var tionde minut. Aktiviteten kan ligga upp till ~10 min efter. Agenten härleds ur grenens prefix.')+'</p>'
+  +'</div>';
+}
+
 // ---- Flik Projekt (mockup E) ----
 function ckProjektModell(d){
  const vaxelPer=ckSenasteVaxelPerProjekt(d);
@@ -368,7 +423,6 @@ function ckRad(e,kort){
 function ckMiniRader(id){return (ckLive.mini.get(id)||[]).map(e=>ckRad(e,true)).join('');}
 function ckTalSpan(v,fmt){return '<span data-ck-tal="'+esc(String(ckTal(v)))+'" data-ck-fmt="'+fmt+'">'+esc(fmt==='kr'?kr(v):String(Math.round(ckTal(v))))+'</span>';}
 const ckFormat=(v,fmt)=>mcFormat(v,fmt);
-const CK_AGENT_NAMN={claude_code:'Claude Code',codex:'Codex',kimi:'Kimi',zeus_byggare:'Zeus byggare',research:'Research',annat:'Övriga'};
 const CK_KORNING_NAMN={planering:'Planering',tillagg:'Tillägg',byggorder:'Byggorder',svar:'Svar'};
 function ckMolnByggen(rader){
  if(rader===null)return '<p>Molnbyggarnas status kunde inte läsas.</p>';
@@ -398,9 +452,6 @@ function ckArbetsko(d){
  const korning=k=>esc(CK_KORNING_NAMN[k.via]||k.via)+' · '+esc(projekt.get(k.project_id)||'Projekt okänt')
   +' · '+esc(k.modell||'Modell ej kvitterad')+' · '+esc(k.kalla==='moln'?'Molnkörning':'Uppdrag')
   +' · start '+esc(tid(k.startad_at));
- const bygg=d.agentAktivitet===null?'<p>Byggagenternas PR-aktivitet kunde inte läsas.</p>'
-  :d.agentAktivitet.length?'<ul>'+d.agentAktivitet.map(a=>'<li>'+esc(CK_AGENT_NAMN[a.agent])+' · '+esc(a.oppna_pr)+' öppna PR · senast '+esc(tid(a.senaste_aktivitet))+' · <a href="https://github.com/Carneteg/Project-Zeus/pull/'+esc(a.senaste_pr)+'">#'+esc(a.senaste_pr)+' '+esc(a.senaste_titel)+'</a></li>').join('')+'</ul>'
-  :'<p>Ingen PR-aktivitet har rapporterats ännu.</p>';
  return '<section class="kort" data-ck-k="arbetsko" aria-label="Uppdrag och blockerare"><h2>Uppdrag och blockerare</h2>'
   +'<p class="dampad">Senast läst '+esc(tid(d.verifieradAt))+' · upp till 200 rapporterade körningsrader.</p>'
   +'<h3>Molnbyggarnas kö</h3>'+ckMolnByggen(d.molnByggen)
@@ -416,7 +467,7 @@ function ckArbetsko(d){
     +'<p>Orsak: '+esc(f.felko_orsak)+(f.senaste_fel?' · '+esc(f.senaste_fel):'')+' · '+esc(tid(f.felko_at))+'</p>'
     +'<p>Åtgärdas av ägaren</p><div class="rad">'+knapp('kor_igen','Kör igen')+knapp('avfarda','Avfärda')+'</div></li>';
   }).join('')+'</ul>':'<p>Inga uppdrag i felkön.</p>')
-  +'<h3>Byggagenternas PR-aktivitet</h3><p class="dampad">GitHub-aktivitet för Kimi och byggagenterna.</p>'+bygg+'</section>';
+  +'</section>';
 }
 const ckFelkoPagar=new Set();
 let ckFelkoStatus='';
@@ -484,6 +535,7 @@ function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett){
 // ---- Detaljlåda ----
 function ckLadaHtml(d,id){
  if(!id)return '';
+ if(id.startsWith('bygg:'))return ckByggLadaHtml(d,id.slice(5));
  const tl=(ckLive.tl.get(id)||[]).slice().reverse();
  const tlHtml=tl.length?tl.map(e=>'<div class="hnd"><span class="htid">'+esc(ckKl(e.tid))+'</span><span>'+esc(e.text)+'</span></div>').join(''):'';
  if(id.startsWith('lev:')){
@@ -579,12 +631,12 @@ function ckModalHtml(d){
 
 // ---- Hela vyn som sträng ----
 function ckVyHtml(d){
- let huvud,karta,kort,titel,tagg;
+ let huvud,karta,kort,titel,tagg,bygg='';
  if(ckFlik==='agenter'){
   const m=ckAgentModell(d);
   const kost=d.mbudget.reduce((s,r)=>s+(Number(r.forbrukat_manad_sek)||0),0),tak=d.modellTak??null;
   huvud=ckHuvud(d,'SWARM · V3 COCKPIT',m.lev.filter(l=>(l.st==='aktiv'||l.pagar.length)&&!l.stoppad&&!l.avstangd).length,m.lev.length,kost,tak,'MODELLKOSTNAD');
-  karta=ckKartaAgenter(d,m);kort=ckKortAgenter(d,m);titel='Systemkarta · kontrollplan och agenter';tagg='LIVE · zeus_providers · zeus_vaxel_log';
+  karta=ckKartaAgenter(d,m);kort=ckKortAgenter(d,m);bygg=ckKortBygg(d);titel='Systemkarta · kontrollplan och agenter';tagg='LIVE · zeus_providers · zeus_vaxel_log';
  }else{
   const m=ckProjektModell(d);
   const totalt=d.celler.find(c=>c.niva==='totalt');
@@ -601,7 +653,9 @@ function ckVyHtml(d){
   +'<div class="ck-layout"><div class="ck-vanster">'
   +'<div class="ck-paneltitel">'+esc(titel)+' <span class="live-tag">'+esc(tagg)+'</span></div>'
   +'<div class="ck-karta">'+karta+'</div>'
-  +'<div class="ck-kortrad">'+kort+'</div></div>'
+  +'<div class="ck-kortrad">'+kort+'</div>'
+  +(ckFlik==='agenter'?'<div class="ck-paneltitel ck-byggtitel">Byggagenter · GitHub <span class="live-tag gh">'+esc(CK_BYGG_KALLA)+'</span></div><div class="ck-byggyta"><div class="ck-byggrad">'+bygg+'</div></div>':'')
+  +'</div>'
   +'<div class="ck-hoger"><div class="ck-paneltitel">Live Activity Log <span class="live-tag">'+esc(ckFlik==='agenter'?'agent_events':'projekthändelser')+'</span></div>'
   +'<div class="ck-terminal" data-ck-lista="terminal">'+(logg||'')+'</div>'
   +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')+ckBeslutStack(d)+'</div></div>'
@@ -808,6 +862,8 @@ if(!ckLadaLyssnare){
   const t=e.target;
   const flik=t?.closest?.('button[data-ck-flik]');
   if(flik){ckFlik=flik.getAttribute('data-ck-flik');ckLive.lada=null;ckLive.modal=null;ckLive.sig='';if(ckData)ckApplicera(ckData);vyCockpit();return;}
+  // En extern länk (PR på GitHub) öppnas i en ny flik; lådan står kvar.
+  if(t?.closest?.('a[data-ck-extern]'))return;
   // En länk i modalen eller lådan leder till en annan vy: stäng båda först, så att de inte ritas igen vid återkomst (#506).
   if(t?.closest?.('.ck-modal a[href], #ckLada a[href]')){ckLamnaOverlager();return;}
   const modal=t?.closest?.('[data-ck-modal]');

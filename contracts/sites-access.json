@@ -160,7 +160,6 @@
     "zeus_projektbygge_referens",
     "zeus_projekt_mal",
     "zeus_moln_korningar",
-    "zeus_agent_aktivitet",
     "zeus_budgetbegaran",
     "zeus_fordelning_forslag",
     "zeus_fordelning_beslut",
@@ -179,6 +178,7 @@
     "zeus_trad_status",
     "zeus_trad_meddelanden",
     "zeus_trad_korningar",
+    "zeus_agent_aktivitet",
     "zeus_claude_instruktioner",
     "zeus_modell_budget_status",
     "zeus_projekt_paus"
