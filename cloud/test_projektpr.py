@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -323,6 +324,37 @@ class Forbedomningen(Flodet):
         self.assertIsNone(fbm.forbedom(order(), ws, Trasig(), db))
         self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': 'vet inte'}]]), db))
 
+    def test_utan_svar_lases_uppdragets_status(self):
+        # 227: förbedömningen ger inget svar. Är uppdraget inte längre igång avbryts bygget; annars fortsätter det.
+        class Db:
+            def __init__(self, status):
+                self.status = status
+
+            def rpc(self, name, args):
+                if name == 'zeus_byggorder_forbedomning_underlag':
+                    return {'kvar_sek': 100, 'risk': [], 'forsok': [], 'modeller': []}
+                raise RuntimeError('svaret kom aldrig fram')
+
+            def uppdrag_status(self, task_id):
+                return self.status
+        ws = pb.Arbetskatalog(self.work, ['index.html'])
+        (self.work / 'index.html').write_text('<h1>x</h1>')
+        with self.assertRaises(fbm.UppdragetInteIgang) as cm:
+            fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]]), Db('pending'))
+        self.assertEqual(str(cm.exception), 'pending')
+        self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]]), Db('running')))
+        self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': 'vet inte'}]]), Db(None)))
+        # run_order gör det till Vantar: inget byggs.
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+
+        def forbedom(o, w):
+            raise fbm.UppdragetInteIgang('pending')
+        with self.assertRaises(pp.Vantar):
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'rs', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None, forbedom=forbedom)
+        self.assertEqual(byggare.anrop, [])
+
     def test_forbedomningen_haller_sig_inom_klassens_tak(self):
         # 204: växeln svarar 400 när max_tokens är över klassens tak (zeus_klasser.max_tokens_tak för klassa).
         sql = (ROOT / 'supabase' / 'migrations' / '038_leverantorer_installningar.sql').read_text(encoding='utf-8')
@@ -336,6 +368,18 @@ class Forbedomningen(Flodet):
         v = FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]])
         fbm.forbedom(order(), ws, v, Db())
         self.assertEqual(v.anrop[0]['max_tokens'], fbm.MAX_TOKENS)
+
+    def test_vanta_bygger_inget_och_ar_inget_stopp(self):
+        # 227: ingen ledig leverantör: databasen har lämnat tillbaka uppdraget; run_order kastar Vantar, inte ByggFel.
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+        with self.assertRaises(pp.Vantar) as cm:
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'rv', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None,
+                         forbedom=lambda o, ws: {'bygg': False, 'vanta': True, 'orsak': 'Förbedömningen: alla upptagna'})
+        self.assertNotIsInstance(cm.exception, pb.ByggFel)
+        self.assertIn('alla upptagna', str(cm.exception))
+        self.assertEqual(byggare.anrop, [])
 
     def test_stopp_bygger_inget_och_valet_styr_byggaren(self):
         stopp = {'bygg': False, 'orsak': 'delen bör delas: mätningen tar för lång tid',
@@ -373,6 +417,28 @@ class Forbedomningen(Flodet):
         forsta = forsta if isinstance(forsta, str) else ' '.join(str(b.get('text', '')) for b in forsta)
         self.assertIn('Tidigare försök med ordern (kort)', forsta)
         self.assertIn('ci_rod – testet saknades', forsta)
+
+    def test_forbedomningens_granskare_foljer_med(self):
+        # 226: byter förbedömningen byggare och granskare följer granskaren med i ordern (och historiken).
+        fabrik_klasser = []
+
+        def fabrik(klass, pv):
+            fabrik_klasser.append(klass)
+            if klass == 'granska':
+                return FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                    'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+            return FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                              [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]])
+        o = order()
+        res = pp.run_order(o, db=FakeDb(), tokens=self.token, vaxel_factory=fabrik, workroot=self.work / 'r3',
+                           run_id=3, request=FakeGitHub(), sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git,
+                           sleep=lambda s: None,
+                           forbedom=lambda o, ws: {'bygg': True, 'klass': 'koda-stor', 'leverantor': 'moonshot',
+                                                   'modell': 'kimi-k3', 'granskare_leverantor': 'gemini_vertex_eu',
+                                                   'granskare_modell': 'gemini-3.5-flash-lite'})
+        self.assertTrue(res['ok'])
+        self.assertEqual(o['granskare'], {'leverantor': 'gemini_vertex_eu', 'modell': 'gemini-3.5-flash-lite'})
+        self.assertEqual(o['_forsok']['granskare'], 'gemini_vertex_eu/gemini-3.5-flash-lite')
 
     def test_databasen_tillater_forbedomningens_anrop(self):
         for namn in ('zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga'):
@@ -455,6 +521,20 @@ class Main(unittest.TestCase):
                 log.append(('rpc', name, args))
                 return Q(name, start if name == 'zeus_moln_bygge_start' else None)
         return C(), log
+
+    def test_vanta_avslutar_korningen_utan_forsok(self):
+        # 227: körningen avslutas som avbruten med orsaken vantar_leverantor; inget försök loggas och uppdraget
+        # markeras inte som misslyckat (databasen har redan satt det till pending).
+        c, log = self.client(order())
+        with mock.patch.object(pp, 'run_order', side_effect=pp.Vantar('alla upptagna')), \
+                mock.patch.object(pp, '_projekt_forbered', return_value={}):
+            self.assertEqual(pp.main(self.env(), make_client=lambda: c), 0)
+        namn = [x[1] for x in log if x[0] == 'rpc']
+        self.assertNotIn('zeus_forsok_logga', namn)
+        self.assertEqual([x for x in log if x[0] == 'update'], [])
+        klar = [x for x in log if x[1] == 'zeus_moln_klar'][0][2]
+        self.assertEqual((klar['p_utfall'], klar['p_orsak']), ('avbruten', 'vantar_leverantor'))
+        self.assertEqual(pp.VANTAR_ORSAK, 'vantar_leverantor')
 
     def test_omkorning_nekas(self):
         self.assertEqual(pp.main(self.env(GITHUB_RUN_ATTEMPT='2'), make_client=lambda: None), 64)
