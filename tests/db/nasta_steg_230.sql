@@ -36,11 +36,29 @@ begin;
 select pg_temp.mutera('zeus_byggplan_klar_backfill()',
   'where pl.status = ''godkand'' and zeus_byggplan_ar_klar(pl.id);', 'where false;', '2.');
 rollback;
--- Spärren för en nyss skapad klar plan utan ny information är borta.
+-- Spärren för en nyss klar plan utan ny information är borta.
 begin;
 select pg_temp.mutera('zeus_nasta_plan_hinder(uuid)',
-  'if pl.status = ''klar'' and pl.created_at > now() - make_interval(hours => v_min)',
-  'if false and pl.created_at > now() - make_interval(hours => v_min)', '3.');
+  'if pl.status = ''klar'' and coalesce(pl.klar_at, pl.created_at) > now() - make_interval(hours => v_min)',
+  'if false', '3.');
+rollback;
+-- Timspärren räknas från när planen skapades i stället för när den blev klar.
+begin;
+select pg_temp.mutera('zeus_nasta_plan_hinder(uuid)',
+  'if pl.status = ''klar'' and coalesce(pl.klar_at, pl.created_at) > now() - make_interval(hours => v_min)',
+  'if pl.status = ''klar'' and pl.created_at > now() - make_interval(hours => v_min)', '3.');
+rollback;
+-- Ett projekt utan mandat men med godkänd plan spärras igen (mandatet krävs).
+begin;
+select pg_temp.mutera('zeus_nasta_plan_budget_hinder(boolean,boolean,numeric)',
+  'when not coalesce(p_mandat, false) and not coalesce(p_godkand_plan, false)', 'when not coalesce(p_mandat, false)', '6.');
+rollback;
+-- Planförslaget kräver mandat igen.
+begin;
+select pg_temp.mutera('zeus_byggplan_foresla(uuid,jsonb,text,uuid)',
+  'where p.id = p_projekt and p.status = ''aktiv''
+                       and not exists (select 1 from zeus_projekt_infra i where i.project_id = p.id and i.sjalv)',
+  'where false', '6.');
 rollback;
 -- Högst ett planeringsuppdrag per dygn är borta (stoppvakten lägger då ett till).
 begin;

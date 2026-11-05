@@ -22,9 +22,13 @@
 --    planen som "gällande" och visar ingen när planen är klar; de ändras inte.
 -- 2. Planeringen. zeus_byggplan_planera (189, kopierad i sin helhet) väljer också aktiva projekt vars senaste
 --    plan är klar och som saknar förslag och godkänd plan. zeus_nasta_plan_hinder(projekt) är spärren mot loopar:
---    högst ett planeringsuppdrag per projekt och dygn (som förut), och inget nytt när den senaste planen är klar
---    och skapades för mindre än bygge.nasta_plan_min_timmar (standard 1) sedan, om ingen ny information har kommit
---    (ägarens kommentar på ett beslut eller en riktning, 210). zeus_byggplan_planeringsmal (189, kopierad i sin
+--    högst ett planeringsuppdrag per projekt och dygn (som förut), och inget nytt när den senaste planen blev klar
+--    (klar_at) för mindre än bygge.nasta_plan_min_timmar (standard 1) sedan, om ingen ny information har kommit
+--    (ägarens kommentar på ett beslut eller en riktning, 210). Budgeten (zeus_nasta_plan_budget_hinder): ett mandat
+--    med byggbudget, eller utan mandat en tidigare godkänd byggplan (Polymorphic har inget mandat); i båda fallen
+--    minst 5 kr kvar enligt zeus_byggplan_kvar. zeus_byggplan_foresla (211, kopierad i sin helhet) godtar samma
+--    projekt. Inget mandat skapas och ingen budget ändras: det är det minst ingripande (ett mandat är idéns
+--    godkännande, skyddas av sin spärr och styr zeus_projekt_forlopp och budgeten). zeus_byggplan_planeringsmal (189, kopierad i sin
 --    helhet) skriver ett uppföljande planeringsmål när den senaste planen är klar: föregående plans delar med
 --    utfall, kostnad och PR, och en hänvisning till projektets underlag i repot (docs/*/UNDERLAG.md, för
 --    Polymorphic docs/poly/UNDERLAG.md).
@@ -41,7 +45,7 @@
 --    zeus_steg_begar, och verkställs av ägaren med zeus_steg_verkstall. Efter ett nej frågar Zeus tidigast om sju
 --    dagar. zeus_fasgrind_svep() går igenom aktiva projekt varje timme (pg_cron zeus-fasgrind-svep, minut 41).
 --    zeus_steg_begar och zeus_steg_verkstall är oförändrade och bara för ägaren.
--- 5. zeus_selftest_nasta_steg_230(), återrullat. Mutationsprov: tests/db/nasta_steg_230.sql.
+-- 5. zeus_selftest_nasta_steg_230() (7 prov, återrullat). Mutationsprov: tests/db/nasta_steg_230.sql.
 --
 -- Inga rader raderas. Befintliga planer ändras bara av backfillen (godkand -> klar för planer där alla delar
 -- redan är godkända). Kör efter 225. Oberoende av 226–229.
@@ -663,6 +667,20 @@ end $$;
 
 -- ================================================================ 3. planeringen
 
+-- Byggbudgeten för nästa plan (230). Ett projekt får planeras när det har ett mandat med byggbudget, eller, utan
+-- mandat, när ägaren redan har godkänt en byggplan för det (budgeten finns då, som i 193:s cellbudget). I båda
+-- fallen avgör det som återstår (zeus_byggplan_kvar, minst 5 kr). Inget mandat skapas och inga budgetar ändras.
+-- Ren funktion, så att självtestet kan pröva regeln med driftens belopp.
+create or replace function zeus_nasta_plan_budget_hinder(p_mandat boolean, p_godkand_plan boolean, p_kvar numeric)
+returns text language sql immutable set search_path = public as $$
+  select case
+    when not coalesce(p_mandat, false) and not coalesce(p_godkand_plan, false)
+      then 'budget: projektet har varken mandat med byggbudget eller en tidigare godkänd byggplan'
+    when coalesce(p_kvar, 0) < 5
+      then 'budget: mindre än 5 kr återstår av byggbudgeten (' || round(coalesce(p_kvar, 0), 2) || ' kr)'
+  end
+$$;
+
 -- Varför Zeus inte lägger nästa planeringsuppdrag för projektet nu, eller null när det får göras.
 -- Prefixet säger vad det är: budget: (projektet saknar mandat eller byggbudget) eller vantar: (något pågår
 -- redan, eller spärren mot loopar).
@@ -672,16 +690,22 @@ declare
   v_min int := greatest(coalesce((zeus_installning('bygge.nasta_plan_min_timmar') #>> '{}')::int, 1), 0);
   bp board_projects;
   pl zeus_byggplaner;
+  v_budget text;
 begin
   select * into bp from board_projects where id = p_projekt;
   if bp.id is null or bp.status <> 'aktiv' or bp.phase in ('Pausat', 'Avvecklat') or zeus_projekt_pausar(p_projekt) then
     return 'vantar: projektet är inte aktivt eller pausas';
   end if;
-  if not exists (select 1 from zeus_projektmandat m where m.project_id = p_projekt and m.budget_bygge_sek > 0) then
-    return 'budget: projektet har inget mandat med byggbudget';
+  -- Zeus egen cell planeras av självbygget (211), inte här.
+  if exists (select 1 from zeus_projekt_infra i where i.project_id = p_projekt and i.sjalv) then
+    return 'vantar: Zeus egen cell planeras av självbygget (211)';
   end if;
-  if zeus_byggplan_kvar(p_projekt) < 5 then
-    return 'budget: mindre än 5 kr återstår av byggbudgeten (' || round(zeus_byggplan_kvar(p_projekt), 2) || ' kr)';
+  v_budget := zeus_nasta_plan_budget_hinder(
+    exists (select 1 from zeus_projektmandat m where m.project_id = p_projekt and m.budget_bygge_sek > 0),
+    exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.status in ('godkand', 'klar')),
+    zeus_byggplan_kvar(p_projekt));
+  if v_budget is not null then
+    return v_budget;
   end if;
   if exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.status in ('forslag', 'godkand')) then
     return 'vantar: en plan väntar på ja eller byggs';
@@ -695,12 +719,12 @@ begin
     return 'vantar: högst ett planeringsuppdrag per projekt och dygn';
   end if;
   select * into pl from zeus_byggplaner where project_id = p_projekt order by version desc limit 1;
-  if pl.status = 'klar' and pl.created_at > now() - make_interval(hours => v_min)
+  if pl.status = 'klar' and coalesce(pl.klar_at, pl.created_at) > now() - make_interval(hours => v_min)
      and not exists (select 1 from zeus_agarbeslut a where a.project_id = p_projekt and a.kommentar is not null
-                       and a.besvarad_at > pl.created_at)
+                       and a.besvarad_at > coalesce(pl.klar_at, pl.created_at))
      and not exists (select 1 from zeus_overstyrningar o where o.project_id = p_projekt and o.kontroll = 'riktning'
-                       and o.skapad_at > pl.created_at) then
-    return 'vantar: plan v' || pl.version || ' skapades för mindre än ' || v_min || ' timmar sedan och ingen ny information har kommit';
+                       and o.skapad_at > coalesce(pl.klar_at, pl.created_at)) then
+    return 'vantar: plan v' || pl.version || ' blev klar för mindre än ' || v_min || ' timmar sedan och ingen ny information har kommit';
   end if;
   return null;
 end $$;
@@ -815,10 +839,11 @@ begin
      or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
     return null;
   end if;
+  -- 230: mandatet krävs inte längre här; budgetregeln (mandat eller tidigare godkänd plan, minst 5 kr kvar) ligger i
+  -- zeus_nasta_plan_hinder.
   select p.id into v_projekt
-    from board_projects p join zeus_projektmandat m on m.project_id = p.id
-   where p.status = 'aktiv' and m.budget_bygge_sek > 0
-     and zeus_byggplan_kvar(p.id) >= 5
+    from board_projects p
+   where p.status = 'aktiv'
      and not exists (select 1 from zeus_byggplaner b where b.project_id = p.id and b.status in ('forslag', 'godkand'))
      and not exists (select 1 from agent_tasks t
                       where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || p.id || ']%'
@@ -834,6 +859,53 @@ begin
   -- 230: samma väg som stoppvakten; uppdraget och händelsen läggs av zeus_nasta_plan_lagg.
   v_id := zeus_nasta_plan_lagg(v_projekt, 'planera');
   return v_id;
+end $$;
+
+-- 211:s funktion, kopierad i sin helhet; tillägget (230) är att ett projekt utan mandat men med en tidigare
+-- godkänd byggplan och minst 5 kr kvar får ett nytt planförslag. Summan prövas mot det som återstår som förut.
+create or replace function zeus_byggplan_foresla(p_projekt uuid, p_delar jsonb, p_motivering text,
+                                                 p_task uuid default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  summa numeric;
+  kvar numeric;
+  v_version int;
+  v_sha text;
+  v_id uuid;
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara Zeus föreslår en byggplan';
+  end if;
+  if not exists (select 1 from board_projects p join zeus_projektmandat m on m.project_id = p.id
+                 where p.id = p_projekt and p.status = 'aktiv' and m.budget_bygge_sek > 0)
+     -- 211: Zeus egen cell har ingen idé och inget mandat, men en byggbudget (sjalvbygge.budget_sek).
+     and not exists (select 1 from board_projects p join zeus_projekt_infra i on i.project_id = p.id
+                     where p.id = p_projekt and p.status = 'aktiv' and i.sjalv and i.repo = 'Carneteg/Project-Zeus'
+                       and coalesce(zeus_projekt_bygg_budget(p.id), 0) > 0)
+     -- 230: ett projekt utan mandat som ägaren redan har godkänt en byggplan för (Polymorphic). Budgeten prövas
+     -- nedan mot det som återstår, som för alla projekt.
+     and not exists (select 1 from board_projects p
+                     where p.id = p_projekt and p.status = 'aktiv'
+                       and not exists (select 1 from zeus_projekt_infra i where i.project_id = p.id and i.sjalv)
+                       and exists (select 1 from zeus_byggplaner b where b.project_id = p.id and b.status in ('godkand', 'klar'))) then
+    raise exception 'zeus_spärr: projektet är inte aktivt eller saknar byggbudget';
+  end if;
+  summa := zeus_byggplan_kontroll(p_delar);
+  kvar := zeus_byggplan_kvar(p_projekt);
+  if summa > kvar then
+    raise exception 'zeus_spärr: planen kostar % kr men bara % kr återstår av byggbudgeten', summa, round(kvar, 2);
+  end if;
+  select coalesce(max(version), 0) + 1 into v_version from zeus_byggplaner where project_id = p_projekt;
+  v_sha := encode(sha256(convert_to(p_projekt::text || '|' || v_version || '|' || p_delar::text, 'UTF8')), 'hex');
+  perform set_config('zeus.byggorder_fn', '1', true);
+  -- Ett äldre förslag som inte har beslutats ersätts. En godkänd plan gäller tills ägaren godkänner en ny.
+  update zeus_byggplaner set status = 'ersatt', beslutad_at = now()
+   where project_id = p_projekt and status = 'forslag';
+  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, motivering, foreslagen_av_task)
+  values (p_projekt, v_version, p_delar, summa, v_sha, btrim(coalesce(p_motivering, '')), p_task)
+  returning id into v_id;
+  perform set_config('zeus.byggorder_fn', '', true);
+  return jsonb_build_object('plan_id', v_id, 'version', v_version, 'sha256', v_sha, 'total_sek', summa);
 end $$;
 
 -- ================================================================ 4. stoppvakten
@@ -1286,6 +1358,9 @@ revoke all on function zeus_byggplan_gallande(uuid) from public, anon;
 grant execute on function zeus_byggplan_gallande(uuid) to authenticated, service_role;
 revoke all on function zeus_nasta_plan_hinder(uuid) from public, anon, authenticated, service_role;
 revoke all on function zeus_nasta_plan_lagg(uuid, text) from public, anon, authenticated, service_role;
+revoke all on function zeus_nasta_plan_budget_hinder(boolean, boolean, numeric) from public, anon, authenticated, service_role;
+revoke all on function zeus_byggplan_foresla(uuid, jsonb, text, uuid) from public, anon, authenticated;
+grant execute on function zeus_byggplan_foresla(uuid, jsonb, text, uuid) to service_role;
 revoke all on function zeus_byggplan_planeringsmal(uuid) from public, anon, authenticated;
 revoke all on function zeus_byggplan_planera() from public, anon, authenticated, service_role;
 revoke all on function zeus_stoppvakt() from public, anon, authenticated, service_role;
@@ -1444,7 +1519,7 @@ begin
     begin
       update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto';
       perform set_config('zeus.byggorder_fn', '1', true);
-      update zeus_byggplaner set created_at = now() - interval '2 days' where id = plan1;
+      update zeus_byggplaner set created_at = now() - interval '2 days', klar_at = now() - interval '2 days' where id = plan1;
       perform set_config('zeus.byggorder_fn', '', true);
       if zeus_nasta_plan_hinder(p) is not null then
         msg := 'spärren hindrar planeringen: ' || zeus_nasta_plan_hinder(p);
@@ -1484,16 +1559,16 @@ begin
           msg := 'högst ett planeringsuppdrag per dygn höll inte: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
         end if;
       end if;
-      -- Efter ett dygn, men planen skapades nyss och ingen ny information: inget nytt. Med ny information: ett nytt.
+      -- Efter ett dygn, men planen blev klar nyss och ingen ny information: inget nytt. Med ny information: ett nytt.
       if msg is null then
         update agent_tasks set created_at = now() - interval '25 hours' where id = t;
         perform set_config('zeus.byggorder_fn', '1', true);
-        update zeus_byggplaner set created_at = now() - interval '10 minutes' where id = plan1;
+        update zeus_byggplaner set klar_at = now() - interval '10 minutes' where id = plan1;
         perform set_config('zeus.byggorder_fn', '', true);
         perform zeus_byggplan_planera();
         if (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%') <> 1
            or zeus_nasta_plan_hinder(p) not like '%ingen ny information%' then
-          msg := 'spärren för en nyss skapad klar plan höll inte: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+          msg := 'spärren för en nyss klar plan höll inte: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
         end if;
       end if;
       if msg is null then
@@ -1517,14 +1592,14 @@ begin
       perform set_config('zeus.byggorder_fn', '', true);
       if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
     end;
-    test := '3. planeringen väljer projektet med klar plan och lägger exakt ett uppföljande uppdrag; spärren (dygn, timmar utan ny information) håller';
+    test := '3. planeringen väljer projektet med klar plan och lägger exakt ett uppföljande uppdrag; spärren (dygn, timmar sedan klar_at utan ny information) håller';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 4. Stoppvakten lägger planeringsuppdraget direkt, utan fråga till ägaren; utan budget frågar den.
     msg := null;
     begin
       perform set_config('zeus.byggorder_fn', '1', true);
-      update zeus_byggplaner set created_at = now() - interval '2 days' where id = plan1;
+      update zeus_byggplaner set created_at = now() - interval '2 days', klar_at = now() - interval '2 days' where id = plan1;
       perform set_config('zeus.byggorder_fn', '', true);
       perform zeus_stoppvakt();
       select count(*), min(id::text)::uuid into n, t from agent_tasks
@@ -1653,6 +1728,67 @@ begin
     test := '5. fasgrinden: Idé till Validering sker själv, loggas och kan ångras; Lansering ger en fråga till ägaren';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
+    -- 6. Ett projekt utan mandat men med en godkänd byggplan (som Polymorphic): budgetregeln godtar det och
+    -- det som återstår avgör. Lokalt ger zeus_byggplan_kvar 0 kr utan mandat, så regeln prövas också med driftens
+    -- belopp (92,19 kr) direkt.
+    msg := null;
+    begin
+      insert into board_projects (name, thesis, status, phase, created_at)
+      values ('Självtest 230 utan mandat', 'Prov för byggbudget utan mandat.', 'aktiv', 'Bygge', now() - interval '3 days')
+      returning id into q;
+      if zeus_nasta_plan_hinder(q) not like 'budget: projektet har varken mandat%' then
+        msg := 'ett projekt utan mandat och utan plan släpptes eller fick fel hinder: ' || coalesce(zeus_nasta_plan_hinder(q), 'inget hinder');
+      end if;
+      if msg is null then
+        perform set_config('zeus.byggorder_fn', '1', true);
+        insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, created_at, beslutad_at, klar_at)
+        values (q, 1, delar, 10, repeat('d', 64), 'klar', 'Självtest 230: plan utan mandat.', now() - interval '3 days',
+                now() - interval '3 days', now() - interval '2 days')
+        returning id into plan2;
+        insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, created_at, uppdaterad_at)
+        select plan2, q, n2, 'Del ' || n2, 'Självtest 230: del utan mandat.', array['klar'], array['src/a.js'], 5, 'godkand',
+               now() - interval '3 days', now() - interval '3 days'
+          from generate_series(1, 2) as g(n2);
+        perform set_config('zeus.byggorder_fn', '', true);
+        if zeus_nasta_plan_hinder(q) not like 'budget: mindre än 5 kr%' then
+          msg := 'med en godkänd plan avgör inte det som återstår: ' || coalesce(zeus_nasta_plan_hinder(q), 'inget hinder');
+        elsif zeus_nasta_plan_budget_hinder(false, true, 92.19) is not null then
+          msg := 'utan mandat men med plan och 92,19 kr kvar spärrades planeringen';
+        elsif zeus_nasta_plan_budget_hinder(false, false, 92.19) is null then
+          msg := 'utan mandat och utan plan släpptes planeringen';
+        elsif zeus_nasta_plan_budget_hinder(true, false, 92.19) is not null then
+          msg := 'med mandat spärrades planeringen';
+        elsif zeus_nasta_plan_budget_hinder(false, true, 4.99) is null or zeus_nasta_plan_budget_hinder(true, true, null) is null then
+          msg := 'under 5 kr kvar släpptes planeringen';
+        end if;
+      end if;
+      -- Planförslaget prövas mot budgeten, inte mot mandatet.
+      if msg is null then
+        begin
+          perform zeus_byggplan_foresla(q, delar, 'Självtest 230: nästa plan utan mandat.');
+          msg := 'ett förslag över det som återstår godtogs';
+        exception when others then
+          if sqlerrm not like '%återstår av byggbudgeten%' then
+            msg := 'förslaget nekades för mandatet, inte för budgeten: ' || sqlerrm;
+          end if;
+        end;
+      end if;
+      -- Stoppvakten gör blockeraren synlig: frågan om budgeten.
+      if msg is null then
+        perform zeus_stoppvakt();
+        if not exists (select 1 from zeus_stoppvakt s join zeus_agarbeslut a on a.id = s.agarbeslut_id
+                        where s.project_id = q and a.rekommendation like 'Nej – höj byggbudgeten%') then
+          msg := 'stoppvakten frågade inte om budgeten för projektet utan mandat';
+        end if;
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '6. ett projekt utan mandat men med godkänd byggplan planeras när minst 5 kr återstår (zeus_byggplan_kvar)';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', coalesce(old_claims, ''), true);
@@ -1663,7 +1799,7 @@ begin
     end if;
   end;
 
-  test := '6. rättigheter: Zeus fassteg bara för service_role, svepen och hjälparna är interna, ångra bara för ägaren';
+  test := '7. rättigheter: Zeus fassteg bara för service_role, svepen och hjälparna är interna, ångra bara för ägaren';
   ok := has_function_privilege('service_role', 'zeus_steg_auto(uuid)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_steg_auto(uuid)', 'execute')
     and not has_function_privilege('anon', 'zeus_steg_auto(uuid)', 'execute')
@@ -1673,6 +1809,9 @@ begin
     and not has_function_privilege('authenticated', 'zeus_nasta_plan_lagg(uuid,text)', 'execute')
     and not has_function_privilege('service_role', 'zeus_nasta_plan_lagg(uuid,text)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_nasta_plan_hinder(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_nasta_plan_budget_hinder(boolean,boolean,numeric)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggplan_foresla(uuid,jsonb,text,uuid)', 'execute')
+    and has_function_privilege('service_role', 'zeus_byggplan_foresla(uuid,jsonb,text,uuid)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_byggplan_markera_klar(uuid)', 'execute')
     and not has_function_privilege('service_role', 'zeus_byggplan_markera_klar(uuid)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_byggplan_klar_backfill()', 'execute')
