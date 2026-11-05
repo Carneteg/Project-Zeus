@@ -31,10 +31,10 @@ const CK_SCHEMAS={
  riktningArgs:@contract("rpc/zeus_riktning_korrigera.args.schema.json"),
  riktningSvar:@contract("rpc/zeus_riktning_korrigera.response.schema.json"),
 };
-const CK_FARG={anthropic:'var(--moln)',mistral:'var(--zeus)',gemini_vertex_eu:'var(--projekt)',gemini_aistudio:'var(--projekt)',moonshot:'var(--du)',openai:'var(--lank)',jev:'var(--varning)',deepinfra:'var(--du)',nebius:'var(--zeus)'};
+const CK_FARG={anthropic:'var(--moln)',mistral:'var(--zeus)',gemini_vertex_eu:'var(--projekt)',gemini_aistudio:'var(--projekt)',moonshot:'var(--du)',openai:'var(--lank)',jev:'var(--varning)',deepinfra:'var(--du)',nebius:'var(--zeus)',deepseek:'var(--moln)',xiaomi_mimo:'var(--projekt)'};
 const ckFarg=p=>CK_FARG[p]||'var(--lank)';
 // Codex är ett eget GitHub-agentflöde, inte växeln; OpenAI här är växelns GPT-anrop.
-const CK_LEV_NAMN={anthropic:'Anthropic (Claude)',mistral:'Mistral',gemini_vertex_eu:'Gemini (Vertex EU)',gemini_aistudio:'Gemini (AI Studio)',moonshot:'Moonshot (Kimi)',openai:'OpenAI (GPT)',jev:'Jev',deepinfra:'DeepInfra (Kimi)',nebius:'Nebius (Kimi, EU)'};
+const CK_LEV_NAMN={anthropic:'Anthropic (Claude)',mistral:'Mistral',gemini_vertex_eu:'Gemini (Vertex EU)',gemini_aistudio:'Gemini (AI Studio)',moonshot:'Moonshot (Kimi)',openai:'OpenAI (GPT)',jev:'Jev',deepinfra:'DeepInfra (Kimi)',nebius:'Nebius (Kimi, EU)',deepseek:'DeepSeek (Flash)',xiaomi_mimo:'Xiaomi MiMo (Pro)'};
 // Namnet ur zeus_providers när det finns (ägaren kan ändra det), annars det inbyggda. På kartan används
 // det korta namnet när ägarens är för långt för att få plats mellan noderna; hela namnet står i lådan.
 let ckLevRader=new Map();
@@ -302,13 +302,14 @@ function ckKortAgenter(d,m){
 }
 
 // ---- Byggagenter via GitHub (O7e) ----
-// Codex, Claude Code, Kimi (koordinatorn) och Zeus byggare arbetar genom PR:er, inte genom växeln. De får
+// Codex, Claude Code, koordinatorn och Zeus byggare arbetar genom PR:er, inte genom växeln. De får
 // en egen rad kort under leverantörerna i stället för fler noder i kartan: de nio leverantörsnoderna och
 // deras etiketter behåller sina platser, och en rad HTML-kort kan inte krocka vid någon bredd eller med
 // bredare reservtypsnitt. Fyra fasta kort, även utan rad i vyn. research och annat får ingen egen plats.
 // Källan är zeus_agent_aktivitet, som GitHub-jobbet fyller var tionde minut: aktiviteten ligger upp till
-// ~10 min efter, och det står på raden och i lådan.
-const CK_BYGG=[['codex','Codex','var(--lank)'],['claude_code','Claude Code','var(--moln)'],['kimi','Kimi (koordinator)','var(--du)'],['zeus_byggare','Zeus byggare','var(--zeus)']];
+// ~10 min efter, och det står på raden och i lådan. Grenprefixet koordinator/ (agenten kimi i 221) visas som
+// Claude (koordinator): ägaren beslutade 2026-11-05 att Claude är koordinator. Prefixet och agentens id är oförändrade.
+const CK_BYGG=[['codex','Codex','var(--lank)'],['claude_code','Claude Code','var(--moln)'],['kimi','Claude (koordinator)','var(--du)'],['zeus_byggare','Zeus byggare','var(--zeus)']];
 const CK_GITHUB_PR='https://github.com/Carneteg/Project-Zeus/pull/';
 const CK_BYGG_KALLA='via GitHub · uppdateras var 10:e min';
 function ckByggModell(d){

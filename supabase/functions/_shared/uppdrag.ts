@@ -168,6 +168,47 @@ export function valjKlass(u: Pick<Uppdrag, "roll" | "klass" | "kontext">, regel:
  */
 export const LAS_STOR_LEVERANTORER: readonly string[] = Object.freeze(["gemini_vertex_eu"]);
 
+// ------------------------------------------------------------------ modellroller (225)
+
+/** En leverantörs roll enligt docs/specs/MODELLROLLER.md. Routningen (zeus_routing) är det som faktiskt styr;
+ *  det här är samma regel som en ren funktion, så att planeraren aldrig föreslår en leverantör utanför sin roll. */
+export interface Modellroll {
+  syfte: string;
+  roller: readonly Roll[];
+  klasser: readonly Klass[];
+  aldrig: string;
+}
+
+/** Tobias 2026-11-05: nycklar för DeepSeek och Xiaomi MiMo; utanför EU är tillåtet utom las-stor. */
+export const MODELLROLLER: Readonly<Record<string, Modellroll>> = Object.freeze({
+  deepseek: Object.freeze({
+    syfte: "billig arbetare för stora volymer och asynkrona jobb där kostnaden avgör",
+    roller: Object.freeze(["bygg", "typa"] as Roll[]),
+    klasser: Object.freeze(["klassa", "sammanfatta", "skriva", "koda-liten"] as Klass[]),
+    aldrig: "nycklar, kunddata, personuppgifter, las-stor, arkitektur, säkerhet, slutgranskning",
+  }),
+  xiaomi_mimo: Object.freeze({
+    syfte: "komplexa uppgifter med stor kontext och granskning av en annan leverantörs bygge",
+    roller: Object.freeze(["bygg", "granska"] as Roll[]),
+    klasser: Object.freeze(["koda-stor", "granska"] as Klass[]),
+    aldrig: "nycklar, kunddata, personuppgifter, las-stor, granska sitt eget bygge, bild/ljud/video genom växeln",
+  }),
+});
+
+/**
+ * Varför leverantören inte får ta uppdraget, eller null. Prövar las-stor (bara EU), att granskaren inte är
+ * byggaren och, för leverantörer med en roll i MODELLROLLER, att roll och klass ingår i rollen.
+ */
+export function modellrollHinder(provider: string, roll: Roll, klass: Klass, byggare?: string): string | null {
+  if (klass === "las-stor" && !LAS_STOR_LEVERANTORER.includes(provider)) return "las-stor går bara till Vertex AI i EU";
+  if (roll === "granska" && byggare !== undefined && byggare === provider) return "granskaren får inte vara byggaren";
+  const r = MODELLROLLER[provider];
+  if (!r) return null;
+  if (!r.roller.includes(roll)) return `${provider} har inte rollen ${roll} (docs/specs/MODELLROLLER.md)`;
+  if (!r.klasser.includes(klass)) return `${provider} används inte i klassen ${klass} (docs/specs/MODELLROLLER.md)`;
+  return null;
+}
+
 /** Grov uppskattning som Zeus använder när den bygger uppdraget: fyra tecken per token, avrundat uppåt. */
 export function uppskattaTokens(tecken: number): number {
   return Math.ceil(Math.max(0, tecken) / 4);

@@ -8,9 +8,10 @@ export const AVAILABILITY_SETTING = "vaxel.availability.v1";
 export const AVAILABILITY_SNAPSHOT_RPC = "zeus_vaxel_availability_snapshot_v1";
 export const AVAILABILITY_REVISION = "vaxel-availability-1";
 export const PRICE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const CATALOGUED = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra", "nebius", "mistral", "jev"];
+const CATALOGUED = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra", "nebius", "mistral", "jev",
+  "deepseek", "xiaomi_mimo"];
 // Explicit test coverage, not inferred when another adapter is implemented.
-const TESTED = ["anthropic", "gemini_vertex_eu", "moonshot", "mistral"];
+const TESTED = ["anthropic", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const object = (v: unknown): Record<string, unknown> | null =>
   v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;

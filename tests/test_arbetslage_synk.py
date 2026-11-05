@@ -169,12 +169,35 @@ class Paginering(unittest.TestCase):
         self.assertEqual(len(prs), 150)
         self.assertEqual(sum("state=open" in u for u in anrop), 2)
 
-    def test_more_than_200_rows_writes_nothing(self):
-        stangda = [pr(3000 + i, state="closed", merged_at=self.tid(i % 100), updated_at=self.tid(i % 100)) for i in range(201)]
-        get, _ = self.fejk([], stangda)
+    def test_more_than_200_rows_keeps_open_steps_and_newest_merged(self):
+        # Som 2026-11-05: 196 mergade på en vecka, 2 öppna och 7 steg = 205 rader.
+        stangda = [pr(3000 + i, state="closed", merged_at=self.tid(i % 150 + i / 1000), updated_at=self.tid(i % 150))
+                   for i in range(196)]
+        # Stängda utan merge blir inga rader och får inte ta plats under taket.
+        stangda += [pr(6000 + i, state="closed", updated_at=self.tid(i)) for i in range(31)]
+        oppna = [pr(4000), pr(4001)]
+        steg = [{"nyckel": f"steg-{i}", "lage": "väntar", "ansvarig": "tobias", "sak": f"Steg {i}"} for i in range(7)]
+        get, _ = self.fejk(oppna, stangda)
+        prs, checks = s.hamta_github("Carneteg/Project-Zeus", "t", NU, get)
+        rader = s.ogonblicksbild(prs, checks, steg, NU)
+        self.assertEqual(len(rader), 200)
+        nycklar = {r["nyckel"] for r in rader}
+        self.assertTrue({"pr-4000", "pr-4001"} <= nycklar)
+        self.assertTrue({f"steg-{i}" for i in range(7)} <= nycklar)
+        self.assertEqual(sum(r.get("pr_lage") == "mergad" for r in rader), 191)
+        # De fem som föll bort är de som mergades längst tillbaka.
+        aldst = sorted((p for p in stangda if p["merged_at"]), key=lambda p: p["merged_at"])[:5]
+        self.assertFalse({f"pr-{p['number']}" for p in aldst} & nycklar)
+        self.assertEqual([r["ordning"] for r in rader], list(range(1, 201)))
+        self.assertEqual(len(nycklar), 200)
+
+    def test_open_and_steps_over_200_writes_nothing(self):
+        oppna = [pr(5000 + i) for i in range(195)]
+        steg = [{"nyckel": f"steg-{i}", "lage": "pågår", "ansvarig": "claude", "sak": f"Steg {i}"} for i in range(6)]
+        get, _ = self.fejk(oppna, [])
         prs, checks = s.hamta_github("Carneteg/Project-Zeus", "t", NU, get)
         with self.assertRaises(ValueError):
-            s.ogonblicksbild(prs, checks, [], NU)
+            s.ogonblicksbild(prs, checks, steg, NU)
 
     def test_endless_pages_stop_the_sync(self):
         get = lambda url, token: [pr(1, state="closed", merged_at=self.tid(1), updated_at=self.tid(1))] * s.SIDA

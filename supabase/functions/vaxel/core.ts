@@ -1,10 +1,10 @@
 // Växelns rena logik: inget nätverk, ingen databas. Testas i vaxel_test.ts.
-import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER } from "./contract.ts";
+import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, PERSONUPPGIFTSSPARR } from "./contract.ts";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
-const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
+const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "utan_personuppgifter", "underkannanden", "trace_id",
   "prompt_version", "idempotency_key", "exekverare", "request"];
 const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config"];
 
@@ -22,6 +22,8 @@ export type VaxelRequest = {
   task_id?: string | null;
   klass: string;
   kritisk?: boolean;
+  /** 225: anroparen intygar att anropet inte bär personuppgifter, kunddata, leads eller ägarens fritext. Standard false. */
+  utan_personuppgifter?: boolean;
   underkannanden?: number;
   trace_id: string;
   prompt_version: string;
@@ -90,6 +92,7 @@ export function validateRequest(body: unknown): string[] {
   if (b.task_id != null && !(typeof b.task_id === "string" && UUID.test(b.task_id))) e.push("ogiltigt task_id");
   if ("klass" in b && !(KLASSER as readonly string[]).includes(b.klass as string)) e.push("okänd klass");
   if ("kritisk" in b && typeof b.kritisk !== "boolean") e.push("kritisk ska vara true/false");
+  if ("utan_personuppgifter" in b && typeof b.utan_personuppgifter !== "boolean") e.push("utan_personuppgifter ska vara true/false");
   if ("underkannanden" in b && !(Number.isInteger(b.underkannanden) && (b.underkannanden as number) >= 0 &&
       (b.underkannanden as number) <= 10)) {
     e.push("underkannanden ska vara 0–10");
@@ -538,6 +541,32 @@ export function skipReason(route: Route, allowed: string[], activeProviders: str
   return null;
 }
 
+/** 225 (P2-1): en leverantör i PERSONUPPGIFTSSPARR hoppas över om anropet inte uttryckligen sätter
+ *  utan_personuppgifter: true, eller om inte ägaren har satt personuppgifter_ok för leverantören. Gäller varje
+ *  steg i kaskaden, även reserven, toppmodellerna och ett modellås. */
+export function personuppgiftSkip(route: Route, utanPersonuppgifter: unknown, personuppgifterOk: string[]): string | null {
+  if (!PERSONUPPGIFTSSPARR.includes(route.provider)) return null;
+  if (personuppgifterOk.includes(route.provider)) return null;
+  if (utanPersonuppgifter === true) return null;
+  return "leverantören tar inte emot personuppgifter och anropet saknar utan_personuppgifter: true";
+}
+
+/** 225: leverantörerna där ägaren har satt personuppgifter_ok. Bara exakt true räknas; false, null och ett saknat
+ *  fält räknas inte. */
+export function personuppgifterOk(aktiva: { id: string; personuppgifter_ok?: unknown }[]): string[] {
+  return aktiva.filter((p) => p.personuppgifter_ok === true).map((p) => p.id);
+}
+
+/** Ett steg i kaskaden: skipReason först, sedan personuppgiftsspärren (225). null betyder att modellen kan anropas. */
+export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string; personuppgifter_ok?: unknown }[],
+                           price: Price | undefined, utanPersonuppgifter: unknown): string | null {
+  const reason = skipReason(route, allowed, aktiva.map((p) => p.id), price);
+  if (reason) return reason;
+  const pu = personuppgiftSkip(route, utanPersonuppgifter, personuppgifterOk(aktiva));
+  if (pu) return pu;
+  return null;
+}
+
 /** Ett heltal ur zeus_installningar, eller kodens standardvärde om raden saknas. */
 export function settingInt(settings: Record<string, unknown>, key: string, standard: number): number {
   const v = Number(settings[key]);
@@ -707,7 +736,20 @@ export function serviceRoleCaller(
 export const OPENAI_BAS: Record<string, string> = {
   mistral: "https://api.eu.mistral.ai/v1",
   moonshot: "https://api.moonshot.ai/v1",
+  // 225: DeepSeeks OpenAI-format ligger på roten (api-docs.deepseek.com), MiMo på /v1 (mimo.mi.com).
+  deepseek: "https://api.deepseek.com",
+  xiaomi_mimo: "https://api.xiaomimimo.com/v1",
 };
+
+/** 225: leverantörens egna adresser. Nyckeln får bara lämna funktionen dit, även om inställningen
+ *  leverantor.<id>.bas_url ändras (databasen prövar samma mönster, men koden litar inte på den ensam). */
+export const OPENAI_EGNA_ADRESSER: Record<string, RegExp> = {
+  deepseek: /^https:\/\/api\.deepseek\.com(\/v1)?$/,
+  xiaomi_mimo: /^https:\/\/api\.xiaomimimo\.com\/v1$/,
+};
+
+/** 225: MiMo tar taket på svaret som max_completion_tokens (mimo.mi.com, Chat Completions). */
+const MAX_COMPLETION_TOKENS = ["xiaomi_mimo"];
 
 type Block = Record<string, unknown>;
 const blocks = (c: unknown): Block[] =>
@@ -735,7 +777,7 @@ const textOf = (c: unknown): string | null => {
 
 /** Kontraktets request till en kropp för POST {bas}/chat/completions, eller
  *  en orsak att hoppa över modellen. */
-export function toOpenAIChat(request: Record<string, unknown>, model: string):
+export function toOpenAIChat(request: Record<string, unknown>, model: string, provider?: string):
   { body: Record<string, unknown> } | { orsak: string } {
   if ("output_config" in request) return { orsak: "output_config stöds inte i OpenAI-formatet" };
   const messages: Record<string, unknown>[] = [];
@@ -766,7 +808,9 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string):
       messages.push({ role: m.role, content: texts.join("\n"), ...(calls.length ? { tool_calls: calls } : {}) });
     }
   }
-  const body: Record<string, unknown> = { model, messages, max_tokens: request.max_tokens };
+  const body: Record<string, unknown> = provider && MAX_COMPLETION_TOKENS.includes(provider)
+    ? { model, messages, max_completion_tokens: request.max_tokens }
+    : { model, messages, max_tokens: request.max_tokens };
   if (Array.isArray(request.tools) && request.tools.length) {
     const tools: Record<string, unknown>[] = [];
     for (const t of request.tools as Block[]) {
@@ -826,6 +870,9 @@ export function openAIUrl(provider: string, settings: Record<string, unknown>): 
   const v = settings[`leverantor.${provider}.bas_url`];
   const bas = typeof v === "string" && v ? v : OPENAI_BAS[provider];
   if (!bas || !bas.startsWith("https://")) return null;
-  return `${bas.replace(/\/+$/, "")}/chat/completions`;
+  const ren = bas.replace(/\/+$/, "");
+  const egna = OPENAI_EGNA_ADRESSER[provider];
+  if (egna && !egna.test(ren)) return null;
+  return `${ren}/chat/completions`;
 }
 

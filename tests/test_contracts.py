@@ -84,7 +84,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "46716786920b4317ce255667d7af52e3456fb7177a1e0643c15e5b390b42b7fd",
+    "installningar.json": "3d3166c47bffb0fa5a9974d1e473aa2e7da9adf9471670f9fac0b5dc056fb31e",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -95,7 +95,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "0144b35a65d7028dbbc0a9e51f75f1d1229afa980c2c447182be27eb471a3b0d",
+    "providers.json": "c2c87dd5272247de28c793f423b97897e2246819de400462ee3bb743ca941e91",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -140,7 +140,7 @@ CHECKSUMS = {
     "rpc/zeus_ide_underlag_skicka.response.schema.json": "9e3c98ea5dec876bbad25fcc28192ead251d85918d90f3e41ca7e682e5d9e18d",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
-    "rpc/zeus_key_ui_state.response.schema.json": "25664ff421616a10ba14b7117fe9f3087d6a9336e73ea7683e9dcec4e8078f0d",
+    "rpc/zeus_key_ui_state.response.schema.json": "38b2f4f2465402e44893ab5425537e71eee5f591b632fa4d19c12990ce1fc353",
     "rpc/zeus_leveransrapport_nu.response.schema.json": "7ca3df85355205a46b3e8cb6b7867b6dab86014661b7beaaabb0a063761b9de9",
     "rpc/zeus_leveranssteg_besluta.args.schema.json": "2635992e7df10b868141a6dc2eaafe2bc96ddfde9d7fe8fdc9ad4d58547f4321",
     "rpc/zeus_leveranssteg_besluta.response.schema.json": "fc92daea924c5b9a04219c727efe380ef4026cdf4bab77b053506df1407f40ce",
@@ -168,9 +168,9 @@ CHECKSUMS = {
     "rpc/zeus_rad_infor_schema.response.schema.json": "b5e4758db1dae0bc5333c1cca9220c482f1d190280302512686f46905bb06163",
     "rpc/zeus_rad_starta.args.schema.json": "8b6f7867fa570885dc06f022e29305088df93b2b7eb0d0942764af4193bfb70e",
     "rpc/zeus_rad_starta.response.schema.json": "06d7ff0d46853cf88137d43540e7749ddd0eb9226173fe3727ad9af55a19593f",
-    "rpc/zeus_routing_satt_forst.args.schema.json": "e93185796f6fd548d619241ff938f142c5a90019680ecc032d6e27df2f45e9d7",
+    "rpc/zeus_routing_satt_forst.args.schema.json": "739300286869857e0b85f934ed41e2de6548ddc6257d40876b3486b8e6ff1752",
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
-    "rpc/zeus_save_workspace_secret.args.schema.json": "9a06f7e45ed4a96338684e151c274cdac22ece3d8a6bd95af97c16a0dd3a79cf",
+    "rpc/zeus_save_workspace_secret.args.schema.json": "46cd9c4850bc130ddab93edfacceda558461ac27ff34d319abb39b9eb3fa6d26",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
     "rpc/zeus_systemkarta_rita_om.args.schema.json": "0c3706a71e27078a1b66d20d66c2e1b9e5d8bb6c55ab914d1fc1cac90da0c26b",
     "rpc/zeus_systemkarta_rita_om.response.schema.json": "40398550d2d8031320aed39e900f763eca91fd25a8e2e9d501981fcb44bdc712",
@@ -232,8 +232,8 @@ CHECKSUMS = {
     "zeus/governance.v1.json": "9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "ad223c5aca54bc503dbcdc032466c60292e143c9d3fa0a363d65624490918c98",
-    "vaxel/request.schema.json": "ab55ffa2f330784ec0078d6ce19f164be5edcd8c3a0aeaec03a1c58c5835ba7f",
-    "vaxel/response.schema.json": "36abb4db149f0a01c7a5c8bbaffdd1fadc76434d0d447d407341f26f9c630684",
+    "vaxel/request.schema.json": "d778d6cca30b486514614a8fba559e5036322aa4916164c07a496989455aee22",
+    "vaxel/response.schema.json": "24bf747e8bd543f4143698433abfb8f2bdaa6f425939b873d28a3c53354407e1",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
     "views/zeus_bygg_status.row.schema.json": "e080e0319dcf17fa2a26a322bea31a8bcf78b58a2e9bc4721bd1807d9327370c",
@@ -251,11 +251,11 @@ CHECKSUMS = {
     "views/zeus_klasser.row.schema.json": "48b2c2de03ddfdfc67c393c5cc4e68053091788c378bb97edbcef8c7aa2cec20",
     "views/zeus_leveranssteg_status.row.schema.json": "2a8ff2a5e10206b8878f7b28a808f79d5dc6c51503c0f516a67b8c80c96b5d9c",
     "views/zeus_manuell_tid.row.schema.json": "1cc19e7b22621c902bd4e85d005283b299bdaa195dba9030f55501ca89f9ebb4",
-    "views/zeus_model_locks.row.schema.json": "25bf14b1a89c6b00e907a3a046d8f7457300143e5003af257eb321a3be5b1ec0",
-    "views/zeus_model_price_schedule.row.schema.json": "ecdfd4093181528e78e98d5bbb07ce7e40294c26f210e199be149f2651ea86dd",
-    "views/zeus_model_prices.row.schema.json": "952cbdf4ffdb11a3faf58656a44f98f48fbaa39f2d2e38136f3499cf6cf16b89",
+    "views/zeus_model_locks.row.schema.json": "8583ff5fabae34a4776487b6692a0021387ed5e3ab0d9edb16a0f439a843b790",
+    "views/zeus_model_price_schedule.row.schema.json": "0c8c5fff12f9abb64d6dc96e716ac302526e98b182f0513440da1609e01292e0",
+    "views/zeus_model_prices.row.schema.json": "81698de453797fba4a6878a63f094405543bc1a9b39b29378de7e6aeeb23e1cf",
     "views/zeus_model_prices_idag.row.schema.json": "b2205ac2894a9744e53b966049c81c570fae027b50ec50db05a975cd61fddfd4",
-    "views/zeus_modell_godkannande.row.schema.json": "5ab7b33f7a57c925d03673ebc2b73f6d58c5a1bd41c4b535aadf864ed55134b4",
+    "views/zeus_modell_godkannande.row.schema.json": "87d2107b5b05c0d85cdd557109b9e1f4edd50e49f93d90890f7aa2c953c5ea16",
     "views/zeus_modul_anrop.row.schema.json": "090cc844aad3f8af638acb4afcf7648efcb0342e8727db3e3a8d072f7236ee81",
     "views/zeus_moduler.row.schema.json": "a4c7cbd058c67462971efdd3b4a55e09d2bf35b4dbcf320784dc286c2f171084",
     "views/zeus_moln_filer.row.schema.json": "6da2666788078807af20586adabb7b862ddb97d98de7d3513901a646515ac7af",
@@ -264,10 +264,10 @@ CHECKSUMS = {
     "views/zeus_projekt_forlopp.row.schema.json": "dff528e34b5f1a64065bb848b4163f7258f4b09c7d08c8aad57580080c306ad1",
     "views/zeus_projekt_status.row.schema.json": "da62f6e1eb8839fa46b117b1f811b7d3bfc67111d3e63c16cf896a39c1670d35",
     "views/zeus_projekt_utforande.row.schema.json": "3b31edf5b287cfcbb2bcd6520bcd20601cacf87dc079be066b0de9732d704f8c",
-    "views/zeus_providers.row.schema.json": "dd7b946b18d9a1f7edbc9e529911d0bad020630977ab874f9675014e5da35341",
+    "views/zeus_providers.row.schema.json": "c2b17e1de3414466922e8446e0b708d35fe3f69cf25edcbe69a90272a3d7f809",
     "views/zeus_rad_katalog.row.schema.json": "aa2c1390ff4e7d817dd90c7a19b238c5dadf787fc4d2b2543534f6778df3d977",
     "views/zeus_rad_status.row.schema.json": "577b8010520d3fb0c0c89fa0b36aa92250850ab7b2d4248bd1eda4754c786e76",
-    "views/zeus_routing.row.schema.json": "259445c9b6bb13301a6fe0bfa86d10069ddca51064badf9d225336ec9ff43a89",
+    "views/zeus_routing.row.schema.json": "f226e70649fc1703a23594fa7c54a2916ca16dd012dd7660273d0e7ba1b42557",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_systemkarta_status.row.schema.json": "168566219c286cabeb32923dab325ddba92c04a35f9224e1d8b86558c30fbb99",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
@@ -280,7 +280,7 @@ CHECKSUMS = {
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
     "views/zeus_workspace_moduler.row.schema.json": "92ad62967da3371021d102dcbfed268e459f8d0cb20047d760c89c5ac6e0a992",
     "views/zeus_workspace_oversikt.row.schema.json": "f5515b6c97d70ef41becb9467ac2a606d1daa077b69b72ade0fbcfa40c774401",
-    "views/zeus_workspaces.row.schema.json": "9ef58d1f43cdc142639721b6048b34cf9f6f6ae1c26d604e2aa789a0a7d2f261",
+    "views/zeus_workspaces.row.schema.json": "7a443346553db24374c42f39d76c7bb384de70acf9bdb576aaab68aee55f2640",
 }
 
 
@@ -652,8 +652,9 @@ class VaxelnsLeverantorerIDatabasen(unittest.TestCase):
         ts = (root / "supabase/functions/vaxel/contract.ts").read_text(encoding="utf-8")
         kod = _re.search(r"export const IMPLEMENTERADE = \[([^\]]*)\]", ts).group(1)
         kod = [x.strip().strip('"') for x in kod.split(",") if x.strip()]
-        sql = (root / "supabase/migrations/190_modellval_anropbar.sql").read_text(encoding="utf-8")
-        db = _re.search(r"create or replace function zeus_vaxel_implementerade\(\).*?array\[([^\]]*)\]", sql, _re.S).group(1)
+        # Den senaste definitionen gäller (190, sedan 225).
+        sql = "\n".join(p.read_text(encoding="utf-8") for p in sorted((root / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")))
+        db = _re.findall(r"create or replace function zeus_vaxel_implementerade\(\).*?array\[([^\]]*)\]", sql, _re.S)[-1]
         db = [x.strip().strip("'") for x in db.split(",") if x.strip()]
         self.assertEqual(kod, db)
 
@@ -706,8 +707,9 @@ class Leverantorer(unittest.TestCase):
     def test_ids_are_the_owners(self):
         # Tobias 0.8 plus nebius (beslut 2026-10-11: EU-väg för Kimi K3) och
         # mistral (0.11, migration 046).
+        # deepseek och xiaomi_mimo: Tobias 2026-11-05, migration 225 (docs/specs/MODELLROLLER.md).
         self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra",
-                                    "nebius", "mistral", "jev"])
+                                    "nebius", "mistral", "jev", "deepseek", "xiaomi_mimo"])
 
     def test_database_has_the_same_ids(self):
         """Det senaste läget över alla migrationer (038 och tillägg som 046)."""
@@ -741,7 +743,7 @@ class Leverantorer(unittest.TestCase):
         self.assertEqual(self.prov["availability_policy"]["default_runtime_mode"], "shadow")
         self.assertTrue(self.prov["availability_policy"]["requires_generation"])
         self.assertFalse(self.prov["availability_policy"]["snapshot_rpc_installed_by_this_change"])
-        implemented = {"anthropic", "gemini_vertex_eu", "moonshot", "mistral"}
+        implemented = {"anthropic", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"}
         for provider in self.prov["leverantorer"]:
             state = provider["availability"]
             self.assertTrue(state["catalogued"])
@@ -795,7 +797,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

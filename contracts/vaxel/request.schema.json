@@ -45,6 +45,11 @@
     "kritisk": {
       "type": "boolean"
     },
+    "utan_personuppgifter": {
+      "type": "boolean",
+      "default": false,
+      "description": "225 (docs/specs/MODELLROLLER.md): anroparen intygar att anropet inte bär personuppgifter, kunddata, leads eller ägarens fritext. Utan true hoppar växeln över leverantörer som inte tar emot personuppgifter (DeepSeek, Xiaomi MiMo), även som reserv. Sätts bara när det är bevisat; vid tvekan utelämnas fältet."
+    },
     "underkannanden": {
       "type": "integer",
       "minimum": 0,

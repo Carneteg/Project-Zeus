@@ -1,0 +1,130 @@
+name: Zeus Qodo-tester (pilot)
+
+# 225, docs/specs/MODELLROLLER.md: testarbetaren Qodo skriver NYA tester för en byggorders PR (gren zeus/) som en egen
+# commit "tester (Qodo-pilot)", så att granskaren ser dem skilt från bygget. Högst fem platser; sedan beslutar ägaren.
+# Jobben mergar aldrig, godkänner aldrig och pushar aldrig till main.
+#
+# Bara manuell start, och bara från main: alla jobb kräver refs/heads/main och kör skriptet från main.
+#   plats      tar platsen (etiketten qodo-pilot) innan Qodo körs. Räkningen görs mot workflowets avslutade körningar
+#              där det här jobbet lyckades, så en misslyckad körning räknas också och etiketten kan inte flytta gränsen.
+#   testa      ingen GitHub-token. Qodo Command installeras med npm ci från cloud/qodo/package-lock.json (alla
+#              beroenden låsta). Två paket har installationsskript, @qodo/command och @scarf/scarf; de körs aldrig
+#              (--ignore-scripts). PR:ens kod checkas ut utan inloggningsuppgifter; Qodo-steget ser bara QODO_API_KEY,
+#              och koden i PR:en som Qodo kör kan nå den nyckeln. En omkörning av körningen kör inte Qodo igen.
+#   publicera  ny runner med skrivrätt, prövar paketet igen och lägger commiten via GitHubs API; ingen git körs i
+#              PR:ens kod. Inte en obligatorisk kontroll.
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Byggorderns PR-nummer (gren zeus/ i det här repot)
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeus-qodo-tester
+  cancel-in-progress: false
+
+jobs:
+  plats:
+    name: plats
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      issues: write
+    outputs:
+      ref: ${{ steps.plats.outputs.ref }}
+      sha: ${{ steps.plats.outputs.sha }}
+      nummer: ${{ steps.plats.outputs.nummer }}
+      andrade: ${{ steps.plats.outputs.andrade }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          path: zeus
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Pröva PR:en, räkna platserna och ta en plats
+        id: plats
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NR: ${{ inputs.pr }}
+        run: python3 zeus/cloud/qodo_tester.py plats --pr "$PR_NR"
+
+  testa:
+    needs: plats
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: zeus-cloud
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          path: zeus
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Installera Qodo Command (låst, installationsskripten körs aldrig)
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix zeus/cloud/qodo
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.plats.outputs.sha }}
+          path: pr
+          persist-credentials: false
+      - name: Qodo skriver tester (bara Qodo-nyckeln)
+        env:
+          QODO_API_KEY: ${{ secrets.QODO_API_KEY }}
+          ANDRADE: ${{ needs.plats.outputs.andrade }}
+        run: python3 zeus/cloud/qodo_tester.py kor --andrade "$ANDRADE" --dir pr --ut "$RUNNER_TEMP/qodo-ut"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qodo-tester
+          path: ${{ runner.temp }}/qodo-ut
+          retention-days: 7
+          if-no-files-found: error
+
+  publicera:
+    needs: [plats, testa]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          path: zeus
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: qodo-tester
+          path: ${{ runner.temp }}/qodo-ut
+      - name: Testerna som en egen commit (via API)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NR: ${{ inputs.pr }}
+          PR_REF: ${{ needs.plats.outputs.ref }}
+          PR_SHA: ${{ needs.plats.outputs.sha }}
+          PLATS: ${{ needs.plats.outputs.nummer }}
+        run: >-
+          python3 zeus/cloud/qodo_tester.py publicera --pr "$PR_NR" --ref "$PR_REF" --sha "$PR_SHA" --nummer "$PLATS"
+          --dir "$RUNNER_TEMP/qodo-ut/filer" --resultat "$RUNNER_TEMP/qodo-ut/resultat.json"
