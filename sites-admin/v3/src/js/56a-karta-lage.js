@@ -148,7 +148,14 @@ async function lasKartaBygg(){
  const [planer,ordrar]=await Promise.all([
   lasTabell(sb.from('zeus_byggplaner').select('id,project_id,version,status').order('created_at',{ascending:false}).limit(500),'Byggplanerna'),
   lasTabell(sb.from('zeus_byggorder').select('id,plan_id,project_id,del_nr,status,kostnad_sek,utfall,bygg_leverantor,bygg_modell,granskare_leverantor,granskare_modell,created_at,uppdaterad_at').order('uppdaterad_at',{ascending:false}).limit(500),'Byggordrarna')]);
- return {planStatus:Object.fromEntries(planer.map(p=>[p.id,p.status])),ordrar};
+ // 230: planen som roadmapen visar per projekt, som zeus_byggplan_gallande: den godkända, annars den senast klara.
+ const galler={};
+ for(const p of planer){
+  if(p.status!=='godkand'&&p.status!=='klar')continue;
+  const g=galler[p.project_id];
+  if(!g||(p.status==='godkand'&&g.status!=='godkand')||(p.status===g.status&&p.version>g.version))galler[p.project_id]=p;
+ }
+ return {planStatus:Object.fromEntries(planer.map(p=>[p.id,p.status])),galler:Object.fromEntries(Object.entries(galler).map(([k,p])=>[k,p.id])),ordrar};
 }
 // "claude-sonnet-4-6" → "Claude Sonnet 4.6", "gemini-2.5-pro" → "Gemini 2.5 Pro". Datum och sökväg tas bort.
 function kartaModellNamn(m){
@@ -175,11 +182,12 @@ function kartaModellText(o){
  const b=kartaRoll(o.bygg_leverantor,o.bygg_modell),g=kartaRoll(o.granskare_leverantor,o.granskare_modell);
  return [b&&'byggare '+b,g&&'granskare '+g].filter(Boolean).join(' · ');
 }
-// Ordern för en del i roadmapen: samma del i projektets godkända plan, senast skapade (som zeus_roadmap).
+// Ordern för en del i roadmapen: samma del i projektets gällande plan (godkänd, annars senast klar), senast
+// skapade (som zeus_roadmap).
 function kartaOrderForDel(r,B){
  if(!r||r.kalla!=='byggplan'||!B?.data)return null;
- const {planStatus,ordrar}=B.data;
- return ordrar.filter(o=>o.project_id===r.project_id&&o.del_nr===r.ordning&&planStatus[o.plan_id]==='godkand')
+ const {planStatus,ordrar}=B.data,g=B.data.galler?.[r.project_id];
+ return ordrar.filter(o=>o.project_id===r.project_id&&o.del_nr===r.ordning&&(g?o.plan_id===g:planStatus[o.plan_id]==='godkand'))
   .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]||null;
 }
 // Senaste ordern för ett projekt: i den godkända planen, annars den senast ändrade som inte hör till en ersatt plan.
