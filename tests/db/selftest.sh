@@ -89,6 +89,8 @@ if ! $Q -d "$DB" -f "$DIR/styrkontroller_mutation_210.sql" >/dev/null; then echo
 if ! $Q -d "$DB" -f "$DIR/utforska_mutation_226.sql" >/dev/null; then echo "mutationsprov 226 misslyckades" >&2; fail=1; else echo "mutationsprov 226: 49/49"; fi
 # 227: mutationsprov för trappan, väntan, taket, budgeten, urvalet och platserna.
 if ! $Q -d "$DB" -f "$DIR/trappan_mutation_227.sql" >/dev/null; then echo "mutationsprov 227 misslyckades" >&2; fail=1; else echo "mutationsprov 227: 40/40"; fi
+# 230: mutationsprov för nästa steg (klar plan, backfill, hindret, stoppvakten, Zeus fassteg och 057, egen cell, ångra).
+if ! $Q -d "$DB" -f "$DIR/nasta_steg_230.sql" >/dev/null; then echo "mutationsprov 230 misslyckades" >&2; fail=1; else echo "mutationsprov 230: 33/33"; fi
 # 239: ägarens riktiga väg (session_user authenticator, som PostgREST), sedan mutationsprov för skyddet av
 # ägarens svar och kvittona för zeus-edge-deploy.yml.
 if ! $Q -d "$DB" -f "$DIR/edge_agare_239.sql" >/dev/null; then echo "ägarens väg 239 misslyckades" >&2; fail=1; else echo "ägarens väg 239: 4/4"; fi
