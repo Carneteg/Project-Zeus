@@ -59,6 +59,13 @@ WORKFLOWS = {
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("verkstall", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },
+    ".github/workflows/zeus-forhandsvisning.yml": {
+        # Alternativ A (Tobias 2026-11-05): förhandsvisning av zeus/-grenar hos Vercel. Bara VERCEL_TOKEN,
+        # bara i deploy-steget (steg 6). Spärrarna i övrigt: cloud/test_vercel_forhandsvisning.py.
+        "blob": "beaaf5c20bc417d3331e16cec2bbb67f3444820f",
+        "jobs": {"forhandsvisning": {"VERCEL_TOKEN"}},
+        "placements": [("forhandsvisning", 6, "VERCEL_TOKEN")],
+    },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(
@@ -331,6 +338,28 @@ class WorkflowCredentialBoundary(unittest.TestCase):
                         CredentialBoundaryError,
                         "outside a statically identified step"):
                     credential_placements(changed)
+
+
+    def test_preview_token_outside_deploy_step_is_rejected(self):
+        path = ".github/workflows/zeus-forhandsvisning.yml"
+        text = (ROOT / path).read_text(encoding="utf-8")
+        needle = "          GITHUB_TOKEN: ${{ github.token }}\n"
+        changed = text.replace(
+            needle,
+            needle + "          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}\n",
+            1,
+        )
+        self.assertNotEqual(changed, text)
+        self.assertEqual(
+            credential_inventory(changed),
+            WORKFLOWS[path]["jobs"],
+            "the job-to-secret set alone must reproduce the gap",
+        )
+        with self.assertRaisesRegex(
+                CredentialBoundaryError, "unexpected credential placements"):
+            validate_reviewed_semantics(path, changed)
+        self.assert_unreviewed_mutation(
+            path, lambda data: data.replace(needle.encode(), b"", 1))
 
 
 if __name__ == "__main__":

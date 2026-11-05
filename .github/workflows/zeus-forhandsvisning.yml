@@ -1,0 +1,91 @@
+name: Zeus förhandsvisning (Vercel för zeus/-grenar)
+
+# Alternativ A (Tobias 2026-11-05), docs/cloud/VERCEL-FORHANDSVISNING.md. Zeus grenar zeus/* committas av appen
+# zeus-byggare, som saknar konto i Vercel-teamet, så Vercels Git-integration blockerar förhandsbygget. Git-deployen
+# är avstängd för zeus/* i vercel.json; det här jobbet deployar i stället PR:ens källa med Vercel CLI.
+#
+# Bara PR:er mot main från en gren zeus/ i det här repot, aldrig från en fork. Ingen kod från PR:en körs på runnern:
+# skriptet och lockfilen checkas ut från PR:ens bas på main, Vercel CLI installeras med npm ci --ignore-scripts från
+# cloud/vercel/package-lock.json, källan packas med git archive och Vercel bygger på sin sida (ingen vercel build,
+# ingen --prebuilt, aldrig --prod). VERCEL_TOKEN finns bara i deploy-steget; saknas den blir jobbet grönt med en
+# notis. Resultatet blir en commit-status per projekt på exakt head-SHA:n. Inte en obligatorisk kontroll.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeus-forhandsvisning-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  forhandsvisning:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && startsWith(github.event.pull_request.head.ref, 'zeus/')
+      && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: zeus-cloud
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Pröva gren, repo och SHA:er innan något annat körs
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ "$HEAD_REPO" != "$REPO" ]]; then echo "PR från en fork förhandsvisas aldrig" >&2; exit 64; fi
+          if [[ ! "$HEAD_REF" =~ ^zeus/[A-Za-z0-9._/-]+$ ]]; then echo "Bara grenar zeus/" >&2; exit 64; fi
+          for sha in "$HEAD_SHA" "$BASE_SHA"; do
+            if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then echo "Ogiltig SHA" >&2; exit 64; fi
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: zeus
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Installera Vercel CLI (låst, utan installationsskript)
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix zeus/cloud/vercel
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Välj projekt och packa källan (ingen token, ingen kod från PR:en)
+        id: valj
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -I zeus/cloud/vercel_forhandsvisning.py valj --repo pr --bas "$BASE_SHA" --head "$HEAD_SHA" --ut "$RUNNER_TEMP/kalla"
+      - name: Förhandsvisa hos Vercel (bara här finns VERCEL_TOKEN)
+        if: steps.valj.outputs.projekt != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PROJEKT: ${{ steps.valj.outputs.projekt }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NR: ${{ github.event.pull_request.number }}
+        run: >-
+          python3 -I zeus/cloud/vercel_forhandsvisning.py deploy --projekt "$PROJEKT" --kalla "$RUNNER_TEMP/kalla"
+          --cli "$GITHUB_WORKSPACE/zeus/cloud/vercel/node_modules/.bin/vercel" --head "$HEAD_SHA" --pr "$PR_NR"
+          --ut "$RUNNER_TEMP/forhandsvisning.json"
+      - name: Skriv förhandsadressen som commit-status per projekt
+        if: steps.valj.outputs.projekt != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: >-
+          python3 -I zeus/cloud/vercel_forhandsvisning.py status --repo "$REPO" --head "$HEAD_SHA"
+          --resultat "$RUNNER_TEMP/forhandsvisning.json"
