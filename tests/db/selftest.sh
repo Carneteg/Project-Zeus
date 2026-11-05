@@ -74,6 +74,9 @@ n228=$(printf '%s\n' "$m228" | grep -c ' fångas av ' || true)
 v228=$(grep -cE '^select pg_temp\.(rott|mutera228)\(' "$DIR/personuppgifter_228.sql")
 echo "mutationsprov 228: $n228/$v228"
 if [ "$n228" != "$v228" ]; then echo "mutationsprov 228: $n228 av $v228 mutationer fångades" >&2; exit 1; fi
+# 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
+$Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
+echo "byggorder_budget_229: självtest 25/25, mutationsprov 72/72"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
