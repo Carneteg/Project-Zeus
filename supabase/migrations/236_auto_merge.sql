@@ -34,6 +34,9 @@
 --   zeus_automerge_kvittera(id)           bara ägaren: en människa har tittat; pausen hävs. Ett svar (ja eller nej)
 --                                         på larmfrågan kvitterar också (triggern zeus_automerge_larm_svar).
 --
+-- zeus_sjalv_mergad (211, kopierad i sin helhet) skriver "Zeus mergade" i orderns utfall efter en auto-merge, annars
+-- som förut "Ägaren mergade". Spärren zeus_byggorder_sjalv_guard (211) ändras inte.
+--
 -- zeus_sjalvandring får vad 'merge' och 'automerge'. zeus_sjalvandring_angra ångrar inte en merge (det görs
 -- med revert-PR:en); den nekar som förut allt utom autonomi och BRIEF.
 --
@@ -419,7 +422,70 @@ create trigger zeus_automerge_larm_svar after update of status on zeus_agarbeslu
   for each row when (new.fragat_av = 'automerge' and new.status in ('ja', 'nej') and old.status = 'vantar')
   execute function zeus_automerge_larm_svar();
 
--- ================================================================ 5. självtest
+-- ================================================================ 5. texten på ordern
+
+-- 211:s zeus_sjalv_mergad, kopierad i sin helhet. Enda ändringen: utfallet säger "Zeus mergade" när mergen är en
+-- auto-merge (en rad i zeus_automerge med status mergad för samma fråga och granskade head), annars som förut
+-- "Ägaren mergade". Villkoren (ägarens ja, exakt den granskade headen) och spärren zeus_byggorder_sjalv_guard är
+-- oförändrade. Verkställaren rapporterar auto-mergen (zeus_automerge_mergad) före zeus_sjalv_mergad.
+create or replace function zeus_sjalv_mergad(p_order uuid, p_sha text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  o zeus_byggorder;
+  s zeus_sjalvbygge_pr;
+  v_svar text;
+  v_nasta uuid;
+begin
+  if zeus_request_role() <> 'service_role' then
+    raise exception 'zeus_spärr: bara verkställaren rapporterar en merge';
+  end if;
+  if p_sha is null or p_sha !~ '^[0-9a-f]{40}$' then
+    raise exception 'zeus_spärr: sha ska vara 40 tecken hex';
+  end if;
+  select * into o from zeus_byggorder where id = p_order for update;
+  if o.id is null then
+    raise exception 'zeus_spärr: ordern finns inte';
+  end if;
+  if not exists (select 1 from zeus_projekt_infra i where i.project_id = o.project_id and i.sjalv
+                   and i.repo = 'Carneteg/Project-Zeus') then
+    raise exception 'zeus_spärr: ordern hör inte till Zeus egen cell';
+  end if;
+  -- Samma merge rapporterad igen (verkställaren körde om efter ett avbrott): ingenting ändras.
+  if o.status = 'godkand' and o.verifierad_sha = p_sha then
+    return jsonb_build_object('status', 'godkand', 'verifierad_sha', o.verifierad_sha, 'redan', true);
+  end if;
+  if o.status <> 'granskas' then
+    raise exception 'zeus_spärr: ordern granskas inte (%)', o.status;
+  end if;
+  select x.* into s from zeus_sjalvbygge_pr x where x.order_id = o.id order by x.id desc limit 1;
+  select a.status into v_svar from zeus_agarbeslut a where a.id = s.agarbeslut_id;
+  if s.id is null or v_svar is distinct from 'ja' then
+    raise exception 'zeus_spärr: ägaren har inte sagt ja till merge av ordern';
+  end if;
+  if s.head_sha <> p_sha then
+    raise exception 'zeus_spärr: den mergade headen är inte den som granskades';
+  end if;
+  perform set_config('zeus.byggorder_fn', '1', true);
+  perform set_config('zeus.sjalv_mergad_fn', '1', true);
+  update zeus_byggorder
+     set status = 'godkand', pr_nummer = s.pr_nummer, head_sha = p_sha, uppdaterad_at = now(),
+         utfall = left(case when exists (select 1 from zeus_automerge m where m.order_id = o.id and m.fraga_id = s.agarbeslut_id
+                                           and m.granskad_head = p_sha and m.status = 'mergad')
+                            then 'Zeus mergade' else 'Ägaren mergade' end
+                       || ' PR #' || s.pr_nummer || ' efter grön CI på ' || left(p_sha, 7) || '. '
+                       || coalesce(o.utfall, ''), 2000)
+   where id = o.id;
+  perform set_config('zeus.sjalv_mergad_fn', '', true);
+  perform set_config('zeus.byggorder_fn', '', true);
+  v_nasta := zeus_byggorder_nasta(o.project_id);
+  return jsonb_build_object('status', 'godkand',
+                            'verifierad_sha', (select verifierad_sha from zeus_byggorder where id = o.id),
+                            'nasta_order', v_nasta);
+end $$;
+revoke all on function zeus_sjalv_mergad(uuid, text) from public, anon, authenticated;
+grant execute on function zeus_sjalv_mergad(uuid, text) to service_role;
+
+-- ================================================================ 6. självtest
 
 -- Kör: select * from zeus_selftest_automerge();  Allt rullas tillbaka.
 create or replace function zeus_selftest_automerge()
@@ -505,8 +571,8 @@ begin
 
     -- 2. Mergen loggas i zeus_sjalvandring, ordern blir godkänd och mergevakten (217) larmar inte.
     msg := null;
-    perform zeus_sjalv_mergad(o, sha1);
     r := zeus_automerge_mergad(am, msha);
+    perform zeus_sjalv_mergad(o, sha1);
     perform zeus_agarbeslut_verkstall(q, 'verkstalld', 'Selftest 236: mergad av auto-merge.');
     if not exists (select 1 from zeus_sjalvandring where id = (r ->> 'sjalvandring')::bigint and vad = 'merge'
                      and nyckel = 'pr:4721' and till = msha and motivering like 'Zeus beslutade (BK-A)%revert-PR%') then
@@ -515,8 +581,9 @@ begin
     if not coalesce((zeus_automerge_mergad(am, msha) ->> 'redan')::boolean, false) then
       msg := coalesce(msg || '; ', '') || 'samma merge två gånger var inte en no-op';
     end if;
-    if (select status from zeus_byggorder where id = o) <> 'godkand' then
-      msg := coalesce(msg || '; ', '') || 'ordern blev inte godkänd';
+    if (select status <> 'godkand' or utfall not like 'Zeus mergade PR #4721 %' from zeus_byggorder where id = o) then
+      msg := coalesce(msg || '; ', '') || 'ordern blev inte godkänd med "Zeus mergade": '
+             || coalesce((select left(utfall, 80) from zeus_byggorder where id = o), 'ingen');
     end if;
     rid := zeus_merge_rapportera(msha, 4721, 'zeus-byggare[bot]');
     perform set_config('request.jwt.claims', '', true);
@@ -526,7 +593,7 @@ begin
       msg := coalesce(msg || '; ', '') || 'mergevakten larmade för en auto-merge';
     end if;
     perform set_config('request.jwt.claims', agent_claims, true);
-    test := 'auto-merge loggas i zeus_sjalvandring, ordern godkänns och mergevakten (217) larmar inte';
+    test := 'auto-merge loggas i zeus_sjalvandring, ordern godkänns med "Zeus mergade" och mergevakten (217) larmar inte';
     ok := msg is null; detalj := msg; return next;
 
     -- Del två: en ny väntande fråga för de negativa fallen.

@@ -15,7 +15,10 @@ Villkoren, i den ordning de prövas:
               beslutet, så att skriptet inte kan besluta förbi dem.
   PR:en       öppen, mot main, i Zeus eget repo (ingen fork), på en självbyggd gren (zeus/s-...).
   C-listan    ingen ändrad fil (också det gamla namnet vid en flytt) ligger i C-listan (C_LISTA nedan). Listan
-              hålls lika med AUTONOMI.md av tests/test_auto_merge.py.
+              hålls lika med AUTONOMI.md av tests/test_auto_merge.py. En migration i supabase/migrations/
+              klassas med samma klassare som driftflödet (scripts/drift_klassa.py, #555) på exakt head: bara en
+              ny eller ändrad fil NNN_namn.sql som klassaren ger BK-A räknas som BK-A. Allt annat där är C,
+              också när klassaren saknas eller filen inte kan läsas.
   draft       markeras klar för granskning; prövas igen vid nästa körning.
   efter main  main tas in i grenen (merge, aldrig rebase eller force) med verkställarens Gren.uppdatera, och
               grinden väntar på CI på den nya headen. En head som inte är den granskade godtas bara om
@@ -47,6 +50,10 @@ HAR = Path(__file__).resolve().parent
 if str(HAR) not in sys.path:
     sys.path.insert(0, str(HAR))
 import agarbeslut_verkstall as v  # noqa: E402
+try:
+    import drift_klassa  # noqa: E402  #555: samma klassare som zeus-drift.yml
+except Exception:  # noqa: BLE001  utan klassaren är varje migration C
+    drift_klassa = None
 
 AppTokenError = v.AppTokenError
 
@@ -79,9 +86,6 @@ C_FRAN_AUTONOMI = (
 
 # Strängare än dokumentet ("vid tvekan väljs den strängare klassen"), med skälet.
 C_EXTRA = (
-    # Migrationer och inställningar som rör tak, F36, nödstoppet, 057, 059, RLS, auth, loopskyddet eller larmen
-    # (217) är C-listade. Grinden kan inte bevisa att en migration inte gör det, så alla migrationer räknas.
-    ("supabase/migrations/", "migrationer kan ändra tak, F36, nödstoppet, 057, 059, RLS eller larmen"),
     # Växeln hämtar nycklar och håller budgettaken.
     ("supabase/functions/", "växeln hanterar nycklar och budgettak"),
     # Den här grinden och proven som håller den och de andra grindarna.
@@ -105,6 +109,10 @@ C_NAMN = ('.env', '.env.*', '*.env', '*.pem', '*.key', '*.p12', '*.pfx', '*.jks'
 
 C_LISTA = tuple(dict.fromkeys(C_FRAN_AUTONOMI + tuple(p for p, _ in C_EXTRA)))
 
+# Migrationer och inställningar som rör tak, F36, nödstoppet, 057, 059, RLS, auth, loopskyddet eller larmen (217)
+# är C-listade. Det avgör driftflödets klassare (drift_klassa) från filens innehåll, inte namnet.
+MIGRATIONER = "supabase/migrations/"
+
 # De obligatoriska kontrollerna på main (jobben i .github/workflows/kontrakt.yml; provet håller listan lika).
 OBLIGATORISKA = (
     "Kontrakt, Sites, databas och worker",
@@ -126,6 +134,9 @@ def c_listad(path):
     delar = [d for d in PurePosixPath(lag).parts]
     if any(d in ("..", ".git") for d in delar):
         return "ogiltig sökväg"
+    if lag.startswith(MIGRATIONER) or lag == MIGRATIONER.rstrip("/"):
+        # Utan filens innehåll kan en migration inte klassas: C. Grinden använder fil_orsak.
+        return "C-listan: migrationen måste klassas från sitt innehåll"
     for post in C_LISTA:
         mal = post.lower()
         if (mal.endswith("/") and (lag.startswith(mal) or lag == mal.rstrip("/"))) or lag == mal:
@@ -135,6 +146,37 @@ def c_listad(path):
             if fnmatch.fnmatchcase(d, m):
                 return "C-listan: hemligheter och nycklar (" + m + ")"
     return None
+
+
+def migration_orsak(fil, text):
+    """None om migrationen är BK-A enligt driftflödets klassare, annars orsaken. text är filens innehåll på head."""
+    namn = fil.get("filename") or ""
+    if fil.get("status") not in ("added", "modified") or fil.get("previous_filename"):
+        return "C-listan: migrationen tas bort, flyttas eller kopieras (%s)" % fil.get("status")
+    rest = namn[len(MIGRATIONER):] if namn.startswith(MIGRATIONER) else ""
+    if not rest or "/" in rest or drift_klassa is None or not drift_klassa.FILNAMN.match(rest):
+        return ("C-listan: klassaren drift_klassa saknas" if drift_klassa is None
+                else "C-listan: ingen migration NNN_namn.sql")
+    if not isinstance(text, str):
+        return "C-listan: migrationen kunde inte läsas på head"
+    try:
+        res = drift_klassa.klassa_text(text, namn)
+    except Exception as e:  # noqa: BLE001  ett fel i klassaren ger C
+        return "C-listan: klassaren gav fel (%s)" % type(e).__name__
+    if res.klass != "BK-A":
+        return "C-listan: migrationen är %s (%s)" % (res.klass, "; ".join(res.orsaker[:3]) or "okänd orsak")
+    return None
+
+
+def fil_orsak(fil, hamta):
+    """None om filen får mergas som BK-A, annars orsaken. hamta(path) ger innehållet på exakt head eller None."""
+    namn, forra = fil.get("filename"), fil.get("previous_filename")
+    if forra is not None and (o := c_listad(forra)):
+        return o        # flyttad ut ur C-listan eller ur migrationerna
+    if isinstance(namn, str) and namn.strip().lstrip("/").lower().startswith(MIGRATIONER):
+        las = fil.get("status") in ("added", "modified") and forra is None
+        return migration_orsak(fil, hamta(namn) if las else None)
+    return c_listad(namn)
 
 
 # ---------------------------------------------------------------- databasen
@@ -198,8 +240,20 @@ class LatGitHub:
         return self._g().call(method, path, body)
 
 
+def filinnehall(gh, path, sha):
+    """Filens innehåll på exakt sha (Contents API), eller None."""
+    import base64
+    code, svar = gh.get("/contents/%s?ref=%s" % (path, sha))
+    if code != 200 or not isinstance(svar, dict) or svar.get("encoding") != "base64" or svar.get("type") != "file":
+        return None
+    try:
+        return base64.b64decode(svar.get("content") or "").decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
 def andrade_filer(gh, nr):
-    """Alla filer som PR:en ändrar, också det gamla namnet vid en flytt. Ger (filer, fel)."""
+    """Alla filer som PR:en ändrar (GitHubs poster med filename, status och previous_filename). Ger (filer, fel)."""
     filer, sida = [], 1
     while True:
         code, svar = gh.get("/pulls/%d/files?per_page=100&page=%d" % (nr, sida))
@@ -208,9 +262,7 @@ def andrade_filer(gh, nr):
         for f in svar:
             if not isinstance(f, dict) or not isinstance(f.get("filename"), str):
                 return None, "PR:ens fillista har fel form"
-            filer.append(f["filename"])
-            if isinstance(f.get("previous_filename"), str):
-                filer.append(f["previous_filename"])
+            filer.append(f)
         if len(svar) < 100:
             break
         sida += 1
@@ -306,7 +358,9 @@ def hantera(gh, skriv, zeus, k, gren):
     filer, fel = andrade_filer(gh, nr)
     if fel:
         return "#%d: ingen auto-merge: %s" % (nr, fel)
-    c = ["%s (%s)" % (f, o) for f in filer if (o := c_listad(f))]
+    head = pr["head"]["sha"]
+    c = ["%s (%s)" % (f["filename"], o) for f in filer
+         if (o := fil_orsak(f, lambda p: filinnehall(gh, p, head)))]
     if c:
         return "#%d: ingen auto-merge: BK-C, filer i C-listan ändras: %s; Tobias beslutar" % (nr, "; ".join(c[:5]))
     if pr.get("draft"):

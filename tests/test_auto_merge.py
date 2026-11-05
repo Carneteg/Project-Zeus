@@ -1,5 +1,6 @@
 """236: auto-merge av BK-A-PR:er. Varje villkor i docs/zeus/AUTONOMI.md ("Merge som BK-A") med ett positivt och ett
 negativt fall, C-listan lika med dokumentet, revert-flödet och workflowet."""
+import base64
 import datetime
 import importlib.util
 import os
@@ -53,9 +54,16 @@ class FakeGitHub:
         self.merge_svar = merge
         self.prs = prs or {}
         self.checks_per_sha = {}
+        self.innehall = {}
 
     def get(self, path):
         self.anrop.append(("GET", path))
+        if path.startswith("/contents/"):
+            fil, _, ref = path[len("/contents/"):].partition("?ref=")
+            if fil not in self.innehall:
+                return 404, {}
+            return 200, {"type": "file", "encoding": "base64", "ref": ref,
+                         "content": base64.b64encode(self.innehall[fil].encode()).decode()}
         if "/files" in path:
             return 200, self.filer if "page=1" in path else []
         if path.startswith("/commits/"):
@@ -140,7 +148,9 @@ class GodkandGren:
 
 def kor(p=None, k=None, gren=None, **kw):
     z = FakeZeus(besluta_fel=kw.pop("besluta_fel", None))
+    innehall = kw.pop("innehall", {})
     gh = FakeGitHub(p, **kw)
+    gh.innehall = innehall
     skriv = FakeGitHub(p, **kw)
     if gren is not None:
         gren.head = (p or pr())["head"]["sha"]
@@ -264,6 +274,66 @@ class Grinden(unittest.TestCase):
     def test_kandidat_med_fel_form(self):
         gh, skriv, z, ut = kor(k=kandidat(granskad_head="inte-en-sha"))
         self.assertEqual((gh.anrop, z.anrop), ([], []))
+
+
+MIG = REPO / "supabase" / "migrations"
+
+
+def mig(namn):
+    return (MIG / namn).read_text(encoding="utf-8")
+
+
+BKA = "191_search_path_konstanter.sql"
+
+
+@unittest.skipIf(am.drift_klassa is None, "scripts/drift_klassa.py (#555) saknas")
+class Migrationer(unittest.TestCase):
+    """En migration klassas med driftflödets klassare (drift_klassa) på exakt head: BK-A mergas, allt annat är C."""
+
+    def test_klassaren_ger_bk_a_for_provfilen_och_bk_c_for_larmen(self):
+        self.assertEqual(am.drift_klassa.klassa_text(mig(BKA), BKA).klass, "BK-A")
+        for f in ("217_larm_utanfor_flodet.sql", "236_auto_merge.sql"):
+            self.assertEqual(am.drift_klassa.klassa_text(mig(f), f).klass, "BK-C", f)
+
+    def test_bk_a_migration_mergas(self):
+        fil = "supabase/migrations/240_prov.sql"
+        gh, skriv, z, ut = kor(filer=({"filename": fil, "status": "added"},), innehall={fil: mig(BKA)})
+        self.assertEqual(len(skriv.puts()), 1, ut)
+        self.assertIn(("GET", "/contents/%s?ref=%s" % (fil, R)), gh.anrop, "innehållet läses på exakt head")
+
+    def test_c_migration_mergas_aldrig(self):
+        for kalla in ("057_bygggodkannande.sql", "059_ingen_sjalvstart.sql", "061_bestallning_leverans.sql",
+                      "217_larm_utanfor_flodet.sql", "236_auto_merge.sql"):
+            fil = "supabase/migrations/240_prov.sql"
+            gh, skriv, z, ut = kor(filer=({"filename": fil, "status": "modified"},), innehall={fil: mig(kalla)})
+            self.assertEqual((skriv.puts(), z.anrop), ([], []), kalla)
+            self.assertIn("BK-C", ut)
+
+    def test_borttagen_flyttad_okand_eller_oläslig_migration_ar_c(self):
+        fil = "supabase/migrations/240_prov.sql"
+        for poster, innehall in (
+                (({"filename": fil, "status": "removed"},), {fil: mig(BKA)}),
+                (({"filename": fil, "status": "renamed", "previous_filename": "supabase/migrations/239_x.sql"},), {fil: mig(BKA)}),
+                (({"filename": "docs/plan/x.md", "status": "renamed", "previous_filename": fil},), {}),
+                (({"filename": fil, "status": "added"},), {}),
+                (({"filename": "supabase/migrations/strukna/240_prov.sql", "status": "added"},),
+                 {"supabase/migrations/strukna/240_prov.sql": mig(BKA)}),
+                (({"filename": "supabase/migrations/STATUS.json", "status": "modified"},), {}),
+                (({"filename": "supabase/migrations/240_Prov.sql", "status": "added"},),
+                 {"supabase/migrations/240_Prov.sql": mig(BKA)})):
+            gh, skriv, z, ut = kor(filer=poster, innehall=innehall)
+            self.assertEqual((skriv.puts(), z.anrop), ([], []), poster)
+            self.assertIn("BK-C", ut)
+
+    def test_utan_klassaren_ar_varje_migration_c(self):
+        fil = "supabase/migrations/240_prov.sql"
+        orig, am.drift_klassa = am.drift_klassa, None
+        try:
+            gh, skriv, z, ut = kor(filer=({"filename": fil, "status": "added"},), innehall={fil: mig(BKA)})
+        finally:
+            am.drift_klassa = orig
+        self.assertEqual(skriv.puts(), [])
+        self.assertIn("klassaren drift_klassa saknas", ut)
 
 
 class CLista(unittest.TestCase):
