@@ -2207,6 +2207,38 @@
       "status": "migration 224",
       "sites": "att_bygga",
       "anmarkning": "Kommaseparerade genererade filer (standard sites-admin/v3/index.html) som aldrig ger en sökvägskrock mellan byggordrar; en konflikt löses genom ombyggnad (node sites-admin/build.mjs)."
+    },
+    {
+      "id": "bygge.order_budget_min_liten_sek",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.order_budget_min_liten_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.order_budget_min_liten_sek"
+      },
+      "angra": true,
+      "status": "migration 229",
+      "sites": "att_bygga",
+      "anmarkning": "15 kr: lägsta budget för en ny byggorder som Zeus bedömer som liten (koda-liten), aldrig mer än planens återstående byggbudget. 0 = inget golv."
+    },
+    {
+      "id": "bygge.order_budget_min_stor_sek",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.order_budget_min_stor_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.order_budget_min_stor_sek"
+      },
+      "angra": true,
+      "status": "migration 229",
+      "sites": "att_bygga",
+      "anmarkning": "50 kr: lägsta budget för en ny byggorder som Zeus bedömer som stor (koda-stor), aldrig mer än planens återstående byggbudget. 0 = inget golv."
     }
   ],
   "ej_styrande_kolumner": {
