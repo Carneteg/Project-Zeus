@@ -4,7 +4,7 @@ Tobias sa ja i chatten 2026-11-05.
 
 **Ja-underlaget:** Claude föreslog en lista, och Tobias svarade ”ja på allt”. I listan stod 128 för sig, som nummer två efter 126 och före 132, och varje migration skulle köras en i taget med driftflödet. Tobias klickade också Ja på driftfrågan i beslutskön (`444572e6`) kl. 14:59 UTC.
 
-128 innehåller `delete` i sitt självtest, så Supabase-kopplingen ställer en säkerhetsfråga. Därför kördes migrationen först när Tobias hade skrivit ”vid datorn”. Frågan i beslutskön är verkställd.
+Texten innehåller ordet `delete`, i triggern `zeus_ide_tak_guard` (`before insert or update or delete on zeus_ide_tak`), och då ställer Supabase-kopplingen en säkerhetsfråga. Därför kördes migrationen först när Tobias hade skrivit ”vid datorn”. Frågan i beslutskön är verkställd.
 
 **Vad 128 gör:** den sätter ett kostnadstak per idé och rond.
 - Analysen av en idé (rådets skills, Domaren, The board och omförsök) stoppas i växeln när ronden har kostat taket.
@@ -57,4 +57,5 @@ De tre nya raderna är avsiktliga, och torrkörningen förutsade dem (13/0/135/1
 
 ## Kvar
 
+- Spärren `zeus_vaxel_ide_tak_guard` summerar rondens kostnad utan lås (Qodo, medium). Två reservationer för samma rond som görs exakt samtidigt kan därför båda komma igenom, och då kan ronden gå något över taket. Arbetsytans månadsbudget och 500-kronorstaket gäller fortfarande. Rättningen blir en egen liten migration: `pg_advisory_xact_lock` på rondens id före summeringen, med självtest.
 - 132 (automatiska idéronder) kan nu köras. Den kräver eget driftflöde och ja enligt listan.
