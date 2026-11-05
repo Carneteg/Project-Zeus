@@ -1857,6 +1857,86 @@
       "anmarkning": "1 timme: när den senaste byggplanen är klar planerar Zeus nästa själv, men inte förrän planen skapades för så här länge sedan om ingen ny information har kommit. Högst ett planeringsuppdrag per projekt och dygn gäller alltid."
     },
     {
+      "id": "bygge.plan_auto_godkann",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.plan_auto_godkann"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.plan_auto_godkann"
+      },
+      "angra": true,
+      "status": "migration 231",
+      "sites": "att_bygga",
+      "anmarkning": "På: Zeus godkänner själv en byggplan från sin planering när planlinten och en granskare från en annan leverantör godkänner den (BK-A), loggat i zeus_sjalvandring och ångringsbart. Av: planen väntar på ditt ja som förut."
+    },
+    {
+      "id": "bygge.blockerad_ny_version_max",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.blockerad_ny_version_max"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.blockerad_ny_version_max"
+      },
+      "angra": true,
+      "status": "migration 231",
+      "sites": "att_bygga",
+      "anmarkning": "2: så många gånger per projekt och sju dagar gör Zeus själv en ny version av en del som byggaren svarat blockerad på; därefter frågar stoppvakten. 0 = av."
+    },
+    {
+      "id": "beslut.zeus_a_auto",
+      "omrade": "beslutskön",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beslut.zeus_a_auto"
+      },
+      "kommandobryggan": {
+        "vy": "Beslut",
+        "falt": "beslut.zeus_a_auto"
+      },
+      "angra": true,
+      "status": "migration 232",
+      "sites": "att_bygga",
+      "anmarkning": "På: interna stopp i klass A (kör igen, dela och tid inom gränsen) avgörs av Zeus och blir loggade beslut i stället för frågor i beslutskön. B och C går alltid till kön."
+    },
+    {
+      "id": "beslut.zeus_kor_igen_max",
+      "omrade": "beslutskön",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beslut.zeus_kor_igen_max"
+      },
+      "kommandobryggan": {
+        "vy": "Beslut",
+        "falt": "beslut.zeus_kor_igen_max"
+      },
+      "angra": true,
+      "status": "migration 232",
+      "sites": "att_bygga",
+      "anmarkning": "2: så många gånger per byggorder kör Zeus själv igen efter ett stopp i förbedömningen eller körningstaket; högst 2 (två försök, sedan eskalering). 0 = av."
+    },
+    {
+      "id": "bygge.tid_zeus_max_min",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.tid_zeus_max_min"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.tid_zeus_max_min"
+      },
+      "angra": true,
+      "status": "migration 232",
+      "sites": "att_bygga",
+      "anmarkning": "60 min: Zeus godkänner själv ett tidsestimat för en del upp till gränsen; längre tid går till dig. 0 = av."
+    },
+    {
       "id": "bygge.sjalv_omforsok",
       "omrade": "bygge",
       "kalla": {

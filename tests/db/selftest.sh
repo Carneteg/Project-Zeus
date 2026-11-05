@@ -77,6 +77,12 @@ done
 if ! $Q -d "$DB" -f "$DIR/styrkontroller_mutation_210.sql" >/dev/null; then echo "mutationsprov 210 misslyckades" >&2; fail=1; else echo "mutationsprov 210: 6/6"; fi
 # 230: mutationsprov för nästa steg (klar plan, backfill, spärren mot loopar, stoppvakten, Zeus fassteg, ångra).
 if ! $Q -d "$DB" -f "$DIR/nasta_steg_230.sql" >/dev/null; then echo "mutationsprov 230 misslyckades" >&2; fail=1; else echo "mutationsprov 230: 14/14"; fi
+# 231: mutationsprov för Zeus godkännande av planer (planlinten per regel, granskare från en annan leverantör,
+# spärrarna, godkännandet, ångra och den nya versionen av en blockerad del).
+if ! $Q -d "$DB" -f "$DIR/zeus_beslutar_231.sql" >/dev/null; then echo "mutationsprov 231 misslyckades" >&2; fail=1; else echo "mutationsprov 231: 23/23"; fi
+# 232: mutationsprov för interna stopp i databasen (kör igen, dela, tid, B och C aldrig automatiskt, spärrar,
+# markören för gamla frågor och ångra).
+if ! $Q -d "$DB" -f "$DIR/beslut_232.sql" >/dev/null; then echo "mutationsprov 232 misslyckades" >&2; fail=1; else echo "mutationsprov 232: 17/17"; fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga

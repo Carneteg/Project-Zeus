@@ -8,7 +8,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
-  arFelkuvert, researchAvrakning, orderLock, personuppgiftSkip, personuppgifterOk, kaskadSkip,
+  arFelkuvert, researchAvrakning, orderLock, uppdragLock, personuppgiftSkip, personuppgifterOk, kaskadSkip,
 } from "./core.ts";
 import { IMPLEMENTERADE, OPENAI_FORMAT, PERSONUPPGIFTSSPARR } from "./contract.ts";
 
@@ -716,4 +716,13 @@ Deno.test("steg 3: byggorderns modellval låser växeln per fas", () => {
   assertEquals(orderLock([{ ...o, bygg_modell: null }], "koda-liten"), null);
   assertEquals(orderLock(null, "koda-liten"), null);
   assertEquals(orderLock([o], "research"), null);
+});
+
+Deno.test("231: uppdragets eget modellval gäller bara sin klass", () => {
+  const rad = { klass: "granska", provider: "prov-leverantor-b", model: "prov-modell-b" };
+  assertEquals(uppdragLock([rad], "granska"), { provider: "prov-leverantor-b", model: "prov-modell-b" });
+  assertEquals(uppdragLock([rad], "skriva"), null);
+  assertEquals(uppdragLock([{ ...rad, model: null }], "granska"), null);
+  assertEquals(uppdragLock([], "granska"), null);
+  assertEquals(uppdragLock(null, "granska"), null);
 });

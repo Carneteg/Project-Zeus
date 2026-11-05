@@ -450,6 +450,18 @@ export function orderLock(orders: Byggorder[] | null, klass: string): Lock | nul
   return null;
 }
 
+/** 231: ett uppdrag kan bära ett eget modellval för en klass (tabellen zeus_uppdrag_modell_las, skrivs bara av
+ *  databasens egna funktioner). Zeus använder det för granskningen av en byggplan: granskaren ska komma från en annan
+ *  leverantör än den som planerade, och databasen kontrollerar efteråt i växelns logg att det blev så. Låset gäller
+ *  bara klassen det skrevs för; utan rad gäller arbetsytans lås och routningen som förut. */
+export type UppdragLas = { klass: string; provider: string | null; model: string | null };
+export function uppdragLock(rows: UppdragLas[] | null, klass: string): Lock | null {
+  for (const r of rows ?? []) {
+    if (r.klass === klass && r.provider && r.model) return { provider: r.provider, model: r.model };
+  }
+  return null;
+}
+
 /** Gäller toppmodellerna? Vid kritisk uppgift eller efter tröskeln för
  *  underkännanden (inställningen kaskad.underkannanden_fore_topp). */
 export function useTopp(req: Pick<VaxelRequest, "kritisk" | "underkannanden">, threshold: number): boolean {

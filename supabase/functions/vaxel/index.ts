@@ -36,7 +36,7 @@
 // routningen; svaret och loggraderna har då klassen las-stor. Kan Vertex EU inte
 // anropas blir svaret las_stor_eu_nere (503) utan något annat försök (hårt stopp).
 import {
-  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
+  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock, type UppdragLas, uppdragLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
@@ -225,7 +225,12 @@ Deno.serve(async (req: Request) => {
     const byggordrar = r.task_id && ["koda-liten", "koda-stor", "granska"].includes(r.klass)
       ? await db(`zeus_byggorder?task_id=eq.${encodeURIComponent(r.task_id)}&status=in.(byggs,granskas)&select=status,bygg_leverantor,bygg_modell,granskare_leverantor,granskare_modell`) as Byggorder[]
       : null;
-    const lock = orderLock(byggordrar, r.klass)
+    // 231: uppdragets eget modellval (granskningen av en byggplan) går före arbetsytans lås, efter orderns.
+    const uppdragLas = r.task_id
+      ? await db(`zeus_uppdrag_modell_las?task_id=eq.${encodeURIComponent(r.task_id)}&select=klass,provider,model`)
+          .catch(() => []) as UppdragLas[]
+      : null;
+    const lock = orderLock(byggordrar, r.klass) ?? uppdragLock(uppdragLas, r.klass)
       ?? locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
     // Research: bara Anthropic, ingen reservleverantör (en annan skulle tyst tappa sökningen).
     // las-stor: bara Vertex EU. Ett lås till en annan leverantör följs inte ut ur EU: det loggas som hoppat
