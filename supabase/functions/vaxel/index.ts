@@ -43,7 +43,7 @@ import {
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
-import { OPENAI_FORMAT } from "./contract.ts";
+import { EGEN_CELL_REPO, OPENAI_FORMAT } from "./contract.ts";
 import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
@@ -252,7 +252,16 @@ Deno.serve(async (req: Request) => {
         uppdrag = t.length === 1 ? t[0] : null;
       } catch { uppdrag = null; }
     }
-    const kundkontext: Kundkontext = { workspace: r.workspace, workspaceId: wsId, exekverare: r.exekverare, uppdrag };
+    // Zeus egen cell slås upp i databasen (zeus_projekt_infra), aldrig ur anropet; ett läsfel ger false.
+    let egenCell = false;
+    if (uppdrag && typeof uppdrag.projekt_id === "string") {
+      try {
+        const c = await db(`zeus_projekt_infra?project_id=eq.${encodeURIComponent(uppdrag.projekt_id)}&sjalv=is.true&repo=eq.${encodeURIComponent(EGEN_CELL_REPO)}&select=project_id`) as
+          { project_id: unknown }[];
+        egenCell = c.length === 1 && c[0].project_id === uppdrag.projekt_id;
+      } catch { egenCell = false; }
+    }
+    const kundkontext: Kundkontext = { workspace: r.workspace, workspaceId: wsId, exekverare: r.exekverare, uppdrag, egenCell };
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
     // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
     // Går statusen inte att läsa prövas leverantörerna som förut.

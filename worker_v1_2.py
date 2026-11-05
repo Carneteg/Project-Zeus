@@ -3439,12 +3439,41 @@ def intern_kod_hinder(task):
     markorer = [m for m in INTERN_KOD_NEKADE_MARKORER if m in goal]
     if markorer:
         return "målet bär " + ", ".join(markorer)
-    for falt in ("rad_id", "schedule_id", "projekt_id", "board_project_id"):
+    # projekt_id är tillåtet: databasen märker bara Zeus egen cell (zeus_datakategori_hinder) som intern kod.
+    for falt in ("rad_id", "schedule_id", "board_project_id"):
         if task.get(falt):
             return f"uppdraget har {falt}"
     if task.get("source") in INTERN_KOD_NEKADE_KALLOR:
         return f"uppdraget kommer från {task.get('source')}"
     return None
+
+
+# 228 (Qodo, #546): ett intern-kod-uppdrag får bara verifierade operationer på Zeus egen kod. Allt annat nekas innan
+# något hämtas, så att ingen extern text eller kundtext kommer in i samtalet: webbläsaren, fetch_url, sökning och alla
+# kund-, styrelse- och projektverktyg. Läsning och skrivning prövas också av byggets egen policy (de tillåtna
+# sökvägarna), och run_shell får bara köra testerna, utan kedjor, omdirigeringar eller ersättningar.
+INTERN_KOD_VERKTYG = ("read_file", "write_file", "run_shell", "note", "finish_task")
+INTERN_KOD_TESTKOMMANDO = re.compile(
+    r"(?:python3? -m unittest(?: [A-Za-z0-9_./:-]+)*"
+    r"|node --test(?: [A-Za-z0-9_./][A-Za-z0-9_./-]*)+"
+    r"|node sites-admin/test-[A-Za-z0-9-]+\.cjs"
+    r"|node sites-admin/build\.mjs --check"
+    r"|deno test(?: --allow-read)?(?: [A-Za-z0-9_./][A-Za-z0-9_./-]*)+)")
+INTERN_KOD_NEJ = ("Zeus egen kod (intern_kod) får bara läsa och skriva i byggets tillåtna sökvägar och köra testerna; "
+                  "webbläsare, hämtning, sökning och kundverktyg är avstängda.")
+
+
+def make_intern_kod_policy(inner=None):
+    """Tillåtelselistan för ett intern-kod-uppdrag. inner är byggets egen policy (sökvägarna), som prövas efteråt."""
+    def policy(name, args):
+        if name not in INTERN_KOD_VERKTYG:
+            return {"success": False, "message": INTERN_KOD_NEJ}
+        if name == "run_shell":
+            cmd = str((args or {}).get("command", "")).strip()
+            if not INTERN_KOD_TESTKOMMANDO.fullmatch(cmd):
+                return {"success": False, "message": INTERN_KOD_NEJ}
+        return inner(name, args) if inner else None
+    return policy
 
 
 def run_task(client, worker_id, task, timeout_seconds, runner=None):
@@ -3631,6 +3660,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             goal = goal + PROJEKT_RAD + (KOMPONENT_RAD if task.get("projekt_typ") == "komponent" else "")
         else:
             extra["tool_policy"] = make_text_policy(Path(__file__).resolve().parent)
+
+    # 228: Zeus egen kod får bara tillåtelselistans verktyg, ovanpå byggets egen policy.
+    if task.get("datakategori") == "intern_kod":
+        extra["tool_policy"] = make_intern_kod_policy(extra.get("tool_policy"))
 
     # 162: freeze and verify the exact same project context before växeln. A push that waits for
     # 143's reconciliation comes first: no context is read for it, and no model runs.

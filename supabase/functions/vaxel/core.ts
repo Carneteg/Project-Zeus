@@ -1,5 +1,5 @@
 // Växelns rena logik: inget nätverk, ingen databas. Testas i vaxel_test.ts.
-import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, KUNDDATA_ARBETSYTA, KUNDDATA_TILLATNA_ANROPARE, KUNDDATASPARR } from "./contract.ts";
+import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, KUNDDATA_CELLENS_ARBETSYTOR, KUNDDATA_TILLATNA_ANROPARE, KUNDDATASPARR } from "./contract.ts";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -540,16 +540,20 @@ export function skipReason(route: Route, allowed: string[], activeProviders: str
 
 /** Uppdraget som växeln läser själv (agent_tasks), eller null när anropet saknar task_id eller läsningen misslyckades. */
 export type KundUppdrag = { datakategori?: unknown; workspace_id?: unknown; projekt_id?: unknown; board_project_id?: unknown } | null;
-/** Anropets sammanhang för kunddataspärren (228). */
-export type Kundkontext = { workspace: string; workspaceId: string; exekverare: string; uppdrag: KundUppdrag };
+/** Anropets sammanhang för kunddataspärren (228). egenCell är sant bara när växeln själv har slagit upp att
+ *  uppdragets projekt_id är Zeus egen cell (zeus_projekt_infra.sjalv, exakt repot); anropets kropp räknas aldrig. */
+export type Kundkontext = { workspace: string; workspaceId: string; exekverare: string; uppdrag: KundUppdrag; egenCell?: boolean };
 
 /** 228: varje villkor måste hålla för att en leverantör i KUNDDATASPARR ska få anropet (standardnej). */
 export const KUNDDATA_VILLKOR: readonly (readonly [string, (k: Kundkontext) => boolean])[] = Object.freeze([
   ["anropet saknar ett uppdrag som går att läsa", (k: Kundkontext) => k.uppdrag !== null && typeof k.uppdrag === "object"],
   ["uppdraget är inte märkt som Zeus egen kod (datakategori intern_kod)", (k: Kundkontext) => k.uppdrag?.datakategori === "intern_kod"],
-  [`arbetsytan är inte ${KUNDDATA_ARBETSYTA}`,
-   (k: Kundkontext) => k.workspace === KUNDDATA_ARBETSYTA && typeof k.workspaceId === "string" && k.uppdrag?.workspace_id === k.workspaceId],
-  ["uppdraget hör till ett projekt", (k: Kundkontext) => k.uppdrag?.projekt_id === null],
+  ["uppdraget hör till en annan arbetsyta än anropet",
+   (k: Kundkontext) => typeof k.workspaceId === "string" && k.uppdrag?.workspace_id === k.workspaceId],
+  ["uppdraget hör inte till Zeus egen cell (växeln slår upp cellen själv)",
+   (k: Kundkontext) => typeof k.uppdrag?.projekt_id === "string" && k.egenCell === true],
+  [`Zeus egen cell körs bara i arbetsytan ${KUNDDATA_CELLENS_ARBETSYTOR.join(" eller ")}`,
+   (k: Kundkontext) => KUNDDATA_CELLENS_ARBETSYTOR.includes(k.workspace)],
   ["uppdraget hör till ett styrelseprojekt", (k: Kundkontext) => k.uppdrag?.board_project_id === null],
   [`anroparen är inte ${KUNDDATA_TILLATNA_ANROPARE.join(" eller ")}`, (k: Kundkontext) => KUNDDATA_TILLATNA_ANROPARE.includes(k.exekverare)],
 ] as const);
@@ -571,7 +575,11 @@ export function kunddataSkip(route: Route, k: Kundkontext,
  *  null betyder att modellen kan anropas. Gäller varje steg: förstahand, reserv, toppmodeller och orderlås. */
 export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string }[], price: Price | undefined,
                            kontext: Kundkontext): string | null {
-  return skipReason(route, allowed, aktiva.map((p) => p.id), price) ?? kunddataSkip(route, kontext);
+  // 228: DeepSeek och MiMo står bara bland arbetsytan zeus tillåtna leverantörer. Zeus egen cell körs i arbetsytan
+  // projekt; där släpps de igenom som ett smalt undantag, bara när kunddataspärren redan godtar anropet för cellen.
+  const cellUndantag = KUNDDATASPARR.includes(route.provider) && kontext.egenCell === true && kunddataSkip(route, kontext) === null;
+  return skipReason(route, cellUndantag ? [...allowed, route.provider] : allowed, aktiva.map((p) => p.id), price)
+    ?? kunddataSkip(route, kontext);
 }
 
 /** Ett heltal ur zeus_installningar, eller kodens standardvärde om raden saknas. */

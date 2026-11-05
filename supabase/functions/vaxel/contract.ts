@@ -50,9 +50,11 @@ export const OPENAI_FORMAT = ["mistral", "moonshot", "deepseek", "xiaomi_mimo"];
 
 // 228 (Tobias 2026-11-05: DeepSeek och MiMo får aldrig kunddata): standardnej. De här leverantörerna får bara ett
 // anrop som hör till ett uppdrag som databasen har märkt som Zeus egen kod (agent_tasks.datakategori = intern_kod),
-// i arbetsytan zeus, utan projekt och utan styrelseprojekt, från molnet eller arbetaren. Allt annat nekas, även ett
-// anrop utan task_id och ett uppdrag som inte går att läsa (kunddataSkip i core.ts). Gäller varje steg: förstahand,
-// reserv, toppmodeller och orderlås.
+// utan styrelseprojekt, från molnet eller arbetaren, i Zeus egen cell (zeus_projekt_infra.sjalv, exakt
+// Carneteg/Project-Zeus; växeln slår upp det själv, aldrig ur anropet) i arbetsytan zeus eller projekt.
+// Allt annat nekas, även ett anrop utan task_id och ett uppdrag som inte går att läsa (kunddataSkip i core.ts).
+// Gäller varje steg: förstahand, reserv, toppmodeller och orderlås.
 export const KUNDDATASPARR = ["deepseek", "xiaomi_mimo"];
-export const KUNDDATA_ARBETSYTA = "zeus";
+export const KUNDDATA_CELLENS_ARBETSYTOR = ["zeus", "projekt"];
+export const EGEN_CELL_REPO = "Carneteg/Project-Zeus";
 export const KUNDDATA_TILLATNA_ANROPARE = ["zeus-cloud", "zeus-worker"];

@@ -22,13 +22,16 @@
 -- 2. Växeln (samma PR): PERSONUPPGIFTSSPARR, personuppgiftSkip och kontraktsfältet utan_personuppgifter är
 --    borttagna, så spärren kan inte komma tillbaka genom en flagga. Växeln måste driftsättas om med 228.
 -- 3. 225:s självtest prövade personuppgifter_ok = false; det prövar nu true (övriga sex prov oförändrade).
--- 4. Kunddata (Tobias 2026-11-05: ingår inte i beslutet), standardnej: DeepSeek och MiMo bara i arbetsytan zeus
---    (check på zeus_workspaces), agent_tasks.datakategori ('kund' som standard, 'intern_kod' bara genom
---    zeus_uppdrag_intern_kod), och växeln släpper bara igenom dem för intern kod (KUNDDATA_VILLKOR).
+-- 4. Kunddata (Tobias 2026-11-05: ingår inte i beslutet), standardnej. DeepSeek och MiMo bara för Zeus egen cell
+--    (zeus_projekt_infra.sjalv, exakt Carneteg/Project-Zeus), som saknar kunddata. agent_tasks.datakategori är 'kund'
+--    som standard; 'intern_kod' sätts bara ur ursprunget (uppdraget i cellen och en cellorder som pekar på det), av en
+--    trigger på zeus_byggorder.task_id som aldrig stoppar bygget. Check på zeus_workspaces: de två bara i arbetsytan
+--    zeus. Växeln släpper bara igenom dem för intern kod i cellen (KUNDDATA_VILLKOR, cellen uppslagen av växeln).
 --    personuppgifter_ok förblir false för de två, eftersom den driftsatta växeln läser kolumnen.
 --    DRIFTORDNING: växeln driftsätts om först, sedan 228.
--- 5. zeus_selftest_personuppgifter_228(): ingen rad har kvar false och beslutsraden finns, las-stor oförändrad (bara
---    Vertex EU, 223), en testorder med aktiva nycklar där ingen av de två väljs, och anteckningsfunktionen.
+-- 5. zeus_selftest_personuppgifter_228(): flaggan och beslutsraden, las-stor oförändrad (bara Vertex EU, 223), en
+--    testorder med aktiva nycklar där ingen av de två väljs, anteckningsfunktionen, datakategorin i självbyggets väg och
+--    att inget utanför den vägen (kundtext utan markörer, Polymorphic, Mingle, Aurefold) blir intern kod.
 --
 -- Klassen las-stor (223) ändras inte: där gäller fortfarande bara Vertex AI i EU. Inga data raderas. Kör efter 225.
 
@@ -109,12 +112,31 @@ alter table agent_tasks add column if not exists datakategori text not null defa
 alter table agent_tasks drop constraint if exists agent_tasks_datakategori_check;
 alter table agent_tasks add constraint agent_tasks_datakategori_check check (datakategori in ('kund', 'intern_kod'));
 
--- Varför ett uppdrag inte får vara intern kod, eller null.
+-- Zeus egen cell (211): projektet vars infrarad har sjalv = true och exakt repot Carneteg/Project-Zeus. Cellen har
+-- inga kunddata; den är det enda projekt vars uppdrag får vara intern kod (Tobias 2026-11-05).
+create or replace function zeus_ar_egen_cell(p_projekt uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select p_projekt is not null and exists (
+    select 1 from zeus_projekt_infra i
+     where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus')
+$$;
+revoke all on function zeus_ar_egen_cell(uuid) from public, anon, authenticated;
+grant execute on function zeus_ar_egen_cell(uuid) to service_role;
+
+-- Varför ett uppdrag inte får vara intern kod, eller null. Rätten kommer bara ur uppdragets ursprung, aldrig ur fritext:
+-- uppdraget hör till Zeus egen cell (zeus_ar_egen_cell, slås upp i zeus_projekt_infra) och en byggorder i cellen pekar
+-- på det (zeus_byggorder.task_id, som självbyggets väg sätter i samma transaktion som uppdraget skapas). Målet prövas
+-- bara som ett extra nej.
 create or replace function zeus_datakategori_hinder(t agent_tasks)
 returns text language sql stable security definer set search_path = public as $$
   select case
-    when coalesce((select w.slug from zeus_workspaces w where w.id = t.workspace_id), '') <> 'zeus' then 'arbetsytan är inte zeus'
-    when t.projekt_id is not null then 'uppdraget har projekt_id'
+    when t.projekt_id is null then 'uppdraget har inget självbyggets ursprung (inget projekt)'
+    when not zeus_ar_egen_cell(t.projekt_id) then 'uppdraget hör till ett annat projekt än Zeus egen cell'
+    when not exists (select 1 from zeus_byggorder o where o.task_id = t.id and o.project_id = t.projekt_id)
+      then 'ingen byggorder i Zeus egen cell pekar på uppdraget'
+    when coalesce((select w.slug from zeus_workspaces w where w.id = t.workspace_id), '') not in ('zeus', 'projekt')
+      then 'Zeus egen cell körs bara i arbetsytan zeus eller projekt'
+    when t.projekt_typ is distinct from 'bygg' then 'uppdraget är inte ett bygguppdrag'
     when t.board_project_id is not null then 'uppdraget har board_project_id'
     when t.schedule_id is not null then 'uppdraget har schedule_id'
     when t.rad_id is not null then 'uppdraget hör till rådet (rad_id)'
@@ -133,7 +155,7 @@ begin
   if new.datakategori = 'intern_kod' then
     if tg_op = 'INSERT' or old.datakategori is distinct from 'intern_kod' then
       if current_setting('zeus.datakategori_fn', true) is distinct from '1'
-         or zeus_request_role() in ('authenticated', 'anon') or session_user in ('authenticated', 'anon') then
+         or zeus_request_role() in ('authenticated', 'anon') or current_setting('role') in ('authenticated', 'anon') then
         raise exception 'zeus_spärr: bara zeus_uppdrag_intern_kod märker ett uppdrag som intern kod';
       end if;
     end if;
@@ -149,20 +171,13 @@ drop trigger if exists zeus_datakategori_guard on agent_tasks;
 create trigger zeus_datakategori_guard before insert or update on agent_tasks
   for each row execute function zeus_datakategori_guard();
 
--- Märker ett av Zeus egna bygg- eller granskningsuppdrag mot Carneteg/Project-Zeus som intern kod. Bara service_role
--- och SQL. Nekar allt som inte uppfyller zeus_datakategori_hinder.
-create or replace function zeus_uppdrag_intern_kod(p_task uuid, p_repo text)
+-- Märkningen, utan rollprov (bara för funktionerna nedan; ingen roll får anropa den).
+create or replace function zeus_markera_intern_kod(p_task uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare
   t agent_tasks;
   v_hinder text;
 begin
-  if zeus_request_role() not in ('service_role', '') then
-    raise exception 'zeus_spärr: bara Zeus märker ett uppdrag som intern kod';
-  end if;
-  if p_repo is distinct from 'Carneteg/Project-Zeus' then
-    raise exception 'zeus_spärr: intern kod gäller bara Zeus eget repo (Carneteg/Project-Zeus)';
-  end if;
   select * into t from agent_tasks where id = p_task for update;
   if t.id is null then raise exception 'zeus_spärr: uppdraget finns inte'; end if;
   v_hinder := zeus_datakategori_hinder(t);
@@ -173,8 +188,48 @@ begin
   update agent_tasks set datakategori = 'intern_kod' where id = p_task;
   perform set_config('zeus.datakategori_fn', '', true);
 end $$;
-revoke all on function zeus_uppdrag_intern_kod(uuid, text) from public, anon, authenticated;
-grant execute on function zeus_uppdrag_intern_kod(uuid, text) to service_role;
+revoke all on function zeus_markera_intern_kod(uuid) from public, anon, authenticated, service_role;
+
+-- Märker ett av självbyggets uppdrag i Zeus egen cell som intern kod. Bara service_role och SQL. Repot tas aldrig från
+-- anroparen: rätten prövas i zeus_datakategori_hinder ur uppdragets ursprung.
+drop function if exists zeus_uppdrag_intern_kod(uuid, text);
+create or replace function zeus_uppdrag_intern_kod(p_task uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara Zeus märker ett uppdrag som intern kod';
+  end if;
+  perform zeus_markera_intern_kod(p_task);
+end $$;
+revoke all on function zeus_uppdrag_intern_kod(uuid) from public, anon, authenticated;
+grant execute on function zeus_uppdrag_intern_kod(uuid) to service_role;
+
+-- Självbyggets uppdrag märks när självbyggets väg kopplar det till en byggorder i cellen: zeus_byggorder_uppdrag (188,
+-- anropad av zeus_moln_begar_bygge_intern i 212) skapar uppdraget och sätter zeus_byggorder.task_id i samma
+-- transaktion. En trigger på den kopplingen i stället för en kopia av funktionerna, så att ingen annan PR:s kedja
+-- ändras och varje väg som kopplar ett uppdrag till en cellorder täcks. Märkningen kastar aldrig: nekas den står
+-- uppdraget kvar som kund, orsaken loggas (agent_events datakategori_ej_markerad) och bygget fortsätter.
+drop trigger if exists zeus_datakategori_markera_sjalvbygge on agent_tasks;
+drop function if exists zeus_datakategori_markera_sjalvbygge();
+create or replace function zeus_datakategori_markera_cellorder()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not zeus_ar_egen_cell(new.project_id) then
+    return null;  -- ett annat projekt (Polymorphic, Mingle, Aurefold ...): uppdraget förblir kund
+  end if;
+  begin
+    perform zeus_markera_intern_kod(new.task_id);
+  exception when others then
+    insert into agent_events (task_id, event_type, data)
+    values (new.task_id, 'datakategori_ej_markerad', jsonb_build_object('order', new.id, 'orsak', left(sqlerrm, 300)));
+  end;
+  return null;
+end $$;
+revoke all on function zeus_datakategori_markera_cellorder() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_datakategori_markera_cellorder on zeus_byggorder;
+create trigger zeus_datakategori_markera_cellorder after insert or update of task_id on zeus_byggorder
+  for each row when (new.task_id is not null)
+  execute function zeus_datakategori_markera_cellorder();
 
 -- ================================================================ 2. 225:s självtest
 
@@ -335,7 +390,7 @@ returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
 declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
-  r jsonb; ide uuid; p uuid; o uuid; pws uuid; msg text; k text; v record; x uuid;
+  r jsonb; ide uuid; p uuid; o uuid; pws uuid; msg text; k text; v record; x uuid; y uuid; egen uuid;
   delar jsonb := jsonb_build_array(
     jsonb_build_object('nr', 1, 'titel', 'Skelett', 'mal', 'Minsta sida med CI.',
                        'klart_nar', jsonb_build_array('CI grön'), 'sokvagar', jsonb_build_array('index.html'), 'uppskattad_sek', 5));
@@ -487,68 +542,164 @@ begin
     test := 'anteckningsfunktionen: bara exakta spärrmeningar byts; moonshot behåller kravet på tillstånd, deepseek och xiaomi_mimo kravet att aldrig skicka kunddata';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 6. Datakategorin (standardnej): ett nytt uppdrag är kund; bara zeus_uppdrag_intern_kod märker intern kod, och
-    --    bara utan projekt, styrelseprojekt, schema, råd och kundkällor; ingen arbetsyta utom zeus får DeepSeek eller MiMo.
+    -- 6. Datakategorin (standardnej). Ett nytt uppdrag är kund. Bara självbyggets väg i Zeus egen cell ger intern kod:
+    --    zeus_byggorder_uppdrag kopplar uppdraget till en cellorder och triggern märker det. Varje avvikelse från det
+    --    ursprunget nekas, och ingen roll utom service_role och SQL kan märka.
     msg := null;
-    if has_function_privilege('authenticated', 'zeus_uppdrag_intern_kod(uuid,text)', 'execute')
-       or has_function_privilege('anon', 'zeus_uppdrag_intern_kod(uuid,text)', 'execute') then
+    if has_function_privilege('authenticated', 'zeus_uppdrag_intern_kod(uuid)', 'execute')
+       or has_function_privilege('anon', 'zeus_uppdrag_intern_kod(uuid)', 'execute') then
       msg := 'authenticated eller anon får anropa zeus_uppdrag_intern_kod';
     end if;
+    if exists (select 1 from pg_proc where proname = 'zeus_uppdrag_intern_kod' and pronargs <> 1) then
+      msg := coalesce(msg || '; ', '') || 'zeus_uppdrag_intern_kod tar fortfarande ett repo från anroparen';
+    end if;
+    egen := (select project_id from zeus_projekt_infra where sjalv);
+    if egen is null or not zeus_ar_egen_cell(egen) then msg := coalesce(msg || '; ', '') || 'Zeus egen cell saknas eller känns inte igen'; end if;
+    if zeus_ar_egen_cell(p) or zeus_ar_egen_cell(null) or zeus_ar_egen_cell(gen_random_uuid()) then
+      msg := coalesce(msg || '; ', '') || 'ett annat projekt räknades som Zeus egen cell';
+    end if;
+    -- Självbyggets väg: ägaren godkänner en plan i cellen, och zeus_byggorder_uppdrag skapar och kopplar uppdraget.
     perform set_config('request.jwt.claims', '', true);
-    insert into agent_tasks (goal, workspace_id) values ('självtest 228 intern kod', (select id from zeus_workspaces where slug = 'zeus'))
-    returning id into x;
-    if (select datakategori from agent_tasks where id = x) <> 'kund' then msg := coalesce(msg || '; ', '') || 'standardvärdet är inte kund'; end if;
+    update board_projects set status = 'aktiv' where id = egen;
+    r := zeus_byggplan_foresla(egen, delar, 'Selftest 228: en del i Zeus egen kod.');
+    perform set_config('request.jwt.claims', owner_claims, true);
+    o := ((zeus_byggplan_godkann((r ->> 'plan_id')::uuid, r ->> 'sha256')) ->> 'forsta_order')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'cancelled' where status = 'pending' and projekt_id = egen;
+    x := zeus_byggorder_uppdrag(o);
+    if (select datakategori from agent_tasks where id = x) is distinct from 'intern_kod' then
+      msg := coalesce(msg || '; ', '') || 'självbyggets uppdrag märktes inte: '
+             || coalesce((select data ->> 'orsak' from agent_events where task_id = x and event_type = 'datakategori_ej_markerad' limit 1), 'ingen orsak');
+    end if;
+    -- Varje villkor: samma giltiga uppdrag med ett fält ändrat ger ett hinder.
+    if zeus_datakategori_hinder((select t from agent_tasks t where t.id = x)) is not null then
+      msg := coalesce(msg || '; ', '') || 'det giltiga uppdraget har ett hinder';
+    end if;
+    for k in select unnest(array['projekt_id:annat', 'projekt_id:null', 'id:utan_order', 'workspace:mingle', 'workspace:aurefold',
+                                 'projekt_typ:marknad', 'board_project_id', 'schedule_id', 'rad_id', 'source:board',
+                                 'source:ide_underlag', 'source:stripe', 'goal:[UTSKICK]', 'goal:[IDÉBEVAKNING]', 'goal:[STYRELSE]']) loop
+      if zeus_datakategori_hinder(jsonb_populate_record((select t from agent_tasks t where t.id = x),
+           case k when 'projekt_id:annat' then jsonb_build_object('projekt_id', p)
+                  when 'projekt_id:null' then jsonb_build_object('projekt_id', null)
+                  when 'id:utan_order' then jsonb_build_object('id', gen_random_uuid())
+                  when 'workspace:mingle' then jsonb_build_object('workspace_id', (select id from zeus_workspaces where slug = 'mingle'))
+                  when 'workspace:aurefold' then jsonb_build_object('workspace_id', (select id from zeus_workspaces where slug = 'aurefold'))
+                  when 'projekt_typ:marknad' then jsonb_build_object('projekt_typ', 'marknad')
+                  else case when k like 'source:%' then jsonb_build_object('source', split_part(k, ':', 2))
+                            when k like 'goal:%' then jsonb_build_object('goal', split_part(k, ':', 2) || ' självtest')
+                            else jsonb_build_object(k, gen_random_uuid()) end end)) is null then
+        msg := coalesce(msg || '; ', '') || 'intern kod godtogs med ' || k;
+      end if;
+    end loop;
+    -- Ett intern-kod-uppdrag kan inte senare flyttas till ett annat projekt.
     begin
-      update agent_tasks set datakategori = 'intern_kod' where id = x;
+      perform set_config('zeus.projekt_fn', '1', true);
+      update agent_tasks set projekt_id = p where id = x;
+      msg := coalesce(msg || '; ', '') || 'ett intern-kod-uppdrag fick ett annat projekt';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: uppdraget kan inte vara intern kod%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
+    end;
+    perform set_config('zeus.projekt_fn', '', true);
+    -- Direkt skrivning och fel roll nekas.
+    perform set_config('zeus.projekt_fn', '1', true);
+    insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ, source)
+    values ('självtest 228 direkt', (select id from zeus_workspaces where slug = 'projekt'), egen, 'bygg', 'projekt')
+    returning id into y;
+    perform set_config('zeus.projekt_fn', '', true);
+    if (select datakategori from agent_tasks where id = y) <> 'kund' then msg := coalesce(msg || '; ', '') || 'standardvärdet är inte kund'; end if;
+    begin
+      update agent_tasks set datakategori = 'intern_kod' where id = y;
       msg := coalesce(msg || '; ', '') || 'intern_kod sattes direkt';
     exception when others then
       if sqlerrm not like 'zeus_spärr: bara zeus_uppdrag_intern_kod%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
     end;
-    begin
-      perform zeus_uppdrag_intern_kod(x, 'Carneteg/annat-repo');
-      msg := coalesce(msg || '; ', '') || 'ett annat repo godtogs';
-    exception when others then null;
-    end;
     perform set_config('request.jwt.claims', owner_claims, true);
     begin
-      perform zeus_uppdrag_intern_kod(x, 'Carneteg/Project-Zeus');
-      msg := coalesce(msg || '; ', '') || 'ägarens inloggning (authenticated) märkte intern kod';
+      perform zeus_uppdrag_intern_kod(x);
+      msg := coalesce(msg || '; ', '') || 'ägarens inloggning (authenticated) anropade märkningen';
     exception when others then null;
     end;
     begin
       perform set_config('zeus.datakategori_fn', '1', true);
-      update agent_tasks set datakategori = 'intern_kod' where id = x;
+      update agent_tasks set datakategori = 'intern_kod' where id = y;
       msg := coalesce(msg || '; ', '') || 'authenticated satte intern_kod med flaggan';
     exception when others then null;
     end;
     perform set_config('zeus.datakategori_fn', '', true);
     perform set_config('request.jwt.claims', '', true);
-    for k in select unnest(array['projekt_id', 'board_project_id', 'schedule_id', 'rad_id', 'source:board', 'source:ide_underlag',
-                                 'source:stripe', 'goal:[UTSKICK]', 'goal:[IDÉBEVAKNING]', 'goal:[STYRELSE]', 'workspace:projekt']) loop
-      if zeus_datakategori_hinder(jsonb_populate_record((select t from agent_tasks t where t.id = x),
-           case when k like 'source:%' then jsonb_build_object('source', split_part(k, ':', 2))
-                when k like 'goal:%' then jsonb_build_object('goal', split_part(k, ':', 2) || ' självtest')
-                when k like 'workspace:%' then jsonb_build_object('workspace_id', (select id from zeus_workspaces where slug = 'projekt'))
-                else jsonb_build_object(k, gen_random_uuid()) end)) is null then
-        msg := coalesce(msg || '; ', '') || 'intern kod godtogs med ' || k;
-      end if;
-    end loop;
-    perform zeus_uppdrag_intern_kod(x, 'Carneteg/Project-Zeus');
-    if (select datakategori from agent_tasks where id = x) <> 'intern_kod' then msg := coalesce(msg || '; ', '') || 'ett giltigt uppdrag märktes inte'; end if;
-    begin
-      perform set_config('zeus.projekt_fn', '1', true);
-      update agent_tasks set projekt_id = p where id = x;
-      msg := coalesce(msg || '; ', '') || 'ett intern-kod-uppdrag fick projekt_id';
-    exception when others then
-      if sqlerrm not like 'zeus_spärr: uppdraget kan inte vara intern kod%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
-    end;
-    perform set_config('zeus.projekt_fn', '', true);
     begin
       update zeus_workspaces set tillatna_leverantorer = tillatna_leverantorer || array['xiaomi_mimo'] where slug = 'projekt';
       msg := coalesce(msg || '; ', '') || 'xiaomi_mimo godtogs i projekt';
     exception when check_violation then null;
     end;
-    test := 'datakategori: standard kund, bara zeus_uppdrag_intern_kod märker intern kod och aldrig med projekt eller kundkälla; deepseek och mimo bara i zeus';
+    test := 'datakategori: bara självbyggets väg i Zeus egen cell ger intern kod; varje avvikande fält, direkt skrivning och fel roll nekas; deepseek och mimo bara i zeus';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 7. Utanför självbyggets väg blir inget intern kod: ett uppdrag i cellen utan cellorder, ett uppdrag utan markörer
+    --    vars mål bär kundtext, och Polymorphic-, Mingle- och Aurefold-byggen (även med en byggorder) förblir kund.
+    msg := null;
+    perform set_config('zeus.projekt_fn', '1', true);
+    insert into agent_tasks (goal, workspace_id, status)
+    values ('Sammanfatta kundens mejl: anna.andersson@example.com, 070-123 45 67, Exempelföretaget AB 556677-8899.',
+            (select id from zeus_workspaces where slug = 'zeus'), 'cancelled')
+    returning id into y;
+    begin
+      perform zeus_uppdrag_intern_kod(y);
+      msg := 'ett uppdrag med kundtext utan markörer märktes';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: uppdraget kan inte vara intern kod: uppdraget har inget självbyggets ursprung%' then
+        msg := coalesce(msg || '; ', '') || sqlerrm;
+      end if;
+    end;
+    insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
+    values ('[BYGGORDER ' || gen_random_uuid() || '] Del 1: utan cellorder', (select id from zeus_workspaces where slug = 'projekt'),
+            'projekt', 5, egen, 'bygg', 'cancelled')
+    returning id into y;
+    if (select datakategori from agent_tasks where id = y) <> 'kund' then
+      msg := coalesce(msg || '; ', '') || 'ett celluppdrag utan cellorder märktes';
+    end if;
+    begin
+      perform zeus_uppdrag_intern_kod(y);
+      msg := coalesce(msg || '; ', '') || 'ett celluppdrag utan cellorder godtogs av märkningen';
+    exception when others then null;
+    end;
+    -- En infrarad med Zeus repo men utan sjalv är inte Zeus egen cell.
+    insert into board_projects (name, slug) values ('Kopia självtest 228', 'kopia-sjalvtest-228') returning id into y;
+    insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv)
+    values (y, 'kopia-sjalvtest-228', 'Carneteg/Project-Zeus', '', 'klar', false);
+    if zeus_ar_egen_cell(y) then msg := coalesce(msg || '; ', '') || 'en infrarad utan sjalv räknades som Zeus egen cell'; end if;
+    -- Kundprojekt med egna infrarader och ett bygguppdrag kopplat till en byggorder (som självbyggets väg gör det).
+    foreach k in array array['Polymorphic', 'Mingle', 'Aurefold'] loop
+      insert into board_projects (name, slug) values (k || ' självtest 228', lower(k) || '-sjalvtest-228') returning id into y;
+      insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv)
+      values (y, lower(k) || '-sjalvtest-228', 'Carneteg/' || lower(k), '', 'klar', false);
+      insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
+      values ('[BYGGORDER ' || gen_random_uuid() || '] Del 1: ' || k, (select id from zeus_workspaces where slug = 'projekt'),
+              'projekt', 5, y, 'bygg', 'cancelled')
+      returning id into x;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, task_id)
+      select o2.plan_id, y, length(k) % 7 + 2, k, 'Självtest 228: ' || k, array['a'], array['a'], 5, x from zeus_byggorder o2 where o2.id = o;
+      perform set_config('zeus.byggorder_fn', '', true);
+      if (select datakategori from agent_tasks where id = x) <> 'kund' then
+        msg := coalesce(msg || '; ', '') || k || ' märktes som intern kod';
+      end if;
+      begin
+        perform zeus_uppdrag_intern_kod(x);
+        msg := coalesce(msg || '; ', '') || k || ': märkningen godtog bygget';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: uppdraget kan inte vara intern kod: uppdraget hör till ett annat projekt%' then
+          msg := coalesce(msg || '; ', '') || k || ': ' || sqlerrm;
+        end if;
+      end;
+      begin
+        update zeus_projekt_infra set sjalv = true, repo = 'Carneteg/Project-Zeus', slug = 'project-zeus' where project_id = y;
+        msg := coalesce(msg || '; ', '') || k || ' kunde bli Zeus egen cell';
+      exception when others then null;
+      end;
+    end loop;
+    perform set_config('zeus.projekt_fn', '', true);
+    test := 'utanför självbyggets väg: kundtext utan markörer, celluppdrag utan cellorder och Polymorphic, Mingle och Aurefold blir aldrig intern kod';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     raise exception 'zeus_selftest_rollback';

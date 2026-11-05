@@ -18,19 +18,28 @@ numera att köra utanför EU". Qodo: "Pilot först".
    utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). **Kunddata är fortfarande spärrat:**
    kunddata ingår inte i beslutet (Tobias 2026-11-05), så DeepSeek och MiMo får aldrig kunddata eller nycklar
    (anteckningen i `zeus_providers` och `MODELLROLLER` i `_shared/uppdrag.ts`). **DeepSeek och MiMo används bara för
-   Zeus egen kod och granskning.** Spärren är standardnej och verkställs på tre ställen:
-   - **Växeln** (`KUNDDATASPARR`, `KUNDDATA_VILLKOR`, `kunddataSkip`): de två får bara ett anrop som hör till ett
-     uppdrag med `agent_tasks.datakategori = intern_kod`, i arbetsytan `zeus`, utan `projekt_id` och
-     `board_project_id`, från `zeus-cloud` eller `zeus-worker`. Växeln läser uppdraget själv; utan `task_id`, eller om
-     läsningen misslyckas, nekas de. Det gäller varje steg: förstahand, reserv, toppmodeller och orderlås.
-   - **Databasen:** varje uppdrag är `kund` tills `zeus_uppdrag_intern_kod` (bara service_role, bara Zeus eget repo)
-     märker det, och aldrig med projekt, styrelseprojekt, schema, råd, källorna `board`, `ide_underlag` eller
-     `stripe` eller en kundmarkör i målet. En trigger nekar allt annat. En check på `zeus_workspaces` håller de två
-     borta från alla arbetsytor utom `zeus`, så modellvalet för byggordrar väljer dem aldrig.
-   - **Arbetaren:** ett intern-kod-uppdrag får aldrig verktygen för utskick, idéer, underlag, fördelning, styrelse,
-     systemkarta eller Stripe; bär det en sådan markör körs det inte.
-   Inget befintligt flöde märker ett uppdrag som intern kod än (självbyggets uppdrag ligger i arbetsytan `projekt` med
-   Zeus egen cell som projekt), så de två används inte förrän ägaren beslutar hur Zeus egen kod ska köras.
+   Zeus egen cell**: självbygget av Zeus egen kod och granskningen av det. Cellen är projektet vars
+   `zeus_projekt_infra` har `sjalv = true` och exakt repot `Carneteg/Project-Zeus`; den har inga kunddata. Spärren är
+   standardnej och verkställs på fyra ställen:
+   - **Databasen:** varje uppdrag är `kund`. `intern_kod` sätts bara ur uppdragets ursprung, aldrig ur fritext eller
+     ett repo som anroparen anger: uppdraget hör till cellen (`zeus_ar_egen_cell`) och en byggorder i cellen pekar på
+     det (`zeus_byggorder.task_id`, som självbyggets väg `zeus_byggorder_uppdrag` sätter i samma transaktion). En
+     trigger på den kopplingen märker uppdraget; nekas märkningen står uppdraget kvar som `kund`, orsaken loggas och
+     bygget fortsätter. Styrelseprojekt, schema, råd, källorna `board`, `ide_underlag` och `stripe`, en kundmarkör i
+     målet, andra arbetsytor än `zeus` och `projekt` och andra projekt (Polymorphic, Mingle, Aurefold) nekas alltid.
+     En check på `zeus_workspaces` håller de två borta från alla arbetsytors tillåtna leverantörer utom `zeus`.
+   - **Växeln** (`KUNDDATASPARR`, `KUNDDATA_VILLKOR`, `kunddataSkip`): de två får bara ett anrop vars uppdrag växeln
+     själv läser som `intern_kod`, i samma arbetsyta som anropet (`zeus` eller `projekt`), utan `board_project_id`,
+     från `zeus-cloud` eller `zeus-worker`, och vars `projekt_id` växeln själv slår upp som cellen i
+     `zeus_projekt_infra` (aldrig ur anropet). Utan `task_id`, eller vid ett läsfel, nekas de. I arbetsytan `projekt`
+     släpps de igenom arbetsytans leverantörsfilter som ett smalt undantag, bara när spärren redan godtar anropet.
+     Det gäller varje steg: förstahand, reserv, toppmodeller och orderlås.
+   - **Arbetaren:** ett intern-kod-uppdrag får en tillåtelselista (`make_intern_kod_policy`): `read_file` och
+     `write_file` inom byggets tillåtna sökvägar och `run_shell` bara för testerna, utan kedjor eller omdirigeringar.
+     Webbläsaren, `fetch_url`, sökning och alla kund-, styrelse- och projektverktyg nekas innan något hämtas.
+   - **Molnets byggare** (`cloud/projektbygge.py`) har redan bara repoverktyg och kör i en container utan nät.
+   Modellvalet för byggordrar (`zeus_modell_anropbar`) läser arbetsytan `projekt` och väljer därför inte de två; de
+   används i cellen först när ägaren väljer dem för en order.
    `personuppgifter_ok` är `false` för just de två, för att den växel som är i drift i dag fortfarande läser kolumnen.
    Bakgrund: 225 satte `personuppgifter_ok = false` för de två, och växeln hoppade då över dem i varje steg om
    anropet inte satte ett fält som ingen anropare satte. Med en nyckel i `projekt` valde modellvalet MiMo som

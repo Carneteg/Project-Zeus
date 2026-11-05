@@ -24,7 +24,7 @@ begin
           || coalesce((select string_agg(x.id || x.personuppgifter_ok::text || x.anteckning, '|' order by x.id) from zeus_providers x), ''))
     into efter;
   if fel <> '' then raise exception '228: självtestet är rött: %', fel; end if;
-  if n <> 6 then raise exception '228: självtestet gav % rader, väntade 6', n; end if;
+  if n <> 7 then raise exception '228: självtestet gav % rader, väntade 7', n; end if;
   if fore <> efter then raise exception '228: självtestet lämnade ändrad routning, nyckel eller leverantör efter sig'; end if;
   -- Tobias beslut gäller alla leverantörer: ingen rad utom DeepSeek och MiMo (false för den driftsatta växeln) har false.
   if exists (select 1 from zeus_providers where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo')) then
@@ -139,6 +139,50 @@ alter table zeus_workspaces drop constraint zeus_workspaces_kunddata_check;
 select pg_temp.rott('arbetsytespärren borttagen', array[6]);
 rollback;
 
+-- G. Varje villkor i zeus_datakategori_hinder och zeus_ar_egen_cell: tas det bort blir prov 6 eller 7 rött.
+create function pg_temp.mutera228(p_fn regprocedure, p_gammal text, p_ny text, p_fall int[], p_namn text) returns text
+language plpgsql as $$
+declare v_def text := pg_get_functiondef(p_fn);
+begin
+  if position(p_gammal in v_def) = 0 then raise exception 'mutationen (%) hittar inte texten', p_namn; end if;
+  execute replace(v_def, p_gammal, p_ny);
+  return pg_temp.rott(p_namn, p_fall);
+end $$;
+begin;
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'when t.projekt_id is null then', 'when false then', array[7], 'inget projekt');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'when not zeus_ar_egen_cell(t.projekt_id) then', 'when false then', array[7], 'annat projekt än cellen');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'when not exists (select 1 from zeus_byggorder o', 'when false and not exists (select 1 from zeus_byggorder o', array[6,7], 'ingen cellorder pekar på uppdraget');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'not in (''zeus'', ''projekt'')', 'not in (''zeus'', ''projekt'', ''mingle'', ''aurefold'')', array[6], 'cellen bara i zeus eller projekt');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'when t.projekt_typ is distinct from ''bygg'' then', 'when false then', array[6], 'bara bygguppdrag');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'when t.schedule_id is not null then', 'when false then', array[6], 'schedule_id');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'when t.rad_id is not null then', 'when false then', array[6], 'rad_id');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', 'in (''board'', ''ide_underlag'', ''stripe'')', 'in (''board'', ''ide_underlag'')', array[6], 'källan stripe');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_datakategori_hinder(agent_tasks)', '\[(UTSKICK|IDÉBEVAKNING|', '\[(IDÉBEVAKNING|', array[6], 'markören UTSKICK');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_ar_egen_cell(uuid)', 'and i.sjalv and', 'and', array[7], 'cellen kräver sjalv');
+rollback;
+begin;
+alter table zeus_byggorder disable trigger zeus_datakategori_markera_cellorder;
+select pg_temp.rott('självbyggets märkning avstängd', array[6]);
+rollback;
+
 -- C. 223:s las-stor-spärr borttagen: prov 2 rött.
 begin;
 do $$ begin
@@ -154,20 +198,23 @@ update zeus_providers set anteckning = replace(anteckning, 'Spärren för person
 select pg_temp.rott('anteckningen saknar beslutet', array[1]);
 rollback;
 
--- E. Datakategorin prövad som de riktiga rollerna: ägaren (authenticated) och anon kan varken sätta intern_kod
---    direkt eller anropa zeus_uppdrag_intern_kod; service_role kan märka ett giltigt uppdrag men inte ett med projekt.
+-- E. Datakategorin prövad som de riktiga rollerna: ägaren (authenticated) och anon kan varken sätta intern_kod direkt
+--    eller anropa zeus_uppdrag_intern_kod; service_role kan inte märka ett uppdrag utan självbyggets ursprung, och
+--    funktionen tar inget repo från anroparen.
 begin;
 do $$
-declare x uuid; y uuid; nekad boolean; p uuid;
+declare x uuid; nekad boolean;
 begin
-  insert into agent_tasks (goal, workspace_id) values ('acl 228', (select id from zeus_workspaces where slug = 'zeus')) returning id into x;
-  insert into agent_tasks (goal, workspace_id) values ('acl 228 b', (select id from zeus_workspaces where slug = 'zeus')) returning id into y;
+  if exists (select 1 from pg_proc where proname = 'zeus_uppdrag_intern_kod' and pronargs <> 1) then
+    raise exception '228 ACL: zeus_uppdrag_intern_kod tar fortfarande ett repo';
+  end if;
+  insert into agent_tasks (goal, workspace_id) values ('acl 228: Ring kunden Anna på 070-1234567', (select id from zeus_workspaces where slug = 'zeus')) returning id into x;
   perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
   execute 'set local role authenticated';
   nekad := false;
   begin
     update agent_tasks set datakategori = 'intern_kod' where id = x;
-    if found then nekad := false; else nekad := true; end if;
+    if not found then nekad := true; end if;
   exception when others then nekad := true;
   end;
   if not nekad then raise exception '228 ACL: ägaren satte intern_kod direkt'; end if;
@@ -182,7 +229,7 @@ begin
   if not nekad then raise exception '228 ACL: ägaren satte intern_kod med flaggan'; end if;
   nekad := false;
   begin
-    perform zeus_uppdrag_intern_kod(x, 'Carneteg/Project-Zeus');
+    perform zeus_uppdrag_intern_kod(x);
   exception when insufficient_privilege then nekad := true;
   end;
   if not nekad then raise exception '228 ACL: ägaren fick anropa zeus_uppdrag_intern_kod'; end if;
@@ -191,32 +238,21 @@ begin
   execute 'set local role anon';
   nekad := false;
   begin
-    perform zeus_uppdrag_intern_kod(x, 'Carneteg/Project-Zeus');
+    perform zeus_uppdrag_intern_kod(x);
   exception when insufficient_privilege then nekad := true;
   end;
   if not nekad then raise exception '228 ACL: anon fick anropa zeus_uppdrag_intern_kod'; end if;
   execute 'reset role';
-  if (select datakategori from agent_tasks where id = x) <> 'kund' then raise exception '228 ACL: uppdraget är inte längre kund'; end if;
-
-  -- service_role: ett giltigt uppdrag märks; ett med board_project_id nekas.
+  -- service_role: ett uppdrag utan självbyggets ursprung (kundtext, inga markörer) nekas.
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
-  execute 'set local role service_role';
-  perform zeus_uppdrag_intern_kod(x, 'Carneteg/Project-Zeus');
-  execute 'reset role';
-  if (select datakategori from agent_tasks where id = x) <> 'intern_kod' then raise exception '228 ACL: service_role märkte inte'; end if;
-  select id into p from board_projects limit 1;
-  if p is null then
-    insert into board_projects (name) values ('acl 228') returning id into p;
-  end if;
-  update agent_tasks set board_project_id = p where id = y;
   execute 'set local role service_role';
   nekad := false;
   begin
-    perform zeus_uppdrag_intern_kod(y, 'Carneteg/Project-Zeus');
-  exception when others then nekad := sqlerrm like 'zeus_spärr: uppdraget kan inte vara intern kod: uppdraget har board_project_id%';
+    perform zeus_uppdrag_intern_kod(x);
+  exception when others then nekad := sqlerrm like 'zeus_spärr: uppdraget kan inte vara intern kod: uppdraget har inget självbyggets ursprung%';
   end;
   execute 'reset role';
-  if not nekad then raise exception '228 ACL: service_role märkte ett uppdrag med board_project_id'; end if;
+  if not nekad then raise exception '228 ACL: service_role märkte ett uppdrag utan självbyggets ursprung'; end if;
+  if (select datakategori from agent_tasks where id = x) <> 'kund' then raise exception '228 ACL: uppdraget är inte längre kund'; end if;
 end $$;
 rollback;
-

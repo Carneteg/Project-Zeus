@@ -780,7 +780,8 @@ class Leverantorer(unittest.TestCase):
         # Kunddata: standardnej i datakategorin och arbetsytespärren.
         self.assertIn("add column if not exists datakategori text not null default 'kund'", sql)
         self.assertIn("check (slug = 'zeus' or not (tillatna_leverantorer && array['deepseek', 'xiaomi_mimo']))", sql)
-        self.assertIn("grant execute on function zeus_uppdrag_intern_kod(uuid, text) to service_role;", sql)
+        self.assertIn("grant execute on function zeus_uppdrag_intern_kod(uuid) to service_role;", sql)
+        self.assertIn("create trigger zeus_datakategori_markera_cellorder after insert or update of task_id on zeus_byggorder", sql)
         schema = load("vaxel/request.schema.json")
         self.assertNotIn("utan_personuppgifter", schema["properties"])
 
