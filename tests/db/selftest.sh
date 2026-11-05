@@ -64,6 +64,9 @@ $Q -d "$DB" -f "$DIR/budget_hoj_222.sql"
 $Q -d "$DB" -f "$DIR/flode_224.sql"
 # 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp (las-stor oförändrad).
 $Q -d "$DB" -f "$DIR/nya_leverantorer_225.sql"
+# 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
+$Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
+echo "byggorder_budget_229: självtest 13/13, mutationsprov 19/19"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

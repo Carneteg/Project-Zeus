@@ -55,6 +55,13 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   högst `bygge.tid_auto_max_min` (30 min) och kostnaden ryms i orderns budget; ägarens ja till planen täcker
   tiden (händelsen `byggorder_tid_auto`). Längre tid, eller gränsen 0, ger frågan "väntar på ditt ja till
   tiden" som förut.
+- **budget för en byggorder (229):** Zeus höjer själv en orders budget när förbedömningen eller modellvalet ser att
+  modellen inte ryms (bristen gånger 1,2), inom planens återstående byggbudget, månadstaken och 500 kr per körning.
+  Höjningen loggas i `zeus_sjalvandring` (vad `budget`) och ångras med `zeus_sjalvandring_angra`. Då ställs ingen
+  fråga om modellbudget eller "Budgeten räcker inte", och väntande sådana frågor blir inaktuella ("Zeus höjde
+  budgeten"). Ryms höjningen inte frågar Zeus som förut. Ägaren höjer själv med
+  `zeus_byggorder_hoj_budget(order, budget, motivering)`; ett uppdrag i felkön körs då igen och en order som
+  stoppades på budget hämtas igen.
 
 ## Arbetsläget
 
