@@ -95,3 +95,18 @@ begin;
 select pg_temp.mutera('zeus_sjalvandring_angra(bigint)',
   'update board_projects set phase = s.fran where id = s.project_id;', 'null;', '5.');
 rollback;
+-- Zeus egen cell byter fas automatiskt.
+begin;
+select pg_temp.mutera('zeus_steg_auto(uuid)',
+  'if zeus_ar_egen_cell(p_project_id) then', 'if false then', '7.');
+rollback;
+-- Ägaren kan begära Lansering för Zeus egen cell.
+begin;
+select pg_temp.mutera('zeus_steg_begar(uuid)',
+  'if v_steg + 1 >= 3 and zeus_ar_egen_cell(p_project_id) then', 'if false then', '7.');
+rollback;
+-- Ägaren kan höja Zeus egen cell till Lansering.
+begin;
+select pg_temp.mutera('zeus_steg_verkstall(uuid)',
+  'if s.till_steg >= 3 and zeus_ar_egen_cell(s.project_id) then', 'if false then', '7.');
+rollback;

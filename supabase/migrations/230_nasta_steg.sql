@@ -44,8 +44,11 @@
 --    leder till Lansering, Intäkt eller Skala ger som förut en fråga till ägaren (klass B), samma fråga som
 --    zeus_steg_begar, och verkställs av ägaren med zeus_steg_verkstall. Efter ett nej frågar Zeus tidigast om sju
 --    dagar. zeus_fasgrind_svep() går igenom aktiva projekt varje timme (pg_cron zeus-fasgrind-svep, minut 41).
---    zeus_steg_begar och zeus_steg_verkstall är oförändrade och bara för ägaren.
--- 5. zeus_selftest_nasta_steg_230() (7 prov, återrullat). Mutationsprov: tests/db/nasta_steg_230.sql.
+--    zeus_steg_begar och zeus_steg_verkstall är fortfarande bara för ägaren. Zeus egen cell (zeus_ar_egen_cell:
+--    zeus_projekt_infra.sjalv med Carneteg/Project-Zeus) byter aldrig fas genom 230: zeus_steg_auto och svepet
+--    hoppar över den, och zeus_steg_begar och zeus_steg_verkstall (195, kopierade i sin helhet) nekar Lansering,
+--    Intäkt och Skala för den ("Zeus skall aldrig gå till marknaden", Tobias 2026-11-05).
+-- 5. zeus_selftest_nasta_steg_230() (8 prov, återrullat). Mutationsprov: tests/db/nasta_steg_230.sql.
 --
 -- Inga rader raderas. Befintliga planer ändras bara av backfillen (godkand -> klar för planer där alla delar
 -- redan är godkända). Kör efter 225. Oberoende av 226–229.
@@ -1173,6 +1176,131 @@ alter table zeus_sjalvandring drop constraint if exists zeus_sjalvandring_vad_ch
 alter table zeus_sjalvandring add constraint zeus_sjalvandring_vad_check
   check (vad in ('autonomi', 'modellval', 'prognos', 'delning', 'kontext', 'fas'));
 
+-- Zeus egen cell (211: raden i zeus_projekt_infra med sjalv och exakt Carneteg/Project-Zeus). Tobias 2026-11-05:
+-- "Zeus skall aldrig gå till marknaden." Cellen byter aldrig fas genom 230, och Lansering, Intäkt och Skala nekas.
+create or replace function zeus_ar_egen_cell(p_projekt uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from zeus_projekt_infra i
+                  where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus')
+$$;
+
+-- 195:s funktion, kopierad i sin helhet; tillägget (230) är att Zeus egen cell aldrig begär Lansering eller högre.
+create or replace function zeus_steg_begar(p_project_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  bp board_projects;
+  v_steg int;
+  v_saknas text;
+  v_krav jsonb;
+  v_beslut uuid;
+  v_begaran uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren begär steg upp';
+  end if;
+  select * into bp from board_projects where id = p_project_id for update;
+  if not found then
+    raise exception 'zeus_spärr: projektet finns inte';
+  end if;
+  v_steg := zeus_fas_steg(bp.phase);
+  if bp.status <> 'aktiv' or v_steg is null then
+    raise exception 'zeus_spärr: bara ett aktivt projekt med ett steg kan gå upp (fas %)', bp.phase;
+  end if;
+  if v_steg >= 5 then
+    raise exception 'zeus_spärr: projektet står redan på sista steget';
+  end if;
+  -- 230: Zeus egen cell går aldrig till marknaden (Tobias 2026-11-05).
+  if v_steg + 1 >= 3 and zeus_ar_egen_cell(p_project_id) then
+    raise exception 'zeus_spärr: Zeus egen cell går aldrig till marknaden';
+  end if;
+  if exists (select 1 from zeus_steg_begaran s join zeus_agarbeslut a on a.id = s.agarbeslut_id
+              where s.project_id = p_project_id and a.status in ('vantar', 'ja')) then
+    raise exception 'zeus_spärr: det finns redan en öppen begäran om steg upp för projektet';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('typ', f.typ, 'rubrik', f.rubrik, 'obligatorisk', f.obligatorisk,
+                                               'uppfylld', f.uppfylld, 'bevis', f.bevis, 'kalla', f.kalla) order by f.rubrik), '[]'::jsonb),
+         string_agg(f.rubrik, '; ' order by f.rubrik) filter (where f.obligatorisk and not f.uppfylld)
+    into v_krav, v_saknas
+    from zeus_fasgrind_status f where f.project_id = p_project_id and f.nasta;
+  if v_saknas is not null then
+    raise exception 'zeus_spärr: grinden är inte grön, bevis saknas: %', v_saknas;
+  end if;
+  if not exists (select 1 from jsonb_array_elements(v_krav) k where (k ->> 'obligatorisk')::boolean) then
+    raise exception 'zeus_spärr: grinden har inga krav för steg %', v_steg + 1;
+  end if;
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, forfaller_at)
+  values ('ovrigt',
+          left('Steg upp: ' || bp.name || ' steg ' || v_steg || ' → ' || (v_steg + 1) || ' (' || zeus_steg_fas(v_steg + 1) || ')', 200),
+          left('Grinden till steg ' || (v_steg + 1) || ' är grön. Bevisen när du begärde:' || chr(10)
+               || (select string_agg('✓ ' || (k ->> 'rubrik') || ': ' || coalesce(k ->> 'bevis', '') || ' (' || coalesce(k ->> 'kalla', '') || ')', chr(10))
+                     from jsonb_array_elements(v_krav) k), 4000),
+          'Steget höjs till ' || (v_steg + 1) || ' (' || zeus_steg_fas(v_steg + 1) || ') när du trycker Höj steget i cellens Styrning. Grinden prövas igen då.',
+          'Projektet stannar på steg ' || v_steg || ' (' || bp.phase || '). Du kan begära igen senare.',
+          'fasgrind', p_project_id, 'normal', now() + interval '7 days')
+  returning id into v_beslut;
+  insert into zeus_steg_begaran (project_id, fran_steg, till_steg, agarbeslut_id, bevis)
+  values (p_project_id, v_steg, v_steg + 1, v_beslut, v_krav)
+  returning id into v_begaran;
+  return jsonb_build_object('begaran_id', v_begaran, 'beslut_id', v_beslut, 'project_id', p_project_id,
+                            'fran_steg', v_steg, 'till_steg', v_steg + 1, 'status', 'vantar');
+end $$;
+
+-- 195:s funktion, kopierad i sin helhet; tillägget (230) är att Zeus egen cell aldrig höjs till Lansering eller högre.
+create or replace function zeus_steg_verkstall(p_begaran_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  s zeus_steg_begaran;
+  a zeus_agarbeslut;
+  bp board_projects;
+  v_saknas text;
+  v_status text;
+  v_resultat text;
+begin
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren höjer steget';
+  end if;
+  select * into s from zeus_steg_begaran where id = p_begaran_id for update;
+  if not found then
+    raise exception 'zeus_spärr: begäran finns inte';
+  end if;
+  -- 230: Zeus egen cell går aldrig till marknaden (Tobias 2026-11-05).
+  if s.till_steg >= 3 and zeus_ar_egen_cell(s.project_id) then
+    raise exception 'zeus_spärr: Zeus egen cell går aldrig till marknaden';
+  end if;
+  select * into a from zeus_agarbeslut where id = s.agarbeslut_id for update;
+  if a.status <> 'ja' then
+    raise exception 'zeus_spärr: steget höjs bara efter ditt ja (beslutet är %)', a.status;
+  end if;
+  select * into bp from board_projects where id = s.project_id for update;
+  if zeus_fas_steg(bp.phase) is distinct from s.fran_steg then
+    v_status := 'inaktuell';
+    v_resultat := 'Projektet står inte längre på steg ' || s.fran_steg || ' (fas ' || bp.phase || '). Inget ändrades.';
+  elsif bp.status <> 'aktiv' then
+    v_status := 'misslyckad';
+    v_resultat := 'Projektet är ' || bp.status || '. Inget ändrades.';
+  else
+    select string_agg(f.rubrik, '; ' order by f.rubrik) filter (where f.obligatorisk and not f.uppfylld)
+      into v_saknas
+      from zeus_fasgrind_status f where f.project_id = s.project_id and f.till_steg = s.till_steg;
+    if v_saknas is not null then
+      v_status := 'misslyckad';
+      v_resultat := left('Grinden är inte längre grön, bevis saknas: ' || v_saknas || '. Inget ändrades.', 2000);
+    end if;
+  end if;
+  if v_status is null then
+    update board_projects set phase = zeus_steg_fas(s.till_steg) where id = s.project_id;
+    insert into board_phase_log (project_id, from_phase, to_phase, note)
+    values (s.project_id, bp.phase, zeus_steg_fas(s.till_steg), 'Fasgrinden (195): ägarens ja i beslut ' || a.id);
+    update zeus_steg_begaran set verkstalld_at = now() where id = s.id;
+    v_status := 'verkstalld';
+    v_resultat := 'Steget höjdes från ' || s.fran_steg || ' (' || bp.phase || ') till ' || s.till_steg || ' (' || zeus_steg_fas(s.till_steg) || ').';
+  end if;
+  update zeus_agarbeslut set status = v_status, resultat = v_resultat, verkstalld_at = now() where id = a.id;
+  select * into bp from board_projects where id = s.project_id;
+  return jsonb_build_object('begaran_id', s.id, 'project_id', s.project_id, 'status', v_status,
+                            'steg', zeus_fas_steg(bp.phase), 'fas', bp.phase, 'resultat', v_resultat);
+end $$;
+
 -- Det högsta steg Zeus höjer själv (klass A): 2 = Bygge. Steg 3 (Lansering) och uppåt är första gången
 -- projektet når andra människor och kräver ägarens ja (klass B).
 create or replace function zeus_steg_auto_max()
@@ -1207,6 +1335,10 @@ begin
   v_steg := zeus_fas_steg(bp.phase);
   if bp.status <> 'aktiv' or v_steg is null or v_steg >= 5 or zeus_projekt_pausar(p_project_id) then
     return jsonb_build_object('project_id', p_project_id, 'status', 'inget_steg', 'fas', bp.phase);
+  end if;
+  -- Zeus egen cell byter aldrig fas genom 230 ("Zeus skall aldrig gå till marknaden").
+  if zeus_ar_egen_cell(p_project_id) then
+    return jsonb_build_object('project_id', p_project_id, 'status', 'egen_cell', 'fas', bp.phase);
   end if;
   v_till := v_steg + 1;
   if exists (select 1 from zeus_steg_begaran s join zeus_agarbeslut a on a.id = s.agarbeslut_id
@@ -1288,6 +1420,7 @@ begin
     select s.project_id from zeus_cell_styrning s
      where s.grind_gron and s.status = 'aktiv' and s.steg is not null and s.steg < 5
        and coalesce(s.begaran_status, '') not in ('vantar', 'ja')
+       and not zeus_ar_egen_cell(s.project_id)  -- Zeus egen cell byter aldrig fas genom 230
      order by s.project_id
      limit 50
   loop
@@ -1364,6 +1497,13 @@ grant execute on function zeus_byggplan_foresla(uuid, jsonb, text, uuid) to serv
 revoke all on function zeus_byggplan_planeringsmal(uuid) from public, anon, authenticated;
 revoke all on function zeus_byggplan_planera() from public, anon, authenticated, service_role;
 revoke all on function zeus_stoppvakt() from public, anon, authenticated, service_role;
+revoke all on function zeus_ar_egen_cell(uuid) from public, anon, authenticated, service_role;
+revoke all on function zeus_steg_begar(uuid) from public, anon;
+revoke all on function zeus_steg_verkstall(uuid) from public, anon;
+grant execute on function zeus_steg_begar(uuid) to authenticated;
+grant execute on function zeus_steg_verkstall(uuid) to authenticated;
+revoke execute on function zeus_steg_begar(uuid) from service_role;
+revoke execute on function zeus_steg_verkstall(uuid) from service_role;
 revoke all on function zeus_steg_auto_max() from public, anon;
 grant execute on function zeus_steg_auto_max() to authenticated, service_role;
 revoke all on function zeus_steg_auto(uuid) from public, anon, authenticated;
@@ -1789,6 +1929,72 @@ begin
     test := '6. ett projekt utan mandat men med godkänd byggplan planeras när minst 5 kr återstår (zeus_byggplan_kvar)';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
+    -- 7. Zeus egen cell går aldrig till marknaden: inget automatiskt fassteg, och Lansering nekas för ägaren.
+    msg := null;
+    begin
+      select i.project_id into q from zeus_projekt_infra i where i.sjalv and i.repo = 'Carneteg/Project-Zeus';
+      if q is null then
+        insert into board_projects (name, thesis, status, slug) values ('Zeus självtest 230', 'Prov för Zeus egen cell.', 'aktiv', 'project-zeus')
+          returning id into q;
+        insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv)
+        values (q, 'project-zeus', 'Carneteg/Project-Zeus', '', 'klar', true);
+      end if;
+      update board_projects set status = 'aktiv', phase = 'Idé' where id = q;
+      perform set_config('request.jwt.claims', owner_claims, true);
+      ini := (zeus_initiativ_skapa(q, 'Prova självbygget') ->> 'id')::uuid;
+      perform zeus_milstolpe_skapa(ini, 'En självbyggd PR', 'En PR mergas', 'Ingen PR på en vecka');
+      perform set_config('request.jwt.claims', '', true);
+      if not coalesce((select grind_gron from zeus_cell_styrning where project_id = q), false) then
+        msg := 'provet fick ingen grön grind för cellen';
+      end if;
+      if msg is null then
+        perform zeus_fasgrind_svep();
+        perform set_config('request.jwt.claims', agent_claims, true);
+        r := zeus_steg_auto(q);
+        perform set_config('request.jwt.claims', '', true);
+        if (select phase from board_projects where id = q) <> 'Idé' or r ->> 'status' <> 'egen_cell'
+           or exists (select 1 from zeus_sjalvandring where vad = 'fas' and project_id = q) then
+          msg := 'Zeus egen cell bytte fas automatiskt: ' || coalesce(r::text, '');
+        end if;
+      end if;
+      if msg is null then
+        update board_projects set phase = 'Bygge' where id = q;
+        perform set_config('request.jwt.claims', owner_claims, true);
+        begin
+          perform zeus_steg_begar(q);
+          msg := 'ägaren kunde begära Lansering för Zeus egen cell';
+        exception when others then
+          if sqlerrm <> 'zeus_spärr: Zeus egen cell går aldrig till marknaden' then msg := 'fel spärr vid begäran: ' || sqlerrm; end if;
+        end;
+        perform set_config('request.jwt.claims', '', true);
+      end if;
+      if msg is null then
+        insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, status, besvarad_at)
+        values ('ovrigt', 'Steg upp: Zeus 2 → 3', 'Självtest 230: ett ja som inte får verkställas.', 'Höj.', 'Stanna.',
+                'fasgrind', q, 'ja', now())
+        returning id into t;
+        insert into zeus_steg_begaran (project_id, fran_steg, till_steg, agarbeslut_id, bevis)
+        values (q, 2, 3, t, '[]'::jsonb) returning id into t;
+        perform set_config('request.jwt.claims', owner_claims, true);
+        begin
+          perform zeus_steg_verkstall(t);
+          msg := 'ägaren kunde höja Zeus egen cell till Lansering';
+        exception when others then
+          if sqlerrm <> 'zeus_spärr: Zeus egen cell går aldrig till marknaden' then msg := 'fel spärr vid verkställandet: ' || sqlerrm; end if;
+        end;
+        perform set_config('request.jwt.claims', '', true);
+        if msg is null and (select phase from board_projects where id = q) <> 'Bygge' then
+          msg := 'cellens fas ändrades';
+        end if;
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('request.jwt.claims', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '7. Zeus egen cell går aldrig till marknaden: inget automatiskt fassteg, Lansering nekas vid begäran och verkställande';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', coalesce(old_claims, ''), true);
@@ -1799,7 +2005,7 @@ begin
     end if;
   end;
 
-  test := '7. rättigheter: Zeus fassteg bara för service_role, svepen och hjälparna är interna, ångra bara för ägaren';
+  test := '8. rättigheter: Zeus fassteg bara för service_role, svepen och hjälparna är interna, ångra bara för ägaren';
   ok := has_function_privilege('service_role', 'zeus_steg_auto(uuid)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_steg_auto(uuid)', 'execute')
     and not has_function_privilege('anon', 'zeus_steg_auto(uuid)', 'execute')
@@ -1823,6 +2029,10 @@ begin
     and not has_function_privilege('service_role', 'zeus_sjalvandring_angra(bigint)', 'execute')
     and not has_function_privilege('anon', 'zeus_sjalvandring_angra(bigint)', 'execute')
     and not has_function_privilege('service_role', 'zeus_steg_begar(uuid)', 'execute')
+    and has_function_privilege('authenticated', 'zeus_steg_begar(uuid)', 'execute')
+    and has_function_privilege('authenticated', 'zeus_steg_verkstall(uuid)', 'execute')
+    and not has_function_privilege('anon', 'zeus_steg_verkstall(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_ar_egen_cell(uuid)', 'execute')
     and not has_function_privilege('service_role', 'zeus_steg_verkstall(uuid)', 'execute')
     and has_table_privilege('authenticated', 'zeus_fasgrind_status', 'select')
     and not has_table_privilege('anon', 'zeus_roadmap', 'select')
