@@ -1,5 +1,5 @@
 -- 224: tiden ingår i planens ja, en vilande order håller inte sina sökvägar och en genererad fil krockar aldrig.
--- Självtestet ska ge 13 av 13 gröna; allt rullas tillbaka. Körs av tests/db/selftest.sh.
+-- Självtestet ska ge 20 av 20 gröna; allt rullas tillbaka. Körs av tests/db/selftest.sh.
 \set ON_ERROR_STOP on
 begin;
 do $$
@@ -9,7 +9,7 @@ begin
     n := n + 1;
     if not r.ok then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
-  if n <> 13 then raise exception '224: väntade 13 prov, fick %: %', n, fel; end if;
+  if n <> 20 then raise exception '224: väntade 20 prov, fick %: %', n, fel; end if;
   if fel <> '' then raise exception '224: självtest rött: %', fel; end if;
   if has_function_privilege('authenticated', 'zeus_byggorder_vilar(uuid)', 'execute')
      or has_function_privilege('anon', 'zeus_byggorder_vilar(uuid)', 'execute')

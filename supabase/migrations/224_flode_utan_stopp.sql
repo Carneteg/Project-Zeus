@@ -12,7 +12,8 @@
 --    Tillägget (märkt 224): en order i en godkänd plan får den väntade tiden som godkänd tid (godkand_min) utan
 --    en egen fråga, när tiden är högst bygge.tid_auto_max_min (ny, standard 30 min, 0 = av) och den väntade
 --    kostnaden ryms i orderns återstående budget. Händelsen byggorder_tid_auto loggas. Annars frågar Zeus precis
---    som i 207. En tid som ägaren själv har satt (210) gäller före.
+--    som i 207. En tid som ägaren själv har satt (210) gäller före. En väntande fråga om tiden för ordern blir
+--    inaktuell (zeus_agarbeslut_verkstall), så att ett sent ja inte ändrar den godkända tiden.
 -- 2. En vilande order håller inte sina sökvägar. zeus_byggorder_vilar(order): planerad order vars uppdrag ligger
 --    i felkön (failed, i_felko) med felet "Bygget stoppades: byggaren stoppade" (cloud/projektbygge.py, verktyget
 --    blockerad). zeus_byggorder_nasta är 212:s funktion, kopierad i sin helhet; tillägget är att en vilande
@@ -22,9 +23,11 @@
 --    slutade utan klar, varven, tidsgränsen), och 199:s modellbyte hoppar över "ordern går inte att bygga".
 --    Stoppvakten (197/210, del a) frågar ägaren en gång per felkötillfälle med rekommendationen nej. Bara
 --    ägarens ja (Kör igen) gör uppdraget pending igen; då är ordern inte vilande längre och håller sina sökvägar.
---    zeus_moln_nasta_bygge är 212:s funktion, kopierad i sin helhet; tillägget är att en order inte startar
---    medan en annan order i projektet med krockande sökvägar byggs, granskas eller har en aktiv körning. Det
---    fångar en vilande order som körs igen efter att ett syskon har tagit sökvägarna.
+--    zeus_moln_nasta_bygge är 212:s funktion, kopierad i sin helhet. Tilläggen: en order startar inte medan en
+--    annan order i projektet byggs, granskas eller har en aktiv körning och sökvägarna krockar eller någon av
+--    dem är större än bygge.order_max_sek (212:s "en stor order kör ensam" gäller även en vilande stor order som
+--    körs igen), och ett omförsök (order med uppdrag) startar inte när cellens budget är överbokad
+--    (zeus_byggplan_kvar < 0, t.ex. när syskon har förbrukat budgeten medan ordern vilade).
 -- 3. Genererade filer krockar aldrig. bygge.genererade_sokvagar (ny, text, kommaseparerad, standard
 --    "sites-admin/v3/index.html"). zeus_byggsokvagar_krock är 212:s funktion, kopierad i sin helhet; tillägget
 --    är att en sökväg i listan inte jämförs. Den läser nu en inställning och är därför stable i stället för
@@ -33,7 +36,10 @@
 --    Två parallella PR:er som båda ändrar sites-admin/v3/index.html får en konflikt i den genererade filen. Den
 --    löses alltid genom ombyggnad: ta main:s version av src/ plus grenens ändringar och kör
 --    node sites-admin/build.mjs, redigera aldrig filen för hand. CI (build.mjs --check) nekar en hopslagen fil
---    som inte är byggd från src/.
+--    som inte är byggd från src/. Konflikten löses alltså först vid merge och kräver en ombyggnad där.
+--    Inställningen gäller hela portföljen (alla projekt) och jämför exakta sökvägar: inga mönster, och en
+--    mapp (t.ex. sites-admin/v3/) krockar som förut med sina källfiler. zeus_byggsokvagar_genererade läses
+--    bara av Zeus egna funktioner och är stängd för API-rollerna.
 -- 4. zeus_selftest_flode_224(): prov för alla tre (positiva och negativa) i en återrullad transaktion.
 --    207:s självtest (zeus_selftest_tidsestimat) prövar ägarens fråga om tiden; det kopieras i sin helhet med en
 --    rad till som slår av bygge.tid_auto_max_min inom provets transaktion, och det tidigare försökets modellnamn
@@ -59,6 +65,8 @@ returns text[] language sql stable set search_path = public as $$
                           from unnest(string_to_array(coalesce(zeus_installning('bygge.genererade_sokvagar') #>> '{}', ''), ',')) x
                          where btrim(x) <> ''), array[]::text[])
 $$;
+-- Bara Zeus egna funktioner (security definer) läser listan; Kommandobryggan läser inställningen direkt.
+revoke all on function zeus_byggsokvagar_genererade() from public, anon, authenticated;
 
 -- 212:s funktion, kopierad i sin helhet; tillägget (224) är att en genererad fil aldrig jämförs.
 create or replace function zeus_byggsokvagar_krock(p_a text[], p_b text[])
@@ -173,16 +181,19 @@ returns uuid language sql stable security definer set search_path = public as $$
        where a.project_id = o.project_id and a.id <> o.id
          and a.bygg_leverantor = o.bygg_leverantor
          and (a.status in ('byggs', 'granskas') or k.id is not null))
-    -- 224: en order startar inte medan en annan order i projektet med krockande sökvägar byggs, granskas eller
-    -- har en aktiv körning (t.ex. en vilande order som ägaren kör igen efter att ett syskon tagit sökvägarna).
+    -- 224: en order startar inte medan en annan order i projektet byggs, granskas eller har en aktiv körning och
+    -- sökvägarna krockar, eller någon av de två är större än bygge.order_max_sek (212: en stor order kör ensam).
+    -- Det fångar en vilande order som ägaren kör igen efter att ett syskon har startat.
     and not exists (
       select 1 from zeus_byggorder a
       left join zeus_moln_korningar k on k.byggorder_id = a.id and k.status in ('begard', 'startad')
        where a.project_id = o.project_id and a.id <> o.id
          and (a.status in ('byggs', 'granskas') or k.id is not null)
-         and zeus_byggsokvagar_krock(a.sokvagar, o.sokvagar))
+         and (zeus_byggsokvagar_krock(a.sokvagar, o.sokvagar)
+              or greatest(a.budget_sek, o.budget_sek) > coalesce((zeus_installning('bygge.order_max_sek') #>> '{}')::numeric, 100)))
     and case when o.task_id is null then o.budget_sek >= 1 and o.budget_sek <= zeus_byggplan_kvar(o.project_id)
              else t.status = 'pending' and not coalesce(t.i_felko, false)
+              and zeus_byggplan_kvar(o.project_id) >= 0  -- 224: ett omförsök startar inte när cellens budget är överbokad
               and (t.nasta_forsok_at is null or t.nasta_forsok_at <= now())
               and not exists (select 1 from zeus_moln_korningar k where k.task_id = t.id and k.forsok = t.forsok
                                and not zeus_moln_omforsokbar(k.orsak)
@@ -215,6 +226,7 @@ declare
   v_tidigare text;
   v_agar jsonb;  -- 210: ägarens val för ordern (zeus_beslut_overstyr), annars null
   v_auto_max numeric := coalesce((zeus_installning('bygge.tid_auto_max_min') #>> '{}')::numeric, 30);  -- 224
+  v_tid uuid;  -- 224
 begin
   if zeus_request_role() not in ('service_role', '') then
     raise exception 'zeus_spärr: bara molnbygget sparar en förbedömning';
@@ -357,6 +369,12 @@ begin
       insert into agent_events (task_id, event_type, data) values (p_task, 'byggorder_tid_auto',
         jsonb_build_object('order', o.id, 'plan', o.plan_id, 'minuter', v_est, 'max_min', v_auto_max,
                            'prognos_sek', k.prognos, 'kvar_sek', v_kvar));
+      -- En äldre fråga om tiden för ordern gäller inte längre: ett sent ja får inte ändra den godkända tiden.
+      for v_tid in select t.agarbeslut_id from zeus_tidsbeslut t join zeus_agarbeslut a on a.id = t.agarbeslut_id
+                    where t.order_id = o.id and a.status = 'vantar' loop
+        perform zeus_agarbeslut_verkstall(v_tid, 'inaktuell',
+          'Tiden ' || v_est || ' min ingår i ditt ja till byggplanen (224); frågan behövs inte längre.');
+      end loop;
     end if;
     if o.godkand_min is null or (o.godkand_min < v_est and (v_agar ->> 'godkand_min') is null) then  -- 210: ägarens tid gäller
       insert into zeus_byggorder_forbedomning (order_id, task_id, typ, svarighet, risk, min_niva, steg, tokens_in, tokens_out,
@@ -555,7 +573,8 @@ returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
 declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
-  r jsonb; v jsonb; ide uuid; p uuid; o1 uuid; o2 uuid; o3 uuid; tk1 uuid; tk2 uuid; x uuid; msg text; i int;
+  r jsonb; v jsonb; ide uuid; p uuid; o1 uuid; o2 uuid; o3 uuid; tk1 uuid; tk2 uuid; x uuid; msg text; i int; fel text;
+  m text[] := array[]::text[];
   res text[] := array[]::text[];
   stopp text := 'Bygget stoppades: byggaren stoppade: ordern går inte att bygga: klart-när kräver filer utanför sökvägarna';
   bed jsonb := jsonb_build_object('typ', 'kod', 'svarighet', 'medel', 'min_niva', 2, 'tokens_in', 200000, 'tokens_out', 3000,
@@ -598,6 +617,7 @@ begin
     update zeus_installningar set varde = '3' where nyckel = 'bygge.max_parallel_per_project';
     update zeus_installningar set varde = '100' where nyckel = 'bygge.order_max_sek';
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
+    update zeus_installningar set varde = '"zeus-projekt-prov"' where nyckel = 'projekt.github_org';  -- 188
     delete from zeus_modell_budget;
     perform set_config('request.jwt.claims', owner_claims, true);
     r := zeus_ide_skapa('Flöde utan stopp självtest 224', jsonb_build_object(
@@ -714,6 +734,60 @@ begin
                         then 'händelsen byggorder_tid_auto saknas'
                         when (select count(*) from zeus_tidsbeslut t where t.order_id = o2) <> 1
                         then 'en ny fråga om tiden ställdes' else 'ok' end);
+    -- 1. den väntande frågan om 45 min blev inaktuell; ett sent ja ändrar inte den godkända tiden
+    fel := null;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    begin perform zeus_agarbeslut_svara(x, 'ja', 'Selftest 224: sent ja'); exception when others then fel := sqlerrm; end;
+    perform set_config('request.jwt.claims', '', true);
+    res := res || (case when x is null then 'ingen fråga om tiden att stänga'
+                        when (select status from zeus_agarbeslut where id = x) <> 'inaktuell'
+                        then 'frågan om tiden är ' || (select status from zeus_agarbeslut where id = x)
+                        when (select godkand_min from zeus_byggorder where id = o2) is distinct from 8
+                        then 'ett sent ja ändrade tiden' else 'ok' end);
+
+    -- Molnets urval (zeus_moln_nasta_bygge) med del 2 som äldsta order i portföljen.
+    update zeus_projekt_infra set status = 'klar', lease = null, lease_until = null where project_id = p;  -- 188
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.molnet';
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set created_at = '2000-01-01' where id = o2;
+    perform set_config('zeus.byggorder_fn', '', true);
+    m := m || (case when zeus_moln_nasta_bygge() is distinct from o2 then 'del 2 valdes inte' else 'ok' end);
+    -- P2: en annan order byggs; liten och utan krock: del 2 startar. Stor (eller del 2 stor): del 2 väntar.
+    -- Del 1 och 3 får ingen byggleverantör, så att 211:s leverantörsspridning inte är det som stoppar del 2.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set bygg_leverantor = null, bygg_modell = null where id in (o1, o3);
+    update zeus_byggorder set status = 'byggs' where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    m := m || (case when zeus_moln_nasta_bygge() is distinct from o2 then 'en liten order utan krock stoppade del 2' else 'ok' end);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set budget_sek = 101 where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    m := m || (case when zeus_moln_nasta_bygge() is not distinct from o2 then 'del 2 startade bredvid en stor order' else 'ok' end);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set budget_sek = 5 where id = o1;
+    update zeus_byggorder set budget_sek = 101 where id = o2;
+    perform set_config('zeus.byggorder_fn', '', true);
+    m := m || (case when zeus_moln_nasta_bygge() is not distinct from o2 then 'en stor del 2 startade bredvid en annan order' else 'ok' end);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set budget_sek = 100 where id = o2;
+    update zeus_byggorder set status = 'planerad' where id = o1;
+    -- krock: del 3 byggs med del 2:s källfil
+    update zeus_byggorder set status = 'byggs', sokvagar = array['sites-admin/v3/src/js/b.js'] where id = o3;
+    perform set_config('zeus.byggorder_fn', '', true);
+    m := m || (case when zeus_moln_nasta_bygge() is not distinct from o2 then 'del 2 startade med krockande sökvägar' else 'ok' end);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'planerad', sokvagar = array['sites-admin/v3/src/js/a.js'] where id = o3;
+    perform set_config('zeus.byggorder_fn', '', true);
+    -- P3-1: ett omförsök startar inte när cellens budget är överbokad (ett annat uppdrag har förbrukat 1 000 kr av 1 000)
+    perform set_config('zeus.projekt_fn', '1', true);
+    insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
+    values ('Selftest 224: förbrukat', (select id from zeus_workspaces where slug = 'projekt'), 'projekt', 5, p, 'bygg', 'pending')
+    returning id into x;
+    perform set_config('zeus.projekt_fn', '', true);
+    update agent_tasks set status = 'running', started_at = now() where id = x;
+    update agent_tasks set status = 'completed', completed_at = now(), cost_sek = 1000, result = 'Selftest 224' where id = x;
+    m := m || (case when zeus_byggplan_kvar(p) >= 0 then 'cellen blev inte överbokad'
+                    when zeus_moln_nasta_bygge() is not distinct from o2 then 'ett omförsök startade i en överbokad cell' else 'ok' end);
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', '', true);
@@ -736,8 +810,17 @@ begin
   test := 'tid: över bygge.tid_auto_max_min frågar Zeus som i 207'; ok := res[8] = 'ok'; detalj := res[8]; return next;
   test := 'tid: gränsen 0 frågar alltid'; ok := res[9] = 'ok'; detalj := res[9]; return next;
   test := 'tid: i en godkänd plan godkänns tiden utan fråga och loggas'; ok := res[10] = 'ok'; detalj := res[10]; return next;
-  test := 'rättigheter: API-rollerna når inte zeus_byggorder_vilar';
+  test := 'tid: en väntande fråga om tiden blir inaktuell och ett sent ja ändrar inget'; ok := res[11] = 'ok'; detalj := res[11]; return next;
+  test := 'molnet: ordern väljs (kontroll)'; ok := m[1] = 'ok'; detalj := m[1]; return next;
+  test := 'molnet: en liten order utan krock som byggs stoppar inte'; ok := m[2] = 'ok'; detalj := m[2]; return next;
+  test := 'molnet: en stor order som byggs kör ensam'; ok := m[3] = 'ok'; detalj := m[3]; return next;
+  test := 'molnet: en stor order startar inte bredvid en annan'; ok := m[4] = 'ok'; detalj := m[4]; return next;
+  test := 'molnet: krockande sökvägar mot en order som byggs'; ok := m[5] = 'ok'; detalj := m[5]; return next;
+  test := 'molnet: inget omförsök när cellens budget är överbokad'; ok := m[6] = 'ok'; detalj := m[6]; return next;
+  test := 'rättigheter: API-rollerna når inte zeus_byggorder_vilar eller listan över genererade filer';
   ok := not has_function_privilege('authenticated', 'zeus_byggorder_vilar(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggsokvagar_genererade()', 'execute')
+    and not has_function_privilege('anon', 'zeus_byggsokvagar_genererade()', 'execute')
     and not has_function_privilege('anon', 'zeus_byggorder_vilar(uuid)', 'execute')
     and not has_function_privilege('service_role', 'zeus_byggorder_vilar(uuid)', 'execute');
   detalj := null; return next;
