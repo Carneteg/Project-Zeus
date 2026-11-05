@@ -154,6 +154,22 @@
       "anmarkning": "Budget för idébevakningsuppdrag från schema med [IDÉBEVAKNING] (Tobias 2026-10-30, förslag 25 kr). Övriga uppdrag får standardbudgeten."
     },
     {
+      "id": "uppdrag.zeus_scout_budget_sek",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "uppdrag.zeus_scout_budget_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "uppdrag.zeus_scout_budget_sek"
+      },
+      "angra": true,
+      "status": "migration 238",
+      "sites": "att_bygga",
+      "anmarkning": "Budget för Zeus Scout-uppdrag från schema med [ZEUS-SCOUT] (Tobias spec 2026-11-05, 25 kr per körning som idébevakningen). Övriga uppdrag får standardbudgeten."
+    },
+    {
       "id": "fordelning.lage",
       "omrade": "budgetar",
       "kalla": {
