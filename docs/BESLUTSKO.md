@@ -62,6 +62,9 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   budgeten"). Ryms höjningen inte frågar Zeus som förut. Ägaren höjer själv med
   `zeus_byggorder_hoj_budget(order, budget, motivering)`; ett uppdrag i felkön körs då igen och en order som
   stoppades på budget hämtas igen.
+  Ordrar i felkön som stoppades på budget löser stoppvakten själv (klass A): Zeus höjer med beloppet ur stoppets
+  egen prognos, inom samma ramar, och kör uppdraget igen (`felko_kor_igen`, aktor `zeus`); ingen fråga om felkön
+  ställs. Ett avfärdat uppdrag hämtar bara ägaren.
 
 ## Arbetsläget
 

@@ -1,4 +1,4 @@
--- 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas. Självtestet ska ge 13 av 13 gröna och
+-- 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas. Självtestet ska ge 17 av 17 gröna och
 -- rättigheterna stämma; sedan mutationsprov: tas en spärr, loggningen, återstarten, Zeus egen höjning eller golvet bort
 -- ska rätt prov i zeus_selftest_byggorder_budget_229() bli rött. Varje mutation rullas tillbaka.
 -- Körs av tests/db/selftest.sh.
@@ -11,7 +11,7 @@ begin
     n := n + 1;
     if not r.ok then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
-  if n <> 13 then raise exception '229: väntade 13 prov, fick %: %', n, fel; end if;
+  if n <> 17 then raise exception '229: väntade 17 prov, fick %: %', n, fel; end if;
   if fel <> '' then raise exception '229: självtest rött: %', fel; end if;
   if has_function_privilege('anon', 'zeus_byggorder_hoj_budget(uuid, numeric, text)', 'execute')
      or has_function_privilege('anon', 'zeus_byggorder_budget_zeus(uuid, numeric, text)', 'execute')
@@ -89,6 +89,14 @@ select pg_temp.mutera('zeus_byggorder_hoj_budget(uuid,numeric,text)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_hoj_budget(uuid,numeric,text)',
+  'or (v_stoppad and t.status = ''cancelled'')', '', '(h)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_kor_igen(uuid,uuid,boolean,text,text)',
+  'values (p_task, ''felko_kor_igen'',', 'values (p_task, ''felko_x'',', '(g)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_hoj_budget(uuid,numeric,text)',
   'not zeus_byggorder_budgetstopp(o.id)', 'false', '(h)');
 rollback;
 begin;
@@ -118,4 +126,100 @@ rollback;
 begin;
 select pg_temp.mutera('zeus_byggdel_stor(jsonb)',
   'coalesce(p_del ->> ''klass'', '''') = ''koda-stor''', 'false', '(l)');
+rollback;
+-- Granskningen av #549: taken, rollerna, statusen, planen, körningen, ångra, triggern, provflaggan och golvet.
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_hinder(uuid,numeric)',
+  'if v_extra > v_tak then
+    return ''höjningen ryms inte i växelns', 'if false then
+    return ''höjningen ryms inte i växelns', '(d)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_hinder(uuid,numeric)',
+  'if v_extra > v_tak then
+    return ''höjningen ryms inte i Zeus', 'if false then
+    return ''höjningen ryms inte i Zeus', '(d)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_hinder(uuid,numeric)',
+  'v_extra := p_budget - case', 'v_extra := 0 - case', '(d)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_zeus(uuid,numeric,text)',
+  'if zeus_request_role() not in (''service_role'', '''') then', 'if false then', '(i)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv(uuid,numeric,text,text,jsonb)',
+  'elsif o.status not in (''planerad'', ''byggs'') then', 'elsif false then', '(i)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_hoj_budget(uuid,numeric,text)',
+  'or not exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = ''godkand'')', 'or false', '(h)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_hoj_budget(uuid,numeric,text)',
+  'or exists (select 1 from zeus_moln_korningar k where k.byggorder_id = o.id and k.status in (''begard'', ''startad''))', '', '(c)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_sjalvandring_angra(bigint)', 'or o.budget_sek <> s.till::numeric', '', '(i)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_sjalvandring_angra(bigint)',
+  'or exists (select 1 from agent_tasks t where t.id = o.task_id and t.status in (''claimed'', ''running'', ''waiting_approval''))', '', '(i)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_uppdrag_byggorder_budget()', '= new.id::text then', '<> ''x'' then', '(h)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'and coalesce(current_setting(''zeus.modellbudget_prov'', true), '''') <> ''1'' then
+      v_hoj', 'then
+      v_hoj', '(j)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_nasta(uuid)',
+  'least(zeus_byggdel_budget_golv(d), zeus_byggplan_kvar(p_projekt), v_order_max, 500)',
+  'least(zeus_byggdel_budget_golv(d), zeus_byggplan_kvar(p_projekt), 500)', '(l)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budgetstopp(uuid)',
+  '(Budgeten räcker inte|budget_sp|budget tog slut|Stoppad vid kostnadstak|ingen modell ryms)', '.', '(h)');
+rollback;
+-- 229 efter granskningen: felkön, svepet och låset.
+begin;
+select pg_temp.mutera('zeus_stoppvakt()', 'perform zeus_byggorder_budget_svep();', 'null;', '(n)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
+  'when t.id is null or not (t.status = ''failed'' and coalesce(t.i_felko, false)) then', 'when false then', '(p)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
+  'when not zeus_byggorder_budgetstopp(o.id) then', 'when false then', '(n)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
+  'v_hinder := zeus_byggorder_budget_hinder(o.id, p_budget);', 'null;', '(n)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv_felko(uuid,numeric,text,text,jsonb)',
+  'values (''budget'', o.project_id', 'values (''prognos'', o.project_id', '(n)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_behov(uuid)', 'v_brist := m[1]::numeric - v_kvar;', 'v_brist := 0;', '(n)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_svep()', 'if zeus_byggorder_valj_auto(x.id) is not null then', 'if false then', '(o)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_zeus(uuid,numeric,text)', 'if v_felko or', 'if false and', '(p)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_hoj_budget(uuid,numeric,text)', 'perform zeus_byggorder_budget_las(p_order);', 'null;', '(q)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_sjalv(uuid,numeric,text,text,jsonb)', 'perform zeus_byggorder_budget_las(p_order);', 'null;', '(q)');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_budget_las(uuid)', 'for update', '', '(q)');
 rollback;
