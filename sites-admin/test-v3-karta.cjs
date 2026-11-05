@@ -37,18 +37,20 @@ const bas = () => ({
   ],
 });
 
-function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
+function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = {}) {
   const noder = new Map(), anrop = [], fragor = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, dataset: {}, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {} }); return noder.get(id); };
   const fraga = (tabell) => {
     const k = { select() { return k; }, order() { return k; }, limit() { return k; }, eq() { return k; }, in() { return k; },
-      then(f, r) { return Promise.resolve(tabell === felTabell ? { data: null, error: { message: 'nej' } } : { data: data[tabell] || [], error: null }).then(f, r); } };
+      // vanta(tabell) kan hålla kvar en läsning: { vent: löfte, bild: data som läsningen ger när löftet släpps }.
+      then(f, r) { const g = vanta ? vanta(tabell) : null, bild = g ? g.bild : data[tabell] || [];
+        return Promise.resolve(g && g.vent).then(() => (tabell === felTabell ? { data: null, error: { message: 'nej' } } : { data: bild, error: null })).then(f, r); } };
     return k;
   };
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, rpc: async (n, a) => { anrop.push([n, a]); return rpcSvar ? rpcSvar(n, a) : { data: { id: U(50), kort: a.p_kort, status: 'ny', ny: true }, error: null }; } };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, crypto: { randomUUID: () => U(99) }, fetch: async () => ({ ok: false }), URL, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyKarta=vyKarta;this.KARTA=KARTA;this.vagSteg=kartaVagSteg;this.oppna=kartaOppnaKort;this.skicka=kartaSkicka;this.BYGGDA=BYGGDA;this.RUTTER=RUTTER;this.hantRader=hantRader;this.hantTabell=hantTabell;this.kort=(k,o)=>{kartaKort[k]=o;};', ctx);
+  vm.runInContext(kod + ';this.vyKarta=vyKarta;this.KARTA=KARTA;this.vagSteg=kartaVagSteg;this.oppna=kartaOppnaKort;this.skicka=kartaSkicka;this.BYGGDA=BYGGDA;this.RUTTER=RUTTER;this.hantRader=hantRader;this.hantTabell=hantTabell;this.svara=kartaSvara;this.rutt=(id)=>{aktuellRutt=id?{id}:null;};this.kort=(k,o)=>{kartaKort[k]=o;};', ctx);
   return { ctx, nod, anrop, fragor, h: () => nbsp(nod('vy').innerHTML), p: () => nbsp(nod('kartaPanel').innerHTML) };
 }
 
@@ -190,6 +192,60 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
     assert((tab.match(/class="hant-rad"/g) || []).length === 3, 'en rad per händelse');
   }
 
+  // Byggordrarna: vem som bygger och granskar på en del i planen, och Senaste bygge ur den godkända planen.
+  {
+    const T2 = new Date(Date.now() - 72e5).toISOString();
+    const order = (id, plan, del, status, x = {}) => ({ id: U(id), plan_id: U(plan), project_id: P, del_nr: del, status, kostnad_sek: null, utfall: null,
+      bygg_leverantor: null, bygg_modell: null, granskare_leverantor: null, granskare_modell: null, created_at: T2, uppdaterad_at: T2, ...x });
+    const d = bas();
+    d.zeus_byggplaner = [{ id: U(60), project_id: P, version: 4, status: 'ersatt' }, { id: U(61), project_id: P, version: 5, status: 'godkand' }];
+    d.zeus_byggorder = [
+      // Den gamla stoppade ordern ur den ersatta planen är senast ändrad, men ska inte visas.
+      order(70, 60, 1, 'stoppad', { utfall: 'Planen ersattes av version 5', uppdaterad_at: T, bygg_leverantor: 'anthropic', bygg_modell: 'claude-gammal-1' }),
+      order(71, 61, 1, 'granskas', { kostnad_sek: 6.19, bygg_leverantor: 'anthropic', bygg_modell: 'claude-sonnet-9', granskare_leverantor: 'gemini_vertex_eu', granskare_modell: 'gemini-9-pro' }),
+      order(72, 61, 3, 'planerad'),
+    ];
+    d.zeus_roadmap.push({ niva: 'projekt', project_id: P, kolumn: 'pagar', rubrik: 'Del 1: Skelett', detalj: 'Granskas · 6.19 kr', ref: 'plan v5', ordning: 1, kalla: 'byggplan' });
+    d.zeus_audit.push(audit('senaste_bygge', 'Senaste bygge och granskning', 'Del 1 stoppad: Planen ersattes av version 5', 'fel', P));
+    s = await lagen(d); h = s.h();
+    const modeller = 'byggare Claude Sonnet 9 (Anthropic) · granskare Gemini 9 Pro (Vertex EU)';
+    assert(h.includes('Granskas · 6.19 kr · ' + modeller), 'en order som granskas visar byggare och granskare på kortet');
+    assert(/<b>Del 3: Fristående körare<\/b>(?!<span class="dampad">[^<]*byggare)/.test(h) && !/Del 3: Fristående körare<\/b><span[^>]*>[^<]*(byggare|granskare)/.test(h), 'en planerad order utan vald modell visar ingen modell');
+    assert(!h.includes('Planen ersattes') && !h.includes('Gammal'), 'den ersatta planens stoppade order visas inte');
+    s.ctx.oppna('roadmap:del-1:-skelett'); p = s.p();
+    assert(p.includes(modeller) && p.includes('plan v5'), 'panelen visar samma rader');
+    s.ctx.oppna('byggplan'); p = s.p();
+    assert(p.includes('data-karta-lage="info"') && p.includes('Del 1 granskas · ' + modeller) && !p.includes('stoppad'), 'Senaste bygge visar den godkända planens order, som info medan den granskas');
+    // En godkänd order i den godkända planen är grön.
+    { const g = { ...d, zeus_byggorder: d.zeus_byggorder.map((o) => o.id === U(71) ? { ...o, status: 'godkand', utfall: 'Klar' } : o) };
+      const t = await lagen(g); t.ctx.oppna('byggplan');
+      assert(t.p().includes('data-karta-lage="ok"') && t.p().includes('Del 1 godkänd: Klar'), 'godkänd order är grön'); }
+    s.ctx.oppna('cell:' + P); p = s.p();
+    assert(!p.includes('Planen ersattes') && !p.includes('data-karta-lage="fel"'), 'cellen är inte röd av den ersatta planen');
+    // Utan godkänd plan: senast ändrade ordern som inte hör till en ersatt plan. Okänd leverantör visas rått, escapat.
+    d.zeus_byggplaner = [{ id: U(60), project_id: P, version: 4, status: 'ersatt' }, { id: U(61), project_id: P, version: 5, status: 'forslag' }];
+    d.zeus_byggorder[1] = order(71, 61, 1, 'underkand', { utfall: 'Testerna <b>röda</b>', granskare_leverantor: '<i>lev' });
+    s = await lagen(d); h = s.h();
+    assert(h.includes('Del 1 underkänd: Testerna &lt;b&gt;röda&lt;/b&gt; · granskare &lt;i&gt;lev') && !h.includes('<i>lev') && !h.includes('Planen ersattes'), 'senaste icke ersatta ordern, escapat');
+    // Bara ersatta planer: den stoppade auditraden blir info, inte röd.
+    { const e = { ...d, zeus_byggplaner: [{ id: U(60), project_id: P, version: 4, status: 'ersatt' }, { id: U(61), project_id: P, version: 5, status: 'ersatt' }] };
+      const t = await lagen(e); t.ctx.oppna('byggplan');
+      assert(t.p().includes('data-karta-lage="info"') && t.p().includes('Ingen aktuell byggorder') && !t.p().includes('data-karta-lage="fel"'), 'bara ersatta planer ger ingen röd rad'); }
+    // Första ordern granskas och auditen har ingen rad än: Senaste bygge visar ordern som info.
+    { const f = { ...d, zeus_audit: d.zeus_audit.filter((a) => a.kontroll !== 'senaste_bygge'),
+        zeus_byggplaner: [{ id: U(61), project_id: P, version: 5, status: 'godkand' }], zeus_byggorder: [order(71, 61, 1, 'granskas')] };
+      const t = await lagen(f); t.ctx.oppna('byggplan');
+      assert(t.p().includes('data-karta-lage="info"') && t.p().includes('Del 1 granskas'), 'första ordern visas innan auditen har en rad'); }
+    // Leverantörens namn ur databasen behåller vilken Gemini-väg det är.
+    { vm.runInContext("ckLevRader=new Map([['gemini_vertex_eu',{namn:'Google Gemini (Vertex AI, EU)'}],['gemini_aistudio',{namn:'Google Gemini (AI Studio)'}]]);this.levN=kartaLevNamn;", s.ctx);
+      const v = s.ctx.levN('gemini_vertex_eu', 'Gemini 9 Pro'), a = s.ctx.levN('gemini_aistudio', 'Gemini 9 Pro');
+      vm.runInContext('ckLevRader=new Map();', s.ctx);
+      assert(v === 'Vertex AI, EU' && a === 'AI Studio', 'Vertex EU och AI Studio skiljs åt: ' + v + ' / ' + a); }
+    // Byggordrarna som inte kan läsas: auditraden står kvar som den är och källan sägs ut.
+    s = setup(d, 'zeus_byggorder'); await s.ctx.vyKarta();
+    s.ctx.oppna('bryggan'); assert(s.p().includes('byggordrarna') && s.h().includes('Planen ersattes'), 'oläsbara byggordrar ändrar inget och sägs ut');
+  }
+
   // Tom databas: inget väntar, inget påhittat.
   s = setup({ zeus_beslutsko: [], zeus_roadmap: [], zeus_audit: [], zeus_cell_ekonomi: [], zeus_cell_styrning: [], zeus_felko: [], zeus_handelselogg: [], zeus_claude_instruktioner: [] });
   await s.ctx.vyKarta(); h = s.h();
@@ -204,8 +260,116 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
   await s.ctx.vyKarta(); h = s.h();
   assert(h.includes('Cellerna kunde inte läsas'), 'cellerna som inte kan läsas sägs ut');
 
-  // Inga skrivningar och ingen hemlig nyckel.
-  const src = read('v3/src/js/56-karta.js');
-  assert(!/\.insert\(|\.update\(|\.delete\(|service_role/.test(src) && (src.match(/sb\.rpc\(/g) || []).length === 1 && src.includes("sb.rpc('zeus_claude_instruktion_skapa'"), 'vyn läser och skriver bara instruktioner till Claude');
+  // Ja och Nej på frågor som väntar (56b-karta-svar.js, Tobias 2026-11-05): samma svar som i Beslutskön.
+  {
+    const med = (extra = {}) => { const d = bas();
+      d.zeus_agarbeslut = [{ id: U(10), typ: 'merge_pr', status: 'vantar', project_id: null, vid_ja: 'Kvittot <mergas>', vid_nej: 'Inget mergas', fragat_av: 'claude' },
+        { id: U(11), typ: 'ovrigt', status: 'vantar', project_id: P, vid_ja: 'Del 2 körs om', vid_nej: 'Del 2 stannar', fragat_av: 'stoppvakt' }];
+      d.zeus_beslutsko[1].beskrivning = 'Del 1 väntar på ditt ja till tiden. ' + 'x'.repeat(200);
+      d.zeus_beslutsko[0].belopp_sek = 250;
+      return Object.assign(d, extra); };
+    // Raden har inga knappar (raden öppnar panelen); den säger att svaret ges där, bara för ägarbeslut som väntar.
+    let d = med(); d.zeus_beslutsko.push({ kalla: 'styrelse', id: U(12), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Styrelsen frågar', prioritet: 'normal', skapad_at: T, svar: 'board_requests' });
+    s = setup(d); await s.ctx.vyKarta(); h = s.h();
+    assert(!h.includes('data-karta-ja') && !/<li[^>]*role="button"[^>]*>(?:(?!<\/li>).)*<button/s.test(h), 'inga Ja/Nej och inga knappar i raderna');
+    assert.equal((h.match(/Öppna för att svara Ja eller Nej\./g) || []).length, 2, 'två ägarbeslut säger hur man svarar');
+    assert(h.includes('data-karta-svar-rad="' + U(11) + '"') && h.includes('data-karta-svar-rad="' + U(10) + '"') && !h.includes('data-karta-svar-rad="' + U(12) + '"'), 'inte styrelsen, felkön eller rött i audit');
+    assert(h.includes('Del 1 väntar på ditt ja till tiden.') && h.includes('x'.repeat(100) + '…') && !h.includes('x'.repeat(141)), 'förklaringen kort på kortet');
+    for (const k of ['felko', 'audit:ci_main', 'beslutsko', 'beslut:' + U(12), 'cell:' + P]) {
+      s.ctx.oppna(k); p = s.p();
+      assert(!p.includes('data-karta-ja') && !p.includes('svarar inte på frågan'), k + ': inga knappar och ingen hänvisning');
+    }
+    s.ctx.oppna('beslut:' + U(10)); p = s.p();
+    ordning(p, ['data-karta-lage="vantar"', 'Ja betyder:', 'Kvittot &lt;mergas&gt;', 'Nej betyder:', 'Inget mergas', 'Belopp: <span class="num">', 'data-karta-ja="ja"', 'data-karta-ja="nej"', 'Det här kan du göra', 'Säg till Claude', 'id="kartaText"', 'Texten här svarar inte på frågan – använd Ja eller Nej.', 'data-karta-skicka']);
+    assert(!p.includes('Kvittot <mergas>'), 'Ja betyder escapas');
+    // Ja: zeus_agarbeslut_svara med frågans id och ja, knappen visar Sparar… medan det sparas, sedan läses vyn om.
+    let underTiden = '';
+    d = med();
+    s = setup(d, null, { rpcSvar: (n, a) => { underTiden = s.p(); d.zeus_beslutsko = d.zeus_beslutsko.filter((r) => r.id !== a.p_id); return { data: { id: a.p_id, status: a.p_svar }, error: null }; } });
+    await s.ctx.vyKarta(); s.ctx.rutt('karta'); s.ctx.oppna('beslut:' + U(11));
+    await s.ctx.svara(U(11), 'ja');
+    assert.deepEqual(s.anrop, [['zeus_agarbeslut_svara', { p_id: U(11), p_svar: 'ja', p_kommentar: null }]], 'Ja svarar frågan');
+    assert(/data-karta-ja="ja" disabled>Sparar…</.test(underTiden) && /data-karta-ja="nej" disabled>Nej</.test(underTiden), 'avstängt med Sparar… medan det sparas');
+    assert.equal(s.nod('toast').textContent, 'Ja sparat. Zeus verkställer.', 'resultatet visas');
+    assert(!s.h().includes('data-karta-kort="beslut:' + U(11) + '"') && s.h().includes('data-karta-kort="beslut:' + U(10) + '"') && /id="kartaPanel"[^>]* hidden>/.test(s.h()), 'vyn läses om och kortet försvinner');
+    await s.ctx.svara(U(11), 'ja');
+    assert.equal(s.anrop.length, 1, 'ett besvarat kort svarar inte igen');
+    // Nej: samma anrop med nej.
+    d = med();
+    s = setup(d, null, { rpcSvar: (n, a) => { d.zeus_beslutsko = d.zeus_beslutsko.filter((r) => r.id !== a.p_id); return { data: { id: a.p_id, status: a.p_svar }, error: null }; } });
+    await s.ctx.vyKarta(); s.ctx.rutt('karta'); s.ctx.oppna('beslut:' + U(10)); await s.ctx.svara(U(10), 'nej');
+    assert.deepEqual(s.anrop, [['zeus_agarbeslut_svara', { p_id: U(10), p_svar: 'nej', p_kommentar: null }]], 'Nej svarar frågan');
+    assert(s.nod('toast').textContent === 'Nej sparat.' && !s.h().includes('data-karta-kort="beslut:' + U(10) + '"'), 'nej sparat och kortet borta');
+    // Byter ägaren vy medan svaret sparas ritas Zeus just nu inte om över den nya vyn.
+    d = med();
+    s = setup(d, null, { rpcSvar: (n, a) => { s.ctx.rutt('hem'); s.nod('vy').innerHTML = 'HEM'; d.zeus_beslutsko = d.zeus_beslutsko.filter((r) => r.id !== a.p_id); return { data: { id: a.p_id, status: a.p_svar }, error: null }; } });
+    await s.ctx.vyKarta(); s.ctx.rutt('karta'); s.ctx.oppna('beslut:' + U(11)); await s.ctx.svara(U(11), 'ja');
+    assert(s.anrop.length === 1 && s.nod('toast').textContent === 'Ja sparat. Zeus verkställer.' && s.h() === 'HEM', 'ingen omritning efter bytt vy');
+    // Fel: visas i panelen utan prefix, knapparna släpps och vyn står kvar.
+    d = med();
+    s = setup(d, null, { rpcSvar: () => ({ data: null, error: { message: 'zeus_spärr: frågan är redan besvarad (ja)' } }) });
+    await s.ctx.vyKarta(); s.ctx.rutt('karta'); s.ctx.oppna('beslut:' + U(11)); await s.ctx.svara(U(11), 'ja');
+    p = s.p();
+    assert(p.includes('Svaret sparades inte: frågan är redan besvarad (ja)') && !p.includes('zeus_spärr') && /data-karta-ja="ja">Ja</.test(p) && !/data-karta-ja="[a-z]+" disabled/.test(p), 'felet visas och knapparna släpps');
+    assert.equal(s.anrop.length, 1, 'inget nytt försök av sig självt');
+    await s.ctx.vyKarta(); assert(s.p().includes('Svaret sparades inte'), 'felet står kvar medan frågan väntar');
+    // Är frågan borta vid omläsningen glöms felet; kommer den tillbaka visas inget gammalt fel.
+    const fragan = d.zeus_beslutsko[1]; d.zeus_beslutsko = [d.zeus_beslutsko[0]];
+    await s.ctx.vyKarta(); d.zeus_beslutsko.push(fragan); await s.ctx.vyKarta(); s.ctx.oppna('beslut:' + U(11));
+    assert(!s.p().includes('Svaret sparades inte') && s.p().includes('data-karta-ja="ja"'), 'gammalt fel rensas');
+    // Ett anrop som kastar låser frågan: okänt om svaret sparades.
+    s = setup(med(), null, { rpcSvar: () => { throw new Error('transport'); } });
+    await s.ctx.vyKarta(); s.ctx.oppna('beslut:' + U(11)); await s.ctx.svara(U(11), 'nej');
+    p = s.p();
+    assert(p.includes('Okänt om svaret sparades') && /data-karta-ja="ja" disabled/.test(p), 'kastat anrop låser');
+    await s.ctx.svara(U(11), 'ja'); assert.equal(s.anrop.length, 1, 'låst fråga svarar inte igen');
+    // En fråga som redan är besvarad i zeus_agarbeslut får inga knappar; okänt id och kort utan fråga skickar inget.
+    d = med(); d.zeus_agarbeslut[0].status = 'ja';
+    s = setup(d); await s.ctx.vyKarta();
+    assert(!s.h().includes('data-karta-svar-rad="' + U(10) + '"') && s.h().includes('data-karta-svar-rad="' + U(11) + '"'), 'besvarad fråga har inga knappar');
+    await s.ctx.svara(U(10), 'ja'); await s.ctx.svara(U(20), 'ja'); await s.ctx.svara(U(11), 'kanske');
+    assert.equal(s.anrop.length, 0, 'inget anrop utan väntande fråga eller med fel svar');
+    // Kan zeus_agarbeslut inte läsas finns inga knappar, bara en väg till Beslutskön.
+    s = setup(med(), 'zeus_agarbeslut'); await s.ctx.vyKarta(); h = s.h();
+    assert(!h.includes('data-karta-ja') && (h.match(/Svara i Beslutskön\./g) || []).length === 2, 'oläst: raden hänvisar till Beslutskön');
+    s.ctx.oppna('beslut:' + U(10)); p = s.p();
+    assert(!p.includes('data-karta-ja') && p.includes('Svaren kunde inte läsas – svara i Beslutskön') && p.includes('href="#beslut"') && p.includes('svarar inte på frågan'), 'oläst: inga knappar i panelen, länk till Beslutskön');
+    await s.ctx.svara(U(10), 'ja'); assert.equal(s.anrop.length, 0, 'oläst fråga kan inte besvaras här');
+    // Saknas vid_nej visas inte heller några knappar.
+    d = med(); d.zeus_agarbeslut[1].vid_nej = ''; s = setup(d); await s.ctx.vyKarta(); s.ctx.oppna('beslut:' + U(11));
+    assert(!s.p().includes('data-karta-ja') && s.p().includes('Svaren kunde inte läsas'), 'utan Nej betyder inga knappar');
+    // Ett sparat svar står kvar (låst) tills en ny bild visar att kortet är borta.
+    d = med();
+    s = setup(d, null, { rpcSvar: (n, a) => ({ data: { id: a.p_id, status: a.p_svar }, error: null }) });
+    await s.ctx.vyKarta(); s.ctx.rutt('karta'); s.ctx.oppna('beslut:' + U(11)); await s.ctx.svara(U(11), 'ja');
+    p = s.p();
+    assert(p.includes('Ja sparat. Zeus verkställer.') && /data-karta-ja="ja" disabled/.test(p), 'sparat svar låst medan kortet syns');
+    await s.ctx.svara(U(11), 'nej'); assert.equal(s.anrop.length, 1, 'inget andra svar');
+    d.zeus_beslutsko = [d.zeus_beslutsko[0]]; await s.ctx.vyKarta(); d.zeus_beslutsko = med().zeus_beslutsko; await s.ctx.vyKarta(); s.ctx.oppna('beslut:' + U(11));
+    assert(!s.p().includes('Ja sparat') && !/data-karta-ja="ja" disabled/.test(s.p()), 'låset släpps först när kortet varit borta');
+    // Överlappande omläsningar: en äldre omläsning som blir klar sist ritar inte och ändrar inget läge.
+    {
+      let slapp, forsta = true; d = med();
+      const gammalBild = d.zeus_beslutsko.slice(), vent = new Promise((r) => { slapp = r; });
+      const vanta = (t) => (t === 'zeus_beslutsko' && forsta ? ((forsta = false), { vent, bild: gammalBild }) : null);
+      s = setup(d, null, { vanta });
+      const gammal = s.ctx.vyKarta();
+      d.zeus_beslutsko = [d.zeus_beslutsko[0]];
+      await s.ctx.vyKarta();
+      assert(!s.h().includes('beslut:' + U(11)), 'nyare bilden ritad');
+      slapp(); await gammal;
+      assert(!s.h().includes('beslut:' + U(11)) && s.h().includes('beslut:' + U(10)), 'den gamla bilden ritar inte över den nya');
+      // Har ägaren gått till en annan vy ritar en omläsning ingenting.
+      s.ctx.rutt('hem'); s.nod('vy').innerHTML = 'HEM'; await s.ctx.vyKarta();
+      assert.equal(s.h(), 'HEM', 'ingen omläsning över en annan vy');
+    }
+  }
+
+  // Inga skrivningar och ingen hemlig nyckel. Vyn anropar exakt två RPC:er: instruktioner till Claude och
+  // ägarens svar på en fråga (samma som Beslutskön).
+  const src = read('v3/src/js/56-karta.js') + read('v3/src/js/56a-karta-lage.js') + read('v3/src/js/56b-karta-svar.js');
+  assert(!/\.insert\(|\.update\(|\.delete\(|service_role/.test(src), 'vyn skriver bara via RPC och utan hemlig nyckel');
+  assert.deepEqual((src.match(/sb\.rpc\(\s*'([a-z_]+)'/g) || []).sort(), ["sb.rpc('zeus_agarbeslut_svara'", "sb.rpc('zeus_claude_instruktion_skapa'"], 'bara zeus_claude_instruktion_skapa och zeus_agarbeslut_svara');
+  assert.equal((src.match(/sb\.rpc\(/g) || []).length, 2, 'inga andra RPC-anrop');
   console.log('test-v3-karta: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

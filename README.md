@@ -13,6 +13,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 - **Prognos och export 219:** installerad 2026-11-05, självtest 3/3, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-219-DRIFT-2026-11-05.md).
 - **Självtester mot platstaket 220:** installerad 2026-11-05; aterstallning 4/4 och leveranssteg 8/8 i drift, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-220-DRIFT-2026-11-05.md).
 - **Byggagenternas aktivitet 221:** installerad 2026-11-05, självtest 5/5, advisors oförändrade. Codex, Claude Code, Kimi och Zeus byggare rapporteras var tionde minut. Se [driftkvittot](docs/reviews/MIGRATION-221-DRIFT-2026-11-05.md).
+- **Klassen las-stor 223:** installerad 2026-11-05, självtest 6/6, advisors oförändrade. Stora läsuppdrag (minst 100 000 tokens) går bara till Vertex AI i EU när växeln har driftsatts om. Se [driftkvittot](docs/reviews/MIGRATION-223-DRIFT-2026-11-05.md).
 - **Samordning:** aktuella roller och beroenden står i [koordineringsplanen](docs/plan/KOORDINERING-2026-11-04.md). Öppna PR:er, ägarbeslut och verifierade driftbevis är skilda steg.
 
 **Driftkvitto 216 (kompletterat 2026-11-04):** mjuk kostnadsvarning är installerad sedan 2026-11-03, med 4/4 godkända driftprov. Ett skarpt 80 %-utfall är ännu inte verifierat. Se [kvittot](docs/reviews/MIGRATION-216-DRIFT-2026-11-03.md).
