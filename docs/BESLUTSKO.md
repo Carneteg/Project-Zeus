@@ -70,8 +70,9 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   stoppades på budget hämtas igen.
   Ordrar i felkön som stoppades på budget löser stoppvakten själv (klass A): Zeus höjer med beloppet ur stoppets
   egen prognos, inom samma ramar, och kör uppdraget igen (`felko_kor_igen`, aktor `zeus`); ingen fråga om felkön
-  ställs. Ett avfärdat uppdrag hämtar bara ägaren. Zeus höjer samma order högst en gång per dygn (även efter en ångrad höjning) och bara
-  om den förra höjningen ledde till ett nytt försök; annars frågar Zeus som förut.
+  ställs. Ett avfärdat uppdrag hämtar bara ägaren. Svepet startar om samma order högst en gång per dygn och bara om den förra höjningen ledde till
+  ett nytt försök; modellvalet och förbedömningen får höja igen före det första försöket. Efter en ångrad höjning
+  höjer Zeus inte samma order samma dygn.
 
 ## Arbetsläget
 
