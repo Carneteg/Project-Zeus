@@ -25,7 +25,9 @@ Rapporten görs före verkstalld; misslyckas den står frågan kvar som ja och n
 Ligger en självbyggd PR efter main (behind) eller har den konflikt (dirty) tar verkställaren själv in main i
 grenen (merge, aldrig rebase eller force). En konflikt som bara gäller genererade filer löses med mains version;
 annan konflikt ger misslyckad. Sedan byggs de genererade filerna (GENERERADE) om med
-node sites-admin/build.mjs. Pushen görs med appen Zeus byggare så att CI startar. En head som inte är R godtas
+node sites-admin/build.mjs. Pushen görs med appen Zeus byggare så att CI startar. Nekas den (appen saknar
+Workflows, så en merge som tar in ändrade workflows kan nekas) och GitHubs update-branch inte heller går, väntar
+frågan på att Claude uppdaterar grenen (högst 72 timmar efter ja); nästa körning provar den nya headen. En head som inte är R godtas
 bara om samma prov håller för den, och provet görs om vid varje körning utan sparat läge:
 
 - R finns i headens historik,
@@ -143,6 +145,10 @@ class Avvikelse(Exception):
     """Den självbyggda PR:en är inte (längre) den granskade; frågan blir misslyckad med texten."""
 
 
+class PushNekad(Exception):
+    """Appen fick inte uppdatera grenen (troligen workflowfiler från main). Frågan väntar på Claude."""
+
+
 class Gren:
     """211: git-arbetet för en självbyggd PR. Läser med las_token, pushar med skriv_token() (appen).
 
@@ -152,6 +158,7 @@ class Gren:
     def __init__(self, katalog, remote, las_token=None, skriv_token=None, uppdatera_via_api=None,
                  pr_ref=None, node="node"):
         self.katalog, self.remote, self.node = str(katalog), remote, node
+        self.push_remote = remote
         self.las_token, self.skriv_token, self.uppdatera_via_api = las_token, skriv_token, uppdatera_via_api
         self.pr_ref = pr_ref or (lambda nr, ref: "refs/pull/%d/head" % nr)
 
@@ -276,14 +283,14 @@ class Gren:
             self._bort(d)
         self.verifiera(granskad, ny, main)   # samma prov som nästa körning gör
         token = self.skriv_token() if self.skriv_token else None
-        if self.git("push", "--quiet", "--no-verify", self.remote, "%s:refs/heads/%s" % (ny, ref),
+        if self.git("push", "--quiet", "--no-verify", self.push_remote, "%s:refs/heads/%s" % (ny, ref),
                     token=token, ok=(0, 1, 128)).returncode == 0:
             return ny
         # Appen saknar Workflows: en merge som tar in ändrade workflows nekas som push. Då uppdaterar
         # GitHub grenen själv med samma merge, om inga genererade filer behövde byggas om; nästa körning provar.
         if not ombyggd and self.uppdatera_via_api and self.uppdatera_via_api(nr, head):
             return None
-        raise Avvikelse("pushen av merge-commiten %s nekades" % ny[:7])
+        raise PushNekad("pushen av merge-commiten %s nekades" % ny[:7])
 
 
 def _avvikelse(gren, pr, nr, sjalv):
@@ -320,6 +327,10 @@ def ci_lage(gh, sha):
     if any(r.get("status") != "completed" for r in runs):
         return "vantar", []
     return "gron", []
+
+
+def _besvarad(fraga):
+    return datetime.datetime.fromisoformat(fraga["besvarad_at"].replace("Z", "+00:00"))
 
 
 def hantera(gh, zeus, fraga, nu, gren=None):
@@ -374,9 +385,17 @@ def hantera(gh, zeus, fraga, nu, gren=None):
             zeus.verkstall(fraga["id"], "misslyckad",
                            "PR #%d ligger efter main och kunde inte uppdateras säkert: %s. Den mergas inte." % (nr, e))
             return "#%d kunde inte uppdateras" % nr
+        except PushNekad:
+            # Claude uppdaterar då grenen med sin egen nyckel; nästa körning provar den nya headen.
+            if nu - _besvarad(fraga) > VANTA_MAX:
+                zeus.verkstall(fraga["id"], "misslyckad",
+                               "PR #%d kunde inte uppdateras mot main inom 72 timmar efter ditt ja." % nr)
+                return "#%d gav upp efter 72 h" % nr
+            return ("#%d kunde inte uppdateras av appen (troligen workflowfiler från main); "
+                    "väntar på att Claude uppdaterar grenen" % nr)
         return "#%d: main togs in (%s); väntar på CI på den nya headen" % (nr, (ny or "via GitHub")[:7])
     lage, roda = ci_lage(gh, head)
-    besvarad = datetime.datetime.fromisoformat(fraga["besvarad_at"].replace("Z", "+00:00"))
+    besvarad = _besvarad(fraga)
     if lage != "gron":
         if nu - besvarad > VANTA_MAX:
             zeus.verkstall(fraga["id"], "misslyckad",

@@ -409,6 +409,36 @@ class SjalvbyggetEfterMain(unittest.TestCase):
         self.assertEqual(z.skrivet[0][1], "verkstalld")
         self.assertIn(("PUT", "/pulls/351/merge", {"merge_method": "squash", "sha": ny}), gh.anrop)
 
+    def test_nekad_push_vantar_pa_claude_och_ger_upp_efter_72_timmar(self):
+        self.main_andras({"annat.txt": "annat ändrat\n"})
+        anrop = []
+
+        def api(nr, head):
+            anrop.append((nr, head))
+            return False
+        # Pushen går till ett remote som inte finns, som när appen nekas.
+        self.gren.push_remote = os.path.join(self.tmp, "nekad.git")
+        self.gren.uppdatera_via_api = api
+        gh, z, ut = self.kor(self.granskad, "behind")
+        self.assertEqual(z.skrivet, [])
+        self.assertIn("kunde inte uppdateras av appen", ut)
+        self.assertIn("väntar på att Claude uppdaterar grenen", ut)
+        self.assertEqual(anrop, [(351, self.granskad)])
+        self.assertEqual(self.origin_head(), self.granskad)
+        p = pr(head={"sha": self.granskad, "ref": GREN}, mergeable_state="behind")
+        z = FakeZeus()
+        v.hantera(FakeGitHub(p, GRONA), z, sjalv_fraga(head=self.granskad) | {"besvarad_at": (NU - datetime.timedelta(hours=73)).isoformat()}, NU, self.gren)
+        self.assertEqual(z.skrivet[0][1], "misslyckad")
+        self.assertIn("72 timmar", z.skrivet[0][2])
+        # Claude uppdaterar grenen själv (vanlig merge av main); nästa körning godtar headen och mergar.
+        _git(self.dev, "checkout", "-q", GREN)
+        _git(self.dev, "merge", "-q", "--no-edit", "main")
+        ny = _git(self.dev, "rev-parse", "HEAD")
+        _git(self.dev, "push", "-q", "origin", GREN)
+        gh, z, _ = self.kor(ny, "clean")
+        self.assertEqual(z.skrivet[0][1], "verkstalld")
+        self.assertIn(("PUT", "/pulls/351/merge", {"merge_method": "squash", "sha": ny}), gh.anrop)
+
     def test_pr_som_andrar_build_mjs_uppdateras_inte(self):
         _git(self.dev, "checkout", "-q", GREN)
         self.skriv("sites-admin/build.mjs", BYGG_MJS + "// ändrad\n")
