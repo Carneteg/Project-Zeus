@@ -54,6 +54,8 @@ $Q -d "$DB" -f "$DIR/exekverare_historik_218.sql"
 $Q -d "$DB" -f "$DIR/paritet_acl_219.sql"
 # 220: självtesterna med full portfölj (platstaket).
 $Q -d "$DB" -f "$DIR/platstak_220.sql"
+# 221: agentaktiviteten prövad som de riktiga rollerna.
+$Q -d "$DB" -f "$DIR/agentaktivitet_acl_221.sql"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
