@@ -1,0 +1,226 @@
+"""237: an imported repository is only verified and read, never created or written."""
+import base64
+import hashlib
+import json
+import unittest
+
+from cloud import provision
+from cloud.github_app import AppTokenError, installation_token_import
+from cloud.provision import Blocked, identity, prepare, run_one, run_underlag_one, underlag_identity, RPC_MAX
+from cloud.publish_flow import DatabaseDenied
+from cloud.rpc_http import METHODS
+
+PROJECT = '11111111-1111-4111-8111-111111111111'
+LEASE = '22222222-2222-4222-8222-222222222222'
+FILE_ID = '33333333-3333-4333-8333-333333333333'
+JOB = {'project_id': PROJECT, 'lease': LEASE, 'run_id': 123, 'slug': 'mingle', 'repo': 'Carneteg/Mingle',
+       'team_id': 'team_demo', 'existing_project': None, 'importerad': True}
+KEY = '-----BEGIN PRIVATE KEY-----\nsynthetic\n-----END PRIVATE KEY-----\n'
+
+
+class GitHubFake:
+    """Answers GET only; any write fails the test."""
+
+    def __init__(self, test, branch='main', repo_id=1261338101, full_name='Carneteg/Mingle'):
+        self.test, self.branch, self.repo_id, self.full_name = test, branch, repo_id, full_name
+        self.calls = []
+        self.files = {'AGENTS.md': b'# Agents\nRead docs first.', 'README.md': 'Mingle är gratis.'.encode(),
+                      'package.json': b'{"dependencies": {"expo": "57.0.0"}}'}
+
+    def __call__(self, host, path, headers, maximum, *, method='GET', body=None):
+        self.calls.append((host, path, method))
+        self.test.assertEqual(method, 'GET', 'an imported repository is never written: ' + path)
+        self.test.assertEqual(host, 'api.github.com')
+        base = '/repos/' + self.full_name
+        if path.lower().startswith(base.lower()):  # GitHub names are case-insensitive
+            path = base + path[len(base):]
+        if path == base:
+            return 200, json.dumps({'id': self.repo_id, 'full_name': self.full_name, 'private': True,
+                                    'default_branch': self.branch}).encode()
+        if path == base + '/git/ref/heads/' + self.branch:
+            return 200, json.dumps({'object': {'sha': 'a' * 40}}).encode()
+        if path == base + '/git/trees/' + 'a' * 40 + '?recursive=1':
+            return 200, json.dumps({'sha': 'b' * 40, 'tree': [
+                {'path': p, 'type': 'blob'} for p in ['package.json', 'src/App.tsx', 'node_modules/x/index.js']]}).encode()
+        if path.startswith(base + '/commits?sha=' + 'a' * 40):
+            return 200, json.dumps([{'sha': 'c' * 40, 'commit': {'message': 'Pilot fix\n\nbody',
+                                                                 'committer': {'date': '2026-11-02T10:00:00Z'}}}]).encode()
+        if path.startswith(base + '/contents/'):
+            name = path[len(base + '/contents/'):].split('?')[0]
+            self.test.assertTrue(path.endswith('?ref=' + 'a' * 40))
+            if name in self.files:
+                return 200, json.dumps({'type': 'file', 'encoding': 'base64', 'sha': 'd' * 40,
+                                        'content': base64.b64encode(self.files[name]).decode()}).encode()
+            return 404, b'{}'
+        return 404, b'{}'
+
+
+class ImportVerificationTests(unittest.TestCase):
+    def rpc(self, name, args):
+        self.rpc_calls.append((name, args))
+        if name == 'zeus_projekt_infra_ta':
+            return dict(JOB)
+        if name == 'zeus_projekt_infra_resultat':
+            return {'project_id': PROJECT, 'status': args['p_result']['status']}
+        return dict(JOB)
+
+    def setUp(self):
+        self.rpc_calls = []
+
+    def test_identity_accepts_imported_repositories_but_never_zeus_own(self):
+        self.assertEqual(identity(dict(JOB))['repo'], 'Carneteg/Mingle')
+        self.assertEqual(identity(dict(JOB, repo='Carneteg/aurefold', slug='aurefold'))['repo'], 'Carneteg/aurefold')
+        for repo in ('Carneteg/Project-Zeus', 'carneteg/zeus-produkter', 'Carneteg/..', 'Mingle', 'Carneteg/a/b'):
+            with self.assertRaises(Blocked):
+                identity(dict(JOB, repo=repo))
+        # Without the flag a Carneteg repository is still refused, exactly as before 237.
+        with self.assertRaises(Blocked):
+            identity(dict(JOB, importerad=False))
+        old = dict(JOB)
+        del old['importerad']
+        with self.assertRaises(Blocked):
+            identity(old)
+
+    def test_verification_reads_only_and_returns_no_vercel_target(self):
+        fake = GitHubFake(self)
+        result = prepare(dict(JOB), rpc=self.rpc, github_token='synthetic-key', vercel_token='unused', request=fake)
+        self.assertEqual(result, {'status': 'klar', 'repo_id': '1261338101', 'repo_sha': 'a' * 40})
+        self.assertTrue(all(method == 'GET' for _, _, method in fake.calls))
+        self.assertFalse(any('vercel' in host for host, _, _ in fake.calls))
+
+    def test_default_branch_with_slash_is_read_not_renamed(self):
+        fake = GitHubFake(self, branch='claude/interactive-house-map-rzboaq', full_name='Carneteg/aurefold')
+        job = dict(JOB, repo='Carneteg/Aurefold', slug='aurefold')
+        result = provision.verify_import(job, gh=provision.API('github', 'synthetic-key', fake), gate=lambda: None)
+        self.assertEqual(result['status'], 'klar')
+        self.assertIn(('api.github.com', '/repos/Carneteg/Aurefold/git/ref/heads/claude/interactive-house-map-rzboaq', 'GET'),
+                      fake.calls)
+
+    def test_missing_app_access_is_a_permission_hindrance(self):
+        def denied(host, path, headers, maximum, *, method='GET', body=None):
+            self.assertEqual(method, 'GET')
+            return 404, b'{"message":"Not Found"}'
+        receipt = run_one(run_id=123, rpc=self.rpc, github_token='synthetic-key', vercel_token='unused', request=denied)
+        self.assertEqual(receipt['status'], 'blockerad')
+        sent = [a for n, a in self.rpc_calls if n == 'zeus_projekt_infra_resultat'][0]['p_result']
+        self.assertEqual((sent['service'], sent['code'], sent['http_status']), ('github', 'permission', 404))
+
+    def test_another_repository_with_the_same_name_is_refused(self):
+        fake = GitHubFake(self, full_name='Carneteg/Other')
+        fake.full_name = 'Carneteg/Other'
+        with self.assertRaises(Blocked):
+            provision.verify_import(dict(JOB), gh=provision.API('github', 'synthetic-key',
+                                    lambda h, p, hd, mx, method='GET', body=None: (200, json.dumps(
+                                        {'id': 1, 'full_name': 'Carneteg/Other', 'default_branch': 'main'}).encode())),
+                                    gate=lambda: None)
+
+
+class ImportTokenTests(unittest.TestCase):
+    def test_read_only_token_for_exactly_the_imported_repository(self):
+        calls = []
+
+        def request(host, path, headers, maximum, *, method='GET', body=None):
+            calls.append((path, method, json.loads(body) if body else None))
+            if path == '/repos/Carneteg/Mingle/installation':
+                return 200, json.dumps({'id': 77, 'account': {'login': 'Carneteg'}}).encode()
+            if path == '/app/installations/77/access_tokens':
+                return 201, json.dumps({'token': 'ghs_' + 'y' * 36}).encode()
+            return 404, b'{}'
+        token = installation_token_import('Carneteg', 'Mingle', '12345', KEY, request=request,
+                                          sign=lambda m, k: b's' * 256, now=1000)
+        self.assertTrue(token.startswith('ghs_'))
+        self.assertEqual(calls[1][2], {'permissions': {'contents': 'read', 'metadata': 'read'}, 'repositories': ['Mingle']})
+
+    def test_zeus_own_repositories_and_bad_names_are_refused(self):
+        for owner, repo in (('Carneteg', 'Project-Zeus'), ('carneteg', 'zeus-produkter'), ('Carneteg', '..'),
+                            ('-bad', 'x'), ('Carneteg', 'a/b')):
+            with self.assertRaises(AppTokenError):
+                installation_token_import(owner, repo, '12345', KEY, request=lambda *a, **k: (200, b'{}'),
+                                          sign=lambda m, k: b's' * 256)
+
+    def test_app_not_installed_on_the_repository(self):
+        with self.assertRaises(AppTokenError):
+            installation_token_import('Carneteg', 'Aurefold', '12345', KEY,
+                                      request=lambda *a, **k: (404, b'{"message":"Not Found"}'), sign=lambda m, k: b's' * 256)
+
+
+class UnderlagTests(unittest.TestCase):
+    def setUp(self):
+        self.sent = []
+        self.owner_file = 'Videoutvärdering: korta klipp.'.encode()
+        self.job = {'project_id': PROJECT, 'lease': LEASE, 'run_id': 9, 'omgang': 1, 'repo': 'Carneteg/Mingle',
+                    'importerad': True, 'las_forst': ['AGENTS.md', 'docs/GO_NO_GO.md'],
+                    'filer': [{'id': FILE_ID, 'filnamn': 'video.md', 'typ': 'md',
+                               'storage_sokvag': PROJECT + '/' + FILE_ID + '/video.md',
+                               'sha256': hashlib.sha256(self.owner_file).hexdigest()}]}
+        self.deny_klar = False
+
+    def rpc(self, name, args):
+        self.assertIn(name, METHODS)
+        required, optional = METHODS[name]
+        self.assertTrue(required <= set(args) <= required | optional)
+        self.sent.append((name, args))
+        if name == 'zeus_projekt_underlag_ta':
+            return json.loads(json.dumps(self.job))
+        if name == 'zeus_projekt_underlag_klar':
+            if self.deny_klar and args['p_result']['status'] == 'klar':
+                raise DatabaseDenied('gate')
+            return {'project_id': PROJECT, 'status': args['p_result']['status']}
+        return {'project_id': PROJECT, 'omgang': 1}
+
+    def test_collects_owner_files_docs_dependencies_structure_and_commits_read_only(self):
+        fake = GitHubFake(self)
+        receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                   storage=lambda path: self.owner_file, request=fake)
+        self.assertEqual(receipt['status'], 'klar')
+        files = {a['p_fil']['sokvag']: a['p_fil'] for n, a in self.sent if n == 'zeus_projekt_underlag_fil'}
+        self.assertIn('korta klipp', files['agarfil/video.md']['text'])
+        self.assertTrue(files['AGENTS.md']['last'])
+        self.assertFalse(files['docs/GO_NO_GO.md']['last'])
+        self.assertIn('package.json', files)  # dependency file found in the tree
+        self.assertIn('README.md', files)
+        self.assertNotIn('node_modules', files['(struktur)']['text'])
+        self.assertIn('Pilot fix', files['(commits)']['text'])
+        self.assertTrue(all(m == 'GET' for _, _, m in fake.calls))
+        for f in files.values():
+            self.assertEqual(set(f), {'kalla', 'sokvag', 'sha', 'text', 'last', 'avkortad'})
+
+    def test_a_changed_owner_file_is_listed_as_unreadable(self):
+        run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                         storage=lambda path: b'annat innehall', request=GitHubFake(self))
+        fil = [a['p_fil'] for n, a in self.sent if n == 'zeus_projekt_underlag_fil' and a['p_fil']['kalla'] == 'agarfil'][0]
+        self.assertFalse(fil['last'])
+        self.assertEqual(fil['text'], '')
+
+    def test_large_text_fits_the_rpc_bound(self):
+        fil = provision._fits(PROJECT, provision._utdrag('repo', 'x.md', 'åäö' * 20000))
+        self.assertLessEqual(len(json.dumps({'p_project': PROJECT, 'p_fil': fil}, ensure_ascii=True)), RPC_MAX)
+        self.assertTrue(fil['avkortad'])
+
+    def test_no_readable_excerpt_becomes_a_visible_hindrance(self):
+        self.deny_klar = True
+        receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                   storage=lambda path: None, request=GitHubFake(self))
+        self.assertEqual(receipt['status'], 'blockerad')
+
+    def test_job_shape_is_checked(self):
+        for bad in (dict(self.job, repo='Carneteg/Project-Zeus'), dict(self.job, las_forst=['../x']),
+                    dict(self.job, extra=1), dict(self.job, importerad=True, repo=None)):
+            with self.assertRaises(Blocked):
+                underlag_identity(bad)
+        f = dict(self.job['filer'][0], storage_sokvag='44444444-4444-4444-8444-444444444444/' + FILE_ID + '/video.md')
+        with self.assertRaises(Blocked):
+            underlag_identity(dict(self.job, filer=[f]))
+
+    def test_docx_text_with_stdlib(self):
+        import io
+        import zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as z:
+            z.writestr('word/document.xml', '<w:document><w:p><w:r><w:t>Hej &amp; v&#228;lkommen</w:t></w:r></w:p></w:document>')
+        self.assertEqual(provision.file_text(buf.getvalue(), 'docx').strip(), 'Hej & välkommen')
+        self.assertEqual(provision.file_text(b'%PDF', 'pdf'), '')
+
+
+if __name__ == '__main__':
+    unittest.main()

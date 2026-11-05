@@ -54,6 +54,7 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 | PR #434 (projektmottagning) | Godkänd av koordinatorn 2026-11-04 (docs-only); väntar på ägarmerge |
 | Koordinering 2026-11-04 (denna PR) | Ägarbeslut om rollbyte + arbetspaket WP-1..WP-6 + aktiveringspaket i `docs/plan/KOORDINERING-2026-11-04.md`. Ägaren: merga, slå på `sjalvbygge.pa`, aktivera Zeus-cellen (B1), kontrollera växelns nycklar per leverantör |
 | WP-1 (BO-ZEUS-03→04, molnexekvering) | Startar när aktiveringspaketet är gjort; orderspec och fas A-belägg i koordineringsdokumentet |
+| Migration 237 (projektimport och baslinje) | Draft-PR från `claude/237-projektimport`. Innehåller `cloud/github_app.py` (C-listan): merge kräver Tobias. Efter merge och drift importerar Claude på ägarens uppdrag Mingle och Aurefold med `docs/projekt/import/mingle.import.json` och `aurefold.import.json` (rapporterna godkända med Proceed i chatten 2026-11-05): i en transaktion `select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com"}', true); select zeus_projekt_importera('<json>'::jsonb);`. Platstaket (3) räcker bara för ett av dem medan Polymorphic och Zeus-cellen är aktiva. Byggordrar i `Carneteg/*`-repon körs inte förrän byggvägen får en egen importväg (238) |
 
 ## Beslut 2026-11-04
 

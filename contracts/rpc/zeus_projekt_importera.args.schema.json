@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_importera.args.v1.json",
+  "title": "RPC zeus_projekt_importera(): ägaren importerar ett befintligt GitHub-repo som projektcell (237)",
+  "description": "Bara ägaren (is_admin), aldrig service_role eller anon. Idempotent på repot: samma repo ger tillbaka samma projekt med ny=false. Repot verifieras bara (appen Zeus byggare med läsrätt); det skapas, seedas eller skrivs aldrig över. Inget byggs förrän ägaren svarat Proceed på projektets baslinje. Med baslinje sparas en färdig rapport som version 1 med ägarens svar och källan. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p"
+  ],
+  "properties": {
+    "p": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "namn",
+        "repo",
+        "mandat",
+        "motivering",
+        "las_forst"
+      ],
+      "properties": {
+        "namn": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$"
+        },
+        "fas": {
+          "enum": [
+            "Validering",
+            "Bygge"
+          ]
+        },
+        "budget_sek": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2500
+        },
+        "mandat": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "motivering": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "las_forst": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_*][A-Za-z0-9_./*-]{0,199}$"
+          }
+        },
+        "skyddade_sokvagar": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_*][A-Za-z0-9_./*-]{0,199}$"
+          }
+        },
+        "bkb_kategorier": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "publicering",
+              "appbutik",
+              "meddelanden",
+              "betalning",
+              "personuppgifter",
+              "kontakt",
+              "annons",
+              "avtal"
+            ]
+          }
+        },
+        "publicering_vid_merge": {
+          "type": "boolean"
+        },
+        "baslinje": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rapport_md",
+            "action_plan",
+            "framtid",
+            "gap",
+            "godkand"
+          ],
+          "properties": {
+            "rapport_md": {
+              "type": "string",
+              "minLength": 100,
+              "maxLength": 20000
+            },
+            "action_plan": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 500
+              }
+            },
+            "framtid": {
+              "type": "object",
+              "required": [
+                "intaktsmodell",
+                "intakt_3m_sek",
+                "intakt_12m_sek",
+                "malkund",
+                "aldrig",
+                "karaktar"
+              ],
+              "properties": {
+                "intaktsmodell": {
+                  "type": "object",
+                  "required": [
+                    "vem_betalar",
+                    "for_vad",
+                    "pris_ungefar"
+                  ]
+                },
+                "intakt_3m_sek": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "intakt_12m_sek": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "malkund": {
+                  "type": "string"
+                },
+                "aldrig": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10
+                },
+                "karaktar": {
+                  "type": "string"
+                },
+                "agarens_direktiv": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
+              }
+            },
+            "gap": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "required": [
+                  "nr",
+                  "steg",
+                  "flyttar",
+                  "utfall"
+                ],
+                "properties": {
+                  "nr": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "steg": {
+                    "type": "string"
+                  },
+                  "flyttar": {
+                    "enum": [
+                      "intakt",
+                      "validering"
+                    ]
+                  },
+                  "utfall": {
+                    "type": "string"
+                  },
+                  "typ": {
+                    "enum": [
+                      "bygg",
+                      "agare"
+                    ]
+                  }
+                }
+              }
+            },
+            "godkand": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "svar",
+                "kalla",
+                "datum",
+                "av"
+              ],
+              "properties": {
+                "svar": {
+                  "const": "proceed"
+                },
+                "kalla": {
+                  "enum": [
+                    "chatt",
+                    "kommandobryggan"
+                  ]
+                },
+                "datum": {
+                  "type": "string",
+                  "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]$"
+                },
+                "av": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 80
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

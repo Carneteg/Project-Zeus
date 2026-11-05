@@ -1,0 +1,204 @@
+-- Mutationsprov för 237: slås ett av villkoren ut ska zeus_selftest_projektimport_237() bli rött i rätt prov.
+-- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh efter självtesterna.
+\set ON_ERROR_STOP 1
+
+create function pg_temp.mutera(p_fn regprocedure, p_gammal text, p_ny text, p_test text)
+returns text language plpgsql as $$
+declare
+  v_def text := pg_get_functiondef(p_fn);
+  v_fall text;
+begin
+  if (length(v_def) - length(replace(v_def, p_gammal, ''))) / length(p_gammal) <> 1 then
+    raise exception 'mutationen hittar inte texten exakt en gång i %: %', p_fn, p_gammal;
+  end if;
+  execute replace(v_def, p_gammal, p_ny);
+  select string_agg(test, ' | ') into v_fall from zeus_selftest_projektimport_237() where ok is not true;
+  if v_fall is null or position(p_test in v_fall) = 0 then
+    raise exception 'mutationen "%" i % fångades inte av "%": röda prov %', p_gammal, p_fn, p_test, coalesce(v_fall, 'inga');
+  end if;
+  return p_fn::text || ': ' || p_gammal || ' fångas av ' || p_test;
+end $$;
+
+-- Importen
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'if not public.is_admin() then', 'if false then', 'bara ägaren importerar');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'if v_fas not in (''Validering'', ''Bygge'') then', 'if v_fas not in (''Validering'', ''Bygge'', ''Lansering'') then',
+  'fasen är Validering eller Bygge');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'or v_ovriga + v_budget > v_tak then', 'then', 'budgeten ryms i totaltaket');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'if v_budget <= 0 or', 'if', 'budgeten ryms i totaltaket');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'select * into v_finns from zeus_projekt_import where lower(repo) = lower(v_repo);',
+  'select * into v_finns from zeus_projekt_import where repo = v_repo;', 'importen är idempotent på repot');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'if lower(v_repo) in (''carneteg/project-zeus'', ''carneteg/zeus-produkter'') then', 'if false then',
+  'validering av repo, fas och budget');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  '''vantar'', false, true);', '''vantar'', false, false);', 'importerad infra verifieras');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'perform zeus_forstaelse_skriv_in(v_projekt, ''import'');', 'null;', 'ingen plan, order eller planering före Proceed');
+rollback;
+
+-- Infrastrukturen: ett importerat repo får bara ett verifieringskvitto
+begin;
+select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
+  'if j.importerad and p_result->>''status''=''klar'' then', 'if false then', 'importerad infra verifieras');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
+  'if j.repo_id is not null and j.repo_id is distinct from p_result->>''repo_id'' then', 'if false then',
+  'importerad infra verifieras');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_infra_ta(bigint)',
+  'or (not q.importerad and zeus_projekt_bygg_tillatet(q.project_id) and zeus_projekt_baslinje_godkand(q.project_id)))',
+  'or zeus_projekt_bygg_tillatet(q.project_id))', 'ingen plan, order eller planering före Proceed');
+rollback;
+
+-- Underlaget och analysen
+begin;
+select pg_temp.mutera('zeus_projekt_underlag_lease(uuid,uuid,bigint)',
+  'k.lease is distinct from p_lease or ', '', 'underlaget ger ett analysuppdrag med mallen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
+  'if new.goal ~ ''^\[TEXTLÄGE\] \[PROJEKTANALYS '' and coalesce(current_setting(''zeus.forstaelse_fn'', true), '''') <> ''1'' then',
+  'if false then', 'underlaget ger ett analysuppdrag med mallen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)',
+  'and strpos(zeus_citat_norm(u.text), zeus_citat_norm(k ->> ''citat'')) > 0', '', 'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_citat_norm(text)',
+  'select lower(btrim(regexp_replace(coalesce(t, ''''), ''\s+'', '' '', ''g'')))', 'select coalesce(t, '''')',
+  'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projektfil_ny_omgang()',
+  'update zeus_projekt_underlag_ko set behovs = true, orsak = ''ny_agarfil''', 'update zeus_projekt_underlag_ko set orsak = ''ny_agarfil''',
+  'en ny ägarfil ger ny omgång');
+rollback;
+
+-- Grindarna före Proceed
+begin;
+select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
+  'if m.id is null then', 'if false then', 'ingen plan, order eller planering före Proceed');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggorder_baslinje_guard()',
+  'if tg_op = ''INSERT'' and not zeus_projekt_baslinje_godkand(new.project_id) then', 'if false then',
+  'ingen plan, order eller planering före Proceed');
+rollback;
+begin;
+select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
+  'if p is not null and not zeus_projekt_baslinje_godkand(p) then', 'if false then',
+  'ingen plan, order eller planering före Proceed');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggplan_planera()',
+  'and zeus_projekt_baslinje_godkand(p.id)', '', 'ingen plan, order eller planering före Proceed');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_baslinje_godkand(uuid)',
+  'or exists (select 1 from zeus_malprofil m where m.project_id = p and m.status = ''gallande'')', 'or true',
+  'ingen plan, order eller planering före Proceed');
+rollback;
+
+-- Svaren
+begin;
+select pg_temp.mutera('zeus_baslinje_svar()',
+  'perform zeus_projektanalys_begar(a.project_id, new.kommentar);', 'null;', 'Adjust ger en ny version');
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_svar()',
+  'perform zeus_byggplan_planera_projekt(a.project_id);', 'null;', 'Proceed låser upp');
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_svar()',
+  'then jsonb_build_object(''agarens_ord'', new.kommentar)', 'then ''{}''::jsonb',
+  'Proceed låser upp');
+rollback;
+begin;
+select pg_temp.mutera('zeus_malprofil_satt(uuid,jsonb,jsonb)',
+  'if not public.is_admin() then', 'if false then', 'bara ägaren svarar och sätter målprofilen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_forstaelse_guard()',
+  'if not public.is_admin() then', 'if false then', 'bara ägaren svarar och sätter målprofilen');
+rollback;
+
+-- Planlinten, de skyddade sökvägarna och ägarens gapsteg
+begin;
+select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
+  'if m.analys_id is not null and strpos(new.motivering, ''[BASELINE '' || m.analys_id || '']'') = 0 then', 'if false then',
+  'planen måste hänvisa');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
+  'where (s ->> ''nr'')::int = (d ->> ''gap_steg'')::int) then', 'where true) then', 'planen måste hänvisa');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
+  'and coalesce(s ->> ''typ'', ''bygg'') = ''agare'') then', 'and false) then', 'ägarens gapsteg blir frågor');
+rollback;
+begin;
+select pg_temp.mutera('zeus_gapsteg_agarfragor(uuid)',
+  'where value ->> ''typ'' = ''agare''', 'where value ->> ''typ'' = ''bygg''', 'ägarens gapsteg blir frågor');
+rollback;
+begin;
+select pg_temp.mutera('zeus_sokvag_skyddad(text,text)',
+  'or (s_har and (p || ''x'') like like_s);', ';', 'skyddade sökvägar');
+rollback;
+begin;
+select pg_temp.mutera('zeus_sokvag_skyddad(text,text)',
+  'return (allt or strpos(s, ''/'') = 0) and s_seg like like_pat;', 'return s_seg like like_pat;', 'skyddade sökvägar');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
+  'if v_traff is not null then', 'if false then', 'skyddade sökvägar');
+rollback;
+
+-- Kunddata
+begin;
+select pg_temp.mutera('zeus_vaxel_kunddata_guard()',
+  'or t.goal ~ ''^\[TEXTLÄGE\] \[(BYGGPLAN|PROJEKTANALYS) ''', '', 'kunddata');
+rollback;
+begin;
+select pg_temp.mutera('zeus_vaxel_kunddata_guard()',
+  'if v_slug is distinct from ''zeus'' or new.exekverare = ''zeus-dialog'' then', 'if false then', 'kunddata');
+rollback;
+
+-- Den lämnade baslinjen
+begin;
+select pg_temp.mutera('zeus_baslinje_seed(uuid,jsonb)',
+  'if jsonb_typeof(g) <> ''object'' or g ->> ''svar'' is distinct from ''proceed''', 'if jsonb_typeof(g) <> ''object''',
+  'en lämnad baslinje');
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_seed(uuid,jsonb)',
+  'update zeus_projekt_underlag_ko set behovs = false, uppdaterad_at = now() where project_id = p;', 'null;',
+  'en lämnad baslinje');
+rollback;
+begin;
+select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
+  'and a.bunt = ''gapsteg'' and a.status in (''ja'', ''verkstalld'')', 'and a.bunt = ''gapsteg''',
+  'ägarens gapsteg blir frågor');
+rollback;
