@@ -44,7 +44,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {} });
     return noder.get(id);
   };
-  const svar = (t) => { const f = []; const k = { select() { return k; }, order() { return k; }, limit() { return k; }, eq(c, v) { f.push((r) => r[c] === v); return k; }, in(c, v) { f.push((r) => v.includes(r[c])); return k; },
+  const svar = (t) => { const f = []; const k = { select() { return k; }, order() { return k; }, limit() { return k; }, not() { return k; }, eq(c, v) { f.push((r) => r[c] === v); return k; }, in(c, v) { f.push((r) => v.includes(r[c])); return k; },
     then(ok, nej) { from.push([t, f.length]); return Promise.resolve({ data: (data[t] || []).filter((r) => f.every((fn) => fn(r))), error: null }).then(ok, nej); } }; return k; };
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
@@ -60,7 +60,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     confirm: () => bekrafta,
   };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyCockpit=vyCockpit;this.ckOppnaLada=ckOppnaLada;this.ckPausa=ckPausa;this.ckRiktning=ckRiktning;this.ckAggregera=ckAggregera;this.ckLevStatus=ckLevStatus;'
+  vm.runInContext(kod + ';this.vyCockpit=vyCockpit;this.ckOppnaLada=ckOppnaLada;this.ckPausa=ckPausa;this.ckRiktning=ckRiktning;this.ckFelkoAtgard=ckFelkoAtgard;this.ckAggregera=ckAggregera;this.ckLevStatus=ckLevStatus;'
     + 'this.ckDiff=ckDiff;this.ckHandelserUr=ckHandelserUr;this.ckLive=ckLive;this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckOppnaModal=ckOppnaModal;this.ckData=()=>ckData;this.toastar=[];toast=(t)=>this.toastar.push(t);'
     + 'this.VY_MINNE=VY_MINNE;this.sattRutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
   // Skicka en händelse till de lyssnare sidan registrerat (bara cockpitens, som filtrerar själva).
@@ -98,7 +98,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(s.ctx.ckLive.logg.length >= 4, 'terminalen fylls med de senaste verkliga raderna');
   assert(!/class="flode[^"]*aktiv/.test(h) && !/class="nod [^"]*arbetar[^"]*" data-ck-k/.test(h), 'baslinjen animerar inget');
   // Agentfliken: leverantörer som noder och kort, hubben är kontrollplanet.
-  assert(h.includes('Anthropic (Claude)') && h.includes('Mistral') && h.includes('OpenAI (Codex)') && h.includes('Kontrollplan · Zeus'), 'leverantörer och kontrollplan');
+  assert(h.includes('Anthropic (Claude)') && h.includes('Mistral') && h.includes('OpenAI (GPT)') && !h.includes('Codex') && h.includes('Kontrollplan · Zeus'), 'leverantörer och kontrollplan');
   assert(/data-ck-linje="lev:anthropic"/.test(h) && /data-ck-paket="lev:anthropic"/.test(h), 'linje och paket per leverantör');
   assert(/class="nod stoppad"[^>]*data-ck-nodg="lev:openai"/.test(h) && h.includes('■ STOPPAD') && h.includes('badge stopp">STOPPAD'), 'en leverantör vars senaste anrop föll (och som nått taket) är STOPPAD med text');
   assert(/class="flode stoppad" data-ck-linje="lev:openai"/.test(h), 'stoppad leverantör har dämpad linje');
@@ -251,6 +251,108 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   s = setup(grund()); s.ctx.sattRutt('ekonomi'); s.nod('vy').innerHTML = 'EKONOMI';
   await s.ctx.vyCockpit();
   assert.equal(s.h(), 'EKONOMI', 'en sen cockpitläsning skriver inte över Ekonomi');
+
+  // ---- O7d: alla leverantörer ur zeus_providers, med riktig status, och pågående körningar ----
+  {
+    const lev = (id, namn, aktiv, anteckning = null) => ({ id, namn, api: 'openai_chat', region: 'eu', nyckelformat: 'api_nyckel', personuppgifter_ok: false, aktiv, anteckning, updated_at: min(60) });
+    const kor = (i, status, startad, klar, modell, extra = {}) => ({ meddelande_id: U(700 + i), trad_id: U(690), project_id: P1, kalla: 'uppdrag', via: 'byggorder', korning_id: U(710 + i), task_id: U(710 + i), status, kostnad_sek: null, i_budget: true, modell, anrop: modell ? 1 : 0, startad_at: startad, klar_at: klar, ...extra });
+    const g = grund();
+    g.zeus_providers = [lev('anthropic', 'Anthropic (Claude)', true), lev('deepinfra', 'DeepInfra (Kimi K3)', false, 'Nyckeln avvisas av DeepInfra. Pausad tills vidare.'),
+      lev('gemini_aistudio', 'Google Gemini (AI Studio)', true), lev('gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)', true), lev('jev', 'Jev (TypeSafe AI)', true),
+      lev('mistral', 'Mistral (EU)', true), lev('moonshot', 'Moonshot (Kimi K3)', true), lev('nebius', 'Nebius Token Factory (Kimi K3, EU)', false), lev('openai', 'OpenAI (GPT)', true)];
+    // Gammalt anrop för Gemini (2 d), en pågående körning hos Jev, en klar och en för gammal (zombie) körning.
+    g.zeus_vaxel_log.push(vrad(20, 'gemini_vertex_eu', 'klar', 60 * 48));
+    g.zeus_trad_korningar = [kor(1, 'running', min(4), null, 'jev/jev-kod'), kor(1, 'running', min(4), null, 'jev/jev-kod', { meddelande_id: U(799) }),
+      kor(2, 'completed', min(30), min(20), 'mistral/mistral-large'), kor(3, 'running', min(60 * 9), null, 'moonshot/kimi-k3'), kor(4, 'claimed', min(2), null, null)];
+    const ps = setup(g);
+    await ps.ctx.vyCockpit();
+    const ph = ps.h();
+    const noder = [...ph.matchAll(/data-ck-nodg="lev:([a-z_]+)"/g)].map((x) => x[1]);
+    assert.deepEqual([...noder].sort(), g.zeus_providers.map((r) => r.id).sort(), 'varje rad i zeus_providers ger exakt en nod');
+    assert.equal(noder.length, 9, 'nio noder');
+    assert(noder.indexOf('deepinfra') > noder.indexOf('gemini_aistudio') && noder.slice(-2).sort().join() === 'deepinfra,nebius', 'avstängda sist, efter aldrig använda');
+    assert.deepEqual(noder.slice(0, 3), ['anthropic', 'jev', 'mistral'], 'aktiva först (pågående körning räknas som aktiv), stabilt efter id');
+    const pos = [...ph.matchAll(/<g class="nod [^"]*"[^>]*data-ck-nodg="lev:[a-z_]+"[^>]*>\s*<circle class="statusring" cx="(\d+)" cy="(\d+)"/g)].map((x) => x[1] + ',' + x[2]);
+    assert.equal(new Set(pos).size, 9, 'nio olika positioner, ingen nod på en annan');
+    // Avstängd: klass och text, anteckningens första mening i kort och låda.
+    assert(/class="nod avstangd"[^>]*data-ck-nodg="lev:deepinfra"/.test(ph) && /class="nod avstangd"[^>]*data-ck-nodg="lev:nebius"/.test(ph), 'aktiv=false ger avstängd-läge');
+    assert(/class="flode avstangd" data-ck-linje="lev:nebius"/.test(ph), 'avstängd linje');
+    assert(ph.includes('■ AVSTÄNGD') && ph.includes('badge avst">AVSTÄNGD') && ph.includes('AVSTÄNGD — Nyckeln avvisas av DeepInfra.') && !ph.includes('Pausad tills vidare'), 'anteckningens första mening');
+    assert(ph.includes('AVSTÄNGD — avstängd'), 'utan anteckning står bara avstängd');
+    // Aldrig använd: aktiv men inga anrop och ingen förbrukning.
+    assert(/class="nod alder-aldrig vilar"[^>]*data-ck-nodg="lev:gemini_aistudio"/.test(ph) && ph.includes('ALDRIG ANVÄND'), 'aktiv utan anrop ger aldrig');
+    // Namn ur zeus_providers; för långa namn kortas på kartan men står hela i kortet.
+    assert(ph.includes('>Gemini (Vertex EU)</text>') && ph.includes('Google Gemini (Vertex AI, EU)') && ph.includes('Mistral (EU)'), 'namn ur zeus_providers, kort på kartan');
+    // Blekning med ålder och "senast X sedan" i underraden.
+    assert(/class="nod alder-gammal vilar"[^>]*data-ck-nodg="lev:gemini_vertex_eu"/.test(ph) && ph.includes('VILAR · 2 D SEDAN'), 'gammalt anrop bleknar och visar senast-tid');
+    assert(/class="nod alder-nu"[^>]*data-ck-nodg="lev:anthropic"/.test(ph) && ph.includes('AKTIV · 3 MIN SEDAN'), 'färsk nod full styrka med tid');
+    // Pågående körning: linjen och noden arbetar redan vid baslinjen och tills körningen är klar.
+    assert(/class="flode alder-nu aktiv" data-ck-linje="lev:jev"/.test(ph) && /class="nod alder-nu arbetar"[^>]*data-ck-nodg="lev:jev"/.test(ph), 'pågående körning ger arbetar-markering');
+    assert(ph.includes('ARBETAR · BYGGORDER') && ph.includes('Arbetar: byggorder · jev/jev-kod'), 'texten säger vad som pågår');
+    assert(!/class="flode[^"]*aktiv" data-ck-linje="lev:(mistral|moonshot)"/.test(ph), 'klar körning och körning äldre än 6 h ger ingen markering');
+    assert(ph.includes('2 KÖRNINGAR PÅGÅR'), 'kontrollplanet räknar pågående körningar en gång var (dubblett och gammal räknas inte)');
+    assert.equal(ps.ctx.ckLive.pagar.has('lev:jev'), true);
+    assert(ph.includes('LIVE · zeus_providers'), 'taggen nämner källan');
+    // Körningen blir klar: markeringen släpper vid nästa läsning.
+    g.zeus_trad_korningar = g.zeus_trad_korningar.map((k) => ({ ...k, status: 'completed', klar_at: min(0) }));
+    await ps.ctx.vyCockpit();
+    assert(!/class="flode[^"]*aktiv" data-ck-linje="lev:jev"/.test(ps.h()) && !ps.ctx.ckLive.pagar.has('lev:jev') && ps.h().includes('SUPABASE · ORKESTRERAR'), 'klar körning släpper markeringen');
+    assert(/class="nod alder-aldrig vilar"[^>]*data-ck-nodg="lev:jev"/.test(ps.h()), 'utan körning och anrop är Jev åter aldrig använd');
+    // Lådan för en avstängd leverantör.
+    ps.ctx.ckOppnaLada('lev:deepinfra');
+    assert(ps.h().includes('Avstängd i zeus_providers') && ps.h().includes('DeepInfra (Kimi K3)'), 'lådan säger avstängd');
+    // Läsfel ger tom data, inte krasch: utan zeus_providers och körningar blir kartan som förut.
+    const fel = grund(); fel.zeus_providers = [{ id: 'okand' }]; fel.zeus_trad_korningar = [{ trasig: true }];
+    const fs2 = setup(fel); await fs2.ctx.vyCockpit();
+    assert(fs2.h().includes('Körningsstatus kunde inte läsas') && fs2.h().includes('Anthropic (Claude)') && !fs2.h().includes('AVSTÄNGD'), 'läsfel skiljs från tom kö och kartan visas');
+  }
+
+  // En faktisk konflikt i drift: fasen Pausat och status aktiv får inga motsägande knappar.
+  {
+    const g = grund();
+    g.zeus_projekt_status[0].fas = 'Pausat';
+    g.puls[0] = puls(P1, 'pausad');
+    const ps = setup(g);
+    await ps.ctx.vyCockpit(); ps.ctx.satt('projekt'); ps.ctx.ckOppnaLada('prj:' + P1);
+    const detalj = ps.h().split('id="ckLada"')[1];
+    assert(detalj.includes('PAUSAD') && detalj.includes('status och fas behöver stämmas av'));
+    assert(!detalj.includes('data-ck-pausa=') && !detalj.includes('data-ck-ateruppta='));
+    assert.equal(await ps.ctx.ckRiktning(P1, 'Planera mer bygge'), false);
+    ps.ctx.ckOppnaLada('prj:' + P3);
+    assert(ps.h().includes('data-ck-ateruppta="' + P3 + '"'), 'verifierat pausad kan återupptas');
+  }
+
+  // Molnbegäran, kvitterad start, separat PR-aktivitet och felkö med skrivkvitto.
+  {
+    const g = grund(), task = U(910);
+    g.zeus_moln_korningar = [
+      { id: U(911), task_id: task, forsok: 0, status: 'begard', begard_at: min(5), startad_at: null, github_run_id: null },
+      { id: U(912), task_id: U(913), forsok: 1, status: 'startad', begard_at: min(3), startad_at: min(2), github_run_id: 123456 },
+    ];
+    g.zeus_uppdrag_blockerade = [{ id: U(914), mal: 'Bygg B', arbetsyta: 'zeus', kravd_formaga: 'bygge', orsak: 'Ingen köragent med förmågan', created_at: min(7) }];
+    g.zeus_agent_aktivitet = [{ agent: 'kimi', oppna_pr: 1, senaste_aktivitet: min(20), senaste_pr: 521, senaste_titel: '<b>Granskning</b>', mergade_7d: 0 }];
+    g.zeus_felko = [{ id: task, mal: 'Bygg A', arbetsyta: 'zeus', forsok: 2, felko_orsak: 'timeout', cost_sek: null, felko_at: min(30), created_at: min(31) }];
+    let klart;
+    const ps = setup(g, { zeus_felko_atgard: () => new Promise(resolve => { klart = resolve; }) });
+    await ps.ctx.vyCockpit();
+    assert(ps.h().includes('Start begärd') && ps.h().includes('Start kvitterad') && ps.h().includes('/actions/runs/123456'));
+    assert(ps.h().includes('Kimi · 1 öppna PR') && ps.h().includes('&lt;b&gt;Granskning&lt;/b&gt;'));
+    assert(ps.h().includes('Orsak: Ingen köragent med förmågan'));
+    assert(ps.h().includes('Orsak: timeout') && ps.h().includes('Kostnad okänd'));
+    const kommando = ps.ctx.ckFelkoAtgard(task, 'kor_igen');
+    await ps.ctx.ckFelkoAtgard(task, 'avfarda');
+    assert(ps.h().includes('Åtgärden har begärts.'));
+    assert.equal(ps.rpc.filter(([n]) => n === 'zeus_felko_atgard').length, 1);
+    g.zeus_felko = [];
+    klart({ data: 'kor_igen', error: null }); await kommando;
+    assert(ps.h().includes('Kvitterat: uppdraget är köat igen.') && !ps.h().includes('Orsak: timeout'));
+    assert(ps.h().includes('/actions/runs/123456'), 'en annan körning är kvar när blockeraren hanteras');
+
+    g.zeus_felko = [{ id: task, forsok: 1, felko_orsak: 'timeout', felko_at: min(2), created_at: min(3) }];
+    const nekat = setup(g, { zeus_felko_atgard: () => ({ data: null, error: { message: 'ändrat läge' } }) });
+    await nekat.ctx.vyCockpit(); await nekat.ctx.ckFelkoAtgard(task, 'avfarda');
+    assert(nekat.h().includes('Åtgärden nekades: ändrat läge') && nekat.h().includes('Orsak: timeout'));
+  }
 
   console.log('test-v3-cockpit: ok');
 })().catch((e) => { console.error('test-v3-cockpit: FEL', e.message); process.exit(1); });
