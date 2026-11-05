@@ -1841,6 +1841,22 @@
       "anmarkning": "På: Zeus föreslår själv en byggplan för aktiva projekt med byggbudget men utan plan; förslaget går till beslutskön (standard av)."
     },
     {
+      "id": "bygge.nasta_plan_min_timmar",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.nasta_plan_min_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.nasta_plan_min_timmar"
+      },
+      "angra": true,
+      "status": "migration 230",
+      "sites": "att_bygga",
+      "anmarkning": "1 timme: när den senaste byggplanen är klar planerar Zeus nästa själv, men inte förrän planen skapades för så här länge sedan om ingen ny information har kommit. Högst ett planeringsuppdrag per projekt och dygn gäller alltid."
+    },
+    {
       "id": "bygge.sjalv_omforsok",
       "omrade": "bygge",
       "kalla": {

@@ -75,6 +75,8 @@ for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_name
 done
 # 210: mutationsprov för ägarens kontroller (pausvillkoren, ägarvalet, append-only).
 if ! $Q -d "$DB" -f "$DIR/styrkontroller_mutation_210.sql" >/dev/null; then echo "mutationsprov 210 misslyckades" >&2; fail=1; else echo "mutationsprov 210: 6/6"; fi
+# 230: mutationsprov för nästa steg (klar plan, backfill, spärren mot loopar, stoppvakten, Zeus fassteg, ångra).
+if ! $Q -d "$DB" -f "$DIR/nasta_steg_230.sql" >/dev/null; then echo "mutationsprov 230 misslyckades" >&2; fail=1; else echo "mutationsprov 230: 11/11"; fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
