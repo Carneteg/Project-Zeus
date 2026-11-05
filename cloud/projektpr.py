@@ -43,6 +43,14 @@ MAX_DIFF = 60_000
 GIT_SAFE = {'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
 
 
+class Vantar(Exception):
+    """227: förbedömningen hittade ingen ledig leverantör. Databasen har redan lämnat tillbaka uppdraget som väntande;
+    körningen avslutas utan försök och utan att uppdraget markeras som misslyckat."""
+
+
+VANTAR_ORSAK = 'vantar_leverantor'  # 227: zeus_moln_nasta_bygge startar uppdraget igen trots en körning med orsaken
+
+
 class Avbruten(Exception):
     """GitHub avbröt jobbet (SIGTERM)."""
 
@@ -379,6 +387,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         fb = forbedom(order, ws)
         if fb is not None:
             if not fb.get('bygg'):
+                if fb.get('vanta'):
+                    raise Vantar(str(fb.get('orsak') or 'ingen ledig leverantör')[:500])
                 raise pb.ByggFel(fbm.stopptext(fb))
             if fb.get('klass') in pb.KLASSER:
                 order['klass'] = fb['klass']
@@ -555,6 +565,10 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
             db.avsluta_uppdrag(order['task_id'], True, res['text'])
             forsok = ('godkand' if res['ok'] else 'underkand', None if res['ok'] else res['motivering'], res['motivering'])
             print(res['text'][:500])
+        except Vantar as e:
+            # 227: uppdraget väntar redan (databasen satte det till pending); inget försök loggas.
+            utfall, orsak = 'avbruten', VANTAR_ORSAK
+            print(f'Bygget väntar på en ledig leverantör: {e}')
         except (pb.ByggFel, github_app.AppTokenError) as e:
             utfall, orsak, code = 'misslyckad', 'bygge_fel', 1
             db.avsluta_uppdrag(order['task_id'], False, f'Bygget stoppades: {e}')

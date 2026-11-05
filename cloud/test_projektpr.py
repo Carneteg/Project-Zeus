@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -337,6 +338,18 @@ class Forbedomningen(Flodet):
         fbm.forbedom(order(), ws, v, Db())
         self.assertEqual(v.anrop[0]['max_tokens'], fbm.MAX_TOKENS)
 
+    def test_vanta_bygger_inget_och_ar_inget_stopp(self):
+        # 227: ingen ledig leverantör: databasen har lämnat tillbaka uppdraget; run_order kastar Vantar, inte ByggFel.
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+        with self.assertRaises(pp.Vantar) as cm:
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'rv', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None,
+                         forbedom=lambda o, ws: {'bygg': False, 'vanta': True, 'orsak': 'Förbedömningen: alla upptagna'})
+        self.assertNotIsInstance(cm.exception, pb.ByggFel)
+        self.assertIn('alla upptagna', str(cm.exception))
+        self.assertEqual(byggare.anrop, [])
+
     def test_stopp_bygger_inget_och_valet_styr_byggaren(self):
         stopp = {'bygg': False, 'orsak': 'delen bör delas: mätningen tar för lång tid',
                  'delningsforslag': [{'titel': '4a', 'mal': 'Mätbänken på liten graf'}]}
@@ -477,6 +490,20 @@ class Main(unittest.TestCase):
                 log.append(('rpc', name, args))
                 return Q(name, start if name == 'zeus_moln_bygge_start' else None)
         return C(), log
+
+    def test_vanta_avslutar_korningen_utan_forsok(self):
+        # 227: körningen avslutas som avbruten med orsaken vantar_leverantor; inget försök loggas och uppdraget
+        # markeras inte som misslyckat (databasen har redan satt det till pending).
+        c, log = self.client(order())
+        with mock.patch.object(pp, 'run_order', side_effect=pp.Vantar('alla upptagna')), \
+                mock.patch.object(pp, '_projekt_forbered', return_value={}):
+            self.assertEqual(pp.main(self.env(), make_client=lambda: c), 0)
+        namn = [x[1] for x in log if x[0] == 'rpc']
+        self.assertNotIn('zeus_forsok_logga', namn)
+        self.assertEqual([x for x in log if x[0] == 'update'], [])
+        klar = [x for x in log if x[1] == 'zeus_moln_klar'][0][2]
+        self.assertEqual((klar['p_utfall'], klar['p_orsak']), ('avbruten', 'vantar_leverantor'))
+        self.assertEqual(pp.VANTAR_ORSAK, 'vantar_leverantor')
 
     def test_omkorning_nekas(self):
         self.assertEqual(pp.main(self.env(GITHUB_RUN_ATTEMPT='2'), make_client=lambda: None), 64)
