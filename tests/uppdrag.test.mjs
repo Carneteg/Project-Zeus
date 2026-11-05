@@ -1,0 +1,87 @@
+// Prov för uppdragsformat v1 (supabase/functions/_shared/uppdrag.ts). Körs med:
+//   node --experimental-strip-types --test tests/uppdrag.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import {
+  kontrollera, startbara, kritiskKedja, valjKlass, uppskattaTokens, systemprompt, ROLLREGLER,
+} from "../supabase/functions/_shared/uppdrag.ts";
+
+const dir = new URL("../contracts/uppdrag/examples/", import.meta.url);
+const exempel = (namn) => JSON.parse(readFileSync(new URL(namn, dir), "utf8"));
+const bygg = () => exempel("uppdrag.v1.ok.bygg.json");
+
+test("kontrollen och schemat är överens om varje exempel", () => {
+  const filer = readdirSync(dir).filter((f) => f.endsWith(".json"));
+  assert.ok(filer.length >= 10);
+  for (const f of filer) {
+    const fel = kontrollera(exempel(f));
+    if (f.includes(".ok.")) assert.deepEqual(fel, [], `${f} borde godkännas`);
+    else assert.ok(fel.length > 0, `${f} borde underkännas`);
+  }
+});
+
+test("beroenden får bara peka bakåt och på delar som finns, vilket utesluter cykler", () => {
+  const u = bygg();
+  u.plan.delar[1].beror_pa = [3];
+  assert.match(kontrollera(u).join(), /bara bero på tidigare delar/);
+  const v = bygg();
+  v.plan.delar.splice(1, 1); // del 2 tas bort, del 4 beror fortfarande på den
+  assert.match(kontrollera(v).join(), /del 2 som inte finns/);
+  const w = bygg();
+  w.plan.delar[3].beror_pa = [2, 2];
+  assert.match(kontrollera(w).join(), /dubbla beroenden/);
+});
+
+test("startbara speglar 212: beror_pa när den finns, annars föregående del", () => {
+  const delar = [
+    { nr: 1, titel: "a", status: "godkand" },
+    { nr: 2, titel: "b", status: "planerad", beror_pa: [1] },
+    { nr: 3, titel: "c", status: "planerad", beror_pa: [1] },
+    { nr: 4, titel: "d", status: "planerad", beror_pa: [2, 3] },
+    { nr: 5, titel: "e", status: "planerad" },
+  ];
+  assert.deepEqual(startbara(delar), [2, 3]);
+  delar[1].status = "godkand";
+  assert.deepEqual(startbara(delar), [3]);
+  delar[2].status = "godkand";
+  assert.deepEqual(startbara(delar), [4]);
+  assert.deepEqual(startbara([{ nr: 1, titel: "a", status: "planerad" }]), [1]);
+});
+
+test("kritisk kedja: sekventiell plan = antal delar, parallell plan kortare", () => {
+  const sekventiell = [1, 2, 3, 4].map((nr) => ({ nr, titel: "x", status: "planerad" }));
+  assert.equal(kritiskKedja(sekventiell), 4);
+  assert.equal(kritiskKedja(bygg().plan.delar), 3);
+});
+
+test("stor kontext: läsuppdrag över tröskeln eller ur ett repo går till las-stor, andra roller aldrig", () => {
+  const regel = { troskel_tokens: 100000 };
+  const las = (kalla, t) => ({ roll: "las", klass: "sammanfatta", kontext: { kalla, uppskattade_tokens: t } });
+  assert.equal(valjKlass(las("inline", 99999), regel), "sammanfatta");
+  assert.equal(valjKlass(las("inline", 100000), regel), "las-stor");
+  assert.equal(valjKlass(las("repo", 10), regel), "las-stor");
+  assert.equal(valjKlass({ roll: "bygg", klass: "koda-stor", kontext: { kalla: "repo", uppskattade_tokens: 900000 } }, regel), "koda-stor");
+  assert.equal(valjKlass({ roll: "las", klass: "sammanfatta" }, regel), "sammanfatta");
+  assert.equal(uppskattaTokens(400001), 100001);
+});
+
+test("systemprompten: stabil början delas av alla delar i planen, uppdraget kommer sist", () => {
+  const a = bygg();
+  const b = bygg();
+  b.plan.del_nr = 2;
+  b.uppgift = { titel: "Produktlista", mal: "Lista produkterna.", klart_nar: ["Listan visas"], sokvagar: ["products/exempelbutik/src/lista/"] };
+  const pa = systemprompt(a), pb = systemprompt(b);
+  assert.equal(pa.system, pb.system, "två delar i samma plan och roll ska dela systemprompten");
+  assert.ok(pa.system.startsWith(ROLLREGLER.bygg));
+  for (const d of a.plan.delar) assert.ok(pa.system.includes(`${d.nr}. ${d.titel}`), "hela planen syns");
+  assert.match(pa.uppdrag, /del 3 av 4/);
+  assert.match(pa.uppdrag, /products\/exempelbutik\/src\/kassa\//);
+  assert.match(pa.uppdrag, /Del 1, Skelett/);
+  assert.doesNotMatch(pa.system, /kassa\//, "sökvägarna hör till uppdraget, inte den delade början");
+});
+
+test("json-svar visar schemat ordagrant i svarsformatet", () => {
+  const u = exempel("uppdrag.v1.ok.las-repo.json");
+  assert.ok(systemprompt(u).uppdrag.includes(JSON.stringify(u.utdata.schema)));
+});
