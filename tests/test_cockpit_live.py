@@ -1,0 +1,242 @@
+"""Cockpitens live-lager i en riktig webbläsare (O7, #490).
+
+Sidan är den byggda Kommandobryggan v3 (sites-admin/v3/index.html). Supabase byts mot en fejkad
+klient (page.route på esm.sh) med radformer enligt kontrakten; inget anrop når produktionen och
+inga nycklar används. Testet visar det vm-provet (sites-admin/test-v3-cockpit.cjs) inte kan:
+
+  * baslinjen animerar inget; en ny rad i växelloggen ger, vid nästa 20 s-läsning, puls på rätt
+    linje och nod, ett datapaket som faktiskt rör sig längs linjen och en ny terminalrad;
+  * detaljlådan är öppen över läsningen (vyn uppdateras på plats, ritas inte om);
+  * Esc stänger lådan;
+  * auktoritetsmodalen (#506): "Planera nästa steg" byter till riktningsformuläret, Avbryt stänger och
+    modalen kommer inte tillbaka vid nästa läsning, en länk i modalen navigerar och stänger, och vid
+    återkomst till cockpiten är modal och låda borta, både i minnesbilden och efter läsningen;
+  * reduced-motion: inga animationer, inga paket, all text kvar;
+  * mobil (390 px): ingen horisontell rullning.
+
+Kräver Playwright med Chromium. Utan dem hoppas testet över, utom när ZEUS_KRAV_WEBBLASARE=1 (CI).
+"""
+import importlib.util
+import os
+import unittest
+from pathlib import Path
+from urllib.parse import urlparse
+
+REPO = Path(__file__).resolve().parents[1]
+SIDA = REPO / "sites-admin" / "v3" / "index.html"
+PARITET = REPO / "sites-admin" / "v3" / "PARITET.json"
+HEM = "https://kommandobryggan.test/v3/#cockpit"
+KRAV = os.environ.get("ZEUS_KRAV_WEBBLASARE") == "1"
+HAR_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
+
+# Fejkad Supabase-klient. Tiderna räknas relativt nu i webbläsaren; sidan själv simulerar inget.
+STUB = r"""const U=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const min=m=>new Date(Date.now()-m*60000).toISOString();
+function data(){
+ const P1=U(9),P2=U(10),P3=U(11),P4=U(12);
+ const v=(i,prov,model,klass,status,kost,m,task)=>({id:U(100+i),workspace_id:U(50),task_id:task||null,klass,provider:prov,model,tier:null,steg:1,kritisk:false,topp:false,status,tokens_in:100,tokens_out:50,kostnad_sek:kost,godkand:status==='klar',latency_ms:900,fel:status==='fel'?'timeout':null,exekverare:'moln',prompt_version:null,trace_id:null,idempotency_key:null,created_at:min(m),updated_at:min(m),cache_las_tokens:null,cache_skriv_tokens:null});
+ return {
+  zeus_vaxel_log:[v(1,'anthropic','claude-opus-5-5','koda','klar',1.25,3),v(2,'mistral','mistral-large','research','klar',0.4,4),v(3,'moonshot','kimi-k3','granska','klar',0.3,6),v(4,'gemini_vertex_eu','gemini-3-pro','research','klar',0.2,9),v(5,'openai','codex','koda','fel',0,60*30)],
+  zeus_kostnadsposter:[{kalla:'ai',post_id:U(101),tid:min(3),belopp_sek:1.25,workspace_id:U(50),project_id:P1,i_budget:true},{kalla:'ai',post_id:U(103),tid:min(6),belopp_sek:0.3,workspace_id:U(50),project_id:P2,i_budget:true}],
+  zeus_modell_budget_status:[['anthropic',900,310],['mistral',600,120],['moonshot',500,40],['gemini_vertex_eu',400,60],['openai',300,300]].map(([p,t,f])=>({provider:p,model:'x',sek_per_mtok_in:1,sek_per_mtok_out:1,prognos_liten_sek:null,prognos_stor_sek:null,tak_sek_manad:t,forbrukat_manad_sek:f,kvar_manad_sek:t-f})),
+  zeus_projekt_status:[['Refraim',P1,'aktiv','Bygge'],['Sites',P2,'aktiv','Marknad'],['Frisörbokning',P3,'aktiv','Analys'],['Nordlic',P4,'pausad','Idé']].map(([n,id,st,fas])=>({project_id:id,namn:n,status:st,fas,arbetsyta:'projekt',startad:'2026-10-01T00:00:00+00:00',dagar_sedan_start:34,betalningar:0,registreringar:4,svar:1,bevis_uppfyllt:true,bevis_forfallet:false,kop_sek:118.5,kop_utan_bevis_max_sek:null,intakt_verifierad_sek:0,intakt_forra_manaden_sek:0,stoppkriterier:[]})),
+  zeus_cell_ekonomi:[{niva:'projekt',project_id:P1,namn:'Refraim',budget_sek:500,forbrukat_manad_sek:220,github_manad_sek:2,forbrukat_totalt_sek:300,intakt_verifierad_sek:0,intakt_antagen_sek:0,netto_sek:-300,manad_start:'2026-11-01T00:00:00+00:00'},{niva:'projekt',project_id:P2,namn:'Sites',budget_sek:300,forbrukat_manad_sek:90,github_manad_sek:0,forbrukat_totalt_sek:90,intakt_verifierad_sek:0,intakt_antagen_sek:0,netto_sek:-90,manad_start:'2026-11-01T00:00:00+00:00'},{niva:'totalt',project_id:null,namn:'Hela Zeus',budget_sek:2500,forbrukat_manad_sek:958,github_manad_sek:3,forbrukat_totalt_sek:1200,intakt_verifierad_sek:0,intakt_antagen_sek:0,netto_sek:-1200,manad_start:'2026-11-01T00:00:00+00:00'}],
+  zeus_milstolpar_status:[{milstolpe_id:U(20),initiativ_id:U(21),initiativ:'Refraim',initiativ_status:'aktivt',project_id:P1,titel:'Första betalande kund',mal:'En verifierad betalning',kill_kriterium:'0 kr på 45 d',kill_senast:null,till_steg:null,status:'oppen',kill_utlost:false,kill_orsak:null,bevis_kalla:null,bevis_text:null,markerad_at:null,skapad_at:min(600)}],
+  zeus_felko:[],
+  zeus_handelselogg:[{tid:min(2),niva:'projekt',project_id:P1,typ:'byggorder',rubrik:'Del 2: Kundpanel',detalj:'byggs',kostnad_sek:2.1,aktor:'zeus',kalla_id:U(30)},{tid:min(8),niva:'zeus',project_id:null,typ:'molnkorning',rubrik:'Molnkörning klar',detalj:null,kostnad_sek:0.3,aktor:'molnet',kalla_id:U(31)},{tid:min(12),niva:'projekt',project_id:P3,typ:'eskalering',rubrik:'Stoppvakten: inget har hänt på 6 h',detalj:null,kostnad_sek:null,aktor:'stoppvakten',kalla_id:U(32)}],
+  zeus_beslutsko:[{kalla:'agarbeslut',id:U(40),niva:'projekt',project_id:P3,projekt:'Frisörbokning',rubrik:'Frisörbokning står still',beskrivning:'Inget har hänt på 6 timmar. Planera nästa steg eller ge auktoritet.',prioritet:'hog',forfaller_at:null,belopp_sek:null,skapad_at:min(11),svar:'zeus_agarbeslut_svara'},{kalla:'agarbeslut',id:U(41),niva:'zeus',project_id:null,projekt:null,rubrik:'Merga kvitto 219',beskrivning:null,prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:min(30),svar:'zeus_agarbeslut_svara'}],
+  zeus_agarbeslut:[{id:U(40),typ:'ovrigt',status:'vantar',project_id:P3,vid_ja:null,vid_nej:null,fragat_av:'stoppvakt'},{id:U(41),typ:'merge_pr',status:'vantar',project_id:null,vid_ja:null,vid_nej:null,fragat_av:'claude'}],
+  puls:[{project_id:P1,projekt:'Refraim',lage:'arbetar',rubrik:'Del 2 av 4 byggs: Kundpanel',del_nr:2,titel:'Kundpanel',delar:4,klara:1,sedan:min(20),kostnad_sek:2.1,vantande_beslut:0,orsak:null,senaste:[]},{project_id:P2,projekt:'Sites',lage:'vantar',rubrik:'Väntar på ditt beslut',del_nr:null,titel:null,delar:3,klara:3,sedan:null,kostnad_sek:null,vantande_beslut:1,orsak:null,senaste:[]},{project_id:P3,projekt:'Frisörbokning',lage:'star_still',rubrik:'Står still sedan 6 h',del_nr:1,titel:'Bokningsflöde',delar:3,klara:0,sedan:min(360),kostnad_sek:null,vantande_beslut:1,orsak:'Inget har hänt på stoppvaktens 6 timmar',senaste:[]},{project_id:P4,projekt:'Nordlic',lage:'pausad',rubrik:'Pausad',del_nr:null,titel:null,delar:0,klara:0,sedan:null,kostnad_sek:null,vantande_beslut:0,orsak:null,senaste:[]}]
+ };
+}
+window.__ckD=data();window.__ckU=U;
+export function createClient(){
+ const q=(t)=>{const f=[];const k={select(){return k},order(){return k},limit(){return k},range(){return k},gte(){return k},lt(){return k},
+  eq(c,v){f.push(r=>r[c]===v);return k},in(c,v){f.push(r=>v.includes(r[c]));return k},maybeSingle:async()=>({data:null}),
+  then(ok,nej){const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));return Promise.resolve({data:rows,error:null}).then(ok,nej)}};return k};
+ return {auth:{getSession:async()=>({data:{session:{user:{email:'agare@example.se',id:'1'},access_token:'x'}}}),onAuthStateChange(){},signOut:async()=>({})},
+  rpc:async(n,a)=>{window.__ckRpc=(window.__ckRpc||[]).concat([[n,a]]);
+   if(n==='zeus_projekt_puls')return {data:window.__ckD.puls,error:null};
+   if(n==='is_admin')return {data:true,error:null};
+   if(n==='board_ladder_status')return {data:[],error:null};
+   return {data:null,error:{message:'okänt anrop'}}},
+  from:q}}"""
+
+
+@unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")
+class CockpitLive(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+        cls.html = SIDA.read_bytes()
+        cls.paritet = PARITET.read_bytes()
+        cls.pw = sync_playwright().start()
+        try:
+            channel = os.environ.get("ZEUS_WEBBLASARKANAL", "").strip()
+            launch = {"headless": True, **({"channel": channel} if channel else {})}
+            cls.browser = cls.pw.chromium.launch(**launch)
+        except Exception as e:  # Chromium saknas
+            cls.pw.stop()
+            if KRAV:
+                raise
+            raise unittest.SkipTest(f"Chromium saknas: {e}")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def _svara(self, route):
+        u = urlparse(route.request.url)
+        if u.hostname == "esm.sh":
+            return route.fulfill(content_type="application/javascript", body=STUB)
+        if u.hostname == "kommandobryggan.test" and u.path == "/v3/":
+            return route.fulfill(content_type="text/html", body=self.html)
+        if u.hostname == "kommandobryggan.test" and u.path == "/v3/PARITET.json":
+            return route.fulfill(content_type="application/json", body=self.paritet)
+        return route.abort()  # inget annat når nätet
+
+    def _kontext(self, tema="dark", **ctx):
+        """En sida med den fejkade Supabase-klienten; delas med tests/test_mission_control.py."""
+        c = self.browser.new_context(viewport=ctx.pop("viewport", {"width": 1440, "height": 1000}),
+                                     color_scheme=tema, **ctx)
+        self.addCleanup(c.close)
+        p = c.new_page()
+        fel = []
+        p.on("pageerror", lambda e: fel.append(str(e)))
+        p.on("dialog", lambda d: d.dismiss())
+        p.route("**/*", self._svara)
+        return p, fel
+
+    def _sida(self, **ctx):
+        p, fel = self._kontext(**ctx)
+        p.goto(HEM)
+        p.wait_for_selector("#ckSkal", timeout=10000)
+        return p, fel
+
+    def test_ny_rad_ger_paket_som_ror_sig_och_ladan_overlever_lasningen(self):
+        p, fel = self._sida()
+        baslinje = p.evaluate("""() => ({aktiv: document.querySelectorAll('.flode.aktiv').length,
+            arbetar: document.querySelectorAll('.nod.arbetar:not(.hub)').length})""")
+        self.assertEqual(baslinje, {"aktiv": 0, "arbetar": 0}, "baslinjen animerar inget")
+        p.click('.ck-kort[data-ck-nod="lev:mistral"]')
+        self.assertTrue(p.locator("#ckLada.oppna").is_visible(), "lådan öppnas från kortet")
+        p.evaluate("""() => { const D = window.__ckD, t = new Date().toISOString();
+            D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[1], id: window.__ckU(199), status: 'reserverad',
+              created_at: t, updated_at: t}); }""")
+        p.wait_for_function("() => document.querySelector('.flode.aktiv')", timeout=30000)
+        aktiva = p.evaluate("() => [...document.querySelectorAll('.flode.aktiv')].map(e => e.dataset.ckLinje)")
+        self.assertEqual(aktiva, ["lev:mistral"], "bara den leverantör som fick raden pulserar")
+        lagen = []
+        for _ in range(4):
+            lagen.append(p.evaluate("""() => { const c = document.querySelector('.paket.aktiv');
+                return c ? c.getAttribute('cx') + ',' + c.getAttribute('cy') : null; }"""))
+            p.wait_for_timeout(120)
+        rorliga = [x for x in lagen if x]
+        self.assertGreaterEqual(len(set(rorliga)), 2, f"paketet rör sig längs linjen: {lagen}")
+        self.assertTrue(p.locator('.nod.arbetar[data-ck-nodg="lev:mistral"]').count() == 1, "noden arbetar")
+        self.assertGreaterEqual(p.locator(".ck-terminal .ck-ny").count(), 1, "en ny terminalrad glider in")
+        self.assertTrue(p.locator("#ckLada.oppna").is_visible(), "lådan är kvar öppen efter läsningen")
+        p.keyboard.press("Escape")
+        self.assertEqual(p.locator("#ckLada.oppna").count(), 0, "Esc stänger lådan")
+        self.assertEqual(fel, [])
+
+    def test_bred_skarm_som_mockupen(self):
+        """O7b: full bredd bredvid menyn, stacken i högerspalten, korten på en rad, noder som andas."""
+        p, fel = self._sida(viewport={"width": 1920, "height": 1080})
+        hoger, kant = p.evaluate("""() => { const i = document.querySelector('.innehall');
+            return [document.querySelector('#ckSkal').getBoundingClientRect().right,
+                    document.documentElement.clientWidth - parseFloat(getComputedStyle(i).paddingRight)]; }""")
+        self.assertGreaterEqual(hoger, kant - 1, f"cockpiten når fönstrets högerkant ({hoger} av {kant} px), inget tak på 1600 px")
+        inom = p.evaluate("""() => { const s = document.querySelector('.ck-beslut-stack').getBoundingClientRect(),
+            h = document.querySelector('.ck-hoger').getBoundingClientRect();
+            return s.left >= h.left - 1 && s.right <= h.right + 1 && s.bottom <= h.bottom + 1; }""")
+        self.assertTrue(inom, "beslutsstacken ligger över terminalen i högerspalten")
+        rader = p.evaluate("() => new Set([...document.querySelectorAll('.ck-kortrad .ck-kort')].map(k => Math.round(k.getBoundingClientRect().top))).size")
+        self.assertEqual(rader, 1, "alla kort på en rad")
+        andas = p.eval_on_selector('[data-ck-nodg="lev:mistral"] .kropp', "e => getComputedStyle(e).animationName")
+        self.assertEqual(andas, "mcNodAndas", "en levande nod andas även utan ny aktivitet")
+        dod = p.eval_on_selector('[data-ck-nodg="lev:openai"] .kropp', "e => getComputedStyle(e).animationName")
+        self.assertEqual(dod, "none", "en stoppad nod andas inte")
+        self.assertEqual(fel, [])
+
+    def test_reduced_motion_inga_animationer_men_all_text(self):
+        p, fel = self._sida(reduced_motion="reduce")
+        p.click('[data-ck-flik="projekt"]')
+        p.wait_for_selector('.nod.stillast')
+        animationer = p.evaluate("() => document.getAnimations().length")
+        self.assertEqual(animationer, 0, "reduced-motion stänger av all rörelse")
+        self.assertEqual(p.evaluate("() => [...document.querySelectorAll('.paket')].filter(e => getComputedStyle(e).display !== 'none').length"), 0)
+        text = p.inner_text("#ckSkal")
+        for t in ("STÅR STILL", "PAUSAD", "Refraim", "SYSTEM LIVE"):
+            self.assertIn(t, text, f"texten {t} finns kvar utan rörelse")
+        self.assertEqual(fel, [])
+
+    def test_mobil_utan_horisontell_rullning(self):
+        p, fel = self._sida(viewport={"width": 390, "height": 844})
+        for flik in ("agenter", "projekt"):
+            p.click(f'[data-ck-flik="{flik}"]')
+            p.wait_for_timeout(300)
+            bredd = p.evaluate("() => document.documentElement.scrollWidth")
+            self.assertLessEqual(bredd, 390, f"{flik}: sidan är {bredd} px bred")
+        self.assertEqual(fel, [])
+
+    def test_auktoritetsmodal_hela_flodet(self):
+        """#506: modalens val får effekt, och modalen återkommer inte efter svar eller navigation."""
+        p, fel = self._kontext()
+        p.clock.install()
+        p.goto(HEM)
+        p.wait_for_selector("#ckSkal", timeout=10000)
+        kort = '.ck-kort[data-ck-nod="prj:00000000-0000-4000-8000-000000000011"]'
+        lasning = lambda: (p.clock.run_for(21000), p.wait_for_timeout(400))
+        def oppna_auktoritet():
+            if p.locator("#ckLada.oppna").count():
+                p.keyboard.press("Escape")  # lådan står med rätta kvar efter Avbryt i modalen
+            p.click('button[data-ck-flik="projekt"]')
+            p.wait_for_selector(kort)
+            p.click(kort)
+            p.wait_for_selector("#ckLada.oppna")
+            p.click('#ckLada [data-ck-modal="auktoritet"]')
+            p.wait_for_selector(".ck-modal h3:has-text('Ge auktoritet')")
+        def traffas(sel):
+            return p.eval_on_selector(sel, """e => { const r = e.getBoundingClientRect();
+                const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                return !!t && (t === e || e.contains(t)); }""")
+
+        oppna_auktoritet()
+        for sel in ('.ck-modal a.auk-rad[href="#ekonomi"]', '.ck-modal button.auk-rad[data-ck-modal="riktning"]', ".ck-modal [data-ck-modalstang]"):
+            self.assertTrue(traffas(sel), f"klick på {sel} når knappen, inget ligger över")
+        p.click('.ck-modal button.auk-rad[data-ck-modal="riktning"]')
+        self.assertTrue(p.locator("#ckRiktningText").is_visible(), "Planera nästa steg byter till riktningsformuläret")
+        p.click(".ck-modal [data-ck-modalstang]")
+        self.assertEqual(p.locator(".ck-modal").count(), 0, "Avbryt stänger modalen")
+        lasning()
+        self.assertEqual(p.locator(".ck-modal").count(), 0, "modalen kommer inte tillbaka vid nästa läsning")
+
+        oppna_auktoritet()
+        lasning()  # minnesbilden sparas med modalen öppen, som i drift
+        self.assertEqual(p.locator(".ck-modal").count(), 1, "modalen står kvar över en läsning medan den är öppen")
+        p.click('.ck-modal a.auk-rad[href="#ekonomi"]')
+        p.wait_for_function("() => location.hash === '#ekonomi'")
+        p.wait_for_selector("#vyRubrik:has-text('Ekonomi')")
+        self.assertEqual(p.locator(".ck-modal").count(), 0, "länken stänger modalen")
+        lasning()
+        self.assertEqual(p.locator(".ck-modal, #ckSkal").count(), 0, "en sen cockpitläsning ritar inte över Ekonomi")
+
+        # Minnesbilden ritas och ersätts inom samma uppgift som läsningen; en observatör ser varje ögonblick.
+        p.evaluate("""() => { window.__sett = []; const v = document.getElementById('vy');
+            const titta = () => { if (v.querySelector('.ck-modal')) window.__sett.push('modal');
+                                  if (v.querySelector('#ckLada.oppna')) window.__sett.push('lada'); };
+            new MutationObserver(titta).observe(v, {childList: true, subtree: true, attributes: true});
+            location.hash = '#cockpit'; }""")
+        p.wait_for_selector("#ckSkal")
+        p.wait_for_timeout(300)
+        self.assertEqual(p.evaluate("() => [...new Set(window.__sett)]"), [], "minnesbilden visar varken modal eller öppen låda vid återkomst")
+        lasning()
+        self.assertEqual(p.locator(".ck-modal").count(), 0, "ingen modal efter läsningen")
+        self.assertEqual(p.locator("#ckLada.oppna").count(), 0, "ingen öppen låda efter läsningen")
+        self.assertEqual(fel, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

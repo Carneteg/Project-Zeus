@@ -41,13 +41,13 @@ function beslutKort(r){
    +'<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
    +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button>'
    +(beslutStanna.has(r.id)?'<button type="button" data-svar="ja" data-stanna="1">Ja, och stanna efter denna del</button>':'')
-   +'<button type="button" data-svar="nej">Nej</button><span class="dampad" role="status"></span></div>';
+   +'<button type="button" data-svar="nej">Nej</button>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'<span class="dampad" role="status"></span></div>';
  }else if(levBeslutKropp(r)!==null){
   h+=levBeslutKropp(r);
  }else{
   const cellStyr=r.kalla==='leveranssteg'&&UUID_RE.test(r.project_id||'');
   const plats=cellStyr?'#projekt/'+r.project_id+'/styrning':GAMMAL_PLATS[r.kalla];
-  h+='<div class="rad"><a href="'+esc(plats)+'">'+(cellStyr?'Öppna projektets styrning':plats.startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a></div>';
+  h+='<div class="rad"><a href="'+esc(plats)+'">'+(cellStyr?'Öppna projektets styrning':plats.startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'</div>';
  }
  return h+'</div></article>';
 }
@@ -57,13 +57,35 @@ function ritaBeslut(){
  let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
  h+='<p class="dampad" role="status" id="beslutStatus"></p>'+pcNotisHtml();
  if(beslutFilter!=='projekt')h+=larmAllaHtml();
- h+=rader.length?rader.map(beslutKort).join(''):'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
+ h+=rader.length?'<div class="beslut-lista">'+rader.map(beslutKort).join('')+'</div>':'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
  if(beslutFilter!=='projekt')h+=ritaLevBestallningar();
+ h+=mcLadaSkal();
  $('vy').innerHTML=h;
  const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
 }
 async function vyBeslut(){
  try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+}
+// Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Svar ges på kortet, inte i lådan.
+const PRIO_TEXT={hog:'Hög',normal:'Normal',lag:'Låg'};
+function beslutDetaljHtml(r){
+ const vid=beslutVid.get(r.id)||{},f=(l,v)=>'<div class="cockpit-stat"><div class="l">'+esc(l)+'</div><div class="v">'+v+'</div></div>';
+ let h='<div class="cockpit-statrad">'+f('Nivå',esc(r.niva==='projekt'?'Projekt':'Zeus · systemet'))+f('Källa',esc(KALLA[r.kalla]||r.kalla))
+  +f('Prioritet',esc(PRIO_TEXT[r.prioritet]||r.prioritet||'–'))+f('Ställd',esc(tid(r.skapad_at)||'–'))
+  +(r.forfaller_at?f('Förfaller',esc(tid(r.forfaller_at))):'')+(r.belopp_sek!=null?f('Belopp',esc(kr(r.belopp_sek))):'')+'</div>';
+ if(r.projekt)h+='<div class="cockpit-sektion">Projekt</div><p>'+esc(r.projekt)+'</p>';
+ h+='<div class="cockpit-sektion">Frågan</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad">'+esc(r.beskrivning)+'</p>':'');
+ if(vid.ja||vid.nej)h+='<div class="cockpit-sektion">Vad svaret betyder</div><div class="lada-vid">'
+  +(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')+'</div>';
+ if(beslutStanna.has(r.id))h+='<p class="dampad">Du kan också svara Ja, och stanna efter denna del: projektet pausas vid nästa säkra punkt innan svaret sparas.</p>';
+ h+='<div class="cockpit-sektion">Svar</div><p class="dampad">'+(r.kalla==='agarbeslut'?'Svara med knapparna på kortet. Svaret sparas med '+esc(r.svar||'zeus_agarbeslut_svara')+'.':'Den här typen besvaras där länken på kortet leder.')+'</p>'
+  +(UUID_RE.test(r.project_id||'')?'<p><a href="#projekt/'+esc(r.project_id)+'/styrning">Öppna projektets styrning →</a></p>':'')
+  +'<p class="dampad num">ID '+esc(String(r.id).slice(0,8))+'…</p>';
+ return h;
+}
+function oppnaBeslutDetalj(id){
+ const r=beslutRader.find(x=>x.id===id);if(!r)return;
+ mcOppnaLada(r.rubrik,(KALLA[r.kalla]||r.kalla)+' · '+(r.niva==='projekt'?'Projekt':'Zeus'),beslutDetaljHtml(r));
 }
 // Larmen som visas i kön just nu, i köns ordning.
 function larmIKon(){const ids=new Set(beslutLarm);return sorteraKo(beslutRader).filter(r=>r.kalla==='agarbeslut'&&ids.has(r.id));}
@@ -122,5 +144,6 @@ async function svaraBeslut(kort,svar,stanna){
 document.addEventListener('click',e=>{
  const f=e.target.closest?.('[data-filter]');if(f){beslutFilter=f.dataset.filter;ritaBeslut();return;}
  if(e.target.closest?.('[data-larm-alla]')){svaraAllaLarm();return;}
+ const dk=e.target.closest?.('[data-beslut-detalj]');if(dk){const kort=dk.closest('.beslut');if(kort)oppnaBeslutDetalj(kort.dataset.id);return;}
  const s=e.target.closest?.('[data-svar]');if(s){const kort=s.closest('.beslut');if(kort)svaraBeslut(kort,s.dataset.svar,s.dataset.stanna==='1');}
 });

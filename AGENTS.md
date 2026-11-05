@@ -20,8 +20,9 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
 - Merge eller drift kräver granskning av exakt head av den som inte byggde,
   gröna obligatoriska kontroller och inga öppna blockerare.
 - Kod-, workflow-, SQL- och runtime-diffar ska granskas separat från byggaren.
-  Koordinatorn i ägarens PandaOS-chatt är granskare sedan 2026-10-30; Codex och
-  ChatGPT tar inga pass längre.
+  Kimi (i ägarens Kimi Code-session) är koordinator och granskare sedan
+  2026-11-04 (ägarbeslut, se docs/OVERLAMNING.md och docs/plan/KOORDINERING-2026-11-04.md);
+  Codex och ChatGPT tar inga pass längre.
 - Om ett försök misslyckas ska uppgiften omklassificeras och modell eller
   strategi väljas om. Gör aldrig en blind rerun.
 - Den händelsestyrda Zeus-vakten (`VAKT-1`–`VAKT-6`) får merga en PR endast
