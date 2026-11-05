@@ -524,11 +524,16 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
 
     216: med tak får byggaren en gång per försök en mjuk varning när 80 % av kostnads-, tids- eller stegtaket
     är använt (det som nås först), så att den hinner spara det som fungerar i stället för att stoppas hårt
-    (Polymorphic Del 5). Varningen står i utfallet som mjuk_varning {'typ', 'varv', 'varde', 'tak'} eller None."""
+    (Polymorphic Del 5). Varningen står i utfallet som mjuk_varning {'typ', 'varv', 'varde', 'tak'} eller None.
+
+    235: en order i Zeus egen cell (obegransad_order) har inget kostnadstak och stoppas inte vid orderns budget;
+    tids- och stegtaket gäller som för alla andra."""
     tak_sek = tak_min = tak_steg = None
+    obegransad = obegransad_order(order)
     if isinstance(tak, dict):
         # 204: ett tak på 0 kr (inget kvar av budgeten) betyder stopp, inte "inget tak".
-        tak_sek = min(float(order['budget_sek'] if tak.get('sek') is None else tak['sek']), float(order['budget_sek']))
+        if not obegransad:
+            tak_sek = min(float(order['budget_sek'] if tak.get('sek') is None else tak['sek']), float(order['budget_sek']))
         # 207: tiden är ägarens godkända tid (plus 20 %) från förbedömningen, inte en fast gräns; högst MAX_TID_MIN.
         tak_min = max(1, min(float(tak.get('min') or deadline_s / 60), MAX_TID_MIN))
         tak_steg = max(1, min(int(tak.get('steg') or max_varv), max_varv))
@@ -551,14 +556,14 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         if tak_sek is not None and client.total_sek >= tak_sek:
             return ut(False, None, f'Stoppad vid kostnadstak: försöket nådde {round(client.total_sek, 2)} kr '
                                     f'(tak {round(tak_sek, 2)} kr)', varv - 1, client, verktyg)
-        if client.total_sek >= float(order['budget_sek']):
+        if not obegransad and client.total_sek >= float(order['budget_sek']):
             return ut(False, None, 'orderns budget tog slut', varv - 1, client, verktyg)
         nu = now()
         if nu > slut:
             if tak_min is not None:
                 return ut(False, None, f'Stoppad vid tidstak ({round(tak_min)} min)', varv - 1, client, verktyg)
             return ut(False, None, 'tidsgränsen för bygget', varv - 1, client, verktyg)
-        if tak_sek is not None and varning is None:
+        if (tak_sek is not None or (obegransad and tak_min is not None)) and varning is None:
             varning = mjuk_varning(varv, client.total_sek, tak_sek, (nu - borjan) / 60, tak_min, tak_steg)
             if varning:
                 # Sist meddelandet är alltid användarens (ordern, verktygssvaren eller en påminnelse): varningen
@@ -617,9 +622,17 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     return ut(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client, verktyg)
 
 
+def obegransad_order(order):
+    """235: databasen (zeus_moln_bygge_start) sätter obegransad bara för en order i Zeus egen cell. Flaggan gäller
+    bara tillsammans med Zeus eget repo, så att en projektorder aldrig kan bli obegränsad."""
+    return (isinstance(order, dict) and order.get('obegransad') is True
+            and order.get('repo') == 'Carneteg/Project-Zeus' and order.get('slug') == 'project-zeus')
+
+
 def mjuk_varning(varv, kostnad, tak_sek, minuter, tak_min, tak_steg):
-    """216: den första av kostnad, tid och steg som nått MJUK_ANDEL av taket, annars None."""
-    if kostnad >= MJUK_ANDEL * tak_sek:
+    """216: den första av kostnad, tid och steg som nått MJUK_ANDEL av taket, annars None. 235: utan kostnadstak
+    (tak_sek None, Zeus egen cell) prövas bara tid och steg."""
+    if tak_sek is not None and kostnad >= MJUK_ANDEL * tak_sek:
         return {'typ': 'kostnad', 'varv': varv, 'varde': round(kostnad, 2), 'tak': round(tak_sek, 2)}
     if minuter >= MJUK_ANDEL * tak_min:
         return {'typ': 'tid', 'varv': varv, 'varde': round(minuter, 1), 'tak': round(tak_min, 1)}

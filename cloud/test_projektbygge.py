@@ -410,6 +410,46 @@ class MjukVarning(unittest.TestCase):
         self.assertLessEqual(json.dumps(v.anrop[3]).count('"cache_control"'), 4)
 
 
+class ZeusKorfalt(unittest.TestCase):
+    """235: en order i Zeus egen cell har inget kostnadstak; tid och steg gäller. En projektorder påverkas inte."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = pb.Arbetskatalog(self.tmp.name, ['index.html'])
+        self.lasa = [[tool('list_files', i)] for i in range(60)]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def zeus(self, **kw):
+        return order(**{'slug': 'project-zeus', 'repo': 'Carneteg/Project-Zeus', 'obegransad': True, **kw})
+
+    def test_flaggan_kraver_zeus_repo(self):
+        self.assertTrue(pb.obegransad_order(self.zeus()))
+        self.assertFalse(pb.obegransad_order(order(obegransad=True)))  # projektets repo: inget undantag
+        self.assertFalse(pb.obegransad_order(self.zeus(obegransad='true')))
+        self.assertFalse(pb.obegransad_order(order()))
+
+    def test_zeus_stoppas_inte_av_kostnad_utan_av_steg(self):
+        v = FakeVaxel(self.lasa, kostnad=3)
+        u = pb.bygg(self.zeus(budget_sek=5), v, self.ws, sandbox=None, tak={'sek': 1, 'min': 15, 'steg': 5})
+        self.assertEqual((u['orsak'], u['varv']), ('Stoppad vid stegtak (5 steg)', 5))
+        self.assertGreater(u['kostnad_sek'], 5)  # över både tak['sek'] och orderns budget
+        self.assertEqual(u['mjuk_varning']['typ'], 'steg')
+
+    def test_zeus_utan_tak_stoppas_inte_vid_orderns_budget(self):
+        v = FakeVaxel(self.lasa, kostnad=3)
+        u = pb.bygg(self.zeus(budget_sek=5), v, self.ws, sandbox=None, max_varv=4)
+        self.assertNotEqual(u['orsak'], 'orderns budget tog slut')
+        self.assertEqual(u['varv'], 4)
+
+    def test_projektorder_stoppas_som_forut(self):
+        v = FakeVaxel(self.lasa, kostnad=3)
+        u = pb.bygg(order(budget_sek=5, obegransad=True), v, self.ws, sandbox=None, tak={'sek': 1, 'min': 15, 'steg': 5})
+        self.assertTrue(u['orsak'].startswith('Stoppad vid kostnadstak'), u['orsak'])
+        u = pb.bygg(order(budget_sek=5), FakeVaxel(self.lasa, kostnad=3), self.ws, sandbox=None, max_varv=10)
+        self.assertEqual(u['orsak'], 'orderns budget tog slut')
+
+
 class ForeCommit(unittest.TestCase):
     def test_utanfor_och_symlank_nekas(self):
         v = ['src/*']

@@ -469,3 +469,21 @@ Synk efter #468: båda 216 och 217 bevaras som installerade; kartan och generera
 ### 2026-11-05 — Claude: förslag till uppdragsgraf, uppdragsformat v1 och stor kontext
 
 Tobias: ”Skriv dokumentet utifrån det befintliga systemet”. Nytt kontrakt `contracts/uppdrag/uppdrag.v1.schema.json` (inte brytande, `VERSION` oförändrad), typer och promptmallar i `supabase/functions/_shared/uppdrag.ts`, spec `docs/specs/UPPDRAGSGRAF.md`. Ingen SQL, ingen funktion importerar filen, modellkostnad 0 kr. Tobias beslut: tröskel 100 000 tokens, ingen reserv utanför EU, `agent_tasks.uppdrag`, Jev utanför; ordning C, A, B med eget ja per migration. Dagarna 2026-10-24 och 2026-10-25 flyttade ordagrant till arkivet.
+
+### 2026-11-05 — Claude: migration 235, Zeus körfält utan penningtak
+
+Tobias 2026-11-05: "Zeus är det viktigaste av allt så det har obegränsat tak av pengar." Migration 235 (ej i drift)
+gör följande:
+
+- undantar Zeus egen cell (`zeus_ar_zeus_cell`) från varje penningtak;
+- räknar bort cellens förbrukning ur projektens tak;
+- lägger till loop-skydd, takt-larm och körfält med turordning för projekten;
+- låter byggen gå bredvid en vanlig cloud-run.
+
+Prov:
+
+- `zeus_selftest_korfalt_235` 9/9 och tio mutationer;
+- 212:s och 172:s självtester uppdaterade;
+- `cloud/test_projektbygge.py` och `supabase/functions/vaxel/korfalt_test.ts`.
+
+Design och tabell över varje tak: `docs/zeus/KORFALT.md`. Byggare Claude. En oberoende granskare behövs före merge.

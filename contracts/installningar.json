@@ -559,7 +559,7 @@
       "angra": true,
       "status": "migration 146",
       "sites": "att_bygga",
-      "anmarkning": "Gemensamt månadstak för alla arbetsytor och kostnadsvägar (C1 §7, Tobias 2026-10-22: 500 kr; 2026-10-29: 2 500 kr, migration 177). Förbrukat plus aktiva reservationer prövas mot det under ett globalt lås."
+      "anmarkning": "Gemensamt månadstak för alla arbetsytor och kostnadsvägar (C1 §7, Tobias 2026-10-22: 500 kr; 2026-10-29: 2 500 kr, migration 177). Förbrukat plus aktiva reservationer prövas mot det under ett globalt lås. 235: gäller inte Zeus egen cell, och cellens förbrukning räknas inte mot taket."
     },
     {
       "id": "vaxel.websok_sek_per_sokning",
@@ -934,7 +934,7 @@
       "angra": true,
       "status": "migration 172",
       "sites": "att_bygga",
-      "anmarkning": "Högsta beräknade runnerkostnad per Stockholmsmånad. Tobias 2026-10-28: 100 kr."
+      "anmarkning": "Högsta beräknade runnerkostnad per Stockholmsmånad. Tobias 2026-10-28: 100 kr. 235: gäller bara projektkörningar (inte Zeus egen cell eller vanliga körningar)."
     },
     {
       "id": "exekverare.standardklass",
@@ -1806,7 +1806,7 @@
       "angra": true,
       "status": "migration 211",
       "sites": "att_bygga",
-      "anmarkning": "500 kr efter att den första självbyggda ordern är godkänd med verifierad SHA; före det gäller pilotbudgeten 250 kr."
+      "anmarkning": "500 kr efter att den första självbyggda ordern är godkänd med verifierad SHA; före det gäller pilotbudgeten 250 kr. 235: inget tak längre (ägarens beslut 2026-11-05: Zeus egen cell har obegränsat tak)."
     },
     {
       "id": "bygge.modellval_auto",
@@ -2062,7 +2062,7 @@
       "angra": true,
       "status": "migration 212",
       "sites": "att_bygga",
-      "anmarkning": "Separat global modellbudget 2 000 kr/månad; underordnad Zeus totala tak."
+      "anmarkning": "Separat global modellbudget 2 000 kr/månad; underordnad Zeus totala tak. 235: gäller inte Zeus egen cell, och cellens anrop räknas inte mot taket."
     },
     {
       "id": "sjalvbygge.pilot_budget_sek",
@@ -2078,7 +2078,7 @@
       "angra": true,
       "status": "migration 212",
       "sites": "att_bygga",
-      "anmarkning": "250 kr tills första självbyggda ordern är godkänd med verifierad SHA."
+      "anmarkning": "250 kr tills första självbyggda ordern är godkänd med verifierad SHA. 235: inget tak längre (ägarens beslut 2026-11-05)."
     },
     {
       "id": "bygge.order_max_sek",
@@ -2127,6 +2127,54 @@
       "status": "migration 212",
       "sites": "att_bygga",
       "anmarkning": "Högst fyra samtidiga byggkörningar i portföljen; kontrollplanet förblir ensamt."
+    },
+    {
+      "id": "moln.zeus_parallella",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "moln.zeus_parallella"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "moln.zeus_parallella"
+      },
+      "angra": true,
+      "status": "migration 235",
+      "sites": "att_bygga",
+      "anmarkning": "Högst två samtidiga byggkörningar i Zeus egen cell; Zeus körfält väljs före projekten och räknas inte mot deras gränser."
+    },
+    {
+      "id": "bygge.zeus_samma_fel_max",
+      "omrade": "byggstyrning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.zeus_samma_fel_max"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.zeus_samma_fel_max"
+      },
+      "angra": true,
+      "status": "migration 235",
+      "sites": "att_bygga",
+      "anmarkning": "Loop-skydd: samma felsignatur tre gånger på samma order gör att ordern byter strategi (alla ordrar, även Zeus egen cell)."
+    },
+    {
+      "id": "zeus.takt_larm_sek_per_timme",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "zeus.takt_larm_sek_per_timme"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "zeus.takt_larm_sek_per_timme"
+      },
+      "angra": true,
+      "status": "migration 235",
+      "sites": "att_bygga",
+      "anmarkning": "Takt-larm: över 500 kr på en rullande timme i Zeus egen cell ger en informationsfråga, högst en per 6 timmar; stoppar inget."
     },
     {
       "id": "bygge.tid_auto_max_min",

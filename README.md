@@ -35,6 +35,8 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning eft
 
 **Budget:** när migration 212 är verifierad i drift är den globala modellbudgeten **2 000 kr per månad**, under Zeus totala tak **2 500 kr**. Första självbyggpiloten har **250 kr**, därefter **500 kr**, och varje parallellt körd byggorder högst **100 kr**; större order körs seriellt. Fram till dess gäller driftens nuvarande inställningar. Ingen agent får tilldela eller höja budget.
 
+**Zeus körfält (235, ej i drift):** Zeus egen cell (`project-zeus`) har inga penningtak (ägarens beslut 2026-11-05), väljs före projekten och har loop-skydd, takt-larm och nödstopp; projektens tak är oförändrade. Se [docs/zeus/KORFALT.md](docs/zeus/KORFALT.md).
+
 **Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton, avtal och domäner skapar Tobias. Ändringar i Zeus egen kod och regler kräver hans klick; produktkod får publiceras inom projektets mandat. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 
 **Privat projekt. Publicera inget härifrån, forka inte publikt, dela aldrig

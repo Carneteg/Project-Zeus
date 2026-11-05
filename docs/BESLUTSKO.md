@@ -89,3 +89,14 @@ körs i drift utan ett nytt ja på den frågan.
 
 Larmet stoppar ingenting och kan inte låsa ute den som har postgres eller ägarens GitHub-konto. Det gör
 ändringen synlig i kön i efterhand.
+
+## Takt-larm och loop-skydd för Zeus körfält (235, ej i drift)
+
+Zeus egen cell har inga penningtak (ägarens beslut 2026-11-05, [docs/zeus/KORFALT.md](zeus/KORFALT.md)). Två frågor
+kommer i stället:
+
+- **`takt_larm`**: en informationsfråga (typ `ovrigt`, prioritet låg). Den kommer när cellen förbrukar mer än
+  `zeus.takt_larm_sek_per_timme` (500 kr) på en rullande timme, högst en per 6 timmar. Larmet stoppar inget. Ja
+  betyder känt. Nej betyder att Claude utreder takten och föreslår en ändring.
+- **`samma_fel`**: en order har fått samma felsignatur `bygge.zeus_samma_fel_max` (3) gånger. Ordern körs inte
+  igen förrän frågan har fått ja eller ordern har körts igen ur felkön.
