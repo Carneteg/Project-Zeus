@@ -227,6 +227,15 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
     d.zeus_byggorder[1] = order(71, 61, 1, 'underkand', { utfall: 'Testerna <b>röda</b>', granskare_leverantor: '<i>lev' });
     s = await lagen(d); h = s.h();
     assert(h.includes('Del 1 underkänd: Testerna &lt;b&gt;röda&lt;/b&gt; · granskare &lt;i&gt;lev') && !h.includes('<i>lev') && !h.includes('Planen ersattes'), 'senaste icke ersatta ordern, escapat');
+    // Bara ersatta planer: den stoppade auditraden blir info, inte röd.
+    { const e = { ...d, zeus_byggplaner: [{ id: U(60), project_id: P, version: 4, status: 'ersatt' }, { id: U(61), project_id: P, version: 5, status: 'ersatt' }] };
+      const t = await lagen(e); t.ctx.oppna('byggplan');
+      assert(t.p().includes('data-karta-lage="info"') && t.p().includes('Ingen aktuell byggorder') && !t.p().includes('data-karta-lage="fel"'), 'bara ersatta planer ger ingen röd rad'); }
+    // Första ordern granskas och auditen har ingen rad än: Senaste bygge visar ordern som info.
+    { const f = { ...d, zeus_audit: d.zeus_audit.filter((a) => a.kontroll !== 'senaste_bygge'),
+        zeus_byggplaner: [{ id: U(61), project_id: P, version: 5, status: 'godkand' }], zeus_byggorder: [order(71, 61, 1, 'granskas')] };
+      const t = await lagen(f); t.ctx.oppna('byggplan');
+      assert(t.p().includes('data-karta-lage="info"') && t.p().includes('Del 1 granskas'), 'första ordern visas innan auditen har en rad'); }
     // Byggordrarna som inte kan läsas: auditraden står kvar som den är och källan sägs ut.
     s = setup(d, 'zeus_byggorder'); await s.ctx.vyKarta();
     s.ctx.oppna('bryggan'); assert(s.p().includes('byggordrarna') && s.h().includes('Planen ersattes'), 'oläsbara byggordrar ändrar inget och sägs ut');

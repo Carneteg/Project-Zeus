@@ -193,11 +193,26 @@ const KARTA_ORDER_ORD={planerad:'planerad',byggs:'byggs',granskas:'granskas',god
 // Vyn zeus_audit (Roadmap och audit) har kvar den gamla regeln tills en migration rättar den.
 function kartaRattaSenasteBygge(audit,B){
  if(!audit.data||!B?.data)return audit;
- return {data:audit.data.map(a=>{
-  if(a.kontroll!=='senaste_bygge'||!a.project_id)return a;
-  const o=kartaSenasteOrder(a.project_id,B);if(!o)return a;
+ const rad=(a,o)=>{
   const klar=['godkand','underkand','stoppad'].includes(o.status),mt=kartaModellText(o);
   const bevis='Del '+o.del_nr+' '+(KARTA_ORDER_ORD[o.status]||o.status)+(klar&&o.utfall?': '+String(o.utfall).slice(0,200):'')+(mt?' · '+mt:'');
   return {...a,lage:o.status==='godkand'?'ok':o.status==='underkand'||o.status==='stoppad'?'fel':'info',bevis};
- })};
+ };
+ const sedda=new Set();
+ const data=audit.data.map(a=>{
+  if(a.kontroll!=='senaste_bygge'||!a.project_id)return a;
+  sedda.add(a.project_id);
+  const o=kartaSenasteOrder(a.project_id,B);
+  if(o)return rad(a,o);
+  // Läsningen lyckades men alla projektets ordrar hör till ersatta planer: ingen aktuell order, inget rött.
+  if(B.data.ordrar.some(x=>x.project_id===a.project_id))return {...a,lage:'info',bevis:'Ingen aktuell byggorder: planerna är ersatta'};
+  return a;
+ });
+ // Auditen har ingen rad förrän en order är avslutad. Ett projekts första order (planerad, byggs, granskas) visas ändå.
+ for(const pid of [...new Set(B.data.ordrar.map(o=>o.project_id))]){
+  if(!pid||sedda.has(pid))continue;
+  const o=kartaSenasteOrder(pid,B);
+  if(o)data.push(rad({niva:'projekt',project_id:pid,kontroll:'senaste_bygge',rubrik:'Senaste bygge och granskning',kalla:'byggorder'},o));
+ }
+ return {data};
 }
