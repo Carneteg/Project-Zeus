@@ -30,6 +30,7 @@ import re
 import signal
 import subprocess
 import sys
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -70,8 +71,25 @@ class Stopp(Exception):
     """Piloten kör inte. Meddelandet visas i loggen och innehåller aldrig en nyckel."""
 
 
+def normaliserad(sokvag):
+    """En relativ sökväg i normal form: inte tom, inget inledande /, inga komponenterna . eller .., inga tomma
+    komponenter (// eller / sist), inget bakstreck och redan i Unicode NFC. Annars kan ./tests/db/x, tests//db/x
+    eller tests\\db\\x gå förbi de förankrade mönstren i NEKADE."""
+    if not isinstance(sokvag, str) or not sokvag or "\\" in sokvag or sokvag.startswith("/"):
+        return False
+    delar = sokvag.split("/")
+    if any(d in ("", ".", "..") for d in delar):
+        return False
+    return PurePosixPath(sokvag).as_posix() == sokvag and unicodedata.normalize("NFC", sokvag) == sokvag
+
+
 def tillaten_testfil(sokvag):
-    return bool(TESTFIL.match(sokvag)) and not NEKADE.match(sokvag)
+    return normaliserad(sokvag) and bool(TESTFIL.match(sokvag)) and not NEKADE.match(sokvag)
+
+
+def _jamfor(sokvag):
+    """Nyckeln som sökvägar jämförs med: NFC och casefold, samma på båda sidor."""
+    return unicodedata.normalize("NFC", sokvag).casefold()
 
 
 def krockar(nya, filer, mappar=()):
@@ -79,20 +97,20 @@ def krockar(nya, filer, mappar=()):
     en förälderkatalog som finns med annat skiftläge, eller ett prefix som är en befintlig fil. Två nya sökvägar som
     bara skiljer i skiftläge krockar också. filer är befintliga filer (blobbar), mappar befintliga kataloger; alla
     föräldrar till filerna räknas som kataloger."""
-    filer_cf = {f.casefold() for f in filer}
+    filer_cf = {_jamfor(f) for f in filer}
     mapp_namn = {}
     for m in list(mappar) + [str(PurePosixPath(f).parent) for f in filer]:
         p = PurePosixPath(m)
         for d in [p, *p.parents]:
             if str(d) not in (".", ""):
-                mapp_namn.setdefault(str(d).casefold(), set()).add(str(d))
+                mapp_namn.setdefault(_jamfor(str(d)), set()).add(str(d))
     ut, sedda = [], set()
     for f in nya:
-        cf = f.casefold()
+        cf = _jamfor(f)
         foraldrar = [str(d) for d in PurePosixPath(f).parents if str(d) not in (".", "")]
-        if (cf in filer_cf or cf in mapp_namn or cf in sedda
-                or any(d.casefold() in filer_cf for d in foraldrar)
-                or any(d.casefold() in mapp_namn and d not in mapp_namn[d.casefold()] for d in foraldrar)):
+        if (not normaliserad(f) or cf in filer_cf or cf in mapp_namn or cf in sedda
+                or any(_jamfor(d) in filer_cf for d in foraldrar)
+                or any(_jamfor(d) in mapp_namn and d not in mapp_namn[_jamfor(d)] for d in foraldrar)):
             ut.append(f)
         sedda.add(cf)
     return ut
@@ -278,7 +296,7 @@ def las_testfiler(rot, filer):
     ut = []
     for f in filer:
         rel = PurePosixPath(f)
-        if (rel.is_absolute() or ".." in rel.parts or not tillaten_testfil(f)
+        if (not normaliserad(f) or rel.is_absolute() or ".." in rel.parts or not tillaten_testfil(f)
                 or any(d in UTESLUTNA_MAPPAR for d in rel.parts)):
             raise Stopp(f"otillåten sökväg {f!r}; ingenting committas")
         p = rot / f
@@ -304,6 +322,9 @@ def publicera(gh, pr_nr, ref, sha, nummer, filer, run_url=""):
         raise Stopp(f"PR #{pr_nr} har ändrats sedan Qodo började; ingenting committas")
     if not any(lbl.get("name") == ETIKETT for lbl in aktuell.get("labels") or []):
         raise Stopp(f"PR #{pr_nr} har ingen plats i piloten (etiketten saknas); ingenting committas")
+    otillatna = [f for f, _ in filer if not tillaten_testfil(f)]
+    if otillatna:
+        raise Stopp("otillåtna sökvägar; ingenting committas: " + ", ".join(repr(f) for f in otillatna[:10]))
     commit_sha = None
     if filer:
         bas = gh.call("GET", f"/git/commits/{sha}")

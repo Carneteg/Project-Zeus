@@ -14,6 +14,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SHA = "a" * 40
 NYCKEL = "qodo-hemlig-0123456789"
 TOKEN = "ghs-hemlig-abcdef"
+# P2 (granskningen av e6cd6a0): sökvägar som inte är i normal form. Varje variant skulle annars gå förbi de förankrade
+# mönstren i NEKADE eller jämförelsen med befintliga filer.
+ONORMALISERADE = (
+    "./tests/db/test_x.py", "tests//db/test_x.py", "tests/./db/test_x.py", "cloud//test_workflow_x.py",
+    "cloud/./test_workflow_x.py", "tests/../tests/db/test_x.py", "tests\\db\\x_test.py", "tests\\test_x.py",
+    "", "/tests/test_x.py", "//tests/test_x.py", "tests/test_x.py/", "./tests/test_a.py", "tests//test_a.py",
+    "tests/cafe\u0301_test.py", "tests/cafe\u0301/test_x.py",
+)
 RUNS = r"/actions/workflows/zeus-qodo-tester\.yml/runs\?status=completed&per_page=100&page=1"
 
 
@@ -231,6 +239,19 @@ class KorQodo(unittest.TestCase):
                 self.kor(lambda n=namn: self.skriv(n))
             (self.rot / namn).unlink()
 
+    def test_bakstreck_och_namn_utanfor_nfc_nekas(self):
+        # P2/P3: på Linux är \\ ett vanligt tecken i ett filnamn, och ett NFD-namn ser ut som ett NFC-namn.
+        for namn in ("tests\\db\\x_test.py", "tests\\test_x.py", "tests/cafe\u0301_test.py"):
+            with self.assertRaisesRegex(qt.Stopp, "annat än tillåtna testfiler", msg=repr(namn)):
+                self.kor(lambda n=namn: self.skriv(n))
+            (self.rot / namn).unlink()
+
+    def test_nfc_krock_med_befintlig_fil_nekas(self):
+        # Ett befintligt NFD-namn och en ny fil med samma namn i NFC.
+        self.skriv("cloud/test_cafe\u0301.py")
+        with self.assertRaisesRegex(qt.Stopp, "krockar"):
+            self.kor(lambda: self.skriv("cloud/test_caf\u00e9.py"))
+
     def test_git_mappen_raknas_inte_och_inga_tester_ar_ett_utfall(self):
         ut, _ = self.kor(lambda: (self.rot / ".git" / "HEAD").write_text("annan"))
         self.assertEqual(ut, [])
@@ -272,6 +293,29 @@ class LasTestfiler(unittest.TestCase):
                     "tests/DB/x.sql", "tests/DB/Selftest.sh", "Cloud/test_workflow_x.py", "cloud/test_Workflow_x.py",
                     "TESTS/db/test_x.py", "tests/SELFTEST.SH"):
             self.assertFalse(qt.tillaten_testfil(nej), nej)
+
+    def test_bara_normaliserade_sokvagar(self):
+        for nej in ONORMALISERADE:
+            self.assertFalse(qt.normaliserad(nej), repr(nej))
+            self.assertFalse(qt.tillaten_testfil(nej), repr(nej))
+        for ok in ("tests/test_x.py", "tests/a/test_x.py", "tests/caf\u00e9_test.py", "cloud/test_ny.py"):
+            self.assertTrue(qt.normaliserad(ok), ok)
+        with tempfile.TemporaryDirectory() as d:
+            rot = Path(d)
+            (rot / "tests" / "db").mkdir(parents=True)
+            (rot / "tests" / "test_a.py").write_text("a")
+            (rot / "tests" / "db" / "test_x.py").write_text("x")
+            for nej in ONORMALISERADE:
+                with self.assertRaises(qt.Stopp, msg=repr(nej)):
+                    qt.las_testfiler(rot, [nej])
+
+    def test_krock_jamfor_normaliserat_och_i_nfc(self):
+        self.assertEqual(qt.krockar(["./tests/test_a.py", "tests//test_a.py"], ["tests/test_a.py"]),
+                         ["./tests/test_a.py", "tests//test_a.py"])
+        # Samma namn i NFC och NFD krockar, åt båda hållen.
+        self.assertEqual(qt.krockar(["tests/caf\u00e9/test_a.py"], ["tests/cafe\u0301/test_b.py"]), ["tests/caf\u00e9/test_a.py"])
+        self.assertEqual(qt.krockar(["tests/caf\u00e9_test.py"], ["tests/cafe\u0301_test.py"]), ["tests/caf\u00e9_test.py"])
+        self.assertEqual(qt.krockar(["tests/Caf\u00e9_test.py"], ["tests/cafe\u0301_test.py"]), ["tests/Caf\u00e9_test.py"])
 
     def test_under_tests_kravs_ett_testfilnamn(self):
         # P3-2: tests/ tar inte emot vad som helst.
@@ -335,7 +379,7 @@ class Publicera(unittest.TestCase):
 
     def test_skiftlage_och_fil_som_mapp_skrivs_aldrig_over(self):
         # P2-1: samma regel i publicera, mot trädet i head (blobbar och mappar).
-        for ny in ("tests/TEST_A.py", "Cloud/test_q.py", "cloud/molnbygge.py/test_q.py", "TESTS/test_q.py"):
+        for ny in ("tests/test_A.py", "Cloud/test_q.py", "cloud/molnbygge.py/test_q.py", "TESTS/test_q.py"):
             s = self.svar(finns=("tests/test_a.py",))
             s[("GET", r"/git/trees/t{40}\?recursive=1")] = (200, {"truncated": False, "tree": [
                 {"path": "cloud", "type": "tree"}, {"path": "cloud/molnbygge.py", "type": "blob"},
@@ -344,6 +388,29 @@ class Publicera(unittest.TestCase):
             with self.assertRaisesRegex(qt.Stopp, "redan finns i head", msg=ny):
                 qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
             self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], ny)
+
+    def test_onormaliserade_sokvagar_skriver_ingenting(self):
+        # P2: paketet från testa-jobbet kan vara omskrivet; publicera prövar varje sökväg igen.
+        for ny in ONORMALISERADE:
+            gh, f = github(self.svar(finns=("tests/test_a.py",)))
+            with self.assertRaisesRegex(qt.Stopp, "otillåtna sökvägar", msg=repr(ny)):
+                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
+            self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], repr(ny))
+        # Även en normaliserad sökväg prövas mot mönstren igen i publicera.
+        for ny in ("tests/db/test_x.py", "Cloud/test_workflow_x.py", ".github/workflows/x.yml", "tests/conftest.py"):
+            gh, f = github(self.svar())
+            with self.assertRaisesRegex(qt.Stopp, "otillåtna sökvägar", msg=ny):
+                qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [(ny, b"ny")])
+            self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], ny)
+
+    def test_nfc_krock_mot_head_skrivs_aldrig_over(self):
+        s = self.svar()
+        s[("GET", r"/git/trees/t{40}\?recursive=1")] = (200, {"truncated": False, "tree": [
+            {"path": "tests", "type": "tree"}, {"path": "tests/cafe\u0301_test.py", "type": "blob"}]})
+        gh, f = github(s)
+        with self.assertRaisesRegex(qt.Stopp, "redan finns i head"):
+            qt.publicera(gh, 7, "zeus/s-1234abcd-99", SHA, 2, [("tests/caf\u00e9_test.py", b"ny")])
+        self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
 
     def test_ett_avkortat_trad_skriver_ingenting(self):
         # P3-5: kan trädet inte läsas helt går det inte att pröva att testerna är nya.
