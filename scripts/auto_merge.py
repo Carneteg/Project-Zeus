@@ -15,15 +15,13 @@ Villkoren, i den ordning de prövas:
               beslutet, så att skriptet inte kan besluta förbi dem.
   PR:en       öppen, mot main, i Zeus eget repo (ingen fork), på en självbyggd gren (zeus/s-...).
   C-listan    ingen ändrad fil (också det gamla namnet vid en flytt) ligger i C-listan (C_LISTA nedan). Listan
-              hålls lika med AUTONOMI.md av tests/test_auto_merge.py. En migration i supabase/migrations/
-              klassas med samma klassare som driftflödet (scripts/drift_klassa.py, #555) på exakt head: bara en
-              ny eller ändrad fil NNN_namn.sql som klassaren ger BK-A räknas som BK-A. Allt annat där är C,
-              också när klassaren saknas eller filen inte kan läsas.
-              Allt under .github/, cloud/ och scripts/ och rotfilerna som körs med hemligheter är C (NACK P1-1).
-  sites-admin en ändring i Kommandobryggan (körs med Tobias session) är BK-A bara inom tillåtlistan i
-              sites_orsak: källfil i src/ eller klientprov, och de tillagda raderna har inget rpc utan strängliteral,
-              ingen skyddad RPC (härledd ur migrationernas grants), inget nät utom Supabase, ingen dynamisk kod,
-              ingen session, inga fördolda strängar och inga tabellskrivningar. build.mjs och allt annat är C.
+              hålls lika med AUTONOMI.md av tests/test_auto_merge.py. Allt under .github/, cloud/ och scripts/ och
+              rotfilerna som körs med hemligheter är C.
+  migrationer varje fil i supabase/migrations/ är C i auto-mergen, oavsett vad driftflödets klassare säger
+              (kedjan auto-merge och drift går aldrig utan en människa).
+  sites-admin hela Kommandobryggan är C (den körs med Tobias session, och en textfiltrering kan aldrig täcka alla
+              omvägar via befintliga hjälpfunktioner). Undantag: klientproven (sites-admin/test-*.cjs och
+              sites-admin/tests/*.test.mjs) är BK-A när ingen annan fil i PR:en ändras.
   sökvägar    varje sökväg ska vara kanonisk.
   grenen      ska vara självbyggets gren för just ordern (zeus/s-<orderns första 8 tecken>-<körning>).
   draft       markeras klar för granskning; prövas igen vid nästa körning.
@@ -52,7 +50,6 @@ skriptet ingenting.
 """
 import datetime
 import fnmatch
-import functools
 import os
 import re
 import sys
@@ -62,10 +59,6 @@ HAR = Path(__file__).resolve().parent
 if str(HAR) not in sys.path:
     sys.path.insert(0, str(HAR))
 import agarbeslut_verkstall as v  # noqa: E402
-try:
-    import drift_klassa  # noqa: E402  #555: samma klassare som zeus-drift.yml
-except Exception:  # noqa: BLE001  utan klassaren är varje migration C
-    drift_klassa = None
 
 AppTokenError = v.AppTokenError
 
@@ -101,6 +94,11 @@ C_FRAN_AUTONOMI = (
     "supabase/advisors_baslinje.json",
     "tests/test_drift_klassa.py",
     "tests/test_zeus_drift.py",
+    "docs/zeus/DRIFT.md",
+    "scripts/auto_merge.py",
+    "tests/test_auto_merge.py",
+    "sites-admin/",
+    "supabase/migrations/",
 )
 
 # Strängare än dokumentet ("vid tvekan väljs den strängare klassen"), med skälet.
@@ -115,8 +113,6 @@ C_EXTRA = (
     # Växeln hämtar nycklar och håller budgettaken.
     ("supabase/functions/", "växeln hanterar nycklar och budgettak"),
     # Den här grinden och proven som håller den och de andra grindarna.
-    ("scripts/auto_merge.py", "auto-mergens egen grind"),
-    ("tests/test_auto_merge.py", "provet som håller C-listan lika med AUTONOMI.md"),
     ("tests/test_agarbeslut.py", "verkställarens prov"),
     ("tests/test_merge_vakt.py", "mergevaktens prov"),
     ("cloud/test_sjalvbygge.py", "självbyggets prov"),
@@ -140,9 +136,9 @@ C_NAMN = ('.env', '.env.*', '*.env', '*.pem', '*.key', '*.p12', '*.pfx', '*.jks'
 
 C_LISTA = tuple(dict.fromkeys(C_FRAN_AUTONOMI + tuple(p for p, _ in C_EXTRA) + C_ROTFILER))
 
-# Migrationer och inställningar som rör tak, F36, nödstoppet, 057, 059, RLS, auth, loopskyddet eller larmen (217)
-# är C-listade. Det avgör driftflödets klassare (drift_klassa) från filens innehåll, inte namnet.
 MIGRATIONER = "supabase/migrations/"
+# Klientproven körs bara i CI (Kontrakt, utan hemligheter), aldrig med Tobias session.
+KLIENTPROV = re.compile(r"^sites-admin/(?:test-[a-z0-9-]+\.cjs|tests/[a-z0-9_-]+\.test\.mjs)$")
 
 # De obligatoriska kontrollerna på main (jobben i .github/workflows/kontrakt.yml; provet håller listan lika).
 OBLIGATORISKA = (
@@ -175,9 +171,6 @@ def c_listad(path):
     delar = [d for d in PurePosixPath(lag).parts]
     if any(d == ".git" for d in delar):
         return "ogiltig sökväg"
-    if lag.startswith(MIGRATIONER) or lag == MIGRATIONER.rstrip("/"):
-        # Utan filens innehåll kan en migration inte klassas: C. Grinden använder fil_orsak.
-        return "C-listan: migrationen måste klassas från sitt innehåll"
     for post in C_LISTA:
         mal = post.lower()
         if (mal.endswith("/") and (lag.startswith(mal) or lag == mal.rstrip("/"))) or lag == mal:
@@ -189,139 +182,18 @@ def c_listad(path):
     return None
 
 
-def migration_orsak(fil, text):
-    """None om migrationen är BK-A enligt driftflödets klassare, annars orsaken. text är filens innehåll på head."""
-    namn = fil.get("filename") or ""
-    if fil.get("status") not in ("added", "modified") or fil.get("previous_filename"):
-        return "C-listan: migrationen tas bort, flyttas eller kopieras (%s)" % fil.get("status")
-    rest = namn[len(MIGRATIONER):] if namn.startswith(MIGRATIONER) else ""
-    if not rest or "/" in rest or drift_klassa is None or not drift_klassa.FILNAMN.match(rest):
-        return ("C-listan: klassaren drift_klassa saknas" if drift_klassa is None
-                else "C-listan: ingen migration NNN_namn.sql")
-    if not isinstance(text, str):
-        return "C-listan: migrationen kunde inte läsas på head"
-    try:
-        res = drift_klassa.klassa_text(text, namn)
-    except Exception as e:  # noqa: BLE001  ett fel i klassaren ger C
-        return "C-listan: klassaren gav fel (%s)" % type(e).__name__
-    if res.klass != "BK-A":
-        return "C-listan: migrationen är %s (%s)" % (res.klass, "; ".join(res.orsaker[:3]) or "okänd orsak")
-    return None
-
-
-def fil_orsak(fil, hamta):
-    """None om filen får mergas som BK-A, annars orsaken. hamta(path) ger innehållet på exakt head eller None."""
+def fil_orsak(fil, bara_klientprov=False):
+    """None om filen får mergas som BK-A, annars orsaken. bara_klientprov: varje fil i PR:en är ett klientprov."""
     namn, forra = fil.get("filename"), fil.get("previous_filename")
     if not kanonisk(namn) or (forra is not None and not kanonisk(forra)):
         return "ogiltig sökväg (inte kanonisk)"
-    if forra is not None and (o := c_listad(forra)):
-        return o        # flyttad ut ur C-listan eller ur migrationerna
-    if namn.lower().startswith(MIGRATIONER):
-        las = fil.get("status") in ("added", "modified") and forra is None
-        return migration_orsak(fil, hamta(namn) if las else None)
-    if (o := c_listad(namn)):
-        return o
-    if namn.lower().startswith(SITES) or (forra or "").lower().startswith(SITES):
-        return sites_orsak(fil)
-    return None
-
-
-# ---------------------------------------------------------------- sites-admin (körs med Tobias session)
-
-SITES = "sites-admin/"
-SITES_KALLOR = re.compile(r"^sites-admin/(?:v3/)?src/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\.(?:js|css|html|svg)$")
-SITES_PROV = re.compile(r"^sites-admin/test-[a-z0-9-]+\.cjs$")
-SUPABASE = "https://zxxxmxrhvhxpvgqebqhb.supabase.co"
-TILLATNA_VARDAR = ("zxxxmxrhvhxpvgqebqhb.supabase.co", "github.com/carneteg/project-zeus",
-                   "project-zeus-sites-admin.vercel.app")
-# Uttryckligen skyddade RPC:er (NACK P1-2), utöver de som härleds ur migrationerna.
-SKYDDADE_RPC = ("zeus_agarbeslut_svara", "zeus_automerge_kvittera", "zeus_steg_verkstall", "zeus_budget_besluta",
-                "zeus_projekt_hoj_budget", "zeus_save_workspace_secret")
-SKYDDADE_PREFIX = ("zeus_installning", "zeus_nodstopp", "zeus_secret", "zeus_nyckel")
-# Mönster som aldrig får läggas till i Kommandobryggans källa (nät, kod som körs dynamiskt, sessionen, fördolda
-# strängar och skrivningar direkt i tabeller).
-SITES_FORBJUDNA = (
-    ("XMLHttpRequest", r"XMLHttpRequest"), ("sendBeacon", r"sendBeacon"), ("WebSocket", r"WebSocket"),
-    ("EventSource", r"EventSource"), ("eval", r"\beval\s*\("), ("new Function", r"\bFunction\s*\("),
-    ("dynamisk import", r"\bimport\s*\("), ("importScripts", r"importScripts"), ("script-tagg", r"<\s*script"),
-    ("iframe", r"<\s*iframe|srcdoc"), ("window.open", r"window\s*\.\s*open"), ("postMessage", r"postMessage"),
-    ("cookie", r"document\s*\.\s*cookie"), ("lagring", r"localStorage|sessionStorage|indexedDB"),
-    ("sessionen", r"getSession|access_token|refresh_token|auth\s*\.\s*(?:set|get|update|refresh)"),
-    ("bild-beacon", r"new\s+Image\b"), ("src", r"\bsrc(?:set)?\s*="), ("href", r"\.href\s*="),
-    ("location", r"\blocation\s*[.=\[]"), ("formulär", r"\b(?:form)?action\s*="),
-    ("fördold sträng", r"\batob\s*\(|fromCharCode|\\x[0-9a-f]{2}|\\u[0-9a-f{]"),
-    ("global uppslagning", r"\b(?:globalThis|window|self|document|top|parent|frames)\s*\["),
-    ("timer med sträng", r"\bset(?:Timeout|Interval)\s*\(\s*['\"`]"),
-    ("css import", r"@import|url\s*\(\s*['\"]?\s*(?:https?:)?//"),
-    ("tabellskrivning", r"\.\s*(?:insert|update|upsert|delete)\s*\("),
-    ("sammansatt RPC-namn", r"(['\"`])zeus_[a-z0-9_]*\1\s*\+|\+\s*(['\"`])zeus_|`[^`]*zeus_[^`]*\$\{"),
-)
-RPC_ANROP = re.compile(r"\.\s*rpc\s*\(\s*(['\"])([a-z0-9_]+)\1")
-URL = re.compile(r"(?:https?:)?//([a-z0-9.-]+(?:/[a-z0-9._-]+){0,2})", re.I)
-FETCH = re.compile(r"\bfetch\s*\(")
-FETCH_SUPABASE = re.compile(r"\bfetch\s*\(\s*(['\"])" + re.escape(SUPABASE) + r"/")
-
-
-@functools.lru_cache(maxsize=1)
-def skyddade_rpc():
-    """De skyddade RPC:erna: de uttryckliga och varje funktion som migrationerna ger authenticated rätt att köra och
-    som inte är stable eller immutable (den kan ändra något), enligt sin senaste definition."""
-    mapp = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
-    granted, senaste = set(), {}
-    for f in sorted(mapp.glob("[0-9][0-9][0-9]_*.sql")):
-        text = f.read_text(encoding="utf-8").lower()
-        for m in re.finditer(r"grant\s+execute\s+on\s+function\s+(?:public\.)?([a-z0-9_]+)\s*\([^)]*\)\s+to\s+([^;]+);", text):
-            if "authenticated" in m.group(2):
-                granted.add(m.group(1))
-        for m in re.finditer(r"create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?([a-z0-9_]+)\s*\((.*?)\bas\s+\$", text, re.S):
-            senaste[m.group(1)] = m.group(2)
-    andrar = {n for n in granted if not re.search(r"\b(?:stable|immutable)\b", senaste.get(n, ""))}
-    return frozenset(andrar | set(SKYDDADE_RPC))
-
-
-def _skyddad(namn):
-    return namn in skyddade_rpc() or namn.startswith(SKYDDADE_PREFIX)
-
-
-def sites_tillagda(patch):
-    """De tillagda raderna i en unified diff (utan +++-huvudet)."""
-    return [r[1:] for r in patch.split("\n") if r.startswith("+") and not r.startswith("+++")]
-
-
-def sites_orsak(fil):
-    """None om en ändring i sites-admin/ är BK-A enligt tillåtlistan (NACK P1-2), annars orsaken.
-
-    BK-A bara när filen är en källfil (src/) eller ett klientprov, läggs till eller ändras (ingen flytt eller
-    borttagning), har en diff, och de tillagda raderna inte innehåller ett rpc-anrop utan strängliteral, ett anrop
-    eller namn på en skyddad RPC, fetch till något annat än Supabase, nät, dynamisk kod, sessionen, fördolda strängar,
-    tabellskrivningar eller adresser utanför Supabase och Zeus repo. De genererade sidorna (v.GENERERADE) byggs av
-    mains build.mjs ur src/ och contracts/; CI:s obligatoriska kontroll "Kommandobryggan är byggd från src/ och
-    contracts/" håller dem lika med källan, så de prövas genom sin källa. build.mjs och allt annat är C."""
-    namn = fil.get("filename") or ""
-    if fil.get("previous_filename") or fil.get("status") not in ("added", "modified"):
-        return "C-listan: sites-admin-filen flyttas eller tas bort (%s)" % fil.get("status")
-    if namn in v.GENERERADE:
-        return None
-    if not (SITES_KALLOR.match(namn) or SITES_PROV.match(namn)):
-        return "C-listan: %s är ingen källfil i sites-admin/src/ (build.mjs och övriga filer är C)" % namn
-    patch = fil.get("patch")
-    if not isinstance(patch, str) or not patch:
-        return "C-listan: diffen för %s saknas (för stor eller binär)" % namn
-    for rad in sites_tillagda(patch):
-        # Varje "rpc" på raden ska vara .rpc('<namn>' med en strängliteral; annars kan namnet vara vad som helst.
-        if len(re.findall(r"\brpc\b", rad, re.I)) != len(RPC_ANROP.findall(rad)):
-            return "C-listan: rpc utan strängliteral som funktionsnamn i %s" % namn
-        for ord_ in re.findall(r"[a-z0-9_]+", rad.lower()):
-            if ord_.startswith("zeus_") and _skyddad(ord_):
-                return "C-listan: skyddad RPC %s i %s" % (ord_, namn)
-        for etikett, monster in SITES_FORBJUDNA:
-            if re.search(monster, rad, re.I):
-                return "C-listan: %s i %s" % (etikett, namn)
-        if FETCH.search(rad) and len(FETCH.findall(rad)) != len(FETCH_SUPABASE.findall(rad)):
-            return "C-listan: fetch till något annat än Supabase i %s" % namn
-        for u in URL.findall(rad):
-            if not u.lower().startswith(TILLATNA_VARDAR):
-                return "C-listan: adress utanför Supabase och Zeus repo (%s) i %s" % (u[:60], namn)
+    if KLIENTPROV.match(namn) and forra is None and fil.get("status") in ("added", "modified"):
+        if bara_klientprov:
+            return None
+        return "C-listan: klientprovet %s är BK-A bara när ingen annan fil ändras" % namn
+    for p in (forra, namn):
+        if p is not None and (o := c_listad(p)):
+            return o
     return None
 
 
@@ -396,18 +268,6 @@ class LatGitHub:
 
     def call(self, method, path, body=None):
         return self._g().call(method, path, body)
-
-
-def filinnehall(gh, path, sha):
-    """Filens innehåll på exakt sha (Contents API), eller None."""
-    import base64
-    code, svar = gh.get("/contents/%s?ref=%s" % (path, sha))
-    if code != 200 or not isinstance(svar, dict) or svar.get("encoding") != "base64" or svar.get("type") != "file":
-        return None
-    try:
-        return base64.b64decode(svar.get("content") or "").decode("utf-8")
-    except (ValueError, UnicodeDecodeError):
-        return None
 
 
 def andrade_filer(gh, nr):
@@ -527,8 +387,8 @@ def hantera(gh, skriv, zeus, k, gren):
     if fel:
         return "#%d: ingen auto-merge: %s" % (nr, fel)
     head = pr["head"]["sha"]
-    c = ["%s (%s)" % (f["filename"], o) for f in filer
-         if (o := fil_orsak(f, lambda p: filinnehall(gh, p, head)))]
+    bara_prov = all(isinstance(f.get("filename"), str) and KLIENTPROV.match(f["filename"]) for f in filer)
+    c = ["%s (%s)" % (f["filename"], o) for f in filer if (o := fil_orsak(f, bara_prov))]
     if c:
         return "#%d: ingen auto-merge: BK-C, filer i C-listan ändras: %s; Tobias beslutar" % (nr, "; ".join(c[:5]))
     if pr.get("draft"):

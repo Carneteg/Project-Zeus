@@ -64,7 +64,13 @@ ett flöde i Kommandobryggan, inte i beslutskön.
   `zeus_eskalera`);
 - driftflödet för migrationer (fas 2, steg 6): `scripts/drift_klassa.py`, `scripts/zeus_drift.py`,
   `supabase/advisors_baslinje.json`, `.github/workflows/zeus-drift.yml` och deras prov
-  (`tests/test_drift_klassa.py`, `tests/test_zeus_drift.py`);
+  (`tests/test_drift_klassa.py`, `tests/test_zeus_drift.py`), och dess beskrivning `docs/zeus/DRIFT.md`;
+- auto-mergen (fas 2, steg 5): `scripts/auto_merge.py` och dess prov `tests/test_auto_merge.py`;
+- Kommandobryggan, `sites-admin/`, som körs med Tobias session. Undantag: klientproven (`test-*.cjs` och
+  `tests/*.test.mjs` under `sites-admin/`) är BK-A när ingen annan fil i PR:en ändras;
+- i auto-mergen varje migration i `supabase/migrations/`, också en ändrad migration som redan är i drift, oavsett
+  vad driftflödets klassare säger. Kedjan auto-merge följd av drift går aldrig utan en människa; driftflödet gäller
+  bara en migration som en människa har mergat;
 - larmen i 217, `zeus_ddl_vakt` (händelsetriggern) och `zeus_merge_vakt` (pg_cron-jobbet `zeus-merge-vakt`,
   `.github/workflows/zeus-merge-vakt.yml`), och varje migration eller inställning som kan stänga av, ta bort eller
   försvaga dem;

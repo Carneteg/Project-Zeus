@@ -509,3 +509,5 @@ Rättning 2026-11-05 efter Tobias beslut ("nej jag vill inte behålla den strän
 - Alla 22 kringgåenden är regressionsprov.
 - 180 av 221 filer stoppas, bland dem alla fem väntande. En ny security definer-funktion som är stängd för public, anon och authenticated, har fast search_path och en kropp som klarar klassningen är BK-A.
 - Ingen SQL kördes mot drift.
+
+Rättning efter NACK på 5877003: hela `sites-admin/` är C i auto-mergen (tillåtlistan för diffen är borttagen; omvägar via befintliga hjälpfunktioner går inte att filtrera bort), utom klientproven när ingen annan fil ändras. Varje migration är C i auto-mergen oavsett klassaren, så att kedjan auto-merge och drift aldrig går utan en människa. `docs/zeus/DRIFT.md`, `scripts/auto_merge.py`, `tests/test_auto_merge.py`, `sites-admin/` och migrationerna står i C-listan i AUTONOMI.md. Växelns logg prövas för det godkända försökets fönster, och ett svar utan `besvarad_at` räknas inte som att en människa har tittat. Självtest 12/12 lokalt.

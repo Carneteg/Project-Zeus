@@ -12,8 +12,9 @@
 --    molnbygget anropar efter granskarens godkända utlåtande på exakt den head som CI var grön på. Dessutom krävs:
 --    ett försök i zeus_forsok (209) med resultat godkand för exakt den headen (saknas det: nej); byggorderns
 --    bygg_leverantor och granskare_leverantor (224) finns och är olika; försöksloggen visar inte samma leverantör;
---    och i växelns logg (zeus_vaxel_log) för uppdraget har granskaren (klass granska, status klar) faktiskt svarat,
---    från en annan leverantör än varje byggaranrop (koda-liten, koda-stor) och än bygg_leverantor.
+--    och i växelns logg (zeus_vaxel_log) för just det godkända försöket (samma uppdrag, efter förra försöket och
+--    senast när det godkända loggades) har granskaren (klass granska, status klar) faktiskt svarat, från en annan
+--    leverantör än varje byggaranrop (koda-liten, koda-stor) i samma fönster och än bygg_leverantor.
 --    zeus_automerge_besluta kräver också att headen är den granskade eller en som grinden har verifierat som den
 --    med main intagen (zeus_automerge_head), och att grenen är zeus/s-<orderns första 8 tecken>-<körning>.
 -- 2. Ingen skyddsregel (F36, zeus_skyddsbrott, 203) har slagit till för ordern eller dess uppdrag, varken
@@ -134,7 +135,9 @@ declare
   s zeus_sjalvbygge_pr;
   o zeus_byggorder;
   p zeus_automerge;
+  fk zeus_forsok;
   v_regel text;
+  v_fran timestamptz;
 begin
   if zeus_request_role() not in ('service_role', '') then
     raise exception 'zeus_spärr: bara verkställaren prövar auto-merge';
@@ -190,8 +193,9 @@ begin
     return 'granskaren (' || o.granskare_leverantor || ') är från samma leverantör som byggaren';
   end if;
   -- ACK:en ska höra till ett godkänt försök för exakt den granskade headen (zeus_forsok, 209). Saknas det: nej.
-  if not exists (select 1 from zeus_forsok f
-                  where f.order_id = o.id and f.head_sha = s.head_sha and f.resultat = 'godkand') then
+  select x.* into fk from zeus_forsok x
+   where x.order_id = o.id and x.head_sha = s.head_sha and x.resultat = 'godkand' order by x.id desc limit 1;
+  if fk.id is null then
     return 'inget godkänt försök i zeus_forsok för den granskade headen';
   end if;
   if exists (select 1 from zeus_forsok f
@@ -200,16 +204,22 @@ begin
                      or lower(f.provider) = lower(btrim(o.granskare_leverantor)))) then
     return 'försöksloggen visar samma leverantör för byggaren och granskaren';
   end if;
-  -- Leverantören som faktiskt svarade: växelns logg för uppdraget, klass granska, mot byggarens anrop.
-  if o.task_id is null then
-    return 'ordern saknar uppdrag; växelns logg kan inte prövas';
+  -- Leverantören som faktiskt svarade: växelns logg för just det godkända försöket (samma uppdrag, efter förra
+  -- försöket för uppdraget och senast när det godkända loggades), klass granska, mot byggarens anrop i samma fönster.
+  if fk.task_id is null then
+    return 'försöket saknar uppdrag; växelns logg kan inte prövas';
   end if;
-  if not exists (select 1 from zeus_vaxel_log l where l.task_id = o.task_id and l.klass = 'granska' and l.status = 'klar') then
-    return 'växelns logg har inget svar från granskaren för uppdraget';
+  v_fran := coalesce((select max(x.skapad_at) from zeus_forsok x where x.task_id = fk.task_id and x.id < fk.id),
+                     '-infinity'::timestamptz);
+  if not exists (select 1 from zeus_vaxel_log l where l.task_id = fk.task_id and l.klass = 'granska' and l.status = 'klar'
+                    and l.created_at > v_fran and l.created_at <= fk.skapad_at) then
+    return 'växelns logg har inget svar från granskaren för det godkända försöket';
   end if;
-  if exists (select 1 from zeus_vaxel_log g where g.task_id = o.task_id and g.klass = 'granska' and g.status = 'klar'
+  if exists (select 1 from zeus_vaxel_log g where g.task_id = fk.task_id and g.klass = 'granska' and g.status = 'klar'
+                and g.created_at > v_fran and g.created_at <= fk.skapad_at
                 and (lower(g.provider) = lower(btrim(o.bygg_leverantor))
-                     or exists (select 1 from zeus_vaxel_log b where b.task_id = o.task_id and b.status = 'klar'
+                     or exists (select 1 from zeus_vaxel_log b where b.task_id = fk.task_id and b.status = 'klar'
+                                   and b.created_at > v_fran and b.created_at <= fk.skapad_at
                                    and b.klass in ('koda-liten', 'koda-stor') and lower(b.provider) = lower(g.provider)))) then
     return 'växelns logg visar att granskaren svarade från samma leverantör som byggaren';
   end if;
@@ -542,8 +552,9 @@ end $$;
 revoke all on function zeus_automerge_kvittera(bigint) from public, anon, service_role;
 grant execute on function zeus_automerge_kvittera(bigint) to authenticated;
 
--- Ägarens svar på larmfrågan (ja eller nej) är att en människa har tittat. Det häver inte pausen ensamt: main
--- ska också vara grön igen.
+-- Ägarens svar på larmfrågan (ja eller nej, med besvarad_at) är att en människa har tittat. Ett ja eller nej utan
+-- besvarad_at räknas inte (239 gör zeus_agarbeslut_svara till enda vägen). Det häver inte pausen ensamt: main ska
+-- också vara grön igen.
 create or replace function zeus_automerge_larm_svar()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -553,7 +564,8 @@ end $$;
 revoke all on function zeus_automerge_larm_svar() from public, anon, authenticated, service_role;
 drop trigger if exists zeus_automerge_larm_svar on zeus_agarbeslut;
 create trigger zeus_automerge_larm_svar after update of status on zeus_agarbeslut
-  for each row when (new.fragat_av = 'automerge' and new.status in ('ja', 'nej') and old.status = 'vantar')
+  for each row when (new.fragat_av = 'automerge' and new.status in ('ja', 'nej') and old.status = 'vantar'
+                     and new.besvarad_at is not null)
   execute function zeus_automerge_larm_svar();
 
 -- ================================================================ 5. texten på ordern
@@ -725,6 +737,9 @@ begin
     if coalesce(zeus_automerge_hinder(q), '') not like 'inget godkänt försök%' then
       msg := coalesce(msg || '; ', '') || 'underkänt försök godtogs';
     end if;
+    perform set_config('request.jwt.claims', '', true);
+    update zeus_forsok set skapad_at = now() - interval '2 hours' where task_id = v_task;   -- ett tidigare försök
+    perform set_config('request.jwt.claims', agent_claims, true);
     perform zeus_forsok_logga(v_task, jsonb_build_object('resultat', 'godkand', 'leverantor', bl, 'modell', bm,
       'granskare', gl || '/' || gm, 'head_sha', sha1, 'pr_nummer', 4721, 'minuter', 1));
     if coalesce(zeus_automerge_hinder(q), '') not like 'växelns logg har inget svar%' then
@@ -732,9 +747,17 @@ begin
     end if;
     perform set_config('request.jwt.claims', '', true);
     perform zeus_testhjalp_automerge_ack(v_task, sha1, bl, bm, gl, gm);
+    -- Växelns anrop (created_at = now()) ligger efter det godkända försöket: de hör inte till det.
+    update zeus_forsok set skapad_at = now() - interval '1 hour' where task_id = v_task and resultat = 'godkand';
+    perform set_config('request.jwt.claims', agent_claims, true);
+    if coalesce(zeus_automerge_hinder(q), '') not like 'växelns logg har inget svar från granskaren för det godkända%' then
+      msg := coalesce(msg || '; ', '') || 'ett svar utanför försökets fönster godtogs: ' || coalesce(zeus_automerge_hinder(q), 'inget');
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+    update zeus_forsok set skapad_at = now() + interval '1 minute' where task_id = v_task and resultat = 'godkand';
     perform set_config('request.jwt.claims', agent_claims, true);
     if zeus_automerge_hinder(q) is not null then msg := coalesce(msg || '; ', '') || 'hinder: ' || zeus_automerge_hinder(q); end if;
-    test := 'ACK:en kräver ett godkänt försök för exakt headen och granskarens svar i växelns logg';
+    test := 'ACK:en kräver ett godkänt försök för exakt headen och granskarens svar i växelns logg för det försöket';
     ok := msg is null; detalj := msg; return next;
 
     -- 2. Beslutet: fel gren och en overifierad head nekas; rätt ger ja med "Zeus beslutade", bara en gång.
@@ -815,6 +838,7 @@ begin
       'granskare', gl || '/' || gm, 'head_sha', sha2, 'pr_nummer', 4722, 'minuter', 1));
     perform set_config('request.jwt.claims', '', true);
     perform zeus_testhjalp_automerge_ack(v_task2, sha2, bl, bm, gl, gm);
+    update zeus_forsok set skapad_at = now() + interval '1 minute' where task_id = v_task2;
     perform set_config('request.jwt.claims', agent_claims, true);
 
     -- 4. En i taget: en merge vars CI på main inte är klar stoppar nästa beslut.
@@ -977,6 +1001,17 @@ begin
       perform zeus_automerge_kvittera(am);
       msg := coalesce(msg || '; ', '') || 'verkställaren kunde kvittera pausen';
     exception when others then null;
+    end;
+    -- Ett nej utan besvarad_at (inte via zeus_agarbeslut_svara) räknas inte som att en människa har tittat.
+    begin
+      perform set_config('request.jwt.claims', '', true);
+      update zeus_agarbeslut set status = 'nej' where id = larm;
+      if (select kvitterad_at from zeus_automerge where id = am) is not null then
+        msg := coalesce(msg || '; ', '') || 'ett nej utan besvarad_at kvitterade';
+      end if;
+      raise exception 'zeus_selftest_steg';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_steg' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
     end;
     perform set_config('request.jwt.claims', owner_claims, true);
     perform zeus_agarbeslut_svara(larm, 'nej', 'Claude rättar main.');
