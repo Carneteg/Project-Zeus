@@ -3,6 +3,10 @@
 Tobias 2026-10-30: "här vill jag kunna ta beslut i zeus". Frågor till ägaren ställs i Zeus, inte bara i chatten
 eller som en länk till GitHub.
 
+Från 2026-11-05 får kön bara frågor i BK-B och BK-C ([zeus/AUTONOMI.md](zeus/AUTONOMI.md)). Ett beslut i BK-A, till
+exempel merge eller drift av en icke-destruktiv ändring, loggas i stället och kan ångras. Tills 232 är i drift får
+Claude verkställa en sådan fråga utan Tobias svar och stänger den med motiveringen "Zeus beslutade".
+
 ## Ställa en fråga (Claude, agenter)
 
 ```sql
@@ -48,9 +52,11 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   och verkställer ja:et i samma transaktion. Nekas höjningen skriver passet `misslyckad` med spärrens text.
   Har ägaren redan svarat på en modellbudget-fråga för en order släpper 222 inte in en ny fråga för samma order
   förrän budgeten har höjts (händelsen `modellbudget_fraga_undertryckt` loggas).
-- **Merge efter ja i chatten (Tobias 2026-11-05):** säger Tobias ja till en merge i chatten mergar Claude inte själv.
-  Claude ställer en `merge_pr`-fråga i kön för PR:en (med chattens ordalydelse i förklaringen) och verkställaren
-  mergar när Tobias klickar ja. Då blir det ett klick i stället för ett ja i chatten plus ett larm från merge-vakten.
+- **Merge (Tobias 2026-11-05):** "jag skall inte behöva göra detta, utan det skall du kunna verifiera och merga".
+  Claude verifierar och mergar själv enligt villkoren för BK-A i [zeus/AUTONOMI.md](zeus/AUTONOMI.md): grön CI på
+  exakt head, ACK från en oberoende granskare från en annan leverantör än byggaren, ingen träff i skyddsreglerna F36
+  och ingen fil i C-listan. Ingen `merge_pr`-fråga ställs för en sådan PR. En PR med en fil i C-listan är BK-C och
+  går till kön som förut.
 - **tidsestimat (207, från 224):** en del i en godkänd byggplan frågar inte om tiden när den väntade tiden är
   högst `bygge.tid_auto_max_min` (30 min) och kostnaden ryms i orderns budget; ägarens ja till planen täcker
   tiden (händelsen `byggorder_tid_auto`). Längre tid, eller gränsen 0, ger frågan "väntar på ditt ja till
@@ -79,7 +85,9 @@ också ger en fråga i kön". Två vakter lägger en fråga i kön när drift el
   snubbeltråd, inte ett lås: den som känner till markören kan sätta den.
 - **`merge_vakt`** (`zeus_merge_vakt`, pg_cron var tionde minut, rapporter från
   `.github/workflows/zeus-merge-vakt.yml`): en merge till main utan en fråga `merge_pr` för PR:en med status
-  `verkstalld`, rubrik "Merge utanför verkställaren: PR #N", och en push till main utan PR.
+  `verkstalld`, rubrik "Merge utanför verkställaren: PR #N", och en push till main utan PR. Från 2026-11-05 förväntas
+  larmet vid varje BK-A-merge som Claude gör ([zeus/AUTONOMI.md](zeus/AUTONOMI.md)). Det kvitteras med "Zeus beslutade"
+  tills larmet ändras i fas 2.
 
 Båda är **informationsfrågor** (typ `ovrigt`, som `stoppvakt`): ja = känt och godkänt i efterhand, nej = Claude
 utreder och föreslår en återställning. Timpasset får inte verkställa något för dem. Vid ja skriver passet bara
