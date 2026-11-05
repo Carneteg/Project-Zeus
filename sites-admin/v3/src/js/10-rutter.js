@@ -80,26 +80,70 @@ async function visaRutt(hash,fokus=false){
  const nyckel=rutt.id+'|'+(projekt||''),mitt=++vyNummer;
  // Projektpulsen (206) står överst i varje cellvy och är tom utanför cellerna.
  if(!rutt.cell)pulsYtaRita(null);
- const vy=$('vy');if(vy&&aktuellNyckel!==nyckel)vy.innerHTML=VY_MINNE.get(nyckel)||'<div class="tom" role="status">Läser…</div>';
+ const vy=$('vy');
+ // Medan det nya innehållet ritas är vyn märkt som upptagen och en statusrad bredvid vyn (utanför #vy, som
+ // måste innehålla exakt det sparade innehållet) säger det, så att hoppet till det nya innehållet inte kommer oväntat.
+ vyUpptagen(true,VY_MINNE.has(nyckel));
+ if(vy&&aktuellNyckel!==nyckel)vy.innerHTML=VY_MINNE.get(nyckel)||'<div class="tom" role="status">Läser…</div>';
  aktuellNyckel=nyckel;
- await ritaAktuell(rutt,projekt);
+ try{await ritaAktuell(rutt,projekt);}finally{if(mitt===vyNummer)vyUpptagen(false);}
  if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
  if(fokus&&mitt===vyNummer)$('innehall').focus?.();
 }
 const VY_MINNE=new Map();let vyNummer=0,aktuellNyckel=null;
+// Laddningsindikatorn: aria-busy på #vy och en statusrad (#vyStatus) som läggs före #vy. Layouten har ingen
+// sådan rad, så den skapas här första gången den behövs.
+function vyUpptagen(pa,sparat){
+ const vy=$('vy');if(!vy)return;
+ if(pa)vy.setAttribute?.('aria-busy','true');else vy.removeAttribute?.('aria-busy');
+ let rad=$('vyStatus');
+ if(!rad&&pa&&document.createElement&&vy.parentNode){
+  rad=document.createElement('p');rad.id='vyStatus';rad.className='dampad';rad.setAttribute('role','status');
+  vy.parentNode.insertBefore(rad,vy);
+ }
+ if(!rad)return;
+ rad.textContent=pa?(sparat?'Visar det senast sparade. Läser in det senaste…':'Läser in…'):'';
+ rad.hidden=!pa;
+}
+// Omritningen ersätter hela vyns HTML. Det som bara finns i DOM, uppfällda kort (details[open]) och scrollposition,
+// sparas före och sätts tillbaka efter. Valda flikar, filter och öppen modal ligger i vyernas egna variabler och
+// ritas om med samma värden. Ett kort känns igen på id, annars på rubrikens text och ordning.
+function vyDetaljer(){
+ const vy=$('vy'),antal=new Map(),m=new Map();
+ if(!vy?.querySelectorAll)return m;
+ for(const d of vy.querySelectorAll('details')){
+  const t=String(d.querySelector?.('summary')?.textContent||'').trim(),n=(antal.get(t)||0)+1;
+  antal.set(t,n);m.set(d.id||t+'#'+n,d);
+ }
+ return m;
+}
+function vyTillstandTa(){
+ return {oppna:new Map([...vyDetaljer()].map(([k,d])=>[k,!!d.open])),scrollY:typeof window.scrollY==='number'?window.scrollY:null};
+}
+function vyTillstandSatt(t){
+ const nu=vyDetaljer();
+ for(const [k,oppen] of t.oppna)if(nu.has(k)&&!!nu.get(k).open!==oppen)nu.get(k).open=oppen;
+ if(t.scrollY!==null&&typeof window.scrollTo==='function'&&Math.abs((window.scrollY||0)-t.scrollY)>1)window.scrollTo(window.scrollX||0,t.scrollY);
+}
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
 const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
+// Omritning av den öppna vyn. Anropas av intervallet och av testet (tvingad omritning).
+function omritaAktuell(){
+ const n=aktuellNyckel,mitt=vyNummer,cell=aktuellRutt.cell,tillstand=vyTillstandTa();
+ return Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{
+  if(mitt===vyNummer&&n===aktuellNyckel&&$('vy')){vyTillstandSatt(tillstand);VY_MINNE.set(n,$('vy').innerHTML);}
+  if(cell&&mitt===vyNummer)pulsYtaRita(valtProjekt);
+ });
+}
 setInterval(()=>{
  if(document.hidden||!aktuellRutt||!BYGGDA[aktuellRutt.id]||aktuellRutt.id==='fraga'||$('app').hidden)return;
  // Rita inte om medan ägaren skriver (kommentar i kön, nytt schema) eller har ett formulär uppfällt.
  if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName))return;
  if($('vy').querySelector?.('details[open] form'))return;
- const n=aktuellNyckel,mitt=vyNummer;
- const cell=aktuellRutt.cell;
- Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{if(mitt===vyNummer&&n===aktuellNyckel&&$('vy'))VY_MINNE.set(n,$('vy').innerHTML);if(cell&&mitt===vyNummer)pulsYtaRita(valtProjekt);});
+ omritaAktuell();
 },20000);
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));

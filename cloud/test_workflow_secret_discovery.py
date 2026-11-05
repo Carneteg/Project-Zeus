@@ -28,6 +28,7 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-merge-vakt.yml",
     ".github/workflows/zeus-koordinator.yml",
     ".github/workflows/zeus-agentaktivitet.yml",
+    ".github/workflows/zeus-qodo-tester.yml",
     ".github/workflows/zeus-forhandsvisning.yml",
 })
 SECRET_USAGE = re.compile(
@@ -212,6 +213,7 @@ class WorkflowCredentialDiscovery(unittest.TestCase):
         )
         self.assertNotIn("environment: zeus-cloud", workflow_sources()[preview])
         self.assertIn(preview, CREDENTIAL_WORKFLOWS)
+
 
 if __name__ == "__main__":
     unittest.main()

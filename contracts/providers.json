@@ -162,6 +162,42 @@
         "execution_path": "owner_trial_only",
         "live_evidence": null
       }
+    },
+    {
+      "id": "deepseek",
+      "namn": "DeepSeek (V4.1 Flash)",
+      "api": "openai_chat",
+      "region": "cn",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": false,
+      "kan_anropas_av_vaxeln": true,
+      "availability": {
+        "catalogued": true,
+        "implemented": true,
+        "tested": true,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "vaxel",
+        "live_evidence": null
+      }
+    },
+    {
+      "id": "xiaomi_mimo",
+      "namn": "Xiaomi MiMo (V2.6-Pro)",
+      "api": "openai_chat",
+      "region": "okand",
+      "nyckelformat": "api_nyckel",
+      "personuppgifter_ok": false,
+      "kan_anropas_av_vaxeln": true,
+      "availability": {
+        "catalogued": true,
+        "implemented": true,
+        "tested": true,
+        "live_verified": false,
+        "callable": false,
+        "execution_path": "vaxel",
+        "live_evidence": null
+      }
     }
   ],
   "ovriga_nyckeltyper": [
@@ -172,6 +208,7 @@
     "instantly",
     "vercel",
     "glasser",
+    "qodo",
     "other"
   ],
   "servicekonto_json": {

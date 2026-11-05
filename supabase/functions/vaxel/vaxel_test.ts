@@ -8,8 +8,9 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
-  arFelkuvert, researchAvrakning, orderLock,
+  arFelkuvert, researchAvrakning, orderLock, personuppgiftSkip, personuppgifterOk, kaskadSkip,
 } from "./core.ts";
+import { IMPLEMENTERADE, OPENAI_FORMAT, PERSONUPPGIFTSSPARR } from "./contract.ts";
 
 const here = new URL(".", import.meta.url);
 const readJson = async (rel: string, base: URL = here) => JSON.parse(await Deno.readTextFile(new URL(rel, base)));
@@ -327,6 +328,121 @@ Deno.test("Moonshot: officiell endpoint är pinnad och kan inte styras om av ins
   assertEquals(toOpenAIChat({ messages: [{ role: "user", content: "Bygg nästa säkra steg." }], max_tokens: 50 }, "kimi-k3"), {
     body: { model: "kimi-k3", messages: [{ role: "user", content: "Bygg nästa säkra steg." }], max_tokens: 50 },
   });
+});
+
+Deno.test("225: DeepSeek och Xiaomi MiMo i OpenAI-format, bara till leverantörens egna adresser", () => {
+  assert(IMPLEMENTERADE.includes("deepseek") && IMPLEMENTERADE.includes("xiaomi_mimo"));
+  assert(OPENAI_FORMAT.includes("deepseek") && OPENAI_FORMAT.includes("xiaomi_mimo"));
+  assertEquals(openAIUrl("deepseek", {}), "https://api.deepseek.com/chat/completions");
+  assertEquals(openAIUrl("deepseek", { "leverantor.deepseek.bas_url": "https://api.deepseek.com/v1/" }),
+    "https://api.deepseek.com/v1/chat/completions");
+  assertEquals(openAIUrl("xiaomi_mimo", {}), "https://api.xiaomimimo.com/v1/chat/completions");
+  // En ändrad inställning kan aldrig styra nyckeln till en annan värd, inte ens en som liknar leverantörens.
+  for (const bad of ["https://evil.example/v1", "http://api.deepseek.com", "https://api.deepseek.com.evil.example",
+                     "https://api.deepseek.com/anthropic"]) {
+    assertEquals(openAIUrl("deepseek", { "leverantor.deepseek.bas_url": bad }), null, bad);
+  }
+  for (const bad of ["https://evil.example/v1", "https://token-plan-cn.xiaomimimo.com/v1", "https://api.xiaomimimo.com/anthropic"]) {
+    assertEquals(openAIUrl("xiaomi_mimo", { "leverantor.xiaomi_mimo.bas_url": bad }), null, bad);
+  }
+});
+
+Deno.test("225 (P2-1): utan utan_personuppgifter: true väljs aldrig DeepSeek eller MiMo, inte heller som reserv", () => {
+  assertEquals(PERSONUPPGIFTSSPARR, ["deepseek", "xiaomi_mimo"]);
+  const alla = ["anthropic", "moonshot", "mistral", "deepseek", "xiaomi_mimo"];
+  const pris = (provider: string, model: string) => ({ provider, model, tier: "billig", aktiv: true, sek_per_mtok_in: 1, sek_per_mtok_out: 1 });
+  // En kaskad där de nya står först (som efter Sätt först) och sist (som efter 225), med topp och lås.
+  const routes = [
+    { ordning: 1, provider: "deepseek", model: "deepseek-flash" },
+    { ordning: 2, provider: "anthropic", model: "claude-haiku" },
+    { ordning: 3, provider: "xiaomi_mimo", model: "mimo-v2.6-pro" },
+  ];
+  const valbara = (flagga: unknown, ok: string[] = []) => routes
+    .filter((r) => skipReason(r, alla, alla, pris(r.provider, r.model)) === null && personuppgiftSkip(r, flagga, ok) === null)
+    .map((r) => r.provider);
+  for (const flagga of [undefined, false, null, "true", 1]) {
+    assertEquals(valbara(flagga), ["anthropic"], `utan flagga (${String(flagga)}) bara anthropic, även när reserven behövs`);
+  }
+  assertEquals(valbara(true), ["deepseek", "anthropic", "xiaomi_mimo"], "med flaggan kan de väljas");
+  assertEquals(valbara(undefined, ["deepseek"]), ["deepseek", "anthropic"], "ägarens personuppgifter_ok gäller i stället för flaggan");
+  // Regeln rör inte de befintliga leverantörerna.
+  for (const p of ["anthropic", "moonshot", "mistral", "gemini_vertex_eu"]) {
+    assertEquals(personuppgiftSkip({ ordning: 1, provider: p, model: "m" }, undefined, []), null, p);
+  }
+  assert(personuppgiftSkip(routes[0], undefined, [])!.includes("utan_personuppgifter"));
+});
+
+Deno.test("225 (P3-1): personuppgifter_ok räknas bara när det är true, och kaskadsteget hoppar över då", () => {
+  const pris = (provider: string, model: string) => ({ provider, model, tier: "billig", aktiv: true, sek_per_mtok_in: 1, sek_per_mtok_out: 1 });
+  const alla = ["anthropic", "deepseek", "xiaomi_mimo"];
+  const ds = { ordning: 1, provider: "deepseek", model: "deepseek-flash" };
+  const mimo = { ordning: 2, provider: "xiaomi_mimo", model: "mimo-v2.6-pro" };
+  const an = { ordning: 3, provider: "anthropic", model: "claude-haiku" };
+  // false, null och saknat fält räknas inte som ok; bara true.
+  const aktiva = [{ id: "deepseek", personuppgifter_ok: false }, { id: "xiaomi_mimo", personuppgifter_ok: null }, { id: "anthropic" }];
+  assertEquals(personuppgifterOk(aktiva), []);
+  assertEquals(personuppgifterOk([{ id: "deepseek", personuppgifter_ok: "true" }, { id: "xiaomi_mimo", personuppgifter_ok: 1 }]), []);
+  assertEquals(personuppgifterOk([{ id: "deepseek", personuppgifter_ok: true }, { id: "xiaomi_mimo" }]), ["deepseek"]);
+  const steg = (r: typeof ds, a: typeof aktiva, flagga: unknown) => kaskadSkip(r, alla, a, pris(r.provider, r.model), flagga);
+  for (const flagga of [undefined, false, null]) {
+    for (const r of [ds, mimo]) {
+      const orsak = steg(r, aktiva, flagga);
+      assert(orsak !== null && orsak.includes("utan_personuppgifter"), `${r.provider} hoppas över utan flagga (${String(flagga)})`);
+    }
+    assertEquals(steg(an, aktiva, flagga), null, "anthropic påverkas inte");
+  }
+  assertEquals(steg(ds, aktiva, true), null, "med flaggan kan DeepSeek väljas");
+  assertEquals(steg(ds, [{ id: "deepseek", personuppgifter_ok: true }, ...aktiva.slice(1)], undefined), null, "ägarens ja gäller");
+  assertEquals(steg(mimo, [{ id: "deepseek", personuppgifter_ok: true }, ...aktiva.slice(1)], undefined)?.includes("utan_personuppgifter"), true,
+               "ägarens ja för en leverantör gäller inte den andra");
+  // skipReason prövas först: en avstängd leverantör får den orsaken.
+  assertEquals(steg(ds, aktiva.slice(1), true), "leverantören är avstängd");
+});
+
+Deno.test("225 (P2-1): fältet finns i kontraktet, är bara true/false, och växeln prövar det för varje steg", async () => {
+  const schema = await readJson("schemas/request.schema.json");
+  assertEquals(schema.properties.utan_personuppgifter.type, "boolean");
+  assertEquals(schema.properties.utan_personuppgifter.default, false);
+  const bas = { contract_version: 2, workspace: "zeus", klass: "sammanfatta", trace_id: "trace-pu-0001", prompt_version: "p1",
+                exekverare: "zeus-dialog", request: { messages: [{ role: "user", content: "x" }], max_tokens: 10 } };
+  assertEquals(validateRequest(bas), []);
+  assertEquals(validateRequest({ ...bas, utan_personuppgifter: true }), []);
+  assert(validateRequest({ ...bas, utan_personuppgifter: "ja" }).includes("utan_personuppgifter ska vara true/false"));
+  // index.ts: kaskadSkip (skipReason + spärren) är det första provet i kaskadens loop, före översättning och nyckelläsning.
+  const src = await Deno.readTextFile(new URL("index.ts", here));
+  const sparr = src.indexOf("const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price, r.utan_personuppgifter);");
+  const nyckel = src.indexOf('db("rpc/zeus_edge_read_secret"');
+  assert(sparr > 0 && sparr < nyckel, "spärren prövas i varje steg före nyckeln");
+  assert(!/skipReason\(|personuppgiftSkip\(|personuppgifter_ok ===/.test(src), "index.ts använder kaskadSkip, inte en egen kopia");
+  assert(src.includes('zeus_providers?aktiv=is.true&select=id,personuppgifter_ok'));
+  // Ingen anropare sätter flaggan i dag: Zeus-dialogen (ägarens fritext), workern och molnjobben.
+  const rot = new URL("../../../", import.meta.url);
+  const kallor = ["supabase/functions/zeus-dialog/index.ts", "supabase/functions/zeus-dialog/core.ts", "worker_v1_2.py"];
+  for await (const e of Deno.readDir(new URL("cloud/", rot))) if (e.name.endsWith(".py") && !e.name.startsWith("test_")) kallor.push("cloud/" + e.name);
+  for (const k of kallor) {
+    assert(!(await Deno.readTextFile(new URL(k, rot))).includes("utan_personuppgifter"), `${k} sätter utan_personuppgifter`);
+  }
+});
+
+Deno.test("225: DeepSeek tar max_tokens, MiMo max_completion_tokens; bilder hoppar över modellen", () => {
+  const req = { system: "Kort.", messages: [{ role: "user", content: "Sammanfatta." }], max_tokens: 64 };
+  assertEquals(toOpenAIChat(req, "deepseek-flash", "deepseek"), {
+    body: { model: "deepseek-flash", messages: [{ role: "system", content: "Kort." }, { role: "user", content: "Sammanfatta." }], max_tokens: 64 },
+  });
+  assertEquals(toOpenAIChat(req, "mimo-v2.6-pro", "xiaomi_mimo"), {
+    body: { model: "mimo-v2.6-pro", messages: [{ role: "system", content: "Kort." }, { role: "user", content: "Sammanfatta." }],
+            max_completion_tokens: 64 },
+  });
+  const bild = { messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/png", data: "AA==" } }] }],
+                 max_tokens: 10 };
+  const ut = toOpenAIChat(bild, "mimo-v2.6-pro", "xiaomi_mimo");
+  assert("orsak" in ut && ut.orsak.includes("image"), JSON.stringify(ut));
+  // DeepSeeks svar: cachade tokens i prompt_tokens_details räknas som cacheläsning, resonemanget ingår i utdata.
+  const s = fromOpenAIChat({ choices: [{ finish_reason: "stop", message: { content: "Klart.", reasoning_content: "..." } }],
+    usage: { prompt_tokens: 900, completion_tokens: 40, prompt_tokens_details: { cached_tokens: 800 },
+             completion_tokens_details: { reasoning_tokens: 30 } } });
+  assertEquals(s.content, [{ type: "text", text: "Klart." }]);
+  assertEquals(s.usage, { input_tokens: 100, output_tokens: 40, cache_read_input_tokens: 800 });
 });
 
 Deno.test("Mistral: verktygs-id blir 9 tecken och samma varje gång", () => {

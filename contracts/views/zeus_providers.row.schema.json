@@ -23,7 +23,9 @@
         "deepinfra",
         "nebius",
         "mistral",
-        "jev"
+        "jev",
+        "deepseek",
+        "xiaomi_mimo"
       ]
     },
     "namn": {

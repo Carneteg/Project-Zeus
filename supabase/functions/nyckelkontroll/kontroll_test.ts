@@ -8,7 +8,7 @@ const read = async (rel: string) => JSON.parse(await Deno.readTextFile(new URL(r
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 
 Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, nyckeln bara i en header", () => {
-  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "mistral", "moonshot", "gemini_aistudio", "composio", "instantly", "vercel", "supabase", "github", "stripe", "glasser"]) {
+  for (const kind of ["anthropic", "openai", "deepinfra", "nebius", "mistral", "moonshot", "gemini_aistudio", "composio", "instantly", "vercel", "supabase", "github", "stripe", "glasser", "deepseek", "xiaomi_mimo"]) {
     const k = kontrollFor(kind, "NYCKEL-123");
     assert(k, kind);
     assert(k!.url.startsWith("https://"), kind);
@@ -34,6 +34,20 @@ Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, ny
   assertEquals(github.headers["X-GitHub-Api-Version"], "2022-11-28");
   assertEquals(github.headers["User-Agent"], "Project-Zeus-nyckelkontroll");
   assertEquals(github.headers.Authorization, "Bearer GITHUB-TOKEN");
+});
+
+Deno.test("225: DeepSeek och MiMo prövas mot sina modellistor, Qodo har ingen kontroll och blir okänd", () => {
+  assertEquals(kontrollFor("deepseek", "K")!.url, "https://api.deepseek.com/models");
+  assertEquals(kontrollFor("xiaomi_mimo", "K")!.url, "https://api.xiaomimimo.com/v1/models");
+  // Adresserna är fasta: en inställning styr inte om nyckeln.
+  assertEquals(kontrollFor("deepseek", "K", "https://evil.example")!.url, "https://api.deepseek.com/models");
+  assertEquals(kontrollFor("xiaomi_mimo", "K", "https://evil.example")!.url, "https://api.xiaomimimo.com/v1/models");
+  assertEquals(utfall("deepseek", 200).status, "fungerar");
+  assertEquals(utfall("xiaomi_mimo", 401).status, "fel_nyckel");
+  assertEquals(kontrollFor("qodo", "K"), null);
+  const q = ingenKontroll("qodo");
+  assertEquals(q.status, "okant");
+  assert(q.detalj.includes("Qodo-pilotens körning"));
 });
 
 Deno.test("svar blir rätt status", () => {

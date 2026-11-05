@@ -38,7 +38,7 @@
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
-  serviceRoleCaller, settingInt, shouldFallBack, skipReason,
+  kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
@@ -241,7 +241,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!order.length && !lasStor) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
-    const active = (await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[]).map((p) => p.id);
+    const aktiva = await db("zeus_providers?aktiv=is.true&select=id,personuppgifter_ok") as { id: string; personuppgifter_ok?: unknown }[];
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
     // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
     // Går statusen inte att läsa prövas leverantörerna som förut.
@@ -277,7 +277,7 @@ Deno.serve(async (req: Request) => {
       const route = order[i];
       const steg = Math.min(i + 1, 10);
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
-      const reason = skipReason(route, ws[0].tillatna_leverantorer, active, price);
+      const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price, r.utan_personuppgifter);
       if (reason) { await skip(route, steg, reason); continue; }
       // Policy v1 is opt-in until attestations and activation are installed
       // atomically. Neither a catalog flag nor a saved key is a live receipt.
@@ -330,13 +330,13 @@ Deno.serve(async (req: Request) => {
       let payload: Record<string, unknown> = { model: route.model, ...r.request };
       const region = vertex ? vertexRegion(settings) : null;
       if (openai) {
-        const t = toOpenAIChat(r.request, vertex ? vertexModel(route.model) : route.model);
+        const t = toOpenAIChat(r.request, vertex ? vertexModel(route.model) : route.model, route.provider);
         if ("orsak" in t) { await skip(route, steg, t.orsak); continue; }
         if (vertex) {
           if (!region) { await skip(route, steg, "leverantor.gemini_vertex_eu.region är inte en EU-region"); continue; }
         } else {
           const u = openAIUrl(route.provider, settings);
-          if (!u) { await skip(route, steg, `leverantor.${route.provider}.bas_url är inte en https-adress`); continue; }
+          if (!u) { await skip(route, steg, `leverantor.${route.provider}.bas_url är inte leverantörens egen adress`); continue; }
           url = u;
         }
         payload = t.body;

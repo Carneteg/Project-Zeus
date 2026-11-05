@@ -69,7 +69,7 @@ function setup({ sparaFel = false, budgetFel = false } = {}) {
   };
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;', ctx);
+  vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;this.visaNyckelSyfte=visaNyckelSyfte;', ctx);
   return { ctx, nod, anrop, vantar: () => vantar };
 }
 const formular = (s, lev, namn, varde, ws = [U(1)]) => {
@@ -85,6 +85,25 @@ const formular = (s, lev, namn, varde, ws = [U(1)]) => {
   assert(!h.includes('Projektets nyckel') && !h.includes(U(6)), 'bara Zeus arbetsyta visas');
   assert(h.includes('value="openai" disabled') || h.includes('<option value="openai" disabled'), 'avstängd leverantör kan inte väljas');
   assert(h.includes('Sätt först') && h.includes('deepinfra / billig') && h.includes('9 av 10'), 'växeln visar rekommendation och godkännande');
+
+  // 225: DeepSeek, Xiaomi MiMo och Qodo finns i rullgardinen med vänliga namn, och syftet står vid fältet.
+  for (const [id, namn] of [['deepseek', 'DeepSeek (V4.1 Flash)'], ['xiaomi_mimo', 'Xiaomi MiMo (V2.6-Pro)'], ['qodo', 'Qodo (testarbetare, pilot)']]) {
+    assert(new RegExp('<option value="' + id + '"[^>]*>' + namn.replace(/[()]/g, '\\$&')).test(h), 'rullgardinen har ' + namn);
+  }
+  assert(/<p class="dampad nyckel-syfte" id="nyckelSyfte" role="status">[^<]+<\/p>/.test(h), 'syftet för det förvalda valet står där från början');
+  assert(h.includes('<details id="nyckelFormular" class="nyckel-sektion">') && h.includes('<details class="nyckel-sektion"><summary>Ändringslogg'), 'sektionerna är tydliga hopfällbara rutor');
+  assert(/<span class="nyckel-lage"><span class="chip hog">Saknas<\/span><button type="button" data-nyckel-lagg="anthropic">|data-nyckel-lagg="deepinfra">Ersätt nyckel<\/button><\/span><\/div>/.test(h), 'knappen ligger i linje med statusbrickan');
+  assert(h.includes('<span class="chip hog">Saknas</span>') && h.includes('<span class="chip projekt">Fungerar</span>') && h.includes('<span class="chip fel">Fel nyckel</span>'), 'statusbrickan har färg efter status');
+  for (const [id, ord] of [['deepseek', 'stora volymer'], ['xiaomi_mimo', 'Komplexa uppgifter'], ['qodo', 'Mergar aldrig']]) {
+    s.nod('nyckelLev').value = id; s.ctx.visaNyckelSyfte();
+    assert(s.nod('nyckelSyfte').textContent.includes(ord), 'syftet för ' + id + ' visas när det väljs');
+  }
+  // Rullgardinens lista är läsbar i båda temana: temats färgschema, yta och text; inaktiverade val dämpade.
+  const css = read('v3/src/css/01-base.css');
+  assert(html.includes(css.trim().slice(0, 200)), 'baskoden är inbyggd i sidan');
+  assert(css.includes(':root[data-theme="dark"] select{color-scheme:dark}') && css.includes(':root:not([data-theme="light"]) select{color-scheme:dark}'), 'select följer mörkt tema (color-scheme dark)');
+  assert(css.includes('select option,select optgroup{background-color:var(--yta);color:var(--text)}'), 'valen har temats yta och text');
+  assert(css.includes('select option:disabled{color:var(--dampad)}'), 'inaktiverade val är dämpade men läsbara');
 
   // Spara: kontrakterade argument, fältet töms före svaret, sedan kontroll.
   formular(s, 'anthropic', 'Ny', HEMLIG);
