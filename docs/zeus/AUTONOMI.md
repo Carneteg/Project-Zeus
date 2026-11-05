@@ -122,6 +122,9 @@ beslut 2026-11-05. Det genomförs i migration 235 (planerad). För Zeus egen cel
 
 Fram till dess att 235 är i drift ligger de nuvarande spärrarna för arbetsytan zeus kvar i databasen.
 
+Zeus egen cell går aldrig till marknaden: den har inga faser efter Bygge och visas som självbygge, inte som projekt
+(Tobias 2026-11-05).
+
 ## Beslutskön
 
 Beslutskön får bara frågor i BK-B och BK-C. En BK-A-fråga i kön räknas som ett fel. Den stängs med motiveringen

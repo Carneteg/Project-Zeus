@@ -43,6 +43,14 @@ MAX_DIFF = 60_000
 GIT_SAFE = {'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
 
 
+class Vantar(Exception):
+    """227: förbedömningen hittade ingen ledig leverantör. Databasen har redan lämnat tillbaka uppdraget som väntande;
+    körningen avslutas utan försök och utan att uppdraget markeras som misslyckat."""
+
+
+VANTAR_ORSAK = 'vantar_leverantor'  # 227: zeus_moln_nasta_bygge startar uppdraget igen trots en körning med orsaken
+
+
 class Avbruten(Exception):
     """GitHub avbröt jobbet (SIGTERM)."""
 
@@ -72,6 +80,11 @@ class Databas:
         if not BEVIS_SOKVAG.match(sokvag) or not isinstance(data, bytes) or len(data) > bv.MAX_BILD:
             raise pb.ByggFel('ogiltig skärmdump')
         self._c.storage.from_('zeus-bevis').upload(sokvag, data, {'content-type': 'image/png', 'upsert': 'true'})
+
+    def uppdrag_status(self, task_id):
+        """227: uppdragets status (för förbedömningen när den inte gav något svar)."""
+        rows = self._c.table('agent_tasks').select('status').eq('id', task_id).execute().data
+        return rows[0]['status'] if rows else None
 
     def installning(self, nyckel):
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
@@ -376,14 +389,23 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     tidigare = None
     tak = {'sek': standardtak_sek(order, kontext), 'min': fbm.TIDSGRANS_MIN, 'steg': pb.MAX_VARV}
     if forbedom is not None:
-        fb = forbedom(order, ws)
+        try:
+            fb = forbedom(order, ws)
+        except fbm.UppdragetInteIgang as e:
+            # 227: uppdraget är inte längre igång (databasen har till exempel lämnat tillbaka det som väntande).
+            raise Vantar(f'uppdraget är {e} efter förbedömningen') from None
         if fb is not None:
             if not fb.get('bygg'):
+                if fb.get('vanta'):
+                    raise Vantar(str(fb.get('orsak') or 'ingen ledig leverantör')[:500])
                 raise pb.ByggFel(fbm.stopptext(fb))
             if fb.get('klass') in pb.KLASSER:
                 order['klass'] = fb['klass']
             if fb.get('leverantor') and fb.get('modell'):
                 order['bygg'] = {'leverantor': fb['leverantor'], 'modell': fb['modell']}
+            # 226: förbedömningen kan byta granskare när byggaren byts; historiken ska ange den som granskar.
+            if fb.get('granskare_leverantor') and fb.get('granskare_modell'):
+                order['granskare'] = {'leverantor': fb['granskare_leverantor'], 'modell': fb['granskare_modell']}
             tidigare = fb.get('tidigare')
             if isinstance(fb.get('tak'), dict):
                 tak = fb['tak']
@@ -552,6 +574,10 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
             db.avsluta_uppdrag(order['task_id'], True, res['text'])
             forsok = ('godkand' if res['ok'] else 'underkand', None if res['ok'] else res['motivering'], res['motivering'])
             print(res['text'][:500])
+        except Vantar as e:
+            # 227: uppdraget väntar redan (databasen satte det till pending); inget försök loggas.
+            utfall, orsak = 'avbruten', VANTAR_ORSAK
+            print(f'Bygget väntar på en ledig leverantör: {e}')
         except (pb.ByggFel, github_app.AppTokenError) as e:
             utfall, orsak, code = 'misslyckad', 'bygge_fel', 1
             db.avsluta_uppdrag(order['task_id'], False, f'Bygget stoppades: {e}')
