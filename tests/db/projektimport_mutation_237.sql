@@ -68,8 +68,8 @@ select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_projekt_infra_ta(bigint)',
-  'or (not q.importerad and zeus_projekt_bygg_tillatet(q.project_id) and zeus_projekt_baslinje_godkand(q.project_id)))',
-  'or zeus_projekt_bygg_tillatet(q.project_id))', 'ingen plan, order eller planering före Proceed');
+  'and (zeus_projekt_baslinje_godkand(q.project_id) or zeus_projekt_fore_plan(q.project_id) is not null)))',
+  '))', 'ingen plan, order eller planering före Proceed');
 rollback;
 
 -- Underlaget och analysen
@@ -104,7 +104,7 @@ select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_baslinje_guard()',
-  'if tg_op = ''INSERT'' and not zeus_projekt_baslinje_godkand(new.project_id) then', 'if false then',
+  'if tg_op = ''INSERT'' and not zeus_projekt_baslinje_godkand(new.project_id)', 'if false',
   'ingen plan, order eller planering före Proceed');
 rollback;
 begin;
@@ -201,4 +201,25 @@ begin;
 select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
   'and a.bunt = ''gapsteg'' and a.status in (''ja'', ''verkstalld'')', 'and a.bunt = ''gapsteg''',
   'ägarens gapsteg blir frågor');
+rollback;
+
+-- Planen från före baslinjen (Polymorphic) körs vidare
+begin;
+select pg_temp.mutera('zeus_byggorder_baslinje_guard()',
+  'and new.plan_id is distinct from zeus_projekt_fore_plan(new.project_id) then', 'then',
+  'en plan som var godkänd före baslinjen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_infra_ta(bigint)',
+  'or zeus_projekt_fore_plan(q.project_id) is not null)))', ')))', 'en plan som var godkänd före baslinjen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_forstaelse_skriv_in(uuid,text)',
+  '(select b.id from zeus_byggplaner b where b.project_id = p and b.status = ''godkand'')', 'null',
+  'en plan som var godkänd före baslinjen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_fore_plan(uuid)',
+  'where f.project_id = p and b.status = ''godkand''', 'where f.project_id = p and b.status = ''ersatt''',
+  'en plan som var godkänd före baslinjen');
 rollback;

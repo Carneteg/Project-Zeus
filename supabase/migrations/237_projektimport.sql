@@ -30,7 +30,8 @@
 --      zeus_projektanalys och blir EN fråga i beslutskön: Proceed (Ja) eller Adjust (Nej med fritext).
 --   5. Grinden, i databasen: för ett projekt med baslinje (zeus_projekt_forstaelse) får ingen byggplan,
 --      inget planeringsuppdrag, ingen byggorder, inget projektuppdrag och ingen ny infrastruktur (utom den
---      skrivskyddade verifieringen av ett importerat repo) skapas förrän ägaren har svarat Proceed. Adjust ger
+--      skrivskyddade verifieringen av ett importerat repo) skapas förrän ägaren har svarat Proceed. Den plan som
+--      redan var godkänd när projektet skrevs in (Polymorphic) och dess ordrar körs vidare. Adjust ger
 --      en ny rapportversion. Proceed gör framtidsbilden och gapet till projektets målprofil (zeus_malprofil),
 --      som bara ägaren äger; Zeus kan bara föreslå.
 --   6. Målprofilen följer med: planeringsmålet, byggorderns mål, styrelsens uppdrag och stoppvaktens frågor
@@ -48,6 +49,9 @@
 -- Loggning: vad i zeus_sjalvandring (203) har ingen kategori för en import som ägaren gör, så importen loggas
 -- som agent_events (projekt_importerad). Inga befintliga data tas bort eller skrivs över; zeus_projektmandat
 -- får två kolumner som kan vara tomma för en import, och nya rader i nya tabeller.
+--
+-- Byggvägen (cloud/projektpr.py, installation_token, zeus_projekt_repo_giltigt) når inte Carneteg-repon; ordrar i ett
+-- importerat repo byggs först med 240.
 --
 -- TODO(231): planlinten i 231 ska också pröva att planens delar spårar till målprofilens gap och att del 1
 -- är gapets första steg. Här prövas bara att varje del anger ett gap_steg som finns.
@@ -159,6 +163,8 @@ comment on table zeus_projekt_import is
 create table if not exists zeus_projekt_forstaelse (
   project_id uuid primary key references board_projects(id),
   kalla text not null check (kalla in ('import', 'migration', 'svep')),
+  -- Planen som var godkänd när projektet skrevs in. Den och dess ordrar körs vidare; grinden gäller nästa plan.
+  fore_plan_id uuid references zeus_byggplaner(id),
   skapad_at timestamptz not null default now()
 );
 
@@ -347,6 +353,15 @@ returns boolean language sql stable security definer set search_path = public as
       or exists (select 1 from zeus_malprofil m where m.project_id = p and m.status = 'gallande')
 $$;
 revoke all on function zeus_projekt_baslinje_godkand(uuid) from public, anon, authenticated, service_role;
+
+-- Den godkända plan som fanns när projektet skrevs in (till exempel Polymorphics) och som fortfarande gäller.
+-- Den och dess ordrar körs vidare utan Proceed; en ny plan kräver Proceed.
+create or replace function zeus_projekt_fore_plan(p uuid)
+returns uuid language sql stable security definer set search_path = public as $$
+  select f.fore_plan_id from zeus_projekt_forstaelse f join zeus_byggplaner b on b.id = f.fore_plan_id
+   where f.project_id = p and b.status = 'godkand'
+$$;
+revoke all on function zeus_projekt_fore_plan(uuid) from public, anon, authenticated, service_role;
 
 -- Kan en ordersökväg (med *) träffa en skyddad sökväg? Mappar slutar med /, '**/' gäller alla mappar,
 -- ett mönster utan / gäller roten. Vid tvekan: ja (strängare).
@@ -603,7 +618,8 @@ begin
     return false;
   end if;
   perform set_config('zeus.forstaelse_fn', '1', true);
-  insert into zeus_projekt_forstaelse (project_id, kalla) values (p, p_kalla)
+  insert into zeus_projekt_forstaelse (project_id, kalla, fore_plan_id)
+  values (p, p_kalla, (select b.id from zeus_byggplaner b where b.project_id = p and b.status = 'godkand'))
   on conflict (project_id) do nothing
   returning true into v_ny;
   insert into zeus_projekt_underlag_ko (project_id) values (p) on conflict (project_id) do nothing;
@@ -1222,6 +1238,7 @@ create trigger zeus_byggplan_baslinje_guard before insert on zeus_byggplaner
   for each row execute function zeus_byggplan_baslinje_guard();
 
 -- Byggordern: utan godkänd baslinje skapas ingen order (den läggs inte, och det loggas; Proceed tar upp den).
+-- Undantag: den plan som redan var godkänd när projektet skrevs in körs vidare (Polymorphic).
 -- En order som rör en skyddad sökväg nekas.
 create or replace function zeus_byggorder_baslinje_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -1232,7 +1249,8 @@ begin
   if v_traff is not null then
     raise exception 'zeus_spärr: ordern rör en skyddad sökväg: %', v_traff;
   end if;
-  if tg_op = 'INSERT' and not zeus_projekt_baslinje_godkand(new.project_id) then
+  if tg_op = 'INSERT' and not zeus_projekt_baslinje_godkand(new.project_id)
+     and new.plan_id is distinct from zeus_projekt_fore_plan(new.project_id) then
     insert into agent_events (event_type, data)
     values ('byggorder_vantar_baslinje', jsonb_build_object('project_id', new.project_id, 'plan_id', new.plan_id, 'del', new.del_nr));
     return null;
@@ -1350,7 +1368,8 @@ begin
   where q.status<>'klar' and q.retry_at<=now() and q.repo<>''
     and (q.lease_until is null or q.lease_until<=clock_timestamp())
     and ((q.importerad and exists (select 1 from board_projects b where b.id=q.project_id and b.status='aktiv'))
-         or (not q.importerad and zeus_projekt_bygg_tillatet(q.project_id) and zeus_projekt_baslinje_godkand(q.project_id)))
+         or (not q.importerad and zeus_projekt_bygg_tillatet(q.project_id)
+             and (zeus_projekt_baslinje_godkand(q.project_id) or zeus_projekt_fore_plan(q.project_id) is not null)))
   order by q.checked_at nulls first,q.created_at,q.project_id
   limit 1 for update skip locked;
   if not found then return null; end if;
@@ -1373,7 +1392,8 @@ begin
   if not found or j.status<>'forbereder' or j.lease is distinct from p_lease
     or j.owner_run is distinct from p_run_id or j.lease_until<=clock_timestamp()
     or not (case when j.importerad then exists (select 1 from board_projects b where b.id=p_project and b.status='aktiv')
-                 else zeus_projekt_bygg_tillatet(p_project) and zeus_projekt_baslinje_godkand(p_project) end)
+                 else zeus_projekt_bygg_tillatet(p_project)
+                      and (zeus_projekt_baslinje_godkand(p_project) or zeus_projekt_fore_plan(p_project) is not null) end)
     or (zeus_installning('nodstopp')#>>'{}')::boolean then
     raise exception 'zeus_spärr: provisioneringens lease eller mandat är inte giltigt';
   end if;
@@ -1806,10 +1826,20 @@ select m.project_id, b.name as projekt, m.version, m.intakt_3m_sek, m.intakt_12m
 revoke all on zeus_malprofil_matning from public, anon;
 grant select on zeus_malprofil_matning to authenticated;
 
+-- ================================================================ 10b. platstaket
+
+-- Tobias 2026-11-05 i chatten: "Höj taket till 8". Polymorphic, Mingle och Aurefold får plats tillsammans med Zeus
+-- egen cell, som fortsätter att räknas. Bara värdet ändras (standardvärdet 3 och taket boardos.platser_max = 10 är
+-- som förut), på samma väg som 177: inställningens vakt och logg (zeus_installning_logg, 038) gäller, och ändringen
+-- kan ångras där. Ett tak som redan är högre sänks inte.
+update zeus_installningar set varde = '8'::jsonb
+ where nyckel = 'boardos.platser_fran_start' and (coalesce(varde, standard) #>> '{}')::int < 8;
+
 -- ================================================================ 11. befintliga projekt
 
 -- Aktiva projekt skrivs in nu (i drift: Polymorphic). Zeus egen cell skrivs aldrig in. Underlaget samlas av
--- provisioneringen och rapporten kommer som en fråga; den godkända planen ger ingen ny order förrän Proceed.
+-- provisioneringen och rapporten kommer som en fråga. Den plan som redan är godkänd (Polymorphics) och dess ordrar
+-- körs vidare; en ny plan kräver Proceed.
 do $$
 declare r record;
 begin
@@ -1828,19 +1858,23 @@ declare
   agare text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   annan text := '{"role":"authenticated","email":"annan@example.com"}';
   svc text := '{"role":"service_role"}';
-  m text[] := array_fill(null::text, array[18]);
+  m text[] := array_fill(null::text, array[20]);
   namn text[] := array['bara ägaren importerar', 'validering av repo, fas och budget', 'importen är idempotent på repot',
     'importerad infra verifieras och skapar aldrig ett repo', 'budgeten ryms i totaltaket', 'fasen är Validering eller Bygge',
     'underlaget ger ett analysuppdrag med mallen', 'rapporten kräver äkta filcitat', 'ingen plan, order eller planering före Proceed',
     'Adjust ger en ny version av rapporten', 'Proceed låser upp och planerar gapets första skiva',
     'bara ägaren svarar och sätter målprofilen', 'en ny ägarfil ger ny omgång och ny analys',
     'planen måste hänvisa till baslinjen och gapet', 'skyddade sökvägar (Aurefold) nekas', 'kunddata: DeepSeek och MiMo nekas',
-    'en lämnad baslinje (Proceed i chatten) sparas godkänd', 'ägarens gapsteg blir frågor, aldrig byggdelar'];
+    'en lämnad baslinje (Proceed i chatten) sparas godkänd', 'ägarens gapsteg blir frågor, aldrig byggdelar',
+    'en plan som var godkänd före baslinjen ger ordrar vidare', 'platstaket är 8: alla får plats, ett nionde nekas'];
   r jsonb; s jsonb; j jsonb; pm uuid; pa uuid; t uuid; an zeus_projektanalys; bl uuid; q uuid; o uuid; pl uuid; ws uuid; n int; e text;
   v_rapport jsonb; v_framtid jsonb; v_gap jsonb; svar text; delar jsonb;
+  p1 uuid; p2 uuid; delar2 jsonb; v_platser int; cap int; k int;
+  kort jsonb := '{"problem":"Utvecklare skriver om samma kod.","malgrupp":"Utvecklare","efterfragan":[{"belagg":"Frågor","kalla":"forum","url":"https://example.com/a"}],"konkurrenter":"Två verktyg","intaktsmodell":"Abonnemang","kostnad":"Låg","risker":"Få köpare","stoppvillkor":"Ingen försäljning efter 300 kr"}';
 begin
   begin
     perform set_config('request.jwt.claims', '', true);
+    v_platser := (zeus_installning('boardos.platser_fran_start') #>> '{}')::int;
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
     update zeus_installningar set varde = 'false'::jsonb where nyckel = 'nodstopp';
     update zeus_installningar set varde = 'true'::jsonb where nyckel = 'bygge.planera_auto';
@@ -2218,7 +2252,7 @@ begin
     end if;
     perform set_config('request.jwt.claims', '', true);
 
-    -- 9b. ett projekt utan Proceed får ingen order ur en godkänd plan (Polymorphic-fallet)
+    -- 15–18. Aurefold med en lämnad baslinje (Proceed i chatten)
     perform set_config('request.jwt.claims', agare, true);
     r := zeus_projekt_importera(jsonb_build_object('namn', 'Aurefold självtest 237', 'repo', 'Carneteg/aurefold-selftest237', 'fas', 'Bygge',
       'mandat', 'Zeus arbetar med sajten, verktygen, testerna och supabase-delarna. Kanon, manus och lore ändrar bara författaren (C).',
@@ -2304,45 +2338,104 @@ begin
       m[18] := coalesce(m[18], 'steget godtogs inte efter ägarens ja: ' || sqlerrm);
     end;
     perform set_config('request.jwt.claims', '', true);
-    -- Polymorphic-fallet: ett projekt ur idéflödet med en plan, som skrivs in i baslinjen (som migrationen gör)
-    -- innan planen godkänns. Godkännandet ger ingen order förrän Proceed (139:s flöde för idén).
+    -- 19. Polymorphic-fallet: en plan som var godkänd när projektet skrevs in (som migrationen gör) ger ordrar vidare,
+    -- och provisioneringen får förbereda den. En ny plan kräver Proceed.
+    perform zeus_testhjalp_projekt_nycklar();
     perform set_config('request.jwt.claims', agare, true);
-    s := zeus_ide_skapa('Polymorphic självtest 237', '{"problem":"Utvecklare skriver om samma kod.","malgrupp":"Utvecklare","efterfragan":[{"belagg":"Frågor","kalla":"forum","url":"https://example.com/a"}],"konkurrenter":"Två verktyg","intaktsmodell":"Abonnemang","kostnad":"Låg","risker":"Få köpare","stoppvillkor":"Ingen försäljning efter 300 kr"}'::jsonb, null);
+    s := zeus_ide_skapa('Polymorphic före 237', kort, null);
     perform set_config('request.jwt.claims', '', true);
     update agent_tasks set status = 'completed', result = 'KÖR (hög): rimligt.' where rad_id = (s ->> 'rad_id')::uuid;
     perform set_config('request.jwt.claims', agare, true);
     s := zeus_ide_godkann((s ->> 'ide_id')::uuid,
            (select b.sha from zeus_ide_bedomningar b where b.ide_id = (s ->> 'ide_id')::uuid order by version desc limit 1),
            50, 0, 0, array[]::text[], null, 0);
-    o := (s ->> 'project_id')::uuid;
+    p1 := (s ->> 'project_id')::uuid;
     perform set_config('request.jwt.claims', '', true);
+    delar2 := delar || jsonb_build_array(jsonb_build_object('nr', 2, 'titel', 'Nästa del', 'mal', 'Nästa del i den gamla planen.',
+      'klart_nar', jsonb_build_array('CI är grön'), 'sokvagar', jsonb_build_array('src/*'), 'uppskattad_sek', 5, 'klass', 'koda-liten'));
     update zeus_installningar set varde = '"zeus-projekt-prov"'::jsonb where nyckel = 'projekt.github_org';
-    r := zeus_byggplan_foresla(o, delar, 'Plan från före baslinjen.', null);
-    perform zeus_forstaelse_skriv_in(o, 'migration');
+    r := zeus_byggplan_foresla(p1, delar2, 'Plan som godkändes före 237.', null);
     perform set_config('request.jwt.claims', agare, true);
     s := zeus_byggplan_godkann((r ->> 'plan_id')::uuid, r ->> 'sha256');
     perform set_config('request.jwt.claims', '', true);
-    if s ->> 'forsta_order' is not null or exists (select 1 from zeus_byggorder where project_id = o)
-       or not exists (select 1 from agent_events where event_type = 'byggorder_vantar_baslinje' and data ->> 'project_id' = o::text) then
+    perform zeus_forstaelse_skriv_in(p1, 'migration');
+    if (select fore_plan_id from zeus_projekt_forstaelse where project_id = p1) is distinct from (r ->> 'plan_id')::uuid
+       or s ->> 'forsta_order' is null then
+      m[19] := 'den godkända planen registrerades inte vid inskrivningen';
+    else
+      o := (s ->> 'forsta_order')::uuid;
+      -- Modellvalet som 187:s självtest: routningens första byggare och en granskare från en annan leverantör.
+      if not exists (select 1 from zeus_byggorder where id = o and bygg_leverantor is not null) then
+        select x.provider || '|' || x.model into e from zeus_routing x join zeus_workspaces w on w.slug = 'projekt'
+         where x.klass = 'koda-liten' and x.provider = any(w.tillatna_leverantorer) and zeus_modell_anropbar(x.provider, x.model)
+         order by x.ordning limit 1;
+        select x.provider || '|' || x.model into svar from zeus_routing x join zeus_workspaces w on w.slug = 'projekt'
+         where x.klass = 'granska' and x.provider = any(w.tillatna_leverantorer) and x.provider <> split_part(e, '|', 1)
+           and zeus_modell_anropbar(x.provider, x.model) order by x.ordning limit 1;
+        perform zeus_byggorder_valj_modell(o, 'koda-liten', split_part(e, '|', 1), split_part(e, '|', 2),
+                                           split_part(svar, '|', 1), split_part(svar, '|', 2), 'Selftest 237: routningens första.');
+      end if;
+      perform zeus_byggorder_starta(o);
+      perform zeus_byggorder_inlamnad(o, 2);
+      j := zeus_byggorder_granskad(o, true, 'Selftest 237: CI grön.');
+      if (select del_nr from zeus_byggorder where id = (j ->> 'nasta_order')::uuid) is distinct from 2 then
+        m[19] := 'planen från före baslinjen gav ingen nästa order: ' || coalesce(j::text, 'null');
+      end if;
+    end if;
+    update zeus_projekt_infra set retry_at = now() + interval '1 day' where project_id <> p1 and status <> 'klar';
+    perform set_config('request.jwt.claims', svc, true);
+    if zeus_projekt_infra_ta(9243) ->> 'project_id' is distinct from p1::text then
+      m[19] := coalesce(m[19], 'provisioneringen stoppades för en plan från före baslinjen');
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+    begin
+      perform zeus_byggplan_foresla(p1, delar, '[BASELINE x] Ny plan.', null);
+      m[19] := coalesce(m[19], 'en ny plan godtogs utan Proceed');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: ingen byggplan förrän%' then m[19] := coalesce(m[19], sqlerrm); end if;
+    end;
+    if not exists (select 1 from zeus_projekt_underlag_ko where project_id = p1 and behovs) then
+      m[19] := coalesce(m[19], 'projektet får ingen baslinje och ingen målfråga');
+    end if;
+    -- Ett projekt ur idéflödet med en plan som föreslogs före inskrivningen men godkänns efter den: planen var inte
+    -- godkänd när projektet skrevs in, så godkännandet ger ingen order förrän Proceed (139:s flöde för idén).
+    perform set_config('request.jwt.claims', agare, true);
+    s := zeus_ide_skapa('Polymorphic självtest 237', kort, null);
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'completed', result = 'KÖR (hög): rimligt.' where rad_id = (s ->> 'rad_id')::uuid;
+    perform set_config('request.jwt.claims', agare, true);
+    s := zeus_ide_godkann((s ->> 'ide_id')::uuid,
+           (select b.sha from zeus_ide_bedomningar b where b.ide_id = (s ->> 'ide_id')::uuid order by version desc limit 1),
+           50, 0, 0, array[]::text[], null, 0);
+    p2 := (s ->> 'project_id')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    update zeus_installningar set varde = '"zeus-projekt-prov"'::jsonb where nyckel = 'projekt.github_org';
+    r := zeus_byggplan_foresla(p2, delar, 'Plan från före baslinjen.', null);
+    perform zeus_forstaelse_skriv_in(p2, 'migration');
+    perform set_config('request.jwt.claims', agare, true);
+    s := zeus_byggplan_godkann((r ->> 'plan_id')::uuid, r ->> 'sha256');
+    perform set_config('request.jwt.claims', '', true);
+    if s ->> 'forsta_order' is not null or exists (select 1 from zeus_byggorder where project_id = p2)
+       or not exists (select 1 from agent_events where event_type = 'byggorder_vantar_baslinje' and data ->> 'project_id' = p2::text) then
       m[9] := coalesce(m[9], 'en order lades ur en godkänd plan före Proceed');
     end if;
-    if zeus_byggplan_planera() is not distinct from o then
+    if zeus_byggplan_planera() is not distinct from p2 then
       m[9] := coalesce(m[9], 'timplaneringen tog ett projekt utan Proceed');
     end if;
     -- Ingen ny infrastruktur (eget repo) för ett projekt utan Proceed, fast planen är godkänd.
-    update zeus_projekt_infra set retry_at = now() + interval '1 day' where project_id <> o and status <> 'klar';
+    update zeus_projekt_infra set retry_at = now() + interval '1 day' where project_id <> p2 and status <> 'klar';
     perform set_config('request.jwt.claims', svc, true);
-    if not exists (select 1 from zeus_projekt_infra where project_id = o and status = 'vantar' and repo <> '')
-       or zeus_projekt_infra_ta(9242) ->> 'project_id' = o::text then
+    if not exists (select 1 from zeus_projekt_infra where project_id = p2 and status = 'vantar' and repo <> '')
+       or zeus_projekt_infra_ta(9242) ->> 'project_id' = p2::text then
       m[9] := coalesce(m[9], 'provisioneringen tog ett projekt utan Proceed');
     end if;
     perform set_config('request.jwt.claims', '', true);
     o := (select id from zeus_byggorder where project_id = pm order by created_at limit 1);
     begin
-      insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ) values ('[PROJEKT] prov 237', (select id from zeus_workspaces where slug = 'projekt'), pa, 'bygg');
+      insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ) values ('[PROJEKT] prov 237', (select id from zeus_workspaces where slug = 'projekt'), p2, 'bygg');
       m[9] := coalesce(m[9], 'ett projektuppdrag lades före Proceed');
     exception when others then
-      if sqlerrm not like 'zeus_spärr: inga projektuppdrag förrän%' and sqlerrm not like 'zeus_spärr: projektuppdrag skapas bara%' then
+      if sqlerrm not like 'zeus_spärr: inga projektuppdrag förrän%' then
         m[9] := coalesce(m[9], sqlerrm);
       end if;
     end;
@@ -2426,14 +2519,41 @@ begin
       if sqlerrm not like 'vaxel_spärr: % får aldrig kunddata (237)%' then m[16] := coalesce(m[16], sqlerrm); end if;
     end;
 
+    -- 20. platstaket: Tobias "Höj taket till 8" (2026-11-05). Fyll till taket; det nionde aktiva projektet nekas.
+    if v_platser is distinct from 8 then
+      m[20] := 'boardos.platser_fran_start är ' || coalesce(v_platser::text, 'tomt') || ', inte 8';
+    end if;
+    update zeus_installningar set varde = '8' where nyckel = 'boardos.platser_fran_start';
+    update zeus_installningar set varde = '10' where nyckel = 'boardos.platser_max';
+    cap := board_slot_cap();
+    k := (select count(*) from board_projects where status = 'aktiv');
+    if cap < 8 or k > cap then
+      m[20] := coalesce(m[20], 'taket är ' || cap || ' med ' || k || ' aktiva projekt');
+    else
+      begin
+        while k < cap loop
+          insert into board_projects (name, thesis, status) values ('Platsprov 237 ' || k, 'Prov för platstaket.', 'aktiv');
+          k := k + 1;
+        end loop;
+      exception when others then
+        m[20] := coalesce(m[20], 'ett projekt inom taket nekades: ' || sqlerrm);
+      end;
+      begin
+        insert into board_projects (name, thesis, status) values ('Platsprov 237 över', 'Prov för platstaket.', 'aktiv');
+        m[20] := coalesce(m[20], 'ett projekt över taket godtogs');
+      exception when others then
+        if sqlerrm not like 'Platstaket är nått%' then m[20] := coalesce(m[20], sqlerrm); end if;
+      end;
+    end if;
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for n in 1..18 loop m[n] := coalesce(m[n], 'avbröts: ' || sqlerrm); end loop;
+      for n in 1..20 loop m[n] := coalesce(m[n], 'avbröts: ' || sqlerrm); end loop;
     end if;
   end;
   perform set_config('request.jwt.claims', '', true);
-  for n in 1..18 loop
+  for n in 1..20 loop
     test := namn[n]; ok := m[n] is null; detalj := coalesce(m[n], 'ok'); return next;
   end loop;
 end $$;
