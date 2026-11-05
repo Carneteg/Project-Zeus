@@ -279,10 +279,12 @@ async function ideLasValda(){
  ideAux={id:r.ide_id,kostnad,karta,projektKarta};
 }
 async function vyIdeer(){
+ const aktuell=vyLasning('ideer');if(!aktuell())return;
  const [rader,underlag]=await Promise.all([las(ideLasRader),las(ideLasUnderlag)]);
+  if(!aktuell())return;
  ideData={rader,underlag};if(!underlag.fel)ideUppKontrollerad=Date.now();
  await ideLasValda();
- ideRita();
+ if(aktuell())ideRita();
 }
 // Ett val i listan läser bara den valda idéns egna källor.
-async function ideVisa(){await ideLasValda();ideRita();}
+async function ideVisa(){const aktuell=vyLasning('ideer');await ideLasValda();if(aktuell())ideRita();}

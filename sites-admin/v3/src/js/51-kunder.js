@@ -114,8 +114,10 @@ function ritaKunder(){
  $('vy').innerHTML=h+kundSvarKort(d);
 }
 async function vyKunder(){
+ const aktuell=vyLasning('kunder');if(!aktuell())return;
  const oppna=[...($('vy').querySelectorAll?.('details[open][data-kund-details]')||[])].map(x=>x.dataset.kundDetails);
  const d=await lasKunder();
+  if(!aktuell())return;
  kundData=d;
  // En lyckad omläsning visar det verkliga läget; först då får ett oklart försök göras om.
  if(!d.kampanjer.fel&&!kundUpptagen)kundOsaker=false;

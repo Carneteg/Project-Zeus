@@ -47,7 +47,7 @@ nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 | `safety_v2.py` | Semantisk säkerhetsgrind: GREEN / RED (kräver godkännande) / BLOCKED (aldrig, inte ens med godkännande) |
 | `worker_v1_2.py` | Hämtar uppdrag ur Supabase, kör agenten, relayar godkännanden, rapporterar kostnad och förmågor |
 | `browser_controller.py` | Persistent Chromium (Playwright), text-/etikettbaserad interaktion |
-| `sites-admin/index.html` | Kommandobryggan, ägarens adminyta på Vercel från main (`https://project-zeus-sites-admin.vercel.app`): portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden. Ägs av Claude sedan 2026-10-18 |
+| `sites-admin/index.html` | Kommandobryggan, ägarens adminyta på Vercel från main (`https://project-zeus-sites-admin.vercel.app`): portfölj, beslutskö, cockpit, rapporter, scheman och godkännanden. I v3 finns API-nycklar och anslutningsstatus under **Zeus · systemet → API-inställningar**. Växeln visar modellval, priser och routning |
 | `admin/index.html` | Den gamla Vercel-adminen, samma funktioner. Låses när Kommandobryggan klarar allt |
 | `docs/SAMARBETE.md` | Vem gör vad (ägaren, ChatGPT, Claude, Board OS), reglerna och passloggen |
 | `ship/` | Tidigare publiceringsyta. Produktpublicering enligt v2.0 beskrivs i `docs/projekt/INSTALLATION.md`; Zeus-repot förblir privat |

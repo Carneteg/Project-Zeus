@@ -151,8 +151,10 @@ function ritaVersion(d){
   +(commit?'<p>Köragentens kod: '+esc(commit.detalj)+'</p>':'')+'<p class="dampad">Molnet kör alltid den senaste koden på main. Det finns ingen lokal köragent att uppdatera.</p></section>';
 }
 async function vyZeusDrift(){
- [driftData]=await Promise.all([lasDrift(),pcLasHandelser()]);
- const d=driftData;
+ const aktuell=vyLasning('zeus');if(!aktuell())return;
+ const [d]=await Promise.all([lasDrift(),pcLasHandelser()]);
+ if(!aktuell())return;
+ driftData=d;
  $('vy').innerHTML=ritaNodstopp(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d)+pcHandelserHtml();
 }
 // ---------- skrivningar: alltid efter bekräftelse, aldrig utan verifierat läge ----------

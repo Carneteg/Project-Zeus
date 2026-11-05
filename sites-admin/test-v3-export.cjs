@@ -106,7 +106,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   const URL2 = { createObjectURL: (b) => { filer.push(b); return 'blob:x'; }, revokeObjectURL() {} };
   const ctx = { Blob, createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null, createElement: () => { const a = { click() { klickat.push(a.download); }, remove() {} }; return a; }, body: { appendChild() {} } }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => REQ, subtle: { digest: async () => new Uint8Array(32).fill(171).buffer } }, URL: Object.assign(function () {}, URL2), Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, BigInt, Uint8Array, ArrayBuffer, Error, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.RUTT=RUTT;this.satt=(r)=>{aktuellRutt=RUTT[r];};this.drift=vyProjektDrift;this.uh=vyProjektUnderhuven;this.ekonomi=vyEkonomi;this.beslut=vyBeslut;'
+  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.RUTT=RUTT;this.satt=(r,pid)=>{aktuellRutt=RUTT[r];valtProjekt=pid;};this.drift=vyProjektDrift;this.uh=vyProjektUnderhuven;this.ekonomi=vyEkonomi;this.beslut=vyBeslut;'
     + 'this.anvand=uhAnvand;this.taBort=uhTaBort;this.ladda=uhLaddaUpp;this.rapport=uhOppnaRapport;this.uhLage=()=>({m:uhMeddelande});this.fdBeslut=fdBeslut;this.fdArgs=fdArgs;this.fdLage=()=>({osaker:fdOsaker,m:fdMeddelande});'
     + 'this.exHamta=exHamta;this.exLadda=exLaddaNer;this.exHtml=exHtml;this.exM=()=>exMeddelande;this.bst=bstSvara;this.summera=ekSummera;this.rapportHor=uhRapportHor;this.filnamn=uhFilnamn;', ctx);
   return { ctx, filer, klickat, nod, anrop, fragor, fragorDb, skrivningar, lagrat, h: () => nbsp(nod('vy').innerHTML) };
@@ -118,7 +118,7 @@ const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exportera
   trunkerade: [], tak_per_tabell: 2000, ...extra });
 (async () => {
   // Knappen står i Under huven.
-  let s = setup(bas()); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  let s = setup(bas()); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert(s.h().includes('data-ex-export="' + P + '"') && s.h().includes('Stripe-kontots id och enskilda besökare tas inte med'), 'exportknappen och vad som inte tas med');
 
   // Ett giltigt svar blir en fil med projektets slug och datum.

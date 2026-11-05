@@ -69,7 +69,7 @@ function setup({ sparaFel = false, budgetFel = false } = {}) {
   };
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;', ctx);
+  vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.vyZeusApi=vyZeusApi;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;', ctx);
   return { ctx, nod, anrop, vantar: () => vantar };
 }
 const formular = (s, lev, namn, varde, ws = [U(1)]) => {
@@ -79,13 +79,17 @@ const formular = (s, lev, namn, varde, ws = [U(1)]) => {
 
 (async () => {
   let s = setup();
-  await s.ctx.vyZeusVaxeln();
+  await s.ctx.vyZeusApi();
   let h = nbsp(s.nod('vy').innerHTML);
   assert(h.includes('Fungerar') && h.includes('Fel nyckel') && h.includes('data-nyckel-kontroll="' + U(5) + '"'), 'nyckelstatus per leverantör');
   assert(!h.includes('Projektets nyckel') && !h.includes(U(6)), 'bara Zeus arbetsyta visas');
   assert(h.includes('value="openai" disabled') || h.includes('<option value="openai" disabled'), 'avstängd leverantör kan inte väljas');
+  assert(!h.includes('Sätt först'), 'API-fliken visar nycklar och status');
+  await s.ctx.vyZeusVaxeln(); h = nbsp(s.nod('vy').innerHTML);
+  assert(!h.includes('nyckelForm'), 'växeln saknar nyckelformuläret');
   assert(h.includes('Sätt först') && h.includes('deepinfra / billig') && h.includes('9 av 10'), 'växeln visar rekommendation och godkännande');
 
+  await s.ctx.vyZeusApi();
   // Spara: kontrakterade argument, fältet töms före svaret, sedan kontroll.
   formular(s, 'anthropic', 'Ny', HEMLIG);
   await s.ctx.sparaNyckel();
@@ -99,24 +103,25 @@ const formular = (s, lev, namn, varde, ws = [U(1)]) => {
   assert(!nbsp(s.nod('vy').innerHTML).includes(HEMLIG), 'nyckeln visas aldrig');
 
   // Stoppas före anropet: för kort, inte tillåten, okänd arbetsyta, trasig Vertex-JSON.
-  s = setup(); await s.ctx.vyZeusVaxeln();
+  s = setup(); await s.ctx.vyZeusApi();
   for (const [lev, v, ws] of [['anthropic', 'kort', [U(1)]], ['openai', HEMLIG, [U(1)]], ['anthropic', HEMLIG, [U(2)]], ['gemini_vertex_eu', '{"type":"x"}', [U(1)]]]) {
     formular(s, lev, 'Namn', v, ws); await s.ctx.sparaNyckel();
   }
   assert(!s.anrop.some((a) => a[1] === 'zeus_save_workspace_secret'), 'ogiltiga nycklar skickas aldrig');
 
   // Ett sparande som inte bekräftas visas inte som klart.
-  s = setup({ sparaFel: true }); await s.ctx.vyZeusVaxeln();
+  s = setup({ sparaFel: true }); await s.ctx.vyZeusApi();
   formular(s, 'anthropic', 'Ny', HEMLIG); await s.ctx.sparaNyckel();
   assert(s.nod('nyckelSpara').textContent.includes('kunde inte bekräftas') && s.nod('nyckelVarde').value === '');
 
   // Kontroll av en okänd nyckel skickas inte; en känd får sitt id.
-  s = setup(); await s.ctx.vyZeusVaxeln();
+  s = setup(); await s.ctx.vyZeusApi();
   assert.equal(await s.ctx.kontrolleraNycklar(U(77)), false);
   await s.ctx.kontrolleraNycklar(U(5));
   assert.deepEqual(s.anrop.filter((a) => a[0] === 'fn').map((a) => a[2]), [{ contract_version: 2, secret_id: U(5) }]);
 
   // Sätt först: bara för en visad rekommendation.
+  await s.ctx.vyZeusVaxeln();
   await s.ctx.sattForst('skriva', 'anthropic', 'dyr');
   await s.ctx.sattForst('skriva', 'deepinfra', 'billig');
   assert.deepEqual(s.anrop.filter((a) => a[1] === 'zeus_routing_satt_forst').map((a) => a[2]), [{ p_klass: 'skriva', p_provider: 'deepinfra', p_model: 'billig' }]);

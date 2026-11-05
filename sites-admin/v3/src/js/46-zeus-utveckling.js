@@ -167,13 +167,13 @@ function ritaBygglogg(d){
   const alder=senast?(Date.now()-new Date(senast).getTime())/36e5:Infinity;
   notiser.push(utvArbetslageSammanfattning(al)+' Synkat '+(tid(senast)||'okänt')+'.'+(alder>3?' Synken är äldre än tre timmar; läget kan ha ändrats.':''));
  }
- if(d.agarbeslut.fel)notiser.push('Beslutskön kunde inte läsas; frågor till dig kan saknas här.');
+ if(d.agarbeslut.fel)notiser.push('Ägarbesluten för Zeus kunde inte läsas. Se Beslutskön för vad du kan svara på.');
  if(karnaOkand)notiser.push('Zeus byggkedja kunde inte läsas och är okänd, inte tom.');
  if(felkoOkand)notiser.push('Fastnade uppdrag kunde inte läsas och är okända, inte noll.');
  const dig=utvSortera('dig',poster),blockerat=utvSortera('blockerat',poster);
  const lev=utvLevererat(poster,Date.now(),UTV_LEV_DAGAR),levOkand=okanda.has('byggt');
  const levPost=p=>'<li><span class="num dampad">'+esc(tid(p.levererad))+'</span><span class="vad">'+(utvPrLank(p,false)?utvPrLank(p,false)+' ':'')+esc(p.sak)+'</span></li>';
- let h='<section class="kort utv-dig" id="utvDig"><h2>Väntar på dig · '+esc(utvTal(dig.length,okanda.has('dig')))+'</h2>'
+ let h='<section class="kort utv-dig" id="utvDig"><h2>Behöver din uppmärksamhet · '+esc(utvTal(dig.length,okanda.has('dig')))+'</h2>'
   +(dig.length?'<ul>'+dig.map(p=>'<li><b>'+esc(p.sak)+'</b>'+(p.vantar_pa||p.nasta?' – '+esc(p.vantar_pa||p.nasta):'')+(p.beslut==='vantar'?' · <a href="#beslut">Svara i beslutskön</a>':'')+'</li>').join('')+'</ul>'
    :'<p class="dampad">'+(okanda.has('dig')?'Okänt: arbetsläget kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</section>';
  h+='<section class="kort" id="bygglogg"><h2>Bygglogg och arbetsläge</h2><p class="dampad" aria-live="polite">'+esc(notiser.join(' '))+'</p>'
@@ -286,7 +286,7 @@ function ritaAiArbete(d){
   h+=rad('Verifierade modellkopplingar',String(ok),ok?'projekt':'fel')+rad('Saknade eller med fel',String(st.length-ok),st.length-ok?'hog':'projekt');}
  h+='</div>';
  if(!d.nycklar.fel)h+='<h3>Modellalternativ</h3>'+NYCKEL_MODELLER.map(p=>{const s=nyckelStatus(d.nycklar.data,p);return '<div class="rad agent"><b>'+esc(NYCKEL_LEVERANTORER[p]||p)+'</b><span class="chip '+s.klass+'">'+esc(s.text)+'</span></div>';}).join('');
- return h+'<p class="dampad">Model Council och Kimi Swarm startas inte härifrån: serverkontrakt med deltagarlista, quorum, kostnadstak och markering av saknade svar återstår. Nycklar ändras under <a href="#zeus/vaxeln">Växeln och leverantörer</a>.</p></section>';
+ return h+'<p class="dampad">Model Council och Kimi Swarm startas inte härifrån: serverkontrakt med deltagarlista, quorum, kostnadstak och markering av saknade svar återstår. Nycklar ändras under <a href="#zeus/api">API-inställningar</a>.</p></section>';
 }
 function ritaSystemhalsa(d){
  const rad=(namn,text,klass,not)=>'<div class="lage-rad"><b>'+esc(namn)+'</b><span class="chip '+klass+'">'+esc(text)+'</span>'+(not?'<span class="dampad utv-not">'+esc(not)+'</span>':'')+'</div>';
@@ -312,7 +312,7 @@ async function lasUtveckling(){
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
  const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler]=await Promise.all([
   del('zeus_arbetslage',UTV_V3.arbetslage,q=>q.order('ordning',{ascending:true}).limit(200)),
-  las(async()=>(await lasVy('zeus_agarbeslut',UTV_V3.agarbeslut,q=>q.is('project_id',null).order('skapad_at',{ascending:false}).limit(100))).filter(r=>r.project_id==null)),
+  las(async()=>(await lasVy('zeus_agarbeslut',UTV_V3.agarbeslut,q=>q.is('project_id',null).order('skapad_at',{ascending:false}).limit(100),Object.keys(UTV_V3.agarbeslut.properties).join(','))).filter(r=>r.project_id==null)),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
   del('zeus_eskaleringar_oppna',UTV_V3.eskalering,q=>q.order('created_at',{ascending:false}).limit(100)),
   del('zeus_bygg_status',UTV_V3.bygg,q=>q.order('created_at',{ascending:false}).limit(50)),
@@ -331,7 +331,12 @@ async function lasUtveckling(){
 function ritaUtveckling(d){
  $('vy').innerHTML=ritaBygglogg(d)+ritaRadet(d)+ritaZeusUppdrag(d)+ritaUtveckla(d)+ritaAiArbete(d)+ritaSystemhalsa(d);
 }
-async function vyZeusUtveckling(){utvData=await lasUtveckling();ritaUtveckling(utvData);}
+async function vyZeusUtveckling(){
+ const aktuell=vyLasning('zeus/utveckling');if(!aktuell())return;
+ const data=await lasUtveckling();
+ if(!aktuell())return;
+ utvData=data;ritaUtveckling(utvData);
+}
 // ---------- skrivningar: kontrollerade argument, ägarens bekräftelse, klart först när databasen svarat ----------
 const utvUpptagen=new Set();
 async function utvSkriv(nyckel,{rpc,args,argsSchema,svarSchema,fraga,lyckat,statusId,svarOk,efter=vyZeusUtveckling}){

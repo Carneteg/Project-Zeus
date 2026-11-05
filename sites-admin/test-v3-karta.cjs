@@ -141,7 +141,7 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar } = {}) {
     ordning(p, ['data-karta-lage="fel"', '>Läge<', 'Vad är fel', 'Driften är inte stabil: 0 av 3 senaste dygnen stabila · senast rött: exekveraren, växeln, felkön.', 'Nästa steg:', 'Det här kan du göra', 'href="#zeus">Öppna Läge och drift →', 'Säg till Claude', KLAUDE]);
     assert(!p.includes('Röd i audit.'), 'inte bara "Röd i audit"');
     s.ctx.oppna('vaxeln'); p = s.p();
-    assert(p.includes('data-karta-lage="fel"') && p.includes('3 med fel nyckel') && p.includes('byt nyckeln') && p.includes('href="#zeus/vaxeln"'), 'Växeln är röd med fel nyckel och leder till nycklarna');
+    assert(p.includes('data-karta-lage="fel"') && p.includes('3 med fel nyckel') && p.includes('byt nyckeln') && p.includes('href="#zeus/api"'), 'Växeln är röd med fel nyckel och leder till nycklarna');
     s.ctx.oppna('cloud-run'); p = s.p();
     assert(p.includes('16 misslyckade') && p.includes('Nästa steg:') && p.includes('Mer än hälften misslyckades'), 'molnkörningarna förklaras');
     s.ctx.oppna('cell:' + P); p = s.p();

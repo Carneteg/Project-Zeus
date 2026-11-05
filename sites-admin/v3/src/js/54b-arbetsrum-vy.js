@@ -245,6 +245,7 @@ async function arbRita(){
  if(typeof ritaArbTradar==='function'&&arbData.projekt.data){try{await ritaArbTradar(arbData.pid);}catch{}}
 }
 async function vyArbetsrum(projekt){
+ const aktuell=vyLasning('projekt/arbetsrum',projekt);if(!aktuell())return;
  const vy=$('vy');
  if(!arbUuid(projekt)){arbData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a> för att öppna dess arbetsrum.</div>';return;}
  const gen=++arbGen;
@@ -254,7 +255,7 @@ async function vyArbetsrum(projekt){
  const valt=arbValt&&arbValt.pid===projekt?arbValt:null;
  const tidslinje=valt?await lasArbTidslinje(projekt,valt.id,d.uppdrag.data):null;
  // Ett sent svar för ett annat projekt eller en annan vy ritas aldrig.
- if(gen!==arbGen||aktuellRutt&&aktuellRutt.id!=='projekt/arbetsrum')return;
+ if(gen!==arbGen||!aktuell())return;
  if(valt&&arbValt===valt)arbValt={...valt,tidslinje};
  arbData=d;await arbRita();
 }

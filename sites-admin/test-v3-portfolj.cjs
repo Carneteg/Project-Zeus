@@ -168,7 +168,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="ark-' + id + '"'); assert(
   assert(h.includes('Skriv erbjudandet') && h.includes('Pausad klar'), 'pausat projekt: klart uppdrag och nästa steg när inget pågår');
   assert(h.includes('href="#projekt/' + A + '">Alfa bokning<') && h.includes('Beta &lt;elpris&gt;'), 'korten märks med projektet, escapat, och länkar till cellen');
   assert(h.includes('Tre pilotsamtal'), 'projekt utan uppdrag visar sitt nästa steg');
-  assert(h.includes('Aktiva projekt: 3'), 'aktiva och pausade projekt räknas');
+  assert(h.includes('Aktiva projekt: 2 · pausade: 1'), 'aktiva och pausade projekt räknas separat');
   const bk = s.fragorDb.find(([t]) => t === 'agent_tasks');
   assert(bk[1].filter.some((f) => f[0] === 'notnull' && f[1] === 'board_project_id') && bk[1].limit === 200, 'samma läsning som nuvarande sida');
   s = setup(bas(), { felTabell: 'agent_tasks' }); await s.ctx.vyByggkarta();

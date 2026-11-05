@@ -21,7 +21,8 @@ const RUTTER=[
  {id:'projekt/underhuven',niva:'projekt',etikett:'Under huven',cell:true,beskrivning:'Filer, versioner, nycklar och rapporter för projektet.'},
  {id:'projekt/drift',niva:'projekt',etikett:'Drift',cell:true,beskrivning:'Publicering, intäkt, besök och utskick för projektet.'},
  {id:'zeus',niva:'zeus',etikett:'Läge och drift',beskrivning:'Körstatus, nödstopp, felkö, köragenter och scheman. Bara Zeus egen hälsa.'},
- {id:'zeus/vaxeln',niva:'zeus',etikett:'Växeln och leverantörer',beskrivning:'Nycklar, modellval, routning och priser.'},
+ {id:'zeus/vaxeln',niva:'zeus',etikett:'Växeln och leverantörer',beskrivning:'Modellval, routning, priser och modellbudget.'},
+ {id:'zeus/api',niva:'zeus',etikett:'API-inställningar',beskrivning:'API-nycklar, anslutningsstatus och senaste kontroll för Zeus.'},
  {id:'zeus/utveckling',niva:'zeus',etikett:'Utveckling av Zeus',beskrivning:'Bygglogg, förslag, rådet och Zeus egna uppdrag.'},
  {id:'zeus/roadmap',niva:'zeus',etikett:'Roadmap och audit',beskrivning:'Vad som är byggt, pågår och planeras i Zeus, och om det fungerar. Varje rad visar sitt bevis.'},
  {id:'zeus/installningar',niva:'zeus',etikett:'Inställningar',beskrivning:'Hela inställningsregistret och ändringsloggen.'},
@@ -60,7 +61,9 @@ async function laddaParitet(){
  return PARITET;
 }
 async function ritaVy(r){
+ const aktuell=vyLasning(r.id);
  const rader=(await laddaParitet()).filter(p=>p.ny==='#'+r.id&&p.status!=='struken');
+ if(!aktuell())return;
  const kvar=rader.filter(p=>p.status==='ej_byggd');
  $('vy').innerHTML='<section class="kort"><h2>Byggs i skiva '+esc(String(Math.min(...rader.map(p=>p.skiva).concat(9))))+'</h2>'
   +'<div class="flytt"><p>'+(kvar.length?'Tills vidare finns det här i nuvarande Kommandobryggan:':'Allt här är byggt.')+'</p><ul>'
@@ -74,24 +77,28 @@ async function visaRutt(hash,fokus=false){
  const n=$('vyNiva');n.textContent=NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
- // Sidbytet syns direkt: senast ritade innehåll för adressen, annars "Läser…". Klick fungerar i det
- // sparade innehållet eftersom alla knappar hanteras på document. En äldre, långsam vy som blir klar
- // efter ett nytt byte får inte skriva över den nya; då läggs den nya vyns senaste innehåll tillbaka.
+ // Visa senaste innehåll direkt. Läsningar från tidigare navigationer får inte skriva i vyn.
  const nyckel=rutt.id+'|'+(projekt||''),mitt=++vyNummer;
  // Projektpulsen (206) står överst i varje cellvy och är tom utanför cellerna.
  if(!rutt.cell)pulsYtaRita(null);
  const vy=$('vy');if(vy&&aktuellNyckel!==nyckel)vy.innerHTML=VY_MINNE.get(nyckel)||'<div class="tom" role="status">Läser…</div>';
  aktuellNyckel=nyckel;
- await ritaAktuell(rutt,projekt);
- if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
- else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
- if(fokus&&mitt===vyNummer)$('innehall').focus?.();
+ if(fokus)$('innehall').focus?.();
+ try{await ritaAktuell(rutt,projekt);}catch(e){if(mitt===vyNummer&&vy)vy.innerHTML=felRuta(e);}
+ if(mitt===vyNummer){
+  if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);
+  if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);
+ }
 }
 const VY_MINNE=new Map();let vyNummer=0,aktuellNyckel=null;
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
-const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
+const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/api':()=>vyZeusApi(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
 let aktuellRutt=null;
+function vyLasning(id,projekt){
+ const nummer=vyNummer;
+ return ()=>nummer===vyNummer&&(!aktuellRutt||aktuellRutt.id===id&&(!projekt||projekt===valtProjekt));
+}
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
 setInterval(()=>{
  if(document.hidden||!aktuellRutt||!BYGGDA[aktuellRutt.id]||aktuellRutt.id==='fraga'||$('app').hidden)return;
@@ -100,6 +107,15 @@ setInterval(()=>{
  if($('vy').querySelector?.('details[open] form'))return;
  const n=aktuellNyckel,mitt=vyNummer;
  const cell=aktuellRutt.cell;
- Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{if(mitt===vyNummer&&n===aktuellNyckel&&$('vy'))VY_MINNE.set(n,$('vy').innerHTML);if(cell&&mitt===vyNummer)pulsYtaRita(valtProjekt);});
+ Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{
+  if(mitt!==vyNummer)return;
+  if(n===aktuellNyckel&&$('vy'))VY_MINNE.set(n,$('vy').innerHTML);
+  if(cell)return pulsYtaRita(valtProjekt);
+ }).catch(e=>{if(mitt===vyNummer)$('vy').innerHTML=felRuta(e);});
 },20000);
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
+document.addEventListener('click',e=>{
+ if(!e.target?.closest?.('a.hoppa'))return;
+ e.preventDefault();
+ $('innehall')?.focus?.();
+});

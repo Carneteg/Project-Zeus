@@ -45,7 +45,7 @@ const KARTA={
    pilar:['pg_cron väcker molnet varje minut','varje modellanrop går genom Växeln']},
   {niva:'moln',namn:'Molnet',text:'GitHub Actions och Växeln. Gör jobbet och loggar varje krona.',delar:[
    {k:'vaxeln',rubrik:'Växeln',text:'Väljer leverantör och modell per uppgiftsklass, reserverar budget och loggar kostnaden per anrop.',kalla:'audit:nycklar',
-    atgarder:[{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],exempel:'Använd en billigare modell för idébevakningen.'},
+    atgarder:[{t:'Öppna API-inställningar',h:'#zeus/api'}],exempel:'Använd en billigare modell för idébevakningen.'},
    {k:'cloud-run',rubrik:'zeus-cloud-run',text:'Zeus egna uppdrag: idébevakning, Rådet, The board och planering.',kalla:'audit:molnet',
     atgarder:[{t:'Öppna Läge och drift',h:'#zeus'},{t:'Öppna Utveckling av Zeus',h:'#zeus/utveckling'}],exempel:'Kör idébevakningen en gång om dagen i stället för varje timme.'},
    {k:'project-build',rubrik:'zeus-project-build',text:'En byggorder i projektets eget repo: Zeus bedömer delens storlek och väljer modell (Sonnet, Opus, Fable eller Kimi), byggaren läser och uppdaterar byggjournalen, provar i en låst container och öppnar en PR. CI kör, en granskare från en annan leverantör godkänner och PR:en mergas. Misslyckas ett försök byter Zeus till en starkare modell.',kalla:'bygge',mig:'199',
@@ -62,7 +62,7 @@ const KARTA={
   {k:'nodstopp',rubrik:'Nödstopp',text:'En knapp i Läge och drift stoppar alla körningar och nya modellanrop.',
    atgarder:[{t:'Öppna Läge och drift och nödstoppet',h:'#zeus'}],exempel:'Lägg nödstoppet även på Hem.'},
   {k:'tva-nycklar',rubrik:'Två nycklar',text:'Byggaren och granskaren kommer från olika leverantörer. Röd CI eller granskarens nej stoppar merge.',kalla:'audit:nycklar',
-   atgarder:[{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],exempel:'Låt Gemini granska alla byggen i stället för Kimi.'},
+   atgarder:[{t:'Öppna API-inställningar',h:'#zeus/api'}],exempel:'Låt Gemini granska alla byggen i stället för Kimi.'},
   {k:'sjalvlakning-nat',rubrik:'Självläkning',text:'Ett bygge som stannar för att byggaren tappar tråden körs om av Zeus, sista gången med större klass.',kalla:'bygge',
    atgarder:[{t:'Öppna Inställningar',h:'#zeus/installningar'}],exempel:'Kör om tre gånger i stället för två.'},
   {k:'stoppvakt',rubrik:'Stoppvakten',text:'Ett fastnat uppdrag eller en cell som stått still i 2 timmar blir en fråga till dig, med orsak och förslag.',kalla:'felko',
@@ -119,6 +119,7 @@ function kartaVagSteg(c,s){
  return i('Byggorder');
 }
 async function vyKarta(){
+ const aktuell=vyLasning('karta');if(!aktuell())return;
  const vy=$('vy');
  const [ko,road,audit,celler,styr,felko,hand,instr]=await Promise.all([
   kartaLas(()=>lasBeslutsko()),kartaLas(()=>lasRoadmap()),kartaLas(()=>lasAudit()),kartaLas(()=>lasCeller()),
@@ -126,6 +127,7 @@ async function vyKarta(){
   kartaLas(()=>lasVy('zeus_felko',KARTA_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(50))),
   kartaLas(()=>lasHandelser(16)),
   kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200)))]);
+  if(!aktuell())return;
  kartaInstr=instr.fel?{data:[],fel:instr.fel}:instr;
  kartaKort={};
  const styrMap=Object.fromEntries((styr.data||[]).map(s=>[s.project_id,s]));

@@ -104,12 +104,13 @@ function uhRapporterHtml(d){
 }
 function uhRita(){if(uhData&&$('vy'))$('vy').innerHTML='<div data-uh-vy>'+uhRepoHtml(uhData)+pcVersionerHtml(uhData.versioner,uhData.pid)+uhFilerHtml(uhData)+uhRapporterHtml(uhData)+exHtml(uhData.pid)+'</div>';}
 async function vyProjektUnderhuven(projekt){
+ const aktuell=vyLasning('projekt/underhuven',projekt);if(!aktuell())return;
  const vy=$('vy');
  if(!uhUuid(projekt)){uhData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
  const gen=++uhGen;
  if(uhData&&uhData.pid!==projekt){uhMeddelande='';uhRapport=null;}
  const d=await lasUnderhuven(projekt);
- if(gen!==uhGen||aktuellRutt&&aktuellRutt.id!=='projekt/underhuven')return;
+ if(gen!==uhGen||!aktuell())return;
  uhData=d;uhRita();
 }
 function uhMeddela(t){uhMeddelande=t;const s=$('uhStatus');if(s)s.textContent=t;}

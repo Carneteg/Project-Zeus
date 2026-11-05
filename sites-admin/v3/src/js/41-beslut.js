@@ -64,7 +64,14 @@ function ritaBeslut(){
  const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
 }
 async function vyBeslut(){
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+ const aktuell=vyLasning('beslut');if(!aktuell())return;
+ try{
+  const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);
+  const info=await lasStannaIds(ko);
+  if(!aktuell())return;
+  beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutRader=ko;levData=lev;
+  pcNotisKo(ko);ritaBeslut();
+ }catch(e){if(aktuell())$('vy').innerHTML=felRuta(e);}
 }
 // Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Svar ges på kortet, inte i lådan.
 const PRIO_TEXT={hog:'Hög',normal:'Normal',lag:'Låg'};

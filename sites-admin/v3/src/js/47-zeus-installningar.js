@@ -32,7 +32,7 @@ const INST_EXTRA_ETIKETT={kontext_tak_tokens:'Största underlag per anrop (token
 // Rubrikerna från nuvarande sida; övriga inställningar visar databasens beskrivning eller sitt id.
 const INST_ETIKETT={"arbetsyta.mandat":"Mandat","arbetsyta.status":"Status / paus","arbetsyta.budget":"Arbetsytans budget (kr)","arbetsyta.beskrivning":"Beskrivning och kopplingar","arbetsyta.regler":"Projektregler","arbetsyta.test":"Testarbetsyta","nodstopp":"Globalt nödstopp","exekverare.omforsok":"Antal omförsök","exekverare.omforsok_forsta_s":"Väntetid före första omförsök","exekverare.las_s":"Låstid","exekverare.tillfalliga_fel":"Tillfälliga fel","arbetsyta.leverantorer":"Tillåtna leverantörer","leverantor.personuppgifter":"Personuppgifter per leverantör","leverantor.beskrivning":"Leverantörernas namn och anteckningar","leverantor.gemini_vertex_eu.region":"EU-region för Gemini","nyckel.rotera_efter_dagar":"Nyckelrotation (dagar)","leverantor.mistral.bas_url":"Mistral · API-adress","arbetsyta.vaxel":"Modeller på / av","leverantor.aktiv":"Leverantörer på / av","routning":"Routning per klass","modellas":"Modellås — ditt beslut","priser":"Grundpriser (kr per miljon tokens)","prisandringar":"Planerade prisändringar","klasser":"Uppgiftsklasser och token-tak","kaskad.underkannanden_fore_topp":"Underkännanden före toppmodell","vaxel.max_forsok":"Maximalt antal modellförsök","vaxel.timeout_s":"Svarstid för modeller (sekunder)","modellas.max_dagar":"Giltighet för modellås (dagar)","rekommendation.min_godkanda":"Minsta underlag för rekommendation","rekommendation.dagar":"Mätperiod för rekommendationer (dagar)","utskick.ore_per_mejl":"Kostnad per mejl (öre)","utskick.instantly_konton":"Avsändarkonton i Instantly","utskick.scb_bas_url":"SCB:s API-adress","projekt.uppdrag_budget_sek":"Budget per projektuppdrag (kr)","projekt.uppdrag_per_dygn":"Projektuppdrag per dygn","projekt.marknad_per_vecka":"Marknadsuppdrag per vecka","projekt.repo":"GitHub-repo för projekt","projekt.vercel_team":"Vercel-team","projekt.doman":"Projektdomän","granskning.bygge":"Oberoende granskning av leverans","granskning.projekt":"Oberoende granskning av projekt","granskning.annan_leverantor":"Annan leverantör som granskare","bygge.max_rattningar":"Max automatiska rättningar","projekt.max_underkanda":"Max underkända granskningar i rad","stripe.livelage":"Stripe-liveläge","godkannande.vanta_s":"Väntetid före parkering (sekunder)","godkannande.giltig_timmar":"Godkännande giltigt (timmar)","komponent.per_vecka":"Komponentuppdrag per vecka","komponent.uppdrag_budget_sek":"Budget per komponentuppdrag (kr)","komponent.licenser":"Tillåtna komponentlicenser","komponent.max_kb":"Max komponentstorlek (KB)","rad.tak_per_ide_sek":"Kostnadstak per idé och rond (kr)","scheman":"Scheman","nycklar":"Nycklar och kopplingar","beslutskon":"Beslutskön"};
 // Ändras på en annan plats i v3; visas här men har inget formulär.
-const INST_ANNANSTANS={nycklar:['#zeus/vaxeln','Nycklar sparas, byts och kontrolleras under Växeln och leverantörer. Värdet kan aldrig läsas tillbaka.'],beslutskon:['#beslut','Beslut fattas i Beslutskön. Ett beslut ångras med ett nytt beslut.'],nodstopp:['#zeus','Nödstoppet slås på och av under Läge och drift.']};
+const INST_ANNANSTANS={nycklar:['#zeus/api','Nycklar sparas, byts och kontrolleras under API-inställningar. Värdet kan aldrig läsas tillbaka.'],beslutskon:['#beslut','Beslut fattas i Beslutskön. Ett beslut ångras med ett nytt beslut.'],nodstopp:['#zeus','Nödstoppet slås på och av under Läge och drift.']};
 const INST_TABELLER=['zeus_workspaces','zeus_providers','zeus_routing','zeus_model_locks','zeus_model_prices','zeus_model_price_schedule','zeus_klasser','zeus_installningar','agent_schedules'];
 const INST_NY_RAD=['zeus_model_locks','zeus_routing','zeus_model_price_schedule','agent_schedules'];
 const INST_ARBETSYTA=['zeus_model_locks','agent_schedules'];
@@ -155,7 +155,7 @@ function ritaInstallningar(d){
  const nya=INST_REGISTER.filter(i=>i.sites==='att_bygga').length;
  let h='<section class="kort"><h2>Inställningsregistret</h2><p>'+INST_REGISTER.length+' styrande inställningar i '+omraden.length+' områden. '+nya+' av dem hade ingen skärm i nuvarande sida och är märkta <span class="chip zeus">Ny här</span>.</p>'
   +'<div class="rad"><span class="chip '+(d.klar?'projekt':'fel')+'">'+(d.klar?'✓ Ansluten':'✕ Redigering avstängd')+'</span><span class="dampad">'+(d.klar?'Dina ändringar gäller direkt och loggas. '+(INST_ANGRA_PA?'':'Ångra är tills vidare avstängd.'):(d.wsFel?esc(d.wsFel)+'. ':'')+'Databasens kontraktsversion kunde inte verifieras. Tillgängliga värden visas men kan inte ändras.')+'</span></div>'
-  +'<p class="dampad">Bara Zeus egen arbetsyta kan ändras här. Projektgrindarna (granskning, bygge, projekt) gäller alla projekt. Nycklar sparas under <a href="#zeus/vaxeln">Växeln och leverantörer</a> och beslut fattas i <a href="#beslut">Beslutskön</a>.</p></section>';
+  +'<p class="dampad">Bara Zeus egen arbetsyta kan ändras här. Projektgrindarna (granskning, bygge, projekt) gäller alla projekt. Nycklar sparas under <a href="#zeus/api">API-inställningar</a> och beslut fattas i <a href="#beslut">Beslutskön</a>.</p></section>';
  for(const o of omraden){
   h+='<section class="kort inst-omrade"><h2>'+esc(o.namn.charAt(0).toUpperCase()+o.namn.slice(1))+' · '+o.poster.length+'</h2>'
    +(o.namn==='utskick'?'<p class="dampad">Avsändarkonton ska använda utskicksdomänen. SCB-adressen fylls i när du fått åtkomst.</p>':'')
@@ -164,8 +164,11 @@ function ritaInstallningar(d){
  return h+ritaInstLogg(d);
 }
 async function vyZeusInstallningar(){
+ const aktuell=vyLasning('zeus/installningar');if(!aktuell())return;
  const oppna=[...($('vy').querySelectorAll?.('details[open][data-inst]')||[])].map(x=>x.dataset.inst);
- instData=await lasInstallningar();
+ const data=await lasInstallningar();
+ if(!aktuell())return;
+ instData=data;
  $('vy').innerHTML=temaKort()+ritaInstallningar(instData);
  for(const id of oppna){const x=$('vy').querySelector?.('details[data-inst="'+id+'"]');if(x)x.open=true;}
 }

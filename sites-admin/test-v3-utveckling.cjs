@@ -132,7 +132,7 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
   // Bygglogg och arbetsläge.
   assert(h.includes('id="bygglogg"') && h.includes('Skiva &lt;b&gt;2c&lt;/b&gt;') && !h.includes('Skiva <b>2c</b>'), 'arbetsläget visas och texten escapas');
   assert(h.includes('href="https://github.com/Carneteg/Project-Zeus/pull/401"') && !h.includes('javascript:alert'), 'bara github-länkar visas');
-  assert(h.includes('Väntar på dig · 2') && h.includes('Kör migration 199') && h.includes('Merga 402'), 'Zeus ägarbeslut ligger ovanpå arbetsläget');
+  assert(h.includes('Behöver din uppmärksamhet · 2') && h.includes('Kör migration 199') && h.includes('Merga 402'), 'Zeus ägarbeslut ligger ovanpå arbetsläget');
   assert(!h.includes('Projektets hemliga beslut'), 'projektets ägarbeslut visas aldrig');
   assert(h.includes('Nattlig rapport') && !h.includes('Projektets fastnade bygge'), 'bara Zeus felkö');
   assert(h.includes('Levererat senaste 7 dagarna · 2'), 'levererat räknar arbetsläge och byggkedja med leveranstid');
@@ -159,7 +159,7 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
 
   // Okända källor visas som okända, aldrig som tomma.
   s = setup(bas(), { felTabell: 'zeus_arbetslage' }); await s.ctx.vy(); h = s.h();
-  assert(h.includes('Arbetsläget kunde inte läsas') && h.includes('Pågår · okänt') && h.includes('Väntar på dig · okänt') && !h.includes('Inget pågår just nu'), 'okänt arbetsläge är inte tomt');
+  assert(h.includes('Arbetsläget kunde inte läsas') && h.includes('Pågår · okänt') && h.includes('Behöver din uppmärksamhet · okänt') && !h.includes('Inget pågår just nu'), 'okänt arbetsläge är inte tomt');
   s = setup(bas(), { felTabell: 'zeus_bestallning_status' }); await s.ctx.vy(); h = s.h();
   assert(h.includes('Beställningarna är okända, inte tomma') && h.includes('byggkedja kunde inte läsas'), 'okänd byggkedja');
   s = setup(bas(), { felTabell: 'zeus_felko' }); await s.ctx.vy(); h = s.h();

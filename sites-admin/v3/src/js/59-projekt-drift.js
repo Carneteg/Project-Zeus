@@ -51,9 +51,10 @@ function pdInfraHtml(d){
  return h+'<p class="dampad">Repo och versioner finns under <a href="#projekt/'+esc(d.pid)+'/underhuven">Under huven</a>.</p></section>';
 }
 async function vyProjektDrift(projekt){
+ const aktuell=vyLasning('projekt/drift',projekt);if(!aktuell())return;
  const vy=$('vy');
  if(!(typeof projekt==='string'&&PF_UUID.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
  const gen=++pdGen,d=await lasProjektDrift(projekt);
- if(gen!==pdGen||aktuellRutt&&aktuellRutt.id!=='projekt/drift')return;
+ if(gen!==pdGen||!aktuell())return;
  vy.innerHTML=pdDriftHtml(d)+pcForsaljningHtml(d.forsaljning)+pdInfraHtml(d);
 }

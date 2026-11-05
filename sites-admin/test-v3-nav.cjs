@@ -21,6 +21,7 @@ assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['h
 assert.equal(tolkaHash('').rutt.id, 'hem');
 assert.equal(tolkaHash('#nonsens').rutt.id, 'hem');
 assert.equal(tolkaHash('#zeus/vaxeln').rutt.id, 'zeus/vaxeln');
+assert.equal(tolkaHash('#zeus/api').rutt.etikett, 'API-inställningar');
 assert.equal(tolkaHash('#projekt/arbetsrum').rutt.id, 'hem', 'en cellvy utan projekt finns inte');
 let t = tolkaHash('#projekt/' + id);
 assert.equal(t.rutt.id, 'projekt/arbetsrum'); assert.equal(t.projekt, id);

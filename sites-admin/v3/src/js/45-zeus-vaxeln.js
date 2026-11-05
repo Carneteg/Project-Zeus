@@ -46,8 +46,8 @@ function rensaNyckellage(data,wid){
 function nyckelStatus(lage,p){
  const rader=lage.keys.filter(k=>k.provider===p);
  if(!rader.length)return {state:'saknas',text:'Saknas',klass:''};
- if(p==='jev'&&rader.some(k=>k.status==='working'))return {state:'ok',text:'Nyckel verifierad',klass:'projekt'};
- if(rader.some(k=>k.status==='working'))return {state:'ok',text:'Fungerar',klass:'projekt',tid:rader.map(k=>k.checked_at).filter(Boolean).sort().pop()};
+ if(p==='jev'&&rader.some(k=>k.status==='working'))return {state:'ok',text:'Nyckel verifierad',klass:'projekt',tid:rader.filter(k=>k.status==='working').map(k=>k.checked_at).filter(Boolean).sort().pop()};
+ if(rader.some(k=>k.status==='working'))return {state:'ok',text:'Fungerar',klass:'projekt',tid:rader.filter(k=>k.status==='working').map(k=>k.checked_at).filter(Boolean).sort().pop()};
  const r=rader.find(k=>k.status&&k.status!=='checking')||rader[0];
  return {state:'problem',id:r.id,status:r.status,text:{invalid:'Fel nyckel',exhausted:'Saldo slut',pending_budget:'Väntar på budget',unknown:'Okänd status',checking:'Kontrolleras'}[r.status]||'Åtgärd krävs',klass:r.status==='invalid'||r.status==='exhausted'?'fel':'hog',tid:r.checked_at};
 }
@@ -61,11 +61,12 @@ function ritaNycklar(lage){
  const alla=[...NYCKEL_MODELLER,...NYCKEL_TJANSTER],st=Object.fromEntries(alla.map(p=>[p,nyckelStatus(lage,p)]));
  const n=s=>alla.filter(p=>st[p].state===s).length;
  const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status);
+  const gammal=s.tid&&Date.now()-Date.parse(s.tid)>7*86400000;
   return '<div class="rad agent"><span><b>'+esc(NYCKEL_LEVERANTORER[p]||p)+'</b><br><span class="dampad">'+esc(NYCKEL_TIPS[p]||'Modellalternativ i växeln.')+'</span></span><span class="chip '+s.klass+'">'+esc(s.text)+'</span>'
-   +(s.tid?'<span class="dampad">kontrollerad '+esc(tid(s.tid))+'</span>':'')
+   +(s.tid?'<span class="dampad">kontrollerad '+esc(tid(s.tid))+(gammal?' · äldre än 7 dygn':'')+'</span>':s.state==='ok'?'<span class="dampad">Kontrolltid saknas</span>':'')
    +(kontroll?'<button type="button" data-nyckel-kontroll="'+esc(s.id)+'">Kontrollera</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')+'</div>';};
  let h='<section class="kort" id="nycklar"><h2>Nycklar och kopplingar</h2><section class="rutnat"><div class="siffra"><div class="etikett">Fungerar</div><div class="varde">'+n('ok')+'</div></div><div class="siffra"><div class="etikett">Saknas</div><div class="varde">'+n('saknas')+'</div></div><div class="siffra"><div class="etikett">Fel eller okänd status</div><div class="varde">'+n('problem')+'</div></div></section>'
-  +'<div class="rad"><button type="button" data-nyckel-kontroll="alla">Kontrollera alla nycklar</button><span class="dampad" role="status" id="nyckelStatus">Kontrollen frågar leverantörens kostnadsfria modellista. Den visar åtkomst, inte saldo.</span></div>'
+  +'<div class="rad"><button type="button" data-nyckel-kontroll="alla">Kontrollera alla nycklar</button><span class="dampad" role="status" id="nyckelStatus">Status gäller senaste sparade kontroll för Zeus arbetsyta. Kontroll av modellnycklar visar åtkomst till modellistan. Saldo och byggförmåga mäts separat.</span></div>'
   +'<h3>Kärnkopplingar</h3>'+['github','supabase'].map(rad).join('')
   +'<h3>Modellalternativ</h3>'+NYCKEL_MODELLER.map(rad).join('')
   +'<h3>Övriga tjänster</h3>'+NYCKEL_TJANSTER.filter(p=>!['github','supabase'].includes(p)).map(rad).join('');
@@ -92,7 +93,7 @@ async function kontrolleraNycklar(id){
  finally{nyckelUpptagen=false;}
 }
 async function sparaNyckel(){
- const meddela=t=>{const s=$('nyckelSpara');if(s)s.textContent=t;};
+ const status=$('nyckelSpara'),meddela=t=>{if(status)status.textContent=t;};
  if(nyckelUpptagen||!nyckelLage)return;
  const falt=$('nyckelVarde'),lev=$('nyckelLev').value,namn=$('nyckelNamn').value.trim();
  const ws=[...($('nyckelForm').querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);
@@ -106,7 +107,7 @@ async function sparaNyckel(){
   varde='';args.p_secret_value='';
   const {data,error}=await vantar;
   if(error||!schemaCheck(V3_NYCKEL.sparat,data))throw new Error();
-  nyckelUpptagen=false;await kontrolleraNycklar(null);toast('Nyckeln är sparad.');await vyZeusVaxeln();
+  nyckelUpptagen=false;await kontrolleraNycklar(null);toast('Nyckeln är sparad.');await vyZeusApi();
  }catch{meddela('Sparandet kunde inte bekräftas. Uppdatera sidan och kontrollera listan innan du försöker igen.');}
  finally{varde='';args.p_secret_value='';nyckelUpptagen=false;}
 }
@@ -172,13 +173,22 @@ async function sattModellTak(){
  if(error||!schemaCheck(V3_VAXEL.budgetSvar,data)||data.leverantor!==lev||data.modell!==mod||data.tak_sek_manad!==tak){meddela('Ändringen kunde inte bekräftas. Ladda om sidan och kontrollera taket.');return;}
  budgetLast=false;toast(tak===null?'Taket är borttaget.':'Taket är sparat.');await vyZeusVaxeln();
 }
+async function vyZeusApi(){
+ const aktuell=vyLasning('zeus/api');if(!aktuell())return;
+ const nycklar=await las(lasNycklar);
+ if(!aktuell())return;
+ nyckelLage=nycklar.data||null;
+ $('vy').innerHTML=nycklar.fel?kortFel('Nycklar och kopplingar',nycklar.fel+'. Nyckelhantering är tillfälligt avstängd.','nycklar'):ritaNycklar(nyckelLage);
+}
 async function vyZeusVaxeln(){
- const [nycklar,vaxel]=await Promise.all([las(lasNycklar),lasVaxeln()]);
- nyckelLage=nycklar.data||null;vaxelData=vaxel;
- $('vy').innerHTML=(nycklar.fel?kortFel('Nycklar och kopplingar',nycklar.fel+'; inga nycklar kan sparas härifrån just nu','nycklar'):ritaNycklar(nyckelLage))+ritaVaxeln(vaxel);
+ const aktuell=vyLasning('zeus/vaxeln');if(!aktuell())return;
+ const vaxel=await lasVaxeln();
+ if(!aktuell())return;
+ vaxelData=vaxel;
+ $('vy').innerHTML=ritaVaxeln(vaxel);
 }
 document.addEventListener('click',e=>{
- const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusVaxeln();});return;}
+ const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusApi();});return;}
  const l=e.target.closest?.('[data-nyckel-lagg]');if(l){const f=$('nyckelFormular');if(f)f.open=true;const s=$('nyckelLev');if(s)s.value=l.dataset.nyckelLagg;$('nyckelNamn')?.focus();return;}
  const f=e.target.closest?.('[data-forst]');if(f){try{const [a,b,c]=JSON.parse(f.dataset.forst);sattForst(a,b,c);}catch{}}
 });

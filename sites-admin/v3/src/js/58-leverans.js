@@ -61,7 +61,7 @@ function ritaForlopp(d){
  h+='<p>'+synliga.length+' beställning'+(synliga.length===1?'':'ar')+' · '+synliga.filter(r=>r.status==='levererad').length+' levererade</p><ul class="utv-lista">';
  for(const r of synliga.slice(0,10)){
   const s=levSteg(r),klar=s>=LEV_STEG.length;
-  h+='<li><b>'+esc(r.titel||'Beställning')+'</b><span class="dampad">'+esc(UTV_BEST_STATUS[r.status]||'Okänd status')+' · '+esc(klar?'Levererad':'Steg '+(s+1)+' av '+LEV_STEG.length+': '+LEV_STEG[s])+' · '+esc((r.ronder||0)+' / '+(r.ronder_max||'–')+' ronder')+' · '+kr(r.forbrukat_sek)+'</span>'
+  h+='<li><b>'+esc(r.titel||'Beställning')+'</b><span class="dampad">'+esc(UTV_BEST_STATUS[r.status]||'Okänd status')+(klar?'':' · '+esc('Steg '+(s+1)+' av '+LEV_STEG.length+': '+LEV_STEG[s]))+' · '+esc((r.ronder||0)+' / '+(r.ronder_max||'–')+' ronder')+' · '+kr(r.forbrukat_sek)+'</span>'
    +(['vantar_godkannande','eskalerad','godkand'].includes(r.status)?'<a href="#beslut">Besluta i beslutskön →</a>':'')+'</li>';
  }
  return h+'</ul></section>';

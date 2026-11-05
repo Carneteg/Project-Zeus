@@ -251,6 +251,7 @@ async function styrRita(){
  if(typeof ritaStyrTidslinje==='function'&&styrData?.projekt?.data){try{await ritaStyrTidslinje(styrData.pid);}catch{}}
 }
 async function vyStyrning(projekt){
+ const aktuell=vyLasning('projekt/styrning',projekt);if(!aktuell())return;
  const vy=$('vy');
  if(!styrUuid(projekt)){styrData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a> för att se dess styrning.</div>';return;}
  const gen=++styrGen;
@@ -258,6 +259,6 @@ async function vyStyrning(projekt){
  if(styrData&&styrData.pid!==projekt&&!styrOsaker)styrMeddelande='';
  const d=await lasStyrning(projekt);
  // Ett sent svar för ett annat projekt eller en annan vy ritas aldrig.
- if(gen!==styrGen||aktuellRutt&&aktuellRutt.id!=='projekt/styrning')return;
+ if(gen!==styrGen||!aktuell())return;
  styrData=d;await styrRita();
 }

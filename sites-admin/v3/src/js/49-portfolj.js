@@ -8,6 +8,7 @@
 // egna inställningar eller hälsa.
 const PF_V3={forlopp:@contract("views/zeus_projekt_forlopp.row.schema.json"),prognos:@contract("views/zeus_prognos_utfall.row.schema.json")};
 const PF_FASER=['Idé','Validering','Bygge','Lansering','Intäkt','Skala'];
+const pfStatus=p=>p.status==='aktiv'&&String(p.phase).toLowerCase()==='pausat'?'pausad':p.status;
 const PF_FILTER={aktiv:'Aktiva',pausad:'Pausade',dödad:'Avvecklade'};
 const PF_UPPDRAG_MAX=1000,PF_INTAKT_MAX=1000,BK_UPPDRAG_MAX=200;
 const PF_UUID=new RegExp('^'+UUID+'$','i');
@@ -68,7 +69,7 @@ function pfNastaSteg(p,r,uppdrag){
 // Hälsan i ett ord (Pågår, Behöver dig, Fastnat, Pausat, Avvecklat) med en kort orsak.
 function pfHalsa(p,r,ljus,dig){
  if(p.status==='dödad')return {lage:'avslagen',text:'Avvecklat',orsak:''};
- if(p.status==='pausad')return {lage:'avslagen',text:'Pausat',orsak:'Inget arbete körs'};
+ if(pfStatus(p)==='pausad')return {lage:'avslagen',text:'Pausat',orsak:p.status==='pausad'?'Inget arbete körs':'Fasen är pausad · projektstatus i databasen är aktiv'};
  if(pfByggetMisslyckades(r))return {lage:'fastnat',text:'Fastnat',orsak:'Bygget misslyckades'};
  if(ljus&&ljus.cls==='red')return {lage:'fastnat',text:'Fastnat',orsak:ljus.text};
  if(dig&&dig.length)return {lage:'behover-dig',text:'Behöver dig',orsak:dig[0]};
@@ -99,7 +100,7 @@ function pfIntaktText(intakt,pid){
 }
 function pfAntalPerFilter(projekt){
  const n={aktiv:0,pausad:0,dödad:0};
- for(const p of projekt||[])if(Object.hasOwn(n,p.status))n[p.status]++;
+ for(const p of projekt||[]){const status=pfStatus(p);if(Object.hasOwn(n,status))n[status]++;}
  return n;
 }
 // Det som väntar på ägaren först, sedan namn.
@@ -175,7 +176,7 @@ const PF_FASFARG={'Idé':'zeus','Validering':'zeus','Bygge':'moln','Lansering':'
 const PF_FASKLASS={'Idé':'ide','Validering':'analys','Bygge':'bygge','Lansering':'marknad','Intäkt':'marknad','Skala':'marknad'};
 function pfStarStill(id){return !!(pulsData&&pulsData.get(id)?.lage==='star_still');}
 function pfProjRad(p,r){
- const dod=p.status==='dödad',paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
+ const dod=p.status==='dödad',paus=pfStatus(p)==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
  const farg=dod||paus?'':PF_FASFARG[p.phase]||'moln';
  const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:[PF_FASKLASS[p.phase]||'bygge',p.phase||'Fas okänd'];
  const budget=r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
@@ -187,7 +188,7 @@ function pfProjRad(p,r){
   +'<span class="belopp">'+(budget?esc(kr(forb))+' / '+esc(krHel(budget)):'budget okänd')+'</span></a>';
 }
 function pfMissionControl(d,alla,radFor){
- const aktiva=alla.filter(p=>p.status==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));
+ const aktiva=alla.filter(p=>pfStatus(p)==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));
  const kost=d.forlopp.fel?NaN:alla.reduce((s,p)=>s+(Number(radFor(p.id)?.forbrukat_bygge_sek)||0),0);
  const budget=d.forlopp.fel?NaN:alla.filter(p=>p.status!=='dödad').reduce((s,p)=>s+(Number(radFor(p.id)?.budget_bygge_sek)||0),0);
  return '<section class="matrad tre" aria-label="Nyckeltal">'
@@ -203,7 +204,7 @@ function ritaPortfolj(d,puls=''){
  if(!alla.length)return puls+'<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
   +'<ol><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><p><a href="#ideer">Gå till Idéer</a></p></section>';
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d);
- const urval=pfSortera(alla.filter(p=>p.status===pfFilter),radFor);
+ const urval=pfSortera(alla.filter(p=>pfStatus(p)===pfFilter),radFor);
  const dig=alla.filter(p=>p.status!=='dödad').flatMap(p=>pfVantar(p,radFor(p.id)).map(x=>({p,x})));
  let h=pfMissionControl(d,alla,radFor);
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
@@ -233,7 +234,10 @@ function pfVisa(html){
  else if(l)vy.querySelector?.('tr[data-pf-projekt="'+l+'"] a')?.focus?.();
 }
 async function vyPortfolj(){
- [pfData]=await Promise.all([lasPortfolj(),lasPuls()]);
+ const aktuell=vyLasning('portfolj');if(!aktuell())return;
+ const [d]=await Promise.all([lasPortfolj(),lasPuls()]);
+ if(!aktuell())return;
+ pfData=d;
  pfVisa(ritaPortfolj(pfData,pulsLista()));
  mcRaknaUpp($('vy'));
 }
@@ -258,7 +262,7 @@ function bkPosterFor(p,uppdrag){
 function bkPoster(projekt,uppdrag){return projekt.filter(bkAktivt).flatMap(p=>bkPosterFor(p,uppdrag).map(post=>({post,p})));}
 const bkKostnad=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?'Kostnad saknas':kr(v);
 function bkKort({post,p}){
- return '<li data-bk-lage="'+post.lage+'"><a class="chip projekt bk-projekt" href="'+pfHref(p.id)+'">'+esc(p.name||'Namnlöst projekt')+'</a><b>'+esc(post.titel)+'</b>'
+ return '<li data-bk-lage="'+post.lage+'"><a class="chip projekt bk-projekt" href="'+pfHref(p.id)+'">'+esc(p.name||'Namnlöst projekt')+'</a>'+(pfStatus(p)==='pausad'?'<span class="chip">Pausat projekt</span>':'')+'<b>'+esc(post.titel)+'</b>'
   +'<span class="dampad">Ansvarig: '+esc(post.ansvarig)+' · '+esc(bkKostnad(post.kostnad))+'</span><span class="dampad">'+esc(post.bevis)+' · '+esc(tid(post.datum)||'Tid saknas')+'</span></li>';
 }
 async function lasByggkarta(){
@@ -272,18 +276,23 @@ async function lasByggkarta(){
 function ritaByggkarta(d){
  if(d.projekt.fel)return kortFel('Byggkartan',d.projekt.fel+'; projektstatus är okänd');
  if(d.uppdrag.fel)return kortFel('Byggkartan',d.uppdrag.fel+'; vad som byggs är okänt, inte tomt');
- const aktiva=d.projekt.data.filter(bkAktivt);
- if(!aktiva.length)return '<div class="tom">Inga aktiva eller pausade projekt är registrerade. <a href="#portfolj">Öppna Portföljen</a></div>';
+ const registrerade=d.projekt.data.filter(bkAktivt);
+ const pausade=registrerade.filter(p=>pfStatus(p)==='pausad').length;
+ if(!registrerade.length)return '<div class="tom">Inga aktiva eller pausade projekt är registrerade. <a href="#portfolj">Öppna Portföljen</a></div>';
  const poster=bkPoster(d.projekt.data,d.uppdrag.data);
  const per=Object.fromEntries(Object.keys(BK_LAGEN).map(k=>[k,poster.filter(x=>x.post.lage===k)]));
- let h='<p class="dampad" role="status">Aktiva projekt: '+aktiva.length+' · senast sammanställd '+esc(tid(new Date().toISOString()))+'.'
+ let h='<p class="dampad" role="status">Aktiva projekt: '+(registrerade.length-pausade)+' · pausade: '+pausade+' · senast sammanställd '+esc(tid(new Date().toISOString()))+'.'
   +(d.uppdrag.data.length>=BK_UPPDRAG_MAX?' Kartan visar de '+BK_UPPDRAG_MAX+' senaste projektuppdragen; äldre uppdrag kan saknas, så talen är minimivärden.':'')+'</p>';
  h+='<section class="rutnat bk-tal" aria-label="Läget i byggkartan">'+Object.keys(BK_LAGEN).map(k=>'<div class="siffra"><div class="etikett">'+esc(BK_LAGEN[k])+'</div><div class="varde">'+per[k].length+'</div></div>').join('')+'</section>';
  h+='<section class="kort"><h2>Vad som byggs</h2><div class="roadmap bk-karta">'+Object.keys(BK_LAGEN).map(k=>'<div class="roadmap-kolumn" data-byggkarta-lage="'+k+'"><h3 class="roadmap-rubrik '+BK_FARG[k]+'">'+esc(BK_LAGEN[k])+' · '+per[k].length+'</h3><ul>'
   +(per[k].length?per[k].map(bkKort).join(''):'<li class="dampad">Inget registrerat.</li>')+'</ul></div>').join('')+'</div></section>';
  return h;
 }
-async function vyByggkarta(){$('vy').innerHTML=ritaByggkarta(await lasByggkarta());}
+async function vyByggkarta(){
+ const aktuell=vyLasning('byggkarta');if(!aktuell())return;
+ const d=await lasByggkarta();
+ if(aktuell())$('vy').innerHTML=ritaByggkarta(d);
+}
 
 document.addEventListener('click',e=>{
  const f=e.target?.closest?.('[data-pf-filter]');

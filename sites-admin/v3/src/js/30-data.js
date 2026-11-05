@@ -15,8 +15,8 @@ const KR0=new Intl.NumberFormat('sv-SE',{maximumFractionDigits:0});
 function kr(v){if(v===null||v===undefined||v==='')return '–';const n=Number(v);return Number.isFinite(n)?(n<0?'−':'')+KR.format(Math.abs(n)).replace(/,00$/,'')+' kr':'–';}
 function krHel(v){const n=Number(v);return Number.isFinite(n)?KR0.format(n)+' kr':'–';}
 function tid(v){if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':d.toLocaleString('sv-SE',{timeZone:'Europe/Stockholm',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
-async function lasVy(namn,schema,bygg){
- const {data,error}=await bygg(sb.from(namn).select('*'));
+async function lasVy(namn,schema,bygg,kolumner='*'){
+ const {data,error}=await bygg(sb.from(namn).select(kolumner));
  if(error||!Array.isArray(data))throw new Error(namn+': kunde inte läsas');
  const fel=data.find(r=>!schemaCheck(schema,r));
  if(fel)throw new Error(namn+': en rad följer inte kontraktet');
@@ -41,3 +41,12 @@ function felRuta(e){return '<div class="tom" role="alert">'+esc(e.message||'Läg
 // Ordning i kön: hög prioritet först, sedan närmast förfallodatum, sedan äldst.
 const PRIO={hog:0,normal:1,lag:2};
 function sorteraKo(rader){return [...rader].sort((a,b)=>(PRIO[a.prioritet]-PRIO[b.prioritet])||((a.forfaller_at?Date.parse(a.forfaller_at):Infinity)-(b.forfaller_at?Date.parse(b.forfaller_at):Infinity))||(Date.parse(a.skapad_at)-Date.parse(b.skapad_at)));}
+
+async function lasGlobaltModelltak(){
+ try{
+  const {data,error}=await sb.from('zeus_installningar').select('nyckel,varde').eq('nyckel','vaxel.manadstak_sek');
+  if(error||!Array.isArray(data)||data.length!==1)return null;
+  const {nyckel,varde}=data[0];
+  return nyckel==='vaxel.manadstak_sek'&&Number.isFinite(varde)&&varde>=0?varde:null;
+ }catch{return null;}
+}

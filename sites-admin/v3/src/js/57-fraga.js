@@ -27,10 +27,19 @@ function fragaRita(){
  vy.innerHTML=h;
 }
 async function vyFraga(){fragaRita();}
+function fragaSparaUtkast(form){
+ const text=form.querySelector?.('[name="text"]');
+ if(text)fragaLage.text=text.value;
+ fragaLage.kontexter=[...(form.querySelectorAll?.('[name="kontext"]:checked')||[])].map(x=>x.value);
+}
+document.addEventListener('input',e=>{
+ const f=e.target?.closest?.('[data-fraga-form]');
+ if(f)fragaSparaUtkast(f);
+});
 async function fragaSkicka(form){
  const l=fragaLage;if(l.upptagen)return;
- l.text=String(form.querySelector?.('[name="text"]')?.value??l.text).trim();
- l.kontexter=[...(form.querySelectorAll?.('[name="kontext"]:checked')||[])].map(x=>x.value);
+ fragaSparaUtkast(form);
+ l.text=l.text.trim();
  if(l.text.length<10){l.meddelande='Skriv minst 10 tecken.';fragaRita();return;}
  if(!l.kontexter.length){l.meddelande='Välj minst en.';fragaRita();return;}
  const body={contract_version:1,question:l.text,contexts:l.kontexter,idempotency_key:'fraga-'+crypto.randomUUID()};
@@ -51,8 +60,8 @@ function fragaRost(){
  if(!SR){l.meddelande='Röst stöds inte här. Skriv frågan.';fragaRita();return;}
  const r=new SR();r.lang='sv-SE';r.interimResults=false;
  l.meddelande='Lyssnar…';fragaRita();
- r.onresult=e=>{l.text=String(e.results?.[0]?.[0]?.transcript||'').trim();l.meddelande='Läs igenom och tryck Fråga Zeus.';fragaRita();};
- r.onerror=()=>{l.meddelande='Rösten gick inte att tolka.';fragaRita();};
+ r.onresult=e=>{l.text=String(e.results?.[0]?.[0]?.transcript||'').trim();l.meddelande='Läs igenom och tryck Fråga Zeus.';if(!aktuellRutt||aktuellRutt.id==='fraga')fragaRita();};
+ r.onerror=()=>{l.meddelande='Rösten gick inte att tolka.';if(!aktuellRutt||aktuellRutt.id==='fraga')fragaRita();};
  r.start();
 }
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-fraga-form]');if(!f)return;e.preventDefault();fragaSkicka(f);});

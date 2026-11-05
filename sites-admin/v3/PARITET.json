@@ -735,7 +735,7 @@
    "id": "system.nycklar",
    "funktion": "Nycklar och kopplingar med nyckelkontroll",
    "idag": "#system",
-   "ny": "#zeus/vaxeln",
+   "ny": "#zeus/api",
    "niva": "zeus",
    "skiva": 2,
    "status": "byggd"

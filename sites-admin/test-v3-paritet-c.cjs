@@ -109,7 +109,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   const localStorage = { getItem: (k) => lager.has(k) ? lager.get(k) : null, setItem: (k, v) => lager.set(k, String(v)), removeItem: (k) => lager.delete(k) };
   const ctx = { Notification, localStorage, createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => REQ, subtle: { digest: async () => new Uint8Array(32).fill(171).buffer } }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, BigInt, Uint8Array, ArrayBuffer, Error, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.RUTT=RUTT;this.satt=(r)=>{aktuellRutt=RUTT[r];};this.drift=vyProjektDrift;this.uh=vyProjektUnderhuven;this.ekonomi=vyEkonomi;this.beslut=vyBeslut;'
+  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.RUTT=RUTT;this.satt=(r,pid)=>{aktuellRutt=RUTT[r];valtProjekt=pid;};this.drift=vyProjektDrift;this.uh=vyProjektUnderhuven;this.ekonomi=vyEkonomi;this.beslut=vyBeslut;'
     + 'this.anvand=uhAnvand;this.taBort=uhTaBort;this.ladda=uhLaddaUpp;this.rapport=uhOppnaRapport;this.uhLage=()=>({m:uhMeddelande});this.fdBeslut=fdBeslut;this.fdArgs=fdArgs;this.fdLage=()=>({osaker:fdOsaker,m:fdMeddelande});'
     + 'this.bst=bstSvara;this.summera=ekSummera;this.rapportHor=uhRapportHor;this.filnamn=uhFilnamn;'
     + 'this.hlLas=pcLasHandelser;this.hlHtml=pcHandelserHtml;this.hl=()=>pcHl;this.notisKo=pcNotisKo;this.notisSatt=pcNotisSatt;this.notisHtml=pcNotisHtml;this.kallor=pcKallor;', ctx);
@@ -161,7 +161,7 @@ const etappA = () => {
   assert(nbsp(s.ctx.hlHtml()).includes('okänt, inte tomt'), 'en logg som inte kan läsas är okänd');
 
   // ---- 2. versioner per cell ----
-  s = setup(etappA()); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(etappA()); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   h = s.h();
   assert(h.includes('id="pcVersioner"') && h.includes('Kassan &lt;ny&gt;') && h.includes('aaaaaaaaaaaa') && h.includes('PR #9') && h.includes('Senaste'), 'den verifierade versionen');
   assert(!h.includes('Del 1</b> · Start'), 'en del utan verifierad version listas inte');
@@ -171,29 +171,29 @@ const etappA = () => {
   assert(s.fragorDb.filter(([t]) => t === 'zeus_byggorder' || t === 'zeus_kod_aterstallningar').every(([, q]) => q.filter.some(([op, c, v]) => op === 'eq' && c === 'project_id' && v === P)), 'versionerna läses filtrerade på projektet');
   // Även om databasen skulle lämna ut ett annat projekts rad (filtret ignoreras) visas den aldrig.
   for (const t of ['zeus_byggorder']) {
-    s = setup(etappA(), { utanFilter: t }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+    s = setup(etappA(), { utanFilter: t }); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
     assert(s.h().includes('har oväntad form') && !s.h().includes('Betas hemliga del'), t + ': en främmande rad gör listan okänd');
   }
   d = etappA(); d.zeus_kod_aterstallningar.push({ id: 13, project_id: Q, status: 'klar', mal_sha: S2, pr_nummer: 5, pr_url: null, fel: null, skapad_at: T });
-  s = setup(d, { utanFilter: 'zeus_kod_aterstallningar' }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(d, { utanFilter: 'zeus_kod_aterstallningar' }); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert(s.h().includes('Återställningarna har oväntad form') && !s.h().includes('bbbbbbbbbbbb'), 'en främmande återställning visas aldrig');
   for (const t of ['zeus_projekt_besok_7d', 'zeus_projekt_annonser']) {
     d = etappA(); d.zeus_projekt_annonser.push({ ...d.zeus_projekt_annonser[0], id: U(112), project_id: Q, plattform: 'Betas annons' });
     d.zeus_projekt_besok_7d.reverse(); // Betas rad först, så att limit(1) skulle ge den
-    s = setup(d, { utanFilter: t }); s.ctx.satt('projekt/drift'); await s.ctx.drift(P);
+    s = setup(d, { utanFilter: t }); s.ctx.satt('projekt/drift', P); await s.ctx.drift(P);
     assert(s.h().includes('har oväntad form') && !s.h().includes('999') && !s.h().includes('Betas annons'), t + ': en främmande rad gör källan okänd');
   }
   d = etappA(); d.zeus_byggorder[0].verifierad_sha = 'inte-en-sha';
-  s = setup(d); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(d); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert(s.h().includes('Versionerna har oväntad form'), 'en felaktig rad gör versionerna okända');
-  s = setup(etappA(), { felTabell: 'zeus_kod_aterstallningar' }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(etappA(), { felTabell: 'zeus_kod_aterstallningar' }); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert(s.h().includes('Återställningarna kunde inte läsas') && s.h().includes('Kassan &lt;ny&gt;'), 'okända återställningar, versionerna ändå');
   d = etappA(); d.zeus_kod_aterstallningar[1].pr_url = 'javascript:alert(1)';
-  s = setup(d); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(d); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert(!s.h().includes('javascript:'), 'en osäker PR-adress blir aldrig en länk');
 
   // ---- 3. besök, köpklick och annonser ----
-  s = setup(etappA()); s.ctx.satt('projekt/drift'); await s.ctx.drift(P);
+  s = setup(etappA()); s.ctx.satt('projekt/drift', P); await s.ctx.drift(P);
   h = s.h();
   assert(h.includes('id="pcForsaljning"') && h.includes('>12<') && h.includes('>30<') && h.includes('>4<'), 'besök, sidvisningar och köpklick');
   assert(h.includes('google&lt;x&gt; (7), direkt (5)'), 'källorna escapas och sorteras');
@@ -201,12 +201,12 @@ const etappA = () => {
   assert(h.includes('Meta &lt;ads&gt;') && h.includes('25 kr') && h.includes('Test &lt;kampanj&gt;'), 'annonserna escapas');
   assert(h.indexOf('pcForsaljning') < h.indexOf('pdInfra'), 'besöken står före publiceringen');
   d = etappA(); d.zeus_projekt_besok_7d = []; d.zeus_projekt_annonser = [];
-  s = setup(d); s.ctx.satt('projekt/drift'); await s.ctx.drift(P);
+  s = setup(d); s.ctx.satt('projekt/drift', P); await s.ctx.drift(P);
   assert(s.h().includes('Inga besök registrerade') && s.h().includes('Inga annonser bokade'), 'tomt sägs ut ärligt');
-  s = setup(etappA(), { felTabell: 'zeus_projekt_besok_7d' }); s.ctx.satt('projekt/drift'); await s.ctx.drift(P);
+  s = setup(etappA(), { felTabell: 'zeus_projekt_besok_7d' }); s.ctx.satt('projekt/drift', P); await s.ctx.drift(P);
   assert(s.h().includes('Besöken kunde inte läsas') && s.h().includes('okända, inte noll'), 'okända besök är inte noll');
   d = etappA(); d.zeus_projekt_annonser[0].project_id = Q;
-  s = setup(d); s.ctx.satt('projekt/drift'); await s.ctx.drift(P);
+  s = setup(d); s.ctx.satt('projekt/drift', P); await s.ctx.drift(P);
   assert(!s.h().includes('Meta &lt;ads&gt;'), 'en annan cells annons visas aldrig');
   assert.deepEqual(JSON.parse(JSON.stringify(s.ctx.kallor([{ kalla: 'x', antal: 2 }, { kalla: '', antal: 9 }, { kalla: 'y', antal: 'z' }]))), [['x', 2]], 'källor i listform');
 

@@ -71,9 +71,11 @@ assert.equal(ctx.ekCellAndel({ niva: 'zeus', budget_sek: null }), null, 'utan bu
     { niva: 'projekt', project_id: U(1), namn: 'Frisör: x', budget_sek: 300, forbrukat_totalt_sek: 288, forbrukat_manad_sek: 50 },
     { niva: 'zeus', namn: 'Zeus', budget_sek: 1500, forbrukat_manad_sek: 600 }];
   const mb = { data: [{ provider: 'anthropic', tak_sek_manad: 900, forbrukat_manad_sek: 310 }, { provider: 'mistral', tak_sek_manad: 600, forbrukat_manad_sek: 120 }] };
-  const h = ctx.ekMissionControl(celler, mb, { data: [] });
+  const h = ctx.ekMissionControl(celler, mb, { data: [] }, 2000);
   assert(h.includes('class="matrad"') && h.includes('Kostnad · månad') && h.includes('Netto · månad'), 'Ekonomi har mätraden');
   assert(/class="cellrad nara"><div class="namn" title="Frisör">/.test(h), 'Frisör nära taket glöder (288 av 300)');
+  assert(/22 % av globala modelltaket 2\s000 kr/.test(h), 'globala taket läses separat från leverantörernas 1500 kr');
+  assert(ctx.ekMissionControl(celler, mb, { data: [] }).includes('globalt modelltak okänt'));
   assert(h.includes('Modellfördelning') && h.indexOf('Anthropic') < h.indexOf('Mistral'), 'modellfördelning sorterad på förbrukning');
   const fel = ctx.ekMissionControl(celler, { fel: 'nekad' }, { fel: 'nekad' });
   assert(fel.includes('Modellbudgeten kunde inte läsas') && fel.includes('veckorna är okända'), 'läsfel visas som okänt, inte 0');

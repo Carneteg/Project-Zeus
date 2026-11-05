@@ -133,7 +133,12 @@ function arkRita(){
  }
  const info=$('arkSokInfo');if(info)info.textContent=l.info;
 }
-async function vyArkiv(){arkData=await lasArkiv();arkRita();}
+async function vyArkiv(){
+ const aktuell=vyLasning('arkiv');if(!aktuell())return;
+ const data=await lasArkiv();
+ if(!aktuell())return;
+ arkData=data;arkRita();
+}
 function arkSokOm(v){arkSok=String(v||'').slice(0,200);if(arkData)arkRita();}
 // Återuppta: bara en avslagen idé som visas, efter bekräftelse, med argument som följer kontraktet.
 // Ett svar som inte följer kontraktet räknas inte som klart och skickas aldrig om automatiskt.

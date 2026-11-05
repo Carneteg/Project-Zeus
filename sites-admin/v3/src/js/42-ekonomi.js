@@ -28,14 +28,14 @@ function ekCellRad(namn,andel,belopp,farg){
   +'<div class="stapel" role="img" aria-label="'+(andel==null?'Ingen budget':Math.round(andel*100)+' procent av budgeten')+'"><i class="'+esc(farg)+'" style="width:'+(andel==null?0:pct)+'%"></i></div>'
   +'<div class="belopp">'+esc(belopp)+(klass?' ⚠':'')+'</div></div>';
 }
-function ekMissionControl(celler,mb,veckor){
+function ekMissionControl(celler,mb,veckor,mTak=null){
  const tot=celler.find(c=>c.niva==='totalt')||{};
  const kost=Number(tot.forbrukat_manad_sek),tak=Number(tot.budget_sek),intakt=Number(tot.intakt_verifierad_sek);
- const mTak=mb.fel?NaN:mb.data.reduce((s,r)=>s+(Number(r.tak_sek_manad)||0),0),mKost=mb.fel?NaN:mb.data.reduce((s,r)=>s+(Number(r.forbrukat_manad_sek)||0),0);
+ const mKost=mb.fel?NaN:mb.data.reduce((s,r)=>s+(Number(r.forbrukat_manad_sek)||0),0);
  const netto=intakt-kost;
  let h='<section class="matrad" aria-label="Nyckeltal">'
   +mcMat({nyckel:'ek-kost',etikett:'Kostnad · månad',varde:kost,fmt:'kr',under:Number.isFinite(tak)?'av '+krHel(tak)+' totala taket':'taket är okänt',andel:tak>0?100*kost/tak:null,farg:'du'})
-  +mcMat({nyckel:'ek-modell',etikett:'Modeller · månad',varde:mKost,fmt:'kr',under:mb.fel?'modellbudgeten kunde inte läsas':mTak>0?Math.round(100*mKost/mTak)+' % av modellbudgeten '+krHel(mTak):'ingen modellbudget satt',andel:mTak>0?100*mKost/mTak:null,farg:'moln'})
+  +mcMat({nyckel:'ek-modell',etikett:'Modeller · månad',varde:mKost,fmt:'kr',under:mb.fel?'modellbudgeten kunde inte läsas':mTak===null?'globalt modelltak okänt':mTak===0?'globalt modelltak 0 kr':Math.round(100*mKost/mTak)+' % av globala modelltaket '+krHel(mTak),andel:mTak>0?100*mKost/mTak:null,farg:'moln'})
   +mcMat({nyckel:'ek-intakt',etikett:'Intäkt · verifierad',varde:intakt,fmt:'kr',under:intakt>0?'kvitterad denna månad':'inget kvitterat ännu',andel:null,farg:'projekt'})
   +mcMat({nyckel:'ek-netto',etikett:'Netto · månad',varde:netto,fmt:'kr',under:netto<0?'negativt (kostnad över intäkt)':'positivt',andel:null,farg:netto<0?'fel':'ok'})
   +'</section>';
@@ -68,14 +68,16 @@ function ekMissionControl(celler,mb,veckor){
  return h;
 }
 async function vyEkonomi(){
+ const aktuell=vyLasning('ekonomi');if(!aktuell())return;
  const vy=$('vy');
  try{
-  const [celler,handelser,kostnader,fordelning,mb,veckor]=await Promise.all([lasCeller(),lasHandelser(30),ekKostnaderHtml(),ekFordelningHtml(),
-   lasVy('zeus_modell_budget_status',EK_MBUDGET,q=>q).then(d=>({data:d}),e=>({fel:String(e?.message||e)})),ekLasVeckor()]);
+  const [celler,handelser,kostnader,fordelning,mb,veckor,mTak]=await Promise.all([lasCeller(),lasHandelser(30),ekKostnaderHtml(),ekFordelningHtml(),
+   lasVy('zeus_modell_budget_status',EK_MBUDGET,q=>q).then(d=>({data:d}),e=>({fel:String(e?.message||e)})),ekLasVeckor(),lasGlobaltModelltak()]);
+ if(!aktuell())return;
   const tot=celler.find(c=>c.niva==='totalt')||{},kvar=Number(tot.budget_sek)-Number(tot.forbrukat_manad_sek);
   const ordning={projekt:0,zeus:1,gemensamt:2,totalt:3};
   const rader=[...celler].sort((a,b)=>ordning[a.niva]-ordning[b.niva]);
-  let h=ekMissionControl(celler,mb,veckor)+'<section class="rutnat" aria-label="Läget">'
+  let h=ekMissionControl(celler,mb,veckor,mTak)+'<section class="rutnat" aria-label="Läget">'
    +'<div class="siffra"><div class="etikett">Förbrukat i månaden</div><div class="varde">'+kr(tot.forbrukat_manad_sek)+'</div><div class="under">av taket '+krHel(tot.budget_sek)+(Number.isFinite(kvar)?' · '+kr(kvar)+' kvar':'')+'</div></div>'
    +'<div class="siffra"><div class="etikett">Verifierad intäkt</div><div class="varde">'+kr(tot.intakt_verifierad_sek)+'</div><div class="under">Antagen '+kr(tot.intakt_antagen_sek)+'</div></div>'
    +'<div class="siffra"><div class="etikett">GitHub-minuter</div><div class="varde">'+kr(tot.github_manad_sek)+'</div><div class="under">Visas för sig, räknas inte mot taket</div></div></section>';
@@ -93,5 +95,5 @@ async function vyEkonomi(){
   h+=kostnader+fordelning;
   vy.innerHTML=h;
   mcRaknaUpp(vy);
- }catch(e){vy.innerHTML=felRuta(e);}
+ }catch(e){if(aktuell())vy.innerHTML=felRuta(e);}
 }

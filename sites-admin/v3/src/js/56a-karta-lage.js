@@ -24,7 +24,7 @@ function kartaAuditFel(a,namn){
    [{t:'Öppna Läge och drift',h:'#zeus'}],'Felsök varför exekveraren var röd senaste dygnet.');
   case 'nycklar':return f('En eller flera leverantörsnycklar fungerar inte: '+b+'. Anrop till de leverantörerna misslyckas tills nyckeln är bytt.',
    'Öppna Växeln och leverantörer och byt nyckeln som är markerad med fel nyckel. Claude ser aldrig nyckelvärdena.',
-   [{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],'Stäng av leverantören med fel nyckel tills jag har bytt den.');
+   [{t:'Öppna API-inställningar',h:'#zeus/api'}],'Stäng av leverantören med fel nyckel tills jag har bytt den.');
   case 'molnet':return f('Molnkörningarna senaste dygnet: '+b+'. Mer än hälften misslyckades.',
    'Öppna Läge och drift och läs orsaken till de misslyckade körningarna. Är det samma orsak flera gånger, be Claude rätta den.',
    [{t:'Öppna Läge och drift',h:'#zeus'}],'Ta reda på varför molnkörningarna misslyckas och rätta det.');

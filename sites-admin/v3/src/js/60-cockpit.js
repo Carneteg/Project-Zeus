@@ -328,7 +328,7 @@ function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett){
   +'<a href="#beslut" class="ck-raknare'+(n?' har':'')+'"><b>'+ckTalSpan(n,'int')+'</b> beslut väntar</a>'
   +(larm>0?'<a href="#beslut" class="ck-larmlank">+'+esc(String(larm))+' larm</a>':'')
   +'<span>FELKÖ <b>'+ckTalSpan(d.felko.length,'int')+'</b></span>'
-  +'<span>'+esc(kostEtikett)+' <span class="ck-budgetmini"><i style="width:'+(tak?Math.min(100,Math.round(kostnad/tak*100)):0)+'%"></i></span> '+ckTalSpan(kostnad,'kr')+(tak?' / '+esc(kr(tak)):'')+'</span>'
+  +'<span>'+esc(kostEtikett)+' <span class="ck-budgetmini"><i style="width:'+(tak?Math.min(100,Math.round(kostnad/tak*100)):0)+'%"></i></span> '+ckTalSpan(kostnad,'kr')+(tak===null?' · globalt tak okänt':' / '+esc(kr(tak)))+'</span>'
   +'<span class="ck-system"><span class="ck-puls" aria-hidden="true"></span>SYSTEM LIVE</span></div></div>';
 }
 
@@ -428,7 +428,7 @@ function ckVyHtml(d){
  let huvud,karta,kort,titel,tagg;
  if(ckFlik==='agenter'){
   const m=ckAgentModell(d);
-  const kost=m.lev.reduce((s,l)=>s+l.b,0),tak=m.lev.reduce((s,l)=>s+l.t,0);
+  const kost=d.mbudget.reduce((s,r)=>s+(Number(r.forbrukat_manad_sek)||0),0),tak=d.modellTak??null;
   huvud=ckHuvud(d,'SWARM · V3 COCKPIT',m.lev.filter(l=>l.st==='aktiv'&&!l.stoppad).length,m.lev.length,kost,tak,'MODELLKOSTNAD');
   karta=ckKartaAgenter(d,m);kort=ckKortAgenter(d,m);titel='Systemkarta · kontrollplan och agenter';tagg='LIVE · zeus_vaxel_log';
  }else{
@@ -484,12 +484,20 @@ function ckListaSynka(levande,ny){
 function ckApplicera(d){
  const vy=$('vy');if(!vy)return 'saknas';
  const html=ckVyHtml(d),sig=ckSignatur(d);
+ const fokus=document.activeElement,overlay=ckOverlager();
+ const fokusIndex=overlay?.contains?.(fokus)?ckFokusmal(overlay).indexOf(fokus):-1;
+ const aterstallFokus=()=>{
+  if(fokusIndex<0||fokus?.isConnected)return;
+  const mal=ckFokusmal(ckOverlager());
+  (mal[fokusIndex]||mal[0])?.focus?.();
+ };
  const skal=vy.querySelector?vy.querySelector('#ckSkal'):null;
  if(!skal||skal.__ckGen!==ckLive.gen||ckLive.sig!==sig||typeof document.createElement!=='function'){
   vy.innerHTML=html;
   ckLive.gen++;ckLive.sig=sig;
   const ny=vy.querySelector?vy.querySelector('#ckSkal'):null;
   if(ny){ny.__ckGen=ckLive.gen;ckLive.html=new Map([...ny.querySelectorAll('[data-ck-k]')].map(el=>[el.getAttribute('data-ck-k'),ckEnhetsText(el)]));}
+  aterstallFokus();
   return 'hel';
  }
  const tpl=document.createElement('template');tpl.innerHTML=html;
@@ -514,6 +522,7 @@ function ckApplicera(d){
  const term=skal.querySelector('[data-ck-lista="terminal"]');
  if(term){[...term.children].forEach((c,i,a)=>c.classList.toggle('nu-rad',i===a.length-1));term.scrollTop=term.scrollHeight;
   const tom=skal.querySelector('.ck-tomlogg');if(tom&&term.children.length)tom.remove();}
+ aterstallFokus();
  return 'plats';
 }
 
@@ -575,33 +584,59 @@ async function ckRiktning(pid,text){
  toast('Planeringsuppdraget är lagt. Zeus föreslår en ny plan som du godkänner.');
  ckLive.modal=null;ckStangLada();await vyCockpit();return true;
 }
-function ckOppnaLada(id){ckLive.lada=id;ckLive.modal=null;if(ckData)ckApplicera(ckData);}
-function ckStangLada(){ckLive.lada=null;if(ckData)ckApplicera(ckData);}
-function ckOppnaModal(typ,pid){ckLive.modal={typ,pid};if(ckData)ckApplicera(ckData);
- setTimeout(()=>{$('vy')?.querySelector?.('#ckRiktningText')?.focus?.();},0);}
-function ckStangModal(){ckLive.modal=null;if(ckData)ckApplicera(ckData);}
+let ckLadaFokus=null,ckModalFokus=null;
+function ckOverlager(){return $('vy')?.querySelector?.(ckLive.modal?'.ck-modal':'#ckLada.oppna');}
+function ckFokusmal(panel){
+ return [...(panel?.querySelectorAll?.('a[href],button:not([disabled]),textarea:not([disabled])')||[])];
+}
+function ckOppnaLada(id,oppnare=document.activeElement){
+ ckLadaFokus=oppnare;ckLive.lada=id;ckLive.modal=null;
+ if(ckData)ckApplicera(ckData);
+ ckFokusmal(ckOverlager())[0]?.focus?.();
+}
+function ckStangLada(){
+ ckLive.lada=null;
+ if(ckData&&(!aktuellRutt||aktuellRutt.id==='cockpit'))ckApplicera(ckData);
+ if(ckLadaFokus?.isConnected)ckLadaFokus.focus?.();
+ ckLadaFokus=null;
+}
+function ckOppnaModal(typ,pid,oppnare=document.activeElement){
+ if(!ckLive.modal)ckModalFokus=oppnare;
+ ckLive.modal={typ,pid};
+ if(ckData)ckApplicera(ckData);
+ const panel=ckOverlager();
+ (panel?.querySelector?.('#ckRiktningText')||ckFokusmal(panel)[0])?.focus?.();
+}
+function ckStangModal(){
+ ckLive.modal=null;
+ if(ckData)ckApplicera(ckData);
+ if(ckModalFokus?.isConnected)ckModalFokus.focus?.();
+ else if(ckLive.lada)ckFokusmal(ckOverlager())[0]?.focus?.();
+ ckModalFokus=null;
+}
 
 // ---- Huvudvy ----
 async function vyCockpit(){
+ const aktuell=vyLasning('cockpit');if(!aktuell())return;
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls()]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,modellTak]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasGlobaltModelltak(),lasPuls()]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   const [vaxelProjekt,agarRader]=await Promise.all([lasVaxelProjekt(vaxel),lasAgarbeslutRader(agarIds)]);
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
-  if(aktuellRutt&&aktuellRutt.id!=='cockpit')return;
-  ckData={vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader)};
+  if(!aktuell())return;
+  ckData={vaxel,mbudget,modellTak,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader)};
   const nya=ckDiff(ckData);
   ckApplicera(ckData);
   ckSpelaUpp(nya);
- }catch(e){ckLive.sig='';$('vy').innerHTML=felRuta(e);}
+ }catch(e){if(aktuell()){ckLive.sig='';$('vy').innerHTML=felRuta(e);}}
 }
 // Modal och låda hör till ett besök i cockpiten. När vyn lämnas stängs de, och routerns minnesbild av
 // cockpiten tas bort om den visade dem; annars visas bilden, med modalen, direkt vid återkomst (#506).
 function ckLamnaOverlager(){
  const oppen=!!(ckLive.modal||ckLive.lada);
- ckLive.modal=null;ckLive.lada=null;
+ ckLive.modal=null;ckLive.lada=null;ckModalFokus=null;ckLadaFokus=null;
  if(oppen){VY_MINNE.delete('cockpit|');if(ckData&&aktuellRutt?.id==='cockpit')ckApplicera(ckData);}
 }
 // Klick och tangenter delegeras på document så att de överlever omritningar.
@@ -614,7 +649,7 @@ if(!ckLadaLyssnare){
   // En länk i modalen eller lådan leder till en annan vy: stäng båda först, så att de inte ritas igen vid återkomst (#506).
   if(t?.closest?.('.ck-modal a[href], #ckLada a[href]')){ckLamnaOverlager();return;}
   const modal=t?.closest?.('[data-ck-modal]');
-  if(modal){e.stopPropagation?.();ckOppnaModal(modal.getAttribute('data-ck-modal'),modal.getAttribute('data-pid'));return;}
+  if(modal){e.stopPropagation?.();ckOppnaModal(modal.getAttribute('data-ck-modal'),modal.getAttribute('data-pid'),modal);return;}
   if(t?.closest?.('[data-ck-modalstang]')){ckStangModal();return;}
   const rikt=t?.closest?.('[data-ck-riktning]');
   if(rikt){ckRiktning(rikt.getAttribute('data-ck-riktning'),$('vy')?.querySelector?.('#ckRiktningText')?.value);return;}
@@ -626,11 +661,20 @@ if(!ckLadaLyssnare){
   const ater=t?.closest?.('[data-ck-ateruppta]');
   if(ater){ckPausa(ater.getAttribute('data-ck-ateruppta'),false,ater.getAttribute('data-namn')||'projektet');return;}
   const nod=t?.closest?.('[data-ck-nod]');
-  if(nod){ckOppnaLada(nod.getAttribute('data-ck-nod'));return;}
+  if(nod){ckOppnaLada(nod.getAttribute('data-ck-nod'),nod);return;}
  });
  window.addEventListener('hashchange',()=>{if(tolkaHash(location.hash).rutt.id!=='cockpit')ckLamnaOverlager();});
  document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&(ckLive.modal||ckLive.lada)){if(ckLive.modal)ckStangModal();else ckStangLada();return;}
-  if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('[data-ck-nod]')&&!e.target.closest('button,a,textarea')){e.preventDefault?.();ckOppnaLada(e.target.closest('[data-ck-nod]').getAttribute('data-ck-nod'));}
+  if(e.key==='Tab'&&(ckLive.modal||ckLive.lada)){
+   const panel=ckOverlager(),mal=ckFokusmal(panel),forsta=mal[0],sista=mal.at(-1),fokus=document.activeElement;
+   if(forsta&&(!panel.contains(fokus)||e.shiftKey&&fokus===forsta||!e.shiftKey&&fokus===sista)){
+    e.preventDefault?.();(e.shiftKey?sista:forsta).focus?.();
+   }
+   return;
+  }
+  if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('[data-ck-nod]')&&!e.target.closest('button,a,textarea')){
+   e.preventDefault?.();const nod=e.target.closest('[data-ck-nod]');ckOppnaLada(nod.getAttribute('data-ck-nod'),nod);
+  }
  });
 }

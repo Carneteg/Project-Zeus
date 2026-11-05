@@ -1,14 +1,17 @@
 // ---------- v3: Hem ----------
 const TRAPPAN=[5000,25000,50000,75000];
 async function vyHem(){
+ const aktuell=vyLasning('hem');if(!aktuell())return;
  const vy=$('vy');
  // Beställ, vad händer nu, förlopp och tidslogg (58-leverans.js) läses var för sig och visas även om kön inte kan läsas.
- const lev=lasHemLeverans().then(d=>(hemData=d));
+ const lev=lasHemLeverans();
  try{
   const [ko,celler,trappa,audit]=await Promise.all([lasBeslutsko(),lasCeller(),lasTrappan(),lasAudit().catch(()=>null),lasPuls()]);
   // Ja/Nej-texterna till korten under Väntar på dig (samma läsning som Beslutskön); kan de inte läsas visas korten utan dem.
   const vid=await lasStannaIds(ko).then(x=>x.vid).catch(()=>new Map());
   const d=await lev;
+  if(!aktuell())return;
+  hemData=d;
   const proj=celler.filter(c=>c.niva==='projekt'),zeus=celler.find(c=>c.niva==='zeus'),tot=celler.find(c=>c.niva==='totalt');
   const nP=ko.filter(r=>r.niva==='projekt').length,nZ=ko.length-nP;
   const a=$('beslutAntal');if(a){a.hidden=!ko.length;a.textContent=ko.length;}
@@ -22,7 +25,7 @@ async function vyHem(){
   h+='<section class="matrad" aria-label="Nyckeltal">'
    +mcMat({nyckel:'hem-kostnad',etikett:'Kostnad · månad',varde:totKost,fmt:'kr',under:Number.isFinite(totTak)?'av '+krHel(totTak)+' i tak':'taket är okänt',andel:totTak>0?100*totKost/totTak:null,farg:'du'})
    +mcMat({nyckel:'hem-vantar',etikett:'Väntar på dig',varde:ko.length,fmt:'int',under:ko.length===1?'beslut i kön':'beslut i kön',farg:'du'})
-   +mcMat({nyckel:'hem-projekt',etikett:'Projekt i drift',varde:proj.length,fmt:'int',under:'projektceller',farg:'projekt'})
+   +mcMat({nyckel:'hem-projekt',etikett:'Projektceller',varde:proj.length,fmt:'int',under:'med ekonomidata',farg:'projekt'})
    +mcMat({nyckel:'hem-intakt',etikett:'Intäkt · verifierad',varde:projIntakt,fmt:'kr',under:'projektens kvitterade intäkt',farg:'projekt'})
    +'</section>';
   h+=ko.length?'<a class="banner" href="#beslut"><span class="antal-stort">'+ko.length+'</span><span class="text"><b>'+'beslut väntar'+' på dig</b><br><span class="dampad">'+nP+' från projekten · '+nZ+' från Zeus</span></span><span class="lank">Öppna beslutskön →</span></a>'
@@ -57,5 +60,5 @@ async function vyHem(){
   h+=ritaTidslogg(d);
   vy.innerHTML=h;
   mcRaknaUpp(vy);
- }catch(e){const d=await lev;vy.innerHTML=felRuta(e)+ritaHanderNu(d)+ritaHemBestall(d)+ritaForlopp(d)+ritaTidslogg(d);}
+ }catch(e){const d=await lev;if(!aktuell())return;hemData=d;vy.innerHTML=felRuta(e)+ritaHanderNu(d)+ritaHemBestall(d)+ritaForlopp(d)+ritaTidslogg(d);}
 }

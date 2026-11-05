@@ -105,7 +105,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => REQ, subtle: { digest: async () => new Uint8Array(32).fill(171).buffer } }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, BigInt, Uint8Array, ArrayBuffer, Error, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.RUTT=RUTT;this.satt=(r)=>{aktuellRutt=RUTT[r];};this.drift=vyProjektDrift;this.uh=vyProjektUnderhuven;this.ekonomi=vyEkonomi;this.beslut=vyBeslut;'
+  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.RUTT=RUTT;this.satt=(r,pid)=>{aktuellRutt=RUTT[r];valtProjekt=pid;};this.drift=vyProjektDrift;this.uh=vyProjektUnderhuven;this.ekonomi=vyEkonomi;this.beslut=vyBeslut;'
     + 'this.anvand=uhAnvand;this.taBort=uhTaBort;this.ladda=uhLaddaUpp;this.rapport=uhOppnaRapport;this.uhLage=()=>({m:uhMeddelande});this.fdBeslut=fdBeslut;this.fdArgs=fdArgs;this.fdLage=()=>({osaker:fdOsaker,m:fdMeddelande});'
     + 'this.bst=bstSvara;this.summera=ekSummera;this.rapportHor=uhRapportHor;this.filnamn=uhFilnamn;', ctx);
   return { ctx, nod, anrop, fragor, fragorDb, skrivningar, lagrat, h: () => nbsp(nod('vy').innerHTML) };
@@ -118,7 +118,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   assert.equal(typeof s.ctx.BYGGDA['projekt/underhuven'], 'function', 'Under huven är byggd');
 
   // ---- Drift ----
-  s.ctx.satt('projekt/drift');
+  s.ctx.satt('projekt/drift', P);
   await s.ctx.drift(P);
   let h = s.h();
   assert(h.includes('Alfa &lt;b&gt;butik') && !h.includes('<b>butik'), 'projektnamnet escapas');
@@ -130,18 +130,18 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   assert(s.fragorDb.filter(([t]) => t === 'zeus_projekt_drift').every(([, q]) => q.filter.some(([op, c, v]) => op === 'eq' && c === 'project_id' && v === P)), 'driften läses filtrerad på projektet');
   // En osäker adress blir aldrig en länk; en rad som bryter kontraktet visas inte; en källa som inte kan läsas är okänd.
   let d = bas(); d.zeus_projekt_drift[0].url = 'javascript:alert(1)';
-  s = setup(d); s.ctx.satt('projekt/drift'); await s.ctx.drift(P);
+  s = setup(d); s.ctx.satt('projekt/drift', P); await s.ctx.drift(P);
   assert(s.h().includes('role="alert"') && !s.h().includes('javascript:'), 'kontraktsbrott stoppas och osäker länk visas aldrig');
   d = bas(); d.zeus_projekt_drift[0].url = 'http://alfa.example.se';
-  s = setup(d); s.ctx.satt('projekt/drift'); await s.ctx.drift(P);
+  s = setup(d); s.ctx.satt('projekt/drift', P); await s.ctx.drift(P);
   assert(!s.h().includes('href="http://'), 'bara https blir länk');
-  s = setup(bas(), { felTabell: 'zeus_projekt_infrastruktur' }); s.ctx.satt('projekt/drift'); await s.ctx.drift(P);
+  s = setup(bas(), { felTabell: 'zeus_projekt_infrastruktur' }); s.ctx.satt('projekt/drift', P); await s.ctx.drift(P);
   assert(s.h().includes('Publicering (GitHub och Vercel)') && s.h().includes('okänt, inte tomt') && s.h().includes('Alfa'), 'okänd byggplats visas som okänd, driften ändå');
   // Inga Zeus-inställningar i projektvyn.
   assert(!s.fragorDb.some(([t]) => t === 'zeus_installningar'), 'Drift läser aldrig Zeus inställningar');
 
   // ---- Under huven: repo, versioner, filer, rapporter ----
-  s = setup(bas()); s.ctx.satt('projekt/underhuven');
+  s = setup(bas()); s.ctx.satt('projekt/underhuven', P);
   await s.ctx.uh(P);
   h = s.h();
   assert(h.includes('https://github.com/Carneteg/zeus-produkter/tree/main/alfa') && h.includes('Vercel: zeus-alfa'), 'repo-länk och Vercel');
@@ -157,20 +157,20 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   assert.equal(await s.ctx.anvand(F2, true), true);
   assert.deepEqual(s.anrop.filter(([n]) => n === 'zeus_projektfil_anvand').map(([, a]) => a), [{ p_fil: F2, p_anvand_i_ai: true }]);
   // Ett svar som inte bekräftar raden räknas inte som klart.
-  s = setup(bas(), { rpcSvar: { zeus_projektfil_anvand: { data: { id: F1, anvand_i_ai: true }, error: null } } }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(bas(), { rpcSvar: { zeus_projektfil_anvand: { data: { id: F1, anvand_i_ai: true }, error: null } } }); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert.equal(await s.ctx.anvand(F2, true), false);
   assert(s.ctx.uhLage().m.includes('kunde inte bekräftas'), 'obekräftat svar sägs ut');
   // Borttagning: confirm, sedan börja → ta bort objektet → slutför.
-  s = setup(bas()); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(bas()); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert.equal(await s.ctx.taBort(F1), true);
   assert.deepEqual(s.anrop.map(([n]) => n).filter((n) => n.startsWith('zeus_projektfil')), ['zeus_projektfil_borttagning_borja', 'zeus_projektfil_borttagning_slutfor']);
   assert.deepEqual(s.lagrat, [['remove', 'zeus-projektfiler', [P + '/' + U(91) + '/plan.md']]]);
   assert(s.fragor[0].includes('plan<1>.md'), 'borttagningen frågar först');
-  s = setup(bas(), { confirmSvar: false }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(bas(), { confirmSvar: false }); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert.equal(await s.ctx.taBort(F1), false);
   assert(!s.anrop.some(([n]) => n.startsWith('zeus_projektfil')) && !s.lagrat.length, 'nej i confirm skickar inget');
   // Uppladdning: sanerat namn, privat sökväg under projektet, sha256 och registrering enligt kontraktet.
-  s = setup(bas()); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(bas()); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   const fil = { name: 'Årsplan räkenskaper.md', size: 10, arrayBuffer: async () => new ArrayBuffer(1) };
   const form = (filer) => ({ querySelector: (q) => q.includes('filer') ? { files: filer } : q.includes('anteckning') ? { value: ' Bakgrund ' } : null });
   assert.equal(await s.ctx.ladda(form([fil])), true);
@@ -181,15 +181,15 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   assert.throws(() => s.ctx.filnamn('.hemlig.md'), /Dolda/);
   assert.throws(() => s.ctx.filnamn('virus.exe'), /tillåtet/);
   // Fler än fem aktiva filer laddas aldrig upp.
-  s = setup(bas()); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(bas()); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert.equal(await s.ctx.ladda(form([fil, fil, fil, fil, fil])), false);
   assert(!s.lagrat.length && !s.anrop.some(([n]) => n === 'zeus_projektfil_registrera'), 'taket på aktiva filer prövas före uppladdning');
   // Filer som inte kan läsas är okända.
-  s = setup(bas(), { felTabell: 'zeus_projektfil_status' }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(bas(), { felTabell: 'zeus_projektfil_status' }); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert(s.h().includes('Projektfilerna kunde inte läsas') && s.h().includes('okänt, inte tomt'), 'okända filer');
   // En fil från ett annat projekt gör listan okänd i stället för att visas.
   d = bas(); d.zeus_projektfil_status[0].project_id = Q;
-  s = setup(d); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(d); s.ctx.satt('projekt/underhuven', P); await s.ctx.uh(P);
   assert(!s.h().includes('plan&lt;1&gt;'), 'en annan projekts fil visas aldrig');
 
   // ---- Styrelseärenden i Beslutskön ----

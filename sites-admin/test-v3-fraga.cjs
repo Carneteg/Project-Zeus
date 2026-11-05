@@ -7,7 +7,7 @@ const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastInd
   .replace(/^import \{ createClient \} from .*$/m, '');
 
 function setup(invoke) {
-  const noder = new Map(), anrop = [];
+  const noder = new Map(), anrop = [], lyssnare = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
@@ -15,10 +15,10 @@ function setup(invoke) {
     rpc: async () => ({ data: null, error: null }),
     functions: { invoke: async (n, o) => { anrop.push([n, o.body]); return invoke(o.body); } },
   };
-  const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+  const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener(n, fn) { lyssnare.push([n, fn]); }, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.fragaSkicka=fragaSkicka;this.vyFraga=vyFraga;this.fragaLage=fragaLage;this.visaRutt=visaRutt;this.BYGGDA=BYGGDA;', ctx);
-  return { ctx, nod, anrop };
+  vm.runInContext(kod + ';this.fragaSkicka=fragaSkicka;this.vyFraga=vyFraga;this.fragaLage=fragaLage;this.visaRutt=visaRutt;this.BYGGDA=BYGGDA;this.styrVaxel=(fn)=>{lasVaxeln=fn;};', ctx);
+  return { ctx, nod, anrop, event(n, e) { for (const [k, fn] of lyssnare) if (k === n) fn(e); } };
 }
 const form = (text, kontexter) => ({
   querySelector: (s) => s === '[name="text"]' ? { value: text } : null,
@@ -49,16 +49,29 @@ const svar = { contract_version: 1, answer: 'Rekommendation: <b>nej</b>.', provi
   assert.equal(s.ctx.fragaLage.historik.length, 0);
   assert(s.nod('vy').innerHTML.includes('Zeus kunde inte svara'));
 
-  // Sidbyten: en långsam äldre vy skriver inte över den nya.
+  // Sidbyten: den riktiga Växeln får ett sent svar medan nästa vy fortfarande laddar.
   s = setup(async () => ({ data: svar, error: null }));
-  let slapp;
-  s.ctx.BYGGDA.hem = () => new Promise((r) => { slapp = () => { s.nod('vy').innerHTML = 'HEM'; r(); }; });
-  s.ctx.BYGGDA.beslut = async () => { s.nod('vy').innerHTML = 'KÖ'; };
-  const forsta = s.ctx.visaRutt('#hem');
-  assert.equal(s.nod('vy').innerHTML, '<div class="tom" role="status">Läser…</div>', 'ny sida visar Läser… direkt');
-  await s.ctx.visaRutt('#beslut');
+  let slapp, slappKo;
+  s.ctx.styrVaxel(() => new Promise((resolve) => { slapp = () => resolve({}); }));
+  s.ctx.BYGGDA.beslut = () => new Promise((resolve) => { slappKo = () => { s.nod('vy').innerHTML = 'KÖ'; resolve(); }; });
+  const forsta = s.ctx.visaRutt('#zeus/vaxeln');
+  const andra = s.ctx.visaRutt('#beslut');
   slapp(); await forsta;
-  assert.equal(s.nod('vy').innerHTML, 'KÖ', 'den nya sidan står kvar');
+  assert(s.nod('vy').innerHTML.includes('Läser…'), 'ny vy behåller sin laddning när en äldre vy svarar');
+  slappKo(); await andra;
+  assert.equal(s.nod('vy').innerHTML, 'KÖ');
+  let hoppad = false, fokuserad = false;
+  s.nod('innehall').focus = () => { fokuserad = true; };
+  s.event('click', { target: { closest: (sel) => sel === 'a.hoppa' ? {} : null }, preventDefault() { hoppad = true; } });
+  assert(hoppad && fokuserad && s.nod('vy').innerHTML === 'KÖ', 'hopplänken fokuserar utan navigering');
+
+  await s.ctx.visaRutt('#fraga');
+  s.event('input', { target: { closest: (sel) => sel === '[data-fraga-form]' ? form('Oskickat utkast', ['costs']) : null } });
+  s.ctx.BYGGDA.beslut = async () => { s.nod('vy').innerHTML = 'KÖ'; };
+  await s.ctx.visaRutt('#beslut');
+  await s.ctx.visaRutt('#fraga');
+  assert(s.nod('vy').innerHTML.includes('Oskickat utkast') && s.nod('vy').innerHTML.includes('value="costs" checked'));
+  assert.equal(s.anrop.length, 0, 'utkastet skickas aldrig');
   // Tillbaka till en besökt sida: sparat innehåll visas direkt.
   s.ctx.BYGGDA.hem = () => new Promise(() => {});
   s.ctx.visaRutt('#beslut'); await new Promise((r) => setImmediate(r));

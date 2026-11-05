@@ -5,10 +5,12 @@ const KOLUMNER=[['byggt','Byggt','ok'],['pagar','Pågår','lank'],['vantar','Vä
 const LAGE={ok:['✓','Fungerar','projekt'],varning:['●','Varning','hog'],fel:['✕','Fungerar inte','fel'],info:['○','Info','']};
 function alder(t){if(!t)return '';const h=(Date.now()-Date.parse(t))/36e5;return !Number.isFinite(h)?'':h<1?'nyss':h<24?Math.round(h)+' tim sedan':Math.round(h/24)+' dygn sedan';}
 async function vyRoadmap(niva,projekt){
+ const aktuell=vyLasning(niva==='zeus'?'zeus/roadmap':'projekt/roadmap',projekt);if(!aktuell())return;
  const vy=$('vy');
  if(niva==='projekt'&&!projekt){vy.innerHTML='<div class="tom">Välj ett projekt i Portföljen.</div>';return;}
  try{
   const [road,audit]=await Promise.all([lasRoadmap(),lasAudit()]);
+  if(!aktuell())return;
   const egen=r=>niva==='zeus'?r.niva==='zeus':r.niva==='projekt'&&r.project_id===projekt;
   const rader=road.filter(egen),kontroller=audit.filter(egen);
   let h='<section class="kort"><h2>Roadmap</h2><div class="roadmap">';
@@ -26,5 +28,5 @@ async function vyRoadmap(niva,projekt){
     +[...kontroller].sort((a,b)=>ordning[a.lage]-ordning[b.lage]).map(a=>{const [ikon,text,klass]=LAGE[a.lage];return '<tr><td>'+esc(a.rubrik)+'</td><td><span class="chip '+klass+'">'+ikon+' '+text+'</span></td><td>'+esc(a.bevis)+'</td><td class="dampad">'+esc([alder(a.kontrollerad_at),a.kalla].filter(Boolean).join(' · '))+'</td></tr>';}).join('')
     +'</tbody></table></div>':'<p class="dampad">Inga kontroller ännu.</p>')+'</section>';
   vy.innerHTML=h;
- }catch(e){vy.innerHTML=felRuta(e);}
+ }catch(e){if(aktuell())vy.innerHTML=felRuta(e);}
 }

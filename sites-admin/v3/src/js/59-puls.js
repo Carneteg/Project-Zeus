@@ -54,6 +54,8 @@ function pulsLista(){
 async function pulsYtaRita(projektId){
  const y=$('pulsYta');if(!y)return;
  if(!projektId){y.hidden=true;y.innerHTML='';return;}
+ const nummer=vyNummer;
  await lasPuls();
+ if(nummer!==vyNummer)return;
  y.innerHTML=pulsLang(projektId);y.hidden=false;
 }

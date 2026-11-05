@@ -112,7 +112,7 @@ function formular(itemId, rad, falt) {
   assert(h.includes('Ny här') && h.includes('data-inst-form="fordelning.lage"'), 'inställningar utan skärm i dag får ett formulär');
   assert(h.includes('Avsändarkonton ska använda utskicksdomänen') && h.includes('data-inst-form="utskick.instantly_konton"'), 'utskicksinställningarna finns');
   assert(h.includes('data-inst-form="granskning.bygge"'), 'projektgrindarna visas');
-  assert(!h.includes('data-inst-form="nycklar"') && h.includes('href="#zeus/vaxeln"'), 'nycklar ändras under Växeln');
+  assert(!h.includes('data-inst-form="nycklar"') && h.includes('href="#zeus/api"'), 'nycklar ändras under API-inställningar');
   assert(!h.includes('data-inst-form="beslutskon"') && h.includes('href="#beslut"'), 'beslut fattas i Beslutskön');
   assert(!h.includes('data-inst-form="nodstopp"'), 'nödstoppet ändras under Läge och drift');
   assert(!h.includes('data-inst-form="uppdrag.budget"') && !s.fragor.includes('agent_tasks') && !s.fragor.includes('zeus_workspace_moduler'), 'uppdragens budget och moduler läses inte');
