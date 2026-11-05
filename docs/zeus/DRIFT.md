@@ -13,12 +13,20 @@ som klassaren känner igen som säker. Allt den inte känner igen är BK-C.
 
 Tobias lättade samma dag på den första, för stränga spärren ("nej jag vill inte behålla den stränga spärren").
 Det här är BK-A:
-- `update`, `delete` och `insert` i vanliga funktionskroppar, eftersom funktionens egna spärrar styr dem;
+- `update` och `insert` i vanliga funktionskroppar, på tabeller som inte är skyddade och inte i
+  triggerfunktioner. Funktionens egna spärrar styr dem. Det gäller också nya och ersatta security
+  definer-funktioner. `delete` i en funktionskropp är BK-C (granskningen 2026-11-05: destruktiv SQL är C enligt
+  AUTONOMI);
 - `update` av befintliga rader vid installationen. Den redovisas i kvittot som "Data ändrad", och torrkörningen
   räknar raderna;
 - orden budget och tak;
 - nya tabeller, kolumner, index, typer, vyer, triggers och funktioner som inte är security definer;
-- att ersätta en befintlig funktion som inte är skyddad;
+- att ersätta en befintlig funktion, även security definer, när den inte är i den hårda listan och villkoren i
+  punkt 4 håller;
+- grant execute till authenticated på en funktion som börjar med en ägarkontroll;
+- `revoke … from service_role`;
+- att ersätta en policy (drop och create av samma policy i samma fil);
+- `set_config` av en befintlig inställning i en intern funktion som sätter och återställer den;
 - `drop function`, `drop trigger` och `drop index` av objekt som inte är skyddade;
 - `alter table … drop constraint`, `drop default` och `drop not null`;
 - nya inställningsrader;
@@ -37,45 +45,67 @@ BK-C (stopp):
 3. **Nödstoppet, totaltaket och Zeus egna gränser:** en skrivning av `nodstopp`, `budget.manadstak_totalt_sek`,
    `bygge.order_max_sek`, `bygge.zeus_samma_fel_max` eller `zeus.takt_larm_sek_per_timme`, eller `update` av
    alla inställningar.
-4. **Skyddade objekt.** Mängden räknas fram ur alla tidigare migrationsfiler. Ett objekt är skyddat om något av
-   följande gäller:
-   - det är security definer;
-   - det har fått grant till anon, authenticated eller public;
-   - det nämns i en policy;
-   - namnet eller kroppen rör auth., vault., secret, `is_admin`, `zeus_request_role`, `_guard`, `_spärr`,
-     `nodstopp`, `zeus_agarbeslut` eller `zeus_installningar`.
+4. **Skyddade objekt (Tobias 2026-11-05, andra lättnaden).** Hård C är:
+   - listan `SKYDDADE`: 057, 059, 061, 217, F36, `zeus_byggorder_guard`, taket per körning, totaltaket,
+     nödstoppets vakter, `is_admin`, `zeus_request_role`, `zeus_require_owner` och `zeus_save_workspace_secret`;
+   - namn med `_guard`, `_vakt`, `_spärr`, `nodstopp`, `secret` eller `vault`;
+   - funktioner vars tidigare kropp rör vault, secret, `zeus_tokens` eller `nyckelformat`.
 
-   Utöver det finns listan `SKYDDADE`: 057, 059, 061, 217, F36, `zeus_byggorder_guard`, taket per körning,
-   totaltaket, nödstoppets vakter och ägarkontrollerna.
+   Att ersätta eller ta bort ett sådant objekt är BK-C. Andra befintliga funktioner, även security definer,
+   får ersättas när allt detta gäller:
+   - samma fil stänger dem för public och anon;
+   - de har `set search_path` som är tom (`''`) eller slutar med `pg_temp`, aldrig `from current`;
+   - kroppen klarar hela klassningen;
+   - rättigheterna behålls eller minskar. En ny grant till authenticated på en funktion som inte hade det är
+     BK-C;
+   - en funktion som är anropbar för authenticated enligt historiken (create or replace behåller
+     rättigheterna) börjar med en ägarkontroll.
 
-   Det här är BK-C:
-   - att ersätta eller ta bort ett skyddat objekt;
-   - att ersätta en befintlig security definer-funktion;
-   - att skapa en ny security definer-funktion, utom när allt detta gäller:
-     - samma fil stänger den för public, anon och authenticated (`revoke all on function … from public, anon,
-       authenticated`), eftersom EXECUTE annars går till PUBLIC;
-     - den får grant bara till service_role, eller till ingen;
-     - den har `set search_path` med public eller en fast lista, aldrig med pg_temp först;
-     - kroppen klarar hela klassningen.
+   En funktion som tidigare kontrollerade nödstoppet ska fortfarande göra det.
 
-     Självtester räcker det att stänga för anon och authenticated. En ny security definer-funktion med grant till
-     authenticated är alltid BK-C;
-   - varje grant till anon, authenticated eller public, även på funktioner;
-   - `alter function`;
-   - `revoke … from service_role` på något som redan finns.
+   En ny security definer-funktion stängs för public och anon, och för authenticated om den inte börjar med en
+   ägarkontroll. Den ska ha en search_path som är tom eller slutar med `pg_temp` och en kropp som klarar
+   klassningen. En revoke räknas bara för samma signatur och bara när den står efter `create function`. Att
+   överlagra en funktion, i filen eller mot historiken, är BK-C. En revoke i historiken gör ett objekt skyddat.
+
+   **Grant execute till authenticated** är BK-A bara när funktionens första körbara sats är en ägarkontroll.
+   Formerna kommer ur historiken, där de 93 vanligaste är `if not public.is_admin() then raise …; end if;`.
+   Godtagna former är:
+   - `perform zeus_require_owner();`;
+   - `if not is_admin() then raise …; end if;` och `if not zeus_is_owner_or_sql() then raise …; end if;`;
+   - `if not is_admin() and zeus_request_role() <> 'service_role' then raise …`;
+   - `if not (is_admin() or zeus_request_role() = 'service_role') then raise …`;
+   - `if zeus_request_role() not in ('service_role', …) then raise …` utan anon eller authenticated i listan.
+
+   Inget annat or godtas.
+
+   Grant på tabeller och vyer till authenticated är BK-C, utom på en vy med `security_invoker = true` som
+   skapas i samma fil. En ny eller ersatt vy utan `security_invoker = true` är alltid BK-C, eftersom den går förbi
+   RLS. Grant till anon eller public, och `alter function`, är alltid BK-C. **`revoke … from
+   service_role`** är BK-A, eftersom det minskar rättigheter.
 5. **Triggers** på `zeus_agarbeslut`, `zeus_installningar`, `board_projects`, `zeus_providers`,
-   `zeus_workspaces` eller i auth och vault, och en policy som vidgar åtkomsten (`true`, anon, public eller ingen
-   ägarkontroll).
+   `zeus_workspaces` eller i auth och vault är BK-C, och likaså `update` i en triggerfunktion. Policyer är BK-C
+   när de vidgar åtkomsten: `using (true)` eller `with check (true)`, anon eller public, ett or någonstans i
+   uttrycket, eller ingen ägarkontroll (`is_admin()` eller `zeus_is_owner_or_sql()`) som eget konjunkt. Policyer
+   på skyddade tabeller, även `zeus_agarbeslut`, är alltid BK-C.
+
+   **Att ersätta en policy** är BK-A: `drop policy X on T` följt senare i samma fil av `create policy X on T`
+   som klarar reglerna ovan. Det är alltså samma namn på samma tabell, och den nya policyn har alltid en
+   ägarkontroll. En ensam `drop policy` är BK-C.
 6. **Farligt var som helst:** cron och pg_cron, dblink, `lo_*`, copy, `pg_read*`, `net.*`, http,
    `pg_stat_activity`, `current_query`, set role och set session authorization. `set_config` är också BK-C,
-   med två undantag:
-   - en funktionskropp får sätta en egen inställning som filen själv inför, alltså ett namn som ingen tidigare
-     migration använder;
-   - i ett självtests återrullade del tillåts `set_config(…, true)` för `request.jwt.*` och `zeus.*`.
+   med tre undantag:
+   - en funktionskropp får sätta en egen inställning som ingen tidigare migration använder, med
+     `set_config(…, true)`;
+   - en befintlig inställning, till exempel `zeus.byggorder_fn`, `zeus.uppdrag_fn` eller `zeus.ide_fn`, får
+     sättas i en funktion som inte är anropbar för anon eller authenticated, och bara när funktionen sätter den
+     och återställer den till `''` i samma kropp;
+   - i ett självtests återrullade del tillåts `set_config(…, true)` för `zeus.*`.
 
-   `zeus.byggorder_fn`, `zeus.drift_ja`, `zeus.angra` och inställningar som redan används i historiken är alltid
-   BK-C. I ett självtests återrullade del får rollen också sänkas med `set local role` till anon, authenticated
-   eller service_role.
+   `zeus.drift_ja`, `zeus.angra` och `request.jwt.claims` är BK-C överallt, även i självtester. `set <inställning>`
+   i ett funktionshuvud är BK-C för varje inställning som redan finns i historiken. En `update` av
+   `zeus_installningar` måste ha exakt `where nyckel = '<literal>'`, utan `like`, `||` eller `in`. I ett självtests
+   återrullade del får rollen sänkas med `set local role` till anon, authenticated eller service_role.
 7. **`execute`** med något annat än en enda strängliteral, till exempel `||`, concat, format, en variabel eller
    `using`.
 8. **DDL i kod.** En sats i ett do-block eller en funktionskropp måste börja med ett känt ord, till exempel raise,
@@ -129,10 +159,15 @@ Jobbet skriver kvittona som utdata och skriver en sammanfattning i körningsvyn.
 varken i loggen, i sammanfattningen eller i frågan. Bara SQLSTATE och högst 80 tecken visas, med citerade delar
 och långa ord maskade.
 
-**`zeus-drift-kvitto`** har ingen miljö och ingen hemlighet. Det prövar varje fält i kvittona, skriver
-`docs/reviews/MIGRATION-NNN-DRIFT-<datum>.md`, flyttar posten till `i_drift` på sin plats (efter det närmaste lägre
-numret, utan att resten sorteras om), lägger en rad i README, uppdaterar `KARTA` och bygger sidan med
-`sites-admin/build.mjs`. Därefter öppnar det kvitto-PR:en. Repots byggkod körs alltså aldrig där nyckeln finns.
+**`zeus-drift-kvitto`** har ingen miljö och ingen hemlighet. Det har två steg.
+
+1. **Steget utan nycklar** prövar varje fält i kvittona och skriver `docs/reviews/MIGRATION-NNN-DRIFT-<datum>.md`.
+   Det flyttar posten till `i_drift` på sin plats (efter det närmaste lägre numret, utan att resten sorteras om),
+   lägger en rad i README, uppdaterar `KARTA` och bygger sidan med `sites-admin/build.mjs`.
+2. **Steget med `GITHUB_TOKEN`** kör ingen kod ur repot. Det prövar att bara tillåtna filer ändrades, och
+   sedan committar det och öppnar kvitto-PR:en.
+
+Repots byggkod körs alltså aldrig där Supabase-nyckeln eller en GitHub-token med skrivrätt finns.
 
 ## Stopp
 

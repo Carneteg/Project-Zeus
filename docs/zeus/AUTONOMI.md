@@ -107,6 +107,8 @@ ny kategori ger en ny BK-B-fråga.
   (punkt 3, "Inte destruktiv", under "Driftsättning av mergade migrationer", och "Bindande SQL-villkor"). Undantag:
   prov som rullas tillbaka, och ändrat värde på en inställningsrad som loggas i `zeus_sjalvandring` med det gamla
   värdet och kan ångras. Undantaget för inställningar gäller inte inställningarna i BK-C;
+  I driftflödet `zeus-drift` (`docs/zeus/DRIFT.md`) är `delete` i en funktionskropp BK-C. `update` i en ny eller
+  ersatt funktion, även security definer, på en tabell som inte är skyddad är BK-A, utom i en triggerfunktion;
 - pengar som lämnar Tobias konto: utbetalningar, återbetalningar, överföringar och bokföring;
 - att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
 - juridik utöver avtal och villkor;

@@ -511,3 +511,16 @@ Rättning 2026-11-05 efter Tobias beslut ("nej jag vill inte behålla den strän
 - Ingen SQL kördes mot drift.
 
 Rättning efter NACK på 5877003: hela `sites-admin/` är C i auto-mergen (tillåtlistan för diffen är borttagen; omvägar via befintliga hjälpfunktioner går inte att filtrera bort), utom klientproven när ingen annan fil ändras. Varje migration är C i auto-mergen oavsett klassaren, så att kedjan auto-merge och drift aldrig går utan en människa. `docs/zeus/DRIFT.md`, `scripts/auto_merge.py`, `tests/test_auto_merge.py`, `sites-admin/` och migrationerna står i C-listan i AUTONOMI.md. Växelns logg prövas för det godkända försökets fönster, och ett svar utan `besvarad_at` räknas inte som att en människa har tittat. Självtest 12/12 lokalt.
+Andra lättnaden 2026-11-05 (Tobias, via koordinatorn): ersatta funktioner, grant till authenticated med ägarkontroll först, set_config av befintliga inställningar i interna funktioner som återställer dem, revoke från service_role och ersatta policyer är BK-A på villkor. request.jwt.claims, zeus.drift_ja och zeus.angra är BK-C överallt, även i självtester. 190 av 221 filer stoppas, alla fem väntande. Ingen SQL kördes mot drift.
+
+Granskningens andra NACK (542c6ba, 20 kringgåenden, 13 BK-A) är rättad tillsammans med den andra lättnaden:
+- revoke räknas per signatur och efter create, och överlagring är BK-C;
+- ägarkontrollen ska stå som eget konjunkt och aldrig i ett or;
+- inställningar i funktionshuvudet och update av zeus_installningar utan en literal nyckel är BK-C;
+- delete i funktionskroppar och update i triggerfunktioner är BK-C;
+- en revoke i historiken skyddar ett objekt;
+- vyer kräver security_invoker, och search_path ska vara tom eller sluta med pg_temp;
+- build.mjs körs i ett eget steg utan GITHUB_TOKEN;
+- CODEOWNERS täcker grindens filer.
+
+Alla 42 kringgåenden är regressionsprov. 196 av 221 filer stoppas.
