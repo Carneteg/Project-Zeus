@@ -70,7 +70,7 @@ $Q -d "$DB" -f "$DIR/utforska_226.sql"
 $Q -d "$DB" -f "$DIR/trappan_227.sql"
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
-echo "byggorder_budget_229: självtest 25/25, mutationsprov 72/72"
+echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
