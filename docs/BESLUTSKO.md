@@ -206,4 +206,9 @@ själv hanterar och loggar.
   i kolumnen `svar`, som bara sparas när han själv svarar och aldrig ändras; inget ja har hittats på. Väntande
   återupptagningsfrågor (se ovan) står kvar i kön, och en omklassificerad fråga med en stoppvaktsrad får ärendet i
   `zeus_stoppvakt.arende_id`.
+- **Projektimporten (237).** Baslinjen (Proceed/Adjust) är ett affärsbeslut, ett gapsteg som är Tobias och ett
+  importhinder (installera appen, välj repo eller läsdjup, ladda upp underlag) är ägaråtgärder. De känns igen på
+  bunten och står i kön, eftersom 237:s triggrar verkställer svaret.
+- **Ägarens session.** `zeus_agarens_session()` kräver PostgREST (`session_user` authenticator) och är densamma som i
+  237; ägarens claims i direkt SQL räknas inte.
 - **Mandatets omfång.** Bara `alla` stöds; `lista` avvisas av `zeus_mandat_satt` tills kvittot bär ett projekt.

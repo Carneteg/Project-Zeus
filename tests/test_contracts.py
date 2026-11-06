@@ -165,7 +165,7 @@ CHECKSUMS = {
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
     "rpc/zeus_key_ui_state.response.schema.json": "f57b6db1e5bc02f965e55f9ed0041a3d78aff686c7cfaf500580b02f62e1f1b3",
     "rpc/zeus_leveransrapport_nu.response.schema.json": "7ca3df85355205a46b3e8cb6b7867b6dab86014661b7beaaabb0a063761b9de9",
-    "rpc/zeus_mandat_satt.args.schema.json": "b735eb089349035fc464ca02d8e0f0c5f8c22ea35d80bd98b3fb070f789b8346",
+    "rpc/zeus_mandat_satt.args.schema.json": "4b88416025c6c22de58a3e28b08ed7f3b060c5b09b491b1f9e04181142c7b311",
     "rpc/zeus_leveranskvitto_registrera.args.schema.json": "2a17d02f047d13deca4894382c32c7df11b5774c41ab48ba7c6b03f127c83a8e",
     "rpc/zeus_leveranssteg_besluta.args.schema.json": "2635992e7df10b868141a6dc2eaafe2bc96ddfde9d7fe8fdc9ad4d58547f4321",
     "rpc/zeus_leveranssteg_besluta.response.schema.json": "fc92daea924c5b9a04219c727efe380ef4026cdf4bab77b053506df1407f40ce",
@@ -1090,6 +1090,18 @@ class Leverantorer(unittest.TestCase):
             (MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))["driftordning"]["253"])
         self.assertNotIn("Ingen ordning mot 252", status_253)
         self.assertIn('sh "$DIR/ordning_253.sh"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+        # 237 och 253 definierar zeus_agarens_session(): samma kropp och samma rättigheter, så att ordningen inte spelar roll.
+        def agarens(text):
+            m = re.search(r"create or replace function zeus_agarens_session\(\)\n(.*?\n\$\$;\nrevoke all on function zeus_agarens_session\(\)[^;]*;)", text, re.S)
+            self.assertIsNotNone(m)
+            return m.group(1)
+        self.assertEqual(agarens(sql), agarens((MIGRATIONS / "237_projektimport.sql").read_text(encoding="utf-8")))
+        self.assertNotIn("grant execute on function zeus_agarens_session()", sql)
+        self.assertIn('"$DIR/mandat_agare_253.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+        # 237:s frågor routas på bunten (regel 45–47).
+        self.assertIn("continue when g.bunt is not null and g.bunt is distinct from p_payload ->> 'bunt';", sql)
+        for b in ("'baslinje'", "'gapsteg'", "'projekt_las_hinder'"):
+            self.assertIn(b, sql)
         self.assertIn("'teknisk händelse, utredd/loggad enligt mandat 253'", hist)
         self.assertNotRegex(hist, r"(?i)set[^;]*\bsvar\s*=")
         # Huvudet listar varje ny security definer-funktion.

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/rpc/zeus_mandat_satt.args.v1.json",
   "title": "RPC zeus_mandat_satt(p): ägaren sätter eller återkallar rutinmandatet (253)",
-  "description": "Bara ägarens egen session (zeus_agarens_session(): authenticated och is_admin; direkt SQL och service_role nekas). Ett nytt mandat är en ny rad; ersatter återkallar det gamla i samma anrop, och aterkalla återkallar utan nytt. Varje ändring loggas i zeus_mandat_logg. En ändring av mandatet är BK-C. Omfånget lista stöds inte än (kvittot bär inget projekt) och avvisas; ett mandat gäller alla projekt. Fel kommer som zeus_spärr.",
+  "description": "Bara ägarens egen session genom PostgREST (zeus_agarens_session(): session_user authenticator, claims-rollen authenticated och is_admin; direkt SQL, också med ägarens claims, och service_role nekas). Ett nytt mandat är en ny rad; ersatter återkallar det gamla i samma anrop, och aterkalla återkallar utan nytt. Varje ändring loggas i zeus_mandat_logg. En ändring av mandatet är BK-C. Omfånget lista stöds inte än (kvittot bär inget projekt) och avvisas; ett mandat gäller alla projekt. Fel kommer som zeus_spärr.",
   "type": "object",
   "additionalProperties": false,
   "required": [

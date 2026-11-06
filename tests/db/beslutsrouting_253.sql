@@ -1,5 +1,5 @@
 -- 253: beslutskön bara för affärsbeslut och ägaråtgärder (Tobias 2026-11-06). Självtestet
--- zeus_selftest_beslutsrouting_253 ska vara grönt i alla 18 delar, och de ersatta självtesten för 217
+-- zeus_selftest_beslutsrouting_253 ska vara grönt i alla 19 delar, och de ersatta självtesten för 217
 -- (zeus_selftest_larm_217) och 246 (zeus_selftest_merge_auto_246) ska också vara gröna. Migrationen är idempotent.
 -- Mutationsproven tar bort det 253 lägger till eller försvagar spärrarna (routningen, klassen, reglerna, ärendets
 -- dubblettskydd, kvittot och dess oberoende, ersatta head, vakterna, mandatet och ägarens session, svaret,
@@ -29,7 +29,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.status || coalesce(x.svar, '-'), '|' order by x.id) from zeus_agarbeslut x), ''))
     into efter;
   if fel <> '' then raise exception '253: självtestet är rött: %', fel; end if;
-  if n <> 18 then raise exception '253: självtestet gav % rader, väntade 18', n; end if;
+  if n <> 19 then raise exception '253: självtestet gav % rader, väntade 19', n; end if;
   if fore <> efter then raise exception '253: självtestet lämnade frågor, ärenden, kvitton eller mandat efter sig'; end if;
 end $$;
 rollback;
@@ -214,10 +214,10 @@ rollback;
 begin;
 select pg_temp.mutera253('zeus_mandat_satt(jsonb)', 'if not zeus_agarens_session() then', 'if false then', array[14], 'mandatet utan ägaren');
 rollback;
--- W. Direkt SQL räknas som ägarens session: prov 14 rött.
+-- W. Ägarens claims i direkt SQL räknas som ägarens session (session_user prövas inte): prov 14 rött.
 begin;
-select pg_temp.mutera253('zeus_agarens_session()', 'select zeus_request_role() = ''authenticated'' and public.is_admin()',
-                         'select zeus_request_role() = '''' or public.is_admin()', array[14], 'direkt SQL som ägaren');
+select pg_temp.mutera253('zeus_agarens_session()', 'select session_user::text = ''authenticator'' and zeus_request_role()',
+                         'select zeus_request_role()', array[14], 'falska ägarclaims i direkt SQL');
 rollback;
 -- X. Mandatet ändras direkt i tabellen: prov 14 rött.
 begin;
@@ -275,8 +275,8 @@ rollback;
 -- AI. Ett mandat med omfånget lista godtas (Qodos 2): prov 14 rött.
 begin;
 select pg_temp.mutera253('zeus_mandat_satt(jsonb)',
-                         'if coalesce(p ->> ''omfang'', ''alla'') <> ''alla'' or jsonb_array_length(coalesce(p -> ''projekt_ids'', ''[]'')) > 0 then',
-                         'if false then', array[14], 'omfånget lista');
+                         'and (coalesce(p ->> ''omfang'', ''alla'') <> ''alla'' or jsonb_array_length(coalesce(p -> ''projekt_ids'', ''[]'')) > 0) then',
+                         'and false then', array[14], 'omfånget lista');
 rollback;
 -- AJ. Regel 43 förankrad som före granskningen (P1-1): prov 17 rött.
 begin;
@@ -304,4 +304,19 @@ begin;
 update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 54;
 select pg_temp.mutera253('zeus_beslut_aterupptas(text,text)', 'p_fragat_av in (''stoppvakt'', ''forbedomning'', ''korningstak'')',
                          'false', array[18], 'återupptagningsfrågor omklassificeras');
+rollback;
+-- AO. 237:s baslinje blir ett ärende: prov 19 rött.
+begin;
+update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 45;
+select pg_temp.rott('baslinjen leds om', array[19]);
+rollback;
+-- AP. 237:s importhinder blir ett ärende: prov 19 rött.
+begin;
+update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 47;
+select pg_temp.rott('importhindret leds om', array[19]);
+rollback;
+-- AQ. Bunten prövas inte (regel 45 tar varje fråga från zeus): prov 19 rött.
+begin;
+select pg_temp.mutera253('zeus_beslut_klass(text,text,jsonb)', 'continue when g.bunt is not null and g.bunt is distinct from p_payload ->> ''bunt'';', '',
+                         array[19], 'bunten prövas inte');
 rollback;

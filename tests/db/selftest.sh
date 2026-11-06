@@ -118,6 +118,11 @@ echo "mutationsprov 253: $n253/$v253"
 if [ "$n253" != "$v253" ]; then echo "mutationsprov 253: $n253 av $v253 mutationer fångades" >&2; exit 1; fi
 # 253: spärren överst kräver 252 (granskningen av #593), och omkörningen.
 ZEUS_TEST_DB="$DB" sh "$DIR/ordning_253.sh" || { echo "ordning_253 misslyckades" >&2; exit 1; }
+# 253: ägarens riktiga väg till mandatet (session_user authenticator), som 237:s projektimport_agare_237.sql.
+a253=$(psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/mandat_agare_253.sql" 2>&1) || { echo "ägarens väg 253 misslyckades: $a253" >&2; exit 1; }
+r253=$(printf '%s\n' "$a253" | sed -n 's/.*ägarens väg 253: \([0-9]*\/[0-9]*\).*/\1/p' | tail -1)
+echo "ägarens väg 253: ${r253:-okänt}"
+if [ "$r253" != "4/4" ]; then echo "ägarens väg 253: fel antal ($r253)" >&2; exit 1; fi
 # 245: körningstaket ur modellens historik och en omstart vid kostnadstaket (Tobias 2026-11-06), med mutationsprov.
 m245=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/korningstak_245.sql") || { echo "mutationsprov 245 misslyckades" >&2; exit 1; }
 n245=$(printf '%s\n' "$m245" | grep -c ' fångas av ' || true)

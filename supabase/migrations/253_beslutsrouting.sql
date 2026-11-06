@@ -11,8 +11,9 @@
 -- zeus_start_reserv_fraga. Därför en grind i databasen i stället för åtta lappar.
 --
 -- Vad:
--- 1. zeus_agarens_session(): ägarens inloggade session (zeus_request_role() = 'authenticated' och is_admin()). Den
---    fanns inte före 253; direkt SQL (tom roll) räknas inte.
+-- 1. zeus_agarens_session(): ägarens riktiga session (session_user 'authenticator', som PostgREST, med claims-rollen
+--    authenticated och is_admin()), identisk med 237:s; falska claims i direkt SQL räknas inte. Ingen API-roll kör
+--    den direkt.
 -- 2. zeus_mandat: rutinmandatet. Tillåtna åtgärder (merge, migration_icke_destruktiv, edge_deploy, omstart,
 --    modellbyte), projektomfång (bara alla; en lista avvisas av zeus_mandat_satt tills kvittot bär projektet),
 --    penningtaket som nyckel till den befintliga inställningen budget.manadstak_totalt_sek (det gemensamma
@@ -40,6 +41,11 @@
 --    förbedömningens budgetfrågor (30 och 51) gäller bara under 252:s provflagga zeus.smatak_prov (253 kräver 252);
 --    de står kvar så att en sådan fråga aldrig blir ett ärende. En stoppad del utan budgetspärr är en
 --    återupptagning (regel 33).
+--    237 (projektimporten) ställer tre slags frågor med fragat_av zeus, igenkända på bunten (kolumnen bunt i
+--    zeus_beslut_regel): baslinjen Proceed/Adjust är ett affärsbeslut (regel 45, riktning), ett gapsteg som är ägarens
+--    är en ägaråtgärd (46) och ett importhinder (installera appen, välj repo eller läsdjup, ladda upp underlag) är en
+--    ägaråtgärd (47). Alla tre återupptas av 237:s triggrar på ägarens svar och ligger därför i kön. 248 ställer inga
+--    frågor.
 --    ÅTERUPPTAGNING (granskningen av #593, P1-2): stoppvaktens felkö och stillastående (regel 33), granskningens
 --    stopp (44), förbedömningen (53) och körningstaket (54) återupptas bara av AFTER UPDATE-triggrarna på ägarens svar
 --    (zeus_stoppvakt_svar m.fl., vantar -> ja/nej), och ingenting verkställer ett zeus_arende ännu. De ligger därför
@@ -112,7 +118,7 @@
 --   zeus_leveranskvitto_registrera(jsonb)            service_role
 -- Ersatta security definer-funktioner med oförändrade rättigheter: zeus_agarbeslut_skapa_v2 (service_role, som 203),
 -- zeus_merge_vakt och zeus_ddl_vakt (ingen API-roll). Övriga nya funktioner är security invoker: zeus_agarens_session
--- (authenticated, service_role), zeus_beslut_senaste_arende (service_role), zeus_mandat_giltigt,
+-- (ingen API-roll, som i 237), zeus_beslut_senaste_arende (service_role), zeus_mandat_giltigt,
 -- zeus_leveranskvitto_for_merge, zeus_beslut_aterupptas, zeus_beslut_historik_253 och triggerfunktionerna (ingen
 -- API-roll), zeus_selftest_beslutsrouting_253 (service_role). Nya tabeller har RLS med en policy för ägaren (select) och bara
 -- select för authenticated och service_role; ingen app-roll skriver dem.
@@ -183,14 +189,16 @@ end $ordning$;
 
 -- ================================================================ 1. ägarens session
 
--- Ägarens inloggade session i Kommandobryggan: en JWT med rollen authenticated och ägarens e-post. Direkt SQL
--- (tom roll) räknas inte; mandatet ändras bara från ägarens egen session.
+-- Ägarens riktiga session: anropet kommer genom PostgREST (session_user 'authenticator'), med claims-rollen
+-- 'authenticated' och is_admin(). Falska claims i direkt SQL (Management API, MCP, SQL-editorn) ger aldrig det.
+-- DELAS MED 237 (projektimporten) och 239 (#557, tests/db/edge_agare_239.sql): samma signatur, IDENTISK kropp och
+-- samma rättigheter som i 237, så att ordningen mellan dem inte spelar någon roll; ändras den i en av migrationerna
+-- ska den ändras likadant i de andra (test_contracts jämför).
 create or replace function zeus_agarens_session()
 returns boolean language sql stable set search_path = public as $$
-  select zeus_request_role() = 'authenticated' and public.is_admin()
+  select session_user::text = 'authenticator' and zeus_request_role() = 'authenticated' and public.is_admin()
 $$;
-revoke all on function zeus_agarens_session() from public, anon;
-grant execute on function zeus_agarens_session() to authenticated, service_role;
+revoke all on function zeus_agarens_session() from public, anon, authenticated, service_role;
 
 -- ================================================================ 2. rutinmandatet
 
@@ -298,6 +306,12 @@ declare
   v_gammal bigint := coalesce((p ->> 'aterkalla')::bigint, (p ->> 'ersatter')::bigint);
   v_id bigint;
 begin
+  -- Granskningen av #593 (Qodos 2): kvittot och vakterna bär inget projekt, så ett mandat med en projektlista skulle
+  -- aldrig godta något. Omfånget lista stöds inte förrän kvittot binds till ett projekt; det avvisas före allt annat.
+  if not coalesce(p ? 'aterkalla', false)
+     and (coalesce(p ->> 'omfang', 'alla') <> 'alla' or jsonb_array_length(coalesce(p -> 'projekt_ids', '[]')) > 0) then
+    raise exception 'zeus_spärr: omfånget lista stöds inte än (kvittot bär inget projekt); ett mandat gäller alla projekt';
+  end if;
   if not zeus_agarens_session() then
     raise exception 'zeus_spärr: bara ägaren ändrar mandatet, från sin egen session';
   end if;
@@ -320,11 +334,6 @@ begin
     values (m.id, 'aterkalla', v_av, v_mot, to_jsonb(m), (select to_jsonb(x) from zeus_mandat x where x.id = m.id));
   end if;
   if not (p ? 'aterkalla') then
-    -- Granskningen av #593 (Qodos 2): kvittot och vakterna bär inget projekt, så ett mandat med en projektlista skulle
-    -- aldrig godta något. Omfånget lista stöds inte förrän kvittot binds till ett projekt; det avvisas här.
-    if coalesce(p ->> 'omfang', 'alla') <> 'alla' or jsonb_array_length(coalesce(p -> 'projekt_ids', '[]')) > 0 then
-      raise exception 'zeus_spärr: omfånget lista stöds inte än (kvittot bär inget projekt); ett mandat gäller alla projekt';
-    end if;
     insert into zeus_mandat (namn, atgarder, omfang, projekt_ids, kontroller, policy_version, beslut_ref, giltig_till, skapad_av)
     values (p ->> 'namn',
             (select coalesce(array_agg(x), '{}') from jsonb_array_elements_text(coalesce(p -> 'atgarder', '[]')) x),
@@ -371,6 +380,7 @@ create table if not exists zeus_beslut_regel (
   fragat_av text check (fragat_av is null or fragat_av ~ '^[a-z_-]{2,40}$'),
   typ text check (typ is null or typ in ('merge_pr', 'drift_migration', 'ovrigt')),
   kategori text check (kategori is null or kategori ~ '^[a-z_]{2,40}$'),
+  bunt text check (bunt is null or bunt ~ '^[a-z0-9_:-]{2,80}$'),  -- frågans bunt (237: baslinje, gapsteg, projekt_las_hinder)
   falt text not null default 'alla' check (falt in ('alla', 'rubrik', 'rekommendation')),
   monster text check (monster is null or length(monster) between 2 and 500),
   klass text not null check (klass in ('affar', 'agaratgard', 'teknisk')),
@@ -425,6 +435,14 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
   (44, 'zeus', null, null, 'rubrik', '^Byggorder stoppad', 'agaratgard', 'aterupptagning', null, 'agaren',
    'Utred varför granskningen underkände delen och föreslå en ändrad order eller delning.',
    'En del som underkänts två gånger återupptas bara av ägarens svar. I kön tills molnets verkställare för ärenden finns.'),
+  -- 237 (projektimporten): frågorna känns igen på bunten (regel 45–47 sätter bunt nedan) och återupptas av sina
+  -- AFTER UPDATE-triggrar på ägarens svar (zeus_baslinje_svar, zeus_import_hinder_svar).
+  (45, 'zeus', null, null, 'alla', null, 'affar', 'riktning', null, 'agaren', null,
+   'Baslinjen (237): Proceed gör framtidsbilden och gapet till projektets målprofil, Adjust ger en ny version. Projektets riktning, ägarens beslut; zeus_baslinje_svar verkställer svaret.'),
+  (46, 'zeus', null, null, 'alla', null, 'agaratgard', 'gapsteg', null, 'agaren', null,
+   'Ett gapsteg (237) som är ägarens: juridik, konton, live-data eller andra människor (BK-B/BK-C). Zeus bygger det inte.'),
+  (47, 'zeus', null, null, 'alla', null, 'agaratgard', 'importhinder', null, 'agaren', null,
+   'Importen (237) kan inte läsa eller binda repot: installera appen, välj repo eller läsdjup, ladda upp underlag. Bara ägaren kan göra det; zeus_import_hinder_svar läser om efter svaret.'),
   (50, 'skyddsregel', null, null, 'alla', null, 'affar', 'skyddsregel_forsta', null, 'agaren', null,
    'En träff i skyddsreglerna F36 frågar första gången (BK-B).'),
   (51, 'forbedomning', null, null, 'alla', 'Budgeten räcker inte', 'affar', 'budget_over_mandat', null, 'agaren', null,
@@ -480,10 +498,15 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
    'Frågan anger en kostnad (kostnad_sek > 0): ett affärsbeslut, aldrig ett tekniskt ärende.')
 on conflict (prioritet) do update
   set fragat_av = excluded.fragat_av, typ = excluded.typ, kategori = excluded.kategori, falt = excluded.falt,
+      bunt = excluded.bunt,
       monster = excluded.monster, klass = excluded.klass, ny_kategori = excluded.ny_kategori,
       arende_klass = excluded.arende_klass, ansvarig = excluded.ansvarig, nasta_atgard = excluded.nasta_atgard,
       motivering = excluded.motivering, aktiv = true;
 update zeus_beslut_regel set bara_kostnad = (prioritet = 92) where bara_kostnad is distinct from (prioritet = 92);
+update zeus_beslut_regel
+   set bunt = case prioritet when 45 then 'baslinje' when 46 then 'gapsteg' when 47 then 'projekt_las_hinder' end
+ where prioritet in (45, 46, 47)
+   and bunt is distinct from case prioritet when 45 then 'baslinje' when 46 then 'gapsteg' when 47 then 'projekt_las_hinder' end;
 
 -- Klassen för en ny fråga. p_kalla är radens typ (merge_pr, drift_migration, ovrigt), p_fragat_av producenten och
 -- p_payload raden som jsonb (rubrik, forklaring, rekommendation, kategori). Returnerar klass (affar, agaratgard,
@@ -506,6 +529,7 @@ begin
     continue when g.fragat_av is not null and g.fragat_av is distinct from p_fragat_av;
     continue when g.typ is not null and g.typ is distinct from p_kalla;
     continue when g.kategori is not null and g.kategori is distinct from v_kat;
+    continue when g.bunt is not null and g.bunt is distinct from p_payload ->> 'bunt';
     continue when g.monster is not null
                   and not (case g.falt when 'rubrik' then v_rubrik when 'rekommendation' then v_rek else v_alla end ~* g.monster);
     return jsonb_build_object('klass', g.klass, 'arende_klass', g.arende_klass,
@@ -2287,10 +2311,12 @@ begin
     test := '13. DDL med markören: ägarens gällande ja godtas; utan ja, ett inaktuellt ja eller ett ja äldre än 24 timmar ger ett ärende';
     ok := msg is null; detalj := msg; return next;
 
-    -- 14. Mandatet: utan ägarens session nekas en ändring (agent, annan inloggad, anon, direkt SQL); ägaren kan ersätta
-    --     mandatet, varje ändring loggas, och tabellen ändras inte direkt.
+    -- 14. Mandatet: utan ägarens riktiga session nekas en ändring (agent, annan inloggad, anon, direkt SQL och ägarens
+    --     claims i direkt SQL, eftersom session_user inte är authenticator), tabellen ändras inte direkt, och omfånget
+    --     lista nekas. Ägarens väg genom PostgREST (ersätta mandatet, loggning) prövas i tests/db/mandat_agare_253.sql
+    --     med session_user authenticator.
     msg := null;
-    foreach k in array array[agent_claims, other_claims, '{"role":"anon"}', ''] loop
+    foreach k in array array[agent_claims, other_claims, owner_claims, '{"role":"anon"}', ''] loop
       perform set_config('request.jwt.claims', k, true);
       begin
         perform zeus_mandat_satt(jsonb_build_object('namn', 'Utökat', 'atgarder', jsonb_build_array('merge'),
@@ -2316,18 +2342,11 @@ begin
     exception when others then
       if sqlerrm not like '%omfånget lista stöds inte%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
     end;
-    n0 := (select count(*) from zeus_mandat_logg);
-    r := zeus_mandat_satt(jsonb_build_object('namn', 'Rutinmandat prov', 'atgarder', jsonb_build_array('merge', 'omstart'),
-      'kontroller', jsonb_build_array('ci_gron_pa_exakt_head'), 'policy_version', 'prov 253',
-      'beslut_ref', 'Självtest 253: ägaren ersätter mandatet', 'ersatter', mandat, 'motivering', 'Prov 253: ersätt'));
     perform set_config('request.jwt.claims', '', true);
-    if (select aterkallad_at from zeus_mandat where id = mandat) is null
-       or not zeus_mandat_giltigt((r ->> 'mandat_id')::bigint, 'merge') or zeus_mandat_giltigt((r ->> 'mandat_id')::bigint, 'edge_deploy')
-       or (select count(*) from zeus_mandat_logg) <> n0 + 2
-       or zeus_mandat_aktivt('migration_icke_destruktiv') is not null then
-      msg := coalesce(msg || '; ', '') || 'ägarens ersättning blev fel: ' || coalesce(r::text, 'null');
+    if (select aterkallad_at from zeus_mandat where id = mandat) is not null then
+      msg := coalesce(msg || '; ', '') || 'mandatet återkallades utan ägarens session';
     end if;
-    test := '14. mandatet: ändring utan ägarens session nekas, direkt ändring och omfånget lista nekas, ägaren ersätter med loggning';
+    test := '14. mandatet: ändring utan ägarens riktiga session (också ägarens claims i direkt SQL), direkt ändring och omfånget lista nekas';
     ok := msg is null; detalj := msg; return next;
 
     -- 15. Svaret: ägarens ja sparas i svar och ändras inte av en omklassificering; ett svar kan inte skrivas eller
@@ -2474,6 +2493,38 @@ begin
       msg := coalesce(msg || '; ', '') || 'en fråga vars återupptagning hänger på svaret omklassificerades';
     end if;
     test := '18. historiken: en teknisk fråga omklassificeras och stoppvaktsraden får ärendet; återupptagningsfrågor står kvar';
+    ok := msg is null; detalj := msg; return next;
+
+    -- 19. 237:s frågor (projektimporten), som 237 lägger in dem: baslinjen (Proceed/Adjust) är ett affärsbeslut
+    --     (regel 45, riktning), ett gapsteg som är ägarens och ett importhinder (valj_repo) är ägaråtgärder (46, 47).
+    --     Alla tre står i kön, så att 237:s triggrar på svaret kan verkställa dem. Texterna saknar nyckelorden i
+    --     regel 90 och 91, så bunten avgör.
+    msg := null;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation, bunt)
+    values ('ovrigt', '⚡ Zeus Project Baseline Report: Prov 253', 'Självtest 253: nuläget, framtidsbilden och gapet.',
+            'Proceed: framtidsbilden och gapet blir projektets målprofil.', 'Adjust: Zeus gör en ny version av rapporten.',
+            'zeus', p2, 'normal', 'Läs rapporten. Stämmer den: Proceed. Annars Adjust med din ändring.', 'baslinje')
+    returning id into q1;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation, bunt)
+    values ('ovrigt', 'Prov 253, gapsteg 2: registrera firman', 'Självtest 253: steg 2 i gapet är ditt.',
+            'Ja: steget är klart.', 'Nej: steget står kvar som blockerare.', 'zeus', p2, 'normal',
+            'Gör steget själv eller säg vem som gör det.', 'gapsteg')
+    returning id into q2;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation, bunt)
+    values ('ovrigt', 'Repot kan inte bindas för Prov 253', 'Självtest 253: repot är en fork och binds inte om.',
+            'Ja: repot är återställt; Zeus läser om.', 'Nej: projektet står spärrat.', 'zeus', p2, 'normal',
+            'Återställ det ursprungliga repot eller arkivera projektet.', 'projekt_las_hinder')
+    returning id into q3;
+    if q1 is null or not exists (select 1 from zeus_agarbeslut where id = q1 and status = 'vantar' and beslutsklass = 'affar' and kategori = 'riktning') then
+      msg := 'baslinjen nådde inte kön som affärsbeslut (riktning)';
+    end if;
+    if q2 is null or not exists (select 1 from zeus_agarbeslut where id = q2 and status = 'vantar' and beslutsklass = 'agaratgard' and kategori = 'gapsteg') then
+      msg := coalesce(msg || '; ', '') || 'gapsteget nådde inte kön som ägaråtgärd';
+    end if;
+    if q3 is null or not exists (select 1 from zeus_agarbeslut where id = q3 and status = 'vantar' and beslutsklass = 'agaratgard' and kategori = 'importhinder') then
+      msg := coalesce(msg || '; ', '') || 'importhindret nådde inte kön som ägaråtgärd';
+    end if;
+    test := '19. 237:s frågor: baslinjen är affär (riktning), gapsteget och importhindret är ägaråtgärder, alla i kön';
     ok := msg is null; detalj := msg; return next;
 
 
