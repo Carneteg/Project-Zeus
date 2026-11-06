@@ -15,7 +15,7 @@ Status: implementerat för granskning. Inte aktiverat, inget verkligt projektbyg
 
 Workflowet startas bara manuellt på main och delar concurrency-grupp med den gamla molnexekveraren. Inget schema eller automatisk start införs. Alla Actions har fasta SHA, alla checkout har persist-credentials:false. Artefaktnamn är bundna till samma run/attempt och sparas ett dygn. Testjobbet kan inte skriva över agentens originalpaket hos publiceraren.
 
-Vercelnyckeln exporteras inte till GitHub-miljön. Projekt använder befintliga ZEUS_PRODUKTER_TOKEN. Zeus-självbyggen kräver uttryckligt granskat skrivtoken ZEUS_PUBLISH_GIT_TOKEN och ägarens filpolicy; saknad åtkomst stoppar publiceringen. Ingen ny nyckel skapas i denna ändring.
+Vercelnyckeln exporteras inte till GitHub-miljön. Projekt använder befintliga ZEUS_PRODUKTER_TOKEN. Zeus-självbyggen pushar med en installationstoken från appen Zeus byggare (vars.ZEUS_BYGGARE_APP_ID och secrets.ZEUS_BYGGARE_APP_KEY i miljön zeus-cloud), utfärdad först när databasen valt typen: bara Carneteg/Project-Zeus, bara Contents write och Metadata read, aldrig Workflows. Tokenen återkallas direkt efter publiceringen, också vid fel, och skrivs aldrig ut. Ägarens filpolicy gäller som förut, och dolda sökvägar som .github/ nekas redan i valideringen. Saknat app-id, saknad nyckel eller nekad token stoppar publiceringen som pending. (Den tidigare separata skrivtoken-hemligheten fanns aldrig i miljön och är borttagen.)
 
 ## Nya kopplingar
 
