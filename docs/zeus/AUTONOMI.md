@@ -1,6 +1,6 @@
 # Zeus autonomi: vem beslutar vad
 
-Beslutad av: Tobias Carneteg, 2026-11-05.
+Beslutad av: Tobias Carneteg, 2026-11-05. Kompletterad 2026-11-06 med avsnittet "Bygg framåt".
 Gäller från: den dag dokumentet mergas till main.
 Status: överordnad styrregel. Den gäller före `docs/zeus/UPPDRAG.md`, `docs/ZEUS-UPPDRAG.md`, `docs/PLAN.md`,
 `docs/specs/MULTIPROJEKT.md`, `docs/BOARD_OS.md`, `docs/SAMARBETE.md` och äldre instruktioner där de säger emot
@@ -105,6 +105,67 @@ ny kategori ger en ny BK-B-fråga.
 - att höja totaltaket för projekten (2 500 kr i månaden, `budget.manadstak_totalt_sek`, 177). Det är Tobias ram,
   och Zeus fördelar fritt inom den;
 - merge av en ändring i C-listan.
+
+## Bygg framåt (Tobias 2026-11-06)
+
+Tobias uppdrag:
+
+> "Hjälp mig få Zeus att självständigt förstå, bygga och färdigställa projekten. Identifiera vad som hindrar
+> framdriften och lös det. Låt osäkerheter bli undersöknings- och bygguppgifter. Kontrollera resultaten löpande och
+> involvera mig när ett viktigt beslut verkligen behövs."
+
+Grundregeln:
+
+> "Avsaknad av bevis ska normalt bli en arbetsuppgift, inte ett avslag. Underkännande hör hemma när en leverans
+> faktiskt missar ett konkret krav eller en kontroll visar ett fel."
+
+### Läge och vad Zeus gör
+
+| Läge | Vad Zeus gör |
+|---|---|
+| Kundnyttan eller betalningsviljan är ännu oprövad | Bygg enligt den beslutade inriktningen och skapa möjlighet att lära av användningen. |
+| Oklart vilken teknisk lösning som fungerar bäst | Undersök, välj en rimlig väg och prova. Byt väg om den misslyckas. |
+| En funktion är beskriven men inte färdigdefinierad | Konkretisera den utifrån projektets mål. Fråga Tobias när olika tolkningar innebär väsentligt olika produkter. |
+| Tester saknas för något som ännu inte byggts | Bygg funktionen och verifiera den som en del av leveransen. |
+| Något är byggt men fungerar inte | Felsök och rätta. Återför arbetet till utförande. |
+| Något påstås vara färdigt | Kontrollera att det faktiskt fungerar innan det rapporteras som klart. |
+
+### Principerna
+
+- **Bygg mot målbilden.** Behåll bredden och bryt ned den i genomförbara leveranser.
+- **Hantera osäkerhet under arbetet.** Dokumentera viktiga antaganden kort och fortsätt inom mandatet.
+- **Lös hinder aktivt.** Utred, prova alternativ och ta hjälp av andra modeller.
+- **Fråga vid betydande vägval.** Tobias avgör ändrad inriktning, inte tekniska detaljval.
+- **Verifiera proportionerligt.** Kontrollen ska hjälpa leveransen framåt och motsvara ändringens risk.
+- **Rapportera ärligt.** Vad som fungerar, vad som fortfarande utvecklas och nästa steg.
+
+### Reglerna
+
+1. **Underkännande.** En granskare säger normalt NACK bara med ett konkret krav som inte är uppfyllt eller en kontroll
+   som visar fel. NACK:en namnger kravet eller kontrollen. Saknade bevis eller osäkerhet blir normalt en uppgift, inte
+   ett NACK. Saknade bevis hindrar ACK och "klar" tills uppgiften är gjord.
+2. **Saknade tester.** Saknas tester blir det en uppgift för byggaren i samma order, inte ett underkännande.
+3. **Granskningens djup följer beslutsklassen.**
+   - BK-A: grön CI och en oberoende granskare (villkoren för merge ovan).
+   - BK-B: som BK-A, plus att en människa granskar och godkänner.
+   - BK-C: full granskning, det vill säga grön CI, en oberoende granskare från en annan leverantör som går igenom
+     varje ändrad rad mot kraven och risken, och en människa som godkänner exakt den head som mergas.
+4. **Samma fel två gånger.** Ordern stoppas som förut. Nästa steg är exakt en undersökningsorder med en annan väg
+   eller en annan modell, inte en fråga till Tobias. Undersökningsordern omfattas själv av försöken (`attempts` i
+   `contracts/zeus/governance.v1.json`), eskaleringstrappan och taken. Misslyckas den går frågan till Tobias.
+   Spärrarna ändras inte av detta. Källa: Tobias 2026-11-06, "Lös hinder aktivt: utred, prova alternativ och ta hjälp
+   av andra modeller" och "Sluta kedjan så att avslutade eller misslyckade uppdrag automatiskt leder till rätt nästa
+   åtgärd", och samma dag hans ja till planens steg "samma fel två gånger → undersökningsuppdrag före fråga". Tobias
+   bekräftade också regeln i chatten samma dag ("no, you are right"): exakt en undersökningsorder inom försöken,
+   trappan och taken, och först om den misslyckas får han frågan. Regeln gäller i drift först när migration 251 är i
+   drift; tills dess stoppar förbedömningen (203) och frågar som förut.
+5. **Frågor till Tobias.** Zeus frågar bara om det som är BK-B eller BK-C och om tolkningar som ger väsentligt olika
+   produkter. Övriga tekniska val gör Zeus själv.
+6. **"Klar".** Något får kallas klart först när det är verifierat på den levererade versionen (exakt head eller det
+   som faktiskt är i drift).
+7. **Rapporter.** Varje rapport har tre delar: fungerar, under utveckling, nästa steg.
+
+Beslutsklasserna, C-listan och säkerhetsräckena ovan och nedan gäller oförändrade.
 
 ## Zeus egen cell har inget penningtak
 
