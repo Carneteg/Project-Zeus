@@ -105,8 +105,9 @@ också ger en fråga i kön". Två vakter lägger en fråga i kön när drift el
   p_auto)`, bara service_role). Databasen prövar den igen. Alla villkor ska hålla: pushen är PR:ens merge-commit och en
   squash; alla check runs och commit-statusar på PR:ens head är gröna (success, neutral, skipped), minst en check run
   är success och ingen väntar; ingen ändrad fil står i C-listan i [zeus/AUTONOMI.md](zeus/AUTONOMI.md), och varje
-  ändring under `supabase/migrations/` eller `supabase/functions/` räknas som en fil i C-listan (även `STATUS.json`
-  och kvitton som ändrar den); PR:en ändrar inte mergevakten själv (skriptet, `.github/`, migrationerna 217 och 246);
+  ändring under `supabase/migrations/` eller `supabase/functions/` räknas som en fil i C-listan, utom en ändring av
+  exakt `supabase/migrations/STATUS.json` som inte är en flytt till eller från en annan fil (så att ett kvitto med
+  `STATUS.json`, `docs/reviews/` och kartan kan vara BK-A; beslut 2026-11-06 i granskningen av #578); PR:en ändrar inte mergevakten själv (skriptet, `.github/`, migrationerna 217 och 246);
   och en kommentar eller review på PR:en från ägaren, en medlem eller en medarbetare, skriven före mergen, har en egen
   rad utanför kodblock exakt
 

@@ -15,7 +15,8 @@ villkor och skickar bedömningen med (zeus_merge_rapportera med fyra argument, p
      check run med success, ingen röd och ingen som väntar;
   3. ingen ändrad fil (eller tidigare namn vid flytt) står i C-listan (C_MAPPAR, C_FILER och C_NAMN nedan, från
      docs/zeus/AUTONOMI.md). Varje ändring under supabase/migrations/ och supabase/functions/ räknas som träff
-     (granskningen av #578: ett radmönster kan inte avgöra om SQL är destruktiv eller rör RLS/auth);
+     (granskningen av #578: ett radmönster kan inte avgöra om SQL är destruktiv eller rör RLS/auth), utom en
+     ändring av exakt supabase/migrations/STATUS.json som inte är en flytt (STATUS_UNDANTAG, för kvitton);
   4. en kommentar eller review på PR:en från ägaren, en medlem eller en medarbetare (author_association OWNER,
      MEMBER eller COLLABORATOR), skriven före mergen, har en egen rad utanför kodblock exakt
         Oberoende granskning: ACK <hela head-sha:n, 40 tecken>
@@ -96,6 +97,11 @@ C_NAMN = ("*secret*", "*hemlig*", "*nyckel*", "*vault*", "*credential*", ".env",
           "*.p12", "*.pfx", "*.jks", "*.keystore", "*.crt", "id_rsa*", "id_ed25519*", "id_ecdsa*", ".npmrc", ".netrc",
           ".pypirc")
 C_NYCKEL_DEL = re.compile(r"(^|[_.\-])keys?([_.\-]|$)")
+# Undantaget från mappregeln för supabase/migrations/ (beslut 2026-11-06 i granskningen av #578): exakt den här
+# sökvägen, så att ett kvitto (STATUS.json, docs/reviews/, kartan) kan vara BK-A. Inget prefix, inget mönster, ingen
+# flytt till eller från en annan fil. Allt annat under supabase/migrations/ och supabase/functions/ står i C-listan.
+STATUS_UNDANTAG = "supabase/migrations/STATUS.json"
+
 # Mergevaktens egen kod: en PR som ändrar något av detta får aldrig auto, oavsett vad C-listan ovan säger.
 EGEN_KOD_MAPPAR = (".github/",)
 EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
@@ -212,10 +218,17 @@ def egen_kod(filer):
     return sorted(ut)
 
 
+def kvitto_undantag(f):
+    """True bara för en ändring av exakt STATUS_UNDANTAG som inte är en flytt till eller från en annan fil."""
+    return f.get("filename") == STATUS_UNDANTAG and f.get("previous_filename") in (None, STATUS_UNDANTAG)
+
+
 def c_traffar(filer):
     traffar = []
     for f in filer:
         for namn in {f.get("filename"), f.get("previous_filename")} - {None}:
+            if namn == STATUS_UNDANTAG and kvitto_undantag(f):
+                continue
             o = c_orsak(namn)
             if o:
                 traffar.append("%s: %s" % (namn, o))

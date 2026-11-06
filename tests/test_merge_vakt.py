@@ -233,11 +233,42 @@ class BkA(unittest.TestCase):
         """Granskningen av #578 (P2-2): ingen radbedömning; varje ändring där är BK-C."""
         for namn, patch in (("supabase/migrations/250_x.sql", "+create or replace function zeus_x() returns int language sql as $$ select 1 $$;"),
                             ("supabase/migrations/250_x.sql", "+alter table public.\"x\"\n+  drop kol;"),
-                            ("supabase/migrations/STATUS.json", "+  \"250\": \"x\""),
+                            ("supabase/migrations/STATUS.json.sql", "+select 1;"),
+                            ("supabase/migrations/status.json", "+{}"),
+                            ("supabase/migrations/sub/STATUS.json", "+{}"),
                             ("supabase/functions/vaxel/core.ts", "+// kommentar")):
             with self.subTest(namn=namn):
                 self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
                     {"filename": namn, "patch": "@@ -0,0 +1 @@\n" + patch}])}), "C-listan: supabase/")
+
+    def test_kvitto_med_status_json_ar_bk_a(self):
+        """Beslut 2026-11-06 (#578): exakt supabase/migrations/STATUS.json är undantagen, så ett kvitto kan vara BK-A."""
+        filer = "/pulls/575/files?per_page=100&page=1"
+        status = {"filename": "supabase/migrations/STATUS.json", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b"}
+        kod, http, _ = kor(bk_a_svar({("GET", GH + filer): (200, [
+            status, {"filename": "docs/reviews/MIGRATION-246-DRIFT-2026-11-07.md", "patch": "@@ -0,0 +1 @@\n+x"},
+            {"filename": "sites-admin/v3/index.html", "patch": "@@ -1 +1 @@\n-a\n+b"}])}))
+        self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
+        self.assertEqual(auto_av(http)["c_lista"], [])
+        # Bara STATUS.json räcker också.
+        kod, http, _ = kor(bk_a_svar({("GET", GH + filer): (200, [status])}))
+        self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
+        # STATUS.json och en migration: C-listan (migrationen).
+        a = self.assert_inte_auto(bk_a_svar({("GET", GH + filer): (200, [
+            status, {"filename": "supabase/migrations/250_x.sql", "patch": "@@ -0,0 +1 @@\n+select 1;"}])}), "C-listan")
+        self.assertEqual([x.split(":")[0] for x in a["c_lista"]], ["supabase/migrations/250_x.sql"])
+        # Flytt till eller från STATUS.json: C-listan.
+        for f in ({"filename": "supabase/migrations/STATUS.json", "previous_filename": "supabase/migrations/250_x.sql",
+                   "status": "renamed", "patch": ""},
+                  {"filename": "supabase/migrations/STATUS.json", "previous_filename": "docs/status.json",
+                   "status": "renamed", "patch": ""},
+                  {"filename": "docs/status.json", "previous_filename": "supabase/migrations/STATUS.json",
+                   "status": "renamed", "patch": ""}):
+            with self.subTest(f=f):
+                self.assert_inte_auto(bk_a_svar({("GET", GH + filer): (200, [f])}), "C-listan: supabase/migrations/")
+        # Undantaget gäller bara i C-listan, inte för mergevaktens egen kod eller i c_orsak.
+        self.assertIsNotNone(v.c_orsak("supabase/migrations/STATUS.json"))
+        self.assertEqual(v.STATUS_UNDANTAG, "supabase/migrations/STATUS.json")
 
     def test_mergevaktens_egen_kod_ger_aldrig_auto(self):
         """Granskningen av #578 (P2-1): oberoende av C-listan ger en ändring av mergevakten själv ingen auto."""

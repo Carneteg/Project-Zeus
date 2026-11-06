@@ -882,6 +882,10 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("ref: ${{ github.event.before }}", wf)
         self.assertIn('    "supabase/migrations/",\n    "supabase/functions/",', skript)
         self.assertNotIn("RISKRADER", skript)
+        # Undantaget för kvitton: exakt STATUS.json, ingen flytt (beslut 2026-11-06, #578).
+        self.assertIn('STATUS_UNDANTAG = "supabase/migrations/STATUS.json"', skript)
+        self.assertIn('return f.get("filename") == STATUS_UNDANTAG and f.get("previous_filename") in (None, STATUS_UNDANTAG)', skript)
+        self.assertIn("utom en ändring av\n  exakt `supabase/migrations/STATUS.json`", (REPO / "docs" / "BESLUTSKO.md").read_text(encoding="utf-8"))
 
     def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
         """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,
