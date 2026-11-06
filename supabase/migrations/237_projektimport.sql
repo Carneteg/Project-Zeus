@@ -1524,8 +1524,11 @@ begin
   end loop;
   -- Ett projekt utan läsbart repo och utan ägarfiler (till exempel ett idéprojekt före sitt repo) får EN fråga med
   -- åtgärden: ladda upp en fil eller koppla ett repo (granskningen av b76f6256). Samma hinder efter Nej frågas inte igen.
+  -- En rapport som väntar på ägarens Proceed eller Adjust är undantaget, som i zeus_nasta_plan_hinder: då har ägaren
+  -- redan frågan om baslinjen och får ingen andra fråga om samma projekt (granskningen av 7fc844fa).
   for r in select f.project_id from zeus_projekt_forstaelse f join board_projects b on b.id = f.project_id
-            where b.status = 'aktiv' and not zeus_projekt_baslinje_godkand(f.project_id) and not zeus_underlag_finns(f.project_id) loop
+            where b.status = 'aktiv' and not zeus_projekt_baslinje_godkand(f.project_id) and not zeus_underlag_finns(f.project_id)
+              and not exists (select 1 from zeus_projektanalys a where a.project_id = f.project_id and a.status = 'vantar_svar') loop
     if zeus_import_hinder_fraga(r.project_id, 'underlag', 'configuration',
          'projektet har varken ett läsbart repo eller ägarfiler', 'ladda_upp_fil') is not null then
       n := n + 1;
@@ -1763,7 +1766,7 @@ end $$;
 -- (repo_id och huvudgrenens commit). Inget Vercel-mål, ingen mappning och ingen projektbyggnad skrivs.
 create or replace function zeus_projekt_infra_resultat(p_project uuid,p_lease uuid,p_run_id bigint,p_result jsonb) returns jsonb
 language plpgsql security definer set search_path=public as $$
-declare j zeus_projekt_infra; m zeus_moln_deployment_mal; c text; existing_vercel text; rot text;
+declare j zeus_projekt_infra; m zeus_moln_deployment_mal; c text; existing_vercel text; rot text; v_atgard text;
 begin
   perform zeus_projekt_infra_kontrollera(p_project,p_lease,p_run_id);
   select * into j from zeus_projekt_infra where project_id=p_project for update;
@@ -1779,10 +1782,11 @@ begin
       or coalesce(p_result->>'repo_sha','') !~ '^[0-9a-f]{40}$' then
       raise exception 'zeus_spärr: verifieringen av det importerade repot matchar inte';
     end if;
-    -- Samma repo som förra verifieringen, annars är det ett annat repo med samma namn: konflikt, inget skrivs.
+    -- Samma repo som förra verifieringen, annars är det ett annat repo med samma namn: konflikt, inget skrivs, och
+    -- ägaren väljer repo.
     if j.repo_id is not null and j.repo_id is distinct from p_result->>'repo_id' then
       return zeus_projekt_infra_resultat(p_project,p_lease,p_run_id,
-        '{"status":"blockerad","service":"github","code":"conflict","http_status":null}'::jsonb);
+        '{"status":"blockerad","service":"github","code":"conflict","http_status":null,"atgard":"valj_repo"}'::jsonb);
     end if;
     update zeus_projekt_infra set status='klar',service=null,code=null,http_status=null,
       repo_id=p_result->>'repo_id',repo_sha=p_result->>'repo_sha',
@@ -1835,8 +1839,9 @@ begin
       checked_at=clock_timestamp(),lease_until=null where project_id=p_project;
   else
     c:=p_result->>'code';
-    if (select array_agg(k order by k) from jsonb_object_keys(p_result) k)
+    if (select array_agg(k order by k) from jsonb_object_keys(p_result - 'atgard') k)
         is distinct from array['code','http_status','service','status']::text[]
+      or coalesce(p_result->>'atgard', 'installera_app') not in ('installera_app', 'valj_repo')
       or p_result->>'status'<>'blockerad'
       or coalesce(c,'') not in ('credentials','permission','quota','conflict','transport','configuration','unavailable')
       or coalesce(p_result->>'service','') not in ('github','vercel','system')
@@ -1847,17 +1852,30 @@ begin
       http_status=(p_result->>'http_status')::int,checked_at=clock_timestamp(),lease_until=null,
       retry_at=clock_timestamp()+case when c='transport' then interval '5 minutes' else interval '1 hour' end
       where project_id=p_project;
-    -- 237: ett importerat repo som inte kan verifieras syns för ägaren, med orsaken (ingen gissning, ingen analys).
+    -- 237: ett importerat repo som inte kan verifieras syns som en händelse med orsaken (ingen gissning, ingen analys).
+    -- Bara det ägaren själv gör blir en fråga (granskningen av 7fc844fa, P2): GitHub 403 eller 404 för repot (appen
+    -- Zeus byggare är inte installerad där), och valj_repo när provisioneringen själv har sagt det utan HTTP-fel
+    -- (provision.check_import_repo: en fork, arkiverat eller en annan ägare; verify_import: ett annat repo_id).
+    -- Provisioneringens egna fel (service system: lease, grind, jobbets form), en 401 (ogiltig eller utgången nyckel,
+    -- som arbetsflödet själv hämtar), Vercel och oklassade HTTP-svar är tekniska: händelse och omförsök.
     if j.importerad then
+      v_atgard := case when p_result->>'service'<>'github' then null
+                       when c='permission' and (p_result->>'http_status')::int in (403,404) then 'installera_app'
+                       when p_result->>'atgard'='valj_repo' and c in ('configuration','conflict')
+                            and p_result->>'http_status' is null then 'valj_repo' end;
       perform zeus_import_hinder_fraga(p_project,'verifiering',c,
-        case when c='permission' and (p_result->>'http_status')::int=404
+        case when p_result->>'service'<>'github'
+               then 'verifieringen av '||j.repo||' blockerades av '||(p_result->>'service')||' ('||c||coalesce(', HTTP '||(p_result->>'http_status'),'')||'); Zeus provar igen'
+             when c='permission' and (p_result->>'http_status')::int=404
                then 'GitHub svarade 404 för '||j.repo||': repot finns inte, eller appen Zeus byggare är inte installerad på det (ett privat repo ser ut att saknas för den som inte har åtkomst)'
+             when c='permission' and (p_result->>'http_status')::int=401
+               then 'GitHub avvisade läsnyckeln för '||j.repo||' (HTTP 401, ogiltig eller utgången); Zeus provar igen'
              when c='permission' then 'GitHub nekade appen Zeus byggare åtkomst till '||j.repo||coalesce(' (HTTP '||(p_result->>'http_status')||')','')
-             when c='credentials' then 'ingen läsnyckel för '||j.repo||': appen Zeus byggare är inte installerad på repot eller dess ägare'
-             when c='configuration' then 'repot '||j.repo||' kan inte bindas: en fork, ett arkiverat repo eller en annan ägare än importen anger'
-             when c='conflict' then 'repot '||j.repo||' har bytts ut (annat repo_id än vid förra verifieringen)'
-             else 'verifieringen av '||j.repo||' blockerades ('||c||')' end,
-        case when c='permission' then 'installera_app' when c in ('configuration','conflict') then 'valj_repo' end);
+             when c='credentials' then 'ingen läsnyckel för '||j.repo||' (appen Zeus byggare); Zeus provar igen'
+             when v_atgard='valj_repo' and c='configuration' then 'repot '||j.repo||' kan inte bindas: en fork, ett arkiverat repo eller en annan ägare än importen anger'
+             when v_atgard='valj_repo' then 'repot '||j.repo||' har bytts ut (annat repo_id än vid förra verifieringen)'
+             else 'verifieringen av '||j.repo||' blockerades ('||c||coalesce(', HTTP '||(p_result->>'http_status'),'')||'); Zeus provar igen' end,
+        v_atgard);
     end if;
   end if;
   insert into agent_events(event_type,data) values('projekt_infrastruktur',
@@ -2729,6 +2747,46 @@ begin
        or not exists (select 1 from agent_events where event_type = 'projekt_las_hinder' and data ->> 'project_id' = pm::text) then
       m[4] := coalesce(m[4], 'ett blockerat importerat repo gav ingen fråga med orsaken');
     end if;
+    -- Granskningen av 7fc844fa (P2): provisioneringens egna fel, en 401 och oklassade HTTP-svar blir händelser med
+    -- omförsök, ingen fråga; en app som inte ser repot (404) och ett val av repo blir det. Varje fall i ett eget block
+    -- som rullas tillbaka.
+    for svar, e in select x.r, x.a from (values
+        ('{"status":"blockerad","service":"system","code":"configuration","http_status":null}', null),
+        ('{"status":"blockerad","service":"system","code":"configuration","http_status":null,"atgard":"valj_repo"}', null),
+        ('{"status":"blockerad","service":"github","code":"permission","http_status":401}', null),
+        ('{"status":"blockerad","service":"github","code":"configuration","http_status":400}', null),
+        ('{"status":"blockerad","service":"github","code":"conflict","http_status":409,"atgard":"valj_repo"}', null),
+        ('{"status":"blockerad","service":"github","code":"conflict","http_status":422}', null),
+        ('{"status":"blockerad","service":"github","code":"configuration","http_status":null}', null),
+        ('{"status":"blockerad","service":"vercel","code":"permission","http_status":403}', null),
+        ('{"status":"blockerad","service":"github","code":"permission","http_status":404}', 'Zeus kan inte läsa repot för %'),
+        ('{"status":"blockerad","service":"github","code":"configuration","http_status":null,"atgard":"valj_repo"}', 'Välj repo för %')) x(r, a) loop
+      h := null;
+      begin
+        perform set_config('request.jwt.claims', '', true);
+        update zeus_agarbeslut set status = 'inaktuell' where project_id = pm and bunt = 'projekt_las_hinder' and status = 'vantar';
+        perform set_config('zeus.forstaelse_fn', '1', true);
+        update zeus_projekt_underlag_ko set hinder_nekat = null, hinder_fragat = null where project_id = pm;
+        perform set_config('zeus.forstaelse_fn', '', true);
+        update zeus_projekt_infra set status = 'vantar', retry_at = now() where project_id = pm;
+        perform set_config('request.jwt.claims', svc, true);
+        j := zeus_projekt_infra_ta(9245);
+        k := (select count(*) from agent_events where event_type = 'projekt_las_hinder' and data ->> 'project_id' = pm::text
+                and (data ->> 'fraga')::boolean = (e is not null));
+        perform zeus_projekt_infra_resultat(pm, (j ->> 'lease')::uuid, 9245, svar::jsonb);
+        if (select count(*) from zeus_agarbeslut where project_id = pm and bunt = 'projekt_las_hinder' and status = 'vantar'
+              and (e is null or rubrik like e)) <> (e is not null)::int
+           or (select count(*) from agent_events where event_type = 'projekt_las_hinder' and data ->> 'project_id' = pm::text
+                 and (data ->> 'fraga')::boolean = (e is not null)) <> k + 1
+           or (select status from zeus_projekt_infra where project_id = pm) <> 'blockerad' then
+          h := 'infrastrukturens hinder ' || svar || (case when e is null then ' blev en fråga till ägaren' else ' gav ingen fråga' end);
+        end if;
+        raise exception 'zeus_selftest_rulla_tillbaka';
+      exception when others then
+        if sqlerrm <> 'zeus_selftest_rulla_tillbaka' then h := 'infrastrukturens hinder ' || svar || ': ' || sqlerrm; end if;
+      end;
+      if h is not null then m[4] := coalesce(m[4], h); end if;
+    end loop;
     perform set_config('request.jwt.claims', '', true);
     update zeus_projekt_infra set status = 'klar', code = null, service = null where project_id = pm;
     if zeus_projekt_repo_giltigt('Carneteg/Mingle-selftest237', (select slug from board_projects where id = pm)) then
@@ -3496,6 +3554,19 @@ begin
     if coalesce(zeus_nasta_plan_hinder(p1), '') not like 'vantar: projektets baslinje väntar på ägarens Proceed eller Adjust%' then
       m[13] := coalesce(m[13], 'en väntande rapport utan underlag gav fel hinder: ' || coalesce(zeus_nasta_plan_hinder(p1), 'inget hinder'));
     end if;
+    -- Granskningen av 7fc844fa (P2): svepet frågar inte efter en ägarfil medan rapporten väntar på Proceed eller
+    -- Adjust (samma undantag som hindret); ägaren har bara frågan om baslinjen. Rullas tillbaka i ett eget block.
+    h := null;
+    begin
+      perform zeus_projektforstaelse_svep();
+      if exists (select 1 from zeus_agarbeslut where project_id = p1 and bunt = 'projekt_las_hinder' and status = 'vantar') then
+        h := 'svepet frågade efter en ägarfil fast rapporten väntar på ägarens Proceed eller Adjust';
+      end if;
+      raise exception 'zeus_selftest_rulla_tillbaka';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rulla_tillbaka' then h := 'svepet med en väntande rapport: ' || sqlerrm; end if;
+    end;
+    if h is not null then m[13] := coalesce(m[13], h); end if;
     perform set_config('zeus.forstaelse_fn', '1', true);
     update zeus_projektanalys set status = 'inaktuell' where id = a1;
     perform set_config('zeus.forstaelse_fn', '', true);

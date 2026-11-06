@@ -367,8 +367,8 @@ rollback;
 begin;
 select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
   'if j.importerad then
-      perform zeus_import_hinder_fraga(', 'if false then
-      perform zeus_import_hinder_fraga(',
+      v_atgard :=', 'if false then
+      v_atgard :=',
   'importerad infra verifieras');
 rollback;
 begin;
@@ -473,7 +473,35 @@ select pg_temp.mutera('zeus_framtid_kontroll(jsonb,jsonb)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_projektforstaelse_svep()',
-  'and not zeus_underlag_finns(f.project_id) loop', 'and false loop', 'en ny ägarfil ger ny omgång');
+  'and not zeus_underlag_finns(f.project_id)
+              and not exists', 'and false
+              and not exists', 'en ny ägarfil ger ny omgång');
+rollback;
+
+-- Granskningen av 7fc844fa (P2): bara ägarens åtgärder blir frågor från verifieringen, och svepet frågar inte efter
+-- en ägarfil medan rapporten väntar på Proceed eller Adjust.
+begin;
+select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
+  'v_atgard := case when p_result->>''service''<>''github'' then null', 'v_atgard := case when false then null',
+  'importerad infra verifieras');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
+  '(p_result->>''http_status'')::int in (403,404) then ''installera_app''', 'true then ''installera_app''',
+  'importerad infra verifieras');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
+  'and p_result->>''http_status'' is null then ''valj_repo''', 'then ''valj_repo''', 'importerad infra verifieras');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
+  'when p_result->>''atgard''=''valj_repo'' and c in', 'when c in', 'importerad infra verifieras');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projektforstaelse_svep()',
+  'and not exists (select 1 from zeus_projektanalys a where a.project_id = f.project_id and a.status = ''vantar_svar'') loop',
+  'loop', 'en ny ägarfil ger ny omgång');
 rollback;
 
 -- Tömning: radtriggern fångar inte truncate. Varje tabell som baslinjen läser eller skriver nekas, även när

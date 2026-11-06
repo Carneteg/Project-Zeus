@@ -291,7 +291,7 @@ def verify_import(job, *, gh, gate):
     check_import_repo(job, repo)
     # 237: a repository with the same name but another id is another repository; never adopted.
     if job.get('repo_id') is not None and str(repo['id']) != job['repo_id']:
-        raise Blocked('github', 'conflict')
+        raise Blocked('github', 'conflict', None, job['repo'] + ' har bytts ut (annat repo_id än vid importen)', 'valj_repo')
     branch = _ref_path(repo.get('default_branch'))
     status, ref = gh.call(path + '/git/ref/heads/' + branch)
     head = ref.get('object', {}).get('sha') if isinstance(ref, dict) else None
@@ -570,9 +570,11 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
                                   if error.status else None)
         if isinstance(reason, str) and len(reason.strip()) >= 3:
             result['orsak'] = reason.strip()[:200]
-        # Only what the owner can do becomes a question: an app that cannot see the repository (401/403/404 from
-        # GitHub), or the repository or read depth to choose. Quota, keys and transport are retried quietly.
-        atgard = error.atgard or ('installera_app' if error.code == 'permission' and error.service == 'github' else None)
+        # Only what the owner can do becomes a question: an app that cannot see the repository (403/404 from
+        # GitHub), or the repository or read depth to choose. A 401 is an invalid or expired token that the workflow
+        # mints itself: technical, like quota, keys and transport, and retried without a question.
+        atgard = error.atgard or ('installera_app' if error.code == 'permission' and error.service == 'github'
+                                  and error.status in (403, 404) else None)
         if atgard:
             result['atgard'] = atgard
     try:
@@ -737,6 +739,10 @@ def run_one(*, run_id, rpc, github_token, vercel_token, request=bounded_request)
         result = prepare(job, rpc=rpc, github_token=github_token, vercel_token=vercel_token, request=request)
     except Blocked as error:
         result = {'status':'blockerad','service':error.service,'code':error.code,'http_status':error.status}
+        # 237: the owner's action (install the app, choose the repository), only when this module set one. The
+        # database checks it against the service, the code and the HTTP status; everything else is retried.
+        if error.atgard in ('installera_app', 'valj_repo'):
+            result['atgard'] = error.atgard
     # Failure to acknowledge is not retried blindly; lease expiry enables reconciliation.
     receipt = rpc('zeus_projekt_infra_resultat', {'p_project':job['project_id'],
         'p_lease':job['lease'],'p_run_id':run_id,'p_result':result})

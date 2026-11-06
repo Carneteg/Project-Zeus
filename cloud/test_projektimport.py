@@ -134,12 +134,36 @@ class ImportVerificationTests(unittest.TestCase):
         sent = [a for n, a in self.rpc_calls if n == 'zeus_projekt_infra_resultat'][0]['p_result']
         self.assertEqual((sent['service'], sent['code'], sent['http_status']), ('github', 'permission', 404))
 
+    def test_only_the_owners_actions_reach_the_infrastructure_receipt(self):
+        # Granskningen av 7fc844fa (P2, P3): ett val av repo (fork) och en app som inte ser repot (404) är ägarens;
+        # en 401, provisioneringens egen grind (service system) och oklassade svar är tekniska och får ingen åtgärd.
+        def sent_for(request, rpc=None):
+            self.rpc_calls = []
+            run_one(run_id=123, rpc=rpc or self.rpc, github_token='synthetic-key', vercel_token='unused', request=request)
+            return [a for n, a in self.rpc_calls if n == 'zeus_projekt_infra_resultat'][0]['p_result']
+        fork = sent_for(GitHubFake(self, fork=True))
+        self.assertEqual((fork['service'], fork['code'], fork['http_status'], fork['atgard']),
+                         ('github', 'configuration', None, 'valj_repo'))
+        for status, code in ((401, 'permission'), (404, 'permission'), (400, 'configuration'), (502, 'unavailable')):
+            sent = sent_for(lambda h, p, hd, mx, method='GET', body=None, status=status: (status, b'{"message":"x"}'))
+            self.assertEqual((sent['code'], sent['http_status']), (code, status))
+            self.assertNotIn('atgard', sent, status)  # 404 is judged by the database from service, code and status
+
+        def moved_lease(name, args):
+            self.rpc_calls.append((name, args))
+            if name == 'zeus_projekt_infra_resultat':
+                return {'project_id': PROJECT, 'status': args['p_result']['status']}
+            return dict(JOB, lease='00000000-0000-4000-8000-000000000009') if name == 'zeus_projekt_infra_kontrollera' else dict(JOB)
+        gate = sent_for(GitHubFake(self), rpc=moved_lease)
+        self.assertEqual((gate['service'], gate['code']), ('system', 'configuration'))
+        self.assertNotIn('atgard', gate)
+
     def test_a_new_repository_id_behind_the_same_name_is_a_conflict(self):
         fake = GitHubFake(self, repo_id=99)
         with self.assertRaises(Blocked) as e:
             provision.verify_import(dict(JOB, repo_id='1261338101'), gh=provision.API('github', 'synthetic-key', fake),
                                     gate=lambda: None)
-        self.assertEqual(e.exception.code, 'conflict')
+        self.assertEqual((e.exception.code, e.exception.status, e.exception.atgard), ('conflict', None, 'valj_repo'))
         self.assertEqual(provision.verify_import(dict(JOB, repo_id='99'), gh=provision.API('github', 'synthetic-key', fake),
                                                  gate=lambda: None)['repo_id'], '99')
 
@@ -337,6 +361,18 @@ class UnderlagTests(unittest.TestCase):
             self.assertTrue(sent['orsak'])
             self.assertEqual(sent['atgard'], 'valj_repo')
             self.assertFalse([a for n, a in self.sent if n == 'zeus_projekt_underlag_fil' and a['p_fil']['kalla'] == 'repo'])
+
+    def test_an_invalid_token_is_technical_not_an_owner_question(self):
+        # Granskningen av 7fc844fa (P3): GitHub 401 är en ogiltig eller utgången nyckel som arbetsflödet själv
+        # hämtar, inte något ägaren gör: ett hinder med omförsök, ingen åtgärd.
+        def unauthorized(host, path, headers, maximum, *, method='GET', body=None):
+            return 401, b'{"message":"Bad credentials"}'
+        receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                   storage=lambda path: self.owner_file, request=unauthorized)
+        self.assertEqual(receipt['status'], 'blockerad')
+        sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
+        self.assertEqual(sent['code'], 'permission')
+        self.assertNotIn('atgard', sent)
 
     def test_a_private_repository_the_app_cannot_see_fails_loudly(self):
         def missing(host, path, headers, maximum, *, method='GET', body=None):
