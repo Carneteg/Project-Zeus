@@ -6809,7 +6809,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Claude läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'241',
+ migration:'244',
  datum:'2026-11-06',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Claude)
@@ -8372,10 +8372,20 @@ function ckHubSvg(x,y,r,namn,sub,halo){
 const ckArbetar=id=>ckLive.pagar.has(id)||(ckLive.arbetarTill.get(id)||0)>Date.now();
 
 // ---- Flik Agenter (mockup D) ----
-// Nio platser runt kontrollplanet (O7d: alla leverantörer i zeus_providers). Hörnen först (aktiva),
-// sedan övre raden och nedre paret bredvid händelseloggen. Avstånden räcker för etiketter på 20 tecken
-// i viewBox 900×560; tests/test_cockpit_live.py prövar att inga etiketter krockar vid 1280 och 390 px.
-const CK_D_POS=[[120,190],[780,190],[150,420],[750,420],[450,72],[270,72],[630,72],[300,472],[600,472]];
+// Sjutton fasta platser runt kontrollplanet (O7d: alla leverantörer i zeus_providers, elva sedan 244).
+// Platserna ligger i fyra kolumner (x 90, 270, 630, 810) och mittkolumnen överst (450), på fyra rader
+// (y 64, 200, 336, 472). Kolumnerna står 180 isär och etiketterna är högst ~170 breda (namn på 20 tecken);
+// raderna står 136 isär och en nod tar 46 över och 88 under mitten (kropp, namn, underrad). Navet (450,290,
+// glorian 82, etiketter till y 390) och händelseloggen (450,482) står i mitten, och ingen plats ligger i
+// deras kolumn utom den översta. Ordningen ger ringen först (sidorna, övre raden, nedre paret bredvid
+// händelseloggen), sedan hörnen och sist den inre ringen. Varje leverantör får en egen plats: fler än 17
+// läggs på extra rader under kartan och viewBox växer med dem (ckDPos), aldrig i%längd.
+// tests/test_cockpit_live.py prövar att inga etiketter krockar vid 1280 och 390 px med 9, 11 och 14.
+const CK_D_POS=[[90,200],[810,200],[90,336],[810,336],[450,64],[270,64],[630,64],[270,472],[630,472],
+ [90,64],[810,64],[90,472],[810,472],[270,200],[630,200],[270,336],[630,336]];
+const CK_D_HOJD=560,CK_D_RAD=136;
+function ckDPos(i){if(i<CK_D_POS.length)return CK_D_POS[i];const j=i-CK_D_POS.length;return [90+180*(j%5),CK_D_HOJD+48+CK_D_RAD*Math.floor(j/5)];}
+const ckDHojd=n=>CK_D_HOJD+CK_D_RAD*Math.ceil(Math.max(0,n-CK_D_POS.length)/5);
 // Alla leverantörer i zeus_providers får en nod, plus de som bara syns i loggen eller budgeten.
 // lage: avstangd (aktiv=false i zeus_providers), aktiv (<15 min), vilar (äldre anrop), aldrig (inga anrop
 // i loggen och ingen förbrukning denna månad). Ordningen är stabil: aktiva, vilande, aldrig använda,
@@ -8411,7 +8421,7 @@ function ckKartaAgenter(d,m){
  const HX=450,HY=290;
  let linjer='',noder='';
  m.lev.forEach((l,i)=>{
-  const [x,y]=CK_D_POS[i%CK_D_POS.length];
+  const [x,y]=ckDPos(i);
   const id='lev:'+l.p;
   const dd='M'+HX+','+HY+' C'+(HX+(x-HX)*0.38).toFixed(0)+','+(HY+(y-HY)*0.27).toFixed(0)+' '+(HX+(x-HX)*0.73).toFixed(0)+','+(HY+(y-HY)*0.67).toFixed(0)+' '+x+','+y;
   const dampad=l.stoppad||l.avstangd,arb=!dampad&&ckArbetar(id);
@@ -8422,7 +8432,7 @@ function ckKartaAgenter(d,m){
  const kpd='M'+HX+','+HY+' C'+HX+',360 '+HX+',430 '+HX+',482';
  linjer+=ckLinjeSvg('kp',kpd,'var(--dampad)',ckArbetar('kp')?'aktiv':'');
  noder+=ckNodSvg({id:'kp',x:HX,y:482,r:34,farg:'var(--dampad)',klass:ckArbetar('kp')?'arbetar':'',namn:'Händelseloggen',sub:'ZEUS_HANDELSELOGG'});
- return '<svg class="ck-svg" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc('Kontrollplanet med '+m.lev.length+' leverantörer')+'">'
+ return '<svg class="ck-svg" viewBox="0 0 900 '+ckDHojd(m.lev.length)+'" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc('Kontrollplanet med '+m.lev.length+' leverantörer')+'">'
   +linjer+noder+ckHubSvg(HX,HY,58,'Kontrollplan · Zeus',m.pagar.length?(m.pagar.length+(m.pagar.length===1?' KÖRNING PÅGÅR':' KÖRNINGAR PÅGÅR')):'SUPABASE · ORKESTRERAR',82)+'</svg>';
 }
 function ckPagarText(k){return 'Arbetar: '+[k.via,k.modell,k.kalla==='moln'?'molnkörning':''].filter(Boolean).join(' · ')+' · startad '+ckSedanText(k.startad_at);}

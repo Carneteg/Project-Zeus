@@ -155,7 +155,7 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
       price_snapshot:{checked_at:new Date().toISOString(), source_ref:'https://example.invalid/pricing', price:{...price}}};
     const policy = {policy_version:1, generation:1, adapter_revision:AVAILABILITY_REVISION, mode:'enforce', attestations:[a]};
     if (scenario==='shadow') {policy.mode='shadow'; policy.attestations=[];}
-    if (['missing', 'anthropic', 'gemini_vertex_eu', 'mistral', 'moonshot'].includes(scenario)) policy.attestations=[];
+    if (['missing', 'anthropic', 'gemini_vertex_eu', 'mistral', 'moonshot', 'openai', 'gemini_aistudio'].includes(scenario)) policy.attestations=[];
     if (scenario==='invalid-version') policy.policy_version=2;
     if (scenario==='old-revision') policy.adapter_revision='old';
     if (scenario==='wrong-workspace') a.workspace='elsewhere';
