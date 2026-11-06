@@ -50,8 +50,11 @@ ingen obligatorisk kontroll på main, men den röda raden skymde de tre obligato
 - **Inga lokala byggen.** Ingen `vercel build`, ingen `--prebuilt` och aldrig `--prod`; kommandot är
   `vercel deploy --yes --environment=preview --archive=tgz`. Spärren finns både i skriptet och i proven.
 - **Konfiguration som CLI:n skulle köra nekas.** Vercel CLI kompilerar och kör `vercel.ts`, `.mts`, `.js`,
-  `.mjs` och `.cjs` lokalt. Finns en sådan fil, `now.json` eller en `.vercel`-mapp i PR:en stoppas jobbet
-  innan token används.
+  `.mjs` och `.cjs` lokalt, men bara i mappen som deployas (repots rot) och i projektets rotmapp (`admin/`,
+  `ship/`, `sites-admin/`). Finns en sådan fil eller `now.json` där, eller en `.vercel`-mapp var som helst i
+  PR:en, stoppas jobbet innan token används. En fil med samma namn djupare ner, till exempel
+  `supabase/functions/_shared/vercel.ts`, är vanlig kod som CLI:n aldrig kör och nekas inte. Jobbet är inte en
+  obligatorisk kontroll, och självbygget (`cloud/projektpr.py`, `EJ_AVGORANDE_JOBB`) låter det inte avgöra CI.
 - **Token finns bara i deploy-steget.** `VERCEL_TOKEN` läses bara i steget "Förhandsvisa hos Vercel" och
   skickas till CLI:n via miljön, aldrig som argument. Låsningen står i `cloud/test_workflow_secret_boundary.py`
   (blob, miljö och steg 6), `cloud/test_workflow_secret_discovery.py` och `cloud/test_vercel_forhandsvisning.py`.
