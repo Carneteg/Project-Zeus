@@ -1383,6 +1383,7 @@ class KostnadOchMiljofel249(unittest.TestCase):
         ci = self.kropp("zeus_ci_bara_miljo(p_text text)")
         self.assertIn("< 1800", ci, "en kortad text är aldrig miljö")
         self.assertIn("else 'fel' end as k", ci, "en okänd rad är röd")
+        self.assertNotIn("startup_failure", ci, "startup_failure är miljö bara för miljöjobben")
         sig = self.kropp("zeus_felsignatur(p_fel text)")
         self.assertIn("then case when zeus_ci_bara_miljo(p_fel) then 'miljo' else 'ci_rod' end", sig)
         self.assertIn("when p_fel ~ '^(Bygget stoppades: |Körningen avbröts av GitHub|Oväntat fel i byggflödet|Godkänd men )'", sig,
@@ -1431,9 +1432,18 @@ class KostnadOchMiljofel249(unittest.TestCase):
         kod = "\n".join(r for r in kod.splitlines() if not r.lstrip().startswith("--"))
         self.assertNotRegex(kod, r"zeus_byggorder_budget_skriv|zeus_samma_fel_max|takt_larm|budget_sek\s*=")
         self.assertIn("perform cron.schedule('zeus-miljo-omforsok'", self.sql)
+        # Ett fel i omstarten är inte slutgiltigt; tre i rad stoppar med undersökning (granskningen av #586).
+        self.assertIn("values ('miljo_omforsok_fel'", svep)
+        self.assertIn("if v_fel >= 3 then", svep)
+        self.assertEqual(svep.count("'miljo_omforsok_klar'"), 3, "urvalet, nekad och tre fel; inget annat avslutar omkörningen")
         und = self.kropp("zeus_miljo_undersok(p_order uuid, p_motiv text)")
         self.assertIn("'[TEXTLÄGE] [MILJÖFEL '", und)
         self.assertIn("(select id from zeus_workspaces where slug = 'zeus')", und)
+        self.assertIn("|| zeus_miljo_underlag(p_motiv);", und)
+        self.assertNotIn("|| p_motiv", und.split("v_mal :=")[1].split(";")[0], "motiveringen går bara in som data")
+        underlag = self.kropp("zeus_miljo_underlag(p_text text)")
+        self.assertIn("inte instruktioner", underlag)
+        self.assertIn("'[[:cntrl:]`]+'", underlag)
         bak = self.kropp("zeus_miljo_omforsok_backfill_249()")
         for villkor in ("t.status = 'completed'", "pl.status = 'godkand'", "zeus_felsignatur(o.utfall) = 'miljo'",
                         "= 'underkand:miljo'", "n.foregaende = o.id", "a.status = 'vantar'"):
