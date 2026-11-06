@@ -196,6 +196,10 @@ create table if not exists zeus_projekt_underlag_ko (
   orsak text not null default 'forsta' check (orsak in ('forsta', 'ny_agarfil', 'agaren', 'justera')),
   omgang int not null default 0 check (omgang >= 0),
   pagaende_omgang int check (pagaende_omgang is null or pagaende_omgang >= 1),
+  -- Varje begäran (ny ägarfil, ägarens nya baslinje) räknar upp begaran. Insamlingen minns vilken begäran den tog
+  -- (tagen_begaran); kommer en ny under insamlingen ligger nästa omgång kvar i kön när den gamla blir klar.
+  begaran int not null default 1 check (begaran >= 1),
+  tagen_begaran int,
   lease uuid,
   owner_run bigint,
   lease_until timestamptz,
@@ -491,9 +495,10 @@ create or replace function zeus_pastaende_kontroll(p uuid, p_omgang int, p_falt 
 returns int language plpgsql stable security definer set search_path = public as $$
 declare
   k jsonb;
+  c text;
   n int := 0;
 begin
-  if jsonb_typeof(x) <> 'object' or length(btrim(coalesce(x ->> 'text', ''))) not between 3 and 600 then
+  if jsonb_typeof(x) <> 'object' or length(zeus_citat_norm(x ->> 'text')) not between 3 and 600 then
     raise exception 'zeus_spärr: % har ett påstående utan text (3–600 tecken)', p_falt;
   end if;
   if x ? 'kallor' and jsonb_typeof(x -> 'kallor') <> 'array' then
@@ -503,15 +508,17 @@ begin
     raise exception 'zeus_spärr: påståendet "%" i % saknar filcitat', left(x ->> 'text', 80), p_falt;
   end if;
   for k in select value from jsonb_array_elements(coalesce(x -> 'kallor', '[]'::jsonb)) loop
-    -- Minst 20 tecken, så att ett citat inte kan vara ett vanligt ord som finns i nästan varje fil.
-    if length(btrim(coalesce(k ->> 'citat', ''))) not between 20 and 300 or length(coalesce(k ->> 'sokvag', '')) not between 1 and 300 then
+    -- Minst 20 tecken, så att ett citat inte kan vara ett vanligt ord som finns i nästan varje fil. Längden prövas på
+    -- det normaliserade citatet, det som jämförs: 20 tabbar blir tomma och skulle annars stå i varje utdrag.
+    c := zeus_citat_norm(k ->> 'citat');
+    if length(c) not between 20 and 300 or length(coalesce(k ->> 'sokvag', '')) not between 1 and 300 then
       raise exception 'zeus_spärr: ett citat i % saknar sökväg eller text (20–300 tecken)', p_falt;
     end if;
     -- Nuläget och syftet beläggs med projektets egna filer, inte med filstrukturen eller commitmeddelandena.
     if not exists (select 1 from zeus_projekt_utdrag u
                     where u.project_id = p and u.omgang = p_omgang and u.sokvag = k ->> 'sokvag' and u.last
                       and (u.kalla in ('repo', 'agarfil') or not (p_falt like 'nulage.%' or p_falt = 'primart_syfte'))
-                      and strpos(zeus_citat_norm(u.text), zeus_citat_norm(k ->> 'citat')) > 0) then
+                      and strpos(zeus_citat_norm(u.text), c) > 0) then
       raise exception 'zeus_spärr: citatet "%" står inte i %', left(k ->> 'citat', 80), left(k ->> 'sokvag', 120);
     end if;
     n := n + 1;
@@ -826,7 +833,9 @@ begin
   end if;
   select name into v_namn from board_projects where id = a.project_id;
   -- Framtidsbilden och gapet först, med alla fält (typ och kraver för varje steg), sedan rapporten. Allt som inte
-  -- ryms i frågans 4 000 tecken står i vyn zeus_projekt_baslinje, och frågan säger det.
+  -- ryms i frågans 4 000 tecken står i vyn zeus_projekt_baslinje, och frågan säger det. Beslutskön (v3, 41-beslut.js)
+  -- visar hela rapporten med citaten ur vyn med ägarens session (knappen Hela rapporten) och släpper Proceed först
+  -- när den är läst.
   v_text := case when a.kalla = 'agare_import'
                  then 'Rapporten lämnades med importen (Claudes läsning av repot på ägarens uppdrag).'
                  else 'Zeus har läst projektets filer (omgång ' || a.omgang || ', ' || a.citat || ' prövade filcitat).' end
@@ -876,7 +885,8 @@ begin
          || coalesce(E'\nProvat eller avvisat: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,provat_eller_avvisat}') x), '')
          || coalesce(E'\nÖppna frågor: ' || (select string_agg(x #>> '{}', '; ') from jsonb_array_elements(a.rapport -> 'oppna_fragor') x), '')
        end;
-  v_text := left(v_text, 3850) || E'\n\nHela rapporten med alla filcitat: vyn zeus_projekt_baslinje, baslinje ' || a.id || '.';
+  v_text := left(v_text, 3750) || E'\n\nHela rapporten med alla filcitat: knappen Hela rapporten på frågan i beslutskön'
+            || ' (vyn zeus_projekt_baslinje, baslinje ' || a.id || '). Läs den innan du svarar Proceed.';
   perform set_config('zeus.forstaelse_fn', '1', true);
   insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation, bunt)
   values ('ovrigt', left('⚡ Zeus Project Baseline Report: ' || v_namn, 200), v_text,
@@ -1107,7 +1117,7 @@ begin
     raise exception 'zeus_spärr: projektet följer inte baslinjen';
   end if;
   perform set_config('zeus.forstaelse_fn', '1', true);
-  update zeus_projekt_underlag_ko set behovs = true, orsak = 'agaren', retry_at = now(), uppdaterad_at = now()
+  update zeus_projekt_underlag_ko set behovs = true, orsak = 'agaren', begaran = begaran + 1, retry_at = now(), uppdaterad_at = now()
    where project_id = p_projekt;
   perform set_config('zeus.forstaelse_fn', '', true);
   return jsonb_build_object('project_id', p_projekt, 'status', 'underlag_begart');
@@ -1126,7 +1136,7 @@ begin
     return null;
   end if;
   perform set_config('zeus.forstaelse_fn', '1', true);
-  update zeus_projekt_underlag_ko set behovs = true, orsak = 'ny_agarfil', retry_at = now(), uppdaterad_at = now()
+  update zeus_projekt_underlag_ko set behovs = true, orsak = 'ny_agarfil', begaran = begaran + 1, retry_at = now(), uppdaterad_at = now()
    where project_id = new.project_id;
   perform set_config('zeus.forstaelse_fn', '', true);
   insert into agent_events (event_type, data)
@@ -1148,6 +1158,15 @@ returns boolean language sql stable security definer set search_path = public as
                                                          and zeus_projekt_repo_giltigt(i.repo, i.slug))), false)
 $$;
 revoke all on function zeus_underlag_repo_last(zeus_projekt_infra) from public, anon, authenticated, service_role;
+
+-- Finns något att läsa? Ett repo som kan läsas (eller ett importerat som väntar på verifieringen) eller en ägarfil.
+-- Annars tas inget insamlingsjobb: projektet väntar synligt på en ägarfil (zeus_nasta_plan_hinder säger det).
+create or replace function zeus_underlag_finns(p uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from zeus_projekt_infra i where i.project_id = p and (i.importerad or zeus_underlag_repo_last(i)))
+      or exists (select 1 from zeus_projektfiler f where f.project_id = p and f.anvand_i_ai and not f.radering_begard)
+$$;
+revoke all on function zeus_underlag_finns(uuid) from public, anon, authenticated, service_role;
 
 create or replace function zeus_projekt_underlag_jobb(k zeus_projekt_underlag_ko)
 returns jsonb language sql stable security definer set search_path = public as $$
@@ -1184,6 +1203,8 @@ begin
      and (q.lease_until is null or q.lease_until <= clock_timestamp())
      -- Ett importerat repo läses först när appens åtkomst är verifierad (status klar).
      and not exists (select 1 from zeus_projekt_infra i where i.project_id = q.project_id and i.importerad and i.status <> 'klar')
+     -- Ett projekt utan läsbart repo och utan ägarfiler ger inget utdrag; det tas när en ägarfil kommer.
+     and zeus_underlag_finns(q.project_id)
    order by q.uppdaterad_at, q.project_id
    limit 1 for update of q skip locked;
   if not found then
@@ -1192,7 +1213,7 @@ begin
   perform set_config('zeus.forstaelse_fn', '1', true);
   update zeus_projekt_underlag_ko
      set lease = gen_random_uuid(), owner_run = p_run_id, lease_until = clock_timestamp() + interval '5 minutes',
-         attempts = attempts + 1, uppdaterad_at = now(),
+         attempts = attempts + 1, uppdaterad_at = now(), tagen_begaran = begaran,
          pagaende_omgang = greatest(coalesce((select max(omgang) from zeus_projekt_utdrag where project_id = k.project_id), 0),
                                     k.omgang, coalesce(k.pagaende_omgang, 0)) + 1
    where project_id = k.project_id returning * into k;
@@ -1336,9 +1357,10 @@ begin
   end if;
   perform set_config('zeus.forstaelse_fn', '1', true);
   if v_status = 'klar' then
+    -- En begäran som kom under insamlingen (ny ägarfil efter att fillistan lästes) ger en omgång till.
     update zeus_projekt_underlag_ko
-       set omgang = k.pagaende_omgang, pagaende_omgang = null, behovs = false, lease = null, lease_until = null,
-           code = null, hinder = null, uppdaterad_at = now()
+       set omgang = k.pagaende_omgang, pagaende_omgang = null, behovs = begaran > coalesce(tagen_begaran, begaran),
+           tagen_begaran = null, lease = null, lease_until = null, code = null, hinder = null, uppdaterad_at = now()
      where project_id = p_project;
     perform set_config('zeus.forstaelse_fn', '', true);
     update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Repot lästes; hindret är borta.'
@@ -1359,7 +1381,7 @@ begin
       when 'unavailable' then 'GitHub svarade med ett serverfel'
       else 'repot kunde inte läsas som det är konfigurerat' end);
     update zeus_projekt_underlag_ko
-       set pagaende_omgang = null, lease = null, lease_until = null, code = c, hinder = v_hinder, uppdaterad_at = now(),
+       set pagaende_omgang = null, tagen_begaran = null, lease = null, lease_until = null, code = c, hinder = v_hinder, uppdaterad_at = now(),
            retry_at = clock_timestamp() + case when c = 'transport' then interval '5 minutes' else interval '1 hour' end
      where project_id = p_project;
     perform set_config('zeus.forstaelse_fn', '', true);
@@ -1385,7 +1407,7 @@ begin
     raise exception 'zeus_spärr: projektet följer inte baslinjen';
   end if;
   perform set_config('zeus.forstaelse_fn', '1', true);
-  update zeus_projekt_underlag_ko set djup = p_djup, behovs = true, orsak = 'agaren', retry_at = now(), uppdaterad_at = now()
+  update zeus_projekt_underlag_ko set djup = p_djup, behovs = true, orsak = 'agaren', begaran = begaran + 1, retry_at = now(), uppdaterad_at = now()
    where project_id = p_projekt and djup is distinct from p_djup;
   perform set_config('zeus.forstaelse_fn', '', true);
   return jsonb_build_object('project_id', p_projekt, 'djup', p_djup);
@@ -1529,18 +1551,21 @@ begin
   end if;
   -- Ett planerings- eller projektuppdrag för ett projekt utan Proceed läggs inte. Det loggas, och den som lade det
   -- (timplaneringen, stoppvakten, arbetsrummet, ägarens riktning) avbryts inte: insatsen blir ingen rad.
+  -- Projektet kan stå i projekt_id eller, för styrelsens uppdrag (025, 059), i board_project_id.
   p := substring(new.goal from '^\[TEXTLÄGE\] \[BYGGPLAN ([0-9a-f-]{36})\]')::uuid;
   if (p is not null and not zeus_projekt_baslinje_godkand(p))
-     or (new.projekt_id is not null and not zeus_projekt_baslinje_godkand(new.projekt_id)) then
+     or (new.projekt_id is not null and not zeus_projekt_baslinje_godkand(new.projekt_id))
+     or (new.board_project_id is not null and not zeus_projekt_baslinje_godkand(new.board_project_id)) then
     -- Ägarens egna planeringsvägar (stoppvaktens Ja i 208, riktningen i 210, arbetsrummet i 196) får orsaken i
     -- stället för ett svar om att ett uppdrag lades. Timplaneringen och stoppvaktens svep (utan claims) avbryts inte.
     if public.is_admin() then
       raise exception 'zeus_spärr: inget planeringsuppdrag lades: %',
-        coalesce(zeus_nasta_plan_hinder(coalesce(p, new.projekt_id)), 'projektets baslinje väntar på ägarens Proceed eller Adjust (237)');
+        coalesce(zeus_nasta_plan_hinder(coalesce(p, new.projekt_id, new.board_project_id)), 'projektets baslinje väntar på ägarens Proceed eller Adjust (237)');
     end if;
     insert into agent_events (event_type, data)
-    values ('uppdrag_vantar_baslinje', jsonb_build_object('project_id', coalesce(p, new.projekt_id),
-            'typ', case when p is not null then 'planering' else 'projektuppdrag' end, 'mal', left(new.goal, 120)));
+    values ('uppdrag_vantar_baslinje', jsonb_build_object('project_id', coalesce(p, new.projekt_id, new.board_project_id),
+            'typ', case when p is not null then 'planering' when new.projekt_id is not null then 'projektuppdrag'
+                        else 'styrelseuppdrag' end, 'mal', left(new.goal, 120)));
     return null;
   end if;
   -- Planeringsmålet (189:s, 229:s eller 230:s zeus_byggplan_planeringsmal, oförändrad) får projektets baslinje,
@@ -1841,6 +1866,10 @@ begin
     return 'vantar: Zeus egen cell planeras av självbygget (211)';
   end if;
   -- 237: ett projekt som följer baslinjen planeras först efter ägarens Proceed.
+  if not zeus_projekt_baslinje_godkand(p_projekt) and not zeus_underlag_finns(p_projekt)
+     and not exists (select 1 from zeus_projektanalys a where a.project_id = p_projekt and a.status = 'vantar_svar') then
+    return 'vantar: projektets baslinje behöver en ägarfil (repot kan inte läsas och projektet har inga filer) (237)';
+  end if;
   if not zeus_projekt_baslinje_godkand(p_projekt) then
     return 'vantar: projektets baslinje väntar på ägarens Proceed eller Adjust (237)';
   end if;
@@ -1976,6 +2005,8 @@ begin
   if not zeus_import_tillaten() then
     raise exception 'zeus_spärr: bara ägaren importerar ett repo';
   end if;
+  -- En import i taget: två samtidiga importer får inte båda pröva budgeten mot samma summa (och samma repo).
+  perform pg_advisory_xact_lock(hashtext('zeus_budget_totaltak'), 0);
   if jsonb_typeof(p) <> 'object' or exists (select 1 from jsonb_object_keys(p) k where k not in
        ('namn', 'repo', 'fas', 'budget_sek', 'mandat', 'motivering', 'las_forst', 'skyddade_sokvagar', 'bkb_kategorier',
         'publicering_vid_merge', 'baslinje', 'djup')) then
@@ -2108,7 +2139,7 @@ select a.id as analys_id, a.project_id, b.name as projekt, a.version, a.omgang, 
   from zeus_projektanalys a join board_projects b on b.id = a.project_id
   left join zeus_projekt_infra i on i.project_id = a.project_id
  where public.is_admin();
-revoke all on zeus_projekt_baslinje from public, anon;
+revoke all on zeus_projekt_baslinje from public, anon, authenticated, service_role;
 grant select on zeus_projekt_baslinje to authenticated;
 
 create or replace view zeus_malprofil_matning with (security_invoker = true) as
@@ -2371,7 +2402,7 @@ declare
   r jsonb; s jsonb; j jsonb; pm uuid; pa uuid; t uuid; an zeus_projektanalys; bl uuid; q uuid; o uuid; pl uuid; ws uuid; n int; e text;
   v_rapport jsonb; v_framtid jsonb; v_gap jsonb; svar text; delar jsonb;
   p1 uuid; p2 uuid; delar2 jsonb; v_platser int; cap int; k int;
-  ir zeus_projekt_infra; v_molnet jsonb; v_org jsonb; pd uuid; pz uuid;
+  ir zeus_projekt_infra; v_molnet jsonb; v_org jsonb; a1 uuid; pd uuid; pz uuid;
   kort jsonb := '{"problem":"Utvecklare skriver om samma kod.","malgrupp":"Utvecklare","efterfragan":[{"belagg":"Frågor","kalla":"forum","url":"https://example.com/a"}],"konkurrenter":"Två verktyg","intaktsmodell":"Abonnemang","kostnad":"Låg","risker":"Få köpare","stoppvillkor":"Ingen försäljning efter 300 kr"}';
 begin
   begin
@@ -2481,6 +2512,14 @@ begin
     pm := (r ->> 'project_id')::uuid;
     if (select budget_bygge_sek from zeus_projektmandat where project_id = pm) is distinct from 500 then
       m[5] := coalesce(m[5], 'standardbudgeten är inte 500 kr');
+    end if;
+    -- Qodo #560, fynd 7: importen håller ett transaktionslås för totaltaket, så att två samtidiga importer inte båda
+    -- prövas mot samma summa (tests/db/projektimport_samtidig_237.sh prövar två sessioner).
+    if not exists (select 1 from pg_locks l
+                    where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.granted and l.objsubid = 2
+                      and l.classid::bigint = ((hashtext('zeus_budget_totaltak')::bigint + 4294967296) % 4294967296)
+                      and l.objid = 0) then
+      m[5] := coalesce(m[5], 'importen tog inget lås för totaltaket');
     end if;
     -- Summan av aktiva projekts budgetar plus den nya får inte gå över totaltaket.
     perform set_config('request.jwt.claims', '', true);
@@ -2682,6 +2721,21 @@ begin
     exception when others then
       m[9] := coalesce(m[9], 'stoppvakten avbröts: ' || sqlerrm);
     end;
+    -- Qodo #560, fynd 2: styrelsens uppdrag pekar på projektet med board_project_id (projekt_id tomt). Det läggs
+    -- inte före Proceed och loggas som de andra.
+    q := null;
+    begin
+      insert into agent_tasks (goal, source, board_project_id, workspace_id)
+      values ('[TEXTLÄGE] RESEARCH för projektet "Mingle självtest 237". Prov för 237 före Proceed.', 'board', pm, ws)
+      returning id into q;
+      if q is not null
+         or not exists (select 1 from agent_events where event_type = 'uppdrag_vantar_baslinje' and data ->> 'project_id' = pm::text
+                          and data ->> 'typ' = 'styrelseuppdrag') then
+        m[9] := coalesce(m[9], 'ett styrelseuppdrag om projektet lades före Proceed');
+      end if;
+    exception when others then
+      m[9] := coalesce(m[9], 'styrelseuppdraget före Proceed: ' || sqlerrm);
+    end;
     if zeus_byggplan_planera_projekt(pm) is not null then
       m[9] := coalesce(m[9], 'planeringen gick före Proceed');
     end if;
@@ -2731,9 +2785,14 @@ begin
        or not exists (select 1 from agent_events where task_id = t and event_type = 'projektanalys_nekad' and data ->> 'orsak' like '%står inte i%') then
       m[8] := 'ett påhittat citat godtogs eller loggades inte';
     end if;
-    -- Ett för kort citat, och ett nuläge som bara beläggs med filstrukturen, nekas också.
+    -- Ett för kort citat, och ett nuläge som bara beläggs med filstrukturen, nekas också. Ett citat av 20 tabbar
+    -- (Qodo #560, fynd 1) är tomt efter normaliseringen och nekas på längden, inte godtaget mot varje utdrag.
+    -- Påståendets text prövas också normaliserad: tabbar, radbrytningar och ett osynligt tecken är ingen text.
     foreach e in array array[
+      jsonb_set(v_rapport, '{primart_syfte,text}', to_jsonb(E'\t\t\n\n\u200B'::text))::text,
       jsonb_set(v_rapport, '{primart_syfte,kallor,0,citat}', '"No paywall"')::text,
+      jsonb_set(v_rapport, '{primart_syfte,kallor,0,citat}', to_jsonb(repeat(E'\t', 20)))::text,
+      jsonb_set(v_rapport, '{teknisk_stack,0,kallor,0,citat}', to_jsonb(E'\u200B\u200B' || repeat(E'\u00A0', 20) || E'\n'))::text,
       jsonb_set(v_rapport, '{nulage,finns,0,kallor,0}', '{"sokvag": "(struktur)", "citat": "docs/IMPLEMENTATION_STATUS.md"}')::text] loop
       perform set_config('zeus.forstaelse_fn', '1', true);
       insert into agent_tasks (goal, workspace_id) values ('[TEXTLÄGE] [PROJEKTANALYS ' || pm || '] omgång 1 mall 1 prov', ws) returning id into t;
@@ -2743,8 +2802,9 @@ begin
        where id = t;
       if exists (select 1 from zeus_projektanalys where project_id = pm)
          or not exists (select 1 from agent_events where task_id = t and event_type = 'projektanalys_nekad'
-                          and (data ->> 'orsak' like '%20–300 tecken%' or data ->> 'orsak' like '%står inte i (struktur)%')) then
-        m[8] := coalesce(m[8], 'ett kort citat eller ett nuläge ur filstrukturen godtogs');
+                          and (data ->> 'orsak' like '%20–300 tecken%' or data ->> 'orsak' like '%står inte i (struktur)%'
+                               or data ->> 'orsak' like '%påstående utan text (3–600 tecken)%')) then
+        m[8] := coalesce(m[8], 'ett kort citat, ett citat eller påstående av blanktecken eller ett nuläge ur filstrukturen godtogs');
       end if;
     end loop;
     -- Adminsidan och beslutsklassen: utan admin_sida, en adminsida utan citat och ett gapsteg utan klass A eller B nekas.
@@ -2888,6 +2948,14 @@ begin
        or (select goal from agent_tasks where id = t) not like '%[BASELINE ' || bl || ']%"gap_steg": 1%' then
       m[11] := coalesce(m[11], 'planeringsuppdraget saknas eller saknar baslinjen');
     end if;
+    -- Efter Proceed läggs styrelsens uppdrag, med projektets baslinje i målet.
+    q := null;
+    insert into agent_tasks (goal, source, board_project_id, workspace_id)
+    values ('[TEXTLÄGE] RESEARCH för projektet "Mingle självtest 237". Prov för 237 efter Proceed.', 'board', pm, ws)
+    returning id into q;
+    if q is null or (select goal from agent_tasks where id = q) not like '%Prov för 237 efter Proceed.%PROJEKTETS BASLINJE%' then
+      m[11] := coalesce(m[11], 'styrelsens uppdrag lades inte efter Proceed eller saknar baslinjen');
+    end if;
 
     -- 14. planen: utan [BASELINE] nekas, utan gap_steg nekas, med båda godtas och ordern får baslinjen
     perform set_config('request.jwt.claims', '', true);
@@ -2935,7 +3003,8 @@ begin
       'skyddade_sokvagar', jsonb_build_array('canon/', 'manuscript/', 'scenes/', 'sources/', 'wiki/', '*.docx',
                                              'Aurefold_*.md', 'AUREFOLD_*.md', 'lore-bible.md', 'CLAUDE.md', 'CNAME'),
       'baslinje', jsonb_build_object(
-        'rapport_md', '### ⚡ Zeus Project Baseline Report' || E'\n' || repeat('Aurefold är en författarplattform. ', 5),
+        'rapport_md', '### ⚡ Zeus Project Baseline Report' || E'\n' || repeat('Aurefold är en författarplattform. ', 5)
+                      || repeat(E'\nEn lång rapport med fler fynd än frågan rymmer.', 90) || E'\nSLUTET PÅ RAPPORTEN.',
         'action_plan', jsonb_build_array('Verifiera tratten skrivskyddat.', 'Städa dokumentdriften utanför kanon.', 'Licens och integritet.'),
         'framtid', jsonb_build_object('intaktsmodell', jsonb_build_object('vem_betalar', 'Läsare', 'for_vad', 'Patreon och tryckt utgåva',
                      'pris_ungefar', '4–15 euro i månaden'), 'intakt_3m_sek', 0, 'intakt_12m_sek', 0, 'malkund', 'Vuxna fantasyläsare',
@@ -2967,6 +3036,23 @@ begin
                         and data ? 'session_user' and data ? 'application_name') then
       m[17] := 'den lämnade baslinjen blev ingen väntande fråga, eller godkändes utan ägarens svar';
     end if;
+    -- Qodo #560, fynd 3: frågan är förkortad och säger var hela rapporten står; vyn som beslutskön läser ger ägaren
+    -- hela rapporten (till sista raden) och ingen annan något.
+    q := (select id from zeus_agarbeslut where project_id = pa and bunt = 'baslinje' and status = 'vantar');
+    if (select forklaring from zeus_agarbeslut where id = q) like '%SLUTET PÅ RAPPORTEN%'
+       or (select forklaring from zeus_agarbeslut where id = q) not like '%knappen Hela rapporten på frågan i beslutskön%'
+       or length((select forklaring from zeus_agarbeslut where id = q)) > 4000 then
+      m[17] := coalesce(m[17], 'frågan om den långa rapporten säger inte var hela rapporten står');
+    end if;
+    perform set_config('request.jwt.claims', agare, true);
+    if (select count(*) from zeus_projekt_baslinje v where v.agarbeslut_id = q and v.rapport ->> 'text' like '%SLUTET PÅ RAPPORTEN.') <> 1 then
+      m[17] := coalesce(m[17], 'vyn zeus_projekt_baslinje ger inte ägaren hela rapporten för frågan');
+    end if;
+    perform set_config('request.jwt.claims', annan, true);
+    if exists (select 1 from zeus_projekt_baslinje v where v.agarbeslut_id = q) then
+      m[17] := coalesce(m[17], 'en annan än ägaren läser rapporten i vyn');
+    end if;
+    perform set_config('request.jwt.claims', '', true);
     perform set_config('request.jwt.claims', imp, true);
     begin
       perform zeus_projekt_importera(jsonb_build_object('namn', 'Svar via SQL', 'repo', 'Carneteg/sql237', 'mandat', 'Bygg vidare i repot.',
@@ -3213,6 +3299,52 @@ begin
        or (select zeus_projekt_underlag_jobb(uk) -> 'repo_id' from zeus_projekt_underlag_ko uk where uk.project_id = p1) <> 'null'::jsonb then
       m[13] := coalesce(m[13], 'ett projekt utan läsbart repo fick repo_id i underlagsjobbet och skulle aldrig få underlag');
     end if;
+    -- Qodo #560, fynd 8: ett projekt utan läsbart repo och utan ägarfiler tas inte om och om igen (det ger inget utdrag);
+    -- det väntar synligt på en ägarfil.
+    perform set_config('zeus.forstaelse_fn', '1', true);
+    update zeus_projekt_underlag_ko set retry_at = case when project_id = p1 then now() else now() + interval '1 day' end;
+    perform set_config('zeus.forstaelse_fn', '', true);
+    perform set_config('request.jwt.claims', svc, true);
+    j := zeus_projekt_underlag_ta(9242);
+    perform set_config('request.jwt.claims', '', true);
+    if j is not null then
+      m[13] := coalesce(m[13], 'ett projekt utan läsbart repo och utan ägarfiler fick ett insamlingsjobb: ' || j::text);
+    end if;
+    if not (select behovs from zeus_projekt_underlag_ko where project_id = p1)
+       or coalesce(zeus_nasta_plan_hinder(p1), '') not like 'vantar: projektets baslinje behöver en ägarfil%' then
+      m[13] := coalesce(m[13], 'projektet utan underlag väntar inte synligt på en ägarfil: ' || coalesce(zeus_nasta_plan_hinder(p1), 'inget hinder'));
+    end if;
+    -- En rapport som väntar på ägarens svar (till exempel lämnad med importen) är undantaget: då väntar projektet på
+    -- Proceed eller Adjust, inte på en ägarfil, fast underlaget saknas.
+    perform set_config('zeus.forstaelse_fn', '1', true);
+    insert into zeus_projektanalys (project_id, version, omgang, mall_version, kalla, status, rapport, framtid, gap, intakt_db, citat)
+    values (p1, 1, 0, 1, 'agare_import', 'vantar_svar', '{"format":"markdown","text":"prov"}', '{}', '[]', '{}', 0)
+    returning id into a1;
+    perform set_config('zeus.forstaelse_fn', '', true);
+    if coalesce(zeus_nasta_plan_hinder(p1), '') not like 'vantar: projektets baslinje väntar på ägarens Proceed eller Adjust%' then
+      m[13] := coalesce(m[13], 'en väntande rapport utan underlag gav fel hinder: ' || coalesce(zeus_nasta_plan_hinder(p1), 'inget hinder'));
+    end if;
+    perform set_config('zeus.forstaelse_fn', '1', true);
+    update zeus_projektanalys set status = 'inaktuell' where id = a1;
+    perform set_config('zeus.forstaelse_fn', '', true);
+    -- Granskningen av 0fdfbcde (P2-a): p1 har fortfarande inget läsbart repo, men nu en ägarfil. Då finns underlag:
+    -- insamlingen tar projektet, och hindret säger inte längre att det behöver en ägarfil.
+    perform set_config('zeus.projektfil_fn', '1', true);
+    insert into zeus_projektfiler (project_id, storage_sokvag, filnamn, typ, storlek, sha256)
+    values (p1, p1 || '/' || gen_random_uuid() || '/beskrivning.md', 'beskrivning.md', 'md', 100, repeat('3', 64));
+    perform set_config('zeus.projektfil_fn', '', true);
+    perform set_config('zeus.forstaelse_fn', '1', true);
+    update zeus_projekt_underlag_ko set retry_at = case when project_id = p1 then now() else now() + interval '1 day' end;
+    perform set_config('zeus.forstaelse_fn', '', true);
+    perform set_config('request.jwt.claims', svc, true);
+    j := zeus_projekt_underlag_ta(9243);
+    perform set_config('request.jwt.claims', '', true);
+    if j ->> 'project_id' is distinct from p1::text or jsonb_array_length(j -> 'filer') <> 1 or j -> 'repo' <> 'null'::jsonb then
+      m[13] := coalesce(m[13], 'ett projekt utan läsbart repo men med en ägarfil fick inget insamlingsjobb: ' || coalesce(j::text, 'null'));
+    end if;
+    if coalesce(zeus_nasta_plan_hinder(p1), '') like 'vantar: projektets baslinje behöver en ägarfil%' then
+      m[13] := coalesce(m[13], 'ett projekt med en ägarfil sägs behöva en ägarfil');
+    end if;
     -- 13. en ny ägarfil ger en ny omgång och en ny analys som citerar filen
     perform set_config('zeus.projektfil_fn', '1', true);
     insert into zeus_projektfiler (project_id, storage_sokvag, filnamn, typ, storlek, sha256)
@@ -3234,7 +3366,52 @@ begin
         'sokvag', 'agarfil/videoutvardering.md', 'sha', repeat('1', 64), 'text', 'Video evaluation: users want short clips.', 'last', true, 'avkortad', false, 'del', 1));
       perform zeus_projekt_underlag_fil(pm, (j ->> 'lease')::uuid, 9241, jsonb_build_object('kalla', 'repo',
         'sokvag', 'README.md', 'sha', repeat('2', 40), 'text', '# Mingle', 'last', true, 'avkortad', false, 'del', 1));
+      -- Qodo #560, fynd 4: en ägarfil som kommer efter att insamlingen läst fillistan ger en omgång till.
+      perform set_config('request.jwt.claims', '', true);
+      perform set_config('zeus.projektfil_fn', '1', true);
+      insert into zeus_projektfiler (project_id, storage_sokvag, filnamn, typ, storlek, sha256)
+      values (pm, pm || '/' || gen_random_uuid() || '/prissattning.md', 'prissattning.md', 'md', 100, repeat('2', 64));
+      perform set_config('zeus.projektfil_fn', '', true);
+      perform set_config('request.jwt.claims', svc, true);
       perform zeus_projekt_underlag_klar(pm, (j ->> 'lease')::uuid, 9241, '{"status":"klar","code":null}');
+      if not (select behovs from zeus_projekt_underlag_ko where project_id = pm)
+         or (select omgang from zeus_projekt_underlag_ko where project_id = pm) <> 2 then
+        m[13] := coalesce(m[13], 'en ägarfil som kom under insamlingen gav ingen ny omgång');
+      end if;
+      j := zeus_projekt_underlag_ta(9244);
+      if j ->> 'project_id' is distinct from pm::text or jsonb_array_length(j -> 'filer') <> 2 or (j ->> 'omgang')::int <> 3 then
+        m[13] := coalesce(m[13], 'nästa omgång saknar ägarfilen från insamlingen: ' || coalesce(j::text, 'null'));
+      else
+        -- Granskningen av 0fdfbcde (P2-b): ägaren begär en ny analys (zeus_projektanalys_igen) medan omgång 3 samlas in.
+        -- Begäran tappas inte när omgången blir klar: nästa omgång ligger kvar i kön. Bara ägarens riktiga session
+        -- begär; i direkt SQL provas att falska ägarclaims nekas.
+        perform set_config('request.jwt.claims', agare, true);
+        begin
+          perform zeus_projektanalys_igen(pm);
+          if not v_agare then
+            m[13] := coalesce(m[13], 'falska ägarclaims i direkt SQL kunde begära en ny baslinje');
+          end if;
+        exception when others then
+          if v_agare or sqlerrm is distinct from 'zeus_spärr: bara ägaren begär en ny baslinje' then
+            m[13] := coalesce(m[13], 'ägarens nya begäran: ' || sqlerrm);
+          end if;
+        end;
+        perform set_config('request.jwt.claims', svc, true);
+        if v_agare then
+          perform zeus_projekt_underlag_fil(pm, (j ->> 'lease')::uuid, 9244, jsonb_build_object('kalla', 'agarfil',
+            'sokvag', 'agarfil/prissattning.md', 'sha', repeat('2', 64), 'text', 'Pricing: organisers pay per event.', 'last', true, 'avkortad', false, 'del', 1));
+          perform zeus_projekt_underlag_fil(pm, (j ->> 'lease')::uuid, 9244, jsonb_build_object('kalla', 'repo',
+            'sokvag', 'README.md', 'sha', repeat('2', 40), 'text', '# Mingle', 'last', true, 'avkortad', false, 'del', 1));
+          perform zeus_projekt_underlag_klar(pm, (j ->> 'lease')::uuid, 9244, '{"status":"klar","code":null}');
+          if not (select behovs from zeus_projekt_underlag_ko where project_id = pm)
+             or (select omgang from zeus_projekt_underlag_ko where project_id = pm) <> 3
+             or (select orsak from zeus_projekt_underlag_ko where project_id = pm) is distinct from 'agaren' then
+            m[13] := coalesce(m[13], 'ägarens begäran under insamlingen tappades när omgången blev klar');
+          end if;
+        else
+          hopp[13] := 'x';
+        end if;
+      end if;
       if not exists (select 1 from agent_tasks where goal like '[TEXTLÄGE] [PROJEKTANALYS ' || pm || '] omgång 2 %'
                        and goal like '%AGARFIL: agarfil/videoutvardering.md%users want short clips%') then
         m[13] := coalesce(m[13], 'ingen ny analys med ägarfilen');
@@ -3336,7 +3513,8 @@ begin
     -- Standard tar inga delar.
     perform set_config('request.jwt.claims', '', true);
     perform set_config('zeus.forstaelse_fn', '1', true);
-    update zeus_projekt_underlag_ko set behovs = true, retry_at = now() where project_id = pm;
+    -- En insamling som självtestet lämnade öppen (direkt SQL) släpps först.
+    update zeus_projekt_underlag_ko set behovs = true, retry_at = now(), lease = null, lease_until = null where project_id = pm;
     update zeus_projekt_underlag_ko set retry_at = now() + interval '1 day' where project_id <> pm;
     perform set_config('zeus.forstaelse_fn', '', true);
     perform set_config('request.jwt.claims', svc, true);

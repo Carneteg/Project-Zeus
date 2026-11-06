@@ -606,6 +606,9 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .lada-vid .vid-ja,.lada-vid .vid-nej{font-size:13px;padding-left:12px;border-left:2px solid var(--glas-kant)}
 .lada-vid .vid-ja{border-left-color:var(--ok)}.lada-vid .vid-nej{border-left-color:var(--fel)}
 .lada-vid{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+.baslinje-md{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:13px;margin:4px 0 8px}
+.baslinje-citat{margin:2px 0 8px;padding-left:12px;border-left:2px solid var(--glas-kant);font-size:12px}
+.baslinje-citat code{font-size:12px}.baslinje-falt dt{font-weight:600;margin-top:6px}.baslinje-falt dd{margin:0 0 0 12px}
 .beslut .ja,.beslut.niva-zeus .ja{background:var(--projekt-ton);border-color:var(--projekt);color:var(--projekt)}
 .beslut .ja:hover{background:var(--projekt);color:var(--yta)}
 .beslut.niva-zeus .ja{background:var(--zeus-ton);border-color:var(--zeus);color:var(--zeus)}
@@ -1257,13 +1260,15 @@ const lasRoadmap=()=>lasVy('zeus_roadmap',V3_SCHEMAS.roadmap,q=>q.order('ordning
 const lasAudit=()=>lasVy('zeus_audit',V3_SCHEMAS.audit,q=>q.limit(200));
 // Ägarbesluten i kön med typ, status, projekt och texterna vid_ja/vid_nej (zeus_agarbeslut, bara dessa kolumner).
 // Kan de inte läsas ges en tom lista: kortet visar då inga förklaringar och ingen stanna-knapp.
-async function lasAgarbeslutRader(ids){
- if(!ids.length)return [];
+// lasAgarbeslutRaderFel säger också om läsningen misslyckades (fel), för Beslutskön som då spärrar Ja.
+async function lasAgarbeslutRaderFel(ids){
+ if(!ids.length)return {rader:[],fel:false};
  try{
-  const {data,error}=await sb.from('zeus_agarbeslut').select('id,typ,status,project_id,vid_ja,vid_nej,fragat_av').in('id',ids);
-  return error||!Array.isArray(data)?[]:data.filter(a=>a&&typeof a==='object');
- }catch{return [];}
+  const {data,error}=await sb.from('zeus_agarbeslut').select('id,typ,status,project_id,vid_ja,vid_nej,fragat_av,bunt').in('id',ids);
+  return error||!Array.isArray(data)?{rader:[],fel:true}:{rader:data.filter(a=>a&&typeof a==='object'),fel:false};
+ }catch{return {rader:[],fel:true};}
 }
+async function lasAgarbeslutRader(ids){return (await lasAgarbeslutRaderFel(ids)).rader;}
 async function lasTrappan(){const {data,error}=await sb.rpc('board_ladder_status');return error||!Array.isArray(data)?null:data[0]||null;}
 function felRuta(e){return '<div class="tom" role="alert">'+esc(e.message||'Läget kunde inte läsas.')+' Uppdatera sidan och försök igen.</div>';}
 // Ordning i kön: hög prioritet först, sedan närmast förfallodatum, sedan äldst.
@@ -1403,24 +1408,37 @@ async function vyHem(){
 // En fråga om merge för en byggd del i ett projekt (zeus_agarbeslut typ merge_pr med project_id, 211) får en
 // tredje knapp: Ja, och stanna efter denna del. Den pausar projektet vid nästa säkra checkpoint
 // (zeus_projekt_pausa_checkpoint, 210/215) och svarar sedan ja, så att nästa del aldrig startar vid mergen.
+// 237 (Qodo #560, fynd 3): en baslinje (bunt baslinje) är förkortad i frågan. Knappen Hela rapporten läser rapporten
+// med alla filcitat, framtidsbilden och gapet ur vyn zeus_projekt_baslinje med ägarens session (RLS och is_admin,
+// ingen servernyckel) och visar den i lådan. Ja (Proceed) är avstängd tills rapporten har lästs; Nej (Adjust) går alltid.
+// Spärren "läst rapport" före Ja är bara en klientspärr i v3, ingen garanti: databasen (zeus_agarbeslut_svara och 237:s
+// trigger) kräver ägarens riktiga session för Proceed, men vet inte om rapporten har visats. Den som anropar
+// zeus_agarbeslut_svara på annat sätt kan svara Ja utan att ha läst den.
+// Kan ägarbeslutens rader inte läsas (lasAgarbeslutRaderFel ger fel, eller en rad saknas) går det inte att se om
+// frågan är en baslinje. Då är Ja spärrat för den frågan tills sidan har lästs om; Nej går.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
 const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
 let beslutFilter='alla',beslutRader=[],beslutStanna=new Set(),beslutVid=new Map(),beslutLarm=[],larmUpptagen=false;
+let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set();
 const LARM_AV=new Set(['merge_vakt','ddl_vakt']);
 const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
 // Kön (192) visar varken typen eller vid_ja/vid_nej, så ägarbesluten läses i zeus_agarbeslut (lasAgarbeslutRader).
 // Dels vilka som är en fråga om merge av en byggd del i ett projekt (stanna-knappen), dels texterna vid_ja och vid_nej.
-// Kan de inte läsas visas ingen tredje knapp och inga förklaringar (Ja och Nej finns kvar).
+// Kan de inte läsas visas ingen tredje knapp och inga förklaringar, och Ja är spärrat (olast); Nej finns kvar.
 async function lasStannaIds(ko){
- const rader=await lasAgarbeslutRader(ko.filter(r=>r.kalla==='agarbeslut').map(r=>r.id));
+ const ids=ko.filter(r=>r.kalla==='agarbeslut').map(r=>r.id);
+ const {rader,fel}=await lasAgarbeslutRaderFel(ids);
+ const lasta=new Set(fel?[]:rader.map(a=>a.id));
+ const olast=new Set(ids.filter(id=>!lasta.has(id)));
  const ko2=new Map(ko.map(r=>[r.id,r]));
  const stanna=new Set(rader.filter(a=>a.typ==='merge_pr'&&a.status==='vantar'&&UUID_RE.test(a.project_id||'')&&ko2.get(a.id)?.project_id===a.project_id).map(a=>a.id));
  const text=v=>typeof v==='string'?v.trim():'';
  const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej)}]));
  const larm=rader.filter(a=>a.typ==='ovrigt'&&LARM_AV.has(a.fragat_av)&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id);
- return {stanna,vid,larm};
+ const baslinje=new Set(rader.filter(a=>a.bunt==='baslinje'&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id));
+ return {stanna,vid,larm,baslinje,olast};
 }
 function beslutKort(r){
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
@@ -1429,10 +1447,13 @@ function beslutKort(r){
   +'<span class="nar">'+esc(tid(r.skapad_at))+(r.forfaller_at?' · förfaller '+esc(tid(r.forfaller_at)):'')+'</span></div><div class="kropp"><h2>'+esc(r.rubrik)+'</h2>'
   +(r.beskrivning?'<p>'+esc(r.beskrivning)+'</p>':'')+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
  if(r.kalla==='agarbeslut'){
-  const vid=beslutVid.get(r.id)||{};
+  const vid=beslutVid.get(r.id)||{},baslinje=beslutBaslinje.has(r.id),olast=baslinje&&!beslutRapportLast.has(r.id),okand=beslutOlast.has(r.id);
   h+=(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')
+   +(baslinje?'<div class="baslinje-rapport"><p class="dampad">Frågan är förkortad. Läs hela rapporten med filcitaten innan du svarar'
+     +(olast?'; Proceed (Ja) släpps när den är läst.':'.')+'</p><div class="rad"><button type="button" data-baslinje-rapport>Hela rapporten med filcitat →</button></div></div>':'')
+   +(okand?'<p class="dampad" role="alert">Frågans uppgifter kunde inte läsas, så det syns inte om den är en baslinje. Ja är spärrat tills sidan har lästs om; Nej går.</p>':'')
    +'<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
-   +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button>'
+   +'<div class="rad"><button type="button" class="ja" data-svar="ja"'+(okand?' disabled title="Frågan kunde inte läsas; uppdatera sidan"':olast?' disabled title="Läs hela rapporten först"':'')+'>Ja</button>'
    +(beslutStanna.has(r.id)?'<button type="button" data-svar="ja" data-stanna="1">Ja, och stanna efter denna del</button>':'')
    +'<button type="button" data-svar="nej">Nej</button>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'<span class="dampad" role="status"></span></div>';
  }else if(levBeslutKropp(r)!==null){
@@ -1457,7 +1478,7 @@ function ritaBeslut(){
  const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
 }
 async function vyBeslut(){
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
 }
 // Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Svar ges på kortet, inte i lådan.
 const PRIO_TEXT={hog:'Hög',normal:'Normal',lag:'Låg'};
@@ -1475,6 +1496,64 @@ function beslutDetaljHtml(r){
   +(UUID_RE.test(r.project_id||'')?'<p><a href="#projekt/'+esc(r.project_id)+'/styrning">Öppna projektets styrning →</a></p>':'')
   +'<p class="dampad num">ID '+esc(String(r.id).slice(0,8))+'…</p>';
  return h;
+}
+// Baslinjens fält med svenska namn; okända fält visas med sitt namn, så att inget i rapporten döljs.
+const BASLINJE_FALT={projektets_namn:'Projektets namn',primart_syfte:'Primärt syfte',teknisk_stack:'Teknisk stack',
+ nuvarande_status:'Nuvarande status',procent:'Procent',fas:'Fas',saknas:'Saknas',risker:'Risker och brister',
+ buggar_och_arkitektur:'Buggar och arkitektur',integration:'Integration',typ:'Typ',kritiska_steg:'Kritiska steg',
+ funktionsonskemal:'Funktionsönskemål',action_plan:'Zeus Action Plan',nulage:'Nuläget (as-is)',finns:'Finns',
+ anvandare_marknad:'Användare och marknad',kostnader:'Kostnader',hinder_for_intakt:'Hinder för intäkt',
+ mal_och_beslut:'Mål och beslut i filerna',provat_eller_avvisat:'Provat eller avvisat',oppna_fragor:'Öppna frågor',
+ intaktsmodell:'Intäktsmodell',vem_betalar:'Vem betalar',for_vad:'För vad',pris_ungefar:'Pris ungefär',kalla:'Källa',
+ intakt_3m_sek:'Intäktsmål 3 mån (kr)',intakt_12m_sek:'Intäktsmål 12 mån (kr)',mal_kommentar:'Kommentar till målet',
+ malkund:'Målkund',aldrig:'Får aldrig hända',karaktar:'Karaktär',agarens_direktiv:'Ägarens direktiv',agarens_ord:'Ägarens ord',
+ nr:'Steg',steg:'Steg',flyttar:'Flyttar',utfall:'Utfall',kraver:'Kräver steg'};
+function baslinjeVarde(v){
+ if(v===null||v===undefined||v==='')return '<span class="dampad">–</span>';
+ if(Array.isArray(v))return v.length?'<ul>'+v.map(x=>'<li>'+baslinjeVarde(x)+'</li>').join('')+'</ul>':'<span class="dampad">inget</span>';
+ if(typeof v!=='object')return esc(String(v));
+ let h=typeof v.text==='string'||typeof v.text==='number'?'<p>'+esc(String(v.text))+'</p>':'';
+ if(Array.isArray(v.kallor)&&v.kallor.length)h+='<ul class="baslinje-citat">'+v.kallor.map(k=>'<li><code>'+esc(k&&k.sokvag)+'</code>: «'+esc(k&&k.citat)+'»</li>').join('')+'</ul>';
+ const rest=Object.keys(v).filter(k=>k!=='text'&&k!=='kallor');
+ if(rest.length)h+='<dl class="baslinje-falt">'+rest.map(k=>'<dt>'+esc(BASLINJE_FALT[k]||k)+'</dt><dd>'+baslinjeVarde(v[k])+'</dd>').join('')+'</dl>';
+ return h||'<span class="dampad">–</span>';
+}
+// Hela rapporten: framtidsbilden, gapet, rapporten med varje påstående och dess filcitat, och databasens intäkt.
+function baslinjeRapportHtml(a){
+ const rap=a.rapport&&typeof a.rapport==='object'?a.rapport:{};
+ let h='<p class="dampad">Baslinje '+esc(String(a.analys_id||'').slice(0,8))+'… · version '+esc(a.version)+' · omgång '+esc(a.omgang)
+  +' · '+esc(a.citat)+' prövade filcitat'+(a.projekt?' · '+esc(a.projekt):'')+'</p>';
+ h+='<div class="cockpit-sektion">Framtidsbild (förslag)</div>'+baslinjeVarde(a.framtid);
+ h+='<div class="cockpit-sektion">Gapet as-is → future state</div>'+baslinjeVarde(a.gap);
+ h+='<div class="cockpit-sektion">⚡ Zeus Project Baseline Report v'+esc(a.version)+'</div>';
+ if(rap.format==='markdown'){
+  h+='<pre class="baslinje-md">'+esc(rap.text)+'</pre>';
+  if(Array.isArray(rap.action_plan))h+='<div class="cockpit-sektion">Zeus Action Plan</div>'+baslinjeVarde(rap.action_plan);
+ }else{
+  h+=baslinjeVarde(Object.fromEntries(Object.entries(rap).filter(([k])=>k!=='format')));
+ }
+ return h+'<div class="cockpit-sektion">Intäkt (databasen)</div>'+baslinjeVarde(a.intakt_db);
+}
+// Läser rapporten för frågan med ägarens session. Först när den har visats släpps Ja på kortet.
+async function oppnaBaslinjeRapport(id){
+ const r=beslutRader.find(x=>x.id===id);if(!r||!beslutBaslinje.has(id))return false;
+ mcOppnaLada('Hela rapporten',r.rubrik,'<p class="dampad" role="status">Läser rapporten…</p>');
+ let rad=null,fel='';
+ try{
+  const {data,error}=await sb.from('zeus_projekt_baslinje').select('analys_id,projekt,version,omgang,status,citat,rapport,framtid,gap,intakt_db,agarbeslut_id').eq('agarbeslut_id',id).limit(1);
+  if(error)fel=String(error.message||'okänt fel');
+  else rad=(Array.isArray(data)?data:[]).find(x=>x&&typeof x==='object'&&x.agarbeslut_id===id)||null;
+ }catch{fel='svaret kom inte fram';}
+ const kropp=$('mcLadaKropp');
+ if(!rad){
+  if(kropp)kropp.innerHTML='<p role="alert">Rapporten kunde inte läsas'+(fel?' ('+esc(fel)+')':'')+'. Proceed (Ja) släpps inte förrän den har lästs; Adjust (Nej) kan du svara ändå.</p>';
+  return false;
+ }
+ if(kropp)kropp.innerHTML=baslinjeRapportHtml(rad);
+ beslutRapportLast.add(id);
+ const ja=$('vy')?.querySelector?.('.beslut[data-id="'+id+'"] [data-svar="ja"]');
+ if(ja){ja.disabled=false;ja.removeAttribute?.('title');}
+ return true;
 }
 function oppnaBeslutDetalj(id){
  const r=beslutRader.find(x=>x.id===id);if(!r)return;
@@ -1519,24 +1598,28 @@ async function svaraAllaLarm(){
 async function svaraBeslut(kort,svar,stanna){
  const id=kort.dataset.id,kommentar=kort.querySelector('textarea')?.value.trim()||null,status=kort.querySelector('[role="status"]');
  const args={p_id:id,p_svar:svar,p_kommentar:kommentar};
+ if(svar==='ja'&&beslutOlast.has(id)){status.textContent='Frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan och försök igen. Inget svar skickades.';return;}
+ if(svar==='ja'&&beslutBaslinje.has(id)&&!beslutRapportLast.has(id)){status.textContent='Läs hela rapporten först (Hela rapporten med filcitat). Inget svar skickades.';return;}
  if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
  const rad=stanna?beslutRader.find(r=>r.id===id):null,pausArgs=rad?{p_projekt:rad.project_id,p_orsak:STANNA_ORSAK}:null;
  if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs))){status.textContent='Projektet kunde inte pausas härifrån. Inget svar skickades.';return;}
+ const slapp=()=>kort.querySelectorAll('button').forEach(b=>{b.disabled=b.dataset?.svar==='ja'&&(beslutOlast.has(id)||beslutBaslinje.has(id)&&!beslutRapportLast.has(id));});
  kort.querySelectorAll('button').forEach(b=>b.disabled=true);
  if(stanna){
   status.textContent='Pausar projektet efter denna del…';
   const p=await sb.rpc('zeus_projekt_pausa_checkpoint',pausArgs);
-  if(p.error&&!/pausas redan/.test(String(p.error.message||''))){status.textContent='Pausen sparades inte, inget svar skickades: '+String(p.error.message||'').replace(/^zeus_spärr:\s*/,'');kort.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
+  if(p.error&&!/pausas redan/.test(String(p.error.message||''))){status.textContent='Pausen sparades inte, inget svar skickades: '+String(p.error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
  }
  status.textContent=stanna?'Projektet stannar efter denna del. Sparar ja…':'Sparar…';
  const {error}=await sb.rpc('zeus_agarbeslut_svara',args);
- if(error){status.textContent=(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+String(error.message||'').replace(/^zeus_spärr:\s*/,'');kort.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
+ if(error){status.textContent=(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+String(error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
  toast(stanna?'Ja sparat. Zeus verkställer och stannar efter denna del.':svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
  await vyBeslut();
 }
 document.addEventListener('click',e=>{
  const f=e.target.closest?.('[data-filter]');if(f){beslutFilter=f.dataset.filter;ritaBeslut();return;}
  if(e.target.closest?.('[data-larm-alla]')){svaraAllaLarm();return;}
+ const br=e.target.closest?.('[data-baslinje-rapport]');if(br){const kort=br.closest('.beslut');if(kort)oppnaBaslinjeRapport(kort.dataset.id);return;}
  const dk=e.target.closest?.('[data-beslut-detalj]');if(dk){const kort=dk.closest('.beslut');if(kort)oppnaBeslutDetalj(kort.dataset.id);return;}
  const s=e.target.closest?.('[data-svar]');if(s){const kort=s.closest('.beslut');if(kort)svaraBeslut(kort,s.dataset.svar,s.dataset.stanna==='1');}
 });
@@ -7310,13 +7393,15 @@ function kartaRattaSenasteBygge(audit,B){
 // Knapparna visas bara när frågans rad i zeus_agarbeslut faktiskt lästes, med status vantar och med vid_ja och
 // vid_nej. Kunde raden inte läsas (lasAgarbeslutRader ger då en tom lista) visas inga knappar, bara en länk till
 // Beslutskön, så att ingen svarar utan att se vad svaret betyder.
+// 237 (Qodo #560, fynd 3): en baslinje (bunt baslinje) besvaras bara i Beslutskön, där hela rapporten med citaten
+// visas innan Proceed släpps; här står bara länken dit.
 let kartaSvarVid=new Map();   // id -> {ja,nej,status} ur zeus_agarbeslut; saknas raden är svaren olästa
 const kartaSvarLage={};       // id -> {upptagen:'ja'|'nej'|'', last, klar, text}
 // Läser bara; kartaSvarSatt gör ögonblicksbilden gällande när vyKarta vet att omläsningen fortfarande är den senaste.
 async function kartaSvarLas(ko){
  const ids=ko&&!ko.fel&&Array.isArray(ko.data)?ko.data.filter(r=>r.kalla==='agarbeslut').map(r=>r.id):[];
  const rader=await lasAgarbeslutRader(ids),text=v=>typeof v==='string'?v.trim():'';
- return {ko,ids,vid:new Map(rader.map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),status:a.status}]))};
+ return {ko,ids,vid:new Map(rader.map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),status:a.status,bunt:a.bunt}]))};
 }
 function kartaSvarSatt(b){
  kartaSvarVid=b.vid;
@@ -7329,12 +7414,14 @@ function kartaSvarSatt(b){
   if(borta||(!s.klar&&!s.last&&status&&status!=='vantar'))delete kartaSvarLage[id];
  }
 }
-// 'ok' när frågan kan besvaras här, 'olast' när den väntar i kön men svaren inte kunde läsas, annars null.
+// 'ok' när frågan kan besvaras här, 'olast' när den väntar i kön men svaren inte kunde läsas, 'baslinje' för en
+// baslinje (svaras i Beslutskön efter hela rapporten), annars null.
 function kartaSvarStatus(o){
  const id=o&&o.svar;if(!id||!UUID_RE.test(id))return null;
  const v=kartaSvarVid.get(id);
  if(!v)return 'olast';
  if(v.status!=='vantar')return null;
+ if(v.bunt==='baslinje')return 'baslinje';
  return v.ja&&v.nej?'ok':'olast';
 }
 // Frågans id om den kan besvaras här, annars null.
@@ -7346,7 +7433,8 @@ function kartaSvarHtml(o,panel){
  const id=o.svar,s=kartaSvarLage[id]||{},vid=kartaSvarVid.get(id)||{},av=s.upptagen||s.last||s.klar?' disabled':'';
  const kort=String(o.text||'').trim();
  if(!panel)return '<span class="karta-svar dampad" data-karta-svar-rad="'+esc(id)+'">'+(kort?esc(kort.length>140?kort.slice(0,140)+'…':kort)+' ':'')
-  +'<b>'+(lage==='ok'?'Öppna för att svara Ja eller Nej.':'Svara i Beslutskön.')+'</b>'+(s.text?' '+esc(s.text):'')+'</span>';
+  +'<b>'+(lage==='ok'?'Öppna för att svara Ja eller Nej.':lage==='baslinje'?'Läs hela rapporten och svara i Beslutskön.':'Svara i Beslutskön.')+'</b>'+(s.text?' '+esc(s.text):'')+'</span>';
+ if(lage==='baslinje')return '<div class="karta-svar" data-karta-svar-baslinje="'+esc(id)+'"><p role="status">Läs hela rapporten med filcitaten innan du svarar. Den visas i Beslutskön, där du svarar Proceed eller Adjust.</p><div class="rad"><a class="knapp-lank" href="#beslut">Öppna beslutskön →</a></div></div>';
  if(lage==='olast')return '<div class="karta-svar" data-karta-svar-olast="'+esc(id)+'"><p role="status">Svaren kunde inte läsas – svara i Beslutskön.</p><div class="rad"><a class="knapp-lank" href="#beslut">Öppna beslutskön →</a></div></div>';
  const belopp=(kartaData?.ko?.data||[]).find(r=>r.id===id)?.belopp_sek;
  const knapp=(v,t)=>'<button type="button"'+(v==='ja'?' class="primar"':'')+' data-karta-ja="'+v+'"'+av+'>'+(s.upptagen===v?'Sparar…':t)+'</button>';

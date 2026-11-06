@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import unittest
+from urllib.parse import quote
 
 from cloud import provision
 from cloud.github_app import AppTokenError, installation_token_import
@@ -41,7 +42,7 @@ class GitHubFake:
         if path == base:
             return 200, json.dumps({'id': self.repo_id, 'full_name': self.full_name, 'private': True, 'fork': self.fork,
                                     'owner': {'login': self.owner}, 'default_branch': self.branch}).encode()
-        if path == base + '/git/ref/heads/' + self.branch:
+        if path == base + '/git/ref/heads/' + quote(self.branch, safe='/'):
             return 200, json.dumps({'object': {'sha': 'a' * 40}}).encode()
         if path == base + '/git/trees/' + 'a' * 40 + '?recursive=1':
             return 200, json.dumps({'sha': 'b' * 40, 'tree': [
@@ -107,6 +108,21 @@ class ImportVerificationTests(unittest.TestCase):
         self.assertEqual(result['status'], 'klar')
         self.assertIn(('api.github.com', '/repos/Carneteg/Aurefold/git/ref/heads/claude/interactive-house-map-rzboaq', 'GET'),
                       fake.calls)
+
+    def test_every_valid_default_branch_is_read_url_encoded(self):
+        # Qodo #560, fynd 6: git godtar namn utanför [A-Za-z0-9._/-]; de läses, kodade i sökvägen.
+        for branch, kodad in (('release+2026', 'release%2B2026'), ('utveckling/ö', 'utveckling/%C3%B6'),
+                              ('v1@2026', 'v1%402026'), ('fix#12', 'fix%2312')):
+            fake = GitHubFake(self, branch=branch)
+            result = provision.verify_import(dict(JOB), gh=provision.API('github', 'synthetic-key', fake), gate=lambda: None)
+            self.assertEqual(result['status'], 'klar')
+            self.assertIn(('api.github.com', '/repos/Carneteg/Mingle/git/ref/heads/' + kodad, 'GET'), fake.calls)
+        # Namn som git inte godtar för en gren stoppas före anropet.
+        for branch in ('a..b', 'x~1', 'x^', 'a:b', 'a?b', 'a*b', 'a[b', 'a\\b', 'a b', '-x', '/x', 'x/', 'x.', 'a//b',
+                       'x.lock', 'a/.dold', '.dold', 'a@{1}', '@', 'a\x7fb', 'a\tb', '', 'x' * 201):
+            with self.assertRaises(Blocked, msg=repr(branch)) as e:
+                provision._ref_path(branch)
+            self.assertEqual(e.exception.code, 'configuration')
 
     def test_missing_app_access_is_a_permission_hindrance(self):
         def denied(host, path, headers, maximum, *, method='GET', body=None):
@@ -226,6 +242,27 @@ class UnderlagTests(unittest.TestCase):
         receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
                                    storage=lambda path: None, request=GitHubFake(self))
         self.assertEqual(receipt['status'], 'blockerad')
+
+    def test_failed_structure_or_commits_is_a_hindrance_not_a_gap(self):
+        # Qodo #560, fynd 5: filstrukturen eller commitarna som inte kan läsas ger ett hinder, inga utdrag och ingen
+        # klar omgång (annars rensas begäran och analysen startar utan repots bevis).
+        for del_, status, kod in (('/git/trees/', 502, 'unavailable'), ('/commits?', 403, 'permission'),
+                                  ('/git/trees/', 200, 'configuration')):
+            self.sent = []
+            fake = GitHubFake(self)
+
+            def svar(host, path, headers, maximum, *, method='GET', body=None, fake=fake, del_=del_, status=status):
+                if del_ in path:
+                    fake.calls.append((host, path, method))
+                    return status, b'{"message":"fel"}'
+                return fake(host, path, headers, maximum, method=method, body=body)
+            receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                       storage=lambda path: self.owner_file, request=svar)
+            self.assertEqual(receipt['status'], 'blockerad', del_)
+            klar = [a['p_result'] for n, a in self.sent if n == 'zeus_projekt_underlag_klar']
+            self.assertEqual([{k: v for k, v in r.items() if k != 'orsak'} for r in klar], [{'status': 'blockerad', 'code': kod}], del_)
+            self.assertTrue(all(len(r.get('orsak', 'xxx')) >= 3 for r in klar), del_)
+            self.assertFalse([a for n, a in self.sent if n == 'zeus_projekt_underlag_fil'], del_)
 
     def test_underlag_with_another_repository_id_is_a_conflict(self):
         self.job['repo_id'] = '5'

@@ -53,7 +53,9 @@ function setup(data, rpcFel = {}) {
 }
 
 (async () => {
-  const ok = { zeus_beslutsko: ko, zeus_cell_ekonomi: celler, zeus_handelselogg: handelser, zeus_roadmap: roadmap, zeus_audit: audit };
+  // Ägarbeslutens rader i zeus_agarbeslut: en fråga vars rad inte kan läsas får inget Ja (237, granskningen av 0fdfbcde).
+  const agarRader = [{ id: U(1), typ: 'ovrigt', status: 'vantar', project_id: null }, { id: U(3), typ: 'ovrigt', status: 'vantar', project_id: U(9) }];
+  const ok = { zeus_beslutsko: ko, zeus_agarbeslut: agarRader, zeus_cell_ekonomi: celler, zeus_handelselogg: handelser, zeus_roadmap: roadmap, zeus_audit: audit };
   let s = setup(ok);
   // Beslutskön: hög prioritet först, sedan förfallodatum; HTML i rubriken visas som text.
   assert.deepEqual(s.ctx.sorteraKo(ko).map((r) => r.id), [U(2), U(3), U(1)]);
