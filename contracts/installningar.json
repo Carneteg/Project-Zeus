@@ -560,7 +560,7 @@
       "angra": true,
       "status": "migration 146",
       "sites": "att_bygga",
-      "anmarkning": "Gemensamt månadstak för alla arbetsytor och kostnadsvägar (C1 §7, Tobias 2026-10-22: 500 kr; 2026-10-29: 2 500 kr, migration 177). Förbrukat plus aktiva reservationer prövas mot det under ett globalt lås."
+      "anmarkning": "Gemensamt månadstak för alla arbetsytor och kostnadsvägar (C1 §7, Tobias 2026-10-22: 500 kr; 2026-10-29: 2 500 kr, migration 177; 2026-11-06: 10 000 kr, migration 255). Förbrukat plus aktiva reservationer prövas mot det under ett globalt lås."
     },
     {
       "id": "vaxel.websok_sek_per_sokning",
