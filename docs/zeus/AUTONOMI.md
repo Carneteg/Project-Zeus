@@ -155,7 +155,9 @@ Grundregeln:
    `contracts/zeus/governance.v1.json`), eskaleringstrappan och taken. Misslyckas den går frågan till Tobias.
    Spärrarna ändras inte av detta. Källa: Tobias 2026-11-06, "Lös hinder aktivt: utred, prova alternativ och ta hjälp
    av andra modeller" och "Sluta kedjan så att avslutade eller misslyckade uppdrag automatiskt leder till rätt nästa
-   åtgärd", och samma dag hans ja till planens steg "samma fel två gånger → undersökningsuppdrag före fråga".
+   åtgärd", och samma dag hans ja till planens steg "samma fel två gånger → undersökningsuppdrag före fråga". Tobias
+   bekräftade också regeln i chatten samma dag ("no, you are right"): exakt en undersökningsorder inom försöken,
+   trappan och taken, och först om den misslyckas får han frågan.
 5. **Frågor till Tobias.** Zeus frågar bara om det som är BK-B eller BK-C och om tolkningar som ger väsentligt olika
    produkter. Övriga tekniska val gör Zeus själv.
 6. **"Klar".** Något får kallas klart först när det är verifierat på den levererade versionen (exakt head eller det
