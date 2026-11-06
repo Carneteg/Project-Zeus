@@ -141,16 +141,23 @@ Grundregeln:
 
 ### Reglerna
 
-1. **Underkännande.** En granskare får säga NACK bara med ett konkret krav som inte är uppfyllt eller en kontroll som
-   visar fel. NACK:en namnger kravet eller kontrollen. Saknade bevis eller osäkerhet är inget NACK, utan en uppgift.
+1. **Underkännande.** En granskare säger normalt NACK bara med ett konkret krav som inte är uppfyllt eller en kontroll
+   som visar fel. NACK:en namnger kravet eller kontrollen. Saknade bevis eller osäkerhet blir normalt en uppgift, inte
+   ett NACK. Saknade bevis hindrar ACK och "klar" tills uppgiften är gjord.
 2. **Saknade tester.** Saknas tester blir det en uppgift för byggaren i samma order, inte ett underkännande.
-3. **Granskningens djup följer beslutsklassen.** BK-A: grön CI och en oberoende granskare (villkoren för merge ovan).
-   BK-C: full granskning och en människa.
-4. **Samma fel två gånger.** Ordern stoppas som förut, men nästa steg är en undersökningsuppgift med en annan väg
-   eller en annan modell, inte en fråga till Tobias. Först när också den misslyckas går frågan till Tobias. Spärrarna
-   (eskaleringstrappan, försöken, taken) ändras inte av detta.
-5. **Frågor till Tobias (BK-B).** Bara om inriktning, tolkningar som ger väsentligt olika produkter, människor,
-   pengar och publicering. Tekniska val gör Zeus själv.
+3. **Granskningens djup följer beslutsklassen.**
+   - BK-A: grön CI och en oberoende granskare (villkoren för merge ovan).
+   - BK-B: som BK-A, plus att en människa granskar och godkänner.
+   - BK-C: full granskning, det vill säga grön CI, en oberoende granskare från en annan leverantör som går igenom
+     varje ändrad rad mot kraven och risken, och en människa som godkänner exakt den head som mergas.
+4. **Samma fel två gånger.** Ordern stoppas som förut. Nästa steg är exakt en undersökningsorder med en annan väg
+   eller en annan modell, inte en fråga till Tobias. Undersökningsordern omfattas själv av försöken (`attempts` i
+   `contracts/zeus/governance.v1.json`), eskaleringstrappan och taken. Misslyckas den går frågan till Tobias.
+   Spärrarna ändras inte av detta. Källa: Tobias 2026-11-06, "Lös hinder aktivt: utred, prova alternativ och ta hjälp
+   av andra modeller" och "Sluta kedjan så att avslutade eller misslyckade uppdrag automatiskt leder till rätt nästa
+   åtgärd", och samma dag hans ja till planens steg "samma fel två gånger → undersökningsuppdrag före fråga".
+5. **Frågor till Tobias.** Zeus frågar bara om det som är BK-B eller BK-C och om tolkningar som ger väsentligt olika
+   produkter. Övriga tekniska val gör Zeus själv.
 6. **"Klar".** Något får kallas klart först när det är verifierat på den levererade versionen (exakt head eller det
    som faktiskt är i drift).
 7. **Rapporter.** Varje rapport har tre delar: fungerar, under utveckling, nästa steg.
