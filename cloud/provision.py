@@ -472,6 +472,10 @@ def collect(job, *, gh, storage):
         status, tree = gh.call(path + '/git/trees/' + head + '?recursive=1', maximum=4_000_000)
         if status != 200 or not isinstance(tree, dict) or not isinstance(tree.get('tree'), list):
             gh.denied(status, tree)
+        if job['djup'] == 'djup' and tree.get('truncated') is not False:
+            # Qodo #560: a truncated tree is not the whole repository; a deep read on it would look complete.
+            raise Blocked('github', 'configuration', None,
+                          'GitHub gav ett avkortat filträd för ' + job['repo'] + '; djup läsning går inte, välj standard')
         paths, blobs = [], {}
         for t in tree['tree']:
             if (isinstance(t, dict) and t.get('type') == 'blob' and isinstance(t.get('path'), str)

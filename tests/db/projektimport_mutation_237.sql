@@ -318,7 +318,27 @@ select pg_temp.mutera('zeus_baslinje_kontroll(uuid,integer,jsonb)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_baslinje_kontroll(uuid,integer,jsonb)',
-  'if v_adm is not null then', 'if false then', 'läsdjup');
+  'if v_adm is not null then
+      raise exception ''zeus_spärr: rapporten säger', 'if false then
+      raise exception ''zeus_spärr: rapporten säger', 'läsdjup');
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_kontroll(uuid,integer,jsonb)',
+  'if v_adm is not null then
+      raise exception ''zeus_spärr: adminsidans sökväg', 'if false then
+      raise exception ''zeus_spärr: adminsidans sökväg', 'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_kontroll(uuid,integer,jsonb)',
+  'where k ->> ''sokvag'' = x #>> ''{}''', 'where true or k ->> ''sokvag'' = x #>> ''{}''', 'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_import_hinder_fraga(uuid,text,text,text)',
+  'where project_id = p and hinder_nekat = v_ident) then', 'where false) then', 'läsdjup');
+rollback;
+begin;
+select pg_temp.mutera('zeus_import_hinder_svar()',
+  'set hinder_nekat = hinder_fragat where', 'set hinder_nekat = null where', 'läsdjup');
 rollback;
 begin;
 select pg_temp.mutera('zeus_baslinje_kontroll(uuid,integer,jsonb)',

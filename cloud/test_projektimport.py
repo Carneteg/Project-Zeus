@@ -25,6 +25,7 @@ class GitHubFake:
     def __init__(self, test, branch='main', repo_id=1261338101, full_name='Carneteg/Mingle', fork=False, owner=None):
         self.test, self.branch, self.repo_id, self.full_name = test, branch, repo_id, full_name
         self.fork, self.owner = fork, owner or full_name.split('/')[0]
+        self.truncated = False
         self.calls = []
         self.files = {'AGENTS.md': b'# Agents\nRead docs first.', 'README.md': 'Mingle är gratis.'.encode(),
                       'package.json': b'{"dependencies": {"expo": "57.0.0"}}',
@@ -45,7 +46,7 @@ class GitHubFake:
         if path == base + '/git/ref/heads/' + quote(self.branch, safe='/'):
             return 200, json.dumps({'object': {'sha': 'a' * 40}}).encode()
         if path == base + '/git/trees/' + 'a' * 40 + '?recursive=1':
-            return 200, json.dumps({'sha': 'b' * 40, 'tree': [
+            return 200, json.dumps({'sha': 'b' * 40, 'truncated': self.truncated, 'tree': [
                 {'path': p, 'type': 'blob', 'size': len(self.files.get(p, b'x')), 'sha': hashlib.sha1(p.encode()).hexdigest()}
                 for p in ['package.json', 'src/App.tsx', 'node_modules/x/index.js', 'src/screens/AdminScreen.tsx',
                           'assets/logo.png', 'package-lock.json']]}).encode()
@@ -303,6 +304,23 @@ class UnderlagTests(unittest.TestCase):
         self.assertLessEqual(len(fils), provision.DJUP_MAX_FILES)
         for f in fils:
             self.assertLessEqual(len(json.dumps({'p_project': PROJECT, 'p_fil': f}, ensure_ascii=True)), RPC_MAX)
+
+    def test_deep_read_on_a_truncated_tree_is_a_visible_hindrance(self):
+        self.job['djup'] = 'djup'
+        fake = GitHubFake(self)
+        fake.truncated = True
+        receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                   storage=lambda path: self.owner_file, request=fake)
+        self.assertEqual(receipt['status'], 'blockerad')
+        sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
+        self.assertEqual(sent['code'], 'configuration')
+        self.assertIn('avkortat', sent['orsak'])
+        self.assertFalse([a for n, a in self.sent if n == 'zeus_projekt_underlag_fil'])
+        # Standard reads a truncated tree as before (the structure excerpt is marked avkortad).
+        self.job['djup'] = 'standard'
+        self.sent = []
+        self.assertEqual(run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                          storage=lambda path: self.owner_file, request=fake)['status'], 'klar')
 
     def test_a_fork_or_another_owner_is_refused_with_a_reason(self):
         for fake in (GitHubFake(self, fork=True), GitHubFake(self, owner='someone-else')):
