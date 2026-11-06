@@ -105,7 +105,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "e42a2d19cf847142ffacb512afb0b3e88e52016c9f57f08d9a624e3a5264bbb7",
+    "installningar.json": "13a94ffbf8e5d80a69d05a18fc8cc8ede7e50b2c7270fc1f61553d6bfe4efe18",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -988,6 +988,60 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("Kör efter 229 och 230", status["driftordning"]["245"])
         self.assertIn("klass C", status["driftordning"]["245"])
 
+    def test_inga_smatak_bara_manadstaket_252(self):
+        """Tobias 2026-11-06: inga tak per order, plan eller körning och inga budgetfrågor; månadstaket, loop-skyddet,
+        takt-larmet och nödstoppet står kvar."""
+        sql = (MIGRATIONS / "252_inga_smatak.sql").read_text(encoding="utf-8")
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        self.assertIn("raise exception '252 kräver 245", forsta.group(0))
+        self.assertIn("to_regprocedure('zeus_ar_zeus_cell(uuid)') is not null", forsta.group(0), "252 körs före 235")
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+        # Samma särskilda värde som 235, så att 235 kan rebaseras på 252 utan att ändra det.
+        self.assertIn("returns numeric language sql immutable set search_path = '' as $$\n  select 99999999::numeric\n$$;", sql)
+        reserve = sql[sql.index("create or replace function zeus_vaxel_reserve_guard()"):]
+        reserve = reserve[:reserve.index("end $$;")]
+        self.assertIn("security definer  -- 159", reserve)
+        self.assertIn("perform zeus_budget_globalt_prova(new.kostnad_sek);", reserve)
+        self.assertIn("raise exception 'vaxel_spärr: nödstoppet är på; inga modellanrop';", reserve)
+        self.assertIn("if new.task_id is not null and zeus_smatak_prov() then", reserve)
+        # Molnet: det gemensamma taket i stället för molnets eget.
+        self.assertIn("select zeus_manad_kostnad(null) + zeus_budget_reserverat() + zeus_moln_manad_kostnad()", sql)
+        self.assertIn("else zeus_budget_global_total()\n                   + case when exists (select 1 from zeus_moln_korningar k\n"
+                      "                                        where k.id = p_egen and k.status in ('begard', 'startad'))\n"
+                      "                          then 0", sql, "den egna körningen räknas en gång (#590, P2)")
+        for fn in ("zeus_moln_start(p_korning uuid, p_github_run_id bigint)", "zeus_moln_begar_intern()",
+                   "zeus_moln_begar_bygge_intern()"):
+            kropp = sql[sql.index("create or replace function " + fn):]
+            kropp = kropp[:kropp.index("end $$;")]
+            self.assertIn("perform zeus_budget_globalt_lasa();  -- 252", kropp, fn)
+        self.assertIn("('zeus.takt_larm_sek_per_timme', '500', '500',", sql)
+        self.assertIn("select cron.schedule('zeus-takt-larm', '*/10 * * * *', 'select zeus_takt_larm()');", sql)
+        utan_kroppar = re.sub(r"(\$\w*\$).*?\1", "", sql, flags=re.S)
+        utan_kroppar = "\n".join(r for r in utan_kroppar.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(utan_kroppar, r"(?i)\bdrop\s+(table|column|function)\b|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+\s+set\b",
+                            "inga drop, delete eller update vid installationen")
+        self.assertNotRegex(sql, r"(?i)grant [^;]* to [^;]*\b(anon|authenticated)\b")
+        self.assertEqual(re.findall(r"(?im)^grant execute on function (\w+)\([^)]*\) to service_role;", sql), ["zeus_obegransad_sek"])
+        # Varje kopierat äldre självtest slår på provflaggan och av den sist.
+        kopior = re.findall(r"CREATE OR REPLACE FUNCTION public\.(zeus_selftest_\w+)\(\).*?\nAS \$\$(.*?)\$\$", sql, re.S)
+        self.assertEqual(len(kopior), 18)
+        for namn, kropp in kopior:
+            self.assertIn("perform set_config('zeus.smatak_prov', '1', true);", kropp, namn)
+            self.assertTrue(kropp.rstrip().endswith("perform set_config('zeus.smatak_prov', '', true);  -- 252\nend"), namn)
+            self.assertIn("revoke all on function public.%s() from public, anon, authenticated" % namn, sql, namn)
+        # 222 är inte i drift: dess självtest skapas bara där det redan finns.
+        self.assertIn("if to_regprocedure('public.zeus_selftest_budget_hoj_222()') is not null then", sql)
+        self.assertIn("create or replace function zeus_selftest_inga_smatak_252()", sql)
+        self.assertIn('"$DIR/inga_smatak_252.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("252", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("Kör efter 245", status["driftordning"]["252"])
+        self.assertIn("Klass C", status["driftordning"]["252"])
+        # Molnet: ett tak på zeus_obegransad_sek() är inget kostnadstak.
+        pb = (REPO / "cloud" / "projektbygge.py").read_text(encoding="utf-8")
+        self.assertIn("OBEGRANSAD_SEK = 99_999_999", pb)
+
     def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
         """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,
         så att den version som körs sist (228 eller 230, i vilken ordning som helst) alltid har kravet."""
@@ -1076,7 +1130,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 252"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

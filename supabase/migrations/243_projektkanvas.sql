@@ -2031,9 +2031,10 @@ begin
     msg := case when not (select status = 'failed' and i_felko from agent_tasks where id = tk2) then 'uppdraget hamnade inte i felkön'
                 when not zeus_byggorder_budgetstopp(o1) then 'ordern stoppades inte på budget' end;
     begin
-      -- Utan pausen kör svepet igen (rullas tillbaka); annars prövar fallet ingenting.
+      -- Utan pausen kör svepet igen (rullas tillbaka); annars prövar fallet ingenting. Före 252 höjer svepet budgeten
+      -- (229); med 252 (inga småtak) körs delen igen utan höjning.
       perform zeus_byggorder_budget_svep();
-      if not (select status = 'pending' and budget_sek > 10 from agent_tasks where id = tk2) then
+      if not (select status = 'pending' and not i_felko from agent_tasks where id = tk2) then
         msg := coalesce(msg || '; ', '') || 'svepet körde inte igen utan pausen, så fallet prövar inget';
       end if;
       raise exception 'zeus_selftest_tillbaka';
