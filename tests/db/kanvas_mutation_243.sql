@@ -146,13 +146,28 @@ rollback;
 begin;
 select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '(api[_ -]?key|', '(api[_-]?key|', '7.');
 rollback;
--- 7. Nyckeltvätten känner inte igen en Authorization-rubrik med Basic.
+-- 7. Nyckeltvätten känner inte igen en Authorization-rubrik med Basic eller Bearer.
 begin;
-select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '\s*[:=]\s*(basic\s+)?)', '\s*[:=]\s*)', '7.');
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '((basic|bearer|token|digest)\s+)?)', ')', '7.');
+rollback;
+-- 7. Ett kort värde efter en etikett (password=hunter2) går igenom i frågan.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(basic|bearer|token|digest)\s)\S*[^\s,;]'$m$, $m$(basic|bearer|token|digest)\s)\S{8,}[^\s,;]'$m$, '7.');
+rollback;
+-- 9. Ett kort värde efter en etikett (password=hunter3) går igenom i omdirigeringen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(basic|bearer|token|digest)\s)\S*[^\s,;]'$m$, $m$(basic|bearer|token|digest)\s)\S{8,}[^\s,;]'$m$, '9.');
+rollback;
+-- 7. Omdirigeringens och frågans text tvättas inte.
+begin;
+select pg_temp.mutera243('zeus_kanvas_fraga(uuid,text)', 'zeus_kanvas_utan_nycklar(v_fraga)', 'v_fraga', '7.');
+rollback;
+begin;
+select pg_temp.mutera243('zeus_kanvas_omdirigera(uuid,integer,text)', 'zeus_kanvas_utan_nycklar(v_text)', 'v_text', '9.');
 rollback;
 -- 7. Nyckeltvätten känner inte igen authorization som nyckelord.
 begin;
-select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '|nyckel|authorization)', '|nyckel)', '7.');
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '|nyckel|authorization|', '|nyckel|', '7.');
 rollback;
 -- 7. B-frågans text saknas i kontexten.
 begin;
@@ -237,4 +252,174 @@ rollback;
 begin;
 select pg_temp.mutera243('zeus_kanvas_kort_spara(uuid,jsonb)',
   'if k.status in (''pausad'', ''stoppad'') and (p ->> ''task_id'') is not null', 'if false and (p ->> ''task_id'') is not null', '15');
+rollback;
+-- 4. Återuppta hämtar inte ordern igen (planen förblir fryst).
+begin;
+select pg_temp.mutera243('zeus_kanvas_aterstall_arbete(zeus_kanvas_kort,text)',
+  'update zeus_byggorder set status = ''planerad'', uppdaterad_at = now(),', 'update zeus_byggorder set uppdaterad_at = now(),', '4.');
+rollback;
+-- 4. Återuppta anropar inte återställningen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_ateruppta(uuid,integer,text)',
+  'v_arbete := zeus_kanvas_aterstall_arbete(ny, ''kanvas_ateruppta'');', 'v_arbete := ''{}''::jsonb;', '4.');
+rollback;
+-- 4. Ett aktivt uppdrag startas inte igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_aterstall_arbete(zeus_kanvas_kort,text)',
+  'v_ok := zeus_byggorder_kor_igen(st.task_id, ob.id, true,', 'v_ok := false and zeus_byggorder_kor_igen(st.task_id, ob.id, true,', '4.');
+rollback;
+-- 4. Pausen sparar inte vad den stoppade.
+begin;
+select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
+  'from zeus_byggorder b
+   where b.id = any(v_stoppade)', 'from zeus_byggorder b
+   where false and b.id = any(v_stoppade)', '4.');
+rollback;
+-- 13. Ångra av ett stopp hämtar inte ordern igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_angra(bigint)',
+  'v_arbete := zeus_kanvas_aterstall_arbete(ny, ''kanvas_angra'');', 'v_arbete := null;', '13');
+rollback;
+-- 16. Uppdraget från felkön läggs inte tillbaka i felkön.
+begin;
+select pg_temp.mutera243('zeus_kanvas_aterstall_arbete(zeus_kanvas_kort,text)',
+  'where id = st.task_id and status = ''cancelled'';', 'where false;', '16');
+rollback;
+-- 17. En order som något annat ändrade hämtas ändå igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_aterstall_arbete(zeus_kanvas_kort,text)',
+  'when md5(to_jsonb(ob)::text) <> st.order_bild then', 'when false then', '17');
+rollback;
+-- 22. Den ersatta planens kort visas.
+begin;
+select pg_temp.mutera243_vy('zeus_projekt_kanvas', 'pl.status = ''ersatt''::text', 'false', '22');
+rollback;
+-- 21. Lösenordet i en URL tas inte bort.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$[^\s/@]+@', '\1[nyckel borttagen]@'$m$, $m$[^\s/@]{200,}@', '\1[nyckel borttagen]@'$m$, '21');
+rollback;
+-- 21. Ett värde inom "..." tas inte bort.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$)"([^"\\]|\\.)*"',$m$, $m$)"([^"\\]|\\.){200,}"',$m$, '21');
+rollback;
+-- 21. Ett värde inom '...' tas inte bort.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$)''[^'']*''',$m$, $m$)''[^'']{200,}''',$m$, '21');
+rollback;
+-- 21. En JSON-nyckel ("password":) känns inte igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$\s*:))?)["'']?\s*[:=]$m$, $m$\s*:))?)\s*[:=]$m$, '21');
+rollback;
+-- 21. Token och Digest räknas inte som schema.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '((basic|bearer|token|digest)\s+)?)', '((basic|bearer)\s+)?)', '21');
+rollback;
+-- 21. Schemaordet tas bort i stället för värdet (spärren för schemaord borta).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$|(basic|bearer|token|digest)\s)$m$, $m$)$m$, '21');
+rollback;
+-- 21. Ett kort ensamt Bearer-token går igenom.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(\mbearer\s+)(?!["'']?\[nyckel borttagen\])\S*[^\s,;]'$m$,
+  $m$(\mbearer\s+)(?!["'']?\[nyckel borttagen\])\S{7,}[^\s,;]'$m$, '21');
+rollback;
+-- 18. Ett ångrat återupptagande stoppar inte arbetet igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_angra(bigint)', 'elsif ny.status in (''pausad'', ''stoppad'') then', 'elsif false then', '18');
+rollback;
+-- 18. Kanvasens omstart skriver att budgeten höjdes.
+begin;
+select pg_temp.mutera243('zeus_byggorder_kor_igen(uuid,uuid,boolean,text,text)', $m$when p_via like 'kanvas\_%'$m$, 'when false', '18');
+rollback;
+-- 19. Ett uppdrag som togs ur felkön på en redan stoppad order sparas inte.
+begin;
+select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
+  'or (b.id = any(v_order_ids) and b.status = ''stoppad''', 'or (false and b.status = ''stoppad''', '19');
+rollback;
+-- 19. Uppdraget på en redan stoppad order läggs inte tillbaka.
+begin;
+select pg_temp.mutera243('zeus_kanvas_aterstall_arbete(zeus_kanvas_kort,text)', 'if v_hur in (''hämtad'', ''ordern orörd'') then', 'if v_hur in (''hämtad'') then', '19');
+rollback;
+-- 20. Ett nytt stopp stänger inte den tidigare öppna raden (unika indexet nekar stoppet).
+begin;
+select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
+  'aterstalld_hur = ''ersatt av ett nytt stopp''
+   where aterstalld_at is null', 'aterstalld_hur = ''ersatt av ett nytt stopp''
+   where false', '20');
+rollback;
+-- 21. Fler tecken i etikettens namn (AWS_SECRET_ACCESS_KEY=, SECRET_KEY_BASE=) känns inte igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$([_-][a-z0-9]+)*(s($m$, $m$(s($m$, '21');
+rollback;
+-- 21. credential(s), private key och access key saknas som etiketter.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$|credentials?|private[_ -]?key|access[_ -]?key)$m$, $m$)$m$, '21');
+rollback;
+-- 21. pw, pass, auth och key saknas som etiketter.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(pw(?=["'']?\s*[:=])|(pass|auth|key)(?=$m$, $m$(pw_saknas(?=["'']?\s*[:=])|(pass_saknas)(?=$m$, '21');
+rollback;
+-- 21. De korta etiketterna matchar mitt i ett ord (monkey=, bypass= tvättas).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(?<![a-z0-9])(pw(?=$m$, $m$(pw(?=$m$, '21');
+rollback;
+-- 21. En URL utan användarnamn (redis://:x@host) tvättas inte.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$://[^\s/:@]*:)$m$, $m$://[^\s/:@]+:)$m$, '21');
+rollback;
+-- 21. Ett \" inuti ett värde avslutar värdet.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$"([^"\\]|\\.)*"'$m$, $m$"[^"]*"'$m$, '21');
+rollback;
+-- 21. Slacks webhook-URL tvättas inte.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$hooks\.slack\.com/services/[A-Za-z0-9/_-]+$m$, $m$hooks\.slack\.com/services/[A-Za-z0-9/_-]{200,}$m$, '21');
+rollback;
+-- 21. De korta etiketterna godtar : (Auth: klar tvättas).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(pass|auth|key)(?=["'']?\s*=)$m$, $m$(pass|auth|key)(?=["'']?\s*[:=])$m$, '21');
+rollback;
+-- 21. Namnet får fortsätta med bokstäver direkt efter ordet (Nyckeltal:, Tokens:, Secretary: tvättas).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$([_-][a-z0-9]+)*(s($m$, $m$[a-z0-9_-]*(s($m$, '21');
+rollback;
+-- 21. Ändelseorden efter etiketten saknas (secretKey:, SECRETKEY=, awsSecretKey= går igenom).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(key|id|base|pem|token|secret|value)*$m$, '', '21');
+rollback;
+-- 21. Ändelseorden id, base och pem saknas (accessKeyId:, privateKeyPem:, secretKeyBase= går igenom).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(key|id|base|pem|token|secret|value)*$m$, $m$(key|token|secret|value)*$m$, '21');
+rollback;
+-- 21. Vilka bokstäver som helst får följa etiketten i stället för ändelseorden (Secretary:, tokenomics: tvättas).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(key|id|base|pem|token|secret|value)*$m$, $m$[a-z]*$m$, '21');
+rollback;
+-- 21. Plural känns inte igen (SECRETS=, TOKENS=, API_KEYS= går igenom).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(s(?=["'']?=|["'']\s*:))?$m$, '', '21');
+rollback;
+-- 21. Plural godtas med : utan citattecken (Tokens: 120000, apikeys: tre tvättas).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(s(?=["'']?=|["'']\s*:))?$m$, $m$(s(?=["'']?\s*[:=]))?$m$, '21');
+rollback;
+-- 21. Plural godtas med blanksteg före = (Tokens = 120000 tvättas).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(s(?=["'']?=|$m$, $m$(s(?=["'']?\s*=|$m$, '21');
+rollback;
+-- 21. De korta etiketterna känns inte igen som JSON-nyckel ("key": , "auth": går igenom).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$|((?<=["''])(pw|pass|auth|key)s?(?=["'']\s*:))$m$, '', '21');
+rollback;
+-- 21. JSON-nyckeln kräver inget citattecken före ("monkey": tvättas).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(?<=["''])(pw|pass|auth|key)$m$, $m$(pw|pass|auth|key)$m$, '21');
+rollback;
+-- 21. Pluralen av en kort etikett som JSON-nyckel känns inte igen ("keys": går igenom).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(pw|pass|auth|key)s?(?=$m$, $m$(pw|pass|auth|key)(?=$m$, '21');
+rollback;
+-- 21. pw med : känns inte igen (pw: hunter2 går igenom).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$(pw(?=["'']?\s*[:=])|$m$, $m$(pw(?=["'']?\s*=)|$m$, '21');
 rollback;
