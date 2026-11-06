@@ -878,6 +878,10 @@ class Leverantorer(unittest.TestCase):
         self.assertIn('"PGRST202"', skript)
         wf = (REPO / ".github" / "workflows" / "zeus-merge-vakt.yml").read_text(encoding="utf-8")
         self.assertNotRegex(wf, r":\s*write\b")
+        # Granskningen av #578: skriptet körs från commiten före pushen; migrationer och edge functions är alltid BK-C.
+        self.assertIn("ref: ${{ github.event.before }}", wf)
+        self.assertIn('    "supabase/migrations/",\n    "supabase/functions/",', skript)
+        self.assertNotIn("RISKRADER", skript)
 
     def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
         """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,

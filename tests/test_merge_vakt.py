@@ -129,6 +129,10 @@ class Arbetsflode(unittest.TestCase):
         # 246: läsrätt till check runs och commit-statusar för BK-A-bedömningen, ingen skrivrätt.
         self.assertEqual(perms, "  contents: read\n  pull-requests: read\n  checks: read\n  statuses: read\n")
         self.assertIn("environment: zeus-cloud", self.text)
+        # 246 (granskningen av #578): skriptet körs från commiten före pushen, inte från den mergade koden.
+        self.assertIn("ref: ${{ github.event.before }}", self.text)
+        self.assertNotIn("ref: ${{ github.sha }}", self.text)
+        self.assertIn("GITHUB_SHA: ${{ github.sha }}", self.text)
         self.assertNotIn("pull_request_target", self.text)
 
     def test_actions_ar_lasta_som_verkstallarens(self):
@@ -157,7 +161,8 @@ def bk_a_svar(andra=None):
     svar = {
         ("GET", GH + "/commits/" + SHA + "/pulls"): (200, [pr(575)]),
         ("GET", GH + "/pulls/575"): (200, {"number": 575, "merged_by": {"login": "Carneteg"}, "merge_commit_sha": SHA,
-                                          "head": {"sha": HEAD}, "commits": 3, "changed_files": 2}),
+                                          "head": {"sha": HEAD}, "commits": 3, "changed_files": 2,
+                                          "merged_at": "2026-11-06T15:00:00Z"}),
         ("GET", GH + "/commits/" + SHA): (200, {"sha": SHA, "parents": [{"sha": FORALDER}], "files": [
             {"filename": "sites-admin/v3/src/js/60-cockpit.js", "patch": "@@ -1 +1 @@\n-a\n+b"}]}),
         ("GET", GH + "/commits/" + FORALDER + "/pulls"): (200, [pr(574, sha=FORALDER)]),
@@ -171,7 +176,8 @@ def bk_a_svar(andra=None):
         ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, [
             {"context": "vercel", "state": "success"}, {"context": "vercel", "state": "pending"}]),
         ("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, [
-            {"body": ACK, "author_association": "OWNER", "user": {"login": "Carneteg"}, "html_url": "https://x/1"}]),
+            {"body": ACK, "author_association": "OWNER", "user": {"login": "Carneteg"}, "html_url": "https://x/1",
+             "created_at": "2026-11-06T14:00:00Z"}]),
         ("GET", GH + "/pulls/575/reviews?per_page=100&page=1"): (200, []),
         ("POST", RPC): (200, 77),
     }
@@ -210,7 +216,9 @@ class BkA(unittest.TestCase):
         for namn in (".github/workflows/zeus-drift.yml", "scripts/merge_vakt.py", "cloud/github_app.py", "CLAUDE.md",
                      "docs/zeus/AUTONOMI.md", ".claude/settings.json", "contracts/zeus/governance.v1.json",
                      "cloud/vercel_keys.py", "supabase/functions/nyckelkontroll/index.ts", "cloud/qodo_tester.py",
-                     "cloud/projektpr.py", "desktop_agent_v1_2.py", "docs/BESLUTSKO.md", "config/.env.prod"):
+                     "cloud/projektpr.py", "desktop_agent_v1_2.py", "docs/BESLUTSKO.md", "config/.env.prod",
+                     "cloud/preview_http.py", "cloud/projektbygge.py", "cloud/forbedomning.py", "cloud/bevis.py",
+                     "cloud/molnbygge.py", "sokvagar.py", "leverans.py"):
             with self.subTest(namn=namn):
                 a = self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
                     {"filename": namn, "patch": "@@ -1 +1 @@\n-a\n+b"}])}), "C-listan")
@@ -221,25 +229,25 @@ class BkA(unittest.TestCase):
             {"filename": "docs/gammal.md", "previous_filename": ".github/workflows/zeus-qodo-tester.yml", "patch": ""}])}),
             "C-listan")
 
-    def test_migration_med_riskrad_eller_utan_diff_ger_fraga(self):
-        fall = {
-            "drop table zeus_x;": "rör", "create policy p on t for select to anon using (true);": "rör",
-            "alter table t disable row level security;": "rör", "delete from zeus_x;": "rör",
-            "update zeus_installningar set varde = '0';": "rör", "grant execute on function f() to anon;": "rör",
-            "perform cron.unschedule('zeus-merge-vakt');": "rör", "select zeus_merge_vakt();": "rör",
-        }
-        for rad, skal in fall.items():
-            with self.subTest(rad=rad):
+    def test_varje_migration_och_edge_function_ger_fraga(self):
+        """Granskningen av #578 (P2-2): ingen radbedömning; varje ändring där är BK-C."""
+        for namn, patch in (("supabase/migrations/250_x.sql", "+create or replace function zeus_x() returns int language sql as $$ select 1 $$;"),
+                            ("supabase/migrations/250_x.sql", "+alter table public.\"x\"\n+  drop kol;"),
+                            ("supabase/migrations/STATUS.json", "+  \"250\": \"x\""),
+                            ("supabase/functions/vaxel/core.ts", "+// kommentar")):
+            with self.subTest(namn=namn):
                 self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
-                    {"filename": "supabase/migrations/250_x.sql", "patch": "@@ -0,0 +1 @@\n+" + rad}])}), skal)
-        self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
-            {"filename": "supabase/migrations/250_x.sql"}])}), "diffen saknas")
-        # En ofarlig migration står inte i C-listan.
-        kod, http, _ = kor(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
-            {"filename": "supabase/migrations/250_x.sql",
-             "patch": "@@ -0,0 +1 @@\n+create or replace function zeus_x() returns int language sql as $$ select 1 $$;"},
-            {"filename": "sites-admin/x.js", "patch": "@@ -1 +1 @@\n-a\n+b"}])}))
-        self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
+                    {"filename": namn, "patch": "@@ -0,0 +1 @@\n" + patch}])}), "C-listan: supabase/")
+
+    def test_mergevaktens_egen_kod_ger_aldrig_auto(self):
+        """Granskningen av #578 (P2-1): oberoende av C-listan ger en ändring av mergevakten själv ingen auto."""
+        with mock.patch.object(v, "C_MAPPAR", ()), mock.patch.object(v, "C_FILER", ()):
+            for namn in ("scripts/merge_vakt.py", ".github/workflows/zeus-merge-vakt.yml",
+                         "supabase/migrations/217_larm_utanfor_flodet.sql", "supabase/migrations/246_mergevakt_bk_a.sql"):
+                with self.subTest(namn=namn):
+                    a = self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
+                        {"filename": namn, "patch": "@@ -1 +1 @@\n-a\n+b"}])}), "mergevakten själv")
+                    self.assertEqual(a["egen_kod"], [namn])
 
     def test_alla_filer_maste_lasas(self):
         svar = bk_a_svar()
@@ -253,7 +261,9 @@ class BkA(unittest.TestCase):
                 ([], [], "vantar"),
                 ([{"name": "k", "status": "completed", "conclusion": "success"}], [{"context": "v", "state": "pending"}], "vantar"),
                 ([{"name": "k", "status": "completed", "conclusion": "success"}], [{"context": "v", "state": "failure"}], "rod"),
-                ([{"name": "k", "status": "completed", "conclusion": "action_required"}], [], "rod")):
+                ([{"name": "k", "status": "completed", "conclusion": "action_required"}], [], "rod"),
+                ([{"name": "k", "status": "completed", "conclusion": "skipped"},
+                  {"name": "l", "status": "completed", "conclusion": "neutral"}], [], "vantar")):
             with self.subTest(lage=lage, runs=runs, statusar=statusar):
                 a = self.assert_inte_auto(bk_a_svar({
                     ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"check_runs": runs}),
@@ -274,17 +284,39 @@ class BkA(unittest.TestCase):
             ("Oberoende granskning: ACK " + HEAD, "CONTRIBUTOR"),
             ("Oberoende granskning: ACK " + HEAD.upper(), "OWNER"),      # versaler räknas inte
         ]
+        fall += [
+            ("```\n" + ACK + "```\n", "OWNER"),                          # i ett kodblock
+            ("~~~text\n" + ACK + "~~~", "OWNER"),
+        ]
         for body, assoc in fall:
             with self.subTest(body=body, assoc=assoc):
                 self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
-                    {"body": body, "author_association": assoc, "user": {"login": "x"}}])}), "ingen rad")
+                    {"body": body, "author_association": assoc, "user": {"login": "x"},
+                     "created_at": "2026-11-06T14:00:00Z"}])}), "ingen rad")
+        # ACK efter mergen, eller utan tid, räknas inte.
+        for tid in ("2026-11-06T15:00:01Z", "2026-11-06T15:00:00Z", None):
+            with self.subTest(tid=tid):
+                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
+                    {"body": ACK, "author_association": "OWNER", "user": {"login": "x"}, "created_at": tid}])}), "före mergen")
+        # En review med begärda ändringar eller som avfärdats är inget ACK.
+        for state in ("CHANGES_REQUESTED", "DISMISSED"):
+            with self.subTest(state=state):
+                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, []), ("GET", GH + "/pulls/575/reviews?per_page=100&page=1"):
+                    (200, [{"body": ACK, "state": state, "author_association": "OWNER", "user": {"login": "r"},
+                            "submitted_at": "2026-11-06T14:00:00Z"}])}), "ingen rad")
+        # Text före och efter kodblocket räknas.
+        kod, http, _ = kor(bk_a_svar({("GET", GH + kom): (200, [
+            {"body": "```\nlogg\n```\n" + ACK, "author_association": "OWNER", "user": {"login": "x"},
+             "created_at": "2026-11-06T14:00:00Z"}])}))
+        self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
         # Ett NACK för samma head vinner, också efter ett ACK.
         self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
-            {"body": ACK, "author_association": "OWNER", "user": {"login": "a"}},
+            {"body": ACK, "author_association": "OWNER", "user": {"login": "a"}, "created_at": "2026-11-06T14:00:00Z"},
             {"body": "Oberoende granskning: NACK " + HEAD, "author_association": "MEMBER", "user": {"login": "b"}}])}), "NACK")
         # ACK i en review räcker.
         kod, http, _ = kor(bk_a_svar({("GET", GH + kom): (200, []), ("GET", GH + "/pulls/575/reviews?per_page=100&page=1"):
-                                        (200, [{"body": ACK, "author_association": "COLLABORATOR", "user": {"login": "r"}}])}))
+                                        (200, [{"body": ACK, "state": "APPROVED", "author_association": "COLLABORATOR",
+                                                "user": {"login": "r"}, "submitted_at": "2026-11-06T14:00:00Z"}])}))
         self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
         self.assertEqual(auto_av(http)["ack_av"], "r")
 
@@ -354,8 +386,8 @@ class BkA(unittest.TestCase):
         for n in sorted(namn):
             with self.subTest(namn=n):
                 self.assertIsNotNone(v.c_orsak(n if not n.endswith("/") else n + "x.txt"), n)
-        for ok in ("sites-admin/v3/src/js/60-cockpit.js", "docs/zeus/builds/O7b.md", "supabase/migrations/STATUS.json",
-                   "tests/test_contracts.py", "sites-admin/src/css/00-tokens.css", "cloud/molnbygge.py"):
+        for ok in ("sites-admin/v3/src/js/60-cockpit.js", "docs/zeus/builds/O7b.md", "docs/reviews/MIGRATION-244-DRIFT.md",
+                   "tests/test_contracts.py", "sites-admin/src/css/00-tokens.css", "cloud/pipeline.py"):
             self.assertIsNone(v.c_orsak(ok), ok)
 
 

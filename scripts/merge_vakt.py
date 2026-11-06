@@ -12,14 +12,19 @@ villkor och skickar bedömningen med (zeus_merge_rapportera med fyra argument, p
   1. pushen är PR:ens egen merge-commit (merge_commit_sha) och en squash: en förälder, och föräldern hör inte
      till samma PR (en rebase-merge med flera commits gör det);
   2. alla check runs och commit-statusar på PR:ens head är klara och gröna (success, neutral, skipped), minst en
-     check run, ingen röd och ingen som väntar;
-  3. ingen ändrad fil (eller tidigare namn vid flytt) står i C-listan (C_LISTA nedan, från docs/zeus/AUTONOMI.md),
-     och ingen migration eller edge function har en ändrad rad som rör RLS/auth, destruktiv SQL, nycklar eller
-     larmen i 217 (RISKRADER); saknas diffen för en sådan fil räknas den som träff;
+     check run med success, ingen röd och ingen som väntar;
+  3. ingen ändrad fil (eller tidigare namn vid flytt) står i C-listan (C_MAPPAR, C_FILER och C_NAMN nedan, från
+     docs/zeus/AUTONOMI.md). Varje ändring under supabase/migrations/ och supabase/functions/ räknas som träff
+     (granskningen av #578: ett radmönster kan inte avgöra om SQL är destruktiv eller rör RLS/auth);
   4. en kommentar eller review på PR:en från ägaren, en medlem eller en medarbetare (author_association OWNER,
-     MEMBER eller COLLABORATOR) har en egen rad exakt
+     MEMBER eller COLLABORATOR), skriven före mergen, har en egen rad utanför kodblock exakt
         Oberoende granskning: ACK <hela head-sha:n, 40 tecken>
-     för PR:ens slutliga head, och ingen sådan rad säger NACK för samma head.
+     för PR:ens slutliga head, och ingen sådan rad säger NACK för samma head. En review med begärda ändringar
+     eller som avfärdats räknas inte som ACK.
+Dessutom ger en PR som ändrar mergevakten själv (EGEN_KOD: skriptet, .github/ och migrationerna 217 och 246) aldrig
+auto, oberoende av C-listan. Workflowet kör skriptet från commiten före pushen (github.event.before), så att en PR
+aldrig bedöms av sin egen nya kod. Alla agenter kommenterar i dag med ägarens GitHub-konto: att granskaren är
+oberoende är en överenskommelse som ACK-raden intygar, inte något skriptet kan kontrollera.
 Databasen prövar bedömningen igen (bara service_role kan skicka den) och ställer ingen fråga för en merge som
 håller allt; den loggas i zeus_sjalvandring. Allt annat ger frågan som förut. Går en del av bedömningen inte att
 göra (fel från GitHub) rapporteras mergen ändå, utan auto, och frågan ställs. Finns inte 246 i databasen än
@@ -49,6 +54,8 @@ MAX_SIDOR = 30
 # (cloud/projektpr.py, cloud/sjalvbygge.py), Scout (idébevakningen i desktop_agent_v1_2.py) och Qodo.
 C_MAPPAR = (
     ".github/",
+    "supabase/migrations/",
+    "supabase/functions/",
     ".claude/",
     "contracts/",
     "cloud/qodo/",
@@ -75,6 +82,13 @@ C_FILER = (
     "worker_v1_2.py",
     "desktop_agent_v1_2.py",
     "safety_v2.py",
+    "cloud/preview_http.py",
+    "cloud/projektbygge.py",
+    "cloud/forbedomning.py",
+    "cloud/bevis.py",
+    "cloud/molnbygge.py",
+    "sokvagar.py",
+    "leverans.py",
     "supabase/migrations/217_larm_utanfor_flodet.sql",
 )
 # Hemligheter och nycklar, på varje del av sökvägen (som NEKADE_NAMN i cloud/sjalvvakt.py, och nyckel/key/vault).
@@ -82,17 +96,11 @@ C_NAMN = ("*secret*", "*hemlig*", "*nyckel*", "*vault*", "*credential*", ".env",
           "*.p12", "*.pfx", "*.jks", "*.keystore", "*.crt", "id_rsa*", "id_ed25519*", "id_ecdsa*", ".npmrc", ".netrc",
           ".pypirc")
 C_NYCKEL_DEL = re.compile(r"(^|[_.\-])keys?([_.\-]|$)")
-# Ändrade rader i migrationer och edge functions som gör filen BK-C: RLS och auth, destruktiv SQL (SQL-villkoret i
-# docs/ZEUS-UPPDRAG.md), nycklar, och larmen i 217 och de spärrar som C-listan räknar upp.
-RISK_FILER = ("supabase/migrations/", "supabase/functions/")
-RISKRADER = re.compile(
-    r"row\s+level\s+security|\bpolic(y|ies)\b|\bauth\.|is_admin|\bgrant\b[^;\n]*\b(anon|authenticated|public)\b"
-    r"|\bdrop\s+(table|column|schema|function|trigger|event\s+trigger|view|type|index|constraint)\b"
-    r"|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+(\s+\w+)?\s+set\b|\bdisable\s+trigger\b|event\s+trigger"
-    r"|cron\.(un)?schedule|vault|decrypted_secret|zeus_secrets|service_role_key|api[_\-]?key"
-    r"|zeus_merge_|zeus_ddl_|zeus_larm_fraga|merge_vakt|ddl_vakt|nodstopp|nödstopp|takt_larm|samma_fel_max"
-    r"|zeus_eskalera|zeus_forsok_tak|order_max_sek|manadstak|budget_guard|agarsparr|ägarspärr|zeus_skydd",
-    re.I)
+# Mergevaktens egen kod: en PR som ändrar något av detta får aldrig auto, oavsett vad C-listan ovan säger.
+EGEN_KOD_MAPPAR = (".github/",)
+EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
+                  "supabase/migrations/246_mergevakt_bk_a.sql")
+KODBLOCK = re.compile(r"^[ \t]*(```|~~~).*?(^[ \t]*\1[^\n]*$|\Z)", re.M | re.S)
 
 
 def _req(url, method="GET", headers=None, body=None):
@@ -193,20 +201,15 @@ def c_orsak(path):
     return None
 
 
-def riskrad(fil):
-    """None, eller orsaken när en migration eller edge function har en ändrad rad som gör den BK-C."""
-    namn = fil.get("filename") or ""
-    if not namn.lower().startswith(RISK_FILER):
-        return None
-    patch = fil.get("patch")
-    if not isinstance(patch, str) or not patch:
-        return "diffen saknas (för stor eller binär); prövas av ägaren"
-    for rad in patch.splitlines():
-        if rad[:1] in "+-" and not rad.startswith(("+++", "---")):
-            m = RISKRADER.search(rad[1:])
-            if m:
-                return "ändrad rad rör %r (RLS/auth, destruktiv SQL, nycklar eller larmen)" % m.group(0)
-    return None
+def egen_kod(filer):
+    """Filer som hör till mergevakten själv (EGEN_KOD_*)."""
+    ut = set()
+    for f in filer:
+        for namn in {f.get("filename"), f.get("previous_filename")} - {None}:
+            lag = namn.strip().lower()
+            if lag.startswith(EGEN_KOD_MAPPAR) or lag in EGEN_KOD_FILER:
+                ut.add(namn)
+    return sorted(ut)
 
 
 def c_traffar(filer):
@@ -216,9 +219,6 @@ def c_traffar(filer):
             o = c_orsak(namn)
             if o:
                 traffar.append("%s: %s" % (namn, o))
-        o = riskrad(f)
-        if o:
-            traffar.append("%s: %s" % (f.get("filename"), o))
     return sorted(set(traffar))
 
 
@@ -227,25 +227,37 @@ def ci_lage(runs, statusar):
     if any(r.get("status") == "completed" and r.get("conclusion") not in GRON for r in runs) \
             or any(s.get("state") in ("failure", "error") for s in statusar):
         return "rod"
-    if not runs or any(r.get("status") != "completed" for r in runs) \
+    # Bara skipped och neutral är ingen grön CI (granskningen av #578).
+    if not any(r.get("conclusion") == "success" for r in runs) or any(r.get("status") != "completed" for r in runs) \
             or any(s.get("state") != "success" for s in statusar):
         return "vantar"
     return "gron"
 
 
-def ack(kommentarer, head):
-    """(ACK-kommentaren eller None, orsak). Bara betrodda författare; ett NACK för samma head vinner."""
+def _tid(k):
+    return k.get("submitted_at") or k.get("created_at") or ""
+
+
+def ack(kommentarer, head, merged_at=None):
+    """(ACK-kommentaren eller None, orsak). Bara betrodda författare, rader utanför kodblock och skrivna före mergen;
+    en review med begärda ändringar eller som avfärdats är inget ACK. Ett NACK för samma head vinner."""
     acks, nacks = [], []
     for k in kommentarer:
         if (k.get("author_association") or "").upper() not in BETRODDA:
             continue
-        for typ, sha in ACK_RAD.findall(k.get("body") or ""):
-            if sha == head:
-                (acks if typ == "ACK" else nacks).append(k)
+        text = KODBLOCK.sub("", k.get("body") or "")
+        for typ, sha in ACK_RAD.findall(text):
+            if sha != head:
+                continue
+            if typ == "NACK":
+                nacks.append(k)
+            elif (k.get("state") or "").upper() not in ("CHANGES_REQUESTED", "DISMISSED") \
+                    and _tid(k) and (not merged_at or _tid(k) < merged_at):
+                acks.append(k)
     if nacks:
         return None, "NACK för head %s" % head[:7]
     if not acks:
-        return None, "ingen rad 'Oberoende granskning: ACK %s' från en betrodd författare" % head[:7]
+        return None, "ingen rad 'Oberoende granskning: ACK %s' från en betrodd författare före mergen" % head[:7]
     return acks[-1], None
 
 
@@ -290,6 +302,9 @@ def bedom(gh, sha, nr, pr):
         ut["c_lista"] = c_traffar(filer)
         if ut["c_lista"]:
             skal.append("filer i C-listan")
+        ut["egen_kod"] = egen_kod(filer)
+        if ut["egen_kod"]:
+            skal.append("PR:en ändrar mergevakten själv: " + ", ".join(ut["egen_kod"][:5]))
     except RuntimeError as e:
         skal.append(str(e))
     try:
@@ -307,7 +322,9 @@ def bedom(gh, sha, nr, pr):
         skal.append(str(e))
     try:
         kommentarer = gh.alla("/issues/%d/comments" % nr) + gh.alla("/pulls/%d/reviews" % nr)
-        k, orsak = ack(kommentarer, head)
+        if not pr.get("merged_at"):
+            raise RuntimeError("PR:ens merged_at saknas")
+        k, orsak = ack(kommentarer, head, pr["merged_at"])
         if k is None:
             skal.append(orsak)
         else:
