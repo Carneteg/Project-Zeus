@@ -44,6 +44,8 @@ MAX_DIFF = 60_000
 # forhandsvisning: .github/workflows/zeus-forhandsvisning.yml, "Inte en obligatorisk kontroll". Den deployar
 # en förhandsvisning hos Vercel och kan bli röd av skäl som inte har med bygget att göra (PR #572-#574
 # underkändes bara för den). Den redovisas som information, som Vercels egna check runs.
+# Gäller bara Zeus eget repo: ett kundprojekt kan ha ett eget jobb med samma namn, och då är det projektets prov.
+EJ_AVGORANDE_REPO = 'carneteg/project-zeus'
 EJ_AVGORANDE_JOBB = frozenset({'forhandsvisning'})
 GIT_SAFE = {'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
 
@@ -190,7 +192,7 @@ class GitHub:
             if app not in (None, 'github-actions'):
                 info.append(f'{namn} ({app}, avgör inte): {slut or st}')
                 continue
-            if r.get('name') in EJ_AVGORANDE_JOBB:
+            if str(self.repo).lower() == EJ_AVGORANDE_REPO and r.get('name') in EJ_AVGORANDE_JOBB:
                 info.append(f'{namn} (inte obligatorisk, avgör inte): {slut or st}')
                 continue
             egna += 1
