@@ -501,7 +501,10 @@ language plpgsql security definer set search_path = public as $$
 declare
   owner_claims constant text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   annan_claims constant text := '{"role":"authenticated","email":"nagon.annan@example.com","sub":"00000000-0000-0000-0000-000000000001"}';
-  varde constant text := 'sk-selftest248-hemlig-7531';
+  -- Testvärdena är långa och har tecken utanför hex, så att en träff av en slump i en hash eller ett UUID är
+  -- praktiskt omöjlig; läckprov letar alltid efter hela värdet (Qodo på PR #582).
+  varde constant text := 'sk-selftest248-hemlig-7531-Wq8Zr2Ty6Ux4Pk0Mn3Lj7Hv5Gd9Sb1Qx';
+  nytt constant text := 'sk-selftest248-nytt-8642-Rt5Yw9Kp3Zm7Nv1Xq4Lh8Js2Gf6Pd0Wc';
   zeus_id uuid := (select id from zeus_workspaces where slug = 'zeus');
   projekt_id uuid := (select id from zeus_workspaces where slug = 'projekt');
   mingle_id uuid := (select id from zeus_workspaces where slug = 'mingle');
@@ -533,8 +536,9 @@ begin
       when ny.status <> 'okontrollerad' then 'status blev ' || ny.status || ', inte okontrollerad'
       when ny.nyckel_satt_den <> src.nyckel_satt_den then 'nyckelns ålder följde inte med'
       when (select count(*) from zeus_secret_audit a where a.secret_id = ny.id and a.handling = 'kopierad till arbetsyta') <> 1 then 'ingen loggrad för den nya arbetsytan'
-      when exists (select 1 from zeus_secret_audit a where a.detalj like '%hemlig-7531%') then 'värdet hamnade i loggen'
-      when svar::text like '%hemlig%' or svar::text like '%' || src.vault_secret_id::text || '%' or svar::text like '%7531%' then 'svaret bär värde, Vault-id eller sista fyra'
+      when exists (select 1 from zeus_secret_audit a where strpos(a.detalj, varde) > 0) then 'värdet hamnade i loggen'
+      when strpos(svar::text, varde) > 0 or strpos(svar::text, src.vault_secret_id::text) > 0
+           or jsonb_path_exists(svar, '$.**.last4') or strpos(svar::text, '"' || src.last4 || '"') > 0 then 'svaret bär värde, Vault-id eller sista fyra'
       when svar -> 'copied' <> 'true'::jsonb or jsonb_array_length(svar -> 'keys') <> 1
            or svar #>> '{keys,0,id}' <> ny.id::text or svar #>> '{keys,0,workspace_id}' <> projekt_id::text
            or svar #> '{keys,0,check}' <> 'true'::jsonb then 'fel svar: ' || svar::text
@@ -803,9 +807,9 @@ begin
     update zeus_secrets set status = 'fungerar' where grupp_id = src.grupp_id;
     perform set_config('zeus.secret_fn', '', true);
     req := gen_random_uuid();
-    svar := zeus_nyckel_byt_varde(src.id, 'selftest-248', 'sk-selftest248-nytt-8642', req);
+    svar := zeus_nyckel_byt_varde(src.id, 'selftest-248', nytt, req);
     select count(*) into n from zeus_secret_audit;
-    svar2 := zeus_nyckel_byt_varde(src.id, 'selftest-248', 'sk-selftest248-nytt-8642', req);
+    svar2 := zeus_nyckel_byt_varde(src.id, 'selftest-248', nytt, req);
     begin
       perform zeus_nyckel_byt_varde(src.id, 'selftest-248', 'sk-selftest248-tredje-1357', req);
       msg := 'samma begäran med ett ändrat värde fick det första svaret';
@@ -813,7 +817,7 @@ begin
       if sqlerrm <> 'zeus_spärr: p_request_id används redan för en annan begäran' then msg := 'fel spärr: ' || sqlerrm; end if;
     end;
     begin
-      perform zeus_nyckel_byt_varde(src.id, 'selftest-248-annat', 'sk-selftest248-nytt-8642', req);
+      perform zeus_nyckel_byt_varde(src.id, 'selftest-248-annat', nytt, req);
       msg := coalesce(msg, 'samma begäran med ett ändrat namn fick det första svaret');
     exception when raise_exception then
       if sqlerrm <> 'zeus_spärr: p_request_id används redan för en annan begäran' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
@@ -822,25 +826,27 @@ begin
     select q.args_hash into h from zeus_secret_requests q where q.request_id = req;
     perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
     v := zeus_edge_read_secret('zeus', 'gemini_aistudio');
-    if v is distinct from 'sk-selftest248-nytt-8642' then msg := 'zeus läser inte det nya värdet'; end if;
+    if v is distinct from nytt then msg := 'zeus läser inte det nya värdet'; end if;
     v := zeus_edge_read_secret('projekt', 'gemini_aistudio');
-    if msg is null and v is distinct from 'sk-selftest248-nytt-8642' then msg := 'projekt läser inte det nya värdet efter bytet i zeus'; end if;
+    if msg is null and v is distinct from nytt then msg := 'projekt läser inte det nya värdet efter bytet i zeus'; end if;
     v := null;
     msg := coalesce(msg, case
       when exists (select 1 from vault.secrets x where x.secret = varde) then 'det gamla värdet finns kvar i Vault'
       when (select count(*) from zeus_secrets where grupp_id = src.grupp_id and aktiv) <> 2 then 'gruppen har inte två aktiva rader'
       when exists (select 1 from zeus_secrets where grupp_id = src.grupp_id and aktiv and status <> 'okontrollerad') then 'en rad är inte okontrollerad efter bytet'
       when (select count(*) from zeus_secrets where kind = 'gemini_aistudio' and aktiv and label = 'selftest-248') <> 2 then 'bytet skapade en ny grupp'
-      when (select last4 from zeus_secrets where id = ny.id) <> '8642' then 'kopian fick inte de nya sista fyra'
-      when svar::text like '%nytt%' or svar::text like '%8642%' then 'svaret bär värdet eller sista fyra'
+      when (select last4 from zeus_secrets where id = ny.id) <> right(nytt, 4) then 'kopian fick inte de nya sista fyra'
+      when strpos(svar::text, nytt) > 0 or jsonb_path_exists(svar, '$.**.last4') then 'svaret bär värdet eller sista fyra'
       when svar -> 'rotated' <> 'true'::jsonb or jsonb_array_length(svar -> 'keys') <> 2
            or not (svar -> 'keys') @> jsonb_build_array(jsonb_build_object('id', ny.id, 'workspace_id', projekt_id, 'check', true)) then 'fel svar: ' || svar::text
       when svar2 <> svar then 'samma begäran gav ett annat svar'
       when n2 <> n then 'samma begäran skrev igen'
       when exists (select 1 from vault.secrets x where x.secret like '%tredje%') then 'ett ändrat värde med samma begäran skrevs till Vault'
-      when h is null or h like '%8642%' or h like '%nytt%'
-           or h = encode(sha256(convert_to('sk-selftest248-nytt-8642', 'UTF8')), 'hex') then 'begärans hash saknas eller bär värdet'
-      when exists (select 1 from zeus_secret_requests q where q.svar::text like '%8642%' or q.svar::text like '%nytt%') then 'ett sparat svar bär värdet'
+      -- Hashen: 64 hextecken, och inte värdets osaltade hash. Bara den här begärans sparade svar prövas.
+      when h is null or h !~ '^[0-9a-f]{64}$'
+           or h = encode(sha256(convert_to(nytt, 'UTF8')), 'hex') then 'begärans hash saknas, har fel format eller är värdets osaltade hash'
+      when (select strpos(q.svar::text, nytt) > 0 or jsonb_path_exists(q.svar, '$.**.last4') from zeus_secret_requests q where q.request_id = req)
+        then 'det sparade svaret bär värdet eller sista fyra'
     end);
     raise exception 'zeus_selftest_rollback';
   exception when others then v := null; if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg, sqlerrm); end if;
@@ -948,7 +954,7 @@ begin
       when (select aktiv from zeus_secrets where id = ny.id) then 'projekts egen nyckel är kvar aktiv'
       when exists (select 1 from vault.secrets x where x.secret = 'sk-selftest248-egen-1111') then 'den egna nyckelns Vault-post skrevs inte över'
       when (select count(*) from zeus_secret_audit a where a.secret_id = ny.id and a.handling = 'ersatt av kopia') <> 1 then 'ingen loggrad för den ersatta nyckeln'
-      when exists (select 1 from zeus_secret_audit a where a.detalj like '%egen-1111%' or a.detalj like '%hemlig-7531%') then 'ett värde hamnade i loggen'
+      when exists (select 1 from zeus_secret_audit a where strpos(a.detalj, 'sk-selftest248-egen-1111') > 0 or strpos(a.detalj, varde) > 0) then 'ett värde hamnade i loggen'
       when (svar ->> 'replaced')::int <> 1 then 'svaret räknar inte den ersatta nyckeln: ' || svar::text
       when not (select aktiv from zeus_secrets where id = src.id) then 'källan inaktiverades'
     end);
@@ -1108,7 +1114,9 @@ begin
     msg := coalesce(msg, case
       when (select count(*) from zeus_secrets) <> n or (select count(*) from vault.secrets) <> n2 then 'en upprepning skrev en rad eller Vault-post'
       when exists (select 1 from vault.secrets x where x.secret like '%annat-6420%') then 'ett ändrat värde med samma id skrevs till Vault'
-      when h is null or h like '%7531%' or h = encode(sha256(convert_to(varde, 'UTF8')), 'hex') then 'sparandets hash saknas eller bär värdet'
+      when h is null or h !~ '^[0-9a-f]{64}$'
+           or h = encode(sha256(convert_to(varde, 'UTF8')), 'hex') then 'sparandets hash saknas, har fel format eller är värdets osaltade hash'
+      when (select strpos(q.svar::text, varde) > 0 from zeus_secret_requests q where q.request_id = req) then 'sparandets svar bär värdet'
     end);
     -- En kopierings id bekräftar inget sparande.
     req := gen_random_uuid();
