@@ -232,7 +232,7 @@ select pg_temp.mutera('zeus_projekt_fore_plan(uuid)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
-  'or (new.projekt_id is not null and not zeus_projekt_baslinje_godkand(new.projekt_id))', '',
+  'if new.projekt_id is not null and not zeus_projekt_baslinje_godkand(new.projekt_id) then', 'if false then',
   'ingen plan, order eller planering före Proceed');
 rollback;
 begin;
@@ -333,7 +333,7 @@ select pg_temp.mutera('zeus_baslinje_kontroll(uuid,integer,jsonb)',
   'where k ->> ''sokvag'' = x #>> ''{}''', 'where true or k ->> ''sokvag'' = x #>> ''{}''', 'rapporten kräver äkta filcitat');
 rollback;
 begin;
-select pg_temp.mutera('zeus_import_hinder_fraga(uuid,text,text,text)',
+select pg_temp.mutera('zeus_import_hinder_fraga(uuid,text,text,text,text)',
   'where project_id = p and hinder_nekat = v_ident) then', 'where false) then', 'läsdjup');
 rollback;
 begin;
@@ -362,7 +362,7 @@ select pg_temp.mutera('zeus_projekt_underlag_klar(uuid,uuid,bigint,jsonb)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_projekt_underlag_klar(uuid,uuid,bigint,jsonb)',
-  'perform zeus_import_hinder_fraga(p_project, ''underlag'', c, v_hinder);', 'null;', 'läsdjup');
+  'case when p_result ->> ''status'' = ''blockerad'' then p_result ->> ''atgard'' end);', 'null);', 'läsdjup');
 rollback;
 begin;
 select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
@@ -448,6 +448,32 @@ begin;
 select pg_temp.mutera('zeus_nasta_plan_hinder(uuid)',
   'and not exists (select 1 from zeus_projektanalys a where a.project_id = p_projekt and a.status = ''vantar_svar'')', '',
   'en ny ägarfil ger ny omgång');
+rollback;
+
+-- Granskningen av b76f6256: P1 (projektuppdraget nekas med ett fel, utom byggordrarna i planen från före baslinjen,
+-- och molnets urval tar bara sådana ordrar), P2 (bara ägarens åtgärder blir frågor) och P3 (ägare är klass B,
+-- svepet frågar efter en ägarfil).
+begin;
+select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
+  'and o.project_id = new.projekt_id and o.plan_id = zeus_projekt_fore_plan(new.projekt_id)) then', 'and false) then',
+  'en plan som var godkänd före baslinjen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'and (zeus_projekt_baslinje_godkand(o.project_id) or o.plan_id = zeus_projekt_fore_plan(o.project_id))', '',
+  'en plan som var godkänd före baslinjen');
+rollback;
+begin;
+select pg_temp.mutera('zeus_import_hinder_fraga(uuid,text,text,text,text)',
+  'if p_atgard is null then', 'if false then', 'läsdjup');
+rollback;
+begin;
+select pg_temp.mutera('zeus_framtid_kontroll(jsonb,jsonb)',
+  'or (coalesce(s ->> ''typ'', ''bygg'') = ''agare'' and s ->> ''klass'' <> ''B'')', '', 'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projektforstaelse_svep()',
+  'and not zeus_underlag_finns(f.project_id) loop', 'and false loop', 'en ny ägarfil ger ny omgång');
 rollback;
 
 -- Tömning: radtriggern fångar inte truncate. Varje tabell som baslinjen läser eller skriver nekas, även när

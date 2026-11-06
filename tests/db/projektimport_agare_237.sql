@@ -16,6 +16,7 @@ begin
   if fel is not null or (select count(*) from agare_237) <> 22 then
     raise exception 'ägarens väg 237: %', coalesce(fel, 'fel antal prov');
   end if;
-  raise notice 'ägarens väg 237: 22/22';
+  -- Räknat, inte skrivet: gröna prov av alla prov (selftest.sh läser raden).
+  raise notice 'ägarens väg 237: %/%', (select count(*) from agare_237 where ok and detalj = 'ok'), (select count(*) from agare_237);
 end $$;
 rollback;

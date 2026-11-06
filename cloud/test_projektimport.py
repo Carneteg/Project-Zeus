@@ -261,7 +261,10 @@ class UnderlagTests(unittest.TestCase):
                                        storage=lambda path: self.owner_file, request=svar)
             self.assertEqual(receipt['status'], 'blockerad', del_)
             klar = [a['p_result'] for n, a in self.sent if n == 'zeus_projekt_underlag_klar']
-            self.assertEqual([{k: v for k, v in r.items() if k != 'orsak'} for r in klar], [{'status': 'blockerad', 'code': kod}], del_)
+            self.assertEqual([{k: v for k, v in r.items() if k not in ('orsak', 'atgard')} for r in klar],
+                             [{'status': 'blockerad', 'code': kod}], del_)
+            # Only an app that cannot see the repository is the owner's action; a server error or a bad tree is not.
+            self.assertEqual([r.get('atgard') for r in klar], ['installera_app' if kod == 'permission' else None], del_)
             self.assertTrue(all(len(r.get('orsak', 'xxx')) >= 3 for r in klar), del_)
             self.assertFalse([a for n, a in self.sent if n == 'zeus_projekt_underlag_fil'], del_)
 
@@ -315,6 +318,7 @@ class UnderlagTests(unittest.TestCase):
         sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
         self.assertEqual(sent['code'], 'configuration')
         self.assertIn('avkortat', sent['orsak'])
+        self.assertEqual(sent['atgard'], 'valj_djup')
         self.assertFalse([a for n, a in self.sent if n == 'zeus_projekt_underlag_fil'])
         # Standard reads a truncated tree as before (the structure excerpt is marked avkortad).
         self.job['djup'] = 'standard'
@@ -331,6 +335,7 @@ class UnderlagTests(unittest.TestCase):
             sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
             self.assertEqual(sent['code'], 'configuration')
             self.assertTrue(sent['orsak'])
+            self.assertEqual(sent['atgard'], 'valj_repo')
             self.assertFalse([a for n, a in self.sent if n == 'zeus_projekt_underlag_fil' and a['p_fil']['kalla'] == 'repo'])
 
     def test_a_private_repository_the_app_cannot_see_fails_loudly(self):
@@ -342,6 +347,7 @@ class UnderlagTests(unittest.TestCase):
         sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
         self.assertEqual(sent['code'], 'permission')
         self.assertIn('404', sent['orsak'])
+        self.assertEqual(sent['atgard'], 'installera_app')
         self.assertLessEqual(len(json.dumps(sent, ensure_ascii=False).encode()), 512)
 
     def test_app_not_installed_is_a_permission_hindrance_with_a_reason(self):
@@ -350,6 +356,29 @@ class UnderlagTests(unittest.TestCase):
                                    request=lambda *a, **k: (404, b'{"message":"Not Found"}'), sign=lambda m, k: b's' * 256)
         self.assertEqual((e.exception.code, e.exception.status), ('permission', 404))
         self.assertIn('inte installerad', e.exception.reason)
+        self.assertEqual(e.exception.atgard, 'installera_app')
+
+    def test_quota_and_missing_keys_are_technical_not_questions(self):
+        def quota(host, path, headers, maximum, *, method='GET', body=None):
+            return 429, b'{"message":"API rate limit exceeded"}'
+        receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                   storage=lambda path: self.owner_file, request=quota)
+        self.assertEqual(receipt['status'], 'blockerad')
+        sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
+        self.assertEqual(sent['code'], 'quota')
+        self.assertNotIn('atgard', sent)
+        self.sent = []
+
+        def no_key(job):
+            raise Blocked('github', 'credentials', None, 'ingen läsnyckel')
+        run_underlag_one(run_id=9, rpc=self.rpc, github_token=no_key, storage=lambda path: self.owner_file, request=quota)
+        sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
+        self.assertEqual(sent['code'], 'credentials')
+        self.assertNotIn('atgard', sent)
+        with self.assertRaises(Blocked) as e:
+            provision.import_token('Carneteg', 'Aurefold', '12345', KEY, request=lambda *a, **k: (500, b'{}'),
+                                   sign=lambda m, k: b's' * 256)
+        self.assertEqual((e.exception.code, e.exception.atgard), ('credentials', None))
 
     def test_docx_text_with_stdlib(self):
         import io

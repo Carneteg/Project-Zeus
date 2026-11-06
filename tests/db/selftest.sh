@@ -138,7 +138,14 @@ if ! ZEUS_TEST_DB="$DB" sh "$DIR/kanvas_ordning_243.sh"; then fail=1; fi
 # 237: den gemensamma provtabellen för skyddade sökvägar (samma som tests/test_skydd_237.py kör mot path_allowed).
 if ! $Q -d "$DB" -v tabell="$(cat "$REPO/tests/fixtures/skyddade_sokvagar_237.json")" -f "$DIR/skydd_237.sql" >/dev/null; then echo "skyddade sökvägar 237 misslyckades" >&2; fail=1; else echo "skyddade sökvägar 237: ok"; fi
 # 237: ägarens riktiga väg (session_user authenticator), som 239:s edge_agare_239.sql.
-if ! $Q -d "$DB" -f "$DIR/projektimport_agare_237.sql" >/dev/null; then echo "ägarens väg 237 misslyckades" >&2; fail=1; else echo "ägarens väg 237: 22/22"; fi
+# Antalet räknas: filen skriver "ägarens väg 237: n/n" och nekar själv om något prov är rött eller saknas.
+if ! a237=$(psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/projektimport_agare_237.sql" 2>&1); then echo "ägarens väg 237 misslyckades: $a237" >&2; fail=1
+else
+  r237=$(printf '%s\n' "$a237" | sed -n 's/.*ägarens väg 237: \([0-9]*\/[0-9]*\).*/\1/p' | tail -1)
+  t237=$(psql -X -A -t -q -d "$DB" -c "select count(*) from pg_proc where proname = 'zeus_selftest_projektimport_237'")
+  echo "ägarens väg 237: ${r237:-okänt}"
+  if [ -z "$r237" ] || [ "${r237%/*}" != "${r237#*/}" ] || [ "$t237" != "1" ]; then echo "ägarens väg 237: fel antal ($r237)" >&2; fail=1; fi
+fi
 # 237: mutationsprov för importen, baslinjen och grindarna före Proceed.
 # Antalet räknas: varje fångad mutation skriver en rad "... fångas av ...", och det ska vara lika många som anropen i filen.
 if ! m237=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/projektimport_mutation_237.sql"); then echo "mutationsprov 237 misslyckades" >&2; fail=1

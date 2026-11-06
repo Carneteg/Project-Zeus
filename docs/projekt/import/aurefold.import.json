@@ -73,7 +73,7 @@
         "flyttar": "validering",
         "utfall": "Första mätbara konvertering",
         "typ": "agare",
-        "klass": "A"
+        "klass": "B"
       },
       {
         "nr": 2,
@@ -89,7 +89,7 @@
         "flyttar": "validering",
         "utfall": "Ren rot och skyddad standardgren",
         "typ": "agare",
-        "klass": "A"
+        "klass": "B"
       },
       {
         "nr": 4,

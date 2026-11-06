@@ -586,10 +586,12 @@ begin
        or coalesce(s ->> 'typ', 'bygg') not in ('bygg', 'agare')
        -- Beslutsklassen (docs/zeus/AUTONOMI.md): A internt (Zeus själv), B affär (rör andra människor första gången).
        or jsonb_typeof(s -> 'klass') is distinct from 'string' or s ->> 'klass' not in ('A', 'B')
+       -- Ägarens steg (konton, juridik, andra människor) är alltid affär: klass B.
+       or (coalesce(s ->> 'typ', 'bygg') = 'agare' and s ->> 'klass' <> 'B')
        or (s ? 'kraver' and (jsonb_typeof(s -> 'kraver') <> 'array'
            or exists (select 1 from jsonb_array_elements(s -> 'kraver') k
                        where jsonb_typeof(k) <> 'number' or (k #>> '{}')::int not between 1 and n - 1))) then
-      raise exception 'zeus_spärr: gapets steg % ska ha nr, steg, flyttar (intakt eller validering), utfall, typ (bygg eller agare) och klass (A internt eller B affär)', n;
+      raise exception 'zeus_spärr: gapets steg % ska ha nr, steg, flyttar (intakt eller validering), utfall, typ (bygg eller agare) och klass (A internt eller B affär; agare är alltid B)', n;
     end if;
   end loop;
 end $$;
@@ -1305,22 +1307,33 @@ begin
   return jsonb_build_object('project_id', p_project, 'omgang', k.pagaende_omgang);
 end $$;
 
--- Ett hinder för importen eller underlaget syns: en händelse och EN fråga i beslutskön per projekt och hinder, med
--- orsaken i klartext. Frågan blir inaktuell när läsningen lyckas. Ingen analys och ingen plan görs under tiden.
-create or replace function zeus_import_hinder_fraga(p uuid, p_var text, p_code text, p_hinder text)
+-- Ett hinder för importen eller underlaget syns alltid som en händelse med orsaken i klartext, och provas igen
+-- (5 minuter vid transport, annars en timme). Bara det som ägaren själv kan göra blir EN fråga i beslutskön
+-- (AUTONOMI.md "Bygg framåt": tekniska hinder är uppgifter eller händelser med omförsök, inte frågor):
+--   installera_app  appen Zeus byggare är inte installerad på repot (konton och åtkomst, BK-C);
+--   valj_repo       repot är en fork, arkiverat, har en annan ägare eller har bytts ut: ägaren väljer repo;
+--   valj_djup       djup läsning går inte (avkortat filträd): ägaren väljer läsdjup (Ja = standard);
+--   ladda_upp_fil   projektet har varken ett läsbart repo eller ägarfiler: ägaren laddar upp en fil eller kopplar ett repo.
+-- Kvot (429), en saknad nyckel, ett JWT-fel och en omgång utan läsbar fil är tekniska: ingen fråga.
+create or replace function zeus_import_hinder_fraga(p uuid, p_var text, p_code text, p_hinder text, p_atgard text default null)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v_namn text := (select name from board_projects where id = p);
   v_repo text := (select repo from zeus_projekt_infra where project_id = p);
-  -- Hindrets identitet: var, kod och orsak. Ett nytt eller ändrat hinder ger en ny fråga, samma hinder efter Nej inte.
-  v_ident text := left(coalesce(p_var, '?') || '/' || coalesce(p_code, '?') || '/' || coalesce(p_hinder, ''), 400);
+  -- Hindrets identitet: åtgärd, var, kod och orsak. Ett nytt eller ändrat hinder ger en ny fråga, samma efter Nej inte.
+  v_ident text := left(coalesce(p_atgard, '-') || '/' || coalesce(p_var, '?') || '/' || coalesce(p_code, '?') || '/'
+                       || coalesce(p_hinder, ''), 400);
   v_id uuid;
 begin
+  if p_atgard is not null and p_atgard not in ('installera_app', 'valj_repo', 'valj_djup', 'ladda_upp_fil') then
+    raise exception 'zeus_spärr: okänd åtgärd för ett läshinder: %', p_atgard;
+  end if;
   insert into agent_events (event_type, data)
   values ('projekt_las_hinder', jsonb_build_object('project_id', p, 'var', p_var, 'code', p_code, 'hinder', left(p_hinder, 300),
-                                                   'repo', v_repo));
-  if coalesce(p_code, '') in ('transport', 'unavailable') then
-    return null;  -- övergående: provas igen om 5 minuter respektive en timme, utan fråga
+                                                   'repo', v_repo, 'atgard', p_atgard,
+                                                   'fraga', p_atgard is not null));
+  if p_atgard is null then
+    return null;  -- tekniskt: händelsen och omförsöket räcker
   end if;
   if exists (select 1 from zeus_agarbeslut where project_id = p and bunt = 'projekt_las_hinder' and status = 'vantar') then
     return null;
@@ -1329,22 +1342,33 @@ begin
     return null;  -- ägaren sa Nej till just det här hindret; det frågas inte igen förrän repot har lästs eller hindret ändras
   end if;
   insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation, bunt)
-  values ('ovrigt', left('Zeus kan inte läsa repot för ' || coalesce(v_namn, '?'), 200),
-          left('Zeus läser projektets repo ' || coalesce(v_repo, '(inget repo)') || ' skrivskyddat innan baslinjen skrivs. Det gick inte ('
+  values ('ovrigt',
+          left(case p_atgard when 'valj_djup' then 'Välj läsdjup för ' when 'ladda_upp_fil' then 'Underlag saknas för '
+                             when 'valj_repo' then 'Välj repo för ' else 'Zeus kan inte läsa repot för ' end || coalesce(v_namn, '?'), 200),
+          left('Zeus läser projektets underlag skrivskyddat innan baslinjen skrivs (' || coalesce(v_repo, 'inget repo') || '). Det gick inte ('
                || p_var || ', ' || coalesce(p_code, '?') || '): ' || p_hinder
-               || E'\nIngen baslinje och ingen plan görs förrän repot kan läsas; Zeus gissar inte på innehållet.'
-               || E'\nVanligast: appen Zeus byggare är inte installerad på repot (GitHub svarar 404 för ett privat repo som appen inte når). '
-               || 'Lägg till repot i appens installation för kontot eller organisationen, eller rätta repots namn.', 4000),
-          'Ja: åtgärdat. Zeus provar att läsa repot igen nu.',
+               || E'\nIngen baslinje och ingen plan görs förrän underlaget kan läsas; Zeus gissar inte på innehållet.\n'
+               || case p_atgard
+                    when 'installera_app' then 'Lägg till repot i installationen av appen Zeus byggare för kontot eller organisationen (GitHub svarar 404 för ett privat repo som appen inte når).'
+                    when 'valj_repo' then 'Repot kan inte bindas som det är (fork, arkiverat, annan ägare eller utbytt). Importera rätt repo, eller återställ det här.'
+                    when 'valj_djup' then 'Repot är för stort för djup läsning (GitHub gav ett avkortat filträd). Ja läser det med standard (läs-först-filerna, beroendena, strukturen och commitarna).'
+                    else 'Projektet har varken ett läsbart repo eller filer. Ladda upp en beskrivning (zeus_projektfiler) eller koppla ett repo.' end, 4000),
+          case p_atgard when 'valj_djup' then 'Ja: läs repot med standard i stället. Zeus läser om nu.'
+                        when 'ladda_upp_fil' then 'Ja: jag har laddat upp en fil eller kopplat ett repo. Zeus läser nu.'
+                        else 'Ja: åtgärdat. Zeus provar att läsa repot igen nu.' end,
           'Nej: låt det vara. Zeus provar igen om en timme, och frågan kommer inte tillbaka för samma hinder.',
-          'zeus', p, 'hog', 'Installera appen Zeus byggare på repot (konton och åtkomst är BK-C), svara sedan Ja.', 'projekt_las_hinder')
+          'zeus', p, 'normal',
+          case p_atgard when 'installera_app' then 'Installera appen Zeus byggare på repot (konton och åtkomst är BK-C), svara sedan Ja.'
+                        when 'valj_djup' then 'Svara Ja för standard, eller dela upp repot.'
+                        when 'valj_repo' then 'Välj det repo som ska importeras.'
+                        else 'Ladda upp en kort beskrivning av projektet.' end, 'projekt_las_hinder')
   returning id into v_id;
   perform set_config('zeus.forstaelse_fn', '1', true);
   update zeus_projekt_underlag_ko set hinder_fragat = v_ident where project_id = p;
   perform set_config('zeus.forstaelse_fn', '', true);
   return v_id;
 end $$;
-revoke all on function zeus_import_hinder_fraga(uuid, text, text, text) from public, anon, authenticated, service_role;
+revoke all on function zeus_import_hinder_fraga(uuid, text, text, text, text) from public, anon, authenticated, service_role;
 
 create or replace function zeus_import_hinder_svar()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -1352,6 +1376,9 @@ begin
   perform set_config('zeus.forstaelse_fn', '1', true);
   if new.status = 'ja' then
     update zeus_projekt_infra set retry_at = now() where project_id = new.project_id and importerad and status = 'blockerad';
+    -- Ja på valet av läsdjup betyder standard (det erbjudna valet), med en ny omgång.
+    update zeus_projekt_underlag_ko set djup = 'standard', behovs = true, orsak = 'agaren', begaran = begaran + 1
+     where project_id = new.project_id and split_part(hinder_fragat, '/', 1) = 'valj_djup';
     update zeus_projekt_underlag_ko set retry_at = now(), uppdaterad_at = now(), hinder_nekat = null
      where project_id = new.project_id and behovs;
   else
@@ -1360,7 +1387,7 @@ begin
   end if;
   perform set_config('zeus.forstaelse_fn', '', true);
   update zeus_agarbeslut set status = 'verkstalld', verkstalld_at = now(),
-         resultat = case when new.status = 'ja' then 'Zeus provar att läsa repot igen.' else 'Står kvar; Zeus provar igen om en timme.' end
+         resultat = case when new.status = 'ja' then 'Zeus läser underlaget igen.' else 'Står kvar; Zeus provar igen om en timme.' end
    where id = new.id;
   return null;
 end $$;
@@ -1380,7 +1407,8 @@ declare
   v_repo boolean := (select zeus_underlag_repo_last(i) from zeus_projekt_infra i where i.project_id = p_project);
 begin
   if jsonb_typeof(p_result) <> 'object' or octet_length(p_result::text) > 512
-     or exists (select 1 from jsonb_object_keys(p_result) x where x not in ('status', 'code', 'orsak'))
+     or exists (select 1 from jsonb_object_keys(p_result) x where x not in ('status', 'code', 'orsak', 'atgard'))
+     or (p_result ? 'atgard' and coalesce(p_result ->> 'atgard', '') not in ('installera_app', 'valj_repo', 'valj_djup'))
      or (p_result ? 'orsak' and (jsonb_typeof(p_result -> 'orsak') <> 'string'
                                  or length(btrim(p_result ->> 'orsak')) not between 3 and 200)) then
     raise exception 'zeus_spärr: ogiltigt kvitto';
@@ -1428,7 +1456,9 @@ begin
            retry_at = clock_timestamp() + case when c = 'transport' then interval '5 minutes' else interval '1 hour' end
      where project_id = p_project;
     perform set_config('zeus.forstaelse_fn', '', true);
-    perform zeus_import_hinder_fraga(p_project, 'underlag', c, v_hinder);
+    -- Bara provisioneringens åtgärd (det ägaren kan göra) blir en fråga; databasens egna hinder är tekniska.
+    perform zeus_import_hinder_fraga(p_project, 'underlag', c, v_hinder,
+                                     case when p_result ->> 'status' = 'blockerad' then p_result ->> 'atgard' end);
   end if;
   insert into agent_events (event_type, data)
   values ('projektunderlag', jsonb_build_object('project_id', p_project, 'status', v_status, 'code', c,
@@ -1491,6 +1521,15 @@ begin
   end loop;
   for r in select a.id from zeus_projektanalys a where a.status = 'vantar_svar' and a.agarbeslut_id is null loop
     if zeus_baslinje_fraga(r.id) is not null then n := n + 1; end if;
+  end loop;
+  -- Ett projekt utan läsbart repo och utan ägarfiler (till exempel ett idéprojekt före sitt repo) får EN fråga med
+  -- åtgärden: ladda upp en fil eller koppla ett repo (granskningen av b76f6256). Samma hinder efter Nej frågas inte igen.
+  for r in select f.project_id from zeus_projekt_forstaelse f join board_projects b on b.id = f.project_id
+            where b.status = 'aktiv' and not zeus_projekt_baslinje_godkand(f.project_id) and not zeus_underlag_finns(f.project_id) loop
+    if zeus_import_hinder_fraga(r.project_id, 'underlag', 'configuration',
+         'projektet har varken ett läsbart repo eller ägarfiler', 'ladda_upp_fil') is not null then
+      n := n + 1;
+    end if;
   end loop;
   return n;
 end $$;
@@ -1596,8 +1635,19 @@ begin
   -- (timplaneringen, stoppvakten, arbetsrummet, ägarens riktning) avbryts inte: insatsen blir ingen rad.
   -- Projektet kan stå i projekt_id eller, för styrelsens uppdrag (025, 059), i board_project_id.
   p := substring(new.goal from '^\[TEXTLÄGE\] \[BYGGPLAN ([0-9a-f-]{36})\]')::uuid;
-  if (p is not null and not zeus_projekt_baslinje_godkand(p))
-     or (new.projekt_id is not null and not zeus_projekt_baslinje_godkand(new.projekt_id))
+  -- Byggordrarnas uppdrag ([BYGGORDER <id>], även omförsöken) i planen som var godkänd vid inskrivningen körs vidare
+  -- (Polymorphic). Ett projektuppdrag utan Proceed i övrigt nekas med ett fel, aldrig tyst: annars får
+  -- zeus_byggorder_uppdrag ett tomt uppdrag och molnets begäran stannar för alla projekt (granskningen av b76f6256).
+  if new.projekt_id is not null and not zeus_projekt_baslinje_godkand(new.projekt_id) then
+    if exists (select 1 from zeus_byggorder o
+                where o.id = substring(new.goal from '^\[BYGGORDER ([0-9a-f-]{36})\]')::uuid
+                  and o.project_id = new.projekt_id and o.plan_id = zeus_projekt_fore_plan(new.projekt_id)) then
+      null;
+    else
+      raise exception 'zeus_spärr: inget projektuppdrag före Proceed: %',
+        coalesce(zeus_nasta_plan_hinder(new.projekt_id), 'projektets baslinje väntar på ägarens Proceed eller Adjust (237)');
+    end if;
+  elsif (p is not null and not zeus_projekt_baslinje_godkand(p))
      or (new.board_project_id is not null and not zeus_projekt_baslinje_godkand(new.board_project_id)) then
     -- Ägarens egna planeringsvägar (stoppvaktens Ja i 208, riktningen i 210, arbetsrummet i 196) får orsaken i
     -- stället för ett svar om att ett uppdrag lades. Timplaneringen och stoppvaktens svep (utan claims) avbryts inte.
@@ -1607,8 +1657,7 @@ begin
     end if;
     insert into agent_events (event_type, data)
     values ('uppdrag_vantar_baslinje', jsonb_build_object('project_id', coalesce(p, new.projekt_id, new.board_project_id),
-            'typ', case when p is not null then 'planering' when new.projekt_id is not null then 'projektuppdrag'
-                        else 'styrelseuppdrag' end, 'mal', left(new.goal, 120)));
+            'typ', case when p is not null then 'planering' else 'styrelseuppdrag' end, 'mal', left(new.goal, 120)));
     return null;
   end if;
   -- Planeringsmålet (189:s, 229:s eller 230:s zeus_byggplan_planeringsmal, oförändrad) får projektets baslinje,
@@ -1807,7 +1856,8 @@ begin
              when c='credentials' then 'ingen läsnyckel för '||j.repo||': appen Zeus byggare är inte installerad på repot eller dess ägare'
              when c='configuration' then 'repot '||j.repo||' kan inte bindas: en fork, ett arkiverat repo eller en annan ägare än importen anger'
              when c='conflict' then 'repot '||j.repo||' har bytts ut (annat repo_id än vid förra verifieringen)'
-             else 'verifieringen av '||j.repo||' blockerades ('||c||')' end);
+             else 'verifieringen av '||j.repo||' blockerades ('||c||')' end,
+        case when c='permission' then 'installera_app' when c in ('configuration','conflict') then 'valj_repo' end);
     end if;
   end if;
   insert into agent_events(event_type,data) values('projekt_infrastruktur',
@@ -2193,7 +2243,7 @@ select m.project_id, b.name as projekt, m.version, m.intakt_3m_sek, m.intakt_12m
        m.utfall_sek, m.utfall_matt_at
   from zeus_malprofil m join board_projects b on b.id = m.project_id
  where m.status = 'gallande' and public.is_admin();
-revoke all on zeus_malprofil_matning from public, anon;
+revoke all on zeus_malprofil_matning from public, anon, authenticated, service_role;
 grant select on zeus_malprofil_matning to authenticated;
 
 -- ================================================================ 10b. platstaket
@@ -2233,6 +2283,8 @@ returns uuid language sql stable security definer set search_path = public as $$
   cross join lateral (select hb.b ->> 'leverantor' as leverantor, hb.b ->> 'modell' as modell) eb
   where coalesce((zeus_installning('bygge.molnet') #>> '{}')::boolean, false)
     and o.status = 'planerad' and not zeus_projekt_pausar(o.project_id)
+    -- 237: en order byggs när baslinjen är godkänd eller när den hör till planen som var godkänd vid inskrivningen.
+    and (zeus_projekt_baslinje_godkand(o.project_id) or o.plan_id = zeus_projekt_fore_plan(o.project_id))
     -- Ett stopp kräver ägarbeslut: inte ens redan planerade syskon eller rättningsförsök får starta.
     and not exists (select 1 from zeus_byggorder s where s.plan_id = o.plan_id and s.status = 'stoppad')
     -- 226: en byggare och en granskare som går att använda, ägarens val eller orderns (samma krav som starten)
@@ -2445,7 +2497,7 @@ declare
   r jsonb; s jsonb; j jsonb; pm uuid; pa uuid; t uuid; an zeus_projektanalys; bl uuid; q uuid; o uuid; pl uuid; ws uuid; n int; e text;
   v_rapport jsonb; v_framtid jsonb; v_gap jsonb; svar text; delar jsonb;
   p1 uuid; p2 uuid; delar2 jsonb; v_platser int; cap int; k int;
-  ir zeus_projekt_infra; v_molnet jsonb; v_org jsonb; a1 uuid; pd uuid; pz uuid;
+  ir zeus_projekt_infra; v_molnet jsonb; v_org jsonb; a1 uuid; pd uuid; pz uuid; h text;
   kort jsonb := '{"problem":"Utvecklare skriver om samma kod.","malgrupp":"Utvecklare","efterfragan":[{"belagg":"Frågor","kalla":"forum","url":"https://example.com/a"}],"konkurrenter":"Två verktyg","intaktsmodell":"Abonnemang","kostnad":"Låg","risker":"Få köpare","stoppvillkor":"Ingen försäljning efter 300 kr"}';
 begin
   begin
@@ -2862,7 +2914,10 @@ begin
       jsonb_build_object('rapport', jsonb_set(v_rapport, '{admin_sida}', '{"finns": true, "sokvagar": ["src/App.tsx"], "text": "En adminsida.",
                          "kallor": [{"sokvag": "src/App.tsx", "citat": "export function AdminPanel() påhittad"}]}'), 'framtid', v_framtid, 'gap', v_gap)::text,
       jsonb_build_object('rapport', v_rapport, 'framtid', v_framtid, 'gap', jsonb_set(v_gap, '{1,klass}', '"C"'))::text,
-      jsonb_build_object('rapport', v_rapport, 'framtid', v_framtid, 'gap', jsonb_set(v_gap, '{0}', (v_gap -> 0) - 'klass'))::text] loop
+      jsonb_build_object('rapport', v_rapport, 'framtid', v_framtid, 'gap', jsonb_set(v_gap, '{0}', (v_gap -> 0) - 'klass'))::text,
+      -- Ett ägarsteg (typ agare) märkt A nekas: det är alltid B (granskningen av b76f6256).
+      jsonb_build_object('rapport', v_rapport, 'framtid', v_framtid,
+                         'gap', jsonb_set(v_gap, '{0}', (v_gap -> 0) || '{"typ": "agare", "klass": "A"}'))::text] loop
       perform set_config('zeus.forstaelse_fn', '1', true);
       insert into agent_tasks (goal, workspace_id) values ('[TEXTLÄGE] [PROJEKTANALYS ' || pm || '] omgång 1 mall 1 prov', ws) returning id into t;
       perform set_config('zeus.forstaelse_fn', '', true);
@@ -2872,7 +2927,7 @@ begin
                           and (data ->> 'orsak' like '%saknar admin_sida%' or data ->> 'orsak' like '%beläggs inte med ett citat ur någon av sina sökvägar%'
                                or data ->> 'orsak' like '%adminsidans sökväg src/admin/Fejk.tsx finns inte i repots struktur%'
                                or data ->> 'orsak' like '%citatet "export function AdminPanel() påhittad" står inte i src/App.tsx%'
-                               or data ->> 'orsak' like '%klass (A internt eller B affär)%')) then
+                               or data ->> 'orsak' like '%klass (A internt eller B affär; agare är alltid B)%')) then
         m[8] := coalesce(m[8], 'en rapport utan adminsida, med adminsida utan citat eller med ett gapsteg utan klass A/B godtogs: '
                                || coalesce((select data ->> 'orsak' from agent_events where task_id = t and event_type = 'projektanalys_nekad'), 'inget nej'));
       end if;
@@ -3061,7 +3116,7 @@ begin
                      'pris_ungefar', '4–15 euro i månaden'), 'intakt_3m_sek', 0, 'intakt_12m_sek', 0, 'malkund', 'Vuxna fantasyläsare',
                      'aldrig', jsonb_build_array('Betalning avgör kanon', 'Zeus ändrar manus eller kanon'), 'karaktar', 'Arkivets röst.'),
         'gap', jsonb_build_array(
-          jsonb_build_object('nr', 1, 'steg', 'Läs tratten live skrivskyddat', 'flyttar', 'validering', 'utfall', 'Konvertering', 'typ', 'agare', 'klass', 'A'),
+          jsonb_build_object('nr', 1, 'steg', 'Läs tratten live skrivskyddat', 'flyttar', 'validering', 'utfall', 'Konvertering', 'typ', 'agare', 'klass', 'B'),
           jsonb_build_object('nr', 2, 'steg', 'Städa dokumentdriften utanför kanon', 'flyttar', 'validering', 'utfall', 'En sanningskälla', 'klass', 'A',
                              'kraver', jsonb_build_array(1)),
           jsonb_build_object('nr', 3, 'steg', 'Licens och integritetspolicy', 'flyttar', 'intakt', 'utfall', 'Tål plattformsgranskning', 'klass', 'B')),
@@ -3245,6 +3300,53 @@ begin
       j := zeus_byggorder_granskad(o, true, 'Selftest 237: CI grön.');
       if (select del_nr from zeus_byggorder where id = (j ->> 'nasta_order')::uuid) is distinct from 2 then
         m[19] := 'planen från före baslinjen gav ingen nästa order: ' || coalesce(j::text, 'null');
+      else
+        -- Granskningen av b76f6256: del 2 går hela vägen genom molnets begäran (zeus_moln_begar_bygge_intern →
+        -- zeus_byggorder_uppdrag) och får ett riktigt uppdrag, fast projektet saknar Proceed.
+        o := (j ->> 'nasta_order')::uuid;
+        if not exists (select 1 from zeus_byggorder where id = o and bygg_leverantor is not null) then
+          perform zeus_byggorder_valj_modell(o, 'koda-liten', split_part(e, '|', 1), split_part(e, '|', 2),
+                                             split_part(svar, '|', 1), split_part(svar, '|', 2), 'Selftest 237: routningens första.');
+        end if;
+        update zeus_installningar set varde = 'true'::jsonb where nyckel in ('bygge.molnet', 'exekverare.molnet', 'exekverare.via_vaxel');
+        update zeus_installningar set varde = '500'::jsonb where nyckel = 'moln.tak_sek_per_manad';
+        update zeus_installningar set varde = '1'::jsonb where nyckel = 'moln.ore_per_minut';
+        insert into agent_workers (name, enabled) values ('zeus-cloud', true) on conflict (name) do update set enabled = true;
+        update agent_workers set enabled = (name = 'zeus-cloud');
+        update zeus_projekt_infra set status = 'klar', repo = 'zeus-projekt-prov/' || ir.slug where project_id = p1;
+        -- Urvalet tar bara en order med godkänd baslinje eller i planen från före baslinjen: utan den planen
+        -- (inskrivningen utan godkänd plan) väljs del 2 inte. Raden ändras aldrig i drift: vakten slås av bara i ett
+        -- eget block som rullas tillbaka (som 172:s självtest).
+        h := null;
+        begin
+          alter table zeus_projekt_forstaelse disable trigger zeus_forstaelse_guard;
+          update zeus_projekt_forstaelse set fore_plan_id = null where project_id = p1;
+          if zeus_moln_nasta_bygge() is not distinct from o then
+            h := 'molnets urval tog en order utan Proceed som inte hör till planen från före baslinjen';
+          end if;
+          raise exception 'zeus_selftest_rulla_tillbaka';
+        exception when others then
+          if sqlerrm <> 'zeus_selftest_rulla_tillbaka' then h := 'urvalet utan planen från före baslinjen: ' || sqlerrm; end if;
+        end;
+        if h is not null then
+          m[19] := h;
+        elsif zeus_moln_nasta_bygge() is distinct from o then
+          m[19] := 'molnets urval tog inte del 2 i planen från före baslinjen: ' || coalesce(zeus_moln_nasta_bygge()::text, 'ingen')
+                   || ' hinder ' || coalesce(zeus_moln_bygghinder(), 'inget');
+        else
+          begin
+            if zeus_moln_begar_bygge_intern() is null then
+              m[19] := 'molnets begäran gav ingen körning för del 2: ' || coalesce(zeus_moln_bygghinder(), 'inget hinder');
+            elsif not exists (select 1 from zeus_byggorder b join agent_tasks t on t.id = b.task_id
+                                where b.id = o and t.goal like '[BYGGORDER ' || o || ']%' and t.projekt_id = p1) then
+              m[19] := 'del 2 fick inget byggorderuppdrag';
+            end if;
+          exception when others then
+            m[19] := 'molnets begäran för del 2 avbröts: ' || sqlerrm;
+          end;
+        end if;
+        update zeus_projekt_infra set status = ir.status, repo = ir.repo where project_id = p1;
+        update zeus_installningar set varde = v_molnet where nyckel = 'bygge.molnet';
       end if;
     end if;
     update zeus_projekt_infra set retry_at = now() + interval '1 day' where project_id <> p1 and status <> 'klar';
@@ -3297,13 +3399,14 @@ begin
     end if;
     perform set_config('request.jwt.claims', '', true);
     o := (select id from zeus_byggorder where project_id = pm order by created_at limit 1);
-    q := null;
-    insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ)
-    values ('[PROJEKT] prov 237', (select id from zeus_workspaces where slug = 'projekt'), p2, 'bygg') returning id into q;
-    if q is not null or not exists (select 1 from agent_events where event_type = 'uppdrag_vantar_baslinje'
-                                      and data ->> 'project_id' = p2::text and data ->> 'typ' = 'projektuppdrag') then
+    -- Ett projektuppdrag före Proceed nekas med ett fel, aldrig tyst (granskningen av b76f6256).
+    begin
+      insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ)
+      values ('[PROJEKT] prov 237', (select id from zeus_workspaces where slug = 'projekt'), p2, 'bygg');
       m[9] := coalesce(m[9], 'ett projektuppdrag lades före Proceed');
-    end if;
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: inget projektuppdrag före Proceed:%' then m[9] := coalesce(m[9], sqlerrm); end if;
+    end;
 
     -- 15. skyddade sökvägar (Aurefold): mönstren
     if not zeus_sokvag_skyddad('canon/x.md', 'canon/') or not zeus_sokvag_skyddad('canon', 'canon/')
@@ -3365,6 +3468,24 @@ begin
        or coalesce(zeus_nasta_plan_hinder(p1), '') not like 'vantar: projektets baslinje behöver en ägarfil%' then
       m[13] := coalesce(m[13], 'projektet utan underlag väntar inte synligt på en ägarfil: ' || coalesce(zeus_nasta_plan_hinder(p1), 'inget hinder'));
     end if;
+    -- Granskningen av b76f6256 (P3): svepet ger projektet EN fråga med åtgärden ladda_upp_fil (ett andra svep ger
+    -- ingen till). Svepets övriga verkan rullas tillbaka i ett eget block.
+    begin
+      perform zeus_projektforstaelse_svep();
+      perform zeus_projektforstaelse_svep();
+      if (select count(*) from zeus_agarbeslut where project_id = p1 and bunt = 'projekt_las_hinder' and status = 'vantar'
+            and rubrik like 'Underlag saknas för %') <> 1
+         or not exists (select 1 from agent_events where event_type = 'projekt_las_hinder' and data ->> 'project_id' = p1::text
+                          and data ->> 'atgard' = 'ladda_upp_fil') then
+        e := 'svepet gav inte en fråga om en ägarfil för ett projekt utan repo och filer';
+      else
+        e := null;
+      end if;
+      raise exception 'zeus_selftest_rulla_tillbaka';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rulla_tillbaka' then e := 'svepet: ' || sqlerrm; end if;
+    end;
+    if e is not null then m[13] := coalesce(m[13], e); end if;
     -- En rapport som väntar på ägarens svar (till exempel lämnad med importen) är undantaget: då väntar projektet på
     -- Proceed eller Adjust, inte på en ägarfil, fast underlaget saknas.
     perform set_config('zeus.forstaelse_fn', '1', true);
@@ -3508,7 +3629,7 @@ begin
     else
       -- Ett läshinder (appen når inte repot): orsaken i klartext, en fråga i beslutskön, ingen analys.
       s := zeus_projekt_underlag_klar(pd, (j ->> 'lease')::uuid, 9250,
-        '{"status":"blockerad","code":"permission","orsak":"GitHub svarade 404 på repot: appen Zeus byggare är inte installerad där"}');
+        '{"status":"blockerad","code":"permission","orsak":"GitHub svarade 404 på repot: appen Zeus byggare är inte installerad där","atgard":"installera_app"}');
       if (select hinder from zeus_projekt_underlag_ko where project_id = pd) not like 'GitHub svarade 404 på repot%'
          or (select count(*) from zeus_agarbeslut where project_id = pd and bunt = 'projekt_las_hinder' and status = 'vantar'
                and forklaring like '%GitHub svarade 404 på repot%') <> 1
@@ -3524,7 +3645,7 @@ begin
       perform set_config('request.jwt.claims', svc, true);
       j := zeus_projekt_underlag_ta(9254);
       s := zeus_projekt_underlag_klar(pd, (j ->> 'lease')::uuid, 9254,
-        '{"status":"blockerad","code":"permission","orsak":"GitHub svarade 404 på repot: appen Zeus byggare är inte installerad där"}');
+        '{"status":"blockerad","code":"permission","orsak":"GitHub svarade 404 på repot: appen Zeus byggare är inte installerad där","atgard":"installera_app"}');
       if exists (select 1 from zeus_agarbeslut where project_id = pd and bunt = 'projekt_las_hinder' and status = 'vantar')
          or (select count(*) from zeus_agarbeslut where project_id = pd and bunt = 'projekt_las_hinder') <> 1
          or (select hinder_nekat from zeus_projekt_underlag_ko where project_id = pd) is null then
@@ -3538,9 +3659,42 @@ begin
       perform zeus_projekt_underlag_fil(pd, (j ->> 'lease')::uuid, 9251, jsonb_build_object('kalla', 'struktur', 'sokvag', '(struktur)',
         'sha', null, 'text', E'README.md\nsrc/big.ts', 'last', true, 'avkortad', false, 'del', 1));
       s := zeus_projekt_underlag_klar(pd, (j ->> 'lease')::uuid, 9251, '{"status":"klar","code":null}');
+      -- Tekniskt hinder (granskningen av b76f6256): orsaken och en händelse, ingen fråga.
       if s ->> 'status' <> 'blockerad' or (select code from zeus_projekt_underlag_ko where project_id = pd) <> 'configuration'
-         or (select count(*) from zeus_agarbeslut where project_id = pd and bunt = 'projekt_las_hinder' and status = 'vantar') <> 1 then
-        m[16] := coalesce(m[16], 'ett repo utan läsbar fil gav en analys eller en andra fråga: ' || s::text);
+         or exists (select 1 from zeus_agarbeslut where project_id = pd and bunt = 'projekt_las_hinder' and status = 'vantar')
+         or not exists (select 1 from agent_events where event_type = 'projekt_las_hinder' and data ->> 'project_id' = pd::text
+                          and data ->> 'fraga' = 'false' and data ->> 'hinder' like 'repot gav ingen läsbar fil%') then
+        m[16] := coalesce(m[16], 'ett repo utan läsbar fil gav en analys eller en fråga: ' || s::text);
+      end if;
+      -- Kvot (429) är tekniskt: ingen fråga. Valet av läsdjup är ägarens: en fråga, och Ja läser med standard.
+      perform set_config('zeus.forstaelse_fn', '1', true);
+      update zeus_projekt_underlag_ko set retry_at = now() where project_id = pd;
+      perform set_config('zeus.forstaelse_fn', '', true);
+      j := zeus_projekt_underlag_ta(9255);
+      perform zeus_projekt_underlag_klar(pd, (j ->> 'lease')::uuid, 9255, '{"status":"blockerad","code":"quota","orsak":"GitHub svarade 429"}');
+      if exists (select 1 from zeus_agarbeslut where project_id = pd and bunt = 'projekt_las_hinder' and status = 'vantar') then
+        m[16] := coalesce(m[16], 'kvoten blev en fråga till ägaren');
+      end if;
+      perform set_config('zeus.forstaelse_fn', '1', true);
+      update zeus_projekt_underlag_ko set retry_at = now() where project_id = pd;
+      perform set_config('zeus.forstaelse_fn', '', true);
+      j := zeus_projekt_underlag_ta(9256);
+      perform zeus_projekt_underlag_klar(pd, (j ->> 'lease')::uuid, 9256,
+        '{"status":"blockerad","code":"configuration","orsak":"GitHub gav ett avkortat filträd","atgard":"valj_djup"}');
+      if not exists (select 1 from zeus_agarbeslut where project_id = pd and bunt = 'projekt_las_hinder' and status = 'vantar'
+                       and rubrik like 'Välj läsdjup för %' and vid_ja like 'Ja: läs repot med standard%') then
+        m[16] := coalesce(m[16], 'valet av läsdjup blev ingen fråga med standard som Ja');
+      else
+        perform set_config('request.jwt.claims', '', true);
+        update zeus_agarbeslut set status = 'ja' where project_id = pd and bunt = 'projekt_las_hinder' and status = 'vantar';
+        if (select djup from zeus_projekt_underlag_ko where project_id = pd) is distinct from 'standard'
+           or not (select behovs from zeus_projekt_underlag_ko where project_id = pd) then
+          m[16] := coalesce(m[16], 'Ja på läsdjupet gav inte standard och en ny omgång');
+        end if;
+        perform set_config('zeus.forstaelse_fn', '1', true);
+        update zeus_projekt_underlag_ko set djup = 'djup' where project_id = pd;
+        perform set_config('zeus.forstaelse_fn', '', true);
+        perform set_config('request.jwt.claims', svc, true);
       end if;
       perform set_config('zeus.forstaelse_fn', '1', true);
       update zeus_projekt_underlag_ko set retry_at = now() where project_id = pd;

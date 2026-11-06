@@ -199,6 +199,23 @@
                     ],
                     "description": "Beslutsklassen i docs/zeus/AUTONOMI.md: A internt (Zeus själv), B affär (rör andra människor första gången)."
                   }
+                },
+                "if": {
+                  "properties": {
+                    "typ": {
+                      "const": "agare"
+                    }
+                  },
+                  "required": [
+                    "typ"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "klass": {
+                      "const": "B"
+                    }
+                  }
                 }
               }
             },

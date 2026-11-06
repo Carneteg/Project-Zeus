@@ -25,8 +25,10 @@ PROVISIONING_APPROVED = True  # owner request 2026-10-20; reviewed infrastructur
 
 class Blocked(Exception):
     # reason: 237, a short fixed text for the owner (never a provider message, key or token).
-    def __init__(self, service, code, status=None, reason=None):
-        self.service, self.code, self.status, self.reason = service, code, status, reason
+    # atgard: 237, set only when the owner can act (install the app, choose the repository or the read depth);
+    # every other hindrance is technical and is retried without a question.
+    def __init__(self, service, code, status=None, reason=None, atgard=None):
+        self.service, self.code, self.status, self.reason, self.atgard = service, code, status, reason, atgard
         super().__init__('Infrastructure preparation blocked')
 
 
@@ -262,7 +264,8 @@ def import_token(owner, name, app_id, app_key, **kwargs):
     except AppTokenError as error:
         if error.args and error.args[0] == 'not_installed':
             raise Blocked('github', 'permission', 404,
-                          'GitHub svarade 404: appen Zeus byggare är inte installerad på ' + owner + '/' + name) from None
+                          'GitHub svarade 404: appen Zeus byggare är inte installerad på ' + owner + '/' + name,
+                          'installera_app') from None
         raise Blocked('github', 'credentials', None,
                       'ingen läsnyckel för ' + owner + '/' + name + ' (appen Zeus byggare)') from None
 
@@ -304,14 +307,14 @@ def check_import_repo(job, repo):
     if (not isinstance(repo, dict) or not isinstance(repo.get('full_name'), str)
             or repo['full_name'].lower() != job['repo'].lower()
             or type(repo.get('id')) is not int or repo['id'] <= 0):
-        raise Blocked('github', 'configuration', None, 'GitHub gav ett annat repo än ' + job['repo'])
+        raise Blocked('github', 'configuration', None, 'GitHub gav ett annat repo än ' + job['repo'], 'valj_repo')
     if repo.get('fork') is not False:
-        raise Blocked('github', 'configuration', None, job['repo'] + ' är en fork (eller okänt); bara ägarens egna repon')
+        raise Blocked('github', 'configuration', None, job['repo'] + ' är en fork (eller okänt); bara ägarens egna repon', 'valj_repo')
     if repo.get('archived') or repo.get('disabled'):
-        raise Blocked('github', 'configuration', None, job['repo'] + ' är arkiverat eller avstängt')
+        raise Blocked('github', 'configuration', None, job['repo'] + ' är arkiverat eller avstängt', 'valj_repo')
     if (not isinstance(owner, dict) or not isinstance(owner.get('login'), str)
             or owner['login'].lower() != job['repo'].split('/')[0].lower()):
-        raise Blocked('github', 'configuration', None, 'ägaren av ' + job['repo'] + ' stämmer inte med importen')
+        raise Blocked('github', 'configuration', None, 'ägaren av ' + job['repo'] + ' stämmer inte med importen', 'valj_repo')
 
 
 # ================================================================ 237: projektets underlag, skrivskyddat
@@ -462,7 +465,7 @@ def collect(job, *, gh, storage):
                 or repo['full_name'].lower() != job['repo'].lower():
             raise Blocked('github', 'configuration', None, 'GitHub gav ett annat repo än ' + job['repo'])
         if str(repo.get('id')) != job['repo_id']:
-            raise Blocked('github', 'conflict', None, job['repo'] + ' har ett annat repo_id än vid importen')
+            raise Blocked('github', 'conflict', None, job['repo'] + ' har ett annat repo_id än vid importen', 'valj_repo')
         status, ref = gh.call(path + '/git/ref/heads/' + _ref_path(repo.get('default_branch')))
         head = ref.get('object', {}).get('sha') if isinstance(ref, dict) else None
         if status != 200 or not _sha(head):
@@ -475,7 +478,8 @@ def collect(job, *, gh, storage):
         if job['djup'] == 'djup' and tree.get('truncated') is not False:
             # Qodo #560: a truncated tree is not the whole repository; a deep read on it would look complete.
             raise Blocked('github', 'configuration', None,
-                          'GitHub gav ett avkortat filträd för ' + job['repo'] + '; djup läsning går inte, välj standard')
+                          'GitHub gav ett avkortat filträd för ' + job['repo'] + '; djup läsning går inte, välj standard',
+                          'valj_djup')
         paths, blobs = [], {}
         for t in tree['tree']:
             if (isinstance(t, dict) and t.get('type') == 'blob' and isinstance(t.get('path'), str)
@@ -566,6 +570,11 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
                                   if error.status else None)
         if isinstance(reason, str) and len(reason.strip()) >= 3:
             result['orsak'] = reason.strip()[:200]
+        # Only what the owner can do becomes a question: an app that cannot see the repository (401/403/404 from
+        # GitHub), or the repository or read depth to choose. Quota, keys and transport are retried quietly.
+        atgard = error.atgard or ('installera_app' if error.code == 'permission' and error.service == 'github' else None)
+        if atgard:
+            result['atgard'] = atgard
     try:
         receipt = rpc('zeus_projekt_underlag_klar', dict(args, p_result=result))
     except DatabaseDenied:
