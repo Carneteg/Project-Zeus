@@ -249,8 +249,11 @@ class FalskIsolering:
 
     nekat = ()
 
-    def nekade(self, nyckel=""):
-        return list(self.nekat)
+    def nekade(self):
+        raise AssertionError("kor_qodo får aldrig läsa de nekade namnen (bara antalet)")
+
+    def antal_nekade(self):
+        return len(self.nekat)
 
     def hemta(self, arbete, behall):
         self.logg.append("hemta")
@@ -286,8 +289,9 @@ class KorQodo(unittest.TestCase):
                                         isolering=self.iso)
         return ut, anrop
 
-    def test_nekade_vardar_star_i_stoppet_nar_qodo_faller(self):
-        # Qodo #562 (Medium 1): faller Qodo (kod skild från 0) står namnen som nätspärren nekade i Stopp-meddelandet.
+    def test_antalet_nekade_anslutningar_star_i_stoppet_nar_qodo_faller(self):
+        # Qodo #562 (Medium 1): faller Qodo (kod skild från 0) står antalet anslutningar som nätspärren nekade i
+        # Stopp-meddelandet. Inga värdnamn: de kan bära nyckeln (granskningarna av 2eecda2 och 975f6a0).
         iso = FalskIsolering(Path(self.tmp.name) / "isoN")
         iso.nekat = ("telemetri.example", "annan.example")
 
@@ -295,8 +299,9 @@ class KorQodo(unittest.TestCase):
             return FalskProcess(kod=2)
         with patch("builtins.print"), self.assertRaises(qt.Stopp) as fel:
             qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin, isolering=iso)
-        self.assertEqual(str(fel.exception), "Qodo avslutade med kod 2; nätspärren nekade: telemetri.example, annan.example")
-        self.assertEqual(iso.logg[-2:], ["stoppa", "nät"], "namnen läses efter att nätet stängts")
+        self.assertEqual(str(fel.exception), "Qodo avslutade med kod 2; nätspärren nekade 2 anslutningar")
+        self.assertNotIn("example", str(fel.exception))
+        self.assertEqual(iso.logg[-2:], ["stoppa", "nät"], "antalet läses efter att nätet stängts")
         iso.nekat = ()
         with patch("builtins.print"), self.assertRaises(qt.Stopp) as fel:
             qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin,

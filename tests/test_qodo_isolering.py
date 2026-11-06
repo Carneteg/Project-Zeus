@@ -85,8 +85,11 @@ class FalskNat:
     def glom_nekade(self):
         self.glomt += 1
 
-    def nekade(self, nyckel=""):
+    def nekade(self):
         return list(self.nekat)
+
+    def antal_nekade(self):
+        return len(self.nekat)
 
 
 _isdir = os.path.isdir
@@ -362,14 +365,18 @@ class _IsoMedNat:
     def stang_natet(self):
         self.natsparr.stoppa()
 
-    def nekade(self, nyckel=""):
-        return self.natsparr.nekade(nyckel)
+    def nekade(self):
+        return self.natsparr.nekade()
+
+    def antal_nekade(self):
+        return self.natsparr.antal_nekade()
 
 
 class NekadeVardar(unittest.TestCase):
-    """Qodo #562 (Medium 1): namnen som SNI-proxyn nekar syns i loggen, utan dubbletter, med begränsad längd och utan
-    styrtecken. P1 i granskningen av 2eecda2: namnen kommer från sandlådan och kan bära nyckeln; Natsparr skriver
-    därför aldrig ut dem, och kor_qodo loggar dem bara genom nekade_namn, maska och skriv_logg."""
+    """Qodo #562 (Medium 1): det som SNI-proxyn nekar syns i loggen. P1 och Medium i granskningarna av 2eecda2 och
+    975f6a0: namnen kommer från sandlådan och kan bära nyckeln, även uppdelad på flera namn eller i en kodning som
+    inte känns igen. Natsparr skriver därför aldrig ut något, och under en körning med nyckel loggas bara antalet
+    nekade anslutningar. Bara provläget, utan nyckel, skriver namnen (rensade, utan dubbletter, begränsade)."""
 
     def natsparr(self):
         n = qt.Natsparr(sh=FalskSh(), uppslag=lambda namn: ("192.0.2.10", 443))
@@ -391,15 +398,21 @@ class NekadeVardar(unittest.TestCase):
         hexen = NYCKEL_SNI.encode().hex()
         b64 = base64.b64encode(NYCKEL_SNI.encode()).decode()
         url = base64.urlsafe_b64encode(NYCKEL_SNI.encode()).decode().rstrip("=")
-        former = {"klartext": NYCKEL_SNI, "hex": hexen + ".example", "base64": b64, "urlsafe": url + ".example"}
-        forbjudet = {NYCKEL_SNI, NYCKEL_SNI.lower(), hexen, hexen.upper(), b64, b64.lower(), url, url.lower()}
+        halva = len(hexen) // 2
+        # Varje form, och nyckeln uppdelad på två DNS-giltiga namn (hex, halvor) som var för sig inte känns igen.
+        former = {"klartext": [NYCKEL_SNI], "hex": [hexen + ".example"], "base64": [b64], "urlsafe": [url + ".example"],
+                  "uppdelad": ["a." + hexen[:halva] + ".example", "b." + hexen[halva:] + ".example"]}
+        forbjudet = {NYCKEL_SNI, NYCKEL_SNI.lower(), hexen, hexen.upper(), b64, b64.lower(), url, url.lower(),
+                     hexen[:halva], hexen[halva:], "telemetri"}
         for namn, sni in former.items():
             with self.subTest(namn), tempfile.TemporaryDirectory() as d:
                 n = self.natsparr()
-                for v in (sni, "telemetri.example", sni):
+                for v in (*sni, "telemetri.example", *sni):
                     _anslut(n.proxy.port, v)
-                _vanta_pa(lambda: len(n.proxy.nekade) >= 3)
-                self.assertIn(sni.lower(), n.proxy.nekade, "proxyn tog emot namnet med nyckeln")
+                antal = 2 * len(sni) + 1
+                _vanta_pa(lambda: len(n.proxy.nekade) >= antal)
+                for v in sni:
+                    self.assertIn(v.lower(), n.proxy.nekade, "proxyn tog emot namnet med nyckeln")
                 rot = Path(d) / "pr"
                 rot.mkdir()
                 qbin = Path(d) / "qodo" / "node_modules" / "@qodo" / "command" / "bin" / "qodo.js"
@@ -424,15 +437,11 @@ class NekadeVardar(unittest.TestCase):
                         self.assertNotIn(f, text)
                         self.assertNotIn(f.lower(), text.lower())
                     self.assertFalse(qt.innehaller_nyckel(text, NYCKEL_SNI))
-                self.assertIn("nätspärren nekade: ", ut.getvalue())
-                self.assertIn("telemetri.example", ut.getvalue(), "andra nekade namn syns fortfarande")
-                self.assertIn("telemetri.example", str(fel.exception))
-                self.assertIn("(namn med nyckeln, utelämnat)", str(fel.exception))
-                rader = [r for r in ut.getvalue().splitlines() if "nätspärren nekade" in r]
-                self.assertEqual(len(rader), 1)
-                stopp = ut.getvalue().splitlines()
-                i = stopp.index(rader[0])
-                self.assertTrue(stopp[i - 1].startswith("::stop-commands::"), "raden loggas genom skriv_logg")
+                rad = f"nätspärren nekade {antal} anslutningar"
+                self.assertEqual([r for r in ut.getvalue().splitlines() if "nätspärren" in r], [rad],
+                                 "bara antalet loggas, inga värdnamn")
+                self.assertEqual(str(fel.exception), "Qodo avslutade med kod 2; " + rad)
+                self.assertNotIn(".example", ut.getvalue() + str(fel.exception) + err.getvalue())
 
     def test_namnen_rensas_utan_dubbletter_och_begransas(self):
         namn = (["telemetri.example", "telemetri.example", "x\x1b[31m\n::warning::falsk", "a" * 500]
@@ -454,8 +463,9 @@ class NekadeVardar(unittest.TestCase):
         self.assertEqual(len(n.proxy.nekade), qt.MAX_SPARADE_NEKADE)
         self.assertEqual(n.proxy.utelamnade, 25)
         self.assertIn(f"(+{qt.MAX_SPARADE_NEKADE - qt.MAX_NEKADE_NAMN + 25} till)", n.nekade())
+        self.assertEqual(n.antal_nekade(), qt.MAX_SPARADE_NEKADE + 25, "antalet räknar även överskottet")
         n.glom_nekade()
-        self.assertEqual((n.proxy.nekade, n.proxy.utelamnade, n.nekade()), ([], 0, []))
+        self.assertEqual((n.proxy.nekade, n.proxy.utelamnade, n.nekade(), n.antal_nekade()), ([], 0, [], 0))
 
     def test_proxyn_stanger_anslutningar_over_taket(self):
         # Qodo #562 (Medium 1, 2eecda2): högst MAX_SAMTIDIGA_ANSLUTNINGAR hanterare åt gången; fler stängs direkt.
@@ -780,10 +790,10 @@ class QodosFilverktyg(unittest.TestCase):
         self.assertEqual(ut, {"/proc/self/environ": "nekad", "lank": "nekad", "../x": "nekad", "/etc/passwd": "nekad",
                               "inne.txt": "tillåten"})
 
-    def test_med_tools_filesystem_startas_inte_skalservern(self):
-        """--tools=filesystem blir sessionens available_tools; ServerRegistry.getAllServers() startar bara de servrar
-        som står där, och MCPManager.callTool hittar bara verktyg hos startade servrar. Skal-servern registreras men
-        startas inte. Det är ett lager i klientens egen kod; sandlådan spärrar ändå (se Isolering)."""
+    def test_tools_filesystem_ar_klientens_kod_och_skalservern_finns_kvar(self):
+        """Hur --tools=filesystem kopplas i klientens egen kod (available_tools, ServerRegistry, MCPManager). Flaggorna
+        är ingen spärr: de styr bara vad klienten annonserar och skickar till Qodos server, och skal-servern är
+        fortfarande registrerad (id "shell"). Det som stoppar körning är NoExecPaths i sandlådan (se Isolering)."""
         d = _paket() / "dist"
         init = (d / "core" / "initialization.js").read_text(encoding="utf-8")
         self.assertIn("command.permissions = permissionsFlag", init)

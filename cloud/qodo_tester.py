@@ -361,29 +361,16 @@ def _sni(data):
     return None
 
 
-def _bar_nyckeln(namn, nyckel):
-    """Sant om ett nekat namn bär nyckeln: i någon av de kodningar innehaller_nyckel känner igen, eller i någon form
-    oberoende av skiftläge (SNI-namnet görs till gemener, så klartext och base64 i gemener ska också fångas)."""
-    if not nyckel:
-        return False
-    if innehaller_nyckel(namn, nyckel) or innehaller_nyckel(namn, nyckel.lower()):
-        return True
-    lag = namn.lower().encode("utf-8", "surrogatepass")
-    return any(v.lower() in lag for v in nyckelvarianter(nyckel))
-
-
-def nekade_namn(namn, utelamnade=0, nyckel=""):
-    """De nekade namnen för loggen: utan dubbletter (i ordning), bara tecknen i ett värdnamn (allt annat blir ?, så
-    att inga styrtecken eller workflow-kommandon når loggen), högst MAX_NEKAT_NAMN tecken per namn och högst
-    MAX_NEKADE_NAMN namn; resten anges som ett antal. Ett namn som bär nyckeln (_bar_nyckeln) skrivs aldrig: det
-    prövas före rensningen och ersätts. Raden ska ändå loggas genom maska och skriv_logg (kor_qodo)."""
+def nekade_namn(namn, utelamnade=0):
+    """De nekade namnen för loggen, BARA i provläget (ingen nyckel finns): utan dubbletter (i ordning), bara tecknen
+    i ett värdnamn (allt annat blir ?, så att inga styrtecken eller workflow-kommandon når loggen), högst
+    MAX_NEKAT_NAMN tecken per namn och högst MAX_NEKADE_NAMN namn; resten anges som ett antal. Under en körning med
+    nyckel skrivs inga namn (se antal_nekade): namnen kommer från sandlådan och kan bära nyckeln, även uppdelad på
+    flera namn eller i en kodning som inte känns igen."""
     sedda = []
     for n in namn:
-        r = str(n)
-        n = re.sub(r"[^A-Za-z0-9.()_ -]", "?", r)
+        n = re.sub(r"[^A-Za-z0-9.()_ -]", "?", str(n))
         n = n[:MAX_NEKAT_NAMN] + ("…" if len(n) > MAX_NEKAT_NAMN else "")
-        if _bar_nyckeln(r, nyckel) or _bar_nyckeln(n, nyckel):
-            n = "(namn med nyckeln, utelämnat)"
         if n not in sedda:
             sedda.append(n)
     extra = max(0, len(sedda) - MAX_NEKADE_NAMN) + utelamnade
@@ -537,14 +524,22 @@ class Natsparr:
         self.proxy = None
         self.tillatna = {}
 
-    def nekade(self, nyckel=""):
-        """De namn som proxyn nekat sedan provet (glom_nekade), rensade för loggen (nekade_namn). Skrivs inte ut här:
-        kor_qodo loggar dem genom maska och skriv_logg, provläget (utan nyckel) direkt."""
+    def nekade(self):
+        """De namn som proxyn nekat sedan provet (glom_nekade), rensade (nekade_namn). Bara för provläget, som saknar
+        nyckel. Natsparr skriver aldrig ut något själv."""
         if not self.proxy:
             return []
         with self.proxy._las:
             namn, utelamnade = list(self.proxy.nekade), self.proxy.utelamnade
-        return nekade_namn(namn, utelamnade, nyckel)
+        return nekade_namn(namn, utelamnade)
+
+    def antal_nekade(self):
+        """Antalet nekade anslutningar sedan provet, även de som inte sparades (utelamnade). Det enda som loggas
+        under en körning med nyckel."""
+        if not self.proxy:
+            return 0
+        with self.proxy._las:
+            return len(self.proxy.nekade) + self.proxy.utelamnade
 
     def glom_nekade(self):
         """Efter ett prov som höll: provets egna nekade försök (avsiktliga) ska inte stå bland Qodos."""
@@ -655,11 +650,10 @@ class Isolering:
     """Qodo körs som en egen användare i en systemd-sandlåda, utan att PR:ens kod kan köras.
 
     Kedjan (P1-1 i granskningen av #562):
-      1. Qodo startas med --permissions=rw och --tools=filesystem. I 0.36 blir --tools sessionens available_tools,
-         och ServerRegistry.getAllServers() startar bara de servrar som står där: skal-servern startas alltså inte, och
-         MCPManager.callTool hittar bara verktyg hos startade servrar. Det är klientens egen kod och bara ett lager:
-         filverktyget skriver fortfarande i PR-kopian, Qodo startar själv underprocesser (versionskollen kör /bin/sh
-         -c npm ...), och en annan klientversion eller ett serversvar kan ändra det. Därför spärrar sandlådan också:
+      1. Qodo startas med --permissions=rw och --tools=filesystem. Flaggorna är ingen spärr: de ändrar bara vilka
+         verktyg klienten annonserar och skickar till Qodos server. Skal-servern är fortfarande registrerad i klienten,
+         filverktyget skriver i PR-kopian, och Qodo startar själv underprocesser (versionskollen kör /bin/sh -c npm
+         ...). Det som stoppar körning är sandlådan på kärnnivå (NoExecPaths nedan):
       2. systemd-run (--wait --pipe) som zeus-qodo med NoExecPaths=/ och ExecPaths bara för node och katalogen med
          delade bibliotek (/usr/lib/<arkitektur>-linux-gnu; där finns också några hjälpprogram, som då går att köra):
          inget skal, ingen python, ingen git och inget ur PR:en går att köra. NoNewPrivileges, PrivateTmp,
@@ -794,9 +788,13 @@ class Isolering:
     def stang_natet(self):
         self.natsparr.stoppa()
 
-    def nekade(self, nyckel=""):
-        """Namnen som nätspärren nekat efter provet, rensade för loggen (nekade_namn)."""
-        return self.natsparr.nekade(nyckel)
+    def nekade(self):
+        """Namnen som nätspärren nekat efter provet (nekade_namn); bara för provläget, utan nyckel."""
+        return self.natsparr.nekade()
+
+    def antal_nekade(self):
+        """Antalet anslutningar som nätspärren nekat efter provet."""
+        return self.natsparr.antal_nekade()
 
     def hemta(self, arbete, behall):
         """PR-kopian som en tar-ström skapad av zeus-qodo (inte av root), läst av runnern utan uppackning.
@@ -910,10 +908,11 @@ def sandladeprov(isolering=None, tmp=None):
     return iso.provsvar
 
 
-def _nekade_text(iso, nyckel):
-    """"nätspärren nekade: …" genom nekade_namn och maska, eller "" om inget nekades."""
-    nekade = iso.nekade(nyckel)
-    return maska("nätspärren nekade: " + ", ".join(nekade), nyckel) if nekade else ""
+def _nekade_text(iso):
+    """"nätspärren nekade N anslutningar", eller "" om inget nekades. Inga värdnamn: de kommer från sandlådan och kan
+    bära nyckeln (Qodo #562, P1 och Medium i granskningarna av 2eecda2 och 975f6a0)."""
+    antal = iso.antal_nekade()
+    return f"nätspärren nekade {antal} anslutning{'ar' if antal != 1 else ''}" if antal else ""
 
 
 def qodo_kommando(node, qodo_js, andrade):
@@ -950,11 +949,11 @@ def kor_qodo(rot, andrade, nyckel, run=subprocess.Popen, qodo_bin=QODO_BIN, isol
         finally:
             iso.stang_natet()
     skriv_logg(maska((ut or b"").decode("utf-8", "replace"), nyckel)[-4000:])
-    # Qodo #562 (Medium 1; P1 i granskningen av 2eecda2): namnen som nätspärren nekat kommer från sandlådan och kan
-    # bära nyckeln. De loggas bara här, efter nekade_namn (namn med nyckeln utelämnas), maska och skriv_logg.
-    nekade = _nekade_text(iso, nyckel)
+    # Qodo #562 (Medium 1; P1 och Medium i granskningarna av 2eecda2 och 975f6a0): namnen som nätspärren nekat kommer
+    # från sandlådan och kan bära nyckeln, även uppdelad på flera namn. Med nyckel loggas därför bara antalet.
+    nekade = _nekade_text(iso)
     if nekade:
-        skriv_logg(nekade)
+        print(nekade)
     if kod is None:
         raise Stopp(f"Qodo svarade inte inom {QODO_VANTA_S // 60} minuter" + ("; " + nekade if nekade else ""))
     if kod != 0:
