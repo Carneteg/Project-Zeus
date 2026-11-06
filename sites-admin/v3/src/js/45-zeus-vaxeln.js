@@ -37,6 +37,13 @@ const NYCKEL_TIPS={github:'Kod, issues och leveranser till Zeus-repot.',supabase
 const NYCKEL_MODELLER=V3_NYCKEL.ui.properties.providers.items.properties.id.enum;
 const NYCKEL_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let nyckelLage=null,nyckelUpptagen=false,vaxelData=null;
+// Återkoppling vid raden (510): nyckelns id → {fas:'pagar'|'klar'|'fel',text}. Bor kvar när vyn ritas om.
+const NYCKEL_TIDSGRANS_MS=30000,NYCKEL_TIDSGRANS_ALLA_MS=90000;
+const nyckelRad={};
+const NYCKEL_UTFALL={fungerar:'Fungerar',fel_nyckel:'Fel nyckel',saldo_slut:'Saldo slut',okant:'Okänd status'};
+// Probens detaljtext kommer från servern och ska aldrig innehålla nyckeldata; långa nyckelliknande ord
+// (med siffror eller kända prefix) döljs ändå, och texten kortas.
+const nyckelDetalj=t=>String(t==null?'':t).replace(/[^\s:;,()]{20,}/g,m=>/\d|^(sk|pk|ghp|gho|ghs|xox|AIza|eyJ)/i.test(m)?'…':m).replace(/\s+/g,' ').trim().slice(0,200);
 function rensaNyckellage(data,wid){
  if(!schemaCheck(V3_NYCKEL.ui,data))throw new Error('Nyckelregistret följer inte kontraktet');
  if(data.workspaces.some(w=>!NYCKEL_UUID.test(w.id))||data.keys.some(k=>!NYCKEL_UUID.test(k.id)||!data.workspaces.some(w=>w.id===k.workspace_id)))throw new Error('Nyckelregistret har oväntade kopplingar');
@@ -64,10 +71,13 @@ function ritaNycklar(lage){
  const alla=[...NYCKEL_MODELLER,...NYCKEL_TJANSTER],st=Object.fromEntries(alla.map(p=>[p,nyckelStatus(lage,p)]));
  const n=s=>alla.filter(p=>st[p].state===s).length;
  const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status);
+  // Återkopplingen från senaste kontrollen står kvar vid raden (510), även när nyckeln hunnit bli "Fungerar".
+  const fid=lage.keys.filter(k=>k.provider===p).map(k=>k.id).find(i=>nyckelRad[i])||(kontroll?s.id:'');
   // Namn och syfte till vänster; statusbrickan, tiden och knappen i linje till höger (225).
   return '<div class="nyckel-rad"><span class="nyckel-namn"><b>'+esc(NYCKEL_LEVERANTORER[p]||p)+'</b><span class="dampad">'+esc(NYCKEL_TIPS[p]||'Modellalternativ i växeln.')+'</span></span><span class="nyckel-lage"><span class="chip '+s.klass+'">'+esc(s.text)+'</span>'
    +(s.tid?'<span class="dampad">kontrollerad '+esc(tid(s.tid))+'</span>':'')
-   +(kontroll?'<button type="button" data-nyckel-kontroll="'+esc(s.id)+'">Kontrollera</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')+'</span></div>';};
+   +(kontroll?'<button type="button" data-nyckel-kontroll="'+esc(s.id)+'"'+(nyckelRad[s.id]?.fas==='pagar'?' disabled aria-busy="true">Kontrollerar…':'>Kontrollera')+'</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')
+   +(fid?'<span class="dampad nyckel-svar" role="status" data-nyckel-svar="'+esc(fid)+'">'+esc(nyckelRad[fid]?.text||'')+'</span>':'')+'</span></div>';};
  let h='<section class="kort" id="nycklar"><h2>Nycklar och kopplingar</h2><section class="rutnat"><div class="siffra"><div class="etikett">Fungerar</div><div class="varde">'+n('ok')+'</div></div><div class="siffra"><div class="etikett">Saknas</div><div class="varde">'+n('saknas')+'</div></div><div class="siffra"><div class="etikett">Fel eller okänd status</div><div class="varde">'+n('problem')+'</div></div></section>'
   +'<div class="rad"><button type="button" data-nyckel-kontroll="alla">Kontrollera alla nycklar</button><span class="dampad" role="status" id="nyckelStatus">Kontrollen frågar leverantörens kostnadsfria modellista. Den visar åtkomst, inte saldo.</span></div>'
   +'<h3>Kärnkopplingar</h3><div class="nyckel-lista">'+['github','supabase'].map(rad).join('')+'</div>'
@@ -87,18 +97,39 @@ function ritaNycklar(lage){
 // Syftet med nyckeln visas bredvid fältet där den klistras in (225, docs/specs/MODELLROLLER.md).
 const nyckelSyfte=p=>p?(NYCKEL_TIPS[p]||(NYCKEL_MODELLER.includes(p)?'Modellalternativ i växeln.':'Annan hemlighet; används bara där ett uppdrag kräver den.')):'';
 function visaNyckelSyfte(){const s=$('nyckelSyfte'),v=$('nyckelLev')?.value;if(s)s.textContent=nyckelSyfte(v);}
+// Kontroll av en nyckel (id) eller alla (null). Radens knapp visar Kontrollerar… och är spärrad under anropet,
+// resultat, tid och probens detaljtext (utan nyckeldata) står vid raden, och anropet har en tidsgräns så att
+// nyckelUpptagen alltid släpps (510).
 async function kontrolleraNycklar(id){
  const status=$('nyckelStatus');
  if(nyckelUpptagen||!nyckelLage)return false;
  if(id!==null&&(!NYCKEL_UUID.test(id)||!nyckelLage.keys.some(k=>k.id===id)))return false;
  const body={contract_version:2};if(id!==null)body.secret_id=id;
  if(!schemaCheck(V3_NYCKEL.kontroll,body))return false;
- nyckelUpptagen=true;if(status)status.textContent='Kontrollerar…';
- try{const {data,error}=await sb.functions.invoke('nyckelkontroll',{body});
+ // id är kontrollerat som uuid ovan, så väljarna är säkra. "Alla" visar sitt svar på den gemensamma statusraden.
+ const vy=$('vy'),knapp=vy?.querySelector?.('[data-nyckel-kontroll="'+(id===null?'alla':id)+'"]');
+ const svar=id===null?status:vy?.querySelector?.('[data-nyckel-svar="'+id+'"]');
+ const knappText=knapp?knapp.textContent:'';
+ const visa=(fas,text)=>{if(id!==null)nyckelRad[id]={fas,text};if(svar)svar.textContent=text;};
+ let timer;
+ nyckelUpptagen=true;visa('pagar','Kontrollerar…');
+ if(knapp){knapp.disabled=true;knapp.textContent='Kontrollerar…';}
+ try{
+  const grans=new Promise((_,avvisa)=>{timer=setTimeout(()=>avvisa(new Error('tidsgrans')),id===null?NYCKEL_TIDSGRANS_ALLA_MS:NYCKEL_TIDSGRANS_MS);});
+  const {data,error}=await Promise.race([sb.functions.invoke('nyckelkontroll',{body}),grans]);
   if(error||!schemaCheck(V3_NYCKEL.kontrollSvar,data))throw new Error();
+  const r=id===null||!Array.isArray(data.resultat)?null:data.resultat.find(x=>x&&x.secret_id===id);
+  const utfall=r?(NYCKEL_UTFALL[r.status]||NYCKEL_UTFALL.okant):'Kontroll klar: '+data.kontrollerade+' nycklar';
+  const detalj=r?nyckelDetalj(r.detalj):'';
+  visa('klar',utfall+' · kontrollerad '+tid(new Date().toISOString())+(detalj?' · '+detalj:'')+'.');
   toast('Kontroll klar: '+data.kontrollerade+' nycklar.');return true;
- }catch{if(status)status.textContent='Kontrollen kunde inte bekräftas. Försök igen; ingen nyckel sparas på nytt.';return false;}
- finally{nyckelUpptagen=false;}
+ }catch(e){
+  visa('fel',e&&e.message==='tidsgrans'?'Kontrollen svarade inte i tid. Försök igen; ingen nyckel sparas på nytt.':'Kontrollen kunde inte bekräftas. Försök igen; ingen nyckel sparas på nytt.');return false;
+ }finally{
+  if(timer!==undefined)clearTimeout(timer);
+  nyckelUpptagen=false;
+  if(knapp){knapp.disabled=false;knapp.textContent=knappText;}
+ }
 }
 async function sparaNyckel(){
  const meddela=t=>{const s=$('nyckelSpara');if(s)s.textContent=t;};
