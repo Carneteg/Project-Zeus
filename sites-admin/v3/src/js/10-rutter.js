@@ -127,23 +127,33 @@ function vyTillstandSatt(t){
  if(t.scrollY!==null&&typeof window.scrollTo==='function'&&Math.abs((window.scrollY||0)-t.scrollY)>1)window.scrollTo(window.scrollX||0,t.scrollY);
 }
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
-// var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
+// var 20:e sekund när fliken syns, och direkt när fliken blir synlig igen (Cockpit A), så att kön och
+// siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
 const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
-// Omritning av den öppna vyn. Anropas av intervallet och av testet (tvingad omritning).
+// Omritning av den öppna vyn. Anropas av intervallet, när fliken blir synlig och av testet (tvingad omritning).
+// Överlappande hämtningar: medan en omritning pågår startar ingen ny för samma vy; samma löfte lämnas
+// tillbaka. Vyerna har dessutom egna sekvensnummer, så att ett sent svar aldrig ritar över ett nyare.
+let omritning=null;
 function omritaAktuell(){
  const n=aktuellNyckel,mitt=vyNummer,cell=aktuellRutt.cell,tillstand=vyTillstandTa();
- return Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{
+ if(omritning&&omritning.n===n&&omritning.mitt===mitt)return omritning.p;
+ const p=Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{
   if(mitt===vyNummer&&n===aktuellNyckel&&$('vy')){vyTillstandSatt(tillstand);VY_MINNE.set(n,$('vy').innerHTML);}
   if(cell&&mitt===vyNummer)pulsYtaRita(valtProjekt);
- });
+ }).finally(()=>{if(omritning&&omritning.p===p)omritning=null;});
+ omritning={n,mitt,p};
+ return p;
 }
-setInterval(()=>{
+function omritaOmMojligt(){
  if(document.hidden||!aktuellRutt||!BYGGDA[aktuellRutt.id]||aktuellRutt.id==='fraga'||$('app').hidden)return;
  // Rita inte om medan ägaren skriver (kommentar i kön, nytt schema) eller har ett formulär uppfällt.
  if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName))return;
  if($('vy').querySelector?.('details[open] form'))return;
- omritaAktuell();
-},20000);
+ return omritaAktuell();
+}
+setInterval(omritaOmMojligt,20000);
+// Fliken blir synlig igen: läs direkt i stället för att vänta upp till 20 s på gammal data.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();});
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));

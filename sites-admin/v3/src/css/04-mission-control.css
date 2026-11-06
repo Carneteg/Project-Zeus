@@ -160,9 +160,6 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 @keyframes mcAndning{0%,100%{box-shadow:0 0 0 transparent}50%{box-shadow:0 0 18px var(--glow-du)}}
 @keyframes mcFlyt{to{stroke-dashoffset:-24}}
 @keyframes mcNodpuls{0%{opacity:.9;stroke-width:2}100%{opacity:0;stroke-width:14}}
-@keyframes mcStillapuls{0%,100%{stroke-width:2}50%{stroke-width:5}}
-@keyframes mcNodAndas{0%,100%{filter:drop-shadow(0 0 1px currentColor)}50%{filter:drop-shadow(0 0 max(6px,calc(var(--blur)*.9)) currentColor)}}
-@keyframes mcSnurr{to{transform:rotate(360deg)}}
 @keyframes mcBeslutIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 
 /* ---------------------------------------------------------------- Cockpit (O5 + O7)
@@ -189,9 +186,23 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .ck-larmlank:hover{color:var(--text)}
 .ck-budgetmini{display:inline-block;width:110px;height:4px;border-radius:99px;background:var(--yta-2);overflow:hidden;vertical-align:middle}
 .ck-budgetmini>i{display:block;height:100%;background:var(--du);transition:width .8s cubic-bezier(.2,.8,.2,1)}
-.ck-system{display:inline-flex;align-items:center;gap:8px;color:var(--ok);font-weight:600}
-.ck-puls{position:relative;width:9px;height:9px;border-radius:50%;background:var(--ok)}
-.ck-puls::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--ok);animation:mcRing 1.8s ease-out infinite}
+/* Cockpit A: statusraden i stället för "SYSTEM LIVE". Varje signal är en text; färgen upprepar bara det
+   texten säger (ok, fel, okänd). Ingen ring som pulserar: raden rör sig inte. */
+.ck-status{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ck-sig{border:1px solid var(--kant);border-radius:99px;padding:2px 9px;color:var(--dampad)}
+.ck-sig.ok{color:var(--ok);border-color:currentColor}
+.ck-sig.fel{color:var(--fel);border-color:currentColor;background:var(--fel-bg)}
+.ck-sig.okand{border-style:dashed}
+.farsk{color:var(--dampad)}
+.farsk.inaktuell{color:var(--varning);font-weight:600}
+.ck-arkivknapp{margin-left:auto;text-transform:none;letter-spacing:0}
+/* En källa som inte kan läsas: rutan säger det, och senast kända data visas dämpade under den. */
+.kalla-otillganglig{border:1px solid var(--fel);background:var(--fel-bg);color:var(--text);border-radius:var(--radie);padding:10px 14px;margin:0 0 12px}
+.kalla-otillganglig b{color:var(--fel)}
+.inaktuell-data{opacity:.6;filter:grayscale(.5)}
+/* Inaktuell data i cockpiten: all arbetsrörelse stannar (klassen sätts av klockan i 36-sanning.js). */
+.ck-inaktuell .flode.aktiv,.ck-inaktuell .nod.arbetar .statusring,.ck-inaktuell .prick.pulserar,.ck-inaktuell .paket{animation:none!important}
+.ck-inaktuell .paket{opacity:0}
 
 /* Layout: karta + kort till vänster, terminal till höger (mockupens 1.55fr/1fr) */
 .ck-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;align-items:stretch}
@@ -204,7 +215,7 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 /* SVG: flödeslinjer, paket, noder (mockup D/E) */
 .flode{fill:none;stroke-width:1.6;stroke-dasharray:5 7;opacity:.35;transition:opacity .3s}
 .flode.aktiv{opacity:.95;animation:mcFlyt 1.1s linear infinite}
-.flode.stillast{stroke:var(--varning)!important;stroke-dasharray:3 5;opacity:.55;animation:mcFlyt 2.8s linear infinite}
+.flode.stillast{stroke:var(--varning)!important;stroke-dasharray:3 5;opacity:.55}
 .flode.pausad,.flode.dodad,.flode.stoppad{stroke-dasharray:2 6;opacity:.15;animation:none}
 .paket{opacity:0;transition:opacity .2s}
 .paket.aktiv{opacity:1}
@@ -213,17 +224,16 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .nod.arbetar .statusring{animation:mcNodpuls 1.4s ease-out infinite}
 .nod .kropp{fill:var(--yta);stroke-width:2.5;transition:filter .3s}
 .nod .ytterring{fill:none;stroke-width:1.5;opacity:.28}
-/* Levande noder andas i sin identitetsfärg även när inget händer (mockup D/E). Det är en statisk loop som
-   visar att noden finns, inte aktivitet: paket och linjepuls kommer bara från verkliga rader. */
-.nod:not(.dodad):not(.pausad):not(.stoppad):not(.stillast):not(.hub):not(.avstangd):not(.alder-aldrig) .kropp{animation:mcNodAndas var(--andning) ease-in-out infinite}
-.hub .halo{animation:mcSnurr 30s linear infinite;transform-box:fill-box;transform-origin:center}
+/* Cockpit A (Tobias 2026-11-06): noder andas inte längre av sig själva (O7b lade till det som dekor) och
+   navets gloria snurrar inte. Rörelse betyder ett jobb som körs med färsk livssignal: .nod.arbetar och
+   .flode.aktiv sätts bara då (60-cockpit.js). Ett projekt som står still har en fast varningsfärg, ingen puls. */
 .nod:hover .kropp,.nod:focus .kropp{filter:brightness(1.35)}
 .nod.arbetar .kropp{filter:drop-shadow(0 0 calc(var(--blur)*.7) currentColor)}
 .nod:focus{outline:none}
 .nod:focus-visible .kropp{stroke-width:3.5}
 .nod .bana{fill:none;stroke:var(--kant);stroke-width:4}
 .nod .bage{fill:none;stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
-.nod.stillast .kropp{animation:mcStillapuls 1.6s ease-in-out infinite;stroke:var(--varning)!important}
+.nod.stillast .kropp{stroke:var(--varning)!important;stroke-width:4}
 .nod.pausad .kropp,.nod.dodad .kropp,.nod.stoppad .kropp{filter:grayscale(1) brightness(.75)}
 /* O7d: noden bleknar stegvis med åldern på senaste anropet (ckAlder): full <15 min, sedan <6 h, <24 h,
    äldre. Aldrig använd och avstängd är tydligt dämpade; avstängd har streckad kropp. Texten bleknar inte. */

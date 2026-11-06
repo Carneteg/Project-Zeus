@@ -1,19 +1,36 @@
 // ---------- v3: Hem ----------
 const TRAPPAN=[5000,25000,50000,75000];
+// Cockpit A: Hem visar tre skilda tal i stället för "Projekt i drift" (som räknade projektceller): antalet
+// projekt (utan arkiverade), produkter i produktion (bygget klart och publicerat, zeus_projekt_drift) och jobb
+// som körs med färsk livssignal. Ett tal som inte kan läsas visas som okänt, aldrig som 0.
+let hemVisaArkiv=false;
+const hemEllerNull=p=>Promise.resolve(p).catch(()=>null);
+function hemTal(nyckel,etikett,varde,under,farg){
+ return varde===null?'<div class="mat"><div class="etikett">'+esc(etikett)+'</div><div class="varde '+esc(farg)+'">okänt</div><div class="und">'+esc(under)+'</div></div>'
+  :mcMat({nyckel,etikett,varde,fmt:'int',under,farg});
+}
 async function vyHem(){
- const vy=$('vy');
+ const vy=$('vy'),nr=sekvNy('hem');
  // Beställ, vad händer nu, förlopp och tidslogg (58-leverans.js) läses var för sig och visas även om kön inte kan läsas.
  const lev=lasHemLeverans().then(d=>(hemData=d));
  try{
-  const [ko,celler,trappa,audit]=await Promise.all([lasBeslutsko(),lasCeller(),lasTrappan(),lasAudit().catch(()=>null),lasPuls()]);
+  const [ko,celler,trappa,audit,,status,drift,jobb]=await Promise.all([lasBeslutsko(),lasCeller(),lasTrappan(),lasAudit().catch(()=>null),lasPuls(),
+   hemEllerNull(lasProjektStatus()),hemEllerNull(lasVy('zeus_projekt_drift',STYR_V3.drift,q=>q.limit(200))),hemEllerNull(lasJobbLage())]);
   // Ja/Nej-texterna till korten under Väntar på dig (samma läsning som Beslutskön); kan de inte läsas visas korten utan dem.
   const vid=await lasStannaIds(ko).then(x=>x.vid).catch(()=>new Map());
   const d=await lev;
-  const proj=celler.filter(c=>c.niva==='projekt'),zeus=celler.find(c=>c.niva==='zeus'),tot=celler.find(c=>c.niva==='totalt');
+  if(!sekvAktuell('hem',nr))return;
+  // Arkiverade och avvecklade celler döljs som standard, med samma regel som i Cockpit.
+  const statusPer=new Map((status||[]).map(p=>[p.project_id,p]));
+  const allaProj=celler.filter(c=>c.niva==='projekt'),arkiverade=allaProj.filter(c=>arArkiverad(statusPer.get(c.project_id)));
+  const proj=hemVisaArkiv?allaProj:allaProj.filter(c=>!arkiverade.includes(c)),zeus=celler.find(c=>c.niva==='zeus'),tot=celler.find(c=>c.niva==='totalt');
+  const antalProjekt=status?status.filter(p=>!arArkiverad(p)).length:null;
+  const iProduktion=drift?drift.filter(r=>r.projekt_status==='aktiv'&&r.bygg_status==='klar'&&r.url&&/^https:/i.test(String(r.url))).length:null;
+  const jobbNu=jobbAntal(jobb);
   const nP=ko.filter(r=>r.niva==='projekt').length,nZ=ko.length-nP;
   const a=$('beslutAntal');if(a){a.hidden=!ko.length;a.textContent=ko.length;}
   pcNotisKo(ko);
-  const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0);
+  const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0),projNetto=proj.reduce((s,c)=>s+Number(c.netto_sek),0),projTotalt=proj.reduce((s,c)=>s+Number(c.forbrukat_totalt_sek),0);
   const nasta=trappa&&trappa.next_threshold?Number(trappa.next_threshold):null;
   const andel=nasta?Math.max(0,Math.min(100,Math.round(100*Number(trappa.net_this_month)/nasta))):0;
   let h='';
@@ -22,8 +39,10 @@ async function vyHem(){
   h+='<section class="matrad" aria-label="Nyckeltal">'
    +mcMat({nyckel:'hem-kostnad',etikett:'Kostnad · månad',varde:totKost,fmt:'kr',under:Number.isFinite(totTak)?'av '+krHel(totTak)+' i tak':'taket är okänt',andel:totTak>0?100*totKost/totTak:null,farg:'du'})
    +mcMat({nyckel:'hem-vantar',etikett:'Väntar på dig',varde:ko.length,fmt:'int',under:ko.length===1?'beslut i kön':'beslut i kön',farg:'du'})
-   +mcMat({nyckel:'hem-projekt',etikett:'Projekt i drift',varde:proj.length,fmt:'int',under:'projektceller',farg:'projekt'})
-   +mcMat({nyckel:'hem-intakt',etikett:'Intäkt · verifierad',varde:projIntakt,fmt:'kr',under:'projektens kvitterade intäkt',farg:'projekt'})
+   +hemTal('hem-projekt','Projekt',antalProjekt,status?'registrerade, utan arkiverade':'zeus_projekt_status kunde inte läsas','projekt')
+   +hemTal('hem-produktion','I produktion',iProduktion,drift?'bygget klart och publicerat':'zeus_projekt_drift kunde inte läsas','projekt')
+   +hemTal('hem-jobb','Jobb körs',jobbNu,jobb&&!jobb.fel?(jobb.utanSignal?jobb.utanSignal+' utan färsk signal':'med färsk signal (10 min)'):'uppdragen kunde inte läsas','du')
+   +mcMat({nyckel:'hem-intakt',etikett:'Intäkt · sedan start',varde:projIntakt,fmt:'kr',under:'projektens verifierade intäkt',farg:'projekt'})
    +'</section>';
   h+=ko.length?'<a class="banner" href="#beslut"><span class="antal-stort">'+ko.length+'</span><span class="text"><b>'+'beslut väntar'+' på dig</b><br><span class="dampad">'+nP+' från projekten · '+nZ+' från Zeus</span></span><span class="lank">Öppna beslutskön →</span></a>'
    :'<div class="tom">Inget väntar på dig just nu.</div>';
@@ -43,19 +62,29 @@ async function vyHem(){
   if(roda.length)h+='<a class="banner" href="#zeus/roadmap" style="background:var(--fel-bg)"><span class="antal-stort" style="color:var(--fel)">'+roda.length+'</span><span class="text"><b>'+(roda.length===1?'kontroll är röd':'kontroller är röda')+' i Zeus</b><br><span class="dampad">'+esc(roda.map(a=>a.rubrik).join(', '))+'</span></span><span class="lank" style="color:var(--fel)">Öppna audit →</span></a>';
   h+=ritaHanderNu(d);
   h+='<section class="rutnat" aria-label="Läget i månaden">';
-  h+='<div class="siffra"><div class="etikett">Netto i månaden, projekt</div><div class="varde">'+kr(projIntakt-projKost)+'</div><div class="under">Intäkt '+kr(projIntakt)+' · kostnad '+kr(projKost)+' · <a href="#ekonomi">per cell</a></div></div>';
+  // Perioderna hålls isär (Cockpit A): intäkten är sedan start, så nettot är också sedan start (netto_sek).
+  h+='<div class="siffra"><div class="etikett">Netto sedan start, projekt</div><div class="varde">'+kr(projNetto)+'</div><div class="under">Intäkt '+kr(projIntakt)+' · kostnad sedan start '+kr(projTotalt)+' · i månaden '+kr(projKost)+' · <a href="#ekonomi">per cell</a></div></div>';
   h+='<div class="siffra"><div class="etikett">Nästa milstolpe</div><div class="varde" style="font-family:var(--font);font-size:20px;font-weight:600">'+(nasta?krHel(nasta)+' i månaden':'Första kronan')+'</div><div class="stapel projekt" role="img" aria-label="'+andel+' procent av milstolpen"><span style="width:'+andel+'%"></span></div><div class="under">Trappan: '+TRAPPAN.map(krHel).join(' → ')+'</div></div>';
   h+='<div class="siffra zeus"><div class="etikett">Zeus eget arbete</div><div class="varde">'+kr(zeus?.forbrukat_manad_sek)+'</div><div class="under">Räknas inte på projekten · hela Zeus '+kr(tot?.forbrukat_manad_sek)+' av taket '+krHel(tot?.budget_sek)+'</div></div>';
   h+='</section>';
   h+=ritaHemBestall(d)+ritaForlopp(d);
-  h+='<h2 class="meny-rubrik projekt" style="margin:28px 0 8px">Projekt</h2><section class="rutnat" aria-label="Projektceller">';
+  h+='<h2 class="meny-rubrik projekt" style="margin:28px 0 8px">Projekt</h2>'
+   +(arkiverade.length?'<p><button type="button" class="mini" data-hem-arkiv aria-pressed="'+hemVisaArkiv+'">'+esc((hemVisaArkiv?'Dölj arkiverade (':'Visa arkiverade (')+arkiverade.length+')')+'</button></p>':'')
+   +'<section class="rutnat" aria-label="Projektceller">';
   for(const c of proj){
    h+='<a class="projektkort" href="#projekt/'+esc(c.project_id)+'"><span class="chip projekt">Projektcell</span><span class="namn">'+esc(String(c.namn).split(':')[0])+'</span><span class="dampad">'+esc(String(c.namn).split(':').slice(1).join(':').trim())+'</span><span class="puls-rad">'+pulsKort(c.project_id)+'</span>'
     +'<span class="tal"><span>Budget<b>'+kr(c.budget_sek)+'</b></span><span>Förbrukat<b>'+kr(c.forbrukat_totalt_sek)+'</b></span><span>Intäkt<b>'+kr(c.intakt_verifierad_sek)+'</b></span></span></a>';
   }
   h+='<a class="projektkort" href="#ideer" style="align-items:center;justify-content:center;border-style:dashed;color:var(--dampad)">+ Beställ ett nytt projekt</a></section>';
   h+=ritaTidslogg(d);
-  vy.innerHTML=h;
+  farskStampla('hem');
+  vy.innerHTML='<p class="dampad hem-farsk">'+farskSpan('hem')+'</p>'+h;
+  farskStampla('hem',vy.innerHTML);
   mcRaknaUpp(vy);
- }catch(e){const d=await lev;vy.innerHTML=felRuta(e)+ritaHanderNu(d)+ritaHemBestall(d)+ritaForlopp(d)+ritaTidslogg(d);}
+ }catch(e){
+  const d=await lev;if(!sekvAktuell('hem',nr))return;
+  // Källan är otillgänglig: senast kända Hem med sin ålder, sedan det som ändå kunde läsas.
+  vy.innerHTML=kallaOtillganglig('hem',e)+(SENAST_OK.get('hem')?.html?'':ritaHanderNu(d)+ritaHemBestall(d)+ritaForlopp(d)+ritaTidslogg(d));
+ }
 }
+document.addEventListener('click',e=>{if(e.target?.closest?.('button[data-hem-arkiv]')){hemVisaArkiv=!hemVisaArkiv;vyHem();}});

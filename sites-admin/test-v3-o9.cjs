@@ -72,7 +72,17 @@ assert.equal(ctx.ekCellAndel({ niva: 'zeus', budget_sek: null }), null, 'utan bu
     { niva: 'zeus', namn: 'Zeus', budget_sek: 1500, forbrukat_manad_sek: 600 }];
   const mb = { data: [{ provider: 'anthropic', tak_sek_manad: 900, forbrukat_manad_sek: 310 }, { provider: 'mistral', tak_sek_manad: 600, forbrukat_manad_sek: 120 }] };
   const h = ctx.ekMissionControl(celler, mb, { data: [] });
-  assert(h.includes('class="matrad"') && h.includes('Kostnad · månad') && h.includes('Netto · månad'), 'Ekonomi har mätraden');
+  assert(h.includes('class="matrad"') && h.includes('Kostnad · månad') && h.includes('Netto · sedan start') && !h.includes('Netto · månad'), 'Ekonomi har mätraden, med perioden i varje etikett');
+  // Cockpit A: en total per period. Toppens netto är totalradens netto_sek (sedan start), aldrig intäkt minus månadens kostnad.
+  {
+    const tot = { niva: 'totalt', budget_sek: 2500, forbrukat_manad_sek: 613.541, forbrukat_totalt_sek: 1104.7479, intakt_verifierad_sek: 0, netto_sek: -1104.7479, namn: 'Hela', manad_start: '2026-10-31T23:00:00+00:00' };
+    const hp = ctx.ekMissionControl([tot], mb, { data: [] });
+    assert(/data-mc-tal="ek-netto" data-mc-varde="-1104\.7479"/.test(hp) && !/data-mc-varde="-613\.541"/.test(hp), 'netto överst = netto sedan start (−1 104,75), inte −613,54');
+    assert(hp.includes('Källa: zeus_cell_ekonomi') && hp.includes('Intäkt och netto räknas sedan start'), 'sidan säger varifrån talen kommer och vilken period');
+    // En leverantör utan budgetrad visar månadens summa ur anropsloggen, aldrig 0.
+    const hl = ctx.ekMissionControl([tot], mb, { data: [] }, { per: new Map([['gemini_vertex_eu', { summa: 1.9188, anrop: 52 }]]), partiell: false });
+    assert(hl.includes('1,92 kr (ur loggen)') && hl.includes('summa ur zeus_vaxel_log'), 'Vertex utan budgetrad: loggens summa');
+  }
   assert(/class="cellrad nara"><div class="namn" title="Frisör">/.test(h), 'Frisör nära taket glöder (288 av 300)');
   assert(h.includes('Modellfördelning') && h.indexOf('Anthropic') < h.indexOf('Mistral'), 'modellfördelning sorterad på förbrukning');
   const fel = ctx.ekMissionControl(celler, { fel: 'nekad' }, { fel: 'nekad' });

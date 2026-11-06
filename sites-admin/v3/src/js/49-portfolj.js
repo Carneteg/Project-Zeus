@@ -233,8 +233,12 @@ function pfVisa(html){
  else if(l)vy.querySelector?.('tr[data-pf-projekt="'+l+'"] a')?.focus?.();
 }
 async function vyPortfolj(){
- [pfData]=await Promise.all([lasPortfolj(),lasPuls()]);
- pfVisa(ritaPortfolj(pfData,pulsLista()));
+ const nr=sekvNy('portfolj');
+ const [d,,mottaget]=await Promise.all([lasPortfolj(),lasPuls(),lasMottaget().catch(()=>null)]);
+ if(!sekvAktuell('portfolj',nr))return;
+ pfData=d;
+ // Mottaget (Cockpit A): underlag och idéer som inte är projekt än, bredvid de registrerade projekten.
+ pfVisa(ritaPortfolj(pfData,pulsLista())+mottagetHtml(mottaget));
  mcRaknaUpp($('vy'));
 }
 
