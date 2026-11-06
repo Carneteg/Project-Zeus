@@ -17,14 +17,20 @@ från 2026-11-05 ("update av rader vid installationen") gäller inte tabeller oc
 kostnad, nödstopp, ägarbeslut, utskick, spärrlista eller rättigheter: C-listan i AUTONOMI går före.
 
 Vitlistan, satsform för satsform:
-- **`create table`** av en ny tabell (ingen tidigare migration skapar den), med index, policyer, kommentarer och
-  `alter table` på den egna tabellen (de kända åtgärderna, även `drop constraint`, `drop default` och
-  `drop not null`);
-- **`create index`** på vilken tabell som helst, men **`create unique index`** bara på en ny tabell i filen;
-- **`alter table` på en befintlig tabell** bara med `add column`, `add constraint` (check, unique, primary key,
-  foreign key, utan `on delete/update set null|default` och utan cascade), `set not null`, `validate constraint`
-  och `enable/force row level security`. `drop constraint`, `drop not null`, `set default`, `drop default` och
-  `enable trigger` på en befintlig tabell är BK-C;
+- **`create table`** av en ny tabell i public (ingen annan migrationsfil, inte heller en senare, skapar den), med
+  `enable row level security` i samma fil (annars BK-C), index, policyer, kommentarer och `alter table` på den egna
+  tabellen (de kända åtgärderna, även `drop constraint`, `drop default` och `drop not null`). En främmande nyckel mot
+  en befintlig tabell godtas bara utan `on delete`/`on update` (eller med `no action`) och aldrig mot en skyddad
+  tabell (till exempel `zeus_agarbeslut`);
+- **`create index`** på en befintlig tabell som inte är skyddad, med uttryck och predikat av bara läsfunktioner,
+  kolumner och literaler. **`create unique index`** bara på en ny tabell i filen;
+- **`alter table` på en befintlig tabell** bara `add column` med en typ och eventuellt en default av läsfunktioner och
+  literaler: utan check, references, generated, not null, unique, primary key eller constraint. Allt annat på en
+  befintlig tabell är BK-C (`add constraint`, även `check … not valid`, `set not null`, `validate`, RLS, `drop …`,
+  `set default`). På en skyddad tabell är all `alter table` BK-C;
+- **`comment on`** bara på en tabell, vy eller funktion som filen skapar, och på kolumner i en ny tabell eller som
+  filen lägger till;
+- **vyer, typer, sekvenser och domäner** bara i public (inte `pg_temp` eller ett annat schema);
 - **`insert` och `update` vid installationen** (toppnivån, do-block, egna funktioner som anropas och triggers som
   körs) bara i nya tabeller som filen skapar, och i `zeus_installningar` med två former:
   `insert … (… nyckel …) values (…'<ny nyckel>'…)` där nyckeln är en ensam strängliteral i varje rad, ingen tidigare
@@ -61,6 +67,17 @@ Vitlistan, satsform för satsform:
 Allt som körs vid installationen prövas som installationskod: triggers på de tabeller filen skriver i (funktionen
 och villkoret), policyer på tabeller som filen tvingar RLS på, funktioner i vyer som läses, defaults, index och
 egna funktioner.
+
+**Ny eller befintlig** (granskningen av 98e8aeb). Klassaren räknar ett objekt som befintligt om någon annan
+migrationsfil har det, även en senare. Driftflödet tar klassaren och migrationshistoriken från föräldern till den
+commit som förde in migrationen på main (`git log --first-parent`; `git show` för klassaren och `git archive` för
+`supabase/migrations` till en tempkatalog), inte från main-HEAD. Det är BK-C om samma commit ändrar grindens filer
+(`scripts/drift_klassa.py`, `scripts/zeus_drift.py`, `.github/workflows/zeus-drift.yml`, `.github/CODEOWNERS`),
+ändrar eller tar bort en annan migrationsfil (utom `STATUS.json` och `CHECKSUMS*`), om migrationen redan fanns i
+föräldern, eller om numret inte är högre än alla migrationsfiler i föräldern. Till sist prövar torrkörningen det
+levande katalogläget: först i transaktionen står ett block som gör `raise` om en relation (`to_regclass`) eller
+funktion (`pg_proc` i public) som klassaren kallar ny redan finns i drift. Då misslyckas torrkörningen och flödet
+stannar med en BK-C-fråga. Det täcker också objekt som skapats utanför migrationerna.
 
 En separat migration (BK-C, inte skriven än) kan lägga en vakt i databasen som tvingar `status = 'vantar'` vid
 insert i `zeus_agarbeslut`. Den skulle stänga förfalskade ägar-ja oberoende av klassaren.
@@ -244,13 +261,15 @@ i `STATUS.json`, i listans ordning. För varje migration:
    baslinjen i `supabase/advisors_baslinje.json`, och checkouten ska vara main.
 2. **CI.** Kontrakt ska vara grön, både på den commit som senast ändrade filen och på main-head. Skriptet läser
    alla sidor av check runs. Medan CI kör väntar flödet. Om CI är röd på filens commit blir det en BK-C-fråga.
-3. **Klassning och driftordning.** Klassaren tas från föräldern till den commit som förde in migrationen på main
-   (`git log --first-parent`), läses med `git show` till en tempkatalog och körs mot main-utcheckningens historik,
-   på samma sätt som drift-lint tar den från bas. Ändrar samma commit `scripts/drift_klassa.py` (där listorna
-   står) är det BK-C. "Kör efter NNN" och "Kör tillsammans med NNN" prövas mot `i_drift`. Andra
+3. **Klassning och driftordning.** Klassaren och migrationshistoriken tas från föräldern till den commit som förde
+   in migrationen på main (`git log --first-parent`, samma commit som CI prövas på), med `git show` och
+   `git archive` till en tempkatalog, på samma sätt som drift-lint tar klassaren från bas. BK-C om samma commit
+   ändrar grindens filer eller en annan migrationsfil, om filen redan fanns i föräldern eller om numret inte är
+   högre än alla där (se "Ny eller befintlig" ovan). "Kör efter NNN" och "Kör tillsammans med NNN" prövas mot `i_drift`. Andra
    förbehåll ger BK-C, till exempel "måste", "kräver" och "driftsättas om". Meningen "Ej i drift; kräver eget ja."
    räknas inte, eftersom AUTONOMI har ersatt den regeln.
-4. **Torrkörning i drift.** Frågan är `begin;`, körtexten, en rad som räknar ändrade rader
+4. **Torrkörning i drift.** Frågan är `begin;`, ett block som gör `raise` om något som klassaren kallar nytt redan
+   finns i katalogen (`to_regclass`, `pg_proc`), körtexten, en rad som räknar ändrade rader
    (`pg_stat_xact_user_tables`, före självtesterna) och självtesterna. Den avslutas med ett DO-block som alltid
    gör `raise`, och sist `rollback;`. Markören i det avslutande raise har en nonce som slumpas för varje körning.
    Bara den exakta markören räknas som godkänd, så en migration kan inte förfalska ett godkänt utfall.
@@ -347,13 +366,16 @@ advisor-endpointerna som beta. Om ett svar inte har den form som skriptet vänta
 
 - **`tests/test_drift_klassa.py`:**
   - varje regel åt båda hållen;
-  - granskningens 22 kringgåenden av c4c6118, de 35 snuttarna från granskningen av 7c2aecf och mutationer av dem;
+  - granskningens 22 kringgåenden av c4c6118, de 35 snuttarna från granskningen av 7c2aecf,
+    de 11 från 98e8aeb (med nummer 131 och 999) och mutationer av dem;
   - alla befintliga migrationsfiler;
   - att `SKYDDADE` täcker 057, 059, 061 och 217.
 - **`tests/test_zeus_drift.py`:**
   - hela flödet mot attrapper av Management API och GitHub;
-  - att klassaren laddas från föräldern till migrationens commit, och att en ändrad klassare i samma commit
-    stoppar (ett eget git-repo i en tempkatalog);
+  - att klassaren och historiken laddas från föräldern till migrationens commit, och att en ändrad grindfil, en
+    ändrad annan migration eller ett för lågt nummer i samma commit stoppar (ett eget git-repo i en tempkatalog);
+  - ett helt flöde med en riktig BK-A-migration och ett självtest, klassad av klassaren från föräldern, utan
+    attrapp för klassaren;
   - nonce-markören och maskade fel;
   - stopp efter apply, kvittona mellan jobben och sidindelningen av CI;
   - kontraktet för workflowet: bara main, nyckeln och byggkoden i olika jobb, rättigheterna per jobb och

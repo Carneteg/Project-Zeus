@@ -50,7 +50,13 @@ RAD = (
      "conflict (nyckel) do nothing;`. Befintliga inställningar ändras bara av en människa (BK-C)."),
     (r"standardnej: .*(triggern|befintliga tabellen|alter table|unique index|drop index|vyn|schemat)",
      "Standardnej: skriv bara i tabeller som filen skapar, och lägg triggers bara på dem med egna funktioner. Ändringar "
-     "av befintliga tabeller, index och vyer utöver add column och add constraint kräver en människa (BK-C)."),
+     "av befintliga tabeller, index och vyer utöver add column (utan villkor) kräver en människa (BK-C)."),
+    (r"enable row level security",
+     "Lägg `alter table <tabell> enable row level security;` i samma fil som `create table`."),
+    (r"främmande nyckel",
+     "En främmande nyckel mot en befintlig tabell får inte ha on delete/on update och aldrig gå mot en skyddad tabell."),
+    (r"comment on",
+     "Kommentera bara objekt som filen skapar, eller kolumner som filen lägger till."),
     (r"revoke från authenticated",
      "revoke från authenticated på ett befintligt objekt tar ägarens åtkomst och kräver en människa (BK-C). revoke "
      "från service_role, anon och public är BK-A."),

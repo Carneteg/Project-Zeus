@@ -539,3 +539,10 @@ Koordinatorns beslut 2026-11-06 efter granskningens fjärde omgång (7c2aecf, 35
 - zeus_drift.py klassar med klassaren från föräldern till migrationens commit och stoppar om samma commit ändrar klassaren. Drift-jobbet kör python3 -I.
 - 206 av 225 filer stoppas (19 BK-A). Alla 35 snuttar och 29 mutationer är regressionsprov. Ingen SQL kördes mot drift.
 - En vakt i databasen som tvingar status = 'vantar' vid insert i zeus_agarbeslut är en egen BK-C-migration och är inte skriven.
+
+Granskningens femte omgång (98e8aeb, NACK, 11 snuttar) är rättad:
+- Ny eller befintlig avgörs mot alla andra migrationsfiler (även senare) och, i driftflödet, mot förälderns historik (git archive). BK-C om numret inte är högre än alla i föräldern, om samma commit ändrar en annan migration eller grindens filer (klassaren, zeus_drift.py, workflowet, CODEOWNERS). Torrkörningen gör raise om något som klassaren kallar nytt redan finns i drift.
+- På befintliga tabeller: bara add column med en default av läsfunktioner; all alter på skyddade tabeller, check (även not valid) och index med egna funktioner är BK-C. Främmande nycklar mot skyddade tabeller eller med on delete/update är BK-C.
+- Nya tabeller kräver enable row level security i samma fil. comment bara på egna objekt. Vyer och typer bara i public.
+- CI och klassning använder samma commit (--first-parent). Ett riktigt BK-A-flöde med självtest provas utan attrapp.
+- 209 av 225 filer stoppas (16 BK-A).

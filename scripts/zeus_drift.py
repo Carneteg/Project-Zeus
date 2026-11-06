@@ -8,10 +8,12 @@ För varje migration i supabase/migrations/STATUS.json `ej_i_drift`, i listans o
  0. nödstoppet (`zeus_installningar.nodstopp`) är av, och advisors stämmer med baslinjen
     (supabase/advisors_baslinje.json);
  1. filen finns på main, och CI (Kontrakt) är grön på den commit som senast ändrade filen;
- 2. statisk klassning (scripts/drift_klassa.py, i versionen från föräldern till den commit som förde in filen
-    på main; ändrar samma commit klassaren är det BK-C) och driftordningen ger BK-A. Annars en BK-C-fråga i
+ 2. statisk klassning (scripts/drift_klassa.py och migrationshistoriken i versionen från föräldern till den
+    commit som förde in filen på main, --first-parent; BK-C om samma commit ändrar grindens filer eller en annan
+    migrationsfil, eller om numret inte är högre än alla i föräldern) och driftordningen ger BK-A. Annars en BK-C-fråga i
     beslutskön (zeus_agarbeslut, typ drift_migration) och stopp;
- 3. torrkörning i drift: begin, körtexten, självtesterna och ett avslutande raise, så att allt rullas tillbaka;
+ 3. torrkörning i drift: begin, en prövning att det klassaren kallar nytt inte redan finns i katalogen, körtexten,
+    självtesterna och ett avslutande raise, så att allt rullas tillbaka;
  4. apply: Management API:s migrationsendpoint (samma som apply_migration) med körtexten
     `select set_config('zeus.drift_ja','NNN zeus-drift BK-A <sha>',true);` + filen utan sista radbrytningen
     och namnet NNN_<namn>;
@@ -45,12 +47,14 @@ import argparse
 import datetime
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
 import secrets
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.error
 import urllib.request
@@ -341,28 +345,87 @@ def git(*args):
 
 
 KLASSAREN = "scripts/drift_klassa.py"
+# Grindens filer. Ändrar commiten som förde in migrationen någon av dem är det BK-C (granskningen av 98e8aeb, P2):
+# grindkoden som kör är main-HEAD, och den får inte ha kommit in tillsammans med migrationen.
+GRINDFILER = (KLASSAREN, "scripts/zeus_drift.py", ".github/workflows/zeus-drift.yml", ".github/CODEOWNERS")
+MIGRATIONSKATALOG = "supabase/migrations"
+# Filer i supabase/migrations som samma commit får ändra utöver den nya migrationen.
+TILLATNA_ANDRINGAR = re.compile(r"^supabase/migrations/(STATUS\.json|CHECKSUMS[A-Za-z0-9_.-]*)$")
 _KLASSARE = {}
 
 
-def klassare_for(inford):
-    """Granskningen av 7c2aecf (P2-1): klassaren (med sina listor) tas från föräldern till commiten som förde in
-    migrationen på main, inte från samma commit, på samma sätt som drift-lint tar den från bas. Ändrar samma commit
-    klassaren är det BK-C: en människa prövar både klassaren och migrationen."""
+def git_bytes(*args):
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, timeout=120)
+    if r.returncode != 0:
+        raise Stopp("git %s misslyckades" % args[0], fel=True)
+    return r.stdout
+
+
+def inford_commit(main, rel):
+    """Commiten på mains första-förälder-kedja som senast ändrade filen. En merge-commit räknas som en commit, så en
+    tidigare commit i samma PR räknas aldrig som före (granskningen av 98e8aeb, P3: samma värde för CI och klassning)."""
+    inford = git("log", "-1", "--first-parent", "--format=%H", main, "--", rel)
+    if not SHA.match(inford):
+        raise Stopp("%s: commiten som förde in filen på main hittas inte" % rel, bkc=True)
+    return inford
+
+
+def prova_inforandet(inford, rel):
+    """Granskningen av 98e8aeb (P1-1, P2). Ger föräldern. BK-C om:
+    - commiten saknar förälder;
+    - commiten ändrar grindens filer (klassaren, zeus_drift.py, workflowet eller CODEOWNERS);
+    - commiten ändrar eller tar bort en annan migrationsfil än den nya (STATUS och CHECKSUMS får ändras);
+    - migrationen fanns redan i föräldern, eller numret inte är högre än alla migrationsfiler i föräldern."""
     try:
         forald = git("rev-parse", "--verify", "%s^1" % inford)
     except Stopp:
         raise Stopp("%s saknar förälder; klassaren kan inte tas från före migrationen" % inford[:7], bkc=True)
-    if git("diff", "--name-only", forald, inford, "--", KLASSAREN):
-        raise Stopp("klassaren (%s) ändrades i samma commit som migrationen (%s)" % (KLASSAREN, inford[:7]),
+    andrade = git("diff", "--name-only", forald, inford, "--", *GRINDFILER).split()
+    if andrade:
+        raise Stopp("grindens filer (%s) ändrades i samma commit som migrationen (%s)" % (
+            ", ".join(andrade), inford[:7]), bkc=True)
+    for rad in git("diff", "--name-status", "--no-renames", forald, inford, "--", MIGRATIONSKATALOG).splitlines():
+        delar = rad.split("\t")
+        if len(delar) != 2:
+            raise Stopp("%s: oväntad rad i git diff (%r)" % (inford[:7], rad[:80]), bkc=True)
+        status, namn = delar
+        if namn == rel:
+            if status != "A":
+                raise Stopp("%s ändrades efter att den fanns på main (%s %s); en ändrad migration prövas av en "
+                            "människa" % (rel, status, inford[:7]), bkc=True)
+            continue
+        if status == "A" or TILLATNA_ANDRINGAR.match(namn):
+            continue
+        raise Stopp("commiten %s ändrar också den befintliga migrationsfilen %s (%s)" % (inford[:7], namn, status),
                     bkc=True)
+    nummer = Path(rel).name[:3]
+    tidigare = [Path(n).name[:3] for n in git("ls-tree", "--name-only", forald, MIGRATIONSKATALOG + "/").split()
+                if drift_klassa.FILNAMN.match(Path(n).name)]
+    if tidigare and nummer <= max(tidigare):
+        raise Stopp("%s har nummer %s, men föräldern har redan %s; ett nytt nummer ska vara högre än alla befintliga"
+                    % (rel, nummer, max(tidigare)), bkc=True)
+    return forald
+
+
+def klassare_for(forald):
+    """Granskningen av 7c2aecf (P2-1) och 98e8aeb (P1-1): klassaren (med sina listor) och migrationshistoriken tas
+    från föräldern till commiten som förde in migrationen, inte från main-HEAD, på samma sätt som drift-lint tar
+    klassaren från bas. Föräldern packas upp i en tempkatalog med git archive."""
     if forald not in _KLASSARE:
         try:
             kod = git("show", "%s:%s" % (forald, KLASSAREN))
         except Stopp:
-            raise Stopp("klassaren finns inte i %s, föräldern till %s" % (forald[:7], inford[:7]), bkc=True)
+            raise Stopp("klassaren finns inte i %s" % forald[:7], bkc=True)
         katalog = Path(tempfile.mkdtemp(prefix="zeus-klassare-"))
-        fil = katalog / ("drift_klassa_%s.py" % forald[:12])
+        (katalog / "scripts").mkdir()
+        (katalog / MIGRATIONSKATALOG).mkdir(parents=True)
+        fil = katalog / "scripts" / ("drift_klassa_%s.py" % forald[:12])
         fil.write_text(kod + "\n", encoding="utf-8")
+        with tarfile.open(fileobj=io.BytesIO(git_bytes("archive", "--format=tar", forald, MIGRATIONSKATALOG))) as tar:
+            for m in tar.getmembers():
+                namn = Path(m.name).name
+                if m.isfile() and m.name == "%s/%s" % (MIGRATIONSKATALOG, namn) and drift_klassa.FILNAMN.match(namn):
+                    (katalog / MIGRATIONSKATALOG / namn).write_bytes(tar.extractfile(m).read())
         spec = importlib.util.spec_from_file_location("drift_klassa_%s" % forald[:12], fil)
         modul = importlib.util.module_from_spec(spec)
         try:
@@ -371,19 +434,41 @@ def klassare_for(inford):
             raise Stopp("klassaren i %s går inte att ladda (%s)" % (forald[:7], type(e).__name__), bkc=True) from None
         if not hasattr(modul, "satt_rot") or not hasattr(modul, "klassa_fil"):
             raise Stopp("klassaren i %s saknar satt_rot eller klassa_fil" % forald[:7], bkc=True)
-        modul.satt_rot(ROOT)   # historiken läses ur main-utcheckningen
+        modul.satt_rot(katalog)   # historiken är förälderns migrationer, inte main-HEAD
         _KLASSARE[forald] = modul
     return _KLASSARE[forald]
 
 
-def klassa(fil, main):
-    """Statisk klassning av migrationen med klassaren från före den commit som förde in filen på main
-    (--first-parent: en merge-commit räknas som en commit, så en tidigare commit i samma PR räknas inte som före)."""
+def klassa(fil, inford):
+    """Statisk klassning av migrationen med klassaren och historiken från föräldern till inford."""
     rel = fil.relative_to(ROOT).as_posix()
-    inford = git("log", "-1", "--first-parent", "--format=%H", main, "--", rel)
-    if not SHA.match(inford):
-        raise Stopp("%s: commiten som förde in filen på main hittas inte" % rel, bkc=True)
-    return klassare_for(inford).klassa_fil(fil)
+    forald = prova_inforandet(inford, rel)
+    r = klassare_for(forald).klassa_fil(fil)
+    if not isinstance(getattr(r, "nya_objekt", None), dict):
+        raise Stopp("klassaren i %s redovisar inte nya objekt" % forald[:7], bkc=True)
+    return r
+
+
+NAMN_OK = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+
+
+def finns_redan_block(r):
+    """Granskningen av 98e8aeb (P1-1): torrkörningen prövar mot det levande katalogläget. En relation eller funktion
+    som klassaren kallar ny men som redan finns i drift stoppar torrkörningen (och därmed flödet, BK-C)."""
+    villkor = []
+    for n in r.nya_objekt.get("relationer", []):
+        if not NAMN_OK.match(n):
+            raise Stopp("namnet %r går inte att pröva i katalogen" % n, bkc=True)
+        villkor.append("to_regclass('public.%s') is not null" % n)
+    for n in r.nya_objekt.get("funktioner", []):
+        if not NAMN_OK.match(n):
+            raise Stopp("namnet %r går inte att pröva i katalogen" % n, bkc=True)
+        villkor.append("exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace"
+                       " where s.nspname = 'public' and p.proname = '%s')" % n)
+    if not villkor:
+        return ""
+    return ("do $zeus_drift_nya$ begin if %s then raise exception 'zeus_drift_finns_redan'; end if; end"
+            " $zeus_drift_nya$;" % " or ".join(villkor))
 
 
 def ci_lage(gh, sha):
@@ -499,7 +584,7 @@ class Drift:
             for nr in vantande:
                 try:
                     fil = migrationsfil(nr)
-                    r = klassa(fil, main)
+                    r = klassa(fil, inford_commit(main, fil.relative_to(ROOT).as_posix()))
                     self.logg("prov: %s %s %s" % (r.klass, fil.name, "; ".join(r.orsaker[:5])))
                 except Stopp as e:
                     self.logg("prov: %s %s" % (nr, e.orsak))
@@ -537,9 +622,7 @@ class Drift:
             git("cat-file", "-e", "%s:%s" % (main, rel))
         except Stopp:
             raise Stopp("%s finns inte på main" % rel, bkc=True)
-        fil_commit = git("log", "-1", "--format=%H", main, "--", rel)
-        if not SHA.match(fil_commit):
-            raise Stopp("%s: commiten som ändrade filen hittas inte (för grund historik?)" % rel, fel=True)
+        fil_commit = inford_commit(main, rel)
         lage, varfor = ci_lage(self.gh, fil_commit)
         if lage == "rod":
             raise Stopp("CI är röd på %s, som senast ändrade %s: %s" % (fil_commit[:7], rel, varfor), bkc=True)
@@ -550,7 +633,7 @@ class Drift:
             if lage != "gron":
                 raise Stopp("CI på main %s är inte grön (%s): %s" % (main[:7], lage, varfor))
         # 2. klassning (klassaren från före migrationens commit) och driftordning.
-        r = klassa(fil, main)
+        r = klassa(fil, fil_commit)
         if r.klass != "BK-A":
             raise Stopp("statisk klassning BK-C: " + "; ".join(r.orsaker[:8]), bkc=True)
         orsak, efter = forbehall(nr, self.status)
@@ -562,8 +645,10 @@ class Drift:
         text = fil.read_text(encoding="utf-8")
         kortext = korttext(text, nr, main)
         # 3. torrkörning: allt i en transaktion som alltid slutar med raise och rollback.
-        torr = "begin;\n%s\n;\n%s\n%s\nrollback;" % (
-            kortext, RADER, sjalvtest_block(r.sjalvtester, self.torr_ok, self.torr_fel, rader=True))
+        # Granskningen av 98e8aeb (P1-1): först prövas att det klassaren kallar nytt inte redan finns i drift.
+        torr = "begin;\n%s\n%s\n;\n%s\n%s\nrollback;" % (
+            finns_redan_block(r), kortext, RADER,
+            sjalvtest_block(r.sjalvtester, self.torr_ok, self.torr_fel, rader=True))
         code, body = self.sb.fraga(torr)
         ok, svar = tolka_raise(code, body, self.torr_ok, self.torr_fel)
         self.logg("%s torrkörning: %s %s" % (nr, "ok" if ok else "FEL", svar))

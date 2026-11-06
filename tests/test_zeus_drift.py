@@ -112,10 +112,11 @@ class FakeApi:
 
 
 class FakeKlassare:
-    """Klassaren som flödet laddar från föräldern till migrationens commit (klassare_for). Här: den riktiga klassaren i
+    """Klassaren som flödet laddar från föräldern till migrationens commit (klassa). Här: den riktiga klassaren i
     arbetsträdet, med ett undantag: 119 är BK-C sedan standardnej (drop constraint på befintliga tabeller) men är
     flödesprovens migration med ett självtest, så den släpps igenom här. Klassningen själv provas i
-    tests/test_drift_klassa.py och laddningen från föräldern i KlassarenFranForaldern."""
+    tests/test_drift_klassa.py, laddningen från föräldern i KlassarenFranForaldern och ett helt flöde med en riktig
+    BK-A-migration och ett självtest, utan den här attrappen, i RiktigtFlode."""
 
     def __init__(self):
         self.anrop = []
@@ -134,7 +135,7 @@ class Flode(unittest.TestCase):
         self.head = z.git("rev-parse", "HEAD")
         self.klassare = FakeKlassare()
         self.inford = []
-        patch = mock.patch.object(z, "klassare_for", lambda sha: self.inford.append(sha) or self.klassare)
+        patch = mock.patch.object(z, "klassa", lambda fil, sha: self.inford.append(sha) or self.klassare.klassa_fil(fil))
         patch.start()
         self.addCleanup(patch.stop)
         self.api = FakeApi(self.head)
@@ -166,7 +167,7 @@ class Flode(unittest.TestCase):
         self.assertEqual(apply["query"], forvantat)
         sql = self.api.sql()
         torr = next(s for s in sql if s.startswith("begin;"))
-        self.assertTrue(torr.startswith("begin;\n" + forvantat + "\n;\n" + z.RADER + "\ndo $zeus_drift_kontroll$"))
+        self.assertTrue(torr.startswith("begin;\n\n" + forvantat + "\n;\n" + z.RADER + "\ndo $zeus_drift_kontroll$"))
         self.assertIn("pg_stat_xact_user_tables", z.RADER)
         self.assertIn("current_setting('zeus.drift_rader', true)", torr)
         self.assertTrue(torr.endswith("rollback;"))
@@ -661,11 +662,10 @@ class Arbetsflodet(unittest.TestCase):
         self.assertIn("from scripts import drift_klassa", kod)
 
 
-class KlassarenFranForaldern(unittest.TestCase):
-    """Granskningen av 7c2aecf (P2-1): flödet klassar med klassaren från föräldern till commiten som förde in
-    migrationen på main, och stannar (BK-C) om samma commit ändrar klassaren."""
+class GitRepo:
+    """Ett eget git-repo i en tempkatalog med klassaren och z.ROOT pekad dit."""
 
-    def setUp(self):
+    def satt_upp(self):
         import shutil
         import subprocess
         import tempfile
@@ -682,7 +682,10 @@ class KlassarenFranForaldern(unittest.TestCase):
         self.g = g
         g("init", "-q", "-b", "main")
         (self.rot / "scripts" / "drift_klassa.py").write_text(self.kod, encoding="utf-8")
-        (self.rot / "README").write_text("prov\n", encoding="utf-8")
+        (self.rot / "supabase" / "migrations" / "100_bas.sql").write_text(
+            "create table zeus_bas_100 (id int primary key);\nalter table zeus_bas_100 enable row level security;\n",
+            encoding="utf-8")
+        (self.rot / "supabase" / "migrations" / "STATUS.json").write_text("{}\n", encoding="utf-8")
         g("add", "-A")
         g("commit", "-q", "-m", "klassaren")
         patch = mock.patch.object(z, "ROOT", self.rot)
@@ -693,53 +696,172 @@ class KlassarenFranForaldern(unittest.TestCase):
 
     def commit(self, filer, meddelande):
         for namn, text in filer.items():
-            (self.rot / namn).write_text(text, encoding="utf-8")
+            if text is None:
+                (self.rot / namn).unlink()
+            else:
+                (self.rot / namn).write_text(text, encoding="utf-8")
         self.g("add", "-A")
         self.g("commit", "-q", "-m", meddelande)
         return self.g("rev-parse", "HEAD")
 
-    def test_klassaren_tas_fran_foraldern(self):
-        mig = "supabase/migrations/240_prov.sql"
-        sha = self.commit({mig: "create table zeus_prov_240 (id int primary key);\n"}, "240")
-        r = z.klassa(self.rot / mig, sha)
-        self.assertEqual(r.klass, "BK-A", r.orsaker)
-        modul = z._KLASSARE[self.g("rev-parse", sha + "^1")]
-        self.assertNotEqual(Path(modul.__file__).parent, self.rot / "scripts")
-        self.assertEqual(modul.MIGRATIONER, (self.rot / "supabase" / "migrations").resolve())
 
-    def test_klassaren_andrad_i_samma_commit_ar_bk_c(self):
-        mig = "supabase/migrations/241_prov.sql"
-        # Samma commit gör klassaren slappare (allt BK-A) och lägger till en farlig migration.
-        slapp = self.kod.replace('return "BK-C" if self.orsaker else "BK-A"', 'return "BK-A"')
-        self.assertNotEqual(slapp, self.kod)
-        sha = self.commit({"scripts/drift_klassa.py": slapp, mig: "drop table board_projects;\n"}, "241")
+NY = "create table zeus_prov_%s (id int primary key);\nalter table zeus_prov_%s enable row level security;\n"
+
+
+class KlassarenFranForaldern(GitRepo, unittest.TestCase):
+    """Granskningen av 7c2aecf (P2-1) och 98e8aeb (P1-1, P2): flödet klassar med klassaren och historiken från
+    föräldern till commiten som förde in migrationen på main, och stannar (BK-C) om samma commit ändrar grindens
+    filer eller en annan migration, eller om numret inte är högre än alla i föräldern."""
+
+    def setUp(self):
+        self.satt_upp()
+
+    def stopp(self, mig, sha, ord_):
         with self.assertRaises(z.Stopp) as e:
             z.klassa(self.rot / mig, sha)
         self.assertTrue(e.exception.bkc)
-        self.assertIn("ändrades i samma commit", e.exception.orsak)
+        self.assertIn(ord_, e.exception.orsak)
+
+    def test_klassaren_och_historiken_tas_fran_foraldern(self):
+        mig = "supabase/migrations/240_prov.sql"
+        sha = self.commit({mig: NY % (240, 240)}, "240")
+        r = z.klassa(self.rot / mig, sha)
+        self.assertEqual(r.klass, "BK-A", r.orsaker)
+        self.assertEqual(r.nya_objekt["relationer"], ["zeus_prov_240"])
+        modul = z._KLASSARE[self.g("rev-parse", sha + "^1")]
+        self.assertNotEqual(Path(modul.__file__).parent, self.rot / "scripts")
+        self.assertNotEqual(modul.MIGRATIONER, (self.rot / "supabase" / "migrations").resolve())
+        self.assertEqual(sorted(p.name for p in modul.MIGRATIONER.glob("*.sql")), ["100_bas.sql"])
+
+    def test_klassaren_andrad_i_samma_commit_ar_bk_c(self):
+        mig = "supabase/migrations/241_prov.sql"
+        slapp = self.kod.replace('return "BK-C" if self.orsaker else "BK-A"', 'return "BK-A"')
+        self.assertNotEqual(slapp, self.kod)
+        sha = self.commit({"scripts/drift_klassa.py": slapp, mig: "drop table board_projects;\n"}, "241")
+        self.stopp(mig, sha, "grindens filer")
+
+    def test_grindkoden_andrad_i_samma_commit_ar_bk_c(self):
+        for n, fil in enumerate(("scripts/zeus_drift.py", ".github/workflows/zeus-drift.yml", ".github/CODEOWNERS")):
+            with self.subTest(fil=fil):
+                (self.rot / fil).parent.mkdir(parents=True, exist_ok=True)
+                mig = "supabase/migrations/%d_prov.sql" % (250 + n)
+                sha = self.commit({fil: "andrad %d\n" % n, mig: NY % (250 + n, 250 + n)}, fil)
+                self.stopp(mig, sha, "grindens filer")
+
+    def test_lagt_nummer_ar_bk_c(self):
+        # h1/h2: ett ledigt nummer under det högsta i föräldern (som 131 när 234 finns).
+        self.commit({"supabase/migrations/150_senare.sql": NY % (150, 150)}, "150")
+        mig = "supabase/migrations/131_lagt.sql"
+        sha = self.commit({mig: NY % (131, 131)}, "131")
+        self.stopp(mig, sha, "ett nytt nummer ska vara högre")
+
+    def test_andrad_befintlig_migration_i_samma_commit_ar_bk_c(self):
+        # 147-fallet: commiten tar bort create table ur en redan körd migration och lägger till en ny.
+        mig = "supabase/migrations/260_prov.sql"
+        sha = self.commit({"supabase/migrations/100_bas.sql": "select 1;\n", mig: NY % (260, 260)}, "260")
+        self.stopp(mig, sha, "befintliga migrationsfilen supabase/migrations/100_bas.sql")
+        mig = "supabase/migrations/261_prov.sql"
+        sha = self.commit({"supabase/migrations/100_bas.sql": None, mig: NY % (261, 261)}, "261")
+        self.stopp(mig, sha, "100_bas.sql (D)")
+
+    def test_status_far_andras_i_samma_commit(self):
+        mig = "supabase/migrations/270_prov.sql"
+        sha = self.commit({"supabase/migrations/STATUS.json": '{"x": 1}\n', mig: NY % (270, 270)}, "270")
+        self.assertEqual(z.klassa(self.rot / mig, sha).klass, "BK-A")
+
+    def test_migration_andrad_efter_main_ar_bk_c(self):
+        mig = "supabase/migrations/280_prov.sql"
+        self.commit({mig: NY % (280, 280)}, "280")
+        sha = self.commit({mig: NY % (280, 280) + "select 1;\n"}, "280 igen")
+        self.stopp(mig, sha, "ändrades efter att den fanns på main")
 
     def test_slapp_klassare_i_foraldern_galler_inte_senare_andring(self):
-        # En senare commit ändrar klassaren; migrationen från före klassas med den gamla (föräldern), inte main.
         mig = "supabase/migrations/242_prov.sql"
         sha = self.commit({mig: "drop table board_projects;\n"}, "242")
         slapp = self.kod.replace('return "BK-C" if self.orsaker else "BK-A"', 'return "BK-A"')
         main = self.commit({"scripts/drift_klassa.py": slapp}, "slapp klassare efteråt")
-        self.assertNotEqual(sha, main)
-        self.assertEqual(z.klassa(self.rot / mig, main).klass, "BK-C")
+        self.assertEqual(z.inford_commit(main, mig), sha)
+        self.assertEqual(z.klassa(self.rot / mig, z.inford_commit(main, mig)).klass, "BK-C")
 
     def test_utan_klassare_i_foraldern_ar_bk_c(self):
         self.g("rm", "-q", "scripts/drift_klassa.py")
         self.g("commit", "-q", "-m", "bort")
         mig = "supabase/migrations/243_prov.sql"
-        sha = self.commit({mig: "create table zeus_prov_243 (id int primary key);\n"}, "243")
-        with self.assertRaises(z.Stopp) as e:
-            z.klassa(self.rot / mig, sha)
-        self.assertTrue(e.exception.bkc)
+        sha = self.commit({mig: NY % (243, 243)}, "243")
+        self.stopp(mig, sha, "klassaren finns inte")
+
+    def test_finns_redan_block(self):
+        mig = "supabase/migrations/244_prov.sql"
+        sha = self.commit({mig: NY % (244, 244) + "create or replace function zeus_f_244() returns int language sql "
+                                                  "set search_path = public, pg_temp as $$ select 1 $$;\n"
+                                                  "revoke all on function zeus_f_244() from public, anon;\n"}, "244")
+        r = z.klassa(self.rot / mig, sha)
+        self.assertEqual(r.klass, "BK-A", r.orsaker)
+        block = z.finns_redan_block(r)
+        self.assertIn("to_regclass('public.zeus_prov_244') is not null", block)
+        self.assertIn("p.proname = 'zeus_f_244'", block)
+        self.assertIn("raise exception 'zeus_drift_finns_redan'", block)
 
     def test_flodet_anvander_klassaren_fran_foraldern(self):
         kod = (ROOT / "scripts" / "zeus_drift.py").read_text(encoding="utf-8")
         self.assertNotIn("drift_klassa.klassa_fil(", kod)
-        self.assertEqual(kod.count("r = klassa(fil, main)"), 2)
+        self.assertEqual(kod.count("r = klassa(fil, "), 2)
+        # P3: samma commit (--first-parent) för CI och klassning.
+        self.assertIn("fil_commit = inford_commit(main, rel)", kod)
+        self.assertNotIn('git("log", "-1", "--format=%H"', kod)
+
+
+class RiktigtFlode(GitRepo, unittest.TestCase):
+    """Granskningen av 98e8aeb (P3): hela flödet med en riktig BK-A-migration med självtest, klassad av klassaren från
+    föräldern i ett eget git-repo, utan FakeKlassare."""
+
+    MIG = ("create table zeus_riktig_300 (id int primary key, namn text not null);\n"
+           "alter table zeus_riktig_300 enable row level security;\n"
+           "create or replace function zeus_selftest_riktig_300()\n"
+           "returns table (test text, ok boolean, detalj text)\n"
+           "language plpgsql security definer set search_path = public, pg_temp as $$\n"
+           "declare msg text;\nbegin\n  begin\n    insert into zeus_riktig_300 (id, namn) values (1, 'x');\n"
+           "    raise exception 'zeus_selftest_rollback';\n  exception when others then\n"
+           "    if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;\n  end;\n"
+           "  test := 'insert'; ok := msg is null; detalj := msg; return next;\nend $$;\n"
+           "revoke all on function zeus_selftest_riktig_300() from public, anon, authenticated, service_role;\n")
+
+    def setUp(self):
+        self.satt_upp()
+        self.rel = "supabase/migrations/300_riktig.sql"
+        self.head = self.commit({self.rel: self.MIG}, "300")
+        self.api = FakeApi(self.head)
+        self.api.torr_svar = None
+
+    def test_bk_a_med_sjalvtest_installeras(self):
+        api = self.api
+        orig = api.__call__
+
+        def svar(url, method="GET", headers=None, body=None, timeout=0):
+            sql = (body or {}).get("query", "") if isinstance(body, dict) else ""
+            if url.endswith("/database/query") and sql.startswith("begin;"):
+                api.anrop.append((url, method, headers, body))
+                ok = re.search(r"raise exception '(zeus_drift_torr_ok_[0-9a-f]{32}):%'", sql).group(1)
+                return 400, {"message": "ERROR: P0001: %s:rader: inga | zeus_selftest_riktig_300 1/1" % ok}
+            if url.endswith("/database/query") and sql.startswith("do $zeus_drift_kontroll$"):
+                api.anrop.append((url, method, headers, body))
+                ok = re.search(r"raise exception '(zeus_drift_sjalvtest_ok_[0-9a-f]{32}):%'", sql).group(1)
+                return 400, {"message": "ERROR: P0001: %s: zeus_selftest_riktig_300 1/1" % ok}
+            return orig(url, method, headers, body, timeout)
+        d = z.Drift(z.Supabase(TOKEN, http=svar), z.GitHub("gh-prov", http=svar), logg=lambda x: None,
+                    nu=lambda: datetime.datetime(2026, 11, 6, 18, 0, 0, tzinfo=datetime.timezone.utc))
+        d.status = {"i_drift": ["100"], "ej_i_drift": ["300"], "driftordning": {}}
+        d.kor()
+        self.assertEqual(len(api.applicerat), 1)
+        self.assertEqual(api.applicerat[0]["name"], "300_riktig")
+        torr = next(s for s in api.sql() if s.startswith("begin;"))
+        self.assertIn("to_regclass('public.zeus_riktig_300') is not null", torr)
+        self.assertLess(torr.index("zeus_drift_finns_redan"), torr.index("create table zeus_riktig_300"))
+        self.assertIn("zeus_selftest_riktig_300()", torr)
+        k = d.kvitton[0]
+        self.assertIsNone(k["stopp"])
+        self.assertEqual(k["fil_commit"], self.head)
+        self.assertEqual(api.skapade, [])
 
 
 if __name__ == "__main__":

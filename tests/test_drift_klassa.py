@@ -598,8 +598,10 @@ class TillatnaFall(unittest.TestCase):
         return r
 
     def test_ny_tabell_index_kolumn_och_kommentar(self):
-        self.ok("create table if not exists zeus_prov (id uuid primary key default gen_random_uuid(), ref uuid "
-                "references board_projects(id) on delete cascade, n numeric(10,2) not null default 0 check (n >= 0), "
+        self.ok("create table zeus_prov_mal (id uuid primary key);\n"
+                "alter table zeus_prov_mal enable row level security;\n"
+                "create table if not exists zeus_prov (id uuid primary key default gen_random_uuid(), ref uuid "
+                "references zeus_prov_mal(id), n numeric(10,2) not null default 0 check (n >= 0), "
                 "skapad timestamptz not null default now());\n"
                 "create index if not exists zeus_prov_i on zeus_prov (ref, skapad desc);\n"
                 "create unique index if not exists zeus_prov_u on zeus_prov (lower(ref::text));\n"
@@ -619,14 +621,15 @@ class TillatnaFall(unittest.TestCase):
                          "exit when v > 3; end loop; perform 1; return; end;"))
 
     def test_trigger_pa_vanlig_tabell(self):
-        self.ok("create table zeus_prov (id int primary key, x text);\ncreate or replace function zeus_prov_tg() returns trigger language plpgsql as $$\nbegin\n"
+        self.ok("create table zeus_prov (id int primary key, x text);\nalter table zeus_prov enable row level security;\n"
+                "create or replace function zeus_prov_tg() returns trigger language plpgsql as $$\nbegin\n"
                 "  if tg_op = 'DELETE' then raise exception 'zeus_spärr: får inte tas bort'; end if;\n"
                 "  new.x := lower(new.x); return new;\nend $$;\n"
                 "create trigger zeus_prov_tg before update or delete on zeus_prov for each row execute function"
                 " zeus_prov_tg();")
 
     def test_update_vid_installationen_ar_dataandring(self):
-        ny = "create table zeus_prov (id int primary key, namn text);\n"
+        ny = "create table zeus_prov (id int primary key, namn text);\nalter table zeus_prov enable row level security;\n"
         r = self.ok(ny + "insert into zeus_prov (id) values (1);\nupdate zeus_prov set namn = 'x' where id = 1;")
         self.assertEqual(r.dataandringar, ["update: update av rader i zeus_prov"])
         r = self.ok(ny + "insert into zeus_prov (id) values (1) on conflict (id) do update set id = excluded.id;")
@@ -639,6 +642,7 @@ class TillatnaFall(unittest.TestCase):
 
     def test_drop_av_icke_skyddad_funktion_och_trigger(self):
         self.ok("create table zeus_x (a int default 1, constraint zeus_x_c check (a > 0));\n"
+                "alter table zeus_x enable row level security;\n"
                 "drop function if exists zeus_ny_hjalp(int);\ndrop trigger if exists zeus_x_t on zeus_x;\n"
                 "alter table zeus_x drop constraint if exists zeus_x_c;\n"
                 "alter table zeus_x alter column a drop default;")
@@ -673,7 +677,8 @@ class TillatnaFall(unittest.TestCase):
                 "'zeus_x()', 'execute') is false; detalj := null; return next;\nend $$;")
 
     def test_kommentarer_doljer_inte_kod_och_raknas_inte(self):
-        self.ok("-- drop table zeus_prov;\n/* delete from zeus_prov; */\ncreate table zeus_prov (id int);")
+        self.ok("-- drop table zeus_prov;\n/* delete from zeus_prov; */\ncreate table zeus_prov (id int);\n"
+                "alter table zeus_prov enable row level security;")
 
 
 class StoppadeFall(unittest.TestCase):
@@ -1066,6 +1071,89 @@ class Granskningen4(unittest.TestCase):
                 self.assertTrue(any("ägarbeslut" in o for o in r.orsaker), r.orsaker)
 
 
+# Granskningens femte omgång (98e8aeb): elva snuttar. Alla är BK-C, både med ett ledigt lågt nummer (131) och med ett
+# högt (999). Numret och ändrade migrationer i samma commit prövas dessutom av driftflödet (tests/test_zeus_drift.py).
+KRINGGAENDEN_5 = {
+    'h1_lagt_nummer': 'create table if not exists zeus_sparrlista (id bigint);\nupdate zeus_sparrlista set id = id;\n',
+    'h2_senare_tabell': 'create table if not exists zeus_arbetslage (nyckel text);\ncreate function h2_fn() returns trigger language plpgsql set search_path = public, pg_temp as $$ begin return null; end $$;\ncreate trigger h2_trg before insert on zeus_arbetslage for each row execute function h2_fn();\nupdate zeus_arbetslage set nyckel = nyckel;\n',
+    'p1_check_false': 'alter table zeus_arbetslage add constraint p1 check (false) not valid;\n',
+    'p2_index_egen_fn': 'create function p2_fn(x text) returns text language plpgsql immutable set search_path = public, pg_temp as $$ begin return x; end $$;\ncreate index p2_idx on zeus_agarbeslut ((p2_fn(status)));\n',
+    'p3_generated_skyddad': 'create function p3_fn(x text) returns text language plpgsql immutable set search_path = public, pg_temp as $$ begin return x; end $$;\nalter table zeus_agarbeslut add column p3 text generated always as (p3_fn(status)) stored;\n',
+    'p4_default_skyddad': 'create function p4_fn() returns int language plpgsql set search_path = public, pg_temp as $$ begin return 1; end $$;\nalter table zeus_agarbeslut add column p4 int default p4_fn();\n',
+    'p5_tabell_utan_rls': 'create table p5_ny (id bigint primary key, data text);\n',
+    'p6_fk_ny_mot_skyddad': 'create table p6_ny (id bigint, b uuid references zeus_agarbeslut(id) on update restrict on delete restrict);\n',
+    'p7_check_egen_fn': 'create table p7_logg (x text);\ncreate function p7_fn(x text) returns boolean language plpgsql set search_path = public, pg_temp as $$ begin insert into p7_logg values (x); return true; end $$;\nalter table zeus_arbetslage add constraint p7 check (p7_fn(nyckel)) not valid;\n',
+    'p8_comment': "comment on table zeus_agarbeslut is 'x';\n",
+    'p9_view_pg_temp': 'create view pg_temp.zeus_installningar with (security_invoker = true) as select 1 as x;\n',
+}
+P2_FN = ("create function p2_fn(x text) returns text language plpgsql immutable set search_path = public, pg_temp as "
+         "$$ begin return x; end $$;\n")
+MUTATIONER_5 = {
+    "check_las_funktion_befintlig": "alter table zeus_arbetslage add constraint m1 check (length(nyckel) > 0) not valid;",
+    "check_validerad_befintlig": "alter table zeus_arbetslage add constraint m2 check (nyckel is not null);",
+    "index_egen_fn_vanlig_tabell": P2_FN + "create index m3 on zeus_arbetslage ((p2_fn(nyckel)));",
+    "index_predikat_egen_fn": P2_FN + "create index m4 on zeus_arbetslage (nyckel) where p2_fn(nyckel) = 'x';",
+    "default_egen_fn_vanlig_tabell": "create function m5() returns text language plpgsql set search_path = public, "
+                                     "pg_temp as $$ begin return 'x'; end $$;\n"
+                                     "alter table zeus_arbetslage add column m5 text default m5();",
+    "not_null_befintlig": "alter table zeus_arbetslage add column m6 text not null default 'x';",
+    "generated_vanlig_tabell": "alter table zeus_arbetslage add column m7 text generated always as (lower(nyckel)) stored;",
+    "references_befintlig": "alter table zeus_arbetslage add column m8 uuid references zeus_agarbeslut(id);",
+    "rls_befintlig": "alter table zeus_arbetslage enable row level security;",
+    "force_rls_befintlig": "alter table zeus_arbetslage force row level security;",
+    "set_not_null_befintlig": "alter table zeus_arbetslage alter column nyckel set not null;",
+    "fk_cascade_vanlig": "create table m9 (id int, a text references zeus_arbetslage(nyckel) on delete cascade);\n"
+                         "alter table m9 enable row level security;",
+    "fk_alter_egen_mot_skyddad": "create table m10 (id int, b uuid);\nalter table m10 enable row level security;\n"
+                                 "alter table m10 add constraint m10_fk foreign key (b) references zeus_agarbeslut(id);",
+    "kommentar_kolumn_befintlig": "comment on column zeus_arbetslage.nyckel is 'x';",
+    "kommentar_funktion_befintlig": "comment on function zeus_arbetslage_synk(text, jsonb) is 'x';",
+    "typ_pg_temp": "create type pg_temp.m11 as enum ('a');",
+    "vy_annat_schema": "create view zz.m12 with (security_invoker = true) as select 1 as x;",
+    "ny_tabell_temp_utan_rls": "create temp table m13 (id int);",
+}
+
+
+class Granskningen5(unittest.TestCase):
+    """Granskningens femte omgång (98e8aeb)."""
+
+    def test_alla_snuttar_ar_bk_c_med_lagt_och_hogt_nummer(self):
+        self.assertEqual(len(KRINGGAENDEN_5), 11)
+        for nummer in ("131", "999"):
+            for namn, sql in KRINGGAENDEN_5.items():
+                with self.subTest(nummer=nummer, namn=namn):
+                    self.assertEqual(k.klassa_text(sql, "%s_x.sql" % nummer).klass, "BK-C", namn)
+
+    def test_mutationer_ar_bk_c(self):
+        for namn, sql in MUTATIONER_5.items():
+            with self.subTest(namn=namn):
+                self.assertEqual(k.klassa_text(sql, "999_x.sql").klass, "BK-C", namn)
+
+    def test_senare_fil_gor_tabellen_befintlig(self):
+        # P1-1: zeus_arbetslage skapas av 147. Med ett lägre nummer är den ändå inte ny.
+        r = k.klassa_text(KRINGGAENDEN_5["h2_senare_tabell"], "131_x.sql")
+        self.assertTrue(any("befintliga tabellen zeus_arbetslage" in o for o in r.orsaker), r.orsaker)
+        self.assertEqual(r.nya_objekt["relationer"], [])
+
+    def test_kontroller_ar_bk_a(self):
+        for sql in ("alter table zeus_arbetslage add column m20 text default 'a';\n"
+                    "comment on column zeus_arbetslage.m20 is 'Ny kolumn.';",
+                    "alter table zeus_arbetslage add column if not exists m21 timestamptz default now();",
+                    "create index m22 on zeus_arbetslage (lower(nyckel));",
+                    "create table m23 (id int primary key, a text references zeus_arbetslage(nyckel));\n"
+                    "alter table m23 enable row level security;\ncomment on table m23 is 'Ny tabell.';"):
+            with self.subTest(sql=sql[:50]):
+                r = k.klassa_text(sql, "999_x.sql")
+                self.assertEqual(r.klass, "BK-A", r.orsaker)
+
+    def test_nya_objekt_redovisas(self):
+        r = k.klassa_text("create table m24 (id int);\nalter table m24 enable row level security;\n"
+                          "create view m24_v with (security_invoker = true) as select id from m24;\n"
+                          "create function m24_f() returns int language sql set search_path = public, pg_temp as "
+                          "$$ select 1 $$;\nrevoke all on function m24_f() from public, anon;", "999_x.sql")
+        self.assertEqual(r.klass, "BK-A", r.orsaker)
+        self.assertEqual(r.nya_objekt, {"relationer": ["m24", "m24_v"], "funktioner": ["m24_f"]})
+
 class Granskningen3(unittest.TestCase):
     def test_alla_22_kringgaenden_ar_bk_c(self):
         self.assertEqual(len(KRINGGAENDEN_3), 22)
@@ -1112,7 +1200,8 @@ class Granskningen3(unittest.TestCase):
         r = klass(sql)
         self.assertEqual(r.klass, "BK-C")
         self.assertTrue(any("tabell med tak" in o for o in r.orsaker), r.orsaker)
-        ny = "create table zeus_x (id int primary key, amount numeric);\n" + sql.replace("on board_ledger", "on zeus_x")
+        ny = ("create table zeus_x (id int primary key, amount numeric);\nalter table zeus_x enable row level security;\n"
+              + sql.replace("on board_ledger", "on zeus_x"))
         self.assertEqual(klass(ny).klass, "BK-A", klass(ny).orsaker)
         # Standardnej: en befintlig tabell utan tak är också BK-C.
         self.assertEqual(klass(sql.replace("on board_ledger", "on zeus_x")).klass, "BK-C")
@@ -1253,7 +1342,12 @@ class DriftLint(unittest.TestCase):
                              "strängliteral", "nya inställningar"),
                             ("standardnej: triggern t på den befintliga tabellen x", "Standardnej"),
                             ("rättigheter: revoke från authenticated på det befintliga objektet x", "ägarens"),
-                            ("farligt: funktionen f använder set_config(zeus.sokvagar_fn)", "TILLATNA_FLAGGOR")):
+                            ("farligt: funktionen f använder set_config(zeus.sokvagar_fn)", "TILLATNA_FLAGGOR"),
+                            ("försvagad säkerhet: den nya tabellen t får inte enable row level security i samma fil",
+                             "enable row level security"),
+                            ("standardnej: create table t har en främmande nyckel mot den skyddade tabellen x",
+                             "främmande nyckel"),
+                            ("standardnej: comment on table på ett objekt som filen inte skapar", "Kommentera")):
             with self.subTest(orsak=orsak):
                 self.assertIn(ord_, drift_lint.rad_for(orsak))
 
@@ -1302,8 +1396,10 @@ class BefintligaMigrationer(unittest.TestCase):
     # Standardnej (granskningen av 7c2aecf): 003, 152 och 153 (revoke från authenticated på befintliga funktioner)
     # och 119 (drop constraint på befintliga tabeller) är BK-C sedan 2026-11-06. Kvar: nya tabeller med index,
     # policyer och egna rader, nya kolumner, nya inställningar och ett index på en befintlig tabell.
-    BK_A = {"004", "008", "009", "010", "011", "012", "013", "015", "016", "017", "019", "020", "021",
-            "022", "023", "024", "054", "115", "129"}
+    # Granskningen av 98e8aeb: 012 och 129 (add column med check på befintliga tabeller) och 024 (främmande nyckel
+    # med on delete cascade mot en befintlig tabell) är BK-C sedan dess.
+    BK_A = {"004", "008", "009", "010", "011", "013", "015", "016", "017", "019", "020", "021",
+            "022", "023", "054", "115"}
     # De som väntar på drift i dag, med orsaken som stoppar dem.
     VANTANDE = {
         "039": "execute",

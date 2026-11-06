@@ -52,6 +52,8 @@ Skriv nya migrationer enligt mallen i `docs/zeus/DRIFT.md` ("Mall för nya migra
 - självtest `zeus_selftest_*` har en inre rollback, revoke från alla fyra roller och ingen grant;
 - ingen `delete` i funktionskroppar;
 - skrivningar vid installationen bara i nya tabeller som filen skapar; triggers bara på dem;
+- nya tabeller får `enable row level security` i samma fil; befintliga tabeller får bara `add column`;
+- ett nytt migrationsnummer är högre än alla befintliga, och samma PR ändrar inga andra migrationer;
 - `zeus_installningar`: bara nya nycklar (ensam literal); befintliga inställningar ändras aldrig av en
   BK-A-migration.
 

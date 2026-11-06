@@ -387,6 +387,9 @@ class Resultat:
         self.sjalvtester = []
         self.dataandringar = []
         self.funktioner = set()
+        # Objekt som klassaren räknar som nya (granskningen av 98e8aeb, P1-1). Driftflödet prövar dem mot det levande
+        # katalogläget i torrkörningen: finns ett av dem redan i drift stoppar flödet.
+        self.nya_objekt = {"relationer": [], "funktioner": []}
 
     def stopp(self, orsak):
         if orsak not in self.orsaker:
@@ -761,6 +764,13 @@ def _finns(namn, nummer, typ="funktion"):
     if nummer not in _FINNS:
         _FINNS[nummer] = {(t, n) for _, t, n, _ in _fore(nummer)}
     return (typ, kort_namn(namn)) in _FINNS[nummer]
+
+
+def _finns_annan(namn, nummer, typ="funktion"):
+    """Sant om någon annan migrationsfil än nummer, även en senare, har objektet (granskningen av 98e8aeb, P1-1: en
+    fil med ett lågt eller ledigt nummer får inte kalla en tabell ny som en senare fil skapar)."""
+    k = kort_namn(namn)
+    return any(t == typ and n == k and nr != nummer for nr, t, n, _ in _historik())
 
 
 # ---------------------------------------------------------------- små delar
@@ -1463,6 +1473,8 @@ class _Fil:
         self.policyer_pa = {}       # tabell -> create policy-satser i filen
         self.tvingad_rls = set()    # tabeller med force row level security i filen
         self.nya_installningar = set()   # nycklar som filen lägger in i zeus_installningar (tillåten form)
+        self.rls_tabeller = set()   # tabeller med enable row level security i filen
+        self.nya_kolumner = set()   # (tabell, kolumn) som filen lägger till med add column
         self.namnda = {}            # funktion -> satser (index) utanför dess egen create, revoke och comment
 
 
@@ -1622,6 +1634,7 @@ def _sats(res, s, ctx):
     if f is None:
         raise Oklar("sats som inte börjar med ett ord")
     if f == "comment":
+        _comment(res, s, ord_, ctx)
         return
     if f in ("notify", "analyze"):
         return
@@ -1681,20 +1694,31 @@ def _create(res, s, ord_, ctx):
             res.stopp("create table ... as kör en fråga vid installationen")
         if any(t.ar("like", "inherits", "partition") for t in s):
             res.stopp("create table med like, inherits eller partition")
+        _referenser(res, s, "create table %s" % namn, ctx)
         _kod(res, s, "create table %s" % namn, Niva.INSTALL, ctx, former=False)
     elif objekt.ar("unique", "index"):
         if _har_ord(s, "concurrently"):
             res.stopp("create index concurrently kan inte köras i en transaktion")
-        if objekt.ar("unique") and "on" in ord_:
+        if "on" in ord_:
             mal = _mal_tabell(s, ord_.index("on") + 1)
             if mal not in ctx.nya_tabeller:
-                # Standardnej: ett unikt index på en befintlig tabell kan stoppa skrivningar (beslutskön, kvitton).
-                res.stopp("standardnej: create unique index på den befintliga tabellen %s" % mal)
+                if objekt.ar("unique"):
+                    # Standardnej: ett unikt index på en befintlig tabell kan stoppa skrivningar (beslutskön, kvitton).
+                    res.stopp("standardnej: create unique index på den befintliga tabellen %s" % mal)
+                if _skyddad_tabell(mal, ctx):
+                    res.stopp("standardnej: create index på den skyddade tabellen %s" % mal)
+                # Granskningen av 98e8aeb (P1-2): uttryck och predikat i ett index på en befintlig tabell körs vid
+                # varje skrivning i tabellen. Bara läsfunktioner, kolumner och literaler.
+                _bara_lasfunktioner(res, s[ord_.index("on"):], "create index på %s" % mal, ctx)
         _kod(res, s, "create index", Niva.INSTALL, ctx, former=False)
     elif objekt.ar("view", "materialized", "recursive"):
         k = next(j for j in range(1, len(s)) if s[j].kind == "ord" and not s[j].ar(
             "or", "replace", "view", "materialized", "recursive", "temp", "temporary", "if", "not", "exists"))
-        namn = kort_namn(namn_efter(s, k)[0])
+        fullt_v = namn_efter(s, k)[0]
+        namn = kort_namn(fullt_v)
+        if fullt_v != namn and not fullt_v.startswith("public."):
+            # Granskningen av 98e8aeb (P3): en vy i pg_temp eller ett annat schema skuggar en tabell i public.
+            res.stopp("standardnej: vyn %s skapas i schemat %s" % (namn, fullt_v.split(".")[0]))
         ord_v = " ".join(ord_)
         if re.search(r"\bwith \( security_invoker( = (true|on|1))? \)", ord_v):
             ctx.invoker_vyer.add(namn)
@@ -1731,6 +1755,12 @@ def _create(res, s, ord_, ctx):
     elif objekt.ar("policy"):
         _policy(res, s, ord_, ctx)
     elif objekt.ar("type", "sequence", "domain"):
+        k = 2 + i
+        while k < len(s) and s[k].ar("if", "not", "exists"):
+            k += 1
+        fullt_t = namn_efter(s, k)[0]
+        if fullt_t != kort_namn(fullt_t) and not fullt_t.startswith("public."):
+            res.stopp("standardnej: create %s i schemat %s" % (objekt.val, fullt_t.split(".")[0]))
         _kod(res, s, "create %s" % objekt.val, Niva.INSTALL, ctx, former=False)
     elif objekt.ar("extension"):
         namn = [t.val for t in s[2 + i:] if t.kind in ("ord", "str") and not t.ar("if", "not", "exists")]
@@ -1845,12 +1875,10 @@ ALTER_TABLE_OK = re.compile(
     r"|enable trigger [a-z_0-9]+)$")
 # Standardnej: på en befintlig tabell bara åtgärder som lägger till eller stramar åt (inte drop constraint, drop not
 # null, set default, drop default eller enable trigger).
-BEFINTLIG_ALTER_OK = re.compile(
-    r"^(add (column )?(if not exists )?[a-z_0-9]+ .*"
-    r"|add (constraint [a-z_0-9]+ )?(check|unique|primary key|foreign key) .*"
-    r"|alter (column )?[a-z_0-9]+ set not null"
-    r"|validate constraint [a-z_0-9]+"
-    r"|(enable|force) row level security)$")
+BEFINTLIG_ALTER_OK = re.compile(r"^add (column )?(if not exists )?[a-z_0-9]+ .*$")
+# Granskningen av 98e8aeb (P1-2): ord som gör add column till ett villkor eller en beräkning på befintliga rader.
+BEFINTLIG_FORBJUDNA_ORD = ("constraint", "check", "references", "generated", "unique", "primary", "not", "collate",
+                           "identity", "exclude", "foreign")
 
 
 def _alter(res, s, ord_, ctx):
@@ -1890,18 +1918,89 @@ def _alter(res, s, ord_, ctx):
                                              for t in a)):
             res.stopp("alter table %s: åtgärden %r känns inte igen som säker" % (kort, text_ord[:60]))
             continue
-        if kort in SKYDDADE_TABELLER and not (a and a[0].ar("add") and not _har_ord(a, "constraint", "check")) \
-                and not (a and a[0].ar("enable", "force") and _har_ord(a, "security")):
-            res.stopp("skyddad tabell: alter table %s %s" % (kort, text_ord[:40]))
         form = " ".join(t.val if t.kind == "ord" else ("x" if t.kind != "tecken" else t.val) for t in a)
-        if kort not in ctx.nya_tabeller and not BEFINTLIG_ALTER_OK.match(form):
-            res.stopp("standardnej: alter table %s %s på en befintlig tabell (bara add column, add constraint, "
-                      "set not null, validate constraint och row level security)" % (kort, text_ord[:40]))
+        if kort not in ctx.nya_tabeller:
+            # Granskningen av 98e8aeb (P1-2): ingen alter alls på skyddade tabeller, och på andra befintliga tabeller
+            # bara add column utan villkor, med en default av läsfunktioner och literaler.
+            if _skyddad_tabell(kort, ctx):
+                res.stopp("skyddad tabell: alter table %s %s" % (kort, text_ord[:40]))
+            elif not BEFINTLIG_ALTER_OK.match(form) or _har_ord(_utan_if_not_exists(a), *BEFINTLIG_FORBJUDNA_ORD):
+                res.stopp("standardnej: alter table %s %s på en befintlig tabell (bara add column utan check, "
+                          "references, generated, not null eller constraint)" % (kort, text_ord[:40]))
+            _bara_lasfunktioner(res, a, "alter table %s" % kort, ctx)
+        _referenser(res, a, "alter table %s" % kort, ctx)
         if re.search(r"\bon (delete|update) set\b", form):
             res.stopp("alter table %s: on delete/update set null eller set default ändrar befintliga rader" % kort)
         if _har_ord(a, "cascade"):
             res.stopp("alter table %s: cascade" % kort)
         _kod(res, a, "alter table %s" % kort, Niva.INSTALL, ctx, former=False)
+
+
+def _utan_if_not_exists(a):
+    ut, i = [], 0
+    while i < len(a):
+        if a[i].ar("if") and i + 2 < len(a) and a[i + 1].ar("not") and a[i + 2].ar("exists"):
+            i += 3
+            continue
+        ut.append(a[i])
+        i += 1
+    return ut
+
+
+def _bara_lasfunktioner(res, toks, var, ctx):
+    """Granskningen av 98e8aeb (P1-2): i uttryck på befintliga tabeller (default, index) bara LASFUNKTIONER, och
+    aldrig en egen funktion med samma namn."""
+    for _, a in _anrop(toks):
+        k = kort_namn(a)
+        if a not in LASFUNKTIONER or k in ctx.egna or _finns(k, ctx.nummer):
+            res.stopp("standardnej: %s anropar %s (bara läsfunktioner på befintliga tabeller)" % (var, a))
+
+
+def _referenser(res, toks, var, ctx):
+    """Granskningen av 98e8aeb (P1-2, P3): en främmande nyckel mot en befintlig tabell. BK-C mot skyddade tabeller och
+    med on delete eller on update (restrict, cascade, set null, set default); bara no action godtas."""
+    for i, t in enumerate(toks):
+        if not t.ar("references"):
+            continue
+        mal = _mal_tabell(toks, i + 1)
+        if mal in ctx.nya_tabeller:
+            continue
+        if _skyddad_tabell(mal, ctx):
+            res.stopp("standardnej: %s har en främmande nyckel mot den skyddade tabellen %s" % (var, mal))
+        j, djup = i + 1, 0
+        while j < len(toks):
+            x = toks[j]
+            if _ar(x, "tecken", "("):
+                djup += 1
+            elif _ar(x, "tecken", ")"):
+                if djup == 0:
+                    break
+                djup -= 1
+            elif djup == 0 and _ar(x, "tecken", ","):
+                break
+            if x.ar("on") and j + 1 < len(toks) and toks[j + 1].ar("delete", "update"):
+                if not (j + 3 < len(toks) and toks[j + 2].ar("no") and toks[j + 3].ar("action")):
+                    res.stopp("standardnej: %s har en främmande nyckel mot %s med on %s %s" % (
+                        var, mal, toks[j + 1].val, toks[j + 2].val if j + 2 < len(toks) else "?"))
+            j += 1
+
+
+def _comment(res, s, ord_, ctx):
+    """Granskningen av 98e8aeb: comment bara på objekt som filen skapar (tabell, vy, funktion, kolumn i en ny tabell
+    eller en kolumn som filen lägger till)."""
+    typ = ord_[2] if len(ord_) > 2 else ""
+    if typ in ("table", "view", "function"):
+        n = kort_namn(namn_efter(s, 3)[0])
+        if _nytt_eget_objekt(n, ctx):
+            return
+    elif typ == "column":
+        namn, _ = namn_efter(s, 3)
+        delar = namn.split(".")
+        if delar[0] == "public":
+            delar = delar[1:]
+        if len(delar) == 2 and (delar[0] in ctx.nya_tabeller or tuple(delar) in ctx.nya_kolumner):
+            return
+    res.stopp("standardnej: comment on %s på ett objekt som filen inte skapar" % typ)
 
 
 def _drop(res, s, ord_, ctx):
@@ -2025,9 +2124,9 @@ def _revoke(res, s, ord_, ctx):
 def _nytt_eget_objekt(n, ctx):
     """Sant om filen skapar objektet och ingen tidigare migration har det (självtester får ersättas)."""
     if n in ctx.egna:
-        return n.startswith("zeus_selftest_") or not _finns(n, ctx.nummer)
+        return n.startswith("zeus_selftest_") or not _finns_annan(n, ctx.nummer)
     if n in ctx.egna_vyer:
-        return not _finns(n, ctx.nummer, "vy")
+        return not _finns_annan(n, ctx.nummer, "vy")
     return n in ctx.nya_tabeller
 
 
@@ -2115,6 +2214,13 @@ def _search_path(huvud):
 
 
 def _slutkontroll(res, ctx):
+    # Granskningen av 98e8aeb (P2): en ny tabell utan enable row level security i samma fil är öppen för API-rollerna.
+    for tab in sorted(ctx.nya_tabeller - ctx.rls_tabeller):
+        res.stopp("försvagad säkerhet: den nya tabellen %s får inte enable row level security i samma fil" % tab)
+    _slutkontroll_resten(res, ctx)
+
+
+def _slutkontroll_resten(res, ctx):
     """En ny security definer-funktion ska stängas för public, anon och authenticated i samma fil, och ett
     självtest som är security definer för anon och authenticated."""
     for n in ctx.nya_definer:
@@ -2209,6 +2315,22 @@ def klassa_text(text, fil="<text>", nummer=None, djup=0):
                 ctx.triggers_pa.setdefault(kort_namn(namn_efter(s, o.index("on") + 1)[0]), []).append(s)
             if o[:2] == ["create", "policy"] and "on" in o:
                 ctx.policyer_pa.setdefault(kort_namn(namn_efter(s, o.index("on") + 1)[0]), []).append(s)
+            if o[:2] == ["alter", "table"]:
+                k = 2
+                while k < len(s) and s[k].ar("if", "exists", "only"):
+                    k += 1
+                tab = kort_namn(namn_efter(s, k)[0])
+                if "enable" in o and "row" in o and "security" in o:
+                    ctx.rls_tabeller.add(tab)
+                for j in range(len(o) - 1):
+                    if o[j] == "add":
+                        m = j + 1
+                        if o[m:m + 1] == ["column"]:
+                            m += 1
+                        if o[m:m + 3] == ["if", "not", "exists"]:
+                            m += 3
+                        if m < len(o) and o[m] not in ("constraint", "check", "unique", "primary", "foreign", ""):
+                            ctx.nya_kolumner.add((tab, o[m]))
             if o[:2] == ["alter", "table"] and "force" in o:
                 k = 2
                 while k < len(s) and s[k].ar("if", "exists", "only"):
@@ -2248,7 +2370,11 @@ def klassa_text(text, fil="<text>", nummer=None, djup=0):
                     ctx.revoke_api.setdefault(n, set()).update(o[o.index("from") + 1:])
         except (Oklar, IndexError, ValueError):
             pass
-    ctx.nya_tabeller = {t for t in ctx.egna_tabeller if not _finns(t, ctx.nummer, "tabell")}
+    ctx.nya_tabeller = {t for t in ctx.egna_tabeller if not _finns_annan(t, ctx.nummer, "tabell")}
+    res.nya_objekt = {
+        "relationer": sorted(ctx.nya_tabeller | {v for v in ctx.egna_vyer if not _finns_annan(v, ctx.nummer, "vy")}),
+        "funktioner": sorted(n for n in ctx.egna if not n.startswith("zeus_selftest_")
+                             and not _finns_annan(n, ctx.nummer))}
     for n, r in ctx.revoke_api.items():
         if {"anon", "authenticated"} <= r:
             ctx.revoke_alla_api.add(n)
