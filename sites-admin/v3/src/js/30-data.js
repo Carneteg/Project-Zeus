@@ -32,7 +32,7 @@ const lasAudit=()=>lasVy('zeus_audit',V3_SCHEMAS.audit,q=>q.limit(200));
 async function lasAgarbeslutRader(ids){
  if(!ids.length)return [];
  try{
-  const {data,error}=await sb.from('zeus_agarbeslut').select('id,typ,status,project_id,vid_ja,vid_nej,fragat_av').in('id',ids);
+  const {data,error}=await sb.from('zeus_agarbeslut').select('id,typ,status,project_id,vid_ja,vid_nej,fragat_av,bunt').in('id',ids);
   return error||!Array.isArray(data)?[]:data.filter(a=>a&&typeof a==='object');
  }catch{return [];}
 }

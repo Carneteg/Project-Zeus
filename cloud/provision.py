@@ -254,8 +254,12 @@ def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
 
 
 def _ref_path(branch):
-    if (not isinstance(branch, str) or not 1 <= len(branch) <= 200
-            or not re.fullmatch(r'[A-Za-z0-9._/-]+', branch) or '..' in branch or branch.startswith('/')):
+    """A default branch as GitHub reports it, checked with git's own rules for a branch name (git check-ref-format)
+    and URL-encoded for the request, so that every valid name can be read and nothing else reaches the path."""
+    if (not isinstance(branch, str) or not 1 <= len(branch) <= 200 or branch == '@'
+            or branch.startswith(('/', '-')) or branch.endswith(('/', '.')) or '..' in branch or '//' in branch
+            or '@{' in branch or any(ord(c) < 32 or ord(c) == 127 or c in ' ~^:?*[\\' for c in branch)
+            or any(part.startswith('.') or part.endswith('.lock') for part in branch.split('/'))):
         raise Blocked('github', 'configuration')
     return quote(branch, safe='/')
 
@@ -387,23 +391,26 @@ def collect(job, *, gh, storage):
         head = ref.get('object', {}).get('sha') if isinstance(ref, dict) else None
         if status != 200 or not _sha(head):
             gh.denied(status, ref)
+        # 237 (Qodo #560, fynd 5): filstrukturen och commitarna är en del av underlaget. Ett fel från GitHub är ett
+        # hinder som för innehållet, aldrig en tyst lucka i en omgång som annars räknas som klar.
         status, tree = gh.call(path + '/git/trees/' + head + '?recursive=1', maximum=4_000_000)
-        paths = []
-        if status == 200 and isinstance(tree, dict) and isinstance(tree.get('tree'), list):
-            paths = [t['path'] for t in tree['tree'] if isinstance(t, dict) and t.get('type') == 'blob'
-                     and isinstance(t.get('path'), str) and not any(t['path'].startswith(x) for x in TREE_SKIP)
-                     and '/node_modules/' not in t['path']]
-            out.append(_utdrag('struktur', '(struktur)', '\n'.join(paths[:1500]), tree.get('sha') if _sha(tree.get('sha')) else None,
-                               avkortad=len(paths) > 1500 or bool(tree.get('truncated'))))
+        if status != 200 or not isinstance(tree, dict) or not isinstance(tree.get('tree'), list):
+            gh.denied(status, tree)
+        paths = [t['path'] for t in tree['tree'] if isinstance(t, dict) and t.get('type') == 'blob'
+                 and isinstance(t.get('path'), str) and not any(t['path'].startswith(x) for x in TREE_SKIP)
+                 and '/node_modules/' not in t['path']]
+        out.append(_utdrag('struktur', '(struktur)', '\n'.join(paths[:1500]), tree.get('sha') if _sha(tree.get('sha')) else None,
+                           avkortad=len(paths) > 1500 or bool(tree.get('truncated'))))
         status, commits = gh.call(path + '/commits?sha=' + head + '&per_page=15')
-        if status == 200 and isinstance(commits, list):
-            rows = []
-            for c in commits[:15]:
-                if isinstance(c, dict) and _sha(c.get('sha')) and isinstance(c.get('commit'), dict):
-                    msg = str(c['commit'].get('message') or '').split('\n', 1)[0][:200]
-                    when = str((c['commit'].get('committer') or {}).get('date') or '')[:20]
-                    rows.append(c['sha'][:7] + ' ' + when + ' ' + msg)
-            out.append(_utdrag('commits', '(commits)', '\n'.join(rows)))
+        if status != 200 or not isinstance(commits, list):
+            gh.denied(status, commits)
+        rows = []
+        for c in commits[:15]:
+            if isinstance(c, dict) and _sha(c.get('sha')) and isinstance(c.get('commit'), dict):
+                msg = str(c['commit'].get('message') or '').split('\n', 1)[0][:200]
+                when = str((c['commit'].get('committer') or {}).get('date') or '')[:20]
+                rows.append(c['sha'][:7] + ' ' + when + ' ' + msg)
+        out.append(_utdrag('commits', '(commits)', '\n'.join(rows)))
         wanted = list(dict.fromkeys(job['las_forst'] + ['README.md'] + [d for d in DEPENDENCY_FILES if d in paths]))
         for name in wanted[:MAX_FILES - len(out)]:
             status, content = gh.call(path + '/contents/' + quote(name, safe='/') + '?ref=' + head, maximum=1_500_000)

@@ -105,7 +105,7 @@ select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
 rollback;
 begin;
 select pg_temp.mutera('zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)',
-  'and strpos(zeus_citat_norm(u.text), zeus_citat_norm(k ->> ''citat'')) > 0', '', 'rapporten kräver äkta filcitat');
+  'and strpos(zeus_citat_norm(u.text), c) > 0', '', 'rapporten kräver äkta filcitat');
 rollback;
 begin;
 select pg_temp.mutera('zeus_citat_norm(text)',
@@ -242,7 +242,7 @@ select pg_temp.mutera('zeus_projekt_fore_plan(uuid)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
-  'or (new.projekt_id is not null and not zeus_projekt_baslinje_godkand(new.projekt_id)) then', 'then',
+  'or (new.projekt_id is not null and not zeus_projekt_baslinje_godkand(new.projekt_id))', '',
   'ingen plan, order eller planering före Proceed');
 rollback;
 begin;
@@ -313,6 +313,50 @@ rollback;
 begin;
 select pg_temp.mutera('zeus_import_tillaten()',
   'between 10 and 200', 'between 1 and 200', 'bara ägaren importerar', false);
+rollback;
+
+-- Qodo #560 (granskningen av fe20826): fynden 1, 2, 3, 4, 7 och 8.
+begin;
+select pg_temp.mutera('zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)',
+  'if length(c) not between 20 and 300', 'if length(btrim(coalesce(k ->> ''citat'', ''''))) not between 20 and 300',
+  'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_uppdrag_baslinje_guard()',
+  'or (new.board_project_id is not null and not zeus_projekt_baslinje_godkand(new.board_project_id)) then', 'then',
+  'ingen plan, order eller planering före Proceed');
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_fraga(uuid)',
+  'knappen Hela rapporten på frågan i beslutskön', 'vyn', 'en lämnad baslinje');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_underlag_klar(uuid,uuid,bigint,jsonb)',
+  'behovs = begaran > coalesce(tagen_begaran, begaran)', 'behovs = false', 'en ny ägarfil ger ny omgång');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projektfil_ny_omgang()',
+  'begaran = begaran + 1, ', '', 'en ny ägarfil ger ny omgång');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_underlag_ta(bigint)',
+  'tagen_begaran = begaran,', '', 'en ny ägarfil ger ny omgång');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'perform pg_advisory_xact_lock(hashtext(''zeus_budget_totaltak''), 0);', 'null;', 'budgeten ryms i totaltaket');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_underlag_ta(bigint)',
+  'and zeus_underlag_finns(q.project_id)', '', 'en ny ägarfil ger ny omgång');
+rollback;
+begin;
+select pg_temp.mutera('zeus_underlag_finns(uuid)',
+  '(i.importerad or zeus_underlag_repo_last(i))', 'true', 'en ny ägarfil ger ny omgång');
+rollback;
+begin;
+select pg_temp.mutera('zeus_nasta_plan_hinder(uuid)',
+  'and not zeus_underlag_finns(p_projekt)', 'and false', 'en ny ägarfil ger ny omgång');
 rollback;
 
 -- Tömning: radtriggern fångar inte truncate. Varje tabell som baslinjen läser eller skriver nekas, även när

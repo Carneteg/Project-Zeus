@@ -104,7 +104,9 @@ if ! $Q -d "$DB" -v tabell="$(cat "$REPO/tests/fixtures/skyddade_sokvagar_237.js
 # 237: ägarens riktiga väg (session_user authenticator), som 239:s edge_agare_239.sql.
 if ! $Q -d "$DB" -f "$DIR/projektimport_agare_237.sql" >/dev/null; then echo "ägarens väg 237 misslyckades" >&2; fail=1; else echo "ägarens väg 237: 22/22"; fi
 # 237: mutationsprov för importen, baslinjen och grindarna före Proceed.
-if ! $Q -d "$DB" -f "$DIR/projektimport_mutation_237.sql" >/dev/null; then echo "mutationsprov 237 misslyckades" >&2; fail=1; else echo "mutationsprov 237: 61/61, tömning nekas i 7 tabeller (2 mutationer)"; fi
+if ! $Q -d "$DB" -f "$DIR/projektimport_mutation_237.sql" >/dev/null; then echo "mutationsprov 237 misslyckades" >&2; fail=1; else echo "mutationsprov 237: 71/71, tömning nekas i 7 tabeller (2 mutationer)"; fi
+# 237 (Qodo #560, fynd 7): två samtidiga importer prövar totaltaket en i taget (rullas tillbaka).
+if ! sh "$DIR/projektimport_samtidig_237.sh"; then fail=1; fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga

@@ -2,6 +2,8 @@
 // ddl_vakt, 217) får en gemensam knapp när två eller fler väntar. Den kräver confirm(), svarar ja ett i taget
 // med zeus_agarbeslut_svara (samma spärr som ett enskilt svar) och stannar vid första fel. Andra ägarbeslut
 // (merge_pr, stoppvakt) tas aldrig med. Kör den byggda sidan i en vm med en låtsasklient.
+// 237 (Qodo #560, fynd 3): en baslinje är förkortad i frågan. Knappen Hela rapporten läser vyn zeus_projekt_baslinje
+// med sidans egen klient (ägarens session) och visar hela rapporten med citaten; Ja (Proceed) släpps först då.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
 const nbsp = (s) => s.replace(/[  ]/g, ' ');
@@ -21,15 +23,17 @@ const beslut = [
   { id: U(5), typ: 'ovrigt', status: 'vantar', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'stoppvakt' },
 ];
 
-function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, kastVid = null, lasFel = false } = {}) {
-  const noder = new Map(), rpc = [], fragor = [], toasts = [];
-  const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
+function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, kastVid = null, lasFel = false, vy = [], vyFel = false } = {}) {
+  const noder = new Map(), rpc = [], fragor = [], toasts = [], lasningar = [];
+  const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, addEventListener() {}, focus() {}, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const fraga = (tabell) => {
-    const f = [];
-    const k = { select() { return k; }, order() { return k; }, limit() { return k; }, eq() { return k; }, in(c, v) { f.push([c, v]); return k; },
+    const f = [], lika = [];
+    const k = { select(c) { lasningar.push([tabell, c, lika]); return k; }, order() { return k; }, limit() { return k; }, eq(c, v) { lika.push([c, v]); return k; }, in(c, v) { f.push([c, v]); return k; },
       then(ok, nej) {
         if (tabell === 'zeus_agarbeslut' && lasFel) return Promise.resolve({ data: null, error: { message: 'nej' } }).then(ok, nej);
-        const data = tabell === 'zeus_beslutsko' ? kö : tabell === 'zeus_agarbeslut' ? rader.filter((x) => f.every(([c, v]) => v.includes(x[c]))) : [];
+        if (tabell === 'zeus_projekt_baslinje' && vyFel) return Promise.resolve({ data: null, error: { message: 'permission denied' } }).then(ok, nej);
+        const data = tabell === 'zeus_beslutsko' ? kö : tabell === 'zeus_agarbeslut' ? rader.filter((x) => f.every(([c, v]) => v.includes(x[c])))
+          : tabell === 'zeus_projekt_baslinje' ? vy.filter((x) => lika.every(([c, v]) => x[c] === v)) : [];
         return Promise.resolve({ data: data.map((x) => ({ ...x })), error: null }).then(ok, nej);
       } };
     return k;
@@ -50,9 +54,11 @@ function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, ka
   };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null, body: { appendChild() {} }, createElement: () => nod('x' + Math.random()) }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyBeslut=vyBeslut;this.allaLarm=svaraAllaLarm;this.satt=(v)=>{beslutFilter=v;ritaBeslut();};', ctx);
+  vm.runInContext(kod + ';this.vyBeslut=vyBeslut;this.allaLarm=svaraAllaLarm;this.satt=(v)=>{beslutFilter=v;ritaBeslut();};'
+    + 'this.rapport=oppnaBaslinjeRapport;this.svaraBeslut=svaraBeslut;'
+    + 'this.karta=(vid,o,panel)=>{kartaSvarVid=vid;return {status:kartaSvarStatus(o),id:kartaSvarId(o),html:kartaSvarHtml(o,panel)};};', ctx);
   const svar = () => rpc.filter(([n]) => n === 'zeus_agarbeslut_svara').map(([, a]) => a);
-  return { ctx, nod, rpc, svar, fragor, h: () => nbsp(nod('vy').innerHTML) };
+  return { ctx, nod, rpc, svar, fragor, lasningar, h: () => nbsp(nod('vy').innerHTML) };
 }
 
 (async () => {
@@ -123,6 +129,61 @@ function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, ka
   s = setup({ kö: ko.slice(0, 1).concat(ko.slice(3)), rader: beslut.map((x) => ({ ...x })) });
   await s.ctx.vyBeslut();
   assert(!s.h().includes('data-larm-alla'), 'bara larm som finns i kön räknas');
+
+  // Baslinjen (237, Qodo #560 fynd 3): hela rapporten med citaten innan Proceed.
+  const B = U(6);
+  const koB = ko.concat([{ ...rad(B, '⚡ Zeus Project Baseline Report: Mingle', T(5)), niva: 'projekt', project_id: U(9), projekt: 'Mingle', beskrivning: 'FRAMTIDSBILD (förslag): … Hela rapporten med alla filcitat: knappen Hela rapporten på frågan i beslutskön' }]);
+  const beslutB = beslut.concat([{ id: B, typ: 'ovrigt', status: 'vantar', project_id: U(9), vid_ja: 'Proceed: framtidsbilden och gapet blir målprofilen.', vid_nej: 'Adjust: skriv vad som ska ändras.', fragat_av: 'zeus', bunt: 'baslinje' }]);
+  const lang = Array.from({ length: 60 }, (_, i) => ({ text: 'Fynd nummer ' + i + ' i rapporten.', kallor: [{ sokvag: 'docs/STATUS.md', citat: 'Citat nummer ' + i + ' ur filen.' }] }));
+  const vyB = [{ analys_id: U(7), agarbeslut_id: B, projekt: 'Mingle', version: 2, omgang: 3, status: 'vantar_svar', citat: 61, intakt_db: { verifierad_totalt_sek: 0 },
+    framtid: { intaktsmodell: { vem_betalar: 'Lokala arrangörer', for_vad: 'Synlighet', pris_ungefar: '200 kr' }, intakt_3m_sek: 0, intakt_12m_sek: 5000, malkund: 'Unga vuxna', aldrig: ['En betalvägg'], karaktar: 'Gratis app.' },
+    gap: [{ nr: 1, steg: 'Mät aktiva användare', flyttar: 'validering', utfall: 'Veckoaktiva', typ: 'agare' }],
+    rapport: { projektets_namn: 'Mingle', primart_syfte: { text: 'En gratis social app.', kallor: [{ sokvag: 'docs/IMPLEMENTATION_STATUS.md', citat: 'No paywall: the app is free.' }] },
+      risker: lang, nulage: { finns: [{ text: 'En app i pilot <img src=x onerror=1>.', kallor: [{ sokvag: 'README.md', citat: 'Pilot is live <script>x</script>' }] }] },
+      oppna_fragor: ['SLUTET PÅ RAPPORTEN: vem äger datan?'] } }];
+  const kortFor = (id) => { const st = { textContent: '' }; return { st, k: { dataset: { id }, querySelector: (q) => q === 'textarea' ? { value: '' } : st, querySelectorAll: () => [] } }; };
+  s = setup({ kö: koB, rader: beslutB.map((x) => ({ ...x })), vy: vyB });
+  await s.ctx.vyBeslut();
+  h = s.h();
+  const kortB = h.split('<article').find((x) => x.includes('data-id="' + B + '"'));
+  assert(kortB && kortB.includes('data-baslinje-rapport') && kortB.includes('Hela rapporten med filcitat'), 'baslinjen har knappen Hela rapporten');
+  assert(kortB.includes('data-svar="ja" disabled') && kortB.includes('Proceed (Ja) släpps när den är läst'), 'Ja är avstängd tills rapporten är läst');
+  assert(kortB.includes('data-svar="nej"') && !kortB.includes('data-svar="nej" disabled'), 'Nej (Adjust) går alltid');
+  assert(h.split('<article').filter((x) => x.includes('data-svar="ja" disabled')).length === 1, 'bara baslinjens Ja är avstängd');
+  let kb = kortFor(B);
+  await s.ctx.svaraBeslut(kb.k, 'ja', false);
+  assert.equal(s.svar().length, 0, 'Ja före rapporten skickar inget');
+  assert(kb.st.textContent.includes('Läs hela rapporten först'), 'säger varför: ' + kb.st.textContent);
+  assert.equal(await s.ctx.rapport(B), true, 'rapporten lästes');
+  const las = s.lasningar.find(([t]) => t === 'zeus_projekt_baslinje');
+  assert(las && las[2].some(([c, v]) => c === 'agarbeslut_id' && v === B) && las[1].includes('rapport') && las[1].includes('gap') && las[1].includes('framtid'), 'vyn läses för just frågan');
+  assert(!s.rpc.length, 'rapporten läses utan rpc (sidans klient och ägarens session)');
+  const lada = nbsp(s.nod('mcLadaKropp').innerHTML);
+  assert(lada.includes('SLUTET PÅ RAPPORTEN') && lada.includes('Fynd nummer 59 i rapporten.') && lada.includes('Citat nummer 59 ur filen.'), 'hela rapporten med alla citat visas');
+  assert(lada.includes('docs/IMPLEMENTATION_STATUS.md') && lada.includes('No paywall: the app is free.'), 'citatets sökväg och text visas');
+  assert(lada.includes('Lokala arrangörer') && lada.includes('Mät aktiva användare') && lada.includes('Gapet') && lada.includes('Framtidsbild'), 'framtidsbilden och gapet visas');
+  assert(!lada.includes('<img') && !lada.includes('<script>') && lada.includes('&lt;img'), 'rapportens text escapas');
+  kb = kortFor(B);
+  await s.ctx.svaraBeslut(kb.k, 'ja', false);
+  assert.deepEqual(s.svar(), [{ p_id: B, p_svar: 'ja', p_kommentar: null }], 'efter rapporten går Proceed');
+  // Vyn kan inte läsas: Ja förblir avstängd, Nej går.
+  s = setup({ kö: koB, rader: beslutB.map((x) => ({ ...x })), vy: vyB, vyFel: true });
+  await s.ctx.vyBeslut();
+  assert.equal(await s.ctx.rapport(B), false);
+  assert(nbsp(s.nod('mcLadaKropp').innerHTML).includes('Rapporten kunde inte läsas'), 'felet visas');
+  kb = kortFor(B); await s.ctx.svaraBeslut(kb.k, 'ja', false);
+  assert.equal(s.svar().length, 0, 'ingen Proceed utan läst rapport');
+  kb = kortFor(B); await s.ctx.svaraBeslut(kb.k, 'nej', false);
+  assert.deepEqual(s.svar(), [{ p_id: B, p_svar: 'nej', p_kommentar: null }], 'Adjust går utan rapporten');
+  // En rapport för en annan fråga räknas inte.
+  s = setup({ kö: koB, rader: beslutB.map((x) => ({ ...x })), vy: [{ ...vyB[0], agarbeslut_id: U(8) }] });
+  await s.ctx.vyBeslut();
+  assert.equal(await s.ctx.rapport(B), false, 'ingen rad för frågan: Ja släpps inte');
+  // Zeus just nu: baslinjen får inga knappar, bara vägen till beslutskön.
+  const k1 = s.ctx.karta(new Map([[B, { ja: 'Proceed', nej: 'Adjust', status: 'vantar', bunt: 'baslinje' }]]), { svar: B, text: 'Baslinje' }, true);
+  assert(k1.status === 'baslinje' && k1.id === null && k1.html.includes('href="#beslut"') && !k1.html.includes('data-karta-ja'), 'kartan svarar inte på en baslinje');
+  const k2 = s.ctx.karta(new Map([[B, { ja: 'Ja', nej: 'Nej', status: 'vantar', bunt: null }]]), { svar: B, text: 'Annat' }, true);
+  assert(k2.status === 'ok' && k2.html.includes('data-karta-ja'), 'andra frågor besvaras som förut på kartan');
 
   console.log('test-v3-beslut-larm: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
