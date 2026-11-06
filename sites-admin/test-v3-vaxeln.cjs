@@ -2,6 +2,8 @@
 // Nyckellistorna är desamma som i nuvarande sida (01-keys.js); ett nyckelvärde visas aldrig och töms innan
 // anropet väntas in; bara kontrakterade argument skickas; Sätt först gäller bara en visad rekommendation.
 // 510: Kontrollera ger synlig återkoppling vid raden (spärrad knapp, resultat och tid, detaljtext, tidsgräns).
+// 248: Kopiera till arbetsyta skickar bara nyckelns och arbetsytornas id, bara till arbetsytor som tillåter
+// leverantören, med samma begärans id tills kopieringen är bekräftad, och kontrollerar varje ny rad.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
@@ -27,7 +29,7 @@ const HEMLIG = 'sk-hemlig-0123456789abcdef';
 const ui = {
   contract_version: 2, write_only: true,
   providers: [{ id: 'anthropic', name: 'Anthropic', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: true }, { id: 'deepinfra', name: 'DeepInfra', region: 'us', key_format: 'api_nyckel', personal_data_ok: false, active: true }, { id: 'openai', name: 'OpenAI', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: false }],
-  workspaces: [{ id: U(1), name: 'zeus', mandate: 'autonom', monthly_budget_sek: 2500, allowed_providers: ['anthropic', 'deepinfra'], vaxel_on: true }, { id: U(2), name: 'projekt', mandate: 'forslag', monthly_budget_sek: 500, allowed_providers: ['anthropic'], vaxel_on: true }],
+  workspaces: [{ id: U(1), name: 'zeus', mandate: 'autonom', monthly_budget_sek: 2500, allowed_providers: ['anthropic', 'deepinfra'], vaxel_on: true }, { id: U(2), name: 'projekt', mandate: 'forslag', monthly_budget_sek: 500, allowed_providers: ['anthropic'], vaxel_on: true }, { id: U(11), name: 'refraim', mandate: 'forslag', monthly_budget_sek: 0, allowed_providers: ['anthropic', 'deepinfra'], vaxel_on: true }],
   keys: [
     { id: U(3), workspace_id: U(1), provider: 'anthropic', label: 'Zeus', last4: 'abcd', status: 'working', checked_at: T, rotate_due: false },
     { id: U(4), workspace_id: U(1), provider: 'deepinfra', label: '<b>Kimi</b>', last4: 'wxyz', status: 'invalid', checked_at: T, rotate_due: false },
@@ -51,7 +53,7 @@ const vaxel = {
 
 // invoke: ersätter nyckelkontrollens svar (en funktion som returnerar ett löfte). timers: samlar tidsgränserna
 // i stället för att köra dem, så att provet själv avgör när tiden är ute.
-function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null, timers = null } = {}) {
+function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null, timers = null, kopiera = null, uuid = null } = {}) {
   const noder = new Map(), anrop = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', open: false, disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const fraga = (t) => { const k = { select: () => k, order: () => k, limit: () => k, eq: () => k, maybeSingle: async () => ({ data: (vaxel[t] || [])[0] || null, error: null }), then: (f, r) => Promise.resolve({ data: vaxel[t] || [], error: null }).then(f, r) }; return k; };
@@ -65,6 +67,7 @@ function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null
       if (n === 'zeus_contract_version') return Promise.resolve({ data: { nycklar: 2, arbetsytor: 2, vaxel: 2, installningar: 2 }, error: null });
       if (n === 'zeus_key_ui_state') return Promise.resolve({ data: ui, error: null });
       if (n === 'zeus_modell_budget_satt') return Promise.resolve(budgetFel ? { data: null, error: { message: 'nej' } } : { data: { leverantor: a.p_provider, modell: a.p_model, tak_sek_manad: a.p_tak_sek_manad }, error: null });
+      if (n === 'zeus_nyckel_till_arbetsyta') return Promise.resolve(kopiera ? kopiera(a) : { data: { copied: true, keys: a.p_workspace_ids.map((w) => ({ id: U(8), workspace_id: w, check: true })) }, error: null });
       if (n === 'zeus_routing_satt_forst') return Promise.resolve({ data: { klass: a.p_klass, forst: a.p_model }, error: null });
       if (n === 'zeus_save_workspace_secret') {
         const svar = () => (sparaFel ? { data: null, error: { message: 'nej' } } : { data: { saved: true }, error: null });
@@ -77,9 +80,9 @@ function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null
   };
   const stalltTimeout = timers ? (f, ms) => { timers.push({ f, ms }); return timers.length; } : () => {};
   const rensaTimeout = (n) => { if (timers && timers[n - 1]) timers[n - 1].rensad = true; };
-  const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout: stalltTimeout, clearTimeout: rensaTimeout, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Error, Infinity, console };
+  const ctx = { createClient: () => sb, crypto: { randomUUID: uuid || (() => U(99)) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout: stalltTimeout, clearTimeout: rensaTimeout, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Error, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;this.visaNyckelSyfte=visaNyckelSyfte;', ctx);
+  vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;this.visaNyckelSyfte=visaNyckelSyfte;this.oppnaKopiera=oppnaKopiera;this.kopieraNyckel=kopieraNyckel;', ctx);
   return { ctx, nod, anrop, vantar: () => vantar };
 }
 const formular = (s, lev, namn, varde, ws = [U(1)]) => {
@@ -103,7 +106,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   }
   assert(/<p class="dampad nyckel-syfte" id="nyckelSyfte" role="status">[^<]+<\/p>/.test(h), 'syftet för det förvalda valet står där från början');
   assert(h.includes('<details id="nyckelFormular" class="nyckel-sektion">') && h.includes('<details class="nyckel-sektion"><summary>Ändringslogg'), 'sektionerna är tydliga hopfällbara rutor');
-  assert(/<span class="nyckel-lage"><span class="chip hog">Saknas<\/span><button type="button" data-nyckel-lagg="anthropic">|data-nyckel-lagg="deepinfra">Ersätt nyckel<\/button><\/span><\/div>/.test(h), 'knappen ligger i linje med statusbrickan');
+  assert(/<span class="nyckel-lage"><span class="chip hog">Saknas<\/span><button type="button" data-nyckel-lagg="anthropic">|data-nyckel-lagg="deepinfra">Ersätt nyckel<\/button>(<button type="button" data-nyckel-kopiera="[^"]+">Kopiera till arbetsyta<\/button>)?<\/span><\/div>/.test(h), 'knappen ligger i linje med statusbrickan');
   assert(h.includes('<span class="chip hog">Saknas</span>') && h.includes('<span class="chip projekt">Fungerar</span>') && h.includes('<span class="chip fel">Fel nyckel</span>'), 'statusbrickan har färg efter status');
   for (const [id, ord] of [['deepseek', 'stora volymer'], ['xiaomi_mimo', 'Komplexa uppgifter'], ['qodo', 'Mergar aldrig']]) {
     s.nod('nyckelLev').value = id; s.ctx.visaNyckelSyfte();
@@ -270,6 +273,76 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   rad = nbsp(s.nod(svarId).textContent);
   assert(rad.includes('kunde inte bekräftas') && !rad.includes(HEMLIG), 'fel vid raden utan serverns text');
   assert.equal(s.nod(knappId).disabled, false);
+
+  // 248: Kopiera till arbetsyta. Knappen finns för en modellnyckel som en annan arbetsyta tillåter (anthropic i projekt),
+  // inte för deepinfra (projekt tillåter den inte) och inte för en tjänstehemlighet (github).
+  s = setup(); await s.ctx.vyZeusVaxeln();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(h.includes('<button type="button" data-nyckel-kopiera="' + U(3) + '">Kopiera till arbetsyta</button>'), 'anthropic kan kopieras');
+  assert(h.includes('data-nyckel-kopiera="' + U(4) + '"'), 'deepinfra kan kopieras till refraim, som tillåter den');
+  assert(!h.includes('data-nyckel-kopiera="' + U(5) + '"'), 'github (tjänst) kan inte kopieras');
+  assert(h.includes('id="nyckelKopieraRuta"></div>'), 'rutan är stängd från början');
+  let ruta;
+  assert.equal(s.ctx.oppnaKopiera(U(5)), false, 'en tjänstehemlighet öppnas inte');
+  assert.equal(s.ctx.oppnaKopiera(U(4)), true);
+  ruta = nbsp(s.nod('nyckelKopieraRuta').innerHTML);
+  assert(ruta.includes('value="' + U(2) + '" disabled> projekt · leverantören är inte tillåten') && ruta.includes('value="' + U(11) + '"> refraim'), 'en arbetsyta som inte tillåter leverantören kan inte väljas');
+  s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }];
+  assert.equal(await s.ctx.kopieraNyckel(), false, 'deepinfra skickas inte till projekt');
+  assert.equal(s.ctx.oppnaKopiera(U(6)), false, 'en annan arbetsytas nyckel öppnas inte');
+  assert.equal(s.ctx.oppnaKopiera('x'), false);
+  assert.equal(s.ctx.oppnaKopiera(U(3)), true);
+  ruta = nbsp(s.nod('nyckelKopieraRuta').innerHTML);
+  assert(ruta.includes('<form id="kopieraForm"') && ruta.includes('Kopiera Anthropic (Claude) till arbetsyta'), 'rutan öppnas för nyckeln');
+  assert(ruta.includes('<input type="checkbox" value="' + U(2) + '"> projekt'), 'projekt kan väljas med en kryssruta');
+  assert(!ruta.includes('value="' + U(1) + '"'), 'Zeus egen arbetsyta står inte i listan');
+  assert(!ruta.includes(U(6)) && !ruta.includes('Projekt') && !ruta.includes('9999') && !ruta.includes('abcd'), 'rutan visar ingen annan nyckel och inga sista fyra');
+  // Kopiera: bara nyckelns id, arbetsytornas id och begärans id skickas, sedan kontrolleras den nya raden.
+  s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }];
+  assert.equal(await s.ctx.kopieraNyckel(), true, 'kopieringen bekräftas');
+  let kop = s.anrop.filter((a) => a[1] === 'zeus_nyckel_till_arbetsyta');
+  assert.deepEqual(kop.map((a) => a[2]), [{ p_secret_id: U(3), p_workspace_ids: [U(2)], p_request_id: U(99) }], 'bara kontrakterade id:n skickas');
+  assert(!JSON.stringify(kop).includes('p_secret_value'), 'inget nyckelvärde skickas');
+  assert.deepEqual(s.anrop.filter((a) => a[0] === 'fn').map((a) => a[2]), [{ contract_version: 2, secret_id: U(8) }], 'den nya raden kontrolleras för sig');
+  assert(nbsp(s.nod('vy').innerHTML).includes('id="nyckelKopieraRuta"></div>'), 'rutan stängs efter kopieringen');
+  // Stoppas före anropet: ingen arbetsyta, en arbetsyta som inte tillåter leverantören, en okänd arbetsyta, Zeus egen.
+  s = setup(); await s.ctx.vyZeusVaxeln(); s.ctx.oppnaKopiera(U(3));
+  for (const ws of [[], [U(1)], [U(77)], [U(2), U(2)]]) { s.nod('kopieraForm').querySelectorAll = () => ws.map((value) => ({ value })); assert.equal(await s.ctx.kopieraNyckel(), false); }
+  assert(!s.anrop.some((a) => a[1] === 'zeus_nyckel_till_arbetsyta'), 'ogiltiga val skickas aldrig');
+  assert(s.nod('kopieraStatus').textContent.includes('Välj minst en arbetsyta'), 'felet förklaras');
+  // Ett obekräftat svar (fel eller ett svar för fel arbetsyta) visas inte som klart; nästa försök har samma begärans id,
+  // och efter en bekräftad kopiering får nästa kopiering ett nytt.
+  let nr = 0, svarNr = 0;
+  s = setup({ uuid: () => U(200 + nr++), kopiera: (a) => (svarNr++ === 0 ? { data: null, error: { message: 'nej' } } : svarNr === 2 ? { data: { copied: true, keys: [{ id: U(8), workspace_id: U(1), check: true }] }, error: null } : { data: { copied: true, keys: [{ id: U(8), workspace_id: U(2), check: false }] }, error: null }) });
+  await s.ctx.vyZeusVaxeln(); s.ctx.oppnaKopiera(U(3));
+  s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }];
+  assert.equal(await s.ctx.kopieraNyckel(), false, 'ett fel är inte en kopiering');
+  assert(s.nod('kopieraStatus').textContent.includes('kunde inte bekräftas'));
+  assert.equal(await s.ctx.kopieraNyckel(), false, 'ett svar för fel arbetsyta är inte en kopiering');
+  s.ctx.oppnaKopiera(U(3));
+  assert(nbsp(s.nod('nyckelKopieraRuta').innerHTML).includes('kunde inte bekräftas'), 'felet står kvar när rutan ritas om');
+  assert.equal(await s.ctx.kopieraNyckel(), true);
+  kop = s.anrop.filter((a) => a[1] === 'zeus_nyckel_till_arbetsyta').map((a) => a[2].p_request_id);
+  assert.deepEqual(kop, [U(200), U(200), U(200)], 'samma begärans id tills kopieringen är bekräftad');
+  assert(!s.anrop.some((a) => a[0] === 'fn'), 'en rad som inte väntar på kontroll kontrolleras inte');
+  s.ctx.oppnaKopiera(U(3)); s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }];
+  await s.ctx.kopieraNyckel();
+  assert.equal(s.anrop.filter((a) => a[1] === 'zeus_nyckel_till_arbetsyta').pop()[2].p_request_id, U(201), 'en ny kopiering får ett nytt begärans id');
+  // Ett ändrat val efter ett obekräftat försök är en ny begäran (annars skulle servern svara för det första valet).
+  nr = 0;
+  s = setup({ uuid: () => U(300 + nr++), kopiera: () => ({ data: null, error: { message: 'nej' } }) });
+  await s.ctx.vyZeusVaxeln(); s.ctx.oppnaKopiera(U(3));
+  s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }];
+  await s.ctx.kopieraNyckel(); await s.ctx.kopieraNyckel();
+  s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }, { value: U(11) }];
+  await s.ctx.kopieraNyckel();
+  assert.deepEqual(s.anrop.filter((a) => a[1] === 'zeus_nyckel_till_arbetsyta').map((a) => a[2].p_request_id), [U(300), U(300), U(301)], 'nytt val, ny begäran');
+  // Den byggda sidan anropar RPC:n med exakt kontraktets argument.
+  const kontrakt = JSON.parse(read('../contracts/rpc/zeus_nyckel_till_arbetsyta.args.schema.json'));
+  const access = JSON.parse(read('../contracts/sites-access.json'));
+  assert.equal(access.rpc.zeus_nyckel_till_arbetsyta, 'rpc/zeus_nyckel_till_arbetsyta.args.schema.json', 'RPC:n finns i sites-access');
+  const skickat = (ny.match(/sb\.rpc\('zeus_nyckel_till_arbetsyta',\{([^}]*)\}/) || [])[1] || '';
+  assert.deepEqual([...skickat.matchAll(/(p_[a-z_]+):/g)].map((m) => m[1]).sort(), [...kontrakt.required].sort(), 'argumenten är kontraktets');
 
   // Sätt först: bara för en visad rekommendation.
   s = setup(); await s.ctx.vyZeusVaxeln();

@@ -90,6 +90,13 @@ n244=$(printf '%s\n' "$m244" | grep -c ' fångas av ' || true)
 v244=$(grep -cE '^select pg_temp\.(rott|mutera244)\(' "$DIR/openai_aistudio_244.sql")
 echo "mutationsprov 244: $n244/$v244"
 if [ "$n244" != "$v244" ]; then echo "mutationsprov 244: $n244 av $v244 mutationer fångades" >&2; exit 1; fi
+# 248: kopiera en nyckel till en annan arbetsyta (Tobias 2026-11-06: "copy key to workspace"), samma Vault-post,
+# idempotens och mutationsprov.
+m248=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/nyckel_till_arbetsyta_248.sql") || { echo "mutationsprov 248 misslyckades" >&2; exit 1; }
+n248=$(printf '%s\n' "$m248" | grep -c ' fångas av ' || true)
+v248=$(grep -cE '^select pg_temp\.(rott|mutera248)\(' "$DIR/nyckel_till_arbetsyta_248.sql")
+echo "mutationsprov 248: $n248/$v248"
+if [ "$n248" != "$v248" ]; then echo "mutationsprov 248: $n248 av $v248 mutationer fångades" >&2; exit 1; fi
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
 echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"
