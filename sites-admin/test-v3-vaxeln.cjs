@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
-const nbsp = (s) => s.replace(/ /g, ' ');
+const nbsp = (s) => s.replace(/ /g, ' ');
 const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
   .replace(/^import \{ createClient \} from .*$/m, '');
 
@@ -48,15 +48,15 @@ const vaxel = {
   ],
 };
 
-function setup({ sparaFel = false, budgetFel = false, lat = false } = {}) {
-  const noder = new Map(), anrop = [];
+function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null } = {}) {
+  const noder = new Map(), anrop = [], timers = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', open: false, disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const fraga = (t) => { const k = { select: () => k, order: () => k, limit: () => k, eq: () => k, maybeSingle: async () => ({ data: (vaxel[t] || [])[0] || null, error: null }), then: (f, r) => Promise.resolve({ data: vaxel[t] || [], error: null }).then(f, r) }; return k; };
   let vantar = null;
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
     from: fraga,
-    functions: { invoke: async (n, o) => { anrop.push(['fn', n, JSON.parse(JSON.stringify(o.body))]); return { data: { contract_version: 2, kontrollerade: 3 }, error: null }; } },
+    functions: { invoke: (n, o) => { anrop.push(['fn', n, JSON.parse(JSON.stringify(o.body))]); return invoke ? invoke(n, o) : Promise.resolve({ data: { contract_version: 2, kontrollerade: 3 }, error: null }); } },
     rpc: (n, a) => {
       anrop.push(['rpc', n, a]);
       if (n === 'zeus_contract_version') return Promise.resolve({ data: { nycklar: 2, arbetsytor: 2, vaxel: 2, installningar: 2 }, error: null });
@@ -72,10 +72,10 @@ function setup({ sparaFel = false, budgetFel = false, lat = false } = {}) {
       return Promise.resolve({ data: null, error: null });
     },
   };
-  const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+  const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (i) => { if (timers[i - 1]) timers[i - 1].rensad = true; }, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;this.visaNyckelSyfte=visaNyckelSyfte;', ctx);
-  return { ctx, nod, anrop, vantar: () => vantar };
+  return { ctx, nod, anrop, timers, vantar: () => vantar };
 }
 const formular = (s, lev, namn, varde, ws = [U(1)]) => {
   s.nod('nyckelLev').value = lev; s.nod('nyckelNamn').value = namn; s.nod('nyckelVarde').value = varde;
@@ -153,6 +153,57 @@ const formular = (s, lev, namn, varde, ws = [U(1)]) => {
   assert.equal(await s.ctx.kontrolleraNycklar(U(77)), false);
   await s.ctx.kontrolleraNycklar(U(5));
   assert.deepEqual(s.anrop.filter((a) => a[0] === 'fn').map((a) => a[2]), [{ contract_version: 2, secret_id: U(5) }]);
+
+  // 510: Kontrollera ger återkoppling vid raden. Knappen är spärrad med Kontrollerar… under anropet och
+  // återställs efteråt; raden visar resultat, tid och probens detaljtext, aldrig nyckeldata.
+  {
+    let under = null;
+    s = setup({ invoke: async () => {
+      const k = s.nod('nyckelKnapp-' + U(5));
+      under = { disabled: k.disabled, text: k.textContent, rad: s.nod('nyckelSvar-' + U(5)).textContent };
+      return { data: { contract_version: 2, kontrollerade: 1, resultat: [{ secret_id: U(5), provider: 'github', status: 'fel_nyckel', detalj: 'github: nyckeln avvisades (401) med ' + HEMLIG + ' och ' + 'A'.repeat(40) }] }, error: null };
+    } });
+    await s.ctx.vyZeusVaxeln();
+    assert(nbsp(s.nod('vy').innerHTML).includes('id="nyckelKnapp-' + U(5) + '"'), 'radknappen har ett id');
+    const knapp = s.nod('nyckelKnapp-' + U(5)); knapp.textContent = 'Kontrollera';
+    assert.equal(await s.ctx.kontrolleraNycklar(U(5)), true);
+    assert.deepEqual([under.disabled, under.text, under.rad], [true, 'Kontrollerar…', 'Kontrollerar…'], 'knappen är spärrad och visar Kontrollerar… under anropet');
+    assert.equal(knapp.disabled, false, 'knappen återställs');
+    assert.equal(knapp.textContent, 'Kontrollera', 'knappens text återställs');
+    const svar = s.nod('nyckelSvar-' + U(5)).textContent;
+    assert(svar.includes('Nyckeln avvisades') && svar.includes('nyckeln avvisades (401)') && /\d/.test(svar), 'resultat, detaljtext och tid visas vid raden');
+    assert(!svar.includes(HEMLIG) && !svar.includes('A'.repeat(24)), 'detaljtexten innehåller aldrig nyckelvärden');
+    // Efter omritningen står återkopplingen kvar vid raden, utan nyckeldata.
+    await s.ctx.vyZeusVaxeln();
+    h = nbsp(s.nod('vy').innerHTML);
+    assert(h.includes('id="nyckelSvar-' + U(5) + '"') && h.includes('nyckeln avvisades (401)') && !h.includes(HEMLIG), 'återkopplingen överlever omritningen');
+    // Ett svar utan detalj ger ändå ett synligt resultat.
+    s = setup(); await s.ctx.vyZeusVaxeln();
+    await s.ctx.kontrolleraNycklar(U(5));
+    assert(s.nod('nyckelSvar-' + U(5)).textContent.includes('Kontroll klar'), 'svar utan detalj ger ändå ett resultat');
+    // Ett fel visas vid raden och knappen återställs.
+    s = setup({ invoke: async () => ({ data: null, error: { message: 'nej' } }) }); await s.ctx.vyZeusVaxeln();
+    assert.equal(await s.ctx.kontrolleraNycklar(U(5)), false);
+    assert(s.nod('nyckelSvar-' + U(5)).textContent.includes('kunde inte bekräftas'), 'fel visas vid raden');
+    assert.equal(s.nod('nyckelKnapp-' + U(5)).disabled, false);
+    // Ett anrop som inte svarar: efter tidsgränsen visas ett fel vid raden och nyckelUpptagen återställs.
+    s = setup({ invoke: () => new Promise(() => {}) }); await s.ctx.vyZeusVaxeln();
+    const kn = s.nod('nyckelKnapp-' + U(5)); kn.textContent = 'Kontrollera';
+    const vantande = s.ctx.kontrolleraNycklar(U(5));
+    assert.equal(kn.disabled, true); assert.equal(kn.textContent, 'Kontrollerar…');
+    assert.equal(s.timers.length, 1, 'anropet får en tidsgräns');
+    assert(s.timers[0].ms > 0 && s.timers[0].ms <= 60000, 'tidsgränsen är rimlig');
+    assert.equal(await Promise.race([vantande, Promise.resolve('vantar')]), 'vantar', 'ingen återkoppling före tidsgränsen');
+    s.timers[0].f();
+    assert.equal(await vantande, false);
+    assert(/svarade inte/.test(s.nod('nyckelSvar-' + U(5)).textContent), 'ett synligt fel vid raden efter tidsgränsen');
+    assert(/svarade inte/.test(s.nod('nyckelStatus').textContent), 'felet visas också i statusraden');
+    assert.equal(kn.disabled, false); assert.equal(kn.textContent, 'Kontrollera');
+    // nyckelUpptagen är återställd: nästa kontroll skickas.
+    await Promise.race([s.ctx.kontrolleraNycklar(U(5)), Promise.resolve()]);
+    assert.equal(s.anrop.filter((a) => a[0] === 'fn').length, 2, 'en ny kontroll går att skicka efter tidsgränsen');
+  }
+  s = setup(); await s.ctx.vyZeusVaxeln();
 
   // Sätt först: bara för en visad rekommendation.
   await s.ctx.sattForst('skriva', 'anthropic', 'dyr');
