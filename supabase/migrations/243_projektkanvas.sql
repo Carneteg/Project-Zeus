@@ -36,11 +36,14 @@
 --     (229:s zeus_byggorder_kor_igen för ett aktivt uppdrag, tillbaka i felkön för ett i felkön). En stoppad order
 --     fryser annars hela planen (227:s zeus_moln_nasta_bygge och 229:s zeus_byggorder_nasta bygger ingen del medan en
 --     order i planen är stoppad), så planen byggs vidare efter återupptagandet. En order som något annat har stoppat
---     eller ändrat sedan kanvasen stoppade den rörs inte (då står den kvar som förut).
+--     eller ändrat sedan kanvasen stoppade den rörs inte (då står den kvar som förut). En order som redan var stoppad
+--     (till exempel av 229 på budget) rörs inte heller, men ett uppdrag som pausen tog ur dess felkö sparas och läggs
+--     tillbaka. Ett ångrat återupptagande pausar kortet igen och stoppar arbetet igen som en paus.
 --   * Fråga och omdirigera är billiga textuppdrag i arbetsytan zeus genom växeln, med klassen i målet
 --     ([KLASS:sammanfatta] respektive [KLASS:skriva], workerns task_klass) och ett kostnadstak i budget_sek
 --     (1 kr respektive 2 kr). Kontexten, frågan och riktningen tvättas från nyckelliknande strängar (samma mönster
---     som safety_v2; efter password=, token: och liknande tas varje värde bort, hur kort det än är). Samtidiga frågor
+--     som safety_v2; efter password=, token: och liknande tas varje värde bort, hur kort det än är, också inom
+--     citattecken, i JSON och efter Basic, Bearer, Token eller Digest; lösenordet i en URL och ett ensamt Bearer-token). Samtidiga frågor
 --     räknas mot taken under ett lås per projekt. Kunddata får gå till alla leverantörer (beslut 2026-11-06), nycklar
 --     aldrig.
 --   * Kort för en ersatt plan visas inte i zeus_projekt_kanvas (raderna finns kvar); synken lägger den nya planens
@@ -221,11 +224,16 @@ create index if not exists zeus_kanvas_sammanfattning_projekt on zeus_kanvas_sam
 -- dessa ordrar igen, och bara om ingen annan har ändrat ordern sedan (order_bild); en order som något annat stoppade
 -- rörs aldrig. uppdrag_fore säger vad uppdraget var före avbrottet: aktiv (startas igen med 229:s
 -- zeus_byggorder_kor_igen) eller felko (läggs tillbaka i felkön, där 229:s svep hanterar det som förut).
+-- order_fore stoppad: ordern var redan stoppad (till exempel av 229 på budget) och kanvasen tog bara uppdraget ur
+-- felkön; ordern rörs inte, uppdraget läggs tillbaka. order_bild är md5 över hela orderns rad (to_jsonb): får
+-- zeus_byggorder en ny kolumn mellan stoppet och återupptagandet skiljer sig bilden och ordern hämtas inte igen
+-- (säkert håll: den står kvar stoppad som förut). En ny paus eller ett nytt stopp av samma order stänger den
+-- tidigare öppna raden (ersatt av ett nytt stopp).
 create table if not exists zeus_kanvas_stopp (
   id bigint generated always as identity primary key,
   kort_id uuid not null references zeus_kanvas_kort(id),
   order_id uuid not null references zeus_byggorder(id),
-  order_fore text not null check (order_fore in ('planerad', 'byggs')),
+  order_fore text not null check (order_fore in ('planerad', 'byggs', 'stoppad')),
   task_id uuid references agent_tasks(id),
   uppdrag_fore text check (uppdrag_fore is null or uppdrag_fore in ('aktiv', 'felko')),
   order_bild text not null check (length(order_bild) = 32),
@@ -233,6 +241,7 @@ create table if not exists zeus_kanvas_stopp (
   aterstalld_at timestamptz,
   aterstalld_hur text check (aterstalld_hur is null or length(aterstalld_hur) <= 500),
   check ((task_id is null) = (uppdrag_fore is null)),
+  check (order_fore <> 'stoppad' or task_id is not null),
   check ((aterstalld_at is null) = (aterstalld_hur is null))
 );
 create unique index if not exists zeus_kanvas_stopp_en_oppen on zeus_kanvas_stopp (order_id) where aterstalld_at is null;
@@ -305,24 +314,42 @@ returns numeric language sql immutable set search_path = public as $$ select 2::
 -- Tar bort nyckelliknande strängar ur text som går till en modell (API-nycklar, tokens, JWT, privata nycklar).
 -- Samma mönster som maskeringen i safety_v2.py (_HEMLIGA_MONSTER, utom personnummer och kortnummer: kunddata får gå
 -- till leverantörerna, beslut 2026-11-06): sk-, sb_secret_, [rsp]k_live_/_test_, whsec_, gh*_, github_pat_, glpat-,
--- AIza, xox*-, AKIA, JWT, privata nycklar, Bearer-token och nyckel = värde (api key med mellanslag, authorization).
--- Efter en etikett (password=, token:, api key: ...) tas varje värde bort, hur kort det än är (som safety_v2); etiketten
--- prövas före Bearer så att Authorization: Bearer x blir Authorization: Bearer [nyckel borttagen].
+-- AIza, xox*-, AKIA, JWT, privata nycklar, lösenordet i en URL (https://user:x@host, postgres://u:x@host), nyckel =
+-- värde och Bearer-token. Efter en etikett (password, passwd, pwd, lösenord, token, secret, api key/api_key/apikey,
+-- nyckel, authorization; som JSON-nyckel med citattecken före : också) tas hela värdet bort, hur kort det än är (som
+-- safety_v2:s \S+): ett värde inom "..." eller '...' (citattecknen står kvar), annars allt fram till blanksteg (ett
+-- avslutande , eller ; står kvar). Schemat Basic, Bearer, Token eller Digest efter etiketten står kvar och värdet tas
+-- bort. Ett ensamt Bearer följt av ett värde tas bort oavsett längd. Bara platshållaren [nyckel borttagen] hoppas över.
 create or replace function zeus_kanvas_utan_nycklar(t text)
 returns text language sql immutable set search_path = public as $$
   select regexp_replace(
-           regexp_replace(
-             regexp_replace(coalesce(t, ''),
-               '(sk-[A-Za-z0-9_-]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|\m[rsp]k_(live|test)_[A-Za-z0-9]{8,}|\mwhsec_[A-Za-z0-9]{10,}'
-               || '|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|\mglpat-[A-Za-z0-9_-]{20,}'
-               || '|AIza[0-9A-Za-z_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}'
-               || '|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}'
-               || '|-----BEGIN [A-Z ]*PRIVATE KEY-----[^-]*(-----END [A-Z ]*PRIVATE KEY-----)?)',
-               '[nyckel borttagen]', 'g'),
-             '((api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization)\s*[:=]\s*((basic|bearer)\s+)?)'
-             || '[^[\s,;"''][^\s,;"'']*',
-             '\1[nyckel borttagen]', 'gi'),
-           '(\mbearer\s+)[^[\s,;"''][^\s,;"'']{7,}', '\1[nyckel borttagen]', 'gi')
+         regexp_replace(
+         regexp_replace(
+         regexp_replace(
+         regexp_replace(
+           regexp_replace(coalesce(t, ''),
+             '(sk-[A-Za-z0-9_-]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|\m[rsp]k_(live|test)_[A-Za-z0-9]{8,}|\mwhsec_[A-Za-z0-9]{10,}'
+             || '|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|\mglpat-[A-Za-z0-9_-]{20,}'
+             || '|AIza[0-9A-Za-z_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}'
+             || '|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}'
+             || '|-----BEGIN [A-Z ]*PRIVATE KEY-----[^-]*(-----END [A-Z ]*PRIVATE KEY-----)?)',
+             '[nyckel borttagen]', 'g'),
+           -- lösenordet i en URL
+           '(\m[a-z][a-z0-9+.-]*://[^\s/:@]+:)[^\s/@]+@', '\1[nyckel borttagen]@', 'gi'),
+         -- etikett = "värde"
+         '((api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization)["'']?\s*[:=]\s*'
+         || '((basic|bearer|token|digest)\s+)?)"[^"]*"',
+         '\1"[nyckel borttagen]"', 'gi'),
+         -- etikett = 'värde'
+         '((api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization)["'']?\s*[:=]\s*'
+         || '((basic|bearer|token|digest)\s+)?)''[^'']*''',
+         '\1''[nyckel borttagen]''', 'gi'),
+         -- etikett = värde utan citattecken
+         '((api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization)["'']?\s*[:=]\s*'
+         || '((basic|bearer|token|digest)\s+)?)(?!["'']?\[nyckel borttagen\]|(basic|bearer|token|digest)\s)\S*[^\s,;]',
+         '\1[nyckel borttagen]', 'gi'),
+         -- ett ensamt Bearer
+         '(\mbearer\s+)(?!["'']?\[nyckel borttagen\])\S*[^\s,;]', '\1[nyckel borttagen]', 'gi')
 $$;
 
 -- Ögonblicksbilden av det ägaren styr på ett kort (för loggen och ångra).
@@ -471,13 +498,25 @@ begin
     end if;
   end loop;
   -- Vad kanvasen stoppade, så att återuppta och ångra hämtar exakt det igen (zeus_kanvas_aterstall_arbete).
+  -- Också en order som redan var stoppad, när kanvasen bara tog dess uppdrag ur felkön eller avbröt det (order_fore
+  -- stoppad): ordern rörs inte, uppdraget läggs tillbaka vid återupptagandet. En tidigare öppen rad för samma order
+  -- stängs (ersatt av ett nytt stopp).
   perform set_config('zeus.kanvas_fn', '1', true);
+  update zeus_kanvas_stopp set aterstalld_at = now(), aterstalld_hur = 'ersatt av ett nytt stopp'
+   where aterstalld_at is null
+     and order_id in (select b.id from zeus_byggorder b
+                       where b.id = any(v_stoppade)
+                          or (b.id = any(v_order_ids) and b.status = 'stoppad' and v_fore ->> b.id::text = 'stoppad'
+                              and b.task_id = any(v_aktiva || v_felko)));
   insert into zeus_kanvas_stopp (kort_id, order_id, order_fore, task_id, uppdrag_fore, order_bild)
-  select k.id, b.id, v_fore ->> b.id::text,
+  select k.id, b.id, case when b.id = any(v_stoppade) then v_fore ->> b.id::text else 'stoppad' end,
          case when b.task_id = any(v_aktiva || v_felko) then b.task_id end,
          case when b.task_id = any(v_felko) then 'felko' when b.task_id = any(v_aktiva) then 'aktiv' end,
          md5(to_jsonb(b)::text)
-    from zeus_byggorder b where b.id = any(v_stoppade);
+    from zeus_byggorder b
+   where b.id = any(v_stoppade)
+      or (b.id = any(v_order_ids) and b.status = 'stoppad' and v_fore ->> b.id::text = 'stoppad'
+          and b.task_id = any(v_aktiva || v_felko));
   perform set_config('zeus.kanvas_fn', '', true);
   -- En B-fråga som väntar besvaras inte här (svaret går bara genom zeus_agarbeslut_svara); den visas i svaret.
   return jsonb_build_object('avbrutna_uppdrag', to_jsonb(v_avbrutna), 'stoppade_ordrar', to_jsonb(v_ordrar),
@@ -504,7 +543,8 @@ revoke all on function zeus_kanvas_blockerar(uuid) from public, anon, authentica
 -- eller ändrat den, och den rörs inte. Uppdraget får tillbaka sitt läge: ett aktivt uppdrag startas igen med 229:s
 -- zeus_byggorder_kor_igen (avfärdat uppdrag, som ägarens höjning), ett uppdrag i felkön läggs tillbaka i felkön med
 -- flaggan zeus.uppdrag_fn (229:s svep hanterar det som förut). Därefter ser 227:s zeus_moln_nasta_bygge och 229:s
--- zeus_byggorder_nasta ingen stoppad order från kanvasen, och planen byggs vidare. Returnerar vad som hämtades.
+-- zeus_byggorder_nasta ingen stoppad order från kanvasen, och planen byggs vidare. En order som var stoppad redan före
+-- kanvasen (order_fore stoppad) rörs inte; bara dess uppdrag läggs tillbaka. Returnerar vad som hämtades.
 create or replace function zeus_kanvas_aterstall_arbete(k zeus_kanvas_kort, p_via text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -526,7 +566,9 @@ begin
       when md5(to_jsonb(ob)::text) <> st.order_bild then 'ordern har ändrats sedan kanvasen stoppade den'
       when not exists (select 1 from zeus_byggplaner pl where pl.id = ob.plan_id and pl.status = 'godkand') then 'planen är inte godkänd'
     end;
-    if v_hur is null then
+    if v_hur is null and st.order_fore = 'stoppad' then
+      v_hur := 'ordern orörd';  -- stoppad före kanvasen: bara uppdraget läggs tillbaka
+    elsif v_hur is null then
       perform set_config('zeus.byggorder_fn', '1', true);
       update zeus_byggorder set status = 'planerad', uppdaterad_at = now(),
              utfall = left('Ägaren återupptog kortet på kanvasen (243); ordern hämtades igen.', 2000)
@@ -534,6 +576,8 @@ begin
       perform set_config('zeus.byggorder_fn', '', true);
       v_ordrar := v_ordrar || ob.id;
       v_hur := 'hämtad';
+    end if;
+    if v_hur in ('hämtad', 'ordern orörd') then
       if st.uppdrag_fore = 'aktiv' then
         v_ok := zeus_byggorder_kor_igen(st.task_id, ob.id, true, coalesce(zeus_owner_actor(), 'ägaren'), p_via);
         v_hur := v_hur || case when v_ok then ', uppdraget startat igen' else ', uppdraget startades inte' end;
@@ -568,8 +612,8 @@ begin
 end $$;
 revoke all on function zeus_kanvas_aterstall_arbete(zeus_kanvas_kort, text) from public, anon, authenticated, service_role;
 
--- 229:s zeus_byggorder_kor_igen, kopierad i sin helhet; tillägget (243) är spärren för en pausad eller stoppad del
--- först. Ingen annan migration i main eller i en öppen PR skriver om den; en senare kopia måste behålla spärren.
+-- 229:s zeus_byggorder_kor_igen, kopierad i sin helhet; tilläggen (243) är spärren för en pausad eller stoppad del
+-- först och texten i felko_orsak när kanvasen startar uppdraget igen (p_via kanvas_*: ingen budget höjdes). Ingen annan migration i main eller i en öppen PR skriver om den; en senare kopia måste behålla spärren.
 create or replace function zeus_byggorder_kor_igen(p_task uuid, p_order uuid, p_avfardat boolean, p_aktor text, p_via text)
 returns boolean language plpgsql security definer set search_path = public as $$
 declare
@@ -587,7 +631,10 @@ begin
          tidigare_kostnad_sek = coalesce(cost_sek, 0),
          tidigare_tokens_in = coalesce(tokens_in, 0),
          tidigare_tokens_out = coalesce(tokens_out, 0),
-         felko_orsak = left(coalesce(felko_orsak, '') || ' Körs igen: orderns budget höjdes (229, ' || p_via || ').', 2000)
+         felko_orsak = left(coalesce(felko_orsak, '')
+                            || case when p_via like 'kanvas\_%'  -- 243
+                                    then ' Körs igen: ägaren återupptog kortet på kanvasen (243, ' || p_via || ').'
+                                    else ' Körs igen: orderns budget höjdes (229, ' || p_via || ').' end, 2000)
    where id = p_task
      and ((status = 'failed' and i_felko) or (p_avfardat and status = 'cancelled'));
   get diagnostics n = row_count;
@@ -1355,8 +1402,11 @@ begin
                             'sjalvandring_id', v_logg);
 end $$;
 
--- Ångrar ägarens ändring på kanvasen: kortets fält återställs om kortet inte har ändrats sedan. Avbrutna
--- uppdrag och stoppade ordrar startas inte om; ett kort som pågick blir planerat.
+-- Ångrar ägarens ändring på kanvasen: kortets fält återställs om kortet inte har ändrats sedan; ett kort som pågick
+-- blir planerat. Ångras en paus eller ett stopp hämtas det som kanvasen stoppade igen (zeus_kanvas_aterstall_arbete,
+-- som återuppta). Ångras ett återupptagande (kortet blir pausat igen) stoppas arbetet igen som vid en paus
+-- (zeus_kanvas_stoppa_arbete), så att inget pågår på ett pausat kort. Ett marknadskorts avbrutna uppdrag startas
+-- inte om.
 create or replace function zeus_kanvas_angra(p_id bigint)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -1386,6 +1436,9 @@ begin
   -- En ångrad paus eller ett ångrat stopp hämtar igen det som kanvasen stoppade (som återuppta).
   if k.status in ('pausad', 'stoppad') then
     v_arbete := zeus_kanvas_aterstall_arbete(ny, 'kanvas_angra');
+  elsif ny.status in ('pausad', 'stoppad') then
+    -- Ett ångrat återupptagande pausar kortet igen: arbetet stoppas igen, som vid en paus.
+    v_arbete := zeus_kanvas_stoppa_arbete(ny, 'Ägaren ångrade återupptagandet på kanvasen (243).');
   end if;
   update zeus_sjalvandring set angrad_at = now() where id = s.id;
   insert into agent_events (event_type, data)
@@ -1525,7 +1578,7 @@ declare
   annan_claims text := '{"role":"authenticated","email":"nagon@example.com","sub":"00000000-0000-0000-0000-000000000001"}';
   agent_claims text := '{"role":"service_role"}';
   old_claims text := current_setting('request.jwt.claims', true);
-  r jsonb; ide uuid; p uuid; plan1 uuid; o1 uuid; tk uuid; tm uuid; tq uuid; tr uuid; q uuid; b1 uuid; tk2 uuid; tx uuid; plan2 uuid;
+  r jsonb; ide uuid; p uuid; plan1 uuid; o1 uuid; tk uuid; tm uuid; tq uuid; tr uuid; q uuid; b1 uuid; tk2 uuid; tx uuid; plan2 uuid; tk3 uuid;
   km uuid; kk uuid; ks uuid; v int; s1 bigint; s2 bigint; s3 bigint; f1 uuid;
   msg text; fore text; n int;
   v_delar jsonb := jsonb_build_array(
@@ -1784,10 +1837,10 @@ begin
                   and goal like '%[nyckel borttagen]%' and workspace_id = (select id from zeus_workspaces where slug = 'zeus')
              from agent_tasks where id = tq)
           and zeus_kanvas_utan_nycklar('pk_test_ABCDEFGH99 Authorization: Basic dXNlcjpwYXNzd29yZA== password=hunter2hunter '
-                                       || 'AIzaSyA1234567890abcdefgh bearer of news; token: kort; api_key: sk-abcdefghijklmnopqrstu '
+                                       || 'AIzaSyA1234567890abcdefgh token: kort; api_key: sk-abcdefghijklmnopqrstu '
                                        || 'curl -H Bearer abcdefghijkl99')
               = '[nyckel borttagen] Authorization: Basic [nyckel borttagen] password=[nyckel borttagen] '
-                || '[nyckel borttagen] bearer of news; token: [nyckel borttagen]; api_key: [nyckel borttagen] '
+                || '[nyckel borttagen] token: [nyckel borttagen]; api_key: [nyckel borttagen] '
                 || 'curl -H Bearer [nyckel borttagen]'
           and (select status = 'besvarad' and svar like 'Ja betyder%' and beslut_id = b1 from zeus_kanvas_samtal where id = q)
           and (select to_jsonb(k)::text from zeus_kanvas_kort k where id = km) = fore
@@ -2037,7 +2090,132 @@ begin
           and exists (select 1 from zeus_kanvas_stopp x where x.order_id = o1 and x.aterstalld_hur like 'ordern har ändrats%');
     detalj := r::text; return next;
 
-    -- 18. En ny plan ersätter den gamla: synken lägger den nya planens delar, och den ersatta planens kort visas inte.
+    -- 18. Ångra ett återupptagande: kortet blir pausat igen och arbetet stoppas igen (uppdraget avbryts, ordern
+    --     stoppas och sparas i zeus_kanvas_stopp); ett nytt återupptagande hämtar det igen.
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('zeus.projekt_fn', '1', true);
+    insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
+    values ('[BYGGORDER ' || o1 || '] Del 1: Prislista', (select id from zeus_workspaces where slug = 'projekt'),
+            'projekt', 5, p, 'bygg', 'pending')
+    returning id into tk3;
+    perform set_config('zeus.projekt_fn', '', true);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'planerad', task_id = tk3 where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
+    msg := null;
+    select version into v from zeus_kanvas_kort where id = kk;
+    perform zeus_kanvas_pausa(kk, v, null);
+    select version into v from zeus_kanvas_kort where id = kk;
+    r := zeus_kanvas_ateruppta(kk, v, null);
+    if not (select status = 'planerad' from zeus_byggorder where id = o1)
+       or not (select status = 'pending' and felko_orsak like '%ägaren återupptog kortet på kanvasen (243, kanvas_ateruppta)%'
+                 from agent_tasks where id = tk3) then
+      msg := 'återupptagandet hämtade inte ordern och uppdraget (eller fel text i felko_orsak)';
+    end if;
+    perform zeus_kanvas_angra((r ->> 'sjalvandring_id')::bigint);
+    if not (select status = 'pausad' from zeus_kanvas_kort where id = kk)
+       or not (select status = 'stoppad' from zeus_byggorder where id = o1)
+       or not (select status = 'cancelled' from agent_tasks where id = tk3)
+       or not exists (select 1 from zeus_kanvas_stopp x where x.order_id = o1 and x.aterstalld_at is null and x.task_id = tk3) then
+      msg := coalesce(msg || '; ', '') || 'ångrat återupptagande lämnade arbetet igång på ett pausat kort';
+    end if;
+    select version into v from zeus_kanvas_kort where id = kk;
+    perform zeus_kanvas_ateruppta(kk, v, null);
+    test := '18. ångra återupptagandet stoppar arbetet igen; ett nytt återupptagande hämtar det igen';
+    ok := msg is null and (select status = 'planerad' from zeus_byggorder where id = o1)
+          and (select status = 'pending' from agent_tasks where id = tk3);
+    detalj := msg; return next;
+
+    -- 19. En del som 229 redan har stoppat på budget, med uppdraget i felkön: pausen tar uppdraget ur felkön och
+    --     sparar det (ordern orörd); återupptagandet lägger tillbaka uppdraget i felkön och rör inte ordern.
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'running', started_at = now() where id = tk3;
+    update agent_tasks set status = 'failed', completed_at = now(),
+           error = 'Bygget stoppades: Förbedömningen stoppade bygget: Budgeten räcker inte: x/y (nivå 1) väntas kosta 20.5 kr; 3.1 kr kvar.'
+     where id = tk3;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'stoppad', utfall = 'Selftest 243: stoppad på budget (229)' where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
+    msg := case when not (select status = 'failed' and i_felko from agent_tasks where id = tk3) then 'uppdraget hamnade inte i felkön' end;
+    select version into v from zeus_kanvas_kort where id = kk;
+    r := zeus_kanvas_pausa(kk, v, null);
+    if not (select status = 'cancelled' and not i_felko from agent_tasks where id = tk3)
+       or not exists (select 1 from zeus_kanvas_stopp x where x.order_id = o1 and x.aterstalld_at is null
+                        and x.order_fore = 'stoppad' and x.uppdrag_fore = 'felko' and x.task_id = tk3) then
+      msg := coalesce(msg || '; ', '') || 'pausen sparade inte uppdraget som togs ur felkön';
+    end if;
+    select version into v from zeus_kanvas_kort where id = kk;
+    perform zeus_kanvas_ateruppta(kk, v, null);
+    test := '19. redan stoppad order: pausen tar uppdraget ur felkön, återupptagandet lägger tillbaka det, ordern orörd';
+    ok := msg is null
+          and (select status = 'failed' and i_felko from agent_tasks where id = tk3)
+          and (select status = 'stoppad' and utfall = 'Selftest 243: stoppad på budget (229)' from zeus_byggorder where id = o1)
+          and exists (select 1 from zeus_kanvas_stopp x where x.order_id = o1 and x.order_fore = 'stoppad'
+                        and x.aterstalld_hur = 'ordern orörd, uppdraget tillbaka i felkön');
+    detalj := coalesce(msg, (select string_agg(x.aterstalld_hur, '; ' order by x.id) from zeus_kanvas_stopp x where x.order_id = o1));
+    return next;
+
+    -- 20. Paus, ordern hämtas igen av något annat, sedan stopp: den tidigare öppna raden stängs och stoppet går in.
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('zeus.uppdrag_fn', '1', true);
+    update agent_tasks set status = 'cancelled', i_felko = false where id = tk3;
+    perform set_config('zeus.uppdrag_fn', '', true);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'planerad', task_id = null where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
+    msg := null;
+    select version into v from zeus_kanvas_kort where id = kk;
+    perform zeus_kanvas_pausa(kk, v, null);
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'planerad' where id = o1;  -- något annat hämtade ordern igen
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('request.jwt.claims', owner_claims, true);
+    select version into v from zeus_kanvas_kort where id = kk;
+    begin
+      r := zeus_kanvas_stoppa(kk, v, 'Selftest 243: stopp efter paus');
+    exception when others then
+      msg := 'stoppet efter pausen: ' || sqlerrm;
+    end;
+    test := '20. paus, ordern hämtad av något annat, stopp: en öppen rad, den tidigare stängd, ordern stoppad';
+    ok := msg is null and (select status from zeus_byggorder where id = o1) = 'stoppad'
+          and (select count(*) from zeus_kanvas_stopp x where x.order_id = o1 and x.aterstalld_at is null) = 1
+          and exists (select 1 from zeus_kanvas_stopp x where x.order_id = o1 and x.aterstalld_hur = 'ersatt av ett nytt stopp');
+    detalj := msg; return next;
+
+    -- 21. Nyckeltvätten: värden inom citattecken och i JSON, värden inom hakparenteser, Token och Digest, lösenordet i en
+    --     URL och ett ensamt Bearer oavsett längd; bara platshållaren hoppas över.
+    msg := null;
+    for fore, detalj in select * from (values
+      ('password="hunter2"', 'password="[nyckel borttagen]"'),
+      ('password=''hunter2''', 'password=''[nyckel borttagen]'''),
+      ('{"password":"x"}', '{"password":"[nyckel borttagen]"}'),
+      ('"password":"hunter2"', '"password":"[nyckel borttagen]"'),
+      ('{''token'': ''abc''}', '{''token'': ''[nyckel borttagen]''}'),
+      ('password = "a b c" sedan', 'password = "[nyckel borttagen]" sedan'),
+      ('password=[hunter2]', 'password=[nyckel borttagen]'),
+      ('authorization: bearer "abc"', 'authorization: bearer "[nyckel borttagen]"'),
+      ('Authorization: Token abcdef1234', 'Authorization: Token [nyckel borttagen]'),
+      ('Authorization: Digest abc', 'Authorization: Digest [nyckel borttagen]'),
+      ('https://user:hunter2@host/x', 'https://user:[nyckel borttagen]@host/x'),
+      ('postgres://u:s3cr3t@host:5432/db', 'postgres://u:[nyckel borttagen]@host:5432/db'),
+      ('Bearer abc123', 'Bearer [nyckel borttagen]'),
+      ('token=bearer', 'token=[nyckel borttagen]'),
+      ('secret=a; x', 'secret=[nyckel borttagen]; x'),
+      ('api_key: sk-abcdefghijklmnopqrstu', 'api_key: [nyckel borttagen]'),
+      ('Kostnad: uppskattad 2 kr, Mått: 30', 'Kostnad: uppskattad 2 kr, Mått: 30')) x(inn, ut)
+    loop
+      if zeus_kanvas_utan_nycklar(fore) is distinct from detalj then
+        msg := coalesce(msg || '; ', '') || fore || ' -> ' || zeus_kanvas_utan_nycklar(fore);
+      end if;
+    end loop;
+    test := '21. nyckeltvätten: citattecken, JSON, hakparenteser, Token och Digest, URL, ensamt Bearer';
+    ok := msg is null; detalj := msg; return next;
+
+    -- 22. En ny plan ersätter den gamla: synken lägger den nya planens delar, och den ersatta planens kort visas inte.
     msg := null;
     begin
       perform set_config('request.jwt.claims', '', true);
@@ -2052,7 +2230,7 @@ begin
       perform set_config('request.jwt.claims', owner_claims, true);
       msg := 'den nya planen: ' || sqlerrm;
     end;
-    test := '18. ersatt plan: den nya planens kort visas, den ersattas inte';
+    test := '22. ersatt plan: den nya planens kort visas, den ersattas inte';
     ok := msg is null and n = 2
           and (select status from zeus_byggplaner where id = plan1) = 'ersatt'
           and not exists (select 1 from zeus_projekt_kanvas c where c.plan_id = plan1)
