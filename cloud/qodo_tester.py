@@ -79,6 +79,9 @@ COMMIT_RUBRIK = "tester (Qodo-pilot)"
 QODO_VERSION = "0.36.0"
 QODO_BIN = Path(__file__).resolve().parent / "qodo" / "node_modules" / "@qodo" / "command" / "bin" / "qodo.js"
 QODO_TIMEOUT_S = 20 * 60
+# Qodo #562 (Low 3): runnern väntar kortare än sandlådans RuntimeMaxSec (QODO_TIMEOUT_S), så att en Qodo som hänger
+# rapporteras som tidsgräns och inte som "avslutade med kod N".
+QODO_VANTA_S = QODO_TIMEOUT_S - 60
 MAX_FILER = 20
 MAX_BYTE_PER_FIL = 200_000
 MAX_ANDRADE_I_UPPDRAG = 60
@@ -86,6 +89,13 @@ MAX_KORNINGAR_SIDOR = 5
 # Qodo #562 (Medium 1): namnen som SNI-proxyn nekar skrivs i loggen, högst så här många och så här långa.
 MAX_NEKADE_NAMN = 10
 MAX_NEKAT_NAMN = 80
+# Qodo #562 (Medium 1, 2eecda2): proxyn sparar högst så här många nekade namn (resten räknas) och hanterar högst så
+# här många anslutningar samtidigt; fler stängs direkt.
+MAX_SPARADE_NEKADE = 100
+MAX_SAMTIDIGA_ANSLUTNINGAR = 32
+# Qodo #562 (Medium 2 och Low 4, 2eecda2): tar-strömmen från sandlådan läses med tak för antal poster och byte.
+MAX_TAR_POSTER = 200_000
+MAX_TAR_BYTE = 2 * 1024 ** 3
 # Qodo och PR:ens kod körs som den här användaren, i en kopia under ARBETSROT (se Isolering).
 ISOLERAD_ANVANDARE = "zeus-qodo"
 ARBETSROT = Path("/srv/zeus-qodo")
@@ -351,19 +361,33 @@ def _sni(data):
     return None
 
 
-def nekade_namn(namn):
+def _bar_nyckeln(namn, nyckel):
+    """Sant om ett nekat namn bär nyckeln: i någon av de kodningar innehaller_nyckel känner igen, eller i någon form
+    oberoende av skiftläge (SNI-namnet görs till gemener, så klartext och base64 i gemener ska också fångas)."""
+    if not nyckel:
+        return False
+    if innehaller_nyckel(namn, nyckel) or innehaller_nyckel(namn, nyckel.lower()):
+        return True
+    lag = namn.lower().encode("utf-8", "surrogatepass")
+    return any(v.lower() in lag for v in nyckelvarianter(nyckel))
+
+
+def nekade_namn(namn, utelamnade=0, nyckel=""):
     """De nekade namnen för loggen: utan dubbletter (i ordning), bara tecknen i ett värdnamn (allt annat blir ?, så
     att inga styrtecken eller workflow-kommandon når loggen), högst MAX_NEKAT_NAMN tecken per namn och högst
-    MAX_NEKADE_NAMN namn; resten anges som ett antal."""
+    MAX_NEKADE_NAMN namn; resten anges som ett antal. Ett namn som bär nyckeln (_bar_nyckeln) skrivs aldrig: det
+    prövas före rensningen och ersätts. Raden ska ändå loggas genom maska och skriv_logg (kor_qodo)."""
     sedda = []
     for n in namn:
-        n = re.sub(r"[^A-Za-z0-9.()_ -]", "?", str(n))
+        r = str(n)
+        n = re.sub(r"[^A-Za-z0-9.()_ -]", "?", r)
         n = n[:MAX_NEKAT_NAMN] + ("…" if len(n) > MAX_NEKAT_NAMN else "")
+        if _bar_nyckeln(r, nyckel) or _bar_nyckeln(n, nyckel):
+            n = "(namn med nyckeln, utelämnat)"
         if n not in sedda:
             sedda.append(n)
-    if len(sedda) > MAX_NEKADE_NAMN:
-        return sedda[:MAX_NEKADE_NAMN] + [f"(+{len(sedda) - MAX_NEKADE_NAMN} till)"]
-    return sedda
+    extra = max(0, len(sedda) - MAX_NEKADE_NAMN) + utelamnade
+    return sedda[:MAX_NEKADE_NAMN] + ([f"(+{extra} till)"] if extra else [])
 
 
 class SniProxy:
@@ -381,9 +405,25 @@ class SniProxy:
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(64)
         self.port = self.sock.getsockname()[1]
-        self.nekade = []
+        self.nekade = []                                   # högst MAX_SPARADE_NEKADE; resten räknas i utelamnade
+        self.utelamnade = 0
+        self._las = threading.Lock()
+        self._platser = threading.BoundedSemaphore(MAX_SAMTIDIGA_ANSLUTNINGAR)
         self._stopp = threading.Event()
         threading.Thread(target=self._lyssna, daemon=True).start()
+
+    def _neka(self, namn):
+        with self._las:
+            if len(self.nekade) < MAX_SPARADE_NEKADE:
+                self.nekade.append(namn)
+            else:
+                self.utelamnade += 1
+
+    def glom(self):
+        """Glömmer de nekade namnen hittills (provets egna, avsiktliga försök)."""
+        with self._las:
+            self.nekade.clear()
+            self.utelamnade = 0
 
     def _lyssna(self):
         while not self._stopp.is_set():
@@ -391,7 +431,25 @@ class SniProxy:
                 klient, _ = self.sock.accept()
             except OSError:
                 return
-            threading.Thread(target=self._hantera, args=(klient,), daemon=True).start()
+            # Högst MAX_SAMTIDIGA_ANSLUTNINGAR hanterare åt gången; en anslutning utöver det stängs direkt.
+            if not self._platser.acquire(blocking=False):
+                self._neka("(för många samtidiga anslutningar)")
+                try:
+                    klient.close()
+                except OSError:
+                    pass
+                continue
+            try:
+                threading.Thread(target=self._hantera_med_plats, args=(klient,), daemon=True).start()
+            except RuntimeError:
+                self._platser.release()
+                klient.close()
+
+    def _hantera_med_plats(self, klient):
+        try:
+            self._hantera(klient)
+        finally:
+            self._platser.release()
 
     def _hantera(self, klient):
         uppstrom = None
@@ -405,7 +463,7 @@ class SniProxy:
                 data += bit
             namn = _sni(data)
             if namn not in self.tillatna:
-                self.nekade.append(namn or "(inget namn)")
+                self._neka(namn or "(inget namn)")
                 return
             uppstrom = socket.create_connection(self.tillatna[namn], timeout=10)
             uppstrom.sendall(data)
@@ -478,16 +536,20 @@ class Natsparr:
         self.uppslag = uppslag or self._uppslag
         self.proxy = None
         self.tillatna = {}
-        self._nekade_fran = 0
-        self._nekade_skrivna = False
 
-    def nekade(self):
-        """De namn som proxyn nekat sedan provet (glom_nekade), rensade för loggen (nekade_namn)."""
-        return nekade_namn(list(self.proxy.nekade)[self._nekade_fran:]) if self.proxy else []
+    def nekade(self, nyckel=""):
+        """De namn som proxyn nekat sedan provet (glom_nekade), rensade för loggen (nekade_namn). Skrivs inte ut här:
+        kor_qodo loggar dem genom maska och skriv_logg, provläget (utan nyckel) direkt."""
+        if not self.proxy:
+            return []
+        with self.proxy._las:
+            namn, utelamnade = list(self.proxy.nekade), self.proxy.utelamnade
+        return nekade_namn(namn, utelamnade, nyckel)
 
     def glom_nekade(self):
         """Efter ett prov som höll: provets egna nekade försök (avsiktliga) ska inte stå bland Qodos."""
-        self._nekade_fran = len(self.proxy.nekade) if self.proxy else 0
+        if self.proxy:
+            self.proxy.glom()
 
     @staticmethod
     def _uppslag(namn):
@@ -523,11 +585,6 @@ class Natsparr:
                 stderr=subprocess.DEVNULL)
         if self.proxy:
             self.proxy.stang()
-            # Qodo #562 (Medium 1): vilka värdar som nekades syns i loggen, en gång.
-            nekade = self.nekade()
-            if nekade and not self._nekade_skrivna:
-                self._nekade_skrivna = True
-                print("nätspärren nekade: " + ", ".join(nekade))
 
 
 # ------------------------------------------------------------------ sandlådan
@@ -737,9 +794,9 @@ class Isolering:
     def stang_natet(self):
         self.natsparr.stoppa()
 
-    def nekade(self):
+    def nekade(self, nyckel=""):
         """Namnen som nätspärren nekat efter provet, rensade för loggen (nekade_namn)."""
-        return self.natsparr.nekade()
+        return self.natsparr.nekade(nyckel)
 
     def hemta(self, arbete, behall):
         """PR-kopian som en tar-ström skapad av zeus-qodo (inte av root), läst av runnern utan uppackning.
@@ -752,18 +809,42 @@ class Isolering:
             proc.stdout.close()
             if proc.wait(timeout=600) != 0:
                 raise Stopp("isoleringen: tar som den isolerade användaren misslyckades; ingenting paketeras")
+        except BaseException:
+            # Qodo #562 (Medium 2): vid en tidig nekning avslutas tar (strömmen stängs, sudo får SIGKILL) innan allt
+            # dödas och prövas; sedan väntas processen in så att den inte blir kvar.
+            for gor in (proc.stdout.close, proc.kill):
+                try:
+                    gor()
+                except (OSError, ValueError):
+                    pass
+            raise
         finally:
-            self.stoppa()
+            try:
+                self.stoppa()
+            finally:
+                try:
+                    proc.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    pass
         return bild, data
 
 
 def las_tar(strom, behall):
     """Läser en tar-ström utan att packa upp något. tarfile.data_filter prövar varje post (inga absoluta sökvägar,
-    inget utanför, inga enheter); därutöver godtas bara vanliga filer, kataloger och symlänkar."""
+    inget utanför, inga enheter); därutöver godtas bara vanliga filer, kataloger och symlänkar.
+
+    Qodo #562 (Medium 2, Low 4): taken prövas mot postens angivna storlek innan innehållet läses. En fil som ska
+    sparas (behall) och är större än MAX_BYTE_PER_FIL, fler än MAX_FILER sparade filer, fler än MAX_TAR_POSTER
+    poster eller mer än MAX_TAR_BYTE sammanlagt stoppar direkt."""
     bild, data = {}, {}
+    poster = byte = 0
     try:
         with tarfile.open(fileobj=strom, mode="r|") as tf:
             for m in tf:
+                poster += 1
+                byte += max(0, m.size)
+                if poster > MAX_TAR_POSTER or byte > MAX_TAR_BYTE:
+                    raise Stopp("resultatet är för stort (antal poster eller byte); ingenting paketeras")
                 namn = m.name[2:] if m.name.startswith("./") else m.name
                 if namn in ("", "."):
                     continue
@@ -782,8 +863,13 @@ def las_tar(strom, behall):
                     continue
                 if not m.isreg():
                     raise Stopp("resultatet innehåller något som inte är en vanlig fil; ingenting paketeras")
+                spara = behall(namn)
+                if spara and m.size > MAX_BYTE_PER_FIL:
+                    raise Stopp(f"{namn!r} är större än {MAX_BYTE_PER_FIL} byte; ingenting paketeras")
+                if spara and len(data) >= MAX_FILER:
+                    raise Stopp(f"för många testfiler (> {MAX_FILER}); ingenting paketeras")
                 f = tf.extractfile(m)
-                h, spara = hashlib.sha256(), behall(namn)
+                h = hashlib.sha256()
                 bitar, storlek = [], 0
                 while True:
                     bit = f.read(65536)
@@ -817,7 +903,17 @@ def sandladeprov(isolering=None, tmp=None):
                 iso.stoppa()
             finally:
                 iso.stang_natet()
+                # Provläget har ingen nyckel (main nekar QODO_API_KEY), så namnen skrivs direkt.
+                nekade = iso.nekade()
+                if nekade:
+                    print("nätspärren nekade: " + ", ".join(nekade))
     return iso.provsvar
+
+
+def _nekade_text(iso, nyckel):
+    """"nätspärren nekade: …" genom nekade_namn och maska, eller "" om inget nekades."""
+    nekade = iso.nekade(nyckel)
+    return maska("nätspärren nekade: " + ", ".join(nekade), nyckel) if nekade else ""
 
 
 def qodo_kommando(node, qodo_js, andrade):
@@ -843,7 +939,7 @@ def kor_qodo(rot, andrade, nyckel, run=subprocess.Popen, qodo_bin=QODO_BIN, isol
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "QODO_API_KEY": nyckel}
         proc = run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            ut, _ = proc.communicate(timeout=QODO_TIMEOUT_S + 60)
+            ut, _ = proc.communicate(timeout=QODO_VANTA_S)
             kod = proc.returncode
         except subprocess.TimeoutExpired:
             ut, kod = b"", None
@@ -854,13 +950,18 @@ def kor_qodo(rot, andrade, nyckel, run=subprocess.Popen, qodo_bin=QODO_BIN, isol
         finally:
             iso.stang_natet()
     skriv_logg(maska((ut or b"").decode("utf-8", "replace"), nyckel)[-4000:])
+    # Qodo #562 (Medium 1; P1 i granskningen av 2eecda2): namnen som nätspärren nekat kommer från sandlådan och kan
+    # bära nyckeln. De loggas bara här, efter nekade_namn (namn med nyckeln utelämnas), maska och skriv_logg.
+    nekade = _nekade_text(iso, nyckel)
+    if nekade:
+        skriv_logg(nekade)
     if kod is None:
-        raise Stopp(f"Qodo svarade inte inom {QODO_TIMEOUT_S // 60} minuter")
+        raise Stopp(f"Qodo svarade inte inom {QODO_VANTA_S // 60} minuter" + ("; " + nekade if nekade else ""))
     if kod != 0:
         # Qodo #562 (Medium 1): föll Qodo på nätspärren syns vilka värdar som nekades.
-        nekade = iso.nekade()
-        raise Stopp(f"Qodo avslutade med kod {kod}" + ("; nätspärren nekade: " + ", ".join(nekade) if nekade else ""))
-    efter, data = iso.hemta(arbete, lambda namn: namn not in fore)
+        raise Stopp(f"Qodo avslutade med kod {kod}" + ("; " + nekade if nekade else ""))
+    # Qodo #562 (Low 4): bara nya tillåtna testfiler hålls i minnet; övriga nya filer stoppas ändå nedan.
+    efter, data = iso.hemta(arbete, lambda namn: namn not in fore and tillaten_testfil(namn))
     befintliga = sorted(k for k in fore if efter.get(k) != fore[k])
     if befintliga:
         raise Stopp("Qodo ändrade eller tog bort befintliga filer; ingenting committas: " + ", ".join(befintliga[:10]))

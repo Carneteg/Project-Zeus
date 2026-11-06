@@ -13,6 +13,7 @@ ZEUS_QODO_PAKET). systemd-sandlådan går inte att pröva utan systemd som init;
 körs utan sandlåda för att visa att det nekar. I GitHub Actions prövas sandlådan på riktigt med
 workflowet zeus-qodo-isoleringsprov.yml.
 """
+import base64
 import io
 import json
 import os
@@ -84,7 +85,7 @@ class FalskNat:
     def glom_nekade(self):
         self.glomt += 1
 
-    def nekade(self):
+    def nekade(self, nyckel=""):
         return list(self.nekat)
 
 
@@ -322,51 +323,167 @@ class SniProxyn(unittest.TestCase):
         self.assertEqual(proxy.nekade, ["annan.example"])
 
 
-class NekadeVardar(unittest.TestCase):
-    """Qodo #562 (Medium 1): namnen som SNI-proxyn nekar syns i loggen när nätspärren stängs, utan dubbletter, med
-    begränsad längd och utan styrtecken (inga workflow-kommandon)."""
+NYCKEL_SNI = "qodo_sk_ABCDEFGH12345678"
 
-    def test_natsparren_skriver_ut_de_nekade_namnen_nar_den_stangs(self):
+
+def _anslut(port, namn):
+    c = socket.create_connection(("127.0.0.1", port), timeout=5)
+    c.sendall(client_hello(namn))
+    try:
+        c.recv(10)
+    except OSError:
+        pass
+    c.close()
+
+
+def _vanta_pa(villkor, sekunder=3):
+    slut = time.time() + sekunder
+    while time.time() < slut and not villkor():
+        time.sleep(0.02)
+
+
+class _IsoMedNat:
+    """Kor_qodo med en riktig Natsparr (och SniProxy): stang_natet och nekade går till den."""
+    node = "/usr/bin/node"
+
+    def __init__(self, bas, natsparr):
+        self.bas, self.natsparr = Path(bas), natsparr
+
+    def forbered(self, rot, qodo_rot):
+        shutil.copytree(rot, self.bas / "arbete")
+        return self.bas / "arbete", Path("/iso/qodo")
+
+    def kommando(self, cmd):
+        return cmd
+
+    def stoppa(self):
+        pass
+
+    def stang_natet(self):
+        self.natsparr.stoppa()
+
+    def nekade(self, nyckel=""):
+        return self.natsparr.nekade(nyckel)
+
+
+class NekadeVardar(unittest.TestCase):
+    """Qodo #562 (Medium 1): namnen som SNI-proxyn nekar syns i loggen, utan dubbletter, med begränsad längd och utan
+    styrtecken. P1 i granskningen av 2eecda2: namnen kommer från sandlådan och kan bära nyckeln; Natsparr skriver
+    därför aldrig ut dem, och kor_qodo loggar dem bara genom nekade_namn, maska och skriv_logg."""
+
+    def natsparr(self):
         n = qt.Natsparr(sh=FalskSh(), uppslag=lambda namn: ("192.0.2.10", 443))
         n.starta()
         self.addCleanup(n.proxy.stang)
-        for _ in range(2):
-            c = socket.create_connection(("127.0.0.1", n.proxy.port), timeout=5)
-            c.sendall(client_hello("telemetri.example"))
-            self.assertEqual(c.recv(10), b"")
-            c.close()
-        for _ in range(100):
-            if len(n.proxy.nekade) >= 2:
-                break
-            time.sleep(0.02)
-        n.proxy.nekade.extend(["x\x1b[31m\n::warning::falsk", "a" * 500] + [f"v{i}.example" for i in range(40)])
+        return n
+
+    def test_natsparren_skriver_aldrig_ut_nagot(self):
+        n = self.natsparr()
+        _anslut(n.proxy.port, "telemetri.example")
+        _vanta_pa(lambda: n.proxy.nekade)
         ut = io.StringIO()
-        with patch("sys.stdout", ut):
+        with patch("sys.stdout", ut), patch("sys.stderr", ut):
             n.stoppa()
-            n.stoppa()
-        text = ut.getvalue()
-        rader = text.splitlines()
-        self.assertEqual(len(rader), 1, "en rad, en gång")
-        self.assertTrue(rader[0].startswith("nätspärren nekade: "), rader[0])
-        self.assertEqual(text.count("telemetri.example"), 1, "utan dubbletter")
-        self.assertNotRegex(text[:-1], r"[\x00-\x1f\x7f]")
+        self.assertEqual(ut.getvalue(), "")
+        self.assertEqual(n.nekade(), ["telemetri.example"])
+
+    def test_nyckeln_i_sni_syns_aldrig_i_loggen_eller_stoppet(self):
+        hexen = NYCKEL_SNI.encode().hex()
+        b64 = base64.b64encode(NYCKEL_SNI.encode()).decode()
+        url = base64.urlsafe_b64encode(NYCKEL_SNI.encode()).decode().rstrip("=")
+        former = {"klartext": NYCKEL_SNI, "hex": hexen + ".example", "base64": b64, "urlsafe": url + ".example"}
+        forbjudet = {NYCKEL_SNI, NYCKEL_SNI.lower(), hexen, hexen.upper(), b64, b64.lower(), url, url.lower()}
+        for namn, sni in former.items():
+            with self.subTest(namn), tempfile.TemporaryDirectory() as d:
+                n = self.natsparr()
+                for v in (sni, "telemetri.example", sni):
+                    _anslut(n.proxy.port, v)
+                _vanta_pa(lambda: len(n.proxy.nekade) >= 3)
+                self.assertIn(sni.lower(), n.proxy.nekade, "proxyn tog emot namnet med nyckeln")
+                rot = Path(d) / "pr"
+                rot.mkdir()
+                qbin = Path(d) / "qodo" / "node_modules" / "@qodo" / "command" / "bin" / "qodo.js"
+                qbin.parent.mkdir(parents=True)
+                qbin.write_text("//")
+
+                class Proc:
+                    returncode = 2
+
+                    def communicate(self, timeout=None):
+                        return b"klart", None
+                ut = io.StringIO()
+                with patch("sys.stdout", ut), self.assertRaises(qt.Stopp) as fel:
+                    qt.kor_qodo(rot, ["a.py"], NYCKEL_SNI, run=lambda cmd, **k: Proc(), qodo_bin=qbin,
+                                isolering=_IsoMedNat(Path(d) / "iso", n))
+                err = io.StringIO()
+                with patch("sys.stderr", err), patch("cloud.qodo_tester.kor_qodo", side_effect=fel.exception):
+                    qt.main(["kor", "--andrade", '["a.py"]', "--dir", str(rot), "--ut", str(Path(d) / "ut")],
+                            env={"QODO_API_KEY": NYCKEL_SNI})
+                for text in (ut.getvalue(), str(fel.exception), err.getvalue()):
+                    for f in forbjudet:
+                        self.assertNotIn(f, text)
+                        self.assertNotIn(f.lower(), text.lower())
+                    self.assertFalse(qt.innehaller_nyckel(text, NYCKEL_SNI))
+                self.assertIn("nätspärren nekade: ", ut.getvalue())
+                self.assertIn("telemetri.example", ut.getvalue(), "andra nekade namn syns fortfarande")
+                self.assertIn("telemetri.example", str(fel.exception))
+                self.assertIn("(namn med nyckeln, utelämnat)", str(fel.exception))
+                rader = [r for r in ut.getvalue().splitlines() if "nätspärren nekade" in r]
+                self.assertEqual(len(rader), 1)
+                stopp = ut.getvalue().splitlines()
+                i = stopp.index(rader[0])
+                self.assertTrue(stopp[i - 1].startswith("::stop-commands::"), "raden loggas genom skriv_logg")
+
+    def test_namnen_rensas_utan_dubbletter_och_begransas(self):
+        namn = (["telemetri.example", "telemetri.example", "x\x1b[31m\n::warning::falsk", "a" * 500]
+                + [f"v{i}.example" for i in range(40)])
+        text = ", ".join(qt.nekade_namn(namn))
+        self.assertEqual(text.count("telemetri.example"), 1)
+        self.assertNotRegex(text, r"[\x00-\x1f\x7f]")
         self.assertNotIn("::", text)
         self.assertNotIn("a" * (qt.MAX_NEKAT_NAMN + 1), text)
-        self.assertLessEqual(len(rader[0]), 1500)
-        self.assertNotIn("v39.example", text, "listan är begränsad")
-        self.assertIn("till", rader[0])
+        self.assertNotIn("v39.example", text)
+        self.assertIn("(+33 till)", text)
+        self.assertIn("(+35 till)", ", ".join(qt.nekade_namn(namn, utelamnade=2)))
 
-    def test_inget_skrivs_nar_inget_nekades_och_provets_egna_nekanden_glooms(self):
-        n = qt.Natsparr(sh=FalskSh(), uppslag=lambda namn: ("192.0.2.10", 443))
-        n.starta()
-        self.addCleanup(n.proxy.stang)
+    def test_proxyn_sparar_hogst_hundra_namn_och_raknar_resten(self):
+        # Qodo #562 (Medium 1, 2eecda2): listan begränsas när namnen kommer in.
+        n = self.natsparr()
+        for i in range(qt.MAX_SPARADE_NEKADE + 25):
+            n.proxy._neka(f"v{i}.example")
+        self.assertEqual(len(n.proxy.nekade), qt.MAX_SPARADE_NEKADE)
+        self.assertEqual(n.proxy.utelamnade, 25)
+        self.assertIn(f"(+{qt.MAX_SPARADE_NEKADE - qt.MAX_NEKADE_NAMN + 25} till)", n.nekade())
+        n.glom_nekade()
+        self.assertEqual((n.proxy.nekade, n.proxy.utelamnade, n.nekade()), ([], 0, []))
+
+    def test_proxyn_stanger_anslutningar_over_taket(self):
+        # Qodo #562 (Medium 1, 2eecda2): högst MAX_SAMTIDIGA_ANSLUTNINGAR hanterare åt gången; fler stängs direkt.
+        proxy = qt.SniProxy({})
+        self.addCleanup(proxy.stang)
+        hallna = []
+        for _ in range(qt.MAX_SAMTIDIGA_ANSLUTNINGAR):
+            c = socket.create_connection(("127.0.0.1", proxy.port), timeout=5)
+            hallna.append(c)
+        self.addCleanup(lambda: [c.close() for c in hallna])
+        _vanta_pa(lambda: proxy._platser._value == 0)
+        self.assertEqual(proxy._platser._value, 0)
+        extra = socket.create_connection(("127.0.0.1", proxy.port), timeout=5)
+        extra.settimeout(5)
+        self.assertEqual(extra.recv(10), b"", "anslutningen över taket stängs direkt")
+        extra.close()
+        _vanta_pa(lambda: "(för många samtidiga anslutningar)" in proxy.nekade)
+        self.assertIn("(för många samtidiga anslutningar)", proxy.nekade)
+        for c in hallna:
+            c.close()
+        _vanta_pa(lambda: proxy._platser._value == qt.MAX_SAMTIDIGA_ANSLUTNINGAR, 15)
+        self.assertEqual(proxy._platser._value, qt.MAX_SAMTIDIGA_ANSLUTNINGAR, "platserna lämnas tillbaka")
+
+    def test_inget_kvar_nar_provets_nekanden_glooms(self):
+        n = self.natsparr()
         n.proxy.nekade.append("example.com")
         n.glom_nekade()
         self.assertEqual(n.nekade(), [])
-        ut = io.StringIO()
-        with patch("sys.stdout", ut):
-            n.stoppa()
-        self.assertEqual(ut.getvalue(), "")
 
     def test_provets_nekanden_glooms_forst_nar_provet_hollit(self):
         nat = FalskNat()
@@ -382,6 +499,18 @@ class NekadeVardar(unittest.TestCase):
             with self.assertRaises(qt.Stopp):
                 iso.forbered("/w/pr", "/w/q")
             self.assertEqual(nat.glomt, 0, "ett prov som inte höll behåller sina nekade namn i loggen")
+
+    def test_provlaget_utan_nyckel_skriver_namnen_direkt(self):
+        nat = FalskNat()
+        nat.nekat = ("example.com",)
+        with patch("cloud.qodo_tester.os.path.isdir", side_effect=lambda p: p == "/run/systemd/system" or _isdir(p)), \
+                patch("cloud.qodo_tester.shutil.which", return_value="/usr/bin/node"), \
+                tempfile.TemporaryDirectory() as d:
+            iso = qt.Isolering(sh=FalskSh(), arbetsrot=Path(d) / "rot", natsparr=nat, vanta=0, miljo={})
+            ut = io.StringIO()
+            with patch("sys.stdout", ut):
+                qt.sandladeprov(iso, tmp=d)
+        self.assertEqual(ut.getvalue(), "nätspärren nekade: example.com\n")
 
 
 def tar_av(poster):
@@ -415,10 +544,62 @@ class TarStrommen(unittest.TestCase):
             with self.assertRaises(qt.Stopp, msg=p[0].name):
                 qt.las_tar(tar_av([post("./a.py", data=b"x"), p]), lambda n: True)
 
-    def test_for_stora_nya_filer_nekas(self):
-        bild, data = qt.las_tar(tar_av([post("./tests/test_s.py", data=b"x" * (qt.MAX_BYTE_PER_FIL + 1))]), lambda n: True)
+    def test_for_stora_nya_filer_nekas_innan_innehallet_lases(self):
+        # Qodo #562 (Medium 2, 2eecda2): postens angivna storlek prövas innan något av innehållet läses.
+        class Raknare(io.RawIOBase):
+            def __init__(self, buf):
+                self.buf, self.last = buf, 0
+
+            def readable(self):
+                return True
+
+            def readinto(self, b):
+                d = self.buf.read(len(b))
+                self.last += len(d)
+                b[:len(d)] = d
+                return len(d)
+        stor = b"x" * (qt.MAX_BYTE_PER_FIL * 5)
+        strom = Raknare(tar_av([post("./tests/test_s.py", data=stor)]))
         with self.assertRaisesRegex(qt.Stopp, "större än"):
-            qt.prova_testfiler([("tests/test_s.py", data["tests/test_s.py"])])
+            qt.las_tar(strom, lambda n: True)
+        self.assertLess(strom.last, qt.MAX_BYTE_PER_FIL, "innehållet lästes inte")
+        # En fil som inte ska sparas (befintlig) hashas fortfarande, även om den är stor.
+        bild, data = qt.las_tar(tar_av([post("./stor.bin", data=stor)]), lambda n: False)
+        self.assertIn("stor.bin", bild)
+        self.assertEqual(data, {})
+
+    def test_taken_for_poster_byte_och_sparade_filer(self):
+        # Qodo #562 (Medium 2 och Low 4, 2eecda2).
+        poster = [post(f"./tests/test_{i}.py", data=b"x") for i in range(qt.MAX_FILER + 1)]
+        with self.assertRaisesRegex(qt.Stopp, "för många testfiler"):
+            qt.las_tar(tar_av(poster), lambda n: True)
+        self.assertEqual(len(qt.las_tar(tar_av(poster), lambda n: False)[0]), qt.MAX_FILER + 1)
+        with patch("cloud.qodo_tester.MAX_TAR_POSTER", 3):
+            with self.assertRaisesRegex(qt.Stopp, "för stort"):
+                qt.las_tar(tar_av(poster[:4]), lambda n: False)
+        with patch("cloud.qodo_tester.MAX_TAR_BYTE", 10):
+            with self.assertRaisesRegex(qt.Stopp, "för stort"):
+                qt.las_tar(tar_av([post("./a.bin", data=b"x" * 11)]), lambda n: False)
+
+    def test_en_tidig_nekning_avslutar_och_vantar_in_tar(self):
+        # Qodo #562 (Medium 2, 2eecda2): stoppar läsningen tidigt stängs strömmen, tar avslutas och väntas in.
+        logg = []
+
+        class Proc:
+            def __init__(self):
+                self.stdout = tar_av([post("./tests/test_s.py", data=b"x" * (qt.MAX_BYTE_PER_FIL + 1))])
+
+            def kill(self):
+                logg.append("kill")
+
+            def wait(self, timeout=None):
+                logg.append("wait")
+                return -9
+        iso = qt.Isolering(sh=FalskSh(), popen=lambda *a, **k: Proc(), natsparr=FalskNat(), vanta=0, miljo={})
+        iso.skapad = True
+        with self.assertRaisesRegex(qt.Stopp, "större än"):
+            iso.hemta("/x", lambda n: True)
+        self.assertEqual(logg, ["kill", "wait"])
 
 
 class Sokvagar(unittest.TestCase):

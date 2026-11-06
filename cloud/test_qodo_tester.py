@@ -249,7 +249,7 @@ class FalskIsolering:
 
     nekat = ()
 
-    def nekade(self):
+    def nekade(self, nyckel=""):
         return list(self.nekat)
 
     def hemta(self, arbete, behall):
@@ -302,6 +302,40 @@ class KorQodo(unittest.TestCase):
             qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin,
                         isolering=FalskIsolering(Path(self.tmp.name) / "isoM"))
         self.assertEqual(str(fel.exception), "Qodo avslutade med kod 2")
+
+    def test_runnern_vantar_kortare_an_sandladans_tidsgrans(self):
+        # Qodo #562 (Low 3): RuntimeMaxSec=QODO_TIMEOUT_S dödade Qodo innan runnerns väntan tog slut, så en Qodo som
+        # hängde rapporterades som "avslutade med kod N". Nu går runnerns tidsgräns ut först.
+        self.assertLess(qt.QODO_VANTA_S, qt.QODO_TIMEOUT_S)
+        self.assertEqual(qt.QODO_TIMEOUT_S, 20 * 60, "sandlådans tidsgräns är oförändrad")
+        tider = []
+
+        class Proc(FalskProcess):
+            def communicate(self, timeout=None):
+                tider.append(timeout)
+                raise subprocess.TimeoutExpired("node", timeout)
+        iso = FalskIsolering(Path(self.tmp.name) / "isoT")
+        with patch("builtins.print"), self.assertRaisesRegex(qt.Stopp, "svarade inte inom"):
+            qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=lambda cmd, **k: Proc(), qodo_bin=self.bin,
+                        isolering=iso)
+        self.assertEqual(tider, [qt.QODO_VANTA_S])
+        self.assertEqual(iso.logg[-2:], ["stoppa", "nät"])
+
+    def test_bara_nya_tillatna_testfiler_halls_i_minnet(self):
+        # Qodo #562 (Low 4): behall gällde varje ny fil; nu bara nya tillåtna testfiler. Andra nya filer stoppar ändå.
+        sett = []
+        iso = FalskIsolering(Path(self.tmp.name) / "isoB")
+        hemta = iso.hemta
+
+        def spion(arbete, behall):
+            sett.extend((n, behall(n)) for n in ("tests/test_ny.py", "ny.bin", "cloud/molnbygge.py", "tests/db/test_x.py"))
+            return hemta(arbete, behall)
+        iso.hemta = spion
+        with patch("builtins.print"):
+            qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=lambda cmd, **k: FalskProcess(), qodo_bin=self.bin,
+                        isolering=iso)
+        self.assertEqual(sett, [("tests/test_ny.py", True), ("ny.bin", False), ("cloud/molnbygge.py", False),
+                                ("tests/db/test_x.py", False)])
 
     def skriv(self, namn, text="x"):
         # Qodo skriver i isoleringens kopia, aldrig i runnerns utcheckning.
@@ -384,7 +418,7 @@ class KorQodo(unittest.TestCase):
     def test_fel_och_tidsgrans_stoppar_och_nyckeln_maskas(self):
         with self.assertRaisesRegex(qt.Stopp, "kod 2"):
             self.kor(kod=2)
-        with self.assertRaisesRegex(qt.Stopp, "inom 20 minuter"):
+        with self.assertRaisesRegex(qt.Stopp, f"inom {qt.QODO_VANTA_S // 60} minuter"):
             self.kor(timeout=True)
         with patch("builtins.print") as p:
             self.kor(ut=("läckte " + NYCKEL).encode())
@@ -809,7 +843,7 @@ class Utkatalogen(unittest.TestCase):
         k.assert_not_called()
         self.assertIn("utkatalogen finns redan", err)
 
-    def test_en_katalog_som_inte_ar_tom_nekas_innan_qodo_kor(self):
+    def test_en_utkatalog_som_redan_finns_nekas_innan_qodo_kor(self):
         self.ut.mkdir()
         (self.ut / "lacka.txt").write_text(NYCKEL)
         kod, k, err = self.kor()

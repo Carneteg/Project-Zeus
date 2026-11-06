@@ -77,6 +77,13 @@ WORKFLOWS = {
         "jobs": {"testa": {"QODO_API_KEY"}, "publicera": {"QODO_API_KEY"}},
         "placements": [("testa", 5, "QODO_API_KEY"), ("publicera", 3, "QODO_API_KEY")],
     },
+    ".github/workflows/zeus-qodo-isoleringsprov.yml": {
+        # Qodo #562: Qodo-pilotens provläge i ett eget workflow, utanför pilotens körhistorik. Ingen hemlighet, ingen
+        # miljö och ingen token; varje ändring kräver en ny granskning. Spärrarna i övrigt: cloud/test_qodo_tester.py.
+        "blob": "eece0c85802089d9f526d5808ae1de0d6102fd65",
+        "jobs": {},
+        "placements": [],
+    },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(
@@ -229,6 +236,16 @@ class WorkflowCredentialBoundary(unittest.TestCase):
         with self.assertRaisesRegex(
                 CredentialBoundaryError, "unreviewed workflow blob"):
             reviewed_contract(path, data=changed)
+
+    def test_qodo_probe_secret_is_rejected_at_blob_boundary(self):
+        path = ".github/workflows/zeus-qodo-isoleringsprov.yml"
+        self.assert_unreviewed_mutation(
+            path,
+            lambda data: data.replace(
+                b"        run: python3 zeus/cloud/qodo_tester.py prov\n",
+                b"        env:\n          QODO_API_KEY: ${{ secrets.QODO_API_KEY }}\n"
+                b"        run: python3 zeus/cloud/qodo_tester.py prov\n", 1),
+        )
 
     def test_environment_removal_is_rejected_at_blob_boundary(self):
         path = ".github/workflows/zeus-cloud-run.yml"
