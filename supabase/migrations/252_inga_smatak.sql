@@ -37,8 +37,10 @@
 --      nu in i det gemensamma taket (zeus_budget_global_total, 146): månadens molnkörningar, och för en begärd eller
 --      startad körning det största av dess kostnad och värsta fallet (timeout × moln.ore_per_minut). Det gäller varje
 --      grind som prövar taket (växeln, claim av direkta uppdrag, moduler, köp, v5, höjningarna) och visas i
---      board_budget_status. En ny körning startar inte när det gemensamma taket plus dess värsta fall inte ryms
---      (hindret manadstak);
+--      board_budget_status och i leveransrapportens manad_sek (063). En ny körning begärs inte när det gemensamma
+--      taket plus dess värsta fall inte ryms (hindret manadstak). När en begärd körning startas (zeus_moln_start
+--      prövar hindret med körningen själv, p_egen) ingår dess värsta fall redan i totalen och räknas inte en gång
+--      till. Begäran och starten tar det globala låset (zeus_budget_globalt_lasa, 146) före hindret, som växeln;
 --    - ramarna för en höjning (229, zeus_byggorder_budget_hinder): växelns månadstak prövas inte;
 --    - svepet (245:s zeus_byggorder_budget_svep, kopierat i sin helhet): ordrar som redan stoppats på ett småtak
 --      (zeus_byggorder_budgetstopp) med uppdraget i felkön körs igen utan höjning, en gång per order (händelsen
@@ -64,7 +66,7 @@
 --    migrationers ändringar i dem) och sätter flaggan först och tar bort den sist, med samma rättigheter som förut, så
 --    att de prövar det de prövade förut (avsnitt 6). 222:s självtest kopieras bara där det finns (222 är inte i drift).
 --    243:s självtest (243 är inte i drift) rättas i sin egen fil: svepet kör om delen utan höjning. 252:s eget prov,
---    zeus_selftest_inga_smatak_252() (avsnitt 7), prövar det nya; tests/db/inga_smatak_252.sql med 22 mutationer.
+--    zeus_selftest_inga_smatak_252() (avsnitt 7), prövar det nya; tests/db/inga_smatak_252.sql med 31 mutationer.
 --
 -- Driftordning: kör efter 245 (spärr överst). Växeln (supabase/functions/vaxel) behöver inte driftsättas om: den har
 -- inga egna penningtak. Molnets ändring (cloud/projektbygge.py, cloud/projektpr.py, cloud/forbedomning.py) gäller från
@@ -399,16 +401,21 @@ returns numeric language sql stable security definer set search_path = public as
   select zeus_manad_kostnad(null) + zeus_budget_reserverat() + zeus_moln_manad_kostnad()
 $$;
 
--- Månadstaket för en ny molnkörning (252): det gemensamma taket, där molnets kostnad och de körningar som redan är
--- begärda eller startade redan ingår (zeus_budget_global_total), plus den nya körningens värsta fall. Argumenten
--- används bara i prov, där molnets eget tak (moln.tak_sek_per_manad) gäller som förut.
-create or replace function zeus_moln_manadstak_nat(p_moln_manad numeric, p_varsta numeric)
+-- Månadstaket för en molnkörning (252): det gemensamma taket, där molnets kostnad och de körningar som redan är
+-- begärda eller startade redan ingår (zeus_budget_global_total), plus den nya körningens värsta fall. p_egen är
+-- körningen som prövas när den redan finns (zeus_moln_start prövar en begärd körning): är den begärd eller startad
+-- ingår dess värsta fall redan i totalen och läggs inte till igen (granskning av #590, P2). p_moln_manad och
+-- p_varsta används bara i prov, där molnets eget tak (moln.tak_sek_per_manad) gäller som förut.
+create or replace function zeus_moln_manadstak_nat(p_moln_manad numeric, p_varsta numeric, p_egen uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select case when zeus_smatak_prov()
               then coalesce((zeus_installning('moln.tak_sek_per_manad') #>> '{}')::numeric, 0) <= 0
                    or p_moln_manad + p_varsta > coalesce((zeus_installning('moln.tak_sek_per_manad') #>> '{}')::numeric, 0)
               else zeus_budget_global_total()
-                   + zeus_moln_timeout_min() * coalesce((zeus_installning('moln.ore_per_minut') #>> '{}')::numeric, 0) / 100
+                   + case when exists (select 1 from zeus_moln_korningar k
+                                        where k.id = p_egen and k.status in ('begard', 'startad'))
+                          then 0  -- den egna körningen ingår redan i totalen
+                          else zeus_moln_timeout_min() * coalesce((zeus_installning('moln.ore_per_minut') #>> '{}')::numeric, 0) / 100 end
                    > zeus_budget_globalt_tak() end
 $$;
 
@@ -445,7 +452,7 @@ begin
   select coalesce(sum(kostnad_sek), 0) into v_manad from zeus_moln_korningar
    where date_trunc('month', coalesce(klar_at, begard_at) at time zone 'Europe/Stockholm')
        = date_trunc('month', now() at time zone 'Europe/Stockholm');
-  if zeus_moln_manadstak_nat(v_manad, zeus_moln_timeout_min() * v_ore / 100) then  -- 252
+  if zeus_moln_manadstak_nat(v_manad, zeus_moln_timeout_min() * v_ore / 100, p_egen) then  -- 252
     return 'manadstak';
   end if;
   return null;
@@ -479,11 +486,171 @@ begin
        = date_trunc('month', now() at time zone 'Europe/Stockholm');
   select count(*) into v_aktiva from zeus_moln_korningar
    where status in ('begard', 'startad') and byggorder_id is not null and id is distinct from p_egen;
-  if zeus_moln_manadstak_nat(v_manad, (v_aktiva + 1) * zeus_moln_timeout_min() * v_ore / 100) then  -- 252
+  if zeus_moln_manadstak_nat(v_manad, (v_aktiva + 1) * zeus_moln_timeout_min() * v_ore / 100, p_egen) then  -- 252
     return 'manadstak';
   end if;
   return null;
 end $$;
+
+-- 188:s begäran, kopierad i sin helhet; tillägget (252) är det globala låset före hindret, så att en begäran och en
+-- växelreservation inte samtidigt passerar de sista kronorna under det gemensamma taket (granskning av #590, P3).
+-- Låset tas efter grenen till byggbegäran, som tar det själv efter orderns radlås (som 212:s insert-trigger).
+create or replace function zeus_moln_begar_intern()
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_hinder text;
+  v_task agent_tasks;
+  v_id uuid;
+begin
+  -- Ett byggordersuppdrag som just skapas (zeus_byggorder_uppdrag) begär inget själv.
+  if coalesce(current_setting('zeus.moln_bygge_uppdrag', true), '') = '1' then
+    return null;
+  end if;
+  -- Ett lås per transaktion: två samtidiga begäranden ger aldrig två rader.
+  perform pg_advisory_xact_lock(hashtext('zeus_moln_begar'));
+  select * into v_task from agent_tasks where id = zeus_moln_nasta_uppdrag();
+  if not found then
+    return zeus_moln_begar_bygge_intern();
+  end if;
+  perform zeus_budget_globalt_lasa();  -- 252
+  v_hinder := zeus_moln_hinder();
+  if v_hinder is not null then
+    if v_hinder not in ('molnet_av', 'korning_pagar') then
+      perform zeus_moln_logga('moln_begaran_nekad', jsonb_build_object('orsak', v_hinder));
+    end if;
+    return null;
+  end if;
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  insert into zeus_moln_korningar (task_id, forsok) values (v_task.id, v_task.forsok) returning id into v_id;
+  perform set_config('zeus.moln_korning_fn', '', true);
+  insert into agent_events (task_id, event_type, data)
+  values (v_task.id, 'moln_begard', jsonb_build_object('korning_id', v_id));
+  perform zeus_moln_dispatch(v_id);
+  return v_id;
+end $$;
+revoke all on function zeus_moln_begar_intern() from public, anon, authenticated, service_role;
+
+-- 212:s byggbegäran, kopierad i sin helhet; tillägget (252) är det globala låset före hindret.
+create or replace function zeus_moln_begar_bygge_intern()
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  o zeus_byggorder;
+  v_hinder text;
+  v_task uuid;
+  v_id uuid;
+begin
+  select * into o from zeus_byggorder where id = zeus_moln_nasta_bygge() for update;
+  if not found then return null; end if;
+  perform zeus_budget_globalt_lasa();  -- 252
+  v_hinder := zeus_moln_bygghinder();
+  if v_hinder is not null then
+    if v_hinder not in ('molnet_av', 'korning_pagar') then
+      perform zeus_moln_logga('moln_begaran_nekad', jsonb_build_object('orsak', v_hinder, 'byggorder', true));
+    end if;
+    return null;
+  end if;
+  v_task := zeus_byggorder_uppdrag(o.id);
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  insert into zeus_moln_korningar (task_id, forsok, byggorder_id)
+  values (v_task, (select forsok from agent_tasks where id = v_task), o.id)
+  returning id into v_id;
+  perform set_config('zeus.moln_korning_fn', '', true);
+  insert into agent_events (task_id, event_type, data)
+  values (v_task, 'moln_begard', jsonb_build_object('korning_id', v_id, 'byggorder', o.id));
+  perform zeus_moln_dispatch(v_id);
+  return v_id;
+end $$;
+revoke all on function zeus_moln_begar_bygge_intern() from public, anon, authenticated, service_role;
+
+-- 212:s startgrind, kopierad i sin helhet; tillägget (252) är det globala låset före hindret. Låset tas efter
+-- körningens radlås, i samma ordning som avslutet (radlås, sedan begäran av nästa körning).
+create or replace function zeus_moln_start(p_korning uuid, p_github_run_id bigint)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  k zeus_moln_korningar;
+  v_hinder text;
+begin
+  if zeus_request_role() <> 'service_role' then
+    raise exception 'zeus_spärr: bara molnflödet startar en molnkörning';
+  end if;
+  if p_github_run_id is null or p_github_run_id <= 0 then
+    raise exception 'zeus_spärr: run_id krävs';
+  end if;
+  select * into k from zeus_moln_korningar where id = p_korning for update;
+  if not found then raise exception 'zeus_spärr: okänd molnkörning'; end if;
+  if k.status = 'startad' and k.github_run_id = p_github_run_id then return k.task_id; end if;
+  if k.status <> 'begard' then raise exception 'zeus_spärr: molnkörningen är redan %', k.status; end if;
+  perform zeus_budget_globalt_lasa();  -- 252
+  v_hinder := case when k.byggorder_id is null then zeus_moln_hinder(p_korning)
+                    else zeus_moln_bygghinder(p_korning) end;
+  if v_hinder is not null then
+    perform set_config('zeus.moln_korning_fn', '1', true);
+    update zeus_moln_korningar
+       set status = 'avbruten', klar_at = now(), sekunder = 0, ore_per_minut = 0, kostnad_sek = 0,
+           orsak = 'stoppad_fore_start:' || v_hinder
+     where id = p_korning;
+    perform set_config('zeus.moln_korning_fn', '', true);
+    insert into agent_events (task_id, event_type, data)
+    values (k.task_id, 'moln_stoppad_fore_start', jsonb_build_object('korning_id', p_korning, 'orsak', v_hinder));
+    return null;
+  end if;
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  update zeus_moln_korningar set status = 'startad', github_run_id = p_github_run_id, startad_at = now()
+   where id = p_korning;
+  perform set_config('zeus.moln_korning_fn', '', true);
+  return k.task_id;
+end $$;
+revoke all on function zeus_moln_start(uuid, bigint) from public, anon, authenticated;
+
+-- 063:s leveransrapport, kopierad i sin helhet; tillägget (252) är att manad_sek tar med molnets kostnad
+-- (zeus_moln_manad_kostnad), som det gemensamma taket gör (granskning av #590, P3).
+create or replace function zeus_leveransrapport(p_fran date, p_till date)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  t_fran timestamptz := p_fran::timestamp at time zone 'Europe/Stockholm';
+  t_till timestamptz := (p_till + 1)::timestamp at time zone 'Europe/Stockholm';
+  tak numeric := zeus_boardos_tal('boardos.manadstak_sek');
+begin
+  if p_fran is null or p_till is null or p_till < p_fran or p_till - p_fran > 92 then
+    raise exception 'zeus_spärr: perioden ska vara 1–93 dagar';
+  end if;
+  return jsonb_build_object(
+    'period', jsonb_build_object('fran', p_fran, 'till', p_till),
+    'bestallningar', jsonb_build_object(
+      'per_status', coalesce((select jsonb_object_agg(status, n) from
+                     (select status, count(*) as n from zeus_bestallning_status group by status) x), '{}'::jsonb),
+      'nya', (select count(*) from zeus_bestallningar where created_at >= t_fran and created_at < t_till),
+      'levererade', coalesce((select jsonb_agg(jsonb_build_object(
+                       'titel', b.titel, 'branch', k.branch, 'commit', left(k.commit_sha, 12),
+                       'tester', k.tester -> 'antal', 'misslyckade', k.tester -> 'misslyckade',
+                       'kvitto_at', k.created_at) order by k.created_at)
+                     from zeus_leveranskvitton k join zeus_bestallningar b on b.id = k.bestallning_id
+                     where (k.tester ->> 'ok')::boolean and k.created_at >= t_fran and k.created_at < t_till), '[]'::jsonb),
+      'stoppade', (select count(distinct l.bestallning_id) from zeus_bestallning_logg l
+                   where l.till = 'stoppad' and l.created_at >= t_fran and l.created_at < t_till)),
+    'blockerare', jsonb_build_object(
+      'eskaleringar', coalesce((select jsonb_agg(jsonb_build_object(
+                         'titel', titel, 'kod', kod, 'fraga', fraga, 'sedan', created_at) order by created_at)
+                       from zeus_eskaleringar_oppna), '[]'::jsonb),
+      'vantar_godkannande', coalesce((select jsonb_agg(jsonb_build_object(
+                               'titel', titel, 'utlatande', utlatande_kod, 'sedan', updated_at) order by updated_at)
+                             from zeus_bestallning_status where status = 'vantar_godkannande'), '[]'::jsonb),
+      'felko', (select count(*) from zeus_felko),
+      'felko_nya', (select count(*) from zeus_felko where felko_at >= t_fran and felko_at < t_till)),
+    'budget', jsonb_build_object(
+      'period_sek', round(coalesce((select sum(kostnad_sek) from zeus_vaxel_log
+                                    where created_at >= t_fran and created_at < t_till), 0), 2),
+      'manad_sek', round(zeus_manad_kostnad(null) + zeus_moln_manad_kostnad(), 2),  -- 252
+      'tak_sek', tak,
+      'uppdrag_utan_budget_kvar', (select count(*) from zeus_uppdrag_budget
+                                   where kvar_sek <= 0 and created_at >= t_fran and created_at < t_till)),
+    'drift', jsonb_build_object(
+      'dygn', (select count(*) from zeus_drift_dygn where dag between p_fran and p_till),
+      'stabila_dygn', (select count(*) from zeus_drift_dygn where dag between p_fran and p_till and stabil),
+      'roda_sjalvtester', (select count(*) from zeus_drift_dygn
+                           where dag between p_fran and p_till and sjalvtester_ok is false)));
+end $$;
+revoke execute on function zeus_leveransrapport(date, date) from public, anon, authenticated;
 
 -- ================================================================ 4. budgetfrågorna och svepet
 
@@ -716,7 +883,7 @@ select cron.schedule('zeus-takt-larm', '*/10 * * * *', 'select zeus_takt_larm()'
 revoke all on function zeus_obegransad_sek() from public, anon, authenticated;
 grant execute on function zeus_obegransad_sek() to service_role;
 revoke all on function zeus_smatak_prov() from public, anon, authenticated, service_role;
-revoke all on function zeus_moln_manadstak_nat(numeric, numeric) from public, anon, authenticated, service_role;
+revoke all on function zeus_moln_manadstak_nat(numeric, numeric, uuid) from public, anon, authenticated, service_role;
 revoke all on function zeus_moln_manad_kostnad() from public, anon, authenticated, service_role;
 revoke all on function zeus_budget_global_total() from public, anon, authenticated, service_role;
 revoke all on function zeus_inga_smatak_kor_igen(uuid) from public, anon, authenticated, service_role;
@@ -6889,7 +7056,7 @@ declare
   r jsonb; v jsonb;
   ide uuid; p uuid; o uuid; tk uuid; ws uuid; q uuid; lid uuid; o2 uuid; t2 uuid;
   pr zeus_model_prices;
-  msg text; fel text; b0 numeric; n int;
+  msg text; fel text; b0 numeric; n int; w numeric; mt uuid; mk uuid;
   bed jsonb := jsonb_build_object('typ', 'kod', 'svarighet', 'medel', 'min_niva', 2, 'tokens_in', 200000, 'tokens_out', 20000,
                                   'minuter', 6, 'risk_tid', 'lag', 'dela', false, 'delningsforslag', '[]'::jsonb,
                                   'motivering', 'Selftest 252: en del som kostar mer än orderns budget.');
@@ -7086,11 +7253,11 @@ begin
     end;
     -- Molnet: en ny körning (värsta fall 30 min × 8 öre = 2,40 kr) ryms inte under taket +1 kr, men under taket +3 kr.
     update zeus_installningar set varde = '8' where nyckel = 'moln.ore_per_minut';
-    if msg is null and not zeus_moln_manadstak_nat(0, 0) then
+    if msg is null and not zeus_moln_manadstak_nat(0, 0, null) then
       msg := 'molnets hinder ser inte det gemensamma taket';
     end if;
     update zeus_installningar set varde = to_jsonb(ceil(zeus_budget_global_total()) + 3) where nyckel = 'budget.manadstak_totalt_sek';
-    if msg is null and zeus_moln_manadstak_nat(1000, 1000) then
+    if msg is null and zeus_moln_manadstak_nat(1000, 1000, null) then
       msg := 'molnet stoppades under taket';
     end if;
     -- Molnets kostnad ingår i det gemensamma taket: en avslutad körning på 4 kr i månaden och en begärd körning
@@ -7119,6 +7286,10 @@ begin
         if (select total_sek from board_budget_status()) <> zeus_budget_global_total() then
           fel := coalesce(fel, 'styrelsens total visar inte molnet');
         end if;
+        if (zeus_leveransrapport(current_date, current_date) #>> '{budget,manad_sek}')::numeric
+           <> round(zeus_manad_kostnad(null) + zeus_moln_manad_kostnad(), 2) then
+          fel := coalesce(fel, 'leveransrapportens månadskostnad visar inte molnet');
+        end if;
         raise exception 'zeus_selftest_252_inre';
       exception when others then
         perform set_config('zeus.moln_korning_fn', '', true);
@@ -7128,19 +7299,19 @@ begin
     end if;
     update zeus_installningar set varde = '100000' where nyckel = 'budget.manadstak_totalt_sek';
     update zeus_installningar set varde = '0' where nyckel = 'moln.tak_sek_per_manad';
-    if msg is null and zeus_moln_manadstak_nat(1000, 5) then
+    if msg is null and zeus_moln_manadstak_nat(1000, 5, null) then
       msg := 'molnets eget tak (0 kr) stoppar fortfarande';
     end if;
     perform set_config('zeus.smatak_prov', '1', true);
-    if msg is null and not zeus_moln_manadstak_nat(0, 1) then
+    if msg is null and not zeus_moln_manadstak_nat(0, 1, null) then
       msg := 'i prov gäller inte molnets eget tak';
     end if;
     perform set_config('zeus.smatak_prov', '', true);
     update zeus_installningar set varde = '100' where nyckel = 'moln.tak_sek_per_manad';
     test := 'det gemensamma månadstaket stoppar växeln och molnet, och molnets kostnad ingår i det; molnets eget tak är borta';
     ok := msg is null
-      and pg_get_functiondef('zeus_moln_bygghinder(uuid)'::regprocedure) like '%if zeus_moln_manadstak_nat(v_manad, (v_aktiva + 1) * zeus_moln_timeout_min() * v_ore / 100) then%'
-      and pg_get_functiondef('zeus_moln_hinder(uuid)'::regprocedure) like '%if zeus_moln_manadstak_nat(v_manad, zeus_moln_timeout_min() * v_ore / 100) then%';
+      and pg_get_functiondef('zeus_moln_bygghinder(uuid)'::regprocedure) like '%if zeus_moln_manadstak_nat(v_manad, (v_aktiva + 1) * zeus_moln_timeout_min() * v_ore / 100, p_egen) then%'
+      and pg_get_functiondef('zeus_moln_hinder(uuid)'::regprocedure) like '%if zeus_moln_manadstak_nat(v_manad, zeus_moln_timeout_min() * v_ore / 100, p_egen) then%';
     detalj := coalesce(msg, 'ok'); return next;
 
     -- 7. Loop-skyddet: samma felsignatur två gånger i rad på olika nivåer stoppar bygget (203), utan budget.
@@ -7237,6 +7408,69 @@ begin
     ok := msg is null;
     detalj := coalesce(msg, 'ok'); return next;
 
+    -- 10. Molnets start räknar inte den egna körningen två gånger (granskning av #590, P2): under ett tak som rymmer
+    -- exakt en körning (värsta fall 30 min × 8 öre = 2,40 kr) begärs en körning, och den startar; en andra ryms inte.
+    -- Begäran och starten tar det globala låset före hindret (P3).
+    msg := null;
+    begin
+      fel := null;
+      perform set_config('request.jwt.claims', '', true);
+      update agent_workers set enabled = false where enabled;
+      if exists (select 1 from agent_workers where name = 'zeus-cloud') then
+        update agent_workers set enabled = true where name = 'zeus-cloud';
+      else
+        insert into agent_workers (name, enabled, capabilities) values ('zeus-cloud', true, array['board', 'cloud']);
+      end if;
+      update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.molnet', 'exekverare.molnet');
+      update zeus_installningar set varde = 'true' where nyckel = 'exekverare.via_vaxel';
+      update zeus_installningar set varde = '8' where nyckel = 'moln.ore_per_minut';
+      insert into agent_tasks (goal, workspace_id, created_at)
+      values ('[TEXTLÄGE] självtest 252 molnstart', (select id from zeus_workspaces where slug = 'zeus'), '2000-01-01')
+      returning id into mt;
+      w := zeus_moln_timeout_min() * 8 / 100.0;
+      b0 := zeus_budget_global_total();
+      -- Taket är ett heltal: ceil(b0 + w) rymmer en körning, och eftersom w > 1 kr ryms inte en andra (b0 + 2w).
+      if w <= 1 then raise exception 'startprovet: värsta fallet % kr är för litet', w; end if;
+      update zeus_installningar set varde = to_jsonb(ceil(b0 + w)) where nyckel = 'budget.manadstak_totalt_sek';
+      update zeus_installningar set varde = 'true' where nyckel = 'exekverare.molnet';
+      if zeus_moln_hinder() is not null then
+        fel := 'en körning som ryms under taket hindras: ' || zeus_moln_hinder();
+      end if;
+      mk := zeus_moln_begar();
+      if fel is null and mk is null then
+        fel := 'ingen körning begärdes';
+      elsif fel is null and zeus_budget_global_total() <> b0 + w then
+        fel := 'den begärda körningen räknas inte med sitt värsta fall: ' || (zeus_budget_global_total() - b0) || ' kr';
+      elsif fel is null and zeus_moln_hinder(mk) is not null then
+        fel := 'den egna körningen räknas två gånger i hindret: ' || zeus_moln_hinder(mk);
+      elsif fel is null and zeus_moln_bygghinder(mk) is not null then
+        fel := 'den egna körningen räknas två gånger i byggets hinder: ' || zeus_moln_bygghinder(mk);
+      elsif fel is null and not zeus_moln_manadstak_nat(0, 0, null) then
+        fel := 'en andra körning ryms under taket';
+      end if;
+      if fel is null then
+        perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+        if zeus_moln_start(mk, 252254) is distinct from (select task_id from zeus_moln_korningar where id = mk) then
+          fel := 'körningen startade inte: ' || coalesce((select orsak from zeus_moln_korningar where id = mk), 'ingen orsak');
+        elsif not exists (select 1 from zeus_moln_korningar where id = mk and status = 'startad' and github_run_id = 252254) then
+          fel := 'körningen blev inte startad';
+        end if;
+        perform set_config('request.jwt.claims', '', true);
+      end if;
+      raise exception 'zeus_selftest_252_inre';
+    exception when others then
+      perform set_config('request.jwt.claims', '', true);
+      perform set_config('zeus.moln_korning_fn', '', true);
+      if sqlerrm <> 'zeus_selftest_252_inre' then fel := coalesce(fel, 'startprovet: ' || sqlerrm); end if;
+      msg := fel;
+    end;
+    test := 'molnet: en begärd körning som ryms under taket startar (den räknas en gång), och begäran och starten tar det globala låset';
+    ok := msg is null
+      and pg_get_functiondef('zeus_moln_start(uuid,bigint)'::regprocedure) like '%perform zeus_budget_globalt_lasa();  -- 252%v_hinder := %'
+      and pg_get_functiondef('zeus_moln_begar_intern()'::regprocedure) like '%perform zeus_budget_globalt_lasa();  -- 252%v_hinder := zeus_moln_hinder();%'
+      and pg_get_functiondef('zeus_moln_begar_bygge_intern()'::regprocedure) like '%perform zeus_budget_globalt_lasa();  -- 252%v_hinder := zeus_moln_bygghinder();%';
+    detalj := coalesce(msg, 'ok'); return next;
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', '', true);
@@ -7251,12 +7485,12 @@ begin
     end if;
   end;
 
-  -- 10. Rättigheter: inget nytt för API-rollerna.
+  -- 11. Rättigheter: inget nytt för API-rollerna.
   test := 'rättigheter: API-rollerna når inte provflaggan, svepet, omstarten, molnets tak eller larmet';
   ok := not has_function_privilege('authenticated', 'zeus_smatak_prov()', 'execute')
     and not has_function_privilege('service_role', 'zeus_smatak_prov()', 'execute')
     and not has_function_privilege('service_role', 'zeus_inga_smatak_kor_igen(uuid)', 'execute')
-    and not has_function_privilege('service_role', 'zeus_moln_manadstak_nat(numeric,numeric)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_moln_manadstak_nat(numeric,numeric,uuid)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_takt_larm()', 'execute')
     and not has_function_privilege('service_role', 'zeus_takt_sek_timme()', 'execute')
     and not has_function_privilege('anon', 'zeus_obegransad_sek()', 'execute')

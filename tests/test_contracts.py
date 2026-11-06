@@ -1000,7 +1000,14 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("if new.task_id is not null and zeus_smatak_prov() then", reserve)
         # Molnet: det gemensamma taket i stället för molnets eget.
         self.assertIn("select zeus_manad_kostnad(null) + zeus_budget_reserverat() + zeus_moln_manad_kostnad()", sql)
-        self.assertIn("else zeus_budget_global_total()\n                   + zeus_moln_timeout_min()", sql)
+        self.assertIn("else zeus_budget_global_total()\n                   + case when exists (select 1 from zeus_moln_korningar k\n"
+                      "                                        where k.id = p_egen and k.status in ('begard', 'startad'))\n"
+                      "                          then 0", sql, "den egna körningen räknas en gång (#590, P2)")
+        for fn in ("zeus_moln_start(p_korning uuid, p_github_run_id bigint)", "zeus_moln_begar_intern()",
+                   "zeus_moln_begar_bygge_intern()"):
+            kropp = sql[sql.index("create or replace function " + fn):]
+            kropp = kropp[:kropp.index("end $$;")]
+            self.assertIn("perform zeus_budget_globalt_lasa();  -- 252", kropp, fn)
         self.assertIn("('zeus.takt_larm_sek_per_timme', '500', '500',", sql)
         self.assertIn("select cron.schedule('zeus-takt-larm', '*/10 * * * *', 'select zeus_takt_larm()');", sql)
         utan_kroppar = re.sub(r"(\$\w*\$).*?\1", "", sql, flags=re.S)

@@ -1,4 +1,4 @@
--- 252: inga småtak (Tobias 2026-11-06). Självtestet zeus_selftest_inga_smatak_252 ska vara grönt i alla tio delar och
+-- 252: inga småtak (Tobias 2026-11-06). Självtestet zeus_selftest_inga_smatak_252 ska vara grönt i alla elva delar och
 -- inte lämna något efter sig. Mutationsproven sätter tillbaka ett småtak (orderns, planens, körningens, uppdragets,
 -- arbetsytans, växelns, molnets eller modellens), tar bort omstarten utan höjning eller att budgetfrågan blir inaktuell,
 -- eller tar bort det som ska stå kvar (det gemensamma månadstaket, loop-skyddet, nödstoppet, takt-larmet och
@@ -27,7 +27,7 @@ begin
           || coalesce((select string_agg(x.nyckel || x.varde::text, '|' order by x.nyckel) from zeus_installningar x), ''))
     into efter;
   if fel <> '' then raise exception '252: självtestet är rött: %', fel; end if;
-  if n <> 10 then raise exception '252: självtestet gav % rader, väntade 10', n; end if;
+  if n <> 11 then raise exception '252: självtestet gav % rader, väntade 11', n; end if;
   if fore <> efter then raise exception '252: självtestet lämnade försök, händelser, frågor, anrop, ordrar eller inställningar efter sig'; end if;
   if coalesce(current_setting('zeus.smatak_prov', true), '') <> '' then raise exception '252: provflaggan står kvar efter självtestet'; end if;
 end $$;
@@ -109,7 +109,7 @@ select pg_temp.mutera252('zeus_vaxel_reserve_guard()', E'perform zeus_budget_glo
 rollback;
 -- L. Molnet utan det gemensamma månadstaket: prov 6 rött.
 begin;
-select pg_temp.mutera252('zeus_moln_manadstak_nat(numeric,numeric)',
+select pg_temp.mutera252('zeus_moln_manadstak_nat(numeric,numeric,uuid)',
                          'else zeus_budget_global_total()', 'else 0 * zeus_budget_global_total()', array[6], 'molnet utan månadstak');
 rollback;
 -- L2. Det gemensamma taket utan molnets kostnad (anropet släpps igenom fast molnet har förbrukat): prov 6 rött.
@@ -123,8 +123,43 @@ select pg_temp.mutera252('zeus_moln_manad_kostnad()', 'then greatest(coalesce(k.
 rollback;
 -- M. Molnets byggkörning utan hindret för månadstaket: prov 6 rött.
 begin;
-select pg_temp.mutera252('zeus_moln_bygghinder(uuid)', 'if zeus_moln_manadstak_nat(v_manad, (v_aktiva + 1) * zeus_moln_timeout_min() * v_ore / 100) then',
+select pg_temp.mutera252('zeus_moln_bygghinder(uuid)', 'if zeus_moln_manadstak_nat(v_manad, (v_aktiva + 1) * zeus_moln_timeout_min() * v_ore / 100, p_egen) then',
                          'if false then', array[6], 'molnets byggkörning utan månadstak');
+rollback;
+-- M2. Den egna körningen räknas två gånger när den startas (granskning av #590, P2): prov 10 rött.
+begin;
+select pg_temp.mutera252('zeus_moln_manadstak_nat(numeric,numeric,uuid)', 'where k.id = p_egen and k.status in (''begard'', ''startad''))',
+                         'where false)', array[10], 'egna körningen två gånger');
+rollback;
+-- M3. Molnets hinder prövar utan den egna körningen: prov 10 rött.
+begin;
+select pg_temp.mutera252('zeus_moln_hinder(uuid)', 'v_ore / 100, p_egen) then  -- 252', 'v_ore / 100, null) then  -- 252',
+                         array[10], 'hindret utan den egna körningen');
+rollback;
+-- M4. Byggets hinder prövar utan den egna körningen: prov 10 rött.
+begin;
+select pg_temp.mutera252('zeus_moln_bygghinder(uuid)', 'v_ore / 100, p_egen) then  -- 252', 'v_ore / 100, null) then  -- 252',
+                         array[10], 'byggets hinder utan den egna körningen');
+rollback;
+-- M5. Starten utan det globala låset (P3): prov 10 rött.
+begin;
+select pg_temp.mutera252('zeus_moln_start(uuid,bigint)', E'perform zeus_budget_globalt_lasa();  -- 252\n', '',
+                         array[10], 'starten utan låset');
+rollback;
+-- M6. Begäran utan det globala låset (P3): prov 10 rött.
+begin;
+select pg_temp.mutera252('zeus_moln_begar_intern()', E'perform zeus_budget_globalt_lasa();  -- 252\n', '',
+                         array[10], 'begäran utan låset');
+rollback;
+-- M7. Byggbegäran utan det globala låset (P3): prov 10 rött.
+begin;
+select pg_temp.mutera252('zeus_moln_begar_bygge_intern()', E'perform zeus_budget_globalt_lasa();  -- 252\n', '',
+                         array[10], 'byggbegäran utan låset');
+rollback;
+-- M8. Leveransrapportens månadskostnad utan molnet (P3): prov 6 rött.
+begin;
+select pg_temp.mutera252('zeus_leveransrapport(date,date)', 'round(zeus_manad_kostnad(null) + zeus_moln_manad_kostnad(), 2)',
+                         'round(zeus_manad_kostnad(null), 2)', array[6], 'rapporten utan molnet');
 rollback;
 -- N. Loop-skyddet borta (203:s samma fel på olika nivåer): prov 7 rött.
 begin;
@@ -159,13 +194,13 @@ begin;
 select pg_temp.mutera252('zeus_takt_sek_timme()', 'where v.status in (''reserverad'', ''klar'', ''fel'', ''osaker'') and v.created_at > now() - interval ''1 hour''',
                          'where false', array[9], 'larmet utan växeln');
 rollback;
--- U. Larmet når en API-roll: prov 10 rött.
+-- U. Larmet når en API-roll: prov 11 rött.
 begin;
 grant execute on function zeus_takt_larm() to authenticated;
-select pg_temp.rott('larmet för authenticated', array[10]);
+select pg_temp.rott('larmet för authenticated', array[11]);
 rollback;
--- V. Reservationsgrinden utan SECURITY DEFINER (159): prov 10 rött.
+-- V. Reservationsgrinden utan SECURITY DEFINER (159): prov 11 rött.
 begin;
 alter function zeus_vaxel_reserve_guard() security invoker;
-select pg_temp.rott('grinden utan security definer', array[10]);
+select pg_temp.rott('grinden utan security definer', array[11]);
 rollback;
