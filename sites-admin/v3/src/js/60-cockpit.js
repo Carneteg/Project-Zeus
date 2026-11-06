@@ -532,11 +532,11 @@ function ckBeslutStack(d){
 const CK_LARM=new Set(['merge_vakt','ddl_vakt']);
 function ckLarmIds(agarRader){return new Set((agarRader||[]).filter(a=>a&&CK_LARM.has(a.fragat_av)).map(a=>a.id));}
 function ckUtanLarm(d){return d.beslut.filter(b=>!(d.larm&&d.larm.has(b.id)));}
-function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett,kostLage=''){
+function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett,kostLage='',tillagg=''){
  const n=ckUtanLarm(d).length,larm=d.beslut.length-n;
  return '<div class="ck-huvud" data-ck-k="huvud">'
   +'<span class="ck-chip">'+esc(etikett)+'</span>'
-  +'<div class="ck-piller"><span>'+esc(ckFlik==='agenter'?'AGENTER':'PROJEKT')+' <b>'+ckTalSpan(aktiva,'int')+'/'+esc(String(totalt))+'</b> aktiva</span>'
+  +'<div class="ck-piller"><span>'+esc(ckFlik==='agenter'?'AGENTER':'PROJEKT')+' <b>'+ckTalSpan(aktiva,'int')+'/'+esc(String(totalt))+'</b> aktiva'+esc(tillagg)+'</span>'
   +'<a href="#beslut" class="ck-raknare'+(n?' har':'')+'"><b>'+ckTalSpan(n,'int')+'</b> beslut väntar</a>'
   +(larm>0?'<a href="#beslut" class="ck-larmlank">+'+esc(String(larm))+' larm</a>':'')
   +'<span>FELKÖ <b>'+ckTalSpan(d.felko.length,'int')+'</b></span>'
@@ -666,9 +666,11 @@ function ckVyHtml(d){
  }else{
   const m=ckProjektModell(d);
   const totalt=d.celler.find(c=>c.niva==='totalt');
-  huvud=ckHuvud(d,'PROJEKTKARTA · CELLNIVÅ',m.projekt.filter(q=>['arbetar','vantar','tyst'].includes(q.lage)).length,m.projekt.length,
+  // Rubriken räknar samma vanliga projekt som pipelinen (#553: självbygget räknas inte som ett projekt), med
+  // samma arkivfilter som kartan och korten. Självbygget nämns för sig.
+  huvud=ckHuvud(d,'PROJEKTKARTA · CELLNIVÅ',m.vanliga.filter(q=>['arbetar','vantar','tyst'].includes(q.lage)).length,m.vanliga.length,
    // Utan totalraden är månadens kostnad okänd (korten blandar månad och köpt sedan start); den summeras inte.
-   totalt?ckTal(totalt.forbrukat_manad_sek):0,totalt?ckTal(totalt.budget_sek):0,'PORTFÖLJ DENNA MÅNAD',totalt?'':'okand');
+   totalt?ckTal(totalt.forbrukat_manad_sek):0,totalt?ckTal(totalt.budget_sek):0,'PORTFÖLJ DENNA MÅNAD',totalt?'':'okand',m.sjalv.length?' + självbygget':'');
   karta=ckKartaProjekt(d,m);kort=ckKortProjekt(d,m);titel='Pipeline · projektens färd genom faserna';tagg='LIVE · zeus_projekt_puls';
   arkiv=m.dolda?'<button type="button" class="mini ck-arkivknapp" data-ck-arkiv aria-pressed="'+ckVisaArkiv+'">'+esc(ckVisaArkiv?'Dölj arkiverade ('+m.dolda+')':'Visa arkiverade ('+m.dolda+')')+'</button>':'';
  }

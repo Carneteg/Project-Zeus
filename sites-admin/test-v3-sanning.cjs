@@ -83,7 +83,8 @@ function setup(data, { fel = new Set() } = {}) {
   const j3 = await setup(bas(), { fel: new Set(['agent_events']) }).ctx.lasJobbLage();
   assert(!j3.farska.size && s.ctx.jobbText(j3) === 'Jobb: okänt (2 körs enligt kön, signalerna kunde inte läsas)', 'oläsbara signaler: inget räknas som pågående');
   assert.equal(s.ctx.jobbAntal(j3), null, 'oläsbara signaler med uppdrag som körs: antalet är okänt, inte 0');
-  { const d = bas(); d.agent_tasks = []; const j4 = await setup(d, { fel: new Set(['agent_events']) }).ctx.lasJobbLage(); assert.equal(s.ctx.jobbAntal(j4), 0, 'inga uppdrag körs: 0 även utan signaler'); }
+  { const d = bas(); d.agent_tasks = []; const j4 = await setup(d, { fel: new Set(['agent_events']) }).ctx.lasJobbLage(); assert.equal(s.ctx.jobbAntal(j4), 0, 'inga uppdrag körs: 0 även utan signaler');
+    const j5 = await setup(d, { fel: new Set(['agent_events']) }).ctx.lasJobbLage([U(71)]); assert.equal(s.ctx.jobbAntal(j5), null, 'körningar med uppdrag men oläsbara signaler: okänt'); }
   { const sh = setup(bas(), { fel: new Set(['agent_events']) }); await sh.ctx.vyHem();
     assert(!/data-mc-tal="hem-jobb"/.test(sh.h()) && sh.h().includes('signalerna kunde inte läsas'), 'Hem: okänt antal jobb när signalerna inte kan läsas'); }
 

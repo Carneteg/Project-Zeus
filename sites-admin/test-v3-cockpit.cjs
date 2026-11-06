@@ -157,7 +157,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(h.includes('■ PAUSAD') && /class="flode pausad"/.test(h), 'pausat projekt dämpat med text');
   // Cockpit A: arkiverade och avvecklade celler döljs som standard; knappen visar dem.
   assert(!h.includes('Kain') && h.includes('data-ck-arkiv') && h.includes('Visa arkiverade (1)'), 'det dödade projektet döljs och knappen säger hur många');
-  assert(/PROJEKT <b>.*?\/3<\/b> aktiva/.test(h) && h.includes('Pipeline med 3 projekt') && (h.match(/class="ck-kort[^"]*" data-ck-k="kort:prj:/g) || []).length === 3, 'rubriken, kartan och korten räknar samma urval');
+  assert(/PROJEKT <b>.*?\/3<\/b> aktiva/.test(h) && h.includes('Pipeline med 3 projekt') && (h.match(/class="ck-kort[^"]*" data-ck-k="kort:prj:/g) || []).length === 3, 'rubriken, kartan och korten räknar samma urval (arkivfiltret)');
   s.skicka('document', 'click', { target: { closest: (v) => (v === 'button[data-ck-arkiv]' ? {} : null), matches: () => false } });
   h = s.h();
   assert(h.includes('■ DÖDAD') && /class="flode dodad"/.test(h) && h.includes('>✕</text>') && h.includes('Dölj arkiverade (1)'), 'med knappen: dödat projekt grått med ✕');
@@ -200,7 +200,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert(!hz.includes('PAUSAT · VÄNTAR'), 'ingen "PAUSAT · VÄNTAR" i MARKNAD');
     assert(hz.includes('>Självbygge</text>') && hz.includes('>1/5</text>') && hz.includes('1 av 5 delar klara'), 'etiketten Självbygge och delarna som ring (1/5)');
     assert(hz.includes('Pipeline med 3 projekt'), 'självbygget räknas inte som ett projekt i pipelinen (och det dödade är dolt)');
-    assert(/PROJEKT <b>.*?\/4<\/b> aktiva/.test(hz) && (hz.match(/data-ck-k="kort:prj:/g) || []).length === 4, 'rubrikens antal räknar samma urval som korten: tre projekt och självbygget');
+    assert(/PROJEKT <b>.*?\/3<\/b> aktiva \+ självbygget/.test(hz), 'rubrikens antal räknar samma tre vanliga projekt som pipelinen, utan självbygget (#553); självbygget nämns för sig');
     assert(hz.includes('data-ck-nod="prj:' + PZ + '"') && hz.includes('role="button"'), 'satelliten är klickbar');
     sz.ctx.ckOppnaLada('prj:' + PZ);
     assert(sz.h().includes('cockpit-lada oppna') && sz.h().includes('<h3>Zeus</h3>'), 'ett klick öppnar fortfarande cellen');

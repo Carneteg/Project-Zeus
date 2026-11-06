@@ -74,13 +74,14 @@ async function jobbLasTabell(q,namn){const {data,error}=await q;if(error||!Array
 // Svar: {fel, uppdrag, signal: Map(task_id -> ms), farska: Set(task_id), projekt: Set(project_id)}.
 // Kan uppdragen inte läsas är fel satt och antalet okänt; kan bara signalerna inte läsas räknas inget som färskt.
 async function lasJobbLage(extraIds=[],vaxel=[],nu=Date.now()){
- const ut={fel:null,signalFel:null,uppdrag:[],signal:new Map(),farska:new Set(),projekt:new Set(),utanSignal:0};
+ const ut={extra:0,fel:null,signalFel:null,uppdrag:[],signal:new Map(),farska:new Set(),projekt:new Set(),utanSignal:0};
  try{
   const d=await jobbLasTabell(sb.from('agent_tasks').select('id,status,claimed_by,board_project_id,projekt_id').in('status',JOBB_AKTIVA).limit(200),'Uppdragen som körs');
   if(!d.every(jobbArUppdrag))throw new Error('Uppdragen som körs har oväntad form');
   ut.uppdrag=d.filter(t=>JOBB_AKTIVA.includes(t.status));
  }catch(e){ut.fel=String(e?.message||e);}
  const ids=[...new Set([...ut.uppdrag.map(t=>t.id),...extraIds.filter(x=>typeof x==='string')])];
+ ut.extra=extraIds.filter(x=>typeof x==='string').length;
  const satt=(id,t)=>{const ms=Date.parse(t);if(id&&Number.isFinite(ms)&&ms>(ut.signal.get(id)||0))ut.signal.set(id,ms);};
  for(const r of vaxel||[])if(r&&r.task_id&&ids.includes(r.task_id)){satt(r.task_id,r.created_at);satt(r.task_id,r.updated_at);}
  if(ids.length){
@@ -105,7 +106,8 @@ async function lasJobbLage(extraIds=[],vaxel=[],nu=Date.now()){
 // då går det inte att avgöra vilka som verkligen arbetar, och 0 vore fel.
 function jobbAntal(j,extraFarska=0){
  if(!j||j.fel)return null;
- if(j.signalFel&&j.uppdrag.length)return null;
+ // Också när körningar i zeus_trad_korningar pekar på uppdrag: utan signaler går de inte att avgöra.
+ if(j.signalFel&&(j.uppdrag.length||j.extra))return null;
  return j.uppdrag.filter(t=>j.farska.has(t.id)).length+extraFarska;
 }
 function jobbText(j,extraFarska=0){
