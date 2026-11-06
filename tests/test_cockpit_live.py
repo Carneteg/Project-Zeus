@@ -4,8 +4,9 @@ Sidan är den byggda Kommandobryggan v3 (sites-admin/v3/index.html). Supabase by
 klient (page.route på esm.sh) med radformer enligt kontrakten; inget anrop når produktionen och
 inga nycklar används. Testet visar det vm-provet (sites-admin/test-v3-cockpit.cjs) inte kan:
 
-  * baslinjen animerar inget; en ny rad i växelloggen ger, vid nästa 20 s-läsning, puls på rätt
-    linje och nod, ett datapaket som faktiskt rör sig längs linjen och en ny terminalrad;
+  * baslinjen animerar inget; en ny rad i växelloggen utan pågående jobb ger bara en ny terminalrad
+    (Cockpit A: ingen dekorativ puls); ett jobb med färsk livssignal ger puls på rätt linje och nod och
+    ett datapaket som faktiskt rör sig, och när livssignalen blir inaktuell stannar pulsen;
   * detaljlådan är öppen över läsningen (vyn uppdateras på plats, ritas inte om);
   * Esc stänger lådan;
   * auktoritetsmodalen (#506): "Planera nästa steg" byter till riktningsformuläret, Avbryt stänger och
@@ -76,6 +77,8 @@ LEVERANTORER_JS = r"""() => { const D = window.__ckD, min = m => new Date(Date.n
   lev('gemini_aistudio','Google Gemini (AI Studio)',true), lev('gemini_vertex_eu','Google Gemini (Vertex AI, EU)',true), lev('jev','Jev (TypeSafe AI)',true),
   lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('nebius','Nebius Token Factory (Kimi K3, EU)',false,'Ingen nyckel.'), lev('openai','OpenAI (GPT)',true)];
  D.zeus_trad_korningar = [{meddelande_id: U(700), trad_id: U(690), project_id: U(9), kalla: 'uppdrag', via: 'byggorder', korning_id: U(710), task_id: U(710), status: 'running', kostnad_sek: null, i_budget: true, modell: 'jev/jev-kod', anrop: 1, startad_at: min(3), klar_at: null}];
+ // Cockpit A: körningen har en färsk livssignal (ett steg för 1 min sedan); utan den arbetar inget.
+ D.agent_events = [{task_id: U(710), created_at: min(1)}];
 }"""
 
 
@@ -178,12 +181,21 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(baslinje, {"aktiv": 0, "arbetar": 0}, "baslinjen animerar inget")
         p.click('.ck-kort[data-ck-nod="lev:mistral"]')
         self.assertTrue(p.locator("#ckLada.oppna").is_visible(), "lådan öppnas från kortet")
+        # Cockpit A: en ny rad utan pågående jobb ger en terminalrad men ingen puls.
+        rader = p.locator(".ck-terminal > *").count()
         p.evaluate("""() => { const D = window.__ckD, t = new Date().toISOString();
-            D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[1], id: window.__ckU(199), status: 'reserverad',
+            D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[1], provider: 'mistral', id: window.__ckU(198), status: 'klar',
               created_at: t, updated_at: t}); }""")
+        p.wait_for_function(f"() => document.querySelectorAll('.ck-terminal > *').length > {rader} || document.querySelector('.ck-terminal .ck-ny')", timeout=30000)
+        self.assertEqual(p.locator(".flode.aktiv, .nod.arbetar").count(), 0, "en ny rad utan jobb ger ingen puls")
+        # Ett jobb med färsk livssignal hos Mistral: nästa rad ger puls och paket.
+        p.evaluate("""() => { const D = window.__ckD, U = window.__ckU, t = new Date().toISOString(), min = m => new Date(Date.now() - m * 60000).toISOString();
+            D.zeus_trad_korningar = [{meddelande_id: U(700), trad_id: U(690), project_id: U(9), kalla: 'uppdrag', via: 'byggorder', korning_id: U(720), task_id: U(720), status: 'running', kostnad_sek: null, i_budget: true, modell: 'mistral/mistral-large', anrop: 1, startad_at: min(2), klar_at: null}];
+            D.agent_events = [{task_id: U(720), created_at: t}];
+            D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[0], provider: 'mistral', id: U(199), status: 'reserverad', created_at: t, updated_at: t}); }""")
         p.wait_for_function("() => document.querySelector('.flode.aktiv')", timeout=30000)
         aktiva = p.evaluate("() => [...document.querySelectorAll('.flode.aktiv')].map(e => e.dataset.ckLinje)")
-        self.assertEqual(aktiva, ["lev:mistral"], "bara den leverantör som fick raden pulserar")
+        self.assertEqual(aktiva, ["lev:mistral"], "bara leverantören med ett pågående jobb pulserar")
         lagen = []
         for _ in range(4):
             lagen.append(p.evaluate("""() => { const c = document.querySelector('.paket.aktiv');
@@ -196,10 +208,13 @@ class CockpitLive(unittest.TestCase):
         self.assertTrue(p.locator("#ckLada.oppna").is_visible(), "lådan är kvar öppen efter läsningen")
         p.keyboard.press("Escape")
         self.assertEqual(p.locator("#ckLada.oppna").count(), 0, "Esc stänger lådan")
+        # Livssignalen blir inaktuell (senaste steget 30 min gammalt): pulsen stannar vid nästa läsning.
+        p.evaluate("() => { window.__ckD.agent_events = [{task_id: window.__ckU(720), created_at: new Date(Date.now() - 30 * 60000).toISOString()}]; }")
+        p.wait_for_function("() => !document.querySelector('.flode.aktiv') && !document.querySelector('.nod.arbetar')", timeout=30000)
         self.assertEqual(fel, [])
 
     def test_bred_skarm_som_mockupen(self):
-        """O7b: full bredd bredvid menyn, stacken i högerspalten, korten på en rad, noder som andas."""
+        """O7b: full bredd bredvid menyn, stacken i högerspalten, korten på en rad. Cockpit A: inga noder andas."""
         p, fel = self._sida(viewport={"width": 1920, "height": 1080})
         hoger, kant = p.evaluate("""() => { const i = document.querySelector('.innehall');
             return [document.querySelector('#ckSkal').getBoundingClientRect().right,
@@ -212,7 +227,7 @@ class CockpitLive(unittest.TestCase):
         rader = p.evaluate("() => new Set([...document.querySelectorAll('.ck-kortrad .ck-kort')].map(k => Math.round(k.getBoundingClientRect().top))).size")
         self.assertEqual(rader, 1, "alla kort på en rad")
         andas = p.eval_on_selector('[data-ck-nodg="lev:mistral"] .kropp', "e => getComputedStyle(e).animationName")
-        self.assertEqual(andas, "mcNodAndas", "en levande nod andas även utan ny aktivitet")
+        self.assertEqual(andas, "none", "Cockpit A: en vilande nod andas inte (O7b:s dekorativa andning är borttagen)")
         dod = p.eval_on_selector('[data-ck-nodg="lev:openai"] .kropp', "e => getComputedStyle(e).animationName")
         self.assertEqual(dod, "none", "en stoppad nod andas inte")
         self.assertEqual(fel, [])
@@ -225,7 +240,7 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(animationer, 0, "reduced-motion stänger av all rörelse")
         self.assertEqual(p.evaluate("() => [...document.querySelectorAll('.paket')].filter(e => getComputedStyle(e).display !== 'none').length"), 0)
         text = p.inner_text("#ckSkal")
-        for t in ("STÅR STILL", "PAUSAD", "Refraim", "SYSTEM LIVE"):
+        for t in ("STÅR STILL", "PAUSAD", "Refraim", "Webb ansluten", "Schemaläggare: okänd", "uppdaterad för"):
             self.assertIn(t, text, f"texten {t} finns kvar utan rörelse")
         self.assertEqual(fel, [])
 
