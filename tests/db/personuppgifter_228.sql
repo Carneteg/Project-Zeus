@@ -5,7 +5,8 @@
 -- hämtning, cellradens lås, cellens slug (project-zeus), kravet på pending och anteckningsfunktionen, återställer flaggan och återinför DeepSeek och MiMo i projekt;
 -- varje mutation ska ge rött i rätt prov (selftest.sh skriver ut antalet). En ägaredit av anteckningarna ger inte
 -- rött. Rollprovet (E) prövar datakategorin och växelns uppslag av cellen som de riktiga rollerna.
--- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh.
+-- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh direkt efter migration 228,
+-- före 241, som tar bort kunddataspärren (Tobias 2026-11-06; prövas i tests/db/utan_sparr_241.sql).
 \set ON_ERROR_STOP on
 begin;
 do $$

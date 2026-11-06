@@ -70,11 +70,14 @@ class InternKodIArbetaren(unittest.TestCase):
         self.assertNotIn("make_intern_kod_policy", src, "ingen tillåtelselista: intern kod körs inte alls")
 
 
-class VaxelnTarBaraMolnet(unittest.TestCase):
-    def test_bara_zeus_cloud(self):
+class VaxelnUtanKunddatasparr(unittest.TestCase):
+    """241 (Tobias 2026-11-06): växeln har ingen kunddataspärr och ingen lista över tillåtna anropare för DeepSeek och
+    MiMo; arbetaren kör ändå aldrig intern kod (proven ovan)."""
+
+    def test_ingen_anropslista(self):
         src = (ROOT / "supabase" / "functions" / "vaxel" / "contract.ts").read_text(encoding="utf-8")
-        m = re.search(r'export const KUNDDATA_TILLATNA_ANROPARE = \[([^\]]*)\]', src)
-        self.assertEqual(re.findall(r'"([^"]+)"', m.group(1)), ["zeus-cloud"])
+        self.assertNotIn("export const KUNDDATA_TILLATNA_ANROPARE", src)
+        self.assertNotIn("export const KUNDDATASPARR", src)
 
 
 if __name__ == "__main__":
