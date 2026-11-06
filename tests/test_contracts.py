@@ -1045,7 +1045,18 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("left(case when v_ci is null then o.mal else left(o.mal, 3800 - length(v_ci)) end", gr)
         # Upptagna leverantörer ger väntan (227), inte gaffeln nyckel.
         self.assertIn("v_vanta := 'Utredningen (251): alla anropbara leverantörer utom '", fb)
-        self.assertIn("or zeus_byggorder_vantetak(o.id))", fb)
+        self.assertIn("or zeus_byggorder_vantetak(o.id)\n              or not v_vanta_pa)", fb)
+        # Granskningen av #587 (Qodo): väntans rad sparar en nivå (inte valets tomma k.niva), och molnets urval räknar
+        # kedjans misslyckade leverantörer som upptagna för en utredningsorder (229:s zeus_byggorder_vantar i sin helhet).
+        self.assertIn("coalesce(v_vanta_niva, k.niva),  -- 251", fb)
+        self.assertIn("select f.niva into v_vanta_niva", fb)
+        va = kropp(sql, "zeus_byggorder_vantar(p_order uuid)")
+        va229 = re.search(r"create or replace function zeus_byggorder_vantar\(p_order uuid\).*?\$\$(.*?)\$\$;",
+                          (MIGRATIONS / "229_byggorder_budget.sql").read_text(encoding="utf-8"), re.S).group(1)
+        tillagg = va[va.index("  -- 251: en utredningsorder"):va.index("  end if;\n", va.index("  -- 251: en utredningsorder")) + len("  end if;\n")]
+        self.assertEqual(va.replace(tillagg, ""), va229)
+        self.assertIn("u := u || coalesce(zeus_nasta_atgard_leverantorer(", tillagg)
+        self.assertIn("not like '%zeus_byggorder_budget_sjalv_tak(p_order, false, ''forbedomning_vantan'')%'", forsta.group(0))
         # 249 först: spärren kräver 249:s granskning med miljöfelen, och 249:s ändringar finns kvar i 251:s kopia.
         self.assertIn("to_regprocedure('zeus_ci_bara_miljo(text)') is null", forsta.group(0))
         self.assertIn("not like '%zeus_miljo_omforsok_anvand(o.id)%'", forsta.group(0))

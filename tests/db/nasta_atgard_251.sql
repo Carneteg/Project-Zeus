@@ -1,8 +1,9 @@
 -- 251: nästa åtgärd efter fel (Tobias 2026-11-06). Självtestet zeus_selftest_nasta_atgard_251 ska vara grönt i alla
--- tretton delar, och 245:s (zeus_selftest_korningstak_245) och 229:s (zeus_selftest_byggorder_budget_229) ska också vara
+-- fjorton delar, och 245:s (zeus_selftest_korningstak_245) och 229:s (zeus_selftest_byggorder_budget_229) ska också vara
 -- gröna. Mutationsproven tar bort det 251 lägger till (inaktuella bevis, utredningsordern, gränsen en per plandel,
 -- leverantörsbytet, antalet, undantaget för miljöfel, gaffeln nyckel, frågan när utredningen misslyckats, CI-bevisen,
--- granskningens utredningsorder, backfillens vakter och skäl, uppdraget som avslutas, rättigheterna); varje mutation ska
+-- granskningens utredningsorder, backfillens vakter och skäl, uppdraget som avslutas, väntans nivå och urvalet för en
+-- utredning som väntar, rättigheterna); varje mutation ska
 -- ge rött i rätt prov (selftest.sh skriver ut antalet). Varje mutation görs i en egen transaktion och rullas tillbaka.
 \set ON_ERROR_STOP on
 begin;
@@ -30,7 +31,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.budget_sek || x.status, '|' order by x.id) from zeus_byggorder x), ''))
     into efter;
   if fel <> '' then raise exception '251: självtestet är rött: %', fel; end if;
-  if n <> 13 then raise exception '251: självtestet gav % rader, väntade 13', n; end if;
+  if n <> 14 then raise exception '251: självtestet gav % rader, väntade 14', n; end if;
   if fore <> efter then raise exception '251: självtestet lämnade försök, händelser, frågor, självändringar eller ordrar efter sig'; end if;
 end $$;
 rollback;
@@ -180,8 +181,23 @@ begin;
 select pg_temp.mutera251('zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'set status = ''cancelled'', completed_at = now(), i_felko = false,',
   'set completed_at = now(),', array[2], 'uppdraget avslutas inte');
 rollback;
--- Q. Tjänsterollen når utredningsordern: prov 13 rött.
+-- U. Utredningens väntan sparar valets tomma nivå (null, som före granskningen av #587): prov 13 rött.
+begin;
+select pg_temp.mutera251('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
+  'coalesce(v_vanta_niva, k.niva),  -- 251: utredningens väntan har ingen vald modell (k.niva är null)', 'k.niva,',
+  array[13], 'väntan utan nivå');
+rollback;
+-- V. Urvalet räknar inte kedjans misslyckade leverantörer som upptagna för en utredning: prov 13 rött.
+begin;
+select pg_temp.mutera251('zeus_byggorder_vantar(uuid)', 'if zeus_nasta_atgard_ar_utredning(p_order) then', 'if false then',
+  array[13], 'urvalet släpper för den misslyckade leverantören');
+rollback;
+-- W. Utredningen väntar fast väntan är av (bygge.vanta_pa): prov 13 rött.
+begin;
+select pg_temp.mutera251('zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'or not v_vanta_pa)', ')', array[13], 'väntan trots bygge.vanta_pa av');
+rollback;
+-- Q. Tjänsterollen når utredningsordern: prov 14 rött.
 begin;
 grant execute on function zeus_nasta_atgard_utredningsorder(uuid, uuid, text, text) to service_role;
-select pg_temp.rott('tjänsterollen når utredningsordern', array[13]);
+select pg_temp.rott('tjänsterollen når utredningsordern', array[14]);
 rollback;
