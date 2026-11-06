@@ -1,6 +1,5 @@
 // Växelns rena logik: inget nätverk, ingen databas. Testas i vaxel_test.ts.
-import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, KUNDDATA_CELLENS_ARBETSYTOR, KUNDDATA_NYCKEL_ARBETSYTA, KUNDDATA_TILLATNA_ANROPARE,
-  KUNDDATASPARR } from "./contract.ts";
+import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER } from "./contract.ts";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -539,67 +538,12 @@ export function skipReason(route: Route, allowed: string[], activeProviders: str
   return null;
 }
 
-/** Uppdraget som växeln läser själv (agent_tasks), eller null när anropet saknar task_id eller läsningen misslyckades. */
-export type KundUppdrag = { datakategori?: unknown; workspace_id?: unknown; projekt_id?: unknown; board_project_id?: unknown;
-                             status?: unknown; goal?: unknown } | null;
-/** Anropets sammanhang för kunddataspärren (228). egenCell är sant bara när växeln själv har slagit upp att
- *  uppdragets projekt_id är Zeus egen cell (zeus_projekt_infra.sjalv, exakt repot); anropets kropp räknas aldrig. */
-export type Kundkontext = { workspace: string; workspaceId: string; exekverare: string; uppdrag: KundUppdrag; egenCell?: boolean;
-                            cellorderAktiv?: boolean };
-
-/** 228: varje villkor måste hålla för att en leverantör i KUNDDATASPARR ska få anropet (standardnej). */
-export const KUNDDATA_VILLKOR: readonly (readonly [string, (k: Kundkontext) => boolean])[] = Object.freeze([
-  ["anropet saknar ett uppdrag som går att läsa", (k: Kundkontext) => k.uppdrag !== null && typeof k.uppdrag === "object"],
-  ["uppdraget är inte märkt som Zeus egen kod (datakategori intern_kod)", (k: Kundkontext) => k.uppdrag?.datakategori === "intern_kod"],
-  ["uppdraget hör till en annan arbetsyta än anropet",
-   (k: Kundkontext) => typeof k.workspaceId === "string" && k.uppdrag?.workspace_id === k.workspaceId],
-  ["uppdraget hör inte till Zeus egen cell (växeln slår upp cellen själv)",
-   (k: Kundkontext) => typeof k.uppdrag?.projekt_id === "string" && k.egenCell === true],
-  [`Zeus egen cell körs bara i arbetsytan ${KUNDDATA_CELLENS_ARBETSYTOR.join(" eller ")}`,
-   (k: Kundkontext) => KUNDDATA_CELLENS_ARBETSYTOR.includes(k.workspace)],
-  ["uppdraget hör till ett styrelseprojekt", (k: Kundkontext) => k.uppdrag?.board_project_id === null],
-  // 237: en byggplan eller projektanalys bär projektets underlag, inte Zeus egen kod.
-  ["uppdraget är en byggplan eller projektanalys",
-   (k: Kundkontext) => typeof k.uppdrag?.goal === "string" && !/\[(BYGGPLAN|PROJEKTANALYS)/.test(k.uppdrag.goal)],
-  ["uppdraget körs inte (status claimed eller running)",
-   (k: Kundkontext) => k.uppdrag?.status === "claimed" || k.uppdrag?.status === "running"],
-  ["ingen byggorder i cellen bygger eller granskas med uppdraget", (k: Kundkontext) => k.cellorderAktiv === true],
-  [`anroparen är inte ${KUNDDATA_TILLATNA_ANROPARE.join(" eller ")}`, (k: Kundkontext) => KUNDDATA_TILLATNA_ANROPARE.includes(k.exekverare)],
-] as const);
-
-/** 228 (Tobias 2026-11-05: DeepSeek och MiMo får aldrig kunddata): en leverantör i KUNDDATASPARR hoppas över om
- *  inte alla KUNDDATA_VILLKOR håller. */
-export function kunddataSkip(route: Route, k: Kundkontext,
-                             villkor: readonly (readonly [string, (k: Kundkontext) => boolean])[] = KUNDDATA_VILLKOR): string | null {
-  if (!KUNDDATASPARR.includes(route.provider)) return null;
-  for (const [namn, haller] of villkor) {
-    let ok = false;
-    try { ok = haller(k) === true; } catch { ok = false; }
-    if (!ok) return "leverantören får aldrig kunddata: " + namn;
-  }
-  return null;
-}
-
-/** 228 (Qodo #546): arbetsytan vars nyckel en rutt använder. För Zeus egen cell ligger DeepSeeks och MiMos nycklar
- *  i arbetsytan zeus; allt annat använder anropets arbetsyta. Nyckelns status prövas och nyckeln läses i samma yta. */
-export function nyckelArbetsyta(route: Route, kontext: Kundkontext): string {
-  return KUNDDATASPARR.includes(route.provider) && kunddataSkip(route, kontext) === null ? KUNDDATA_NYCKEL_ARBETSYTA : kontext.workspace;
-}
-
-/** Nyckelstatusen för rutten, ur samma arbetsyta som nyckeln läses i (egen = anropets arbetsyta, cell = zeus). */
-export function nyckelstatusFor<T>(route: Route, kontext: Kundkontext, egen: Map<string, T>, cell: Map<string, T>): T | undefined {
-  return (nyckelArbetsyta(route, kontext) === kontext.workspace ? egen : cell).get(route.provider);
-}
-
-/** Ett steg i kaskaden: skipReason och kunddataspärren (228). Ingen personuppgiftsspärr (Tobias 2026-11-05).
+/** Ett steg i kaskaden: skipReason. Ingen personuppgiftsspärr (228, Tobias 2026-11-05) och ingen kunddataspärr
+ *  (241, Tobias 2026-11-06: "jag säger att deepseek och xiao är okey att hantera det hela ändå, så inga
+ *  begränsningar"): DeepSeek och MiMo prövas som alla andra leverantörer, mot anropets arbetsyta.
  *  null betyder att modellen kan anropas. Gäller varje steg: förstahand, reserv, toppmodeller och orderlås. */
-export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string }[], price: Price | undefined,
-                           kontext: Kundkontext): string | null {
-  // 228: DeepSeek och MiMo står bara bland arbetsytan zeus tillåtna leverantörer. Zeus egen cell körs i arbetsytan
-  // projekt; där släpps de igenom som ett smalt undantag, bara när kunddataspärren redan godtar anropet för cellen.
-  const cellUndantag = KUNDDATASPARR.includes(route.provider) && kontext.egenCell === true && kunddataSkip(route, kontext) === null;
-  return skipReason(route, cellUndantag ? [...allowed, route.provider] : allowed, aktiva.map((p) => p.id), price)
-    ?? kunddataSkip(route, kontext);
+export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string }[], price: Price | undefined): string | null {
+  return skipReason(route, allowed, aktiva.map((p) => p.id), price);
 }
 
 /** Ett heltal ur zeus_installningar, eller kodens standardvärde om raden saknas. */
