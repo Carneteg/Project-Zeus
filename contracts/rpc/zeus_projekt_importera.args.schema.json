@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_importera.args.v1.json",
+  "title": "RPC zeus_projekt_importera(): ägaren importerar ett befintligt GitHub-repo som projektcell (237)",
+  "description": "Bara ägaren (is_admin), aldrig service_role eller anon. Idempotent på repot: samma repo ger tillbaka samma projekt med ny=false. Repots ägare är Carneteg eller projektorganisationen (projekt.github_org); en annan ägare, en fork och ett arkiverat repo nekas. Repot verifieras bara (appen Zeus byggare med läsrätt); det skapas, seedas eller skrivs aldrig över. Inget byggs förrän ägaren svarat Proceed på projektets baslinje. Med baslinje sparas en färdig rapport som version 1 och läggs som fråga i beslutskön; ägaren svarar där. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p"
+  ],
+  "properties": {
+    "p": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "namn",
+        "repo",
+        "mandat",
+        "motivering",
+        "las_forst"
+      ],
+      "properties": {
+        "namn": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$"
+        },
+        "fas": {
+          "enum": [
+            "Validering",
+            "Bygge"
+          ]
+        },
+        "budget_sek": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2500
+        },
+        "mandat": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "motivering": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "las_forst": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_*][A-Za-z0-9_./*-]{0,199}$"
+          }
+        },
+        "skyddade_sokvagar": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_*][A-Za-z0-9_./*-]{0,199}$"
+          }
+        },
+        "bkb_kategorier": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "publicering",
+              "appbutik",
+              "meddelanden",
+              "betalning",
+              "personuppgifter",
+              "kontakt",
+              "annons",
+              "avtal"
+            ]
+          }
+        },
+        "publicering_vid_merge": {
+          "type": "boolean"
+        },
+        "baslinje": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rapport_md",
+            "action_plan",
+            "framtid",
+            "gap",
+            "admin_sida"
+          ],
+          "properties": {
+            "rapport_md": {
+              "type": "string",
+              "minLength": 100,
+              "maxLength": 20000
+            },
+            "action_plan": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 500
+              }
+            },
+            "framtid": {
+              "type": "object",
+              "required": [
+                "intaktsmodell",
+                "intakt_3m_sek",
+                "intakt_12m_sek",
+                "malkund",
+                "aldrig",
+                "karaktar"
+              ],
+              "properties": {
+                "intaktsmodell": {
+                  "type": "object",
+                  "required": [
+                    "vem_betalar",
+                    "for_vad",
+                    "pris_ungefar"
+                  ]
+                },
+                "intakt_3m_sek": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "intakt_12m_sek": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "malkund": {
+                  "type": "string"
+                },
+                "aldrig": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10
+                },
+                "karaktar": {
+                  "type": "string"
+                },
+                "agarens_direktiv": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
+              }
+            },
+            "gap": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "required": [
+                  "nr",
+                  "steg",
+                  "flyttar",
+                  "utfall",
+                  "klass"
+                ],
+                "properties": {
+                  "nr": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "steg": {
+                    "type": "string"
+                  },
+                  "flyttar": {
+                    "enum": [
+                      "intakt",
+                      "validering"
+                    ]
+                  },
+                  "utfall": {
+                    "type": "string"
+                  },
+                  "typ": {
+                    "enum": [
+                      "bygg",
+                      "agare"
+                    ]
+                  },
+                  "klass": {
+                    "enum": [
+                      "A",
+                      "B"
+                    ],
+                    "description": "Beslutsklassen i docs/zeus/AUTONOMI.md: A internt (Zeus själv), B affär (rör andra människor första gången)."
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "typ": {
+                      "const": "agare"
+                    }
+                  },
+                  "required": [
+                    "typ"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "klass": {
+                      "const": "B"
+                    }
+                  }
+                }
+              }
+            },
+            "admin_sida": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "finns",
+                "text"
+              ],
+              "properties": {
+                "finns": {
+                  "type": "boolean"
+                },
+                "sokvagar": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 600
+                }
+              },
+              "description": "Finns en adminsida eller testsida där ägaren provar och styr projektet? Med sokvagar när den finns."
+            }
+          },
+          "description": "En färdig rapport som blir version 1 och en fråga i beslutskön. Ägaren svarar Proceed eller Adjust där; inget svar tas emot med importen."
+        },
+        "djup": {
+          "enum": [
+            "standard",
+            "djup"
+          ],
+          "description": "Läsdjupet för baslinjen: standard (läs-först, beroenden, struktur, commits) eller djup (alla textfiler i repot, i delar). Standard om det utelämnas."
+        }
+      }
+    }
+  }
+}

@@ -58,6 +58,19 @@ async function main(){
  a=setup({state:mstate});await a.run('loadKeys(true)');a.node('keyProvider').value='mistral';a.node('keyValue').value='synthetic-mistral-secret';await a.node('keySave').onclick();assert(!a.calls.some(c=>c[0]==='zeus_save_workspace_secret'));
  mstate.workspaces[0].allowed_providers.push('mistral');a=setup({state:mstate});await a.run('loadKeys(true)');a.node('keyProvider').value='mistral';a.node('keyValue').value='synthetic-mistral-secret';await a.node('keySave').onclick();assert.equal(a.calls.find(c=>c[0]==='zeus_save_workspace_secret')[1].p_provider,'mistral');assert.equal(a.node('keyValue').value,'');assert.equal(a.functionCalls.length,1);
  console.log('PASS Mistral save/check requires workspace permission and never echoes the key');
+ // 248 (granskningen av PR #582): en delad nyckel byts inte från den här sidan. Inget anrop, och texten säger var den byts.
+ {const shared=clone(fixture);shared.keys[0].shared_with=['7a3c1f6e-0000-4000-8000-000000000009'];shared.keys[0].superseded=false;
+  let d=setup({state:shared});await d.run('loadKeys(true)');d.node('keyValue').value='TEST-secret-value';await d.node('keySave').onclick();
+  assert(!d.calls.some(c=>c[0]==='zeus_save_workspace_secret'),'en delad nyckel sparas inte här');
+  assert(d.node('keyMessage').textContent.includes('Ersätt i alla arbetsytor')&&d.node('keyMessage').textContent.includes('Inget sparades'),'texten säger var nyckeln byts');
+  assert(!d.node('keyMessage').textContent.includes('TEST-secret-value'));
+  // Serverns spärr för en delad nyckel (metadata som inte hunnit visa delningen) ger samma åtgärdbara text.
+  d=setup({rpc:async name=>name==='zeus_save_workspace_secret'?{data:null,error:{message:'zeus_spärr: nyckeln för anthropic delas med projekt. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet.'}}:undefined});
+  await d.run('loadKeys(true)');d.node('keyValue').value='TEST-secret-value';await d.node('keySave').onclick();
+  assert.equal(d.calls.filter(c=>c[0]==='zeus_save_workspace_secret').length,1);assert.equal(d.functionCalls.length,0);
+  assert(d.node('keyMessage').textContent.includes('Ersätt i alla arbetsytor')&&!d.node('keyMessage').textContent.includes('Kunde inte bekräfta'),'serverns spärr visas som en åtgärd');
+  assert(!d.node('keyMessage').textContent.includes('TEST-secret-value'));
+  console.log('PASS shared key is never saved here and points to Ersätt i alla arbetsytor');}
  a=setup();a.run('thinReady=true');a.ctx.workspace=a.ws;a.run('thinWorkspace=workspace');a.ctx.item={id:'leverantor.mistral.bas_url',kalla:{tabell:'zeus_installningar',nyckel:'leverantor.mistral.bas_url'}};a.ctx.row={nyckel:'leverantor.mistral.bas_url',varde:'https://api.eu.mistral.ai/v1',typ:'text',monster:'^https://api(\\.eu)?\\.mistral\\.ai/v1$',updated_at:'old'};
  const endpointButton={disabled:false},endpointMessage={textContent:''};a.ctx.form={dataset:{},querySelector:q=>q.includes('button')?endpointButton:endpointMessage,querySelectorAll:()=>[{dataset:{column:'varde'},value:'https://evil.example/v1'}]};await a.run('saveSetting(form,item,row,false)');assert(!a.tables.some(t=>t.operation==='update'));
  a.ctx.form.querySelectorAll=()=>[{dataset:{column:'varde'},value:'https://api.eu.mistral.ai/v1'}];await a.run('saveSetting(form,item,row,false)');const endpointWrite=a.tables.find(t=>t.operation==='update');assert.equal(endpointWrite.patch.varde,'https://api.eu.mistral.ai/v1');assert(endpointWrite.filters.some(([k,v])=>k==='nyckel'&&v==='leverantor.mistral.bas_url'));assert(endpointWrite.filters.some(([k,v])=>k==='updated_at'&&v==='old'));

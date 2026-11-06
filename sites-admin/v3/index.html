@@ -606,6 +606,9 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .lada-vid .vid-ja,.lada-vid .vid-nej{font-size:13px;padding-left:12px;border-left:2px solid var(--glas-kant)}
 .lada-vid .vid-ja{border-left-color:var(--ok)}.lada-vid .vid-nej{border-left-color:var(--fel)}
 .lada-vid{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+.baslinje-md{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:13px;margin:4px 0 8px}
+.baslinje-citat{margin:2px 0 8px;padding-left:12px;border-left:2px solid var(--glas-kant);font-size:12px}
+.baslinje-citat code{font-size:12px}.baslinje-falt dt{font-weight:600;margin-top:6px}.baslinje-falt dd{margin:0 0 0 12px}
 .beslut .ja,.beslut.niva-zeus .ja{background:var(--projekt-ton);border-color:var(--projekt);color:var(--projekt)}
 .beslut .ja:hover{background:var(--projekt);color:var(--yta)}
 .beslut.niva-zeus .ja{background:var(--zeus-ton);border-color:var(--zeus);color:var(--zeus)}
@@ -1281,13 +1284,15 @@ const lasRoadmap=()=>lasVy('zeus_roadmap',V3_SCHEMAS.roadmap,q=>q.order('ordning
 const lasAudit=()=>lasVy('zeus_audit',V3_SCHEMAS.audit,q=>q.limit(200));
 // Ägarbesluten i kön med typ, status, projekt och texterna vid_ja/vid_nej (zeus_agarbeslut, bara dessa kolumner).
 // Kan de inte läsas ges en tom lista: kortet visar då inga förklaringar och ingen stanna-knapp.
-async function lasAgarbeslutRader(ids){
- if(!ids.length)return [];
+// lasAgarbeslutRaderFel säger också om läsningen misslyckades (fel), för Beslutskön som då spärrar Ja.
+async function lasAgarbeslutRaderFel(ids){
+ if(!ids.length)return {rader:[],fel:false};
  try{
-  const {data,error}=await sb.from('zeus_agarbeslut').select('id,typ,status,project_id,vid_ja,vid_nej,fragat_av').in('id',ids);
-  return error||!Array.isArray(data)?[]:data.filter(a=>a&&typeof a==='object');
- }catch{return [];}
+  const {data,error}=await sb.from('zeus_agarbeslut').select('id,typ,status,project_id,vid_ja,vid_nej,fragat_av,bunt').in('id',ids);
+  return error||!Array.isArray(data)?{rader:[],fel:true}:{rader:data.filter(a=>a&&typeof a==='object'),fel:false};
+ }catch{return {rader:[],fel:true};}
 }
+async function lasAgarbeslutRader(ids){return (await lasAgarbeslutRaderFel(ids)).rader;}
 async function lasTrappan(){const {data,error}=await sb.rpc('board_ladder_status');return error||!Array.isArray(data)?null:data[0]||null;}
 function felRuta(e){return '<div class="tom" role="alert">'+esc(e.message||'Läget kunde inte läsas.')+' Uppdatera sidan och försök igen.</div>';}
 // Ordning i kön: hög prioritet först, sedan närmast förfallodatum, sedan äldst.
@@ -1643,24 +1648,37 @@ document.addEventListener('click',e=>{if(e.target?.closest?.('button[data-hem-ar
 // En fråga om merge för en byggd del i ett projekt (zeus_agarbeslut typ merge_pr med project_id, 211) får en
 // tredje knapp: Ja, och stanna efter denna del. Den pausar projektet vid nästa säkra checkpoint
 // (zeus_projekt_pausa_checkpoint, 210/215) och svarar sedan ja, så att nästa del aldrig startar vid mergen.
+// 237 (Qodo #560, fynd 3): en baslinje (bunt baslinje) är förkortad i frågan. Knappen Hela rapporten läser rapporten
+// med alla filcitat, framtidsbilden och gapet ur vyn zeus_projekt_baslinje med ägarens session (RLS och is_admin,
+// ingen servernyckel) och visar den i lådan. Ja (Proceed) är avstängd tills rapporten har lästs; Nej (Adjust) går alltid.
+// Spärren "läst rapport" före Ja är bara en klientspärr i v3, ingen garanti: databasen (zeus_agarbeslut_svara och 237:s
+// trigger) kräver ägarens riktiga session för Proceed, men vet inte om rapporten har visats. Den som anropar
+// zeus_agarbeslut_svara på annat sätt kan svara Ja utan att ha läst den.
+// Kan ägarbeslutens rader inte läsas (lasAgarbeslutRaderFel ger fel, eller en rad saknas) går det inte att se om
+// frågan är en baslinje. Då är Ja spärrat för den frågan tills sidan har lästs om; Nej går.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
 const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
 let beslutFilter='alla',beslutRader=[],beslutStanna=new Set(),beslutVid=new Map(),beslutLarm=[],larmUpptagen=false;
+let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set();
 const LARM_AV=new Set(['merge_vakt','ddl_vakt']);
 const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
 // Kön (192) visar varken typen eller vid_ja/vid_nej, så ägarbesluten läses i zeus_agarbeslut (lasAgarbeslutRader).
 // Dels vilka som är en fråga om merge av en byggd del i ett projekt (stanna-knappen), dels texterna vid_ja och vid_nej.
-// Kan de inte läsas visas ingen tredje knapp och inga förklaringar (Ja och Nej finns kvar).
+// Kan de inte läsas visas ingen tredje knapp och inga förklaringar, och Ja är spärrat (olast); Nej finns kvar.
 async function lasStannaIds(ko){
- const rader=await lasAgarbeslutRader(ko.filter(r=>r.kalla==='agarbeslut').map(r=>r.id));
+ const ids=ko.filter(r=>r.kalla==='agarbeslut').map(r=>r.id);
+ const {rader,fel}=await lasAgarbeslutRaderFel(ids);
+ const lasta=new Set(fel?[]:rader.map(a=>a.id));
+ const olast=new Set(ids.filter(id=>!lasta.has(id)));
  const ko2=new Map(ko.map(r=>[r.id,r]));
  const stanna=new Set(rader.filter(a=>a.typ==='merge_pr'&&a.status==='vantar'&&UUID_RE.test(a.project_id||'')&&ko2.get(a.id)?.project_id===a.project_id).map(a=>a.id));
  const text=v=>typeof v==='string'?v.trim():'';
  const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej)}]));
  const larm=rader.filter(a=>a.typ==='ovrigt'&&LARM_AV.has(a.fragat_av)&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id);
- return {stanna,vid,larm};
+ const baslinje=new Set(rader.filter(a=>a.bunt==='baslinje'&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id));
+ return {stanna,vid,larm,baslinje,olast};
 }
 function beslutKort(r){
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
@@ -1669,10 +1687,13 @@ function beslutKort(r){
   +'<span class="nar">'+esc(tid(r.skapad_at))+(r.forfaller_at?' · förfaller '+esc(tid(r.forfaller_at)):'')+'</span></div><div class="kropp"><h2>'+esc(r.rubrik)+'</h2>'
   +(r.beskrivning?'<p>'+esc(r.beskrivning)+'</p>':'')+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
  if(r.kalla==='agarbeslut'){
-  const vid=beslutVid.get(r.id)||{};
+  const vid=beslutVid.get(r.id)||{},baslinje=beslutBaslinje.has(r.id),olast=baslinje&&!beslutRapportLast.has(r.id),okand=beslutOlast.has(r.id);
   h+=(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')
+   +(baslinje?'<div class="baslinje-rapport"><p class="dampad">Frågan är förkortad. Läs hela rapporten med filcitaten innan du svarar'
+     +(olast?'; Proceed (Ja) släpps när den är läst.':'.')+'</p><div class="rad"><button type="button" data-baslinje-rapport>Hela rapporten med filcitat →</button></div></div>':'')
+   +(okand?'<p class="dampad" role="alert">Frågans uppgifter kunde inte läsas, så det syns inte om den är en baslinje. Ja är spärrat tills sidan har lästs om; Nej går.</p>':'')
    +'<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
-   +'<div class="rad"><button type="button" class="ja" data-svar="ja">Ja</button>'
+   +'<div class="rad"><button type="button" class="ja" data-svar="ja"'+(okand?' disabled title="Frågan kunde inte läsas; uppdatera sidan"':olast?' disabled title="Läs hela rapporten först"':'')+'>Ja</button>'
    +(beslutStanna.has(r.id)?'<button type="button" data-svar="ja" data-stanna="1">Ja, och stanna efter denna del</button>':'')
    +'<button type="button" data-svar="nej">Nej</button>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'<span class="dampad" role="status"></span></div>';
  }else if(levBeslutKropp(r)!==null){
@@ -1697,7 +1718,7 @@ function ritaBeslut(){
  const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
 }
 async function vyBeslut(){
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
 }
 // Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Svar ges på kortet, inte i lådan.
 const PRIO_TEXT={hog:'Hög',normal:'Normal',lag:'Låg'};
@@ -1715,6 +1736,64 @@ function beslutDetaljHtml(r){
   +(UUID_RE.test(r.project_id||'')?'<p><a href="#projekt/'+esc(r.project_id)+'/styrning">Öppna projektets styrning →</a></p>':'')
   +'<p class="dampad num">ID '+esc(String(r.id).slice(0,8))+'…</p>';
  return h;
+}
+// Baslinjens fält med svenska namn; okända fält visas med sitt namn, så att inget i rapporten döljs.
+const BASLINJE_FALT={projektets_namn:'Projektets namn',primart_syfte:'Primärt syfte',teknisk_stack:'Teknisk stack',
+ nuvarande_status:'Nuvarande status',procent:'Procent',fas:'Fas',saknas:'Saknas',risker:'Risker och brister',
+ buggar_och_arkitektur:'Buggar och arkitektur',integration:'Integration',typ:'Typ',kritiska_steg:'Kritiska steg',
+ funktionsonskemal:'Funktionsönskemål',action_plan:'Zeus Action Plan',nulage:'Nuläget (as-is)',finns:'Finns',
+ anvandare_marknad:'Användare och marknad',kostnader:'Kostnader',hinder_for_intakt:'Hinder för intäkt',
+ mal_och_beslut:'Mål och beslut i filerna',provat_eller_avvisat:'Provat eller avvisat',oppna_fragor:'Öppna frågor',
+ intaktsmodell:'Intäktsmodell',vem_betalar:'Vem betalar',for_vad:'För vad',pris_ungefar:'Pris ungefär',kalla:'Källa',
+ intakt_3m_sek:'Intäktsmål 3 mån (kr)',intakt_12m_sek:'Intäktsmål 12 mån (kr)',mal_kommentar:'Kommentar till målet',
+ malkund:'Målkund',aldrig:'Får aldrig hända',karaktar:'Karaktär',agarens_direktiv:'Ägarens direktiv',agarens_ord:'Ägarens ord',
+ nr:'Steg',steg:'Steg',flyttar:'Flyttar',utfall:'Utfall',kraver:'Kräver steg'};
+function baslinjeVarde(v){
+ if(v===null||v===undefined||v==='')return '<span class="dampad">–</span>';
+ if(Array.isArray(v))return v.length?'<ul>'+v.map(x=>'<li>'+baslinjeVarde(x)+'</li>').join('')+'</ul>':'<span class="dampad">inget</span>';
+ if(typeof v!=='object')return esc(String(v));
+ let h=typeof v.text==='string'||typeof v.text==='number'?'<p>'+esc(String(v.text))+'</p>':'';
+ if(Array.isArray(v.kallor)&&v.kallor.length)h+='<ul class="baslinje-citat">'+v.kallor.map(k=>'<li><code>'+esc(k&&k.sokvag)+'</code>: «'+esc(k&&k.citat)+'»</li>').join('')+'</ul>';
+ const rest=Object.keys(v).filter(k=>k!=='text'&&k!=='kallor');
+ if(rest.length)h+='<dl class="baslinje-falt">'+rest.map(k=>'<dt>'+esc(BASLINJE_FALT[k]||k)+'</dt><dd>'+baslinjeVarde(v[k])+'</dd>').join('')+'</dl>';
+ return h||'<span class="dampad">–</span>';
+}
+// Hela rapporten: framtidsbilden, gapet, rapporten med varje påstående och dess filcitat, och databasens intäkt.
+function baslinjeRapportHtml(a){
+ const rap=a.rapport&&typeof a.rapport==='object'?a.rapport:{};
+ let h='<p class="dampad">Baslinje '+esc(String(a.analys_id||'').slice(0,8))+'… · version '+esc(a.version)+' · omgång '+esc(a.omgang)
+  +' · '+esc(a.citat)+' prövade filcitat'+(a.projekt?' · '+esc(a.projekt):'')+'</p>';
+ h+='<div class="cockpit-sektion">Framtidsbild (förslag)</div>'+baslinjeVarde(a.framtid);
+ h+='<div class="cockpit-sektion">Gapet as-is → future state</div>'+baslinjeVarde(a.gap);
+ h+='<div class="cockpit-sektion">⚡ Zeus Project Baseline Report v'+esc(a.version)+'</div>';
+ if(rap.format==='markdown'){
+  h+='<pre class="baslinje-md">'+esc(rap.text)+'</pre>';
+  if(Array.isArray(rap.action_plan))h+='<div class="cockpit-sektion">Zeus Action Plan</div>'+baslinjeVarde(rap.action_plan);
+ }else{
+  h+=baslinjeVarde(Object.fromEntries(Object.entries(rap).filter(([k])=>k!=='format')));
+ }
+ return h+'<div class="cockpit-sektion">Intäkt (databasen)</div>'+baslinjeVarde(a.intakt_db);
+}
+// Läser rapporten för frågan med ägarens session. Först när den har visats släpps Ja på kortet.
+async function oppnaBaslinjeRapport(id){
+ const r=beslutRader.find(x=>x.id===id);if(!r||!beslutBaslinje.has(id))return false;
+ mcOppnaLada('Hela rapporten',r.rubrik,'<p class="dampad" role="status">Läser rapporten…</p>');
+ let rad=null,fel='';
+ try{
+  const {data,error}=await sb.from('zeus_projekt_baslinje').select('analys_id,projekt,version,omgang,status,citat,rapport,framtid,gap,intakt_db,agarbeslut_id').eq('agarbeslut_id',id).limit(1);
+  if(error)fel=String(error.message||'okänt fel');
+  else rad=(Array.isArray(data)?data:[]).find(x=>x&&typeof x==='object'&&x.agarbeslut_id===id)||null;
+ }catch{fel='svaret kom inte fram';}
+ const kropp=$('mcLadaKropp');
+ if(!rad){
+  if(kropp)kropp.innerHTML='<p role="alert">Rapporten kunde inte läsas'+(fel?' ('+esc(fel)+')':'')+'. Proceed (Ja) släpps inte förrän den har lästs; Adjust (Nej) kan du svara ändå.</p>';
+  return false;
+ }
+ if(kropp)kropp.innerHTML=baslinjeRapportHtml(rad);
+ beslutRapportLast.add(id);
+ const ja=$('vy')?.querySelector?.('.beslut[data-id="'+id+'"] [data-svar="ja"]');
+ if(ja){ja.disabled=false;ja.removeAttribute?.('title');}
+ return true;
 }
 function oppnaBeslutDetalj(id){
  const r=beslutRader.find(x=>x.id===id);if(!r)return;
@@ -1759,24 +1838,28 @@ async function svaraAllaLarm(){
 async function svaraBeslut(kort,svar,stanna){
  const id=kort.dataset.id,kommentar=kort.querySelector('textarea')?.value.trim()||null,status=kort.querySelector('[role="status"]');
  const args={p_id:id,p_svar:svar,p_kommentar:kommentar};
+ if(svar==='ja'&&beslutOlast.has(id)){status.textContent='Frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan och försök igen. Inget svar skickades.';return;}
+ if(svar==='ja'&&beslutBaslinje.has(id)&&!beslutRapportLast.has(id)){status.textContent='Läs hela rapporten först (Hela rapporten med filcitat). Inget svar skickades.';return;}
  if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
  const rad=stanna?beslutRader.find(r=>r.id===id):null,pausArgs=rad?{p_projekt:rad.project_id,p_orsak:STANNA_ORSAK}:null;
  if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs))){status.textContent='Projektet kunde inte pausas härifrån. Inget svar skickades.';return;}
+ const slapp=()=>kort.querySelectorAll('button').forEach(b=>{b.disabled=b.dataset?.svar==='ja'&&(beslutOlast.has(id)||beslutBaslinje.has(id)&&!beslutRapportLast.has(id));});
  kort.querySelectorAll('button').forEach(b=>b.disabled=true);
  if(stanna){
   status.textContent='Pausar projektet efter denna del…';
   const p=await sb.rpc('zeus_projekt_pausa_checkpoint',pausArgs);
-  if(p.error&&!/pausas redan/.test(String(p.error.message||''))){status.textContent='Pausen sparades inte, inget svar skickades: '+String(p.error.message||'').replace(/^zeus_spärr:\s*/,'');kort.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
+  if(p.error&&!/pausas redan/.test(String(p.error.message||''))){status.textContent='Pausen sparades inte, inget svar skickades: '+String(p.error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
  }
  status.textContent=stanna?'Projektet stannar efter denna del. Sparar ja…':'Sparar…';
  const {error}=await sb.rpc('zeus_agarbeslut_svara',args);
- if(error){status.textContent=(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+String(error.message||'').replace(/^zeus_spärr:\s*/,'');kort.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
+ if(error){status.textContent=(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+String(error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
  toast(stanna?'Ja sparat. Zeus verkställer och stannar efter denna del.':svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
  await vyBeslut();
 }
 document.addEventListener('click',e=>{
  const f=e.target.closest?.('[data-filter]');if(f){beslutFilter=f.dataset.filter;ritaBeslut();return;}
  if(e.target.closest?.('[data-larm-alla]')){svaraAllaLarm();return;}
+ const br=e.target.closest?.('[data-baslinje-rapport]');if(br){const kort=br.closest('.beslut');if(kort)oppnaBaslinjeRapport(kort.dataset.id);return;}
  const dk=e.target.closest?.('[data-beslut-detalj]');if(dk){const kort=dk.closest('.beslut');if(kort)oppnaBeslutDetalj(kort.dataset.id);return;}
  const s=e.target.closest?.('[data-svar]');if(s){const kort=s.closest('.beslut');if(kort)svaraBeslut(kort,s.dataset.svar,s.dataset.stanna==='1');}
 });
@@ -2423,14 +2506,21 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{if(e.target?.id==='nyttSchema'){e.preventDefault();skapaSchema();}});
 // ---------- v3: Zeus · systemet → Växeln och leverantörer ----------
-// Nycklar och kopplingar (zeus_key_ui_state, nyckelkontroll, zeus_save_workspace_secret) och växelns läge
+// Nycklar och kopplingar (zeus_key_ui_state, nyckelkontroll, zeus_save_workspace_secret, zeus_nyckel_till_arbetsyta,
+// zeus_nyckel_byt_varde) och växelns läge
 // (rekommendationer, routning, godkända modeller, statistik, modellås, leverantörer, dagens priser, logg).
 // Samma kontrakt och regler som nuvarande sida (01-keys.js). Ett nyckelvärde visas aldrig: fältet töms
 // innan anropet väntas in, och bara metadata (namn, sista fyra tecken, status) kommer tillbaka.
 const V3_NYCKEL={
- ui:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_key_ui_state.response.v2.json","title":"RPC zeus_key_ui_state(): nyckelsidans metadata","description":"Ägarens inloggning krävs. Innehåller aldrig ett nyckelvärde, Vault-id eller tokenhash. providers och allowed_providers styr vilka val nyckelsidan visar; servern kontrollerar samma sak när nyckeln sparas.","type":"object","additionalProperties":false,"required":["contract_version","write_only","providers","workspaces","keys","audit"],"properties":{"contract_version":{"const":2},"write_only":{"const":true},"providers":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","region","key_format","personal_data_ok","active"],"properties":{"id":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev","deepseek","xiaomi_mimo"]},"name":{"type":"string"},"region":{"enum":["us","eu","global","cn","okand"]},"key_format":{"enum":["api_nyckel","servicekonto_json"]},"personal_data_ok":{"type":"boolean"},"active":{"type":"boolean"}}}},"workspaces":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","mandate","monthly_budget_sek","allowed_providers","vaxel_on"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"mandate":{"enum":["autonom","forslag","drift","godkannande"]},"monthly_budget_sek":{"type":"number","minimum":0},"allowed_providers":{"type":"array","items":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev","deepseek","xiaomi_mimo"]},"uniqueItems":true},"vaxel_on":{"type":"boolean"}}}},"keys":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","workspace_id","provider","label","last4","status","checked_at","rotate_due"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev","deepseek","xiaomi_mimo","composio","stripe","github","supabase","instantly","vercel","glasser","qodo","other"]},"label":{"type":"string"},"last4":{"type":"string","minLength":4,"maxLength":4},"status":{"enum":["working","invalid","exhausted","checking","pending_budget","unknown"]},"checked_at":{"type":["string","null"]},"rotate_due":{"type":"boolean"}}}},"audit":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["actor_label","created_at","action_label","workspace_name"],"properties":{"actor_label":{"type":"string"},"created_at":{"type":"string"},"action_label":{"type":"string"},"workspace_name":{"type":["string","null"]}}}}}},
+ ui:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_key_ui_state.response.v2.json","title":"RPC zeus_key_ui_state(): nyckelsidans metadata","description":"Ägarens inloggning krävs. Innehåller aldrig ett nyckelvärde, Vault-id eller tokenhash. providers och allowed_providers styr vilka val nyckelsidan visar; servern kontrollerar samma sak när nyckeln sparas.","type":"object","additionalProperties":false,"required":["contract_version","write_only","providers","workspaces","keys","audit"],"properties":{"contract_version":{"const":2},"write_only":{"const":true},"providers":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","region","key_format","personal_data_ok","active"],"properties":{"id":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev","deepseek","xiaomi_mimo"]},"name":{"type":"string"},"region":{"enum":["us","eu","global","cn","okand"]},"key_format":{"enum":["api_nyckel","servicekonto_json"]},"personal_data_ok":{"type":"boolean"},"active":{"type":"boolean"}}}},"workspaces":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","mandate","monthly_budget_sek","allowed_providers","vaxel_on"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"mandate":{"enum":["autonom","forslag","drift","godkannande"]},"monthly_budget_sek":{"type":"number","minimum":0},"allowed_providers":{"type":"array","items":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev","deepseek","xiaomi_mimo"]},"uniqueItems":true},"vaxel_on":{"type":"boolean"}}}},"keys":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","workspace_id","provider","label","last4","status","checked_at","rotate_due"],"properties":{"id":{"type":"string"},"workspace_id":{"type":"string"},"provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev","deepseek","xiaomi_mimo","composio","stripe","github","supabase","instantly","vercel","glasser","qodo","other"]},"label":{"type":"string"},"last4":{"type":"string","minLength":4,"maxLength":4},"status":{"enum":["working","invalid","exhausted","checking","pending_budget","unknown"]},"checked_at":{"type":["string","null"]},"rotate_due":{"type":"boolean"},"shared_with":{"type":"array","items":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"description":"248: andra arbetsytor med en aktiv rad i samma nyckelgrupp. Ersätt nyckel byter värdet i alla."},"superseded":{"type":"boolean","description":"248: arbetsytan har en nyare nyckel för samma leverantör, som växeln använder i stället."}}}},"audit":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["actor_label","created_at","action_label","workspace_name"],"properties":{"actor_label":{"type":"string"},"created_at":{"type":"string"},"action_label":{"type":"string"},"workspace_name":{"type":["string","null"]}}}}}},
  spara:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_save_workspace_secret.args.v2.json","title":"RPC zeus_save_workspace_secret(): argument","description":"Ägarens inloggning krävs. Skriver bara till Vault; idempotent per p_request_id. För en leverantör i providers.json måste den vara tillåten i varje vald arbetsyta (servern stoppar annars). gemini_vertex_eu: p_secret_value är servicekontots JSON-fil (providers.json, servicekonto_json).","type":"object","additionalProperties":false,"required":["p_provider","p_label","p_workspace_ids","p_secret_value","p_request_id"],"properties":{"p_provider":{"enum":["anthropic","openai","gemini_aistudio","gemini_vertex_eu","moonshot","deepinfra","nebius","mistral","jev","deepseek","xiaomi_mimo","composio","stripe","github","supabase","instantly","vercel","glasser","qodo","other"]},"p_label":{"type":"string","minLength":1,"maxLength":80},"p_workspace_ids":{"type":"array","minItems":1,"items":{"type":"string"}},"p_secret_value":{"type":"string","minLength":8,"maxLength":8000},"p_request_id":{"type":"string"}}},
  sparat:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_save_workspace_secret.response.v1.json","title":"RPC zeus_save_workspace_secret(): svar","type":"object","additionalProperties":false,"required":["saved"],"properties":{"saved":{"const":true}}},
+ // 248: kopiera en modellnyckel till fler arbetsytor (samma Vault-post på serversidan; inget värde i webbläsaren).
+ kopiera:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_nyckel_till_arbetsyta.args.v1.json","title":"RPC zeus_nyckel_till_arbetsyta(): kopiera en nyckel till fler arbetsytor","description":"Ägarens inloggning krävs (248). Kopplar samma Vault-post till fler arbetsytor i samma nyckelgrupp; värdet läses, kopieras och skickas aldrig. Bara modellnycklar (providers.json), bara till arbetsytor som tillåter leverantören, aldrig en nyckel med status fel_nyckel eller saldo_slut eller som är ersatt av en nyare. En arbetsyta med en egen nyckel för leverantören stoppar anropet om inte p_ersatt = true; då vinner den kopierade nyckeln och den egna inaktiveras. Idempotent per p_request_id, som binds till argumenten (samma id med andra argument stoppas). Nyckelns id kommer från zeus_key_ui_state.","type":"object","additionalProperties":false,"required":["p_secret_id","p_workspace_ids","p_request_id"],"properties":{"p_secret_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_workspace_ids":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},"p_request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_ersatt":{"type":"boolean","description":"true: arbetsytornas egna nycklar för leverantören inaktiveras och den kopierade gäller. Utelämnad eller false: en egen nyckel stoppar anropet."}}},
+ kopierat:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_nyckel_till_arbetsyta.response.v1.json","title":"RPC zeus_nyckel_till_arbetsyta(): svar","description":"Nyckelns rader i arbetsytorna i anropet (nya och de som redan fanns). check = true: raden väntar på nyckelkontrollen. replaced: antal egna nycklar som inaktiverades (p_ersatt). Aldrig värdet, Vault-id eller sista fyra tecknen. Samma begäran igen ger samma svar.","type":"object","additionalProperties":false,"required":["copied","keys","replaced"],"properties":{"copied":{"const":true},"keys":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","workspace_id","check"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"workspace_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"check":{"type":"boolean"}}}},"replaced":{"type":"integer","minimum":0}}},
+ // 248: Ersätt nyckel byter värdet för hela nyckelgruppen, i alla arbetsytor som delar nyckeln.
+ byt:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_nyckel_byt_varde.args.v1.json","title":"RPC zeus_nyckel_byt_varde(): ersätt en nyckel i alla arbetsytor som delar den","description":"Ägarens inloggning krävs (248). Nytt värde för nyckelns hela grupp: varje aktiv rad i gruppen, i alla arbetsytor, får värdet och den delade Vault-posten skrivs över, så att det gamla värdet inte längre läses någonstans. Skriver bara till Vault. Idempotent per p_request_id, som binds till nyckelns id, namnet och en hash av värdet (värdet sparas aldrig); samma id med ett ändrat namn eller värde stoppas. Har gruppen en aktiv rad i en arkiverad arbetsyta stoppas bytet och ingenting ändras. gemini_vertex_eu: p_secret_value är servicekontots JSON-fil.","type":"object","additionalProperties":false,"required":["p_secret_id","p_label","p_secret_value","p_request_id"],"properties":{"p_secret_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_label":{"type":"string","minLength":1,"maxLength":80},"p_secret_value":{"type":"string","minLength":8,"maxLength":8000},"p_request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
+ bytt:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_nyckel_byt_varde.response.v1.json","title":"RPC zeus_nyckel_byt_varde(): svar","description":"Gruppens aktiva rader efter bytet, en per arbetsyta. check = true: raden väntar på nyckelkontrollen. Aldrig värdet, Vault-id eller sista fyra tecknen.","type":"object","additionalProperties":false,"required":["rotated","keys"],"properties":{"rotated":{"const":true},"keys":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","workspace_id","check"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"workspace_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"check":{"type":"boolean"}}}}}},
  version:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_contract_version.response.v2.json","title":"RPC zeus_contract_version(): vilka kontraktsversioner databasen har","description":"installningar finns när migration 038 körts.","type":"object","required":["nycklar","arbetsytor","vaxel"],"properties":{"nycklar":{"type":"integer"},"arbetsytor":{"type":"integer"},"vaxel":{"type":"integer"},"installningar":{"type":"integer"},"datum":{"type":"string"}}},
  kontroll:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/nyckelkontroll/request.v2.json","title":"Edge Function nyckelkontroll: anrop","description":"POST {SUPABASE_URL}/functions/v1/nyckelkontroll. Utan inloggning (bara publik nyckel): kontrollerar okontrollerade nycklar som inte prövats de senaste 10 minuterna. Med ägarens inloggning: secret_id kan anges för att kontrollera en bestämd nyckel igen. Kommandobryggan anropar den direkt efter att en nyckel sparats (spec 9).","type":"object","additionalProperties":false,"required":["contract_version"],"properties":{"contract_version":{"const":2},"secret_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
  // Svaret prövas mot sina obligatoriska fält (contracts/nyckelkontroll/response.schema.json); kontraktets
@@ -2469,6 +2559,9 @@ const nyckelSvar={};
 // Kontroller som pågår, per nyckel-id ('alla' för Kontrollera alla). Omritningen var 20:e sekund (10-rutter.js)
 // kan landa mitt i ett anrop; då ritas knappen spärrad med Kontrollerar…, inte som en klickbar knapp som ignoreras.
 const nyckelPagar=new Set();
+// 248: Kopiera till arbetsyta. Valet (nyckel, arbetsytor, begärans id) ligger utanför vyn så att omritningen inte
+// tappar det; samma begärans id används tills kopieringen är bekräftad, så att ett nytt försök inte kopierar två gånger.
+let nyckelKopiera=null;
 // Detaljtexten är bara information. Allt som liknar ett nyckelvärde (långa teckenföljder, kända nyckelprefix,
 // Bearer-huvuden, PEM-block) ersätts innan det visas, och texten kortas.
 const rensaDetalj=t=>String(t??'').replace(/-----BEGIN[\s\S]*/g,'[dolt]').replace(/\b(Bearer|Basic)\s+\S+/gi,'$1 [dolt]').replace(/\b(?:sk|pk|rk|ghp|gho|ghs|ghu|xox[a-z])[-_][A-Za-z0-9_-]{6,}/g,'[dolt]').replace(/AIza[\w-]{6,}/g,'[dolt]').replace(/[A-Za-z0-9_\-+/=]{20,}/g,'[dolt]').replace(/\s+/g,' ').trim().slice(0,200);
@@ -2478,7 +2571,10 @@ function rensaNyckellage(data,wid){
  if(!schemaCheck(V3_NYCKEL.ui,data))throw new Error('Nyckelregistret följer inte kontraktet');
  if(data.workspaces.some(w=>!NYCKEL_UUID.test(w.id))||data.keys.some(k=>!NYCKEL_UUID.test(k.id)||!data.workspaces.some(w=>w.id===k.workspace_id)))throw new Error('Nyckelregistret har oväntade kopplingar');
  const ws=data.workspaces.filter(w=>w.id===wid),namn=new Set(ws.map(w=>w.name));
- return {providers:data.providers,workspaces:ws,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>namn.has(a.workspace_name))};
+ // Andra arbetsytor (248): id, namn, tillåtna leverantörer och deras gällande modellnycklar (namn och sista fyra, så att
+ // kopieringen kan säga vilken nyckel som gäller efteråt). Inga tjänstehemligheter.
+ const andra=data.workspaces.filter(w=>w.id!==wid).map(w=>({id:w.id,name:w.name,allowed_providers:w.allowed_providers,har:[...new Set(data.keys.filter(k=>k.workspace_id===w.id).map(k=>k.provider))],nycklar:data.keys.filter(k=>k.workspace_id===w.id&&NYCKEL_MODELLER.includes(k.provider)&&!k.superseded).map(k=>({id:k.id,provider:k.provider,label:k.label,last4:k.last4,shared_with:k.shared_with||[]}))}));
+ return {providers:data.providers,workspaces:ws,andra,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>namn.has(a.workspace_name))};
 }
 function nyckelStatus(lage,p){
  const rader=lage.keys.filter(k=>k.provider===p);
@@ -2492,6 +2588,38 @@ function nyckelStatus(lage,p){
 // zeus_save_workspace_secret. Bara en registrerad leverantör som ingen arbetsyta tillåter spärras.
 const tillaten=(lage,p)=>{const x=lage.providers.find(y=>y.id===p);return !NYCKEL_MODELLER.includes(p)||!x||lage.workspaces.some(w=>w.allowed_providers.includes(p));};
 const nyckelNot=(lage,p)=>{if(!NYCKEL_MODELLER.includes(p))return '';const x=lage.providers.find(y=>y.id===p);if(!x)return ' (aktiveras när migrationen är i drift)';if(!tillaten(lage,p))return ' (inte tillåten)';return x.active?'':' (inaktiv – nyckeln sparas, aktivera i Växeln)';};
+// 248: den gällande nyckeln för en leverantör i arbetsytan: aldrig en som är ersatt (superseded), och av flera den
+// senast sparade (listan är i sparordning), som växeln läser.
+const gallandeNyckel=(lage,p)=>{const r=lage.keys.filter(k=>k.provider===p&&!k.superseded);return r[r.length-1]||null;};
+// Vilken nyckel som kopieras: bara den gällande, och aldrig en med Fel nyckel eller Saldo slut (servern stoppar dem också).
+const kopieraKalla=(lage,p)=>{if(!NYCKEL_MODELLER.includes(p))return null;const k=gallandeNyckel(lage,p);return k&&!['invalid','exhausted'].includes(k.status)?k:null;};
+// Namnen på arbetsytorna som delar nyckeln, den här först.
+const nyckelArbetsytor=(lage,k)=>{const alla=[...lage.workspaces,...(lage.andra||[])];return [k.workspace_id,...(k.shared_with||[])].map(id=>alla.find(w=>w.id===id)?.name).filter(Boolean);};
+// Målets egen gällande nyckel för leverantören, om den inte redan är den här nyckeln.
+const egenNyckel=(w,k)=>(w.nycklar||[]).filter(x=>x.provider===k.provider&&!(k.shared_with||[]).includes(w.id)).pop()||null;
+const harDenna=(w,k)=>(k.shared_with||[]).includes(w.id);
+const bytText=(lage,k)=>'Ersätt nyckeln för '+(NYCKEL_LEVERANTORER[k.provider]||k.provider)+' ("'+k.label+'", slutar på '+k.last4+')? Det nya värdet gäller i '+nyckelArbetsytor(lage,k).join(', ')+'. Det gamla värdet skrivs över i Vault och används inte längre av någon av dem. Har nyckeln läckt: spärra den också hos leverantören.';
+const kopieraMal=(lage,p)=>(lage.andra||[]).filter(w=>w.allowed_providers.includes(p));
+function ritaKopiera(lage){
+ const k=nyckelKopiera&&lage.keys.find(x=>x.id===nyckelKopiera.id);
+ if(!k)return '';
+ const mal=kopieraMal(lage,k.provider),namn=NYCKEL_LEVERANTORER[k.provider]||k.provider;
+ return '<form id="kopieraForm" class="formular nyckel-sektion" autocomplete="off"><h3>Kopiera '+esc(namn)+' till arbetsyta</h3>'
+  +'<p class="dampad">Samma nyckel kopplas till arbetsytorna du väljer. Värdet lämnar aldrig Vault och klistras inte in igen. Nyckeln prövas i varje arbetsyta direkt efteråt. Ersätt nyckel byter sedan värdet i alla arbetsytor som delar den.</p>'
+  +'<fieldset class="arbetsytor"><legend>Arbetsyta</legend>'+(lage.andra||[]).map(w=>{const ja=w.allowed_providers.includes(k.provider);
+    const har=harDenna(w,k),egen=egenNyckel(w,k),valbar=ja&&!har;
+    return '<label><input type="checkbox" value="'+esc(w.id)+'"'+(valbar?(nyckelKopiera.valda.includes(w.id)?' checked':''):' disabled')+'> '+esc(w.name)+(!ja?' · leverantören är inte tillåten':har?' · har redan den här nyckeln':egen?' · har en egen nyckel "'+esc(egen.label)+'" (slutar på '+esc(egen.last4)+')':'')+'</label>';}).join('')+'</fieldset>'
+  +((lage.andra||[]).some(w=>w.allowed_providers.includes(k.provider)&&egenNyckel(w,k))?'<label><input type="checkbox" id="kopieraErsatt"'+(nyckelKopiera.ersatt?' checked':'')+'> Ersätt arbetsytans egen nyckel: den kopierade nyckeln gäller där, och den egna inaktiveras</label>':'')
+  +'<div class="rad"><button type="submit" class="primar"'+(mal.length?'':' disabled')+'>Kopiera</button><button type="button" data-nyckel-kopiera-stang>Avbryt</button><span class="dampad" role="status" id="kopieraStatus">'+esc(nyckelKopiera.text||'')+'</span></div></form>';
+}
+// Öppnar rutan för en nyckel som visas och som får kopieras; samma nyckel igen behåller valet och begärans id.
+function oppnaKopiera(id){
+ const k=NYCKEL_UUID.test(String(id))&&nyckelLage?.keys.find(x=>x.id===id);
+ if(!k||kopieraKalla(nyckelLage,k.provider)?.id!==id||!kopieraMal(nyckelLage,k.provider).length)return false;
+ if(nyckelKopiera?.id!==id)nyckelKopiera={id,valda:[],req:crypto.randomUUID(),text:''};
+ visaKopiera();return true;
+}
+function visaKopiera(){const r=$('nyckelKopieraRuta');if(r&&nyckelLage)r.innerHTML=ritaKopiera(nyckelLage);}
 async function lasNycklar(){
  const [v,ui,wid]=await Promise.all([sb.rpc('zeus_contract_version'),sb.rpc('zeus_key_ui_state'),zeusWorkspaceId()]);
  if(v.error||!schemaCheck(V3_NYCKEL.version,v.data)||v.data.nycklar!==2||ui.error||!wid)throw new Error('Nyckelregistret kunde inte läsas');
@@ -2500,37 +2628,52 @@ async function lasNycklar(){
 function ritaNycklar(lage){
  const alla=[...NYCKEL_MODELLER,...NYCKEL_TJANSTER],st=Object.fromEntries(alla.map(p=>[p,nyckelStatus(lage,p)]));
  const n=s=>alla.filter(p=>st[p].state===s).length;
- const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status);
+ const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status),kalla=kopieraKalla(lage,p);
   // Resultatet av en kontroll (status, tid, detaljtext) står kvar vid raden även när vyn ritas om (510).
   const svarText=lage.keys.filter(k=>k.provider===p).map(k=>nyckelSvar[k.id]).find(Boolean)||'';
   const pagar=kontroll&&(nyckelPagar.has(s.id)||nyckelPagar.has('alla'));
   // Namn och syfte till vänster; statusbrickan, tiden och knappen i linje till höger (225).
   return '<div class="nyckel-rad"><span class="nyckel-namn"><b>'+esc(NYCKEL_LEVERANTORER[p]||p)+'</b><span class="dampad">'+esc(NYCKEL_TIPS[p]||'Modellalternativ i växeln.')+'</span></span><span class="nyckel-lage"><span class="chip '+s.klass+'">'+esc(s.text)+'</span>'
    +(s.tid?'<span class="dampad">kontrollerad '+esc(tid(s.tid))+'</span>':'')
+   // 248: vilka andra arbetsytor som delar den gällande nyckeln (ett byte gäller dem alla).
+   +(()=>{const a=gallandeNyckel(lage,p),n=a?nyckelArbetsytor(lage,a).slice(1):[];return n.length?'<span class="dampad nyckel-delad">Delas med '+esc(n.join(', '))+'</span>':'';})()
    +(kontroll||svarText?'<span class="dampad nyckel-svar" role="status"'+(kontroll?' id="nyckelSvar-'+esc(s.id)+'"':'')+'>'+esc(svarText)+'</span>':'')
-   +(kontroll?'<button type="button" id="nyckelKnapp-'+esc(s.id)+'" data-nyckel-kontroll="'+esc(s.id)+'"'+(pagar?' disabled>Kontrollerar…':'>Kontrollera')+'</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')+'</span></div>';};
+   +(kontroll?'<button type="button" id="nyckelKnapp-'+esc(s.id)+'" data-nyckel-kontroll="'+esc(s.id)+'"'+(pagar?' disabled>Kontrollerar…':'>Kontrollera')+'</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')
+   // 248: en modellnyckel kan kopieras till en annan arbetsyta som tillåter leverantören.
+   +(kalla&&kopieraMal(lage,p).length?'<button type="button" data-nyckel-kopiera="'+esc(kalla.id)+'">Kopiera till arbetsyta</button>':'')+'</span></div>';};
  let h='<section class="kort" id="nycklar"><h2>Nycklar och kopplingar</h2><section class="rutnat"><div class="siffra"><div class="etikett">Fungerar</div><div class="varde">'+n('ok')+'</div></div><div class="siffra"><div class="etikett">Saknas</div><div class="varde">'+n('saknas')+'</div></div><div class="siffra"><div class="etikett">Fel eller okänd status</div><div class="varde">'+n('problem')+'</div></div></section>'
   +'<div class="rad"><button type="button" id="nyckelKnappAlla" data-nyckel-kontroll="alla"'+(nyckelPagar.has('alla')?' disabled>Kontrollerar…':'>Kontrollera alla nycklar')+'</button><span class="dampad" role="status" id="nyckelStatus">'+(nyckelPagar.size?'Kontrollerar…':'Kontrollen frågar leverantörens kostnadsfria modellista. Den visar åtkomst, inte saldo.')+'</span></div>'
   +'<h3>Kärnkopplingar</h3><div class="nyckel-lista">'+['github','supabase'].map(rad).join('')+'</div>'
   +'<h3>Modellalternativ</h3><div class="nyckel-lista">'+NYCKEL_MODELLER.map(rad).join('')+'</div>'
-  +'<h3>Övriga tjänster</h3><div class="nyckel-lista">'+NYCKEL_TJANSTER.filter(p=>!['github','supabase'].includes(p)).map(rad).join('')+'</div>';
+  +'<h3>Övriga tjänster</h3><div class="nyckel-lista">'+NYCKEL_TJANSTER.filter(p=>!['github','supabase'].includes(p)).map(rad).join('')+'</div>'
+  +'<div id="nyckelKopieraRuta">'+ritaKopiera(lage)+'</div>';
  const forsta=Object.keys(NYCKEL_LEVERANTORER).find(id=>tillaten(lage,id))||'';
  h+='<details id="nyckelFormular" class="nyckel-sektion"><summary>Lägg till eller byt en nyckel</summary><form id="nyckelForm" class="formular" autocomplete="off">'
   +'<label for="nyckelLev">Leverantör</label><select id="nyckelLev">'+Object.entries(NYCKEL_LEVERANTORER).map(([id,t])=>'<option value="'+id+'"'+(tillaten(lage,id)?'':' disabled')+(id===forsta?' selected':'')+'>'+esc(t)+nyckelNot(lage,id)+'</option>').join('')+'</select>'
   +'<p class="dampad nyckel-syfte" id="nyckelSyfte" role="status">'+esc(nyckelSyfte(forsta))+'</p>'
+  +'<p class="dampad" id="nyckelByt" role="status">'+esc(nyckelBytRad(lage,forsta))+'</p>'
   +'<label for="nyckelNamn">Namn på kopplingen</label><input id="nyckelNamn" maxlength="80" required>'
   +'<label for="nyckelVarde">Nyckel (visas aldrig igen; för Vertex AI: servicekontots JSON)</label><textarea id="nyckelVarde" rows="2" spellcheck="false" autocomplete="off" required></textarea>'
   +'<fieldset class="arbetsytor"><legend>Arbetsyta</legend>'+lage.workspaces.map(w=>'<label><input type="checkbox" value="'+esc(w.id)+'" checked> '+esc(w.name)+' · '+esc(w.monthly_budget_sek)+' kr/mån</label>').join('')+'</fieldset>'
-  +'<div class="rad"><button type="submit" class="primar">Spara krypterat</button><span class="dampad" role="status" id="nyckelSpara">Nyckeln sparas i Vault. Bara namn och sista fyra tecknen syns sedan.</span></div></form></details>';
+  +'<div class="rad"><button type="submit" class="primar">Spara krypterat</button>'+bytAllaKnapp(lage,forsta)+'<span class="dampad" role="status" id="nyckelSpara">Nyckeln sparas i Vault, bara i arbetsytorna du har valt. Bara namn och sista fyra tecknen syns sedan.</span></div></form></details>';
  h+=lage.audit.length?'<details class="nyckel-sektion"><summary>Ändringslogg för nycklar ('+lage.audit.length+')</summary><div class="tabell-rull" tabindex="0" role="region" aria-label="Nyckellogg"><table class="tabell"><thead><tr><th>Vem</th><th>När</th><th>Händelse</th></tr></thead><tbody>'+lage.audit.map(a=>'<tr><td>'+esc(a.actor_label)+'</td><td>'+esc(tid(a.created_at))+'</td><td>'+esc(a.action_label)+'</td></tr>').join('')+'</tbody></table></div></details>':'';
  return h+'</section>';
 }
 // Syftet med nyckeln visas bredvid fältet där den klistras in (225, docs/specs/MODELLROLLER.md).
 const nyckelSyfte=p=>p?(NYCKEL_TIPS[p]||(NYCKEL_MODELLER.includes(p)?'Modellalternativ i växeln.':'Annan hemlighet; används bara där ett uppdrag kräver den.')):'';
-function visaNyckelSyfte(){const s=$('nyckelSyfte'),v=$('nyckelLev')?.value;if(s)s.textContent=nyckelSyfte(v);}
-async function kontrolleraNycklar(id){
+// 248 (granskningen av PR #582): Spara krypterat gäller bara arbetsytorna som är valda. En nyckel som delas med andra
+// arbetsytor byts i stället med den separata knappen Ersätt i alla arbetsytor, som namnger varje arbetsyta som berörs.
+const delarMed=(lage,p)=>{const k=p&&gallandeNyckel(lage,p);return k&&(k.shared_with||[]).length?k:null;};
+const nyckelBytRad=(lage,p)=>{const k=delarMed(lage,p);return k?'"'+k.label+'" (slutar på '+k.last4+') delas med '+nyckelArbetsytor(lage,k).slice(1).join(', ')+'. Spara krypterat byter inte en delad nyckel; Ersätt i alla arbetsytor byter värdet i '+nyckelArbetsytor(lage,k).join(', ')+'.':'';};
+const bytAllaText=(lage,k)=>'Ersätt i alla arbetsytor: '+nyckelArbetsytor(lage,k).join(', ');
+const bytAllaKnapp=(lage,p)=>{const k=delarMed(lage,p);return '<button type="button" id="nyckelBytAlla" data-nyckel-byt-alla'+(k?'>'+esc(bytAllaText(lage,k)):' hidden disabled>Ersätt i alla arbetsytor')+'</button>';};
+function visaNyckelSyfte(){const s=$('nyckelSyfte'),v=$('nyckelLev')?.value;if(s)s.textContent=nyckelSyfte(v);const b=$('nyckelByt');if(b&&nyckelLage)b.textContent=nyckelBytRad(nyckelLage,v);
+ const k=$('nyckelBytAlla'),d=nyckelLage&&delarMed(nyckelLage,v);if(k){k.hidden=!d;k.disabled=!d;k.textContent=d?bytAllaText(nyckelLage,d):'Ersätt i alla arbetsytor';}}
+// inifran: anropet görs inuti ett sparande eller byte som redan håller nyckelUpptagen (granskningen av PR #582); då
+// prövas inte låset och det släpps inte heller här, utan av det omgivande anropets finally.
+async function kontrolleraNycklar(id,inifran=false){
  const status=$('nyckelStatus');
- if(nyckelUpptagen||!nyckelLage)return false;
+ if((nyckelUpptagen&&!inifran)||!nyckelLage)return false;
  if(id!==null&&(!NYCKEL_UUID.test(id)||!nyckelLage.keys.some(k=>k.id===id)))return false;
  const body={contract_version:2};if(id!==null)body.secret_id=id;
  if(!schemaCheck(V3_NYCKEL.kontroll,body))return false;
@@ -2542,7 +2685,7 @@ async function kontrolleraNycklar(id){
  // Det gamla resultatet vid raden töms när en ny kontroll startar, både i minnet och på sidan.
  const tom=rad=>{delete nyckelSvar[rad];const r=$('nyckelSvar-'+rad);if(r)r.textContent='';};
  const lage=nyckelLage,pagarId=id===null?'alla':id;
- nyckelUpptagen=true;nyckelPagar.add(pagarId);
+ if(!inifran)nyckelUpptagen=true;nyckelPagar.add(pagarId);
  if(id!==null)tom(id);else for(const k of lage.keys)tom(k.id);
  knappLage(true);if(status)status.textContent='Kontrollerar…';
  try{
@@ -2559,27 +2702,85 @@ async function kontrolleraNycklar(id){
   const t=e&&e.message==='tidsgrans'?'Kontrollen svarade inte inom '+NYCKEL_TIDSGRANS_MS/1000+' sekunder. Försök igen; ingen nyckel sparas på nytt.':'Kontrollen kunde inte bekräftas. Försök igen; ingen nyckel sparas på nytt.';
   visa(id,t);if(status)status.textContent=t;return false;
  }
- finally{nyckelUpptagen=false;nyckelPagar.delete(pagarId);knappLage(false);}
+ finally{if(!inifran)nyckelUpptagen=false;nyckelPagar.delete(pagarId);knappLage(false);}
 }
-async function sparaNyckel(){
+// Två separata åtgärder (granskningen av PR #582):
+//  * 'arbetsyta' (Spara krypterat): zeus_save_workspace_secret, bara i de valda arbetsytorna. En nyckel för
+//    leverantören som delas med en arbetsyta utanför valet stoppas här, före anropet (servern stoppar den också).
+//  * 'alla' (Ersätt i alla arbetsytor): zeus_nyckel_byt_varde för den gällande delade nyckeln, i hela nyckelgruppen.
+//    Bekräftelsen namnger varje arbetsyta som berörs, och arbetsytan där nyckeln visas ska vara vald.
+// Båda prövar valet av arbetsytor först: inget valt, eller en arbetsyta som inte visas, ger ett fel och inget anrop.
+async function sparaNyckel(atgard='arbetsyta'){
  const meddela=t=>{const s=$('nyckelSpara');if(s)s.textContent=t;};
  if(nyckelUpptagen||!nyckelLage)return;
  const falt=$('nyckelVarde'),lev=$('nyckelLev').value,namn=$('nyckelNamn').value.trim();
  const ws=[...($('nyckelForm').querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);
+ if(!ws.length||ws.some(id=>!nyckelLage.workspaces.some(w=>w.id===id))){meddela('Välj minst en arbetsyta. Inget sparades.');return;}
+ const alla=atgard==='alla',byt=alla?delarMed(nyckelLage,lev):null;
+ if(alla&&!byt){meddela('Nyckeln för leverantören delas inte med någon annan arbetsyta. Använd Spara krypterat. Inget byttes.');return;}
+ if(alla&&!ws.includes(byt.workspace_id)){meddela('Välj arbetsytan där nyckeln finns för att ersätta den i alla arbetsytor. Inget byttes.');return;}
+ // Spara krypterat byter aldrig en delad nyckel: den andra arbetsytan skulle annars behålla det gamla värdet.
+ const delad=alla?[]:nyckelLage.keys.filter(k=>k.provider===lev&&ws.includes(k.workspace_id)&&(k.shared_with||[]).some(id=>!ws.includes(id)));
+ if(delad.length){meddela('Nyckeln för '+(NYCKEL_LEVERANTORER[lev]||lev)+' delas med '+[...new Set(delad.flatMap(k=>nyckelArbetsytor(nyckelLage,k).slice(1)))].sort().join(', ')+'. Använd Ersätt i alla arbetsytor, så får alla som delar den det nya värdet. Inget sparades.');return;}
  let varde=String(falt.value||'').trim();
- const args={p_provider:lev,p_label:namn,p_workspace_ids:ws,p_secret_value:varde,p_request_id:crypto.randomUUID()};
- if(!tillaten(nyckelLage,lev)||!schemaCheck(V3_NYCKEL.spara,args)||ws.some(id=>!nyckelLage.workspaces.some(w=>w.id===id))){meddela('Välj en tillåten leverantör, ett namn och en arbetsyta. Nyckeln ska vara 8–8000 tecken.');return;}
+ const args=byt?{p_secret_id:byt.id,p_label:namn,p_secret_value:varde,p_request_id:crypto.randomUUID()}:{p_provider:lev,p_label:namn,p_workspace_ids:ws,p_secret_value:varde,p_request_id:crypto.randomUUID()};
+ if(!tillaten(nyckelLage,lev)||!schemaCheck(byt?V3_NYCKEL.byt:V3_NYCKEL.spara,args)){meddela('Välj en tillåten leverantör, ett namn och en arbetsyta. Nyckeln ska vara 8–8000 tecken.');return;}
  if(lev==='gemini_vertex_eu'){try{const j=JSON.parse(varde);if(j.type!=='service_account'||['project_id','client_email','private_key','private_key_id'].some(k=>typeof j[k]!=='string'||!j[k]))throw new Error();}catch{meddela('Servicekontots JSON måste ha type=service_account, project_id, client_email, private_key och private_key_id.');return;}}
- nyckelUpptagen=true;falt.value='';meddela('Sparar krypterat…');
+ if(byt&&!confirm(bytText(nyckelLage,byt))){meddela('Inget byttes.');return;}
+ nyckelUpptagen=true;falt.value='';meddela(byt?'Byter krypterat…':'Sparar krypterat…');
  try{
   // supabase-js bygger anropet lat och läser argumenten först vid await: skicka en egen kopia, töm sedan bara de lokala.
-  const vantar=sb.rpc('zeus_save_workspace_secret',{p_provider:args.p_provider,p_label:args.p_label,p_workspace_ids:args.p_workspace_ids,p_secret_value:args.p_secret_value,p_request_id:args.p_request_id});
+  const vantar=byt?sb.rpc('zeus_nyckel_byt_varde',{p_secret_id:args.p_secret_id,p_label:args.p_label,p_secret_value:args.p_secret_value,p_request_id:args.p_request_id})
+   :sb.rpc('zeus_save_workspace_secret',{p_provider:args.p_provider,p_label:args.p_label,p_workspace_ids:args.p_workspace_ids,p_secret_value:args.p_secret_value,p_request_id:args.p_request_id});
   varde='';args.p_secret_value='';
   const {data,error}=await vantar;
-  if(error||!schemaCheck(V3_NYCKEL.sparat,data))throw new Error();
-  nyckelUpptagen=false;await kontrolleraNycklar(null);toast('Nyckeln är sparad.');await vyZeusVaxeln();
- }catch{meddela('Sparandet kunde inte bekräftas. Uppdatera sidan och kontrollera listan innan du försöker igen.');}
+  if(error||!schemaCheck(byt?V3_NYCKEL.bytt:V3_NYCKEL.sparat,data)||(byt&&!data.keys.some(x=>x.id===byt.id)))throw new Error();
+  // Låset hålls tills kontrollerna och omritningen är klara (granskningen av PR #582) och släpps bara i finally.
+  if(byt){
+   // Varje rad i gruppen kontrolleras för sig, i alla arbetsytor som fick det nya värdet.
+   for(const x of data.keys.filter(x=>x.check)){try{await medTidsgrans(()=>sb.functions.invoke('nyckelkontroll',{body:{contract_version:2,secret_id:x.id}}),NYCKEL_TIDSGRANS_MS);}catch{}}
+   toast('Nyckeln är ersatt i '+data.keys.length+(data.keys.length===1?' arbetsyta.':' arbetsytor.'));
+  }else{await kontrolleraNycklar(null,true);toast('Nyckeln är sparad.');}
+  await vyZeusVaxeln();
+ }catch{meddela((byt?'Bytet':'Sparandet')+' kunde inte bekräftas. Uppdatera sidan och kontrollera listan innan du försöker igen.');}
  finally{varde='';args.p_secret_value='';nyckelUpptagen=false;}
+}
+// 248: Kopiera till arbetsyta. Bara nyckelns id och arbetsytornas id skickas; servern kopplar samma Vault-post.
+// Varje ny rad kontrolleras sedan för sig (ägaren väljer nyckel i nyckelkontrollen).
+async function kopieraNyckel(){
+ const meddela=t=>{if(nyckelKopiera)nyckelKopiera.text=t;const s=$('kopieraStatus');if(s)s.textContent=t;};
+ if(nyckelUpptagen||!nyckelLage||!nyckelKopiera)return false;
+ const k=nyckelLage.keys.find(x=>x.id===nyckelKopiera.id);
+ const ws=[...($('kopieraForm')?.querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);
+ const mal=k?kopieraMal(nyckelLage,k.provider):[];
+ const ersatt=!!$('kopieraErsatt')?.checked;
+ const args={p_secret_id:nyckelKopiera.id,p_workspace_ids:ws,p_request_id:nyckelKopiera.req,p_ersatt:ersatt};
+ if(!k||kopieraKalla(nyckelLage,k.provider)?.id!==k.id||!ws.length||ws.some(id=>!mal.some(w=>w.id===id))||ws.some(id=>harDenna(mal.find(w=>w.id===id),k))||!schemaCheck(V3_NYCKEL.kopiera,args)){meddela('Välj minst en arbetsyta som tillåter leverantören och inte redan har nyckeln.');return false;}
+ const namn=ws.map(id=>mal.find(w=>w.id===id).name);
+ // 248: en arbetsyta med en egen nyckel för leverantören får den kopierade bara med Ersätt, och texten säger vilken som gäller.
+ const egna=ws.map(id=>mal.find(w=>w.id===id)).map(w=>[w,egenNyckel(w,k)]).filter(x=>x[1]);
+ if(egna.length&&!ersatt){meddela(egna.map(x=>x[0].name).join(', ')+' har en egen nyckel för leverantören. Kryssa i Ersätt för att låta den kopierade gälla där, eller avmarkera arbetsytan.');return false;}
+ nyckelKopiera.ersatt=ersatt;
+ if(!confirm('Kopiera nyckeln för '+(NYCKEL_LEVERANTORER[k.provider]||k.provider)+' ("'+k.label+'") till '+namn.join(', ')+'? Samma nyckel används då där.'
+  +egna.map(([w,e])=>' I '+w.name+' inaktiveras den egna nyckeln "'+e.label+'" (slutar på '+e.last4+'), och den kopierade gäller.').join('')
+  +' Ersätt nyckel byter sedan värdet i alla arbetsytor som delar den.'))return false;
+ // Ett nytt försök med samma val har samma begärans id; ett ändrat val (arbetsytor eller Ersätt) är en ny begäran.
+ const val=JSON.stringify([[...ws].sort(),ersatt]);
+ if(nyckelKopiera.forsok&&nyckelKopiera.forsok!==val){nyckelKopiera.req=crypto.randomUUID();args.p_request_id=nyckelKopiera.req;}
+ nyckelKopiera.forsok=val;nyckelKopiera.valda=ws;nyckelUpptagen=true;meddela('Kopierar…');
+ try{
+  const {data,error}=await sb.rpc('zeus_nyckel_till_arbetsyta',{p_secret_id:args.p_secret_id,p_workspace_ids:args.p_workspace_ids,p_request_id:args.p_request_id,p_ersatt:args.p_ersatt});
+  if(error||!schemaCheck(V3_NYCKEL.kopierat,data)||data.keys.some(x=>!ws.includes(x.workspace_id))||ws.some(id=>!data.keys.some(x=>x.workspace_id===id)))throw new Error();
+  // Kopieringen är bekräftad: rutan stängs nedan, och en ny kopiering får ett nytt begärans id.
+  let ok=0;const att=data.keys.filter(x=>x.check);
+  for(const x of att){
+   meddela('Kopierad. Kontrollerar '+(ok+1)+' av '+att.length+'…');
+   try{const svar=await medTidsgrans(()=>sb.functions.invoke('nyckelkontroll',{body:{contract_version:2,secret_id:x.id}}),NYCKEL_TIDSGRANS_MS);if(!svar.error&&schemaCheck(V3_NYCKEL.kontrollSvar,svar.data))ok++;}catch{}
+  }
+  const text='Kopierad till '+namn.join(', ')+'.'+(data.replaced?' '+data.replaced+(data.replaced===1?' egen nyckel inaktiverades.':' egna nycklar inaktiverades.'):'')+(att.length?(ok===att.length?' Kontrollen är klar.':' Kontrollen kunde inte bekräftas för alla; den görs igen vid nästa kontroll.'):'');
+  nyckelKopiera=null;toast(text);await vyZeusVaxeln();return true;
+ }catch{meddela('Kopieringen kunde inte bekräftas. Försök igen; samma begäran kopierar aldrig två gånger.');return false;}
+ finally{nyckelUpptagen=false;}
 }
 // ---------- växeln ----------
 async function lasVaxeln(){
@@ -2650,11 +2851,16 @@ async function vyZeusVaxeln(){
 }
 document.addEventListener('click',e=>{
  const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusVaxeln();});return;}
+ const c=e.target.closest?.('[data-nyckel-kopiera]');if(c){oppnaKopiera(c.dataset.nyckelKopiera);return;}
+ if(e.target.closest?.('[data-nyckel-kopiera-stang]')){nyckelKopiera=null;visaKopiera();return;}
+ if(e.target.closest?.('[data-nyckel-byt-alla]')){sparaNyckel('alla');return;}
  const l=e.target.closest?.('[data-nyckel-lagg]');if(l){const f=$('nyckelFormular');if(f)f.open=true;const s=$('nyckelLev');if(s)s.value=l.dataset.nyckelLagg;visaNyckelSyfte();$('nyckelNamn')?.focus();return;}
  const f=e.target.closest?.('[data-forst]');if(f){try{const [a,b,c]=JSON.parse(f.dataset.forst);sattForst(a,b,c);}catch{}}
 });
-document.addEventListener('change',e=>{if(e.target?.id==='nyckelLev')visaNyckelSyfte();});
-document.addEventListener('submit',e=>{if(e.target?.id==='nyckelForm'){e.preventDefault();sparaNyckel();}if(e.target?.id==='budgetForm'){e.preventDefault();sattModellTak();}});
+document.addEventListener('change',e=>{if(e.target?.id==='nyckelLev')visaNyckelSyfte();
+ // Valda arbetsytor sparas så att omritningen behåller dem (248).
+ if(nyckelKopiera&&e.target?.closest?.('#kopieraForm')){nyckelKopiera.valda=[...($('kopieraForm')?.querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);nyckelKopiera.ersatt=!!$('kopieraErsatt')?.checked;}});
+document.addEventListener('submit',e=>{if(e.target?.id==='nyckelForm'){e.preventDefault();sparaNyckel();}if(e.target?.id==='kopieraForm'){e.preventDefault();kopieraNyckel();}if(e.target?.id==='budgetForm'){e.preventDefault();sattModellTak();}});
 // ---------- v3: Zeus · systemet → Utveckling av Zeus ----------
 // Bygglogg och arbetsläge (zeus_arbetslage med Zeus egna ägarbeslut ovanpå, byggkedjan och felkön),
 // förslag och rådet (zeus_bestallning_*, zeus_bygg_*, zeus_eskalering_svara), Zeus egna uppdrag
@@ -7639,13 +7845,15 @@ function kartaRattaSenasteBygge(audit,B){
 // Knapparna visas bara när frågans rad i zeus_agarbeslut faktiskt lästes, med status vantar och med vid_ja och
 // vid_nej. Kunde raden inte läsas (lasAgarbeslutRader ger då en tom lista) visas inga knappar, bara en länk till
 // Beslutskön, så att ingen svarar utan att se vad svaret betyder.
+// 237 (Qodo #560, fynd 3): en baslinje (bunt baslinje) besvaras bara i Beslutskön, där hela rapporten med citaten
+// visas innan Proceed släpps; här står bara länken dit.
 let kartaSvarVid=new Map();   // id -> {ja,nej,status} ur zeus_agarbeslut; saknas raden är svaren olästa
 const kartaSvarLage={};       // id -> {upptagen:'ja'|'nej'|'', last, klar, text}
 // Läser bara; kartaSvarSatt gör ögonblicksbilden gällande när vyKarta vet att omläsningen fortfarande är den senaste.
 async function kartaSvarLas(ko){
  const ids=ko&&!ko.fel&&Array.isArray(ko.data)?ko.data.filter(r=>r.kalla==='agarbeslut').map(r=>r.id):[];
  const rader=await lasAgarbeslutRader(ids),text=v=>typeof v==='string'?v.trim():'';
- return {ko,ids,vid:new Map(rader.map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),status:a.status}]))};
+ return {ko,ids,vid:new Map(rader.map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),status:a.status,bunt:a.bunt}]))};
 }
 function kartaSvarSatt(b){
  kartaSvarVid=b.vid;
@@ -7658,12 +7866,14 @@ function kartaSvarSatt(b){
   if(borta||(!s.klar&&!s.last&&status&&status!=='vantar'))delete kartaSvarLage[id];
  }
 }
-// 'ok' när frågan kan besvaras här, 'olast' när den väntar i kön men svaren inte kunde läsas, annars null.
+// 'ok' när frågan kan besvaras här, 'olast' när den väntar i kön men svaren inte kunde läsas, 'baslinje' för en
+// baslinje (svaras i Beslutskön efter hela rapporten), annars null.
 function kartaSvarStatus(o){
  const id=o&&o.svar;if(!id||!UUID_RE.test(id))return null;
  const v=kartaSvarVid.get(id);
  if(!v)return 'olast';
  if(v.status!=='vantar')return null;
+ if(v.bunt==='baslinje')return 'baslinje';
  return v.ja&&v.nej?'ok':'olast';
 }
 // Frågans id om den kan besvaras här, annars null.
@@ -7675,7 +7885,8 @@ function kartaSvarHtml(o,panel){
  const id=o.svar,s=kartaSvarLage[id]||{},vid=kartaSvarVid.get(id)||{},av=s.upptagen||s.last||s.klar?' disabled':'';
  const kort=String(o.text||'').trim();
  if(!panel)return '<span class="karta-svar dampad" data-karta-svar-rad="'+esc(id)+'">'+(kort?esc(kort.length>140?kort.slice(0,140)+'…':kort)+' ':'')
-  +'<b>'+(lage==='ok'?'Öppna för att svara Ja eller Nej.':'Svara i Beslutskön.')+'</b>'+(s.text?' '+esc(s.text):'')+'</span>';
+  +'<b>'+(lage==='ok'?'Öppna för att svara Ja eller Nej.':lage==='baslinje'?'Läs hela rapporten och svara i Beslutskön.':'Svara i Beslutskön.')+'</b>'+(s.text?' '+esc(s.text):'')+'</span>';
+ if(lage==='baslinje')return '<div class="karta-svar" data-karta-svar-baslinje="'+esc(id)+'"><p role="status">Läs hela rapporten med filcitaten innan du svarar. Den visas i Beslutskön, där du svarar Proceed eller Adjust.</p><div class="rad"><a class="knapp-lank" href="#beslut">Öppna beslutskön →</a></div></div>';
  if(lage==='olast')return '<div class="karta-svar" data-karta-svar-olast="'+esc(id)+'"><p role="status">Svaren kunde inte läsas – svara i Beslutskön.</p><div class="rad"><a class="knapp-lank" href="#beslut">Öppna beslutskön →</a></div></div>';
  const belopp=(kartaData?.ko?.data||[]).find(r=>r.id===id)?.belopp_sek;
  const knapp=(v,t)=>'<button type="button"'+(v==='ja'?' class="primar"':'')+' data-karta-ja="'+v+'"'+av+'>'+(s.upptagen===v?'Sparar…':t)+'</button>';
