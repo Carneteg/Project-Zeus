@@ -1,3 +1,4 @@
+-- körs efter: 251
 -- 250: planeraren läser projektets repo på riktigt, och saknad källa blir ett uppdrag, inte ett avslag.
 --
 -- Polymorphics plan v4 (projektet polymorphic-ai-engine-ai-s, repot zeus-projekt/polymorphic-ai-engine-ai-s) godkändes
@@ -14,20 +15,26 @@
 --    orsak. Zeus försöker igen själv (punkt 5). Bara när ägaren behövs (felklasserna ingen_nyckel, installation och
 --    behorighet: nyckeln finns inte i körningens miljö, appen är inte installerad på repot, eller saknar läsrätt) får
 --    ägaren en fråga, en gång per åtkomstuppdrag. När en läsning lyckas är uppdraget lagat och frågan inaktuell.
+--    Frågan skapas med zeus_agarbeslut_skapa_v2 och en kategori (253:s routning): nyckel (regel 71) för en saknad
+--    nyckel, inloggning (regel 72) för en saknad installation eller läsrätt. Båda är ägaråtgärder och står i kön;
+--    utan 253 ignoreras kategorin och frågan står i kön som förut.
 -- 3. Delarna. En del i planen anger "kraver_kod" (bygger på befintlig kod), "nya" (filer den skapar) och "antaganden"
 --    (sökvägar planeraren inte kunde bekräfta). zeus_byggdel_kallhinder(plan, del) ger null eller varför delen väntar:
 --    repo_olast (delen kräver kod och repot är inte läst) eller sokvag_saknas (en sökväg eller ett antagande som inte
 --    står i "nya" i delen eller i en tidigare del finns inte i trädet vid läsningens sha). En del utan "kraver_kod":
 --    false räknas som kodberoende. Delar som inte kräver kod fortsätter när repot inte är läst, om varje sökväg och
---    varje antagande står bland delens nya filer. I ett avkortat träd (GitHub markerade det, eller fler än 20 000
+--    varje antagande är exakt en av de nya filerna i delen eller en tidigare del (inget mönster och ingen mapp: en
+--    ny fil ger aldrig skrivrätt över kod som inte är läst). Varje sökväg, antagande och ny fil prövas först med 185:s
+--    zeus_byggorder_sokvag_ok; en ogiltig ger hindret ogiltig_sokvag (delen väntar), så modellens text aldrig kan få
+--    grinden att kasta fel. I ett avkortat träd (GitHub markerade det, eller fler än 20 000
 --    filer) bevisar en saknad sökväg ingenting: en fil som läsaren läste direkt vid commiten räknas som befintlig, och
 --    en sökväg som inte syns ger hindret repo_ofullstandigt (delen väntar och bekräftas med repo_las vid omplaneringen).
 --    Grinden gäller planer som ett planeringsuppdrag föreslog (foreslagen_av_task) och delar som 250 har planerat om;
 --    ett projekt utan registrerat repo (inget repo än, Zeus egen cell, det delade zeus-produkter) prövas inte.
 --    Inställningen bygge.kallkontroll_pa (på) stänger av grinden.
 -- 4. Ingen order startar på en overifierad sökväg. 212:s zeus_byggdel_beroenden_klara (kopierad i sin helhet) väljer
---    inte en väntande del, så zeus_byggorder_nasta skapar ingen order för den; 229:s zeus_byggorder_vantar (kopierad i
---    sin helhet) säger att en redan planerad order för en väntande del väntar, så 227:s zeus_moln_nasta_bygge
+--    inte en väntande del, så zeus_byggorder_nasta skapar ingen order för den; 251:s zeus_byggorder_vantar (229:s med
+--    251:s tillägg, kopierad i sin helhet; 251 körs före 250 och spärren överst kräver den) säger att en redan planerad order för en väntande del väntar, så 227:s zeus_moln_nasta_bygge
 --    inte startar den och den inte tar en plats. Det gäller också en rättningsorder (forsok > 0, efter ett underkänt
 --    försök): ett omförsök går genom samma grind som det första. Ingen order stoppas och ingen fråga ställs för det.
 -- 5. Omplaneringen. zeus_kallatkomst_svep (pg_cron varje timme, och direkt när en plan godkänns) lägger för en godkänd
@@ -57,12 +64,17 @@ begin
   if to_regprocedure('zeus_byggdel_beroenden_klara(uuid,jsonb)') is null
      or to_regprocedure('zeus_byggorder_vantar(uuid)') is null
      or pg_get_functiondef('zeus_byggorder_vantar(uuid)'::regprocedure) not like '%229%'
+     -- 251 skriver också om zeus_byggorder_vantar och körs före 250 i drift: 250:s kopia utgår från 251:s version.
+     or to_regprocedure('zeus_selftest_nasta_atgard_251()') is null
+     or to_regprocedure('zeus_nasta_atgard_ar_utredning(uuid)') is null
+     or pg_get_functiondef('zeus_byggorder_vantar(uuid)'::regprocedure) not like '%zeus_nasta_atgard_ar_utredning(p_order)%'
+     or to_regprocedure('zeus_agarbeslut_skapa_v2(jsonb)') is null
      or to_regprocedure('zeus_projekt_repo_giltigt(text,text)') is null
      or to_regprocedure('zeus_byggplan_kontroll(jsonb)') is null
      or to_regprocedure('zeus_agarbeslut_skapa(text,text,text,text,text,int,text,numeric,text)') is null
      or to_regprocedure('zeus_maskera(text)') is null
      or to_regclass('zeus_projekt_infra') is null then
-    raise exception '250 kräver 186, 212 och 229 (zeus_byggdel_beroenden_klara, 229:s zeus_byggorder_vantar)';
+    raise exception '250 kräver 186, 212, 229 och 251 (zeus_byggdel_beroenden_klara, 251:s zeus_byggorder_vantar): kör 251 först';
   end if;
 end $ordning$;
 
@@ -297,14 +309,23 @@ begin
       when 'ingen_nyckel' then 'lägg appen Zeus byggares id och nyckel (ZEUS_BYGGARE_APP_ID och ZEUS_BYGGARE_APP_KEY) i miljön där planeringen körs'
       when 'installation' then 'installera appen Zeus byggare på organisationen ' || split_part(l.repo, '/', 1) || ' och ge den repot'
       else 'ge appen Zeus byggare läsrätt (Contents: read) till repot' end;
-    v_fraga := zeus_agarbeslut_skapa('ovrigt',
-      left('Zeus når inte repot för ' || coalesce(v_namn, 'projektet'), 200),
-      left('Planeraren kunde inte läsa ' || l.repo || ' (' || l.felklass || ': ' || l.orsak || '). Delar som bygger på '
-           || 'befintlig kod väntar; delar som inte behöver koden fortsätter, och ingen plan avslås. Det här kan bara '
-           || 'du laga: ' || v_atgard || '. Zeus försöker läsa repot igen själv.', 4000),
-      'Du har lagat åtkomsten. Zeus läser repot igen nu och planerar om de väntande delarna mot koden.',
-      'Åtkomsten lagas inte nu. Delarna som behöver koden fortsätter vänta; övriga delar påverkas inte.',
-      null, null, null, 'zeus');
+    -- Granskningen av #588 (253): frågan bär sin kategori, så att 253:s routning ger en ägaråtgärd i kön (regel 71
+    -- nyckel, regel 72 inloggning) i stället för ett tekniskt ärende som ägaren aldrig ser. Utan 253 ignoreras
+    -- kategorin och frågan står i kön som förut. Svaret återupptar via zeus_agarbeslut_z_kallatkomst_ja.
+    v_fraga := zeus_agarbeslut_skapa_v2(jsonb_build_object(
+      'typ', 'ovrigt', 'fragat_av', 'zeus', 'project_id', l.project_id,
+      'kategori', case when l.felklass = 'ingen_nyckel' then 'nyckel' else 'inloggning' end,
+      'rubrik', left('Zeus når inte repot för ' || coalesce(v_namn, 'projektet'), 200),
+      'forklaring', left('Planeraren kunde inte läsa ' || l.repo || ' (' || l.felklass || ': '
+                         || regexp_replace(coalesce(l.orsak, 'okänt fel'), '[\r\n]+', ' ', 'g') || '). Delar som bygger på '
+                         || 'befintlig kod väntar; delar som inte behöver koden fortsätter, och ingen plan avslås. Det här kan bara '
+                         || 'du laga: ' || v_atgard || '. Zeus försöker läsa repot igen själv.', 4000),
+      'vid_ja', 'Du har lagat åtkomsten. Zeus läser repot igen nu och planerar om de väntande delarna mot koden.',
+      'vid_nej', 'Åtkomsten lagas inte nu. Delarna som behöver koden fortsätter vänta; övriga delar påverkas inte.',
+      'rekommendation', 'Ja, när du har gjort det här: ' || v_atgard || '.',
+      'risk', 'Utan åtkomst väntar delarna som bygger på befintlig kod; inga pengar och ingen kod påverkas.',
+      'alternativ', jsonb_build_array('Ja: åtkomsten är lagad, Zeus läser repot igen nu.',
+                                      'Nej: delarna som behöver koden fortsätter vänta.')));
     update zeus_kallatkomst set agarbeslut_id = v_fraga where id = k.id;
   end if;
 end $$;
@@ -346,6 +367,7 @@ create or replace function zeus_byggdel_kallhinder(p_plan uuid, p_del jsonb)
 returns text language plpgsql stable security definer set search_path = public as $$
 declare
   pl zeus_byggplaner; v_repo text; l zeus_repo_lasningar; v_las uuid; v_nya text[]; v_saknas text[]; v_nr int;
+  v_ogiltig text[];
 begin
   if not coalesce((zeus_installning('bygge.kallkontroll_pa') #>> '{}')::boolean, true) or p_del is null then
     return null;
@@ -368,6 +390,20 @@ begin
                    from (select p_del as x union all
                          select d from jsonb_array_elements(pl.delar) d where (d ->> 'nr')::int < v_nr) s
                   where jsonb_typeof(x -> 'nya') = 'array');
+  -- Granskningen av #588: modellen skriver sökvägarna, antagandena och de nya filerna. 185:s zeus_byggorder_sokvag_ok
+  -- (relativ, utan .., bara bokstäver, siffror och _./*-) prövar varje sådan text innan den blir ett mönster, så att
+  -- till exempel [z-a] aldrig får zeus_byggdel_beroenden_klara eller zeus_byggorder_nasta att kasta fel. En ogiltig
+  -- sökväg håller delen väntande, och omplaneringen får hindret.
+  v_ogiltig := array(select v from (select jsonb_array_elements(p_del -> f) e
+                                      from unnest(array['sokvagar', 'antaganden', 'nya']) f
+                                     where jsonb_typeof(p_del -> f) = 'array') s,
+                                   lateral (select e #>> '{}' as v) t
+                      where jsonb_typeof(e) <> 'string' or not zeus_byggorder_sokvag_ok(v));
+  if cardinality(v_ogiltig) > 0 then
+    return left('ogiltig_sokvag: ' || array_to_string(array(select coalesce(x, 'null') from unnest(v_ogiltig) x), ', ')
+                || ' är ingen giltig sökväg (relativ, utan .. och bara bokstäver, siffror och _./*-)', 1000);
+  end if;
+  v_nya := array(select n from unnest(v_nya) n where zeus_byggorder_sokvag_ok(n));  -- tidigare delars nya filer
   if l.id is null or l.status <> 'ok' or l.repo <> v_repo or l.project_id <> pl.project_id then
     if jsonb_typeof(p_del -> 'kraver_kod') = 'boolean' and not (p_del ->> 'kraver_kod')::boolean then
       -- En del utan kod skapar bara nya filer: varje sökväg ska stå i "nya" i delen eller en tidigare del (annars
@@ -378,13 +414,15 @@ begin
                                        union all
                                        select jsonb_array_elements_text(case when jsonb_typeof(p_del -> 'antaganden') = 'array'
                                                                              then p_del -> 'antaganden' else '[]'::jsonb end)) s
-                         where not exists (select 1 from unnest(v_nya) n
-                                            where n = v or zeus_sokvag_finns(array[n], v)));
+                         -- Granskningen av #588: utan läst repo ger en ny fil skrivrätt bara över exakt den filen,
+                         -- aldrig ett mönster eller en mapp (src/* med den nya filen src/ny.js skulle ge skrivrätt
+                         -- över kod som inte är läst).
+                         where v ~ '[*]' or right(v, 1) = '/' or not (v = any(v_nya)));
       if cardinality(v_saknas) = 0 then  -- 250: utan läst repo
         return null;
       end if;
       return left('repo_olast: delen säger att den inte kräver kod, men ' || array_to_string(v_saknas, ', ')
-                  || ' (sökvägar eller antaganden) står inte bland nya filer i delen eller en tidigare del, och repot är inte läst än (åtkomsten lagas)', 1000);
+                  || ' (sökvägar eller antaganden) är inte exakt en ny fil i delen eller en tidigare del (inget mönster eller mapp), och repot är inte läst än (åtkomsten lagas)', 1000);
     end if;
     return 'repo_olast: delen bygger på kod i ' || v_repo || ' och repot är inte läst än (åtkomsten lagas)';
   end if;
@@ -434,8 +472,10 @@ returns boolean language sql stable security definer set search_path = public as
   and zeus_byggdel_kallhinder(p_plan, p_del) is null  -- 250
 $$;
 
--- 229:s funktion, kopierad i sin helhet; tillägget (250) är att en första order för en del som väntar på källan väntar
--- (oavsett bygge.vanta_pa): 227:s urval startar den inte, och den tar ingen plats bland projektets öppna ordrar.
+-- 251:s funktion (229:s med 251:s tillägg för en utredningsorder), kopierad i sin helhet från 251; tillägget (250)
+-- är att en första order för en del som väntar på källan väntar (oavsett bygge.vanta_pa): 227:s urval startar den
+-- inte, och den tar ingen plats bland projektets öppna ordrar. 251 körs före 250 (spärren överst), så 250 äger
+-- kombinationen.
 create or replace function zeus_byggorder_vantar(p_order uuid)
 returns boolean language plpgsql stable security definer set search_path = public as $$
 declare
@@ -460,6 +500,12 @@ begin
     return true;
   end if;
   u := zeus_byggorder_upptagna(p_order);
+  -- 251: en utredningsorder väntar på en annan leverantör än de som misslyckades före den (förbedömningens val). De
+  -- räknas här som upptagna; annars släpper urvalet ordern så snart den misslyckade leverantören är ledig på nivån,
+  -- förbedömningen väntar igen och väntorna räknas av mot taket utan att någon annan leverantör har blivit ledig.
+  if zeus_nasta_atgard_ar_utredning(p_order) then
+    u := u || coalesce(zeus_nasta_atgard_leverantorer((select b.foregaende from zeus_byggorder b where b.id = p_order)), '{}'::text[]);
+  end if;
   -- 229: en ledig modell finns men ryms inte i budgeten. Kan Zeus höja inom ramarna (planens återstod, månadstaken,
   -- 500 kr och taket en gång per dygn) väntar ordern inte: förbedömningen höjer och bygger med den modellen.
   w := zeus_byggorder_fri_modell((v ->> 'niva')::int, (v ->> 'tokens_in')::bigint, (v ->> 'tokens_out')::bigint, u, null);
@@ -942,6 +988,14 @@ begin
       msg := 'åtkomstuppdraget följde inte det nya felet: ' || coalesce(k.forsok::text || ' ' || k.felklass, 'saknas');
     elsif k.agarbeslut_id is null or (select status from zeus_agarbeslut where id = k.agarbeslut_id) <> 'vantar' then
       msg := 'ingen ägarfråga när bara ägaren kan laga åtkomsten';
+    -- (Granskningen av #588, 253) Frågan bär kategorin nyckel; med 253 är den en ägaråtgärd i kön (regel 71).
+    elsif (select to_jsonb(b) from zeus_agarbeslut b where b.id = k.agarbeslut_id) ? 'kategori'
+          and (select (to_jsonb(b) ->> 'kategori') is distinct from 'nyckel'
+                      or (to_jsonb(b) ? 'beslutsklass' and to_jsonb(b) ->> 'beslutsklass' is distinct from 'agaratgard')
+                 from zeus_agarbeslut b where b.id = k.agarbeslut_id) then
+      msg := 'frågan om en saknad nyckel är ingen ägaråtgärd med kategorin nyckel: '
+             || (select coalesce(to_jsonb(b) ->> 'kategori', '-') || '/' || coalesce(to_jsonb(b) ->> 'beslutsklass', '-')
+                   from zeus_agarbeslut b where b.id = k.agarbeslut_id);
     end if;
     update agent_tasks set status = 'completed', completed_at = now(), result = 'Repot gick inte att läsa.' where id = t2;
     if msg is null and (select count(*) from agent_events where task_id = t2 and event_type = 'byggdel_omplanering_vantar') <> 1 then
@@ -1030,9 +1084,33 @@ begin
       when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('src/befintlig.js'),
                                                           'nya', '[]'::jsonb)) is null
         then 'en del utan kod med en befintlig sökväg fortsatte utan läst repo'
-      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/'),
+      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/ny.md'),
                                                           'nya', jsonb_build_array('docs/ny.md'))) is not null
         then 'en del utan kod med bara nya filer väntade'
+      -- (Granskningen av #588) Utan läst repo ger en ny fil skrivrätt bara över exakt den filen: ett mönster eller en
+      -- mapp över kod som inte är läst håller delen väntande.
+      when coalesce(zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('src/*'),
+                                                                   'nya', jsonb_build_array('src/ny.js'))), '') not like 'repo_olast:%src/*%'
+        then 'en del utan kod fick mönstret src/* av den nya filen src/ny.js utan läst repo'
+      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/'),
+                                                          'nya', jsonb_build_array('docs/ny.md'))) is null
+        then 'en del utan kod fick mappen docs/ av den nya filen docs/ny.md utan läst repo'
+      -- (Granskningen av #588) Modellens text prövas med zeus_byggorder_sokvag_ok innan den blir ett mönster: ett
+      -- ogiltigt mönster, .. eller en absolut sökväg ger hindret ogiltig_sokvag, aldrig ett fel i urvalet.
+      when coalesce(zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 1, 'sokvagar', jsonb_build_array('src/engine/core.js'),
+                                                                   'antaganden', jsonb_build_array('[z-a]'),
+                                                                   'kalla', jsonb_build_object('lasning', (select id from zeus_repo_lasningar where task_id = t4)))), '')
+           not like 'ogiltig_sokvag:%[z-a]%'
+        then 'antagandet [z-a] gav inte ogiltig_sokvag'
+      when coalesce(zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 1, 'sokvagar', jsonb_build_array('src/engine/core.js'),
+                                                                   'nya', jsonb_build_array('../utanfor.js'),
+                                                                   'kalla', jsonb_build_object('lasning', (select id from zeus_repo_lasningar where task_id = t4)))), '')
+           not like 'ogiltig_sokvag:%'
+        then 'den nya filen ../utanfor.js gav inte ogiltig_sokvag'
+      when coalesce(zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('/etc/x.md'),
+                                                                   'nya', jsonb_build_array('/etc/x.md'))), '')
+           not like 'ogiltig_sokvag:%'
+        then 'den absoluta sökvägen /etc/x.md gav inte ogiltig_sokvag'
     end;
     if msg is null then
       update zeus_installningar set varde = 'false' where nyckel = 'bygge.kallkontroll_pa';
@@ -1060,6 +1138,15 @@ begin
     select * into k from zeus_kallatkomst where project_id = p and status = 'oppen';
     if k.agarbeslut_id is null then
       msg := 'ingen ägarfråga för en saknad installation';
+    -- (Granskningen av #588, 253) Frågan bär kategorin inloggning; med 253 är den en ägaråtgärd i kön (regel 72),
+    -- inte ett tekniskt ärende.
+    elsif (select to_jsonb(b) from zeus_agarbeslut b where b.id = k.agarbeslut_id) ? 'kategori'
+          and (select (to_jsonb(b) ->> 'kategori') is distinct from 'inloggning'
+                      or (to_jsonb(b) ? 'beslutsklass' and to_jsonb(b) ->> 'beslutsklass' is distinct from 'agaratgard')
+                 from zeus_agarbeslut b where b.id = k.agarbeslut_id) then
+      msg := 'frågan om en saknad installation är ingen ägaråtgärd med kategorin inloggning: '
+             || (select coalesce(to_jsonb(b) ->> 'kategori', '-') || '/' || coalesce(to_jsonb(b) ->> 'beslutsklass', '-')
+                   from zeus_agarbeslut b where b.id = k.agarbeslut_id);
     else
       perform set_config('request.jwt.claims', owner_claims, true);
       perform zeus_agarbeslut_svara(k.agarbeslut_id, 'nej', null);

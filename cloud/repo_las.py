@@ -37,30 +37,36 @@ MAX_LISTA = 500            # sökvägar per repo_lista
 AGARE = ('ingen_nyckel', 'installation', 'behorighet')
 FELKLASSER = AGARE + ('saknas', 'natverk', 'ovrigt')
 # Filer som kan bära nycklar läses aldrig in i en modells kontext, även om de ligger i projektets repo.
+# Granskningen av #588: också Terraforms tillstånd och variabler (*.tfstate, *.tfvars) och nyckelfiler för
+# tjänstekonton (*-sa.json, service-account*.json, credentials.json).
 HEMLIG = re.compile(r'(^|/)(\.env(\..*)?|\.envrc|\.npmrc|\.netrc|\.pypirc|\.htpasswd|id_(rsa|ed25519|ecdsa|dsa)[^/]*'
-                    r'|[^/]*\.(pem|key|p12|pfx|jks|keystore))$|secret|credential', re.I)
+                    r'|[^/]*\.(pem|key|p12|pfx|jks|keystore)|[^/]*\.tfstate(\.[^/]*)?|[^/]*\.tfvars(\.json)?'
+                    r'|[^/]*[-_]sa\.json|service[-_]?account[^/]*\.json|credentials?\.json)$|secret|credential', re.I)
 
 
-# GitHubs contents-svar som beskriver något annat än en fils bytes (type-fältet).
-SLAG_TEXT = {'dir': 'en mapp', 'submodule': 'en undermodul', 'symlink': 'en symbolisk länk', 'file': 'metadata'}
+# GitHubs contents-svar (JSON) som beskriver något annat än den begärda filen.
+SLAG_TEXT = {'dir': 'en mapp', 'submodule': 'en undermodul', 'symlink': 'en symbolisk länk', 'okand': 'inte en fil'}
 
 
-def metadata_slag(raw):
-    """Slaget om svaret är GitHubs JSON-metadata (en mappens lista, eller ett objekt med type, sha och path) i
-    stället för en fils bytes, annars None. En vanlig JSON-fil saknar den formen och räknas som fil."""
-    if raw[:1] not in (b'[', b'{'):
-        return None
-    try:
-        data = json.loads(raw)
-    except Exception:
-        return None
+def contents_slag(data, path):
+    """None när GitHubs JSON-svar på /contents/<path> är just den filen, annars slaget (SLAG_TEXT).
 
-    def post(d):
-        return (isinstance(d, dict) and d.get('type') in SLAG_TEXT and isinstance(d.get('sha'), str)
-                and isinstance(d.get('path'), str))
+    I JSON-läget ligger en fils bytes base64-kodade i objektet, så svaret är aldrig filens eget innehåll: en vanlig
+    JSON-fil, även [] eller ett objekt med type, sha och path, kan inte förväxlas med metadata. En mapp ger en lista, en
+    undermodul eller en symbolisk länk som inte pekar på en fil ger ett objekt med sin type, och en symbolisk länk till
+    en fil ger målfilen, med målets path. Bara ett objekt med type file och exakt den begärda path är filen."""
     if isinstance(data, list):
-        return 'dir' if all(post(d) for d in data) else None
-    return data['type'] if post(data) else None
+        return 'dir'
+    if not isinstance(data, dict):
+        return 'okand'
+    typ = data.get('type')
+    if typ in ('dir', 'submodule', 'symlink'):
+        return typ
+    if typ != 'file':
+        return 'okand'
+    if data.get('path') != path:
+        return 'symlink'  # GitHub följde en symbolisk länk till målfilen
+    return None
 
 
 class RepoLasFel(Exception):
@@ -98,6 +104,7 @@ class RepoLasare:
         self._finns = frozenset()
         self.trunkerad = False
         self.lasta = []
+        self._lankar = frozenset()  # symboliska länkar i trädet (läge 120000); läses aldrig
 
     def _get(self, path, maximum=4_000_000, raw=False):
         headers = {'Authorization': 'Bearer ' + self._token, 'User-Agent': 'Zeus-byggare',
@@ -150,12 +157,15 @@ class RepoLasare:
             rader = tree.get('tree') or []
             vagar = sorted(r['path'] for r in rader if isinstance(r, dict) and r.get('type') == 'blob'
                            and sokvag_ok(r.get('path')))
+            lankar = frozenset(r['path'] for r in rader if isinstance(r, dict) and r.get('type') == 'blob'
+                               and r.get('mode') == '120000' and sokvag_ok(r.get('path')))
         except Exception:
             raise RepoLasFel('ovrigt', 'trädet gick inte att tolka') from None
         self.sha = sha
         self.trunkerad = bool(tree.get('truncated')) or len(vagar) > MAX_SOKVAGAR
         self.sokvagar = vagar[:MAX_SOKVAGAR]
         self._finns = frozenset(self.sokvagar)
+        self._lankar = lankar
         return self
 
     # ------------------------------------------------ modellens två verktyg
@@ -187,11 +197,21 @@ class RepoLasare:
                                                  'Använd repo_lista; gissa aldrig en sökväg.'}
         if HEMLIG.search(path):
             return {'success': False, 'message': 'Filen kan innehålla nycklar och läses aldrig.'}
+        # Granskningen av #588: GitHub följer en symbolisk länk till målfilen, så notes.txt -> .env skulle lämna ut
+        # .env. En länk läses aldrig; modellen får läsa målet direkt (och då prövas målets sökväg mot HEMLIG).
+        if path in self._lankar:
+            return {'success': False, 'message': f'{path} är en symbolisk länk och läses aldrig. Läs målfilen direkt.'}
         if len(self.lasta) >= MAX_LASTA and path not in self.lasta:
             return {'success': False, 'message': f'Högst {MAX_LASTA} filer per uppdrag.'}
+        url = self._bas() + '/contents/' + quote(path, safe='/') + '?ref=' + self.sha
         try:
-            status, raw = self._get(self._bas() + '/contents/' + quote(path, safe='/') + '?ref=' + self.sha,
-                                    MAX_FIL + 1, raw=True)
+            if path in self._finns:
+                # En fil (blob) i trädet: raw-huvudet ger filens bytes.
+                status, raw = self._get(url, MAX_FIL + 1, raw=True)
+            else:
+                # Utanför ett avkortat träd vet läsaren inte vad sökvägen är. JSON-svaret säger det (type och path):
+                # bara en vanlig fil med exakt den sökvägen räknas, aldrig en mapp, en undermodul eller en länk.
+                status, raw = self._get(url, 3 * MAX_FIL + 65536)
         except RepoLasFel as e:
             return {'success': False, 'message': e.orsak}
         if status == 404 and path not in self._finns:
@@ -200,12 +220,21 @@ class RepoLasare:
         if status != 200:
             return {'success': False, 'message': f'Filen gick inte att läsa ({status}).'}
         if path not in self._finns:
-            # Qodo: med raw-huvudet svarar GitHub med filens bytes bara för en vanlig fil. En mapp ger en lista, och
-            # en undermodul eller en symbolisk länk som inte pekar på en fil ger ett JSON-objekt som beskriver den
-            # (fältet type). Ett sådant svar är inte en bekräftad fil och hamnar aldrig i lasta.
-            slag = metadata_slag(raw)
+            try:
+                data = json.loads(raw)
+            except Exception:
+                return {'success': False, 'message': 'GitHubs svar gick inte att tolka.'}
+            slag = contents_slag(data, path)
             if slag:
-                return {'success': False, 'message': f'{path} är {SLAG_TEXT.get(slag, "inte en fil")}, inte en fil.'}
+                return {'success': False, 'message': f'{path} är {SLAG_TEXT[slag]}, inte en fil, och läses inte.'}
+            if not isinstance(data.get('size'), int) or data['size'] > MAX_FIL:
+                return {'success': False, 'message': f'Filen är större än {MAX_FIL} byte.'}
+            try:
+                raw = base64.b64decode(data.get('content') or '') if data.get('encoding') == 'base64' else None
+            except Exception:
+                raw = None
+            if raw is None or len(raw) != data['size']:
+                return {'success': False, 'message': 'Filens innehåll gick inte att läsa.'}
         if len(raw) > MAX_FIL:
             return {'success': False, 'message': f'Filen är större än {MAX_FIL} byte.'}
         if b'\x00' in raw[:8192]:

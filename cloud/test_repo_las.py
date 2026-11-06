@@ -1,4 +1,5 @@
 """250: planeraren läser projektets eget repo vid en fast commit, med appens läsnyckel."""
+import base64
 import json
 import unittest
 
@@ -11,8 +12,11 @@ TOKEN = 'ghs_' + 'x' * 36
 
 
 class FakeGitHub:
-    def __init__(self, repo_status=200, tree=None, size=10, files=None, commit_status=200, truncated=False):
+    def __init__(self, repo_status=200, tree=None, size=10, files=None, commit_status=200, truncated=False,
+                 meta=None, modes=None):
         self.calls = []
+        self.meta = meta or {}      # JSON-svar (utan raw-huvudet) som ersätter filens objekt: mapp, undermodul, länk
+        self.modes = modes or {}    # trädets läge per sökväg (120000 = symbolisk länk)
         self.truncated = truncated
         self.repo_status = repo_status
         self.commit_status = commit_status
@@ -34,12 +38,21 @@ class FakeGitHub:
         if path == base + '/commits/main':
             return self.commit_status, json.dumps({'sha': SHA}).encode()
         if path == base + '/git/trees/' + SHA + '?recursive=1':
-            return 200, json.dumps({'truncated': self.truncated, 'tree': [{'path': p, 'type': 'blob'} for p in self.tree]
-                                    + [{'path': 'src', 'type': 'tree'}]}).encode()
+            return 200, json.dumps({'truncated': self.truncated,
+                                    'tree': [{'path': p, 'type': 'blob', 'mode': self.modes.get(p, '100644')} for p in self.tree]
+                                    + [{'path': 'src', 'type': 'tree', 'mode': '040000'}]}).encode()
         if path.startswith(base + '/contents/') and path.endswith('?ref=' + SHA):
             name = path[len(base + '/contents/'):-len('?ref=' + SHA)]
+            raw = headers.get('Accept') == 'application/vnd.github.raw+json'
+            if not raw and name in self.meta:
+                return 200, json.dumps(self.meta[name]).encode()
             if name in self.files:
-                return 200, self.files[name]
+                if raw:
+                    return 200, self.files[name]
+                return 200, json.dumps({'type': 'file', 'name': name.rsplit('/', 1)[-1], 'path': name, 'sha': 'c' * 40,
+                                        'size': len(self.files[name]), 'encoding': 'base64',
+                                        'content': base64.encodebytes(self.files[name]).decode(),
+                                        '_links': {}}).encode()
         return 404, b'{}'
 
 
@@ -196,36 +209,85 @@ class AvkortatTrad(unittest.TestCase):
         self.assertEqual(len(gh.calls), n, 'ett fullständigt träd är beviset; ingen läsning utanför det')
 
     def test_avkortat_trad_metadata_ar_ingen_fil(self):
-        """Qodo (medel): med raw-huvudet ger GitHub JSON-metadata för en mapp, en undermodul och en symbolisk länk
-        som inte pekar på en fil. Inget av dem bekräftas som fil eller hamnar i lasta; en vanlig JSON-fil gör det."""
-        def post(typ, path):
-            return {'type': typ, 'name': path.rsplit('/', 1)[-1], 'path': path, 'sha': 'b' * 40, 'size': 0,
-                    '_links': {}, 'git_url': None, 'html_url': None, 'download_url': None}
+        """Qodo (medel) och den oberoende granskningen av #588: utanför trädet läses filen i JSON-läget, där type och
+        path säger vad sökvägen är. En mapp, en undermodul och en symbolisk länk (till en mapp eller till en fil) blir
+        aldrig en läst fil; en vanlig JSON-fil gör det, även [] och ett objekt med type, sha och path."""
+        def post(typ, path, **extra):
+            return dict({'type': typ, 'name': path.rsplit('/', 1)[-1], 'path': path, 'sha': 'b' * 40, 'size': 0,
+                         '_links': {}, 'git_url': None, 'html_url': None, 'download_url': None}, **extra)
+        meta = {
+            'src/djup': [post('file', 'src/djup/motor.js'), post('dir', 'src/djup/inre')],
+            'vendor/lib': post('submodule', 'vendor/lib', submodule_git_url='https://github.com/x/y.git'),
+            'lank': post('symlink', 'lank', target='src/djup'),
+            # En länk till en fil: GitHub svarar med målfilen (målets path), här en fil med nycklar.
+            'notes.txt': post('file', 'config/.env', size=4, encoding='base64', content=base64.b64encode(b'K=v\n').decode()),
+        }
         filer = {
-            'src/djup': json.dumps([post('file', 'src/djup/motor.js'), post('dir', 'src/djup/inre')]).encode(),
-            'vendor/lib': json.dumps(dict(post('submodule', 'vendor/lib'),
-                                          submodule_git_url='https://github.com/x/y.git')).encode(),
-            'lank': json.dumps(dict(post('symlink', 'lank'), target='src/djup')).encode(),
             'package.json': json.dumps({'name': 'polymorphic', 'type': 'module'}).encode(),
             'data.json': b'[1, 2, 3]\n',
+            'config/empty.json': b'[]',
+            'config/ser-ut-som-metadata.json': json.dumps(post('file', 'x', size=0)).encode(),
         }
-        gh = FakeGitHub(truncated=True, tree=['README.md'], files=filer)
+        gh = FakeGitHub(truncated=True, tree=['README.md'], files=filer, meta=meta)
         las = rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)
-        for path, ord_ in (('src/djup', 'mapp'), ('vendor/lib', 'undermodul'), ('lank', 'symbolisk länk')):
+        for path, ord_ in (('src/djup', 'mapp'), ('vendor/lib', 'undermodul'), ('lank', 'symbolisk länk'),
+                           ('notes.txt', 'symbolisk länk')):
             svar = las.las(path)
             self.assertFalse(svar['success'], (path, svar))
             self.assertIn(ord_, svar['message'])
+            self.assertNotIn('innehall', svar)
             self.assertNotIn(path, las.lasta)
-            self.assertNotIn(path, rl.lasning(las)['lasta'])
-        for path in ('package.json', 'data.json'):
-            self.assertTrue(las.las(path)['success'], path)
-        self.assertEqual(rl.lasning(las)['lasta'], ['package.json', 'data.json'])
+        for path in filer:
+            svar = las.las(path)
+            self.assertTrue(svar['success'], (path, svar))
+            self.assertEqual(svar['innehall'], filer[path].decode())
+        self.assertEqual(rl.lasning(las)['lasta'], list(filer))
+        self.assertIn('config/empty.json', rl.lasning(las)['lasta'], 'en tom lista är en fil, ingen mapp')
+
+    def test_tom_lista_ar_ingen_mapp(self):
+        """Den oberoende granskningen av #588: [] är en fil (GitHub listar aldrig en tom mapp)."""
+        self.assertIsNone(rl.contents_slag({'type': 'file', 'path': 'a.json', 'sha': 'c' * 40}, 'a.json'))
+        self.assertEqual(rl.contents_slag([], 'a'), 'dir')  # JSON-läget: en lista är alltid en mapps innehåll
+        self.assertEqual(rl.contents_slag({'type': 'file', 'path': '.env'}, 'notes.txt'), 'symlink')
+        self.assertEqual(rl.contents_slag({'type': 'submodule', 'path': 'v'}, 'v'), 'submodule')
 
     def test_stort_trad_ar_avkortat(self):
         gh = FakeGitHub(tree=['f%05d.txt' % i for i in range(rl.MAX_SOKVAGAR + 1)])
         las = rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)
         self.assertTrue(las.trunkerad)
         self.assertEqual(len(las.sokvagar), rl.MAX_SOKVAGAR)
+
+
+class HemligaFiler(unittest.TestCase):
+    """Den oberoende granskningen av #588: en symbolisk länk i trädet läses aldrig (GitHub skulle följa den till
+    målet), och listan över filer med nycklar omfattar Terraforms tillstånd och tjänstekontonas nyckelfiler."""
+
+    def test_symbolisk_lank_i_tradet_lases_aldrig(self):
+        gh = FakeGitHub(tree=['README.md', 'notes.txt'], modes={'notes.txt': '120000'},
+                        files={'README.md': b'# x\n', 'notes.txt': b'HEMLIG=1\n'})
+        las = rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)
+        n = len(gh.calls)
+        svar = las.las('notes.txt')
+        self.assertFalse(svar['success'])
+        self.assertIn('symbolisk länk', svar['message'])
+        self.assertEqual(len(gh.calls), n, 'länken hämtas aldrig')
+        self.assertNotIn('notes.txt', las.lasta)
+        self.assertTrue(las.las('README.md')['success'])
+
+    def test_fler_nyckelfiler_lases_aldrig(self):
+        vagar = ['infra/prod.tfstate', 'infra/prod.tfstate.backup', 'infra/prod.tfvars', 'deploy/bygg-sa.json',
+                 'gcp/service-account.json', 'gcp/service_account_key.json', 'credentials.json']
+        gh = FakeGitHub(tree=['README.md'] + vagar, files={v: b'{"private_key": "x"}' for v in vagar})
+        las = rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)
+        n = len(gh.calls)
+        for v in vagar:
+            svar = las.las(v)
+            self.assertFalse(svar['success'], v)
+            self.assertIn('nycklar', svar['message'])
+        self.assertEqual(len(gh.calls), n)
+        self.assertEqual(las.lasta, [])
+        for v in ('package.json', 'src/sa.json.js', 'docs/account.json'):
+            self.assertIsNone(rl.HEMLIG.search(v), v)
 
 
 if __name__ == '__main__':

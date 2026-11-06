@@ -5,7 +5,8 @@
 -- repo- och exekverarkontrollen, ägarfrågan bara när ägaren behövs, lagningen, intervallet, ägarens ja, ett uppdrag i
 -- taget, omprövningen, ordern, ingen modell utan läst repo, planens läsning, rättigheterna, och efter Qodos granskning
 -- maskeringen av läsfelet, rättningsordrar i grinden och i omplaneringen, och ett uppdrag som körs igen, och i andra omgången antagandena utan läst repo, det avkortade trädet, ägarens ja
--- och låsen, och i tredje omgången tidigare delars nya filer utan läst repo); varje mutation ska ge rött
+-- och låsen, och i tredje omgången tidigare delars nya filer utan läst repo, och efter den oberoende granskningen åtkomstfrågans
+-- kategori under 253, sökvägsprovet och skrivrätten utan läst repo); varje mutation ska ge rött
 -- i rätt prov (selftest.sh skriver ut antalet). Varje mutation görs i en egen transaktion och rullas tillbaka.
 \set ON_ERROR_STOP on
 begin;
@@ -21,7 +22,7 @@ begin
     n := n + 1;
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
-  foreach t in array array['zeus_selftest_byggorder_budget_229', 'zeus_selftest_nasta_steg_230'] loop
+  foreach t in array array['zeus_selftest_byggorder_budget_229', 'zeus_selftest_nasta_steg_230', 'zeus_selftest_nasta_atgard_251'] loop
     if to_regproc(t) is not null then
       for r in execute format('select * from %I()', t) loop
         if r.ok is not true then fel := fel || t || ': ' || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
@@ -221,10 +222,29 @@ select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'then p_del -> '
 rollback;
 -- Z14. Utan läst repo räknas bara delens egna nya filer, inte tidigare delars: prov 12 rött.
 begin;
-select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'where n = v or zeus_sokvag_finns(array[n], v)',
-                         'where n = any(array(select jsonb_array_elements_text(case when jsonb_typeof(p_del -> ''nya'') = ''array'' '
-                         || 'then p_del -> ''nya'' else ''[]''::jsonb end))) and (n = v or zeus_sokvag_finns(array[n], v))',
+select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'or not (v = any(v_nya)));',
+                         'or not (v = any(array(select jsonb_array_elements_text(case when jsonb_typeof(p_del -> ''nya'') = ''array'' '
+                         || 'then p_del -> ''nya'' else ''[]''::jsonb end)))));',
                          array[12], 'tidigare delars nya filer räknas inte utan läst repo');
+rollback;
+-- Z15. (Granskningen av #588, 253) Åtkomstfrågan utan kategori: med 253 blir en saknad installation ett tekniskt
+--      ärende, och ägaren får ingen fråga: prov 8 rött.
+begin;
+select pg_temp.mutera250('zeus_kallatkomst_folj(uuid)',
+                         '''kategori'', case when l.felklass = ''ingen_nyckel'' then ''nyckel'' else ''inloggning'' end,',
+                         '''kategori'', null::text,', array[8], 'åtkomstfrågan utan kategori');
+rollback;
+-- Z16. (Granskningen av #588) Sökvägarna prövas inte med zeus_byggorder_sokvag_ok: [z-a] får grinden att kasta fel,
+--      och .. och absoluta sökvägar godtas: prov 7 rött.
+begin;
+select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'if cardinality(v_ogiltig) > 0 then', 'if false then',
+                         array[7], 'sökvägarna prövas inte');
+rollback;
+-- Z17. (Granskningen av #588) Utan läst repo ger en ny fil skrivrätt över ett mönster eller en mapp: prov 7 rött.
+begin;
+select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'where v ~ ''[*]'' or right(v, 1) = ''/'' or not (v = any(v_nya)));',
+                         'where not exists (select 1 from unnest(v_nya) n where n = v or zeus_sokvag_finns(array[n], v)));',
+                         array[7], 'en ny fil ger skrivrätt över ett mönster');
 rollback;
 -- Z8. En fil som lästes direkt i ett avkortat träd nekas som "utanför trädet": prov 13 rött.
 begin;

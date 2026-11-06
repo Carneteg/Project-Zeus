@@ -1141,7 +1141,17 @@ class Leverantorer(unittest.TestCase):
         sql = (MIGRATIONS / "250_kallatkomst.sql").read_text(encoding="utf-8")
         forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
         self.assertIsNotNone(forsta)
-        self.assertIn("raise exception '250 kräver 186, 212 och 229", forsta.group(0))
+        self.assertIn("raise exception '250 kräver 186, 212, 229 och 251", forsta.group(0))
+        # 251 skriver också om zeus_byggorder_vantar och körs före 250 (granskningen av #588): spärren kräver 251, och
+        # selftest.sh kör 250 direkt efter 251.
+        self.assertIn("to_regprocedure('zeus_selftest_nasta_atgard_251()') is null", forsta.group(0))
+        self.assertEqual(sql.splitlines()[0], "-- körs efter: 251")
+        vantar = sql[sql.index("create or replace function zeus_byggorder_vantar(p_order uuid)"):]
+        vantar = vantar[:vantar.index("end $$;")]
+        self.assertIn("if zeus_nasta_atgard_ar_utredning(p_order) then", vantar)
+        self.assertIn("if zeus_byggorder_kallhinder(p_order) is not null then  -- 250", vantar)
+        # Åtkomstfrågan bär sin kategori (253: nyckel, regel 71, och inloggning, regel 72).
+        self.assertIn("'kategori', case when l.felklass = 'ingen_nyckel' then 'nyckel' else 'inloggning' end,", sql)
         self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
         # Ingen plan avslås och inget godkännande nekas: grinden väntar i urvalet och i väntan, aldrig i godkännandet.
         self.assertNotIn("status = 'avslagen'", sql)
@@ -1164,7 +1174,7 @@ class Leverantorer(unittest.TestCase):
         self.assertIn('"$DIR/kallatkomst_250.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
         status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
         self.assertIn("250", status["ej_i_drift"] + status["i_drift"])
-        self.assertIn("Kör efter 229", status["driftordning"]["250"])
+        self.assertIn("Kör efter 251", status["driftordning"]["250"])
         # Planeraren läser med appens läsnyckel för exakt projektets repo, aldrig med skrivrätt.
         las = (REPO / "cloud" / "repo_las.py").read_text(encoding="utf-8")
         self.assertIn("permissions=dict(github_app.BUILD_READ_PERMISSIONS)", las)
