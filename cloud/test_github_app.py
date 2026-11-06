@@ -6,7 +6,8 @@ import tempfile
 import os
 import unittest
 
-from cloud.github_app import AppTokenError, app_jwt, installation_token
+from cloud.github_app import (AppTokenError, DISPATCH_PERMISSIONS, SJALV_PERMISSIONS, app_jwt, installation_token,
+                              installation_token_dispatch)
 
 KEY = '-----BEGIN PRIVATE KEY-----\nsynthetic\n-----END PRIVATE KEY-----\n'
 
@@ -66,6 +67,44 @@ class GitHubAppTests(unittest.TestCase):
             installation_token('zeus-projekt', '12345', KEY, request=request, sign=fake_sign)
         self.assertNotIn('Bearer', str(e.exception))
         self.assertIsNone(e.exception.__cause__)
+
+    def test_dispatch_token_only_for_project_zeus_with_actions_write(self):
+        """240: starterna i Carneteg/Project-Zeus. Bara Actions: write och Metadata: read, bara det repot."""
+        calls = []
+
+        def request(host, path, headers, maximum, *, method='GET', body=None):
+            calls.append((host, path, method, json.loads(body) if body else None))
+            self.assertTrue(headers['Authorization'].startswith('Bearer ey'))
+            if path == '/repos/Carneteg/Project-Zeus/installation':
+                return 200, json.dumps({'id': 77, 'account': {'login': 'Carneteg'}}).encode()
+            if path == '/app/installations/77/access_tokens':
+                return 201, json.dumps({'token': 'ghs_' + 'd' * 36}).encode()
+            return 404, b'{}'
+        token = installation_token_dispatch('12345', KEY, request=request, sign=fake_sign, now=1000)
+        self.assertEqual(token, 'ghs_' + 'd' * 36)
+        self.assertEqual([c[1] for c in calls], ['/repos/Carneteg/Project-Zeus/installation',
+                                                 '/app/installations/77/access_tokens'])
+        self.assertEqual(calls[1][3], {'permissions': {'actions': 'write', 'metadata': 'read'},
+                                       'repositories': ['Project-Zeus']})
+        self.assertEqual(DISPATCH_PERMISSIONS, {'actions': 'write', 'metadata': 'read'})
+        # Självbygget får aldrig Actions.
+        self.assertNotIn('actions', SJALV_PERMISSIONS)
+
+    def test_dispatch_token_refused_when_app_lacks_actions_or_wrong_account(self):
+        for inst, tok in (((200, {'id': 77, 'account': {'login': 'zeus-projekt'}}), None),
+                          ((200, {'id': 77, 'account': {'login': 'Carneteg'}}), (422, {'message': 'permissions ghs_x'})),
+                          ((404, {}), None)):
+            def request(host, path, headers, maximum, *, method='GET', body=None, inst=inst, tok=tok):
+                if path.endswith('/installation'):
+                    return inst[0], json.dumps(inst[1]).encode()
+                return tok[0], json.dumps(tok[1]).encode()
+            with self.subTest(inst=inst), self.assertRaises(AppTokenError) as e:
+                installation_token_dispatch('12345', KEY, request=request, sign=fake_sign)
+            self.assertEqual(str(e.exception), 'installation')
+            self.assertIsNone(e.exception.__cause__)
+        with self.assertRaises(AppTokenError):
+            installation_token_dispatch('x', KEY, request=self.request, sign=fake_sign)
+        self.assertFalse(self.calls)
 
     def test_real_openssl_signature_verifies(self):
         with tempfile.TemporaryDirectory() as d:

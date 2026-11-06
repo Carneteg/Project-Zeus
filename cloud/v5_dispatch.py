@@ -2,12 +2,20 @@
 
 The database nonce is consumed before GitHub is contacted.  Any uncertain
 HTTP outcome remains uncertain: this module never retries or releases it.
+
+240: the dispatch uses a short-lived installation token of the GitHub App
+"Zeus byggare" (cloud.github_app.installation_token_dispatch: only
+Carneteg/Project-Zeus, Actions: write and Metadata: read), from
+ZEUS_BYGGARE_APP_ID and ZEUS_BYGGARE_APP_KEY, so the run is started by the
+bot and never with a personal token.  The token is fetched only after a new
+reservation, and never logged.
 """
 import argparse
 import json
 import os
 import re
 
+from cloud import github_app
 from cloud.preview_http import bounded_request
 from cloud.publish_validate import PublicationRejected
 from cloud.rpc_http import CloudRPC
@@ -114,6 +122,14 @@ def reserve_and_dispatch(rpc, token_provider, request=bounded_request, **values)
     return dispatch_if_new(receipt, token_provider(), request=request)
 
 
+def app_token_provider(env, *, issue=None):
+    """A provider that asks the app for a dispatch token when called (after the reservation)."""
+    def provider():
+        mint = issue or github_app.installation_token_dispatch
+        return mint(env.get('ZEUS_BYGGARE_APP_ID', ''), env.get('ZEUS_BYGGARE_APP_KEY', ''))
+    return provider
+
+
 def bind_environment(rpc, env):
     identity = _identity(env.get('ZEUS_V5_MARKER'), env.get('ZEUS_TARGET_TASK_ID'),
                          env.get('ZEUS_V5_SHA'), env.get('ZEUS_V5_DISPATCH_NONCE'))
@@ -163,8 +179,7 @@ def main(argv=None):
             bind_environment(rpc, os.environ)
             print('V5 workflow identity bound')
         else:
-            reserve_and_dispatch(rpc,
-                lambda: os.environ.get('ZEUS_GITHUB_DISPATCH_TOKEN', ''),
+            reserve_and_dispatch(rpc, app_token_provider(os.environ),
                 marker=args.marker, task_id=args.task_id, sha=args.sha,
                 price_sek_per_minute=args.price_sek_per_minute,
                 max_minutes=args.max_minutes, price_source=args.price_source,

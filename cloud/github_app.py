@@ -3,7 +3,9 @@
 installation_token is for the projects' own organisation and never for Carneteg. The self-build lane
 (migration 211, docs/plan/SJALVBYGGE.md) has its own function, installation_token_sjalv, which reaches
 exactly one repository, Carneteg/Project-Zeus, through that repository's installation, with Contents and
-Pull requests at most and never Administration or Workflows. Nothing here can merge: the owner merges.
+Pull requests at most and never Administration or Workflows. Starting workflows there (migration 240) has its
+own function too, installation_token_dispatch: the same repository, Actions: write and Metadata: read only.
+Nothing here can merge: the owner merges.
 The private key comes from the workflow environment, is written to a 0600 temporary file only
 for the openssl signature and is removed immediately. Neither the key nor any token is logged
 or returned in an error. No third-party action or package is needed: openssl is part of the
@@ -35,6 +37,9 @@ SJALV_OWNER = 'Carneteg'
 SJALV_REPO = 'Project-Zeus'
 SJALV_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
                      'statuses': 'read', 'metadata': 'read'}
+# 240: starter av workflows i Carneteg/Project-Zeus (v5_dispatch och edge-funktionen zeus-starta-workflow) görs av
+# appen, inte med Tobias personliga token. Bara Actions: write och Metadata: read, bara det repot.
+DISPATCH_PERMISSIONS = {'actions': 'write', 'metadata': 'read'}
 
 
 class AppTokenError(Exception):
@@ -132,6 +137,19 @@ def installation_token_sjalv(app_id, key_pem, *, permissions=None, request=bound
     if not perms or any(k not in SJALV_PERMISSIONS or v not in ('read', 'write')
                         or (SJALV_PERMISSIONS[k] == 'read' and v != 'read') for k, v in perms.items()):
         raise AppTokenError('permissions')
+    return _sjalv_repo_token(app_id, key_pem, perms, request=request, sign=sign, now=now)
+
+
+def installation_token_dispatch(app_id, key_pem, *, request=bounded_request, sign=_sign_with_openssl, now=None):
+    """240: a token that can only start workflows in Carneteg/Project-Zeus, valid for at most one hour.
+
+    Same installation lookup as installation_token_sjalv, with exactly DISPATCH_PERMISSIONS (Actions: write,
+    Metadata: read). The app must have been granted Actions: write; otherwise GitHub refuses the token and
+    AppTokenError('installation') is raised. Kept apart from the self-build so that a build never holds Actions."""
+    return _sjalv_repo_token(app_id, key_pem, dict(DISPATCH_PERMISSIONS), request=request, sign=sign, now=now)
+
+
+def _sjalv_repo_token(app_id, key_pem, perms, *, request, sign, now):
     token = app_jwt(app_id, key_pem, now=now, sign=sign)
     headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
                'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare',

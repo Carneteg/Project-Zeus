@@ -2417,6 +2417,12 @@
       "SUPABASE_URL",
       "SUPABASE_SERVICE_ROLE_KEY",
       "SUPABASE_ANON_KEY"
+    ],
+    "supabase/functions/zeus-starta-workflow": [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "ZEUS_BYGGARE_APP_ID",
+      "ZEUS_BYGGARE_APP_KEY"
     ]
   }
 }
