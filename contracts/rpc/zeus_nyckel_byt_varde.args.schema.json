@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_nyckel_byt_varde.args.v1.json",
+  "title": "RPC zeus_nyckel_byt_varde(): ersätt en nyckel i alla arbetsytor som delar den",
+  "description": "Ägarens inloggning krävs (248). Nytt värde för nyckelns hela grupp: varje aktiv rad i gruppen, i alla arbetsytor, får värdet och den delade Vault-posten skrivs över, så att det gamla värdet inte längre läses någonstans. Skriver bara till Vault. Idempotent per p_request_id, som binds till nyckelns id. gemini_vertex_eu: p_secret_value är servicekontots JSON-fil.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_secret_id",
+    "p_label",
+    "p_secret_value",
+    "p_request_id"
+  ],
+  "properties": {
+    "p_secret_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "p_secret_value": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 8000
+    },
+    "p_request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}

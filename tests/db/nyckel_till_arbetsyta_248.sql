@@ -1,9 +1,10 @@
 -- 248: Kopiera en nyckel till en annan arbetsyta (Tobias 2026-11-06: "copy key to workspace", serversidan).
--- Självtestet zeus_selftest_nyckel_till_arbetsyta_248 ska vara grönt i alla nio delar och lämna nycklar, Vault,
+-- Självtestet zeus_selftest_nyckel_till_arbetsyta_248 ska vara grönt i alla femton delar och lämna nycklar, Vault,
 -- loggen, begärandena och arbetsytorna oförändrade; 034:s, 035:s och 041:s nyckeltester ska också vara gröna (de
 -- prövar sparande, metadata och kontroll ovanpå den delade Vault-posten). Mutationsproven tar bort en spärr eller
 -- ändrar det som 248 lovar (samma Vault-post, okontrollerad, loggrad, idempotens, ägaren, leverantören, arbetsytans
--- lista, rättigheter, delningsspärren); varje mutation ska ge rött i rätt prov (selftest.sh skriver ut antalet).
+-- lista, rättigheter, delningsspärren, bytet i hela gruppen, sparandets spärr för delade nycklar, källans status,
+-- en ersatt källa, Ersätt i målet, begärans argument och sparade svar, nyckelsidans delning); varje mutation ska ge rött i rätt prov (selftest.sh skriver ut antalet).
 -- Varje mutation görs i en egen transaktion och rullas tillbaka. Migrationen är idempotent.
 \set ON_ERROR_STOP on
 begin;
@@ -34,7 +35,7 @@ begin
           || coalesce((select string_agg(x.slug || x.tillatna_leverantorer::text, '|' order by x.slug) from zeus_workspaces x), ''))
     into efter;
   if fel <> '' then raise exception '248: självtestet är rött: %', fel; end if;
-  if n <> 9 then raise exception '248: självtestet gav % rader, väntade 9', n; end if;
+  if n <> 15 then raise exception '248: självtestet gav % rader, väntade 15', n; end if;
   if fore <> efter then raise exception '248: självtestet lämnade ändrade nycklar, Vault, logg, begäranden eller arbetsytor efter sig'; end if;
   if exists (select 1 from pg_constraint where conname = 'zeus_secrets_vault_secret_id_key') then
     raise exception '248: den unika begränsningen på vault_secret_id finns kvar';
@@ -81,18 +82,18 @@ end $$;
 
 -- A. En ny Vault-post i stället för samma (värdet skulle behöva kopieras): prov 1 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', 'k.label, k.vault_secret_id, k.last4', 'k.label, gen_random_uuid(), k.last4',
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'k.label, k.vault_secret_id, k.last4', 'k.label, gen_random_uuid(), k.last4',
                          array[1], 'ny Vault-post');
 rollback;
 -- B. Källans status kopieras i stället för okontrollerad (kopian prövas aldrig): prov 1 och 6 röda.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', 'k.last4, ''okontrollerad'', k.nyckel_satt_den', 'k.last4, k.status, k.nyckel_satt_den',
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'k.last4, ''okontrollerad'', k.nyckel_satt_den', 'k.last4, k.status, k.nyckel_satt_den',
                          array[1, 6], 'källans status kopieras');
 rollback;
 -- C. Ingen loggrad: prov 1 rött.
 begin;
 do $$
-declare v_def text := pg_get_functiondef('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)'::regprocedure);
+declare v_def text := pg_get_functiondef('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)'::regprocedure);
 begin
   if position('values (sid, ''kopierad till arbetsyta''' in v_def) = 0 or position('k.last4));' in v_def) = 0 then
     raise exception 'mutationen (ingen loggrad) hittar inte texten';
@@ -104,41 +105,41 @@ select pg_temp.rott('ingen loggrad', array[1]);
 rollback;
 -- D. Svaret bär Vault-id: prov 1 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', '''workspace_id'', s.workspace_id,', '''workspace_id'', s.workspace_id, ''vault'', s.vault_secret_id,',
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', '''workspace_id'', s.workspace_id,', '''workspace_id'', s.workspace_id, ''vault'', s.vault_secret_id,',
                          array[1], 'Vault-id i svaret');
 rollback;
--- E. Ingen idempotens per begäran (samma begäran körs igen och registreras två gånger): prov 2 rött.
+-- E. Det sparade svaret används inte (samma begäran körs igen): prov 14 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', 'if not exists (select 1 from zeus_secret_requests q where q.request_id = p_request_id) then',
-                         'if true then', array[2], 'ingen idempotens');
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'if v_svar is not null then',
+                         'if false then', array[14], 'ingen idempotens');
 rollback;
 -- F. En arbetsyta som redan har nyckeln hoppas inte över: prov 2 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', 'and not exists (select 1 from zeus_secrets s where s.grupp_id = k.grupp_id and s.workspace_id = w.id and s.aktiv)',
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'and not exists (select 1 from zeus_secrets s where s.grupp_id = k.grupp_id and s.workspace_id = w.id and s.aktiv)',
                          '', array[2], 'redan kopplad arbetsyta kopieras igen');
 rollback;
 -- G. Arbetsytans lista prövas inte: prov 3 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', 'and not (k.kind = any(w.tillatna_leverantorer))', 'and false',
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'and not (k.kind = any(w.tillatna_leverantorer))', 'and false',
                          array[3], 'arbetsytans lista prövas inte');
 rollback;
 -- H. Tjänstehemligheter släpps igenom: prov 4 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', 'if not exists (select 1 from zeus_providers p where p.id = k.kind) then',
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'if not exists (select 1 from zeus_providers p where p.id = k.kind) then',
                          'if false then', array[4], 'tjänstehemlighet kopieras');
 rollback;
 -- I. En inaktiverad nyckel släpps igenom: prov 4 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', 'where s.id = p_secret_id and s.aktiv;', 'where s.id = p_secret_id;',
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'where s.id = p_secret_id and s.aktiv for update;', 'where s.id = p_secret_id for update;',
                          array[4], 'inaktiverad nyckel kopieras');
 rollback;
 -- J. Ingen ägarkontroll: prov 5 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', 'perform zeus_require_owner();', '', array[5], 'ingen ägarkontroll');
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'perform zeus_require_owner();', '', array[5], 'ingen ägarkontroll');
 rollback;
 -- K. Ägarkontrollen släpper igenom SQL utan inloggning (zeus_is_owner_or_sql): prov 5 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid)', 'perform zeus_require_owner();',
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'perform zeus_require_owner();',
                          'if not zeus_is_owner_or_sql() then raise exception ''zeus_spärr: bara ägaren hanterar nycklar och tokens''; end if;',
                          array[5], 'SQL utan inloggning räknas som ägaren');
 rollback;
@@ -160,21 +161,105 @@ select pg_temp.mutera248('zeus_secrets_delad_vault_guard()', '(o.grupp_id <> new
 rollback;
 -- O. Funktionen öppen för anon: prov 9 rött.
 begin;
-grant execute on function zeus_nyckel_till_arbetsyta(uuid, uuid[], uuid) to anon;
+grant execute on function zeus_nyckel_till_arbetsyta(uuid, uuid[], uuid, boolean) to anon;
 select pg_temp.rott('öppen för anon', array[9]);
 rollback;
 -- P. Funktionen öppen för service_role: prov 9 rött.
 begin;
-grant execute on function zeus_nyckel_till_arbetsyta(uuid, uuid[], uuid) to service_role;
+grant execute on function zeus_nyckel_till_arbetsyta(uuid, uuid[], uuid, boolean) to service_role;
 select pg_temp.rott('öppen för service_role', array[9]);
 rollback;
 -- Q. Utan fast search_path: prov 9 rött.
 begin;
-alter function zeus_nyckel_till_arbetsyta(uuid, uuid[], uuid) reset search_path;
+alter function zeus_nyckel_till_arbetsyta(uuid, uuid[], uuid, boolean) reset search_path;
 select pg_temp.rott('utan search_path', array[9]);
 rollback;
 -- R. Spärren körbar för inloggade: prov 9 rött.
 begin;
 grant execute on function zeus_secrets_delad_vault_guard() to authenticated;
 select pg_temp.rott('spärren körbar för inloggade', array[9]);
+rollback;
+-- S. Ersätt nyckel byter bara i arbetsytan där knappen trycktes (kopian behåller det gamla värdet): prov 10 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'where s.grupp_id = k.grupp_id and s.aktiv and w.status <> ''arkiverad'';',
+                         'where s.id = k.id and w.status <> ''arkiverad'';', array[10], 'bytet bara i en arbetsyta');
+rollback;
+-- T. Ersätt nyckel skapar en ny grupp i stället för att skriva över den delade posten: prov 10 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'p_secret_value, ws, k.grupp_id);', 'p_secret_value, ws, null);',
+                         array[10], 'bytet skapar en ny grupp');
+rollback;
+-- U. Bytet är inte idempotent (samma begäran skriver ett nytt värde igen): prov 10 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'if v_svar is not null then', 'if false then',
+                         array[10], 'bytet inte idempotent');
+rollback;
+-- V. Bytet utan egen ägarkontroll före begäran (bara zeus_secret_save:s inuti): prov 9 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'perform zeus_require_owner();', '', array[9], 'bytet utan ägarkontroll');
+rollback;
+-- W. Sparandet stoppar inte ett nytt värde för en delad nyckel i bara en arbetsyta: prov 11 rött.
+begin;
+select pg_temp.mutera248('zeus_save_workspace_secret(text,text,uuid[],text,uuid)', 'if delad is not null then', 'if false then',
+                         array[11], 'sparandet går runt bytet');
+rollback;
+-- X. Källans status prövas inte (fel_nyckel och saldo_slut kopieras): prov 12 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'if k.status in (''fel_nyckel'', ''saldo_slut'') then', 'if false then',
+                         array[12], 'trasig källa kopieras');
+rollback;
+-- Y. En ersatt källa kopieras: prov 12 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'if zeus_nyckel_ar_ersatt(k.id) then', 'if false then',
+                         array[12], 'ersatt källa kopieras');
+rollback;
+-- Z. Ersatt räknas åt fel håll (den nyare nyckeln visas som ersatt): prov 12 och 15 röda.
+begin;
+select pg_temp.mutera248('zeus_nyckel_ar_ersatt(uuid)', '(o.nyckel_satt_den, o.created_at) > (s.nyckel_satt_den, s.created_at)',
+                         '(o.nyckel_satt_den, o.created_at) < (s.nyckel_satt_den, s.created_at)', array[12, 15], 'ersatt åt fel håll');
+rollback;
+-- AA. En egen nyckel i målet ersätts utan Ersätt: prov 13 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'if ej is not null and not ersatt then', 'if false then',
+                         array[13], 'egen nyckel ersätts utan Ersätt');
+rollback;
+-- AB. Med Ersätt inaktiveras inte målets egen nyckel: prov 13 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'where ersatt and s.workspace_id = r.wid', 'where false and s.workspace_id = r.wid',
+                         array[13], 'egen nyckel kvar aktiv');
+rollback;
+-- AC. Med Ersätt skrivs den egna nyckelns Vault-post inte över: prov 13 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'perform vault.update_secret(o.vault_secret_id, ''inaktiverad-'' || gen_random_uuid()::text);',
+                         'null;', array[13], 'egen Vault-post kvar');
+rollback;
+-- AD. Begärans id prövas inte mot argumenten: prov 14 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_begaran(uuid,text)', 'if q.args_hash is distinct from p_hash or q.svar is null then', 'if q.svar is null then',
+                         array[14], 'begärans argument prövas inte');
+rollback;
+-- AE. Svaret sparas inte (en upprepning stoppas i stället för att få svaret): prov 2 och 14 röda.
+begin;
+select pg_temp.mutera248('zeus_nyckel_till_arbetsyta(uuid,uuid[],uuid,boolean)', 'update zeus_secret_requests q set svar = v_svar where q.request_id = p_request_id;',
+                         '', array[2, 14], 'svaret sparas inte');
+rollback;
+-- AF. Nyckelsidan visar inte delningen: prov 15 rött.
+begin;
+select pg_temp.mutera248('zeus_key_ui_state()', 'and o.aktiv and o.id <> s.id), ''[]''::jsonb),', 'and o.aktiv and o.id <> s.id and false), ''[]''::jsonb),',
+                         array[15], 'delningen visas inte');
+rollback;
+-- AG. Nyckelsidan visar aldrig en ersatt nyckel: prov 15 rött.
+begin;
+select pg_temp.mutera248('zeus_key_ui_state()', '''superseded'', zeus_nyckel_ar_ersatt(s.id))', '''superseded'', false)',
+                         array[15], 'ersatt visas inte');
+rollback;
+-- AH. Bytet öppet för anon: prov 9 rött.
+begin;
+grant execute on function zeus_nyckel_byt_varde(uuid, text, text, uuid) to anon;
+select pg_temp.rott('bytet öppet för anon', array[9]);
+rollback;
+-- AI. Hjälpfunktionen för begäran körbar för inloggade: prov 9 rött.
+begin;
+grant execute on function zeus_nyckel_begaran(uuid, text) to authenticated;
+select pg_temp.rott('begäran körbar för inloggade', array[9]);
 rollback;

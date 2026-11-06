@@ -133,5 +133,9 @@ visar arbetsytorna som tillåter leverantören som kryssrutor. Servern (`zeus_ny
 inloggning) kopplar samma Vault-post till de valda arbetsytorna som nya rader i nyckelns grupp; värdet dekrypteras,
 kopieras och visas aldrig. Varje kopia börjar som okontrollerad och prövas direkt av nyckelkontrollen i sin egen
 arbetsyta, och räknas som valbar byggare först när den fungerar (`zeus_modell_anropbar`). Bara modellnycklar;
-tjänstehemligheter (GitHub, Supabase, Stripe, ...) kopieras inte. Inaktivera eller byt nyckeln gäller hela gruppen,
-alltså alla arbetsytor som delar den.
+tjänstehemligheter (GitHub, Supabase, Stripe, ...) kopieras inte, och inte heller en nyckel med Fel nyckel, Saldo
+slut eller som är ersatt av en nyare. Har målet redan en egen nyckel för leverantören krävs **Ersätt**; då gäller den
+kopierade och den egna inaktiveras. Raden visar vilka arbetsytor som delar nyckeln. **Ersätt nyckel** (formuläret,
+`zeus_nyckel_byt_varde`) byter värdet i hela gruppen, alltså i alla arbetsytor som delar nyckeln, och skriver över den
+delade Vault-posten; sparandet stoppar ett nytt värde för en delad nyckel i bara en av arbetsytorna. Inaktivera gäller
+också hela gruppen.

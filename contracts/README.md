@@ -14,6 +14,7 @@ kontrollsumma per fil och stoppar annars.
 | `rpc/zeus_key_ui_state.response.schema.json` | Nyckelsidans metadata. Aldrig ett värde. |
 | `rpc/zeus_save_workspace_secret.*` | Spara en nyckel: argument och svar. Skriver bara till Vault. |
 | `rpc/zeus_nyckel_till_arbetsyta.*` | Kopiera en modellnyckel till fler arbetsytor (248): samma Vault-post, värdet läses aldrig. |
+| `rpc/zeus_nyckel_byt_varde.*` | Ersätt en nyckel i alla arbetsytor som delar den (248). Skriver bara till Vault. |
 | `rpc/zeus_contract_version.response.schema.json` | Vilka kontraktsversioner databasen har. |
 | `views/*.row.schema.json` | Rader i vyerna som projektvyn och vyn Växeln läser. |
 | `rpc/zeus_installning_angra.*` | Ångra en ändring av en styrande inställning (0.10). |

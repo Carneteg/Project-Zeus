@@ -2,24 +2,46 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/rpc/zeus_nyckel_till_arbetsyta.response.v1.json",
   "title": "RPC zeus_nyckel_till_arbetsyta(): svar",
-  "description": "Nyckelns rader i arbetsytorna i anropet (nya och de som redan fanns). check = true: raden väntar på nyckelkontrollen. Aldrig värdet, Vault-id eller sista fyra tecknen.",
+  "description": "Nyckelns rader i arbetsytorna i anropet (nya och de som redan fanns). check = true: raden väntar på nyckelkontrollen. replaced: antal egna nycklar som inaktiverades (p_ersatt). Aldrig värdet, Vault-id eller sista fyra tecknen. Samma begäran igen ger samma svar.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["copied", "keys"],
+  "required": [
+    "copied",
+    "keys",
+    "replaced"
+  ],
   "properties": {
-    "copied": { "const": true },
+    "copied": {
+      "const": true
+    },
     "keys": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "workspace_id", "check"],
+        "required": [
+          "id",
+          "workspace_id",
+          "check"
+        ],
         "properties": {
-          "id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
-          "workspace_id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
-          "check": { "type": "boolean" }
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "workspace_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "check": {
+            "type": "boolean"
+          }
         }
       }
+    },
+    "replaced": {
+      "type": "integer",
+      "minimum": 0
     }
   }
 }

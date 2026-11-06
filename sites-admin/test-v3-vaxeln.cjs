@@ -3,7 +3,9 @@
 // anropet väntas in; bara kontrakterade argument skickas; Sätt först gäller bara en visad rekommendation.
 // 510: Kontrollera ger synlig återkoppling vid raden (spärrad knapp, resultat och tid, detaljtext, tidsgräns).
 // 248: Kopiera till arbetsyta skickar bara nyckelns och arbetsytornas id, bara till arbetsytor som tillåter
-// leverantören, med samma begärans id tills kopieringen är bekräftad, och kontrollerar varje ny rad.
+// leverantören, med samma begärans id tills kopieringen är bekräftad, och kontrollerar varje ny rad. Granskningen av
+// PR #582: Ersätt nyckel byter i hela gruppen (zeus_nyckel_byt_varde), en ersatt eller trasig nyckel kopieras inte,
+// en egen nyckel i målet ersätts bara med Ersätt, och raden visar vilka arbetsytor som delar nyckeln.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
@@ -29,12 +31,15 @@ const HEMLIG = 'sk-hemlig-0123456789abcdef';
 const ui = {
   contract_version: 2, write_only: true,
   providers: [{ id: 'anthropic', name: 'Anthropic', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: true }, { id: 'deepinfra', name: 'DeepInfra', region: 'us', key_format: 'api_nyckel', personal_data_ok: false, active: true }, { id: 'openai', name: 'OpenAI', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: false }],
-  workspaces: [{ id: U(1), name: 'zeus', mandate: 'autonom', monthly_budget_sek: 2500, allowed_providers: ['anthropic', 'deepinfra'], vaxel_on: true }, { id: U(2), name: 'projekt', mandate: 'forslag', monthly_budget_sek: 500, allowed_providers: ['anthropic'], vaxel_on: true }, { id: U(11), name: 'refraim', mandate: 'forslag', monthly_budget_sek: 0, allowed_providers: ['anthropic', 'deepinfra'], vaxel_on: true }],
+  workspaces: [{ id: U(1), name: 'zeus', mandate: 'autonom', monthly_budget_sek: 2500, allowed_providers: ['anthropic', 'deepinfra'], vaxel_on: true }, { id: U(2), name: 'projekt', mandate: 'forslag', monthly_budget_sek: 500, allowed_providers: ['anthropic'], vaxel_on: true }, { id: U(11), name: 'refraim', mandate: 'forslag', monthly_budget_sek: 0, allowed_providers: ['anthropic', 'deepinfra', 'moonshot'], vaxel_on: true }],
   keys: [
-    { id: U(3), workspace_id: U(1), provider: 'anthropic', label: 'Zeus', last4: 'abcd', status: 'working', checked_at: T, rotate_due: false },
+    { id: U(13), workspace_id: U(1), provider: 'anthropic', label: 'Gammal', last4: 'old1', status: 'working', checked_at: T, rotate_due: false, shared_with: [U(11)], superseded: true },
+    { id: U(3), workspace_id: U(1), provider: 'anthropic', label: 'Zeus', last4: 'abcd', status: 'working', checked_at: T, rotate_due: false, shared_with: [], superseded: false },
+    { id: U(12), workspace_id: U(1), provider: 'moonshot', label: 'Kimi K3', last4: 'mo12', status: 'working', checked_at: T, rotate_due: false },
     { id: U(4), workspace_id: U(1), provider: 'deepinfra', label: '<b>Kimi</b>', last4: 'wxyz', status: 'invalid', checked_at: T, rotate_due: false },
     { id: U(5), workspace_id: U(1), provider: 'github', label: 'GH', last4: '1234', status: 'unknown', checked_at: null, rotate_due: false },
     { id: U(6), workspace_id: U(2), provider: 'stripe', label: 'Projekt', last4: '9999', status: 'working', checked_at: T, rotate_due: false },
+    { id: U(14), workspace_id: U(11), provider: 'anthropic', label: 'Gammal', last4: 'old1', status: 'working', checked_at: T, rotate_due: false, shared_with: [U(1)], superseded: false },
   ],
   audit: [{ actor_label: 'Ägaren', created_at: T, action_label: 'Nyckel sparad', workspace_name: 'zeus' }, { actor_label: 'Ägaren', created_at: T, action_label: 'Projektets nyckel', workspace_name: 'projekt' }],
 };
@@ -53,7 +58,7 @@ const vaxel = {
 
 // invoke: ersätter nyckelkontrollens svar (en funktion som returnerar ett löfte). timers: samlar tidsgränserna
 // i stället för att köra dem, så att provet själv avgör när tiden är ute.
-function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null, timers = null, kopiera = null, uuid = null } = {}) {
+function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null, timers = null, kopiera = null, uuid = null, data = ui, bekrafta = null, byt = null } = {}) {
   const noder = new Map(), anrop = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', open: false, disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const fraga = (t) => { const k = { select: () => k, order: () => k, limit: () => k, eq: () => k, maybeSingle: async () => ({ data: (vaxel[t] || [])[0] || null, error: null }), then: (f, r) => Promise.resolve({ data: vaxel[t] || [], error: null }).then(f, r) }; return k; };
@@ -65,9 +70,10 @@ function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null
     rpc: (n, a) => {
       anrop.push(['rpc', n, a]);
       if (n === 'zeus_contract_version') return Promise.resolve({ data: { nycklar: 2, arbetsytor: 2, vaxel: 2, installningar: 2 }, error: null });
-      if (n === 'zeus_key_ui_state') return Promise.resolve({ data: ui, error: null });
+      if (n === 'zeus_key_ui_state') return Promise.resolve({ data, error: null });
       if (n === 'zeus_modell_budget_satt') return Promise.resolve(budgetFel ? { data: null, error: { message: 'nej' } } : { data: { leverantor: a.p_provider, modell: a.p_model, tak_sek_manad: a.p_tak_sek_manad }, error: null });
-      if (n === 'zeus_nyckel_till_arbetsyta') return Promise.resolve(kopiera ? kopiera(a) : { data: { copied: true, keys: a.p_workspace_ids.map((w) => ({ id: U(8), workspace_id: w, check: true })) }, error: null });
+      if (n === 'zeus_nyckel_till_arbetsyta') return Promise.resolve(kopiera ? kopiera(a) : { data: { copied: true, replaced: a.p_ersatt ? 1 : 0, keys: a.p_workspace_ids.map((w) => ({ id: U(8), workspace_id: w, check: true })) }, error: null });
+      if (n === 'zeus_nyckel_byt_varde') { vantar = { varde: a.p_secret_value }; return Promise.resolve(byt ? byt(a) : { data: { rotated: true, keys: [{ id: a.p_secret_id, workspace_id: U(1), check: true }, { id: U(9), workspace_id: U(2), check: true }] }, error: null }); }
       if (n === 'zeus_routing_satt_forst') return Promise.resolve({ data: { klass: a.p_klass, forst: a.p_model }, error: null });
       if (n === 'zeus_save_workspace_secret') {
         const svar = () => (sparaFel ? { data: null, error: { message: 'nej' } } : { data: { saved: true }, error: null });
@@ -80,7 +86,7 @@ function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null
   };
   const stalltTimeout = timers ? (f, ms) => { timers.push({ f, ms }); return timers.length; } : () => {};
   const rensaTimeout = (n) => { if (timers && timers[n - 1]) timers[n - 1].rensad = true; };
-  const ctx = { createClient: () => sb, crypto: { randomUUID: uuid || (() => U(99)) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout: stalltTimeout, clearTimeout: rensaTimeout, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Error, Infinity, console };
+  const ctx = { createClient: () => sb, crypto: { randomUUID: uuid || (() => U(99)) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout: stalltTimeout, clearTimeout: rensaTimeout, confirm: (t) => { if (bekrafta) bekrafta.push(t); return true; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Error, Infinity, console };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;this.visaNyckelSyfte=visaNyckelSyfte;this.oppnaKopiera=oppnaKopiera;this.kopieraNyckel=kopieraNyckel;', ctx);
   return { ctx, nod, anrop, vantar: () => vantar };
@@ -120,7 +126,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert(css.includes('select option:disabled{color:var(--dampad)}'), 'inaktiverade val är dämpade men läsbara');
 
   // Spara: kontrakterade argument, fältet töms före svaret, sedan kontroll.
-  formular(s, 'anthropic', 'Ny', HEMLIG);
+  formular(s, 'mistral', 'Ny', HEMLIG);
   await s.ctx.sparaNyckel();
   const spar = s.anrop.filter((a) => a[1] === 'zeus_save_workspace_secret');
   assert.equal(spar.length, 1);
@@ -135,7 +141,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
 
   // Lat klient (som supabase-js): argumenten läses först vid then(). Nyckeln ska ändå komma fram, och fältet vara tomt då.
   s = setup({ lat: true }); await s.ctx.vyZeusVaxeln();
-  formular(s, 'anthropic', 'Ny', HEMLIG);
+  formular(s, 'mistral', 'Ny', HEMLIG);
   await s.ctx.sparaNyckel();
   assert.equal(s.anrop.filter((a) => a[1] === 'zeus_save_workspace_secret').length, 1);
   assert(s.vantar(), 'den lata förfrågan skickades');
@@ -147,14 +153,14 @@ const tick = () => new Promise((klar) => setImmediate(klar));
 
   // Stoppas före anropet: för kort, inte tillåten, okänd arbetsyta, trasig Vertex-JSON.
   s = setup(); await s.ctx.vyZeusVaxeln();
-  for (const [lev, v, ws] of [['anthropic', 'kort', [U(1)]], ['openai', HEMLIG, [U(1)]], ['anthropic', HEMLIG, [U(2)]], ['gemini_vertex_eu', '{"type":"x"}', [U(1)]]]) {
+  for (const [lev, v, ws] of [['mistral', 'kort', [U(1)]], ['openai', HEMLIG, [U(1)]], ['mistral', HEMLIG, [U(2)]], ['gemini_vertex_eu', '{"type":"x"}', [U(1)]], ['anthropic', 'kort', [U(1)]]]) {
     formular(s, lev, 'Namn', v, ws); await s.ctx.sparaNyckel();
   }
-  assert(!s.anrop.some((a) => a[1] === 'zeus_save_workspace_secret'), 'ogiltiga nycklar skickas aldrig');
+  assert(!s.anrop.some((a) => a[1] === 'zeus_save_workspace_secret' || a[1] === 'zeus_nyckel_byt_varde'), 'ogiltiga nycklar skickas aldrig');
 
   // Ett sparande som inte bekräftas visas inte som klart.
   s = setup({ sparaFel: true }); await s.ctx.vyZeusVaxeln();
-  formular(s, 'anthropic', 'Ny', HEMLIG); await s.ctx.sparaNyckel();
+  formular(s, 'mistral', 'Ny', HEMLIG); await s.ctx.sparaNyckel();
   assert(s.nod('nyckelSpara').textContent.includes('kunde inte bekräftas') && s.nod('nyckelVarde').value === '');
 
   // Kontroll av en okänd nyckel skickas inte; en känd får sitt id.
@@ -275,20 +281,24 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert.equal(s.nod(knappId).disabled, false);
 
   // 248: Kopiera till arbetsyta. Knappen finns för en modellnyckel som en annan arbetsyta tillåter (anthropic i projekt),
-  // inte för deepinfra (projekt tillåter den inte) och inte för en tjänstehemlighet (github).
+  // moonshot (bara refraim tillåter den), inte för deepinfra (Fel nyckel), inte för en ersatt nyckel och inte för en tjänstehemlighet.
   s = setup(); await s.ctx.vyZeusVaxeln();
   h = nbsp(s.nod('vy').innerHTML);
   assert(h.includes('<button type="button" data-nyckel-kopiera="' + U(3) + '">Kopiera till arbetsyta</button>'), 'anthropic kan kopieras');
-  assert(h.includes('data-nyckel-kopiera="' + U(4) + '"'), 'deepinfra kan kopieras till refraim, som tillåter den');
+  assert(!h.includes('data-nyckel-kopiera="' + U(4) + '"'), 'en nyckel med Fel nyckel kopieras inte');
+  assert(h.includes('data-nyckel-kopiera="' + U(12) + '"'), 'moonshot kan kopieras till refraim, som tillåter den');
+  assert(!h.includes('data-nyckel-kopiera="' + U(13) + '"'), 'den ersatta nyckeln kopieras inte');
+  assert.equal(s.ctx.oppnaKopiera(U(13)), false, 'den ersatta nyckeln öppnas inte');
+  assert.equal(s.ctx.oppnaKopiera(U(4)), false, 'en nyckel med Fel nyckel öppnas inte');
   assert(!h.includes('data-nyckel-kopiera="' + U(5) + '"'), 'github (tjänst) kan inte kopieras');
   assert(h.includes('id="nyckelKopieraRuta"></div>'), 'rutan är stängd från början');
   let ruta;
   assert.equal(s.ctx.oppnaKopiera(U(5)), false, 'en tjänstehemlighet öppnas inte');
-  assert.equal(s.ctx.oppnaKopiera(U(4)), true);
+  assert.equal(s.ctx.oppnaKopiera(U(12)), true);
   ruta = nbsp(s.nod('nyckelKopieraRuta').innerHTML);
   assert(ruta.includes('value="' + U(2) + '" disabled> projekt · leverantören är inte tillåten') && ruta.includes('value="' + U(11) + '"> refraim'), 'en arbetsyta som inte tillåter leverantören kan inte väljas');
   s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }];
-  assert.equal(await s.ctx.kopieraNyckel(), false, 'deepinfra skickas inte till projekt');
+  assert.equal(await s.ctx.kopieraNyckel(), false, 'moonshot skickas inte till projekt');
   assert.equal(s.ctx.oppnaKopiera(U(6)), false, 'en annan arbetsytas nyckel öppnas inte');
   assert.equal(s.ctx.oppnaKopiera('x'), false);
   assert.equal(s.ctx.oppnaKopiera(U(3)), true);
@@ -301,7 +311,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }];
   assert.equal(await s.ctx.kopieraNyckel(), true, 'kopieringen bekräftas');
   let kop = s.anrop.filter((a) => a[1] === 'zeus_nyckel_till_arbetsyta');
-  assert.deepEqual(kop.map((a) => a[2]), [{ p_secret_id: U(3), p_workspace_ids: [U(2)], p_request_id: U(99) }], 'bara kontrakterade id:n skickas');
+  assert.deepEqual(kop.map((a) => a[2]), [{ p_secret_id: U(3), p_workspace_ids: [U(2)], p_request_id: U(99), p_ersatt: false }], 'bara kontrakterade id:n skickas');
   assert(!JSON.stringify(kop).includes('p_secret_value'), 'inget nyckelvärde skickas');
   assert.deepEqual(s.anrop.filter((a) => a[0] === 'fn').map((a) => a[2]), [{ contract_version: 2, secret_id: U(8) }], 'den nya raden kontrolleras för sig');
   assert(nbsp(s.nod('vy').innerHTML).includes('id="nyckelKopieraRuta"></div>'), 'rutan stängs efter kopieringen');
@@ -313,7 +323,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   // Ett obekräftat svar (fel eller ett svar för fel arbetsyta) visas inte som klart; nästa försök har samma begärans id,
   // och efter en bekräftad kopiering får nästa kopiering ett nytt.
   let nr = 0, svarNr = 0;
-  s = setup({ uuid: () => U(200 + nr++), kopiera: (a) => (svarNr++ === 0 ? { data: null, error: { message: 'nej' } } : svarNr === 2 ? { data: { copied: true, keys: [{ id: U(8), workspace_id: U(1), check: true }] }, error: null } : { data: { copied: true, keys: [{ id: U(8), workspace_id: U(2), check: false }] }, error: null }) });
+  s = setup({ uuid: () => U(200 + nr++), kopiera: (a) => (svarNr++ === 0 ? { data: null, error: { message: 'nej' } } : svarNr === 2 ? { data: { copied: true, replaced: 0, keys: [{ id: U(8), workspace_id: U(1), check: true }] }, error: null } : { data: { copied: true, replaced: 0, keys: [{ id: U(8), workspace_id: U(2), check: false }] }, error: null }) });
   await s.ctx.vyZeusVaxeln(); s.ctx.oppnaKopiera(U(3));
   s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }];
   assert.equal(await s.ctx.kopieraNyckel(), false, 'ett fel är inte en kopiering');
@@ -330,7 +340,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert.equal(s.anrop.filter((a) => a[1] === 'zeus_nyckel_till_arbetsyta').pop()[2].p_request_id, U(201), 'en ny kopiering får ett nytt begärans id');
   // Ett ändrat val efter ett obekräftat försök är en ny begäran (annars skulle servern svara för det första valet).
   nr = 0;
-  s = setup({ uuid: () => U(300 + nr++), kopiera: () => ({ data: null, error: { message: 'nej' } }) });
+  s = setup({ uuid: () => U(300 + nr++), kopiera: () => ({ data: null, error: { message: 'nej' } }), data: { ...ui, keys: ui.keys.filter((k) => k.id !== U(14)) } });
   await s.ctx.vyZeusVaxeln(); s.ctx.oppnaKopiera(U(3));
   s.nod('kopieraForm').querySelectorAll = () => [{ value: U(2) }];
   await s.ctx.kopieraNyckel(); await s.ctx.kopieraNyckel();
@@ -342,7 +352,64 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   const access = JSON.parse(read('../contracts/sites-access.json'));
   assert.equal(access.rpc.zeus_nyckel_till_arbetsyta, 'rpc/zeus_nyckel_till_arbetsyta.args.schema.json', 'RPC:n finns i sites-access');
   const skickat = (ny.match(/sb\.rpc\('zeus_nyckel_till_arbetsyta',\{([^}]*)\}/) || [])[1] || '';
-  assert.deepEqual([...skickat.matchAll(/(p_[a-z_]+):/g)].map((m) => m[1]).sort(), [...kontrakt.required].sort(), 'argumenten är kontraktets');
+  assert.deepEqual([...skickat.matchAll(/(p_[a-z_]+):/g)].map((m) => m[1]).sort(), Object.keys(kontrakt.properties).sort(), 'argumenten är kontraktets');
+  assert(kontrakt.required.every((k) => skickat.includes(k + ':')), 'de obligatoriska argumenten skickas');
+
+  // 248 (granskningen): en egen nyckel i målet. refraim har en egen anthropic-nyckel (U(14), delad med den ersatta U(13)
+  // i zeus, alltså inte med U(3)). Utan Ersätt stoppas kopieringen före anropet; med Ersätt skickas p_ersatt och
+  // bekräftelsen säger vilken nyckel som inaktiveras och vilken som gäller.
+  let fragor = [];
+  s = setup({ bekrafta: fragor }); await s.ctx.vyZeusVaxeln(); s.ctx.oppnaKopiera(U(3));
+  ruta = nbsp(s.nod('nyckelKopieraRuta').innerHTML);
+  assert(ruta.includes('value="' + U(11) + '"> refraim · har en egen nyckel "Gammal" (slutar på old1)'), 'målets egen nyckel visas med namn och sista fyra');
+  assert(ruta.includes('id="kopieraErsatt"') && ruta.includes('den kopierade nyckeln gäller där, och den egna inaktiveras'), 'Ersätt kan väljas och säger vad som händer');
+  s.nod('kopieraForm').querySelectorAll = () => [{ value: U(11) }];
+  assert.equal(await s.ctx.kopieraNyckel(), false, 'utan Ersätt stoppas kopieringen');
+  assert(s.nod('kopieraStatus').textContent.includes('refraim har en egen nyckel'), 'stoppet förklaras');
+  assert(!s.anrop.some((a) => a[1] === 'zeus_nyckel_till_arbetsyta'), 'inget anrop utan Ersätt');
+  s.nod('kopieraErsatt').checked = true;
+  assert.equal(await s.ctx.kopieraNyckel(), true);
+  kop = s.anrop.filter((a) => a[1] === 'zeus_nyckel_till_arbetsyta');
+  assert.deepEqual(kop.map((a) => a[2].p_ersatt), [true], 'Ersätt skickas');
+  assert(fragor.some((t) => t.includes('I refraim inaktiveras den egna nyckeln "Gammal" (slutar på old1), och den kopierade gäller.')), 'bekräftelsen säger vilken nyckel som gäller');
+  assert(fragor.every((t) => !t.includes('inaktiveras för alla arbetsytor')), 'inget löfte om en inaktivering som ingen knapp gör');
+  // En arbetsyta som redan har den här nyckeln kan inte väljas.
+  s = setup({ data: { ...ui, keys: ui.keys.map((k) => (k.id === U(3) ? { ...k, shared_with: [U(2)] } : k)).concat([{ id: U(15), workspace_id: U(2), provider: 'anthropic', label: 'Zeus', last4: 'abcd', status: 'checking', checked_at: null, rotate_due: false, shared_with: [U(1)], superseded: false }]) } });
+  await s.ctx.vyZeusVaxeln();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(h.includes('<span class="dampad nyckel-delad">Delas med projekt</span>'), 'raden visar vilka arbetsytor som delar nyckeln');
+  s.ctx.oppnaKopiera(U(3));
+  assert(nbsp(s.nod('nyckelKopieraRuta').innerHTML).includes('value="' + U(2) + '" disabled> projekt · har redan den här nyckeln'), 'en arbetsyta som redan har nyckeln kan inte väljas');
+
+  // 248 (granskningen): Ersätt nyckel för en delad nyckel byter i hela gruppen med zeus_nyckel_byt_varde, aldrig med
+  // zeus_save_workspace_secret (som skulle ge zeus en ny nyckel och lämna kopian kvar med det gamla värdet).
+  fragor = [];
+  s = setup({ bekrafta: fragor, data: { ...ui, keys: ui.keys.map((k) => (k.id === U(3) ? { ...k, shared_with: [U(2)] } : k)) } });
+  await s.ctx.vyZeusVaxeln();
+  s.nod('nyckelLev').value = 'anthropic'; s.ctx.visaNyckelSyfte();
+  assert.equal(s.nod('nyckelByt').textContent, 'Ersätter "Zeus" (slutar på abcd) i zeus, projekt. Det gamla värdet skrivs över.', 'formuläret säger vad som byts och var');
+  formular(s, 'anthropic', 'Zeus', HEMLIG);
+  await s.ctx.sparaNyckel();
+  assert(!s.anrop.some((a) => a[1] === 'zeus_save_workspace_secret'), 'ingen ny nyckel sparas bredvid den delade');
+  const bytt = s.anrop.filter((a) => a[1] === 'zeus_nyckel_byt_varde');
+  assert.deepEqual(bytt.map((a) => Object.keys(a[2]).sort()), [['p_label', 'p_request_id', 'p_secret_id', 'p_secret_value']], 'bara kontraktets argument');
+  assert.equal(bytt[0][2].p_secret_id, U(3), 'den gällande nyckeln byts, inte den ersatta');
+  assert.equal(s.vantar().varde, HEMLIG, 'det nya värdet skickades');
+  assert.equal(s.nod('nyckelVarde').value, '', 'fältet töms');
+  assert(fragor.some((t) => t.includes('Det nya värdet gäller i zeus, projekt.') && t.includes('skrivs över i Vault')), 'bekräftelsen säger exakt vad som händer');
+  assert.deepEqual(s.anrop.filter((a) => a[0] === 'fn').map((a) => a[2]), [{ contract_version: 2, secret_id: U(3) }, { contract_version: 2, secret_id: U(9) }], 'varje rad i gruppen kontrolleras');
+  assert(!nbsp(s.nod('vy').innerHTML).includes(HEMLIG), 'nyckeln visas aldrig');
+  assert(/sb\.rpc\('zeus_nyckel_byt_varde',\{[^}]*p_secret_value:args\.p_secret_value[^}]*\}\)/.test(ny), 'bytet skickar en egen kopia av argumenten');
+  // Ett obekräftat byte (fel, eller ett svar utan nyckeln) visas inte som klart.
+  for (const svar of [{ data: null, error: { message: 'nej' } }, { data: { rotated: true, keys: [{ id: U(9), workspace_id: U(2), check: true }] }, error: null }]) {
+    s = setup({ byt: () => svar }); await s.ctx.vyZeusVaxeln();
+    formular(s, 'anthropic', 'Zeus', HEMLIG); await s.ctx.sparaNyckel();
+    assert(s.nod('nyckelSpara').textContent.includes('Bytet kunde inte bekräftas') && s.nod('nyckelVarde').value === '', 'obekräftat byte');
+  }
+  const bytKontrakt = JSON.parse(read('../contracts/rpc/zeus_nyckel_byt_varde.args.schema.json'));
+  assert.equal(access.rpc.zeus_nyckel_byt_varde, 'rpc/zeus_nyckel_byt_varde.args.schema.json', 'bytet finns i sites-access');
+  const bytSkickat = (ny.match(/sb\.rpc\('zeus_nyckel_byt_varde',\{([^}]*)\}/) || [])[1] || '';
+  assert.deepEqual([...bytSkickat.matchAll(/(p_[a-z_]+):/g)].map((m) => m[1]).sort(), [...bytKontrakt.required].sort(), 'bytets argument är kontraktets');
 
   // Sätt först: bara för en visad rekommendation.
   s = setup(); await s.ctx.vyZeusVaxeln();
