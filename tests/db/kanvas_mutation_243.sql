@@ -167,7 +167,7 @@ select pg_temp.mutera243('zeus_kanvas_omdirigera(uuid,integer,text)', 'zeus_kanv
 rollback;
 -- 7. Nyckeltvätten känner inte igen authorization som nyckelord.
 begin;
-select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '|nyckel|authorization)', '|nyckel)', '7.');
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '|nyckel|authorization|', '|nyckel|', '7.');
 rollback;
 -- 7. B-frågans text saknas i kontexten.
 begin;
@@ -300,7 +300,7 @@ select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$[^\s/@]+@', '\1[ny
 rollback;
 -- 21. Ett värde inom "..." tas inte bort.
 begin;
-select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$)"[^"]*"',$m$, $m$)"[^"]{200,}"',$m$, '21');
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$)"([^"\\]|\\.)*"',$m$, $m$)"([^"\\]|\\.){200,}"',$m$, '21');
 rollback;
 -- 21. Ett värde inom '...' tas inte bort.
 begin;
@@ -308,7 +308,7 @@ select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$)''[^'']*''',$m$, 
 rollback;
 -- 21. En JSON-nyckel ("password":) känns inte igen.
 begin;
-select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$authorization)["'']?\s*[:=]$m$, $m$authorization)\s*[:=]$m$, '21');
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$[A-Za-z0-9_]*)["'']?\s*[:=]$m$, $m$[A-Za-z0-9_]*)\s*[:=]$m$, '21');
 rollback;
 -- 21. Token och Digest räknas inte som schema.
 begin;
@@ -346,4 +346,34 @@ select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
   'aterstalld_hur = ''ersatt av ett nytt stopp''
    where aterstalld_at is null', 'aterstalld_hur = ''ersatt av ett nytt stopp''
    where false', '20');
+rollback;
+-- 21. Fler tecken i etikettens namn (AWS_SECRET_ACCESS_KEY=, SECRET_KEY_BASE=) känns inte igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$access[_ -]?key)[A-Za-z0-9_]*)$m$, $m$access[_ -]?key))$m$, '21');
+rollback;
+-- 21. credential(s), private key och access key saknas som etiketter.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$|credentials?'
+         || '|private[_ -]?key|access[_ -]?key)$m$, $m$'
+         || ')$m$, '21');
+rollback;
+-- 21. pw och auth saknas som etiketter.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$((\m(pw|auth)|($m$, $m$((\m(pw_saknas)|($m$, '21');
+rollback;
+-- 21. pw och auth matchar mitt i ett ord (author: Tobias tvättas).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$((\m(pw|auth)|($m$, $m$(((pw|auth)[A-Za-z0-9_]*|($m$, '21');
+rollback;
+-- 21. En URL utan användarnamn (redis://:x@host) tvättas inte.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$://[^\s/:@]*:)$m$, $m$://[^\s/:@]+:)$m$, '21');
+rollback;
+-- 21. Ett \" inuti ett värde avslutar värdet.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$"([^"\\]|\\.)*"'$m$, $m$"[^"]*"'$m$, '21');
+rollback;
+-- 21. Slacks webhook-URL tvättas inte.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$hooks\.slack\.com/services/[A-Za-z0-9/_-]+$m$, $m$hooks\.slack\.com/services/[A-Za-z0-9/_-]{200,}$m$, '21');
 rollback;

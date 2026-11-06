@@ -315,9 +315,12 @@ returns numeric language sql immutable set search_path = public as $$ select 2::
 -- Samma mönster som maskeringen i safety_v2.py (_HEMLIGA_MONSTER, utom personnummer och kortnummer: kunddata får gå
 -- till leverantörerna, beslut 2026-11-06): sk-, sb_secret_, [rsp]k_live_/_test_, whsec_, gh*_, github_pat_, glpat-,
 -- AIza, xox*-, AKIA, JWT, privata nycklar, lösenordet i en URL (https://user:x@host, postgres://u:x@host), nyckel =
--- värde och Bearer-token. Efter en etikett (password, passwd, pwd, lösenord, token, secret, api key/api_key/apikey,
--- nyckel, authorization; som JSON-nyckel med citattecken före : också) tas hela värdet bort, hur kort det än är (som
--- safety_v2:s \S+): ett värde inom "..." eller '...' (citattecknen står kvar), annars allt fram till blanksteg (ett
+-- värde, Slacks webhook-URL:er (hooks.slack.com/services/...) och Bearer-token. En URL utan användarnamn
+-- (redis://:x@host) räknas också. Efter en etikett (password, passwd, pwd, lösenord, token, secret, api key/api_key/
+-- apikey, nyckel, authorization, credential(s), private key, access key, med fler tecken i namnet före skiljetecknet
+-- som i AWS_SECRET_ACCESS_KEY=, DJANGO_SECRET_KEY = och secret_key:, samt pw och auth i början av ett ord; som
+-- JSON-nyckel med citattecken före : också) tas hela värdet bort, hur kort det än är (som safety_v2:s \S+): ett
+-- värde inom "..." (också med \" inuti) eller '...' (citattecknen står kvar), annars allt fram till blanksteg (ett
 -- avslutande , eller ; står kvar). Schemat Basic, Bearer, Token eller Digest efter etiketten står kvar och värdet tas
 -- bort. Ett ensamt Bearer följt av ett värde tas bort oavsett längd. Bara platshållaren [nyckel borttagen] hoppas över.
 create or replace function zeus_kanvas_utan_nycklar(t text)
@@ -331,21 +334,25 @@ returns text language sql immutable set search_path = public as $$
              '(sk-[A-Za-z0-9_-]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|\m[rsp]k_(live|test)_[A-Za-z0-9]{8,}|\mwhsec_[A-Za-z0-9]{10,}'
              || '|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|\mglpat-[A-Za-z0-9_-]{20,}'
              || '|AIza[0-9A-Za-z_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}'
+             || '|hooks\.slack\.com/services/[A-Za-z0-9/_-]+'
              || '|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}'
              || '|-----BEGIN [A-Z ]*PRIVATE KEY-----[^-]*(-----END [A-Z ]*PRIVATE KEY-----)?)',
              '[nyckel borttagen]', 'g'),
            -- lösenordet i en URL
-           '(\m[a-z][a-z0-9+.-]*://[^\s/:@]+:)[^\s/@]+@', '\1[nyckel borttagen]@', 'gi'),
+           '(\m[a-z][a-z0-9+.-]*://[^\s/:@]*:)[^\s/@]+@', '\1[nyckel borttagen]@', 'gi'),
          -- etikett = "värde"
-         '((api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization)["'']?\s*[:=]\s*'
-         || '((basic|bearer|token|digest)\s+)?)"[^"]*"',
+         '((\m(pw|auth)|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization|credentials?'
+         || '|private[_ -]?key|access[_ -]?key)[A-Za-z0-9_]*)["'']?\s*[:=]\s*'
+         || '((basic|bearer|token|digest)\s+)?)"([^"\\]|\\.)*"',
          '\1"[nyckel borttagen]"', 'gi'),
          -- etikett = 'värde'
-         '((api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization)["'']?\s*[:=]\s*'
+         '((\m(pw|auth)|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization|credentials?'
+         || '|private[_ -]?key|access[_ -]?key)[A-Za-z0-9_]*)["'']?\s*[:=]\s*'
          || '((basic|bearer|token|digest)\s+)?)''[^'']*''',
          '\1''[nyckel borttagen]''', 'gi'),
          -- etikett = värde utan citattecken
-         '((api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization)["'']?\s*[:=]\s*'
+         '((\m(pw|auth)|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization|credentials?'
+         || '|private[_ -]?key|access[_ -]?key)[A-Za-z0-9_]*)["'']?\s*[:=]\s*'
          || '((basic|bearer|token|digest)\s+)?)(?!["'']?\[nyckel borttagen\]|(basic|bearer|token|digest)\s)\S*[^\s,;]',
          '\1[nyckel borttagen]', 'gi'),
          -- ett ensamt Bearer
@@ -2206,13 +2213,29 @@ begin
       ('token=bearer', 'token=[nyckel borttagen]'),
       ('secret=a; x', 'secret=[nyckel borttagen]; x'),
       ('api_key: sk-abcdefghijklmnopqrstu', 'api_key: [nyckel borttagen]'),
+      ('AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMIK7MDENG', 'AWS_SECRET_ACCESS_KEY=[nyckel borttagen]'),
+      ('export AWS_SECRET_ACCESS_KEY="wJalrXUtn"', 'export AWS_SECRET_ACCESS_KEY="[nyckel borttagen]"'),
+      ('SECRET_KEY=abc', 'SECRET_KEY=[nyckel borttagen]'),
+      ('DJANGO_SECRET_KEY = "django-insecure-x"', 'DJANGO_SECRET_KEY = "[nyckel borttagen]"'),
+      ('secret_key: s3', 'secret_key: [nyckel borttagen]'),
+      ('SECRET_KEY_BASE=deadbeef', 'SECRET_KEY_BASE=[nyckel borttagen]'),
+      ('PRIVATE_KEY=abc', 'PRIVATE_KEY=[nyckel borttagen]'),
+      ('access_key: AK1', 'access_key: [nyckel borttagen]'),
+      ('pw=hunter2', 'pw=[nyckel borttagen]'),
+      ('auth=abc', 'auth=[nyckel borttagen]'),
+      ('credentials=u:p', 'credentials=[nyckel borttagen]'),
+      ('author: Tobias', 'author: Tobias'),
+      ('redis://:s3cret@host:6379', 'redis://:[nyckel borttagen]@host:6379'),
+      ('https://:secret@host', 'https://:[nyckel borttagen]@host'),
+      ('https://hooks.slack.com/services/T000/B000/XXXXyyyy', 'https://[nyckel borttagen]'),
+      ('{"password":"a\"b c"}', '{"password":"[nyckel borttagen]"}'),
       ('Kostnad: uppskattad 2 kr, Mått: 30', 'Kostnad: uppskattad 2 kr, Mått: 30')) x(inn, ut)
     loop
       if zeus_kanvas_utan_nycklar(fore) is distinct from detalj then
         msg := coalesce(msg || '; ', '') || fore || ' -> ' || zeus_kanvas_utan_nycklar(fore);
       end if;
     end loop;
-    test := '21. nyckeltvätten: citattecken, JSON, hakparenteser, Token och Digest, URL, ensamt Bearer';
+    test := '21. nyckeltvätten: citattecken, JSON, hakparenteser, Token och Digest, URL, ensamt Bearer, miljövariabler, Slack';
     ok := msg is null; detalj := msg; return next;
 
     -- 22. En ny plan ersätter den gamla: synken lägger den nya planens delar, och den ersatta planens kort visas inte.
