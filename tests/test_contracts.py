@@ -785,6 +785,27 @@ class Leverantorer(unittest.TestCase):
         schema = load("vaxel/request.schema.json")
         self.assertNotIn("utan_personuppgifter", schema["properties"])
 
+    def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
+        """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,
+        så att den version som körs sist (228 eller 230, i vilken ordning som helst) alltid har kravet."""
+        krav = "and exists (select 1 from board_projects p where p.id = p_projekt and p.slug = 'project-zeus')"
+        definitioner = {}
+        for f in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")):
+            text = f.read_text(encoding="utf-8")
+            for m in re.finditer(r"create (?:or replace )?function (?:public\.)?zeus_ar_egen_cell\s*\(.*?\$\$(.*?)\$\$", text, re.S | re.I):
+                definitioner.setdefault(f.name, []).append(m.group(1))
+        self.assertIn("228_personuppgifter_nya_leverantorer.sql", definitioner)
+        self.assertIn("230_nasta_steg.sql", definitioner)
+        kroppar = {k for v in definitioner.values() for k in v}
+        self.assertEqual(len(kroppar), 1, "228 och 230 ska ha exakt samma kropp för zeus_ar_egen_cell")
+        for namn, v in definitioner.items():
+            for kropp in v:
+                self.assertIn(krav, kropp, namn)
+                self.assertIn("i.sjalv and i.repo = 'Carneteg/Project-Zeus'", kropp, namn)
+        sql = (MIGRATIONS / "228_personuppgifter_nya_leverantorer.sql").read_text(encoding="utf-8")
+        self.assertIn("create trigger zeus_board_projects_cell_slug_guard before insert or update of slug or delete on board_projects", sql)
+        self.assertIn("raise exception '228 kräver 226", sql)
+
     def test_mistral_follows_adr_001(self):
         """EU och växelns adress bara till Mistral. 228 (Tobias 2026-11-05): spärren för personuppgifter är borttagen
         för alla leverantörer, så personuppgifter_ok är true."""

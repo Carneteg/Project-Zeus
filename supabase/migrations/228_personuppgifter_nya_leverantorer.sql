@@ -29,14 +29,32 @@
 --    zeus. Växeln släpper bara igenom dem för intern kod i cellen (KUNDDATA_VILLKOR, cellen uppslagen av växeln).
 --    Arbetaren kör aldrig intern kod (claim_next_task_ws och claim_specific_task_ws lämnar inte ut den); cellen byggs
 --    av zeus-sjalvbygge.yml. Ägarens val och dispatch får ett smalt undantag för cellen (zeus_modell_anropbar_cell).
---    Cellens rad i zeus_projekt_infra är låst.
+--    Cellens rad i zeus_projekt_infra är låst, och cellen är bunden till board_projects.slug = 'project-zeus' (krävs i
+--    zeus_ar_egen_cell; slugen ändras aldrig och ges aldrig till ett annat projekt). Bara ett uppdrag som väntar
+--    (pending) märks som intern kod. Växelns anroparnamn (exekverare) är ett påstående; skyddet vilar på bindningen
+--    intern_kod + status + cellorder i databasen.
 --    personuppgifter_ok förblir false för de två, eftersom den driftsatta växeln läser kolumnen.
 --    DRIFTORDNING: växeln driftsätts om först, sedan 228.
 -- 5. zeus_selftest_personuppgifter_228(): flaggan och beslutsraden, las-stor oförändrad (bara Vertex EU, 223), en
 --    testorder med aktiva nycklar där ingen av de två väljs, anteckningsfunktionen, datakategorin i självbyggets väg och
---    att inget utanför den vägen (kundtext utan markörer, Polymorphic, Mingle, Aurefold) blir intern kod.
+--    att inget utanför den vägen (kundtext utan markörer, Polymorphic, Mingle, Aurefold) blir intern kod, ägarens val
+--    för cellen och cellens bindning till slugen project-zeus (9/9).
 --
--- Klassen las-stor (223) ändras inte: där gäller fortfarande bara Vertex AI i EU. Inga data raderas. Kör efter 225.
+-- Klassen las-stor (223) ändras inte: där gäller fortfarande bara Vertex AI i EU. Inga data raderas. Kör efter 225
+-- och 226.
+
+-- Spärr (granskningen av #546, P3): 228 bygger in cellundantaget i 226:s zeus_byggorder_byggare och läser 225:s
+-- leverantörer. Saknas de avbryts migrationen här, innan något ändras, med ett tydligt fel.
+do $$
+begin
+  if to_regprocedure('zeus_byggorder_byggare(uuid)') is null or to_regprocedure('zeus_moln_bygge_start(uuid,bigint)') is null
+     or to_regprocedure('zeus_byggorder_valj_modell(uuid,text,text,text,text,text,text)') is null then
+    raise exception '228 kräver 226 (zeus_byggorder_byggare, zeus_moln_bygge_start och zeus_byggorder_valj_modell saknas): kör 226 först';
+  end if;
+  if not exists (select 1 from zeus_providers where id = 'deepseek') or not exists (select 1 from zeus_providers where id = 'xiaomi_mimo') then
+    raise exception '228 kräver 225 (leverantörerna deepseek och xiaomi_mimo saknas): kör 225 först';
+  end if;
+end $$;
 
 -- ================================================================ 1. leverantörerna
 
@@ -115,13 +133,18 @@ alter table agent_tasks add column if not exists datakategori text not null defa
 alter table agent_tasks drop constraint if exists agent_tasks_datakategori_check;
 alter table agent_tasks add constraint agent_tasks_datakategori_check check (datakategori in ('kund', 'intern_kod'));
 
--- Zeus egen cell (211): projektet vars infrarad har sjalv = true och exakt repot Carneteg/Project-Zeus. Cellen har
--- inga kunddata; den är det enda projekt vars uppdrag får vara intern kod (Tobias 2026-11-05).
+-- Zeus egen cell (211): projektet med board_projects.slug = 'project-zeus' vars infrarad har sjalv = true och exakt
+-- repot Carneteg/Project-Zeus. Cellen har inga kunddata; den är det enda projekt vars uppdrag får vara intern kod
+-- (Tobias 2026-11-05). Granskningen av #546 (P2-1): slugen krävs här också, inte bara när sjalv sätts, och
+-- zeus_board_projects_cell_slug_guard nedan nekar att slugen ändras eller tas av ett annat projekt.
+-- Driftordningen mellan 228 och 230 är fri: 230 definierar funktionen med exakt samma kropp, så den version som körs
+-- sist kräver alltid slugen. tests/test_contracts.py prövar att varje definition i migrationerna har kravet.
 create or replace function zeus_ar_egen_cell(p_projekt uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select p_projekt is not null and exists (
-    select 1 from zeus_projekt_infra i
-     where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus')
+  select p_projekt is not null
+     and exists (select 1 from board_projects p where p.id = p_projekt and p.slug = 'project-zeus')
+     and exists (select 1 from zeus_projekt_infra i
+                  where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus')
 $$;
 revoke all on function zeus_ar_egen_cell(uuid) from public, anon, authenticated, service_role;
 
@@ -175,6 +198,11 @@ begin
     if v_hinder is not null then
       raise exception 'zeus_spärr: uppdraget kan inte vara intern kod: %', v_hinder;
     end if;
+    -- Granskningen av #546 (P3): bara ett uppdrag som ännu inte har hämtats (pending) blir intern kod, så att ett
+    -- uppdrag som redan körs, är klart eller avbrutet aldrig får DeepSeek eller MiMo i efterhand.
+    if (tg_op = 'INSERT' or old.datakategori is distinct from 'intern_kod') and new.status is distinct from 'pending' then
+      raise exception 'zeus_spärr: bara ett uppdrag med status pending märks som intern kod (status %)', coalesce(new.status::text, 'saknas');
+    end if;
   end if;
   return new;
 end $$;
@@ -195,6 +223,9 @@ begin
   v_hinder := zeus_datakategori_hinder(t);
   if v_hinder is not null then
     raise exception 'zeus_spärr: uppdraget kan inte vara intern kod: %', v_hinder;
+  end if;
+  if t.status is distinct from 'pending' and t.datakategori is distinct from 'intern_kod' then
+    raise exception 'zeus_spärr: bara ett uppdrag med status pending märks som intern kod (status %)', coalesce(t.status::text, 'saknas');
   end if;
   perform set_config('zeus.datakategori_fn', '1', true);
   update agent_tasks set datakategori = 'intern_kod' where id = p_task;
@@ -282,6 +313,34 @@ revoke all on function zeus_projekt_infra_sjalv_guard() from public, anon, authe
 drop trigger if exists zeus_projekt_infra_sjalv_guard on zeus_projekt_infra;
 create trigger zeus_projekt_infra_sjalv_guard before insert or update or delete on zeus_projekt_infra
   for each row execute function zeus_projekt_infra_sjalv_guard();
+
+-- Granskningen av #546 (P2-1): slugen project-zeus är cellens, för alltid. Projektet med slugen behåller den och tas
+-- aldrig bort (oavsett om sjalv just då är på, så att en avstängd cell inte kan döpas om och slugen ges till ett
+-- annat projekt), och inget annat projekt får slugen medan en infrarad med sjalv finns. Före triggern prövades
+-- bara infraraden: update board_projects set slug = 'kundprojekt' where slug = 'project-zeus' gick igenom och cellen
+-- behöll DeepSeek och MiMo. Nu nekas omdöpningen här, och zeus_ar_egen_cell kräver dessutom slugen.
+create or replace function zeus_board_projects_cell_slug_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op in ('UPDATE', 'DELETE') and old.slug = 'project-zeus' then
+    if tg_op = 'DELETE' then
+      raise exception 'zeus_spärr: projektet project-zeus (Zeus egen cell) tas aldrig bort';
+    end if;
+    if new.slug is distinct from old.slug then
+      raise exception 'zeus_spärr: slugen för Zeus egen cell (project-zeus) ändras aldrig';
+    end if;
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') and new.slug = 'project-zeus'
+     and (tg_op = 'INSERT' or old.slug is distinct from new.slug)
+     and exists (select 1 from zeus_projekt_infra i where i.sjalv and i.project_id is distinct from new.id) then
+    raise exception 'zeus_spärr: slugen project-zeus hör till Zeus egen cell och ges aldrig till ett annat projekt';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+revoke all on function zeus_board_projects_cell_slug_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_board_projects_cell_slug_guard on board_projects;
+create trigger zeus_board_projects_cell_slug_guard before insert or update of slug or delete on board_projects
+  for each row execute function zeus_board_projects_cell_slug_guard();
 
 -- ================================================================ 1c. arbetaren kör aldrig intern kod
 
@@ -818,7 +877,7 @@ begin
     end;
     insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
     values ('[BYGGORDER ' || gen_random_uuid() || '] Del 1: utan cellorder', (select id from zeus_workspaces where slug = 'projekt'),
-            'projekt', 5, egen, 'bygg', 'cancelled')
+            'projekt', 5, egen, 'bygg', 'pending')  -- pending: bara cellordern saknas (kravet på pending, #546 P3)
     returning id into y;
     if (select datakategori from agent_tasks where id = y) <> 'kund' then
       msg := coalesce(msg || '; ', '') || 'ett celluppdrag utan cellorder märktes';
@@ -833,6 +892,14 @@ begin
     insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv)
     values (y, 'kopia-sjalvtest-228', 'Carneteg/Project-Zeus', '', 'klar', false);
     if zeus_ar_egen_cell(y) then msg := coalesce(msg || '; ', '') || 'en infrarad utan sjalv räknades som Zeus egen cell'; end if;
+    -- Även projektet project-zeus är ingen cell när sjalv är av (slugen räcker inte ensam).
+    begin
+      update zeus_projekt_infra set sjalv = false where project_id = egen;
+      if zeus_ar_egen_cell(egen) then msg := coalesce(msg || '; ', '') || 'project-zeus utan sjalv räknades som Zeus egen cell'; end if;
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg || '; ', '') || 'utan sjalv: ' || sqlerrm; end if;
+    end;
     -- Kundprojekt med egna infrarader och ett bygguppdrag kopplat till en byggorder (som självbyggets väg gör det).
     foreach k in array array['Polymorphic', 'Mingle', 'Aurefold'] loop
       insert into board_projects (name, slug) values (k || ' självtest 228', lower(k) || '-sjalvtest-228') returning id into y;
@@ -925,6 +992,25 @@ begin
       msg := coalesce(msg || '; ', '') || 'dispatch valde cellordern med DeepSeek för ett kunduppdrag';
     end if;
     update zeus_installningar set varde = 'false' where nyckel in ('bygge.molnet', 'sjalvbygge.pa');
+    -- Granskningen av #546 (P3): bara ett uppdrag som väntar (pending) märks; ett avbrutet eller pågående nekas.
+    -- Statusbytet görs i ett eget block som rullas tillbaka (det rör även orderns status).
+    foreach k in array array['cancelled', 'running'] loop
+      begin
+        execute format('update agent_tasks set status = %L where id = %L', k, y);
+        begin
+          perform zeus_markera_intern_kod(y);
+          msg := coalesce(msg || '; ', '') || 'ett uppdrag med status ' || k || ' märktes som intern kod';
+        exception when others then
+          if sqlerrm not like 'zeus_spärr: bara ett uppdrag med status pending%' then msg := coalesce(msg || '; ', '') || k || ': ' || sqlerrm; end if;
+        end;
+        if (select datakategori from agent_tasks where id = y) <> 'kund' then
+          msg := coalesce(msg || '; ', '') || 'ett uppdrag med status ' || k || ' blev intern kod';
+        end if;
+        raise exception 'zeus_selftest_rollback';
+      exception when others then
+        if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg || '; ', '') || k || ' (status): ' || sqlerrm; end if;
+      end;
+    end loop;
     perform zeus_markera_intern_kod(y);
     -- Zeus val av modell (zeus_byggorder_valj_modell): cellen godtar DeepSeek, Polymorphic nekas.
     begin
@@ -984,6 +1070,86 @@ begin
       msg := coalesce(msg || '; ', '') || 'ett uppdrag som cellordern släppte förblev intern kod';
     end if;
     test := 'Zeus egen cell: ägarens val av DeepSeek godtas och når dispatch; Polymorphic nekas; arbetaren hämtar aldrig intern kod; cellens rad låst; omkopplad order ger kund';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 9. Cellen är bunden till slugen project-zeus (granskningen av #546, P2-1). Omdöpning, en ny slug och att
+    --    Polymorphic tar slugen nekas, även när cellen tillfälligt är avstängd; cellens projekt tas aldrig bort; och
+    --    zeus_ar_egen_cell kräver slugen själv (med triggern avstängd ger en omdöpning ingen cell).
+    msg := null;
+    if not zeus_ar_egen_cell(egen) then msg := 'Zeus egen cell känns inte igen'; end if;
+    y := (select project_id from zeus_byggorder where id = poly);
+    begin
+      update board_projects set slug = 'kundprojekt' where id = egen;
+      msg := coalesce(msg || '; ', '') || 'cellens slug kunde döpas om';
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: slugen för Zeus egen cell%' and sqlerrm <> 'zeus_selftest_rollback' then
+        msg := coalesce(msg || '; ', '') || 'omdöpning: ' || sqlerrm;
+      end if;
+    end;
+    begin
+      alter table board_projects disable trigger zeus_board_projects_cell_slug_guard;
+      update board_projects set slug = 'kundprojekt' where id = egen;
+      if zeus_ar_egen_cell(egen) then
+        msg := coalesce(msg || '; ', '') || 'zeus_ar_egen_cell godtog cellen med slugen kundprojekt';
+      end if;
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg || '; ', '') || 'slugkravet: ' || sqlerrm; end if;
+    end;
+    begin
+      insert into board_projects (name, slug) values ('Ny slug självtest 228', 'project-zeus');
+      msg := coalesce(msg || '; ', '') || 'ett nytt projekt fick slugen project-zeus';
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: slugen project-zeus hör till Zeus egen cell%' and sqlerrm <> 'zeus_selftest_rollback' then
+        msg := coalesce(msg || '; ', '') || 'ny slug: ' || sqlerrm;
+      end if;
+    end;
+    begin
+      update board_projects set slug = 'project-zeus' where id = y;
+      msg := coalesce(msg || '; ', '') || 'Polymorphic fick slugen project-zeus';
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: slugen project-zeus hör till Zeus egen cell%' and sqlerrm <> 'zeus_selftest_rollback' then
+        msg := coalesce(msg || '; ', '') || 'Polymorphic: ' || sqlerrm;
+      end if;
+    end;
+    begin
+      delete from board_projects where id = egen;
+      msg := coalesce(msg || '; ', '') || 'cellens projekt kunde tas bort';
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: projektet project-zeus%' and sqlerrm <> 'zeus_selftest_rollback' then
+        msg := coalesce(msg || '; ', '') || 'borttagning: ' || sqlerrm;
+      end if;
+    end;
+    -- Med cellen avstängd (sjalv = false) kan slugen fortfarande inte döpas om, och Polymorphic blir aldrig cellen.
+    begin
+      update zeus_projekt_infra set sjalv = false where project_id = egen;
+      begin
+        update board_projects set slug = 'kundprojekt' where id = egen;
+        msg := coalesce(msg || '; ', '') || 'den avstängda cellens slug kunde döpas om';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: slugen för Zeus egen cell%' then msg := coalesce(msg || '; ', '') || 'avstängd: ' || sqlerrm; end if;
+      end;
+      begin
+        update board_projects set slug = 'project-zeus' where id = y;
+        msg := coalesce(msg || '; ', '') || 'Polymorphic fick slugen när cellen var avstängd';
+      exception when others then null;
+      end;
+      begin
+        update zeus_projekt_infra set sjalv = true, repo = 'Carneteg/Project-Zeus', slug = 'project-zeus' where project_id = y;
+        msg := coalesce(msg || '; ', '') || 'Polymorphic blev Zeus egen cell när cellen var avstängd';
+      exception when others then null;
+      end;
+      if zeus_ar_egen_cell(y) then msg := coalesce(msg || '; ', '') || 'zeus_ar_egen_cell godtog Polymorphic'; end if;
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg || '; ', '') || 'avstängd cell: ' || sqlerrm; end if;
+    end;
+    if zeus_ar_egen_cell(y) then msg := coalesce(msg || '; ', '') || 'Polymorphic räknas som Zeus egen cell'; end if;
+    test := 'Zeus egen cell bunden till slugen project-zeus: omdöpning, ny slug, Polymorphic och borttagning nekas; zeus_ar_egen_cell kräver slugen';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     raise exception 'zeus_selftest_rollback';

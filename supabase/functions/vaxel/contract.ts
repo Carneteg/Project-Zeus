@@ -50,8 +50,12 @@ export const OPENAI_FORMAT = ["mistral", "moonshot", "deepseek", "xiaomi_mimo"];
 
 // 228 (Tobias 2026-11-05: DeepSeek och MiMo får aldrig kunddata): standardnej. De här leverantörerna får bara ett
 // anrop som hör till ett uppdrag som databasen har märkt som Zeus egen kod (agent_tasks.datakategori = intern_kod),
-// utan styrelseprojekt, från molnet eller arbetaren, i Zeus egen cell (zeus_projekt_infra.sjalv, exakt
-// Carneteg/Project-Zeus; växeln slår upp det själv, aldrig ur anropet) i arbetsytan zeus eller projekt.
+// utan styrelseprojekt, bara från molnet (exekverare zeus-cloud; arbetaren zeus-worker nekas, den kör aldrig intern
+// kod), i Zeus egen cell (projektet project-zeus med zeus_projekt_infra.sjalv och exakt Carneteg/Project-Zeus; växeln
+// slår upp det själv med rpc/zeus_vaxel_egen_cell, aldrig ur anropet) i arbetsytan zeus eller projekt.
+// Anroparnamnet (exekverare) är ett påstående från anroparen: servernyckeln visar att det är en exekverare, inte
+// vilken. Skyddet vilar därför på bindningen i databasen: uppdraget märkt intern_kod (bara när det väntar, pending),
+// status claimed eller running, och en byggorder i cellen som pekar på uppdraget och bygger eller granskas.
 // Allt annat nekas, även ett anrop utan task_id och ett uppdrag som inte går att läsa (kunddataSkip i core.ts).
 // Gäller varje steg: förstahand, reserv, toppmodeller och orderlås.
 export const KUNDDATASPARR = ["deepseek", "xiaomi_mimo"];

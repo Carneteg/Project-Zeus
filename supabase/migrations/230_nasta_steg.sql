@@ -51,8 +51,8 @@
 --    leder till Lansering, Intäkt eller Skala ger som förut en fråga till ägaren (klass B), samma fråga som
 --    zeus_steg_begar, och verkställs av ägaren med zeus_steg_verkstall. Efter ett nej frågar Zeus tidigast om sju
 --    dagar. zeus_fasgrind_svep() går igenom aktiva projekt varje timme (pg_cron zeus-fasgrind-svep, minut 41).
---    zeus_steg_begar och zeus_steg_verkstall är fortfarande bara för ägaren. Zeus egen cell (zeus_ar_egen_cell:
---    zeus_projekt_infra.sjalv med Carneteg/Project-Zeus) byter aldrig fas genom 230: zeus_steg_auto och svepet
+--    zeus_steg_begar och zeus_steg_verkstall är fortfarande bara för ägaren. Zeus egen cell (zeus_ar_egen_cell: slugen
+--    project-zeus och zeus_projekt_infra.sjalv med Carneteg/Project-Zeus) byter aldrig fas genom 230: zeus_steg_auto och svepet
 --    hoppar över den, och zeus_steg_begar och zeus_steg_verkstall (195, kopierade i sin helhet) nekar Lansering,
 --    Intäkt och Skala för den ("Zeus skall aldrig gå till marknaden", Tobias 2026-11-05).
 -- 5. zeus_selftest_nasta_steg_230() (9 prov, återrullat). Mutationsprov: tests/db/nasta_steg_230.sql.
@@ -1200,11 +1200,15 @@ alter table zeus_sjalvandring drop constraint if exists zeus_sjalvandring_vad_ch
 alter table zeus_sjalvandring add constraint zeus_sjalvandring_vad_check
   check (vad in ('autonomi', 'modellval', 'prognos', 'delning', 'kontext', 'budget', 'fas'));  -- 229: budget, 230: fas
 
--- Zeus egen cell (211: raden i zeus_projekt_infra med sjalv och exakt Carneteg/Project-Zeus). Tobias 2026-11-05:
+-- Zeus egen cell (211: projektet project-zeus, raden i zeus_projekt_infra med sjalv och exakt Carneteg/Project-Zeus). Tobias 2026-11-05:
 -- "Zeus skall aldrig gå till marknaden." Cellen byter aldrig fas genom 230, och Lansering, Intäkt och Skala nekas.
+-- Granskningen av #546 (P2-1): exakt samma kropp som i 228 (slugen project-zeus krävs), så att driftordningen mellan
+-- 228 och 230 inte spelar roll; tests/test_contracts.py prövar att varje definition har kravet.
 create or replace function zeus_ar_egen_cell(p_projekt uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from zeus_projekt_infra i
+  select p_projekt is not null
+     and exists (select 1 from board_projects p where p.id = p_projekt and p.slug = 'project-zeus')
+     and exists (select 1 from zeus_projekt_infra i
                   where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus')
 $$;
 

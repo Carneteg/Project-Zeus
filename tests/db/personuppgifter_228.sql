@@ -1,8 +1,8 @@
 -- 228: personuppgiftsspärren är borttagen för alla leverantörer (Tobias 2026-11-05); kunddata är fortfarande spärrat:
 -- DeepSeek och MiMo bara för Zeus egen cell (självbyggets väg, aldrig arbetaren). Självtestet
--- zeus_selftest_personuppgifter_228 ska vara grönt i alla åtta delar och lämna routning, nycklar och leverantörer
+-- zeus_selftest_personuppgifter_228 ska vara grönt i alla nio delar och lämna routning, nycklar och leverantörer
 -- oförändrade. Mutationsproven tar bort varje villkor för intern kod, Zeus egen cell, cellundantaget, arbetarens
--- hämtning, cellradens lås och anteckningsfunktionen, återställer flaggan och återinför DeepSeek och MiMo i projekt;
+-- hämtning, cellradens lås, cellens slug (project-zeus), kravet på pending och anteckningsfunktionen, återställer flaggan och återinför DeepSeek och MiMo i projekt;
 -- varje mutation ska ge rött i rätt prov (selftest.sh skriver ut antalet). En ägaredit av anteckningarna ger inte
 -- rött. Rollprovet (E) prövar datakategorin och växelns uppslag av cellen som de riktiga rollerna.
 -- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh.
@@ -25,7 +25,7 @@ begin
           || coalesce((select string_agg(x.id || x.personuppgifter_ok::text || x.anteckning, '|' order by x.id) from zeus_providers x), ''))
     into efter;
   if fel <> '' then raise exception '228: självtestet är rött: %', fel; end if;
-  if n <> 8 then raise exception '228: självtestet gav % rader, väntade 8', n; end if;
+  if n <> 9 then raise exception '228: självtestet gav % rader, väntade 9', n; end if;
   if fore <> efter then raise exception '228: självtestet lämnade ändrad routning, nyckel eller leverantör efter sig'; end if;
   -- Tobias beslut gäller alla leverantörer: ingen rad utom DeepSeek och MiMo (false för den driftsatta växeln) har false.
   if exists (select 1 from zeus_providers where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo')) then
@@ -201,6 +201,33 @@ rollback;
 begin;
 alter table zeus_byggorder disable trigger zeus_datakategori_markera_cellorder;
 select pg_temp.rott('självbyggets märkning avstängd', array[6]);
+rollback;
+
+-- H. Cellen bunden till slugen project-zeus (granskningen av #546, P2-1) och bara pending märks (P3): prov 9 och 8.
+begin;
+select pg_temp.mutera228('zeus_ar_egen_cell(uuid)', 'and exists (select 1 from board_projects p where p.id = p_projekt and p.slug = ''project-zeus'')', '', array[9], 'zeus_ar_egen_cell utan slugkravet');
+rollback;
+begin;
+alter table board_projects disable trigger zeus_board_projects_cell_slug_guard;
+select pg_temp.rott('slugtriggern avstängd', array[9]);
+rollback;
+begin;
+select pg_temp.mutera228('zeus_board_projects_cell_slug_guard()', 'if new.slug is distinct from old.slug then', 'if false then', array[9], 'cellens slug får döpas om');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_board_projects_cell_slug_guard()', 'and exists (select 1 from zeus_projekt_infra i where i.sjalv and i.project_id is distinct from new.id)', 'and false', array[9], 'ett annat projekt får slugen project-zeus');
+rollback;
+begin;
+select pg_temp.mutera228('zeus_board_projects_cell_slug_guard()', 'if tg_op = ''DELETE'' then', 'if false then', array[9], 'cellens projekt får tas bort');
+rollback;
+begin;
+do $$ begin
+  execute replace(pg_get_functiondef('zeus_markera_intern_kod(uuid)'::regprocedure),
+                  'if t.status is distinct from ''pending'' and', 'if false and');
+  execute replace(pg_get_functiondef('zeus_datakategori_guard()'::regprocedure),
+                  'and new.status is distinct from ''pending'' then', 'and false then');
+end $$;
+select pg_temp.rott('icke-pending märks som intern kod', array[8]);
 rollback;
 
 -- C. 223:s las-stor-spärr borttagen: prov 2 rött.
