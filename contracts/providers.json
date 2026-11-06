@@ -43,7 +43,7 @@
       "api": "gemini",
       "region": "global",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": false,
       "availability": {
         "catalogued": true,
@@ -79,7 +79,7 @@
       "api": "openai_chat",
       "region": "cn",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": true,
       "availability": {
         "catalogued": true,
@@ -97,7 +97,7 @@
       "api": "openai_chat",
       "region": "us",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": false,
       "availability": {
         "catalogued": true,
@@ -115,7 +115,7 @@
       "api": "openai_chat",
       "region": "eu",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": false,
       "availability": {
         "catalogued": true,
@@ -133,7 +133,7 @@
       "api": "openai_chat",
       "region": "eu",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": true,
       "availability": {
         "catalogued": true,
@@ -151,7 +151,7 @@
       "api": "jev",
       "region": "okand",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": false,
       "availability": {
         "catalogued": true,
