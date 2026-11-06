@@ -93,6 +93,12 @@ n244=$(printf '%s\n' "$m244" | grep -c ' fångas av ' || true)
 v244=$(grep -cE '^select pg_temp\.(rott|mutera244)\(' "$DIR/openai_aistudio_244.sql")
 echo "mutationsprov 244: $n244/$v244"
 if [ "$n244" != "$v244" ]; then echo "mutationsprov 244: $n244 av $v244 mutationer fångades" >&2; exit 1; fi
+# 246: mergevakten frågar inte om en BK-A-merge (Tobias 2026-11-06), zeus_selftest_merge_auto_246, idempotens och mutationsprov.
+m246=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/mergevakt_246.sql") || { echo "mutationsprov 246 misslyckades" >&2; exit 1; }
+n246=$(printf '%s\n' "$m246" | grep -c ' fångas av ' || true)
+v246=$(grep -cE '^select pg_temp\.(rott|mutera246)\(' "$DIR/mergevakt_246.sql")
+echo "mutationsprov 246: $n246/$v246"
+if [ "$n246" != "$v246" ]; then echo "mutationsprov 246: $n246 av $v246 mutationer fångades" >&2; exit 1; fi
 # 245: körningstaket ur modellens historik och en omstart vid kostnadstaket (Tobias 2026-11-06), med mutationsprov.
 m245=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/korningstak_245.sql") || { echo "mutationsprov 245 misslyckades" >&2; exit 1; }
 n245=$(printf '%s\n' "$m245" | grep -c ' fångas av ' || true)
