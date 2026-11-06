@@ -102,7 +102,7 @@ ny kategori ger en ny BK-B-fråga.
 - att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
 - juridik utöver avtal och villkor;
 - nödstopp;
-- att höja totaltaket för projekten (2 500 kr i månaden, `budget.manadstak_totalt_sek`, 177). Det är Tobias ram,
+- att höja totaltaket för projekten (10 000 kr i månaden sedan Tobias beslut 2026-11-06, `budget.manadstak_totalt_sek`, 177 och 255). Det är Tobias ram,
   och Zeus fördelar fritt inom den;
 - merge av en ändring i C-listan.
 
@@ -169,7 +169,7 @@ Beslutsklasserna, C-listan och säkerhetsräckena ovan och nedan gäller oförä
 
 ## Zeus egen cell har inget penningtak
 
-Totaltaket på 2 500 kr och de andra penningtaken gäller projekten. Zeus egen cell har inget tak, enligt Tobias
+Totaltaket på 10 000 kr och de andra penningtaken gäller projekten. Zeus egen cell har inget tak, enligt Tobias
 beslut 2026-11-05. Det genomförs i migration 235 (planerad). För Zeus egen cell finns bara detta kvar:
 - skydd mot loopar (eskaleringstrappan, högst två försök och stopp vid samma fel);
 - larm om takten, 500 kr per timme. Larmet är bara ett meddelande och stoppar inget;
@@ -240,7 +240,7 @@ senare fas utan ett migrationsnummer än.
 | Destruktiv SQL (SQL-villkoret) | ZEUS-UPPDRAG | BK-C | ingen ändring |
 | Utbetalningar, överföringar och bokföring | 083, PLAN (Bokföringsunderlag) | BK-C | ingen ändring |
 | Nödstopp | – | BK-C | ingen ändring |
-| Totaltaket för projekten (`budget.manadstak_totalt_sek`) | 146, 177 | BK-C | ingen ändring |
+| Totaltaket för projekten (`budget.manadstak_totalt_sek`) | 146, 177, 255 | BK-C | ingen ändring |
 | Merge av filer i C-listan | – | BK-C | ingen ändring |
 
 Migration 059 ändras inte i fas 0. Fas 0 ändrar bara dokument. Triggrarna i 059 ändras i en migration i fas 1, som
