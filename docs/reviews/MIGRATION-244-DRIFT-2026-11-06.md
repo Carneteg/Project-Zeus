@@ -21,7 +21,7 @@ select set_config('zeus.drift_ja','244 Tobias ja i chatten 2026-11-06 ("yes to 2
 | `zeus_selftest_openai_aistudio_244` | 7/7 |
 | `zeus_selftest_nya_leverantorer_225` | 7/7 |
 | `zeus_selftest_utan_sparr_241` | 7/7 |
-| Självtestet för modellval_anropbar | 8/8 |
+| `zeus_selftest_modellval_anropbar` | 8/8 |
 | `zeus_vaxel_implementerade()` | anthropic, openai, gemini_aistudio, gemini_vertex_eu, moonshot, mistral, deepseek, xiaomi_mimo |
 | Priser | gpt-6-luna, gpt-6.1-sol, gpt-6-astra och AI Studio gemini-3.8-flash aktiva |
 | DDL-vakten | Inga larm, eftersom körningen gick via apply_migration |
