@@ -5,8 +5,8 @@
 // GitHub-länken finns kvar som detaljer. Det som inte kan läsas visas som okänt, aldrig som tomt.
 const BESLUT_SCHEMAS={"svara.args":@contract("rpc/zeus_agarbeslut_svara.args.schema.json"),"rad":@contract("views/zeus_agarbeslut.row.schema.json")};
 const BESLUT_TYP={merge_pr:'Merga PR',drift_migration:'Kör migration',ovrigt:'Beslut'};
-const BESLUT_STATUS={vantar:'Väntar på dig',ja:'Ja · verkställs',nej:'Nej',verkstalld:'Klart',misslyckad:'Gick inte',inaktuell:'Inaktuell'};
-const BESLUT_LAGE={vantar:'vantar_dig',ja:'kors',nej:'okand',verkstalld:'klar',misslyckad:'blockerad',inaktuell:'okand'};
+const BESLUT_STATUS={vantar:'Väntar på dig',ja:'Ja · verkställs',nej:'Nej',verkstalld:'Klart',misslyckad:'Gick inte',inaktuell:'Inaktuell',omklassificerad:'Omklassificerad · ärende'};
+const BESLUT_LAGE={vantar:'vantar_dig',ja:'kors',nej:'okand',verkstalld:'klar',misslyckad:'blockerad',inaktuell:'okand',omklassificerad:'klar'};
 let beslutBusy=false,beslutGeneration=0,beslutRader=null,beslutLaddar=false;
 function beslutTid(v){const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm',dateStyle:'short',timeStyle:'short'}):'';}
 // Kortet står överst i Vad väntar på dig (Översikten, 25-oversikt-v2). Finns den inte än står det
