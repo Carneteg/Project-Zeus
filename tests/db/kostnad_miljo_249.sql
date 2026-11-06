@@ -1,5 +1,5 @@
 -- 249: en orders kostnad är summan av alla försök, och miljöfel räknas inte mot modellen. Självtestet
--- zeus_selftest_kostnad_miljo_249 ska vara grönt i alla tolv delar och lämna försök, ordrar och händelser oförändrade;
+-- zeus_selftest_kostnad_miljo_249 ska vara grönt i alla tretton delar och lämna försök, ordrar och händelser oförändrade;
 -- de äldre självtesterna som läser felsignaturen, underkänt, inlämningen, återkopplingen och effektiviteten (185, 187,
 -- 189, 203, 209, 226, 227) ska också vara gröna. Mutationsproven tar bort det 249 lägger till (CI-raden, miljöjobben,
 -- spärren mot kortad text, molnets början, underkänt med miljöfel, effektiviteten, summan, inlämningen, återkopplingen,
@@ -30,7 +30,7 @@ begin
           || coalesce((select string_agg(x.id::text || coalesce(x.kostnad_sek::text, '-') || x.status, '|' order by x.id) from zeus_byggorder x), ''))
     into efter;
   if fel <> '' then raise exception '249: självtestet är rött: %', fel; end if;
-  if n <> 12 then raise exception '249: självtestet gav % rader, väntade 12', n; end if;
+  if n <> 13 then raise exception '249: självtestet gav % rader, väntade 13', n; end if;
   if fore <> efter then raise exception '249: självtestet lämnade försök, händelser eller ordrar efter sig'; end if;
 end $$;
 rollback;
@@ -182,18 +182,18 @@ begin;
 select pg_temp.mutera249('zeus_kostnad_miljo_backfill_249()', 'if v_ordrar is not null or v_forsok is not null then', 'if true then',
                          array[8], 'bakåt loggar varje gång');
 rollback;
--- T. Rättigheter: service_role når bakåtfyllnaden, anon läser vyn, service_role når svepet: prov 12 rött.
+-- T. Rättigheter: service_role når bakåtfyllnaden, anon läser vyn, service_role når svepet: prov 13 rött.
 begin;
 grant execute on function zeus_kostnad_miljo_backfill_249() to service_role;
-select pg_temp.rott('service_role når bakåtfyllnaden', array[12]);
+select pg_temp.rott('service_role når bakåtfyllnaden', array[13]);
 rollback;
 begin;
 grant select on zeus_byggorder_delkostnad to anon;
-select pg_temp.rott('anon läser delens vy', array[12]);
+select pg_temp.rott('anon läser delens vy', array[13]);
 rollback;
 begin;
 grant execute on function zeus_miljo_omforsok_svep() to service_role;
-select pg_temp.rott('service_role når svepet', array[12]);
+select pg_temp.rott('service_role når svepet', array[13]);
 rollback;
 -- U. Granskningen utan miljögrenen (rättningsorder som före 249): prov 5 rött.
 begin;
@@ -254,21 +254,40 @@ rollback;
 begin;
 select pg_temp.mutera249('zeus_miljo_omforsok_svep()', 'if v_fel >= 3 then', 'if false then', array[10], 'inget stopp efter tre fel');
 rollback;
--- AG. Underlaget behåller kontrolltecken och backticks: prov 11 rött.
+-- AG. Underlaget behåller kontrolltecken och backticks: prov 12 rött.
 begin;
-select pg_temp.mutera249('zeus_miljo_underlag(text)', '''[[:cntrl:]`]+'', '' '', ''g'')', '''^$'', '' '', ''g'')', array[11], 'underlaget otvättat');
+select pg_temp.mutera249('zeus_miljo_underlag(text)', '''[[:cntrl:]`]+'', '' '', ''g'')', '''^$'', '' '', ''g'')', array[12], 'underlaget otvättat');
 rollback;
--- AH. Underlaget kortas inte: prov 11 rött.
+-- AH. Underlaget kortas inte: prov 12 rött.
 begin;
-select pg_temp.mutera249('zeus_miljo_underlag(text)', ', 1500)', ', 100000)', array[11], 'underlaget okortat');
+select pg_temp.mutera249('zeus_miljo_underlag(text)', ', 1500)', ', 100000)', array[12], 'underlaget okortat');
 rollback;
--- AI. Blockets markörer tas inte bort ur texten: prov 11 rött.
+-- AI. Blockets markörer tas inte bort ur texten: prov 12 rött.
 begin;
 select pg_temp.mutera249('zeus_miljo_underlag(text)', 'replace(replace(coalesce(p_text, ''''), ''<<<'', '' ''), ''>>>'', '' '')', 'coalesce(p_text, '''')',
-                         array[11], 'markörerna kvar');
+                         array[12], 'markörerna kvar');
 rollback;
 -- AJ. Undersökningsuppdraget får motiveringen rå, utan block: prov 5 rött.
 begin;
 select pg_temp.mutera249('zeus_miljo_undersok(uuid,text)', '|| zeus_miljo_underlag(p_motiv);', '|| '' Senaste granskningen: '' || p_motiv;',
                          array[5], 'motiveringen rå i uppdraget');
+rollback;
+-- AK. Försökstriggern utan bevis (en CI-rad vid grön CI behåller miljo): prov 11 rött.
+begin;
+select pg_temp.mutera249('zeus_forsok_miljo_bevis()', 'new.felsignatur := ''ci_rod'';', 'null;', array[11], 'miljo utan bevis');
+rollback;
+-- AL. Försökstriggern borta: prov 11 rött.
+begin;
+drop trigger zeus_forsok_miljo_bevis on zeus_forsok;
+select pg_temp.rott('försökstriggern borta', array[11]);
+rollback;
+-- AM. CI-raden utan krav på molnets början (granskningen med granskarens prefix ger en omkörning): prov 11 rött.
+begin;
+select pg_temp.mutera249('zeus_ci_bara_miljo(text)', 'substring(p_text from ''^CI är röd: (.*)$'')',
+                         'substring(p_text from ''CI är röd: (.*)$'')', array[11], 'CI-raden var som helst');
+rollback;
+-- AN. Byggarens prov kan bli miljö: prov 2 rött.
+begin;
+select pg_temp.mutera249('zeus_felsignatur(text)', 'when p_fel ~ ''^Bygget stoppades: provet '' then ''ovrigt''', 'when false then ''ovrigt''',
+                         array[2], 'provet kan bli miljö');
 rollback;

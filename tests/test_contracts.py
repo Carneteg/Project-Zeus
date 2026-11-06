@@ -1582,7 +1582,8 @@ class KostnadOchMiljofel249(unittest.TestCase):
         self.assertIn("when zeus_miljo_omforsok_anvand(o.id) then", svep)
         self.assertIn("'felko_kor_igen'", svep)
         self.assertIn("insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)", svep)
-        # Budgeten höjs aldrig och loopskyddet, takten och taket per körning ändras inte (inte C-listat).
+        # Budgeten höjs aldrig och bygge.zeus_samma_fel_max, takten och taket per körning ändras inte. 249 är ändå
+        # C-listad: zeus_forsok_underkant ändrar eskaleringstrappan, bakåtfyllnaden skriver om rader och molnet ändras.
         kod = re.sub(r"create or replace function zeus_selftest_\w+\(\).*?\$\$;", "", self.sql, flags=re.S)
         kod = "\n".join(r for r in kod.splitlines() if not r.lstrip().startswith("--"))
         self.assertNotRegex(kod, r"zeus_byggorder_budget_skriv|zeus_samma_fel_max|takt_larm|budget_sek\s*=")
@@ -1619,7 +1620,29 @@ class KostnadOchMiljofel249(unittest.TestCase):
                                  "                                     and (z.resultat #>> '{avvikelse,procent}')::numeric = -20"])
         self.assertIn("zeus_byggorder_forsok_kostnad(o)", ny)
 
-    def test_registrerad_i_sjalvtestet_och_status(self):
+    def test_c_listad_och_granskarens_text_blir_aldrig_miljo(self):
+        """Oberoende granskning av #586: bara molnets egna texter kan bli miljo; 249 är C-listad och körs före 251."""
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertTrue(status["driftordning"]["249"].startswith("[C-listad]"))
+        self.assertIn("C-LISTAD (docs/zeus/AUTONOMI.md)", self.sql)
+        src = (REPO / "cloud" / "projektpr.py").read_text(encoding="utf-8")
+        self.assertIn("GRANSKARE_PREFIX = 'Granskaren: '", src)
+        self.assertIn("mot = (GRANSKARE_PREFIX + mot)[:2000]", src)
+        self.assertIn("ok, mot = False, 'CI är röd: ' + '; '.join(rader)[:1800]", src)
+        ci = self.kropp("zeus_ci_bara_miljo(p_text text)")
+        self.assertEqual(ci.count("substring(p_text from '^CI är röd: (.*)$')"), 2, "CI-raden bara i början av texten")
+        sig = self.kropp("zeus_felsignatur(p_fel text)")
+        self.assertIn("when p_fel ~ '^Bygget stoppades: provet ' then 'ovrigt'", sig)
+        self.assertLess(sig.index("^Bygget stoppades: provet "), sig.index("then 'miljo'\n    else"))
+        bevis = self.kropp("zeus_forsok_miljo_bevis()")
+        self.assertIn("not in ('rod', 'vantar', 'ingen')", bevis)
+        self.assertIn("new.felsignatur := 'ci_rod';", bevis)
+        self.assertIn("before insert or update of felsignatur, sammanfattning, tester on zeus_forsok", self.sql)
+        self.assertIn("like '%zeus_nasta_atgard%'", self.sql[:self.sql.index("end $ordning$;")], "249 före 251")
+        bak = self.kropp("zeus_kostnad_miljo_backfill_249()")
+        self.assertIn("coalesce(f.tester ->> 'lage', '') in ('rod', 'vantar', 'ingen')", bak)
+
+
         sh = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
         self.assertIn('"$DIR/kostnad_miljo_249.sql"', sh)
         status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
