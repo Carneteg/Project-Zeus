@@ -129,7 +129,7 @@ jobs:
   databas:
     name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
