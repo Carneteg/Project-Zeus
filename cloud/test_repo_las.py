@@ -195,6 +195,32 @@ class AvkortatTrad(unittest.TestCase):
         self.assertFalse(las.las('src/djup/motor.js')['success'])
         self.assertEqual(len(gh.calls), n, 'ett fullständigt träd är beviset; ingen läsning utanför det')
 
+    def test_avkortat_trad_metadata_ar_ingen_fil(self):
+        """Qodo (medel): med raw-huvudet ger GitHub JSON-metadata för en mapp, en undermodul och en symbolisk länk
+        som inte pekar på en fil. Inget av dem bekräftas som fil eller hamnar i lasta; en vanlig JSON-fil gör det."""
+        def post(typ, path):
+            return {'type': typ, 'name': path.rsplit('/', 1)[-1], 'path': path, 'sha': 'b' * 40, 'size': 0,
+                    '_links': {}, 'git_url': None, 'html_url': None, 'download_url': None}
+        filer = {
+            'src/djup': json.dumps([post('file', 'src/djup/motor.js'), post('dir', 'src/djup/inre')]).encode(),
+            'vendor/lib': json.dumps(dict(post('submodule', 'vendor/lib'),
+                                          submodule_git_url='https://github.com/x/y.git')).encode(),
+            'lank': json.dumps(dict(post('symlink', 'lank'), target='src/djup')).encode(),
+            'package.json': json.dumps({'name': 'polymorphic', 'type': 'module'}).encode(),
+            'data.json': b'[1, 2, 3]\n',
+        }
+        gh = FakeGitHub(truncated=True, tree=['README.md'], files=filer)
+        las = rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)
+        for path, ord_ in (('src/djup', 'mapp'), ('vendor/lib', 'undermodul'), ('lank', 'symbolisk länk')):
+            svar = las.las(path)
+            self.assertFalse(svar['success'], (path, svar))
+            self.assertIn(ord_, svar['message'])
+            self.assertNotIn(path, las.lasta)
+            self.assertNotIn(path, rl.lasning(las)['lasta'])
+        for path in ('package.json', 'data.json'):
+            self.assertTrue(las.las(path)['success'], path)
+        self.assertEqual(rl.lasning(las)['lasta'], ['package.json', 'data.json'])
+
     def test_stort_trad_ar_avkortat(self):
         gh = FakeGitHub(tree=['f%05d.txt' % i for i in range(rl.MAX_SOKVAGAR + 1)])
         las = rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)

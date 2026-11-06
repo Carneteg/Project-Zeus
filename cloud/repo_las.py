@@ -41,6 +41,28 @@ HEMLIG = re.compile(r'(^|/)(\.env(\..*)?|\.envrc|\.npmrc|\.netrc|\.pypirc|\.htpa
                     r'|[^/]*\.(pem|key|p12|pfx|jks|keystore))$|secret|credential', re.I)
 
 
+# GitHubs contents-svar som beskriver något annat än en fils bytes (type-fältet).
+SLAG_TEXT = {'dir': 'en mapp', 'submodule': 'en undermodul', 'symlink': 'en symbolisk länk', 'file': 'metadata'}
+
+
+def metadata_slag(raw):
+    """Slaget om svaret är GitHubs JSON-metadata (en mappens lista, eller ett objekt med type, sha och path) i
+    stället för en fils bytes, annars None. En vanlig JSON-fil saknar den formen och räknas som fil."""
+    if raw[:1] not in (b'[', b'{'):
+        return None
+    try:
+        data = json.loads(raw)
+    except Exception:
+        return None
+
+    def post(d):
+        return (isinstance(d, dict) and d.get('type') in SLAG_TEXT and isinstance(d.get('sha'), str)
+                and isinstance(d.get('path'), str))
+    if isinstance(data, list):
+        return 'dir' if all(post(d) for d in data) else None
+    return data['type'] if post(data) else None
+
+
 class RepoLasFel(Exception):
     """Läsningen misslyckades. Bär bara en felklass och en fast orsak, aldrig ett svar från GitHub eller en nyckel."""
 
@@ -177,13 +199,13 @@ class RepoLasare:
                                                  '(läst direkt, trädet är avkortat).'}
         if status != 200:
             return {'success': False, 'message': f'Filen gick inte att läsa ({status}).'}
-        if path not in self._finns and raw[:1] in (b'[', b'{'):
-            # En mapp (GitHub svarar med en lista) eller något annat än en fil: inte bekräftad som fil.
-            try:
-                if isinstance(json.loads(raw), list):
-                    return {'success': False, 'message': f'{path} är en mapp, inte en fil.'}
-            except Exception:
-                pass
+        if path not in self._finns:
+            # Qodo: med raw-huvudet svarar GitHub med filens bytes bara för en vanlig fil. En mapp ger en lista, och
+            # en undermodul eller en symbolisk länk som inte pekar på en fil ger ett JSON-objekt som beskriver den
+            # (fältet type). Ett sådant svar är inte en bekräftad fil och hamnar aldrig i lasta.
+            slag = metadata_slag(raw)
+            if slag:
+                return {'success': False, 'message': f'{path} är {SLAG_TEXT.get(slag, "inte en fil")}, inte en fil.'}
         if len(raw) > MAX_FIL:
             return {'success': False, 'message': f'Filen är större än {MAX_FIL} byte.'}
         if b'\x00' in raw[:8192]:

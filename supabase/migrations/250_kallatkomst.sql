@@ -361,32 +361,33 @@ begin
   v_las := coalesce(case when p_del #>> '{kalla,lasning}' ~ '^[0-9a-f-]{36}$' then (p_del #>> '{kalla,lasning}')::uuid end,
                     pl.repo_lasning_id);
   select * into l from zeus_repo_lasningar where id = v_las;
+  v_nr := coalesce((p_del ->> 'nr')::int, 1000);
+  -- Nya filer i delen själv och i tidigare delar av planen räknas som befintliga (Qodo: även när repot inte är läst,
+  -- så att en senare del kan bygga på en fil som en tidigare del skapar).
+  v_nya := array(select jsonb_array_elements_text(x -> 'nya')
+                   from (select p_del as x union all
+                         select d from jsonb_array_elements(pl.delar) d where (d ->> 'nr')::int < v_nr) s
+                  where jsonb_typeof(x -> 'nya') = 'array');
   if l.id is null or l.status <> 'ok' or l.repo <> v_repo or l.project_id <> pl.project_id then
     if jsonb_typeof(p_del -> 'kraver_kod') = 'boolean' and not (p_del ->> 'kraver_kod')::boolean then
-      -- En del utan kod skapar bara nya filer: varje sökväg ska stå i delens "nya" (annars väntar den som en koddel).
+      -- En del utan kod skapar bara nya filer: varje sökväg ska stå i "nya" i delen eller en tidigare del (annars
+      -- väntar den som en koddel).
       -- Qodo: även delens antaganden (sökvägar planeraren inte kunde bekräfta) ska stå bland de nya filerna.
       v_saknas := array(select v from (select jsonb_array_elements_text(case when jsonb_typeof(p_del -> 'sokvagar') = 'array'
                                                                              then p_del -> 'sokvagar' else '[]'::jsonb end) v
                                        union all
                                        select jsonb_array_elements_text(case when jsonb_typeof(p_del -> 'antaganden') = 'array'
                                                                              then p_del -> 'antaganden' else '[]'::jsonb end)) s
-                         where not exists (select 1 from jsonb_array_elements_text(
-                                             case when jsonb_typeof(p_del -> 'nya') = 'array' then p_del -> 'nya' else '[]'::jsonb end) n
+                         where not exists (select 1 from unnest(v_nya) n
                                             where n = v or zeus_sokvag_finns(array[n], v)));
       if cardinality(v_saknas) = 0 then  -- 250: utan läst repo
         return null;
       end if;
       return left('repo_olast: delen säger att den inte kräver kod, men ' || array_to_string(v_saknas, ', ')
-                  || ' (sökvägar eller antaganden) står inte bland delens nya filer, och repot är inte läst än (åtkomsten lagas)', 1000);
+                  || ' (sökvägar eller antaganden) står inte bland nya filer i delen eller en tidigare del, och repot är inte läst än (åtkomsten lagas)', 1000);
     end if;
     return 'repo_olast: delen bygger på kod i ' || v_repo || ' och repot är inte läst än (åtkomsten lagas)';
   end if;
-  v_nr := coalesce((p_del ->> 'nr')::int, 1000);
-  -- Nya filer i delen själv och i tidigare delar av planen räknas som befintliga.
-  v_nya := array(select jsonb_array_elements_text(x -> 'nya')
-                   from (select p_del as x union all
-                         select d from jsonb_array_elements(pl.delar) d where (d ->> 'nr')::int < v_nr) s
-                  where jsonb_typeof(x -> 'nya') = 'array');
   select array_agg(distinct v order by v) into v_saknas
     from (select jsonb_array_elements_text(p_del -> 'sokvagar') v where jsonb_typeof(p_del -> 'sokvagar') = 'array'
           union all
@@ -1203,8 +1204,20 @@ begin
                                                           'nya', jsonb_build_array('docs/ny.md'),
                                                           'antaganden', jsonb_build_array('docs/ny.md'))) is not null
         then 'ett antagande som är en ny fil höll delen väntande'
+      -- (Qodo, medel) Del 2 skapar docs/om.md: en senare del utan kod som antar den filen fortsätter, en tidigare gör det inte.
+      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 3, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/mer.md'),
+                                                          'nya', jsonb_build_array('docs/mer.md'),
+                                                          'antaganden', jsonb_build_array('docs/om.md'))) is not null
+        then 'ett antagande om en ny fil i en tidigare del höll en senare del väntande: '
+             || zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 3, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/mer.md'),
+                                                               'nya', jsonb_build_array('docs/mer.md'),
+                                                               'antaganden', jsonb_build_array('docs/om.md')))
+      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 1, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/mer.md'),
+                                                          'nya', jsonb_build_array('docs/mer.md'),
+                                                          'antaganden', jsonb_build_array('docs/om.md'))) is null
+        then 'en ny fil i en senare del räknades utan läst repo'
     end;
-    test := '12. utan läst repo håller ett obekräftat antagande en del utan kod väntande; ett antagande om en ny fil gör det inte';
+    test := '12. utan läst repo håller ett obekräftat antagande en del utan kod väntande; ett antagande om en ny fil i delen eller en tidigare del gör det inte';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 13. (Qodo, hög) Ett avkortat träd bevisar inte att en fil saknas: en fil som lästes direkt räknas som befintlig,
