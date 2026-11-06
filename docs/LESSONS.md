@@ -699,6 +699,10 @@ Flytta migrationen till `i_drift`, skriv om dess `driftordning`, uppdatera `KART
 
 `create or replace function` tar bort en tidigare `set search_path` (191): upprepa den, och uppdatera självtest som jämför med den gamla listan (191:s `zeus_selftest_search_path_konstanter`). Leverantörs-id:n står också i kontraktens enum-listor, `contracts/providers.json`, växelns `IMPLEMENTERADE`/`availability.ts`, nyckelkontrollen och båda nyckelsidornas listor (test-v3-vaxeln kräver samma lista). Kör selftest.sh som `PGUSER=postgres`; som annan roll stoppas den redan vid 159 (trigger måste ägas av postgres).
 
+### 2026-11-06 — Ett stopp ska namnge nästa åtgärd (251)
+
+En regel som slutar med "Zeus slutar försöka" blir ett dött stopp när inget svep startar om ordern (a69c8518). Ge regeln en nästa åtgärd med egen gräns i stället för en fråga, och lägg utredningen på ett eget uppdrag: försöksgränsen i `contracts/zeus/governance.v1.json` räknas per uppdrag, så en utredning på det uppdrag som redan misslyckats eskalerar direkt. Bevis som byggde på en gammal regel (stopp vid kostnadstaket före 245) ska märkas som inaktuella, inte raderas. Nya inställningar ska in i `contracts/installningar.json` (ny kontrollsumma i `tests/test_contracts.py`, statusen i listan där) och sites-admin byggas om.
+
 ### 2026-11-06 — Ett läsfel i planeringen är ett uppdrag, inte en plan på gissningar (250)
 
 `fetch_url` läser GitHub utan nyckel, så ett privat projektrepo ger 404 och planeraren gissar sökvägar (Polymorphic v4). Läs projektets repo med appens läsnyckel vid en fast commit och spara trädet, så att sökvägarna kan prövas i databasen. Men en grind får inte bli en broms: ett läsfel ger ett åtkomstuppdrag och väntande koddelar (som planeras om), inte ett avslag, och ägaren frågas bara när bara han kan laga åtkomsten. Tester som kör `run_task` i en egen namnrymd (`cloud/test_runtime.py`) ser inte modulens konstanter; skriv markörer som literaler i `run_task`.

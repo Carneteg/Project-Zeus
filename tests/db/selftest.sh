@@ -43,6 +43,16 @@ prov246() {
   echo "mutationsprov 246: $n246/$v246"
   if [ "$n246" != "$v246" ]; then echo "mutationsprov 246: $n246 av $v246 mutationer fångades" >&2; exit 1; fi
 }
+# 249: en orders kostnad är summan av alla försök, och miljöfel räknas inte mot modellen (idempotens och mutationsprov).
+# Körs direkt efter migration 249, före 251: idempotensprovet kör 249 en gång till, och 249:s spärr överst avbryter
+# när 251:s granskning (zeus_nasta_atgard) redan finns. 251:s prov körs efter 249:s, längre ned.
+prov249() {
+  m249=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/kostnad_miljo_249.sql") || { echo "mutationsprov 249 misslyckades" >&2; exit 1; }
+  n249=$(printf '%s\n' "$m249" | grep -c ' fångas av ' || true)
+  v249=$(grep -cE '^select pg_temp\.(rott|mutera249)\(' "$DIR/kostnad_miljo_249.sql")
+  echo "mutationsprov 249: $n249/$v249"
+  if [ "$n249" != "$v249" ]; then echo "mutationsprov 249: $n249 av $v249 mutationer fångades" >&2; exit 1; fi
+}
 # Samma ordning som i drift: en migration vars första rad är "-- körs efter: NNN" körs direkt efter
 # migration NNN (143 kom efter 145, som redan låg i drift). Övriga i nummerordning.
 uppskjutna=""
@@ -56,6 +66,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   fi
   if [ "$(basename "$f")" = "228_personuppgifter_nya_leverantorer.sql" ]; then prov228; fi
   if [ "$(basename "$f")" = "246_mergevakt_bk_a.sql" ]; then prov246; fi
+  if [ "$(basename "$f")" = "249_kostnad_och_miljofel.sql" ]; then prov249; fi
   nr=$(basename "$f" | cut -c1-3)
   kvar=""
   for u in $uppskjutna; do
@@ -103,12 +114,6 @@ n244=$(printf '%s\n' "$m244" | grep -c ' fångas av ' || true)
 v244=$(grep -cE '^select pg_temp\.(rott|mutera244)\(' "$DIR/openai_aistudio_244.sql")
 echo "mutationsprov 244: $n244/$v244"
 if [ "$n244" != "$v244" ]; then echo "mutationsprov 244: $n244 av $v244 mutationer fångades" >&2; exit 1; fi
-# 249: en orders kostnad är summan av alla försök, och miljöfel räknas inte mot modellen (idempotens och mutationsprov).
-m249=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/kostnad_miljo_249.sql") || { echo "mutationsprov 249 misslyckades" >&2; exit 1; }
-n249=$(printf '%s\n' "$m249" | grep -c ' fångas av ' || true)
-v249=$(grep -cE '^select pg_temp\.(rott|mutera249)\(' "$DIR/kostnad_miljo_249.sql")
-echo "mutationsprov 249: $n249/$v249"
-if [ "$n249" != "$v249" ]; then echo "mutationsprov 249: $n249 av $v249 mutationer fångades" >&2; exit 1; fi
 # 253: beslutskön bara för affärsbeslut (Tobias 2026-11-06): routningen, mandatet, ärendena, leveranskvittot och
 # vakterna, med mutationsprov. 246:s prov körs direkt efter migration 246 (prov246 ovan).
 m253=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/beslutsrouting_253.sql") || { echo "mutationsprov 253 misslyckades" >&2; exit 1; }
@@ -148,6 +153,12 @@ n252=$(printf '%s\n' "$m252" | grep -c ' fångas av ' || true)
 v252=$(grep -cE '^select pg_temp\.(rott|mutera252)\(' "$DIR/inga_smatak_252.sql")
 echo "mutationsprov 252: $n252/$v252"
 if [ "$n252" != "$v252" ]; then echo "mutationsprov 252: $n252 av $v252 mutationer fångades" >&2; exit 1; fi
+# 251: nästa åtgärd efter fel (Tobias 2026-11-06): utredningsorder i stället för stopp, CI-bevis och backfill, med mutationsprov.
+m251=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/nasta_atgard_251.sql") || { echo "mutationsprov 251 misslyckades" >&2; exit 1; }
+n251=$(printf '%s\n' "$m251" | grep -c ' fångas av ' || true)
+v251=$(grep -cE '^select pg_temp\.(rott|mutera251)\(' "$DIR/nasta_atgard_251.sql")
+echo "mutationsprov 251: $n251/$v251"
+if [ "$n251" != "$v251" ]; then echo "mutationsprov 251: $n251 av $v251 mutationer fångades" >&2; exit 1; fi
 # 250: planeraren läser projektets repo; saknad källa blir ett uppdrag, inte ett avslag (Tobias 2026-11-06), med mutationsprov.
 m250=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/kallatkomst_250.sql") || { echo "mutationsprov 250 misslyckades" >&2; exit 1; }
 n250=$(printf '%s\n' "$m250" | grep -c ' fångas av ' || true)
