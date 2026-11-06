@@ -1,4 +1,4 @@
-"""Mergevakten (217): rapporterar varje push till main till databasen.
+"""Mergevakten (217, 246): rapporterar varje push till main till databasen.
 
 Körs av .github/workflows/zeus-merge-vakt.yml vid varje push till main. Skriptet slår upp vilken PR
 commiten (GITHUB_SHA) hör till (GitHub /commits/{sha}/pulls), vem som mergade den (merged_by) och
@@ -6,10 +6,29 @@ rapporterar sha, PR-nummer och login med zeus_merge_rapportera. Databasen (zeus_
 tionde minut) prövar sedan om mergen gick via verkställaren (en fråga merge_pr med status verkstalld) och
 lägger annars en fråga i beslutskön. En push utan PR rapporteras utan PR-nummer och ger också en fråga.
 
-Skriptet bedömer ingenting själv och ändrar ingenting i GitHub. Går uppslaget i GitHub inte att göra
-rapporteras inget (då vore varje fel ett falskt larm om en push utan PR); körningen blir röd i stället.
-Nycklarna loggas aldrig.
+246 (Tobias 2026-11-06: "yes, build 246"): en merge som Claude gör själv som BK-A (docs/zeus/AUTONOMI.md) ska
+inte ge en fråga utan loggas. Skriptet prövar därför också, bara genom att läsa i GitHub, om mergen höll alla
+villkor och skickar bedömningen med (zeus_merge_rapportera med fyra argument, p_auto):
+  1. pushen är PR:ens egen merge-commit (merge_commit_sha) och en squash: en förälder, och föräldern hör inte
+     till samma PR (en rebase-merge med flera commits gör det);
+  2. alla check runs och commit-statusar på PR:ens head är klara och gröna (success, neutral, skipped), minst en
+     check run, ingen röd och ingen som väntar;
+  3. ingen ändrad fil (eller tidigare namn vid flytt) står i C-listan (C_LISTA nedan, från docs/zeus/AUTONOMI.md),
+     och ingen migration eller edge function har en ändrad rad som rör RLS/auth, destruktiv SQL, nycklar eller
+     larmen i 217 (RISKRADER); saknas diffen för en sådan fil räknas den som träff;
+  4. en kommentar eller review på PR:en från ägaren, en medlem eller en medarbetare (author_association OWNER,
+     MEMBER eller COLLABORATOR) har en egen rad exakt
+        Oberoende granskning: ACK <hela head-sha:n, 40 tecken>
+     för PR:ens slutliga head, och ingen sådan rad säger NACK för samma head.
+Databasen prövar bedömningen igen (bara service_role kan skicka den) och ställer ingen fråga för en merge som
+håller allt; den loggas i zeus_sjalvandring. Allt annat ger frågan som förut. Går en del av bedömningen inte att
+göra (fel från GitHub) rapporteras mergen ändå, utan auto, och frågan ställs. Finns inte 246 i databasen än
+rapporteras med tre argument som före 246.
+
+Skriptet ändrar ingenting i GitHub. Går uppslaget av PR:en inte att göra rapporteras inget (då vore varje fel ett
+falskt larm om en push utan PR); körningen blir röd i stället. Nycklarna loggas aldrig.
 """
+import fnmatch
 import json
 import os
 import re
@@ -19,6 +38,61 @@ import urllib.request
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 SHA = re.compile(r"^[0-9a-f]{40}$")
+GRON = {"success", "neutral", "skipped"}
+BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
+ACK_RAD = re.compile(r"^[ \t]*Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
+MAX_SIDOR = 30
+
+# C-listan i docs/zeus/AUTONOMI.md ("C-listan": mergas aldrig som BK-A). Vid tvekan den strängare läsningen:
+# hela mappen där listan nämner en del av den (contracts/, .github/), och hela filen där listan nämner en del av den
+# (worker_v1_2.py). Tobias 2026-11-06 nämnde också zeus-drift, edge-deploy (båda under .github/), auto-merge
+# (cloud/projektpr.py, cloud/sjalvbygge.py), Scout (idébevakningen i desktop_agent_v1_2.py) och Qodo.
+C_MAPPAR = (
+    ".github/",
+    ".claude/",
+    "contracts/",
+    "cloud/qodo/",
+    "supabase/functions/nyckelkontroll/",
+)
+C_FILER = (
+    "CLAUDE.md",
+    "AGENTS.md",
+    "docs/zeus/AUTONOMI.md",
+    "docs/SAMARBETE.md",
+    "docs/cloud/KONTEXT.md",
+    "docs/ZEUS-UPPDRAG.md",
+    "docs/zeus/UPPDRAG.md",
+    "docs/BESLUTSKO.md",
+    "scripts/merge_vakt.py",
+    "scripts/agarbeslut_verkstall.py",
+    "cloud/sjalvbygge.py",
+    "cloud/sjalvvakt.py",
+    "cloud/github_app.py",
+    "cloud/projektpr.py",
+    "cloud/skydd.py",
+    "cloud/qodo_tester.py",
+    "cloud_runtime.py",
+    "worker_v1_2.py",
+    "desktop_agent_v1_2.py",
+    "safety_v2.py",
+    "supabase/migrations/217_larm_utanfor_flodet.sql",
+)
+# Hemligheter och nycklar, på varje del av sökvägen (som NEKADE_NAMN i cloud/sjalvvakt.py, och nyckel/key/vault).
+C_NAMN = ("*secret*", "*hemlig*", "*nyckel*", "*vault*", "*credential*", ".env", ".env.*", "*.env", "*.pem", "*.key",
+          "*.p12", "*.pfx", "*.jks", "*.keystore", "*.crt", "id_rsa*", "id_ed25519*", "id_ecdsa*", ".npmrc", ".netrc",
+          ".pypirc")
+C_NYCKEL_DEL = re.compile(r"(^|[_.\-])keys?([_.\-]|$)")
+# Ändrade rader i migrationer och edge functions som gör filen BK-C: RLS och auth, destruktiv SQL (SQL-villkoret i
+# docs/ZEUS-UPPDRAG.md), nycklar, och larmen i 217 och de spärrar som C-listan räknar upp.
+RISK_FILER = ("supabase/migrations/", "supabase/functions/")
+RISKRADER = re.compile(
+    r"row\s+level\s+security|\bpolic(y|ies)\b|\bauth\.|is_admin|\bgrant\b[^;\n]*\b(anon|authenticated|public)\b"
+    r"|\bdrop\s+(table|column|schema|function|trigger|event\s+trigger|view|type|index|constraint)\b"
+    r"|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+(\s+\w+)?\s+set\b|\bdisable\s+trigger\b|event\s+trigger"
+    r"|cron\.(un)?schedule|vault|decrypted_secret|zeus_secrets|service_role_key|api[_\-]?key"
+    r"|zeus_merge_|zeus_ddl_|zeus_larm_fraga|merge_vakt|ddl_vakt|nodstopp|nödstopp|takt_larm|samma_fel_max"
+    r"|zeus_eskalera|zeus_forsok_tak|order_max_sek|manadstak|budget_guard|agarsparr|ägarspärr|zeus_skydd",
+    re.I)
 
 
 def _req(url, method="GET", headers=None, body=None):
@@ -46,15 +120,37 @@ class GitHub:
     def get(self, path):
         return _req("https://api.github.com/repos/" + REPO + path, headers=self.h)
 
+    def alla(self, path, nyckel=None):
+        """Alla sidor (per_page=100) av en lista; nyckel för svar som {nyckel: [...]}. Fel ger RuntimeError."""
+        ut = []
+        for sida in range(1, MAX_SIDOR + 1):
+            code, svar = self.get("%s%sper_page=100&page=%d" % (path, "&" if "?" in path else "?", sida))
+            rader = (svar or {}).get(nyckel) if nyckel and isinstance(svar, dict) else svar
+            if code != 200 or not isinstance(rader, list):
+                raise RuntimeError("%s kunde inte läsas (HTTP %s)" % (path.split("?")[0], code))
+            ut.extend(rader)
+            if len(rader) < 100:
+                return ut
+        raise RuntimeError("%s har fler än %d sidor" % (path.split("?")[0], MAX_SIDOR))
+
 
 class Zeus:
     def __init__(self, url, key):
         self.url = url.rstrip("/")
         self.h = {"apikey": key, "Authorization": "Bearer " + key}
 
-    def rapportera(self, sha, pr, merged_by):
-        code, svar = _req(self.url + "/rest/v1/rpc/zeus_merge_rapportera", "POST", self.h,
-                          {"p_sha": sha, "p_pr": pr, "p_merged_by": merged_by})
+    def rapportera(self, sha, pr, merged_by, auto=None):
+        body = {"p_sha": sha, "p_pr": pr, "p_merged_by": merged_by}
+        if auto is not None:
+            code, svar = _req(self.url + "/rest/v1/rpc/zeus_merge_rapportera", "POST", self.h, dict(body, p_auto=auto))
+            # 246 finns inte i databasen än: rapportera som före 246 (frågan ställs då som förut).
+            if not (code == 404 and isinstance(svar, dict) and svar.get("code") == "PGRST202"):
+                return self._svar(code, svar)
+        code, svar = _req(self.url + "/rest/v1/rpc/zeus_merge_rapportera", "POST", self.h, body)
+        return self._svar(code, svar)
+
+    @staticmethod
+    def _svar(code, svar):
         if code != 200:
             msg = svar.get("message") if isinstance(svar, dict) else None
             raise RuntimeError("mergen kunde inte rapporteras (HTTP %s): %s" % (code, msg))
@@ -62,7 +158,7 @@ class Zeus:
 
 
 def hitta_pr(gh, sha):
-    """(PR-nummer, merged_by) för commiten på main, eller (None, None) för en push utan PR."""
+    """(PR-nummer, merged_by, PR:en) för commiten på main, eller (None, None, None) för en push utan PR."""
     code, prs = gh.get("/commits/" + sha + "/pulls")
     if code != 200 or not isinstance(prs, list):
         raise RuntimeError("PR:en för %s kunde inte slås upp (HTTP %s)" % (sha[:7], code))
@@ -70,23 +166,176 @@ def hitta_pr(gh, sha):
     exakt = [p for p in mergade if p.get("merge_commit_sha") == sha]
     val = (exakt or mergade or [None])[0]
     if val is None:
-        return None, None
+        return None, None, None
     nr = int(val["number"])
     code, pr = gh.get("/pulls/%d" % nr)
     if code != 200 or not isinstance(pr, dict):
         raise RuntimeError("PR #%d kunde inte läsas (HTTP %s)" % (nr, code))
-    return nr, ((pr.get("merged_by") or {}).get("login") or None)
+    return nr, ((pr.get("merged_by") or {}).get("login") or None), pr
+
+
+# ---------------------------------------------------------------- 246: bedömningen
+
+def c_orsak(path):
+    """None om filen inte står i C-listan, annars orsaken."""
+    if not isinstance(path, str) or not path.strip():
+        return "ogiltig sökväg"
+    p = path.strip()
+    lag = p.lower()
+    for m in C_MAPPAR:
+        if lag.startswith(m.lower()):
+            return "C-listan: " + m
+    if lag in {f.lower() for f in C_FILER}:
+        return "C-listan: " + p
+    for d in lag.split("/"):
+        if any(fnmatch.fnmatchcase(d, m) for m in C_NAMN) or C_NYCKEL_DEL.search(d):
+            return "C-listan: hemligheter och nycklar"
+    return None
+
+
+def riskrad(fil):
+    """None, eller orsaken när en migration eller edge function har en ändrad rad som gör den BK-C."""
+    namn = fil.get("filename") or ""
+    if not namn.lower().startswith(RISK_FILER):
+        return None
+    patch = fil.get("patch")
+    if not isinstance(patch, str) or not patch:
+        return "diffen saknas (för stor eller binär); prövas av ägaren"
+    for rad in patch.splitlines():
+        if rad[:1] in "+-" and not rad.startswith(("+++", "---")):
+            m = RISKRADER.search(rad[1:])
+            if m:
+                return "ändrad rad rör %r (RLS/auth, destruktiv SQL, nycklar eller larmen)" % m.group(0)
+    return None
+
+
+def c_traffar(filer):
+    traffar = []
+    for f in filer:
+        for namn in {f.get("filename"), f.get("previous_filename")} - {None}:
+            o = c_orsak(namn)
+            if o:
+                traffar.append("%s: %s" % (namn, o))
+        o = riskrad(f)
+        if o:
+            traffar.append("%s: %s" % (f.get("filename"), o))
+    return sorted(set(traffar))
+
+
+def ci_lage(runs, statusar):
+    """'gron', 'rod' eller 'vantar' för check runs och commit-statusar på en commit."""
+    if any(r.get("status") == "completed" and r.get("conclusion") not in GRON for r in runs) \
+            or any(s.get("state") in ("failure", "error") for s in statusar):
+        return "rod"
+    if not runs or any(r.get("status") != "completed" for r in runs) \
+            or any(s.get("state") != "success" for s in statusar):
+        return "vantar"
+    return "gron"
+
+
+def ack(kommentarer, head):
+    """(ACK-kommentaren eller None, orsak). Bara betrodda författare; ett NACK för samma head vinner."""
+    acks, nacks = [], []
+    for k in kommentarer:
+        if (k.get("author_association") or "").upper() not in BETRODDA:
+            continue
+        for typ, sha in ACK_RAD.findall(k.get("body") or ""):
+            if sha == head:
+                (acks if typ == "ACK" else nacks).append(k)
+    if nacks:
+        return None, "NACK för head %s" % head[:7]
+    if not acks:
+        return None, "ingen rad 'Oberoende granskning: ACK %s' från en betrodd författare" % head[:7]
+    return acks[-1], None
+
+
+def bedom(gh, sha, nr, pr):
+    """Bedömningen som skickas som p_auto. auto är true bara när alla villkor håller; varje fel ger skäl."""
+    skal = []
+    head = ((pr.get("head") or {}).get("sha") or "").lower()
+    ut = {"version": 1, "auto": False, "pr": nr, "sha": sha, "head_sha": head or None, "squash": False,
+          "ci": "okand", "c_lista": [], "ack_sha": None, "ack_av": None, "ack_url": None, "skal": skal}
+    if not SHA.match(head):
+        skal.append("PR:ens head saknas")
+        return ut
+    if pr.get("merge_commit_sha") != sha:
+        skal.append("pushen är inte PR:ens merge-commit")
+    commit = None
+    try:
+        code, commit = gh.get("/commits/" + sha)
+        if code != 200 or not isinstance(commit, dict):
+            raise RuntimeError("commiten kunde inte läsas (HTTP %s)" % code)
+        foraldrar = [p.get("sha") for p in commit.get("parents") or []]
+        if len(foraldrar) != 1:
+            skal.append("inte en squash (%d föräldrar)" % len(foraldrar))
+        elif int(pr.get("commits") or 0) != 1:
+            code, prs = gh.get("/commits/" + foraldrar[0] + "/pulls")
+            if code != 200 or not isinstance(prs, list):
+                raise RuntimeError("förälderns PR kunde inte slås upp (HTTP %s)" % code)
+            if any(int(p.get("number") or 0) == nr for p in prs):
+                skal.append("inte en squash (föräldern hör till samma PR, en rebase-merge)")
+            else:
+                ut["squash"] = True
+        else:
+            ut["squash"] = True
+    except RuntimeError as e:
+        skal.append(str(e))
+    try:
+        filer = gh.alla("/pulls/%d/files" % nr)
+        if pr.get("changed_files") is not None and len(filer) != int(pr["changed_files"]):
+            skal.append("alla ändrade filer kunde inte läsas (%d av %s)" % (len(filer), pr["changed_files"]))
+        # Också filerna i själva merge-commiten (det som kom in på main), om de skiljer sig från PR:ens.
+        if isinstance(commit, dict):
+            filer += [f for f in commit.get("files") or [] if isinstance(f, dict)]
+        ut["c_lista"] = c_traffar(filer)
+        if ut["c_lista"]:
+            skal.append("filer i C-listan")
+    except RuntimeError as e:
+        skal.append(str(e))
+    try:
+        runs = gh.alla("/commits/%s/check-runs" % head, "check_runs")
+        statusar = gh.alla("/commits/%s/statuses" % head)
+        # Senaste statusen per context gäller (GitHub listar nyast först).
+        senaste = {}
+        for s in statusar:
+            senaste.setdefault(s.get("context"), s)
+        ut["ci"] = ci_lage(runs, list(senaste.values()))
+        ut["ci_antal"] = len(runs) + len(senaste)
+        if ut["ci"] != "gron":
+            skal.append("CI på head är %s" % ut["ci"])
+    except RuntimeError as e:
+        skal.append(str(e))
+    try:
+        kommentarer = gh.alla("/issues/%d/comments" % nr) + gh.alla("/pulls/%d/reviews" % nr)
+        k, orsak = ack(kommentarer, head)
+        if k is None:
+            skal.append(orsak)
+        else:
+            ut["ack_sha"] = head
+            ut["ack_av"] = (k.get("user") or {}).get("login")
+            ut["ack_url"] = k.get("html_url")
+    except RuntimeError as e:
+        skal.append(str(e))
+    ut["auto"] = not skal
+    return ut
 
 
 def kor(gh, zeus, sha):
     sha = (sha or "").strip().lower()
     if not SHA.match(sha):
         raise RuntimeError("GITHUB_SHA saknas eller är ogiltig")
-    nr, login = hitta_pr(gh, sha)
-    zeus.rapportera(sha, nr, login)
+    nr, login, pr = hitta_pr(gh, sha)
     if nr is None:
+        zeus.rapportera(sha, None, None)
         return "%s: push utan PR rapporterad" % sha[:7]
-    return "%s: PR #%d (mergad av %s) rapporterad" % (sha[:7], nr, login or "okänd")
+    try:
+        auto = bedom(gh, sha, nr, pr)
+    except Exception as e:  # bedömningen får aldrig stoppa rapporten: utan auto ställs frågan som förut
+        auto = {"version": 1, "auto": False, "pr": nr, "sha": sha, "skal": ["bedömningen misslyckades: %s" % e]}
+    zeus.rapportera(sha, nr, login, auto)
+    return "%s: PR #%d (mergad av %s) rapporterad, %s" % (
+        sha[:7], nr, login or "okänd",
+        "BK-A (ingen fråga)" if auto.get("auto") else "fråga: " + "; ".join(auto.get("skal") or [])[:300])
 
 
 def main():

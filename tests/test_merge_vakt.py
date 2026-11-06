@@ -1,4 +1,6 @@
-"""217: mergevakten rapporterar varje push till main med PR-nummer och vem som mergade."""
+"""217: mergevakten rapporterar varje push till main med PR-nummer och vem som mergade.
+
+246: och bedömningen om mergen var en BK-A-merge (docs/zeus/AUTONOMI.md), som databasen prövar igen."""
 import importlib.util
 import io
 import json
@@ -78,7 +80,11 @@ class MergeVakt(unittest.TestCase):
         self.assertEqual(kod, 0)
         metod, url, headers, body = http.anrop[-1]
         self.assertEqual((metod, url), ("POST", RPC))
-        self.assertEqual(body, {"p_sha": SHA, "p_pr": 501, "p_merged_by": "github-actions[bot]"})
+        self.assertEqual({k: body[k] for k in ("p_sha", "p_pr", "p_merged_by")},
+                         {"p_sha": SHA, "p_pr": 501, "p_merged_by": "github-actions[bot]"})
+        # GitHub svarade inte på bedömningens anrop här: mergen rapporteras ändå, utan auto (frågan ställs).
+        self.assertIs(body["p_auto"]["auto"], False)
+        self.assertTrue(body["p_auto"]["skal"])
         self.assertEqual(headers.get("Apikey"), NYCKEL)
         self.assertIn("PR #501", logg)
 
@@ -120,13 +126,14 @@ class Arbetsflode(unittest.TestCase):
         on = re.search(r"^on:\n((?:  .*\n)+)", self.text, re.M).group(1)
         self.assertEqual(on, "  push:\n    branches: [main]\n")
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.text, re.M).group(1)
-        self.assertEqual(perms, "  contents: read\n  pull-requests: read\n")
+        # 246: läsrätt till check runs och commit-statusar för BK-A-bedömningen, ingen skrivrätt.
+        self.assertEqual(perms, "  contents: read\n  pull-requests: read\n  checks: read\n  statuses: read\n")
         self.assertIn("environment: zeus-cloud", self.text)
         self.assertNotIn("pull_request_target", self.text)
 
     def test_actions_ar_lasta_som_verkstallarens(self):
         verk = (REPO / ".github" / "workflows" / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
-        uses = re.findall(r"uses: (\S+)", self.text)
+        uses = re.findall(r"^\s*-?\s*uses: (\S+)", self.text, re.M)  # 246: inte "statuses: read"
         self.assertTrue(uses)
         for u in uses:
             self.assertRegex(u, r"@[0-9a-f]{40}$")
@@ -136,6 +143,220 @@ class Arbetsflode(unittest.TestCase):
         kontrakt = (REPO / ".github" / "workflows" / "kontrakt.yml").read_text(encoding="utf-8")
         self.assertNotIn("merge-vakt", kontrakt)
         self.assertIn("python3 scripts/merge_vakt.py", self.text)
+
+
+# ---------------------------------------------------------------- 246: BK-A-bedömningen
+
+HEAD = "e" * 40
+FORALDER = "f" * 40
+ACK = "Granskat.\nOberoende granskning: ACK " + HEAD + "\n"
+
+
+def bk_a_svar(andra=None):
+    """GitHub-svaren för en BK-A-merge som håller alla villkor; andra ersätter enskilda svar."""
+    svar = {
+        ("GET", GH + "/commits/" + SHA + "/pulls"): (200, [pr(575)]),
+        ("GET", GH + "/pulls/575"): (200, {"number": 575, "merged_by": {"login": "Carneteg"}, "merge_commit_sha": SHA,
+                                          "head": {"sha": HEAD}, "commits": 3, "changed_files": 2}),
+        ("GET", GH + "/commits/" + SHA): (200, {"sha": SHA, "parents": [{"sha": FORALDER}], "files": [
+            {"filename": "sites-admin/v3/src/js/60-cockpit.js", "patch": "@@ -1 +1 @@\n-a\n+b"}]}),
+        ("GET", GH + "/commits/" + FORALDER + "/pulls"): (200, [pr(574, sha=FORALDER)]),
+        ("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
+            {"filename": "sites-admin/v3/src/js/60-cockpit.js", "patch": "@@ -1 +1 @@\n-a\n+b"},
+            {"filename": "sites-admin/test-v3-cockpit.cjs", "patch": "@@ -1 +1 @@\n-a\n+b"}]),
+        ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"total_count": 3, "check_runs": [
+            {"name": "kontrakt", "status": "completed", "conclusion": "success"},
+            {"name": "databas", "status": "completed", "conclusion": "success"},
+            {"name": "valfri", "status": "completed", "conclusion": "skipped"}]}),
+        ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, [
+            {"context": "vercel", "state": "success"}, {"context": "vercel", "state": "pending"}]),
+        ("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, [
+            {"body": ACK, "author_association": "OWNER", "user": {"login": "Carneteg"}, "html_url": "https://x/1"}]),
+        ("GET", GH + "/pulls/575/reviews?per_page=100&page=1"): (200, []),
+        ("POST", RPC): (200, 77),
+    }
+    svar.update(andra or {})
+    svar[("GET", GH + "/pulls/575")][1]["changed_files"] = len(svar[("GET", GH + "/pulls/575/files?per_page=100&page=1")][1])
+    return svar
+
+
+def auto_av(http):
+    return http.anrop[-1][3]["p_auto"]
+
+
+class BkA(unittest.TestCase):
+    def test_bk_a_merge_ger_auto_med_bevis(self):
+        kod, http, logg = kor(bk_a_svar())
+        self.assertEqual(kod, 0, logg)
+        a = auto_av(http)
+        self.assertEqual(a["skal"], [])
+        self.assertIs(a["auto"], True)
+        self.assertEqual((a["pr"], a["sha"], a["head_sha"], a["ack_sha"]), (575, SHA, HEAD, HEAD))
+        self.assertEqual((a["squash"], a["ci"], a["c_lista"], a["ack_av"]), (True, "gron", [], "Carneteg"))
+        self.assertIn("BK-A (ingen fråga)", logg)
+        self.assertEqual(http.anrop[-1][3]["p_pr"], 575)
+        # Skriptet skriver aldrig till GitHub.
+        self.assertEqual({m for m, u, *_ in http.anrop if u.startswith("https://api.github.com")}, {"GET"})
+
+    def assert_inte_auto(self, svar, skal):
+        kod, http, logg = kor(svar)
+        self.assertEqual(kod, 0, logg)
+        a = auto_av(http)
+        self.assertIs(a["auto"], False)
+        self.assertTrue(any(skal in x for x in a["skal"] + a.get("c_lista", [])), a)
+        return a
+
+    def test_c_listad_fil_ger_fraga(self):
+        for namn in (".github/workflows/zeus-drift.yml", "scripts/merge_vakt.py", "cloud/github_app.py", "CLAUDE.md",
+                     "docs/zeus/AUTONOMI.md", ".claude/settings.json", "contracts/zeus/governance.v1.json",
+                     "cloud/vercel_keys.py", "supabase/functions/nyckelkontroll/index.ts", "cloud/qodo_tester.py",
+                     "cloud/projektpr.py", "desktop_agent_v1_2.py", "docs/BESLUTSKO.md", "config/.env.prod"):
+            with self.subTest(namn=namn):
+                a = self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
+                    {"filename": namn, "patch": "@@ -1 +1 @@\n-a\n+b"}])}), "C-listan")
+                self.assertTrue(a["c_lista"])
+
+    def test_flytt_fran_c_listad_fil_ger_fraga(self):
+        self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
+            {"filename": "docs/gammal.md", "previous_filename": ".github/workflows/zeus-qodo-tester.yml", "patch": ""}])}),
+            "C-listan")
+
+    def test_migration_med_riskrad_eller_utan_diff_ger_fraga(self):
+        fall = {
+            "drop table zeus_x;": "rör", "create policy p on t for select to anon using (true);": "rör",
+            "alter table t disable row level security;": "rör", "delete from zeus_x;": "rör",
+            "update zeus_installningar set varde = '0';": "rör", "grant execute on function f() to anon;": "rör",
+            "perform cron.unschedule('zeus-merge-vakt');": "rör", "select zeus_merge_vakt();": "rör",
+        }
+        for rad, skal in fall.items():
+            with self.subTest(rad=rad):
+                self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
+                    {"filename": "supabase/migrations/250_x.sql", "patch": "@@ -0,0 +1 @@\n+" + rad}])}), skal)
+        self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
+            {"filename": "supabase/migrations/250_x.sql"}])}), "diffen saknas")
+        # En ofarlig migration står inte i C-listan.
+        kod, http, _ = kor(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
+            {"filename": "supabase/migrations/250_x.sql",
+             "patch": "@@ -0,0 +1 @@\n+create or replace function zeus_x() returns int language sql as $$ select 1 $$;"},
+            {"filename": "sites-admin/x.js", "patch": "@@ -1 +1 @@\n-a\n+b"}])}))
+        self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
+
+    def test_alla_filer_maste_lasas(self):
+        svar = bk_a_svar()
+        svar[("GET", GH + "/pulls/575")][1]["changed_files"] = 3
+        self.assert_inte_auto(svar, "alla ändrade filer")
+
+    def test_ci_rod_eller_vantar_ger_fraga(self):
+        for runs, statusar, lage in (
+                ([{"name": "k", "status": "completed", "conclusion": "failure"}], [], "rod"),
+                ([{"name": "k", "status": "in_progress", "conclusion": None}], [], "vantar"),
+                ([], [], "vantar"),
+                ([{"name": "k", "status": "completed", "conclusion": "success"}], [{"context": "v", "state": "pending"}], "vantar"),
+                ([{"name": "k", "status": "completed", "conclusion": "success"}], [{"context": "v", "state": "failure"}], "rod"),
+                ([{"name": "k", "status": "completed", "conclusion": "action_required"}], [], "rod")):
+            with self.subTest(lage=lage, runs=runs, statusar=statusar):
+                a = self.assert_inte_auto(bk_a_svar({
+                    ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"check_runs": runs}),
+                    ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, statusar)}), "CI på head")
+                self.assertEqual(a["ci"], lage)
+
+    def test_checks_utan_lasratt_ger_fraga(self):
+        self.assert_inte_auto(bk_a_svar({("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"):
+                                           (403, {"message": "Resource not accessible by integration"})}), "HTTP 403")
+
+    def test_ack_kraver_exakt_head_betrodd_forfattare_och_inget_nack(self):
+        kom = "/issues/575/comments?per_page=100&page=1"
+        fall = [
+            ("Oberoende granskning: ACK " + "d" * 40, "OWNER"),          # annan head
+            ("Oberoende granskning: ACK " + HEAD[:7], "OWNER"),          # kort sha
+            ("Jag säger Oberoende granskning: ACK " + HEAD, "OWNER"),    # inte en egen rad
+            ("Oberoende granskning: ACK " + HEAD, "NONE"),               # inte betrodd
+            ("Oberoende granskning: ACK " + HEAD, "CONTRIBUTOR"),
+            ("Oberoende granskning: ACK " + HEAD.upper(), "OWNER"),      # versaler räknas inte
+        ]
+        for body, assoc in fall:
+            with self.subTest(body=body, assoc=assoc):
+                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
+                    {"body": body, "author_association": assoc, "user": {"login": "x"}}])}), "ingen rad")
+        # Ett NACK för samma head vinner, också efter ett ACK.
+        self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
+            {"body": ACK, "author_association": "OWNER", "user": {"login": "a"}},
+            {"body": "Oberoende granskning: NACK " + HEAD, "author_association": "MEMBER", "user": {"login": "b"}}])}), "NACK")
+        # ACK i en review räcker.
+        kod, http, _ = kor(bk_a_svar({("GET", GH + kom): (200, []), ("GET", GH + "/pulls/575/reviews?per_page=100&page=1"):
+                                        (200, [{"body": ACK, "author_association": "COLLABORATOR", "user": {"login": "r"}}])}))
+        self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
+        self.assertEqual(auto_av(http)["ack_av"], "r")
+
+    def test_inte_squash_ger_fraga(self):
+        # Merge-commit med två föräldrar.
+        self.assert_inte_auto(bk_a_svar({("GET", GH + "/commits/" + SHA): (200, {"parents": [{"sha": FORALDER}, {"sha": HEAD}]})}),
+                              "inte en squash")
+        # Rebase-merge: föräldern hör till samma PR.
+        self.assert_inte_auto(bk_a_svar({("GET", GH + "/commits/" + FORALDER + "/pulls"): (200, [pr(575, sha=FORALDER)])}),
+                              "rebase")
+        # Pushen är inte PR:ens merge-commit.
+        svar = bk_a_svar()
+        svar[("GET", GH + "/pulls/575")][1]["merge_commit_sha"] = "1" * 40
+        self.assert_inte_auto(svar, "inte PR:ens merge-commit")
+
+    def test_en_commit_raknas_som_squash_utan_foraldrauppslag(self):
+        svar = bk_a_svar()
+        svar[("GET", GH + "/pulls/575")][1]["commits"] = 1
+        del svar[("GET", GH + "/commits/" + FORALDER + "/pulls")]
+        kod, http, _ = kor(svar)
+        self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
+
+    def test_bedomningsfel_stoppar_inte_rapporten(self):
+        svar = bk_a_svar()
+        del svar[("GET", GH + "/issues/575/comments?per_page=100&page=1")]  # FalskHttp kastar KeyError
+        kod, http, logg = kor(svar)
+        self.assertEqual(kod, 0, logg)
+        self.assertIs(auto_av(http)["auto"], False)
+        self.assertIn("bedömningen misslyckades", auto_av(http)["skal"][0])
+
+    def test_utan_246_i_databasen_rapporteras_med_tre_argument(self):
+        class TvaSvar(FalskHttp):
+            def __call__(self, req, timeout=None):
+                if req.full_url == RPC and b"p_auto" in (req.data or b""):
+                    self.anrop.append(("POST", RPC, {}, json.loads(req.data)))
+                    raise urllib.error.HTTPError(RPC, 404, "fel", {}, io.BytesIO(json.dumps(
+                        {"code": "PGRST202", "message": "Could not find the function"}).encode()))
+                return super().__call__(req, timeout)
+        http = TvaSvar(bk_a_svar())
+        env = {"GITHUB_TOKEN": "gh-token", "SUPABASE_URL": "https://zeus.example/", "SUPABASE_SERVICE_ROLE_KEY": NYCKEL,
+               "GITHUB_SHA": SHA}
+        with mock.patch.dict(os.environ, env), mock.patch.object(v.urllib.request, "urlopen", http), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(v.main(), 0)
+        rpc = [a[3] for a in http.anrop if a[1] == RPC]
+        self.assertEqual(len(rpc), 2)
+        self.assertIn("p_auto", rpc[0])
+        self.assertEqual(rpc[1], {"p_sha": SHA, "p_pr": 575, "p_merged_by": "Carneteg"})
+
+    def test_annat_rpc_fel_faller_inte_tillbaka(self):
+        kod, http, logg = kor(bk_a_svar({("POST", RPC): (401, {"code": "42501", "message": "bara mergevakten rapporterar"})}))
+        self.assertEqual(kod, 1)
+        self.assertEqual(len([a for a in http.anrop if a[1] == RPC]), 1)
+        self.assertNotIn(NYCKEL, logg)
+
+    def test_push_utan_pr_far_ingen_bedomning(self):
+        kod, http, _ = kor({("GET", GH + "/commits/" + SHA + "/pulls"): (200, []), ("POST", RPC): (200, 1)})
+        self.assertEqual(kod, 0)
+        self.assertNotIn("p_auto", http.anrop[-1][3])
+
+    def test_c_listan_foljer_autonomi(self):
+        """Varje fil som C-listan i docs/zeus/AUTONOMI.md nämner med sökväg står i skriptets C-lista."""
+        text = (REPO / "docs" / "zeus" / "AUTONOMI.md").read_text(encoding="utf-8")
+        avsnitt = text[text.index("**C-listan.**"):text.index("### BK-B")]
+        namn = set(re.findall(r"`([^`\s]+\.(?:md|py|yml|json)|[^`\s]+/)`", avsnitt))
+        self.assertGreater(len(namn), 15)
+        for n in sorted(namn):
+            with self.subTest(namn=n):
+                self.assertIsNotNone(v.c_orsak(n if not n.endswith("/") else n + "x.txt"), n)
+        for ok in ("sites-admin/v3/src/js/60-cockpit.js", "docs/zeus/builds/O7b.md", "supabase/migrations/STATUS.json",
+                   "tests/test_contracts.py", "sites-admin/src/css/00-tokens.css", "cloud/molnbygge.py"):
+            self.assertIsNone(v.c_orsak(ok), ok)
 
 
 if __name__ == "__main__":

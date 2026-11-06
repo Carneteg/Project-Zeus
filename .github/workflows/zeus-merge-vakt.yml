@@ -3,6 +3,8 @@ name: Zeus mergevakt
 # 217: varje push till main rapporteras till databasen (zeus_merge_rapportera) med PR-nummer och vem som
 # mergade. Databasen lägger en fråga i beslutskön när mergen inte gick via verkställaren (zeus-agarbeslut.yml)
 # eller när main ändrades utan PR. Workflowet läser bara i GitHub och är inte en obligatorisk kontroll.
+# 246: skriptet läser också check runs och commit-statusar på PR:ens head (checks och statuses, bara läsrätt) för
+# att pröva om mergen var en BK-A-merge (docs/zeus/AUTONOMI.md); en sådan ger ingen fråga utan loggas.
 on:
   push:
     branches: [main]
@@ -10,6 +12,8 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  checks: read
+  statuses: read
 
 concurrency:
   group: zeus-merge-vakt-${{ github.sha }}

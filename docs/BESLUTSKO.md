@@ -99,7 +99,22 @@ också ger en fråga i kön". Två vakter lägger en fråga i kön när drift el
   `.github/workflows/zeus-merge-vakt.yml`): en merge till main utan en fråga `merge_pr` för PR:en med status
   `verkstalld`, rubrik "Merge utanför verkställaren: PR #N", och en push till main utan PR. Från 2026-11-05 förväntas
   larmet vid varje BK-A-merge som Claude gör ([zeus/AUTONOMI.md](zeus/AUTONOMI.md)). Det kvitteras med "Zeus beslutade"
-  tills larmet ändras i fas 2.
+  tills migration 246 är i drift.
+- **BK-A-merge utan fråga (246, Tobias 2026-11-06: "yes, build 246"):** `scripts/merge_vakt.py` prövar, bara genom att
+  läsa i GitHub, om mergen var en BK-A-merge och skickar bedömningen med (`zeus_merge_rapportera(sha, pr, merged_by,
+  p_auto)`, bara service_role). Databasen prövar den igen. Alla villkor ska hålla: pushen är PR:ens merge-commit och en
+  squash; alla check runs och commit-statusar på PR:ens head är gröna (success, neutral, skipped) och ingen väntar;
+  ingen ändrad fil står i C-listan i [zeus/AUTONOMI.md](zeus/AUTONOMI.md), och ingen migration eller edge function har
+  en ändrad rad som rör RLS/auth, destruktiv SQL, nycklar eller larmen (saknas diffen räknas filen som träff); och en
+  kommentar eller review på PR:en från ägaren, en medlem eller en medarbetare har en egen rad exakt
+
+  `Oberoende granskning: ACK <hela head-sha:n, 40 tecken>`
+
+  för PR:ens slutliga head, utan en rad `Oberoende granskning: NACK <samma sha>`. Den som mergar skriver ACK-raden på
+  PR:en innan mergen, med den oberoende granskarens utfall. En sådan merge ger ingen fråga; den loggas i
+  `zeus_sjalvandring` (`vad` `merge`, nyckel `merge:pr:N`, bedömningen i `bevis`) och ångras med en revert-PR. Allt
+  annat ger frågan som förut, också när en del av bedömningen inte gick att göra. Varför en merge inte räknades som
+  BK-A står i `zeus_merge_rapport.auto_bevis` (`skal`, `c_lista`).
 
 Båda är **informationsfrågor** (typ `ovrigt`, som `stoppvakt`): ja = känt och godkänt i efterhand, nej = Claude
 utreder och föreslår en återställning. Timpasset får inte verkställa något för dem. Vid ja skriver passet bara
