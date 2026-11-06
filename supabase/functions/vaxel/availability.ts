@@ -11,7 +11,8 @@ export const PRICE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const CATALOGUED = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra", "nebius", "mistral", "jev",
   "deepseek", "xiaomi_mimo"];
 // Explicit test coverage, not inferred when another adapter is implemented.
-const TESTED = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"];
+// 247: jev (jev_test.ts och tests/vaxel-accounting.test.mjs), bara i klassen typat_beslut.
+const TESTED = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "jev", "deepseek", "xiaomi_mimo"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const object = (v: unknown): Record<string, unknown> | null =>
   v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
@@ -110,6 +111,6 @@ export function providerAvailability(provider: string, liveVerified = false, pri
   const live_verified = implemented && tested && liveVerified === true;
   return { catalogued, implemented, tested, live_verified,
     callable: catalogued && implemented && tested && live_verified && priceFresh === true,
-    execution_path: provider === "jev" ? "owner_trial_only" :
+    execution_path: provider === "jev" ? "vaxel_typat_beslut" :
       implemented ? "vaxel" : "catalogue_only" };
 }

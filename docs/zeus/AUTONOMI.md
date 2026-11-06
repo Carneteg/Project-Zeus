@@ -35,11 +35,12 @@ riskklasserna A–D i `PLAN.md`. Där de krockar gäller beslutsklassen här.
 ### BK-A: Själv
 
 Allt internt, inom de tak som gäller:
-- planer, faserna Idé → Validering → Bygge, budget inom cellens och planens ram, modellval, tid, dela en order och
-  kör igen;
+- planer, faserna Idé → Validering → Bygge, budget inom totaltaket (sedan 252 finns inga tak per order, plan eller
+  körning), modellval, tid, dela en order och kör igen;
 - merge och drift av ändringar som inte är destruktiva, med villkoren nedan;
 - SQL i drift som inte är destruktiv, och flaggor och inställningar, utom de som hör till BK-C (totaltaket,
-  nödstoppet, skyddsreglerna F36, ägarspärrarna, skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning);
+  nödstoppet, skyddsreglerna F36, ägarspärrarna, skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`)
+  och larmet om takten (`zeus.takt_larm_sek_per_timme`));
 - Vercel-byggen av Zeus egna sidor (`admin/`, `sites-admin/`);
 - att starta och stoppa interna projekt.
 
@@ -57,8 +58,10 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 - `docs/zeus/AUTONOMI.md`, `CLAUDE.md`, `.claude/` och `docs/SAMARBETE.md`;
 - kontrakten i `contracts/` som rör rättigheter, budget eller säkerhet;
 - hantering av hemligheter och nycklar;
-- migrationer och inställningar som ändrar budgetspärrar, totaltaket, skyddsreglerna F36, nödstoppet, ägarspärrarna
-  (057, 059), RLS och auth, eller skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
+- migrationer och inställningar som ändrar budgetspärrar: budgetspärrarna och taket per körning är borttagna utom
+  totaltaket (Tobias 2026-11-06, migration 252), och att ändra totaltaket, skyddet mot loopar (eskaleringstrappan,
+  `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) eller nödstoppet, eller att återinföra
+  ett småtak, är fortfarande BK-C; likaså skyddsreglerna F36, ägarspärrarna (057, 059), RLS och auth;
 - grindkoden: `scripts/merge_vakt.py`, `scripts/agarbeslut_verkstall.py`, `cloud/sjalvbygge.py`, `cloud/sjalvvakt.py`,
   `cloud/github_app.py`, `cloud_runtime.py` och eskaleringskoden i `worker_v1_2.py` (`eskalera` och anropet till
   `zeus_eskalera`);
@@ -69,12 +72,13 @@ ett flöde i Kommandobryggan, inte i beslutskön.
   `docs/zeus/UPPDRAG.md` och `docs/BESLUTSKO.md`;
 - destruktiv SQL.
 
-Namnen `bygge.zeus_samma_fel_max` och `zeus.takt_larm_sek_per_timme` är planerade inställningar (235). Tills de finns
-gäller samma sak för de spärrar som finns i dag:
-- skyddet mot loopar: `zeus_eskalera` (061) och `attempts` i `contracts/zeus/governance.v1.json` (högst två försök,
-  två leverantörsanrop per begäran och två kvalitetsrevisioner, sedan eskalering);
-- taket per körning: `zeus_forsok_tak` (203, 205), som sätter taket för ett försök till 1,5 × prognosen, minst
-  golvet och aldrig mer än det som är kvar, och inställningen `bygge.order_max_sek` (212, 100 kr per order).
+`zeus.takt_larm_sek_per_timme` finns från migration 252; `bygge.zeus_samma_fel_max` är en planerad inställning (235).
+Tills den finns gäller samma sak för de spärrar som finns i dag:
+- skyddet mot loopar: `zeus_eskalera` (061), `attempts` i `contracts/zeus/governance.v1.json` (högst två försök,
+  två leverantörsanrop per begäran och två kvalitetsrevisioner, sedan eskalering), eskaleringstrappan i
+  förbedömningen (203: samma fel två gånger på olika nivåer stoppar) och tids- och stegtaket per försök.
+Taket per körning i kronor (`zeus_forsok_tak`, 203/205/207/245) och `bygge.order_max_sek` (212) stoppar inte längre
+sedan 252: försöket har inget kostnadstak, och `bygge.order_max_sek` avgör bara om en order körs ensam i projektet.
 
 ### BK-B: Första gången
 
@@ -99,10 +103,10 @@ ny kategori ger en ny BK-B-fråga.
   prov som rullas tillbaka, och ändrat värde på en inställningsrad som loggas i `zeus_sjalvandring` med det gamla
   värdet och kan ångras. Undantaget för inställningar gäller inte inställningarna i BK-C;
 - pengar som lämnar Tobias konto: utbetalningar, återbetalningar, överföringar och bokföring;
-- att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
+- att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`) eller larmet om takten (`zeus.takt_larm_sek_per_timme`), och att återinföra ett tak per order, plan eller körning (borttagna i 252);
 - juridik utöver avtal och villkor;
 - nödstopp;
-- att höja totaltaket för projekten (10 000 kr i månaden sedan Tobias beslut 2026-11-06, `budget.manadstak_totalt_sek`, 177 och 255). Det är Tobias ram,
+- att ändra totaltaket (10 000 kr i månaden sedan Tobias beslut 2026-11-06, `budget.manadstak_totalt_sek`, 177 och 255), det enda penningtaket. Det är Tobias ram,
   och Zeus fördelar fritt inom den;
 - merge av en ändring i C-listan.
 
@@ -170,12 +174,24 @@ Beslutsklasserna, C-listan och säkerhetsräckena ovan och nedan gäller oförä
 ## Zeus egen cell har inget penningtak
 
 Totaltaket på 10 000 kr och de andra penningtaken gäller projekten. Zeus egen cell har inget tak, enligt Tobias
-beslut 2026-11-05. Det genomförs i migration 235 (planerad). För Zeus egen cell finns bara detta kvar:
-- skydd mot loopar (eskaleringstrappan, högst två försök och stopp vid samma fel);
-- larm om takten, 500 kr per timme. Larmet är bara ett meddelande och stoppar inget;
-- nödstoppet.
+beslut 2026-11-05 (migration 235, planerad).
 
-Fram till dess att 235 är i drift ligger de nuvarande spärrarna för arbetsytan zeus kvar i databasen.
+**Ändrat 2026-11-06: inga småtak för något projekt.** Tobias: "Remove per-order, per-plan and per-run caps and the
+budget questions for all projects (like Zeus's own cell already has). Keep one monthly total as the only ceiling, the
+endless-loop guard, the rate alarm (500 kr/hour) and the emergency stop. Zeus never stops for budget below the monthly
+total." Det genomförs i migration 252 (byggd, inte i drift; driften kräver Tobias ja), som ersätter 235:s penningdel.
+Borta för alla projekt, även Zeus egen cell: budgeten per order, per plan och per cell (mandatets byggbudget,
+`sjalvbygge.budget_sek`), taket per körning i kronor, uppdragets budget i växeln, arbetsytornas månadsbudget i växeln,
+modellernas månadstak och budgetfrågorna. Delgränserna `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara
+information. Kvar:
+- totaltaket, 10 000 kr i månaden (`budget.manadstak_totalt_sek`), det enda penningtaket, för all förbrukning och även
+  för Zeus egen cell. Om Zeus egen cell ska stå utanför totaltaket (beslutet 2026-11-05) avgör Tobias;
+- skydd mot loopar (eskaleringstrappan, högst två försök och stopp vid samma fel, tids- och stegtaket per försök);
+- larm om takten, 500 kr per timme (`zeus.takt_larm_sek_per_timme`). Larmet är bara ett meddelande och stoppar inget;
+- nödstoppet;
+- att varje anrop reserveras och avräknas i växeln, med klassens tokentak som tekniskt tak för ett anrop.
+
+Fram till dess att 252 är i drift ligger de nuvarande spärrarna kvar i databasen.
 
 Zeus egen cell går aldrig till marknaden: den har inga faser efter Bygge och visas som självbygge, inte som projekt
 (Tobias 2026-11-05).
@@ -189,9 +205,9 @@ Beslutskön får bara frågor i BK-B och BK-C. En BK-A-fråga i kön räknas som
 
 ## Säkerhetsräcken som finns kvar
 
-- **Taken.** För projekten ligger totaltaket, cellens och planens budget, taket per körning och arbetsytornas tak
-  kvar som spärrar i databasen. Zeus höjer en projektbudget bara inom den ram som ligger ovanför. Zeus egen cell har
-  inget penningtak, men skyddet mot loopar, larmet om takten och nödstoppet finns kvar (se ovan).
+- **Taken.** Totaltaket är det enda penningtaket och ligger som spärr i databasen (252; tills 252 är i drift ligger
+  också cellens och planens budget, taket per körning och arbetsytornas tak kvar). Skyddet mot loopar, larmet om
+  takten och nödstoppet finns kvar för alla (se ovan).
 - **Skyddsreglerna F36** (203) på ordern, byggarens kommandon och leveransen. En träff stoppar som förut.
 - **Allt kan ångras.** Varje självändring loggas i `zeus_sjalvandring` och kan ångras. Försämras utfallet backar Zeus
   själv.
@@ -220,7 +236,8 @@ senare fas utan ett migrationsnummer än.
 | "Dela" en order | 210 | BK-A | 232 (planerad) |
 | Tidsestimat inom taket | 207, 224 | BK-A | 232 (planerad) |
 | Öppna BK-A-frågor i beslutskön | 183 | BK-A | 232 (planerad) |
-| Penningtaket för arbetsytan zeus | 146, 177 | BK-A (inget tak) | 235 (planerad) |
+| Penningtaket för arbetsytan zeus | 146, 177 | BK-A (inget tak) | 235 (planerad), 252 (byggd) |
+| Taken per order, plan, cell, körning, uppdrag och arbetsyta, modellernas månadstak och budgetfrågorna | 055, 146, 201, 203, 205, 207, 212, 229, 245 | borttagna utom totaltaket | 252 (byggd, inte i drift) |
 | Merge av Zeus egen kod (`merge_pr`, `automerge: False`) | 183, 211 | BK-A med villkoren ovan | fas 2, verkställaren (inte numrerad) |
 | Larmet `merge_vakt` vid merge utan `merge_pr`-fråga | 217 | BK-A (larmet kvitteras med "Zeus beslutade") | fas 2: larmet ändras så att en BK-A-merge inte larmar (inte numrerad) |
 | Drift av icke-destruktiv migration (`drift_migration`) | 183 | BK-A | fas 2, `zeus-drift.yml` (inte numrerad) |

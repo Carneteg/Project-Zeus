@@ -105,7 +105,8 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "abe87c55fd996b5c4ab0709702404220c8e0dada816bb43747ec96a6faff73c4",
+    "installningar.json": "b06fe67ddecf3cbd8cbcfe3a1ef267c9ecde81e564b5ba0329eedd44ca2fffcd",
+
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -116,7 +117,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "8d6fb445d959cfa4f1520225ad4b561cffa6e48b126e7192159c828323941ff6",
+    "providers.json": "9e87beac64b35a409508233c4515022b0b6671f8f54fcd5e6432bd36260778e8",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -161,7 +162,7 @@ CHECKSUMS = {
     "rpc/zeus_ide_underlag_skicka.response.schema.json": "9e3c98ea5dec876bbad25fcc28192ead251d85918d90f3e41ca7e682e5d9e18d",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
-    "rpc/zeus_key_ui_state.response.schema.json": "38b2f4f2465402e44893ab5425537e71eee5f591b632fa4d19c12990ce1fc353",
+    "rpc/zeus_key_ui_state.response.schema.json": "f57b6db1e5bc02f965e55f9ed0041a3d78aff686c7cfaf500580b02f62e1f1b3",
     "rpc/zeus_leveransrapport_nu.response.schema.json": "7ca3df85355205a46b3e8cb6b7867b6dab86014661b7beaaabb0a063761b9de9",
     "rpc/zeus_leveranssteg_besluta.args.schema.json": "2635992e7df10b868141a6dc2eaafe2bc96ddfde9d7fe8fdc9ad4d58547f4321",
     "rpc/zeus_leveranssteg_besluta.response.schema.json": "fc92daea924c5b9a04219c727efe380ef4026cdf4bab77b053506df1407f40ce",
@@ -191,6 +192,10 @@ CHECKSUMS = {
     "rpc/zeus_rad_starta.response.schema.json": "06d7ff0d46853cf88137d43540e7749ddd0eb9226173fe3727ad9af55a19593f",
     "rpc/zeus_routing_satt_forst.args.schema.json": "739300286869857e0b85f934ed41e2de6548ddc6257d40876b3486b8e6ff1752",
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
+    "rpc/zeus_nyckel_till_arbetsyta.args.schema.json": "599197a5706cf54193bde8cbcd427e9138b93fe4062b38a2119be40023d71e70",
+    "rpc/zeus_nyckel_till_arbetsyta.response.schema.json": "ea9f7f4f209dd1bd842f7855652d25d7001dd57ca4b86a6d367d9c7ef0c02abc",
+    "rpc/zeus_nyckel_byt_varde.args.schema.json": "f32eb63041428d6d6dd3962583614eb1457d01d93be796b4093c650e27058480",
+    "rpc/zeus_nyckel_byt_varde.response.schema.json": "50ca0f4903efffa7b1c21a2c470ee2ea4dfb213eff9b960071e68e762b284155",
     "rpc/zeus_save_workspace_secret.args.schema.json": "46cd9c4850bc130ddab93edfacceda558461ac27ff34d319abb39b9eb3fa6d26",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
     "rpc/zeus_systemkarta_rita_om.args.schema.json": "0c3706a71e27078a1b66d20d66c2e1b9e5d8bb6c55ab914d1fc1cac90da0c26b",
@@ -244,17 +249,18 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "4c36e463f96a2f2568f68e47498357193fa6231df2d9fa90f364641647b50878",
+    "sites-access.json": "fe35bd1ad80fc7726666125cd113eb832362e1a110b9607b5ea8b810904386b1",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
     "zeus-dialog/request.schema.json": "2809d40afe08a012059635d783ce304976bc6c0edd9aefcaf6a75c3f5064b11b",
     "zeus-dialog/response.schema.json": "085f6b2ebb4b66a2c035ac44a8b45567707920ac24acb2899e9c7501cec866ba",
     "zeus/governance.v1.json": "9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd",
+    "zeus/governance.undantag.v1.json": "943af85485f481b13ce6c04b179e08af957e103c9c853d82fce8d51e99c5f4f9",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "ad223c5aca54bc503dbcdc032466c60292e143c9d3fa0a363d65624490918c98",
-    "vaxel/request.schema.json": "ab55ffa2f330784ec0078d6ce19f164be5edcd8c3a0aeaec03a1c58c5835ba7f",
-    "vaxel/response.schema.json": "24bf747e8bd543f4143698433abfb8f2bdaa6f425939b873d28a3c53354407e1",
+    "vaxel/request.schema.json": "bd84a9019f407ec884668ee01086542c7ee210277ccf68ffb29d00534b8b9867",
+    "vaxel/response.schema.json": "825777c54766e8f51db4febde07416be9d073b2d845f0717b3afec189118515c",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
     "views/zeus_bygg_status.row.schema.json": "e080e0319dcf17fa2a26a322bea31a8bcf78b58a2e9bc4721bd1807d9327370c",
@@ -269,10 +275,10 @@ CHECKSUMS = {
     "views/zeus_ide_underlag_status.row.schema.json": "0b9bf20ebb1170ebb12b0033d1d17263691947b6023decaf4279750a4bcda098",
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
-    "views/zeus_klasser.row.schema.json": "48b2c2de03ddfdfc67c393c5cc4e68053091788c378bb97edbcef8c7aa2cec20",
+    "views/zeus_klasser.row.schema.json": "1e10da8f2e5df4d4049a911d2e15455e915507003260f25c7fa08c9945b9cebe",
     "views/zeus_leveranssteg_status.row.schema.json": "2a8ff2a5e10206b8878f7b28a808f79d5dc6c51503c0f516a67b8c80c96b5d9c",
     "views/zeus_manuell_tid.row.schema.json": "1cc19e7b22621c902bd4e85d005283b299bdaa195dba9030f55501ca89f9ebb4",
-    "views/zeus_model_locks.row.schema.json": "8583ff5fabae34a4776487b6692a0021387ed5e3ab0d9edb16a0f439a843b790",
+    "views/zeus_model_locks.row.schema.json": "76e19ffc23aaa610b2e57b72e1feec9c293527f230c30d1cf1776c532dcab608",
     "views/zeus_model_price_schedule.row.schema.json": "0c8c5fff12f9abb64d6dc96e716ac302526e98b182f0513440da1609e01292e0",
     "views/zeus_model_prices.row.schema.json": "81698de453797fba4a6878a63f094405543bc1a9b39b29378de7e6aeeb23e1cf",
     "views/zeus_model_prices_idag.row.schema.json": "b2205ac2894a9744e53b966049c81c570fae027b50ec50db05a975cd61fddfd4",
@@ -288,7 +294,7 @@ CHECKSUMS = {
     "views/zeus_providers.row.schema.json": "c2b17e1de3414466922e8446e0b708d35fe3f69cf25edcbe69a90272a3d7f809",
     "views/zeus_rad_katalog.row.schema.json": "aa2c1390ff4e7d817dd90c7a19b238c5dadf787fc4d2b2543534f6778df3d977",
     "views/zeus_rad_status.row.schema.json": "577b8010520d3fb0c0c89fa0b36aa92250850ab7b2d4248bd1eda4754c786e76",
-    "views/zeus_routing.row.schema.json": "f226e70649fc1703a23594fa7c54a2916ca16dd012dd7660273d0e7ba1b42557",
+    "views/zeus_routing.row.schema.json": "ed1ab69cfafc2df0362c2eef6dc2860a3660917463f2cadd574d7d7c9acf532d",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_systemkarta_status.row.schema.json": "168566219c286cabeb32923dab325ddba92c04a35f9224e1d8b86558c30fbb99",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
@@ -764,7 +770,8 @@ class Leverantorer(unittest.TestCase):
         self.assertEqual(self.prov["availability_policy"]["default_runtime_mode"], "shadow")
         self.assertTrue(self.prov["availability_policy"]["requires_generation"])
         self.assertFalse(self.prov["availability_policy"]["snapshot_rpc_installed_by_this_change"])
-        implemented = {"anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"}
+        # 247: jev, bara i växelns klass typat_beslut.
+        implemented = {"anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "jev", "deepseek", "xiaomi_mimo"}
         for provider in self.prov["leverantorer"]:
             state = provider["availability"]
             self.assertTrue(state["catalogued"])
@@ -982,6 +989,60 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("Kör efter 229 och 230", status["driftordning"]["245"])
         self.assertIn("klass C", status["driftordning"]["245"])
 
+    def test_inga_smatak_bara_manadstaket_252(self):
+        """Tobias 2026-11-06: inga tak per order, plan eller körning och inga budgetfrågor; månadstaket, loop-skyddet,
+        takt-larmet och nödstoppet står kvar."""
+        sql = (MIGRATIONS / "252_inga_smatak.sql").read_text(encoding="utf-8")
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        self.assertIn("raise exception '252 kräver 245", forsta.group(0))
+        self.assertIn("to_regprocedure('zeus_ar_zeus_cell(uuid)') is not null", forsta.group(0), "252 körs före 235")
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+        # Samma särskilda värde som 235, så att 235 kan rebaseras på 252 utan att ändra det.
+        self.assertIn("returns numeric language sql immutable set search_path = '' as $$\n  select 99999999::numeric\n$$;", sql)
+        reserve = sql[sql.index("create or replace function zeus_vaxel_reserve_guard()"):]
+        reserve = reserve[:reserve.index("end $$;")]
+        self.assertIn("security definer  -- 159", reserve)
+        self.assertIn("perform zeus_budget_globalt_prova(new.kostnad_sek);", reserve)
+        self.assertIn("raise exception 'vaxel_spärr: nödstoppet är på; inga modellanrop';", reserve)
+        self.assertIn("if new.task_id is not null and zeus_smatak_prov() then", reserve)
+        # Molnet: det gemensamma taket i stället för molnets eget.
+        self.assertIn("select zeus_manad_kostnad(null) + zeus_budget_reserverat() + zeus_moln_manad_kostnad()", sql)
+        self.assertIn("else zeus_budget_global_total()\n                   + case when exists (select 1 from zeus_moln_korningar k\n"
+                      "                                        where k.id = p_egen and k.status in ('begard', 'startad'))\n"
+                      "                          then 0", sql, "den egna körningen räknas en gång (#590, P2)")
+        for fn in ("zeus_moln_start(p_korning uuid, p_github_run_id bigint)", "zeus_moln_begar_intern()",
+                   "zeus_moln_begar_bygge_intern()"):
+            kropp = sql[sql.index("create or replace function " + fn):]
+            kropp = kropp[:kropp.index("end $$;")]
+            self.assertIn("perform zeus_budget_globalt_lasa();  -- 252", kropp, fn)
+        self.assertIn("('zeus.takt_larm_sek_per_timme', '500', '500',", sql)
+        self.assertIn("select cron.schedule('zeus-takt-larm', '*/10 * * * *', 'select zeus_takt_larm()');", sql)
+        utan_kroppar = re.sub(r"(\$\w*\$).*?\1", "", sql, flags=re.S)
+        utan_kroppar = "\n".join(r for r in utan_kroppar.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(utan_kroppar, r"(?i)\bdrop\s+(table|column|function)\b|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+\s+set\b",
+                            "inga drop, delete eller update vid installationen")
+        self.assertNotRegex(sql, r"(?i)grant [^;]* to [^;]*\b(anon|authenticated)\b")
+        self.assertEqual(re.findall(r"(?im)^grant execute on function (\w+)\([^)]*\) to service_role;", sql), ["zeus_obegransad_sek"])
+        # Varje kopierat äldre självtest slår på provflaggan och av den sist.
+        kopior = re.findall(r"CREATE OR REPLACE FUNCTION public\.(zeus_selftest_\w+)\(\).*?\nAS \$\$(.*?)\$\$", sql, re.S)
+        self.assertEqual(len(kopior), 18)
+        for namn, kropp in kopior:
+            self.assertIn("perform set_config('zeus.smatak_prov', '1', true);", kropp, namn)
+            self.assertTrue(kropp.rstrip().endswith("perform set_config('zeus.smatak_prov', '', true);  -- 252\nend"), namn)
+            self.assertIn("revoke all on function public.%s() from public, anon, authenticated" % namn, sql, namn)
+        # 222 är inte i drift: dess självtest skapas bara där det redan finns.
+        self.assertIn("if to_regprocedure('public.zeus_selftest_budget_hoj_222()') is not null then", sql)
+        self.assertIn("create or replace function zeus_selftest_inga_smatak_252()", sql)
+        self.assertIn('"$DIR/inga_smatak_252.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("252", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("Kör efter 245", status["driftordning"]["252"])
+        self.assertIn("Klass C", status["driftordning"]["252"])
+        # Molnet: ett tak på zeus_obegransad_sek() är inget kostnadstak.
+        pb = (REPO / "cloud" / "projektbygge.py").read_text(encoding="utf-8")
+        self.assertIn("OBEGRANSAD_SEK = 99_999_999", pb)
+
     def test_kallatkomst_las_repot_och_vanta_i_stallet_for_avslag_250(self):
         """Tobias 2026-11-06: planeraren läser projektets repo på riktigt, och saknad källa blir ett uppdrag, inte ett avslag."""
         sql = (MIGRATIONS / "250_kallatkomst.sql").read_text(encoding="utf-8")
@@ -1106,7 +1167,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 252"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
@@ -1521,6 +1582,172 @@ class Versionsgrinden(unittest.TestCase):
         first = (MIGRATIONS / "143_projekt_tillagg.sql").read_text(encoding="utf-8").splitlines()[0]
         self.assertEqual(first, "-- körs efter: 145")
         self.assertIn("körs efter", (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+
+
+
+class JevTypadeBeslut247(unittest.TestCase):
+    """247 (Tobias 2026-11-06, Jev-profilen): Jev bara i klassen typat_beslut, i databasen, i växeln och i reglerna."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sql247 = (MIGRATIONS / "247_jev_typade_beslut.sql").read_text(encoding="utf-8")
+        cls.files = sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"))
+
+    @staticmethod
+    def _utan_funktioner(sql):
+        """Satser som körs vid installationen: funktionskroppar (självtestens prov) bort, do-block kvar."""
+        sql = re.sub(r"(?is)create\s+(?:or\s+replace\s+)?function\b.*?(\$\w*\$).*?\1", "", sql)
+        return "\n".join(r for r in sql.splitlines() if not r.lstrip().startswith("--"))
+
+    def test_jev_bara_i_typat_beslut_i_varje_migrations_routning_och_las(self):
+        funna = []
+        for f in self.files:
+            sql = self._utan_funktioner(f.read_text(encoding="utf-8"))
+            # Rader som ('klass', [ordning,] 'jev', ...) i values-listor och do-block.
+            klasser = {"klassa", "sammanfatta", "skriva", "koda-liten", "koda-stor", "granska", "research", "bild/media",
+                       "las-stor", "topp", "typat_beslut"}
+            for klass in re.findall(r"'([a-z/_-]+)'\s*,\s*(?:\d+\s*,\s*)?'jev'\s*,", sql):
+                if klass in klasser:
+                    funna.append((f.name, klass))
+            # insert into zeus_routing/zeus_model_locks ... select ... 'jev' ...
+            for stmt in re.findall(r"(?is)insert\s+into\s+zeus_(?:routing|model_locks)\b[^;]*;", sql):
+                if "'jev'" in stmt:
+                    self.assertIn("'typat_beslut'", stmt, f"{f.name}: jev utanför typat_beslut: {stmt[:200]}")
+        self.assertIn(("247_jev_typade_beslut.sql", "typat_beslut"), funna)
+        self.assertEqual(sorted({k for _, k in funna}), ["typat_beslut"], funna)
+        self.assertIn("select 'typat_beslut', 1, 'jev', 'jev-1.13.0', '{}'::text[]\nwhere not exists (select 1 from zeus_routing where klass = 'typat_beslut');",
+                      self.sql247)
+
+    def test_spärren_och_ordningen_i_247(self):
+        sql = self.sql247
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+        for krav in ("247 kräver 114", "247 kräver 223", "247 kräver 244", "jev står redan i en annan klass"):
+            self.assertIn(krav, forsta.group(0))
+        for tabell in ("zeus_routing", "zeus_model_locks", "zeus_vaxel_log"):
+            self.assertRegex(sql, rf"create trigger zeus_\w+_jev_typat_beslut before insert or update on {tabell}\s+for each row"
+                                  rf"(?: when \(new\.status is distinct from 'hoppad'\))? execute function zeus_jev_typat_beslut_guard\(\);")
+        self.assertIn("revoke all on function zeus_jev_typat_beslut_guard() from public, anon, authenticated, service_role;", sql)
+        self.assertIn("revoke all on function zeus_selftest_jev_247() from public, anon, authenticated, service_role;", sql)
+        self.assertIn("raise exception 'zeus_spärr: jev används bara i klassen typat_beslut (247)';", sql)
+        self.assertIn("raise exception 'zeus_spärr: typat_beslut kräver ett beslutsschema (247)';", sql)
+        self.assertIn("set max = 200, standard = '200', varde = '200'", sql)
+        satser = self._utan_funktioner(sql)
+        self.assertNotRegex(satser, r"(?i)\bdrop\s+(table|column|function)\b|\btruncate\b|\bdelete\s+from\b", "inga drop eller delete")
+        self.assertNotRegex(satser, r"(?i)update\s+zeus_providers\s+set\s+aktiv", "247 aktiverar inte leverantören")
+        self.assertNotRegex(satser, r"(?i)zeus_secrets", "247 rör inga nycklar")
+        sh = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
+        self.assertIn('"$DIR/jev_typat_beslut_247.sql"', sh)
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("247", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("Kör efter 244", status["driftordning"]["247"])
+        self.assertIn("migrationen först, sedan växeln", status["driftordning"]["247"])
+
+    def test_vaxeln_routar_jev_bara_i_typat_beslut(self):
+        contract = (VAXEL / "contract.ts").read_text(encoding="utf-8")
+        self.assertIn('"las-stor", "typat_beslut",', contract)
+        oppna = re.search(r"export const OPENAI_FORMAT = \[([^\]]*)\]", contract).group(1)
+        self.assertNotIn('"jev"', oppna)
+        jev = (VAXEL / "jev.ts").read_text(encoding="utf-8")
+        self.assertIn('export const JEV_KLASS = "typat_beslut";', jev)
+        self.assertIn('export const JEV_URL = "https://api.typesafe.ai/v1/systemone";', jev)
+        self.assertIn("if (provider === JEV_LEVERANTOR && klass !== JEV_KLASS)", jev)
+        self.assertIn("if (klass === JEV_KLASS && provider !== JEV_LEVERANTOR)", jev)
+        index = (VAXEL / "index.ts").read_text(encoding="utf-8")
+        hinder = index.index("const klassHinder = jevKlassHinder(r.klass, route.provider);")
+        self.assertLess(hinder, index.index("const reason = kaskadSkip("), "klassregeln prövas före allt annat i kaskaden")
+        self.assertIn("payload = jevBody(route.model, jevKontext, jevSchema!);", index)
+        # Inga andra ställen i växelns kod nämner jev som sträng (allt går genom jev.ts:s konstanter).
+        for f in ("core.ts", "index.ts", "availability.ts"):
+            kod = "\n".join(r for r in (VAXEL / f).read_text(encoding="utf-8").splitlines() if not r.lstrip().startswith(("//", "*")))
+            self.assertLessEqual(len(re.findall(r'"jev"', kod)), 3 if f == "availability.ts" else 0, f)
+        schema = load("vaxel/request.schema.json")
+        self.assertIn("typat_beslut", schema["properties"]["klass"]["enum"])
+        villkor = schema["allOf"][0]
+        self.assertEqual(villkor["if"]["properties"]["klass"]["const"], "typat_beslut")
+        self.assertEqual(villkor["then"]["properties"]["request"]["required"], ["beslutsschema"])
+        self.assertEqual(villkor["else"]["properties"]["request"]["not"]["required"], ["beslutsschema"])
+        self.assertNotIn("typat_beslut", load("uppdrag/uppdrag.v1.schema.json")["properties"]["klass"]["enum"],
+                         "typat_beslut är ingen uppdragsklass: Jev validerar aldrig uppdrag")
+        if jsonschema:
+            bas = {"contract_version": 2, "workspace": "zeus", "trace_id": "trace-247-x", "prompt_version": "t", "exekverare": "test",
+                   "request": {"max_tokens": 10, "messages": [{"role": "user", "content": "x"}]}}
+            v = jsonschema.Draft202012Validator(schema)
+            self.assertTrue(list(v.iter_errors({**bas, "klass": "typat_beslut"})), "typat_beslut utan schema godtogs")
+            self.assertTrue(list(v.iter_errors({**bas, "klass": "koda-liten", "request": {**bas["request"], "beslutsschema": {}}})))
+            self.assertEqual(list(v.iter_errors({**bas, "klass": "typat_beslut", "request": {**bas["request"], "beslutsschema": {"type": "object"}}})), [])
+
+    def test_styrkontraktets_undantag_for_jev_ar_smalt_och_syns_i_loggen(self):
+        """Granskningen av 247 (P2-b): Jev får aldrig styrkontraktet. Undantaget står uttryckligen bredvid kontraktet
+        (governance.v1.json och dess sha256 är oförändrade), gäller bara jev i typat_beslut, och raden i växelns logg
+        bär undantaget i stället för stämpeln."""
+        kontrakt = (CONTRACTS / "zeus" / "governance.v1.json").read_bytes()
+        undantag = load("zeus/governance.undantag.v1.json")
+        self.assertEqual(undantag["styrkontrakt"], {"version": json.loads(kontrakt)["governance_version"],
+                                                    "sha256": hashlib.sha256(kontrakt).hexdigest()})
+        self.assertEqual(len(undantag["undantag"]), 1, "bara ett undantag")
+        u = undantag["undantag"][0]
+        self.assertEqual((u["id"], u["provider"], u["klass"], u["regel"], u["styrkontraktet_levereras"], u["migration"]),
+                         ("jev_typat_beslut", "jev", "typat_beslut", "models.must_receive_governance_contract", False, "247"))
+        self.assertIn("Tobias Jev-profil 2026-11-06", u["beslut"])
+        self.assertIn('"580 skriv in undantaget"', u["beslut"])
+        self.assertIn(u["regel"].split(".")[1], json.loads(kontrakt)["models"])
+        self.assertEqual(u["loggrad"], {"tabell": "zeus_vaxel_log", "styrkontrakt_undantag": "jev_typat_beslut",
+                                        "styrkontrakt_version": None, "styrkontrakt_sha256": None})
+        sql = self.sql247
+        self.assertIn("""alter table zeus_vaxel_log add constraint zeus_vaxel_log_styrkontrakt_undantag_check
+  check ((styrkontrakt_undantag is not null) = (provider = 'jev' and klass = 'typat_beslut')
+         and (styrkontrakt_undantag is null
+              or (styrkontrakt_undantag = 'jev_typat_beslut'
+                  and styrkontrakt_version is null and styrkontrakt_sha256 is null)));""", sql)
+        vakt = re.search(r"create or replace function public\.zeus_vaxel_styrkontrakt_guard\(\).*?end \$\$;", sql, re.S).group(0)
+        self.assertIn("if new.styrkontrakt_undantag = 'jev_typat_beslut' and new.provider = 'jev' and new.klass = 'typat_beslut'\n"
+                      "     and new.styrkontrakt_version is null and new.styrkontrakt_sha256 is null then\n"
+                      "    if new.task_id is not null and not exists (", vakt)
+        # Uppdraget bakom en undantagen rad prövas (granskningen av 247, P3): det ska bära växelns styrkontrakt.
+        gren = vakt.split("if new.task_id is not null and not exists (", 1)[1].split("    return new;\n  end if;", 1)[0]
+        self.assertIn("('zeus-governance-v2'::text, '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd'::text)", gren)
+        self.assertIn("raise exception 'vaxel_spärr: uppdraget bakom Jevs undantag saknar växelns styrkontrakt (247)';", gren)
+        # Resten är 169:s vakt ordagrant (v2-bunden).
+        v169 = re.search(r"create or replace function public\.zeus_vaxel_styrkontrakt_guard\(\).*?end \$\$;",
+                         (MIGRATIONS / "169_retire_kain.sql").read_text(encoding="utf-8"), re.S).group(0)
+        borttaget = re.sub(r"  -- 247:.*?    return new;\n  end if;\n", "", vakt, count=1, flags=re.S)
+        self.assertEqual(borttaget, v169)
+        self.assertIn("revoke all on function public.zeus_vaxel_styrkontrakt_guard() from public, anon, authenticated, service_role;", sql)
+        self.assertIn("247 kräver 163 och 169", re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M).group(0))
+        # Växeln: undantaget bara för jev i typat_beslut, alla andra rader stämplas.
+        jev = (VAXEL / "jev.ts").read_text(encoding="utf-8")
+        self.assertIn('export const JEV_STYRKONTRAKT_UNDANTAG = "jev_typat_beslut";', jev)
+        self.assertIn("return klass === JEV_KLASS && provider === JEV_LEVERANTOR\n"
+                      "    ? { styrkontrakt_version: null, styrkontrakt_sha256: null, styrkontrakt_undantag: JEV_STYRKONTRAKT_UNDANTAG }\n"
+                      "    : { styrkontrakt_version: version, styrkontrakt_sha256: sha256 };", jev)
+        index = (VAXEL / "index.ts").read_text(encoding="utf-8")
+        self.assertEqual(index.count("...base, ...styr(route),"), 2)
+        self.assertNotRegex(index.split("const base = ", 1)[1].split("};", 1)[0], r"styrkontrakt")
+        prova = (REPO / "supabase" / "functions" / "jev-prova" / "handler.ts").read_text(encoding="utf-8")
+        self.assertIn("styrkontrakt_undantag: 'jev_typat_beslut'", prova)
+        self.assertNotIn("styrkontrakt_version", prova)
+
+    def test_jev_storleken_provas_fore_reservationen(self):
+        """Granskningen av 247 (P2-a): ett godtaget anrop kan inte ge usage över växelns tak."""
+        jev = (VAXEL / "jev.ts").read_text(encoding="utf-8")
+        self.assertIn("export const JEV_MAX_TOKENS = JEV_MAX_INDATA_BYTE + JEV_OVERHEAD_TOKENS;", jev)
+        index = (VAXEL / "index.ts").read_text(encoding="utf-8")
+        self.assertLess(index.index("const stor = jevStorlekHinder(st.state, s);"), index.index("const rad = await insertLogRow({"))
+        self.assertIn("typat ? jevReservationSek(price!)", index)
+
+    def test_modellroller_dokumenterar_jev_och_aldrig_reglerna(self):
+        doc = (REPO / "docs" / "specs" / "MODELLROLLER.md").read_text(encoding="utf-8")
+        avsnitt = re.search(r"^## 4c\. Jev.*?(?=^## )", doc, re.S | re.M)
+        self.assertIsNotNone(avsnitt, "MODELLROLLER.md saknar avsnittet om Jev")
+        text = avsnitt.group(0)
+        for fras in ("typat_beslut", "ALDRIG", "validerar inte uppdrag", "granskar inte andra agenters utdata",
+                     "uppdrag.v1.schema.json", "skriver ingen källkod", "refaktorerar inga repofiler", "bygger ingen applogik",
+                     "externt API", "dataklassning", "jev.prov_per_dygn", "zeus_jev_typat_beslut_guard"):
+            self.assertIn(fras, text, fras)
+        prov = (REPO / "docs" / "jev" / "PROVPLAN.md").read_text(encoding="utf-8")
+        self.assertIn("247", prov)
 
 
 class KostnadOchMiljofel249(unittest.TestCase):
