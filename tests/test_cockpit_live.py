@@ -17,6 +17,8 @@ inga nycklar används. Testet visar det vm-provet (sites-admin/test-v3-cockpit.c
     avstängda är dämpade, och en pågående körning håller linjen arbetande över flera läsningar.
   * O7e: de fyra byggagentkorten (GitHub) syns under kartan vid 1280 och 390 px, även med ett bredare
     reservtypsnitt (DejaVu Sans, som i CI utan Inter), utan krockar och utan horisontell rullning.
+  * Tobias 2026-11-06: elva leverantörer (efter 225, 228, 241 och 244) och fjorton får var sin plats
+    utan att etiketter krockar med varandra, navet eller händelseloggen, och allt ryms i kartan.
 
 Kräver Playwright med Chromium. Utan dem hoppas testet över, utom när ZEUS_KRAV_WEBBLASARE=1 (CI).
 """
@@ -75,6 +77,25 @@ LEVERANTORER_JS = r"""() => { const D = window.__ckD, min = m => new Date(Date.n
   lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('nebius','Nebius Token Factory (Kimi K3, EU)',false,'Ingen nyckel.'), lev('openai','OpenAI (GPT)',true)];
  D.zeus_trad_korningar = [{meddelande_id: U(700), trad_id: U(690), project_id: U(9), kalla: 'uppdrag', via: 'byggorder', korning_id: U(710), task_id: U(710), status: 'running', kostnad_sek: null, i_budget: true, modell: 'jev/jev-kod', anrop: 1, startad_at: min(3), klar_at: null}];
 }"""
+
+
+# Tobias 2026-11-06: de elva leverantörerna i zeus_providers; med argumentet true kommer tre till ur budgeten
+# (zeus_providers.id är en enum, så nummer 12–14 syns som efter en framtida migration: id som namn).
+ELVA_JS = r"""(fjorton) => { const D = window.__ckD, min = m => new Date(Date.now() - m * 60000).toISOString();
+ const lev = (id, namn, aktiv) => ({id, namn, api: 'openai_chat', region: 'eu', nyckelformat: 'api_nyckel', personuppgifter_ok: true, aktiv, anteckning: null, updated_at: min(60)});
+ D.zeus_providers = [lev('anthropic','Anthropic (Claude)',true), lev('deepinfra','DeepInfra (Kimi K3)',false), lev('deepseek','DeepSeek (V4 Flash)',true),
+  lev('gemini_aistudio','Google Gemini (AI Studio)',true), lev('gemini_vertex_eu','Google Gemini (Vertex AI, EU)',true), lev('jev','Jev (TypeSafe AI)',true),
+  lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('nebius','Nebius Token Factory (Kimi K3, EU)',false), lev('openai','OpenAI (GPT)',true),
+  lev('xiaomi_mimo','Xiaomi MiMo (V2.5 Pro)',true)];
+ if (fjorton) for (const p of ['framtida_leverantor_a', 'framtida_leverantor_b', 'framtida_leverantor_c'])
+  D.zeus_modell_budget_status.push({...D.zeus_modell_budget_status[0], provider: p, forbrukat_manad_sek: 5, kvar_manad_sek: 895});
+}"""
+# Var sin plats, och varje text och kropp ryms i kartans SVG (inget klipps i kanten).
+PLATS_JS = """() => { const svg = document.querySelector('.ck-svg'), s = svg.getBoundingClientRect();
+    const pos = [...svg.querySelectorAll('[data-ck-nodg^="lev:"] .kropp')].map(c => c.getAttribute('cx') + ',' + c.getAttribute('cy'));
+    const utanfor = [...svg.querySelectorAll('.nod text, .nod .kropp')].filter(e => { const r = e.getBoundingClientRect();
+      return r.left < s.left - 0.5 || r.right > s.right + 0.5 || r.top < s.top - 0.5 || r.bottom > s.bottom + 0.5; }).map(e => e.textContent || e.closest('.nod').dataset.ckNodg);
+    return {pos, unika: new Set(pos).size, utanfor}; }"""
 
 
 # O7e: byggagenternas aktivitet (zeus_agent_aktivitet). Zeus byggare saknar rad: kortet säger det.
@@ -251,6 +272,31 @@ class CockpitLive(unittest.TestCase):
             p.wait_for_function("() => !document.querySelector('.flode.aktiv[data-ck-linje=\"lev:jev\"]')", timeout=10000)
             self.assertLessEqual(p.evaluate("() => document.documentElement.scrollWidth"), bredd)
             self.assertEqual(fel, [])
+
+    def test_elva_och_fjorton_leverantorer_utan_krock(self):
+        """Tobias 2026-11-06: med i%9 låg leverantör 10 och 11 ovanpå 1 och 2. Nu har var och en sin plats."""
+        for antal in (11, 14):
+            for bredd, hojd in ((1280, 900), (390, 844)):
+                for bred_font in (False, True):
+                    namn = f"{antal} leverantörer, {bredd} px{' DejaVu' if bred_font else ''}"
+                    p, fel = self._kontext(viewport={"width": bredd, "height": hojd})
+                    if bred_font:
+                        p.add_init_script(BRED_FONT)
+                    p.clock.install()
+                    p.goto(HEM)
+                    p.wait_for_selector("#ckSkal", timeout=10000)
+                    p.evaluate(ELVA_JS, antal == 14)
+                    p.clock.run_for(21000)
+                    p.wait_for_selector('[data-ck-nodg="lev:xiaomi_mimo"]', timeout=10000)
+                    self.assertEqual(p.locator('[data-ck-nodg^="lev:"]').count(), antal, f"{namn}: en nod per leverantör")
+                    plats = p.evaluate(PLATS_JS)
+                    self.assertEqual(plats["unika"], antal, f"{namn}: var sin plats ({plats['pos']})")
+                    self.assertEqual(plats["utanfor"], [], f"{namn}: allt ryms i kartan")
+                    self.assertEqual(p.evaluate(KROCK_JS), [], f"{namn}: inga etiketter över andra noder, navet, händelseloggen eller etiketter")
+                    self.assertLessEqual(p.evaluate("() => document.documentElement.scrollWidth"), bredd, f"{namn}: ingen horisontell rullning")
+                    if antal == 11 and bredd == 1280 and not bred_font and os.environ.get("ZEUS_SKARMDUMP"):
+                        p.locator(".ck-karta").screenshot(path=os.environ["ZEUS_SKARMDUMP"])
+                    self.assertEqual(fel, [])
 
     def test_byggagenter_via_github(self):
         """O7e: fyra byggagentkort under kartan; leverantörsnoderna behåller sina platser och etiketter."""
