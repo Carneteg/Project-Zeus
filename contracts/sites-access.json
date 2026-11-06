@@ -80,7 +80,15 @@
     "zeus_trad_skapa": "rpc/zeus_trad_skapa.args.schema.json",
     "zeus_trad_skicka": "rpc/zeus_trad_skicka.args.schema.json",
     "zeus_claude_instruktion_skapa": "rpc/zeus_claude_instruktion_skapa.args.schema.json",
-    "zeus_modell_budget_satt": "rpc/zeus_modell_budget_satt.args.schema.json"
+    "zeus_modell_budget_satt": "rpc/zeus_modell_budget_satt.args.schema.json",
+    "zeus_kanvas_pausa": "rpc/zeus_kanvas_pausa.args.schema.json",
+    "zeus_kanvas_ateruppta": "rpc/zeus_kanvas_ateruppta.args.schema.json",
+    "zeus_kanvas_stoppa": "rpc/zeus_kanvas_stoppa.args.schema.json",
+    "zeus_kanvas_flytta": "rpc/zeus_kanvas_flytta.args.schema.json",
+    "zeus_kanvas_omdirigera": "rpc/zeus_kanvas_omdirigera.args.schema.json",
+    "zeus_kanvas_forslag_svara": "rpc/zeus_kanvas_forslag_svara.args.schema.json",
+    "zeus_kanvas_fraga": "rpc/zeus_kanvas_fraga.args.schema.json",
+    "zeus_kanvas_angra": "rpc/zeus_kanvas_angra.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",
@@ -182,7 +190,11 @@
     "zeus_agent_aktivitet",
     "zeus_claude_instruktioner",
     "zeus_modell_budget_status",
-    "zeus_projekt_paus"
+    "zeus_projekt_paus",
+    "zeus_projekt_kanvas",
+    "zeus_projekt_kanvas_huvud",
+    "zeus_kanvas_logg",
+    "zeus_kanvas_samtal"
   ],
   "forbidden": [
     "zeus_secrets",

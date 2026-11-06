@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projekt_kanvas_huvud.row.v1.json",
+  "title": "Vy zeus_projekt_kanvas_huvud: kanvasens huvud (243)",
+  "description": "Bara ägaren. En rad per projekt som inte är avslutat. Mål och fas ur board_projects, huvudmåttet ur zeus_projekt_mal (null är okänt, aldrig 0), budget och förbrukat ur zeus_cell_ekonomi, nästa öppna milstolpe ur zeus_milstolpar, antal kort som väntar på ägaren och veckans senaste sammanfattning (zeus_kanvas_sammanfattning).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "projekt",
+    "mal_text",
+    "fas",
+    "status",
+    "huvudmatt_mal",
+    "huvudmatt_varde",
+    "huvudmatt_enhet",
+    "huvudmatt_verifierad",
+    "budget_sek",
+    "forbrukat_totalt_sek",
+    "nasta_milstolpe",
+    "nasta_milstolpe_datum",
+    "kort_vantar",
+    "kort_antal",
+    "sammanfattning_vecka",
+    "sammanfattning"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "projekt": {
+      "type": "string"
+    },
+    "mal_text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fas": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "aktiv",
+        "pausad"
+      ]
+    },
+    "huvudmatt_mal": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "huvudmatt_varde": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "huvudmatt_enhet": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "huvudmatt_verifierad": {
+      "type": "boolean"
+    },
+    "budget_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "forbrukat_totalt_sek": {
+      "type": "number"
+    },
+    "nasta_milstolpe": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "nasta_milstolpe_datum": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "kort_vantar": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "kort_antal": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sammanfattning_vecka": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "sammanfattning": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}
