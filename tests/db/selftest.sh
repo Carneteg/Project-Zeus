@@ -93,6 +93,12 @@ n244=$(printf '%s\n' "$m244" | grep -c ' fångas av ' || true)
 v244=$(grep -cE '^select pg_temp\.(rott|mutera244)\(' "$DIR/openai_aistudio_244.sql")
 echo "mutationsprov 244: $n244/$v244"
 if [ "$n244" != "$v244" ]; then echo "mutationsprov 244: $n244 av $v244 mutationer fångades" >&2; exit 1; fi
+# 245: körningstaket ur modellens historik och en omstart vid kostnadstaket (Tobias 2026-11-06), med mutationsprov.
+m245=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/korningstak_245.sql") || { echo "mutationsprov 245 misslyckades" >&2; exit 1; }
+n245=$(printf '%s\n' "$m245" | grep -c ' fångas av ' || true)
+v245=$(grep -cE '^select pg_temp\.(rott|mutera245)\(' "$DIR/korningstak_245.sql")
+echo "mutationsprov 245: $n245/$v245"
+if [ "$n245" != "$v245" ]; then echo "mutationsprov 245: $n245 av $v245 mutationer fångades" >&2; exit 1; fi
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
 echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"
@@ -118,6 +124,17 @@ if ! $Q -d "$DB" -f "$DIR/trappan_mutation_227.sql" >/dev/null; then echo "mutat
 if ! $Q -d "$DB" -f "$DIR/nasta_steg_230.sql" >/dev/null; then echo "mutationsprov 230 misslyckades" >&2; fail=1; else echo "mutationsprov 230: 33/33"; fi
 # 228/230 (#546): 230 före 228 (slugspärren finns ändå) och installationskontrollen, med mutationsprov.
 if ! sh "$DIR/ordning_228_230.sh"; then fail=1; fi
+# 243: mutationsprov för projektkanvasen (versionen, ägarspärren, avbrotten, loggen och ångra, frågan, förslaget).
+if m243=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/kanvas_mutation_243.sql"); then
+  n243=$(printf '%s\n' "$m243" | grep -c ' fångas av ' || true)
+  v243=$(grep -cE '^select pg_temp\.mutera243(_vy)?\(' "$DIR/kanvas_mutation_243.sql")
+  echo "mutationsprov 243: $n243/$v243"
+  if [ "$n243" != "$v243" ]; then echo "mutationsprov 243: $n243 av $v243 mutationer fångades" >&2; fail=1; fi
+else
+  echo "mutationsprov 243 misslyckades" >&2; fail=1
+fi
+# 243: spärren överst (kräver 230) och omkörningen.
+if ! ZEUS_TEST_DB="$DB" sh "$DIR/kanvas_ordning_243.sh"; then fail=1; fi
 # 237: den gemensamma provtabellen för skyddade sökvägar (samma som tests/test_skydd_237.py kör mot path_allowed).
 if ! $Q -d "$DB" -v tabell="$(cat "$REPO/tests/fixtures/skyddade_sokvagar_237.json")" -f "$DIR/skydd_237.sql" >/dev/null; then echo "skyddade sökvägar 237 misslyckades" >&2; fail=1; else echo "skyddade sökvägar 237: ok"; fi
 # 237: ägarens riktiga väg (session_user authenticator), som 239:s edge_agare_239.sql.
