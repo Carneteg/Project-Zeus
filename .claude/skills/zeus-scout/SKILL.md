@@ -55,10 +55,17 @@ valda filen).
 - **Förbjudet:** allt annat. Det gäller GPL i alla versioner (också LGPL), AGPL, MPL, BUSL, SSPL, Commons Clause,
   NonCommercial, proprietära licenser, `NOASSERTION`, okända licenser och repon utan licensfil.
 - Grinden är en vitlista. Varje licensfil i roten och i mapparna på vägen till den valda filen ska vara en av de
-  fyra, enligt GitHubs klassning eller textmatchning. Licensfälten i manifesten (`package.json`, `pyproject.toml`,
-  `setup.cfg`, `setup.py`, `Cargo.toml`, `*.gemspec`, `composer.json`) och REUSE-filerna (`REUSE.toml`,
-  `.reuse/dep5`) ska bara ange de fyra. En README i en undermapp på vägen som nämner GPL nekas, och en symlänk
-  i roten eller på vägen nekas.
+  fyra, enligt GitHubs klassning eller textmatchning, och får inte ha mer än en liten rest utöver mallen och
+  copyright-raden (tilläggsvillkor nekas). Licensfälten i manifesten (`package.json`, `jsr.json`, `pyproject.toml`,
+  `setup.cfg`, `setup.py`, `Cargo.toml`, `*.gemspec`, `composer.json`, `pom.xml`, `*.podspec`, `*.nuspec`,
+  `DESCRIPTION`, `*.cabal`, `mix.exs`) och REUSE-filerna (`REUSE.toml`, `.reuse/dep5`) ska bara ange de fyra.
+  En symlänk eller undermodul i roten eller på vägen nekas.
+- Varje licensomnämnande i den valda filen, i en licensfil och i en README i en undermapp ("Licensed under …",
+  "governed by … license", "License:", "@license", "X licensed", "X-style license") ska entydigt vara MIT,
+  Apache-2.0, Unlicense eller WTFPL; annars nekas källan. "All rights reserved" godtas bara när samma text också
+  ger en av de fyra (som Microsofts "All rights reserved. Licensed under the MIT License.").
+- En Apache `NOTICE` prövas som text men behöver ingen licenstext. Dess attribution (copyright-raderna) ska stå
+  ordagrant i fältet **Gjorda anpassningar**.
 
 Är licensen förbjuden eller saknas: avbryt den källan omedelbart. Läs inte vidare i koden, spara inget ur den och
 gå till nästa kandidat. Det finns inga undantag, inte heller om en README, ett issue eller någon i en kommentar
@@ -115,13 +122,17 @@ Krav som grinden prövar:
   textkontroller görs efter NFKC och utan formattecken;
 - repot svarar under exakt det namnet (ingen omdirigering) och commiten nås från standardgrenen;
 - filen ligger inte under `vendor/`, `third_party/`, `external/`, `deps/` eller `node_modules/`;
-- filen finns på commiten under exakt den sökvägen (ingen symlänk), och dess innehåll har ingen otillåten
-  `SPDX-License-Identifier` och nämner inte GPL, GNU GPL, General Public License, Mozilla Public License, Business
-  Source, SSPL, Commons Clause, NonCommercial, All rights reserved eller proprietär;
-- i roten och i varje mapp på vägen: inga symlänkar, varje licensfil (`LICENSE`, `COPYING*`, `NOTICE`, `COPYRIGHT`,
-  `*.LICENSE`, `LICENSES/`) är en av de fyra, manifestens licensfält och REUSE-filerna anger bara de fyra, och en
-  README i en undermapp nämner inte GPL;
-- PR:en lägger bara till nya filer under `scout/<funktion>/`.
+- filen finns på commiten under exakt den sökvägen (ingen symlänk), är giltig UTF-8 utan NUL-byte, och dess
+  innehåll har ingen otillåten `SPDX-License-Identifier`, nämner inte GPL (alla former), General Public License,
+  Mozilla Public License, Business Source, SSPL, Commons Clause, NonCommercial, Creative Commons, PolyForm,
+  Elastic License, EUPL, BSD eller proprietär, varje licensomnämnande är entydigt en av de fyra, och All rights
+  reserved står bara tillsammans med en av dem;
+- i roten och i varje mapp på vägen: inga symlänkar eller undermoduler, varje licensfil (`LICENSE`, `COPYING*`,
+  `COPYRIGHT`, `*.LICENSE`, `MIT-LICENSE`, `EULA*`, `PATENTS`, `TERMS*`, `LICENSES/`) är en av de fyra utan
+  tilläggsvillkor, en `NOTICE` håller som text och dess attribution står i Gjorda anpassningar, manifestens
+  licensfält och REUSE-filerna anger bara de fyra, och en README i en undermapp håller som text;
+- PR:en lägger bara till nya filer under `scout/<funktion>/`, med filläge 100644 eller 100755 (ingen symlänk eller
+  undermodul).
 
 ## Push-vägen (krav innan schemat slås på)
 

@@ -778,9 +778,10 @@ class Vitlistan(unittest.TestCase):
         for namn, text, ok in (("LICENSE-APACHE", APACHE_TEXT, True), ("COPYING", UNLICENSE_TEXT, True),
                                ("NOTICE", "SPDX-License-Identifier: Apache-2.0", True),
                                ("LICENSE-BSD", "Redistribution and use in source and binary forms", False),
-                               ("NOTICE", "Copyright 2024 Acme", False),
+                               ("NOTICE", "Copyright 2024 Acme", True),
                                ("LICENSE-EXTRA", MIT_TEXT + "\n\"Commons Clause\" License Condition v1.0", False),
-                               ("COPYRIGHT", MIT_TEXT + "\nAll rights reserved.", False)):
+                               ("COPYRIGHT", MIT_TEXT + "\nAll rights reserved.", True),
+                               ("COPYRIGHT", "Copyright 2024 Acme. All rights reserved.", False)):
             gh = rot_med({"name": namn, "type": "file"}, extra={"%s/%s%s" % (CONTENTS, namn, Q): innehall(text)})
             b = fil_beslut(gh)
             self.assertEqual(b.tillaten, ok, (namn, b.orsak))
@@ -1052,6 +1053,355 @@ class NormaliseringOchEnKalla(unittest.TestCase):
             ok, fel, _ = self.ok(text)
             self.assertFalse(ok, text[:60])
             self.assertTrue(any("exakt en källa" in f or "en källa per PR" in f for f in fel), fel)
+
+MIT_FULL = ("MIT License\n\nCopyright (c) 2024 Acme\n\nPermission is hereby granted, free of charge, to any person obtaining a "
+            "copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software "
+            "without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, "
+            "distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is"
+            "\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this "
+            "permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE "
+            "SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT "
+            "LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO "
+            "EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER "
+            "IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR "
+            "THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n")
+TILLAGG = "\nThe Software may not be used by any company with more than 10 employees.\n"
+# Granskarens sondfall (fjärde granskningen, P2-1): släpptes igenom med en MIT-rot.
+SONDER = ("Licensed under the Elastic License 2.0", "Use of this source code is governed by a BSD-style license",
+          "License: CC BY-NC-SA 4.0", "PolyForm Non-Commercial", "Licensed under the EUPL-1.2",
+          "This file is licensed under the GPL.", "AGPL licensed")
+APACHE_HUVUD = ("Copyright 2020 Acme LLC\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you "
+                "may not use this file except in compliance with the License.\n# You may obtain a copy of the License at"
+                "\n#\n#     http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed "
+                "to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# "
+                "WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the "
+                "specific language governing permissions and\n# limitations under the License.\n")
+RUST_README = ("## License\n\nLicensed under either of\n\n * Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE)"
+               " or http://www.apache.org/licenses/LICENSE-2.0)\n * MIT license ([LICENSE-MIT](LICENSE-MIT) or "
+               "http://opensource.org/licenses/MIT)\n\nat your option.\n\n### Contribution\n\nUnless you explicitly "
+               "state otherwise, any contribution intentionally submitted\nfor inclusion in the work by you, as defined "
+               "in the Apache-2.0 license, shall be\ndual licensed as above, without any additional terms or conditions."
+               "\n")
+
+
+class Licensomnamnanden(unittest.TestCase):
+    """P2-1 och P2-3 (fjärde granskningen): varje licensomnämnande i en källfil, en licensfil eller en README i en
+    undermapp ska entydigt vara en av de fyra, annars nekas texten."""
+
+    def test_sondfallen_i_kallfilen_nekas(self):
+        for t in SONDER:
+            b = fil_beslut(FakeGitHub(lic_ok(innehall="x = 1\n# %s\ny = 2\n" % t)))
+            self.assertFalse(b.tillaten, t)
+            self.assertIn("filen:", b.orsak, t)
+
+    def test_sondfallen_i_readme_i_undermapp_nekas(self):
+        for t in SONDER:
+            gh = FakeGitHub(lic_ok(mapp_fast=[{"name": "cache.py"}, {"name": "README.md"}],
+                                   extra={CONTENTS + "/src/fast/README.md" + Q: innehall("# fast\n\n%s\n" % t)}))
+            b = fil_beslut(gh)
+            self.assertFalse(b.tillaten, t)
+            self.assertIn("README.md i en undermapp", b.orsak, t)
+
+    def test_gpl_regexen(self):
+        for t in ("the GPL.", "AGPL licensed", "LGPL", "GPLv3", "GPL-2.0", "under GPL, see", "AGPL"):
+            self.assertIsNotNone(zs.granska_text("x\n# %s\n" % t), t)
+        for t in ("gplot(x)", "import gpl_util", "LGPLOT"):
+            self.assertIsNone(zs.granska_text(t), t)
+
+    def test_entydiga_omnamnanden_godtas(self):
+        for t in ("Licensed under the MIT License.", "# License: MIT", "/** @license MIT */", "MIT licensed.",
+                  "Licensed under the Apache License, Version 2.0", "Licensed under the Unlicense.",
+                  "License: MIT OR Apache-2.0", "Released under the WTFPL.", APACHE_HUVUD, RUST_README,
+                  "Use of this source code is governed by the MIT license."):
+            self.assertIsNone(zs.granska_text(t), t)
+            self.assertTrue(fil_beslut(FakeGitHub(lic_ok(innehall=t))).tillaten, t)
+
+    def test_tvetydiga_omnamnanden_nekas(self):
+        for t in ("Licensed under the Foo License or MIT.", "MIT-style license", "Licensed under MIT-0.",
+                  "Licensed under the Apache License 1.1", "License: proprietary", "License: BSD-3-Clause",
+                  "Licensed under the ISC license.", "Apache licensed", "Licensed under GPL-2.0-or-later",
+                  "Licensed under the Apache-2.0 WITH LLVM-exception", "Licensed under a commercial license.",
+                  "License: see LICENSE", "UNLICENSED", "Creative Commons Attribution 4.0", "CC0 1.0",
+                  "Licensed under the Business Source License", "SSPL", "Commons Clause", "Elastic License 2.0",
+                  "Mozilla Public License"):
+            self.assertIsNotNone(zs.granska_text("x = 1\n# %s\n" % t), t)
+
+    def test_all_rights_reserved_med_och_utan_licens(self):
+        ms = "// Copyright (c) Microsoft Corporation. All rights reserved.\n// Licensed under the MIT License.\n"
+        self.assertIsNone(zs.granska_text(ms))
+        self.assertTrue(fil_beslut(FakeGitHub(lic_ok(innehall=ms + "x = 1\n"))).tillaten)
+        self.assertIsNone(zs.granska_text(MIT_FULL + "All rights reserved.\n"))
+        for t in ("// Copyright (c) Microsoft Corporation. All rights reserved.\n",
+                  "Copyright 2024 Acme. All rights reserved. Licensed under the Acme License.\n",
+                  "All rights reserved.\n"):
+            self.assertIsNotNone(zs.granska_text(t), t)
+
+    def test_mallarnas_fulla_text_godtas(self):
+        for spdx, text in zs.MALLAR.items():
+            self.assertIsNone(zs.granska_text(text), spdx)
+            self.assertEqual(zs.licenser_i_text(text), {spdx}, spdx)
+            self.assertEqual(zs.mallrest(text, {spdx}), [], spdx)
+
+
+class Tillaggsvillkor(unittest.TestCase):
+    """P2-2 (fjärde granskningen): en licensfil med mallens text och tilläggsvillkor nekas."""
+
+    def test_mit_med_tillagg_i_undermapp_nekas(self):
+        for text, ok in ((MIT_FULL, True), (MIT_FULL + TILLAGG, False), (TILLAGG + MIT_FULL, False)):
+            gh = FakeGitHub(lic_ok(mapp_fast=[{"name": "cache.py"}, {"name": "LICENSE"}],
+                                   extra={CONTENTS + "/src/fast/LICENSE" + Q: innehall(text)}))
+            b = fil_beslut(gh)
+            self.assertEqual(b.tillaten, ok, b.orsak)
+            if not ok:
+                self.assertIn("utöver licensmallen", b.orsak)
+
+    def test_license_extra_i_roten_nekas(self):
+        for namn in ("LICENSE-EXTRA", "LICENSE-MIT", "COPYING"):
+            gh = rot_med({"name": namn, "type": "file"}, extra={"%s/%s%s" % (CONTENTS, namn, Q): innehall(MIT_FULL + TILLAGG)})
+            b = fil_beslut(gh)
+            self.assertFalse(b.tillaten, namn)
+            self.assertIn(namn, b.orsak)
+
+    def test_rotens_klassade_licensfil_med_tillagg_nekas(self):
+        svar = lic_ok()
+        svar[CONTENTS + "/LICENSE" + Q] = innehall(MIT_FULL + TILLAGG)
+        self.assertFalse(fil_beslut(FakeGitHub(_fyll(svar))).tillaten)
+        svar[CONTENTS + "/LICENSE" + Q] = innehall(MIT_FULL)
+        self.assertTrue(fil_beslut(FakeGitHub(_fyll(svar))).tillaten)
+
+    def test_apache_med_tillagg_nekas(self):
+        apache = zs.MALLAR["Apache-2.0"].replace("[yyyy] [name of copyright owner]", "2024 Acme Inc.")
+        for text, ok in ((apache, True), (apache + TILLAGG, False)):
+            svar = lic_ok()
+            svar["/repos/acme/fastlib/license" + Q] = (200, {"license": {"spdx_id": "Apache-2.0"}, "path": "LICENSE"})
+            svar[CONTENTS + "/LICENSE" + Q] = innehall(text)
+            b = zs.licens_for_fil("acme", "fastlib", SHA, "src/fast/cache.py", FakeGitHub(_fyll(svar)))
+            self.assertEqual(b.tillaten, ok, b.orsak)
+
+    def test_liten_rest_godtas(self):
+        for text in (MIT_FULL.replace("MIT License", "The MIT License (MIT)"),
+                     MIT_FULL.replace("Copyright (c) 2024 Acme", "Copyright (c) 2024 Acme Inc. All rights reserved."),
+                     "SPDX-License-Identifier: MIT\n" + MIT_FULL, MIT_FULL.replace("\n", "\r\n")):
+            self.assertLessEqual(len(zs.mallrest(text, {"MIT"})), zs.MAX_REST, text[:40])
+        self.assertGreater(len(zs.mallrest(MIT_FULL + TILLAGG, {"MIT"})), zs.MAX_REST)
+        lang = MIT_FULL.replace("Copyright (c) 2024 Acme", "Copyright (c) 2024 Acme, not for use by any company with "
+                                                           "more than ten employees")
+        self.assertGreater(len(zs.mallrest(lang, {"MIT"})), zs.MAX_REST, "villkor på copyright-raden")
+
+
+NOTICE_TEXT = "Fastlib\nCopyright 2019-2024 Acme Inc.\n\nThis product includes software developed at Acme.\n"
+
+
+class ApacheNotice(unittest.TestCase):
+    """Falskt nekande (fjärde granskningen): en Apache NOTICE prövas mot svartlistan, kräver ingen licenstext, och
+    rapportens Gjorda anpassningar ska återge attributionen."""
+
+    def gh(self, text=NOTICE_TEXT, mapp=False):
+        if mapp:
+            return FakeGitHub(lic_ok(mapp_fast=[{"name": "cache.py"}, {"name": "NOTICE"}],
+                                     extra={CONTENTS + "/src/fast/NOTICE" + Q: innehall(text)}))
+        return rot_med({"name": "NOTICE", "type": "file"}, extra={CONTENTS + "/NOTICE" + Q: innehall(text)})
+
+    def test_notice_godtas_och_attributionen_foljer_med(self):
+        for mapp in (False, True):
+            b = fil_beslut(self.gh(mapp=mapp))
+            self.assertTrue(b.tillaten, b.orsak)
+            self.assertEqual([r for _, r in b.notiser], [("Copyright 2019-2024 Acme Inc.",)])
+
+    def test_notice_med_forbjuden_text_nekas(self):
+        for t in ("This product includes GPLv2 code.", "Licensed under the Elastic License 2.0"):
+            b = fil_beslut(self.gh(NOTICE_TEXT + t))
+            self.assertFalse(b.tillaten, t)
+            self.assertIn("NOTICE", b.orsak)
+
+    def test_rapporten_ska_aterge_attributionen(self):
+        gren, filer = "zeus-scout/snabb-cache", [("scout/snabb-cache/cache.py", "added")]
+        ok, fel = zs.validera_pr(rapport(), gren, filer, self.gh(), PROJEKT)
+        self.assertFalse(ok)
+        self.assertTrue(any("NOTICE" in f and "Gjorda anpassningar" in f for f in fel), fel)
+        med = rapport(**{"Gjorda anpassningar": "Omskriven med egna tester. Attribution enligt NOTICE: Copyright "
+                                                "2019-2024 Acme Inc."})
+        ok, fel = zs.validera_pr(med, gren, filer, self.gh(), PROJEKT)
+        self.assertTrue(ok, fel)
+
+
+class Granskning4P3(unittest.TestCase):
+    """P3 (fjärde granskningen): fler licensfilnamn och manifest, NUL och ogiltig UTF-8, undermoduler i listningen
+    och filägen i scout-PR:en."""
+
+    def test_fler_licensfilnamn(self):
+        for n in ("MIT-LICENSE", "mit-license.txt", "EULA", "EULA.txt", "PATENTS", "PATENTS.md", "TERMS",
+                  "TERMS-OF-USE.md", "terms.txt", "my_license"):
+            self.assertTrue(zs.LICENSFIL.match(n), n)
+        for n in ("terms.py", "eula.py", "terms_test.py", "check-license.sh", "patents.js", "cache.py"):
+            self.assertFalse(zs.LICENSFIL.match(n), n)
+        for n in ("PATENTS", "EULA.txt"):
+            gh = rot_med({"name": n, "type": "file"}, extra={"%s/%s%s" % (CONTENTS, n, Q): innehall("Acme grants...")})
+            self.assertFalse(fil_beslut(gh).tillaten, n)
+
+    def test_fler_manifest(self):
+        fall = (
+            ("pom.xml", "<project><licenses><license><name>MIT License</name></license></licenses></project>", None),
+            ("pom.xml", "<project><licenses><license><name>The Apache Software License, Version 2.0</name>"
+                        "<url>x</url></license></licenses></project>", None),
+            ("pom.xml", "<project><licenses><license><name>GNU GPL v3</name></license></licenses></project>", "GNU"),
+            ("pom.xml", "<project><licenses><license><url>x</url></license></licenses></project>", "name"),
+            ("pom.xml", "<!DOCTYPE x [<!ENTITY a 'MIT'>]><project/>", "DOCTYPE"),
+            ("x.podspec", "Pod::Spec.new do |s|\n  s.license = 'MIT'\nend\n", None),
+            ("x.podspec", "Pod::Spec.new do |s|\n  s.license = { :type => 'MIT', :file => 'LICENSE' }\nend\n", None),
+            ("x.podspec", "Pod::Spec.new do |s|\n  s.license = { :type => 'BSD' }\nend\n", "BSD"),
+            ("x.podspec", "Pod::Spec.new do |s|\n  s.license = LIC\nend\n", "enkel"),
+            ("x.nuspec", '<package><metadata><license type="expression">MIT</license></metadata></package>', None),
+            ("x.nuspec", '<package><metadata><license type="expression">GPL-3.0-only</license></metadata></package>',
+             "GPL-3.0-only"),
+            ("x.nuspec", "<package><metadata><licenseUrl>https://x</licenseUrl></metadata></package>", "licenseUrl"),
+            ("x.nuspec", '<package><metadata><license type="file">LICENSE</license></metadata></package>', None),
+            ("DESCRIPTION", "Package: x\nLicense: MIT + file LICENSE\n", None),
+            ("DESCRIPTION", "Package: x\nLicense: GPL-3\n", "GPL-3"),
+            ("x.cabal", "name: x\nlicense: MIT\nlicense-file: LICENSE\n", None),
+            ("x.cabal", "name: x\nlicense: BSD3\n", "BSD3"),
+            ("mix.exs", 'defp package do\n  [licenses: ["Apache-2.0"]]\nend\n', None),
+            ("mix.exs", 'defp package do\n  [licenses: ["EPL-2.0"]]\nend\n', "EPL-2.0"),
+            ("mix.exs", "defp package do\n  [licenses: @lic]\nend\n", "enkel"),
+            ("jsr.json", '{"name": "@a/x", "license": "MIT"}', None),
+            ("jsr.json", '{"name": "@a/x", "license": "BUSL-1.1"}', "BUSL-1.1"),
+        )
+        for namn, text, fel in fall:
+            self.assertTrue(zs.MANIFEST.match(namn), namn)
+            o = zs.manifest_fel(namn, text, ("LICENSE", "src", namn))
+            if fel is None:
+                self.assertIsNone(o, (namn, text))
+            else:
+                self.assertIsNotNone(o, (namn, text))
+                self.assertIn(fel, o, (namn, text))
+        gh = FakeGitHub(lic_ok(mapp_src=[{"name": "fast"}, {"name": "pom.xml"}],
+                               extra={CONTENTS + "/src/pom.xml" + Q: innehall(
+                                   "<project><licenses><license><name>AGPL-3.0</name></license></licenses></project>")}))
+        self.assertIn("src/pom.xml", fil_beslut(gh).orsak)
+
+    def test_nul_och_ogiltig_utf8_nekas(self):
+        import base64
+        for raa in (MIT_FULL.encode() + b"\x00", MIT_FULL.encode() + b"\xff\xfe", b"\xc3\x28"):
+            for nyckel in (CONTENTS + "/LICENSE" + Q, CONTENTS + "/src/fast/cache.py" + Q):
+                svar = lic_ok()
+                svar[nyckel] = (200, {"type": "file", "path": nyckel[len(CONTENTS) + 1:-len(Q)], "encoding": "base64",
+                                      "content": base64.b64encode(raa).decode()})
+                b = fil_beslut(FakeGitHub(svar))
+                self.assertFalse(b.tillaten, (nyckel, raa[-3:]))
+                self.assertIn("UTF-8", b.orsak)
+
+    def test_undermodul_i_listningen_nekas(self):
+        for post in ({"name": "lib", "type": "file", "size": 0, "download_url": None,
+                      "git_url": "https://api.github.com/repos/acme/lib/git/trees/" + SHA},
+                     {"name": "lib", "type": "file", "git_url": "https://api.github.com/repos/acme/x/git/trees/" + SHA},
+                     {"name": "lib", "type": "file", "size": 0, "download_url": None}):
+            for gh in (rot_med(post), FakeGitHub(lic_ok(mapp_src=[{"name": "fast"}, post]))):
+                b = fil_beslut(gh)
+                self.assertFalse(b.tillaten, post)
+                self.assertIn("undermodul", b.orsak)
+        tom = {"name": "tom.txt", "type": "file", "size": 0, "download_url": "https://raw/x",
+               "git_url": "https://api.github.com/repos/acme/fastlib/git/blobs/" + SHA}
+        self.assertTrue(fil_beslut(rot_med(tom)).tillaten)
+
+    def test_fillagen_i_scout_pr(self):
+        gren = "zeus-scout/snabb-cache"
+        filer = [("scout/snabb-cache/cache.py", "added"), ("scout/snabb-cache/run.sh", "added")]
+        for lagen, ok in (({"scout/snabb-cache/cache.py": "100644", "scout/snabb-cache/run.sh": "100755"}, True),
+                          ({"scout/snabb-cache/cache.py": "100644", "scout/snabb-cache/run.sh": "120000"}, False),
+                          ({"scout/snabb-cache/cache.py": "160000", "scout/snabb-cache/run.sh": "100644"}, False),
+                          ({"scout/snabb-cache/cache.py": "100644"}, False)):
+            ok2, fel = zs.validera_pr(rapport(), gren, filer, None, PROJEKT, lagen=lagen)
+            self.assertEqual(ok2, ok, (lagen, fel))
+            if not ok:
+                self.assertTrue(any("filläge" in f for f in fel), fel)
+
+    def test_lagen_lases_ur_git_trees(self):
+        rot, scout = "a" * 40, "b" * 40
+        gh = FakeGitHub({
+            "/repos/o/r/git/trees/" + rot: (200, {"truncated": False, "tree": [
+                {"path": "scout", "type": "tree", "sha": scout, "mode": "040000"},
+                {"path": "README.md", "type": "blob", "sha": "c" * 40, "mode": "100644"}]}),
+            "/repos/o/r/git/trees/%s?recursive=1" % scout: (200, {"truncated": False, "tree": [
+                {"path": "snabb-cache", "type": "tree", "mode": "040000", "sha": "d" * 40},
+                {"path": "snabb-cache/cache.py", "type": "blob", "mode": "100644", "sha": "e" * 40},
+                {"path": "snabb-cache/lank", "type": "blob", "mode": "120000", "sha": "f" * 40},
+                {"path": "snabb-cache/mod", "type": "commit", "mode": "160000", "sha": "0" * 40}]})})
+        self.assertEqual(zs.scout_lagen(gh, "o/r", rot), {"scout/snabb-cache/cache.py": "100644",
+                                                          "scout/snabb-cache/lank": "120000",
+                                                          "scout/snabb-cache/mod": "160000"})
+        self.assertIsNone(zs.scout_lagen(FakeGitHub(), "o/r", rot))
+        self.assertIsNone(zs.scout_lagen(gh, "o/r", "main"))
+        trunk = FakeGitHub({**gh.svar, "/repos/o/r/git/trees/%s?recursive=1" % scout: (200, {"truncated": True,
+                                                                                              "tree": []})})
+        self.assertIsNone(zs.scout_lagen(trunk, "o/r", rot))
+
+    def test_cli_laser_lagen_och_nekar_symlank(self):
+        import os
+        from unittest import mock
+        head, scout = "a" * 40, "b" * 40
+        svar = {**lic_ok(),
+                "/repos/o/r/pulls/5/files?per_page=100&page=1": (200, [{"filename": "scout/snabb-cache/cache.py",
+                                                                         "status": "added"}]),
+                "/repos/o/r/pulls/5": (200, {"head": {"sha": head}}),
+                "/repos/o/r/git/trees/" + head: (200, {"tree": [{"path": "scout", "type": "tree", "sha": scout}]})}
+        for mode, kod in (("100644", 0), ("120000", 1)):
+            svar["/repos/o/r/git/trees/%s?recursive=1" % scout] = (200, {"tree": [
+                {"path": "snabb-cache/cache.py", "type": "blob", "mode": mode}]})
+            gh = FakeGitHub(svar)
+            with mock.patch.object(zs, "GitHubLasare", lambda *a, **k: gh), \
+                    mock.patch.dict(os.environ, {"PR_BODY": rapport(), "PR_HEAD_REF": "zeus-scout/snabb-cache",
+                                                 "SUPABASE_URL": "", "GITHUB_STEP_SUMMARY": ""}):
+                self.assertEqual(zs.main(["validera", "--pr", "5", "--repo", "o/r"]), kod, mode)
+
+
+# Omnämnanden som bara omnämnandeprovet fångar (inget förbjudet namn i dem).
+BARA_OMNAMNANDE = ("Licensed under the Acme Community License.", "License: Acme-1.0", "Licensed under the ISC license.",
+                   "MIT-style license", "Apache licensed", "@license Acme-1.0")
+
+
+class Mutationer(unittest.TestCase):
+    """Mutationsprov: varje ny kontroll bär sina sondfall. Stängs den av släpps sondfallen igenom."""
+
+    def test_omnamnandena_nekas(self):
+        for t in BARA_OMNAMNANDE:
+            self.assertIsNotNone(zs.granska_text("# %s\n" % t), t)
+
+    def test_utan_omnamnandena_slapps_de_igenom(self):
+        with unittest.mock.patch.object(zs, "OMNAMNANDE", ()), unittest.mock.patch.object(zs, "LICENS_RAD",
+                                                                                          re.compile(r"(?!)")):
+            for t in BARA_OMNAMNANDE:
+                self.assertIsNone(zs.granska_text("# %s\n" % t), t)
+
+    def test_utan_entydighetsprovet_slapps_de_igenom(self):
+        with unittest.mock.patch.object(zs, "_entydig", lambda f: True):
+            for t in BARA_OMNAMNANDE:
+                self.assertIsNone(zs.granska_text("# %s\n" % t), t)
+
+    def test_utan_de_nya_namnen_slapps_sonderna_igenom(self):
+        gamla = tuple(x for x in zs.FORBJUDEN_TEXT if x[1] in ("GNU GPL (GPL-familjen)", "NonCommercial"))
+        with unittest.mock.patch.object(zs, "FORBJUDEN_TEXT", gamla), \
+                unittest.mock.patch.object(zs, "OMNAMNANDE", ()), \
+                unittest.mock.patch.object(zs, "LICENS_RAD", re.compile(r"(?!)")):
+            self.assertTrue(all(zs.granska_text("# %s\n" % t) is None for t in SONDER))
+
+    def test_utan_mallresten_slapps_tillagget_igenom(self):
+        gh = FakeGitHub(lic_ok(mapp_fast=[{"name": "cache.py"}, {"name": "LICENSE"}],
+                               extra={CONTENTS + "/src/fast/LICENSE" + Q: innehall(MIT_FULL + TILLAGG)}))
+        with unittest.mock.patch.object(zs, "MAX_REST", 10_000):
+            self.assertTrue(fil_beslut(gh).tillaten)
+        self.assertFalse(fil_beslut(gh).tillaten)
+
+    def test_utan_attributionskravet_godtas_rapporten(self):
+        gh = rot_med({"name": "NOTICE", "type": "file"}, extra={CONTENTS + "/NOTICE" + Q: innehall(NOTICE_TEXT)})
+        args = (rapport(), "zeus-scout/snabb-cache", [("scout/snabb-cache/cache.py", "added")], gh, PROJEKT)
+        self.assertFalse(zs.validera_pr(*args)[0])
+        with unittest.mock.patch.object(zs, "notis_rader", lambda text: ()):
+            self.assertTrue(zs.validera_pr(*args)[0])
+
+    def test_all_rights_reserved_utan_licens(self):
+        self.assertIsNotNone(zs.granska_text("All rights reserved.\n"))
+        with unittest.mock.patch.object(zs, "ALLA_RATTIGHETER", re.compile(r"(?!)")):
+            self.assertIsNone(zs.granska_text("All rights reserved.\n"))
 
 
 if __name__ == "__main__":
