@@ -17,15 +17,16 @@ from cloud.preview_flow import _uuid
 from cloud.rpc_http import CloudRPC, HOST as SUPABASE_HOST
 from cloud.publish_flow import DatabaseDenied
 from cloud.publish_validate import _json
-from cloud.github_app import installation_token, installation_token_import, IMPORT_READ_PERMISSIONS
+from cloud.github_app import AppTokenError, installation_token, installation_token_import, IMPORT_READ_PERMISSIONS
 
 REPO = 'Carneteg/zeus-produkter'
 PROVISIONING_APPROVED = True  # owner request 2026-10-20; reviewed infrastructure only
 
 
 class Blocked(Exception):
-    def __init__(self, service, code, status=None):
-        self.service, self.code, self.status = service, code, status
+    # reason: 237, a short fixed text for the owner (never a provider message, key or token).
+    def __init__(self, service, code, status=None, reason=None):
+        self.service, self.code, self.status, self.reason = service, code, status, reason
         super().__init__('Infrastructure preparation blocked')
 
 
@@ -253,6 +254,19 @@ def prepare(job, *, rpc, github_token, vercel_token, request=bounded_request):
     return {'status':'klar','repo_id':str(repo['id']),'repo_sha':sha,'vercel_project':project['id']}
 
 
+def import_token(owner, name, app_id, app_key, **kwargs):
+    """237: the read-only token for an imported repository. An app that is not installed on the repository is a
+    visible permission hindrance (404), not a generic credentials failure."""
+    try:
+        return installation_token_import(owner, name, app_id, app_key, **kwargs)
+    except AppTokenError as error:
+        if error.args and error.args[0] == 'not_installed':
+            raise Blocked('github', 'permission', 404,
+                          'GitHub svarade 404: appen Zeus byggare är inte installerad på ' + owner + '/' + name) from None
+        raise Blocked('github', 'credentials', None,
+                      'ingen läsnyckel för ' + owner + '/' + name + ' (appen Zeus byggare)') from None
+
+
 def _ref_path(branch):
     if (not isinstance(branch, str) or not 1 <= len(branch) <= 200
             or not re.fullmatch(r'[A-Za-z0-9._/-]+', branch) or '..' in branch or branch.startswith('/')):
@@ -267,11 +281,7 @@ def verify_import(job, *, gh, gate):
     status, repo = gh.call(path)
     if status != 200:
         gh.denied(status, repo)
-    if (not isinstance(repo, dict) or not isinstance(repo.get('full_name'), str)
-            or repo['full_name'].lower() != job['repo'].lower()
-            or repo.get('archived') or repo.get('disabled')
-            or type(repo.get('id')) is not int or repo['id'] <= 0):
-        raise Blocked('github', 'configuration')
+    check_import_repo(job, repo)
     # 237: a repository with the same name but another id is another repository; never adopted.
     if job.get('repo_id') is not None and str(repo['id']) != job['repo_id']:
         raise Blocked('github', 'conflict')
@@ -284,12 +294,45 @@ def verify_import(job, *, gh, gate):
     return {'status': 'klar', 'repo_id': str(repo['id']), 'repo_sha': head}
 
 
+def check_import_repo(job, repo):
+    """237: the repository is the one the owner named, owned by that account, not a fork and not archived."""
+    owner = repo.get('owner') if isinstance(repo, dict) else None
+    if (not isinstance(repo, dict) or not isinstance(repo.get('full_name'), str)
+            or repo['full_name'].lower() != job['repo'].lower()
+            or type(repo.get('id')) is not int or repo['id'] <= 0):
+        raise Blocked('github', 'configuration', None, 'GitHub gav ett annat repo än ' + job['repo'])
+    if repo.get('fork') is not False:
+        raise Blocked('github', 'configuration', None, job['repo'] + ' är en fork (eller okänt); bara ägarens egna repon')
+    if repo.get('archived') or repo.get('disabled'):
+        raise Blocked('github', 'configuration', None, job['repo'] + ' är arkiverat eller avstängt')
+    if (not isinstance(owner, dict) or not isinstance(owner.get('login'), str)
+            or owner['login'].lower() != job['repo'].split('/')[0].lower()):
+        raise Blocked('github', 'configuration', None, 'ägaren av ' + job['repo'] + ' stämmer inte med importen')
+
+
 # ================================================================ 237: projektets underlag, skrivskyddat
 
-UNDERLAG_JOB_KEYS = {'project_id', 'lease', 'run_id', 'omgang', 'repo', 'repo_id', 'importerad', 'las_forst', 'filer'}
+UNDERLAG_JOB_KEYS = {'project_id', 'lease', 'run_id', 'omgang', 'repo', 'repo_id', 'importerad', 'djup', 'las_forst', 'filer'}
 UTDRAG_MAX = 12000
 RPC_MAX = 36000
 MAX_FILES = 40
+# 237: the deep read (djup) reads every text file in the repository within these bounds, the same as the database's
+# (600 excerpts, 600 000 characters per round). Large files are split into parts that overlap by more than the
+# longest quotation the database accepts (300 characters), so that every quotation fits in one part.
+DJUP_MAX_FILES = 600
+DJUP_MAX_CHARS = 600000
+DJUP_FILE_MAX_BYTES = 200_000
+DJUP_PART = 11000
+DJUP_OVERLAP = 400
+DJUP_MAX_PARTS = 20
+TEXT_SUFFIXES = ('.md', '.mdx', '.txt', '.rst', '.adoc', '.json', '.jsonc', '.yml', '.yaml', '.toml', '.ini', '.cfg',
+                 '.py', '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts', '.vue', '.svelte', '.astro',
+                 '.html', '.htm', '.css', '.scss', '.sass', '.less', '.sql', '.sh', '.bash', '.ps1', '.rb', '.go',
+                 '.rs', '.java', '.kt', '.kts', '.swift', '.m', '.h', '.c', '.cc', '.cpp', '.hpp', '.cs', '.php',
+                 '.graphql', '.gql', '.prisma', '.proto', '.xml', '.svg', '.env.example', '.gitignore', '.dockerignore')
+TEXT_NAMES = ('Dockerfile', 'Makefile', 'Procfile', 'LICENSE', 'CNAME', '.nvmrc', '.npmrc', '.editorconfig')
+LOCK_FILES = ('package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'Cargo.lock', 'poetry.lock',
+              'Gemfile.lock', 'composer.lock', 'go.sum', 'uv.lock')
 DEPENDENCY_FILES = ('package.json', 'app.json', 'app.config.js', 'app.config.ts', 'eas.json', 'requirements.txt',
                     'pyproject.toml', 'Cargo.toml', 'go.mod', 'Gemfile', 'composer.json', 'deno.json')
 TREE_SKIP = ('node_modules/', '.git/', 'vendor/', 'dist/', 'build/', '.expo/', 'Pods/', 'wiki/images/')
@@ -300,6 +343,7 @@ def underlag_identity(job):
     if (not isinstance(job, dict) or set(job) != UNDERLAG_JOB_KEYS or not _uuid(job['project_id'])
             or not _uuid(job['lease']) or type(job['run_id']) is not int or job['run_id'] <= 0
             or type(job['omgang']) is not int or job['omgang'] <= 0 or job['importerad'] not in (True, False)
+            or job['djup'] not in ('standard', 'djup')
             or not (job['repo'] is None or imported_repo(job['repo']))
             or (job['importerad'] and job['repo'] is None)
             or (job['repo'] is not None and not (isinstance(job['repo_id'], str) and re.fullmatch('[1-9][0-9]{0,19}', job['repo_id'])))
@@ -321,12 +365,42 @@ def underlag_identity(job):
     return job
 
 
-def _utdrag(kalla, sokvag, text, sha=None, last=True, avkortad=False):
+def _utdrag(kalla, sokvag, text, sha=None, last=True, avkortad=False, del_=1):
     text = (text or '').replace('\x00', '')
     if len(text) > UTDRAG_MAX:
         text, avkortad = text[:UTDRAG_MAX], True
     return {'kalla': kalla, 'sokvag': sokvag[:300], 'sha': sha or '', 'text': text, 'last': bool(last and text.strip()),
-            'avkortad': avkortad}
+            'avkortad': avkortad, 'del': del_}
+
+
+def _escaped(c):
+    return 1 if ' ' <= c <= '~' and c not in '"\\' else (12 if ord(c) > 0xFFFF else 6)
+
+
+def _parts(text):
+    """237 (djup): split a large file into overlapping parts of at most DJUP_PART characters and an RPC-safe escaped
+    size (non-ASCII text is escaped in the request); True when the file was longer than the parts."""
+    budget = RPC_MAX - 2000
+    out, start = [], 0
+    while start < len(text) and len(out) < DJUP_MAX_PARTS:
+        end, size = start, 0
+        while end < len(text) and end - start < DJUP_PART:
+            size += _escaped(text[end])
+            if size > budget:
+                break
+            end += 1
+        out.append(text[start:end])
+        if end >= len(text):
+            return out, False
+        start = max(end - DJUP_OVERLAP, start + 1)
+    return out, start < len(text)
+
+
+def is_text_path(path):
+    name = path.rsplit('/', 1)[-1]
+    if name in LOCK_FILES or name.endswith('.min.js') or name.endswith('.min.css') or name.endswith('.map'):
+        return False
+    return name in TEXT_NAMES or name.lower().endswith(TEXT_SUFFIXES)
 
 
 def _fits(project, fil):
@@ -378,23 +452,29 @@ def collect(job, *, gh, storage):
         status, repo = gh.call(path)
         if status != 200:
             gh.denied(status, repo)
-        if not isinstance(repo, dict) or not isinstance(repo.get('full_name'), str) \
+        if job['importerad']:
+            check_import_repo(job, repo)
+        elif not isinstance(repo, dict) or not isinstance(repo.get('full_name'), str) \
                 or repo['full_name'].lower() != job['repo'].lower():
-            raise Blocked('github', 'configuration')
+            raise Blocked('github', 'configuration', None, 'GitHub gav ett annat repo än ' + job['repo'])
         if str(repo.get('id')) != job['repo_id']:
-            raise Blocked('github', 'conflict')
+            raise Blocked('github', 'conflict', None, job['repo'] + ' har ett annat repo_id än vid importen')
         status, ref = gh.call(path + '/git/ref/heads/' + _ref_path(repo.get('default_branch')))
         head = ref.get('object', {}).get('sha') if isinstance(ref, dict) else None
         if status != 200 or not _sha(head):
             gh.denied(status, ref)
         status, tree = gh.call(path + '/git/trees/' + head + '?recursive=1', maximum=4_000_000)
-        paths = []
+        paths, blobs = [], {}
         if status == 200 and isinstance(tree, dict) and isinstance(tree.get('tree'), list):
-            paths = [t['path'] for t in tree['tree'] if isinstance(t, dict) and t.get('type') == 'blob'
-                     and isinstance(t.get('path'), str) and not any(t['path'].startswith(x) for x in TREE_SKIP)
-                     and '/node_modules/' not in t['path']]
+            for t in tree['tree']:
+                if (isinstance(t, dict) and t.get('type') == 'blob' and isinstance(t.get('path'), str)
+                        and not any(t['path'].startswith(x) for x in TREE_SKIP) and '/node_modules/' not in t['path']):
+                    paths.append(t['path'])
+                    blobs[t['path']] = t
             out.append(_utdrag('struktur', '(struktur)', '\n'.join(paths[:1500]), tree.get('sha') if _sha(tree.get('sha')) else None,
                                avkortad=len(paths) > 1500 or bool(tree.get('truncated'))))
+        elif status in (401, 403, 404):
+            gh.denied(status, tree)
         status, commits = gh.call(path + '/commits?sha=' + head + '&per_page=15')
         if status == 200 and isinstance(commits, list):
             rows = []
@@ -419,7 +499,43 @@ def collect(job, *, gh, storage):
                 out.append(_utdrag('repo', name, '', last=False))
             else:
                 gh.denied(status, content)
+        if job['djup'] == 'djup':
+            return out + deep_read(path, head, paths, blobs, gh, set(wanted), out)
     return out[:MAX_FILES]
+
+
+def deep_read(path, head, paths, blobs, gh, done, already):
+    """237 (djup): every text file within the bounds, read-only through the blob API, large files in parts."""
+    out = []
+    chars = sum(len(u['text']) for u in already)
+    count = len(already)
+    for name in paths:
+        if name in done or not is_text_path(name):
+            continue
+        blob = blobs.get(name) or {}
+        size, sha = blob.get('size'), blob.get('sha')
+        if type(size) is not int or size > DJUP_FILE_MAX_BYTES or not _sha(sha):
+            continue
+        if count >= DJUP_MAX_FILES or chars >= DJUP_MAX_CHARS:
+            break
+        status, content = gh.call(path + '/git/blobs/' + sha, maximum=int(size * 1.4) + 4096)
+        if status != 200 or not isinstance(content, dict) or content.get('encoding') != 'base64':
+            if status in (401, 403):
+                gh.denied(status, content)
+            continue
+        try:
+            data = base64.b64decode(content.get('content') or '')
+        except Exception:
+            continue
+        if b'\x00' in data[:8000]:
+            continue  # binary despite the name
+        parts, cut = _parts(data.decode('utf-8', 'replace'))
+        for i, part in enumerate(parts, 1):
+            if count >= DJUP_MAX_FILES or chars + len(part) > DJUP_MAX_CHARS:
+                break
+            out.append(_utdrag('repo', name, part, sha, avkortad=cut and i == len(parts), del_=i))
+            count, chars = count + 1, chars + len(part)
+    return out
 
 
 def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_request):
@@ -434,7 +550,12 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
             rpc('zeus_projekt_underlag_fil', dict(args, p_fil=_fits(job['project_id'], fil)))
         result = {'status': 'klar', 'code': None}
     except Blocked as error:
+        # 237: the reason is shown to the owner; a fixed text from this module, never a provider message.
         result = {'status': 'blockerad', 'code': error.code}
+        reason = error.reason or (('GitHub svarade ' + str(error.status) + ' på ' + str(job.get('repo')))
+                                  if error.status else None)
+        if isinstance(reason, str) and len(reason.strip()) >= 3:
+            result['orsak'] = reason.strip()[:200]
     try:
         receipt = rpc('zeus_projekt_underlag_klar', dict(args, p_result=result))
     except DatabaseDenied:
@@ -621,7 +742,7 @@ def main():
                 if kind=='github' and job.get('importerad'):
                     # 237: a read-only token for exactly the imported repository (the app installed on it).
                     owner, name = job['repo'].split('/')
-                    return installation_token_import(owner, name, app_id, app_key)
+                    return import_token(owner, name, app_id, app_key)
                 if kind=='github' and job['repo']!=REPO:
                     # 186: a short-lived token from the GitHub App, installed only in the projects' organisation.
                     return installation_token(job['repo'].split('/')[0],
@@ -630,6 +751,8 @@ def main():
                     return os.environ['ZEUS_PRODUKTER_TOKEN']
                 return rpc('zeus_projekt_infra_nyckel', {'p_project':job['project_id'],
                     'p_lease':job['lease'],'p_run_id':run,'p_kind':kind})
+            except Blocked:
+                raise
             except Exception:
                 raise Blocked(kind,'credentials') from None
         # A bounded batch, no model calls and no generated-code execution.
@@ -645,11 +768,13 @@ def main():
             try:
                 owner, name = job['repo'].split('/')
                 if job['importerad']:
-                    return installation_token_import(owner, name, app_id, app_key)
+                    return import_token(owner, name, app_id, app_key)
                 return installation_token(owner, app_id, app_key, permissions=IMPORT_READ_PERMISSIONS,
                                           repositories=[name])
+            except Blocked:
+                raise
             except Exception:
-                raise Blocked('github', 'credentials') from None
+                raise Blocked('github', 'credentials', None, 'ingen läsnyckel för ' + job['repo'] + ' (appen Zeus byggare)') from None
         def storage(path):
             headers = {'apikey': key, 'Accept': 'application/octet-stream'}
             if not key.startswith('sb_secret_'):

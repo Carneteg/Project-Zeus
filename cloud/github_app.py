@@ -182,6 +182,10 @@ def installation_token_import(owner, repo, app_id, key_pem, *, request=bounded_r
     try:
         status, raw = request('api.github.com', '/repos/' + owner + '/' + repo + '/installation',
                               headers, 65536, method='GET')
+        if status == 404:
+            # 237: the app is not installed on this repository (GitHub also answers 404 for a private repository
+            # the app cannot see). A distinct, visible reason instead of a generic credentials failure.
+            raise AppTokenError('not_installed')
         value = json.loads(raw)
         installation = value.get('id') if isinstance(value, dict) else None
         account = (value.get('account') or {}).get('login') if isinstance(value, dict) else None

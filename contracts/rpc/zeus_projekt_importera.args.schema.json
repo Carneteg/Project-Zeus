@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/rpc/zeus_projekt_importera.args.v1.json",
   "title": "RPC zeus_projekt_importera(): ägaren importerar ett befintligt GitHub-repo som projektcell (237)",
-  "description": "Bara ägaren (is_admin), aldrig service_role eller anon. Idempotent på repot: samma repo ger tillbaka samma projekt med ny=false. Repot verifieras bara (appen Zeus byggare med läsrätt); det skapas, seedas eller skrivs aldrig över. Inget byggs förrän ägaren svarat Proceed på projektets baslinje. Med baslinje sparas en färdig rapport som version 1 och läggs som fråga i beslutskön; ägaren svarar där. Fel kommer som zeus_spärr.",
+  "description": "Bara ägaren (is_admin), aldrig service_role eller anon. Idempotent på repot: samma repo ger tillbaka samma projekt med ny=false. Repots ägare är Carneteg eller projektorganisationen (projekt.github_org); en annan ägare, en fork och ett arkiverat repo nekas. Repot verifieras bara (appen Zeus byggare med läsrätt); det skapas, seedas eller skrivs aldrig över. Inget byggs förrän ägaren svarat Proceed på projektets baslinje. Med baslinje sparas en färdig rapport som version 1 och läggs som fråga i beslutskön; ägaren svarar där. Fel kommer som zeus_spärr.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -93,7 +93,8 @@
             "rapport_md",
             "action_plan",
             "framtid",
-            "gap"
+            "gap",
+            "admin_sida"
           ],
           "properties": {
             "rapport_md": {
@@ -165,7 +166,8 @@
                   "nr",
                   "steg",
                   "flyttar",
-                  "utfall"
+                  "utfall",
+                  "klass"
                 ],
                 "properties": {
                   "nr": {
@@ -189,12 +191,55 @@
                       "bygg",
                       "agare"
                     ]
+                  },
+                  "klass": {
+                    "enum": [
+                      "A",
+                      "B"
+                    ],
+                    "description": "Beslutsklassen i docs/zeus/AUTONOMI.md: A internt (Zeus själv), B affär (rör andra människor första gången)."
                   }
                 }
               }
+            },
+            "admin_sida": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "finns",
+                "text"
+              ],
+              "properties": {
+                "finns": {
+                  "type": "boolean"
+                },
+                "sokvagar": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 600
+                }
+              },
+              "description": "Finns en adminsida eller testsida där ägaren provar och styr projektet? Med sokvagar när den finns."
             }
           },
           "description": "En färdig rapport som blir version 1 och en fråga i beslutskön. Ägaren svarar Proceed eller Adjust där; inget svar tas emot med importen."
+        },
+        "djup": {
+          "enum": [
+            "standard",
+            "djup"
+          ],
+          "description": "Läsdjupet för baslinjen: standard (läs-först, beroenden, struktur, commits) eller djup (alla textfiler i repot, i delar). Standard om det utelämnas."
         }
       }
     }

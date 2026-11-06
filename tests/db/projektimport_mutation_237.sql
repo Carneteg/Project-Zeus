@@ -193,16 +193,6 @@ select pg_temp.mutera('zeus_byggplan_baslinje_guard()',
   'if v_traff is not null then', 'if false then', 'skyddade sökvägar');
 rollback;
 
--- Kunddata
-begin;
-select pg_temp.mutera('zeus_vaxel_kunddata_guard()',
-  'or t.goal ~ ''^\[TEXTLÄGE\] \[(BYGGPLAN|PROJEKTANALYS) ''', '', 'kunddata');
-rollback;
-begin;
-select pg_temp.mutera('zeus_vaxel_kunddata_guard()',
-  'if v_slug is distinct from ''zeus'' or new.exekverare = ''zeus-dialog'' then', 'if false then', 'kunddata');
-rollback;
-
 -- Den lämnade baslinjen
 begin;
 select pg_temp.mutera('zeus_baslinje_seed(uuid,jsonb)',
@@ -307,8 +297,67 @@ select pg_temp.mutera('zeus_aterstall_kontroll(uuid,text,text)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_projekt_importera(jsonb)',
-  'if lower(split_part(v_repo, ''/'', 1)) = lower(', 'if false and lower(split_part(v_repo, ''/'', 1)) = lower(',
-  'ett repo i projektorganisationen importeras aldrig');
+  'if not zeus_projekt_import_repo_giltigt(v_repo) then', 'if false then',
+  'bara ägarens repon');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_import_repo_giltigt(text)',
+  'and lower(split_part(p_repo, ''/'', 1)) in', 'and lower(split_part(p_repo, ''/'', 1)) not in', 'bara ägarens repon');
+rollback;
+
+-- Adminsidan och beslutsklassen i gapet
+begin;
+select pg_temp.mutera('zeus_framtid_kontroll(jsonb,jsonb)',
+  'or jsonb_typeof(s -> ''klass'') is distinct from ''string'' or s ->> ''klass'' not in (''A'', ''B'')', 'or false',
+  'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_kontroll(uuid,integer,jsonb)',
+  'if jsonb_typeof(r -> ''admin_sida'') is distinct from ''object'' or jsonb_typeof(r #> ''{admin_sida,finns}'') is distinct from ''boolean'' then',
+  'if false then', 'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_kontroll(uuid,integer,jsonb)',
+  'if v_adm is not null then', 'if false then', 'läsdjup');
+rollback;
+begin;
+select pg_temp.mutera('zeus_baslinje_kontroll(uuid,integer,jsonb)',
+  'n := n + zeus_pastaende_kontroll(p, p_omgang, ''nulage.admin_sida'', r -> ''admin_sida'', true);', 'null;',
+  'rapporten kräver äkta filcitat');
+rollback;
+
+-- Läsdjupet och läshindret
+begin;
+select pg_temp.mutera('zeus_projekt_underlag_fil(uuid,uuid,bigint,jsonb)',
+  'or ((p_fil ->> ''del'')::int > 1 and k.djup <> ''djup'')', '', 'läsdjup');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'update zeus_projekt_underlag_ko set djup = coalesce(p ->> ''djup'', ''standard'') where project_id = v_projekt;', 'null;',
+  'läsdjup');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_underlag_klar(uuid,uuid,bigint,jsonb)',
+  'and u.last and u.kalla = ''repo'') then', 'and u.last) then', 'läsdjup');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_underlag_klar(uuid,uuid,bigint,jsonb)',
+  'perform zeus_import_hinder_fraga(p_project, ''underlag'', c, v_hinder);', 'null;', 'läsdjup');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_infra_resultat(uuid,uuid,bigint,jsonb)',
+  'if j.importerad then
+      perform zeus_import_hinder_fraga(', 'if false then
+      perform zeus_import_hinder_fraga(',
+  'importerad infra verifieras');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_underlag_djup(uuid,text)',
+  'if not zeus_agarens_session() then', 'if false then', 'läsdjup', false);
+rollback;
+begin;
+select pg_temp.mutera('zeus_planeringsmal_baslinje(uuid,text)',
+  'then E''\n\nRepot är privat', 'and false then E''\n\nRepot är privat', 'Proceed låser upp');
 rollback;
 begin;
 select pg_temp.mutera('zeus_import_tillaten()',

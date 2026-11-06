@@ -17,6 +17,7 @@
     "skyddade_sokvagar": [
       "eas.json"
     ],
-    "publicering_vid_merge": true
+    "publicering_vid_merge": true,
+    "djup": "djup"
   }
 }

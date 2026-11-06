@@ -21,11 +21,15 @@ KEY = '-----BEGIN PRIVATE KEY-----\nsynthetic\n-----END PRIVATE KEY-----\n'
 class GitHubFake:
     """Answers GET only; any write fails the test."""
 
-    def __init__(self, test, branch='main', repo_id=1261338101, full_name='Carneteg/Mingle'):
+    def __init__(self, test, branch='main', repo_id=1261338101, full_name='Carneteg/Mingle', fork=False, owner=None):
         self.test, self.branch, self.repo_id, self.full_name = test, branch, repo_id, full_name
+        self.fork, self.owner = fork, owner or full_name.split('/')[0]
         self.calls = []
         self.files = {'AGENTS.md': b'# Agents\nRead docs first.', 'README.md': 'Mingle är gratis.'.encode(),
-                      'package.json': b'{"dependencies": {"expo": "57.0.0"}}'}
+                      'package.json': b'{"dependencies": {"expo": "57.0.0"}}',
+                      'src/App.tsx': b'export default function App() { return null }',
+                      'src/screens/AdminScreen.tsx': ('// Admin\n' + 'const rad = 1;\n' * 1500).encode(),
+                      'assets/logo.png': b'\x89PNG\x00\x00', 'package-lock.json': b'{}'}
 
     def __call__(self, host, path, headers, maximum, *, method='GET', body=None):
         self.calls.append((host, path, method))
@@ -35,16 +39,24 @@ class GitHubFake:
         if path.lower().startswith(base.lower()):  # GitHub names are case-insensitive
             path = base + path[len(base):]
         if path == base:
-            return 200, json.dumps({'id': self.repo_id, 'full_name': self.full_name, 'private': True,
-                                    'default_branch': self.branch}).encode()
+            return 200, json.dumps({'id': self.repo_id, 'full_name': self.full_name, 'private': True, 'fork': self.fork,
+                                    'owner': {'login': self.owner}, 'default_branch': self.branch}).encode()
         if path == base + '/git/ref/heads/' + self.branch:
             return 200, json.dumps({'object': {'sha': 'a' * 40}}).encode()
         if path == base + '/git/trees/' + 'a' * 40 + '?recursive=1':
             return 200, json.dumps({'sha': 'b' * 40, 'tree': [
-                {'path': p, 'type': 'blob'} for p in ['package.json', 'src/App.tsx', 'node_modules/x/index.js']]}).encode()
+                {'path': p, 'type': 'blob', 'size': len(self.files.get(p, b'x')), 'sha': hashlib.sha1(p.encode()).hexdigest()}
+                for p in ['package.json', 'src/App.tsx', 'node_modules/x/index.js', 'src/screens/AdminScreen.tsx',
+                          'assets/logo.png', 'package-lock.json']]}).encode()
         if path.startswith(base + '/commits?sha=' + 'a' * 40):
             return 200, json.dumps([{'sha': 'c' * 40, 'commit': {'message': 'Pilot fix\n\nbody',
                                                                  'committer': {'date': '2026-11-02T10:00:00Z'}}}]).encode()
+        if path.startswith(base + '/git/blobs/'):
+            sha = path[len(base + '/git/blobs/'):]
+            for name, data in self.files.items():
+                if hashlib.sha1(name.encode()).hexdigest() == sha:
+                    return 200, json.dumps({'encoding': 'base64', 'content': base64.b64encode(data).decode()}).encode()
+            return 404, b'{}'
         if path.startswith(base + '/contents/'):
             name = path[len(base + '/contents/'):].split('?')[0]
             self.test.assertTrue(path.endswith('?ref=' + 'a' * 40))
@@ -148,7 +160,7 @@ class ImportTokenTests(unittest.TestCase):
                                           sign=lambda m, k: b's' * 256)
 
     def test_app_not_installed_on_the_repository(self):
-        with self.assertRaises(AppTokenError):
+        with self.assertRaisesRegex(AppTokenError, 'not_installed'):
             installation_token_import('Carneteg', 'Aurefold', '12345', KEY,
                                       request=lambda *a, **k: (404, b'{"message":"Not Found"}'), sign=lambda m, k: b's' * 256)
 
@@ -158,7 +170,7 @@ class UnderlagTests(unittest.TestCase):
         self.sent = []
         self.owner_file = 'Videoutvärdering: korta klipp.'.encode()
         self.job = {'project_id': PROJECT, 'lease': LEASE, 'run_id': 9, 'omgang': 1, 'repo': 'Carneteg/Mingle', 'repo_id': '1261338101',
-                    'importerad': True, 'las_forst': ['AGENTS.md', 'docs/GO_NO_GO.md'],
+                    'importerad': True, 'djup': 'standard', 'las_forst': ['AGENTS.md', 'docs/GO_NO_GO.md'],
                     'filer': [{'id': FILE_ID, 'filnamn': 'video.md', 'typ': 'md',
                                'storage_sokvag': PROJECT + '/' + FILE_ID + '/video.md',
                                'sha256': hashlib.sha256(self.owner_file).hexdigest()}]}
@@ -192,7 +204,10 @@ class UnderlagTests(unittest.TestCase):
         self.assertIn('Pilot fix', files['(commits)']['text'])
         self.assertTrue(all(m == 'GET' for _, _, m in fake.calls))
         for f in files.values():
-            self.assertEqual(set(f), {'kalla', 'sokvag', 'sha', 'text', 'last', 'avkortad'})
+            self.assertEqual(set(f), {'kalla', 'sokvag', 'sha', 'text', 'last', 'avkortad', 'del'})
+            self.assertEqual(f['del'], 1)
+        # Standard reads no other source files.
+        self.assertNotIn('src/App.tsx', files)
 
     def test_a_changed_owner_file_is_listed_as_unreadable(self):
         run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
@@ -222,12 +237,64 @@ class UnderlagTests(unittest.TestCase):
     def test_job_shape_is_checked(self):
         for bad in (dict(self.job, repo='Carneteg/Project-Zeus'), dict(self.job, las_forst=['../x']),
                     dict(self.job, extra=1), dict(self.job, importerad=True, repo=None), dict(self.job, repo_id=None),
-                    dict(self.job, repo_id='x')):
+                    dict(self.job, repo_id='x'), dict(self.job, djup='allt')):
             with self.assertRaises(Blocked):
                 underlag_identity(bad)
         f = dict(self.job['filer'][0], storage_sokvag='44444444-4444-4444-8444-444444444444/' + FILE_ID + '/video.md')
         with self.assertRaises(Blocked):
             underlag_identity(dict(self.job, filer=[f]))
+
+    def test_deep_read_takes_every_text_file_in_overlapping_parts(self):
+        self.job['djup'] = 'djup'
+        fake = GitHubFake(self)
+        receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                   storage=lambda path: self.owner_file, request=fake)
+        self.assertEqual(receipt['status'], 'klar')
+        fils = [a['p_fil'] for n, a in self.sent if n == 'zeus_projekt_underlag_fil']
+        admin = [f for f in fils if f['sokvag'] == 'src/screens/AdminScreen.tsx']
+        self.assertGreaterEqual(len(admin), 2)
+        self.assertEqual([f['del'] for f in admin], list(range(1, len(admin) + 1)))
+        self.assertEqual(admin[0]['text'][-provision.DJUP_OVERLAP:], admin[1]['text'][:provision.DJUP_OVERLAP])
+        whole = ('// Admin\n' + 'const rad = 1;\n' * 1500)
+        self.assertTrue(all(f['text'] in whole for f in admin))
+        names = {f['sokvag'] for f in fils}
+        self.assertIn('src/App.tsx', names)
+        self.assertNotIn('assets/logo.png', names)       # binary
+        self.assertNotIn('package-lock.json', names)     # lock file
+        self.assertNotIn('node_modules/x/index.js', names)
+        self.assertTrue(all(m == 'GET' for _, _, m in fake.calls))
+        self.assertLessEqual(len(fils), provision.DJUP_MAX_FILES)
+        for f in fils:
+            self.assertLessEqual(len(json.dumps({'p_project': PROJECT, 'p_fil': f}, ensure_ascii=True)), RPC_MAX)
+
+    def test_a_fork_or_another_owner_is_refused_with_a_reason(self):
+        for fake in (GitHubFake(self, fork=True), GitHubFake(self, owner='someone-else')):
+            self.sent = []
+            receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                       storage=lambda path: self.owner_file, request=fake)
+            self.assertEqual(receipt['status'], 'blockerad')
+            sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
+            self.assertEqual(sent['code'], 'configuration')
+            self.assertTrue(sent['orsak'])
+            self.assertFalse([a for n, a in self.sent if n == 'zeus_projekt_underlag_fil' and a['p_fil']['kalla'] == 'repo'])
+
+    def test_a_private_repository_the_app_cannot_see_fails_loudly(self):
+        def missing(host, path, headers, maximum, *, method='GET', body=None):
+            return 404, b'{"message":"Not Found"}'
+        receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                   storage=lambda path: self.owner_file, request=missing)
+        self.assertEqual(receipt['status'], 'blockerad')
+        sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
+        self.assertEqual(sent['code'], 'permission')
+        self.assertIn('404', sent['orsak'])
+        self.assertLessEqual(len(json.dumps(sent, ensure_ascii=False).encode()), 512)
+
+    def test_app_not_installed_is_a_permission_hindrance_with_a_reason(self):
+        with self.assertRaises(Blocked) as e:
+            provision.import_token('Carneteg', 'Aurefold', '12345', KEY,
+                                   request=lambda *a, **k: (404, b'{"message":"Not Found"}'), sign=lambda m, k: b's' * 256)
+        self.assertEqual((e.exception.code, e.exception.status), ('permission', 404))
+        self.assertIn('inte installerad', e.exception.reason)
 
     def test_docx_text_with_stdlib(self):
         import io

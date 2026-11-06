@@ -44,7 +44,7 @@ CHECKSUMS = {
     "rpc/zeus_projekt_puls.response.schema.json": "f231f5adc05afe491147579116aa1fac875b88093ee3d5b999b57745284ab6c2",
     "rpc/zeus_projekt_tidslinje.args.schema.json": "a13e0d5e552e306a20c6b04241ea473fe421e5fea669321c947e2e6d080f44c6",
     "rpc/zeus_projekt_tidslinje.response.schema.json": "07012f56d376394f3c65839c8afe56e522efbd6330029183713574d26643e424",
-    "rpc/zeus_projekt_importera.args.schema.json": "151e2a0d174ddbaa1d6407db9d62cc1431ad0dee53bb64f6368b73b9fd0e21e0",
+    "rpc/zeus_projekt_importera.args.schema.json": "5fa33762d8fa534471dba0e512d8843da1b4d4b13e0b64d4753b86ee3b6e7845",
     "rpc/zeus_projekt_importera.response.schema.json": "ee52dc835a30857aabc2d98a5798b0b9c84ea8412af595759f5a8825a8149378",
     "rpc/zeus_riktning_korrigera.args.schema.json": "f5a51fc8f50b9db33237688b78c7c261e318c469b8aedc470d012cbbdbb39683",
     "rpc/zeus_riktning_korrigera.response.schema.json": "4208a02a9c2c3c5678bcecaf47d1c31abf2c62509528fcf50c6e552036b85a44",

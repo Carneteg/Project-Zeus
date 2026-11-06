@@ -72,57 +72,72 @@
         "steg": "Live-verifiering av tratten House Test → Moot → Banner → Patreon-intent, skrivskyddat (kräver läsåtkomst till aurefold-site)",
         "flyttar": "validering",
         "utfall": "Första mätbara konvertering",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "A"
       },
       {
         "nr": 2,
         "steg": "Dokumentdriften utanför kanon: README:s versionstabell pekar på canon/SOURCE_REGISTRY.md",
         "flyttar": "validering",
         "utfall": "En sanningskälla för agenter",
-        "typ": "bygg"
+        "typ": "bygg",
+        "klass": "A"
       },
       {
         "nr": 3,
         "steg": "Ersatta rotfiler till arkiv och standardgrenen till main, i samråd med författaren",
         "flyttar": "validering",
         "utfall": "Ren rot och skyddad standardgren",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "A"
       },
       {
         "nr": 4,
         "steg": "Juridiskt paket utanför kanon: LICENSE och upphovsrättsrad, AI-transparensrad för bilder och översättningar, ansvarig och lagringstider i privacy.html",
         "flyttar": "intakt",
         "utfall": "Tål granskning från KDP, Kickstarter och Patreon",
-        "typ": "bygg"
+        "typ": "bygg",
+        "klass": "B"
       },
       {
         "nr": 5,
         "steg": "E2e-röktest av Moot och House Test i CI",
         "flyttar": "validering",
         "utfall": "Tratten går inte sönder obemärkt",
-        "typ": "bygg"
+        "typ": "bygg",
+        "klass": "A"
       },
       {
         "nr": 6,
         "steg": "Supabase Pro eller schemalagd export och backup",
         "flyttar": "validering",
         "utfall": "Driftsäker community och kanondatabas",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "B"
       },
       {
         "nr": 7,
         "steg": "Professionell korrektur och slutligt omslag inklusive baksidestext",
         "flyttar": "intakt",
         "utfall": "Tryckfärdig produkt",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "B"
       },
       {
         "nr": 8,
         "steg": "Crowdfunding-kampanj för tryckt utgåva",
         "flyttar": "intakt",
         "utfall": "Tryckintäkt",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "B"
       }
-    ]
+    ],
+    "admin_sida": {
+      "finns": true,
+      "sokvagar": [
+        "admin/"
+      ],
+      "text": "Författarverktygets UI ligger i admin/*.html (kanondatabas, manussynk, release-grind); ingen testsida för läsartratten."
+    }
   }
 }

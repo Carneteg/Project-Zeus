@@ -62,14 +62,16 @@
         "steg": "Juridisk operatör, PUB-avtal med Supabase, DPIA och RoPA signeras; Apple- och Google-konton",
         "flyttar": "validering",
         "utfall": "Laglig pilot med verkliga användare",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "B"
       },
       {
         "nr": 2,
         "steg": "Läs live-läget för lagringspolicyn för voice skrivskyddat i Mingles Supabase (kräver läsåtkomst som Zeus inte har)",
         "flyttar": "validering",
         "utfall": "Vet om läsningen för alla inloggade är öppen i drift",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "A"
       },
       {
         "nr": 3,
@@ -79,50 +81,65 @@
         "typ": "bygg",
         "kraver": [
           2
-        ]
+        ],
+        "klass": "A"
       },
       {
         "nr": 4,
         "steg": "Städa sanningskällorna: AUDIT.md och PRODUCT_ROADMAP.md märks som historik, LICENSE rättas",
         "flyttar": "validering",
         "utfall": "Agenter och granskare läser rätt källa",
-        "typ": "bygg"
+        "typ": "bygg",
+        "klass": "A"
       },
       {
         "nr": 5,
         "steg": "Hantera knappen Köp mig en kaffe enligt Apples regel 3.1.1",
         "flyttar": "intakt",
         "utfall": "Inget butiksavslag för donationer",
-        "typ": "bygg"
+        "typ": "bygg",
+        "klass": "A"
       },
       {
         "nr": 6,
         "steg": "Intäktsdesign utan betalvägg: värdavgift för betalda event och frivilliga supporterförmåner som inte påverkar matchning eller synlighet, som förslag; inget pris eller betalflöde byggs utan BK-B",
         "flyttar": "intakt",
         "utfall": "Underlag för fem värdsamtal",
-        "typ": "bygg"
+        "typ": "bygg",
+        "klass": "A"
       },
       {
         "nr": 7,
         "steg": "EAS-signering och fysiska byggen med P0-, tillgänglighets- och säkerhetsmatrisen; GO_NO_GO fylls i",
         "flyttar": "validering",
         "utfall": "GO-beslut och TestFlight/closed testing",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "B"
       },
       {
         "nr": 8,
         "steg": "Två moderatorer och två 18+-granskare bemannas och 18+-grinden slås på",
         "flyttar": "validering",
         "utfall": "Säker pilotöppning",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "B"
       },
       {
         "nr": 9,
         "steg": "Fem värdsamtal och första betalda event",
         "flyttar": "intakt",
         "utfall": "Första kronan utan betalvägg",
-        "typ": "agare"
+        "typ": "agare",
+        "klass": "B"
       }
-    ]
+    ],
+    "admin_sida": {
+      "finns": true,
+      "sokvagar": [
+        "src/screens/AdminScreen.tsx",
+        "docs/ADMIN_MODERATION.md"
+      ],
+      "text": "Appen har en adminskärm för moderering (src/screens/AdminScreen.tsx, beskriven i docs/ADMIN_MODERATION.md); ingen separat testsida."
+    }
   }
 }
