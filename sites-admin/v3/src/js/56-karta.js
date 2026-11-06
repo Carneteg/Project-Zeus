@@ -18,7 +18,7 @@
 //    Claude läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'245',
+ migration:'255',
  datum:'2026-11-06',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Claude)
@@ -60,7 +60,7 @@ const KARTA={
   ['Godkänn idé','mandat och budget',true],['Byggplan','delar med budget',true],['Byggorder','en del i taget i molnet'],
   ['PR, CI och granskare','en annan leverantör granskar'],['Steg upp','fasgrind med bevis',true],['Lansering och intäkt','Stripe, utskick och besök']],
  nat:[
-  {k:'budgettak',rubrik:'Budgettak',text:'Zeus egna kostnader högst 2 500 kr i månaden; varje cell har sin byggbudget och varje order sitt eget tak.',kalla:'budget',
+  {k:'budgettak',rubrik:'Budgettak',text:'Projektens gemensamma tak är 10 000 kr i månaden (Tobias 2026-11-06, migration 255); varje cell har sin byggbudget och varje order sitt eget tak.',kalla:'budget',
    atgarder:[{t:'Öppna Ekonomi',h:'#ekonomi'}],exempel:'Varna mig när en cell har använt 80 procent av budgeten.'},
   {k:'nodstopp',rubrik:'Nödstopp',text:'En knapp i Läge och drift stoppar alla körningar och nya modellanrop.',
    atgarder:[{t:'Öppna Läge och drift och nödstoppet',h:'#zeus'}],exempel:'Lägg nödstoppet även på Hem.'},
