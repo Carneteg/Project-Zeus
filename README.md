@@ -83,6 +83,7 @@ Full genomgång: `OPERATIONS.md`.
 ## Doktrin och dokument
 
 - `docs/zeus/AUTONOMI.md` — överordnad styrregel: beslutsklasserna BK-A, BK-B och BK-C, vad som når beslutskön och vilka grindar som ändras i 229–233
+- `docs/BESLUTSKO.md` — beslutskön; från migration 253 får den bara affärsbeslut och ägaråtgärder, och tekniska händelser blir ärenden (`zeus_arende`) med rutinmandatet (`zeus_mandat`) och leveranskvittot (`zeus_leveranskvitto`)
 - `docs/BOARD_OS.md` — styrelsens stadga: mandat, grindar, tak, trappa, Stripe
 - `docs/LESSONS.md` — bindande arbets- och säkerhetsregler, läses före varje uppdrag
 - `docs/ROADMAP.md` — vision och säkerhetscharter

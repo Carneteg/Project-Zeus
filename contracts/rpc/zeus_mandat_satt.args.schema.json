@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_mandat_satt.args.v1.json",
+  "title": "RPC zeus_mandat_satt(p): ägaren sätter eller återkallar rutinmandatet (253)",
+  "description": "Bara ägarens egen session (zeus_agarens_session(): authenticated och is_admin; direkt SQL och service_role nekas). Ett nytt mandat är en ny rad; ersatter återkallar det gamla i samma anrop, och aterkalla återkallar utan nytt. Varje ändring loggas i zeus_mandat_logg. En ändring av mandatet är BK-C. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p"
+  ],
+  "properties": {
+    "p": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "motivering"
+      ],
+      "properties": {
+        "namn": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "atgarder": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "merge",
+              "migration_icke_destruktiv",
+              "edge_deploy",
+              "omstart",
+              "modellbyte"
+            ]
+          }
+        },
+        "omfang": {
+          "enum": [
+            "alla",
+            "lista"
+          ]
+        },
+        "projekt_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        "kontroller": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "policy_version": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "beslut_ref": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500
+        },
+        "giltig_till": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ersatter": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "aterkalla": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "motivering": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1000
+        }
+      }
+    }
+  }
+}

@@ -24,6 +24,13 @@ select zeus_agarbeslut_skapa(
 
 Bara exekveraren och SQL (Claude) kan ställa frågor. En PR eller migration har högst en öppen fråga åt gången.
 
+**Från 253 når bara affärsbeslut och ägaråtgärder kön.** Varje ny fråga klassas i databasen (`zeus_beslut_klass`,
+reglerna i `zeus_beslut_regel`); en teknisk fråga blir ett ärende i `zeus_arende` i stället, se "Bara affärsbeslut och
+ägaråtgärder (253)" nedan. En fråga i fri text utan kategori som inte nämner budget, pengar, publicering, kunder,
+avtal, personuppgifter, juridik, riktning, nyckel, inloggning, konto eller mandat blir ett utredningsärende. Ange
+därför kategorin med `zeus_agarbeslut_skapa_v2` (nyckeln `kategori`, till exempel `budget_over_mandat`, `riktning`,
+`publicering`, `nyckel` eller `mandat`) när frågan verkligen är ett beslut för Tobias.
+
 ## Svaret
 
 Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i Vad väntar på dig
@@ -147,3 +154,43 @@ körs i drift utan ett nytt ja på den frågan.
 
 Larmet stoppar ingenting och kan inte låsa ute den som har postgres eller ägarens GitHub-konto. Det gör
 ändringen synlig i kön i efterhand.
+
+**Från 253 ger larmen inga frågor** utan incidentärenden i `zeus_arende` (se nästa avsnitt). Ja- och nejsvaren ovan
+gäller frågor som ställdes före 253.
+
+## Bara affärsbeslut och ägaråtgärder (253)
+
+Tobias godkände planen 2026-11-06: kön får bara affärsbeslut (budget över mandatet, riktning, publicering, människor,
+pengar och kategorierna i BK-B och BK-C) och verkliga ägaråtgärder (nycklar, inloggningar, konton, mandatändringar,
+nödstoppet, ägarens ja till merge och drift av något i C-listan). Allt tekniskt blir arbete eller incidenter som Zeus
+själv hanterar och loggar.
+
+- **Routningen.** Triggern `zeus_agarbeslut_routning` prövar varje ny fråga (status `vantar`), oavsett vilken funktion
+  som lägger in den. En teknisk fråga läggs inte i kön: den blir ett ärende (`arbete`, `incident` eller `info`), och
+  ett nytt ärende loggas i `zeus_sjalvandring` (`vad` `arende`). Okänd klass blir ett utredningsärende, aldrig en
+  fråga. Den som behöver ärendets id läser `zeus_beslut_senaste_arende()` i samma transaktion (insert ... returning
+  ger ingen rad). Övergångar: `merge_pr` och `drift_migration` ligger kvar som ägaråtgärder tills verkställaren
+  inom mandat finns, och godkännandet av en byggplan är ett affärsbeslut tills 231 är i drift.
+- **Ärendena.** `zeus_arende` har klass, källa, signatur, ansvarig, nästa åtgärd, försök och länkar till order,
+  uppdrag, PR och migration. Samma händelse igen (samma källa och signatur) uppdaterar det öppna ärendet i stället för
+  att ge en ny rad. Zeus och Claude uppdaterar med `zeus_arende_uppdatera` (service_role). Tobias läser dem; vyn i
+  Kommandobryggan kommer i en egen PR.
+- **Mandatet.** `zeus_mandat` är rutinmandatet ur BK-A (merge, icke-destruktiv migration, edge-deploy, omstart och
+  modellbyte, inom totaltaket och ordertaket, med kontrollerna i AUTONOMI.md). Bara Tobias ändrar det, från sin egen
+  session (`zeus_mandat_satt`, med en rad i `zeus_mandat_logg`). En ändring av mandatet är BK-C.
+- **Leveranskvittot.** `zeus_leveranskvitto` binder PR, exakt head, byggarens och granskarens leverantör och modell
+  (olika leverantörer), CI på samma sha, policyversion och mandat. Det skrivs bara av verkställaren med service-nyckeln
+  (`zeus_leveranskvitto_registrera`), aldrig ur en GitHub-kommentar, och ersätter ACK-raden som oberoendebevis. En ny
+  head kräver ett nytt kvitto.
+- **Mergevakten.** En merge vars mergade sha har ett kvitto (grön CI, ingen fil i C-listan, giltigt mandat) loggas.
+  En C-listad merge som verkställaren gjorde efter Tobias ja och 246:s BK-A-merge är som förut. Allt annat blir ett
+  incidentärende.
+- **DDL-vakten.** En körning vars markör namnger en migration godtas från vilket program som helst, också
+  SQL-editorn, när det finns ett kvitto med filens md5 i markören och ett mandat för icke-destruktiva migrationer,
+  eller Tobias ja (sparat svar) på en fråga `drift_migration` för migrationen de senaste 7 dagarna. Markören:
+  `select set_config('zeus.drift_ja', 'NNN md5:<filens md5> <var underlaget finns>', true);`. Utan underlag blir det
+  ett incidentärende, ett per migration (utan markör ett per databassession). För en C-listad migration: ställ frågan
+  `drift_migration` och låt Tobias svara ja i kön före driften.
+- **Historiken.** Gamla larmfrågor och tekniska frågor som var obesvarade eller besvarade ja men inte verkställda
+  fick status `omklassificerad` med skälet "teknisk händelse, utredd/loggad enligt mandat 253". Tobias svar står kvar
+  i kolumnen `svar`, som bara sparas när han själv svarar och aldrig ändras; inget ja har hittats på.
