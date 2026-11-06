@@ -1115,7 +1115,7 @@ begin
   end if;
   -- 251: rättningarna är slut och projektets egna tester föll. Nästa åtgärd är en utredningsorder (en rättning till,
   -- med en annan leverantör i förbedömningen och CI-bevisen i målet), högst en per plandel.
-  if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) then  -- 251: budgeten prövas i zeus_nasta_atgard_utredningsorder
+  if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) then  -- 251: ingen budgetprövning (252: inga småtak)
     perform set_config('zeus.byggorder_fn', '', true);
     v_nasta := zeus_nasta_atgard_utredningsorder(o.id, o.task_id, 'order',
       'Del ' || o.del_nr || ' underkändes ' || (o.forsok + 1) || ' gånger med röda prov i projektets CI');
@@ -1195,8 +1195,9 @@ begin
         -- Ägarens svar blockerar bara när han valde något annat än det stoppet rekommenderade (Claude utreder): ett nej,
         -- eller ett ja eller verkställt ja på en annan rekommendation. Ett ja på "Claude utreder" som inte verkställts,
         -- och en fråga som är misslyckad, inaktuell eller väntar, blockerar inte: 251:s nästa åtgärd är just utredningen.
+        -- Oavsett när frågan ställdes (granskningen av #587, P1): 203:s zeus_byggorder_paus ställer ingen ny fråga medan
+        -- en väntar, så ett senare stopp kan ligga efter frågan som ägaren sedan svarade nej på.
         when exists (select 1 from zeus_agarbeslut b where b.fragat_av = 'forbedomning' and b.forklaring like '%' || o.id || '%'
-                       and b.skapad_at >= fb.skapad_at - interval '1 minute'
                        and (b.status = 'nej'
                             or (b.status in ('ja', 'verkstalld') and coalesce(b.rekommendation, '') not like 'Låt Claude utreda%')))
           then 'ägaren har valt något annat än utredningen'
@@ -1684,6 +1685,25 @@ begin
         end;
       end loop;
 
+      -- Ett nej på en fråga som är äldre än det senaste stoppet blockerar också (granskningen av #587, P1): 203 ställer
+      -- ingen ny fråga medan en väntar, så ett senare stopp ligger efter frågan (provet rullas tillbaka).
+      begin
+        update zeus_agarbeslut set skapad_at = now() - interval '2 hours'
+         where project_id = p and fragat_av = 'forbedomning' and status = 'vantar';
+        update zeus_agarbeslut set status = 'nej', besvarad_at = now() where project_id = p and fragat_av = 'forbedomning' and status = 'vantar';
+        if (select max(f.skapad_at) from zeus_byggorder_forbedomning f where f.order_id = o)
+           <= (select max(a.skapad_at) from zeus_agarbeslut a where a.project_id = p and a.fragat_av = 'forbedomning') then
+          msg := coalesce(msg || '; ', '') || 'uppställningen: frågan är inte äldre än stoppet';
+        end if;
+        perform zeus_nasta_atgard_backfill_251();
+        if not exists (select 1 from agent_tasks where id = tk and status = 'failed' and i_felko) then
+          msg := coalesce(msg || '; ', '') || 'nej på en äldre fråga: ordern öppnades ändå';
+        end if;
+        raise exception 'zeus_selftest_251_inre';
+      exception when others then
+        if sqlerrm <> 'zeus_selftest_251_inre' then msg := coalesce(msg || '; ', '') || 'nej på en äldre fråga: ' || sqlerrm; end if;
+      end;
+
       -- Ett nej på stoppet blockerar (provet rullas tillbaka); därefter blir frågan misslyckad som d464110b, som inte blockerar.
       begin
         update zeus_agarbeslut set status = 'nej', besvarad_at = now() where project_id = p and fragat_av = 'forbedomning' and status = 'vantar';
@@ -1695,7 +1715,7 @@ begin
       exception when others then
         if sqlerrm <> 'zeus_selftest_251_inre' then msg := coalesce(msg || '; ', '') || 'nej: ' || sqlerrm; end if;
       end;
-      test := 'bakåt stänger i osäkra fall: under nödstoppet, när projektet pausar och efter ägarens nej öppnas inget';
+      test := 'bakåt stänger i osäkra fall: under nödstoppet, när projektet pausar och efter ägarens nej (också på en fråga äldre än stoppet) öppnas inget';
       ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
       msg := null;

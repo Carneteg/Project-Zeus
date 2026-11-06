@@ -155,6 +155,12 @@ select pg_temp.mutera251('zeus_nasta_atgard_backfill_251()', 'and (b.status = ''
                             or (b.status', 'and (false
                             or (b.status', array[11], 'backfill efter ägarens nej');
 rollback;
+-- O5. Backfillen räknar bara svar på frågor från det senaste stoppet (som före granskningen av #587, P1): prov 11 rött.
+begin;
+select pg_temp.mutera251('zeus_nasta_atgard_backfill_251()', E'b.forklaring like ''%'' || o.id || ''%''\n                       and (b.status = ''nej''',
+  E'b.forklaring like ''%'' || o.id || ''%''\n                       and b.skapad_at >= fb.skapad_at - interval ''1 minute''\n                       and (b.status = ''nej''',
+  array[11], 'backfill bortser från ett nej på en äldre fråga');
+rollback;
 -- O4. Backfillen ser inte att ordern redan öppnats igen: prov 12 rött.
 begin;
 select pg_temp.mutera251('zeus_nasta_atgard_backfill_251()', E'          or exists (select 1 from zeus_sjalvandring s where s.vad = ''nasta_atgard'' and s.nyckel = ''aterupptagen:'' || o.id)\n          then',
