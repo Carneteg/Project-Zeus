@@ -158,11 +158,12 @@ class Plats(unittest.TestCase):
             return {"name": "testa", "conclusion": slutsats, "steps": steg}
         skippat = [{"name": "Installera Qodo Command", "status": "completed", "conclusion": "failure"},
                    {"name": qt.QODO_STEG, "status": "completed", "conclusion": "skipped"}]
+        slappt = {"name": "slapp", "conclusion": "success"}
         fall = {
-            101: [testa("failure", skippat)],                                                     # räknas inte
+            101: [testa("failure", skippat), slappt],                                             # räknas inte
             102: [testa("failure", [{"name": qt.QODO_STEG, "status": "completed", "conclusion": "failure"}])],
             103: [testa("success", [{"name": qt.QODO_STEG, "status": "completed", "conclusion": "success"}])],
-            104: [testa("failure", skippat), testa("failure", skippat)],                         # omkörning
+            104: [testa("failure", skippat), testa("failure", skippat), slappt],                 # omkörning
             105: [testa("failure", [])],                                                          # inga steg
         }
         s = self.svar(*[(i, "success") for i in fall])
@@ -176,6 +177,33 @@ class Plats(unittest.TestCase):
                      [testa("failure", [dict(skippat[1], name="annat")])]):
             self.assertFalse(qt.qodo_startade_aldrig([{"name": "plats", "conclusion": "success"}, *jobb]), jobb)
         self.assertTrue(qt.qodo_startade_aldrig([{"name": "plats", "conclusion": "success"}, testa("failure", skippat)]))
+
+    def test_en_hoppad_qodo_korning_raknas_tills_etiketten_bevisligen_togs_bort(self):
+        # Qodo #562 (Medium 2): räknas körningen bort bara för att Qodo-steget hoppades över, men slapp misslyckades
+        # med att ta bort etiketten, står PR:en kvar med etiketten (plats nekar den) medan platsen inte räknas.
+        # Körningen räknas bort bara när exakt ett slapp-jobb lyckades: då togs etiketten bort (200 eller 404).
+        skippat = [{"name": "Installera Qodo Command", "status": "completed", "conclusion": "failure"},
+                   {"name": qt.QODO_STEG, "status": "completed", "conclusion": "skipped"}]
+
+        def jobb(*slapp):
+            return [{"name": "plats", "conclusion": "success"},
+                    {"name": "testa", "conclusion": "failure", "steps": skippat},
+                    *[{"name": "slapp", "conclusion": k} for k in slapp]]
+        fall = {201: jobb("success"), 202: jobb("failure"), 203: jobb(), 204: jobb("cancelled"), 205: jobb("skipped"),
+                206: jobb("success", "success")}
+        s = self.svar(*[(i, "success") for i in fall])
+        for i, j in fall.items():
+            s[("GET", rf"/actions/runs/{i}/jobs\?filter=all&per_page=100")] = (200, {"jobs": j})
+        gh, _ = github(s)
+        self.assertEqual(qt.pilotkorningar(gh), [202, 203, 204, 205, 206])
+        # Och slapp misslyckas (jobbet fallerar) när GitHub nekar borttagningen av etiketten.
+        for kod in (403, 422, 500):
+            g, f = github({("GET", r"/actions/runs/202/jobs\?filter=all&per_page=100"): (200, {"jobs": jobb()}),
+                           ("DELETE", r"/issues/7/labels/qodo-pilot"): (kod, {"message": "nej"})})
+            with self.assertRaisesRegex(qt.Stopp, f"GitHub svarade {kod} på DELETE"):
+                qt.slapp(g, 7, 202)
+            with patch("cloud.qodo_tester.GitHub", return_value=g), patch("sys.stderr"):
+                self.assertEqual(qt.main(["slapp", "--pr", "7"], env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ID": "202"}), 1)
 
     def test_bara_tester_i_pr_ger_inget_uppdrag_och_ingen_plats(self):
         s = self.svar()
@@ -219,6 +247,11 @@ class FalskIsolering:
     def stang_natet(self):
         self.logg.append("nät")
 
+    nekat = ()
+
+    def nekade(self):
+        return list(self.nekat)
+
     def hemta(self, arbete, behall):
         self.logg.append("hemta")
         bild = qt.ogonblicksbild(arbete)
@@ -252,6 +285,23 @@ class KorQodo(unittest.TestCase):
         ut, self.paket = qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin,
                                         isolering=self.iso)
         return ut, anrop
+
+    def test_nekade_vardar_star_i_stoppet_nar_qodo_faller(self):
+        # Qodo #562 (Medium 1): faller Qodo (kod skild från 0) står namnen som nätspärren nekade i Stopp-meddelandet.
+        iso = FalskIsolering(Path(self.tmp.name) / "isoN")
+        iso.nekat = ("telemetri.example", "annan.example")
+
+        def popen(cmd, **k):
+            return FalskProcess(kod=2)
+        with patch("builtins.print"), self.assertRaises(qt.Stopp) as fel:
+            qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin, isolering=iso)
+        self.assertEqual(str(fel.exception), "Qodo avslutade med kod 2; nätspärren nekade: telemetri.example, annan.example")
+        self.assertEqual(iso.logg[-2:], ["stoppa", "nät"], "namnen läses efter att nätet stängts")
+        iso.nekat = ()
+        with patch("builtins.print"), self.assertRaises(qt.Stopp) as fel:
+            qt.kor_qodo(self.rot, ["cloud/molnbygge.py"], NYCKEL, run=popen, qodo_bin=self.bin,
+                        isolering=FalskIsolering(Path(self.tmp.name) / "isoM"))
+        self.assertEqual(str(fel.exception), "Qodo avslutade med kod 2")
 
     def skriv(self, namn, text="x"):
         # Qodo skriver i isoleringens kopia, aldrig i runnerns utcheckning.
@@ -918,21 +968,21 @@ class Arbetsflodet(unittest.TestCase):
     text = (ROOT / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
 
     def jobb(self):
-        delar = re.split(r"\n  (plats|testa|publicera|slapp|prov):\n", self.text)
+        delar = re.split(r"\n  (plats|testa|publicera|slapp):\n", self.text)
         return dict(zip(delar[1::2], delar[2::2]))
 
     def test_bara_manuell_start_fran_main(self):
         kod = "\n".join(r for r in self.text.splitlines() if not r.lstrip().startswith("#"))
         self.assertNotRegex(kod, r"pull_request(_target)?\s*:|schedule\s*:|push\s*:")
         self.assertIn("workflow_dispatch:", kod)
-        self.assertEqual(kod.count("if: github.ref == 'refs/heads/main'"), 4)
+        self.assertEqual(kod.count("if: github.ref == 'refs/heads/main'"), 3)
         self.assertEqual(kod.count("if: always() && github.ref == 'refs/heads/main'"), 1)
-        self.assertEqual(kod.count("ref: main"), 5)
-        self.assertEqual(kod.count("persist-credentials: false"), 6)
+        self.assertEqual(kod.count("ref: main"), 4)
+        self.assertEqual(kod.count("persist-credentials: false"), 5)
 
     def test_platsen_tas_i_ett_eget_forsta_jobb_fore_qodo(self):
         j = self.jobb()
-        self.assertEqual(list(j), ["plats", "testa", "publicera", "slapp", "prov"])
+        self.assertEqual(list(j), ["plats", "testa", "publicera", "slapp"])
         self.assertIn("name: plats\n", j["plats"])
         self.assertIn("issues: write", j["plats"])
         self.assertIn("actions: read", j["plats"])
@@ -949,7 +999,7 @@ class Arbetsflodet(unittest.TestCase):
         self.assertNotIn("npx", self.text)
         # 228: publiceringen prövar filerna mot nyckeln; nyckeln finns bara i publiceringssteget, och inget steg i
         # jobbet kör kod från PR:en (bara skriptet från main).
-        for namn in ("plats", "slapp", "prov"):
+        for namn in ("plats", "slapp"):
             self.assertNotIn("QODO_API_KEY", j[namn])
             self.assertNotIn("environment:", j[namn])
         self.assertIn("contents: write", j["publicera"])
@@ -1016,18 +1066,37 @@ class Arbetsflodet(unittest.TestCase):
         self.assertIn("qodo_tester.py slapp", j["slapp"])
         self.assertNotIn("environment:", j["slapp"])
 
-    def test_provlaget_kor_bara_provet_utan_nyckel_och_utan_plats(self):
-        # P2-2: bara_prov kör bara sandlådeprovet. plats hoppas över, så testa och publicera körs inte heller.
-        j = self.jobb()
-        self.assertIn("bara_prov:\n", self.text)
-        self.assertIn("type: boolean\n        default: false", self.text)
-        self.assertIn("if: github.ref == 'refs/heads/main' && !inputs.bara_prov\n", j["plats"])
-        self.assertIn("if: github.ref == 'refs/heads/main' && inputs.bara_prov\n", j["prov"])
-        self.assertNotIn("needs:", j["prov"])
-        self.assertIn("qodo_tester.py prov", j["prov"])
-        self.assertIn("permissions:\n      contents: read\n    steps:", j["prov"])
-        for fel in ("environment:", "secrets.", "github.token", "GITHUB_TOKEN", "QODO", "upload-artifact", "npm"):
-            self.assertNotIn(fel, j["prov"])
+    def test_provlaget_ligger_i_ett_eget_workflow_utan_nyckel_och_utan_plats(self):
+        # Qodo #562 (Medium 3): provkörningar i pilotens workflow hamnade i körhistoriken som räkningen bläddrar i (högst
+        # MAX_KORNINGAR_SIDOR sidor). 500 prov kunde alltså stoppa piloten utan att en enda plats var tagen. Provet
+        # ligger nu i ett eget workflow, så att det varken räknas eller fyller pilotens historik.
+        self.assertNotIn("bara_prov", self.text)
+        self.assertNotIn("qodo_tester.py prov", self.text)
+        self.assertNotIn("\n  prov:\n", self.text)
+        self.assertNotEqual(qt.PROVWORKFLOW, qt.WORKFLOW)
+        prov = (ROOT / ".github" / "workflows" / qt.PROVWORKFLOW).read_text(encoding="utf-8")
+        kod = "\n".join(r for r in prov.splitlines() if not r.lstrip().startswith("#"))
+        self.assertNotRegex(kod, r"pull_request(_target)?\s*:|schedule\s*:|push\s*:|workflow_run\s*:")
+        self.assertIn("workflow_dispatch:", kod)
+        self.assertNotIn("inputs:", kod)
+        self.assertEqual(re.findall(r"^  ([A-Za-z0-9_-]+):$", kod.split("\njobs:\n")[1], re.M), ["prov"])
+        self.assertIn("if: github.ref == 'refs/heads/main'\n", kod)
+        self.assertEqual(kod.count("qodo_tester.py prov"), 1)
+        self.assertIn("ref: main", kod)
+        self.assertIn("persist-credentials: false", kod)
+        self.assertIn("permissions:\n  contents: read\n", kod)
+        self.assertIn("    permissions:\n      contents: read\n    steps:", kod)
+        for fel in ("environment:", "secrets", "github.token", "GITHUB_TOKEN", "QODO_API_KEY", "upload-artifact",
+                    "npm", "write", "actions:"):
+            self.assertNotIn(fel, kod)
+        self.assertNotIn("group: zeus-qodo-tester\n", kod, "ett köat prov får inte ersätta en köad pilotkörning")
+        for u in re.findall(r"uses: (\S+)", prov):
+            self.assertRegex(u, r"@[0-9a-f]{40}$")
+        self.assertEqual(re.findall(r"runs-on: (\S+)", prov), ["ubuntu-24.04"])
+        # Pilotens räkning läser bara pilotens egen historik.
+        gh, f = github({("GET", RUNS): (200, {"workflow_runs": []})})
+        self.assertEqual(qt.pilotkorningar(gh), [])
+        self.assertTrue(all(qt.PROVWORKFLOW not in v for _, v, _ in f.anrop))
 
     def test_installationsskripten_kors_aldrig(self):
         # P3-3: två paket i lockfilen har installationsskript; workflowet kör npm ci med --ignore-scripts.

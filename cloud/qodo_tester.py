@@ -2,7 +2,8 @@
 
 Körs av .github/workflows/zeus-qodo-tester.yml (bara manuell start från main) i tre jobb, var och ett på en egen
 runner med bara de rättigheter det behöver, plus slapp (lämnar tillbaka platsen när Qodo aldrig startade) och
-provläget (bara_prov: bara isoleringsprovet i sandlådan, utan nyckel och utan plats; se sandladeprov):
+provläget (eget workflow, zeus-qodo-isoleringsprov.yml: bara isoleringsprovet i sandlådan, utan nyckel och utan
+plats; se sandladeprov):
 
   plats     (GITHUB_TOKEN: läsa PR och körningar, sätta etikett)  PR:en prövas: öppen, mot main, gren zeus/ i samma
             repo och inte redan i piloten. Pilotens räkning görs mot ett underlag som inte går att ta bort med en
@@ -10,8 +11,8 @@ provläget (bara_prov: bara isoleringsprovet i sandlådan, utan nyckel och utan 
             plats räknas alltså även om Qodo eller publiceringen sedan misslyckas. Är fem platser tagna kör inget.
             Platsen tas (etiketten qodo-pilot) innan Qodo körs. En omkörning (GITHUB_RUN_ATTEMPT > 1) nekas här och
             i testa, så att samma körning aldrig ger en extra Qodo-körning. Undantaget: misslyckades testa innan
-            Qodo-steget startade (till exempel i npm ci) har nyckeln aldrig lämnats ut; då räknas körningen inte, och
-            jobbet slapp tar bort etiketten (se qodo_startade_aldrig).
+            Qodo-steget startade (till exempel i npm ci) har nyckeln aldrig lämnats ut; jobbet slapp tar då bort
+            etiketten, och körningen räknas inte, men bara om slapp lyckades (se platsen_slapptes).
   testa     (bara QODO_API_KEY i Qodo-steget)  en ögonblicksbild av PR:ens filer tas, Qodo Command (låst med
             cloud/qodo/package-lock.json, installerad med npm ci) körs i --ci-läge med uppdraget att skriva tester
             för de ändrade filerna, och skillnaden räknas utan git. Bara NYA testfiler godtas: ändrar eller tar Qodo
@@ -62,8 +63,12 @@ import urllib.request
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 WORKFLOW = "zeus-qodo-tester.yml"
+# Qodo #562 (Medium 3): provläget har ett eget workflow, så att provkörningar aldrig hamnar i pilotens körhistorik
+# (som räkningen bläddrar i, högst MAX_KORNINGAR_SIDOR sidor) och varken räknas eller blockerar piloten.
+PROVWORKFLOW = "zeus-qodo-isoleringsprov.yml"
 PLATSJOBB = "plats"
 TESTJOBB = "testa"
+SLAPPJOBB = "slapp"
 # Namnet på steget i testa som får QODO_API_KEY (zeus-qodo-tester.yml). Hoppades det över har Qodo aldrig startat.
 QODO_STEG = "Qodo skriver tester (isolerad användare, bara Qodo-nyckeln)"
 ETIKETT = "qodo-pilot"
@@ -78,6 +83,9 @@ MAX_FILER = 20
 MAX_BYTE_PER_FIL = 200_000
 MAX_ANDRADE_I_UPPDRAG = 60
 MAX_KORNINGAR_SIDOR = 5
+# Qodo #562 (Medium 1): namnen som SNI-proxyn nekar skrivs i loggen, högst så här många och så här långa.
+MAX_NEKADE_NAMN = 10
+MAX_NEKAT_NAMN = 80
 # Qodo och PR:ens kod körs som den här användaren, i en kopia under ARBETSROT (se Isolering).
 ISOLERAD_ANVANDARE = "zeus-qodo"
 ARBETSROT = Path("/srv/zeus-qodo")
@@ -203,10 +211,20 @@ def qodo_startade_aldrig(jobb):
     return len(steg) == 1 and steg[0].get("status") == "completed" and steg[0].get("conclusion") == "skipped"
 
 
+def platsen_slapptes(jobb):
+    """Sant bara när Qodo säkert aldrig startade (qodo_startade_aldrig) OCH exakt ett slapp-jobb lyckades. slapp
+    lyckas i det fallet bara om etiketten togs bort (GitHub svarade 200 eller 404); nekar GitHub borttagningen
+    fallerar jobbet. Qodo #562 (Medium 2): utan slapp-jobbets utfall räknades körningen bort medan etiketten låg kvar,
+    så att PR:en stod spärrad (plats nekar en PR med etiketten) utan att platsen räknades."""
+    slapp = [j for j in jobb if j.get("name") == SLAPPJOBB]
+    return qodo_startade_aldrig(jobb) and len(slapp) == 1 and slapp[0].get("conclusion") == "success"
+
+
 def pilotkorningar(gh, egen_korning=None):
     """Avslutade körningar av workflowet där jobbet plats lyckades: varje sådan körning har tagit en plats, även om
     Qodo eller publiceringen sedan misslyckades. Underlaget är GitHubs körhistorik, inte en etikett som kan tas bort.
-    Undantaget är en körning där Qodo säkert aldrig startade (qodo_startade_aldrig): den har inte förbrukat något."""
+    Undantaget är en körning där Qodo säkert aldrig startade och slapp bevisligen lämnade tillbaka platsen
+    (platsen_slapptes): den har inte förbrukat något. Provläget har ett eget workflow (PROVWORKFLOW) och syns inte här."""
     tagna = []
     for sida in range(1, MAX_KORNINGAR_SIDOR + 1):
         svar = gh.call("GET", f"/actions/workflows/{WORKFLOW}/runs?status=completed&per_page=100&page={sida}") or {}
@@ -216,7 +234,7 @@ def pilotkorningar(gh, egen_korning=None):
                 continue
             jobb = (gh.call("GET", f"/actions/runs/{k['id']}/jobs?filter=all&per_page=100") or {}).get("jobs") or []
             if (any(j.get("name") == PLATSJOBB and j.get("conclusion") == "success" for j in jobb)
-                    and not qodo_startade_aldrig(jobb)):
+                    and not platsen_slapptes(jobb)):
                 tagna.append(int(k["id"]))
         if len(korningar) < 100:
             return sorted(tagna)
@@ -333,6 +351,21 @@ def _sni(data):
     return None
 
 
+def nekade_namn(namn):
+    """De nekade namnen för loggen: utan dubbletter (i ordning), bara tecknen i ett värdnamn (allt annat blir ?, så
+    att inga styrtecken eller workflow-kommandon når loggen), högst MAX_NEKAT_NAMN tecken per namn och högst
+    MAX_NEKADE_NAMN namn; resten anges som ett antal."""
+    sedda = []
+    for n in namn:
+        n = re.sub(r"[^A-Za-z0-9.()_ -]", "?", str(n))
+        n = n[:MAX_NEKAT_NAMN] + ("…" if len(n) > MAX_NEKAT_NAMN else "")
+        if n not in sedda:
+            sedda.append(n)
+    if len(sedda) > MAX_NEKADE_NAMN:
+        return sedda[:MAX_NEKADE_NAMN] + [f"(+{len(sedda) - MAX_NEKADE_NAMN} till)"]
+    return sedda
+
+
 class SniProxy:
     """Lokal proxy som runnern kör. All tcp/443 från den isolerade användaren omdirigeras hit av nftables. Proxyn läser
     värdnamnet i TLS-handskakningen och kopplar bara vidare till ett namn i vitlistan, till den adress som runnern
@@ -445,6 +478,16 @@ class Natsparr:
         self.uppslag = uppslag or self._uppslag
         self.proxy = None
         self.tillatna = {}
+        self._nekade_fran = 0
+        self._nekade_skrivna = False
+
+    def nekade(self):
+        """De namn som proxyn nekat sedan provet (glom_nekade), rensade för loggen (nekade_namn)."""
+        return nekade_namn(list(self.proxy.nekade)[self._nekade_fran:]) if self.proxy else []
+
+    def glom_nekade(self):
+        """Efter ett prov som höll: provets egna nekade försök (avsiktliga) ska inte stå bland Qodos."""
+        self._nekade_fran = len(self.proxy.nekade) if self.proxy else 0
 
     @staticmethod
     def _uppslag(namn):
@@ -480,6 +523,11 @@ class Natsparr:
                 stderr=subprocess.DEVNULL)
         if self.proxy:
             self.proxy.stang()
+            # Qodo #562 (Medium 1): vilka värdar som nekades syns i loggen, en gång.
+            nekade = self.nekade()
+            if nekade and not self._nekade_skrivna:
+                self._nekade_skrivna = True
+                print("nätspärren nekade: " + ", ".join(nekade))
 
 
 # ------------------------------------------------------------------ sandlådan
@@ -633,6 +681,8 @@ class Isolering:
         if prov.returncode != 0 or not any(r.startswith(PROV_OK) for r in self.provsvar.splitlines()):
             raise Stopp(f"isoleringen: provet i sandlådan (kod {prov.returncode}) visade inte att spärrarna håller; "
                         "Qodo körs inte: " + self.provsvar[-800:])
+        # Provet nekas avsiktligt (example.com, utan namn m.m.); bara det som nekas efter provet gäller Qodo.
+        self.natsparr.glom_nekade()
         return a / "pr", a / "qodo"
 
     def _exec_sokvagar(self):
@@ -686,6 +736,10 @@ class Isolering:
 
     def stang_natet(self):
         self.natsparr.stoppa()
+
+    def nekade(self):
+        """Namnen som nätspärren nekat efter provet, rensade för loggen (nekade_namn)."""
+        return self.natsparr.nekade()
 
     def hemta(self, arbete, behall):
         """PR-kopian som en tar-ström skapad av zeus-qodo (inte av root), läst av runnern utan uppackning.
@@ -748,7 +802,7 @@ def las_tar(strom, behall):
 
 
 def sandladeprov(isolering=None, tmp=None):
-    """Provläget (bara_prov): samma förberedelse och samma prov i sandlådan som före Qodo, med en tom PR-kopia och en
+    """Provläget (PROVWORKFLOW): samma förberedelse och samma prov i sandlådan som före Qodo, med en tom PR-kopia och en
     tom Qodo-katalog, utan nyckel och utan plats. Efteråt dödas och prövas allt och nätspärren tas bort. Returnerar
     provets utdata; släpper provet igenom något stannar det (Stopp)."""
     iso = isolering or Isolering()
@@ -803,7 +857,9 @@ def kor_qodo(rot, andrade, nyckel, run=subprocess.Popen, qodo_bin=QODO_BIN, isol
     if kod is None:
         raise Stopp(f"Qodo svarade inte inom {QODO_TIMEOUT_S // 60} minuter")
     if kod != 0:
-        raise Stopp(f"Qodo avslutade med kod {kod}")
+        # Qodo #562 (Medium 1): föll Qodo på nätspärren syns vilka värdar som nekades.
+        nekade = iso.nekade()
+        raise Stopp(f"Qodo avslutade med kod {kod}" + ("; nätspärren nekade: " + ", ".join(nekade) if nekade else ""))
     efter, data = iso.hemta(arbete, lambda namn: namn not in fore)
     befintliga = sorted(k for k in fore if efter.get(k) != fore[k])
     if befintliga:

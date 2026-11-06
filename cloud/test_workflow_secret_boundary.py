@@ -73,7 +73,7 @@ WORKFLOWS = {
         # 225/228: Qodo-piloten. QODO_API_KEY bara i Qodo-steget (testa, steg 5, efter grinden QODO_PILOT_ISOLERAD
         # i steg 0) och i publiceringssteget (publicera, steg 3), där den bara används för att pröva testfilerna mot
         # nyckeln; jobbet plats har ingen hemlighet. Spärrarna i övrigt: cloud/test_qodo_tester.py.
-        "blob": "1f18af340d74523da73b9ce0a0ac0b73187705e6",
+        "blob": "93de1f435b0336e1754e0e3518132dc68562691e",
         "jobs": {"testa": {"QODO_API_KEY"}, "publicera": {"QODO_API_KEY"}},
         "placements": [("testa", 5, "QODO_API_KEY"), ("publicera", 3, "QODO_API_KEY")],
     },

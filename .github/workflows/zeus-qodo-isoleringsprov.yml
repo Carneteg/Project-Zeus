@@ -1,0 +1,36 @@
+name: Zeus Qodo-isoleringsprov
+
+# Qodo-pilotens provläge (cloud/qodo_tester.py prov, se sandladeprov): isoleringsprovet ensamt i samma sandlåda och
+# nätspärr som Qodo i zeus-qodo-tester.yml, med tom PR-kopia, utan nyckel (ingen miljö, inga hemligheter), utan plats
+# och utan etikett. Fail-closed som före Qodo. Bara manuell start, och bara från main.
+# Eget workflow (Qodo #562): pilotens räkning bläddrar i zeus-qodo-tester.yml:s körhistorik (högst fem sidor), och
+# provkörningar där skulle kunna fylla den och stoppa piloten. Här varken räknas eller blockerar de.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeus-qodo-isoleringsprov
+  cancel-in-progress: false
+
+jobs:
+  prov:
+    name: prov
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          path: zeus
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Isoleringsprovet i sandlådan (ingen nyckel, ingen plats)
+        run: python3 zeus/cloud/qodo_tester.py prov

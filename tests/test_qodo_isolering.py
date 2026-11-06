@@ -10,7 +10,8 @@ Sudo, systemd och användare är attrapper här. De riktiga proven (nftables, en
 tar-överföringen) körs bara med ZEUS_ISOLERINGSPROV=1 som root, eftersom de skapar en systemanvändare och lägger
 brandväggsregler. Provet av Qodos filverktyg kräver det installerade paketet (cloud/qodo/node_modules eller
 ZEUS_QODO_PAKET). systemd-sandlådan går inte att pröva utan systemd som init; där prövas kommandot, och provskriptet
-körs utan sandlåda för att visa att det nekar. I GitHub Actions prövas sandlådan på riktigt med bara_prov.
+körs utan sandlåda för att visa att det nekar. I GitHub Actions prövas sandlådan på riktigt med
+workflowet zeus-qodo-isoleringsprov.yml.
 """
 import io
 import json
@@ -76,6 +77,15 @@ class FalskNat:
 
     def stoppa(self):
         self.logg.append("stoppa")
+
+    glomt = 0
+    nekat = ()
+
+    def glom_nekade(self):
+        self.glomt += 1
+
+    def nekade(self):
+        return list(self.nekat)
 
 
 _isdir = os.path.isdir
@@ -147,7 +157,7 @@ class Sandladan(unittest.TestCase):
                 self.iso(sh).forbered("a", "b")
 
     def test_provlaget_forbereder_provar_och_stadar_utan_nyckel(self):
-        # P2-2: bara_prov. Samma förberedelse och prov som före Qodo, med tom PR-kopia; sedan dödas allt och nätet stängs.
+        # P2-2: provläget (zeus-qodo-isoleringsprov.yml). Samma förberedelse och prov som före Qodo, med tom PR-kopia; sedan dödas allt och nätet stängs.
         sh = FalskSh()
         iso = self.iso(sh)
         ut = qt.sandladeprov(iso, tmp=self.tmp.name)
@@ -312,6 +322,68 @@ class SniProxyn(unittest.TestCase):
         self.assertEqual(proxy.nekade, ["annan.example"])
 
 
+class NekadeVardar(unittest.TestCase):
+    """Qodo #562 (Medium 1): namnen som SNI-proxyn nekar syns i loggen när nätspärren stängs, utan dubbletter, med
+    begränsad längd och utan styrtecken (inga workflow-kommandon)."""
+
+    def test_natsparren_skriver_ut_de_nekade_namnen_nar_den_stangs(self):
+        n = qt.Natsparr(sh=FalskSh(), uppslag=lambda namn: ("192.0.2.10", 443))
+        n.starta()
+        self.addCleanup(n.proxy.stang)
+        for _ in range(2):
+            c = socket.create_connection(("127.0.0.1", n.proxy.port), timeout=5)
+            c.sendall(client_hello("telemetri.example"))
+            self.assertEqual(c.recv(10), b"")
+            c.close()
+        for _ in range(100):
+            if len(n.proxy.nekade) >= 2:
+                break
+            time.sleep(0.02)
+        n.proxy.nekade.extend(["x\x1b[31m\n::warning::falsk", "a" * 500] + [f"v{i}.example" for i in range(40)])
+        ut = io.StringIO()
+        with patch("sys.stdout", ut):
+            n.stoppa()
+            n.stoppa()
+        text = ut.getvalue()
+        rader = text.splitlines()
+        self.assertEqual(len(rader), 1, "en rad, en gång")
+        self.assertTrue(rader[0].startswith("nätspärren nekade: "), rader[0])
+        self.assertEqual(text.count("telemetri.example"), 1, "utan dubbletter")
+        self.assertNotRegex(text[:-1], r"[\x00-\x1f\x7f]")
+        self.assertNotIn("::", text)
+        self.assertNotIn("a" * (qt.MAX_NEKAT_NAMN + 1), text)
+        self.assertLessEqual(len(rader[0]), 1500)
+        self.assertNotIn("v39.example", text, "listan är begränsad")
+        self.assertIn("till", rader[0])
+
+    def test_inget_skrivs_nar_inget_nekades_och_provets_egna_nekanden_glooms(self):
+        n = qt.Natsparr(sh=FalskSh(), uppslag=lambda namn: ("192.0.2.10", 443))
+        n.starta()
+        self.addCleanup(n.proxy.stang)
+        n.proxy.nekade.append("example.com")
+        n.glom_nekade()
+        self.assertEqual(n.nekade(), [])
+        ut = io.StringIO()
+        with patch("sys.stdout", ut):
+            n.stoppa()
+        self.assertEqual(ut.getvalue(), "")
+
+    def test_provets_nekanden_glooms_forst_nar_provet_hollit(self):
+        nat = FalskNat()
+        with patch("cloud.qodo_tester.os.path.isdir", side_effect=lambda p: p == "/run/systemd/system" or _isdir(p)), \
+                patch("cloud.qodo_tester.shutil.which", return_value="/usr/bin/node"), \
+                tempfile.TemporaryDirectory() as d:
+            iso = qt.Isolering(sh=FalskSh(), arbetsrot=Path(d) / "rot", natsparr=nat, vanta=0, miljo={})
+            iso.forbered("/w/pr", "/w/q")
+            self.assertEqual(nat.glomt, 1)
+            nat.glomt = 0
+            sh = FalskSh(lambda c: Svar(3, b"sandl\xc3\xa5dan sl\xc3\xa4pper: x") if "systemd-run" in c else None)
+            iso = qt.Isolering(sh=sh, arbetsrot=Path(d) / "rot2", natsparr=nat, vanta=0, miljo={})
+            with self.assertRaises(qt.Stopp):
+                iso.forbered("/w/pr", "/w/q")
+            self.assertEqual(nat.glomt, 0, "ett prov som inte höll behåller sina nekade namn i loggen")
+
+
 def tar_av(poster):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w") as tf:
@@ -470,7 +542,7 @@ class Arbetsflodet(unittest.TestCase):
     text = (ROOT / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
 
     def steg(self):
-        testa = re.split(r"\n  (?:plats|testa|publicera|slapp|prov):\n", self.text)[2]
+        testa = re.split(r"\n  (?:plats|testa|publicera|slapp):\n", self.text)[2]
         return re.split(r"\n      - ", testa)[1:]
 
     def test_bara_den_nya_paketkatalogen_laddas_upp_direkt_efter_qodo_steget(self):
@@ -486,7 +558,7 @@ class Arbetsflodet(unittest.TestCase):
         self.assertEqual(kod.count(ut), 2)
 
     def test_runnern_ar_last_och_actions_pa_sha(self):
-        self.assertEqual(re.findall(r"runs-on: (\S+)", self.text), ["ubuntu-24.04"] * 5)
+        self.assertEqual(re.findall(r"runs-on: (\S+)", self.text), ["ubuntu-24.04"] * 4)
         for u in re.findall(r"uses: (\S+)", self.text):
             self.assertRegex(u, r"@[0-9a-f]{40}$")
 
