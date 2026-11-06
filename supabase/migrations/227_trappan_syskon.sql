@@ -1420,7 +1420,8 @@ language plpgsql set search_path = public as $$
 declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   r jsonb; v jsonb; ide uuid; p uuid; p2 uuid; o1 uuid; o2 uuid; o3 uuid; ox uuid; tk1 uuid; tk2 uuid; tk3 uuid;
-  msg text; i int; fel text; n int;
+  msg text; i int; fel text; n int; n_k int; n_s int; n_f int; g_a int; a_a int;
+  x record;
   son text := 'claude-sonnet-5-5';
   kim text := 'kimi-k3';
   fla text := 'gemini-3.5-flash-lite';
@@ -1515,9 +1516,22 @@ begin
      where status in ('begard', 'startad');
     perform set_config('zeus.moln_korning_fn', '', true);
 
-    -- Sonnet har tre avslutade byggförsök och kimi inga, så kimi är minst prövad när utforskningen är på.
+    -- Sonnet har tre avslutade byggförsök fler än kimi, så kimi är minst prövad när utforskningen är på (i en tom
+    -- databas: sonnet tre, kimi inga). Räkningen i förbedömningen är global per modell, så provet läser befintliga
+    -- byggförsök och fyller bara på där premisserna annars inte håller: sonnet och opus har andel godkända minst
+    -- 0,75 (eller okänd), så att sonnet är billigast på nivå 2 och opus på nivå 3.
+    for x in select * from (values ('anthropic', son), ('anthropic', 'claude-opus-5-5')) z(prov, modell) loop
+      select count(*) filter (where resultat = 'godkand'), count(*) filter (where resultat = 'godkand' or zeus_forsok_underkant(resultat, felsignatur))
+        into g_a, a_a from zeus_forsok where provider = x.prov and model = x.modell and uppgiftstyp = 'bygg';
+      if a_a >= 3 and g_a < 0.75 * a_a then
+        insert into zeus_forsok (project_id, uppgiftstyp, niva, provider, model, resultat)
+        select p, 'bygg', case when x.modell = son then 2 else 3 end, x.prov, x.modell, 'godkand' from generate_series(1, 3 * a_a - 4 * g_a);
+      end if;
+    end loop;
+    select count(*) filter (where provider = 'moonshot' and model = kim), count(*) filter (where provider = 'anthropic' and model = son)
+      into n_k, n_s from zeus_forsok where uppgiftstyp = 'bygg';
     insert into zeus_forsok (project_id, uppgiftstyp, niva, provider, model, resultat)
-    select p, 'bygg', 2, 'anthropic', son, 'godkand' from generate_series(1, 3);
+    select p, 'bygg', 2, 'anthropic', son, 'godkand' from generate_series(1, greatest(n_k + 3 - n_s, 0));
 
     -- 1. Inga syskon som kör: samma val som i 226 (nivå 2: sonnet; lägsta nivå 3: opus), ingen upptagen leverantör.
     v := zeus_byggorder_forbedomning_spara(tk1, bed);
@@ -1666,10 +1680,12 @@ begin
     update zeus_byggorder set budget_sek = 100, bygg_leverantor = 'gemini_vertex_eu', bygg_modell = fla where id = o1;
     perform set_config('zeus.byggorder_fn', '', true);
     -- En utforskning på det egna valets nivå (3) byter bort det egna valet: egen_modell blir false. Kimi ligger på
-    -- nivå 3 och är minst prövad, flash-lite har tre försök, moonshot är ledig.
+    -- nivå 3 och är minst prövad: flash-lite får tre försök, och fler om det behövs för att ha fler än kimi
+    -- (befintliga försök räknas, se ovan). Anthropic är upptagen, moonshot är ledig.
     update zeus_modell_formaga set niva = 3 where provider = 'moonshot' and model = kim;
+    select count(*) filter (where provider = 'gemini_vertex_eu' and model = fla) into n_f from zeus_forsok where uppgiftstyp = 'bygg';
     insert into zeus_forsok (project_id, uppgiftstyp, niva, provider, model, resultat)
-    select p, 'bygg', 3, 'gemini_vertex_eu', fla, 'godkand' from generate_series(1, 3);
+    select p, 'bygg', 3, 'gemini_vertex_eu', fla, 'godkand' from generate_series(1, greatest(3, n_k - n_f + 1));
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set status = 'planerad' where id = o2;
     perform set_config('zeus.byggorder_fn', '', true);

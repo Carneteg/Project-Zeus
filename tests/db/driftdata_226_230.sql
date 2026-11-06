@@ -3,6 +3,13 @@
 -- Torrkörningen av 226 mot drift gav 33/36 eftersom provet antog att zeus_forsok var tom. Här läggs en driftlik
 -- historik in först, och sedan krävs att självtesten är gröna. Allt rullas tillbaka. Körs av tests/db/selftest.sh.
 --
+-- Självtesten körs mot basfixturen och mot tre fientliga varianter ovanpå den (var och en i en savepoint):
+--   (a) fler kimi-försök än flash-lite-försök, och inga flash-lite-försök alls;
+--   (b) 20 godkända kimi-försök (kimi mer prövad än sonnet);
+--   (c) en historik som når provens påfyllning: låg andel godkända för kimi, sonnet och opus, fler försök för opus och
+--       haiku än för kimi, och för få sonnet-försök mot kimi.
+-- Varje självtest måste finnas och ge minst en rad.
+--
 -- Historiken skrivs som den redan finns i drift: projekten skapas med de riktiga funktionerna, och de statusar som
 -- drift har nått genom bygget (godkända, stoppade och underkända ordrar, en klar plan v3, ersatta planer) skrivs
 -- med session_replication_role = replica, alltså utan triggrar och bara i denna transaktion.
@@ -122,21 +129,62 @@ begin
     (select count(*) from board_projects), (select count(*) from zeus_byggorder), (select count(*) from zeus_byggplaner);
 end $seed$;
 
--- Självtesten som körs i drift efter 226, med historiken ovan.
-do $$
+-- Självtesten som körs i drift efter 226, med historiken ovan. Funktionen ger felen som text ('' när allt är grönt).
+create function pg_temp.kor_sjalvtester(variant text) returns text language plpgsql as $$
 declare f text; r record; n int; n_ok int; fel text := '';
 begin
   foreach f in array array['zeus_selftest_utforska_226', 'zeus_selftest_trappan_227', 'zeus_selftest_byggorder_budget_229',
                            'zeus_selftest_modellbudget', 'zeus_selftest_nasta_steg_230', 'zeus_selftest_stanna_efter_del',
                            'zeus_selftest_flode_224', 'zeus_selftest_tidsestimat'] loop
-    if to_regproc(f) is null then continue; end if;
+    if to_regproc(f) is null then
+      fel := fel || variant || ': ' || f || ' saknas; ';
+      continue;
+    end if;
     n := 0; n_ok := 0;
     for r in execute 'select * from ' || f || '()' loop
       n := n + 1;
-      if r.ok then n_ok := n_ok + 1; else fel := fel || f || ': ' || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
+      if r.ok then n_ok := n_ok + 1; else fel := fel || variant || ': ' || f || ': ' || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
     end loop;
-    raise notice 'driftdata %: %/%', f, n_ok, n;
+    if n = 0 then fel := fel || variant || ': ' || f || ' gav inga rader; '; end if;
+    raise notice 'driftdata % %: %/%', variant, f, n_ok, n;
   end loop;
-  if fel <> '' then raise exception 'driftdata: självtest rött med befintliga data: %', fel; end if;
+  return fel;
 end $$;
+create function pg_temp.krav(variadic fel text[]) returns void language plpgsql as $$
+begin
+  if array_to_string(fel, '') <> '' then
+    raise exception 'driftdata: självtest rött med befintliga data: %', array_to_string(fel, '');
+  end if;
+end $$;
+
+select pg_temp.kor_sjalvtester('bas') as fel_bas \gset
+
+-- (a) Fler kimi-försök än flash-lite-försök, och inga flash-lite-försök.
+savepoint variant;
+delete from zeus_forsok where provider = 'gemini_vertex_eu' and model = 'gemini-3.5-flash-lite';
+insert into zeus_forsok (uppgiftstyp, niva, provider, model, resultat, skapad_at)
+select 'bygg', 2, 'moonshot', 'kimi-k3', 'godkand', now() - interval '4 days' from generate_series(1, 2);
+select pg_temp.kor_sjalvtester('a') as fel_a \gset
+rollback to savepoint variant;
+
+-- (b) 20 godkända kimi-försök.
+savepoint variant;
+insert into zeus_forsok (uppgiftstyp, niva, provider, model, resultat, skapad_at)
+select 'bygg', 2, 'moonshot', 'kimi-k3', 'godkand', now() - interval '4 days' from generate_series(1, 20);
+select pg_temp.kor_sjalvtester('b') as fel_b \gset
+rollback to savepoint variant;
+
+-- (c) Påfyllningen: kimi, sonnet och opus med låg andel godkända, opus och haiku mer prövade än kimi även efter kimis
+-- påfyllning av andelen, och sonnet med färre försök än kimi + 3 efter andelens påfyllning.
+savepoint variant;
+insert into zeus_forsok (uppgiftstyp, niva, provider, model, resultat, felsignatur, skapad_at)
+select 'bygg', 2, 'moonshot', 'kimi-k3', 'underkand', 'ci_rod', now() - interval '4 days' from generate_series(1, 8)
+union all select 'bygg', 3, 'anthropic', 'claude-opus-5-5', 'fel', 'tidsgrans', now() - interval '4 days' from generate_series(1, 60)
+union all select 'bygg', 3, 'anthropic', 'claude-opus-5-5', 'underkand', 'ci_rod', now() - interval '4 days' from generate_series(1, 5)
+union all select 'bygg', 1, 'anthropic', 'claude-haiku-5-5', 'fel', 'tidsgrans', now() - interval '4 days' from generate_series(1, 50)
+union all select 'bygg', 2, 'anthropic', 'claude-sonnet-5-5', 'underkand', 'ci_rod', now() - interval '4 days' from generate_series(1, 10);
+select pg_temp.kor_sjalvtester('c') as fel_c \gset
+rollback to savepoint variant;
+
+select pg_temp.krav(:'fel_bas', :'fel_a', :'fel_b', :'fel_c');
 rollback;
