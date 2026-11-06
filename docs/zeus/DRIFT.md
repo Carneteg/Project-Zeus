@@ -11,28 +11,59 @@ Workflowet, skripten, baslinjen och proven står i C-listan i AUTONOMI.md. Varje
 Principen kommer från granskningen av #555 (2026-11-05). En migration är BK-A bara om varje sats har en form
 som klassaren känner igen som säker. Allt den inte känner igen är BK-C.
 
-Tobias lättade samma dag på den första, för stränga spärren ("nej jag vill inte behålla den stränga spärren").
-Det här är BK-A:
-- `update` och `insert` i vanliga funktionskroppar, på tabeller som inte är skyddade och inte i
-  triggerfunktioner. Funktionens egna spärrar styr dem. Det gäller också nya och ersatta security
-  definer-funktioner. `delete` i en funktionskropp är BK-C (granskningen 2026-11-05: destruktiv SQL är C enligt
-  AUTONOMI);
-- `update` av befintliga rader vid installationen. Den redovisas i kvittot som "Data ändrad", och torrkörningen
-  räknar raderna;
-- orden budget och tak;
-- nya tabeller, kolumner, index, typer, vyer, triggers och funktioner som inte är security definer;
-- att ersätta en befintlig funktion, även security definer, när den inte är i den hårda listan och villkoren i
-  punkt 4 håller;
-- grant execute till authenticated på en funktion som börjar med en ägarkontroll;
-- `revoke … from service_role`;
-- att ersätta en policy (drop och create av samma policy i samma fil);
-- `set_config` av en befintlig inställning i en intern funktion som sätter och återställer den (villkoren i
-  punkt 6);
-- `drop function` och `drop trigger` av objekt som inte finns i historiken, och `drop index` av index som inte är
-  skyddade;
-- `alter table … drop constraint`, `drop default` och `drop not null`;
-- nya inställningsrader;
+**Standardnej (koordinatorns beslut efter granskningens fjärde omgång, 7c2aecf, 2026-11-06).** Klassaren täpper inte
+längre hål ett i taget. BK-A gäller bara en snäv vitlista av satsformer och mål; allt annat är BK-C. Tobias lättnad
+från 2026-11-05 ("update av rader vid installationen") gäller inte tabeller och inställningar som rör tak, budget,
+kostnad, nödstopp, ägarbeslut, utskick, spärrlista eller rättigheter: C-listan i AUTONOMI går före.
+
+Vitlistan, satsform för satsform:
+- **`create table`** av en ny tabell (ingen tidigare migration skapar den), med index, policyer, kommentarer och
+  `alter table` på den egna tabellen (de kända åtgärderna, även `drop constraint`, `drop default` och
+  `drop not null`);
+- **`create index`** på vilken tabell som helst, men **`create unique index`** bara på en ny tabell i filen;
+- **`alter table` på en befintlig tabell** bara med `add column`, `add constraint` (check, unique, primary key,
+  foreign key, utan `on delete/update set null|default` och utan cascade), `set not null`, `validate constraint`
+  och `enable/force row level security`. `drop constraint`, `drop not null`, `set default`, `drop default` och
+  `enable trigger` på en befintlig tabell är BK-C;
+- **`insert` och `update` vid installationen** (toppnivån, do-block, egna funktioner som anropas och triggers som
+  körs) bara i nya tabeller som filen skapar, och i `zeus_installningar` med två former:
+  `insert … (… nyckel …) values (…'<ny nyckel>'…)` där nyckeln är en ensam strängliteral i varje rad, ingen tidigare
+  migration nämner den och den inte är skyddad, eventuellt med `on conflict (nyckel) do nothing` eller
+  `do update`; och `update zeus_installningar … where nyckel = '<literal>'` för en nyckel som samma fil lägger in.
+  `insert … select`, en sammansatt nyckel och varje ändring av en befintlig inställning är BK-C;
+- **`create trigger`** bara på en ny tabell i filen och bara med en triggerfunktion som filen skapar;
+- **`create function`** enligt punkt 4 nedan. Ett namn ur listan över läsfunktioner (`LASFUNKTIONER`, till
+  exempel `public.lower(text, int)`) är BK-C;
+- **skrivningar i funktionskroppar** (`insert`, `update`) i tabeller som inte är skyddade. Skyddat är
+  `zeus_agarbeslut` (på alla nivåer, även i ett självtests återrullade del; frågor skapas bara med
+  `zeus_agarbeslut_skapa*`), de skyddade tabellerna, tabeller med tak, och namn som rör tak, budget, kostnad,
+  ledger, nödstopp, ägarbeslut, utskick, kampanjer, mejl, spärrlista, rättigheter, roller, Stripe, betalning,
+  publicering, deploy, inställningar, skyddsregler och larm. En `update` av en kolumn för kostnad, budget, tak, pris
+  eller belopp i en befintlig tabell är BK-C. En skrivning genom en vy är BK-C. `delete` i en funktionskropp och
+  `update` i en triggerfunktion är BK-C;
+- **`create view`** med `security_invoker = true`. En vy som läses vid installationen prövas som
+  installationskod (dess funktioner körs då); en befintlig vy som läses vid installationen är BK-C;
+- **grant** enligt punkt 4; **`revoke`** från service_role, anon och public. `revoke … from authenticated` är BK-A
+  bara på objekt som filen själv skapar (och självtester); på befintliga objekt tar det ägarens åtkomst och är BK-C;
+- **`set_config` av en befintlig flagga** bara för flaggorna i vitlistan `TILLATNA_FLAGGOR`, i dag
+  `zeus.arbetslage_fn` (tabellen `zeus_arbetslage`, 147, styr inget i Zeus), och bara i en intern funktion som
+  sätter och återställer den (punkt 6). Alla andra befintliga flaggor är BK-C, till exempel `zeus.sokvagar_fn`,
+  `zeus.produktkrav_fn`, `zeus.granskning_fn`, `zeus.moln_korning_fn`, `zeus.moln_bygge_fn`, `zeus.exekverare_fn`,
+  `zeus.tillagg_fn`, `zeus.steg_fn`, `zeus.utfall_fn` och `zeus.projektfil_fn`. En ny egen flagga som ingen tidigare
+  migration nämner får sättas;
+- **anrop vid installationen** bara till kända läsfunktioner (som inte finns som egna eller tidigare skapade
+  funktioner med samma namn), självtester och filens egna funktioner, som då prövas som installationskod. En
+  befintlig funktion godtas inte längre bara för att den är stable eller immutable;
+- `drop function` och `drop trigger` av objekt som inte finns i historiken, och att ersätta en policy (drop och
+  create av samma policy i samma fil). `drop index` är BK-C;
 - `execute` med en enda strängliteral. Literalen klassas med samma regler.
+
+Allt som körs vid installationen prövas som installationskod: triggers på de tabeller filen skriver i (funktionen
+och villkoret), policyer på tabeller som filen tvingar RLS på, funktioner i vyer som läses, defaults, index och
+egna funktioner.
+
+En separat migration (BK-C, inte skriven än) kan lägga en vakt i databasen som tvingar `status = 'vantar'` vid
+insert i `zeus_agarbeslut`. Den skulle stänga förfalskade ägar-ja oberoende av klassaren.
 
 BK-C (stopp):
 1. **Destruktiv SQL vid installationen:**
@@ -45,8 +76,8 @@ BK-C (stopp):
 2. **Nycklar och konton:** vault, secret, auth, `zeus_tokens`, `nyckelformat` och `zeus_save_workspace_secret`,
    var som helst i koden, även i strängar.
 3. **Nödstoppet, totaltaket och Zeus egna gränser:** en skrivning av `nodstopp`, `budget.manadstak_totalt_sek`,
-   `bygge.order_max_sek`, `bygge.zeus_samma_fel_max` eller `zeus.takt_larm_sek_per_timme`, eller `update` av
-   alla inställningar.
+   `bygge.order_max_sek`, `bygge.zeus_samma_fel_max` eller `zeus.takt_larm_sek_per_timme`, och varje ändring av en
+   befintlig inställning (standardnej).
 4. **Skyddade objekt (Tobias 2026-11-05, andra lättnaden).** Hård C är:
    - listan `SKYDDADE`: 057, 059, 061, 217, F36, `zeus_byggorder_guard`, taket per körning, totaltaket,
      nödstoppets vakter, `is_admin`, `zeus_request_role`, `zeus_require_owner` och `zeus_save_workspace_secret`;
@@ -94,8 +125,7 @@ BK-C (stopp):
    skapas i samma fil. En ny eller ersatt vy utan `security_invoker = true` är alltid BK-C, eftersom den går förbi
    RLS. Grant till anon eller public, och `alter function`, är alltid BK-C. **`revoke … from
    service_role`** är BK-A, eftersom det minskar rättigheter.
-5. **Triggers** på `zeus_agarbeslut`, `zeus_installningar`, `board_projects`, `zeus_providers`,
-   `zeus_workspaces` eller i auth och vault är BK-C, och likaså `update` i en triggerfunktion. Policyer är BK-C
+5. **Triggers** på en befintlig tabell är BK-C (standardnej), och likaså `update` i en triggerfunktion. Policyer är BK-C
    när de vidgar åtkomsten: `using (true)` eller `with check (true)`, anon eller public, ett or någonstans i
    uttrycket, eller ingen ägarkontroll (`is_admin()` eller `zeus_is_owner_or_sql()`) som eget konjunkt. Policyer
    på skyddade tabeller, även `zeus_agarbeslut`, är alltid BK-C.
@@ -108,8 +138,8 @@ BK-C (stopp):
    med tre undantag:
    - en funktionskropp får sätta en egen inställning som ingen tidigare migration använder, med
      `set_config(…, true)`;
-   - en befintlig inställning, till exempel `zeus.granskning_fn` eller `zeus.utfall_fn`, får sättas i en intern
-     funktion när allt detta gäller (granskningen av d847635):
+   - en befintlig flagga i vitlistan `TILLATNA_FLAGGOR` (i dag bara `zeus.arbetslage_fn`) får sättas i en intern
+     funktion när allt detta gäller (granskningen av d847635 och 7c2aecf):
      - samma fil stänger funktionen uttryckligen med `revoke all … from public, anon, authenticated` (samma
        signatur, efter create). EXECUTE ges annars till PUBLIC som standard, och till anon och authenticated i
        Supabase. Ingen grant till anon, authenticated eller public, i historiken eller i filen;
@@ -117,9 +147,8 @@ BK-C (stopp):
        räknas fram ur migrationerna: flaggor som läses av en funktion i `SKYDDADE` (057, 059, 061 …), av en
        funktion vars namn rör budget, tak, nödstopp, nycklar, utskick, publicering, deploy, Stripe, ägarbeslut,
        mandat eller drift, eller av en triggerfunktion på en tabell med tak, `zeus_agarbeslut`, `board_projects`,
-       `zeus_installningar` eller en tabell för sådant. Till exempel är `zeus.projekt_fn`, `zeus.bygg_fn`,
-       `zeus.byggorder_fn`, `zeus.utskick_fn`, `zeus.salj_fn` och `zeus.secret_fn` BK-C, medan
-       `zeus.granskning_fn`, `zeus.utfall_fn` och `zeus.steg_fn` får sättas;
+       `zeus_installningar` eller en tabell för sådant. Den här kontrollen gäller fortfarande som extra spärr, men
+       vitlistan avgör: en flagga utanför `TILLATNA_FLAGGOR` är BK-C även om ingen skyddande vakt läser den;
      - funktionen är inte en triggerfunktion, och ingen trigger i filen kör den;
      - kroppen sätter inställningen exakt två gånger: först till en literal som inte är tom och sist till `''`,
        båda som egna `perform`-satser i kroppens yttersta block (inte i if, loop, case eller ett inre block);
@@ -139,7 +168,8 @@ BK-C (stopp):
    en variabel eller i sin utdata (`select … into`, `:=`, `return query`, `for … in select`). Villkor som
    `if exists (…)` och `if (select …) then` är tillåtna. `set <inställning>`
    i ett funktionshuvud är BK-C för varje inställning som redan finns i historiken. En `update` av
-   `zeus_installningar` måste ha exakt `where nyckel = '<literal>'`, utan `like`, `||` eller `in`. I ett självtests
+   `zeus_installningar` måste ha exakt `where nyckel = '<literal>'`, utan `like`, `||` eller `in`, och gälla en
+   nyckel som samma fil lägger in. I en funktionskropp är varje skrivning i `zeus_installningar` BK-C. I ett självtests
    återrullade del får rollen sänkas med `set local role` till anon, authenticated eller service_role.
 7. **`execute`** med något annat än en enda strängliteral, till exempel `||`, concat, format, en variabel eller
    `using`.
@@ -147,10 +177,13 @@ BK-C (stopp):
    perform, select, insert, update, delete, return, if eller loop, eller vara en tilldelning.
 9. **Anrop vid installationen.** Det gäller toppnivån, do-block, defaults, index och självtester utanför den
    återrullade delen. Bara följande är tillåtet:
-   - kända läsfunktioner;
+   - kända läsfunktioner, när ingen egen eller tidigare skapad funktion har samma namn;
    - självtester;
-   - befintliga funktioner som är stable eller immutable och inte skyddade;
-   - filens egna funktioner. Deras kroppar prövas då som installationskod.
+   - filens egna funktioner. Deras kroppar prövas då som installationskod, även när namnet finns bland
+     läsfunktionerna (och en egen funktion med ett sådant namn är BK-C redan när den skapas).
+
+   Vyer som läses vid installationen prövas på samma sätt: en egen vy som installationskod, en befintlig vy är
+   BK-C.
 10. **Allt som inte går att tolka**, och satser som inte kan köras i en transaktion.
 
 Ett självtests återrullade del är ett block som slutar med `raise exception 'zeus_selftest_rollback'` direkt före
@@ -179,10 +212,14 @@ migrationer klarar grinden. En ny migration blir BK-A när den följer de här r
    - testet läser inte tabelldata in i variabler eller utdata, utom ur tabeller som filen själv skapar;
 3. **Ingen `delete` i funktionskroppar.** Markera raden i stället, till exempel `status = 'arkiverad'`.
 4. **`zeus_installningar`:**
-   - nya rader läggs till med `insert … on conflict (nyckel) do nothing`;
-   - befintliga rader uppdateras bara med `where nyckel = '<nyckel>'`, alltså en literal nyckel och `=`.
+   - nya rader läggs till med `insert … (…, nyckel, …) values (…)` och `on conflict (nyckel) do nothing`, med en
+     ny nyckel som ensam strängliteral och utan ord som rör tak, budget, kostnad, nödstopp eller rättigheter;
+   - en rad som samma fil lägger in får uppdateras med `where nyckel = '<nyckel>'`. Befintliga inställningar ändras
+     aldrig av en BK-A-migration.
 5. **Vyer:** `with (security_invoker = true)`.
 6. **Policyer:** `to authenticated using (public.is_admin())`, utan or och utan true.
+7. **Skrivningar vid installationen** bara i nya tabeller som filen skapar. Triggers bara på dem, med egna
+   funktioner. `revoke … from authenticated` bara på egna objekt.
 
 Exemplet `MALL_900` i `tests/test_drift_klassa.py` följer mallen och ger BK-A. Det har en ny intern security
 definer-funktion, ett självtest, en funktion för ägaren med grant till authenticated och ägarkontroll, och en
@@ -207,7 +244,10 @@ i `STATUS.json`, i listans ordning. För varje migration:
    baslinjen i `supabase/advisors_baslinje.json`, och checkouten ska vara main.
 2. **CI.** Kontrakt ska vara grön, både på den commit som senast ändrade filen och på main-head. Skriptet läser
    alla sidor av check runs. Medan CI kör väntar flödet. Om CI är röd på filens commit blir det en BK-C-fråga.
-3. **Klassning och driftordning.** "Kör efter NNN" och "Kör tillsammans med NNN" prövas mot `i_drift`. Andra
+3. **Klassning och driftordning.** Klassaren tas från föräldern till den commit som förde in migrationen på main
+   (`git log --first-parent`), läses med `git show` till en tempkatalog och körs mot main-utcheckningens historik,
+   på samma sätt som drift-lint tar den från bas. Ändrar samma commit `scripts/drift_klassa.py` (där listorna
+   står) är det BK-C. "Kör efter NNN" och "Kör tillsammans med NNN" prövas mot `i_drift`. Andra
    förbehåll ger BK-C, till exempel "måste", "kräver" och "driftsättas om". Meningen "Ej i drift; kräver eget ja."
    räknas inte, eftersom AUTONOMI har ersatt den regeln.
 4. **Torrkörning i drift.** Frågan är `begin;`, körtexten, en rad som räknar ändrade rader
@@ -307,11 +347,13 @@ advisor-endpointerna som beta. Om ett svar inte har den form som skriptet vänta
 
 - **`tests/test_drift_klassa.py`:**
   - varje regel åt båda hållen;
-  - granskningens 22 kringgåenden av c4c6118 och varianter av dem;
+  - granskningens 22 kringgåenden av c4c6118, de 35 snuttarna från granskningen av 7c2aecf och mutationer av dem;
   - alla befintliga migrationsfiler;
   - att `SKYDDADE` täcker 057, 059, 061 och 217.
 - **`tests/test_zeus_drift.py`:**
   - hela flödet mot attrapper av Management API och GitHub;
+  - att klassaren laddas från föräldern till migrationens commit, och att en ändrad klassare i samma commit
+    stoppar (ett eget git-repo i en tempkatalog);
   - nonce-markören och maskade fel;
   - stopp efter apply, kvittona mellan jobben och sidindelningen av CI;
   - kontraktet för workflowet: bara main, nyckeln och byggkoden i olika jobb, rättigheterna per jobb och

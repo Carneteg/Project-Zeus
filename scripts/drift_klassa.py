@@ -5,10 +5,24 @@ Det här skriptet läser filen och svarar BK-A eller BK-C. BK-C betyder att flö
 fråga i beslutskön i stället för att köra.
 
 Princip (granskningen av #555, 2026-11-05): en migration är BK-A bara om varje sats har en form som klassaren
-känner igen som säker. Allt okänt är BK-C. Tobias lättnad samma dag gäller ("nej jag vill inte behålla den
-stränga spärren"): update, insert och delete i vanliga funktionskroppar, update av rader vid installationen
-(redovisas som dataändring), orden budget och tak, nya objekt och drop av funktioner, triggers och index som inte
-är skyddade.
+känner igen som säker. Allt okänt är BK-C.
+
+Standardnej (koordinatorn 2026-11-06, efter granskningens fjärde omgång av 7c2aecf): BK-A bara för en snäv vitlista
+av satsformer och mål, allt annat BK-C. Tobias lättnad från 2026-11-05 ("update av rader vid installationen") gäller
+inte tabeller och inställningar som rör tak, budget, kostnad, nödstopp, ägarbeslut, utskick, spärrlista eller
+rättigheter; C-listan i AUTONOMI går före. Vitlistan:
+- insert och update vid installationen bara i nya tabeller som filen skapar (nya_tabeller), och i
+  zeus_installningar bara en ny nyckel som ensam literal (insert ... values) och update av en sådan nyckel;
+- create trigger bara på en ny tabell i filen, med en triggerfunktion som filen skapar;
+- alter table på en befintlig tabell bara add column, add constraint, set not null, validate och RLS;
+  create unique index bara på en ny tabell; drop index är BK-C;
+- skrivningar i funktionskroppar bara i tabeller som inte är skyddade (_skyddad_tabell), aldrig i zeus_agarbeslut
+  (på någon nivå), aldrig genom en vy och aldrig i kolumner för kostnad, budget eller tak;
+- revoke från authenticated bara på egna objekt (revoke från service_role, anon och public är BK-A);
+- set_config av en befintlig flagga bara för TILLATNA_FLAGGOR (i dag zeus.arbetslage_fn);
+- anrop vid installationen bara till LASFUNKTIONER (som ingen egen eller tidigare funktion skuggar), självtester
+  och egna funktioner. Allt som körs vid installationen prövas som installationskod: egna funktioner, triggers på
+  tabeller som filen skriver i, policyer på tabeller med force row level security och vyer som läses.
 
 BK-C (stopp):
 1. Destruktiv SQL vid installationen (utanför den återrullade delen av ett självtest): drop av allt utom
@@ -27,9 +41,9 @@ BK-C (stopp):
    authenticated kräver en ägarkontroll som första sats (formerna ur historiken, se _agarkontroll_forst). Grant
    på tabeller och vyer till authenticated, grant till anon eller public och alter function är BK-C. Revoke
    från service_role är BK-A.
-5. Triggers på zeus_agarbeslut, zeus_installningar, board_projects, zeus_providers, zeus_workspaces eller i
-   auth och vault. En ensam drop policy är BK-C; drop och create av samma policy på samma tabell i filen är BK-A
-   när den nya policyn inte vidgar åtkomsten.
+5. Triggers på befintliga tabeller (standardnej; uttryckligen zeus_agarbeslut, zeus_installningar, board_projects,
+   zeus_providers, zeus_workspaces, auth och vault). En ensam drop policy är BK-C; drop och create av samma policy på
+   samma tabell i filen är BK-A när den nya policyn inte vidgar åtkomsten.
 6. Farligt var som helst: cron och pg_cron, dblink, lo_*, copy, pg_read*, net.*, http, pg_stat_activity,
    current_query, set role och set session authorization, och set_config. Undantag: en egen ny inställning i en
    funktionskropp; en befintlig inställning (zeus.byggorder_fn, zeus.ide_fn ...) i en funktion som inte är
@@ -42,8 +56,8 @@ BK-C (stopp):
    update, delete (bara i funktionskroppar), return, if, case, loop och liknande, eller en tilldelning. DDL i kod
    är BK-C.
 9. Anrop vid installationen (toppnivån, do-block, defaults, index och självtester utanför den återrullade
-   delen) får bara gå till kända läsfunktioner, självtester, befintliga funktioner som är stable eller
-   immutable och inte skyddade, och filens egna funktioner, vars kroppar då prövas som installationskod.
+   delen) får bara gå till kända läsfunktioner, självtester och filens egna funktioner, vars kroppar då prövas
+   som installationskod. En befintlig vy som läses vid installationen är BK-C.
 10. Allt som inte går att tolka.
 
 Granskningens andra omgång (542c6ba): revoke räknas per signatur och bara efter create function, och överlagring
@@ -88,6 +102,9 @@ def satt_rot(rot):
     _TEXTER.clear()
     _HARDA.clear()
     _SKYDDS_FLAGGOR.clear()
+    _FORE.clear()
+    _FINNS.clear()
+    _AGARBESLUT_SKRIVARE.clear()
 
 
 class Oklar(Exception):
@@ -527,6 +544,12 @@ def _historik():
                 if roller:
                     for n in _namn_i(s[1:ord_.index("to")]):
                         _HISTORIK.append((nr, "grant", kort_namn(n), {"roller": roller}))
+            elif ord_[:1] == ["create"] and "table" in ord_[1:4] and not _har_ord(s[:4], "function", "procedure"):
+                k = ord_.index("table") + 1
+                while k < len(s) and s[k].ar("if", "not", "exists"):
+                    k += 1
+                if k < len(s) and s[k].kind == "ord":
+                    _HISTORIK.append((nr, "tabell", kort_namn(namn_efter(s, k)[0]), {}))
             elif ord_[:2] == ["create", "policy"] or ord_[:2] == ["alter", "policy"]:
                 for n in _namn_i(s[2:]):
                     _HISTORIK.append((nr, "policy", kort_namn(n), {}))
@@ -565,14 +588,24 @@ def _ny_guc(nyckel, nummer):
     if nyckel in FORBJUDNA_GUC or not EGEN_GUC.match(nyckel) or nyckel.startswith(
             ("request.", "pgrst.", "pg_", "role", "session", "search_path", "app.settings", "supabase")):
         return False
+    return not _namnd_fore(nyckel, nummer)
+
+
+def _namnd_fore(nyckel, nummer):
+    """Sant om '<nyckel>' står som strängliteral i någon tidigare migrationsfil."""
     if not _TEXTER:
         for f in sorted(MIGRATIONER.glob("[0-9][0-9][0-9]_*.sql")):
             _TEXTER[f.name[:3]] = f.read_text(encoding="utf-8").lower()
-    return not any("'%s'" % nyckel in text for nr, text in _TEXTER.items() if nummer is None or nr < nummer)
+    return any("'%s'" % nyckel.lower() in text for nr, text in _TEXTER.items() if nummer is None or nr < nummer)
+
+
+_FORE = {}
 
 
 def _fore(nummer):
-    return [h for h in _historik() if nummer is None or h[0] < nummer]
+    if nummer not in _FORE:
+        _FORE[nummer] = [h for h in _historik() if nummer is None or h[0] < nummer]
+    return _FORE[nummer]
 
 
 def _skyddad(namn, nummer):
@@ -644,6 +677,22 @@ SKYDD_VAKT_NAMN = re.compile(r"budget|(^|_)tak($|_)|cap|nodstopp|secret|vault|ut
                              r"deploy|preview|drift|migration")
 _SKYDDS_FLAGGOR = {}
 
+# Standardnej (koordinatorn efter granskningens fjärde omgång, 7c2aecf): vitlistor i stället för fler hål att täppa.
+# Befintliga flaggor (zeus.*) som en intern funktion får sätta och återställa. Alla andra befintliga flaggor är BK-C.
+# zeus.arbetslage_fn: tabellen zeus_arbetslage (147) styr inget i Zeus ("Ingen pengar, inga mandat, inga flaggor").
+TILLATNA_FLAGGOR = frozenset({"zeus.arbetslage_fn"})
+# Befintliga tabeller som rör tak, budget, kostnad, nödstopp, ägarbeslut, utskick, spärrlista eller rättigheter.
+# Skrivning i dem från en funktionskropp är BK-C (C-listan i AUTONOMI går före Tobias lättnad).
+SKYDDAD_TABELL_NAMN = re.compile(SKYDD_TABELL_NAMN.pattern + r"|kostnad|cost|ledger|sparr|(^|_)ratt|(^|_)roll|grant|"
+                                 r"behorig|(^|_)agar|owner|admin|auth|kampanj|mejl|epost|mail|(^|_)kop|pris|faktur|"
+                                 r"invoice|payment|refund|abonnemang|subscription|kvitto|installning|skydd|ddl|merge|"
+                                 r"sjalvandring|larm")
+# Kolumner som rör kostnad, budget och tak. update av dem i en befintlig tabell är BK-C.
+KOSTNAD_KOLUMN = re.compile(r"cost|kostnad|budget|(^|_)tak($|_)|pris|belopp|amount|_sek($|_)|_usd($|_)|limit|max|cap")
+# Inställningsnycklar som aldrig får läggas in eller ändras av en BK-A-migration (utöver SKYDDADE_INSTALLNINGAR).
+SKYDD_INSTALLNING_NAMN = re.compile(r"nodstopp|tak|budget|kostnad|cost|sek|max|cap|limit|utskick|sparr|agar|ratt|"
+                                    r"roll|mandat|stripe|betal|drift|paus|skydd|larm|secret|token|vault|auth")
+
 
 def _skyddande_flaggor(nummer):
     """Flaggorna som läses (current_setting) av en vakt som skyddar C- eller B-saker: en funktion i SKYDDADE (057,
@@ -671,6 +720,18 @@ def _skyddande_flaggor(nummer):
     return _SKYDDS_FLAGGOR[nummer]
 
 
+_AGARBESLUT_SKRIVARE = {}
+AGARBESLUT_SKRIVNING = re.compile(r"(insert\s+into|update|delete\s+from)\s+(only\s+)?(public\.)?\"?zeus_agarbeslut\b")
+
+
+def _agarbeslut_skrivare(nummer):
+    """Befintliga funktioner vars kropp skriver i zeus_agarbeslut (härlett ur migrationerna)."""
+    if nummer not in _AGARBESLUT_SKRIVARE:
+        _AGARBESLUT_SKRIVARE[nummer] = frozenset(
+            n for nr, t, n, d in _fore(nummer) if t == "funktion" and AGARBESLUT_SKRIVNING.search(d["text"]))
+    return _AGARBESLUT_SKRIVARE[nummer]
+
+
 def _tak_funktioner(nummer):
     return {n for nr, t, n, d in _fore(nummer) if t == "funktion" and nr in TAK_FILER}
 
@@ -693,14 +754,13 @@ def _tidigare_markor(namn, nummer, markor):
     return any(t == "funktion" and n == kort_namn(namn) and markor in d["text"] for nr, t, n, d in _fore(nummer))
 
 
+_FINNS = {}
+
+
 def _finns(namn, nummer, typ="funktion"):
-    return any(t == typ and n == kort_namn(namn) for _, t, n, _ in _fore(nummer))
-
-
-def _las_befintlig(namn, nummer):
-    """Befintlig funktion vars senaste definition är stable eller immutable och som inte är skyddad."""
-    defs = [(nr, d["las"]) for nr, t, n, d in _fore(nummer) if t == "funktion" and n == kort_namn(namn)]
-    return bool(defs) and max(defs)[1] and not _skyddad(namn, nummer)
+    if nummer not in _FINNS:
+        _FINNS[nummer] = {(t, n) for _, t, n, _ in _fore(nummer)}
+    return (typ, kort_namn(namn)) in _FINNS[nummer]
 
 
 # ---------------------------------------------------------------- små delar
@@ -885,6 +945,15 @@ def _kod(res, toks, var, niva, ctx, djup=0, former=True):
             res.stopp("farligt: %s använder set_config(%s)" % (var, nyckel or "okänd nyckel"))
         if t.val == "copy" and (i == 0 or _ar(toks[i - 1], "tecken", ";")):
             res.stopp("farligt: %s använder copy" % var)
+    # Standardnej (granskningen av 7c2aecf, P1-1): ett anrop till en funktion som skriver i zeus_agarbeslut räknas som
+    # en skrivning där, på alla nivåer utom ett självtests återrullade del. Undantag: zeus_agarbeslut_skapa*. En grant
+    # på en sådan funktion räknas också (revoke minskar bara rättigheter).
+    if niva != Niva.REGION and not (toks and toks[0].ar("revoke")):
+        for _, a in _anrop(toks):
+            n = kort_namn(a)
+            if (n in _agarbeslut_skrivare(ctx.nummer) or n.startswith("zeus_agarbeslut_")) \
+                    and not n.startswith("zeus_agarbeslut_skapa") and not n.startswith("zeus_selftest_"):
+                res.stopp("ägarbeslut: %s anropar %s, som skriver i zeus_agarbeslut" % (var, n))
     # 7. execute
     for i, t in enumerate(toks):
         if not t.ar("execute"):
@@ -921,10 +990,11 @@ def _kod(res, toks, var, niva, ctx, djup=0, former=True):
     # 1 och 3. skrivningar (i kod och i toppnivåns insert, update och select)
     if former:
         for s in satser(toks):
-            _skrivning(res, s, var, niva)
-    # 9. anrop
+            _skrivning(res, s, var, niva, ctx, djup)
+    # 9. anrop, och vyer som läses (vyns funktioner körs då)
     if niva in (Niva.INSTALL, Niva.UTE):
         _anropskontroll(res, toks, var, niva, ctx, djup)
+        _vyer_som_lases(res, toks, var, ctx, djup)
 
 
 def _ar_rollsankning(toks, i):
@@ -982,10 +1052,16 @@ def _satsformer(res, toks, var, niva):
 
 
 def _mal_tabell(s, i):
-    return kort_namn(namn_efter([t for t in s[i:] if not t.ar("only", "if", "exists")], 0)[0])
+    return kort_namn(_mal_fullt(s, i))
 
 
-def _skrivning(res, s, var, niva):
+def _mal_fullt(s, i):
+    while i < len(s) and s[i].ar("only", "if", "not", "exists"):
+        i += 1
+    return namn_efter(s, i)[0]
+
+
+def _skrivning(res, s, var, niva, ctx, djup=0):
     f = _forsta_ord(s)
     if f is None:
         return
@@ -1004,43 +1080,197 @@ def _skrivning(res, s, var, niva):
                 res.stopp("destruktiv SQL: %s %s" % (var, t.val))
             continue
         try:
-            tabell = _mal_tabell(s, i + (2 if t.val in ("insert", "delete") else 1))
+            fullt = _mal_fullt(s, i + (2 if t.val in ("insert", "delete") else 1))
+            tabell = kort_namn(fullt)
         except IndexError:
-            tabell = "?"
-        nycklar = {x.val for x in s if x.kind == "str"}
+            fullt = tabell = "?"
+        # Standardnej, alla nivåer: zeus_agarbeslut skrivs bara genom zeus_agarbeslut_skapa* (ett anrop, inte en
+        # skrivning här). Ett förfalskat ägar-ja vid installationen eller i en funktion är annars möjligt.
+        if tabell == "zeus_agarbeslut":
+            res.stopp("ägarbeslut: %s %s i zeus_agarbeslut (bara zeus_agarbeslut_skapa* får skapa frågor)"
+                      % (var, t.val))
+            continue
         if niva == Niva.REGION:
             continue
         if niva == Niva.UTE:
             res.stopp("%s: %s skriver utanför den återrullade delen" % (var, t.val))
             continue
+        if fullt != tabell and not fullt.startswith("public."):
+            # Standardnej: andra scheman (storage, supabase_migrations, cron, net, pg_temp ...) skrivs aldrig.
+            res.stopp("standardnej: %s %s i schemat %s" % (var, t.val, fullt.split(".")[0]))
+            continue
+        if _ar_vy(tabell, ctx):
+            res.stopp("standardnej: %s %s genom vyn %s (en vy kan skriva i tabellen under den)" % (var, t.val, tabell))
+            continue
+        nycklar = {x.val for x in s if x.kind == "str"}
         if nycklar & SKYDDADE_INSTALLNINGAR and (tabell == "zeus_installningar" or t.val == "update"):
             res.stopp("skyddad inställning: %s %s %s" % (var, t.val, ", ".join(sorted(nycklar & SKYDDADE_INSTALLNINGAR))))
-        if tabell in ("zeus_agarbeslut", "zeus_sjalvandring", "zeus_ddl_logg", "zeus_merge_rapport") and t.val != "insert":
-            res.stopp("skyddad tabell: %s %s %s" % (var, t.val, tabell))
-        if tabell == "zeus_agarbeslut" and t.val == "insert" and niva == Niva.INSTALL:
-            res.stopp("skyddad tabell: %s insert i zeus_agarbeslut vid installationen" % var)
-        if tabell == "zeus_installningar" and t.val == "delete":
-            res.stopp("skyddad tabell: %s tar bort inställningar" % var)
-        if tabell == "zeus_installningar" and t.val == "update":
-            # 5. Bara where nyckel = '<literal>'.
-            o = [x for x in s[i:]]
-            w = [j for j, x in enumerate(o) if x.ar("where")]
-            villkor = o[w[0] + 1:] if w else []
-            if not (len(villkor) == 3 and villkor[0].ar("nyckel") and _ar(villkor[1], "tecken", "=")
-                    and villkor[2].kind == "str"):
-                res.stopp("skyddad tabell: %s update av zeus_installningar utan where nyckel = '<literal>'" % var)
         if niva == Niva.INSTALL:
+            # Standardnej vid installationen: skrivning bara i tabeller som filen själv skapar, och nya inställningar.
             if t.val == "delete":
                 res.stopp("destruktiv SQL vid installationen: %s delete" % var)
-            elif t.val == "update":
-                res.data("%s: update av befintliga rader i %s" % (var, tabell))
-        elif niva == Niva.RUNTIME:
-            if t.val == "delete":
-                res.stopp("destruktiv SQL: %s delete (AUTONOMI: delete i en funktionskropp är BK-C)" % var)
-            elif t.val == "update" and _ar_triggerfunktion(var):
-                res.stopp("destruktiv SQL: %s update i en triggerfunktion" % var)
-            elif t.val == "update" and tabell in SKYDDADE_TABELLER:
-                res.stopp("skyddad tabell: %s update av %s" % (var, tabell))
+            elif tabell == "zeus_installningar":
+                orsak = _installning_form(s, i, t.val, ctx)
+                if orsak:
+                    res.stopp("skyddad tabell: %s: %s" % (var, orsak))
+                else:
+                    res.data("%s: %s av en ny inställning i zeus_installningar" % (var, t.val))
+            elif tabell not in ctx.nya_tabeller:
+                res.stopp("standardnej: %s: %s i den befintliga tabellen %s vid installationen (bara tabeller som "
+                          "filen skapar och nya inställningar)" % (var, t.val, tabell))
+            else:
+                if t.val == "update":
+                    res.data("%s: update av rader i %s" % (var, tabell))
+                _skrivning_i_egen_tabell(res, ctx, tabell, djup)
+            continue
+        # i funktionskroppen
+        if t.val == "delete":
+            res.stopp("destruktiv SQL: %s delete (AUTONOMI: delete i en funktionskropp är BK-C)" % var)
+        elif t.val == "update" and _ar_triggerfunktion(var):
+            res.stopp("destruktiv SQL: %s update i en triggerfunktion" % var)
+        if _skyddad_tabell(tabell, ctx):
+            res.stopp("skyddad tabell: %s %s %s (tak, budget, kostnad, nödstopp, ägarbeslut, utskick, spärrlista "
+                      "eller rättigheter)" % (var, t.val, tabell))
+        elif t.val == "update" and tabell not in ctx.nya_tabeller:
+            kol = [c for c in _satta_kolumner(s, i) if c == "?" or KOSTNAD_KOLUMN.search(c)]
+            if kol:
+                res.stopp("skyddad kolumn: %s update av %s.%s (kostnad, budget eller tak)" % (var, tabell, kol[0]))
+
+
+def _satta_kolumner(s, i):
+    """Kolumnerna i update ... set a = ..., b = ... (toppnivån av set-listan)."""
+    try:
+        j = next(k for k in range(i, len(s)) if s[k].ar("set"))
+    except StopIteration:
+        return ["?"]
+    ut, djup, forvantar = [], 0, True
+    for t in s[j + 1:]:
+        if _ar(t, "tecken", "("):
+            djup += 1
+            if forvantar:
+                return ["?"]   # set (a, b) = (...): godtas inte som känd form
+        elif _ar(t, "tecken", ")"):
+            djup -= 1
+        elif djup == 0 and t.ar("from", "where", "returning"):
+            break
+        elif djup == 0 and _ar(t, "tecken", ","):
+            forvantar = True
+            continue
+        if forvantar and t.kind == "ord":
+            ut.append(t.val)
+        forvantar = False
+    return ut or ["?"]
+
+
+def _skyddad_tabell(tabell, ctx):
+    if tabell in ctx.nya_tabeller:
+        return False
+    return (tabell in SKYDDADE_TABELLER or tabell in SKYDD_TABELLER or tabell in _tak_tabeller(ctx.nummer)
+            or bool(SKYDDAD_TABELL_NAMN.search(tabell)) or tabell == "?")
+
+
+def _ar_vy(namn, ctx):
+    return namn in ctx.egna_vyer or _finns(namn, ctx.nummer, "vy")
+
+
+def _installning_form(s, i, op, ctx):
+    """None om satsen är en tillåten skrivning i zeus_installningar vid installationen, annars orsaken. Tillåtet:
+    insert ... values med en ensam strängliteral som nyckel i varje rad, nyckeln ny (ingen tidigare migration nämner
+    den) och inte skyddad, eventuellt med on conflict (nyckel) do nothing eller do update; och update ... where
+    nyckel = '<literal>' för en nyckel som samma fil lägger in."""
+    if op == "insert":
+        return _installning_insert(s, i, ctx.nummer)[1]
+    o = s[i:]
+    w = [j for j, x in enumerate(o) if x.ar("where")]
+    villkor = o[w[0] + 1:] if w else []
+    if not (len(villkor) == 3 and villkor[0].ar("nyckel") and _ar(villkor[1], "tecken", "=")
+            and villkor[2].kind == "str"):
+        return "update av zeus_installningar utan where nyckel = '<literal>'"
+    if villkor[2].val not in ctx.nya_installningar:
+        return ("update av den befintliga inställningen %s (bara inställningar som samma fil lägger in)"
+                % villkor[2].val)
+    return None
+
+
+def _installning_insert(s, i, nummer):
+    """(nycklar, orsak) för insert i zeus_installningar som börjar på index i."""
+    t = s[i:]
+    try:
+        _namn, j = namn_efter(t, 2)
+        if not _ar(t[j], "tecken", "("):
+            return [], "insert i zeus_installningar utan kolumnlista"
+        kol_args, j = _argument(t, j)
+        kol = [a[0].val if len(a) == 1 and a[0].kind == "ord" else None for a in kol_args]
+        if "nyckel" not in kol:
+            return [], "insert i zeus_installningar utan kolumnen nyckel"
+        pos = kol.index("nyckel")
+        if not t[j].ar("values"):
+            return [], "insert i zeus_installningar som inte är values med literaler (till exempel select)"
+        j += 1
+        nycklar = []
+        while True:
+            if not _ar(t[j], "tecken", "("):
+                return [], "insert i zeus_installningar med en okänd values-form"
+            rad, j = _argument(t, j)
+            if len(rad) != len(kol):
+                return [], "insert i zeus_installningar där raden inte matchar kolumnlistan"
+            k = rad[pos]
+            if not (len(k) == 1 and k[0].kind == "str"):
+                return [], "insert i zeus_installningar där nyckeln inte är en ensam strängliteral"
+            nycklar.append(k[0].val)
+            if j < len(t) and _ar(t[j], "tecken", ","):
+                j += 1
+                continue
+            break
+    except (IndexError, Oklar):
+        return [], "insert i zeus_installningar som inte går att tolka"
+    rest = [x.val if x.kind in ("ord", "tecken") else "" for x in t[j:]]
+    if rest and not (rest == ["on", "conflict", "(", "nyckel", ")", "do", "nothing"]
+                     or rest[:8] == ["on", "conflict", "(", "nyckel", ")", "do", "update", "set"]):
+        return [], "insert i zeus_installningar med något annat än on conflict (nyckel) do nothing eller do update"
+    for n in nycklar:
+        if n in SKYDDADE_INSTALLNINGAR or SKYDD_INSTALLNING_NAMN.search(n.lower()):
+            return [], "insert av den skyddade inställningen %s" % n
+        if _namnd_fore(n, nummer):
+            return [], "insert av den befintliga inställningen %s (bara nya nycklar)" % n
+    return nycklar, None
+
+
+def _skrivning_i_egen_tabell(res, ctx, tabell, djup):
+    """Vid installationen körs triggers på tabellen (och policyer om filen tvingar RLS) med raden. De prövas då
+    som installationskod: triggerns funktion och villkor, och policyernas uttryck."""
+    nyckel = "tabell:" + tabell
+    if nyckel in ctx.besokta:
+        return
+    ctx.besokta.add(nyckel)
+    for st in ctx.triggers_pa.get(tabell, []):
+        _kod(res, st, "triggern på %s (körs vid installationen)" % tabell, Niva.INSTALL, ctx, djup + 1, former=False)
+    if tabell in ctx.tvingad_rls:
+        for st in ctx.policyer_pa.get(tabell, []):
+            _kod(res, st, "policyn på %s (prövas vid installationen)" % tabell, Niva.INSTALL, ctx, djup + 1,
+                 former=False)
+
+
+def _vyer_som_lases(res, toks, var, ctx, djup):
+    """En vy som läses vid installationen kör vyns funktioner. Filens egna vyer prövas som installationskod; en
+    befintlig vy är BK-C (standardnej). Policyer på filens egna tabeller prövas om filen tvingar RLS."""
+    for i, t in enumerate(toks):
+        if t.kind != "ord":
+            continue
+        n = t.val
+        if n in ctx.egna_vyer:
+            if "vy:" + n in ctx.besokta:
+                continue
+            ctx.besokta.add("vy:" + n)
+            _kod(res, ctx.egna_vyer[n], "vyn %s (läses vid installationen)" % n, Niva.INSTALL, ctx, djup + 1,
+                 former=False)
+        elif _finns(n, ctx.nummer, "vy") and not (i and toks[i - 1].ar("as")):
+            res.stopp("standardnej: %s läser den befintliga vyn %s vid installationen" % (var, n))
+        elif n in ctx.tvingad_rls and n in ctx.policyer_pa and "rls:" + n not in ctx.besokta:
+            ctx.besokta.add("rls:" + n)
+            for st in ctx.policyer_pa[n]:
+                _kod(res, st, "policyn på %s (prövas vid installationen)" % n, Niva.INSTALL, ctx, djup + 1,
+                     former=False)
 
 
 _TRIGGERFUNKTIONER = set()
@@ -1055,19 +1285,23 @@ def _anropskontroll(res, toks, var, niva, ctx, djup):
         k = kort_namn(a)
         if k.startswith("zeus_selftest_") and niva == Niva.INSTALL:
             ctx.toppanrop.add(k)
-        if a in LASFUNKTIONER or k.startswith("zeus_selftest_") or a == "set_config":
+        if k.startswith("zeus_selftest_") or a == "set_config":
             continue
+        # Filens egna funktioner prövas först: en egen funktion med ett namn ur LASFUNKTIONER (public.lower(text,
+        # int)) är BK-C redan när den skapas, och anropet prövas här som installationskod.
         egen = ctx.egna.get(k) if a.replace("public.", "") == k else None
+        if egen is None and a in LASFUNKTIONER and not _finns(k, ctx.nummer):
+            continue
         if egen is not None:
             if k in ctx.besokta:
                 continue
             ctx.besokta.add(k)
-            if egen["definer"] and not k.startswith("zeus_selftest_"):
+            if egen["definer"]:
                 res.stopp("%s anropar security definer-funktionen %s" % (var, k))
             _kod(res, egen["kropp"], "funktionen %s (körs %s)" % (k, Niva.INSTALL), Niva.INSTALL, ctx, djup + 1)
             continue
-        if a.replace("public.", "") == k and _las_befintlig(k, ctx.nummer):
-            continue
+        # Standardnej: en befintlig funktion godtas inte längre som läsfunktion vid installationen, även om den är
+        # stable eller immutable (en stable plpgsql-funktion kan anropa en volatile som skriver).
         res.stopp("%s anropar %s, som inte är en känd läsfunktion" % (var, a))
 
 
@@ -1223,6 +1457,12 @@ class _Fil:
         self.policy_create = []    # (namn, tabell, index)
         self.trigger_fn = set()     # funktioner som en create trigger i filen kör
         self.egna_tabeller = set()  # tabeller som filen skapar
+        self.nya_tabeller = set()   # ... och som ingen tidigare migration skapar (create table if not exists)
+        self.egna_vyer = {}         # vy -> satsen som skapar den
+        self.triggers_pa = {}       # tabell -> create trigger-satser i filen
+        self.policyer_pa = {}       # tabell -> create policy-satser i filen
+        self.tvingad_rls = set()    # tabeller med force row level security i filen
+        self.nya_installningar = set()   # nycklar som filen lägger in i zeus_installningar (tillåten form)
         self.namnda = {}            # funktion -> satser (index) utanför dess egen create, revoke och comment
 
 
@@ -1232,6 +1472,9 @@ def _funktion(res, s, ctx):
     var = "funktionen %s" % k
     if info["typ"] == "procedure":
         res.stopp("%s: procedurer körs inte automatiskt" % var)
+    if k in LASFUNKTIONER:
+        # Granskningen av 7c2aecf (P1-1): public.lower(text, int) skuggar en läsfunktion i anropskontrollen.
+        res.stopp("standardnej: %s har samma namn som en inbyggd läsfunktion" % var)
     if info["fullt"] != k and not info["fullt"].startswith("public."):
         res.stopp("%s skapas i schemat %s" % (var, info["fullt"].split(".")[0]))
     finns = _finns(k, ctx.nummer)
@@ -1399,14 +1642,8 @@ def _sats(res, s, ctx):
             res.stopp("select into skapar en tabell")
         if f == "with" and _har_ord(s, "insert", "update", "delete"):
             res.stopp("with med en skrivande del vid installationen")
+        # Målet prövas i _skrivning: bara tabeller som filen skapar och nya inställningar (standardnej).
         _kod(res, s, f, Niva.INSTALL, ctx)
-        if f in ("insert", "update"):
-            tabell = _mal_tabell(s, 2 if f == "insert" else 1)
-            if f == "update" and tabell == "zeus_installningar" and not _har_ord(s, "where"):
-                res.stopp("skyddad tabell: update av alla inställningar")
-            if tabell in SKYDDADE_TABELLER - {"zeus_installningar", "zeus_workspaces", "zeus_providers",
-                                              "board_projects"}:
-                res.stopp("skyddad tabell: %s %s vid installationen" % (f, tabell))
         return
     if f == "grant":
         _grant(res, s, ord_, ctx)
@@ -1437,6 +1674,9 @@ def _create(res, s, ord_, ctx):
     namn = None
     if objekt.ar("table"):
         namn = _mal_tabell(s, 2 + i)
+        fullt = _mal_fullt(s, 2 + i)
+        if fullt != namn and not fullt.startswith("public."):
+            res.stopp("standardnej: create table i schemat %s" % fullt.split(".")[0])
         if _har_ord(s, "as") and _har_ord(s, "select", "with", "values", "execute"):
             res.stopp("create table ... as kör en fråga vid installationen")
         if any(t.ar("like", "inherits", "partition") for t in s):
@@ -1445,6 +1685,11 @@ def _create(res, s, ord_, ctx):
     elif objekt.ar("unique", "index"):
         if _har_ord(s, "concurrently"):
             res.stopp("create index concurrently kan inte köras i en transaktion")
+        if objekt.ar("unique") and "on" in ord_:
+            mal = _mal_tabell(s, ord_.index("on") + 1)
+            if mal not in ctx.nya_tabeller:
+                # Standardnej: ett unikt index på en befintlig tabell kan stoppa skrivningar (beslutskön, kvitton).
+                res.stopp("standardnej: create unique index på den befintliga tabellen %s" % mal)
         _kod(res, s, "create index", Niva.INSTALL, ctx, former=False)
     elif objekt.ar("view", "materialized", "recursive"):
         k = next(j for j in range(1, len(s)) if s[j].kind == "ord" and not s[j].ar(
@@ -1475,6 +1720,13 @@ def _create(res, s, ord_, ctx):
         tfn = _trigger_funktion(s, ord_)
         if tfn and tfn.startswith("zeus_selftest_"):
             res.stopp("självtest: triggern %s kör självtestet %s" % (tnamn, tfn))
+        # Standardnej (granskningen av 7c2aecf, P1-3): en ny trigger bara på en tabell som filen själv skapar, och
+        # bara med en funktion som filen själv skapar. Triggers på befintliga tabeller (spärrlistan, utskick,
+        # kostnader, tak) är BK-C.
+        if kort_namn(tabell) not in ctx.nya_tabeller:
+            res.stopp("standardnej: triggern %s på den befintliga tabellen %s" % (tnamn, kort_namn(tabell)))
+        if not tfn or tfn not in ctx.egna:
+            res.stopp("standardnej: triggern %s kör %s, som filen inte skapar" % (tnamn, tfn or "?"))
         _kod(res, s, "triggern %s" % tnamn, Niva.RUNTIME, ctx, former=False)
     elif objekt.ar("policy"):
         _policy(res, s, ord_, ctx)
@@ -1591,6 +1843,14 @@ ALTER_TABLE_OK = re.compile(
     r"|validate constraint [a-z_0-9]+"
     r"|(enable|force) row level security"
     r"|enable trigger [a-z_0-9]+)$")
+# Standardnej: på en befintlig tabell bara åtgärder som lägger till eller stramar åt (inte drop constraint, drop not
+# null, set default, drop default eller enable trigger).
+BEFINTLIG_ALTER_OK = re.compile(
+    r"^(add (column )?(if not exists )?[a-z_0-9]+ .*"
+    r"|add (constraint [a-z_0-9]+ )?(check|unique|primary key|foreign key) .*"
+    r"|alter (column )?[a-z_0-9]+ set not null"
+    r"|validate constraint [a-z_0-9]+"
+    r"|(enable|force) row level security)$")
 
 
 def _alter(res, s, ord_, ctx):
@@ -1633,6 +1893,12 @@ def _alter(res, s, ord_, ctx):
         if kort in SKYDDADE_TABELLER and not (a and a[0].ar("add") and not _har_ord(a, "constraint", "check")) \
                 and not (a and a[0].ar("enable", "force") and _har_ord(a, "security")):
             res.stopp("skyddad tabell: alter table %s %s" % (kort, text_ord[:40]))
+        form = " ".join(t.val if t.kind == "ord" else ("x" if t.kind != "tecken" else t.val) for t in a)
+        if kort not in ctx.nya_tabeller and not BEFINTLIG_ALTER_OK.match(form):
+            res.stopp("standardnej: alter table %s %s på en befintlig tabell (bara add column, add constraint, "
+                      "set not null, validate constraint och row level security)" % (kort, text_ord[:40]))
+        if re.search(r"\bon (delete|update) set\b", form):
+            res.stopp("alter table %s: on delete/update set null eller set default ändrar befintliga rader" % kort)
         if _har_ord(a, "cascade"):
             res.stopp("alter table %s: cascade" % kort)
         _kod(res, a, "alter table %s" % kort, Niva.INSTALL, ctx, former=False)
@@ -1674,8 +1940,9 @@ def _drop(res, s, ord_, ctx):
             res.stopp("drop trigger på en skyddad tabell: %s" % tabell)
         if _skyddad(namn, ctx.nummer) or namn.endswith("_vakt"):
             res.stopp("skyddat objekt: drop trigger %s" % namn)
-    if typ == "index" and any(o in namn for o in ("_pkey", "_guard")):
-        res.stopp("drop index %s" % namn)
+    if typ == "index":
+        # Standardnej: drop index kan ta bort ett unikt index som skyddar mot dubbletter (kvitton, beslutskön).
+        res.stopp("standardnej: drop index %s" % namn)
 
 
 def _grant(res, s, ord_, ctx):
@@ -1744,9 +2011,24 @@ def _revoke(res, s, ord_, ctx):
         return
     fran = ord_[ord_.index("from") + 1:]
     namn = _objektnamn(s, ord_.index("on") + 1, ord_.index("from"))
+    if "authenticated" in fran:
+        # Granskningen av 7c2aecf (P1-5): revoke från authenticated tar ägarens åtkomst (beslutskön, nödstoppet).
+        # Bara på objekt som filen själv skapar; revoke från service_role, anon och public är BK-A.
+        for n in namn:
+            if not _nytt_eget_objekt(n, ctx):
+                res.stopp("rättigheter: revoke från authenticated på det befintliga objektet %s" % n)
     # 4. revoke från service_role minskar rättigheter och är BK-A (Tobias 2026-11-05). Rättigheterna räknas i
     # förväg i klassa_text, per signatur och bara efter create function.
     _kod(res, s, "revoke", Niva.RUNTIME, ctx, former=False)
+
+
+def _nytt_eget_objekt(n, ctx):
+    """Sant om filen skapar objektet och ingen tidigare migration har det (självtester får ersättas)."""
+    if n in ctx.egna:
+        return n.startswith("zeus_selftest_") or not _finns(n, ctx.nummer)
+    if n in ctx.egna_vyer:
+        return not _finns(n, ctx.nummer, "vy")
+    return n in ctx.nya_tabeller
 
 
 def _intern_och_aterstalld(ctx, fn, nyckel):
@@ -1761,8 +2043,8 @@ def _intern_och_aterstalld(ctx, fn, nyckel):
     info = ctx.egna.get(fn)
     if info is None or info["trigger"] or fn in ctx.trigger_fn or fn in _TRIGGERFUNKTIONER:
         return False
-    if nyckel in _skyddande_flaggor(ctx.nummer):
-        return False   # koordinatorn 2026-11-05: vakten skyddar C- eller B-saker
+    if nyckel not in TILLATNA_FLAGGOR or nyckel in _skyddande_flaggor(ctx.nummer):
+        return False   # standardnej: bara flaggorna i vitlistan (och aldrig en som en vakt för C- eller B-saker läser)
     if not ({"public", "anon", "authenticated"} <= ctx.revoke_api.get(fn, set())):
         return False
     if (_tidigare_grants(fn, ctx.nummer) | ctx.grants.get(fn, set())) & {"anon", "authenticated", "public"}:
@@ -1916,7 +2198,26 @@ def klassa_text(text, fil="<text>", nummer=None, djup=0):
                 k = o.index("table") + 1
                 while k < len(s) and s[k].ar("if", "not", "exists"):
                     k += 1
-                ctx.egna_tabeller.add(kort_namn(namn_efter(s, k)[0]))
+                fullt = namn_efter(s, k)[0]
+                if fullt == kort_namn(fullt) or fullt.startswith("public."):
+                    ctx.egna_tabeller.add(kort_namn(fullt))
+            if o[:1] == ["create"] and "view" in o[:5]:
+                k = next(j for j in range(1, len(s)) if s[j].kind == "ord" and not s[j].ar(
+                    "or", "replace", "view", "materialized", "recursive", "temp", "temporary", "if", "not", "exists"))
+                ctx.egna_vyer[kort_namn(namn_efter(s, k)[0])] = s
+            if o[:1] == ["create"] and "trigger" in o[:4] and "on" in o:
+                ctx.triggers_pa.setdefault(kort_namn(namn_efter(s, o.index("on") + 1)[0]), []).append(s)
+            if o[:2] == ["create", "policy"] and "on" in o:
+                ctx.policyer_pa.setdefault(kort_namn(namn_efter(s, o.index("on") + 1)[0]), []).append(s)
+            if o[:2] == ["alter", "table"] and "force" in o:
+                k = 2
+                while k < len(s) and s[k].ar("if", "exists", "only"):
+                    k += 1
+                ctx.tvingad_rls.add(kort_namn(namn_efter(s, k)[0]))
+            if o[:1] == ["insert"] and len(s) > 2 and _mal_tabell(s, 2) == "zeus_installningar":
+                nycklar, orsak = _installning_insert(s, 0, ctx.nummer)
+                if orsak is None:
+                    ctx.nya_installningar.update(nycklar)
             egen_create = (_funktionsinfo(s) or {}).get("namn")
             if o[:1] not in (["revoke"], ["comment"]):
                 for n in ctx.egna:
@@ -1947,6 +2248,7 @@ def klassa_text(text, fil="<text>", nummer=None, djup=0):
                     ctx.revoke_api.setdefault(n, set()).update(o[o.index("from") + 1:])
         except (Oklar, IndexError, ValueError):
             pass
+    ctx.nya_tabeller = {t for t in ctx.egna_tabeller if not _finns(t, ctx.nummer, "tabell")}
     for n, r in ctx.revoke_api.items():
         if {"anon", "authenticated"} <= r:
             ctx.revoke_alla_api.add(n)

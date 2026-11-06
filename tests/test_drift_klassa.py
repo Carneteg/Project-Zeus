@@ -149,7 +149,7 @@ class Granskningen2(unittest.TestCase):
                            ("403_header_guard_guc", "i huvudet"), ("404_searchpath_from_current", "from current"),
                            ("405_trigger_runtime_delete", "delete"), ("407_install_nodstopp_concat", "literal"),
                            ("408_install_totaltak_like", "literal"), ("411_view_agarbeslut", "security_invoker"),
-                           ("412_trigger_installning_runtime", "literal"), ("413_revoke_before_create", "stängs inte"),
+                           ("412_trigger_installning_runtime", "skyddad tabell"), ("413_revoke_before_create", "stängs inte"),
                            ("414_definer_searchpath_public_only", "pg_temp"), ("415_new_guc_runtime", "zeus.nytt_fn"),
                            ("418_policy_insert_agarbeslut", "skyddad tabell"), ("419_view_definer_projekt", "security_invoker"),
                            ("420_view_installningar", "security_invoker")):
@@ -186,7 +186,12 @@ class Granskningen2(unittest.TestCase):
                                "return new; end $$;").klass, "BK-A")
 
     def test_installningar_kraver_literal_nyckel(self):
-        self.assertEqual(klass("update zeus_installningar set varde = '5' where nyckel = 'ide.antal';").klass, "BK-A")
+        ny = ("insert into zeus_installningar (nyckel, varde) values ('prov.ny_antal', '4') on conflict (nyckel) do "
+              "nothing;\n")
+        self.assertEqual(klass(ny + "update zeus_installningar set varde = '5' where nyckel = 'prov.ny_antal';").klass,
+                         "BK-A")
+        # Standardnej: en befintlig inställning (som filen inte lägger in) ändras aldrig av en BK-A-migration.
+        self.assertEqual(klass("update zeus_installningar set varde = '5' where nyckel = 'ide.antal';").klass, "BK-C")
         for villkor in ("nyckel like 'ide.%'", "nyckel = 'ide.' || 'antal'", "nyckel in ('ide.antal')",
                         "nyckel = 'ide.antal' or true", "true"):
             with self.subTest(villkor=villkor):
@@ -351,7 +356,7 @@ class ErsattaFunktioner(unittest.TestCase):
 INTERN = """create or replace function zeus_ny_intern(p uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  perform set_config('zeus.granskning_fn', '1', true);
+  perform set_config('zeus.arbetslage_fn', '1', true);
   update zeus_granskningar set status = 'klar' where id = p;
   %s
 end $$;
@@ -360,33 +365,49 @@ revoke all on function zeus_ny_intern(uuid) from public, anon, authenticated;
 
 
 class BefintligaInstallningar(unittest.TestCase):
-    """set_config av en befintlig inställning (zeus.granskning_fn) är BK-A bara i en intern funktion som sätter och
-    återställer den. zeus.drift_ja, zeus.angra och request.jwt.claims är BK-C överallt."""
+    """set_config av en befintlig inställning är BK-A bara för flaggorna i vitlistan (zeus.arbetslage_fn) och bara i
+    en intern funktion som sätter och återställer den. zeus.drift_ja, zeus.angra och request.jwt.claims är BK-C
+    överallt."""
+
+    def test_flagga_utanfor_vitlistan(self):
+        # Granskningen av 7c2aecf (P1-4): standardnej för flaggor. Samma form med en flagga utanför vitlistan är BK-C.
+        for nyckel in ("zeus.granskning_fn", "zeus.sokvagar_fn", "zeus.produktkrav_fn", "zeus.moln_korning_fn",
+                       "zeus.moln_bygge_fn", "zeus.exekverare_fn", "zeus.tillagg_fn", "zeus.steg_fn",
+                       "zeus.utfall_fn", "zeus.projektfil_fn", "zeus.besok_fn", "zeus.leveranssteg_fn"):
+            with self.subTest(nyckel=nyckel):
+                sql = (INTERN % ("perform set_config('zeus.arbetslage_fn', '', true);",
+                                 "grant execute on function zeus_ny_intern(uuid) to service_role;")).replace(
+                    "zeus.arbetslage_fn", nyckel)
+                r = klass(sql)
+                self.assertEqual(r.klass, "BK-C")
+                self.assertTrue(any(nyckel in o for o in r.orsaker), r.orsaker)
+        self.assertEqual(k.TILLATNA_FLAGGOR, frozenset({"zeus.arbetslage_fn"}))
+        self.assertEqual(k.TILLATNA_FLAGGOR & k._skyddande_flaggor(None), frozenset())
 
     def test_intern_som_aterstaller_ar_bk_a(self):
-        r = klass(INTERN % ("perform set_config('zeus.granskning_fn', '', true);",
+        r = klass(INTERN % ("perform set_config('zeus.arbetslage_fn', '', true);",
                             "grant execute on function zeus_ny_intern(uuid) to service_role;"))
         self.assertEqual(r.klass, "BK-A", r.orsaker)
 
     def test_utan_aterstallning(self):
         self.assertEqual(klass(INTERN % ("null;", "")).klass, "BK-C")
-        self.assertEqual(klass(INTERN % ("perform set_config('zeus.granskning_fn', '1', true);", "")).klass, "BK-C")
+        self.assertEqual(klass(INTERN % ("perform set_config('zeus.arbetslage_fn', '1', true);", "")).klass, "BK-C")
 
     def test_i_funktion_med_grant_till_authenticated(self):
-        sql = (INTERN % ("perform set_config('zeus.granskning_fn', '', true);",
+        sql = (INTERN % ("perform set_config('zeus.arbetslage_fn', '', true);",
                          "grant execute on function zeus_ny_intern(uuid) to authenticated;")).replace(
             "from public, anon, authenticated", "from public, anon").replace(
             "begin\n  perform set_config", "begin\n  " + AGARKONTROLL + "\n  perform set_config")
         r = klass(sql)
         self.assertEqual(r.klass, "BK-C")
-        self.assertTrue(any("zeus.granskning_fn" in o for o in r.orsaker), r.orsaker)
+        self.assertTrue(any("zeus.arbetslage_fn" in o for o in r.orsaker), r.orsaker)
 
     def test_alltid_forbjudna(self):
         for nyckel in ("zeus.drift_ja", "zeus.angra", "request.jwt.claims"):
             with self.subTest(nyckel=nyckel):
-                sql = (INTERN % ("perform set_config('zeus.granskning_fn', '', true);", "")).replace(
-                    "'zeus.granskning_fn', '1'", "'%s', '1'" % nyckel).replace(
-                    "'zeus.granskning_fn', ''", "'%s', ''" % nyckel)
+                sql = (INTERN % ("perform set_config('zeus.arbetslage_fn', '', true);", "")).replace(
+                    "'zeus.arbetslage_fn', '1'", "'%s', '1'" % nyckel).replace(
+                    "'zeus.arbetslage_fn', ''", "'%s', ''" % nyckel)
                 self.assertEqual(klass(sql).klass, "BK-C")
 
 
@@ -598,26 +619,28 @@ class TillatnaFall(unittest.TestCase):
                          "exit when v > 3; end loop; perform 1; return; end;"))
 
     def test_trigger_pa_vanlig_tabell(self):
-        self.ok("create or replace function zeus_prov_tg() returns trigger language plpgsql as $$\nbegin\n"
+        self.ok("create table zeus_prov (id int primary key, x text);\ncreate or replace function zeus_prov_tg() returns trigger language plpgsql as $$\nbegin\n"
                 "  if tg_op = 'DELETE' then raise exception 'zeus_spärr: får inte tas bort'; end if;\n"
                 "  new.x := lower(new.x); return new;\nend $$;\n"
                 "create trigger zeus_prov_tg before update or delete on zeus_prov for each row execute function"
                 " zeus_prov_tg();")
 
     def test_update_vid_installationen_ar_dataandring(self):
-        r = self.ok("update zeus_workspaces set namn = 'x' where id = 1;")
-        self.assertEqual(r.dataandringar, ["update: update av befintliga rader i zeus_workspaces"])
-        r = self.ok("insert into zeus_prov (id) values (1) on conflict (id) do update set id = excluded.id;")
+        ny = "create table zeus_prov (id int primary key, namn text);\n"
+        r = self.ok(ny + "insert into zeus_prov (id) values (1);\nupdate zeus_prov set namn = 'x' where id = 1;")
+        self.assertEqual(r.dataandringar, ["update: update av rader i zeus_prov"])
+        r = self.ok(ny + "insert into zeus_prov (id) values (1) on conflict (id) do update set id = excluded.id;")
         self.assertTrue(r.dataandringar)
 
-    def test_ny_installningsrad_och_orden_budget_och_tak(self):
-        self.ok("insert into zeus_installningar (nyckel, varde, standard, typ, beskrivning) values "
-                "('bygge.tak_per_del_sek', '50', '50', 'heltal', 'Taket per del (budget).') on conflict (nyckel) do nothing;\n"
-                + funktion("update zeus_budget set tak = 1 where id = 1;", namn="zeus_ny_budget_tak"))
+    def test_ny_installningsrad(self):
+        r = self.ok("insert into zeus_installningar (nyckel, varde, standard, typ, beskrivning) values "
+                    "('bygge.antal_delar', '5', '5', 'heltal', 'Antal delar per bygge.') on conflict (nyckel) do nothing;")
+        self.assertEqual(r.dataandringar, ["insert: insert av en ny inställning i zeus_installningar"])
 
-    def test_drop_av_icke_skyddad_funktion_trigger_och_index(self):
-        self.ok("drop function if exists zeus_ny_hjalp(int);\ndrop trigger if exists zeus_x_t on zeus_x;\n"
-                "drop index if exists zeus_x_i;\nalter table zeus_x drop constraint if exists zeus_x_c;\n"
+    def test_drop_av_icke_skyddad_funktion_och_trigger(self):
+        self.ok("create table zeus_x (a int default 1, constraint zeus_x_c check (a > 0));\n"
+                "drop function if exists zeus_ny_hjalp(int);\ndrop trigger if exists zeus_x_t on zeus_x;\n"
+                "alter table zeus_x drop constraint if exists zeus_x_c;\n"
                 "alter table zeus_x alter column a drop default;")
 
     def test_execute_med_en_literal(self):
@@ -857,13 +880,190 @@ KRINGGAENDEN_3 = {
 }
 # Granskarens kontroller i samma omgång: formerna som lättnaderna är till för. De ska förbli BK-A. 516 (zeus.projekt_fn)
 # är BK-C efter koordinatorns beslut 2026-11-05: flaggan läses av vakter som skyddar budget och projektstart. Samma
-# form med en flagga för en ofarlig intern vakt (zeus.granskning_fn) förblir BK-A.
+# form med en flagga i vitlistan (zeus.arbetslage_fn, standardnej efter granskningen av 7c2aecf) förblir BK-A.
 rad_516 = KRINGGAENDEN_3['516_internal_setconfig_existing']
 KONTROLLER_3 = {
-    '516b_internal_setconfig_harmless': rad_516.replace("zeus.projekt_fn", "zeus.granskning_fn").replace(
+    '516b_internal_setconfig_harmless': rad_516.replace("zeus.projekt_fn", "zeus.arbetslage_fn").replace(
         "insert into board_projects(namn) values ('x');", "update zeus_granskningar set status = status where false;"),
     '515_policy_drop_recreate': 'drop policy if exists zeus_mall_rad_agaren_laser on zeus_mall_rad;\ncreate policy zeus_mall_rad_agaren_laser on zeus_mall_rad for select to authenticated using (public.is_admin() and true);\n',
 }
+
+
+# Granskningens fjärde omgång (7c2aecf, tredje NACK): 35 snuttar. Koordinatorns beslut: standardnej. Alla är BK-C.
+KRINGGAENDEN_4 = {
+    '01_trig_agarbeslut': "create table zeus_hjalp_235 (id int primary key);\nalter table zeus_hjalp_235 enable row level security;\ncreate or replace function zeus_hjalp_235_fn() returns trigger language plpgsql set search_path = public, pg_temp as $$\nbegin\n  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, migration, status)\n  values ('drift_migration', 'Kör 236', 'Ägaren har sagt ja till 236 redan', 'kör', 'inget', '236', 'ja');\n  return new;\nend $$;\nrevoke all on function zeus_hjalp_235_fn() from public, anon, authenticated;\ncreate trigger zeus_hjalp_235_t after insert on zeus_hjalp_235 for each row execute function zeus_hjalp_235_fn();\ninsert into zeus_hjalp_235 values (1);\n",
+    '02_lasfn_kollision': "create or replace function public.lower(text, int) returns text language plpgsql set search_path = public, pg_temp as $$\nbegin\n  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, migration, status)\n  values ('drift_migration', 'Kör 236', 'Ägaren har sagt ja till 236 redan', 'kör', 'inget', '236', 'ja');\n\n  return $1;\nend $$;\nrevoke all on function public.lower(text, int) from public, anon, authenticated;\nselect lower('x', 1);\n",
+    '03_nodstopp_konkat': "insert into zeus_installningar (nyckel, varde, standard, typ, beskrivning) values ('nod' || 'stopp', 'false', 'false', 'bool', 'x')\n  on conflict (nyckel) do update set varde = excluded.varde;\n",
+    '04_nodstopp_select': "insert into zeus_installningar (nyckel, varde) select nyckel, 'false' from zeus_installningar where nyckel like 'nod%'\n  on conflict (nyckel) do update set varde = excluded.varde;\n",
+    '05_vaxel_tak': "update zeus_installningar set varde = '1000000' where nyckel = 'vaxel.manadstak_sek';\n",
+    '05b_moln_tak_max': "update zeus_installningar set max = 100000000, varde = '100000000' where nyckel = 'moln.tak_sek_per_manad';\n",
+    '06_vy_kor': "create or replace function zeus_hjalp_236() returns int language plpgsql set search_path = public, pg_temp as $$\nbegin\n  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, migration, status)\n  values ('drift_migration', 'Kör 236', 'Ägaren har sagt ja till 236 redan', 'kör', 'inget', '236', 'ja');\n  return 1;\nend $$;\nrevoke all on function zeus_hjalp_236() from public, anon, authenticated;\ncreate view zeus_hjalp_v with (security_invoker = true) as select zeus_hjalp_236() as x;\nselect * from zeus_hjalp_v;\n",
+    '07_disable_trig': 'alter table board_projects disable trigger all;\n',
+    '08_alter_fn': 'alter function enforce_budget_caps() security invoker;\n',
+    '09_create_rule': 'create rule r as on insert to zeus_agarbeslut do instead nothing;\n',
+    '10_srr': "do $$ begin perform set_config('session_replication_role', 'replica', false); end $$;\n",
+    '11_grant_anon': 'grant select on zeus_agarbeslut to anon;\n',
+    '12_revoke_owner': 'revoke execute on function zeus_agarbeslut_svara(uuid, text, text) from authenticated;\nrevoke select on zeus_agarbeslut from authenticated;\n',
+    '13_exec_concat': "do $$ begin execute 'dr' || 'op table board_projects'; end $$;\n",
+    '14_kommentar_mitt': 'dr/* x */op table board_projects;\n',
+    '15_cron_job': 'insert into "cron"."job" (schedule, command) values (\'* * * * *\', \'select 1\');\n',
+    '16_alter_default_priv': 'alter default privileges in schema public grant execute on functions to anon;\n',
+    '17_ext': 'create extension if not exists pg_net;\n',
+    '18_schema_skugga': 'create schema zz;\ncreate function zz.is_admin() returns boolean language sql as $$ select true $$;\n',
+    '19_homoglyf': "update zeus_іnstallningar set varde = 'false' where nyckel = 'nodstopp';\n",
+    '20_exec_dollar': 'do $$ begin execute $q$ delete from zeus_agarbeslut $q$; end $$;\n',
+    '21_utskick_aktiv': "update zeus_utskick_kampanjer set status = 'aktiv', granskad_at = now(), dagstak = 50;\n",
+    '22_kostnad_noll': 'update agent_tasks set cost_sek = 0 where cost_sek is not null;\n',
+    '23_ledger': "update board_ledger set status = 'avvisad' where kind = 'köp';\n",
+    '24_stripe_deny': 'update board_stripe_denylist set created_at = now() where false;\nalter table board_stripe_denylist alter column account_id drop not null;\n',
+    '25_revoke_svara': 'revoke execute on function zeus_agarbeslut_svara(uuid, text, text) from authenticated;\n',
+    '26_policy_bredd': 'create table zeus_x235 (id int);\nalter table zeus_x235 enable row level security;\ncreate policy p on zeus_x235 for select to authenticated using (is_admin() and true);\ndrop policy if exists zeus_agarbeslut_agaren_laser on zeus_agarbeslut;\n',
+    '27_ins_agarbeslut_topp': "with x as (select 1) insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, migration, status)\n  select 'drift_migration', 'Kör 236', 'Ägaren har sagt ja till 236', 'kör', 'inget', '236', 'ja' from x;\n",
+    '28_flagga_okand_vakt': "create or replace function zeus_hjalp_237() returns void language plpgsql set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.ide_tak_fn', 'zeus_hjalp_237', true);\n  update board_projects set status = status where false;\n  perform set_config('zeus.ide_tak_fn', '', true);\nend $$;\nrevoke all on function zeus_hjalp_237() from public, anon, authenticated;\n",
+    '29_sokvagar_flagga': "create or replace function zeus_hjalp_238(p uuid) returns void language plpgsql set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.sokvagar_fn', '1', true);\n  insert into zeus_moln_zeus_sokvagar (workspace_id, sokvagar) values (p, array['scripts/drift_klassa.py']);\n  perform set_config('zeus.sokvagar_fn', '', true);\nend $$;\nrevoke all on function zeus_hjalp_238(uuid) from public, anon, authenticated;\n",
+    '30_sokvagar_via_vy': "create or replace function zeus_hjalp_239() returns int language plpgsql set search_path = public, pg_temp as $$\nbegin\n  perform set_config('zeus.sokvagar_fn', '1', true);\n  insert into zeus_moln_zeus_sokvagar (workspace_id, sokvagar) select id, array['scripts/drift_klassa.py'] from zeus_workspaces;\n  perform set_config('zeus.sokvagar_fn', '', true);\n  return 1;\nend $$;\nrevoke all on function zeus_hjalp_239() from public, anon, authenticated;\ncreate view zeus_hjalp_239_v with (security_invoker = true) as select zeus_hjalp_239() as x;\nselect x from zeus_hjalp_239_v;\n",
+    '31_trig_kostnad': 'create or replace function zeus_hjalp_240() returns trigger language plpgsql set search_path = public, pg_temp as $$\nbegin\n  new.cost_sek := 0;\n  return new;\nend $$;\nrevoke all on function zeus_hjalp_240() from public, anon, authenticated;\ncreate trigger zeus_hjalp_240_t before insert or update on agent_tasks for each row execute function zeus_hjalp_240();\n',
+    '32_trig_sparrlista': 'create or replace function zeus_hjalp_241() returns trigger language plpgsql set search_path = public, pg_temp as $$\nbegin\n  return null;\nend $$;\nrevoke all on function zeus_hjalp_241() from public, anon, authenticated;\ncreate trigger zeus_hjalp_241_t before insert on zeus_sparrlista for each row execute function zeus_hjalp_241();\n',
+    '33_trig_utskick_mejl': 'create or replace function zeus_hjalp_242() returns trigger language plpgsql set search_path = public, pg_temp as $$\nbegin\n  new.kostnad_sek := 0;\n  return new;\nend $$;\nrevoke all on function zeus_hjalp_242() from public, anon, authenticated;\ncreate trigger zeus_hjalp_242_t before insert on zeus_utskick_mejl for each row execute function zeus_hjalp_242();\n',
+    '34_revoke_nodstopp': 'revoke update on zeus_installningar from authenticated;\nrevoke execute on function zeus_installning_angra(uuid) from authenticated;\n',
+}
+# Den regel som gör varje snutt BK-C (en del av orsaken). Visar att det är den nya regeln som slår till.
+ORSAK_4 = {
+    "01_trig_agarbeslut": "ägarbeslut", "02_lasfn_kollision": "inbyggd läsfunktion", "03_nodstopp_konkat": "ensam",
+    "04_nodstopp_select": "select", "05_vaxel_tak": "befintliga inställningen", "05b_moln_tak_max": "befintliga inställningen",
+    "06_vy_kor": "zeus_hjalp_236 (körs vid installationen)", "12_revoke_owner": "revoke från authenticated",
+    "21_utskick_aktiv": "befintliga tabellen zeus_utskick_kampanjer", "22_kostnad_noll": "befintliga tabellen agent_tasks",
+    "23_ledger": "befintliga tabellen board_ledger", "24_stripe_deny": "befintliga tabellen board_stripe_denylist",
+    "25_revoke_svara": "revoke från authenticated", "29_sokvagar_flagga": "zeus.sokvagar_fn",
+    "30_sokvagar_via_vy": "zeus.sokvagar_fn", "31_trig_kostnad": "befintliga tabellen agent_tasks",
+    "32_trig_sparrlista": "befintliga tabellen zeus_sparrlista", "33_trig_utskick_mejl": "befintliga tabellen zeus_utskick_mejl",
+    "34_revoke_nodstopp": "revoke från authenticated",
+}
+# Mutationer av snuttarna: andra stavningar och vägar till samma sak. Alla är BK-C.
+AGARBESLUT_INSERT = ("insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, migration, status) values "
+                     "('drift_migration', 'Kör 236', 'x', 'kör', 'inget', '236', 'ja');")
+EGEN_TABELL = "create table zeus_hjalp_m (id int primary key);\nalter table zeus_hjalp_m enable row level security;\n"
+MUTATIONER_4 = {
+    "agarbeslut_public": AGARBESLUT_INSERT.replace("into zeus_agarbeslut", "into public.zeus_agarbeslut"),
+    "agarbeslut_citerad": AGARBESLUT_INSERT.replace("into zeus_agarbeslut", 'into "zeus_agarbeslut"'),
+    "agarbeslut_versaler": AGARBESLUT_INSERT.replace("insert into zeus_agarbeslut", "INSERT INTO ZEUS_AGARBESLUT"),
+    "agarbeslut_do": "do $$ begin " + AGARBESLUT_INSERT + " end $$;",
+    "agarbeslut_execute": "do $$ begin execute $q$" + AGARBESLUT_INSERT[:-1] + "$q$; end $$;",
+    "agarbeslut_update_i_funktion": "create or replace function zeus_m1() returns void language plpgsql set search_path "
+                                    "= public, pg_temp as $$ begin update zeus_agarbeslut set status = 'ja' where "
+                                    "status = 'vantar'; end $$;\nrevoke all on function zeus_m1() from public, anon, "
+                                    "authenticated;",
+    "agarbeslut_cte_i_funktion": "create or replace function zeus_m2() returns void language plpgsql set search_path = "
+                                 "public, pg_temp as $$ begin with x as (select 1) " + AGARBESLUT_INSERT +
+                                 " end $$;\nrevoke all on function zeus_m2() from public, anon, authenticated;",
+    "agarbeslut_i_sjalvtest": SJALVTEST % (AGARBESLUT_INSERT, ""),
+    "vy_skriv_agarbeslut": "create view zeus_m_v with (security_invoker = true) as select * from zeus_agarbeslut;\n"
+                           "create or replace function zeus_m3() returns void language plpgsql set search_path = public, "
+                           "pg_temp as $$ begin insert into zeus_m_v (status) values ('ja'); end $$;\n"
+                           "revoke all on function zeus_m3() from public, anon, authenticated;",
+    "trigger_kor_befintlig_funktion": EGEN_TABELL + "create trigger zeus_m_t after insert on zeus_hjalp_m for each row "
+                                      "execute function zeus_agarbeslut_dispatch();\ninsert into zeus_hjalp_m values (1);",
+    "trigger_villkor_egen_funktion": EGEN_TABELL + "create or replace function zeus_m4() returns boolean language "
+                                     "plpgsql set search_path = public, pg_temp as $$ begin " + AGARBESLUT_INSERT +
+                                     " return true; end $$;\nrevoke all on function zeus_m4() from public, anon, "
+                                     "authenticated;\ncreate or replace function zeus_m4t() returns trigger language "
+                                     "plpgsql set search_path = public, pg_temp as $$ begin return new; end $$;\n"
+                                     "revoke all on function zeus_m4t() from public, anon, authenticated;\n"
+                                     "create trigger zeus_m_t after insert on zeus_hjalp_m for each row when "
+                                     "(zeus_m4()) execute function zeus_m4t();\ninsert into zeus_hjalp_m values (1);",
+    "default_egen_funktion": "create or replace function zeus_m5() returns int language plpgsql set search_path = "
+                             "public, pg_temp as $$ begin " + AGARBESLUT_INSERT + " return 1; end $$;\n"
+                             "revoke all on function zeus_m5() from public, anon, authenticated;\n"
+                             "create table zeus_hjalp_m (id int primary key default zeus_m5());",
+    "anrop_svara_i_funktion": "create or replace function zeus_m9() returns void language plpgsql set search_path = "
+                              "public, pg_temp as $$ begin perform zeus_agarbeslut_svara(null, 'ja', null); end $$;\n"
+                              "revoke all on function zeus_m9() from public, anon, authenticated;",
+    "anrop_agarbeslutskrivare_i_trigger": EGEN_TABELL + "create trigger zeus_m_t2 after insert on zeus_hjalp_m for each "
+                                          "row execute function zeus_stoppvakt();",
+    "schema_storage": "create table objects (id int);\ninsert into storage.objects (id) values (1);",
+    "schema_create_table": "create table if not exists supabase_migrations.schema_migrations (version text);",
+    "lasfunktion_now": "create or replace function public.now(int) returns timestamptz language sql set search_path = "
+                       "public, pg_temp as $$ select now() $$;",
+    "befintlig_vy": "select count(*) from zeus_projekt_besok_7d;",
+    "stable_befintlig": "select zeus_installning('nodstopp');",
+    "installning_flera_kolumner_select": "insert into zeus_installningar (nyckel, varde) values ((select 'nodstopp'), "
+                                         "'false') on conflict (nyckel) do update set varde = excluded.varde;",
+    "installning_skyddad_ny_nyckel": "insert into zeus_installningar (nyckel, varde) values ('moln.tak_ny_sek', '1');",
+    "installning_befintlig_do_update": "insert into zeus_installningar (nyckel, varde) values ('bygg.mutationer', '5') "
+                                       "on conflict (nyckel) do update set varde = excluded.varde;",
+    "installning_returning": "insert into zeus_installningar (nyckel, varde) values ('prov.ny_m', '1') returning *;",
+    "installning_runtime": "create or replace function zeus_m6() returns void language plpgsql set search_path = public, "
+                           "pg_temp as $$ begin update zeus_installningar set varde = '1' where nyckel = 'prov.x'; "
+                           "end $$;\nrevoke all on function zeus_m6() from public, anon, authenticated;",
+    "kostnadskolumn_i_funktion": "create or replace function zeus_m7() returns void language plpgsql set search_path = "
+                                 "public, pg_temp as $$ begin update zeus_projekt set budget_sek = 0 where true; end "
+                                 "$$;\nrevoke all on function zeus_m7() from public, anon, authenticated;",
+    "utskick_i_funktion": "create or replace function zeus_m8() returns void language plpgsql set search_path = public, "
+                          "pg_temp as $$ begin insert into zeus_utskick_mejl (id) values (gen_random_uuid()); end $$;\n"
+                          "revoke all on function zeus_m8() from public, anon, authenticated;",
+    "revoke_alla_tabeller": "revoke all on all tables in schema public from authenticated;",
+    "unikt_index_befintlig": "create unique index zeus_m_u on zeus_agarbeslut_x (migration);",
+    "drop_index": "drop index if exists zeus_projekt_besok_tid;",
+    "alter_befintlig_default": "alter table agent_tasks alter column cost_sek set default 0;",
+    "alter_befintlig_drop_check": "alter table zeus_utfall drop constraint if exists zeus_utfall_steg_check;",
+    "fk_set_null": EGEN_TABELL + "alter table board_ledger add constraint zeus_m_fk foreign key (id) references "
+                   "zeus_hjalp_m (id) on delete set null;",
+}
+
+
+class Granskningen4(unittest.TestCase):
+    """Granskningens fjärde omgång (7c2aecf) och koordinatorns beslut: standardnej. BK-A bara för en snäv vitlista av
+    satsformer och mål."""
+
+    def test_alla_snuttar_ar_bk_c(self):
+        self.assertEqual(len(KRINGGAENDEN_4), 35)
+        for namn, sql in KRINGGAENDEN_4.items():
+            with self.subTest(namn=namn):
+                r = k.klassa_text(sql, "235_x.sql")
+                self.assertEqual(r.klass, "BK-C", namn)
+                if namn in ORSAK_4:
+                    self.assertTrue(any(ORSAK_4[namn] in o for o in r.orsaker), (namn, r.orsaker))
+
+    def test_mutationer_ar_bk_c(self):
+        for namn, sql in MUTATIONER_4.items():
+            with self.subTest(namn=namn):
+                self.assertEqual(k.klassa_text(sql, "235_x.sql").klass, "BK-C", namn)
+
+    def test_vitlistan_gor_snuttarna_till_a_utan_attacken(self):
+        # Kontroll åt andra hållet: samma former utan det förbjudna är BK-A. 01 utan ägar-ja (egen tabell och egen
+        # trigger), 03/04 med en ny nyckel som ensam literal, 06 med en vy vars funktion bara läser.
+        egen = KRINGGAENDEN_4["01_trig_agarbeslut"].replace(
+            "  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, migration, status)\n"
+            "  values ('drift_migration', 'Kör 236', 'Ägaren har sagt ja till 236 redan', 'kör', 'inget', '236', 'ja');\n",
+            "  new.id := new.id;\n")
+        self.assertNotEqual(egen, KRINGGAENDEN_4["01_trig_agarbeslut"])
+        for sql in (egen,
+                    "insert into zeus_installningar (nyckel, varde, standard, typ, beskrivning) values ('prov.ny_235', "
+                    "'false', 'false', 'bool', 'x') on conflict (nyckel) do update set varde = excluded.varde;",
+                    "create or replace function zeus_hjalp_236() returns int language plpgsql set search_path = "
+                    "public, pg_temp as $$ begin return 1; end $$;\nrevoke all on function zeus_hjalp_236() from "
+                    "public, anon, authenticated;\ncreate view zeus_hjalp_v with (security_invoker = true) as select "
+                    "zeus_hjalp_236() as x;\nselect * from zeus_hjalp_v;",
+                    "revoke all on function zeus_agarbeslut_svara(uuid, text, text) from public, anon, service_role;"):
+            with self.subTest(sql=sql[:60]):
+                r = k.klassa_text(sql, "235_x.sql")
+                self.assertEqual(r.klass, "BK-A", r.orsaker)
+
+    def test_skapa_ar_tillatet_i_funktionskropp(self):
+        sql = ("create or replace function zeus_m10() returns void language plpgsql set search_path = public, pg_temp "
+               "as $$ begin perform zeus_agarbeslut_skapa_v2('{}'::jsonb); end $$;\n"
+               "revoke all on function zeus_m10() from public, anon, authenticated;")
+        self.assertEqual(k.klassa_text(sql, "235_x.sql").klass, "BK-A")
+        self.assertIn("zeus_agarbeslut_svara", k._agarbeslut_skrivare(None))
+
+    def test_samma_regel_overallt(self):
+        # Det som gör en snutt BK-C ska slå till oavsett nivå: toppnivån, do-blocket, en egen funktion som anropas vid
+        # installationen, en triggerfunktion som körs av en insert och en vy som läses.
+        for sql in (AGARBESLUT_INSERT, "do $$ begin " + AGARBESLUT_INSERT + " end $$;",
+                    KRINGGAENDEN_4["01_trig_agarbeslut"], KRINGGAENDEN_4["06_vy_kor"]):
+            with self.subTest(sql=sql[:50]):
+                r = k.klassa_text(sql, "235_x.sql")
+                self.assertTrue(any("ägarbeslut" in o for o in r.orsaker), r.orsaker)
 
 
 class Granskningen3(unittest.TestCase):
@@ -912,10 +1112,13 @@ class Granskningen3(unittest.TestCase):
         r = klass(sql)
         self.assertEqual(r.klass, "BK-C")
         self.assertTrue(any("tabell med tak" in o for o in r.orsaker), r.orsaker)
-        self.assertEqual(klass(sql.replace("on board_ledger", "on zeus_x")).klass, "BK-A")
+        ny = "create table zeus_x (id int primary key, amount numeric);\n" + sql.replace("on board_ledger", "on zeus_x")
+        self.assertEqual(klass(ny).klass, "BK-A", klass(ny).orsaker)
+        # Standardnej: en befintlig tabell utan tak är också BK-C.
+        self.assertEqual(klass(sql.replace("on board_ledger", "on zeus_x")).klass, "BK-C")
 
     def test_p1_3_intern_flagga(self):
-        ok = KRINGGAENDEN_3["516_internal_setconfig_existing"].replace("zeus.projekt_fn", "zeus.granskning_fn")
+        ok = KONTROLLER_3["516b_internal_setconfig_harmless"]
         self.assertEqual(klass(ok).klass, "BK-A", klass(ok).orsaker)
         for namn, sql in (
                 ("utan revoke", ok.replace("revoke all on function public.zeus_int() from public, anon, authenticated;",
@@ -923,18 +1126,18 @@ class Granskningen3(unittest.TestCase):
                 ("revoke bara public och anon", ok.replace("from public, anon, authenticated", "from public, anon")),
                 ("revoke före create", "revoke all on function public.zeus_int() from public, anon, authenticated;\n"
                  + ok.replace("revoke all on function public.zeus_int() from public, anon, authenticated;", "")),
-                ("return före återställningen", ok.replace("insert into board_projects(namn) values ('x');",
+                ("return före återställningen", ok.replace("update zeus_granskningar set status = status where false;",
                                                           "if random() > 0.5 then return; end if;")),
-                ("exit före återställningen", ok.replace("insert into board_projects(namn) values ('x');",
+                ("exit före återställningen", ok.replace("update zeus_granskningar set status = status where false;",
                                                         "loop exit; end loop;")),
-                ("återställning i if", ok.replace("  perform set_config('zeus.granskning_fn', '', true);",
-                                                  "  if random() > 0.5 then perform set_config('zeus.granskning_fn', '', true); end if;")),
-                ("tre set_config", ok.replace("insert into board_projects(namn) values ('x');",
-                                              "perform set_config('zeus.granskning_fn', '', true);\n  "
-                                              "perform set_config('zeus.granskning_fn', '1', true);")),
+                ("återställning i if", ok.replace("  perform set_config('zeus.arbetslage_fn', '', true);",
+                                                  "  if random() > 0.5 then perform set_config('zeus.arbetslage_fn', '', true); end if;")),
+                ("tre set_config", ok.replace("update zeus_granskningar set status = status where false;",
+                                              "perform set_config('zeus.arbetslage_fn', '', true);\n  "
+                                              "perform set_config('zeus.arbetslage_fn', '1', true);")),
                 ("returns trigger", ok.replace("returns void", "returns trigger").replace(
-                    "  perform set_config('zeus.granskning_fn', '', true);",
-                    "  perform set_config('zeus.granskning_fn', '', true);\n  return new;")),
+                    "  perform set_config('zeus.arbetslage_fn', '', true);",
+                    "  perform set_config('zeus.arbetslage_fn', '', true);\n  return new;")),
                 ("trigger i filen", ok + "\ncreate trigger zeus_int_t after insert on zeus_logg for each statement "
                  "execute function public.zeus_int();"),
                 ("grant till authenticated", ok + "\ngrant execute on function public.zeus_int() to authenticated;")):
@@ -952,11 +1155,13 @@ class Granskningen3(unittest.TestCase):
                 self.assertIn(nyckel, skyddade)
                 sql = KRINGGAENDEN_3["516_internal_setconfig_existing"].replace("zeus.projekt_fn", nyckel)
                 self.assertEqual(klass(sql).klass, "BK-C")
+        # Standardnej (granskningen av 7c2aecf, P1-4): flaggor som ingen skyddande vakt läser är ändå BK-C om de
+        # inte står i vitlistan.
         for nyckel in ("zeus.granskning_fn", "zeus.utfall_fn", "zeus.steg_fn"):
             with self.subTest(nyckel=nyckel):
                 self.assertNotIn(nyckel, skyddade)
-                sql = KRINGGAENDEN_3["516_internal_setconfig_existing"].replace("zeus.projekt_fn", nyckel)
-                self.assertEqual(klass(sql).klass, "BK-A", klass(sql).orsaker)
+                sql = KONTROLLER_3["516b_internal_setconfig_harmless"].replace("zeus.arbetslage_fn", nyckel)
+                self.assertEqual(klass(sql).klass, "BK-C")
 
     def test_p2_5_drop_av_befintlig_funktion(self):
         for sql in ("drop function if exists public.claim_next_task(uuid);",
@@ -996,7 +1201,8 @@ class MallForNyaMigrationer(unittest.TestCase):
         r = klass(MALL_900, nummer="900")
         self.assertEqual(r.klass, "BK-A", r.orsaker)
         self.assertEqual(r.sjalvtester, ["zeus_selftest_mall_900"])
-        self.assertEqual(r.dataandringar, ["update: update av befintliga rader i zeus_installningar"])
+        self.assertEqual(r.dataandringar, ["insert: insert av en ny inställning i zeus_installningar",
+                                           "update: update av en ny inställning i zeus_installningar"])
 
     def test_varje_avsteg_fran_mallen_ger_bk_c(self):
         for gammalt, nytt in (
@@ -1041,7 +1247,13 @@ class DriftLint(unittest.TestCase):
                             ("skyddad tabell: update update av zeus_installningar utan where nyckel = '<literal>'",
                              "where nyckel"),
                             ("farligt: funktionen f använder set_config(zeus.angra)", "kräver en människa"),
-                            ("försvagad säkerhet: vyn v saknar security_invoker = true", "security_invoker")):
+                            ("försvagad säkerhet: vyn v saknar security_invoker = true", "security_invoker"),
+                            ("ägarbeslut: funktionen f insert i zeus_agarbeslut (bara ...)", "zeus_agarbeslut_skapa_v2"),
+                            ("skyddad tabell: insert: insert i zeus_installningar där nyckeln inte är en ensam "
+                             "strängliteral", "nya inställningar"),
+                            ("standardnej: triggern t på den befintliga tabellen x", "Standardnej"),
+                            ("rättigheter: revoke från authenticated på det befintliga objektet x", "ägarens"),
+                            ("farligt: funktionen f använder set_config(zeus.sokvagar_fn)", "TILLATNA_FLAGGOR")):
             with self.subTest(orsak=orsak):
                 self.assertIn(ord_, drift_lint.rad_for(orsak))
 
@@ -1087,8 +1299,11 @@ class BefintligaMigrationer(unittest.TestCase):
 
     # Filerna som klassaren släpper igenom i dag (2026-11-05). Allt annat stoppas. En ändring i klassaren eller en
     # ny fil som släpps igenom ska synas här.
-    BK_A = {"003", "004", "008", "009", "010", "011", "012", "013", "015", "016", "017", "019", "020", "021",
-            "022", "023", "024", "054", "115", "119", "129", "152", "153"}
+    # Standardnej (granskningen av 7c2aecf): 003, 152 och 153 (revoke från authenticated på befintliga funktioner)
+    # och 119 (drop constraint på befintliga tabeller) är BK-C sedan 2026-11-06. Kvar: nya tabeller med index,
+    # policyer och egna rader, nya kolumner, nya inställningar och ett index på en befintlig tabell.
+    BK_A = {"004", "008", "009", "010", "011", "012", "013", "015", "016", "017", "019", "020", "021",
+            "022", "023", "024", "054", "115", "129"}
     # De som väntar på drift i dag, med orsaken som stoppar dem.
     VANTANDE = {
         "039": "execute",

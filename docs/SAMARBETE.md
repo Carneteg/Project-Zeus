@@ -529,3 +529,13 @@ Koordinatorns beslut 2026-11-05: grinden lättas inte mer.
 - En mall för nya migrationer står i docs/zeus/DRIFT.md och AGENTS.md.
 - zeus-drift-lint.yml klassar nya och ändrade migrationer i varje PR, som information.
 - Exemplet MALL_900 ger BK-A och är provat mot en lokal Postgres 16.
+
+Koordinatorns beslut 2026-11-06 efter granskningens fjärde omgång (7c2aecf, 35 snuttar, varav 16 BK-A): standardnej. BK-A gäller bara en snäv vitlista av satsformer och mål, och allt annat är BK-C. Tobias lättnad om update vid installationen gäller inte tak, budget, kostnad, nödstopp, ägarbeslut, utskick, spärrlista eller rättigheter.
+- Skrivningar vid installationen bara i nya tabeller som filen skapar, och nya inställningar med en ensam literal nyckel. Befintliga inställningar ändras aldrig av en BK-A-migration.
+- Varje skrivning i zeus_agarbeslut är BK-C på alla nivåer. Frågor skapas bara med zeus_agarbeslut_skapa*.
+- Triggers på tabeller som filen skriver i, vyer som läses och egna funktioner, även med namn ur läsfunktionerna, prövas som installationskod. En egen funktion med ett sådant namn är BK-C.
+- Nya triggers bara på nya tabeller, med egna funktioner. revoke från authenticated bara på egna objekt.
+- Flaggor: vitlista, i dag bara zeus.arbetslage_fn.
+- zeus_drift.py klassar med klassaren från föräldern till migrationens commit och stoppar om samma commit ändrar klassaren. Drift-jobbet kör python3 -I.
+- 206 av 225 filer stoppas (19 BK-A). Alla 35 snuttar och 29 mutationer är regressionsprov. Ingen SQL kördes mot drift.
+- En vakt i databasen som tvingar status = 'vantar' vid insert i zeus_agarbeslut är en egen BK-C-migration och är inte skriven.

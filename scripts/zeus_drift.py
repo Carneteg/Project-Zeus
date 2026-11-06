@@ -8,7 +8,8 @@ För varje migration i supabase/migrations/STATUS.json `ej_i_drift`, i listans o
  0. nödstoppet (`zeus_installningar.nodstopp`) är av, och advisors stämmer med baslinjen
     (supabase/advisors_baslinje.json);
  1. filen finns på main, och CI (Kontrakt) är grön på den commit som senast ändrade filen;
- 2. statisk klassning (scripts/drift_klassa.py) och driftordningen ger BK-A. Annars en BK-C-fråga i
+ 2. statisk klassning (scripts/drift_klassa.py, i versionen från föräldern till den commit som förde in filen
+    på main; ändrar samma commit klassaren är det BK-C) och driftordningen ger BK-A. Annars en BK-C-fråga i
     beslutskön (zeus_agarbeslut, typ drift_migration) och stopp;
  3. torrkörning i drift: begin, körtexten, självtesterna och ett avslutande raise, så att allt rullas tillbaka;
  4. apply: Management API:s migrationsendpoint (samma som apply_migration) med körtexten
@@ -43,12 +44,14 @@ de byggda filerna som data (las_bygget).
 import argparse
 import datetime
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import secrets
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -337,6 +340,52 @@ def git(*args):
     return r.stdout.strip()
 
 
+KLASSAREN = "scripts/drift_klassa.py"
+_KLASSARE = {}
+
+
+def klassare_for(inford):
+    """Granskningen av 7c2aecf (P2-1): klassaren (med sina listor) tas från föräldern till commiten som förde in
+    migrationen på main, inte från samma commit, på samma sätt som drift-lint tar den från bas. Ändrar samma commit
+    klassaren är det BK-C: en människa prövar både klassaren och migrationen."""
+    try:
+        forald = git("rev-parse", "--verify", "%s^1" % inford)
+    except Stopp:
+        raise Stopp("%s saknar förälder; klassaren kan inte tas från före migrationen" % inford[:7], bkc=True)
+    if git("diff", "--name-only", forald, inford, "--", KLASSAREN):
+        raise Stopp("klassaren (%s) ändrades i samma commit som migrationen (%s)" % (KLASSAREN, inford[:7]),
+                    bkc=True)
+    if forald not in _KLASSARE:
+        try:
+            kod = git("show", "%s:%s" % (forald, KLASSAREN))
+        except Stopp:
+            raise Stopp("klassaren finns inte i %s, föräldern till %s" % (forald[:7], inford[:7]), bkc=True)
+        katalog = Path(tempfile.mkdtemp(prefix="zeus-klassare-"))
+        fil = katalog / ("drift_klassa_%s.py" % forald[:12])
+        fil.write_text(kod + "\n", encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("drift_klassa_%s" % forald[:12], fil)
+        modul = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(modul)
+        except Exception as e:  # noqa: BLE001 — en klassare som inte går att ladda stoppar som BK-C
+            raise Stopp("klassaren i %s går inte att ladda (%s)" % (forald[:7], type(e).__name__), bkc=True) from None
+        if not hasattr(modul, "satt_rot") or not hasattr(modul, "klassa_fil"):
+            raise Stopp("klassaren i %s saknar satt_rot eller klassa_fil" % forald[:7], bkc=True)
+        modul.satt_rot(ROOT)   # historiken läses ur main-utcheckningen
+        _KLASSARE[forald] = modul
+    return _KLASSARE[forald]
+
+
+def klassa(fil, main):
+    """Statisk klassning av migrationen med klassaren från före den commit som förde in filen på main
+    (--first-parent: en merge-commit räknas som en commit, så en tidigare commit i samma PR räknas inte som före)."""
+    rel = fil.relative_to(ROOT).as_posix()
+    inford = git("log", "-1", "--first-parent", "--format=%H", main, "--", rel)
+    if not SHA.match(inford):
+        raise Stopp("%s: commiten som förde in filen på main hittas inte" % rel, bkc=True)
+    return klassare_for(inford).klassa_fil(fil)
+
+
 def ci_lage(gh, sha):
     """'gron', 'vantar' eller 'rod' för check runs på sha, utom zeus-drift själv. Kontrakt måste finnas."""
     alla, sida = [], 1
@@ -450,7 +499,7 @@ class Drift:
             for nr in vantande:
                 try:
                     fil = migrationsfil(nr)
-                    r = drift_klassa.klassa_fil(fil)
+                    r = klassa(fil, main)
                     self.logg("prov: %s %s %s" % (r.klass, fil.name, "; ".join(r.orsaker[:5])))
                 except Stopp as e:
                     self.logg("prov: %s %s" % (nr, e.orsak))
@@ -500,8 +549,8 @@ class Drift:
             lage, varfor = ci_lage(self.gh, main)
             if lage != "gron":
                 raise Stopp("CI på main %s är inte grön (%s): %s" % (main[:7], lage, varfor))
-        # 2. klassning och driftordning.
-        r = drift_klassa.klassa_fil(fil)
+        # 2. klassning (klassaren från före migrationens commit) och driftordning.
+        r = klassa(fil, main)
         if r.klass != "BK-A":
             raise Stopp("statisk klassning BK-C: " + "; ".join(r.orsaker[:8]), bkc=True)
         orsak, efter = forbehall(nr, self.status)

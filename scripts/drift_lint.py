@@ -40,7 +40,20 @@ RAD = (
      "Ta inte bort rader i en funktionskropp. Markera raden (till exempel status = 'arkiverad'), eller lägg "
      "borttagningen i en egen migration som en människa kör (BK-C)."),
     (r"zeus_installningar utan where nyckel",
-     "Uppdatera inställningar med `update zeus_installningar set varde = ... where nyckel = '<nyckel>';`."),
+     "Uppdatera bara en inställning som samma fil lägger in, med `update zeus_installningar set varde = ... where "
+     "nyckel = '<nyckel>';`."),
+    (r"ägarbeslut",
+     "Skriv aldrig i zeus_agarbeslut. Skapa en fråga med zeus_agarbeslut_skapa_v2 i en funktionskropp, eller låt en "
+     "människa göra resten (BK-C)."),
+    (r"befintliga inställningen|ensam strängliteral|values med literaler|on conflict \(nyckel\)",
+     "Lägg in nya inställningar med `insert into zeus_installningar (nyckel, ...) values ('<ny nyckel>', ...) on "
+     "conflict (nyckel) do nothing;`. Befintliga inställningar ändras bara av en människa (BK-C)."),
+    (r"standardnej: .*(triggern|befintliga tabellen|alter table|unique index|drop index|vyn|schemat)",
+     "Standardnej: skriv bara i tabeller som filen skapar, och lägg triggers bara på dem med egna funktioner. Ändringar "
+     "av befintliga tabeller, index och vyer utöver add column och add constraint kräver en människa (BK-C)."),
+    (r"revoke från authenticated",
+     "revoke från authenticated på ett befintligt objekt tar ägarens åtkomst och kräver en människa (BK-C). revoke "
+     "från service_role, anon och public är BK-A."),
     (r"request\.jwt\.claims",
      "Sätt claims bara med `set_config('request.jwt.claims', ..., true)` i självtestets återrullade block, och "
      "stäng självtestet med `revoke all ... from public, anon, authenticated, service_role` utan grant."),
@@ -51,9 +64,9 @@ RAD = (
      "zeus.drift_ja och zeus.angra får aldrig sättas av en migration. Den delen kräver en människa (BK-C)."),
     (r"security_invoker", "Skapa vyn med `with (security_invoker = true)`."),
     (r"set_config", "Använd en ny egen inställning med `set_config(..., true)`, eller sätt och återställ en "
-                    "befintlig (till exempel zeus.granskning_fn) i en intern funktion som stängs med revoke från "
-                    "public, anon och authenticated. Flaggor för vakter som skyddar C- eller B-saker (budget, "
-                    "projektstart, utskick, nycklar ...) kräver alltid en människa."),
+                    "befintlig flagga ur vitlistan (TILLATNA_FLAGGOR, i dag zeus.arbetslage_fn) i en intern funktion "
+                    "som stängs med revoke från public, anon och authenticated. Alla andra befintliga flaggor kräver "
+                    "en människa (BK-C)."),
     (r"policy", "En policy ska vara `to authenticated` med `public.is_admin()` som eget konjunkt, utan or och utan true."),
     (r"överlagring", "Ge funktionen ett eget namn i stället för en ny signatur på ett befintligt namn."),
     (r"execute", "Använd `execute` bara med en enda strängliteral, eller skriv satsen direkt."),

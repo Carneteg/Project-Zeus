@@ -73,8 +73,9 @@ WORKFLOWS = {
         # Fas 2, steg 6 (Tobias 2026-11-05): mergade migrationer i drift utan människa. Den egna miljön zeus-drift
         # (bara SUPABASE_ACCESS_TOKEN, bara main), aldrig zeus-cloud. Token bara i sista steget (steg 2) i jobbet
         # zeus-drift; byggjobbet zeus-drift-bygg och kvittojobbet zeus-drift-kvitto har ingen miljö och ingen hemlighet
-        # (byggkoden och GITHUB_TOKEN i olika jobb, granskningen av d847635). Spärrarna i övrigt: tests/test_zeus_drift.py.
-        "blob": "f81e2aa5f43eaec3c9f5417414dd899444f5bb0b",
+        # (byggkoden och GITHUB_TOKEN i olika jobb, granskningen av d847635). Grinden körs med python3 -I (granskningen av
+        # 7c2aecf, P3-1). Spärrarna i övrigt: tests/test_zeus_drift.py.
+        "blob": "db92fdb91ecceeae65097f0a6f12c26f9fc0eea4",
         "environment": "zeus-drift",
         "jobs": {"zeus-drift": {"SUPABASE_ACCESS_TOKEN"}},
         "placements": [("zeus-drift", 2, "SUPABASE_ACCESS_TOKEN")],

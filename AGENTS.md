@@ -51,7 +51,9 @@ Skriv nya migrationer enligt mallen i `docs/zeus/DRIFT.md` ("Mall för nya migra
 - grant till authenticated bara om första satsen är `if not public.is_admin() then raise ...; end if;`;
 - självtest `zeus_selftest_*` har en inre rollback, revoke från alla fyra roller och ingen grant;
 - ingen `delete` i funktionskroppar;
-- `zeus_installningar` uppdateras bara med `where nyckel = '<nyckel>'`.
+- skrivningar vid installationen bara i nya tabeller som filen skapar; triggers bara på dem;
+- `zeus_installningar`: bara nya nycklar (ensam literal); befintliga inställningar ändras aldrig av en
+  BK-A-migration.
 
 `scripts/drift_lint.py` visar i PR:en vad som stoppar och hur filen blir BK-A.
 
