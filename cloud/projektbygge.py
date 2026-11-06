@@ -43,6 +43,9 @@ AVKLIPPT = ('Ditt svar klipptes av vid max_tokens innan anropet var komplett, s�
             'åt gången: dela upp stora filer eller skriv kortare innehåll per anrop.')
 MAX_VARV = 40
 MJUK_ANDEL = 0.8            # 216: andel av försökets tak där byggaren får en mjuk varning (en gång)
+# 252: databasens zeus_obegransad_sek(). Ett kostnadstak på minst detta är inget tak (inga småtak, Tobias 2026-11-06);
+# det enda penningtaket är det gemensamma månadstaket, som växeln prövar vid varje anrop.
+OBEGRANSAD_SEK = 99_999_999
 # 207: högsta tid för ett försök (zeus_tid_tak_min: högst 200 min); molnjobbet får 240 min (zeus-project-build.yml).
 MAX_TID_MIN = 200
 MAX_FIL = 200_000           # byte per fil som läses eller skrivs
@@ -524,11 +527,17 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
 
     216: med tak får byggaren en gång per försök en mjuk varning när 80 % av kostnads-, tids- eller stegtaket
     är använt (det som nås först), så att den hinner spara det som fungerar i stället för att stoppas hårt
-    (Polymorphic Del 5). Varningen står i utfallet som mjuk_varning {'typ', 'varv', 'varde', 'tak'} eller None."""
+    (Polymorphic Del 5). Varningen står i utfallet som mjuk_varning {'typ', 'varv', 'varde', 'tak'} eller None.
+
+    252: ett kostnadstak på OBEGRANSAD_SEK eller mer (databasen utan småtak) betyder inget kostnadstak, och bygget
+    stoppas då inte heller vid orderns budget. Tids- och stegtaket gäller som förut, och växeln prövar det
+    gemensamma månadstaket vid varje anrop."""
     tak_sek = tak_min = tak_steg = None
+    obegransad = utan_penningtak(tak)
     if isinstance(tak, dict):
         # 204: ett tak på 0 kr (inget kvar av budgeten) betyder stopp, inte "inget tak".
-        tak_sek = min(float(order['budget_sek'] if tak.get('sek') is None else tak['sek']), float(order['budget_sek']))
+        if not obegransad:
+            tak_sek = min(float(order['budget_sek'] if tak.get('sek') is None else tak['sek']), float(order['budget_sek']))
         # 207: tiden är ägarens godkända tid (plus 20 %) från förbedömningen, inte en fast gräns; högst MAX_TID_MIN.
         tak_min = max(1, min(float(tak.get('min') or deadline_s / 60), MAX_TID_MIN))
         tak_steg = max(1, min(int(tak.get('steg') or max_varv), max_varv))
@@ -551,14 +560,14 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         if tak_sek is not None and client.total_sek >= tak_sek:
             return ut(False, None, f'Stoppad vid kostnadstak: försöket nådde {round(client.total_sek, 2)} kr '
                                     f'(tak {round(tak_sek, 2)} kr)', varv - 1, client, verktyg)
-        if client.total_sek >= float(order['budget_sek']):
+        if not obegransad and client.total_sek >= float(order['budget_sek']):
             return ut(False, None, 'orderns budget tog slut', varv - 1, client, verktyg)
         nu = now()
         if nu > slut:
             if tak_min is not None:
                 return ut(False, None, f'Stoppad vid tidstak ({round(tak_min)} min)', varv - 1, client, verktyg)
             return ut(False, None, 'tidsgränsen för bygget', varv - 1, client, verktyg)
-        if tak_sek is not None and varning is None:
+        if tak_min is not None and varning is None:
             varning = mjuk_varning(varv, client.total_sek, tak_sek, (nu - borjan) / 60, tak_min, tak_steg)
             if varning:
                 # Sist meddelandet är alltid användarens (ordern, verktygssvaren eller en påminnelse): varningen
@@ -617,9 +626,16 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     return ut(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client, verktyg)
 
 
+def utan_penningtak(tak):
+    """252: databasen gav inget kostnadstak (sek är zeus_obegransad_sek(), 99 999 999 kr, eller mer)."""
+    sek = tak.get('sek') if isinstance(tak, dict) else None
+    return isinstance(sek, (int, float)) and not isinstance(sek, bool) and sek >= OBEGRANSAD_SEK
+
+
 def mjuk_varning(varv, kostnad, tak_sek, minuter, tak_min, tak_steg):
-    """216: den första av kostnad, tid och steg som nått MJUK_ANDEL av taket, annars None."""
-    if kostnad >= MJUK_ANDEL * tak_sek:
+    """216: den första av kostnad, tid och steg som nått MJUK_ANDEL av taket, annars None. 252: utan kostnadstak
+    (tak_sek None) prövas bara tid och steg."""
+    if tak_sek is not None and kostnad >= MJUK_ANDEL * tak_sek:
         return {'typ': 'kostnad', 'varv': varv, 'varde': round(kostnad, 2), 'tak': round(tak_sek, 2)}
     if minuter >= MJUK_ANDEL * tak_min:
         return {'typ': 'tid', 'varv': varv, 'varde': round(minuter, 1), 'tak': round(tak_min, 1)}

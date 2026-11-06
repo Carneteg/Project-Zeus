@@ -373,6 +373,10 @@ class Forbedomningen(Flodet):
                      'Risk ur sökvägarna: data'):
             self.assertIn(del_, prompt)
         self.assertEqual(db.rpcs[-1], ('zeus_byggorder_forbedomning_spara', {'p_task': order()['task_id'], 'p_bedomning': BED}))
+        # 252: utan småtak visas ingen gräns per order i stället för talet 99 999 999.
+        md = fbm.underlag_md(order(), ws, {'kvar_sek': 99999999})
+        self.assertIn('Kvar av orderns budget: ingen gräns per order (bara Zeus gemensamma månadstak).', md)
+        self.assertNotIn('99999999', md)
 
         class Trasig:
             def create(self, **req):
@@ -739,6 +743,8 @@ class Styrskydd(Flodet):
         self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': -3}), 0)
         self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {}), 200)
         self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': 'x'}), 200)
+        # 252: databasen utan småtak (kvar = zeus_obegransad_sek()) ger inget kostnadstak.
+        self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': 99999999}), pb.OBEGRANSAD_SEK)
         o = order(budget_sek=200)
         db = FakeDb(kontext={'skyddsregler': lasta_regler(), 'kriterier': [], 'brief': None, 'webbadress': None,
                              'kvar_sek': 42.5})
