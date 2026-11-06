@@ -195,6 +195,15 @@ export const MODELLROLLER: Readonly<Record<string, Modellroll>> = Object.freeze(
     klasser: Object.freeze(["koda-stor", "granska"] as Klass[]),
     aldrig: "nycklar, las-stor, granska sitt eget bygge, bild/ljud/video genom växeln",
   }),
+  // 247 (Tobias Jev-profil 2026-11-06): Jev tar aldrig ett uppdrag. Den validerar inte uppdrag (valideringen är
+  // deterministisk mot uppdrag.v1.schema.json och kod/CI), granskar inte andras utdata och skriver ingen kod. Den nås
+  // bara genom växelns klass typat_beslut, som inte är en uppdragsklass.
+  jev: Object.freeze({
+    syfte: "typade beslut: text in, ett beslut låst till anropets JSON Schema ut (bara växelns klass typat_beslut)",
+    roller: Object.freeze([] as Roll[]),
+    klasser: Object.freeze([] as Klass[]),
+    aldrig: "nycklar, validera uppdrag, granska andra agenters utdata, källkod, refaktorering, applogik",
+  }),
 });
 
 /**

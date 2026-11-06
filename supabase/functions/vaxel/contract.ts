@@ -10,7 +10,7 @@ export const CONTRACT_VERSION = 2;
 
 export const KLASSER = [
   "klassa", "sammanfatta", "skriva", "koda-liten",
-  "koda-stor", "granska", "research", "bild/media", "las-stor",
+  "koda-stor", "granska", "research", "bild/media", "las-stor", "typat_beslut",
 ] as const;
 export type Klass = typeof KLASSER[number];
 
@@ -37,7 +37,9 @@ export type Fel = keyof typeof FEL_HTTP;
 // övriga leverantörer i routningen hoppas över och loggas (0.8).
 // 244 (Tobias 2026-11-06: "bygg så att open ai och ai studio också kan bygga"): openai och gemini_aistudio, i samma
 // ordning som contracts/providers.json (kontraktstestet jämför listorna).
-export const IMPLEMENTERADE = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"];
+// 247 (Tobias 2026-11-06, Jev-profilen: "yes, it is a working key. Yes to production"): jev, bara i klassen
+// typat_beslut (jev.ts). Samma ordning som contracts/providers.json.
+export const IMPLEMENTERADE = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "jev", "deepseek", "xiaomi_mimo"];
 
 // Leverantörer som anropas i OpenAI-format (översätts i core.ts). Gemini via
 // Vertex AI (_shared/vertex.ts) använder samma format med egen inloggning och adress.

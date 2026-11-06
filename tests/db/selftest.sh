@@ -113,6 +113,18 @@ n245=$(printf '%s\n' "$m245" | grep -c ' fångas av ' || true)
 v245=$(grep -cE '^select pg_temp\.(rott|mutera245)\(' "$DIR/korningstak_245.sql")
 echo "mutationsprov 245: $n245/$v245"
 if [ "$n245" != "$v245" ]; then echo "mutationsprov 245: $n245 av $v245 mutationer fångades" >&2; exit 1; fi
+# 247: Jev bara i klassen typat_beslut (Tobias 2026-11-06), idempotens och mutationsprov.
+m247=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/jev_typat_beslut_247.sql") || { echo "mutationsprov 247 misslyckades" >&2; exit 1; }
+n247=$(printf '%s\n' "$m247" | grep -c ' fångas av ' || true)
+v247=$(grep -cE '^select pg_temp\.(rott|mutera247)\(' "$DIR/jev_typat_beslut_247.sql")
+echo "mutationsprov 247: $n247/$v247"
+if [ "$n247" != "$v247" ]; then echo "mutationsprov 247: $n247 av $v247 mutationer fångades" >&2; exit 1; fi
+# 252: inga småtak; bara det gemensamma månadstaket stoppar pengar (Tobias 2026-11-06), med mutationsprov.
+m252=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/inga_smatak_252.sql") || { echo "mutationsprov 252 misslyckades" >&2; exit 1; }
+n252=$(printf '%s\n' "$m252" | grep -c ' fångas av ' || true)
+v252=$(grep -cE '^select pg_temp\.(rott|mutera252)\(' "$DIR/inga_smatak_252.sql")
+echo "mutationsprov 252: $n252/$v252"
+if [ "$n252" != "$v252" ]; then echo "mutationsprov 252: $n252 av $v252 mutationer fångades" >&2; exit 1; fi
 # 251: nästa åtgärd efter fel (Tobias 2026-11-06): utredningsorder i stället för stopp, CI-bevis och backfill, med mutationsprov.
 m251=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/nasta_atgard_251.sql") || { echo "mutationsprov 251 misslyckades" >&2; exit 1; }
 n251=$(printf '%s\n' "$m251" | grep -c ' fångas av ' || true)

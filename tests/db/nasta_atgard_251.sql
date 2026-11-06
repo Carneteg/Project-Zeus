@@ -161,10 +161,13 @@ select pg_temp.mutera251('zeus_nasta_atgard_backfill_251()', E'          or exis
   E'          and false\n          then',
   array[12], 'backfill utan spärren en gång per order');
 rollback;
--- R. Det ersatta uppdragets reservation räknas inte till godo: prov 2 rött (gaffeln budget i stället för utredningsorder).
+-- R. Utredningsordern prövas mot planens byggbudget (ett småtak, som före 252): prov 2 rött.
 begin;
-select pg_temp.mutera251('zeus_nasta_atgard_utredningsorder(uuid,uuid,text,text)', 'if o.budget_sek > zeus_byggplan_kvar(o.project_id) + v_kredit then',
-  'if o.budget_sek > zeus_byggplan_kvar(o.project_id) then', array[2], 'utan kredit för det ersatta uppdraget');
+select pg_temp.mutera251('zeus_nasta_atgard_utredningsorder(uuid,uuid,text,text)', '  perform zeus_byggorder_budget_las(o.id);
+',
+  '  perform zeus_byggorder_budget_las(o.id);
+  if o.budget_sek > coalesce(zeus_projekt_bygg_budget(o.project_id), 0) - zeus_projekt_forbrukat(o.project_id) then return null; end if;
+', array[2], 'utredningsordern med planens budget som tak');
 rollback;
 -- S. Ett uppdrag som inte körs ersätts ändå: prov 2 rött.
 begin;

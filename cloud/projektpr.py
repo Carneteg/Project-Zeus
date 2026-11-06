@@ -358,12 +358,15 @@ def changed_entries(gitdir, wt, base, run=subprocess.run):
 
 
 def standardtak_sek(order, kontext):
-    """Kostnadstaket när förbedömningen inte svarar (204): orderns budget, men aldrig mer än det som är kvar."""
+    """Kostnadstaket när förbedömningen inte svarar (204): orderns budget, men aldrig mer än det som är kvar.
+    252: är det som är kvar zeus_obegransad_sek() (databasen utan småtak) är taket också obegränsat."""
     budget = float(order['budget_sek'])
     try:
         kvar = float(kontext.get('kvar_sek'))
     except (TypeError, ValueError):
         return budget
+    if kvar >= pb.OBEGRANSAD_SEK:
+        return float(pb.OBEGRANSAD_SEK)
     return round(max(0.0, min(budget, kvar)), 2)
 
 
