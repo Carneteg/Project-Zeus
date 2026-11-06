@@ -145,3 +145,19 @@ och bara namn och sista fyra tecken syns sedan. Nyckelkontrollen frågar DeepSee
 (200 = Fungerar, 401/403 = Fel nyckel). Nyckeln hör till den arbetsyta den sparas i, som för övriga leverantörer:
 byggordrar (arbetsytan `projekt`, även kundprojekt som Polymorphic) använder DeepSeek och MiMo när en nyckel finns i
 `projekt` (241, Tobias 2026-11-06).
+
+**Kopiera till arbetsyta (248, Tobias 2026-11-06: "copy key to workspace").** En modellnyckel som bara finns i
+arbetsytan `zeus` (till exempel OpenAI, AI Studio, Mistral, DeepSeek, MiMo, Nebius, DeepInfra eller Jev) behöver
+inte klistras in igen för byggordrar: knappen **Kopiera till arbetsyta** vid nyckelns rad (Zeus · systemet → Växeln)
+visar arbetsytorna som tillåter leverantören som kryssrutor. Servern (`zeus_nyckel_till_arbetsyta`, bara ägarens
+inloggning) kopplar samma Vault-post till de valda arbetsytorna som nya rader i nyckelns grupp; värdet dekrypteras,
+kopieras och visas aldrig. Varje kopia börjar som okontrollerad och prövas direkt av nyckelkontrollen i sin egen
+arbetsyta, och räknas som valbar byggare först när den fungerar (`zeus_modell_anropbar`). Bara modellnycklar;
+tjänstehemligheter (GitHub, Supabase, Stripe, ...) kopieras inte, och inte heller en nyckel med Fel nyckel, Saldo
+slut eller som är ersatt av en nyare. Har målet redan en egen nyckel för leverantören krävs **Ersätt**; då gäller den
+kopierade och den egna inaktiveras. Raden visar vilka arbetsytor som delar nyckeln. **Ersätt i alla arbetsytor**
+(en egen knapp i formuläret som namnger varje arbetsyta som berörs och kräver bekräftelse, `zeus_nyckel_byt_varde`)
+byter värdet i hela gruppen, alltså i alla arbetsytor som delar nyckeln, och skriver över den delade Vault-posten.
+**Spara krypterat** gäller bara de valda arbetsytorna och stoppas för en delad nyckel, både i sidan och på servern;
+inget valt ger ett fel och inget anrop. Delas nyckeln med en arkiverad arbetsyta stoppas bytet (återställ arbetsytan
+först). Inaktivera gäller också hela gruppen.
