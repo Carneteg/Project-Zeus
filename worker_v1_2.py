@@ -1059,6 +1059,50 @@ def systemkarta_block(u):
             "\n<<<UNDERLAG\n" + data + "\nUNDERLAG>>>")
 
 
+# Migration 250: planeringsuppdraget ([BYGGPLAN], 189) och omplaneringen av väntande delar ([OMPLANERA], 250)
+# läser projektets eget repo vid en fast commit med appens läsnyckel (cloud/repo_las.py), inte med fetch_url.
+# Databasen anger repot; läsningen (sha, trädet, lästa filer) eller felet sparas innan modellen anropas.
+BYGGPLAN_MARKER = "[TEXTLÄGE] [BYGGPLAN "
+OMPLANERA_MARKER = "[TEXTLÄGE] [OMPLANERA "
+
+
+def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None):
+    """(lasare eller None, block till målet, kor_modell). Ett fel stoppar inte planeringen: det sparas,
+    databasen lägger ett åtkomstuppdrag, och för en omplanering körs ingen modell (inget att planera om mot)."""
+    from cloud import repo_las
+    env = os.environ if env is None else env
+    info = client.rpc("zeus_repo_for_uppdrag", {"p_task": task_id, "p_worker": worker_id}).execute().data or {}
+    if not info.get("repo"):
+        # Inget registrerat repo (nytt projekt utan repo, Zeus egen cell): inget att läsa, inget att pröva.
+        return None, "", True
+    lasare, fel = None, None
+    try:
+        lasare = (oppna or repo_las.oppna)(info.get("org"), info.get("slug"),
+                                           env.get("ZEUS_BYGGARE_APP_ID", ""), env.get("ZEUS_BYGGARE_APP_KEY", ""))
+        if lasare.repo != info.get("repo"):
+            raise repo_las.RepoLasFel("ovrigt", "läsaren nådde ett annat repo än projektets")
+    except repo_las.RepoLasFel as e:
+        lasare, fel = None, e
+    except Exception:
+        lasare, fel = None, repo_las.RepoLasFel("ovrigt", "repot kunde inte läsas")
+    svar = client.rpc("zeus_repo_lasning_spara", {
+        "p_task": task_id, "p_worker": worker_id,
+        "p_lasning": repo_las.lasning(lasare, fel, info.get("repo"))}).execute().data or {}
+    return lasare, repo_las.block(lasare, fel), bool(svar.get("kor_modell", True))
+
+
+def spara_repo_lasta(client, task_id, worker_id, lasare):
+    """Efter körningen: vilka filer planeraren faktiskt läste (samma sha). Ett fel här ändrar inget utfall."""
+    if lasare is None:
+        return
+    from cloud import repo_las
+    try:
+        client.rpc("zeus_repo_lasning_spara", {"p_task": task_id, "p_worker": worker_id,
+                                               "p_lasning": repo_las.lasning(lasare)}).execute()
+    except Exception as e:
+        log_db_event(client, "repo_lasta_ej_sparade", {"fel": type(e).__name__}, task_id=task_id, worker_id=worker_id)
+
+
 LEVERANSSTEG_DETALJER = ("ansvarig", "orsak", "instruktion", "verifiering", "senast", "aterkommande", "uppskattad_min",
                          "konsekvens_blockerad", "automation_kostnad_sek", "troskel_min_manad")
 
@@ -3702,6 +3746,29 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             task_id=task_id, worker_id=worker_id
         )
 
+    # 250: ett planeringsuppdrag läser projektets repo innan modellen anropas.
+    repo_lasare, repo_ops, repo_block = None, None, ""
+    # (Markörerna skrivs ut här: cloud/test_runtime.py kör run_task i en egen namnrymd.)
+    if not task.get("rad_id") and goal.startswith(("[TEXTLÄGE] [BYGGPLAN ", "[TEXTLÄGE] [OMPLANERA ")):
+        try:
+            repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id)
+        except Exception as e:
+            reason = f"Repo-läsningen kunde inte förberedas: {str(e)[:300]}. Inget modellanrop gjordes."
+            set_task_status(client, task_id, {"status": "failed", "error": reason, "completed_at": now_iso()},
+                            owner=worker_id)
+            log_db_event(client, "task_failed", {"error": reason}, task_id=task_id, worker_id=worker_id)
+            return
+        if not kor_modell:
+            text = ("Repot gick inte att läsa; åtkomsten lagas i ett eget uppdrag och delarna väntar. "
+                    "Inget modellanrop gjordes.")
+            set_task_status(client, task_id, {"status": "completed", "result": text, "completed_at": now_iso()},
+                            owner=worker_id)
+            log_db_event(client, "repo_lasning_vantar", {}, task_id=task_id, worker_id=worker_id)
+            return
+        if repo_lasare is not None:
+            from cloud import repo_las
+            repo_ops = repo_las.repo_ops(repo_lasare)
+
     import contextlib  # local: cloud/test_runtime.py runs run_task in its own scope
     # 101: a build or project task resumes from its last verified step.
     steg = make_stegkontroll(client, worker_id, task_id) if lev else None
@@ -3731,6 +3798,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     if lev:
         run_goal += felsokning_block(task, lev)
     run_goal += projekt_block
+    run_goal += repo_block
     try:
         # 143 (C2 #148 R4): ett projektuppdrag med en redan gjord push stäms av först, utan agent,
         # publicering eller push.
@@ -3761,7 +3829,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 model=run_model,
                 effort=run_effort,
                 nudge_check=make_nudge_reader(client, task_id),
-                board_ops=(make_board_ops(client, worker_id, task_id)
+                board_ops=(repo_ops if repo_ops is not None
+                           else make_board_ops(client, worker_id, task_id)
                            if BOARD_MODE_MARKER in goal and not task.get("rad_id")
                            else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")))
                            if underlag and not task.get("rad_id")
@@ -3782,6 +3851,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 **extra,
             )
 
+        if repo_lasare is not None:  # 250: lästa filer sparas före utfallet, som triggern läser
+            spara_repo_lasta(client, task_id, worker_id, repo_lasare)
         status_map = {
             "completed": "completed",
             "aborted": "cancelled",

@@ -1,0 +1,144 @@
+"""250: planeraren läser projektets eget repo vid en fast commit, med appens läsnyckel."""
+import json
+import unittest
+
+from cloud import github_app
+from cloud import repo_las as rl
+
+SHA = 'a' * 40
+KEY = '-----BEGIN PRIVATE KEY-----\nsynthetic\n-----END PRIVATE KEY-----\n'
+TOKEN = 'ghs_' + 'x' * 36
+
+
+class FakeGitHub:
+    def __init__(self, repo_status=200, tree=None, size=10, files=None, commit_status=200):
+        self.calls = []
+        self.repo_status = repo_status
+        self.commit_status = commit_status
+        self.size = size
+        self.tree = tree if tree is not None else ['README.md', 'src/app.js', 'src/lib/x.js', '.env', 'docs/UNDERLAG.md']
+        self.files = files or {'README.md': b'# Polymorphic\n', 'src/app.js': b'export default 1;\n'}
+
+    def __call__(self, host, path, headers, maximum, *, method='GET', body=None):
+        self.calls.append((host, path, method, headers.get('Authorization'), json.loads(body) if body else None))
+        assert host == 'api.github.com'
+        if path == '/orgs/zeus-projekt/installation':
+            return 200, json.dumps({'id': 7, 'account': {'login': 'zeus-projekt'}}).encode()
+        if path == '/app/installations/7/access_tokens':
+            return 201, json.dumps({'token': TOKEN}).encode()
+        assert headers['Authorization'] == 'Bearer ' + TOKEN
+        base = '/repos/zeus-projekt/polymorphic-ai-engine-ai-s'
+        if path == base:
+            return self.repo_status, json.dumps({'default_branch': 'main', 'size': self.size}).encode()
+        if path == base + '/commits/main':
+            return self.commit_status, json.dumps({'sha': SHA}).encode()
+        if path == base + '/git/trees/' + SHA + '?recursive=1':
+            return 200, json.dumps({'truncated': False, 'tree': [{'path': p, 'type': 'blob'} for p in self.tree]
+                                    + [{'path': 'src', 'type': 'tree'}]}).encode()
+        if path.startswith(base + '/contents/') and path.endswith('?ref=' + SHA):
+            name = path[len(base + '/contents/'):-len('?ref=' + SHA)]
+            if name in self.files:
+                return 200, self.files[name]
+        return 404, b'{}'
+
+
+def oppna(gh, **kw):
+    return rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '12345', KEY, request=gh, **kw)
+
+
+class RepoLasTests(unittest.TestCase):
+    def lasare(self, gh=None):
+        gh = gh or FakeGitHub()
+        return gh, rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)
+
+    def test_nyckeln_galler_bara_projektets_repo_och_bara_lasning(self):
+        gh = FakeGitHub()
+        orig = github_app.installation_token
+        seen = {}
+
+        def spy(org, app_id, key, **kw):
+            seen.update(org=org, **{k: kw[k] for k in ('permissions', 'repositories')})
+            return orig(org, app_id, key, sign=lambda m, k: b's' * 256, **kw)
+        github_app.installation_token = spy
+        try:
+            las = oppna(gh)
+        finally:
+            github_app.installation_token = orig
+        self.assertEqual(seen, {'org': 'zeus-projekt', 'permissions': {'contents': 'read', 'metadata': 'read'},
+                                'repositories': ['polymorphic-ai-engine-ai-s']})
+        token_body = next(c[4] for c in gh.calls if c[1].endswith('/access_tokens'))
+        self.assertEqual(token_body, {'permissions': {'contents': 'read', 'metadata': 'read'},
+                                      'repositories': ['polymorphic-ai-engine-ai-s']})
+        self.assertEqual(las.sha, SHA)
+        self.assertEqual(las.repo, 'zeus-projekt/polymorphic-ai-engine-ai-s')
+        self.assertTrue(all(c[2] == 'GET' for c in gh.calls if 'access_tokens' not in c[1]))
+
+    def test_carneteg_och_ogiltiga_repon_nekas(self):
+        with self.assertRaises(rl.RepoLasFel):
+            rl.RepoLasare('Carneteg', 'project-zeus', TOKEN)
+        with self.assertRaises(rl.RepoLasFel):
+            rl.oppna('zeus-projekt', '../x', '1', KEY, request=FakeGitHub())
+        with self.assertRaises(rl.RepoLasFel) as e:
+            rl.oppna('Carneteg', 'project-zeus', '1', KEY, request=FakeGitHub())
+        self.assertNotIn(KEY, str(e.exception))
+
+    def test_las_vid_fast_commit_bara_filer_i_tradet(self):
+        gh, las = self.lasare()
+        svar = las.las('README.md')
+        self.assertTrue(svar['success'])
+        self.assertEqual(svar['innehall'], '# Polymorphic\n')
+        self.assertEqual(svar['sha'], SHA)
+        self.assertIn('?ref=' + SHA, gh.calls[-1][1])
+        self.assertFalse(las.las('src/gissad.js')['success'])
+        self.assertFalse(las.las('../etc/passwd')['success'])
+        self.assertFalse(las.las('.env')['success'], 'en fil med nycklar läses aldrig')
+        self.assertEqual(las.lasta, ['README.md'])
+        lista = las.lista('src/')
+        self.assertEqual(lista['sokvagar'], ['src/app.js', 'src/lib/x.js'])
+        self.assertEqual(rl.lasning(las)['lasta'], ['README.md'])
+        self.assertEqual(rl.lasning(las)['sha'], SHA)
+
+    def test_felklasser_for_atkomstuppdraget(self):
+        with self.assertRaises(rl.RepoLasFel) as e:
+            rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=FakeGitHub())
+        self.assertEqual(e.exception.felklass, 'ingen_nyckel')
+        for status, klass in ((404, 'saknas'), (403, 'behorighet'), (502, 'natverk')):
+            with self.assertRaises(rl.RepoLasFel) as e:
+                self.lasare(FakeGitHub(repo_status=status))
+            self.assertEqual(e.exception.felklass, klass)
+
+        def ingen_installation():
+            raise github_app.AppTokenError('installation')
+        with self.assertRaises(rl.RepoLasFel) as e:
+            rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=FakeGitHub(), token_fn=ingen_installation)
+        self.assertEqual(e.exception.felklass, 'installation')
+        fel = rl.lasning(fel=e.exception, repo='zeus-projekt/polymorphic-ai-engine-ai-s')
+        self.assertEqual(fel['status'], 'fel')
+        self.assertEqual(fel['felklass'], 'installation')
+
+    def test_tomt_repo_ar_last_och_tomt(self):
+        _, las = self.lasare(FakeGitHub(size=0, commit_status=409))
+        self.assertIsNone(las.sha)
+        self.assertEqual(las.sokvagar, [])
+        self.assertEqual(rl.lasning(las)['status'], 'ok')
+
+    def test_blocket_sager_vad_som_lastes_eller_varfor_inte(self):
+        _, las = self.lasare()
+        b = rl.block(las)
+        self.assertIn(SHA, b)
+        self.assertIn('repo_las', b)
+        self.assertIn('"nya"', b)
+        f = rl.block(fel=rl.RepoLasFel('ingen_nyckel', 'appens nyckel finns inte'))
+        self.assertIn('"kraver_kod": true', f)
+        self.assertIn('fortsätter', f)
+
+    def test_verktygen_i_board_ops_formen(self):
+        _, las = self.lasare()
+        ops = rl.repo_ops(las)
+        self.assertEqual(sorted(ops), ['repo_las', 'repo_lista'])
+        self.assertTrue(ops['repo_las']({'sokvag': 'src/app.js'})['success'])
+        self.assertEqual(ops['repo_lista']({})['antal'], 5)
+
+
+if __name__ == '__main__':
+    unittest.main()

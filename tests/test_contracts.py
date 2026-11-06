@@ -104,7 +104,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "82102d9bf6fc460917bf6defc0bbbb6e6837948ac5439925dbc2e97a4474efa3",
+    "installningar.json": "7211b2df5c364d770155e580405eaf9ce5e0c2bb7d7873156d90129e32ded452",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -916,6 +916,42 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("Kör efter 229 och 230", status["driftordning"]["245"])
         self.assertIn("klass C", status["driftordning"]["245"])
 
+    def test_kallatkomst_las_repot_och_vanta_i_stallet_for_avslag_250(self):
+        """Tobias 2026-11-06: planeraren läser projektets repo på riktigt, och saknad källa blir ett uppdrag, inte ett avslag."""
+        sql = (MIGRATIONS / "250_kallatkomst.sql").read_text(encoding="utf-8")
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        self.assertIn("raise exception '250 kräver 186, 212 och 229", forsta.group(0))
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+        # Ingen plan avslås och inget godkännande nekas: grinden väntar i urvalet och i väntan, aldrig i godkännandet.
+        self.assertNotIn("status = 'avslagen'", sql)
+        self.assertNotRegex(sql, r"(?i)create trigger \w+ before update[^;]*on zeus_byggplaner")
+        self.assertIn("and zeus_byggdel_kallhinder(p_plan, p_del) is null  -- 250", sql)
+        self.assertIn("if zeus_byggorder_kallhinder(p_order) is not null then  -- 250", sql)
+        # Bara de tre felklasser som ägaren måste laga blir en fråga.
+        self.assertIn("if l.felklass in ('ingen_nyckel', 'installation', 'behorighet')", sql)
+        # Rättigheter: bara exekverarens två anrop, inget för API-rollerna, tabellerna stängda.
+        self.assertNotRegex(sql, r"(?i)grant [^;]* to [^;]*\b(anon|authenticated)\b")
+        self.assertEqual(sorted(re.findall(r"(?im)^grant execute on function (\w+)\([^)]*\) to service_role;", sql)),
+                         ["zeus_repo_for_uppdrag", "zeus_repo_lasning_spara"])
+        self.assertIn("revoke all on zeus_repo_lasningar from public, anon, authenticated, service_role;", sql)
+        self.assertIn("revoke all on zeus_kallatkomst from public, anon, authenticated, service_role;", sql)
+        satser = re.sub(r"\$\$.*?\$\$", "", sql, flags=re.S)
+        satser = "\n".join(r for r in satser.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(satser, r"(?i)\bdrop\s+(table|column|function)\b|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+\s+set\b",
+                            "inga drop, delete eller update vid installationen")
+        self.assertIn("create or replace function zeus_selftest_kallatkomst_250()", sql)
+        self.assertIn('"$DIR/kallatkomst_250.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("250", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("Kör efter 229", status["driftordning"]["250"])
+        # Planeraren läser med appens läsnyckel för exakt projektets repo, aldrig med skrivrätt.
+        las = (REPO / "cloud" / "repo_las.py").read_text(encoding="utf-8")
+        self.assertIn("permissions=dict(github_app.BUILD_READ_PERMISSIONS)", las)
+        self.assertIn("repositories=[slug]", las)
+        self.assertNotIn("PUBLISH_PERMISSIONS", las)
+        self.assertNotIn("installation_token_sjalv", las)
+
     def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
         """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,
         så att den version som körs sist (228 eller 230, i vilken ordning som helst) alltid har kravet."""
@@ -1004,7 +1040,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
