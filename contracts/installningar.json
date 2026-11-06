@@ -1874,6 +1874,38 @@
       "anmarkning": "1 (högst 1, 0 = av): när samma fel kommer två gånger i rad, trappan är slut eller testerna föll efter sista rättningen lägger Zeus en utredningsorder med en annan leverantör, högst en per plandel; därefter frågas ägaren. Skyddet mot loopar: klass C."
     },
     {
+      "id": "bygge.kallkontroll_pa",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.kallkontroll_pa"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.kallkontroll_pa"
+      },
+      "angra": true,
+      "status": "migration 250",
+      "sites": "att_bygga",
+      "anmarkning": "På: en plandel som bygger på befintlig kod startar inte förrän projektets repo är läst och delens sökvägar finns vid läsningens commit. Delen väntar och planeras om; den avslås aldrig."
+    },
+    {
+      "id": "bygge.kallatkomst_intervall_h",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.kallatkomst_intervall_h"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.kallatkomst_intervall_h"
+      },
+      "angra": true,
+      "status": "migration 250",
+      "sites": "att_bygga",
+      "anmarkning": "6 timmar: högst ett omplaneringsuppdrag för väntande delar per plan och intervall. Ett ja på åtkomstfrågan försöker direkt."
+    },
+    {
       "id": "bygge.sjalv_omforsok",
       "omrade": "bygge",
       "kalla": {

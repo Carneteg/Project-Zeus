@@ -159,6 +159,12 @@ n251=$(printf '%s\n' "$m251" | grep -c ' fångas av ' || true)
 v251=$(grep -cE '^select pg_temp\.(rott|mutera251)\(' "$DIR/nasta_atgard_251.sql")
 echo "mutationsprov 251: $n251/$v251"
 if [ "$n251" != "$v251" ]; then echo "mutationsprov 251: $n251 av $v251 mutationer fångades" >&2; exit 1; fi
+# 250: planeraren läser projektets repo; saknad källa blir ett uppdrag, inte ett avslag (Tobias 2026-11-06), med mutationsprov.
+m250=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/kallatkomst_250.sql") || { echo "mutationsprov 250 misslyckades" >&2; exit 1; }
+n250=$(printf '%s\n' "$m250" | grep -c ' fångas av ' || true)
+v250=$(grep -cE '^select pg_temp\.(rott|mutera250)\(' "$DIR/kallatkomst_250.sql")
+echo "mutationsprov 250: $n250/$v250"
+if [ "$n250" != "$v250" ]; then echo "mutationsprov 250: $n250 av $v250 mutationer fångades" >&2; exit 1; fi
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
 echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"
