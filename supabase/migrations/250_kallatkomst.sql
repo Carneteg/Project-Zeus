@@ -245,10 +245,10 @@ begin
   insert into agent_events (task_id, event_type, data)
   values (l.task_id, 'kallatkomst_oppen', jsonb_build_object('kallatkomst', k.id, 'felklass', l.felklass, 'repo', l.repo,
                                                              'forsok', k.forsok));
-  -- Bara det ägaren måste laga blir en fråga, en gång per åtkomstuppdrag (och igen efter ett besvarat ja som inte hjälpte).
+  -- Bara det ägaren måste laga blir en fråga, en gång per åtkomstuppdrag (och igen bara efter ett ja som inte hjälpte; ett nej frågas inte om).
   if l.felklass in ('ingen_nyckel', 'installation', 'behorighet')
      and (k.agarbeslut_id is null
-          or exists (select 1 from zeus_agarbeslut b where b.id = k.agarbeslut_id and b.status not in ('vantar')
+          or exists (select 1 from zeus_agarbeslut b where b.id = k.agarbeslut_id and b.status in ('ja', 'verkstalld')
                        and b.besvarad_at < now() - interval '1 hour')) then
     select name into v_namn from board_projects where id = l.project_id;
     v_atgard := case l.felklass
@@ -321,7 +321,17 @@ begin
   select * into l from zeus_repo_lasningar where id = v_las;
   if l.id is null or l.status <> 'ok' or l.repo <> v_repo or l.project_id <> pl.project_id then
     if jsonb_typeof(p_del -> 'kraver_kod') = 'boolean' and not (p_del ->> 'kraver_kod')::boolean then
-      return null;
+      -- En del utan kod skapar bara nya filer: varje sökväg ska stå i delens "nya" (annars väntar den som en koddel).
+      v_saknas := array(select v from jsonb_array_elements_text(case when jsonb_typeof(p_del -> 'sokvagar') = 'array'
+                                                                      then p_del -> 'sokvagar' else '[]'::jsonb end) v
+                         where not exists (select 1 from jsonb_array_elements_text(
+                                             case when jsonb_typeof(p_del -> 'nya') = 'array' then p_del -> 'nya' else '[]'::jsonb end) n
+                                            where n = v or zeus_sokvag_finns(array[n], v)));
+      if cardinality(v_saknas) = 0 then  -- 250: utan läst repo
+        return null;
+      end if;
+      return left('repo_olast: delen säger att den inte kräver kod, men ' || array_to_string(v_saknas, ', ')
+                  || ' står inte bland delens nya filer, och repot är inte läst än (åtkomsten lagas)', 1000);
     end if;
     return 'repo_olast: delen bygger på kod i ' || v_repo || ' och repot är inte läst än (åtkomsten lagas)';
   end if;
@@ -927,6 +937,13 @@ begin
         then 'en ny fil i en tidigare del räknas inte'
       when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 1, 'sokvagar', jsonb_build_array('docs/om.md'), 'kalla', jsonb_build_object('lasning', (select id from zeus_repo_lasningar where task_id = t4)))) is null
         then 'en ny fil i en senare del räknas'
+      -- Utan läst repo (planens läsning från t1 misslyckades): en del utan kod får bara skapa nya filer.
+      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('src/befintlig.js'),
+                                                          'nya', '[]'::jsonb)) is null
+        then 'en del utan kod med en befintlig sökväg fortsatte utan läst repo'
+      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/'),
+                                                          'nya', jsonb_build_array('docs/ny.md'))) is not null
+        then 'en del utan kod med bara nya filer väntade'
     end;
     if msg is null then
       update zeus_installningar set varde = 'false' where nyckel = 'bygge.kallkontroll_pa';
@@ -941,7 +958,44 @@ begin
         msg := 'ett projekt utan provisionerat repo fick ett repo att läsa';
       end if;
     end if;
-    test := '7. sökvägar: fil, mapp, mönster, nya filer i tidigare delar; avstängd grind och projekt utan repo prövas inte';
+    test := '7. sökvägar: fil, mapp, mönster, nya filer i tidigare delar, en del utan kod bara med nya filer; avstängd grind och projekt utan repo prövas inte';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+    -- 8. Ett nej på åtkomstfrågan frågas inte om; bara ett ja som inte hjälpte ger en ny fråga.
+    msg := null;
+    update zeus_projekt_infra set status = 'klar' where project_id = p;
+    insert into agent_tasks (goal, workspace_id, status, claimed_by, claimed_at)
+    values ('[TEXTLÄGE] [OMPLANERA ' || pl || '] Prov 8.', (select id from zeus_workspaces where slug = 'zeus'), 'claimed', w, now())
+    returning id into t1;
+    perform zeus_repo_lasning_spara(t1, w, jsonb_build_object('status', 'fel', 'repo', v_repo, 'felklass', 'installation',
+                                    'orsak', 'appen är inte installerad'));
+    select * into k from zeus_kallatkomst where project_id = p and status = 'oppen';
+    if k.agarbeslut_id is null then
+      msg := 'ingen ägarfråga för en saknad installation';
+    else
+      perform set_config('request.jwt.claims', owner_claims, true);
+      perform zeus_agarbeslut_svara(k.agarbeslut_id, 'nej', null);
+      perform set_config('request.jwt.claims', '', true);
+      update zeus_agarbeslut set besvarad_at = now() - interval '2 hours' where id = k.agarbeslut_id;
+      insert into agent_tasks (goal, workspace_id, status, claimed_by, claimed_at)
+      values ('[TEXTLÄGE] [OMPLANERA ' || pl || '] Prov 8b.', (select id from zeus_workspaces where slug = 'zeus'), 'claimed', w, now())
+      returning id into t2;
+      perform zeus_repo_lasning_spara(t2, w, jsonb_build_object('status', 'fel', 'repo', v_repo, 'felklass', 'installation',
+                                      'orsak', 'appen är inte installerad'));
+      if (select agarbeslut_id from zeus_kallatkomst where id = k.id) is distinct from k.agarbeslut_id then
+        msg := 'ett nej frågades om';
+      else
+        update zeus_agarbeslut set status = 'ja' where id = k.agarbeslut_id;
+        insert into agent_tasks (goal, workspace_id, status, claimed_by, claimed_at)
+        values ('[TEXTLÄGE] [OMPLANERA ' || pl || '] Prov 8c.', (select id from zeus_workspaces where slug = 'zeus'), 'claimed', w, now())
+        returning id into t3;
+        perform zeus_repo_lasning_spara(t3, w, jsonb_build_object('status', 'fel', 'repo', v_repo, 'felklass', 'installation',
+                                        'orsak', 'appen är inte installerad'));
+        if (select agarbeslut_id from zeus_kallatkomst where id = k.id) is not distinct from k.agarbeslut_id then
+          msg := 'ett ja som inte hjälpte gav ingen ny fråga';
+        end if;
+      end if;
+    end if;
+    test := '8. ett nej på åtkomstfrågan frågas inte om; ett ja som inte hjälpte ger en ny fråga';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
     raise exception 'zeus_selftest_rollback';
   exception when others then
@@ -954,8 +1008,8 @@ begin
     end if;
   end;
 
-  -- 8. Rättigheter: bara exekveraren läser repot och sparar läsningen; tabellerna når ingen API-roll.
-  test := '8. rättigheter: service_role når bara zeus_repo_for_uppdrag och zeus_repo_lasning_spara; tabellerna är stängda';
+  -- 9. Rättigheter: bara exekveraren läser repot och sparar läsningen; tabellerna når ingen API-roll.
+  test := '9. rättigheter: service_role når bara zeus_repo_for_uppdrag och zeus_repo_lasning_spara; tabellerna är stängda';
   ok := has_function_privilege('service_role', 'zeus_repo_for_uppdrag(uuid,uuid)', 'execute')
     and has_function_privilege('service_role', 'zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'execute')

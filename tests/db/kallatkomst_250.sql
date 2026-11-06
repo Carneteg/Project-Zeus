@@ -1,5 +1,5 @@
 -- 250: planeraren läser projektets repo, och saknad källa blir ett uppdrag, inte ett avslag (Tobias 2026-11-06).
--- Självtestet zeus_selftest_kallatkomst_250 ska vara grönt i alla åtta delar, och 212:s, 227:s och 229:s självtester
+-- Självtestet zeus_selftest_kallatkomst_250 ska vara grönt i alla nio delar, och 212:s, 227:s och 229:s självtester
 -- (som använder zeus_byggdel_beroenden_klara och zeus_byggorder_vantar) ska också vara gröna. Mutationsproven tar bort
 -- det 250 lägger till (grinden i urvalet och i väntan, läsfelet, kraver_kod, sökvägsprovet, nya filer i tidigare delar,
 -- repo- och exekverarkontrollen, ägarfrågan bara när ägaren behövs, lagningen, intervallet, ägarens ja, ett uppdrag i
@@ -31,7 +31,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.status, '|' order by x.id) from zeus_byggorder x), ''))
     into efter;
   if fel <> '' then raise exception '250: självtestet är rött: %', fel; end if;
-  if n <> 8 then raise exception '250: självtestet gav % rader, väntade 8', n; end if;
+  if n <> 9 then raise exception '250: självtestet gav % rader, väntade 9', n; end if;
   if fore <> efter then raise exception '250: självtestet lämnade händelser, frågor, uppdrag, läsningar eller ordrar efter sig'; end if;
 end $$;
 rollback;
@@ -160,13 +160,23 @@ begin;
 select pg_temp.mutera250('zeus_byggdel_omplanera(uuid,uuid,jsonb)', 'update zeus_byggplaner set delar = v_delar, total_sek = v_summa, sha256 = v_sha',
                          'update zeus_byggplaner set delar = v_delar, total_sek = v_summa', array[6], 'sha256 räknas inte om');
 rollback;
--- V. Inloggade når läsningen: prov 8 rött.
+-- V. Inloggade når läsningen: prov 9 rött.
 begin;
 grant execute on function zeus_repo_lasning_spara(uuid, uuid, jsonb) to authenticated;
-select pg_temp.rott('inloggade sparar läsningar', array[8]);
+select pg_temp.rott('inloggade sparar läsningar', array[9]);
 rollback;
--- W. Tjänsterollen läser åtkomstuppdragen: prov 8 rött.
+-- W. Tjänsterollen läser åtkomstuppdragen: prov 9 rött.
 begin;
 grant select on zeus_kallatkomst to service_role;
-select pg_temp.rott('tjänsterollen läser tabellen', array[8]);
+select pg_temp.rott('tjänsterollen läser tabellen', array[9]);
+rollback;
+-- X. Ett nej på åtkomstfrågan frågas om (som i #588 före granskningen): prov 8 rött.
+begin;
+select pg_temp.mutera250('zeus_kallatkomst_folj(uuid)', 'b.status in (''ja'', ''verkstalld'')', 'b.status not in (''vantar'')',
+                         array[8], 'ett nej frågas om');
+rollback;
+-- Y. En del utan kod får peka på befintliga filer utan läst repo: prov 7 rött.
+begin;
+select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'if cardinality(v_saknas) = 0 then  -- 250: utan läst repo',
+                         'if true then  -- 250: utan läst repo', array[7], 'del utan kod med befintlig sökväg');
 rollback;

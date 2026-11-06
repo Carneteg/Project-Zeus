@@ -92,6 +92,9 @@ class RepoLasTests(unittest.TestCase):
         self.assertFalse(las.las('src/gissad.js')['success'])
         self.assertFalse(las.las('../etc/passwd')['success'])
         self.assertFalse(las.las('.env')['success'], 'en fil med nycklar läses aldrig')
+        for hemlig in ('id_ed25519', 'deploy/id_ecdsa', 'id_dsa', '.pypirc', '.envrc', 'app.jks', 'a/b.keystore', '.htpasswd'):
+            self.assertTrue(rl.HEMLIG.search(hemlig), hemlig)
+        self.assertFalse(rl.HEMLIG.search('src/keystore.js'))
         self.assertEqual(las.lasta, ['README.md'])
         lista = las.lista('src/')
         self.assertEqual(lista['sokvagar'], ['src/app.js', 'src/lib/x.js'])

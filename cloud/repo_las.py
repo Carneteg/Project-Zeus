@@ -37,8 +37,8 @@ MAX_LISTA = 500            # sökvägar per repo_lista
 AGARE = ('ingen_nyckel', 'installation', 'behorighet')
 FELKLASSER = AGARE + ('saknas', 'natverk', 'ovrigt')
 # Filer som kan bära nycklar läses aldrig in i en modells kontext, även om de ligger i projektets repo.
-HEMLIG = re.compile(r'(^|/)(\.env(\..*)?|\.npmrc|\.netrc|id_rsa[^/]*|[^/]*\.(pem|key|p12|pfx))$|secret|credential',
-                    re.I)
+HEMLIG = re.compile(r'(^|/)(\.env(\..*)?|\.envrc|\.npmrc|\.netrc|\.pypirc|\.htpasswd|id_(rsa|ed25519|ecdsa|dsa)[^/]*'
+                    r'|[^/]*\.(pem|key|p12|pfx|jks|keystore))$|secret|credential', re.I)
 
 
 class RepoLasFel(Exception):

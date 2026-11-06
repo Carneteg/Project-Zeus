@@ -1071,7 +1071,14 @@ def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None):
     databasen lägger ett åtkomstuppdrag, och för en omplanering körs ingen modell (inget att planera om mot)."""
     from cloud import repo_las
     env = os.environ if env is None else env
-    info = client.rpc("zeus_repo_for_uppdrag", {"p_task": task_id, "p_worker": worker_id}).execute().data or {}
+    try:
+        info = client.rpc("zeus_repo_for_uppdrag", {"p_task": task_id, "p_worker": worker_id}).execute().data or {}
+    except Exception as e:
+        # Före migration 250 (eller vid ett fel i anropet) planerar uppdraget som förut, utan repoblocket:
+        # ett misslyckat uppdrag skulle få 189 att vänta ett dygn innan det planerar igen.
+        log_db_event(client, "repo_lasning_saknas" if saknad_funktion(e, "zeus_repo_for_uppdrag") else "repo_lasning_fel",
+                     {"steg": "repo_for_uppdrag", "fel": type(e).__name__}, task_id=task_id, worker_id=worker_id)
+        return None, "", True
     if not info.get("repo"):
         # Inget registrerat repo (nytt projekt utan repo, Zeus egen cell): inget att läsa, inget att pröva.
         return None, "", True
@@ -1085,9 +1092,15 @@ def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None):
         lasare, fel = None, e
     except Exception:
         lasare, fel = None, repo_las.RepoLasFel("ovrigt", "repot kunde inte läsas")
-    svar = client.rpc("zeus_repo_lasning_spara", {
-        "p_task": task_id, "p_worker": worker_id,
-        "p_lasning": repo_las.lasning(lasare, fel, info.get("repo"))}).execute().data or {}
+    try:
+        svar = client.rpc("zeus_repo_lasning_spara", {
+            "p_task": task_id, "p_worker": worker_id,
+            "p_lasning": repo_las.lasning(lasare, fel, info.get("repo"))}).execute().data or {}
+    except Exception as e:
+        # En läsning som inte kan sparas kan inte prövas; planera som förut, utan repoblocket och verktygen.
+        log_db_event(client, "repo_lasning_saknas" if saknad_funktion(e, "zeus_repo_lasning_spara") else "repo_lasning_fel",
+                     {"steg": "repo_lasning_spara", "fel": type(e).__name__}, task_id=task_id, worker_id=worker_id)
+        return None, "", True
     return lasare, repo_las.block(lasare, fel), bool(svar.get("kor_modell", True))
 
 
@@ -3753,11 +3766,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         try:
             repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id)
         except Exception as e:
-            reason = f"Repo-läsningen kunde inte förberedas: {str(e)[:300]}. Inget modellanrop gjordes."
-            set_task_status(client, task_id, {"status": "failed", "error": reason, "completed_at": now_iso()},
-                            owner=worker_id)
-            log_db_event(client, "task_failed", {"error": reason}, task_id=task_id, worker_id=worker_id)
-            return
+            # Ett oväntat fel stoppar inte planeringen: uppdraget planerar som förut, utan repoblocket.
+            repo_lasare, repo_block, kor_modell = None, "", True
+            log_db_event(client, "repo_lasning_fel", {"steg": "forbered", "fel": type(e).__name__},
+                         task_id=task_id, worker_id=worker_id)
         if not kor_modell:
             text = ("Repot gick inte att läsa; åtkomsten lagas i ett eget uppdrag och delarna väntar. "
                     "Inget modellanrop gjordes.")

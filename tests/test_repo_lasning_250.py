@@ -38,14 +38,18 @@ class FakeLasare:
 
 
 class DB(FakeDB):
-    def __init__(self, repo="zeus-projekt/polymorphic-ai-engine-ai-s", omplanering=False):
+    def __init__(self, repo="zeus-projekt/polymorphic-ai-engine-ai-s", omplanering=False, saknas=None):
         super().__init__()
-        self.repo, self.omplanering, self.anrop = repo, omplanering, []
+        self.repo, self.omplanering, self.anrop, self.saknas = repo, omplanering, [], saknas
 
     def rpc(self, name, args):
         if name.startswith("zeus_sidoeffekt_"):
             return super().rpc(name, args)
         self.anrop.append((name, args))
+        if name == self.saknas:
+            def boom():
+                raise RuntimeError("{'code': 'PGRST202', 'message': 'Could not find the function public.%s'}" % name)
+            return types.SimpleNamespace(execute=boom)
         if name == "zeus_repo_for_uppdrag":
             return types.SimpleNamespace(execute=lambda: Res({
                 "project_id": PROJEKT, "repo": self.repo,
@@ -131,6 +135,24 @@ class Planeringen(unittest.TestCase):
         row = self.kor(db, lambda goal, **kw: {"status": "completed", "summary": "Planen."})
         self.assertEqual(self.sparat(db), [])
         self.assertEqual(row["status"], "completed")
+
+    def test_utan_migration_250_planerar_uppdraget_som_forut(self):
+        """Granskningen av #588 (P2): ett fel i läsningens anrop, även att funktionen saknas före 250, får inte
+        fälla planeringsuppdraget (189 väntar då ett dygn); det planerar utan repoblocket."""
+        for saknas in ("zeus_repo_for_uppdrag", "zeus_repo_lasning_spara"):
+            repo_las.oppna = lambda *a: FakeLasare()
+            seen = {}
+
+            def run_agent(goal, **kw):
+                seen["goal"], seen["ops"] = goal, kw.get("board_ops")
+                return {"status": "completed", "summary": "Planen."}
+            self.loggat.clear()
+            row = self.kor(DB(saknas=saknas), run_agent)
+            self.assertEqual(row["status"], "completed", saknas)
+            self.assertTrue(seen["goal"].startswith(GOAL))
+            self.assertNotIn("PROJEKTETS REPO", seen["goal"])
+            self.assertIsNone(seen["ops"])
+            self.assertIn("repo_lasning_saknas", [a[1] for a, k in self.loggat])
 
     def test_markorerna_och_rpc_namnen_stammer_med_migrationen(self):
         sql = (REPO / "supabase" / "migrations" / "250_kallatkomst.sql").read_text(encoding="utf-8")
