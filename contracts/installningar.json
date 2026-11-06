@@ -1858,6 +1858,22 @@
       "anmarkning": "1 timme: när den senaste byggplanen är klar planerar Zeus nästa själv, men inte förrän så här länge efter att planen blev klar (klar_at) om ingen ny information har kommit. Högst ett planeringsuppdrag per projekt och dygn gäller alltid."
     },
     {
+      "id": "bygge.utredning_max",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.utredning_max"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.utredning_max"
+      },
+      "angra": true,
+      "status": "migration 251",
+      "sites": "att_bygga",
+      "anmarkning": "1 (högst 1, 0 = av): när samma fel kommer två gånger i rad, trappan är slut eller testerna föll efter sista rättningen lägger Zeus en utredningsorder med en annan leverantör, högst en per plandel; därefter frågas ägaren. Skyddet mot loopar: klass C."
+    },
+    {
       "id": "bygge.sjalv_omforsok",
       "omrade": "bygge",
       "kalla": {
