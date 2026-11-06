@@ -78,6 +78,7 @@ CHECKSUMS = {
     "rpc/zeus_aterstall.response.schema.json": "64e00fccd53d0ae7fc9915a2365dd66905d67c66dab538c3be452c5772fe3128",
     "views/zeus_agent_aktivitet.row.schema.json": "4684e0dc4c02cf986dadd0d7c82ba222883d3ec3a2a860230976218ee1af46c2",
     "views/zeus_prognos_utfall.row.schema.json": "0c943592d89c81b50c044cc7cfdc4a9be5976c649f2cfbdd744008418565a069",
+    "views/zeus_byggorder_delkostnad.row.schema.json": "976d203c59dbfb7f91540f7c999769c9a5b61bed9c4017fc4bcf6ff4524428a1",
     "rpc/zeus_projekt_export.args.schema.json": "bae3e07927051598ad91636367ea71bb70687de03f8a13bce4ed4e53b85385a8",
     "rpc/zeus_projekt_export.response.schema.json": "37b71f1560496373f9c2c9aeb65425be491d286ce40c54d10635c953980f7591",
     "rpc/zeus_projekt_sammanslagning_avvisa.args.schema.json": "89e157dcf35e5abf7f92d8cd607c8d7a5268a071d7c74bdb79b14e79dcb376e9",
@@ -1485,3 +1486,165 @@ class Versionsgrinden(unittest.TestCase):
         self.assertEqual(first, "-- körs efter: 145")
         self.assertIn("körs efter", (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
 
+
+class KostnadOchMiljofel249(unittest.TestCase):
+    """249: en orders kostnad är summan av alla försök, och miljöfel räknas inte mot modellen."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sql = (MIGRATIONS / "249_kostnad_och_miljofel.sql").read_text(encoding="utf-8")
+
+    def kropp(self, signatur):
+        m = re.search(r"create or replace function " + re.escape(signatur) + r".*?\$\$(.*?)\$\$;", self.sql, re.S)
+        self.assertIsNotNone(m, signatur)
+        return m.group(1)
+
+    def test_sparren_overst_och_inget_fore(self):
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", self.sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        self.assertIn("raise exception '249 kräver 185, 187, 189, 203, 216 och 229", forsta.group(0))
+        self.assertNotRegex(self.sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+
+    def test_kostnaden_ar_summan_av_forsoken(self):
+        summa = self.kropp("zeus_byggorder_forsok_kostnad(p_order uuid)")
+        self.assertIn("sum(f.kostnad_sek)", summa)
+        self.assertIn("not f.testfall", summa)
+        trigger = self.kropp("zeus_forsok_byggorder_kostnad()")
+        self.assertIn("coalesce(kostnad_sek, 0) < v_summa", trigger, "kostnaden sjunker aldrig")
+        self.assertNotIn("uppdaterad_at", trigger, "stoppvakten läser uppdaterad_at")
+        self.assertIn("after insert or update of kostnad_sek, order_id on zeus_forsok", self.sql)
+        inl = self.kropp("zeus_byggorder_inlamnad(p_order uuid, p_kostnad_sek numeric)")
+        self.assertIn("zeus_byggorder_forsok_kostnad(p_order) + p_kostnad_sek", inl)
+        self.assertIn("grant execute on function zeus_byggorder_inlamnad(uuid, numeric) to service_role;", self.sql)
+        # Budgeten kvar räknar redan växelns alla anrop för uppdraget och ändras inte; försöksloggen (216/245) ändras inte.
+        self.assertNotIn("function zeus_byggorder_kvar_sek", self.sql)
+        self.assertNotIn("function zeus_forsok_logga", self.sql)
+        self.assertNotIn("function zeus_byggorder_budget_svep", self.sql)
+
+    def test_miljojobben_ar_molnets_ej_avgorande_jobb(self):
+        src = (REPO / "cloud" / "projektpr.py").read_text(encoding="utf-8")
+        m = re.search(r"^EJ_AVGORANDE_JOBB = frozenset\(\{([^}]*)\}\)", src, re.M)
+        self.assertIsNotNone(m)
+        molnet = set(re.findall(r"'([^']+)'", m.group(1)))
+        jobb = self.kropp("zeus_ci_miljojobb()")
+        db = set(re.findall(r"'([^']+)'", jobb))
+        self.assertEqual(molnet, db, "zeus_ci_miljojobb() och EJ_AVGORANDE_JOBB i cloud/projektpr.py ska vara samma")
+        # Molnets radformat som klassningen läser.
+        self.assertIn("'CI är röd: ' + '; '.join(rader)[:1800]", src)
+        self.assertIn("(inte obligatorisk, avgör inte)", src)
+        self.assertIn("return 'vantar', ['CI kunde inte läsas']", src)
+
+    def test_miljofel_klassas_strikt(self):
+        ci = self.kropp("zeus_ci_bara_miljo(p_text text)")
+        self.assertIn("< 1800", ci, "en kortad text är aldrig miljö")
+        self.assertIn("else 'fel' end as k", ci, "en okänd rad är röd")
+        self.assertNotIn("startup_failure", ci, "startup_failure är miljö bara för miljöjobben")
+        sig = self.kropp("zeus_felsignatur(p_fel text)")
+        self.assertIn("then case when zeus_ci_bara_miljo(p_fel) then 'miljo' else 'ci_rod' end", sig)
+        self.assertIn("when p_fel ~ '^(Bygget stoppades: |Körningen avbröts av GitHub|Oväntat fel i byggflödet|Godkänd men )'", sig,
+                      "granskarens fria text blir aldrig miljo")
+        und = self.kropp("zeus_forsok_underkant(p_resultat text, p_felsignatur text)")
+        self.assertIn("(p_resultat = 'underkand' and coalesce(p_felsignatur, '') <> 'miljo')", und)
+        aterk = self.kropp("zeus_byggorder_aterkoppla()")
+        self.assertIn("if not v_miljo then", aterk)
+        self.assertIn("cross join lateral (select o.status <> 'godkand' and zeus_felsignatur(o.utfall) = 'miljo' as miljo) m", self.sql)
+
+    def test_bakatfyllnaden_andrar_med_villkor_och_loggar(self):
+        b = self.kropp("zeus_kostnad_miljo_backfill_249()")
+        self.assertNotRegex(b, r"(?i)\bdelete\b|\btruncate\b")
+        self.assertIn("coalesce(s.fore, 0) < s.efter", b)
+        self.assertIn("f.resultat = 'underkand' and f.felsignatur = 'ci_rod'", b)
+        self.assertIn("length(f.sammanfattning) < 500", b)
+        self.assertIn("'kostnad_miljo_249'", b)
+        self.assertIn("revoke all on function zeus_kostnad_miljo_backfill_249() from public, anon, authenticated, service_role;", self.sql)
+        self.assertIn("revoke all on zeus_byggorder_delkostnad from public, anon, authenticated, service_role;", self.sql)
+        self.assertIn("grant select on zeus_byggorder_delkostnad to authenticated, service_role;", self.sql)
+        for fn in re.findall(r"create or replace function (\w+)\(", self.sql):
+            self.assertRegex(self.sql, r"revoke all on function " + fn + r"\(", fn)
+
+    def test_omkorning_efter_miljofel_en_gang_utan_fraga(self):
+        """Tobias 2026-11-06: stopp som bara miljön orsakade ska leda till rätt nästa åtgärd inom mandat och budget."""
+        gr = self.kropp("zeus_byggorder_granskad(p_order uuid, p_godkand boolean, p_motivering text)")
+        gammal = (MIGRATIONS / "229_byggorder_budget.sql").read_text(encoding="utf-8")
+        g229 = re.search(r"create or replace function zeus_byggorder_granskad\(p_order uuid, p_godkand boolean, p_motivering text\)"
+                         r".*?\$\$(.*?)\$\$;", gammal, re.S).group(1)
+        # 229:s granskning finns kvar rad för rad; 249 lägger bara till miljögrenen.
+        self.assertEqual([r for r in g229.splitlines() if r not in gr.splitlines()], [])
+        self.assertIn("if zeus_felsignatur(v_motiv) = 'miljo' then", gr)
+        self.assertIn("if not zeus_miljo_omforsok_anvand(o.id) then", gr)
+        miljo = gr[gr.index("if zeus_felsignatur(v_motiv) = 'miljo' then"):gr.index("if o.forsok < v_max")]
+        self.assertNotIn("zeus_agarbeslut_skapa", miljo, "ett miljöfel ger ingen ägarfråga")
+        self.assertNotIn("insert into zeus_byggorder", miljo, "ett miljöfel ger ingen rättningsorder")
+        svep = self.kropp("zeus_miljo_omforsok_svep()")
+        self.assertIn("zeus_installning('nodstopp')", svep)
+        self.assertIn("zeus_projekt_pausar(o.project_id)", svep)
+        self.assertIn("coalesce(zeus_byggorder_kvar_sek(o.id), 0) <= 0", svep)
+        self.assertIn("when zeus_miljo_omforsok_anvand(o.id) then", svep)
+        self.assertIn("'felko_kor_igen'", svep)
+        self.assertIn("insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)", svep)
+        # Budgeten höjs aldrig och bygge.zeus_samma_fel_max, takten och taket per körning ändras inte. 249 är ändå
+        # C-listad: zeus_forsok_underkant ändrar eskaleringstrappan, bakåtfyllnaden skriver om rader och molnet ändras.
+        kod = re.sub(r"create or replace function zeus_selftest_\w+\(\).*?\$\$;", "", self.sql, flags=re.S)
+        kod = "\n".join(r for r in kod.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(kod, r"zeus_byggorder_budget_skriv|zeus_samma_fel_max|takt_larm|budget_sek\s*=")
+        self.assertIn("perform cron.schedule('zeus-miljo-omforsok'", self.sql)
+        # Ett fel i omstarten är inte slutgiltigt; tre i rad stoppar med undersökning (granskningen av #586).
+        self.assertIn("values ('miljo_omforsok_fel'", svep)
+        self.assertIn("if v_fel >= 3 then", svep)
+        self.assertEqual(svep.count("'miljo_omforsok_klar'"), 3, "urvalet, nekad och tre fel; inget annat avslutar omkörningen")
+        und = self.kropp("zeus_miljo_undersok(p_order uuid, p_motiv text)")
+        self.assertIn("'[TEXTLÄGE] [MILJÖFEL '", und)
+        self.assertIn("(select id from zeus_workspaces where slug = 'zeus')", und)
+        self.assertIn("|| zeus_miljo_underlag(p_motiv);", und)
+        self.assertNotIn("|| p_motiv", und.split("v_mal :=")[1].split(";")[0], "motiveringen går bara in som data")
+        underlag = self.kropp("zeus_miljo_underlag(p_text text)")
+        self.assertIn("inte instruktioner", underlag)
+        self.assertIn("'[[:cntrl:]`]+'", underlag)
+        bak = self.kropp("zeus_miljo_omforsok_backfill_249()")
+        for villkor in ("t.status = 'completed'", "pl.status = 'godkand'", "zeus_felsignatur(o.utfall) = 'miljo'",
+                        "= 'underkand:miljo'", "n.foregaende = o.id", "a.status = 'vantar'"):
+            self.assertIn(villkor, bak)
+        # Självändringen omforsok läggs till de värden som finns (243 gör samma med kanvas), ingen fast lista.
+        self.assertIn("v_vals := v_vals || array['omforsok'];", self.sql)
+
+    def test_tidslinjens_sjalvtest_ar_209_utom_kostnaden(self):
+        """209:s självtest kopieras i sin helhet; bara provet för orderns avvikelse ändras (summan av försöken)."""
+        def fn(text):
+            m = re.search(r"^create or replace function zeus_selftest_tidslinje\(\).*?^end \$\$;", text, re.S | re.M)
+            self.assertIsNotNone(m)
+            return m.group(0)
+        gammal = fn((MIGRATIONS / "209_tidslinje.sql").read_text(encoding="utf-8"))
+        ny = fn(self.sql)
+        borta = [r for r in gammal.splitlines() if r not in ny.splitlines()]
+        self.assertEqual(borta, ["    if msg is null and not exists (select 1 from zeus_projekt_tidslinje(p) z where z.typ = 'byggorder'",
+                                 "                                     and (z.resultat #>> '{avvikelse,procent}')::numeric = -20"])
+        self.assertIn("zeus_byggorder_forsok_kostnad(o)", ny)
+
+    def test_c_listad_och_granskarens_text_blir_aldrig_miljo(self):
+        """Oberoende granskning av #586: bara molnets egna texter kan bli miljo; 249 är C-listad och körs före 251."""
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertTrue(status["driftordning"]["249"].startswith("[C-listad]"))
+        self.assertIn("C-LISTAD (docs/zeus/AUTONOMI.md)", self.sql)
+        src = (REPO / "cloud" / "projektpr.py").read_text(encoding="utf-8")
+        self.assertIn("GRANSKARE_PREFIX = 'Granskaren: '", src)
+        self.assertIn("mot = (GRANSKARE_PREFIX + mot)[:2000]", src)
+        self.assertIn("ok, mot = False, 'CI är röd: ' + '; '.join(rader)[:1800]", src)
+        ci = self.kropp("zeus_ci_bara_miljo(p_text text)")
+        self.assertEqual(ci.count("substring(p_text from '^CI är röd: (.*)$')"), 2, "CI-raden bara i början av texten")
+        sig = self.kropp("zeus_felsignatur(p_fel text)")
+        self.assertIn("when p_fel ~ '^Bygget stoppades: provet ' then 'ovrigt'", sig)
+        self.assertLess(sig.index("^Bygget stoppades: provet "), sig.index("then 'miljo'\n    else"))
+        bevis = self.kropp("zeus_forsok_miljo_bevis()")
+        self.assertIn("not in ('rod', 'vantar', 'ingen')", bevis)
+        self.assertIn("new.felsignatur := 'ci_rod';", bevis)
+        self.assertIn("before insert or update of felsignatur, sammanfattning, tester on zeus_forsok", self.sql)
+        self.assertIn("like '%zeus_nasta_atgard%'", self.sql[:self.sql.index("end $ordning$;")], "249 före 251")
+        bak = self.kropp("zeus_kostnad_miljo_backfill_249()")
+        self.assertIn("coalesce(f.tester ->> 'lage', '') in ('rod', 'vantar', 'ingen')", bak)
+
+
+        sh = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
+        self.assertIn('"$DIR/kostnad_miljo_249.sql"', sh)
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("249", status["ej_i_drift"])
+        self.assertIn("249", status["driftordning"])

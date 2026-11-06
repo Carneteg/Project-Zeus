@@ -46,6 +46,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     return noder.get(id);
   };
   const svar = (t) => { const f = []; const k = { select() { return k; }, order() { return k; }, limit() { return k; }, eq(c, v) { f.push((r) => r[c] === v); return k; }, in(c, v) { f.push((r) => v.includes(r[c])); return k; },
+    gte(c, v) { f.push((r) => Date.parse(r[c]) >= Date.parse(v)); return k; }, lt(c, v) { f.push((r) => Date.parse(r[c]) < Date.parse(v)); return k; },
     then(ok, nej) { from.push([t, f.length]); return Promise.resolve({ data: (data[t] || []).filter((r) => f.every((fn) => fn(r))), error: null }).then(ok, nej); } }; return k; };
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
@@ -74,7 +75,12 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(!/Math\.random|setInterval\(/.test(kalla), 'cockpiten simulerar inget: inga slumpvärden och ingen egen klocka');
   assert(!/simuler|exempeldata|lorem/i.test(kalla), 'ingen simulerad data i koden');
   // ---- Mockupens keyframes finns, och reduced-motion stänger av all rörelse ----
-  for (const k of ['mcRing', 'mcNodpuls', 'mcFlyt', 'mcStillapuls', 'mcTona', 'mcBeslutIn', 'mcBlinkaStark']) assert(new RegExp('@keyframes ' + k + '\\{').test(css), 'keyframe ' + k + ' finns (mockupens, i det delade skinnet 04)');
+  for (const k of ['mcRing', 'mcNodpuls', 'mcFlyt', 'mcTona', 'mcBeslutIn', 'mcBlinkaStark']) assert(new RegExp('@keyframes ' + k + '\\{').test(css), 'keyframe ' + k + ' finns (mockupens, i det delade skinnet 04)');
+  // Cockpit A (Tobias 2026-11-06): ingen dekorativ rörelse. O7b:s andning på vilande noder, navets snurrande gloria
+  // och pulsen på ett projekt som står still är borta; rörelse finns bara på .nod.arbetar och .flode.aktiv.
+  assert(!/mcNodAndas|mcSnurr|mcStillapuls/.test(css), 'inga keyframes för dekorativ andning, snurr eller står-still-puls');
+  assert(!/\.hub \.halo\{animation/.test(css) && !/\.stillast[^{]*\{[^}]*animation:mc/.test(css), 'navet och står-still-noden rör sig inte');
+  assert(/\.ck-inaktuell [^{]*\.flode\.aktiv[^{]*\{animation:none!important/.test(css), 'inaktuell data stoppar arbetsrörelsen');
   assert(!fs.existsSync(path.join(__dirname, 'v3/src/css/03-cockpit.css')), 'cockpitens stil ligger i det delade skinnet, inte i en egen fil');
   const rm = css.slice(css.indexOf('@media (prefers-reduced-motion:reduce)'));
   assert(rm.includes('animation:none!important') && rm.includes('transition:none!important') && rm.includes('.paket{display:none}'), 'reduced-motion stänger av animation, övergångar och paket');
@@ -98,6 +104,11 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert.equal(s.ctx.ckLive.init, true);
   assert(s.ctx.ckLive.logg.length >= 4, 'terminalen fylls med de senaste verkliga raderna');
   assert(!/class="flode[^"]*aktiv/.test(h) && !/class="nod [^"]*arbetar[^"]*" data-ck-k/.test(h), 'baslinjen animerar inget');
+  // Cockpit A: statusraden ersätter SYSTEM LIVE, och navet arbetar inte när inget jobb körs.
+  assert(!h.includes('SYSTEM LIVE'), 'ingen fast SYSTEM LIVE-text');
+  for (const t of ['Webb ansluten', 'Schemaläggare: okänd', '0 jobb körs', 'uppdaterad för 0 s sedan', 'data-farsk="cockpit"']) assert(h.includes(t), 'statusraden: ' + t);
+  assert(/<g class="nod hub"/.test(h) && !/class="nod arbetar hub"/.test(h), 'navet arbetar inte utan jobb');
+  assert(!h.includes('prick pulserar'), 'ingen kortprick pulserar utan jobb (ett anrop för 3 min sedan är inget pågående jobb)');
   // Agentfliken: leverantörer som noder och kort, hubben är kontrollplanet.
   assert(h.includes('Anthropic (Claude)') && h.includes('Mistral') && h.includes('OpenAI (GPT)') && !/class="nod-namn"[^>]*>Codex/.test(h) && h.includes('Kontrollplan · Zeus'), 'leverantörer och kontrollplan (Codex är ingen leverantörsnod)');
   assert(/data-ck-linje="lev:anthropic"/.test(h) && /data-ck-paket="lev:anthropic"/.test(h), 'linje och paket per leverantör');
@@ -144,7 +155,15 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(/class="nod stillast"[^>]*prj:00000000-0000-4000-8000-000000000010/.test(h) && h.includes('■ STÅR STILL') && h.includes('badge still">STÅR STILL'), 'står still ur pulsen (stoppvakt), med text');
   assert(/class="flode stillast" data-ck-linje="prj:00000000-0000-4000-8000-000000000010"/.test(h), 'står-still-linjen är orange och långsam');
   assert(h.includes('■ PAUSAD') && /class="flode pausad"/.test(h), 'pausat projekt dämpat med text');
-  assert(h.includes('■ DÖDAD') && /class="flode dodad"/.test(h) && h.includes('>✕</text>'), 'dödat projekt grått med ✕');
+  // Cockpit A: arkiverade och avvecklade celler döljs som standard; knappen visar dem.
+  assert(!h.includes('Kain') && h.includes('data-ck-arkiv') && h.includes('Visa arkiverade (1)'), 'det dödade projektet döljs och knappen säger hur många');
+  assert(/PROJEKT <b>.*?\/3<\/b> aktiva/.test(h) && h.includes('Pipeline med 3 projekt') && (h.match(/class="ck-kort[^"]*" data-ck-k="kort:prj:/g) || []).length === 3, 'rubriken, kartan och korten räknar samma urval (arkivfiltret)');
+  s.skicka('document', 'click', { target: { closest: (v) => (v === 'button[data-ck-arkiv]' ? {} : null), matches: () => false } });
+  h = s.h();
+  assert(h.includes('■ DÖDAD') && /class="flode dodad"/.test(h) && h.includes('>✕</text>') && h.includes('Dölj arkiverade (1)'), 'med knappen: dödat projekt grått med ✕');
+  assert(/PROJEKT <b>.*?\/4<\/b> aktiva/.test(h) && h.includes('Pipeline med 4 projekt'), 'rubriken följer urvalet');
+  s.skicka('document', 'click', { target: { closest: (v) => (v === 'button[data-ck-arkiv]' ? {} : null), matches: () => false } });
+  assert(!s.h().includes('Kain'), 'knappen döljer igen');
   assert(h.includes('1/4') && h.includes('1 av 4 delar klara (godkänd plan)'), 'ringen visar delar ur pulsen, märkt ärligt');
   assert(h.includes('Ingen budgetcell: köpt hittills 10') && !h.includes('Budget denna månad: 10'), 'utan delar och utan budgetcell säger ringen det ärligt');
   assert(h.includes('senast byggt av') && h.includes('ej tilldelad'), 'agentprick ur växeln, annars ärligt ej tilldelad');
@@ -180,8 +199,8 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert(nod[1].includes('sjalv') && nod[2] === '130', 'Zeus-cellen är satellit vid hubben Zeus Core (x 130)');
     assert(!hz.includes('PAUSAT · VÄNTAR'), 'ingen "PAUSAT · VÄNTAR" i MARKNAD');
     assert(hz.includes('>Självbygge</text>') && hz.includes('>1/5</text>') && hz.includes('1 av 5 delar klara'), 'etiketten Självbygge och delarna som ring (1/5)');
-    assert(hz.includes('Pipeline med 4 projekt'), 'självbygget räknas inte som ett projekt i pipelinen');
-    assert(/PROJEKT <b>.*?\/4<\/b> aktiva/.test(hz), 'rubrikens antal räknar samma fyra vanliga projekt, utan självbygget');
+    assert(hz.includes('Pipeline med 3 projekt'), 'självbygget räknas inte som ett projekt i pipelinen (och det dödade är dolt)');
+    assert(/PROJEKT <b>.*?\/3<\/b> aktiva \+ självbygget/.test(hz), 'rubrikens antal räknar samma tre vanliga projekt som pipelinen, utan självbygget (#553); självbygget nämns för sig');
     assert(hz.includes('data-ck-nod="prj:' + PZ + '"') && hz.includes('role="button"'), 'satelliten är klickbar');
     sz.ctx.ckOppnaLada('prj:' + PZ);
     assert(sz.h().includes('cockpit-lada oppna') && sz.h().includes('<h3>Zeus</h3>'), 'ett klick öppnar fortfarande cellen');
@@ -279,7 +298,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   const trasig = grund(); trasig.zeus_vaxel_log = [{ id: 'inte-ett-id' }];
   s = setup(trasig);
   await s.ctx.vyCockpit();
-  assert(s.h().includes('kunde inte') || s.h().includes('följer inte kontraktet'), 'en rad som bryter kontraktet visar felet');
+  assert(s.h().includes('Källa otillgänglig.') && s.h().includes('följer inte kontraktet') && s.h().includes('inga tidigare data'), 'en rad som bryter kontraktet visar felet: källan otillgänglig, ingen tom vy');
   // Utan kostnadsposter blir kopplingen tom, och kortet säger ej tilldelad (ingen gissning).
   const utan = grund(); utan.zeus_kostnadsposter = [];
   s = setup(utan); s.ctx.satt('projekt');
@@ -328,6 +347,8 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     g.zeus_vaxel_log.push(vrad(20, 'gemini_vertex_eu', 'klar', 60 * 48));
     g.zeus_trad_korningar = [kor(1, 'running', min(4), null, 'jev/jev-kod'), kor(1, 'running', min(4), null, 'jev/jev-kod', { meddelande_id: U(799) }),
       kor(2, 'completed', min(30), min(20), 'mistral/mistral-large'), kor(3, 'running', min(60 * 9), null, 'moonshot/kimi-k3'), kor(4, 'claimed', min(2), null, null)];
+    // Cockpit A: en körning arbetar bara med en färsk livssignal. Jev och kör 4 har ett steg i agent_events för 1 min sedan.
+    g.agent_events = [{ task_id: U(711), created_at: min(1) }, { task_id: U(714), created_at: min(1) }];
     const ps = setup(g);
     await ps.ctx.vyCockpit();
     const ph = ps.h();
@@ -365,10 +386,71 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     // Lådan för en avstängd leverantör.
     ps.ctx.ckOppnaLada('lev:deepinfra');
     assert(ps.h().includes('Avstängd i zeus_providers') && ps.h().includes('DeepInfra (Kimi K3)'), 'lådan säger avstängd');
-    // Läsfel ger tom data, inte krasch: utan zeus_providers och körningar blir kartan som förut.
+    // Läsfel kraschar inte kartan, men blir aldrig tom data: statusraden säger vilka källor som är otillgängliga.
     const fel = grund(); fel.zeus_providers = [{ id: 'okand' }]; fel.zeus_trad_korningar = [{ trasig: true }];
     const fs2 = setup(fel); await fs2.ctx.vyCockpit();
-    assert(!fs2.h().includes('kunde inte') && fs2.h().includes('Anthropic (Claude)') && !fs2.h().includes('AVSTÄNGD'), 'trasiga leverantörs- och körningsrader ger tom data');
+    assert(fs2.h().includes('Anthropic (Claude)') && !fs2.h().includes('AVSTÄNGD'), 'kartan ritas med det övriga');
+    assert(fs2.h().includes('Källa otillgänglig: zeus_providers, zeus_trad_korningar'), 'de otillgängliga källorna sägs i statusraden');
+
+    // ---- Cockpit A: en inaktuell livssignal ger ingen puls ----
+    {
+      const gs = grund();
+      gs.zeus_trad_korningar = [kor(1, 'running', min(40), null, 'jev/jev-kod')];
+      gs.agent_tasks = [{ id: U(711), status: 'running', claimed_by: U(50), board_project_id: P1, projekt_id: null }];
+      gs.agent_workers = [{ id: U(50), name: 'zeus-cloud', last_seen_at: '1970-01-01T00:00:00+00:00' }];
+      gs.agent_events = [{ task_id: U(711), created_at: min(25) }];
+      const ss = setup(gs); await ss.ctx.vyCockpit();
+      let sh = ss.h();
+      assert(!/class="flode[^"]*aktiv"/.test(sh) && !/class="nod [^"]*arbetar/.test(sh) && !sh.includes('prick pulserar'), 'livssignal äldre än 10 min: ingen puls, ingen arbetar-nod');
+      assert(!ss.ctx.ckLive.pagar.size && sh.includes('0 jobb körs · 1 utan färsk signal') && sh.includes('SUPABASE · ORKESTRERAR'), 'statusraden säger att jobbet saknar färsk signal');
+      ss.ctx.satt('projekt'); await ss.ctx.vyCockpit(); sh = ss.h();
+      assert(sh.includes('INGEN FÄRSK SIGNAL') && !/class="nod [^"]*arbetar/.test(sh) && !/class="nod arbetar hub"/.test(sh), 'pulsen säger arbetar men utan signal: projektet står still och säger det');
+      // Samma jobb med en färsk signal (ett växelanrop för uppdraget nyss) arbetar.
+      gs.agent_events = [{ task_id: U(711), created_at: min(1) }];
+      await ss.ctx.vyCockpit(); sh = ss.h();
+      assert(new RegExp('class="nod arbetar"[^>]*data-ck-nodg="prj:' + P1 + '"').test(sh) && /class="nod arbetar hub"/.test(sh) && sh.includes('1 jobb körs'), 'färsk signal: projektet och navet arbetar');
+    }
+
+    // ---- Cockpit A: en saknad budgetrad visar loggens summa, aldrig 0 ----
+    {
+      const gv = grund();
+      gv.zeus_providers = [lev('gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)', true)];
+      gv.zeus_vaxel_log.push(vrad(30, 'gemini_vertex_eu', 'klar', 10, { kostnad_sek: 1.5 }), vrad(31, 'gemini_vertex_eu', 'klar', 20, { kostnad_sek: 0.4188 }), vrad(32, 'gemini_vertex_eu', 'reserverad', 1, { kostnad_sek: 9 }));
+      const vs = setup(gv); await vs.ctx.vyCockpit();
+      const kort = vs.h().slice(vs.h().indexOf('data-ck-k="kort:lev:gemini_vertex_eu"'));
+      assert(/data-ck-tal="1\.9188"/.test(kort.slice(0, 2000)) && kort.slice(0, 2000).includes('ur loggen'), 'Vertex utan budgetrad: månadens summa ur anropsloggen (reserverade räknas inte)');
+    }
+    // ---- Granskningen av #592: rubrikens modellkostnad summerar aldrig en okänd kostnad som 0 ----
+    {
+      const gk = grund(); gk.zeus_providers = [lev('anthropic', 'Anthropic (Claude)', true), lev('gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)', true)];
+      const ks = setup(gk); ks.ctx.lasVaxelManad = async () => null; await ks.ctx.vyCockpit();
+      let kh = ks.h(), huvud = kh.slice(kh.indexOf('data-ck-k="huvud"'), kh.indexOf('ck-status'));
+      assert(huvud.includes('MODELLKOSTNAD DENNA MÅNAD') && huvud.includes('minst</span>') && /ck-budgetmini"[^>]*><i style="width:0%"/.test(huvud), 'en okänd leverantörskostnad: "minst" de kända, perioden i etiketten och ingen stapel ur en ofullständig summa');
+      gk.zeus_modell_budget_status = [];
+      await ks.ctx.vyCockpit(); kh = ks.h(); huvud = kh.slice(kh.indexOf('data-ck-k="huvud"'), kh.indexOf('ck-status'));
+      assert(huvud.includes('>okänt</span>') && !huvud.includes('data-ck-fmt="kr">0 kr'), 'ingen kostnad känd: rubriken säger okänt, inte 0 kr');
+      // Partiell logg (fler rader än gränsen): rubriken säger minst.
+      const gp = grund(); gp.zeus_providers = [lev('gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)', true)]; gp.zeus_modell_budget_status = [];
+      const pp = setup(gp); pp.ctx.lasVaxelManad = async () => ({ per: new Map([['gemini_vertex_eu', { summa: 1.5, anrop: 1 }]]), partiell: true }); await pp.ctx.vyCockpit();
+      assert(pp.h().includes('minst</span> <span data-ck-tal="1.5"'), 'partiell logg: minst i rubriken');
+      // En valfri källa som inte kan läsas den här gången behåller senast kända data, märkt med tiden.
+      const go = grund(); go.zeus_agent_aktivitet = [{ agent: 'codex', oppna_pr: 1, senaste_aktivitet: min(5), senaste_pr: 9, senaste_titel: 'x', mergade_7d: 0 }];
+      const os = setup(go); await os.ctx.vyCockpit();
+      go.zeus_agent_aktivitet = [{ trasig: true }]; await os.ctx.vyCockpit();
+      assert(os.h().includes('Senaste PR: #9 x') && /Källa otillgänglig: zeus_agent_aktivitet \(visar data från \d\d:\d\d\)/.test(os.h()), 'källan otillgänglig: senast kända data står kvar med sin tid');
+      // Utan någon tidigare data: korten visar okända tal, inte 0.
+      const gu = grund(); gu.zeus_agent_aktivitet = [{ trasig: true }]; const us = setup(gu); await us.ctx.vyCockpit();
+      assert(us.h().includes('–</span>') || /<span>– öppna PR/.test(us.h()), 'okänd byggagentaktivitet: inga påhittade nollor');
+    }
+    // ---- Cockpit A: ett läsfel efter en lyckad läsning visar Källa otillgänglig med senast kända data ----
+    {
+      const gf = grund(); const fs4 = setup(gf); await fs4.ctx.vyCockpit();
+      gf.zeus_vaxel_log = [{ id: 'trasig' }];
+      await fs4.ctx.vyCockpit();
+      const fh = fs4.h();
+      assert(fh.includes('Källa otillgänglig.') && fh.includes('följer inte kontraktet') && fh.includes('Anthropic (Claude)') && fh.includes('Webb: källa otillgänglig'), 'senast kända data står kvar under rutan');
+      assert(!fs4.ctx.ckLive.pagar.size, 'ingen nod arbetar när källan är otillgänglig');
+    }
   }
 
   // ---- O7e: byggagenterna via GitHub (zeus_agent_aktivitet) ----
@@ -412,7 +494,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     // Läsfel (en rad som bryter kontraktet) ger tom lista, inte krasch.
     const fel = grund(); fel.zeus_agent_aktivitet = [{ agent: 'codex', oppna_pr: 'många' }];
     const fs3 = setup(fel); await fs3.ctx.vyCockpit();
-    assert(!fs3.h().includes('kunde inte') && (fs3.h().match(/ck-bygg-status">INGEN AKTIVITET RAPPORTERAD/g) || []).length === 4 && fs3.h().includes('Anthropic (Claude)'), 'trasig rad ger tom lista och kartan som förut');
+    assert((fs3.h().match(/ck-bygg-status">KÄLLA OTILLGÄNGLIG/g) || []).length === 4 && !fs3.h().includes('INGEN AKTIVITET RAPPORTERAD') && fs3.h().includes('Anthropic (Claude)') && fs3.h().includes('Källa otillgänglig: zeus_agent_aktivitet'), 'trasig rad: källan otillgänglig, aldrig "ingen aktivitet"; kartan som förut');
     // Projektfliken visar inte byggagenterna.
     tom.ctx.satt('projekt'); await tom.ctx.vyCockpit();
     assert(!tom.h().includes('ck-byggrad'), 'byggagenterna hör till agentfliken');

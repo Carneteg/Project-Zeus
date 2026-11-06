@@ -9,6 +9,13 @@ const arbKan=()=>!!arbData&&!arbUpptagen&&!arbOsaker;
 const arbAv=()=>arbKan()?'':' disabled';
 function arbKnapp(atgard,text,extra='',klass=''){return '<button type="button"'+(klass?' class="'+klass+'"':'')+' data-arb-atgard="'+atgard+'"'+extra+arbAv()+'>'+esc(text)+'</button>';}
 const arbChip=s=>{const [t,k]=ARB_STATUS[s]||['Okänd status',''];return '<span class="chip'+(k?' '+k:'')+'">'+esc(t)+'</span>';};
+// Leveransens utfall bredvid körningens status: ur byggordern som uppdraget hör till, annars inget.
+const ARB_UTFALL={godkand:['Leverans godkänd','projekt'],underkand:['Leverans underkänd','fel'],stoppad:['Leverans stoppad',''],granskas:['Granskas',''],byggs:['Byggs','']};
+function arbUtfallChip(d,t){
+ if(d.order?.fel)return '';
+ const o=arbOrderFor(d.order?.data,t.id),u=o&&ARB_UTFALL[o.status];
+ return u?' <span class="chip'+(u[1]?' '+u[1]:'')+'">'+esc(u[0])+'</span>':'';
+}
 const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><h2>'+esc(rubrik)+'</h2><p class="tom" role="alert">'+esc(fel)+'. Inget visas som tomt. Uppdatera och försök igen.</p></section>';
 
 // ---- vänster: projektets huvud ----
@@ -78,15 +85,19 @@ function arbVantarAtgard(text,r,pid){
 function arbOmradenHtml(d){
  const pid=d.pid,val=arbFlik.get(pid)||'plan';
  const uppdrag=d.uppdrag.fel?undefined:d.uppdrag.data,karta=d.karta.fel?undefined:d.karta.data,tillagg=d.tillagg.fel?undefined:d.tillagg.data;
- const poster=arbOmradePoster(pid,uppdrag,karta,tillagg);
+ const order=d.order?.fel?undefined:(d.order?.data||[]),forlopp=d.forlopp.fel?undefined:d.forlopp.data;
+ const poster=arbOmradePoster(pid,uppdrag,karta,tillagg,order,forlopp);
  const tal=(k,c)=>arbTal(poster[k][c].length,poster.okanda.has(k+'.'+c));
- const antal=k=>k==='plan'?(()=>{const n=pfVantar(d.projekt.data,d.forlopp.data).length;return n?n+' väntar på dig':'';})():k==='support'?'':['byggt','pagar','backlogg'].map(c=>{const t=tal(k,c);return t+' '+(c!=='byggt'?ARB_TAL_ETIKETT[c]:k!=='produkt'?'klara':t==='1'?'byggd':'byggda');}).join(' · ');
- const tomt=k=>!['byggt','pagar','backlogg','misslyckad'].some(c=>poster[k][c].length)&&!['byggt','pagar','backlogg'].some(c=>poster.okanda.has(k+'.'+c));
+ // Marknad och försäljning har inga byggordrar eller driftsättning; där visas planerat, pågår och klart.
+ const laner=k=>k==='produkt'?ARB_LANER:['planerat','pagar','byggt'];
+ const antal=k=>k==='plan'?(()=>{const n=pfVantar(d.projekt.data,d.forlopp.data).length;return n?n+' väntar på dig':'';})():k==='support'?'':laner(k).map(c=>{const t=tal(k,c),[en,fler]=k!=='produkt'&&c==='byggt'?['klar','klara']:ARB_TAL_ETIKETT[c];return t+' '+(t==='1'?en:fler);}).join(' · ');
+ const tomt=k=>![...ARB_LANER,'misslyckad','underkand'].some(c=>poster[k][c].length)&&!ARB_LANER.some(c=>poster.okanda.has(k+'.'+c));
  const flikId=k=>'arb-flik-'+k;
  const flikar='<div class="arb-flikar" role="tablist" aria-label="Projektets områden">'+Object.keys(ARB_FLIKAR).map(k=>{const a=antal(k);return '<button type="button" role="tab" id="'+flikId(k)+'" aria-controls="arbOmradePanel" tabindex="'+(k===val?0:-1)+'" data-arb-flik="'+k+'" aria-selected="'+(k===val)+'">'+esc(ARB_FLIKAR[k])+(a?' <small>'+esc(a)+'</small>':'')+'</button>';}).join('')+'</div>';
  const noter=[];
  if(d.karta.fel)noter.push('Systemkartan kunde inte läsas; produktens komponenter är okända, inte tomma.');
  else if(!karta)noter.push('Projektet har ingen systemkarta ännu.');
+ if(d.order?.fel)noter.push('Byggordrarna kunde inte läsas; vad som är byggt och godkänt är okänt.');
  if(d.tillagg.fel)noter.push('Tilläggen kunde inte läsas och är okända.');
  if(d.uppdrag.fel)noter.push('Projektets uppdrag kunde inte läsas; pågående och klart arbete är okänt, inte tomt.');
  else if(uppdrag.partiell)noter.push('Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag; talen för uppdrag är minimivärden.');
@@ -96,10 +107,12 @@ function arbOmradenHtml(d){
  else if(val==='marknad'&&tomt('marknad'))innehall='<p class="dampad">Ingen marknad har startat. Marknadsföringen börjar när bygget är levererat och projektet har mandat att publicera.</p>';
  else if(val==='forsaljning'&&tomt('forsaljning'))innehall='<p class="dampad">Ingen betallänk än. Försäljningen startar när projektet har en betallänk och mandat att ta betalt.</p><p><a href="#kunder">Målgrupp, utskick och svar finns under Kunder →</a></p>';
  else{
-  const tom={byggt:val==='produkt'?'Inget verifierat byggt ännu.':'Inget klart ännu.',pagar:'Inget pågår eller väntar på att byggas.',backlogg:val==='produkt'?'Inga tillägg väntar.':'Ingen backlogg registrerad för området.'};
-  innehall='<div class="arb-banor">'+Object.keys(ARB_KOLUMNER).map(c=>'<div class="arb-bana" data-arb-kolumn="'+c+'"><h3><span>'+esc(ARB_KOLUMNER[c])+'</span><span class="num">'+esc(tal(val,c))+'</span></h3>'
+  const tom={planerat:'Inget planerat.',pagar:'Inget bygge eller körning pågår.',byggt:val==='produkt'?'Inget byggt som väntar på granskning.':'Inget klart ännu.',testat:'Inget godkänt i granskningen ännu.',driftsatt:'Inget driftsatt ännu.'};
+  innehall='<div class="arb-banor arb-banor-'+laner(val).length+'">'+laner(val).map(c=>'<div class="arb-bana" data-arb-kolumn="'+c+'"><h3><span>'+esc(val!=='produkt'&&c==='byggt'?'Klart':ARB_KOLUMNER[c])+'</span><span class="num">'+esc(tal(val,c))+'</span></h3>'
    +(poster[val][c].length?'<ul>'+poster[val][c].map(x=>'<li><b>'+esc(x.titel)+'</b><span class="dampad">'+esc([x.kalla,x.etikett,x.datum?tid(x.datum):''].filter(Boolean).join(' · '))+'</span></li>').join('')+'</ul>'
     :'<p class="dampad">'+esc(poster.okanda.has(val+'.'+c)?'Okänt: underlaget kunde inte läsas.':tom[c])+'</p>')+'</div>').join('')+'</div>';
+  const und=poster[val].underkand;
+  if(und.length)innehall+='<p class="styr-not" role="status">'+esc(und.length+(und.length===1?' del är underkänd':' delar är underkända')+' i granskningen och räknas inte som byggda: '+und.map(x=>x.titel).join(', ')+'.')+'</p>';
   const fel=poster[val].misslyckad.length;
   if(fel)innehall+='<p class="styr-not" role="status">'+esc(arbTal(fel,!!uppdrag?.partiell))+' uppdrag i området har fastnat och räknas inte som pågående. Kör igen finns i <a href="#projekt/'+esc(pid)+'/styrning">Styrning</a>.</p>';
   if(val==='forsaljning')innehall+='<p><a href="#kunder">Målgrupp, utskick och svar finns under Kunder →</a></p>';
@@ -183,7 +196,7 @@ function arbUppdragHtml(d){
   +(lista.length?lista.map(t=>{
    const fel=t.status==='failed',oppen=arbValt&&arbValt.id===t.id;
    const text=fel?'Fastnade. Felet: '+(t.error||'okänt'):String(t.result||(ARB_AVBRYTBAR.includes(t.status)?'Arbete återstår.':'Inget resultat registrerat.'));
-   return '<article class="styr-post" data-arb-uppdrag="'+esc(t.id)+'"><div class="rad"><b>'+esc(arbTitel(t))+'</b>'+arbChip(t.status)+'</div>'
+   return '<article class="styr-post" data-arb-uppdrag="'+esc(t.id)+'"><div class="rad"><b>'+esc(arbTitel(t))+'</b>'+arbChip(t.status)+arbUtfallChip(d,t)+'</div>'
     +'<p class="dampad">'+esc(tid(t.created_at))+' · '+(t.cost_sek==null?'kostnad saknas':kr(t.cost_sek))+'</p><p>'+esc(arbKort(text))+'</p>'
     +'<div class="rad"><button type="button" data-arb-atgard="tidslinje" data-task="'+esc(t.id)+'" aria-expanded="'+(!!oppen)+'">'+(oppen?'Dölj tidslinjen':'Följ arbetet')+'</button>'
     +(ARB_AVBRYTBAR.includes(t.status)?arbKnapp('avbryt','Avbryt',' data-task="'+esc(t.id)+'"','farlig'):'')+'</div>'
@@ -201,17 +214,20 @@ function arbResultatHtml(d){
   +(r.bygg_status==='klar'?'<p class="dampad">Bygget är klart.</p>':'');
  else h+='<p class="dampad">Ingen publicerad adress ännu.</p>';
  h+='</section>';
- // Senaste leverans: senast avslutade uppdraget och senast verifierade tillägget.
+ // Senaste leverans (Cockpit A): bara en godkänd leverans, dvs. en byggorder som granskningen godkände eller ett
+ // verifierat tillägg. Ett avslutat uppdrag är en körning, inte en leverans; ett underkänt bygge visas aldrig
+ // som klart. Källan byts mot zeus_leveranskvitto (253) i arbSenasteLeverans.
  h+='<section class="kort arb-del" id="arbLeverans"><h2>Senaste leverans</h2>';
- if(d.uppdrag.fel)h+='<p class="tom" role="alert">'+esc(d.uppdrag.fel)+'. Senaste leveransen är okänd.</p>';
- else{
-  const klar=d.uppdrag.data.rader.find(t=>['completed','done_test'].includes(t.status));
-  h+=klar?'<p><b>'+esc(arbTitel(klar))+'</b> '+arbChip(klar.status)+'</p><p class="dampad">'+esc(tid(klar.completed_at||klar.created_at))+'</p><p>'+esc(arbKort(klar.result||'Inget resultat registrerat.',400))+'</p>'
-   :'<p class="dampad">Inget av projektets uppdrag är klart ännu.'+(d.uppdrag.data.partiell?' Äldre leveranser kan ligga utanför urvalet.':'')+'</p>';
- }
- if(!d.tillagg.fel){
-  const v=d.tillagg.data.find(x=>x.status==='verifierad');
-  if(v)h+='<p>Senast verifierade tillägg: <b>'+esc(v.text)+'</b> <span class="dampad">kravversion '+esc(v.kravversion)+'</span>'+(safeUrl(v.url)&&/^https:/i.test(v.url)?' <a href="'+esc(safeUrl(v.url))+'" target="_blank" rel="noopener noreferrer">Öppna</a>':'')+'</p>';
+ const ordrarFel=d.order?.fel,lev=arbSenasteLeverans(ordrarFel?[]:d.order?.data,d.tillagg.fel?[]:d.tillagg.data);
+ if(ordrarFel)h+='<p class="tom" role="alert">'+esc(ordrarFel)+'. Om något är godkänt och levererat är okänt.</p>';
+ else if(lev.order)h+='<p><b>'+esc('Del '+lev.order.del_nr+(lev.order.titel?': '+lev.order.titel:''))+'</b> <span class="chip projekt">Godkänd i granskningen</span></p><p class="dampad">'+esc(tid(lev.order.uppdaterad_at))+'</p>';
+ else h+='<p class="dampad">Ingen leverans är godkänd ännu.</p>';
+ if(!d.tillagg.fel&&lev.tillagg){const v=lev.tillagg;
+  h+='<p>Senast verifierade tillägg: <b>'+esc(v.text)+'</b> <span class="dampad">kravversion '+esc(v.kravversion)+'</span>'+(safeUrl(v.url)&&/^https:/i.test(v.url)?' <a href="'+esc(safeUrl(v.url))+'" target="_blank" rel="noopener noreferrer">Öppna</a>':'')+'</p>';}
+ // Senaste körningen för sig, med leveransens utfall när körningen hör till en byggorder.
+ if(!d.uppdrag.fel){
+  const k=d.uppdrag.data.rader.find(t=>['completed','done_test'].includes(t.status));
+  if(k)h+='<p class="dampad">Senaste avslutade körning: '+esc(arbTitel(k))+' '+arbChip(k.status)+arbUtfallChip(d,k)+' · '+esc(tid(k.completed_at||k.created_at))+'</p>';
  }
  h+='</section>';
  // Loggar och länkar: molnkörningarna för projektets uppdrag, med länk till körningens logg.
