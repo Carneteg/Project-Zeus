@@ -1407,8 +1407,8 @@ async function vyHem(){
 // tredje knapp: Ja, och stanna efter denna del. Den pausar projektet vid nästa säkra checkpoint
 // (zeus_projekt_pausa_checkpoint, 210/215) och svarar sedan ja, så att nästa del aldrig startar vid mergen.
 // 237 (Qodo #560, fynd 3): en baslinje (bunt baslinje) är förkortad i frågan. Knappen Hela rapporten läser rapporten
-// med alla filcitat, framtidsbilden och gapet ur vyn zeus_projekt_baslinje med ägarens session (RLS, is_admin, ingen
-// service_role) och visar den i lådan. Ja (Proceed) är avstängd tills rapporten har lästs; Nej (Adjust) går alltid.
+// med alla filcitat, framtidsbilden och gapet ur vyn zeus_projekt_baslinje med ägarens session (RLS och is_admin,
+// ingen servernyckel) och visar den i lådan. Ja (Proceed) är avstängd tills rapporten har lästs; Nej (Adjust) går alltid.
 const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
