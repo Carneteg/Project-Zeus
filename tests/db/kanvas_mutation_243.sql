@@ -1,8 +1,8 @@
--- Mutationsprov för 243: tas versionsprovet, ägarspärren, avbrottet av uppdrag, stoppet av en planerad order,
--- spärren för en order som granskas, loggen, ångras villkor, frågans klass, tak och kontext, nyckeltvätten, svaret i
--- tråden, förslagets kontroller, statusen väntar på dig eller vakterna bort ska zeus_selftest_kanvas_243() bli rött
--- i rätt fall. Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh efter
--- självtesterna; varje fångad mutation skriver en rad med "fångas av".
+-- Mutationsprov för 243: tas versionsprovet, ägarspärren, avbrottet av uppdrag, felkön, stoppet av en planerad order,
+-- spärren för en order som granskas, spärren i zeus_byggorder_kor_igen, loggen, ångras villkor, frågans klass, tak och
+-- kontext, nyckeltvätten, svaret i tråden, förslagets kontroller, statusen väntar på dig eller vakterna bort ska
+-- zeus_selftest_kanvas_243() bli rött i rätt fall. Varje mutation görs i en egen transaktion och rullas tillbaka.
+-- Körs av tests/db/selftest.sh efter självtesterna; varje fångad mutation skriver en rad med "fångas av".
 \set ON_ERROR_STOP 1
 
 create function pg_temp.mutera243(p_fn regprocedure, p_gammal text, p_ny text, p_test text)
@@ -87,9 +87,10 @@ rollback;
 -- 4. Stoppet avbryter inte marknadskortets uppdrag.
 begin;
 select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
-  'from unnest(array[k.task_id, case when o.status in (''planerad'', ''byggs'') then o.task_id end]
+  'from unnest(array[k.task_id]
+                || array(select b.task_id from zeus_byggorder b where b.id = any(v_order_ids))
                 || array(select u.task_id from zeus_kanvas_uppdrag u where u.kort_id = k.id and u.roll = ''arbete'')) x',
-  'from unnest(array[case when o.status in (''planerad'', ''byggs'') then o.task_id end]) x', '4.');
+  'from unnest(array(select b.task_id from zeus_byggorder b where b.id = any(v_order_ids))) x', '4.');
 rollback;
 -- 5. Ångra prövar inte att kortet är oförändrat sedan.
 begin;
@@ -120,6 +121,38 @@ rollback;
 -- 7. Nyckeltvätten känner inte igen sk-nycklar.
 begin;
 select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '(sk-[A-Za-z0-9_-]{16,}|', '(sk-[A-Za-z0-9_-]{200,}|', '7.');
+rollback;
+-- 7. Nyckeltvätten känner inte igen Stripe-nycklar (rk_live_, pk_test_).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '\m[rsp]k_(live|test)_[A-Za-z0-9]{8,}', '\m[rsp]k_(live|test)_[A-Za-z0-9]{200,}', '7.');
+rollback;
+-- 7. Nyckeltvätten känner inte igen webhook-hemligheter (whsec_).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '\mwhsec_[A-Za-z0-9]{10,}', '\mwhsec_[A-Za-z0-9]{200,}', '7.');
+rollback;
+-- 7. Nyckeltvätten känner inte igen GitLab-token (glpat-).
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '\mglpat-[A-Za-z0-9_-]{20,}', '\mglpat-[A-Za-z0-9_-]{200,}', '7.');
+rollback;
+-- 7. Nyckeltvätten känner inte igen Google-nycklar med 20–29 tecken efter AIza.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '|AIza[0-9A-Za-z_-]{20,}|', '|AIza[0-9A-Za-z_-]{30,}|', '7.');
+rollback;
+-- 7. Nyckeltvätten känner inte igen Bearer-token.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '(\mbearer\s+)', '(\mbearer_saknas\s+)', '7.');
+rollback;
+-- 7. Nyckeltvätten känner inte igen "api key:" med mellanslag.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '(api[_ -]?key|', '(api[_-]?key|', '7.');
+rollback;
+-- 7. Nyckeltvätten känner inte igen en Authorization-rubrik med Basic.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '\s*[:=]\s*(basic\s+)?)', '\s*[:=]\s*)', '7.');
+rollback;
+-- 7. Nyckeltvätten känner inte igen authorization som nyckelord.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '|nyckel|authorization)', '|nyckel)', '7.');
 rollback;
 -- 7. B-frågans text saknas i kontexten.
 begin;
@@ -185,4 +218,23 @@ rollback;
 begin;
 select pg_temp.mutera243('zeus_kanvas_uppdrag_klart()',
   'update zeus_kanvas_samtal set status = ''misslyckad'', besvarad_at = now()', 'update zeus_kanvas_samtal set besvarad_at = null', '14');
+rollback;
+-- 15. Pausen lämnar uppdraget i felkön (svepet kan höja och köra igen).
+begin;
+select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
+  'where id = v_id and status = ''failed'' and i_felko;', 'where false;', '15');
+rollback;
+-- 15. zeus_byggorder_kor_igen kör en pausad del igen (andra spärren borta).
+begin;
+select pg_temp.mutera243('zeus_byggorder_kor_igen(uuid,uuid,boolean,text,text)',
+  'if zeus_kanvas_blockerar(p_order) then', 'if false then', '15');
+rollback;
+-- 15. Spärren gäller bara stoppade kort, inte pausade.
+begin;
+select pg_temp.mutera243('zeus_kanvas_blockerar(uuid)', 'k.status in (''pausad'', ''stoppad'')', 'k.status in (''stoppad'')', '15');
+rollback;
+-- 15. Zeus kopplar ett nytt uppdrag till ett pausat kort.
+begin;
+select pg_temp.mutera243('zeus_kanvas_kort_spara(uuid,jsonb)',
+  'if k.status in (''pausad'', ''stoppad'') and (p ->> ''task_id'') is not null', 'if false and (p ->> ''task_id'') is not null', '15');
 rollback;
