@@ -12,10 +12,11 @@ Zeus Scout letar varje dag på GitHub efter kod som kan snabba upp våra projekt
                UTF-8 utan NUL, och dess innehåll nämner ingen otillåten licens (granska_text: SPDX-rader, förbjudna
                namn, varje licensomnämnande ska entydigt vara en av de fyra, All rights reserved bara tillsammans
                med en av dem). I roten och i varje mapp på vägen: inga symlänkar eller undermoduler, varje
-               licensfil är en av de fyra (GitHubs klassning eller textmatchning) utan mer än en liten rest utöver
-               mallen och copyright-raden (mallrest), en Apache NOTICE prövas som text och dess attribution ska stå
-               i rapporten, manifestens licensfält och REUSE-filerna anger bara de fyra, och en README i en
-               undermapp prövas som text.
+               licensfil är en av de fyra (GitHubs klassning eller textmatchning) utan ett enda ord utöver
+               mallen, copyright-raden och fyllorden (mallrest), en Apache NOTICE är bara attribution (notis_fel)
+               och den ska stå ordagrant i rapporten, manifestens licensfält och REUSE-filerna anger bara de fyra,
+               en README i en undermapp prövas som text, och en listning med 1 000 poster (kan vara avkortad)
+               nekas.
   rapporten    validera_rapport(text) kräver avsnittet "### <förstoringsglas> Zeus Scout Rapport" med alla sex fält ifyllda,
                ett målprojekt ur kontraktet contracts/zeus/scout.v1.json (eller ett aktivt projekt i databasen),
                en länk till ett issue eller en backlogpost, en källa
@@ -147,7 +148,7 @@ LICENSTEXT = {
     "WTFPL": (r"do what the fuck you want to public license",),
 }
 
-# Mallarna för restprovet (mallrest): en licensfil får inte ha mer text än mallen, copyright-raden och en liten rest.
+# Mallarna för restprovet (mallrest): en licensfil får inte ha mer text än mallen, copyright-raden och fyllorden.
 _MIT = ("MIT License\n\nCopyright (c) <year> <copyright holders>\n\n"
         "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated "
         "documentation files (the \"Software\"), to deal in the Software without restriction, including without "
@@ -309,7 +310,14 @@ COPYRIGHT_RAD = re.compile(r"^\s*(?:copyright\s*(?:\(c\)|\u00a9)?\s*(?=[\d\[<(\u
 _AGARORD = 10
 _FYLLORD = frozenset({"the", "mit", "license", "licence", "all", "rights", "reserved", "and", "of"})
 _MINSTA_BLOCK = 4
-MAX_REST = 3
+# Ord som gör en copyright-rad eller en NOTICE till ett villkor. En copyright-rad med något av dem räknas inte bort
+# som ägarens namn, och en NOTICE-rad med något av dem är ingen attribution.
+BEGRANSNING = re.compile(
+    r"\b(?:permi(?:ssions?|tted|ts?)|prohibit\w*|restrict\w*|not|no|non|without|only|requir\w*|must|shall|may"
+    r"|forbid\w*|commercial\w*|redistribut\w*|distribut\w*|licen[cs]\w*|terms?|conditions?|agree\w*|consent\w*"
+    r"|approv\w*|except\w*|unless|use[ds]?|using|sell\w*|sale|resale|shar(?:e|es|ed|ing)|modif\w*|cop(?:y|ies|ying)"
+    r"|reproduc\w*|ask\w*|contact\w*|personal|private|internal|military|evil|harm\w*|pay\w*|fee|royalt\w*)\b",
+    re.IGNORECASE)
 # Fritext i manifest som betyder en av de fyra (allt annat ska vara ett SPDX-uttryck av de fyra).
 LICENS_ALIAS = {"mit": "MIT", "mit license": "MIT", "the mit license": "MIT", "apache 2.0": "Apache-2.0",
                 "apache-2": "Apache-2.0", "apache license 2.0": "Apache-2.0", "apache license, version 2.0": "Apache-2.0",
@@ -322,6 +330,7 @@ KLASSIFICERARE = {"License :: OSI Approved :: MIT License": "MIT",
                   "License :: OSI Approved :: The Unlicense (Unlicense)": "Unlicense"}
 VENDOR = frozenset({"vendor", "third_party", "external", "deps", "node_modules"})
 MAX_ROTFILER = 10
+MAX_LISTNING = 1000          # contents-API:t listar högst 1 000 poster per mapp; fler syns aldrig
 MIN_TEXT = 10
 # Länkar som pekar på kod någon annanstans. Hela PR-texten får ha exakt en: källan.
 KODLANK = re.compile(
@@ -522,7 +531,7 @@ def _ord_utan_copyright(text):
             efter = r[m.end():]
             punkt = re.search(r"\.(?:\s+|$)", efter)
             agare, rest = (efter[:punkt.start()], efter[punkt.end():]) if punkt else (efter, "")
-            if len(re.findall(r"\w+", agare)) <= _AGARORD:
+            if len(re.findall(r"\w+", agare)) <= _AGARORD and not BEGRANSNING.search(agare):
                 r = rest
         ut += re.findall(r"[a-z0-9]+", r.lower())
     return ut
@@ -533,7 +542,7 @@ _MALLORD = {}
 
 def mallrest(text, licenser):
     """Orden i licensfilen som varken är mallens text (block om minst _MINSTA_BLOCK ord ur någon av mallarna för
-    licenser), copyright-raden eller fyllord. En lång rest betyder tilläggsvillkor."""
+    licenser), copyright-raden eller fyllord. Varje rest betyder tilläggsvillkor (_licensfil_fel)."""
     fil = _ord_utan_copyright(text)
     mallar = [_MALLORD.setdefault(s, _ord_utan_copyright(MALLAR[s])) for s in sorted(licenser) if s in MALLAR]
     if len(fil) > 2 * sum(map(len, mallar)) + 100:      # långt mer än mallarna: ingen jämförelse behövs
@@ -552,6 +561,54 @@ def notis_rader(text):
     rader = [r for r in rader if r]
     cr = [r for r in rader if re.search(r"copyright|\(c\)|\u00a9", r, re.IGNORECASE)]
     return tuple(cr or rader[:1])
+
+
+_NOTIS_INKLUDERAR = re.compile(r"^This\s+(?:product|software)\s+(?:includes|contains)\s+software\s+developed\s+(?:at|by)\b",
+                               re.IGNORECASE)
+
+
+def _alnum(v):
+    return re.sub(r"[^0-9a-z]", "", (v or "").lower())
+
+
+def notis_fel(text, repo):
+    """None om en NOTICE bara är attribution, annars orsaken. Vitlista, rad för rad (efter NFKC, kommentarstecken
+    och adresser bort): en copyright-rad (högst _AGARORD + 4 ord), "This product includes software developed at/by
+    X" med fortsättningsrader tills meningen slutar, som första rad produktens namn (repots namn) och tillåtna SPDX-rader. Ingen rad får
+    ha ett ord ur BEGRANSNING. Allt annat nekas: en NOTICE är attribution, aldrig villkor."""
+    forsta, fortsatt = True, False
+    for rad in _nfkc(text).replace("\r", "").split("\n"):
+        r = _KOMMENTAR.sub("", rad)
+        spdx = SPDX_RAD.search(r)
+        if spdx and spdx_uttryck_ok(spdx["uttryck"]):     # en tillåten SPDX-rad (granska_text har prövat den)
+            r = r[:spdx.start()]
+        r = re.sub(r"\s+", " ", re.sub(r"\(?\s*(?:https?://|www\.)\S+", " ", r)).strip()
+        if not r:
+            fortsatt = False
+            continue
+        ord_ = re.findall(r"\w+", r)
+        if BEGRANSNING.search(r):
+            return "NOTICE har en rad som inte är attribution (%r); villkor i en NOTICE nekas" % r[:100]
+        if not ord_:
+            pass
+        elif COPYRIGHT_RAD.match(r) or re.match(r"^copyright\b", r, re.IGNORECASE):
+            if len(ord_) > _AGARORD + 4:
+                return "NOTICE har en copyright-rad med mer än ägaren (%r); nekas" % r[:100]
+            fortsatt = False
+        elif _NOTIS_INKLUDERAR.match(r):
+            if len(ord_) > 20:
+                return "NOTICE har en för lång attributionsrad (%r); nekas" % r[:100]
+            fortsatt = not r.endswith(".")
+        elif fortsatt and len(ord_) <= 12:
+            fortsatt = not r.endswith(".")
+        elif forsta and len(ord_) <= 6 and _alnum(repo) and (
+                _alnum(r) == _alnum(repo) or (min(len(_alnum(r)), len(_alnum(repo))) >= 3
+                                              and (_alnum(repo) in _alnum(r) or _alnum(r) in _alnum(repo)))):
+            pass
+        else:
+            return "NOTICE har text som inte är attribution (%r); nekas" % r[:100]
+        forsta = False
+    return None
 
 
 def licenser_i_text(text):
@@ -634,6 +691,17 @@ def _filreferens_ok(monster, namn_i_mappen):
     return bool(traffar) and all(LICENSFIL.match(n) for n in traffar)
 
 
+def _utan_kommentarer(text):
+    """Python-källan utan kommentarer (tokenize, körs aldrig), eller None när den inte kan läsas som Python."""
+    import io
+    import tokenize
+    try:
+        tokens = [t for t in tokenize.generate_tokens(io.StringIO(text).readline) if t.type != tokenize.COMMENT]
+        return tokenize.untokenize(tokens)
+    except (tokenize.TokenError, SyntaxError, ValueError):
+        return None
+
+
 def manifest_fel(namn, text, namn_i_mappen=()):
     """None om manifestets licensfält bara anger tillåtna licenser (eller saknas), annars orsaken.
     package.json, composer.json, jsr.json, pyproject.toml, setup.cfg, setup.py (läses, körs aldrig), Cargo.toml,
@@ -703,6 +771,9 @@ def manifest_fel(namn, text, namn_i_mappen=()):
                     if cp.has_option("metadata", nyckel):
                         filer += [f for f in re.split(r"[\s,]+", cp.get("metadata", nyckel)) if f]
         elif n == "setup.py":
+            text = _utan_kommentarer(text)
+            if text is None:
+                return "kunde inte tolkas (tokenize); nekas"
             nycklar = re.findall(r"\blicense(?:_expression)?\s*=", text)
             litteraler = re.findall(r"\blicense(?:_expression)?\s*=\s*(['\"])([^'\"\n]*)\1", text)
             if len(litteraler) != len(nycklar):
@@ -834,9 +905,10 @@ def _ar_undermodul(x):
 
 
 def _licensfil_fel(text, licenser):
-    """None om licensfilen är mallen för licenser plus copyright-raden och en liten rest, annars orsaken."""
+    """None om licensfilen är mallen för licenser plus copyright-raden och fyllorden (_FYLLORD), annars orsaken.
+    Vitlista: varje annat ord, oavsett hur få, nekas ("No commercial use" är tre ord)."""
     rest = mallrest(text, licenser)
-    if len(rest) > MAX_REST:
+    if rest:
         return "har text utöver licensmallen (%d ord, t.ex. %r); tilläggsvillkor nekas" % (
             len(rest), " ".join(rest[:12]))
     return None
@@ -851,6 +923,9 @@ def _granska_mapp(gh, agare, repo, ref, mapp, lista, nasta, nasta_typ, upptackt=
     vem = ("mappen " + mapp) if mapp else "roten"
     if not isinstance(lista, list):
         return "%s kunde inte läsas; nekas" % vem
+    if len(lista) >= MAX_LISTNING:
+        return ("%s har %d poster; GitHub listar högst %d per mapp, så listningen kan vara avkortad; nekas"
+                % (vem, len(lista), MAX_LISTNING))
     for x in lista:
         if not isinstance(x, dict) or not isinstance(x.get("name"), str) or not x["name"] \
                 or x.get("path") != var + x["name"]:
@@ -887,6 +962,8 @@ def _granska_mapp(gh, agare, repo, ref, mapp, lista, nasta, nasta_typ, upptackt=
         if (o := granska_text(text)):
             return lic(namn, o + "; nekas")
         if NOTICE.match(namn):          # Apache NOTICE: attribution, ingen licenstext; rapporten ska återge den
+            if (o := notis_fel(text, repo)):
+                return lic(namn, o)
             if notiser is not None:
                 notiser.append((var + namn, notis_rader(text)))
             continue
@@ -1138,7 +1215,8 @@ def validera_rapport(text, projekt=None):
 
 
 def _jamforbar(v):
-    return re.sub(r"\s+", " ", re.sub(r"[`*_]", "", _nfkc(v or ""))).strip().casefold()
+    """Texten med blanksteg ihopslagna, inget annat: attributionen ska stå ordagrant (samma skiftläge och tecken)."""
+    return re.sub(r"\s+", " ", _nfkc(v or "")).strip()
 
 
 def validera_pr(text, gren=None, filer=None, gh=None, projekt=None, lagen=None):

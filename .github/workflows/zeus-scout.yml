@@ -7,6 +7,8 @@
 # (licensen och filen på exakt commit i källrepot, och PR:ens fillista). Bara PR:er mot main från en gren
 # zeus-scout/* i det här repot, aldrig från en fork. Inga rättigheter överst; jobbet får bara läsrätt. checkout är
 # pinnad på samma commit som resten av repot. En körning per PR (samma mönster som zeus-forhandsvisning.yml).
+# En PR från en annan gren i repot som har scoutrapporten i texten körs också (som scout_hinder räknar den), och
+# validera_pr avvisar den på grenens namn i stället för att den hoppas över.
 name: Zeus Scout
 
 on:
@@ -25,7 +27,8 @@ jobs:
     name: Zeus Scout Rapport och licens
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository
-      && startsWith(github.event.pull_request.head.ref, 'zeus-scout/')
+      && (startsWith(github.event.pull_request.head.ref, 'zeus-scout/')
+          || contains(github.event.pull_request.body, 'Zeus Scout Rapport'))
       && github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 5

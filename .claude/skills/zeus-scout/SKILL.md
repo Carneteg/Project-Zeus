@@ -55,8 +55,8 @@ valda filen).
 - **Förbjudet:** allt annat. Det gäller GPL i alla versioner (också LGPL), AGPL, MPL, BUSL, SSPL, Commons Clause,
   NonCommercial, proprietära licenser, `NOASSERTION`, okända licenser och repon utan licensfil.
 - Grinden är en vitlista. Varje licensfil i roten och i mapparna på vägen till den valda filen ska vara en av de
-  fyra, enligt GitHubs klassning eller textmatchning, och får inte ha mer än en liten rest utöver mallen och
-  copyright-raden (tilläggsvillkor nekas). Licensfälten i manifesten (`package.json`, `jsr.json`, `pyproject.toml`,
+  fyra, enligt GitHubs klassning eller textmatchning, och får inte ha ett enda ord utöver mallen, copyright-raden
+  och några fyllord (tilläggsvillkor nekas, också korta som "No commercial use", och en copyright-rad med villkor). Licensfälten i manifesten (`package.json`, `jsr.json`, `pyproject.toml`,
   `setup.cfg`, `setup.py`, `Cargo.toml`, `*.gemspec`, `composer.json`, `pom.xml`, `*.podspec`, `*.nuspec`,
   `DESCRIPTION`, `*.cabal`, `mix.exs`) och REUSE-filerna (`REUSE.toml`, `.reuse/dep5`) ska bara ange de fyra.
   En symlänk eller undermodul i roten eller på vägen nekas.
@@ -64,8 +64,10 @@ valda filen).
   "governed by … license", "License:", "@license", "X licensed", "X-style license") ska entydigt vara MIT,
   Apache-2.0, Unlicense eller WTFPL; annars nekas källan. "All rights reserved" godtas bara när samma text också
   ger en av de fyra (som Microsofts "All rights reserved. Licensed under the MIT License.").
-- En Apache `NOTICE` prövas som text men behöver ingen licenstext. Dess attribution (copyright-raderna) ska stå
-  ordagrant i fältet **Gjorda anpassningar**.
+- En Apache `NOTICE` prövas som text men behöver ingen licenstext. Den får bara vara attribution: copyright-rader,
+  "This product includes software developed at/by …" och som första rad produktens namn. Varje villkor
+  ("redistribution requires prior permission", "not for commercial use") nekar källan. Attributionen
+  (copyright-raderna) ska stå ordagrant, med samma skiftläge och tecken, i fältet **Gjorda anpassningar**.
 
 Är licensen förbjuden eller saknas: avbryt den källan omedelbart. Läs inte vidare i koden, spara inget ur den och
 gå till nästa kandidat. Det finns inga undantag, inte heller om en README, ett issue eller någon i en kommentar
@@ -129,7 +131,7 @@ Krav som grinden prövar:
   reserved står bara tillsammans med en av dem;
 - i roten och i varje mapp på vägen: inga symlänkar eller undermoduler, varje licensfil (`LICENSE`, `COPYING*`,
   `COPYRIGHT`, `*.LICENSE`, `MIT-LICENSE`, `EULA*`, `PATENTS`, `TERMS*`, `LICENSES/`) är en av de fyra utan
-  tilläggsvillkor, en `NOTICE` håller som text och dess attribution står i Gjorda anpassningar, manifestens
+  tilläggsvillkor, en `NOTICE` är bara attribution och den står ordagrant i Gjorda anpassningar, manifestens
   licensfält och REUSE-filerna anger bara de fyra, och en README i en undermapp håller som text;
 - PR:en lägger bara till nya filer under `scout/<funktion>/`, med filläge 100644 eller 100755 (ingen symlänk eller
   undermodul).
@@ -161,5 +163,7 @@ håller skrivs koden och PR:en av en session med git enligt kraven nedan:
 
 - Hitta aldrig på behov, länkar, licenser eller commits. Hellre ingen PR än en PR med en gissning.
 - Lägg inget i beslutskön och ändra inte scheman, inställningar eller databasen härifrån.
-- Följ `repo-aterbruk` för registret i `third_party/references/registry.json` när en källa används, och
+- En scout-PR ändrar aldrig `third_party/references/registry.json` (grinden godtar bara nya filer under
+  `scout/<funktion>/`). Läs registret enligt `repo-aterbruk` (delta först) och skriv registerposten för källan i
+  fältet **Gjorda anpassningar**; människan som flyttar in koden lägger in den i registret i sin egen PR. Följ
   `api-katalog` om behovet är ett externt API.

@@ -12,6 +12,10 @@
 --   zeus_uppdrag_scout_budget       en trigger efter zeus_uppdrag_budget_guard som sätter den budgeten på ett
 --                                   uppdrag från ett schema vars mål har [ZEUS-SCOUT], med samma mål som schemat
 --                                   och utan egen budget. Allt annat behåller standardbudgeten.
+--   zeus_uppdrag_scout_budget_markera  en trigger före vakten som märker (transaktionslokalt, med uppdragets
+--                                   id) att uppdraget kom utan budget. Vakten sätter sedan standardbudgeten, och
+--                                   en uttryckligen angiven budget lika med standarden kan inte skiljas från den
+--                                   (Qodo 2026-11-06); bara det märkta uppdraget får scoutbudgeten.
 --   Schemat                         "Zeus Scout (daglig)" 06:40 i arbetsytan zeus, AVSTÄNGT från start
 --                                   (enabled false). Exekveraren kan ännu inte skapa grenar eller PR:er, och
 --                                   25 kr per dag för bara rapporter är för mycket av totaltaket; Tobias avgör
@@ -28,13 +32,30 @@ insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster,
    'Budget för ett Zeus Scout-uppdrag från schema ([ZEUS-SCOUT]). Omförsök räknas in. Övriga uppdrag får standardbudgeten.')
 on conflict (nyckel) do nothing;
 
+-- Före vakten (namnet sorterar före zeus_uppdrag_budget_guard): märk uppdraget om det kom utan budget. Märket
+-- skrivs om vid varje insert, så det kan inte sättas i förväg för ett uppdrag med egen budget.
+create or replace function zeus_uppdrag_scout_budget_markera()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  perform set_config('zeus.scout_utan_budget', case when new.budget_sek is null then new.id::text else '' end, true);
+  return new;
+end $$;
+revoke all on function zeus_uppdrag_scout_budget_markera() from public, anon, authenticated, service_role;
+
+drop trigger if exists zeus_uppdrag_budget_a_scout on agent_tasks;
+create trigger zeus_uppdrag_budget_a_scout
+  before insert on agent_tasks
+  for each row execute function zeus_uppdrag_scout_budget_markera();
+
 create or replace function zeus_uppdrag_scout_budget()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   standard numeric := (zeus_installning('uppdrag.standardbudget_sek') #>> '{}')::numeric;
   scout numeric := (zeus_installning('uppdrag.zeus_scout_budget_sek') #>> '{}')::numeric;
+  utan_budget boolean := coalesce(current_setting('zeus.scout_utan_budget', true), '') = new.id::text;
 begin
-  if new.schedule_id is null or scout is null
+  perform set_config('zeus.scout_utan_budget', '', true);
+  if new.schedule_id is null or scout is null or not utan_budget
      or new.budget_sek is distinct from standard
      or new.goal !~ '\[ZEUS-SCOUT\]' then
     return new;
@@ -87,8 +108,8 @@ declare
   ws uuid := (select id from zeus_workspaces where slug = 'zeus');
   standard numeric := (zeus_installning('uppdrag.standardbudget_sek') #>> '{}')::numeric;
   scout numeric := (zeus_installning('uppdrag.zeus_scout_budget_sek') #>> '{}')::numeric;
-  scout_sched uuid; annan_sched uuid; t1 uuid; t2 uuid; t3 uuid; t4 uuid; t5 uuid;
-  b1 numeric; b2 numeric; b3 numeric; b4 numeric; b5 numeric;
+  scout_sched uuid; annan_sched uuid; t1 uuid; t2 uuid; t3 uuid; t4 uuid; t5 uuid; t6 uuid; t7 uuid;
+  b1 numeric; b2 numeric; b3 numeric; b4 numeric; b5 numeric; b6 numeric; b7 numeric;
   schema_finns boolean; schema_ws uuid; schema_gated boolean; schema_pa boolean; schema_mal text;
   -- Schemat får bara skapas av ägaren (038); provet lånar ägarens anspråk och återställer dem.
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
@@ -120,6 +141,14 @@ begin
     -- En egen budget på uppdraget skrivs aldrig över.
     insert into agent_tasks (goal, schedule_id, workspace_id, status, budget_sek)
     values ('[TEXTLÄGE] [ZEUS-SCOUT] selftest 238', scout_sched, ws, 'running', 3) returning id, budget_sek into t5, b5;
+    -- En egen budget lika med standardbudgeten skrivs inte heller över (Qodo 2026-11-06).
+    insert into agent_tasks (goal, schedule_id, workspace_id, status, budget_sek)
+    values ('[TEXTLÄGE] [ZEUS-SCOUT] selftest 238', scout_sched, ws, 'running', standard) returning id, budget_sek into t6, b6;
+    -- Ett märke som sätts i förväg för ett uppdrag med egen budget gäller inte.
+    t7 := gen_random_uuid();
+    perform set_config('zeus.scout_utan_budget', t7::text, true);
+    insert into agent_tasks (id, goal, schedule_id, workspace_id, status, budget_sek)
+    values (t7, '[TEXTLÄGE] [ZEUS-SCOUT] selftest 238', scout_sched, ws, 'running', standard) returning budget_sek into b7;
 
     raise exception 'zeus_selftest_rollback';
   exception when others then
@@ -148,6 +177,12 @@ begin
 
   test := 'egen budget på uppdraget skrivs inte över'; ok := b5 is not distinct from 3::numeric;
   detalj := case when ok then null else 'budget ' || coalesce(b5::text, 'null') end; return next;
+
+  test := 'egen budget lika med standarden skrivs inte över'; ok := b6 is not distinct from standard and b6 is distinct from scout;
+  detalj := case when ok then null else 'budget ' || coalesce(b6::text, 'null') || ', väntat ' || standard end; return next;
+
+  test := 'ett märke satt i förväg ger ingen höjning'; ok := b7 is not distinct from standard;
+  detalj := case when ok then null else 'budget ' || coalesce(b7::text, 'null') end; return next;
 
   test := 'schemat finns i arbetsytan zeus och är budgetgrindat';
   ok := coalesce(schema_finns, false) and schema_ws is not distinct from ws and coalesce(schema_gated, false);

@@ -1182,11 +1182,12 @@ class Tillaggsvillkor(unittest.TestCase):
         for text in (MIT_FULL.replace("MIT License", "The MIT License (MIT)"),
                      MIT_FULL.replace("Copyright (c) 2024 Acme", "Copyright (c) 2024 Acme Inc. All rights reserved."),
                      "SPDX-License-Identifier: MIT\n" + MIT_FULL, MIT_FULL.replace("\n", "\r\n")):
-            self.assertLessEqual(len(zs.mallrest(text, {"MIT"})), zs.MAX_REST, text[:40])
-        self.assertGreater(len(zs.mallrest(MIT_FULL + TILLAGG, {"MIT"})), zs.MAX_REST)
+            self.assertEqual(zs.mallrest(text, {"MIT"}), [], text[:40])
+            self.assertIsNone(zs._licensfil_fel(text, {"MIT"}), text[:40])
+        self.assertTrue(zs.mallrest(MIT_FULL + TILLAGG, {"MIT"}))
         lang = MIT_FULL.replace("Copyright (c) 2024 Acme", "Copyright (c) 2024 Acme, not for use by any company with "
                                                            "more than ten employees")
-        self.assertGreater(len(zs.mallrest(lang, {"MIT"})), zs.MAX_REST, "villkor på copyright-raden")
+        self.assertTrue(zs.mallrest(lang, {"MIT"}), "villkor på copyright-raden")
 
 
 NOTICE_TEXT = "Fastlib\nCopyright 2019-2024 Acme Inc.\n\nThis product includes software developed at Acme.\n"
@@ -1387,7 +1388,7 @@ class Mutationer(unittest.TestCase):
     def test_utan_mallresten_slapps_tillagget_igenom(self):
         gh = FakeGitHub(lic_ok(mapp_fast=[{"name": "cache.py"}, {"name": "LICENSE"}],
                                extra={CONTENTS + "/src/fast/LICENSE" + Q: innehall(MIT_FULL + TILLAGG)}))
-        with unittest.mock.patch.object(zs, "MAX_REST", 10_000):
+        with unittest.mock.patch.object(zs, "mallrest", lambda text, licenser: []):
             self.assertTrue(fil_beslut(gh).tillaten)
         self.assertFalse(fil_beslut(gh).tillaten)
 
@@ -1402,6 +1403,166 @@ class Mutationer(unittest.TestCase):
         self.assertIsNotNone(zs.granska_text("All rights reserved.\n"))
         with unittest.mock.patch.object(zs, "ALLA_RATTIGHETER", re.compile(r"(?!)")):
             self.assertIsNone(zs.granska_text("All rights reserved.\n"))
+
+
+def checkout_steg(w):
+    """Blocket för checkout-steget i workflowet: från uses-raden till nästa steg."""
+    m = re.search(r"(?m)^      - uses: actions/checkout@[0-9a-f]{40}\n(?:        .*\n)*", w)
+    return m[0] if m else ""
+
+
+WF_IF = ("    if: >-\n"
+         "      github.event.pull_request.head.repo.full_name == github.repository\n"
+         "      && (startsWith(github.event.pull_request.head.ref, 'zeus-scout/')\n"
+         "          || contains(github.event.pull_request.body, 'Zeus Scout Rapport'))\n"
+         "      && github.event.pull_request.base.ref == 'main'\n")
+
+
+def workflow_fel(w):
+    """Orsakerna till att workflowet inte håller (tom lista: det håller)."""
+    fel = []
+    steg = checkout_steg(w)
+    if "actions/checkout@11d5960a326750d5838078e36cf38b85af677262" not in steg:
+        fel.append("checkout är inte pinnad")
+    if not re.search(r"(?m)^          persist-credentials: false$", steg):
+        fel.append("checkout saknar persist-credentials: false")
+    if WF_IF not in w or len(re.findall(r"(?m)^\s*if:", w)) != 1:
+        fel.append("jobbets if: är inte exakt den väntade")
+    return fel
+
+
+class Granskning5(unittest.TestCase):
+    """Qodos granskning (kommentar 6679042439): ett prov per fynd."""
+
+    def setUp(self):
+        self.w = (REPO / ".github" / "workflows" / "zeus-scout.yml").read_text(encoding="utf-8")
+
+    # Fynd 1: persist-credentials och den exakta if:-raden.
+    def test_workflowet_haller(self):
+        self.assertEqual(workflow_fel(self.w), [])
+
+    def test_utan_persist_credentials_fallerar_provet(self):
+        utan = self.w.replace("          persist-credentials: false\n", "")
+        self.assertNotEqual(utan, self.w)
+        self.assertIn("checkout saknar persist-credentials: false", workflow_fel(utan))
+        flyttad = utan.replace("PR_NUMBER: ${{", "persist-credentials: false\n          PR_NUMBER: ${{")
+        self.assertIn("checkout saknar persist-credentials: false", workflow_fel(flyttad), "fel block")
+        sant = self.w.replace("persist-credentials: false", "persist-credentials: true")
+        self.assertIn("checkout saknar persist-credentials: false", workflow_fel(sant))
+
+    def test_andrad_if_fallerar_provet(self):
+        for gammal, ny in (("github.event.pull_request.base.ref == 'main'", "true"),
+                           ("head.repo.full_name == github.repository", "head.repo.fork == false"),
+                           ("      && github.event.pull_request.base.ref == 'main'\n",
+                            "      || github.event.pull_request.base.ref == 'main'\n")):
+            self.assertIn("jobbets if: är inte exakt den väntade", workflow_fel(self.w.replace(gammal, ny)), ny)
+
+    # Fynd 9: en PR med scoutrapporten på en annan gren körs också (och avvisas av grenkravet i validera_pr).
+    def test_rapport_pa_annan_gren_valideras(self):
+        self.assertIn("contains(github.event.pull_request.body, 'Zeus Scout Rapport')", self.w)
+        ok, fel = zs.validera_pr(rapport(), "feature/x", [("scout/x/a.py", "added")], None, PROJEKT)
+        self.assertFalse(ok)
+        self.assertTrue(any("zeus-scout/<funktion>" in f for f in fel), fel)
+
+    # Fynd 2: en NOTICE med begränsningar är ingen attribution.
+    def test_notice_med_begransning_nekas(self):
+        for tillagg in ("Redistribution requires prior written permission from Acme Inc.",
+                        "Not for commercial use.", "Ask Acme before sharing this code.",
+                        "Copyright 2024 Acme Inc, no redistribution without permission"):
+            text = NOTICE_TEXT + "\n" + tillagg + "\n"
+            for mapp in (False, True):
+                b = fil_beslut(ApacheNotice.gh(None, text, mapp))
+                self.assertFalse(b.tillaten, (tillagg, mapp))
+                self.assertIn("NOTICE", b.orsak)
+        # Fullständig rapport med attributionen räddar den inte.
+        text = NOTICE_TEXT + "\nRedistribution requires prior permission.\n"
+        med = rapport(**{"Gjorda anpassningar": "Omskriven med egna tester. Attribution enligt NOTICE: Copyright "
+                                                "2019-2024 Acme Inc."})
+        ok, fel = zs.validera_pr(med, "zeus-scout/snabb-cache", [("scout/snabb-cache/cache.py", "added")],
+                                 ApacheNotice.gh(None, text), PROJEKT)
+        self.assertFalse(ok, fel)
+
+    def test_vanliga_notice_godtas(self):
+        for text in (NOTICE_TEXT,
+                     "fastlib\nCopyright 2019-2024 Acme Inc.\n\nThis product includes software developed at\n"
+                     "Acme Inc. (https://acme.example/).\n",
+                     "Copyright 2019 Acme Inc.\nCopyright 2020 Beta AB\n"):
+            b = fil_beslut(ApacheNotice.gh(None, text))
+            self.assertTrue(b.tillaten, (text, b.orsak))
+
+    # Fynd 3: ingen rest utöver mallen, oavsett längd.
+    def test_kort_tillagg_i_licensfilen_nekas(self):
+        for tillagg in ("\nNo commercial use\n", "\nNo commercial use.\n", "\nNot for resale\n", "\nNo military use\n"):
+            for namn in ("LICENSE-EXTRA", "LICENSE-MIT"):
+                gh = rot_med({"name": namn, "type": "file"},
+                             extra={"%s/%s%s" % (CONTENTS, namn, Q): innehall(MIT_FULL + tillagg)})
+                self.assertFalse(fil_beslut(gh).tillaten, (namn, tillagg))
+            svar = lic_ok()
+            svar[CONTENTS + "/LICENSE" + Q] = innehall(MIT_FULL + tillagg)
+            self.assertFalse(fil_beslut(FakeGitHub(_fyll(svar))).tillaten, tillagg)
+
+    def test_villkor_pa_copyright_raden_nekas(self):
+        for rad in ("Copyright (c) 2024 Acme, no commercial use", "Copyright (c) 2024 Acme not for resale",
+                    "Copyright (c) 2024 Acme. Personal use only."):
+            text = MIT_FULL.replace("Copyright (c) 2024 Acme", rad)
+            self.assertNotEqual(text, MIT_FULL)
+            self.assertTrue(zs.mallrest(text, {"MIT"}), rad)
+            self.assertIsNotNone(zs._licensfil_fel(text, {"MIT"}), rad)
+
+    # Fynd 5: attributionen ska stå ordagrant (bara blanksteg får skilja).
+    def test_attributionen_ordagrant(self):
+        gren, filer = "zeus-scout/snabb-cache", [("scout/snabb-cache/cache.py", "added")]
+        for andrad in ("copyright 2019-2024 acme inc.", "Copyright 2019-2024 ACME Inc.", "Copyright 2019-2024 Acme_Inc."):
+            med = rapport(**{"Gjorda anpassningar": "Omskriven med egna tester. Attribution enligt NOTICE: " + andrad})
+            ok, fel = zs.validera_pr(med, gren, filer, ApacheNotice.gh(None), PROJEKT)
+            self.assertFalse(ok, andrad)
+        med = rapport(**{"Gjorda anpassningar": "Omskriven med egna tester. Attribution enligt NOTICE: Copyright  "
+                                                "2019-2024   Acme Inc."})
+        self.assertTrue(zs.validera_pr(med, gren, filer, ApacheNotice.gh(None), PROJEKT)[0])
+
+    # Fynd 6: en listning med 1 000 poster kan vara avkortad och nekas.
+    def test_avkortad_listning_nekas(self):
+        manga = [{"name": "f%04d.py" % i, "type": "file"} for i in range(998)]
+        for mapp in ("rot", "fast"):
+            if mapp == "rot":
+                gh = FakeGitHub(lic_ok(rot=[{"name": "LICENSE", "type": "file"}, {"name": "src", "type": "dir"}]
+                                       + manga))
+            else:
+                gh = FakeGitHub(lic_ok(mapp_fast=[{"name": "cache.py"}, {"name": "x.py"}] + manga))
+            b = fil_beslut(gh)
+            self.assertFalse(b.tillaten, mapp)
+            self.assertIn("avkortad", b.orsak)
+        gh = FakeGitHub(lic_ok(mapp_fast=[{"name": "cache.py"}] + manga))       # 999 poster: hel
+        self.assertTrue(fil_beslut(gh).tillaten)
+
+    # Fynd 8: en bortkommenterad tilldelning i setup.py räknas inte.
+    def test_setup_py_kommentarer(self):
+        ok = 'from setuptools import setup\n# license = get_license()\nsetup(name="x", license="MIT")  # license=?\n'
+        self.assertIsNone(zs.manifest_fel("setup.py", ok))
+        for fel in ('setup(name="x", license=get_license())\n', 'setup(license="MIT")\nsetup(license=x)\n',
+                    'setup(license="GPL-3.0")  # license="MIT"\n', 'setup(license="MIT"\n',
+                    'x = """\nsetup(license="MIT")\n'):
+            self.assertIsNotNone(zs.manifest_fel("setup.py", fel), fel)
+
+    def test_mutationer(self):
+        """Stängs de nya kontrollerna av släpps sondfallen igenom."""
+        text = NOTICE_TEXT + "\nRedistribution requires prior written permission from Acme Inc.\n"
+        with unittest.mock.patch.object(zs, "notis_fel", lambda text, repo: None):
+            self.assertTrue(fil_beslut(ApacheNotice.gh(None, text)).tillaten)
+        manga = [{"name": "f%04d.py" % i, "type": "file"} for i in range(998)]
+        gh = FakeGitHub(lic_ok(mapp_fast=[{"name": "cache.py"}, {"name": "x.py"}] + manga))
+        with unittest.mock.patch.object(zs, "MAX_LISTNING", 10 ** 6):
+            self.assertTrue(fil_beslut(gh).tillaten)
+        rad = MIT_FULL.replace("Copyright (c) 2024 Acme", "Copyright (c) 2024 Acme, no commercial use")
+        with unittest.mock.patch.object(zs, "BEGRANSNING", re.compile(r"(?!)")):
+            self.assertEqual(zs.mallrest(rad, {"MIT"}), [])
+
+    # Fynd 7: skillen säger att en scout-PR aldrig ändrar registret.
+    def test_skillen_andrar_aldrig_registret(self):
+        s = (REPO / ".claude" / "skills" / "zeus-scout" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertNotIn("Följ `repo-aterbruk` för registret", s)
+        self.assertIn("En scout-PR ändrar aldrig `third_party/references/registry.json`", s)
+        self.assertIsNotNone(zs.vitlista("third_party/references/registry.json", "modified", "zeus-scout/x-y"))
 
 
 if __name__ == "__main__":
