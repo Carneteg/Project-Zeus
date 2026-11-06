@@ -1,0 +1,188 @@
+-- Mutationsprov för 243: tas versionsprovet, ägarspärren, avbrottet av uppdrag, stoppet av en planerad order,
+-- spärren för en order som granskas, loggen, ångras villkor, frågans klass, tak och kontext, nyckeltvätten, svaret i
+-- tråden, förslagets kontroller, statusen väntar på dig eller vakterna bort ska zeus_selftest_kanvas_243() bli rött
+-- i rätt fall. Varje mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh efter
+-- självtesterna; varje fångad mutation skriver en rad med "fångas av".
+\set ON_ERROR_STOP 1
+
+create function pg_temp.mutera243(p_fn regprocedure, p_gammal text, p_ny text, p_test text)
+returns text language plpgsql as $$
+declare
+  v_def text := pg_get_functiondef(p_fn);
+  v_fall text;
+begin
+  if position(p_gammal in v_def) = 0 then
+    raise exception 'mutationen hittar inte texten i %', p_fn;
+  end if;
+  execute replace(v_def, p_gammal, p_ny);
+  select string_agg(left(test, 2), ',') into v_fall from zeus_selftest_kanvas_243() where ok is not true;
+  if v_fall is null or position(p_test in v_fall) = 0 then
+    raise exception 'mutationen i % fångades inte av %: röda fall %', p_fn, p_test, coalesce(v_fall, 'inga');
+  end if;
+  return p_fn::text || ' fångas av ' || p_test;
+end $$;
+
+create function pg_temp.mutera243_vy(p_vy text, p_gammal text, p_ny text, p_test text)
+returns text language plpgsql as $$
+declare
+  v_def text := pg_get_viewdef(p_vy::regclass, true);
+  v_fall text;
+begin
+  if position(p_gammal in v_def) = 0 then
+    raise exception 'mutationen hittar inte texten i vyn %', p_vy;
+  end if;
+  execute 'create or replace view ' || p_vy || ' with (security_invoker = true) as ' || replace(v_def, p_gammal, p_ny);
+  select string_agg(left(test, 2), ',') into v_fall from zeus_selftest_kanvas_243() where ok is not true;
+  if v_fall is null or position(p_test in v_fall) = 0 then
+    raise exception 'mutationen i vyn % fångades inte av %: röda fall %', p_vy, p_test, coalesce(v_fall, 'inga');
+  end if;
+  return p_vy || ' fångas av ' || p_test;
+end $$;
+
+-- Utgångsläget: självtestet är grönt.
+do $$
+begin
+  if exists (select 1 from zeus_selftest_kanvas_243() where ok is not true) then
+    raise exception 'zeus_selftest_kanvas_243 är inte grönt före mutationerna';
+  end if;
+end $$;
+
+-- 1. Synken lägger dubbletter (unik plandel ger fel i självtestet).
+begin;
+select pg_temp.mutera243('zeus_kanvas_synka_plan(uuid)',
+  'if exists (select 1 from zeus_kanvas_kort k where k.plan_id = pl.id and k.del_nr = v_nr) then', 'if false then', 'sj');
+rollback;
+-- 2. Ägaren kan skriva kortets innehåll.
+begin;
+select pg_temp.mutera243('zeus_kanvas_kort_spara(uuid,jsonb)',
+  'if zeus_request_role() not in (''service_role'', '''') then', 'if false then', '2.');
+rollback;
+-- 2. Vakten släpper en direkt skrivning.
+begin;
+select pg_temp.mutera243('zeus_kanvas_guard()',
+  'if coalesce(current_setting(''zeus.kanvas_fn'', true), '''') <> ''1'' then', 'if false then', '2.');
+rollback;
+-- 2. Tjänsterollen kan styra ett kort (ägarspärren är borta).
+begin;
+select pg_temp.mutera243('zeus_kanvas_las(uuid,integer)', 'if not public.is_admin() then', 'if false then', '2.');
+rollback;
+-- 3. Versionen prövas inte.
+begin;
+select pg_temp.mutera243('zeus_kanvas_las(uuid,integer)', 'if p_version is null or k.version <> p_version then', 'if false then', '3.');
+rollback;
+-- 3. Pausen avbryter inte uppdraget.
+begin;
+select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
+  'update agent_tasks set status = ''cancelled'', completed_at = now()', 'update agent_tasks set completed_at = completed_at', '3.');
+rollback;
+-- 3. Pausen loggas inte i zeus_sjalvandring.
+begin;
+select pg_temp.mutera243('zeus_kanvas_logga(zeus_kanvas_kort,zeus_kanvas_kort,text,text,jsonb)',
+  'values (''kanvas'', p_efter.project_id,', 'values (''kontext'', p_efter.project_id,', '3.');
+rollback;
+-- 3. Kodkortets motivering saknar plandelens namn.
+begin;
+select pg_temp.mutera243('zeus_kanvas_namn(zeus_kanvas_kort)', '''del '' || k.del_nr, ''kortet''), 300)', '''del '' || k.del_nr, ''kortet''), 3)', '3.');
+rollback;
+-- 4. Stoppet avbryter inte marknadskortets uppdrag.
+begin;
+select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
+  'from unnest(array[k.task_id, case when o.status in (''planerad'', ''byggs'') then o.task_id end]
+                || array(select u.task_id from zeus_kanvas_uppdrag u where u.kort_id = k.id and u.roll = ''arbete'')) x',
+  'from unnest(array[case when o.status in (''planerad'', ''byggs'') then o.task_id end]) x', '4.');
+rollback;
+-- 5. Ångra prövar inte att kortet är oförändrat sedan.
+begin;
+select pg_temp.mutera243('zeus_kanvas_angra(bigint)',
+  'if k.id is null or k.version <> (s.till::jsonb ->> ''version'')::int then', 'if k.id is null then', '5.');
+rollback;
+-- 5. Ångra markerar inte ändringen som ångrad.
+begin;
+select pg_temp.mutera243('zeus_kanvas_angra(bigint)',
+  'update zeus_sjalvandring set angrad_at = now() where id = s.id;', 'null;', '5.');
+rollback;
+-- 6. Kortet visar inte att en B-fråga väntar.
+begin;
+select pg_temp.mutera243_vy('zeus_projekt_kanvas', 'WHEN b.status = ''vantar''::text OR', 'WHEN false OR', '6.');
+rollback;
+-- 7. Frågan får ett högre tak.
+begin;
+select pg_temp.mutera243('zeus_kanvas_fraga_tak_sek()', 'select 1::numeric', 'select 3::numeric', '7.');
+rollback;
+-- 7. Frågan går i en dyrare klass.
+begin;
+select pg_temp.mutera243('zeus_kanvas_fraga(uuid,text)', '[KLASS:sammanfatta] [KANVASFRÅGA', '[KLASS:koda-stor] [KANVASFRÅGA', '7.');
+rollback;
+-- 7. Nycklar tvättas inte bort ur kontexten.
+begin;
+select pg_temp.mutera243('zeus_kanvas_kontext(uuid)', 'return zeus_kanvas_utan_nycklar(v);', 'return v;', '7.');
+rollback;
+-- 7. Nyckeltvätten känner inte igen sk-nycklar.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '(sk-[A-Za-z0-9_-]{16,}|', '(sk-[A-Za-z0-9_-]{200,}|', '7.');
+rollback;
+-- 7. B-frågans text saknas i kontexten.
+begin;
+select pg_temp.mutera243('zeus_kanvas_kontext(uuid)', 'if c.beslut is not null then', 'if false then', '7.');
+rollback;
+-- 7. Svaret sparas inte i tråden.
+begin;
+select pg_temp.mutera243('zeus_kanvas_uppdrag_klart()',
+  'update zeus_kanvas_samtal set status = ''besvarad'', besvarad_at = now(),', 'update zeus_kanvas_samtal set status = ''vantar'', besvarad_at = now(),', '7.');
+rollback;
+-- 7. Svaret ändrar kortet (frågan får aldrig ändra kortet).
+begin;
+select pg_temp.mutera243('zeus_kanvas_uppdrag_klart()',
+  'where task_id = new.id and status = ''vantar'';
+      else',
+  'where task_id = new.id and status = ''vantar'';
+        update zeus_kanvas_kort set vad = ''Ändrad av svaret'', version = version + 1 where id = u.kort_id;
+      else', '7.');
+rollback;
+-- 7. Frågornas kostnad räknas inte på kortet.
+begin;
+select pg_temp.mutera243_vy('zeus_projekt_kanvas', 'u.roll = ANY (ARRAY[''fraga''::text, ''omdirigera''::text])', 'false', '7.');
+rollback;
+-- 9. Ett ja på förslaget ändrar inte kortet.
+begin;
+select pg_temp.mutera243('zeus_kanvas_forslag_svara(uuid,text,integer,text)',
+  'ny := zeus_kanvas_skriv(zeus_kanvas_tillampa(k, v_andr));', 'ny := zeus_kanvas_skriv(k);', '9.');
+rollback;
+-- 9. Omdirigeringen får ett högre tak.
+begin;
+select pg_temp.mutera243('zeus_kanvas_omdirigera_tak_sek()', 'select 2::numeric', 'select 4::numeric', '9.');
+rollback;
+-- 11. Förslaget får ändra status (otillåtet fält).
+begin;
+select pg_temp.mutera243('zeus_kanvas_andringar_kontroll(zeus_kanvas_kort,jsonb)',
+  'if n not in (''vad'', ''varfor'', ''matt'', ''matt_mal'', ''horisont'', ''spar'', ''ordning'', ''kostnad_uppskattad_sek'') then',
+  'if false then', '11');
+rollback;
+-- 11. Ett förslag på en äldre version tillämpas.
+begin;
+select pg_temp.mutera243('zeus_kanvas_forslag_svara(uuid,text,integer,text)', 'if k.version <> f.bas_version then', 'if false then', '11');
+rollback;
+-- 13. En order som granskas stoppas.
+begin;
+select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
+  'if o.id is not null and o.status = ''granskas'' then', 'if false then', '13');
+rollback;
+-- 13. En planerad order utan uppdrag stoppas inte.
+begin;
+select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
+  'update zeus_byggorder set status = ''stoppad'', utfall = left(p_utfall, 2000), uppdaterad_at = now()',
+  'update zeus_byggorder set uppdaterad_at = now()', '13');
+rollback;
+-- 13. Ångra av ett stopp ger kortet status pågår, fast ordern är stoppad.
+begin;
+select pg_temp.mutera243('zeus_kanvas_angra(bigint)', 'v_fran := v_fran || jsonb_build_object(''status'', ''planerad'');', 'null;', '5.');
+rollback;
+-- 14. Frågor skapas under nödstoppet.
+begin;
+select pg_temp.mutera243('zeus_kanvas_fraga(uuid,text)', 'if coalesce((zeus_installning(''nodstopp'') #>> ''{}'')::boolean, false) then', 'if false then', '14');
+rollback;
+-- 14. Ett misslyckat frågeuppdrag lämnar samtalet väntande.
+begin;
+select pg_temp.mutera243('zeus_kanvas_uppdrag_klart()',
+  'update zeus_kanvas_samtal set status = ''misslyckad'', besvarad_at = now()', 'update zeus_kanvas_samtal set besvarad_at = null', '14');
+rollback;
