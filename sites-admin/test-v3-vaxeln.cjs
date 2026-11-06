@@ -48,7 +48,7 @@ const vaxel = {
   ],
 };
 
-function setup({ sparaFel = false, budgetFel = false } = {}) {
+function setup({ sparaFel = false, budgetFel = false, lat = false } = {}) {
   const noder = new Map(), anrop = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', open: false, disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const fraga = (t) => { const k = { select: () => k, order: () => k, limit: () => k, eq: () => k, maybeSingle: async () => ({ data: (vaxel[t] || [])[0] || null, error: null }), then: (f, r) => Promise.resolve({ data: vaxel[t] || [], error: null }).then(f, r) }; return k; };
@@ -63,7 +63,12 @@ function setup({ sparaFel = false, budgetFel = false } = {}) {
       if (n === 'zeus_key_ui_state') return Promise.resolve({ data: ui, error: null });
       if (n === 'zeus_modell_budget_satt') return Promise.resolve(budgetFel ? { data: null, error: { message: 'nej' } } : { data: { leverantor: a.p_provider, modell: a.p_model, tak_sek_manad: a.p_tak_sek_manad }, error: null });
       if (n === 'zeus_routing_satt_forst') return Promise.resolve({ data: { klass: a.p_klass, forst: a.p_model }, error: null });
-      if (n === 'zeus_save_workspace_secret') { vantar = { varde: a.p_secret_value }; return Promise.resolve(sparaFel ? { data: null, error: { message: 'nej' } } : { data: { saved: true }, error: null }); }
+      if (n === 'zeus_save_workspace_secret') {
+        const svar = () => (sparaFel ? { data: null, error: { message: 'nej' } } : { data: { saved: true }, error: null });
+        // Som supabase-js: förfrågan byggs först när then() anropas och läser argumenten då.
+        if (lat) return { then: (f, r) => { vantar = { varde: a.p_secret_value, fyllt: nod('nyckelVarde').value }; return Promise.resolve(svar()).then(f, r); } };
+        vantar = { varde: a.p_secret_value }; return Promise.resolve(svar());
+      }
       return Promise.resolve({ data: null, error: null });
     },
   };
@@ -111,11 +116,25 @@ const formular = (s, lev, namn, varde, ws = [U(1)]) => {
   const spar = s.anrop.filter((a) => a[1] === 'zeus_save_workspace_secret');
   assert.equal(spar.length, 1);
   assert.equal(s.vantar().varde, HEMLIG, 'nyckeln skickades');
-  assert.equal(spar[0][2].p_secret_value, '', 'argumentet töms efter anropet');
+  assert.equal(spar[0][2].p_secret_value, HEMLIG, 'klientens egen kopia muteras inte efter anropet');
+  assert(/sb\.rpc\('zeus_save_workspace_secret',\{[^}]*p_secret_value:args\.p_secret_value[^}]*\}\);\n\s*varde='';args\.p_secret_value='';/.test(ny), 'en egen kopia skickas, sedan töms de lokala argumenten');
+  assert(/finally\{varde='';args\.p_secret_value='';/.test(ny), 'de lokala argumenten töms även vid fel');
   assert.equal(s.nod('nyckelVarde').value, '', 'fältet töms');
   assert.deepEqual(spar[0][2].p_workspace_ids, [U(1)]);
   assert(s.anrop.some((a) => a[0] === 'fn' && a[1] === 'nyckelkontroll'), 'kontroll efter sparande');
   assert(!nbsp(s.nod('vy').innerHTML).includes(HEMLIG), 'nyckeln visas aldrig');
+
+  // Lat klient (som supabase-js): argumenten läses först vid then(). Nyckeln ska ändå komma fram, och fältet vara tomt då.
+  s = setup({ lat: true }); await s.ctx.vyZeusVaxeln();
+  formular(s, 'anthropic', 'Ny', HEMLIG);
+  await s.ctx.sparaNyckel();
+  assert.equal(s.anrop.filter((a) => a[1] === 'zeus_save_workspace_secret').length, 1);
+  assert(s.vantar(), 'den lata förfrågan skickades');
+  assert.equal(s.vantar().varde, HEMLIG, 'nyckeln kommer fram fast förfrågan byggs lat');
+  assert.equal(s.vantar().fyllt, '', 'fältet är tomt redan när förfrågan skickas');
+  assert.equal(s.nod('nyckelVarde').value, '', 'fältet töms');
+  assert(!s.nod('nyckelSpara').textContent.includes('kunde inte bekräftas'), 'sparandet bekräftas');
+  assert(s.anrop.some((a) => a[0] === 'fn' && a[1] === 'nyckelkontroll'), 'kontroll efter lat sparande');
 
   // Stoppas före anropet: för kort, inte tillåten, okänd arbetsyta, trasig Vertex-JSON.
   s = setup(); await s.ctx.vyZeusVaxeln();
