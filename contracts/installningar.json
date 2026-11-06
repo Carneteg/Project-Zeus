@@ -1469,7 +1469,7 @@
       "angra": true,
       "status": "migration 114",
       "sites": "att_bygga",
-      "anmarkning": "Högst så många Jev-anrop per arbetsyta och dygn (Stockholm), också anrop som blev fel (standard 1, 0 stänger Jev). Prövas i växelns reservationsgrind."
+      "anmarkning": "Högst så många Jev-anrop per arbetsyta och dygn (Stockholm), också anrop som blev fel (standard 200 sedan 247, max 200, 0 stänger Jev). Jev nås bara i växelns klass typat_beslut (247). Prövas i växelns reservationsgrind."
     },
     {
       "id": "schema.rad",
