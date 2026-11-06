@@ -178,8 +178,9 @@ select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_forbedomning_spara(uuid,jsonb)',
-  E'o.id),\n                              ''granskare_leverantor'', gr ->> ''leverantor'', ''granskare_modell'', gr ->> ''modell'');  -- 226',
-  'o.id));', '(b) utforskningen loggas');
+  -- 245: taket får den valda modellen (zeus_forsok_tak med leverantör, modell och klass).
+  E'o.id, k.provider, k.model, v_klass),  -- 245: den valda modellen\n                              ''granskare_leverantor'', gr ->> ''leverantor'', ''granskare_modell'', gr ->> ''modell'');  -- 226',
+  'o.id, k.provider, k.model, v_klass));', '(b) utforskningen loggas');
 rollback;
 begin;
 select pg_temp.mutera('zeus_moln_bygge_start(uuid,bigint)',
