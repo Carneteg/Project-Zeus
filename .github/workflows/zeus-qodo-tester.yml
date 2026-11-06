@@ -7,26 +7,38 @@ name: Zeus Qodo-tester (pilot)
 # Bara manuell start, och bara från main: alla jobb kräver refs/heads/main och kör skriptet från main.
 #   plats      tar platsen (etiketten qodo-pilot) innan Qodo körs. Räkningen görs mot workflowets avslutade körningar
 #              där det här jobbet lyckades, så en misslyckad körning räknas också och etiketten kan inte flytta gränsen.
+#              Undantag: föll testa innan Qodo-steget startade (steget skipped, t.ex. npm ci) räknas körningen inte,
+#              eftersom nyckeln aldrig lämnades ut; jobbet slapp tar då bort etiketten så att PR:en kan köras igen.
 #   testa      ingen GitHub-token. Qodo Command installeras med npm ci från cloud/qodo/package-lock.json (alla
 #              beroenden låsta). Två paket har installationsskript, @qodo/command och @scarf/scarf; de körs aldrig
 #              (--ignore-scripts). PR:ens kod checkas ut utan inloggningsuppgifter; Qodo-steget ser bara QODO_API_KEY,
 #              och det som Qodos server ber klienten göra kan nå nyckeln. En omkörning av körningen kör inte Qodo igen.
-#              Qodo körs som en egen användare utan sudo och grupper, i en systemd-sandlåda där bara node går att köra
-#              (inget skal, ingen kod ur PR:en), med --permissions=rw --tools=filesystem och nätet spärrat till Qodos
-#              värdnamn (nftables + lokal SNI-proxy). Ett prov i sandlådan före Qodo måste visa att spärrarna håller.
+#              Qodo körs som en egen användare utan sudo och grupper, i en systemd-sandlåda där bara node och
+#              katalogen med delade bibliotek har körrätt (inget skal, ingen python, ingen git, ingen kod ur PR:en),
+#              med --permissions=rw --tools=filesystem och nätet spärrat till Qodos värdnamn (nftables + lokal
+#              SNI-proxy). Ett prov i sandlådan före Qodo måste visa att Qodos värd nås via /etc/hosts och att allt
+#              annat är spärrat.
 #              Efteråt dödas alla dess processer och det prövas att ingen finns kvar. Paketet skrivs sedan i en NY
 #              katalog (qodo-paket) och prövas där; bara den laddas upp. Det är skyddsnät, inte en garanti: nyckeln
 #              finns i Qodos egen process. Ägaren roterar QODO_API_KEY efter pilotkörningar.
 #              Hotet är en manipulerad byggagent: start bara manuellt från main, och PR:en måste vara en zeus/-gren.
 #   publicera  ny runner med skrivrätt, prövar paketet igen och lägger commiten via GitHubs API; ingen git körs i
 #              PR:ens kod. Inte en obligatorisk kontroll.
+#   slapp      bara när testa föll: tar bort etiketten om GitHubs körhistorik visar att Qodo-steget aldrig startade.
+#   prov       bara med bara_prov: isoleringsprovet ensamt i samma sandlåda och nätspärr som Qodo, med tom PR-kopia,
+#              utan nyckel (ingen miljö, inga hemligheter), utan plats och utan etikett. Fail-closed som före Qodo.
 on:
   workflow_dispatch:
     inputs:
       pr:
-        description: Byggorderns PR-nummer (gren zeus/ i det här repot)
-        required: true
+        description: Byggorderns PR-nummer (gren zeus/ i det här repot); behövs inte med bara_prov
+        required: false
         type: number
+      bara_prov:
+        description: Kör bara isoleringsprovet i sandlådan (ingen nyckel, ingen plats, ingen PR)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,7 +50,7 @@ concurrency:
 jobs:
   plats:
     name: plats
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.bara_prov
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -135,3 +147,48 @@ jobs:
         run: >-
           python3 zeus/cloud/qodo_tester.py publicera --pr "$PR_NR" --ref "$PR_REF" --sha "$PR_SHA" --nummer "$PLATS"
           --dir "$RUNNER_TEMP/qodo-ut/filer" --resultat "$RUNNER_TEMP/qodo-ut/resultat.json"
+
+  slapp:
+    name: slapp
+    needs: [plats, testa]
+    if: always() && github.ref == 'refs/heads/main' && needs.plats.result == 'success' && needs.testa.result == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          path: zeus
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Lämna tillbaka platsen om Qodo aldrig startade
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NR: ${{ inputs.pr }}
+        run: python3 zeus/cloud/qodo_tester.py slapp --pr "$PR_NR"
+
+  prov:
+    name: prov
+    if: github.ref == 'refs/heads/main' && inputs.bara_prov
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          path: zeus
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Isoleringsprovet i sandlådan (ingen nyckel, ingen plats)
+        run: python3 zeus/cloud/qodo_tester.py prov

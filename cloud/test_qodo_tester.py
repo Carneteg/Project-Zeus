@@ -135,6 +135,31 @@ class Plats(unittest.TestCase):
             qt.plats(gh, 7)
         self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [])
 
+    def test_en_korning_dar_qodo_aldrig_startade_raknas_inte(self):
+        # P2-1 (granskningen av 997e5c0): föll testa före Qodo-steget (t.ex. i npm ci) lämnades nyckeln aldrig ut.
+        def testa(slutsats, steg):
+            return {"name": "testa", "conclusion": slutsats, "steps": steg}
+        skippat = [{"name": "Installera Qodo Command", "status": "completed", "conclusion": "failure"},
+                   {"name": qt.QODO_STEG, "status": "completed", "conclusion": "skipped"}]
+        fall = {
+            101: [testa("failure", skippat)],                                                     # räknas inte
+            102: [testa("failure", [{"name": qt.QODO_STEG, "status": "completed", "conclusion": "failure"}])],
+            103: [testa("success", [{"name": qt.QODO_STEG, "status": "completed", "conclusion": "success"}])],
+            104: [testa("failure", skippat), testa("failure", skippat)],                         # omkörning
+            105: [testa("failure", [])],                                                          # inga steg
+        }
+        s = self.svar(*[(i, "success") for i in fall])
+        for i, jobb in fall.items():
+            s[("GET", rf"/actions/runs/{i}/jobs\?filter=all&per_page=100")] = (200, {"jobs": [{"name": "plats", "conclusion": "success"}, *jobb]})
+        gh, _ = github(s)
+        self.assertEqual(qt.pilotkorningar(gh), [102, 103, 104, 105])
+        self.assertEqual(qt.plats(gh, 7)["nummer"], 5)
+        # Avbrutet testjobb, ett steg som inte är klart eller ett annat stegnamn räknas: hellre en plats för mycket.
+        for jobb in ([testa("cancelled", skippat)], [testa("failure", [dict(skippat[1], status="in_progress")])],
+                     [testa("failure", [dict(skippat[1], name="annat")])]):
+            self.assertFalse(qt.qodo_startade_aldrig([{"name": "plats", "conclusion": "success"}, *jobb]), jobb)
+        self.assertTrue(qt.qodo_startade_aldrig([{"name": "plats", "conclusion": "success"}, testa("failure", skippat)]))
+
     def test_bara_tester_i_pr_ger_inget_uppdrag_och_ingen_plats(self):
         s = self.svar()
         s[("GET", r"/pulls/7/files\?per_page=100")] = (200, [{"filename": "tests/test_x.py", "status": "added"}])
@@ -496,7 +521,50 @@ class Publicera(unittest.TestCase):
             self.assertEqual(f.anrop, [])
 
 
+class Slapp(unittest.TestCase):
+    JOBB = r"/actions/runs/55/jobs\?filter=all&per_page=100"
+
+    def gh(self, qodo_steg):
+        steg = [{"name": qt.QODO_STEG, "status": "completed", "conclusion": qodo_steg}]
+        return github({("GET", self.JOBB): (200, {"jobs": [{"name": "plats", "conclusion": "success"},
+                                                           {"name": "testa", "conclusion": "failure", "steps": steg}]}),
+                       ("DELETE", r"/issues/7/labels/qodo-pilot"): (200, [])})
+
+    def test_etiketten_tas_bort_bara_nar_qodo_aldrig_startade(self):
+        gh, f = self.gh("skipped")
+        self.assertTrue(qt.slapp(gh, 7, 55))
+        self.assertEqual([(m, v) for m, v, _ in f.anrop if m != "GET"], [("DELETE", "/issues/7/labels/qodo-pilot")])
+        for utfall in ("failure", "success", "cancelled"):
+            gh, f = self.gh(utfall)
+            self.assertFalse(qt.slapp(gh, 7, 55))
+            self.assertEqual([m for m, _, _ in f.anrop if m != "GET"], [], utfall)
+
+    def test_ogiltiga_nummer_och_saknad_korning(self):
+        gh, f = self.gh("skipped")
+        for pr_nr, korning in ((0, 55), (7, 0), ("7", 55)):
+            with self.assertRaises(qt.Stopp):
+                qt.slapp(gh, pr_nr, korning)
+        self.assertEqual(f.anrop, [])
+        with patch("cloud.qodo_tester.slapp") as s, patch("sys.stderr"):
+            self.assertEqual(qt.main(["slapp", "--pr", "7"], env={"GITHUB_TOKEN": TOKEN}), 1)
+        s.assert_not_called()
+        with patch("cloud.qodo_tester.slapp", return_value=False) as s:
+            self.assertEqual(qt.main(["slapp", "--pr", "7"], env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ID": "55"}), 0)
+        self.assertEqual(s.call_args.args[1:], (7, 55))
+
+
 class Huvudprogram(unittest.TestCase):
+    def test_provlaget_kor_aldrig_med_nyckeln_och_tar_ingen_plats(self):
+        with patch("cloud.qodo_tester.sandladeprov") as prov, patch("cloud.qodo_tester.plats") as p, patch("sys.stderr"):
+            self.assertEqual(qt.main(["prov"], env={"QODO_API_KEY": NYCKEL}), 1)
+        prov.assert_not_called()
+        with patch("cloud.qodo_tester.sandladeprov", return_value=qt.PROV_OK + "når x") as prov, \
+                patch("cloud.qodo_tester.plats") as p, patch("cloud.qodo_tester.GitHub") as g, patch("sys.stdout"):
+            self.assertEqual(qt.main(["prov"], env={"RUNNER_TEMP": "/r/t"}), 0)
+        prov.assert_called_once_with(tmp="/r/t")
+        p.assert_not_called()
+        g.assert_not_called()
+
     def test_stopp_ger_kod_1_utan_nycklar_i_loggen(self):
         with patch("cloud.qodo_tester.plats", side_effect=qt.Stopp("nej " + TOKEN)), patch("sys.stderr") as err:
             kod = qt.main(["plats", "--pr", "7"], env={"GITHUB_TOKEN": TOKEN, "GITHUB_RUN_ID": "55"})
@@ -545,20 +613,21 @@ class Arbetsflodet(unittest.TestCase):
     text = (ROOT / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
 
     def jobb(self):
-        delar = re.split(r"\n  (plats|testa|publicera):\n", self.text)
+        delar = re.split(r"\n  (plats|testa|publicera|slapp|prov):\n", self.text)
         return dict(zip(delar[1::2], delar[2::2]))
 
     def test_bara_manuell_start_fran_main(self):
         kod = "\n".join(r for r in self.text.splitlines() if not r.lstrip().startswith("#"))
         self.assertNotRegex(kod, r"pull_request(_target)?\s*:|schedule\s*:|push\s*:")
         self.assertIn("workflow_dispatch:", kod)
-        self.assertEqual(kod.count("if: github.ref == 'refs/heads/main'"), 3)
-        self.assertEqual(kod.count("ref: main"), 3)
-        self.assertEqual(kod.count("persist-credentials: false"), 4)
+        self.assertEqual(kod.count("if: github.ref == 'refs/heads/main'"), 4)
+        self.assertEqual(kod.count("if: always() && github.ref == 'refs/heads/main'"), 1)
+        self.assertEqual(kod.count("ref: main"), 5)
+        self.assertEqual(kod.count("persist-credentials: false"), 6)
 
     def test_platsen_tas_i_ett_eget_forsta_jobb_fore_qodo(self):
         j = self.jobb()
-        self.assertEqual(list(j), ["plats", "testa", "publicera"])
+        self.assertEqual(list(j), ["plats", "testa", "publicera", "slapp", "prov"])
         self.assertIn("name: plats\n", j["plats"])
         self.assertIn("issues: write", j["plats"])
         self.assertIn("actions: read", j["plats"])
@@ -573,12 +642,43 @@ class Arbetsflodet(unittest.TestCase):
         self.assertIn("QODO_API_KEY: ${{ secrets.QODO_API_KEY }}", j["testa"])
         self.assertIn("npm ci --ignore-scripts", j["testa"])
         self.assertNotIn("npx", self.text)
-        for namn in ("plats", "publicera"):
+        for namn in ("plats", "publicera", "slapp", "prov"):
             self.assertNotIn("QODO_API_KEY", j[namn])
             self.assertNotIn("environment:", j[namn])
         self.assertIn("contents: write", j["publicera"])
         self.assertNotIn("SUPABASE", self.text)
         self.assertEqual(self.text.count("secrets."), 1)
+
+    def test_en_plats_forbrukas_inte_nar_installationen_faller(self):
+        # P2-1: installationen ligger före Qodo-steget i testa; räkningen och slapp känner igen Qodo-steget på namnet.
+        j = self.jobb()
+        steg = re.split(r"\n      - ", j["testa"])[1:]
+        npm = [i for i, st in enumerate(steg) if "npm ci" in st]
+        qodo = [i for i, st in enumerate(steg) if "qodo_tester.py kor" in st]
+        self.assertEqual(len(npm), 1)
+        self.assertEqual(len(qodo), 1)
+        self.assertLess(npm[0], qodo[0])
+        self.assertTrue(steg[qodo[0]].startswith("name: " + qt.QODO_STEG + "\n"), steg[qodo[0]][:120])
+        self.assertEqual(self.text.count(qt.QODO_STEG), 1)
+        self.assertEqual(f"\n  {qt.TESTJOBB}:\n" in self.text, True)
+        self.assertIn("needs: [plats, testa]", j["slapp"])
+        self.assertIn("if: always() && github.ref == 'refs/heads/main' && needs.plats.result == 'success' "
+                      "&& needs.testa.result == 'failure'", j["slapp"])
+        self.assertIn("qodo_tester.py slapp", j["slapp"])
+        self.assertNotIn("environment:", j["slapp"])
+
+    def test_provlaget_kor_bara_provet_utan_nyckel_och_utan_plats(self):
+        # P2-2: bara_prov kör bara sandlådeprovet. plats hoppas över, så testa och publicera körs inte heller.
+        j = self.jobb()
+        self.assertIn("bara_prov:\n", self.text)
+        self.assertIn("type: boolean\n        default: false", self.text)
+        self.assertIn("if: github.ref == 'refs/heads/main' && !inputs.bara_prov\n", j["plats"])
+        self.assertIn("if: github.ref == 'refs/heads/main' && inputs.bara_prov\n", j["prov"])
+        self.assertNotIn("needs:", j["prov"])
+        self.assertIn("qodo_tester.py prov", j["prov"])
+        self.assertIn("permissions:\n      contents: read\n    steps:", j["prov"])
+        for fel in ("environment:", "secrets.", "github.token", "GITHUB_TOKEN", "QODO", "upload-artifact", "npm"):
+            self.assertNotIn(fel, j["prov"])
 
     def test_installationsskripten_kors_aldrig(self):
         # P3-3: två paket i lockfilen har installationsskript; workflowet kör npm ci med --ignore-scripts.

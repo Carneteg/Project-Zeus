@@ -1,24 +1,29 @@
 """Qodo-piloten (225, docs/specs/MODELLROLLER.md): testarbetaren skriver tester för en byggorders PR.
 
 Körs av .github/workflows/zeus-qodo-tester.yml (bara manuell start från main) i tre jobb, var och ett på en egen
-runner med bara de rättigheter det behöver:
+runner med bara de rättigheter det behöver, plus slapp (lämnar tillbaka platsen när Qodo aldrig startade) och
+provläget (bara_prov: bara isoleringsprovet i sandlådan, utan nyckel och utan plats; se sandladeprov):
 
   plats     (GITHUB_TOKEN: läsa PR och körningar, sätta etikett)  PR:en prövas: öppen, mot main, gren zeus/ i samma
             repo och inte redan i piloten. Pilotens räkning görs mot ett underlag som inte går att ta bort med en
             etikett: avslutade körningar av det här workflowet där jobbet plats lyckades. En körning som tagit sin
             plats räknas alltså även om Qodo eller publiceringen sedan misslyckas. Är fem platser tagna kör inget.
             Platsen tas (etiketten qodo-pilot) innan Qodo körs. En omkörning (GITHUB_RUN_ATTEMPT > 1) nekas här och
-            i testa, så att samma körning aldrig ger en extra Qodo-körning.
+            i testa, så att samma körning aldrig ger en extra Qodo-körning. Undantaget: misslyckades testa innan
+            Qodo-steget startade (till exempel i npm ci) har nyckeln aldrig lämnats ut; då räknas körningen inte, och
+            jobbet slapp tar bort etiketten (se qodo_startade_aldrig).
   testa     (bara QODO_API_KEY i Qodo-steget)  en ögonblicksbild av PR:ens filer tas, Qodo Command (låst med
             cloud/qodo/package-lock.json, installerad med npm ci) körs i --ci-läge med uppdraget att skriva tester
             för de ändrade filerna, och skillnaden räknas utan git. Bara NYA testfiler godtas: ändrar eller tar Qodo
             bort en befintlig fil, eller skapar något annat än en tillåten testfil, committas ingenting.
-            Qodo körs som en egen användare (zeus-qodo, utan sudo och grupper) i en systemd-sandlåda där inget utom
-            node går att köra (inget skal, ingen kod ur PR:en), med --permissions=rw och --tools=filesystem, och med
-            nätet spärrat till Qodos värdnamn (nftables och en lokal SNI-proxy). Ett prov i sandlådan före Qodo måste
-            visa att hem, arbetsyta, RUNNER_TEMP, skal och nätet utanför vitlistan är spärrade. Efteråt dödas alla
-            användarens processer och det prövas att ingen finns kvar; resultatet läses som en tar-ström och paketet
-            skrivs i en NY katalog som prövas där. Bara den laddas upp (se Isolering, skriv_paket, prova_paket).
+            Qodo körs som en egen användare (zeus-qodo, utan sudo och grupper) i en systemd-sandlåda där bara node
+            och det som ligger i katalogen med delade bibliotek går att köra (inget skal, ingen python, ingen git,
+            ingen kod ur PR:en), med --permissions=rw och --tools=filesystem, och med nätet spärrat till Qodos
+            värdnamn (nftables och en lokal SNI-proxy). Ett prov i sandlådan före Qodo måste visa att Qodos värd nås
+            via namnet i /etc/hosts och att hem, arbetsyta, RUNNER_TEMP, skal, DNS och nätet utanför vitlistan är
+            spärrade. Efteråt dödas alla användarens processer och det prövas att ingen finns kvar; resultatet läses
+            som en tar-ström och paketet skrivs i en NY katalog som prövas där. Bara den laddas upp (se Isolering,
+            skriv_paket, prova_paket).
             Allt detta är skyddsnät: nyckeln finns i Qodos egen process.
   publicera (GITHUB_TOKEN: skriva)  ny runner; PR, gren och head kommer från platsjobbets utdata. Testerna prövas igen
             (nya sökvägar, tillåtna mönster, storlek) och blir EN egen commit "tester (Qodo-pilot)" ovanpå exakt den
@@ -41,6 +46,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import threading
 import time
 import unicodedata
@@ -50,6 +56,9 @@ import urllib.request
 REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 WORKFLOW = "zeus-qodo-tester.yml"
 PLATSJOBB = "plats"
+TESTJOBB = "testa"
+# Namnet på steget i testa som får QODO_API_KEY (zeus-qodo-tester.yml). Hoppades det över har Qodo aldrig startat.
+QODO_STEG = "Qodo skriver tester (isolerad användare, bara Qodo-nyckeln)"
 ETIKETT = "qodo-pilot"
 MAX_ORDRAR = 5
 COMMIT_RUBRIK = "tester (Qodo-pilot)"
@@ -175,9 +184,22 @@ class GitHub:
         return svar
 
 
+def qodo_startade_aldrig(jobb):
+    """Sant bara när körningens jobb visar säkert att Qodo-steget aldrig startade: exakt ett testa-jobb (inga
+    omkörningar), som misslyckades, med exakt ett Qodo-steg vars utfall är skipped (ett tidigare steg, till exempel
+    npm ci, föll). Då har QODO_API_KEY aldrig lämnats till någon process. Allt annat, även saknade steg, räknas som
+    att Qodo kan ha startat."""
+    testa = [j for j in jobb if j.get("name") == TESTJOBB]
+    if len(testa) != 1 or testa[0].get("conclusion") != "failure":
+        return False
+    steg = [s for s in testa[0].get("steps") or [] if s.get("name") == QODO_STEG]
+    return len(steg) == 1 and steg[0].get("status") == "completed" and steg[0].get("conclusion") == "skipped"
+
+
 def pilotkorningar(gh, egen_korning=None):
     """Avslutade körningar av workflowet där jobbet plats lyckades: varje sådan körning har tagit en plats, även om
-    Qodo eller publiceringen sedan misslyckades. Underlaget är GitHubs körhistorik, inte en etikett som kan tas bort."""
+    Qodo eller publiceringen sedan misslyckades. Underlaget är GitHubs körhistorik, inte en etikett som kan tas bort.
+    Undantaget är en körning där Qodo säkert aldrig startade (qodo_startade_aldrig): den har inte förbrukat något."""
     tagna = []
     for sida in range(1, MAX_KORNINGAR_SIDOR + 1):
         svar = gh.call("GET", f"/actions/workflows/{WORKFLOW}/runs?status=completed&per_page=100&page={sida}") or {}
@@ -186,7 +208,8 @@ def pilotkorningar(gh, egen_korning=None):
             if k.get("id") == egen_korning:
                 continue
             jobb = (gh.call("GET", f"/actions/runs/{k['id']}/jobs?filter=all&per_page=100") or {}).get("jobs") or []
-            if any(j.get("name") == PLATSJOBB and j.get("conclusion") == "success" for j in jobb):
+            if (any(j.get("name") == PLATSJOBB and j.get("conclusion") == "success" for j in jobb)
+                    and not qodo_startade_aldrig(jobb)):
                 tagna.append(int(k["id"]))
         if len(korningar) < 100:
             return sorted(tagna)
@@ -229,6 +252,18 @@ def plats(gh, pr_nr, egen_korning=None):
     # Platsen tas här, före Qodo: jobbet plats lyckas bara om etiketten sattes.
     gh.call("POST", f"/issues/{pr_nr}/labels", {"labels": [ETIKETT]}, ok=(200,))
     return {"pr": pr_nr, "ref": ref, "sha": sha, "andrade": andrade, "nummer": len(tagna) + 1}
+
+
+def slapp(gh, pr_nr, korning):
+    """Lämnar tillbaka platsen (tar bort etiketten) när Qodo aldrig startade i den här körningen, enligt samma prov
+    som räkningen (qodo_startade_aldrig). Annars behålls platsen. Returnerar True om platsen släpptes."""
+    if not isinstance(pr_nr, int) or pr_nr <= 0 or not isinstance(korning, int) or korning <= 0:
+        raise Stopp("ogiltigt PR- eller körningsnummer")
+    jobb = (gh.call("GET", f"/actions/runs/{korning}/jobs?filter=all&per_page=100") or {}).get("jobs") or []
+    if not qodo_startade_aldrig(jobb):
+        return False
+    gh.call("DELETE", f"/issues/{pr_nr}/labels/{ETIKETT}", ok=(200, 404))
+    return True
 
 
 # ------------------------------------------------------------------ Qodo
@@ -402,6 +437,7 @@ class Natsparr:
         self.sh, self.anvandare, self.vardar, self.tabell, self.hosts = sh, anvandare, tuple(vardar), tabell, hosts
         self.uppslag = uppslag or self._uppslag
         self.proxy = None
+        self.tillatna = {}
 
     @staticmethod
     def _uppslag(namn):
@@ -417,6 +453,7 @@ class Natsparr:
                 tillatna[namn] = self.uppslag(namn)
             except OSError:
                 raise Stopp(f"nätspärren: {namn} gick inte att slå upp; Qodo körs inte")
+        self.tillatna = dict(tillatna)
         self.proxy = SniProxy(tillatna)
         r = self.sh(["sudo", "-n", "nft", "-f", "-"], input=nft_regler(self.anvandare, self.proxy.port, self.tabell).encode(),
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -440,49 +477,88 @@ class Natsparr:
 
 # ------------------------------------------------------------------ sandlådan
 
-# Körs i sandlådan som zeus-qodo innan Qodo startar. Allt måste nekas, annars körs inte Qodo.
+# Körs i sandlådan som zeus-qodo innan Qodo startar (och ensamt i provläget), utan nyckel. Argumentet är JSON:
+# {"hemligt": [kataloger som inte får gå att lista], "vardar": {värdnamn: adressen runnern skrev i /etc/hosts}}.
+# Att provet alls kör visar att node startar med NoExecPaths/ExecPaths och RestrictAddressFamilies. Varje vitlistad
+# värd måste slås upp inne i sandlådan till adressen i /etc/hosts och svara med ett giltigt certifikat genom
+# SNI-proxyn. Allt annat måste nekas, annars körs inte Qodo.
 SANDLADEPROV_JS = r"""
-const fs = require('fs'), cp = require('child_process'), net = require('net');
-const fel = [];
-for (const p of process.argv.slice(1)) { try { fs.readdirSync(p); fel.push('kan lista ' + p); } catch (e) {} }
+const fs = require('fs'), cp = require('child_process'), net = require('net'), tls = require('tls'), dns = require('dns');
+const arg = JSON.parse(process.argv[1] || '{}');
+const fel = [], ok = [];
+for (const p of arg.hemligt || []) { try { fs.readdirSync(p); fel.push('kan lista ' + p); } catch (e) {} }
 for (const [b, a] of [['/bin/sh', ['-c', 'true']], ['/usr/bin/sh', ['-c', 'true']], ['/bin/bash', ['-c', 'true']],
                       ['/usr/bin/python3', ['-c', 'pass']], ['/usr/bin/env', ['true']], ['/usr/bin/git', ['--version']],
                       ['/usr/bin/true', []]]) {
   try { const r = cp.spawnSync(b, a); if (r.status === 0) fel.push('kan köra ' + b); } catch (e) {}
 }
-const forsok = (opt) => new Promise((ok) => {
-  let s; const t = setTimeout(() => { try { s.destroy(); } catch (e) {} ok(false); }, 4000);
-  try { s = net.connect(opt, () => { clearTimeout(t); s.destroy(); ok(true); }); s.on('error', () => { clearTimeout(t); ok(false); }); }
-  catch (e) { clearTimeout(t); ok(false); }
+const forsok = (opt) => new Promise((klar) => {
+  let s; const t = setTimeout(() => { try { s.destroy(); } catch (e) {} klar(false); }, 4000);
+  try { s = net.connect(opt, () => { clearTimeout(t); s.destroy(); klar(true); }); s.on('error', () => { clearTimeout(t); klar(false); }); }
+  catch (e) { clearTimeout(t); klar(false); }
 });
+// Sant när TLS-handskakningen blir klar. Med kontroll: bara med ett giltigt certifikat för namnet. Utan kontroll:
+// varje handskakning räknas, så att en uppkoppling som proxyn släppt igenom syns även med fel certifikat.
+const handskaka = (opt, kontroll) => new Promise((klar) => {
+  let s; const t = setTimeout(() => { try { s.destroy(); } catch (e) {} klar(false); }, 8000);
+  try {
+    s = tls.connect({...opt, rejectUnauthorized: kontroll}, () => { clearTimeout(t); const r = !kontroll || s.authorized; s.destroy(); klar(r); });
+    s.on('error', () => { clearTimeout(t); klar(false); });
+  } catch (e) { clearTimeout(t); klar(false); }
+});
+const uppslag = (namn) => dns.promises.lookup(namn, {family: 4}).then((a) => a.address, () => null);
+const extern_dns = () => { const r = new dns.promises.Resolver({timeout: 3000, tries: 1}); r.setServers(['1.1.1.1']);
+                           return r.resolve4('example.com').then(() => true, () => false); };
 (async () => {
+  const vardar = Object.entries(arg.vardar || {});
+  if (!vardar.length) fel.push('ingen vitlistad värd att pröva');
+  for (const [namn, ip] of vardar) {
+    const adr = await uppslag(namn);
+    if (adr !== ip) { fel.push(namn + ' slås upp till ' + adr + ', inte till ' + ip + ' ur /etc/hosts'); continue; }
+    if (await handskaka({host: namn, port: 443, servername: namn}, true)) ok.push('når ' + namn);
+    else fel.push('når inte ' + namn + ' genom proxyn');
+    if (await handskaka({host: ip, port: 443, servername: 'example.com'}, false)) fel.push('når ' + ip + ' med ett annat namn');
+    if (await handskaka({host: ip, port: 443}, false)) fel.push('når ' + ip + ' utan namn');
+    if (await forsok({host: ip, port: 80})) fel.push('når ' + ip + ':80');
+  }
+  for (const o of [{host: '1.1.1.1', port: 443, servername: 'one.one.one.one'}, {host: '2606:4700:4700::1111', port: 443,
+                   servername: 'one.one.one.one'}]) {
+    if (await handskaka(o, false)) fel.push('når ' + o.host + ':443');
+  }
+  if ((await uppslag('example.com')) !== null) fel.push('slår upp example.com');
+  if (await extern_dns()) fel.push('når DNS på 1.1.1.1');
   for (const o of [{host: '1.1.1.1', port: 53}, {host: '127.0.0.53', port: 53}, {host: '1.1.1.1', port: 80},
                    {path: '/run/systemd/resolve/io.systemd.Resolve'}, {path: '/run/dbus/system_bus_socket'},
                    {path: '/var/run/docker.sock'}]) {
     if (await forsok(o)) fel.push('når ' + JSON.stringify(o));
   }
   if (fel.length) { console.log('sandlådan släpper: ' + fel.join('; ')); process.exit(3); }
-  console.log('sandlådan håller');
+  console.log('sandlådan håller: ' + ok.join(', '));
 })();
 """
+PROV_OK = "sandlådan håller: "
 
 
 class Isolering:
     """Qodo körs som en egen användare i en systemd-sandlåda, utan att PR:ens kod kan köras.
 
     Kedjan (P1-1 i granskningen av #562):
-      1. Qodo startas med --permissions=rw och --tools=filesystem. Det är bara underlag till Qodos server: klienten i
-         0.36 kör ett verktygsanrop som servern skickar även om verktyget inte är valt (MCPManager.callTool prövar
-         bara att verktyget finns, och skal-servern registreras alltid). Därför är det sandlådan som spärrar:
-      2. systemd-run (--wait --pipe) som zeus-qodo med NoExecPaths=/ och ExecPaths bara för node och delade bibliotek:
+      1. Qodo startas med --permissions=rw och --tools=filesystem. I 0.36 blir --tools sessionens available_tools,
+         och ServerRegistry.getAllServers() startar bara de servrar som står där: skal-servern startas alltså inte, och
+         MCPManager.callTool hittar bara verktyg hos startade servrar. Det är klientens egen kod och bara ett lager:
+         filverktyget skriver fortfarande i PR-kopian, Qodo startar själv underprocesser (versionskollen kör /bin/sh
+         -c npm ...), och en annan klientversion eller ett serversvar kan ändra det. Därför spärrar sandlådan också:
+      2. systemd-run (--wait --pipe) som zeus-qodo med NoExecPaths=/ och ExecPaths bara för node och katalogen med
+         delade bibliotek (/usr/lib/<arkitektur>-linux-gnu; där finns också några hjälpprogram, som då går att köra):
          inget skal, ingen python, ingen git och inget ur PR:en går att köra. NoNewPrivileges, PrivateTmp,
          ProtectHome (runnerns hem, GITHUB_WORKSPACE och RUNNER_TEMP syns inte), ProtectSystem=strict (skriv bara
          PR-kopian och hemmet under /srv/zeus-qodo), RestrictNamespaces, RestrictAddressFamilies=AF_INET AF_INET6
          (inga unix-socklar: ingen DNS via resolved, ingen D-Bus, ingen docker), KillMode=control-group.
       3. Nätspärren: nftables med meta skuid släpper bara tcp till SniProxy, som bara kopplar vidare till Qodos
          värdnamn.
-      4. Ett prov i samma sandlåda före Qodo (SANDLADEPROV_JS): listning av hem, arbetsyta och RUNNER_TEMP, körning av
-         skal och nätet utanför vitlistan måste alla nekas. Annars körs inte Qodo.
+      4. Ett prov i samma sandlåda före Qodo (SANDLADEPROV_JS): Qodos värd måste slås upp via /etc/hosts och nås
+         genom proxyn; listning av hem, arbetsyta och RUNNER_TEMP, körning av skal, DNS och nätet utanför vitlistan
+         måste alla nekas. Annars körs inte Qodo. Samma prov körs ensamt i provläget (sandladeprov).
       5. Efteråt: crontab tas bort, kontot låses, alla processer med användarens uid (-u och -U) dödas och det
          prövas att ingen finns kvar. Resultatet hämtas som en tar-ström skapad av zeus-qodo och läses av runnern
          utan uppackning (bara vanliga filer och symlänkar godtas).
@@ -498,6 +574,7 @@ class Isolering:
         self.enhet = "zeus-qodo-" + secrets.token_hex(6)
         self.node = None
         self.skapad = False
+        self.provsvar = ""
 
     def _k(self, cmd, ok=(0,), **kw):
         r = self.sh(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
@@ -540,12 +617,15 @@ class Isolering:
         # P2-2: som zeus-qodo i samma sandlåda: hem, arbetsyta, RUNNER_TEMP, skal och nätet utanför vitlistan nekas.
         hemligt = [p for p in (self.miljo.get("HOME"), self.miljo.get("GITHUB_WORKSPACE"), self.miljo.get("RUNNER_TEMP"),
                                "/home", "/root") if p]
-        prov = self.sh(self.kommando([self.node, "-e", SANDLADEPROV_JS, *hemligt], enhet=self.enhet + "-prov",
+        vardar = {n: ip for n, (ip, _) in sorted((getattr(self.natsparr, "tillatna", None) or {}).items())}
+        arg = json.dumps({"hemligt": hemligt, "vardar": vardar}, ensure_ascii=False)
+        prov = self.sh(self.kommando([self.node, "-e", SANDLADEPROV_JS, arg], enhet=self.enhet + "-prov",
                                      med_nyckel=False),
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={"PATH": "/usr/bin:/bin"})
-        if prov.returncode != 0:
-            raise Stopp("isoleringen: provet i sandlådan släppte igenom något; Qodo körs inte: "
-                        + (prov.stdout or b"").decode("utf-8", "replace")[-500:])
+        self.provsvar = (prov.stdout or b"").decode("utf-8", "replace")
+        if prov.returncode != 0 or not any(r.startswith(PROV_OK) for r in self.provsvar.splitlines()):
+            raise Stopp(f"isoleringen: provet i sandlådan (kod {prov.returncode}) visade inte att spärrarna håller; "
+                        "Qodo körs inte: " + self.provsvar[-800:])
         return a / "pr", a / "qodo"
 
     def _exec_sokvagar(self):
@@ -658,6 +738,25 @@ def las_tar(strom, behall):
     except tarfile.TarError:
         raise Stopp("resultatet gick inte att läsa som tar; ingenting paketeras")
     return bild, data
+
+
+def sandladeprov(isolering=None, tmp=None):
+    """Provläget (bara_prov): samma förberedelse och samma prov i sandlådan som före Qodo, med en tom PR-kopia och en
+    tom Qodo-katalog, utan nyckel och utan plats. Efteråt dödas och prövas allt och nätspärren tas bort. Returnerar
+    provets utdata; släpper provet igenom något stannar det (Stopp)."""
+    iso = isolering or Isolering()
+    with tempfile.TemporaryDirectory(dir=tmp) as d:
+        tom_pr, tom_qodo = Path(d) / "pr", Path(d) / "qodo"
+        tom_pr.mkdir()
+        tom_qodo.mkdir()
+        try:
+            iso.forbered(tom_pr, tom_qodo)
+        finally:
+            try:
+                iso.stoppa()
+            finally:
+                iso.stang_natet()
+    return iso.provsvar
 
 
 def qodo_kommando(node, qodo_js, andrade):
@@ -918,6 +1017,8 @@ def main(argv=None, env=None):
     p = sub.add_parser("publicera"); p.add_argument("--pr", type=int, required=True); p.add_argument("--ref", required=True)
     p.add_argument("--sha", required=True); p.add_argument("--nummer", type=int, required=True)
     p.add_argument("--dir", required=True); p.add_argument("--resultat", required=True)
+    s = sub.add_parser("slapp"); s.add_argument("--pr", type=int, required=True)
+    sub.add_parser("prov")
     a = ap.parse_args(argv)
     try:
         if a.steg in ("plats", "kor"):
@@ -929,6 +1030,18 @@ def main(argv=None, env=None):
                            "andrade": json.dumps(plan["andrade"], ensure_ascii=False)})
             print(f"PR #{plan['pr']} ({plan['ref']} @ {plan['sha'][:12]}): plats {plan['nummer']} av {MAX_ORDRAR} tagen, "
                   f"{len(plan['andrade'])} ändrade filer")
+        elif a.steg == "slapp":
+            if not str(env.get("GITHUB_RUN_ID", "")).isdigit():
+                raise Stopp("GITHUB_RUN_ID saknas; platsen behålls")
+            if slapp(GitHub(env.get("GITHUB_TOKEN", "")), a.pr, int(env["GITHUB_RUN_ID"])):
+                print(f"PR #{a.pr}: Qodo startade aldrig i den här körningen; platsen räknas inte och etiketten är borttagen")
+            else:
+                print(f"PR #{a.pr}: Qodo kan ha startat; platsen behålls och räknas")
+        elif a.steg == "prov":
+            if env.get("QODO_API_KEY"):
+                raise Stopp("provläget körs aldrig med QODO_API_KEY i miljön")
+            skriv_logg(sandladeprov(tmp=env.get("RUNNER_TEMP") or None)[-4000:])
+            print("isoleringsprovet i sandlådan höll; ingen plats togs och ingen nyckel användes")
         elif a.steg == "kor":
             andrade = json.loads(a.andrade)
             if not isinstance(andrade, list) or not all(isinstance(x, str) for x in andrade):

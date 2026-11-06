@@ -2,13 +2,15 @@
 
 Fyndet (Qodo, High) och granskningen av #562: kod från PR:en som Qodo kör kunde läsa QODO_API_KEY (miljön, även via
 /proc/<pid>/environ) och få ut den, genom artefakten eller över nätet. Nu körs Qodo i en systemd-sandlåda som en egen
-användare där inget utom node går att köra, med --permissions=rw --tools=filesystem, nätet spärrat till Qodos
-värdnamn, och paketet skrivs först efteråt i en NY katalog som prövas där. Det är skyddsnät, inte en garanti.
+användare där bara node och katalogen med delade bibliotek har körrätt (inget skal, ingen python, ingen git), med
+--permissions=rw --tools=filesystem, nätet spärrat till Qodos värdnamn, och paketet skrivs först efteråt i en NY
+katalog som prövas där. Det är skyddsnät, inte en garanti.
 
 Sudo, systemd och användare är attrapper här. De riktiga proven (nftables, en riktig användare, frikopplade processer,
 tar-överföringen) körs bara med ZEUS_ISOLERINGSPROV=1 som root, eftersom de skapar en systemanvändare och lägger
 brandväggsregler. Provet av Qodos filverktyg kräver det installerade paketet (cloud/qodo/node_modules eller
-ZEUS_QODO_PAKET). systemd-sandlådan går inte att pröva utan systemd som init; där prövas kommandot.
+ZEUS_QODO_PAKET). systemd-sandlådan går inte att pröva utan systemd som init; där prövas kommandot, och provskriptet
+körs utan sandlåda för att visa att det nekar. I GitHub Actions prövas sandlådan på riktigt med bara_prov.
 """
 import io
 import json
@@ -59,12 +61,15 @@ class FalskSh:
             return Svar(0, b"zeus-qodo\n")
         if cmd[0] == "pgrep":
             return Svar(1)
+        if "systemd-run" in cmd:
+            return Svar(0, (qt.PROV_OK + "når api.ng.command.qodo.ai\n").encode())
         return Svar(0)
 
 
 class FalskNat:
     def __init__(self):
         self.logg = []
+        self.tillatna = {"api.ng.command.qodo.ai": ("203.0.113.7", 443)}
 
     def starta(self):
         self.logg.append("starta")
@@ -105,8 +110,12 @@ class Sandladan(unittest.TestCase):
         prov = sh.anrop[-1]
         self.assertIn("systemd-run", prov, "provet körs i samma sandlåda som Qodo")
         self.assertIn(qt.SANDLADEPROV_JS, prov)
+        self.assertEqual(prov[-3:-1], ["-e", qt.SANDLADEPROV_JS])
+        arg = json.loads(prov[-1])
         for p in ("/home/runner", "/home/runner/work/z/z", "/home/runner/work/_temp"):
-            self.assertIn(p, prov[prov.index(qt.SANDLADEPROV_JS):], "P2-2: hem, arbetsyta och RUNNER_TEMP prövas")
+            self.assertIn(p, arg["hemligt"], "P2-2: hem, arbetsyta och RUNNER_TEMP prövas")
+        self.assertEqual(arg["vardar"], {"api.ng.command.qodo.ai": "203.0.113.7"},
+                         "provet slår upp Qodos värd inne i sandlådan och jämför med /etc/hosts")
         self.assertNotIn("QODO_API_KEY", prov[prov.index("systemd-run"):], "provet får aldrig nyckeln")
 
     def test_utan_systemd_kors_ingenting(self):
@@ -124,8 +133,48 @@ class Sandladan(unittest.TestCase):
     def test_provet_spärrar_skal_listning_dns_och_unix_socklar(self):
         js = qt.SANDLADEPROV_JS
         for s in ("readdirSync", "/bin/sh", "/usr/bin/python3", "'127.0.0.53', port: 53", "'1.1.1.1', port: 53",
-                  "/run/systemd/resolve/io.systemd.Resolve", "/var/run/docker.sock", "process.exit(3)"):
+                  "/run/systemd/resolve/io.systemd.Resolve", "/var/run/docker.sock", "process.exit(3)",
+                  "dns.promises.lookup(namn", "setServers(['1.1.1.1'])", "uppslag('example.com')",
+                  "servername: namn}, true)", "servername: 'example.com'}, false)", "'2606:4700:4700::1111'",
+                  "ingen vitlistad värd att pröva", "console.log('" + qt.PROV_OK + "'"):
             self.assertIn(s, js)
+
+    def test_provet_maste_visa_att_det_holl(self):
+        # Kod 0 utan provets egen rad (t.ex. om systemd-run körde något annat) räknas inte som att spärrarna håller.
+        for svar in (Svar(0, b""), Svar(0, b"ok\n"), Svar(3, (qt.PROV_OK + "x").encode())):
+            sh = FalskSh(lambda c, s=svar: s if "systemd-run" in c else None)
+            with self.assertRaisesRegex(qt.Stopp, "visade inte att spärrarna håller"):
+                self.iso(sh).forbered("a", "b")
+
+    def test_provlaget_forbereder_provar_och_stadar_utan_nyckel(self):
+        # P2-2: bara_prov. Samma förberedelse och prov som före Qodo, med tom PR-kopia; sedan dödas allt och nätet stängs.
+        sh = FalskSh()
+        iso = self.iso(sh)
+        ut = qt.sandladeprov(iso, tmp=self.tmp.name)
+        self.assertTrue(ut.startswith(qt.PROV_OK))
+        self.assertEqual(self.nat.logg, ["starta", "stoppa"])
+        text = [" ".join(c) for c in sh.anrop]
+        self.assertTrue(any(t.startswith("sudo -n pkill -KILL -u zeus-qodo") for t in text))
+        self.assertFalse(any("QODO_API_KEY" in c for c in sh.anrop), "provläget lämnar aldrig ut nyckeln")
+        self.assertEqual(sorted(os.listdir(self.tmp.name)), [], "den tomma PR-kopian tas bort")
+        # Ett prov som släpper igenom något stannar, och allt städas ändå.
+        self.nat.logg.clear()
+        sh = FalskSh(lambda c: Svar(3, "sandlådan släpper: når 1.1.1.1:443".encode()) if "systemd-run" in c else None)
+        with self.assertRaisesRegex(qt.Stopp, "når 1.1.1.1:443"):
+            qt.sandladeprov(self.iso(sh), tmp=self.tmp.name)
+        self.assertEqual(self.nat.logg, ["starta", "stoppa"])
+        self.assertTrue(any(c[:4] == ["sudo", "-n", "pkill", "-KILL"] for c in sh.anrop))
+
+    @unittest.skipUnless(shutil.which("node"), "kräver node")
+    def test_provskriptet_nekar_utan_sandlada(self):
+        # Utan sandlåda och utan vitlistad värd ska provet alltid säga nej (exit 3): skriptet är fail-closed.
+        r = subprocess.run(["node", "-e", qt.SANDLADEPROV_JS, json.dumps({"hemligt": [str(ROOT)], "vardar": {}})],
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("sandlådan släpper: ", r.stdout)
+        self.assertIn("ingen vitlistad värd att pröva", r.stdout)
+        self.assertIn("kan lista " + str(ROOT), r.stdout)
+        self.assertNotIn(qt.PROV_OK, r.stdout)
 
     def test_forbered_nekar_befintlig_anvandare_grupper_och_befintlig_arbetsrot(self):
         with self.assertRaisesRegex(qt.Stopp, "finns redan"):
@@ -421,7 +470,7 @@ class Arbetsflodet(unittest.TestCase):
     text = (ROOT / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
 
     def steg(self):
-        testa = re.split(r"\n  (?:plats|testa|publicera):\n", self.text)[2]
+        testa = re.split(r"\n  (?:plats|testa|publicera|slapp|prov):\n", self.text)[2]
         return re.split(r"\n      - ", testa)[1:]
 
     def test_bara_den_nya_paketkatalogen_laddas_upp_direkt_efter_qodo_steget(self):
@@ -437,7 +486,7 @@ class Arbetsflodet(unittest.TestCase):
         self.assertEqual(kod.count(ut), 2)
 
     def test_runnern_ar_last_och_actions_pa_sha(self):
-        self.assertEqual(re.findall(r"runs-on: (\S+)", self.text), ["ubuntu-24.04"] * 3)
+        self.assertEqual(re.findall(r"runs-on: (\S+)", self.text), ["ubuntu-24.04"] * 5)
         for u in re.findall(r"uses: (\S+)", self.text):
             self.assertRegex(u, r"@[0-9a-f]{40}$")
 
@@ -478,17 +527,30 @@ class QodosFilverktyg(unittest.TestCase):
         self.assertEqual(ut, {"/proc/self/environ": "nekad", "lank": "nekad", "../x": "nekad", "/etc/passwd": "nekad",
                               "inne.txt": "tillåten"})
 
-    def test_klienten_kor_verktyg_som_servern_ber_om_aven_utan_tools(self):
-        """Grunden för att sandlådan, inte flaggorna, spärrar: callTool prövar bara att verktyget finns."""
-        mcp = (_paket() / "dist" / "mcp" / "MCPManager.js").read_text(encoding="utf-8")
+    def test_med_tools_filesystem_startas_inte_skalservern(self):
+        """--tools=filesystem blir sessionens available_tools; ServerRegistry.getAllServers() startar bara de servrar
+        som står där, och MCPManager.callTool hittar bara verktyg hos startade servrar. Skal-servern registreras men
+        startas inte. Det är ett lager i klientens egen kod; sandlådan spärrar ändå (se Isolering)."""
+        d = _paket() / "dist"
+        init = (d / "core" / "initialization.js").read_text(encoding="utf-8")
+        self.assertIn("command.permissions = permissionsFlag", init)
+        self.assertIn("command.available_tools = authorizedTools", init)
+        ctx = (d / "utils" / "sessionContext.js").read_text(encoding="utf-8")
+        self.assertIn("this.availableTools = command.available_tools", ctx)
+        reg = (d / "mcp" / "serversRegistry.js").read_text(encoding="utf-8")
+        alla = reg[reg.index("    getAllServers() {"):]
+        alla = alla[:alla.index("\n    getServer(id)")]
+        self.assertIn("availableServers = sessionAvailableTools.map((tool) => tool.split('.')[0])", alla)
+        self.assertIn("return availableServers.includes(server.id);", alla)
+        self.assertIn('id: "shell"', (d / "mcp" / "builtinServers.js").read_text(encoding="utf-8"))
+        mcp = (d / "mcp" / "MCPManager.js").read_text(encoding="utf-8")
+        start = mcp[mcp.index("async initializeServers()"):][:300]
+        self.assertIn("this.serverRegistry.getAllServers()", start)
         call = mcp[mcp.index("async callTool(clientId, name, args)"):]
         call = call[:call.index("\n    }\n")]
         self.assertIn("this.getTool(clientId, name)", call)
-        self.assertNotIn("getEnabledTools", call)
         self.assertIn("return this.getAllTools()", mcp[mcp.index("getTool(clientId, toolName)"):][:200])
-        init = (_paket() / "dist" / "core" / "initialization.js").read_text(encoding="utf-8")
-        self.assertIn("command.permissions = permissionsFlag", init)
-        self.assertIn("command.available_tools = authorizedTools", init)
+        self.assertIn("this.tools.set(config.id, toolsResult.tools)", mcp, "verktyg finns bara för startade servrar")
 
 
 @unittest.skipUnless(os.environ.get("ZEUS_ISOLERINGSPROV") == "1" and hasattr(os, "geteuid") and os.geteuid() == 0
