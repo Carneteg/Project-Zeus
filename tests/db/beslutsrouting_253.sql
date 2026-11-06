@@ -161,7 +161,7 @@ rollback;
 -- P. Mandatet prövas inte för kvittot: prov 11 rött.
 begin;
 select pg_temp.mutera253('zeus_leveranskvitto_registrera(jsonb)', E'  if v_atgard not in (''merge'', ''migration'')\n     or not zeus_mandat_giltigt(',
-                         E'  if v_atgard not in (''merge'', ''migration'')\n     or zeus_mandat_giltigt(', array[11], 'mandatet prövas inte');
+                         E'  if v_atgard not in (''merge'', ''migration'')\n     or false and not zeus_mandat_giltigt(', array[11], 'mandatet prövas inte');
 rollback;
 -- Q. Vem som helst registrerar ett kvitto: prov 11 rött.
 begin;
