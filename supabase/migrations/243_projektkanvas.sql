@@ -318,12 +318,21 @@ returns numeric language sql immutable set search_path = public as $$ select 2::
 -- privata nycklar och Slacks webhook-URL:er (hooks.slack.com/services/...). Lösenordet i en URL (https://user:x@host,
 -- postgres://u:x@host, redis://:x@host utan användarnamn). Efter en etikett tas hela värdet bort, hur kort det än är:
 --   * långa etiketter (password, passwd, pwd, lösenord, token, secret, api key/api_key/apikey, nyckel, authorization,
---     credential(s), private key, access key), med : eller =; namnet får fortsätta bara i delar efter _ eller - i
---     miljövariabelstil (AWS_SECRET_ACCESS_KEY, SECRET_KEY_BASE, X-Api-Key, client_secret, clientSecret), aldrig med
---     bokstäver direkt efter ordet, så att vanlig text som Nyckeltal:, Tokens:, Secretary:, Lösenordsbyte: och
---     Passwordless: står kvar;
---   * korta etiketter (pw, pass, auth, key) bara som eget ord eller del efter _ eller - och bara med =
---     (SUPABASE_SERVICE_ROLE_KEY=, PASS=, key=, auth=), så att Auth: klar, author: och monkey= står kvar;
+--     credential(s), private key, access key), med : eller =. Direkt efter ordet får bara kända ändelseord komma
+--     (key, id, base, pem, token, secret, value, i valfritt skiftläge: secretKey, SECRETKEY, awsSecretKey, accessKeyId,
+--     privateKeyPem, secretKeyBase), och därefter delar efter _ eller - i miljövariabelstil (AWS_SECRET_ACCESS_KEY,
+--     SECRET_KEY_BASE, X-Api-Key, client_secret). Andra bokstäver direkt efter ordet släpps inte, så att vanlig text
+--     som Nyckeltal:, Secretary:, Secretariat:, tokenomics:, Lösenordsbyte: och Passwordless: står kvar;
+--   * plural (SECRETS, TOKENS, API_KEYS, apiKeys, passwords) bara med = direkt efter namnet eller som JSON-nyckel inom
+--     citattecken ("apiKeys": ...), aldrig med : utan citattecken eller med blanksteg före =, så att Tokens: 120000,
+--     Tokens = 120000, apikeys: tre och Private keys: två står kvar. Skiftläget kan inte avgöras i mönstret (flaggan i),
+--     så apiKeys: och passwords: står också kvar: det är priset för att prosan inte ska tvättas;
+--   * korta etiketter (pw, pass, auth, key) bara som eget ord eller del efter _ eller -, med =
+--     (SUPABASE_SERVICE_ROLE_KEY=, PASS=, key=, auth=) eller som JSON-nyckel inom citattecken ("key": , "auth": ,
+--     också plural "keys":). Med : utan citattecken tas bara pw (inget vanligt ord på svenska eller engelska, pw: x);
+--     pass:, auth: och key: står kvar, eftersom testutskrifter (PASS: 12/12), statusrader (Auth: klar i fas 2) och
+--     förklaringar (Key: ...) annars förlorar sitt innehåll. Ett värde som ser ut som en nyckel tas ändå av mönstren
+--     ovan. author:, monkey=, keynote= och bypass= står kvar;
 --   * som JSON-nyckel med citattecken före : också. Ett värde inom "..." (också med \" inuti) eller '...'
 --     (citattecknen står kvar), annars allt fram till blanksteg (ett avslutande , eller ; står kvar). Schemat Basic,
 --     Bearer, Token eller Digest efter etiketten står kvar och värdet tas bort.
@@ -346,18 +355,21 @@ returns text language sql immutable set search_path = public as $$
            -- lösenordet i en URL
            '(\m[a-z][a-z0-9+.-]*://[^\s/:@]*:)[^\s/@]+@', '\1[nyckel borttagen]@', 'gi'),
          -- etikett = "värde"
-         '((((?<![a-z0-9])(pw|pass|auth|key)(?=["'']?\s*=))|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord'
-         || '|nyckel|authorization|credentials?|private[_ -]?key|access[_ -]?key)([_-][a-z0-9]+)*)["'']?\s*[:=]\s*'
+         '((((?<![a-z0-9])(pw(?=["'']?\s*[:=])|(pass|auth|key)(?=["'']?\s*=)))|((?<=["''])(pw|pass|auth|key)s?(?=["'']\s*:))'
+         || '|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization|credentials?|private[_ -]?key|access[_ -]?key)'
+         || '(key|id|base|pem|token|secret|value)*([_-][a-z0-9]+)*(s(?=["'']?=|["'']\s*:))?)["'']?\s*[:=]\s*'
          || '((basic|bearer|token|digest)\s+)?)"([^"\\]|\\.)*"',
          '\1"[nyckel borttagen]"', 'gi'),
          -- etikett = 'värde'
-         '((((?<![a-z0-9])(pw|pass|auth|key)(?=["'']?\s*=))|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord'
-         || '|nyckel|authorization|credentials?|private[_ -]?key|access[_ -]?key)([_-][a-z0-9]+)*)["'']?\s*[:=]\s*'
+         '((((?<![a-z0-9])(pw(?=["'']?\s*[:=])|(pass|auth|key)(?=["'']?\s*=)))|((?<=["''])(pw|pass|auth|key)s?(?=["'']\s*:))'
+         || '|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization|credentials?|private[_ -]?key|access[_ -]?key)'
+         || '(key|id|base|pem|token|secret|value)*([_-][a-z0-9]+)*(s(?=["'']?=|["'']\s*:))?)["'']?\s*[:=]\s*'
          || '((basic|bearer|token|digest)\s+)?)''[^'']*''',
          '\1''[nyckel borttagen]''', 'gi'),
          -- etikett = värde utan citattecken
-         '((((?<![a-z0-9])(pw|pass|auth|key)(?=["'']?\s*=))|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord'
-         || '|nyckel|authorization|credentials?|private[_ -]?key|access[_ -]?key)([_-][a-z0-9]+)*)["'']?\s*[:=]\s*'
+         '((((?<![a-z0-9])(pw(?=["'']?\s*[:=])|(pass|auth|key)(?=["'']?\s*=)))|((?<=["''])(pw|pass|auth|key)s?(?=["'']\s*:))'
+         || '|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization|credentials?|private[_ -]?key|access[_ -]?key)'
+         || '(key|id|base|pem|token|secret|value)*([_-][a-z0-9]+)*(s(?=["'']?=|["'']\s*:))?)["'']?\s*[:=]\s*'
          || '((basic|bearer|token|digest)\s+)?)(?!["'']?\[nyckel borttagen\]|(basic|bearer|token|digest)\s)\S*[^\s,;]',
          '\1[nyckel borttagen]', 'gi'),
          -- ett ensamt Bearer
@@ -2240,6 +2252,35 @@ begin
       ('X-Api-Key: abc123', 'X-Api-Key: [nyckel borttagen]'),
       ('client_secret=xyz', 'client_secret=[nyckel borttagen]'),
       ('clientSecret: xyz', 'clientSecret: [nyckel borttagen]'),
+      -- kända ändelseord direkt efter etiketten (camelCase och versaler)
+      ('secretKey: hunter2', 'secretKey: [nyckel borttagen]'),
+      ('SECRETKEY=hunter2', 'SECRETKEY=[nyckel borttagen]'),
+      ('awsSecretKey=abc', 'awsSecretKey=[nyckel borttagen]'),
+      ('{"SecretKey": "a"}', '{"SecretKey": "[nyckel borttagen]"}'),
+      ('accessKeyId: abc', 'accessKeyId: [nyckel borttagen]'),
+      ('privateKeyPem: abc', 'privateKeyPem: [nyckel borttagen]'),
+      ('secretKeyBase=abc', 'secretKeyBase=[nyckel borttagen]'),
+      -- plural med = direkt efter namnet eller som JSON-nyckel
+      ('apiKeys=abc', 'apiKeys=[nyckel borttagen]'),
+      ('API_KEYS=abc', 'API_KEYS=[nyckel borttagen]'),
+      ('SECRETS=abc', 'SECRETS=[nyckel borttagen]'),
+      ('TOKENS=abc', 'TOKENS=[nyckel borttagen]'),
+      ('passwords=abc', 'passwords=[nyckel borttagen]'),
+      ('{"apiKeys": "abc"}', '{"apiKeys": "[nyckel borttagen]"}'),
+      ('{"passwords": "abc"}', '{"passwords": "[nyckel borttagen]"}'),
+      -- korta etiketter: pw också med :, alla som JSON-nyckel
+      ('pw: hunter2', 'pw: [nyckel borttagen]'),
+      ('{"auth": "abc"}', '{"auth": "[nyckel borttagen]"}'),
+      ('{"key": "abc"}', '{"key": "[nyckel borttagen]"}'),
+      ('{"pass": "hej"}', '{"pass": "[nyckel borttagen]"}'),
+      ('{"keys": "abc"}', '{"keys": "[nyckel borttagen]"}'),
+      ('DB_PASS=x', 'DB_PASS=[nyckel borttagen]'),
+      -- står kvar med flit: plural och korta etiketter med : utan citattecken (se kommentaren vid funktionen)
+      ('apiKeys: abc', 'apiKeys: abc'),
+      ('passwords: abc', 'passwords: abc'),
+      ('auth: abc', 'auth: abc'),
+      ('PASS: hej', 'PASS: hej'),
+      ('key: abc', 'key: abc'),
       -- vanlig text som inte får tvättas
       ('Nyckeltal: 30 kunder', 'Nyckeltal: 30 kunder'),
       ('Nyckelpersoner: Anna', 'Nyckelpersoner: Anna'),
@@ -2256,13 +2297,20 @@ begin
       ('Auth: klar', 'Auth: klar'),
       ('bypass=1', 'bypass=1'),
       ('monkey=5', 'monkey=5'),
+      ('Tokens = 120000', 'Tokens = 120000'),
+      ('{"monkey": "banan"}', '{"monkey": "banan"}'),
+      ('Secretariat: Eva', 'Secretariat: Eva'),
+      ('tokenomics: ny', 'tokenomics: ny'),
+      ('Secretkeeper: Eva', 'Secretkeeper: Eva'),
+      ('keynote=tisdag', 'keynote=tisdag'),
+      ('PASS: 12/12 gröna', 'PASS: 12/12 gröna'),
       ('Kostnad: uppskattad 2 kr, Mått: 30', 'Kostnad: uppskattad 2 kr, Mått: 30')) x(inn, ut)
     loop
       if zeus_kanvas_utan_nycklar(fore) is distinct from detalj then
         msg := coalesce(msg || '; ', '') || fore || ' -> ' || zeus_kanvas_utan_nycklar(fore);
       end if;
     end loop;
-    test := '21. nyckeltvätten: citattecken, JSON, hakparenteser, Token och Digest, URL, ensamt Bearer, miljövariabler, Slack';
+    test := '21. nyckeltvätten: citattecken, JSON, hakparenteser, Token och Digest, URL, ensamt Bearer, miljövariabler, Slack, ändelseord, plural';
     ok := msg is null; detalj := msg; return next;
 
     -- 22. En ny plan ersätter den gamla: synken lägger den nya planens delar, och den ersatta planens kort visas inte.
