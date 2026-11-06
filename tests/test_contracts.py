@@ -900,6 +900,10 @@ class Leverantorer(unittest.TestCase):
         self.assertNotRegex(wf, r":\s*write\b")
         # Granskningen av #578: skriptet körs från commiten före pushen; migrationer och edge functions är alltid BK-C.
         self.assertIn("ref: ${{ github.event.before }}", wf)
+        # Qodo (#578): varje checkout utan kvarlämnade credentials; reserven utan auto när commiten före saknas.
+        self.assertEqual(wf.count("uses: actions/checkout@"), wf.count("persist-credentials: false"))
+        self.assertNotRegex(wf, r"persist-credentials:[ \t]*(?!false\b)\S")
+        self.assertIn("python3 scripts/merge_vakt.py --utan-auto", wf)
         self.assertIn('    "supabase/migrations/",\n    "supabase/functions/",', skript)
         self.assertNotIn("RISKRADER", skript)
         # Undantaget för kvitton: exakt STATUS.json, ingen flytt (beslut 2026-11-06, #578).

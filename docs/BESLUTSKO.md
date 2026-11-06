@@ -102,14 +102,17 @@ också ger en fråga i kön". Två vakter lägger en fråga i kön när drift el
   tills migration 246 är i drift.
 - **BK-A-merge utan fråga (246, Tobias 2026-11-06: "yes, build 246"):** `scripts/merge_vakt.py` prövar, bara genom att
   läsa i GitHub, om mergen var en BK-A-merge och skickar bedömningen med (`zeus_merge_rapportera(sha, pr, merged_by,
-  p_auto)`, bara service_role). Databasen prövar den igen. Alla villkor ska hålla: pushen är PR:ens merge-commit och en
-  squash; alla check runs och commit-statusar på PR:ens head är gröna (success, neutral, skipped), minst en check run
+  p_auto)`, bara service_role). Databasen prövar den igen. Alla villkor ska hålla: pushen är PR:ens merge-commit och bevisat
+  en squash (en förälder, en annan commit än PR:ens head, rubriken slutar med ` (#N)` som i GitHubs squash; med
+  flera commits hör föräldern inte till PR:en, med en commit skiljer sig PR:ens commitmeddelande från
+  merge-commitens, eftersom en rebase-merge behåller det; räcker bevisen inte blir det ingen auto); alla check runs och commit-statusar på PR:ens head är gröna (success, neutral, skipped), minst en check run
   är success och ingen väntar; ingen ändrad fil står i C-listan i [zeus/AUTONOMI.md](zeus/AUTONOMI.md), och varje
   ändring under `supabase/migrations/` eller `supabase/functions/` räknas som en fil i C-listan, utom en ändring av
   exakt `supabase/migrations/STATUS.json` som inte är en flytt till eller från en annan fil (så att ett kvitto med
   `STATUS.json`, `docs/reviews/` och kartan kan vara BK-A; beslut 2026-11-06 i granskningen av #578); PR:en ändrar inte mergevakten själv (skriptet, `.github/`, migrationerna 217 och 246);
-  och en kommentar eller review på PR:en från ägaren, en medlem eller en medarbetare, skriven före mergen, har en egen
-  rad utanför kodblock exakt
+  och en kommentar eller review på PR:en från ägaren, en medlem eller en medarbetare, skriven och senast ändrad före mergen
+  (`updated_at`), har en egen rad utanför kodblock (inramade och indragna med fyra blanksteg eller tabb) och utanför
+  HTML-kommentarer (`<!-- -->`) exakt
 
   `Oberoende granskning: ACK <hela head-sha:n, 40 tecken>`
 
@@ -119,12 +122,22 @@ också ger en fråga i kön". Två vakter lägger en fråga i kön när drift el
   `merge:pr:N`, bedömningen i `bevis`) och ångras med en revert-PR. Allt annat ger frågan som förut, också när en del
   av bedömningen inte gick att göra. Varför en merge inte räknades som BK-A står i `zeus_merge_rapport.auto_bevis`
   (`skal`, `c_lista`, `egen_kod`). Workflowet kör skriptet från commiten före pushen (`github.event.before`), så en
-  ändring av mergevakten bedöms aldrig av sin egen nya kod.
+  ändring av mergevakten bedöms aldrig av sin egen nya kod. Går den commiten inte att hämta (till exempel efter en
+  force-push) körs skriptet från den nya commiten med `--utan-auto`: mergen rapporteras ändå, alltid utan auto, och
+  frågan ställs.
 
   **Kvarstående risk:** alla agenter (byggare, granskare och den som mergar) kommenterar i dag med ägarens
   GitHub-konto. Att granskaren är oberoende och från en annan leverantör än byggaren kan därför inte kontrolleras av
   mergevakten; ACK-raden är en överenskommelse som den som mergar intygar. Den som kan kommentera som ägaren kan skriva
-  en ACK-rad. Det som kontrolleras är rad, head-sha, tid före mergen, CI, squash och C-listan.
+  en ACK-rad. Det som kontrolleras är rad, head-sha, tid före mergen, CI, squash och C-listan. Granskningen av #578
+  (Qodo) pekade på samma sak: med det delade ägarkontot kan oberoendet bakom ACK-raden inte verifieras automatiskt.
+  Det är den accepterade arkitekturen tills ägaren beslutar något annat (till exempel ett eget konto eller en
+  GitHub App för granskaren); skriptet försöker inte lösa det.
+
+  **Kvarstående risk 2:** GitHub kör workflowet från den mergade commiten, medan skriptet hämtas från commiten före
+  pushen. En PR som samtidigt ändrar `.github/workflows/zeus-merge-vakt.yml` och `scripts/merge_vakt.py` kan därför
+  fortfarande få sin egen nya kod att bedöma sig själv (samma risk som före 246). Båda står i C-listan och ska mergas
+  av Tobias; mergevakten kan inte själv utesluta det.
 
 Båda är **informationsfrågor** (typ `ovrigt`, som `stoppvakt`): ja = känt och godkänt i efterhand, nej = Claude
 utreder och föreslår en återställning. Timpasset får inte verkställa något för dem. Vid ja skriver passet bara

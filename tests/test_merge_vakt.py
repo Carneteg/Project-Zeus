@@ -59,14 +59,14 @@ def pr(nr, sha=SHA, merged=True, base="main"):
             "base": {"ref": base}}
 
 
-def kor(svar, sha=SHA):
+def kor(svar, sha=SHA, argv=()):
     http = FalskHttp(svar)
     env = {"GITHUB_TOKEN": "gh-token", "SUPABASE_URL": "https://zeus.example/", "SUPABASE_SERVICE_ROLE_KEY": NYCKEL,
            "GITHUB_SHA": sha}
     ut, fel = io.StringIO(), io.StringIO()
     with mock.patch.dict(os.environ, env), mock.patch.object(v.urllib.request, "urlopen", http), \
             redirect_stdout(ut), redirect_stderr(fel):
-        kod = v.main()
+        kod = v.main(list(argv))
     return kod, http, ut.getvalue() + fel.getvalue()
 
 
@@ -131,9 +131,40 @@ class Arbetsflode(unittest.TestCase):
         self.assertIn("environment: zeus-cloud", self.text)
         # 246 (granskningen av #578): skriptet körs från commiten före pushen, inte från den mergade koden.
         self.assertIn("ref: ${{ github.event.before }}", self.text)
-        self.assertNotIn("ref: ${{ github.sha }}", self.text)
         self.assertIn("GITHUB_SHA: ${{ github.sha }}", self.text)
         self.assertNotIn("pull_request_target", self.text)
+
+    def steg(self):
+        """Stegen i jobbet som text, ett per "- "-post."""
+        steps = self.text[self.text.index("    steps:\n"):]
+        return re.split(r"\n(?=      - )", steps)[1:]
+
+    def test_varje_checkout_utan_kvarlamnade_credentials(self):
+        """Qodo (#578): varje checkout har persist-credentials: false, så skriptet aldrig ser en git-token."""
+        checkouts = [s for s in self.steg() if "uses: actions/checkout@" in s]
+        self.assertEqual(len(checkouts), 2)
+        for s in checkouts:
+            self.assertRegex(s, r"\n          persist-credentials: false(\n|$)", s)
+            self.assertNotRegex(s, r"persist-credentials:\s*(true|\$\{)")
+        self.assertEqual(self.text.count("persist-credentials:"), 2)
+        self.assertEqual(self.text.count("uses: actions/checkout@"), 2)
+
+    def test_reserv_nar_commiten_fore_pushen_saknas(self):
+        """Granskningen av #578: går github.event.before inte att hämta (force-push) rapporteras mergen utan auto
+        i stället för att jobbet blir rött utan rapport."""
+        fore, reserv = [s for s in self.steg() if "uses: actions/checkout@" in s]
+        self.assertIn("id: fore", fore)
+        self.assertIn("continue-on-error: true", fore)
+        self.assertIn("ref: ${{ github.event.before }}", fore)
+        self.assertIn("if: steps.fore.outcome != 'success'", reserv)
+        self.assertIn("ref: ${{ github.sha }}", reserv)
+        kor_steg = [s for s in self.steg() if "Rapportera pushen" in s][0]
+        self.assertIn("FORE_HAMTAD: ${{ steps.fore.outcome }}", kor_steg)
+        self.assertIn('if [ "$FORE_HAMTAD" = "success" ]; then\n            python3 scripts/merge_vakt.py\n          else', kor_steg)
+        self.assertIn("python3 scripts/merge_vakt.py --utan-auto", kor_steg)
+        self.assertNotIn("continue-on-error", kor_steg)
+        # Bara det första checkout-steget får misslyckas.
+        self.assertEqual(self.text.count("continue-on-error"), 1)
 
     def test_actions_ar_lasta_som_verkstallarens(self):
         verk = (REPO / ".github" / "workflows" / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
@@ -163,7 +194,9 @@ def bk_a_svar(andra=None):
         ("GET", GH + "/pulls/575"): (200, {"number": 575, "merged_by": {"login": "Carneteg"}, "merge_commit_sha": SHA,
                                           "head": {"sha": HEAD}, "commits": 3, "changed_files": 2,
                                           "merged_at": "2026-11-06T15:00:00Z"}),
-        ("GET", GH + "/commits/" + SHA): (200, {"sha": SHA, "parents": [{"sha": FORALDER}], "files": [
+        ("GET", GH + "/commits/" + SHA): (200, {"sha": SHA, "parents": [{"sha": FORALDER}],
+                                               "commit": {"message": "Cockpit: ny ruta (#575)\n\n* steg 1\n* steg 2"},
+                                               "files": [
             {"filename": "sites-admin/v3/src/js/60-cockpit.js", "patch": "@@ -1 +1 @@\n-a\n+b"}]}),
         ("GET", GH + "/commits/" + FORALDER + "/pulls"): (200, [pr(574, sha=FORALDER)]),
         ("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
@@ -324,6 +357,33 @@ class BkA(unittest.TestCase):
                 self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
                     {"body": body, "author_association": assoc, "user": {"login": "x"},
                      "created_at": "2026-11-06T14:00:00Z"}])}), "ingen rad")
+        # Indraget kodblock (fyra blanksteg eller tabb) och HTML-kommentarer räknas inte.
+        for body in ("Logg:\n\n    Oberoende granskning: ACK " + HEAD + "\n",
+                     "\tOberoende granskning: ACK " + HEAD,
+                     "<!--\nOberoende granskning: ACK " + HEAD + "\n-->",
+                     "<!-- Oberoende granskning: ACK " + HEAD + " -->",
+                     "Text\n<!--\nOberoende granskning: ACK " + HEAD + "\n"):
+            with self.subTest(body=body):
+                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
+                    {"body": body, "author_association": "OWNER", "user": {"login": "x"},
+                     "created_at": "2026-11-06T14:00:00Z"}])}), "ingen rad")
+        # Upp till tre blanksteg och text efter en HTML-kommentar räknas.
+        for body in ("   Oberoende granskning: ACK " + HEAD, "<!-- dold -->\nOberoende granskning: ACK " + HEAD):
+            with self.subTest(body=body):
+                kod, http, _ = kor(bk_a_svar({("GET", GH + kom): (200, [
+                    {"body": body, "author_association": "OWNER", "user": {"login": "x"},
+                     "created_at": "2026-11-06T14:00:00Z"}])}))
+                self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
+        # En ACK-kommentar som redigerats efter mergen räknas inte (updated_at).
+        for upd in ("2026-11-06T15:00:00Z", "2026-11-06T16:00:00Z"):
+            with self.subTest(updated_at=upd):
+                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
+                    {"body": ACK, "author_association": "OWNER", "user": {"login": "x"},
+                     "created_at": "2026-11-06T14:00:00Z", "updated_at": upd}])}), "före mergen")
+        kod, http, _ = kor(bk_a_svar({("GET", GH + kom): (200, [
+            {"body": ACK, "author_association": "OWNER", "user": {"login": "x"},
+             "created_at": "2026-11-06T14:00:00Z", "updated_at": "2026-11-06T14:59:59Z"}])}))
+        self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
         # ACK efter mergen, eller utan tid, räknas inte.
         for tid in ("2026-11-06T15:00:01Z", "2026-11-06T15:00:00Z", None):
             with self.subTest(tid=tid):
@@ -363,12 +423,64 @@ class BkA(unittest.TestCase):
         svar[("GET", GH + "/pulls/575")][1]["merge_commit_sha"] = "1" * 40
         self.assert_inte_auto(svar, "inte PR:ens merge-commit")
 
-    def test_en_commit_raknas_som_squash_utan_foraldrauppslag(self):
+    def test_squash_kraver_githubs_squashform(self):
+        """Qodo (#578): squash kräver bevis; en merge-commit utan " (#N)" sist i rubriken eller lika med head ger ingen auto."""
+        for medd in ("Cockpit: ny ruta", "Cockpit: ny ruta (#574)", "Cockpit (#575): ny ruta", "", "Cockpit: ny ruta(#575)"):
+            with self.subTest(medd=medd):
+                self.assert_inte_auto(bk_a_svar({("GET", GH + "/commits/" + SHA): (200, {
+                    "sha": SHA, "parents": [{"sha": FORALDER}], "commit": {"message": medd}})}), "squashform")
         svar = bk_a_svar()
+        svar[("GET", GH + "/pulls/575")][1]["head"]["sha"] = SHA
+        for del_ in ("/check-runs?per_page=100&page=1", "/statuses?per_page=100&page=1"):
+            svar[("GET", GH + "/commits/" + SHA + del_)] = svar[("GET", GH + "/commits/" + HEAD + del_)]
+        self.assert_inte_auto(svar, "PR:ens head")
+        # Antal commits saknas: inget bevis.
+        svar = bk_a_svar()
+        del svar[("GET", GH + "/pulls/575")][1]["commits"]
+        self.assert_inte_auto(svar, "antal commits saknas")
+
+    def en_commit(self, pr_medd, pr_sha="c" * 40, merge_medd="Cockpit: ny ruta (#575)"):
+        svar = bk_a_svar({("GET", GH + "/commits/" + SHA): (200, {
+            "sha": SHA, "parents": [{"sha": FORALDER}], "commit": {"message": merge_medd},
+            "files": [{"filename": "sites-admin/v3/src/js/60-cockpit.js"}]}),
+            ("GET", GH + "/pulls/575/commits?per_page=100&page=1"): (200, [
+                {"sha": pr_sha, "commit": {"message": pr_medd}}])})
         svar[("GET", GH + "/pulls/575")][1]["commits"] = 1
         del svar[("GET", GH + "/commits/" + FORALDER + "/pulls")]
-        kod, http, _ = kor(svar)
+        return svar
+
+    def test_en_commit_squash_ger_auto(self):
+        """GitHubs squash av en PR med en commit lägger till " (#N)" i rubriken: meddelandet skiljer sig."""
+        kod, http, _ = kor(self.en_commit("Cockpit: ny ruta"))
         self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
+        self.assertIs(auto_av(http)["squash"], True)
+        kod, http, _ = kor(self.en_commit("Cockpit: ny ruta\n\nmer text", merge_medd="Ny rubrik (#575)\n\nmer text"))
+        self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
+
+    def test_en_commit_rebase_ger_ingen_auto(self):
+        """Qodo High (#578): en rebase-merge av en PR med en commit ser ut som en squash (en förälder, föräldern hör
+        inte till PR:en). Rebase behåller meddelandet, så det räknas inte som squash."""
+        a = self.assert_inte_auto(self.en_commit("Cockpit: ny ruta (#575)"), "kan vara en rebase-merge")
+        self.assertIs(a["squash"], False)
+        # CRLF eller blanktecken sist ändrar inget.
+        self.assert_inte_auto(self.en_commit("Cockpit: ny ruta (#575)\r\n"), "kan vara en rebase-merge")
+        # PR:ens commit är själva merge-commiten (snabbspolning), eller utan meddelande: ingen auto.
+        self.assert_inte_auto(self.en_commit("Cockpit: ny ruta", pr_sha=SHA), "kan vara en rebase-merge")
+        self.assert_inte_auto(self.en_commit(""), "kan vara en rebase-merge")
+        # PR:ens commits går inte att läsa: ingen auto.
+        svar = self.en_commit("Cockpit: ny ruta")
+        svar[("GET", GH + "/pulls/575/commits?per_page=100&page=1")] = (502, {"message": "nere"})
+        self.assert_inte_auto(svar, "kunde inte läsas")
+
+    def test_utan_auto_flaggan_ger_aldrig_auto(self):
+        """Reserven i workflowet: skriptet från den nya commiten (--utan-auto) rapporterar alltid utan auto."""
+        kod, http, logg = kor(bk_a_svar(), argv=["--utan-auto"])
+        self.assertEqual(kod, 0, logg)
+        a = auto_av(http)
+        self.assertIs(a["auto"], False)
+        self.assertIn(v.UTAN_AUTO_SKAL, a["skal"])
+        self.assertEqual(http.anrop[-1][3]["p_pr"], 575)
+        self.assertEqual(kor(bk_a_svar(), argv=["--annat"])[0], 2)
 
     def test_bedomningsfel_stoppar_inte_rapporten(self):
         svar = bk_a_svar()
@@ -391,7 +503,7 @@ class BkA(unittest.TestCase):
                "GITHUB_SHA": SHA}
         with mock.patch.dict(os.environ, env), mock.patch.object(v.urllib.request, "urlopen", http), \
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            self.assertEqual(v.main(), 0)
+            self.assertEqual(v.main([]), 0)
         rpc = [a[3] for a in http.anrop if a[1] == RPC]
         self.assertEqual(len(rpc), 2)
         self.assertIn("p_auto", rpc[0])

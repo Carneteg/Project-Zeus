@@ -28,9 +28,18 @@ jobs:
     steps:
       # 246 (granskningen av #578): skriptet körs från commiten före pushen, så att en PR som ändrar mergevakten
       # aldrig bedöms av sin egen nya kod. Pushen som rapporteras är fortfarande github.sha (GITHUB_SHA nedan).
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - id: fore
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
         with:
           ref: ${{ github.event.before }}
+          persist-credentials: false
+      # Går commiten före pushen inte att hämta (till exempel efter en force-push eller en ny gren) blir jobbet inte
+      # rött: skriptet körs från den nya commiten med --utan-auto, så mergen rapporteras alltid utan auto.
+      - if: steps.fore.outcome != 'success'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
@@ -39,6 +48,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_SHA: ${{ github.sha }}
+          FORE_HAMTAD: ${{ steps.fore.outcome }}
           SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: python3 scripts/merge_vakt.py
+        run: |
+          if [ "$FORE_HAMTAD" = "success" ]; then
+            python3 scripts/merge_vakt.py
+          else
+            echo "::warning::commiten före pushen kunde inte hämtas; mergen rapporteras utan auto"
+            python3 scripts/merge_vakt.py --utan-auto
+          fi

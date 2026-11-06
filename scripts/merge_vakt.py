@@ -9,8 +9,10 @@ lägger annars en fråga i beslutskön. En push utan PR rapporteras utan PR-numm
 246 (Tobias 2026-11-06: "yes, build 246"): en merge som Claude gör själv som BK-A (docs/zeus/AUTONOMI.md) ska
 inte ge en fråga utan loggas. Skriptet prövar därför också, bara genom att läsa i GitHub, om mergen höll alla
 villkor och skickar bedömningen med (zeus_merge_rapportera med fyra argument, p_auto):
-  1. pushen är PR:ens egen merge-commit (merge_commit_sha) och en squash: en förälder, och föräldern hör inte
-     till samma PR (en rebase-merge med flera commits gör det);
+  1. pushen är PR:ens egen merge-commit (merge_commit_sha) och bevisat en squash: en förälder, en annan commit än
+     PR:ens head och en rubrik som slutar med " (#N)" (GitHubs squashform); med flera commits hör föräldern inte
+     till samma PR (en rebase-merge gör det), med en commit skiljer sig PR:ens commitmeddelande från
+     merge-commitens (en rebase-merge behåller det). Räcker bevisen inte blir det ingen auto;
   2. alla check runs och commit-statusar på PR:ens head är klara och gröna (success, neutral, skipped), minst en
      check run med success, ingen röd och ingen som väntar;
   3. ingen ändrad fil (eller tidigare namn vid flytt) står i C-listan (C_MAPPAR, C_FILER och C_NAMN nedan, från
@@ -18,7 +20,8 @@ villkor och skickar bedömningen med (zeus_merge_rapportera med fyra argument, p
      (granskningen av #578: ett radmönster kan inte avgöra om SQL är destruktiv eller rör RLS/auth), utom en
      ändring av exakt supabase/migrations/STATUS.json som inte är en flytt (STATUS_UNDANTAG, för kvitton);
   4. en kommentar eller review på PR:en från ägaren, en medlem eller en medarbetare (author_association OWNER,
-     MEMBER eller COLLABORATOR), skriven före mergen, har en egen rad utanför kodblock exakt
+     MEMBER eller COLLABORATOR), skriven och senast ändrad före mergen, har en egen rad utanför kodblock
+     (inramade eller indragna med fyra blanksteg) och HTML-kommentarer exakt
         Oberoende granskning: ACK <hela head-sha:n, 40 tecken>
      för PR:ens slutliga head, och ingen sådan rad säger NACK för samma head. En review med begärda ändringar
      eller som avfärdats räknas inte som ACK.
@@ -30,6 +33,9 @@ Databasen prövar bedömningen igen (bara service_role kan skicka den) och stäl
 håller allt; den loggas i zeus_sjalvandring. Allt annat ger frågan som förut. Går en del av bedömningen inte att
 göra (fel från GitHub) rapporteras mergen ändå, utan auto, och frågan ställs. Finns inte 246 i databasen än
 rapporteras med tre argument som före 246.
+
+Kan workflowet inte hämta commiten före pushen (till exempel efter en force-push) körs skriptet från den nya
+commiten med --utan-auto: mergen rapporteras ändå, alltid utan auto, så frågan ställs.
 
 Skriptet ändrar ingenting i GitHub. Går uppslaget av PR:en inte att göra rapporteras inget (då vore varje fel ett
 falskt larm om en push utan PR); körningen blir röd i stället. Nycklarna loggas aldrig.
@@ -46,7 +52,8 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 GRON = {"success", "neutral", "skipped"}
 BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
-ACK_RAD = re.compile(r"^[ \t]*Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
+# Högst tre blanksteg först: fyra blanksteg eller en tabb är ett indraget kodblock i Markdown och räknas inte.
+ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
 MAX_SIDOR = 30
 
 # C-listan i docs/zeus/AUTONOMI.md ("C-listan": mergas aldrig som BK-A). Vid tvekan den strängare läsningen:
@@ -107,6 +114,8 @@ EGEN_KOD_MAPPAR = (".github/",)
 EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
                   "supabase/migrations/246_mergevakt_bk_a.sql")
 KODBLOCK = re.compile(r"^[ \t]*(```|~~~).*?(^[ \t]*\1[^\n]*$|\Z)", re.M | re.S)
+# HTML-kommentarer syns inte i den renderade kommentaren; en ACK-rad där räknas inte (en oavslutad till slutet).
+HTML_KOMMENTAR = re.compile(r"<!--.*?(-->|\Z)", re.S)
 
 
 def _req(url, method="GET", headers=None, body=None):
@@ -251,21 +260,31 @@ def _tid(k):
     return k.get("submitted_at") or k.get("created_at") or ""
 
 
+def _fore(k, merged_at):
+    """Skriven och senast ändrad före mergen. En kommentar som redigerats efter mergen räknas inte (updated_at)."""
+    if not _tid(k):
+        return False
+    if not merged_at:
+        return True
+    return _tid(k) < merged_at and (not k.get("updated_at") or k["updated_at"] < merged_at)
+
+
 def ack(kommentarer, head, merged_at=None):
-    """(ACK-kommentaren eller None, orsak). Bara betrodda författare, rader utanför kodblock och skrivna före mergen;
-    en review med begärda ändringar eller som avfärdats är inget ACK. Ett NACK för samma head vinner."""
+    """(ACK-kommentaren eller None, orsak). Bara betrodda författare, rader utanför kodblock (inramade och indragna)
+    och HTML-kommentarer, skrivna och senast ändrade före mergen; en review med begärda ändringar eller som avfärdats
+    är inget ACK. Ett NACK för samma head vinner."""
     acks, nacks = [], []
     for k in kommentarer:
         if (k.get("author_association") or "").upper() not in BETRODDA:
             continue
-        text = KODBLOCK.sub("", k.get("body") or "")
+        text = KODBLOCK.sub("", HTML_KOMMENTAR.sub("", (k.get("body") or "").replace("\r\n", "\n")))
         for typ, sha in ACK_RAD.findall(text):
             if sha != head:
                 continue
             if typ == "NACK":
                 nacks.append(k)
             elif (k.get("state") or "").upper() not in ("CHANGES_REQUESTED", "DISMISSED") \
-                    and _tid(k) and (not merged_at or _tid(k) < merged_at):
+                    and _fore(k, merged_at):
                 acks.append(k)
     if nacks:
         return None, "NACK för head %s" % head[:7]
@@ -291,9 +310,27 @@ def bedom(gh, sha, nr, pr):
         if code != 200 or not isinstance(commit, dict):
             raise RuntimeError("commiten kunde inte läsas (HTTP %s)" % code)
         foraldrar = [p.get("sha") for p in commit.get("parents") or []]
+        meddelande = ((commit.get("commit") or {}).get("message") or "").replace("\r\n", "\n").strip()
+        rubrik = meddelande.split("\n", 1)[0].rstrip()
+        # Granskningen av #578 (Qodo): en rebase-merge av en PR med en commit ser ut som en squash (en förälder som
+        # inte hör till PR:en). Squash kräver därför bevis, och när bevisen inte räcker blir det ingen auto.
         if len(foraldrar) != 1:
             skal.append("inte en squash (%d föräldrar)" % len(foraldrar))
-        elif int(pr.get("commits") or 0) != 1:
+        elif sha == head:
+            skal.append("inte en squash (merge-commiten är PR:ens head)")
+        elif not rubrik.endswith(" (#%d)" % nr):
+            skal.append("inte bevisat en squash (rubriken slutar inte med (#%d), GitHubs squashform)" % nr)
+        elif int(pr.get("commits") or 0) == 1:
+            pr_commits = gh.alla("/pulls/%d/commits" % nr)
+            if len(pr_commits) != 1:
+                raise RuntimeError("PR:ens commits kunde inte läsas (%d av 1)" % len(pr_commits))
+            enda = pr_commits[0]
+            enda_medd = ((enda.get("commit") or {}).get("message") or "").replace("\r\n", "\n").strip()
+            if (enda.get("sha") or "").lower() == sha or not enda_medd or enda_medd == meddelande:
+                skal.append("inte bevisat en squash (PR:ens enda commit har samma meddelande, kan vara en rebase-merge)")
+            else:
+                ut["squash"] = True
+        elif int(pr.get("commits") or 0) > 1:
             code, prs = gh.get("/commits/" + foraldrar[0] + "/pulls")
             if code != 200 or not isinstance(prs, list):
                 raise RuntimeError("förälderns PR kunde inte slås upp (HTTP %s)" % code)
@@ -302,7 +339,7 @@ def bedom(gh, sha, nr, pr):
             else:
                 ut["squash"] = True
         else:
-            ut["squash"] = True
+            skal.append("inte bevisat en squash (PR:ens antal commits saknas)")
     except RuntimeError as e:
         skal.append(str(e))
     try:
@@ -350,7 +387,12 @@ def bedom(gh, sha, nr, pr):
     return ut
 
 
-def kor(gh, zeus, sha):
+UTAN_AUTO = "--utan-auto"
+UTAN_AUTO_SKAL = ("skriptet kördes från den nya commiten eftersom commiten före pushen (github.event.before) "
+                  "inte kunde hämtas: ingen auto, en merge bedöms aldrig av sin egen nya kod")
+
+
+def kor(gh, zeus, sha, utan_auto=False):
     sha = (sha or "").strip().lower()
     if not SHA.match(sha):
         raise RuntimeError("GITHUB_SHA saknas eller är ogiltig")
@@ -362,17 +404,24 @@ def kor(gh, zeus, sha):
         auto = bedom(gh, sha, nr, pr)
     except Exception as e:  # bedömningen får aldrig stoppa rapporten: utan auto ställs frågan som förut
         auto = {"version": 1, "auto": False, "pr": nr, "sha": sha, "skal": ["bedömningen misslyckades: %s" % e]}
+    if utan_auto:
+        auto["auto"] = False
+        auto.setdefault("skal", []).append(UTAN_AUTO_SKAL)
     zeus.rapportera(sha, nr, login, auto)
     return "%s: PR #%d (mergad av %s) rapporterad, %s" % (
         sha[:7], nr, login or "okänd",
         "BK-A (ingen fråga)" if auto.get("auto") else "fråga: " + "; ".join(auto.get("skal") or [])[:300])
 
 
-def main():
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if any(a != UTAN_AUTO for a in argv):
+        print("mergevakten: okänt argument (bara %s)" % UTAN_AUTO, file=sys.stderr)
+        return 2
     gh = GitHub(os.environ["GITHUB_TOKEN"])
     zeus = Zeus(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
     try:
-        print(kor(gh, zeus, os.environ.get("GITHUB_SHA", "")))
+        print(kor(gh, zeus, os.environ.get("GITHUB_SHA", ""), utan_auto=UTAN_AUTO in argv))
     except Exception as e:
         print("mergevakten: %s" % e, file=sys.stderr)
         return 1
