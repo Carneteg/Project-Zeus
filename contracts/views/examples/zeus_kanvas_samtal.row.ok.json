@@ -1,0 +1,13 @@
+{
+  "id": "a1b2c3d4-0000-4000-8000-000000000243",
+  "kort_id": "a1b2c3d4-0000-4000-8000-000000000243",
+  "project_id": "b1b2c3d4-0000-4000-8000-000000000243",
+  "fraga": "Vad kostar delen?",
+  "task_id": "b1b2c3d4-0000-4000-8000-000000000243",
+  "beslut_id": null,
+  "tak_sek": 1,
+  "status": "besvarad",
+  "svar": "Delen har kostat 0,12 kr.",
+  "skapad_at": "2026-11-06T10:00:00Z",
+  "besvarad_at": "2026-11-06T10:01:00Z"
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_kanvas_fraga.args.v1.json",
+  "title": "RPC zeus_kanvas_fraga(): Fråga Zeus om ett kort (243)",
+  "description": "Bara ägaren. Ett textuppdrag i klassen sammanfatta med tak 1 kr; målet bär kortets plan, underlag, kostnad och en väntande B-fråga (rubrik, förklaring, vid ja, vid nej, rekommendation, risk, kostnad), tvättat från nyckelliknande strängar. Svaret sparas i zeus_kanvas_samtal. Frågan ändrar aldrig kortet och svarar aldrig på en B-fråga. Högst tre väntande frågor per kort och 30 per projekt och dygn; nekas under nödstoppet.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_kort",
+    "p_fraga"
+  ],
+  "properties": {
+    "p_kort": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_fraga": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 2000
+    }
+  }
+}
