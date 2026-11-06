@@ -104,7 +104,7 @@ const HANT_ORD={bygge_fel:'byggfel',runtime_fel:'körfel',start_uteblev:'starten
  runnerkostnad_over_reservation:'körkostnaden blev högre än reservationen',runnerkostnad_okand_eller_ogiltig:'körkostnaden är okänd'};
 // Statusordet först i detaljen -> [bricka, chipklass, förklaring när inget annat finns, vikt vid sammanslagning].
 const HANT_STATUS={verkstalld:['Verkställd','projekt','',2],klar:['Klar','projekt','',1],godkand:['Klar','projekt','Godkänd',1],ja:['Klar','projekt','Du svarade ja',1],
- beviljad:['Klar','projekt','Beviljad',1],nej:['Klar','','Du svarade nej',1],avslagen:['Klar','','Avslagen',1],sankt:['Klar','','Sänkt',1],inaktuell:['Klar','','Inaktuell',1],
+ beviljad:['Klar','projekt','Beviljad',1],nej:['Klar','','Du svarade nej',1],avslagen:['Klar','','Avslagen',1],sankt:['Klar','','Sänkt',1],inaktuell:['Klar','','Inaktuell',1],omklassificerad:['Klar','','Omklassificerad · ärende',1],
  misslyckad:['Misslyckad','fel','',3],underkand:['Misslyckad','fel','Underkänd',3],stoppad:['Misslyckad','fel','Stoppad',3],avbruten:['Misslyckad','fel','Avbruten',3],
  bygge_fel:['Misslyckad','fel','Byggfel',3],vantar:['Väntar','hog','',1],begard:['Väntar','hog','Begärd',1],startad:['Väntar','hog','Körs',1]};
 const hantOversatt=s=>String(s??'').replace(/\b[a-z]+(?:_[a-z]+)+\b/g,w=>HANT_ORD[w]||w.replace(/_/g,' '));
