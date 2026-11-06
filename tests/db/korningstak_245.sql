@@ -1,5 +1,5 @@
 -- 245: körningstaket räcker för ett riktigt bygge, och Zeus kör om en gång själv när kostnadstaket stoppar (Tobias
--- 2026-11-06). Självtestet zeus_selftest_korningstak_245 ska vara grönt i alla tio delar, och 205:s självtest
+-- 2026-11-06). Självtestet zeus_selftest_korningstak_245 ska vara grönt i alla elva delar, och 205:s självtest
 -- (zeus_selftest_tak_golv) och 229:s (zeus_selftest_byggorder_budget_229) ska också vara gröna. Mutationsproven tar bort
 -- det 245 lägger till (historikens golv, urvalet, den valda modellen, omstarten, frågan när den inte går, spärren mot en
 -- andra omstart och mot en order utan budget, rättigheterna) eller rubbar det som ska gälla (taket högst det som är kvar,
@@ -29,7 +29,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.budget_sek || x.status, '|' order by x.id) from zeus_byggorder x), ''))
     into efter;
   if fel <> '' then raise exception '245: självtestet är rött: %', fel; end if;
-  if n <> 10 then raise exception '245: självtestet gav % rader, väntade 10', n; end if;
+  if n <> 11 then raise exception '245: självtestet gav % rader, väntade 11', n; end if;
   if fore <> efter then raise exception '245: självtestet lämnade försök, händelser, frågor eller ordrar efter sig'; end if;
 end $$;
 rollback;
@@ -140,8 +140,48 @@ begin;
 select pg_temp.mutera245('zeus_forsok_tak_golv(uuid,text,text,text)', 'case when coalesce(current_setting(''zeus.modellbudget_prov'', true), '''') = ''1'' then 0',
                          'case when false then 0', array[9], 'golvet i äldre självtester');
 rollback;
--- P. Tjänsterollen når omstarten: prov 10 rött.
+-- P. Tjänsterollen når omstarten: prov 11 rött.
 begin;
 grant execute on function zeus_korningstak_omforsok_svep() to service_role;
-select pg_temp.rott('tjänsterollen når omstarten', array[10]);
+select pg_temp.rott('tjänsterollen når omstarten', array[11]);
+rollback;
+-- Q. 229:s höjning hoppar inte över en order där omstarten är använd (granskningen P2: budgeten 30 → 45 och omstart
+--    efter frågan): prov 5 och 7 röda.
+begin;
+select pg_temp.mutera245('zeus_byggorder_budget_svep()', 'and not zeus_korningstak_omforsok_anvand(o.id)', '',
+                         array[5, 7], '229:s höjning efter använd omstart');
+rollback;
+-- R. Omstarten under nödstopp: prov 10 rött.
+begin;
+select pg_temp.mutera245('zeus_korningstak_omforsok_svep()', E'if coalesce((zeus_installning(''nodstopp'') #>> ''{}'')::boolean, false) then',
+                         'if false then', array[10], 'omstart under nödstopp');
+rollback;
+-- S. Omstart medan projektet pausar: prov 10 rött.
+begin;
+select pg_temp.mutera245('zeus_korningstak_omforsok_svep()', E'and (zeus_projekt_pausar(o.project_id)\n', E'and (false\n',
+                         array[10], 'omstart under paus');
+rollback;
+-- T. Omstart med en begärd körning: prov 10 rött.
+begin;
+select pg_temp.mutera245('zeus_korningstak_omforsok_svep()',
+                         'or exists (select 1 from zeus_moln_korningar k where k.byggorder_id = o.id and k.status in (''begard'', ''startad'')));',
+                         'or false);', array[10], 'omstart med begärd körning');
+rollback;
+-- U. Omstart utan godkänd plan: prov 10 rött.
+begin;
+select pg_temp.mutera245('zeus_korningstak_omforsok_svep()',
+                         E'when not exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = ''godkand'') then ''planen är inte godkänd''\n',
+                         '', array[10], 'omstart utan godkänd plan');
+rollback;
+-- V. Omstart trots ett nyare försök: prov 10 rött.
+begin;
+select pg_temp.mutera245('zeus_korningstak_omforsok_svep()',
+                         E'when exists (select 1 from zeus_forsok g where g.order_id = o.id and g.id > v_forsok) then ''ett nyare försök finns''\n',
+                         '', array[10], 'omstart trots nyare försök');
+rollback;
+-- W. Inget fel per stopp: ett trasigt stopp rullar tillbaka hela svepet: prov 10 rött.
+begin;
+select pg_temp.mutera245('zeus_korningstak_omforsok_svep()', E'    exception when others then\n      insert into agent_events (event_type, data) values (''korningstak_omforsok_fel'',',
+                         E'    exception when division_by_zero then\n      insert into agent_events (event_type, data) values (''korningstak_omforsok_fel'',',
+                         array[10], 'fel per stopp');
 rollback;

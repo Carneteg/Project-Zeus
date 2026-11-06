@@ -36,7 +36,16 @@
 --    när ordern är planerad eller byggs i en godkänd plan, inget nyare försök finns, ingen körning är begärd eller
 --    startad och projektet inte pausar. Budgeten höjs inte. Väntar något tillfälligt (paus, körning) väntar svepet. Kan
 --    ordern inte köras om och ligger uppdraget kvar i felkön ställs frågan som förut (zeus_korningstak_fraga, samma
---    text som 216). Varje utfall loggas som korningstak_omforsok_klar (startad, fragad eller hanterad).
+--    text som 216). Varje utfall loggas som korningstak_omforsok_klar (startad, fragad eller hanterad). Väntande stopp
+--    prövas sist, och ett fel i ett stopp rullar bara tillbaka det stoppet (händelsen korningstak_omforsok_fel).
+--    En omstart per order, någonsin: händelsen korningstak_omforsok finns högst en gång per order, även om ägaren
+--    senare kör ordern igen. När den är använd (zeus_korningstak_omforsok_anvand: händelsen finns och ordens senaste
+--    försök stoppades vid kostnadstaket) hoppar 229:s budgethöjning i svepet över ordern, så att ett andra stopp, eller
+--    ett första som Zeus inte kunde köra om, bara ger ägarens fråga och ingen höjning med omstart som gör frågan
+--    inaktuell. Ett stopp utan budget kvar ger ingen händelse, och 229:s höjning gäller då som förut.
+--    229:s zeus_byggorder_kor_igen skriver "Körs igen: orderns budget höjdes (229, korningstak_omforsok)" i felköns
+--    orsak. Texten är missvisande här (budgeten höjs inte), men 229:s funktion ändras inte i 245; händelsen
+--    felko_kor_igen med via korningstak_omforsok och korningstak_omforsok_klar visar vad som hände.
 --    Äldre självtester (190–244) slår av omstarten och historikens golv med zeus.modellbudget_prov (201), som 229 gör
 --    med sitt golv, så att de prövar det de prövade förut.
 -- 3. zeus_selftest_korningstak_245(): prov i en återrullad transaktion. tests/db/korningstak_245.sql kör det med
@@ -134,6 +143,15 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function zeus_korningstak_omforsok_tillatet(uuid, numeric) from public, anon, authenticated, service_role;
 
+-- Har Zeus redan använt sin enda omstart för ordern, och är det senaste försöket ett stopp vid kostnadstaket? Då
+-- gäller bara ägarens fråga: 229:s svep höjer inte budgeten och kör inte om (en omstart per order, någonsin).
+create or replace function zeus_korningstak_omforsok_anvand(p_order uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from agent_events e where e.event_type = 'korningstak_omforsok' and e.data ->> 'order' = p_order::text)
+     and coalesce((select f.felsignatur from zeus_forsok f where f.order_id = p_order order by f.id desc limit 1), '') = 'kostnadstak'
+$$;
+revoke all on function zeus_korningstak_omforsok_anvand(uuid) from public, anon, authenticated, service_role;
+
 -- Frågan när Zeus inte kan köra om: samma fråga som 216:s försökslogg ställer, ur försökets rad.
 create or replace function zeus_korningstak_fraga(o zeus_byggorder, p_task uuid, f zeus_forsok)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -162,53 +180,67 @@ declare
   v_hinder text;
   v_vanta boolean;
   v_n int := 0;
+  v_order uuid;
+  v_forsok bigint;
 begin
   if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
     return 0;
   end if;
+  -- Ordrar som väntar (projektet pausar, en körning är begärd eller startad) sist, så att de inte tränger undan andra.
   for x in
-    select e.id, e.task_id, (e.data ->> 'order')::uuid as order_id, (e.data ->> 'forsok')::bigint as forsok_id
-      from agent_events e
+    select e.id, e.task_id, e.data ->> 'order' as order_txt, e.data ->> 'forsok' as forsok_txt
+      from agent_events e left join zeus_byggorder ob on ob.id::text = e.data ->> 'order'
      where e.event_type = 'korningstak_omforsok'
        and not exists (select 1 from agent_events k where k.event_type = 'korningstak_omforsok_klar'
                          and k.data ->> 'handelse' = e.id::text)
-     order by e.id limit 20
+     order by (ob.id is not null and (zeus_projekt_pausar(ob.project_id)
+                                      or exists (select 1 from zeus_moln_korningar mk where mk.byggorder_id = ob.id
+                                                   and mk.status in ('begard', 'startad')))), e.id
+     limit 20
   loop
-    perform zeus_byggorder_budget_las(x.order_id);  -- planen före ordern, som 229:s höjningar
-    select * into o from zeus_byggorder where id = x.order_id for update;
-    select * into t from agent_tasks where id = coalesce(o.task_id, x.task_id) for update;
-    select * into f from zeus_forsok where id = x.forsok_id;
-    v_vanta := false;
-    v_hinder := case
-      when o.id is null then 'ordern finns inte'
-      when t.id is null or not (t.status = 'failed' and coalesce(t.i_felko, false)) then 'uppdraget ligger inte i felkön'
-      when exists (select 1 from zeus_forsok g where g.order_id = o.id and g.id > x.forsok_id) then 'ett nyare försök finns'
-      when o.status not in ('planerad', 'byggs') then 'ordern är ' || o.status
-      when not exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = 'godkand') then 'planen är inte godkänd'
-    end;
-    if v_hinder is null and (zeus_projekt_pausar(o.project_id)
-                             or exists (select 1 from zeus_moln_korningar k where k.byggorder_id = o.id and k.status in ('begard', 'startad'))) then
-      v_vanta := true;  -- tillfälligt: nästa svep prövar igen
-    end if;
-    continue when v_vanta;
-    if v_hinder is null then
-      if zeus_byggorder_kor_igen(t.id, o.id, false, 'zeus', 'korningstak_omforsok') then
-        v_n := v_n + 1;
-        insert into agent_events (task_id, event_type, data) values (t.id, 'korningstak_omforsok_klar',
-          jsonb_build_object('handelse', x.id::text, 'order', o.id, 'forsok', x.forsok_id, 'utfall', 'startad'));
-        continue;
+    -- Varje stopp för sig: ett fel rullar bara tillbaka det stoppet och loggas (korningstak_omforsok_fel); övriga prövas.
+    begin
+      v_order := x.order_txt::uuid;
+      v_forsok := x.forsok_txt::bigint;
+      perform zeus_byggorder_budget_las(v_order);  -- planen före ordern, som 229:s höjningar
+      select * into o from zeus_byggorder where id = v_order for update;
+      select * into t from agent_tasks where id = coalesce(o.task_id, x.task_id) for update;
+      select * into f from zeus_forsok where id = v_forsok;
+      v_hinder := case
+        when o.id is null then 'ordern finns inte'
+        when t.id is null or not (t.status = 'failed' and coalesce(t.i_felko, false)) then 'uppdraget ligger inte i felkön'
+        when exists (select 1 from zeus_forsok g where g.order_id = o.id and g.id > v_forsok) then 'ett nyare försök finns'
+        when o.status not in ('planerad', 'byggs') then 'ordern är ' || o.status
+        when not exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = 'godkand') then 'planen är inte godkänd'
+      end;
+      -- Tillfälligt (projektet pausar, en körning är begärd eller startad): stoppet ligger kvar till nästa svep.
+      v_vanta := v_hinder is null
+                 and (zeus_projekt_pausar(o.project_id)
+                      or exists (select 1 from zeus_moln_korningar k where k.byggorder_id = o.id and k.status in ('begard', 'startad')));
+      if v_hinder is null and not v_vanta then
+        if zeus_byggorder_kor_igen(t.id, o.id, false, 'zeus', 'korningstak_omforsok') then
+          v_n := v_n + 1;
+          insert into agent_events (task_id, event_type, data) values (t.id, 'korningstak_omforsok_klar',
+            jsonb_build_object('handelse', x.id::text, 'order', o.id, 'forsok', v_forsok, 'utfall', 'startad'));
+        else
+          v_hinder := 'uppdraget lämnade felkön';
+        end if;
       end if;
-      v_hinder := 'uppdraget lämnade felkön';
-    end if;
-    -- Zeus kan inte köra om. Ligger uppdraget kvar i felkön frågas ägaren som förut; annars har någon redan hanterat det.
-    if o.id is not null and t.id is not null and t.status = 'failed' and coalesce(t.i_felko, false) and f.id is not null then
-      perform zeus_korningstak_fraga(o, t.id, f);
-      insert into agent_events (task_id, event_type, data) values (t.id, 'korningstak_omforsok_klar',
-        jsonb_build_object('handelse', x.id::text, 'order', x.order_id, 'forsok', x.forsok_id, 'utfall', 'fragad', 'hinder', v_hinder));
-    else
-      insert into agent_events (task_id, event_type, data) values (x.task_id, 'korningstak_omforsok_klar',
-        jsonb_build_object('handelse', x.id::text, 'order', x.order_id, 'forsok', x.forsok_id, 'utfall', 'hanterad', 'hinder', v_hinder));
-    end if;
+      -- Zeus kan inte köra om. Ligger uppdraget kvar i felkön frågas ägaren som förut; annars har någon redan hanterat det.
+      if v_hinder is not null then
+        if o.id is not null and t.id is not null and t.status = 'failed' and coalesce(t.i_felko, false) and f.id is not null then
+          perform zeus_korningstak_fraga(o, t.id, f);
+          insert into agent_events (task_id, event_type, data) values (t.id, 'korningstak_omforsok_klar',
+            jsonb_build_object('handelse', x.id::text, 'order', v_order, 'forsok', v_forsok, 'utfall', 'fragad', 'hinder', v_hinder));
+        else
+          insert into agent_events (task_id, event_type, data) values (x.task_id, 'korningstak_omforsok_klar',
+            jsonb_build_object('handelse', x.id::text, 'order', v_order, 'forsok', v_forsok, 'utfall', 'hanterad', 'hinder', v_hinder));
+        end if;
+      end if;
+    exception when others then
+      insert into agent_events (event_type, data) values ('korningstak_omforsok_fel',
+        jsonb_build_object('handelse', x.id::text, 'order', x.order_txt, 'fel', left(sqlerrm, 300)));
+    end;
   end loop;
   return v_n;
 end $$;
@@ -344,7 +376,8 @@ end $$;
 revoke all on function zeus_forsok_logga(uuid, jsonb) from public, anon, authenticated;
 grant execute on function zeus_forsok_logga(uuid, jsonb) to service_role;
 
--- 229:s svep, kopierat i sin helhet; tillägget (245) är zeus_korningstak_omforsok_svep först.
+-- 229:s svep, kopierat i sin helhet; tilläggen (245) är zeus_korningstak_omforsok_svep först och att budgethöjningen
+-- hoppar över en order där Zeus redan använt sin omstart och det senaste försöket stoppades vid kostnadstaket.
 -- Svepet: ordrar i felkön som stoppades på budget höjs och körs igen av Zeus själv, i stället för att ägaren frågas.
 -- Planerade ordrar utan modell där ingen modell rymdes (201) får ett nytt modellval, som höjer budgeten själv.
 -- Anropas av stoppvakten före dess frågor; frågan om felkön blir då inaktuell i samma svep. Returnerar antalet.
@@ -371,6 +404,7 @@ begin
       join agent_tasks t on t.id = o.task_id and t.status = 'failed' and t.i_felko
       join zeus_byggplaner pl on pl.id = o.plan_id and pl.status = 'godkand'
      where o.status in ('planerad', 'byggs', 'stoppad') and zeus_byggorder_budgetstopp(o.id)
+       and not zeus_korningstak_omforsok_anvand(o.id)  -- 245: omstarten är använd; bara ägarens fråga gäller
        and not zeus_projekt_pausar(o.project_id)
      order by o.created_at limit 20
   loop
@@ -855,7 +889,8 @@ grant execute on function zeus_byggorder_forbedomning_spara(uuid, jsonb) to serv
 -- historik och inget golv, 3 förbedömningen läser den valda modellen, 4 första stoppet vid kostnadstaket ger ingen
 -- fråga, 5 svepet frågar när det inte går att köra om, 6 svepet kör om en gång utan att höja budgeten, 7 andra stoppet
 -- frågar, 8 tidstaket och en order utan budget kvar frågar, 9 äldre självtester (zeus.modellbudget_prov) ser 205:s
--- regel, 10 rättigheter.
+-- regel, 10 svepets vakter (nödstopp, paus, körning, plan, nyare försök, trasigt stopp), 11 rättigheter. Fall 5 och 7
+-- kör även stoppvakten och visar att 229:s höjning inte gör frågan inaktuell (en omstart per order, någonsin).
 create or replace function zeus_selftest_korningstak_245()
 returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
@@ -865,7 +900,7 @@ declare
   ide uuid; p uuid; o uuid; tk uuid; o2 uuid;
   t1 numeric; kvar numeric; b0 numeric; n int;
   m_lev text; m_mod text; m_klass text;
-  msg text;
+  msg text; msg_vakt text; v_fall text; v_plan uuid;
   bed jsonb := jsonb_build_object('typ', 'kod', 'svarighet', 'medel', 'min_niva', 2, 'tokens_in', 20000, 'tokens_out', 2000,
                                   'minuter', 6, 'risk_tid', 'lag', 'dela', false, 'delningsforslag', '[]'::jsonb,
                                   'motivering', 'Selftest 245: en del med för låg prognos.');
@@ -1010,7 +1045,67 @@ begin
     test := 'första stoppet vid kostnadstaket med budget kvar: ingen fråga, Zeus tar det';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 5. Svepet frågar som förut när ordern inte går att köra om (ordern stoppad); provet rullas tillbaka.
+    -- Svepets vakter med stoppet kvar (visas som fall 10): nödstopp, paus och en begärd körning väntar; en plan som inte är
+    -- godkänd och ett nyare försök frågar; ett trasigt stopp rullar bara tillbaka sig självt. Varje del rullas tillbaka.
+    msg_vakt := null;
+    v_plan := (select plan_id from zeus_byggorder where id = o);
+    foreach v_fall in array array['nodstopp', 'paus', 'korning', 'plan', 'nyare', 'trasig'] loop
+      begin
+        if v_fall = 'nodstopp' then
+          update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+        elsif v_fall = 'paus' then
+          perform set_config('zeus.paus_fn', '1', true);
+          insert into zeus_projekt_paus (project_id, lage, fas_fore, begard_at) values (p, 'pausar', 'Bygge', now())
+          on conflict (project_id) do update set lage = 'pausar';
+          perform set_config('zeus.paus_fn', '', true);
+        elsif v_fall = 'korning' then
+          perform set_config('zeus.moln_korning_fn', '1', true);
+          insert into zeus_moln_korningar (task_id, forsok, status, byggorder_id) values (tk, 0, 'begard', o);
+          perform set_config('zeus.moln_korning_fn', '', true);
+        elsif v_fall = 'plan' then
+          perform set_config('zeus.byggorder_fn', '1', true);
+          update zeus_byggplaner set status = 'ersatt' where id = v_plan;
+          perform set_config('zeus.byggorder_fn', '', true);
+        elsif v_fall = 'nyare' then
+          insert into zeus_forsok (project_id, order_id, task_id, uppgiftstyp, provider, model, kostnad_sek, resultat, felsignatur)
+          values (p, o, tk, 'bygg', m_lev, m_mod, 0, 'fel', 'miljo');
+        else
+          insert into agent_events (task_id, event_type, data)
+          values (tk, 'korningstak_omforsok', jsonb_build_object('order', o, 'forsok', 'inte ett tal'));
+        end if;
+        perform zeus_byggorder_budget_svep();
+        if v_fall = 'nodstopp' then
+          perform zeus_korningstak_omforsok_svep();  -- även direkt: omstarten har en egen nödstoppsvakt
+        end if;
+        if v_fall in ('nodstopp', 'paus', 'korning') then
+          if exists (select 1 from agent_events e where e.event_type = 'korningstak_omforsok_klar' and e.data ->> 'order' = o::text)
+             or not exists (select 1 from agent_tasks where id = tk and status = 'failed' and i_felko)
+             or (select budget_sek from zeus_byggorder where id = o) <> b0
+             or exists (select 1 from zeus_agarbeslut a where a.fragat_av = 'korningstak' and a.forklaring like '%' || o || '%') then
+            msg_vakt := coalesce(msg_vakt || '; ', '') || v_fall || ': svepet väntade inte';
+          end if;
+        elsif v_fall in ('plan', 'nyare') then
+          if not exists (select 1 from agent_events e where e.event_type = 'korningstak_omforsok_klar'
+                           and e.data ->> 'order' = o::text and e.data ->> 'utfall' = 'fragad')
+             or exists (select 1 from agent_events e where e.event_type = 'felko_kor_igen' and e.task_id = tk
+                          and e.data ->> 'via' = 'korningstak_omforsok') then
+            msg_vakt := coalesce(msg_vakt || '; ', '') || v_fall || ': svepet körde om eller frågade inte';
+          end if;
+        elsif not exists (select 1 from agent_tasks where id = tk and status = 'pending')
+              or not exists (select 1 from agent_events e where e.event_type = 'korningstak_omforsok_fel' and e.data ->> 'order' = o::text) then
+          msg_vakt := coalesce(msg_vakt || '; ', '') || 'trasig: ett trasigt stopp stoppade omstarten av det riktiga';
+        end if;
+        raise exception 'zeus_selftest_245_inre';
+      exception when others then
+        perform set_config('zeus.moln_korning_fn', '', true);
+        perform set_config('zeus.paus_fn', '', true);
+        perform set_config('zeus.byggorder_fn', '', true);
+        if sqlerrm <> 'zeus_selftest_245_inre' then msg_vakt := coalesce(msg_vakt || '; ', '') || v_fall || ': ' || sqlerrm; end if;
+      end;
+    end loop;
+
+    -- 5. Svepet frågar som förut när ordern inte går att köra om (ordern stoppad), och stoppvakten höjer inte budgeten
+    --    och kör inte om efteråt (229:s höjning hoppar över ordern); provet rullas tillbaka.
     msg := null;
     begin
       perform set_config('zeus.byggorder_fn', '1', true);
@@ -1026,6 +1121,17 @@ begin
       elsif exists (select 1 from agent_events e where e.event_type = 'felko_kor_igen' and e.task_id = tk
                       and e.data ->> 'via' = 'korningstak_omforsok') then
         msg := 'en stoppad order kördes om';
+      end if;
+      if msg is null then
+        perform zeus_stoppvakt();
+        if (select budget_sek from zeus_byggorder where id = o) <> b0
+           or not exists (select 1 from agent_tasks where id = tk and status = 'failed' and i_felko)
+           or (select count(*) from zeus_agarbeslut a where a.fragat_av = 'korningstak' and a.status = 'vantar'
+                 and a.forklaring like '%' || o || '%') <> 1 then
+          msg := 'stoppvakten höjde budgeten eller körde om efter frågan: budget '
+                 || (select budget_sek from zeus_byggorder where id = o) || ', uppdraget '
+                 || (select status || '/' || i_felko from agent_tasks where id = tk);
+        end if;
       end if;
       raise exception 'zeus_selftest_245_inre';
     exception when others then
@@ -1067,8 +1173,20 @@ begin
       msg := 'andra stoppet frågade inte';
     elsif (select count(*) from agent_events e where e.event_type = 'korningstak_omforsok' and e.data ->> 'order' = o::text) <> 1 then
       msg := 'andra stoppet gav en ny omstart';
+    else
+      -- Bara frågan: stoppvakten (229:s höjning i svepet) höjer inte budgeten och kör inte om.
+      perform zeus_stoppvakt();
+      perform zeus_stoppvakt();
+      if (select budget_sek from zeus_byggorder where id = o) <> b0
+         or not exists (select 1 from agent_tasks where id = tk and status = 'failed' and i_felko)
+         or (select count(*) from zeus_agarbeslut a where a.fragat_av = 'korningstak' and a.status = 'vantar'
+               and a.forklaring like '%' || o || '%') <> 1 then
+        msg := 'stoppvakten höjde budgeten eller körde om efter andra stoppet: budget '
+               || (select budget_sek from zeus_byggorder where id = o) || ', uppdraget '
+               || (select status || '/' || i_felko from agent_tasks where id = tk);
+      end if;
     end if;
-    test := 'andra stoppet vid taket på samma order går till beslutskön';
+    test := 'andra stoppet vid taket på samma order går till beslutskön, utan höjning och omstart';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 8. Tidstaket frågar alltid; en order utan budget kvar (mer än försökets kostnad) frågar.
@@ -1100,6 +1218,9 @@ begin
     detalj := null; return next;
     perform set_config('zeus.modellbudget_prov', '', true);
 
+    test := 'svepets vakter: nödstopp, paus och begärd körning väntar; ej godkänd plan och nyare försök frågar; ett trasigt stopp isoleras';
+    ok := msg_vakt is null; detalj := coalesce(msg_vakt, 'ok'); return next;
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', '', true);
@@ -1112,13 +1233,14 @@ begin
     end if;
   end;
 
-  -- 10. Rättigheter: inget nytt för API-rollerna; bara molnbygget loggar försök och sparar förbedömningen.
+  -- 11. Rättigheter: inget nytt för API-rollerna; bara molnbygget loggar försök och sparar förbedömningen.
   test := 'rättigheter: API-rollerna når inte golvet, taket, omstarten eller frågan';
   ok := not has_function_privilege('authenticated', 'zeus_forsok_tak_golv(uuid,text,text,text)', 'execute')
     and not has_function_privilege('service_role', 'zeus_forsok_tak(numeric,numeric,uuid,text,text,text)', 'execute')
     and not has_function_privilege('anon', 'zeus_forsok_snittkostnad(text,text,text)', 'execute')
     and not has_function_privilege('service_role', 'zeus_korningstak_omforsok_svep()', 'execute')
     and not has_function_privilege('authenticated', 'zeus_korningstak_omforsok_tillatet(uuid,numeric)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_korningstak_omforsok_anvand(uuid)', 'execute')
     and not has_function_privilege('service_role', 'zeus_korningstak_fraga(zeus_byggorder,uuid,zeus_forsok)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_forsok_logga(uuid,jsonb)', 'execute')
     and has_function_privilege('service_role', 'zeus_forsok_logga(uuid,jsonb)', 'execute')

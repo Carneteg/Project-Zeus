@@ -871,6 +871,16 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("zeus_byggorder_kor_igen(t.id, o.id, false, 'zeus', 'korningstak_omforsok')", omstart)
         self.assertIn("perform zeus_korningstak_fraga(o, t.id, f);", omstart)
         self.assertNotRegex(omstart, r"budget_s(kriv|jalv)|update zeus_byggorder", "omstarten höjer inte budgeten")
+        # Granskningen av #577 (P2): en omstart per order, någonsin; därefter höjer 229:s svep inte och kör inte om.
+        self.assertIn("En omstart per order, någonsin", sql)
+        self.assertIn("and not zeus_korningstak_omforsok_anvand(o.id)  -- 245", svep)
+        anvand = kropp("zeus_korningstak_omforsok_anvand(p_order uuid)")
+        self.assertIn("e.event_type = 'korningstak_omforsok' and e.data ->> 'order' = p_order::text", anvand)
+        self.assertIn("order by f.id desc limit 1), '') = 'kostnadstak'", anvand)
+        # P3: fel per stopp, väntande stopp sist, och den missvisande texten i 229:s zeus_byggorder_kor_igen är nämnd.
+        self.assertIn("exception when others then\n      insert into agent_events (event_type, data) values ('korningstak_omforsok_fel',", omstart)
+        self.assertRegex(omstart, r"order by \(ob\.id is not null and \(zeus_projekt_pausar\(ob\.project_id\)")
+        self.assertIn("Texten är missvisande här (budgeten höjs inte)", sql)
         # Inga nya rättigheter för API-rollerna, inga drop eller delete.
         self.assertNotRegex(sql, r"(?i)grant [^;]* to [^;]*\b(anon|authenticated)\b")
         self.assertEqual(sorted(re.findall(r"(?im)^grant execute on function (\w+)\([^)]*\) to service_role;", sql)),
