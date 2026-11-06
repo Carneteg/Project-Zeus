@@ -1311,7 +1311,11 @@ end $$;
 -- (5 minuter vid transport, annars en timme). Bara det som ägaren själv kan göra blir EN fråga i beslutskön
 -- (AUTONOMI.md "Bygg framåt": tekniska hinder är uppgifter eller händelser med omförsök, inte frågor):
 --   installera_app  appen Zeus byggare är inte installerad på repot (konton och åtkomst, BK-C);
---   valj_repo       repot är en fork, arkiverat, har en annan ägare eller har bytts ut: ägaren väljer repo;
+--   valj_repo       repot är en fork, arkiverat, har en annan ägare eller har bytts ut. Ett projekt binds aldrig om
+--                   (importen är idempotent på repots namn): rätt repo kräver en separat import, som blir ett nytt
+--                   projekt, och det här står spärrat tills ursprungsrepot är återställt eller ägaren arkiverar det.
+--                   Ja betyder "försök verifiera igen", en gång: kvarstår samma hinder frågas det inte igen
+--                   (granskningen av 59908a40, Qodo #560 medel);
 --   valj_djup       djup läsning går inte (avkortat filträd): ägaren väljer läsdjup (Ja = standard);
 --   ladda_upp_fil   projektet har varken ett läsbart repo eller ägarfiler: ägaren laddar upp en fil eller kopplar ett repo.
 -- Kvot (429), en saknad nyckel, ett JWT-fel och en omgång utan läsbar fil är tekniska: ingen fråga.
@@ -1344,23 +1348,24 @@ begin
   insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation, bunt)
   values ('ovrigt',
           left(case p_atgard when 'valj_djup' then 'Välj läsdjup för ' when 'ladda_upp_fil' then 'Underlag saknas för '
-                             when 'valj_repo' then 'Välj repo för ' else 'Zeus kan inte läsa repot för ' end || coalesce(v_namn, '?'), 200),
+                             when 'valj_repo' then 'Repot kan inte bindas för ' else 'Zeus kan inte läsa repot för ' end || coalesce(v_namn, '?'), 200),
           left('Zeus läser projektets underlag skrivskyddat innan baslinjen skrivs (' || coalesce(v_repo, 'inget repo') || '). Det gick inte ('
                || p_var || ', ' || coalesce(p_code, '?') || '): ' || p_hinder
                || E'\nIngen baslinje och ingen plan görs förrän underlaget kan läsas; Zeus gissar inte på innehållet.\n'
                || case p_atgard
                     when 'installera_app' then 'Lägg till repot i installationen av appen Zeus byggare för kontot eller organisationen (GitHub svarar 404 för ett privat repo som appen inte når).'
-                    when 'valj_repo' then 'Repot kan inte bindas som det är (fork, arkiverat, annan ägare eller utbytt). Importera rätt repo, eller återställ det här.'
+                    when 'valj_repo' then 'Repot kan inte bindas som det är (fork, arkiverat, annan ägare eller utbytt). Zeus binder aldrig om ett projekt till ett annat repo, och en ny import av samma namn ger samma spärrade projekt. Rätt repo kräver en separat import, som skapar ett nytt projekt. Det här projektet står spärrat tills det ursprungliga repot är återställt, eller tills du arkiverar projektet.'
                     when 'valj_djup' then 'Repot är för stort för djup läsning (GitHub gav ett avkortat filträd). Ja läser det med standard (läs-först-filerna, beroendena, strukturen och commitarna).'
                     else 'Projektet har varken ett läsbart repo eller filer. Ladda upp en beskrivning (zeus_projektfiler) eller koppla ett repo.' end, 4000),
           case p_atgard when 'valj_djup' then 'Ja: läs repot med standard i stället. Zeus läser om nu.'
                         when 'ladda_upp_fil' then 'Ja: jag har laddat upp en fil eller kopplat ett repo. Zeus läser nu.'
+                        when 'valj_repo' then 'Ja: försök verifiera igen. Zeus provar en gång till; kvarstår samma hinder kommer frågan inte tillbaka, och projektet står spärrat tills det ursprungliga repot är återställt eller du arkiverar projektet.'
                         else 'Ja: åtgärdat. Zeus provar att läsa repot igen nu.' end,
           'Nej: låt det vara. Zeus provar igen om en timme, och frågan kommer inte tillbaka för samma hinder.',
           'zeus', p, 'normal',
           case p_atgard when 'installera_app' then 'Installera appen Zeus byggare på repot (konton och åtkomst är BK-C), svara sedan Ja.'
                         when 'valj_djup' then 'Svara Ja för standard, eller dela upp repot.'
-                        when 'valj_repo' then 'Välj det repo som ska importeras.'
+                        when 'valj_repo' then 'Återställ det ursprungliga repot och svara Ja, eller arkivera projektet. Rätt repo importeras separat, som ett nytt projekt.'
                         else 'Ladda upp en kort beskrivning av projektet.' end, 'projekt_las_hinder')
   returning id into v_id;
   perform set_config('zeus.forstaelse_fn', '1', true);
@@ -1381,6 +1386,10 @@ begin
      where project_id = new.project_id and split_part(hinder_fragat, '/', 1) = 'valj_djup';
     update zeus_projekt_underlag_ko set retry_at = now(), uppdaterad_at = now(), hinder_nekat = null
      where project_id = new.project_id and behovs;
+    -- Ja på ett repo som inte kan bindas är ett försök till, ingen slinga (granskningen av 59908a40): kvarstår samma
+    -- hinder blir det ingen ny fråga, som efter Nej. Ett återställt repo läses, och då nollställs hindret.
+    update zeus_projekt_underlag_ko set hinder_nekat = hinder_fragat
+     where project_id = new.project_id and split_part(hinder_fragat, '/', 1) = 'valj_repo';
   else
     -- Nej: samma hinder blir ingen ny fråga (det står kvar som hinder och provas igen om en timme).
     update zeus_projekt_underlag_ko set hinder_nekat = hinder_fragat where project_id = new.project_id;
@@ -2747,6 +2756,41 @@ begin
        or not exists (select 1 from agent_events where event_type = 'projekt_las_hinder' and data ->> 'project_id' = pm::text) then
       m[4] := coalesce(m[4], 'ett blockerat importerat repo gav ingen fråga med orsaken');
     end if;
+    -- Granskningen av 59908a40 (Qodo #560 medel): ett utbytt repo binds inte om. Frågan säger att rätt repo kräver en
+    -- separat import (ett nytt projekt) och att projektet står spärrat tills ursprungsrepot är återställt eller
+    -- arkiveras; Ja är ett försök till, och samma konflikt efter Ja blir ingen ny fråga (ingen slinga). Rullas tillbaka.
+    h := null;
+    begin
+      if (select count(*) from zeus_agarbeslut where project_id = pm and bunt = 'projekt_las_hinder' and status = 'vantar'
+            and rubrik like 'Repot kan inte bindas för %'
+            and forklaring like '%separat import, som skapar ett nytt projekt%'
+            and forklaring like '%står spärrat tills det ursprungliga repot är återställt, eller tills du arkiverar projektet%'
+            and forklaring not like '%Importera rätt repo%'
+            and vid_ja like 'Ja: försök verifiera igen.%kvarstår samma hinder kommer frågan inte tillbaka%') <> 1 then
+        h := 'frågan om ett utbytt repo säger inte att rätt repo kräver en separat import (nytt projekt) och att projektet står spärrat';
+      else
+        perform set_config('request.jwt.claims', '', true);
+        update zeus_agarbeslut set status = 'ja' where project_id = pm and bunt = 'projekt_las_hinder' and status = 'vantar';
+        if (select retry_at > now() from zeus_projekt_infra where project_id = pm) then
+          h := 'Ja på ett utbytt repo gav inget nytt försök att verifiera';
+        end if;
+        perform set_config('request.jwt.claims', svc, true);
+        j := zeus_projekt_infra_ta(9239);
+        k := (select count(*) from agent_events where event_type = 'projekt_las_hinder' and data ->> 'project_id' = pm::text);
+        perform zeus_projekt_infra_resultat(pm, (j ->> 'lease')::uuid, 9239,
+          jsonb_build_object('status', 'klar', 'repo_id', '99', 'repo_sha', repeat('c', 40)));
+        if exists (select 1 from zeus_agarbeslut where project_id = pm and bunt = 'projekt_las_hinder' and status = 'vantar')
+           or (select count(*) from agent_events where event_type = 'projekt_las_hinder' and data ->> 'project_id' = pm::text) <> k + 1
+           or (select status from zeus_projekt_infra where project_id = pm) <> 'blockerad' then
+          h := coalesce(h, 'samma konflikt efter Ja blev en ny fråga (en slinga) eller syntes inte som en händelse');
+        end if;
+      end if;
+      raise exception 'zeus_selftest_rulla_tillbaka';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rulla_tillbaka' then h := 'utbytt repo efter Ja: ' || sqlerrm; end if;
+    end;
+    perform set_config('request.jwt.claims', '', true);
+    if h is not null then m[4] := coalesce(m[4], h); end if;
     -- Granskningen av 7fc844fa (P2): provisioneringens egna fel, en 401 och oklassade HTTP-svar blir händelser med
     -- omförsök, ingen fråga; en app som inte ser repot (404) och ett val av repo blir det. Varje fall i ett eget block
     -- som rullas tillbaka.
@@ -2760,7 +2804,7 @@ begin
         ('{"status":"blockerad","service":"github","code":"configuration","http_status":null}', null),
         ('{"status":"blockerad","service":"vercel","code":"permission","http_status":403}', null),
         ('{"status":"blockerad","service":"github","code":"permission","http_status":404}', 'Zeus kan inte läsa repot för %'),
-        ('{"status":"blockerad","service":"github","code":"configuration","http_status":null,"atgard":"valj_repo"}', 'Välj repo för %')) x(r, a) loop
+        ('{"status":"blockerad","service":"github","code":"configuration","http_status":null,"atgard":"valj_repo"}', 'Repot kan inte bindas för %')) x(r, a) loop
       h := null;
       begin
         perform set_config('request.jwt.claims', '', true);

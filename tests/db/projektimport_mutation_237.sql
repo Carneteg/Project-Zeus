@@ -504,6 +504,17 @@ select pg_temp.mutera('zeus_projektforstaelse_svep()',
   'loop', 'en ny ägarfil ger ny omgång');
 rollback;
 
+-- Granskningen av 59908a40 (Qodo #560 medel): frågan om ett utbytt repo säger att rätt repo kräver en separat import
+-- (ett nytt projekt), och Ja är ett försök till, ingen slinga.
+begin;
+select pg_temp.mutera('zeus_import_hinder_fraga(uuid,text,text,text,text)',
+  'Rätt repo kräver en separat import, som skapar ett nytt projekt. ', 'Importera rätt repo. ', 'importerad infra verifieras');
+rollback;
+begin;
+select pg_temp.mutera('zeus_import_hinder_svar()',
+  'and split_part(hinder_fragat, ''/'', 1) = ''valj_repo'';', 'and false;', 'importerad infra verifieras');
+rollback;
+
 -- Tömning: radtriggern fångar inte truncate. Varje tabell som baslinjen läser eller skriver nekas, även när
 -- funktionernas markör (zeus.forstaelse_fn) är satt. Mutationerna visar att provet fäller utan spärren.
 create function pg_temp.tomning_nekas(p_tabell text)
