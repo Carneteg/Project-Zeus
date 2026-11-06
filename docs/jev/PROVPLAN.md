@@ -33,3 +33,20 @@ Jev är fortsatt **pausad**. Sparad/verifierad nyckel betyder endast att modelli
 Fel innan en begäran skickats och HTTP 401/403 bokförs som 0 kr. Vid timeout eller annat okänt utfall efter sändning behålls reservationen. När giltig usage har mottagits bokförs verklig databasberäknad kostnad även om beslutet eller slutkvittensen misslyckas. Nycklar och råa leverantörs-/databasfel returneras eller loggas aldrig.
 
 Processavvikelse: nyckelkontroll v9 driftsattes historiskt från PR-koden före main. Den gamla Sites-kopian publicerades också efter beslutet att upphöra med Sites-publicering. Den kopian uppdateras inte igen. Denna PR återför kvarvarande källändringar till main via granskning; inga historiska versioner eller layoutkopior skrivs över.
+
+## Jev i växeln: klassen typat_beslut, 2026-11-06 (migration 247)
+
+Tobias 2026-11-06 godkände bygget och driftsättningen: *"yes, it is a working key. Yes to production"*. Statusen
+ovan (pausad, växeln anropar inte Jev) gäller tills migration 247 och den nya växeln är driftsatta, i den ordningen.
+
+- **Roll:** typade beslut och specifik dataklassning, aldrig validering av uppdrag, granskning eller kod. Hela
+  regelverket står i `docs/specs/MODELLROLLER.md` avsnitt 4c.
+- **API (samma som provet):** `POST https://api.typesafe.ai/v1/systemone`, Bearer, `{model, state, questions}` där varje
+  fråga är `{type: "choice", instructions, criteria}`; svaret `{model, answers, usage}`. Bara `choice` är verifierad,
+  så växeln godtar bara ett JSON Schema som går att uttrycka så (`supabase/functions/vaxel/jev.ts`).
+- **Databasen:** klassen `typat_beslut` med en enda routningsrad `jev/jev-1.13.0`, spärren `zeus_jev_typat_beslut_guard`
+  (Jev i ingen annan klass, typat_beslut bara hos Jev, schemats avtryck krävs) och `jev.prov_per_dygn` = 200.
+- **jev-prova** (fortfarande inte driftsatt) reserverar nu i klassen `typat_beslut` med avtrycket av sina fasta frågor,
+  eftersom spärren nekar Jev i `klassa`.
+- **Öppet:** svarsformatet utöver fälten ovan är inte verifierat mot ett skarpt anrop. Växeln nekar okända fält i ett
+  svar; ger Jev fler fält blir anropet fel (fail closed), aldrig ett beslut.

@@ -6,7 +6,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
 const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
   "prompt_version", "idempotency_key", "exekverare", "request"];
-const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config"];
+// 247: beslutsschema (JSON Schema) finns bara i klassen typat_beslut och krävs där (jev.ts).
+const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config", "beslutsschema"];
 
 // Nycklar och hemligheter får aldrig hamna i en prompt (spec v4 avsnitt 0.5).
 const HEMLIGHETER = [
@@ -121,6 +122,8 @@ export function validateRequest(body: unknown): string[] {
       if (!(Number.isInteger(r.max_tokens) && (r.max_tokens as number) >= 1 && (r.max_tokens as number) <= 64000)) {
         e.push("request.max_tokens ska vara 1–64000");
       }
+      if (b.klass === "typat_beslut" && !("beslutsschema" in r)) e.push("klassen typat_beslut kräver request.beslutsschema");
+      if (b.klass !== "typat_beslut" && "beslutsschema" in r) e.push("request.beslutsschema finns bara i klassen typat_beslut");
       if ("system" in r && !(typeof r.system === "string" || Array.isArray(r.system))) e.push("ogiltig system");
       if ("tools" in r && !Array.isArray(r.tools)) e.push("tools ska vara en lista");
       else if (Array.isArray(r.tools)) for (const t of r.tools as Record<string, unknown>[]) {
@@ -629,6 +632,7 @@ export function errorStatus(fel: Fel): number {
 export function responseBody(args: {
   anrop_id: string; req: VaxelRequest; provider: string; model: string; steg: number; topp: boolean;
   content: unknown[]; stop_reason: string | null; usage: Usage; kostnad_sek: number; hoppade: Skipped[];
+  beslut?: Record<string, string>;
 }) {
   const u = args.usage;
   return {
@@ -651,6 +655,8 @@ export function responseBody(args: {
     },
     kostnad_sek: args.kostnad_sek,
     hoppade: args.hoppade,
+    // 247: klassen typat_beslut. Bara det validerade beslutet; inget annat ur Jevs svar skickas vidare.
+    ...(args.beslut ? { beslut: args.beslut } : {}),
   };
 }
 

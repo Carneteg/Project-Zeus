@@ -93,3 +93,8 @@ test('invalid decision with verified usage charges the real known amount on erro
 test('Jev key verification uses the free models endpoint and header-only credential',()=>{
  const r=kontrollFor('jev',secret);assert.equal(r.url,'https://api.typesafe.ai/v1/models');assert.equal(r.headers.Authorization,'Bearer '+secret);assert(!r.url.includes(secret));
 });
+test('247: the reservation is in class typat_beslut with the fixed questions fingerprint',async()=>{
+ const a=setup();assert.equal((await a.invoke()).status,200);
+ const row=a.calls.find(c=>c.method==='POST'&&c.url.endsWith('/zeus_vaxel_log')).body;
+ assert.equal(row.klass,'typat_beslut');assert.match(row.beslutsschema_sha256,/^[0-9a-f]{64}$/);
+});

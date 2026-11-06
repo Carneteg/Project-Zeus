@@ -90,6 +90,12 @@ n244=$(printf '%s\n' "$m244" | grep -c ' fångas av ' || true)
 v244=$(grep -cE '^select pg_temp\.(rott|mutera244)\(' "$DIR/openai_aistudio_244.sql")
 echo "mutationsprov 244: $n244/$v244"
 if [ "$n244" != "$v244" ]; then echo "mutationsprov 244: $n244 av $v244 mutationer fångades" >&2; exit 1; fi
+# 247: Jev bara i klassen typat_beslut (Tobias 2026-11-06), idempotens och mutationsprov.
+m247=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/jev_typat_beslut_247.sql") || { echo "mutationsprov 247 misslyckades" >&2; exit 1; }
+n247=$(printf '%s\n' "$m247" | grep -c ' fångas av ' || true)
+v247=$(grep -cE '^select pg_temp\.(rott|mutera247)\(' "$DIR/jev_typat_beslut_247.sql")
+echo "mutationsprov 247: $n247/$v247"
+if [ "$n247" != "$v247" ]; then echo "mutationsprov 247: $n247 av $v247 mutationer fångades" >&2; exit 1; fi
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
 echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"

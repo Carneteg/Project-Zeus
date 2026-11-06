@@ -267,3 +267,86 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
   });
 }
 
+
+// 247: Jev genom växeln, bara klassen typat_beslut. Hela HTTP-flödet med falska databas- och Jev-svar.
+const JEV_SCHEMA={type:'object',additionalProperties:false,required:['team'],properties:{team:{type:'string',
+  description:'Vilket team ska hjälpa kunden?',oneOf:[{const:'billing',description:'Fakturor och betalningar'},
+  {const:'technical',description:'Tekniska fel och integrationer'}]}}};
+const JEV_OK={model:'jev-1.13.0',answers:{team:{type:'choice',choice:'billing'}},usage:{input_tokens:318,output_tokens:34}};
+for (const scenario of ['ok','prat','fel-varde','extra-falt','utan-usage','http-401','utan-schema','schema-ogiltigt',
+  'system','koda-liten','granska','skriva','koda-stor','las-annan','schema-i-koda']) {
+  test(`jev typat_beslut HTTP: ${scenario}`, async()=>{
+    let providers=0,keys=0,sent; const rows=[]; const patches=[];
+    const klass=['koda-liten','granska','skriva','koda-stor','schema-i-koda'].includes(scenario)
+      ? (scenario==='schema-i-koda'?'koda-liten':scenario) : 'typat_beslut';
+    globalThis.fetch=async(url,init={})=>{
+      if(!String(url).startsWith('https://db.invalid')) {
+        providers++;
+        sent={url:String(url),headers:init.headers,body:JSON.parse(init.body)};
+        if(scenario==='http-401') return Response.json({error:{type:'unauthorized'}},{status:401});
+        if(scenario==='prat') return new Response('Här är resultatet: '+JSON.stringify(JEV_OK),{status:200});
+        if(scenario==='fel-varde') return Response.json({...JEV_OK,answers:{team:{type:'choice',choice:'approved'}}});
+        if(scenario==='extra-falt') return Response.json({...JEV_OK,answers:{team:{type:'choice',choice:'billing',reasoning:'Jag tror fakturor.'}}});
+        if(scenario==='utan-usage') return Response.json({...JEV_OK,usage:undefined});
+        return Response.json(JEV_OK);
+      }
+      const path=new URL(url).pathname.split('/').pop();
+      if(path==='zeus_edge_read_secret') {keys++;return Response.json('fake-only');}
+      if(path==='zeus_vaxel_log'&&init.method==='POST') {const row={status:'reserverad',...JSON.parse(init.body),id:'00000000-0000-0000-0000-0000000000a1'};rows.push(row);return Response.json([row]);}
+      if(init.method==='PATCH') {const p=JSON.parse(init.body);patches.push(p);Object.assign(rows.at(-1),p);return new Response(null,{status:204});}
+      const route=[{ordning:1,provider:'jev',model:'jev-1.13.0'}];
+      const data={
+        zeus_installningar:[],zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:['jev','anthropic']}],
+        zeus_klasser:[{max_tokens_tak:4000,aktiv:true}],zeus_routing:route,
+        zeus_model_locks:scenario==='las-annan'?[{klass:'typat_beslut',provider:'anthropic',model:'test-model'}]:[],
+        zeus_model_prices_idag:[{provider:'jev',model:'jev-1.13.0',tier:'billig',aktiv:true,sek_per_mtok_in:0.47,sek_per_mtok_out:0},
+          {provider:'anthropic',model:'test-model',tier:'billig',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:50}],
+        zeus_providers:[{id:'jev'},{id:'anthropic'}],zeus_secrets:[],
+      };
+      assert.ok(path in data,path);return Response.json(data[path]);
+    };
+    const request={max_tokens:200,messages:[{role:'user',content:'Kunden ber om en kopia av sin senaste faktura.'}]};
+    if(scenario!=='utan-schema' && klass==='typat_beslut' || scenario==='schema-i-koda') request.beslutsschema=JEV_SCHEMA;
+    if(scenario==='schema-ogiltigt') request.beslutsschema={...JEV_SCHEMA,properties:{team:{type:'string',description:'x',enum:['a','b']}}};
+    if(scenario==='system') request.system='Du är en assistent.';
+    const res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
+      body:JSON.stringify({contract_version:2,workspace:'zeus',klass,trace_id:'test-trace-jev',prompt_version:'test',exekverare:'test',request})}));
+    const body=JSON.parse(await res.text());
+    const reserved=rows.filter(r=>r.status!=='hoppad');
+    if(scenario==='ok') {
+      assert.equal(res.status,200,JSON.stringify(body));
+      assert.deepEqual(body.beslut,{team:'billing'});
+      assert.deepEqual(body.content,[{type:'text',text:'{"team":"billing"}'}]);
+      assert.equal(sent.url,'https://api.typesafe.ai/v1/systemone');
+      assert.equal(sent.headers.Authorization,'Bearer fake-only');
+      assert.deepEqual(sent.body,{model:'jev-1.13.0',state:'Kunden ber om en kopia av sin senaste faktura.',
+        questions:{team:{type:'choice',instructions:'Vilket team ska hjälpa kunden?',criteria:{billing:'Fakturor och betalningar',technical:'Tekniska fel och integrationer'}}}});
+      assert.ok(!JSON.stringify(sent.body).includes('ZEUS_GOVERNANCE'),'styrkontraktet skickas aldrig till Jev');
+      assert.match(reserved[0].beslutsschema_sha256,/^[0-9a-f]{64}$/);
+      assert.equal(reserved[0].klass,'typat_beslut');
+      assert.equal(reserved[0].status,'klar');
+      assert.equal(reserved[0].kostnad_sek,Math.round(318*0.47/1e6*10000)/10000,'utdata gratis');
+      assert.equal(reserved[0].tokens_out,34);
+    } else if(['prat','utan-usage'].includes(scenario)) {
+      assert.equal(res.status,502);assert.equal(body.beslut,undefined);assert.equal(providers,1);
+      assert.equal(reserved[0].status,'reserverad','okänt utfall: reservationen ligger kvar');
+      assert.ok(reserved[0].kostnad_sek>0);
+      assert.ok(!JSON.stringify(body).includes('billing'),'inget ur svaret skickas vidare');
+    } else if(['fel-varde','extra-falt'].includes(scenario)) {
+      assert.equal(res.status,502);assert.equal(body.fel,'leverantor_fel');assert.equal(body.beslut,undefined);
+      assert.equal(reserved[0].status,'fel');assert.equal(reserved[0].tokens_in,318);
+      assert.equal(reserved[0].kostnad_sek,Math.round(318*0.47/1e6*10000)/10000,'verklig kostnad bokförs');
+      assert.ok(!JSON.stringify(body).includes('approved')&&!JSON.stringify(body).includes('Jag tror'));
+    } else if(scenario==='http-401') {
+      assert.equal(res.status,502);assert.equal(providers,1,'ingen reserv: Jev är enda leverantören');
+      assert.equal(reserved.length,1);assert.equal(reserved[0].status,'fel');assert.equal(reserved[0].kostnad_sek,0);
+    } else if(['utan-schema','schema-ogiltigt','system','schema-i-koda'].includes(scenario)) {
+      assert.equal(res.status,400,JSON.stringify(body));assert.equal(providers,0);assert.equal(keys,0);assert.equal(rows.length,0);
+    } else {
+      // Jev i en annan klass (koda-*, granska, skriva) eller ett lås till en annan leverantör i typat_beslut.
+      assert.equal(res.status,409,JSON.stringify(body));assert.equal(providers,0);assert.equal(keys,0);assert.equal(reserved.length,0);
+      assert.equal(rows.filter(r=>r.status==='hoppad').length,1);
+      assert.match(body.hoppade[0].orsak,scenario==='las-annan'?/typat_beslut går bara till Jev/:/Jev används bara i klassen typat_beslut/);
+    }
+  });
+}

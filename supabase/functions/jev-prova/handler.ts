@@ -7,6 +7,12 @@ class DatabaseError extends Error {
   constructor(dailyLimit: boolean) { super('database request failed'); this.dailyLimit = dailyLimit; }
 }
 
+// 247: sha256 (hex) över provets fasta frågor, som zeus_vaxel_log.beslutsschema_sha256 kräver i typat_beslut.
+async function questionsSha256(): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(sample.questions)));
+  return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 // Dependency injection is used only by offline HTTP tests. Production passes native fetch.
 export function createHandler(config: Config, send: typeof fetch = fetch) {
   const cors = (origin: string | null) => ({
@@ -66,7 +72,8 @@ export function createHandler(config: Config, send: typeof fetch = fetch) {
       const price = prices.length === 1 ? validatedPrice(prices[0]) : null;
       if (!price) return reply(503, { fel: 'Jev-priset är inte verifierat inom provets tak' });
       const logs = await db('zeus_vaxel_log', 'POST', {
-        workspace_id: workspace[0].id, task_id: null, klass: 'klassa', provider: 'jev', model: MODEL,
+        // 247: Jev reserveras bara i klassen typat_beslut, med avtrycket av provets fasta frågor (databasspärren).
+        workspace_id: workspace[0].id, task_id: null, klass: 'typat_beslut', beslutsschema_sha256: await questionsSha256(), provider: 'jev', model: MODEL,
         steg: 1, kritisk: false, topp: false, exekverare: 'owner-jev-trial', prompt_version: 'jev-trial-v1',
         trace_id: crypto.randomUUID(), status: 'reserverad', kostnad_sek: RESERVATION_SEK,
         idempotency_key: `jev-trial-${workspace[0].id}-${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })}`,

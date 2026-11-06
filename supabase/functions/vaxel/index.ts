@@ -36,6 +36,11 @@
 // uppskattade inmatning är minst vaxel.stor_kontext_tokens flyttas hit före
 // routningen; svaret och loggraderna har då klassen las-stor. Kan Vertex EU inte
 // anropas blir svaret las_stor_eu_nere (503) utan något annat försök (hårt stopp).
+//
+// Klassen typat_beslut (247) är typade beslut: bara Jev (TypeSafe AI), ett försök, ingen reserv, ingen topp och
+// inget lås till en annan leverantör. Anropet bär ett JSON Schema (request.beslutsschema); svaret måste vara ren
+// JSON som stämmer exakt mot schemat, annars blir det fel och inget av svaret skickas vidare (jev.ts). Jev nås
+// aldrig från någon annan klass: en sådan rad i routningen, ett lås eller en order hoppas över.
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, openAIHeaders, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
@@ -45,6 +50,8 @@ import {
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
+import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, type JevSchema, jevState, jevSvar,
+  schemaSha256, validateBeslutsschema } from "./jev.ts";
 import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
@@ -142,6 +149,21 @@ Deno.serve(async (req: Request) => {
     return json(400, errorBody("ogiltigt_anrop", "anropet innehåller något som liknar en nyckel; hemligheter får aldrig skickas i en prompt", trace));
   }
   let r = injectGovernance(incoming);
+  // 247: typat_beslut prövas på anroparens egen request (före styrkontraktet, som Jev aldrig får): schemat måste gå
+  // att uttrycka som Jevs frågor och kontexten vara ett enda textmeddelande. Ett fel nekas före allt annat.
+  const typat = incoming.klass === JEV_KLASS;
+  let jevSchema: JevSchema | null = null;
+  let jevKontext = "";
+  let jevSha: string | null = null;
+  if (typat) {
+    const s = validateBeslutsschema(incoming.request.beslutsschema);
+    if ("fel" in s) return json(400, errorBody("ogiltigt_anrop", s.fel, trace));
+    const st = jevState(incoming.request);
+    if ("fel" in st) return json(400, errorBody("ogiltigt_anrop", st.fel, trace));
+    jevSchema = s;
+    jevKontext = st.state;
+    jevSha = await schemaSha256(incoming.request.beslutsschema);
+  }
 
   let anropId: string | null = null;
   const hoppade: Skipped[] = [];
@@ -214,7 +236,7 @@ Deno.serve(async (req: Request) => {
     // 4. Modellerna i ordning.
     // Research trappar aldrig upp: toppmodellerna kan vara andra leverantörer.
     // las-stor trappar inte heller upp: toppmodellerna ligger utanför EU.
-    const topp = !research && !lasStor && useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
+    const topp = !research && !lasStor && !typat && useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
     const routing = (klass: string) =>
       db(`zeus_routing?klass=eq.${encodeURIComponent(klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Promise<Route[]>;
     const routes = await routing(r.klass);
@@ -232,15 +254,19 @@ Deno.serve(async (req: Request) => {
     // las-stor: bara Vertex EU. Ett lås till en annan leverantör följs inte ut ur EU: det loggas som hoppat
     // nedan och anropet stoppas (databasens låsregel skulle ändå neka en reservation hos Vertex).
     const lasStorPlan = lasStor ? planRoutes(routes, lock, 0, false) : [];
+    // 247: typat_beslut bara hos Jev; ett lås till en annan leverantör loggas som hoppat nedan.
+    const typatPlan = typat ? planRoutes(routes, lock, 0, false) : [];
     const order = research
       ? planRoutes(routes, lock, 0, false).filter((x) => x.provider === "anthropic")
       : lasStor
       ? lasStorRoutes(lasStorPlan)
+      : typat
+      ? typatPlan.filter((x) => x.provider === JEV_LEVERANTOR)
       : planEscalation(toppRoutes, routes, lock, r.underkannanden ?? 0, topp);
     if (research && !order.length) {
       return json(409, errorBody("ingen_modell", "zeus_spärr: research otillgänglig: ingen Anthropic-modell i routningen", trace));
     }
-    if (!order.length && !lasStor) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
+    if (!order.length && !lasStor && !typat) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
     const aktiva = await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[];
     // 241 (Tobias 2026-11-06, "inga begränsningar"): ingen kunddataspärr. DeepSeek och MiMo prövas som alla andra
@@ -257,7 +283,8 @@ Deno.serve(async (req: Request) => {
     for (const k of nycklar) if (!nyckel.has(k.kind)) nyckel.set(k.kind, k);
     const viloMinuter = settingInt(settings, "vaxel.otillganglig_minuter", 60);
     // Research gör exakt ett HTTP-anrop (C1 §7.2d); annars högst två försök (#222).
-    const maxForsok = research ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
+    // typat_beslut (247): ett försök, ingen reserv (Jev är enda leverantören).
+    const maxForsok = research || typat ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
@@ -273,6 +300,14 @@ Deno.serve(async (req: Request) => {
       }
       if (!order.length) return lasStorNere(`ingen ${LAS_STOR_LEVERANTOR}-modell att anropa`);
     }
+    if (typat) {
+      for (const x of typatPlan) {
+        if (x.provider !== JEV_LEVERANTOR) await skip(x, 1, `${JEV_KLASS} går bara till Jev; låset följs inte (247)`);
+      }
+      if (!order.length) {
+        return json(409, errorBody("ingen_modell", `ingen Jev-modell i routningen för ${JEV_KLASS}`, trace, null, hoppade));
+      }
+    }
 
     let lastError = "leverantören svarade inte";
     let forsok = 0;
@@ -280,6 +315,9 @@ Deno.serve(async (req: Request) => {
       const route = order[i];
       const steg = Math.min(i + 1, 10);
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
+      // 247: Jev bara i typat_beslut, före allt annat (även lås, ordrar och toppmodeller).
+      const klassHinder = jevKlassHinder(r.klass, route.provider);
+      if (klassHinder) { await skip(route, steg, klassHinder); continue; }
       const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);
       if (reason) { await skip(route, steg, reason); continue; }
       // Policy v1 is opt-in until attestations and activation are installed
@@ -327,12 +365,17 @@ Deno.serve(async (req: Request) => {
       // Leverantörer i OpenAI-format: översätt innan nyckeln läses, så att
       // ett anrop som inte går att översätta hoppar över modellen.
       // Gemini via Vertex AI går i samma format, men bara till en EU-region.
+      const jev = route.provider === JEV_LEVERANTOR;
       const vertex = VERTEX.includes(route.provider);
       const openai = OPENAI_FORMAT.includes(route.provider) || vertex;
       let url = ANTHROPIC_URL;
       let payload: Record<string, unknown> = { model: route.model, ...r.request };
       const region = vertex ? vertexRegion(settings) : null;
-      if (openai) {
+      if (jev) {
+        // 247: bara modell, kontext och frågorna; styrkontraktet och chattfälten skickas aldrig till Jev.
+        url = JEV_URL;
+        payload = jevBody(route.model, jevKontext, jevSchema!);
+      } else if (openai) {
         const t = toOpenAIChat(r.request, vertex ? vertexModel(route.model) : route.model, route.provider);
         if ("orsak" in t) { await skip(route, steg, t.orsak); continue; }
         if (vertex) {
@@ -390,6 +433,8 @@ Deno.serve(async (req: Request) => {
           // Samma nyckel i varje försök: ett misslyckat försök (status fel)
           // räknas inte, så nästa modell kan ta över anropet.
           idempotency_key: r.idempotency_key ?? null,
+          // 247: databasen kräver schemats avtryck för typat_beslut (zeus_jev_typat_beslut_guard).
+          ...(typat ? { beslutsschema_sha256: jevSha } : {}),
           ...(research ? { max_tokens: r.request.max_tokens, max_uses: websok.max_uses } : {}),
         });
         anropId = rad.id;
@@ -424,14 +469,21 @@ Deno.serve(async (req: Request) => {
         const res = await fetch(url, {
           method: "POST",
           signal: AbortSignal.timeout(timeoutMs),
-          headers: openai
+          headers: jev
+            ? jevHeaders(key)
+            : openai
             ? openAIHeaders(route.provider, key)
             : { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
           body: JSON.stringify(payload),
         });
         status = res.status;
         phase = "response";
-        const data = await res.json();
+        // 247: Jevs kropp läses som text; ett svar som inte är ren JSON blir aldrig ett beslut.
+        const jevRaw = jev ? await res.text() : null;
+        let data: Awaited<ReturnType<Response["json"]>>;
+        if (jev) {
+          try { data = JSON.parse(jevRaw!); } catch { data = null; }
+        } else data = await res.json();
         if (research) {
           return await settleResearch(anropId, route, steg, status, data, snapshot!, started, r, hoppade, trace);
         }
@@ -457,6 +509,27 @@ Deno.serve(async (req: Request) => {
           if (lasStor && shouldFallBack(status, data)) return lasStorNere(lastError, anropId);
           if (!lasStor && shouldFallBack(status, data)) continue;
           return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
+        }
+        // 247: typat_beslut. Tolkbar usage krävs (annars behålls reservationen); ett ogiltigt beslut bokförs med
+        // verklig kostnad som fel och skickas aldrig vidare. Jevs utdatatokens är gratis enligt prisraden.
+        if (jev) {
+          const utfall = jevSvar(jevRaw!, route.model, jevSchema!, incoming.request.beslutsschema);
+          if (!utfall.usage) throw new Error("usage_missing");
+          const cost = actualCostSek(utfall.usage, price!);
+          if (!Number.isFinite(cost) || cost < 0) throw new Error("cost_invalid");
+          phase = "accounting";
+          const tokens = { tokens_in: utfall.usage.input_tokens, tokens_out: utfall.usage.output_tokens };
+          if (!utfall.ok) {
+            lastError = `${route.model}: ogiltigt typat beslut: ${utfall.fel}`;
+            await finish(anropId, { status: "fel", kostnad_sek: cost, latency_ms: Date.now() - started, ...tokens, fel: lastError });
+            return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
+          }
+          await finish(anropId, { status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started, ...tokens });
+          return json(200, responseBody({
+            anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp: false,
+            content: [{ type: "text", text: JSON.stringify(utfall.beslut) }], stop_reason: "end_turn",
+            usage: utfall.usage, kostnad_sek: cost, hoppade, beslut: utfall.beslut,
+          }));
         }
         // 8. Avsluta loggraden med verklig kostnad.
         const rawUsage = data.usage;

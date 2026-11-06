@@ -1,4 +1,4 @@
-# Modellroller: när, hur och varför DeepSeek, Xiaomi MiMo och Qodo används
+# Modellroller: när, hur och varför DeepSeek, Xiaomi MiMo, Qodo, OpenAI, AI Studio och Jev används
 
 **Status:** regelverk med migration 225, 228 och 241 (ej i drift; kräver eget ja; ordningen 225, 228, 241). Kompletterar
 `docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md` (rollerna i stort) och `MODELLRUTT-1`–`MODELLRUTT-7` i
@@ -106,6 +106,24 @@ drift; kräver eget ja).
 | **Avräkning** | Cacheträff (`prompt_tokens_details.cached_tokens`) till cachens läspris, cacheskrivning (`cache_write_tokens`) till skrivpriset, resten av `prompt_tokens` till inpriset. Är `total_tokens` större än in plus ut räknas skillnaden som utdata (Gemini kan lämna tankens tokens utanför `completion_tokens`). Saknar ett svar från AI Studio `total_tokens` behålls reservationen. Skrivning till OpenAI:s 12-timmarscache (`ttl_12h_tokens`) och ett otolkbart värde behåller reservationen. 429 och 5xx prövar nästa modell; slut på kvot (`insufficient_quota`) stänger leverantören som `saldo_slut`. |
 | **Valbar** | Först när `zeus_modell_anropbar` säger ja: aktivt pris, leverantören tillåten och aktiv, och en aktiv nyckel som inte är Fel nyckel eller Saldo slut **i arbetsytan `projekt`**. Nyckeln i arbetsytan `zeus` räcker för Zeus egna anrop men inte för byggordrar. |
 
+## 4c. Jev (TypeSafe AI) — typade beslut, bara klassen `typat_beslut` (247)
+
+Tobias 2026-11-06 (Jev-profilen, och om nyckeln och driften: *"yes, it is a working key. Yes to production"*).
+Migration 247 och växeln i samma PR (ej i drift; driftsätts efter granskning: migrationen först, sedan växeln).
+
+| | |
+|---|---|
+| **Vad** | TypeSafe AI:s tjänst för *typade beslut*: den tar en kontext och returnerar ett beslut eller en extraktion som är 100 % låst till ett i förväg givet schema (garanterat maskinläsbar JSON). En dataomvandlare, inte en resonerande kodare. |
+| **Bara** | (1) Rena typade beslut där ostrukturerad text måste tvingas in i ett strikt kontrakt innan den går till ett externt API. (2) Mycket specifik dataklassning där resultatet inte får innehålla någon samtalstext, bara en giltig datastruktur. |
+| **ALDRIG** | (a) Jev validerar inte uppdrag och granskar inte andra agenters utdata. Valideringen i Zeus är deterministisk mot `contracts/uppdrag/uppdrag.v1.schema.json` och kod/CI. (b) Jev skriver ingen källkod, refaktorerar inga repofiler och bygger ingen applogik. Därför är `typat_beslut` ingen uppdragsklass (`uppdrag.v1.schema.json` saknar den), `MODELLROLLER.jev` i `_shared/uppdrag.ts` har inga roller och inga klasser, och Jev står aldrig i `koda-*`, `granska`, `skriva` eller någon annan klass. Det ersätter rollerna Domare och Grindar i `docs/specs/MULTIPROJEKT.md` avsnitt 11. |
+| **Hur** | Växeln, klassen `typat_beslut`: `POST https://api.typesafe.ai/v1/systemone` med nyckeln som Bearer (fast adress) och kroppen `{model, state, questions}` (`supabase/functions/vaxel/jev.ts`; API:t enligt `docs/jev/PROVPLAN.md` och `jev-prova`). Anropet bär `request.beslutsschema`, ett JSON Schema som Jevs frågetyp `choice` kan uttrycka exakt: `type: object`, `additionalProperties: false`, `required` = alla egenskaper (1–20), varje egenskap `type: string` med `description` (frågan) och `oneOf` med 2–50 `{const, description}`. Kontexten är exakt ett user-meddelande med text; `system`, verktyg och `output_config` tas inte emot, och styrkontraktet skickas inte till Jev. Ett schema eller anrop utanför det nekas med `ogiltigt_anrop` före reservation. |
+| **Svaret** | Hela kroppen måste vara ren JSON och stämma exakt mot schemat: varje fråga besvarad med `{type: "choice", choice}` och ett värde ur listan, inga andra frågor och inga andra fält. Prat runt JSON (*"Här är resultatet: {...}"*), ett okänt fält som `reasoning`, ett värde utanför listan eller fel modell blir fel och skickas aldrig vidare. Det validerade beslutet står i svarets `beslut` och som JSON i `content[0].text`. |
+| **Ordning** | En enda routningsrad, `jev/jev-1.13.0`. Ett försök, ingen reserv, ingen topp, inget lås eller order till en annan leverantör. |
+| **Spärren** | `zeus_jev_typat_beslut_guard` på `zeus_routing`, `zeus_model_locks` och `zeus_vaxel_log` (utom hoppade rader): jev nekas i varje annan klass (även ett lås utan klass), `typat_beslut` nekas hos varje annan leverantör, och en reservation i `typat_beslut` kräver `beslutsschema_sha256` (sha256 över schemats kanoniska JSON). Växeln prövar samma regel först i kaskaden (`jevKlassHinder`). |
+| **Pris och tak** | 0,47 kr per miljon tokens in, utdata gratis (114, TypeSafes prislista × 11 kr/USD). `jev.prov_per_dygn`: högst 200 anrop per arbetsyta och Stockholmsdygn, också anrop som blev fel (247; max 200, 0 stänger Jev). Budgettriggers gäller som för alla. |
+| **Avräkning** | Tolkbar `usage` (`input_tokens`, `output_tokens`, heltal 0–21 000) krävs. Ett giltigt beslut bokförs som klar med verklig kostnad; ett ogiltigt beslut med tolkbar usage bokförs som fel med verklig kostnad; ett svar utan tolkbar usage (även prat runt JSON) behåller reservationen. HTTP-fel bokförs som för andra leverantörer (0 kr, 401/403 och slut på krediter sätter nyckelns status). |
+| **Nyckeln** | Jev-nyckeln i arbetsytan `zeus` (Vault, status Fungerar). En anropande arbetsyta behöver jev bland sina tillåtna leverantörer och en egen nyckel; 247 lägger jev i `projekt` (241:s regel), men ingen nyckel läggs in av en migration. |
+
 ## 5. Var Zeus läser reglerna
 
 | Regel | Var den bor |
@@ -113,6 +131,7 @@ drift; kräver eget ja).
 | Vilka klasser en modell får användas i, och ordningen | `zeus_routing` (225 lägger raderna sist; 244 lägger OpenAI och AI Studio före dem i byggarklasserna) |
 | Varför en leverantör finns, vad den aldrig får | `zeus_providers.anteckning` (visas i Växeln) och `MODELLROLLER` i `supabase/functions/_shared/uppdrag.ts` |
 | `las-stor` bara i EU | `zeus_las_stor_guard` (223) och växelns hårda stopp `las_stor_eu_nere` |
+| Jev bara i `typat_beslut`, aldrig validering, granskning eller kod | `zeus_jev_typat_beslut_guard` (247), `jevKlassHinder` i `supabase/functions/vaxel/jev.ts` och `MODELLROLLER.jev` |
 | Personuppgifter och kunddata | Ingen spärr: personuppgifter (228, Tobias 2026-11-05) och kunddata (241, Tobias 2026-11-06). Växeln läser varken `personuppgifter_ok` eller `agent_tasks.datakategori`; datakategorin håller bara Zeus egen cell borta från arbetaren |
 | Pris och budget | `zeus_model_prices`, budgettriggers, Budget per modell (201) |
 | Byggare ≠ granskare | modellvalet i databasen (`provider <> byggarens` för `granska`) och `MODELLRUTT-5` |
