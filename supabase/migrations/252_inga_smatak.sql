@@ -4,7 +4,8 @@
 -- plan och per körning och budgetfrågorna för alla projekt (som Zeus egen cell redan har i 235). Kvar: ett månadstak
 -- totalt som enda tak, loop-skyddet, takt-larmet (500 kr i timmen) och nödstoppet. Zeus stannar aldrig för budget
 -- under månadstaket. Läget 2026-11-06: många byggstopp var tak per order, plan eller körning på 5–40 kr, inte
--- verklig brist; november har förbrukat ungefär 577 av 2 500 kr (budget.manadstak_totalt_sek, 177).
+-- verklig brist; november har förbrukat ungefär 577 av 2 500 kr (budget.manadstak_totalt_sek, 177;
+-- 255 höjer taket till 10 000 kr samma dag). Inget i 252 eller dess prov förutsätter ett visst takbelopp.
 --
 -- 252 och 235. 235 (PR #552, ej i main och ej i drift) undantar Zeus egen cell från alla penningtak med predikatet
 -- zeus_ar_zeus_cell och värdet zeus_obegransad_sek(). 252 generaliserar samma mekanism till alla projekt, men
