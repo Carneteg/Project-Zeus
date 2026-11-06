@@ -18,7 +18,8 @@ const varde = (src, namn) => vm.runInNewContext('(' + src.match(new RegExp('cons
 assert.deepEqual(varde(ny, 'INST_PK'), varde(gammal, 'THIN_PK'), 'primärnycklarna är desamma');
 assert.deepEqual(varde(ny, 'INST_FALT'), varde(gammal, 'FIELD_LABELS'), 'fältnamnen är desamma');
 assert.deepEqual(varde(ny, 'INST_SCHEMA_FALT'), varde(gammal, 'SCHEDULE_FIELDS'), 'schemafälten är desamma');
-assert(gammal.includes('const UNDO_MIGRATION_READY=false;'), 'nuvarande sida har Ångra avstängt');
+assert(gammal.includes('const UNDO_MIGRATION_READY=' + JSON.parse(read('../supabase/migrations/STATUS.json')).i_drift.includes('039') + ';'),
+       'nuvarande sida har Ångra på bara när migration 039 är i drift');
 // Registret bäddas in ur kontraktet, men aldrig dess lista över serverns miljövariabler.
 assert(ny.includes('@contract("installningar.json#installningar")'));
 assert(!/SERVICE_ROLE|service_role|sb_secret_|infrastruktur_env/.test(html), 'serverns miljövariabler bäddas inte in');
