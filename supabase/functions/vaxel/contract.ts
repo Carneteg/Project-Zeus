@@ -35,30 +35,25 @@ export type Fel = keyof typeof FEL_HTTP;
 // Leverantörer som den här koden kan anropa (contracts/providers.json,
 // kan_anropas_av_vaxeln). Det är en egenskap hos koden, inte en inställning:
 // övriga leverantörer i routningen hoppas över och loggas (0.8).
-export const IMPLEMENTERADE = ["anthropic", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"];
+// 244 (Tobias 2026-11-06: "bygg så att open ai och ai studio också kan bygga"): openai och gemini_aistudio, i samma
+// ordning som contracts/providers.json (kontraktstestet jämför listorna).
+export const IMPLEMENTERADE = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"];
 
 // Leverantörer som anropas i OpenAI-format (översätts i core.ts). Gemini via
 // Vertex AI (_shared/vertex.ts) använder samma format med egen inloggning och adress.
 // Övriga implementerade använder Anthropics Messages API.
 // 225: DeepSeek och Xiaomi MiMo (docs/specs/MODELLROLLER.md) i OpenAI-format. Bilder översätts inte än, så
 // MiMos bild-, ljud- och videoförmåga används inte genom växeln; ett sådant anrop hoppar över modellen.
-export const OPENAI_FORMAT = ["mistral", "moonshot", "deepseek", "xiaomi_mimo"];
+// 244: OpenAI (Chat Completions på api.openai.com) och Gemini via AI Studio (Googles OpenAI-kompatibla endpoint på
+// generativelanguage.googleapis.com, nyckeln som Bearer) går i samma format; se openAIHeaders i core.ts.
+export const OPENAI_FORMAT = ["openai", "gemini_aistudio", "mistral", "moonshot", "deepseek", "xiaomi_mimo"];
 
 // 228 (Tobias 2026-11-05: spärren för personuppgifter tas bort, för alla leverantörer): växeln har ingen
 // personuppgiftsspärr. 225:s PERSONUPPGIFTSSPARR, personuppgiftSkip och fältet utan_personuppgifter är borttagna, så
 // spärren kan inte komma tillbaka genom en flagga i databasen. Ett anrop med fältet nekas som okänt fält.
 
-// 228 (Tobias 2026-11-05: DeepSeek och MiMo får aldrig kunddata): standardnej. De här leverantörerna får bara ett
-// anrop som hör till ett uppdrag som databasen har märkt som Zeus egen kod (agent_tasks.datakategori = intern_kod),
-// utan styrelseprojekt, bara från molnet (exekverare zeus-cloud; arbetaren zeus-worker nekas, den kör aldrig intern
-// kod), i Zeus egen cell (projektet project-zeus med zeus_projekt_infra.sjalv och exakt Carneteg/Project-Zeus; växeln
-// slår upp det själv med rpc/zeus_vaxel_egen_cell, aldrig ur anropet) i arbetsytan zeus eller projekt.
-// Anroparnamnet (exekverare) är ett påstående från anroparen: servernyckeln visar att det är en exekverare, inte
-// vilken. Skyddet vilar därför på bindningen i databasen: uppdraget märkt intern_kod (bara när det väntar, pending),
-// status claimed eller running, och en byggorder i cellen som pekar på uppdraget och bygger eller granskas.
-// Allt annat nekas, även ett anrop utan task_id och ett uppdrag som inte går att läsa (kunddataSkip i core.ts).
-// Gäller varje steg: förstahand, reserv, toppmodeller och orderlås.
-export const KUNDDATASPARR = ["deepseek", "xiaomi_mimo"];
-export const KUNDDATA_CELLENS_ARBETSYTOR = ["zeus", "projekt"];
-export const KUNDDATA_NYCKEL_ARBETSYTA = "zeus";
-export const KUNDDATA_TILLATNA_ANROPARE = ["zeus-cloud"];
+// 241 (Tobias 2026-11-06: "jag säger att deepseek och xiao är okey att hantera det hela ändå, så inga begränsningar"):
+// växeln har ingen kunddataspärr. 228:s KUNDDATASPARR, KUNDDATA_VILLKOR, kunddataSkip och cellundantaget (nyckeln
+// för DeepSeek och MiMo i arbetsytan zeus) är borttagna; DeepSeek och MiMo prövas som alla andra leverantörer, med
+// anropets arbetsyta, dess tillåtna leverantörer och dess nyckel. Klassen las-stor går fortfarande bara till Vertex
+// AI i EU, och ingen nyckel skickas till någon leverantör (containsSecret).

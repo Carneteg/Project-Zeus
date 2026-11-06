@@ -22,6 +22,15 @@ applicera() {
   sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$1" | $Q -d "$DB" -f - >/dev/null
   echo "migration ok: $(basename "$1")"
 }
+# 228: personuppgiftsspärren borttagen för alla leverantörer (Tobias 2026-11-05), med mutationsprov. Körs direkt efter
+# migration 228, innan 241 (Tobias 2026-11-06) tar bort kunddataspärren som provet visar: det prövar 228 som den skrevs.
+prov228() {
+  m228=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/personuppgifter_228.sql") || { echo "mutationsprov 228 misslyckades" >&2; exit 1; }
+  n228=$(printf '%s\n' "$m228" | grep -c ' fångas av ' || true)
+  v228=$(grep -cE '^select pg_temp\.(rott|mutera228)\(' "$DIR/personuppgifter_228.sql")
+  echo "mutationsprov 228: $n228/$v228"
+  if [ "$n228" != "$v228" ]; then echo "mutationsprov 228: $n228 av $v228 mutationer fångades" >&2; exit 1; fi
+}
 # Samma ordning som i drift: en migration vars första rad är "-- körs efter: NNN" körs direkt efter
 # migration NNN (143 kom efter 145, som redan låg i drift). Övriga i nummerordning.
 uppskjutna=""
@@ -33,6 +42,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
     # Bevisa 163:s egen mellanversion före 164:s CREATE OR REPLACE.
     $Q -d "$DB" -f "$DIR/vaxel_avstam_acl_163.sql"
   fi
+  if [ "$(basename "$f")" = "228_personuppgifter_nya_leverantorer.sql" ]; then prov228; fi
   nr=$(basename "$f" | cut -c1-3)
   kvar=""
   for u in $uppskjutna; do
@@ -62,21 +72,30 @@ $Q -d "$DB" -f "$DIR/las_stor_223.sql"
 $Q -d "$DB" -f "$DIR/budget_hoj_222.sql"
 # 224: tiden ingår i planens ja, vilande order och genererade filer.
 $Q -d "$DB" -f "$DIR/flode_224.sql"
-# 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp (las-stor oförändrad).
+# 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp (las-stor oförändrad; självtestet ersatt av 241).
 $Q -d "$DB" -f "$DIR/nya_leverantorer_225.sql"
 # 226: förbedömningen utforskar, och molnets urval använder ägarens modellval.
 $Q -d "$DB" -f "$DIR/utforska_226.sql"
 # 227: trappans billigaste val ser på syskon som bygger.
 $Q -d "$DB" -f "$DIR/trappan_227.sql"
-# 228: personuppgiftsspärren borttagen för alla leverantörer (Tobias 2026-11-05), med mutationsprov.
-m228=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/personuppgifter_228.sql") || { echo "mutationsprov 228 misslyckades" >&2; exit 1; }
-n228=$(printf '%s\n' "$m228" | grep -c ' fångas av ' || true)
-v228=$(grep -cE '^select pg_temp\.(rott|mutera228)\(' "$DIR/personuppgifter_228.sql")
-echo "mutationsprov 228: $n228/$v228"
-if [ "$n228" != "$v228" ]; then echo "mutationsprov 228: $n228 av $v228 mutationer fångades" >&2; exit 1; fi
+# 241: DeepSeek och MiMo utan kunddataspärr (Tobias 2026-11-06), med mutationsprov. 228:s prov körs direkt efter 228 ovan.
+m241=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/utan_sparr_241.sql") || { echo "mutationsprov 241 misslyckades" >&2; exit 1; }
+n241=$(printf '%s\n' "$m241" | grep -c ' fångas av ' || true)
+v241=$(grep -cE '^select pg_temp\.(rott|mutera241)\(' "$DIR/utan_sparr_241.sql")
+echo "mutationsprov 241: $n241/$v241"
+if [ "$n241" != "$v241" ]; then echo "mutationsprov 241: $n241 av $v241 mutationer fångades" >&2; exit 1; fi
+# 244: OpenAI och Gemini via AI Studio som byggare (Tobias 2026-11-06), idempotens och mutationsprov.
+m244=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/openai_aistudio_244.sql") || { echo "mutationsprov 244 misslyckades" >&2; exit 1; }
+n244=$(printf '%s\n' "$m244" | grep -c ' fångas av ' || true)
+v244=$(grep -cE '^select pg_temp\.(rott|mutera244)\(' "$DIR/openai_aistudio_244.sql")
+echo "mutationsprov 244: $n244/$v244"
+if [ "$n244" != "$v244" ]; then echo "mutationsprov 244: $n244 av $v244 mutationer fångades" >&2; exit 1; fi
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
 echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"
+# 226–230: självtesten med en driftlik historik (avslutade byggförsök, klar plan v3, stoppade ordrar, uppdrag).
+dd=$($Q -d "$DB" -f "$DIR/driftdata_226_230.sql" 2>&1) || { printf '%s\n' "$dd" >&2; echo "driftdata 226–230 misslyckades" >&2; exit 1; }
+printf '%s\n' "$dd" | sed -n 's/^.*NOTICE:  //p'
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

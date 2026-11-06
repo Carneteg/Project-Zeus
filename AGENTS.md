@@ -25,8 +25,10 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
   Codex och ChatGPT tar inga pass längre.
 - Modellernas roller (när, hur och varför en leverantör används, inklusive
   DeepSeek, Xiaomi MiMo och testarbetaren Qodo) står i
-  `docs/specs/MODELLROLLER.md`: aldrig nycklar eller kunddata till en modell,
-  utanför EU är tillåtet utom klassen `las-stor` (bara Vertex AI i EU), och
+  `docs/specs/MODELLROLLER.md`: aldrig nycklar till en modell, kunddata och
+  personuppgifter får behandlas av alla leverantörer, även DeepSeek och MiMo
+  (Tobias 2026-11-06, migration 241), utanför EU är tillåtet utom klassen
+  `las-stor` (bara Vertex AI i EU), och
   byggaren är aldrig granskare.
 - Om ett försök misslyckas ska uppgiften omklassificeras och modell eller
   strategi väljas om. Gör aldrig en blind rerun.

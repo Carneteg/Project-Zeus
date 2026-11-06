@@ -19,9 +19,9 @@ const INST_SCHEMAN={
  zeus_installning_logg:@contract("views/zeus_installning_logg.row.schema.json")
 };
 const INST_ANGRA_KONTRAKT={args:@contract("rpc/zeus_installning_angra.args.schema.json"),svar:@contract("rpc/zeus_installning_angra.response.schema.json")};
-// Ångra hålls avstängt som i nuvarande sida (UNDO_MIGRATION_READY=false): migration 039 står under
-// ej_i_drift i supabase/migrations/STATUS.json. Slå på först när 039 är verifierad i drift.
-const INST_ANGRA_PA=false;
+// Ångra är på som i nuvarande sida (UNDO_MIGRATION_READY): migration 039 står under i_drift i
+// supabase/migrations/STATUS.json (driftsatt 2026-11-06). test-v3-installningar kräver att flaggan följer STATUS.json.
+const INST_ANGRA_PA=true;
 // Samma primärnycklar, fältnamn och schemafält som nuvarande sida; test-v3-installningar kräver att de är lika.
 const INST_PK={zeus_workspaces:['id'],zeus_providers:['id'],zeus_routing:['id'],zeus_model_locks:['id'],zeus_model_prices:['provider','model'],zeus_model_price_schedule:['provider','model','giltig_fran'],zeus_klasser:['klass'],zeus_installningar:['nyckel'],agent_schedules:['id']};
 const INST_FALT={name:'Namn',purpose:'Syfte',phase:'Fas',repo_url:'GitHub-adress',database_ref:'Databasreferens',site_url:'Webbadress',rules:'Regler',mandate:'Mandat',status:'Status',is_test:'Testarbetsyta',monthly_budget_sek:'Månadsbudget (kr)',tillatna_leverantorer:'Tillåtna leverantörer',vaxel_pa:'Modellvalet aktiverat',aktiv:'Aktiv',personuppgifter_ok:'Personuppgifter tillåtna',namn:'Namn',anteckning:'Anteckning',klass:'Uppgiftsklass',ordning:'Ordning',provider:'Leverantör',model:'Modell-id',verktyg:'Tillåtna verktyg',orsak:'Orsak till lås',giltig_till:'Gäller till (datum och tid)',tier:'Nivå',sek_per_mtok_in:'Inmatning: kr / miljon tokens',sek_per_mtok_out:'Svar: kr / miljon tokens',sek_per_mtok_cache_las:'Cacheläsning: kr / miljon tokens',sek_per_mtok_cache_skriv:'Cacheskrivning: kr / miljon tokens',lang_kontext_troskel:'Tröskel för långt underlag',lang_kontext_faktor:'Prisfaktor för långt underlag',kalla:'Priskälla',kontrollerad_den:'Pris kontrollerat datum',giltig_fran:'Gäller från (datum och tid)',beskrivning:'Beskrivning',max_tokens_tak:'Token-tak',varde:'Värde',goal:'Uppdrag',run_at:'Tid (Europe/Stockholm)',run_dow:'Veckodag (0–6, tomt = varje dag)',run_dom:'Dag i månaden (1–31, tomt = varje dag)',enabled:'Aktivt',budget_gated:'Budgetvillkor',requires_capability:'Krävd köragentförmåga',workspace_id:'Arbetsyta'};

@@ -115,7 +115,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "ca44f36919ce96d0b44738b1085fd19d7c3912c1b5d8462ff50921415f1a7873",
+    "providers.json": "8d6fb445d959cfa4f1520225ad4b561cffa6e48b126e7192159c828323941ff6",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -763,7 +763,7 @@ class Leverantorer(unittest.TestCase):
         self.assertEqual(self.prov["availability_policy"]["default_runtime_mode"], "shadow")
         self.assertTrue(self.prov["availability_policy"]["requires_generation"])
         self.assertFalse(self.prov["availability_policy"]["snapshot_rpc_installed_by_this_change"])
-        implemented = {"anthropic", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"}
+        implemented = {"anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"}
         for provider in self.prov["leverantorer"]:
             state = provider["availability"]
             self.assertTrue(state["catalogued"])
@@ -784,7 +784,9 @@ class Leverantorer(unittest.TestCase):
                     found = re.findall(r"'([a-z_]+)'", m.group(1))
             self.assertEqual(found, expected, slug)
         self.assertNotIn("moonshot", self.prov["standard_tillatna"]["mingle"], "0.8: inte Moonshot i mingle")
-        # Tobias beslut 2026-10-12: Mistral tillåts ingenstans förrän han slår på den.
+        # Tobias beslut 2026-10-12: Mistral tillåts ingenstans förrän han slår på den. Det gäller standardlistorna (038)
+        # och arbetsytor som zeus, refraim, mingle och aurefold; arbetsytan projekt får Mistral genom 241 (Tobias
+        # 2026-11-06: "alla modeller kan hantera polymorphic"), med listan räknad ur databasen (test_..._241).
         for slug, ids in self.prov["standard_tillatna"].items():
             self.assertNotIn("mistral", ids, slug)
         self.assertNotRegex(self.all_sql, r"tillatna_leverantorer\s*=\s*(?:array\[[^\]]*'mistral'|array_append\([^)]*'mistral'|"
@@ -792,8 +794,8 @@ class Leverantorer(unittest.TestCase):
 
     def test_personuppgiftssparren_ar_borttagen_for_alla_228(self):
         """Tobias 2026-11-05: spärren för personuppgifter tas bort, för alla leverantörer."""
-        # DeepSeek och MiMo behåller false: den driftsatta växeln läser kolumnen (granskningen av #546, P2).
-        self.assertEqual([p["id"] for p in self.prov["leverantorer"] if p["personuppgifter_ok"] is not True], ["deepseek", "xiaomi_mimo"])
+        # 241 (Tobias 2026-11-06): även DeepSeek och MiMo har true; 228 behöll false för dem.
+        self.assertEqual([p["id"] for p in self.prov["leverantorer"] if p["personuppgifter_ok"] is not True], [])
         sql = (MIGRATIONS / "228_personuppgifter_nya_leverantorer.sql").read_text(encoding="utf-8")
         self.assertIn("update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo');", sql)
         self.assertIn("not exists (select 1 from zeus_providers where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo'))", sql)
@@ -804,6 +806,45 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("create trigger zeus_datakategori_markera_cellorder after insert or update of task_id or delete on zeus_byggorder", sql)
         schema = load("vaxel/request.schema.json")
         self.assertNotIn("utan_personuppgifter", schema["properties"])
+
+    def test_kunddataspärren_ar_borttagen_241(self):
+        """Tobias 2026-11-06: "jag säger att deepseek och xiao är okey att hantera det hela ändå, så inga begränsningar"."""
+        sql = (MIGRATIONS / "241_deepseek_mimo_utan_sparr.sql").read_text(encoding="utf-8")
+        self.assertIn("jag säger att deepseek och xiao är okey att hantera det hela ändå, så inga begränsningar", sql)
+        # Spärren överst: 228 krävs innan något ändras.
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        self.assertIn("raise exception '241 kräver 228", forsta.group(0))
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+        self.assertIn("update zeus_providers set personuppgifter_ok = true where id in ('deepseek', 'xiaomi_mimo') and not personuppgifter_ok;", sql)
+        self.assertIn("alter table zeus_workspaces drop constraint if exists zeus_workspaces_kunddata_check;", sql)
+        self.assertIn("where cardinality(tillatna_leverantorer) > 0 and not ('deepseek' = any(tillatna_leverantorer));", sql)
+        self.assertIn("where cardinality(tillatna_leverantorer) > 0 and not ('xiaomi_mimo' = any(tillatna_leverantorer));", sql)
+        # Oförändrat: ingen routningsrad ändras och las-stor-spärren rörs inte; inga drop av data.
+        # Satserna som körs vid installationen (utan funktionskroppar och självtestens återrullade prov).
+        satser = re.sub(r"\$\$.*?\$\$", "", sql, flags=re.S)
+        satser = "\n".join(r for r in satser.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(satser, r"(?i)zeus_routing|zeus_las_stor_guard", "routningen och las-stor rörs inte")
+        self.assertNotRegex(satser, r"(?i)\bdrop\s+(table|column|function)\b|\btruncate\b|\bdelete\s+from\b", "inga drop eller delete")
+        # Tobias 2026-11-06: "alla modeller kan hantera polymorphic": projekt får varje leverantör som växeln kan anropa
+        # eller som är tillåten i en annan arbetsyta, även Mistral, räknat ur databasen.
+        self.assertIn("alla modeller kan hantera polymorphic", sql)
+        self.assertIn("where (p.id = any(zeus_vaxel_implementerade())", sql)
+        self.assertIn(" where w.slug = 'projekt'\n", sql)
+        self.assertIn("'mistral', 'anthropic', 'gemini_vertex_eu', 'moonshot', 'deepseek', 'xiaomi_mimo'", sql)
+        # Cellvarianterna är exakt de vanliga proven.
+        self.assertIn("  select zeus_modell_anropbar(p_provider, p_model)  -- 241", sql)
+        self.assertIn("  select zeus_modell_valbar(p_klass, p_provider, p_model)  -- 241", sql)
+        self.assertIn("create or replace function zeus_selftest_utan_sparr_241()", sql)
+        self.assertIn('"$DIR/utan_sparr_241.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("241", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("Kör efter 228", status["driftordning"]["241"])
+        # Växeln: ingen kunddataspärr.
+        for f in ("contract.ts", "core.ts", "index.ts"):
+            src = "\n".join(r for r in (VAXEL / f).read_text(encoding="utf-8").splitlines()
+                            if not r.lstrip().startswith(("//", "*")))
+            self.assertNotRegex(src, r"KUNDDATA|kunddataSkip|egenCell|nyckelArbetsyta|zeus_vaxel_egen_cell|datakategori", f)
 
     def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
         """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,

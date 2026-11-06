@@ -424,5 +424,47 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert(JSON.parse(read('v3/PARITET.json')).rader.find((r) => r.id === 'cockpit.agenter').funktion.includes('zeus_agent_aktivitet'), 'PARITET nämner vyn');
   }
 
+  // ---- Tobias 2026-11-06: elva leverantörer (225, 228, 241, 244) och upp till 14 får var sin plats ----
+  // Den gamla koden tog CK_D_POS[i%9], så leverantör 10 och 11 hamnade ovanpå 1 och 2. Etiketternas rutor
+  // räknas ur den ritade SVG:n med en bred uppskattning (DejaVu Sans, som i CI): namnet 8,2 och underraden
+  // 7,4 enheter per tecken. Rutorna får inte överlappa varandra, någon nods kropp, navet eller händelseloggen.
+  {
+    const ELVA = [['anthropic', 'Anthropic (Claude)'], ['openai', 'OpenAI (GPT)'], ['gemini_aistudio', 'Google Gemini (AI Studio)'], ['gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)'],
+      ['moonshot', 'Moonshot (Kimi K3)'], ['deepinfra', 'DeepInfra (Kimi K3)'], ['nebius', 'Nebius Token Factory (Kimi K3, EU)'], ['mistral', 'Mistral (EU)'], ['jev', 'Jev (TypeSafe AI)'],
+      ['deepseek', 'DeepSeek (V4 Flash)'], ['xiaomi_mimo', 'Xiaomi MiMo (V2.5 Pro)']];
+    // zeus_providers.id är en enum (nya leverantörer kommer via migration); nummer 12–14 syns som i en
+    // framtida migration före kontraktet: bara i budgeten, med id som namn (kortat till 20 tecken på kartan).
+    const FRAMTIDA = ['framtida_leverantor_a', 'framtida_leverantor_b', 'framtida_leverantor_c'];
+    const lev = ([id, namn], i) => ({ id, namn, api: 'openai_chat', region: 'eu', nyckelformat: 'api_nyckel', personuppgifter_ok: false, aktiv: i % 4 !== 3, anteckning: null, updated_at: min(60) });
+    const rutor = (svg) => svg.split('<g class="nod').slice(1).map((g) => {
+      const k = g.match(/<circle class="kropp[^"]*" cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/), [x, y, r] = k.slice(1).map(Number);
+      const id = (g.match(/data-ck-nodg="([^"]+)"/) || [0, 'hub'])[1];
+      const t = [...g.matchAll(/<text class="(nod-namn|nod-sub)[^"]*" x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)].map(([, kl, tx, ty, txt]) => {
+        const w = txt.replace(/&[a-z]+;|&#\d+;/g, '_').length * (kl === 'nod-namn' ? 8.2 : 7.4), h = kl === 'nod-namn' ? 14 : 11;
+        return [+tx - w / 2, +ty - h, +tx + w / 2, +ty + 3];
+      });
+      return { id, pos: x + ',' + y, kropp: [x - r, y - r, x + r, y + r], t };
+    });
+    const over = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    // 19: två fler än de 17 fasta platserna; de läggs på en extra rad och viewBox växer.
+    for (const extra of [[], FRAMTIDA, FRAMTIDA.concat(['framtida_d', 'framtida_e', 'framtida_f', 'framtida_g', 'framtida_h'])]) {
+      const g = grund(), lista = ELVA.concat(extra); g.zeus_providers = ELVA.map(lev);
+      for (const p of extra) g.zeus_modell_budget_status.push({ ...g.zeus_modell_budget_status[0], provider: p, forbrukat_manad_sek: 5, kvar_manad_sek: 895 });
+      const es = setup(g); await es.ctx.vyCockpit();
+      const svg = es.h().slice(es.h().indexOf('<svg class="ck-svg"'), es.h().indexOf('</svg>'));
+      const vb = svg.match(/viewBox="0 0 (\d+) (\d+)"/).slice(1).map(Number);
+      const r = rutor(svg), levr = r.filter((n) => n.id.startsWith('lev:'));
+      assert.equal(levr.length, lista.length, lista.length + ' leverantörsnoder');
+      assert(r.some((n) => n.id === 'hub') && r.some((n) => n.id === 'kp'), 'navet och händelseloggen finns med i prövningen');
+      assert.equal(new Set(levr.map((n) => n.pos)).size, lista.length, lista.length + ' leverantörer: var sin plats, ingen nod på en annan');
+      const krock = [];
+      r.forEach((a, i) => r.forEach((b, j) => { if (i === j) return;
+        for (const q of a.t) { if (over(q, b.kropp)) krock.push(a.id + ' etikett över ' + b.id); if (j > i) for (const q2 of b.t) if (over(q, q2)) krock.push(a.id + ' etikett mot ' + b.id); } }));
+      assert.deepEqual(krock, [], lista.length + ' leverantörer: inga etiketter krockar');
+      assert.equal(vb[1], lista.length > 17 ? 696 : 560, lista.length + ' leverantörer: viewBox växer bara efter 17');
+      for (const n of r) for (const q of n.t.concat([n.kropp])) assert(q[0] >= 0 && q[2] <= vb[0] && q[1] >= 0 && q[3] <= vb[1], lista.length + ' leverantörer: ' + n.id + ' ryms i viewBox');
+    }
+  }
+
   console.log('test-v3-cockpit: ok');
 })().catch((e) => { console.error('test-v3-cockpit: FEL', e.message); process.exit(1); });

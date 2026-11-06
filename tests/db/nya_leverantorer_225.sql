@@ -1,7 +1,8 @@
 -- 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp. Självtestet zeus_selftest_nya_leverantorer_225 ska
--- vara grönt i alla sju delar: leverantörerna finns (personuppgifter_ok = true efter 228, Tobias 2026-11-05), routningen ligger sist i rollens
+-- vara grönt i alla sju delar: leverantörerna finns (personuppgifter_ok = true efter 241, Tobias 2026-11-06), routningen ligger sist i rollens
 -- klasser med pris, las-stor är kvar bara i Vertex EU, adresserna godtar bara leverantörens egna värdar,
--- nycklarna kan sparas (leverantörerna bara i zeus efter 228) och modellerna är inte anropbara för byggordrar, med eller utan nyckel i projekt (228: kunddata). Provet kräver
+-- nycklarna kan sparas (leverantörerna i alla arbetsytor med leverantörslista efter 241) och modellerna är anropbara för byggordrar
+-- bara med nyckel i projekt (241: ingen kunddataspärr). Provet kräver
 -- också att routningen, inställningarna och nycklarna är oförändrade efteråt. Allt rullas tillbaka. Körs av
 -- tests/db/selftest.sh.
 \set ON_ERROR_STOP on
