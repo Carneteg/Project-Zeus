@@ -15,6 +15,9 @@ $Q -d postgres -c "drop database if exists $DB" -c "create database $DB"
 $Q -d postgres -c "do \$\$ begin
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 exception when duplicate_object then null; end \$\$"
+# PostgREST:s inloggningsroll som i Supabase (239 prövar ägarens väg med session_user authenticator).
+$Q -d postgres -c "do \$\$ begin create role authenticator noinherit nologin;
+exception when duplicate_object then null; end \$\$" -c "grant anon, authenticated, service_role to authenticator"
 $Q -d "$DB" -f "$DIR/supabase_stubs.sql"
 
 applicera() {
@@ -174,6 +177,28 @@ else
 fi
 # 243: spärren överst (kräver 230) och omkörningen.
 if ! ZEUS_TEST_DB="$DB" sh "$DIR/kanvas_ordning_243.sh"; then fail=1; fi
+# 237: den gemensamma provtabellen för skyddade sökvägar (samma som tests/test_skydd_237.py kör mot path_allowed).
+if ! $Q -d "$DB" -v tabell="$(cat "$REPO/tests/fixtures/skyddade_sokvagar_237.json")" -f "$DIR/skydd_237.sql" >/dev/null; then echo "skyddade sökvägar 237 misslyckades" >&2; fail=1; else echo "skyddade sökvägar 237: ok"; fi
+# 237: ägarens riktiga väg (session_user authenticator), som 239:s edge_agare_239.sql.
+# Antalet räknas: filen skriver "ägarens väg 237: n/n" och nekar själv om något prov är rött eller saknas.
+if ! a237=$(psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/projektimport_agare_237.sql" 2>&1); then echo "ägarens väg 237 misslyckades: $a237" >&2; fail=1
+else
+  r237=$(printf '%s\n' "$a237" | sed -n 's/.*ägarens väg 237: \([0-9]*\/[0-9]*\).*/\1/p' | tail -1)
+  t237=$(psql -X -A -t -q -d "$DB" -c "select count(*) from pg_proc where proname = 'zeus_selftest_projektimport_237'")
+  echo "ägarens väg 237: ${r237:-okänt}"
+  if [ -z "$r237" ] || [ "${r237%/*}" != "${r237#*/}" ] || [ "$t237" != "1" ]; then echo "ägarens väg 237: fel antal ($r237)" >&2; fail=1; fi
+fi
+# 237: mutationsprov för importen, baslinjen och grindarna före Proceed.
+# Antalet räknas: varje fångad mutation skriver en rad "... fångas av ...", och det ska vara lika många som anropen i filen.
+if ! m237=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/projektimport_mutation_237.sql"); then echo "mutationsprov 237 misslyckades" >&2; fail=1
+else
+  n237=$(printf '%s\n' "$m237" | grep -c ' fångas av ' || true)
+  v237=$(grep -c '^select pg_temp\.mutera(' "$DIR/projektimport_mutation_237.sql")
+  echo "mutationsprov 237: $n237/$v237, tömning nekas i 7 tabeller (2 mutationer)"
+  if [ "$n237" != "$v237" ]; then echo "mutationsprov 237: $n237 av $v237 mutationer fångades" >&2; fail=1; fi
+fi
+# 237 (Qodo #560, fynd 7): två samtidiga importer prövar totaltaket en i taget (rullas tillbaka).
+if ! sh "$DIR/projektimport_samtidig_237.sh"; then fail=1; fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
