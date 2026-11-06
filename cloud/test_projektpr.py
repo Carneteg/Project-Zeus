@@ -215,6 +215,38 @@ class Flodet(unittest.TestCase):
         gh.statuses = [{'context': 'Vercel', 'state': 'success'}]
         self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'rod')
 
+    def test_forhandsvisningsjobbet_avgor_inte(self):
+        # PR #572-#574: allt var grönt utom zeus-forhandsvisning.yml, som inte är en obligatorisk kontroll.
+        gh = FakeGitHub(ci='success')
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'failure',
+                          'app': {'slug': 'github-actions'}}]
+        lage, rader = pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)
+        self.assertEqual(lage, 'gron')
+        self.assertIn('forhandsvisning (inte obligatorisk, avgör inte): failure', rader)
+
+    def test_pagaende_forhandsvisning_later_inte_ci_vanta(self):
+        gh = FakeGitHub(ci='success')
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'in_progress', 'conclusion': None,
+                          'app': {'slug': 'github-actions'}}]
+        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'gron')
+
+    def test_bara_forhandsvisning_ar_ingen_ci(self):
+        gh = FakeGitHub(ci=None)
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'success',
+                          'app': {'slug': 'github-actions'}}]
+        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'ingen')
+
+    def test_rott_kontraktsjobb_avgor_fortfarande(self):
+        gh = FakeGitHub(ci='success')
+        gh.andra_runs = [
+            {'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'success', 'app': {'slug': 'github-actions'}},
+            {'name': 'Kontrakt, Sites, databas och worker', 'status': 'completed', 'conclusion': 'failure',
+             'app': {'slug': 'github-actions'}},
+        ]
+        lage, rader = pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)
+        self.assertEqual(lage, 'rod')
+        self.assertIn('Kontrakt, Sites, databas och worker: failure', rader)
+
     def test_bara_andras_status_ar_ingen_ci(self):
         gh = FakeGitHub(ci=None)
         gh.statuses = [{'context': 'Vercel', 'state': 'success'}]
