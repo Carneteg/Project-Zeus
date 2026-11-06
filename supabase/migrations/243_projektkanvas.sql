@@ -312,17 +312,22 @@ create or replace function zeus_kanvas_omdirigera_tak_sek()
 returns numeric language sql immutable set search_path = public as $$ select 2::numeric $$;
 
 -- Tar bort nyckelliknande strängar ur text som går till en modell (API-nycklar, tokens, JWT, privata nycklar).
--- Samma mönster som maskeringen i safety_v2.py (_HEMLIGA_MONSTER, utom personnummer och kortnummer: kunddata får gå
--- till leverantörerna, beslut 2026-11-06): sk-, sb_secret_, [rsp]k_live_/_test_, whsec_, gh*_, github_pat_, glpat-,
--- AIza, xox*-, AKIA, JWT, privata nycklar, lösenordet i en URL (https://user:x@host, postgres://u:x@host), nyckel =
--- värde, Slacks webhook-URL:er (hooks.slack.com/services/...) och Bearer-token. En URL utan användarnamn
--- (redis://:x@host) räknas också. Efter en etikett (password, passwd, pwd, lösenord, token, secret, api key/api_key/
--- apikey, nyckel, authorization, credential(s), private key, access key, med fler tecken i namnet före skiljetecknet
--- som i AWS_SECRET_ACCESS_KEY=, DJANGO_SECRET_KEY = och secret_key:, samt pw och auth i början av ett ord; som
--- JSON-nyckel med citattecken före : också) tas hela värdet bort, hur kort det än är (som safety_v2:s \S+): ett
--- värde inom "..." (också med \" inuti) eller '...' (citattecknen står kvar), annars allt fram till blanksteg (ett
--- avslutande , eller ; står kvar). Schemat Basic, Bearer, Token eller Digest efter etiketten står kvar och värdet tas
--- bort. Ett ensamt Bearer följt av ett värde tas bort oavsett längd. Bara platshållaren [nyckel borttagen] hoppas över.
+-- Bygger på mönstren i safety_v2.py (_HEMLIGA_MONSTER) men är inte identisk med den: personnummer och kortnummer tas
+-- inte bort (kunddata får gå till leverantörerna, beslut 2026-11-06), och etiketterna är fler och snävare (se nedan).
+-- Kända nycklar: sk-, sb_secret_, [rsp]k_live_/_test_, whsec_, gh*_, github_pat_, glpat-, AIza, xox*-, AKIA, JWT,
+-- privata nycklar och Slacks webhook-URL:er (hooks.slack.com/services/...). Lösenordet i en URL (https://user:x@host,
+-- postgres://u:x@host, redis://:x@host utan användarnamn). Efter en etikett tas hela värdet bort, hur kort det än är:
+--   * långa etiketter (password, passwd, pwd, lösenord, token, secret, api key/api_key/apikey, nyckel, authorization,
+--     credential(s), private key, access key), med : eller =; namnet får fortsätta bara i delar efter _ eller - i
+--     miljövariabelstil (AWS_SECRET_ACCESS_KEY, SECRET_KEY_BASE, X-Api-Key, client_secret, clientSecret), aldrig med
+--     bokstäver direkt efter ordet, så att vanlig text som Nyckeltal:, Tokens:, Secretary:, Lösenordsbyte: och
+--     Passwordless: står kvar;
+--   * korta etiketter (pw, pass, auth, key) bara som eget ord eller del efter _ eller - och bara med =
+--     (SUPABASE_SERVICE_ROLE_KEY=, PASS=, key=, auth=), så att Auth: klar, author: och monkey= står kvar;
+--   * som JSON-nyckel med citattecken före : också. Ett värde inom "..." (också med \" inuti) eller '...'
+--     (citattecknen står kvar), annars allt fram till blanksteg (ett avslutande , eller ; står kvar). Schemat Basic,
+--     Bearer, Token eller Digest efter etiketten står kvar och värdet tas bort.
+-- Ett ensamt Bearer följt av ett värde tas bort oavsett längd. Bara platshållaren [nyckel borttagen] hoppas över.
 create or replace function zeus_kanvas_utan_nycklar(t text)
 returns text language sql immutable set search_path = public as $$
   select regexp_replace(
@@ -341,18 +346,18 @@ returns text language sql immutable set search_path = public as $$
            -- lösenordet i en URL
            '(\m[a-z][a-z0-9+.-]*://[^\s/:@]*:)[^\s/@]+@', '\1[nyckel borttagen]@', 'gi'),
          -- etikett = "värde"
-         '((\m(pw|auth)|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization|credentials?'
-         || '|private[_ -]?key|access[_ -]?key)[A-Za-z0-9_]*)["'']?\s*[:=]\s*'
+         '((((?<![a-z0-9])(pw|pass|auth|key)(?=["'']?\s*=))|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord'
+         || '|nyckel|authorization|credentials?|private[_ -]?key|access[_ -]?key)([_-][a-z0-9]+)*)["'']?\s*[:=]\s*'
          || '((basic|bearer|token|digest)\s+)?)"([^"\\]|\\.)*"',
          '\1"[nyckel borttagen]"', 'gi'),
          -- etikett = 'värde'
-         '((\m(pw|auth)|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization|credentials?'
-         || '|private[_ -]?key|access[_ -]?key)[A-Za-z0-9_]*)["'']?\s*[:=]\s*'
+         '((((?<![a-z0-9])(pw|pass|auth|key)(?=["'']?\s*=))|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord'
+         || '|nyckel|authorization|credentials?|private[_ -]?key|access[_ -]?key)([_-][a-z0-9]+)*)["'']?\s*[:=]\s*'
          || '((basic|bearer|token|digest)\s+)?)''[^'']*''',
          '\1''[nyckel borttagen]''', 'gi'),
          -- etikett = värde utan citattecken
-         '((\m(pw|auth)|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord|nyckel|authorization|credentials?'
-         || '|private[_ -]?key|access[_ -]?key)[A-Za-z0-9_]*)["'']?\s*[:=]\s*'
+         '((((?<![a-z0-9])(pw|pass|auth|key)(?=["'']?\s*=))|(api[_ -]?key|apikey|token|secret|password|passwd|pwd|lösenord'
+         || '|nyckel|authorization|credentials?|private[_ -]?key|access[_ -]?key)([_-][a-z0-9]+)*)["'']?\s*[:=]\s*'
          || '((basic|bearer|token|digest)\s+)?)(?!["'']?\[nyckel borttagen\]|(basic|bearer|token|digest)\s)\S*[^\s,;]',
          '\1[nyckel borttagen]', 'gi'),
          -- ett ensamt Bearer
@@ -2229,6 +2234,28 @@ begin
       ('https://:secret@host', 'https://:[nyckel borttagen]@host'),
       ('https://hooks.slack.com/services/T000/B000/XXXXyyyy', 'https://[nyckel borttagen]'),
       ('{"password":"a\"b c"}', '{"password":"[nyckel borttagen]"}'),
+      ('SUPABASE_SERVICE_ROLE_KEY=abc', 'SUPABASE_SERVICE_ROLE_KEY=[nyckel borttagen]'),
+      ('PASS=hej', 'PASS=[nyckel borttagen]'),
+      ('key=abc', 'key=[nyckel borttagen]'),
+      ('X-Api-Key: abc123', 'X-Api-Key: [nyckel borttagen]'),
+      ('client_secret=xyz', 'client_secret=[nyckel borttagen]'),
+      ('clientSecret: xyz', 'clientSecret: [nyckel borttagen]'),
+      -- vanlig text som inte får tvättas
+      ('Nyckeltal: 30 kunder', 'Nyckeltal: 30 kunder'),
+      ('Nyckelpersoner: Anna', 'Nyckelpersoner: Anna'),
+      ('Tokens: 120000', 'Tokens: 120000'),
+      ('tokenbudget: 50000', 'tokenbudget: 50000'),
+      ('Tokenkostnad = 2 kr', 'Tokenkostnad = 2 kr'),
+      ('Secretary: Eva', 'Secretary: Eva'),
+      ('Lösenordsbyte: varje månad', 'Lösenordsbyte: varje månad'),
+      ('Passwordless: ja', 'Passwordless: ja'),
+      ('Credentialing: klart', 'Credentialing: klart'),
+      ('apikeys: tre', 'apikeys: tre'),
+      ('Private keys: två', 'Private keys: två'),
+      ('Tokenizer=bpe', 'Tokenizer=bpe'),
+      ('Auth: klar', 'Auth: klar'),
+      ('bypass=1', 'bypass=1'),
+      ('monkey=5', 'monkey=5'),
       ('Kostnad: uppskattad 2 kr, Mått: 30', 'Kostnad: uppskattad 2 kr, Mått: 30')) x(inn, ut)
     loop
       if zeus_kanvas_utan_nycklar(fore) is distinct from detalj then
