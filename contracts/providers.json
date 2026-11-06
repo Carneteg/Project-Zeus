@@ -152,14 +152,14 @@
       "region": "okand",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": true,
-      "kan_anropas_av_vaxeln": false,
+      "kan_anropas_av_vaxeln": true,
       "availability": {
         "catalogued": true,
-        "implemented": false,
-        "tested": false,
+        "implemented": true,
+        "tested": true,
         "live_verified": false,
         "callable": false,
-        "execution_path": "owner_trial_only",
+        "execution_path": "vaxel_typat_beslut",
         "live_evidence": null
       }
     },
