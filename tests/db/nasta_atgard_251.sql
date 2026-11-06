@@ -124,8 +124,8 @@ select pg_temp.mutera251('zeus_nasta_atgard_ci_roda(text)', 'and substring(x fro
 rollback;
 -- L. Granskningens utredningsorder utan gräns: prov 9 rött.
 begin;
-select pg_temp.mutera251('zeus_byggorder_granskad(uuid,boolean,text)', 'if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) and',
-  'if v_ci is not null and', array[9], 'granskningen utan gräns');
+select pg_temp.mutera251('zeus_byggorder_granskad(uuid,boolean,text)', 'if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) then',
+  'if v_ci is not null then', array[9], 'granskningen utan gräns');
 rollback;
 -- M. Backfillen utan nödstoppet: prov 11 rött.
 begin;
@@ -159,6 +159,21 @@ begin;
 select pg_temp.mutera251('zeus_nasta_atgard_backfill_251()', E'          or exists (select 1 from zeus_sjalvandring s where s.vad = ''nasta_atgard'' and s.nyckel = ''aterupptagen:'' || o.id)\n          then',
   E'          and false\n          then',
   array[12], 'backfill utan spärren en gång per order');
+rollback;
+-- R. Det ersatta uppdragets reservation räknas inte till godo: prov 2 rött (gaffeln budget i stället för utredningsorder).
+begin;
+select pg_temp.mutera251('zeus_nasta_atgard_utredningsorder(uuid,uuid,text,text)', 'if o.budget_sek > zeus_byggplan_kvar(o.project_id) + v_kredit then',
+  'if o.budget_sek > zeus_byggplan_kvar(o.project_id) then', array[2], 'utan kredit för det ersatta uppdraget');
+rollback;
+-- S. Ett uppdrag som inte körs ersätts ändå: prov 2 rött.
+begin;
+select pg_temp.mutera251('zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'if v_uppdrag.id is null or v_uppdrag.status <> ''running'' then',
+  'if false then', array[2], 'uppdrag som inte körs ersätts');
+rollback;
+-- T. CI-bevisen kortas bort ur ett långt mål: prov 8 rött.
+begin;
+select pg_temp.mutera251('zeus_byggorder_granskad(uuid,boolean,text)', 'left(case when v_ci is null then o.mal else left(o.mal, 3800 - length(v_ci)) end',
+  'left(o.mal', array[8], 'CI-bevisen kortas bort');
 rollback;
 -- P. Det misslyckade uppdraget avslutas inte (eskalerar i stället): prov 2 rött.
 begin;

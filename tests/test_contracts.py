@@ -968,7 +968,18 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("('bygge.utredning_max', '1', '1', 'heltal', 0, 1,", sql)
         # 2. Röda prov: CI-bevisen i rättningen och utredningsordern när rättningarna är slut, inom gränsen.
         self.assertIn("v_ci := zeus_nasta_atgard_ci_avsnitt(v_motiv);  -- 251", gr)
-        self.assertIn("if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) and o.budget_sek <= zeus_byggplan_kvar(o.project_id) then", gr)
+        self.assertIn("if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) then", gr)
+        # Granskningen av #587 (Qodo): det ersatta uppdragets reservation räknas till godo under budgetlåset, uppdraget
+        # avslutas bara om det fortfarande är samma körning, och CI-bevisen får plats före resten av målet.
+        uo = kropp(sql, "zeus_nasta_atgard_utredningsorder(p_order uuid, p_task uuid, p_typ text, p_orsak text)")
+        self.assertIn("perform zeus_byggorder_budget_las(o.id);", uo)
+        self.assertIn("if o.budget_sek > zeus_byggplan_kvar(o.project_id) + v_kredit then", uo)
+        self.assertIn("where t.id = p_task and t.id = o.task_id", uo)
+        self.assertIn("and claimed_by is not distinct from v_uppdrag.claimed_by and started_at is not distinct from v_uppdrag.started_at;", fb)
+        self.assertIn("left(case when v_ci is null then o.mal else left(o.mal, 3800 - length(v_ci)) end", gr)
+        # Upptagna leverantörer ger väntan (227), inte gaffeln nyckel.
+        self.assertIn("v_vanta := 'Utredningen (251): alla anropbara leverantörer utom '", fb)
+        self.assertIn("or zeus_byggorder_vantetak(o.id))", fb)
         # 249 först: spärren kräver 249:s granskning med miljöfelen, och 249:s ändringar finns kvar i 251:s kopia.
         self.assertIn("to_regprocedure('zeus_ci_bara_miljo(text)') is null", forsta.group(0))
         self.assertIn("not like '%zeus_miljo_omforsok_anvand(o.id)%'", forsta.group(0))

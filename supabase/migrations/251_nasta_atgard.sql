@@ -308,12 +308,17 @@ returns text language sql stable set search_path = public as $$
 $$;
 revoke all on function zeus_nasta_atgard_ci_avsnitt(text) from public, anon, authenticated, service_role;
 
--- Underlaget som utredningens byggare får (molnet skickar det som "Tidigare försök", högst 1 500 tecken).
+-- Underlaget som utredningens byggare får (molnet skickar det som "Tidigare försök", högst 1 500 tecken). CI-bevisen
+-- står före försöken, så att de inte kortas bort.
 create or replace function zeus_nasta_atgard_bevis(p_order uuid)
 returns text language sql stable security definer set search_path = public as $$
   select left('UTREDNING (251): samma fel har kommit igen, eller trappan eller rättningarna är slut. Ta först reda på '
     || 'orsaken innan du ändrar något: läs felen nedan, kör projektets prov lokalt (samma kommandon som CI) och jämför '
     || 'med vad de tidigare försöken gjorde. Välj ett annat angreppssätt än de försök som misslyckades.'
+    || coalesce(E'\n' || (
+         select zeus_nasta_atgard_ci_avsnitt(o.utfall) from zeus_byggorder o
+          where o.id = any(zeus_nasta_atgard_kedja(p_order)) and zeus_nasta_atgard_ci_avsnitt(o.utfall) is not null
+          order by o.forsok desc, o.created_at desc limit 1), '')
     || coalesce(E'\nMisslyckade försök:\n' || (
          select string_agg('- försök ' || f.id || ' (' || coalesce(f.provider || '/' || f.model, '?') || ', nivå '
                            || coalesce(f.niva::text, '?') || '): ' || coalesce(f.felsignatur, f.resultat)
@@ -322,10 +327,6 @@ returns text language sql stable security definer set search_path = public as $$
                   where x.order_id = any(zeus_nasta_atgard_kedja(p_order)) and x.resultat <> 'godkand' and not x.testfall
                     and not zeus_forsok_gammalt_bevis(x.felsignatur, x.skapad_at)
                   order by x.id desc limit 4) f), '')
-    || coalesce(E'\n' || (
-         select zeus_nasta_atgard_ci_avsnitt(o.utfall) from zeus_byggorder o
-          where o.id = any(zeus_nasta_atgard_kedja(p_order)) and zeus_nasta_atgard_ci_avsnitt(o.utfall) is not null
-          order by o.forsok desc, o.created_at desc limit 1), '')
     || coalesce(E'\nSenaste granskningen: ' || (
          select left(regexp_replace(o.utfall, '\s+', ' ', 'g'), 300) from zeus_byggorder o
           where o.id = any(zeus_nasta_atgard_kedja(p_order)) and o.id <> p_order and o.utfall is not null
@@ -365,6 +366,7 @@ declare
   o zeus_byggorder;
   v_ny uuid;
   v_orsak text := left(btrim(coalesce(p_orsak, 'okänd orsak')), 500);
+  v_kredit numeric;
 begin
   select * into o from zeus_byggorder where id = p_order for update;
   if o.id is null or p_typ not in ('samma_fel', 'trappan', 'order') then
@@ -373,10 +375,17 @@ begin
   if o.status not in ('planerad', 'byggs', 'underkand') then
     raise exception 'zeus_spärr: ordern är % och kan inte utredas', o.status;
   end if;
-  if o.budget_sek > zeus_byggplan_kvar(o.project_id) then
+  -- Granskningen av #587 (Qodo): det ersatta uppdraget (orderns eget, aktivt) reserverar sin budget i
+  -- zeus_projekt_reserverat tills det avslutas, så det räknas till godo; inga andra uppdrags reservationer räknas.
+  -- Budgetlåset (229) är taget, så ingen samtidig höjning eller order ändrar planens återstod under prövningen.
+  perform zeus_byggorder_budget_las(o.id);
+  v_kredit := coalesce((select t.budget_sek from agent_tasks t
+                         where t.id = p_task and t.id = o.task_id
+                           and t.status in ('pending', 'claimed', 'running', 'waiting_approval')), 0);
+  if o.budget_sek > zeus_byggplan_kvar(o.project_id) + v_kredit then
     insert into agent_events (task_id, event_type, data) values (p_task, 'nasta_atgard_utredning_nekad',
       jsonb_build_object('order', o.id, 'typ', p_typ, 'hinder', 'budget', 'budget_sek', o.budget_sek,
-                         'plan_kvar_sek', round(zeus_byggplan_kvar(o.project_id), 2)));
+                         'plan_kvar_sek', round(zeus_byggplan_kvar(o.project_id), 2), 'kredit_sek', v_kredit));
     return null;
   end if;
   perform set_config('zeus.byggorder_fn', '1', true);
@@ -387,7 +396,7 @@ begin
   end if;
   insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar, sokvagar, budget_sek)
   values (o.plan_id, o.project_id, o.del_nr, o.forsok + 1, o.id, o.titel,
-          left(left(o.mal, 2300) || E'\n\nUtredningsorder (251): ' || v_orsak || E'.\n' || zeus_nasta_atgard_bevis(o.id), 4000),
+          left(left(o.mal, 1900) || E'\n\nUtredningsorder (251): ' || v_orsak || E'.\n' || zeus_nasta_atgard_bevis(o.id), 4000),  -- plats för underlaget (högst 1 500)
           o.klart_nar, o.sokvagar, o.budget_sek)
   returning id into v_ny;
   perform set_config('zeus.byggorder_fn', '', true);
@@ -445,6 +454,7 @@ declare
   v_utr_niva int;  -- 251: den högsta nivån bland delens misslyckade försök
   v_misslyckade text[] := '{}';  -- 251: leverantörer med misslyckade försök på delen
   v_utr_order uuid;  -- 251: utredningsordern som tar över delen
+  v_uppdrag agent_tasks;  -- 251: uppdraget som ersätts, låst
   v_utr_hinder text;  -- 251: varför utredningsordern inte kunde läggas
 begin
   if zeus_request_role() not in ('service_role', '') then
@@ -533,6 +543,13 @@ begin
     v_utr := null;
   end if;
   if v_utr in ('samma_fel', 'trappan') then
+    -- Granskningen av #587 (Qodo): uppdraget låses och måste köras av den här körningen (running); det avslutas nedan
+    -- bara om status, claimed_by och started_at är desamma som när det låstes. Körs det inte längre skapas ingen
+    -- utredningsorder, och molnet ser ett uppdrag som inte är igång (227:s UppdragetInteIgang).
+    select * into v_uppdrag from agent_tasks where id = p_task for update;
+    if v_uppdrag.id is null or v_uppdrag.status <> 'running' then
+      raise exception 'zeus_spärr: uppdraget körs inte (%), ingen utredningsorder (251)', coalesce(v_uppdrag.status, 'saknas');
+    end if;
     v_utr_order := zeus_nasta_atgard_utredningsorder(o.id, p_task, v_utr,
       case when v_utr = 'samma_fel'
            then 'Samma fel (' || v_senaste[1].felsignatur || ') två gånger i rad på olika nivåer (försök ' || v_senaste[2].id
@@ -548,7 +565,11 @@ begin
       update agent_tasks
          set status = 'cancelled', completed_at = now(), i_felko = false,
              error = left('Ersatt av utredningsorder ' || v_utr_order || ' (251).', 2000)
-       where id = p_task and status in ('pending', 'claimed', 'running', 'failed');
+       where id = p_task and status = 'running'
+         and claimed_by is not distinct from v_uppdrag.claimed_by and started_at is not distinct from v_uppdrag.started_at;
+      if not found then
+        raise exception 'zeus_spärr: uppdraget ändrades under förbedömningen (251)';
+      end if;
       perform set_config('zeus.uppdrag_fn', '', true);
       return jsonb_build_object('bygg', false, 'vanta', true, 'utredning', v_utr, 'utredningsorder', v_utr_order,
                                 'orsak', 'Förbedömningen (251): ' || v_utr || ', utredningsorder ' || v_utr_order || ' tar över delen.',
@@ -626,8 +647,8 @@ begin
     if v_utr is not null then
       -- 251: utredningsordern. Billigast per godkänt resultat bland modeller från leverantörer som inte misslyckades
       -- före den (den föregående orderns kedja, zeus_nasta_atgard_leverantorer) och inte har ett syskon som bygger; helst
-      -- på minst den högsta nivån som misslyckades, annars på lägsta nivån eller högre. Ingen utforskning och ingen
-      -- väntan: utredningen är redan ett byte. Budget, tak och granskare prövas som för trappans val nedan.
+      -- på minst den högsta nivån som misslyckades, annars på lägsta nivån eller högre. Ingen utforskning: utredningen
+      -- är redan ett byte. Budget, tak och granskare prövas som för trappans val nedan.
       v_misslyckade := coalesce(zeus_nasta_atgard_leverantorer(o.foregaende), '{}');  -- felen före utredningsordern
       v_utr_niva := greatest(v_niva, coalesce(zeus_nasta_atgard_niva(o.foregaende), v_niva));
       select f.provider, f.model, f.niva, p.prognos,
@@ -640,9 +661,21 @@ begin
                        and r.klass in ('koda-liten', 'koda-stor'))
          and zeus_modell_anropbar(f.provider, f.model)
          and not f.provider = any(v_misslyckade)
-         and not f.provider = any(coalesce(v_upptagna, '{}'::text[]))
+         and (not f.provider = any(coalesce(v_upptagna, '{}'::text[])) or zeus_byggorder_vantetak(o.id))
        order by (f.niva >= v_utr_niva) desc, per_godkand, p.prognos, f.provider, f.model
        limit 1;
+      -- Granskningen av #587 (Qodo): finns en anropbar annan leverantör som bara är upptagen av ett syskon väntar
+      -- utredningen som 227 (tills taket för väntan är nått, då väljs den ändå); gaffeln nyckel gäller bara när ingen
+      -- annan leverantör kan anropas alls.
+      if k.model is null and exists (
+           select 1 from zeus_modell_formaga f
+            where f.vag = 'api' and f.niva >= v_niva and zeus_modell_anropbar(f.provider, f.model)
+              and exists (select 1 from zeus_routing r where r.provider = f.provider and r.model = f.model
+                            and r.klass in ('koda-liten', 'koda-stor'))
+              and not f.provider = any(v_misslyckade)) then
+        v_vanta := 'Utredningen (251): alla anropbara leverantörer utom ' || coalesce(nullif(array_to_string(v_misslyckade, ', '), ''), '-')
+                   || ' har ett syskon som bygger, granskas eller körs (' || array_to_string(v_upptagna, ', ') || ').';
+      end if;
     else
     -- Steget: billigast per godkänt resultat (prognos / andel godkända, minst 0,2), inom budget och tak.
     for i in v_steg..3 loop
@@ -1020,7 +1053,8 @@ begin
     insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar,
                                 sokvagar, budget_sek)
     values (o.plan_id, o.project_id, o.del_nr, o.forsok + 1, o.id, o.titel,
-            left(o.mal || coalesce(E'\n\n' || v_ci, '')  -- 251: CI-bevisen före resten, så att de inte kortas bort
+            left(case when v_ci is null then o.mal else left(o.mal, 3800 - length(v_ci)) end  -- 251: plats för CI-bevisen
+                 || coalesce(E'\n\n' || v_ci, '')
                  || E'\n\nRättning ' || (o.forsok + 1) || ' av ' || v_max || '. Granskningen underkände förra försöket: '
                  || v_motiv, 4000),
             o.klart_nar, o.sokvagar, o.budget_sek)
@@ -1030,7 +1064,7 @@ begin
   end if;
   -- 251: rättningarna är slut och projektets egna tester föll. Nästa åtgärd är en utredningsorder (en rättning till,
   -- med en annan leverantör i förbedömningen och CI-bevisen i målet), högst en per plandel och inom planens återstod.
-  if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) and o.budget_sek <= zeus_byggplan_kvar(o.project_id) then  -- 251
+  if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) then  -- 251: budgeten prövas i zeus_nasta_atgard_utredningsorder
     perform set_config('zeus.byggorder_fn', '', true);
     v_nasta := zeus_nasta_atgard_utredningsorder(o.id, o.task_id, 'order',
       'Del ' || o.del_nr || ' underkändes ' || (o.forsok + 1) || ' gånger med röda prov i projektets CI');
@@ -1183,7 +1217,7 @@ declare
   r jsonb; v jsonb;
   ide uuid; p uuid; o uuid; tk uuid; ru uuid; tku uuid; r1 uuid; r2 uuid; r3 uuid; pl uuid;
   la text; ma1 text; na1 int; ma2 text; na2 int; xr record; ob zeus_byggorder;
-  msg text; n int; n2 int; v_fall_txt text;
+  msg text; msg2 text; n int; n2 int; v_fall_txt text;
   bed jsonb := jsonb_build_object('typ', 'kod', 'svarighet', 'medel', 'min_niva', 1, 'tokens_in', 20000, 'tokens_out', 2000,
                                   'minuter', 6, 'risk_tid', 'lag', 'dela', false, 'delningsforslag', '[]'::jsonb,
                                   'motivering', 'Selftest 251: en del som har misslyckats.');
@@ -1291,7 +1325,28 @@ begin
       insert into zeus_forsok (project_id, order_id, task_id, uppgiftstyp, niva, provider, model, kostnad_sek, minuter, resultat, felsignatur, sammanfattning, skapad_at)
       values (p, o, tk, 'bygg', na1, la, ma1, 4, 5, 'underkand', 'ci_rod', 'CI är röd: test: failure', now() - interval '10 minutes'),
              (p, o, tk, 'bygg', na2, la, ma2, 6, 5, 'underkand', 'ci_rod', 'CI är röd: test: failure', now() - interval '9 minutes');
-      update agent_tasks set status = 'running', started_at = now() where id = tk;
+      -- Ett uppdrag som inte körs (här väntande) ersätts inte: ingen utredningsorder (granskningen av #587).
+      msg2 := null;
+      begin
+        perform zeus_byggorder_forbedomning_spara(tk, bed);
+        msg2 := 'ett uppdrag som inte körs ersattes';
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: uppdraget körs inte%' then msg2 := 'uppdraget som inte körs: ' || sqlerrm; end if;
+      end;
+      if msg2 is null and (select count(*) from zeus_byggorder b where b.plan_id = pl) <> 1 then
+        msg2 := 'en utredningsorder lades för ett uppdrag som inte körs';
+      end if;
+      update agent_tasks set status = 'running', started_at = now(), claimed_at = now() where id = tk;
+      -- Planens återstod räcker bara när det ersatta uppdragets reservation (30 kr) räknas till godo: ett avslutat
+      -- uppdrag i projektet förbrukar allt utom 20 kr (granskningen av #587).
+      perform set_config('zeus.projekt_fn', '1', true);
+      insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status, cost_sek)
+      values ('Selftest 251: förbrukad budget', (select id from zeus_workspaces where slug = 'projekt'), 'projekt', 1, p, 'bygg',
+              'completed', greatest(zeus_byggplan_kvar(p) - 20, 0));
+      perform set_config('zeus.projekt_fn', '', true);
+      if msg2 is null and not (zeus_byggplan_kvar(p) < 30 and zeus_byggplan_kvar(p) + 30 >= 30) then
+        msg2 := 'uppställningen: planens återstod är ' || zeus_byggplan_kvar(p);
+      end if;
       msg := null;
       v := zeus_byggorder_forbedomning_spara(tk, bed);
       ru := (v ->> 'utredningsorder')::uuid;
@@ -1314,6 +1369,7 @@ begin
       elsif ob.mal not like '%Utredningsorder (251): Samma fel (ci_rod)%' or ob.mal not like '%UTREDNING (251)%' then
         msg := 'utredningsorderns mål saknar underlaget: ' || right(ob.mal, 300);
       end if;
+      msg := coalesce(msg2, msg);
       test := 'samma fel två gånger: en utredningsorder med eget uppdrag, ingen fråga och ingen eskalering';
       ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
@@ -1452,7 +1508,8 @@ begin
         msg := 'zeus_nasta_atgard_ci_roda läser CI-raden fel: ' || coalesce(zeus_nasta_atgard_ci_roda(ci)::text, 'null');
       end if;
       perform set_config('zeus.byggorder_fn', '1', true);
-      update zeus_byggorder set status = 'granskas' where id = o;
+      -- Ett mål med största tillåtna längd: CI-bevisen ska ändå finnas i rättningen (granskningen av #587).
+      update zeus_byggorder set status = 'granskas', mal = rpad(mal || ' ', 4000, 'x') where id = o;
       perform set_config('zeus.byggorder_fn', '', true);
       r := zeus_byggorder_granskad(o, false, ci);
       r1 := (r ->> 'rattning')::uuid;
