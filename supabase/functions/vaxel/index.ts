@@ -38,12 +38,12 @@
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
-  kaskadSkip, type KundUppdrag, type Kundkontext, nyckelArbetsyta, nyckelstatusFor, serviceRoleCaller, settingInt, shouldFallBack,
+  kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
-import { KUNDDATA_NYCKEL_ARBETSYTA, KUNDDATASPARR, OPENAI_FORMAT } from "./contract.ts";
+import { OPENAI_FORMAT } from "./contract.ts";
 import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
@@ -242,37 +242,8 @@ Deno.serve(async (req: Request) => {
     if (!order.length && !lasStor) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
     const aktiva = await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[];
-    // 228: kunddataspärren (standardnej). Växeln läser uppdraget själv; utan task_id, eller om läsningen misslyckas,
-    // är uppdraget null och DeepSeek och MiMo nekas.
-    let uppdrag: KundUppdrag = null;
-    if (r.task_id) {
-      try {
-        const t = await db(`agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=datakategori,workspace_id,projekt_id,board_project_id,status,goal`) as
-          { datakategori: unknown; workspace_id: unknown; projekt_id: unknown; board_project_id: unknown; status: unknown; goal: unknown }[];
-        uppdrag = t.length === 1 ? t[0] : null;
-      } catch { uppdrag = null; }
-    }
-    // Zeus egen cell slås upp i databasen (rpc/zeus_vaxel_egen_cell: sjalv och exakt repot; service_role läser inte
-    // zeus_projekt_infra direkt, 139), aldrig ur anropet. Cellens order ska bygga eller granskas med uppdraget.
-    // Ett läsfel ger false.
-    let egenCell = false;
-    let cellorderAktiv = false;
-    if (uppdrag && typeof uppdrag.projekt_id === "string") {
-      try {
-        egenCell = await db("rpc/zeus_vaxel_egen_cell", {
-          method: "POST", body: JSON.stringify({ p_projekt: uppdrag.projekt_id }),
-        }) === true;
-      } catch { egenCell = false; }
-      if (egenCell) {
-        try {
-          const o = await db(`zeus_byggorder?task_id=eq.${encodeURIComponent(String(r.task_id))}&select=status,project_id`) as
-            { status: unknown; project_id: unknown }[];
-          cellorderAktiv = o.some((x) => x.project_id === uppdrag!.projekt_id && (x.status === "byggs" || x.status === "granskas"));
-        } catch { cellorderAktiv = false; }
-      }
-    }
-    const kundkontext: Kundkontext = { workspace: r.workspace, workspaceId: wsId, exekverare: r.exekverare, uppdrag, egenCell,
-                                       cellorderAktiv };
+    // 241 (Tobias 2026-11-06, "inga begränsningar"): ingen kunddataspärr. DeepSeek och MiMo prövas som alla andra
+    // leverantörer mot anropets arbetsyta; växeln läser varken uppdragets datakategori eller Zeus egen cell.
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
     // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
     // Går statusen inte att läsa prövas leverantörerna som förut.
@@ -283,20 +254,6 @@ Deno.serve(async (req: Request) => {
     } catch { nycklar = []; }
     const nyckel = new Map<string, Nyckelstatus>();
     for (const k of nycklar) if (!nyckel.has(k.kind)) nyckel.set(k.kind, k);
-    // 228 (Qodo #546): för Zeus egen cell läses DeepSeeks och MiMos nycklar i arbetsytan zeus, och deras status läses
-    // där också, så att en gammal nyckel i anropets arbetsyta aldrig avgör.
-    const nyckelCell = new Map<string, Nyckelstatus>();
-    if (kundkontext.egenCell === true && r.workspace !== KUNDDATA_NYCKEL_ARBETSYTA) {
-      try {
-        const z = await db(`zeus_workspaces?slug=eq.${KUNDDATA_NYCKEL_ARBETSYTA}&select=id`) as { id: string }[];
-        if (z.length === 1) {
-          const zk = await db(`zeus_secrets?workspace_id=eq.${z[0].id}&aktiv=is.true&select=id,kind,status,senast_kontrollerad&order=nyckel_satt_den.desc`) as
-            Nyckelstatus[];
-          for (const k of zk) if (KUNDDATASPARR.includes(k.kind) && !nyckelCell.has(k.kind)) nyckelCell.set(k.kind, k);
-        }
-      } catch { /* statusen går inte att läsa: prövas som förut */ }
-    }
-    const nyckelMap = (route: Route) => nyckelArbetsyta(route, kundkontext) === r.workspace ? nyckel : nyckelCell;
     const viloMinuter = settingInt(settings, "vaxel.otillganglig_minuter", 60);
     // Research gör exakt ett HTTP-anrop (C1 §7.2d); annars högst två försök (#222).
     const maxForsok = research ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
@@ -322,7 +279,7 @@ Deno.serve(async (req: Request) => {
       const route = order[i];
       const steg = Math.min(i + 1, 10);
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
-      const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price, kundkontext);
+      const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);
       if (reason) { await skip(route, steg, reason); continue; }
       // Policy v1 is opt-in until attestations and activation are installed
       // atomically. Neither a catalog flag nor a saved key is a live receipt.
@@ -363,7 +320,7 @@ Deno.serve(async (req: Request) => {
             freshPriceSnapshot(current.price_snapshot, price!, now);
         } catch { return false; }
       };
-      const nyckelOrsak = keySkipReason(nyckelstatusFor(route, kundkontext, nyckel, nyckelCell), new Date(), viloMinuter);
+      const nyckelOrsak = keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
       if (nyckelOrsak) { await skip(route, steg, nyckelOrsak); continue; }
 
       // Leverantörer i OpenAI-format: översätt innan nyckeln läses, så att
@@ -394,10 +351,8 @@ Deno.serve(async (req: Request) => {
       }
       let key: string;
       try {
-        // 228: för Zeus egen cell ligger DeepSeeks och MiMos nycklar i arbetsytan zeus (de är inte tillåtna i projekt);
-        // statusen ovan prövades i samma arbetsyta.
         key = await db("rpc/zeus_edge_read_secret", {
-          method: "POST", body: JSON.stringify({ p_workspace: nyckelArbetsyta(route, kundkontext), p_kind: route.provider }),
+          method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_kind: route.provider }),
         }) as string;
       } catch {
         await skip(route, steg, `arbetsytan saknar nyckel för ${route.provider}`);
@@ -486,10 +441,9 @@ Deno.serve(async (req: Request) => {
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
           // resten av anropet och kommande anrop hoppar över leverantören.
           const otillganglig = providerUnavailable(status, data);
-          const nm = nyckelMap(route);
-          const k = nm.get(route.provider);
+          const k = nyckel.get(route.provider);
           if (otillganglig && k) {
-            nm.set(route.provider, { ...k, status: otillganglig, senast_kontrollerad: new Date().toISOString() });
+            nyckel.set(route.provider, { ...k, status: otillganglig, senast_kontrollerad: new Date().toISOString() });
             try {
               await db("rpc/zeus_edge_report_check", {
                 method: "POST",

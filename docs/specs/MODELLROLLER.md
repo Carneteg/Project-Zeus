@@ -1,56 +1,48 @@
 # Modellroller: när, hur och varför DeepSeek, Xiaomi MiMo och Qodo används
 
-**Status:** regelverk med migration 225 och 228 (ej i drift; kräver eget ja; 228 körs efter 225). Kompletterar
+**Status:** regelverk med migration 225, 228 och 241 (ej i drift; kräver eget ja; ordningen 225, 228, 241). Kompletterar
 `docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md` (rollerna i stort) och `MODELLRUTT-1`–`MODELLRUTT-7` i
 `docs/SAMARBETE.md`. Vid konflikt gäller säkerhets-, mandat-, budget- och isoleringsreglerna före modellvalet.
 
 **Beställt:** Tobias 2026-11-05: "Jag vill lägga in api nycklar för dessa. Tillse att zeus och du förstår syftena
 med dem och uppdaterar protokollen ... men också att jag kan klistra in nycklarna i zeus. ... Uppdatera cockpit och
 regelverket för när, hur och syftet är när dessa skall användas." Samma dag om var data får behandlas: "det är
-numera att köra utanför EU". Qodo: "Pilot först".
+numera att köra utanför EU". Qodo: "Pilot först". Tobias 2026-11-06 om kunddata: "jag säger att deepseek och xiao är
+okey att hantera det hela ändå, så inga begränsningar" (ersätter beslutet 2026-11-05 att de aldrig får kunddata), och
+samma dag: "alla modeller kan hantera polymorphic".
 
 ## 1. Regler som gäller alla tre
 
 1. **Aldrig nycklar.** Ingen nyckel, token eller hemlighet skickas till en modell, skrivs i en prompt, en commit,
    en logg eller ett testfall. Växeln vägrar ett anrop som innehåller en hemlighet (`containsSecret`).
-2. **Personuppgiftsspärren är borttagen** enligt Tobias beslut 2026-11-05 (migration 228), för alla leverantörer.
-   Varje rad i `zeus_providers` utom DeepSeek och MiMo har `personuppgifter_ok = true`, och **data till DeepSeek och MiMo kan behandlas
-   utanför EU** (DeepSeek i Kina, MiMo på en plats som inte är kontrollerad). **Kunddata är fortfarande spärrat:**
-   kunddata ingår inte i beslutet (Tobias 2026-11-05), så DeepSeek och MiMo får aldrig kunddata eller nycklar
-   (anteckningen i `zeus_providers` och `MODELLROLLER` i `_shared/uppdrag.ts`). **DeepSeek och MiMo används bara för
-   Zeus egen cell**: självbygget av Zeus egen kod och granskningen av det, i `zeus-sjalvbygge.yml`
-   (`cloud/projektbygge.py`, bara repoverktyg, container utan nät). Cellen är projektet `project-zeus` vars
-   `zeus_projekt_infra` har `sjalv = true` och exakt repot `Carneteg/Project-Zeus`; raden kan inte ändras eller tas
-   bort, och cellen har inga kunddata. Spärren är standardnej:
-   - **Databasen:** varje uppdrag är `kund`. `intern_kod` sätts bara ur ursprunget, aldrig ur fritext eller ett repo
-     som anroparen anger: uppdraget hör till cellen (`zeus_ar_egen_cell`), en byggorder i cellen pekar på det
-     (`zeus_byggorder.task_id`, satt av självbyggets väg `zeus_byggorder_uppdrag`), `source = 'projekt'`,
-     `projekt_typ = 'bygg'`, utan styrelseprojekt, schema, råd eller kundmarkör. En trigger på kopplingen märker
-     uppdraget utan att stoppa bygget, och en order som raderas eller pekas om ger uppdraget `kund` igen. En check
-     håller de två borta från alla arbetsytors tillåtna leverantörer utom `zeus`.
-   - **Ägarens val:** för cellens order (och bara den) räknas de två som anropbara och valbara när nyckel, pris och
-     tillåtelse finns i arbetsytan `zeus` (`zeus_modell_anropbar_cell`, `zeus_modell_valbar_cell`), i
-     `zeus_byggorder_valj_modell`, i den effektiva byggaren och därmed i dispatch och start. Har ordern ett uppdrag
-     ska det vara märkt `intern_kod` (`zeus_order_cellundantag`); en order vars märkning misslyckades får aldrig
-     modellen. Andra projekt påverkas inte.
-   - **Arbetaren kör aldrig intern kod:** `claim_next_task_ws` och `claim_specific_task_ws` lämnar aldrig ut ett
-     intern-kod-uppdrag, och får arbetaren ändå ett misslyckas det utan modellanrop. Lokala arbetare kan alltså inte
-     använda cellens modeller; det är avsiktligt.
-   - **Växeln** (`KUNDDATA_VILLKOR`): de två får bara ett anrop från `zeus-cloud` vars uppdrag växeln själv läser
-     som `intern_kod`, `claimed` eller `running`, i samma arbetsyta som anropet (`zeus` eller `projekt`), utan
-     `board_project_id`, inte en byggplan eller projektanalys, med cellen bekräftad av `rpc/zeus_vaxel_egen_cell` och en
-     cellorder som bygger eller granskas med uppdraget. Utan `task_id`, eller vid ett läsfel, nekas de. I arbetsytan
-     `projekt` släpps de igenom leverantörsfiltret som ett smalt undantag; nyckelns status prövas och nyckeln läses då
-     i arbetsytan `zeus` (`nyckelArbetsyta`), aldrig i en blandning av arbetsytor.
-   `personuppgifter_ok` är `false` för just de två, för att den växel som är i drift i dag fortfarande läser kolumnen.
-   Bakgrund: 225 satte `personuppgifter_ok = false` för de två, och växeln hoppade då över dem i varje steg om
-   anropet inte satte ett fält som ingen anropare satte. Med en nyckel i `projekt` valde modellvalet MiMo som
-   granskare (billigast i `granska`) medan växeln nekade den, och orderlåset gav `ingen_modell` (Qodos granskning av
-   #539). 228 tar bort spärren helt ur växeln (listan, provet och kontraktsfältet), så att den inte kan komma tillbaka
-   genom en flagga; kolumnen `personuppgifter_ok` visas fortfarande i Kommandobryggan men styr ingenting.
+2. **Ingen spärr för personuppgifter eller kunddata.** Personuppgiftsspärren togs bort för alla leverantörer enligt
+   Tobias beslut 2026-11-05 (migration 228). Kunddataspärren för DeepSeek och MiMo togs bort enligt Tobias beslut
+   2026-11-06 i chatten: *"jag säger att deepseek och xiao är okey att hantera det hela ändå, så inga begränsningar"*
+   (migration 241). Beslutet ersätter beslutet 2026-11-05 att DeepSeek och MiMo aldrig får kunddata. DeepSeek och MiMo
+   får därmed arbeta i alla arbetsytor och alla projekt (även Polymorphic, Mingle och Aurefold), med kunddata och
+   personuppgifter, precis som övriga leverantörer, och **data till dem kan behandlas utanför EU** (DeepSeek i Kina,
+   MiMo på en plats som inte är kontrollerad). Det betyder:
+   - **Databasen:** `personuppgifter_ok = true` för alla rader i `zeus_providers` (kolumnen är bara information).
+     De två står bland de tillåtna leverantörerna i varje arbetsyta som har en leverantörslista (zeus, projekt,
+     refraim, mingle, aurefold); 228:s check `zeus_workspaces_kunddata_check` är borttagen.
+   - **Modellvalet, dispatch och ägarens val** behandlar dem som övriga leverantörer: de är anropbara när nyckel,
+     pris och tillåtelse finns i projektets arbetsyta (`zeus_modell_anropbar`). 228:s cellvarianter
+     (`zeus_modell_anropbar_cell`, `zeus_modell_valbar_cell`) är i dag exakt de vanliga proven; ingen cellbegränsning.
+   - **Växeln** prövar dem som alla andra: arbetsytans lista, aktiv leverantör, pris, nyckel i anropets arbetsyta.
+     228:s `KUNDDATA_VILLKOR` och cellundantaget (nyckeln i arbetsytan `zeus`) är borttagna.
+   - `agent_tasks.datakategori` står kvar men styr inte leverantörsvalet. Den håller Zeus egen cell borta från
+     arbetaren: `claim_next_task_ws` och `claim_specific_task_ws` lämnar aldrig ut ett intern-kod-uppdrag, och cellen
+     byggs av `zeus-sjalvbygge.yml`.
+   - **Arbetsytan `projekt` (byggordrarna, även Polymorphic) tillåter alla leverantörer.** Tobias 2026-11-06: *"alla
+     modeller kan hantera polymorphic"*. 241 lägger till varje leverantör som växeln kan anropa
+     (`zeus_vaxel_implementerade`: Anthropic, Vertex EU, Moonshot, Mistral, DeepSeek, MiMo) eller som redan är tillåten
+     i en annan arbetsyta (OpenAI, Gemini AI Studio, DeepInfra, Nebius), även Mistral. En leverantör används ändå bara
+     när nyckel, pris och routning finns, som för alla.
+   Det som inte ändras: aldrig nycklar (punkt 1), `las-stor` bara i Vertex AI i EU (punkt 3) och ingen routningsordning
+   flyttas fram (de två står sist i sina klasser).
 3. **Utanför EU är tillåtet** (Tobias 2026-11-05), även för källkod, med ett undantag: **klassen `las-stor` är
    bara Vertex AI i EU** (migration 223, hårt stopp, ingen reserv). Spärren `zeus_las_stor_guard` nekar varje annan
-   leverantör i routningen, låsen och växelns logg. 225 och 228 ändrar inte det. Ägaren kan senare öppna frågan om
+   leverantör i routningen, låsen och växelns logg. 225, 228 och 241 ändrar inte det. Ägaren kan senare öppna frågan om
    `las-stor`; det kräver en egen migration och ett eget ja.
 4. **Byggare ≠ granskare.** Granskaren är en annan leverantör än byggaren (`MODELLRUTT-5`; modellvalet väljer
    granskare med `provider <> byggarens`). MiMo i klassen `granska` granskar alltså aldrig ett MiMo-bygge.
@@ -67,7 +59,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
 |---|---|
 | **Varför** | Mycket billig och kapabel öppen modell. Den sänker kostnaden per godkänt resultat där volymen är stor och kvalitetskravet är avgränsat. |
 | **När** | Asynkrona jobb i stora volymer där kostnaden avgör och ett fel fångas av ett prov: `klassa`, `sammanfatta`, `skriva`, `koda-liten`. |
-| **Inte** | Arkitektur, säkerhet, rotorsak (`MODELLRUTT-4`), slutgranskning, `las-stor`, publicering, kunddata. |
+| **Inte** | Arkitektur, säkerhet, rotorsak (`MODELLRUTT-4`), slutgranskning, `las-stor`, publicering, nycklar. Kunddata är tillåtet (241, Tobias 2026-11-06). |
 | **Hur** | Växeln i OpenAI-format mot `https://api.deepseek.com` (`leverantor.deepseek.bas_url`; bara DeepSeeks egna adresser godtas). Modell `deepseek-flash` (DeepSeeks alias som i dag pekar på V4.1 Flash; priset kontrolleras igen när aliaset byter modell). Leverantören tänker som standard (resonemang), och resonemangets tokens räknas som utdata. |
 | **Ordning** | Sist i de fyra klasserna. Den flyttas fram av rekommendationen (billigast *godkända* först, 0.9) när den klarat klassens provuppgifter, eller av ägaren med Sätt först. |
 | **Pris** | 3,30 kr in, 13,20 kr ut, 0,07 kr cacheträff per miljon tokens (DeepSeeks toppris × 11 kr/USD; lågpriset räknas inte). Ett `klassa`-anrop med 2 000 tokens in och 200 ut kostar högst cirka 0,01 kr. |
@@ -79,12 +71,12 @@ numera att köra utanför EU". Qodo: "Pilot först".
 |---|---|
 | **Varför** | Den starkaste öppna modellen vi har tillgång till, med 1M tokens kontext och förståelse av text, bild, ljud och video. Den ger en tredje leverantör för stora kodändringar och en granskare som inte är byggaren. |
 | **När** | `koda-stor` (flerstegsuppdrag) och `granska` (en annan leverantörs bygge). |
-| **Inte** | `las-stor` (EU-spärren), kunddata, slutligt beslut i säkerhetsfrågor utan en andra granskare. **Bild, ljud och video används inte genom växeln än:** OpenAI-översättningen tar bara text och verktyg, och ett anrop med bilder hoppar över modellen. Multimodal användning kräver en egen ändring i växeln och ett eget ja. |
+| **Inte** | `las-stor` (EU-spärren), nycklar, slutligt beslut i säkerhetsfrågor utan en andra granskare. **Bild, ljud och video används inte genom växeln än:** OpenAI-översättningen tar bara text och verktyg, och ett anrop med bilder hoppar över modellen. Multimodal användning kräver en egen ändring i växeln och ett eget ja. |
 | **Hur** | Växeln i OpenAI-format mot `https://api.xiaomimimo.com/v1` (`leverantor.xiaomi_mimo.bas_url`; Token Plan-värdarna har egna nycklar och godtas inte). Modell `mimo-v2.6-pro`. Taket på svaret skickas som `max_completion_tokens`. Modellen tänker som standard; resonemanget räknas som utdata. |
 | **Ordning** | Sist i `koda-stor` och `granska`, samma regel för framflyttning som DeepSeek. |
 | **Pris** | 4,79 kr in, 9,57 kr ut, 0,04 kr cacheträff per miljon tokens (Overseas-priset × 11 kr/USD; cacheskrivning är tillfälligt gratis). |
 | **Kostnadstak** | Inget eget tak sätts av migrationen. Förslag till ägaren: 100 kr/mån under Växeln → Budget per modell. Byggordrarnas egna tak (`bygge.order_max_sek`) gäller som vanligt. |
-| **Data** | Var Xiaomi behandlar data för Overseas-kontot är inte kontrollerat (`region = okand`). Utanför EU är tillåtet, och personuppgiftsspärren är borttagen (228, Tobias 2026-11-05). |
+| **Data** | Var Xiaomi behandlar data för Overseas-kontot är inte kontrollerat (`region = okand`). Utanför EU är tillåtet. Personuppgiftsspärren är borttagen (228, Tobias 2026-11-05) och kunddataspärren likaså (241, Tobias 2026-11-06: "inga begränsningar"). |
 
 ## 4. Qodo — testarbetare (pilot)
 
@@ -106,7 +98,7 @@ numera att köra utanför EU". Qodo: "Pilot först".
 | Vilka klasser en modell får användas i, och ordningen | `zeus_routing` (225 lägger raderna sist) |
 | Varför en leverantör finns, vad den aldrig får | `zeus_providers.anteckning` (visas i Växeln) och `MODELLROLLER` i `supabase/functions/_shared/uppdrag.ts` |
 | `las-stor` bara i EU | `zeus_las_stor_guard` (223) och växelns hårda stopp `las_stor_eu_nere` |
-| Personuppgifter och kunddata | Ingen personuppgiftsspärr (228, Tobias 2026-11-05); växeln läser inte `personuppgifter_ok`. Kunddata: standardnej för DeepSeek och MiMo, bara Zeus egen kod (`agent_tasks.datakategori = intern_kod`, `zeus_uppdrag_intern_kod`), arbetsytan `zeus` (`zeus_workspaces_kunddata_check`) och växelns `KUNDDATA_VILLKOR`; arbetaren ger intern kod inga kundverktyg |
+| Personuppgifter och kunddata | Ingen spärr: personuppgifter (228, Tobias 2026-11-05) och kunddata (241, Tobias 2026-11-06). Växeln läser varken `personuppgifter_ok` eller `agent_tasks.datakategori`; datakategorin håller bara Zeus egen cell borta från arbetaren |
 | Pris och budget | `zeus_model_prices`, budgettriggers, Budget per modell (201) |
 | Byggare ≠ granskare | modellvalet i databasen (`provider <> byggarens` för `granska`) och `MODELLRUTT-5` |
 
@@ -115,5 +107,6 @@ numera att köra utanför EU". Qodo: "Pilot först".
 Kommandobryggan → Zeus · systemet → Växeln → **Lägg till eller byt en nyckel**. Välj DeepSeek (V4.1 Flash),
 Xiaomi MiMo (V2.6-Pro) eller Qodo; syftet står under rullgardinen. Nyckeln sparas krypterat i Vault, fältet töms
 och bara namn och sista fyra tecken syns sedan. Nyckelkontrollen frågar DeepSeeks och MiMos kostnadsfria modellista
-(200 = Fungerar, 401/403 = Fel nyckel). Nyckeln hör till arbetsytan `zeus`. Byggordrar (arbetsytan `projekt`) använder
-inte DeepSeek eller MiMo: kunddata är spärrat (228), så en nyckel i `projekt` gör dem inte valbara.
+(200 = Fungerar, 401/403 = Fel nyckel). Nyckeln hör till den arbetsyta den sparas i, som för övriga leverantörer:
+byggordrar (arbetsytan `projekt`, även kundprojekt som Polymorphic) använder DeepSeek och MiMo när en nyckel finns i
+`projekt` (241, Tobias 2026-11-06).

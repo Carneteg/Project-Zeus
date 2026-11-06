@@ -111,21 +111,25 @@ test("225: modellrollerna följer docs/specs/MODELLROLLER.md och 225:s routning"
   assert.equal(modellrollHinder("anthropic", "bygg", "koda-stor"), null, "leverantörer utan roll här styrs bara av routningen");
 });
 
-test("228: personuppgifter är tillåtna men kunddata är fortfarande spärrat för DeepSeek och MiMo (Tobias 2026-11-05)", () => {
+test("241: kunddata och personuppgifter är tillåtna för DeepSeek och MiMo, aldrig nycklar (Tobias 2026-11-06)", () => {
   for (const lev of ["deepseek", "xiaomi_mimo"]) {
     const aldrig = MODELLROLLER[lev].aldrig.split(", ");
-    assert.ok(aldrig.includes("kunddata"), `${lev}: kunddata saknas i aldrig`);
-    assert.ok(aldrig.includes("nycklar"), `${lev}: nycklar saknas i aldrig`);
+    assert.ok(!aldrig.includes("kunddata"), `${lev}: kunddata står kvar i aldrig`);
     assert.ok(!aldrig.includes("personuppgifter"), `${lev}: personuppgifter står kvar i aldrig`);
+    assert.ok(aldrig.includes("nycklar"), `${lev}: nycklar saknas i aldrig`);
+    assert.ok(aldrig.includes("las-stor"), `${lev}: las-stor saknas i aldrig`);
   }
-  // Nyckeltipsen i Kommandobryggan säger samma sak.
-  const vaxeln = readFileSync(new URL("../sites-admin/v3/src/js/45-zeus-vaxeln.js", import.meta.url), "utf8");
-  for (const lev of ["deepseek", "xiaomi_mimo"]) {
-    const tips = vaxeln.match(new RegExp(lev + ":'([^']*)'"))[1];
-    assert.match(tips, /aldrig kunddata eller nycklar/, lev);
-    assert.doesNotMatch(tips, /aldrig personuppgifter/, lev);
+  // Nyckeltipsen i Kommandobryggan (båda vyerna) säger samma sak och citerar beslutet.
+  for (const fil of ["../sites-admin/v3/src/js/45-zeus-vaxeln.js", "../sites-admin/src/js/01-keys.js"]) {
+    const src = readFileSync(new URL(fil, import.meta.url), "utf8");
+    for (const lev of ["deepseek", "xiaomi_mimo"]) {
+      const tips = src.match(new RegExp(lev + ":'([^']*)'"))[1];
+      assert.match(tips, /Kunddata och personuppgifter tillåtna \(Tobias 2026-11-06: "inga begränsningar", 241\)/, `${fil} ${lev}`);
+      assert.match(tips, /aldrig nycklar/, `${fil} ${lev}`);
+      assert.doesNotMatch(tips, /aldrig (kunddata|personuppgifter)/, `${fil} ${lev}`);
+    }
   }
-  // Mutationsprov: utan kunddata i listan fångas det.
-  const muterad = MODELLROLLER.deepseek.aldrig.replace("kunddata, ", "").split(", ");
-  assert.ok(!muterad.includes("kunddata"));
+  // Mutationsprov: kunddata tillbaka i listan fångas.
+  const muterad = ("kunddata, " + MODELLROLLER.deepseek.aldrig).split(", ");
+  assert.ok(muterad.includes("kunddata"));
 });
