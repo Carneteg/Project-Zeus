@@ -157,7 +157,7 @@ $("keyList").onclick=event=>{
 };
 $("keyProvider").onchange=keyProviderChanged;
 $("keyRefresh").onclick=()=>loadKeys(true);
-const KEY_SHARED_MESSAGE=provider=>'Nyckeln för '+(KEY_PROVIDERS[provider]||provider)+' delas med en annan arbetsyta. Byt den i Kommandobryggan v3 under Zeus · systemet → Växeln med Ersätt i alla arbetsytor, så får alla som delar den det nya värdet. Inget sparades.';
+const KEY_SHARED_MESSAGE=provider=>'Nyckeln för '+(KEY_PROVIDERS[provider]||provider)+' delas med en annan arbetsyta. Byt den i Kommandobryggan v3 (Zeus · systemet, Nycklar och kopplingar) med Ersätt i alla arbetsytor, så får alla som delar den det nya värdet. Inget sparades.';
 $("keySave").onclick=async()=>{
   if(!keyReady||keyBusy||keyChecking||!keyState)return;
   const workspaceIds=[...$("keyWorkspaces").querySelectorAll('input:checked')].map(x=>x.value);

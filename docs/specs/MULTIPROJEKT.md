@@ -176,6 +176,9 @@ Det finns fortfarande bara en exekverare: först den lokala workern, sedan molna
 - **Om en leverantör inte svarar** eller returnerar fel byter växeln automatiskt till nästa modell på samma nivå.
 
 ## 11. Jev som beslutslager (TypeSafe AI)
+> **Ersatt i delar 2026-11-06 (migration 247, `docs/specs/MODELLROLLER.md` avsnitt 4c):** Jev används bara i växelns
+> klass `typat_beslut`, för typade beslut och specifik dataklassning. Jev validerar aldrig uppdrag och granskar aldrig
+> andra agenters utdata (punkterna Domare och Grindar nedan gäller inte), och skriver aldrig kod.
 - Jev skriver aldrig text eller kod. Den används bara för beslut som har fasta svarsalternativ:
   1. **Klassning**: vilken uppgiftsklass, hur svår uppgiften är och om den är kritisk. Svaret avgör var i kaskaden växeln börjar.
   2. **Domare**: sannolikheten att resultatet uppfyller kraven och håller sig till fakta. Under tröskelvärdet går växeln ett steg upp.
