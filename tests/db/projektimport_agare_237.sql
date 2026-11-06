@@ -13,9 +13,9 @@ declare
   fel text;
 begin
   select string_agg(test || ': ' || detalj, '; ') into fel from agare_237 where not ok or detalj <> 'ok';
-  if fel is not null or (select count(*) from agare_237) <> 20 then
+  if fel is not null or (select count(*) from agare_237) <> 22 then
     raise exception 'ägarens väg 237: %', coalesce(fel, 'fel antal prov');
   end if;
-  raise notice 'ägarens väg 237: 20/20';
+  raise notice 'ägarens väg 237: 22/22';
 end $$;
 rollback;

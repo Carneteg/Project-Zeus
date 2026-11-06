@@ -296,3 +296,73 @@ select pg_temp.mutera('zeus_projekt_underlag_jobb(zeus_projekt_underlag_ko)',
   '''repo_id'', case when zeus_underlag_repo_last(i) then i.repo_id end', '''repo_id'', i.repo_id',
   'en ny ägarfil ger ny omgång');
 rollback;
+-- Byggvägen och projektorganisationen (granskningen av 55659dc: ett repo i projekt.github_org godtogs av 186:s grind).
+begin;
+select pg_temp.mutera('zeus_moln_nasta_bygge()',
+  'not i.importerad  -- 237', 'true  -- 237', 'byggvägen tar aldrig ett importerat repo');
+rollback;
+begin;
+select pg_temp.mutera('zeus_aterstall_kontroll(uuid,text,text)',
+  'and not i.importerad  -- 237', 'and true  -- 237', 'byggvägen tar aldrig ett importerat repo');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projekt_importera(jsonb)',
+  'if lower(split_part(v_repo, ''/'', 1)) = lower(', 'if false and lower(split_part(v_repo, ''/'', 1)) = lower(',
+  'ett repo i projektorganisationen importeras aldrig');
+rollback;
+begin;
+select pg_temp.mutera('zeus_import_tillaten()',
+  'between 10 and 200', 'between 1 and 200', 'bara ägaren importerar', false);
+rollback;
+
+-- Tömning: radtriggern fångar inte truncate. Varje tabell som baslinjen läser eller skriver nekas, även när
+-- funktionernas markör (zeus.forstaelse_fn) är satt. Mutationerna visar att provet fäller utan spärren.
+create function pg_temp.tomning_nekas(p_tabell text)
+returns boolean language plpgsql as $$
+begin
+  perform set_config('zeus.forstaelse_fn', '1', true);
+  begin
+    execute format('truncate table %I cascade', p_tabell);
+    raise exception 'tömningen gick igenom';
+  exception when others then
+    perform set_config('zeus.forstaelse_fn', '', true);
+    return sqlerrm like 'zeus_spärr:%';
+  end;
+end $$;
+create function pg_temp.tomningsprov() returns text language plpgsql as $$
+declare t text; fel text;
+begin
+  foreach t in array array['zeus_projekt_import', 'zeus_projekt_forstaelse', 'zeus_projekt_underlag_ko', 'zeus_projekt_utdrag',
+                           'zeus_projektanalys', 'zeus_malprofil', 'zeus_promptmallar'] loop
+    if not pg_temp.tomning_nekas(t) then fel := coalesce(fel || ', ', '') || t; end if;
+  end loop;
+  return fel;
+end $$;
+do $$
+begin
+  if pg_temp.tomningsprov() is not null then
+    raise exception 'tömningen nekas inte: %', pg_temp.tomningsprov();
+  end if;
+end $$;
+begin;
+drop trigger zeus_forstaelse_guard_truncate on zeus_projekt_forstaelse;
+do $$
+begin
+  if pg_temp.tomningsprov() is distinct from 'zeus_projekt_forstaelse' then
+    raise exception 'mutationen (ingen trigger för tömning) fångades inte: %', coalesce(pg_temp.tomningsprov(), 'inga');
+  end if;
+end $$;
+rollback;
+begin;
+do $$
+declare v_def text := pg_get_functiondef('zeus_forstaelse_guard()'::regprocedure);
+begin
+  if position('if tg_op in (''DELETE'', ''TRUNCATE'') then' in v_def) = 0 then
+    raise exception 'mutationen hittar inte texten i zeus_forstaelse_guard()';
+  end if;
+  execute replace(v_def, 'if tg_op in (''DELETE'', ''TRUNCATE'') then', 'if tg_op = ''DELETE'' then');
+  if pg_temp.tomningsprov() is null then
+    raise exception 'mutationen (TRUNCATE släpps av vakten) fångades inte';
+  end if;
+end $$;
+rollback;

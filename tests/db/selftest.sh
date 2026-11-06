@@ -94,9 +94,9 @@ if ! $Q -d "$DB" -f "$DIR/nasta_steg_230.sql" >/dev/null; then echo "mutationspr
 # 237: den gemensamma provtabellen för skyddade sökvägar (samma som tests/test_skydd_237.py kör mot path_allowed).
 if ! $Q -d "$DB" -v tabell="$(cat "$REPO/tests/fixtures/skyddade_sokvagar_237.json")" -f "$DIR/skydd_237.sql" >/dev/null; then echo "skyddade sökvägar 237 misslyckades" >&2; fail=1; else echo "skyddade sökvägar 237: ok"; fi
 # 237: ägarens riktiga väg (session_user authenticator), som 239:s edge_agare_239.sql.
-if ! $Q -d "$DB" -f "$DIR/projektimport_agare_237.sql" >/dev/null; then echo "ägarens väg 237 misslyckades" >&2; fail=1; else echo "ägarens väg 237: 20/20"; fi
+if ! $Q -d "$DB" -f "$DIR/projektimport_agare_237.sql" >/dev/null; then echo "ägarens väg 237 misslyckades" >&2; fail=1; else echo "ägarens väg 237: 22/22"; fi
 # 237: mutationsprov för importen, baslinjen och grindarna före Proceed.
-if ! $Q -d "$DB" -f "$DIR/projektimport_mutation_237.sql" >/dev/null; then echo "mutationsprov 237 misslyckades" >&2; fail=1; else echo "mutationsprov 237: 57/57"; fi
+if ! $Q -d "$DB" -f "$DIR/projektimport_mutation_237.sql" >/dev/null; then echo "mutationsprov 237 misslyckades" >&2; fail=1; else echo "mutationsprov 237: 61/61, tömning nekas i 7 tabeller (2 mutationer)"; fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga

@@ -56,7 +56,9 @@
 -- får två kolumner som kan vara tomma för en import, och nya rader i nya tabeller.
 --
 -- Byggvägen (cloud/projektpr.py, installation_token, zeus_projekt_repo_giltigt) når inte Carneteg-repon; ordrar i ett
--- importerat repo byggs först med 240.
+-- importerat repo byggs först med 240. Det gäller i databasen: molnets urval (zeus_moln_nasta_bygge) och
+-- återställningen av kod (zeus_aterstall_kontroll) tar aldrig en rad med importerad (10c), och ett repo i
+-- projektorganisationen (projekt.github_org) importeras aldrig.
 --
 -- TODO(231): planlinten i 231 ska också pröva att planens delar spårar till målprofilens gap och att del 1
 -- är gapets första steg. Här prövas bara att varje del anger ett gap_steg som finns.
@@ -95,6 +97,9 @@ revoke all on function zeus_promptmall_guard() from public, anon, authenticated,
 drop trigger if exists zeus_promptmall_guard on zeus_promptmallar;
 create trigger zeus_promptmall_guard before insert or update or delete on zeus_promptmallar
   for each row execute function zeus_promptmall_guard();
+drop trigger if exists zeus_promptmall_guard_truncate on zeus_promptmallar;
+create trigger zeus_promptmall_guard_truncate before truncate on zeus_promptmallar
+  for each statement execute function zeus_promptmall_guard();
 
 -- Rutinen från Tobias 2026-11-05 (sammanfattad av koordinatorn), med affärsdelarna han bad om samma dag.
 do $$
@@ -292,7 +297,7 @@ end $$;
 create or replace function zeus_forstaelse_guard()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if tg_op = 'DELETE' then
+  if tg_op in ('DELETE', 'TRUNCATE') then
     raise exception 'zeus_spärr: % tas aldrig bort', tg_table_name;
   end if;
   if coalesce(current_setting('zeus.forstaelse_fn', true), '') <> '1' then
@@ -333,6 +338,10 @@ begin
     execute format('drop trigger if exists zeus_forstaelse_guard on %I', t);
     execute format('create trigger zeus_forstaelse_guard before insert or update or delete on %I '
                    'for each row execute function zeus_forstaelse_guard()', t);
+    -- Radtriggern fångar inte en tömning av tabellen; utan zeus_projekt_forstaelse vore baslinjen godkänd för alla.
+    execute format('drop trigger if exists zeus_forstaelse_guard_truncate on %I', t);
+    execute format('create trigger zeus_forstaelse_guard_truncate before truncate on %I '
+                   'for each statement execute function zeus_forstaelse_guard()', t);
   end loop;
 end $$;
 
@@ -349,11 +358,12 @@ $$;
 revoke all on function zeus_agarens_session() from public, anon, authenticated, service_role;
 
 -- Importen: ägarens session, eller en migration i drift med driftmarkören zeus.drift_ja (direkt SQL utan claims).
--- Vägen och session_user loggas med importen.
+-- Markören är en orsak på 10–200 tecken (till exempel "Tobias 2026-11-05: importera Mingle"), inte bara ett tecken;
+-- den loggas ordagrant med importen (agent_events projekt_importerad: vag, drift_ja, session_user, application_name).
 create or replace function zeus_import_tillaten()
 returns boolean language sql stable set search_path = public as $$
   select zeus_agarens_session()
-      or (zeus_request_role() = '' and nullif(btrim(coalesce(current_setting('zeus.drift_ja', true), '')), '') is not null)
+      or (zeus_request_role() = '' and length(btrim(coalesce(current_setting('zeus.drift_ja', true), ''))) between 10 and 200)
 $$;
 revoke all on function zeus_import_tillaten() from public, anon, authenticated, service_role;
 
@@ -1798,6 +1808,11 @@ begin
   if lower(v_repo) in ('carneteg/project-zeus', 'carneteg/zeus-produkter') then
     raise exception 'zeus_spärr: Zeus egna repon importeras aldrig som projekt';
   end if;
+  -- Projektorganisationens repon (186, projekt.github_org) är de som Zeus skapar och bygger själv. Ett sådant repo
+  -- importeras aldrig: byggvägen godtar det, och ett importerat repo byggs först med 240 (se också 10c).
+  if lower(split_part(v_repo, '/', 1)) = lower(nullif(btrim(coalesce(zeus_installning('projekt.github_org') #>> '{}', '')), '')) then
+    raise exception 'zeus_spärr: ett repo i projektorganisationen (projekt.github_org) importeras aldrig';
+  end if;
   -- Idempotent: samma repo ger tillbaka samma projekt, utan att något ändras.
   select * into v_finns from zeus_projekt_import where lower(repo) = lower(v_repo);
   if v_finns.project_id is not null then
@@ -1885,7 +1900,8 @@ begin
                                                    'application_name', left(current_setting('application_name', true), 120),
                                                    'session_user', session_user::text,
                                                    'vag', case when zeus_agarens_session() then 'agaren' else 'drift' end,
-                                                   'drift_ja', nullif(left(current_setting('zeus.drift_ja', true), 200), '')));
+                                                   'drift_ja', case when not zeus_agarens_session()
+                                                                    then left(btrim(current_setting('zeus.drift_ja', true)), 200) end));
   if p ? 'baslinje' then
     perform zeus_baslinje_seed(v_projekt, p -> 'baslinje');
   end if;
@@ -1929,6 +1945,192 @@ grant select on zeus_malprofil_matning to authenticated;
 update zeus_installningar set varde = '8'::jsonb
  where nyckel = 'boardos.platser_fran_start' and (coalesce(varde, standard) #>> '{}')::int < 8;
 
+-- ================================================================ 10c. byggvägen tar inget importerat repo (fram till 240)
+
+-- Ett importerat repo byggs, mergas och återställs inte av Zeus förrän byggvägen får en egen importväg (240). 186:s
+-- zeus_projekt_repo_giltigt godtar varje repo som heter projekt.github_org/<slug>, och importen kan inte ensam hindra
+-- att ett importerat repo får det namnet (organisationen kan sättas senare). Därför filtrerar urvalet och
+-- återställningen på importerad. Båda funktionerna är kopierade i sin helhet från den senaste definitionen
+-- (zeus_moln_nasta_bygge från 227, zeus_aterstall_kontroll från 210; 229 och 230 definierar ingen av dem);
+-- tilläggen är märkta 237.
+
+create or replace function zeus_moln_nasta_bygge()
+returns uuid language sql stable security definer set search_path = public as $$
+  select o.id
+  from zeus_byggorder o
+  join zeus_byggplaner pl on pl.id = o.plan_id and pl.status = 'godkand'
+  join board_projects p on p.id = o.project_id and p.status = 'aktiv'
+  join zeus_projekt_infra i on i.project_id = o.project_id and i.status = 'klar'
+   and ((not i.sjalv and not i.importerad  -- 237: ett importerat repo byggs först med 240
+         and i.repo <> 'Carneteg/zeus-produkter' and zeus_projekt_repo_giltigt(i.repo, i.slug))
+        or (i.sjalv and i.repo = 'Carneteg/Project-Zeus'
+            and coalesce((zeus_installning('sjalvbygge.pa') #>> '{}')::boolean, false)))
+  join zeus_workspaces w on w.slug = 'projekt' and w.status = 'aktiv'
+  left join agent_tasks t on t.id = o.task_id
+  -- 226: den effektiva byggaren (zeus_byggorder_byggare, en gång per order): ägarens val när det finns, annars
+  -- orderns modellval, eller null när valet inte går att använda.
+  left join lateral zeus_byggorder_byggare(o.id) as hb(b) on true
+  cross join lateral (select hb.b ->> 'leverantor' as leverantor, hb.b ->> 'modell' as modell) eb
+  where coalesce((zeus_installning('bygge.molnet') #>> '{}')::boolean, false)
+    and o.status = 'planerad' and not zeus_projekt_pausar(o.project_id)
+    -- Ett stopp kräver ägarbeslut: inte ens redan planerade syskon eller rättningsförsök får starta.
+    and not exists (select 1 from zeus_byggorder s where s.plan_id = o.plan_id and s.status = 'stoppad')
+    -- 226: en byggare och en granskare som går att använda, ägarens val eller orderns (samma krav som starten)
+    and hb.b is not null
+    -- 227: en order som väntar på en ledig leverantör startas inte (ingen körning, ingen förbedömning)
+    and not zeus_byggorder_vantar(o.id)
+    and not exists (
+      select 1 from zeus_byggorder a
+      left join zeus_moln_korningar k on k.byggorder_id = a.id and k.status in ('begard', 'startad')
+      -- 226: syskonets ägarval, en gång per syskon
+      left join lateral (select g ->> 'leverantor' as leverantor
+                           from zeus_byggorder_agarval(a.id) g where g ->> 'modell' is not null) ga on true
+       where a.project_id = o.project_id and a.id <> o.id
+         -- 226: 211:s leverantörsspärr med orderns effektiva byggare. Ett syskon som bygger, granskas eller körs
+         -- spärrar med den leverantör som faktiskt kör (bygg_leverantor) och med sitt ägarval för nästa försök;
+         -- ägarvalet frigör aldrig ett syskon som kör.
+         and (a.bygg_leverantor = eb.leverantor or ga.leverantor = eb.leverantor)
+         and (a.status in ('byggs', 'granskas') or k.id is not null))
+    -- 224: en order startar inte medan en annan order i projektet byggs, granskas eller har en aktiv körning och
+    -- sökvägarna krockar, eller någon av de två är större än bygge.order_max_sek (212: en stor order kör ensam).
+    -- Det fångar en vilande order som ägaren kör igen efter att ett syskon har startat.
+    and not exists (
+      select 1 from zeus_byggorder a
+      left join zeus_moln_korningar k on k.byggorder_id = a.id and k.status in ('begard', 'startad')
+       where a.project_id = o.project_id and a.id <> o.id
+         and (a.status in ('byggs', 'granskas') or k.id is not null)
+         and (zeus_byggsokvagar_krock(a.sokvagar, o.sokvagar)
+              or greatest(a.budget_sek, o.budget_sek) > coalesce((zeus_installning('bygge.order_max_sek') #>> '{}')::numeric, 100)))
+    -- 224: 212:s gränser för samtidiga byggkörningar per projekt och globalt prövas redan i urvalet. En vilande
+    -- order räknas inte som öppen i zeus_byggorder_nasta, så projektet kan ha fler öppna ordrar än gränsen; utan
+    -- villkoret skulle insert-triggern zeus_moln_z_parallel_guard kasta och stoppa hela svepet (zeus_parallelbygge_fyll).
+    and (select count(*) from zeus_moln_korningar k join zeus_byggorder b on b.id = k.byggorder_id
+          where k.status in ('begard', 'startad') and b.project_id = o.project_id)
+        < coalesce((zeus_installning('bygge.max_parallel_per_project') #>> '{}')::int, 2)
+    and (select count(*) from zeus_moln_korningar k where k.status in ('begard', 'startad') and k.byggorder_id is not null)
+        < coalesce((zeus_installning('bygge.max_parallel_globalt') #>> '{}')::int, 4)
+    and case when o.task_id is null then o.budget_sek >= 1 and o.budget_sek <= zeus_byggplan_kvar(o.project_id)
+             else t.status = 'pending' and not coalesce(t.i_felko, false)
+              and zeus_byggplan_kvar(o.project_id) >= 0  -- 224: ett omförsök startar inte när cellens budget är överbokad
+              and (t.nasta_forsok_at is null or t.nasta_forsok_at <= now())
+              and not exists (select 1 from zeus_moln_korningar k where k.task_id = t.id and k.forsok = t.forsok
+                               and not zeus_moln_omforsokbar(k.orsak)
+                               and k.orsak is distinct from 'vantar_leverantor'  -- 227: förbedömningen väntade
+                               and k.begard_at > coalesce((select max(e.created_at) from agent_events e
+                                 where e.task_id = t.id and e.event_type = 'felko_kor_igen'), '-infinity'::timestamptz)) end
+  order by o.created_at limit 1
+$$;
+revoke all on function zeus_moln_nasta_bygge() from public, anon, authenticated;
+
+create or replace function zeus_aterstall_kontroll(p_projekt uuid, p_typ text, p_mal text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  o zeus_byggorder;
+  pl zeus_byggplaner;
+  nu zeus_byggplaner;
+  s zeus_sjalvandring;
+  a zeus_autonomi;
+  v_repo text;
+  v_hinder text;
+  v_kand jsonb;
+  v_typ text;
+  v_summa numeric;
+  v_kvar numeric;
+begin
+  if not exists (select 1 from board_projects where id = p_projekt) then
+    raise exception 'zeus_spärr: projektet finns inte';
+  end if;
+  if p_typ = 'kod' then
+    select coalesce(jsonb_agg(jsonb_build_object('verifierad_sha', x.verifierad_sha, 'order_id', x.id, 'del_nr', x.del_nr,
+                                                 'titel', left(x.titel, 200), 'pr_nummer', x.pr_nummer, 'godkand_at', x.uppdaterad_at)
+                              order by x.uppdaterad_at desc), '[]'::jsonb)
+      into v_kand
+      from (select * from zeus_byggorder where project_id = p_projekt and status = 'godkand' and verifierad_sha is not null
+             order by uppdaterad_at desc limit 20) x;
+    select * into o from zeus_byggorder
+     where project_id = p_projekt and status = 'godkand' and verifierad_sha is not null and verifierad_sha = p_mal
+     order by uppdaterad_at desc limit 1;
+    select i.repo into v_repo from zeus_projekt_infra i
+     where i.project_id = p_projekt and i.status = 'klar' and not i.importerad  -- 237: ett importerat repo återställs först med 240
+       and i.repo <> 'Carneteg/zeus-produkter'
+       and zeus_projekt_repo_giltigt(i.repo, i.slug);
+    v_hinder := case
+      when coalesce(p_mal, '') !~ '^[0-9a-f]{40}$' then 'målet är inte en sha med 40 tecken'
+      when o.id is null then 'målet är inte en verifierad sha för en godkänd del i projektet'
+      when v_repo is null then 'projektet har inget eget repo som är klart'
+      when exists (select 1 from zeus_kod_aterstallningar k where k.project_id = p_projekt and k.status in ('begard', 'pagar'))
+        then 'en återställning av koden pågår redan'
+    end;
+    return jsonb_build_object('typ', 'kod', 'giltig', v_hinder is null, 'hinder', v_hinder, 'mal', p_mal,
+      'fran', jsonb_build_object('senast_verifierad', v_kand -> 0),
+      'till', case when o.id is null then null else jsonb_build_object(
+                'typ', 'kod', 'mal_sha', o.verifierad_sha, 'order_id', o.id, 'del_nr', o.del_nr, 'titel', left(o.titel, 200),
+                'pr_nummer', o.pr_nummer, 'repo', v_repo,
+                'sa_gors', 'Molnet skapar en gren från main, tar målets träd i en ny commit och öppnar en PR. Aldrig force-push, aldrig direkt mot main.') end,
+      'kandidater', v_kand, '_order', o.id, '_repo', v_repo);
+  elsif p_typ = 'plan' then
+    select coalesce(jsonb_agg(jsonb_build_object('plan_id', x.id, 'version', x.version, 'delar', jsonb_array_length(x.delar),
+                                                 'total_sek', x.total_sek, 'beslutad_at', x.beslutad_at) order by x.version desc), '[]'::jsonb)
+      into v_kand
+      from (select * from zeus_byggplaner where project_id = p_projekt and status = 'ersatt' order by version desc limit 20) x;
+    if coalesce(p_mal, '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      select * into pl from zeus_byggplaner where id = p_mal::uuid and project_id = p_projekt;
+    end if;
+    select * into nu from zeus_byggplaner where project_id = p_projekt and status = 'godkand';
+    v_kvar := zeus_byggplan_kvar(p_projekt);
+    if pl.id is not null then
+      begin
+        v_summa := zeus_byggplan_kontroll(pl.delar);
+      exception when others then
+        v_hinder := 'den ersatta planen klarar inte dagens kontroll: ' || left(sqlerrm, 200);
+      end;
+    end if;
+    v_hinder := coalesce(v_hinder, case
+      when pl.id is null then 'målet är inte en plan i projektet'
+      when pl.status <> 'ersatt' then 'bara en ersatt plan kan återaktiveras (planen är ' || pl.status || ')'
+      when v_summa > v_kvar then 'planen kostar ' || v_summa || ' kr men bara ' || round(v_kvar, 2) || ' kr återstår av byggbudgeten'
+      when not exists (select 1 from board_projects p join zeus_projektmandat m on m.project_id = p.id
+                        where p.id = p_projekt and m.budget_bygge_sek > 0) then 'projektet saknar byggbudget'
+    end);
+    return jsonb_build_object('typ', 'plan', 'giltig', v_hinder is null, 'hinder', v_hinder, 'mal', p_mal,
+      'fran', case when nu.id is null then null else jsonb_build_object('plan_id', nu.id, 'version', nu.version,
+                                                                        'delar', jsonb_array_length(nu.delar), 'total_sek', nu.total_sek) end,
+      'till', case when pl.id is null then null else jsonb_build_object(
+                'typ', 'plan', 'fran_plan_id', pl.id, 'fran_version', pl.version,
+                'ny_version', (select coalesce(max(version), 0) + 1 from zeus_byggplaner where project_id = p_projekt),
+                'delar', jsonb_array_length(pl.delar), 'total_sek', coalesce(v_summa, pl.total_sek), 'kvar_sek', round(v_kvar, 2),
+                'sa_gors', 'Planen blir ett nytt förslag med samma delar; de gamla raderna ändras inte. Ägarens ja krävs som för andra planer.') end,
+      'kandidater', v_kand);
+  elsif p_typ = 'autonomi' then
+    v_typ := coalesce(nullif(p_mal, ''), 'bygg');
+    if v_typ !~ '^[a-z_-]{2,40}$' then
+      return jsonb_build_object('typ', 'autonomi', 'giltig', false, 'hinder', 'okänd uppgiftstyp', 'mal', p_mal,
+                                'fran', null, 'till', null, 'kandidater', '[]'::jsonb);
+    end if;
+    select coalesce(jsonb_agg(jsonb_build_object('sjalvandring', x.id, 'fran', x.fran, 'till', x.till, 'skapad_at', x.skapad_at,
+                                                 'motivering', left(x.motivering, 300)) order by x.id desc), '[]'::jsonb)
+      into v_kand
+      from (select * from zeus_sjalvandring where vad = 'autonomi' and project_id = p_projekt and nyckel = v_typ
+               and angrad_at is null order by id desc limit 20) x;
+    select * into s from zeus_sjalvandring where vad = 'autonomi' and project_id = p_projekt and nyckel = v_typ
+       and angrad_at is null order by id desc limit 1;
+    select * into a from zeus_autonomi where project_id = p_projekt and uppgiftstyp = v_typ;
+    v_hinder := case
+      when s.id is null then 'Zeus har inte ändrat nivån; den är ägarens eller standarden'
+      when a.andrad_av = 'agaren' and a.andrad_at > s.skapad_at then 'ägaren har satt nivån efter Zeus senaste ändring'
+      when s.fran is null or s.fran not in ('A', 'B', 'C') then 'självändringen saknar en tidigare nivå'
+    end;
+    return jsonb_build_object('typ', 'autonomi', 'giltig', v_hinder is null, 'hinder', v_hinder, 'mal', v_typ,
+      'fran', jsonb_build_object('niva', zeus_autonomi_niva(p_projekt, v_typ), 'last', coalesce(a.last, false)),
+      'till', case when s.id is null then null else jsonb_build_object('typ', 'autonomi', 'uppgiftstyp', v_typ, 'niva', s.fran,
+                'sjalvandring', s.id, 'zeus_andrade', s.fran || ' → ' || s.till,
+                'sa_gors', 'Zeus självändring ångras (zeus_sjalvandring_angra); nivån blir den som gällde före.') end,
+      'kandidater', v_kand, '_sjalvandring', s.id);
+  end if;
+  raise exception 'zeus_spärr: typen är kod, plan eller autonomi';
+end $$;
+revoke all on function zeus_aterstall_kontroll(uuid, text, text) from public, anon, authenticated, service_role;
+
 -- ================================================================ 11. befintliga projekt
 
 -- Aktiva projekt skrivs in nu (i drift: Polymorphic). Zeus egen cell skrivs aldrig in. Underlaget samlas av
@@ -1952,14 +2154,14 @@ declare
   agare text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   annan text := '{"role":"authenticated","email":"annan@example.com"}';
   svc text := '{"role":"service_role"}';
-  m text[] := array_fill(null::text, array[20]);
+  m text[] := array_fill(null::text, array[22]);
   -- Ägarens riktiga session (session_user authenticator, som PostgREST) kan bara provas utifrån:
   -- tests/db/projektimport_agare_237.sql kör det här självtestet så. I direkt SQL (natten, selftest.sh) provas att
   -- falska ägarclaims nekas, och ägarens steg markeras som provade där.
   v_agare boolean := session_user::text = 'authenticator';
   imp text;
   v_fas text;
-  hopp text[] := array_fill(null::text, array[20]);
+  hopp text[] := array_fill(null::text, array[22]);
   namn text[] := array['bara ägaren importerar', 'validering av repo, fas och budget', 'importen är idempotent på repot',
     'importerad infra verifieras och skapar aldrig ett repo', 'budgeten ryms i totaltaket', 'fasen är Validering eller Bygge',
     'underlaget ger ett analysuppdrag med mallen', 'rapporten kräver äkta filcitat', 'ingen plan, order eller planering före Proceed',
@@ -1967,10 +2169,12 @@ declare
     'bara ägaren svarar och sätter målprofilen', 'en ny ägarfil ger ny omgång och ny analys',
     'planen måste hänvisa till baslinjen och gapet', 'skyddade sökvägar (Aurefold) nekas', 'kunddata: DeepSeek och MiMo nekas',
     'en lämnad baslinje (Proceed i chatten) sparas godkänd', 'ägarens gapsteg blir frågor, aldrig byggdelar',
-    'en plan som var godkänd före baslinjen ger ordrar vidare', 'platstaket är 8: alla får plats, ett nionde nekas'];
+    'en plan som var godkänd före baslinjen ger ordrar vidare', 'platstaket är 8: alla får plats, ett nionde nekas',
+    'ett repo i projektorganisationen importeras aldrig', 'byggvägen tar aldrig ett importerat repo (fram till 240)'];
   r jsonb; s jsonb; j jsonb; pm uuid; pa uuid; t uuid; an zeus_projektanalys; bl uuid; q uuid; o uuid; pl uuid; ws uuid; n int; e text;
   v_rapport jsonb; v_framtid jsonb; v_gap jsonb; svar text; delar jsonb;
   p1 uuid; p2 uuid; delar2 jsonb; v_platser int; cap int; k int;
+  ir zeus_projekt_infra; v_molnet jsonb; v_org jsonb;
   kort jsonb := '{"problem":"Utvecklare skriver om samma kod.","malgrupp":"Utvecklare","efterfragan":[{"belagg":"Frågor","kalla":"forum","url":"https://example.com/a"}],"konkurrenter":"Två verktyg","intaktsmodell":"Abonnemang","kostnad":"Låg","risker":"Få köpare","stoppvillkor":"Ingen försäljning efter 300 kr"}';
 begin
   begin
@@ -2000,6 +2204,15 @@ begin
         if sqlerrm not like 'zeus_spärr: bara ägaren importerar%' then m[1] := coalesce(m[1], sqlerrm); end if;
       end;
       perform set_config('request.jwt.claims', '', true);
+      -- Driftmarkören är en orsak, inte ett tecken.
+      perform set_config('zeus.drift_ja', 'x', true);
+      begin
+        perform zeus_projekt_importera('{"namn":"Kort markör","repo":"Carneteg/markor237","mandat":"Bygg vidare i repot.","motivering":"Prov för 237.","las_forst":["README.md"]}');
+        m[1] := coalesce(m[1], 'en driftmarkör utan orsak kunde importera');
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: bara ägaren importerar%' then m[1] := coalesce(m[1], sqlerrm); end if;
+      end;
+      perform set_config('zeus.drift_ja', 'selftest 237 (rullas tillbaka)', true);
     end if;
 
     -- 1. bara ägaren (inte service_role, inte anon, inte en annan inloggad)
@@ -2091,6 +2304,26 @@ begin
     if (select phase from board_projects where id = pm) is distinct from v_fas or (select status from board_projects where id = pm) is distinct from 'aktiv' then
       m[6] := coalesce(m[6], 'projektet fick inte fas ' || v_fas || ' och status aktiv');
     end if;
+    -- 21. ett repo i projektorganisationen (186) importeras aldrig, oavsett skiftläge, fast namnet ger samma slug
+    perform set_config('request.jwt.claims', '', true);
+    v_org := zeus_installning('projekt.github_org');
+    update zeus_installningar set varde = '"zeus-projekt-prov"'::jsonb where nyckel = 'projekt.github_org';
+    perform set_config('request.jwt.claims', imp, true);
+    foreach e in array array['zeus-projekt-prov/foo-probe237', 'ZEUS-Projekt-Prov/foo-probe237'] loop
+      begin
+        perform zeus_projekt_importera(jsonb_build_object('namn', 'foo probe237', 'repo', e, 'mandat', 'Bygg vidare i repot.',
+          'motivering', 'Prov för 237.', 'las_forst', jsonb_build_array('README.md')));
+        m[21] := coalesce(m[21], 'ett repo i projektorganisationen importerades: ' || e);
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: ett repo i projektorganisationen%' then m[21] := coalesce(m[21], sqlerrm); end if;
+      end;
+    end loop;
+    if exists (select 1 from zeus_projekt_import where lower(repo) = 'zeus-projekt-prov/foo-probe237') then
+      m[21] := coalesce(m[21], 'importraden finns för projektorganisationens repo');
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+    update zeus_installningar set varde = v_org where nyckel = 'projekt.github_org';
+    perform set_config('request.jwt.claims', imp, true);
     if not v_agare then
       begin
         perform zeus_projekt_importera('{"namn":"Bygge via drift","repo":"Carneteg/bygge237","fas":"Bygge","mandat":"Bygg vidare i repot.","motivering":"Prov för 237.","las_forst":["README.md"]}');
@@ -2610,6 +2843,29 @@ begin
         perform zeus_byggorder_valj_modell(o, 'koda-liten', split_part(e, '|', 1), split_part(e, '|', 2),
                                            split_part(svar, '|', 1), split_part(svar, '|', 2), 'Selftest 237: routningens första.');
       end if;
+      -- 22. byggvägen: en order i ett importerat repo väljs aldrig av molnets urval och koden återställs inte där, fast
+      -- repot heter projekt.github_org/<slug> och 186:s grind godtar det. Kontrollen: utan importerad väljs ordern.
+      perform set_config('request.jwt.claims', '', true);
+      select * into ir from zeus_projekt_infra where project_id = p1;
+      v_molnet := zeus_installning('bygge.molnet');
+      update zeus_installningar set varde = 'true'::jsonb where nyckel = 'bygge.molnet';
+      update zeus_projekt_infra set status = 'klar', repo = 'zeus-projekt-prov/' || ir.slug where project_id = p1;
+      if zeus_moln_nasta_bygge() is distinct from o then
+        m[22] := 'kontroll: urvalet valde inte ordern i projektorganisationens repo (valde '
+                 || coalesce(zeus_moln_nasta_bygge()::text, 'ingen') || ')';
+      elsif zeus_aterstall_kontroll(p1, 'kod', repeat('a', 40)) ->> '_repo' is null then
+        m[22] := 'kontroll: återställningen hittade inte projektets repo';
+      else
+        update zeus_projekt_infra set importerad = true where project_id = p1;
+        if zeus_moln_nasta_bygge() is not distinct from o then
+          m[22] := 'molnets urval valde en order i ett importerat repo';
+        end if;
+        if zeus_aterstall_kontroll(p1, 'kod', repeat('a', 40)) ->> '_repo' is not null then
+          m[22] := coalesce(m[22], 'återställningen av kod godtog ett importerat repo');
+        end if;
+      end if;
+      update zeus_projekt_infra set status = ir.status, repo = ir.repo, importerad = ir.importerad where project_id = p1;
+      update zeus_installningar set varde = v_molnet where nyckel = 'bygge.molnet';
       perform zeus_byggorder_starta(o);
       perform zeus_byggorder_inlamnad(o, 2);
       j := zeus_byggorder_granskad(o, true, 'Selftest 237: CI grön.');
@@ -2799,11 +3055,11 @@ begin
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for n in 1..20 loop m[n] := coalesce(m[n], 'avbröts: ' || sqlerrm); end loop;
+      for n in 1..22 loop m[n] := coalesce(m[n], 'avbröts: ' || sqlerrm); end loop;
     end if;
   end;
   perform set_config('request.jwt.claims', '', true);
-  for n in 1..20 loop
+  for n in 1..22 loop
     test := namn[n]; ok := m[n] is null;
     detalj := coalesce(m[n], case when hopp[n] is not null
                                   then 'ok i direkt SQL; ägarens steg provas med hans session i tests/db/projektimport_agare_237.sql'
