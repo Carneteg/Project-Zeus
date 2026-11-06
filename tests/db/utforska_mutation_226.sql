@@ -217,9 +217,11 @@ select pg_temp.mutera('zeus_byggorder_byggare(uuid)',
   'from zeus_byggorder_agarval(o.id) g where false;', 'molnet: ägarval till en annan leverantör');
 rollback;
 begin;
+-- 228 byter modellproven i zeus_byggorder_byggare mot cellvarianterna (zeus_modell_valbar_cell,
+-- zeus_modell_anropbar_cell); mutationerna träffar samma rader.
 select pg_temp.mutera('zeus_byggorder_byggare(uuid)',
-  E'if not coalesce(zeus_modell_valbar(v_klass, v_lev, v_mod), false) then\n    v_klass := case when v_klass = ''koda-liten'' then ''koda-stor'' else ''koda-liten'' end;\n    if not zeus_modell_valbar(v_klass, v_lev, v_mod) then',
-  E'if not coalesce(zeus_modell_valbar(v_klass, v_lev, v_mod), false) then\n    v_klass := case when v_klass = ''koda-liten'' then ''koda-stor'' else ''koda-liten'' end;\n    if false then', 'molnet: ägarval till en modell som inte kan anropas');
+  E'if not coalesce(zeus_modell_valbar_cell(o.id, v_klass, v_lev, v_mod), false) then\n    v_klass := case when v_klass = ''koda-liten'' then ''koda-stor'' else ''koda-liten'' end;\n    if not zeus_modell_valbar_cell(o.id, v_klass, v_lev, v_mod) then',
+  E'if not coalesce(zeus_modell_valbar_cell(o.id, v_klass, v_lev, v_mod), false) then\n    v_klass := case when v_klass = ''koda-liten'' then ''koda-stor'' else ''koda-liten'' end;\n    if false then', 'molnet: ägarval till en modell som inte kan anropas');
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_byggare(uuid)',
@@ -228,7 +230,7 @@ select pg_temp.mutera('zeus_byggorder_byggare(uuid)',
 rollback;
 begin;
 select pg_temp.mutera('zeus_byggorder_byggare(uuid)',
-  E'       or not zeus_modell_anropbar(o.bygg_leverantor, o.bygg_modell)\n',
+  E'       or not zeus_modell_anropbar_cell(o.id, o.bygg_leverantor, o.bygg_modell)\n',
   '', 'molnet: modellkravet');
 rollback;
 begin;

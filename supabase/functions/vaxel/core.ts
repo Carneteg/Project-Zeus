@@ -1,10 +1,11 @@
 // Växelns rena logik: inget nätverk, ingen databas. Testas i vaxel_test.ts.
-import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, PERSONUPPGIFTSSPARR } from "./contract.ts";
+import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, KUNDDATA_CELLENS_ARBETSYTOR, KUNDDATA_NYCKEL_ARBETSYTA, KUNDDATA_TILLATNA_ANROPARE,
+  KUNDDATASPARR } from "./contract.ts";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
-const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "utan_personuppgifter", "underkannanden", "trace_id",
+const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
   "prompt_version", "idempotency_key", "exekverare", "request"];
 const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config"];
 
@@ -22,8 +23,6 @@ export type VaxelRequest = {
   task_id?: string | null;
   klass: string;
   kritisk?: boolean;
-  /** 225: anroparen intygar att anropet inte bär personuppgifter, kunddata, leads eller ägarens fritext. Standard false. */
-  utan_personuppgifter?: boolean;
   underkannanden?: number;
   trace_id: string;
   prompt_version: string;
@@ -92,7 +91,6 @@ export function validateRequest(body: unknown): string[] {
   if (b.task_id != null && !(typeof b.task_id === "string" && UUID.test(b.task_id))) e.push("ogiltigt task_id");
   if ("klass" in b && !(KLASSER as readonly string[]).includes(b.klass as string)) e.push("okänd klass");
   if ("kritisk" in b && typeof b.kritisk !== "boolean") e.push("kritisk ska vara true/false");
-  if ("utan_personuppgifter" in b && typeof b.utan_personuppgifter !== "boolean") e.push("utan_personuppgifter ska vara true/false");
   if ("underkannanden" in b && !(Number.isInteger(b.underkannanden) && (b.underkannanden as number) >= 0 &&
       (b.underkannanden as number) <= 10)) {
     e.push("underkannanden ska vara 0–10");
@@ -541,30 +539,67 @@ export function skipReason(route: Route, allowed: string[], activeProviders: str
   return null;
 }
 
-/** 225 (P2-1): en leverantör i PERSONUPPGIFTSSPARR hoppas över om anropet inte uttryckligen sätter
- *  utan_personuppgifter: true, eller om inte ägaren har satt personuppgifter_ok för leverantören. Gäller varje
- *  steg i kaskaden, även reserven, toppmodellerna och ett modellås. */
-export function personuppgiftSkip(route: Route, utanPersonuppgifter: unknown, personuppgifterOk: string[]): string | null {
-  if (!PERSONUPPGIFTSSPARR.includes(route.provider)) return null;
-  if (personuppgifterOk.includes(route.provider)) return null;
-  if (utanPersonuppgifter === true) return null;
-  return "leverantören tar inte emot personuppgifter och anropet saknar utan_personuppgifter: true";
-}
+/** Uppdraget som växeln läser själv (agent_tasks), eller null när anropet saknar task_id eller läsningen misslyckades. */
+export type KundUppdrag = { datakategori?: unknown; workspace_id?: unknown; projekt_id?: unknown; board_project_id?: unknown;
+                             status?: unknown; goal?: unknown } | null;
+/** Anropets sammanhang för kunddataspärren (228). egenCell är sant bara när växeln själv har slagit upp att
+ *  uppdragets projekt_id är Zeus egen cell (zeus_projekt_infra.sjalv, exakt repot); anropets kropp räknas aldrig. */
+export type Kundkontext = { workspace: string; workspaceId: string; exekverare: string; uppdrag: KundUppdrag; egenCell?: boolean;
+                            cellorderAktiv?: boolean };
 
-/** 225: leverantörerna där ägaren har satt personuppgifter_ok. Bara exakt true räknas; false, null och ett saknat
- *  fält räknas inte. */
-export function personuppgifterOk(aktiva: { id: string; personuppgifter_ok?: unknown }[]): string[] {
-  return aktiva.filter((p) => p.personuppgifter_ok === true).map((p) => p.id);
-}
+/** 228: varje villkor måste hålla för att en leverantör i KUNDDATASPARR ska få anropet (standardnej). */
+export const KUNDDATA_VILLKOR: readonly (readonly [string, (k: Kundkontext) => boolean])[] = Object.freeze([
+  ["anropet saknar ett uppdrag som går att läsa", (k: Kundkontext) => k.uppdrag !== null && typeof k.uppdrag === "object"],
+  ["uppdraget är inte märkt som Zeus egen kod (datakategori intern_kod)", (k: Kundkontext) => k.uppdrag?.datakategori === "intern_kod"],
+  ["uppdraget hör till en annan arbetsyta än anropet",
+   (k: Kundkontext) => typeof k.workspaceId === "string" && k.uppdrag?.workspace_id === k.workspaceId],
+  ["uppdraget hör inte till Zeus egen cell (växeln slår upp cellen själv)",
+   (k: Kundkontext) => typeof k.uppdrag?.projekt_id === "string" && k.egenCell === true],
+  [`Zeus egen cell körs bara i arbetsytan ${KUNDDATA_CELLENS_ARBETSYTOR.join(" eller ")}`,
+   (k: Kundkontext) => KUNDDATA_CELLENS_ARBETSYTOR.includes(k.workspace)],
+  ["uppdraget hör till ett styrelseprojekt", (k: Kundkontext) => k.uppdrag?.board_project_id === null],
+  // 237: en byggplan eller projektanalys bär projektets underlag, inte Zeus egen kod.
+  ["uppdraget är en byggplan eller projektanalys",
+   (k: Kundkontext) => typeof k.uppdrag?.goal === "string" && !/\[(BYGGPLAN|PROJEKTANALYS)/.test(k.uppdrag.goal)],
+  ["uppdraget körs inte (status claimed eller running)",
+   (k: Kundkontext) => k.uppdrag?.status === "claimed" || k.uppdrag?.status === "running"],
+  ["ingen byggorder i cellen bygger eller granskas med uppdraget", (k: Kundkontext) => k.cellorderAktiv === true],
+  [`anroparen är inte ${KUNDDATA_TILLATNA_ANROPARE.join(" eller ")}`, (k: Kundkontext) => KUNDDATA_TILLATNA_ANROPARE.includes(k.exekverare)],
+] as const);
 
-/** Ett steg i kaskaden: skipReason först, sedan personuppgiftsspärren (225). null betyder att modellen kan anropas. */
-export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string; personuppgifter_ok?: unknown }[],
-                           price: Price | undefined, utanPersonuppgifter: unknown): string | null {
-  const reason = skipReason(route, allowed, aktiva.map((p) => p.id), price);
-  if (reason) return reason;
-  const pu = personuppgiftSkip(route, utanPersonuppgifter, personuppgifterOk(aktiva));
-  if (pu) return pu;
+/** 228 (Tobias 2026-11-05: DeepSeek och MiMo får aldrig kunddata): en leverantör i KUNDDATASPARR hoppas över om
+ *  inte alla KUNDDATA_VILLKOR håller. */
+export function kunddataSkip(route: Route, k: Kundkontext,
+                             villkor: readonly (readonly [string, (k: Kundkontext) => boolean])[] = KUNDDATA_VILLKOR): string | null {
+  if (!KUNDDATASPARR.includes(route.provider)) return null;
+  for (const [namn, haller] of villkor) {
+    let ok = false;
+    try { ok = haller(k) === true; } catch { ok = false; }
+    if (!ok) return "leverantören får aldrig kunddata: " + namn;
+  }
   return null;
+}
+
+/** 228 (Qodo #546): arbetsytan vars nyckel en rutt använder. För Zeus egen cell ligger DeepSeeks och MiMos nycklar
+ *  i arbetsytan zeus; allt annat använder anropets arbetsyta. Nyckelns status prövas och nyckeln läses i samma yta. */
+export function nyckelArbetsyta(route: Route, kontext: Kundkontext): string {
+  return KUNDDATASPARR.includes(route.provider) && kunddataSkip(route, kontext) === null ? KUNDDATA_NYCKEL_ARBETSYTA : kontext.workspace;
+}
+
+/** Nyckelstatusen för rutten, ur samma arbetsyta som nyckeln läses i (egen = anropets arbetsyta, cell = zeus). */
+export function nyckelstatusFor<T>(route: Route, kontext: Kundkontext, egen: Map<string, T>, cell: Map<string, T>): T | undefined {
+  return (nyckelArbetsyta(route, kontext) === kontext.workspace ? egen : cell).get(route.provider);
+}
+
+/** Ett steg i kaskaden: skipReason och kunddataspärren (228). Ingen personuppgiftsspärr (Tobias 2026-11-05).
+ *  null betyder att modellen kan anropas. Gäller varje steg: förstahand, reserv, toppmodeller och orderlås. */
+export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string }[], price: Price | undefined,
+                           kontext: Kundkontext): string | null {
+  // 228: DeepSeek och MiMo står bara bland arbetsytan zeus tillåtna leverantörer. Zeus egen cell körs i arbetsytan
+  // projekt; där släpps de igenom som ett smalt undantag, bara när kunddataspärren redan godtar anropet för cellen.
+  const cellUndantag = KUNDDATASPARR.includes(route.provider) && kontext.egenCell === true && kunddataSkip(route, kontext) === null;
+  return skipReason(route, cellUndantag ? [...allowed, route.provider] : allowed, aktiva.map((p) => p.id), price)
+    ?? kunddataSkip(route, kontext);
 }
 
 /** Ett heltal ur zeus_installningar, eller kodens standardvärde om raden saknas. */
