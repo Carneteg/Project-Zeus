@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 from cloud import projektpr as pp  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
+from cloud import sjalvbygge as sb  # noqa: E402
 from cloud.test_projektbygge import FakeVaxel, order, tool, text as meddelande_text, journal as _journal_anrop  # noqa: E402
 
 
@@ -29,6 +30,10 @@ URL = 'https://github.com/zeus-projekt/polymorphic.git'
 
 def sh(*cmd, cwd=None):
     subprocess.run(cmd, cwd=cwd, check=True, capture_output=True)
+
+
+# Självbyggets GitHub (sjalvbygge.GitHub) ärver ci() och är den enda som läser CI i Zeus eget repo.
+ZEUS = 'Carneteg/Project-Zeus'
 
 
 class FakeGitHub:
@@ -220,7 +225,7 @@ class Flodet(unittest.TestCase):
         gh = FakeGitHub(ci='success')
         gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'failure',
                           'app': {'slug': 'github-actions'}}]
-        lage, rader = pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)
+        lage, rader = sb.GitHub(ZEUS, 'tok-x', gh).ci('a' * 40)
         self.assertEqual(lage, 'gron')
         self.assertIn('forhandsvisning (inte obligatorisk, avgör inte): failure', rader)
 
@@ -228,13 +233,13 @@ class Flodet(unittest.TestCase):
         gh = FakeGitHub(ci='success')
         gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'in_progress', 'conclusion': None,
                           'app': {'slug': 'github-actions'}}]
-        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'gron')
+        self.assertEqual(sb.GitHub(ZEUS, 'tok-x', gh).ci('a' * 40)[0], 'gron')
 
     def test_bara_forhandsvisning_ar_ingen_ci(self):
         gh = FakeGitHub(ci=None)
         gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'success',
                           'app': {'slug': 'github-actions'}}]
-        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'ingen')
+        self.assertEqual(sb.GitHub(ZEUS, 'tok-x', gh).ci('a' * 40)[0], 'ingen')
 
     def test_rott_kontraktsjobb_avgor_fortfarande(self):
         gh = FakeGitHub(ci='success')
@@ -243,9 +248,28 @@ class Flodet(unittest.TestCase):
             {'name': 'Kontrakt, Sites, databas och worker', 'status': 'completed', 'conclusion': 'failure',
              'app': {'slug': 'github-actions'}},
         ]
-        lage, rader = pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)
+        lage, rader = sb.GitHub(ZEUS, 'tok-x', gh).ci('a' * 40)
         self.assertEqual(lage, 'rod')
         self.assertIn('Kontrakt, Sites, databas och worker: failure', rader)
+
+    def test_kundprojektets_eget_forhandsvisningsjobb_avgor(self):
+        # Undantaget gäller bara Zeus eget repo. I ett kundprojekt är ett jobb som heter forhandsvisning projektets prov.
+        for slut, lage in (('failure', 'rod'), ('success', 'gron')):
+            with self.subTest(slut=slut):
+                gh = FakeGitHub(ci='success')
+                gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': slut,
+                                  'app': {'slug': 'github-actions'}}]
+                lage_ut, rader = pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)
+                self.assertEqual(lage_ut, lage)
+                self.assertIn(f'forhandsvisning: {slut}', rader)
+        gh = FakeGitHub(ci='success')
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'in_progress', 'conclusion': None,
+                          'app': {'slug': 'github-actions'}}]
+        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'vantar')
+        gh = FakeGitHub(ci=None)
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'success',
+                          'app': {'slug': 'github-actions'}}]
+        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'gron')
 
     def test_bara_andras_status_ar_ingen_ci(self):
         gh = FakeGitHub(ci=None)

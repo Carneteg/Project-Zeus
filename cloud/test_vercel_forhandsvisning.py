@@ -19,6 +19,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -374,6 +375,46 @@ class Skriptet(unittest.TestCase):
                 self.assertEqual((kod, utdata), (2, ""))
                 self.assertFalse((ut / "admin" / "lank").is_symlink())
 
+    def test_projektrot_som_lank_nekas(self):
+        # admin/ blir en länk till en mapp med vercel.ts: Vercel CLI skulle läsa den som projektrotens konfiguration.
+        for rot in vf.PROJEKT:
+            with self.subTest(rot=rot):
+                self.setUp()
+                git(self.repo, "rm", "-rq", rot)
+                (self.repo / "inne").mkdir()
+                (self.repo / "inne" / "vercel.ts").write_text("export default {}\n", encoding="utf-8")
+                (self.repo / "inne" / "index.html").write_text("x\n", encoding="utf-8")
+                os.symlink("inne", self.repo / rot)
+                andra = "ship" if rot != "ship" else "admin"
+                for filer in ({}, {f"{andra}/index.html": "y\n"}):
+                    with self.subTest(filer=filer):
+                        head = self.commit(filer)
+                        ut = Path(self.tmp.name) / "kalla"
+                        if ut.exists():
+                            shutil.rmtree(ut)
+                        kod, utdata, _ = self.valj(head)
+                        self.assertEqual((kod, utdata), (2, ""))
+
+    def test_konfignamn_som_lank_nekas(self):
+        for namn in ("vercel.json", "admin/vercel.json", "admin/.vercelignore", "ship/vercel.ts", "VERCEL.json"):
+            with self.subTest(namn=namn):
+                self.setUp()
+                (self.repo / "data").mkdir()
+                (self.repo / "data" / "x.json").write_text("{}\n", encoding="utf-8")
+                lank = self.repo / namn
+                lank.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(os.path.relpath(self.repo / "data" / "x.json", lank.parent), lank)
+                head = self.commit({"admin/index.html": "z\n"})
+                kod, utdata, _ = self.valj(head)
+                self.assertEqual((kod, utdata), (2, ""))
+
+    def test_vanlig_lank_inne_i_projektet_godtas(self):
+        (self.repo / "admin" / "bilder").mkdir(parents=True)
+        (self.repo / "admin" / "bilder" / "a.txt").write_text("a\n", encoding="utf-8")
+        os.symlink("bilder/a.txt", self.repo / "admin" / "b.txt")
+        head = self.commit({"admin/index.html": "w\n"})
+        self.assertEqual(self.valj(head)[:2], (0, "projekt=admin\n"))
+
     def test_tarfile_kraver_rattade_patchversioner(self):
         self.assertTrue(TARFILE_SAKERT((3, 12, 11)))
         self.assertTrue(TARFILE_SAKERT((3, 14, 0)))
@@ -537,7 +578,7 @@ class VercelAttrapp:
             if url == vf.projekt_url(pid):
                 if rot in self.projekt:
                     return self.projekt[rot]
-                return {"id": pid, "name": vf.PROJEKT[rot][0], **self.skydd.get(
+                return {"id": pid, "name": vf.PROJEKT[rot][0], "rootDirectory": rot, **self.skydd.get(
                     rot, {"ssoProtection": {"deploymentType": "all_except_custom_domains"}})}
         raise AssertionError(f"oväntad adress {url}")
 
@@ -649,6 +690,13 @@ class Projektkontrollen(unittest.TestCase):
             with self.subTest(svar=svar):
                 normal = VercelAttrapp()
                 self.nekas(lambda url, token, svar=svar: svar if "/env?" in url else normal(url, token), "admin")
+        pid = vf.PROJEKT["admin"][1]
+        for rot_dir in (None, "", ".", "admin/", "ship", "admin/inne", "Admin", 7):
+            with self.subTest(rootDirectory=rot_dir):
+                projekt = {"id": pid, "ssoProtection": {"deploymentType": "all"}}
+                if rot_dir is not None:
+                    projekt["rootDirectory"] = rot_dir
+                self.assertIn("rootDirectory", self.nekas(VercelAttrapp(projekt={"admin": projekt}), "admin"))
         for projekt in ({"id": "prj_annat", "ssoProtection": {"deploymentType": "all"}}, {}):
             with self.subTest(projekt=projekt):
                 self.nekas(VercelAttrapp(projekt={"admin": projekt}), "admin")
