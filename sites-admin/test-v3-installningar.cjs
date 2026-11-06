@@ -79,7 +79,7 @@ function setup({ data = bas(), version = { nycklar: 2, arbetsytor: 2, vaxel: 2, 
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
     from: fraga,
-    rpc: (n, a) => { anrop.push(['rpc', n, a]); return Promise.resolve(n === 'zeus_contract_version' ? { data: version, error: null } : { data: null, error: null }); },
+    rpc: (n, a) => { anrop.push(['rpc', n, a]); return Promise.resolve(n === 'zeus_contract_version' ? { data: version, error: null } : svar['rpc:' + n] ? svar['rpc:' + n](a) : { data: null, error: null }); },
   };
   const bekraftelser = [];
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { bekraftelser.push(t); return bekrafta; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
@@ -103,8 +103,9 @@ function formular(itemId, rad, falt) {
   assert.deepEqual(JSON.parse(JSON.stringify(s.ctx.reg)), register.installningar, 'registret är kontraktets');
   assert.equal(typeof s.ctx.BYGGDA['zeus/installningar'], 'function');
   assert.equal(typeof s.ctx.BYGGDA['zeus/sa-funkar'], 'function');
-  // Ångra är avstängt så länge 039 inte står i drift.
-  if (!status.i_drift.includes('039')) assert.equal(s.ctx.angraPa, false, 'Ångra kräver migration 039 i drift');
+  // Ångra är på precis när 039 står i drift.
+  const angraPa = status.i_drift.includes('039');
+  assert.equal(s.ctx.angraPa, angraPa, 'Ångra följer migration 039 i STATUS.json');
 
   await s.ctx.vy();
   let h = nbsp(s.nod('vy').innerHTML);
@@ -120,7 +121,9 @@ function formular(itemId, rad, falt) {
   assert(!h.includes('<b>skugga</b>') && h.includes('&lt;b&gt;skugga&lt;/b&gt;'), 'värden escapas');
   // Bara Zeus arbetsyta: inget från projektets arbetsyta, lås, schema eller logg.
   for (const x of ['Hemligt projekt', 'projektlås', 'Projektets schema', 'Projektlogg', PROJ]) assert(!h.includes(x), `${x} visas inte på Zeus-nivån`);
-  assert(h.includes('Ändringslogg · 1') && h.includes('Avstängd') && !h.includes('data-inst-angra'), 'loggen avgränsas och Ångra är avstängt');
+  if (angraPa) assert(h.includes('Ändringslogg · 1') && h.includes('data-inst-angra="' + U(8) + '"') && !h.includes('Avstängd')
+                     && !h.includes('data-inst-angra="' + U(9) + '"') && h.includes('Ångra återställer hela transaktionen'), 'loggen avgränsas och Ångra finns för Zeus rad');
+  else assert(h.includes('Ändringslogg · 1') && h.includes('Avstängd') && !h.includes('data-inst-angra'), 'loggen avgränsas och Ångra är avstängt');
   assert(h.includes('✓ Ansluten') && !h.includes(' disabled>Spara'), 'redigering är på');
 
   // Spara en inställning: bekräftelse, bara värdet, rätt nyckel och optimistisk låsning.
@@ -183,9 +186,33 @@ function formular(itemId, rad, falt) {
   assert.deepEqual(w[0][3], [['eq', 'id', U(4)], ['eq', 'workspace_id', ZEUS], ['eq', 'giltig_till', '2026-11-20T00:00:00+00:00']]);
   assert(s.bekraftelser.length === 1);
 
-  // Ångra skickas aldrig medan det är avstängt.
-  assert.equal(await s.ctx.angra(U(8)), false);
-  assert(!s.anrop.some((a) => a[1] === 'zeus_installning_angra'));
+  if (!angraPa) {
+    // Ångra skickas aldrig medan det är avstängt.
+    assert.equal(await s.ctx.angra(U(8)), false);
+    assert(!s.anrop.some((a) => a[1] === 'zeus_installning_angra'));
+  } else {
+    const angrar = (x) => x.anrop.filter((a) => a[0] === 'rpc' && a[1] === 'zeus_installning_angra');
+    // Bekräftat: rätt argument enligt kontraktet, och ett svar enligt kontraktet godtas.
+    s = setup({ svar: { 'rpc:zeus_installning_angra': () => ({ data: { angrad: true, andringar: 1 }, error: null }) } }); await s.ctx.vy();
+    assert.equal(await s.ctx.angra(U(8)), true, 'Ångra med giltigt svar lyckas');
+    assert.deepEqual(angrar(s).map((a) => JSON.parse(JSON.stringify(a[2]))), [{ p_logg_id: U(8) }], 'Ångra skickar bara loggradens id');
+    assert(s.bekraftelser.some((t) => t.includes('transaktion 11')), 'Ångra kräver bekräftelse för transaktionen');
+    // Inte bekräftat: inget anrop.
+    s = setup({ bekrafta: false, svar: { 'rpc:zeus_installning_angra': () => ({ data: { angrad: true, andringar: 1 }, error: null }) } }); await s.ctx.vy();
+    assert.equal(await s.ctx.angra(U(8)), false);
+    assert.equal(angrar(s).length, 0, 'Ångra utan bekräftelse skickas inte');
+    // En rad utanför Zeus logg (projektets) eller ett okänt id: inget anrop.
+    s = setup({ svar: { 'rpc:zeus_installning_angra': () => ({ data: { angrad: true, andringar: 1 }, error: null }) } }); await s.ctx.vy();
+    assert.equal(await s.ctx.angra(U(9)), false);
+    assert.equal(await s.ctx.angra(U(77)), false);
+    assert.equal(angrar(s).length, 0, 'Ångra för en rad utanför Zeus logg skickas inte');
+    // Fel eller ett svar som inte följer kontraktet: avvisas och sägs inte vara klart.
+    for (const svarAngra of [() => ({ data: null, error: { message: 'already undone' } }), () => ({ data: { angrad: true }, error: null })]) {
+      s = setup({ svar: { 'rpc:zeus_installning_angra': svarAngra } }); await s.ctx.vy();
+      assert.equal(await s.ctx.angra(U(8)), false, 'Ångra med fel eller ogiltigt svar avvisas');
+      assert(s.nod('instLoggStatus').textContent.includes('Ångra avvisades'));
+    }
+  }
 
   // Fel kontraktsversion: värden visas, men inget kan sparas.
   s = setup({ version: { nycklar: 2, arbetsytor: 2, vaxel: 2 }, svar }); await s.ctx.vy();
