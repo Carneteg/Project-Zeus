@@ -250,6 +250,7 @@ CHECKSUMS = {
     "zeus-dialog/request.schema.json": "2809d40afe08a012059635d783ce304976bc6c0edd9aefcaf6a75c3f5064b11b",
     "zeus-dialog/response.schema.json": "085f6b2ebb4b66a2c035ac44a8b45567707920ac24acb2899e9c7501cec866ba",
     "zeus/governance.v1.json": "9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd",
+    "zeus/governance.undantag.v1.json": "943af85485f481b13ce6c04b179e08af957e103c9c853d82fce8d51e99c5f4f9",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "ad223c5aca54bc503dbcdc032466c60292e143c9d3fa0a363d65624490918c98",
     "vaxel/request.schema.json": "bd84a9019f407ec884668ee01086542c7ee210277ccf68ffb29d00534b8b9867",
@@ -1445,6 +1446,60 @@ class JevTypadeBeslut247(unittest.TestCase):
             self.assertTrue(list(v.iter_errors({**bas, "klass": "typat_beslut"})), "typat_beslut utan schema godtogs")
             self.assertTrue(list(v.iter_errors({**bas, "klass": "koda-liten", "request": {**bas["request"], "beslutsschema": {}}})))
             self.assertEqual(list(v.iter_errors({**bas, "klass": "typat_beslut", "request": {**bas["request"], "beslutsschema": {"type": "object"}}})), [])
+
+    def test_styrkontraktets_undantag_for_jev_ar_smalt_och_syns_i_loggen(self):
+        """Granskningen av 247 (P2-b): Jev får aldrig styrkontraktet. Undantaget står uttryckligen bredvid kontraktet
+        (governance.v1.json och dess sha256 är oförändrade), gäller bara jev i typat_beslut, och raden i växelns logg
+        bär undantaget i stället för stämpeln."""
+        kontrakt = (CONTRACTS / "zeus" / "governance.v1.json").read_bytes()
+        undantag = load("zeus/governance.undantag.v1.json")
+        self.assertEqual(undantag["styrkontrakt"], {"version": json.loads(kontrakt)["governance_version"],
+                                                    "sha256": hashlib.sha256(kontrakt).hexdigest()})
+        self.assertEqual(len(undantag["undantag"]), 1, "bara ett undantag")
+        u = undantag["undantag"][0]
+        self.assertEqual((u["id"], u["provider"], u["klass"], u["regel"], u["styrkontraktet_levereras"], u["migration"]),
+                         ("jev_typat_beslut", "jev", "typat_beslut", "models.must_receive_governance_contract", False, "247"))
+        self.assertIn("Tobias Jev-profil 2026-11-06", u["beslut"])
+        self.assertIn('"580 skriv in undantaget"', u["beslut"])
+        self.assertIn(u["regel"].split(".")[1], json.loads(kontrakt)["models"])
+        self.assertEqual(u["loggrad"], {"tabell": "zeus_vaxel_log", "styrkontrakt_undantag": "jev_typat_beslut",
+                                        "styrkontrakt_version": None, "styrkontrakt_sha256": None})
+        sql = self.sql247
+        self.assertIn("""alter table zeus_vaxel_log add constraint zeus_vaxel_log_styrkontrakt_undantag_check
+  check ((styrkontrakt_undantag is not null) = (provider = 'jev' and klass = 'typat_beslut')
+         and (styrkontrakt_undantag is null
+              or (styrkontrakt_undantag = 'jev_typat_beslut'
+                  and styrkontrakt_version is null and styrkontrakt_sha256 is null)));""", sql)
+        vakt = re.search(r"create or replace function public\.zeus_vaxel_styrkontrakt_guard\(\).*?end \$\$;", sql, re.S).group(0)
+        self.assertIn("if new.styrkontrakt_undantag = 'jev_typat_beslut' and new.provider = 'jev' and new.klass = 'typat_beslut'\n"
+                      "     and new.styrkontrakt_version is null and new.styrkontrakt_sha256 is null then\n    return new;", vakt)
+        # Resten är 169:s vakt ordagrant (v2-bunden).
+        v169 = re.search(r"create or replace function public\.zeus_vaxel_styrkontrakt_guard\(\).*?end \$\$;",
+                         (MIGRATIONS / "169_retire_kain.sql").read_text(encoding="utf-8"), re.S).group(0)
+        borttaget = re.sub(r"  -- 247:.*?    return new;\n  end if;\n", "", vakt, count=1, flags=re.S)
+        self.assertEqual(borttaget, v169)
+        self.assertIn("revoke all on function public.zeus_vaxel_styrkontrakt_guard() from public, anon, authenticated, service_role;", sql)
+        self.assertIn("247 kräver 163 och 169", re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M).group(0))
+        # Växeln: undantaget bara för jev i typat_beslut, alla andra rader stämplas.
+        jev = (VAXEL / "jev.ts").read_text(encoding="utf-8")
+        self.assertIn('export const JEV_STYRKONTRAKT_UNDANTAG = "jev_typat_beslut";', jev)
+        self.assertIn("return klass === JEV_KLASS && provider === JEV_LEVERANTOR\n"
+                      "    ? { styrkontrakt_version: null, styrkontrakt_sha256: null, styrkontrakt_undantag: JEV_STYRKONTRAKT_UNDANTAG }\n"
+                      "    : { styrkontrakt_version: version, styrkontrakt_sha256: sha256 };", jev)
+        index = (VAXEL / "index.ts").read_text(encoding="utf-8")
+        self.assertEqual(index.count("...base, ...styr(route),"), 2)
+        self.assertNotRegex(index.split("const base = ", 1)[1].split("};", 1)[0], r"styrkontrakt")
+        prova = (REPO / "supabase" / "functions" / "jev-prova" / "handler.ts").read_text(encoding="utf-8")
+        self.assertIn("styrkontrakt_undantag: 'jev_typat_beslut'", prova)
+        self.assertNotIn("styrkontrakt_version", prova)
+
+    def test_jev_storleken_provas_fore_reservationen(self):
+        """Granskningen av 247 (P2-a): ett godtaget anrop kan inte ge usage över växelns tak."""
+        jev = (VAXEL / "jev.ts").read_text(encoding="utf-8")
+        self.assertIn("export const JEV_MAX_TOKENS = JEV_MAX_INDATA_BYTE + JEV_OVERHEAD_TOKENS;", jev)
+        index = (VAXEL / "index.ts").read_text(encoding="utf-8")
+        self.assertLess(index.index("const stor = jevStorlekHinder(st.state, s);"), index.index("const rad = await insertLogRow({"))
+        self.assertIn("typat ? jevReservationSek(price!)", index)
 
     def test_modellroller_dokumenterar_jev_och_aldrig_reglerna(self):
         doc = (REPO / "docs" / "specs" / "MODELLROLLER.md").read_text(encoding="utf-8")

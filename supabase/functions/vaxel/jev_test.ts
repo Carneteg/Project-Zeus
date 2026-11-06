@@ -2,7 +2,8 @@
 // Det fullständiga HTTP-flödet (reservation, avräkning, inget vidare vid fel) prövas i tests/vaxel-accounting.test.mjs.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import {
-  JEV_KLASS, JEV_MAX_TOKENS, JEV_URL, jevBody, jevHeaders, jevKlassHinder, jevState, jevSvar, kanoniskJson,
+  JEV_KLASS, JEV_MAX_INDATA_BYTE, JEV_MAX_STATE, JEV_MAX_TEXT, JEV_MAX_TOKENS, JEV_OVERHEAD_TOKENS, JEV_URL, jevBody,
+  jevHeaders, jevIndataByte, jevKlassHinder, jevReservationSek, jevState, jevStorlekHinder, jevSvar, kanoniskJson,
   matcharSchema, schemaSha256, validateBeslutsschema,
 } from "./jev.ts";
 import { actualCostSek, type Price, validateRequest } from "./core.ts";
@@ -166,4 +167,45 @@ Deno.test("schemats avtryck beror inte på nyckelordningen", async () => {
   const h = await schemaSha256(SCHEMA);
   assert(/^[0-9a-f]{64}$/.test(h));
   assertEquals(h, await schemaSha256(omvant));
+});
+
+// Granskningen av 247 (P2-a): validatorn godtog långt större anrop än usage-taket, så ett godtaget anrop kunde ge
+// usage över taket och lämna reservationen kvar. Storleken prövas nu före reservationen, och taket följer gränsen.
+Deno.test("storleken: ett anrop som kan ge usage över taket nekas före reservation", () => {
+  assertEquals(JEV_MAX_TOKENS, JEV_MAX_INDATA_BYTE + JEV_OVERHEAD_TOKENS);
+  // Det största schema som validatorn godtar (20 frågor, 50 värden, 2 000 tecken) är långt över gränsen.
+  const properties: Record<string, unknown> = {};
+  for (let i = 0; i < 20; i++) {
+    properties[`f${i}`] = { type: "string", description: "x".repeat(JEV_MAX_TEXT),
+      oneOf: Array.from({ length: 50 }, (_, j) => ({ const: `v${j}`, description: "y".repeat(JEV_MAX_TEXT) })) };
+  }
+  const stort = validateBeslutsschema({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+  if ("fel" in stort) throw new Error(stort.fel);
+  assert(jevStorlekHinder("Kort kontext.", stort));
+  // Längsta kontexten som jevState godtar, med det lilla schemat, är också över gränsen.
+  const lang = jevState({ messages: [{ role: "user", content: "a".repeat(JEV_MAX_STATE) }] });
+  if ("fel" in lang) throw new Error(lang.fel);
+  assert(jevStorlekHinder(lang.state, giltigt()));
+  // Flerbytetecken räknas i byte, inte i tecken.
+  const fler = "å".repeat(Math.floor(JEV_MAX_INDATA_BYTE / 2));
+  assert(fler.length < JEV_MAX_STATE && jevStorlekHinder(fler, giltigt()));
+});
+
+Deno.test("storleken: ett anrop precis vid gränsen godtas och ryms i usage-taket och reservationen", () => {
+  const s = giltigt();
+  const tomt = jevIndataByte("", s);
+  const vid = "a".repeat(JEV_MAX_INDATA_BYTE - tomt);
+  assertEquals(jevIndataByte(vid, s), JEV_MAX_INDATA_BYTE);
+  const st = jevState({ messages: [{ role: "user", content: vid }] });
+  assert(!("fel" in st));
+  assertEquals(jevStorlekHinder(vid, s), null);
+  assert(jevStorlekHinder(vid + "a", s), "en byte över gränsen nekas");
+  // Byten i kroppen till Jev (utan modellnamnet) är det som mäts.
+  const kropp = jevBody("", vid, s);
+  assertEquals(new TextEncoder().encode(JSON.stringify({ state: kropp.state, questions: kropp.questions })).length, JEV_MAX_INDATA_BYTE);
+  // Usage vid taket godtas och bokförs; reservationen täcker värsta fallet.
+  const u = jevSvar(svar({ usage: { input_tokens: JEV_MAX_TOKENS, output_tokens: JEV_MAX_TOKENS } }), MODEL, s, SCHEMA);
+  assert(u.ok);
+  const pris: Price = { provider: "jev", model: MODEL, tier: "billig", aktiv: true, sek_per_mtok_in: 0.47, sek_per_mtok_out: 0 };
+  assert(actualCostSek(u.usage!, pris) <= jevReservationSek(pris));
 });

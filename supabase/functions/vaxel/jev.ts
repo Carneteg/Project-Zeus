@@ -18,13 +18,24 @@
 // Svaret måste vara ren JSON (hela kroppen) och stämma exakt mot schemat. Text runt omkring ("Här är resultatet:
 // {...}"), okända fält i ett svar, ett värde utanför listan eller en saknad fråga är fel; inget av det skickas vidare.
 
-import type { Usage } from "./core.ts";
+import type { Price, Usage } from "./core.ts";
 
 export const JEV_KLASS = "typat_beslut";
 export const JEV_LEVERANTOR = "jev";
 export const JEV_URL = "https://api.typesafe.ai/v1/systemone";
-/** Högsta antal tokens i vardera riktningen som godtas i usage (samma gräns som jev-prova). */
-export const JEV_MAX_TOKENS = 21000;
+/** Jev får aldrig styrkontraktet (Tobias Jev-profil 2026-11-06). Raden i zeus_vaxel_log bär då inte stämpeln utan
+ *  detta undantag (contracts/zeus/governance.undantag.v1.json; databasen godtar det bara för jev i typat_beslut). */
+export const JEV_STYRKONTRAKT_UNDANTAG = "jev_typat_beslut";
+/** Högsta storlek på det som skickas till Jev (kontexten och frågorna som JSON), i UTF-8-byte. Prövas före
+ *  reservationen (jevStorlekHinder). Ett token täcker minst en byte, så Jevs indatatokens för innehållet blir
+ *  aldrig fler än byten. */
+export const JEV_MAX_INDATA_BYTE = 40000;
+/** Marginal för Jevs egen inramning av anropet. Provet (jev-prova) gav 318 indatatokens för knappt 200 byte. */
+export const JEV_OVERHEAD_TOKENS = 8000;
+/** Högsta antal tokens i vardera riktningen som växeln godtar i usage. Växelns egen gräns, härledd ur
+ *  validatorn: ett anrop som godtagits före reservationen kan aldrig ge usage över taket för att det var stort.
+ *  (jev-prova har sin egen gräns, 21 000, för sitt fasta prov.) */
+export const JEV_MAX_TOKENS = JEV_MAX_INDATA_BYTE + JEV_OVERHEAD_TOKENS;
 export const JEV_MAX_FRAGOR = 20;
 export const JEV_MAX_VAL = 50;
 export const JEV_MAX_TEXT = 2000;
@@ -117,6 +128,27 @@ export function jevBody(model: string, state: string, schema: JevSchema): Record
   return { model, state, questions };
 }
 
+/** Konservativ storlek på det som skickas till Jev: UTF-8-byte i kontexten och frågorna serialiserade som i
+ *  jevBody. Modellnamnet räknas inte (det är kort och växelns eget). */
+export function jevIndataByte(state: string, schema: JevSchema): number {
+  const { questions } = jevBody("", state, schema);
+  return new TextEncoder().encode(JSON.stringify({ state, questions })).length;
+}
+
+/** Nekar före reservationen ett anrop som kan ge usage över JEV_MAX_TOKENS. */
+export function jevStorlekHinder(state: string, schema: JevSchema): string | null {
+  const n = jevIndataByte(state, schema);
+  return n > JEV_MAX_INDATA_BYTE
+    ? `klassen ${JEV_KLASS}: kontexten och frågorna är ${n} byte, över ${JEV_MAX_INDATA_BYTE} (Jevs tokentak ${JEV_MAX_TOKENS})`
+    : null;
+}
+
+/** Reservationen för ett Jev-anrop: värsta fallet inom usage-taket, så att avräkningen aldrig överstiger den. */
+export function jevReservationSek(p: Price): number {
+  const cost = JEV_MAX_TOKENS * (Number(p.sek_per_mtok_in) + Number(p.sek_per_mtok_out)) / 1e6;
+  return Math.max(Math.ceil(cost * 10000) / 10000, 0.0001);
+}
+
 export function jevHeaders(key: string): Record<string, string> {
   return { Authorization: `Bearer ${key}`, "content-type": "application/json" };
 }
@@ -184,6 +216,13 @@ export function kanoniskJson(v: unknown): string {
 export async function schemaSha256(schema: unknown): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(kanoniskJson(schema)));
   return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Styrkontraktets fält på en loggrad: stämpeln, eller för Jev i typat_beslut undantaget och ingen stämpel. */
+export function jevStyrkontrakt(klass: string, provider: string, version: string, sha256: string) {
+  return klass === JEV_KLASS && provider === JEV_LEVERANTOR
+    ? { styrkontrakt_version: null, styrkontrakt_sha256: null, styrkontrakt_undantag: JEV_STYRKONTRAKT_UNDANTAG }
+    : { styrkontrakt_version: version, styrkontrakt_sha256: sha256 };
 }
 
 /** Får växeln anropa leverantören i klassen? Jev bara i typat_beslut, och typat_beslut bara hos Jev. */

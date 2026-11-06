@@ -1,8 +1,8 @@
 -- 247: Jev bara i klassen typat_beslut (Tobias 2026-11-06: "yes, it is a working key. Yes to production").
--- Självtestet zeus_selftest_jev_247 ska vara grönt i alla tio delar och lämna routning, lås, priser, inställningar,
+-- Självtestet zeus_selftest_jev_247 ska vara grönt i alla elva delar och lämna routning, lås, priser, inställningar,
 -- arbetsytor, leverantörer och växelns logg oförändrade; 114:s, 191:s, 223:s, 241:s och 244:s självtest ska också vara
 -- gröna. Mutationsproven tar bort det 247 lägger till (klassen, routningen, koden, spärrens delar, taket, anteckningen,
--- projekt) eller rubbar det som inte ska ändras (las-stor, kontrollerna); varje mutation ska ge rött i rätt prov
+-- projekt, styrkontraktets undantag) eller rubbar det som inte ska ändras (las-stor, kontrollerna); varje mutation ska ge rött i rätt prov
 -- (selftest.sh skriver ut antalet). Varje mutation görs i en egen transaktion och rullas tillbaka.
 \set ON_ERROR_STOP on
 begin;
@@ -37,7 +37,7 @@ begin
           || (select count(*)::text from zeus_vaxel_log))
     into efter;
   if fel <> '' then raise exception '247: självtestet är rött: %', fel; end if;
-  if n <> 10 then raise exception '247: självtestet gav % rader, väntade 10', n; end if;
+  if n <> 11 then raise exception '247: självtestet gav % rader, väntade 11', n; end if;
   if fore <> efter then raise exception '247: självtestet lämnade ändrad routning, lås, pris, inställning, arbetsyta, leverantör eller logg efter sig'; end if;
 end $$;
 rollback;
@@ -171,4 +171,37 @@ rollback;
 begin;
 grant execute on function zeus_jev_typat_beslut_guard() to service_role;
 select pg_temp.rott('spärren körbar för service_role', array[10]);
+rollback;
+-- R. Styrkontraktets spärr utan undantaget (växelns Jev-rad nekas): prov 11 rött.
+begin;
+select pg_temp.mutera247('zeus_vaxel_styrkontrakt_guard()', 'if new.styrkontrakt_undantag = ''jev_typat_beslut'' and new.provider = ''jev''',
+                         'if false and new.provider = ''jev''', array[11], 'spärren utan Jevs undantag');
+rollback;
+-- S. Undantaget gäller varje rad utan stämpel: prov 11 rött.
+begin;
+select pg_temp.mutera247('zeus_vaxel_styrkontrakt_guard()',
+                         'new.styrkontrakt_undantag = ''jev_typat_beslut'' and new.provider = ''jev'' and new.klass = ''typat_beslut''',
+                         'true', array[11], 'undantaget för alla rader utan stämpel');
+rollback;
+-- T. Kontrollen av undantaget saknas: prov 11 rött.
+begin;
+alter table zeus_vaxel_log drop constraint zeus_vaxel_log_styrkontrakt_undantag_check;
+select pg_temp.rott('ingen kontroll av undantaget', array[11]);
+rollback;
+-- U. Undantaget godtas men krävs inte för Jev: prov 11 rött.
+begin;
+alter table zeus_vaxel_log drop constraint zeus_vaxel_log_styrkontrakt_undantag_check;
+alter table zeus_vaxel_log add constraint zeus_vaxel_log_styrkontrakt_undantag_check
+  check (styrkontrakt_undantag is null
+         or (styrkontrakt_undantag = 'jev_typat_beslut' and provider = 'jev' and klass = 'typat_beslut'
+             and styrkontrakt_version is null and styrkontrakt_sha256 is null));
+select pg_temp.rott('undantaget krävs inte för jev i typat_beslut', array[11]);
+rollback;
+-- V. Undantaget godtas med stämpeln: prov 11 rött.
+begin;
+alter table zeus_vaxel_log drop constraint zeus_vaxel_log_styrkontrakt_undantag_check;
+alter table zeus_vaxel_log add constraint zeus_vaxel_log_styrkontrakt_undantag_check
+  check ((styrkontrakt_undantag is not null) = (provider = 'jev' and klass = 'typat_beslut')
+         and (styrkontrakt_undantag is null or styrkontrakt_undantag = 'jev_typat_beslut'));
+select pg_temp.rott('undantaget med stämpeln', array[11]);
 rollback;

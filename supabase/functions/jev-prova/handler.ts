@@ -30,7 +30,10 @@ export function createHandler(config: Config, send: typeof fetch = fetch) {
     if (!res.ok) {
       // Classify the daily guard privately. Never return or log database bodies (may contain secrets).
       const detail = (await res.text()).slice(0, 16000);
-      throw new DatabaseError(detail.includes('jev.prov_per_dygn') || detail.includes('dygnets Jev-tak'));
+      // 247: en andra körning samma dygn efter en klar (eller pågående) körning träffar dagens idempotensnyckel
+      // (zeus_vaxel_log_idempotency); det är samma sak som taket: dagens prov är redan använt.
+      throw new DatabaseError(detail.includes('jev.prov_per_dygn') || detail.includes('dygnets Jev-tak') ||
+        (method === 'POST' && path === 'zeus_vaxel_log' && detail.includes('zeus_vaxel_log_idempotency')));
     }
     const text = await res.text();
     return text ? JSON.parse(text) : null;
@@ -73,7 +76,9 @@ export function createHandler(config: Config, send: typeof fetch = fetch) {
       if (!price) return reply(503, { fel: 'Jev-priset är inte verifierat inom provets tak' });
       const logs = await db('zeus_vaxel_log', 'POST', {
         // 247: Jev reserveras bara i klassen typat_beslut, med avtrycket av provets fasta frågor (databasspärren).
-        workspace_id: workspace[0].id, task_id: null, klass: 'typat_beslut', beslutsschema_sha256: await questionsSha256(), provider: 'jev', model: MODEL,
+        // Jev får aldrig styrkontraktet: raden bär undantaget och ingen stämpel (contracts/zeus/governance.undantag.v1.json).
+        workspace_id: workspace[0].id, task_id: null, klass: 'typat_beslut', beslutsschema_sha256: await questionsSha256(),
+        styrkontrakt_undantag: 'jev_typat_beslut', provider: 'jev', model: MODEL,
         steg: 1, kritisk: false, topp: false, exekverare: 'owner-jev-trial', prompt_version: 'jev-trial-v1',
         trace_id: crypto.randomUUID(), status: 'reserverad', kostnad_sek: RESERVATION_SEK,
         idempotency_key: `jev-trial-${workspace[0].id}-${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })}`,

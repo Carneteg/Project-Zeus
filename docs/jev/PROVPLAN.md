@@ -2,7 +2,7 @@
 
 Jev är TypeSafes API för typade beslut via `POST /v1/systemone`, inte en chattmodell. Nyckeln ligger redan i Vault. `nyckelkontroll` v9 använder `GET /v1/models`; den sparade nyckeln svarade 200 i drift 2026-10-18 14:11:24 UTC (`status=fungerar`). Ingen nyckel ska klistras in på nytt.
 
-`supabase/functions/jev-prova` är ett förslag till ett ägarstyrt, fast klassningsprov. Ett anrop per dag och arbetsyta, 0,01 kr reserveras före extern begäran, modellen `jev-1.13.0` får bara välja fakturering eller teknik för en syntetisk text. Det kopplas inte till växelns generella chattformat och fattar inget godkännandebeslut. Funktionen är **inte driftsatt**. Granska kod och kontrakt före driftsättning. Den förutsätter ett aktivt pris och aktiva budgetgrindar.
+`supabase/functions/jev-prova` är ett förslag till ett ägarstyrt, fast klassningsprov. Högst 200 Jev-anrop per arbetsyta och Stockholmsdygn (jev.prov_per_dygn, 247; taket delas med växelns klass typat_beslut och räknar också anrop som blev fel), ett prov per dag och arbetsyta (dagens idempotensnyckel; en andra körning samma dag svarar 429 "redan använt"), 0,01 kr reserveras före extern begäran, modellen `jev-1.13.0` får bara välja fakturering eller teknik för en syntetisk text. Det kopplas inte till växelns generella chattformat och fattar inget godkännandebeslut. Funktionen är **inte driftsatt**. Granska kod och kontrakt före driftsättning. Den förutsätter ett aktivt pris och aktiva budgetgrindar.
 
 ## Produktions-SQL, körd efter Tobias godkännande 2026-10-18
 

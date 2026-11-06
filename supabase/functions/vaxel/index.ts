@@ -50,8 +50,8 @@ import {
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
-import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, type JevSchema, jevState, jevSvar,
-  schemaSha256, validateBeslutsschema } from "./jev.ts";
+import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, jevReservationSek, type JevSchema,
+  jevState, jevStorlekHinder, jevStyrkontrakt, jevSvar, schemaSha256, validateBeslutsschema } from "./jev.ts";
 import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
 import { parseServiceAccount, VERTEX, vertexModel, vertexRegion, vertexToken, vertexUrl } from "../_shared/vertex.ts";
 
@@ -160,6 +160,9 @@ Deno.serve(async (req: Request) => {
     if ("fel" in s) return json(400, errorBody("ogiltigt_anrop", s.fel, trace));
     const st = jevState(incoming.request);
     if ("fel" in st) return json(400, errorBody("ogiltigt_anrop", st.fel, trace));
+    // Storleken prövas före reservationen: ett godtaget anrop kan aldrig ge usage över växelns tak (jev.ts).
+    const stor = jevStorlekHinder(st.state, s);
+    if (stor) return json(400, errorBody("ogiltigt_anrop", stor, trace));
     jevSchema = s;
     jevKontext = st.state;
     jevSha = await schemaSha256(incoming.request.beslutsschema);
@@ -288,11 +291,13 @@ Deno.serve(async (req: Request) => {
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
-                   exekverare: r.exekverare, prompt_version: r.prompt_version, trace_id: r.trace_id,
-                   styrkontrakt_version: GOVERNANCE_VERSION, styrkontrakt_sha256: GOVERNANCE_SHA256 };
+                   exekverare: r.exekverare, prompt_version: r.prompt_version, trace_id: r.trace_id };
+    // Styrkontraktets stämpel per rad. 247: Jev i typat_beslut får aldrig kontraktet, så raden bär undantaget
+    // (contracts/zeus/governance.undantag.v1.json) och ingen stämpel; alla andra rader stämplas som förut.
+    const styr = (route: Route) => jevStyrkontrakt(r.klass, route.provider, GOVERNANCE_VERSION, GOVERNANCE_SHA256);
     const skip = async (route: Route, steg: number, orsak: string) => {
       hoppade.push({ provider: route.provider, model: route.model, orsak });
-      await insertLog({ ...base, provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: orsak });
+      await insertLog({ ...base, ...styr(route), provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: orsak });
     };
     if (lasStor) {
       for (const x of lasStorPlan) {
@@ -428,8 +433,9 @@ Deno.serve(async (req: Request) => {
       let snapshot: PrisSnapshot | null = null;
       try {
         const rad = await insertLogRow({
-          ...base, provider: route.provider, model: route.model, steg,
-          kostnad_sek: research ? 0 : estimateCostSek(r.request, r.request.max_tokens, price!),
+          ...base, ...styr(route), provider: route.provider, model: route.model, steg,
+          // 247: Jev reserverar värsta fallet inom usage-taket (jevReservationSek).
+          kostnad_sek: research ? 0 : typat ? jevReservationSek(price!) : estimateCostSek(r.request, r.request.max_tokens, price!),
           // Samma nyckel i varje försök: ett misslyckat försök (status fel)
           // räknas inte, så nästa modell kan ta över anropet.
           idempotency_key: r.idempotency_key ?? null,
