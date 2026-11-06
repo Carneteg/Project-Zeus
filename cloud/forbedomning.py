@@ -80,8 +80,13 @@ def underlag_md(order, ws, underlag):
                        f"{(' – ' + f['sammanfattning']) if f.get('sammanfattning') else ''}"
                        for f in underlag.get('forsok') or []) or '- inga'
     risk = ', '.join(underlag.get('risk') or []) or 'ingen funnen'
+    kvar = underlag.get('kvar_sek')
+    # 252: inga småtak; databasen svarar zeus_obegransad_sek() och ordern har ingen egen budget som stoppar.
+    kvar_text = ('ingen gräns per order (bara Zeus gemensamma månadstak)'
+                 if isinstance(kvar, (int, float)) and not isinstance(kvar, bool) and kvar >= pb.OBEGRANSAD_SEK
+                 else f'{kvar} kr')
     return (pb.brief_md(order.get('brief')) + pb.order_md(order)
-            + f"\n## Budget och risk\nKvar av orderns budget: {underlag.get('kvar_sek')} kr. Risk ur sökvägarna: {risk}.\n"
+            + f"\n## Budget och risk\nKvar av orderns budget: {kvar_text}. Risk ur sökvägarna: {risk}.\n"
             + '\n## Tidigare försök med ordern\n' + forsok + '\n'
             + '\n## Modellnivåer\n' + (modeller or '- inga') + '\n'
             + '\n## Byggjournalen\n' + (journal or '(finns inte ännu)') + '\n'

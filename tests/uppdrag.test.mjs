@@ -93,7 +93,7 @@ test("json-svar visar schemat ordagrant i svarsformatet", () => {
 });
 
 test("225: modellrollerna följer docs/specs/MODELLROLLER.md och 225:s routning", () => {
-  assert.deepEqual(Object.keys(MODELLROLLER).sort(), ["deepseek", "xiaomi_mimo"]);
+  assert.deepEqual(Object.keys(MODELLROLLER).sort(), ["deepseek", "jev", "xiaomi_mimo"]);
   assert.ok(Object.isFrozen(MODELLROLLER) && Object.isFrozen(MODELLROLLER.deepseek.klasser));
   // Samma klasser som routningsraderna i migration 225.
   const sql = readFileSync(new URL("../supabase/migrations/225_nya_leverantorer.sql", import.meta.url), "utf8");
@@ -132,4 +132,17 @@ test("241: kunddata och personuppgifter är tillåtna för DeepSeek och MiMo, al
   // Mutationsprov: kunddata tillbaka i listan fångas.
   const muterad = ("kunddata, " + MODELLROLLER.deepseek.aldrig).split(", ");
   assert.ok(muterad.includes("kunddata"));
+});
+
+test("247: Jev tar aldrig ett uppdrag: ingen roll och ingen klass (Tobias Jev-profil 2026-11-06)", () => {
+  assert.deepEqual([...MODELLROLLER.jev.roller], []);
+  assert.deepEqual([...MODELLROLLER.jev.klasser], []);
+  for (const roll of ["bygg", "granska", "las", "typa"]) {
+    for (const klass of ["klassa", "sammanfatta", "skriva", "koda-liten", "koda-stor", "granska", "research"]) {
+      assert.match(modellrollHinder("jev", roll, klass), /jev har inte rollen/);
+    }
+  }
+  for (const ord of ["validera uppdrag", "granska andra agenters utdata", "källkod"]) assert.ok(MODELLROLLER.jev.aldrig.includes(ord), ord);
+  assert.equal(JSON.parse(readFileSync(new URL("../contracts/uppdrag/uppdrag.v1.schema.json", import.meta.url), "utf8"))
+    .properties.klass.enum.includes("typat_beslut"), false, "typat_beslut är ingen uppdragsklass");
 });
