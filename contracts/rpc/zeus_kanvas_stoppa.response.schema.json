@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_kanvas_stoppa.response.v1.json",
+  "title": "RPC zeus_kanvas_stoppa(): svar",
+  "description": "Svaret från zeus_kanvas_stoppa.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kort_id",
+    "status",
+    "version",
+    "sjalvandring_id",
+    "avbrutna_uppdrag",
+    "stoppade_ordrar",
+    "vantande_beslut"
+  ],
+  "properties": {
+    "kort_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "enum": [
+        "planerad",
+        "pagar",
+        "klar",
+        "pausad",
+        "stoppad",
+        "vantar_pa_dig"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sjalvandring_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "avbrutna_uppdrag": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "stoppade_ordrar": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "vantande_beslut": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    }
+  }
+}
