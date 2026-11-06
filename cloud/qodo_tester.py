@@ -31,6 +31,12 @@ provläget (bara_prov: bara isoleringsprovet i sandlådan, utan nyckel och utan 
 
 Jobben mergar aldrig, godkänner aldrig och pushar aldrig till main. Nycklar loggas aldrig och skrivs aldrig till
 disk. En körning utan tester räknas och redovisas också.
+
+228 (Qodos granskning av #539): Qodo-processen har QODO_API_KEY i miljön och arbetar i PR:ens utcheckning, så kod i
+PR:en kan läsa nyckeln. Varje genererad fil (namn och innehåll) prövas mot nyckeln i klartext och i vanliga kodningar
+(base64, hex, baklänges, UTF-16, procentkodning) i testa och igen i publicera innan något skrivs; loggen och
+resultat.json bär aldrig nyckeln. Kvar står att kod som Qodo kör kan skicka nyckeln över nätet
+(docs/specs/MODELLROLLER.md 4).
 """
 import argparse
 import base64
@@ -51,6 +57,7 @@ import threading
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
@@ -809,7 +816,10 @@ def kor_qodo(rot, andrade, nyckel, run=subprocess.Popen, qodo_bin=QODO_BIN, isol
     if krock:
         raise Stopp("nya testfiler krockar med befintliga sökvägar (skiftläge eller fil som mapp); ingenting committas: "
                     + ", ".join(krock[:10]))
-    return nya, prova_testfiler([(f, data.get(f)) for f in nya])
+    paket = prova_testfiler([(f, data.get(f)) for f in nya])
+    # 228: nyckeln finns i Qodos miljö. Ingen genererad fil får bära den, i namnet eller innehållet.
+    prova_utan_nyckel(paket, nyckel)
+    return nya, paket
 
 
 def skriv_logg(text):
@@ -836,10 +846,95 @@ def prova_testfiler(par):
     return ut
 
 
+# ------------------------------------------------------------------ nyckeln i utdata (228)
+
+# Under så här många tecken prövas bara klartexten: kortare delsträngar ur base64 skulle ge falsklarm.
+MIN_NYCKEL_FOR_KODNINGAR = 12
+
+
+def _b64_kärnor(data, alfabet):
+    """Delsträngar som alltid finns i base64 av en text som innehåller data, oavsett var data börjar (tre lägen
+    mod 3) och vad som står före och efter. Tecken som beror på grannbytes tas bort i båda ändar."""
+    ut = []
+    for forskj in range(3):
+        kodad = alfabet(b"\0" * forskj + data).rstrip(b"=")
+        bort_fore = (forskj * 8 + 5) // 6          # tecken som bär bitar från bytes före data
+        sist = len(kodad) - (1 if (forskj + len(data)) % 3 else 0)  # sista tecknet bär bitar efter data
+        karna = kodad[bort_fore:sist]
+        if len(karna) >= 8:
+            ut.append(karna)
+    return ut
+
+
+def nyckelvarianter(nyckel):
+    """Nyckeln som bytes i klartext och i de vanliga kodningarna: base64 (vanlig och URL-säker, i alla tre lägen),
+    hex (gemener; versaler prövas genom att jämföra mot gemener), baklänges, UTF-16 och procentkodning. Det är inte
+    en fullständig lista: kod som vill smuggla ut nyckeln kan alltid hitta på en egen kodning (se MODELLROLLER.md 4)."""
+    if not nyckel:
+        return []
+    r = nyckel.encode("utf-8")
+    varianter = {r}
+    if len(r) >= MIN_NYCKEL_FOR_KODNINGAR:
+        varianter |= {r[::-1], r.hex().encode("ascii"), nyckel.encode("utf-16-le"), nyckel.encode("utf-16-be"),
+                      urllib.parse.quote(nyckel, safe="").encode("ascii")}
+        varianter |= set(_b64_kärnor(r, base64.b64encode)) | set(_b64_kärnor(r, base64.urlsafe_b64encode))
+    return sorted(varianter, key=len, reverse=True)
+
+
+_ESC_X = re.compile(rb"\\x([0-9a-fA-F]{2})")
+_ESC_U = re.compile(rb"\\u00([0-9a-fA-F]{2})")
+_HEXSKILJE = re.compile(rb"0x|\\x|\\u00|%|[\s,:;_'\"-]")
+
+
+def _former(data):
+    """data och samma data med procent- och \\x/\\u00-escapes avkodade (vanligt i JavaScript- och Python-tester)."""
+    yield data
+    yield urllib.parse.unquote_to_bytes(data)
+    yield _ESC_X.sub(lambda m: bytes([int(m.group(1), 16)]), data)
+    yield _ESC_U.sub(lambda m: bytes([int(m.group(1), 16)]), data)
+
+
+def innehaller_nyckel(data, nyckel):
+    """Sant om nyckeln finns i data (bytes eller text) i klartext eller en av de vanliga kodningarna. Hex prövas
+    oberoende av skiftläge och av skiljetecken mellan bytes (0x71, 0x6f / 71:6f / %71%6F)."""
+    if not nyckel:
+        return False
+    if isinstance(data, str):
+        data = data.encode("utf-8", "surrogatepass")
+    varianter = nyckelvarianter(nyckel)
+    for form in _former(data):
+        if any(v in form for v in varianter):
+            return True
+    if len(nyckel.encode("utf-8")) >= MIN_NYCKEL_FOR_KODNINGAR:
+        hexnyckel = nyckel.encode("utf-8").hex().encode("ascii")
+        if hexnyckel in data.lower() or hexnyckel in _HEXSKILJE.sub(b"", data.lower()):
+            return True
+    return False
+
+
+def prova_utan_nyckel(filer, nyckel):
+    """Nekar om nyckeln finns i en sökväg eller i innehållet i någon fil. Meddelandet nämner aldrig nyckeln och inte
+    sökvägen om sökvägen själv bär den."""
+    for namn, data in filer:
+        if innehaller_nyckel(namn, nyckel):
+            raise Stopp("ett filnamn innehåller Qodo-nyckeln (klartext eller kodad); ingenting committas")
+        if innehaller_nyckel(data, nyckel):
+            raise Stopp(f"{namn!r} innehåller Qodo-nyckeln (klartext eller kodad); ingenting committas")
+
+
 def maska(text, *hemligheter):
+    """Tar bort hemligheterna ur en text som ska loggas, även i de vanliga kodningarna. Finns en hemlighet kvar i
+    en form maskningen inte kan ersätta (till exempel hex med versaler) ersätts hela texten."""
     for h in hemligheter:
-        if h:
-            text = text.replace(h, "***")
+        if not h:
+            continue
+        for v in nyckelvarianter(h):
+            try:
+                text = text.replace(v.decode("utf-8"), "***")
+            except UnicodeDecodeError:
+                pass
+        if innehaller_nyckel(text, h):
+            return "(utdata utelämnad: den innehöll en nyckel)"
     return text
 
 
@@ -865,14 +960,18 @@ def las_testfiler(rot, filer):
     return ut
 
 
-def publicera(gh, pr_nr, ref, sha, nummer, filer, run_url=""):
+def publicera(gh, pr_nr, ref, sha, nummer, filer, run_url="", nyckel=""):
     """En egen commit med NYA testfiler ovanpå exakt sha. Grenen flyttas bara framåt. Mergar aldrig.
 
     pr_nr, ref, sha och nummer kommer från platsjobbets utdata (som Qodo-jobbet inte kan ändra). Platsen är redan
-    tagen: etiketten ska finnas. En sökväg som redan finns i head skrivs aldrig över."""
+    tagen: etiketten ska finnas. En sökväg som redan finns i head skrivs aldrig över. 228: nyckeln krävs och varje
+    fil prövas mot den (klartext och vanliga kodningar) innan något anrop görs."""
     if (not isinstance(pr_nr, int) or pr_nr <= 0 or not SHA.match(sha) or not GREN.match(ref) or ".." in ref
             or not isinstance(nummer, int) or not 1 <= nummer <= MAX_ORDRAR):
         raise Stopp("ogiltig PR, head, gren eller plats")
+    if not nyckel:
+        raise Stopp("QODO_API_KEY saknas i publiceringen: testfilerna kan inte prövas mot nyckeln; ingenting committas")
+    prova_utan_nyckel(filer, nyckel)
     aktuell = gh.call("GET", f"/pulls/{pr_nr}")
     if _pr_giltig(aktuell, pr_nr) != (ref, sha):
         raise Stopp(f"PR #{pr_nr} har ändrats sedan Qodo började; ingenting committas")
@@ -915,14 +1014,16 @@ def publicera(gh, pr_nr, ref, sha, nummer, filer, run_url=""):
     return {"commit": commit_sha, "filer": [f for f, _ in filer], "nummer": nummer}
 
 
-# ------------------------------------------------------------------ paketet
+# ------------------------------------------------------------------ paketet (228)
 
-def _bar_nyckel(data, nyckel):
-    if not nyckel:
-        return False
-    if isinstance(data, str):
-        data = data.encode("utf-8", "surrogatepass")
-    return nyckel.encode("utf-8") in data
+def tom_utkatalog(ut):
+    """228 (Qodo, #546): allt i --ut laddas upp. Före Qodo ska utkatalogen saknas helt (ingen fil, ingen symbolisk
+    länk, ingen katalog); skriv_paket skapar den ny efteråt och nekar igen om den då finns."""
+    ut = Path(ut)
+    if ut.is_symlink():
+        raise Stopp("utkatalogen är en symbolisk länk; ingenting paketeras")
+    if os.path.lexists(ut):
+        raise Stopp("utkatalogen finns redan; den ska skapas först när Qodo är dött. Ingenting paketeras")
 
 
 def skriv_paket(ut, paket, nyckel):
@@ -938,8 +1039,10 @@ def skriv_paket(ut, paket, nyckel):
         raise Stopp("katalogen ovanför utkatalogen är inte runnerns egen eller är skrivbar för andra; ingenting paketeras")
     filer = [f for f, _ in paket]
     resultat = json.dumps(filer).encode("utf-8")
-    if any(_bar_nyckel(f, nyckel) or _bar_nyckel(d, nyckel) for f, d in paket) or _bar_nyckel(resultat, nyckel):
-        raise Stopp("paketet innehåller Qodo-nyckeln; ingenting paketeras")
+    # 228: provet (klartext och vanliga kodningar) görs igen på exakt de bytes som paketeras, och på resultat.json.
+    prova_utan_nyckel(paket, nyckel)
+    if innehaller_nyckel(resultat, nyckel):
+        raise Stopp("resultatet innehåller Qodo-nyckeln; ingenting paketeras")
     try:
         os.mkdir(ut, 0o700)
     except FileExistsError:
@@ -985,7 +1088,7 @@ def prova_paket(ut, paket, nyckel):
             raise Stopp("utkatalogen innehåller något som inte är en vanlig fil; ingenting laddas upp")
     if hittat != vantat or mappar != vantade_mappar:
         raise Stopp("utkatalogen innehåller annat än paketet; ingenting laddas upp")
-    if any(_bar_nyckel(d, nyckel) or _bar_nyckel(f, nyckel) for f, d in hittat.items()):
+    if any(innehaller_nyckel(d, nyckel) or innehaller_nyckel(f, nyckel) for f, d in hittat.items()):
         raise Stopp("en fil i utkatalogen innehåller Qodo-nyckeln; ingenting laddas upp")
 
 
@@ -1047,11 +1150,13 @@ def main(argv=None, env=None):
             if not isinstance(andrade, list) or not all(isinstance(x, str) for x in andrade):
                 raise Stopp("listan över ändrade filer är inte en lista med sökvägar")
             nyckel = env.get("QODO_API_KEY", "")
+            # 228 (Qodo, #546): allt i --ut laddas upp. Utkatalogen ska saknas innan Qodo körs.
+            tom_utkatalog(a.ut)
             filer, paket = kor_qodo(a.dir, andrade[:MAX_ANDRADE_I_UPPDRAG], nyckel)
             # Paketet till publiceringsjobbet: listan och varje ny testfil, lästa när inget från körningen levde kvar,
             # skrivna i en ny katalog och prövade där. Publiceringen prövar allt igen.
             skriv_paket(a.ut, paket, nyckel)
-            print(f"Qodo skapade {len(filer)} nya testfiler: {', '.join(filer[:20]) or 'inga'}")
+            print(maska(f"Qodo skapade {len(filer)} nya testfiler: {', '.join(filer[:20]) or 'inga'}", nyckel))
         else:
             namn = json.loads(Path(a.resultat).read_text(encoding="utf-8")) if Path(a.resultat).exists() else []
             if not isinstance(namn, list) or not all(isinstance(x, str) for x in namn):
@@ -1060,7 +1165,7 @@ def main(argv=None, env=None):
             if env.get("GITHUB_RUN_ID"):
                 run_url = f"https://github.com/{REPO}/actions/runs/{env['GITHUB_RUN_ID']}"
             ut = publicera(GitHub(env.get("GITHUB_TOKEN", "")), a.pr, a.ref, a.sha, a.nummer,
-                           las_testfiler(a.dir, namn), run_url)
+                           las_testfiler(a.dir, namn), run_url, nyckel=env.get("QODO_API_KEY", ""))
             print(f"publicerat: order {ut['nummer']} av {MAX_ORDRAR}, commit {ut['commit'] or 'ingen'}, {len(ut['filer'])} testfiler")
     except Stopp as e:
         print("Qodo-piloten stannade: " + maska(str(e), env.get("QODO_API_KEY", ""), env.get("GITHUB_TOKEN", "")), file=sys.stderr)

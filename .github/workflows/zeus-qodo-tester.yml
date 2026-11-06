@@ -21,12 +21,18 @@ name: Zeus Qodo-tester (pilot)
 #              Efteråt dödas alla dess processer och det prövas att ingen finns kvar. Paketet skrivs sedan i en NY
 #              katalog (qodo-paket) och prövas där; bara den laddas upp. Det är skyddsnät, inte en garanti: nyckeln
 #              finns i Qodos egen process. Ägaren roterar QODO_API_KEY efter pilotkörningar.
+#              228: varje genererad fil prövas mot nyckeln (klartext, base64, hex m.fl.) innan den paketeras.
 #              Hotet är en manipulerad byggagent: start bara manuellt från main, och PR:en måste vara en zeus/-gren.
 #   publicera  ny runner med skrivrätt, prövar paketet igen och lägger commiten via GitHubs API; ingen git körs i
-#              PR:ens kod. Inte en obligatorisk kontroll.
+#              PR:ens kod. 228: publiceringssteget ser QODO_API_KEY bara för att pröva filerna mot den innan något
+#              skrivs; ingen kod från PR:en körs i jobbet. Inte en obligatorisk kontroll.
 #   slapp      bara när testa föll: tar bort etiketten om GitHubs körhistorik visar att Qodo-steget aldrig startade.
 #   prov       bara med bara_prov: isoleringsprovet ensamt i samma sandlåda och nätspärr som Qodo, med tom PR-kopia,
 #              utan nyckel (ingen miljö, inga hemligheter), utan plats och utan etikett. Fail-closed som före Qodo.
+#   Kvar (docs/specs/MODELLROLLER.md 4): nyckeln finns i Qodos egen process; sandlådan och nätspärren är skyddsnät.
+#   Grind (228, Qodo #546): jobben plats och testa avbryts i första steget, innan någon plats tas och innan
+#   nyckeln läses, om inte repo-variabeln QODO_PILOT_ISOLERAD är 'true'. Variabeln sätter bara Tobias (C-steget:
+#   kortlivad pilotnyckel och isolering). Nyckelskannern finns kvar som extra skydd.
 on:
   workflow_dispatch:
     inputs:
@@ -64,6 +70,14 @@ jobs:
       nummer: ${{ steps.plats.outputs.nummer }}
       andrade: ${{ steps.plats.outputs.andrade }}
     steps:
+      - name: Grind för Tobias C-steg (bara med isolerad pilot)
+        env:
+          ISOLERAD: ${{ vars.QODO_PILOT_ISOLERAD }}
+        run: |
+          if [ "$ISOLERAD" != "true" ]; then
+            echo "Qodo-piloten kör inte: repo-variabeln QODO_PILOT_ISOLERAD är inte true. Den sätts bara av Tobias när en kortlivad pilotnyckel och isolering finns (docs/specs/MODELLROLLER.md 4)." >&2
+            exit 1
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main
@@ -88,6 +102,14 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Grind för Tobias C-steg (bara med isolerad pilot)
+        env:
+          ISOLERAD: ${{ vars.QODO_PILOT_ISOLERAD }}
+        run: |
+          if [ "$ISOLERAD" != "true" ]; then
+            echo "Qodo-piloten kör inte: repo-variabeln QODO_PILOT_ISOLERAD är inte true. Den sätts bara av Tobias när en kortlivad pilotnyckel och isolering finns (docs/specs/MODELLROLLER.md 4)." >&2
+            exit 1
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main
@@ -120,6 +142,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment: zeus-cloud
     permissions:
       contents: write
       pull-requests: write
@@ -140,6 +163,7 @@ jobs:
       - name: Testerna som en egen commit (via API)
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          QODO_API_KEY: ${{ secrets.QODO_API_KEY }}
           PR_NR: ${{ inputs.pr }}
           PR_REF: ${{ needs.plats.outputs.ref }}
           PR_SHA: ${{ needs.plats.outputs.sha }}

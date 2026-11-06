@@ -68,9 +68,15 @@ $Q -d "$DB" -f "$DIR/nya_leverantorer_225.sql"
 $Q -d "$DB" -f "$DIR/utforska_226.sql"
 # 227: trappans billigaste val ser på syskon som bygger.
 $Q -d "$DB" -f "$DIR/trappan_227.sql"
+# 228: personuppgiftsspärren borttagen för alla leverantörer (Tobias 2026-11-05), med mutationsprov.
+m228=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/personuppgifter_228.sql") || { echo "mutationsprov 228 misslyckades" >&2; exit 1; }
+n228=$(printf '%s\n' "$m228" | grep -c ' fångas av ' || true)
+v228=$(grep -cE '^select pg_temp\.(rott|mutera228)\(' "$DIR/personuppgifter_228.sql")
+echo "mutationsprov 228: $n228/$v228"
+if [ "$n228" != "$v228" ]; then echo "mutationsprov 228: $n228 av $v228 mutationer fångades" >&2; exit 1; fi
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
-echo "byggorder_budget_229: självtest 25/25, mutationsprov 72/72"
+echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -88,6 +94,8 @@ if ! $Q -d "$DB" -f "$DIR/utforska_mutation_226.sql" >/dev/null; then echo "muta
 if ! $Q -d "$DB" -f "$DIR/trappan_mutation_227.sql" >/dev/null; then echo "mutationsprov 227 misslyckades" >&2; fail=1; else echo "mutationsprov 227: 40/40"; fi
 # 230: mutationsprov för nästa steg (klar plan, backfill, hindret, stoppvakten, Zeus fassteg och 057, egen cell, ångra).
 if ! $Q -d "$DB" -f "$DIR/nasta_steg_230.sql" >/dev/null; then echo "mutationsprov 230 misslyckades" >&2; fail=1; else echo "mutationsprov 230: 33/33"; fi
+# 228/230 (#546): 230 före 228 (slugspärren finns ändå) och installationskontrollen, med mutationsprov.
+if ! sh "$DIR/ordning_228_230.sh"; then fail=1; fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga

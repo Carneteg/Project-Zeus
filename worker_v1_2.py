@@ -3423,6 +3423,15 @@ REMOVED_TOOLS = ("list_windows", "open_app", "type_text", "click_control",
                  "youtube_lookup", "instagram_lookup")
 
 
+# 228 (granskningen av #546): ett uppdrag som databasen har märkt som Zeus egen kod (agent_tasks.datakategori =
+# intern_kod) körs aldrig av arbetaren. Zeus egen cell byggs av zeus-sjalvbygge.yml (cloud/projektbygge.py, utan nät),
+# och claim_next_task_ws och claim_specific_task_ws lämnar aldrig ut sådana uppdrag. Får arbetaren ändå ett, misslyckas
+# det direkt utan modellanrop: arbetaren kör kod på värden med nät och läsrätt, och DeepSeek och MiMo får bara anrop
+# från zeus-cloud.
+INTERN_KOD_NEJ = ("Zeus egen cell (datakategori intern_kod) byggs bara av zeus-sjalvbygge.yml, aldrig av arbetaren. "
+                  "Inget modellanrop gjordes.")
+
+
 def run_task(client, worker_id, task, timeout_seconds, runner=None):
     task_id = task["id"]
     goal = task["goal"]
@@ -3444,6 +3453,12 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         }, owner=worker_id)
         log_db_event(client, "task_skipped_stale", {"placeholders": stale},
                      task_id=task_id, worker_id=worker_id)
+        return
+
+    if task.get("datakategori") == "intern_kod":
+        set_task_status(client, task_id, {"status": "failed", "error": INTERN_KOD_NEJ, "completed_at": now_iso()},
+                        owner=worker_id)
+        log_db_event(client, "task_failed", {"error": INTERN_KOD_NEJ}, task_id=task_id, worker_id=worker_id)
         return
 
     if FORDELNING_UTFALL_MARKER in goal:
