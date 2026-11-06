@@ -63,6 +63,14 @@ class Vantar(Exception):
 VANTAR_ORSAK = 'vantar_leverantor'  # 227: zeus_moln_nasta_bygge startar uppdraget igen trots en körning med orsaken
 
 
+class Ersatt(Vantar):
+    """251: förbedömningen lade en utredningsorder som tar över delen. Databasen har redan avslutat uppdraget
+    (cancelled); körningen avslutas utan försök, med en egen orsak."""
+
+
+ERSATT_ORSAK = 'ersatt_utredning'  # 251: uppdraget ersattes av en utredningsorder; startas inte igen
+
+
 class Avbruten(Exception):
     """GitHub avbröt jobbet (SIGTERM)."""
 
@@ -414,6 +422,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             raise Vantar(f'uppdraget är {e} efter förbedömningen') from None
         if fb is not None:
             if not fb.get('bygg'):
+                if fb.get('vanta') and fb.get('utredningsorder'):
+                    raise Ersatt(str(fb.get('orsak') or 'utredningsorder')[:500])
                 if fb.get('vanta'):
                     raise Vantar(str(fb.get('orsak') or 'ingen ledig leverantör')[:500])
                 raise pb.ByggFel(fbm.stopptext(fb))
@@ -594,6 +604,10 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
             db.avsluta_uppdrag(order['task_id'], True, res['text'])
             forsok = ('godkand' if res['ok'] else 'underkand', None if res['ok'] else res['motivering'], res['motivering'])
             print(res['text'][:500])
+        except Ersatt as e:
+            # 251: uppdraget är ersatt av en utredningsorder (databasen satte det till cancelled); inget försök loggas.
+            utfall, orsak = 'avbruten', ERSATT_ORSAK
+            print(f'Uppdraget ersattes av en utredningsorder: {e}')
         except Vantar as e:
             # 227: uppdraget väntar redan (databasen satte det till pending); inget försök loggas.
             utfall, orsak = 'avbruten', VANTAR_ORSAK

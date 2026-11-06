@@ -471,6 +471,19 @@ class Forbedomningen(Flodet):
         self.assertIn('alla upptagna', str(cm.exception))
         self.assertEqual(byggare.anrop, [])
 
+    def test_utredningsorder_ersatter_uppdraget(self):
+        # 251: förbedömningen lade en utredningsorder; run_order kastar Ersatt (en Vantar), inget byggs.
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+        with self.assertRaises(pp.Ersatt) as cm:
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 're', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None,
+                         forbedom=lambda o, ws: {'bygg': False, 'vanta': True, 'utredningsorder': 'u-1',
+                                                 'orsak': 'Förbedömningen (251): samma_fel, utredningsorder u-1'})
+        self.assertNotIsInstance(cm.exception, pb.ByggFel)
+        self.assertIsInstance(cm.exception, pp.Vantar)
+        self.assertEqual(byggare.anrop, [])
+
     def test_stopp_bygger_inget_och_valet_styr_byggaren(self):
         stopp = {'bygg': False, 'orsak': 'delen bör delas: mätningen tar för lång tid',
                  'delningsforslag': [{'titel': '4a', 'mal': 'Mätbänken på liten graf'}]}
@@ -625,6 +638,20 @@ class Main(unittest.TestCase):
         klar = [x for x in log if x[1] == 'zeus_moln_klar'][0][2]
         self.assertEqual((klar['p_utfall'], klar['p_orsak']), ('avbruten', 'vantar_leverantor'))
         self.assertEqual(pp.VANTAR_ORSAK, 'vantar_leverantor')
+
+    def test_ersatt_avslutar_korningen_med_egen_orsak(self):
+        # 251: ett uppdrag som ersattes av en utredningsorder avslutas som avbruten med orsaken ersatt_utredning,
+        # inte vantar_leverantor; inget försök loggas och uppdraget markeras inte (databasen har avslutat det).
+        c, log = self.client(order())
+        with mock.patch.object(pp, 'run_order', side_effect=pp.Ersatt('utredningsorder u-1')), \
+                mock.patch.object(pp, '_projekt_forbered', return_value={}):
+            self.assertEqual(pp.main(self.env(), make_client=lambda: c), 0)
+        namn = [x[1] for x in log if x[0] == 'rpc']
+        self.assertNotIn('zeus_forsok_logga', namn)
+        self.assertEqual([x for x in log if x[0] == 'update'], [])
+        klar = [x for x in log if x[1] == 'zeus_moln_klar'][0][2]
+        self.assertEqual((klar['p_utfall'], klar['p_orsak']), ('avbruten', 'ersatt_utredning'))
+        self.assertRegex(pp.ERSATT_ORSAK, r'^[a-z0-9_:]{1,80}$')
 
     def test_omkorning_nekas(self):
         self.assertEqual(pp.main(self.env(GITHUB_RUN_ATTEMPT='2'), make_client=lambda: None), 64)
