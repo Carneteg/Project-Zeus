@@ -53,8 +53,12 @@ ingen obligatorisk kontroll på main, men den röda raden skymde de tre obligato
   `.mjs` och `.cjs` lokalt, men bara i mappen som deployas (repots rot) och i projektets rotmapp (`admin/`,
   `ship/`, `sites-admin/`). Finns en sådan fil eller `now.json` där, eller en `.vercel`-mapp var som helst i
   PR:en, stoppas jobbet innan token används. En fil med samma namn djupare ner, till exempel
-  `supabase/functions/_shared/vercel.ts`, är vanlig kod som CLI:n aldrig kör och nekas inte. Jobbet är inte en
-  obligatorisk kontroll, och självbygget (`cloud/projektpr.py`, `EJ_AVGORANDE_JOBB`) låter det inte avgöra CI.
+  `supabase/functions/_shared/vercel.ts`, är vanlig kod som CLI:n aldrig kör och nekas inte. En projektrot
+  (`admin`, `ship`, `sites-admin`) som är en symbolisk länk nekas, liksom en konfigurationsfil (`vercel.json`,
+  `.vercelignore`, `vercel.ts` och liknande) som är en länk i roten eller i en projektrot. Spärren förutsätter
+  att projektets Root Directory hos Vercel är just den mappen; det kontrolleras före varje deploy (nedan).
+  Jobbet är inte en obligatorisk kontroll, och självbygget (`cloud/projektpr.py`, `EJ_AVGORANDE_JOBB`) låter
+  det inte avgöra CI i Carneteg/Project-Zeus. I kundprojektens repon avgör ett eget jobb med samma namn.
 - **Token finns bara i deploy-steget.** `VERCEL_TOKEN` läses bara i steget "Förhandsvisa hos Vercel" och
   skickas till CLI:n via miljön, aldrig som argument. Låsningen står i `cloud/test_workflow_secret_boundary.py`
   (blob, miljö och steg 6), `cloud/test_workflow_secret_discovery.py` och `cloud/test_vercel_forhandsvisning.py`.
@@ -71,6 +75,9 @@ ingen obligatorisk kontroll på main, men den röda raden skymde de tre obligato
     `passwordProtection` (lösenordsskydd) med `deploymentType` `preview`, `all`,
     `prod_deployment_urls_and_all_previews` eller `all_except_custom_domains`. Saknas fältet, är det `null`
     eller täcker det bara produktionsadresser, nekas projektet.
+  - Projektets `rootDirectory` är inte exakt `admin`, `ship` respektive `sites-admin`. Har Root Directory
+    ändrats i Vercel gäller inte spärren mot `vercel.ts` längre, så deployen nekas tills skriptet och
+    inställningen stämmer igen.
   - API:et svarar inte, svarar med annat än HTTP 200 eller ger ett oväntat svar: ett annat projekt-ID,
     ingen env-lista, eller en env-lista med fler sidor än en. Kontrollen blir aldrig grön av misstag.
   Token skickas bara till `api.vercel.com` och följer aldrig med vid en omdirigering.
@@ -137,6 +144,8 @@ Felraden i deploy-steget säger vilket projekt och vad. Värden visas aldrig.
   en som inte är hemlig. Ska en förhandsvisning få en variabel krävs ett beslut och en ändring av
   kontrollen i en egen PR.
 - **`Deployment Protection saknas för Preview`.** Slå på det enligt punkt 6 ovan.
+- **`rootDirectory hos Vercel är inte ...`.** Sätt tillbaka **Settings** → **Build and Deployment** →
+  **Root Directory** till projektets mapp, eller ändra `PROJEKT` och spärren i en egen PR.
 - **`Vercels API gav HTTP 401/403` eller `svarade inte`.** Kontrollera att token gäller teamet och inte har
   gått ut. Kör sedan om jobbet med **Re-run jobs**.
 
