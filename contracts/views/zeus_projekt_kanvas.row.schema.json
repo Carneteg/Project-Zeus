@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projekt_kanvas.row.v1.json",
+  "title": "Vy zeus_projekt_kanvas: projektkanvasens kort (243)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per kort. typ kod: kortet pekar på en plandel (plan_id, del_nr); vad, varfor, matt, kostnad_uppskattad_sek, vem_modell, granskare och utfall läses ur plandelen och den senaste ordern när kortet saknar egen text. kostnad_utfall_sek: ordrarnas kostnad plus kortets arbetsuppdrag; kostnad_fragor_sek: frågor och omdirigeringar. status_visad: pausad och stoppad (ägaren) före vantar_pa_dig (en kopplad B-fråga väntar), klar och pagar. beslut: den kopplade B-fråga som väntar, annars den senaste (id, status, rubrik, forklaring, vid_ja, vid_nej, rekommendation, risk, kostnad_sek, skapad_at). forslag: omdirigeringens öppna eller senaste förslag. version används av ägarens kontroller.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kort_id",
+    "project_id",
+    "projekt",
+    "spar",
+    "horisont",
+    "ordning",
+    "typ",
+    "vad",
+    "varfor",
+    "matt",
+    "matt_mal",
+    "matt_utfall",
+    "utfall",
+    "vem_roll",
+    "vem_modell",
+    "granskare",
+    "kostnad_uppskattad_sek",
+    "kostnad_utfall_sek",
+    "kostnad_fragor_sek",
+    "status",
+    "status_visad",
+    "plan_id",
+    "del_nr",
+    "byggorder_id",
+    "byggorder_status",
+    "pr_nummer",
+    "task_id",
+    "task_status",
+    "beslut",
+    "vantande_beslut",
+    "forslag",
+    "samtal",
+    "version",
+    "uppdaterad_at"
+  ],
+  "properties": {
+    "kort_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "projekt": {
+      "type": "string"
+    },
+    "spar": {
+      "enum": [
+        "produkt",
+        "marknad",
+        "forsaljning",
+        "support",
+        "ekonomi_drift"
+      ]
+    },
+    "horisont": {
+      "enum": [
+        "nu",
+        "nasta",
+        "senare"
+      ]
+    },
+    "ordning": {
+      "type": "integer"
+    },
+    "typ": {
+      "enum": [
+        "kod",
+        "uppdrag"
+      ]
+    },
+    "vad": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "varfor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "matt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "matt_mal": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "matt_utfall": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "utfall": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "vem_roll": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "vem_modell": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "granskare": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kostnad_uppskattad_sek": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "kostnad_utfall_sek": {
+      "type": "number"
+    },
+    "kostnad_fragor_sek": {
+      "type": "number"
+    },
+    "status": {
+      "enum": [
+        "planerad",
+        "pagar",
+        "klar",
+        "pausad",
+        "stoppad",
+        "vantar_pa_dig"
+      ]
+    },
+    "status_visad": {
+      "enum": [
+        "planerad",
+        "pagar",
+        "klar",
+        "pausad",
+        "stoppad",
+        "vantar_pa_dig"
+      ]
+    },
+    "plan_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "del_nr": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 20
+    },
+    "byggorder_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "byggorder_status": {
+      "enum": [
+        "planerad",
+        "byggs",
+        "granskas",
+        "godkand",
+        "underkand",
+        "stoppad",
+        null
+      ]
+    },
+    "pr_nummer": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "task_status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "beslut": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "vantande_beslut": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "forslag": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "samtal": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "uppdaterad_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
