@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
-const nbsp = (s) => s.replace(/ /g, ' ');
+const nbsp = (s) => s.replace(/ /g, ' ');
 const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
   .replace(/^import \{ createClient \} from .*$/m, '');
 
@@ -76,7 +76,8 @@ function setup({ sparaFel = false, budgetFel = false, lat = false, invoke = null
     },
   };
   const stalltTimeout = timers ? (f, ms) => { timers.push({ f, ms }); return timers.length; } : () => {};
-  const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout: stalltTimeout, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Error, Infinity, console };
+  const rensaTimeout = (n) => { if (timers && timers[n - 1]) timers[n - 1].rensad = true; };
+  const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout: stalltTimeout, clearTimeout: rensaTimeout, confirm: () => true, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Error, Infinity, console };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyZeusVaxeln=vyZeusVaxeln;this.sparaNyckel=sparaNyckel;this.kontrolleraNycklar=kontrolleraNycklar;this.sattForst=sattForst;this.sattModellTak=sattModellTak;this.visaNyckelSyfte=visaNyckelSyfte;', ctx);
   return { ctx, nod, anrop, vantar: () => vantar };
@@ -183,6 +184,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
     }, error: null,
   });
   assert.equal(await pagar, true, 'kontrollen lyckades');
+  assert.equal(timers[0].rensad, true, 'tidsgränsen rensas när anropet svarar');
   assert.equal(s.nod(knappId).disabled, false, 'knappen är fri igen');
   assert.equal(s.nod(knappId).textContent, 'Kontrollera', 'knappens text är återställd');
   let rad = nbsp(s.nod(svarId).textContent);
@@ -195,6 +197,47 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   await s.ctx.vyZeusVaxeln();
   h = nbsp(s.nod('vy').innerHTML);
   assert(h.includes('id="' + svarId + '"') && h.includes('nyckeln avvisades (401)') && !h.includes(HEMLIG), 'resultatet står kvar vid raden efter omritning');
+  // P2: omritningen var 20:e sekund kan landa mitt i anropet. Raden ritas då spärrad med Kontrollerar…,
+  // inte som en klickbar knapp vars klick ignoreras, och det gamla resultatet är borta.
+  const knappHtml = (html, id) => (html.match(new RegExp('<button[^>]*id="' + id + '"[^>]*>[^<]*</button>')) || [''])[0];
+  let svara2, forsta = true;
+  s = setup({ timers: [], invoke: () => (forsta ? (forsta = false, Promise.resolve({ data: { contract_version: 2, kontrollerade: 1 }, error: null })) : new Promise((klar) => { svara2 = klar; })) });
+  await s.ctx.vyZeusVaxeln();
+  assert.equal(await s.ctx.kontrolleraNycklar(U(5)), true);
+  assert(nbsp(s.nod(svarId).textContent).includes('Kontroll klar'), 'ett första resultat finns vid raden');
+  const mitt = s.ctx.kontrolleraNycklar(U(5));
+  await tick();
+  assert.equal(s.nod(svarId).textContent, '', 'det gamla resultatet töms när en ny kontroll startar');
+  await s.ctx.vyZeusVaxeln();
+  h = nbsp(s.nod('vy').innerHTML);
+  let k = knappHtml(h, knappId);
+  assert(/ disabled>Kontrollerar…<\/button>$/.test(k), 'omritad mitt i anropet: knappen är spärrad och visar Kontrollerar… (' + k + ')');
+  assert(!/<span class="dampad nyckel-svar" role="status" id="[^"]+">Kontroll klar/.test(h), 'omritningen visar inte det gamla resultatet');
+  assert(h.includes('id="nyckelStatus">Kontrollerar…<'), 'statusraden visar Kontrollerar… efter omritningen');
+  svara2({ data: { contract_version: 2, kontrollerade: 1 }, error: null });
+  assert.equal(await mitt, true);
+  await s.ctx.vyZeusVaxeln();
+  k = knappHtml(nbsp(s.nod('vy').innerHTML), knappId);
+  assert(/[^d]>Kontrollera<\/button>$/.test(k) && !k.includes('disabled'), 'efter anropet ritas knappen klickbar igen (' + k + ')');
+  // Kontrollera alla: både den knappen och radernas knappar ritas spärrade mitt i anropet och släpps efteråt.
+  let svara3;
+  s = setup({ timers: [], invoke: () => new Promise((klar) => { svara3 = klar; }) });
+  await s.ctx.vyZeusVaxeln();
+  const allaPagar = s.ctx.kontrolleraNycklar(null);
+  await tick();
+  assert.equal(s.nod(knappId).disabled, true, 'radens knapp spärras när alla kontrolleras');
+  await s.ctx.vyZeusVaxeln();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(/ disabled>Kontrollerar…<\/button>$/.test(knappHtml(h, 'nyckelKnappAlla')), 'Kontrollera alla ritas spärrad mitt i anropet');
+  assert(/ disabled>Kontrollerar…<\/button>$/.test(knappHtml(h, knappId)), 'radens knapp ritas spärrad medan alla kontrolleras');
+  svara3({ data: { contract_version: 2, kontrollerade: 3 }, error: null });
+  assert.equal(await allaPagar, true);
+  assert.equal(s.nod(knappId).disabled, false, 'radens knapp släpps efter Kontrollera alla');
+  assert.equal(s.nod(knappId).textContent, 'Kontrollera');
+  assert.equal(s.nod('nyckelKnappAlla').textContent, 'Kontrollera alla nycklar');
+  await s.ctx.vyZeusVaxeln();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(!knappHtml(h, 'nyckelKnappAlla').includes('disabled') && !knappHtml(h, knappId).includes('disabled'), 'efteråt ritas båda klickbara');
   // Utan detaljtext i svaret visas ändå resultat och tid.
   s = setup(); await s.ctx.vyZeusVaxeln();
   assert.equal(await s.ctx.kontrolleraNycklar(U(5)), true);
