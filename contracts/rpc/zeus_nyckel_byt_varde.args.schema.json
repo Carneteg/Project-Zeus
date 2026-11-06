@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/rpc/zeus_nyckel_byt_varde.args.v1.json",
   "title": "RPC zeus_nyckel_byt_varde(): ersätt en nyckel i alla arbetsytor som delar den",
-  "description": "Ägarens inloggning krävs (248). Nytt värde för nyckelns hela grupp: varje aktiv rad i gruppen, i alla arbetsytor, får värdet och den delade Vault-posten skrivs över, så att det gamla värdet inte längre läses någonstans. Skriver bara till Vault. Idempotent per p_request_id, som binds till nyckelns id. gemini_vertex_eu: p_secret_value är servicekontots JSON-fil.",
+  "description": "Ägarens inloggning krävs (248). Nytt värde för nyckelns hela grupp: varje aktiv rad i gruppen, i alla arbetsytor, får värdet och den delade Vault-posten skrivs över, så att det gamla värdet inte längre läses någonstans. Skriver bara till Vault. Idempotent per p_request_id, som binds till nyckelns id, namnet och en hash av värdet (värdet sparas aldrig); samma id med ett ändrat namn eller värde stoppas. Har gruppen en aktiv rad i en arkiverad arbetsyta stoppas bytet och ingenting ändras. gemini_vertex_eu: p_secret_value är servicekontots JSON-fil.",
   "type": "object",
   "additionalProperties": false,
   "required": [

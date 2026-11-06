@@ -148,18 +148,25 @@ function ritaNycklar(lage){
   +'<label for="nyckelNamn">Namn på kopplingen</label><input id="nyckelNamn" maxlength="80" required>'
   +'<label for="nyckelVarde">Nyckel (visas aldrig igen; för Vertex AI: servicekontots JSON)</label><textarea id="nyckelVarde" rows="2" spellcheck="false" autocomplete="off" required></textarea>'
   +'<fieldset class="arbetsytor"><legend>Arbetsyta</legend>'+lage.workspaces.map(w=>'<label><input type="checkbox" value="'+esc(w.id)+'" checked> '+esc(w.name)+' · '+esc(w.monthly_budget_sek)+' kr/mån</label>').join('')+'</fieldset>'
-  +'<div class="rad"><button type="submit" class="primar">Spara krypterat</button><span class="dampad" role="status" id="nyckelSpara">Nyckeln sparas i Vault. Bara namn och sista fyra tecknen syns sedan.</span></div></form></details>';
+  +'<div class="rad"><button type="submit" class="primar">Spara krypterat</button>'+bytAllaKnapp(lage,forsta)+'<span class="dampad" role="status" id="nyckelSpara">Nyckeln sparas i Vault, bara i arbetsytorna du har valt. Bara namn och sista fyra tecknen syns sedan.</span></div></form></details>';
  h+=lage.audit.length?'<details class="nyckel-sektion"><summary>Ändringslogg för nycklar ('+lage.audit.length+')</summary><div class="tabell-rull" tabindex="0" role="region" aria-label="Nyckellogg"><table class="tabell"><thead><tr><th>Vem</th><th>När</th><th>Händelse</th></tr></thead><tbody>'+lage.audit.map(a=>'<tr><td>'+esc(a.actor_label)+'</td><td>'+esc(tid(a.created_at))+'</td><td>'+esc(a.action_label)+'</td></tr>').join('')+'</tbody></table></div></details>':'';
  return h+'</section>';
 }
 // Syftet med nyckeln visas bredvid fältet där den klistras in (225, docs/specs/MODELLROLLER.md).
 const nyckelSyfte=p=>p?(NYCKEL_TIPS[p]||(NYCKEL_MODELLER.includes(p)?'Modellalternativ i växeln.':'Annan hemlighet; används bara där ett uppdrag kräver den.')):'';
-// 248: finns en gällande nyckel för leverantören byter formuläret den i hela gruppen; raden säger var.
-const nyckelBytRad=(lage,p)=>{const k=p&&gallandeNyckel(lage,p);return k?'Ersätter "'+k.label+'" (slutar på '+k.last4+') i '+nyckelArbetsytor(lage,k).join(', ')+'. Det gamla värdet skrivs över.':'';};
-function visaNyckelSyfte(){const s=$('nyckelSyfte'),v=$('nyckelLev')?.value;if(s)s.textContent=nyckelSyfte(v);const b=$('nyckelByt');if(b&&nyckelLage)b.textContent=nyckelBytRad(nyckelLage,v);}
-async function kontrolleraNycklar(id){
+// 248 (granskningen av PR #582): Spara krypterat gäller bara arbetsytorna som är valda. En nyckel som delas med andra
+// arbetsytor byts i stället med den separata knappen Ersätt i alla arbetsytor, som namnger varje arbetsyta som berörs.
+const delarMed=(lage,p)=>{const k=p&&gallandeNyckel(lage,p);return k&&(k.shared_with||[]).length?k:null;};
+const nyckelBytRad=(lage,p)=>{const k=delarMed(lage,p);return k?'"'+k.label+'" (slutar på '+k.last4+') delas med '+nyckelArbetsytor(lage,k).slice(1).join(', ')+'. Spara krypterat byter inte en delad nyckel; Ersätt i alla arbetsytor byter värdet i '+nyckelArbetsytor(lage,k).join(', ')+'.':'';};
+const bytAllaText=(lage,k)=>'Ersätt i alla arbetsytor: '+nyckelArbetsytor(lage,k).join(', ');
+const bytAllaKnapp=(lage,p)=>{const k=delarMed(lage,p);return '<button type="button" id="nyckelBytAlla" data-nyckel-byt-alla'+(k?'>'+esc(bytAllaText(lage,k)):' hidden disabled>Ersätt i alla arbetsytor')+'</button>';};
+function visaNyckelSyfte(){const s=$('nyckelSyfte'),v=$('nyckelLev')?.value;if(s)s.textContent=nyckelSyfte(v);const b=$('nyckelByt');if(b&&nyckelLage)b.textContent=nyckelBytRad(nyckelLage,v);
+ const k=$('nyckelBytAlla'),d=nyckelLage&&delarMed(nyckelLage,v);if(k){k.hidden=!d;k.disabled=!d;k.textContent=d?bytAllaText(nyckelLage,d):'Ersätt i alla arbetsytor';}}
+// inifran: anropet görs inuti ett sparande eller byte som redan håller nyckelUpptagen (granskningen av PR #582); då
+// prövas inte låset och det släpps inte heller här, utan av det omgivande anropets finally.
+async function kontrolleraNycklar(id,inifran=false){
  const status=$('nyckelStatus');
- if(nyckelUpptagen||!nyckelLage)return false;
+ if((nyckelUpptagen&&!inifran)||!nyckelLage)return false;
  if(id!==null&&(!NYCKEL_UUID.test(id)||!nyckelLage.keys.some(k=>k.id===id)))return false;
  const body={contract_version:2};if(id!==null)body.secret_id=id;
  if(!schemaCheck(V3_NYCKEL.kontroll,body))return false;
@@ -171,7 +178,7 @@ async function kontrolleraNycklar(id){
  // Det gamla resultatet vid raden töms när en ny kontroll startar, både i minnet och på sidan.
  const tom=rad=>{delete nyckelSvar[rad];const r=$('nyckelSvar-'+rad);if(r)r.textContent='';};
  const lage=nyckelLage,pagarId=id===null?'alla':id;
- nyckelUpptagen=true;nyckelPagar.add(pagarId);
+ if(!inifran)nyckelUpptagen=true;nyckelPagar.add(pagarId);
  if(id!==null)tom(id);else for(const k of lage.keys)tom(k.id);
  knappLage(true);if(status)status.textContent='Kontrollerar…';
  try{
@@ -188,19 +195,29 @@ async function kontrolleraNycklar(id){
   const t=e&&e.message==='tidsgrans'?'Kontrollen svarade inte inom '+NYCKEL_TIDSGRANS_MS/1000+' sekunder. Försök igen; ingen nyckel sparas på nytt.':'Kontrollen kunde inte bekräftas. Försök igen; ingen nyckel sparas på nytt.';
   visa(id,t);if(status)status.textContent=t;return false;
  }
- finally{nyckelUpptagen=false;nyckelPagar.delete(pagarId);knappLage(false);}
+ finally{if(!inifran)nyckelUpptagen=false;nyckelPagar.delete(pagarId);knappLage(false);}
 }
-async function sparaNyckel(){
+// Två separata åtgärder (granskningen av PR #582):
+//  * 'arbetsyta' (Spara krypterat): zeus_save_workspace_secret, bara i de valda arbetsytorna. En nyckel för
+//    leverantören som delas med en arbetsyta utanför valet stoppas här, före anropet (servern stoppar den också).
+//  * 'alla' (Ersätt i alla arbetsytor): zeus_nyckel_byt_varde för den gällande delade nyckeln, i hela nyckelgruppen.
+//    Bekräftelsen namnger varje arbetsyta som berörs, och arbetsytan där nyckeln visas ska vara vald.
+// Båda prövar valet av arbetsytor först: inget valt, eller en arbetsyta som inte visas, ger ett fel och inget anrop.
+async function sparaNyckel(atgard='arbetsyta'){
  const meddela=t=>{const s=$('nyckelSpara');if(s)s.textContent=t;};
  if(nyckelUpptagen||!nyckelLage)return;
  const falt=$('nyckelVarde'),lev=$('nyckelLev').value,namn=$('nyckelNamn').value.trim();
  const ws=[...($('nyckelForm').querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);
+ if(!ws.length||ws.some(id=>!nyckelLage.workspaces.some(w=>w.id===id))){meddela('Välj minst en arbetsyta. Inget sparades.');return;}
+ const alla=atgard==='alla',byt=alla?delarMed(nyckelLage,lev):null;
+ if(alla&&!byt){meddela('Nyckeln för leverantören delas inte med någon annan arbetsyta. Använd Spara krypterat. Inget byttes.');return;}
+ if(alla&&!ws.includes(byt.workspace_id)){meddela('Välj arbetsytan där nyckeln finns för att ersätta den i alla arbetsytor. Inget byttes.');return;}
+ // Spara krypterat byter aldrig en delad nyckel: den andra arbetsytan skulle annars behålla det gamla värdet.
+ const delad=alla?[]:nyckelLage.keys.filter(k=>k.provider===lev&&ws.includes(k.workspace_id)&&(k.shared_with||[]).some(id=>!ws.includes(id)));
+ if(delad.length){meddela('Nyckeln för '+(NYCKEL_LEVERANTORER[lev]||lev)+' delas med '+[...new Set(delad.flatMap(k=>nyckelArbetsytor(nyckelLage,k).slice(1)))].sort().join(', ')+'. Använd Ersätt i alla arbetsytor, så får alla som delar den det nya värdet. Inget sparades.');return;}
  let varde=String(falt.value||'').trim();
- // 248: har arbetsytan redan en gällande nyckel för leverantören byts den i hela gruppen (zeus_nyckel_byt_varde), så att
- // varje arbetsyta som delar nyckeln får det nya värdet. Annars sparas en ny nyckel.
- const byt=gallandeNyckel(nyckelLage,lev);
  const args=byt?{p_secret_id:byt.id,p_label:namn,p_secret_value:varde,p_request_id:crypto.randomUUID()}:{p_provider:lev,p_label:namn,p_workspace_ids:ws,p_secret_value:varde,p_request_id:crypto.randomUUID()};
- if(!tillaten(nyckelLage,lev)||!schemaCheck(byt?V3_NYCKEL.byt:V3_NYCKEL.spara,args)||(!byt&&ws.some(id=>!nyckelLage.workspaces.some(w=>w.id===id)))){meddela('Välj en tillåten leverantör, ett namn och en arbetsyta. Nyckeln ska vara 8–8000 tecken.');return;}
+ if(!tillaten(nyckelLage,lev)||!schemaCheck(byt?V3_NYCKEL.byt:V3_NYCKEL.spara,args)){meddela('Välj en tillåten leverantör, ett namn och en arbetsyta. Nyckeln ska vara 8–8000 tecken.');return;}
  if(lev==='gemini_vertex_eu'){try{const j=JSON.parse(varde);if(j.type!=='service_account'||['project_id','client_email','private_key','private_key_id'].some(k=>typeof j[k]!=='string'||!j[k]))throw new Error();}catch{meddela('Servicekontots JSON måste ha type=service_account, project_id, client_email, private_key och private_key_id.');return;}}
  if(byt&&!confirm(bytText(nyckelLage,byt))){meddela('Inget byttes.');return;}
  nyckelUpptagen=true;falt.value='';meddela(byt?'Byter krypterat…':'Sparar krypterat…');
@@ -211,12 +228,12 @@ async function sparaNyckel(){
   varde='';args.p_secret_value='';
   const {data,error}=await vantar;
   if(error||!schemaCheck(byt?V3_NYCKEL.bytt:V3_NYCKEL.sparat,data)||(byt&&!data.keys.some(x=>x.id===byt.id)))throw new Error();
-  nyckelUpptagen=false;
+  // Låset hålls tills kontrollerna och omritningen är klara (granskningen av PR #582) och släpps bara i finally.
   if(byt){
    // Varje rad i gruppen kontrolleras för sig, i alla arbetsytor som fick det nya värdet.
    for(const x of data.keys.filter(x=>x.check)){try{await medTidsgrans(()=>sb.functions.invoke('nyckelkontroll',{body:{contract_version:2,secret_id:x.id}}),NYCKEL_TIDSGRANS_MS);}catch{}}
    toast('Nyckeln är ersatt i '+data.keys.length+(data.keys.length===1?' arbetsyta.':' arbetsytor.'));
-  }else{await kontrolleraNycklar(null);toast('Nyckeln är sparad.');}
+  }else{await kontrolleraNycklar(null,true);toast('Nyckeln är sparad.');}
   await vyZeusVaxeln();
  }catch{meddela((byt?'Bytet':'Sparandet')+' kunde inte bekräftas. Uppdatera sidan och kontrollera listan innan du försöker igen.');}
  finally{varde='';args.p_secret_value='';nyckelUpptagen=false;}
@@ -254,7 +271,7 @@ async function kopieraNyckel(){
    try{const svar=await medTidsgrans(()=>sb.functions.invoke('nyckelkontroll',{body:{contract_version:2,secret_id:x.id}}),NYCKEL_TIDSGRANS_MS);if(!svar.error&&schemaCheck(V3_NYCKEL.kontrollSvar,svar.data))ok++;}catch{}
   }
   const text='Kopierad till '+namn.join(', ')+'.'+(data.replaced?' '+data.replaced+(data.replaced===1?' egen nyckel inaktiverades.':' egna nycklar inaktiverades.'):'')+(att.length?(ok===att.length?' Kontrollen är klar.':' Kontrollen kunde inte bekräftas för alla; den görs igen vid nästa kontroll.'):'');
-  nyckelKopiera=null;nyckelUpptagen=false;toast(text);await vyZeusVaxeln();return true;
+  nyckelKopiera=null;toast(text);await vyZeusVaxeln();return true;
  }catch{meddela('Kopieringen kunde inte bekräftas. Försök igen; samma begäran kopierar aldrig två gånger.');return false;}
  finally{nyckelUpptagen=false;}
 }
@@ -329,6 +346,7 @@ document.addEventListener('click',e=>{
  const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusVaxeln();});return;}
  const c=e.target.closest?.('[data-nyckel-kopiera]');if(c){oppnaKopiera(c.dataset.nyckelKopiera);return;}
  if(e.target.closest?.('[data-nyckel-kopiera-stang]')){nyckelKopiera=null;visaKopiera();return;}
+ if(e.target.closest?.('[data-nyckel-byt-alla]')){sparaNyckel('alla');return;}
  const l=e.target.closest?.('[data-nyckel-lagg]');if(l){const f=$('nyckelFormular');if(f)f.open=true;const s=$('nyckelLev');if(s)s.value=l.dataset.nyckelLagg;visaNyckelSyfte();$('nyckelNamn')?.focus();return;}
  const f=e.target.closest?.('[data-forst]');if(f){try{const [a,b,c]=JSON.parse(f.dataset.forst);sattForst(a,b,c);}catch{}}
 });

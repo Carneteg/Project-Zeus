@@ -135,7 +135,9 @@ kopieras och visas aldrig. Varje kopia börjar som okontrollerad och prövas dir
 arbetsyta, och räknas som valbar byggare först när den fungerar (`zeus_modell_anropbar`). Bara modellnycklar;
 tjänstehemligheter (GitHub, Supabase, Stripe, ...) kopieras inte, och inte heller en nyckel med Fel nyckel, Saldo
 slut eller som är ersatt av en nyare. Har målet redan en egen nyckel för leverantören krävs **Ersätt**; då gäller den
-kopierade och den egna inaktiveras. Raden visar vilka arbetsytor som delar nyckeln. **Ersätt nyckel** (formuläret,
-`zeus_nyckel_byt_varde`) byter värdet i hela gruppen, alltså i alla arbetsytor som delar nyckeln, och skriver över den
-delade Vault-posten; sparandet stoppar ett nytt värde för en delad nyckel i bara en av arbetsytorna. Inaktivera gäller
-också hela gruppen.
+kopierade och den egna inaktiveras. Raden visar vilka arbetsytor som delar nyckeln. **Ersätt i alla arbetsytor**
+(en egen knapp i formuläret som namnger varje arbetsyta som berörs och kräver bekräftelse, `zeus_nyckel_byt_varde`)
+byter värdet i hela gruppen, alltså i alla arbetsytor som delar nyckeln, och skriver över den delade Vault-posten.
+**Spara krypterat** gäller bara de valda arbetsytorna och stoppas för en delad nyckel, både i sidan och på servern;
+inget valt ger ett fel och inget anrop. Delas nyckeln med en arkiverad arbetsyta stoppas bytet (återställ arbetsytan
+först). Inaktivera gäller också hela gruppen.

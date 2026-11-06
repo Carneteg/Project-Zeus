@@ -39,11 +39,15 @@
 --     HELA nyckelgruppen genom zeus_secret_save(..., grupp): varje aktiv rad i gruppen, i alla arbetsytor, får
 --     det nya värdet, och den delade Vault-posten skrivs över, så att det gamla värdet inte längre kan läsas av
 --     någon arbetsyta. Raderna blir okontrollerade. Bara ägaren; idempotent per p_request_id som ovan (hashen
---     täcker nyckelns id, inte värdet). Svaret {rotated: true, keys: [{id, workspace_id, check}]}.
+--     täcker nyckelns id, namnet och en hash av värdet, saltad med begärans id; värdet sparas aldrig). Har gruppen
+--     en aktiv rad i en arkiverad arbetsyta stoppas bytet: gruppens lista till zeus_secret_save är alltid hel.
+--     Svaret {rotated: true, keys: [{id, workspace_id, check}]}.
 --
---   zeus_save_workspace_secret (038, kopierad i sin helhet, tillägget märkt 248) stoppar ett nytt värde för en
+--   zeus_save_workspace_secret (038, kopierad i sin helhet, tilläggen märkta 248) stoppar ett nytt värde för en
 --     leverantör i en arbetsyta vars nyckel delas med en arbetsyta utanför anropet: då skulle den andra
---     arbetsytan fortsätta med det gamla värdet. Ersätt nyckel (zeus_nyckel_byt_varde) är vägen då.
+--     arbetsytan fortsätta med det gamla värdet. Ersätt nyckel (zeus_nyckel_byt_varde) är vägen då. Begärans id
+--     binds till sparandets argument (zeus_nyckel_begaran, som ovan): ett id som en kopiering eller ett byte har
+--     använt ger inte längre saved: true. En begäran från före 248 (utan args_hash) ger samma svar som förut.
 --
 --   zeus_key_ui_state (038, kopierad i sin helhet, tilläggen märkta 248): varje nyckel får shared_with (id för
 --     de andra arbetsytorna med en aktiv rad i samma grupp) och superseded (en nyare nyckel för samma
@@ -264,6 +268,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   k zeus_secrets;
   ws text[];
+  ark text;
   sa jsonb;
   kid text;
   v_svar jsonb;
@@ -278,7 +283,12 @@ begin
   if p_label is null or length(btrim(p_label)) not between 1 and 80 then
     raise exception 'zeus_spärr: namnet ska vara 1–80 tecken';
   end if;
-  v_svar := zeus_nyckel_begaran(p_request_id, encode(sha256(convert_to('zeus_nyckel_byt_varde|' || p_secret_id::text, 'UTF8')), 'hex'));
+  -- Begäran binds till nyckeln, namnet och värdet (granskningen av PR #582): samma id med ett ändrat namn eller
+  -- värde stoppas i stället för att få det första svaret. Värdet sparas aldrig: bara en hash av dess hash, saltad
+  -- med begärans id, ingår i args_hash.
+  v_svar := zeus_nyckel_begaran(p_request_id, encode(sha256(convert_to(concat_ws('|', 'zeus_nyckel_byt_varde', p_request_id::text,
+            p_secret_id::text, btrim(p_label),
+            encode(sha256(convert_to(btrim(coalesce(p_secret_value, '')), 'UTF8')), 'hex')), 'UTF8')), 'hex'));
   if v_svar is not null then
     return v_svar;
   end if;
@@ -302,12 +312,19 @@ begin
     end if;
     kid := right(sa ->> 'private_key_id', 4);
   end if;
-  select array_agg(w.slug order by w.slug) into ws
+  -- En aktiv rad i en arkiverad arbetsyta stoppar bytet (granskningen av PR #582): zeus_secret_save tar emot
+  -- gruppens hela lista, och en arkiverad arbetsyta kan inte stå i den. Utan den skulle raden räknas som borttagen,
+  -- dess Vault-post skrivas över och raden inaktiveras, så att en återställd arbetsyta saknade nyckeln.
+  select string_agg(distinct w.slug, ', ' order by w.slug) into ark
   from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id
-  where s.grupp_id = k.grupp_id and s.aktiv and w.status <> 'arkiverad';
-  if ws is null then
-    raise exception 'zeus_spärr: nyckelns arbetsytor är arkiverade';
+  where s.grupp_id = k.grupp_id and s.aktiv and w.status = 'arkiverad';
+  if ark is not null then
+    raise exception 'zeus_spärr: nyckeln delas med den arkiverade arbetsytan %. Återställ arbetsytan först, så får den också det nya värdet. Ingenting byttes.', ark;
   end if;
+  -- Gruppens hela lista, aldrig en del av den.
+  select array_agg(distinct w.slug order by w.slug) into ws
+  from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id
+  where s.grupp_id = k.grupp_id and s.aktiv;
   -- Samma väg som byte av värde i 034: varje aktiv rad i gruppen får det nya värdet, och den delade
   -- Vault-posten skrivs över. Raderna blir okontrollerade.
   perform zeus_secret_save(k.kind, btrim(p_label), p_secret_value, ws, k.grupp_id);
@@ -327,8 +344,9 @@ end $$;
 revoke execute on function zeus_nyckel_byt_varde(uuid, text, text, uuid) from public, anon, service_role;
 grant execute on function zeus_nyckel_byt_varde(uuid, text, text, uuid) to authenticated;
 
--- Spara en nyckel (v2, 038, kopierad i sin helhet). Tillägget märkt 248: ett nytt värde för en leverantör i en
--- arbetsyta vars nyckel delas med en arbetsyta utanför anropet stoppas (Ersätt nyckel byter i alla).
+-- Spara en nyckel (v2, 038, kopierad i sin helhet). Tilläggen märkta 248: ett nytt värde för en leverantör i en
+-- arbetsyta vars nyckel delas med en arbetsyta utanför anropet stoppas (Ersätt nyckel byter i alla), och begärans
+-- id binds till sparandets argument som för kopieringen och bytet.
 create or replace function zeus_save_workspace_secret(
   p_provider text, p_label text, p_workspace_ids uuid[], p_secret_value text, p_request_id uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -340,13 +358,24 @@ declare
   ids uuid[];
   delad text;
   v_lev text := case p_provider when 'other' then 'annan' else p_provider end;
+  v_svar jsonb;
 begin
   perform zeus_require_owner();
   if p_request_id is null then
     raise exception 'zeus_spärr: p_request_id krävs';
   end if;
-  if exists (select 1 from zeus_secret_requests where request_id = p_request_id) then
+  -- 248 (granskningen av PR #582): ett sparande bekräftas bara av samma sparande. En rad utan args_hash är ett
+  -- sparande från före 248 och ger som förut saved: true; annars binds begäran till leverantören, namnet,
+  -- arbetsytorna och en hash av värdet (saltad med begärans id, värdet sparas aldrig), och ett id som en
+  -- kopiering, ett byte eller ett annat sparande har använt stoppas.
+  if exists (select 1 from zeus_secret_requests where request_id = p_request_id and args_hash is null) then
     return jsonb_build_object('saved', true);
+  end if;
+  v_svar := zeus_nyckel_begaran(p_request_id, encode(sha256(convert_to(concat_ws('|', 'zeus_save_workspace_secret', p_request_id::text,
+            kind, coalesce(p_label, ''), (select string_agg(distinct x::text, ',' order by x::text) from unnest(p_workspace_ids) x),
+            encode(sha256(convert_to(btrim(coalesce(p_secret_value, '')), 'UTF8')), 'hex')), 'UTF8')), 'hex'));
+  if v_svar is not null then
+    return v_svar;
   end if;
   if exists (select 1 from zeus_providers p where p.id = kind) then
     select string_agg(w.slug, ', ') into ej_tillaten from zeus_workspaces w
@@ -386,7 +415,7 @@ begin
   if kid is not null then
     update zeus_secrets set last4 = kid where id = any(ids);
   end if;
-  insert into zeus_secret_requests (request_id) values (p_request_id);
+  update zeus_secret_requests q set svar = jsonb_build_object('saved', true) where q.request_id = p_request_id;
   return jsonb_build_object('saved', true);
 end $$;
 
@@ -465,7 +494,7 @@ end $$;
 
 -- ================================================================ 3. självtest
 
--- Kör: select * from zeus_selftest_nyckel_till_arbetsyta_248();  Varje fall rullas tillbaka. 15 fall.
+-- Kör: select * from zeus_selftest_nyckel_till_arbetsyta_248();  Varje fall rullas tillbaka. 17 fall.
 create or replace function zeus_selftest_nyckel_till_arbetsyta_248()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
@@ -476,7 +505,7 @@ declare
   zeus_id uuid := (select id from zeus_workspaces where slug = 'zeus');
   projekt_id uuid := (select id from zeus_workspaces where slug = 'projekt');
   mingle_id uuid := (select id from zeus_workspaces where slug = 'mingle');
-  msg text; src zeus_secrets; ny zeus_secrets; svar jsonb; svar2 jsonb; req uuid; n int; n2 int; v text; roll text;
+  msg text; src zeus_secrets; ny zeus_secrets; svar jsonb; svar2 jsonb; req uuid; n int; n2 int; v text; roll text; h text;
 begin
   -- Hjälp: ägaren sparar en nyckel i zeus (gemini_aistudio: tillåten i zeus och projekt, inte i mingle) och hämtar raden.
   -- 1. Kopiera: samma Vault-post och grupp, ny rad i projekt, okontrollerad, en loggrad, inget värde någonstans.
@@ -758,7 +787,8 @@ begin
 
   -- 10. Ersätt nyckel byter i hela gruppen (granskningen av PR #582): kopiera zeus → projekt, byt i zeus; växeln
   --     läser det NYA värdet i båda arbetsytorna, det gamla finns inte kvar i någon Vault-post, båda raderna är
-  --     okontrollerade, svaret bär inget värde och samma begäran igen skriver ingenting.
+  --     okontrollerade, svaret bär inget värde och samma begäran igen skriver ingenting. Samma begäran med ett
+  --     ändrat värde eller namn stoppas (granskningen av PR #582), och begärans hash bär inte värdet.
   msg := null;
   begin
     perform set_config('request.jwt.claims', owner_claims, true);
@@ -775,8 +805,21 @@ begin
     req := gen_random_uuid();
     svar := zeus_nyckel_byt_varde(src.id, 'selftest-248', 'sk-selftest248-nytt-8642', req);
     select count(*) into n from zeus_secret_audit;
-    svar2 := zeus_nyckel_byt_varde(src.id, 'selftest-248', 'sk-selftest248-tredje-1357', req);
+    svar2 := zeus_nyckel_byt_varde(src.id, 'selftest-248', 'sk-selftest248-nytt-8642', req);
+    begin
+      perform zeus_nyckel_byt_varde(src.id, 'selftest-248', 'sk-selftest248-tredje-1357', req);
+      msg := 'samma begäran med ett ändrat värde fick det första svaret';
+    exception when raise_exception then
+      if sqlerrm <> 'zeus_spärr: p_request_id används redan för en annan begäran' then msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    begin
+      perform zeus_nyckel_byt_varde(src.id, 'selftest-248-annat', 'sk-selftest248-nytt-8642', req);
+      msg := coalesce(msg, 'samma begäran med ett ändrat namn fick det första svaret');
+    exception when raise_exception then
+      if sqlerrm <> 'zeus_spärr: p_request_id används redan för en annan begäran' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
     select count(*) into n2 from zeus_secret_audit;
+    select q.args_hash into h from zeus_secret_requests q where q.request_id = req;
     perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
     v := zeus_edge_read_secret('zeus', 'gemini_aistudio');
     if v is distinct from 'sk-selftest248-nytt-8642' then msg := 'zeus läser inte det nya värdet'; end if;
@@ -794,9 +837,13 @@ begin
            or not (svar -> 'keys') @> jsonb_build_array(jsonb_build_object('id', ny.id, 'workspace_id', projekt_id, 'check', true)) then 'fel svar: ' || svar::text
       when svar2 <> svar then 'samma begäran gav ett annat svar'
       when n2 <> n then 'samma begäran skrev igen'
+      when exists (select 1 from vault.secrets x where x.secret like '%tredje%') then 'ett ändrat värde med samma begäran skrevs till Vault'
+      when h is null or h like '%8642%' or h like '%nytt%'
+           or h = encode(sha256(convert_to('sk-selftest248-nytt-8642', 'UTF8')), 'hex') then 'begärans hash saknas eller bär värdet'
+      when exists (select 1 from zeus_secret_requests q where q.svar::text like '%8642%' or q.svar::text like '%nytt%') then 'ett sparat svar bär värdet'
     end);
     raise exception 'zeus_selftest_rollback';
-  exception when others then v := null; if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  exception when others then v := null; if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg, sqlerrm); end if;
   end;
   test := 'Ersätt nyckel byter värdet i alla arbetsytor som delar nyckeln; det gamla värdet läses inte längre';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
@@ -992,6 +1039,105 @@ begin
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg, sqlerrm); end if;
   end;
   test := 'nyckelsidan visar vilka arbetsytor som delar en nyckel och vilken som är ersatt';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  -- 16. Ersätt nyckel med en kopia i en arkiverad arbetsyta (granskningen av PR #582): bytet stoppas med ett
+  --     tydligt fel, och ingenting ändras, varken i den arkiverade (aktiv kvar, samma värde) eller i den aktiva.
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform set_config('zeus.secret_fn', '', true);
+    update zeus_workspaces set tillatna_leverantorer = array_append(tillatna_leverantorer, 'gemini_aistudio')
+      where id in (zeus_id, projekt_id) and not ('gemini_aistudio' = any(tillatna_leverantorer));
+    perform zeus_save_workspace_secret('gemini_aistudio', 'selftest-248', array[zeus_id], varde, gen_random_uuid());
+    select * into src from zeus_secrets where label = 'selftest-248' and aktiv;
+    perform zeus_nyckel_till_arbetsyta(src.id, array[projekt_id], gen_random_uuid());
+    select * into ny from zeus_secrets where label = 'selftest-248' and aktiv and workspace_id = projekt_id;
+    update zeus_workspaces set status = 'arkiverad' where id = projekt_id;
+    select count(*) into n from zeus_secret_audit;
+    req := gen_random_uuid();
+    begin
+      perform zeus_nyckel_byt_varde(src.id, 'selftest-248', 'sk-selftest248-arkiv-4826', req);
+      msg := 'bytet gick igenom fast nyckeln delas med en arkiverad arbetsyta';
+    exception when raise_exception then
+      if sqlerrm not like 'zeus_spärr: nyckeln delas med den arkiverade arbetsytan projekt.%' then msg := 'fel spärr: ' || sqlerrm; end if;
+    end;
+    msg := coalesce(msg, case
+      when not (select aktiv from zeus_secrets where id = ny.id) then 'den arkiverade arbetsytans rad inaktiverades'
+      when not (select aktiv from zeus_secrets where id = src.id) then 'den aktiva arbetsytans rad inaktiverades'
+      when exists (select 1 from vault.secrets x where x.secret like '%arkiv-4826%') then 'det nya värdet skrevs till Vault'
+      when not exists (select 1 from vault.secrets x where x.id = src.vault_secret_id and x.secret = varde) then 'den delade Vault-posten ändrades'
+      when (select count(*) from zeus_secret_audit) <> n then 'en loggrad skrevs trots spärren'
+      when exists (select 1 from zeus_secret_requests where request_id = req) then 'begäran registrerades trots spärren'
+    end);
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg, sqlerrm); end if;
+  end;
+  test := 'Ersätt nyckel stoppas när nyckeln delas med en arkiverad arbetsyta, och ingenting ändras';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  -- 17. Sparandets begärans id (granskningen av PR #582): samma sparande igen skriver ingenting och ger saved: true;
+  --     samma id med ett ändrat värde, en kopierings id och ett byte med sparandets id stoppas; en begäran från
+  --     före 248 (utan args_hash) ger saved: true som förut; hashen bär inte värdet.
+  msg := null;
+  begin
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform set_config('zeus.secret_fn', '', true);
+    update zeus_workspaces set tillatna_leverantorer = array_append(tillatna_leverantorer, 'gemini_aistudio')
+      where id in (zeus_id, projekt_id) and not ('gemini_aistudio' = any(tillatna_leverantorer));
+    req := gen_random_uuid();
+    svar := zeus_save_workspace_secret('gemini_aistudio', 'selftest-248', array[zeus_id], varde, req);
+    select count(*) into n from zeus_secrets;
+    select count(*) into n2 from vault.secrets;
+    svar2 := zeus_save_workspace_secret('gemini_aistudio', 'selftest-248', array[zeus_id], varde, req);
+    if svar2 is distinct from jsonb_build_object('saved', true) or svar is distinct from svar2 then msg := 'samma sparande gav inte saved: true'; end if;
+    begin
+      perform zeus_save_workspace_secret('gemini_aistudio', 'selftest-248', array[zeus_id], 'sk-selftest248-annat-6420', req);
+      msg := coalesce(msg, 'samma id med ett ändrat värde bekräftades');
+    exception when raise_exception then
+      if sqlerrm <> 'zeus_spärr: p_request_id används redan för en annan begäran' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    select * into src from zeus_secrets where label = 'selftest-248' and aktiv;
+    begin
+      perform zeus_nyckel_byt_varde(src.id, 'selftest-248', 'sk-selftest248-annat-6420', req);
+      msg := coalesce(msg, 'sparandets id användes för ett byte');
+    exception when raise_exception then
+      if sqlerrm <> 'zeus_spärr: p_request_id används redan för en annan begäran' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    select q.args_hash into h from zeus_secret_requests q where q.request_id = req;
+    msg := coalesce(msg, case
+      when (select count(*) from zeus_secrets) <> n or (select count(*) from vault.secrets) <> n2 then 'en upprepning skrev en rad eller Vault-post'
+      when exists (select 1 from vault.secrets x where x.secret like '%annat-6420%') then 'ett ändrat värde med samma id skrevs till Vault'
+      when h is null or h like '%7531%' or h = encode(sha256(convert_to(varde, 'UTF8')), 'hex') then 'sparandets hash saknas eller bär värdet'
+    end);
+    -- En kopierings id bekräftar inget sparande.
+    req := gen_random_uuid();
+    perform zeus_nyckel_till_arbetsyta(src.id, array[projekt_id], req);
+    select count(*) into n from zeus_secrets;
+    begin
+      perform zeus_save_workspace_secret('gemini_aistudio', 'selftest-248-ny', array[zeus_id, projekt_id], 'sk-selftest248-kopia-9182', req);
+      msg := coalesce(msg, 'en kopierings id bekräftade ett sparande');
+    exception when raise_exception then
+      if sqlerrm <> 'zeus_spärr: p_request_id används redan för en annan begäran' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
+    end;
+    if msg is null and ((select count(*) from zeus_secrets) <> n or exists (select 1 from vault.secrets x where x.secret like '%kopia-9182%')) then
+      msg := 'sparandet med kopieringens id skrev ändå';
+    end if;
+    -- En begäran från före 248 (ingen args_hash) ger saved: true och skriver ingenting.
+    req := gen_random_uuid();
+    perform set_config('zeus.secret_fn', '1', true);
+    insert into zeus_secret_requests (request_id) values (req);
+    perform set_config('zeus.secret_fn', '', true);
+    select count(*) into n from zeus_secrets;
+    svar := zeus_save_workspace_secret('gemini_aistudio', 'selftest-248-gammal', array[zeus_id], 'sk-selftest248-gammal-1470', req);
+    msg := coalesce(msg, case
+      when svar is distinct from jsonb_build_object('saved', true) then 'en begäran från före 248 gav inte saved: true'
+      when (select count(*) from zeus_secrets) <> n then 'en begäran från före 248 sparade igen'
+    end);
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg, sqlerrm); end if;
+  end;
+  test := 'sparandets begärans id gäller bara samma sparande; en kopierings eller ett bytes id bekräftar inget';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 end $$;
 

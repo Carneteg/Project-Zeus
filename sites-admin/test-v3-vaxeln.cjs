@@ -5,7 +5,9 @@
 // 248: Kopiera till arbetsyta skickar bara nyckelns och arbetsytornas id, bara till arbetsytor som tillåter
 // leverantören, med samma begärans id tills kopieringen är bekräftad, och kontrollerar varje ny rad. Granskningen av
 // PR #582: Ersätt nyckel byter i hela gruppen (zeus_nyckel_byt_varde), en ersatt eller trasig nyckel kopieras inte,
-// en egen nyckel i målet ersätts bara med Ersätt, och raden visar vilka arbetsytor som delar nyckeln.
+// en egen nyckel i målet ersätts bara med Ersätt, och raden visar vilka arbetsytor som delar nyckeln. Qodo på #582:
+// gruppbytet är en egen åtgärd (Ersätt i alla arbetsytor) med bekräftelse, Spara krypterat gäller bara valda arbetsytor,
+// valet prövas före båda, och låset hålls tills kontrollerna är klara.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
@@ -381,31 +383,114 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   s.ctx.oppnaKopiera(U(3));
   assert(nbsp(s.nod('nyckelKopieraRuta').innerHTML).includes('value="' + U(2) + '" disabled> projekt · har redan den här nyckeln'), 'en arbetsyta som redan har nyckeln kan inte väljas');
 
-  // 248 (granskningen): Ersätt nyckel för en delad nyckel byter i hela gruppen med zeus_nyckel_byt_varde, aldrig med
-  // zeus_save_workspace_secret (som skulle ge zeus en ny nyckel och lämna kopian kvar med det gamla värdet).
+  // 248 (granskningen av PR #582, Qodo): att byta en delad nyckel i hela gruppen är en egen, uttrycklig åtgärd
+  // (Ersätt i alla arbetsytor) som namnger varje arbetsyta och kräver bekräftelse. Spara krypterat gäller bara de valda
+  // arbetsytorna och byter aldrig en delad nyckel. Valet av arbetsytor prövas före båda; inget valt ger ett fel.
+  const delad = { ...ui, keys: ui.keys.map((k) => (k.id === U(3) ? { ...k, shared_with: [U(2)] } : k)) };
   fragor = [];
-  s = setup({ bekrafta: fragor, data: { ...ui, keys: ui.keys.map((k) => (k.id === U(3) ? { ...k, shared_with: [U(2)] } : k)) } });
+  s = setup({ bekrafta: fragor, data: delad });
   await s.ctx.vyZeusVaxeln();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(h.includes('<button type="button" id="nyckelBytAlla" data-nyckel-byt-alla>Ersätt i alla arbetsytor: zeus, projekt</button>'), 'gruppbytet är en egen knapp som namnger arbetsytorna');
+  assert(h.includes('<button type="submit" class="primar">Spara krypterat</button>'), 'Spara krypterat finns kvar som egen åtgärd');
   s.nod('nyckelLev').value = 'anthropic'; s.ctx.visaNyckelSyfte();
-  assert.equal(s.nod('nyckelByt').textContent, 'Ersätter "Zeus" (slutar på abcd) i zeus, projekt. Det gamla värdet skrivs över.', 'formuläret säger vad som byts och var');
+  assert.equal(s.nod('nyckelByt').textContent, '"Zeus" (slutar på abcd) delas med projekt. Spara krypterat byter inte en delad nyckel; Ersätt i alla arbetsytor byter värdet i zeus, projekt.', 'formuläret säger vad som byts och var');
+  assert.equal(s.nod('nyckelBytAlla').hidden, false); assert.equal(s.nod('nyckelBytAlla').disabled, false);
+  assert.equal(s.nod('nyckelBytAlla').textContent, 'Ersätt i alla arbetsytor: zeus, projekt');
+  s.nod('nyckelLev').value = 'mistral'; s.ctx.visaNyckelSyfte();
+  assert.equal(s.nod('nyckelBytAlla').hidden, true, 'knappen döljs för en leverantör utan delad nyckel');
+  assert.equal(s.nod('nyckelBytAlla').disabled, true); assert.equal(s.nod('nyckelByt').textContent, '');
+  // Qodo: Spara krypterat med bara zeus vald byter inte längre den delade nyckeln (eller något alls).
   formular(s, 'anthropic', 'Zeus', HEMLIG);
   await s.ctx.sparaNyckel();
+  assert(!s.anrop.some((a) => a[1] === 'zeus_nyckel_byt_varde' || a[1] === 'zeus_save_workspace_secret'), 'Spara krypterat byter aldrig en delad nyckel');
+  // Även den ersatta nyckeln "Gammal" delas (med refraim): servern stoppar då också, så båda arbetsytorna nämns.
+  assert.equal(s.nod('nyckelSpara').textContent, 'Nyckeln för Anthropic (Claude) delas med projekt, refraim. Använd Ersätt i alla arbetsytor, så får alla som delar den det nya värdet. Inget sparades.', 'felet säger vad som gäller');
+  assert.equal(fragor.length, 0, 'ingen bekräftelse för en åtgärd som inte görs');
+  // Ingen arbetsyta vald: varken sparande eller gruppbyte, och ett fel visas.
+  for (const atgard of [undefined, 'alla']) {
+    formular(s, 'anthropic', 'Zeus', HEMLIG, []);
+    s.nod('nyckelSpara').textContent = '';
+    await s.ctx.sparaNyckel(atgard);
+    assert(s.nod('nyckelSpara').textContent.startsWith('Välj minst en arbetsyta.'), 'inget valt ger ett fel (' + (atgard || 'arbetsyta') + ')');
+    // En arbetsyta som inte visas (projekt) räknas inte som ett val.
+    formular(s, 'anthropic', 'Zeus', HEMLIG, [U(2)]);
+    s.nod('nyckelSpara').textContent = '';
+    await s.ctx.sparaNyckel(atgard);
+    assert(s.nod('nyckelSpara').textContent.startsWith('Välj minst en arbetsyta.'), 'en okänd arbetsyta ger ett fel (' + (atgard || 'arbetsyta') + ')');
+  }
+  assert(!s.anrop.some((a) => a[1] === 'zeus_nyckel_byt_varde' || a[1] === 'zeus_save_workspace_secret'), 'inget anrop utan ett giltigt val');
+  assert.equal(fragor.length, 0);
+  // Den uttryckliga åtgärden: bekräftelsen namnger alla arbetsytor, sedan zeus_nyckel_byt_varde för den gällande nyckeln.
+  formular(s, 'anthropic', 'Zeus', HEMLIG);
+  await s.ctx.sparaNyckel('alla');
   assert(!s.anrop.some((a) => a[1] === 'zeus_save_workspace_secret'), 'ingen ny nyckel sparas bredvid den delade');
   const bytt = s.anrop.filter((a) => a[1] === 'zeus_nyckel_byt_varde');
   assert.deepEqual(bytt.map((a) => Object.keys(a[2]).sort()), [['p_label', 'p_request_id', 'p_secret_id', 'p_secret_value']], 'bara kontraktets argument');
   assert.equal(bytt[0][2].p_secret_id, U(3), 'den gällande nyckeln byts, inte den ersatta');
   assert.equal(s.vantar().varde, HEMLIG, 'det nya värdet skickades');
   assert.equal(s.nod('nyckelVarde').value, '', 'fältet töms');
-  assert(fragor.some((t) => t.includes('Det nya värdet gäller i zeus, projekt.') && t.includes('skrivs över i Vault')), 'bekräftelsen säger exakt vad som händer');
+  assert.equal(fragor.length, 1, 'gruppbytet kräver bekräftelse');
+  assert(fragor[0].includes('Det nya värdet gäller i zeus, projekt.') && fragor[0].includes('skrivs över i Vault'), 'bekräftelsen namnger varje arbetsyta');
   assert.deepEqual(s.anrop.filter((a) => a[0] === 'fn').map((a) => a[2]), [{ contract_version: 2, secret_id: U(3) }, { contract_version: 2, secret_id: U(9) }], 'varje rad i gruppen kontrolleras');
   assert(!nbsp(s.nod('vy').innerHTML).includes(HEMLIG), 'nyckeln visas aldrig');
   assert(/sb\.rpc\('zeus_nyckel_byt_varde',\{[^}]*p_secret_value:args\.p_secret_value[^}]*\}\)/.test(ny), 'bytet skickar en egen kopia av argumenten');
+  assert(/if\(e\.target\.closest\?\.\('\[data-nyckel-byt-alla\]'\)\)\{sparaNyckel\('alla'\);return;\}/.test(ny), 'knappen startar gruppbytet');
+  assert(/if\(e\.target\?\.id==='nyckelForm'\)\{e\.preventDefault\(\);sparaNyckel\(\);\}/.test(ny), 'formulärets Spara krypterat är det avgränsade sparandet');
+  // Gruppbytet kräver att arbetsytan där nyckeln finns är vald; en avbruten bekräftelse byter inget.
+  s = setup({ data: delad }); await s.ctx.vyZeusVaxeln();
+  s.ctx.confirm = () => false;
+  formular(s, 'anthropic', 'Zeus', HEMLIG); await s.ctx.sparaNyckel('alla');
+  assert(!s.anrop.some((a) => a[1] === 'zeus_nyckel_byt_varde') && s.nod('nyckelSpara').textContent === 'Inget byttes.', 'avbruten bekräftelse byter inget');
+  // Utan delad nyckel finns inget gruppbyte: Spara krypterat sparar bara i de valda arbetsytorna.
+  fragor = [];
+  s = setup({ bekrafta: fragor }); await s.ctx.vyZeusVaxeln();
+  assert(nbsp(s.nod('vy').innerHTML).includes('<button type="button" id="nyckelBytAlla" data-nyckel-byt-alla hidden disabled>'), 'gruppbytet döljs när nyckeln inte delas');
+  // deepinfra har en egen nyckel i zeus (U(4)) som inte delas.
+  formular(s, 'deepinfra', 'Kimi', HEMLIG); await s.ctx.sparaNyckel('alla');
+  assert(!s.anrop.some((a) => a[1] === 'zeus_nyckel_byt_varde' || a[1] === 'zeus_save_workspace_secret') && s.nod('nyckelSpara').textContent.includes('delas inte'), 'gruppbytet görs inte för en egen nyckel');
+  formular(s, 'deepinfra', 'Kimi', HEMLIG); await s.ctx.sparaNyckel();
+  assert(!s.anrop.some((a) => a[1] === 'zeus_nyckel_byt_varde'), 'Spara krypterat byter aldrig i gruppen');
+  assert.deepEqual(s.anrop.filter((a) => a[1] === 'zeus_save_workspace_secret').map((a) => a[2].p_workspace_ids), [[U(1)]], 'sparandet gäller de valda arbetsytorna');
+  assert.equal(fragor.length, 0);
   // Ett obekräftat byte (fel, eller ett svar utan nyckeln) visas inte som klart.
   for (const svar of [{ data: null, error: { message: 'nej' } }, { data: { rotated: true, keys: [{ id: U(9), workspace_id: U(2), check: true }] }, error: null }]) {
-    s = setup({ byt: () => svar }); await s.ctx.vyZeusVaxeln();
-    formular(s, 'anthropic', 'Zeus', HEMLIG); await s.ctx.sparaNyckel();
+    s = setup({ byt: () => svar, data: delad }); await s.ctx.vyZeusVaxeln();
+    formular(s, 'anthropic', 'Zeus', HEMLIG); await s.ctx.sparaNyckel('alla');
     assert(s.nod('nyckelSpara').textContent.includes('Bytet kunde inte bekräftas') && s.nod('nyckelVarde').value === '', 'obekräftat byte');
   }
+  // Qodo (låset): nyckelUpptagen hålls medan bytets kontroller och omritningen pågår. Ett nytt sparande, en kopiering
+  // eller en kontroll under tiden avvisas; låset släpps först när allt är klart.
+  {
+    let svaraKontroll; const kontroller = [];
+    s = setup({ data: delad, invoke: () => new Promise((klar) => { kontroller.push(klar); svaraKontroll = klar; }) }); await s.ctx.vyZeusVaxeln();
+    formular(s, 'anthropic', 'Zeus', HEMLIG);
+    const pagar = s.ctx.sparaNyckel('alla');
+    await tick(); await tick();
+    assert.equal(kontroller.length, 1, 'bytets första kontroll pågår');
+    assert.equal(await s.ctx.kontrolleraNycklar(U(5)), false, 'en kontroll under bytets kontroller avvisas');
+    formular(s, 'mistral', 'Ny', HEMLIG); await s.ctx.sparaNyckel();
+    assert(!s.anrop.some((a) => a[1] === 'zeus_save_workspace_secret'), 'ett sparande under bytets kontroller avvisas');
+    assert.equal(s.ctx.oppnaKopiera(U(3)), true);
+    assert.equal(await s.ctx.kopieraNyckel(), false, 'en kopiering under bytets kontroller avvisas');
+    svaraKontroll({ data: { contract_version: 2, kontrollerade: 1 }, error: null });
+    await tick(); await tick();
+    assert.equal(kontroller.length, 2, 'nästa rad kontrolleras');
+    svaraKontroll({ data: { contract_version: 2, kontrollerade: 1 }, error: null });
+    await pagar;
+    assert.equal(s.anrop.filter((a) => a[1] === 'zeus_nyckel_byt_varde').length, 1);
+    const sista = s.ctx.kontrolleraNycklar(U(5));
+    await tick();
+    assert.equal(kontroller.length, 3, 'en kontroll efter bytet skickas');
+    svaraKontroll({ data: { contract_version: 2, kontrollerade: 1 }, error: null });
+    assert.equal(await sista, true, 'låset är släppt när bytet är klart');
+  }
+  // Sparandets kontroll körs inuti sparandets lås (kontrolleraNycklar(null,true)), och låset släpps bara i finally.
+  assert(/\}else\{await kontrolleraNycklar\(null,true\);toast\('Nyckeln är sparad\.'\);\}/.test(ny), 'sparandets kontroll körs under låset');
+  const sparKropp = ny.slice(ny.indexOf('async function sparaNyckel('), ny.indexOf('async function kopieraNyckel('));
+  assert.equal((sparKropp.match(/nyckelUpptagen=false/g) || []).length, 1, 'sparandet släpper låset bara i finally');
+  const kopKropp = ny.slice(ny.indexOf('async function kopieraNyckel('), ny.indexOf('// ---------- växeln ----------'));
+  assert.equal((kopKropp.match(/nyckelUpptagen=false/g) || []).length, 1, 'kopieringen släpper låset bara i finally');
   const bytKontrakt = JSON.parse(read('../contracts/rpc/zeus_nyckel_byt_varde.args.schema.json'));
   assert.equal(access.rpc.zeus_nyckel_byt_varde, 'rpc/zeus_nyckel_byt_varde.args.schema.json', 'bytet finns i sites-access');
   const bytSkickat = (ny.match(/sb\.rpc\('zeus_nyckel_byt_varde',\{([^}]*)\}/) || [])[1] || '';

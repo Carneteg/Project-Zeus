@@ -1,10 +1,11 @@
 -- 248: Kopiera en nyckel till en annan arbetsyta (Tobias 2026-11-06: "copy key to workspace", serversidan).
--- Självtestet zeus_selftest_nyckel_till_arbetsyta_248 ska vara grönt i alla femton delar och lämna nycklar, Vault,
+-- Självtestet zeus_selftest_nyckel_till_arbetsyta_248 ska vara grönt i alla sjutton delar och lämna nycklar, Vault,
 -- loggen, begärandena och arbetsytorna oförändrade; 034:s, 035:s och 041:s nyckeltester ska också vara gröna (de
 -- prövar sparande, metadata och kontroll ovanpå den delade Vault-posten). Mutationsproven tar bort en spärr eller
 -- ändrar det som 248 lovar (samma Vault-post, okontrollerad, loggrad, idempotens, ägaren, leverantören, arbetsytans
 -- lista, rättigheter, delningsspärren, bytet i hela gruppen, sparandets spärr för delade nycklar, källans status,
--- en ersatt källa, Ersätt i målet, begärans argument och sparade svar, nyckelsidans delning); varje mutation ska ge rött i rätt prov (selftest.sh skriver ut antalet).
+-- en ersatt källa, Ersätt i målet, begärans argument och sparade svar, nyckelsidans delning, bytets namn och värde
+-- i begäran, en arkiverad arbetsyta i gruppen, sparandets begäran); varje mutation ska ge rött i rätt prov (selftest.sh skriver ut antalet).
 -- Varje mutation görs i en egen transaktion och rullas tillbaka. Migrationen är idempotent.
 \set ON_ERROR_STOP on
 begin;
@@ -35,7 +36,7 @@ begin
           || coalesce((select string_agg(x.slug || x.tillatna_leverantorer::text, '|' order by x.slug) from zeus_workspaces x), ''))
     into efter;
   if fel <> '' then raise exception '248: självtestet är rött: %', fel; end if;
-  if n <> 15 then raise exception '248: självtestet gav % rader, väntade 15', n; end if;
+  if n <> 17 then raise exception '248: självtestet gav % rader, väntade 17', n; end if;
   if fore <> efter then raise exception '248: självtestet lämnade ändrade nycklar, Vault, logg, begäranden eller arbetsytor efter sig'; end if;
   if exists (select 1 from pg_constraint where conname = 'zeus_secrets_vault_secret_id_key') then
     raise exception '248: den unika begränsningen på vault_secret_id finns kvar';
@@ -181,8 +182,12 @@ select pg_temp.rott('spärren körbar för inloggade', array[9]);
 rollback;
 -- S. Ersätt nyckel byter bara i arbetsytan där knappen trycktes (kopian behåller det gamla värdet): prov 10 rött.
 begin;
-select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'where s.grupp_id = k.grupp_id and s.aktiv and w.status <> ''arkiverad'';',
-                         'where s.id = k.id and w.status <> ''arkiverad'';', array[10], 'bytet bara i en arbetsyta');
+select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'select array_agg(distinct w.slug order by w.slug) into ws
+  from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id
+  where s.grupp_id = k.grupp_id and s.aktiv;',
+                         'select array_agg(distinct w.slug order by w.slug) into ws
+  from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id
+  where s.id = k.id;', array[10], 'bytet bara i en arbetsyta');
 rollback;
 -- T. Ersätt nyckel skapar en ny grupp i stället för att skriva över den delade posten: prov 10 rött.
 begin;
@@ -262,4 +267,60 @@ rollback;
 begin;
 grant execute on function zeus_nyckel_begaran(uuid, text) to authenticated;
 select pg_temp.rott('begäran körbar för inloggade', array[9]);
+rollback;
+-- AJ. Bytets begäran täcker inte värdet (samma id med ett nytt värde får det första svaret): prov 10 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'p_secret_id::text, btrim(p_label),
+            encode(sha256(convert_to(btrim(coalesce(p_secret_value, '''')), ''UTF8'')), ''hex'')), ''UTF8'')), ''hex''));',
+                         'p_secret_id::text, btrim(p_label)), ''UTF8'')), ''hex''));', array[10], 'bytets begäran utan värdet');
+rollback;
+-- AK. Bytets begäran täcker inte namnet: prov 10 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'p_secret_id::text, btrim(p_label),',
+                         'p_secret_id::text,', array[10], 'bytets begäran utan namnet');
+rollback;
+-- AL. Bytets begäran bär värdet i klartext (args_hash): prov 10 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'v_svar := zeus_nyckel_begaran(p_request_id, encode(sha256(convert_to(concat_ws(''|'', ''zeus_nyckel_byt_varde'',',
+                         'v_svar := zeus_nyckel_begaran(p_request_id, p_secret_value || encode(sha256(convert_to(concat_ws(''|'', ''zeus_nyckel_byt_varde'',',
+                         array[10], 'bytets begäran bär värdet');
+rollback;
+-- AM. En arkiverad arbetsyta i gruppen stoppar inte bytet (zeus_secret_save får en ofullständig lista): prov 16 rött.
+begin;
+select pg_temp.mutera248('zeus_nyckel_byt_varde(uuid,text,text,uuid)', 'if ark is not null then', 'if false then',
+                         array[16], 'arkiverad arbetsyta stoppar inte bytet');
+rollback;
+-- AN. Som före granskningen: arkiverade arbetsytor lämnas ur listan och spärren saknas: prov 16 rött.
+begin;
+do $$
+declare v_def text := pg_get_functiondef('zeus_nyckel_byt_varde(uuid,text,text,uuid)'::regprocedure);
+begin
+  if position('if ark is not null then' in v_def) = 0 or position('into ws
+  from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id
+  where s.grupp_id = k.grupp_id and s.aktiv;' in v_def) = 0 then
+    raise exception 'mutationen (ofullständig lista) hittar inte texten';
+  end if;
+  execute replace(replace(v_def, 'if ark is not null then', 'if false then'), 'into ws
+  from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id
+  where s.grupp_id = k.grupp_id and s.aktiv;', 'into ws
+  from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id
+  where s.grupp_id = k.grupp_id and s.aktiv and w.status <> ''arkiverad'';');
+end $$;
+select pg_temp.rott('ofullständig lista till zeus_secret_save', array[16]);
+rollback;
+-- AO. Sparandet bekräftar varje känt begärans id (som före granskningen): prov 17 rött.
+begin;
+select pg_temp.mutera248('zeus_save_workspace_secret(text,text,uuid[],text,uuid)', 'where request_id = p_request_id and args_hash is null) then',
+                         'where request_id = p_request_id) then', array[17], 'sparandet bekräftar en annan begärans id');
+rollback;
+-- AP. Sparandets begäran täcker inte värdet: prov 17 rött.
+begin;
+select pg_temp.mutera248('zeus_save_workspace_secret(text,text,uuid[],text,uuid)', 'from unnest(p_workspace_ids) x),
+            encode(sha256(convert_to(btrim(coalesce(p_secret_value, '''')), ''UTF8'')), ''hex'')), ''UTF8'')), ''hex''));',
+                         'from unnest(p_workspace_ids) x)), ''UTF8'')), ''hex''));', array[17], 'sparandets begäran utan värdet');
+rollback;
+-- AQ. Sparandets svar sparas inte (samma sparande igen stoppas i stället för saved: true): prov 17 rött.
+begin;
+select pg_temp.mutera248('zeus_save_workspace_secret(text,text,uuid[],text,uuid)', 'update zeus_secret_requests q set svar = jsonb_build_object(''saved'', true) where q.request_id = p_request_id;',
+                         '', array[17], 'sparandets svar sparas inte');
 rollback;
