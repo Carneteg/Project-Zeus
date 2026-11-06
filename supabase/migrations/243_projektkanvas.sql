@@ -30,6 +30,11 @@
 --     stoppas, så att inget svep höjer budgeten och kör delen igen. Som andra spärr ersätts 229:s
 --     zeus_byggorder_kor_igen (kopierad i sin helhet) med zeus_kanvas_blockerar först: en pausad eller stoppad del
 --     körs aldrig igen, varken av 229:s budgetsvep, ägarens höjning eller 245:s omförsök (som alla går genom den).
+--     OBS, känd begränsning: att pausa eller stoppa ETT kodkort fryser HELA planen. Kortets order blir stoppad, och
+--     227:s zeus_moln_nasta_bygge (en stoppad order i planen hindrar varje del) och zeus_byggorder_nasta (ingen ny
+--     order medan en order i planen är stoppad) bygger då ingen annan del av planen heller. zeus_kanvas_ateruppta
+--     sätter bara kortet till planerad; ordern står kvar stoppad, så planen förblir fryst efter återupptagandet tills
+--     ordern hämtas igen (ägarens zeus_byggorder_hoj_budget för ett budgetstopp, eller en ny plan). Se öppen fråga 1.
 --   * Fråga och omdirigera är billiga textuppdrag i arbetsytan zeus genom växeln, med klassen i målet
 --     ([KLASS:sammanfatta] respektive [KLASS:skriva], workerns task_klass) och ett kostnadstak i budget_sek
 --     (1 kr respektive 2 kr). Kontexten tvättas från nyckelliknande strängar. Kunddata får gå till alla
@@ -52,6 +57,12 @@
 -- Inga data tas bort eller skrivs över: nya tabeller, vyer, funktioner och en trigger på agent_tasks, värdet
 -- kanvas i zeus_sjalvandring_vad_check och spärren i zeus_byggorder_kor_igen. Kräver 230 i drift (spärr överst).
 -- Kör: select * from zeus_selftest_kanvas_243();
+--
+-- Öppna frågor för PR 2 (planeringen):
+--   1. Att pausa eller stoppa ett kodkort fryser hela planen (ovan), och återuppta lämnar ordern stoppad. Välj
+--      antingen att zeus_kanvas_ateruppta hämtar ordern igen (stoppad -> planerad med 185:s flagga, om stoppet kom
+--      från kanvasen) eller att 227:s kontroll i zeus_moln_nasta_bygge och zeus_byggorder_nasta bortser från ordrar
+--      som kanvasen stoppade (zeus_kanvas_blockerar), så att planens övriga delar byggs vidare.
 
 -- ================================================================ ordningen
 
@@ -859,7 +870,8 @@ begin
 end $$;
 
 -- Återupptar ett pausat kort: status planerad. Avbrutna uppdrag startas inte om automatiskt; planeringen
--- (PR 2) ger kortet nytt arbete.
+-- (PR 2) ger kortet nytt arbete. Ett kodkorts order står kvar stoppad, så 227:s kontroll håller hela planen fryst
+-- tills ordern hämtas igen (öppen fråga 1 överst).
 create or replace function zeus_kanvas_ateruppta(p_kort uuid, p_version int, p_orsak text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
