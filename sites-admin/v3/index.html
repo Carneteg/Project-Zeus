@@ -2346,7 +2346,8 @@ async function sparaNyckel(){
  if(lev==='gemini_vertex_eu'){try{const j=JSON.parse(varde);if(j.type!=='service_account'||['project_id','client_email','private_key','private_key_id'].some(k=>typeof j[k]!=='string'||!j[k]))throw new Error();}catch{meddela('Servicekontots JSON måste ha type=service_account, project_id, client_email, private_key och private_key_id.');return;}}
  nyckelUpptagen=true;falt.value='';meddela('Sparar krypterat…');
  try{
-  const vantar=sb.rpc('zeus_save_workspace_secret',args);
+  // supabase-js bygger anropet lat och läser argumenten först vid await: skicka en egen kopia, töm sedan bara de lokala.
+  const vantar=sb.rpc('zeus_save_workspace_secret',{p_provider:args.p_provider,p_label:args.p_label,p_workspace_ids:args.p_workspace_ids,p_secret_value:args.p_secret_value,p_request_id:args.p_request_id});
   varde='';args.p_secret_value='';
   const {data,error}=await vantar;
   if(error||!schemaCheck(V3_NYCKEL.sparat,data))throw new Error();
