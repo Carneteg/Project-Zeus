@@ -41,6 +41,10 @@ const bas = () => ({
   ],
   zeus_moln_korningar: [{ id: U(31), task_id: K3, forsok: 1, status: 'klar', github_run_id: 4242, begard_at: T, startad_at: T, klar_at: T, sekunder: 125, kostnad_sek: 0.24, orsak: null },
     { id: U(32), task_id: K4, forsok: 1, status: 'klar', github_run_id: 9999, begard_at: T }],
+  // Byggordrarna (185): del 1 godkänd (uppdrag K7), del 2 underkänd i första försöket (uppdrag K3, som körningen ändå avslutade).
+  zeus_byggorder: [{ id: U(81), plan_id: U(80), task_id: K7, status: 'godkand', del_nr: 1, forsok: 0, titel: 'Skelett', uppdaterad_at: T2, project_id: P },
+    { id: U(82), plan_id: U(80), task_id: K3, status: 'underkand', del_nr: 2, forsok: 0, titel: 'Kassa <stripe>', uppdaterad_at: T, project_id: P },
+    { id: U(83), plan_id: U(84), task_id: K4, status: 'godkand', del_nr: 1, forsok: 0, titel: 'Annat projekts del', uppdaterad_at: T, project_id: Q }],
   zeus_installningar: [{ nyckel: 'nodstopp', varde: false, standard: false, typ: 'bool', beskrivning: 'Zeus nödstopp' }],
   agent_workers: [{ id: U(50), name: 'zeus-cloud', enabled: true }],
 });
@@ -131,12 +135,21 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   await s.ctx.flik('produkt'); h = s.h(); om = sektion(h, 'arbOmraden');
   assert(om.includes('data-arb-flik="produkt" aria-selected="true"') && om.includes('Kassan') && om.includes('Startsidan') && om.includes('Lägg till &lt;nyhetsbrev&gt;') && om.includes('Skriv startsidan'), 'Bygge: systemkarta, tillägg och pågående uppdrag');
   assert(!om.includes('Rita systemkartan'), 'ett klart uppdrag ersätter inte systemkartans byggda delar');
+  // Cockpit A: fem skilda fakta. En komponent som saknas är planerad, aldrig pågående.
+  const bana = (k) => { const i = om.indexOf('data-arb-kolumn="' + k + '"'); assert(i >= 0, 'filen ' + k); return om.slice(i, om.indexOf('</div>', i)); };
+  for (const k of ['planerat', 'pagar', 'byggt', 'testat', 'driftsatt']) bana(k);
+  assert(bana('planerat').includes('Kassan') && bana('planerat').includes('Saknas') && !bana('pagar').includes('Kassan'), 'saknas visas som planerat, inte pågår');
+  assert(bana('planerat').includes('Lägg till &lt;nyhetsbrev&gt;') && bana('planerat').includes('Skriv startsidan'), 'mottaget tillägg och köat uppdrag är planerade');
+  assert(bana('byggt').includes('Startsidan') && bana('testat').includes('Del 1: Skelett') && bana('testat').includes('Kvitto per mejl'), 'byggt ur kartan, testat ur godkänd order och verifierat tillägg');
+  assert(!om.includes('Annat projekts del') && !bana('byggt').includes('Kassa') && !bana('testat').includes('Kassa'), 'den underkända delen är varken byggd eller testad');
+  assert(om.includes('1 del är underkänd') && om.includes('Kassa &lt;stripe&gt;'), 'underkända delar sägs för sig');
+  assert(bana('driftsatt').includes('Inget driftsatt ännu'), 'bygget pågår: inget driftsatt fast adressen finns');
   await s.ctx.flik('marknad'); om = sektion(s.h(), 'arbOmraden');
   assert(om.includes('har fastnat') && !om.includes('Annat projekt'), 'Marknad: det fastnade uppdraget räknas för sig');
   // Talen i flikarna har etiketter (Tobias 2026-11-03: "Bygge 5 · 16 · 0" var obegripligt).
   const flikText = (k) => { const m = new RegExp('data-arb-flik="' + k + '"[^>]*>[^<]*? <small>([^<]*)</small>').exec(om); return m && m[1]; };
-  assert(/^\d+ byggda? · \d+ pågår · \d+ i backlogg$/.test(flikText('produkt')), 'Bygge-fliken: ' + flikText('produkt'));
-  assert(/^\d+ klara · \d+ pågår · \d+ i backlogg$/.test(flikText('marknad')), 'Marknad-fliken har etiketter: ' + flikText('marknad'));
+  assert(/^\d+ planerade? · \d+ pågår · \d+ byggda? · \d+ testade? · \d+ driftsatta?$/.test(flikText('produkt')), 'Bygge-fliken: ' + flikText('produkt'));
+  assert(/^\d+ planerade? · \d+ pågår · \d+ klara?$/.test(flikText('marknad')), 'Marknad-fliken har etiketter: ' + flikText('marknad'));
   assert(!/<small>\d+ · \d+ · \d+<\/small>/.test(om), 'inga tal utan etiketter');
   await s.ctx.flik('plan');
 
@@ -167,7 +180,19 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   // Resultatpanelen.
   assert(sektion(h, 'arbForhand').includes('href="https://alfa.example.se"'), 'förhandsvisning som länk till publicerad adress');
   const lev = sektion(h, 'arbLeverans');
-  assert(lev.includes('Rita systemkartan') && !lev.includes('Gammal leverans') && lev.includes('Kvitto per mejl') && !lev.includes('javascript:'), 'senaste leverans utan osäker länk');
+  assert(lev.includes('Del 1: Skelett') && lev.includes('Godkänd i granskningen') && lev.includes('Kvitto per mejl') && !lev.includes('javascript:'), 'senaste leverans: den godkända ordern och det verifierade tillägget, utan osäker länk');
+  // Cockpit A: en underkänd körning visas aldrig som leverans eller som Klart.
+  assert(!/Kassa[^<]*<\/b> <span class="chip projekt">Godkänd/.test(lev) && lev.includes('Senaste avslutade körning: Rita systemkartan') && lev.includes('Leverans underkänd'), 'den senast avslutade körningen är underkänd: den står som körning, med utfallet');
+  assert(!h.includes('>Klart<'), 'ingen körning heter Klart');
+  assert(sektion(h, 'arbUppdrag').includes('Körning klar') && /data-arb-uppdrag="[^"]+K?/.test(h) && sektion(h, 'arbUppdrag').includes('Leverans underkänd'), 'uppdragslistan skiljer körning och leverans');
+  {
+    // Bara underkända ordrar: ingen leverans alls, fast uppdragen är completed.
+    const d = bas(); d.zeus_byggorder = d.zeus_byggorder.filter((o) => o.status === 'underkand'); d.zeus_projekt_tillagg_status = d.zeus_projekt_tillagg_status.filter((x) => x.status !== 'verifierad');
+    const t = setup(d); await t.ctx.vy(P); const l2 = sektion(t.h(), 'arbLeverans');
+    assert(l2.includes('Ingen leverans är godkänd ännu') && !l2.includes('Godkänd i granskningen'), 'underkänd körning är aldrig en leverans');
+    const t2 = setup(bas(), { felTabell: 'zeus_byggorder' }); await t2.ctx.vy(P);
+    assert(sektion(t2.h(), 'arbLeverans').includes('role="alert"') && sektion(t2.h(), 'arbLeverans').includes('okänt'), 'oläsbara byggordrar: leveransen är okänd');
+  }
   const lg = sektion(h, 'arbLoggar');
   assert(lg.includes('actions/runs/4242') && !lg.includes('9999') && lg.includes('3 min'), 'körloggar för projektets uppdrag');
   assert(!h.includes('Nödstopp') && !h.includes('Köragent') && !h.includes('nodstopp'), 'ingen Zeus-hälsa i projektcellen');
@@ -256,6 +281,11 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(sektion(h, 'arbHuvud').includes('okänd') && sektion(h, 'arbForhand').includes('role="alert"') && !sektion(h, 'arbLaggTill').includes('data-arb-form'), 'oläsbart förlopp: budget och adress okända, inget tillägg');
   s = setup(bas(), { felTabell: 'zeus_systemkarta_status' }); await s.ctx.vy(P); await s.ctx.flik('produkt');
   assert(sektion(s.h(), 'arbOmraden').includes('Systemkartan kunde inte läsas') && sektion(s.h(), 'arbOmraden').includes('minst 1'), 'oläsbar systemkarta ger okända tal');
+  assert(!sektion(s.h(), 'arbOmraden').includes('ingen systemkarta ännu'), 'en oläsbar karta sägs aldrig saknas');
+  { const d = bas(); d.zeus_systemkarta_status = []; s = setup(d); await s.ctx.vy(P); await s.ctx.flik('produkt');
+    assert(sektion(s.h(), 'arbOmraden').includes('ingen systemkarta ännu') && !sektion(s.h(), 'arbOmraden').includes('kunde inte läsas'), 'utan karta sägs det, utan felnot'); }
+  s = setup(bas(), { felTabell: 'zeus_byggorder' }); await s.ctx.vy(P); await s.ctx.flik('produkt');
+  assert(sektion(s.h(), 'arbOmraden').includes('Byggordrarna kunde inte läsas') && !sektion(s.h(), 'arbOmraden').includes('ingen systemkarta ännu'), 'oläsbara byggordrar sägs, kartan finns');
   s = setup(bas(), { felTabell: 'board_projects' }); await s.ctx.vy(P);
   assert(s.h().includes('Projektets läge är okänt') && !s.h().includes('data-arb-form') && !s.h().includes('arbTradar'), 'okänt projekt visar inga åtgärder');
   s = setup(bas()); await s.ctx.vy(U(99));

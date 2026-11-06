@@ -90,6 +90,12 @@ n244=$(printf '%s\n' "$m244" | grep -c ' fångas av ' || true)
 v244=$(grep -cE '^select pg_temp\.(rott|mutera244)\(' "$DIR/openai_aistudio_244.sql")
 echo "mutationsprov 244: $n244/$v244"
 if [ "$n244" != "$v244" ]; then echo "mutationsprov 244: $n244 av $v244 mutationer fångades" >&2; exit 1; fi
+# 249: en orders kostnad är summan av alla försök, och miljöfel räknas inte mot modellen (idempotens och mutationsprov).
+m249=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/kostnad_miljo_249.sql") || { echo "mutationsprov 249 misslyckades" >&2; exit 1; }
+n249=$(printf '%s\n' "$m249" | grep -c ' fångas av ' || true)
+v249=$(grep -cE '^select pg_temp\.(rott|mutera249)\(' "$DIR/kostnad_miljo_249.sql")
+echo "mutationsprov 249: $n249/$v249"
+if [ "$n249" != "$v249" ]; then echo "mutationsprov 249: $n249 av $v249 mutationer fångades" >&2; exit 1; fi
 # 246: mergevakten frågar inte om en BK-A-merge (Tobias 2026-11-06), zeus_selftest_merge_auto_246, idempotens och mutationsprov.
 m246=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/mergevakt_246.sql") || { echo "mutationsprov 246 misslyckades" >&2; exit 1; }
 n246=$(printf '%s\n' "$m246" | grep -c ' fångas av ' || true)
