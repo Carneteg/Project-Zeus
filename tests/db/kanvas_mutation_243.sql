@@ -146,9 +146,24 @@ rollback;
 begin;
 select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '(api[_ -]?key|', '(api[_-]?key|', '7.');
 rollback;
--- 7. Nyckeltvätten känner inte igen en Authorization-rubrik med Basic.
+-- 7. Nyckeltvätten känner inte igen en Authorization-rubrik med Basic eller Bearer.
 begin;
-select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '\s*[:=]\s*(basic\s+)?)', '\s*[:=]\s*)', '7.');
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', '\s*[:=]\s*((basic|bearer)\s+)?)', '\s*[:=]\s*)', '7.');
+rollback;
+-- 7. Ett kort värde efter en etikett (password=hunter2) går igenom i frågan.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$[^[\s,;"''][^\s,;"'']*',$m$, $m$[^[\s,;"''][^\s,;"'']{7,}',$m$, '7.');
+rollback;
+-- 9. Ett kort värde efter en etikett (password=hunter3) går igenom i omdirigeringen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_utan_nycklar(text)', $m$[^[\s,;"''][^\s,;"'']*',$m$, $m$[^[\s,;"''][^\s,;"'']{7,}',$m$, '9.');
+rollback;
+-- 7. Omdirigeringens och frågans text tvättas inte.
+begin;
+select pg_temp.mutera243('zeus_kanvas_fraga(uuid,text)', 'zeus_kanvas_utan_nycklar(v_fraga)', 'v_fraga', '7.');
+rollback;
+begin;
+select pg_temp.mutera243('zeus_kanvas_omdirigera(uuid,integer,text)', 'zeus_kanvas_utan_nycklar(v_text)', 'v_text', '9.');
 rollback;
 -- 7. Nyckeltvätten känner inte igen authorization som nyckelord.
 begin;
@@ -237,4 +252,43 @@ rollback;
 begin;
 select pg_temp.mutera243('zeus_kanvas_kort_spara(uuid,jsonb)',
   'if k.status in (''pausad'', ''stoppad'') and (p ->> ''task_id'') is not null', 'if false and (p ->> ''task_id'') is not null', '15');
+rollback;
+-- 4. Återuppta hämtar inte ordern igen (planen förblir fryst).
+begin;
+select pg_temp.mutera243('zeus_kanvas_aterstall_arbete(zeus_kanvas_kort,text)',
+  'update zeus_byggorder set status = ''planerad'', uppdaterad_at = now(),', 'update zeus_byggorder set uppdaterad_at = now(),', '4.');
+rollback;
+-- 4. Återuppta anropar inte återställningen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_ateruppta(uuid,integer,text)',
+  'v_arbete := zeus_kanvas_aterstall_arbete(ny, ''kanvas_ateruppta'');', 'v_arbete := ''{}''::jsonb;', '4.');
+rollback;
+-- 4. Ett aktivt uppdrag startas inte igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_aterstall_arbete(zeus_kanvas_kort,text)',
+  'v_ok := zeus_byggorder_kor_igen(st.task_id, ob.id, true,', 'v_ok := false and zeus_byggorder_kor_igen(st.task_id, ob.id, true,', '4.');
+rollback;
+-- 4. Pausen sparar inte vad den stoppade.
+begin;
+select pg_temp.mutera243('zeus_kanvas_stoppa_arbete(zeus_kanvas_kort,text)',
+  'from zeus_byggorder b where b.id = any(v_stoppade);', 'from zeus_byggorder b where false;', '4.');
+rollback;
+-- 13. Ångra av ett stopp hämtar inte ordern igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_angra(bigint)',
+  'v_arbete := zeus_kanvas_aterstall_arbete(ny, ''kanvas_angra'');', 'v_arbete := null;', '13');
+rollback;
+-- 16. Uppdraget från felkön läggs inte tillbaka i felkön.
+begin;
+select pg_temp.mutera243('zeus_kanvas_aterstall_arbete(zeus_kanvas_kort,text)',
+  'where id = st.task_id and status = ''cancelled'';', 'where false;', '16');
+rollback;
+-- 17. En order som något annat ändrade hämtas ändå igen.
+begin;
+select pg_temp.mutera243('zeus_kanvas_aterstall_arbete(zeus_kanvas_kort,text)',
+  'when md5(to_jsonb(ob)::text) <> st.order_bild then', 'when false then', '17');
+rollback;
+-- 18. Den ersatta planens kort visas.
+begin;
+select pg_temp.mutera243_vy('zeus_projekt_kanvas', 'pl.status = ''ersatt''::text', 'false', '18');
 rollback;
