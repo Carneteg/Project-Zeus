@@ -156,3 +156,51 @@ def installation_token_sjalv(app_id, key_pem, *, permissions=None, request=bound
         raise
     except Exception:
         raise AppTokenError('installation') from None
+
+
+# 237: ett befintligt repo som ägaren har importerat som projekt (till exempel Carneteg/Mingle). Bara läsning:
+# provisioneringen verifierar åtkomsten och läser underlaget; den skapar, seedar eller skriver aldrig i repot.
+IMPORT_READ_PERMISSIONS = {'contents': 'read', 'metadata': 'read'}
+REPO_NAME = re.compile(r'[A-Za-z0-9._-]{1,100}')
+
+
+def installation_token_import(owner, repo, app_id, key_pem, *, request=bounded_request,
+                              sign=_sign_with_openssl, now=None):
+    """237: a read-only token for exactly one imported repository, valid for at most one hour.
+
+    The installation is looked up through the repository itself (/repos/<owner>/<repo>/installation), so the
+    app must be installed on that repository; the token is limited to it and to Contents and Metadata read.
+    Zeus own repositories never go this way (the self-build lane has installation_token_sjalv)."""
+    if (not isinstance(owner, str) or not ORG.fullmatch(owner) or not isinstance(repo, str)
+            or not REPO_NAME.fullmatch(repo) or repo in ('.', '..')
+            or (owner.lower(), repo.lower()) in (('carneteg', 'project-zeus'), ('carneteg', 'zeus-produkter'))):
+        raise AppTokenError('repository')
+    token = app_jwt(app_id, key_pem, now=now, sign=sign)
+    headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
+               'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare',
+               'Content-Type': 'application/json'}
+    try:
+        status, raw = request('api.github.com', '/repos/' + owner + '/' + repo + '/installation',
+                              headers, 65536, method='GET')
+        if status == 404:
+            # 237: the app is not installed on this repository (GitHub also answers 404 for a private repository
+            # the app cannot see). A distinct, visible reason instead of a generic credentials failure.
+            raise AppTokenError('not_installed')
+        value = json.loads(raw)
+        installation = value.get('id') if isinstance(value, dict) else None
+        account = (value.get('account') or {}).get('login') if isinstance(value, dict) else None
+        if (status != 200 or type(installation) is not int or installation <= 0
+                or not isinstance(account, str) or account.lower() != owner.lower()):
+            raise ValueError()
+        body = {'permissions': dict(IMPORT_READ_PERMISSIONS), 'repositories': [repo]}
+        status, raw = request('api.github.com', '/app/installations/' + str(installation) + '/access_tokens',
+                              headers, 65536, method='POST', body=json.dumps(body).encode())
+        value = json.loads(raw)
+        result = value.get('token') if isinstance(value, dict) else None
+        if status != 201 or not isinstance(result, str) or not 20 <= len(result) <= 512:
+            raise ValueError()
+        return result
+    except AppTokenError:
+        raise
+    except Exception:
+        raise AppTokenError('installation') from None
