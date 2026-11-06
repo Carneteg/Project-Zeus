@@ -104,7 +104,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "82102d9bf6fc460917bf6defc0bbbb6e6837948ac5439925dbc2e97a4474efa3",
+    "installningar.json": "13e8837bbc7d188ac3c2c0b1f2eeeeadda11465a94ba46a5953d138b22a76bec",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -916,6 +916,82 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("Kör efter 229 och 230", status["driftordning"]["245"])
         self.assertIn("klass C", status["driftordning"]["245"])
 
+    def test_nasta_atgard_efter_fel_251(self):
+        """Tobias 2026-11-06: avslutade eller misslyckade uppdrag leder till rätt nästa åtgärd. Samma fel två gånger ger
+        exakt en utredningsorder med eget uppdrag (inte en eskalering), röda prov ger CI-bevis, stopp vid kostnadstaket före
+        245 räknas inte, och ägaren frågas bara vid en gaffel. Klass C: skyddet mot loopar."""
+        sql = (MIGRATIONS / "251_nasta_atgard.sql").read_text(encoding="utf-8")
+        self.assertIn("[C-listad", sql.splitlines()[1])
+        self.assertIn('("no, you are right")', sql)
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        self.assertIn("raise exception '251 kräver 245", forsta.group(0))
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+
+        def kropp(text, signatur):
+            m = re.search(r"create or replace function " + re.escape(signatur) + r".*?\$\$(.*?)\$\$;", text, re.S)
+            self.assertIsNotNone(m, signatur)
+            return m.group(1)
+
+        # Kopierade i sin helhet: bara de märkta raderna skiljer sig från 245:s och 229:s versioner.
+        fb_sig = "zeus_byggorder_forbedomning_spara(p_task uuid, p_bedomning jsonb)"
+        gr_sig = "zeus_byggorder_granskad(p_order uuid, p_godkand boolean, p_motivering text)"
+        for fil, sig, andrade in (
+                ("245_korningstak.sql", fb_sig, 6), ("229_byggorder_budget.sql", gr_sig, 1)):
+            gammal = kropp((MIGRATIONS / fil).read_text(encoding="utf-8"), sig).splitlines()
+            ny = kropp(sql, sig)
+            saknas = [r for r in gammal if r not in set(ny.splitlines())]
+            self.assertEqual(len(saknas), andrade, f"{sig}: {saknas}")
+        fb = kropp(sql, fb_sig)
+        gr = kropp(sql, gr_sig)
+        # 1. Samma fel: en utredningsorder, det misslyckade uppdraget avslutas (egna försök), miljöfel utreds inte.
+        self.assertIn("v_utr_order := zeus_nasta_atgard_utredningsorder(o.id, p_task, v_utr,", fb)
+        self.assertIn("set status = 'cancelled', completed_at = now(), i_felko = false,", fb)
+        self.assertIn("return jsonb_build_object('bygg', false, 'vanta', true, 'utredning', v_utr, 'utredningsorder', v_utr_order,", fb)
+        self.assertIn("and v_senaste[1].felsignatur is distinct from 'miljo'", fb)
+        self.assertIn("if zeus_nasta_atgard_tillaten(o.id) then", fb)
+        self.assertIn("and not f.provider = any(v_misslyckade)", fb)
+        self.assertIn("v_val := jsonb_set(v_val, '{tak}', zeus_nasta_atgard_tak(v_val -> 'tak', v_utr, v_utr_tak));", fb)
+        for gaffel in ("Gaffel: riktning.", "Gaffel: nyckel.", "Gaffel: budget."):
+            self.assertIn(gaffel, fb)
+        # Gränsen: en per plandel, inställningen högst 1, taket 1–100 kr.
+        tillaten = kropp(sql, "zeus_nasta_atgard_tillaten(p_order uuid)")
+        self.assertIn("< least(greatest(coalesce((zeus_installning('bygge.utredning_max') #>> '{}')::int, 1), 0), 1)", tillaten)
+        self.assertIn("('bygge.utredning_max', '1', '1', 'heltal', 0, 1,", sql)
+        self.assertIn("('bygge.utredning_tak_sek', '20', '20', 'heltal', 1, 100,", sql)
+        # 2. Röda prov: CI-bevisen i rättningen och utredningsordern när rättningarna är slut, inom gränsen.
+        self.assertIn("v_ci := zeus_nasta_atgard_ci_avsnitt(v_motiv);  -- 251", gr)
+        self.assertIn("if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) and o.budget_sek <= zeus_byggplan_kvar(o.project_id) then", gr)
+        self.assertIn("to_regprocedure('zeus_ci_bara_miljo(text)')", sql)
+        # 3. Inaktuella bevis: stopp före 245 och förbedömningens egna stopp; 203:s trappa ändras inte.
+        self.assertIn("select timestamptz '2026-11-06 16:34:00+00'", sql)
+        self.assertIn("and not zeus_forsok_gammalt_bevis(felsignatur, skapad_at)  -- 251", fb)
+        self.assertIn("v_steg := zeus_byggorder_trappsteg_aktuell(o.id, v_niva);", fb)
+        self.assertNotIn("create or replace function zeus_byggorder_trappsteg(", sql)
+        backfill = kropp(sql, "zeus_nasta_atgard_backfill_251()")
+        for vakt in ("'nödstoppet är på'", "'projektet pausar'", "'uppdraget ligger inte i felkön'", "'ägaren har svarat på stoppet'",
+                     "'ett nyare försök finns'", "zeus_byggorder_kor_igen(t.id, o.id, false, 'zeus', 'nasta_atgard_251')"):
+            self.assertIn(vakt, backfill)
+        self.assertIn("\nselect zeus_nasta_atgard_backfill_251();\n", sql)
+        # Ingen överlappning med 249: 251 ersätter ingen av 249:s funktioner.
+        for namn in ("zeus_felsignatur", "zeus_forsok_underkant", "zeus_byggorder_inlamnad", "zeus_byggorder_aterkoppla",
+                     "zeus_selftest_tidslinje", "zeus_forsok_logga", "zeus_byggorder_kor_igen"):
+            self.assertNotIn(f"create or replace function {namn}(", sql)
+        # Inga nya rättigheter för API-rollerna, inga drop, delete eller truncate.
+        self.assertNotRegex(sql, r"(?i)grant [^;]* to [^;]*\b(anon|authenticated)\b")
+        self.assertEqual(sorted(re.findall(r"(?im)^grant execute on function (\w+)\([^)]*\) to service_role;", sql)),
+                         ["zeus_byggorder_forbedomning_spara", "zeus_byggorder_granskad"])
+        satser = re.sub(r"\$\w*\$.*?\$\w*\$", "", sql, flags=re.S)
+        satser = "\n".join(r for r in satser.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(satser, r"(?i)\bdrop\s+(table|column|function)\b|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+\s+set\b")
+        self.assertIn("create or replace function zeus_selftest_nasta_atgard_251()", sql)
+        self.assertIn('"$DIR/nasta_atgard_251.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("251", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("[C-listad] Kör efter 245", status["driftordning"]["251"])
+        self.assertIn("klass C", status["driftordning"]["251"])
+        self.assertIn("no, you are right", status["driftordning"]["251"])
+
     def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
         """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,
         så att den version som körs sist (228 eller 230, i vilken ordning som helst) alltid har kravet."""
@@ -1004,7 +1080,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 251"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
