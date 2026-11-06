@@ -54,7 +54,10 @@
 --    zeus_steg_begar och zeus_steg_verkstall är fortfarande bara för ägaren. Zeus egen cell (zeus_ar_egen_cell: slugen
 --    project-zeus och zeus_projekt_infra.sjalv med Carneteg/Project-Zeus) byter aldrig fas genom 230: zeus_steg_auto och svepet
 --    hoppar över den, och zeus_steg_begar och zeus_steg_verkstall (195, kopierade i sin helhet) nekar Lansering,
---    Intäkt och Skala för den ("Zeus skall aldrig gå till marknaden", Tobias 2026-11-05).
+--    Intäkt och Skala för den ("Zeus skall aldrig gå till marknaden", Tobias 2026-11-05). Eftersom
+--    zeus_ar_egen_cell kräver slugen installerar 230 också 228:s slugspärr (zeus_board_projects_cell_slug_guard, exakt
+--    samma kropp och trigger), så att cellprojektet inte kan döpas om även om 230 körs före 228, och avbryter överst om
+--    en infrarad med sjalv pekar på ett projekt utan slugen project-zeus (granskningen av #546).
 -- 5. zeus_selftest_nasta_steg_230() (9 prov, återrullat). Mutationsprov: tests/db/nasta_steg_230.sql.
 --
 -- Inga rader raderas. Befintliga planer ändras bara av backfillen (godkand -> klar för planer där alla delar
@@ -72,6 +75,13 @@ begin
      or not exists (select 1 from pg_constraint where conname = 'zeus_sjalvandring_vad_check'
                       and pg_get_constraintdef(oid) like '%budget%') then
     raise exception '230: kör 226, 227 och 229 först; 230 bygger på 229:s stoppvakt, ångra och självändringen budget';
+  end if;
+  -- Granskningen av #546 (P2, ordningen 228/230): samma prov som överst i 228. Zeus egen cell måste vara projektet
+  -- project-zeus innan slugspärren installeras; annars avbryts migrationen här, innan något ändras.
+  if exists (select 1 from zeus_projekt_infra i
+              where i.sjalv
+                and not exists (select 1 from board_projects p where p.id = i.project_id and p.slug = 'project-zeus')) then
+    raise exception '230: Zeus egen cell (zeus_projekt_infra.sjalv) pekar på ett projekt utan slugen project-zeus; rätta slugen först';
   end if;
 end $ordning$;
 
@@ -1203,7 +1213,8 @@ alter table zeus_sjalvandring add constraint zeus_sjalvandring_vad_check
 -- Zeus egen cell (211: projektet project-zeus, raden i zeus_projekt_infra med sjalv och exakt Carneteg/Project-Zeus). Tobias 2026-11-05:
 -- "Zeus skall aldrig gå till marknaden." Cellen byter aldrig fas genom 230, och Lansering, Intäkt och Skala nekas.
 -- Granskningen av #546 (P2-1): exakt samma kropp som i 228 (slugen project-zeus krävs), så att driftordningen mellan
--- 228 och 230 inte spelar roll; tests/test_contracts.py prövar att varje definition har kravet.
+-- 228 och 230 inte spelar roll; tests/test_contracts.py prövar att varje definition har kravet. Slugspärren nedan
+-- (också exakt som i 228) gör att slugen inte kan ändras oavsett vilken av dem som körs först.
 create or replace function zeus_ar_egen_cell(p_projekt uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select p_projekt is not null
@@ -1211,6 +1222,34 @@ returns boolean language sql stable security definer set search_path = public as
      and exists (select 1 from zeus_projekt_infra i
                   where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus')
 $$;
+
+-- Granskningen av #546 (P2, ordningen 228/230): zeus_ar_egen_cell kräver slugen, så 230 installerar också 228:s
+-- slugspärr med exakt samma kropp och trigger. Körs 230 före 228 nekas omdöpningen av cellprojektet ändå (annars blev
+-- cellen ingen cell och spärrarna mot Lansering, Intäkt och Skala nedan gällde inte för den). tests/test_contracts.py
+-- prövar att kropparna i 228 och 230 är identiska.
+create or replace function zeus_board_projects_cell_slug_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op in ('UPDATE', 'DELETE') and old.slug = 'project-zeus' then
+    if tg_op = 'DELETE' then
+      raise exception 'zeus_spärr: projektet project-zeus (Zeus egen cell) tas aldrig bort';
+    end if;
+    if new.slug is distinct from old.slug then
+      raise exception 'zeus_spärr: slugen för Zeus egen cell (project-zeus) ändras aldrig';
+    end if;
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') and new.slug = 'project-zeus'
+     and (tg_op = 'INSERT' or old.slug is distinct from new.slug)
+     and exists (select 1 from zeus_projekt_infra i where i.sjalv and i.project_id is distinct from new.id) then
+    raise exception 'zeus_spärr: slugen project-zeus hör till Zeus egen cell och ges aldrig till ett annat projekt';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+revoke all on function zeus_board_projects_cell_slug_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_board_projects_cell_slug_guard on board_projects;
+create trigger zeus_board_projects_cell_slug_guard before insert or update of slug or delete on board_projects
+  for each row execute function zeus_board_projects_cell_slug_guard();
+revoke truncate on board_projects, agent_tasks from anon, authenticated, service_role;  -- som i 228 (#546, P3)
 
 -- 195:s funktion, kopierad i sin helhet; tillägget (230) är att Zeus egen cell aldrig begär Lansering eller högre.
 create or replace function zeus_steg_begar(p_project_id uuid)

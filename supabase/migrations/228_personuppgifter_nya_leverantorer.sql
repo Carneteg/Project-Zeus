@@ -54,6 +54,14 @@ begin
   if not exists (select 1 from zeus_providers where id = 'deepseek') or not exists (select 1 from zeus_providers where id = 'xiaomi_mimo') then
     raise exception '228 kräver 225 (leverantörerna deepseek och xiaomi_mimo saknas): kör 225 först';
   end if;
+  -- Granskningen av #546 (P2, ordningen 228/230): Zeus egen cell måste vara projektet project-zeus innan 228
+  -- (eller 230, samma prov) installerar slugspärren. Pekar en infrarad med sjalv på ett projekt med en annan slug
+  -- (döpt om före spärren) avbryts migrationen här, innan något ändras.
+  if exists (select 1 from zeus_projekt_infra i
+              where i.sjalv
+                and not exists (select 1 from board_projects p where p.id = i.project_id and p.slug = 'project-zeus')) then
+    raise exception '228: Zeus egen cell (zeus_projekt_infra.sjalv) pekar på ett projekt utan slugen project-zeus; rätta slugen först';
+  end if;
 end $$;
 
 -- ================================================================ 1. leverantörerna
@@ -137,8 +145,10 @@ alter table agent_tasks add constraint agent_tasks_datakategori_check check (dat
 -- repot Carneteg/Project-Zeus. Cellen har inga kunddata; den är det enda projekt vars uppdrag får vara intern kod
 -- (Tobias 2026-11-05). Granskningen av #546 (P2-1): slugen krävs här också, inte bara när sjalv sätts, och
 -- zeus_board_projects_cell_slug_guard nedan nekar att slugen ändras eller tas av ett annat projekt.
--- Driftordningen mellan 228 och 230 är fri: 230 definierar funktionen med exakt samma kropp, så den version som körs
--- sist kräver alltid slugen. tests/test_contracts.py prövar att varje definition i migrationerna har kravet.
+-- Driftordningen mellan 228 och 230 är fri: 230 definierar funktionen och slugspärren (zeus_board_projects_cell_slug_guard)
+-- med exakt samma kroppar, och båda avbryter överst om en infrarad med sjalv pekar på ett projekt utan slugen. Den
+-- version som körs sist kräver alltid slugen, och omdöpningen nekas från den första av dem. tests/test_contracts.py
+-- prövar att kropparna är identiska; tests/db/ordning_228_230.sh kör 230 utan 228.
 create or replace function zeus_ar_egen_cell(p_projekt uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select p_projekt is not null
@@ -341,6 +351,9 @@ revoke all on function zeus_board_projects_cell_slug_guard() from public, anon, 
 drop trigger if exists zeus_board_projects_cell_slug_guard on board_projects;
 create trigger zeus_board_projects_cell_slug_guard before insert or update of slug or delete on board_projects
   for each row execute function zeus_board_projects_cell_slug_guard();
+-- Granskningen av #546 (P3): truncate kör inga radtriggrar, så spärrarna ovan och på agent_tasks gäller inte för den.
+-- Ingen app-roll behöver truncate (ingen kod använder det); en ren behörighetsminskning.
+revoke truncate on board_projects, agent_tasks from anon, authenticated, service_role;
 
 -- ================================================================ 1c. arbetaren kör aldrig intern kod
 

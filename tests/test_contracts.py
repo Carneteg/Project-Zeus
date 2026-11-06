@@ -806,6 +806,45 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("create trigger zeus_board_projects_cell_slug_guard before insert or update of slug or delete on board_projects", sql)
         self.assertIn("raise exception '228 kräver 226", sql)
 
+    def test_zeus_cell_slugsparr_identisk_i_228_och_230(self):
+        """Granskningen av #546 (P2, ordningen 228/230): zeus_ar_egen_cell kräver slugen, så slugspärren måste finnas
+        oavsett vilken av 228 och 230 som körs först. Båda installerar funktionen och triggern med identisk kropp,
+        båda avbryter överst om cellen inte har slugen, och båda tar bort truncate (kör inga radtriggrar)."""
+        namn = ("228_personuppgifter_nya_leverantorer.sql", "230_nasta_steg.sql")
+        trigger = ("create trigger zeus_board_projects_cell_slug_guard before insert or update of slug or delete on board_projects\n"
+                   "  for each row execute function zeus_board_projects_cell_slug_guard();")
+        kontroll = ("  if exists (select 1 from zeus_projekt_infra i\n"
+                    "              where i.sjalv\n"
+                    "                and not exists (select 1 from board_projects p where p.id = i.project_id and p.slug = 'project-zeus')) then\n"
+                    "    raise exception '{nr}: Zeus egen cell (zeus_projekt_infra.sjalv) pekar på ett projekt utan slugen project-zeus")
+        definitioner = {}
+        for f in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")):
+            text = f.read_text(encoding="utf-8")
+            for m in re.finditer(r"create (?:or replace )?function (?:public\.)?zeus_board_projects_cell_slug_guard\s*\(.*?\$\$(.*?)\$\$", text, re.S | re.I):
+                definitioner.setdefault(f.name, []).append(m.group(1))
+        self.assertEqual(sorted(definitioner), sorted(namn), "bara 228 och 230 definierar slugspärren")
+        kroppar = {k for v in definitioner.values() for k in v}
+        self.assertEqual(len(kroppar), 1, "228 och 230 ska ha exakt samma kropp för zeus_board_projects_cell_slug_guard")
+        for n in namn:
+            sql = (MIGRATIONS / n).read_text(encoding="utf-8")
+            self.assertEqual(len(definitioner[n]), 1, n)
+            self.assertIn("raise exception 'zeus_spärr: slugen för Zeus egen cell (project-zeus) ändras aldrig'", definitioner[n][0], n)
+            self.assertIn(trigger, sql, n)
+            self.assertIn("revoke all on function zeus_board_projects_cell_slug_guard() from public, anon, authenticated, service_role;", sql, n)
+            self.assertIn("revoke truncate on board_projects, agent_tasks from anon, authenticated, service_role;", sql, n)
+            # Installationsprovet ligger i det första blocket, före varje ändring.
+            forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+            self.assertIsNotNone(forsta, n)
+            self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", n + ": inget körs före spärren överst")
+            self.assertIn(kontroll.format(nr=n[:3]), forsta.group(0), n)
+            # Spärren installeras före varje funktion som läser cellen för att neka marknadsfas (230) eller cellundantaget (228).
+            self.assertLess(sql.index(trigger), sql.index("create or replace function zeus_order_cellundantag") if n.startswith("228")
+                            else sql.index("create or replace function zeus_steg_begar"), n)
+        status = (MIGRATIONS / "STATUS.json").read_text(encoding="utf-8")
+        self.assertNotIn("så driftordningen mellan dem är fri och den version som körs sist", status)
+        self.assertIn("slugspärren zeus_board_projects_cell_slug_guard (funktion och trigger) med exakt samma kroppar", status)
+        self.assertIn('sh "$DIR/ordning_228_230.sh"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+
     def test_mistral_follows_adr_001(self):
         """EU och växelns adress bara till Mistral. 228 (Tobias 2026-11-05): spärren för personuppgifter är borttagen
         för alla leverantörer, så personuppgifter_ok är true."""
