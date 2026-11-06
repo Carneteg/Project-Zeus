@@ -157,7 +157,8 @@ Grundregeln:
    av andra modeller" och "Sluta kedjan så att avslutade eller misslyckade uppdrag automatiskt leder till rätt nästa
    åtgärd", och samma dag hans ja till planens steg "samma fel två gånger → undersökningsuppdrag före fråga". Tobias
    bekräftade också regeln i chatten samma dag ("no, you are right"): exakt en undersökningsorder inom försöken,
-   trappan och taken, och först om den misslyckas får han frågan.
+   trappan och taken, och först om den misslyckas får han frågan. Regeln gäller i drift först när migration 251 är i
+   drift; tills dess stoppar förbedömningen (203) och frågar som förut.
 5. **Frågor till Tobias.** Zeus frågar bara om det som är BK-B eller BK-C och om tolkningar som ger väsentligt olika
    produkter. Övriga tekniska val gör Zeus själv.
 6. **"Klar".** Något får kallas klart först när det är verifierat på den levererade versionen (exakt head eller det
