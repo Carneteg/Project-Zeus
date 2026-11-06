@@ -1,10 +1,10 @@
 # Kontrakt: kökopplad molnstart och separat runnerkostnad
 
-**Uppdatering 2026-11-06 (migration 240, ej i drift).** Starten går inte längre direkt till GitHub
+**Uppdatering 2026-11-06 (migration 242, ej i drift).** Starten går inte längre direkt till GitHub
 med Vault-token `zeus_github_dispatch`. pg_net anropar edge-funktionen `zeus-starta-workflow` med en
 engångsbiljett, och funktionen startar workflowet med en kortlivad installationstoken för
 GitHub-appen Zeus byggare (bara Carneteg/Project-Zeus, Actions: write). Starten syns då som
-boten, inte som Tobias. Driftordningen står i `supabase/migrations/STATUS.json` under 240.
+boten, inte som Tobias. Driftordningen står i `supabase/migrations/STATUS.json` under 242.
 
 **Uppdatering 2026-10-28 (migration 172, ej i drift).** Tobias: "start-workern skall vara borta helt
 och istället skall allt drivas genom molnet". Han valde kökopplad start och ett runnertak på

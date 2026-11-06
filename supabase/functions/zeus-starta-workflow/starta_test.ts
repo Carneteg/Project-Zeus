@@ -198,6 +198,18 @@ Deno.test("appen saknar installation eller Actions: write: 502 med steget, ingen
   assertEquals(await res.json(), { fel: "app_token", steg: "nyckel", status: 0 });
 });
 
+Deno.test("en token utan Actions: write återkallas innan felet, och ingen dispatch görs", async () => {
+  const nat = falskNat({ perms: { metadata: "read" } });
+  const res = await hanterare(nat)(post(anrop()));
+  assertEquals(res.status, 502);
+  assertEquals(await res.json(), { fel: "app_token", steg: "access_token", status: 201 });
+  const del = nat.kall.filter((k) => k.method === "DELETE");
+  assertEquals(del.map((k) => k.url), ["https://api.github.com/installation/token"]);
+  assertEquals(del[0].headers.Authorization, "Bearer " + TOKEN);
+  assertEquals(nat.kall.filter((k) => k.url.includes("/dispatches")).length, 0);
+  assert(nat.kall.indexOf(del[0]) > nat.kall.findIndex((k) => k.url.endsWith("/access_tokens")));
+});
+
 Deno.test("GitHub avvisar starten: 502 med GitHubs status", async () => {
   const nat = falskNat({ dispatch: 403 });
   const res = await hanterare(nat)(post(anrop()));

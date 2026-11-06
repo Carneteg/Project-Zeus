@@ -98,7 +98,7 @@ class DispatchTests(unittest.TestCase):
 
 
 class AppTokenTests(unittest.TestCase):
-    """240: starten görs av appen Zeus byggare, aldrig med en personlig token."""
+    """242: starten görs av appen Zeus byggare, aldrig med en personlig token."""
 
     def test_provider_asks_the_app_only_when_called(self):
         issued = []
@@ -124,7 +124,39 @@ class AppTokenTests(unittest.TestCase):
                                       issue=lambda app_id, key: 'ghs_app_token_1234567890')
         self.assertEqual(reserve_and_dispatch(rpc, provider, request=request, **DispatchTests.values(None)),
                          {'dispatched': True})
-        self.assertEqual(request.call_args.args[2]['Authorization'], 'Bearer ghs_app_token_1234567890')
+        dispatch, revoke = request.call_args_list
+        self.assertEqual(dispatch.args[1], '/repos/Carneteg/Project-Zeus/actions/workflows/zeus-build-live.yml/dispatches')
+        self.assertEqual(dispatch.args[2]['Authorization'], 'Bearer ghs_app_token_1234567890')
+        self.assertEqual((revoke.args[0], revoke.args[1], revoke.kwargs['method']),
+                         ('api.github.com', '/installation/token', 'DELETE'))
+        self.assertEqual(revoke.args[2]['Authorization'], 'Bearer ghs_app_token_1234567890')
+
+    def test_app_token_is_revoked_also_when_dispatch_fails(self):
+        provider = app_token_provider({}, issue=lambda app_id, key: 'ghs_app_token_1234567890')
+        for outcome, error in (((422, b'private'), DispatchRejected), ((500, b'private'), DispatchUnknown),
+                               (TimeoutError('private'), DispatchUnknown)):
+            with self.subTest(outcome=outcome):
+                calls = []
+
+                def request(host, path, headers, maximum, *, method='GET', body=None, outcome=outcome):
+                    calls.append((path, method))
+                    if path == '/installation/token':
+                        raise ConnectionError('revoke failed ' + headers['Authorization'])
+                    if isinstance(outcome, Exception):
+                        raise outcome
+                    return outcome
+                with self.assertRaises(error) as e:
+                    reserve_and_dispatch(Mock(return_value=receipt(True)), provider, request=request,
+                                         **DispatchTests.values(None))
+                self.assertEqual(calls[-1], ('/installation/token', 'DELETE'))
+                self.assertEqual(sum(1 for c in calls if c[0].endswith('/dispatches')), 1)
+                self.assertNotIn('ghs_', str(e.exception))
+
+    def test_plain_token_provider_is_not_revoked(self):
+        request = Mock(return_value=(204, b''))
+        reserve_and_dispatch(Mock(return_value=receipt(True)), lambda: 'synthetic-token', request=request,
+                             **DispatchTests.values(None))
+        request.assert_called_once()
 
     def test_app_refusal_after_reservation_blocks_without_dispatch(self):
         def refuse(app_id, key):

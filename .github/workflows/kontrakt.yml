@@ -181,7 +181,7 @@ jobs:
         run: deno check supabase/functions/publicera/index.ts supabase/functions/stripe/index.ts supabase/functions/stripe-webhook/index.ts
       - name: Deno-tester projekt och försäljning (081/083)
         run: deno test --allow-read supabase/functions/publicera/
-      - name: Typkontroll och Deno-tester zeus-starta-workflow (240)
+      - name: Typkontroll och Deno-tester zeus-starta-workflow (242)
         run: deno check supabase/functions/zeus-starta-workflow/index.ts && deno test --allow-read supabase/functions/zeus-starta-workflow/
       - name: Typkontroll för Jevs ägarstyrda prov
         run: deno check supabase/functions/jev-prova/index.ts

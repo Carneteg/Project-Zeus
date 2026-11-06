@@ -3,7 +3,7 @@
 The database nonce is consumed before GitHub is contacted.  Any uncertain
 HTTP outcome remains uncertain: this module never retries or releases it.
 
-240: the dispatch uses a short-lived installation token of the GitHub App
+242: the dispatch uses a short-lived installation token of the GitHub App
 "Zeus byggare" (cloud.github_app.installation_token_dispatch: only
 Carneteg/Project-Zeus, Actions: write and Metadata: read), from
 ZEUS_BYGGARE_APP_ID and ZEUS_BYGGARE_APP_KEY, so the run is started by the
@@ -119,7 +119,24 @@ def reserve_and_dispatch(rpc, token_provider, request=bounded_request, **values)
     receipt = {**receipt, 'marker': values['marker']}
     if receipt['ny'] is False:
         return {'dispatched': False, 'reason': 'existing_reservation'}
-    return dispatch_if_new(receipt, token_provider(), request=request)
+    token = token_provider()
+    try:
+        return dispatch_if_new(receipt, token, request=request)
+    finally:
+        # 242: an app token is revoked after the one dispatch, also on error.
+        revoke = getattr(token_provider, 'revoke', None)
+        if revoke is not None:
+            revoke(token, request=request)
+
+
+def revoke_app_token(token, *, request=bounded_request):
+    """Best effort: DELETE /installation/token. Never raises and never logs the token."""
+    try:
+        request(GITHUB_HOST, '/installation/token',
+                {'Authorization': 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28',
+                 'Accept': 'application/vnd.github+json'}, 4096, method='DELETE')
+    except Exception:
+        pass
 
 
 def app_token_provider(env, *, issue=None):
@@ -127,6 +144,7 @@ def app_token_provider(env, *, issue=None):
     def provider():
         mint = issue or github_app.installation_token_dispatch
         return mint(env.get('ZEUS_BYGGARE_APP_ID', ''), env.get('ZEUS_BYGGARE_APP_KEY', ''))
+    provider.revoke = revoke_app_token
     return provider
 
 

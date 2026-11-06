@@ -94,12 +94,12 @@ if ! $Q -d "$DB" -f "$DIR/utforska_mutation_226.sql" >/dev/null; then echo "muta
 if ! $Q -d "$DB" -f "$DIR/trappan_mutation_227.sql" >/dev/null; then echo "mutationsprov 227 misslyckades" >&2; fail=1; else echo "mutationsprov 227: 40/40"; fi
 # 230: mutationsprov för nästa steg (klar plan, backfill, hindret, stoppvakten, Zeus fassteg och 057, egen cell, ångra).
 if ! $Q -d "$DB" -f "$DIR/nasta_steg_230.sql" >/dev/null; then echo "mutationsprov 230 misslyckades" >&2; fail=1; else echo "mutationsprov 230: 33/33"; fi
-# 240: mutationsprov för starten via appen (Vault-nyckeln, edge-funktionen, biljetten, vitlistan, brytaren, rätter).
-m240=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/starta_via_appen_240.sql") || { echo "mutationsprov 240 misslyckades" >&2; fail=1; }
-n240=$(printf '%s\n' "${m240:-}" | grep -c ' fångas av ' || true)
-v240=$(grep -cE '^select pg_temp\.(rott240|mutera240)\(' "$DIR/starta_via_appen_240.sql")
-echo "mutationsprov 240: $n240/$v240"
-if [ "$n240" != "$v240" ]; then echo "mutationsprov 240: $n240 av $v240 mutationer fångades" >&2; fail=1; fi
+# 242: mutationsprov för starten via appen (Vault-nyckeln, edge-funktionen, biljetten, vitlistan, brytaren, rätter).
+m242=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/starta_via_appen_242.sql") || { echo "mutationsprov 242 misslyckades" >&2; fail=1; }
+n242=$(printf '%s\n' "${m242:-}" | grep -c ' fångas av ' || true)
+v242=$(grep -cE '^select pg_temp\.(rott242|mutera242)\(' "$DIR/starta_via_appen_242.sql")
+echo "mutationsprov 242: $n242/$v242"
+if [ "$n242" != "$v242" ]; then echo "mutationsprov 242: $n242 av $v242 mutationer fångades" >&2; fail=1; fi
 # 228/230 (#546): 230 före 228 (slugspärren finns ändå) och installationskontrollen, med mutationsprov.
 if ! sh "$DIR/ordning_228_230.sh"; then fail=1; fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.

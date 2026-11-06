@@ -1,11 +1,11 @@
--- 240: databasen startar workflows via GitHub-appen Zeus byggare, inte med Tobias personliga token (Tobias 2026-11-06,
+-- 242: databasen startar workflows via GitHub-appen Zeus byggare, inte med Tobias personliga token (Tobias 2026-11-06,
 -- "ja bygg 3").
 --
 -- I dag läser fyra funktioner Vault-hemligheten zeus_github_dispatch (fine-grained PAT "zeus-moln-dispatch" från
 -- Tobias konto, Actions: write) och anropar GitHubs dispatch-API direkt. Starterna syns då som Tobias. Det hindrar
 -- en senare spärr som kontrollerar github.triggering_actor == 'Carneteg'.
 --
--- Efter 240 anropar startpunkterna edge-funktionen zeus-starta-workflow via pg_net. Funktionen tar fram en
+-- Efter 242 anropar startpunkterna edge-funktionen zeus-starta-workflow via pg_net. Funktionen tar fram en
 -- installationstoken för appen (bara Carneteg/Project-Zeus, Actions: write och Metadata: read, högst en timme) och
 -- anropar /repos/Carneteg/Project-Zeus/actions/workflows/{wf}/dispatches. Databasen har ingen GitHub-nyckel alls.
 --
@@ -42,18 +42,18 @@ begin
       ('zeus_workflow_dispatch(text,text,text)', '31b974cb4f51ea83b83deaa12abd8ce7', '214'),
       ('zeus_start_reserv()', '975118fb9043eaab7ccbd755c4a566ac', '214')) t(fn, md5, nr) loop
     if to_regprocedure(v.fn) is null then
-      raise exception 'zeus_spärr 240: % saknas (kräver %)', v.fn, v.nr;
+      raise exception 'zeus_spärr 242: % saknas (kräver %)', v.fn, v.nr;
     end if;
     select prosrc into v_src from pg_proc where oid = to_regprocedure(v.fn);
-    if md5(v_src) <> v.md5 and position('-- 240:' in v_src) = 0 then
-      raise exception 'zeus_spärr 240: % är inte den version från % som 240 ersätter; kopiera den senaste på nytt', v.fn, v.nr;
+    if md5(v_src) <> v.md5 and position('-- 242:' in v_src) = 0 then
+      raise exception 'zeus_spärr 242: % är inte den version från % som 242 ersätter; kopiera den senaste på nytt', v.fn, v.nr;
     end if;
   end loop;
   if to_regprocedure('zeus_moln_workflow(uuid)') is null or to_regprocedure('zeus_moln_logga(text,jsonb)') is null
      or to_regprocedure('zeus_start_logg_svar()') is null or to_regprocedure('zeus_start_reserv_vantar()') is null
      or to_regprocedure('zeus_start_reserv_fraga(text,text)') is null or to_regclass('public.zeus_start_logg') is null
      or to_regclass('public.zeus_moln_korningar') is null then
-    raise exception 'zeus_spärr 240: kräver 172, 188, 211 och 214';
+    raise exception 'zeus_spärr 242: kräver 172, 188, 211 och 214';
   end if;
 end $$;
 
@@ -90,10 +90,10 @@ declare
   v_nonce text;
   v_id uuid;
   v_body jsonb;
-  v_headers jsonb := jsonb_build_object('Content-Type', 'application/json', 'User-Agent', 'zeus-start-240');
+  v_headers jsonb := jsonb_build_object('Content-Type', 'application/json', 'User-Agent', 'zeus-start-242');
   v_req bigint;
 begin
-  -- 240: biljett och edge-funktionen zeus-starta-workflow; ingen nyckel i databasen
+  -- 242: biljett och edge-funktionen zeus-starta-workflow; ingen nyckel i databasen
   if p_workflow is null or p_workflow not in ('zeus-cloud-run.yml', 'zeus-project-build.yml', 'zeus-sjalvbygge.yml',
                                               'zeus-agarbeslut.yml', 'zeus-aterstall.yml') then
     raise exception 'zeus_spärr: arbetsflödet % startas inte härifrån', coalesce(p_workflow, '(tomt)');
@@ -162,7 +162,7 @@ declare
   v_req bigint;
   v_flode text := zeus_moln_workflow(p_korning);
 begin
-  -- 240: via edge-funktionen zeus-starta-workflow (appen Zeus byggare), inte med Vault-nyckeln
+  -- 242: via edge-funktionen zeus-starta-workflow (appen Zeus byggare), inte med Vault-nyckeln
   -- Självtestet stänger av dispatch i sin egen transaktion: inget riktigt anrop till GitHub från ett prov.
   if coalesce(current_setting('zeus.moln_dispatch_av', true), '') = '1' then
     return false;
@@ -187,7 +187,7 @@ revoke all on function zeus_moln_dispatch(uuid) from public, anon, authenticated
 create or replace function zeus_agarbeslut_dispatch()
 returns boolean language plpgsql security definer set search_path = public as $$
 begin
-  -- 240: via edge-funktionen zeus-starta-workflow (appen Zeus byggare), inte med Vault-nyckeln
+  -- 242: via edge-funktionen zeus-starta-workflow (appen Zeus byggare), inte med Vault-nyckeln
   if coalesce(current_setting('zeus.moln_dispatch_av', true), '') = '1' then
     return false;
   end if;
@@ -204,7 +204,7 @@ declare
   v_req bigint;
   v_lage text := 'skickad';
 begin
-  -- 240: via edge-funktionen zeus-starta-workflow (appen Zeus byggare), inte med Vault-nyckeln
+  -- 242: via edge-funktionen zeus-starta-workflow (appen Zeus byggare), inte med Vault-nyckeln
   if p_workflow is null or p_workflow not in ('zeus-agarbeslut.yml', 'zeus-aterstall.yml') then
     raise exception 'zeus_spärr: arbetsflödet % startas inte härifrån', coalesce(p_workflow, '(tomt)');
   end if;
@@ -239,7 +239,7 @@ declare
   v_gav_upp int := 0;
   v_fel record;
 begin
-  -- 240: frågan vid fel nämner edge-funktionen och appen, inte Vault-nyckeln
+  -- 242: frågan vid fel nämner edge-funktionen och appen, inte Vault-nyckeln
   perform zeus_start_logg_svar();
   for v in select * from zeus_start_reserv_vantar() loop
     if v.forsok < 3 then
@@ -313,8 +313,8 @@ begin
 
     -- 2. zeus_workflow_dispatch (214) går till edge-funktionen, loggas, och utan nyckel i anropet.
     msg := null;
-    if not zeus_workflow_dispatch('zeus-aterstall.yml', 'okand', 'prov240') then msg := 'startade inte'; end if;
-    if not zeus_workflow_dispatch('zeus-agarbeslut.yml', 'okand', 'prov240') then msg := coalesce(msg || '; ', '') || 'agarbeslut startade inte'; end if;
+    if not zeus_workflow_dispatch('zeus-aterstall.yml', 'okand', 'prov242') then msg := 'startade inte'; end if;
+    if not zeus_workflow_dispatch('zeus-agarbeslut.yml', 'okand', 'prov242') then msg := coalesce(msg || '; ', '') || 'agarbeslut startade inte'; end if;
     for f in select * from pg_temp.zeus_start_fangst loop
       if f.url <> v_url or f.body ->> 'ref' <> 'main' or f.body -> 'inputs' <> '{}'::jsonb
          or f.headers ? 'Authorization' or f.headers ? 'apikey' or f.body ->> 'nonce' !~ '^[0-9a-f]{64}$' then
@@ -325,7 +325,7 @@ begin
        is distinct from array['zeus-agarbeslut.yml', 'zeus-aterstall.yml'] then
       msg := coalesce(msg || '; ', '') || 'fångade inte exakt de två starterna';
     end if;
-    if (select count(*) from zeus_start_logg where ref = 'prov240' and lage = 'skickad' and request_id = 0) <> 2 then
+    if (select count(*) from zeus_start_logg where ref = 'prov242' and lage = 'skickad' and request_id = 0) <> 2 then
       msg := coalesce(msg || '; ', '') || 'starterna loggades inte i zeus_start_logg';
     end if;
     if zeus_starta_workflow_url() <> v_url then msg := coalesce(msg || '; ', '') || 'fel adress: ' || zeus_starta_workflow_url(); end if;
@@ -346,9 +346,9 @@ begin
     -- 4. zeus_moln_dispatch (188) går till edge-funktionen med körningens id och markerar körningen.
     delete from pg_temp.zeus_start_fangst;
     msg := null;
-    insert into agent_tasks (goal, workspace_id, status) values ('selftest 240', ws, 'completed') returning id into tk;
+    insert into agent_tasks (goal, workspace_id, status) values ('selftest 242', ws, 'completed') returning id into tk;
     perform set_config('zeus.moln_korning_fn', '1', true);
-    update zeus_moln_korningar set status = 'avbruten', klar_at = now(), sekunder = 0, kostnad_sek = 0, orsak = 'prov240'
+    update zeus_moln_korningar set status = 'avbruten', klar_at = now(), sekunder = 0, kostnad_sek = 0, orsak = 'prov242'
      where status in ('begard', 'startad') and byggorder_id is null;
     insert into zeus_moln_korningar (task_id, forsok) values (tk, 0) returning id into mk;
     perform set_config('zeus.moln_korning_fn', '', true);
@@ -404,11 +404,11 @@ begin
     delete from pg_temp.zeus_start_fangst;
     perform set_config('zeus.moln_dispatch_av', '1', true);
     msg := null;
-    if zeus_workflow_dispatch('zeus-aterstall.yml', 'okand', 'prov240av') then msg := '214 startade'; end if;
+    if zeus_workflow_dispatch('zeus-aterstall.yml', 'okand', 'prov242av') then msg := '214 startade'; end if;
     if zeus_agarbeslut_dispatch() then msg := coalesce(msg || '; ', '') || '183 startade'; end if;
     if zeus_moln_dispatch(mk) then msg := coalesce(msg || '; ', '') || '188 startade'; end if;
     if exists (select 1 from pg_temp.zeus_start_fangst) then msg := coalesce(msg || '; ', '') || 'ett anrop fångades'; end if;
-    if not exists (select 1 from zeus_start_logg where ref = 'prov240av' and lage = 'av') then msg := coalesce(msg || '; ', '') || 'ingen logg'; end if;
+    if not exists (select 1 from zeus_start_logg where ref = 'prov242av' and lage = 'av') then msg := coalesce(msg || '; ', '') || 'ingen logg'; end if;
     perform set_config('zeus.moln_dispatch_av', '', true);
     test := '7. zeus.moln_dispatch_av stoppar varje startpunkt';
     ok := msg is null; detalj := msg; return next;
@@ -431,6 +431,10 @@ begin
       select 'zeus_start_biljett ' || rl from unnest(array['anon', 'authenticated', 'service_role']) rl
        where has_table_privilege(rl, 'zeus_start_biljett', 'select') or has_table_privilege(rl, 'zeus_start_biljett', 'insert')
           or has_table_privilege(rl, 'zeus_start_biljett', 'update')) q;
+    if not exists (select 1 from pg_proc where oid = 'zeus_start_biljett_losa(uuid,text)'::regprocedure and prosecdef
+                     and proconfig @> array['search_path=public']) then
+      msg := coalesce(msg || '; ', '') || 'zeus_start_biljett_losa är inte security definer med search_path=public';
+    end if;
     if not (select relrowsecurity from pg_class where oid = 'zeus_start_biljett'::regclass) then
       msg := coalesce(msg || '; ', '') || 'RLS av på zeus_start_biljett';
     end if;
@@ -447,5 +451,4 @@ begin
     end if;
   end;
 end $$;
-revoke all on function zeus_selftest_starta_via_appen() from public, anon, authenticated;
-grant execute on function zeus_selftest_starta_via_appen() to service_role;
+revoke all on function zeus_selftest_starta_via_appen() from public, anon, authenticated, service_role;

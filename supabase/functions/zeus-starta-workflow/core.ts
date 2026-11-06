@@ -1,4 +1,4 @@
-// zeus-starta-workflow (migration 240): databasen startar workflows i Carneteg/Project-Zeus via GitHub-appen
+// zeus-starta-workflow (migration 242): databasen startar workflows i Carneteg/Project-Zeus via GitHub-appen
 // "Zeus byggare", med en kortlivad installationstoken, i stället för med Tobias personliga token.
 //
 // Bara databasen anropar funktionen (pg_net, zeus_starta_workflow). Den skickar ingen nyckel; varje anrop bär en
@@ -193,11 +193,23 @@ export async function installationstoken(d: Beroenden): Promise<string> {
   try { t = await tok.json(); } catch { /* tomt */ }
   const token = arObjekt(t) ? t.token : null;
   const fick = arObjekt(t) && arObjekt(t.permissions) ? t.permissions : null;
-  if (tok.status !== 201 || typeof token !== "string" || token.length < 20 || token.length > 512 ||
-      !fick || fick.actions !== "write") {
+  if (tok.status !== 201 || typeof token !== "string" || token.length < 20 || token.length > 512) {
+    throw new GithubFel("access_token", tok.status);
+  }
+  if (!fick || fick.actions !== "write") {
+    // GitHub gav en token utan Actions: write. Den återkallas innan felet kastas.
+    await aterkalla(d, token);
     throw new GithubFel("access_token", tok.status);
   }
   return token;
+}
+
+/** Återkallar en installationstoken (bästa försök; utfallet påverkar inte svaret). */
+export async function aterkalla(d: Beroenden, token: string): Promise<void> {
+  try {
+    const del = await d.fetch(`${GITHUB}/installation/token`, { method: "DELETE", headers: ghHuvud(token) });
+    await del.body?.cancel();
+  } catch { /* bästa försök */ }
 }
 
 async function losBiljett(d: Beroenden, start: Start): Promise<unknown> {
@@ -256,10 +268,7 @@ export function skapaHanterare(d: Beroenden): (req: Request) => Promise<Response
       status = 0;
     }
     // Tokenen behövs inte mer; den återkallas (bästa försök, utfallet påverkar inte svaret).
-    try {
-      const del = await d.fetch(`${GITHUB}/installation/token`, { method: "DELETE", headers: ghHuvud(token) });
-      await del.body?.cancel();
-    } catch { /* bästa försök */ }
+    await aterkalla(d, token);
     if (status === 204) {
       logg({ ...bas, utfall: "startad", status });
       return new Response(null, { status: 204 });

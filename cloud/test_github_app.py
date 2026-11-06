@@ -69,7 +69,7 @@ class GitHubAppTests(unittest.TestCase):
         self.assertIsNone(e.exception.__cause__)
 
     def test_dispatch_token_only_for_project_zeus_with_actions_write(self):
-        """240: starterna i Carneteg/Project-Zeus. Bara Actions: write och Metadata: read, bara det repot."""
+        """242: starterna i Carneteg/Project-Zeus. Bara Actions: write och Metadata: read, bara det repot."""
         calls = []
 
         def request(host, path, headers, maximum, *, method='GET', body=None):

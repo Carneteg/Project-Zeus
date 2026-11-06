@@ -1,4 +1,4 @@
-"""240: databasen startar workflows via edge-funktionen zeus-starta-workflow och GitHub-appen, aldrig med Tobias token.
+"""242: databasen startar workflows via edge-funktionen zeus-starta-workflow och GitHub-appen, aldrig med Tobias token.
 
 Beteendet prövas i zeus_selftest_starta_via_appen() (tests/db/selftest.sh, med mutationsprov) och i
 supabase/functions/zeus-starta-workflow/starta_test.ts. Här: att migrationen, funktionen och registren hänger ihop."""
@@ -10,7 +10,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 MIG = REPO / "supabase" / "migrations"
 FN = REPO / "supabase" / "functions" / "zeus-starta-workflow"
-SQL = (MIG / "240_starta_via_appen.sql").read_text(encoding="utf-8")
+SQL = (MIG / "242_starta_via_appen.sql").read_text(encoding="utf-8")
 CORE = (FN / "core.ts").read_text(encoding="utf-8")
 INDEX = (FN / "index.ts").read_text(encoding="utf-8")
 
@@ -47,7 +47,7 @@ class StartaViaAppen(unittest.TestCase):
                 self.assertNotIn("decrypted_secret", kropp)
                 self.assertNotIn("api.github.com", kropp)
                 self.assertNotIn("Authorization", kropp)
-                self.assertIn("-- 240:", kropp)
+                self.assertIn("-- 242:", kropp)
         for namn in ("zeus_moln_dispatch", "zeus_agarbeslut_dispatch", "zeus_workflow_dispatch"):
             self.assertIn("zeus_starta_workflow(", funktion(namn), namn)
 
@@ -83,8 +83,8 @@ class StartaViaAppen(unittest.TestCase):
 
     def test_status(self):
         status = json.loads((MIG / "STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("240", status["ej_i_drift"])
-        text = status["driftordning"]["240"]
+        self.assertIn("242", status["ej_i_drift"])
+        text = status["driftordning"]["242"]
         for del_ in ("zeus-starta-workflow", "ZEUS_BYGGARE_APP_ID", "ZEUS_BYGGARE_APP_KEY", "Actions: write",
                      "zeus_selftest_starta_via_appen", "återkallar"):
             self.assertIn(del_, text)

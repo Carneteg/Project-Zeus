@@ -3,7 +3,7 @@
 installation_token is for the projects' own organisation and never for Carneteg. The self-build lane
 (migration 211, docs/plan/SJALVBYGGE.md) has its own function, installation_token_sjalv, which reaches
 exactly one repository, Carneteg/Project-Zeus, through that repository's installation, with Contents and
-Pull requests at most and never Administration or Workflows. Starting workflows there (migration 240) has its
+Pull requests at most and never Administration or Workflows. Starting workflows there (migration 242) has its
 own function too, installation_token_dispatch: the same repository, Actions: write and Metadata: read only.
 Nothing here can merge: the owner merges.
 The private key comes from the workflow environment, is written to a 0600 temporary file only
@@ -37,7 +37,7 @@ SJALV_OWNER = 'Carneteg'
 SJALV_REPO = 'Project-Zeus'
 SJALV_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
                      'statuses': 'read', 'metadata': 'read'}
-# 240: starter av workflows i Carneteg/Project-Zeus (v5_dispatch och edge-funktionen zeus-starta-workflow) görs av
+# 242: starter av workflows i Carneteg/Project-Zeus (v5_dispatch och edge-funktionen zeus-starta-workflow) görs av
 # appen, inte med Tobias personliga token. Bara Actions: write och Metadata: read, bara det repot.
 DISPATCH_PERMISSIONS = {'actions': 'write', 'metadata': 'read'}
 
@@ -141,7 +141,7 @@ def installation_token_sjalv(app_id, key_pem, *, permissions=None, request=bound
 
 
 def installation_token_dispatch(app_id, key_pem, *, request=bounded_request, sign=_sign_with_openssl, now=None):
-    """240: a token that can only start workflows in Carneteg/Project-Zeus, valid for at most one hour.
+    """242: a token that can only start workflows in Carneteg/Project-Zeus, valid for at most one hour.
 
     Same installation lookup as installation_token_sjalv, with exactly DISPATCH_PERMISSIONS (Actions: write,
     Metadata: read). The app must have been granted Actions: write; otherwise GitHub refuses the token and
