@@ -87,6 +87,9 @@ if [ "$n241" != "$v241" ]; then echo "mutationsprov 241: $n241 av $v241 mutation
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
 echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"
+# 226–230: självtesten med en driftlik historik (avslutade byggförsök, klar plan v3, stoppade ordrar, uppdrag).
+dd=$($Q -d "$DB" -f "$DIR/driftdata_226_230.sql" 2>&1) || { printf '%s\n' "$dd" >&2; echo "driftdata 226–230 misslyckades" >&2; exit 1; }
+printf '%s\n' "$dd" | sed -n 's/^.*NOTICE:  //p'
 
 fail=0
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
