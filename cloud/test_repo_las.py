@@ -11,8 +11,9 @@ TOKEN = 'ghs_' + 'x' * 36
 
 
 class FakeGitHub:
-    def __init__(self, repo_status=200, tree=None, size=10, files=None, commit_status=200):
+    def __init__(self, repo_status=200, tree=None, size=10, files=None, commit_status=200, truncated=False):
         self.calls = []
+        self.truncated = truncated
         self.repo_status = repo_status
         self.commit_status = commit_status
         self.size = size
@@ -33,7 +34,7 @@ class FakeGitHub:
         if path == base + '/commits/main':
             return self.commit_status, json.dumps({'sha': SHA}).encode()
         if path == base + '/git/trees/' + SHA + '?recursive=1':
-            return 200, json.dumps({'truncated': False, 'tree': [{'path': p, 'type': 'blob'} for p in self.tree]
+            return 200, json.dumps({'truncated': self.truncated, 'tree': [{'path': p, 'type': 'blob'} for p in self.tree]
                                     + [{'path': 'src', 'type': 'tree'}]}).encode()
         if path.startswith(base + '/contents/') and path.endswith('?ref=' + SHA):
             name = path[len(base + '/contents/'):-len('?ref=' + SHA)]
@@ -161,6 +162,44 @@ class InnehalletLoggasAldrig(unittest.TestCase):
         self.assertNotIn(self.MARK, ut)
         self.assertIn('sha256:', ut)
         self.assertEqual(safety_v2.maskera(svar)['sokvag'], 'README.md')
+
+
+class AvkortatTrad(unittest.TestCase):
+    """250 (Qodo, hög): ett avkortat träd bevisar inte att en fil saknas. Filen läses direkt vid den fasta commiten
+    och räknas då som läst; en fil som verkligen saknas (404) nekas som förut."""
+
+    def lasare(self, truncated):
+        gh = FakeGitHub(truncated=truncated, tree=['README.md'],
+                        files={'README.md': b'# x\n', 'src/djup/motor.js': b'export const m = 1;\n'})
+        return gh, rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)
+
+    def test_avkortat_trad_las_direkt_vid_fast_commit(self):
+        gh, las = self.lasare(True)
+        self.assertTrue(las.trunkerad)
+        self.assertNotIn('src/djup/motor.js', las.sokvagar)
+        svar = las.las('src/djup/motor.js')
+        self.assertTrue(svar['success'], svar)
+        self.assertIn('?ref=' + SHA, gh.calls[-1][1])
+        self.assertIn('src/djup/motor.js', rl.lasning(las)['lasta'])
+        self.assertTrue(rl.lasning(las)['trunkerad'])
+        fel = las.las('src/finns_inte.js')
+        self.assertFalse(fel['success'])
+        self.assertNotIn('src/finns_inte.js', las.lasta)
+        self.assertFalse(las.las('.env')['success'], 'en fil med nycklar läses aldrig, inte ens i ett avkortat träd')
+        self.assertIn('avkortat', las.lista()['message'])
+        self.assertIn('repo_las', rl.block(las))
+
+    def test_helt_trad_laser_inte_utanfor_tradet(self):
+        gh, las = self.lasare(False)
+        n = len(gh.calls)
+        self.assertFalse(las.las('src/djup/motor.js')['success'])
+        self.assertEqual(len(gh.calls), n, 'ett fullständigt träd är beviset; ingen läsning utanför det')
+
+    def test_stort_trad_ar_avkortat(self):
+        gh = FakeGitHub(tree=['f%05d.txt' % i for i in range(rl.MAX_SOKVAGAR + 1)])
+        las = rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)
+        self.assertTrue(las.trunkerad)
+        self.assertEqual(len(las.sokvagar), rl.MAX_SOKVAGAR)
 
 
 if __name__ == '__main__':

@@ -1,10 +1,11 @@
 -- 250: planeraren läser projektets repo, och saknad källa blir ett uppdrag, inte ett avslag (Tobias 2026-11-06).
--- Självtestet zeus_selftest_kallatkomst_250 ska vara grönt i alla tolv delar, och 212:s, 227:s och 229:s självtester
+-- Självtestet zeus_selftest_kallatkomst_250 ska vara grönt i alla femton delar, och 212:s, 227:s och 229:s självtester
 -- (som använder zeus_byggdel_beroenden_klara och zeus_byggorder_vantar) ska också vara gröna. Mutationsproven tar bort
 -- det 250 lägger till (grinden i urvalet och i väntan, läsfelet, kraver_kod, sökvägsprovet, nya filer i tidigare delar,
 -- repo- och exekverarkontrollen, ägarfrågan bara när ägaren behövs, lagningen, intervallet, ägarens ja, ett uppdrag i
 -- taget, omprövningen, ordern, ingen modell utan läst repo, planens läsning, rättigheterna, och efter Qodos granskning
--- maskeringen av läsfelet, rättningsordrar i grinden och i omplaneringen, och ett uppdrag som körs igen); varje mutation ska ge rött
+-- maskeringen av läsfelet, rättningsordrar i grinden och i omplaneringen, och ett uppdrag som körs igen, och i andra omgången antagandena utan läst repo, det avkortade trädet, ägarens ja
+-- och låsen); varje mutation ska ge rött
 -- i rätt prov (selftest.sh skriver ut antalet). Varje mutation görs i en egen transaktion och rullas tillbaka.
 \set ON_ERROR_STOP on
 begin;
@@ -32,7 +33,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.status, '|' order by x.id) from zeus_byggorder x), ''))
     into efter;
   if fel <> '' then raise exception '250: självtestet är rött: %', fel; end if;
-  if n <> 12 then raise exception '250: självtestet gav % rader, väntade 12', n; end if;
+  if n <> 15 then raise exception '250: självtestet gav % rader, väntade 15', n; end if;
   if fore <> efter then raise exception '250: självtestet lämnade händelser, frågor, uppdrag, läsningar eller ordrar efter sig'; end if;
 end $$;
 rollback;
@@ -80,8 +81,8 @@ select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)',
 rollback;
 -- E. Inget sökvägsprov: en gissad sökväg går in: prov 5 rött.
 begin;
-select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'where not zeus_sokvag_finns(l.sokvagar, v)',
-                         'where false and not zeus_sokvag_finns(l.sokvagar, v)', array[5], 'inget sökvägsprov');
+select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'where not zeus_sokvag_finns(l.sokvagar || l.lasta, v)',
+                         'where false and not zeus_sokvag_finns(l.sokvagar || l.lasta, v)', array[5], 'inget sökvägsprov');
 rollback;
 -- F. Nya filer i tidigare delar räknas inte: prov 7 rött.
 begin;
@@ -95,8 +96,8 @@ select pg_temp.mutera250('zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'if b ->> '
 rollback;
 -- H. En läst fil utanför trädet sparas: prov 1 rött.
 begin;
-select pg_temp.mutera250('zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'if exists (select 1 from unnest(v_lasta) x where not x = any(v_vagar)) then',
-                         'if false then', array[1], 'läst fil utanför trädet');
+select pg_temp.mutera250('zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'if exists (select 1 from unnest(v_lasta) x where not x = any(v_vagar))',
+                         'if false', array[1], 'läst fil utanför trädet');
 rollback;
 -- I. En annan exekverare får repot: prov 1 rött.
 begin;
@@ -161,15 +162,15 @@ begin;
 select pg_temp.mutera250('zeus_byggdel_omplanera(uuid,uuid,jsonb)', 'update zeus_byggplaner set delar = v_delar, total_sek = v_summa, sha256 = v_sha',
                          'update zeus_byggplaner set delar = v_delar, total_sek = v_summa', array[6], 'sha256 räknas inte om');
 rollback;
--- V. Inloggade når läsningen: prov 12 rött.
+-- V. Inloggade når läsningen: prov 15 rött.
 begin;
 grant execute on function zeus_repo_lasning_spara(uuid, uuid, jsonb) to authenticated;
-select pg_temp.rott('inloggade sparar läsningar', array[12]);
+select pg_temp.rott('inloggade sparar läsningar', array[15]);
 rollback;
--- W. Tjänsterollen läser åtkomstuppdragen: prov 12 rött.
+-- W. Tjänsterollen läser åtkomstuppdragen: prov 15 rött.
 begin;
 grant select on zeus_kallatkomst to service_role;
-select pg_temp.rott('tjänsterollen läser tabellen', array[12]);
+select pg_temp.rott('tjänsterollen läser tabellen', array[15]);
 rollback;
 -- X. Ett nej på åtkomstfrågan frågas om (som i #588 före granskningen): prov 8 rött.
 begin;
@@ -211,4 +212,40 @@ rollback;
 begin;
 select pg_temp.mutera250('zeus_byggdel_omplanera(uuid,uuid,jsonb)', 'when forsok = 0 then d ->> ''mal''',
                          'when true then d ->> ''mal''', array[11], 'granskningens text tappas');
+rollback;
+-- Andra omgången av Qodos granskning (två höga, fyra medel).
+-- Z7. Utan läst repo prövas inte antagandena i en del utan kod: prov 12 rött.
+begin;
+select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'then p_del -> ''antaganden'' else ''[]''::jsonb end)) s',
+                         'then ''[]''::jsonb else ''[]''::jsonb end)) s', array[12], 'antagandena prövas inte');
+rollback;
+-- Z8. En fil som lästes direkt i ett avkortat träd nekas som "utanför trädet": prov 13 rött.
+begin;
+select pg_temp.mutera250('zeus_repo_lasning_spara(uuid,uuid,jsonb)',
+                         'and not (case when l.id is null or v_nytt then coalesce((b ->> ''trunkerad'')::boolean, false) else l.trunkerad end)',
+                         'and true', array[13], 'avkortat träd nekar direkt lästa filer');
+rollback;
+-- Z9. Lästa filer räknas inte som befintliga: prov 13 rött.
+begin;
+select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'zeus_sokvag_finns(l.sokvagar || l.lasta, v)',
+                         'zeus_sokvag_finns(l.sokvagar, v)', array[13], 'lästa filer räknas inte');
+rollback;
+-- Z10. Ett avkortat träd räknas som bevis för att en fil saknas (sokvag_saknas): prov 13 rött.
+begin;
+select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'if v_saknas is not null and l.trunkerad then',
+                         'if false then', array[13], 'avkortat träd som bevis');
+rollback;
+-- Z11. Ägarens ja startar inte svepet (väntar på cron): prov 5 rött.
+begin;
+select pg_temp.mutera250('zeus_kallatkomst_ja()', 'perform zeus_kallatkomst_svep_plan(v);', 'null;', array[5], 'ägarens ja startar inget svep');
+rollback;
+-- Z12. Uppföljningen låser inte per projekt: prov 14 rött.
+begin;
+select pg_temp.mutera250('zeus_kallatkomst_folj(uuid)', 'perform pg_advisory_xact_lock(2501, hashtext(l.project_id::text));',
+                         'null;', array[14], 'uppföljningen utan lås');
+rollback;
+-- Z13. Svepet låser inte per plan: prov 14 rött.
+begin;
+select pg_temp.mutera250('zeus_kallatkomst_svep_plan(uuid)', 'perform pg_advisory_xact_lock(2502, hashtext(p_plan::text));',
+                         'null;', array[14], 'svepet utan lås');
 rollback;

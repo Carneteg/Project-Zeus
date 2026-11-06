@@ -18,7 +18,10 @@
 --    (sökvägar planeraren inte kunde bekräfta). zeus_byggdel_kallhinder(plan, del) ger null eller varför delen väntar:
 --    repo_olast (delen kräver kod och repot är inte läst) eller sokvag_saknas (en sökväg eller ett antagande som inte
 --    står i "nya" i delen eller i en tidigare del finns inte i trädet vid läsningens sha). En del utan "kraver_kod":
---    false räknas som kodberoende. Delar som inte kräver kod fortsätter när repot inte är läst.
+--    false räknas som kodberoende. Delar som inte kräver kod fortsätter när repot inte är läst, om varje sökväg och
+--    varje antagande står bland delens nya filer. I ett avkortat träd (GitHub markerade det, eller fler än 20 000
+--    filer) bevisar en saknad sökväg ingenting: en fil som läsaren läste direkt vid commiten räknas som befintlig, och
+--    en sökväg som inte syns ger hindret repo_ofullstandigt (delen väntar och bekräftas med repo_las vid omplaneringen).
 --    Grinden gäller planer som ett planeringsuppdrag föreslog (foreslagen_av_task) och delar som 250 har planerat om;
 --    ett projekt utan registrerat repo (inget repo än, Zeus egen cell, det delade zeus-produkter) prövas inte.
 --    Inställningen bygge.kallkontroll_pa (på) stänger av grinden.
@@ -29,7 +32,9 @@
 --    försök): ett omförsök går genom samma grind som det första. Ingen order stoppas och ingen fråga ställs för det.
 -- 5. Omplaneringen. zeus_kallatkomst_svep (pg_cron varje timme, och direkt när en plan godkänns) lägger för en godkänd
 --    plan med väntande delar ett [OMPLANERA <plan>]-uppdrag, högst ett åt gången och högst ett per
---    bygge.kallatkomst_intervall_h timmar (utom direkt efter ägarens ja på åtkomstfrågan). Uppdraget läser repot
+--    bygge.kallatkomst_intervall_h timmar (utom direkt efter ägarens ja på åtkomstfrågan, som startar svepet själv via
+--    triggern zeus_agarbeslut_z_kallatkomst_ja). Svepet låser per plan och uppföljningen av en läsning per projekt
+--    (pg_advisory_xact_lock), så samtidiga anrop inte lägger två uppdrag. Uppdraget läser repot
 --    först; går det inte körs ingen modell och delarna väntar kvar. Går det planerar modellen om bara de väntande
 --    delarna mot koden, och zeus_byggdel_omplanera byter ut exakt de delarna i den godkända planen (samma nr, klass och
 --    beroenden, kostnaden högst delens tidigare), med läsningens sha i delen ("kalla"), och samma ändring i delens
@@ -196,7 +201,10 @@ begin
     end if;
     v_vagar := array(select jsonb_array_elements_text(b -> 'sokvagar'));
     v_lasta := array(select distinct jsonb_array_elements_text(b -> 'lasta'));
-    if exists (select 1 from unnest(v_lasta) x where not x = any(v_vagar)) then
+    -- Qodo: i ett avkortat träd (GitHub markerade det, eller fler än 20 000 filer) läser läsaren en fil direkt vid
+    -- den fasta commiten; den räknas då som befintlig fast den inte står i det sparade trädet.
+    if exists (select 1 from unnest(v_lasta) x where not x = any(v_vagar))
+       and not (case when l.id is null or v_nytt then coalesce((b ->> 'trunkerad')::boolean, false) else l.trunkerad end) then
       raise exception 'zeus_spärr: en läst fil finns inte i trädet';
     end if;
     if l.id is not null and not v_nytt and (l.status <> 'ok' or l.sha is distinct from b ->> 'sha') then
@@ -253,6 +261,9 @@ returns void language plpgsql security definer set search_path = public as $$
 declare l zeus_repo_lasningar; k zeus_kallatkomst; v_namn text; v_fraga uuid; v_atgard text;
 begin
   select * into l from zeus_repo_lasningar where id = p_lasning;
+  -- Qodo: samtidiga läsningar för samma projekt följs upp i tur och ordning (annars kan två läsfel båda lägga ett
+  -- åtkomstuppdrag, och det unika indexet rullar tillbaka den ena läsningen).
+  perform pg_advisory_xact_lock(2501, hashtext(l.project_id::text));
   select * into k from zeus_kallatkomst where project_id = l.project_id and status = 'oppen' for update;
   if l.status = 'ok' then
     if k.id is not null then
@@ -353,8 +364,12 @@ begin
   if l.id is null or l.status <> 'ok' or l.repo <> v_repo or l.project_id <> pl.project_id then
     if jsonb_typeof(p_del -> 'kraver_kod') = 'boolean' and not (p_del ->> 'kraver_kod')::boolean then
       -- En del utan kod skapar bara nya filer: varje sökväg ska stå i delens "nya" (annars väntar den som en koddel).
-      v_saknas := array(select v from jsonb_array_elements_text(case when jsonb_typeof(p_del -> 'sokvagar') = 'array'
-                                                                      then p_del -> 'sokvagar' else '[]'::jsonb end) v
+      -- Qodo: även delens antaganden (sökvägar planeraren inte kunde bekräfta) ska stå bland de nya filerna.
+      v_saknas := array(select v from (select jsonb_array_elements_text(case when jsonb_typeof(p_del -> 'sokvagar') = 'array'
+                                                                             then p_del -> 'sokvagar' else '[]'::jsonb end) v
+                                       union all
+                                       select jsonb_array_elements_text(case when jsonb_typeof(p_del -> 'antaganden') = 'array'
+                                                                             then p_del -> 'antaganden' else '[]'::jsonb end)) s
                          where not exists (select 1 from jsonb_array_elements_text(
                                              case when jsonb_typeof(p_del -> 'nya') = 'array' then p_del -> 'nya' else '[]'::jsonb end) n
                                             where n = v or zeus_sokvag_finns(array[n], v)));
@@ -362,7 +377,7 @@ begin
         return null;
       end if;
       return left('repo_olast: delen säger att den inte kräver kod, men ' || array_to_string(v_saknas, ', ')
-                  || ' står inte bland delens nya filer, och repot är inte läst än (åtkomsten lagas)', 1000);
+                  || ' (sökvägar eller antaganden) står inte bland delens nya filer, och repot är inte läst än (åtkomsten lagas)', 1000);
     end if;
     return 'repo_olast: delen bygger på kod i ' || v_repo || ' och repot är inte läst än (åtkomsten lagas)';
   end if;
@@ -376,9 +391,15 @@ begin
     from (select jsonb_array_elements_text(p_del -> 'sokvagar') v where jsonb_typeof(p_del -> 'sokvagar') = 'array'
           union all
           select jsonb_array_elements_text(p_del -> 'antaganden') where jsonb_typeof(p_del -> 'antaganden') = 'array') s
-   where not zeus_sokvag_finns(l.sokvagar, v)
+   where not zeus_sokvag_finns(l.sokvagar || l.lasta, v)  -- lasta: lästa filer (i ett avkortat träd lästa direkt)
      and not v = any(v_nya)
      and not exists (select 1 from unnest(v_nya) n where zeus_sokvag_finns(array[n], v));
+  if v_saknas is not null and l.trunkerad then
+    -- Qodo: att en sökväg saknas i ett avkortat träd bevisar inte att den saknas i repot. Delen väntar med ett eget
+    -- hinder, och omplaneringen bekräftar sökvägen genom att läsa den med repo_las.
+    return left('repo_ofullstandigt: ' || array_to_string(v_saknas, ', ') || ' står inte i det avkortade trädet för '
+                || l.repo || ' vid ' || coalesce(left(l.sha, 12), '?') || '; läs varje sökväg med repo_las för att bekräfta den', 1000);
+  end if;
   if v_saknas is not null then
     return left('sokvag_saknas: ' || array_to_string(v_saknas, ', ') || ' finns inte i ' || l.repo || ' vid '
                 || coalesce(left(l.sha, 12), 'ett tomt repo') || ' och står inte bland delens nya filer', 1000);
@@ -503,7 +524,8 @@ returns text language sql stable security definer set search_path = public as $$
                                        where (v ->> 'nr')::int = (d ->> 'nr')::int)), 'inga')
       || E'\n\nRegler: planera om bara de väntande delarna. Behåll nr, klass och beror_pa; kostnaden får inte bli högre '
       || 'än delens uppskattad_sek. Varje sökväg i "sokvagar" ska finnas i repot eller stå i "nya" (filer delen '
-      || 'skapar). "antaganden" ska vara tom eller nästan tom. Ingenting publiceras.'
+      || 'skapar). "antaganden" ska vara tom eller nästan tom. Står hindret repo_ofullstandigt är trädet avkortat: '
+      || 'läs varje befintlig sökväg med repo_las innan du anger den. Ingenting publiceras.'
       || E'\n\nSvara med en kort motivering och sist ett enda JSON-block mellan ```json och ```:\n'
       || '{"motivering": "...", "delar": [{"nr": 2, "titel": "...", "mal": "...", "klart_nar": ["..."], "sokvagar": ["..."],'
       || ' "nya": ["..."], "antaganden": [], "kraver_kod": true, "uppskattad_sek": 50, "klass": "koda-liten"}]}', 8000)
@@ -519,6 +541,8 @@ begin
      or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
     return null;
   end if;
+  -- Qodo: två svep för samma plan (cron, godkännandet, ägarens ja) lägger aldrig två uppdrag.
+  perform pg_advisory_xact_lock(2502, hashtext(p_plan::text));
   select * into pl from zeus_byggplaner where id = p_plan and status = 'godkand';
   if pl.id is null or zeus_projekt_pausar(pl.project_id)
      or not exists (select 1 from board_projects where id = pl.project_id and status = 'aktiv')
@@ -578,6 +602,28 @@ drop trigger if exists zeus_byggplaner_z_kalla_godkand on zeus_byggplaner;
 create trigger zeus_byggplaner_z_kalla_godkand after update of status on zeus_byggplaner
   for each row when (new.status = 'godkand' and old.status is distinct from new.status)
   execute function zeus_byggplan_godkand_kalla();
+
+-- Qodo: ägarens ja på en åtkomstfråga startar svepet för projektets godkända plan direkt (inte först vid nästa
+-- timme). Ett fel i svepet loggas och rullar aldrig tillbaka svaret; cron-jobbet finns kvar som reserv.
+create or replace function zeus_kallatkomst_ja()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v uuid;
+begin
+  for v in select pl.id from zeus_kallatkomst k join zeus_byggplaner pl on pl.project_id = k.project_id and pl.status = 'godkand'
+            where k.agarbeslut_id = new.id loop
+    begin
+      perform zeus_kallatkomst_svep_plan(v);
+    exception when others then
+      insert into agent_events (event_type, data)
+      values ('byggdel_omplanering_fel', jsonb_build_object('plan_id', v, 'orsak', left(sqlerrm, 300), 'via', 'agarens_ja'));
+    end;
+  end loop;
+  return null;
+end $$;
+drop trigger if exists zeus_agarbeslut_z_kallatkomst_ja on zeus_agarbeslut;
+create trigger zeus_agarbeslut_z_kallatkomst_ja after update of status on zeus_agarbeslut
+  for each row when (new.status = 'ja' and old.status = 'vantar' or new.status = 'verkstalld' and old.status = 'vantar')
+  execute function zeus_kallatkomst_ja();
 
 -- Byter ut exakt de väntande delarna i den godkända planen mot omplaneringen. Se punkt 5 överst.
 create or replace function zeus_byggdel_omplanera(p_plan uuid, p_task uuid, p_delar jsonb)
@@ -713,6 +759,7 @@ revoke all on function zeus_byggdel_omplaneringsmal(uuid) from public, anon, aut
 revoke all on function zeus_kallatkomst_svep_plan(uuid) from public, anon, authenticated, service_role;
 revoke all on function zeus_kallatkomst_svep() from public, anon, authenticated, service_role;
 revoke all on function zeus_byggplan_godkand_kalla() from public, anon, authenticated, service_role;
+revoke all on function zeus_kallatkomst_ja() from public, anon, authenticated, service_role;
 revoke all on function zeus_byggdel_omplanera(uuid, uuid, jsonb) from public, anon, authenticated, service_role;
 revoke all on function zeus_byggdel_ur_omplanering() from public, anon, authenticated, service_role;
 
@@ -910,9 +957,12 @@ begin
     perform set_config('request.jwt.claims', owner_claims, true);
     perform zeus_agarbeslut_svara(k.agarbeslut_id, 'ja', null);
     perform set_config('request.jwt.claims', '', true);
-    t3 := zeus_kallatkomst_svep_plan(pl);
+    -- Qodo: svaret själv startar svepet (triggern zeus_agarbeslut_z_kallatkomst_ja), utan att vänta på cron.
+    select id into t3 from agent_tasks where goal like '[TEXTLÄGE] [OMPLANERA ' || pl || ']%' and id <> t2 limit 1;
     if t3 is null then
-      msg := 'ägarens ja gav inget nytt omplaneringsuppdrag';
+      msg := 'ägarens ja gav inget nytt omplaneringsuppdrag direkt';
+    elsif zeus_kallatkomst_svep_plan(pl) is not null then
+      msg := 'svepet lade ett andra uppdrag efter ägarens ja';
     else
       update agent_tasks set status = 'claimed', claimed_by = w, claimed_at = now() where id = t3;
       r := zeus_repo_lasning_spara(t3, w, jsonb_build_object('status', 'ok', 'repo', v_repo, 'sha', v_sha, 'gren', 'main',
@@ -1136,6 +1186,76 @@ begin
     end if;
     test := '11. en väntande rättning står i väntelistan och planeras om: ordern får sökvägarna, behåller granskningen och väntar inte';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 12. (Qodo, hög) Utan läst repo prövas också en del utan kods antaganden: ett antagande om en befintlig fil som
+    --     inte står bland delens nya filer håller delen väntande. (Planens läsning, från t1, misslyckades.)
+    msg := case
+      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/ny.md'),
+                                                          'nya', jsonb_build_array('docs/ny.md'),
+                                                          'antaganden', jsonb_build_array('src/befintlig.js'))) is null
+        then 'en del utan kod med ett obekräftat antagande fortsatte utan läst repo'
+      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/ny.md'),
+                                                          'nya', jsonb_build_array('docs/ny.md'),
+                                                          'antaganden', jsonb_build_array('src/befintlig.js')))
+           not like 'repo_olast:%src/befintlig.js%'
+        then 'hindret nämner inte antagandet'
+      when zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 5, 'kraver_kod', false, 'sokvagar', jsonb_build_array('docs/ny.md'),
+                                                          'nya', jsonb_build_array('docs/ny.md'),
+                                                          'antaganden', jsonb_build_array('docs/ny.md'))) is not null
+        then 'ett antagande som är en ny fil höll delen väntande'
+    end;
+    test := '12. utan läst repo håller ett obekräftat antagande en del utan kod väntande; ett antagande om en ny fil gör det inte';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 13. (Qodo, hög) Ett avkortat träd bevisar inte att en fil saknas: en fil som lästes direkt räknas som befintlig,
+    --     och en sökväg som inte syns ger repo_ofullstandigt (delen väntar och bekräftas vid omplaneringen), inte sokvag_saknas.
+    msg := null;
+    insert into agent_tasks (goal, workspace_id, status, claimed_by, claimed_at)
+    values ('[TEXTLÄGE] [OMPLANERA ' || pl || '] Prov 13.', (select id from zeus_workspaces where slug = 'zeus'), 'claimed', w, now())
+    returning id into t5;
+    begin
+      perform zeus_repo_lasning_spara(t5, w, jsonb_build_object('status', 'ok', 'repo', v_repo, 'sha', v_sha, 'gren', 'main',
+                                      'sokvagar', jsonb_build_array('README.md'), 'lasta', '[]'::jsonb, 'trunkerad', true));
+      perform zeus_repo_lasning_spara(t5, w, jsonb_build_object('status', 'ok', 'repo', v_repo, 'sha', v_sha,
+                                      'sokvagar', jsonb_build_array('README.md'), 'lasta', jsonb_build_array('src/djup/motor.js'),
+                                      'trunkerad', true));
+      select * into l from zeus_repo_lasningar where task_id = t5;
+      if not ('src/djup/motor.js' = any(l.lasta)) then
+        msg := 'filen som lästes direkt i det avkortade trädet sparades inte';
+      elsif zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 1, 'sokvagar', jsonb_build_array('src/djup/motor.js'),
+                                                           'kalla', jsonb_build_object('lasning', l.id))) is not null then
+        msg := 'en fil som lästes direkt räknades inte som befintlig: '
+               || zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 1, 'sokvagar', jsonb_build_array('src/djup/motor.js'),
+                                                                 'kalla', jsonb_build_object('lasning', l.id)));
+      elsif coalesce(zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 1, 'sokvagar', jsonb_build_array('src/djup/annan.js'),
+                                                                    'kalla', jsonb_build_object('lasning', l.id))), '')
+            not like 'repo_ofullstandigt:%src/djup/annan.js%' then
+        msg := 'en sökväg utanför det avkortade trädet blev inte repo_ofullstandigt: '
+               || coalesce(zeus_byggdel_kallhinder(pl, jsonb_build_object('nr', 1, 'sokvagar', jsonb_build_array('src/djup/annan.js'),
+                                                                          'kalla', jsonb_build_object('lasning', l.id))), 'inget hinder');
+      elsif position('repo_ofullstandigt' in zeus_byggdel_omplaneringsmal(pl)) = 0 then
+        msg := 'omplaneringens mål säger inte hur ett avkortat träd bekräftas';
+      end if;
+    exception when others then
+      msg := coalesce(msg, 'det avkortade trädet nekades: ' || sqlerrm);
+    end;
+    test := '13. ett avkortat träd: en direkt läst fil räknas som befintlig, en osynlig sökväg ger repo_ofullstandigt (inte sokvag_saknas)';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 14. (Qodo, medel) Samtidighet: uppföljningen av en läsning och svepet för en plan tar ett transaktionslås per
+    --     projekt respektive plan (två läsfel lägger inte två åtkomstuppdrag, två svep inte två uppdrag).
+    perform zeus_kallatkomst_folj((select id from zeus_repo_lasningar where task_id = t5));
+    perform zeus_kallatkomst_svep_plan(pl);
+    msg := case
+      when not exists (select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and classid = 2501
+                         and objid = (hashtext(p::text)::bigint & 4294967295)::oid and objsubid = 2)
+        then 'uppföljningen tog inget lås per projekt'
+      when not exists (select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and classid = 2502
+                         and objid = (hashtext(pl::text)::bigint & 4294967295)::oid and objsubid = 2)
+        then 'svepet tog inget lås per plan'
+    end;
+    test := '14. uppföljningen låser per projekt och svepet per plan';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', '', true);
@@ -1147,8 +1267,8 @@ begin
     end if;
   end;
 
-  -- 12. Rättigheter: bara exekveraren läser repot och sparar läsningen; tabellerna når ingen API-roll.
-  test := '12. rättigheter: service_role når bara zeus_repo_for_uppdrag och zeus_repo_lasning_spara; tabellerna är stängda';
+  -- 15. Rättigheter: bara exekveraren läser repot och sparar läsningen; tabellerna når ingen API-roll.
+  test := '15. rättigheter: service_role når bara zeus_repo_for_uppdrag och zeus_repo_lasning_spara; tabellerna är stängda';
   ok := has_function_privilege('service_role', 'zeus_repo_for_uppdrag(uuid,uuid)', 'execute')
     and has_function_privilege('service_role', 'zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'execute')

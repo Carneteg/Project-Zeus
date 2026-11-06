@@ -102,6 +102,33 @@ class Planeringen(unittest.TestCase):
         self.assertEqual(sparat[-1]["lasta"], ["README.md"], "lästa filer sparas efter körningen")
         self.assertEqual(row["status"], "completed")
 
+    def test_lasta_filer_sparas_aven_nar_korningen_kastar(self):
+        """Qodo (medel): lästa filer sparas i en finally runt körningen, innan uppdraget markeras som misslyckat."""
+        lasare = FakeLasare()
+        repo_las.oppna = lambda *a: lasare
+        ordning = []
+        db = DB()
+        orig = worker.set_task_status
+
+        def status(client, task_id, falt, **kw):
+            ordning.append((falt.get("status"), len(db.anrop)))
+            return orig(client, task_id, falt, **kw)
+
+        def run_agent(goal, **kw):
+            kw["board_ops"]["repo_las"]({"sokvag": "src/app.js"})
+            raise RuntimeError("modellen föll")
+        worker.set_task_status = status
+        try:
+            row = self.kor(db, run_agent)
+        finally:
+            worker.set_task_status = orig
+        sparat = self.sparat(db)
+        self.assertEqual(sparat[-1]["lasta"], ["src/app.js"], "lästa filer sparades inte när körningen kastade")
+        self.assertEqual(row["status"], "failed")
+        sista_spar = max(i for i, (n, a) in enumerate(db.anrop) if n == "zeus_repo_lasning_spara")
+        fore_fel = next(n for st, n in ordning if st == "failed")
+        self.assertLess(sista_spar, fore_fel, "lästa filer ska sparas medan uppdraget ännu körs")
+
     def test_ett_lasfel_sparas_och_planeringen_fortsatter_utan_gissningar(self):
         def fel(*a):
             raise repo_las.RepoLasFel("ingen_nyckel", "appens nyckel finns inte i den här körningens miljö")

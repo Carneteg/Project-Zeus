@@ -3828,43 +3828,46 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 log_db_event(client, "task_resumed_from_step", {"steg": "agent", "commit": cp["sha"]},
                              task_id=task_id, worker_id=worker_id)
                 print(f"  Återupptas från ett verifierat steg: agentens arbete ({cp['sha'][:12]}).")
-        with (lev.inside() if lev else contextlib.nullcontext()):
-            outcome = {"status": "completed", "summary": avstamd} if avstamd is not None else {
-                "status": "completed", "summary": resumed.get("summary")} if resumed else (runner or agent.run_agent)(
-                run_goal,
-                approval_handler=make_approval_handler(
-                    client, worker_id, task_id, timeout_seconds,
-                    getattr(lev, "dir", None) if lev else None
-                ),
-                abort_check=make_abort_check(client, worker_id, task_id),
-                on_event=on_event,
-                model=run_model,
-                effort=run_effort,
-                nudge_check=make_nudge_reader(client, task_id),
-                board_ops=(repo_ops if repo_ops is not None
-                           else make_board_ops(client, worker_id, task_id)
-                           if BOARD_MODE_MARKER in goal and not task.get("rad_id")
-                           else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")))
-                           if underlag and not task.get("rad_id")
-                           else make_systemkarta_ops(client, task_id, karta_underlag.get("project_id"))
-                           if karta_underlag and not task.get("rad_id")
-                           else make_fordelning_ops(client, task_id)
-                           if fordelning_underlag and not task.get("rad_id")
-                           else make_fordelning_beslut_ops(client, task_id, beslut_underlag["forslag"]["id"])
-                           if beslut_underlag and not task.get("rad_id")
-                           else make_idea_ops(client, task_id)
-                           if IDEA_SCOUT_MARKER in goal and task.get("schedule_id")
-                           and not task.get("rad_id")
-                           else make_utskick_ops(client, task_id)
-                           if UTSKICK_MARKER in goal and task.get("schedule_id")
-                           and not task.get("rad_id")
-                           else make_projekt_ops(client, task_id, lev, worker_id, klar_begaran)
-                           if task.get("projekt_id") and not task.get("rad_id") else None),
-                **extra,
-            )
-
-        if repo_lasare is not None:  # 250: lästa filer sparas före utfallet, som triggern läser
-            spara_repo_lasta(client, task_id, worker_id, repo_lasare)
+        try:
+            with (lev.inside() if lev else contextlib.nullcontext()):
+                outcome = {"status": "completed", "summary": avstamd} if avstamd is not None else {
+                    "status": "completed", "summary": resumed.get("summary")} if resumed else (runner or agent.run_agent)(
+                    run_goal,
+                    approval_handler=make_approval_handler(
+                        client, worker_id, task_id, timeout_seconds,
+                        getattr(lev, "dir", None) if lev else None
+                    ),
+                    abort_check=make_abort_check(client, worker_id, task_id),
+                    on_event=on_event,
+                    model=run_model,
+                    effort=run_effort,
+                    nudge_check=make_nudge_reader(client, task_id),
+                    board_ops=(repo_ops if repo_ops is not None
+                               else make_board_ops(client, worker_id, task_id)
+                               if BOARD_MODE_MARKER in goal and not task.get("rad_id")
+                               else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")))
+                               if underlag and not task.get("rad_id")
+                               else make_systemkarta_ops(client, task_id, karta_underlag.get("project_id"))
+                               if karta_underlag and not task.get("rad_id")
+                               else make_fordelning_ops(client, task_id)
+                               if fordelning_underlag and not task.get("rad_id")
+                               else make_fordelning_beslut_ops(client, task_id, beslut_underlag["forslag"]["id"])
+                               if beslut_underlag and not task.get("rad_id")
+                               else make_idea_ops(client, task_id)
+                               if IDEA_SCOUT_MARKER in goal and task.get("schedule_id")
+                               and not task.get("rad_id")
+                               else make_utskick_ops(client, task_id)
+                               if UTSKICK_MARKER in goal and task.get("schedule_id")
+                               and not task.get("rad_id")
+                               else make_projekt_ops(client, task_id, lev, worker_id, klar_begaran)
+                               if task.get("projekt_id") and not task.get("rad_id") else None),
+                    **extra,
+                )
+        finally:
+            # 250: lästa filer sparas före utfallet (som triggern läser), och även när körningen kastar
+            # (Qodo): granskningen ska se vilka filer planeraren faktiskt läste.
+            if repo_lasare is not None:
+                spara_repo_lasta(client, task_id, worker_id, repo_lasare)
         status_map = {
             "completed": "completed",
             "aborted": "cancelled",

@@ -147,14 +147,20 @@ class RepoLasare:
         traff = [p for p in self.sokvagar if p.startswith(prefix)]
         return {'success': True, 'repo': self.repo, 'sha': self.sha, 'antal': len(traff),
                 'sokvagar': traff[:MAX_LISTA], 'avkortad': len(traff) > MAX_LISTA or self.trunkerad,
-                'message': ('Trädet vid den fasta commiten. Hänvisa bara till sökvägar som finns här; '
+                'message': ('Trädet vid den fasta commiten är avkortat: en fil som inte står här kan ändå finnas. '
+                            'Läs varje befintlig sökväg du anger med repo_las (då räknas den som bekräftad); '
+                            'nya filer anges i delens "nya".' if self.sha and self.trunkerad else
+                            'Trädet vid den fasta commiten. Hänvisa bara till sökvägar som finns här; '
                             'nya filer anges i delens "nya".' if self.sha else
                             'Repot är tomt: alla filer är nya och anges i delens "nya".')}
 
     def las(self, path):
         if not sokvag_ok(path):
             return {'success': False, 'message': 'Ogiltig sökväg. Ange en relativ sökväg från repo_lista.'}
-        if path not in self._finns:
+        # Qodo: ett avkortat träd (GitHub markerade det, eller fler än MAX_SOKVAGAR filer) bevisar inte att en fil
+        # saknas. Då läses filen direkt vid den fasta commiten; finns den räknas den som läst (lasta), och databasen
+        # godtar den som befintlig (zeus_repo_lasning_spara, zeus_byggdel_kallhinder).
+        if path not in self._finns and not self.trunkerad:
             return {'success': False, 'message': f'{path} finns inte i repot vid {str(self.sha)[:12]}. '
                                                  'Använd repo_lista; gissa aldrig en sökväg.'}
         if HEMLIG.search(path):
@@ -166,8 +172,18 @@ class RepoLasare:
                                     MAX_FIL + 1, raw=True)
         except RepoLasFel as e:
             return {'success': False, 'message': e.orsak}
+        if status == 404 and path not in self._finns:
+            return {'success': False, 'message': f'{path} finns inte i repot vid {str(self.sha)[:12]} '
+                                                 '(läst direkt, trädet är avkortat).'}
         if status != 200:
             return {'success': False, 'message': f'Filen gick inte att läsa ({status}).'}
+        if path not in self._finns and raw[:1] in (b'[', b'{'):
+            # En mapp (GitHub svarar med en lista) eller något annat än en fil: inte bekräftad som fil.
+            try:
+                if isinstance(json.loads(raw), list):
+                    return {'success': False, 'message': f'{path} är en mapp, inte en fil.'}
+            except Exception:
+                pass
         if len(raw) > MAX_FIL:
             return {'success': False, 'message': f'Filen är större än {MAX_FIL} byte.'}
         if b'\x00' in raw[:8192]:
@@ -236,7 +252,8 @@ def block(lasare=None, fel=None):
                     + regler)
         return ('\n\n=== PROJEKTETS REPO (250) ===\nRepot ' + lasare.repo + ' är läst vid commit ' + lasare.sha
                 + ' (gren ' + str(lasare.gren) + ', ' + str(len(lasare.sokvagar)) + ' filer'
-                + (', trädet avkortat' if lasare.trunkerad else '') + '). Läs det med repo_lista och repo_las, '
+                + (', trädet avkortat: läs varje befintlig sökväg du anger med repo_las, annars väntar delen'
+                   if lasare.trunkerad else '') + '). Läs det med repo_lista och repo_las, '
                 'inte med fetch_url (repot är privat). Läs minst README eller motsvarande och de filer delarna '
                 'bygger på innan du föreslår sökvägar.' + regler)
     return ('\n\n=== PROJEKTETS REPO (250) ===\nRepot gick inte att läsa: ' + str(getattr(fel, 'orsak', 'okänt fel'))
