@@ -323,6 +323,32 @@ class Skriptet(unittest.TestCase):
                 self.assertEqual(kod, 2)
                 self.assertNotIn("projekt=ship", utdata)
 
+    def test_valj_nekar_konfiguration_i_varje_rotmapp(self):
+        for namn in ("vercel.ts", "vercel.cjs", "admin/now.json", "ship/vercel.mts", "sites-admin/vercel.js",
+                     "admin/VERCEL.TS"):
+            with self.subTest(namn=namn):
+                self.setUp()
+                head = self.commit({"admin/index.html": "x\n", namn: "export default {}\n"})
+                kod, utdata, _ = self.valj(head)
+                self.assertEqual(kod, 2)
+                self.assertNotIn("projekt=", utdata)
+
+    def test_valj_godtar_vercel_ts_djupare_ner(self):
+        # Delad Supabase-kod (#544) heter vercel.ts men läses aldrig av Vercel CLI.
+        for namn in ("supabase/functions/_shared/vercel.ts", "admin/lib/vercel.ts", "ship/a/now.json"):
+            with self.subTest(namn=namn):
+                self.setUp()
+                head = self.commit({"admin/index.html": "x\n", namn: "export const x = 1;\n"})
+                kod, utdata, ut = self.valj(head)
+                self.assertEqual(kod, 0)
+                self.assertIn("projekt=admin", utdata)
+                self.assertTrue((ut / namn).exists())
+
+    def test_nastlad_vercel_mapp_nekas_fortfarande(self):
+        head = self.commit({"admin/index.html": "x\n", "supabase/.vercel/project.json": "{}\n"})
+        kod, _, _ = self.valj(head)
+        self.assertEqual(kod, 2)
+
     def test_ogiltig_sha_nekas(self):
         kod = vf.main(["valj", "--repo", str(self.repo), "--gren", "zeus/b-1", "--bas", "main", "--head", self.bas,
                        "--ut", "x"])

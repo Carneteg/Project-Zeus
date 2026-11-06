@@ -35,17 +35,25 @@ export type Fel = keyof typeof FEL_HTTP;
 // Leverantörer som den här koden kan anropa (contracts/providers.json,
 // kan_anropas_av_vaxeln). Det är en egenskap hos koden, inte en inställning:
 // övriga leverantörer i routningen hoppas över och loggas (0.8).
-export const IMPLEMENTERADE = ["anthropic", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"];
+// 244 (Tobias 2026-11-06: "bygg så att open ai och ai studio också kan bygga"): openai och gemini_aistudio, i samma
+// ordning som contracts/providers.json (kontraktstestet jämför listorna).
+export const IMPLEMENTERADE = ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"];
 
 // Leverantörer som anropas i OpenAI-format (översätts i core.ts). Gemini via
 // Vertex AI (_shared/vertex.ts) använder samma format med egen inloggning och adress.
 // Övriga implementerade använder Anthropics Messages API.
 // 225: DeepSeek och Xiaomi MiMo (docs/specs/MODELLROLLER.md) i OpenAI-format. Bilder översätts inte än, så
 // MiMos bild-, ljud- och videoförmåga används inte genom växeln; ett sådant anrop hoppar över modellen.
-export const OPENAI_FORMAT = ["mistral", "moonshot", "deepseek", "xiaomi_mimo"];
+// 244: OpenAI (Chat Completions på api.openai.com) och Gemini via AI Studio (Googles OpenAI-kompatibla endpoint på
+// generativelanguage.googleapis.com, nyckeln som Bearer) går i samma format; se openAIHeaders i core.ts.
+export const OPENAI_FORMAT = ["openai", "gemini_aistudio", "mistral", "moonshot", "deepseek", "xiaomi_mimo"];
 
-// 225 (granskningen P2-1): de här leverantörerna får bara ett anrop som uttryckligen sätter
-// utan_personuppgifter: true, så länge zeus_providers.personuppgifter_ok är false för dem. Utan flaggan hoppas de
-// över, även som reserv. Regeln gäller i dag bara de nya leverantörerna: att låta den gälla Moonshot, Mistral och
-// övriga med personuppgifter_ok = false ändrar nuvarande byggvägar och är ett eget ägarbeslut.
-export const PERSONUPPGIFTSSPARR = ["deepseek", "xiaomi_mimo"];
+// 228 (Tobias 2026-11-05: spärren för personuppgifter tas bort, för alla leverantörer): växeln har ingen
+// personuppgiftsspärr. 225:s PERSONUPPGIFTSSPARR, personuppgiftSkip och fältet utan_personuppgifter är borttagna, så
+// spärren kan inte komma tillbaka genom en flagga i databasen. Ett anrop med fältet nekas som okänt fält.
+
+// 241 (Tobias 2026-11-06: "jag säger att deepseek och xiao är okey att hantera det hela ändå, så inga begränsningar"):
+// växeln har ingen kunddataspärr. 228:s KUNDDATASPARR, KUNDDATA_VILLKOR, kunddataSkip och cellundantaget (nyckeln
+// för DeepSeek och MiMo i arbetsytan zeus) är borttagna; DeepSeek och MiMo prövas som alla andra leverantörer, med
+// anropets arbetsyta, dess tillåtna leverantörer och dess nyckel. Klassen las-stor går fortfarande bara till Vertex
+// AI i EU, och ingen nyckel skickas till någon leverantör (containsSecret).

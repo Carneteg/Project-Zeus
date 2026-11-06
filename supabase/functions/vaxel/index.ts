@@ -18,7 +18,8 @@
 //   6. kostnaden RESERVERAS i zeus_vaxel_log; databasens triggers stoppar
 //      budget 0, över budget, isolering, lås, otillåten leverantör, dubblett
 //   7. leverantören anropas (Anthropics format, eller OpenAI-format för
-//      Mistral och Gemini via Vertex AI i EU, översatt fram och tillbaka);
+//      OpenAI, Gemini via AI Studio, Mistral, Moonshot, DeepSeek, MiMo och
+//      Gemini via Vertex AI i EU, översatt fram och tillbaka);
 //      svarar den inte, saknar krediter eller avvisar nyckeln prövas nästa
 //      modell; de två sista sätter nyckelns status (zeus_edge_report_check)
 //   8. loggraden avslutas med verkliga tokens och kostnad
@@ -36,7 +37,7 @@
 // routningen; svaret och loggraderna har då klassen las-stor. Kan Vertex EU inte
 // anropas blir svaret las_stor_eu_nere (503) utan något annat försök (hårt stopp).
 import {
-  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
+  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, openAIHeaders, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
@@ -241,7 +242,9 @@ Deno.serve(async (req: Request) => {
     }
     if (!order.length && !lasStor) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
     const prices = await db("zeus_model_prices_idag?select=*") as Price[];
-    const aktiva = await db("zeus_providers?aktiv=is.true&select=id,personuppgifter_ok") as { id: string; personuppgifter_ok?: unknown }[];
+    const aktiva = await db("zeus_providers?aktiv=is.true&select=id") as { id: string }[];
+    // 241 (Tobias 2026-11-06, "inga begränsningar"): ingen kunddataspärr. DeepSeek och MiMo prövas som alla andra
+    // leverantörer mot anropets arbetsyta; växeln läser varken uppdragets datakategori eller Zeus egen cell.
     // Tobias 2026-10-18: bara leverantörer som är tillgängliga. Den nyaste
     // aktiva nyckeln per slag är den växeln läser (zeus_edge_read_secret).
     // Går statusen inte att läsa prövas leverantörerna som förut.
@@ -277,7 +280,7 @@ Deno.serve(async (req: Request) => {
       const route = order[i];
       const steg = Math.min(i + 1, 10);
       const price = prices.find((p) => p.provider === route.provider && p.model === route.model);
-      const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price, r.utan_personuppgifter);
+      const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);
       if (reason) { await skip(route, steg, reason); continue; }
       // Policy v1 is opt-in until attestations and activation are installed
       // atomically. Neither a catalog flag nor a saved key is a live receipt.
@@ -422,7 +425,7 @@ Deno.serve(async (req: Request) => {
           method: "POST",
           signal: AbortSignal.timeout(timeoutMs),
           headers: openai
-            ? { Authorization: `Bearer ${key}`, "content-type": "application/json" }
+            ? openAIHeaders(route.provider, key)
             : { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
           body: JSON.stringify(payload),
         });
@@ -472,9 +475,27 @@ Deno.serve(async (req: Request) => {
             : details && typeof details === "object"
             ? ((details as Record<string, unknown>).cached_tokens ?? 0)
             : null;
-          if (!token(cached) || (cached as number) > (raw.prompt_tokens as number)) {
+          // 244: OpenAI:s cacheskrivning ingår i prompt_tokens; ett otolkbart värde eller en summa över
+          // prompt_tokens behåller reservationen (aldrig en gissning nedåt).
+          const write = details === undefined
+            ? 0
+            : details && typeof details === "object"
+            ? ((details as Record<string, unknown>).cache_write_tokens ?? 0)
+            : null;
+          // OpenAI:s 12-timmarscache kostar 2,5 × inpriset att skriva; växeln räknar bara 30-minuterscachen
+          // (1,25 ×). Kommer 12-timmarsskrivning ändå behålls reservationen.
+          const ttl12 = details && typeof details === "object"
+            ? (((details as Record<string, unknown>).cache_write_tokens_details ?? {}) as Record<string, unknown>).ttl_12h_tokens
+            : undefined;
+          if (ttl12 !== undefined && ttl12 !== 0) throw new Error("usage_missing");
+          if (!token(cached) || !token(write) ||
+              (cached as number) + (write as number) > (raw.prompt_tokens as number)) {
             throw new Error("usage_missing");
           }
+          if (raw.total_tokens !== undefined && !token(raw.total_tokens)) throw new Error("usage_missing");
+          // AI Studio (Gemini) kan lämna tankens tokens utanför completion_tokens; de syns bara i total_tokens.
+          // Saknas total_tokens behålls reservationen i stället för att tanken räknas bort.
+          if (route.provider === "gemini_aistudio" && raw.total_tokens === undefined) throw new Error("usage_missing");
         } else {
           for (const k of ["cache_read_input_tokens", "cache_creation_input_tokens"]) {
             if (raw[k] !== undefined && !token(raw[k])) throw new Error("usage_missing");

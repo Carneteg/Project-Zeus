@@ -1,5 +1,5 @@
 {
-  "description": "Leverantörskatalog. kan_anropas_av_vaxeln är en äldre flagga för implementerad adapter, aldrig live-tillgänglighet. availability skiljer katalog, implementation, lokala test och verifierad drift. Saknat livebevis är false; aktiva nycklar, puls och abonnemang räknas inte som bevis.",
+  "description": "Leverantörskatalog. kan_anropas_av_vaxeln är en äldre flagga för implementerad adapter, aldrig live-tillgänglighet. availability skiljer katalog, implementation, lokala test och verifierad drift. Saknat livebevis är false; aktiva nycklar, puls och abonnemang räknas inte som bevis. personuppgifter_ok är bara information (228) och är true för alla; 241 (Tobias 2026-11-06: \"jag säger att deepseek och xiao är okey att hantera det hela ändå, så inga begränsningar\") tar bort kunddataspärren för deepseek och xiaomi_mimo.",
   "leverantorer": [
     {
       "id": "anthropic",
@@ -26,14 +26,14 @@
       "region": "us",
       "nyckelformat": "api_nyckel",
       "personuppgifter_ok": true,
-      "kan_anropas_av_vaxeln": false,
+      "kan_anropas_av_vaxeln": true,
       "availability": {
         "catalogued": true,
-        "implemented": false,
-        "tested": false,
+        "implemented": true,
+        "tested": true,
         "live_verified": false,
         "callable": false,
-        "execution_path": "catalogue_only",
+        "execution_path": "vaxel",
         "live_evidence": null
       }
     },
@@ -43,15 +43,15 @@
       "api": "gemini",
       "region": "global",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
-      "kan_anropas_av_vaxeln": false,
+      "personuppgifter_ok": true,
+      "kan_anropas_av_vaxeln": true,
       "availability": {
         "catalogued": true,
-        "implemented": false,
-        "tested": false,
+        "implemented": true,
+        "tested": true,
         "live_verified": false,
         "callable": false,
-        "execution_path": "catalogue_only",
+        "execution_path": "vaxel",
         "live_evidence": null
       }
     },
@@ -79,7 +79,7 @@
       "api": "openai_chat",
       "region": "cn",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": true,
       "availability": {
         "catalogued": true,
@@ -97,7 +97,7 @@
       "api": "openai_chat",
       "region": "us",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": false,
       "availability": {
         "catalogued": true,
@@ -115,7 +115,7 @@
       "api": "openai_chat",
       "region": "eu",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": false,
       "availability": {
         "catalogued": true,
@@ -133,7 +133,7 @@
       "api": "openai_chat",
       "region": "eu",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": true,
       "availability": {
         "catalogued": true,
@@ -151,7 +151,7 @@
       "api": "jev",
       "region": "okand",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": false,
       "availability": {
         "catalogued": true,
@@ -169,7 +169,7 @@
       "api": "openai_chat",
       "region": "cn",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": true,
       "availability": {
         "catalogued": true,
@@ -187,7 +187,7 @@
       "api": "openai_chat",
       "region": "okand",
       "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": false,
+      "personuppgifter_ok": true,
       "kan_anropas_av_vaxeln": true,
       "availability": {
         "catalogued": true,

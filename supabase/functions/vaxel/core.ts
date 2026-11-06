@@ -1,10 +1,10 @@
 // Växelns rena logik: inget nätverk, ingen databas. Testas i vaxel_test.ts.
-import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER, PERSONUPPGIFTSSPARR } from "./contract.ts";
+import { CONTRACT_VERSION, type Fel, FEL_HTTP, IMPLEMENTERADE, KLASSER } from "./contract.ts";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
-const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "utan_personuppgifter", "underkannanden", "trace_id",
+const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
   "prompt_version", "idempotency_key", "exekverare", "request"];
 const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config"];
 
@@ -22,8 +22,6 @@ export type VaxelRequest = {
   task_id?: string | null;
   klass: string;
   kritisk?: boolean;
-  /** 225: anroparen intygar att anropet inte bär personuppgifter, kunddata, leads eller ägarens fritext. Standard false. */
-  utan_personuppgifter?: boolean;
   underkannanden?: number;
   trace_id: string;
   prompt_version: string;
@@ -92,7 +90,6 @@ export function validateRequest(body: unknown): string[] {
   if (b.task_id != null && !(typeof b.task_id === "string" && UUID.test(b.task_id))) e.push("ogiltigt task_id");
   if ("klass" in b && !(KLASSER as readonly string[]).includes(b.klass as string)) e.push("okänd klass");
   if ("kritisk" in b && typeof b.kritisk !== "boolean") e.push("kritisk ska vara true/false");
-  if ("utan_personuppgifter" in b && typeof b.utan_personuppgifter !== "boolean") e.push("utan_personuppgifter ska vara true/false");
   if ("underkannanden" in b && !(Number.isInteger(b.underkannanden) && (b.underkannanden as number) >= 0 &&
       (b.underkannanden as number) <= 10)) {
     e.push("underkannanden ska vara 0–10");
@@ -541,30 +538,12 @@ export function skipReason(route: Route, allowed: string[], activeProviders: str
   return null;
 }
 
-/** 225 (P2-1): en leverantör i PERSONUPPGIFTSSPARR hoppas över om anropet inte uttryckligen sätter
- *  utan_personuppgifter: true, eller om inte ägaren har satt personuppgifter_ok för leverantören. Gäller varje
- *  steg i kaskaden, även reserven, toppmodellerna och ett modellås. */
-export function personuppgiftSkip(route: Route, utanPersonuppgifter: unknown, personuppgifterOk: string[]): string | null {
-  if (!PERSONUPPGIFTSSPARR.includes(route.provider)) return null;
-  if (personuppgifterOk.includes(route.provider)) return null;
-  if (utanPersonuppgifter === true) return null;
-  return "leverantören tar inte emot personuppgifter och anropet saknar utan_personuppgifter: true";
-}
-
-/** 225: leverantörerna där ägaren har satt personuppgifter_ok. Bara exakt true räknas; false, null och ett saknat
- *  fält räknas inte. */
-export function personuppgifterOk(aktiva: { id: string; personuppgifter_ok?: unknown }[]): string[] {
-  return aktiva.filter((p) => p.personuppgifter_ok === true).map((p) => p.id);
-}
-
-/** Ett steg i kaskaden: skipReason först, sedan personuppgiftsspärren (225). null betyder att modellen kan anropas. */
-export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string; personuppgifter_ok?: unknown }[],
-                           price: Price | undefined, utanPersonuppgifter: unknown): string | null {
-  const reason = skipReason(route, allowed, aktiva.map((p) => p.id), price);
-  if (reason) return reason;
-  const pu = personuppgiftSkip(route, utanPersonuppgifter, personuppgifterOk(aktiva));
-  if (pu) return pu;
-  return null;
+/** Ett steg i kaskaden: skipReason. Ingen personuppgiftsspärr (228, Tobias 2026-11-05) och ingen kunddataspärr
+ *  (241, Tobias 2026-11-06: "jag säger att deepseek och xiao är okey att hantera det hela ändå, så inga
+ *  begränsningar"): DeepSeek och MiMo prövas som alla andra leverantörer, mot anropets arbetsyta.
+ *  null betyder att modellen kan anropas. Gäller varje steg: förstahand, reserv, toppmodeller och orderlås. */
+export function kaskadSkip(route: Route, allowed: string[], aktiva: { id: string }[], price: Price | undefined): string | null {
+  return skipReason(route, allowed, aktiva.map((p) => p.id), price);
 }
 
 /** Ett heltal ur zeus_installningar, eller kodens standardvärde om raden saknas. */
@@ -723,7 +702,7 @@ export function serviceRoleCaller(
   }
 }
 
-// ================================================================ OpenAI-formatet (Mistral)
+// ================================================================ OpenAI-formatet (Mistral, Moonshot, DeepSeek, MiMo, OpenAI, Gemini)
 
 // Kontraktets anrop och svar har Anthropics format (contracts/vaxel/). En
 // leverantör med api openai_chat får anropet översatt hit och svaret
@@ -739,7 +718,27 @@ export const OPENAI_BAS: Record<string, string> = {
   // 225: DeepSeeks OpenAI-format ligger på roten (api-docs.deepseek.com), MiMo på /v1 (mimo.mi.com).
   deepseek: "https://api.deepseek.com",
   xiaomi_mimo: "https://api.xiaomimimo.com/v1",
+  // 244: OpenAI Chat Completions och Googles OpenAI-kompatibla Gemini-endpoint (AI Studio).
+  openai: "https://api.openai.com/v1",
+  gemini_aistudio: "https://generativelanguage.googleapis.com/v1beta/openai",
 };
+
+/** Leverantörer vars nyckel bara får gå till den fasta, officiella adressen i OPENAI_BAS. En inställning
+ *  leverantor.<id>.bas_url läses inte för dem, så databasen kan aldrig styra om nyckeln till en annan värd. */
+export const OPENAI_FAST_ADRESS = ["moonshot", "openai", "gemini_aistudio"];
+
+/** 244: Gemini-modellerna (Vertex AI och AI Studio) i OpenAI-format. Gemini 3 kräver en tankesignatur på det första
+ *  verktygsanropet i varje assistentsteg som skickas tillbaka; kontraktets format bär ingen, så Googles dokumenterade
+ *  ersättningsvärde skickas (se toOpenAIChat). */
+export const GEMINI_OPENAI = ["gemini_vertex_eu", "gemini_aistudio"];
+export const GEMINI_SIGNATUR_ERSATTNING = "skip_thought_signature_validator";
+
+/** 244: rubrikerna till leverantören i OpenAI-format. Alla, även AI Studio, tar nyckeln som Bearer: Googles
+ *  OpenAI-kompatibla endpoint dokumenterar bara Authorization: Bearer (aistudio.google.com/docs/openai). Nyckeln
+ *  skickas aldrig i adressen, så att den inte hamnar i loggar. Vertex AI får en åtkomsttoken som Bearer. */
+export function openAIHeaders(_provider: string, key: string): Record<string, string> {
+  return { Authorization: `Bearer ${key}`, "content-type": "application/json" };
+}
 
 /** 225: leverantörens egna adresser. Nyckeln får bara lämna funktionen dit, även om inställningen
  *  leverantor.<id>.bas_url ändras (databasen prövar samma mönster, men koden litar inte på den ensam). */
@@ -748,8 +747,9 @@ export const OPENAI_EGNA_ADRESSER: Record<string, RegExp> = {
   xiaomi_mimo: /^https:\/\/api\.xiaomimimo\.com\/v1$/,
 };
 
-/** 225: MiMo tar taket på svaret som max_completion_tokens (mimo.mi.com, Chat Completions). */
-const MAX_COMPLETION_TOKENS = ["xiaomi_mimo"];
+/** 225: MiMo tar taket på svaret som max_completion_tokens (mimo.mi.com, Chat Completions). 244: OpenAI likaså
+ *  (max_tokens är avvecklat i Chat Completions och fungerar inte med resonerande modeller). */
+const MAX_COMPLETION_TOKENS = ["xiaomi_mimo", "openai"];
 
 type Block = Record<string, unknown>;
 const blocks = (c: unknown): Block[] =>
@@ -793,8 +793,12 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
     for (const b of blocks(m.content)) {
       if (b.type === "text") texts.push(String(b.text ?? ""));
       else if (b.type === "tool_use" && m.role === "assistant") {
+        // 244: Gemini 3 nekar ett återskickat verktygsanrop utan tankesignatur (HTTP 400). Bara det första anropet i
+        // steget bär den; ersättningsvärdet är Googles eget för historik som saknar signaturen.
+        const signatur = provider && GEMINI_OPENAI.includes(provider) && calls.length === 0
+          ? { extra_content: { google: { thought_signature: GEMINI_SIGNATUR_ERSATTNING } } } : {};
         calls.push({ id: verktygsId(String(b.id)), type: "function",
-                     function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) } });
+                     function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) }, ...signatur });
       } else if (b.type === "tool_result" && m.role === "user") {
         const out = textOf(b.content ?? "");
         if (out === null) return { orsak: "ett verktygssvar innehåller annat än text" };
@@ -833,7 +837,10 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
 const STOP: Record<string, string> = { stop: "end_turn", length: "max_tokens", model_length: "max_tokens", tool_calls: "tool_use" };
 
 /** Leverantörens svar till kontraktets content, stop_reason och usage.
- *  Cachade tokens räknas som cacheläsning (priskatalogens cachepris). */
+ *  Cachade tokens räknas som cacheläsning (priskatalogens cachepris). 244: OpenAI rapporterar cacheskrivning
+ *  (prompt_tokens_details.cache_write_tokens, en del av prompt_tokens) som räknas till cachens skrivpris. Är
+ *  total_tokens större än prompt_tokens + completion_tokens (Gemini kan lämna tankens tokens utanför
+ *  completion_tokens) räknas skillnaden som utdata: hellre för högt än för lågt. */
 export function fromOpenAIChat(data: Record<string, unknown>): { content: Block[]; stop_reason: string | null; usage: Usage } {
   const choice = ((data.choices ?? []) as Record<string, unknown>[])[0] ?? {};
   const msg = (choice.message ?? {}) as Record<string, unknown>;
@@ -848,15 +855,20 @@ export function fromOpenAIChat(data: Record<string, unknown>): { content: Block[
     content.push({ type: "tool_use", id: String(c.id ?? ""), name: String(f.name ?? ""), input });
   }
   const u = (data.usage ?? {}) as Record<string, unknown>;
-  const cached = Number(((u.prompt_tokens_details ?? {}) as Record<string, unknown>).cached_tokens ?? 0) || 0;
+  const details = (u.prompt_tokens_details ?? {}) as Record<string, unknown>;
+  const cached = Number(details.cached_tokens ?? 0) || 0;
+  const write = Number(details.cache_write_tokens ?? 0) || 0;
   const prompt = Number(u.prompt_tokens ?? 0) || 0;
+  const completion = Number(u.completion_tokens ?? 0) || 0;
+  const total = Number(u.total_tokens ?? 0) || 0;
   const fr = choice.finish_reason as string | undefined;
   return {
     content,
     stop_reason: fr ? (STOP[fr] ?? fr) : null,
     usage: {
-      input_tokens: Math.max(prompt - cached, 0), output_tokens: Number(u.completion_tokens ?? 0) || 0,
+      input_tokens: Math.max(prompt - cached - write, 0), output_tokens: Math.max(completion, total - prompt),
       ...(cached ? { cache_read_input_tokens: cached } : {}),
+      ...(write ? { cache_creation_input_tokens: write } : {}),
     },
   };
 }
@@ -864,9 +876,9 @@ export function fromOpenAIChat(data: Record<string, unknown>): { content: Block[
 /** Adressen till leverantörens chat completions, ur inställningen
  *  leverantor.<id>.bas_url eller standardadressen. Bara https. */
 export function openAIUrl(provider: string, settings: Record<string, unknown>): string | null {
-  // Moonshots bearer-token får bara lämna funktionen till den officiella,
+  // Moonshots, OpenAI:s och AI Studios nycklar får bara lämna funktionen till den officiella,
   // fasta origin. Databasinställningar får inte styra om nyckeln till annan host.
-  if (provider === "moonshot") return `${OPENAI_BAS.moonshot}/chat/completions`;
+  if (OPENAI_FAST_ADRESS.includes(provider)) return `${OPENAI_BAS[provider]}/chat/completions`;
   const v = settings[`leverantor.${provider}.bas_url`];
   const bas = typeof v === "string" && v ? v : OPENAI_BAS[provider];
   if (!bas || !bas.startsWith("https://")) return null;

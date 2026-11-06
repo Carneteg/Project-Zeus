@@ -40,6 +40,11 @@ SHA = re.compile(r'^[0-9a-f]{40}$')
 CI_VANTA_S = 10 * 60
 CI_INTERVALL_S = 20
 MAX_DIFF = 60_000
+# GitHub Actions-jobb som körs på PR:en men inte är projektets prov och därför aldrig avgör CI-läget.
+# forhandsvisning: .github/workflows/zeus-forhandsvisning.yml, "Inte en obligatorisk kontroll". Den deployar
+# en förhandsvisning hos Vercel och kan bli röd av skäl som inte har med bygget att göra (PR #572-#574
+# underkändes bara för den). Den redovisas som information, som Vercels egna check runs.
+EJ_AVGORANDE_JOBB = frozenset({'forhandsvisning'})
 GIT_SAFE = {'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
 
 
@@ -184,6 +189,9 @@ class GitHub:
             app = (r.get('app') or {}).get('slug') if isinstance(r.get('app'), dict) else None
             if app not in (None, 'github-actions'):
                 info.append(f'{namn} ({app}, avgör inte): {slut or st}')
+                continue
+            if r.get('name') in EJ_AVGORANDE_JOBB:
+                info.append(f'{namn} (inte obligatorisk, avgör inte): {slut or st}')
                 continue
             egna += 1
             rader.append(f'{namn}: {slut or st}')
