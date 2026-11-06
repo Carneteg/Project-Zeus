@@ -1542,7 +1542,12 @@ class JevTypadeBeslut247(unittest.TestCase):
                   and styrkontrakt_version is null and styrkontrakt_sha256 is null)));""", sql)
         vakt = re.search(r"create or replace function public\.zeus_vaxel_styrkontrakt_guard\(\).*?end \$\$;", sql, re.S).group(0)
         self.assertIn("if new.styrkontrakt_undantag = 'jev_typat_beslut' and new.provider = 'jev' and new.klass = 'typat_beslut'\n"
-                      "     and new.styrkontrakt_version is null and new.styrkontrakt_sha256 is null then\n    return new;", vakt)
+                      "     and new.styrkontrakt_version is null and new.styrkontrakt_sha256 is null then\n"
+                      "    if new.task_id is not null and not exists (", vakt)
+        # Uppdraget bakom en undantagen rad prövas (granskningen av 247, P3): det ska bära växelns styrkontrakt.
+        gren = vakt.split("if new.task_id is not null and not exists (", 1)[1].split("    return new;\n  end if;", 1)[0]
+        self.assertIn("('zeus-governance-v2'::text, '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd'::text)", gren)
+        self.assertIn("raise exception 'vaxel_spärr: uppdraget bakom Jevs undantag saknar växelns styrkontrakt (247)';", gren)
         # Resten är 169:s vakt ordagrant (v2-bunden).
         v169 = re.search(r"create or replace function public\.zeus_vaxel_styrkontrakt_guard\(\).*?end \$\$;",
                          (MIGRATIONS / "169_retire_kain.sql").read_text(encoding="utf-8"), re.S).group(0)

@@ -38,7 +38,8 @@
 --    'jev_typat_beslut', som bara godtas för jev i typat_beslut och krävs där. Undantaget står i
 --    contracts/zeus/governance.undantag.v1.json (Tobias Jev-profil 2026-11-06; Tobias 2026-11-06: "580 skriv in
 --    undantaget"); governance.v1.json och dess sha256
---    är oförändrade. 169:s zeus_vaxel_styrkontrakt_guard kopieras i sin helhet med undantaget först (märkt 247).
+--    är oförändrade. 169:s zeus_vaxel_styrkontrakt_guard kopieras i sin helhet med undantaget först (märkt 247);
+--    ett uppdrag bakom en sådan rad måste finnas och bära växelns styrkontrakt.
 --
 -- Driftordning: migrationen först, sedan växeln (supabase/functions/vaxel) driftsatt om från samma commit. Mellan
 -- de två stegen är allt stängt för Jev: den gamla växeln känner inte klassen typat_beslut (400 okänd klass) och
@@ -131,9 +132,21 @@ create or replace function public.zeus_vaxel_styrkontrakt_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   -- 247: Jev i typat_beslut får aldrig styrkontraktet. Raden bär undantaget i stället för stämpeln
-  -- (zeus_vaxel_log_styrkontrakt_undantag_check binder det till jev och typat_beslut).
+  -- (zeus_vaxel_log_styrkontrakt_undantag_check binder det till jev och typat_beslut). Ett uppdrag bakom raden
+  -- prövas ändå: det ska finnas och bära växelns styrkontrakt, eftersom raden själv saknar stämpeln.
   if new.styrkontrakt_undantag = 'jev_typat_beslut' and new.provider = 'jev' and new.klass = 'typat_beslut'
      and new.styrkontrakt_version is null and new.styrkontrakt_sha256 is null then
+    if new.task_id is not null and not exists (
+      select 1 from public.agent_tasks t
+      join public.zeus_styrkontrakt k
+        on (k.version, k.sha256) =
+           (t.styrkontrakt_version, t.styrkontrakt_sha256)
+      where t.id = new.task_id
+        and (t.styrkontrakt_version, t.styrkontrakt_sha256) =
+            ('zeus-governance-v2'::text, '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd'::text)
+    ) then
+      raise exception 'vaxel_spärr: uppdraget bakom Jevs undantag saknar växelns styrkontrakt (247)';
+    end if;
     return new;
   end if;
   if new.styrkontrakt_version is null and new.styrkontrakt_sha256 is null
@@ -742,12 +755,13 @@ begin
     detalj := null; return next;
 
     -- 11. Styrkontraktets undantag (3b): Jevs rader i typat_beslut bär undantaget och ingen stämpel, också som växeln
-    --     skriver dem (service_role); undantaget godtas för ingen annan, och stämpeln krävs som förut för alla andra.
+    --     skriver dem (service_role); undantaget godtas för ingen annan, och stämpeln krävs som förut för alla andra;
+    --     ett uppdrag bakom Jevs rad ska finnas och bära växelns styrkontrakt. Två giltiga Jev-reservationer (taket +2).
     msg := null;
     perform zeus_jev_grind_testlage(ws);
     update zeus_installningar set varde = to_jsonb((select count(*) from zeus_vaxel_log l
         where l.workspace_id = ws and l.provider = 'jev' and l.status <> 'hoppad'
-          and (l.created_at at time zone 'Europe/Stockholm')::date = (now() at time zone 'Europe/Stockholm')::date) + 1)
+          and (l.created_at at time zone 'Europe/Stockholm')::date = (now() at time zone 'Europe/Stockholm')::date) + 12)
      where nyckel = 'jev.prov_per_dygn';
     if pg_get_functiondef('zeus_vaxel_styrkontrakt_guard()'::regprocedure)
        not like '%zeus-governance-v2%9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd%' then
@@ -779,8 +793,30 @@ begin
     end loop;
     -- Som växeln (service_role): Jevs rad med undantaget godtas, en hoppad också; en annan leverantör utan stämpel
     -- nekas av styrkontraktets spärr som förut, med stämpeln godtas den.
+    -- Ett uppdrag bakom Jevs rad prövas: det ska finnas och bära växelns styrkontrakt (det stämplas när det skapas).
+    rad := null;
+    begin
+      insert into agent_tasks (goal, workspace_id) values ('självtest 247', ws) returning id into rad;
+      if not exists (select 1 from agent_tasks where id = rad and styrkontrakt_version = 'zeus-governance-v2'
+                       and styrkontrakt_sha256 = '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd') then
+        msg := coalesce(msg || '; ', '') || 'självtestets uppdrag fick inte växelns styrkontrakt';
+      end if;
+    exception when others then msg := coalesce(msg || '; ', '') || 'självtestets uppdrag kunde inte skapas: ' || sqlerrm;
+    end;
     begin
       perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+      begin
+        insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare, beslutsschema_sha256, styrkontrakt_undantag)
+        values (ws, gen_random_uuid(), 'typat_beslut', 'jev', 'jev-1.13.0', 'reserverad', 0.01, 'selftest', avtryck, 'jev_typat_beslut');
+        msg := coalesce(msg || '; ', '') || 'Jevs undantag godtogs med ett uppdrag som inte finns';
+      exception when others then
+        if sqlerrm not like 'vaxel_spärr: uppdraget bakom Jevs undantag saknar växelns styrkontrakt%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
+      end;
+      begin
+        insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare, beslutsschema_sha256, styrkontrakt_undantag)
+        values (ws, rad, 'typat_beslut', 'jev', 'jev-1.13.0', 'reserverad', 0.01, 'selftest', avtryck, 'jev_typat_beslut');
+      exception when others then msg := coalesce(msg || '; ', '') || 'Jevs rad för ett stämplat uppdrag nekades: ' || sqlerrm;
+      end;
       begin
         insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, exekverare, beslutsschema_sha256, styrkontrakt_undantag)
         values (ws, 'typat_beslut', 'jev', 'jev-1.13.0', 'reserverad', 0.01, 'selftest', avtryck, 'jev_typat_beslut');

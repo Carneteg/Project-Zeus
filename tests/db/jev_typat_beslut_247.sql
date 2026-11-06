@@ -205,3 +205,8 @@ alter table zeus_vaxel_log add constraint zeus_vaxel_log_styrkontrakt_undantag_c
          and (styrkontrakt_undantag is null or styrkontrakt_undantag = 'jev_typat_beslut'));
 select pg_temp.rott('undantaget med stämpeln', array[11]);
 rollback;
+-- W. Undantaget prövar inte uppdraget bakom raden: prov 11 rött.
+begin;
+select pg_temp.mutera247('zeus_vaxel_styrkontrakt_guard()', 'if new.task_id is not null and not exists (',
+                         'if false and not exists (', array[11], 'undantaget utan uppdragets styrkontrakt');
+rollback;
