@@ -482,11 +482,20 @@ Deno.serve(async (req: Request) => {
             : details && typeof details === "object"
             ? ((details as Record<string, unknown>).cache_write_tokens ?? 0)
             : null;
+          // OpenAI:s 12-timmarscache kostar 2,5 × inpriset att skriva; växeln räknar bara 30-minuterscachen
+          // (1,25 ×). Kommer 12-timmarsskrivning ändå behålls reservationen.
+          const ttl12 = details && typeof details === "object"
+            ? (((details as Record<string, unknown>).cache_write_tokens_details ?? {}) as Record<string, unknown>).ttl_12h_tokens
+            : undefined;
+          if (ttl12 !== undefined && ttl12 !== 0) throw new Error("usage_missing");
           if (!token(cached) || !token(write) ||
               (cached as number) + (write as number) > (raw.prompt_tokens as number)) {
             throw new Error("usage_missing");
           }
           if (raw.total_tokens !== undefined && !token(raw.total_tokens)) throw new Error("usage_missing");
+          // AI Studio (Gemini) kan lämna tankens tokens utanför completion_tokens; de syns bara i total_tokens.
+          // Saknas total_tokens behålls reservationen i stället för att tanken räknas bort.
+          if (route.provider === "gemini_aistudio" && raw.total_tokens === undefined) throw new Error("usage_missing");
         } else {
           for (const k of ["cache_read_input_tokens", "cache_creation_input_tokens"]) {
             if (raw[k] !== undefined && !token(raw[k])) throw new Error("usage_missing");

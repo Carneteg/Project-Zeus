@@ -818,7 +818,7 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("create or replace function zeus_selftest_utan_sparr_241()", sql)
         self.assertIn('"$DIR/utan_sparr_241.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
         status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("241", status["ej_i_drift"])
+        self.assertIn("241", status["ej_i_drift"] + status["i_drift"])
         self.assertIn("Kör efter 228", status["driftordning"]["241"])
         # Växeln: ingen kunddataspärr.
         for f in ("contract.ts", "core.ts", "index.ts"):

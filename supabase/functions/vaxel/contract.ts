@@ -45,7 +45,7 @@ export const IMPLEMENTERADE = ["anthropic", "openai", "gemini_aistudio", "gemini
 // 225: DeepSeek och Xiaomi MiMo (docs/specs/MODELLROLLER.md) i OpenAI-format. Bilder översätts inte än, så
 // MiMos bild-, ljud- och videoförmåga används inte genom växeln; ett sådant anrop hoppar över modellen.
 // 244: OpenAI (Chat Completions på api.openai.com) och Gemini via AI Studio (Googles OpenAI-kompatibla endpoint på
-// generativelanguage.googleapis.com, nyckeln i x-goog-api-key) går i samma format; se openAIHeaders i core.ts.
+// generativelanguage.googleapis.com, nyckeln som Bearer) går i samma format; se openAIHeaders i core.ts.
 export const OPENAI_FORMAT = ["openai", "gemini_aistudio", "mistral", "moonshot", "deepseek", "xiaomi_mimo"];
 
 // 228 (Tobias 2026-11-05: spärren för personuppgifter tas bort, för alla leverantörer): växeln har ingen

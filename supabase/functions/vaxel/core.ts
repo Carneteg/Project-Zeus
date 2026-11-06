@@ -733,12 +733,11 @@ export const OPENAI_FAST_ADRESS = ["moonshot", "openai", "gemini_aistudio"];
 export const GEMINI_OPENAI = ["gemini_vertex_eu", "gemini_aistudio"];
 export const GEMINI_SIGNATUR_ERSATTNING = "skip_thought_signature_validator";
 
-/** 244: rubrikerna till leverantören i OpenAI-format. AI Studio tar nyckeln i x-goog-api-key (aldrig i adressen,
- *  så att den inte hamnar i loggar), övriga som Bearer. Vertex AI får en åtkomsttoken som Bearer. */
-export function openAIHeaders(provider: string, key: string): Record<string, string> {
-  return provider === "gemini_aistudio"
-    ? { "x-goog-api-key": key, "content-type": "application/json" }
-    : { Authorization: `Bearer ${key}`, "content-type": "application/json" };
+/** 244: rubrikerna till leverantören i OpenAI-format. Alla, även AI Studio, tar nyckeln som Bearer: Googles
+ *  OpenAI-kompatibla endpoint dokumenterar bara Authorization: Bearer (aistudio.google.com/docs/openai). Nyckeln
+ *  skickas aldrig i adressen, så att den inte hamnar i loggar. Vertex AI får en åtkomsttoken som Bearer. */
+export function openAIHeaders(_provider: string, key: string): Record<string, string> {
+  return { Authorization: `Bearer ${key}`, "content-type": "application/json" };
 }
 
 /** 225: leverantörens egna adresser. Nyckeln får bara lämna funktionen dit, även om inställningen

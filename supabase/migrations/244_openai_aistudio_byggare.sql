@@ -3,7 +3,7 @@
 -- Tobias 2026-11-06: "bygg så att open ai och ai studio också kan bygga".
 --
 -- Växeln (supabase/functions/vaxel, samma PR) får kod för openai (Chat Completions på api.openai.com, Bearer) och
--- gemini_aistudio (Googles OpenAI-kompatibla endpoint på generativelanguage.googleapis.com, nyckeln i x-goog-api-key,
+-- gemini_aistudio (Googles OpenAI-kompatibla endpoint på generativelanguage.googleapis.com, nyckeln som Bearer,
 -- aldrig i adressen). Den här migrationen gör att databasen säger samma sak och att modellerna kan väljas:
 --
 -- 1. zeus_vaxel_implementerade(): samma lista som IMPLEMENTERADE i contract.ts (kontraktstestet jämför dem), med

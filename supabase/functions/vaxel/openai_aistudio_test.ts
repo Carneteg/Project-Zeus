@@ -48,7 +48,7 @@ type Hjalp = {
 };
 const RIKTIG: Hjalp = { url: openAIUrl, headers: openAIHeaders, till: toOpenAIChat, fran: fromOpenAIChat, reserv: shouldFallBack };
 
-/** Adresser och rubriker: fast officiell adress, nyckeln aldrig i adressen och för AI Studio bara i x-goog-api-key. */
+/** Adresser och rubriker: fast officiell adress, nyckeln aldrig i adressen och som Bearer för båda (aldrig x-goog-api-key). */
 function provaAdress(h: Hjalp): string[] {
   const fel: string[] = [];
   const NYCKEL = "test-nyckel-0123456789";
@@ -60,8 +60,8 @@ function provaAdress(h: Hjalp): string[] {
   if (h.url("gemini_aistudio", ond) !== gem) fel.push("aistudio: inställningen styr om nyckeln");
   for (const p of NYA) if ((h.url(p, ond) ?? "").includes(NYCKEL) || /[?&]key=/.test(h.url(p, ond) ?? "")) fel.push(`${p}: nyckel i adressen`);
   const g = h.headers("gemini_aistudio", NYCKEL);
-  if (g["x-goog-api-key"] !== NYCKEL) fel.push("aistudio: nyckeln saknas i x-goog-api-key");
-  if (Object.keys(g).some((k) => k.toLowerCase() === "authorization")) fel.push("aistudio: nyckeln skickas också som Bearer");
+  if (g.Authorization !== `Bearer ${NYCKEL}`) fel.push("aistudio: nyckeln saknas som Bearer");
+  if ("x-goog-api-key" in g) fel.push("aistudio: nyckeln skickas också i x-goog-api-key");
   const o = h.headers("openai", NYCKEL);
   if (o.Authorization !== `Bearer ${NYCKEL}`) fel.push("openai: nyckeln saknas som Bearer");
   if ("x-goog-api-key" in o) fel.push("openai: Googles rubrik skickas till OpenAI");
@@ -213,13 +213,15 @@ Deno.test("244: adressen är fast och nyckeln går bara i rätt rubrik", () => {
   // Mutation: AI Studio-nyckeln i adressen (?key=), som Googles äldre exempel.
   const iAdressen: typeof openAIUrl = (p, s) => p === "gemini_aistudio" ? `${openAIUrl(p, s)}?key=test-nyckel-0123456789` : openAIUrl(p, s);
   assert(provaAdress({ ...RIKTIG, url: iAdressen }).some((f) => f.includes("nyckel i adressen")));
-  // Mutation: Bearer till alla (som före 244).
-  const bearer: typeof openAIHeaders = (_p, k) => ({ Authorization: `Bearer ${k}`, "content-type": "application/json" });
-  assert(provaAdress({ ...RIKTIG, headers: bearer }).some((f) => f.includes("x-goog-api-key")));
+  // Mutation: AI Studio med x-goog-api-key i stället för Bearer (granskningen av #571, P2).
+  const goog: typeof openAIHeaders = (p, k): Record<string, string> => p === "gemini_aistudio"
+    ? { "x-goog-api-key": k, "content-type": "application/json" }
+    : { Authorization: `Bearer ${k}`, "content-type": "application/json" };
+  assert(provaAdress({ ...RIKTIG, headers: goog }).some((f) => f.includes("aistudio: nyckeln saknas som Bearer")));
   // Mutation: båda rubrikerna till alla.
   const bada: typeof openAIHeaders = (_p, k) => ({ Authorization: `Bearer ${k}`, "x-goog-api-key": k, "content-type": "application/json" });
   const f = provaAdress({ ...RIKTIG, headers: bada });
-  assert(f.some((x) => x.includes("också som Bearer")) && f.some((x) => x.includes("Googles rubrik")));
+  assert(f.some((x) => x.includes("också i x-goog-api-key")) && f.some((x) => x.includes("Googles rubrik")));
 });
 
 Deno.test("244: verktygsanrop i ett bygge översätts fram och tillbaka för båda", () => {
@@ -293,4 +295,17 @@ Deno.test("244: index.ts skickar rubrikerna ur openAIHeaders och prövar cachesk
   assert(src.includes('if (raw.total_tokens !== undefined && !token(raw.total_tokens)) throw new Error("usage_missing");'));
   // Nyckeln skrivs aldrig i adressen: inget ?key= någonstans i växeln.
   for (const f of ["index.ts", "core.ts"]) assert(!/[?&]key=/.test(await Deno.readTextFile(new URL(f, here))), f);
+});
+
+Deno.test("244 (granskningen av #571, P3): AI Studio utan total_tokens behåller reservationen", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  assert(src.includes('if (route.provider === "gemini_aistudio" && raw.total_tokens === undefined) throw new Error("usage_missing");'),
+    "AI Studio kräver total_tokens, annars usage_missing");
+});
+
+Deno.test("244 (granskningen av #571, P3): skrivning till OpenAI:s 12-timmarscache behåller reservationen", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  assert(src.includes(".ttl_12h_tokens"), "index.ts läser ttl_12h_tokens");
+  assert(src.includes('if (ttl12 !== undefined && ttl12 !== 0) throw new Error("usage_missing");'),
+    "en 12-timmarsskrivning ger usage_missing (reservationen behålls)");
 });
