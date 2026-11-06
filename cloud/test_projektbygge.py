@@ -394,6 +394,32 @@ class MjukVarning(unittest.TestCase):
         self.assertTrue(u['klar'])
         self.assertIsNone(u['mjuk_varning'])
 
+    def test_inga_smatak_252(self):
+        # 252: databasen utan småtak ger sek = zeus_obegransad_sek(). Försöket stoppas varken vid kostnadstaket eller
+        # vid orderns budget (budget 1 kr, kostnad 5 kr), bara vid stegtaket; varningen gäller steget, aldrig kostnaden.
+        v = FakeVaxel(self.lasa, kostnad=1)
+        u = pb.bygg(order(budget_sek=1), v, self.ws, sandbox=None, tak={'sek': pb.OBEGRANSAD_SEK, 'min': 15, 'steg': 5})
+        self.assertEqual((u['orsak'], u['varv']), ('Stoppad vid stegtak (5 steg)', 5))
+        self.assertEqual(u['kostnad_sek'], 5)
+        self.assertEqual(u['mjuk_varning'], {'typ': 'steg', 'varv': 4, 'varde': 4, 'tak': 5})
+        self.assertTrue(pb.utan_penningtak({'sek': 99999999.0}))
+        for tak in (None, {}, {'sek': None}, {'sek': True}, {'sek': '99999999'}, {'sek': 99999998.99}):
+            self.assertFalse(pb.utan_penningtak(tak), tak)
+
+    def test_inga_smatak_252_tidstaket_galler(self):
+        klocka = iter([0, 60, 8 * 60, 9 * 60, 10 * 60 + 1])
+        v = FakeVaxel(self.lasa, kostnad=3)
+        u = pb.bygg(order(budget_sek=1), v, self.ws, sandbox=None, tak={'sek': pb.OBEGRANSAD_SEK, 'min': 10, 'steg': 40},
+                    now=lambda: next(klocka))
+        self.assertEqual(u['orsak'], 'Stoppad vid tidstak (10 min)')
+        self.assertEqual(u['mjuk_varning']['typ'], 'tid')
+
+    def test_smatak_fore_252_som_forut(self):
+        # Före 252 i drift ger databasen ett litet tak, och orderns budget stoppar som förut.
+        v = FakeVaxel(self.lasa, kostnad=1)
+        u = pb.bygg(order(budget_sek=2), v, self.ws, sandbox=None, tak={'sek': 50, 'min': 15, 'steg': 40})
+        self.assertTrue(u['orsak'].startswith('Stoppad vid kostnadstak'), u['orsak'])
+
     def test_efter_paminnelse_och_sedan_klar(self):
         # Sista användarmeddelandet är en påminnelse (text): varningen läggs i samma meddelande, inte i ett nytt.
         v = FakeVaxel([[tool('list_files', 1)], [{'type': 'text', 'text': 'hmm'}], [journal(2)],
