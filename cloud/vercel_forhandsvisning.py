@@ -44,6 +44,10 @@ PROJEKT = {
 NEKADE_KONFIG = frozenset({
     "vercel.ts", "vercel.mts", "vercel.js", "vercel.mjs", "vercel.cjs", "now.json",
 })
+# Vercel läser konfigurationen bara i mappen som deployas (repots rot, --cwd) och i projektets rotmapp
+# (rootDirectory: admin/, ship/, sites-admin/). En vercel.ts djupare ner, t.ex. supabase/functions/_shared/,
+# är vanlig kod som Vercel CLI aldrig kör, så den nekas inte.
+KONFIG_MAPPAR = frozenset({"", *PROJEKT})
 SHA = re.compile(r"[0-9a-f]{40}")
 # Bara ett led efter zeus/, så att grenen matchar mönstret "zeus/*" i vercel.json (minimatch: * täcker inte /).
 GREN = re.compile(r"zeus/[A-Za-z0-9._-]+")
@@ -120,7 +124,10 @@ def kontrollera_kalla(kalla):
     fel = []
     for sokvag in sorted(kalla.rglob("*")):
         rel = sokvag.relative_to(kalla).as_posix()
-        if sokvag.name in NEKADE_KONFIG:
+        mapp = sokvag.parent.relative_to(kalla).as_posix()
+        mapp = "" if mapp == "." else mapp
+        # Skiftläget jämförs inte, så att VERCEL.TS i en rotmapp också nekas.
+        if mapp in KONFIG_MAPPAR and sokvag.name.lower() in NEKADE_KONFIG:
             fel.append(f"{rel}: Vercel CLI skulle köra eller läsa den lokalt")
         elif sokvag.name == ".vercel":
             fel.append(f"{rel}: en .vercel-mapp hör inte hemma i repot")
