@@ -1,0 +1,191 @@
+-- 249: en orders kostnad är summan av alla försök, och miljöfel räknas inte mot modellen. Självtestet
+-- zeus_selftest_kostnad_miljo_249 ska vara grönt i alla åtta delar och lämna försök, ordrar och händelser oförändrade;
+-- de äldre självtesterna som läser felsignaturen, underkänt, inlämningen, återkopplingen och effektiviteten (185, 187,
+-- 189, 203, 209, 226, 227) ska också vara gröna. Mutationsproven tar bort det 249 lägger till (CI-raden, miljöjobben,
+-- spärren mot kortad text, molnets början, underkänt med miljöfel, effektiviteten, summan, inlämningen, återkopplingen,
+-- bakåtfyllnaden, rättigheterna) eller rubbar det som ska gälla (provuppgifter, aldrig lägre); varje mutation ska ge
+-- rött i rätt prov (selftest.sh skriver ut antalet). Varje mutation görs i en egen transaktion och rullas tillbaka.
+\set ON_ERROR_STOP on
+begin;
+do $$
+declare
+  r record; fel text := ''; n int := 0; t text; fore text; efter text;
+begin
+  select md5(coalesce((select string_agg(x.id::text || coalesce(x.kostnad_sek::text, '-') || coalesce(x.felsignatur, '-'), '|' order by x.id) from zeus_forsok x), '')
+          || coalesce((select count(*)::text from agent_events), '')
+          || coalesce((select string_agg(x.id::text || coalesce(x.kostnad_sek::text, '-') || x.status, '|' order by x.id) from zeus_byggorder x), ''))
+    into fore;
+  for r in select * from zeus_selftest_kostnad_miljo_249() loop
+    n := n + 1;
+    if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
+  end loop;
+  foreach t in array array['zeus_selftest_byggorder', 'zeus_selftest_modellval', 'zeus_selftest_beslutsloop', 'zeus_selftest_forbedomning',
+                           'zeus_selftest_utforska_226', 'zeus_selftest_trappan_227', 'zeus_selftest_tidslinje'] loop
+    for r in execute format('select * from %I()', t) loop
+      if r.ok is not true then fel := fel || t || ': ' || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
+    end loop;
+  end loop;
+  select md5(coalesce((select string_agg(x.id::text || coalesce(x.kostnad_sek::text, '-') || coalesce(x.felsignatur, '-'), '|' order by x.id) from zeus_forsok x), '')
+          || coalesce((select count(*)::text from agent_events), '')
+          || coalesce((select string_agg(x.id::text || coalesce(x.kostnad_sek::text, '-') || x.status, '|' order by x.id) from zeus_byggorder x), ''))
+    into efter;
+  if fel <> '' then raise exception '249: självtestet är rött: %', fel; end if;
+  if n <> 8 then raise exception '249: självtestet gav % rader, väntade 8', n; end if;
+  if fore <> efter then raise exception '249: självtestet lämnade försök, händelser eller ordrar efter sig'; end if;
+end $$;
+rollback;
+
+-- Migrationen är idempotent: en andra körning ändrar inga rader och loggar ingen ny händelse.
+begin;
+create temp table fore_249 as
+  select md5(coalesce((select string_agg(x.id::text || coalesce(x.kostnad_sek::text, '-') || coalesce(x.felsignatur, '-'), '|' order by x.id) from zeus_forsok x), '')
+          || coalesce((select count(*)::text from agent_events), '')
+          || coalesce((select string_agg(x.id::text || coalesce(x.kostnad_sek::text, '-'), '|' order by x.id) from zeus_byggorder x), '')) as h;
+\ir ../../supabase/migrations/249_kostnad_och_miljofel.sql
+do $$
+begin
+  if (select h from fore_249) <> md5(coalesce((select string_agg(x.id::text || coalesce(x.kostnad_sek::text, '-') || coalesce(x.felsignatur, '-'), '|' order by x.id) from zeus_forsok x), '')
+          || coalesce((select count(*)::text from agent_events), '')
+          || coalesce((select string_agg(x.id::text || coalesce(x.kostnad_sek::text, '-'), '|' order by x.id) from zeus_byggorder x), '')) then
+    raise exception '249: en andra körning av migrationen ändrade försök, ordrar eller händelser';
+  end if;
+end $$;
+rollback;
+
+create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
+declare v_rott int[];
+begin
+  select array_agg(n::int order by n) into v_rott
+    from zeus_selftest_kostnad_miljo_249() with ordinality t(test, ok, detalj, n) where ok is not true;
+  if v_rott is null or not (v_rott @> p_fall) then
+    raise exception '249: mutationen (%) fångades inte: röda fall %, väntade %', p_mutation, coalesce(v_rott::text, 'inga'), p_fall;
+  end if;
+  return p_mutation || ' fångas av ' || p_fall::text;
+end $$;
+create function pg_temp.mutera249(p_fn regprocedure, p_gammal text, p_ny text, p_fall int[], p_namn text) returns text
+language plpgsql as $$
+declare v_def text := pg_get_functiondef(p_fn);
+begin
+  if position(p_gammal in v_def) = 0 then raise exception 'mutationen (%) hittar inte texten', p_namn; end if;
+  execute replace(v_def, p_gammal, p_ny);
+  return pg_temp.rott(p_namn, p_fall);
+end $$;
+
+-- A. CI-raden som före 249 (alltid ci_rod): prov 1, 5 och 6 röda.
+begin;
+select pg_temp.mutera249('zeus_felsignatur(text)', 'then case when zeus_ci_bara_miljo(p_fel) then ''miljo'' else ''ci_rod'' end', 'then ''ci_rod''',
+                         array[1, 5, 6], 'CI-raden alltid ci_rod');
+rollback;
+-- B. Inga miljöjobb: prov 1 rött.
+begin;
+select pg_temp.mutera249('zeus_ci_miljojobb()', 'array[''forhandsvisning'']::text[]', 'array[]::text[]', array[1], 'inga miljöjobb');
+rollback;
+-- C. Kortad text klassas: prov 1 rött.
+begin;
+select pg_temp.mutera249('zeus_ci_bara_miljo(text)', 'where length(substring(p_text from ''^CI är röd: (.*)$'')) < 1800', 'where true',
+                         array[1], 'kortad text klassas');
+rollback;
+-- D. En okänd rad räknas som grön: prov 1 rött.
+begin;
+select pg_temp.mutera249('zeus_ci_bara_miljo(text)', 'else ''fel'' end as k', 'else ''ok'' end as k', array[1], 'okänd rad grön');
+rollback;
+-- E. CI som inte kunde läsas är inte miljö: prov 1 rött.
+begin;
+select pg_temp.mutera249('zeus_ci_bara_miljo(text)', 'when x = ''CI kunde inte läsas'' then ''miljo''', 'when x = ''CI kunde inte läsas'' then ''fel''',
+                         array[1], 'oläst CI inte miljö');
+rollback;
+-- F. Ett jobb som inte startade är inte miljö: prov 1 rött.
+begin;
+select pg_temp.mutera249('zeus_ci_bara_miljo(text)', '= ''startup_failure''', '= ''-''', array[1], 'startup_failure inte miljö');
+rollback;
+-- G. Miljömönstren utan molnets början (granskarens text blir miljo): prov 2 rött.
+begin;
+select pg_temp.mutera249('zeus_felsignatur(text)', 'when p_fel ~ ''^(Bygget stoppades: |Körningen avbröts av GitHub|Oväntat fel i byggflödet|Godkänd men )''
+         and (', 'when (', array[2], 'miljö utan molnets början');
+rollback;
+-- H. Miljömönstren som i 203 (utan 404, GitHub, kommandon, nyckel): prov 2 rött.
+begin;
+select pg_temp.mutera249('zeus_felsignatur(text)', 'HTTP 40[134]|kunde inte läsas|GitHub svarade inte|kommandot saknas|command not found|slutkod 127|Permission denied|git (push|clone|fetch) (misslyckades|tog för lång tid)',
+                         'HTTP 40[13]|kunde inte läsas', array[2], '203:s miljömönster');
+rollback;
+-- I. Underkänt räknas alltid (som före 249): prov 3 och 6 röda.
+begin;
+select pg_temp.mutera249('zeus_forsok_underkant(text,text)', '(p_resultat = ''underkand'' and coalesce(p_felsignatur, '''') <> ''miljo'')',
+                         'p_resultat = ''underkand''', array[3, 6], 'underkänt alltid');
+rollback;
+-- J. Effektiviteten som i 187 (miljöfel räknas): prov 6 rött.
+begin;
+create or replace view zeus_modell_effektivitet with (security_invoker = true) as
+select o.klass, o.bygg_leverantor as leverantor, o.bygg_modell as modell,
+       count(*) as ordrar,
+       count(*) filter (where o.status = 'godkand') as godkanda,
+       round(100.0 * count(*) filter (where o.status = 'godkand') / count(*), 1) as andel_godkanda,
+       round(avg(o.forsok)::numeric, 2) as snitt_rattning,
+       round(sum(coalesce(o.kostnad_sek, 0)) / nullif(count(*) filter (where o.status = 'godkand'), 0), 2)
+         as kostnad_per_godkand_sek,
+       percentile_cont(0.5) within group (order by extract(epoch from (o.uppdaterad_at - o.created_at)))
+         as median_sekunder
+from zeus_byggorder o
+where o.status in ('godkand', 'underkand', 'stoppad') and o.bygg_modell is not null
+  and (public.is_admin() or zeus_request_role() in ('service_role', ''))
+group by o.klass, o.bygg_leverantor, o.bygg_modell;
+select pg_temp.rott('effektiviteten räknar miljöfel', array[6]);
+rollback;
+-- K. Triggern skriver inte summan: prov 4 rött.
+begin;
+select pg_temp.mutera249('zeus_forsok_byggorder_kostnad()', 'update zeus_byggorder set kostnad_sek = v_summa where',
+                         'update zeus_byggorder set kostnad_sek = kostnad_sek where', array[4], 'triggern utan summa');
+rollback;
+-- L. Provuppgifter räknas i summan: prov 4 rött.
+begin;
+select pg_temp.mutera249('zeus_byggorder_forsok_kostnad(uuid)', 'where f.order_id = p_order and not f.testfall', 'where f.order_id = p_order',
+                         array[4], 'provuppgifter räknas');
+rollback;
+-- M. Inlämningen som i 185 (bara det sista försöket): prov 4 rött.
+begin;
+select pg_temp.mutera249('zeus_byggorder_inlamnad(uuid,numeric)',
+                         'kostnad_sek = greatest(coalesce(kostnad_sek, 0), zeus_byggorder_forsok_kostnad(p_order) + p_kostnad_sek)',
+                         'kostnad_sek = p_kostnad_sek', array[4], 'inlämningen som i 185');
+rollback;
+-- N. Återkopplingen ger omdöme vid miljöfel (som i 189): prov 5 rött.
+begin;
+select pg_temp.mutera249('zeus_byggorder_aterkoppla()', 'if not v_miljo then', 'if true then', array[5], 'omdöme vid miljöfel');
+rollback;
+-- O. Delens vy utan kedjan (bara den första ordern): prov 5 rött.
+begin;
+create or replace view zeus_byggorder_delkostnad with (security_invoker = true) as
+select r.project_id, r.plan_id, r.del_nr, r.id as rot_order, r.id as senaste_order, r.status as senaste_status, 1 as ordrar,
+       0 as forsok, 0 as miljo_forsok, round(r.budget_sek, 2) as budget_sek, round(coalesce(r.kostnad_sek, 0), 4) as kostnad_sek,
+       round(0::numeric, 4) as miljo_kostnad_sek
+  from zeus_byggorder r where r.foregaende is null;
+select pg_temp.rott('delen utan kedjan', array[5]);
+rollback;
+-- P. Bakåtfyllnaden sänker en högre kostnad: prov 7 rött.
+begin;
+select pg_temp.mutera249('zeus_kostnad_miljo_backfill_249()', 'and coalesce(s.fore, 0) < s.efter', 'and coalesce(s.fore, 0) <> s.efter',
+                         array[7], 'bakåt sänker');
+rollback;
+-- Q. Bakåtfyllnaden klassar en kortad motivering: prov 7 rött.
+begin;
+select pg_temp.mutera249('zeus_kostnad_miljo_backfill_249()', 'and length(f.sammanfattning) < 500 and zeus_ci_bara_miljo(f.sammanfattning)',
+                         'and zeus_ci_bara_miljo(f.sammanfattning)', array[7], 'bakåt kortad');
+rollback;
+-- R. Bakåtfyllnaden loggar inte: prov 7 rött.
+begin;
+select pg_temp.mutera249('zeus_kostnad_miljo_backfill_249()', 'if v_ordrar is not null or v_forsok is not null then', 'if false then',
+                         array[7], 'bakåt utan händelse');
+rollback;
+-- S. Bakåtfyllnaden körs ingen gång till (inte idempotent: loggar igen): prov 7 rött.
+begin;
+select pg_temp.mutera249('zeus_kostnad_miljo_backfill_249()', 'if v_ordrar is not null or v_forsok is not null then', 'if true then',
+                         array[7], 'bakåt loggar varje gång');
+rollback;
+-- T. Rättigheter: service_role når bakåtfyllnaden, anon läser vyn: prov 8 rött.
+begin;
+grant execute on function zeus_kostnad_miljo_backfill_249() to service_role;
+select pg_temp.rott('service_role når bakåtfyllnaden', array[8]);
+rollback;
+begin;
+grant select on zeus_byggorder_delkostnad to anon;
+select pg_temp.rott('anon läser delens vy', array[8]);
+rollback;
