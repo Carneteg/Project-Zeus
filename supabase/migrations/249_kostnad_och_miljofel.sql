@@ -60,7 +60,32 @@
 --    (godkand förblir null); händelsen byggorder_aterkoppling får miljo true och anrop 0. Begränsning: körs ordern
 --    igen på samma uppdrag får de anropen nästa omdöme, som förut för anrop utan omdöme.
 --    Miljöfelen räknas fortfarande i kostnaden: i ordern, i delens summa och i zeus_byggorder_kvar_sek.
--- 3. Bakåt: zeus_kostnad_miljo_backfill_249() (anropas en gång nedan, idempotent, raderar inget):
+-- 2b. Zeus kör om en order som bara miljön underkände, en gång (Tobias 2026-11-06: "lös stoppen så att arbetet
+--    återupptas inom mandat och budget"; "avslutade eller misslyckade uppdrag ska automatiskt leda till rätt nästa
+--    åtgärd"). Läget i drift: 96d8216e (project-zeus, plan 802e901e del 2) står stoppad med klart uppdrag, eftersom CI
+--    bara var röd i forhandsvisning (rättat i #579/#581). En stoppad order fryser hela planen (227:s
+--    zeus_moln_nasta_bygge), och varken 229:s budgethöjning (kräver felkö eller budgetstopp) eller kör igen (kräver
+--    failed i felkön) kan starta den, så den väntar på ägaren.
+--    zeus_byggorder_granskad (229:s funktion, kopierad i sin helhet): när granskningens motivering är ett miljöfel
+--    (zeus_felsignatur 'miljo') läggs ingen rättningsorder och ingen fråga. Första gången återgår ordern till planerad
+--    (samma order och rättningsnummer; planerad så att zeus_byggorder_nasta inte lägger en ny order för delen) och
+--    händelsen miljo_omforsok_vantar sparas. Andra gången (miljo_omforsok finns för ordern) stoppas ordern och
+--    zeus_miljo_undersok lägger ett undersökningsuppdrag i textläge i arbetsytan zeus (högst ett öppet per order;
+--    ändrar ingen kod). Går uppdraget inte att lägga ställs 229:s fråga (stängt vid osäkerhet).
+--    zeus_miljo_omforsok_svep (pg_cron zeus-miljo-omforsok var tionde minut): molnet avslutar uppdraget efter
+--    granskningen, så omstarten väntar på svepet. Det väntar under nödstopp, paus och medan uppdraget eller en
+--    molnkörning pågår, och startar sedan om uppdraget som 229:s kör igen och 191:s självläkning (pending, försök 0,
+--    tidigare kostnad sparad; händelserna felko_kor_igen med via miljo_omforsok och miljo_omforsok) och loggar
+--    självändringen omforsok i zeus_sjalvandring (värdet läggs till de värden som finns, som 243 gör med kanvas).
+--    Hinder som inte går över (ordern är inte planerad, stoppad eller underkänd av ett miljöfel, redan omkörd,
+--    uppdraget kan inte köras om, en rättningsorder finns, planen är inte godkänd, orderns budget är slut, cellens
+--    budget är överbokad, kanvasen spärrar med 243:s zeus_kanvas_blockerar när den finns) ger miljo_omforsok_klar med
+--    hindret, och en order som väntade som planerad stoppas då med 229:s fråga. Budgeten höjs aldrig: omkörningen
+--    använder det som är kvar av orderns budget, och taket per körning (förbedömningen, 245) gäller som för varje
+--    försök. En omkörning per order, någonsin; loopskyddet (bygge.zeus_samma_fel_max), larmet för takten och taket per
+--    körning ändras inte. Försöket räknas inte mot modellen (2 ovan) men i kostnaden.
+-- 3. Bakåt: zeus_kostnad_miljo_backfill_249() och zeus_miljo_omforsok_backfill_249() (anropas en gång nedan,
+--    idempotenta, raderar inget):
 --    a) varje order med försök får kostnad_sek = summan av försöken där summan är större än det som står (i drift
 --       14 ordrar, 68,27 → 202,18 kr; ingen sänks);
 --    b) underkända försök med ci_rod vars sparade motivering (sammanfattning, högst 500 tecken, kortare än 500 så att
@@ -68,16 +93,23 @@
 --    Vad som ändrades sparas i händelsen kostnad_miljo_249 (ordrarnas kostnad före och efter, försökens id), så att
 --    det kan återställas. En andra körning ändrar inget och loggar inget. Växelns sparade omdömen (godkand) ändras
 --    inte bakåt: zeus_vaxel_update_guard tillåter inte att ett satt omdöme skrivs om, och det ska den inte.
+--    c) en order som redan står stoppad eller underkänd bara av miljön får vänta på omkörningen när allt stämmer:
+--       utfallet och det senaste försöket är miljöfel, uppdraget är klart, ingen rättningsorder, planen godkänd,
+--       ingen öppen ägarfråga om stoppet och ingen tidigare omkörning (i drift 96d8216e; 4a1f3fbb och f5cf6223 har
+--       rättningsordrar). Svepet prövar sedan budget, paus och körningar som för en ny. Annars händer ingenting.
 -- 4. 209:s självtest zeus_selftest_tidslinje (kopierat i sin helhet) väntade att orderns kostnad var det sista
 --    försökets; provet för avvikelsen mot planen räknar nu med summan av försöken. Inget annat ändras i det.
 -- 5. zeus_selftest_kostnad_miljo_249(): prov i en återrullad transaktion. tests/db/kostnad_miljo_249.sql kör det med
 --    mutationsprov.
 --
--- Driftordning: kräver 185, 187, 189, 203, 216 och 229 (spärr överst: funktionerna och vyn som ersätts, och
--- zeus_byggorder_kvar_sek, måste finnas). Fri mot 245 (körningstaket): 249 ersätter varken zeus_forsok_logga eller
--- zeus_byggorder_budget_svep, och 245 ersätter ingen av 249:s funktioner; 245:s golv läser zeus_forsok.kostnad_sek och
--- felsignaturen kostnadstak, som 249 inte ändrar. Ändrar befintliga rader (kostnad_sek i zeus_byggorder och
--- felsignatur i zeus_forsok) med en uppdatering med villkor; drift kräver Tobias ja. Inga nya rättigheter för
+-- Driftordning: kräver 185, 187, 189, 203, 216 och 229 (spärr överst: funktionerna och vyn som ersätts, 229:s
+-- granskning med budgetlåset och zeus_byggorder_kvar_sek måste finnas). Fri mot 245 (körningstaket): 249 ersätter
+-- varken zeus_forsok_logga, zeus_byggorder_budget_svep eller zeus_byggorder_kor_igen, och 245 ersätter ingen av 249:s
+-- funktioner; 245:s golv läser zeus_forsok.kostnad_sek och felsignaturen kostnadstak, som 249 inte ändrar, och 245:s
+-- omstart gäller stopp vid kostnadstaket (egna händelser). Mot 243 (kanvasen): 249 lägger omforsok till
+-- zeus_sjalvandring_vad_check utan fast lista och anropar zeus_kanvas_blockerar när den finns.
+-- Ändrar befintliga rader (kostnad_sek i zeus_byggorder och felsignatur i zeus_forsok) med en uppdatering med villkor
+-- och lägger ett pg_cron-jobb (zeus-miljo-omforsok); drift kräver Tobias ja. Inga nya rättigheter för
 -- API-rollerna utom läsning av den nya vyn för ägaren (authenticated med is_admin) och service_role.
 
 -- ================================================================ ordningen
@@ -99,8 +131,13 @@ begin
      or pg_get_functiondef('zeus_byggorder_trappsteg(uuid,integer)'::regprocedure) not like '%zeus_forsok_underkant(resultat, felsignatur)%'
      or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'zeus_byggorder' and column_name = 'utfall')
      or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'zeus_byggorder' and column_name = 'foregaende')
-     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'zeus_forsok' and column_name = 'testfall') then
-    raise exception '249 kräver 185, 187, 189, 203, 216 och 229 (felsignaturen, underkänt, inlämningen, återkopplingen, effektiviteten, försöksloggen och budgeten kvar): kör dem först';
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'zeus_forsok' and column_name = 'testfall')
+     or to_regprocedure('zeus_byggorder_budget_las(uuid)') is null
+     or to_regprocedure('zeus_byggplan_kvar(uuid)') is null
+     or to_regprocedure('zeus_projekt_pausar(uuid)') is null
+     or to_regclass('zeus_sjalvandring') is null
+     or pg_get_functiondef('zeus_byggorder_granskad(uuid,boolean,text)'::regprocedure) not like '%perform zeus_byggorder_budget_las(p_order);%' then
+    raise exception '249 kräver 185, 187, 189, 203, 216 och 229 (felsignaturen, underkänt, inlämningen, granskningen med budgetlåset, återkopplingen, effektiviteten, försöksloggen, budgeten kvar och självändringarna): kör dem först';
   end if;
 end $ordning$;
 
@@ -267,6 +304,310 @@ begin
 end $$;
 revoke all on function zeus_byggorder_aterkoppla() from public, anon, authenticated, service_role;
 
+-- ================================================================ 2b. omkörning efter miljöfel
+
+-- Självändringen omforsok läggs till de värden som finns nu (inte en fast lista, som 243 gör med kanvas).
+do $vad$
+declare
+  v_def text;
+  v_vals text[];
+begin
+  select pg_get_constraintdef(c.oid) into v_def
+    from pg_constraint c where c.conname = 'zeus_sjalvandring_vad_check' and c.conrelid = 'zeus_sjalvandring'::regclass;
+  if v_def is null then
+    raise exception '249: zeus_sjalvandring_vad_check saknas';
+  end if;
+  if v_def like '%''omforsok''%' then
+    return;
+  end if;
+  select array_agg(m[1] order by n) into v_vals
+    from regexp_matches(v_def, '''([a-z_]+)''', 'g') with ordinality as x(m, n);
+  if coalesce(array_length(v_vals, 1), 0) < 5 then
+    raise exception '249: kunde inte läsa värdena i zeus_sjalvandring_vad_check (%)', v_def;
+  end if;
+  v_vals := v_vals || array['omforsok'];
+  execute 'alter table zeus_sjalvandring drop constraint zeus_sjalvandring_vad_check';
+  execute format('alter table zeus_sjalvandring add constraint zeus_sjalvandring_vad_check check (vad in (%s))',
+                 (select string_agg(quote_literal(v), ', ' order by n) from unnest(v_vals) with ordinality as y(v, n)));
+end $vad$;
+
+-- Har Zeus redan kört om ordern efter ett miljöfel? En gång per order, någonsin.
+create or replace function zeus_miljo_omforsok_anvand(p_order uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from agent_events e where e.event_type = 'miljo_omforsok' and e.data ->> 'order' = p_order::text)
+$$;
+revoke all on function zeus_miljo_omforsok_anvand(uuid) from public, anon, authenticated, service_role;
+
+-- 243:s spärr när den finns (en pausad eller stoppad del på kanvasen körs aldrig igen); annars false.
+create or replace function zeus_miljo_kanvas_blockerar(p_order uuid)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+declare
+  b boolean := false;
+begin
+  if to_regprocedure('zeus_kanvas_blockerar(uuid)') is not null then
+    execute 'select coalesce(zeus_kanvas_blockerar($1), false)' into b using p_order;
+  end if;
+  return b;
+end $$;
+revoke all on function zeus_miljo_kanvas_blockerar(uuid) from public, anon, authenticated, service_role;
+
+-- 229:s stopp med ägarens fråga (samma text). Används bara när Zeus inte kan göra något själv.
+create or replace function zeus_miljo_stoppa_fraga(p_order uuid, p_motiv text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  o zeus_byggorder;
+  v_fraga uuid;
+begin
+  select * into o from zeus_byggorder where id = p_order;
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = 'stoppad', uppdaterad_at = now() where id = o.id and status <> 'stoppad';
+  perform set_config('zeus.byggorder_fn', '', true);
+  begin
+    v_fraga := zeus_agarbeslut_skapa('ovrigt',
+      left('Byggorder stoppad: ' || o.titel, 200),
+      left('Del ' || o.del_nr || ' underkändes ' || (o.forsok + 1) || ' gånger. Senaste granskningen: ' || p_motiv, 4000),
+      'Zeus föreslår en ny version av byggplanen för den här delen, som du godkänner.',
+      'Delen ligger kvar stoppad. Inget mer byggs i projektet förrän du bestämmer något.',
+      null, null, null, 'zeus');
+  exception when others then
+    v_fraga := null;  -- en redan öppen fråga räcker; stoppet står kvar ändå
+  end;
+  return v_fraga;
+end $$;
+revoke all on function zeus_miljo_stoppa_fraga(uuid, text) from public, anon, authenticated, service_role;
+
+-- Ett andra miljöfel på samma order: ordern stoppas och Zeus lägger ett undersökningsuppdrag (textläge, arbetsytan
+-- zeus), högst ett öppet per order. Går uppdraget inte att lägga ställs 229:s fråga (stängt vid osäkerhet).
+create or replace function zeus_miljo_undersok(p_order uuid, p_motiv text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  o zeus_byggorder;
+  v_uppdrag uuid;
+  v_fraga uuid;
+  v_mal text;
+begin
+  select * into o from zeus_byggorder where id = p_order;
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = 'stoppad', uppdaterad_at = now() where id = o.id and status <> 'stoppad';
+  perform set_config('zeus.byggorder_fn', '', true);
+  select x.id into v_uppdrag from agent_tasks x
+   where x.goal like '[TEXTLÄGE] [MILJÖFEL ' || o.id || ']%' and x.status in ('pending', 'claimed', 'running', 'waiting_approval')
+   limit 1;
+  if v_uppdrag is null then
+    v_mal := left('[TEXTLÄGE] [MILJÖFEL ' || o.id || '] Del ' || o.del_nr || ' (' || o.titel || ') underkändes två gånger av '
+      || 'miljön, inte av koden. Zeus körde om ordern en gång (249). Undersök orsaken i CI, behörigheter och verktyg '
+      || '(GitHub Actions, GitHub-appen, Vercel) och föreslå en reparation. Ändra ingen kod och mergea inget. '
+      || 'Senaste granskningen: ' || p_motiv, 4000);
+    begin
+      insert into agent_tasks (goal, workspace_id)
+      values (v_mal, (select id from zeus_workspaces where slug = 'zeus'))
+      returning id into v_uppdrag;
+    exception when others then
+      v_uppdrag := null;
+      insert into agent_events (task_id, event_type, data)
+      values (o.task_id, 'miljo_undersok_fel', jsonb_build_object('order', o.id, 'fel', left(sqlerrm, 300)));
+    end;
+  end if;
+  if v_uppdrag is null then
+    v_fraga := zeus_miljo_stoppa_fraga(o.id, p_motiv);
+  end if;
+  insert into agent_events (task_id, event_type, data)
+  values (o.task_id, 'miljo_undersok', jsonb_build_object('order', o.id, 'uppdrag', v_uppdrag, 'fraga', v_fraga,
+                                                          'motivering', left(p_motiv, 300)));
+  return jsonb_build_object('uppdrag', v_uppdrag, 'fraga', v_fraga);
+end $$;
+revoke all on function zeus_miljo_undersok(uuid, text) from public, anon, authenticated, service_role;
+
+-- 185:s funktion med 229:s budgetlås, kopierad i sin helhet. 249: en underkänd order där granskningens motivering
+-- bara är ett miljöfel (zeus_felsignatur 'miljo') ger ingen rättningsorder och ingen fråga. Första gången återgår
+-- ordern till planerad (samma order, samma rättningsnummer) och väntar på att molnkörningen slutar; svepet
+-- zeus_miljo_omforsok_svep startar då om uppdraget. Andra gången (ordern har redan körts om efter ett miljöfel)
+-- stoppas ordern och Zeus lägger ett undersökningsuppdrag i stället för ägarens fråga.
+create or replace function zeus_byggorder_granskad(p_order uuid, p_godkand boolean, p_motivering text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  o zeus_byggorder;
+  v_max int := coalesce((zeus_installning('bygge.max_rattningar') #>> '{}')::int, 2);
+  v_motiv text := btrim(coalesce(p_motivering, ''));
+  v_nasta uuid;
+  v_fraga uuid;
+begin
+  if zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara Zeus granskning beslutar om en byggorder';
+  end if;
+  if length(v_motiv) not between 10 and 2000 then
+    raise exception 'zeus_spärr: motivera granskningen (10–2000 tecken)';
+  end if;
+  -- 229: budgetlåset för projektet före orderns rad. Ett godkännande ger nästa order (zeus_byggorder_nasta tar
+  -- låset), och en rättning räknar planens återstod; med låset först kan en samtidig höjning (som tar låset före
+  -- orderns rad) inte ge ett dödläge eller överboka.
+  perform zeus_byggorder_budget_las(p_order);
+  select * into o from zeus_byggorder where id = p_order for update;
+  if o.id is null or o.status <> 'granskas' then
+    raise exception 'zeus_spärr: ordern granskas inte';
+  end if;
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = case when p_godkand then 'godkand' else 'underkand' end,
+         utfall = v_motiv, uppdaterad_at = now()
+   where id = o.id;
+  if p_godkand then
+    perform set_config('zeus.byggorder_fn', '', true);
+    v_nasta := zeus_byggorder_nasta(o.project_id);
+    return jsonb_build_object('status', 'godkand', 'nasta_order', v_nasta);
+  end if;
+  -- 249: bara miljön underkände. Planerad (inte underkänd) så att zeus_byggorder_nasta inte lägger en ny order för
+  -- delen medan omkörningen väntar; uppdraget startas om av svepet när molnkörningen har slutat.
+  if zeus_felsignatur(v_motiv) = 'miljo' then
+    if not zeus_miljo_omforsok_anvand(o.id) then
+      update zeus_byggorder set status = 'planerad', uppdaterad_at = now() where id = o.id;
+      perform set_config('zeus.byggorder_fn', '', true);
+      insert into agent_events (task_id, event_type, data)
+      values (o.task_id, 'miljo_omforsok_vantar', jsonb_build_object('order', o.id, 'task', o.task_id, 'via', 'granskning',
+                                                                     'motivering', left(v_motiv, 300)));
+      return jsonb_build_object('status', 'planerad', 'miljo_omforsok', true);
+    end if;
+    perform set_config('zeus.byggorder_fn', '', true);
+    return jsonb_build_object('status', 'stoppad', 'miljo_undersok', zeus_miljo_undersok(o.id, v_motiv));
+  end if;
+  if o.forsok < v_max and o.budget_sek <= zeus_byggplan_kvar(o.project_id) then
+    insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar,
+                                sokvagar, budget_sek)
+    values (o.plan_id, o.project_id, o.del_nr, o.forsok + 1, o.id, o.titel,
+            left(o.mal || E'\n\nRättning ' || (o.forsok + 1) || ' av ' || v_max || '. Granskningen underkände förra försöket: '
+                 || v_motiv, 4000),
+            o.klart_nar, o.sokvagar, o.budget_sek)
+    returning id into v_nasta;
+    perform set_config('zeus.byggorder_fn', '', true);
+    return jsonb_build_object('status', 'underkand', 'rattning', v_nasta);
+  end if;
+  -- Rättningarna är slut (eller budgeten räcker inte): delen stoppas och ägaren tillfrågas.
+  update zeus_byggorder set status = 'stoppad', uppdaterad_at = now() where id = o.id;
+  perform set_config('zeus.byggorder_fn', '', true);
+  begin
+    v_fraga := zeus_agarbeslut_skapa('ovrigt',
+      left('Byggorder stoppad: ' || o.titel, 200),
+      left('Del ' || o.del_nr || ' underkändes ' || (o.forsok + 1) || ' gånger. Senaste granskningen: ' || v_motiv, 4000),
+      'Zeus föreslår en ny version av byggplanen för den här delen, som du godkänner.',
+      'Delen ligger kvar stoppad. Inget mer byggs i projektet förrän du bestämmer något.',
+      null, null, null, 'zeus');
+  exception when others then
+    v_fraga := null;  -- en redan öppen fråga räcker; stoppet står kvar ändå
+  end;
+  return jsonb_build_object('status', 'stoppad', 'fraga', v_fraga);
+end $$;
+revoke all on function zeus_byggorder_granskad(uuid, boolean, text) from public, anon, authenticated;
+grant execute on function zeus_byggorder_granskad(uuid, boolean, text) to service_role;
+
+-- Svepet: varje order som väntar på sin omkörning efter ett miljöfel (miljo_omforsok_vantar utan miljo_omforsok
+-- eller miljo_omforsok_klar efter) startas om en gång: ordern blir planerad, uppdraget pending med försök 0 (som
+-- 229:s zeus_byggorder_kor_igen och 191:s självläkning), händelserna felko_kor_igen och miljo_omforsok, och raden i
+-- zeus_sjalvandring (vad omforsok). Budgeten höjs inte och taket per körning (förbedömningen, 245) gäller som för
+-- varje försök. Väntar något tillfälligt (nödstopp, paus, uppdraget eller en molnkörning pågår) väntar svepet. Kan
+-- ordern inte köras om loggas miljo_omforsok_klar med hindret, och en order som väntade som planerad stoppas med
+-- 229:s fråga (stängt vid osäkerhet). Ett fel i en order rullar bara tillbaka den ordern. Returnerar antalet omstartade.
+create or replace function zeus_miljo_omforsok_svep()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  e record;
+  o zeus_byggorder;
+  t agent_tasks;
+  v_hinder text;
+  v_m int;
+  v_n int := 0;
+  v_forsok bigint;
+begin
+  if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
+    return 0;
+  end if;
+  for e in
+    select distinct on (x.data ->> 'order') x.id, (x.data ->> 'order')::uuid as order_id, x.data
+      from agent_events x
+     where x.event_type = 'miljo_omforsok_vantar'
+       and not exists (select 1 from agent_events y where y.event_type in ('miljo_omforsok', 'miljo_omforsok_klar')
+                         and y.data ->> 'order' = x.data ->> 'order' and y.id > x.id)
+     order by x.data ->> 'order', x.id desc
+  loop
+    begin
+      perform zeus_byggorder_budget_las(e.order_id);  -- planen före ordern (229)
+      select * into o from zeus_byggorder where id = e.order_id for update;
+      select * into t from agent_tasks where id = o.task_id for update;
+      if o.id is not null and (zeus_projekt_pausar(o.project_id)
+          or t.status in ('claimed', 'running', 'waiting_approval')
+          or exists (select 1 from zeus_moln_korningar k where (k.byggorder_id = o.id or k.task_id = o.task_id)
+                       and k.status in ('begard', 'startad'))) then
+        continue;  -- tillfälligt: nästa svep
+      end if;
+      v_hinder := case
+        when o.id is null then 'ordern finns inte'
+        when o.status not in ('planerad', 'stoppad', 'underkand') then 'ordern är ' || o.status
+        when coalesce(zeus_felsignatur(o.utfall), '') <> 'miljo' then 'orderns senaste utfall är inte ett miljöfel'
+        when zeus_miljo_omforsok_anvand(o.id) then 'ordern har redan körts om efter ett miljöfel'
+        when t.id is null or t.status not in ('completed', 'failed') then 'uppdraget kan inte köras om (' || coalesce(t.status, 'saknas') || ')'
+        when exists (select 1 from zeus_byggorder n where n.foregaende = o.id) then 'en rättningsorder finns redan'
+        when not exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = 'godkand') then 'planen är inte godkänd'
+        when coalesce(zeus_byggorder_kvar_sek(o.id), 0) <= 0 then 'orderns budget är slut'
+        when zeus_byggplan_kvar(o.project_id) < 0 then 'cellens budget är överbokad'
+        when zeus_miljo_kanvas_blockerar(o.id) then 'delen är pausad eller stoppad på kanvasen'
+      end;
+      if v_hinder is not null then
+        insert into agent_events (task_id, event_type, data)
+        values (o.task_id, 'miljo_omforsok_klar', jsonb_build_object('order', e.order_id, 'utfall', 'nekad', 'hinder', v_hinder));
+        if o.id is not null and o.status in ('planerad', 'underkand') and coalesce(t.status, '') <> 'pending'
+           and coalesce(zeus_felsignatur(o.utfall), '') = 'miljo'
+           and not exists (select 1 from zeus_byggorder n where n.foregaende = o.id) then
+          perform zeus_miljo_stoppa_fraga(o.id, o.utfall);
+        end if;
+        continue;
+      end if;
+      select max(f.id) into v_forsok from zeus_forsok f where f.order_id = o.id;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder set status = 'planerad', uppdaterad_at = now()
+       where id = o.id and status in ('planerad', 'stoppad', 'underkand');
+      perform set_config('zeus.byggorder_fn', '', true);
+      perform set_config('zeus.uppdrag_fn', '1', true);
+      update agent_tasks
+         set status = 'pending', i_felko = false, forsok = 0, nasta_forsok_at = null,
+             claimed_by = null, claimed_at = null, started_at = null, completed_at = null,
+             tidigare_kostnad_sek = coalesce(cost_sek, 0),
+             tidigare_tokens_in = coalesce(tokens_in, 0),
+             tidigare_tokens_out = coalesce(tokens_out, 0),
+             felko_orsak = left(coalesce(felko_orsak, '') || ' Zeus kör om en gång efter ett miljöfel (249).', 2000)
+       where id = t.id and status in ('completed', 'failed');
+      get diagnostics v_m = row_count;
+      perform set_config('zeus.uppdrag_fn', '', true);
+      if v_m <> 1 then
+        raise exception 'uppdraget kunde inte startas om';
+      end if;
+      -- 'felko_kor_igen' är gränsen som molnets urval räknar körningar från (174/190).
+      insert into agent_events (task_id, event_type, data) values
+        (t.id, 'felko_kor_igen', jsonb_build_object('aktor', 'zeus', 'via', 'miljo_omforsok', 'order', o.id)),
+        (t.id, 'miljo_omforsok', jsonb_build_object('order', o.id, 'task', t.id, 'fran', o.status, 'forsok', v_forsok,
+                                                    'via', e.data ->> 'via'));
+      insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)
+      values ('omforsok', o.project_id, 'byggorder:' || o.id, o.status, 'planerad',
+              left('Ordern underkändes bara av miljön; Zeus kör om den en gång (249): ' || o.utfall, 2000),
+              jsonb_build_object('order', o.id, 'task', t.id, 'forsok', v_forsok, 'felsignatur', 'miljo',
+                                 'via', e.data ->> 'via', 'kvar_sek', zeus_byggorder_kvar_sek(o.id)));
+      v_n := v_n + 1;
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      perform set_config('zeus.uppdrag_fn', '', true);
+      insert into agent_events (event_type, data)
+      values ('miljo_omforsok_klar', jsonb_build_object('order', e.order_id, 'utfall', 'fel', 'fel', left(sqlerrm, 300)));
+    end;
+  end loop;
+  return v_n;
+end $$;
+revoke all on function zeus_miljo_omforsok_svep() from public, anon, authenticated, service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'cron') then
+    perform cron.schedule('zeus-miljo-omforsok', '7,17,27,37,47,57 * * * *',
+      $c$select set_config('request.jwt.claims', '', false); select zeus_miljo_omforsok_svep()$c$);
+  end if;
+end $$;
+
 -- En rad per plandel och kedja av rättningsordrar (foregaende), från den första ordern i kedjan.
 create or replace view zeus_byggorder_delkostnad with (security_invoker = true) as
 with recursive kedja as (
@@ -338,6 +679,36 @@ end $$;
 revoke all on function zeus_kostnad_miljo_backfill_249() from public, anon, authenticated, service_role;
 
 select zeus_kostnad_miljo_backfill_249();
+
+-- Ordrar som redan står stoppade eller underkända bara av miljön (som 96d8216e) får vänta på omkörningen, när allt
+-- stämmer: orderns utfall och dess senaste försök är miljöfel, ingen rättningsorder finns, planen är godkänd,
+-- uppdraget är klart, ingen öppen ägarfråga om stoppet och Zeus har inte redan kört om den. Svepet prövar sedan
+-- budget, paus och körningar som för en ny. Idempotent; stängt vid osäkerhet (annars ingenting).
+create or replace function zeus_miljo_omforsok_backfill_249()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  n int;
+begin
+  insert into agent_events (task_id, event_type, data)
+  select o.task_id, 'miljo_omforsok_vantar',
+         jsonb_build_object('order', o.id, 'task', o.task_id, 'via', 'backfill_249', 'motivering', left(o.utfall, 300))
+    from zeus_byggorder o
+    join agent_tasks t on t.id = o.task_id and t.status = 'completed'
+    join zeus_byggplaner pl on pl.id = o.plan_id and pl.status = 'godkand'
+   where o.status in ('stoppad', 'underkand')
+     and zeus_felsignatur(o.utfall) = 'miljo'
+     and (select f.resultat || ':' || coalesce(f.felsignatur, '') from zeus_forsok f where f.order_id = o.id
+           order by f.id desc limit 1) = 'underkand:miljo'
+     and not exists (select 1 from zeus_byggorder n where n.foregaende = o.id)
+     and not exists (select 1 from zeus_agarbeslut a where a.status = 'vantar' and a.rubrik = left('Byggorder stoppad: ' || o.titel, 200))
+     and not exists (select 1 from agent_events e where e.event_type in ('miljo_omforsok_vantar', 'miljo_omforsok')
+                       and e.data ->> 'order' = o.id::text);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function zeus_miljo_omforsok_backfill_249() from public, anon, authenticated, service_role;
+
+select zeus_miljo_omforsok_backfill_249();
 
 -- 209:s självtest, kopierat i sin helhet (lagrad md5 i drift 810924d529011612329a0acd8a267659). 249: provet för avvikelsen väntade
 -- att orderns kostnad var det sista försökets (4 kr, -20 % mot planens 5 kr); nu är den summan av försöken.
@@ -600,15 +971,17 @@ grant execute on function zeus_selftest_tidslinje() to service_role;
 -- Fall: 1 CI-raden (bara förhandsvisningen, CI kunde inte läsas, inte startat ⇒ miljo; prov rött, okänd rad, väntan,
 -- ingen CI, kortad text ⇒ ci_rod), 2 molnets övriga miljöfel, granskarens fria text är aldrig miljo och 203:s fall
 -- håller, 3 underkänt med miljo räknas inte, 4 orderns kostnad är summan av försöken (inlämningen och triggern,
--- provuppgifter räknas inte), 5 delens kedja och återkopplingen utan omdöme vid miljöfel, 6 andelen godkända, trappan
--- och effektiviteten bortser från miljöfel men räknar kostnaden, 7 bakåt (kostnad och signatur, idempotent, sänker
--- inget, kortad text orörd), 8 rättigheter.
+-- provuppgifter räknas inte), 5 omkörningen efter ett miljöfel (ingen rättning, ingen fråga, inget omdöme; svepet
+-- väntar på körningen och nödstoppet, kör om en gång och loggar; ett andra miljöfel ger ett undersökningsuppdrag),
+-- 6 delens kedja, 7 andelen godkända, trappan och effektiviteten bortser från miljöfel men räknar kostnaden, 8 bakåt
+-- (kostnad och signatur, idempotent, sänker inget, kortad text orörd), 9 bakåt för omkörningen (en stoppad order som
+-- 96d8216e körs om av svepet), 10 rättigheter.
 create or replace function zeus_selftest_kostnad_miljo_249()
 returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
 declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
-  r jsonb; ide uuid; p uuid; o uuid; o2 uuid; tk uuid; f7 bigint; f8 bigint; f9 bigint;
+  r jsonb; ide uuid; p uuid; o uuid; o2 uuid; tk uuid; tk2 uuid; f7 bigint; f8 bigint; f9 bigint; n_fragor bigint;
   msg text; e record; d record;
   mod text := 'selftest-249-modell';
   ci_fv text := 'CI är röd: Växeln (Edge Function): success; Kommandobryggans klienttester: success; Migrationer och självtester (Postgres 16 med Supabase-stubbar): success; Kontrakt, Sites, databas och worker: success; forhandsvisning: failure';
@@ -730,36 +1103,102 @@ begin
     test := 'orderns kostnad är summan av försöken: inlämningen och varje loggat försök, inte provuppgifter';
     ok := msg is null; detalj := coalesce(msg, '9,7 kr'); return next;
 
-    -- 5. Granskningen underkänner med bara förhandsvisningen röd: rättningsorder, inget omdöme på växelns anrop
-    --    (miljo true, anrop 0). Rättningen kostar 1,0 + 0,5 kr; delens kedja är två ordrar och 11,2 kr.
+    -- 5. Granskningen underkänner med bara förhandsvisningen röd: ingen rättningsorder och ingen fråga, ordern blir
+    --    planerad och växelns anrop får inget omdöme. Svepet väntar medan uppdraget körs och under nödstoppet, och
+    --    startar sedan om uppdraget en gång (felko_kor_igen, miljo_omforsok, zeus_sjalvandring omforsok). Ett andra
+    --    miljöfel stoppar ordern och lägger ett undersökningsuppdrag (högst ett) i stället för ägarens fråga.
     msg := null;
+    n_fragor := (select count(*) from zeus_agarbeslut);
     r := zeus_byggorder_granskad(o, false, ci_fv);
-    o2 := (r ->> 'rattning')::uuid;
-    if o2 is null then
-      msg := 'ingen rättningsorder: ' || r::text;
-    else
-      perform set_config('zeus.byggorder_fn', '1', true);
-      update zeus_byggorder set klass = 'koda-stor', bygg_leverantor = 'anthropic', bygg_modell = mod where id = o2;
-      perform set_config('zeus.byggorder_fn', '', true);
-      insert into zeus_forsok (project_id, order_id, uppgiftstyp, niva, provider, model, kostnad_sek, minuter, resultat)
-      values (p, o2, 'bygg', 2, 'anthropic', mod, 1.0, 5, 'godkand'),
-             (p, o2, 'bygg', 2, 'anthropic', mod, 0.5, 5, 'godkand');
-      select * into e from agent_events where event_type = 'byggorder_aterkoppling' and data ->> 'order' = o::text order by id desc limit 1;
-      select * into d from zeus_byggorder_delkostnad where rot_order = o;
-      if e.id is null or (e.data ->> 'miljo') is distinct from 'true' or (e.data ->> 'anrop')::int <> 0
-         or (select count(*) from zeus_vaxel_log where task_id = tk and godkand is null) <> 2 then
-        msg := 'återkopplingen: ' || coalesce(e.data::text, 'ingen händelse');
-      elsif d.rot_order is null then
-        msg := 'delen saknas i zeus_byggorder_delkostnad';
-      elsif d.ordrar <> 2 or d.forsok <> 5 or d.miljo_forsok <> 2 or d.kostnad_sek <> 11.2 or d.miljo_kostnad_sek <> 5.2
-            or d.senaste_order <> o2 or d.del_nr <> 1 or d.project_id <> p then
-        msg := 'delen: ' || row_to_json(d)::text;
+    select * into e from agent_events where event_type = 'byggorder_aterkoppling' and data ->> 'order' = o::text order by id desc limit 1;
+    if r ->> 'status' <> 'planerad' or (r ->> 'miljo_omforsok')::boolean is not true then
+      msg := 'granskningen: ' || r::text;
+    elsif (select status from zeus_byggorder where id = o) <> 'planerad' or exists (select 1 from zeus_byggorder x where x.foregaende = o) then
+      msg := 'ordern blev inte planerad utan rättning';
+    elsif (select count(*) from zeus_agarbeslut) <> n_fragor then
+      msg := 'granskningen ställde en fråga';
+    elsif e.id is null or (e.data ->> 'miljo') is distinct from 'true' or (e.data ->> 'anrop')::int <> 0
+          or (select count(*) from zeus_vaxel_log where task_id = tk and godkand is null) <> 2 then
+      msg := 'återkopplingen: ' || coalesce(e.data::text, 'ingen händelse');
+    elsif zeus_miljo_omforsok_svep() <> 0 or (select status from agent_tasks where id = tk) <> 'running' then
+      msg := 'svepet väntade inte på körningen';
+    end if;
+    if msg is null then
+      update agent_tasks set status = 'completed', completed_at = now() where id = tk;
+      update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+      if zeus_miljo_omforsok_svep() <> 0 or (select status from agent_tasks where id = tk) <> 'completed' then
+        msg := 'svepet körde under nödstoppet';
+      end if;
+      update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+    end if;
+    if msg is null then
+      if zeus_miljo_omforsok_svep() <> 1 then
+        msg := 'svepet startade inte om ordern: ' || coalesce((select data::text from agent_events where event_type = 'miljo_omforsok_klar' order by id desc limit 1), '-');
+      elsif (select status || ':' || forsok from agent_tasks where id = tk) <> 'pending:0' then
+        msg := 'uppdraget: ' || (select status || ':' || forsok from agent_tasks where id = tk);
+      elsif (select status from zeus_byggorder where id = o) <> 'planerad' then
+        msg := 'ordern är inte planerad';
+      elsif not exists (select 1 from agent_events x where x.task_id = tk and x.event_type = 'felko_kor_igen' and x.data ->> 'via' = 'miljo_omforsok')
+            or not zeus_miljo_omforsok_anvand(o)
+            or not exists (select 1 from zeus_sjalvandring s where s.vad = 'omforsok' and s.nyckel = 'byggorder:' || o
+                             and s.fran = 'planerad' and s.till = 'planerad' and s.bevis ->> 'felsignatur' = 'miljo') then
+        msg := 'omstarten loggades inte';
+      elsif zeus_miljo_omforsok_svep() <> 0 then
+        msg := 'svepet körde om två gånger';
+      elsif (select count(*) from zeus_agarbeslut) <> n_fragor then
+        msg := 'omstarten ställde en fråga';
       end if;
     end if;
-    test := 'delens kedja av rättningsordrar summeras; underkänt med miljöfel ger inget omdöme på växelns anrop';
+    if msg is null then
+      -- Andra miljöfelet: ordern byggs och lämnas in igen, och granskningen underkänner av samma skäl.
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder set status = 'byggs' where id = o;
+      perform set_config('zeus.byggorder_fn', '', true);
+      perform zeus_byggorder_inlamnad(o, 0);
+      r := zeus_byggorder_granskad(o, false, ci_fv);
+      if r ->> 'status' <> 'stoppad' or (r #>> '{miljo_undersok,uppdrag}') is null then
+        msg := 'andra miljöfelet: ' || r::text;
+      elsif (select status from zeus_byggorder where id = o) <> 'stoppad' then
+        msg := 'ordern stoppades inte';
+      elsif (select count(*) from zeus_agarbeslut) <> n_fragor then
+        msg := 'andra miljöfelet ställde en fråga';
+      elsif not exists (select 1 from agent_tasks x where x.id = (r #>> '{miljo_undersok,uppdrag}')::uuid
+                          and x.goal like '[TEXTLÄGE] [MILJÖFEL ' || o || ']%'
+                          and x.workspace_id = (select id from zeus_workspaces where slug = 'zeus')) then
+        msg := 'undersökningsuppdraget saknas';
+      elsif (zeus_miljo_undersok(o, ci_fv) ->> 'uppdrag') <> (r #>> '{miljo_undersok,uppdrag}') then
+        msg := 'ett andra undersökningsuppdrag lades';
+      elsif zeus_miljo_omforsok_svep() <> 0 or (select status from zeus_byggorder where id = o) <> 'stoppad' then
+        msg := 'svepet körde om ordern efter det andra miljöfelet';
+      end if;
+    end if;
+    test := 'miljöfel: ordern körs om en gång utan fråga och utan omdöme; ett andra miljöfel ger ett undersökningsuppdrag';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 6. Statistiken: andelen godkända räknar 4,5 (ci_rod), 1,0 och 0,5 (godkända) = 2/3, inte miljöfelen; trappan
+    -- 6. En rättningsorder (som 229:s granskning lägger) kostar 1,0 + 0,5 kr; delens kedja är två ordrar och 11,2 kr.
+    msg := null;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar, sokvagar, budget_sek)
+    select x.plan_id, x.project_id, x.del_nr, x.forsok + 1, x.id, x.titel, x.mal, x.klart_nar, x.sokvagar, x.budget_sek
+      from zeus_byggorder x where x.id = o
+    returning id into o2;
+    perform set_config('zeus.byggorder_fn', '1', true);  -- modellvalet vid insert (189) släpper flaggan
+    update zeus_byggorder set klass = 'koda-stor', bygg_leverantor = 'anthropic', bygg_modell = mod where id = o2;
+    perform set_config('zeus.byggorder_fn', '', true);
+    insert into zeus_forsok (project_id, order_id, uppgiftstyp, niva, provider, model, kostnad_sek, minuter, resultat)
+    values (p, o2, 'bygg', 2, 'anthropic', mod, 1.0, 5, 'godkand'),
+           (p, o2, 'bygg', 2, 'anthropic', mod, 0.5, 5, 'godkand');
+    select * into d from zeus_byggorder_delkostnad where rot_order = o;
+    if d.rot_order is null then
+      msg := 'delen saknas i zeus_byggorder_delkostnad';
+    elsif d.ordrar <> 2 or d.forsok <> 5 or d.miljo_forsok <> 2 or d.kostnad_sek <> 11.2 or d.miljo_kostnad_sek <> 5.2
+          or d.senaste_order <> o2 or d.del_nr <> 1 or d.project_id <> p then
+      msg := 'delen: ' || row_to_json(d)::text;
+    end if;
+    test := 'delens kedja av rättningsordrar summeras, miljöfelen för sig';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 7. Statistiken: andelen godkända räknar 4,5 (ci_rod), 1,0 och 0,5 (godkända) = 2/3, inte miljöfelen; trappan
     --    står kvar (ett misslyckat på steg 2); effektiviteten räknar inte den underkända ordern med miljöfel men dess
     --    kostnad (9,7 + 1,5 kr per godkänd order).
     msg := null;
@@ -778,7 +1217,7 @@ begin
     test := 'andelen godkända, trappan och effektiviteten bortser från miljöfel men räknar deras kostnad';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 7. Bakåt: en order med för låg kostnad får summan, en högre sänks inte; ci_rod med bara förhandsvisningen blir
+    -- 8. Bakåt: en order med för låg kostnad får summan, en högre sänks inte; ci_rod med bara förhandsvisningen blir
     --    miljo, ett rött prov och en motivering på 500 tecken (kan vara kortad) står kvar. En andra körning ändrar
     --    inget och loggar inget.
     msg := null;
@@ -818,6 +1257,50 @@ begin
     test := 'bakåt: kostnaden blir summan (aldrig lägre), ci_rod som bara var miljön blir miljo; idempotent och loggat';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
+    -- 9. Bakåt för omkörningen (som 96d8216e): en order som redan står stoppad av ett miljöfel, med klart uppdrag,
+    --    senaste försöket ett miljöfel och ingen rättning, får vänta på omkörningen och körs om av svepet utan fråga;
+    --    en order med en rättningsorder (o) gör det inte, och en andra körning lägger inget.
+    msg := null;
+    perform set_config('zeus.projekt_fn', '1', true);
+    insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
+    values ('[BYGGORDER ' || o2 || '] Del 1: Skelett', (select id from zeus_workspaces where slug = 'projekt'),
+            'projekt', 30, p, 'bygg', 'running')
+    returning id into tk2;
+    perform set_config('zeus.projekt_fn', '', true);
+    update agent_tasks set status = 'completed', completed_at = now() where id = tk2;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set task_id = tk2, status = 'stoppad', utfall = ci_fv where id = o2;
+    -- Planen blev klar när o2 godkändes i prov 7; som i drift är planen godkänd medan delen står stoppad.
+    update zeus_byggplaner set status = 'godkand', klar_at = null where id = (select plan_id from zeus_byggorder where id = o2);
+    perform set_config('zeus.byggorder_fn', '', true);
+    insert into zeus_forsok (project_id, order_id, task_id, uppgiftstyp, niva, provider, model, kostnad_sek, minuter, resultat, felsignatur)
+    values (p, o2, tk2, 'bygg', 2, 'anthropic', mod, 0, 5, 'underkand', 'miljo');
+    n_fragor := (select count(*) from zeus_agarbeslut);
+    perform zeus_miljo_omforsok_backfill_249();
+    if not exists (select 1 from agent_events x where x.event_type = 'miljo_omforsok_vantar' and x.data ->> 'order' = o2::text
+                     and x.data ->> 'via' = 'backfill_249') then
+      msg := 'den stoppade ordern väntar inte på omkörningen: ' || (select concat_ws(' ', bo.status, ut.status, bp.status, zeus_felsignatur(bo.utfall),
+        (select ff.resultat || ':' || coalesce(ff.felsignatur, '') from zeus_forsok ff where ff.order_id = bo.id order by ff.id desc limit 1),
+        (select count(*) from zeus_byggorder nn where nn.foregaende = bo.id)::text,
+        (select count(*) from agent_events ev where ev.data ->> 'order' = bo.id::text and ev.event_type like 'miljo%')::text)
+        from zeus_byggorder bo left join agent_tasks ut on ut.id = bo.task_id left join zeus_byggplaner bp on bp.id = bo.plan_id where bo.id = o2);
+    elsif exists (select 1 from agent_events x where x.event_type = 'miljo_omforsok_vantar' and x.data ->> 'order' = o::text
+                    and x.data ->> 'via' = 'backfill_249') then
+      msg := 'en order med rättningsorder fick vänta på omkörningen';
+    elsif zeus_miljo_omforsok_backfill_249() <> 0 then
+      msg := 'en andra körning lade nya väntande omkörningar';
+    elsif zeus_miljo_omforsok_svep() < 1 then
+      msg := 'svepet körde inte om den stoppade ordern: ' || coalesce((select data::text from agent_events where event_type = 'miljo_omforsok_klar' order by id desc limit 1), '-');
+    elsif (select status from zeus_byggorder where id = o2) <> 'planerad' or (select status from agent_tasks where id = tk2) <> 'pending' then
+      msg := 'den stoppade ordern startades inte om';
+    elsif not exists (select 1 from zeus_sjalvandring s where s.nyckel = 'byggorder:' || o2 and s.vad = 'omforsok' and s.fran = 'stoppad') then
+      msg := 'omstarten loggades inte i zeus_sjalvandring';
+    elsif (select count(*) from zeus_agarbeslut) <> n_fragor then
+      msg := 'omstarten ställde en fråga';
+    end if;
+    test := 'bakåt: en order som redan stoppats bara av miljön körs om en gång av svepet; idempotent, stängt vid osäkerhet';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', '', true);
@@ -830,7 +1313,7 @@ begin
     end if;
   end;
 
-  -- 8. Rättigheter: inget nytt för API-rollerna utom vyn för ägaren och Zeus.
+  -- 10. Rättigheter: inget nytt för API-rollerna utom vyn för ägaren och Zeus.
   test := 'rättigheter: API-rollerna når inte summan, klassningen eller bakåtfyllnaden; vyn bara för ägaren och Zeus';
   ok := not has_function_privilege('authenticated', 'zeus_byggorder_forsok_kostnad(uuid)', 'execute')
     and not has_function_privilege('service_role', 'zeus_forsok_byggorder_kostnad()', 'execute')
@@ -839,6 +1322,14 @@ begin
     and not has_function_privilege('service_role', 'zeus_kostnad_miljo_backfill_249()', 'execute')
     and not has_function_privilege('authenticated', 'zeus_kostnad_miljo_backfill_249()', 'execute')
     and not has_function_privilege('service_role', 'zeus_byggorder_aterkoppla()', 'execute')
+    and not has_function_privilege('service_role', 'zeus_miljo_omforsok_svep()', 'execute')
+    and not has_function_privilege('service_role', 'zeus_miljo_omforsok_backfill_249()', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_miljo_undersok(uuid,text)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_miljo_stoppa_fraga(uuid,text)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_miljo_omforsok_anvand(uuid)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_miljo_kanvas_blockerar(uuid)', 'execute')
+    and has_function_privilege('service_role', 'zeus_byggorder_granskad(uuid,boolean,text)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggorder_granskad(uuid,boolean,text)', 'execute')
     and not has_function_privilege('anon', 'zeus_felsignatur(text)', 'execute')
     and not has_function_privilege('anon', 'zeus_forsok_underkant(text,text)', 'execute')
     and has_function_privilege('service_role', 'zeus_byggorder_inlamnad(uuid,numeric)', 'execute')

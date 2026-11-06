@@ -1406,6 +1406,41 @@ class KostnadOchMiljofel249(unittest.TestCase):
         for fn in re.findall(r"create or replace function (\w+)\(", self.sql):
             self.assertRegex(self.sql, r"revoke all on function " + fn + r"\(", fn)
 
+    def test_omkorning_efter_miljofel_en_gang_utan_fraga(self):
+        """Tobias 2026-11-06: stopp som bara miljön orsakade ska leda till rätt nästa åtgärd inom mandat och budget."""
+        gr = self.kropp("zeus_byggorder_granskad(p_order uuid, p_godkand boolean, p_motivering text)")
+        gammal = (MIGRATIONS / "229_byggorder_budget.sql").read_text(encoding="utf-8")
+        g229 = re.search(r"create or replace function zeus_byggorder_granskad\(p_order uuid, p_godkand boolean, p_motivering text\)"
+                         r".*?\$\$(.*?)\$\$;", gammal, re.S).group(1)
+        # 229:s granskning finns kvar rad för rad; 249 lägger bara till miljögrenen.
+        self.assertEqual([r for r in g229.splitlines() if r not in gr.splitlines()], [])
+        self.assertIn("if zeus_felsignatur(v_motiv) = 'miljo' then", gr)
+        self.assertIn("if not zeus_miljo_omforsok_anvand(o.id) then", gr)
+        miljo = gr[gr.index("if zeus_felsignatur(v_motiv) = 'miljo' then"):gr.index("if o.forsok < v_max")]
+        self.assertNotIn("zeus_agarbeslut_skapa", miljo, "ett miljöfel ger ingen ägarfråga")
+        self.assertNotIn("insert into zeus_byggorder", miljo, "ett miljöfel ger ingen rättningsorder")
+        svep = self.kropp("zeus_miljo_omforsok_svep()")
+        self.assertIn("zeus_installning('nodstopp')", svep)
+        self.assertIn("zeus_projekt_pausar(o.project_id)", svep)
+        self.assertIn("coalesce(zeus_byggorder_kvar_sek(o.id), 0) <= 0", svep)
+        self.assertIn("when zeus_miljo_omforsok_anvand(o.id) then", svep)
+        self.assertIn("'felko_kor_igen'", svep)
+        self.assertIn("insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)", svep)
+        # Budgeten höjs aldrig och loopskyddet, takten och taket per körning ändras inte (inte C-listat).
+        kod = re.sub(r"create or replace function zeus_selftest_\w+\(\).*?\$\$;", "", self.sql, flags=re.S)
+        kod = "\n".join(r for r in kod.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(kod, r"zeus_byggorder_budget_skriv|zeus_samma_fel_max|takt_larm|budget_sek\s*=")
+        self.assertIn("perform cron.schedule('zeus-miljo-omforsok'", self.sql)
+        und = self.kropp("zeus_miljo_undersok(p_order uuid, p_motiv text)")
+        self.assertIn("'[TEXTLÄGE] [MILJÖFEL '", und)
+        self.assertIn("(select id from zeus_workspaces where slug = 'zeus')", und)
+        bak = self.kropp("zeus_miljo_omforsok_backfill_249()")
+        for villkor in ("t.status = 'completed'", "pl.status = 'godkand'", "zeus_felsignatur(o.utfall) = 'miljo'",
+                        "= 'underkand:miljo'", "n.foregaende = o.id", "a.status = 'vantar'"):
+            self.assertIn(villkor, bak)
+        # Självändringen omforsok läggs till de värden som finns (243 gör samma med kanvas), ingen fast lista.
+        self.assertIn("v_vals := v_vals || array['omforsok'];", self.sql)
+
     def test_tidslinjens_sjalvtest_ar_209_utom_kostnaden(self):
         """209:s självtest kopieras i sin helhet; bara provet för orderns avvikelse ändras (summan av försöken)."""
         def fn(text):
