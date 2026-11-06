@@ -104,7 +104,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "13e8837bbc7d188ac3c2c0b1f2eeeeadda11465a94ba46a5953d138b22a76bec",
+    "installningar.json": "2355a26469c3b60ebecf363f62f9c13e298fed074d9e559a58727406d0e30bc4",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -933,11 +933,14 @@ class Leverantorer(unittest.TestCase):
             self.assertIsNotNone(m, signatur)
             return m.group(1)
 
-        # Kopierade i sin helhet: bara de märkta raderna skiljer sig från 245:s och 229:s versioner.
+        # Kopierade i sin helhet: bara de märkta raderna skiljer sig från 245:s och 229:s versioner (och 249:s när
+        # 249 finns: ordningen är 245 -> 249 -> 251, och spärren överst kräver 249).
         fb_sig = "zeus_byggorder_forbedomning_spara(p_task uuid, p_bedomning jsonb)"
         gr_sig = "zeus_byggorder_granskad(p_order uuid, p_godkand boolean, p_motivering text)"
-        for fil, sig, andrade in (
-                ("245_korningstak.sql", fb_sig, 6), ("229_byggorder_budget.sql", gr_sig, 1)):
+        jamfor = [("245_korningstak.sql", fb_sig, 6), ("229_byggorder_budget.sql", gr_sig, 1)]
+        if (MIGRATIONS / "249_kostnad_och_miljofel.sql").exists():
+            jamfor.append(("249_kostnad_och_miljofel.sql", gr_sig, 1))
+        for fil, sig, andrade in jamfor:
             gammal = kropp((MIGRATIONS / fil).read_text(encoding="utf-8"), sig).splitlines()
             ny = kropp(sql, sig)
             saknas = [r for r in gammal if r not in set(ny.splitlines())]
@@ -951,28 +954,39 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("and v_senaste[1].felsignatur is distinct from 'miljo'", fb)
         self.assertIn("if zeus_nasta_atgard_tillaten(o.id) then", fb)
         self.assertIn("and not f.provider = any(v_misslyckade)", fb)
-        self.assertIn("v_val := jsonb_set(v_val, '{tak}', zeus_nasta_atgard_tak(v_val -> 'tak', v_utr, v_utr_tak));", fb)
+        # Inget eget kostnadstak (Tobias 2026-11-06: alla små tak bort); antalet är gränsen och 245:s tak gäller.
+        self.assertNotIn("('bygge.utredning_tak_sek'", sql)
+        self.assertNotIn("zeus_installning('bygge.utredning_tak_sek')", sql)
+        self.assertNotIn("bygge.utredning_tak_sek", (REPO / "contracts" / "installningar.json").read_text(encoding="utf-8"))
+        self.assertNotIn("zeus_nasta_atgard_tak", sql)
+        self.assertIn("'tak', zeus_forsok_tak(k.prognos, v_kvar, o.id, k.provider, k.model, v_klass),  -- 245: den valda modellen", fb)
         for gaffel in ("Gaffel: riktning.", "Gaffel: nyckel.", "Gaffel: budget."):
             self.assertIn(gaffel, fb)
         # Gränsen: en per plandel, inställningen högst 1, taket 1–100 kr.
         tillaten = kropp(sql, "zeus_nasta_atgard_tillaten(p_order uuid)")
         self.assertIn("< least(greatest(coalesce((zeus_installning('bygge.utredning_max') #>> '{}')::int, 1), 0), 1)", tillaten)
         self.assertIn("('bygge.utredning_max', '1', '1', 'heltal', 0, 1,", sql)
-        self.assertIn("('bygge.utredning_tak_sek', '20', '20', 'heltal', 1, 100,", sql)
         # 2. Röda prov: CI-bevisen i rättningen och utredningsordern när rättningarna är slut, inom gränsen.
         self.assertIn("v_ci := zeus_nasta_atgard_ci_avsnitt(v_motiv);  -- 251", gr)
         self.assertIn("if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) and o.budget_sek <= zeus_byggplan_kvar(o.project_id) then", gr)
-        self.assertIn("to_regprocedure('zeus_ci_bara_miljo(text)')", sql)
+        # 249 först: spärren kräver 249:s granskning med miljöfelen, och 249:s ändringar finns kvar i 251:s kopia.
+        self.assertIn("to_regprocedure('zeus_ci_bara_miljo(text)') is null", forsta.group(0))
+        self.assertIn("not like '%zeus_miljo_omforsok_anvand(o.id)%'", forsta.group(0))
+        self.assertIn("if zeus_felsignatur(v_motiv) = 'miljo' then", gr)
+        self.assertIn("return jsonb_build_object('status', 'stoppad', 'miljo_undersok', zeus_miljo_undersok(o.id, v_motiv));", gr)
+        self.assertLess(gr.index("if zeus_felsignatur(v_motiv) = 'miljo' then"), gr.index("v_ci := zeus_nasta_atgard_ci_avsnitt(v_motiv);"))
         # 3. Inaktuella bevis: stopp före 245 och förbedömningens egna stopp; 203:s trappa ändras inte.
         self.assertIn("select timestamptz '2026-11-06 16:34:00+00'", sql)
         self.assertIn("and not zeus_forsok_gammalt_bevis(felsignatur, skapad_at)  -- 251", fb)
         self.assertIn("v_steg := zeus_byggorder_trappsteg_aktuell(o.id, v_niva);", fb)
         self.assertNotIn("create or replace function zeus_byggorder_trappsteg(", sql)
         backfill = kropp(sql, "zeus_nasta_atgard_backfill_251()")
-        for vakt in ("'nödstoppet är på'", "'projektet pausar'", "'uppdraget ligger inte i felkön'", "'ägaren har svarat på stoppet'",
+        for vakt in ("'nödstoppet är på'", "'projektet pausar'", "'uppdraget ligger inte i felkön'", "'ägaren har valt något annat än utredningen'", "'ordern har redan öppnats igen av 251'",
                      "'ett nyare försök finns'", "zeus_byggorder_kor_igen(t.id, o.id, false, 'zeus', 'nasta_atgard_251')"):
             self.assertIn(vakt, backfill)
         self.assertIn("\nselect zeus_nasta_atgard_backfill_251();\n", sql)
+        self.assertIn("coalesce(b.rekommendation, '') not like 'Låt Claude utreda%'", backfill)
+        self.assertNotIn("b.status not in ('vantar', 'inaktuell')", backfill)
         # Ingen överlappning med 249: 251 ersätter ingen av 249:s funktioner.
         for namn in ("zeus_felsignatur", "zeus_forsok_underkant", "zeus_byggorder_inlamnad", "zeus_byggorder_aterkoppla",
                      "zeus_selftest_tidslinje", "zeus_forsok_logga", "zeus_byggorder_kor_igen"):
@@ -988,7 +1002,7 @@ class Leverantorer(unittest.TestCase):
         self.assertIn('"$DIR/nasta_atgard_251.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
         status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
         self.assertIn("251", status["ej_i_drift"] + status["i_drift"])
-        self.assertIn("[C-listad] Kör efter 245", status["driftordning"]["251"])
+        self.assertIn("[C-listad] Kör efter 245 och 249: driftordning 245 -> 249 -> 251", status["driftordning"]["251"])
         self.assertIn("klass C", status["driftordning"]["251"])
         self.assertIn("no, you are right", status["driftordning"]["251"])
 

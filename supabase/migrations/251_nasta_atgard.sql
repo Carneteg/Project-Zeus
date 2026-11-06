@@ -26,12 +26,13 @@
 --    och därmed egna försök: governance.v1.json (attempts.task_total_maximum 2, sedan eskalering) räknas för
 --    utredningens uppdrag, inte för det uppdrag som redan har misslyckats två gånger, så regeln eskalerar inte direkt
 --    till ägaren. Det gamla uppdraget avslutas (cancelled, "Ersatt av utredningsorder", 146 frigör reservationen) och
---    förbedömningen svarar som 227:s väntan (vanta), så molnet loggar inget försök. Förbedömningen känner igen
+--    förbedömningen svarar som 227:s väntan (vanta) med utredningsordern, så molnet loggar inget försök och avslutar
+--    körningen med orsaken ersatt_utredning (cloud/projektpr.py, Ersatt), inte 227:s vantar_leverantor. Förbedömningen känner igen
 --    utredningsordern (zeus_nasta_atgard_ar_utredning) och väljer en byggare från en annan leverantör än de som har
 --    misslyckats i kedjan (zeus_nasta_atgard_kedja, zeus_nasta_atgard_leverantorer), helst på minst den högsta nivån
---    som misslyckades, med ett eget tak per körning: taket per körning (245), högst bygge.utredning_tak_sek (20 kr) och
---    aldrig mer än det som är kvar av orderns budget; 229:s höjning inom planens återstod och månadstaken gäller som
---    förut. Utredningen loggas i zeus_sjalvandring (vad nasta_atgard, klass A, nyckel utredning:<utredningsorder>) och
+--    som misslyckades. Inget eget kostnadstak (Tobias 2026-11-06: alla små tak bort): utredningen begränsas av antalet,
+--    exakt en per plandel, som är skyddet mot loopar; taket per körning är 245:s (tid, steg och orderns budget), och
+--    229:s regler och planens budget gäller som förut (planens budget så länge 252 inte är i drift). Utredningen loggas i zeus_sjalvandring (vad nasta_atgard, klass A, nyckel utredning:<utredningsorder>) och
 --    som händelsen nasta_atgard_utredning. Gränsen: exakt en utredning per plandel (zeus_nasta_atgard_tillaten räknar
 --    självändringarna för planens del; bygge.utredning_max är 0 eller 1). Misslyckas utredningsordern med samma fel
 --    två gånger (eller tar trappan slut) stoppar förbedömningen och ägaren frågas med gaffeln riktning ("också efter
@@ -61,31 +62,40 @@
 --    "Trappan är slut" och vars uppdrag ligger i felkön, när stoppet bara berodde på inaktuella bevis (regeln slår inte
 --    längre till och ett stopp före 245 finns) eller när utredningen nu får göras. Den stänger i osäkra fall: inget
 --    görs under nödstoppet, när projektet pausar, när en körning är begärd eller startad, när ett nyare försök finns,
---    när ägaren har svarat på stoppet eller har ett eget val för ordern, eller när uppdraget inte ligger i felkön.
---    Omstarten går genom zeus_byggorder_kor_igen (229, eller 243:s med kanvasens spärr) med via nasta_atgard_251;
---    förbedömningens väntande fråga för ordern blir inaktuell; ändringen loggas i zeus_sjalvandring (nyckel
---    aterupptagen:<order>, räknas inte som utredning) och i händelsen nasta_atgard_backfill_251. I drift väntas
---    a69c8518 öppnas igen.
+--    när ägaren har valt något annat än stoppets rekommendation "Claude utreder" (ett nej, eller ett ja på en annan
+--    rekommendation) eller har ett eget val för ordern, när uppdraget inte ligger i felkön, och när ordern redan har
+--    öppnats igen av 251 (raden aterupptagen:<order> eller händelsen, en gång per order). En fråga som är misslyckad,
+--    inaktuell eller väntar, och ett ja på "Claude utreder" som inte verkställts, blockerar inte: utredningen är 251:s
+--    nästa åtgärd. Omstarten går genom zeus_byggorder_kor_igen (229, eller 243:s med kanvasens spärr) med via
+--    nasta_atgard_251; förbedömningens väntande fråga för ordern blir inaktuell och ett ja på "Claude utreder"
+--    verkställt; ändringen loggas i zeus_sjalvandring (nyckel aterupptagen:<order>, räknas inte som utredning) och i
+--    händelsen nasta_atgard_backfill_251. I drift väntas a69c8518 öppnas igen: dess fråga d464110b (svaret "Claude
+--    utreder") är markerad misslyckad efter utredningen, som fann att bevisen var inaktuella.
 -- 4. Gränser (skyddet mot loopar behålls, det försvagas inte): rättningarna högst bygge.max_rattningar (oförändrad),
---    utredningen högst en per plandel (bygge.utredning_max, max 1, att stänga av är 0), utredningens tak högst
---    bygge.utredning_tak_sek (1–100 kr, standard 20) och aldrig mer än det som är kvar av orderns budget, 229:s
---    höjningar inom planens återstod och månadstaken, 245:s omstart en gång per order. Självtestet visar gränsen: en
+--    utredningen exakt en per plandel (bygge.utredning_max, max 1, att stänga av är 0; antalet är skyddet mot loopar),
+--    utredningsorderns eget uppdrag med försöken i governance.v1.json, 245:s tak per körning (tid, steg, orderns
+--    budget), 229:s höjningar inom planens återstod och månadstaken, 245:s omstart en gång per order. Inget eget
+--    kostnadstak för utredningen: Tobias tog bort alla små tak 2026-11-06 (kvar: månadstaket 2 500 kr totalt, skyddet
+--    mot loopar, larmet om takten och nödstoppet). Självtestet visar gränsen: en
 --    tredje gång med samma fel ger en fråga och ingen ny utredning, och en underkänd utredningsorder ger ingen ny order.
 --    Äldre självtester (zeus.modellbudget_prov, 201) ser 251 avstängt, som 229 och 245.
--- 5. Ingen överlappning med 249 (gren claude/249-kostnad-miljo: kostnaden per order och miljöfel) och 250 (gren
---    claude/250-kallatkomst, inte pushad 2026-11-06: fel i åtkomsten till repot). 249 ersätter zeus_felsignatur,
---    zeus_forsok_underkant, zeus_byggorder_inlamnad, zeus_byggorder_aterkoppla, zeus_modell_effektivitet och
---    zeus_selftest_tidslinje; 251 ersätter ingen av dem. Krokar: ett samma fel med felsignaturen miljo utreds inte (249
---    klassar miljöfel, också HTTP 401/403 som 250 tar), och zeus_nasta_atgard_ci_roda frågar 249:s zeus_ci_bara_miljo
---    när den finns. 250 ska inte ersätta zeus_byggorder_forbedomning_spara eller zeus_byggorder_granskad utan att utgå
---    från 251:s version.
+-- 5. 249 och 250. 249 (PR #586, gren claude/249-kostnad-miljo: kostnaden per order och miljöfel) ersätter också
+--    zeus_byggorder_granskad. Ordningen är 249 -> 251: 251:s granskning är 249:s version (229:s med 249:s miljöfel:
+--    omkörning en gång, sedan ett undersökningsuppdrag) med 251:s ändringar ovanpå, båda märkta, och spärren överst
+--    kräver 249 (zeus_ci_bara_miljo och 249:s granskning). Merga 249 först; 251 går inte in före 249. Övriga
+--    funktioner som 249 ersätter (zeus_felsignatur, zeus_forsok_underkant, zeus_byggorder_inlamnad,
+--    zeus_byggorder_aterkoppla, zeus_modell_effektivitet, zeus_selftest_tidslinje) ersätts inte av 251. Ett samma fel
+--    med felsignaturen miljo utreds inte (249 kör om och undersöker miljöfel, också HTTP 401/403 som 250 tar), och
+--    zeus_nasta_atgard_ci_roda läser 249:s zeus_ci_bara_miljo. 250 (claude/250-kallatkomst, fel i åtkomsten till
+--    repot) fanns inte pushad 2026-11-06; den ska inte ersätta zeus_byggorder_forbedomning_spara eller
+--    zeus_byggorder_granskad utan att utgå från 251:s version.
 -- 6. zeus_selftest_nasta_atgard_251(): prov i en återrullad transaktion. tests/db/nasta_atgard_251.sql kör det med
 --    mutationsprov.
 --
--- Ersätter (kopierade i sin helhet): zeus_byggorder_forbedomning_spara (245) och zeus_byggorder_granskad (229).
--- Driftordning: kör efter 245 (spärr överst: 245:s förbedömning med taket för den valda modellen, 229:s granskning med
--- budgetlåset och zeus_byggorder_kor_igen måste finnas), bredvid 249 och 250 (fria mot 251, se 5). Nya inställningar
--- bygge.utredning_max och bygge.utredning_tak_sek (skyddet mot loopar, klass C) och värdet nasta_atgard i
+-- Ersätter (kopierade i sin helhet): zeus_byggorder_forbedomning_spara (245) och zeus_byggorder_granskad (249:s, som
+-- är 229:s med 249:s miljöfel). Driftordning: 245 -> 249 -> 251 (spärr överst: 245:s förbedömning med taket för den
+-- valda modellen, 249:s granskning med miljöfelen och zeus_ci_bara_miljo, och zeus_byggorder_kor_igen måste finnas),
+-- 250 fri mot 251 (se 5). Ny inställning bygge.utredning_max (skyddet mot loopar, klass C) och värdet nasta_atgard i
 -- zeus_sjalvandring_vad_check (lagt till de värden som finns, som 243). Inget raderas och inga befintliga rader skrivs
 -- om, utom backfillens omstart (uppdraget i felkön blir väntande genom 229:s funktion) och den väntande frågan som blir
 -- inaktuell. Inga nya rättigheter för API-rollerna.
@@ -106,18 +116,19 @@ begin
      or pg_get_functiondef('zeus_byggorder_forbedomning_spara(uuid,jsonb)'::regprocedure)
           not like '%Samma fel (%) två gånger i rad på olika nivåer; Zeus slutar försöka.%'
      or pg_get_functiondef('zeus_byggorder_granskad(uuid,boolean,text)'::regprocedure) not like '%perform zeus_byggorder_budget_las(p_order);%'
+     or to_regprocedure('zeus_ci_bara_miljo(text)') is null
+     or to_regprocedure('zeus_miljo_undersok(uuid,text)') is null
+     or pg_get_functiondef('zeus_byggorder_granskad(uuid,boolean,text)'::regprocedure) not like '%zeus_miljo_omforsok_anvand(o.id)%'
      or not exists (select 1 from pg_constraint where conname = 'zeus_sjalvandring_vad_check') then
-    raise exception '251 kräver 245 (förbedömningen med taket för den valda modellen och omstarten) och 229 (granskningen med budgetlåset, kör om): kör dem först';
+    raise exception '251 kräver 245 (förbedömningen med taket för den valda modellen och omstarten), 229 (kör om) och 249 (granskningen med miljöfelen, zeus_ci_bara_miljo): kör dem först';
   end if;
 end $ordning$;
 
--- ================================================================ 0. inställningarna och självändringen
+-- ================================================================ 0. inställningen och självändringen
 
 insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster, enhet, beskrivning) values
   ('bygge.utredning_max', '1', '1', 'heltal', 0, 1, null, 'utredningar',
-   'Skyddet mot loopar (251, klass C): när samma fel kommer två gånger i rad, trappan är slut eller testerna föll efter sista rättningen utreder Zeus med en annan leverantör, högst så här många gånger per plandel (0 = av, som före 251). Därefter frågas ägaren.'),
-  ('bygge.utredning_tak_sek', '20', '20', 'heltal', 1, 100, null, 'kr',
-   'Taket för ett utredningsförsök (251, klass C): högst så här mycket, och aldrig mer än det som är kvar av orderns budget.')
+   'Skyddet mot loopar (251, klass C): när samma fel kommer två gånger i rad, trappan är slut eller testerna föll efter sista rättningen utreder Zeus med en annan leverantör, högst så här många gånger per plandel (0 = av, som före 251). Därefter frågas ägaren.')
 on conflict (nyckel) do nothing;
 
 -- Värdet nasta_atgard läggs till de värden som finns nu (inte en fast lista), som 243 gör med kanvas.
@@ -259,17 +270,9 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function zeus_nasta_atgard_ar_utredning(uuid) from public, anon, authenticated, service_role;
 
--- Utredningens tak: taket per körning (245), högst p_max kr.
-create or replace function zeus_nasta_atgard_tak(p_tak jsonb, p_utredning text, p_max numeric)
-returns jsonb language sql immutable set search_path = public as $$
-  select case when p_utredning is null or p_tak is null or (p_tak ->> 'sek') is null then p_tak
-              else jsonb_set(p_tak, '{sek}', to_jsonb(round(least((p_tak ->> 'sek')::numeric, p_max), 2))) end
-$$;
-revoke all on function zeus_nasta_atgard_tak(jsonb, text, numeric) from public, anon, authenticated, service_role;
-
 -- Projektets egna röda jobb i molnets "CI är röd: …" (cloud/projektpr.py), annars null. Inte förhandsvisningen
 -- (EJ_AVGORANDE_JOBB), inte rader som "avgör inte", inte ett jobb som inte kunde starta, inte "CI kunde inte läsas"
--- och inte "CI blev inte klar". Krok för 249: säger zeus_ci_bara_miljo att texten bara är miljön gäller den.
+-- och inte "CI blev inte klar". Säger 249:s zeus_ci_bara_miljo att texten bara är miljön gäller den.
 create or replace function zeus_nasta_atgard_ci_roda(p_text text)
 returns text[] language plpgsql stable set search_path = public as $$
 declare
@@ -279,11 +282,9 @@ begin
   if p_text is null or p_text not like 'CI är röd: %' then
     return null;
   end if;
-  if to_regprocedure('zeus_ci_bara_miljo(text)') is not null then
-    execute 'select zeus_ci_bara_miljo($1)' into v_miljo using p_text;
-    if coalesce(v_miljo, false) then
-      return null;
-    end if;
+  v_miljo := zeus_ci_bara_miljo(p_text);  -- 249
+  if coalesce(v_miljo, false) then
+    return null;
   end if;
   select array_agg(distinct substring(x from '^(.+): [a-z_]+$') order by substring(x from '^(.+): [a-z_]+$'))
     into v_jobb
@@ -445,7 +446,6 @@ declare
   v_misslyckade text[] := '{}';  -- 251: leverantörer med misslyckade försök på delen
   v_utr_order uuid;  -- 251: utredningsordern som tar över delen
   v_utr_hinder text;  -- 251: varför utredningsordern inte kunde läggas
-  v_utr_tak numeric := least(greatest(coalesce((zeus_installning('bygge.utredning_tak_sek') #>> '{}')::numeric, 20), 1), 100);  -- 251
 begin
   if zeus_request_role() not in ('service_role', '') then
     raise exception 'zeus_spärr: bara molnbygget sparar en förbedömning';
@@ -924,8 +924,7 @@ begin
   end if;
   -- 251: utredningsorderns val (loggad i zeus_sjalvandring när ordern lades).
   if v_utr is not null then
-    v_val := jsonb_set(v_val, '{tak}', zeus_nasta_atgard_tak(v_val -> 'tak', v_utr, v_utr_tak));  -- 251: utredningens tak
-    v_val := v_val || jsonb_build_object('utredning', v_utr, 'utredning_tak_sek', v_utr_tak, 'misslyckade', to_jsonb(v_misslyckade));
+    v_val := v_val || jsonb_build_object('utredning', v_utr, 'misslyckade', to_jsonb(v_misslyckade));
   end if;
   perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggorder
@@ -967,7 +966,8 @@ grant execute on function zeus_byggorder_forbedomning_spara(uuid, jsonb) to serv
 
 -- ================================================================ 2. granskningen
 
--- 229:s funktion, kopierad i sin helhet; ändringarna är märkta 251.
+-- 249:s funktion (185:s med 229:s budgetlås och 249:s miljöfel), kopierad i sin helhet; 249:s ändringar är märkta 249
+-- och 251:s märkta 251.
 create or replace function zeus_byggorder_granskad(p_order uuid, p_godkand boolean, p_motivering text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -1001,6 +1001,20 @@ begin
     v_nasta := zeus_byggorder_nasta(o.project_id);
     return jsonb_build_object('status', 'godkand', 'nasta_order', v_nasta);
   end if;
+  -- 249: bara miljön underkände. Planerad (inte underkänd) så att zeus_byggorder_nasta inte lägger en ny order för
+  -- delen medan omkörningen väntar; uppdraget startas om av svepet när molnkörningen har slutat.
+  if zeus_felsignatur(v_motiv) = 'miljo' then
+    if not zeus_miljo_omforsok_anvand(o.id) then
+      update zeus_byggorder set status = 'planerad', uppdaterad_at = now() where id = o.id;
+      perform set_config('zeus.byggorder_fn', '', true);
+      insert into agent_events (task_id, event_type, data)
+      values (o.task_id, 'miljo_omforsok_vantar', jsonb_build_object('order', o.id, 'task', o.task_id, 'via', 'granskning',
+                                                                     'motivering', left(v_motiv, 300)));
+      return jsonb_build_object('status', 'planerad', 'miljo_omforsok', true);
+    end if;
+    perform set_config('zeus.byggorder_fn', '', true);
+    return jsonb_build_object('status', 'stoppad', 'miljo_undersok', zeus_miljo_undersok(o.id, v_motiv));
+  end if;
   v_ci := zeus_nasta_atgard_ci_avsnitt(v_motiv);  -- 251
   if o.forsok < v_max and o.budget_sek <= zeus_byggplan_kvar(o.project_id) then
     insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar,
@@ -1016,7 +1030,7 @@ begin
   end if;
   -- 251: rättningarna är slut och projektets egna tester föll. Nästa åtgärd är en utredningsorder (en rättning till,
   -- med en annan leverantör i förbedömningen och CI-bevisen i målet), högst en per plandel och inom planens återstod.
-  if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) and o.budget_sek <= zeus_byggplan_kvar(o.project_id) then
+  if v_ci is not null and zeus_nasta_atgard_tillaten(o.id) and o.budget_sek <= zeus_byggplan_kvar(o.project_id) then  -- 251
     perform set_config('zeus.byggorder_fn', '', true);
     v_nasta := zeus_nasta_atgard_utredningsorder(o.id, o.task_id, 'order',
       'Del ' || o.del_nr || ' underkändes ' || (o.forsok + 1) || ' gånger med röda prov i projektets CI');
@@ -1040,7 +1054,6 @@ begin
   end;
   return jsonb_build_object('status', 'stoppad', 'fraga', v_fraga);
 end $$;
-
 revoke all on function zeus_byggorder_granskad(uuid, boolean, text) from public, anon, authenticated;
 grant execute on function zeus_byggorder_granskad(uuid, boolean, text) to service_role;
 
@@ -1082,6 +1095,10 @@ begin
       select * into t from agent_tasks where id = o.task_id for update;
       v_hinder := case
         when coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then 'nödstoppet är på'
+        when exists (select 1 from agent_events e where e.event_type = 'nasta_atgard_backfill_251'
+                       and e.data -> 'startade' @> jsonb_build_array(jsonb_build_object('order', o.id)))
+          or exists (select 1 from zeus_sjalvandring s where s.vad = 'nasta_atgard' and s.nyckel = 'aterupptagen:' || o.id)
+          then 'ordern har redan öppnats igen av 251'
         when o.status <> 'planerad' then 'ordern är ' || o.status
         when t.id is null or not (t.status = 'failed' and coalesce(t.i_felko, false)) then 'uppdraget ligger inte i felkön'
         when not exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = 'godkand') then 'planen är inte godkänd'
@@ -1090,9 +1107,14 @@ begin
           then 'en körning är begärd eller startad'
         when exists (select 1 from zeus_forsok f where f.order_id = o.id and f.skapad_at > fb.skapad_at
                        and coalesce(f.felsignatur, '') <> 'forbedomning') then 'ett nyare försök finns'
+        -- Ägarens svar blockerar bara när han valde något annat än det stoppet rekommenderade (Claude utreder): ett nej,
+        -- eller ett ja eller verkställt ja på en annan rekommendation. Ett ja på "Claude utreder" som inte verkställts,
+        -- och en fråga som är misslyckad, inaktuell eller väntar, blockerar inte: 251:s nästa åtgärd är just utredningen.
         when exists (select 1 from zeus_agarbeslut b where b.fragat_av = 'forbedomning' and b.forklaring like '%' || o.id || '%'
-                       and b.skapad_at >= fb.skapad_at - interval '1 minute' and b.status not in ('vantar', 'inaktuell'))
-          then 'ägaren har svarat på stoppet'
+                       and b.skapad_at >= fb.skapad_at - interval '1 minute'
+                       and (b.status = 'nej'
+                            or (b.status in ('ja', 'verkstalld') and coalesce(b.rekommendation, '') not like 'Låt Claude utreda%')))
+          then 'ägaren har valt något annat än utredningen'
         when zeus_byggorder_agarval(o.id) is not null then 'ägaren har ett eget val för ordern'
       end;
       if v_hinder is null then
@@ -1109,9 +1131,10 @@ begin
       end if;
       if v_hinder is null then
         if zeus_byggorder_kor_igen(t.id, o.id, false, 'zeus', 'nasta_atgard_251') then
-          for a in select b.id from zeus_agarbeslut b where b.fragat_av = 'forbedomning' and b.status = 'vantar'
+          -- Förbedömningens öppna frågor för ordern: en väntande blir inaktuell, ett ja på "Claude utreder" verkställt.
+          for a in select b.id, b.status from zeus_agarbeslut b where b.fragat_av = 'forbedomning' and b.status in ('vantar', 'ja')
                      and b.forklaring like '%' || o.id || '%' loop
-            perform zeus_agarbeslut_verkstall(a.id, 'inaktuell',
+            perform zeus_agarbeslut_verkstall(a.id, case when a.status = 'ja' then 'verkstalld' else 'inaktuell' end,
               'Zeus kör delen igen (251): stoppet berodde på ' || case when v_skal = 'inaktuellt_bevis'
                 then 'stopp vid kostnadstaket före 245, som inte längre räknas som samma fel.'
                 else 'samma fel, och nästa åtgärd är en utredning med en annan leverantör.' end);
@@ -1148,7 +1171,7 @@ revoke all on function zeus_nasta_atgard_backfill_251() from public, anon, authe
 -- Kör: select * from zeus_selftest_nasta_atgard_251();  Allt rullas tillbaka (zeus_selftest_rollback).
 -- Fall: 1 inaktuella bevis, 2 samma fel ger en utredningsorder (ingen fråga, ingen eskalering), 3 utredningsordern
 -- väljer en annan leverantör med eget tak och underlag, 4 utredningen misslyckas: frågan (riktning) och ingen ny
--- utredning, 5 miljöfel utreds inte, 6 ingen annan leverantör: gaffeln nyckel, 7 gränsen bygge.utredning_max, 8 röda
+-- utredning, 5 miljöfel utreds inte, 6 ingen annan leverantör: gaffeln nyckel, 7 gränsen är antalet (en per plandel), 8 röda
 -- prov ger CI-bevisen i rättningen, 9 rättningarna slut: utredningsorder, och en underkänd utredningsorder ger frågan,
 -- 10 annat underkännande frågar som förut, 11 bakåt stänger i osäkra fall, 12 bakåt öppnas ett dött stopp en gång,
 -- 13 rättigheter. Byggarna väljs ur de anropbara modellerna (inga modellnamn i provet).
@@ -1180,7 +1203,6 @@ begin
     update zeus_installningar set varde = 'true' where nyckel = 'bygge.modellval_auto';
     update zeus_installningar set varde = '0' where nyckel in ('bygge.sjalv_omforsok', 'bygge.modell_utforska_procent');
     update zeus_installningar set varde = '1' where nyckel = 'bygge.utredning_max';
-    update zeus_installningar set varde = '20' where nyckel = 'bygge.utredning_tak_sek';
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
     perform set_config('request.jwt.claims', owner_claims, true);
     r := zeus_ide_skapa('Nästa åtgärd självtest 251', jsonb_build_object(
@@ -1302,8 +1324,9 @@ begin
         msg := 'utredningsordern byggdes inte: ' || v::text;
       elsif v ->> 'leverantor' = la or v ->> 'utredning' is distinct from 'order' then
         msg := 'utredningen valde samma leverantör eller ingen utredning: ' || (v ->> 'leverantor') || ', ' || coalesce(v ->> 'utredning', '-');
-      elsif (v #>> '{tak,sek}')::numeric > 20 or (v #>> '{tak,sek}')::numeric > (v ->> 'kvar_sek')::numeric then
-        msg := 'utredningens tak är ' || (v #>> '{tak,sek}') || ' kr, högst 20';
+      elsif (v #>> '{tak,sek}')::numeric > (v ->> 'kvar_sek')::numeric or (v #>> '{tak,min}') is null or (v #>> '{tak,steg}') is null
+            or v ? 'utredning_tak_sek' then
+        msg := 'utredningen har inte 245:s tak per körning (tid, steg, orderns budget) eller ett eget kostnadstak: ' || (v ->> 'tak');
       elsif v ->> 'tidigare' not like 'UTREDNING (251)%' or v ->> 'tidigare' not like '%ci_rod%' or length(v ->> 'tidigare') > 1500 then
         msg := 'byggaren fick inte felen som underlag';
       elsif zeus_nasta_atgard_antal(ru) <> 1 then
@@ -1311,7 +1334,7 @@ begin
       elsif not coalesce(v -> 'misslyckade' ? la, false) then
         msg := 'utredningen visste inte vilken leverantör som misslyckades: ' || coalesce(v ->> 'misslyckade', '-');
       end if;
-      test := 'utredningsordern: en annan leverantör än den som misslyckades, eget tak (högst 20 kr) och felen som underlag';
+      test := 'utredningsordern: en annan leverantör än den som misslyckades, 245:s tak per körning och felen som underlag';
       ok := msg is null; detalj := coalesce(msg, (v ->> 'leverantor') || ', ' || (v #>> '{tak,sek}') || ' kr'); return next;
 
       msg := null;
@@ -1385,7 +1408,8 @@ begin
     test := 'ingen annan leverantör kan anropas: ingen utredningsorder, ägaren frågas med gaffeln nyckel';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 7. Gränsen: bygge.utredning_max 0 ger 203:s stopp; inställningen kan inte vara mer än 1 och taket högst 100 kr.
+    -- 7. Gränsen är antalet: bygge.utredning_max 0 ger 203:s stopp, inställningen kan inte vara mer än 1, inget eget
+    --    kostnadstak finns, och när plandelen redan har en utredning nekas en andra (ägaren frågas, ingen ny order).
     msg := null;
     begin
       update zeus_installningar set varde = '0' where nyckel = 'bygge.utredning_max';
@@ -1396,18 +1420,23 @@ begin
       if coalesce((v ->> 'bygg')::boolean, true) or v ->> 'orsak' <> 'Samma fel (ci_rod) två gånger i rad på olika nivåer; Zeus slutar försöka.' then
         msg := 'utredningen var inte av: ' || v::text;
       elsif (select max from zeus_installningar where nyckel = 'bygge.utredning_max') <> 1
-            or (select max from zeus_installningar where nyckel = 'bygge.utredning_tak_sek') <> 100
-            or (zeus_nasta_atgard_tak('{"sek": 55, "min": 15}'::jsonb, 'order', 20) ->> 'sek')::numeric <> 20
-            or (zeus_nasta_atgard_tak('{"sek": 55, "min": 15}'::jsonb, 'order', 20) ->> 'min')::numeric <> 15
-            or (zeus_nasta_atgard_tak('{"sek": 5}'::jsonb, 'order', 20) ->> 'sek')::numeric <> 5
-            or (zeus_nasta_atgard_tak('{"sek": 55}'::jsonb, null, 20) ->> 'sek')::numeric <> 55 then
-        msg := 'gränserna för inställningarna eller taket är fel';
+            or exists (select 1 from zeus_installningar where nyckel = 'bygge.utredning_tak_sek') then
+        msg := 'inställningen kan bli mer än 1, eller ett eget kostnadstak finns';
+      else
+        update zeus_installningar set varde = '1' where nyckel = 'bygge.utredning_max';
+        perform zeus_nasta_atgard_logga(o, tk, 'order', 'prov', 'Selftest 251: plandelen har redan en utredning.', '{}'::jsonb);
+        v := zeus_byggorder_forbedomning_spara(tk, bed);
+        if coalesce((v ->> 'bygg')::boolean, true) or v ? 'utredningsorder' or v ->> 'orsak' not like '%också efter Zeus utredning%Gaffel: riktning.'
+           or zeus_nasta_atgard_tillaten(o) or zeus_nasta_atgard_antal(o) <> 1
+           or (select count(*) from zeus_byggorder b where b.plan_id = pl) <> 1 then
+          msg := 'en andra utredning för plandelen nekades inte: ' || v::text;
+        end if;
       end if;
       raise exception 'zeus_selftest_251_inre';
     exception when others then
       if sqlerrm <> 'zeus_selftest_251_inre' then msg := coalesce(msg, sqlerrm); end if;
     end;
-    test := 'gränsen: bygge.utredning_max 0 stänger av, högst 1 per plandel, utredningens tak högst bygge.utredning_tak_sek';
+    test := 'gränsen är antalet: exakt en utredning per plandel (bygge.utredning_max högst 1, 0 stänger av), inget eget kostnadstak';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 8–10. Granskningen: röda prov ger CI-bevisen i rättningen; när rättningarna är slut en utredningsorder; en
@@ -1416,6 +1445,7 @@ begin
       msg := null;
       if zeus_nasta_atgard_ci_roda(ci) is distinct from array['test']
          or zeus_nasta_atgard_ci_roda('CI är röd: forhandsvisning: failure') is not null
+         or zeus_nasta_atgard_ci_roda('CI är röd: test: failure; forhandsvisning: failure') is distinct from array['test']
          or zeus_nasta_atgard_ci_roda('CI är röd: bygg: startup_failure; lint: success') is not null
          or zeus_nasta_atgard_ci_roda('Kriterium 2 saknar prov.') is not null
          or zeus_nasta_atgard_ci_roda('CI är röd: CI blev inte klar på 20 minuter') is not null then
@@ -1542,10 +1572,25 @@ begin
           if sqlerrm <> 'zeus_selftest_251_inre' then msg := coalesce(msg || '; ', '') || v_fall_txt || ': ' || sqlerrm; end if;
         end;
       end loop;
-      test := 'bakåt stänger i osäkra fall: under nödstoppet och när projektet pausar öppnas inget';
+
+      -- Ett nej på stoppet blockerar (provet rullas tillbaka); därefter blir frågan misslyckad som d464110b, som inte blockerar.
+      begin
+        update zeus_agarbeslut set status = 'nej', besvarad_at = now() where project_id = p and fragat_av = 'forbedomning' and status = 'vantar';
+        perform zeus_nasta_atgard_backfill_251();
+        if not exists (select 1 from agent_tasks where id = tk and status = 'failed' and i_felko) then
+          msg := coalesce(msg || '; ', '') || 'nej: ordern öppnades ändå';
+        end if;
+        raise exception 'zeus_selftest_251_inre';
+      exception when others then
+        if sqlerrm <> 'zeus_selftest_251_inre' then msg := coalesce(msg || '; ', '') || 'nej: ' || sqlerrm; end if;
+      end;
+      test := 'bakåt stänger i osäkra fall: under nödstoppet, när projektet pausar och efter ägarens nej öppnas inget';
       ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
       msg := null;
+      update zeus_agarbeslut set status = 'misslyckad', besvarad_at = now(), verkstalld_at = now(),
+             resultat = 'Selftest 251: Claude utredde; bevisen var inaktuella.'
+       where project_id = p and fragat_av = 'forbedomning' and status = 'vantar';
       r := zeus_nasta_atgard_backfill_251();
       n := (select count(*) from agent_events e where e.event_type = 'nasta_atgard_backfill_251');
       n2 := (select count(*) from zeus_sjalvandring s where s.vad = 'nasta_atgard' and s.nyckel = 'aterupptagen:' || o);
@@ -1554,8 +1599,12 @@ begin
         msg := 'ordern öppnades inte: ' || r::text;
       elsif not exists (select 1 from jsonb_array_elements(r -> 'startade') s where s ->> 'order' = o::text and s ->> 'skal' = 'inaktuellt_bevis') then
         msg := 'backfillen gav fel skäl: ' || r::text;
-      elsif exists (select 1 from zeus_agarbeslut a where a.project_id = p and a.status = 'vantar' and a.fragat_av = 'forbedomning') then
-        msg := 'förbedömningens fråga står kvar';
+      elsif exists (select 1 from zeus_agarbeslut a where a.project_id = p and a.status = 'vantar' and a.fragat_av = 'forbedomning')
+            or not exists (select 1 from jsonb_array_elements(r -> 'startade') s where s ->> 'order' = o::text) then
+        msg := 'förbedömningens fråga står kvar, eller den misslyckade frågan blockerade';
+      elsif not exists (select 1 from jsonb_array_elements(zeus_nasta_atgard_backfill_251() -> 'ej') s
+                          where s ->> 'order' = o::text and s ->> 'hinder' = 'ordern har redan öppnats igen av 251') then
+        msg := 'en tredje körning såg inte att ordern redan öppnats igen';
       elsif n2 <> 1 or (select count(*) from agent_events e where e.event_type = 'nasta_atgard_backfill_251') <> n
             or (select count(*) from zeus_sjalvandring s where s.vad = 'nasta_atgard' and s.nyckel = 'aterupptagen:' || o) <> 1
             or not exists (select 1 from agent_events e where e.event_type = 'felko_kor_igen' and e.task_id = tk and e.data ->> 'via' = 'nasta_atgard_251') then
@@ -1571,7 +1620,7 @@ begin
       perform set_config('zeus.paus_fn', '', true);
       if sqlerrm <> 'zeus_selftest_251_inre' then msg := coalesce(msg, sqlerrm); end if;
     end;
-    test := 'bakåt: ett dött stopp på inaktuella bevis öppnas igen en gång, frågan blir inaktuell, en andra körning gör inget';
+    test := 'bakåt: ett dött stopp på inaktuella bevis öppnas igen en gång trots en misslyckad fråga, en andra körning gör inget';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     raise exception 'zeus_selftest_rollback';

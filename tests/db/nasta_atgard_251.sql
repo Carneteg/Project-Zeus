@@ -1,7 +1,7 @@
 -- 251: nästa åtgärd efter fel (Tobias 2026-11-06). Självtestet zeus_selftest_nasta_atgard_251 ska vara grönt i alla
 -- tretton delar, och 245:s (zeus_selftest_korningstak_245) och 229:s (zeus_selftest_byggorder_budget_229) ska också vara
 -- gröna. Mutationsproven tar bort det 251 lägger till (inaktuella bevis, utredningsordern, gränsen en per plandel,
--- leverantörsbytet, taket, undantaget för miljöfel, gaffeln nyckel, frågan när utredningen misslyckats, CI-bevisen,
+-- leverantörsbytet, antalet, undantaget för miljöfel, gaffeln nyckel, frågan när utredningen misslyckats, CI-bevisen,
 -- granskningens utredningsorder, backfillens vakter och skäl, uppdraget som avslutas, rättigheterna); varje mutation ska
 -- ge rött i rätt prov (selftest.sh skriver ut antalet). Varje mutation görs i en egen transaktion och rullas tillbaka.
 \set ON_ERROR_STOP on
@@ -92,10 +92,10 @@ begin;
 select pg_temp.mutera251('zeus_nasta_atgard_leverantorer(uuid)', 'where f.order_id = any(zeus_nasta_atgard_kedja(p_order))',
   'where false and f.order_id = any(zeus_nasta_atgard_kedja(p_order))', array[3], 'inget leverantörsbyte');
 rollback;
--- F. Utredningens tak gäller inte: prov 7 rött.
+-- F. Antalet räknar bara granskningens utredningsordrar (förbedömningens räknas inte): prov 2 och 4 röda.
 begin;
-select pg_temp.mutera251('zeus_nasta_atgard_tak(jsonb,text,numeric)', 'least((p_tak ->> ''sek'')::numeric, p_max)',
-  '(p_tak ->> ''sek'')::numeric', array[7], 'utan tak');
+select pg_temp.mutera251('zeus_nasta_atgard_antal(uuid)', 'where s.vad = ''nasta_atgard'' and s.nyckel like ''utredning:%''',
+  'where s.vad = ''nasta_atgard'' and s.nyckel like ''utredning:%'' and s.bevis ->> ''typ'' = ''order''', array[2, 4], 'antalet för smalt');
 rollback;
 -- G. Miljöfel utreds: prov 5 rött.
 begin;
@@ -141,6 +141,24 @@ rollback;
 begin;
 select pg_temp.mutera251('zeus_nasta_atgard_backfill_251()', 'and zeus_forsok_gammalt_bevis(f.felsignatur, f.skapad_at) and f.felsignatur = ''kostnadstak'') then',
   'and false) then', array[12], 'backfill utan inaktuellt bevis');
+rollback;
+-- O2. Backfillen blockeras av en misslyckad fråga (som före granskningen av #587, d464110b): prov 12 rött.
+begin;
+select pg_temp.mutera251('zeus_nasta_atgard_backfill_251()', 'and (b.status = ''nej''
+                            or (b.status in (''ja'', ''verkstalld'') and coalesce(b.rekommendation, '''') not like ''Låt Claude utreda%'')))',
+  'and b.status not in (''vantar'', ''inaktuell''))', array[12], 'backfill blockeras av en misslyckad fråga');
+rollback;
+-- O3. Backfillen bortser från ägarens nej: prov 11 rött.
+begin;
+select pg_temp.mutera251('zeus_nasta_atgard_backfill_251()', 'and (b.status = ''nej''
+                            or (b.status', 'and (false
+                            or (b.status', array[11], 'backfill efter ägarens nej');
+rollback;
+-- O4. Backfillen ser inte att ordern redan öppnats igen: prov 12 rött.
+begin;
+select pg_temp.mutera251('zeus_nasta_atgard_backfill_251()', E'          or exists (select 1 from zeus_sjalvandring s where s.vad = ''nasta_atgard'' and s.nyckel = ''aterupptagen:'' || o.id)\n          then',
+  E'          and false\n          then',
+  array[12], 'backfill utan spärren en gång per order');
 rollback;
 -- P. Det misslyckade uppdraget avslutas inte (eskalerar i stället): prov 2 rött.
 begin;

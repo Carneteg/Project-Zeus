@@ -1874,22 +1874,6 @@
       "anmarkning": "1 (högst 1, 0 = av): när samma fel kommer två gånger i rad, trappan är slut eller testerna föll efter sista rättningen lägger Zeus en utredningsorder med en annan leverantör, högst en per plandel; därefter frågas ägaren. Skyddet mot loopar: klass C."
     },
     {
-      "id": "bygge.utredning_tak_sek",
-      "omrade": "bygge",
-      "kalla": {
-        "tabell": "zeus_installningar",
-        "nyckel": "bygge.utredning_tak_sek"
-      },
-      "kommandobryggan": {
-        "vy": "Projekt",
-        "falt": "bygge.utredning_tak_sek"
-      },
-      "angra": true,
-      "status": "migration 251",
-      "sites": "att_bygga",
-      "anmarkning": "20 kr (1–100): taket per körning för en utredningsorder, aldrig mer än det som är kvar av orderns budget. Taket per körning: klass C."
-    },
-    {
       "id": "bygge.sjalv_omforsok",
       "omrade": "bygge",
       "kalla": {
