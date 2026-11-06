@@ -110,3 +110,22 @@ test("225: modellrollerna följer docs/specs/MODELLROLLER.md och 225:s routning"
   assert.equal(modellrollHinder("gemini_vertex_eu", "las", "las-stor"), null);
   assert.equal(modellrollHinder("anthropic", "bygg", "koda-stor"), null, "leverantörer utan roll här styrs bara av routningen");
 });
+
+test("228: personuppgifter är tillåtna men kunddata är fortfarande spärrat för DeepSeek och MiMo (Tobias 2026-11-05)", () => {
+  for (const lev of ["deepseek", "xiaomi_mimo"]) {
+    const aldrig = MODELLROLLER[lev].aldrig.split(", ");
+    assert.ok(aldrig.includes("kunddata"), `${lev}: kunddata saknas i aldrig`);
+    assert.ok(aldrig.includes("nycklar"), `${lev}: nycklar saknas i aldrig`);
+    assert.ok(!aldrig.includes("personuppgifter"), `${lev}: personuppgifter står kvar i aldrig`);
+  }
+  // Nyckeltipsen i Kommandobryggan säger samma sak.
+  const vaxeln = readFileSync(new URL("../sites-admin/v3/src/js/45-zeus-vaxeln.js", import.meta.url), "utf8");
+  for (const lev of ["deepseek", "xiaomi_mimo"]) {
+    const tips = vaxeln.match(new RegExp(lev + ":'([^']*)'"))[1];
+    assert.match(tips, /aldrig kunddata eller nycklar/, lev);
+    assert.doesNotMatch(tips, /aldrig personuppgifter/, lev);
+  }
+  // Mutationsprov: utan kunddata i listan fångas det.
+  const muterad = MODELLROLLER.deepseek.aldrig.replace("kunddata, ", "").split(", ");
+  assert.ok(!muterad.includes("kunddata"));
+});

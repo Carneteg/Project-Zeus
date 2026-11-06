@@ -84,7 +84,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "caa1dc27a77df42782f30b362095f9204a8f580c4af91ccdc164377c16249830",
+    "installningar.json": "f3fdee0195d78043e8c18e7993db095ff113132bfab3f9147717cf82464a9f0f",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -95,7 +95,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "c2c87dd5272247de28c793f423b97897e2246819de400462ee3bb743ca941e91",
+    "providers.json": "ca44f36919ce96d0b44738b1085fd19d7c3912c1b5d8462ff50921415f1a7873",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -233,7 +233,7 @@ CHECKSUMS = {
     "zeus/scout.v1.json": "85cb32ecd2c18ceff03334f9b4257288db66b9b854f3853bcac86f7ec820b120",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "ad223c5aca54bc503dbcdc032466c60292e143c9d3fa0a363d65624490918c98",
-    "vaxel/request.schema.json": "d778d6cca30b486514614a8fba559e5036322aa4916164c07a496989455aee22",
+    "vaxel/request.schema.json": "ab55ffa2f330784ec0078d6ce19f164be5edcd8c3a0aeaec03a1c58c5835ba7f",
     "vaxel/response.schema.json": "24bf747e8bd543f4143698433abfb8f2bdaa6f425939b873d28a3c53354407e1",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
@@ -771,10 +771,86 @@ class Leverantorer(unittest.TestCase):
         self.assertNotRegex(self.all_sql, r"tillatna_leverantorer\s*=\s*(?:array\[[^\]]*'mistral'|array_append\([^)]*'mistral'|"
                                           r"[^;]*\|\|[^;]*'mistral')", "mistral tillåts i en migration")
 
+    def test_personuppgiftssparren_ar_borttagen_for_alla_228(self):
+        """Tobias 2026-11-05: spärren för personuppgifter tas bort, för alla leverantörer."""
+        # DeepSeek och MiMo behåller false: den driftsatta växeln läser kolumnen (granskningen av #546, P2).
+        self.assertEqual([p["id"] for p in self.prov["leverantorer"] if p["personuppgifter_ok"] is not True], ["deepseek", "xiaomi_mimo"])
+        sql = (MIGRATIONS / "228_personuppgifter_nya_leverantorer.sql").read_text(encoding="utf-8")
+        self.assertIn("update zeus_providers set personuppgifter_ok = true where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo');", sql)
+        self.assertIn("not exists (select 1 from zeus_providers where not personuppgifter_ok and id not in ('deepseek', 'xiaomi_mimo'))", sql)
+        # Kunddata: standardnej i datakategorin och arbetsytespärren.
+        self.assertIn("add column if not exists datakategori text not null default 'kund'", sql)
+        self.assertIn("check (slug = 'zeus' or not (tillatna_leverantorer && array['deepseek', 'xiaomi_mimo']))", sql)
+        self.assertIn("grant execute on function zeus_uppdrag_intern_kod(uuid) to service_role;", sql)
+        self.assertIn("create trigger zeus_datakategori_markera_cellorder after insert or update of task_id or delete on zeus_byggorder", sql)
+        schema = load("vaxel/request.schema.json")
+        self.assertNotIn("utan_personuppgifter", schema["properties"])
+
+    def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
+        """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,
+        så att den version som körs sist (228 eller 230, i vilken ordning som helst) alltid har kravet."""
+        krav = "and exists (select 1 from board_projects p where p.id = p_projekt and p.slug = 'project-zeus')"
+        definitioner = {}
+        for f in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")):
+            text = f.read_text(encoding="utf-8")
+            for m in re.finditer(r"create (?:or replace )?function (?:public\.)?zeus_ar_egen_cell\s*\(.*?\$\$(.*?)\$\$", text, re.S | re.I):
+                definitioner.setdefault(f.name, []).append(m.group(1))
+        self.assertIn("228_personuppgifter_nya_leverantorer.sql", definitioner)
+        self.assertIn("230_nasta_steg.sql", definitioner)
+        kroppar = {k for v in definitioner.values() for k in v}
+        self.assertEqual(len(kroppar), 1, "228 och 230 ska ha exakt samma kropp för zeus_ar_egen_cell")
+        for namn, v in definitioner.items():
+            for kropp in v:
+                self.assertIn(krav, kropp, namn)
+                self.assertIn("i.sjalv and i.repo = 'Carneteg/Project-Zeus'", kropp, namn)
+        sql = (MIGRATIONS / "228_personuppgifter_nya_leverantorer.sql").read_text(encoding="utf-8")
+        self.assertIn("create trigger zeus_board_projects_cell_slug_guard before insert or update of slug or delete on board_projects", sql)
+        self.assertIn("raise exception '228 kräver 226", sql)
+
+    def test_zeus_cell_slugsparr_identisk_i_228_och_230(self):
+        """Granskningen av #546 (P2, ordningen 228/230): zeus_ar_egen_cell kräver slugen, så slugspärren måste finnas
+        oavsett vilken av 228 och 230 som körs först. Båda installerar funktionen och triggern med identisk kropp,
+        båda avbryter överst om cellen inte har slugen, och båda tar bort truncate (kör inga radtriggrar)."""
+        namn = ("228_personuppgifter_nya_leverantorer.sql", "230_nasta_steg.sql")
+        trigger = ("create trigger zeus_board_projects_cell_slug_guard before insert or update of slug or delete on board_projects\n"
+                   "  for each row execute function zeus_board_projects_cell_slug_guard();")
+        kontroll = ("  if exists (select 1 from zeus_projekt_infra i\n"
+                    "              where i.sjalv\n"
+                    "                and not exists (select 1 from board_projects p where p.id = i.project_id and p.slug = 'project-zeus')) then\n"
+                    "    raise exception '{nr}: Zeus egen cell (zeus_projekt_infra.sjalv) pekar på ett projekt utan slugen project-zeus")
+        definitioner = {}
+        for f in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")):
+            text = f.read_text(encoding="utf-8")
+            for m in re.finditer(r"create (?:or replace )?function (?:public\.)?zeus_board_projects_cell_slug_guard\s*\(.*?\$\$(.*?)\$\$", text, re.S | re.I):
+                definitioner.setdefault(f.name, []).append(m.group(1))
+        self.assertEqual(sorted(definitioner), sorted(namn), "bara 228 och 230 definierar slugspärren")
+        kroppar = {k for v in definitioner.values() for k in v}
+        self.assertEqual(len(kroppar), 1, "228 och 230 ska ha exakt samma kropp för zeus_board_projects_cell_slug_guard")
+        for n in namn:
+            sql = (MIGRATIONS / n).read_text(encoding="utf-8")
+            self.assertEqual(len(definitioner[n]), 1, n)
+            self.assertIn("raise exception 'zeus_spärr: slugen för Zeus egen cell (project-zeus) ändras aldrig'", definitioner[n][0], n)
+            self.assertIn(trigger, sql, n)
+            self.assertIn("revoke all on function zeus_board_projects_cell_slug_guard() from public, anon, authenticated, service_role;", sql, n)
+            self.assertIn("revoke truncate on board_projects, agent_tasks from anon, authenticated, service_role;", sql, n)
+            # Installationsprovet ligger i det första blocket, före varje ändring.
+            forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+            self.assertIsNotNone(forsta, n)
+            self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", n + ": inget körs före spärren överst")
+            self.assertIn(kontroll.format(nr=n[:3]), forsta.group(0), n)
+            # Spärren installeras före varje funktion som läser cellen för att neka marknadsfas (230) eller cellundantaget (228).
+            self.assertLess(sql.index(trigger), sql.index("create or replace function zeus_order_cellundantag") if n.startswith("228")
+                            else sql.index("create or replace function zeus_steg_begar"), n)
+        status = (MIGRATIONS / "STATUS.json").read_text(encoding="utf-8")
+        self.assertNotIn("så driftordningen mellan dem är fri och den version som körs sist", status)
+        self.assertIn("slugspärren zeus_board_projects_cell_slug_guard (funktion och trigger) med exakt samma kroppar", status)
+        self.assertIn('sh "$DIR/ordning_228_230.sh"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+
     def test_mistral_follows_adr_001(self):
-        """EU, ej personuppgifter förrän Tobias bekräftar, och växelns adress bara till Mistral."""
+        """EU och växelns adress bara till Mistral. 228 (Tobias 2026-11-05): spärren för personuppgifter är borttagen
+        för alla leverantörer, så personuppgifter_ok är true."""
         m = next(p for p in self.prov["leverantorer"] if p["id"] == "mistral")
-        self.assertEqual((m["api"], m["region"], m["personuppgifter_ok"]), ("openai_chat", "eu", False))
+        self.assertEqual((m["api"], m["region"], m["personuppgifter_ok"]), ("openai_chat", "eu", True))
         sql = (MIGRATIONS / "046_mistral.sql").read_text(encoding="utf-8")
         self.assertIn("'mistral', 'Mistral (EU)', 'openai_chat', 'eu', 'api_nyckel', false", sql)
         self.assertIn('"https://api.eu.mistral.ai/v1"', sql)
