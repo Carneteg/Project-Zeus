@@ -143,5 +143,25 @@ class RepoLasTests(unittest.TestCase):
         self.assertEqual(ops['repo_lista']({})['antal'], 5)
 
 
+class InnehalletLoggasAldrig(unittest.TestCase):
+    """250 (Qodo, hög): filinnehåll ur projektets privata repo ("innehall") når aldrig körningens logg eller
+    händelserna (agent_events). Agentens loop prövas i tests/test_repo_lasning_250.py."""
+
+    MARK = 'PRIVAT-KOD-7f3a91 konfidentiell affärslogik'
+
+    def lasare(self):
+        gh = FakeGitHub(files={'README.md': ('# ' + self.MARK + '\n').encode(), 'src/app.js': b'x'})
+        return rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=gh, token_fn=lambda: TOKEN)
+
+    def test_maskeraren_hashar_innehall(self):
+        import safety_v2
+        svar = self.lasare().las('README.md')
+        self.assertIn(self.MARK, svar['innehall'])
+        ut = json.dumps(safety_v2.maskera({'result': svar}), ensure_ascii=False)
+        self.assertNotIn(self.MARK, ut)
+        self.assertIn('sha256:', ut)
+        self.assertEqual(safety_v2.maskera(svar)['sokvag'], 'README.md')
+
+
 if __name__ == '__main__':
     unittest.main()

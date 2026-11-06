@@ -1,9 +1,10 @@
 -- 250: planeraren läser projektets repo, och saknad källa blir ett uppdrag, inte ett avslag (Tobias 2026-11-06).
--- Självtestet zeus_selftest_kallatkomst_250 ska vara grönt i alla nio delar, och 212:s, 227:s och 229:s självtester
+-- Självtestet zeus_selftest_kallatkomst_250 ska vara grönt i alla tolv delar, och 212:s, 227:s och 229:s självtester
 -- (som använder zeus_byggdel_beroenden_klara och zeus_byggorder_vantar) ska också vara gröna. Mutationsproven tar bort
 -- det 250 lägger till (grinden i urvalet och i väntan, läsfelet, kraver_kod, sökvägsprovet, nya filer i tidigare delar,
 -- repo- och exekverarkontrollen, ägarfrågan bara när ägaren behövs, lagningen, intervallet, ägarens ja, ett uppdrag i
--- taget, omprövningen, ordern, ingen modell utan läst repo, planens läsning, rättigheterna); varje mutation ska ge rött
+-- taget, omprövningen, ordern, ingen modell utan läst repo, planens läsning, rättigheterna, och efter Qodos granskning
+-- maskeringen av läsfelet, rättningsordrar i grinden och i omplaneringen, och ett uppdrag som körs igen); varje mutation ska ge rött
 -- i rätt prov (selftest.sh skriver ut antalet). Varje mutation görs i en egen transaktion och rullas tillbaka.
 \set ON_ERROR_STOP on
 begin;
@@ -31,7 +32,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.status, '|' order by x.id) from zeus_byggorder x), ''))
     into efter;
   if fel <> '' then raise exception '250: självtestet är rött: %', fel; end if;
-  if n <> 9 then raise exception '250: självtestet gav % rader, väntade 9', n; end if;
+  if n <> 12 then raise exception '250: självtestet gav % rader, väntade 12', n; end if;
   if fore <> efter then raise exception '250: självtestet lämnade händelser, frågor, uppdrag, läsningar eller ordrar efter sig'; end if;
 end $$;
 rollback;
@@ -138,7 +139,7 @@ select pg_temp.mutera250('zeus_byggdel_omplanera(uuid,uuid,jsonb)', 'if v_h is n
 rollback;
 -- Q. Den planerade ordern får inte omplaneringen: prov 6 rött.
 begin;
-select pg_temp.mutera250('zeus_byggdel_omplanera(uuid,uuid,jsonb)', 'and status = ''planerad'' and forsok = 0;',
+select pg_temp.mutera250('zeus_byggdel_omplanera(uuid,uuid,jsonb)', 'and status = ''planerad'';  -- 250: alla försök',
                          'and false;', array[6], 'ordern ändras inte');
 rollback;
 -- R. Omplaneringen kör modellen utan läst repo: prov 4 rött.
@@ -160,15 +161,15 @@ begin;
 select pg_temp.mutera250('zeus_byggdel_omplanera(uuid,uuid,jsonb)', 'update zeus_byggplaner set delar = v_delar, total_sek = v_summa, sha256 = v_sha',
                          'update zeus_byggplaner set delar = v_delar, total_sek = v_summa', array[6], 'sha256 räknas inte om');
 rollback;
--- V. Inloggade når läsningen: prov 9 rött.
+-- V. Inloggade når läsningen: prov 12 rött.
 begin;
 grant execute on function zeus_repo_lasning_spara(uuid, uuid, jsonb) to authenticated;
-select pg_temp.rott('inloggade sparar läsningar', array[9]);
+select pg_temp.rott('inloggade sparar läsningar', array[12]);
 rollback;
--- W. Tjänsterollen läser åtkomstuppdragen: prov 9 rött.
+-- W. Tjänsterollen läser åtkomstuppdragen: prov 12 rött.
 begin;
 grant select on zeus_kallatkomst to service_role;
-select pg_temp.rott('tjänsterollen läser tabellen', array[9]);
+select pg_temp.rott('tjänsterollen läser tabellen', array[12]);
 rollback;
 -- X. Ett nej på åtkomstfrågan frågas om (som i #588 före granskningen): prov 8 rött.
 begin;
@@ -179,4 +180,35 @@ rollback;
 begin;
 select pg_temp.mutera250('zeus_byggdel_kallhinder(uuid,jsonb)', 'if cardinality(v_saknas) = 0 then  -- 250: utan läst repo',
                          'if true then  -- 250: utan läst repo', array[7], 'del utan kod med befintlig sökväg');
+rollback;
+-- Efter Qodos granskning av #588 (tre höga fynd).
+-- Z1. Läsfelets orsak sparas omaskerad (en nyckel når läsningen, åtkomstuppdraget och frågan): prov 9 rött.
+begin;
+select pg_temp.mutera250('zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'nullif(btrim(zeus_maskera(b ->> ''orsak'')), '''')',
+                         'nullif(btrim(b ->> ''orsak''), '''')', array[9], 'orsaken maskeras inte');
+rollback;
+-- Z2. En rättningsorder prövas inte av grinden (bara forsok 0, som före granskningen): prov 10 rött.
+begin;
+select pg_temp.mutera250('zeus_byggorder_kallhinder(uuid)', 'where o.id = p_order and o.status = ''planerad''',
+                         'where o.id = p_order and o.status = ''planerad'' and o.forsok = 0', array[10], 'rättningsorder utan grind');
+rollback;
+-- Z3. Ett uppdrag som körs igen får inte spara sin nya läsning (nekas, och planerar utan repot): prov 10 rött.
+begin;
+select pg_temp.mutera250('zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'v_nytt := l.id is not null and',
+                         'v_nytt := false and', array[10], 'omförsöket läser inte om');
+rollback;
+-- Z4. Väntelistan ser bara första ordern: en väntande rättning planeras aldrig om: prov 11 rött.
+begin;
+select pg_temp.mutera250('zeus_byggplan_kallvantan(uuid)', 'o.status = ''planerad'' order by o.forsok desc limit 1',
+                         'o.status = ''planerad'' and o.forsok = 0 limit 1', array[11], 'rättningen saknas i väntelistan');
+rollback;
+-- Z5. Omplaneringen ändrar bara en första order: rättningsordern behåller den gissade sökvägen: prov 11 rött.
+begin;
+select pg_temp.mutera250('zeus_byggdel_omplanera(uuid,uuid,jsonb)', 'and status = ''planerad'';  -- 250: alla försök',
+                         'and status = ''planerad'' and forsok = 0;', array[11], 'rättningsordern omplaneras inte');
+rollback;
+-- Z6. Rättningsordern tappar granskningens text vid omplaneringen: prov 11 rött.
+begin;
+select pg_temp.mutera250('zeus_byggdel_omplanera(uuid,uuid,jsonb)', 'when forsok = 0 then d ->> ''mal''',
+                         'when true then d ->> ''mal''', array[11], 'granskningens text tappas');
 rollback;

@@ -24,15 +24,21 @@
 --    Inställningen bygge.kallkontroll_pa (på) stänger av grinden.
 -- 4. Ingen order startar på en overifierad sökväg. 212:s zeus_byggdel_beroenden_klara (kopierad i sin helhet) väljer
 --    inte en väntande del, så zeus_byggorder_nasta skapar ingen order för den; 229:s zeus_byggorder_vantar (kopierad i
---    sin helhet) säger att en redan planerad första order för en väntande del väntar, så 227:s zeus_moln_nasta_bygge
---    inte startar den och den inte tar en plats. Ingen order stoppas och ingen fråga ställs för det.
+--    sin helhet) säger att en redan planerad order för en väntande del väntar, så 227:s zeus_moln_nasta_bygge
+--    inte startar den och den inte tar en plats. Det gäller också en rättningsorder (forsok > 0, efter ett underkänt
+--    försök): ett omförsök går genom samma grind som det första. Ingen order stoppas och ingen fråga ställs för det.
 -- 5. Omplaneringen. zeus_kallatkomst_svep (pg_cron varje timme, och direkt när en plan godkänns) lägger för en godkänd
 --    plan med väntande delar ett [OMPLANERA <plan>]-uppdrag, högst ett åt gången och högst ett per
 --    bygge.kallatkomst_intervall_h timmar (utom direkt efter ägarens ja på åtkomstfrågan). Uppdraget läser repot
 --    först; går det inte körs ingen modell och delarna väntar kvar. Går det planerar modellen om bara de väntande
 --    delarna mot koden, och zeus_byggdel_omplanera byter ut exakt de delarna i den godkända planen (samma nr, klass och
---    beroenden, kostnaden högst delens tidigare), med läsningens sha i delen ("kalla"), och samma ändring i en planerad
---    första order för delen. Sökvägarna prövas igen; en del som fortfarande pekar fel nekas och väntar kvar.
+--    beroenden, kostnaden högst delens tidigare), med läsningens sha i delen ("kalla"), och samma ändring i delens
+--    planerade order (även en rättningsorder, som behåller granskningens text). Sökvägarna prövas igen; en del som
+--    fortfarande pekar fel nekas och väntar kvar. Ett planeringsuppdrag som körs igen läser repot på nytt
+--    (zeus_repo_lasning_spara ersätter det tidigare försökets läsning), så planen prövas mot den nya läsningen.
+-- 5b. Filinnehåll ur repot sparas aldrig i databasen (bara sökvägar, sha och felklass), och läsfelets orsak maskeras
+--    med 103:s zeus_maskera innan den når ägarfrågan och händelserna. I molnet hashas fältet "innehall" av
+--    safety_v2.maskera i händelserna och i körningens utskrift; bara modellen får filen omaskerad.
 -- 6. zeus_selftest_kallatkomst_250() och mutationsproven tests/db/kallatkomst_250.sql.
 --
 -- Inga rader raderas och inga befintliga rader ändras av migrationen. Nya rättigheter: service_role får
@@ -49,6 +55,7 @@ begin
      or to_regprocedure('zeus_projekt_repo_giltigt(text,text)') is null
      or to_regprocedure('zeus_byggplan_kontroll(jsonb)') is null
      or to_regprocedure('zeus_agarbeslut_skapa(text,text,text,text,text,int,text,numeric,text)') is null
+     or to_regprocedure('zeus_maskera(text)') is null
      or to_regclass('zeus_projekt_infra') is null then
     raise exception '250 kräver 186, 212 och 229 (zeus_byggdel_beroenden_klara, 229:s zeus_byggorder_vantar)';
   end if;
@@ -165,6 +172,7 @@ declare
   b jsonb := coalesce(p_lasning, '{}'::jsonb);
   l zeus_repo_lasningar;
   v_vagar text[]; v_lasta text[];
+  v_nytt boolean;
 begin
   if v_repo is null then
     raise exception 'zeus_spärr: projektet har inget registrerat repo att läsa';
@@ -173,6 +181,13 @@ begin
     raise exception 'zeus_spärr: läsningen gäller ett annat repo än projektets';
   end if;
   select * into l from zeus_repo_lasningar where task_id = p_task for update;
+  -- 250 (Qodo, hög): ett uppdrag som körs igen (hämtat efter att läsningen sparades) läser repot på nytt, och planen
+  -- prövas mot den nya läsningen, precis som ett första försök; annars nekades läsningen och försöket planerade utan repot.
+  v_nytt := l.id is not null and (select t.claimed_at > l.uppdaterad_at from agent_tasks t where t.id = p_task);
+  if v_nytt then
+    insert into agent_events (task_id, event_type, data)
+    values (p_task, 'repo_lasning_omlast', jsonb_build_object('lasning', l.id, 'fran_status', l.status, 'fran_sha', l.sha));
+  end if;
   if b ->> 'status' = 'ok' then
     if jsonb_typeof(b -> 'sokvagar') is distinct from 'array' or jsonb_typeof(b -> 'lasta') is distinct from 'array'
        or (b ->> 'sha' is not null and b ->> 'sha' !~ '^[0-9a-f]{40}$')
@@ -184,7 +199,7 @@ begin
     if exists (select 1 from unnest(v_lasta) x where not x = any(v_vagar)) then
       raise exception 'zeus_spärr: en läst fil finns inte i trädet';
     end if;
-    if l.id is not null and (l.status <> 'ok' or l.sha is distinct from b ->> 'sha') then
+    if l.id is not null and not v_nytt and (l.status <> 'ok' or l.sha is distinct from b ->> 'sha') then
       raise exception 'zeus_spärr: uppdragets läsning är redan sparad vid en annan commit';
     end if;
     if l.id is null then
@@ -192,20 +207,36 @@ begin
       values (p_task, v_projekt, v_repo, 'ok', b ->> 'sha', b ->> 'gren', v_vagar, v_lasta,
               coalesce((b ->> 'trunkerad')::boolean, false))
       returning * into l;
+    elsif v_nytt then
+      update zeus_repo_lasningar set repo = v_repo, status = 'ok', sha = b ->> 'sha', gren = b ->> 'gren', sokvagar = v_vagar,
+             lasta = v_lasta, trunkerad = coalesce((b ->> 'trunkerad')::boolean, false), felklass = null, orsak = null,
+             uppdaterad_at = now()
+       where id = l.id returning * into l;
     else
       update zeus_repo_lasningar set lasta = array(select distinct x from unnest(l.lasta || v_lasta) x), uppdaterad_at = now()
        where id = l.id returning * into l;
     end if;
   elsif b ->> 'status' = 'fel' then
-    if l.id is not null then
+    if l.id is not null and not v_nytt then
       raise exception 'zeus_spärr: uppdragets läsning är redan sparad';
     end if;
-    insert into zeus_repo_lasningar (task_id, project_id, repo, status, felklass, orsak)
-    values (p_task, v_projekt, v_repo, 'fel',
-            case when b ->> 'felklass' in ('ingen_nyckel', 'installation', 'behorighet', 'saknas', 'natverk', 'ovrigt')
-                 then b ->> 'felklass' else 'ovrigt' end,
-            left(coalesce(nullif(btrim(b ->> 'orsak'), ''), 'okänt fel'), 300))
-    returning * into l;
+    -- 250 (Qodo, hög): orsaken når ägarfrågan och händelserna; den maskeras med 103:s mönster (nycklar, personnummer,
+    -- kortnummer). Filinnehåll ("innehall") sparas aldrig: bara sökvägar, sha och felklass.
+    if l.id is null then
+      insert into zeus_repo_lasningar (task_id, project_id, repo, status, felklass, orsak)
+      values (p_task, v_projekt, v_repo, 'fel',
+              case when b ->> 'felklass' in ('ingen_nyckel', 'installation', 'behorighet', 'saknas', 'natverk', 'ovrigt')
+                   then b ->> 'felklass' else 'ovrigt' end,
+              left(coalesce(nullif(btrim(zeus_maskera(b ->> 'orsak')), ''), 'okänt fel'), 300))
+      returning * into l;
+    else
+      update zeus_repo_lasningar set repo = v_repo, status = 'fel', sha = null, gren = null, sokvagar = '{}', lasta = '{}',
+             trunkerad = false,
+             felklass = case when b ->> 'felklass' in ('ingen_nyckel', 'installation', 'behorighet', 'saknas', 'natverk', 'ovrigt')
+                             then b ->> 'felklass' else 'ovrigt' end,
+             orsak = left(coalesce(nullif(btrim(zeus_maskera(b ->> 'orsak')), ''), 'okänt fel'), 300), uppdaterad_at = now()
+       where id = l.id returning * into l;
+    end if;
   else
     raise exception 'zeus_spärr: läsningens status är ok eller fel';
   end if;
@@ -355,14 +386,15 @@ begin
   return null;
 end $$;
 
--- En första order (planerad) för en del som väntar på källan.
+-- En planerad order för en del som väntar på källan: den första och (Qodo, hög) en rättningsorder (forsok > 0), som
+-- prövas med samma grind som ett första försök.
 create or replace function zeus_byggorder_kallhinder(p_order uuid)
 returns text language sql stable security definer set search_path = public as $$
   select zeus_byggdel_kallhinder(o.plan_id, d.x || jsonb_build_object('sokvagar', to_jsonb(o.sokvagar)))
     from zeus_byggorder o
     join zeus_byggplaner pl on pl.id = o.plan_id
     cross join lateral (select x from jsonb_array_elements(pl.delar) x where (x ->> 'nr')::int = o.del_nr limit 1) d
-   where o.id = p_order and o.status = 'planerad' and o.forsok = 0
+   where o.id = p_order and o.status = 'planerad'
 $$;
 
 -- 212:s funktion, kopierad i sin helhet; tillägget (250) är att en del som väntar på källan inte väljs.
@@ -445,8 +477,9 @@ returns jsonb language sql stable security definer set search_path = public as $
     from zeus_byggplaner pl
     cross join lateral jsonb_array_elements(pl.delar) d
     cross join lateral (select coalesce(
+        -- 250 (Qodo, hög): delens senaste planerade order, även en rättningsorder, så att en väntande rättning planeras om.
         (select zeus_byggorder_kallhinder(o.id) from zeus_byggorder o
-          where o.plan_id = pl.id and o.del_nr = (d ->> 'nr')::int and o.status = 'planerad' and o.forsok = 0 limit 1),
+          where o.plan_id = pl.id and o.del_nr = (d ->> 'nr')::int and o.status = 'planerad' order by o.forsok desc limit 1),
         case when not exists (select 1 from zeus_byggorder o where o.plan_id = pl.id and o.del_nr = (d ->> 'nr')::int)
              then zeus_byggdel_kallhinder(pl.id, d) end) as h) hh
    where pl.id = p_plan and hh.h is not null
@@ -590,12 +623,15 @@ begin
   v_sha := encode(sha256(convert_to(pl.project_id::text || '|' || pl.version || '|' || v_delar::text, 'UTF8')), 'hex');
   perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggplaner set delar = v_delar, total_sek = v_summa, sha256 = v_sha where id = pl.id;
-  -- En planerad första order för delen får samma ändring (budgeten står kvar).
+  -- En planerad order för delen får samma ändring (budgeten står kvar), även en rättningsorder (Qodo, hög): den
+  -- behåller granskningens text ("Rättning n av m. ...") efter det nya målet.
   for d in select x from jsonb_array_elements(v_delar) x where (x ->> 'nr')::int = any(v_bytta) loop
-    update zeus_byggorder set titel = d ->> 'titel', mal = d ->> 'mal',
+    update zeus_byggorder set titel = d ->> 'titel',
+           mal = case when forsok = 0 then d ->> 'mal'
+                      else left(d ->> 'mal' || coalesce(E'\n\n' || substring(mal from '(Rättning [0-9]+ av [0-9]+\..*)$'), ''), 4000) end,
            klart_nar = array(select jsonb_array_elements_text(d -> 'klart_nar')),
            sokvagar = array(select jsonb_array_elements_text(d -> 'sokvagar')), uppdaterad_at = now()
-     where plan_id = pl.id and del_nr = (d ->> 'nr')::int and status = 'planerad' and forsok = 0;
+     where plan_id = pl.id and del_nr = (d ->> 'nr')::int and status = 'planerad';  -- 250: alla försök
   end loop;
   perform set_config('zeus.byggorder_fn', '', true);
   -- Sökvägarna prövas igen mot läsningen; en del som fortfarande pekar fel nekas (hela bytet rullas tillbaka).
@@ -689,7 +725,9 @@ language plpgsql set search_path = public as $$
 declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   r jsonb; ide uuid; p uuid; v_repo text; w uuid; w2 uuid; t1 uuid; t2 uuid; t3 uuid; t4 uuid; pl uuid; o_kod uuid; o_fri uuid;
+  o_ratt uuid; t5 uuid; l zeus_repo_lasningar;
   k zeus_kallatkomst; n int; msg text; v_sha text := repeat('ab', 20);
+  v_mark text := 'PRIVAT-KOD-250-7f3a91'; v_nyckel text := 'ghp_' || repeat('Q', 36);
   v_plan jsonb := jsonb_build_object('motivering', 'Selftest 250: en del som kräver koden och en som inte gör det.',
     'delar', jsonb_build_array(
       jsonb_build_object('nr', 1, 'titel', 'Byt motor', 'mal', 'Byt den befintliga motorn mot den nya.',
@@ -997,6 +1035,107 @@ begin
     end if;
     test := '8. ett nej på åtkomstfrågan frågas inte om; ett ja som inte hjälpte ger en ny fråga';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 9. (Qodo, hög) Filinnehåll och nycklar når aldrig databasen: "innehall" sparas inte, orsaken maskeras innan den
+    --    når läsningen, åtkomstuppdraget, ägarfrågan och händelserna.
+    msg := null;
+    insert into agent_tasks (goal, workspace_id, status, claimed_by, claimed_at)
+    values ('[TEXTLÄGE] [OMPLANERA ' || pl || '] Prov 9.', (select id from zeus_workspaces where slug = 'zeus'), 'claimed', w, now())
+    returning id into t5;
+    perform zeus_repo_lasning_spara(t5, w, jsonb_build_object('status', 'fel', 'repo', v_repo, 'felklass', 'behorighet',
+                                    'orsak', 'GitHub svarade 403 för token ' || v_nyckel || ' i ' || v_mark,
+                                    'innehall', '# ' || v_mark || ' hemlig kod'));
+    select * into l from zeus_repo_lasningar where task_id = t5;
+    if l.id is null then
+      msg := 'läsfelet sparades inte';
+    elsif position(v_nyckel in row_to_json(l)::text) > 0 then
+      msg := 'nyckeln i läsfelets orsak sparades omaskerad';
+    elsif position(v_nyckel in coalesce((select string_agg(row_to_json(x)::text, '') from zeus_kallatkomst x where x.project_id = p), '')) > 0 then
+      msg := 'nyckeln nådde åtkomstuppdraget';
+    elsif position(v_nyckel in coalesce((select string_agg(x.data::text, '') from agent_events x where x.task_id = t5), '')) > 0 then
+      msg := 'nyckeln nådde händelserna';
+    elsif exists (select 1 from zeus_agarbeslut b where b.skapad_at >= now() and position(v_nyckel in row_to_json(b)::text) > 0) then
+      msg := 'nyckeln nådde ägarfrågan';
+    elsif position('hemlig kod' in row_to_json(l)::text || coalesce((select string_agg(x.data::text, '') from agent_events x where x.task_id = t5), '')) > 0 then
+      msg := 'filinnehållet sparades';
+    end if;
+    test := '9. filinnehåll sparas aldrig, och en nyckel i läsfelets orsak maskeras före läsningen, åtkomstuppdraget, frågan och händelserna';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 10. (Qodo, hög) Omförsök går genom samma grind: en rättningsorder (forsok 1) med en sökväg som inte finns väntar,
+    --     och ett planeringsuppdrag som körs igen sparar sin nya läsning i stället för att nekas.
+    msg := null;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'underkand', utfall = 'Granskningen underkände försöket.' where id = o_kod;
+    insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar, sokvagar, budget_sek)
+    values (pl, p, 1, 1, o_kod, 'Byt motor',
+            E'Byt motorn i src/engine/core.js mot den nya.\n\nRättning 1 av 3. Granskningen underkände förra försöket: fel fil.',
+            array['motorn är bytt'], array['src/gissad.js'], 15)
+    returning id into o_ratt;
+    perform set_config('zeus.byggorder_fn', '', true);
+    if coalesce(zeus_byggorder_kallhinder(o_ratt), '') not like 'sokvag_saknas:%src/gissad.js%' then
+      msg := 'rättningsordern prövades inte mot läsningen: ' || coalesce(zeus_byggorder_kallhinder(o_ratt), 'inget hinder');
+    elsif not zeus_byggorder_vantar(o_ratt) then
+      msg := 'rättningsordern med en sökväg som inte finns väntar inte';
+    end if;
+    -- Planeringsuppdraget t5 körs igen (läsfelet ovan var ett tidigare försök): den nya läsningen sparas och lagar åtkomsten.
+    update agent_tasks set claimed_at = now() + interval '1 minute' where id = t5;
+    begin
+      r := zeus_repo_lasning_spara(t5, w, jsonb_build_object('status', 'ok', 'repo', v_repo, 'sha', v_sha, 'gren', 'main',
+                                   'sokvagar', v_trad, 'lasta', '[]'::jsonb));
+      select * into l from zeus_repo_lasningar where task_id = t5;
+      if msg is null and (l.status <> 'ok' or l.sha is distinct from v_sha or l.orsak is not null) then
+        msg := 'omförsökets läsning ersatte inte det tidigare försökets';
+      elsif msg is null and exists (select 1 from zeus_kallatkomst where project_id = p and status = 'oppen') then
+        msg := 'omförsökets lyckade läsning lagade inte åtkomsten';
+      elsif msg is null and not (r ->> 'kor_modell')::boolean then
+        msg := 'omförsöket fick inte köra modellen efter en lyckad läsning';
+      end if;
+      -- Samma försök (hämtat före läsningen; i provet är now() samma i hela transaktionen): de lästa filerna läggs till,
+      -- och en annan commit nekas som förut.
+      update agent_tasks set claimed_at = now() - interval '1 minute' where id = t5;
+      perform zeus_repo_lasning_spara(t5, w, jsonb_build_object('status', 'ok', 'repo', v_repo, 'sha', v_sha,
+                                      'sokvagar', v_trad, 'lasta', jsonb_build_array('README.md')));
+      if msg is null and (select lasta from zeus_repo_lasningar where task_id = t5) <> array['README.md'] then
+        msg := 'samma försöks lästa filer sparades inte';
+      end if;
+      begin
+        perform zeus_repo_lasning_spara(t5, w, jsonb_build_object('status', 'ok', 'repo', v_repo, 'sha', repeat('cd', 20),
+                                        'sokvagar', v_trad, 'lasta', '[]'::jsonb));
+        msg := coalesce(msg, 'samma försök fick spara en läsning vid en annan commit');
+      exception when others then
+        if sqlerrm not like 'zeus_spärr: uppdragets läsning är redan sparad%' then msg := coalesce(msg, sqlerrm); end if;
+      end;
+    exception when others then
+      msg := coalesce(msg, 'omförsökets läsning nekades: ' || sqlerrm);
+    end;
+    test := '10. omförsök: en rättningsorder med en sökväg som inte finns väntar, och ett uppdrag som körs igen läser om';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 11. (Qodo, hög) En väntande rättning planeras om: delen står i väntelistan, bytet går in, rättningsordern får
+    --     sökvägarna och behåller granskningens text, och den väntar inte längre.
+    msg := null;
+    if not exists (select 1 from jsonb_array_elements(zeus_byggplan_kallvantan(pl)) v where (v ->> 'nr')::int = 1
+                     and v ->> 'hinder' like 'sokvag_saknas:%') then
+      msg := 'delen med en väntande rättningsorder saknas i väntelistan: ' || zeus_byggplan_kallvantan(pl)::text;
+    else
+      begin
+        r := zeus_byggdel_omplanera(pl, t4, v_om_ok -> 'delar');
+        if (select sokvagar from zeus_byggorder where id = o_ratt) <> array['src/engine/core.js', 'src/engine/ny.js'] then
+          msg := 'rättningsordern fick inte omplaneringens sökvägar';
+        elsif (select mal from zeus_byggorder where id = o_ratt) not like '%Rättning 1 av 3. Granskningen underkände förra försöket: fel fil.' then
+          msg := 'rättningsordern tappade granskningens text: ' || (select mal from zeus_byggorder where id = o_ratt);
+        elsif zeus_byggorder_vantar(o_ratt) or jsonb_array_length(zeus_byggplan_kallvantan(pl)) <> 0 then
+          msg := 'rättningen väntar fortfarande efter omplaneringen';
+        elsif (select status from zeus_byggorder where id = o_kod) <> 'underkand' then
+          msg := 'omplaneringen ändrade det underkända försöket';
+        end if;
+      exception when others then
+        msg := 'omplaneringen av rättningen nekades: ' || sqlerrm;
+      end;
+    end if;
+    test := '11. en väntande rättning står i väntelistan och planeras om: ordern får sökvägarna, behåller granskningen och väntar inte';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', '', true);
@@ -1008,8 +1147,8 @@ begin
     end if;
   end;
 
-  -- 9. Rättigheter: bara exekveraren läser repot och sparar läsningen; tabellerna når ingen API-roll.
-  test := '9. rättigheter: service_role når bara zeus_repo_for_uppdrag och zeus_repo_lasning_spara; tabellerna är stängda';
+  -- 12. Rättigheter: bara exekveraren läser repot och sparar läsningen; tabellerna når ingen API-roll.
+  test := '12. rättigheter: service_role når bara zeus_repo_for_uppdrag och zeus_repo_lasning_spara; tabellerna är stängda';
   ok := has_function_privilege('service_role', 'zeus_repo_for_uppdrag(uuid,uuid)', 'execute')
     and has_function_privilege('service_role', 'zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_repo_lasning_spara(uuid,uuid,jsonb)', 'execute')

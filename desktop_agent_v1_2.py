@@ -2419,7 +2419,9 @@ def _run_agent(
         else:
             task_state["successful_actions"] += 1
 
-        print("RESULT:", json.dumps(result, ensure_ascii=False)[:2000])
+        # 250: utskriften (körningens logg) får samma maskering som händelserna; modellen får resultatet omaskerat
+        # bara genom historiken nedan.
+        print("RESULT:", json.dumps(maskera(result), ensure_ascii=False)[:2000])
         emit("result", {"step": step, "action": call.name, "result": maskera(result)})
         if result.get("terminal") and result.get("success") is False:
             task_state["status"] = "failed"
