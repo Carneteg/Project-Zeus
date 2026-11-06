@@ -161,7 +161,8 @@ gäller frågor som ställdes före 253.
 
 ## Bara affärsbeslut och ägaråtgärder (253)
 
-Tobias godkände planen 2026-11-06: kön får bara affärsbeslut (budget över mandatet, riktning, publicering, människor,
+Tobias godkände planen 2026-11-06: kön får bara affärsbeslut (budget över mandatet, det vill säga över det gemensamma månadstaket som sedan 252 är det
+enda penningtaket, eller ett projekt utan byggbudget i mandatet; takt-larmet; riktning, publicering, människor,
 pengar och kategorierna i BK-B och BK-C) och verkliga ägaråtgärder (nycklar, inloggningar, konton, mandatändringar,
 nödstoppet, ägarens ja till merge och drift av något i C-listan). Allt tekniskt blir arbete eller incidenter som Zeus
 själv hanterar och loggar.
@@ -182,7 +183,7 @@ själv hanterar och loggar.
   att ge en ny rad. Zeus och Claude uppdaterar med `zeus_arende_uppdatera` (service_role). Tobias läser dem; vyn i
   Kommandobryggan kommer i en egen PR.
 - **Mandatet.** `zeus_mandat` är rutinmandatet ur BK-A (merge, icke-destruktiv migration, edge-deploy, omstart och
-  modellbyte, inom totaltaket och ordertaket, med kontrollerna i AUTONOMI.md). Bara Tobias ändrar det, från sin egen
+  modellbyte, inom det gemensamma månadstaket, det enda penningtaket sedan 252, med kontrollerna i AUTONOMI.md). Bara Tobias ändrar det, från sin egen
   session (`zeus_mandat_satt`, med en rad i `zeus_mandat_logg`). En ändring av mandatet är BK-C.
 - **Leveranskvittot.** `zeus_leveranskvitto` binder repo (bara Carneteg/Project-Zeus), PR, exakt head, byggarens och granskarens leverantör och modell
   (olika leverantörer), CI på samma sha, policyversion och mandat. Det skrivs bara av verkställaren med service-nyckeln

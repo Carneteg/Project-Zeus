@@ -15,22 +15,31 @@
 --    fanns inte före 253; direkt SQL (tom roll) räknas inte.
 -- 2. zeus_mandat: rutinmandatet. Tillåtna åtgärder (merge, migration_icke_destruktiv, edge_deploy, omstart,
 --    modellbyte), projektomfång (bara alla; en lista avvisas av zeus_mandat_satt tills kvittot bär projektet),
---    kostnadstaken som nycklar till de befintliga inställningarna (budget.manadstak_totalt_sek, värdet läses ur
---    inställningen, och bygge.order_max_sek), obligatoriska kontroller, policyversion,
+--    penningtaket som nyckel till den befintliga inställningen budget.manadstak_totalt_sek (det gemensamma
+--    månadstaket, det enda penningtaket sedan 252; värdet läses ur inställningen, och att ändra det är klass C),
+--    obligatoriska kontroller, policyversion,
 --    giltig_fran/giltig_till, återkallelse och beslutsreferens. Skrivs bara av zeus_mandat_satt (ägarens session) med en
 --    rad i zeus_mandat_logg; en guard nekar allt annat och all borttagning. Ett mandat ändras aldrig: ett nytt mandat är
 --    en ny rad och det gamla återkallas. Ett aktivt mandat läggs in enligt docs/zeus/AUTONOMI.md BK-A.
 -- 3. zeus_beslut_regel och zeus_beslut_klass(kalla = radens typ, fragat_av, payload): varje ny fråga (status vantar)
---    klassas som affar (budget över mandatet, riktning, publicering, människor, pengar och varje BK-B/BK-C-kategori),
+--    klassas som affar (budget över mandatet, det vill säga över det gemensamma månadstaket eller ett projekt utan
+--    byggbudget i mandatet, riktning, publicering, människor, pengar och varje BK-B/BK-C-kategori),
 --    agaratgard (nyckel, inloggning, konto, mandat, nödstopp, C-listan, ägarens ja till merge och drift) eller teknisk.
 --    Första regeln i prioritetsordning gäller; ingen träff är teknisk och blir ett utredningsärende (arbete), aldrig en
 --    fråga. En fråga med kostnad_sek > 0 är aldrig teknisk: de tekniska reglerna hoppas över och regel 92 ger ett
 --    affärsbeslut (kategori kostnad). Producenten kan ange kategorin med zeus_agarbeslut_skapa_v2 (nyckeln kategori).
 --    Övergångar, enligt samordnarens beslut 2026-11-06: merge_pr och drift_migration är ägaråtgärder tills
 --    verkställaren inom mandat finns (moln-PR:en efter 253), och godkännande av byggplanen (regel 43, oförankrat
---    "godkänn (bygg)plan" var som helst i rubriken) är ett affärsbeslut tills 231 är i drift. Stoppvaktens och
---    modellbudgetens frågor om budget över mandatet går som förut till kön; tidsestimat ställs bara över 224:s gräns och
---    går också till kön.
+--    "godkänn (bygg)plan" var som helst i rubriken) är ett affärsbeslut tills 231 är i drift; tidsestimat ställs bara
+--    över 224:s gräns och går också till kön.
+--    252 (inga småtak, Tobias 2026-11-06): taken per order, plan och körning och budgetfrågorna finns inte längre; det
+--    enda penningtaket är det gemensamma månadstaket (budget.manadstak_totalt_sek). Kvar som affärsbeslut: stoppvaktens
+--    fråga när projektets mandat saknar byggbudget (startknappen, regel 31), takt-larmet (regel 25, 252:s
+--    informationsfråga om förbrukningen), fri text om månadstaket eller totaltaket (regel 91) och kategorin
+--    budget_over_mandat (regel 60; att höja månadstaket är ett C-steg för Tobias). Reglerna för modellbudgetens och
+--    förbedömningens budgetfrågor (30 och 51) gäller bara före 252 i drift och under 252:s provflagga zeus.smatak_prov;
+--    de står kvar så att en sådan fråga aldrig blir ett ärende. En stoppad del utan budgetspärr är en
+--    återupptagning (regel 33).
 --    ÅTERUPPTAGNING (granskningen av #593, P1-2): stoppvaktens felkö och stillastående (regel 33), granskningens
 --    stopp (44), förbedömningen (53) och körningstaket (54) återupptas bara av AFTER UPDATE-triggrarna på ägarens svar
 --    (zeus_stoppvakt_svar m.fl., vantar -> ja/nej), och ingenting verkställer ett zeus_arende ännu. De ligger därför
@@ -74,7 +83,11 @@
 --    frågor), och zeus_selftest_beslutsrouting_253() prövar alla åtta producenterna (tests/db/beslutsrouting_253.sql
 --    med mutationsprov). Nio äldre självtester prövar att en producent ställer en teknisk fråga och svarar på den
 --    (beslutsko_ekonomi, beslutsloop, byggorder, forbedomning, korningstak_245, projektregel, sjalvlakning,
---    start_utan_schema, styrskydd). De behålls oförändrade som zeus_fore253_selftest_*, och zeus_selftest_* kör dem med
+--    start_utan_schema, styrskydd). 252 ersätter byggorder, forbedomning, korningstak_245 och styrskydd med kopior
+--    som sätter sin provflagga zeus.smatak_prov; 253 döper om den version som är installerad och ändrar inte dess
+--    innehåll, så 252:s version är den som körs. Ingen annan funktion som 253 kopierar (zeus_merge_vakt,
+--    zeus_ddl_vakt, zeus_agarbeslut_skapa_v2 och självtesterna för 217 och 246) ersätts av 252.
+--    De behålls oförändrade som zeus_fore253_selftest_*, och zeus_selftest_* kör dem med
 --    den transaktionslokala flaggan zeus.beslut_routning_prov, som routningen respekterar. Ingen API-roll kan sätta
 --    zeus.*-inställningar (samma mönster som zeus.byggorder_fn), och självtesten rullas alltid tillbaka.
 --    GRANSKAREN PRÖVAR: flaggan är en avsiktlig väg förbi routningen. Den ska bara sättas i dessa nio omslutningar
@@ -147,9 +160,8 @@ begin
                       and table_name = 'zeus_merge_rapport' and column_name = 'auto_godkand') then
     raise exception '253 kräver 246 (zeus_merge_rapport.auto_godkand och zeus_merge_rapportera med bedömning): kör 246 först';
   end if;
-  if not exists (select 1 from zeus_installningar where nyckel = 'budget.manadstak_totalt_sek')
-     or not exists (select 1 from zeus_installningar where nyckel = 'bygge.order_max_sek') then
-    raise exception '253 kräver inställningarna budget.manadstak_totalt_sek (177) och bygge.order_max_sek (212)';
+  if not exists (select 1 from zeus_installningar where nyckel = 'budget.manadstak_totalt_sek') then
+    raise exception '253 kräver inställningen budget.manadstak_totalt_sek (177)';
   end if;
 end $ordning$;
 
@@ -174,7 +186,6 @@ create table if not exists zeus_mandat (
   omfang text not null default 'alla' check (omfang in ('alla', 'lista')),
   projekt_ids uuid[] not null default '{}',
   kostnadstak_nyckel text not null default 'budget.manadstak_totalt_sek' check (kostnadstak_nyckel = 'budget.manadstak_totalt_sek'),
-  order_tak_nyckel text not null default 'bygge.order_max_sek' check (order_tak_nyckel = 'bygge.order_max_sek'),
   kontroller text[] not null check (cardinality(kontroller) >= 1),
   policy_version text not null check (length(btrim(policy_version)) between 3 and 120),
   beslut_ref text not null check (length(btrim(beslut_ref)) between 10 and 500),
@@ -325,7 +336,7 @@ begin
     values ('Rutinmandat BK-A',
             array['merge', 'migration_icke_destruktiv', 'edge_deploy', 'omstart', 'modellbyte'], 'alla',
             array['ci_gron_pa_exakt_head', 'granskare_annan_leverantor_an_byggaren', 'ingen_fil_i_c_listan',
-                  'ingen_traff_i_skyddsreglerna_f36', 'inte_destruktiv_sql', 'inom_totaltaket_och_ordertaket'],
+                  'ingen_traff_i_skyddsreglerna_f36', 'inte_destruktiv_sql', 'inom_totaltaket'],
             'AUTONOMI.md 2026-11-05',
             'docs/zeus/AUTONOMI.md BK-A (Tobias 2026-11-05: "Zeus ska fatta beslut själv"); planen för 253 godkänd av Tobias 2026-11-06',
             'migration 253');
@@ -376,10 +387,12 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
   (21, 'ddl_vakt', null, null, 'alla', null, 'teknisk', null, 'incident', 'claude',
    'Utred schemaändringen mot migrationerna och mandatet; föreslå återställning om den saknar underlag.',
    'DDL-larmet är en teknisk händelse i efterhand, ingen fråga (rotorsaksrapporten 2026-11-06).'),
+  (25, 'takt_larm', null, null, 'alla', null, 'affar', 'takt_larm', null, 'agaren', null,
+   'Takt-larmet (252): förbrukningen den senaste timmen är över zeus.takt_larm_sek_per_timme. En informationsfråga om pengar till ägaren; den stoppar ingenting.'),
   (30, 'modellbudget', null, null, 'alla', null, 'affar', 'budget_over_mandat', null, 'agaren', null,
-   'Ingen modell ryms i orderns budget och Zeus kan inte höja inom planen och cellen (229): budget över mandatet.'),
-  (31, 'stoppvakt', null, null, 'rekommendation', 'höj (bygg)?budgeten', 'affar', 'budget_over_mandat', null, 'agaren', null,
-   'Stoppvakten: byggbudgeten räcker inte och kräver ägarens höjning (budget över mandatet).'),
+   'Ingen modell ryms i orderns budget (229). Finns bara före 252 i drift och under provflaggan zeus.smatak_prov; blir aldrig ett ärende.'),
+  (31, 'stoppvakt', null, null, 'rekommendation', 'höj (bygg)?budgeten', 'affar', 'projektstart', null, 'agaren', null,
+   'Stoppvakten: projektets mandat saknar byggbudget (startknappen, 230; kvar efter 252), eller före 252 i drift: byggbudgeten räcker inte. Att ge projektet budget är ägarens beslut.'),
   (32, 'stoppvakt', null, null, 'rekommendation', 'nödstoppet', 'agaratgard', 'nodstopp', null, 'agaren', null,
    'Nödstoppet är BK-C: bara ägaren stänger av det.'),
   (33, 'stoppvakt', null, null, 'alla', null, 'agaratgard', 'aterupptagning', null, 'agaren',
@@ -399,7 +412,7 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
   (50, 'skyddsregel', null, null, 'alla', null, 'affar', 'skyddsregel_forsta', null, 'agaren', null,
    'En träff i skyddsreglerna F36 frågar första gången (BK-B).'),
   (51, 'forbedomning', null, null, 'alla', 'Budgeten räcker inte', 'affar', 'budget_over_mandat', null, 'agaren', null,
-   'Förbedömningen: budgeten räcker inte för någon modell (budget över mandatet).'),
+   'Förbedömningen: budgeten räcker inte för någon modell. Finns bara före 252 i drift och under provflaggan zeus.smatak_prov.'),
   (52, 'forbedomning', null, null, 'rekommendation', '\mnyckel', 'agaratgard', 'nyckel', null, 'agaren', null,
    'En saknad nyckel för en leverantör läggs till av ägaren (BK-C).'),
   (53, 'forbedomning', null, null, 'alla', null, 'agaratgard', 'aterupptagning', null, 'agaren',
@@ -418,7 +431,7 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
   (58, 'sjalvbygge', null, null, 'alla', null, 'teknisk', null, 'arbete', 'zeus', null,
    'Självbyggets övriga händelser är tekniskt arbete; mergefrågan fångas av regel 10.'),
   -- Kategori som producenten anger (zeus_agarbeslut_skapa_v2, nyckeln kategori).
-  (60, null, null, 'budget_over_mandat', 'alla', null, 'affar', null, null, 'agaren', null, 'Budget över mandatet (BK-C: totaltaket; annars över plan och cell).'),
+  (60, null, null, 'budget_over_mandat', 'alla', null, 'affar', null, null, 'agaren', null, 'Budget över mandatet: över det gemensamma månadstaket budget.manadstak_totalt_sek, det enda penningtaket sedan 252. Att höja det är ett C-steg för Tobias.'),
   (61, null, null, 'riktning', 'alla', null, 'affar', null, null, 'agaren', null, 'Riktning, erbjudande eller målgrupp (BK-B 8).'),
   (62, null, null, 'publicering', 'alla', null, 'affar', null, null, 'agaren', null, 'Första offentliga publicering (BK-B 1).'),
   (63, null, null, 'utskick', 'alla', null, 'affar', null, null, 'agaren', null, 'Första mejl eller meddelande till en ny mottagare (BK-B 2).'),
@@ -443,9 +456,9 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
    'agaratgard', 'nyckel_konto_mandat', null, 'agaren', null,
    'Fri text som nämner nyckel, inloggning, konto, mandat, nödstopp eller destruktiv SQL: ägaråtgärd.'),
   (91, null, null, null, 'alla',
-   '\m(totaltak(et)?|budget(en|ar|arna)?|kostnadstak(et)?|pengar(na)?|betalning(en|ar)?|betallänk\w*|pris(et|er)?|faktur\w*|utbetalning\w*|återbetalning\w*|publicer\w*|lansering\w*|annons\w*|utskick\w*|mejl\w*|kund(en|er|erna)?|avtal(et)?|villkor(en)?|personuppgift\w*|juridi\w*|riktning(en)?|affärsmodell\w*|målgrupp\w*|erbjudande\w*)\M',
+   '\m(totaltak(et)?|månadstak(et)?|budget(en|ar|arna)?|kostnadstak(et)?|pengar(na)?|betalning(en|ar)?|betallänk\w*|pris(et|er)?|faktur\w*|utbetalning\w*|återbetalning\w*|publicer\w*|lansering\w*|annons\w*|utskick\w*|mejl\w*|kund(en|er|erna)?|avtal(et)?|villkor(en)?|personuppgift\w*|juridi\w*|riktning(en)?|affärsmodell\w*|målgrupp\w*|erbjudande\w*)\M',
    'affar', 'affar_fritext', null, 'agaren', null,
-   'Fri text som nämner budget, pengar, publicering, kunder, avtal, personuppgifter, juridik eller riktning: affärsbeslut.'),
+   'Fri text som nämner budget, månadstaket, pengar, publicering, kunder, avtal, personuppgifter, juridik eller riktning: affärsbeslut.'),
   -- En fråga som kostar pengar (kostnad_sek > 0) är aldrig teknisk (granskningen av #593, P1-1).
   (92, null, null, null, 'alla', null, 'affar', 'kostnad', null, 'agaren', null,
    'Frågan anger en kostnad (kostnad_sek > 0): ett affärsbeslut, aldrig ett tekniskt ärende.')
@@ -1900,8 +1913,10 @@ begin
 
     -- 5. zeus_stoppvakt: budgeten räcker inte (affär) ger en fråga; ett uppdrag i felkön ger också en fråga
     --    (ägaråtgärd, kategori aterupptagning; granskningen av #593, P1-2), för bara ägarens ja kör det igen
-    --    (zeus_stoppvakt_svar), och ägarens ja kör det igen. Förbedömningen, körningstaket och granskningens stopp
-    --    går också till kön. Ett delprov visar moln-PR:ens läge (regel 33 teknisk): ett ärende i arende_id.
+    --    (zeus_stoppvakt_svar), och ägarens ja kör det igen. Efter 252 finns ingen budgetspärr för delen: delen som
+    --    står still är också en återupptagning, och ingen budgetfråga ställs. Kvar som affärsbeslut: ett projekt utan
+    --    byggbudget i mandatet och takt-larmet. Förbedömningen, körningstaket och granskningens stopp går också till
+    --    kön. Ett delprov visar moln-PR:ens läge (regel 33 teknisk): ett ärende i arende_id.
     msg := null;
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set budget_sek = 5000, uppdaterad_at = now() - interval '3 days', task_id = null where id = o1;
@@ -1930,10 +1945,16 @@ begin
       if sqlerrm <> 'zeus_delprov_rollback' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
     end;
     perform zeus_stoppvakt();
+    -- 252: ingen budgetspärr finns för delen (inga småtak); delen som står still är en återupptagning i kön (regel 33),
+    -- och ingen budgetfråga ställs.
     if not exists (select 1 from zeus_agarbeslut a join zeus_stoppvakt s on s.agarbeslut_id = a.id
-                    where a.project_id = p and a.fragat_av = 'stoppvakt' and a.status = 'vantar' and a.beslutsklass = 'affar'
-                      and a.kategori = 'budget_over_mandat' and a.rubrik like 'Projektet står still:%') then
-      msg := coalesce(msg || '; ', '') || 'budgeten över mandatet gav ingen fråga: ' || coalesce(zeus_stopp_orsak(o1), '?');
+                    where a.project_id = p and a.fragat_av = 'stoppvakt' and a.status = 'vantar' and a.beslutsklass = 'agaratgard'
+                      and a.kategori = 'aterupptagning' and a.rubrik like 'Projektet står still:%' and s.arende_id is null) then
+      msg := coalesce(msg || '; ', '') || 'delen som står still gav ingen återupptagningsfråga: ' || coalesce(zeus_stopp_orsak(o1), '?');
+    end if;
+    if exists (select 1 from zeus_agarbeslut a where a.project_id = p and a.fragat_av = 'stoppvakt'
+                 and a.kategori = 'budget_over_mandat') then
+      msg := coalesce(msg || '; ', '') || 'stoppvakten ställde en budgetfråga trots 252';
     end if;
     select a.id into bs from zeus_agarbeslut a join zeus_stoppvakt s on s.agarbeslut_id = a.id
      where s.task_id = t and s.typ = 'felko' and s.arende_id is null and a.fragat_av = 'stoppvakt' and a.status = 'vantar'
@@ -1950,6 +1971,23 @@ begin
       end if;
     end if;
     perform set_config('request.jwt.claims', agent_claims, true);
+    -- Kvar efter 252 som affärsbeslut: projektet saknar byggbudget i mandatet (startknappen, regel 31) och takt-larmet
+    -- (regel 25, 252:s informationsfråga om förbrukningen).
+    b := zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'fragat_av', 'stoppvakt', 'project_id', p2,
+      'rubrik', 'Projektet har inget nästa steg: Prov 253', 'forklaring', 'Självtest 253: projektets mandat saknar byggbudget.',
+      'rekommendation', 'Nej – höj byggbudgeten i Styrning först', 'risk', 'Låg', 'alternativ', jsonb_build_array('Ja', 'Nej'),
+      'vid_ja', 'Zeus planerar nästa del.', 'vid_nej', 'Projektet vilar.'));
+    if b is null or not exists (select 1 from zeus_agarbeslut where id = b and beslutsklass = 'affar' and kategori = 'projektstart') then
+      msg := coalesce(msg || '; ', '') || 'ett projekt utan byggbudget i mandatet nådde inte kön som affärsbeslut';
+    end if;
+    b := zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'fragat_av', 'takt_larm', 'prioritet', 'lag',
+      'rubrik', 'Zeus förbrukar snabbt: 618 kr den senaste timmen', 'forklaring', 'Självtest 253: över larmgränsen.',
+      'rekommendation', 'Inget behöver göras. Svara ja om takten är väntad.', 'risk', 'Informationsfråga.',
+      'kostnad_sek', 0, 'alternativ', jsonb_build_array('Känt', 'Claude utreder takten'),
+      'vid_ja', 'Känt; inget ändras.', 'vid_nej', 'Claude utreder.', 'bunt', 'takt_larm'));
+    if b is null or not exists (select 1 from zeus_agarbeslut where id = b and beslutsklass = 'affar' and kategori = 'takt_larm') then
+      msg := coalesce(msg || '; ', '') || 'takt-larmet (252) nådde inte kön';
+    end if;
     foreach k in array array['forbedomning', 'korningstak', 'zeus'] loop
       b := zeus_agarbeslut_skapa('ovrigt', case k when 'zeus' then 'Byggorder stoppad: Prov 253' else 'Prov 253: ' || k || ' stoppade delen' end,
                                  'Självtest 253: ett stopp som bara ägarens svar återupptar.', 'Delen körs igen.', 'Delen står still.',
@@ -1960,7 +1998,7 @@ begin
       end if;
     end loop;
     perform set_config('request.jwt.claims', '', true);
-    test := '5. stoppvakten: budget över mandatet och felkön ger frågor, ägarens ja kör igen; förbedömning, körningstak och granskning i kön';
+    test := '5. stoppvakten efter 252: stillastående och felkön är återupptagningar, ägarens ja kör igen; projektstart och takt-larm är affär';
     ok := msg is null; detalj := msg; return next;
 
     -- 6. zeus_byggorder_valj_auto: ingen modell ryms och Zeus får inte höja (modellbudget, affär): en fråga.
@@ -2378,6 +2416,11 @@ begin
                                'Zeus fortsätter.', 'Inget görs.', null, null, 0, 'sjalvbygge');
     if b is not null then
       msg := coalesce(msg || '; ', '') || 'en teknisk fråga utan kostnad nådde kön';
+    end if;
+    b := zeus_agarbeslut_skapa('ovrigt', 'Prov 253: månadstaket är nått', 'Självtest 253: det gemensamma taket räcker inte.',
+                               'Tobias höjer taket.', 'Zeus väntar till nästa månad.', null, null, null, 'claude');
+    if b is null or (select beslutsklass from zeus_agarbeslut where id = b) <> 'affar' then
+      msg := coalesce(msg || '; ', '') || 'en fråga om månadstaket blev teknisk';
     end if;
     perform set_config('request.jwt.claims', '', true);
     test := '17. fri text: de verkliga godkännandena av byggplanen når kön (regel 43), en fråga med kostnad blir aldrig teknisk';

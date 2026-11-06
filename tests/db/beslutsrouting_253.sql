@@ -88,10 +88,20 @@ select pg_temp.mutera253('zeus_beslut_klass(text,text,jsonb)',
                          'return jsonb_build_object(''klass'', ''affar'', ''arende_klass'', null, ''kategori'', v_kat, ''regel_id'', null,',
                          array[2], 'okänd klass blir en fråga');
 rollback;
--- C. Stoppvaktens budget över mandatet blir tekniskt: prov 5 rött.
+-- C. Stoppvaktens fråga om ett projekt utan byggbudget i mandatet (startknappen, kvar efter 252) blir teknisk: prov 5 rött.
 begin;
 update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 31;
-select pg_temp.rott('stoppvaktens budgetfråga leds om', array[5]);
+select pg_temp.rott('projektstarten leds om', array[5]);
+rollback;
+-- C2. 252:s takt-larm blir ett ärende: prov 5 rött.
+begin;
+update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'info', ny_kategori = null where prioritet = 25;
+select pg_temp.rott('takt-larmet leds om', array[5]);
+rollback;
+-- C3. Fri text om månadstaket (det enda penningtaket efter 252) blir teknisk: prov 17 rött.
+begin;
+update zeus_beslut_regel set monster = replace(monster, 'månadstak(et)?|', '') where prioritet = 91;
+select pg_temp.rott('månadstaket i fri text', array[17]);
 rollback;
 -- D. Modellbudgeten blir teknisk: prov 6 rött.
 begin;
