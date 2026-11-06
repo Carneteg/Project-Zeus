@@ -22,11 +22,11 @@ Deno.test("classification: catalog, adapters, tests, live proof and separate run
     assert.equal(a.live_verified, false, p.id);
     assert.equal(a.callable, false, p.id);
   }
-  for (const id of ["anthropic", "gemini_vertex_eu", "mistral", "moonshot", "deepseek", "xiaomi_mimo"]) {
+  for (const id of ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "mistral", "moonshot", "deepseek", "xiaomi_mimo"]) {
     assert.equal(providerAvailability(id).implemented, true, id);
     assert.equal(providerAvailability(id, true, true).callable, true, id);
   }
-  for (const id of ["openai", "gemini_aistudio", "deepinfra", "nebius", "jev", "unknown"]) {
+  for (const id of ["deepinfra", "nebius", "jev", "unknown"]) {
     assert.equal(providerAvailability(id).implemented, false, id);
     assert.equal(providerAvailability(id, true, true).callable, false, id);
   }

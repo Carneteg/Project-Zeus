@@ -84,6 +84,12 @@ n241=$(printf '%s\n' "$m241" | grep -c ' fångas av ' || true)
 v241=$(grep -cE '^select pg_temp\.(rott|mutera241)\(' "$DIR/utan_sparr_241.sql")
 echo "mutationsprov 241: $n241/$v241"
 if [ "$n241" != "$v241" ]; then echo "mutationsprov 241: $n241 av $v241 mutationer fångades" >&2; exit 1; fi
+# 244: OpenAI och Gemini via AI Studio som byggare (Tobias 2026-11-06), idempotens och mutationsprov.
+m244=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/openai_aistudio_244.sql") || { echo "mutationsprov 244 misslyckades" >&2; exit 1; }
+n244=$(printf '%s\n' "$m244" | grep -c ' fångas av ' || true)
+v244=$(grep -cE '^select pg_temp\.(rott|mutera244)\(' "$DIR/openai_aistudio_244.sql")
+echo "mutationsprov 244: $n244/$v244"
+if [ "$n244" != "$v244" ]; then echo "mutationsprov 244: $n244 av $v244 mutationer fångades" >&2; exit 1; fi
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
 echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"

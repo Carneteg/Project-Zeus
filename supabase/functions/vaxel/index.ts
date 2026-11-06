@@ -18,7 +18,8 @@
 //   6. kostnaden RESERVERAS i zeus_vaxel_log; databasens triggers stoppar
 //      budget 0, över budget, isolering, lås, otillåten leverantör, dubblett
 //   7. leverantören anropas (Anthropics format, eller OpenAI-format för
-//      Mistral och Gemini via Vertex AI i EU, översatt fram och tillbaka);
+//      OpenAI, Gemini via AI Studio, Mistral, Moonshot, DeepSeek, MiMo och
+//      Gemini via Vertex AI i EU, översatt fram och tillbaka);
 //      svarar den inte, saknar krediter eller avvisar nyckeln prövas nästa
 //      modell; de två sista sätter nyckelns status (zeus_edge_report_check)
 //   8. loggraden avslutas med verkliga tokens och kostnad
@@ -36,7 +37,7 @@
 // routningen; svaret och loggraderna har då klassen las-stor. Kan Vertex EU inte
 // anropas blir svaret las_stor_eu_nere (503) utan något annat försök (hårt stopp).
 import {
-  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, type Lock, type Byggorder, orderLock,
+  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, openAIHeaders, type Lock, type Byggorder, orderLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
@@ -424,7 +425,7 @@ Deno.serve(async (req: Request) => {
           method: "POST",
           signal: AbortSignal.timeout(timeoutMs),
           headers: openai
-            ? { Authorization: `Bearer ${key}`, "content-type": "application/json" }
+            ? openAIHeaders(route.provider, key)
             : { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
           body: JSON.stringify(payload),
         });
@@ -474,9 +475,18 @@ Deno.serve(async (req: Request) => {
             : details && typeof details === "object"
             ? ((details as Record<string, unknown>).cached_tokens ?? 0)
             : null;
-          if (!token(cached) || (cached as number) > (raw.prompt_tokens as number)) {
+          // 244: OpenAI:s cacheskrivning ingår i prompt_tokens; ett otolkbart värde eller en summa över
+          // prompt_tokens behåller reservationen (aldrig en gissning nedåt).
+          const write = details === undefined
+            ? 0
+            : details && typeof details === "object"
+            ? ((details as Record<string, unknown>).cache_write_tokens ?? 0)
+            : null;
+          if (!token(cached) || !token(write) ||
+              (cached as number) + (write as number) > (raw.prompt_tokens as number)) {
             throw new Error("usage_missing");
           }
+          if (raw.total_tokens !== undefined && !token(raw.total_tokens)) throw new Error("usage_missing");
         } else {
           for (const k of ["cache_read_input_tokens", "cache_creation_input_tokens"]) {
             if (raw[k] !== undefined && !token(raw[k])) throw new Error("usage_missing");
