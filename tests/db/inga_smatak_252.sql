@@ -110,8 +110,16 @@ rollback;
 -- L. Molnet utan det gemensamma månadstaket: prov 6 rött.
 begin;
 select pg_temp.mutera252('zeus_moln_manadstak_nat(numeric,numeric)',
-                         'else zeus_budget_global_total() + p_moln_manad + p_varsta > zeus_budget_globalt_tak() end',
-                         'else false end', array[6], 'molnet utan månadstak');
+                         'else zeus_budget_global_total()', 'else 0 * zeus_budget_global_total()', array[6], 'molnet utan månadstak');
+rollback;
+-- L2. Det gemensamma taket utan molnets kostnad (anropet släpps igenom fast molnet har förbrukat): prov 6 rött.
+begin;
+select pg_temp.mutera252('zeus_budget_global_total()', ' + zeus_moln_manad_kostnad()', '', array[6], 'taket utan molnet');
+rollback;
+-- L3. En startad körning räknas inte med sitt värsta fall: prov 6 rött.
+begin;
+select pg_temp.mutera252('zeus_moln_manad_kostnad()', 'then greatest(coalesce(k.kostnad_sek, 0),', 'then least(coalesce(k.kostnad_sek, 0),',
+                         array[6], 'startad körning utan värsta fall');
 rollback;
 -- M. Molnets byggkörning utan hindret för månadstaket: prov 6 rött.
 begin;

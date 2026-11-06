@@ -32,16 +32,20 @@
 --    - växelns reservation (146/159): arbetsytans månadsbudget och uppdragets budget (agent_tasks.budget_sek, 055)
 --      prövas inte; det gemensamma taket prövas som förut;
 --    - växelns månadstak vaxel.manadstak_sek (212): bara information, stoppar inte (låset tas som förut);
---    - molnets månadstak moln.tak_sek_per_manad (172/212): ersätts av det gemensamma taket. En körning startar inte
---      när månadens förbrukning i det gemensamma taket plus molnets egen förbrukning och värsta fall når
---      budget.manadstak_totalt_sek (hindret manadstak);
+--    - molnets månadstak moln.tak_sek_per_manad (172/212): ersätts av det gemensamma taket. Molnets kostnad räknas
+--      nu in i det gemensamma taket (zeus_budget_global_total, 146): månadens molnkörningar, och för en begärd eller
+--      startad körning det största av dess kostnad och värsta fallet (timeout × moln.ore_per_minut). Det gäller varje
+--      grind som prövar taket (växeln, claim av direkta uppdrag, moduler, köp, v5, höjningarna) och visas i
+--      board_budget_status. En ny körning startar inte när det gemensamma taket plus dess värsta fall inte ryms
+--      (hindret manadstak);
 --    - ramarna för en höjning (229, zeus_byggorder_budget_hinder): växelns månadstak prövas inte;
 --    - svepet (245:s zeus_byggorder_budget_svep, kopierat i sin helhet): ordrar som redan stoppats på ett småtak
 --      (zeus_byggorder_budgetstopp) med uppdraget i felkön körs igen utan höjning, en gång per order (händelsen
 --      inga_smatak_252_kor_igen), och väntande budgetfrågor om ordern blir inaktuella. 229:s höjning körs inte.
 -- 2. Kvar:
 --    - det gemensamma månadstaket budget.manadstak_totalt_sek (146/177) i växeln, i claim av direkta uppdrag, i
---      modulanrop, köp och v5, och nu även för molnkörningar. Att ändra taket är klass C;
+--      modulanrop, köp och v5, och nu med molnets kostnad i summan (zeus_budget_global_total). Att ändra taket är
+--      klass C;
 --    - reservationerna i växeln: varje anrop reserveras med växelns uppskattning, avräknas och släpps som förut;
 --      klassens tokentak (zeus_klasser.max_tokens_tak) är anropets tekniska tak;
 --    - loop-skyddet: eskaleringstrappan (203: samma felsignatur två gånger på olika nivåer stoppar, trappan tar slut
@@ -371,15 +375,40 @@ end $$;
 
 -- ================================================================ 3. molnet
 
--- Månadstaket för en molnkörning (252): det gemensamma taket över allt. Månadens förbrukning (146) plus molnets egen
--- förbrukning i månaden plus värsta fallet för de körningar som räknas ska rymmas i budget.manadstak_totalt_sek.
--- I prov gäller molnets eget tak (moln.tak_sek_per_manad) som förut.
+-- Molnets kostnad i månaden (252): avslutade körningar i månaden (172:s månad: den då körningen avslutades) med sin
+-- kostnad, och varje begärd eller startad körning med det största av sin kostnad och värsta fallet (timeout ×
+-- moln.ore_per_minut), oavsett när den begärdes.
+create or replace function zeus_moln_manad_kostnad()
+returns numeric language sql stable security definer set search_path = public as $$
+  select coalesce(sum(case when k.status in ('begard', 'startad')
+                           then greatest(coalesce(k.kostnad_sek, 0),
+                                         zeus_moln_timeout_min() * coalesce((zeus_installning('moln.ore_per_minut') #>> '{}')::numeric, 0) / 100)
+                           else coalesce(k.kostnad_sek, 0) end), 0)
+    from zeus_moln_korningar k
+   where k.status in ('begard', 'startad')
+      or date_trunc('month', coalesce(k.klar_at, k.begard_at) at time zone 'Europe/Stockholm')
+         = date_trunc('month', now() at time zone 'Europe/Stockholm')
+$$;
+
+-- 146:s gemensamma total; tillägget (252) är molnets kostnad, så att det gemensamma taket gäller all förbrukning
+-- (moln.tak_sek_per_manad stoppar inte längre). Alla grindar som prövar taket läser den här (zeus_budget_globalt_prova,
+-- köpspärren, board_budget_status, 180:s fördelare, 229:s ramar, molnets hinder).
+create or replace function zeus_budget_global_total()
+returns numeric language sql stable security definer set search_path = public as $$
+  select zeus_manad_kostnad(null) + zeus_budget_reserverat() + zeus_moln_manad_kostnad()
+$$;
+
+-- Månadstaket för en ny molnkörning (252): det gemensamma taket, där molnets kostnad och de körningar som redan är
+-- begärda eller startade redan ingår (zeus_budget_global_total), plus den nya körningens värsta fall. Argumenten
+-- används bara i prov, där molnets eget tak (moln.tak_sek_per_manad) gäller som förut.
 create or replace function zeus_moln_manadstak_nat(p_moln_manad numeric, p_varsta numeric)
 returns boolean language sql stable security definer set search_path = public as $$
   select case when zeus_smatak_prov()
               then coalesce((zeus_installning('moln.tak_sek_per_manad') #>> '{}')::numeric, 0) <= 0
                    or p_moln_manad + p_varsta > coalesce((zeus_installning('moln.tak_sek_per_manad') #>> '{}')::numeric, 0)
-              else zeus_budget_global_total() + p_moln_manad + p_varsta > zeus_budget_globalt_tak() end
+              else zeus_budget_global_total()
+                   + zeus_moln_timeout_min() * coalesce((zeus_installning('moln.ore_per_minut') #>> '{}')::numeric, 0) / 100
+                   > zeus_budget_globalt_tak() end
 $$;
 
 -- 172:s hinder, kopierat i sin helhet; tillägget (252) är månadstaket ovan i stället för moln.tak_sek_per_manad.
@@ -577,8 +606,11 @@ begin
       begin
         if zeus_inga_smatak_kor_igen(x.id) then v_n := v_n + 1; end if;
       exception when others then
-        insert into agent_events (event_type, data) values ('inga_smatak_252_fel',
-          jsonb_build_object('order', x.id, 'fel', left(sqlerrm, 300)));
+        -- En gång per order, inte vid varje svep.
+        if not exists (select 1 from agent_events e where e.event_type = 'inga_smatak_252_fel' and e.data ->> 'order' = x.id::text) then
+          insert into agent_events (event_type, data) values ('inga_smatak_252_fel',
+            jsonb_build_object('order', x.id, 'fel', left(sqlerrm, 300)));
+        end if;
       end;
     end loop;
   end if;
@@ -684,6 +716,8 @@ revoke all on function zeus_obegransad_sek() from public, anon, authenticated;
 grant execute on function zeus_obegransad_sek() to service_role;
 revoke all on function zeus_smatak_prov() from public, anon, authenticated, service_role;
 revoke all on function zeus_moln_manadstak_nat(numeric, numeric) from public, anon, authenticated, service_role;
+revoke all on function zeus_moln_manad_kostnad() from public, anon, authenticated, service_role;
+revoke all on function zeus_budget_global_total() from public, anon, authenticated, service_role;
 revoke all on function zeus_inga_smatak_kor_igen(uuid) from public, anon, authenticated, service_role;
 revoke all on function zeus_takt_sek_timme() from public, anon, authenticated, service_role;
 revoke all on function zeus_takt_larm() from public, anon, authenticated, service_role;
@@ -7049,10 +7083,47 @@ begin
     exception when others then
       if sqlerrm not like 'budget_spärr: gemensamt månadstak%' then msg := 'fel nej: ' || sqlerrm; end if;
     end;
-    if msg is null and not zeus_moln_manadstak_nat(0, 5) then
+    -- Molnet: en ny körning (värsta fall 30 min × 8 öre = 2,40 kr) ryms inte under taket +1 kr, men under taket +3 kr.
+    update zeus_installningar set varde = '8' where nyckel = 'moln.ore_per_minut';
+    if msg is null and not zeus_moln_manadstak_nat(0, 0) then
       msg := 'molnets hinder ser inte det gemensamma taket';
-    elsif msg is null and zeus_moln_manadstak_nat(0, 0.5) then
+    end if;
+    update zeus_installningar set varde = to_jsonb(ceil(zeus_budget_global_total()) + 3) where nyckel = 'budget.manadstak_totalt_sek';
+    if msg is null and zeus_moln_manadstak_nat(1000, 1000) then
       msg := 'molnet stoppades under taket';
+    end if;
+    -- Molnets kostnad ingår i det gemensamma taket: en avslutad körning på 4 kr i månaden och en begärd körning
+    -- (värsta fallet 2,40 kr) gör att växelns anrop på 1 kr nekas, fast det hade rymts utan molnet.
+    if msg is null then
+      begin
+        fel := null;
+        b0 := zeus_budget_global_total();
+        update zeus_installningar set varde = to_jsonb(ceil(b0) + 5) where nyckel = 'budget.manadstak_totalt_sek';
+        perform set_config('zeus.moln_korning_fn', '1', true);
+        insert into zeus_moln_korningar (task_id, forsok, status, byggorder_id) values (tk, 0, 'begard', o) returning id into q;
+        update zeus_moln_korningar set status = 'startad', github_run_id = 252252, startad_at = now() where id = q;
+        update zeus_moln_korningar set status = 'klar', kostnad_sek = 4, klar_at = now() where id = q;
+        insert into zeus_moln_korningar (task_id, forsok, status, byggorder_id) values (tk, 1, 'begard', o);
+        perform set_config('zeus.moln_korning_fn', '', true);
+        if zeus_budget_global_total() <> b0 + 4 + 2.4 then
+          fel := 'molnets kostnad räknas inte i det gemensamma taket: ' || (zeus_budget_global_total() - b0) || ' kr, väntade 6,40';
+        end if;
+        begin
+          insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, trace_id)
+          values (ws, tk, 'koda-liten', pr.provider, pr.model, 'reserverad', 1, 'selftest-252:moln');
+          fel := coalesce(fel, 'ett anrop släpptes igenom fast molnet och anropet går över det gemensamma taket');
+        exception when others then
+          if sqlerrm not like 'budget_spärr: gemensamt månadstak%' then fel := coalesce(fel, 'fel nej: ' || sqlerrm); end if;
+        end;
+        if (select total_sek from board_budget_status()) <> zeus_budget_global_total() then
+          fel := coalesce(fel, 'styrelsens total visar inte molnet');
+        end if;
+        raise exception 'zeus_selftest_252_inre';
+      exception when others then
+        perform set_config('zeus.moln_korning_fn', '', true);
+        if sqlerrm <> 'zeus_selftest_252_inre' then fel := coalesce(fel, 'molnprovet: ' || sqlerrm); end if;
+        msg := fel;
+      end;
     end if;
     update zeus_installningar set varde = '100000' where nyckel = 'budget.manadstak_totalt_sek';
     update zeus_installningar set varde = '0' where nyckel = 'moln.tak_sek_per_manad';
@@ -7065,7 +7136,7 @@ begin
     end if;
     perform set_config('zeus.smatak_prov', '', true);
     update zeus_installningar set varde = '100' where nyckel = 'moln.tak_sek_per_manad';
-    test := 'det gemensamma månadstaket stoppar växeln och molnet; molnets eget tak är borta';
+    test := 'det gemensamma månadstaket stoppar växeln och molnet, och molnets kostnad ingår i det; molnets eget tak är borta';
     ok := msg is null
       and pg_get_functiondef('zeus_moln_bygghinder(uuid)'::regprocedure) like '%if zeus_moln_manadstak_nat(v_manad, (v_aktiva + 1) * zeus_moln_timeout_min() * v_ore / 100) then%'
       and pg_get_functiondef('zeus_moln_hinder(uuid)'::regprocedure) like '%if zeus_moln_manadstak_nat(v_manad, zeus_moln_timeout_min() * v_ore / 100) then%';

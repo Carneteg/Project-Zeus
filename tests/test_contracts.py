@@ -999,7 +999,8 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("raise exception 'vaxel_spärr: nödstoppet är på; inga modellanrop';", reserve)
         self.assertIn("if new.task_id is not null and zeus_smatak_prov() then", reserve)
         # Molnet: det gemensamma taket i stället för molnets eget.
-        self.assertIn("else zeus_budget_global_total() + p_moln_manad + p_varsta > zeus_budget_globalt_tak() end", sql)
+        self.assertIn("select zeus_manad_kostnad(null) + zeus_budget_reserverat() + zeus_moln_manad_kostnad()", sql)
+        self.assertIn("else zeus_budget_global_total()\n                   + zeus_moln_timeout_min()", sql)
         self.assertIn("('zeus.takt_larm_sek_per_timme', '500', '500',", sql)
         self.assertIn("select cron.schedule('zeus-takt-larm', '*/10 * * * *', 'select zeus_takt_larm()');", sql)
         utan_kroppar = re.sub(r"(\$\w*\$).*?\1", "", sql, flags=re.S)
