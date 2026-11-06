@@ -848,6 +848,71 @@ class Leverantorer(unittest.TestCase):
                             if not r.lstrip().startswith(("//", "*")))
             self.assertNotRegex(src, r"KUNDDATA|kunddataSkip|egenCell|nyckelArbetsyta|zeus_vaxel_egen_cell|datakategori", f)
 
+    def test_mergevakten_fragar_inte_om_bk_a_merge_246(self):
+        """Tobias 2026-11-06: "yes, build 246". En BK-A-merge loggas i stället för att ge en fråga; allt annat som i 217."""
+        sql = (MIGRATIONS / "246_mergevakt_bk_a.sql").read_text(encoding="utf-8")
+        s217 = (MIGRATIONS / "217_larm_utanfor_flodet.sql").read_text(encoding="utf-8")
+        # Spärren överst: 217 krävs innan något ändras.
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        self.assertIn("raise exception '246 kräver 217", forsta.group(0))
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+        # Den nya rapportfunktionen: bara service_role; 217:s tre argument är orörda.
+        self.assertIn("create or replace function zeus_merge_rapportera(p_sha text, p_pr int, p_merged_by text, p_auto jsonb)", sql)
+        self.assertNotIn("create or replace function zeus_merge_rapportera(p_sha text, p_pr int, p_merged_by text)\n", sql)
+        self.assertIn("revoke all on function zeus_merge_rapportera(text, int, text, jsonb) from public, anon, authenticated, service_role;", sql)
+        self.assertIn("grant execute on function zeus_merge_rapportera(text, int, text, jsonb) to service_role;", sql)
+        self.assertIn("if zeus_request_role() <> 'service_role' then\n    raise exception 'zeus_spärr: bara mergevakten rapporterar';", sql)
+        for villkor in ("p_pr is not null", "v_bevis -> 'auto' = 'true'::jsonb", "v_bevis ->> 'ack_sha' = v_bevis ->> 'head_sha'",
+                        "v_bevis -> 'squash' = 'true'::jsonb", "v_bevis ->> 'ci' = 'gron'", "v_bevis -> 'c_lista' = '[]'::jsonb",
+                        "v_bevis -> 'skal' = '[]'::jsonb"):
+            self.assertIn(villkor, sql)
+        # zeus_merge_vakt kopierad i sin helhet: varje rad i 217:s kropp finns kvar, i samma ordning.
+        def kropp(text):
+            m = re.search(r"create or replace function zeus_merge_vakt\(\)\n.*?\$\$\n(.*?)\nend \$\$;", text, re.S)
+            self.assertIsNotNone(m)
+            return m.group(1).splitlines()
+        gamla, nya = kropp(s217), kropp(sql)
+        it = iter(r.split("  -- 246")[0].rstrip() for r in nya)
+        for rad in gamla:
+            if rad.startswith("  return jsonb_build_object"):
+                continue
+            self.assertTrue(any(rad == x for x in it), "217:s rad saknas eller har flyttats: " + rad)
+        self.assertIn("if not v_via and r.pr_nummer is not null and r.auto_godkand is true then", sql)
+        self.assertIn("insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)", sql)
+        self.assertIn("revoke all on function zeus_merge_vakt() from public, anon, authenticated, service_role;", sql)
+        # Pg_cron-jobbet och händelsetriggern i 217 rörs inte; inga data raderas.
+        satser = re.sub(r"\$\$.*?\$\$", "", sql, flags=re.S)
+        satser = "\n".join(r for r in satser.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(satser, r"(?i)cron\.|event\s+trigger|zeus_ddl_vakt", "cron och händelsetriggern rörs inte")
+        self.assertNotRegex(satser, r"(?i)\bdrop\s+(table|column|function)\b|\btruncate\b|\bdelete\s+from\b", "inga drop eller delete")
+        # Självtestet: rollback-mönstret.
+        self.assertIn("create or replace function zeus_selftest_merge_auto_246()", sql)
+        self.assertIn("raise exception 'zeus_selftest_rollback';", sql)
+        self.assertIn("revoke all on function zeus_selftest_merge_auto_246() from public, anon, authenticated;", sql)
+        self.assertIn("zeus_selftest_merge_auto_246", (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("246", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("kräver 217", status["driftordning"]["246"])
+        # Skriptet skickar bedömningen och faller tillbaka på tre argument; workflowet har bara läsrätt.
+        skript = (REPO / "scripts" / "merge_vakt.py").read_text(encoding="utf-8")
+        self.assertIn("Oberoende granskning:", skript)
+        self.assertIn('"PGRST202"', skript)
+        wf = (REPO / ".github" / "workflows" / "zeus-merge-vakt.yml").read_text(encoding="utf-8")
+        self.assertNotRegex(wf, r":\s*write\b")
+        # Granskningen av #578: skriptet körs från commiten före pushen; migrationer och edge functions är alltid BK-C.
+        self.assertIn("ref: ${{ github.event.before }}", wf)
+        # Qodo (#578): varje checkout utan kvarlämnade credentials; reserven utan auto när commiten före saknas.
+        self.assertEqual(wf.count("uses: actions/checkout@"), wf.count("persist-credentials: false"))
+        self.assertNotRegex(wf, r"persist-credentials:[ \t]*(?!false\b)\S")
+        self.assertIn("python3 scripts/merge_vakt.py --utan-auto", wf)
+        self.assertIn('    "supabase/migrations/",\n    "supabase/functions/",', skript)
+        self.assertNotIn("RISKRADER", skript)
+        # Undantaget för kvitton: exakt STATUS.json, ingen flytt (beslut 2026-11-06, #578).
+        self.assertIn('STATUS_UNDANTAG = "supabase/migrations/STATUS.json"', skript)
+        self.assertIn('return f.get("filename") == STATUS_UNDANTAG and f.get("previous_filename") in (None, STATUS_UNDANTAG)', skript)
+        self.assertIn("utom en ändring av\n  exakt `supabase/migrations/STATUS.json`", (REPO / "docs" / "BESLUTSKO.md").read_text(encoding="utf-8"))
+
     def test_korningstaket_ur_historiken_och_en_omstart_245(self):
         """Tobias 2026-11-06: körningstaket ska räcka för ett riktigt bygge, och Zeus kör om en gång själv."""
         sql = (MIGRATIONS / "245_korningstak.sql").read_text(encoding="utf-8")
