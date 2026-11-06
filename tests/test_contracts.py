@@ -95,7 +95,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "019799d9a4ff3b1faab513291d1c41c806b55966a3cfc804ac20c1cf3e429862",
+    "providers.json": "8d6fb445d959cfa4f1520225ad4b561cffa6e48b126e7192159c828323941ff6",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -743,7 +743,7 @@ class Leverantorer(unittest.TestCase):
         self.assertEqual(self.prov["availability_policy"]["default_runtime_mode"], "shadow")
         self.assertTrue(self.prov["availability_policy"]["requires_generation"])
         self.assertFalse(self.prov["availability_policy"]["snapshot_rpc_installed_by_this_change"])
-        implemented = {"anthropic", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"}
+        implemented = {"anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "mistral", "deepseek", "xiaomi_mimo"}
         for provider in self.prov["leverantorer"]:
             state = provider["availability"]
             self.assertTrue(state["catalogued"])
