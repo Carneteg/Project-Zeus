@@ -29,13 +29,15 @@ const lasRoadmap=()=>lasVy('zeus_roadmap',V3_SCHEMAS.roadmap,q=>q.order('ordning
 const lasAudit=()=>lasVy('zeus_audit',V3_SCHEMAS.audit,q=>q.limit(200));
 // Ägarbesluten i kön med typ, status, projekt och texterna vid_ja/vid_nej (zeus_agarbeslut, bara dessa kolumner).
 // Kan de inte läsas ges en tom lista: kortet visar då inga förklaringar och ingen stanna-knapp.
-async function lasAgarbeslutRader(ids){
- if(!ids.length)return [];
+// lasAgarbeslutRaderFel säger också om läsningen misslyckades (fel), för Beslutskön som då spärrar Ja.
+async function lasAgarbeslutRaderFel(ids){
+ if(!ids.length)return {rader:[],fel:false};
  try{
   const {data,error}=await sb.from('zeus_agarbeslut').select('id,typ,status,project_id,vid_ja,vid_nej,fragat_av,bunt').in('id',ids);
-  return error||!Array.isArray(data)?[]:data.filter(a=>a&&typeof a==='object');
- }catch{return [];}
+  return error||!Array.isArray(data)?{rader:[],fel:true}:{rader:data.filter(a=>a&&typeof a==='object'),fel:false};
+ }catch{return {rader:[],fel:true};}
 }
+async function lasAgarbeslutRader(ids){return (await lasAgarbeslutRaderFel(ids)).rader;}
 async function lasTrappan(){const {data,error}=await sb.rpc('board_ladder_status');return error||!Array.isArray(data)?null:data[0]||null;}
 function felRuta(e){return '<div class="tom" role="alert">'+esc(e.message||'Läget kunde inte läsas.')+' Uppdatera sidan och försök igen.</div>';}
 // Ordning i kön: hög prioritet först, sedan närmast förfallodatum, sedan äldst.

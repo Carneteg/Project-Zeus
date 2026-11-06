@@ -124,7 +124,13 @@ function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, ka
   assert.equal(await s.ctx.allaLarm(), 0);
   s = setup({ rader: beslut.map((x) => ({ ...x })), lasFel: true });
   await s.ctx.vyBeslut();
-  assert(!s.h().includes('data-larm-alla') && s.h().includes('data-svar="ja"'), 'kan zeus_agarbeslut inte läsas visas ingen larmknapp, men Ja/Nej finns kvar');
+  h = s.h();
+  // Granskningen av 0fdfbcde (P3): kan zeus_agarbeslut inte läsas syns det inte om en fråga är en baslinje, så Ja är
+  // spärrat på varje ägarbeslut (inte öppet); Nej finns kvar.
+  assert(!h.includes('data-larm-alla'), 'kan zeus_agarbeslut inte läsas visas ingen larmknapp');
+  assert.equal((h.match(/data-svar="ja" disabled/g) || []).length, 5, 'Ja är spärrat på varje ägarbeslut när raderna inte kunde läsas');
+  assert.equal((h.match(/data-svar="nej"/g) || []).length, 5, 'Nej finns kvar');
+  assert(h.includes('Frågans uppgifter kunde inte läsas'), 'kortet säger varför Ja är spärrat');
   // Ett larm som inte syns i kön (annan rad i zeus_agarbeslut) tas aldrig med.
   s = setup({ kö: ko.slice(0, 1).concat(ko.slice(3)), rader: beslut.map((x) => ({ ...x })) });
   await s.ctx.vyBeslut();
@@ -179,6 +185,27 @@ function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, ka
   s = setup({ kö: koB, rader: beslutB.map((x) => ({ ...x })), vy: [{ ...vyB[0], agarbeslut_id: U(8) }] });
   await s.ctx.vyBeslut();
   assert.equal(await s.ctx.rapport(B), false, 'ingen rad för frågan: Ja släpps inte');
+  // lasAgarbeslutRader misslyckas för en baslinje (granskningen av 0fdfbcde, P3): frågan syns inte som baslinje,
+  // men Ja är ändå spärrat, både på kortet och i svaraBeslut. Nej (Adjust) går.
+  s = setup({ kö: koB, rader: beslutB.map((x) => ({ ...x })), vy: vyB, lasFel: true });
+  await s.ctx.vyBeslut();
+  h = s.h();
+  const kortF = h.split('<article').find((x) => x.includes('data-id="' + B + '"'));
+  assert(kortF && kortF.includes('data-svar="ja" disabled') && kortF.includes('Ja är spärrat'), 'Ja är spärrat när baslinjens rad inte kunde läsas');
+  assert(kortF.includes('data-svar="nej"') && !kortF.includes('data-svar="nej" disabled'), 'Nej går när raden inte kunde läsas');
+  assert.equal(await s.ctx.rapport(B), false, 'rapportknappen släpper inte Ja för en oläst fråga');
+  kb = kortFor(B); await s.ctx.svaraBeslut(kb.k, 'ja', false);
+  assert.equal(s.svar().length, 0, 'inget Ja när raden inte kunde läsas');
+  assert(kb.st.textContent.includes('Ja är spärrat'), 'säger varför: ' + kb.st.textContent);
+  kb = kortFor(B); await s.ctx.svaraBeslut(kb.k, 'nej', false);
+  assert.deepEqual(s.svar(), [{ p_id: B, p_svar: 'nej', p_kommentar: null }], 'Adjust går när raden inte kunde läsas');
+  // En rad som saknas i svaret (men läsningen lyckades) spärrar också Ja för just den frågan.
+  s = setup({ kö: koB, rader: beslut.map((x) => ({ ...x })), vy: vyB });
+  await s.ctx.vyBeslut();
+  h = s.h();
+  assert(h.split('<article').find((x) => x.includes('data-id="' + B + '"')).includes('data-svar="ja" disabled'), 'en saknad rad spärrar Ja');
+  assert.equal(h.split('<article').filter((x) => x.includes('data-svar="ja" disabled')).length, 1, 'bara den saknade radens Ja är spärrat');
+
   // Zeus just nu: baslinjen får inga knappar, bara vägen till beslutskön.
   const k1 = s.ctx.karta(new Map([[B, { ja: 'Proceed', nej: 'Adjust', status: 'vantar', bunt: 'baslinje' }]]), { svar: B, text: 'Baslinje' }, true);
   assert(k1.status === 'baslinje' && k1.id === null && k1.html.includes('href="#beslut"') && !k1.html.includes('data-karta-ja'), 'kartan svarar inte på en baslinje');

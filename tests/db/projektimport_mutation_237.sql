@@ -359,6 +359,28 @@ select pg_temp.mutera('zeus_nasta_plan_hinder(uuid)',
   'and not zeus_underlag_finns(p_projekt)', 'and false', 'en ny ägarfil ger ny omgång');
 rollback;
 
+-- Granskningen av 0fdfbcde: ägarfilen räcker som underlag (P2-a), ägarens nya begäran under insamlingen (P2-b),
+-- påståendets text prövas normaliserad och hindret undantar en rapport som väntar på svar (P3).
+begin;
+select pg_temp.mutera('zeus_underlag_finns(uuid)',
+  'or exists (select 1 from zeus_projektfiler f where f.project_id = p and f.anvand_i_ai and not f.radering_begard)', '',
+  'en ny ägarfil ger ny omgång');
+rollback;
+begin;
+select pg_temp.mutera('zeus_projektanalys_igen(uuid)',
+  'begaran = begaran + 1, ', '', 'en ny ägarfil ger ny omgång');
+rollback;
+begin;
+select pg_temp.mutera('zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)',
+  'length(zeus_citat_norm(x ->> ''text'')) not between 3 and 600', 'length(btrim(coalesce(x ->> ''text'', ''''))) not between 3 and 600',
+  'rapporten kräver äkta filcitat');
+rollback;
+begin;
+select pg_temp.mutera('zeus_nasta_plan_hinder(uuid)',
+  'and not exists (select 1 from zeus_projektanalys a where a.project_id = p_projekt and a.status = ''vantar_svar'')', '',
+  'en ny ägarfil ger ny omgång');
+rollback;
+
 -- Tömning: radtriggern fångar inte truncate. Varje tabell som baslinjen läser eller skriver nekas, även när
 -- funktionernas markör (zeus.forstaelse_fn) är satt. Mutationerna visar att provet fäller utan spärren.
 create function pg_temp.tomning_nekas(p_tabell text)
