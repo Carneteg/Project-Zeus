@@ -14,8 +14,9 @@
 -- 1. zeus_agarens_session(): ägarens inloggade session (zeus_request_role() = 'authenticated' och is_admin()). Den
 --    fanns inte före 253; direkt SQL (tom roll) räknas inte.
 -- 2. zeus_mandat: rutinmandatet. Tillåtna åtgärder (merge, migration_icke_destruktiv, edge_deploy, omstart,
---    modellbyte), projektomfång (alla eller en lista), kostnadstaken som nycklar till de befintliga inställningarna
---    (budget.manadstak_totalt_sek, 2 500 kr, och bygge.order_max_sek), obligatoriska kontroller, policyversion,
+--    modellbyte), projektomfång (bara alla; en lista avvisas av zeus_mandat_satt tills kvittot bär projektet),
+--    kostnadstaken som nycklar till de befintliga inställningarna (budget.manadstak_totalt_sek, värdet läses ur
+--    inställningen, och bygge.order_max_sek), obligatoriska kontroller, policyversion,
 --    giltig_fran/giltig_till, återkallelse och beslutsreferens. Skrivs bara av zeus_mandat_satt (ägarens session) med en
 --    rad i zeus_mandat_logg; en guard nekar allt annat och all borttagning. Ett mandat ändras aldrig: ett nytt mandat är
 --    en ny rad och det gamla återkallas. Ett aktivt mandat läggs in enligt docs/zeus/AUTONOMI.md BK-A.
@@ -23,11 +24,19 @@
 --    klassas som affar (budget över mandatet, riktning, publicering, människor, pengar och varje BK-B/BK-C-kategori),
 --    agaratgard (nyckel, inloggning, konto, mandat, nödstopp, C-listan, ägarens ja till merge och drift) eller teknisk.
 --    Första regeln i prioritetsordning gäller; ingen träff är teknisk och blir ett utredningsärende (arbete), aldrig en
---    fråga. Producenten kan ange kategorin med zeus_agarbeslut_skapa_v2 (nyckeln kategori). Övergångar, enligt
---    samordnarens beslut 2026-11-06: merge_pr och drift_migration är ägaråtgärder tills verkställaren inom mandat finns
---    (moln-PR:en efter 253), och godkännande av byggplanen är ett affärsbeslut tills 231 är i drift. Stoppvaktens och
+--    fråga. En fråga med kostnad_sek > 0 är aldrig teknisk: de tekniska reglerna hoppas över och regel 92 ger ett
+--    affärsbeslut (kategori kostnad). Producenten kan ange kategorin med zeus_agarbeslut_skapa_v2 (nyckeln kategori).
+--    Övergångar, enligt samordnarens beslut 2026-11-06: merge_pr och drift_migration är ägaråtgärder tills
+--    verkställaren inom mandat finns (moln-PR:en efter 253), och godkännande av byggplanen (regel 43, oförankrat
+--    "godkänn (bygg)plan" var som helst i rubriken) är ett affärsbeslut tills 231 är i drift. Stoppvaktens och
 --    modellbudgetens frågor om budget över mandatet går som förut till kön; tidsestimat ställs bara över 224:s gräns och
 --    går också till kön.
+--    ÅTERUPPTAGNING (granskningen av #593, P1-2): stoppvaktens felkö och stillastående (regel 33), granskningens
+--    stopp (44), förbedömningen (53) och körningstaket (54) återupptas bara av AFTER UPDATE-triggrarna på ägarens svar
+--    (zeus_stoppvakt_svar m.fl., vantar -> ja/nej), och ingenting verkställer ett zeus_arende ännu. De ligger därför
+--    kvar i kön som ägaråtgärder (kategori aterupptagning) tills molnets verkställare för ärenden finns. Moln-PR:en
+--    efter 253 flyttar dem till ärenden (klass teknisk) i samma ändring som verkställaren, så att inget stopp blir
+--    stående utan någon som kör det igen.
 -- 4. zeus_arende (arbete, incident, info): källa, signatur, ansvarig, nästa åtgärd, försök, antal och länkar till
 --    order, uppdrag, PR, head och migration. Ett öppet ärende per (kalla, signatur); en upprepning uppdaterar det
 --    (antal + 1) i stället för en ny rad. Ett nytt ärende loggas i zeus_sjalvandring (vad 'arende').
@@ -43,19 +52,24 @@
 --    befintliga status ja och nej, inget ja hittas på), beslutsklass, kategori, regel_id och omklassificerad_at/_skal.
 --    Status får värdet omklassificerad. zeus_sjalvandring_vad_check får 'arende' (och 'merge' om den saknas).
 -- 7. zeus_leveranskvitto: oberoendebeviset som ersätter ACK-kommentaren från det delade GitHub-kontot (Qodos fynd
---    High på #578). repo, pr_nummer, head_sha (fullständig), åtgärd (merge eller migration), byggarens och granskarens
---    leverantör och modell (CHECK: olika leverantörer), CI:s slutsats och sha samt granskningens sha (CHECK: samma som
---    head), policyversion, mandat_id, filer, C-listade filer, migration och filens md5, och mergens sha. Skrivs bara av
---    zeus_leveranskvitto_registrera (service_role); en guard nekar annan skrivning och all borttagning.
+--    High på #578). repo (bara Carneteg/Project-Zeus), pr_nummer, head_sha (fullständig), åtgärd (bara merge),
+--    byggarens och granskarens leverantör och modell (CHECK: olika leverantörer), CI:s slutsats och sha samt
+--    granskningens sha (CHECK: samma som head), policyversion, mandat_id, filer, C-listade filer och mergens sha. Skrivs
+--    bara av zeus_leveranskvitto_registrera (service_role); en guard nekar annan skrivning och all borttagning.
+--    Inget migrationskvitto (granskningen av #593, P2-1): mergevakten (scripts/merge_vakt.py) räknar varje fil under
+--    supabase/migrations/ utom STATUS.json som C-listan, så ett kvitto för en migration med tom C-lista kunde bara finnas
+--    om verkställaren angav C-listan för kort. Det enklare valet: vägen tas bort. En migration i drift kräver ägarens ja.
 -- 8. Vakterna, kopierade i sin helhet med ändringarna märkta 253:
---    - zeus_merge_vakt (246): en merge vars mergade sha har ett giltigt kvitto (samma PR, grön CI, ingen fil i C-listan,
---      mandat för merge) loggas i zeus_sjalvandring. Via verkställaren (ägarens merge av en C-listad PR) och 246:s
---      BK-A-rapport är som förut. Allt annat ger ett incidentärende, ingen fråga.
---    - zeus_ddl_vakt (217): en körning vars markör namnger en migration med (A) ett kvitto med filens md5 i markören
---      och ett mandat för icke-destruktiva migrationer, eller (B) ägarens ja (svar 'ja') på en fråga drift_migration för
---      migrationen de senaste 7 dagarna, godtas från vilket program som helst, också SQL-editorn. Allt annat, också
---      mgmt-api med markören utan underlag, ger ett incidentärende: ett per migration, annars ett per databassession.
---      Markören: select set_config('zeus.drift_ja', 'NNN md5:<32 hex> <var underlaget finns>', true).
+--    - zeus_merge_vakt (246): en merge vars mergade sha har ett giltigt kvitto (samma repo och PR, grön CI, ingen fil i
+--      C-listan, mandat för merge) loggas i zeus_sjalvandring, men bara om 246:s egen bedömning från GitHub
+--      (zeus_merge_rapport.auto_bevis) inte motsäger kvittot: finns den ska dess c_lista vara tom och dess head_sha,
+--      när den är satt, vara kvittots head. Via verkställaren (ägarens merge av en C-listad PR) och 246:s BK-A-rapport
+--      är som förut. Allt annat ger ett incidentärende, ingen fråga.
+--    - zeus_ddl_vakt (217): en körning vars markör namnger en migration med ägarens ja (svar 'ja') på en fråga
+--      drift_migration för migrationen, besvarad de senaste 24 timmarna och med status ja nu (inte verkstalld,
+--      inaktuell eller misslyckad: ett ja gäller en körning), godtas från vilket program som helst, också SQL-editorn.
+--      Allt annat, också mgmt-api med markören utan ägarens ja, ger ett incidentärende: ett per migration, annars ett
+--      per databassession. Markören: select set_config('zeus.drift_ja', 'NNN <var underlaget finns>', true).
 -- 9. Självtesterna zeus_selftest_larm_217 och zeus_selftest_merge_auto_246 ersätts (larmen ger ärenden i stället för
 --    frågor), och zeus_selftest_beslutsrouting_253() prövar alla åtta producenterna (tests/db/beslutsrouting_253.sql
 --    med mutationsprov). Nio äldre självtester prövar att en producent ställer en teknisk fråga och svarar på den
@@ -68,8 +82,11 @@
 --    zeus_selftest_beslutsrouting_253 prov 1 är rött om den är satt utanför dem.
 -- 10. Historiken (UPDATE med WHERE, ingen DELETE): frågor från merge_vakt och ddl_vakt med status vantar eller ja,
 --     och andra tekniska frågor i samma läge, får status omklassificerad med skälet "teknisk händelse, utredd/loggad
---     enligt mandat 253". Kolumnen svar rörs inte; en obesvarad teknisk fråga får också ett ärende. Frågor med andra
---     statusar (verkstalld, misslyckad, inaktuell, nej) ändras inte.
+--     enligt mandat 253". Kolumnen svar rörs inte; en obesvarad teknisk fråga får också ett ärende, och en
+--     omklassificerad stoppvaktsfråga får ärendet i zeus_stoppvakt.arende_id. Väntande frågor från producenter vars
+--     återupptagning hänger på svaret (stoppvakt, förbedömning, körningstak och granskningens "Byggorder stoppad")
+--     omklassificeras inte: de står kvar i kön så att ägarens ja fortfarande kör dem igen. Frågor med andra statusar
+--     (verkstalld, misslyckad, inaktuell, nej) ändras inte.
 --
 -- Nya security definer-funktioner och deras rättigheter:
 --   zeus_mandat_satt(jsonb)                          authenticated (spärr: zeus_agarens_session())
@@ -83,26 +100,28 @@
 -- Ersatta security definer-funktioner med oförändrade rättigheter: zeus_agarbeslut_skapa_v2 (service_role, som 203),
 -- zeus_merge_vakt och zeus_ddl_vakt (ingen API-roll). Övriga nya funktioner är security invoker: zeus_agarens_session
 -- (authenticated, service_role), zeus_beslut_senaste_arende (service_role), zeus_mandat_giltigt,
--- zeus_leveranskvitto_for_merge, zeus_leveranskvitto_for_migration och triggerfunktionerna (ingen API-roll),
--- zeus_selftest_beslutsrouting_253 (service_role). Nya tabeller har RLS med en policy för ägaren (select) och bara
+-- zeus_leveranskvitto_for_merge, zeus_beslut_aterupptas, zeus_beslut_historik_253 och triggerfunktionerna (ingen
+-- API-roll), zeus_selftest_beslutsrouting_253 (service_role). Nya tabeller har RLS med en policy för ägaren (select) och bara
 -- select för authenticated och service_role; ingen app-roll skriver dem.
 -- Advisors: baslinjen 13/0/137/1 väntas bli 13/0/138/1 (+1 authenticated security definer: zeus_mandat_satt, med
 -- spärren för ägarens session). Inga nya RLS-fynd.
 --
 -- Molnsidan (en separat C-listad PR efter 253, inte här) anropar med service-nyckeln:
---   1. mandat := rpc zeus_mandat_aktivt('merge' eller 'migration_icke_destruktiv', projekt);
+--   1. mandat := rpc zeus_mandat_aktivt('merge');
 --   2. efter grön CI och granskarens ACK på exakt head, före mergen:
---      rpc zeus_leveranskvitto_registrera({repo, pr_nummer, head_sha, atgard, byggare_leverantor, byggare_modell,
---        granskare_leverantor, granskare_modell, ci_slutsats, ci_sha, granskning_sha, granskning_url, policy_version,
---        mandat_id, filer, c_lista, migration, migration_md5});
+--      rpc zeus_leveranskvitto_registrera({repo, pr_nummer, head_sha, atgard: 'merge', byggare_leverantor,
+--        byggare_modell, granskare_leverantor, granskare_modell, ci_slutsats, ci_sha, granskning_sha, granskning_url,
+--        policy_version, mandat_id, filer, c_lista});
 --   3. merge med expectedHeadSha = head_sha och samma anrop igen med merge_sha (fästs bara på kvittot för exakt den
---      head; en ny head kräver ett nytt kvitto). Mergevakten känner sedan igen mergen. För en migration sätter
---      driftflödet markören 'NNN md5:<filens md5> …' och DDL-vakten godtar körningen.
+--      head; en ny head kräver ett nytt kvitto). Mergevakten känner sedan igen mergen. En migration i drift kräver
+--      ägarens ja på drift_migration (punkt 8).
+--   4. verkställaren för ärenden (zeus_arende_uppdatera) och flytten av återupptagningsfrågorna (regel 33, 44, 53 och
+--      54) från kön till ärenden, i samma PR (punkt 3, ÅTERUPPTAGNING).
 --
 -- Driftordning: kräver 217 och 246 (spärr överst) samt 203, 206 och 230. Kör efter 246. Inga data raderas; befintliga
 -- frågor ändrar bara status och de nya kolumnerna enligt punkt 10. Den här migrationens egen DDL loggas av DDL-vakten:
--- ställ en fråga drift_migration för 253 och låt Tobias svara ja i beslutskön före driften, annars blir körningen ett
--- incidentärende (ingen fråga).
+-- ställ en fråga drift_migration för 253 och låt Tobias svara ja i beslutskön inom 24 timmar före driften, och markera
+-- den verkstalld först efter körningen, annars blir körningen ett incidentärende (ingen fråga).
 
 -- ================================================================ spärren överst
 
@@ -274,6 +293,11 @@ begin
     values (m.id, 'aterkalla', v_av, v_mot, to_jsonb(m), (select to_jsonb(x) from zeus_mandat x where x.id = m.id));
   end if;
   if not (p ? 'aterkalla') then
+    -- Granskningen av #593 (Qodos 2): kvittot och vakterna bär inget projekt, så ett mandat med en projektlista skulle
+    -- aldrig godta något. Omfånget lista stöds inte förrän kvittot binds till ett projekt; det avvisas här.
+    if coalesce(p ->> 'omfang', 'alla') <> 'alla' or jsonb_array_length(coalesce(p -> 'projekt_ids', '[]')) > 0 then
+      raise exception 'zeus_spärr: omfånget lista stöds inte än (kvittot bär inget projekt); ett mandat gäller alla projekt';
+    end if;
     insert into zeus_mandat (namn, atgarder, omfang, projekt_ids, kontroller, policy_version, beslut_ref, giltig_till, skapad_av)
     values (p ->> 'namn',
             (select coalesce(array_agg(x), '{}') from jsonb_array_elements_text(coalesce(p -> 'atgarder', '[]')) x),
@@ -329,6 +353,7 @@ create table if not exists zeus_beslut_regel (
   nasta_atgard text check (nasta_atgard is null or length(nasta_atgard) between 3 and 500),
   motivering text not null check (length(motivering) between 10 and 500),
   aktiv boolean not null default true,
+  bara_kostnad boolean not null default false,  -- regeln gäller bara en fråga med kostnad_sek > 0 (regel 92)
   unique (prioritet),
   check ((klass = 'teknisk') = (arende_klass is not null))
 );
@@ -357,32 +382,32 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
    'Stoppvakten: byggbudgeten räcker inte och kräver ägarens höjning (budget över mandatet).'),
   (32, 'stoppvakt', null, null, 'rekommendation', 'nödstoppet', 'agaratgard', 'nodstopp', null, 'agaren', null,
    'Nödstoppet är BK-C: bara ägaren stänger av det.'),
-  (33, 'stoppvakt', null, null, 'alla', null, 'teknisk', null, 'arbete', 'zeus',
+  (33, 'stoppvakt', null, null, 'alla', null, 'agaratgard', 'aterupptagning', null, 'agaren',
    'Kör igen, välj modell igen eller föreslå nästa del inom mandatet; avfärda och utred om felet ligger i uppdraget.',
-   'Ett stopp i felkön, en del som står still eller ett projekt utan nästa steg är tekniskt arbete (BK-A).'),
+   'Ett stopp i felkön, en del som står still eller ett projekt utan nästa steg återupptas bara av ägarens svar (zeus_stoppvakt_svar). I kön tills molnets verkställare för ärenden finns.'),
   (40, 'fasgrind', null, null, 'alla', null, 'affar', 'publicering', null, 'agaren', null,
    'Steg upp till Lansering och Intäkt är första gången projektet når andra människor (BK-B); ägarens egna begäran om steg är hans beslut.'),
   (41, 'agaren', null, null, 'alla', null, 'affar', 'riktning', null, 'agaren', null,
    'Ägaren gjorde själv åtgärden (till exempel återställde en plan) och beslutar om den.'),
   (42, 'planera', null, null, 'alla', null, 'affar', 'riktning', null, 'agaren', null,
    'Milstolparna i planeringen är projektets riktning.'),
-  (43, null, null, null, 'rubrik', '^Godkänn (byggplanen|planen)', 'affar', 'riktning', null, 'agaren', null,
-   'Byggplanen anger vad projektet bygger och för vilken budget. Ägarens beslut tills 231 är i drift.'),
-  (44, 'zeus', null, null, 'rubrik', '^Byggorder stoppad', 'teknisk', null, 'arbete', 'zeus',
+  (43, null, null, null, 'rubrik', '\mgodkänn\s+(bygg)?plan', 'affar', 'riktning', null, 'agaren', null,
+   'Byggplanen anger vad projektet bygger och för vilken budget. Ägarens beslut tills 231 är i drift (oförankrat: också "Polymorphic: godkänn byggplan v2").'),
+  (44, 'zeus', null, null, 'rubrik', '^Byggorder stoppad', 'agaratgard', 'aterupptagning', null, 'agaren',
    'Utred varför granskningen underkände delen och föreslå en ändrad order eller delning.',
-   'En del som underkänts två gånger är tekniskt arbete: samma fel två gånger ger en utredning, inte en fråga.'),
+   'En del som underkänts två gånger återupptas bara av ägarens svar. I kön tills molnets verkställare för ärenden finns.'),
   (50, 'skyddsregel', null, null, 'alla', null, 'affar', 'skyddsregel_forsta', null, 'agaren', null,
    'En träff i skyddsreglerna F36 frågar första gången (BK-B).'),
   (51, 'forbedomning', null, null, 'alla', 'Budgeten räcker inte', 'affar', 'budget_over_mandat', null, 'agaren', null,
    'Förbedömningen: budgeten räcker inte för någon modell (budget över mandatet).'),
   (52, 'forbedomning', null, null, 'rekommendation', '\mnyckel', 'agaratgard', 'nyckel', null, 'agaren', null,
    'En saknad nyckel för en leverantör läggs till av ägaren (BK-C).'),
-  (53, 'forbedomning', null, null, 'alla', null, 'teknisk', null, 'arbete', 'zeus',
+  (53, 'forbedomning', null, null, 'alla', null, 'agaratgard', 'aterupptagning', null, 'agaren',
    'Utred felet, byt modell eller dela delen inom budgeten.',
-   'Förbedömningens stopp (samma fel, trappan slut, delning, routning) är tekniskt arbete (BK-A).'),
-  (54, 'korningstak', null, null, 'alla', null, 'teknisk', null, 'arbete', 'zeus',
+   'Förbedömningens stopp (samma fel, trappan slut, delning, routning) återupptas bara av ägarens svar. I kön tills molnets verkställare för ärenden finns.'),
+  (54, 'korningstak', null, null, 'alla', null, 'agaratgard', 'aterupptagning', null, 'agaren',
    'Kör igen inom orderns budget eller dela delen; 245 har redan kört om en gång.',
-   'Ett stopp vid taket per körning inom orderns budget är tekniskt arbete (BK-A). Att ändra taket är fortfarande BK-C.'),
+   'Ett stopp vid taket per körning återupptas bara av ägarens svar. I kön tills molnets verkställare för ärenden finns. Att ändra taket är fortfarande BK-C.'),
   (55, 'tidsestimat', null, null, 'alla', null, 'affar', 'tid_over_mandat', null, 'agaren', null,
    'Tid inom gränsen godkänner Zeus själv (224, bygge.tid_auto_max_min); frågan ställs bara över gränsen, alltså över mandatet.'),
   (56, 'start_reserv', null, null, 'rubrik', '^Databasen kan inte starta', 'agaratgard', 'nyckel', null, 'agaren', null,
@@ -420,12 +445,16 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
   (91, null, null, null, 'alla',
    '\m(totaltak(et)?|budget(en|ar|arna)?|kostnadstak(et)?|pengar(na)?|betalning(en|ar)?|betallänk\w*|pris(et|er)?|faktur\w*|utbetalning\w*|återbetalning\w*|publicer\w*|lansering\w*|annons\w*|utskick\w*|mejl\w*|kund(en|er|erna)?|avtal(et)?|villkor(en)?|personuppgift\w*|juridi\w*|riktning(en)?|affärsmodell\w*|målgrupp\w*|erbjudande\w*)\M',
    'affar', 'affar_fritext', null, 'agaren', null,
-   'Fri text som nämner budget, pengar, publicering, kunder, avtal, personuppgifter, juridik eller riktning: affärsbeslut.')
+   'Fri text som nämner budget, pengar, publicering, kunder, avtal, personuppgifter, juridik eller riktning: affärsbeslut.'),
+  -- En fråga som kostar pengar (kostnad_sek > 0) är aldrig teknisk (granskningen av #593, P1-1).
+  (92, null, null, null, 'alla', null, 'affar', 'kostnad', null, 'agaren', null,
+   'Frågan anger en kostnad (kostnad_sek > 0): ett affärsbeslut, aldrig ett tekniskt ärende.')
 on conflict (prioritet) do update
   set fragat_av = excluded.fragat_av, typ = excluded.typ, kategori = excluded.kategori, falt = excluded.falt,
       monster = excluded.monster, klass = excluded.klass, ny_kategori = excluded.ny_kategori,
       arende_klass = excluded.arende_klass, ansvarig = excluded.ansvarig, nasta_atgard = excluded.nasta_atgard,
       motivering = excluded.motivering, aktiv = true;
+update zeus_beslut_regel set bara_kostnad = (prioritet = 92) where bara_kostnad is distinct from (prioritet = 92);
 
 -- Klassen för en ny fråga. p_kalla är radens typ (merge_pr, drift_migration, ovrigt), p_fragat_av producenten och
 -- p_payload raden som jsonb (rubrik, forklaring, rekommendation, kategori). Returnerar klass (affar, agaratgard,
@@ -438,8 +467,13 @@ declare
   v_rek text := coalesce(p_payload ->> 'rekommendation', '');
   v_alla text := v_rubrik || chr(10) || coalesce(p_payload ->> 'forklaring', '') || chr(10) || v_rek;
   v_kat text := p_payload ->> 'kategori';
+  v_kostnad boolean := case when coalesce(p_payload ->> 'kostnad_sek', '') ~ '^\s*[0-9]*\.?[0-9]+\s*$'
+                            then (p_payload ->> 'kostnad_sek')::numeric > 0 else false end;  -- granskningen av #593, P1-1
 begin
   for g in select * from zeus_beslut_regel where aktiv order by prioritet, id loop
+    -- En fråga som kostar pengar blir aldrig teknisk: de tekniska reglerna hoppas över, regel 92 tar den.
+    continue when g.klass = 'teknisk' and v_kostnad;
+    continue when g.bara_kostnad and not v_kostnad;
     continue when g.fragat_av is not null and g.fragat_av is distinct from p_fragat_av;
     continue when g.typ is not null and g.typ is distinct from p_kalla;
     continue when g.kategori is not null and g.kategori is distinct from v_kat;
@@ -449,6 +483,7 @@ begin
                               'kategori', coalesce(g.ny_kategori, g.kategori, v_kat), 'regel_id', g.id,
                               'ansvarig', g.ansvarig, 'nasta_atgard', g.nasta_atgard, 'motivering', g.motivering);
   end loop;
+  -- Ingen träff kan inte gälla en fråga med kostnad (regel 92 tar den); okänd klass är teknisk.
   return jsonb_build_object('klass', 'teknisk', 'arende_klass', 'arbete', 'kategori', v_kat, 'regel_id', null,
                             'ansvarig', 'zeus', 'nasta_atgard', null,
                             'motivering', 'Okänd klass: ingen regel matchar. Utreds som arbete, aldrig som fråga (253).');
@@ -760,10 +795,10 @@ end $$;
 
 create table if not exists zeus_leveranskvitto (
   id bigint generated always as identity primary key,
-  repo text not null check (repo ~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'),
+  repo text not null check (repo = 'Carneteg/Project-Zeus'),
   pr_nummer int not null check (pr_nummer > 0),
   head_sha text not null check (head_sha ~ '^[0-9a-f]{40}$'),
-  atgard text not null check (atgard in ('merge', 'migration')),
+  atgard text not null default 'merge' check (atgard = 'merge'),  -- inget migrationskvitto (huvudet, punkt 7)
   byggare_leverantor text not null check (byggare_leverantor ~ '^[a-z0-9_-]{2,40}$'),
   byggare_modell text not null check (length(byggare_modell) between 1 and 120),
   granskare_leverantor text not null check (granskare_leverantor ~ '^[a-z0-9_-]{2,40}$'),
@@ -776,8 +811,6 @@ create table if not exists zeus_leveranskvitto (
   mandat_id bigint not null references zeus_mandat(id),
   filer text[] not null default '{}',
   c_lista text[] not null default '{}',
-  migration text check (migration is null or migration ~ '^[0-9]{3}$'),
-  migration_md5 text check (migration_md5 is null or migration_md5 ~ '^[0-9a-f]{32}$'),
   merge_sha text unique check (merge_sha is null or merge_sha ~ '^[0-9a-f]{40}$'),
   ersatt_at timestamptz,
   skapad_at timestamptz not null default now(),
@@ -786,10 +819,8 @@ create table if not exists zeus_leveranskvitto (
   constraint zeus_leveranskvitto_oberoende check (byggare_leverantor <> granskare_leverantor),
   -- CI och granskningen gäller exakt den head kvittot gäller.
   constraint zeus_leveranskvitto_samma_sha check (ci_sha = head_sha and granskning_sha = head_sha),
-  check (atgard <> 'migration' or (migration is not null and migration_md5 is not null)),
   check (ersatt_at is null or merge_sha is null)
 );
-create index if not exists zeus_leveranskvitto_migration on zeus_leveranskvitto (migration) where migration is not null;
 alter table zeus_leveranskvitto enable row level security;
 drop policy if exists zeus_leveranskvitto_agaren_laser on zeus_leveranskvitto;
 create policy zeus_leveranskvitto_agaren_laser on zeus_leveranskvitto for select to authenticated using (public.is_admin());
@@ -842,6 +873,9 @@ begin
   if v_pr is null or v_pr <= 0 or v_repo = '' then
     raise exception 'zeus_spärr: repo och pr_nummer krävs';
   end if;
+  if v_repo <> 'Carneteg/Project-Zeus' then  -- granskningen av #593 (Qodos 3): kvitton gäller bara den här databasens repo
+    raise exception 'zeus_spärr: kvittot gäller bara Carneteg/Project-Zeus, inte %', left(v_repo, 100);
+  end if;
   perform set_config('zeus.kvitto_fn', '1', true);
   select * into k from zeus_leveranskvitto where repo = v_repo and pr_nummer = v_pr and head_sha = v_head for update;
   if k.id is not null then
@@ -864,9 +898,10 @@ begin
   if lower(coalesce(p ->> 'ci_sha', '')) <> v_head or lower(coalesce(p ->> 'granskning_sha', '')) <> v_head then
     raise exception 'zeus_spärr: CI och granskningen ska gälla exakt head %', left(v_head, 7);
   end if;
-  if v_atgard not in ('merge', 'migration')
-     or not zeus_mandat_giltigt((p ->> 'mandat_id')::bigint,
-                                case v_atgard when 'migration' then 'migration_icke_destruktiv' else 'merge' end, null) then
+  if v_atgard <> 'merge' then  -- granskningen av #593 (P2-1): inget migrationskvitto; en migration kräver ägarens ja
+    raise exception 'zeus_spärr: kvittot gäller bara merge; en migration i drift kräver ägarens ja (drift_migration)';
+  end if;
+  if not zeus_mandat_giltigt((p ->> 'mandat_id')::bigint, 'merge', null) then
     raise exception 'zeus_spärr: mandatet % gäller inte för %', coalesce(p ->> 'mandat_id', 'null'), v_atgard;
   end if;
   -- En ny head ersätter äldre kvitton för samma PR som inte har mergats.
@@ -874,14 +909,13 @@ begin
    where repo = v_repo and pr_nummer = v_pr and head_sha <> v_head and merge_sha is null and ersatt_at is null;
   insert into zeus_leveranskvitto (repo, pr_nummer, head_sha, atgard, byggare_leverantor, byggare_modell,
                                    granskare_leverantor, granskare_modell, ci_slutsats, ci_sha, granskning_sha,
-                                   granskning_url, policy_version, mandat_id, filer, c_lista, migration, migration_md5,
-                                   merge_sha)
+                                   granskning_url, policy_version, mandat_id, filer, c_lista, merge_sha)
   values (v_repo, v_pr, v_head, v_atgard, p ->> 'byggare_leverantor', p ->> 'byggare_modell',
           p ->> 'granskare_leverantor', p ->> 'granskare_modell', p ->> 'ci_slutsats', lower(p ->> 'ci_sha'),
           lower(p ->> 'granskning_sha'), p ->> 'granskning_url', p ->> 'policy_version', (p ->> 'mandat_id')::bigint,
           (select coalesce(array_agg(x), '{}') from jsonb_array_elements_text(coalesce(p -> 'filer', '[]')) x),
           (select coalesce(array_agg(x), '{}') from jsonb_array_elements_text(coalesce(p -> 'c_lista', '[]')) x),
-          p ->> 'migration', lower(p ->> 'migration_md5'), v_merge)
+          v_merge)
   returning id into v_id;
   perform set_config('zeus.kvitto_fn', '', true);
   return v_id;
@@ -901,23 +935,10 @@ returns bigint language sql stable set search_path = public as $$
 $$;
 revoke all on function zeus_leveranskvitto_for_merge(text, int) from public, anon, authenticated, service_role;
 
--- Ett kvitto som gör en migrationskörning känd: migrationens nummer och filens md5 ur markören, mergad, grön CI, ingen
--- fil i C-listan och ett mandat för icke-destruktiva migrationer.
-create or replace function zeus_leveranskvitto_for_migration(p_nr text, p_md5 text)
-returns bigint language sql stable set search_path = public as $$
-  select k.id from zeus_leveranskvitto k
-   where k.atgard = 'migration' and k.migration = p_nr and k.migration_md5 = lower(p_md5) and k.merge_sha is not null
-     and k.ci_slutsats = 'gron' and cardinality(k.c_lista) = 0
-     and zeus_mandat_giltigt(k.mandat_id, 'migration_icke_destruktiv')
-   order by k.id desc limit 1
-$$;
-revoke all on function zeus_leveranskvitto_for_migration(text, text) from public, anon, authenticated, service_role;
-
 -- ================================================================ 9. vakterna
 
 alter table zeus_merge_rapport add column if not exists kvitto_id bigint references zeus_leveranskvitto(id) on delete set null;
 alter table zeus_merge_rapport add column if not exists arende_id uuid references zeus_arende(id) on delete set null;
-alter table zeus_ddl_logg add column if not exists kvitto_id bigint references zeus_leveranskvitto(id) on delete set null;
 alter table zeus_ddl_logg add column if not exists arende_id uuid references zeus_arende(id) on delete set null;
 alter table zeus_ddl_logg add column if not exists agarens_ja uuid references zeus_agarbeslut(id) on delete set null;
 -- Rättigheterna från 217 gäller också de nya kolumnerna: bara select för authenticated (ägaren via RLS) och service_role.
@@ -942,6 +963,7 @@ declare
   v_kvitto bigint;  -- 253
   v_arende uuid;  -- 253
   v_c_lista boolean;  -- 253
+  v_motsagd boolean;  -- 253
   n_prov int := 0;
   n_fragor int := 0;
   n_auto int := 0;  -- 246
@@ -958,9 +980,21 @@ begin
     v_via := r.pr_nummer is not null
              and exists (select 1 from zeus_agarbeslut a
                           where a.typ = 'merge_pr' and a.pr_nummer = r.pr_nummer and a.status = 'verkstalld');
+    v_motsagd := false;  -- 253
     -- 253: en merge med leveranskvitto för exakt den mergade sha:n loggas, ingen fråga och inget ärende.
     if not v_via and r.pr_nummer is not null then
       v_kvitto := zeus_leveranskvitto_for_merge(r.sha, r.pr_nummer);
+    end if;
+    -- 253: kvittot godtas bara om 246:s egen bedömning från GitHub (auto_bevis) inte motsäger det: finns bedömningen
+    -- ska dess C-lista vara tom och dess head, när den är satt, vara kvittots head (granskningen av #593, Qodos 5).
+    if v_kvitto is not null and r.auto_bevis is not null then
+      select r.auto_bevis -> 'c_lista' is distinct from '[]'::jsonb
+             or (r.auto_bevis ->> 'head_sha' is not null and lower(r.auto_bevis ->> 'head_sha') <> k.head_sha)
+        into v_motsagd
+        from zeus_leveranskvitto k where k.id = v_kvitto;
+      if v_motsagd then
+        v_kvitto := null;
+      end if;
     end if;
     if v_kvitto is not null then
       insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)
@@ -969,7 +1003,9 @@ begin
                   || left(k.head_sha, 7) || ', byggd av ' || k.byggare_leverantor || ' och granskad av '
                   || k.granskare_leverantor || ', grön CI på samma head, ingen fil i C-listan, mandat ' || k.mandat_id
                   || '. Leveranskvitto ' || k.id || '. Ångras med en revert-PR.', 2000),
-             jsonb_build_object('merge_rapport', r.id, 'kvitto', k.id, 'mandat', k.mandat_id, 'policy', k.policy_version)
+             jsonb_build_object('merge_rapport', r.id, 'kvitto', k.id, 'mandat', k.mandat_id, 'policy', k.policy_version,
+                                'kvitto_head', k.head_sha, 'kvitto_c_lista', to_jsonb(k.c_lista),
+                                'github_bevis', r.auto_bevis)
         from zeus_leveranskvitto k where k.id = v_kvitto
       returning id into v_sjalv;
       n_kvitto := n_kvitto + 1;
@@ -981,7 +1017,8 @@ begin
     end if;
     -- 246: en BK-A-merge (docs/zeus/AUTONOMI.md) som mergevakten rapporterade med full bevisning ger ingen fråga;
     -- den loggas i zeus_sjalvandring. Ångras med en revert-PR.
-    if not v_via and r.pr_nummer is not null and r.auto_godkand is true then
+    if not v_via and r.pr_nummer is not null and r.auto_godkand is true
+       and not v_motsagd then  -- 253: ett motsagt kvitto blir ett ärende, också med 246:s bedömning
       insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)
       values ('merge', null, 'merge:pr:' || r.pr_nummer, null, r.sha,
               left('BK-A-merge (246): PR #' || r.pr_nummer || ' mergades till main (' || left(r.sha, 7) || ') av '
@@ -1006,7 +1043,8 @@ begin
     end if;
     if not v_via then
       -- 253: ett incidentärende i stället för zeus_larm_fraga.
-      v_c_lista := exists (select 1 from zeus_leveranskvitto k where k.merge_sha = r.sha and cardinality(k.c_lista) > 0);
+      v_c_lista := exists (select 1 from zeus_leveranskvitto k where k.merge_sha = r.sha and cardinality(k.c_lista) > 0)
+                   or jsonb_typeof(r.auto_bevis -> 'c_lista') = 'array' and jsonb_array_length(r.auto_bevis -> 'c_lista') > 0;
       if r.pr_nummer is not null then
         v_arende := zeus_arende_oppna(jsonb_build_object(
           'klass', 'incident', 'kalla', 'merge_vakt', 'signatur', 'merge:pr:' || r.pr_nummer,
@@ -1014,11 +1052,14 @@ begin
           'beskrivning', 'PR #' || r.pr_nummer || ' mergades till main (' || left(r.sha, 7) || ') av '
             || coalesce(r.merged_by, 'okänd')
             || case when v_c_lista then ' med en fil i C-listan, utan ägarens verkställda ja i beslutskön.'
-                    else ' utan ett leveranskvitto för den mergade sha:n och utan ett verkställt ja i beslutskön.' end,
+                    else ' utan ett leveranskvitto för den mergade sha:n och utan ett verkställt ja i beslutskön.' end
+            || case when v_motsagd then ' Kvittot motsägs av mergevaktens bedömning från GitHub (C-listan eller head).'
+                    else '' end,
           'ansvarig', 'claude', 'pr_nummer', r.pr_nummer, 'head_sha', r.sha,
           'nasta_atgard', 'Utred diffen, påverkan och mandatet. Saknas underlag: återställ med en revert-PR. '
                           || 'Ägaren frågas bara om ändringen kräver ett nytt mandat.',
-          'underlag', jsonb_build_object('merge_rapport', r.id, 'merged_by', r.merged_by, 'c_lista', v_c_lista)));
+          'underlag', jsonb_build_object('merge_rapport', r.id, 'merged_by', r.merged_by, 'c_lista', v_c_lista,
+                                         'kvitto_motsagt', v_motsagd, 'github_bevis', r.auto_bevis)));
       else
         v_arende := zeus_arende_oppna(jsonb_build_object(
           'klass', 'incident', 'kalla', 'merge_vakt', 'signatur', 'merge:push:' || r.sha,
@@ -1041,11 +1082,11 @@ end $$;
 revoke all on function zeus_merge_vakt() from public, anon, authenticated, service_role;
 
 -- zeus_ddl_vakt (217), kopierad i sin helhet. Ändringarna är märkta 253: en körning vars markör namnger en migration
--- med ett giltigt underlag godtas från vilket program som helst, också SQL-editorn; allt annat blir ett
--- incidentärende (ett per migration, annars ett per databassession), aldrig en fråga. Underlaget är (A) ett
--- leveranskvitto för migrationen med filens md5 i markören och ett mandat för icke-destruktiva migrationer, eller (B)
--- ägarens ja (svar = 'ja') på en fråga drift_migration för migrationen, besvarad de senaste 7 dagarna. Markören:
--- set_config('zeus.drift_ja', 'NNN md5:<32 hex> <var underlaget finns>', true) överst i migrationstexten.
+-- med ägarens ja godtas från vilket program som helst, också SQL-editorn; allt annat blir ett incidentärende (ett per
+-- migration, annars ett per databassession), aldrig en fråga. Ägarens ja är svar = 'ja' på en fråga drift_migration
+-- för migrationen, besvarad de senaste 24 timmarna, och frågan har status ja nu: ett ja som blivit verkstalld,
+-- inaktuell eller misslyckad godtas inte (granskningen av #593, P2-2; ett ja gäller en körning). Markören:
+-- set_config('zeus.drift_ja', 'NNN <var underlaget finns>', true) överst i migrationstexten.
 create or replace function zeus_ddl_vakt()
 returns event_trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -1058,8 +1099,6 @@ declare
   v_fraga uuid;
   v_bunt text;
   v_nr text;  -- 253
-  v_md5 text;  -- 253
-  v_kvitto bigint;  -- 253
   v_ja uuid;  -- 253
   v_arende uuid;  -- 253
   v_signatur text;  -- 253
@@ -1083,21 +1122,15 @@ begin
       return;
     end if;
     v_marke := left(nullif(current_setting('zeus.drift_ja', true), ''), 200);
-    -- 253: underlaget för migrationen i markören, oberoende av program.
+    -- 253: ägarens ja för migrationen i markören, oberoende av program.
     v_nr := substring(coalesce(v_marke, '') from '^([0-9]{3})(?: |$)');
-    v_md5 := lower(substring(coalesce(v_marke, '') from 'md5:([0-9a-fA-F]{32})'));
     if v_nr is not null then
-      if v_md5 is not null then
-        v_kvitto := zeus_leveranskvitto_for_migration(v_nr, v_md5);
-      end if;
-      if v_kvitto is null then
-        select a.id into v_ja from zeus_agarbeslut a
-         where a.typ = 'drift_migration' and a.migration = v_nr and a.svar = 'ja'
-           and a.besvarad_at > now() - interval '7 days'
-         order by a.besvarad_at desc limit 1;
-      end if;
+      select a.id into v_ja from zeus_agarbeslut a
+       where a.typ = 'drift_migration' and a.migration = v_nr and a.svar = 'ja' and a.status = 'ja'
+         and a.besvarad_at > now() - interval '24 hours'
+       order by a.besvarad_at desc limit 1;
     end if;
-    v_utanfor := v_kvitto is null and v_ja is null;  -- 253: inte längre application_name 'mgmt-api'
+    v_utanfor := v_ja is null;  -- 253: inte längre application_name 'mgmt-api'
     if v_utanfor then
       -- 253: ett incidentärende, inte en fråga. Ett per migration i markören, annars ett per databassession.
       v_bunt := 'ddl_vakt:' || pg_backend_pid();
@@ -1107,23 +1140,23 @@ begin
                                            where a.pid = pg_backend_pid()), '0'));
       v_arende := zeus_arende_oppna(jsonb_build_object(
         'klass', 'incident', 'kalla', 'ddl_vakt', 'signatur', v_signatur,
-        'rubrik', coalesce('Migration ' || v_nr || ' kördes utan kvitto eller ägarens ja', 'Schemaändring utanför driftflödet'),
+        'rubrik', coalesce('Migration ' || v_nr || ' kördes utan ägarens ja', 'Schemaändring utanför driftflödet'),
         'beskrivning', 'Databasen ändrades (' || tg_tag || coalesce(' ' || left(array_to_string(v_objekt, ', '), 200), '')
             || ') av ' || v_session || ' från ' || coalesce(nullif(v_app, ''), 'okänt program')
-            || case when v_nr is not null then ' med markören för ' || v_nr || ' men utan ett giltigt leveranskvitto'
-                                               || ' (md5 och mandat) eller ägarens ja'
+            || case when v_nr is not null then ' med markören för ' || v_nr || ' men utan ägarens gällande ja'
+                                               || ' (drift_migration, status ja, senaste 24 timmarna)'
                     else ' utan driftflödets markör' end
             || '. Alla ändringar i sessionen står i zeus_ddl_logg.',
         'ansvarig', 'claude', 'migration', v_nr,
-        'nasta_atgard', 'Jämför ändringen med migrationerna på main och mandatet; registrera kvittot eller föreslå '
-                        || 'återställning. Ägaren frågas bara om ändringen kräver ett nytt mandat.',
+        'nasta_atgard', 'Jämför ändringen med migrationerna på main och mandatet; föreslå återställning om den saknar '
+                        || 'underlag. Ägaren frågas bara om ändringen kräver ett nytt mandat.',
         'underlag', jsonb_build_object('app', v_app, 'session', v_session, 'marke', v_marke, 'pid', pg_backend_pid(),
                                        'kommando', tg_tag, 'objekt', to_jsonb(v_objekt))));
     end if;
     insert into zeus_ddl_logg (roll, session_roll, app, kommando, objekt, utanfor_flodet, drift_marke, fraga_id,
-                               kvitto_id, arende_id, agarens_ja)  -- 253
+                               arende_id, agarens_ja)  -- 253
     values (current_user, v_session, v_app, tg_tag, v_objekt, v_utanfor, v_marke, v_fraga,
-            v_kvitto, v_arende, v_ja);  -- 253
+            v_arende, v_ja);  -- 253
   exception when others then
     begin
       raise warning 'zeus_ddl_vakt: larmet kunde inte skrivas (%)', sqlstate;
@@ -1709,11 +1742,11 @@ declare
   msg text;
   r jsonb; ide uuid; p uuid; p2 uuid; plan1 uuid; plan2 uuid; o1 uuid; t uuid; ini uuid; krav uuid;
   b uuid; b2 uuid; e zeus_arende; e2 zeus_arende; n0 int; n1 int; i int; k text;
-  mandat bigint; kv bigint; kv2 bigint; r1 bigint;
+  mandat bigint; kv bigint; kv2 bigint; r1 bigint; bs uuid; t2 uuid; q1 uuid; q2 uuid; q3 uuid;
   m zeus_merge_rapport; l zeus_ddl_logg;
   sha_head text := repeat('a', 39) || '3'; sha_head2 text := repeat('b', 39) || '3';
   sha_merge text := repeat('c', 39) || '3'; sha_merge2 text := repeat('d', 39) || '3'; sha_merge3 text := repeat('e', 39) || '3';
-  md5_253 text := repeat('f', 32);
+  sha_m4 text := repeat('1', 39) || '3'; sha_m5 text := repeat('2', 39) || '3';
   kvitto jsonb;
   delar jsonb := jsonb_build_array(
     jsonb_build_object('nr', 1, 'titel', 'Skelett', 'mal', 'Minsta sida från början till slut.', 'klart_nar', jsonb_build_array('sidan svarar'),
@@ -1865,8 +1898,10 @@ begin
     test := '4. zeus_larm_fraga: ett incidentärende, och samma incident igen uppdaterar ärendet i stället för en ny rad';
     ok := msg is null; detalj := msg; return next;
 
-    -- 5. zeus_stoppvakt: budgeten räcker inte (affär) ger en fråga; ett uppdrag i felkön (tekniskt) ger ett ärende, och
-    --    stoppvakten sparar ärendet i zeus_stoppvakt.arende_id.
+    -- 5. zeus_stoppvakt: budgeten räcker inte (affär) ger en fråga; ett uppdrag i felkön ger också en fråga
+    --    (ägaråtgärd, kategori aterupptagning; granskningen av #593, P1-2), för bara ägarens ja kör det igen
+    --    (zeus_stoppvakt_svar), och ägarens ja kör det igen. Förbedömningen, körningstaket och granskningens stopp
+    --    går också till kön. Ett delprov visar moln-PR:ens läge (regel 33 teknisk): ett ärende i arende_id.
     msg := null;
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set budget_sek = 5000, uppdaterad_at = now() - interval '3 days', task_id = null where id = o1;
@@ -1882,21 +1917,50 @@ begin
                            error = 'Prov 253: byggaren kraschade i sandlådan', created_at = now() - interval '3 days'
      where id = t;
     perform set_config('zeus.uppdrag_fn', '', true);
+    begin
+      update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 33;
+      perform zeus_stoppvakt();
+      if not exists (select 1 from zeus_stoppvakt s join zeus_arende a on a.id = s.arende_id
+                      where s.task_id = t and s.typ = 'felko' and s.agarbeslut_id is null and a.klass = 'arbete'
+                        and a.kalla = 'stoppvakt' and a.rubrik like 'Zeus har stannat:%') then
+        msg := 'med regel 33 teknisk gav felkön inget ärende i zeus_stoppvakt.arende_id';
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
+    end;
     perform zeus_stoppvakt();
     if not exists (select 1 from zeus_agarbeslut a join zeus_stoppvakt s on s.agarbeslut_id = a.id
                     where a.project_id = p and a.fragat_av = 'stoppvakt' and a.status = 'vantar' and a.beslutsklass = 'affar'
                       and a.kategori = 'budget_over_mandat' and a.rubrik like 'Projektet står still:%') then
-      msg := 'budgeten över mandatet gav ingen fråga: ' || coalesce(zeus_stopp_orsak(o1), '?');
+      msg := coalesce(msg || '; ', '') || 'budgeten över mandatet gav ingen fråga: ' || coalesce(zeus_stopp_orsak(o1), '?');
     end if;
-    if exists (select 1 from zeus_agarbeslut a where a.project_id = p and a.fragat_av = 'stoppvakt' and a.rubrik like 'Zeus har stannat:%') then
-      msg := coalesce(msg || '; ', '') || 'felkön gav en fråga';
+    select a.id into bs from zeus_agarbeslut a join zeus_stoppvakt s on s.agarbeslut_id = a.id
+     where s.task_id = t and s.typ = 'felko' and s.arende_id is null and a.fragat_av = 'stoppvakt' and a.status = 'vantar'
+       and a.beslutsklass = 'agaratgard' and a.kategori = 'aterupptagning' and a.rubrik like 'Zeus har stannat:%';
+    if bs is null then
+      msg := coalesce(msg || '; ', '') || 'felkön gav ingen fråga (ägaråtgärd, aterupptagning) med stoppvaktsraden';
+    else
+      perform set_config('request.jwt.claims', owner_claims, true);
+      perform zeus_agarbeslut_svara(bs, 'ja', null);
+      perform set_config('request.jwt.claims', '', true);
+      if (select status from agent_tasks where id = t) <> 'pending' or (select i_felko from agent_tasks where id = t)
+         or (select status from zeus_agarbeslut where id = bs) <> 'verkstalld' then
+        msg := coalesce(msg || '; ', '') || 'ägarens ja körde inte uppdraget igen';
+      end if;
     end if;
-    if not exists (select 1 from zeus_stoppvakt s join zeus_arende a on a.id = s.arende_id
-                    where s.task_id = t and s.typ = 'felko' and s.agarbeslut_id is null and a.klass = 'arbete'
-                      and a.kalla = 'stoppvakt' and a.rubrik like 'Zeus har stannat:%') then
-      msg := coalesce(msg || '; ', '') || 'felkön gav inget ärende i zeus_stoppvakt';
-    end if;
-    test := '5. zeus_stoppvakt: budget över mandatet ger en fråga, ett uppdrag i felkön ger ett ärende (arende_id)';
+    perform set_config('request.jwt.claims', agent_claims, true);
+    foreach k in array array['forbedomning', 'korningstak', 'zeus'] loop
+      b := zeus_agarbeslut_skapa('ovrigt', case k when 'zeus' then 'Byggorder stoppad: Prov 253' else 'Prov 253: ' || k || ' stoppade delen' end,
+                                 'Självtest 253: ett stopp som bara ägarens svar återupptar.', 'Delen körs igen.', 'Delen står still.',
+                                 null, null, null, k);
+      if b is null or not exists (select 1 from zeus_agarbeslut where id = b and status = 'vantar' and beslutsklass = 'agaratgard'
+                                    and kategori = 'aterupptagning') then
+        msg := coalesce(msg || '; ', '') || k || ' gick inte till kön som återupptagning';
+      end if;
+    end loop;
+    perform set_config('request.jwt.claims', '', true);
+    test := '5. stoppvakten: budget över mandatet och felkön ger frågor, ägarens ja kör igen; förbedömning, körningstak och granskning i kön';
     ok := msg is null; detalj := msg; return next;
 
     -- 6. zeus_byggorder_valj_auto: ingen modell ryms och Zeus får inte höja (modellbudget, affär): en fråga.
@@ -2011,8 +2075,18 @@ begin
     kv2 := zeus_leveranskvitto_registrera(kvitto || jsonb_build_object('pr_nummer', 999255, 'merge_sha', sha_merge3,
                                            'c_lista', jsonb_build_array('.github/workflows/x.yml')));
     perform zeus_merge_rapportera(sha_merge3, 999255, 'Carneteg');
+    -- Kvitton med tom C-lista som motsägs av 246:s bedömning från GitHub: C-listan är inte tom, eller en annan head.
+    perform zeus_leveranskvitto_registrera(kvitto || jsonb_build_object('pr_nummer', 999256, 'merge_sha', sha_m4));
+    perform zeus_merge_rapportera(sha_m4, 999256, 'Carneteg', jsonb_build_object('version', 1, 'auto', false, 'pr', 999256,
+      'sha', sha_m4, 'head_sha', sha_head, 'squash', true, 'ci', 'gron', 'ack_sha', sha_head,
+      'c_lista', jsonb_build_array('supabase/migrations/999_x.sql: C-listan'), 'skal', jsonb_build_array('C-listan')));
+    perform zeus_leveranskvitto_registrera(kvitto || jsonb_build_object('pr_nummer', 999257, 'merge_sha', sha_m5));
+    perform zeus_merge_rapportera(sha_m5, 999257, 'Carneteg', jsonb_build_object('version', 1, 'auto', true, 'pr', 999257,
+      'sha', sha_m5, 'head_sha', sha_head2, 'squash', true, 'ci', 'gron', 'ack_sha', sha_head2,
+      'c_lista', '[]'::jsonb, 'skal', '[]'::jsonb));
     perform set_config('request.jwt.claims', '', true);
-    update zeus_merge_rapport set rapporterad_at = now() - interval '6 minutes' where sha in (sha_merge, sha_merge2, sha_merge3);
+    update zeus_merge_rapport set rapporterad_at = now() - interval '6 minutes'
+     where sha in (sha_merge, sha_merge2, sha_merge3, sha_m4, sha_m5);
     n0 := (select count(*) from zeus_agarbeslut);
     perform zeus_merge_vakt();
     select * into m from zeus_merge_rapport where sha = sha_merge;
@@ -2031,23 +2105,32 @@ begin
        or not exists (select 1 from zeus_arende where id = m.arende_id and beskrivning like '%C-listan%') then
       msg := coalesce(msg || '; ', '') || 'den C-listade mergen utan ägarens ja gav inget ärende';
     end if;
+    for m in select * from zeus_merge_rapport where sha in (sha_m4, sha_m5) loop
+      if m.kvitto_id is not null or m.sjalvandring_id is not null or m.arende_id is null
+         or not exists (select 1 from zeus_arende where id = m.arende_id and klass = 'incident'
+                          and beskrivning like '%motsägs av mergevaktens bedömning%') then
+        msg := coalesce(msg || '; ', '') || 'ett kvitto som motsägs av GitHub-bedömningen godtogs: ' || row_to_json(m)::text;
+      end if;
+    end loop;
     if (select count(*) from zeus_agarbeslut) <> n0 then
       msg := coalesce(msg || '; ', '') || 'mergevakten ställde en fråga';
     end if;
-    test := '10. mergevakten: med kvitto bara loggad, utan kvitto och C-listad utan ägarens ja ett incidentärende, ingen fråga';
+    test := '10. mergevakten: med kvitto bara loggad; utan kvitto, C-listad eller motsagd av 246:s bedömning ett incidentärende';
     ok := msg is null; detalj := msg; return next;
 
     -- 11. Kvittot: samma leverantör för byggare och granskare, CI eller granskning på en annan sha, ett mandat som inte
     --     gäller och en annan roll än service_role nekas; tabellen skrivs inte direkt.
     msg := null;
     perform set_config('request.jwt.claims', agent_claims, true);
-    foreach k in array array['leverantor', 'ci_sha', 'granskning_sha', 'mandat'] loop
+    foreach k in array array['leverantor', 'ci_sha', 'granskning_sha', 'mandat', 'repo', 'migration'] loop
       begin
         perform zeus_leveranskvitto_registrera(kvitto || jsonb_build_object('pr_nummer', 999260, 'head_sha', sha_head2,
           'ci_sha', sha_head2, 'granskning_sha', sha_head2)
           || case k when 'leverantor' then jsonb_build_object('granskare_leverantor', 'anthropic')
                     when 'ci_sha' then jsonb_build_object('ci_sha', sha_head)
                     when 'granskning_sha' then jsonb_build_object('granskning_sha', sha_head)
+                    when 'repo' then jsonb_build_object('repo', 'Annan/Project-Zeus')
+                    when 'migration' then jsonb_build_object('atgard', 'migration')
                     else jsonb_build_object('mandat_id', -1) end);
         msg := coalesce(msg || '; ', '') || k || ' godtogs';
       exception when others then
@@ -2073,7 +2156,7 @@ begin
       msg := coalesce(msg || '; ', '') || 'en direkt insert med samma leverantör godtogs';
     exception when others then null;
     end;
-    test := '11. kvittot: samma leverantör, CI eller granskning på en annan sha, fel mandat och fel roll nekas';
+    test := '11. kvittot: samma leverantör, CI eller granskning på en annan sha, fel mandat, annat repo, migration och fel roll nekas';
     ok := msg is null; detalj := msg; return next;
 
     -- 12. En ny head ersätter kvittot för den äldre; det äldre kvittot godtas inte för mergen av den nya head, och en
@@ -2103,32 +2186,51 @@ begin
     test := '12. ett kvitto för en äldre head godtas inte för den nya head; mergen utan eget kvitto blir ett ärende';
     ok := msg is null; detalj := msg; return next;
 
-    -- 13. DDL från SQL-editorn: med markören och ett kvitto (md5 och mandat) godtas körningen; med fel md5 blir det ett
-    --     incidentärende, ett per migration.
+    -- 13. DDL från SQL-editorn med markören: utan ägarens ja ett incidentärende per migration; med ägarens ja
+    --     (status ja, senaste 24 timmarna) godtas körningen. Ett ja som sedan blivit inaktuellt eller är äldre än 24
+    --     timmar godtas inte (granskningen av #593, P2-2). Det finns inget migrationskvitto (P2-1, prov 11).
     msg := null;
-    perform set_config('request.jwt.claims', agent_claims, true);
-    kv := zeus_leveranskvitto_registrera(kvitto || jsonb_build_object('pr_nummer', 999264, 'atgard', 'migration',
-      'migration', '998', 'migration_md5', md5_253, 'merge_sha', repeat('7', 40), 'mandat_id', zeus_mandat_aktivt('migration_icke_destruktiv')));
-    perform set_config('request.jwt.claims', '', true);
     perform set_config('application_name', 'supabase/dashboard-query-editor', true);
-    perform set_config('zeus.drift_ja', '998 md5:' || md5_253 || ' prov 253', true);
-    execute 'create table zeus_prov253_kvitto (id int)';
-    select * into l from zeus_ddl_logg where 'public.zeus_prov253_kvitto' = any (objekt) order by id desc limit 1;
-    if l.id is null or l.utanfor_flodet or l.kvitto_id is distinct from kv or l.arende_id is not null then
-      msg := 'SQL-editorn med kvitto godtogs inte: ' || coalesce(row_to_json(l)::text, 'ingen loggrad');
-    end if;
-    perform set_config('zeus.drift_ja', '998 md5:' || repeat('0', 32) || ' prov 253', true);
+    perform set_config('zeus.drift_ja', '998 prov 253', true);
     execute 'create table zeus_prov253_fel1 (id int)';
     execute 'create table zeus_prov253_fel2 (id int)';
     select * into l from zeus_ddl_logg where 'public.zeus_prov253_fel2' = any (objekt) order by id desc limit 1;
-    if l.id is null or not l.utanfor_flodet or l.kvitto_id is not null or l.arende_id is null
+    if l.id is null or not l.utanfor_flodet or l.agarens_ja is not null or l.arende_id is null
        or not exists (select 1 from zeus_arende where id = l.arende_id and signatur = 'ddl:migration:998' and klass = 'incident'
                         and antal >= 2) then
-      msg := coalesce(msg || '; ', '') || 'fel md5 gav inte ett ärende per migration: ' || coalesce(row_to_json(l)::text, 'ingen');
+      msg := 'utan ägarens ja blev det inte ett ärende per migration: ' || coalesce(row_to_json(l)::text, 'ingen');
+    end if;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    b := zeus_agarbeslut_skapa('drift_migration', 'Prov 253: kör 998 i drift', 'Självtest 253: ägarens ja till en körning.',
+                               'Migrationen körs.', 'Migrationen körs inte.', null, '998');
+    b2 := zeus_agarbeslut_skapa('drift_migration', 'Prov 253: kör 997 i drift', 'Självtest 253: ett gammalt ja.',
+                                'Migrationen körs.', 'Migrationen körs inte.', null, '997');
+    perform set_config('request.jwt.claims', owner_claims, true);
+    perform zeus_agarbeslut_svara(b, 'ja', null);
+    perform zeus_agarbeslut_svara(b2, 'ja', null);
+    perform set_config('request.jwt.claims', '', true);
+    execute 'create table zeus_prov253_ja (id int)';
+    select * into l from zeus_ddl_logg where 'public.zeus_prov253_ja' = any (objekt) order by id desc limit 1;
+    if l.id is null or l.utanfor_flodet or l.agarens_ja is distinct from b or l.arende_id is not null then
+      msg := coalesce(msg || '; ', '') || 'SQL-editorn med ägarens ja godtogs inte: ' || coalesce(row_to_json(l)::text, 'ingen loggrad');
+    end if;
+    update zeus_agarbeslut set status = 'inaktuell' where id = b;
+    execute 'create table zeus_prov253_inaktuell (id int)';
+    select * into l from zeus_ddl_logg where 'public.zeus_prov253_inaktuell' = any (objekt) order by id desc limit 1;
+    if l.id is null or not l.utanfor_flodet or l.agarens_ja is not null or l.arende_id is null
+       or (select svar from zeus_agarbeslut where id = b) is distinct from 'ja' then
+      msg := coalesce(msg || '; ', '') || 'ett ja som blivit inaktuellt godtogs: ' || coalesce(row_to_json(l)::text, 'ingen loggrad');
+    end if;
+    update zeus_agarbeslut set besvarad_at = now() - interval '25 hours' where id = b2;
+    perform set_config('zeus.drift_ja', '997 prov 253', true);
+    execute 'create table zeus_prov253_gammalt (id int)';
+    select * into l from zeus_ddl_logg where 'public.zeus_prov253_gammalt' = any (objekt) order by id desc limit 1;
+    if l.id is null or not l.utanfor_flodet or l.agarens_ja is not null or l.arende_id is null then
+      msg := coalesce(msg || '; ', '') || 'ett ja äldre än 24 timmar godtogs: ' || coalesce(row_to_json(l)::text, 'ingen loggrad');
     end if;
     perform set_config('zeus.drift_ja', '', true);
     perform set_config('application_name', '', true);
-    test := '13. SQL-editorn med kvitto (md5 och mandat) godtas; fel md5 ger ett incidentärende per migration';
+    test := '13. DDL med markören: ägarens gällande ja godtas; utan ja, ett inaktuellt ja eller ett ja äldre än 24 timmar ger ett ärende';
     ok := msg is null; detalj := msg; return next;
 
     -- 14. Mandatet: utan ägarens session nekas en ändring (agent, annan inloggad, anon, direkt SQL); ägaren kan ersätta
@@ -2152,6 +2254,14 @@ begin
     exception when others then null;
     end;
     perform set_config('request.jwt.claims', owner_claims, true);
+    begin
+      perform zeus_mandat_satt(jsonb_build_object('namn', 'Mandat för ett projekt', 'atgarder', jsonb_build_array('merge'),
+        'omfang', 'lista', 'projekt_ids', jsonb_build_array(p), 'kontroller', jsonb_build_array('ci_gron_pa_exakt_head'),
+        'policy_version', 'prov 253', 'beslut_ref', 'Självtest 253: omfånget lista', 'motivering', 'Prov 253: lista'));
+      msg := coalesce(msg || '; ', '') || 'ett mandat med omfånget lista godtogs';
+    exception when others then
+      if sqlerrm not like '%omfånget lista stöds inte%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
+    end;
     n0 := (select count(*) from zeus_mandat_logg);
     r := zeus_mandat_satt(jsonb_build_object('namn', 'Rutinmandat prov', 'atgarder', jsonb_build_array('merge', 'omstart'),
       'kontroller', jsonb_build_array('ci_gron_pa_exakt_head'), 'policy_version', 'prov 253',
@@ -2163,7 +2273,7 @@ begin
        or zeus_mandat_aktivt('migration_icke_destruktiv') is not null then
       msg := coalesce(msg || '; ', '') || 'ägarens ersättning blev fel: ' || coalesce(r::text, 'null');
     end if;
-    test := '14. mandatet: ändring utan ägarens session nekas, direkt ändring nekas, ägaren ersätter med loggning';
+    test := '14. mandatet: ändring utan ägarens session nekas, direkt ändring och omfånget lista nekas, ägaren ersätter med loggning';
     ok := msg is null; detalj := msg; return next;
 
     -- 15. Svaret: ägarens ja sparas i svar och ändras inte av en omklassificering; ett svar kan inte skrivas eller
@@ -2236,6 +2346,78 @@ begin
     test := '16. rättigheterna: ägaren ändrar mandatet, service_role registrerar kvitton, ingen app-roll skriver tabellerna';
     ok := msg is null; detalj := msg; return next;
 
+    -- 17. Fri text (granskningen av #593, P1-1): Claudes godkännanden av en byggplan, med de två verkliga rubrikerna ur
+    --     drift, når kön som affärsbeslut (regel 43, riktning) via _skapa_v2 och via zeus_agarbeslut_skapa med 230 kr; en
+    --     fråga med kostnad_sek > 0 blir aldrig teknisk (regel 92), också när en teknisk regel annars träffar.
+    msg := null;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    b := zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'fragat_av', 'claude', 'project_id', p,
+      'rubrik', 'Polymorphic: godkänn byggplan v2 (230 kr, 5 delar)', 'forklaring', 'Självtest 253: planen i fem delar.',
+      'rekommendation', 'Ja – bygg planen', 'risk', 'Låg', 'alternativ', jsonb_build_array('Ja', 'Nej'),
+      'vid_ja', 'Zeus bygger planen.', 'vid_nej', 'Planen väntar.', 'kostnad_sek', 230));
+    if b is null or not exists (select 1 from zeus_agarbeslut a join zeus_beslut_regel g on g.id = a.regel_id
+                                 where a.id = b and a.status = 'vantar' and a.beslutsklass = 'affar'
+                                   and a.kategori = 'riktning' and g.prioritet = 43) then
+      msg := 'godkänn byggplan v2 (_skapa_v2) nådde inte kön som riktning';
+    end if;
+    b := zeus_agarbeslut_skapa('ovrigt', 'Godkänn byggplan v3 för Polymorphic (230 kr, 5 delar)',
+                               'Självtest 253: en tredje version av planen.', 'Zeus bygger planen.', 'Planen väntar.',
+                               null, null, 230, 'claude');
+    if b is null or not exists (select 1 from zeus_agarbeslut a join zeus_beslut_regel g on g.id = a.regel_id
+                                 where a.id = b and a.status = 'vantar' and a.beslutsklass = 'affar'
+                                   and a.kategori = 'riktning' and g.prioritet = 43) then
+      msg := coalesce(msg || '; ', '') || 'godkänn byggplan v3 (zeus_agarbeslut_skapa, 230 kr) nådde inte kön som riktning';
+    end if;
+    b := zeus_agarbeslut_skapa('ovrigt', 'Prov 253: självbygget väntar', 'Självtest 253: en teknisk händelse som kostar.',
+                               'Zeus fortsätter.', 'Inget görs.', null, null, 5, 'sjalvbygge');
+    if b is null or not exists (select 1 from zeus_agarbeslut a join zeus_beslut_regel g on g.id = a.regel_id
+                                 where a.id = b and a.beslutsklass = 'affar' and a.kategori = 'kostnad' and g.prioritet = 92) then
+      msg := coalesce(msg || '; ', '') || 'en fråga med kostnad_sek > 0 blev teknisk';
+    end if;
+    b := zeus_agarbeslut_skapa('ovrigt', 'Prov 253: självbygget väntar gratis', 'Självtest 253: samma händelse utan kostnad.',
+                               'Zeus fortsätter.', 'Inget görs.', null, null, 0, 'sjalvbygge');
+    if b is not null then
+      msg := coalesce(msg || '; ', '') || 'en teknisk fråga utan kostnad nådde kön';
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+    test := '17. fri text: de verkliga godkännandena av byggplanen når kön (regel 43), en fråga med kostnad blir aldrig teknisk';
+    ok := msg is null; detalj := msg; return next;
+
+    -- 18. Historiken (zeus_beslut_historik_253): en väntande teknisk fråga omklassificeras, får ett ärende och dess
+    --     stoppvaktsrad får arende_id; väntande frågor från körningstaket och stoppvakten, vars återupptagning hänger på
+    --     svaret, står kvar i kön (granskningen av #593, P1-2). Frågorna läggs in som före 253 (insert med en annan
+    --     status, sedan vantar: routningen gäller bara insert).
+    msg := null;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, status, besvarad_at, project_id)
+    values ('ovrigt', 'Prov 253: en gammal teknisk fråga', 'Självtest 253: före 253.', 'Zeus rättar.', 'Inget görs.',
+            'sjalvbygge', 'inaktuell', now(), p2)
+    returning id into q1;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, status, besvarad_at, project_id)
+    values ('ovrigt', 'Prov 253: taket per körning stoppade delen', 'Självtest 253: före 253.', 'Delen körs igen.',
+            'Delen står still.', 'korningstak', 'inaktuell', now(), p2)
+    returning id into q2;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, status, besvarad_at, project_id)
+    values ('ovrigt', 'Zeus har stannat: Prov 253 före 253', 'Självtest 253: före 253.', 'Uppdraget körs igen.',
+            'Uppdraget avfärdas.', 'stoppvakt', 'inaktuell', now(), p2)
+    returning id into q3;
+    update zeus_agarbeslut set status = 'vantar', besvarad_at = null where id in (q1, q2, q3);
+    insert into zeus_stoppvakt (typ, agarbeslut_id, project_id) values ('stillastaende', q1, p2);
+    insert into zeus_stoppvakt (typ, agarbeslut_id, project_id) values ('stillastaende', q3, p2);
+    r := zeus_beslut_historik_253();
+    if (select status from zeus_agarbeslut where id = q1) <> 'omklassificerad'
+       or (select svar from zeus_agarbeslut where id = q1) is not null
+       or not exists (select 1 from zeus_stoppvakt s join zeus_arende a on a.id = s.arende_id
+                       where s.agarbeslut_id = q1 and a.kalla = 'sjalvbygge' and a.rubrik = 'Prov 253: en gammal teknisk fråga') then
+      msg := 'den tekniska frågan omklassificerades inte eller stoppvaktsraden fick inget ärende: ' || coalesce(r::text, 'null');
+    end if;
+    if (select status from zeus_agarbeslut where id = q2) <> 'vantar' or (select status from zeus_agarbeslut where id = q3) <> 'vantar'
+       or (select arende_id from zeus_stoppvakt where agarbeslut_id = q3) is not null then
+      msg := coalesce(msg || '; ', '') || 'en fråga vars återupptagning hänger på svaret omklassificerades';
+    end if;
+    test := '18. historiken: en teknisk fråga omklassificeras och stoppvaktsraden får ärendet; återupptagningsfrågor står kvar';
+    ok := msg is null; detalj := msg; return next;
+
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     perform set_config('request.jwt.claims', coalesce(old_claims, ''), true);
@@ -2255,22 +2437,54 @@ grant execute on function zeus_selftest_beslutsrouting_253() to service_role;
 -- Kön städas med bevarad historik (UPDATE med WHERE, ingen DELETE). Larmfrågor från merge_vakt och ddl_vakt som är
 -- obesvarade eller besvarade ja men inte verkställda, och andra tekniska frågor i samma läge, får status
 -- omklassificerad med skälet nedan. Kolumnen svar rörs inte: ett tidigare ja finns kvar där (ifyllt ovan ur status), och
--- inget ja hittas på. En obesvarad teknisk fråga får dessutom ett ärende, så att arbetet inte tappas.
-do $historik$
+-- inget ja hittas på. En obesvarad teknisk fråga får dessutom ett ärende, så att arbetet inte tappas, och en
+-- stoppvaktsrad som pekar på frågan får ärendet i arende_id. Väntande frågor från producenter vars återupptagning hänger
+-- på ägarens svar (zeus_beslut_aterupptas) omklassificeras aldrig: de står kvar i kön (granskningen av #593, P1-2).
+create or replace function zeus_beslut_aterupptas(p_fragat_av text, p_rubrik text)
+returns boolean language sql immutable set search_path = public as $$
+  select coalesce(p_fragat_av in ('stoppvakt', 'forbedomning', 'korningstak')
+                  or (p_fragat_av = 'zeus' and p_rubrik like 'Byggorder stoppad%'), false)
+$$;
+revoke all on function zeus_beslut_aterupptas(text, text) from public, anon, authenticated, service_role;
+
+-- Historiken som funktion, så att självtestet (prov 18) kan pröva den; migrationen kör den en gång nedan. Bara
+-- databasens ägare kör den (ingen API-roll). Returnerar antalet nya ärenden, länkade stoppvaktsrader och
+-- omklassificerade frågor.
+create or replace function zeus_beslut_historik_253()
+returns jsonb language plpgsql set search_path = public as $historik$
 declare
   q zeus_agarbeslut;
   k jsonb;
+  v_arende uuid;
+  n_arenden int := 0;
+  n_stopp int := 0;
+  n_omkl int := 0;
+  n int;
 begin
-  for q in select * from zeus_agarbeslut where status = 'vantar' order by skapad_at loop
+  for q in select * from zeus_agarbeslut where status = 'vantar' and not zeus_beslut_aterupptas(fragat_av, rubrik)
+            order by skapad_at loop
     k := zeus_beslut_klass(q.typ, q.fragat_av, to_jsonb(q));
     if k ->> 'klass' = 'teknisk' then
-      perform zeus_beslut_arende_ur_fraga(to_jsonb(q), k);
+      v_arende := zeus_beslut_arende_ur_fraga(to_jsonb(q), k);
+      n_arenden := n_arenden + 1;
+      update zeus_stoppvakt set arende_id = v_arende where agarbeslut_id = q.id and arende_id is null;
+      get diagnostics n = row_count;
+      n_stopp := n_stopp + n;
     end if;
   end loop;
   update zeus_agarbeslut a
      set status = 'omklassificerad', omklassificerad_at = now(), beslutsklass = 'teknisk',
          omklassificerad_skal = 'teknisk händelse, utredd/loggad enligt mandat 253'
    where a.status in ('vantar', 'ja')
+     and not (a.status = 'vantar' and zeus_beslut_aterupptas(a.fragat_av, a.rubrik))
      and (a.fragat_av in ('merge_vakt', 'ddl_vakt')
           or zeus_beslut_klass(a.typ, a.fragat_av, to_jsonb(a)) ->> 'klass' = 'teknisk');
+  get diagnostics n_omkl = row_count;
+  return jsonb_build_object('arenden', n_arenden, 'stoppvakt_lankade', n_stopp, 'omklassificerade', n_omkl);
 end $historik$;
+revoke all on function zeus_beslut_historik_253() from public, anon, authenticated, service_role;
+
+do $historik_kor$
+begin
+  perform zeus_beslut_historik_253();
+end $historik_kor$;

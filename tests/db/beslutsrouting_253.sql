@@ -1,5 +1,5 @@
 -- 253: beslutskön bara för affärsbeslut och ägaråtgärder (Tobias 2026-11-06). Självtestet
--- zeus_selftest_beslutsrouting_253 ska vara grönt i alla 16 delar, och de ersatta självtesten för 217
+-- zeus_selftest_beslutsrouting_253 ska vara grönt i alla 18 delar, och de ersatta självtesten för 217
 -- (zeus_selftest_larm_217) och 246 (zeus_selftest_merge_auto_246) ska också vara gröna. Migrationen är idempotent.
 -- Mutationsproven tar bort det 253 lägger till eller försvagar spärrarna (routningen, klassen, reglerna, ärendets
 -- dubblettskydd, kvittot och dess oberoende, ersatta head, vakterna, mandatet och ägarens session, svaret,
@@ -29,7 +29,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.status || coalesce(x.svar, '-'), '|' order by x.id) from zeus_agarbeslut x), ''))
     into efter;
   if fel <> '' then raise exception '253: självtestet är rött: %', fel; end if;
-  if n <> 16 then raise exception '253: självtestet gav % rader, väntade 16', n; end if;
+  if n <> 18 then raise exception '253: självtestet gav % rader, väntade 18', n; end if;
   if fore <> efter then raise exception '253: självtestet lämnade frågor, ärenden, kvitton eller mandat efter sig'; end if;
 end $$;
 rollback;
@@ -103,15 +103,27 @@ begin;
 update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 40;
 select pg_temp.rott('fasgrinden leds om', array[7]);
 rollback;
--- F. Ägarens egen åtgärd blir teknisk: prov 9 rött.
+-- F. Ägarens egen åtgärd blir teknisk: prov 9 rött. Frågan heter "Godkänn byggplanen …" och har en kostnad, så
+--    regel 43 och regel 92 skyddar den också; de stängs av här så att regel 41 prövas ensam.
 begin;
 update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 41;
+update zeus_beslut_regel set aktiv = false where prioritet in (43, 92);
 select pg_temp.rott('ägarens återställning leds om', array[9]);
 rollback;
--- G. Stoppvaktens fel i felkön blir en fråga: prov 5 rött.
+-- G. Stoppvaktens fel i felkön blir ett ärende som ingen kör igen (granskningen av #593, P1-2): prov 5 rött.
 begin;
-update zeus_beslut_regel set klass = 'affar', arende_klass = null, ny_kategori = 'prov' where prioritet = 33;
-select pg_temp.rott('felkön till kön', array[5]);
+update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 33;
+select pg_temp.rott('felkön till ett ärende utan verkställare', array[5]);
+rollback;
+-- G2. Förbedömningens stopp blir ett ärende: prov 5 rött.
+begin;
+update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 53;
+select pg_temp.rott('förbedömningen till ett ärende', array[5]);
+rollback;
+-- G3. Granskningens "Byggorder stoppad" blir ett ärende: prov 5 rött.
+begin;
+update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 44;
+select pg_temp.rott('granskningens stopp till ett ärende', array[5]);
 rollback;
 -- H. Ingen arende_id i zeus_stoppvakt: prov 5 rött.
 begin;
@@ -160,8 +172,8 @@ select pg_temp.mutera253('zeus_leveranskvitto_registrera(jsonb)',
 rollback;
 -- P. Mandatet prövas inte för kvittot: prov 11 rött.
 begin;
-select pg_temp.mutera253('zeus_leveranskvitto_registrera(jsonb)', E'  if v_atgard not in (''merge'', ''migration'')\n     or not zeus_mandat_giltigt(',
-                         E'  if v_atgard not in (''merge'', ''migration'')\n     or false and not zeus_mandat_giltigt(', array[11], 'mandatet prövas inte');
+select pg_temp.mutera253('zeus_leveranskvitto_registrera(jsonb)', 'if not zeus_mandat_giltigt((p ->> ''mandat_id'')::bigint, ''merge'', null) then',
+                         'if false then', array[11], 'mandatet prövas inte');
 rollback;
 -- Q. Vem som helst registrerar ett kvitto: prov 11 rött.
 begin;
@@ -174,15 +186,14 @@ select pg_temp.mutera253('zeus_leveranskvitto_registrera(jsonb)',
                          'where repo = v_repo and pr_nummer = v_pr and head_sha <> v_head and merge_sha is null and ersatt_at is null;',
                          'where false;', array[12], 'ingen ersatt head');
 rollback;
--- S. DDL-vakten ser inte kvittot: prov 13 rött.
+-- S. DDL-vakten godtar ett ja som blivit inaktuellt (granskningen av #593, P2-2): prov 13 rött.
 begin;
-select pg_temp.mutera253('zeus_ddl_vakt()', 'v_kvitto := zeus_leveranskvitto_for_migration(v_nr, v_md5);', 'v_kvitto := null;',
-                         array[13], 'DDL-vakten utan kvitto');
+select pg_temp.mutera253('zeus_ddl_vakt()', 'and a.svar = ''ja'' and a.status = ''ja''', 'and a.svar = ''ja''',
+                         array[13], 'ett inaktuellt ja godtas');
 rollback;
--- T. Kvittot för migrationen prövar inte filens md5: prov 13 rött.
+-- T. DDL-vakten godtar ett ja i 7 dagar som förut: prov 13 rött.
 begin;
-select pg_temp.mutera253('zeus_leveranskvitto_for_migration(text,text)', 'and k.migration_md5 = lower(p_md5)', '',
-                         array[13], 'md5 prövas inte');
+select pg_temp.mutera253('zeus_ddl_vakt()', 'interval ''24 hours''', 'interval ''7 days''', array[13], 'fönstret 7 dagar');
 rollback;
 -- U. Ett ärende per sats i stället för per migration: prov 13 rött.
 begin;
@@ -231,4 +242,56 @@ rollback;
 begin;
 grant execute on function zeus_mandat_satt(jsonb) to service_role;
 select pg_temp.rott('service_role kör zeus_mandat_satt', array[16]);
+rollback;
+-- AE. Kvittot godtas fast 246:s bedömning från GitHub motsäger det (Qodos 5): prov 10 rött.
+begin;
+select pg_temp.mutera253('zeus_merge_vakt()', E'if v_motsagd then\n        v_kvitto := null;', E'if false then\n        v_kvitto := null;',
+                         array[10], 'motsagt kvitto godtas');
+rollback;
+-- AF. Ett motsagt kvitto loggas som BK-A-merge genom 246:s väg: prov 10 rött.
+begin;
+select pg_temp.mutera253('zeus_merge_vakt()', 'and not v_motsagd then  -- 253', 'then  -- 253', array[10], 'motsagt kvitto via 246');
+rollback;
+-- AG. Ett kvitto för ett annat repo godtas vid registreringen (Qodos 3): prov 11 rött.
+begin;
+select pg_temp.mutera253('zeus_leveranskvitto_registrera(jsonb)', 'if v_repo <> ''Carneteg/Project-Zeus'' then', 'if false then',
+                         array[11], 'annat repo');
+rollback;
+-- AH. Ett migrationskvitto registreras (P2-1: vägen är borttagen): prov 11 rött.
+begin;
+select pg_temp.mutera253('zeus_leveranskvitto_registrera(jsonb)', 'if v_atgard <> ''merge'' then', 'if false then',
+                         array[11], 'migrationskvitto');
+rollback;
+-- AI. Ett mandat med omfånget lista godtas (Qodos 2): prov 14 rött.
+begin;
+select pg_temp.mutera253('zeus_mandat_satt(jsonb)',
+                         'if coalesce(p ->> ''omfang'', ''alla'') <> ''alla'' or jsonb_array_length(coalesce(p -> ''projekt_ids'', ''[]'')) > 0 then',
+                         'if false then', array[14], 'omfånget lista');
+rollback;
+-- AJ. Regel 43 förankrad som före granskningen (P1-1): prov 17 rött.
+begin;
+update zeus_beslut_regel set monster = '^Godkänn (byggplanen|planen)' where prioritet = 43;
+select pg_temp.rott('förankrat mönster för byggplanen', array[17]);
+rollback;
+-- AK. En teknisk regel gäller också en fråga med kostnad: prov 17 rött.
+begin;
+select pg_temp.mutera253('zeus_beslut_klass(text,text,jsonb)', 'continue when g.klass = ''teknisk'' and v_kostnad;', '',
+                         array[17], 'kostnaden hoppar inte över tekniska regler');
+rollback;
+-- AL. Regel 92 (kostnad) av: prov 17 rött.
+begin;
+update zeus_beslut_regel set aktiv = false where prioritet = 92;
+select pg_temp.rott('kostnadsregeln av', array[17]);
+rollback;
+-- AM. Historiken länkar inte stoppvaktsraden till ärendet: prov 18 rött.
+begin;
+select pg_temp.mutera253('zeus_beslut_historik_253()',
+                         'update zeus_stoppvakt set arende_id = v_arende where agarbeslut_id = q.id and arende_id is null;', 'null;',
+                         array[18], 'stoppvaktsraden utan ärende');
+rollback;
+-- AN. Historiken omklassificerar återupptagningsfrågor (körningstaket teknisk och undantaget borta): prov 18 rött.
+begin;
+update zeus_beslut_regel set klass = 'teknisk', arende_klass = 'arbete', ny_kategori = null where prioritet = 54;
+select pg_temp.mutera253('zeus_beslut_aterupptas(text,text)', 'p_fragat_av in (''stoppvakt'', ''forbedomning'', ''korningstak'')',
+                         'false', array[18], 'återupptagningsfrågor omklassificeras');
 rollback;

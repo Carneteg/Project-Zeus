@@ -162,8 +162,8 @@ CHECKSUMS = {
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
     "rpc/zeus_key_ui_state.response.schema.json": "38b2f4f2465402e44893ab5425537e71eee5f591b632fa4d19c12990ce1fc353",
     "rpc/zeus_leveransrapport_nu.response.schema.json": "7ca3df85355205a46b3e8cb6b7867b6dab86014661b7beaaabb0a063761b9de9",
-    "rpc/zeus_mandat_satt.args.schema.json": "e5a21c2bed7bcbcb4eed0a40ca721a00fce8a712abe06b620bb559b1616725ea",
-    "rpc/zeus_leveranskvitto_registrera.args.schema.json": "563a91726b9333158b958c7e973722d8bfb637a4442b719a8a747271721146e0",
+    "rpc/zeus_mandat_satt.args.schema.json": "b735eb089349035fc464ca02d8e0f0c5f8c22ea35d80bd98b3fb070f789b8346",
+    "rpc/zeus_leveranskvitto_registrera.args.schema.json": "2a17d02f047d13deca4894382c32c7df11b5774c41ab48ba7c6b03f127c83a8e",
     "rpc/zeus_leveranssteg_besluta.args.schema.json": "2635992e7df10b868141a6dc2eaafe2bc96ddfde9d7fe8fdc9ad4d58547f4321",
     "rpc/zeus_leveranssteg_besluta.response.schema.json": "fc92daea924c5b9a04219c727efe380ef4026cdf4bab77b053506df1407f40ce",
     "rpc/zeus_leveranssteg_koppla_uppdrag.args.schema.json": "387642aa4f9f556219d9e0dfbee2321d29132977c17541a8322ae1038c7b1190",
@@ -998,8 +998,23 @@ class Leverantorer(unittest.TestCase):
                 continue
             self.assertRegex(m.group(1), r"(?i)\bwhere\b", m.group(0)[:100])
         # Historiken: bara vantar och ja omklassificeras, och svaret rörs inte.
-        hist = sql[sql.index("do $historik$"):sql.index("end $historik$;")]
+        hist = sql[sql.index("as $historik$"):sql.index("end $historik$;")]
         self.assertIn("where a.status in ('vantar', 'ja')", hist)
+        # Granskningen av #593 (P1-2): väntande frågor vars återupptagning hänger på svaret omklassificeras inte, och en
+        # omklassificerad stoppvaktsfråga får ärendet i zeus_stoppvakt.arende_id.
+        self.assertIn("and not (a.status = 'vantar' and zeus_beslut_aterupptas(a.fragat_av, a.rubrik))", hist)
+        self.assertIn("update zeus_stoppvakt set arende_id = v_arende where agarbeslut_id = q.id", hist)
+        self.assertIn("perform zeus_beslut_historik_253();", sql)
+        for prio in ("33", "44", "53", "54"):
+            self.assertRegex(sql, r"\(" + prio + r", '[a-z]+', null, null, '[a-z]+', [^,]+, 'agaratgard', 'aterupptagning',")
+        # P1-1: godkännandet av en byggplan oförankrat, och en fråga med kostnad är aldrig teknisk.
+        self.assertIn("'\\mgodkänn\\s+(bygg)?plan'", sql)
+        self.assertIn("continue when g.klass = 'teknisk' and v_kostnad;", sql)
+        # P2-1 och P2-2: inget migrationskvitto, och DDL-vakten kräver ett gällande ja de senaste 24 timmarna.
+        self.assertNotIn("zeus_leveranskvitto_for_migration", sql)
+        self.assertIn("and a.svar = 'ja' and a.status = 'ja'", sql)
+        self.assertIn("and a.besvarad_at > now() - interval '24 hours'", sql)
+        self.assertNotIn("2 500 kr", sql[:forsta.start()], "huvudet nämner nyckeln, inte beloppet (255 höjde taket)")
         self.assertIn("'teknisk händelse, utredd/loggad enligt mandat 253'", hist)
         self.assertNotRegex(hist, r"(?i)set[^;]*\bsvar\s*=")
         # Huvudet listar varje ny security definer-funktion.
