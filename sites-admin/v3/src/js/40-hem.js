@@ -24,7 +24,8 @@ async function vyHem(){
   const statusPer=new Map((status||[]).map(p=>[p.project_id,p]));
   const allaProj=celler.filter(c=>c.niva==='projekt'),arkiverade=allaProj.filter(c=>arArkiverad(statusPer.get(c.project_id)));
   const proj=hemVisaArkiv?allaProj:allaProj.filter(c=>!arkiverade.includes(c)),zeus=celler.find(c=>c.niva==='zeus'),tot=celler.find(c=>c.niva==='totalt');
-  const antalProjekt=status?status.filter(p=>!arArkiverad(p)).length:null;
+  // Projekt räknar samma urval som korten nedan: arkiverade bara när knappen visar dem.
+  const antalProjekt=status?status.filter(p=>hemVisaArkiv||!arArkiverad(p)).length:null;
   const iProduktion=drift?drift.filter(r=>r.projekt_status==='aktiv'&&r.bygg_status==='klar'&&r.url&&/^https:/i.test(String(r.url))).length:null;
   const jobbNu=jobbAntal(jobb);
   const nP=ko.filter(r=>r.niva==='projekt').length,nZ=ko.length-nP;
@@ -39,9 +40,9 @@ async function vyHem(){
   h+='<section class="matrad" aria-label="Nyckeltal">'
    +mcMat({nyckel:'hem-kostnad',etikett:'Kostnad · månad',varde:totKost,fmt:'kr',under:Number.isFinite(totTak)?'av '+krHel(totTak)+' i tak':'taket är okänt',andel:totTak>0?100*totKost/totTak:null,farg:'du'})
    +mcMat({nyckel:'hem-vantar',etikett:'Väntar på dig',varde:ko.length,fmt:'int',under:ko.length===1?'beslut i kön':'beslut i kön',farg:'du'})
-   +hemTal('hem-projekt','Projekt',antalProjekt,status?'registrerade, utan arkiverade':'zeus_projekt_status kunde inte läsas','projekt')
+   +hemTal('hem-projekt','Projekt',antalProjekt,status?(hemVisaArkiv?'registrerade, med arkiverade':'registrerade, utan arkiverade'):'zeus_projekt_status kunde inte läsas','projekt')
    +hemTal('hem-produktion','I produktion',iProduktion,drift?'bygget klart och publicerat':'zeus_projekt_drift kunde inte läsas','projekt')
-   +hemTal('hem-jobb','Jobb körs',jobbNu,jobb&&!jobb.fel?(jobb.utanSignal?jobb.utanSignal+' utan färsk signal':'med färsk signal (10 min)'):'uppdragen kunde inte läsas','du')
+   +hemTal('hem-jobb','Jobb körs',jobbNu,jobb&&!jobb.fel?(jobbNu===null?'signalerna kunde inte läsas':jobb.utanSignal?jobb.utanSignal+' utan färsk signal':'med färsk signal (10 min)'):'uppdragen kunde inte läsas','du')
    +mcMat({nyckel:'hem-intakt',etikett:'Intäkt · sedan start',varde:projIntakt,fmt:'kr',under:'projektens verifierade intäkt',farg:'projekt'})
    +'</section>';
   h+=ko.length?'<a class="banner" href="#beslut"><span class="antal-stort">'+ko.length+'</span><span class="text"><b>'+'beslut väntar'+' på dig</b><br><span class="dampad">'+nP+' från projekten · '+nZ+' från Zeus</span></span><span class="lank">Öppna beslutskön →</span></a>'
@@ -65,7 +66,7 @@ async function vyHem(){
   // Perioderna hålls isär (Cockpit A): intäkten är sedan start, så nettot är också sedan start (netto_sek).
   h+='<div class="siffra"><div class="etikett">Netto sedan start, projekt</div><div class="varde">'+kr(projNetto)+'</div><div class="under">Intäkt '+kr(projIntakt)+' · kostnad sedan start '+kr(projTotalt)+' · i månaden '+kr(projKost)+' · <a href="#ekonomi">per cell</a></div></div>';
   h+='<div class="siffra"><div class="etikett">Nästa milstolpe</div><div class="varde" style="font-family:var(--font);font-size:20px;font-weight:600">'+(nasta?krHel(nasta)+' i månaden':'Första kronan')+'</div><div class="stapel projekt" role="img" aria-label="'+andel+' procent av milstolpen"><span style="width:'+andel+'%"></span></div><div class="under">Trappan: '+TRAPPAN.map(krHel).join(' → ')+'</div></div>';
-  h+='<div class="siffra zeus"><div class="etikett">Zeus eget arbete</div><div class="varde">'+kr(zeus?.forbrukat_manad_sek)+'</div><div class="under">Räknas inte på projekten · hela Zeus '+kr(tot?.forbrukat_manad_sek)+' av taket '+krHel(tot?.budget_sek)+'</div></div>';
+  h+='<div class="siffra zeus"><div class="etikett">Zeus eget arbete · i månaden</div><div class="varde">'+kr(zeus?.forbrukat_manad_sek)+'</div><div class="under">Räknas inte på projekten · hela Zeus i månaden '+kr(tot?.forbrukat_manad_sek)+' av taket '+krHel(tot?.budget_sek)+'</div></div>';
   h+='</section>';
   h+=ritaHemBestall(d)+ritaForlopp(d);
   h+='<h2 class="meny-rubrik projekt" style="margin:28px 0 8px">Projekt</h2>'

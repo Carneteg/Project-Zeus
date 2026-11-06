@@ -251,7 +251,7 @@ function ckHubSvg(x,y,r,namn,sub,halo,arbetar){
 // Arbetar: bara ett jobb som körs med färsk signal, och bara när datan inte är inaktuell.
 const ckArbetar=id=>ckLive.pagar.has(id)&&!ckInaktuellNu();
 function ckInaktuellNu(){return !!ckFel||farskInaktuell('cockpit');}
-let ckFel=null;
+let ckFel=null;const ckKallTid={};
 
 // ---- Flik Agenter (mockup D) ----
 // Sjutton fasta platser runt kontrollplanet (O7d: alla leverantörer i zeus_providers, elva sedan 244).
@@ -385,7 +385,7 @@ function ckKortBygg(d){
    +'<span class="namn" style="color:'+b.farg+'">'+esc(b.namn)+'</span></div>'
    +'<div class="ck-bygg-status">'+esc(ckByggSub(b))+'</div>'
    +'<div class="uppgift">'+esc(r?'Senaste PR: '+ckByggPrText(r):b.lage==='okand'?'zeus_agent_aktivitet kunde inte läsas; aktiviteten är okänd.':'Ingen aktivitet rapporterad från GitHub ännu.')+'</div>'
-   +'<div class="fot"><span>'+(r?ckTalSpan(r.oppna_pr,'int'):'0')+' öppna PR</span><span>'+(r?ckTalSpan(r.mergade_7d,'int'):'0')+' mergade 7 d</span></div>'
+   +'<div class="fot"><span>'+(r?ckTalSpan(r.oppna_pr,'int'):b.lage==='okand'?'–':'0')+' öppna PR</span><span>'+(r?ckTalSpan(r.mergade_7d,'int'):b.lage==='okand'?'–':'0')+' mergade 7 d</span></div>'
    +'</div>';
  }).join('');
 }
@@ -398,8 +398,8 @@ function ckByggLadaHtml(d,agent){
   +'<div class="kropp"><div class="cockpit-statrad">'
   +'<div class="cockpit-stat"><div class="l">Status</div><div class="v" style="color:'+(b.lage==='aktiv'?'var(--ok)':'var(--dampad)')+'">'+esc({aktiv:'AKTIV',vilar:'VILAR',aldrig:'INGEN AKTIVITET',okand:'OKÄND'}[b.lage])+'</div></div>'
   +'<div class="cockpit-stat"><div class="l">Senast</div><div class="v">'+esc(r?ckSedanText(r.senaste_aktivitet):'aldrig')+'</div></div>'
-  +'<div class="cockpit-stat"><div class="l">Öppna PR</div><div class="v">'+esc(String(r?r.oppna_pr:0))+'</div></div>'
-  +'<div class="cockpit-stat"><div class="l">Mergade 7 d</div><div class="v">'+esc(String(r?r.mergade_7d:0))+'</div></div>'
+  +'<div class="cockpit-stat"><div class="l">Öppna PR</div><div class="v">'+esc(r?String(r.oppna_pr):b.lage==='okand'?'okänt':'0')+'</div></div>'
+  +'<div class="cockpit-stat"><div class="l">Mergade 7 d</div><div class="v">'+esc(r?String(r.mergade_7d):b.lage==='okand'?'okänt':'0')+'</div></div>'
   +'</div>'
   +'<div class="cockpit-sektion">Senaste PR</div>'
   +(r?'<div class="ck-orderkort"><a class="ck-prlank" data-ck-extern href="'+esc(CK_GITHUB_PR+r.senaste_pr)+'" target="_blank" rel="noopener noreferrer">'+esc(ckByggPrText(r))+'</a><br><span class="dampad">'+esc('senast '+ckSedanText(r.senaste_aktivitet))+'</span></div>'
@@ -532,7 +532,7 @@ function ckBeslutStack(d){
 const CK_LARM=new Set(['merge_vakt','ddl_vakt']);
 function ckLarmIds(agarRader){return new Set((agarRader||[]).filter(a=>a&&CK_LARM.has(a.fragat_av)).map(a=>a.id));}
 function ckUtanLarm(d){return d.beslut.filter(b=>!(d.larm&&d.larm.has(b.id)));}
-function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett){
+function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett,kostLage=''){
  const n=ckUtanLarm(d).length,larm=d.beslut.length-n;
  return '<div class="ck-huvud" data-ck-k="huvud">'
   +'<span class="ck-chip">'+esc(etikett)+'</span>'
@@ -540,7 +540,7 @@ function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett){
   +'<a href="#beslut" class="ck-raknare'+(n?' har':'')+'"><b>'+ckTalSpan(n,'int')+'</b> beslut väntar</a>'
   +(larm>0?'<a href="#beslut" class="ck-larmlank">+'+esc(String(larm))+' larm</a>':'')
   +'<span>FELKÖ <b>'+ckTalSpan(d.felko.length,'int')+'</b></span>'
-  +'<span>'+esc(kostEtikett)+' <span class="ck-budgetmini"><i style="width:'+(tak?Math.min(100,Math.round(kostnad/tak*100)):0)+'%"></i></span> '+ckTalSpan(kostnad,'kr')+(tak?' / '+esc(kr(tak)):'')+'</span>'
+  +'<span>'+esc(kostEtikett)+' <span class="ck-budgetmini"'+(kostLage?' title="Stapeln ritas inte: summan är ofullständig"':'')+'><i style="width:'+(tak&&!kostLage?Math.min(100,Math.round(kostnad/tak*100)):0)+'%"></i></span> '+(kostLage==='okand'?'<span class="dampad" title="Kostnaden kunde inte läsas">okänt</span>':(kostLage==='minst'?'<span title="Någon leverantörs kostnad är okänd">minst</span> ':'')+ckTalSpan(kostnad,'kr'))+(tak?' / '+esc(kr(tak)):'')+'</span>'
   +ckStatusRad(d)+'</div></div>';
 }
 // Statusraden ersätter "SYSTEM LIVE" (Cockpit A): fyra verkliga signaler i stället för en fast text.
@@ -548,7 +548,7 @@ function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett){
 // med ägarens inloggning. Jobben: uppdrag och körningar med färsk livssignal. Åldern: tickar varje sekund
 // (36-sanning.js) och blir "Inaktuellt" när datan är äldre än tre missade läsningar.
 function ckStatusRad(d){
- const okanda=Object.keys(CK_KALLNAMN).filter(k=>d[k]==null).map(k=>CK_KALLNAMN[k]);
+ const okanda=Object.keys(CK_KALLNAMN).filter(k=>d[k]==null||d.gamla?.[k]).map(k=>CK_KALLNAMN[k]+(d.gamla?.[k]?' (visar data från '+ckKl(new Date(d.gamla[k]).toISOString())+')':''));
  const dialog=ckPagaende(d.korningar,d.jobb).filter(k=>!k.task_id).length;
  return '<span class="ck-status">'
   +'<span class="ck-sig '+(ckFel?'fel':'ok')+'">'+esc(ckFel?'Webb: källa otillgänglig':'Webb ansluten')+'</span>'
@@ -657,14 +657,18 @@ function ckVyHtml(d){
  let huvud,karta,kort,titel,tagg,bygg='',arkiv='';
  if(ckFlik==='agenter'){
   const m=ckAgentModell(d);
-  const kost=m.lev.reduce((s,l)=>s+l.b,0),tak=m.lev.reduce((s,l)=>s+l.t,0);
-  huvud=ckHuvud(d,'SWARM · V3 COCKPIT',m.lev.filter(l=>(l.st==='aktiv'||l.pagar.length)&&!l.stoppad&&!l.avstangd).length,m.lev.length,kost,tak,'MODELLKOSTNAD');
+  // En okänd kostnad (ingen budgetrad och loggen oläsbar) summeras aldrig som 0: totalen blir "minst" de kända,
+  // eller "okänt" när inget är känt. Perioden står i etiketten.
+  const kanda=m.lev.filter(l=>l.b!=null),kost=kanda.reduce((s,l)=>s+l.b,0),tak=m.lev.reduce((s,l)=>s+l.t,0);
+  const kostLage=kanda.length<m.lev.length?(kanda.length?'minst':'okand'):m.lev.some(l=>l.bMinst)?'minst':'';
+  huvud=ckHuvud(d,'SWARM · V3 COCKPIT',m.lev.filter(l=>(l.st==='aktiv'||l.pagar.length)&&!l.stoppad&&!l.avstangd).length,m.lev.length,kost,tak,'MODELLKOSTNAD DENNA MÅNAD',kostLage);
   karta=ckKartaAgenter(d,m);kort=ckKortAgenter(d,m);bygg=ckKortBygg(d);titel='Systemkarta · kontrollplan och agenter';tagg='LIVE · zeus_providers · zeus_vaxel_log';
  }else{
   const m=ckProjektModell(d);
   const totalt=d.celler.find(c=>c.niva==='totalt');
   huvud=ckHuvud(d,'PROJEKTKARTA · CELLNIVÅ',m.projekt.filter(q=>['arbetar','vantar','tyst'].includes(q.lage)).length,m.projekt.length,
-   totalt?ckTal(totalt.forbrukat_manad_sek):m.projekt.reduce((s,q)=>s+q.b,0),totalt?ckTal(totalt.budget_sek):0,'PORTFÖLJ DENNA MÅNAD');
+   // Utan totalraden är månadens kostnad okänd (korten blandar månad och köpt sedan start); den summeras inte.
+   totalt?ckTal(totalt.forbrukat_manad_sek):0,totalt?ckTal(totalt.budget_sek):0,'PORTFÖLJ DENNA MÅNAD',totalt?'':'okand');
   karta=ckKartaProjekt(d,m);kort=ckKortProjekt(d,m);titel='Pipeline · projektens färd genom faserna';tagg='LIVE · zeus_projekt_puls';
   arkiv=m.dolda?'<button type="button" class="mini ck-arkivknapp" data-ck-arkiv aria-pressed="'+ckVisaArkiv+'">'+esc(ckVisaArkiv?'Dölj arkiverade ('+m.dolda+')':'Visa arkiverade ('+m.dolda+')')+'</button>':'';
  }
@@ -834,8 +838,15 @@ async function vyCockpit(){
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
   if(aktuellRutt&&aktuellRutt.id!=='cockpit')return;
   ckFel=null;farskStampla('cockpit');
-  ckData={vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),leverantorer,korningar,agentAktivitet,infra,vaxelManad,jobb,mottaget};
-  ckLevRader=new Map((leverantorer||[]).map(r=>[r.id,r]));
+  // En valfri källa som inte kunde läsas den här gången behåller sin senast kända data, märkt med tiden
+  // den lästes (statusraden säger "Källa otillgänglig: … (visar data från HH:MM)"), i stället för att försvinna.
+  const kallor={leverantorer,korningar,agentAktivitet,infra,vaxelManad},gamla={};
+  for(const k of Object.keys(CK_KALLNAMN)){
+   if(kallor[k]!=null){ckKallTid[k]=Date.now();continue;}
+   if(ckData&&ckData[k]!=null){kallor[k]=ckData[k];gamla[k]=ckKallTid[k]||Date.now();}
+  }
+  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget};
+  ckLevRader=new Map((kallor.leverantorer||[]).map(r=>[r.id,r]));
   ckLive.pagar=ckPagarIds(ckData);
   const nya=ckDiff(ckData);
   ckApplicera(ckData);

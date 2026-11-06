@@ -56,10 +56,12 @@ function ekMissionControl(celler,mb,veckor,logg){
   +'</section><p class="dampad ek-period">'+esc(ekPeriodText(tot))+'</p>';
  const ordning={zeus:0,gemensamt:1,projekt:2};
  const cellRader=celler.filter(c=>c.niva!=='totalt').sort((a,b)=>(ordning[a.niva]-ordning[b.niva])||((ekCellAndel(b)??-1)-(ekCellAndel(a)??-1)));
+ // Varje rad har sin period i texten: projektcellen mäts sedan start mot byggbudgeten, Zeus och Gemensamt
+ // i månaden mot månadsbudgeten (granskningen av #592: ingen rad utan period).
  h+='<div class="ek-split"><section class="kort"><h2>Kostnad per cell</h2>'
   +(cellRader.length?cellRader.map(c=>ekCellRad(c.niva==='zeus'?'Zeus · systemet':String(c.namn).split(':')[0],ekCellAndel(c),
-    kr(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)+(Number(c.budget_sek)>0?' / '+krHel(c.budget_sek):''),c.niva==='zeus'?'zeus':c.niva==='projekt'?'projekt':'moln')).join(''):'<p class="dampad">Inga celler ännu.</p>')
-  +'<p class="dampad">Gul glöd från '+Math.round(EK_NARA_TAK*100)+' % av budgeten, röd vid taket. Projekt räknas mot byggbudgeten, Zeus mot månadsbudgeten.</p></section><div>';
+    kr(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)+(Number(c.budget_sek)>0?' / '+krHel(c.budget_sek):'')+(c.niva==='projekt'?' · sedan start':' · i månaden'),c.niva==='zeus'?'zeus':c.niva==='projekt'?'projekt':'moln')).join(''):'<p class="dampad">Inga celler ännu.</p>')
+  +'<p class="dampad">Gul glöd från '+Math.round(EK_NARA_TAK*100)+' % av budgeten, röd vid taket. Två perioder, utskrivna på varje rad: projekt räknas sedan start mot byggbudgeten, Zeus och Gemensamt i månaden mot månadsbudgeten.</p></section><div>';
  // Veckostaplar ur kostnadsposterna
  h+='<section class="kort"><h2>Kostnad per vecka</h2><p class="dampad">senaste '+EK_VECKOR+' veckorna ur kostnadsposterna</p>';
  if(veckor.fel)h+='<p class="dampad" role="status">Kostnadsposterna kunde inte läsas; veckorna är okända.</p>';

@@ -96,8 +96,8 @@ function arbOmradenHtml(d){
  const flikar='<div class="arb-flikar" role="tablist" aria-label="Projektets områden">'+Object.keys(ARB_FLIKAR).map(k=>{const a=antal(k);return '<button type="button" role="tab" id="'+flikId(k)+'" aria-controls="arbOmradePanel" tabindex="'+(k===val?0:-1)+'" data-arb-flik="'+k+'" aria-selected="'+(k===val)+'">'+esc(ARB_FLIKAR[k])+(a?' <small>'+esc(a)+'</small>':'')+'</button>';}).join('')+'</div>';
  const noter=[];
  if(d.karta.fel)noter.push('Systemkartan kunde inte läsas; produktens komponenter är okända, inte tomma.');
- if(d.order?.fel)noter.push('Byggordrarna kunde inte läsas; vad som är byggt och godkänt är okänt.');
  else if(!karta)noter.push('Projektet har ingen systemkarta ännu.');
+ if(d.order?.fel)noter.push('Byggordrarna kunde inte läsas; vad som är byggt och godkänt är okänt.');
  if(d.tillagg.fel)noter.push('Tilläggen kunde inte läsas och är okända.');
  if(d.uppdrag.fel)noter.push('Projektets uppdrag kunde inte läsas; pågående och klart arbete är okänt, inte tomt.');
  else if(uppdrag.partiell)noter.push('Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag; talen för uppdrag är minimivärden.');

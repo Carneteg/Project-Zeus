@@ -281,6 +281,11 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(sektion(h, 'arbHuvud').includes('okänd') && sektion(h, 'arbForhand').includes('role="alert"') && !sektion(h, 'arbLaggTill').includes('data-arb-form'), 'oläsbart förlopp: budget och adress okända, inget tillägg');
   s = setup(bas(), { felTabell: 'zeus_systemkarta_status' }); await s.ctx.vy(P); await s.ctx.flik('produkt');
   assert(sektion(s.h(), 'arbOmraden').includes('Systemkartan kunde inte läsas') && sektion(s.h(), 'arbOmraden').includes('minst 1'), 'oläsbar systemkarta ger okända tal');
+  assert(!sektion(s.h(), 'arbOmraden').includes('ingen systemkarta ännu'), 'en oläsbar karta sägs aldrig saknas');
+  { const d = bas(); d.zeus_systemkarta_status = []; s = setup(d); await s.ctx.vy(P); await s.ctx.flik('produkt');
+    assert(sektion(s.h(), 'arbOmraden').includes('ingen systemkarta ännu') && !sektion(s.h(), 'arbOmraden').includes('kunde inte läsas'), 'utan karta sägs det, utan felnot'); }
+  s = setup(bas(), { felTabell: 'zeus_byggorder' }); await s.ctx.vy(P); await s.ctx.flik('produkt');
+  assert(sektion(s.h(), 'arbOmraden').includes('Byggordrarna kunde inte läsas') && !sektion(s.h(), 'arbOmraden').includes('ingen systemkarta ännu'), 'oläsbara byggordrar sägs, kartan finns');
   s = setup(bas(), { felTabell: 'board_projects' }); await s.ctx.vy(P);
   assert(s.h().includes('Projektets läge är okänt') && !s.h().includes('data-arb-form') && !s.h().includes('arbTradar'), 'okänt projekt visar inga åtgärder');
   s = setup(bas()); await s.ctx.vy(U(99));

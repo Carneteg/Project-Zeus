@@ -101,10 +101,16 @@ async function lasJobbLage(extraIds=[],vaxel=[],nu=Date.now()){
  return ut;
 }
 // Antal jobb som körs med färsk signal, eller null när det är okänt.
-function jobbAntal(j,extraFarska=0){return !j||j.fel?null:j.uppdrag.filter(t=>j.farska.has(t.id)).length+extraFarska;}
+// Okänt (null) när uppdragen inte kan läsas, eller när uppdrag körs men deras signaler inte kan läsas:
+// då går det inte att avgöra vilka som verkligen arbetar, och 0 vore fel.
+function jobbAntal(j,extraFarska=0){
+ if(!j||j.fel)return null;
+ if(j.signalFel&&j.uppdrag.length)return null;
+ return j.uppdrag.filter(t=>j.farska.has(t.id)).length+extraFarska;
+}
 function jobbText(j,extraFarska=0){
  const n=jobbAntal(j,extraFarska);
- if(n===null)return 'Jobb: okänt (källa otillgänglig)';
+ if(n===null)return j&&!j.fel?'Jobb: okänt ('+j.uppdrag.length+' körs enligt kön, signalerna kunde inte läsas)':'Jobb: okänt (källa otillgänglig)';
  return n+(n===1?' jobb körs':' jobb körs')+(j.utanSignal?' · '+j.utanSignal+' utan färsk signal':'')+(j.signalFel?' · signalerna kunde inte läsas':'');
 }
 
@@ -145,13 +151,16 @@ const arArkiverad=p=>!!p&&(p.status==='dödad'||p.projekt_status==='dödad'||/^(
 // (zeus_ide_status) och underlag som analyseras eller är ofullständiga (zeus_ide_underlag_status). Underlag som
 // redan blivit en idé räknas som idén; misslyckade underlag och avslagna idéer ligger i Arkiv.
 // Uppföljning: en enda källa för intaget (migration 254, zeus_intag) ersätter de två läsningarna här.
+const MOTTAGET_MAX=200;
 const MOTTAGET_IDE={analys:'Analyseras',vantar_godkannande:'Väntar på ditt godkännande',godkand:'Godkänd, projektet skapas'};
 const MOTTAGET_UNDERLAG={analyseras:'Underlaget analyseras',ofullstandigt:'Underlaget är ofullständigt'};
 async function lasMottaget(){
- const ut={rader:[],fel:[]};
+ const ut={rader:[],fel:[],partiell:false};
  const [ideer,underlag]=await Promise.all([
-  lasVy('zeus_ide_status',IDE_V3.rad,q=>q.order('created_at',{ascending:false}).limit(200)).catch(()=>null),
-  lasVy('zeus_ide_underlag_status',IDE_V3.underlag,q=>q.order('created_at',{ascending:false}).limit(200)).catch(()=>null)]);
+  lasVy('zeus_ide_status',IDE_V3.rad,q=>q.order('created_at',{ascending:false}).limit(MOTTAGET_MAX)).catch(()=>null),
+  lasVy('zeus_ide_underlag_status',IDE_V3.underlag,q=>q.order('created_at',{ascending:false}).limit(MOTTAGET_MAX)).catch(()=>null)]);
+ // Fler rader än gränsen: listan är ofullständig och talet ett minimum.
+ ut.partiell=(ideer||[]).length>=MOTTAGET_MAX||(underlag||[]).length>=MOTTAGET_MAX;
  if(ideer===null)ut.fel.push('zeus_ide_status');
  if(underlag===null)ut.fel.push('zeus_ide_underlag_status');
  for(const r of ideer||[])if(Object.hasOwn(MOTTAGET_IDE,r.status)&&!r.project_id)
@@ -166,7 +175,7 @@ function mottagetHtml(m,{rubrik='Mottaget · inte projekt än',max=12}={}){
  if(!m)return '';
  const fel=m.fel.length?'<p class="kalla-otillganglig" role="alert"><b>Källa otillgänglig:</b> '+esc(m.fel.join(', '))+'. Det mottagna kan vara fler än som visas.</p>':'';
  const lista=m.rader.slice(0,max);
- return '<section class="kort mottaget" aria-label="Mottaget"><h2>'+esc(rubrik)+' <span class="num">'+(m.fel.length?(m.rader.length?'minst '+m.rader.length:'okänt'):m.rader.length)+'</span></h2>'
+ return '<section class="kort mottaget" aria-label="Mottaget"><h2>'+esc(rubrik)+' <span class="num">'+(m.fel.length?(m.rader.length?'minst '+m.rader.length:'okänt'):m.partiell?'minst '+m.rader.length:m.rader.length)+'</span></h2>'
   +'<p class="dampad">Tagits emot men är inte registrerat som projekt. Källor: zeus_ide_status och zeus_ide_underlag_status. Öppnas i <a href="#ideer">Idéer</a>.</p>'+fel
   +(lista.length?'<ul class="mottaget-lista">'+lista.map(x=>'<li><span class="chip'+(x.vantar?' du':'')+'">'+esc(x.typ)+'</span> <b>'+esc(x.titel)+'</b> <span class="dampad">'+esc(x.lage)+' · '+esc(tid(x.tid))+'</span></li>').join('')+'</ul>'
    +(m.rader.length>lista.length?'<p class="dampad"><a href="#ideer">+'+(m.rader.length-lista.length)+' till i Idéer →</a></p>':'')

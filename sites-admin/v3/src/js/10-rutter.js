@@ -86,7 +86,11 @@ async function visaRutt(hash,fokus=false){
  vyUpptagen(true,VY_MINNE.has(nyckel));
  if(vy&&aktuellNyckel!==nyckel)vy.innerHTML=VY_MINNE.get(nyckel)||'<div class="tom" role="status">Läser…</div>';
  aktuellNyckel=nyckel;
- try{await ritaAktuell(rutt,projekt);}finally{if(mitt===vyNummer)vyUpptagen(false);}
+ // Den första läsningen registreras som pågående omritning, så att en synlig flik eller intervallet inte
+ // startar en andra läsning av samma vy medan den här pågår.
+ const p=Promise.resolve(ritaAktuell(rutt,projekt));
+ omritning={n:nyckel,mitt,p};
+ try{await p;}finally{if(omritning&&omritning.p===p)omritning=null;if(mitt===vyNummer)vyUpptagen(false);}
  if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
  if(fokus&&mitt===vyNummer)$('innehall').focus?.();

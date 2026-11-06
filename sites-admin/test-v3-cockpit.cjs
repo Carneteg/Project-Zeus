@@ -420,6 +420,28 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
       const kort = vs.h().slice(vs.h().indexOf('data-ck-k="kort:lev:gemini_vertex_eu"'));
       assert(/data-ck-tal="1\.9188"/.test(kort.slice(0, 2000)) && kort.slice(0, 2000).includes('ur loggen'), 'Vertex utan budgetrad: månadens summa ur anropsloggen (reserverade räknas inte)');
     }
+    // ---- Granskningen av #592: rubrikens modellkostnad summerar aldrig en okänd kostnad som 0 ----
+    {
+      const gk = grund(); gk.zeus_providers = [lev('anthropic', 'Anthropic (Claude)', true), lev('gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)', true)];
+      const ks = setup(gk); ks.ctx.lasVaxelManad = async () => null; await ks.ctx.vyCockpit();
+      let kh = ks.h(), huvud = kh.slice(kh.indexOf('data-ck-k="huvud"'), kh.indexOf('ck-status'));
+      assert(huvud.includes('MODELLKOSTNAD DENNA MÅNAD') && huvud.includes('minst</span>') && /ck-budgetmini"[^>]*><i style="width:0%"/.test(huvud), 'en okänd leverantörskostnad: "minst" de kända, perioden i etiketten och ingen stapel ur en ofullständig summa');
+      gk.zeus_modell_budget_status = [];
+      await ks.ctx.vyCockpit(); kh = ks.h(); huvud = kh.slice(kh.indexOf('data-ck-k="huvud"'), kh.indexOf('ck-status'));
+      assert(huvud.includes('>okänt</span>') && !huvud.includes('data-ck-fmt="kr">0 kr'), 'ingen kostnad känd: rubriken säger okänt, inte 0 kr');
+      // Partiell logg (fler rader än gränsen): rubriken säger minst.
+      const gp = grund(); gp.zeus_providers = [lev('gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)', true)]; gp.zeus_modell_budget_status = [];
+      const pp = setup(gp); pp.ctx.lasVaxelManad = async () => ({ per: new Map([['gemini_vertex_eu', { summa: 1.5, anrop: 1 }]]), partiell: true }); await pp.ctx.vyCockpit();
+      assert(pp.h().includes('minst</span> <span data-ck-tal="1.5"'), 'partiell logg: minst i rubriken');
+      // En valfri källa som inte kan läsas den här gången behåller senast kända data, märkt med tiden.
+      const go = grund(); go.zeus_agent_aktivitet = [{ agent: 'codex', oppna_pr: 1, senaste_aktivitet: min(5), senaste_pr: 9, senaste_titel: 'x', mergade_7d: 0 }];
+      const os = setup(go); await os.ctx.vyCockpit();
+      go.zeus_agent_aktivitet = [{ trasig: true }]; await os.ctx.vyCockpit();
+      assert(os.h().includes('Senaste PR: #9 x') && /Källa otillgänglig: zeus_agent_aktivitet \(visar data från \d\d:\d\d\)/.test(os.h()), 'källan otillgänglig: senast kända data står kvar med sin tid');
+      // Utan någon tidigare data: korten visar okända tal, inte 0.
+      const gu = grund(); gu.zeus_agent_aktivitet = [{ trasig: true }]; const us = setup(gu); await us.ctx.vyCockpit();
+      assert(us.h().includes('–</span>') || /<span>– öppna PR/.test(us.h()), 'okänd byggagentaktivitet: inga påhittade nollor');
+    }
     // ---- Cockpit A: ett läsfel efter en lyckad läsning visar Källa otillgänglig med senast kända data ----
     {
       const gf = grund(); const fs4 = setup(gf); await fs4.ctx.vyCockpit();

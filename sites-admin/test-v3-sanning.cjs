@@ -57,7 +57,7 @@ function setup(data, { fel = new Set() } = {}) {
     window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval(fn, ms) { intervall.push([fn, ms]); }, setTimeout() {}, clearTimeout() {}, fetch: async () => ({ ok: false }),
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyHem=vyHem;this.vyEkonomi=vyEkonomi;this.lasJobbLage=lasJobbLage;this.jobbText=jobbText;this.levKostnad=levKostnad;this.lasVaxelManad=lasVaxelManad;'
+  vm.runInContext(kod + ';this.vyHem=vyHem;this.vyEkonomi=vyEkonomi;this.lasJobbLage=lasJobbLage;this.jobbText=jobbText;this.jobbAntal=jobbAntal;this.levKostnad=levKostnad;this.lasVaxelManad=lasVaxelManad;'
     + 'this.farskText=farskText;this.farskStampla=farskStampla;this.SENAST_OK=SENAST_OK;this.kallaOtillganglig=kallaOtillganglig;this.arArkiverad=arArkiverad;this.lasMottaget=lasMottaget;this.mottagetHtml=mottagetHtml;'
     + 'this.sekvNy=sekvNy;this.sekvAktuell=sekvAktuell;this.omritaAktuell=omritaAktuell;this.BYGGDA=BYGGDA;this.sattRutt=(r)=>{aktuellRutt=r;aktuellNyckel=r.id+"|";};', ctx);
   return { ctx, nod, lyssnare, from, intervall, h: () => nbsp(nod('vy').innerHTML) };
@@ -81,7 +81,11 @@ function setup(data, { fel = new Set() } = {}) {
   // Kan uppdragen inte läsas är antalet okänt, aldrig 0. Kan signalerna inte läsas är inget färskt.
   assert.equal(s.ctx.jobbText(await setup(bas(), { fel: new Set(['agent_tasks']) }).ctx.lasJobbLage()), 'Jobb: okänt (källa otillgänglig)');
   const j3 = await setup(bas(), { fel: new Set(['agent_events']) }).ctx.lasJobbLage();
-  assert(!j3.farska.size && s.ctx.jobbText(j3).includes('signalerna kunde inte läsas'), 'oläsbara signaler: inget räknas som pågående');
+  assert(!j3.farska.size && s.ctx.jobbText(j3) === 'Jobb: okänt (2 körs enligt kön, signalerna kunde inte läsas)', 'oläsbara signaler: inget räknas som pågående');
+  assert.equal(s.ctx.jobbAntal(j3), null, 'oläsbara signaler med uppdrag som körs: antalet är okänt, inte 0');
+  { const d = bas(); d.agent_tasks = []; const j4 = await setup(d, { fel: new Set(['agent_events']) }).ctx.lasJobbLage(); assert.equal(s.ctx.jobbAntal(j4), 0, 'inga uppdrag körs: 0 även utan signaler'); }
+  { const sh = setup(bas(), { fel: new Set(['agent_events']) }); await sh.ctx.vyHem();
+    assert(!/data-mc-tal="hem-jobb"/.test(sh.h()) && sh.h().includes('signalerna kunde inte läsas'), 'Hem: okänt antal jobb när signalerna inte kan läsas'); }
 
   // ---- färskhet ----
   assert.equal(s.ctx.farskText('aldrig'), 'Inaktuellt · aldrig uppdaterad');
@@ -119,6 +123,8 @@ function setup(data, { fel = new Set() } = {}) {
   for (const fn of s.lyssnare.click || []) fn({ target: { closest: (v) => (v === 'button[data-hem-arkiv]' ? {} : null) } });
   await new Promise((r) => setImmediate(r)); await new Promise((r) => setTimeout(r, 0));
   assert(s.h().includes('Lärande 146') && s.h().includes('Dölj arkiverade (1)'), 'knappen visar de arkiverade');
+  assert(/data-mc-tal="hem-projekt" data-mc-varde="3"/.test(s.h()) && s.h().includes('med arkiverade'), 'Hem: Projekt-talet följer samma urval som korten');
+  assert(s.h().includes('Zeus eget arbete · i månaden'), 'Zeus eget arbete säger sin period');
   // En källa som inte kan läsas ger okänt, inte 0.
   const sx = setup(bas(), { fel: new Set(['zeus_projekt_drift', 'agent_tasks']) }); await sx.ctx.vyHem();
   assert(sx.h().includes('zeus_projekt_drift kunde inte läsas') && sx.h().includes('uppdragen kunde inte läsas') && !/data-mc-tal="hem-produktion"/.test(sx.h()), 'okända tal visas som okänt');
@@ -151,6 +157,9 @@ function setup(data, { fel = new Set() } = {}) {
     const m2 = await setup(bas(), { fel: new Set(['zeus_ide_underlag_status']) }).ctx.lasMottaget();
     const mh2 = s.ctx.mottagetHtml(m2);
     assert(mh2.includes('Källa otillgänglig') && mh2.includes('minst 2'), 'en oläsbar källa: minst, aldrig ett exakt tal');
+    const stor = bas(); stor.zeus_ide_underlag_status = Array.from({ length: 200 }, (_, i) => ul(i + 10, 'u' + i + '.md', 'ofullstandigt'));
+    const m3 = await setup(stor).ctx.lasMottaget();
+    assert(m3.partiell && s.ctx.mottagetHtml(m3).includes('minst 202'), 'fler rader än gränsen: talet är ett minimum');
     assert(read('v3/src/js/49-portfolj.js').includes('mottagetHtml(mottaget)') && read('v3/src/js/60-cockpit.js').includes('mottagetHtml(d.mottaget)'), 'Mottaget står i Portfölj och Cockpit');
   }
 
