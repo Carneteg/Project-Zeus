@@ -37,7 +37,7 @@
 --    fråga när projektets mandat saknar byggbudget (startknappen, regel 31), takt-larmet (regel 25, 252:s
 --    informationsfråga om förbrukningen), fri text om månadstaket eller totaltaket (regel 91) och kategorin
 --    budget_over_mandat (regel 60; att höja månadstaket är ett C-steg för Tobias). Reglerna för modellbudgetens och
---    förbedömningens budgetfrågor (30 och 51) gäller bara före 252 i drift och under 252:s provflagga zeus.smatak_prov;
+--    förbedömningens budgetfrågor (30 och 51) gäller bara under 252:s provflagga zeus.smatak_prov (253 kräver 252);
 --    de står kvar så att en sådan fråga aldrig blir ett ärende. En stoppad del utan budgetspärr är en
 --    återupptagning (regel 33).
 --    ÅTERUPPTAGNING (granskningen av #593, P1-2): stoppvaktens felkö och stillastående (regel 33), granskningens
@@ -85,7 +85,7 @@
 --    (beslutsko_ekonomi, beslutsloop, byggorder, forbedomning, korningstak_245, projektregel, sjalvlakning,
 --    start_utan_schema, styrskydd). 252 ersätter byggorder, forbedomning, korningstak_245 och styrskydd med kopior
 --    som sätter sin provflagga zeus.smatak_prov; 253 döper om den version som är installerad och ändrar inte dess
---    innehåll, så 252:s version är den som körs. Ingen annan funktion som 253 kopierar (zeus_merge_vakt,
+--    innehåll, så 252:s version är den som körs. Spärren överst kräver att det är 252:s version (252 före 253). Ingen annan funktion som 253 kopierar (zeus_merge_vakt,
 --    zeus_ddl_vakt, zeus_agarbeslut_skapa_v2 och självtesterna för 217 och 246) ersätts av 252.
 --    De behålls oförändrade som zeus_fore253_selftest_*, och zeus_selftest_* kör dem med
 --    den transaktionslokala flaggan zeus.beslut_routning_prov, som routningen respekterar. Ingen API-roll kan sätta
@@ -131,7 +131,8 @@
 --   4. verkställaren för ärenden (zeus_arende_uppdatera) och flytten av återupptagningsfrågorna (regel 33, 44, 53 och
 --      54) från kön till ärenden, i samma PR (punkt 3, ÅTERUPPTAGNING).
 --
--- Driftordning: kräver 217 och 246 (spärr överst) samt 203, 206 och 230. Kör efter 246. Inga data raderas; befintliga
+-- Driftordning: kräver 217, 246 och 252 (spärr överst) samt 203, 206 och 230. Kör efter 246 och 252: 252 ersätter fyra
+-- av de omslutna självtesterna, och spärren avbryter 253 om de inte redan är 252:s versioner. Inga data raderas; befintliga
 -- frågor ändrar bara status och de nya kolumnerna enligt punkt 10. Den här migrationens egen DDL loggas av DDL-vakten:
 -- ställ en fråga drift_migration för 253 och låt Tobias svara ja i beslutskön inom 24 timmar före driften, och markera
 -- den verkstalld först efter körningen, annars blir körningen ett incidentärende (ingen fråga).
@@ -162,6 +163,21 @@ begin
   end if;
   if not exists (select 1 from zeus_installningar where nyckel = 'budget.manadstak_totalt_sek') then
     raise exception '253 kräver inställningen budget.manadstak_totalt_sek (177)';
+  end if;
+  -- 252 före 253 (granskningen av #593, Qodos ordningsfynd): 252 ersätter fyra av självtesterna som 253 omsluter
+  -- (byggorder, forbedomning, korningstak_245, styrskydd). Körs 252 efter 253 skriver den över omslutningarna, och
+  -- självtesterna blir gröna utan att pröva det de ska. Den version som omsluts ska därför vara 252:s (med
+  -- provflaggan zeus.smatak_prov): antingen som zeus_selftest_* (första körningen) eller som zeus_fore253_selftest_*
+  -- (en andra körning av 253).
+  if to_regprocedure('public.zeus_selftest_inga_smatak_252()') is null
+     or to_regprocedure('public.zeus_smatak_prov()') is null then
+    raise exception '253 kräver 252 (inga småtak: zeus_smatak_prov och zeus_selftest_inga_smatak_252 saknas): kör 252 först';
+  end if;
+  if exists (select 1 from unnest(array['byggorder', 'forbedomning', 'korningstak_245', 'styrskydd']) n
+              where coalesce(pg_get_functiondef(coalesce(to_regprocedure('public.zeus_fore253_selftest_' || n || '()'),
+                                                         to_regprocedure('public.zeus_selftest_' || n || '()'))), '')
+                    not like '%smatak_prov%') then
+    raise exception '253 kräver 252:s versioner av zeus_selftest_byggorder, _forbedomning, _korningstak_245 och _styrskydd (med zeus.smatak_prov): kör 252 först';
   end if;
 end $ordning$;
 
@@ -390,9 +406,9 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
   (25, 'takt_larm', null, null, 'alla', null, 'affar', 'takt_larm', null, 'agaren', null,
    'Takt-larmet (252): förbrukningen den senaste timmen är över zeus.takt_larm_sek_per_timme. En informationsfråga om pengar till ägaren; den stoppar ingenting.'),
   (30, 'modellbudget', null, null, 'alla', null, 'affar', 'budget_over_mandat', null, 'agaren', null,
-   'Ingen modell ryms i orderns budget (229). Finns bara före 252 i drift och under provflaggan zeus.smatak_prov; blir aldrig ett ärende.'),
+   'Ingen modell ryms i orderns budget (229). Finns bara under 252:s provflagga zeus.smatak_prov (253 kräver 252); blir aldrig ett ärende.'),
   (31, 'stoppvakt', null, null, 'rekommendation', 'höj (bygg)?budgeten', 'affar', 'projektstart', null, 'agaren', null,
-   'Stoppvakten: projektets mandat saknar byggbudget (startknappen, 230; kvar efter 252), eller före 252 i drift: byggbudgeten räcker inte. Att ge projektet budget är ägarens beslut.'),
+   'Stoppvakten: projektets mandat saknar byggbudget (startknappen, 230; kvar efter 252), eller under 252:s provflagga zeus.smatak_prov: byggbudgeten räcker inte. Att ge projektet budget är ägarens beslut.'),
   (32, 'stoppvakt', null, null, 'rekommendation', 'nödstoppet', 'agaratgard', 'nodstopp', null, 'agaren', null,
    'Nödstoppet är BK-C: bara ägaren stänger av det.'),
   (33, 'stoppvakt', null, null, 'alla', null, 'agaratgard', 'aterupptagning', null, 'agaren',
@@ -412,7 +428,7 @@ insert into zeus_beslut_regel (prioritet, fragat_av, typ, kategori, falt, monste
   (50, 'skyddsregel', null, null, 'alla', null, 'affar', 'skyddsregel_forsta', null, 'agaren', null,
    'En träff i skyddsreglerna F36 frågar första gången (BK-B).'),
   (51, 'forbedomning', null, null, 'alla', 'Budgeten räcker inte', 'affar', 'budget_over_mandat', null, 'agaren', null,
-   'Förbedömningen: budgeten räcker inte för någon modell. Finns bara före 252 i drift och under provflaggan zeus.smatak_prov.'),
+   'Förbedömningen: budgeten räcker inte för någon modell. Finns bara under 252:s provflagga zeus.smatak_prov (253 kräver 252).'),
   (52, 'forbedomning', null, null, 'rekommendation', '\mnyckel', 'agaratgard', 'nyckel', null, 'agaren', null,
    'En saknad nyckel för en leverantör läggs till av ägaren (BK-C).'),
   (53, 'forbedomning', null, null, 'alla', null, 'agaratgard', 'aterupptagning', null, 'agaren',

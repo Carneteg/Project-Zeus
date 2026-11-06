@@ -113,6 +113,8 @@ n253=$(printf '%s\n' "$m253" | grep -c ' fångas av ' || true)
 v253=$(grep -cE '^select pg_temp\.(rott|mutera253)\(' "$DIR/beslutsrouting_253.sql")
 echo "mutationsprov 253: $n253/$v253"
 if [ "$n253" != "$v253" ]; then echo "mutationsprov 253: $n253 av $v253 mutationer fångades" >&2; exit 1; fi
+# 253: spärren överst kräver 252 (granskningen av #593), och omkörningen.
+ZEUS_TEST_DB="$DB" sh "$DIR/ordning_253.sh" || { echo "ordning_253 misslyckades" >&2; exit 1; }
 # 245: körningstaket ur modellens historik och en omstart vid kostnadstaket (Tobias 2026-11-06), med mutationsprov.
 m245=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/korningstak_245.sql") || { echo "mutationsprov 245 misslyckades" >&2; exit 1; }
 n245=$(printf '%s\n' "$m245" | grep -c ' fångas av ' || true)

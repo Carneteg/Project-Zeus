@@ -1072,6 +1072,18 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("and a.svar = 'ja' and a.status = 'ja'", sql)
         self.assertIn("and a.besvarad_at > now() - interval '24 hours'", sql)
         self.assertNotIn("2 500 kr", sql[:forsta.start()], "huvudet nämner nyckeln, inte beloppet (255 höjde taket)")
+        # Granskningen av #593 (Qodos ordningsfynd): spärren överst kräver 252, och att de omslutna självtesterna är 252:s.
+        sparr = forsta.group(0)
+        self.assertIn("to_regprocedure('public.zeus_selftest_inga_smatak_252()') is null", sparr)
+        self.assertIn("to_regprocedure('public.zeus_smatak_prov()') is null", sparr)
+        self.assertIn("not like '%smatak_prov%'", sparr)
+        for n in ("byggorder", "forbedomning", "korningstak_245", "styrskydd"):
+            self.assertIn(f"'{n}'", sparr)
+        self.assertIn("raise exception '253 kräver 252 (inga småtak", sparr)
+        self.assertIn("Kör efter 246 och efter 252", status_253 := json.loads(
+            (MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))["driftordning"]["253"])
+        self.assertNotIn("Ingen ordning mot 252", status_253)
+        self.assertIn('sh "$DIR/ordning_253.sh"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
         self.assertIn("'teknisk händelse, utredd/loggad enligt mandat 253'", hist)
         self.assertNotRegex(hist, r"(?i)set[^;]*\bsvar\s*=")
         # Huvudet listar varje ny security definer-funktion.
