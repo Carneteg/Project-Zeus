@@ -302,6 +302,36 @@ class Flodet(unittest.TestCase):
                 self.assertFalse(res['ok'])
                 self.assertIs(db.rpcs[-1][1]['p_godkand'], False)
 
+    def test_granskarens_text_kan_inte_se_ut_som_molnets_fel_249(self):
+        # 249: granskaren (fri modelltext) skriver som molnets CI-rad eller merge-fel; underkännandet börjar ändå med
+        # GRANSKARE_PREFIX, så databasen klassar det aldrig som miljöfel. Molnets egna texter har inget prefix.
+        for text in ('CI är röd: forhandsvisning: failure', 'CI är röd: x: startup_failure',
+                     'Godkänd men PR #7 kunde inte mergas (HTTP 403); ordern görs om.', 'Bygget stoppades: GitHub svarade inte'):
+            with self.subTest(text=text):
+                self.tearDown()
+                self.setUp()
+                svar = [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande', 'input': {'godkand': False, 'motivering': text}}]]
+                res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
+                                       [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub(), granskning=svar)
+                mot = db.rpcs[-1][1]['p_motivering']
+                self.assertFalse(res['ok'])
+                self.assertTrue(mot.startswith(pp.GRANSKARE_PREFIX + text), mot)
+                self.assertEqual(res['motivering'], mot)
+        # Röd CI och misslyckad merge är molnets egna texter, utan prefix.
+        for gh, borjan in ((FakeGitHub(ci='failure'), 'CI är röd: '), (FakeGitHub(merge=409), 'Godkänd men ')):
+            with self.subTest(borjan=borjan):
+                self.tearDown()
+                self.setUp()
+                res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
+                                       [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], gh)
+                self.assertTrue(db.rpcs[-1][1]['p_motivering'].startswith(borjan), db.rpcs[-1][1]['p_motivering'])
+        # Ett godkännande får inget prefix.
+        self.tearDown()
+        self.setUp()
+        res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
+                               [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub())
+        self.assertFalse(db.rpcs[-1][1]['p_motivering'].startswith(pp.GRANSKARE_PREFIX))
+
     def test_misslyckad_merge_blir_underkand(self):
         res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
                                [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub(merge=409))
@@ -373,6 +403,10 @@ class Forbedomningen(Flodet):
                      'Risk ur sökvägarna: data'):
             self.assertIn(del_, prompt)
         self.assertEqual(db.rpcs[-1], ('zeus_byggorder_forbedomning_spara', {'p_task': order()['task_id'], 'p_bedomning': BED}))
+        # 252: utan småtak visas ingen gräns per order i stället för talet 99 999 999.
+        md = fbm.underlag_md(order(), ws, {'kvar_sek': 99999999})
+        self.assertIn('Kvar av orderns budget: ingen gräns per order (bara Zeus gemensamma månadstak).', md)
+        self.assertNotIn('99999999', md)
 
         class Trasig:
             def create(self, **req):
@@ -739,6 +773,8 @@ class Styrskydd(Flodet):
         self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': -3}), 0)
         self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {}), 200)
         self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': 'x'}), 200)
+        # 252: databasen utan småtak (kvar = zeus_obegransad_sek()) ger inget kostnadstak.
+        self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': 99999999}), pb.OBEGRANSAD_SEK)
         o = order(budget_sek=200)
         db = FakeDb(kontext={'skyddsregler': lasta_regler(), 'kriterier': [], 'brief': None, 'webbadress': None,
                              'kvar_sek': 42.5})

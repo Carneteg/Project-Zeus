@@ -47,6 +47,11 @@ MAX_DIFF = 60_000
 # Gäller bara Zeus eget repo: ett kundprojekt kan ha ett eget jobb med samma namn, och då är det projektets prov.
 EJ_AVGORANDE_REPO = 'carneteg/project-zeus'
 EJ_AVGORANDE_JOBB = frozenset({'forhandsvisning'})
+# 249: granskarens motivering är fri modelltext. Ett underkännande från granskaren börjar alltid med prefixet, så att
+# det aldrig kan se ut som molnets egna fel ("CI är röd: …", "Godkänd men …", "Bygget stoppades: …"). Databasen
+# (zeus_felsignatur, zeus_ci_bara_miljo) klassar bara molnets egna texter som miljöfel, och ett miljöfel räknas inte
+# mot modellen och ger en omkörning i stället för en rättning.
+GRANSKARE_PREFIX = 'Granskaren: '
 GIT_SAFE = {'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
 
 
@@ -345,12 +350,15 @@ def changed_entries(gitdir, wt, base, run=subprocess.run):
 
 
 def standardtak_sek(order, kontext):
-    """Kostnadstaket när förbedömningen inte svarar (204): orderns budget, men aldrig mer än det som är kvar."""
+    """Kostnadstaket när förbedömningen inte svarar (204): orderns budget, men aldrig mer än det som är kvar.
+    252: är det som är kvar zeus_obegransad_sek() (databasen utan småtak) är taket också obegränsat."""
     budget = float(order['budget_sek'])
     try:
         kvar = float(kontext.get('kvar_sek'))
     except (TypeError, ValueError):
         return budget
+    if kvar >= pb.OBEGRANSAD_SEK:
+        return float(pb.OBEGRANSAD_SEK)
     return round(max(0.0, min(budget, kvar)), 2)
 
 
@@ -500,6 +508,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
         ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
                                   kontext.get('kriterier'), bevistext)
+        if not ok:
+            mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: granskarens text kan aldrig bli molnets miljöfel
         historik.update({'granskare': f"{order['granskare']['leverantor']}/{order['granskare']['modell']}",
                          'kriterier': utslag})
         kostnad = round(kostnad + granskare.total_sek, 4)

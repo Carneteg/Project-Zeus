@@ -22,15 +22,16 @@ Deno.test("classification: catalog, adapters, tests, live proof and separate run
     assert.equal(a.live_verified, false, p.id);
     assert.equal(a.callable, false, p.id);
   }
-  for (const id of ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "mistral", "moonshot", "deepseek", "xiaomi_mimo"]) {
+  for (const id of ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "mistral", "moonshot", "jev", "deepseek", "xiaomi_mimo"]) {
     assert.equal(providerAvailability(id).implemented, true, id);
     assert.equal(providerAvailability(id, true, true).callable, true, id);
   }
-  for (const id of ["deepinfra", "nebius", "jev", "unknown"]) {
+  for (const id of ["deepinfra", "nebius", "unknown"]) {
     assert.equal(providerAvailability(id).implemented, false, id);
     assert.equal(providerAvailability(id, true, true).callable, false, id);
   }
-  assert.equal(providerAvailability("jev").execution_path, "owner_trial_only");
+  // 247: Jev går genom växeln, men bara i klassen typat_beslut (jev.ts).
+  assert.equal(providerAvailability("jev").execution_path, "vaxel_typat_beslut");
 });
 
 Deno.test("activation: absent/shadow preserve flow, unknown policies close and attestations bind exact route", () => {
