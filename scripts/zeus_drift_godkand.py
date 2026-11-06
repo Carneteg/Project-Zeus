@@ -1,0 +1,1121 @@
+"""En mergad migration i drift efter Tobias godkännande i GitHub-miljön zeus-drift (Tobias 2026-11-06).
+
+Körs av .github/workflows/zeus-drift-godkand.yml (workflow_dispatch, indata `migration`: NNN eller en kommalista).
+Ingen automatisk klassning: varje körning kräver att Tobias godkänner just den körningen i miljön zeus-drift.
+Beskrivningen står i docs/zeus/DRIFT.md. Driftflödet är det i docs/SAMARBETE.md, "Drift av migrationer från
+2026-11-04", och kvittot följer docs/DRIFTKVITTO.md.
+
+Fyra lägen, ett per jobb:
+
+--forbered (jobbet forbered, ingen hemlighet, ingen token):
+  för varje nummer, i den givna ordningen: exakt en fil supabase/migrations/NNN_*.sql, numret står under
+  ej_i_drift i STATUS.json, och de förutsättningar som går att läsa ("kräver NNN", "kör efter NNN" i
+  driftordningen och "NNN kräver ..." i filen) står redan under i_drift eller tidigare i samma lista.
+  Jobbsammanfattningen visar filens sha256, storlek, självtester och varje rad med drop, delete eller truncate,
+  så att Tobias ser vad han godkänner. Planen (nummer, fil och sha256) går vidare som utdata.
+
+--kor (jobbet kor, miljön zeus-drift, SUPABASE_ACCESS_TOKEN bara i det enda körsteget):
+  0. Tobias godkännande för körningen finns i GitHub (actions/runs/<id>/approvals: approved, miljön zeus-drift,
+     användaren Carneteg). Saknas det körs ingenting: utan required reviewer i miljön skulle jobbet annars starta
+     utan godkännande.
+  1. Planen räknas om från samma checkout och måste ha samma sha256 som jobbet forbered visade.
+  2. Nödstoppet är av, advisors stämmer med baslinjen (13/0/137/1, 13/0/138/1 när 253 är i drift), väntande larm
+     från ddl_vakt och merge_vakt listas.
+  För varje migration, i ordning; första fel stoppar och inget mer ändras:
+  3. migrationen finns inte redan i drift (list_migrations);
+  4. ett ja på drift_migration för NNN i beslutskön skrivs ut om det finns (läses, skrivs aldrig);
+  5. torrkörning: begin, markören, hela filen, självtesterna och ett avslutande raise, rollback;
+  6. apply: POST /v1/projects/{ref}/database/migrations (samma endpoint som apply_migration; den skriver posten i
+     supabase_migrations.schema_migrations) med markörraden
+     `select set_config('zeus.drift_ja','NNN Tobias godkände körningen i GitHub-miljön zeus-drift, run <id>',true);`
+     och filen utan sista radbrytningen, namnet NNN_<namn>;
+  7. versionen i list_migrations, md5 av den lagrade satsen (statements[1]) = md5 av körtexten, en sats;
+  8. självtesterna i drift (N/N);
+  9. DDL-loggen (217): varje rad under körningen bär markören. Med 253:s DDL-vakt blir en körning utan Tobias ja
+     på drift_migration (senaste 24 timmarna) ett incidentärende; det redovisas som känt brus, inte som fel;
+ 10. advisors mot förväntat läge (oförändrat, eller vad driftordningen anger: "Advisors väntas bli a/b/c/d");
+ 11. väntande larm efter körningen listas.
+
+--kvitto-skriv (jobbet bygg, ingen hemlighet, ingen token): kvittot, STATUS.json (NNN till i_drift),
+  KARTA.migration/KARTA.datum och `node sites-admin/build.mjs`. De byggda filerna laddas upp som artefakt.
+
+--kvitto-pr (jobbet kvitto, bara GITHUB_TOKEN): skriver kvittot på nytt utan byggkod, läser byggets filer ur
+  artefakten som data och öppnar kvitto-PR:en. Claude mergar den efter grön CI.
+
+Nyckeln läses bara ur miljön, skickas bara i Authorization-huvudet till api.supabase.com och skrivs aldrig ut.
+SQL-fel skrivs aldrig ordagrant (sakert_fel), och självtesternas svar bär bara räkneverk (_rakneverk).
+"""
+import argparse
+import base64
+import datetime
+import hashlib
+import json
+import os
+import re
+import secrets
+import stat
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
+PROJEKT_REF = "zxxxmxrhvhxpvgqebqhb"
+API = "https://api.supabase.com/v1/projects/%s"
+MILJO = "zeus-drift"
+AGARE = "Carneteg"   # Tobias GitHub-konto; den enda som godkänner körningen
+MIGRATIONER = ROOT / "supabase" / "migrations"
+STATUS = MIGRATIONER / "STATUS.json"
+KARTA = ROOT / "sites-admin" / "v3" / "src" / "js" / "56-karta.js"
+KVITTO_GREN = "zeus-drift-godkand/kvitto-"
+NUMMER = re.compile(r"^[0-9]{3}$")
+FILNAMN = re.compile(r"^([0-9]{3})_([a-z0-9_]+)\.sql$")
+SHA = re.compile(r"^[0-9a-f]{40}$")
+RUN_ID = re.compile(r"^[0-9]{1,20}$")
+MAX_ANTAL = 10
+# Självtestsvaret: en migration kan skapa många självtester (252 har 19), så svaret kortas inte under 4000 tecken.
+SVAR_MAX = 4000
+TORR_OK, TORR_FEL = "zeus_drift_torr_ok", "zeus_drift_torr_fel"
+TEST_OK, TEST_FEL = "zeus_drift_sjalvtest_ok", "zeus_drift_sjalvtest_fel"
+# Advisors i fyra hinkar, som timpasset och kvittona räknar dem: RLS utan policy (INFO), ERROR,
+# security definer körbar för authenticated (WARN) och läckta lösenord (WARN). Allt annat räknas som övrigt
+# och får inte ändras av en körning.
+BASLINJE_FORE_253 = (13, 0, 137, 1)
+BASLINJE_EFTER_253 = (13, 0, 138, 1)
+ADVISORS_VANTAS = re.compile(r"Advisors väntas bli ([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)", re.I)
+DESTRUKTIV = re.compile(r"\b(drop|delete|truncate)\b", re.I)
+SJALVTEST = re.compile(r"\bcreate\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(zeus_selftest_[a-z0-9_]+)\s*\(\s*\)",
+                       re.I)
+# Förutsättningar: en lista med tresiffriga nummer efter "kräver" eller "kör(s) (direkt) efter".
+_LISTA = r"((?:[0-9]{3})(?:(?:\s*,\s*|\s+och\s+(?:efter\s+)?|\s+eller\s+)[0-9]{3})*)"
+KRAVER_STATUS = re.compile(r"(?:\bkräver|\bkörs?\s+(?:direkt\s+)?efter)\s+" + _LISTA, re.I)
+# Radbrytning görs om till mellanslag först, så att en lista som bryts över två kommentarsrader läses hel.
+RADER_SQL = ("select set_config('zeus.drift_rader', coalesce((select string_agg(schemaname || '.' || relname || ': ' ||"
+             " n_tup_upd || ' uppdaterade, ' || n_tup_del || ' borttagna', '; ' order by relname)"
+             " from pg_stat_xact_user_tables where n_tup_upd > 0 or n_tup_del > 0), 'inga'), true);")
+
+
+class Stopp(Exception):
+    """Flödet stannar. Före apply är inget ändrat; efter apply blir det ett STOPP-kvitto."""
+
+    def __init__(self, orsak):
+        super().__init__(orsak)
+        self.orsak = orsak
+
+
+# ---------------------------------------------------------------- nätverk
+
+def _http(url, method="GET", headers=None, body=None, timeout=120):
+    data = None if body is None else json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method=method, headers=dict(headers or {}))
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            return r.status, (json.loads(raw) if raw else None)
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try:
+            return e.code, json.loads(raw)
+        except Exception:
+            return e.code, {"message": raw.decode("utf-8", "replace")[:500]}
+    except (urllib.error.URLError, TimeoutError) as e:
+        return 0, {"message": "nätverksfel: %s" % type(e).__name__}
+
+
+def _meddelande(body):
+    if isinstance(body, dict):
+        for k in ("message", "error", "msg"):
+            if body.get(k):
+                return str(body[k])[:1500]
+    return json.dumps(body, ensure_ascii=False)[:1500] if body is not None else ""
+
+
+def sakert_fel(body):
+    """Felet från API:t utan dess text: SQLSTATE och högst 80 tecken, med citerade delar och långa ord maskade."""
+    msg = _meddelande(body)
+    m = re.search(r"\b(?=[0-9A-Z]*[0-9])([0-9A-Z]{5}):", msg)
+    kort = re.sub(r'"[^"]*"|\'[^\']*\'', "'***'", msg)
+    kort = re.sub(r"[A-Za-z0-9+/=_.\-]{16,}", "***", kort)
+    kort = re.sub(r"\s+", " ", kort).strip()[:80]
+    return "SQLSTATE %s: %s" % (m.group(1) if m else "okänt", kort)
+
+
+def lit(s):
+    """SQL-strängliteral (standard_conforming_strings är på i Supabase)."""
+    s = str(s)
+    if "\x00" in s:
+        raise ValueError("NUL i SQL-text")
+    return "'" + s.replace("'", "''") + "'"
+
+
+class Supabase:
+    """Management API. Token skickas bara i huvudet och finns aldrig i en sträng som skrivs ut."""
+
+    def __init__(self, token, ref=PROJEKT_REF, http=_http):
+        if not token:
+            raise Stopp("SUPABASE_ACCESS_TOKEN saknas i miljön zeus-drift")
+        self._h = {"Authorization": "Bearer " + token, "User-Agent": "zeus-drift-godkand"}
+        self.bas = API % ref
+        self.http = http
+
+    def fraga(self, sql, read_only=False):
+        """POST /database/query. Ger (status, body)."""
+        body = {"query": sql}
+        if read_only:
+            body["read_only"] = True
+        return self.http(self.bas + "/database/query", "POST", self._h, body)
+
+    def rader(self, sql):
+        code, body = self.fraga(sql, read_only=True)
+        if code not in (200, 201) or not isinstance(body, list):
+            raise Stopp("läsningen misslyckades (HTTP %s): %s" % (code, sakert_fel(body)))
+        return body
+
+    def migrationer(self):
+        code, body = self.http(self.bas + "/database/migrations", "GET", self._h)
+        if code != 200 or not isinstance(body, list):
+            raise Stopp("list_migrations misslyckades (HTTP %s): %s" % (code, sakert_fel(body)))
+        return body
+
+    def apply(self, query, namn, nyckel):
+        """POST /database/migrations: kör texten och skriver posten i supabase_migrations.schema_migrations."""
+        h = dict(self._h)
+        h["Idempotency-Key"] = nyckel
+        return self.http(self.bas + "/database/migrations", "POST", h, {"query": query, "name": namn}, timeout=600)
+
+    def advisors(self):
+        code, body = self.http(self.bas + "/advisors/security", "GET", self._h)
+        if code != 200 or not isinstance(body, dict) or not isinstance(body.get("lints"), list):
+            raise Stopp("advisors kunde inte läsas (HTTP %s): %s" % (code, sakert_fel(body)))
+        return body["lints"]
+
+
+class GitHub:
+    def __init__(self, token, http=_http):
+        self._h = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                   "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "zeus-drift-godkand"}
+        self.http = http
+
+    def get(self, path):
+        return self.http("https://api.github.com/repos/" + REPO + path, "GET", self._h)
+
+    def post(self, path, body):
+        return self.http("https://api.github.com/repos/" + REPO + path, "POST", self._h, body)
+
+
+# ---------------------------------------------------------------- jobbet forbered (ingen hemlighet)
+
+def las_nummer(text):
+    """Indata `migration`: ett nummer NNN eller en kommalista, utan dubbletter, högst MAX_ANTAL."""
+    delar = [d.strip() for d in (text or "").split(",")]
+    if not delar or any(not NUMMER.match(d) for d in delar):
+        raise Stopp("migration ska vara tre siffror, eller en kommalista med tre siffror per nummer")
+    if len(set(delar)) != len(delar):
+        raise Stopp("samma nummer står två gånger i listan")
+    if len(delar) > MAX_ANTAL:
+        raise Stopp("högst %d migrationer per körning" % MAX_ANTAL)
+    return delar
+
+
+def migrationsfil(nr, rot=None):
+    katalog = (rot or ROOT) / "supabase" / "migrations"
+    filer = sorted(p for p in katalog.glob(nr + "_*.sql") if FILNAMN.match(p.name))
+    if len(filer) != 1:
+        raise Stopp("migration %s: %d filer supabase/migrations/%s_*.sql på main (exakt en krävs)"
+                    % (nr, len(filer), nr))
+    p = filer[0]
+    if p.is_symlink() or not p.is_file():
+        raise Stopp("migration %s: %s är inte en vanlig fil" % (nr, p.name))
+    return p
+
+
+def utan_kommentarer(text):
+    return "\n".join(rad.split("--", 1)[0] for rad in text.split("\n"))
+
+
+def sjalvtester(text):
+    """Självtesterna som filen skapar (zeus_selftest_* utan argument), i filens ordning, utan kommentarer."""
+    ut = []
+    for m in SJALVTEST.finditer(utan_kommentarer(text)):
+        namn = m.group(1).lower()
+        if namn not in ut:
+            ut.append(namn)
+    return ut
+
+
+def destruktiva_rader(text):
+    """Varje rad med drop, delete eller truncate (även kommentarer), med radnummer."""
+    return [(i, rad.rstrip()) for i, rad in enumerate(text.split("\n"), 1) if DESTRUKTIV.search(rad)]
+
+
+def forutsattningar(nr, text, status):
+    """Nummer som måste vara i drift före nr, där det går att läsa:
+    - driftordningen i STATUS.json för nr: "Kräver NNN, NNN och NNN", "Kör efter NNN";
+    - filen: "NNN kräver ..." (spärren överst) och "Driftordning: kräver ..." i huvudet.
+    Egna numret räknas aldrig."""
+    krav = set()
+    ordning = re.sub(r"\s+", " ", (status.get("driftordning") or {}).get(nr) or "")
+    for m in KRAVER_STATUS.finditer(ordning):
+        krav.update(re.findall(r"[0-9]{3}", m.group(1)))
+    fil = re.sub(r"\s*\n\s*(?:--\s*)?", " ", text)
+    for m in re.finditer(r"(?:\b%s\s+kräver|Driftordning:\s*kräver|\bKörs?\s+(?:direkt\s+)?efter)\s+%s"
+                         % (re.escape(nr), _LISTA), fil, re.I):
+        krav.update(re.findall(r"[0-9]{3}", m.group(1)))
+    krav.discard(nr)
+    return sorted(krav)
+
+
+def forbered(nummer, status=None, rot=None):
+    """Prövar listan mot main. Ger planen: en post per migration, i ordning."""
+    rot = rot or ROOT
+    if status is None:
+        status = json.loads((rot / "supabase" / "migrations" / "STATUS.json").read_text(encoding="utf-8"))
+    i_drift = set(status.get("i_drift") or [])
+    ej = list(status.get("ej_i_drift") or [])
+    plan, fore = [], set(i_drift)
+    for nr in nummer:
+        if nr in i_drift:
+            raise Stopp("%s står redan under i_drift i STATUS.json" % nr)
+        if nr not in ej:
+            raise Stopp("%s står inte under ej_i_drift i STATUS.json" % nr)
+        p = migrationsfil(nr, rot)
+        data = p.read_bytes()
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise Stopp("%s är inte UTF-8" % p.name) from None
+        if "\x00" in text:
+            raise Stopp("%s har NUL" % p.name)
+        krav = forutsattningar(nr, text, status)
+        saknas = [k for k in krav if k not in fore]
+        if saknas:
+            raise Stopp("%s kräver %s, som inte är i drift (och inte står före i listan)" % (nr, ", ".join(saknas)))
+        tester = sjalvtester(text)
+        if not tester:
+            raise Stopp("%s skapar inget självtest zeus_selftest_* utan argument; N/N kan inte prövas" % p.name)
+        plan.append({"nr": nr, "fil": p.relative_to(rot).as_posix(), "namn": p.name[:-4],
+                     "sha256": hashlib.sha256(data).hexdigest(), "storlek": len(data), "sjalvtester": tester,
+                     "destruktiva": destruktiva_rader(text), "kraver": krav, "text": text})
+        fore.add(nr)
+    return plan
+
+
+def plan_till_json(plan):
+    return json.dumps([{"nr": p["nr"], "fil": p["fil"], "sha256": p["sha256"]} for p in plan],
+                      separators=(",", ":"))
+
+
+def plan_md(plan, sha):
+    rader = ["## Zeus drift efter godkännande: vad du godkänner", "",
+             "main `%s`. Jobbet `kor` väntar på ditt godkännande i miljön `zeus-drift` och kör sedan "
+             "migrationerna nedan i den här ordningen. Första fel stoppar." % sha, ""]
+    for p in plan:
+        rader += ["### %s `%s`" % (p["nr"], p["fil"]), "",
+                  "| | |", "|---|---|",
+                  "| sha256 | `%s` |" % p["sha256"],
+                  "| Storlek | %d byte |" % p["storlek"],
+                  "| Kräver i drift | %s |" % (", ".join(p["kraver"]) or "inget som går att läsa"),
+                  "| Självtester | %s |" % ", ".join("`%s`" % t for t in p["sjalvtester"]), "",
+                  "Rader med drop, delete eller truncate (%d):" % len(p["destruktiva"]), ""]
+        if p["destruktiva"]:
+            rader.append("````text")
+            rader += ["%5d  %s" % (i, rad[:200]) for i, rad in p["destruktiva"][:300]]
+            if len(p["destruktiva"]) > 300:
+                rader.append("… %d rader till" % (len(p["destruktiva"]) - 300))
+            rader += ["````", ""]
+        else:
+            rader += ["inga", ""]
+    return "\n".join(rader) + "\n"
+
+
+# ---------------------------------------------------------------- körtext, md5 och självtester
+
+def marke(nr, run_id):
+    if not NUMMER.match(nr) or not RUN_ID.match(str(run_id)):
+        raise Stopp("ogiltigt nummer eller run-id")
+    return "%s Tobias godkände körningen i GitHub-miljön zeus-drift, run %s" % (nr, run_id)
+
+
+def korttext(fil_text, nr, run_id):
+    """Markörraden, en radbrytning och filen utan sista radbrytningen."""
+    text = fil_text[:-1] if fil_text.endswith("\n") else fil_text
+    return "select set_config('zeus.drift_ja','%s',true);\n%s" % (marke(nr, run_id), text)
+
+
+def md5(text):
+    return hashlib.md5(text.encode("utf-8")).hexdigest()
+
+
+def sha256(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def sjalvtest_block(tester, ok_ord, fel_ord, rader=False):
+    """Ett DO-block som kör självtesterna och alltid slutar med raise, så att inget blir kvar.
+    Meddelandet bär bara räkneverk per självtest (antal ok av antal rader), aldrig testets text."""
+    for t in tester:
+        if not re.match(r"^zeus_selftest_[a-z0-9_]+$", t):
+            raise Stopp("ogiltigt självtestnamn %r" % t)
+    delar = []
+    for t in tester:
+        delar.append(
+            "  select count(*), count(*) filter (where ok is not true) into n, nfel from public.%s();\n"
+            "  sammanf := sammanf || ' %s ' || (n - nfel) || '/' || n;\n"
+            "  if n = 0 or nfel > 0 then fel := fel || ' %s: ' || case when n = 0 then 'inga rader'"
+            " else nfel || ' av ' || n || ' rader inte ok' end; end if;\n"
+            % (t, t, t))
+    return ("do $zeus_drift_kontroll$\n"
+            "declare n bigint; nfel bigint; sammanf text := %s; fel text := '';\n"
+            "begin\n%s"
+            "  if fel = '' then raise exception '%s:%%', sammanf; end if;\n"
+            "  raise exception '%s:%% |%%', sammanf, fel;\n"
+            "end $zeus_drift_kontroll$;" % (
+                "'rader: ' || coalesce(current_setting('zeus.drift_rader', true), '?') || ' |'" if rader else "''",
+                "".join(delar), ok_ord, fel_ord))
+
+
+def torrkorning_sql(kortext, tester, ok_ord, fel_ord):
+    """Hela körtexten i begin … rollback. Det avslutande raise rullar tillbaka även om API:t inte gör det."""
+    return "begin;\n%s\n;\n%s\n%s\nrollback;" % (kortext, RADER_SQL, sjalvtest_block(tester, ok_ord, fel_ord, rader=True))
+
+
+def _rakneverk(text):
+    """Bara flödets egen sammanfattning: självtestnamn, tal och flödets egna ord. Allt annat maskas."""
+    ord_ok = re.compile(r"^(zeus_selftest_[a-z0-9_]+:?|[0-9]+(/[0-9]+)?|[0-9?]+|rader:?|av|inte|ok|inga|\|)$")
+    return " ".join(w if ord_ok.match(w) else "***" for w in text.split())
+
+
+def tolka_raise(code, body, ok_ord, fel_ord):
+    """Torrkörningen och självtesterna slutar alltid med ett fel. Bara markören med körningens nonce räknas som ok."""
+    msg = _meddelande(body)
+    if code in (200, 201):
+        return False, "körningen slutade utan det avslutande raise (inget rullades tillbaka?)"
+    if msg.count(ok_ord + ":") == 1 and fel_ord not in msg:
+        return True, _rakneverk(msg.split(ok_ord + ":", 1)[1].split("\n", 1)[0].strip())[:SVAR_MAX]
+    if msg.count(fel_ord + ":") == 1:
+        return False, _rakneverk(msg.split(fel_ord + ":", 1)[1].split("\n", 1)[0].strip())[:SVAR_MAX]
+    return False, sakert_fel(body)
+
+
+def alla_godkanda(svar, tester):
+    """Varje självtest står som a/a med a > 0 i sammanfattningen."""
+    for t in tester:
+        m = re.search(r"(?:^| )%s ([0-9]+)/([0-9]+)(?: |$)" % re.escape(t), svar)
+        if not m or m.group(1) != m.group(2) or m.group(2) == "0":
+            return False
+    return True
+
+
+def _maska(text):
+    return re.sub(r"[A-Za-z0-9+/=\-]{48,}", "***", str(text))
+
+
+# ---------------------------------------------------------------- advisors
+
+HINKAR = (("rls_enabled_no_policy", "INFO"), (None, "ERROR"),
+          ("authenticated_security_definer_function_executable", "WARN"), ("auth_leaked_password_protection", "WARN"))
+
+
+def advisor_hinkar(lints):
+    """(rls INFO, ERROR, security definer WARN, läckta lösenord WARN, övrigt)."""
+    r = [0, 0, 0, 0, 0]
+    for lint in lints:
+        namn, niva = lint.get("name"), lint.get("level")
+        if niva == "ERROR":
+            r[1] += 1
+        elif (namn, niva) == HINKAR[0]:
+            r[0] += 1
+        elif (namn, niva) == HINKAR[2]:
+            r[2] += 1
+        elif (namn, niva) == HINKAR[3]:
+            r[3] += 1
+        else:
+            r[4] += 1
+    return tuple(r)
+
+
+def hinkar_text(h):
+    return "%d/%d/%d/%d" % h[:4] + (" (+%d övriga)" % h[4] if len(h) > 4 and h[4] else "")
+
+
+def baslinje(i_drift):
+    return BASLINJE_EFTER_253 if "253" in i_drift else BASLINJE_FORE_253
+
+
+def forvantat_efter(nr, fore, status):
+    """Vad advisors ska visa efter nr: driftordningens "Advisors väntas bli a/b/c/d", annars oförändrat."""
+    m = ADVISORS_VANTAS.search((status.get("driftordning") or {}).get(nr) or "")
+    if m:
+        return tuple(int(x) for x in m.groups()) + (fore[4],)
+    if nr == "253":
+        return BASLINJE_EFTER_253 + (fore[4],)
+    return tuple(fore)
+
+
+# ---------------------------------------------------------------- läsningar i drift (bara select)
+
+def godkannande(gh, run_id):
+    """Tobias godkännande för just den här körningen i miljön zeus-drift. Ger användarnamnet."""
+    code, svar = gh.get("/actions/runs/%s/approvals" % run_id)
+    if code != 200 or not isinstance(svar, list):
+        raise Stopp("godkännandet kunde inte läsas (HTTP %s); inget körs" % code)
+    for a in svar:
+        user = (a.get("user") or {}).get("login")
+        miljoer = {(e or {}).get("name") for e in (a.get("environments") or [])}
+        if a.get("state") == "approved" and user == AGARE and MILJO in miljoer:
+            return user
+    raise Stopp("inget godkännande från %s i miljön %s för run %s; inget körs (är Tobias required reviewer?)"
+                % (AGARE, MILJO, run_id))
+
+
+def nodstopp(sb):
+    rader = sb.rader("select varde from zeus_installningar where nyckel = 'nodstopp'")
+    if len(rader) != 1 or rader[0].get("varde") not in (False, "false"):
+        if rader and rader[0].get("varde") in (True, "true"):
+            raise Stopp("nödstoppet är på")
+        raise Stopp("nödstoppet kunde inte läsas (fail-closed)")
+
+
+def har_arenden(sb):
+    """Sant när 253:s ärenden (och därmed 253:s DDL-vakt) finns i drift."""
+    r = sb.rader("select to_regclass('public.zeus_arende') is not null as finns")
+    return bool(r and r[0].get("finns") is True)
+
+
+def vantande_larm(sb, arenden):
+    """Väntande larm från ddl_vakt och merge_vakt: frågor (217) och, med 253, öppna ärenden."""
+    ut = []
+    for r in sb.rader("select left(id::text, 8) as id, fragat_av, left(rubrik, 120) as rubrik from zeus_agarbeslut"
+                      " where fragat_av in ('ddl_vakt', 'merge_vakt') and status = 'vantar' order by skapad_at"
+                      " limit 50"):
+        ut.append("fråga %s %s: %s" % (r.get("id"), r.get("fragat_av"), _maska(r.get("rubrik") or "")[:120]))
+    if arenden:
+        for r in sb.rader("select left(id::text, 8) as id, kalla, left(rubrik, 120) as rubrik, antal from zeus_arende"
+                          " where kalla in ('ddl_vakt', 'merge_vakt') and status in ('oppen', 'pagar')"
+                          " order by skapad_at limit 50"):
+            ut.append("ärende %s %s (%s gånger): %s" % (r.get("id"), r.get("kalla"), r.get("antal"),
+                                                       _maska(r.get("rubrik") or "")[:120]))
+    return ut
+
+
+def agarens_ja(sb, nr):
+    """Ja på drift_migration för nr (status ja) i beslutskön. Läses och skrivs ut; skrivs aldrig."""
+    return sb.rader("select left(id::text, 8) as id, status, besvarad_at::text as besvarad_at,"
+                    " (besvarad_at > now() - interval '24 hours') as inom_24h from zeus_agarbeslut"
+                    " where typ = 'drift_migration' and migration = %s and status = 'ja'"
+                    " order by besvarad_at desc nulls last limit 5" % lit(nr))
+
+
+# ---------------------------------------------------------------- jobbet kor
+
+class Korning:
+    def __init__(self, sb, gh, run_id, main, logg=print, nu=None):
+        if not RUN_ID.match(str(run_id)):
+            raise Stopp("ogiltigt run-id")
+        if not SHA.match(main or ""):
+            raise Stopp("ogiltig main-sha")
+        self.sb, self.gh, self.run_id, self.main = sb, gh, str(run_id), main
+        self.loggrader = []
+
+        def _logg(text):
+            self.loggrader.append(text)
+            logg(text)
+        self.logg = _logg
+        self.nu = nu or (lambda: datetime.datetime.now(datetime.timezone.utc))
+        self.kvitton = []
+        nonce = secrets.token_hex(16)
+        self.torr_ok, self.torr_fel = TORR_OK + "_" + nonce, TORR_FEL + "_" + nonce
+        self.test_ok, self.test_fel = TEST_OK + "_" + nonce, TEST_FEL + "_" + nonce
+
+    def kor(self, plan, godkand_plan, status):
+        """Kör planen i ordning. Första fel stoppar (Stopp)."""
+        if [(p["nr"], p["fil"], p["sha256"]) for p in plan] != [
+                (g.get("nr"), g.get("fil"), g.get("sha256")) for g in godkand_plan]:
+            raise Stopp("planen skiljer sig från den som jobbet forbered visade; inget körs")
+        godkand_av = godkannande(self.gh, self.run_id)
+        self.logg("godkänd av %s i miljön %s, run %s" % (godkand_av, MILJO, self.run_id))
+        nodstopp(self.sb)
+        i_drift = set(status.get("i_drift") or [])
+        fore = advisor_hinkar(self.sb.advisors())
+        bas = baslinje(i_drift)
+        if fore[:4] != bas:
+            raise Stopp("advisors före körningen är %s, baslinjen är %s; inget körs" % (hinkar_text(fore),
+                                                                                       hinkar_text(bas)))
+        self.logg("advisors före: %s" % hinkar_text(fore))
+        arenden = har_arenden(self.sb)
+        for rad in vantande_larm(self.sb, arenden) or ["inga"]:
+            self.logg("väntande larm före: %s" % rad)
+        for p in plan:
+            fore = self.en(p, godkand_av, fore, status)
+
+    def en(self, p, godkand_av, fore, status):
+        nr, namn = p["nr"], p["namn"]
+        if any(str(m.get("name", "")).startswith(nr + "_") for m in self.sb.migrationer()):
+            raise Stopp("%s finns redan i drift (list_migrations); inget körs" % nr)
+        arenden = har_arenden(self.sb)
+        ja = agarens_ja(self.sb, nr)
+        ja_id = ja[0].get("id") if ja else None
+        if ja:
+            for r in ja:
+                self.logg("%s: ja på drift_migration i beslutskön: %s, besvarad %s%s" % (
+                    nr, r.get("id"), r.get("besvarad_at"), "" if r.get("inom_24h") else " (äldre än 24 timmar)"))
+        elif arenden or nr == "253":
+            self.logg("%s: inget ja på drift_migration i beslutskön. 253:s DDL-vakt gör körningen till ett "
+                      "incidentärende (känt brus, se docs/zeus/DRIFT.md)." % nr)
+        kortext = korttext(p["text"], nr, self.run_id)
+        # Torrkörning.
+        code, body = self.sb.fraga(torrkorning_sql(kortext, p["sjalvtester"], self.torr_ok, self.torr_fel))
+        ok, torr = tolka_raise(code, body, self.torr_ok, self.torr_fel)
+        self.logg("%s torrkörning: %s %s" % (nr, "ok" if ok else "FEL", torr))
+        if not ok or not alla_godkanda(torr, p["sjalvtester"]):
+            raise Stopp("torrkörningen av %s misslyckades: %s; inget ändrat" % (nr, torr))
+        # Apply.
+        nodstopp(self.sb)
+        t0 = self.sb.rader("select clock_timestamp()::text as t")[0]["t"]
+        code, body = self.sb.apply(kortext, namn, "zeus-drift-godkand-%s-%s" % (nr, self.run_id))
+        if code not in (200, 201):
+            # Ett svar som inte kom fram (tidsgräns, nätverk) kan ändå ha installerat migrationen. Står den i
+            # list_migrations fortsätter kontrollerna, så att ett STOPP-kvitto eller ett kvitto skrivs.
+            if not any(m.get("name") == namn for m in self.sb.migrationer()):
+                raise Stopp("apply av %s misslyckades (HTTP %s): %s; inget ändrat" % (nr, code, sakert_fel(body)))
+            self.logg("%s: apply svarade HTTP %s men migrationen står i list_migrations; kontrollerna körs" % (
+                nr, code))
+        k = {"nr": nr, "namn": namn, "fil": p["fil"], "main": self.main, "run_id": self.run_id,
+             "godkand_av": godkand_av, "fil_sha256": p["sha256"], "md5": md5(kortext), "sha256": sha256(kortext),
+             "marke": marke(nr, self.run_id), "torr": torr, "installerad": self.nu(), "stopp": None,
+             "ja_fraga": ja_id, "advisors_fore": hinkar_text(fore)}
+        self.kvitton.append(k)
+        try:
+            version = [m for m in self.sb.migrationer() if m.get("name") == namn]
+            if len(version) != 1:
+                raise Stopp("%s syns %d gånger i list_migrations" % (namn, len(version)))
+            k["version"] = str(version[0].get("version"))
+            if not re.match(r"^[0-9]{14}$", k["version"]):
+                raise Stopp("oväntad version för %s" % namn)
+            # md5 av den lagrade satsen mot körtexten.
+            lagrad = self.sb.rader(
+                "select array_length(statements, 1) as n, md5(statements[1]) as m from"
+                " supabase_migrations.schema_migrations where version = %s and name = %s"
+                % (lit(k["version"]), lit(namn)))
+            if len(lagrad) != 1 or lagrad[0].get("n") != 1 or lagrad[0].get("m") != k["md5"]:
+                raise Stopp("den lagrade texten för %s är inte körtexten (md5 eller antal satser)" % nr)
+            k["md5_ok"] = True
+            # Självtesterna i drift.
+            code, body = self.sb.fraga(sjalvtest_block(p["sjalvtester"], self.test_ok, self.test_fel))
+            ok, svar = tolka_raise(code, body, self.test_ok, self.test_fel)
+            k["sjalvtest"] = svar
+            if not ok or not alla_godkanda(svar, p["sjalvtester"]):
+                raise Stopp("självtesterna i drift efter %s: %s" % (nr, svar))
+            k["sjalvtest_ok"] = True
+            # DDL-loggen (217): raderna under körningen.
+            ddl = self.sb.rader(
+                "select count(*)::int as alla,"
+                " count(*) filter (where drift_marke is not distinct from %s and not utanfor_flodet)::int as i_flodet,"
+                " count(*) filter (where drift_marke is not distinct from %s and utanfor_flodet)::int as egna_utanfor,"
+                " count(*) filter (where drift_marke is distinct from %s)::int as andra"
+                " from zeus_ddl_logg where tid >= %s::timestamptz"
+                % (lit(k["marke"]), lit(k["marke"]), lit(k["marke"]), lit(t0)))
+            d = ddl[0] if ddl else {}
+            k["ddl"] = {x: d.get(x) for x in ("alla", "i_flodet", "egna_utanfor", "andra")}
+            vakt253 = arenden or har_arenden(self.sb)
+            if not ddl or d.get("andra") != 0:
+                raise Stopp("DDL-loggen har rader utan körningens markör under %s: %s" % (nr, k["ddl"]))
+            if d.get("egna_utanfor"):
+                if not vakt253:
+                    raise Stopp("DDL-loggen räknar %s rader av körningen av %s som utanför flödet" % (
+                        d.get("egna_utanfor"), nr))
+                k["incident"] = True
+                self.logg("%s: %s DDL-rader blev incidentärende hos 253:s DDL-vakt (inget gällande ja på "
+                          "drift_migration); känt brus" % (nr, d.get("egna_utanfor")))
+            k["ddl_ok"] = True
+            # Advisors.
+            efter = advisor_hinkar(self.sb.advisors())
+            vantat = forvantat_efter(nr, fore, status)
+            k["advisors_efter"] = hinkar_text(efter)
+            if efter != vantat:
+                raise Stopp("advisors efter %s är %s, väntat %s" % (nr, hinkar_text(efter), hinkar_text(vantat)))
+            k["advisors_ok"] = True
+            k["larm_efter"] = vantande_larm(self.sb, vakt253)[:20]
+            for rad in k["larm_efter"] or ["inga"]:
+                self.logg("%s: väntande larm efter: %s" % (nr, rad))
+            self.logg("%s installerad som %s, version %s, md5 %s" % (nr, namn, k["version"], k["md5"]))
+            return efter
+        except Stopp as e:
+            k["stopp"] = e.orsak
+            raise
+        except Exception as e:  # noqa: BLE001 — oväntat fel efter apply räknas som stopp
+            k["stopp"] = "oväntat fel efter apply (%s)" % type(e).__name__
+            raise Stopp(k["stopp"]) from None
+
+
+# ---------------------------------------------------------------- kvittot
+
+def datum_av(k):
+    return k["installerad"].strftime("%Y-%m-%d")
+
+
+def kvitto_sokvag(k):
+    return "docs/reviews/MIGRATION-%s-DRIFT-%s%s.md" % (k["nr"], "STOPP-" if k["stopp"] else "", datum_av(k))
+
+
+def status_rad(k):
+    s = ("Driftsatt %s UTC av zeus-drift-godkand efter %s godkännande av run %s i GitHub-miljön zeus-drift, från main"
+         " %s, som Supabase-migration %s / %s. Markör zeus.drift_ja: '%s'. Lagrad md5 %s = markörraden plus filen"
+         " utan sista radbrytning. Torrkörning: %s. Självtest i drift: %s. Advisors %s. Kvitto: %s." % (
+             k["installerad"].strftime("%Y-%m-%d %H:%M"), k["godkand_av"], k["run_id"], k["main"][:8],
+             k.get("version", "?"), k["namn"], k["marke"], k["md5"], k["torr"], k.get("sjalvtest") or "–",
+             k.get("advisors_efter") or "?", kvitto_sokvag(k)))
+    if k.get("incident"):
+        s += " DDL-vakten (253) gjorde körningen till ett incidentärende: inget gällande ja på drift_migration."
+    return s
+
+
+def flytta_status(text, k):
+    """NNN från ej_i_drift sist i i_drift (i körordning, som kvittona gör), driftordningen får raden om driften."""
+    d = json.loads(text)
+    nr = k["nr"]
+    if nr not in d["ej_i_drift"] or nr in d["i_drift"]:
+        raise Stopp("%s står inte under ej_i_drift" % nr)
+    d["ej_i_drift"] = [x for x in d["ej_i_drift"] if x != nr]
+    d["i_drift"].append(nr)
+    gammal = re.sub(r"^\s*Ej i drift[.;]\s*", "", (d.get("driftordning") or {}).get(nr) or "")
+    d.setdefault("driftordning", {})[nr] = (gammal + " " if gammal else "") + status_rad(k)
+    return json.dumps(d, indent=2, ensure_ascii=False) + "\n"
+
+
+def uppdatera_karta(text, nr, datum):
+    ny, n = re.subn(r"(const KARTA=\{\n migration:')[0-9]+(',\n datum:')[0-9-]+(')",
+                    lambda m: "%s%s%s%s%s" % (m.group(1), nr, m.group(2), datum, m.group(3)), text, count=1)
+    if n != 1:
+        raise Stopp("KARTA.migration och KARTA.datum hittas inte i 56-karta.js")
+    return ny
+
+
+def kvitto_md(k):
+    """Kvittot beskriver det verkliga utfallet: varje kontroll som inte gjordes eller inte höll står som sådan."""
+    stopp = k.get("stopp")
+    ddl = k.get("ddl") or {}
+
+    def utfall(nyckel, text):
+        if k.get(nyckel):
+            return text
+        return "**inte godkänd**" if stopp else "inte kontrollerad"
+
+    if stopp:
+        lines = ["# STOPP: migration %s installerad men inte godkänd (%s)" % (k["nr"], datum_av(k)), "",
+                 "**Det här kvittot är inget godkännande och ska inte mergas som ett lyckat kvitto.** "
+                 "`zeus-drift-godkand` installerade migrationen, men en kontroll efter installationen höll inte: "
+                 "%s." % stopp, "",
+                 "- Numret står kvar under `ej_i_drift` i `STATUS.json`. Senare nummer i samma körning kördes inte.",
+                 "- Claude utreder och föreslår rättning eller återställning i en egen PR.", ""]
+    else:
+        lines = ["# Kvitto: %s i drift (%s)" % (k["nr"], datum_av(k)), "",
+                 "**Beslut:** %s godkände körningen (GitHub Actions run %s) i miljön `zeus-drift`. Godkännandet "
+                 "gällde den fil och den sha256 som jobbet `forbered` visade." % (k["godkand_av"], k["run_id"]), ""]
+    lines += [
+        "## Drift", "",
+        "| Bevis | Värde |", "|---|---|",
+        "| Fil | `%s` |" % k["fil"],
+        "| Filens sha256 (godkänd) | `%s` |" % k["fil_sha256"],
+        "| main | `%s` |" % k["main"],
+        "| Databas | `%s` |" % PROJEKT_REF,
+        "| Supabase-version | `%s` |" % (k.get("version") or "okänd"),
+        "| Namn | `%s` |" % k["namn"],
+        "| Installationstid | %s UTC |" % k["installerad"].strftime("%Y-%m-%d %H:%M:%S"),
+        "| Installation | Management API `POST /v1/projects/{ref}/database/migrations` (som `apply_migration`) |",
+        "", "Körtexten är markörraden, en radbrytning och filen utan sista radbrytning:", "",
+        "```sql", "select set_config('zeus.drift_ja','%s',true);" % k["marke"], "```", "",
+        "| Kontroll | Utfall |", "|---|---|",
+        "| Torrkörning (begin, körtext, självtester, raise, rollback) | %s |" % k["torr"],
+        "| Lagrad md5 = md5 av körtexten (`%s`), en sats | %s |" % (k["md5"], utfall("md5_ok", "lika")),
+        "| Självtest i drift | %s |" % utfall("sjalvtest_ok", k.get("sjalvtest") or "–"),
+        "| DDL-vakt | %s |" % utfall("ddl_ok", "%s rader med markören, %s räknade som incident, 0 andra" % (
+            ddl.get("alla", "?"), ddl.get("egna_utanfor", 0) or 0)),
+        "| Advisors före → efter | %s → %s |" % (k.get("advisors_fore") or "?",
+                                               utfall("advisors_ok", k.get("advisors_efter") or "?")),
+        "| Ja på drift_migration i beslutskön | %s |" % (k.get("ja_fraga") or "inget"), ""]
+    if k.get("incident"):
+        lines += ["## Känt brus: incidentärende", "",
+                  "253:s DDL-vakt godtar en körning med markören bara när Tobias ja på `drift_migration` för numret "
+                  "är högst 24 timmar gammalt. Det fanns inte, så körningen blev ett incidentärende (`zeus_arende`, "
+                  "källa `ddl_vakt`). Godkännandet i GitHub-miljön är beviset; ärendet stängs med hänvisning till "
+                  "det här kvittot. Följduppgift: en kvittotyp för miljögodkända körningar (docs/zeus/DRIFT.md).", ""]
+    if k.get("larm_efter"):
+        lines += ["## Väntande larm efter körningen", ""] + ["- %s" % r for r in k["larm_efter"]] + [""]
+    maskin = {
+        "verified_at": k["installerad"].strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "repository": REPO,
+        "main_commit": k["main"],
+        "migration_ledger": [{"version": k.get("version") or "okänd", "name": k["namn"],
+                              "checksum_md5": k["md5"], "sha256": k["sha256"],
+                              "checksum_avser": "markörraden plus %s på main_commit utan sista radbrytning" % k["fil"]}],
+        "edge_functions": [],
+        "database_checks": [{"namn": "självtester i drift", "utfall": k.get("sjalvtest") or "inte körda"},
+                            {"namn": "lagrad md5 = körtexten", "utfall": "pass" if k.get("md5_ok") else "fail"},
+                            {"namn": "DDL-vakt", "utfall": ("incident (känt brus)" if k.get("incident") else "pass")
+                             if k.get("ddl_ok") else "fail"}],
+        "security_checks": [{"namn": "Supabase advisors (security)",
+                             "utfall": "%s, väntat" % k.get("advisors_efter") if k.get("advisors_ok") else "fail"}],
+        "drift": "unexpected" if stopp else "none",
+        "evidence_refs": ["GitHub Actions run %s" % k["run_id"], "miljön zeus-drift, godkänd av %s" % k["godkand_av"],
+                          "supabase_migrations.schema_migrations %s" % (k.get("version") or "okänd")],
+        "verified_by": "zeus-drift-godkand (körning och kontroll); %s (godkännande i GitHub)" % k["godkand_av"],
+    }
+    lines += ["## Maskinläsbart kvitto (docs/DRIFTKVITTO.md)", "", "```json",
+              json.dumps(maskin, indent=2, ensure_ascii=False), "```", ""]
+    return "\n".join(lines)
+
+
+# Byggets filer: publicerad sökväg -> namnet i artefakten (platt, inga kataloger).
+BYGGDA = {"sites-admin/v3/index.html": "v3-index.html", "sites-admin/index.html": "index.html"}
+BYGGD_MAX = 8 * 1024 * 1024
+
+
+def skriv_kvitton(kvitton, bygg=True):
+    """Skriver kvittofilerna, STATUS.json och kartan i arbetsträdet. Ger listan med ändrade sökvägar.
+    bygg=True kör sites-admin/build.mjs; det sker bara i byggjobbet, som saknar nycklar och skrivtoken.
+    En migration som stoppades efter apply får bara ett STOPP-kvitto; STATUS.json och kartan rörs inte för den."""
+    if os.environ.get("SUPABASE_ACCESS_TOKEN"):
+        raise Stopp("kvittot skrivs aldrig i en process som har SUPABASE_ACCESS_TOKEN")
+    andrade = []
+    for k in kvitton:
+        p = ROOT / kvitto_sokvag(k)
+        if p.exists():
+            raise Stopp("%s finns redan" % kvitto_sokvag(k))
+        p.write_text(kvitto_md(k), encoding="utf-8")
+        andrade.append(kvitto_sokvag(k))
+    klara = [k for k in kvitton if not k["stopp"]]
+    if not klara:
+        return andrade
+    status = STATUS.read_text(encoding="utf-8")
+    for k in klara:
+        status = flytta_status(status, k)
+    STATUS.write_text(status, encoding="utf-8")
+    andrade.append(STATUS.relative_to(ROOT).as_posix())
+    karta = KARTA.read_text(encoding="utf-8")
+    ny = uppdatera_karta(karta, klara[-1]["nr"], datum_av(klara[-1]))
+    if ny != karta:
+        KARTA.write_text(ny, encoding="utf-8")
+        andrade.append(KARTA.relative_to(ROOT).as_posix())
+        if bygg:
+            r = subprocess.run(["node", "sites-admin/build.mjs"], cwd=ROOT, capture_output=True, text=True,
+                               timeout=120, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C"})
+            if r.returncode != 0:
+                raise Stopp("sites-admin/build.mjs misslyckades: %s" % r.stderr[-300:])
+            andrade += list(BYGGDA)
+    return andrade
+
+
+def spara_bygget(ut):
+    ut = Path(ut)
+    ut.mkdir(parents=True, exist_ok=True)
+    for kalla, namn in BYGGDA.items():
+        p = ROOT / kalla
+        if p.is_symlink() or not p.is_file():
+            raise Stopp("bygget saknar %s" % kalla)
+        (ut / namn).write_bytes(p.read_bytes())
+
+
+def las_bygget(katalog):
+    """Läser byggjobbets artefakt som data: bara de kända namnen, vanliga filer, högst BYGGD_MAX byte, UTF-8 utan NUL."""
+    katalog = Path(katalog)
+    if katalog.is_symlink() or not katalog.is_dir():
+        raise Stopp("byggets artefakt saknas")
+    if set(os.listdir(katalog)) != set(BYGGDA.values()):
+        raise Stopp("byggets artefakt har fel filer")
+    for kalla, n in BYGGDA.items():
+        st = os.lstat(katalog / n)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > BYGGD_MAX:
+            raise Stopp("byggets artefakt: %s är inte en vanlig fil av rimlig storlek" % n)
+        data = (katalog / n).read_bytes()
+        if b"\x00" in data:
+            raise Stopp("byggets artefakt: %s har NUL" % n)
+        try:
+            data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise Stopp("byggets artefakt: %s är inte UTF-8" % n) from None
+        mal = ROOT / kalla
+        if mal.is_symlink():
+            raise Stopp("utcheckningen har en länk i %s" % kalla)
+        mal.write_bytes(data)
+    return list(BYGGDA)
+
+
+# ---------------------------------------------------------------- kvittona mellan jobben
+
+KVITTO_FALT = {"nr": NUMMER, "namn": re.compile(r"^[0-9]{3}_[a-z0-9_]+$"),
+               "fil": re.compile(r"^supabase/migrations/[0-9]{3}_[a-z0-9_]+\.sql$"), "main": SHA, "run_id": RUN_ID,
+               "godkand_av": re.compile(r"^%s$" % AGARE), "fil_sha256": re.compile(r"^[0-9a-f]{64}$"),
+               "md5": re.compile(r"^[0-9a-f]{32}$"), "sha256": re.compile(r"^[0-9a-f]{64}$")}
+HINK_TEXT = re.compile(r"^[0-9]+/[0-9]+/[0-9]+/[0-9]+( \(\+[0-9]+ övriga\))?$")
+
+
+def kvitton_till_json(kvitton):
+    ut = []
+    for k in kvitton:
+        d = dict(k)
+        d["installerad"] = k["installerad"].strftime("%Y-%m-%dT%H:%M:%SZ")
+        ut.append(d)
+    return json.dumps(ut, ensure_ascii=False, separators=(",", ":"))
+
+
+def kvitton_fran_json(text):
+    """Läser kvittona från jobbet kor och prövar varje fält innan något skrivs."""
+    data = json.loads(text)
+    if not isinstance(data, list) or len(data) > MAX_ANTAL:
+        raise Stopp("kvittona har fel form")
+    ut = []
+    for d in data:
+        if not isinstance(d, dict):
+            raise Stopp("kvittona har fel form")
+        for falt, monster in KVITTO_FALT.items():
+            if not isinstance(d.get(falt), str) or not monster.match(d[falt]):
+                raise Stopp("kvittot har ett ogiltigt fält %s" % falt)
+        if d["marke"] != marke(d["nr"], d["run_id"]) or not d["namn"].startswith(d["nr"] + "_") \
+                or d["fil"] != "supabase/migrations/%s.sql" % d["namn"]:
+            raise Stopp("kvittot stämmer inte med sig självt")
+        d["installerad"] = datetime.datetime.strptime(d["installerad"], "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc)
+        for falt in ("torr", "sjalvtest", "stopp"):
+            if d.get(falt) is not None:
+                d[falt] = _maska(str(d[falt]).replace("|", "/").replace("\n", " ").replace("`", "'"))[:SVAR_MAX]
+        if d.get("version") is not None and not re.match(r"^[0-9]{14}$", str(d["version"])):
+            d["version"] = None
+        if d.get("ja_fraga") is not None and not re.match(r"^[0-9a-f]{8}$", str(d["ja_fraga"])):
+            d["ja_fraga"] = None
+        for falt in ("advisors_fore", "advisors_efter"):
+            if d.get(falt) is not None and not HINK_TEXT.match(str(d[falt])):
+                d[falt] = None
+        ddl = d.get("ddl") or {}
+        d["ddl"] = {x: int(ddl[x]) for x in ("alla", "i_flodet", "egna_utanfor", "andra")
+                    if isinstance(ddl.get(x), int)}
+        d["larm_efter"] = [_maska(str(x).replace("`", "'").replace("|", "/"))[:200]
+                           for x in (d.get("larm_efter") or [])][:20]
+        for falt in ("md5_ok", "sjalvtest_ok", "ddl_ok", "advisors_ok", "incident"):
+            d[falt] = d.get(falt) is True
+        ut.append(d)
+    return ut
+
+
+TILLATNA_KVITTOFILER = re.compile(
+    r"^(docs/reviews/MIGRATION-[0-9]{3}-DRIFT-(STOPP-)?[0-9]{4}-[0-9]{2}-[0-9]{2}\.md|supabase/migrations/STATUS\.json"
+    r"|sites-admin/v3/src/js/56-karta\.js|sites-admin/v3/index\.html|sites-admin/index\.html)$")
+
+
+def andrade_kvittofiler():
+    r = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT, capture_output=True,
+                       text=True, timeout=60)
+    if r.returncode != 0:
+        raise Stopp("git status misslyckades")
+    filer = [rad[3:].strip() for rad in r.stdout.splitlines() if rad.strip()]
+    fel = [f for f in filer if not TILLATNA_KVITTOFILER.match(f)]
+    if fel:
+        raise Stopp("kvittosteget ändrade filer utanför listan: %s" % ", ".join(fel[:5]))
+    if not filer:
+        raise Stopp("kvittosteget ändrade inga filer")
+    return filer
+
+
+def kvitto_pr(gh, kvitton, token, andrade):
+    """Committar, pushar och öppnar PR:en. Kör ingen kod ur repot."""
+    nr = "-".join(k["nr"] for k in kvitton)
+    gren = KVITTO_GREN + nr + "-run-" + kvitton[-1]["run_id"]
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("RUNNER_TEMP", "/tmp"),
+           "LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+           "GIT_AUTHOR_NAME": "Zeus drift", "GIT_AUTHOR_EMAIL": "zeus-drift@users.noreply.github.com",
+           "GIT_COMMITTER_NAME": "Zeus drift", "GIT_COMMITTER_EMAIL": "zeus-drift@users.noreply.github.com"}
+    basic = base64.b64encode(("x-access-token:" + token).encode()).decode()
+    env.update({"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+                "GIT_CONFIG_VALUE_0": "AUTHORIZATION: basic " + basic,
+                "GIT_CONFIG_KEY_1": "core.hooksPath", "GIT_CONFIG_VALUE_1": os.devnull})
+
+    def g(*args):
+        r = subprocess.run(["git", *args], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            raise Stopp("git %s misslyckades: %s" % (args[0], _maska(r.stderr.strip()[-300:])))
+
+    stopp = [k for k in kvitton if k["stopp"]]
+    g("checkout", "-b", gren)
+    g("add", "--", *andrade)
+    if stopp:
+        rubrik = "STOPP: migration %s installerad men inte godkänd (zeus-drift-godkand)" % ", ".join(
+            k["nr"] for k in stopp)
+    else:
+        rubrik = "Kvitto: %s i drift (Tobias godkände run %s)" % (", ".join(k["nr"] for k in kvitton),
+                                                                 kvitton[-1]["run_id"])
+    g("commit", "-m", rubrik)
+    g("push", "https://github.com/%s.git" % REPO, "HEAD:refs/heads/" + gren)
+    if stopp:
+        text = ["**STOPP. Mergas inte som ett lyckat kvitto.** `zeus-drift-godkand` installerade %s, men en kontroll "
+                "efter installationen höll inte. Numren står kvar under `ej_i_drift`." %
+                ", ".join(k["nr"] for k in stopp), ""]
+    else:
+        text = ["%s godkände körningen (run %s) i miljön `zeus-drift`. `zeus-drift-godkand` installerade %s, och alla "
+                "kontroller efter installationen höll." % (kvitton[-1]["godkand_av"], kvitton[-1]["run_id"],
+                                                           ", ".join(k["nr"] for k in kvitton)), ""]
+    for k in kvitton:
+        text.append("- %s `%s`: version %s, md5 `%s`, självtest %s, advisors %s%s%s." % (
+            k["nr"], k["namn"], k.get("version") or "okänd", k["md5"], k.get("sjalvtest") or "–",
+            k.get("advisors_efter") or "?", ", incidentärende hos DDL-vakten (känt brus)" if k.get("incident") else "",
+            (", **STOPP: %s**" % k["stopp"]) if k["stopp"] else ""))
+    text += ["", "Kvittot ändrar bara docs/reviews, STATUS.json och kartan. PR:en är skapad med workflowets token, "
+             "så CI startar först vid nästa push till grenen. Claude mergar efter grön CI."]
+    code, svar = gh.post("/pulls", {"title": rubrik, "head": gren, "base": "main", "body": "\n".join(text),
+                                    "draft": bool(stopp)})
+    if code != 201:
+        raise Stopp("kvitto-PR:en kunde inte skapas (HTTP %s)" % code)
+    return svar.get("number")
+
+
+# ---------------------------------------------------------------- main
+
+def _skriv_utdata(namn, varde):
+    fil = os.environ.get("GITHUB_OUTPUT")
+    if fil:
+        if "\n" in varde:
+            raise Stopp("utdata får inte ha radbrytning")
+        with open(fil, "a", encoding="utf-8") as f:
+            f.write("%s=%s\n" % (namn, varde))
+
+
+def _sammanfattning(text):
+    fil = os.environ.get("GITHUB_STEP_SUMMARY")
+    if fil:
+        try:
+            with open(fil, "a", encoding="utf-8") as f:
+                f.write(text)
+        except OSError:
+            pass
+
+
+def _main_sha():
+    sha = os.environ.get("GITHUB_SHA", "")
+    if not SHA.match(sha):
+        raise Stopp("GITHUB_SHA saknas")
+    return sha
+
+
+def main_forbered():
+    if os.environ.get("SUPABASE_ACCESS_TOKEN") or os.environ.get("GITHUB_TOKEN"):
+        print("FEL: jobbet forbered ska inte ha nycklar", file=sys.stderr)
+        return 1
+    try:
+        nummer = las_nummer(os.environ.get("ZEUS_DRIFT_MIGRATION", ""))
+        plan = forbered(nummer)
+        sha = _main_sha()
+        _skriv_utdata("plan", plan_till_json(plan))
+        _sammanfattning(plan_md(plan, sha))
+    except Stopp as e:
+        print("STOPP: " + e.orsak, file=sys.stderr)
+        _sammanfattning("## Zeus drift efter godkännande\n\nSTOPP före godkännandet: %s\n" % _maska(e.orsak))
+        return 1
+    for p in plan:
+        print("%s %s sha256 %s, %d byte, %d rader med drop/delete/truncate" % (
+            p["nr"], p["fil"], p["sha256"], p["storlek"], len(p["destruktiva"])))
+    return 0
+
+
+def main_kor():
+    token = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
+    if os.environ.get("SUPABASE_PROJECT_REF", PROJEKT_REF) != PROJEKT_REF:
+        print("FEL: fel projekt-ref", file=sys.stderr)
+        return 1
+    d = None
+    kod = 0
+    try:
+        nummer = las_nummer(os.environ.get("ZEUS_DRIFT_MIGRATION", ""))
+        godkand_plan = json.loads(os.environ.get("ZEUS_DRIFT_PLAN", "") or "null")
+        if not isinstance(godkand_plan, list):
+            raise Stopp("planen från jobbet forbered saknas")
+        status = json.loads(STATUS.read_text(encoding="utf-8"))
+        plan = forbered(nummer, status)
+        sb = Supabase(token)
+        gh = GitHub(os.environ.get("GITHUB_TOKEN", ""))
+        d = Korning(sb, gh, os.environ.get("GITHUB_RUN_ID", ""), _main_sha())
+        d.kor(plan, godkand_plan, status)
+    except Stopp as e:
+        print("STOPP: " + e.orsak, file=sys.stderr)
+        if d is not None:
+            d.loggrader.append("STOPP: " + e.orsak)
+        kod = 1
+    if d is not None and d.kvitton:
+        _skriv_utdata("kvitton", kvitton_till_json(d.kvitton))
+    rader = ["## Zeus drift efter godkännande: körningen", ""]
+    rader += ["- %s" % _maska(l)[:300] for l in (d.loggrader if d else [])[-60:]]
+    rader.append("- utfall: %s" % ("STOPP" if kod else "ok"))
+    _sammanfattning("\n".join(rader) + "\n")
+    return kod
+
+
+def _las_kvitton():
+    text = os.environ.get("ZEUS_DRIFT_KVITTON", "").strip()
+    return kvitton_fran_json(text) if text else []
+
+
+def main_kvitto_skriv(bygg_ut):
+    if os.environ.get("SUPABASE_ACCESS_TOKEN") or os.environ.get("GITHUB_TOKEN"):
+        print("FEL: byggjobbet ska inte ha SUPABASE_ACCESS_TOKEN eller GITHUB_TOKEN", file=sys.stderr)
+        return 1
+    try:
+        kvitton = _las_kvitton()
+        if not kvitton:
+            print("Inga kvitton.")
+            return 1
+        andrade = skriv_kvitton(kvitton, bygg=True)
+        spara_bygget(bygg_ut)
+    except Stopp as e:
+        print("FEL: " + e.orsak, file=sys.stderr)
+        return 1
+    print("skrev %d filer" % len(andrade))
+    return 0
+
+
+def main_kvitto_pr(bygg):
+    if os.environ.get("SUPABASE_ACCESS_TOKEN"):
+        print("FEL: kvittojobbet ska inte ha SUPABASE_ACCESS_TOKEN", file=sys.stderr)
+        return 1
+    try:
+        kvitton = _las_kvitton()
+        if not kvitton:
+            print("Inga kvitton.")
+            return 1
+        skrivna = skriv_kvitton(kvitton, bygg=False)
+        if KARTA.relative_to(ROOT).as_posix() in skrivna:
+            las_bygget(bygg)
+        token = os.environ.get("GITHUB_TOKEN", "")
+        nr = kvitto_pr(GitHub(token), kvitton, token, andrade_kvittofiler())
+    except Stopp as e:
+        print("FEL: " + e.orsak, file=sys.stderr)
+        return 1
+    print("kvitto-PR #%s" % nr)
+    _sammanfattning("- kvitto-PR #%s\n" % nr)
+    return 1 if any(k["stopp"] for k in kvitton) else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    lage = ap.add_mutually_exclusive_group(required=True)
+    lage.add_argument("--forbered", action="store_true", help="jobbet forbered: pröva listan och visa vad som godkänns")
+    lage.add_argument("--kor", action="store_true", help="jobbet kor: torrkörning, apply och kontroller")
+    lage.add_argument("--kvitto-skriv", action="store_true", help="byggjobbet: kvitto, STATUS, karta och bygget")
+    lage.add_argument("--kvitto-pr", action="store_true", help="kvittojobbet: kvitto-PR:en")
+    ap.add_argument("--bygg", default=None, help="katalogen för byggets artefakt (utanför arbetsytan)")
+    a = ap.parse_args(argv)
+    if a.forbered:
+        return main_forbered()
+    if a.kor:
+        return main_kor()
+    if not a.bygg:
+        print("FEL: --bygg krävs", file=sys.stderr)
+        return 1
+    if a.kvitto_skriv:
+        return main_kvitto_skriv(a.bygg)
+    return main_kvitto_pr(a.bygg)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,85 @@
+# Migration i drift efter Tobias godkännande i GitHub
+
+*Tobias 2026-11-06: han vill inte behöva vara på plats vid en viss tid för Supabases bekräftelser.
+Workflow: `.github/workflows/zeus-drift-godkand.yml`, kod: `scripts/zeus_drift_godkand.py`, prov:
+`tests/test_zeus_drift_godkand.py`.*
+
+**Så körs det:** Claude startar workflowet med numret (Actions → Zeus drift efter godkännande → Run workflow,
+`migration` = `NNN` eller `NNN,MMM`). Tobias trycker **Approve** i GitHub-appen när det passar honom.
+
+Ingen automatisk klassning. Varje körning väntar på Tobias godkännande av just den körningen, och flödet är det i
+[SAMARBETE.md](../SAMARBETE.md), "Drift av migrationer från 2026-11-04". Kvittot följer
+[DRIFTKVITTO.md](../DRIFTKVITTO.md).
+
+## Det Tobias gör en gång
+
+I GitHub: **Settings → Environments → zeus-drift**.
+
+1. **Required reviewers:** bocka i och lägg till dig själv (`Carneteg`). Spara.
+2. **Prevent self-review: lämna AV.** Claude startar körningen från ditt konto, så du räknas som den som startade.
+   Med spärren på kan ingen godkänna.
+3. **Deployment branches and tags:** "Selected branches and tags" med bara `main` (enligt #555 redan gjort;
+   kontrollera).
+4. Hemligheten `SUPABASE_ACCESS_TOKEN` ska finnas under miljöns secrets (enligt #555 redan gjort).
+
+Saknas steg 1 startar jobbet utan att vänta. Därför prövar jobbet `kor` först att GitHub har ett godkännande från
+`Carneteg` i miljön `zeus-drift` för körningen (`actions/runs/<id>/approvals`). Finns det inte körs ingenting.
+
+## Vad som händer
+
+| Jobb | Miljö och nycklar | Vad |
+|---|---|---|
+| `forbered` | ingen | Exakt en `supabase/migrations/NNN_*.sql` på main, NNN under `ej_i_drift`, de förutsättningar som går att läsa ("kräver NNN", "kör efter NNN" i driftordningen, "NNN kräver …" i filen) under `i_drift` eller tidigare i listan, och minst ett självtest `zeus_selftest_*` i filen. Jobbsammanfattningen visar sha256, storlek, självtester och varje rad med drop, delete eller truncate. Det är det du godkänner. |
+| `kor` | `zeus-drift`, `SUPABASE_ACCESS_TOKEN` bara i körsteget, `concurrency: zeus-drift` utan cancel-in-progress | Väntar på ditt godkännande. Prövar godkännandet och att filen har samma sha256 som visades, att nödstoppet är av och att advisors är 13/0/137/1 (13/0/138/1 när 253 är i drift). Listar väntande larm från `ddl_vakt` och `merge_vakt`. Sedan per migration, i ordning, stopp vid första fel: inte redan i drift, torrkörning, apply, md5, självtester, DDL-loggen, advisors, larm. |
+| `bygg` | ingen | Kvittot, `STATUS.json` (NNN till `i_drift`) och `KARTA.migration`/`KARTA.datum`, `node sites-admin/build.mjs`. Bara de byggda filerna laddas upp som artefakt. |
+| `kvitto` | bara `GITHUB_TOKEN` | Skriver kvittot på nytt utan byggkod, läser byggets filer som data och öppnar kvitto-PR:en. CI startar först vid nästa push (workflowets token); Claude uppdaterar grenen och mergar efter grön CI. |
+
+**Torrkörning:** `begin;`, markörraden, hela filen, självtesterna och ett avslutande `raise`, `rollback;`, genom
+`POST /v1/projects/{ref}/database/query`. Det avslutande raise gör att allt rullas tillbaka även om API:t skulle
+committa. Självtesternas svar bär bara räkneverk (N/N per självtest) och en nonce per körning.
+
+**Apply:** `POST /v1/projects/{ref}/database/migrations` med `{"query": körtexten, "name": "NNN_namn"}` och
+`Idempotency-Key: zeus-drift-godkand-NNN-<run_id>`. Det är samma endpoint som `apply_migration` använder: den kör
+texten och skriver posten i `supabase_migrations.schema_migrations`. Körtexten är
+
+```sql
+select set_config('zeus.drift_ja','NNN Tobias godkände körningen i GitHub-miljön zeus-drift, run <run_id>',true);
+```
+
+följd av en radbrytning och filen utan sista radbrytningen. Supabase dokumenterar att endpointen bara är öppen för
+vissa konton. Svarar den 403 stoppar körningen före varje ändring (torrkörningen är redan tillbakarullad).
+
+**Kontroller efter apply:** versionen i `list_migrations`; `md5(statements[1])` i
+`supabase_migrations.schema_migrations` lika med md5 av körtexten och exakt en sats; självtesterna N/N; DDL-loggen
+(217) har bara rader med körningens markör; advisors i fyra hinkar (RLS utan policy INFO / ERROR / security definer
+för authenticated WARN / läckta lösenord WARN, övriga får inte ändras) lika med läget före, eller med
+driftordningens "Advisors väntas bli a/b/c/d" (253: 13/0/138/1). Ett fel efter apply ger ett STOPP-kvitto som utkast,
+numret står kvar under `ej_i_drift`, och senare nummer i listan körs inte.
+
+Nyckeln skrivs aldrig ut: den maskeras i steget, skickas bara i Authorization-huvudet till api.supabase.com, och
+SQL-fel visas bara som SQLSTATE och en maskad kortversion.
+
+## Under 253: incidentärende utan ja i beslutskön
+
+Före 253 godtar `zeus_ddl_vakt` (217) en körning genom Management API med markören. Med 253 i drift godtar den en
+markerad körning **bara när Tobias ja på `drift_migration` för numret är högst 24 timmar gammalt** (status ja, svar
+ja, besvarad de senaste 24 timmarna). Godkännandet i GitHub-miljön syns inte för databasen. Utan ett sådant ja blir
+körningen ett **incidentärende** i `zeus_arende` (källa `ddl_vakt`), inte en fråga i kön.
+
+- Workflowet skriver ut ett ja på `drift_migration` för numret om det finns, men skriver aldrig ett ägarsvar och
+  markerar ingen fråga. Det gör Claude efter körningen.
+- Ett incidentärende för körningens egen markör räknas som känt brus i kvittot, inte som fel. En DDL-rad utan
+  markören stoppar alltid.
+- Kör 253 själv: ställ först en fråga `drift_migration` för 253 och låt Tobias svara ja i beslutskön inom 24 timmar
+  före körningen (STATUS.json för 253), annars blir 253:s egen DDL efter den nya vakten ett incidentärende.
+- **Följduppgift:** en kvittotyp för miljögodkända körningar, så att `zeus_ddl_vakt` kan godta en körning som har
+  GitHub-godkännandet som underlag i stället för att öppna ett ärende. Den kräver en egen C-listad migration
+  (larmen i 217).
+
+## Gränser
+
+- Bara `workflow_dispatch` på main, högst tio nummer per körning, inga dubbletter.
+- Baslinjen för advisors står i koden. En ny baslinje är en kodändring (C-listan: `.github/workflows/` och den här
+  filen).
+- GitHub håller en körning åt gången i gruppen `zeus-drift` och högst en väntande; startas en tredje ersätts den
+  väntande. Starta därför en körning i taget.

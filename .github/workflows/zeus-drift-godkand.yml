@@ -1,0 +1,136 @@
+name: Zeus drift efter godkännande
+
+# Tobias 2026-11-06: en mergad migration körs i drift först när Tobias har godkänt just den körningen i
+# GitHub-miljön zeus-drift (required reviewer). Han behöver inte vara på plats vid en viss tid: Claude startar
+# körningen och Tobias trycker Approve i GitHub-appen när det passar. Ingen automatisk klassning.
+# Se docs/zeus/DRIFT.md.
+#
+# - forbered: ingen miljö, ingen hemlighet, ingen token. Prövar listan mot main och visar filens sha256, storlek,
+#   självtester och raderna med drop, delete eller truncate i jobbsammanfattningen.
+# - kor: miljön zeus-drift (bara main, Tobias som required reviewer) och den enda hemligheten
+#   SUPABASE_ACCESS_TOKEN, bara i körsteget. Prövar att Tobias godkännande finns för körningen, torrkör, kör apply
+#   och kontrollerar md5, självtester, DDL-vakten och advisors. En körning åt gången (concurrency zeus-drift).
+# - bygg: ingen miljö, ingen hemlighet, bara läsrätt. Skriver kvittot och bygger kartan (sites-admin/build.mjs) och
+#   laddar upp bara de byggda filerna som artefakt.
+# - kvitto: bara GITHUB_TOKEN. Skriver kvittot på nytt utan byggkod, läser byggets filer som data och öppnar
+#   kvitto-PR:en. Claude mergar den efter grön CI.
+# - Indata går in via miljövariabler, aldrig interpolerade i skalet. Hemligheten maskeras och skrivs aldrig ut.
+on:
+  workflow_dispatch:
+    inputs:
+      migration:
+        description: 'Migration att köra: NNN, eller en kommalista (körs i ordning, stopp vid första fel)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  forbered:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      plan: ${{ steps.forbered.outputs.plan }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Pröva migrationen mot main och visa vad som godkänns
+        id: forbered
+        env:
+          ZEUS_DRIFT_MIGRATION: ${{ inputs.migration }}
+        run: python3 -I scripts/zeus_drift_godkand.py --forbered
+
+  kor:
+    needs: forbered
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: zeus-drift
+    concurrency:
+      group: zeus-drift
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      kvitton: ${{ steps.kor.outputs.kvitton }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Torrkörning, apply och kontroller (efter Tobias godkännande)
+        id: kor
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_PROJECT_REF: zxxxmxrhvhxpvgqebqhb
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ZEUS_DRIFT_MIGRATION: ${{ inputs.migration }}
+          ZEUS_DRIFT_PLAN: ${{ needs.forbered.outputs.plan }}
+        run: |
+          echo "::add-mask::${SUPABASE_ACCESS_TOKEN}"
+          python3 -I scripts/zeus_drift_godkand.py --kor
+
+  bygg:
+    needs: kor
+    if: always() && github.ref == 'refs/heads/main' && needs.kor.outputs.kvitton != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Skriv kvittot och bygg kartan (ingen nyckel och ingen token)
+        env:
+          ZEUS_DRIFT_KVITTON: ${{ needs.kor.outputs.kvitton }}
+        run: python3 -I scripts/zeus_drift_godkand.py --kvitto-skriv --bygg "$RUNNER_TEMP/zeus-drift-godkand-bygg"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zeus-drift-godkand-bygg
+          path: ${{ runner.temp }}/zeus-drift-godkand-bygg/
+          if-no-files-found: error
+          retention-days: 1
+
+  kvitto:
+    needs: [kor, bygg]
+    if: always() && github.ref == 'refs/heads/main' && needs.kor.outputs.kvitton != '' && needs.bygg.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: zeus-drift-godkand-bygg
+          path: ${{ runner.temp }}/zeus-drift-godkand-bygg
+      - name: Kvitto-PR (byggets filer läses som data)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ZEUS_DRIFT_KVITTON: ${{ needs.kor.outputs.kvitton }}
+        run: python3 -I scripts/zeus_drift_godkand.py --kvitto-pr --bygg "$RUNNER_TEMP/zeus-drift-godkand-bygg"
