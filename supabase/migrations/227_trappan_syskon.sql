@@ -715,14 +715,15 @@ revoke all on function zeus_byggorder_nasta(uuid) from public, anon, authenticat
 -- ================================================================ 226:s självtest (227: ett ägarval i fixturen)
 -- Kopierat i sin helhet från 226. Det enda tillägget (märkt 227) är ett ägarval för del 3 som stämmer med dess
 -- bygg_leverantor i provet för upptagen leverantör; utan det är båda leverantörerna på nivån upptagna och del 1
--- väntar (227), vilket inte är det 226 prövar.
+-- väntar (227), vilket inte är det 226 prövar. Som i 226 läser provet befintliga byggförsök per modell och jämför
+-- relativt, eftersom räkningen är global och drift redan har avslutade försök (tests/db/driftdata_226_230.sql).
 create or replace function zeus_selftest_utforska_226()
 returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
 declare
   owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   r jsonb; v jsonb; ide uuid; p uuid; o1 uuid; o2 uuid; o3 uuid; tk1 uuid; tk2 uuid; tk3 uuid; msg text; i int; fel text;
-  v_tal int; n_s int; g_s int; n_k int;
+  v_tal int; n_s int; g_s int; n_k int; a_n int; n_o0 int; n_h0 int; n_k0 int; n_s0 int;
   x record;
   byggs_fel text;
   start_fel text;
@@ -813,6 +814,38 @@ begin
     if (select count(*) from zeus_forsok where order_id in (o1, o2, o3)) <> 0 then
       raise exception 'ordrarna har redan försök';
     end if;
+    -- Befintliga byggförsök (i drift finns redan avslutade försök). Räkningen i förbedömningen är global per modell,
+    -- så provet läser antalen och jämför relativt. Det fyller bara på där provets premisser annars inte håller; i en
+    -- tom databas läggs inget till. Premisserna: kimi och sonnet har andel godkända minst 0,75 (eller okänd), så att
+    -- sonnet är billigast per godkänt och kimi kan bli det i provet med lika många försök; kimi har fler försök än
+    -- opus och haiku; sonnet har minst 3 fler än kimi.
+    select count(*) filter (where resultat = 'godkand'), count(*) filter (where resultat = 'godkand' or zeus_forsok_underkant(resultat, felsignatur))
+      into g_s, a_n from zeus_forsok where provider = 'moonshot' and model = kim and uppgiftstyp = 'bygg';
+    if a_n >= 3 and g_s < 0.75 * a_n then
+      insert into zeus_forsok (project_id, uppgiftstyp, niva, provider, model, resultat)
+      select p, 'bygg', 2, 'moonshot', kim, 'godkand' from generate_series(1, 3 * a_n - 4 * g_s);
+    end if;
+    select count(*) filter (where model = kim), count(*) filter (where model = 'claude-opus-5-5'),
+           count(*) filter (where model = 'claude-haiku-5-5')
+      into n_k0, n_o0, n_h0 from zeus_forsok
+     where uppgiftstyp = 'bygg' and ((provider = 'moonshot' and model = kim) or (provider = 'anthropic' and model in ('claude-opus-5-5', 'claude-haiku-5-5')));
+    if n_k0 <= greatest(n_o0, n_h0) then
+      insert into zeus_forsok (project_id, uppgiftstyp, niva, provider, model, resultat, felsignatur)
+      select p, 'bygg', 2, 'moonshot', kim, 'fel', 'tidsgrans' from generate_series(1, greatest(n_o0, n_h0) - n_k0 + 1);
+      n_k0 := greatest(n_o0, n_h0) + 1;
+    end if;
+    select count(*) filter (where resultat = 'godkand'), count(*) filter (where resultat = 'godkand' or zeus_forsok_underkant(resultat, felsignatur))
+      into g_s, a_n from zeus_forsok where provider = 'anthropic' and model = son and uppgiftstyp = 'bygg';
+    if a_n >= 3 and g_s < 0.75 * a_n then
+      insert into zeus_forsok (project_id, uppgiftstyp, niva, provider, model, resultat)
+      select p, 'bygg', 2, 'anthropic', son, 'godkand' from generate_series(1, 3 * a_n - 4 * g_s);
+    end if;
+    select count(*) into n_s0 from zeus_forsok where provider = 'anthropic' and model = son and uppgiftstyp = 'bygg';
+    if n_s0 < n_k0 + 3 then
+      insert into zeus_forsok (project_id, uppgiftstyp, niva, provider, model, resultat)
+      select p, 'bygg', 2, 'anthropic', son, 'godkand' from generate_series(1, n_k0 + 3 - n_s0);
+      n_s0 := n_k0 + 3;
+    end if;
 
     -- (a) 0 %: alltid billigast
     v := zeus_byggorder_forbedomning_spara(tk1, bed);
@@ -853,7 +886,7 @@ begin
                         else 'ok' end);
     res := res || (case when (v ->> 'utforskning') is distinct from 'true' then 'utforskning true saknas i valet'
                         when v ->> 'utforskning_billigast' is distinct from 'anthropic/' || son then 'billigaste valet saknas: ' || v::text
-                        when (v ->> 'utforskning_provade')::int is distinct from 2 then 'antalet försök är inte 2: ' || v::text
+                        when (v ->> 'utforskning_provade')::int is distinct from n_k0 then 'antalet försök är inte ' || n_k0 || ': ' || v::text
                         when (v ->> 'utforskning_procent')::int is distinct from 100 then 'procenten loggades inte som 100: ' || v::text
                         when (select f.val ->> 'utforskning' from zeus_byggorder_forbedomning f where f.order_id = o1 order by f.id desc limit 1)
                              is distinct from 'true' then 'förbedömningens rad saknar utforskning true'
@@ -863,7 +896,7 @@ begin
                         when (select bygg_leverantor || '/' || bygg_modell from zeus_byggorder where id = o1) is distinct from 'moonshot/' || kim
                         then 'ordern fick inte den utforskade modellen'
                         when coalesce((select valmotivering from zeus_byggorder where id = o1), '') not like '%Utforskning (226, 100 %%moonshot/' || kim
-                                                                                      || ' med 2 avslutade byggförsök i stället för anthropic/' || son || '%'
+                                                                                      || ' med ' || n_k0 || ' avslutade byggförsök i stället för anthropic/' || son || '%'
                         then 'valmotiveringen nämner inte utforskningen: ' || coalesce((select valmotivering from zeus_byggorder where id = o1), 'tom')
                         when coalesce((select granskare_leverantor from zeus_byggorder where id = o1), 'moonshot') = 'moonshot'
                           or coalesce(v ->> 'granskare', 'moonshot/') like 'moonshot/%'
@@ -934,22 +967,23 @@ begin
                         then 'en kandidat loggades som utforskning: ' || v::text else 'ok' end);
     update zeus_modell_formaga set niva = 2 where provider = 'moonshot' and model = kim;
 
-    -- Alla avslutade byggförsök räknas, även fel och tidsgräns: kimi med 10 till som slog i tidsgränsen är mer prövad
-    -- än sonnet. Då är den minst prövade det billigaste valet, och det är ingen utforskning.
+    -- Alla avslutade byggförsök räknas, även fel och tidsgräns: kimi med så många till som slog i tidsgränsen att den
+    -- har 7 fler än sonnet (10 i en tom databas) är mer prövad än sonnet. Då är den minst prövade det billigaste
+    -- valet, och det är ingen utforskning.
     insert into zeus_forsok (project_id, uppgiftstyp, niva, provider, model, resultat, felsignatur)
-    select p, 'bygg', 2, 'moonshot', kim, 'fel', 'tidsgrans226' from generate_series(1, 10);
+    select p, 'bygg', 2, 'moonshot', kim, 'fel', 'tidsgrans226' from generate_series(1, n_s0 - n_k0 + 7);
     v := zeus_byggorder_forbedomning_spara(tk1, bed);
     res := res || (case when v ->> 'modell' is distinct from son then 'fel och tidsgräns räknades inte: ' || coalesce(v ->> 'modell', v::text)
                         when (v ->> 'utforskning') is distinct from 'false' or v ? 'utforskning_avstod' or v ? 'utforskning_billigast'
                         then 'samma modell som det billigaste loggades som utforskning: ' || v::text else 'ok' end);
     delete from zeus_forsok where provider = 'moonshot' and model = kim and felsignatur = 'tidsgrans226';
 
-    -- Försöken räknas per modell, inte per leverantör: opus (anthropic, inga försök) på steget är minst prövad fast
-    -- anthropic har fler försök än moonshot.
+    -- Försöken räknas per modell, inte per leverantör: opus (anthropic, färre försök än kimi; inga i en tom databas)
+    -- på steget är minst prövad fast anthropic har fler försök än moonshot.
     update zeus_modell_formaga set niva = 2 where provider = 'anthropic' and model = 'claude-opus-5-5';
     v := zeus_byggorder_forbedomning_spara(tk1, bed);
     res := res || (case when v ->> 'modell' is distinct from 'claude-opus-5-5' or (v ->> 'utforskning') is distinct from 'true'
-                          or (v ->> 'utforskning_provade')::int is distinct from 0
+                          or (v ->> 'utforskning_provade')::int is distinct from n_o0
                         then 'försöken räknades inte per modell: ' || v::text else 'ok' end);
     update zeus_modell_formaga set niva = 3 where provider = 'anthropic' and model = 'claude-opus-5-5';
 
