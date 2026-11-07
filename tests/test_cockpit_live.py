@@ -12,7 +12,8 @@ inga nycklar används. Testet visar det vm-provet (sites-admin/test-v3-cockpit.c
   * auktoritetsmodalen (#506): "Planera nästa steg" byter till riktningsformuläret, Avbryt stänger och
     modalen kommer inte tillbaka vid nästa läsning, en länk i modalen navigerar och stänger, och vid
     återkomst till cockpiten är modal och låda borta, både i minnesbilden och efter läsningen;
-  * reduced-motion: inga animationer, inga paket, all text kvar;
+  * reduced-motion som standard: inga animationer, inga paket, all text kvar; uttryckligt rörelseval
+    gäller bara cockpit, sparas och skapar aldrig arbetspuls utan färsk signal;
   * mobil (390 px): ingen horisontell rullning.
   * O7d: alla nio leverantörer ur zeus_providers syns utan att etiketter överlappar (1280 och 390 px),
     avstängda är dämpade, och en pågående körning håller linjen arbetande över flera läsningar.
@@ -63,7 +64,7 @@ export function createClient(){
  const q=(t)=>{const f=[],orders=[];let first=0,last=Infinity;const k={select(){return k},order(c,o={}){orders.push([c,o]);return k},limit(n){last=first+n;return k},range(a,b){first=a;last=b+1;return k},
   gte(c,v){f.push(r=>r[c]>=v);return k},lt(c,v){f.push(r=>r[c]<v);return k},
   eq(c,v){f.push(r=>r[c]===v);return k},in(c,v){f.push(r=>v.includes(r[c]));return k},maybeSingle:async()=>({data:null}),
-  then(ok,nej){const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));
+  then(ok,nej){if(window.__ckHang?.[t])return new Promise(()=>{});const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));
    rows.sort((a,b)=>{for(const [c,o] of orders){if(a[c]===b[c])continue;if(a[c]==null)return o.nullsFirst?-1:1;if(b[c]==null)return o.nullsFirst?1:-1;return (a[c]<b[c]?-1:1)*(o.ascending===false?-1:1)}return 0});
    return Promise.resolve({data:window.__ckErrors?.[t]?null:rows.slice(first,last),error:window.__ckErrors?.[t]||null}).then(ok,nej)}};return k};
  return {auth:{getSession:async()=>({data:{session:{user:{email:'agare@example.se',id:'1'},access_token:'x'}}}),onAuthStateChange(){},signOut:async()=>({})},
@@ -228,12 +229,28 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(fel, [])
 
     def test_bred_skarm_som_mockupen(self):
-        """Full bredd, beslut i högerspalten och lugn beredskap skild från verkligt arbete."""
+        """Centrerat innehåll med storlekstak, linjerad layout och verklig arbetsstatus."""
         p, fel = self._sida(viewport={"width": 1920, "height": 1080})
-        hoger, kant = p.evaluate("""() => { const i = document.querySelector('.innehall');
-            return [document.querySelector('#ckSkal').getBoundingClientRect().right,
-                    document.documentElement.clientWidth - parseFloat(getComputedStyle(i).paddingRight)]; }""")
-        self.assertGreaterEqual(hoger, kant - 1, f"cockpiten når fönstrets högerkant ({hoger} av {kant} px), inget tak på 1600 px")
+        layout = p.evaluate("""() => {
+            const rect = s => { const r = document.querySelector(s).getBoundingClientRect();
+                return {left:r.left,right:r.right,width:r.width}; };
+            const innehall = rect('.innehall'), sidomeny = rect('.sidofalt');
+            return {bredd:innehall.width, vanster:innehall.left-sidomeny.right,
+                hoger:document.documentElement.clientWidth-innehall.right,
+                delar:Object.fromEntries(['#ckSkal','#vyRubrik','.ck-overview','.ck-map-panel',
+                    '.ck-hoger','.ck-work-grid'].map(s => [s,rect(s)]))}; }""")
+        self.assertAlmostEqual(layout['bredd'], 1600, delta=1,
+                               msg="innehållet använder högst 1600 px även när mer plats finns")
+        self.assertGreater(layout['vanster'], 0, "bredskärmen lämnar marginal utanför innehållet")
+        self.assertAlmostEqual(layout['vanster'], layout['hoger'], delta=1,
+                               msg="innehållet centreras i ytan som återstår efter sidomenyn")
+        delar = layout['delar']
+        for selector in ('#vyRubrik', '.ck-overview', '.ck-map-panel', '.ck-work-grid'):
+            self.assertAlmostEqual(delar[selector]['left'], delar['#ckSkal']['left'], delta=1,
+                                   msg=f"{selector}: rubrik, översikt, karta och kortrad har samma vänsterkant")
+        for selector in ('#vyRubrik', '.ck-overview', '.ck-hoger', '.ck-work-grid'):
+            self.assertAlmostEqual(delar[selector]['right'], delar['#ckSkal']['right'], delta=1,
+                                   msg=f"{selector}: fullbreddsrader och högerspalt har samma högerkant")
         inom = p.evaluate("""() => { const s = document.querySelector('.ck-beslut-stack').getBoundingClientRect(),
             h = document.querySelector('.ck-hoger').getBoundingClientRect();
             return s.left >= h.left - 1 && s.right <= h.right + 1 && s.bottom <= h.bottom + 1; }""")
@@ -257,8 +274,17 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(animationer, 0, "reduced-motion stänger av all rörelse")
         self.assertEqual(p.evaluate("() => [...document.querySelectorAll('.paket')].filter(e => getComputedStyle(e).display !== 'none').length"), 0)
         text = p.inner_text("#ckSkal")
-        for t in ("STÅR STILL", "PAUSAD", "Refraim", "Webb ansluten", "Schemaläggare: okänd", "uppdaterad för"):
+        for t in ("STÅR STILL", "PAUSAD", "Refraim"):
             self.assertIn(t, text, f"texten {t} finns kvar utan rörelse")
+        # Den godkända layouten samlar teknisk källstatus under Fler detaljer.
+        # Öppna den via samma synliga kontroll som ägaren använder.
+        p.click('.ck-extra > summary')
+        detaljer = p.inner_text('.ck-extra')
+        for t in ("Webb ansluten", "Schemaläggare: okänd", "uppdaterad för"):
+            self.assertIn(t, detaljer, f"detaljtexten {t} finns kvar utan rörelse")
+        self.assertEqual(p.evaluate("() => document.getAnimations().length"), 0,
+                         "reduced-motion gäller också efter att detaljer öppnats")
+        self.assertEqual(p.evaluate("() => [...document.querySelectorAll('.paket')].filter(e => getComputedStyle(e).display !== 'none').length"), 0)
         self.assertEqual(fel, [])
 
     def test_mobil_utan_horisontell_rullning(self):
@@ -335,6 +361,36 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(p.locator(cards + '.working').count(), 2)
         self.assertEqual(fel, [])
 
+    def test_zoom_andrar_verklig_kartbredd_och_aterstalls(self):
+        """Begränsad normalstorlek även på ultrabred skärm; zoom ändrar verklig bredd."""
+        for viewport in (1712, 3114):
+            with self.subTest(viewport=viewport):
+                p, fel = self._sida(viewport={"width": viewport, "height": 1200})
+                bredd = lambda: p.eval_on_selector('.ck-karta .ck-svg',
+                                                 'e => parseFloat(getComputedStyle(e).width)')
+                bas = bredd()
+                self.assertGreater(bas, 620, "bredskärmsprovet är inte låst vid minbredden")
+                self.assertLessEqual(bas, 1201,
+                                     "100 % får inte förstora kartan obegränsat med skärmens bredd")
+                hojd = p.eval_on_selector('.ck-karta .ck-svg',
+                                         'e => parseFloat(getComputedStyle(e).height)')
+                self.assertLessEqual(hojd, 800,
+                                     "normal kartstorlek får inte skjuta Följ arbetet långt ned på bred skärm")
+                p.click('[data-ck-zoom="in"]')
+                p.click('[data-ck-zoom="in"]')
+                p.wait_for_function("() => document.querySelector('[data-ck-zoom=reset]').textContent === '120%'")
+                self.assertAlmostEqual(bredd() / bas, 1.2, delta=0.02,
+                                       msg="120 % förstorar kartans faktiska bredd även vid storlekstaket")
+                p.click('[data-ck-zoom="ut"]')
+                p.wait_for_function("() => document.querySelector('[data-ck-zoom=reset]').textContent === '110%'")
+                self.assertAlmostEqual(bredd() / bas, 1.1, delta=0.02,
+                                       msg="Zooma ut minskar kartans faktiska bredd")
+                p.click('[data-ck-zoom="reset"]')
+                p.wait_for_function("() => document.querySelector('[data-ck-zoom=reset]').textContent === '100%'")
+                self.assertAlmostEqual(bredd(), bas, delta=1,
+                                       msg="återställningen återger ursprunglig begränsad kartbredd")
+                self.assertEqual(fel, [])
+
     def test_rorelseknapp_ar_bestandig_utan_att_andra_arbetsstatus(self):
         p, fel = self._sida()
         self.assertEqual(p.locator('.hub.redo').count(), 1)
@@ -348,6 +404,80 @@ class CockpitLive(unittest.TestCase):
         p.click('[data-ck-rorelse]')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true')
         self.assertEqual(p.locator('.hub.arbetar,.flode.aktiv').count(), 0)
+        self.assertEqual(fel, [])
+
+    def test_rorelse_optin_vid_reduced_motion_ar_lokal_och_respekterar_signal(self):
+        """Ägarens uttryckliga på-val gäller bara cockpit och skapar aldrig aktivitet."""
+        p, fel = self._kontext(reduced_motion="reduce")
+        p.clock.install()
+        p.goto(HEM)
+        p.wait_for_selector('#ckSkal')
+        def ny_loggrad(nummer):
+            p.evaluate("""n => { const D=window.__ckD, tid=new Date().toISOString();
+                D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log.find(r=>r.provider==='anthropic'),
+                    id:window.__ckU(n),task_id:null,created_at:tid,updated_at:tid}); }""", nummer)
+            p.clock.run_for(21000)
+            p.wait_for_selector('.ck-terminal .ck-ny')
+        def nya_loggrader_synliga(lage):
+            rader = p.eval_on_selector_all('.ck-terminal .ck-ny',
+                "es => es.map(e => { const s=getComputedStyle(e);return [s.opacity,s.transform]; })")
+            self.assertGreater(len(rader), 0, f'{lage}: nya riktiga loggrader ingår i provet')
+            self.assertTrue(all(r == ['1', 'none'] for r in rader),
+                            f'{lage}: loggtexten förblir fullt synlig utan animation: {rader}')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
+        self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
+                         'utan eget val respekteras operativsystemets minskade rörelse')
+        p.click('[data-ck-rorelse]')
+        p.wait_for_selector('#ckSkal.ck-motion-optin')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true')
+        p.wait_for_function("() => getComputedStyle(document.querySelector('.hub .kropp')).animationName !== 'none'")
+        self.assertGreater(p.evaluate('() => document.getAnimations().length'), 0,
+                           'ett uttryckligt på-val återger cockpitens rörelse')
+        self.assertEqual(p.locator('.nod.arbetar,.flode.aktiv').count(), 0,
+                         'lugnt Zeus-nav är fortfarande inte ett pågående uppdrag')
+        self.assertTrue(p.evaluate("() => document.getAnimations().every(a => a.effect.target.closest('#ckSkal'))"),
+                        'opt-in ger ingen rörelse utanför cockpit')
+        p.reload()
+        p.wait_for_selector('#ckSkal.ck-motion-optin')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true',
+                         'ägarens på-val sparas över omladdning även med reduced-motion')
+        p.wait_for_function("() => getComputedStyle(document.querySelector('.hub .kropp')).animationName !== 'none'")
+        p.evaluate(LEVERANTORER_JS)
+        p.wait_for_function("""() => document.querySelector('.nod.arbetar[data-ck-nodg="lev:jev"]')""", timeout=30000)
+        self.assertNotEqual(p.eval_on_selector('.nod.arbetar[data-ck-nodg="lev:jev"] .kropp',
+                                               'e => getComputedStyle(e).animationName'), 'none',
+                            'färsk verklig arbetssignal får rörelse efter opt-in')
+        p.wait_for_function("() => [...document.querySelectorAll('.paket')].some(e => getComputedStyle(e).display !== 'none')", timeout=30000)
+        p.click('[data-ck-rorelse]')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
+        self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
+                         'av-knappen stänger fortfarande av all rörelse under pågående arbete')
+        self.assertEqual(p.evaluate("() => [...document.querySelectorAll('.paket')].filter(e => getComputedStyle(e).display !== 'none').length"), 0)
+        ny_loggrad(199)
+        nya_loggrader_synliga('Rörelse av')
+        p.click('[data-ck-rorelse]')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true')
+        p.evaluate("""() => { const D=window.__ckD, id=window.__ckU(710);
+            D.agent_events = [window.__ckEvent(id,30)];
+            for(const l of D.zeus_vaxel_log)if(l.task_id===id)
+                l.created_at=l.updated_at=new Date(Date.now()-30*60000).toISOString(); }""")
+        p.wait_for_function("() => !document.querySelector('.flode.aktiv') && !document.querySelector('.nod.arbetar')", timeout=30000)
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true',
+                         'gammal signal släcker arbetspuls även när opt-in står kvar')
+        ny_loggrad(200)
+        # En läsning som aldrig svarar lämnar senaste loggraderna kvar när datan åldras.
+        p.evaluate("() => { window.__ckHang = {zeus_handelselogg:true}; }")
+        p.clock.run_for(65000)
+        p.wait_for_selector('#ckSkal.ck-inaktuell.ck-motion-optin')
+        self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
+                         'inaktuell källa stoppar rörelsen även efter uttryckligt på-val')
+        nya_loggrader_synliga('Inaktuell källa med rörelse på')
+        # Sparat cockpitval får inte åsidosätta reduced-motion i andra vyer.
+        p.evaluate("() => { window.__ckHang = {}; }")
+        p.goto(HEM.replace('#cockpit', '#hem'))
+        p.wait_for_selector('.matrad')
+        self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
+                         'Hem respekterar systemets reduced-motion efter cockpitens opt-in')
         self.assertEqual(fel, [])
 
     def test_alla_leverantorer_och_pagaende_korning(self):

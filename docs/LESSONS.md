@@ -723,3 +723,7 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
   leverera. Uppdragets terminalstatus eller `task_finished` avslutar uppdraget.
 - Visuell åldring kan ändra hela vyn även när nätuppdateringen pausats för
   textinmatning. Bevara oskickat utkast, fokus och textmarkering vid omritning.
+
+## Visuell leverans kräver hela skalet (2026-11-07, Codex)
+
+En rättad dataprojektion innebär inte att en godkänd mockup är implementerad. Jämför också navigation, typografi, proportioner, kort, verktyg och responsivitet. Kontrollera både karta och Följ arbetet mot samma data. Vid omritning måste tangentbordsfokus återställas till en synlig kontroll i rätt dialogkontext; samma åtgärd kan finnas både i ett hopfällt kort och i en öppen detaljlåda.

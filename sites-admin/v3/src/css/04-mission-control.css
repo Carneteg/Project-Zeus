@@ -6,7 +6,7 @@
    Mörkt tema = full Mission Control (glas, blur, glow). Ljust tema behåller platt karaktär: tokens för
    glas är solida och glow genomskinlig där (00-tokens.css), men rörelselagret gäller.
    Cockpitens stil (tidigare 03-cockpit.css) ligger i sektionen Cockpit längst ned: ett lager, ett underhåll.
-   prefers-reduced-motion stänger av all animation och alla övergångar globalt; innehållet finns kvar. */
+   prefers-reduced-motion stänger av animation och övergångar; cockpitens uttryckliga på-val är undantaget. */
 
 /* ---------------------------------------------------------------- Shell */
 body{background-color:var(--bg);background-image:var(--bg-glod);background-attachment:fixed;min-height:100vh}
@@ -406,10 +406,12 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 @media(max-width:560px){.ck-kortrad{grid-template-columns:1fr}.ck-piller{gap:10px}.ck-beslut-stack{position:static;width:auto;max-width:none;margin-top:12px}}
 
 /* ---------------------------------------------------------------- Mindre rörelse (WCAG 2.3.3)
-   Globalt: ingen animation och inga övergångar någonstans, och cockpitens paket döljs. Allt innehåll
-   och all statustext finns kvar; nya rader visas direkt. */
+   Ingen animation eller övergång utan uttryckligt rörelseval i cockpiten. Allt innehåll
+   och all statustext finns kvar; nya rader visas direkt. Undantaget ändrar inte övriga vyer. */
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-  .paket{display:none}
-  .ck-ny,.mc-in{opacity:1;transform:none}
+  *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *),
+  *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)::before,
+  *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .paket:not(#ckSkal.ck-motion-optin .paket){display:none}
+  .ck-ny:not(#ckSkal.ck-motion-optin .ck-ny),.mc-in:not(#ckSkal.ck-motion-optin .mc-in){opacity:1;transform:none}
 }

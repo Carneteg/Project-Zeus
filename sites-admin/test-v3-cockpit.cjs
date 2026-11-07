@@ -88,8 +88,23 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(/\.ck-inaktuell [^{]*\.flode\.aktiv[^{]*\{animation:none!important/.test(css), 'inaktuell data stoppar arbetsrörelsen');
   assert(!fs.existsSync(path.join(__dirname, 'v3/src/css/03-cockpit.css')), 'cockpitens stil ligger i det delade skinnet, inte i en egen fil');
   const rm = css.slice(css.indexOf('@media (prefers-reduced-motion:reduce)'));
-  assert(rm.includes('animation:none!important') && rm.includes('transition:none!important') && rm.includes('.paket{display:none}'), 'reduced-motion stänger av animation, övergångar och paket');
+  assert(rm.includes('animation:none!important') && rm.includes('transition:none!important') && rm.includes('.paket:not(#ckSkal.ck-motion-optin .paket){display:none}'), 'reduced-motion stänger av animation, övergångar och paket utan uttryckligt på-val');
   assert(/ckRorelse\(\)/.test(kalla) && /ckRorelse=\(\)=>ckMotionEnabled\(\)/.test(kalla) && read('v3/src/js/60a-cockpit-folja.js').includes("ckMotionChoice!=='av'&&mcRorelse()") && read('v3/src/js/35-mc.js').includes("prefers-reduced-motion: reduce"), 'JS respekterar både rörelseknappen och reduced-motion före paket och count-up');
+  {
+    const {ctx}=setup(grund());
+    let frames=0;
+    ctx.requestAnimationFrame=()=>{frames++;};ctx.performance={now:()=>0};ctx.provTal={textContent:''};
+    for(const reduced of [true,false]) for(const choice of [null,'pa','av']) {
+      const actual=vm.runInContext('this.matchMedia=()=>({matches:'+reduced+'});ckMotionChoice='+JSON.stringify(choice)+';ckMotionEnabled()',ctx);
+      assert.equal(actual,choice==='pa'||(choice!=='av'&&!reduced),'rörelseval '+choice+' med systemets minskade rörelse '+reduced);
+      assert.equal(vm.runInContext('mcRorelse()',ctx),!reduced,'cockpitens val ändrar inte andra vyers rörelse');
+      frames=0;vm.runInContext('ckRaknaUpp(provTal,0,10,"int")',ctx);
+      assert.equal(frames,actual?1:0,'cockpitens tal följer samma rörelseval');
+      if(!actual)assert.equal(ctx.provTal.textContent,'10','utan rörelse visas det riktiga slutvärdet direkt');
+      frames=0;vm.runInContext('mcRakna(provTal,0,10,"int")',ctx);
+      assert.equal(frames,reduced?0:1,'andra vyers tal följer fortsatt systemet');
+    }
+  }
   assert(!/color:#fff\b/.test(css), 'ingen vit text på färgade etiketter (AA i mörkt tema)');
 
   // ---- Baslinje: första läsningen ger inga händelser men fyller loggen ----
@@ -122,7 +137,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(h.includes('ck-raknare har') && h.includes('beslut väntar'), 'beslutsräknaren lyser när kön inte är tom');
   // Beslutsstacken: stoppvaktens fråga överst trots lägre prioritet.
   const stack = h.slice(h.indexOf('ck-beslut-stack'));
-  assert(stack.indexOf('Stoppvakt · projekt står still') > -1 && stack.indexOf('Frisör står still') < stack.indexOf('Merga kvitto'), 'stoppvaktens fråga överst i stacken');
+  assert(stack.indexOf('Stoppvakt · projekt står still') > -1 && stack.includes('Frisör står still') && stack.includes('+1 till i Beslutskön') && !stack.includes('<b>Merga kvitto'), 'stoppvaktens fråga överst i stacken');
   assert(stack.includes('href="#beslut"') && !/data-ck-svar/.test(stack), 'beslut besvaras i Beslutskön, inte härifrån');
   // esc: data med HTML visas som text.
   assert(!h.includes('<i>byggs</i>') && h.includes('&lt;i&gt;byggs'), 'loggrader escapas');
