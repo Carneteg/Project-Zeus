@@ -242,6 +242,15 @@ else
 fi
 # 237 (Qodo #560, fynd 7): två samtidiga importer prövar totaltaket en i taget (rullas tillbaka).
 if ! sh "$DIR/projektimport_samtidig_237.sh"; then fail=1; fi
+# 263: baslinjen ryms (mallen projekt_baseline v2: svaret i finish_task.summary), idempotens och mutationsprov.
+# Antalet räknas som för 237: varje fångad mutation skriver en rad "... fångas av ...".
+if ! m263=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/baslinje_263.sql"); then echo "mutationsprov 263 misslyckades" >&2; fail=1
+else
+  n263=$(printf '%s\n' "$m263" | grep -c ' fångas av ' || true)
+  v263=$(grep -cE '^select pg_temp\.(rott|mutera263|mutera237)\(' "$DIR/baslinje_263.sql")
+  echo "mutationsprov 263: $n263/$v263"
+  if [ "$n263" != "$v263" ]; then echo "mutationsprov 263: $n263 av $v263 mutationer fångades" >&2; fail=1; fi
+fi
 # 240: byggvägen för ett importerat repo. Omkörningen (idempotens), ägarens riktiga väg (session_user authenticator)
 # och mutationsprov; antalen räknas som för 237.
 if ! $Q -d "$DB" -f "$REPO/supabase/migrations/240_bygg_importerat_repo.sql" >/dev/null 2>&1; then echo "240 gick inte att köra igen" >&2; fail=1; else echo "omkörning 240: ok"; fi
