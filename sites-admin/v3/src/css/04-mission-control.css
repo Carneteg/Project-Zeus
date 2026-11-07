@@ -54,7 +54,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--glas-kant-2)}
 /* Versaler och spärrning gör etiketten bredare än förut: den får bryta rad i stället för att rulla sidan (390 px). */
 .chip.projekt{background:transparent;border-color:currentColor}.chip.zeus{background:transparent;border-color:currentColor}
 .chip.moln{background:transparent;border-color:currentColor}.chip.du{background:transparent;border-color:currentColor}
-.chip.hog{background:transparent;border-color:currentColor}.chip.fel{background:transparent;border-color:currentColor}
+.chip.hog{background:transparent;border-color:currentColor}.chip.fel{background:transparent;border-color:currentColor}.chip.dom-kor{background:transparent;border-color:currentColor}
 .filter button{border-radius:99px;padding:0 16px;font-size:13px;font-weight:600}
 .filter button[aria-selected="true"],.filter button[aria-pressed="true"]{background:var(--moln);border-color:var(--moln);color:var(--yta)}
 table.tabell th{font-family:var(--mono);font-size:10px;letter-spacing:1.4px;text-transform:uppercase;border-bottom:1px solid var(--glas-kant)}
