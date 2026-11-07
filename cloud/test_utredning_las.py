@@ -1,0 +1,86 @@
+from pathlib import Path
+import json
+import tempfile
+import unittest
+
+from cloud import utredning_las as u
+
+
+class UtredningLas(unittest.TestCase):
+    def test_only_explicit_pr_numbers_are_bound(self):
+        self.assertEqual(u.pr_nummer("migration 261, PR #634 och merge-vakt #638"), [634, 638])
+        self.assertEqual(u.pr_nummer("migration 261 och task 123"), [])
+
+    def test_tracked_tree_is_read_only_and_secrets_are_hidden(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "docs").mkdir()
+            (root / "docs" / "a.md").write_text("bevis", encoding="utf-8")
+            (root / ".env").write_text("SECRET=x", encoding="utf-8")
+            reader = u.UtredningLasare(root, tracked=["docs/a.md", ".env"],
+                                       sha="a" * 40)
+            listed = reader.lista()
+            self.assertIn("docs/a.md", listed["paths"])
+            self.assertNotIn(".env", listed["paths"])
+            self.assertEqual(reader.las("docs/a.md")["content"], "bevis")
+            self.assertFalse(reader.las("../.env")["success"])
+
+    def test_pr_diff_and_checks_are_virtual_bound_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "README.md").write_text("x", encoding="utf-8")
+            head = "b" * 40
+            def request(_host, path, headers, _maximum, method="GET"):
+                self.assertEqual(method, "GET")
+                self.assertIn("Bearer test-token", headers["Authorization"])
+                if path.endswith("/pulls/634") and "diff" in headers["Accept"]:
+                    return 200, b"diff --git a/a b/a\n+x\n"
+                if path.endswith("/pulls/634"):
+                    return 200, json.dumps({"number": 634, "state": "closed", "merged": True,
+                        "title": "test", "head": {"sha": head}, "base": {"sha": "c" * 40},
+                        "user": {"login": "Carneteg"}, "changed_files": 1,
+                        "merge_commit_sha": "d" * 40}).encode()
+                if "/check-runs" in path:
+                    return 200, json.dumps({"check_runs": [{"name": "CI", "status": "completed",
+                                                            "conclusion": "success"}]}).encode()
+                if path.endswith("/status"):
+                    return 200, json.dumps({"statuses": [{"context": "CI", "state": "success"}]}).encode()
+                raise AssertionError(path)
+            reader = u.UtredningLasare(root, "test-token", [634], request=request,
+                                       tracked=["README.md"], sha="a" * 40)
+            paths = reader.lista("__bevis__/")["paths"]
+            self.assertIn("__bevis__/pull_request_634.diff", paths)
+            self.assertIn("diff --git", reader.las("__bevis__/pull_request_634.diff")["content"])
+            checks = json.loads(reader.las("__bevis__/pull_request_634_checks.json")["content"])
+            self.assertEqual(checks["head_sha"], head)
+            self.assertEqual(checks["checks"][0]["conclusion"], "success")
+
+    def test_open_requests_read_permissions_only(self):
+        seen = {}
+        def token_factory(app_id, key, permissions):
+            seen.update(app_id=app_id, key=key, permissions=permissions)
+            return "token"
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "README.md").write_text("x", encoding="utf-8")
+            def request(_host, path, _headers, _maximum, method="GET"):
+                head = "b" * 40
+                if "/pulls/7" in path:
+                    if path.endswith("/pulls/7"):
+                        return 200, json.dumps({"number": 7, "head": {"sha": head},
+                                                "base": {"sha": "c" * 40}}).encode()
+                if "/check-runs" in path:
+                    return 200, b'{"check_runs":[]}'
+                if path.endswith("/status"):
+                    return 200, b'{"statuses":[]}'
+                return 200, b"diff"
+            with unittest.mock.patch.object(u.UtredningLasare, "_git",
+                                             side_effect=["a" * 40, "README.md\0"]):
+                u.oppna("PR #7", env={"ZEUS_BYGGARE_APP_ID": "1", "ZEUS_BYGGARE_APP_KEY": "key"},
+                        root=root, request=request, token_factory=token_factory)
+        self.assertEqual(seen["permissions"], {"contents": "read", "pull_requests": "read",
+            "checks": "read", "statuses": "read", "metadata": "read"})
+
+
+if __name__ == "__main__":
+    unittest.main()
