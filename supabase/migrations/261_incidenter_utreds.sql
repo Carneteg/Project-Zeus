@@ -589,7 +589,8 @@ begin
     -- saknas eller är klart) släpps väntan.
     if not v_ok and exists (select 1 from agent_tasks t where t.id = h.task_id
                               and t.status in ('pending', 'claimed', 'running', 'waiting_approval', 'failed')) then
-      update zeus_utredning_hall set slapp_begard_at = coalesce(slapp_begard_at, now()), slapp_begard_hur = left(p_hur, 500)
+      update zeus_utredning_hall set slapp_begard_at = coalesce(slapp_begard_at, now()),
+             slapp_begard_hur = coalesce(slapp_begard_hur, left(p_hur, 500))  -- den första begärda orsaken behålls
        where id = h.id;
       return jsonb_build_object('kvar', true, 'kor_igen', false);
     end if;
@@ -1932,7 +1933,7 @@ begin
        and ((a.status = 'lost' and h.typ <> 'riktning' and h.skapad_at <= a.stangd_at)
             or h.slapp_begard_at is not null)  -- en begärd släppning (KÖR_IGEN, STÄNG) som väntade på uppdraget
   loop
-    if not coalesce((zeus_utredning_slapp(r.id, 'ärendet är löst',
+    if not coalesce((zeus_utredning_slapp(r.id, coalesce((select x.slapp_begard_hur from zeus_utredning_hall x where x.id = r.id), 'ärendet är löst'),
                        (select a.utfall from zeus_arende a join zeus_utredning_hall h on h.arende_id = a.id where h.id = r.id)) ->> 'kvar')::boolean, false) then
       v_slappta := v_slappta + 1;
     end if;
@@ -3063,6 +3064,9 @@ begin
                 perform zeus_utredning_svep();
                 if exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.slappt_at is null) then
                   msg := coalesce(msg, 'STÄNG: väntan släpptes inte efter att uppdraget ' || case when n = 1 then 'hamnat i felkön' else 'blivit klart' end);
+                elsif (select h.slappt_hur from zeus_utredning_hall h where h.order_id = o order by h.id desc limit 1) is distinct from 'utredningen: stäng' then
+                  msg := coalesce(msg, 'STÄNG: släppningen loggade fel orsak: '
+                                  || coalesce((select h.slappt_hur from zeus_utredning_hall h where h.order_id = o order by h.id desc limit 1), '-'));
                 elsif n = 1 and (select status from agent_tasks where id = tk) <> 'pending' then
                   msg := coalesce(msg, 'STÄNG: uppdraget i felkön startades inte om');
                 end if;

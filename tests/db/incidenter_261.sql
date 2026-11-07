@@ -281,3 +281,8 @@ begin;
 select pg_temp.mutera261('zeus_utredning_svep()', '
             or h.slapp_begard_at is not null)', ')', array[6], 'STÄNG släpps aldrig');
 rollback;
+-- AM. Svepet släpper med den allmänna orsaken i stället för den begärda (Qodo på #625): prov 6 rött.
+begin;
+select pg_temp.mutera261('zeus_utredning_svep()', 'coalesce((select x.slapp_begard_hur from zeus_utredning_hall x where x.id = r.id), ''ärendet är löst'')',
+  '''ärendet är löst''', array[6], 'fel orsak vid släppningen');
+rollback;
