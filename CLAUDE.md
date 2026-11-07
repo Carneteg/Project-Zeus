@@ -2,6 +2,10 @@
 
 Project Zeus is the project's name (formerly DesktopAgent). The frozen v1.0 files in `archive/v1.0-v1.1/` keep their internal DesktopAgent naming.
 
+## The current plan — read before every new job
+
+**Read [`docs/zeus/LAGE.md`](docs/zeus/LAGE.md) before starting any new job (owner decision, 2026-11-07).** It is the shared, current plan: what is live, what is merged but not live, what waits on whom, and the next steps. Claude updates it in a PR at every milestone so it is always the correct one. Where it disagrees with `STATUS.json` or the database, they win and the file is corrected. **The plan is information, not an assignment (owner decision, 2026-11-07):** no model or assistant acts on it (builds, reviews, merges, deploys or changes anything) without approval from Zeus's coordinator (currently Claude, see `docs/OVERLAMNING.md`). Work starts only from an assignment the coordinator gave; an order or task already in Zeus's queue counts as approved, the plan itself never does. Propose instead of acting.
+
 ## Zeus mission and governance — read first, every session
 
 **Read [`docs/zeus/UPPDRAG.md`](docs/zeus/UPPDRAG.md) at the start of every session (owner decision, 2026-11-02).** It is the owner's mission and governance model for Zeus: the two levels (portfolio core and project cells), strict separation between projects, earned autonomy (levels A–C), what always needs the owner's approval, the decision format, what Zeus may and may not change itself, and the rule for model choice, escalation and budget. Zeus core reads it too. It complements the execution plan; where they conflict, the plan's step order and evidence gates win.
