@@ -12,7 +12,9 @@ Ingen automatisk klassning. Grindarna är fyra:
 1. **Listan:** numret står i `supabase/migrations/DRIFT_JA.json`, med Tobias citat och datum. `forbered` vägrar
    ett nummer som inte står där, och `kor` läser listan igen från samma checkout (`github.sha`). Filen ligger under
    `supabase/migrations/`, så den är C-listad och bara Tobias ändrar den. Det är "Tobias ja per migration" i repot.
-   Listan har nu 237, 243, 247, 248, 249, 250, 251, 252 och 253.
+   Listan har nu 237, 243, 247, 248, 249, 250, 251, 252 och 253, med Tobias ja i chatten 2026-11-06 (för 237, 247,
+   248 och 250 återgivet av koordinatorn). Fältet `beslut_utan_vantan` bär beslutet från 2026-11-07 att en körning
+   inte väntar på ett godkännande i GitHub.
 2. **main:** workflowet kör bara på main, och `kor` kräver att miljön `zeus-drift` bara tillåter grenen main.
 3. **Torrkörningen** (begin … rollback, med vakten för transaktionen).
 4. **Självtesterna** N/N i torrkörningen och i drift, och kontrollerna efter apply.

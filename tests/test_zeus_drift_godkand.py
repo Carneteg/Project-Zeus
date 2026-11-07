@@ -213,7 +213,13 @@ class Forbered(unittest.TestCase):
         with self.assertRaisesRegex(z.Stopp, "131 står inte i"):
             z.forbered(["252", "131"], self.status)
         plan = z.forbered(["252", "253"], self.status)
-        self.assertTrue(all(p["ja"].startswith("2026-11-07: ") for p in plan))
+        self.assertEqual([p["ja"] for p in plan], ['2026-11-06: "243, 249, 251, 252 nd 253 is yes"'] * 2)
+        ja = json.loads(z.DRIFT_JA.read_text(encoding="utf-8"))
+        self.assertEqual(ja["beslut_utan_vantan"]["citat"], "det är okej att den inte väntar på mig")
+        self.assertEqual(ja["beslut_utan_vantan"]["datum"], "2026-11-07")
+        for nr in ("237", "247", "248", "250"):
+            self.assertIn("koordinatorn", ja["migrationer"][nr]["kalla"])
+            self.assertIn("(237)", ja["migrationer"][nr]["citat"])
         self.assertIn("Tobias ja (DRIFT_JA.json)", z.plan_md(plan, MAIN))
         with tempfile.TemporaryDirectory() as d:
             rot = Path(d)

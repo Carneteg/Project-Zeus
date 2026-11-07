@@ -1,50 +1,55 @@
 {
   "beskrivning": "Tobias ja per migration för zeus-drift-godkand. Bara nummer här får köras av workflowet; jobbet forbered vägrar andra, och jobbet kor läser listan igen från github.sha. C-listad (supabase/migrations/): bara Tobias ändrar listan. 253 kräver dessutom Tobias ja på drift_migration i beslutskön inom 24 timmar.",
+  "beslut_utan_vantan": {
+    "datum": "2026-11-07",
+    "citat": "det är okej att den inte väntar på mig",
+    "kalla": "Tobias om #596: repot är privat utan required reviewers, så en körning väntar inte på ett godkännande i GitHub. Gäller hela listan."
+  },
   "migrationer": {
     "237": {
-      "datum": "2026-11-07",
-      "citat": "det är okej att den inte väntar på mig",
-      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+      "datum": "2026-11-06",
+      "citat": "Tobias ja i chatten 2026-11-06: drift för 247, 248, 250 och importen (237)",
+      "kalla": "Återgivet av koordinatorn; den ursprungliga formuleringen är inte sparad ordagrant."
     },
     "243": {
-      "datum": "2026-11-07",
-      "citat": "det är okej att den inte väntar på mig",
-      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+      "datum": "2026-11-06",
+      "citat": "243, 249, 251, 252 nd 253 is yes",
+      "kalla": "Tobias i chatten 2026-11-06, ordagrant (med stavfelet \"nd\")."
     },
     "247": {
-      "datum": "2026-11-07",
-      "citat": "det är okej att den inte väntar på mig",
-      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+      "datum": "2026-11-06",
+      "citat": "Tobias ja i chatten 2026-11-06: drift för 247, 248, 250 och importen (237)",
+      "kalla": "Återgivet av koordinatorn; den ursprungliga formuleringen är inte sparad ordagrant."
     },
     "248": {
-      "datum": "2026-11-07",
-      "citat": "det är okej att den inte väntar på mig",
-      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+      "datum": "2026-11-06",
+      "citat": "Tobias ja i chatten 2026-11-06: drift för 247, 248, 250 och importen (237)",
+      "kalla": "Återgivet av koordinatorn; den ursprungliga formuleringen är inte sparad ordagrant."
     },
     "249": {
-      "datum": "2026-11-07",
-      "citat": "det är okej att den inte väntar på mig",
-      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+      "datum": "2026-11-06",
+      "citat": "243, 249, 251, 252 nd 253 is yes",
+      "kalla": "Tobias i chatten 2026-11-06, ordagrant (med stavfelet \"nd\")."
     },
     "250": {
-      "datum": "2026-11-07",
-      "citat": "det är okej att den inte väntar på mig",
-      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+      "datum": "2026-11-06",
+      "citat": "Tobias ja i chatten 2026-11-06: drift för 247, 248, 250 och importen (237)",
+      "kalla": "Återgivet av koordinatorn; den ursprungliga formuleringen är inte sparad ordagrant."
     },
     "251": {
-      "datum": "2026-11-07",
-      "citat": "det är okej att den inte väntar på mig",
-      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+      "datum": "2026-11-06",
+      "citat": "243, 249, 251, 252 nd 253 is yes",
+      "kalla": "Tobias i chatten 2026-11-06, ordagrant (med stavfelet \"nd\")."
     },
     "252": {
-      "datum": "2026-11-07",
-      "citat": "det är okej att den inte väntar på mig",
-      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+      "datum": "2026-11-06",
+      "citat": "243, 249, 251, 252 nd 253 is yes",
+      "kalla": "Tobias i chatten 2026-11-06, ordagrant (med stavfelet \"nd\")."
     },
     "253": {
-      "datum": "2026-11-07",
-      "citat": "det är okej att den inte väntar på mig",
-      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+      "datum": "2026-11-06",
+      "citat": "243, 249, 251, 252 nd 253 is yes",
+      "kalla": "Tobias i chatten 2026-11-06, ordagrant (med stavfelet \"nd\")."
     }
   }
 }
