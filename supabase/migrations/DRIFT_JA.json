@@ -70,6 +70,11 @@
       "datum": "2026-11-07",
       "citat": "merge 630, yes to 263, merge 629 and yes to 262",
       "kalla": "Tobias i chatten 2026-11-07, ordagrant. desktop_agent_v1_2.py från #627 är på main före körningen."
+    },
+    "264": {
+      "datum": "2026-11-07",
+      "citat": "Yes to 264",
+      "kalla": "Tobias i chatten 2026-11-07 15:47 CET, ordagrant; därefter \"merge 637\" 16:05 CET. #637 är på main som 3e75125f före körningen."
     }
   }
 }
