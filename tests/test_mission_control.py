@@ -39,7 +39,7 @@ class MissionControl(unittest.TestCase):
         p.wait_for_timeout(600)
         return p, fel
 
-    def test_morkt_tema_ar_glas_och_ljust_ar_platt(self):
+    def test_kort_ar_glas_i_morkt_tema_och_skalet_ar_platt(self):
         for tema in ("dark", "light"):
             p, fel = self._sida(HEM, tema)
             bf = p.eval_on_selector(".kort", "e => getComputedStyle(e).backdropFilter")

@@ -1144,7 +1144,7 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 #ckSkal.ck-modern .ck-zoom button{border:0;background:none;color:var(--dampad);padding:6px 8px;font-size:11px;border-radius:0;min-height:30px}
 #ckSkal.ck-modern .ck-zoom button:hover{background:var(--yta-2)}
 #ckSkal.ck-modern .ck-karta{display:flex;align-items:center;flex:1;border:0;border-radius:0;padding:25px 20px 8px;min-height:365px;background-color:transparent;background-size:auto,17px 17px,auto}
-#ckSkal.ck-modern .ck-svg{width:calc(100% * var(--ck-zoom,1));min-width:calc(620px * var(--ck-zoom,1));flex-shrink:0;max-height:none;overflow:visible;margin:auto}
+#ckSkal.ck-modern .ck-svg{width:var(--ck-width,100%);min-width:var(--ck-min-width,620px);flex-shrink:0;max-height:none;overflow:visible;margin:auto}
 #ckSkal.ck-modern .nod .kropp{stroke-width:1.2;stroke-opacity:.4;fill:var(--ck-node)}
 #ckSkal.ck-modern .nod .ck-inner{fill:currentColor;opacity:.035;stroke:currentColor;stroke-opacity:.12;stroke-width:1;pointer-events:none}
 #ckSkal.ck-modern .nod .ytterring{stroke-dasharray:3 7;opacity:.13}
@@ -10254,10 +10254,10 @@ function ckModalHtml(d){
 // Presentation is derived from the same work projection as nodes and cards.
 let ckZoom=100;
 function ckOverview(d){
- const b=ckBild(d),n=ckUtanLarm(d).length;
+ const b=ckBild(d),n=ckUtanLarm(d).length,larm=d.beslut.length-n;
  const spaces=new Set(b.tasks.filter(t=>t.active&&t.projectId).map(t=>t.projectId)).size;
  const unavailable=ckInaktuellNu()||b.unavailable.length||b.partial||b.activeCount===null||Object.keys(CK_KALLNAMN).some(k=>d[k]==null||d.gamla?.[k]);
- return '<div class="ck-overview-items"><span><i></i>'+esc(ckArbetsAntalText(d))+'</span><span><i></i>'+spaces+' arbetsytor med aktivitet</span><a href="#beslut"><i></i>'+n+' behöver ditt beslut</a></div>'
+ return '<div class="ck-overview-items"><span><i></i>'+esc(ckArbetsAntalText(d))+'</span><span><i></i>'+spaces+' arbetsytor med aktivitet</span><a href="#beslut"><i></i>'+n+' behöver ditt beslut</a>'+(larm?'<a class="ck-larmlank" href="#beslut"><i></i>'+larm+' larm</a>':'')+'</div>'
   +'<span class="ck-overview-fresh">'+(unavailable?'<span class="ck-source-warning">Ofullständig eller inaktuell signal · se detaljer</span>':farskSpan('cockpit'))+'</span>';
 }
 // ---- Hela vyn som sträng ----
@@ -10293,7 +10293,7 @@ function ckVyHtml(d){
   +'<button type="button" class="ck-motion" data-ck-rorelse data-ck-k="motion" aria-pressed="'+ckRorelse()+'">≋ Rörelse: '+(ckRorelse()?'på':'av')+'</button>'
   +'<div class="ck-zoom" aria-label="Kartans zoom"><button type="button" data-ck-zoom="ut" aria-label="Zooma ut">−</button><button type="button" data-ck-zoom="reset" aria-label="Återställ zoom">'+ckZoom+'%</button><button type="button" data-ck-zoom="in" aria-label="Zooma in">+</button></div>'+arkiv+'</div>'
   +(ckFel?'<div class="kalla-otillganglig" role="alert"><b>Källa otillgänglig.</b> '+esc(ckFel.text)+'. Visar senast kända data; all rörelse är stoppad.</div>':'')
-  +'<div class="ck-karta" style="--ck-zoom:'+ckZoom/100+'">'+karta+'</div>'
+  +'<div class="ck-karta" style="--ck-width:'+ckZoom+'%;--ck-min-width:'+620*ckZoom/100+'px">'+karta+'</div>'
   +'<div class="ck-legend"><span><i class="working"></i>Arbetar</span><span><i></i>Redo</span><span><i class="waiting"></i>Behöver dig</span><small>Noder = '+(ckFlik==='agenter'?'leverantörer · exakt modell och uppdrag vid klick':'projekt · status och uppdrag vid klick')+'</small></div></section></div>'
   +'<div class="ck-hoger">'+ckBeslutStack(d)+'<section class="ck-events"><h2>Händelser</h2>'
   +'<div class="ck-terminal" data-ck-lista="terminal">'+logg+'</div>'
@@ -10439,21 +10439,30 @@ async function ckRiktning(pid,text){
  ckLive.modal=null;ckStangLada();await vyCockpit();return true;
 }
 let ckFocusReturn=null,ckModalReturn=null;
-function ckFocusKey(){const e=document.activeElement;return e?.getAttribute?.('data-ck-nod')||null;}
+function ckFocusMark(element,selector){
+ const owner=element?.closest?.('[data-ck-k],.ck-beslut-kort[data-ck-r]');
+ const ownerAttr=owner?.hasAttribute?.('data-ck-k')?'data-ck-k':owner?'data-ck-r':null;
+ return {element,selector,ownerAttr,ownerKey:ownerAttr?owner.getAttribute(ownerAttr):null};
+}
 function ckFocusDialog(){
  const root=$('vy')?.querySelector?.(ckLive.modal?'.ck-modal':'#ckLada.oppna');
  root?.querySelector?.('textarea,button:not([disabled]),a[href],input')?.focus?.();
 }
-function ckReturnFocus(key){if(key)$('vy')?.querySelector?.('[data-ck-nod="'+ckAttr(key)+'"]')?.focus?.();}
-function ckOppnaLada(id){ckFocusReturn=ckFocusKey();ckLive.lada=id;ckLive.modal=null;if(ckData)ckApplicera(ckData);ckFocusDialog();}
-function ckStangLada(){ckLive.lada=null;if(ckData)ckApplicera(ckData);ckReturnFocus(ckFocusReturn);ckFocusReturn=null;}
-function ckOppnaModal(typ,pid){ckModalReturn={typ,pid,iLada:!!document.activeElement?.closest?.('#ckLada')};ckLive.modal={typ,pid};if(ckData)ckApplicera(ckData);ckFocusDialog();}
+function ckRestoreFocus(mark){
+ const vy=$('vy'),visible=el=>el?.isConnected&&!el.disabled&&el.getClientRects?.().length;
+ if(visible(mark?.element)){mark.element.focus?.();return;}
+ const scope=mark?.ownerAttr?(mark.ownerAttr==='data-ck-r'?'.ck-beslut-kort':'')+'['+mark.ownerAttr+'="'+ckAttr(mark.ownerKey)+'"]':null;
+ const root=scope?vy?.querySelector?.(scope):vy;
+ const target=mark&&(root?.matches?.(mark.selector)?root:[...(root?.querySelectorAll?.(mark.selector)||[])].find(visible));
+ if(visible(target))target.focus?.();
+ else if(ckLive.lada)ckFocusDialog();
+ else vy?.querySelector?.('[data-ck-flik][aria-selected="true"]')?.focus?.();
+}
+function ckOppnaLada(id,opener=document.activeElement){ckFocusReturn=ckFocusMark(opener,'[data-ck-nod="'+ckAttr(id)+'"]');ckLive.lada=id;ckLive.modal=null;if(ckData)ckApplicera(ckData);ckFocusDialog();}
+function ckStangLada(){ckLive.lada=null;if(ckData)ckApplicera(ckData);ckRestoreFocus(ckFocusReturn);ckFocusReturn=null;}
+function ckOppnaModal(typ,pid,opener=document.activeElement){if(!ckLive.modal)ckModalReturn=ckFocusMark(opener,'[data-ck-modal="'+ckAttr(typ)+'"][data-pid="'+ckAttr(pid)+'"]');ckLive.modal={typ,pid};if(ckData)ckApplicera(ckData);ckFocusDialog();}
 function ckStangModal(){ckLive.modal=null;if(ckData)ckApplicera(ckData);
- if(ckModalReturn){const vy=$('vy'),selector='[data-ck-modal="'+ckAttr(ckModalReturn.typ)+'"][data-pid="'+ckAttr(ckModalReturn.pid)+'"]';
-  const root=ckModalReturn.iLada?vy?.querySelector?.('#ckLada.oppna'):vy;
-  const target=[...(root?.querySelectorAll?.(selector)||[])].find(el=>el.getClientRects?.().length);
-  if(target)target.focus?.();else if(ckLive.lada)ckFocusDialog();
- }ckModalReturn=null;}
+ ckRestoreFocus(ckModalReturn);ckModalReturn=null;}
 
 // ---- Huvudvy ----
 async function vyCockpit(){
@@ -10523,7 +10532,7 @@ if(!ckLadaLyssnare){
   // En länk i modalen eller lådan leder till en annan vy: stäng båda först, så att de inte ritas igen vid återkomst (#506).
   if(t?.closest?.('.ck-modal a[href], #ckLada a[href]')){ckLamnaOverlager();return;}
   const modal=t?.closest?.('[data-ck-modal]');
-  if(modal){e.stopPropagation?.();ckOppnaModal(modal.getAttribute('data-ck-modal'),modal.getAttribute('data-pid'));return;}
+  if(modal){e.stopPropagation?.();ckOppnaModal(modal.getAttribute('data-ck-modal'),modal.getAttribute('data-pid'),modal);return;}
   if(t?.closest?.('[data-ck-modalstang]')){ckStangModal();return;}
   const rikt=t?.closest?.('[data-ck-riktning]');
   if(rikt){ckRiktning(rikt.getAttribute('data-ck-riktning'),$('vy')?.querySelector?.('#ckRiktningText')?.value);return;}
@@ -10535,7 +10544,7 @@ if(!ckLadaLyssnare){
   const ater=t?.closest?.('[data-ck-ateruppta]');
   if(ater){ckPausa(ater.getAttribute('data-ck-ateruppta'),false,ater.getAttribute('data-namn')||'projektet');return;}
   const nod=t?.closest?.('[data-ck-nod]');
-  if(nod){ckOppnaLada(nod.getAttribute('data-ck-nod'));return;}
+  if(nod){ckOppnaLada(nod.getAttribute('data-ck-nod'),nod);return;}
  });
  window.addEventListener('hashchange',()=>{if(tolkaHash(location.hash).rutt.id!=='cockpit')ckLamnaOverlager();});
  document.addEventListener('keydown',e=>{
@@ -10545,7 +10554,7 @@ if(!ckLadaLyssnare){
    if(items.length){const first=items[0],last=items[items.length-1];if(e.shiftKey&&(document.activeElement===first||!root.contains(document.activeElement))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||!root.contains(document.activeElement))){e.preventDefault();first.focus();}}
   }
   if(e.key==='Escape'&&(ckLive.modal||ckLive.lada)){if(ckLive.modal)ckStangModal();else ckStangLada();return;}
-  if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('[data-ck-nod]')&&!e.target.closest('button,a,textarea')){e.preventDefault?.();ckOppnaLada(e.target.closest('[data-ck-nod]').getAttribute('data-ck-nod'));}
+  if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('[data-ck-nod]')&&!e.target.closest('button,a,textarea')){e.preventDefault?.();const nod=e.target.closest('[data-ck-nod]');ckOppnaLada(nod.getAttribute('data-ck-nod'),nod);}
  });
 }
 // Godkänd nodkarta 2026-11-07: kartor, centrum och kort använder samma arbetsbild.

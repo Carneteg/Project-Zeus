@@ -40,9 +40,9 @@ const code = html.slice(html.indexOf('<script type="module">') + 22, html.lastIn
 const elements = new Map(), selectors = new Map(), selectorLists = new Map(), listeners = {}, rpcCalls = [], storage = new Map();
 function element(id) {
   if (!elements.has(id)) elements.set(id, {
-    id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {},
+    id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, isConnected: true,
     addEventListener() {}, focus() { document.activeElement = this; }, querySelector: selector => selectors.get(selector) || null, querySelectorAll: selector => selectorLists.get(selector) || [],
-    getAttribute(k) { return this[k] ?? null; }, closest: () => null, getClientRects: () => [{}],
+    getAttribute(k) { return this[k] ?? null; }, hasAttribute(k) { return Object.hasOwn(this, k); }, closest: () => null, matches: () => false, getClientRects: () => [{}],
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     setAttribute(k, v) { this[k] = String(v); }, removeAttribute(k) { delete this[k]; },
   });
@@ -149,6 +149,13 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
     assert(api.overview(stale).includes('ck-source-warning'), source + ': stale fallback visible in overview');
     assert(api.overview({ ...fresh, [source]: null }).includes('ck-source-warning'), source + ': unavailable source visible in overview');
   }
+  const alerts = api.overview({ ...fresh, beslut: [{id:'decision'}, {id:'alarm-1'}, {id:'alarm-2'}], larm: new Set(['alarm-1', 'alarm-2']) });
+  assert(alerts.includes('1 behöver ditt beslut'), 'decision count excludes alarms');
+  assert(alerts.includes('2 larm'), 'alarms remain visible in the main overview');
+  assert.equal(links(alerts).filter(href => href === '#beslut').length, 2, 'decisions and alarms each link to their queue');
+  const onlyAlerts = api.overview({ ...fresh, beslut: [{id:'alarm-1'}], larm: new Set(['alarm-1']) });
+  assert(onlyAlerts.includes('1 larm'), 'alarm-only queue is never silently empty');
+  assert(rendered.includes('--ck-width:100%') && rendered.includes('--ck-min-width:620px'), 'base zoom emits supported CSS lengths');
   for (const action of ['in', 'ut', 'reset']) selectors.set('[data-ck-zoom="' + action + '"]', element('zoom-' + action));
   const before = rpcCalls.length;
   assert.equal(api.zoom(), 100);
@@ -157,6 +164,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   assert.equal(document.activeElement, element('zoom-in'), 'zoom redraw restores keyboard focus');
   await api.renderCockpit();
   assert.equal(api.zoom(), 140, 'live refresh preserves zoom');
+  assert(element('vy').innerHTML.includes('--ck-width:140%') && element('vy').innerHTML.includes('--ck-min-width:868px'), 'zoom updates actual CSS lengths without typed multiplication');
   for (let i = 0; i < 12; i++) click('[data-ck-zoom]', { 'data-ck-zoom': 'ut' });
   assert.equal(api.zoom(), 80, 'zoom lower bound');
   click('[data-ck-zoom]', { 'data-ck-zoom': 'reset' });
@@ -182,8 +190,6 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   const modalSelector = '[data-ck-modal="riktning"][data-pid="' + project + '"]';
   const modalOpener = element('modal-opener'), hiddenDuplicate = element('hidden-modal-duplicate');
   hiddenDuplicate.getClientRects = () => [];
-  // A hidden action can precede the real action after a redraw. querySelector
-  // would return it, so the focus return must filter the actual visible list.
   selectors.set(modalSelector, hiddenDuplicate);
   selectorLists.set(modalSelector, [hiddenDuplicate, modalOpener]);
   selectors.set('.ck-modal', dialog);
@@ -191,30 +197,80 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   assert.equal(document.activeElement, first, 'opening direction modal moves focus inside');
   keydown('Escape');
   assert.equal(api.live.modal, null, 'Escape closes modal');
-  assert.equal(document.activeElement, modalOpener, 'global modal close skips preceding hidden duplicate');
+  assert.equal(document.activeElement, modalOpener, 'connected origin wins over earlier duplicates');
 
-  // The same action can also exist in the card behind an open drawer. Even a
-  // visible background match must not steal focus from the initiating drawer.
+  // A visible map node and card can represent the same provider. A mouse click
+  // does not necessarily focus its target, so use the forwarded event target.
+  const providerId = 'lev:anthropic', nodeSelector = '[data-ck-nod="' + providerId + '"]';
+  const mapNode = element('provider-map'), oldCard = element('provider-card-old'), newCard = element('provider-card-new');
+  for (const card of [oldCard, newCard]) {
+    card['data-ck-nod'] = providerId; card['data-ck-k'] = 'kort:' + providerId;
+    card.matches = selector => selector === nodeSelector;
+    card.closest = selector => selector === '[data-ck-nod]' || selector === '[data-ck-k],.ck-beslut-kort[data-ck-r]' ? card : null;
+  }
+  selectors.set(nodeSelector, mapNode);
+  selectorLists.set(nodeSelector, [mapNode, newCard]);
+  selectors.set('[data-ck-k="kort:' + providerId + '"]', newCard);
+  element('unrelated-focused-control').focus();
+  for (const listener of listeners.click || []) listener({ target: oldCard, preventDefault() {}, stopPropagation() {} });
+  oldCard.isConnected = false; // actual redraw replaced the clicked card
+  keydown('Escape');
+  assert.equal(document.activeElement, newCard, 'redrawn provider card wins over same-id visible map node');
+
+  // Two decisions for one project have identical action attributes. Restore
+  // within the initiating decision row, even after the whole row was replaced.
+  const decisionKey = 'decision-1', oldDecision = element('old-decision'), newDecision = element('new-decision');
+  oldDecision['data-ck-r'] = newDecision['data-ck-r'] = decisionKey;
+  const decisionButton = element('old-decision-button'), replacement = element('new-decision-button');
+  decisionButton.closest = selector => selector === '[data-ck-k],.ck-beslut-kort[data-ck-r]' ? oldDecision : null;
+  newDecision.querySelectorAll = selector => selector === modalSelector ? [hiddenDuplicate, replacement] : [];
+  selectors.set('.ck-beslut-kort[data-ck-r="' + decisionKey + '"]', newDecision);
+  selectorLists.set(modalSelector, [modalOpener, hiddenDuplicate, replacement]);
+  api.openModal('riktning', project, decisionButton);
+  decisionButton.isConnected = false;
+  api.openModal('auktoritet', project, first); // nested switch retains original origin
+  keydown('Escape');
+  assert.equal(document.activeElement, replacement, 'nested modal restores same redrawn decision row');
+
+  // An action inside the drawer must not return to an identical background
+  // decision action. If that action disappears, stay in the visible drawer.
   const drawerTrigger = element('drawer-modal-opener');
-  drawerTrigger.closest = selector => selector === '#ckLada' ? dialog : null;
+  dialog['data-ck-k'] = 'lada';
+  dialog.hasAttribute = key => key === 'data-ck-k';
+  dialog.getAttribute = key => dialog[key] ?? null;
+  drawerTrigger.closest = selector => selector === '[data-ck-k],.ck-beslut-kort[data-ck-r]' ? dialog : null;
   let drawerTargets = [hiddenDuplicate, drawerTrigger];
   dialog.querySelectorAll = selector => selector === modalSelector ? drawerTargets : [first, last];
-  selectorLists.set(modalSelector, [hiddenDuplicate, modalOpener, drawerTrigger]);
+  selectors.set('[data-ck-k="lada"]', dialog);
+  selectors.set('[data-ck-flik][aria-selected="true"]', element('selected-map-tab'));
   opener.focus(); api.openDrawer('all');
   drawerTrigger.focus(); api.openModal('riktning', project);
+  drawerTrigger.isConnected = false;
+  const drawerReplacement = element('drawer-replacement');
+  drawerTargets = [hiddenDuplicate, drawerReplacement];
   keydown('Escape');
-  assert.equal(api.live.lada, 'all', 'closing modal leaves originating drawer open');
-  assert.equal(document.activeElement, drawerTrigger, 'modal returns to visible drawer action, not background duplicate');
-
-  // If the action disappeared during refresh, focus still lands inside the
-  // open drawer, rather than on a hidden or disconnected trigger.
-  drawerTrigger.focus(); api.openModal('riktning', project);
-  drawerTargets = [];
+  assert.equal(document.activeElement, drawerReplacement, 'modal restores action in originating drawer');
+  drawerTrigger.isConnected = true;
+  api.openModal('riktning', project, drawerTrigger);
+  drawerTrigger.isConnected = false; drawerTargets = [];
   keydown('Escape');
   assert.equal(document.activeElement, first, 'missing drawer action falls back to the visible drawer');
+  drawerTrigger.isConnected = true; drawerTrigger.disabled = false;
+  drawerTargets = [hiddenDuplicate, drawerTrigger];
+  api.openModal('riktning', project, drawerTrigger);
+  drawerTrigger.disabled = true; // source refresh revoked this action while modal was open
+  keydown('Escape');
+  assert.equal(document.activeElement, first, 'disabled connected opener is skipped in favor of the visible drawer');
   keydown('Escape');
   assert.equal(api.live.lada, null);
   assert.equal(document.activeElement, opener);
+
+  // A removed origin outside a drawer must not leave focus inside a now-hidden
+  // modal. The current map tab is the last safe visible destination.
+  api.openModal('riktning', project, decisionButton);
+  newDecision.querySelectorAll = () => [];
+  keydown('Escape');
+  assert.equal(document.activeElement, element('selected-map-tab'), 'missing origin falls back to current map tab');
   assert(rpcCalls.slice(before).every(([name]) => name === 'zeus_projekt_puls'), 'zoom performs no write RPC');
   console.log('test-v3-designskal: ok (routes, theme, contrast, sources, panel, zoom, focus, no write effects)');
 })().catch(error => { console.error(error); process.exitCode = 1; });
