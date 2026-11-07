@@ -25,10 +25,12 @@ Fyra lägen, ett per jobb:
      Tobias ja per migration i supabase/migrations/DRIFT_JA.json (C-listad), som forbered prövar och kor prövar
      igen från samma checkout.
   1. Planen räknas om från samma checkout och måste ha samma sha256 som jobbet forbered visade.
-  2. Nödstoppet är av, advisors stämmer med baslinjen (13/0/137/1, 13/0/138/1 när 253 är i drift), väntande larm
-     från ddl_vakt och merge_vakt listas.
+  2. Nödstoppet är av, advisors stämmer med baslinjen, väntande larm från ddl_vakt och merge_vakt listas.
+     Baslinjen är det värde som STATUS.json har registrerat för den senaste migrationen i i_drift ("Advisors
+     a/b/c/d" i dess driftordning), och bara om inget är registrerat reservvärdet i koden (se baslinje).
   För varje migration, i ordning; första fel stoppar och inget mer ändras:
-  3. migrationen finns inte redan i drift (list_migrations);
+  3. migrationen finns inte redan i drift (list_migrations), och anger driftordningen "Advisors väntas bli a/b/c/d
+     från e/f/g/h" är advisors före just e/f/g/h (annars körs inget);
   4. ett ja på drift_migration för NNN i beslutskön skrivs ut om det finns (läses, skrivs aldrig);
   5. torrkörning: begin, transaktionens id, markören, hela filen, självtesterna och ett avslutande raise, rollback.
      Är transaktionens id ett annat vid självtesterna har transaktionen brutits: ingen apply, STOPP-kvitto med
@@ -109,9 +111,15 @@ TEST_OK, TEST_FEL = "zeus_drift_sjalvtest_ok", "zeus_drift_sjalvtest_fel"
 # Advisors i fyra hinkar, som timpasset och kvittona räknar dem: RLS utan policy (INFO), ERROR,
 # security definer körbar för authenticated (WARN) och läckta lösenord (WARN). Allt annat räknas som övrigt
 # och får inte ändras av en körning.
-BASLINJE_FORE_253 = (13, 0, 137, 1)
-BASLINJE_EFTER_253 = (13, 0, 138, 1)
-ADVISORS_VANTAS = re.compile(r"Advisors väntas bli ([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)", re.I)
+# Baslinjen före en körning läses ur STATUS.json (baslinje): det värde som står registrerat för den senaste
+# migrationen i i_drift, "Advisors a/b/c/d" (status_rad skriver det). Reservvärdet gäller bara när inget är
+# registrerat där; det är läget före 243 (13/0/137/1).
+BASLINJE_RESERV = (13, 0, 137, 1)
+ADVISORS_I_DRIFT = re.compile(r"\bAdvisors\s+([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)", re.I)
+# Driftordningen för ett nummer under ej_i_drift: "Advisors väntas bli a/b/c/d", gärna med "från e/f/g/h". Med
+# "från" prövas läget före innan något körs, så att en körning i fel ordning stoppar före apply och inte efter.
+ADVISORS_VANTAS = re.compile(r"Advisors väntas bli ([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)"
+                             r"(?: från ([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+))?", re.I)
 DESTRUKTIV = re.compile(r"\b(drop|delete|truncate)\b", re.I)
 SJALVTEST = re.compile(r"\bcreate\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(zeus_selftest_[a-z0-9_]+)\s*\(\s*\)",
                        re.I)
@@ -643,17 +651,38 @@ def hinkar_text(h):
     return "%d/%d/%d/%d" % h[:4] + (" (+%d övriga)" % h[4] if len(h) > 4 and h[4] else "")
 
 
-def baslinje(i_drift):
-    return BASLINJE_EFTER_253 if "253" in i_drift else BASLINJE_FORE_253
+def baslinje(status):
+    """(advisors före körningen, varifrån värdet kommer). Värdet är det som STATUS.json har registrerat för den
+    senaste migrationen i i_drift (listan är i körordning): sista "Advisors a/b/c/d" i dess driftordning. Bara när
+    inget är registrerat där gäller BASLINJE_RESERV. Ett värde som inte stämmer med drift stoppar körningen, så
+    en ändring av advisors mellan två körningar som inte står i repot stoppar alltid."""
+    i_drift = [str(x) for x in status.get("i_drift") or []]
+    if i_drift:
+        sista = i_drift[-1]
+        traffar = ADVISORS_I_DRIFT.findall((status.get("driftordning") or {}).get(sista) or "")
+        if traffar:
+            return tuple(int(x) for x in traffar[-1]), "STATUS.json, %s (senast i i_drift)" % sista
+    return BASLINJE_RESERV, "reservvärdet i koden (inget registrerat för den senaste i i_drift)"
+
+
+def _vantas(nr, status):
+    return ADVISORS_VANTAS.search((status.get("driftordning") or {}).get(nr) or "")
+
+
+def forvantat_fore(nr, status):
+    """Läget före nr som driftordningen anger ("Advisors väntas bli a/b/c/d från e/f/g/h"), annars None."""
+    m = _vantas(nr, status)
+    if m and m.group(5) is not None:
+        return tuple(int(x) for x in m.groups()[4:])
+    return None
 
 
 def forvantat_efter(nr, fore, status):
-    """Vad advisors ska visa efter nr: driftordningens "Advisors väntas bli a/b/c/d", annars oförändrat."""
-    m = ADVISORS_VANTAS.search((status.get("driftordning") or {}).get(nr) or "")
+    """Vad advisors ska visa efter nr: driftordningens "Advisors väntas bli a/b/c/d", annars oförändrat.
+    Övriga lints (femte hinken) får aldrig ändras."""
+    m = _vantas(nr, status)
     if m:
-        return tuple(int(x) for x in m.groups()) + (fore[4],)
-    if nr == "253":
-        return BASLINJE_EFTER_253 + (fore[4],)
+        return tuple(int(x) for x in m.groups()[:4]) + (fore[4],)
     return tuple(fore)
 
 
@@ -796,13 +825,12 @@ class Korning:
             self.logg("%s: Tobias ja i DRIFT_JA.json %s" % (p["nr"], p["ja"]))
         godkand_av = AGARE
         nodstopp(self.sb)
-        i_drift = set(status.get("i_drift") or [])
         fore = advisor_hinkar(self.sb.advisors())
-        bas = baslinje(i_drift)
+        bas, kalla = baslinje(status)
         if fore[:4] != bas:
-            raise Stopp("advisors före körningen är %s, baslinjen är %s; inget körs" % (hinkar_text(fore),
-                                                                                       hinkar_text(bas)))
-        self.logg("advisors före: %s" % hinkar_text(fore))
+            raise Stopp("advisors före körningen är %s, baslinjen är %s (%s); inget körs" % (
+                hinkar_text(fore), hinkar_text(bas), kalla))
+        self.logg("advisors före: %s, baslinjen %s (%s)" % (hinkar_text(fore), hinkar_text(bas), kalla))
         arenden = har_arenden(self.sb)
         for rad in vantande_larm(self.sb, arenden) or ["inga"]:
             self.logg("väntande larm före: %s" % rad)
@@ -833,6 +861,10 @@ class Korning:
         nr, namn = p["nr"], p["namn"]
         if any(str(m.get("name", "")).startswith(nr + "_") for m in self.sb.migrationer()):
             raise Stopp("%s finns redan i drift (list_migrations); inget körs" % nr)
+        fran = forvantat_fore(nr, status)
+        if fran is not None and tuple(fore[:4]) != fran:
+            raise Stopp("advisors före %s är %s, driftordningen väntar %s före; inget körs" % (
+                nr, hinkar_text(fore), hinkar_text(fran)))
         arenden = har_arenden(self.sb)
         ja = agarens_ja(self.sb, nr)
         ja_id = ja[0].get("id") if ja else None

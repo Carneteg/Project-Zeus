@@ -2534,6 +2534,12 @@ begin
     update zeus_installningar set varde = 'false'::jsonb where nyckel = 'nodstopp';
     update zeus_installningar set varde = 'true'::jsonb where nyckel = 'bygge.planera_auto';
     update zeus_installningar set varde = '100000'::jsonb where nyckel = 'budget.manadstak_totalt_sek';
+    -- Torrkörningen mot drift 2026-11-07 (run 42331296532) gav 21/22: i drift är molnexekveraren på
+    -- (exekverare.molnet, exekverare.via_vaxel och zeus-cloud), så varje väntande textuppdrag som testet lägger
+    -- (analysen, planeringen, styrelsens uppdrag) begärde en molnkörning (zeus_moln_uppdrag_vantar). Körningen stod
+    -- kvar som begärd och spärrade byggbegäran i 19 (korning_pagar). I en tom databas är exekveraren av. Testet slår
+    -- av den här och slår på den först i 19, som förut (allt rullas tillbaka).
+    update zeus_installningar set varde = 'false'::jsonb where nyckel = 'exekverare.molnet';
     -- Testets projekt ska inte konkurrera med verkliga köer (allt rullas tillbaka).
     update zeus_projekt_infra set retry_at = now() + interval '1 day' where status <> 'klar';
     perform set_config('zeus.forstaelse_fn', '1', true);
@@ -3415,6 +3421,11 @@ begin
         update zeus_installningar set varde = '1'::jsonb where nyckel = 'moln.ore_per_minut';
         insert into agent_workers (name, enabled) values ('zeus-cloud', true) on conflict (name) do update set enabled = true;
         update agent_workers set enabled = (name = 'zeus-cloud');
+        -- En verklig molnkörning som pågår när testet körs i drift spärrar också begäran (korning_pagar, taket per
+        -- projekt och globalt). Testets order ska inte konkurrera med den: den avbryts här, inom testets rollback.
+        perform set_config('zeus.moln_korning_fn', '1', true);
+        update zeus_moln_korningar set status = 'avbruten', klar_at = now() where status in ('begard', 'startad');
+        perform set_config('zeus.moln_korning_fn', '', true);
         update zeus_projekt_infra set status = 'klar', repo = 'zeus-projekt-prov/' || ir.slug where project_id = p1;
         -- Urvalet tar bara en order med godkänd baslinje eller i planen från före baslinjen: utan den planen
         -- (inskrivningen utan godkänd plan) väljs del 2 inte. Raden ändras aldrig i drift: vakten slås av bara i ett

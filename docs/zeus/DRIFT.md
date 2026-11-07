@@ -44,7 +44,7 @@ Annars körs ingenting. Required reviewer krävs inte. Finns ändå ett godkänn
 | Jobb | Miljö och nycklar | Vad |
 |---|---|---|
 | `forbered` | ingen | NNN står i `supabase/migrations/DRIFT_JA.json`, exakt en `supabase/migrations/NNN_*.sql` på main, NNN under `ej_i_drift`, de förutsättningar som går att läsa ("kräver NNN", "kör efter NNN" i driftordningen, "NNN kräver …" i filen) under `i_drift` eller tidigare i listan, minst ett självtest `zeus_selftest_*` i filen och ingen transaktionskontroll på toppnivå (se Torrkörning). Jobbsammanfattningen visar Tobias ja ur listan, sha256, storlek, självtester och varje rad med drop, delete eller truncate. |
-| `kor` | `zeus-drift`, `SUPABASE_ACCESS_TOKEN` bara i körsteget, `concurrency: zeus-drift` utan cancel-in-progress | Väntar inte. Prövar att miljön bara tillåter main, att varje nummer står i DRIFT_JA.json (från `github.sha`) och att filen har samma sha256 som visades, att nödstoppet är av och att advisors är 13/0/137/1 (13/0/138/1 när 253 är i drift). Listar väntande larm från `ddl_vakt` och `merge_vakt`. Sedan per migration, i ordning, stopp vid första fel: inte redan i drift, torrkörning, apply, md5, självtester, DDL-loggen, advisors, larm. |
+| `kor` | `zeus-drift`, `SUPABASE_ACCESS_TOKEN` bara i körsteget, `concurrency: zeus-drift` utan cancel-in-progress | Väntar inte. Prövar att miljön bara tillåter main, att varje nummer står i DRIFT_JA.json (från `github.sha`) och att filen har samma sha256 som visades, att nödstoppet är av och att advisors är baslinjen (se Advisors nedan). Listar väntande larm från `ddl_vakt` och `merge_vakt`. Sedan per migration, i ordning, stopp vid första fel: inte redan i drift, torrkörning, apply, md5, självtester, DDL-loggen, advisors, larm. |
 | `bygg` | ingen | Kvittot, `STATUS.json` (NNN till `i_drift`) och `KARTA.migration`/`KARTA.datum`, `node sites-admin/build.mjs`. Kartan visar den högsta migrationen i `i_drift`: körs 237 när 255 redan är i drift står kartan kvar på 255 med 255:s datum. Bara de byggda filerna laddas upp som artefakt. |
 | `kvitto` | bara `GITHUB_TOKEN` | Skriver kvittot på nytt utan byggkod, läser byggets filer som data och öppnar kvitto-PR:en. Idempotent: finns kvittogrenen redan pushas inget nytt, och finns en PR för grenen återanvänds den. En gren som redan finns återanvänds bara efter samma prövning som i läget `kvitto_igen`, mot körningens commit. CI startar först vid nästa push (workflowets token); Claude uppdaterar grenen och mergar efter grön CI. |
 | `kvittoigen` | bara `GITHUB_TOKEN` | Bara i läget `kvitto_igen` (se nedan); då körs inget annat jobb. |
@@ -98,8 +98,19 @@ innan omkörning"**, jobbet misslyckas och senare nummer körs inte.
 `supabase_migrations.schema_migrations` lika med md5 av körtexten och exakt en sats; självtesterna N/N; DDL-loggen
 (217) har bara rader med körningens markör; advisors i fyra hinkar (RLS utan policy INFO / ERROR / security definer
 för authenticated WARN / läckta lösenord WARN, övriga får inte ändras) lika med läget före, eller med
-driftordningens "Advisors väntas bli a/b/c/d" (253: 13/0/138/1). Ett fel efter apply ger ett STOPP-kvitto som utkast,
+driftordningens "Advisors väntas bli a/b/c/d" (se Advisors nedan). Ett fel efter apply ger ett STOPP-kvitto som utkast,
 numret står kvar under `ej_i_drift`, och senare nummer i listan körs inte.
+
+**Advisors (från 243, 2026-11-07):** baslinjen före en körning är det värde som `STATUS.json` har registrerat för
+den senaste migrationen i `i_drift` (listan är i körordning): sista "Advisors a/b/c/d" i dess driftordning, som
+`bygg` skriver med raden om driften. Bara när inget är registrerat där gäller reservvärdet i koden (13/0/137/1,
+läget före 243). Varje nummer under `ej_i_drift` som ändrar advisors anger i sin driftordning "Advisors väntas bli
+a/b/c/d från e/f/g/h". Med "från" prövas läget före innan något körs, så att en körning i en annan ordning stoppar
+före apply och inte efter. Saknas uppgiften väntas advisors vara oförändrade. Övriga lints får aldrig ändras.
+Säkerhetsegenskapen är densamma som förut: varje ändring av advisors som inte står i repot stoppar körningen,
+mellan körningar (baslinjen) och efter apply (det väntade värdet). Hur värdena räknas (nya security definer-funktioner
+som `authenticated` får köra, nya tabeller med RLS utan policy) står i PR:en som införde regeln och i kvittot för 243
+(`docs/reviews/MIGRATION-243-DRIFT-2026-11-07.md`).
 
 **Kommalista som stoppar:** kvitto-PR:en räknar upp per nummer vad som hände: lyckades (alla kontroller höll),
 stoppade efter apply, utfall okänt, stoppade före apply (inte installerat) och kördes inte. Den säger "alla
@@ -152,7 +163,8 @@ Gick kvittogrenen att pusha men inte PR:en att skapa, kan migrationen inte köra
 ## Gränser
 
 - Bara `workflow_dispatch` på main, högst tio nummer per körning, inga dubbletter.
-- Baslinjen för advisors står i koden. En ny baslinje är en kodändring (C-listan: `.github/workflows/` och den här
-  filen).
+- Baslinjen för advisors står i `supabase/migrations/STATUS.json` (C-listad, som `DRIFT_JA.json`), med ett
+  reservvärde i koden. Ett nytt väntat värde är en ändring av STATUS.json i en PR, och regeln är en kodändring
+  (C-listan: `.github/workflows/` och den här filen).
 - GitHub håller en körning åt gången i gruppen `zeus-drift` och högst en väntande; startas en tredje ersätts den
   väntande. Starta därför en körning i taget.

@@ -29,8 +29,9 @@ def lint(namn, niva, nyckel):
     return {"name": namn, "level": niva, "cache_key": nyckel}
 
 
-def lints(sd=137):
-    ut = [lint("rls_enabled_no_policy", "INFO", "rls_%d" % i) for i in range(13)]
+def lints(sd=145, rls=13):
+    """Advisors i drift. Standard är läget efter 243 (13/0/145/1), som STATUS.json registrerar för 243."""
+    ut = [lint("rls_enabled_no_policy", "INFO", "rls_%d" % i) for i in range(rls)]
     ut += [lint("authenticated_security_definer_function_executable", "WARN", "sd_%d" % i) for i in range(sd)]
     ut.append(lint("auth_leaked_password_protection", "WARN", "lpp"))
     return ut
@@ -425,13 +426,96 @@ class KortextOchMd5(unittest.TestCase):
 
     def test_advisors_i_fyra_hinkar(self):
         h = z.advisor_hinkar(lints() + [lint("x", "ERROR", "e"), lint("function_search_path_mutable", "WARN", "f")])
-        self.assertEqual(h, (13, 1, 137, 1, 1))
-        self.assertEqual(z.hinkar_text(h), "13/1/137/1 (+1 övriga)")
-        self.assertEqual(z.baslinje(["246"]), (13, 0, 137, 1))
-        self.assertEqual(z.baslinje(["253"]), (13, 0, 138, 1))
+        self.assertEqual(h, (13, 1, 145, 1, 1))
+        self.assertEqual(z.hinkar_text(h), "13/1/145/1 (+1 övriga)")
         status = json.loads(z.STATUS.read_text(encoding="utf-8"))
-        self.assertEqual(z.forvantat_efter("253", (13, 0, 137, 1, 0), status), (13, 0, 138, 1, 0))
-        self.assertEqual(z.forvantat_efter("131", (13, 0, 137, 1, 0), status), (13, 0, 137, 1, 0))
+        self.assertEqual(z.forvantat_efter("253", (15, 0, 147, 1, 0), status), (15, 0, 148, 1, 0))
+        self.assertEqual(z.forvantat_efter("131", (13, 0, 145, 1, 2), status), (13, 0, 145, 1, 2))
+        # Övriga (femte hinken) följer alltid läget före, också när driftordningen anger ett värde.
+        self.assertEqual(z.forvantat_efter("248", (13, 0, 145, 1, 3), status), (13, 0, 147, 1, 3))
+
+
+# Ordningen som de återstående migrationerna körs i (koordinatorn 2026-11-07; 237 sist, efter rättningen av
+# självtestet). Varje nummer anger "Advisors väntas bli a/b/c/d från e/f/g/h" i STATUS.json.
+KORORDNING = ["247", "248", "249", "251", "250", "252", "253", "237"]
+
+
+class Baslinje(unittest.TestCase):
+    """Baslinjen för advisors läses ur STATUS.json, inte ur en konstant i koden (från 243, 2026-11-07)."""
+
+    def setUp(self):
+        self.status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+
+    def test_baslinjen_ar_det_som_star_registrerat_for_243(self):
+        self.assertEqual(self.status["i_drift"][-1], "243")
+        self.assertNotIn("243", self.status["ej_i_drift"])
+        bas, kalla = z.baslinje(self.status)
+        self.assertEqual(bas, (13, 0, 145, 1))
+        self.assertIn("243", kalla)
+        self.assertFalse(hasattr(z, "BASLINJE_FORE_253") or hasattr(z, "BASLINJE_EFTER_253"))
+
+    def test_senaste_i_i_drift_och_sista_vardet_galler(self):
+        s = {"i_drift": ["100", "101"], "driftordning": {
+            "100": "Advisors 13/0/150/1.",
+            "101": "Advisors väntas bli 9/9/9/9 från 8/8/8/8. Driftsatt ... Advisors 13/0/137/1. Rättat: Advisors 14/0/139/1."}}
+        self.assertEqual(z.baslinje(s)[0], (14, 0, 139, 1))
+        # Den senaste i i_drift utan registrerat värde: reservvärdet, inte ett äldre nummers värde.
+        s["driftordning"]["101"] = "Advisors väntas bli 9/9/9/9 från 8/8/8/8 (inget registrerat efter driften)."
+        bas, kalla = z.baslinje(s)
+        self.assertEqual(bas, z.BASLINJE_RESERV)
+        self.assertIn("reservvärdet", kalla)
+        self.assertEqual(z.baslinje({"i_drift": [], "driftordning": {}})[0], z.BASLINJE_RESERV)
+
+    def test_status_rad_registrerar_vardet_som_nasta_korning_laser(self):
+        """Det bygg skriver i STATUS.json efter en lyckad körning är det som nästa körning läser som baslinje."""
+        k = Kvittot.kvitto(Kvittot(), advisors_efter="13/0/147/1")
+        k["nr"] = "247"
+        ny = json.loads(z.flytta_status(z.STATUS.read_text(encoding="utf-8"), k))
+        self.assertEqual(ny["i_drift"][-1], "247")
+        self.assertEqual(z.baslinje(ny)[0], (13, 0, 147, 1))
+
+    def test_varje_aterstaende_migration_anger_fore_och_efter_i_kedja(self):
+        """Repot går att granska: kedjan börjar i baslinjen, och varje nummers "från" är föregående nummers värde."""
+        fore = z.baslinje(self.status)[0]
+        for nr in KORORDNING:
+            with self.subTest(nr=nr):
+                self.assertIn(nr, self.status["ej_i_drift"])
+                self.assertEqual(len(z.ADVISORS_VANTAS.findall(self.status["driftordning"][nr])), 1)
+                self.assertEqual(z.forvantat_fore(nr, self.status), fore)
+                fore = z.forvantat_efter(nr, fore + (0,), self.status)[:4]
+        self.assertEqual(fore, (15, 0, 152, 1))
+        vantat = {"247": (13, 0, 145, 1), "248": (13, 0, 147, 1), "249": (13, 0, 147, 1), "251": (13, 0, 147, 1),
+                  "250": (15, 0, 147, 1), "252": (15, 0, 147, 1), "253": (15, 0, 148, 1), "237": (15, 0, 152, 1)}
+        self.assertEqual({nr: z.forvantat_efter(nr, (0, 0, 0, 0, 0), self.status)[:4] for nr in KORORDNING}, vantat)
+        # Utan uppgift: oförändrat, och inget "från".
+        self.assertIsNone(z.forvantat_fore("131", self.status))
+
+    def test_nya_security_definer_for_authenticated_ar_de_som_raknats(self):
+        """Delta i WARN-hinken = nya security definer-funktioner med grant execute till authenticated (funktionerna
+        i PR:en), räknat ur filerna. En ny sådan funktion utan uppdaterat värde i STATUS.json fångas här."""
+        vantat = {"247": set(), "248": {"zeus_nyckel_till_arbetsyta", "zeus_nyckel_byt_varde"}, "249": set(),
+                  "251": set(), "250": set(), "252": set(), "253": {"zeus_mandat_satt"},
+                  "237": {"zeus_projekt_importera", "zeus_malprofil_satt", "zeus_projektanalys_igen",
+                          "zeus_projekt_underlag_djup"}}
+        tidigare = set()
+        for f in sorted(z.MIGRATIONER.glob("[0-9][0-9][0-9]_*.sql")):
+            if f.name[:3] in self.status["i_drift"]:
+                tidigare |= set(re.findall(r"(?i)create\s+or\s+replace\s+function\s+(?:public\.)?(\w+)\s*\(",
+                                           f.read_text(encoding="utf-8")))
+        for nr in KORORDNING:
+            text = z.migrationsfil(nr).read_text(encoding="utf-8")
+            sd = set()
+            for m in re.finditer(r"(?is)create\s+or\s+replace\s+function\s+(?:public\.)?(\w+)\s*\((.*?)\$(\w*)\$", text):
+                if re.search(r"(?i)security\s+definer", m.group(2)) and re.search(
+                        r"(?i)grant\s+execute\s+on\s+function\s+(?:public\.)?%s\s*\([^)]*\)\s+to\s+[^;]*\bauthenticated\b"
+                        % m.group(1), text):
+                    sd.add(m.group(1))
+            with self.subTest(nr=nr):
+                self.assertEqual(sd - tidigare, vantat[nr])
+                fore = z.forvantat_fore(nr, self.status)
+                efter = z.forvantat_efter(nr, fore + (0,), self.status)
+                self.assertEqual(efter[2] - fore[2], len(vantat[nr]))
+            tidigare |= sd
 
 
 class Korning(unittest.TestCase):
@@ -461,7 +545,7 @@ class Korning(unittest.TestCase):
         self.assertTrue(kv["md5_ok"] and kv["sjalvtest_ok"] and kv["ddl_ok"] and kv["advisors_ok"])
         self.assertIsNone(kv["stopp"])
         self.assertEqual(kv["godkand_av"], "Carneteg")
-        self.assertEqual(kv["advisors_efter"], "13/0/137/1")
+        self.assertEqual(kv["advisors_efter"], "13/0/145/1")
         # Torrkörningen före apply; apply via migrationsendpointen, inte /database/query.
         ordning = [(u.rsplit("/", 2)[-2:], m, (b or {}).get("query", "")[:6]) for u, m, _, b in api.anrop]
         torr = next(i for i, o in enumerate(ordning) if o[2] == "begin;")
@@ -742,10 +826,11 @@ class Korning(unittest.TestCase):
     def test_med_253_blir_en_korning_utan_ja_ett_incidentarende_inte_ett_fel(self):
         api = FakeApi()
         api.arenden = True
-        api.advisors = [lints(138)]
+        api.advisors = [lints(148, rls=15)]
         api.ddl = {"alla": 4, "i_flodet": 0, "egna_utanfor": 4, "andra": 0}
         status, plan, godkand = status_och_plan(["131"])
         status["i_drift"] = status["i_drift"] + ["253"]
+        status["driftordning"]["253"] += " Driftsatt ... Advisors 15/0/148/1."
         k, utdata = korning(api)
         k.kor(plan, godkand, status)
         self.assertTrue(k.kvitton[0]["incident"])
@@ -764,12 +849,89 @@ class Korning(unittest.TestCase):
         self.assertTrue(all(q.startswith("begin;") or q.startswith("do $zeus_drift_kontroll$") for q in skrivande))
         self.assertFalse([q for q in skrivande if re.search(r"(?i)\b(insert|update)\b[^;]*zeus_agarbeslut", q)])
 
+    def kor_med(self, nummer, api, i_drift_efter=None):
+        """Som kor, men med STATUS.json som om i_drift_efter (nr, "a/b/c/d") redan körts och registrerats."""
+        status, plan, godkand = status_och_plan(nummer)
+        if i_drift_efter:
+            nr, varde = i_drift_efter
+            status["ej_i_drift"] = [x for x in status["ej_i_drift"] if x != nr]
+            status["i_drift"] = status["i_drift"] + [nr]
+            status["driftordning"][nr] += " Driftsatt ... Advisors %s." % varde
+        k, utdata = korning(api)
+        fel = None
+        try:
+            k.kor(plan, godkand, status)
+        except z.Stopp as e:
+            fel = e.orsak
+        return k, utdata, fel
+
     def test_252_och_253_med_253_advisors(self):
         api = FakeApi()
-        api.advisors = [lints(137), lints(137), lints(138)]
-        k, _, fel, _ = self.kor(["252", "253"], api)
+        api.advisors = [lints(147, rls=15), lints(147, rls=15), lints(148, rls=15)]
+        k, utdata, fel = self.kor_med(["252", "253"], api, ("250", "15/0/147/1"))
         self.assertIsNone(fel)
-        self.assertEqual([kv["advisors_efter"] for kv in k.kvitton], ["13/0/137/1", "13/0/138/1"])
+        self.assertEqual([kv["advisors_efter"] for kv in k.kvitton], ["15/0/147/1", "15/0/148/1"])
+        self.assertTrue(any("baslinjen 15/0/147/1 (STATUS.json, 250" in r for r in utdata))
+
+    def test_247_och_248_med_vantade_varden_ur_status(self):
+        api = FakeApi()
+        api.advisors = [lints(145), lints(145), lints(147)]
+        k, _, fel, _ = self.kor(["247", "248"], api)
+        self.assertIsNone(fel)
+        self.assertEqual([(kv["advisors_fore"], kv["advisors_efter"]) for kv in k.kvitton],
+                         [("13/0/145/1", "13/0/145/1"), ("13/0/145/1", "13/0/147/1")])
+
+    def test_advisors_fore_skiljer_sig_fran_registrerad_baslinje_inget_kors(self):
+        for varde in (lints(146), lints(144), lints(145, rls=14), lints(137)):
+            with self.subTest(sd=len(varde)):
+                api = FakeApi()
+                api.advisors = [varde]
+                k, _, fel, _ = self.kor(["247"], api)
+                self.assertIn("baslinjen är 13/0/145/1 (STATUS.json, 243 (senast i i_drift))", fel)
+                self.assertIn("inget körs", fel)
+                self.assertEqual(api.applicerat, [])
+                self.assertFalse([b for u, m, _, b in api.anrop if u.endswith("/database/query")
+                                  and (b or {}).get("query", "").startswith("begin;")])
+                self.assertEqual(k.kvitton, [])
+
+    def test_advisors_efter_skiljer_sig_fran_angivet_varde_stoppar(self):
+        """248 anger 13/0/147/1. Ett annat värde efter apply, eller ändrade övriga, stoppar med STOPP-kvitto."""
+        for efter, vantat in ((lints(146), "13/0/147/1"), (lints(148), "13/0/147/1"), (lints(145), "13/0/147/1"),
+                              (lints(147, rls=14), "13/0/147/1"),
+                              (lints(147) + [lint("function_search_path_mutable", "WARN", "f")], "13/0/147/1")):
+            with self.subTest(efter=z.hinkar_text(z.advisor_hinkar(efter))):
+                api = FakeApi()
+                api.advisors = [lints(145), efter]
+                k, _, fel, _ = self.kor(["248"], api)
+                self.assertIn("advisors efter 248 är %s, väntat %s" % (
+                    z.hinkar_text(z.advisor_hinkar(efter)), vantat), fel)
+                self.assertEqual(len(api.applicerat), 1)
+                self.assertEqual(k.kvitton[0]["stopp"], fel)
+                self.assertNotIn("advisors_ok", k.kvitton[0])
+
+    def test_odeklarerad_andring_stoppar(self):
+        """131 anger inget värde: advisors väntas vara oförändrade, och +1 stoppar."""
+        api = FakeApi()
+        api.advisors = [lints(145), lints(146)]
+        _, _, fel, _ = self.kor(["131"], api)
+        self.assertIn("advisors efter 131 är 13/0/146/1, väntat 13/0/145/1", fel)
+
+    def test_fel_ordning_stoppar_fore_apply(self):
+        """249 väntar 13/0/147/1 före (efter 248). Körs 249 före 248 stoppar det före torrkörning och apply."""
+        api = FakeApi()
+        api.advisors = [lints(145)]
+        k, _, fel, _ = self.kor(["249"], api)
+        self.assertIn("advisors före 249 är 13/0/145/1, driftordningen väntar 13/0/147/1 före; inget körs", fel)
+        self.assertEqual(api.applicerat, [])
+        self.assertFalse([b for u, m, _, b in api.anrop if u.endswith("/database/query")
+                          and (b or {}).get("query", "").startswith("begin;")])
+        # Mitt i en lista: det som redan körts får sitt kvitto, och numret står som stoppat före apply.
+        api = FakeApi()
+        api.advisors = [lints(145), lints(145)]
+        k, _, fel, _ = self.kor(["247", "249"], api)
+        self.assertIn("driftordningen väntar 13/0/147/1 före", fel)
+        self.assertEqual(api.applicerade_namn(), [z.migrationsfil("247").name[:-4]])
+        self.assertEqual(k.kvitton[0]["stopp_fore_apply"]["nr"], "249")
 
 
 class Kvittot(unittest.TestCase):
