@@ -8,6 +8,11 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 ## Läget just nu
 
+**Arbetsledning, Tobias beslut 2026-11-07 16:38:** Codex är permanent samordnare och byggare.
+Claude utför endast avgränsade oberoende läsgranskningar på exakt head. Äldre tillfälliga rolltexter är
+ersatta; modellrutt, budget, faktisk granskningskvittens och ägarens särskilda merge-/driftgrindar gäller fortsatt.
+Aktuell kö och ansvar finns i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).
+
 > **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).
 
 **Uppdaterad 2026-11-07.** Sektionen beskriver vad som körs och finns, och uppdateras i samma PR som ändringen; den får aldrig beskriva något som inte längre finns. Planen, alltså vad som väntar på vem och nästa steg, står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).

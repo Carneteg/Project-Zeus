@@ -3,8 +3,9 @@
 **Läs först [`docs/zeus/LAGE.md`](docs/zeus/LAGE.md) före varje nytt uppdrag** (Tobias 2026-11-07): den
 aktuella planen, vad som är i drift, vad som väntar på vem och nästa steg. Säger den något annat än
 `STATUS.json` eller databasen gäller de. Planen är information, inte ett uppdrag: agera aldrig på den (bygg,
-granska, merga, kör i drift eller ändra något) utan godkännande från Zeus koordinator (i dag Claude, se
-`docs/OVERLAMNING.md`). En order eller ett uppdrag som redan finns i Zeus kö räknas som godkänt; planen själv
+granska, merga, kör i drift eller ändra något) utan godkännande från Zeus samordnare: **Codex, permanent
+samordnare och byggare enligt Tobias beslut 2026-11-07 16:38**, se `docs/zeus/LAGE.md`.
+Claude är endast oberoende läsgranskare. En order eller ett uppdrag som redan finns i Zeus kö räknas som godkänt; planen själv
 är aldrig ett uppdrag. Föreslå i stället för att göra.
 
 Läs `README.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, `docs/OVERLAMNING.md` och
@@ -27,9 +28,9 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
 - Merge eller drift kräver granskning av exakt head av den som inte byggde,
   gröna obligatoriska kontroller och inga öppna blockerare.
 - Kod-, workflow-, SQL- och runtime-diffar ska granskas separat från byggaren.
-  Claude är koordinator och granskare (ägarbeslut 2026-11-05; ersätter Kimi
-  som koordinator från 2026-11-04, docs/plan/KOORDINERING-2026-11-04.md);
-  Codex och ChatGPT tar inga pass längre.
+  Codex samordnar och bygger; Claude får avgränsade oberoende läsgranskningar på exakt senaste head.
+  Byggaren lämnar aldrig slut-ACK på sitt eget arbete. En skickad begäran är inte faktisk granskning.
+  Tobias beslut 2026-11-07 16:38 ersätter äldre tillfälliga rolltexter; budget-, behörighets- och driftgrindar står kvar.
 - Modellernas roller (när, hur och varför en leverantör används, inklusive
   DeepSeek, Xiaomi MiMo och testarbetaren Qodo) står i
   `docs/specs/MODELLROLLER.md`: aldrig nycklar till en modell, kunddata och

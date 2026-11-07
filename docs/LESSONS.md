@@ -734,3 +734,10 @@ Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av 
 registrera dem som avgränsade undantag; låt dem inte bli ett parallellt ledningsspår. Ge den oberoende
 granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
 är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
+
+## Rollbeslut måste nå agentens ingångsfiler (2026-11-07, Codex)
+
+Rätta AGENTS.md, CLAUDE.md och den aktuella överlämningens rollpekare när ägaren byter samordnare.
+En korrekt LAGE.md räcker inte om första instruktionen fortfarande utser fel godkännare eller förbjuder
+den nya byggaren att ta pass. Märk äldre rollordning som historik utan att försvaga dess säkerhetsgrindar.
+Håll samordning och oberoende slutgranskning åtskilda även när samordnaren själv bygger.

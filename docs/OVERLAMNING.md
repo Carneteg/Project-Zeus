@@ -4,18 +4,15 @@ Det här är öppna punkter som någon måste göra något åt. Det är ingen lo
 punkt tas bort när den är klar. Allt som är avslutat ligger i
 `docs/overlamningar/arkiv/`, och historiken finns i git.
 
-**Rollerna ändrades 2026-11-04 och 2026-11-05 (Tobias).** Claude är
-koordinator och granskare sedan 2026-11-05 (ersätter Kimi, som var det från
-2026-11-04; grenprefixet `koordinator/` står kvar och visas i Kommandobryggan
-som Claude (koordinator)): planerar, delar upp arbetet i isolerade paket,
-granskar exakt head före merge och ger utlåtandet. Byggandet görs av modeller
-via Zeus egen växel (anthropic, gemini_vertex_eu, moonshot, mistral; deepseek och
-xiaomi_mimo när 225 är i drift, docs/specs/MODELLROLLER.md) genom
-byggorderflödet (185/188/190/211/212). Ägarbeslutet 2026-10-30 om Claude som
-enda byggare är ersatt. Att Codex och ChatGPT inte tar bygg- eller
-granskningspass gäller fortsatt; Codex kan efter explicit ägar-ja per
-tillfälle användas som migrationsoperatör (som vid 216). Arbetsordningen står
-i `docs/plan/KOORDINERING-2026-11-04.md`.
+**Gällande roller: Tobias beslut 2026-11-07 16:38.** Codex är permanent samordnare och byggare.
+Claude får endast avgränsade oberoende läsgranskningar, inga stående bygg-, merge- eller driftuppdrag.
+Aktuell kö, ansvar och nästa steg finns i [zeus/LAGE.md](zeus/LAGE.md), med GitHub main och databasen
+som källor till faktiskt läge. Beslutet ersätter äldre tillfälliga rollbeskrivningar från 2026-10-30,
+2026-11-04 och 2026-11-05; deras historiska arbetsordning ger inga nya uppdrag.
+Codex kan tilldela andra modeller avgränsade uppdrag först när MODELLRUTT/SAMORDNING:s anrops-,
+pris-, budget-/reservations- och kvittenskrav är uppfyllda. En skrivägare per fil; Codex godkänner
+aldrig slutligt en PR som Codex byggt. Faktisk oberoende ACK på exakt head och grön CI krävs.
+Ägarreserverad merge, SQL, deployment och inställningsändring följer samma särskilda grindar som tidigare.
 
 **`README.md` läses först och uppdateras i samma PR** när ändringen påverkar vad
 som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
@@ -32,8 +29,8 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
    andra ska göra.
 3. **En punkt som rör någon annans arbete skrivs här eller på PR:en**, och
    svaret antecknas innan PR:en slås ihop. Byggaren i en byggorder äger de
-   filer ordern rör — en skrivare per fil. Koordinatorn granskar och skriver
-   inte i de filerna i samma pass. Koordinatorn äger
+   filer ordern rör — en skrivare per fil. Codex samordnar och kan bygga, men lämnar aldrig
+   slut-ACK på sitt eget arbete. Claude läsgranskar exakt head utan filändringar. Codex äger
    `docs/plan/KOORDINERING-2026-11-04.md` och den här filen.
 4. **Före "klart" kontrolleras driftstatus**: `zeus_driftstatus()`, workerns
    faktiska commit och migrationerna. Kör workern inte main är leveransen inte
@@ -43,9 +40,12 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
    klienttester; Kontrakt, Sites, databas och worker; Migrationer och
    självtester; Växeln). Administratörer kan inte kringgå skyddet, och force
    push och radering är avstängda. GitHub kräver inget godkännande, så
-   koordinatorns granskning skrivs här eller på PR:en.
+   den oberoende granskarens faktiska ACK på exakt head skrivs här eller på PR:en.
 
-## Öppna punkter just nu
+## Äldre öppna punkter — verifiera mot LAGE.md före åtgärd
+
+Tabellen nedan är äldre överlämningsunderlag, inte nya uppdrag eller bevis på dagens status.
+Kontrollera aktuell main, LAGE.md och PR:ens faktiska tillstånd; återuppta inte avslutade jobb.
 
 | Punkt | Läge |
 |---|---|

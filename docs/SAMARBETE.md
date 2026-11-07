@@ -3,6 +3,18 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
+## Gällande roller från 2026-11-07 16:38 (Tobias)
+
+**Codex är permanent samordnare och byggare; Claude är endast oberoende läsgranskare.**
+Aktuellt ansvar och kö finns i [zeus/LAGE.md](zeus/LAGE.md). Codex fördelar avgränsade scopes till andra
+modeller först efter verifierad anropsväg, pris, budget/reservation och kvittens enligt MODELLRUTT/SAMORDNING.
+En skrivägare per fil. Codex lämnar aldrig slut-ACK på en PR Codex byggt; faktisk oberoende granskning av
+exakt senaste head och grön obligatorisk CI krävs. Claude får inga stående bygg-, merge-, drift- eller passuppdrag.
+
+Äldre rollfördelningar nedan är daterad historik **i rollfrågan** och ersatta av detta beslut, inklusive
+text om att Codex inte tar pass eller att Claude samordnar/bygger. Budget-, behörighets-, gransknings-,
+merge- och driftgrindar ändras inte. Historiska planer/överlämningar är inte nya uppdrag.
+
 ## Autonomi från 2026-11-05 (Tobias)
 
 [zeus/AUTONOMI.md](zeus/AUTONOMI.md) är överordnad styrregel och gäller före avsnitten nedan där de krockar.
@@ -509,3 +521,13 @@ Rättning efter Qodos granskning av #568 (243 ej i drift, filen rättad direkt):
 ### 2026-11-06 — Claude: zeus-drift-godkand, migration i drift med Tobias ja i DRIFT_JA.json
 
 Tobias vill inte behöva vara på plats vid en viss tid för Supabases bekräftelser. `.github/workflows/zeus-drift-godkand.yml` och `scripts/zeus_drift_godkand.py` kör en mergad migration (eller en kommalista i ordning) bara om numret står i `supabase/migrations/DRIFT_JA.json` (Tobias ja per migration, C-listad). Tobias 2026-11-07: repot är privat utan required reviewers, så miljön `zeus-drift` väntar inte på någon ("det är okej att den inte väntar på mig"); grindarna är listan, main, torrkörningen och självtesterna. Ingen automatisk klassning (klassaren i #555 används inte). Flödet är avsnittet "Drift av migrationer från 2026-11-04": torrkörning med rollback, apply genom Management API:s migrationsendpoint med markören `NNN Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run <id>`, lagrad md5 = körtexten, självtester, DDL-loggen, advisors och kvitto-PR. Under 253 blir en körning utan Tobias ja på `drift_migration` (24 timmar) ett incidentärende; följduppgift i `docs/zeus/DRIFT.md`. C-listad. Ingen SQL mot drift.
+
+### 2026-11-07 — Codex: rätta ingångarnas rollpekare efter handoff #644
+
+Avgränsat uppdrag registrerat i #143/6713836371, bas main fe99df4. Codex ensam skrivägare för AGENTS.md,
+CLAUDE.md, OVERLAMNING.md samt README/aktuell samarbetsnotis/lärdom. Tobias permanenta rollbeslut 16:38
+pekas nu ut där nya sessioner börjar; äldre öppna överlämningspunkter är inte automatiska uppdrag. Claude
+får bara oberoende läsgranskning, och samordnaren slutgodkänner inte eget bygge. Budget-, modellrutt-,
+CI-, behörighets-, merge- och driftgrindar behålls. Ingen produktionskod, SQL, workflow eller konfiguration
+ändras. C-listad dokument-PR: faktisk Claude-ACK och grön CI krävs, ägarens mergegrind kvarstår. Kostnad
+chatt/CI okänd; inga nya betalda modell-API-anrop, och inga andra modeller räknas aktiva utan pris-/budgetbevis.
