@@ -731,3 +731,8 @@ En rättad dataprojektion innebär inte att en godkänd mockup är implementerad
 ## 2026-11-07 — Delat konto och SQL är inte granskaridentitet (#645)
 
 En ACK från samma GitHub-konto och olika leverantörssträngar i ett databaskvitto bevisar inte oberoende när byggaren har SQL/service_role. Bind kvittots beslut till en separat granskarägd signaturidentitet, vars privata nyckel aldrig finns i bygg-/testmiljö, GitHub eller databasen. Kör aldrig PR-kod i signeringsmiljön. Pröva förfalskat kvitto, återspelning på ny head/PR/modell/fil/mandat och saknad kryptoverifiering med riktiga flyktiga testnycklar. Ny produktionsnyckel och plattformsinställning kräver exakt ägarbeslut före skapande; en signerad kvittotabell ersätter inte C-listans ägargrind.
+
+Gemensam funktion för flera repon betyder central nyckelförvaltning, inte privata nycklar i varje repo.
+Inventeringstoken får bara metadata; skrivtoken avgränsas till ett repo och återkallas. Bind signerade kvitton
+till repo/PR/head, och håll Zeus databasmandat borta från andra repon. Läs verklig standardgren: Aurefolds är
+inte main. Att Appen finns i ett repo innebär inte att dess branch protection är aktiverad.

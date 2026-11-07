@@ -369,6 +369,174 @@ class WorkflowTests(unittest.TestCase):
             self.validate_workflow(text + "\n  other:\n    env:\n      KEY: ${{ secrets.ZEUS_REVIEW_APP_KEY }}\n")
 
 
+class SharedRepositoryTests(unittest.TestCase):
+    REPOSITORY = 'Carneteg/Another-Project'
+
+    def foreign_receipt(self):
+        return dict(receipt(), repo=self.REPOSITORY, mandat_id=None)
+
+    def evidence(self, row=None):
+        row = self.foreign_receipt() if row is None else row
+        return comment(html_url=f"https://github.com/{row['repo']}/pull/643#issuecomment-123",
+                       body='Oberoende granskning: ACK ' + HEAD + '\n' +
+                       proof.format_receipt(row) + '\n' + sign(row))
+
+    def test_same_public_key_verifies_independent_repo_without_zeus_database(self):
+        gh = FakeGitHub()
+        gh.repository = self.REPOSITORY
+        gh.branch = 'trunk'
+        gh.repo_original = gh.repo
+        gh.comments = [self.evidence()]
+
+        def repo(path, method='GET', body=None):
+            if method == 'GET':
+                return dict(pr(), base=dict(ref=gh.branch, repo=dict(full_name=gh.repository)))
+            return gh.repo_original(path, method, body)
+
+        gh.repo = repo
+        with patch.object(g, 'receipts') as database, patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_PUBLIC_KEY=PUBLIC_KEY):
+            self.assertTrue(g.check_pr(gh, 643, None))
+            database.assert_not_called()
+        self.assertEqual(gh.posts[0]['external_id'], self.REPOSITORY + '#643@' + HEAD)
+
+    def test_receipt_is_bound_to_repo_and_not_zeus_mandate(self):
+        row = self.foreign_receipt()
+        evidence = self.evidence(row)
+        rows = g.comment_receipts(643, HEAD, [evidence], self.REPOSITORY)
+        self.assertEqual(len(rows), 1)
+        self.assertIn(self.REPOSITORY, g.validate(643, HEAD, rows, [{'filename': 'admin/vercel.json'}],
+                                                [evidence], [], PUBLIC_KEY, self.REPOSITORY))
+        # Even with the same PR number, head, paths and reviewer key, a repo
+        # substitution cannot reuse the cryptographic evidence.
+        other = 'Carneteg/Third-Project'
+        url = evidence['html_url'].replace(self.REPOSITORY, other)
+        with self.assertRaisesRegex(g.Denied, 'signaturen'):
+            g.validate(643, HEAD, [dict(rows[0], repo=other, granskning_url=url)],
+                       [{'filename': 'admin/vercel.json'}], [dict(evidence, html_url=url)], [], PUBLIC_KEY, other)
+        for change in (dict(repo='OtherOwner/repo'), dict(mandat_id=25), dict(mandat_id=False)):
+            with self.subTest(change=change), self.assertRaises(proof.InvalidProof):
+                proof.message(dict(row, **change))
+
+    def test_unrelated_head_pr_or_repo_receipts_are_not_candidates(self):
+        evidence = self.evidence()
+        for number, head, repo in ((644, HEAD, self.REPOSITORY), (643, NEW, self.REPOSITORY),
+                                   (643, HEAD, g.REPO)):
+            self.assertEqual(g.comment_receipts(number, head, [evidence], repo), [])
+
+    def test_fenced_commented_duplicate_or_noncanonical_receipts_are_not_candidates(self):
+        evidence = self.evidence()
+        line = proof.format_receipt(self.foreign_receipt())
+        for replacement in ('```\n' + line + '\n```', '<!--\n' + line + '\n-->',
+                            '    ' + line, line + '\n' + line):
+            with self.subTest(replacement=replacement[:20]):
+                c = dict(evidence, body=evidence['body'].replace(line, replacement))
+                self.assertEqual(g.comment_receipts(643, HEAD, [c], self.REPOSITORY), [])
+        import base64
+        raw = json.dumps(self.foreign_receipt()).encode()  # extra/noncanonical fields
+        with self.assertRaises(proof.InvalidProof):
+            proof.parse_receipt(proof.RECEIPT_PREFIX + base64.urlsafe_b64encode(raw).decode().rstrip('='))
+
+    def test_signature_is_still_required_for_comment_receipts(self):
+        evidence = self.evidence()
+        evidence['body'] = evidence['body'].split(proof.PREFIX)[0]
+        rows = g.comment_receipts(643, HEAD, [evidence], self.REPOSITORY)
+        with self.assertRaisesRegex(g.Denied, 'signerat granskningsbevis'):
+            g.validate(643, HEAD, rows, [{'filename': 'admin/vercel.json'}], [evidence], [], PUBLIC_KEY, self.REPOSITORY)
+
+    def test_shared_tokens_and_requests_remain_bound_to_one_owned_repo(self):
+        with patch.object(g, 'app_jwt', return_value='fixture-jwt'), patch.object(g, 'request', side_effect=[
+                {'id': 12, 'slug': g.APP_SLUG}, {'id': 23, 'account': {'login': 'Carneteg'}},
+                {'token': 'fixture-token'}]) as request:
+            self.assertEqual(g.installation('12', 'fixture', self.REPOSITORY), 'fixture-token')
+        self.assertEqual(request.call_args.args[3]['repositories'], ['Another-Project'])
+        with patch.object(g, 'request', return_value={}) as request:
+            g.GitHub('fixture', self.REPOSITORY).repo('/pulls/643')
+            self.assertEqual(request.call_args.args[0], 'https://api.github.com/repos/' + self.REPOSITORY + '/pulls/643')
+        for repository in ('OtherOwner/repo', 'Carneteg/../OtherOwner/repo', 'Carneteg/.', 'Carneteg/x?evil=1'):
+            with self.subTest(repository=repository), patch.object(g, 'app_jwt') as jwt:
+                with self.assertRaises(g.Denied):
+                    g.installation('12', 'fixture', repository)
+                jwt.assert_not_called()
+
+    def test_non_main_default_branch_is_queried_as_data(self):
+        gh = g.GitHub('fixture', self.REPOSITORY, 'release/x&state=closed')
+        with patch.object(gh, 'pages', return_value=[]) as pages:
+            g.sweep(gh, None)
+        self.assertEqual(pages.call_args.args[0], '/pulls?state=open&base=release%2Fx%26state%3Dclosed')
+
+    def test_cli_can_emit_the_public_receipt_for_another_repo(self):
+        import sys
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            row = self.foreign_receipt()
+            (root / 'receipt').write_text(json.dumps(row))
+            (root / 'signature').write_bytes(b'0' * 64)
+            output = subprocess.check_output([sys.executable, '-I', str(Path(proof.__file__).resolve()), 'format',
+                                              str(root / 'signature'), '--receipt', str(root / 'receipt')]).decode()
+        self.assertEqual(proof.parse_receipt(output)['repo'], self.REPOSITORY)
+        self.assertEqual(output.splitlines()[-1], proof.format_signature(b'0' * 64))
+
+
+class RepositoryDiscoveryTests(unittest.TestCase):
+    @staticmethod
+    def repo(name, branch='main'):
+        return {'full_name': name, 'default_branch': branch, 'owner': {'login': name.split('/')[0]}}
+
+    def discover(self, pages):
+        prefix = [{'id': 12, 'slug': g.APP_SLUG}, {'id': 23, 'account': {'login': 'Carneteg'}},
+                  {'token': 'fixture-discovery-token'}]
+        return patch.object(g, 'request', side_effect=prefix + pages + [{}])
+
+    def test_only_metadata_permission_for_discovery_and_token_revoked(self):
+        rows = [self.repo(g.REPO), self.repo('Carneteg/Another-Project', 'trunk')]
+        with patch.object(g, 'app_jwt', return_value='fixture'), self.discover([
+                {'repositories': rows, 'total_count': 2}]) as request:
+            self.assertEqual(g.repositories('12', 'fixture'), [('Carneteg/Another-Project', 'trunk'), (g.REPO, 'main')])
+        self.assertEqual(request.call_args_list[2].args[3], {'permissions': {'metadata': 'read'}})
+        self.assertEqual(request.call_args.args, ('https://api.github.com/installation/token', 'fixture-discovery-token', 'DELETE', None))
+
+    def test_all_pages_are_required_and_count_must_remain_stable(self):
+        first = [self.repo(g.REPO)] + [self.repo('Carneteg/repo-' + str(n)) for n in range(99)]
+        second = [self.repo('Carneteg/last')]
+        with patch.object(g, 'app_jwt', return_value='fixture'), self.discover([
+                {'repositories': first, 'total_count': 101}, {'repositories': second, 'total_count': 101}]) as request:
+            self.assertEqual(len(g.repositories('12', 'fixture')), 101)
+        self.assertIn('page=2', request.call_args_list[4].args[0])
+        with patch.object(g, 'app_jwt', return_value='fixture'), self.discover([
+                {'repositories': first, 'total_count': 101}, {'repositories': second, 'total_count': 102}]) as request:
+            with self.assertRaises(g.Denied):
+                g.repositories('12', 'fixture')
+        self.assertIn('/installation/token', request.call_args.args[0])
+
+    def test_partial_foreign_duplicate_or_wrong_central_branch_fails_and_revokes(self):
+        for rows, count in (([self.repo(g.REPO)], 2), ([self.repo('OtherOwner/repo')], 1),
+                            ([self.repo(g.REPO)] * 2, 2), ([self.repo(g.REPO, 'trunk')], 1),
+                            ([self.repo('Carneteg/repo')], 1)):
+            with self.subTest(rows=rows), patch.object(g, 'app_jwt', return_value='fixture'), self.discover([
+                    {'repositories': rows, 'total_count': count}]) as request:
+                with self.assertRaises(g.Denied):
+                    g.repositories('12', 'fixture')
+                self.assertIn('/installation/token', request.call_args.args[0])
+
+    def test_main_is_central_only_and_continues_after_one_repo_failure(self):
+        with patch.dict(g.os.environ, GITHUB_REPOSITORY=g.REPO, GITHUB_REF='refs/heads/main',
+                        ZEUS_REVIEW_APP_ID='12', ZEUS_REVIEW_APP_KEY='fixture', SUPABASE_SERVICE_ROLE_KEY='db-fixture'), \
+                patch.object(g, 'repositories', return_value=[('Carneteg/A', 'trunk'), (g.REPO, 'main')]), \
+                patch.object(g, 'installation', side_effect=['a-fixture', 'z-fixture']) as install, \
+                patch.object(g.GitHub, 'call', return_value={}) as revoke, \
+                patch.object(g, 'sweep', side_effect=[g.Denied('sensitive-provider-error'), None]) as sweep:
+            with self.assertRaises(g.Denied):
+                g.main()
+        self.assertEqual(install.call_count, 2)
+        self.assertEqual([c.args[1] for c in sweep.call_args_list], [None, 'db-fixture'])
+        self.assertEqual([c.args[:2] for c in revoke.call_args_list], [('/installation/token', 'DELETE')] * 2)
+        with patch.dict(g.os.environ, GITHUB_REPOSITORY='Carneteg/A', GITHUB_REF='refs/heads/main'), \
+                patch.object(g, 'repositories') as discover:
+            with self.assertRaises(g.Denied):
+                g.main()
+            discover.assert_not_called()
+
+
 class SweepRegressionTests(unittest.TestCase):
     def test_publication_failure_does_not_leave_other_prs_unchecked(self):
         gh = FakeGitHub()

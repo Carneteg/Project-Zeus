@@ -17,6 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.merge_vakt import KODBLOCK, HTML_KOMMENTAR
 
 PREFIX = 'Zeus-Review-Signature-v1: '
+RECEIPT_PREFIX = 'Zeus-Review-Receipt-v1: '
+ZEUS_REPO = 'Carneteg/Project-Zeus'
 DOMAIN = b'Zeus independent review v1\n'
 SPKI = bytes.fromhex('302a300506032b6570032100')
 FIELDS = ('repo', 'pr_nummer', 'head_sha', 'ci_sha', 'granskning_sha', 'atgard',
@@ -28,18 +30,26 @@ class InvalidProof(Exception):
     """No sensitive input is included in this exception."""
 
 
+def owned_repository(repository):
+    return (isinstance(repository, str) and
+            re.fullmatch(r'Carneteg/[A-Za-z0-9_.-]{1,100}', repository) is not None and
+            repository.split('/')[1] not in ('.', '..'))
+
+
 def message(row):
     """Bind the proof to all receipt decisions, including models and full paths.
 
     Exclude database ID and comment URL: they do not exist until registration/posting.
     Neither can substitute a different head/PR because those are signed explicitly.
     """
-    if not isinstance(row, dict) or row.get('repo') != 'Carneteg/Project-Zeus':
+    if not isinstance(row, dict) or not owned_repository(row.get('repo')):
         raise InvalidProof('Fel repo i signeringsunderlaget')
     if type(row.get('pr_nummer')) is not int or row['pr_nummer'] <= 0:
         raise InvalidProof('PR-nummer saknas i signeringsunderlaget')
-    if type(row.get('mandat_id')) is not int or row['mandat_id'] <= 0:
+    if row['repo'] == ZEUS_REPO and (type(row.get('mandat_id')) is not int or row['mandat_id'] <= 0):
         raise InvalidProof('Mandat-ID saknas i signeringsunderlaget')
+    if row['repo'] != ZEUS_REPO and ('mandat_id' not in row or row['mandat_id'] is not None):
+        raise InvalidProof('Andra repon får inte använda Zeus databasmandat; mandat_id ska vara null')
     data = {k: row.get(k) for k in FIELDS}
     if any(not isinstance(data[k], str) or not data[k] or len(data[k]) > 200
            for k in FIELDS if k not in ('pr_nummer', 'mandat_id')):
@@ -85,6 +95,31 @@ def format_signature(raw):
     return PREFIX + base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
 
 
+def format_receipt(row):
+    raw = message(row)[len(DOMAIN):]
+    if len(raw) > 42_000:
+        raise InvalidProof('Kvittot ryms inte i en granskningskommentar; dela PR:en')
+    return RECEIPT_PREFIX + base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
+
+
+def parse_receipt(body):
+    if not isinstance(body, str) or len(body) > 100_000:
+        raise InvalidProof('Ogiltigt granskningsunderlag')
+    text = KODBLOCK.sub('', HTML_KOMMENTAR.sub('', body.replace('\r\n', '\n')))
+    tokens = re.findall(r'^' + re.escape(RECEIPT_PREFIX) + r'([A-Za-z0-9_-]{1,56000})$', text, re.M)
+    if len(tokens) != 1:
+        raise InvalidProof('Exakt ett repoavgränsat signerat kvitto krävs')
+    try:
+        token = tokens[0]
+        raw = base64.b64decode(token + '=' * (-len(token) % 4), altchars=b'-_', validate=True)
+        row = json.loads(raw)
+        if message(row)[len(DOMAIN):] != raw or format_receipt(row) != RECEIPT_PREFIX + token:
+            raise ValueError()
+        return row
+    except Exception:
+        raise InvalidProof('Granskningskvittot är ogiltigt eller inte kanoniskt') from None
+
+
 def verify(row, comment, public_key):
     der = public_der(public_key)
     body = (comment.get('body') or '').replace('\r\n', '\n')
@@ -126,6 +161,7 @@ def main():
     prepare.add_argument('output')
     encode = sub.add_parser('format', help='Encode a detached 64-byte signature for the ACK comment')
     encode.add_argument('signature')
+    encode.add_argument('--receipt', help='Also include the public receipt for other owned repositories')
     args = parser.parse_args()
     if args.command == 'prepare':
         raw = Path(args.receipt).read_bytes()
@@ -136,6 +172,11 @@ def main():
             output.write(payload)
         print('Signeringsunderlag skrivet. Verifiera hela kvittot före separat signering.')
     else:
+        if args.receipt:
+            raw = Path(args.receipt).read_bytes()
+            if len(raw) > 2_000_000:
+                raise InvalidProof('Kvittounderlaget är för stort')
+            print(format_receipt(json.loads(raw)))
         print(format_signature(Path(args.signature).read_bytes()))
 
 

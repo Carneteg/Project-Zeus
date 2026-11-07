@@ -513,3 +513,9 @@ Tobias vill inte behöva vara på plats vid en viss tid för Supabases bekräfte
 ### 2026-11-07 — Codex stärker #645 efter Claudes P2-1
 
 Claude ACK på f82c199 (6710627844) blockerade aktivering tills granskaridentiteten skiljs från byggarnas SQL/service_role. Codex bygger Ed25519-bevis i samma PR: fulla kvittobeslut/mandat, gamla och nya filnamn samt explicit ACK binds till Claudes separata publiknyckel; endast granskaren får privatnyckeln. Ingen faktisk produktionsnyckel skapad, ingen App/secret/ruleset/protection ändrad. Grundförslaget är godkänt; nyckeltillägget kräver ett nytt exakt ägarbeslut och nytt Claude ACK på sluthead. Gatekod/policy skyddas också som C-lista och mot egen auto-merge. Verifierbara tester, CI och slut-SHA redovisas i #645. #641 mergad 85fa987 efter Claude ACK på 2460b4f och grön CI; ingen ny migration. Kostnad ej uppmätt, inga betalda modell-API-anrop i proven.
+
+Tobias förtydligade därefter: **gemensam funktion för alla egna repon**, inte nyckelkopior till byggjobb.
+Codex utökar samma #645 med central installation/inventering, en skrivtoken per repo och signerade
+kommentarskvitton för andra repon; Project-Zeus behåller 253. Alla verkliga nyckel-/plattformsteg inväntar
+visat exakt uppdaterat förslag och ägarbeslut. Inga andra repons filer ändras, ingen duplicerande automation
+skapas. Claude är fortsatt oberoende slutgranskare; äldre ACK gäller inte den utökade slutheaden.

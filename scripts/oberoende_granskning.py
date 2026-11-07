@@ -1,4 +1,4 @@
-"""Trusted-main bridge from 253 delivery receipts to a dedicated GitHub App check.
+"""Central trusted-main bridge from repo-bound receipts to a dedicated App check.
 
 Never executes PR code, writes receipts, merges, or changes repository settings.
 Only the dedicated App can publish the required check (bind its app_id in protection).
@@ -17,7 +17,7 @@ import urllib.request
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cloud.github_app import app_jwt
 from scripts.merge_vakt import ack
-from scripts.review_attestation import verify, InvalidProof
+from scripts.review_attestation import verify, InvalidProof, owned_repository, parse_receipt
 
 REPO = 'Carneteg/Project-Zeus'
 PROJECT = 'zxxxmxrhvhxpvgqebqhb'
@@ -67,14 +67,18 @@ def request(url, token, method='GET', body=None):
 
 
 class GitHub:
-    def __init__(self, token):
+    def __init__(self, token, repository=REPO, branch='main'):
+        if not owned_repository(repository) or not isinstance(branch, str) or not branch or len(branch) > 255:
+            raise Denied('Otillåtet repo eller målgren')
         self.token = token
+        self.repository = repository
+        self.branch = branch
 
     def call(self, path, method='GET', body=None):
         return request('https://api.github.com' + path, self.token, method, body)
 
     def repo(self, path, method='GET', body=None):
-        return self.call('/repos/' + REPO + path, method, body)
+        return self.call('/repos/' + self.repository + path, method, body)
 
     def pages(self, path):
         rows = []
@@ -88,16 +92,18 @@ class GitHub:
         raise Denied('Ofullständig paginering; ingen granskning godkänns')
 
 
-def installation(app_id, key):
+def installation(app_id, key, repository=REPO):
+    if not owned_repository(repository):
+        raise Denied('Appen används bara för Carnetegs egna repon')
     jwt = app_jwt(app_id, key)
     app = request('https://api.github.com/app', jwt)
     if str(app.get('id')) != app_id or app.get('slug') != APP_SLUG:
         raise Denied('Fel GitHub App; byggarens app får inte skriva granskning')
-    info = request('https://api.github.com/repos/' + REPO + '/installation', jwt)
+    info = request('https://api.github.com/repos/' + repository + '/installation', jwt)
     if (info.get('account') or {}).get('login') != 'Carneteg' or type(info.get('id')) is not int:
         raise Denied('Fel appinstallation')
     token = request(f"https://api.github.com/app/installations/{info['id']}/access_tokens", jwt, 'POST', {
-        'repositories': ['Project-Zeus'],
+        'repositories': [repository.split('/')[1]],
         'permissions': {'checks': 'write', 'pull_requests': 'read', 'issues': 'read', 'metadata': 'read'},
     }).get('token')
     if not isinstance(token, str) or not token:
@@ -105,11 +111,60 @@ def installation(app_id, key):
     return token
 
 
-def head_of(pr):
+def repositories(app_id, key):
+    """Discover only Carneteg's installation, using a metadata-only token.
+
+    The discovery token can list installed repos but cannot read PRs or write
+    checks. Each later write token is minted for exactly one discovered repo.
+    """
+    jwt = app_jwt(app_id, key)
+    app = request('https://api.github.com/app', jwt)
+    if str(app.get('id')) != app_id or app.get('slug') != APP_SLUG:
+        raise Denied('Fel GitHub App för repoinventering')
+    info = request('https://api.github.com/repos/' + REPO + '/installation', jwt)
+    if (info.get('account') or {}).get('login') != 'Carneteg' or type(info.get('id')) is not int:
+        raise Denied('Fel ägarkonto för repoinventering')
+    token = request(f"https://api.github.com/app/installations/{info['id']}/access_tokens", jwt, 'POST', {
+        # Deliberately all installed repositories, but metadata read ONLY.
+        'permissions': {'metadata': 'read'},
+    }).get('token')
+    if not isinstance(token, str) or not token:
+        raise Denied('Inventeringstoken saknas')
+    gh = GitHub(token)
+    targets = {}
+    count = None
+    try:
+        for page in range(1, 31):
+            data = gh.call(f'/installation/repositories?per_page=100&page={page}')
+            rows = data.get('repositories')
+            current = data.get('total_count')
+            if (type(current) is not int or current < 1 or current > 3000 or
+                    (count is not None and count != current) or not isinstance(rows, list)):
+                raise Denied('Ofullständig eller ändrad repoinventering')
+            count = current
+            for row in rows:
+                name = row.get('full_name') if isinstance(row, dict) else None
+                branch = row.get('default_branch') if isinstance(row, dict) else None
+                if (not owned_repository(name) or name in targets or
+                        not isinstance(branch, str) or not branch or len(branch) > 255 or
+                        (row.get('owner') or {}).get('login') != 'Carneteg' or
+                        (name == REPO and branch != 'main')):
+                    raise Denied('Otillåtet eller tvetydigt repo i inventeringen')
+                targets[name] = branch
+            if len(rows) < 100 or len(targets) == count:
+                if len(targets) != count or REPO not in targets:
+                    raise Denied('Repoinventeringen saknar poster eller det centrala repot')
+                return sorted(targets.items())
+        raise Denied('Ofullständig repopaginering')
+    finally:
+        gh.call('/installation/token', 'DELETE')
+
+
+def head_of(pr, repository=REPO, branch='main'):
     head = (pr.get('head') or {}).get('sha', '')
-    if pr.get('state') != 'open' or (pr.get('base') or {}).get('ref') != 'main' or not SHA.fullmatch(head):
-        raise Denied('PR är inte öppen mot main med en fullständig head-SHA')
-    if (pr.get('base', {}).get('repo') or {}).get('full_name') != REPO:
+    if not owned_repository(repository) or pr.get('state') != 'open' or (pr.get('base') or {}).get('ref') != branch or not SHA.fullmatch(head):
+        raise Denied('PR är inte öppen mot betrodd målgren med en fullständig head-SHA')
+    if (pr.get('base', {}).get('repo') or {}).get('full_name') != repository:
         raise Denied('Fel målrepo')
     return head
 
@@ -125,11 +180,13 @@ def receipts(number, head, key):
     return data
 
 
-def validate(number, head, rows, files, comments, reviews, reviewer_key=None):
+def validate(number, head, rows, files, comments, reviews, reviewer_key=None, repository=REPO):
+    if not owned_repository(repository):
+        raise Denied('Otillåtet målrepo')
     if not isinstance(rows, list) or len(rows) != 1:
-        raise Denied('Ett aktuellt leveranskvitto från 253 saknas eller är tvetydigt')
+        raise Denied('Ett aktuellt repoavgränsat granskningskvitto saknas eller är tvetydigt')
     row = rows[0]
-    expected = {'repo': REPO, 'pr_nummer': number, 'head_sha': head, 'granskning_sha': head,
+    expected = {'repo': repository, 'pr_nummer': number, 'head_sha': head, 'granskning_sha': head,
                 'ci_sha': head, 'atgard': 'merge', 'ci_slutsats': 'gron', 'ersatt_at': None, 'merge_sha': None}
     if any(row.get(k) != v for k, v in expected.items()):
         raise Denied('Kvittot gäller inte denna öppna PR och exakt senaste head med grön CI')
@@ -150,7 +207,7 @@ def validate(number, head, rows, files, comments, reviews, reviewer_key=None):
     if not names or not isinstance(row.get('filer'), list) or sorted(row['filer']) != sorted(names):
         raise Denied('Kvittot måste täcka PR:ens samtliga ändrade filer, även C-listan')
     url = row.get('granskning_url')
-    prefix = f'https://github.com/{REPO}/pull/{number}#'
+    prefix = f'https://github.com/{repository}/pull/{number}#'
     if not isinstance(url, str) or not url.startswith(prefix) or not re.fullmatch(
             r'(issuecomment|pullrequestreview)-[1-9][0-9]*', url[len(prefix):]):
         raise Denied('Kvittot saknar en granskningslänk på denna PR')
@@ -167,15 +224,37 @@ def validate(number, head, rows, files, comments, reviews, reviewer_key=None):
         r.get('commit_id') == head and r.get('state') == 'CHANGES_REQUESTED' for r in reviews
     ):
         raise Denied('NACK eller begärda ändringar blockerar senaste head')
-    return f"Kvitto {row['id']}: {builder} byggde, {reviewer} granskade exakt {head}"
+    return f"Kvitto {row['id']} i {repository}: {builder} byggde, {reviewer} granskade exakt {head}"
+
+
+def comment_receipts(number, head, comments, repository):
+    """Other repositories keep their evidence in their own PR, never Zeus SQL.
+
+    A candidate is not an authorization: validate() still verifies its signature,
+    full coverage, URL, current ACK/NACK and the bound repository/head.
+    """
+    rows = []
+    for comment in comments:
+        if ack([comment], head)[0] is None:
+            continue
+        try:
+            row = parse_receipt(comment.get('body'))
+        except InvalidProof:
+            continue
+        if (row.get('repo'), row.get('pr_nummer'), row.get('head_sha')) != (repository, number, head):
+            continue
+        rows.append(dict(row, id='signatur', granskning_url=comment.get('html_url'), ersatt_at=None, merge_sha=None))
+    return rows
 
 
 def check_pr(gh, number, key, duplicated_heads=frozenset()):
+    repository = getattr(gh, 'repository', REPO)
+    branch = getattr(gh, 'branch', 'main')
     pr = gh.repo(f'/pulls/{number}')
-    head = head_of(pr)
+    head = head_of(pr, repository, branch)
     check = gh.repo('/check-runs', 'POST', {
         'name': CONTEXT, 'head_sha': head, 'status': 'in_progress',
-        'external_id': f'{REPO}#{number}@{head}',
+        'external_id': f'{repository}#{number}@{head}',
         'output': {'title': 'Kontrollerar oberoende granskning', 'summary': 'Läser aktuell PR och leveranskvitto.'},
     })
     if type(check.get('id')) is not int:
@@ -184,11 +263,12 @@ def check_pr(gh, number, key, duplicated_heads=frozenset()):
     try:
         if head in duplicated_heads:
             raise Denied('Samma head används av flera öppna PR:er; skapa en unik head före granskning')
-        summary = validate(number, head, receipts(number, head, key),
-                           gh.pages(f'/pulls/{number}/files'), gh.pages(f'/issues/{number}/comments') +
-                           gh.pages(f'/pulls/{number}/comments'),
-                           gh.pages(f'/pulls/{number}/reviews'))
-        if head_of(gh.repo(f'/pulls/{number}')) != head:
+        files = gh.pages(f'/pulls/{number}/files')
+        comments = gh.pages(f'/issues/{number}/comments') + gh.pages(f'/pulls/{number}/comments')
+        reviews = gh.pages(f'/pulls/{number}/reviews')
+        rows = receipts(number, head, key) if repository == REPO else comment_receipts(number, head, comments + reviews, repository)
+        summary = validate(number, head, rows, files, comments, reviews, repository=repository)
+        if head_of(gh.repo(f'/pulls/{number}'), repository, branch) != head:
             raise Denied('PR ändrades under kontrollen; den nya headen måste granskas')
         conclusion = 'success'
     except Denied as error:
@@ -199,7 +279,7 @@ def check_pr(gh, number, key, duplicated_heads=frozenset()):
         'status': 'completed', 'conclusion': conclusion,
         'output': {'title': 'Oberoende granskning: ' + conclusion, 'summary': summary},
     })
-    print(f'PR #{number}: {conclusion}')
+    print(f'{repository} PR #{number}: {conclusion}')
     return conclusion == 'success'
 
 
@@ -216,7 +296,8 @@ def complete_check(gh, check_id, body):
 
 
 def sweep(gh, key):
-    prs = gh.pages('/pulls?state=open&base=main')
+    branch = getattr(gh, 'branch', 'main')
+    prs = gh.pages('/pulls?' + urllib.parse.urlencode({'state': 'open', 'base': branch}))
     heads = [p['head'].get('sha') for p in prs
              if isinstance(p, dict) and isinstance(p.get('head'), dict)]
     duplicated = {h for h in heads if isinstance(h, str) and heads.count(h) > 1}
@@ -239,16 +320,26 @@ def sweep(gh, key):
 def main():
     if os.environ.get('GITHUB_REPOSITORY') != REPO or os.environ.get('GITHUB_REF') != 'refs/heads/main':
         raise Denied('Grinden körs bara från betrodd main')
-    token = installation(os.environ['ZEUS_REVIEW_APP_ID'], os.environ['ZEUS_REVIEW_APP_KEY'])
-    gh = GitHub(token)
-    key = os.environ['SUPABASE_SERVICE_ROLE_KEY']
-    try:
-        # Sweep on every event. Nothing from event payloads or artifacts selects executable code.
-        # Listing all PRs also refreshes review dismissals, edited/deleted comments and newly registered receipts.
-        sweep(gh, key)
-    finally:
-        # Revoke the short-lived token; no token is persisted as an artifact or job output.
-        gh.call('/installation/token', 'DELETE')
+    app_id = os.environ['ZEUS_REVIEW_APP_ID']
+    app_key = os.environ['ZEUS_REVIEW_APP_KEY']
+    failed = False
+    # No event payload, target repo code, artifact or cache selects executable code.
+    for repository, branch in repositories(app_id, app_key):
+        try:
+            token = installation(app_id, app_key, repository)
+            gh = GitHub(token, repository, branch)
+            try:
+                # Foreign repos neither receive nor use Zeus's database key.
+                key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '') if repository == REPO else None
+                sweep(gh, key)
+            finally:
+                # No token is persisted as an artifact or job output.
+                gh.call('/installation/token', 'DELETE')
+        except Exception:
+            failed = True
+            print(f'{repository}: kontrollen kunde inte slutföras; fortsätter med övriga repon')
+    if failed:
+        raise Denied('Minst ett repo kunde inte kontrolleras; se säkra repodiagnoser')
 
 
 if __name__ == '__main__':

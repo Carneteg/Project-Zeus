@@ -8,10 +8,12 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 ## Läget just nu
 
-**Obligatorisk oberoende granskning (#645, byggd men ej aktiverad):** en separat App ska kräva både leveranskvitto
-och signerad Claude-granskning på senaste PR-head, även för admin. Privat granskningsnyckel måste hållas utanför
-byggare, SQL och GitHub-workflows; en kvittorad och ett delat GitHub-konto räcker inte. Grundförslaget till
-inställningar är godkänt; tillägget med separat signaturidentitet, ny slutgranskning och plattformsstegen återstår.
+**Obligatorisk oberoende granskning (#645, byggd men ej aktiverad):** en central App-kontroll ska betjäna alla
+Carnetegs egna repon med signerad Claude-granskning på exakt senaste PR-head, även för admin. Zeus behåller
+253-kvittot; andra repon använder signerade kvitton i sina egna PR:er. Nycklarna förvaltas centralt, aldrig i
+målrepons byggjobb. Den privata granskningsnyckeln hålls utanför byggare, SQL och GitHub-workflows.
+Tobias har valt gemensam funktion för alla repon. Det utvidgade exakta inställningsförslaget, ny Claude-granskning
+och plattformsstegen återstår; ingen App, nyckel eller branchregel är ändrad av denna PR.
 Se `docs/zeus/OBLIGATORISK-GRANSKNING.md` i #645. Ingen vanlig GitHub-approval/CODEOWNERS-grind införs.
 
 > **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).
