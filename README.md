@@ -12,6 +12,8 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 Carnetegs egna repon med signerad Claude-granskning på exakt senaste PR-head, även för admin. Zeus behåller
 253-kvittot; andra repon använder signerade kvitton i sina egna PR:er. Nycklarna förvaltas centralt, aldrig i
 målrepons byggjobb. Den privata granskningsnyckeln hålls utanför byggare, SQL och GitHub-workflows.
+Granskningsbeviset binder ett UTC-tidsfönster på högst en timme; publikt nyckelfingeravtryck loggas.
+Faktisk credentialinventering och gränsen för försenade GitHub-kontroller ska verifieras före aktivering.
 Tobias har valt gemensam funktion för alla repon. Det utvidgade exakta inställningsförslaget, ny Claude-granskning
 och plattformsstegen återstår; ingen App, nyckel eller branchregel är ändrad av denna PR.
 Se `docs/zeus/OBLIGATORISK-GRANSKNING.md` i #645. Ingen vanlig GitHub-approval/CODEOWNERS-grind införs.

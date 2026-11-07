@@ -6,6 +6,8 @@ when verifying it. Only the configured Anthropic reviewer key is accepted.
 """
 import argparse
 import base64
+from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -18,12 +20,14 @@ from scripts.merge_vakt import KODBLOCK, HTML_KOMMENTAR
 
 PREFIX = 'Zeus-Review-Signature-v1: '
 RECEIPT_PREFIX = 'Zeus-Review-Receipt-v1: '
+VALIDITY_PREFIX = 'Zeus-Review-Validity-v1: '
+MAX_REVIEW_AGE = 3600
 ZEUS_REPO = 'Carneteg/Project-Zeus'
 DOMAIN = b'Zeus independent review v1\n'
 SPKI = bytes.fromhex('302a300506032b6570032100')
 FIELDS = ('repo', 'pr_nummer', 'head_sha', 'ci_sha', 'granskning_sha', 'atgard',
           'ci_slutsats', 'byggare_leverantor', 'byggare_modell',
-          'granskare_leverantor', 'granskare_modell', 'policy_version', 'mandat_id')
+          'granskare_leverantor', 'granskare_modell', 'policy_version', 'mandat_id', 'reviewed_at', 'expires_at')
 
 
 class InvalidProof(Exception):
@@ -34,6 +38,35 @@ def owned_repository(repository):
     return (isinstance(repository, str) and
             re.fullmatch(r'Carneteg/[A-Za-z0-9_.-]{1,100}', repository) is not None and
             repository.split('/')[1] not in ('.', '..'))
+
+
+def review_window(row):
+    values = []
+    try:
+        for key in ('reviewed_at', 'expires_at'):
+            value = row.get(key)
+            if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', value):
+                raise ValueError()
+            values.append(int(datetime.strptime(value, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc).timestamp()))
+        if not 0 < values[1] - values[0] <= MAX_REVIEW_AGE:
+            raise ValueError()
+    except Exception:
+        raise InvalidProof('Granskningsbeviset kräver ett UTC-tidsintervall på högst en timme') from None
+    return tuple(values)
+
+
+def now_epoch():
+    return datetime.now(timezone.utc).timestamp()
+
+
+def current_window(row):
+    issued, expires = review_window(row)
+    return issued <= now_epoch() < expires
+
+
+def format_validity(row):
+    review_window(row)
+    return VALIDITY_PREFIX + row['reviewed_at'] + '/' + row['expires_at']
 
 
 def message(row):
@@ -50,6 +83,7 @@ def message(row):
         raise InvalidProof('Mandat-ID saknas i signeringsunderlaget')
     if row['repo'] != ZEUS_REPO and ('mandat_id' not in row or row['mandat_id'] is not None):
         raise InvalidProof('Andra repon får inte använda Zeus databasmandat; mandat_id ska vara null')
+    review_window(row)
     data = {k: row.get(k) for k in FIELDS}
     if any(not isinstance(data[k], str) or not data[k] or len(data[k]) > 200
            for k in FIELDS if k not in ('pr_nummer', 'mandat_id')):
@@ -87,6 +121,10 @@ def public_der(pem):
     if len(der) != len(SPKI) + 32 or not der.startswith(SPKI):
         raise InvalidProof('Bara Ed25519-publiknycklar godtas')
     return der
+
+
+def fingerprint(pem):
+    return 'SHA256:' + hashlib.sha256(public_der(pem)).hexdigest()
 
 
 def format_signature(raw):
@@ -135,7 +173,16 @@ def verify(row, comment, public_key):
             raise ValueError()
     except Exception:
         raise InvalidProof('Granskningssignaturen är ogiltig') from None
-    payload = message(row)
+    windows = re.findall(r'^' + re.escape(VALIDITY_PREFIX) + r'([^\n]+)$', text, re.M)
+    if len(windows) != 1 or len(windows[0].split('/')) != 2:
+        raise InvalidProof('Exakt en signerad giltighetstid för granskningen krävs')
+    reviewed_at, expires_at = windows[0].split('/')
+    bound = dict(row, reviewed_at=reviewed_at, expires_at=expires_at)
+    if any(k in row and row[k] != bound[k] for k in ('reviewed_at', 'expires_at')):
+        raise InvalidProof('Giltighetstiden stämmer inte med det signerade kvittot')
+    if not current_window(bound):
+        raise InvalidProof('Granskningsbeviset har löpt ut eller gäller ännu inte')
+    payload = message(bound)
     try:
         with tempfile.TemporaryDirectory(prefix='zeus-review-') as directory:
             root = Path(directory)
@@ -151,6 +198,8 @@ def verify(row, comment, public_key):
         raise InvalidProof('Granskningssignaturen kunde inte verifieras') from None
     if result.returncode != 0:
         raise InvalidProof('Granskningssignaturen stämmer inte med kvittot och granskarens nyckel')
+    if not current_window(bound):
+        raise InvalidProof('Granskningsbeviset löpte ut under verifieringen')
 
 
 def main():
@@ -161,7 +210,9 @@ def main():
     prepare.add_argument('output')
     encode = sub.add_parser('format', help='Encode a detached 64-byte signature for the ACK comment')
     encode.add_argument('signature')
-    encode.add_argument('--receipt', help='Also include the public receipt for other owned repositories')
+    encode.add_argument('--receipt', required=True, help='Public signing input, including the signed UTC validity window')
+    fp = sub.add_parser('fingerprint', help='Fingerprint a PUBLIC Ed25519 key; never reads a private key')
+    fp.add_argument('public_key')
     args = parser.parse_args()
     if args.command == 'prepare':
         raw = Path(args.receipt).read_bytes()
@@ -171,12 +222,16 @@ def main():
         with open(args.output, 'xb') as output:
             output.write(payload)
         print('Signeringsunderlag skrivet. Verifiera hela kvittot före separat signering.')
+    elif args.command == 'fingerprint':
+        print(fingerprint(Path(args.public_key).read_text()))
     else:
-        if args.receipt:
-            raw = Path(args.receipt).read_bytes()
-            if len(raw) > 2_000_000:
-                raise InvalidProof('Kvittounderlaget är för stort')
-            print(format_receipt(json.loads(raw)))
+        raw = Path(args.receipt).read_bytes()
+        if len(raw) > 2_000_000:
+            raise InvalidProof('Kvittounderlaget är för stort')
+        row = json.loads(raw)
+        print(format_validity(row))
+        if row.get('repo') != ZEUS_REPO:
+            print(format_receipt(row))
         print(format_signature(Path(args.signature).read_bytes()))
 
 

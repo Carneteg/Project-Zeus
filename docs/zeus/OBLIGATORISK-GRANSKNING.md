@@ -30,6 +30,8 @@ Kontrollen skapar inga kvitton eller granskningar och kör aldrig kod från mål
   `Oberoende granskning: ACK <40-teckens-head>` utanför kodblock, från OWNER/MEMBER/COLLABORATOR;
 - samma kommentar/review har ett giltigt **Ed25519-bevis från Anthropic/Claude-granskarens separata nyckel**;
   kvitto, delat GitHub-konto och SQL-åtkomst räcker aldrig utan detta bevis;
+- beviset binder `reviewed_at` och `expires_at` i exakt UTC-format `YYYY-MM-DDTHH:MM:SSZ`, med högst
+  **en timmes giltighet**; vid varje kontroll måste aktuell tid vara inom det signerade intervallet;
 - ingen aktuell NACK för denna head, ingen begäran om ändringar på denna head och ingen avfärdad ACK;
 - headen är fortfarande densamma efter att bevisen lästs.
 
@@ -37,7 +39,7 @@ Saknad nyckel, kvitto, ofullständig paginering eller API-fel godkänner ingenti
 räcker aldrig. Zeus kräver dessutom databaskvittot; andra repon kräver ett kanoniskt kvitto i samma ACK.
 Kvittot är granskarens signerade uppgift om byggare/granskare;
 GitHub-kontots namn används inte som bevis på modellleverantör. Signaturen binder repo, PR, head, CI-SHA,
-gransknings-SHA, båda modellernas leverantör/namn, policyversion, mandat-ID, full filomfattning och C-lista.
+gransknings-SHA, båda modellernas leverantör/namn, policyversion, mandat-ID, full filomfattning, C-lista och giltighetstid.
 SQL/service_role kan därför inte byta ett granskat värde och behålla beviset. Vid namnbyte krävs både gammal
 och ny sökväg. Själva kontrollen får bara GET mot kvittotabellen. Privat granskningsnyckel får aldrig finnas i
 databasen, GitHub-workflows eller byggarnas miljöer. Ägaren är fortsatt betrodd att hålla nycklarna åtskilda.
@@ -48,6 +50,10 @@ den här kontrollen ger aldrig merge- eller driftmandat.
 
 GitHubs checks är commitbundna inom repot. Om två öppna PR:er mot samma målgren delar head blockeras båda så att en PR:s
 kvitto inte kan godkänna den andra. Ge dem unika heads innan granskning.
+Två samtidigt giltiga kommentarskvitton för samma repo/PR/head ger rött som tvetydigt underlag.
+Utgångna kvitton räknas inte som kandidater och kan därför bevaras i kommentarshistoriken när granskaren förnyar beviset.
+I andra repon är `ci_slutsats=gron` granskarens signerade uppgift; deras egna faktiska CI-kontroller måste också
+vara obligatoriska i grenskyddet. Granskningskontrollen ersätter dem aldrig.
 
 ## Exakta GitHub-inställningar att godkänna innan någon ändring
 
@@ -107,6 +113,10 @@ Supabase-nyckeln används inte alls för andra repon och inga nycklar kopieras t
 skriva i databasen, men granskningsprogrammet exponerar bara kvittoläsning. Den får endast lämnas
 till den sista, betrodda main-körningen och inga PR-byggjobb.
 
+GitHubs `vars.` väljer miljövariabeln före repo-/organisationsvariabler, men **faller tillbaka till dem om
+miljövariabeln saknas**. Programmet kan inte avgöra källan från den färdiga env-strängen. Därför krävs kontroll
+av den faktiska miljödefinitionen och alla likadana namn på bredare nivå före aktivering, inte bara ett grönt jobb.
+
 ### 2b. Tillägg att godkänna: en central Claude-granskningsidentitet för alla egna repon
 
 Tobias skapar **en gemensam Ed25519-signaturidentitet** för Anthropic/Claude i en separat, betrodd signeringsmiljö.
@@ -132,30 +142,64 @@ det publika är `claude-review.pub.pem`. Ingen sådan produktionsnyckel skapas i
 Efter godkänt nyckelbeslut skapar Tobias nyckeln i den isolerade miljön med OpenSSL (`genpkey -algorithm ED25519`)
 och exporterar endast publiknyckeln (`pkey -pubout`). Granskningsflödet, från den frysta betrodda main-kopian, är:
 
+Kvitto-JSON:en ska också innehålla `reviewed_at` (tiden för faktisk slutförd granskning) och `expires_at`
+(senast en timme senare), båda i UTC med hela sekunder och `Z`. Hjälparen hittar inte på eller förlänger dem.
+Detta är signerat kommentarsunderlag, **inga nya kolumner eller migrationer i 253**. Zeus verifierar
+databaskvittot ihop med den signerade giltighetsraden; andra repons kommentarskvitto innehåller även tidsfälten.
+
 ```sh
 python3 -I scripts/review_attestation.py prepare kvitto.json granskning.bin
 openssl pkeyutl -sign -inkey /saker-claude-miljo/claude-review.key -rawin -in granskning.bin -out granskning.sig
-python3 -I scripts/review_attestation.py format granskning.sig
+python3 -I scripts/review_attestation.py format granskning.sig --receipt kvitto.json
 ```
 
 Prepare/format läser **aldrig** privatnyckeln. OpenSSL-signeringen sker i den isolerade miljön ovan; detta är
 instruktioner för granskaren efter godkännande, inte kommandon som Codex kör med en riktig nyckel.
-Den sista raden (`Zeus-Review-Signature-v1: …`) läggs i samma ACK-kommentar/review, på egen rad utanför
-kodblock/HTML-kommentarer. Kvitto-ID och kommentarens URL binds inte i signaturen eftersom de skapas senare;
+Raderna `Zeus-Review-Validity-v1: <reviewed_at>/<expires_at>` och `Zeus-Review-Signature-v1: …`
+läggs i samma ACK-kommentar/review, på egna rader utanför kodblock/HTML-kommentarer.
+Saknad, dubbel eller ändrad giltighetsrad nekas. Kvitto-ID och kommentarens URL binds inte i signaturen eftersom de skapas senare;
 kontrollen binder ändå länken till samma repo/PR, och repo/PR/head kan inte bytas i ett signerat bevis.
 
 För ett annat eget repo anger kvitto-JSON dess faktiska `repo`, `pr_nummer`, head/CI/gransknings-SHA,
 byggar-/granskarmodeller, policy och samtliga filer/C-sökvägar, men uttryckligen **`mandat_id: null`**.
 Förbered och signera på samma sätt; sista kommandot blir
 `python3 -I scripts/review_attestation.py format granskning.sig --receipt kvitto.json`.
-Det ger två offentliga rader: `Zeus-Review-Receipt-v1: …` och `Zeus-Review-Signature-v1: …`.
-Lägg båda i samma ACK på mål-PR:en, utanför kodblock/HTML. Ett kvitto över kommentarsgränsen nekas;
+Det ger tre offentliga rader: `Zeus-Review-Validity-v1: …`, `Zeus-Review-Receipt-v1: …` och
+`Zeus-Review-Signature-v1: …`. Lägg alla i samma ACK på mål-PR:en, utanför kodblock/HTML. Ett kvitto över kommentarsgränsen nekas;
 dela då PR:en. Varken privata nycklar eller Zeus databasinnehåll ska läggas i målrepot.
 
 Före aktivering ska ett kontrollerat prov visa att byggarens registrator kan skapa ett i övrigt giltigt kvitto
 och en vanlig delad-konto-ACK, men att kontrollen blir **röd utan separat Claude-signatur**. Ändrad head, PR,
 modell, filomfattning, C-lista eller mandat ska också ge rött med den gamla signaturen. Saknat OpenSSL eller
 saknad/fel publiknyckel får aldrig falla tillbaka till osignerade kvitton.
+Ett bevis före starttiden eller från och med sluttiden nekas även om en tidigare NACK har raderats.
+Förnyelse kräver att granskaren kontrollerar underlaget igen och signerar ett nytt tidsfönster; byggaren kan
+inte själv flytta sluttiden eller uppfinna en ny signatur. Gamla osignerade/tidlösa bevis stöds inte.
+
+### 2c. Tillitsankare — faktisk inventering och kvitto krävs före aktivering
+
+**P2-A från Claude 6712079111 är en aktiveringsgrind, inte en förmodad rättighetsskillnad.** Tobias och
+granskaren ska inventera varje credential som Codex, andra byggare och deras jobb kan nå: appar,
+installationstoken, OAuth/PAT, git-credential helpers, delade kontosessioner och tillgängliga browser-sessioner.
+Logga endast alias, åtkomlig miljö/jobb, utfärdande identitet, verifierade rättigheter och beviskälla; inga tokenvärden.
+
+| Vad ska verifieras? | Acceptans / bevis att spara |
+|---|---|
+| Administration, branch protection/rulesets, bypass | Ingen credential som byggaren når kan skriva dessa; verifiera den utfärdade credentialens scope/grant, inte bara kontots namn eller ett enstaka 403. |
+| Environments, environment branch rules, secrets och Variables | Ingen sådan builder-credential får skriva miljön, grenregeln, publiknyckeln eller bredare fallback-variabler. Ägarens separata administrationssession finns inte i byggmiljön. |
+| Granskningsappens privata nyckel | Endast central betrodd main-miljö efter godkänt ägarsteg; aldrig i PR-byggjobb eller andra repon. Granskarens privata signeringsnyckel är separat och finns bara i den isolerade signeraren. |
+| Publiknyckelns ursprung | Kontrollera faktisk definition i `zeus-granskning` och eventuella repo-/org-namn med samma variabelnamn. En saknad miljödefinition får inte godtas via en oavsiktlig fallback. |
+| Publiknyckelns fingerprint | Jämför oberoende exporterad publiknyckel med skyddad miljö och körningens logg. Samma `SHA256:` av publik SPKI/DER ska stå i aktiveringskvittot. |
+
+Från fryst betrodd kod kan Tobias skriva ut **endast det offentliga fingeravtrycket** med
+`python3 -I scripts/review_attestation.py fingerprint claude-review.pub.pem`. Kontrollprogrammet loggar samma
+fingeravtryck från den faktiska konfigurationen före App-token skapas. Privatnyckelformat accepteras inte.
+
+**Okänd eller för bred rättighet stoppar aktivering.** Det delade kontots fulla admin-credential får inte
+användas som byggarens credential. Inga token-/session-/rättighetsändringar görs av denna instruktion:
+om inventeringen kräver en sådan ändring ska det exakta förslaget visas för Tobias och godkännas först.
+Spara kvittot med repo, fryst kodcommit, credential-alias/scopes/källor, miljödefinition, offentligt fingerprint,
+ansvarig operatör, oberoende granskare och prov-run. Codex kan inte fylla i detta från ett enstaka Administration-403.
 
 ### 3. Grenskydd — ändringsförslag, inte en ersättning av hela regeln
 
@@ -210,6 +254,9 @@ ger inte anslutningen åtkomst till Administration-API:t.
    Ingen testmerge eller produktionsdriftsättning behövs för att kontrollera blockeringen. Upprepa rött/grönt-,
    app-ID-, repo-/gren- och adminproven i varje repo innan dess skydd beskrivs som aktivt.
 
+Steg 6 får inte börja utan godkänt förslag, faktisk credential-/fingerprint-inventering enligt 2c och
+prov av utgången/förnyad signatur på samma head. Ingen sådan produktionsinventering eller aktivering är utförd här.
+
 Körningar triggas av betrodda `pull_request_target`, kommentarshändelser, avslutad Kontrakt-CI,
 manuell start och var femte minut (GitHub kan fördröja scheman). Review-händelser väcker ett
 credentialfritt relay-jobb; dess `workflow_run` väcker main-kontrollen, som läser allt på nytt och
@@ -217,6 +264,13 @@ aldrig laddar ner reläets kod eller artefakter. Dessa snabba händelser gäller
 Andra repon behöver inget eget workflow eller några secrets; de upptäcks av femminuterssvepet.
 NACK, raderad ACK och ersatt kvitto får effekt när nästa
 kontroll körs; kontrollen är händelsestyrd, inte en synkron databasfråga vid klicket på Merge.
+Det gäller även utgången giltighetstid: GitHubs redan publicerade check har **ingen egen TTL**.
+Om nästa kontroll försenas eller inte kan publiceras kan ett tidigare grönt resultat stå kvar. En grön check
+är därför inget bevis på att kontrolljobbet fortfarande lever. Maxåldern kontrolleras vid varje utvärdering,
+inte inne i GitHubs mergeknapp. Den här kvarvarande asynkrona gränsen ska prövas och bedömas oberoende före
+aktivering; den får inte döljas genom ett påstående om omedelbar återkallelse eller bevisat färsk kontroll.
+GitHubs [Checks API](https://docs.github.com/en/rest/checks/runs#create-a-check-run) har start-/sluttid men
+inget inställbart expiry-fält; `stale` kan bara sättas av GitHub. Kodens giltighetstid är en separat kontroll.
 
 Inline-NACK läses också och blockerar. För snabb väckning ska en review-/inline-NACK dessutom lämnas som vanlig
 NACK-kommentar; PR-kod kan ändra det credentialfria reläet men kan inte stoppa main-kommentarshändelsen eller
@@ -225,7 +279,8 @@ dygn från enbart schemat), och miljöjobbet registreras som en deployment. Kost
 ny head, ny signatur/ACK och nytt kvitto vid varje main-synk. Detta måste ingå i aktiveringsbeslutet; inget anropar
 registratorn automatiskt i dag, så alla PR:er utan registrerade, signerade kvitton blockeras efter aktivering.
 
-Vid trasig app/nyckel är grinden röd och inga automatiska bypass finns. Tobias återställer App-/miljökonfigurationen
+Fel underlag ger rött när kontrollen kan publiceras. Vid trasig app/nyckel kan publiceringen utebli och tidigare
+status stå kvar; friskförklara inte grinden från den gamla statusen. Inga automatiska bypass finns. Tobias återställer App-/miljökonfigurationen
 utan att ta bort mergekravet, loggar incident och åtgärd i #143 och verifierar app-ID, exakt head samt rött/grönt
 på nytt. Om skyddsregeln alls behöver ändras krävs ett separat, exakt ägarbeslut före ändringen; detta dokument
 ger inget stående undantag. Alla övriga kontroller, admin-skydd och tom bypass-lista ska bevaras och återverifieras.

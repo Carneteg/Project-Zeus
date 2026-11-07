@@ -17,7 +17,7 @@ import urllib.request
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cloud.github_app import app_jwt
 from scripts.merge_vakt import ack
-from scripts.review_attestation import verify, InvalidProof, owned_repository, parse_receipt
+from scripts.review_attestation import verify, InvalidProof, owned_repository, parse_receipt, fingerprint, current_window
 
 REPO = 'Carneteg/Project-Zeus'
 PROJECT = 'zxxxmxrhvhxpvgqebqhb'
@@ -239,6 +239,8 @@ def comment_receipts(number, head, comments, repository):
             continue
         try:
             row = parse_receipt(comment.get('body'))
+            if not current_window(row):
+                continue
         except InvalidProof:
             continue
         if (row.get('repo'), row.get('pr_nummer'), row.get('head_sha')) != (repository, number, head):
@@ -275,20 +277,31 @@ def check_pr(gh, number, key, duplicated_heads=frozenset()):
         summary = str(error)
     except Exception:
         summary = 'Ofullständigt underlag; ingen granskning godkänns'
-    complete_check(gh, check['id'], {
+    # Recheck cached evidence after the last API read and before each PATCH
+    # attempt: slow reads/retries must not publish a known-expired proof green.
+    validate_again = (lambda: validate(number, head, rows, files, comments, reviews, repository=repository)) if conclusion == 'success' else None
+    conclusion = complete_check(gh, check['id'], {
         'status': 'completed', 'conclusion': conclusion,
         'output': {'title': 'Oberoende granskning: ' + conclusion, 'summary': summary},
-    })
+    }, validate_again)
     print(f'{repository} PR #{number}: {conclusion}')
     return conclusion == 'success'
 
 
-def complete_check(gh, check_id, body):
+def complete_check(gh, check_id, body, validate_again=None):
     # Retrying the same PATCH is idempotent; never retry POST/create blindly.
     for attempt in range(3):
+        if body.get('conclusion') == 'success' and validate_again is not None:
+            try:
+                validate_again()
+            except Exception as error:
+                reason = str(error) if isinstance(error, Denied) else 'Beviset kunde inte verifieras vid publicering'
+                body = dict(body, conclusion='failure', output={
+                    'title': 'Oberoende granskning: failure', 'summary': reason,
+                })
         try:
             gh.repo(f'/check-runs/{check_id}', 'PATCH', body)
-            return
+            return body['conclusion']
         except Exception:
             if attempt == 2:
                 raise Denied('Slutstatus kunde inte publiceras efter tre försök') from None
@@ -320,6 +333,8 @@ def sweep(gh, key):
 def main():
     if os.environ.get('GITHUB_REPOSITORY') != REPO or os.environ.get('GITHUB_REF') != 'refs/heads/main':
         raise Denied('Grinden körs bara från betrodd main')
+    # Public identity evidence only; the private reviewer key never enters GitHub.
+    print('Granskaridentitet: ' + fingerprint(os.environ.get('ZEUS_CLAUDE_REVIEW_PUBLIC_KEY', '')))
     app_id = os.environ['ZEUS_REVIEW_APP_ID']
     app_key = os.environ['ZEUS_REVIEW_APP_KEY']
     failed = False

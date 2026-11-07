@@ -737,6 +737,12 @@ Inventeringstoken får bara metadata; skrivtoken avgränsas till ett repo och å
 till repo/PR/head, och håll Zeus databasmandat borta från andra repon. Läs verklig standardgren: Aurefolds är
 inte main. Att Appen finns i ett repo innebär inte att dess branch protection är aktiverad.
 
+Signera också start- och sluttid och neka utgångna bevis, även om en gammal NACK har raderats. En ny giltighet
+kräver en ny granskarägd signatur. Logga publik SPKI/DER-fingerprint och inventera alla builder-åtkomliga
+credentials, inklusive delade browser-/git-sessioner; ett Administration-403 bevisar inte att Variables- eller
+Environments-skrivrätt saknas. GitHubs publicerade check har ingen egen TTL: skilj en tidsprövning i koden
+från faktiskt uppdaterad mergestatus om schemat eller Appen inte kan köra.
+
 ## Permanent samordning kräver ett samlat skrivägarskap (2026-11-07, Codex)
 
 Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av separata direkta ägarorder och

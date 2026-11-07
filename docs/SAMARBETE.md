@@ -519,3 +519,8 @@ Codex utökar samma #645 med central installation/inventering, en skrivtoken per
 kommentarskvitton för andra repon; Project-Zeus behåller 253. Alla verkliga nyckel-/plattformsteg inväntar
 visat exakt uppdaterat förslag och ägarbeslut. Inga andra repons filer ändras, ingen duplicerande automation
 skapas. Claude är fortsatt oberoende slutgranskare; äldre ACK gäller inte den utökade slutheaden.
+
+
+### 2026-11-07 — Codex: #645:s tidsbevis och tillitsankare efter faktisk Claude-ACK
+
+Claude ACK 6712079111 på 26332ff gav P2-A/P2-B före aktivering. Codex bygger rättningen: signerade reviewed_at/expires_at i UTC, högst en timme, verifierat vid varje kontroll; befintliga 253-rader kräver inga nya kolumner. Gamla signerade kommentarskvitton kan bevaras efter utgång, medan två samtidigt giltiga kvitton för samma head är tvetydiga. Publik fingerprint loggas före App-token skapas. Exakt aktiveringsprov kräver verklig scope-/session-/miljöinventering och samma publika fingerprint; vars-fallback och avsaknad av native GitHub-TTL är dokumenterade begränsningar, inte förmodat stängda produktionsbevis. Kodprovet för återanvänt utgånget bevis var först rött, därefter grönt. Riktiga flyktiga testnycklar; inga produktionsnycklar eller plattformsinställningar ändras. Ny exakt-head-granskning och CI krävs; gamla ACK gäller inte rättningen. Kostnad chatt/CI ej uppmätt, inga betalda modell-API-anrop i proven.

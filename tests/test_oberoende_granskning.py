@@ -1,5 +1,6 @@
 """Fail-closed tests for the trusted receipt-to-required-check bridge."""
 from copy import deepcopy
+from datetime import datetime, timezone
 import json
 import re
 import subprocess
@@ -12,6 +13,9 @@ from scripts import review_attestation as proof
 
 HEAD = 'a' * 40
 NEW = 'b' * 40
+ISSUED = int(datetime.now(timezone.utc).timestamp()) - 5
+def utc(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 URL = 'https://github.com/Carneteg/Project-Zeus/pull/643#issuecomment-123'
 KEYS = tempfile.TemporaryDirectory(prefix='zeus-review-test-only-')
 KEY_ROOT = Path(KEYS.name)
@@ -31,7 +35,8 @@ def receipt():
                 ci_sha=HEAD, atgard='merge', ci_slutsats='gron', ersatt_at=None, merge_sha=None,
                 byggare_leverantor='openai', byggare_modell='codex', granskare_leverantor='anthropic',
                 granskare_modell='claude', policy_version='253', filer=['admin/vercel.json'],
-                c_lista=['admin/vercel.json'], granskning_url=URL)
+                c_lista=['admin/vercel.json'], granskning_url=URL,
+                reviewed_at=utc(ISSUED), expires_at=utc(ISSUED + 3600))
 
 
 def sign(row):
@@ -40,7 +45,7 @@ def sign(row):
         (root / 'message').write_bytes(proof.message(row))
         raw = subprocess.check_output(['openssl', 'pkeyutl', '-sign', '-inkey', str(KEY_ROOT / 'reviewer'),
                                        '-rawin', '-in', str(root / 'message')])
-        return proof.format_signature(raw)
+        return proof.format_validity(row) + '\n' + proof.format_signature(raw)
 
 
 SIGNED = sign(receipt())
@@ -178,6 +183,18 @@ class PublishingTests(unittest.TestCase):
             self.assertFalse(g.check_pr(self.gh, 643, 'fixture'))
         self.assertEqual(self.gh.patches[-1]['conclusion'], 'failure')
 
+    def test_proof_expiring_during_the_final_api_read_is_not_published_green(self):
+        with patch.object(g, 'receipts', return_value=[receipt()]), \
+                patch.object(proof, 'now_epoch', side_effect=[ISSUED+1, ISSUED+1, ISSUED+3600]):
+            self.assertFalse(g.check_pr(self.gh, 643, 'fixture'))
+        self.assertEqual(self.gh.patches[-1]['conclusion'], 'failure')
+
+    def test_proof_must_still_be_valid_after_crypto_verification(self):
+        with patch.object(g, 'receipts', return_value=[receipt()]), \
+                patch.object(proof, 'now_epoch', side_effect=[ISSUED+3599, ISSUED+3600]):
+            self.assertFalse(g.check_pr(self.gh, 643, 'fixture'))
+        self.assertEqual(self.gh.patches[-1]['conclusion'], 'failure')
+
     def test_duplicate_heads_cannot_share_an_authorization(self):
         with patch.object(g, 'receipts') as read:
             self.assertFalse(g.check_pr(self.gh, 643, 'fixture', {HEAD}))
@@ -258,6 +275,61 @@ class SignedReviewTests(unittest.TestCase):
             self.validate(body='Oberoende granskning: ACK ' + HEAD)
         self.assertIn('anthropic', self.validate())
 
+    def test_expired_signature_cannot_be_reused_after_nack_is_deleted(self):
+        # Same head and no visible NACK; an old signed approval must still expire.
+        row = dict(receipt(), reviewed_at=utc(0), expires_at=utc(3600))
+        with self.assertRaises(g.Denied):
+            self.validate(row, body='Oberoende granskning: ACK ' + HEAD + '\n' + sign(row))
+
+    def test_window_has_strict_utc_format_and_bounded_lifetime(self):
+        for change in (dict(reviewed_at=None), dict(expires_at=None),
+                       dict(reviewed_at=utc(ISSUED).replace('Z', '+00:00')),
+                       dict(reviewed_at='2026-02-30T00:00:00Z'),
+                       dict(expires_at=utc(ISSUED)), dict(expires_at=utc(ISSUED-1)),
+                       dict(expires_at=utc(ISSUED+proof.MAX_REVIEW_AGE+1))):
+            with self.subTest(change=change), self.assertRaises(proof.InvalidProof):
+                proof.message(dict(receipt(), **change))
+
+    def test_expiry_and_not_before_boundaries_are_checked_when_read(self):
+        for instant, allowed in ((ISSUED-0.1, False), (ISSUED, True),
+                                 (ISSUED+3600-0.1, True), (ISSUED+3600, False)):
+            with self.subTest(instant=instant), patch.object(proof, 'now_epoch', return_value=instant):
+                if allowed:
+                    self.validate()
+                else:
+                    with self.assertRaises(g.Denied):
+                        self.validate()
+
+    def test_existing_database_schema_needs_no_new_timestamp_columns(self):
+        row = receipt()
+        del row['reviewed_at'], row['expires_at']
+        self.assertIn('anthropic', self.validate(row))
+
+    def test_validity_line_cannot_be_missing_hidden_duplicated_or_extended(self):
+        row = receipt()
+        del row['reviewed_at'], row['expires_at']
+        validity = proof.format_validity(receipt())
+        for line in ('', '```\n'+validity+'\n```', '<!--\n'+validity+'\n-->',
+                     '    '+validity, validity+'\n'+validity,
+                     proof.format_validity(dict(receipt(), reviewed_at=utc(ISSUED-1), expires_at=utc(ISSUED+3599)))):
+            with self.subTest(line=line[:30]), self.assertRaises(g.Denied):
+                self.validate(row, body=comment()['body'].replace(validity, line))
+
+    def test_public_fingerprint_is_stable_and_private_keys_are_rejected(self):
+        import hashlib
+        expected = 'SHA256:' + hashlib.sha256(proof.public_der(PUBLIC_KEY)).hexdigest()
+        self.assertEqual(proof.fingerprint(PUBLIC_KEY), expected)
+        self.assertNotEqual(proof.fingerprint(OTHER_KEY), expected)
+        with self.assertRaises(proof.InvalidProof):
+            proof.fingerprint((KEY_ROOT / 'reviewer').read_text())
+        import sys
+        with tempfile.TemporaryDirectory() as directory:
+            public_file = Path(directory) / 'reviewer.pub.pem'
+            public_file.write_text(PUBLIC_KEY)
+            result = subprocess.check_output([sys.executable, '-I', str(Path(proof.__file__).resolve()),
+                                              'fingerprint', str(public_file)]).decode().strip()
+        self.assertEqual(result, expected)
+
     def test_signed_proof_cannot_be_replayed_for_changed_receipt_decisions(self):
         mutations = [dict(pr_nummer=644), dict(head_sha=NEW, ci_sha=NEW, granskning_sha=NEW),
                      dict(byggare_leverantor='mistral'), dict(byggare_modell='other-model'),
@@ -310,7 +382,7 @@ class SignedReviewTests(unittest.TestCase):
                             '-rawin', '-in', str(root / 'message'), '-out', str(root / 'signature')],
                            check=True, capture_output=True)
             signature = subprocess.check_output([sys.executable, '-I', str(helper), 'format',
-                                                 str(root / 'signature')]).decode().strip()
+                                                 str(root / 'signature'), '--receipt', str(root / 'receipt.json')]).decode().strip()
             self.validate(body='Oberoende granskning: ACK ' + HEAD + '\n' + signature)
 
 
@@ -443,6 +515,19 @@ class SharedRepositoryTests(unittest.TestCase):
         with self.assertRaisesRegex(g.Denied, 'signerat granskningsbevis'):
             g.validate(643, HEAD, rows, [{'filename': 'admin/vercel.json'}], [evidence], [], PUBLIC_KEY, self.REPOSITORY)
 
+    def test_expired_receipt_does_not_block_a_fresh_review_of_the_same_head(self):
+        old = dict(self.foreign_receipt(), reviewed_at=utc(0), expires_at=utc(3600))
+        comments = [dict(self.evidence(old), html_url=self.evidence(old)['html_url']+'4'), self.evidence()]
+        rows = g.comment_receipts(643, HEAD, comments, self.REPOSITORY)
+        self.assertEqual(len(rows), 1)
+        g.validate(643, HEAD, rows, [{'filename': 'admin/vercel.json'}], comments, [], PUBLIC_KEY, self.REPOSITORY)
+
+    def test_two_current_signed_receipts_remain_ambiguous(self):
+        comments = [self.evidence(), dict(self.evidence(), html_url=self.evidence()['html_url']+'4')]
+        rows = g.comment_receipts(643, HEAD, comments, self.REPOSITORY)
+        with self.assertRaises(g.Denied):
+            g.validate(643, HEAD, rows, [{'filename': 'admin/vercel.json'}], comments, [], PUBLIC_KEY, self.REPOSITORY)
+
     def test_shared_tokens_and_requests_remain_bound_to_one_owned_repo(self):
         with patch.object(g, 'app_jwt', return_value='fixture-jwt'), patch.object(g, 'request', side_effect=[
                 {'id': 12, 'slug': g.APP_SLUG}, {'id': 23, 'account': {'login': 'Carneteg'}},
@@ -520,7 +605,8 @@ class RepositoryDiscoveryTests(unittest.TestCase):
 
     def test_main_is_central_only_and_continues_after_one_repo_failure(self):
         with patch.dict(g.os.environ, GITHUB_REPOSITORY=g.REPO, GITHUB_REF='refs/heads/main',
-                        ZEUS_REVIEW_APP_ID='12', ZEUS_REVIEW_APP_KEY='fixture', SUPABASE_SERVICE_ROLE_KEY='db-fixture'), \
+                        ZEUS_REVIEW_APP_ID='12', ZEUS_REVIEW_APP_KEY='fixture', SUPABASE_SERVICE_ROLE_KEY='db-fixture',
+                        ZEUS_CLAUDE_REVIEW_PUBLIC_KEY=PUBLIC_KEY), \
                 patch.object(g, 'repositories', return_value=[('Carneteg/A', 'trunk'), (g.REPO, 'main')]), \
                 patch.object(g, 'installation', side_effect=['a-fixture', 'z-fixture']) as install, \
                 patch.object(g.GitHub, 'call', return_value={}) as revoke, \
@@ -538,6 +624,16 @@ class RepositoryDiscoveryTests(unittest.TestCase):
 
 
 class SweepRegressionTests(unittest.TestCase):
+    def test_expired_evidence_downgrades_a_retried_success_patch(self):
+        gh = FakeGitHub()
+        body = {'status': 'completed', 'conclusion': 'success'}
+        with patch.object(gh, 'repo', side_effect=[g.Denied('fixture'), {}]) as write, \
+                patch.object(g.time, 'sleep'), \
+                patch.object(g, 'validate', side_effect=['valid', g.Denied('Beviset löpte ut')]) as validate:
+            self.assertEqual(g.complete_check(gh, 99, body, validate), 'failure')
+        self.assertEqual(write.call_args_list[0].args[2]['conclusion'], 'success')
+        self.assertEqual(write.call_args_list[1].args[2]['conclusion'], 'failure')
+
     def test_publication_failure_does_not_leave_other_prs_unchecked(self):
         gh = FakeGitHub()
         gh.pages = lambda path: [pr(), dict(pr(NEW), number=644)]
