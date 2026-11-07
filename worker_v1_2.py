@@ -3759,8 +3759,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             task_id=task_id, worker_id=worker_id
         )
 
-    # 250: ett planeringsuppdrag läser projektets repo innan modellen anropas.
-    repo_lasare, repo_ops, repo_block = None, None, ""
+    # 250/266: planering och incidentutredning får ett fast, skrivskyddat repounderlag.
+    repo_lasare, repo_ops, repo_block, repo_spara = None, None, "", False
     # (Markörerna skrivs ut här: cloud/test_runtime.py kör run_task i en egen namnrymd.)
     if not task.get("rad_id") and goal.startswith(("[TEXTLÄGE] [BYGGPLAN ", "[TEXTLÄGE] [OMPLANERA ")):
         try:
@@ -3780,6 +3780,33 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         if repo_lasare is not None:
             from cloud import repo_las
             repo_ops = repo_las.repo_ops(repo_lasare)
+            repo_spara = True
+    elif not task.get("rad_id") and goal.startswith("[TEXTLÄGE] [KLASS:skriva] [UTREDNING "):
+        try:
+            from cloud import utredning_las
+            repo_lasare = utredning_las.oppna(
+                goal, root=Path(__file__).resolve().parent
+            )
+            repo_ops = utredning_las.repo_ops(repo_lasare)
+            repo_block = utredning_las.block(repo_lasare)
+            log_db_event(
+                client, "utredning_underlag_bundet",
+                {"commit": repo_lasare.sha, "prs": list(repo_lasare.prs)},
+                task_id=task_id, worker_id=worker_id,
+            )
+        except Exception as e:
+            text = ("underlag_otillgangligt: Utredningsunderlaget kunde inte bindas till "
+                    "Zeus-repot och PR-beviset. Inget modellanrop gjordes.")
+            set_task_status(
+                client, task_id,
+                {"status": "failed", "error": text, "result": text, "completed_at": now_iso()},
+                owner=worker_id,
+            )
+            log_db_event(
+                client, "utredning_underlag_fel", {"fel": type(e).__name__},
+                task_id=task_id, worker_id=worker_id,
+            )
+            return
 
     import contextlib  # local: cloud/test_runtime.py runs run_task in its own scope
     # 101: a build or project task resumes from its last verified step.
@@ -3866,7 +3893,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         finally:
             # 250: lästa filer sparas före utfallet (som triggern läser), och även när körningen kastar
             # (Qodo): granskningen ska se vilka filer planeraren faktiskt läste.
-            if repo_lasare is not None:
+            if repo_spara and repo_lasare is not None:
                 spara_repo_lasta(client, task_id, worker_id, repo_lasare)
         status_map = {
             "completed": "completed",
