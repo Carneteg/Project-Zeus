@@ -44,3 +44,20 @@ node sites-admin/build.mjs --check  # CI: fel om index.html inte är aktuell
     Byts ett id eller en knapp i idéflödet måste testet följa med.
 - **Version:** höj `SITE_BUILD` i `src/js/14-navigation.js` och `version.json`
   tillsammans vid varje publicerad ändring.
+
+## Cockpitens arbetsbild (2026-11-07)
+
+`59e-cockpit-arbete.js` sammanför uppdrag, körningar, egna händelser och faktiskt
+genomförda modellanrop. `60-cockpit.js` och `60a-cockpit-folja.js` använder samma
+objekt för centrum, leverantörer, projekt och arbetskort. `05-cockpit-arbete.css`
+styr den godkända nodkartans uttryck och sparade rörelseval.
+
+Cockpit läses var fjärde sekund; övriga vyer var tjugonde. Källornas faktiska
+rapportering kan vara långsammare. Uppdragets signal får vara högst tio minuter
+gammal; läsunderlag högst sextio sekunder. Worker-heartbeat bevisar aldrig
+aktivitet. Gränserna 200 aktuella uppdrag/körningar och 1 000 händelser ger
+"ofullständigt urval", inte ett falskt exakt totalantal. GitHub-korten behåller
+sin separat märkta tiominuterskälla under Fler detaljer.
+
+`test-v3-cockpit.cjs` kör även `test-v3-cockpit-arbete.cjs`. Browserproven finns i
+`tests/test_cockpit_live.py`. Ingen databasändring eller betalt modellanrop ingår.

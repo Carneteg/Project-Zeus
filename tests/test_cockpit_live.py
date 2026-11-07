@@ -4,8 +4,8 @@ Sidan är den byggda Kommandobryggan v3 (sites-admin/v3/index.html). Supabase by
 klient (page.route på esm.sh) med radformer enligt kontrakten; inget anrop når produktionen och
 inga nycklar används. Testet visar det vm-provet (sites-admin/test-v3-cockpit.cjs) inte kan:
 
-  * baslinjen animerar inget; en ny rad i växelloggen utan pågående jobb ger bara en ny terminalrad
-    (Cockpit A: ingen dekorativ puls); ett jobb med färsk livssignal ger puls på rätt linje och nod och
+  * baslinjens Zeus-nav visar lugn beredskap, aldrig arbetspuls; en ny rad i växelloggen utan pågående
+    jobb ger bara en ny terminalrad; ett jobb med färsk livssignal ger puls på rätt linje och nod och
     ett datapaket som faktiskt rör sig, och när livssignalen blir inaktuell stannar pulsen;
   * detaljlådan är öppen över läsningen (vyn uppdateras på plats, ritas inte om);
   * Esc stänger lådan;
@@ -57,10 +57,15 @@ function data(){
  };
 }
 window.__ckD=data();window.__ckU=U;
+window.__ckTask=(id,project,goal,status='running')=>({id,goal,status,cost_sek:null,result:null,error:null,created_at:min(40),completed_at:null,claimed_by:U(50),board_project_id:project,projekt_id:null,source:'test',projekt_typ:null});
+window.__ckEvent=(task,m=1)=>({id:'event-'+task,task_id:task,event_type:'agent_result',data:{step:1},created_at:min(m)});
 export function createClient(){
- const q=(t)=>{const f=[];const k={select(){return k},order(){return k},limit(){return k},range(){return k},gte(){return k},lt(){return k},
+ const q=(t)=>{const f=[],orders=[];let first=0,last=Infinity;const k={select(){return k},order(c,o={}){orders.push([c,o]);return k},limit(n){last=first+n;return k},range(a,b){first=a;last=b+1;return k},
+  gte(c,v){f.push(r=>r[c]>=v);return k},lt(c,v){f.push(r=>r[c]<v);return k},
   eq(c,v){f.push(r=>r[c]===v);return k},in(c,v){f.push(r=>v.includes(r[c]));return k},maybeSingle:async()=>({data:null}),
-  then(ok,nej){const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));return Promise.resolve({data:rows,error:null}).then(ok,nej)}};return k};
+  then(ok,nej){const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));
+   rows.sort((a,b)=>{for(const [c,o] of orders){if(a[c]===b[c])continue;if(a[c]==null)return o.nullsFirst?-1:1;if(b[c]==null)return o.nullsFirst?1:-1;return (a[c]<b[c]?-1:1)*(o.ascending===false?-1:1)}return 0});
+   return Promise.resolve({data:window.__ckErrors?.[t]?null:rows.slice(first,last),error:window.__ckErrors?.[t]||null}).then(ok,nej)}};return k};
  return {auth:{getSession:async()=>({data:{session:{user:{email:'agare@example.se',id:'1'},access_token:'x'}}}),onAuthStateChange(){},signOut:async()=>({})},
   rpc:async(n,a)=>{window.__ckRpc=(window.__ckRpc||[]).concat([[n,a]]);
    if(n==='zeus_projekt_puls')return {data:window.__ckD.puls,error:null};
@@ -78,7 +83,9 @@ LEVERANTORER_JS = r"""() => { const D = window.__ckD, min = m => new Date(Date.n
   lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('nebius','Nebius Token Factory (Kimi K3, EU)',false,'Ingen nyckel.'), lev('openai','OpenAI (GPT)',true)];
  D.zeus_trad_korningar = [{meddelande_id: U(700), trad_id: U(690), project_id: U(9), kalla: 'uppdrag', via: 'byggorder', korning_id: U(710), task_id: U(710), status: 'running', kostnad_sek: null, i_budget: true, modell: 'jev/jev-kod', anrop: 1, startad_at: min(3), klar_at: null}];
  // Cockpit A: körningen har en färsk livssignal (ett steg för 1 min sedan); utan den arbetar inget.
- D.agent_events = [{task_id: U(710), created_at: min(1)}];
+ D.agent_tasks = [window.__ckTask(U(710), U(9), 'Bygg kundpanelen')];
+ D.agent_events = [window.__ckEvent(U(710))];
+ D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[0],id:U(198),task_id:U(710),provider:'jev',model:'jev-kod',created_at:min(2),updated_at:min(2)});
 }"""
 
 
@@ -174,11 +181,17 @@ class CockpitLive(unittest.TestCase):
         p.wait_for_selector("#ckSkal", timeout=10000)
         return p, fel
 
+    def _detaljer(self, p):
+        """Äldre ekonomi- och leverantörskort finns kvar under Fler detaljer."""
+        if not p.locator('.ck-extra').evaluate('e => e.open'):
+            p.click('.ck-extra > summary')
+
     def test_ny_rad_ger_paket_som_ror_sig_och_ladan_overlever_lasningen(self):
         p, fel = self._sida()
         baslinje = p.evaluate("""() => ({aktiv: document.querySelectorAll('.flode.aktiv').length,
             arbetar: document.querySelectorAll('.nod.arbetar:not(.hub)').length})""")
         self.assertEqual(baslinje, {"aktiv": 0, "arbetar": 0}, "baslinjen animerar inget")
+        self._detaljer(p)
         p.click('.ck-kort[data-ck-nod="lev:mistral"]')
         self.assertTrue(p.locator("#ckLada.oppna").is_visible(), "lådan öppnas från kortet")
         # Cockpit A: en ny rad utan pågående jobb ger en terminalrad men ingen puls.
@@ -191,8 +204,9 @@ class CockpitLive(unittest.TestCase):
         # Ett jobb med färsk livssignal hos Mistral: nästa rad ger puls och paket.
         p.evaluate("""() => { const D = window.__ckD, U = window.__ckU, t = new Date().toISOString(), min = m => new Date(Date.now() - m * 60000).toISOString();
             D.zeus_trad_korningar = [{meddelande_id: U(700), trad_id: U(690), project_id: U(9), kalla: 'uppdrag', via: 'byggorder', korning_id: U(720), task_id: U(720), status: 'running', kostnad_sek: null, i_budget: true, modell: 'mistral/mistral-large', anrop: 1, startad_at: min(2), klar_at: null}];
-            D.agent_events = [{task_id: U(720), created_at: t}];
-            D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[0], provider: 'mistral', id: U(199), status: 'reserverad', created_at: t, updated_at: t}); }""")
+            D.agent_tasks = [window.__ckTask(U(720), U(9), 'Bygg kundpanelen')];
+            D.agent_events = [window.__ckEvent(U(720),0)];
+            D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[0], provider: 'mistral', model:'mistral-large',task_id:U(720), id: U(199), status: 'klar', created_at: t, updated_at: t}); }""")
         p.wait_for_function("() => document.querySelector('.flode.aktiv')", timeout=30000)
         aktiva = p.evaluate("() => [...document.querySelectorAll('.flode.aktiv')].map(e => e.dataset.ckLinje)")
         self.assertEqual(aktiva, ["lev:mistral"], "bara leverantören med ett pågående jobb pulserar")
@@ -209,12 +223,12 @@ class CockpitLive(unittest.TestCase):
         p.keyboard.press("Escape")
         self.assertEqual(p.locator("#ckLada.oppna").count(), 0, "Esc stänger lådan")
         # Livssignalen blir inaktuell (senaste steget 30 min gammalt): pulsen stannar vid nästa läsning.
-        p.evaluate("() => { window.__ckD.agent_events = [{task_id: window.__ckU(720), created_at: new Date(Date.now() - 30 * 60000).toISOString()}]; }")
+        p.evaluate("() => { const D=window.__ckD; D.agent_events = [window.__ckEvent(window.__ckU(720),30)]; for(const l of D.zeus_vaxel_log)if(l.task_id===window.__ckU(720))l.created_at=l.updated_at=new Date(Date.now()-30*60000).toISOString(); }")
         p.wait_for_function("() => !document.querySelector('.flode.aktiv') && !document.querySelector('.nod.arbetar')", timeout=30000)
         self.assertEqual(fel, [])
 
     def test_bred_skarm_som_mockupen(self):
-        """O7b: full bredd bredvid menyn, stacken i högerspalten, korten på en rad. Cockpit A: inga noder andas."""
+        """Full bredd, beslut i högerspalten och lugn beredskap skild från verkligt arbete."""
         p, fel = self._sida(viewport={"width": 1920, "height": 1080})
         hoger, kant = p.evaluate("""() => { const i = document.querySelector('.innehall');
             return [document.querySelector('#ckSkal').getBoundingClientRect().right,
@@ -224,12 +238,15 @@ class CockpitLive(unittest.TestCase):
             h = document.querySelector('.ck-hoger').getBoundingClientRect();
             return s.left >= h.left - 1 && s.right <= h.right + 1 && s.bottom <= h.bottom + 1; }""")
         self.assertTrue(inom, "beslutsstacken ligger över terminalen i högerspalten")
-        rader = p.evaluate("() => new Set([...document.querySelectorAll('.ck-kortrad .ck-kort')].map(k => Math.round(k.getBoundingClientRect().top))).size")
-        self.assertEqual(rader, 1, "alla kort på en rad")
+        self._detaljer(p)
+        self.assertTrue(p.locator('.ck-kortrad .ck-kort').first.is_visible(), "fördjupningskorten går att öppna")
         andas = p.eval_on_selector('[data-ck-nodg="lev:mistral"] .kropp', "e => getComputedStyle(e).animationName")
         self.assertEqual(andas, "none", "Cockpit A: en vilande nod andas inte (O7b:s dekorativa andning är borttagen)")
         dod = p.eval_on_selector('[data-ck-nodg="lev:openai"] .kropp', "e => getComputedStyle(e).animationName")
         self.assertEqual(dod, "none", "en stoppad nod andas inte")
+        self.assertEqual(p.locator('.nod.hub.redo').count(), 1, "Zeus är redo utan att påstå arbete")
+        self.assertEqual(p.locator('.nod.hub.arbetar, .flode.aktiv').count(), 0)
+        self.assertNotEqual(p.eval_on_selector('.hub .kropp', 'e => getComputedStyle(e).animationName'), 'none', "navets lugna beredskap är synlig")
         self.assertEqual(fel, [])
 
     def test_reduced_motion_inga_animationer_men_all_text(self):
@@ -251,6 +268,86 @@ class CockpitLive(unittest.TestCase):
             p.wait_for_timeout(300)
             bredd = p.evaluate("() => document.documentElement.scrollWidth")
             self.assertLessEqual(bredd, 390, f"{flik}: sidan är {bredd} px bred")
+        self.assertEqual(fel, [])
+
+    def test_samma_uppdrag_i_kartor_och_folj_arbetet(self):
+        """Tre uppdrag delas av båda kartorna, även efter modellbyte och avslutat självbygge."""
+        p, fel = self._kontext()
+        p.clock.install()
+        p.goto(HEM)
+        p.wait_for_selector('#ckSkal')
+        p.evaluate("""() => { const D=window.__ckD,U=window.__ckU,min=m=>new Date(Date.now()-m*60000).toISOString(),Z=U(14),r=D.zeus_projekt_status[0];
+          D.zeus_projekt_status.push({...r,project_id:Z,namn:'Zeus',status:'aktiv',fas:'Bygge'});
+          D.zeus_projekt_infrastruktur=[{project_id:Z,slug:'project-zeus',repo:'Carneteg/Project-Zeus',team_id:'',status:'klar',retry_at:r.startad,created_at:r.startad,service:null,code:null,repo_id:null,repo_sha:null,vercel_project:null,checked_at:null,hinder:null,http_status:null}];
+          D.agent_tasks=[window.__ckTask(U(801),U(9),'Bygg företagsmatchningen'),window.__ckTask(U(802),U(9),'Granska sökningens grundfilter'),window.__ckTask(U(803),Z,'Verifiera leveransens status')];
+          D.agent_events=D.agent_tasks.map(t=>window.__ckEvent(t.id));
+          D.zeus_trad_korningar=D.agent_tasks.flatMap((t,i)=>['uppdrag','moln'].map((kalla,j)=>({meddelande_id:U(900+i*2+j),trad_id:U(690),project_id:t.board_project_id,kalla,via:'byggorder',korning_id:j?U(950+i):t.id,task_id:t.id,status:'running',kostnad_sek:null,i_budget:true,modell:'felaktig/visningsmodell',anrop:1,startad_at:min(3),klar_at:null})));
+          D.zeus_vaxel_log=D.agent_tasks.map((t,i)=>({...D.zeus_vaxel_log[0],id:U(850+i),task_id:t.id,provider:['anthropic','openai','gemini_vertex_eu'][i],model:['claude-observerad','gpt-observerad','gemini-observerad'][i],created_at:min(2),updated_at:min(2)}));
+        }""")
+        p.clock.run_for(5000)
+        p.wait_for_selector('#ckSkal > .ck-follow .ck-work-card.working')
+        ids = [f'00000000-0000-4000-8000-{n:012d}' for n in (801, 802, 803)]
+        cards = '#ckSkal > .ck-follow .ck-work-card'
+        observed = []
+        for tab in ('agenter', 'projekt'):
+            p.click(f'[data-ck-flik="{tab}"]')
+            snapshot = p.eval_on_selector_all(cards, 'es => es.map(e => ({id:e.dataset.taskId,text:e.innerText})).sort((a,b)=>a.id.localeCompare(b.id))')
+            self.assertEqual([row['id'] for row in snapshot], ids, 'uppdrag och molnkörning ger ett gemensamt kort per task_id')
+            self.assertEqual(p.locator(cards + '.working').count(), 3)
+            self.assertEqual(p.inner_text('.hub .hubnamn'), '3 uppdrag arbetar')
+            self.assertNotIn('felaktig/visningsmodell', '\n'.join(row['text'] for row in snapshot), 'kort visar observerad modell')
+            observed.append(snapshot)
+        self.assertEqual(observed[0], observed[1], 'samma identitet, status, modell och uppgift i båda flikarna')
+        p.click(f'{cards}[data-task-id="{ids[0]}"]')
+        p.wait_for_selector('#ckLada.oppna')
+        self.assertIn('Bygg företagsmatchningen', p.inner_text('#ckLada'))
+        self.assertIn(ids[0], p.inner_text('#ckLada'), 'kortet öppnar samma spårbara uppdrag')
+        p.keyboard.press('Escape')
+
+        # Den observerade fallback-modellen flyttar samma uppdrag, utan extra kort eller dubbelräkning.
+        p.evaluate("""() => { const D=window.__ckD,U=window.__ckU,t=new Date().toISOString();
+          D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[0],id:U(860),provider:'mistral',model:'mistral-fallback',created_at:t,updated_at:t});
+        }""")
+        p.clock.run_for(5000)
+        p.click('[data-ck-flik="agenter"]')
+        self.assertIn('mistral-fallback', p.inner_text(f'{cards}[data-task-id="{ids[0]}"]'))
+        self.assertEqual(p.locator('.flode.aktiv[data-ck-linje="lev:mistral"]').count(), 1)
+        self.assertEqual(p.locator('.flode.aktiv[data-ck-linje="lev:anthropic"]').count(), 0)
+        self.assertEqual(p.inner_text('.hub .hubnamn'), '3 uppdrag arbetar')
+
+        # Bara Zeus-uppdraget avslutas. Projektets två uppdrag och centrumets arbetsläge består.
+        p.evaluate("""() => { const D=window.__ckD,id=window.__ckU(803),t=new Date().toISOString();
+          Object.assign(D.agent_tasks.find(x=>x.id===id),{status:'completed',completed_at:t});
+          for(const r of D.zeus_trad_korningar)if(r.task_id===id)Object.assign(r,{status:'completed',klar_at:t});
+        }""")
+        p.clock.run_for(5000)
+        p.click('[data-ck-flik="projekt"]')
+        self.assertEqual(p.inner_text('.hub .hubnamn'), '2 uppdrag arbetar')
+        self.assertEqual(p.locator(cards + '.working').count(), 2)
+        self.assertEqual(p.locator('.nod.arbetar[data-ck-nodg="prj:00000000-0000-4000-8000-000000000014"]').count(), 0)
+        self.assertEqual(p.locator('.nod.arbetar[data-ck-nodg="prj:00000000-0000-4000-8000-000000000009"]').count(), 1)
+        self.assertIn('Körningen avslutad · leverans ej verifierad', p.inner_text(f'{cards}[data-task-id="{ids[2]}"]'))
+        # En stoppmarkering får aldrig gömma färskt rapporterat arbete bakom arkivfiltret.
+        p.evaluate("() => { window.__ckD.zeus_projekt_status.find(x=>x.project_id===window.__ckU(9)).status='dödad'; }")
+        p.clock.run_for(5000)
+        self.assertEqual(p.locator('.nod.arbetar[data-ck-nodg="prj:00000000-0000-4000-8000-000000000009"]').count(), 1)
+        self.assertIn('ARBETE RAPPORTERAT EFTER STOPP', p.inner_text('.ck-svg'), 'avvikelsen syns direkt utan Visa arkiverade')
+        self.assertEqual(p.locator(cards + '.working').count(), 2)
+        self.assertEqual(fel, [])
+
+    def test_rorelseknapp_ar_bestandig_utan_att_andra_arbetsstatus(self):
+        p, fel = self._sida()
+        self.assertEqual(p.locator('.hub.redo').count(), 1)
+        p.click('[data-ck-rorelse]')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
+        self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0)
+        self.assertEqual(p.inner_text('.hub .hubnamn'), 'Redo', 'knappen ändrar presentation, inte registrerad status')
+        p.reload()
+        p.wait_for_selector('#ckSkal.ck-rorelse-av')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false', 'rörelsevalet sparas')
+        p.click('[data-ck-rorelse]')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true')
+        self.assertEqual(p.locator('.hub.arbetar,.flode.aktiv').count(), 0)
         self.assertEqual(fel, [])
 
     def test_alla_leverantorer_och_pagaende_korning(self):
@@ -329,6 +426,7 @@ class CockpitLive(unittest.TestCase):
                 p.evaluate(LEVERANTORER_JS)
                 p.evaluate(BYGG_JS)
                 p.clock.run_for(21000)
+                self._detaljer(p)
                 p.wait_for_selector('.ck-bygg.alder-nu[data-ck-nod="bygg:claude_code"]', timeout=10000)
                 if bred_font:
                     self.assertIn("DejaVu", p.eval_on_selector(".ck-bygg .namn", "e => getComputedStyle(e).fontFamily"))
@@ -403,6 +501,7 @@ class CockpitLive(unittest.TestCase):
             if p.locator("#ckLada.oppna").count():
                 p.keyboard.press("Escape")  # lådan står med rätta kvar efter Avbryt i modalen
             p.click('button[data-ck-flik="projekt"]')
+            self._detaljer(p)
             p.wait_for_selector(kort)
             p.click(kort)
             p.wait_for_selector("#ckLada.oppna")
@@ -418,6 +517,13 @@ class CockpitLive(unittest.TestCase):
             self.assertTrue(traffas(sel), f"klick på {sel} når knappen, inget ligger över")
         p.click('.ck-modal button.auk-rad[data-ck-modal="riktning"]')
         self.assertTrue(p.locator("#ckRiktningText").is_visible(), "Planera nästa steg byter till riktningsformuläret")
+        draft = 'Bevara min oskickade instruktion när kartans data blir inaktuell.'
+        p.fill('#ckRiktningText', draft)
+        p.eval_on_selector('#ckRiktningText', 'e => e.setSelectionRange(8, 20)')
+        p.clock.run_for(65000)
+        self.assertEqual(p.input_value('#ckRiktningText'), draft, 'färskhetens omritning får inte radera oskickad text')
+        self.assertEqual(p.eval_on_selector('#ckRiktningText', 'e => [document.activeElement === e, e.selectionStart, e.selectionEnd]'), [True, 8, 20], 'fokus och markering bevaras över omritning')
+        self.assertEqual(p.evaluate("() => (window.__ckRpc || []).filter(([n]) => n === 'zeus_riktning_korrigera').length"), 0, 'utkastet skickas inte av automatisk uppdatering')
         p.click(".ck-modal [data-ck-modalstang]")
         self.assertEqual(p.locator(".ck-modal").count(), 0, "Avbryt stänger modalen")
         lasning()
