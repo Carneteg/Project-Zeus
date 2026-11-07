@@ -741,3 +741,4 @@ Rätta AGENTS.md, CLAUDE.md och den aktuella överlämningens rollpekare när ä
 En korrekt LAGE.md räcker inte om första instruktionen fortfarande utser fel godkännare eller förbjuder
 den nya byggaren att ta pass. Märk äldre rollordning som historik utan att försvaga dess säkerhetsgrindar.
 Håll samordning och oberoende slutgranskning åtskilda även när samordnaren själv bygger.
+En läsgranskare lämnar pass-/lärdomskvitto på PR:en och ändrar aldrig filer för att uppfylla skrivpassets loggkrav.

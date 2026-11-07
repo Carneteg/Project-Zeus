@@ -26,7 +26,8 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
    - Workern kör main.
    - Migrationer i drift står i `supabase/migrations/STATUS.json`.
 2. **Överlämningar skrivs här**, inte bara i chatten: vem, vad, och vad den
-   andra ska göra.
+   andra ska göra. En oberoende läsgranskare lämnar däremot sitt passkvitto och faktisk ACK/NACK
+   med exakt head på PR:en utan att ändra filer.
 3. **En punkt som rör någon annans arbete skrivs här eller på PR:en**, och
    svaret antecknas innan PR:en slås ihop. Byggaren i en byggorder äger de
    filer ordern rör — en skrivare per fil. Codex samordnar och kan bygga, men lämnar aldrig

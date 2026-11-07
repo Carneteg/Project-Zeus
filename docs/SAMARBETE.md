@@ -1,7 +1,8 @@
 # Samarbete: så bygger vi Zeus
 
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
-Skriv din passanteckning längst ned innan du avslutar.*
+Skrivande pass antecknas längst ned innan de avslutas. En oberoende läsgranskare ändrar inga filer:
+passanteckning, lärdomar, testbevis och faktisk ACK/NACK med exakt head lämnas i PR-kommentar i stället.*
 
 ## Gällande roller från 2026-11-07 16:38 (Tobias)
 

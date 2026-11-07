@@ -49,6 +49,11 @@ Read `docs/OVERLAMNING.md` at the start of every session and after every push. A
 
 Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.claude/skills/improvement-loop/SKILL.md`):
 
+For an independent read-only review, record the pass, lessons, test evidence and actual exact-head ACK/NACK
+in a PR comment instead of editing or committing files. This exception also applies to the skills' memory/pass
+instructions below: the assigned builder persists relevant lessons in the next writing pass. The reviewer
+must leave the reviewed head unchanged.
+
 1. Read `docs/LESSONS.md` — binding working rules and accumulated project memory.
 2. Check `.claude/skills/` for a skill matching the task type and follow it.
 3. After finishing: append new lessons to `docs/LESSONS.md`, improve/create skills for recurring task types, and commit so the memory persists.
