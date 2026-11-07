@@ -517,8 +517,78 @@ def brief_md(brief):
     return '\n'.join(rader) + '\n\n'
 
 
+# 240: ett importerat repo (237) är ett befintligt projekt. Byggaren får ett eget avsnitt överst i ordern: bygg
+# vidare på det som finns, läs först de filer baslinjen citerar, och fråga i stället för att gissa.
+IMPORT_INSTRUKTION = (
+    'Detta är ett befintligt projekt. Bygg vidare på befintlig kod och dess struktur, konventioner och beroenden. '
+    'Skriv inte om eller ersätt fungerande kod. Läs först de filer baslinjen citerar.')
+# Kroken för den senare frågekanalen ("förståelse"): byggarens blockerad med en konkret fråga. Kanalen byggs inte i 240;
+# frågan når i dag ägaren som orsaken till att delen stoppades.
+IMPORT_FRAGA = (
+    'När något är oklart (vad en befintlig del gör, vilken konvention som gäller, om något får ändras): gissa inte. '
+    'Anropa blockerad med en konkret fråga som börjar med "FRÅGA:" och säger vad du behöver veta och varför.')
+MAX_IMPORT_CITAT = 40
+
+
+def skyddade_traffar(paths, skyddade):
+    """240: de ändrade filer som rör en skyddad sökväg (237: bara upphovspersonen ändrar dem). Samma tolkning som
+    databasens zeus_sokvag_skyddad: en sökväg som slutar med / gäller allt under mappen, annars fnmatchcase där *
+    matchar även /, och utan hänsyn till skiftläge."""
+    traffar = []
+    for p in paths:
+        lp = str(p).strip('/').lower()
+        for x in skyddade or []:
+            lx = str(x).lower()
+            bas = lx.rstrip('/')
+            if ((lx.endswith('/') and lp.startswith(lx)) or fnmatch.fnmatchcase(lp, lx) or lp == bas
+                    or lp.startswith(bas + '/')):
+                traffar.append(f'{p} (skyddat: {x})')
+                break
+    return traffar
+
+
+def import_md(imp):
+    """240: avsnittet för ett importerat repo, med baslinjens filcitat och målprofilen som sammanhang."""
+    if not isinstance(imp, dict):
+        return ''
+    rader = ['## Befintligt projekt (importerat repo)', IMPORT_INSTRUKTION, '']
+    las = [str(x)[:300] for x in (imp.get('las_forst') or [])][:12]
+    if las:
+        rader += ['Läs först (importens läs-först-filer): ' + ', '.join(f'`{x}`' for x in las), '']
+    citat = [c for c in (imp.get('citat') or []) if isinstance(c, dict) and c.get('sokvag')][:MAX_IMPORT_CITAT]
+    if citat:
+        rader.append('### Baslinjens filcitat (läs de här filerna innan du ändrar något)')
+        rader += [f"- `{str(c['sokvag'])[:300]}`: \"{str(c.get('citat') or '')[:300]}\"" for c in citat]
+        rader.append('')
+    mp = imp.get('malprofil') if isinstance(imp.get('malprofil'), dict) else {}
+    profil = mp.get('profil') if isinstance(mp.get('profil'), dict) else {}
+    if profil or mp.get('gap'):
+        rader.append('### Målprofilen (ägarens godkända framtidsbild och gap)')
+        modell = profil.get('intaktsmodell') if isinstance(profil.get('intaktsmodell'), dict) else {}
+        if modell:
+            rader.append(f"Intäktsmodell: {modell.get('vem_betalar', '?')} betalar för {modell.get('for_vad', '?')}.")
+        for k, rubrik in (('malkund', 'Målkund'), ('karaktar', 'Karaktär'), ('agarens_ord', 'Ägarens ord')):
+            if profil.get(k):
+                rader.append(f'{rubrik}: {str(profil[k])[:600]}')
+        if isinstance(profil.get('aldrig'), list) and profil['aldrig']:
+            rader.append('Får aldrig hända: ' + '; '.join(str(x)[:200] for x in profil['aldrig'][:10]))
+        for st in (mp.get('gap') or [])[:20]:
+            if isinstance(st, dict):
+                rader.append(f"{st.get('nr')}. {str(st.get('steg') or '')[:300]} (flyttar {st.get('flyttar', '?')}: "
+                             f"{str(st.get('utfall') or '')[:200]})")
+        rader.append('')
+    st = imp.get('gap_steg')
+    if isinstance(st, dict):
+        rader += [f"Den här delen bygger gapsteg {st.get('nr')}: {str(st.get('steg') or '')[:300]}.", '']
+    skyddade = [str(x)[:300] for x in (imp.get('skyddade_sokvagar') or [])][:40]
+    if skyddade:
+        rader += ['Rör aldrig (bara upphovspersonen ändrar dem): ' + ', '.join(f'`{x}`' for x in skyddade), '']
+    rader += [IMPORT_FRAGA, '']
+    return '\n'.join(rader) + '\n'
+
+
 def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900,
-         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL):
+         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL, importkontext=None):
     """Kör byggaren tills den anropar klar, budgeten tar slut, varven tar slut eller tiden går ut.
     Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek', 'verktyg', 'mjuk_varning'}.
 
@@ -547,7 +617,8 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     fore = journal_text(ws, journal)
     # 203: en kort sammanfattning av vad som gått fel i tidigare försök (inte hela historiken).
     fore_forsok = ('\n## Tidigare försök med ordern (kort)\n' + str(tidigare)[:1500] + '\nUndvik samma fel.\n') if tidigare else ''
-    messages = [{'role': 'user', 'content': brief_md(brief) + order_md(order) + journal_md(order, fore, journal) + fore_forsok
+    messages = [{'role': 'user', 'content': import_md(importkontext) + brief_md(brief) + order_md(order)
+                 + journal_md(order, fore, journal) + fore_forsok
                  + '\nBörja med att läsa repot.'}]
     paminnelser = avklippta = journal_nekad = 0
     verktyg = {}
