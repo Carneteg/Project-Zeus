@@ -534,6 +534,9 @@ begin
   if s.id is null then
     return null;
   end if;
+  -- Budgetlåset för projektet före orderns rad, som 229 och 251 (planen före ordern): en rättning och nästa del
+  -- prövas mot återstoden utan att en samtidig höjning kan överboka planen.
+  perform zeus_byggorder_budget_las(s.order_id);
   select * into o from zeus_byggorder where id = s.order_id for update;
   if o.id is null or o.status <> 'granskas' then
     update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(),

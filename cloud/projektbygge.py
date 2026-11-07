@@ -530,21 +530,67 @@ IMPORT_FRAGA = (
 MAX_IMPORT_CITAT = 40
 
 
+def _glob_stjarna(x):
+    """Som databasens zeus_glob_stjarna (237): ? och [...] tolkas som * (strängare)."""
+    return re.sub(r'\?', '*', re.sub(r'\[[^]]*\]?', '*', x))
+
+
+def _like(text, monster):
+    """text LIKE monster, där * i mönstret är %% och allt annat ordagrant (zeus_glob_snitt)."""
+    return re.fullmatch('.*'.join(re.escape(d) for d in monster.split('*')), text, re.S) is not None
+
+
+def _glob_snitt(a, b):
+    """Som databasens zeus_glob_snitt (237): kan något matcha båda mönstren?"""
+    if '*' not in a and '*' not in b:
+        return a == b
+    if '*' not in a:
+        return _like(a, b)
+    if '*' not in b:
+        return _like(b, a)
+    a_pre, b_pre = a.split('*', 1)[0], b.split('*', 1)[0]
+    a_slut, b_slut = a.rsplit('*', 1)[1], b.rsplit('*', 1)[1]
+    return ((a_pre[:len(b_pre)] == b_pre or b_pre[:len(a_pre)] == a_pre)
+            and (a_slut[len(a_slut) - len(b_slut):] == b_slut or b_slut[len(b_slut) - len(a_slut):] == a_slut))
+
+
+def sokvag_skyddad(s, p):
+    """240: exakt databasens zeus_sokvag_skyddad(s, p) (237): kan sökvägen s träffa den skyddade sökvägen p?
+    En sökväg som slutar med / gäller allt under mappen (mapp/*); utan / är den ett mönster, inte en mapp
+    (skyddet "manuscript" träffar inte "manuscript/ch1.md"). * matchar även /, ? och [...] är *, och skiftläget
+    räknas inte. Provtabellen tests/fixtures/skyddade_sokvagar_237.json körs mot båda."""
+    if s is None or p is None:
+        return True
+    ss = _glob_stjarna(s + '*' if s.endswith('/') else s).lower()
+    pp = _glob_stjarna(p + '*' if p.endswith('/') else p).lower()
+    return (_glob_snitt(ss, pp) or s.rstrip('/').lower() == p.rstrip('/').lower()
+            or p.lower().startswith(s.rstrip('/').lower() + '/'))
+
+
 def skyddade_traffar(paths, skyddade):
-    """240: de ändrade filer som rör en skyddad sökväg (237: bara upphovspersonen ändrar dem). Samma tolkning som
-    databasens zeus_sokvag_skyddad: en sökväg som slutar med / gäller allt under mappen, annars fnmatchcase där *
-    matchar även /, och utan hänsyn till skiftläge."""
+    """240: de ändrade filer som rör en skyddad sökväg (237: bara upphovspersonen ändrar dem), med databasens
+    tolkning (sokvag_skyddad, som zeus_sokvag_skyddad). Databasen prövar samma filer igen i zeus_import_granskad."""
     traffar = []
     for p in paths:
-        lp = str(p).strip('/').lower()
         for x in skyddade or []:
-            lx = str(x).lower()
-            bas = lx.rstrip('/')
-            if ((lx.endswith('/') and lp.startswith(lx)) or fnmatch.fnmatchcase(lp, lx) or lp == bas
-                    or lp.startswith(bas + '/')):
+            if sokvag_skyddad(str(p), str(x)):
                 traffar.append(f'{p} (skyddat: {x})')
                 break
     return traffar
+
+
+def import_order_md(order, imp):
+    """240: orderns text i ett importerat repo (orderkvittot och PR:en). Repot kan vara publikt, så bara orderns mål
+    (utan baslinjens block med målprofilen, intäktsmålen och ägarens ord), delen och gapsteget."""
+    mal = str(order.get('mal') or '').split('\n\nPROJEKTETS BASLINJE', 1)[0].split('\n\nRör aldrig (bara upphovspersonen)', 1)[0]
+    st = imp.get('gap_steg') if isinstance(imp, dict) else None
+    rader = [f"# Byggorder del {order['del_nr']}: {order['titel']}", '',
+             f"Order: `{order['order_id']}`, försök {order['forsok']}.", '', mal.strip(), '']
+    if isinstance(st, dict):
+        rader += [f"Gapsteg {st.get('nr')}: {str(st.get('steg') or '')[:300]}", '']
+    rader += ['## Klart när', *[f'- {x}' for x in order['klart_nar']], '',
+              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '']
+    return '\n'.join(rader)
 
 
 def import_md(imp):

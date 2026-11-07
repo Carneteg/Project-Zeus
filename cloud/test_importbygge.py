@@ -53,19 +53,22 @@ def journal_anrop(i):
 
 
 class FakeGitHub:
-    def __init__(self, ci='success', gren='main'):
-        self.ci, self.gren, self.anrop = ci, gren, []
+    def __init__(self, ci='success', gren='main', privat=True, runs=None):
+        self.ci, self.gren, self.privat, self.runs, self.anrop = ci, gren, privat, runs, []
 
     def __call__(self, method, path, headers, body, maximum):
         assert headers['Authorization'].startswith('Bearer tok-'), headers
         self.anrop.append((method, path, json.loads(body) if body else None))
         if method == 'GET' and path == f'/repos/{REPO}':
-            return 200, json.dumps({'default_branch': self.gren}).encode()
+            return 200, json.dumps({'default_branch': self.gren, 'private': self.privat}).encode()
         if method == 'POST' and path.endswith('/pulls'):
             return 201, json.dumps({'number': 9, 'html_url': f'https://github.com/{REPO}/pull/9'}).encode()
         if path.endswith('/check-runs?per_page=100'):
             runs = [] if self.ci is None else [{'name': 'test', 'status': 'completed', 'conclusion': self.ci,
                                                 'app': {'slug': 'github-actions'}}]
+            if self.runs is not None:
+                runs = [{'name': f'jobb{i}', 'status': 'completed', 'conclusion': c, 'app': {'slug': 'github-actions'}}
+                        for i, c in enumerate(self.runs)]
             return 200, json.dumps({'check_runs': runs}).encode()
         if path.endswith('/status'):
             return 200, json.dumps({'statuses': []}).encode()
@@ -151,8 +154,41 @@ class Flodet(unittest.TestCase):
         pr = [b for m, p, b in gh.anrop if m == 'POST' and p.endswith('/pulls')][0]
         self.assertEqual(pr['base'], 'main')
         self.assertIn('Zeus mergar aldrig i ett importerat repo', pr['body'])
-        # Journalen står i PR:ens text, inte i repot.
+        # Journalen står i PR:ens text (repot är privat), inte i repot.
         self.assertIn('Byggjournal (inte i repot)', pr['body'])
+
+    def test_publikt_repo_far_varken_malprofil_agarens_ord_eller_journal(self):
+        mal = ('[BYGGORDER x] Del 1: Skelett\n\nMinsta sida med CI.\n\nKlart när:\n- CI grön'
+               '\n\nPROJEKTETS BASLINJE (ägarens godkända målprofil v1):\nIntäktsmål: 5000 kr om 12 månader.\n'
+               'Får aldrig hända: En betalvägg\nÄgarens ord: Hemligt.\n\nRör aldrig (bara upphovspersonen): eas.json')
+        for privat in (False, True):
+            with self.subTest(privat=privat):
+                self.tearDown()
+                self.setUp()
+                _, _, gh, byggare, _ = self.bygg_index(gh=FakeGitHub(privat=privat), o=importorder(mal=mal))
+                body = [b for m, p, b in gh.anrop if m == 'POST' and p.endswith('/pulls')][0]['body']
+                for hemligt in ('PROJEKTETS BASLINJE', 'Intäktsmål', 'Får aldrig hända', 'Ägarens ord', 'Hemligt'):
+                    self.assertNotIn(hemligt, body)
+                self.assertIn('Minsta sida med CI.', body)
+                self.assertIn('Gapsteg 1: Mät aktiva användare', body)
+                self.assertIn('Del 1', body)
+                self.assertEqual('Byggjournal (inte i repot)' in body, privat)
+                # Byggaren (inte repot) får hela målet.
+                forsta = byggare.anrop[0]['messages'][0]['content']
+                forsta = forsta if isinstance(forsta, str) else ''.join(b.get('text', '') for b in forsta if isinstance(b, dict))
+                self.assertIn('PROJEKTETS BASLINJE', forsta)
+
+    def test_orderkvittot_i_repot_saknar_malprofilen(self):
+        (self.seed / 'docs/zeus/orders').mkdir(parents=True)
+        (self.seed / 'docs/zeus/orders/README.md').write_text('Zeus ordrar.\n')
+        self.commit('zeus spar')
+        mal = 'Minsta sida.\n\nPROJEKTETS BASLINJE (ägarens godkända målprofil v1):\nÄgarens ord: Hemligt.'
+        res = self.bygg_index(o=importorder(mal=mal))[0]
+        kvitto = subprocess.run(['git', '--git-dir', str(self.bare), 'show',
+                                 f"refs/heads/{res['branch']}:docs/zeus/orders/{order()['order_id']}.md"],
+                                capture_output=True, text=True).stdout
+        self.assertIn('Minsta sida.', kvitto)
+        self.assertNotIn('Hemligt', kvitto)
 
     def test_nycklar_bara_las_och_sedan_contents_och_pr(self):
         self.bygg_index()
@@ -194,6 +230,24 @@ class Flodet(unittest.TestCase):
         self.assertNotIn('CI är grön.', system)
         self.assertIn('ingen CI, och det räknas inte som grönt', system)
         self.assertIn(pp.INGEN_CI, granskare.anrop[0]['messages'][0]['content'])
+
+    def test_bara_overhoppade_jobb_ar_ingen_ci(self):
+        klocka = iter(range(0, 100000, 30))
+        with mock.patch.object(pp.time, 'monotonic', lambda: next(klocka)):
+            res, db, gh, _, granskare = self.bygg_index(gh=FakeGitHub(runs=['skipped', 'neutral']))
+        self.assertEqual(res['ci'], 'ingen')
+        self.assertEqual([a for n, a in db.rpcs if n == 'zeus_import_granskad'][0]['p_ci'], 'ingen')
+        self.assertNotIn('CI är grön.', granskare.anrop[0]['system'])
+        gh = pp.GitHub('zeus-projekt/polymorphic', 'tok-1', FakeGitHub(runs=['skipped', 'neutral']))
+        self.assertEqual(gh.ci('a' * 40)[0], 'ingen')
+        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-1', FakeGitHub(runs=['skipped', 'success'])).ci('a' * 40)[0],
+                         'gron')
+
+    def test_vanlig_order_utan_lyckat_jobb_blir_rod(self):
+        # Utanför importen: bara överhoppade jobb räknas efter två minuter som att CI saknas (underkänt), aldrig grönt.
+        gh = pp.GitHub('zeus-projekt/polymorphic', 'tok-1', FakeGitHub(runs=['skipped']))
+        klocka = iter(range(0, 100000, 30))
+        self.assertEqual(pp.wait_ci(gh, 'a' * 40, sleep=lambda s: None, now=lambda: next(klocka))[0], 'rod')
 
     def test_rod_ci_underkanns_som_forut(self):
         res, db, gh, _, granskare = self.bygg_index(gh=FakeGitHub(ci='failure'))
@@ -328,6 +382,19 @@ class Nyckeln(unittest.TestCase):
 
 
 class Skyddade(unittest.TestCase):
+    def test_samma_tolkning_som_databasen(self):
+        # Provtabellen som tests/db/skydd_237.sql kör mot zeus_sokvag_skyddad.
+        tabell = json.loads((ROOT / 'tests/fixtures/skyddade_sokvagar_237.json').read_text(encoding='utf-8'))
+        for f in tabell['fall']:
+            with self.subTest(order=f['order'], skyddad=f['skyddad']):
+                self.assertIs(pb.sokvag_skyddad(f['order'], f['skyddad']), f['konflikt'])
+
+    def test_utan_snedstreck_ar_ingen_mapp(self):
+        self.assertEqual(pb.skyddade_traffar(['manuscript/ch1.md'], ['manuscript']), [])
+        self.assertEqual(pb.skyddade_traffar(['manuscript'], ['manuscript']), ['manuscript (skyddat: manuscript)'])
+        self.assertEqual(pb.skyddade_traffar(['manuscript/ch1.md'], ['manuscript/']),
+                         ['manuscript/ch1.md (skyddat: manuscript/)'])
+
     def test_tolkningen(self):
         s = ['supabase/migrations/', 'eas.json', 'canon/*.md']
         self.assertEqual(pb.skyddade_traffar(['src/a.ts', 'Supabase/Migrations/001.sql', 'EAS.json', 'canon/x/y.md'], s),

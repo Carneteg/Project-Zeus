@@ -186,13 +186,17 @@ class GitHub:
             value = None
         return status, value
 
-    def default_branch(self):
-        """240: repots standardgren (ett importerat repo behöver inte heta main)."""
+    def repo_info(self):
+        """240: repots standardgren (ett importerat repo behöver inte heta main) och om repot är privat.
+        Returnerar (gren, privat); privat är True bara när GitHub säger det (allt annat räknas som publikt)."""
         status, v = self.call('GET', '')
         gren = v.get('default_branch') if isinstance(v, dict) else None
         if status != 200 or not isinstance(gren, str) or not GREN.fullmatch(gren):
             raise pb.ByggFel(f'repots standardgren kunde inte läsas (HTTP {status})')
-        return gren
+        return gren, v.get('private') is True
+
+    def default_branch(self):
+        return self.repo_info()[0]
 
     def open_pr(self, branch, title, body, base='main'):
         status, v = self.call('POST', '/pulls', {'title': title[:250], 'head': branch, 'base': base,
@@ -214,7 +218,7 @@ class GitHub:
         if status != 200 or s2 != 200 or not isinstance(runs, dict) or not isinstance(comb, dict):
             return 'vantar', ['CI kunde inte läsas']
         rader, info, vantar, rod, egna = [], [], False, False, 0
-        grona = roda = 0
+        grona = roda = lyckade = 0
         for r in runs.get('check_runs') or []:
             namn, st, slut = str(r.get('name'))[:80], r.get('status'), r.get('conclusion')
             app = (r.get('app') or {}).get('slug') if isinstance(r.get('app'), dict) else None
@@ -233,6 +237,7 @@ class GitHub:
                 roda += 1
             else:
                 grona += 1
+                lyckade += slut == 'success'
         for s in comb.get('statuses') or []:
             info.append(f"{str(s.get('context'))[:80]} (status, avgör inte): {s.get('state')}")
         # 209: projektets egna prov till försöksloggen (tidslinjen), bara antal och var de syns.
@@ -240,6 +245,9 @@ class GitHub:
                        'ci_url': f'https://github.com/{self.repo}/commit/{sha}/checks' if SHA.match(str(sha)) else None}
         if not egna:
             return 'ingen', rader + info
+        # 240: bara överhoppade eller neutrala körningar (ingen som lyckades) är ingen CI, aldrig grönt.
+        if not vantar and not rod and not lyckade:
+            return 'ingen', rader + info + ['inget av projektets CI-jobb lyckades (alla överhoppade eller neutrala)']
         return ('vantar' if vantar else 'rod' if rod else 'gron'), rader + info
 
     def forhandsvisning(self, sha):
@@ -451,7 +459,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if imp is not None:
         automerge = False  # 240: ett importerat repo mergas aldrig av Zeus, oavsett anroparen
     read_token = tokens(github_app.BUILD_READ_PERMISSIONS)
-    bas_gren = github(repo, read_token, request).default_branch() if imp is not None else 'main'
+    bas_gren, privat = github(repo, read_token, request).repo_info() if imp is not None else ('main', True)
+    # 240: i ett importerat repo står bara orderns mål, delen och gapsteget i det som hamnar i repot eller PR:en,
+    # aldrig målprofilen, intäktsmålen eller ägarens ord (repot kan vara publikt).
+    ordertext = pb.order_md(order) if imp is None else pb.import_order_md(order, imp)
     git(gitdir, wt, 'init', '-q', '-b', 'main', run=run)
     git(gitdir, wt, 'fetch', '-q', '--depth', '50', f'https://github.com/{repo}.git', f'refs/heads/{bas_gren}',
         token=read_token, run=run)
@@ -546,7 +557,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if orderfil_i_pr:
         p = wt / orderfil
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(pb.order_md(order), encoding='utf-8')
+        p.write_text(ordertext, encoding='utf-8')
     entries = changed_entries(gitdir, wt, base, run=run)
     if not [e for e in entries if e[2] not in (pb.ORDERFIL, orderfil)]:
         raise pb.ByggFel('byggaren ändrade inga filer')
@@ -593,14 +604,15 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     git(gitdir, wt, 'push', '-q', f'https://github.com/{repo}.git', f'{head}:refs/heads/{branch}',
         token=pub_token, run=run)
     gh = github(repo, pub_token, request)
-    body = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + utfall['sammanfattning']
+    body = (ordertext + '\n## Byggarens sammanfattning\n' + utfall['sammanfattning']
             + f"\n\nModell: {', '.join(utfall['modeller']) or '-'}. Kostnad: {kostnad} kr. Körning {run_id}.")
     if imp is not None:
         body += ('\n\n## Merge\nZeus mergar aldrig i ett importerat repo (240). Ägaren får en fråga i beslutskön '
                  'och mergar PR:en själv.')
         if skyddade:
             body += '\n\n## Skyddade sökvägar\nPR:en rör sökvägar som bara upphovspersonen ändrar: ' + '; '.join(skyddade[:20])
-        if journaltext:
+        if journaltext and privat:
+            # Journalen bara när repot är privat: den kan citera baslinjen och målprofilen.
             body += '\n\n## Byggjournal (inte i repot)\n' + journaltext[-20000:]
     pr, url = gh.open_pr(branch, f"Del {order['del_nr']}: {order['titel']}", body, base=bas_gren)
     # 209: PR och exakt head till försöksloggen; databasen sätter verifierad_sha när delen godkänns.
