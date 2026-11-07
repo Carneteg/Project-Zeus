@@ -243,6 +243,10 @@ create table if not exists zeus_utredning_hall (
 alter table zeus_utredning_hall drop constraint if exists zeus_utredning_hall_typ_check;
 alter table zeus_utredning_hall add constraint zeus_utredning_hall_typ_check
   check (typ in ('forbedomning', 'granskning', 'system_ci', 'riktning'));
+-- En begärd släppning (KÖR_IGEN eller STÄNG) som inte kunde göras än, för att uppdraget fortfarande körs: svepet
+-- försöker igen tills den blir av, oavsett ärendets status (granskningen av #625, b068e9d3).
+alter table zeus_utredning_hall add column if not exists slapp_begard_at timestamptz;
+alter table zeus_utredning_hall add column if not exists slapp_begard_hur text check (slapp_begard_hur is null or length(slapp_begard_hur) <= 500);
 create unique index if not exists zeus_utredning_hall_aktiv on zeus_utredning_hall (order_id) where slappt_at is null;
 create index if not exists zeus_utredning_hall_arende on zeus_utredning_hall (arende_id) where slappt_at is null;
 alter table zeus_utredning_hall enable row level security;
@@ -580,10 +584,13 @@ begin
   if h.typ = 'forbedomning' then
     v_ok := case when h.task_id is not null then zeus_byggorder_kor_igen(h.task_id, h.order_id, true, 'zeus', 'utredning_261') else false end;
     -- Qodo på #625: väntan släpps bara när omstarten blev av. Körs uppdraget fortfarande, eller väntar det på 042:s
-    -- omförsök, står väntan kvar och nästa svep försöker igen (förbedömningen stoppar under tiden). Finns inget att
-    -- starta om (uppdraget saknas eller är klart) släpps väntan.
+    -- omförsök, står väntan kvar med släppningen begärd (slapp_begard_at), och varje svep försöker igen tills den blir
+    -- av, också när ärendet är stängt (förbedömningen stoppar under tiden). Finns inget att starta om (uppdraget
+    -- saknas eller är klart) släpps väntan.
     if not v_ok and exists (select 1 from agent_tasks t where t.id = h.task_id
                               and t.status in ('pending', 'claimed', 'running', 'waiting_approval', 'failed')) then
+      update zeus_utredning_hall set slapp_begard_at = coalesce(slapp_begard_at, now()), slapp_begard_hur = left(p_hur, 500)
+       where id = h.id;
       return jsonb_build_object('kvar', true, 'kor_igen', false);
     end if;
     v := jsonb_build_object('kor_igen', v_ok);
@@ -1917,10 +1924,13 @@ begin
     end if;
     v_avslutade := v_avslutade + 1;
   end loop;
-  -- c) Ärenden som är lösta (av utredningen, Claude eller molnet) släpper det som väntade på dem.
+  -- c) Ärenden som är lösta (av utredningen, Claude eller molnet) släpper det som väntade på dem, och en begärd
+  --    släppning som väntade på att uppdraget skulle sluta köras görs nu (också efter STÄNG).
   for r in
     select h.id from zeus_utredning_hall h join zeus_arende a on a.id = h.arende_id
-     where h.slappt_at is null and a.status = 'lost' and h.typ <> 'riktning' and h.skapad_at <= a.stangd_at
+     where h.slappt_at is null
+       and ((a.status = 'lost' and h.typ <> 'riktning' and h.skapad_at <= a.stangd_at)
+            or h.slapp_begard_at is not null)  -- en begärd släppning (KÖR_IGEN, STÄNG) som väntade på uppdraget
   loop
     if not coalesce((zeus_utredning_slapp(r.id, 'ärendet är löst',
                        (select a.utfall from zeus_arende a join zeus_utredning_hall h on h.arende_id = a.id where h.id = r.id)) ->> 'kvar')::boolean, false) then
@@ -3030,6 +3040,39 @@ begin
         if coalesce((v ->> 'bygg')::boolean, true) or v ->> 'orsak' not like '%väntar på utredningen%' then
           msg := 'en order som väntar på en utredning byggdes: ' || v::text;
         else
+          -- STÄNG medan molnets körning fortfarande pågår (granskningen av #625): väntan står kvar och släpps av ett
+          -- senare svep, när uppdraget hamnat i felkön (det körs igen) eller blivit klart (inget att starta om).
+          for n in 1..2 loop
+            begin
+              update agent_tasks set status = 'completed', result = E'Inget att göra.\nÅTGÄRD: STÄNG\nORSAK: TEKNISK'
+               where id = (select task_id from zeus_utredning where arende_id = a and status = 'pagar');
+              perform zeus_utredning_svep();
+              if (select status from zeus_arende where id = a) <> 'stangd'
+                 or not exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.slappt_at is null and h.slapp_begard_at is not null)
+                 or (select status from agent_tasks where id = tk) <> 'running' then
+                msg := coalesce(msg, 'STÄNG medan uppdraget körs: väntan släpptes för tidigt eller begärdes inte');
+              else
+                perform set_config('zeus.uppdrag_fn', '1', true);
+                if n = 1 then
+                  update agent_tasks set status = 'failed', i_felko = true, felko_at = now(),
+                         error = 'Bygget stoppades: Förbedömningen stoppade bygget: väntar på utredningen.' where id = tk;
+                else
+                  update agent_tasks set status = 'completed', completed_at = now(), result = 'Klart.' where id = tk;
+                end if;
+                perform set_config('zeus.uppdrag_fn', '', true);
+                perform zeus_utredning_svep();
+                if exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.slappt_at is null) then
+                  msg := coalesce(msg, 'STÄNG: väntan släpptes inte efter att uppdraget ' || case when n = 1 then 'hamnat i felkön' else 'blivit klart' end);
+                elsif n = 1 and (select status from agent_tasks where id = tk) <> 'pending' then
+                  msg := coalesce(msg, 'STÄNG: uppdraget i felkön startades inte om');
+                end if;
+              end if;
+              raise exception 'zeus_selftest_261_inre6';
+            exception when others then
+              perform set_config('zeus.uppdrag_fn', '', true);
+              if sqlerrm <> 'zeus_selftest_261_inre6' then msg := coalesce(msg, sqlerrm); end if;
+            end;
+          end loop;
           -- KÖR_IGEN medan molnets körning fortfarande pågår: väntan står kvar, och släpps när uppdraget hamnat i felkön.
           update agent_tasks set status = 'completed', result = E'Orsaken är rättad.\nÅTGÄRD: KÖR_IGEN\nORSAK: TEKNISK'
            where id = (select task_id from zeus_utredning where arende_id = a and status = 'pagar');

@@ -276,3 +276,8 @@ begin;
 select pg_temp.mutera261('zeus_utredning_slapp(bigint,text,text)', '    if not v_ok and exists (select 1 from agent_tasks t where t.id = h.task_id',
   '    if false and exists (select 1 from agent_tasks t where t.id = h.task_id', array[6], 'väntan släpps utan omstart');
 rollback;
+-- AL. En begärd släppning försöks bara igen när ärendet är löst (STÄNG lämnar ordern stoppad): prov 6 rött.
+begin;
+select pg_temp.mutera261('zeus_utredning_svep()', '
+            or h.slapp_begard_at is not null)', ')', array[6], 'STÄNG släpps aldrig');
+rollback;

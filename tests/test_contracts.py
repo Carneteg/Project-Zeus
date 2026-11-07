@@ -1182,6 +1182,8 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("and h.slappt_at is null and a.status in ('oppen', 'pagar')", sql)
         # Qodo på #625: den billiga stängningen kräver 246:s godkända bedömning.
         self.assertIn("and m.auto_godkand is true", sql)
+        # Granskningen av #625 (b068e9d3): en begärd släppning försöks igen också efter STÄNG.
+        self.assertIn("or h.slapp_begard_at is not null)", sql)
         self.assertIn("'kategori', 'riktning'", sql)
         # Provflaggan sätts bara i de två omslutningarna av äldre självtester.
         self.assertEqual(sql.count("set_config('zeus.incident_261_prov', '1', true)"), 2)
