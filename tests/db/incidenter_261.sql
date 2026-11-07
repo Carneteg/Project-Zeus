@@ -1,5 +1,5 @@
 -- 261: Zeus utreder sina egna tekniska fel (Tobias 2026-11-07). Självtestet zeus_selftest_incidenter_261 ska vara grönt
--- i alla fjorton delar och lämna inget efter sig, migrationen ska gå att köra igen, och 251:s och 253:s självtester
+-- i alla sexton delar och lämna inget efter sig, migrationen ska gå att köra igen, och 251:s och 253:s självtester
 -- (omslutna med 261:s provflagga) ska vara gröna. Mutationsproven tar bort varje regel: utredningen per ärende (annan
 -- leverantör, taket, modellåset, dedupe, antalet försök, "Behöver ägaren" bara för nyckel, budget och riktning),
 -- regel 2 i granskningen och förbedömningen, regel 3 (gränsen, spridningen, märkningen och betygen), stoppvaktens
@@ -32,7 +32,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.status, '|' order by x.id) from zeus_byggorder x), ''))
     into efter;
   if fel <> '' then raise exception '261: självtestet är rött: %', fel; end if;
-  if n <> 14 then raise exception '261: självtestet gav % rader, väntade 14', n; end if;
+  if n <> 16 then raise exception '261: självtestet gav % rader, väntade 16', n; end if;
   if fore <> efter then raise exception '261: självtestet lämnade ärenden, utredningar, uppdrag, frågor, självändringar, försök eller ordrar efter sig'; end if;
   if (select aktiv from zeus_beslut_regel where prioritet = 29) is not true then raise exception '261: regel 29 är av efter självtesterna'; end if;
 end $$;
@@ -140,10 +140,15 @@ begin;
 select pg_temp.mutera261('zeus_utredning_system_ci(zeus_byggorder,text)', 'cardinality(v_ordrar) < v_antal', 'cardinality(v_ordrar) < 2',
   array[8], 'gränsen två');
 rollback;
--- L. Regel 3 kräver en enda byggare och del (spridningen): prov 7 rött.
+-- L. Regel 3 räcker med två delar hos en enda byggare (som före granskningen av #625): prov 8 rött.
 begin;
-select pg_temp.mutera261('zeus_utredning_system_ci(zeus_byggorder,text)', '(coalesce(cardinality(v_lev), 0) < 2 and v_delar < 2)',
-  '(coalesce(cardinality(v_lev), 0) < 3)', array[7], 'spridningen');
+select pg_temp.mutera261('zeus_utredning_system_ci(zeus_byggorder,text)', 'or coalesce(cardinality(v_lev), 0) < 2 then',
+  'or (coalesce(cardinality(v_lev), 0) < 2 and v_delar < 2) then', array[8], 'två delar räcker');
+rollback;
+-- L2. Regel 3 kräver tre byggare: prov 7 rött.
+begin;
+select pg_temp.mutera261('zeus_utredning_system_ci(zeus_byggorder,text)', 'or coalesce(cardinality(v_lev), 0) < 2 then',
+  'or coalesce(cardinality(v_lev), 0) < 3 then', array[7], 'spridningen');
 rollback;
 -- M. Försöken märks inte (räknas mot byggarna): prov 7 rött.
 begin;
@@ -216,8 +221,44 @@ select pg_temp.mutera261('zeus_utredning_avsluta(uuid,text,text,text,text)',
       ''vid_ja'', ''Kör igen.'', ''vid_nej'', ''Inget görs.''));
 ', array[13], 'teknisk fråga till ägaren');
 rollback;
--- Z. Tjänsterollen når avslutet direkt: prov 14 rött.
+-- Z. Tjänsterollen når avslutet direkt: prov 16 rött.
 begin;
 grant execute on function zeus_utredning_avsluta(uuid, text, text, text, text) to service_role;
-select pg_temp.rott('tjänsterollen når avslutet', array[14]);
+select pg_temp.rott('tjänsterollen når avslutet', array[16]);
+rollback;
+-- AA. KÖR_IGEN lägger en rättning över bygge.max_rattningar: prov 14 rött.
+begin;
+select pg_temp.mutera261('zeus_utredning_rattning(zeus_byggorder,uuid,text)', 'if not (o.forsok < v_max) then', 'if false then',
+  array[14], 'rättning över max');
+rollback;
+-- AB. Bara ett öppet ärende återanvänds (ett löst inom fönstret ger en ny utredning): prov 14 rött.
+begin;
+select pg_temp.mutera261('zeus_utredning_system_ci(zeus_byggorder,text)',
+  'and (status in (''oppen'', ''pagar'') or coalesce(stangd_at, now()) > now() - make_interval(hours => v_timmar))',
+  'and status in (''oppen'', ''pagar'')', array[14], 'ingen dedupe inom fönstret');
+rollback;
+-- AC. Märkningen fortsätter efter ångra (släppt väntan, stängt ärende): prov 7 rött.
+begin;
+select pg_temp.mutera261('zeus_forsok_systemfel()', '     and h.slappt_at is null and a.status in (''oppen'', ''pagar'')
+', '', array[7], 'märkning efter ångra');
+rollback;
+-- AD. Totaltaket i felkön går till regel 29 (ett ärende i stället för ägaren): prov 15 rött.
+begin;
+update zeus_beslut_regel set aktiv = false where prioritet = 26;
+select pg_temp.rott('regel 26 av', array[15]);
+rollback;
+-- AE. En utredning som totaltaket stoppar försöker igen i stället för att gå till ägaren: prov 15 rött.
+begin;
+select pg_temp.mutera261('zeus_utredning_svep()', 'elsif coalesce(r.error, '''') ~* ''gemensamt månadstak'' then', 'elsif false then',
+  array[15], 'taket till ägaren');
+rollback;
+-- AF. Trappan räknar inte systemfelen (skyddet mot loopar): prov 7 rött.
+begin;
+select pg_temp.mutera261('zeus_byggorder_trappsteg_aktuell(uuid,integer)', 'or (not zeus_incident_261_av() and felsignatur = ''system_ci''))',
+  'or false)', array[7], 'trappan utan systemfel');
+rollback;
+-- AG. Arbetsytans lås nekar utredningens modell (Qodos fynd på #624): prov 2 rött.
+begin;
+select pg_temp.mutera261('zeus_vaxel_reserve_guard()', '
+     and not zeus_vaxel_utredning_undantag(new.task_id, new.provider, new.model) then  -- 261', ' then', array[2], 'låset nekar utredningen');
 rollback;
