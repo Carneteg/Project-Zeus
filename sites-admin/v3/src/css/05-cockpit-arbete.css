@@ -137,9 +137,9 @@
 #ckSkal.ck-modern.ck-rorelse-av .nod .statusring,#ckSkal.ck-modern.ck-inaktuell .nod .statusring{opacity:0!important}
 #ckSkal.ck-modern.ck-inaktuell .nod .kropp{filter:none}
 @media(prefers-reduced-motion:reduce){
-  #ckSkal.ck-modern *,#ckSkal.ck-modern *::before,#ckSkal.ck-modern *::after{animation:none!important;transition:none!important}
-  #ckSkal.ck-modern .paket{display:none!important}
-  #ckSkal.ck-modern .nod .statusring{opacity:0!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) *,#ckSkal.ck-modern:not(.ck-motion-optin) *::before,#ckSkal.ck-modern:not(.ck-motion-optin) *::after{animation:none!important;transition:none!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) .paket{display:none!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) .nod .statusring{opacity:0!important}
 }
 @container (max-width:920px){
   #ckSkal.ck-modern .ck-layout{grid-template-columns:1fr}

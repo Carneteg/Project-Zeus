@@ -78,7 +78,7 @@ for (const [sel, krav] of [['.beslut{', 'border-left:4px solid var(--du)'], ['.b
   assert(i02 > 0 && i04 > i02, 'skinnet 04-mission-control laddas efter 02-komponenter');
   assert(!html.includes('id="v3-cockpit"') && !fs.existsSync(path.join(__dirname, 'v3/src/css/03-cockpit.css')), 'ingen separat cockpit-stil kvar');
   const rm = skin.slice(skin.lastIndexOf('@media (prefers-reduced-motion:reduce)'));
-  assert(/\*,\*::before,\*::after\{animation:none!important;transition:none!important/.test(rm), 'reduced-motion stänger av all animation och alla övergångar globalt');
+  assert(rm.includes('*:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)') && rm.includes('animation:none!important;transition:none!important'), 'reduced-motion gäller överallt utom cockpitens uttryckliga på-val');
   assert(!/color:#fff\b|color:white\b/i.test(skin), 'skinnet har ingen vit text på färgade ytor');
   // 01/02 har vit text på primär-, farlig- och ja-knappen; skinnet ersätter den med ytans färg eller tonad bakgrund.
   for (const sel of ['button.primar{color:var(--yta)}', 'button.farlig{background:var(--fel-bg);border-color:var(--fel);color:var(--fel)}', '.beslut .ja,.beslut.niva-zeus .ja{background:var(--projekt-ton)'])

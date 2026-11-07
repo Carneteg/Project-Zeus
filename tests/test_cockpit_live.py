@@ -12,7 +12,8 @@ inga nycklar används. Testet visar det vm-provet (sites-admin/test-v3-cockpit.c
   * auktoritetsmodalen (#506): "Planera nästa steg" byter till riktningsformuläret, Avbryt stänger och
     modalen kommer inte tillbaka vid nästa läsning, en länk i modalen navigerar och stänger, och vid
     återkomst till cockpiten är modal och låda borta, både i minnesbilden och efter läsningen;
-  * reduced-motion: inga animationer, inga paket, all text kvar;
+  * reduced-motion som standard: inga animationer, inga paket, all text kvar; uttryckligt rörelseval
+    gäller bara cockpit, sparas och skapar aldrig arbetspuls utan färsk signal;
   * mobil (390 px): ingen horisontell rullning.
   * O7d: alla nio leverantörer ur zeus_providers syns utan att etiketter överlappar (1280 och 390 px),
     avstängda är dämpade, och en pågående körning håller linjen arbetande över flera läsningar.
@@ -233,7 +234,7 @@ class CockpitLive(unittest.TestCase):
         hoger, kant = p.evaluate("""() => { const i = document.querySelector('.innehall');
             return [document.querySelector('#ckSkal').getBoundingClientRect().right,
                     document.documentElement.clientWidth - parseFloat(getComputedStyle(i).paddingRight)]; }""")
-        self.assertGreaterEqual(hoger, kant - 1, f"cockpiten når fönstrets högerkant ({hoger} av {kant} px), inget tak på 1600 px")
+        self.assertGreaterEqual(hoger, kant - 1, f"cockpiten når fönstrets högerkant ({hoger} av {kant} px), skalet nyttjar tillgänglig bredd medan kartan har eget storlekstak")
         inom = p.evaluate("""() => { const s = document.querySelector('.ck-beslut-stack').getBoundingClientRect(),
             h = document.querySelector('.ck-hoger').getBoundingClientRect();
             return s.left >= h.left - 1 && s.right <= h.right + 1 && s.bottom <= h.bottom + 1; }""")
@@ -387,6 +388,54 @@ class CockpitLive(unittest.TestCase):
         p.click('[data-ck-rorelse]')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true')
         self.assertEqual(p.locator('.hub.arbetar,.flode.aktiv').count(), 0)
+        self.assertEqual(fel, [])
+
+    def test_rorelse_optin_vid_reduced_motion_ar_lokal_och_respekterar_signal(self):
+        """Ägarens uttryckliga på-val gäller bara cockpit och skapar aldrig aktivitet."""
+        p, fel = self._sida(reduced_motion="reduce")
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
+        self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
+                         'utan eget val respekteras operativsystemets minskade rörelse')
+        p.click('[data-ck-rorelse]')
+        p.wait_for_selector('#ckSkal.ck-motion-optin')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true')
+        p.wait_for_function("() => getComputedStyle(document.querySelector('.hub .kropp')).animationName !== 'none'")
+        self.assertGreater(p.evaluate('() => document.getAnimations().length'), 0,
+                           'ett uttryckligt på-val återger cockpitens rörelse')
+        self.assertEqual(p.locator('.nod.arbetar,.flode.aktiv').count(), 0,
+                         'lugnt Zeus-nav är fortfarande inte ett pågående uppdrag')
+        self.assertTrue(p.evaluate("() => document.getAnimations().every(a => a.effect.target.closest('#ckSkal'))"),
+                        'opt-in ger ingen rörelse utanför cockpit')
+        p.reload()
+        p.wait_for_selector('#ckSkal.ck-motion-optin')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true',
+                         'ägarens på-val sparas över omladdning även med reduced-motion')
+        p.wait_for_function("() => getComputedStyle(document.querySelector('.hub .kropp')).animationName !== 'none'")
+        p.evaluate(LEVERANTORER_JS)
+        p.wait_for_function("""() => document.querySelector('.nod.arbetar[data-ck-nodg="lev:jev"]')""", timeout=30000)
+        self.assertNotEqual(p.eval_on_selector('.nod.arbetar[data-ck-nodg="lev:jev"] .kropp',
+                                               'e => getComputedStyle(e).animationName'), 'none',
+                            'färsk verklig arbetssignal får rörelse efter opt-in')
+        p.wait_for_function("() => [...document.querySelectorAll('.paket')].some(e => getComputedStyle(e).display !== 'none')", timeout=30000)
+        p.click('[data-ck-rorelse]')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
+        self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
+                         'av-knappen stänger fortfarande av all rörelse under pågående arbete')
+        self.assertEqual(p.evaluate("() => [...document.querySelectorAll('.paket')].filter(e => getComputedStyle(e).display !== 'none').length"), 0)
+        p.click('[data-ck-rorelse]')
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true')
+        p.evaluate("""() => { const D=window.__ckD, id=window.__ckU(710);
+            D.agent_events = [window.__ckEvent(id,30)];
+            for(const l of D.zeus_vaxel_log)if(l.task_id===id)
+                l.created_at=l.updated_at=new Date(Date.now()-30*60000).toISOString(); }""")
+        p.wait_for_function("() => !document.querySelector('.flode.aktiv') && !document.querySelector('.nod.arbetar')", timeout=30000)
+        self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true',
+                         'gammal signal släcker arbetspuls även när opt-in står kvar')
+        # Sparat cockpitval får inte åsidosätta reduced-motion i andra vyer.
+        p.goto(HEM.replace('#cockpit', '#hem'))
+        p.wait_for_selector('.matrad')
+        self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
+                         'Hem respekterar systemets reduced-motion efter cockpitens opt-in')
         self.assertEqual(fel, [])
 
     def test_alla_leverantorer_och_pagaende_korning(self):
