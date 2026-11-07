@@ -18,23 +18,26 @@
 --      inte avsikt; 237:s zeus_malprofil är hela framtidsbilden som en version som ägaren godkänner med Proceed, utan
 --      källa per påstående och först efter Proceed; 243:s kanvas är arbetskort. Ingen av dem bär "vad ägaren vill,
 --      med källa" per nyckel, så en liten tabell: projekt, nyckel ur en fast lista (zeus_avsikt_nycklar), värde,
---      källa (agaren eller repo_citat), citatet, sökvägen för ett repocitat, ägarens fråga och besvarad_at. Varje
+--      källa (alltid agaren: bara ägarens ord eller bekräftelse gör en avsikt gällande), citatet, ägarens fråga och
+--      besvarad_at. Varje
 --      ändring är en ny version och den förra blir ersatt; ingen rad skrivs över eller tas bort (vakten
 --      zeus_avsikt_guard). Nycklarna: syfte, malgrupp, intaktsmodell, tillvaxtmal, exit_agande, marknadsposition,
 --      framgang, hemsida (publik sida för marknadsföring, reklam, väntelista) och adminsida (privat adminsida eller
 --      testsida). Skrivs bara av zeus_avsikt_spara, som inga API-roller kör; den anropas av
 --        - zeus_avsikt_satt (ägarens session, zeus_agarens_session(), som 237:s ägar-RPC:er),
---        - svaret på frågan i beslutskön (zeus_avsikt_svar, ägarens session),
---        - ägarens Proceed på en baslinje (zeus_avsikt_ur_proceed: baslinjens repocitat blir avsikt med källan
---          repo_citat; målprofilen skrivs bara i ägarens session, 237),
+--        - svaret på frågan i beslutskön (zeus_avsikt_svar, ägarens session). En nyckel som baslinjen citerar
+--          visas där med baslinjens läsning och citatet (zeus_avsikt_underlag); ägaren svarar "bekräfta" eller med
+--          egna ord. Ett repocitat är bara spårbart underlag: Proceed (zeus_avsikt_ur_proceed) sparar aldrig en
+--          avsikt, utan ser bara till att frågan ligger hos ägaren (granskningen av 265),
 --        - ägarens egna ord som läggs i migrationen (punkt 5).
 --   2. Mallen projekt_baseline version 3 (v1 och v2 står kvar). Ett obligatoriskt avsnitt "Ägarens avsikt"
 --      (rapport.agarens_avsikt): för varje nyckel ett citat av ett ägar- eller grundarbeslut ur utdragen, markören
 --      "okänt – fråga ägaren" eller, när avsikten redan är sparad, "känd – se ägarens avsikt". "Förslag" är förbjudet
---      för nycklarna. zeus_avsikt_kontroll prövar det deterministiskt (citaten ordagrant mot utdragen, som 237), och
+--      för nycklarna. zeus_avsikt_kontroll prövar det deterministiskt (citaten ordagrant mot utdragen, som 237, och
+--      bara ur ägarfilen, README eller docs/DECISIONS/: en kodfil eller en commit är inget ägarbeslut), och
 --      zeus_projektanalys_ur_uppdrag (237, kopierad i sin helhet) anropar den för ett uppdrag med mall 3 eller senare.
 --      En rapport utan avsnittet, med ett påstående utan citat, med "känd" utan sparad avsikt eller med en
---      intäktsmodell eller målkund i framtidsbilden när avsikten är okänd nekas. Analysuppdraget
+--      intäktsmodell (vem betalar, för vad och priset) eller målkund i framtidsbilden när avsikten är okänd nekas. Analysuppdraget
 --      (zeus_projektanalys_begar, 263:s kopierad i sin helhet) ger den kända avsikten och JSON-exemplet med avsnittet.
 --      263:s storlek gäller: cirka 10 000 tokens för hela svaret, ett citat per påstående (20–150 tecken) och högst
 --      300 tecken per avsikt; självtestet prövar att mallen och uppdraget ryms.
@@ -44,18 +47,26 @@
 --      Frågan har fragat_av zeus, bunten agarens_avsikt och kategorin riktning, så 253:s routning (regel 61) gör den
 --      till ett affärsbeslut i beslutskön, aldrig till ett tekniskt ärende; 253:s regler ändras inte. Ingen ny fråga
 --      medan en är öppen för projektet, och efter ett Nej tidigast om 7 dagar. Ägaren svarar Ja med en rad per fråga
---      i kommentaren ("3: a" eller "intaktsmodell: gratis"); varje rad sparas med svaret som citat. En plandel som
+--      i kommentaren ("3: a" eller "intaktsmodell: gratis"); varje rad sparas med svaret som citat. En nyckel som
+--      baslinjen citerar visas med läsningen och citatet, och "3: bekräfta" sparar läsningen med ägarens rad och
+--      citatet som källa; annars förblir den okänd. En öppen fråga som saknar en nyckel eller nyare underlag ersätts av
+--      en samlad fråga (fortfarande en per projekt; inom 7 dagar efter ett Nej ersätts ingen). En plandel som
 --      beror på en okänd nyckel (delens "avsikt" eller ett tydligt ord i titel och mål, till exempel betalvägg)
 --      väntar: zeus_byggdel_beroenden_klara (250, kopierad i sin helhet) släpper den inte förrän nyckeln är känd,
---      och andra delar fortsätter (AUTONOMI.md: osäkerhet blir arbete, men affärsriktningen är ägarens).
+--      och andra delar fortsätter (AUTONOMI.md: osäkerhet blir arbete, men affärsriktningen är ägarens). En ny plan
+--      med en sådan del anger beror_pa för varje del (zeus_byggplan_avsikt_guard): ett saknat beror_pa betyder som
+--      förut "efter delen före" och tolkas aldrig som fritt, så de oberoende delarna anger en tom lista.
 --      Adminsidan och hemsidan: är de okända blir de frågor i samma kort (inget automatiskt kort för en adminsida
 --      skapas; något sådant finns inte heller på main). Svarar ägaren ja blir de kort på kanvasen: adminsidan är
---      privat bakom inloggning (A), och hemsidans första offentliga publicering är fortfarande BK-B.
+--      privat bakom inloggning (A), och hemsidans första offentliga publicering är fortfarande BK-B. Ändrar ägaren
+--      ja till nej stoppas Zeus eget kort om inget arbete har börjat (ägarens egna kort rörs inte); ja igen tar upp det.
 --   4. Planeringen och kanvasen läser avsikten. zeus_planeringsmal_baslinje (237, kopierad i sin helhet) ger planen
 --      den kända avsikten och de okända nycklarna. zeus_avsikt_bedom prövar en text mot avsikten: vilka nycklar den
 --      beror på, vilka av dem som är okända, om den strider mot en sparad avsikt (zeus_avsikt_motsagelse) och om den
 --      är affär (B). Plandelar, kanvaskort och baslinjens gapsteg och framtidsbild flaggas i zeus_avsikt_flagga
---      (motsager, vantar, klass); vyn zeus_projekt_avsikt_flaggor visar dem för Kommandobryggan.
+--      (motsager, vantar, klass); vyn zeus_projekt_avsikt_flaggor visar dem för Kommandobryggan. När avsikten
+--      ändras prövas öppna kort, planer och baslinjer igen (zeus_avsikt_omvardera): nya motsägelser flaggas och
+--      de som inte längre gäller löses.
 --   5. Ägarens ord som inte får gå förlorade, i zeus_avsikt_fro (en rad per nyckel, nyckad på repot eller projektet):
 --        - Mingle (Carneteg/Mingle, inte importerat än): intäktsmodell, tillväxtmål, exit och marknadsposition med
 --          citatet "Tobias i chatten 2026-11-07: gratis att använda; huvudmålet är många användare; när den blivit
@@ -166,16 +177,15 @@ create table if not exists zeus_projekt_avsikt (
   version int not null check (version >= 1),
   status text not null default 'gallande' check (status in ('gallande', 'ersatt')),
   varde text not null check (length(btrim(varde)) between 1 and 1000),
-  kalla text not null check (kalla in ('agaren', 'repo_citat')),
+  kalla text not null check (kalla = 'agaren'),  -- granskningen av 265: inget repocitat blir avsikt utan ägaren
   citat text not null check (length(btrim(citat)) between 10 and 1000),
-  sokvag text check (sokvag is null or length(sokvag) between 1 and 300),
+  sokvag text check (sokvag is null or length(sokvag) between 1 and 300),  -- filen bakom ett bekräftat citat
   agarbeslut_id uuid references zeus_agarbeslut(id),
   analys_id uuid references zeus_projektanalys(id),
   besvarad_at timestamptz not null default now(),
   skapad_at timestamptz not null default now(),
   ersatt_at timestamptz,
   unique (project_id, nyckel, version),
-  check ((kalla = 'repo_citat') = (sokvag is not null)),
   check ((status = 'ersatt') = (ersatt_at is not null))
 );
 create unique index if not exists zeus_projekt_avsikt_en_gallande on zeus_projekt_avsikt (project_id, nyckel)
@@ -206,6 +216,9 @@ create table if not exists zeus_avsikt_fraga_rad (
   nycklar text[] not null check (cardinality(nycklar) between 1 and 9),
   skapad_at timestamptz not null default now()
 );
+-- Underlaget som frågan visade (granskningen av 265): per nyckel baslinjens läsning och citat, {"text", "sokvag",
+-- "citat", "analys_id", "omgang"}. Bara ägarens "bekräfta" på raden gör läsningen till hans avsikt.
+alter table zeus_avsikt_fraga_rad add column if not exists underlag jsonb not null default '{}'::jsonb;
 
 -- Det som strider mot en sparad avsikt (varde_monster på avsikten och kort_monster på texten).
 create table if not exists zeus_avsikt_motsagelse (
@@ -339,13 +352,24 @@ create or replace function zeus_avsikt_okand_markor(t text)
 returns boolean language sql stable set search_path = public as $$
   select coalesce(zeus_citat_norm(t) ~ 'okänt\s*[–—-]\s*fråga ägaren', false)
 $$;
-revoke all on function zeus_avsikt_okand_markor(text) from public, anon, authenticated;
+revoke all on function zeus_avsikt_okand_markor(text) from public, anon, authenticated, service_role;
 
 create or replace function zeus_avsikt_kand_markor(t text)
 returns boolean language sql stable set search_path = public as $$
   select coalesce(zeus_citat_norm(t) ~ '^känd\s*[–—-]\s*se ägarens avsikt\.?$', false)
 $$;
-revoke all on function zeus_avsikt_kand_markor(text) from public, anon, authenticated;
+revoke all on function zeus_avsikt_kand_markor(text) from public, anon, authenticated, service_role;
+
+-- Ett ägar- eller grundarbeslut står bara i ägarens uppladdade fil (agarfil), i README eller under docs/DECISIONS/
+-- (granskningen av 265): en kodfil, strukturen eller en commit är inget beslut om affärsavsikten.
+create or replace function zeus_avsikt_agarkalla(p uuid, p_omgang int, p_sokvag text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from zeus_projekt_utdrag u
+                  where u.project_id = p and u.omgang = p_omgang and u.sokvag = p_sokvag and u.last
+                    and (u.kalla = 'agarfil'
+                         or (u.kalla = 'repo' and u.sokvag ~* '^(readme[^/]*|docs/decisions/[^/].*)$')))
+$$;
+revoke all on function zeus_avsikt_agarkalla(uuid, int, text) from public, anon, authenticated, service_role;
 
 -- Den gällande avsikten per nyckel.
 create or replace function zeus_avsikt_galler(p uuid)
@@ -374,8 +398,10 @@ returns text language sql stable security definer set search_path = public as $$
     || coalesce(E'\nOkänt, frågan ligger hos ägaren: ' || nullif(array_to_string(zeus_avsikt_okanda(p), ', '), ''), '')
     || case when p_plan
             then E'\nPlanera mot den kända avsikten och aldrig mot den. En del som beror på en okänd nyckel får "avsikt": '
-                 || '["nyckel"] och väntar tills ägaren har svarat; alla andra delar planeras som vanligt. En adminsida är '
-                 || 'privat bakom inloggning; hemsidans första offentliga publicering är BK-B.'
+                 || '["nyckel"] och väntar tills ägaren har svarat; alla andra delar planeras som vanligt. Har planen en '
+                 || 'sådan del anger varje del beror_pa: de tidigare delar den bygger på, eller en tom lista (utan beror_pa '
+                 || 'väntar en del på delen före, och planen nekas). En adminsida är privat bakom inloggning; hemsidans '
+                 || 'första offentliga publicering är BK-B.'
             else '' end
   end
 $$;
@@ -490,22 +516,77 @@ begin
 end $$;
 revoke all on function zeus_byggdel_avsikt_hinder(uuid, jsonb) from public, anon, authenticated, service_role;
 
+-- En ny plan där en del väntar på ägarens avsikt anger beror_pa för varje del (granskningen av 265). Annars väntar en
+-- del utan beror_pa på delen före (250:s underförstådda ordning), och den väntande delen stoppar då allt efter sig. Ett
+-- saknat beror_pa tolkas aldrig som att delen är fri; 212:s vakt prövar att listan bara pekar på tidigare delar.
+-- Äldre planer och planer utan väntande delar är oförändrade.
+create or replace function zeus_byggplan_avsikt_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  d jsonb;
+  v_vantar text;
+  v_utan text;
+begin
+  if zeus_avsikt_fore265() then
+    return new;
+  end if;
+  select string_agg(distinct x, ', ') into v_vantar
+    from jsonb_array_elements(new.delar) d0,
+         jsonb_array_elements_text(zeus_avsikt_bedom(new.project_id,
+           case when exists (select 1 from zeus_projekt_forstaelse f where f.project_id = new.project_id)
+                then coalesce(d0 ->> 'titel', '') || ' ' || coalesce(d0 ->> 'mal', '') end,
+           d0 -> 'avsikt') -> 'vantar') x;
+  if v_vantar is null then
+    return new;
+  end if;
+  select string_agg(d1 ->> 'nr', ', ') into v_utan from jsonb_array_elements(new.delar) d1
+   where jsonb_typeof(d1 -> 'beror_pa') is distinct from 'array';
+  if v_utan is not null then
+    raise exception 'zeus_spärr: en del väntar på ägarens avsikt (%), så varje del anger beror_pa (en tom lista när den inte bygger på någon annan); del % saknar det (265)',
+      v_vantar, v_utan;
+  end if;
+  return new;
+end $$;
+revoke all on function zeus_byggplan_avsikt_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_byggplaner_z_avsikt_guard on zeus_byggplaner;
+create trigger zeus_byggplaner_z_avsikt_guard before insert on zeus_byggplaner
+  for each row execute function zeus_byggplan_avsikt_guard();
+
 -- ================================================================ 4. att spara avsikten
 
--- Ett kort på kanvasen när ägaren vill ha en adminsida eller en hemsida (en gång per projekt och nyckel).
+-- Ett kort på kanvasen när ägaren vill ha en adminsida eller en hemsida (en gång per projekt och nyckel). Ändrar
+-- ägaren ja till nej stoppas Zeus eget kort om inget arbete har börjat (ett kort i arbete flaggas som en motsägelse,
+-- och ägarens egna kort rörs inte); säger han ja igen tas det kort som stoppades så upp igen (granskningen av 265).
 create or replace function zeus_avsikt_kort(a zeus_projekt_avsikt)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v_vad text;
   v_id uuid;
+  v_status text;
+  v_utfall text;
+  v_stopp text := 'Stoppat: ägaren svarade nej till sidan (265, ägarens avsikt).';
 begin
-  if a.nyckel not in ('hemsida', 'adminsida') or a.varde !~* '^\s*ja\M' then
+  if a.nyckel not in ('hemsida', 'adminsida') then
     return null;
   end if;
   v_vad := case a.nyckel when 'adminsida' then 'Adminsida (privat, bakom inloggning) enligt ägarens avsikt'
                          else 'Hemsida enligt ägarens avsikt' end;
-  select id into v_id from zeus_kanvas_kort where project_id = a.project_id and vad = v_vad limit 1;
+  if a.varde !~* '^\s*ja\M' then
+    perform set_config('zeus.kanvas_fn', '1', true);
+    update zeus_kanvas_kort set status = 'stoppad', utfall = v_stopp, version = version + 1, uppdaterad_at = now()
+     where project_id = a.project_id and vad = v_vad and skapad_av = 'zeus (265, ägarens avsikt)' and status = 'planerad';
+    perform set_config('zeus.kanvas_fn', '', true);
+    return null;
+  end if;
+  select id, status, utfall into v_id, v_status, v_utfall from zeus_kanvas_kort
+   where project_id = a.project_id and vad = v_vad order by skapad_at limit 1;
   if v_id is not null then
+    if v_status = 'stoppad' and v_utfall is not distinct from v_stopp then
+      perform set_config('zeus.kanvas_fn', '1', true);
+      update zeus_kanvas_kort set status = 'planerad', utfall = null, version = version + 1, uppdaterad_at = now()
+       where id = v_id;
+      perform set_config('zeus.kanvas_fn', '', true);
+    end if;
     return v_id;
   end if;
   perform set_config('zeus.kanvas_fn', '1', true);
@@ -593,11 +674,56 @@ end $$;
 revoke all on function zeus_avsikt_satt(uuid, text, text, text) from public, anon, service_role;
 grant execute on function zeus_avsikt_satt(uuid, text, text, text) to authenticated;
 
--- Kanvasens öppna kort prövas igen mot avsikten (efter en ändring av den).
+-- En plans delar prövas mot avsikten och flaggas (triggern zeus_avsikt_ur_plan och omvärderingen). Returnerar de
+-- nycklar som delarna väntar på.
+create or replace function zeus_avsikt_plan_flaggor(pl zeus_byggplaner)
+returns text[] language plpgsql security definer set search_path = public as $$
+declare
+  d jsonb;
+  b jsonb;
+  v_vantar text[] := '{}';
+begin
+  for d in select value from jsonb_array_elements(pl.delar) loop
+    b := zeus_avsikt_bedom(pl.project_id,
+                           case when exists (select 1 from zeus_projekt_forstaelse f where f.project_id = pl.project_id)
+                                then coalesce(d ->> 'titel', '') || ' ' || coalesce(d ->> 'mal', '') end,
+                           d -> 'avsikt');
+    perform zeus_avsikt_flagga_skriv(pl.project_id, 'plan', pl.id::text || ':' || (d ->> 'nr'),
+                                     jsonb_build_object('plan_id', pl.id, 'del_nr', (d ->> 'nr')::int), b);
+    v_vantar := v_vantar || array(select jsonb_array_elements_text(b -> 'vantar'));
+  end loop;
+  return v_vantar;
+end $$;
+revoke all on function zeus_avsikt_plan_flaggor(zeus_byggplaner) from public, anon, authenticated, service_role;
+
+-- En baslinjes gapsteg och framtidsbild prövas mot avsikten och flaggas (triggern zeus_avsikt_ur_baslinje och
+-- omvärderingen).
+create or replace function zeus_avsikt_baslinje_flaggor(a zeus_projektanalys)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  s jsonb;
+begin
+  for s in select value from jsonb_array_elements(coalesce(a.gap, '[]'::jsonb)) loop
+    perform zeus_avsikt_flagga_skriv(a.project_id, 'baslinje', a.id::text || ':' || (s ->> 'nr'),
+                                     jsonb_build_object('analys_id', a.id, 'gap_nr', (s ->> 'nr')::int),
+                                     zeus_avsikt_bedom(a.project_id, coalesce(s ->> 'steg', '') || ' ' || coalesce(s ->> 'utfall', '')),
+                                     s ->> 'klass');
+  end loop;
+  perform zeus_avsikt_flagga_skriv(a.project_id, 'baslinje', a.id::text || ':framtid',
+                                   jsonb_build_object('analys_id', a.id),
+                                   zeus_avsikt_bedom(a.project_id, a.framtid::text));
+end $$;
+revoke all on function zeus_avsikt_baslinje_flaggor(zeus_projektanalys) from public, anon, authenticated, service_role;
+
+-- Efter en ändring av avsikten prövas projektets öppna kanvaskort, planer (förslag och godkänd) och baslinjer (inte
+-- ersatta) igen med samma bedömning som när de skrevs: nya motsägelser flaggas, de som inte längre gäller löses.
+-- Ingen fråga ställs härifrån (den ställs när något nytt beror på en okänd nyckel).
 create or replace function zeus_avsikt_omvardera(p uuid)
 returns int language plpgsql security definer set search_path = public as $$
 declare
   k zeus_kanvas_kort;
+  pl zeus_byggplaner;
+  a zeus_projektanalys;
   n int := 0;
 begin
   if zeus_avsikt_fore265() then
@@ -606,6 +732,14 @@ begin
   for k in select * from zeus_kanvas_kort where project_id = p and status not in ('klar', 'stoppad') loop
     perform zeus_avsikt_flagga_skriv(p, 'kanvas', k.id::text, jsonb_build_object('kort_id', k.id),
                                      zeus_avsikt_bedom(p, zeus_avsikt_korttext(k)));
+    n := n + 1;
+  end loop;
+  for pl in select * from zeus_byggplaner where project_id = p and status in ('forslag', 'godkand') loop
+    perform zeus_avsikt_plan_flaggor(pl);
+    n := n + 1;
+  end loop;
+  for a in select * from zeus_projektanalys where project_id = p and status in ('vantar_svar', 'justeras', 'godkand') loop
+    perform zeus_avsikt_baslinje_flaggor(a);
     n := n + 1;
   end loop;
   return n;
@@ -624,8 +758,29 @@ revoke all on function zeus_avsikt_korttext(zeus_kanvas_kort) from public, anon,
 
 -- ================================================================ 5. frågan till ägaren
 
+-- Baslinjens läsning av ägarens avsikt för nycklarna (granskningen av 265): ur projektets senaste baslinje med mall 3
+-- som inte är ersatt, de nycklar som rapporten citerar. Läsningen är bara underlag: den visas i frågan med citatet,
+-- och blir ägarens avsikt först när ägaren bekräftar den (zeus_avsikt_svar). Proceed bekräftar den aldrig.
+create or replace function zeus_avsikt_underlag(p uuid, p_nycklar text[])
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce((select jsonb_object_agg(e.k, jsonb_build_object('text', left(e.v ->> 'text', 300),
+                                                                    'sokvag', left(e.v #>> '{kallor,0,sokvag}', 300),
+                                                                    'citat', left(e.v #>> '{kallor,0,citat}', 300),
+                                                                    'analys_id', a.id, 'omgang', a.omgang))
+                     from (select * from zeus_projektanalys x
+                            where x.project_id = p and x.mall_version >= 3 and x.status in ('vantar_svar', 'justeras', 'godkand')
+                            order by x.version desc limit 1) a,
+                          jsonb_each(a.rapport -> 'agarens_avsikt') e(k, v)
+                    where e.k = any(p_nycklar) and jsonb_typeof(e.v) = 'object'
+                      and jsonb_typeof(e.v -> 'kallor') = 'array' and jsonb_array_length(e.v -> 'kallor') > 0), '{}'::jsonb)
+$$;
+revoke all on function zeus_avsikt_underlag(uuid, text[]) from public, anon, authenticated, service_role;
+
 -- EN samlad fråga per projekt med de okända nycklarna (p_nycklar begränsar, null = alla okända). Ingen ny fråga medan
--- en är öppen, och tidigast 7 dagar efter ett Nej. Returnerar frågans id (den öppna om den finns) eller null.
+-- en är öppen, och tidigast 7 dagar efter ett Nej. Returnerar frågans id (den öppna om den finns) eller null. En
+-- nyckel med baslinjens läsning visar läsningen och citatet (zeus_avsikt_underlag). Saknar den öppna frågan en
+-- nyckel som efterfrågas eller nyare underlag, ersätts den av en samlad fråga med alla (granskningen av 265): en fråga
+-- är fortfarande öppen per projekt.
 create or replace function zeus_avsikt_fraga(p uuid, p_nycklar text[] default null)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
@@ -637,6 +792,9 @@ declare
   i int := 0;
   j int;
   v_alt text;
+  fo zeus_avsikt_fraga_rad;
+  v_underlag jsonb;
+  u jsonb;
 begin
   if zeus_avsikt_fore265() or p is null then
     return null;
@@ -646,18 +804,33 @@ begin
     return null;
   end if;
   perform pg_advisory_xact_lock(2651, hashtext(p::text));
+  v_okanda := array(select x from unnest(zeus_avsikt_okanda(p)) x where p_nycklar is null or x = any(p_nycklar));
   select id into v_id from zeus_agarbeslut where project_id = p and bunt = 'agarens_avsikt' and status = 'vantar';
   if v_id is not null then
-    return v_id;
+    select * into fo from zeus_avsikt_fraga_rad where agarbeslut_id = v_id;
+    v_okanda := array(select distinct x from unnest(v_okanda || fo.nycklar) x where x = any(zeus_avsikt_okanda(p)));
+    if fo.agarbeslut_id is null or (v_okanda <@ fo.nycklar
+                                    and zeus_avsikt_underlag(p, v_okanda) <@ fo.underlag) then
+      return v_id;
+    end if;
+    if exists (select 1 from zeus_agarbeslut where project_id = p and bunt = 'agarens_avsikt' and svar = 'nej'
+                 and besvarad_at > now() - interval '7 days') then
+      return v_id;  -- inom 7 dagar efter ett Nej ersätts ingen fråga
+    end if;
+    -- 265 (granskningen): den öppna frågan saknar en nyckel eller nyare underlag; den ersätts av en samlad fråga.
+    update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(),
+           resultat = 'Ersatt av en samlad fråga med fler nycklar eller nyare underlag ur baslinjen (265).'
+     where id = v_id and status = 'vantar';
+    v_id := null;
   end if;
   if exists (select 1 from zeus_agarbeslut where project_id = p and bunt = 'agarens_avsikt' and svar = 'nej'
                and besvarad_at > now() - interval '7 days') then
     return null;
   end if;
-  v_okanda := array(select x from unnest(zeus_avsikt_okanda(p)) x where p_nycklar is null or x = any(p_nycklar));
   if cardinality(v_okanda) = 0 then
     return null;
   end if;
+  v_underlag := zeus_avsikt_underlag(p, v_okanda);
   for n in select * from zeus_avsikt_nycklar() where nyckel = any(v_okanda) order by ordning loop
     i := i + 1;
     v_alt := '';
@@ -666,15 +839,21 @@ begin
     end loop;
     v_text := v_text || E'\n' || i || '. ' || n.etikett || ' (' || n.nyckel || '): ' || n.fraga
            || case when v_alt <> '' then v_alt || ', eller fritext.' else ' Fritext.' end;
+    u := v_underlag -> n.nyckel;
+    if u is not null then
+      v_text := v_text || E'\n   Underlag ur ' || (u ->> 'sokvag') || ': "' || (u ->> 'citat') || '". Zeus läsning: "'
+             || (u ->> 'text') || '". Den är inte sparad: skriv "' || i || ': bekräfta" om den stämmer, annars ditt svar.';
+    end if;
   end loop;
   v_okanda := array(select z.nyckel from zeus_avsikt_nycklar() z where z.nyckel = any(v_okanda) order by z.ordning);
   insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation,
                                risk, alternativ, bunt, kategori)
   values ('ovrigt', left(v_namn || ': ägarens avsikt (' || cardinality(v_okanda) || ' frågor)', 200),
           left('Zeus gissar aldrig affärsavsikten (Tobias 2026-11-07). Det här kan bara du svara på för ' || v_namn
-               || '. Det som beror på svaren väntar; allt annat fortsätter.' || v_text
-               || E'\n\nSvara Ja och skriv en rad per fråga i kommentaren: nummer eller nyckel, kolon och bokstav eller text, '
-               || 'till exempel "3: a" eller "exit_agande: sälja till ett bolag när den vuxit". Du kan svara på några nu och resten senare.', 4000),
+               || '. Det som beror på svaren väntar; allt annat fortsätter.'
+               || E'\nSvara Ja och skriv en rad per fråga i kommentaren: nummer eller nyckel, kolon och bokstav eller text, '
+               || 'till exempel "3: a" eller "exit_agande: sälja till ett bolag när den vuxit". Du kan svara på några nu och resten senare.'
+               || E'\n' || v_text, 4000),  -- 265 (granskningen): instruktionen före frågorna, så att underlaget aldrig klipper bort den
           'Varje rad sparas som ägarens avsikt med ditt svar som källa (historiken behålls). Det som väntade på svaret planeras.',
           'Inget sparas. Zeus frågar igen tidigast om 7 dagar; det som beror på svaren väntar.',
           'zeus', p, 'normal', 'Svara på det du vet nu; resten kan vänta.',
@@ -686,7 +865,7 @@ begin
     raise exception 'zeus_spärr: frågan om ägarens avsikt routades bort från beslutskön (265)';
   end if;
   perform set_config('zeus.avsikt_fn', '1', true);
-  insert into zeus_avsikt_fraga_rad (agarbeslut_id, project_id, nycklar) values (v_id, p, v_okanda);
+  insert into zeus_avsikt_fraga_rad (agarbeslut_id, project_id, nycklar, underlag) values (v_id, p, v_okanda, v_underlag);
   perform set_config('zeus.avsikt_fn', '', true);
   insert into agent_events (event_type, data)
   values ('avsikt_fraga', jsonb_build_object('project_id', p, 'agarbeslut_id', v_id, 'nycklar', to_jsonb(v_okanda)));
@@ -728,7 +907,7 @@ begin
     return next;
   end loop;
 end $$;
-revoke all on function zeus_avsikt_tolka(text[], text) from public, anon, authenticated;
+revoke all on function zeus_avsikt_tolka(text[], text) from public, anon, authenticated, service_role;
 
 -- Svaret i beslutskön. Bara ägaren svarar (som 237:s zeus_baslinje_svar).
 create or replace function zeus_avsikt_svar()
@@ -738,6 +917,7 @@ declare
   t record;
   v_sparade text[] := '{}';
   v_res text;
+  u jsonb;
 begin
   if not zeus_agarens_session() then
     raise exception 'zeus_spärr: bara ägaren svarar på frågan om avsikten, i Kommandobryggan (265)';
@@ -748,9 +928,21 @@ begin
   end if;
   if new.status = 'ja' then
     for t in select * from zeus_avsikt_tolka(fr.nycklar, new.kommentar) loop
-      perform zeus_avsikt_spara(fr.project_id, t.nyckel, t.varde, 'agaren',
-                                'Tobias i beslutskön ' || to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD')
-                                || ': ' || left(t.rad, 900), null, new.id);
+      u := fr.underlag -> t.nyckel;
+      if t.varde ~* '^\s*bekräfta' then
+        -- Ägaren bekräftar baslinjens läsning som frågan visade (granskningen av 265); utan underlag finns inget att
+        -- bekräfta, och ordet sparas aldrig som avsikt.
+        continue when u is null;
+        perform zeus_avsikt_spara(fr.project_id, t.nyckel, u ->> 'text', 'agaren',
+                                  left('Tobias i beslutskön ' || to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD')
+                                       || ': ' || left(t.rad, 200) || '. Bekräftade baslinjens läsning med citatet ur '
+                                       || (u ->> 'sokvag') || ': "' || (u ->> 'citat') || '"', 1000),
+                                  u ->> 'sokvag', new.id, (u ->> 'analys_id')::uuid);
+      else
+        perform zeus_avsikt_spara(fr.project_id, t.nyckel, t.varde, 'agaren',
+                                  'Tobias i beslutskön ' || to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD')
+                                  || ': ' || left(t.rad, 900), null, new.id);
+      end if;
       v_sparade := v_sparade || t.nyckel;
     end loop;
     v_res := case when cardinality(v_sparade) = 0
@@ -782,33 +974,18 @@ create trigger zeus_avsikt_svar after update of status on zeus_agarbeslut
 
 -- ================================================================ 6. var Zeus möter avsikten
 
--- En sparad baslinje: frågan för de nycklar som rapporten säger är okända (mall 3) eller, för en äldre rapport och en
--- rapport som ägaren lämnade med importen, för alla okända. Gapstegen och framtidsbilden flaggas.
+-- En sparad baslinje: frågan för alla okända nycklar, också de som rapporten citerar (de visas med läsningen och
+-- citatet). Gapstegen och framtidsbilden flaggas.
 create or replace function zeus_avsikt_ur_baslinje()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare
-  v_nycklar text[];
-  s jsonb;
 begin
   if zeus_avsikt_fore265() then
     return null;
   end if;
-  if new.kalla = 'uppdrag' and new.mall_version >= 3 and jsonb_typeof(new.rapport -> 'agarens_avsikt') = 'object' then
-    v_nycklar := array(select k from jsonb_each(new.rapport -> 'agarens_avsikt') e(k, v)
-                        where jsonb_typeof(v) = 'string' and zeus_avsikt_okand_markor(v #>> '{}'));
-  end if;
-  for s in select value from jsonb_array_elements(new.gap) loop
-    perform zeus_avsikt_flagga_skriv(new.project_id, 'baslinje', new.id::text || ':' || (s ->> 'nr'),
-                                     jsonb_build_object('analys_id', new.id, 'gap_nr', (s ->> 'nr')::int),
-                                     zeus_avsikt_bedom(new.project_id, coalesce(s ->> 'steg', '') || ' ' || coalesce(s ->> 'utfall', '')),
-                                     s ->> 'klass');
-  end loop;
-  perform zeus_avsikt_flagga_skriv(new.project_id, 'baslinje', new.id::text || ':framtid',
-                                   jsonb_build_object('analys_id', new.id),
-                                   zeus_avsikt_bedom(new.project_id, new.framtid::text));
-  if new.kalla <> 'uppdrag' or new.mall_version < 3 or cardinality(v_nycklar) > 0 then
-    perform zeus_avsikt_fraga(new.project_id, v_nycklar);
-  end if;
+  perform zeus_avsikt_baslinje_flaggor(new);
+  -- Granskningen av 265: också de nycklar som rapporten citerar frågas; frågan visar läsningen och citatet
+  -- (zeus_avsikt_underlag), och bara ägarens bekräftelse sparar den.
+  perform zeus_avsikt_fraga(new.project_id);
   return null;
 end $$;
 revoke all on function zeus_avsikt_ur_baslinje() from public, anon, authenticated, service_role;
@@ -816,29 +993,22 @@ drop trigger if exists zeus_avsikt_ur_baslinje on zeus_projektanalys;
 create trigger zeus_avsikt_ur_baslinje after insert on zeus_projektanalys
   for each row execute function zeus_avsikt_ur_baslinje();
 
--- Ägarens Proceed: baslinjens citerade avsikt (mall 3) blir avsikt med källan repo_citat, där ingen gällande finns.
--- Målprofilen skrivs bara i ägarens session (237:s vakt), så också den här vägen är ägarens.
+-- Ägarens Proceed godkänner baslinjen, inte en avsikt (granskningen av 265): ett citat ur repot är spårbart underlag,
+-- aldrig ägarens avsikt, och modellens läsning av det sparas aldrig här. Proceed ser bara till att den samlade frågan
+-- med läsningen och citatet ligger hos ägaren (zeus_avsikt_fraga); bara hans "bekräfta" eller eget svar sparar den.
 create or replace function zeus_avsikt_ur_proceed()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   a zeus_projektanalys;
-  e record;
 begin
   if zeus_avsikt_fore265() then
     return null;
   end if;
   select * into a from zeus_projektanalys where id = new.analys_id;
-  if a.id is null or jsonb_typeof(a.rapport -> 'agarens_avsikt') is distinct from 'object' then
+  if a.id is null then
     return null;
   end if;
-  for e in select k, v from jsonb_each(a.rapport -> 'agarens_avsikt') x(k, v)
-            where jsonb_typeof(v) = 'object' and jsonb_typeof(v -> 'kallor') = 'array' and jsonb_array_length(v -> 'kallor') > 0 loop
-    continue when exists (select 1 from zeus_projekt_avsikt g where g.project_id = a.project_id and g.nyckel = e.k
-                            and g.status = 'gallande');
-    perform zeus_avsikt_spara(a.project_id, e.k, e.v ->> 'text', 'repo_citat',
-                              left((e.v #>> '{kallor,0,citat}') || ' (baslinje v' || a.version || ', Proceed)', 1000),
-                              e.v #>> '{kallor,0,sokvag}', null, a.id);
-  end loop;
+  perform zeus_avsikt_fraga(a.project_id);  -- 265: Proceed sparar aldrig en avsikt
   return null;
 end $$;
 revoke all on function zeus_avsikt_ur_proceed() from public, anon, authenticated, service_role;
@@ -870,22 +1040,12 @@ create trigger zeus_avsikt_ur_planering after insert on agent_tasks
 create or replace function zeus_avsikt_ur_plan()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
-  d jsonb;
-  b jsonb;
-  v_vantar text[] := '{}';
+  v_vantar text[];
 begin
   if zeus_avsikt_fore265() or new.status not in ('forslag', 'godkand') then
     return null;
   end if;
-  for d in select value from jsonb_array_elements(new.delar) loop
-    b := zeus_avsikt_bedom(new.project_id,
-                           case when exists (select 1 from zeus_projekt_forstaelse f where f.project_id = new.project_id)
-                                then coalesce(d ->> 'titel', '') || ' ' || coalesce(d ->> 'mal', '') end,
-                           d -> 'avsikt');
-    perform zeus_avsikt_flagga_skriv(new.project_id, 'plan', new.id::text || ':' || (d ->> 'nr'),
-                                     jsonb_build_object('plan_id', new.id, 'del_nr', (d ->> 'nr')::int), b);
-    v_vantar := v_vantar || array(select jsonb_array_elements_text(b -> 'vantar'));
-  end loop;
+  v_vantar := zeus_avsikt_plan_flaggor(new);
   if cardinality(v_vantar) > 0 then
     perform zeus_avsikt_fraga(new.project_id, v_vantar);
   end if;
@@ -1005,7 +1165,7 @@ Kort och fullständigt: varje lista har högst 6 påståenden (kritiska_steg hö
 
 ÄGARENS AVSIKT (Tobias 2026-11-07: "These are things Zeus cannot know and should not guess, so for these things Zeus should ask me instead of guessing.")
 Avsnittet agarens_avsikt är obligatoriskt och har exakt nycklarna syfte, malgrupp, intaktsmodell, tillvaxtmal, exit_agande, marknadsposition, framgang, hemsida (behövs en publik sida för reklam, annonser eller väntelista) och adminsida (behövs en privat adminsida eller testsida). Varje nyckel är något av tre:
-- {"text": "<högst 300 tecken>", "kallor": [ett citat]} när ett beslut av ägaren eller grundaren står i utdragen (till exempel ett grundarbeslut, ägarfilen eller README:s uttalade mål);
+- {"text": "<högst 300 tecken>", "kallor": [ett citat]} när ett beslut av ägaren eller grundaren står ordagrant i ägarfilen, README eller docs/DECISIONS/ (andra filer och commitarna är inga ägarbeslut). Din läsning sparas aldrig som ägarens avsikt: Zeus visar den med citatet för ägaren, och den gäller först när han bekräftar den;
 - "känd – se ägarens avsikt" när avsikten redan står under ÄGARENS AVSIKT i uppdraget;
 - "okänt – fråga ägaren" annars. Zeus ställer då frågan till ägaren.
 Skriv aldrig "förslag", en egen tolkning eller en rimlig gissning om affärsavsikten: syfte, målgrupp, intäktsmodell, tillväxt, exit och ägande, marknadsposition, framgång, hemsida och adminsida bestämmer bara ägaren. Att en adminsida finns i strukturen (admin_sida) säger inte att den behövs.
@@ -1036,10 +1196,11 @@ revoke all on function zeus_promptmall(text) from public, anon, authenticated, s
 
 -- ================================================================ 10. prövningen av avsnittet Ägarens avsikt
 
--- Rapportens agarens_avsikt (mall 3): varje nyckel är ett citat ur projektets egna filer (repo eller ägarfil, ordagrant
--- som 237:s prövning), "känd – se ägarens avsikt" (bara när avsikten är sparad) eller "okänt – fråga ägaren".
--- "Förslag" är förbjudet i avsnittet och i framtidsbildens intäktsmodell och målkund, och en okänd intäktsmodell
--- eller målgrupp får inte stå ifylld i framtidsbilden. Returnerar antalet prövade citat.
+-- Rapportens agarens_avsikt (mall 3): varje nyckel är ett citat ur ett ägar- eller grundarbeslut (ägarfilen, README
+-- eller docs/DECISIONS/, ordagrant som 237:s prövning), "känd – se ägarens avsikt" (bara när avsikten är sparad) eller
+-- "okänt – fråga ägaren". "Förslag" är förbjudet i avsnittet och i framtidsbildens intäktsmodell och målkund, och en
+-- okänd intäktsmodell (vem betalar, för vad, priset) eller målgrupp får inte stå ifylld i framtidsbilden. Returnerar
+-- antalet prövade citat.
 create or replace function zeus_avsikt_kontroll(p uuid, p_omgang int, r jsonb, f jsonb)
 returns int language plpgsql stable security definer set search_path = public as $$
 declare
@@ -1088,14 +1249,18 @@ begin
     end if;
     for k in select value from jsonb_array_elements(v -> 'kallor') loop
       c := zeus_citat_norm(k ->> 'citat');
-      if length(c) not between 20 and 300 or length(coalesce(k ->> 'sokvag', '')) not between 1 and 300 then
-        raise exception 'zeus_spärr: ett citat för % saknar sökväg eller text (20–300 tecken) (265)', nk.nyckel;
+      if length(c) not between 20 and 150 or length(coalesce(k ->> 'sokvag', '')) not between 1 and 300 then  -- mallens 20–150 tecken
+        raise exception 'zeus_spärr: ett citat för % saknar sökväg eller text (20–150 tecken) (265)', nk.nyckel;
       end if;
       -- Ägarens avsikt beläggs med projektets egna filer (repo eller ägarfil), inte med strukturen eller commitarna.
       if not exists (select 1 from zeus_projekt_utdrag u
                       where u.project_id = p and u.omgang = p_omgang and u.sokvag = k ->> 'sokvag' and u.last
                         and u.kalla in ('repo', 'agarfil') and strpos(zeus_citat_norm(u.text), c) > 0) then
         raise exception 'zeus_spärr: citatet "%" för % står inte i %', left(k ->> 'citat', 80), nk.nyckel, left(k ->> 'sokvag', 120);
+      end if;
+      if not zeus_avsikt_agarkalla(p, p_omgang, k ->> 'sokvag') then
+        raise exception 'zeus_spärr: % citeras ur %, som inte är ett ägar- eller grundarbeslut (ägarfilen, README eller docs/DECISIONS/); skriv "okänt – fråga ägaren" (265)',
+          nk.nyckel, left(k ->> 'sokvag', 120);
       end if;
       n := n + 1;
     end loop;
@@ -1106,7 +1271,8 @@ begin
     raise exception 'zeus_spärr: framtidsbildens intäktsmodell och målkund är aldrig ett förslag (265)';
   end if;
   if v_okand_intakt and not (zeus_avsikt_okand_markor(f #>> '{intaktsmodell,vem_betalar}')
-                             and zeus_avsikt_okand_markor(f #>> '{intaktsmodell,for_vad}')) then
+                             and zeus_avsikt_okand_markor(f #>> '{intaktsmodell,for_vad}')
+                             and zeus_avsikt_okand_markor(f #>> '{intaktsmodell,pris_ungefar}')) then
     raise exception 'zeus_spärr: intäktsmodellen är okänd men framtidsbilden anger en; skriv "okänt – fråga ägaren" (265)';
   end if;
   if v_okand_malgrupp and not zeus_avsikt_okand_markor(f ->> 'malkund') then
@@ -1297,7 +1463,9 @@ begin
 end $$;
 revoke all on function zeus_planeringsmal_baslinje(uuid, text) from public, anon, authenticated, service_role;
 
--- 250:s funktion, kopierad i sin helhet; tillägget (265) är att en del som beror på en okänd avsikt väntar.
+-- 250:s funktion, kopierad i sin helhet; tillägget (265) är att en del som beror på en okänd avsikt väntar. En del
+-- utan beror_pa väntar som förut på delen före (äldre planer); en ny plan med en väntande del måste ange beror_pa för
+-- varje del (zeus_byggplan_avsikt_guard), så att delar som inte bygger på den väntande fortsätter.
 create or replace function zeus_byggdel_beroenden_klara(p_plan uuid, p_del jsonb)
 returns boolean language sql stable security definer set search_path = public as $$
   select case
@@ -1566,20 +1734,20 @@ declare
     'mallen projekt_baseline v3 är aktiv med Ägarens avsikt, v1 och v2 står kvar, och flaggan före 265 är inte satt',
     'analysuppdraget ryms och bär avsikten (den kända, de okända och JSON-exemplet)',
     'en baslinje utan avsnittet Ägarens avsikt nekas',
-    'förslag, avsikt utan citat, känd utan sparad avsikt och ifylld intäktsmodell eller målkund när den är okänd nekas',
+    'förslag, avsikt utan citat eller ur en fil som inte är ett ägarbeslut, känd utan sparad avsikt och ifylld intäktsmodell (också priset) eller målkund när den är okänd nekas',
     'en okänd nyckel ger exakt ett B-kort i beslutskön (affär, inte ett tekniskt ärende), och inget nytt medan det är öppet',
-    'en citerad eller sparad avsikt ger ingen fråga',
-    'hemsida och adminsida: okända frågas i samma kort, inget adminkort skapas, en del som beror på dem väntar och andra fortsätter',
-    'ja till hemsida och adminsida blir kort på kanvasen en gång (adminsidan privat, hemsidans publicering BK-B)',
-    'ett kort som strider mot ägarens avsikt flaggas, och flaggan löses när avsikten ändras',
+    'en citerad avsikt sparas inte utan frågas med läsningen och citatet; en sparad avsikt ger ingen fråga',
+    'hemsida och adminsida: okända frågas i samma kort, inget adminkort skapas, en del som beror på dem väntar och andra fortsätter (också utan beror_pa)',
+    'ja till hemsida och adminsida blir kort på kanvasen en gång (adminsidan privat, hemsidans publicering BK-B), och nej efter ja stoppar Zeus kort',
+    'ett kort eller en baslinje som strider mot ägarens avsikt flaggas, och flaggan löses när avsikten ändras',
     'ägarens ord: Mingle vid importen och Polymorphic',
     'bara databasens funktioner skriver avsikten; inget tas bort eller skrivs över',
-    'svaret i beslutskön sparas som ägarens avsikt med svaret som citat och med historik',
-    'Proceed gör baslinjens citerade avsikt till repo_citat'];
+    'svaret i beslutskön sparas som ägarens avsikt med svaret som citat och med historik; bekräfta sparar baslinjens läsning; efter Nej ingen ny fråga inom 7 dagar',
+    'Proceed sparar ingen avsikt: baslinjens läsning med citatet ligger kvar som fråga hos ägaren'];
   ml zeus_promptmallar;
   ws uuid; pm uuid; p6 uuid; p9 uuid; pz uuid; pi uuid; t uuid; g text; n int; q uuid; q2 uuid; pl uuid; a zeus_projektanalys;
   v_rapport jsonb; v_avsikt jsonb; v_framtid jsonb; v_gap jsonb; e text; k text; d jsonb;
-  v_delar jsonb;
+  v_delar jsonb; pl2 uuid; v_delar2 jsonb; ka uuid; kh uuid; ko uuid; po uuid; pn uuid; q0 uuid; q3 uuid;
 begin
   if zeus_avsikt_fore265() then
     m[1] := 'zeus.fore265_prov är satt utanför 237:s och 263:s omslutningar';
@@ -1620,7 +1788,12 @@ begin
        E'# Prov 265\nGrundarbeslut 4: appen är gratis för alla medlemmar.\nPiloten körs med tio testare i Göteborg.\nAppen har inga betalande kunder ännu.', true),
       (pm, 1, 'repo', 'package.json', repeat('b', 40), '{"dependencies": {"next": "15.0.0", "@supabase/supabase-js": "2.45.0"}}', true),
       (pm, 1, 'commits', '(commits)', null, 'abc123 Grundarbeslut 9: vi säljer bolaget om två år', true),
-      (pm, 1, 'struktur', '(struktur)', null, E'README.md\npackage.json\nsrc/index.ts', true);
+      (pm, 1, 'struktur', '(struktur)', null, E'README.md\npackage.json\nsrc/index.ts', true),
+      -- Granskningen av 265: samma fil i en annan omgång och i ett annat projekt prövas inte som underlag.
+      (pm, 2, 'repo', 'README.md', repeat('c', 40), 'Grundarbeslut 3: vi behåller och driver bolaget vidare.', true);
+    insert into board_projects (name, thesis, status) values ('Avsikt 265 annan', 'Prov för 265.', 'aktiv') returning id into po;
+    insert into zeus_projekt_utdrag (project_id, omgang, kalla, sokvag, sha, text, last) values
+      (po, 1, 'repo', 'README.md', repeat('d', 40), 'Grundarbeslut 2: vi tar in investerare nästa år.', true);
     perform set_config('zeus.forstaelse_fn', '', true);
 
     -- 2. Analysuppdraget.
@@ -1672,8 +1845,12 @@ begin
       'syfte', 'okänt – fråga ägaren', 'malgrupp', 'Okänt - fråga ägaren',
       'intaktsmodell', jsonb_build_object('text', 'Gratis för alla medlemmar (grundarbeslut 4).',
         'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'README.md', 'citat', 'Grundarbeslut 4: appen är gratis för alla medlemmar'))),
-      'tillvaxtmal', 'okänt – fråga ägaren', 'exit_agande', 'okänt – fråga ägaren', 'marknadsposition', 'okänt – fråga ägaren',
-      'framgang', 'okänt – fråga ägaren', 'hemsida', 'okänt – fråga ägaren', 'adminsida', 'okänt – fråga ägaren');
+      'tillvaxtmal', 'okänt – fråga ägaren', 'marknadsposition', 'okänt – fråga ägaren',
+      'framgang', 'okänt – fråga ägaren', 'hemsida', 'okänt – fråga ägaren', 'adminsida', 'okänt – fråga ägaren',
+      -- Granskningen av 265 (Codex): ett äkta citat som inte belägger läsningen. Det godtas som underlag men blir
+      -- aldrig ägarens avsikt utan hans bekräftelse.
+      'exit_agande', jsonb_build_object('text', 'Sälja bolaget om två år.',
+        'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'README.md', 'citat', 'Piloten körs med tio testare i Göteborg'))));
     v_framtid := jsonb_build_object('intaktsmodell', jsonb_build_object('vem_betalar', 'Ingen användare betalar',
       'for_vad', 'Appen är gratis', 'pris_ungefar', '0 kr'), 'intakt_3m_sek', 0, 'intakt_12m_sek', 0,
       'malkund', 'okänt – fråga ägaren', 'aldrig', jsonb_build_array('En betalvägg för medlemmarna'), 'karaktar', 'Gratis app.');
@@ -1714,7 +1891,33 @@ begin
         ('målgruppen är okänd men framtidsbilden anger en målkund', jsonb_build_object('rapport', v_rapport || jsonb_build_object('agarens_avsikt', v_avsikt),
             'framtid', v_framtid || jsonb_build_object('malkund', 'Vuxna i Göteborg'), 'gap', v_gap)),
         ('intäktsmodellen är okänd men framtidsbilden anger en', jsonb_build_object('rapport', v_rapport || jsonb_build_object('agarens_avsikt',
-            v_avsikt || jsonb_build_object('intaktsmodell', 'okänt – fråga ägaren')), 'framtid', v_framtid, 'gap', v_gap))
+            v_avsikt || jsonb_build_object('intaktsmodell', 'okänt – fråga ägaren')), 'framtid', v_framtid, 'gap', v_gap)),
+        -- Granskningen av 265: ett pris när intäktsmodellen är okänd, och ett citat som finns men inte är ett ägarbeslut.
+        ('intäktsmodellen är okänd men framtidsbilden anger en', jsonb_build_object('rapport', v_rapport || jsonb_build_object('agarens_avsikt',
+            v_avsikt || jsonb_build_object('intaktsmodell', 'okänt – fråga ägaren')),
+            'framtid', v_framtid || jsonb_build_object('intaktsmodell', jsonb_build_object('vem_betalar', 'okänt – fråga ägaren',
+              'for_vad', 'okänt – fråga ägaren', 'pris_ungefar', '99 kr i månaden')), 'gap', v_gap)),
+        ('intaktsmodell citeras ur package.json, som inte är ett ägar- eller grundarbeslut', jsonb_build_object('rapport', v_rapport
+            || jsonb_build_object('agarens_avsikt', v_avsikt || jsonb_build_object('intaktsmodell', jsonb_build_object('text', 'Gratis för alla.',
+              'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'package.json', 'citat', '"next": "15.0.0", "@supabase/supabase-js"'))))),
+            'framtid', v_framtid, 'gap', v_gap)),
+        -- Ett påhittat citat ur rätt fil, ett citat ur en annan omgång och ur ett annat projekt, och ett för långt citat.
+        ('står inte i README.md', jsonb_build_object('rapport', v_rapport || jsonb_build_object('agarens_avsikt',
+            v_avsikt || jsonb_build_object('exit_agande', jsonb_build_object('text', 'Sälja bolaget om två år.',
+              'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'README.md', 'citat', 'Grundarbeslut 5: vi säljer bolaget om två år'))))),
+            'framtid', v_framtid, 'gap', v_gap)),
+        ('står inte i README.md', jsonb_build_object('rapport', v_rapport || jsonb_build_object('agarens_avsikt',
+            v_avsikt || jsonb_build_object('exit_agande', jsonb_build_object('text', 'Behålla och driva bolaget vidare.',
+              'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'README.md', 'citat', 'Grundarbeslut 3: vi behåller och driver bolaget vidare'))))),
+            'framtid', v_framtid, 'gap', v_gap)),
+        ('står inte i README.md', jsonb_build_object('rapport', v_rapport || jsonb_build_object('agarens_avsikt',
+            v_avsikt || jsonb_build_object('exit_agande', jsonb_build_object('text', 'Ta in investerare.',
+              'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'README.md', 'citat', 'Grundarbeslut 2: vi tar in investerare nästa år'))))),
+            'framtid', v_framtid, 'gap', v_gap)),
+        ('saknar sökväg eller text (20–150 tecken)', jsonb_build_object('rapport', v_rapport || jsonb_build_object('agarens_avsikt',
+            v_avsikt || jsonb_build_object('exit_agande', jsonb_build_object('text', 'Sälja bolaget.',
+              'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'README.md', 'citat', repeat('Grundarbeslut 6 säger mycket. ', 6)))))),
+            'framtid', v_framtid, 'gap', v_gap))
       ) x(orsak, svar) loop
       t := zeus_projektanalys_begar(pm, null);
       update agent_tasks set status = 'completed', result = 'Motivering. ```json ' || d::text || ' ```' where id = t;
@@ -1726,38 +1929,52 @@ begin
       end if;
     end loop;
 
-    -- 5. Rätt rapport sparas; de okända nycklarna blir EN fråga, ett affärsbeslut i kön, inte ett ärende.
+    -- 5. Rätt rapport sparas; de okända nycklarna blir EN fråga, ett affärsbeslut i kön, inte ett ärende. En fråga som
+    -- redan var öppen utan baslinjens underlag ersätts av den (granskningen av 265): en öppen fråga per projekt.
+    q0 := zeus_avsikt_fraga(pm);
     t := zeus_projektanalys_begar(pm, null);
     update agent_tasks set status = 'completed',
            result = E'Kort motivering.\n```json\n' || jsonb_build_object('rapport', v_rapport || jsonb_build_object('agarens_avsikt', v_avsikt),
                                                                      'framtid', v_framtid, 'gap', v_gap)::text || E'\n```'
      where id = t;
     select * into a from zeus_projektanalys where project_id = pm and task_id = t;
-    select id into q from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt';
+    select id into q from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt' and status = 'vantar';
     if a.id is null then
       m[5] := 'rätt rapport sparades inte: ' || coalesce((select data ->> 'orsak' from agent_events where task_id = t
                                                             and event_type = 'projektanalys_nekad' limit 1), '?');
     elsif a.mall_version <> 3 or a.citat < 4 or a.rapport -> 'agarens_avsikt' is null then
       m[5] := 'rapporten sparades med mall ' || a.mall_version || ', ' || a.citat || ' citat';
-    elsif (select count(*) from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt') <> 1 or q is null then
-      m[5] := 'väntade exakt en fråga om avsikten, fick ' || (select count(*) from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt');
+    elsif (select count(*) from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt' and status = 'vantar') <> 1
+       or q is null or q0 is null or q = q0
+       or (select status from zeus_agarbeslut where id = q0) is distinct from 'inaktuell' then
+      m[5] := 'väntade exakt en öppen fråga om avsikten, som ersatte den utan underlag: '
+              || (select string_agg(status, ',') from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt');
     elsif (select beslutsklass || '/' || kategori || '/' || status || '/' || fragat_av from zeus_agarbeslut where id = q)
           is distinct from 'affar/riktning/vantar/zeus' then
       m[5] := 'frågan är inte ett väntande affärsbeslut: ' || (select beslutsklass || '/' || kategori || '/' || status from zeus_agarbeslut where id = q);
     elsif exists (select 1 from zeus_arende z where z.project_id = pm) then
       m[5] := 'frågan blev ett tekniskt ärende';
     elsif zeus_avsikt_fraga(pm) is distinct from q or zeus_avsikt_fraga(pm, array['hemsida']) is distinct from q
-       or (select count(*) from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt') <> 1 then
+       or (select count(*) from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt') <> 2 then
       m[5] := 'en ny fråga ställdes medan en var öppen';
     elsif (select zeus_beslut_klass('ovrigt', 'zeus', to_jsonb(x)) ->> 'klass' from zeus_agarbeslut x where x.id = q) <> 'affar' then
       m[5] := '253:s klass för frågan är inte affär';
     end if;
 
-    -- 6. Den citerade intäktsmodellen frågas inte; ett projekt med all avsikt sparad får ingen fråga.
-    if (select 'intaktsmodell' = any(nycklar) from zeus_avsikt_fraga_rad where agarbeslut_id = q) is distinct from false
-       or (select cardinality(nycklar) from zeus_avsikt_fraga_rad where agarbeslut_id = q) <> 8 then
-      m[6] := 'frågan tog med den citerade intäktsmodellen eller fel antal nycklar: '
+    -- 6. Granskningen av 265: en citerad avsikt sparas inte (ett citat är bara underlag) utan frågas med baslinjens
+    -- läsning och citatet, också när citatet inte belägger läsningen; ett projekt med all avsikt sparad får ingen fråga.
+    if (select cardinality(nycklar) from zeus_avsikt_fraga_rad where agarbeslut_id = q) is distinct from 9
+       or not (select nycklar @> array['intaktsmodell', 'exit_agande'] from zeus_avsikt_fraga_rad where agarbeslut_id = q) then
+      m[6] := 'frågan tog inte med de citerade nycklarna: '
               || coalesce((select array_to_string(nycklar, ',') from zeus_avsikt_fraga_rad where agarbeslut_id = q), 'ingen');
+    elsif exists (select 1 from zeus_projekt_avsikt where project_id = pm) then
+      m[6] := 'en citerad läsning sparades som ägarens avsikt utan hans bekräftelse';
+    elsif (select underlag #>> '{exit_agande,citat}' from zeus_avsikt_fraga_rad where agarbeslut_id = q) is distinct from 'Piloten körs med tio testare i Göteborg'
+       or (select underlag #>> '{intaktsmodell,analys_id}' from zeus_avsikt_fraga_rad where agarbeslut_id = q) is distinct from a.id::text
+       or position('Underlag ur README.md: "Piloten körs med tio testare i Göteborg". Zeus läsning: "Sälja bolaget om två år."'
+                   in (select forklaring from zeus_agarbeslut where id = q)) = 0
+       or position('5: bekräfta' in (select forklaring from zeus_agarbeslut where id = q)) = 0 then
+      m[6] := 'frågan visar inte baslinjens läsning med citatet: ' || left((select forklaring from zeus_agarbeslut where id = q), 300);
     end if;
     insert into board_projects (name, thesis, status) values ('Avsikt 265 känd', 'Prov för 265.', 'aktiv') returning id into p6;
     for k in select nyckel from zeus_avsikt_nycklar() loop
@@ -1804,6 +2021,34 @@ begin
         m[7] := 'ett adminkort skapades fast adminsidan är okänd';
       end if;
     end if;
+    -- Granskningen av 265: en ny plan med en väntande del och delar utan beror_pa nekas (ett saknat beror_pa tolkas
+    -- aldrig som fritt). En plan utan väntande del och utan beror_pa (som äldre planer) godtas och behåller 250:s
+    -- ordning: delen före ska vara godkänd.
+    v_delar2 := jsonb_build_array(
+      jsonb_build_object('nr', 1, 'titel', 'Adminpanel', 'mal', 'En panel för ägaren.', 'klart_nar', jsonb_build_array('CI är grön'),
+                         'sokvagar', jsonb_build_array('web/d.js'), 'avsikt', jsonb_build_array('adminsida'), 'uppskattad_sek', 5, 'klass', 'koda-liten'),
+      jsonb_build_object('nr', 2, 'titel', 'Rapport', 'mal', 'Visa veckoaktiva medlemmar.', 'klart_nar', jsonb_build_array('CI är grön'),
+                         'sokvagar', jsonb_build_array('web/e.js'), 'uppskattad_sek', 5, 'klass', 'koda-liten'));
+    begin
+      perform set_config('zeus.byggorder_fn', '1', true);
+      insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, motivering)
+      values (pz, 2, v_delar2, 10, repeat('e', 64), 'Självtest 265: en väntande del och delar utan beror_pa.');
+      m[7] := coalesce(m[7], 'en plan med en väntande del och delar utan beror_pa godtogs');
+    exception when others then
+      if sqlerrm not like 'zeus_spärr: en del väntar på ägarens avsikt (adminsida), så varje del anger beror_pa%del 1, 2 saknar det%' then
+        m[7] := coalesce(m[7], 'planen nekades av fel orsak: ' || sqlerrm);
+      end if;
+    end;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, motivering)
+    values (pz, 3, jsonb_build_array(v_delar2 -> 1, (v_delar2 -> 1) || jsonb_build_object('nr', 2, 'sokvagar', jsonb_build_array('web/f.js'))),
+            10, repeat('f', 64), 'Självtest 265: en plan i äldre form, utan beror_pa och utan väntande del.')
+    returning id into pl2;
+    perform set_config('zeus.byggorder_fn', '', true);
+    if m[7] is null and (not zeus_byggdel_beroenden_klara(pl2, (v_delar2 -> 1) || jsonb_build_object('nr', 1))
+                         or zeus_byggdel_beroenden_klara(pl2, (v_delar2 -> 1) || jsonb_build_object('nr', 2))) then
+      m[7] := 'en plan i äldre form (utan beror_pa) följer inte längre 250:s ordning (del 1 fri, del 2 efter del 1)';
+    end if;
 
     -- 8 och 10. Ägarens ord: ett frö per projekt (Polymorphics form) och per repo (Mingles form, vid importen).
     insert into board_projects (name, thesis, status) values ('Avsikt 265 import', 'Prov för 265.', 'aktiv') returning id into pi;
@@ -1829,6 +2074,29 @@ begin
       m[8] := 'väntan löstes inte när avsikten blev känd';
     elsif (select status from zeus_agarbeslut where project_id = pz and bunt = 'agarens_avsikt') is distinct from 'inaktuell' then
       m[8] := 'frågan om adminsidan står kvar fast avsikten nu är känd';
+    end if;
+    -- Granskningen av 265: ägaren ändrar ja till nej. Zeus kort för adminsidan stoppas, hemsidans kort och ägarens
+    -- eget kort rörs inte; ja igen tar upp det stoppade kortet (inget nytt kort).
+    if m[8] is null then
+      select id into ka from zeus_kanvas_kort where project_id = pz and vad like 'Adminsida (privat, bakom inloggning)%';
+      select id into kh from zeus_kanvas_kort where project_id = pz and vad like 'Hemsida%';
+      perform set_config('zeus.kanvas_fn', '1', true);
+      insert into zeus_kanvas_kort (project_id, spar, horisont, vad, varfor, skapad_av)
+      values (pz, 'produkt', 'senare', 'Adminsida för testarna', 'Ägarens eget kort.', 'agaren')
+      returning id into ko;
+      perform set_config('zeus.kanvas_fn', '', true);
+      perform zeus_avsikt_spara(pz, 'adminsida', 'Nej', 'agaren', 'Tobias i provet 265: ingen adminsida ändå.');
+      if (select status from zeus_kanvas_kort where id = ka) <> 'stoppad' then
+        m[8] := 'nej efter ja stoppade inte Zeus kort för adminsidan';
+      elsif (select status from zeus_kanvas_kort where id = kh) <> 'planerad' or (select status from zeus_kanvas_kort where id = ko) <> 'planerad' then
+        m[8] := 'nej till adminsidan rörde hemsidans kort eller ägarens eget kort';
+      else
+        perform zeus_avsikt_spara(pz, 'adminsida', 'Ja, för att testa', 'agaren', 'Tobias i provet 265: adminsida igen.');
+        if (select status from zeus_kanvas_kort where id = ka) <> 'planerad'
+           or (select count(*) from zeus_kanvas_kort where project_id = pz and skapad_av = 'zeus (265, ägarens avsikt)') <> 2 then
+          m[8] := 'ja efter nej tog inte upp det stoppade kortet, eller lade ett nytt';
+        end if;
+      end if;
     end if;
     perform set_config('zeus.forstaelse_fn', '1', true);
     insert into zeus_projekt_import (project_id, repo, las_forst, bkb_kategorier, mandat_text, motivering)
@@ -1871,6 +2139,20 @@ begin
       elsif zeus_avsikt_bedom(p9, 'Publicera hemsidan med en väntelista') ->> 'klass' <> 'B'
          or zeus_avsikt_bedom(p9, 'Mät veckoaktiva') ->> 'klass' <> 'A' then
         m[9] := 'publicering av hemsidan är inte affär (B), eller en intern mätning är det';
+      end if;
+    end if;
+    -- Granskningen av 265: en sparad baslinje prövas igen när avsikten ändras. Gapsteg 2 publicerar hemsidan; nej till
+    -- hemsidan ger en motsägelse på steget, och ja löser den.
+    if m[9] is null then
+      perform zeus_avsikt_spara(pm, 'hemsida', 'Nej', 'agaren', 'Tobias i provet 265: ingen hemsida.');
+      if not exists (select 1 from zeus_avsikt_flagga where analys_id = a.id and gap_nr = 2 and typ = 'motsager'
+                       and nyckel = 'hemsida' and lost_at is null) then
+        m[9] := 'baslinjens gapsteg flaggades inte när avsikten ändrades till nej';
+      else
+        perform zeus_avsikt_spara(pm, 'hemsida', 'Ja, för en väntelista', 'agaren', 'Tobias i provet 265: en väntelista.');
+        if exists (select 1 from zeus_avsikt_flagga where analys_id = a.id and typ = 'motsager' and lost_at is null) then
+          m[9] := 'baslinjens motsägelse löstes inte när avsikten ändrades igen';
+        end if;
       end if;
     end if;
 
@@ -1932,7 +2214,7 @@ begin
     -- 12. Svaret i beslutskön (ägarens session). I direkt SQL: falska ägarclaims nekas.
     perform set_config('request.jwt.claims', agare, true);
     begin
-      perform zeus_agarbeslut_svara(q, 'ja', E'1: En app för möten i riktiga rum\n2: vuxna i Stockholm; 7: a, med väntelista\n8: c\nokänd: x');
+      perform zeus_agarbeslut_svara(q, 'ja', E'1: En app för möten i riktiga rum\n2: vuxna i Stockholm; 8: a, med väntelista\n9: c\n3: bekräfta\n4: bekräfta\nokänd: x');
       if not v_agare then
         m[12] := 'falska ägarclaims kunde svara på frågan om avsikten';
       end if;
@@ -1956,8 +2238,14 @@ begin
       elsif not exists (select 1 from zeus_kanvas_kort where project_id = pm and vad like 'Hemsida%')
          or exists (select 1 from zeus_kanvas_kort where project_id = pm and vad like 'Adminsida%') then
         m[12] := 'ja till hemsidan gav inget kort, eller nej till adminsidan gav ett';
-      elsif exists (select 1 from zeus_projekt_avsikt where project_id = pm and nyckel = 'tillvaxtmal') then
-        m[12] := 'en obesvarad nyckel sparades';
+      elsif exists (select 1 from zeus_projekt_avsikt where project_id = pm and nyckel in ('tillvaxtmal', 'exit_agande')) then
+        m[12] := 'en obesvarad nyckel, eller "bekräfta" utan underlag, sparades';
+      elsif not exists (select 1 from zeus_projekt_avsikt where project_id = pm and nyckel = 'intaktsmodell' and status = 'gallande'
+                          and kalla = 'agaren' and varde = 'Gratis för alla medlemmar (grundarbeslut 4).' and sokvag = 'README.md'
+                          and analys_id = a.id and agarbeslut_id = q
+                          and citat like 'Tobias i beslutskön %: 3: bekräfta. Bekräftade baslinjens läsning med citatet ur README.md: "Grundarbeslut 4: appen är gratis för alla medlemmar"') then
+        m[12] := 'ägarens bekräftelse av baslinjens läsning sparades inte med citatet: '
+                 || coalesce((select varde || ' | ' || citat from zeus_projekt_avsikt where project_id = pm and nyckel = 'intaktsmodell'), 'inget');
       else
         perform set_config('request.jwt.claims', agare, true);
         perform zeus_avsikt_satt(pm, 'syfte', 'Möten i riktiga rum, för vänskap och dejting.');
@@ -1974,15 +2262,34 @@ begin
         elsif t is null
            or (select count(*) from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt' and status = 'vantar') <> 1
            or exists (select 1 from zeus_avsikt_fraga_rad fr join zeus_agarbeslut x on x.id = fr.agarbeslut_id
-                       where x.project_id = pm and x.status = 'vantar' and fr.nycklar && array['syfte', 'malgrupp', 'hemsida', 'adminsida']) then
+                       where x.project_id = pm and x.status = 'vantar' and fr.nycklar && array['syfte', 'malgrupp', 'intaktsmodell', 'hemsida', 'adminsida'])
+           or not exists (select 1 from zeus_avsikt_fraga_rad fr where fr.agarbeslut_id = t and 'exit_agande' = any(fr.nycklar)
+                            and fr.underlag #>> '{exit_agande,citat}' = 'Piloten körs med tio testare i Göteborg') then
           m[12] := 'efter svaret frågas inte bara det som fortfarande är okänt: '
                    || (select string_agg(x.status || ' ' || array_to_string(fr.nycklar, ','), '; ') from zeus_agarbeslut x
                          join zeus_avsikt_fraga_rad fr on fr.agarbeslut_id = x.id where x.project_id = pm);
         end if;
+        -- Granskningen av 265: efter ägarens Nej ställs ingen ny fråga inom 7 dagar.
+        if m[12] is null then
+          insert into board_projects (name, thesis, status) values ('Avsikt 265 nej', 'Prov för 265.', 'aktiv') returning id into pn;
+          q3 := zeus_avsikt_fraga(pn);
+          perform set_config('request.jwt.claims', agare, true);
+          perform zeus_agarbeslut_svara(q3, 'nej', null);
+          perform set_config('request.jwt.claims', '', true);
+          if q3 is null or (select status from zeus_agarbeslut where id = q3) <> 'verkstalld' then
+            m[12] := 'frågan om avsikten kunde inte besvaras med Nej: ' || coalesce((select status from zeus_agarbeslut where id = q3), 'ingen fråga');
+          elsif zeus_avsikt_fraga(pn) is not null
+             or exists (select 1 from zeus_agarbeslut where project_id = pn and bunt = 'agarens_avsikt' and status = 'vantar') then
+            m[12] := 'en ny fråga om avsikten ställdes inom 7 dagar efter ägarens Nej';
+          end if;
+        end if;
       end if;
     end if;
 
-    -- 13. Proceed (ägarens session): den citerade intäktsmodellen blir repo_citat. I direkt SQL: falska claims nekas.
+    -- 13. Proceed (ägarens session) godkänner baslinjen men sparar ingen avsikt (granskningen av 265): exit_agande, som
+    -- baslinjen "citerar" med en orelaterad mening, blir ingen avsikt, och frågan med läsningen och citatet ligger hos
+    -- ägaren. Ett upprepat Proceed ändrar inget. I direkt SQL: falska claims nekas.
+    n := (select count(*) from zeus_projekt_avsikt where project_id = pm);
     q2 := (select agarbeslut_id from zeus_projektanalys where id = a.id);
     perform set_config('request.jwt.claims', agare, true);
     begin
@@ -1991,12 +2298,29 @@ begin
     exception when others then
       if v_agare or sqlerrm not like 'zeus_spärr: bara ägaren svarar på baslinjen%' then m[13] := coalesce(m[13], 'Proceed nekades: ' || sqlerrm); end if;
     end;
+    if v_agare and m[13] is null then
+      begin
+        perform zeus_agarbeslut_svara(q2, 'ja', null);  -- ett upprepat Proceed
+      exception when others then
+        null;
+      end;
+    end if;
     perform set_config('request.jwt.claims', '', true);
-    if v_agare and m[13] is null
-       and not exists (select 1 from zeus_projekt_avsikt where project_id = pm and nyckel = 'intaktsmodell' and kalla = 'repo_citat'
-                         and sokvag = 'README.md' and analys_id = a.id and status = 'gallande'
-                         and citat like 'Grundarbeslut 4: appen är gratis för alla medlemmar (baslinje v%') then
-      m[13] := 'Proceed gjorde inte den citerade intäktsmodellen till repo_citat';
+    if v_agare and m[13] is null then
+      if not exists (select 1 from zeus_malprofil where analys_id = a.id and kalla = 'agare_proceed') then
+        m[13] := 'Proceed gick inte igenom';
+      elsif (select count(*) from zeus_projekt_avsikt where project_id = pm) <> n
+         or exists (select 1 from zeus_projekt_avsikt where project_id = pm and nyckel = 'exit_agande') then
+        m[13] := 'Proceed sparade baslinjens läsning som ägarens avsikt: '
+                 || coalesce((select string_agg(nyckel || '=' || varde, '; ') from zeus_projekt_avsikt where project_id = pm and analys_id = a.id
+                                and agarbeslut_id is distinct from q), 'okänt');
+      elsif (select count(*) from zeus_agarbeslut where project_id = pm and bunt = 'agarens_avsikt' and status = 'vantar') <> 1
+         or not exists (select 1 from zeus_agarbeslut x join zeus_avsikt_fraga_rad fr on fr.agarbeslut_id = x.id
+                         where x.project_id = pm and x.status = 'vantar' and 'exit_agande' = any(fr.nycklar)
+                           and fr.underlag #>> '{exit_agande,citat}' = 'Piloten körs med tio testare i Göteborg'
+                           and position('Zeus läsning: "Sälja bolaget om två år."' in x.forklaring) > 0) then
+        m[13] := 'efter Proceed ligger inte exakt en fråga med baslinjens läsning och citatet hos ägaren';
+      end if;
     end if;
 
     raise exception 'zeus_selftest_rollback';

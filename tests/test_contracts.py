@@ -2461,6 +2461,13 @@ class AgarensAvsikt265(unittest.TestCase):
         satser = "\n".join(r for r in satser.splitlines() if not r.lstrip().startswith("--"))
         self.assertNotRegex(satser, r"(?i)\bdrop\s+(table|column|function|view)\b|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+\s+set\b")
 
+    def test_proceed_sparar_aldrig_en_avsikt(self):
+        # Granskningen av 265: ett repocitat är underlag; bara ägarens ord eller bekräftelse blir avsikt.
+        self.assertNotIn("zeus_avsikt_spara", self.kropp(self.sql, "zeus_avsikt_ur_proceed"))
+        self.assertIn("kalla text not null check (kalla = 'agaren')", self.sql)
+        self.assertIn("if t.varde ~* '^\\s*bekräfta' then", self.kropp(self.sql, "zeus_avsikt_svar"))
+        self.assertIn("if v_utan is not null then", self.kropp(self.sql, "zeus_byggplan_avsikt_guard"))
+
     def test_agarens_ord_for_mingle_och_polymorphic(self):
         self.assertIn("'Tobias i chatten 2026-11-07: gratis att använda; huvudmålet är många användare; när den blivit större "
                       "säljs den till ett bolag; att utmana datingappars betalmodell är bra.'", self.sql)

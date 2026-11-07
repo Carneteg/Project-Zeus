@@ -2,7 +2,7 @@
 -- efter sig, och en andra körning av migrationen ska inte ändra något. Mutationsproven tar bort det 265 lägger till
 -- (prövningen av avsnittet, förbudet mot förslag, framtidsbilden, citat ur commitarna, en fråga per projekt, kategorin,
 -- väntan, korten, motsägelserna, vakten, ägarens session, ägarens ord vid importen, den kända avsikten i uppdragen,
--- tolkningen av svaret och Proceed); varje mutation ska ge rött i rätt prov (selftest.sh räknar raderna). Varje
+-- tolkningen av svaret, Proceed som aldrig sparar en avsikt, och granskningens rättelser); varje mutation ska ge rött i rätt prov (selftest.sh räknar raderna). Varje
 -- mutation görs i en egen transaktion och rullas tillbaka. Körs med cd tests/db (\ir till migrationen).
 \set ON_ERROR_STOP on
 begin;
@@ -112,19 +112,18 @@ begin;
 select pg_temp.mutera265('zeus_avsikt_kontroll(uuid,integer,jsonb,jsonb)', 'jsonb_array_length(v -> ''kallor'') not between 1 and 2', 'false',
                          array[4], 'avsikt utan citat');
 rollback;
--- F. En ny fråga trots en öppen: prov 5 rött.
+-- F. En ny fråga trots en öppen som täcker nycklarna: prov 5 rött.
 begin;
-select pg_temp.mutera265('zeus_avsikt_fraga(uuid,text[])', E'  if v_id is not null then\n    return v_id;\n  end if;\n  if exists', E'  if exists',
+select pg_temp.mutera265('zeus_avsikt_fraga(uuid,text[])', 'if fo.agarbeslut_id is null or (v_okanda <@ fo.nycklar', 'if false and (v_okanda <@ fo.nycklar',
                          array[5], 'ingen spärr för en öppen fråga');
 rollback;
 -- G. Frågan utan kategorin riktning (253 klassar den då efter texten): prov 5 rött.
 begin;
 select pg_temp.mutera265('zeus_avsikt_fraga(uuid,text[])', '''agarens_avsikt'', ''riktning'')', '''agarens_avsikt'', null)', array[5], 'ingen kategori');
 rollback;
--- H. Frågan för alla okända nycklar, också de citerade: prov 6 rött.
+-- H. Frågan visar inte baslinjens läsning och citatet: prov 6 rött.
 begin;
-select pg_temp.mutera265('zeus_avsikt_ur_baslinje()', 'perform zeus_avsikt_fraga(new.project_id, v_nycklar);',
-                         'perform zeus_avsikt_fraga(new.project_id, null);', array[6], 'citerade nycklar frågas');
+select pg_temp.mutera265('zeus_avsikt_fraga(uuid,text[])', 'u := v_underlag -> n.nyckel;', 'u := null;', array[6], 'inget underlag i frågan');
 rollback;
 -- I. En plandel som beror på en okänd avsikt väntar inte: prov 7 rött.
 begin;
@@ -138,12 +137,12 @@ select pg_temp.mutera265('zeus_avsikt_flagga_skriv(uuid,text,text,jsonb,jsonb,te
 rollback;
 -- K. Ja till hemsida och adminsida ger inga kort: prov 8 rött.
 begin;
-select pg_temp.mutera265('zeus_avsikt_kort(zeus_projekt_avsikt)', 'if a.nyckel not in (''hemsida'', ''adminsida'') or a.varde !~* ''^\s*ja\M'' then',
+select pg_temp.mutera265('zeus_avsikt_kort(zeus_projekt_avsikt)', 'if a.nyckel not in (''hemsida'', ''adminsida'') then',
                          'if true then', array[8], 'inga kort');
 rollback;
 -- L. Adminsidans kort skapas också när ägaren sa nej (ägarens väg): prov 12 rött.
 begin;
-select pg_temp.mutera265('zeus_avsikt_kort(zeus_projekt_avsikt)', 'or a.varde !~* ''^\s*ja\M'' then', 'then', array[12], 'kort vid nej', true);
+select pg_temp.mutera265('zeus_avsikt_kort(zeus_projekt_avsikt)', 'if a.varde !~* ''^\s*ja\M'' then', 'if false then', array[12], 'kort vid nej', true);
 rollback;
 -- M. Motsägelserna prövas inte: prov 9 rött.
 begin;
@@ -172,11 +171,6 @@ begin;
 select pg_temp.mutera265('zeus_avsikt_tolka(text[],text)', 'if m is not null and ascii(lower(m[1])) - 96', 'if false and ascii(lower(m[1])) - 96',
                          array[12], 'bokstäverna tolkas inte', true);
 rollback;
--- S. Proceed gör inget av baslinjens citat (ägarens väg): prov 13 rött.
-begin;
-select pg_temp.mutera265('zeus_avsikt_ur_proceed()', 'continue when exists (select 1 from zeus_projekt_avsikt g', 'continue when true or exists (select 1 from zeus_projekt_avsikt g',
-                         array[13], 'inget repo_citat vid Proceed', true);
-rollback;
 -- T. Analysuppdraget och planeringen utan den kända avsikten: prov 2 rött.
 begin;
 select pg_temp.mutera265('zeus_avsikt_prompt(uuid,boolean)', 'select case when zeus_avsikt_fore265() then null else', 'select case when true then null else',
@@ -190,4 +184,52 @@ rollback;
 -- V. Mall 3 är inte den aktiva (spärren för de äldre testerna gäller alla): prov 1 och 2 röda.
 begin;
 select pg_temp.mutera265('zeus_promptmall(text)', 'and (not zeus_avsikt_fore265() or namn', 'and (false or namn', array[1, 2], 'mall 3 inte aktiv');
+rollback;
+-- Granskningen av 265 (Qodo och Codex på PR 639), minst en mutation per rättelse:
+-- W. Ett citat ur en fil som inte är ett ägar- eller grundarbeslut godtas: prov 4 rött.
+begin;
+select pg_temp.mutera265('zeus_avsikt_kontroll(uuid,integer,jsonb,jsonb)', 'if not zeus_avsikt_agarkalla(p, p_omgang, k ->> ''sokvag'') then', 'if false then',
+                         array[4], 'citat ur en fil som inte är ett ägarbeslut');
+rollback;
+-- X. Proceed befordrar baslinjens läsning till ägarens avsikt igen (den osäkra vägen före granskningen; ägarens väg): prov 13 rött.
+begin;
+select pg_temp.mutera265('zeus_avsikt_ur_proceed()', 'perform zeus_avsikt_fraga(a.project_id);  -- 265: Proceed sparar aldrig en avsikt',
+                         'perform zeus_avsikt_spara(a.project_id, e.k, e.v ->> ''text'', ''agaren'', left((e.v #>> ''{kallor,0,citat}'') || '' (Proceed)'', 1000)) from jsonb_each(a.rapport -> ''agarens_avsikt'') e(k, v) where jsonb_typeof(e.v) = ''object'' and not exists (select 1 from zeus_projekt_avsikt g where g.project_id = a.project_id and g.nyckel = e.k and g.status = ''gallande'');',
+                         array[13], 'Proceed befordrar läsningen', true);
+rollback;
+-- X2. "bekräfta" tolkas inte (ordet sparas i stället för läsningen; ägarens väg): prov 12 rött.
+begin;
+select pg_temp.mutera265('zeus_avsikt_svar()', 'if t.varde ~* ''^\s*bekräfta'' then', 'if false then', array[12], 'bekräfta tolkas inte', true);
+rollback;
+-- X3. En öppen fråga utan baslinjens underlag ersätts inte: prov 5 rött.
+begin;
+select pg_temp.mutera265('zeus_avsikt_fraga(uuid,text[])', 'and zeus_avsikt_underlag(p, v_okanda) <@ fo.underlag) then', ') then',
+                         array[5], 'öppen fråga utan underlag ersätts inte');
+rollback;
+-- Y. En ny plan med en väntande del och delar utan beror_pa godtas: prov 7 rött.
+begin;
+select pg_temp.mutera265('zeus_byggplan_avsikt_guard()', 'if v_utan is not null then', 'if false then', array[7], 'saknat beror_pa godtas');
+rollback;
+-- Z. Ett pris godtas fast intäktsmodellen är okänd: prov 4 rött.
+begin;
+select pg_temp.mutera265('zeus_avsikt_kontroll(uuid,integer,jsonb,jsonb)', E'\n                             and zeus_avsikt_okand_markor(f #>> ''{intaktsmodell,pris_ungefar}'')) then',
+                         ') then', array[4], 'pris när intäktsmodellen är okänd');
+rollback;
+-- Z2. Citatet får vara längre än mallens 150 tecken: prov 4 rött.
+begin;
+select pg_temp.mutera265('zeus_avsikt_kontroll(uuid,integer,jsonb,jsonb)', 'if length(c) not between 20 and 150', 'if length(c) not between 20 and 300',
+                         array[4], 'citat över 150 tecken');
+rollback;
+-- AA. Baslinjerna prövas inte igen när avsikten ändras: prov 9 rött.
+begin;
+select pg_temp.mutera265('zeus_avsikt_omvardera(uuid)', 'perform zeus_avsikt_baslinje_flaggor(a);', 'null;', array[9], 'baslinjen omvärderas inte');
+rollback;
+-- AB. Nej efter ja stoppar inte Zeus kort för sidan: prov 8 rött.
+begin;
+select pg_temp.mutera265('zeus_avsikt_kort(zeus_projekt_avsikt)', 'and status = ''planerad'';', 'and false;', array[8], 'kortet stoppas inte vid nej');
+rollback;
+-- AC. Ingen paus på 7 dagar efter ägarens Nej (ägarens väg): prov 12 rött.
+begin;
+select pg_temp.mutera265('zeus_avsikt_fraga(uuid,text[])', E'besvarad_at > now() - interval ''7 days'') then\n    return null;', E'false) then\n    return null;',
+                         array[12], 'ingen paus efter Nej', true);
 rollback;
