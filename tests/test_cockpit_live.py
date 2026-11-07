@@ -64,7 +64,7 @@ export function createClient(){
  const q=(t)=>{const f=[],orders=[];let first=0,last=Infinity;const k={select(){return k},order(c,o={}){orders.push([c,o]);return k},limit(n){last=first+n;return k},range(a,b){first=a;last=b+1;return k},
   gte(c,v){f.push(r=>r[c]>=v);return k},lt(c,v){f.push(r=>r[c]<v);return k},
   eq(c,v){f.push(r=>r[c]===v);return k},in(c,v){f.push(r=>v.includes(r[c]));return k},maybeSingle:async()=>({data:null}),
-  then(ok,nej){const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));
+  then(ok,nej){if(window.__ckHang?.[t])return new Promise(()=>{});const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));
    rows.sort((a,b)=>{for(const [c,o] of orders){if(a[c]===b[c])continue;if(a[c]==null)return o.nullsFirst?-1:1;if(b[c]==null)return o.nullsFirst?1:-1;return (a[c]<b[c]?-1:1)*(o.ascending===false?-1:1)}return 0});
    return Promise.resolve({data:window.__ckErrors?.[t]?null:rows.slice(first,last),error:window.__ckErrors?.[t]||null}).then(ok,nej)}};return k};
  return {auth:{getSession:async()=>({data:{session:{user:{email:'agare@example.se',id:'1'},access_token:'x'}}}),onAuthStateChange(){},signOut:async()=>({})},
@@ -408,7 +408,22 @@ class CockpitLive(unittest.TestCase):
 
     def test_rorelse_optin_vid_reduced_motion_ar_lokal_och_respekterar_signal(self):
         """Ägarens uttryckliga på-val gäller bara cockpit och skapar aldrig aktivitet."""
-        p, fel = self._sida(reduced_motion="reduce")
+        p, fel = self._kontext(reduced_motion="reduce")
+        p.clock.install()
+        p.goto(HEM)
+        p.wait_for_selector('#ckSkal')
+        def ny_loggrad(nummer):
+            p.evaluate("""n => { const D=window.__ckD, tid=new Date().toISOString();
+                D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log.find(r=>r.provider==='anthropic'),
+                    id:window.__ckU(n),task_id:null,created_at:tid,updated_at:tid}); }""", nummer)
+            p.clock.run_for(21000)
+            p.wait_for_selector('.ck-terminal .ck-ny')
+        def nya_loggrader_synliga(lage):
+            rader = p.eval_on_selector_all('.ck-terminal .ck-ny',
+                "es => es.map(e => { const s=getComputedStyle(e);return [s.opacity,s.transform]; })")
+            self.assertGreater(len(rader), 0, f'{lage}: nya riktiga loggrader ingår i provet')
+            self.assertTrue(all(r == ['1', 'none'] for r in rader),
+                            f'{lage}: loggtexten förblir fullt synlig utan animation: {rader}')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
         self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
                          'utan eget val respekteras operativsystemets minskade rörelse')
@@ -438,6 +453,8 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
                          'av-knappen stänger fortfarande av all rörelse under pågående arbete')
         self.assertEqual(p.evaluate("() => [...document.querySelectorAll('.paket')].filter(e => getComputedStyle(e).display !== 'none').length"), 0)
+        ny_loggrad(199)
+        nya_loggrader_synliga('Rörelse av')
         p.click('[data-ck-rorelse]')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true')
         p.evaluate("""() => { const D=window.__ckD, id=window.__ckU(710);
@@ -447,7 +464,16 @@ class CockpitLive(unittest.TestCase):
         p.wait_for_function("() => !document.querySelector('.flode.aktiv') && !document.querySelector('.nod.arbetar')", timeout=30000)
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true',
                          'gammal signal släcker arbetspuls även när opt-in står kvar')
+        ny_loggrad(200)
+        # En läsning som aldrig svarar lämnar senaste loggraderna kvar när datan åldras.
+        p.evaluate("() => { window.__ckHang = {zeus_handelselogg:true}; }")
+        p.clock.run_for(65000)
+        p.wait_for_selector('#ckSkal.ck-inaktuell.ck-motion-optin')
+        self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
+                         'inaktuell källa stoppar rörelsen även efter uttryckligt på-val')
+        nya_loggrader_synliga('Inaktuell källa med rörelse på')
         # Sparat cockpitval får inte åsidosätta reduced-motion i andra vyer.
+        p.evaluate("() => { window.__ckHang = {}; }")
         p.goto(HEM.replace('#cockpit', '#hem'))
         p.wait_for_selector('.matrad')
         self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
