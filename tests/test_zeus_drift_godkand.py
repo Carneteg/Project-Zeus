@@ -1273,7 +1273,9 @@ class Kartan(unittest.TestCase):
             status = rot / "supabase/migrations/STATUS.json"
             karta = rot / "sites-admin/v3/src/js/56-karta.js"
             status.write_text(fryst_text(), encoding="utf-8")
-            karta.write_text(z.KARTA.read_text(encoding="utf-8"), encoding="utf-8")
+            # Utgångsläget är kartan på 255 oavsett vad den riktiga kartan visar i dag (263 efter run 42370918870).
+            karta.write_text(re.sub(r" migration:'\d+',\n datum:'[^']*',", " migration:'255',\n datum:'2026-11-06',",
+                                    z.KARTA.read_text(encoding="utf-8"), count=1), encoding="utf-8")
             fore = karta.read_text(encoding="utf-8")
             self.assertIn(" migration:'255',\n datum:'2026-11-06',", fore)
             text = z.migrationsfil("237").read_text(encoding="utf-8")
