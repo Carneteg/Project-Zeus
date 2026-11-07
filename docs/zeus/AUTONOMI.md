@@ -173,25 +173,35 @@ Beslutsklasserna, C-listan och säkerhetsräckena ovan och nedan gäller oförä
 
 ## Zeus egen cell har inget penningtak
 
-Totaltaket på 10 000 kr och de andra penningtaken gäller projekten. Zeus egen cell har inget tak, enligt Tobias
-beslut 2026-11-05 (migration 235, planerad).
+Zeus egen cell har inga småtak, enligt Tobias beslut 2026-11-05 (migration 235, planerad). Sedan migration 252 är i
+drift (2026-11-07) gäller det alla projekt (nedan); totaltaket på 10 000 kr gäller all förbrukning, även Zeus egen cell.
 
 **Ändrat 2026-11-06: inga småtak för något projekt.** Tobias: "Remove per-order, per-plan and per-run caps and the
 budget questions for all projects (like Zeus's own cell already has). Keep one monthly total as the only ceiling, the
 endless-loop guard, the rate alarm (500 kr/hour) and the emergency stop. Zeus never stops for budget below the monthly
-total." Det genomförs i migration 252 (byggd, inte i drift; driften kräver Tobias ja), som ersätter 235:s penningdel.
-Borta för alla projekt, även Zeus egen cell: budgeten per order, per plan och per cell (mandatets byggbudget,
+total." Det genomfördes i migration 252, i drift sedan 2026-11-07 kl. 07:12 svensk tid (`zeus-drift-godkand` run
+42345766521 med Tobias ja i `supabase/migrations/DRIFT_JA.json`; kvitto `docs/reviews/MIGRATION-252-DRIFT-2026-11-07.md`).
+252 ersätter 235:s penningdel. Funktionerna som räknade ett småtak svarar nu med värdet `zeus_obegransad_sek()`, så
+att varje befintlig jämförelse släpper ordern; kolumner, inställningar och historik står kvar. Ordrar som redan hade
+stoppats på ett småtak körs igen av svepet utan höjning, en gång per order, och väntande budgetfrågor om dem blir
+inaktuella. Borta för alla projekt, även Zeus egen cell: budgeten per order, per plan och per cell (mandatets byggbudget,
 `sjalvbygge.budget_sek`), taket per körning i kronor, uppdragets budget i växeln, arbetsytornas månadsbudget i växeln,
 modellernas månadstak och budgetfrågorna. Delgränserna `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara
 information. Kvar:
 - totaltaket, 10 000 kr i månaden (`budget.manadstak_totalt_sek`), det enda penningtaket, för all förbrukning och även
-  för Zeus egen cell. Om Zeus egen cell ska stå utanför totaltaket (beslutet 2026-11-05) avgör Tobias;
+  för Zeus egen cell. Molnets kostnad (avslutade körningar i månaden, och begärda eller startade körningar med sitt
+  värsta fall) räknas in i totalen (`zeus_budget_global_total`), så varje grind som prövar taket räknar den. Om Zeus
+  egen cell ska stå utanför totaltaket (beslutet 2026-11-05) avgör Tobias;
 - skydd mot loopar (eskaleringstrappan, högst två försök och stopp vid samma fel, tids- och stegtaket per försök);
 - larm om takten, 500 kr per timme (`zeus.takt_larm_sek_per_timme`). Larmet är bara ett meddelande och stoppar inget;
 - nödstoppet;
-- att varje anrop reserveras och avräknas i växeln, med klassens tokentak som tekniskt tak för ett anrop.
+- att varje anrop reserveras och avräknas i växeln, med klassens tokentak som tekniskt tak för ett anrop;
+- Board OS köpspärr för köp (pengar som lämnar Tobias konto, klass C) och de små taken utanför byggvägen (idéanalysens
+  tak per idé, 128, v5-kedjan, 167, och modulernas arbetsytebudget); de rör inte byggordrar och ändrades inte av 252.
 
-Fram till dess att 252 är i drift ligger de nuvarande spärrarna kvar i databasen.
+**Beslut 2026-11-07 (Tobias): totaltaket står kvar på 10 000 kr i månaden** (migration 255). Inom det har
+Codex-ordrarna #603 och #610 tillsammans en egen ram på högst 2 500 kr, och den första piloten, i projektet
+Polymorphic, högst cirka 300 kr. Att höja totaltaket är fortfarande klass C.
 
 Zeus egen cell går aldrig till marknaden: den har inga faser efter Bygge och visas som självbygge, inte som projekt
 (Tobias 2026-11-05).
@@ -205,9 +215,8 @@ Beslutskön får bara frågor i BK-B och BK-C. En BK-A-fråga i kön räknas som
 
 ## Säkerhetsräcken som finns kvar
 
-- **Taken.** Totaltaket är det enda penningtaket och ligger som spärr i databasen (252; tills 252 är i drift ligger
-  också cellens och planens budget, taket per körning och arbetsytornas tak kvar). Skyddet mot loopar, larmet om
-  takten och nödstoppet finns kvar för alla (se ovan).
+- **Taken.** Totaltaket är det enda penningtaket och ligger som spärr i databasen (252, i drift sedan 2026-11-07).
+  Skyddet mot loopar, larmet om takten och nödstoppet finns kvar för alla (se ovan).
 - **Skyddsreglerna F36** (203) på ordern, byggarens kommandon och leveransen. En träff stoppar som förut.
 - **Allt kan ångras.** Varje självändring loggas i `zeus_sjalvandring` och kan ångras. Försämras utfallet backar Zeus
   själv.
@@ -236,8 +245,8 @@ senare fas utan ett migrationsnummer än.
 | "Dela" en order | 210 | BK-A | 232 (planerad) |
 | Tidsestimat inom taket | 207, 224 | BK-A | 232 (planerad) |
 | Öppna BK-A-frågor i beslutskön | 183 | BK-A | 232 (planerad) |
-| Penningtaket för arbetsytan zeus | 146, 177 | BK-A (inget tak) | 235 (planerad), 252 (byggd) |
-| Taken per order, plan, cell, körning, uppdrag och arbetsyta, modellernas månadstak och budgetfrågorna | 055, 146, 201, 203, 205, 207, 212, 229, 245 | borttagna utom totaltaket | 252 (byggd, inte i drift) |
+| Penningtaket för arbetsytan zeus | 146, 177 | BK-A (inget småtak; totaltaket gäller) | 252 (i drift 2026-11-07); 235 (planerad) |
+| Taken per order, plan, cell, körning, uppdrag och arbetsyta, modellernas månadstak och budgetfrågorna | 055, 146, 201, 203, 205, 207, 212, 229, 245 | borttagna utom totaltaket | 252 (i drift 2026-11-07) |
 | Merge av Zeus egen kod (`merge_pr`, `automerge: False`) | 183, 211 | BK-A med villkoren ovan | fas 2, verkställaren (inte numrerad) |
 | Larmet `merge_vakt` vid merge utan `merge_pr`-fråga | 217 | BK-A (larmet kvitteras med "Zeus beslutade") | fas 2: larmet ändras så att en BK-A-merge inte larmar (inte numrerad) |
 | Drift av icke-destruktiv migration (`drift_migration`) | 183 | BK-A | fas 2, `zeus-drift.yml` (inte numrerad) |
