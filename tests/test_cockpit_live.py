@@ -294,7 +294,7 @@ class CockpitLive(unittest.TestCase):
             snapshot = p.eval_on_selector_all(cards, 'es => es.map(e => ({id:e.dataset.taskId,text:e.innerText})).sort((a,b)=>a.id.localeCompare(b.id))')
             self.assertEqual([row['id'] for row in snapshot], ids, 'uppdrag och molnkörning ger ett gemensamt kort per task_id')
             self.assertEqual(p.locator(cards + '.working').count(), 3)
-            self.assertEqual(p.inner_text('.hub .hubnamn'), '3 uppdrag arbetar')
+            self.assertEqual(p.text_content('.hub .hubnamn'), '3 uppdrag arbetar')
             self.assertNotIn('felaktig/visningsmodell', '\n'.join(row['text'] for row in snapshot), 'kort visar observerad modell')
             observed.append(snapshot)
         self.assertEqual(observed[0], observed[1], 'samma identitet, status, modell och uppgift i båda flikarna')
@@ -313,7 +313,7 @@ class CockpitLive(unittest.TestCase):
         self.assertIn('mistral-fallback', p.inner_text(f'{cards}[data-task-id="{ids[0]}"]'))
         self.assertEqual(p.locator('.flode.aktiv[data-ck-linje="lev:mistral"]').count(), 1)
         self.assertEqual(p.locator('.flode.aktiv[data-ck-linje="lev:anthropic"]').count(), 0)
-        self.assertEqual(p.inner_text('.hub .hubnamn'), '3 uppdrag arbetar')
+        self.assertEqual(p.text_content('.hub .hubnamn'), '3 uppdrag arbetar')
 
         # Bara Zeus-uppdraget avslutas. Projektets två uppdrag och centrumets arbetsläge består.
         p.evaluate("""() => { const D=window.__ckD,id=window.__ckU(803),t=new Date().toISOString();
@@ -322,7 +322,7 @@ class CockpitLive(unittest.TestCase):
         }""")
         p.clock.run_for(5000)
         p.click('[data-ck-flik="projekt"]')
-        self.assertEqual(p.inner_text('.hub .hubnamn'), '2 uppdrag arbetar')
+        self.assertEqual(p.text_content('.hub .hubnamn'), '2 uppdrag arbetar')
         self.assertEqual(p.locator(cards + '.working').count(), 2)
         self.assertEqual(p.locator('.nod.arbetar[data-ck-nodg="prj:00000000-0000-4000-8000-000000000014"]').count(), 0)
         self.assertEqual(p.locator('.nod.arbetar[data-ck-nodg="prj:00000000-0000-4000-8000-000000000009"]').count(), 1)
@@ -331,7 +331,7 @@ class CockpitLive(unittest.TestCase):
         p.evaluate("() => { window.__ckD.zeus_projekt_status.find(x=>x.project_id===window.__ckU(9)).status='dödad'; }")
         p.clock.run_for(5000)
         self.assertEqual(p.locator('.nod.arbetar[data-ck-nodg="prj:00000000-0000-4000-8000-000000000009"]').count(), 1)
-        self.assertIn('ARBETE RAPPORTERAT EFTER STOPP', p.inner_text('.ck-svg'), 'avvikelsen syns direkt utan Visa arkiverade')
+        self.assertIn('ARBETE RAPPORTERAT EFTER STOPP', p.text_content('.ck-svg'), 'avvikelsen syns direkt utan Visa arkiverade')
         self.assertEqual(p.locator(cards + '.working').count(), 2)
         self.assertEqual(fel, [])
 
@@ -341,7 +341,7 @@ class CockpitLive(unittest.TestCase):
         p.click('[data-ck-rorelse]')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
         self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0)
-        self.assertEqual(p.inner_text('.hub .hubnamn'), 'Redo', 'knappen ändrar presentation, inte registrerad status')
+        self.assertEqual(p.text_content('.hub .hubnamn'), 'Redo', 'knappen ändrar presentation, inte registrerad status')
         p.reload()
         p.wait_for_selector('#ckSkal.ck-rorelse-av')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false', 'rörelsevalet sparas')

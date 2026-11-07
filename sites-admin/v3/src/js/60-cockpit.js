@@ -749,10 +749,13 @@ function ckApplicera(d){
  const html=ckVyHtml(d),sig=ckSignatur(d);
  const skal=vy.querySelector?vy.querySelector('#ckSkal'):null;
  if(!skal||skal.__ckGen!==ckLive.gen||ckLive.sig!==sig||typeof document.createElement!=='function'){
+  // När en leverantör går från redo till arbetar kan nodernas ordning ändras.
+  // Nya loggrader ska behålla sin markering även vid en sådan helomritning.
+  const gamlaLoggIds=skal?new Set([...skal.querySelectorAll('.ck-terminal [data-ck-r]')].map(el=>el.getAttribute('data-ck-r'))):null;
   vy.innerHTML=html;
   ckLive.gen++;ckLive.sig=sig;
   const ny=vy.querySelector?vy.querySelector('#ckSkal'):null;
-  if(ny){ny.__ckGen=ckLive.gen;ckLive.html=new Map([...ny.querySelectorAll('[data-ck-k]')].map(el=>[el.getAttribute('data-ck-k'),ckEnhetsText(el)]));}
+  if(ny){if(gamlaLoggIds)for(const el of ny.querySelectorAll('.ck-terminal [data-ck-r]'))if(!gamlaLoggIds.has(el.getAttribute('data-ck-r')))el.classList.add('ck-ny');ny.__ckGen=ckLive.gen;ckLive.html=new Map([...ny.querySelectorAll('[data-ck-k]')].map(el=>[el.getAttribute('data-ck-k'),ckEnhetsText(el)]));}
   aterstall();return 'hel';
  }
  const tpl=document.createElement('template');tpl.innerHTML=html;
