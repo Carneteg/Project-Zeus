@@ -44,7 +44,7 @@
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, openAIHeaders, type Lock, type Byggorder, orderLock, type Utredning, utredningLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
-  kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
+  avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
@@ -522,6 +522,10 @@ Deno.serve(async (req: Request) => {
           // ett felaktigt anrop blir leverantor_fel som i andra klasser.
           if (lasStor && shouldFallBack(status, data)) return lasStorNere(lastError, anropId);
           if (!lasStor && shouldFallBack(status, data)) continue;
+          // Ett översatt anrop som leverantören avvisade (400/404/422) prövas hos nästa modell, inom vaxel.max_forsok;
+          // försöket är bokfört ovan som fel för 0 kr med HTTP-koden. Anthropics eget format och las-stor ger
+          // leverantor_fel som förut.
+          if (!lasStor && avvisatOversattAnrop(status, openai)) continue;
           return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
         }
         // 247: typat_beslut. Tolkbar usage krävs (annars behålls reservationen); ett ogiltigt beslut bokförs med

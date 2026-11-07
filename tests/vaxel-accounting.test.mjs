@@ -374,3 +374,48 @@ for (const scenario of ['ok','prat','fel-varde','extra-falt','utan-usage','http-
     }
   });
 }
+
+// Växeln v19 (2026-11-07): openai/gpt-6.1-sol avvisade skriva-anrop med HTTP 400 invalid_request_error och anropet
+// slutade i 502 utan att nästa route prövades. Ett översatt anrop (OpenAI-format) som avvisas med 400/404/422 prövar
+// nästa modell; ett anrop i Anthropics eget format gör det inte.
+for (const scenario of ['oversatt-400','oversatt-404','oversatt-422','anthropic-400','oversatt-400-sista','oversatt-400-utan-forsok']) {
+  test(`avvisat anrop: ${scenario}`, async()=>{
+    const forst=scenario.startsWith('anthropic')?'anthropic':'mistral';
+    const status=Number(scenario.match(/\d{3}/)[0]);
+    const routing=[{ordning:1,provider:forst,model:'forsta'},
+      ...(scenario==='oversatt-400-sista'?[]:[{ordning:2,provider:'anthropic',model:'andra'}])];
+    const anrop=[]; const rows=[];
+    globalThis.fetch=async(url,init={})=>{
+      if(!String(url).startsWith('https://db.invalid')) {
+        const kropp=JSON.parse(init.body); anrop.push(kropp.model);
+        if(kropp.model==='forsta') return Response.json({error:{message:'Function tools are not supported',type:'invalid_request_error',code:null}},{status});
+        return Response.json({content:[{type:'text',text:'OK'}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:2}});
+      }
+      const path=new URL(url).pathname.split('/').pop();
+      if(init.method==='PATCH') {const id=new URL(url).searchParams.get('id').slice(3);Object.assign(rows.find(r=>r.id===id),JSON.parse(init.body));return new Response(null,{status:204});}
+      if(path==='zeus_vaxel_log') {const row={status:'reserverad',...JSON.parse(init.body),id:`log-${rows.length}`};rows.push(row);return Response.json([row]);}
+      const pris=(provider,model)=>({provider,model,tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30,sek_per_mtok_cache_las:1,sek_per_mtok_cache_skriv:12});
+      const data={
+        zeus_installningar:scenario==='oversatt-400-utan-forsok'?[{nyckel:'vaxel.max_forsok',varde:1}]:[],
+        zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:['mistral','anthropic']}],
+        zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_routing:routing,zeus_model_locks:[],
+        zeus_model_prices_idag:[pris(forst,'forsta'),pris('anthropic','andra')],
+        zeus_providers:[{id:'mistral'},{id:'anthropic'}],zeus_secrets:[{id:'k1',kind:forst,status:'ok',senast_kontrollerad:null}],
+        zeus_edge_read_secret:'fake-only',zeus_edge_report_check:null,
+      };
+      assert.ok(path in data,path);return Response.json(data[path]);
+    };
+    const res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'skriva',trace_id:'test-trace-avvisat',prompt_version:'test',exekverare:'test',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
+    const body=JSON.parse(await res.text());
+    assert.ok(rows.length>0,JSON.stringify(body));
+    // Den första modellen är markerad: loggraden är fel för 0 kr med HTTP-koden.
+    assert.equal(rows[0].status,'fel');assert.equal(rows[0].kostnad_sek,0);assert.match(rows[0].fel,new RegExp(`forsta: HTTP ${status} invalid_request_error`));
+    if(['oversatt-400','oversatt-404','oversatt-422'].includes(scenario)) {
+      assert.equal(res.status,200,JSON.stringify(body));assert.deepEqual(anrop,['forsta','andra']);
+      assert.equal(body.model,'andra');assert.equal(rows[1].status,'klar');
+    } else {
+      assert.equal(res.status,502,JSON.stringify(body));assert.equal(body.fel,'leverantor_fel');
+      assert.deepEqual(anrop,['forsta'],'ingen ny modell prövas');assert.equal(rows.length,1);
+    }
+  });
+}
