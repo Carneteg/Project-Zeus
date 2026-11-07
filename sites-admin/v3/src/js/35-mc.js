@@ -7,8 +7,8 @@
 function mcRorelse(){try{return !(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);}catch{return true;}}
 function mcFormat(v,fmt){const n=Number(v)||0;return fmt==='kr'?kr(n):fmt==='krHel'?krHel(n):String(Math.round(n));}
 // Räknar el från fran till till på 600 ms (ease-out cubic), samma kurva som cockpitmockupen.
-function mcRakna(el,fran,till,fmt){
- if(!mcRorelse()||fran===till||typeof requestAnimationFrame!=='function'){el.textContent=mcFormat(till,fmt);return;}
+function mcRakna(el,fran,till,fmt,rorelse=mcRorelse()){
+ if(!rorelse||fran===till||typeof requestAnimationFrame!=='function'){el.textContent=mcFormat(till,fmt);return;}
  const start=performance.now(),dur=600;
  const steg=t=>{const p=Math.min(1,(t-start)/dur),e=1-Math.pow(1-p,3);el.textContent=mcFormat(fran+(till-fran)*e,fmt);if(p<1)requestAnimationFrame(steg);else el.textContent=mcFormat(till,fmt);};
  requestAnimationFrame(steg);

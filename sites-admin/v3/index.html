@@ -551,7 +551,7 @@ a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
    Mörkt tema = full Mission Control (glas, blur, glow). Ljust tema behåller platt karaktär: tokens för
    glas är solida och glow genomskinlig där (00-tokens.css), men rörelselagret gäller.
    Cockpitens stil (tidigare 03-cockpit.css) ligger i sektionen Cockpit längst ned: ett lager, ett underhåll.
-   prefers-reduced-motion stänger av all animation och alla övergångar globalt; innehållet finns kvar. */
+   prefers-reduced-motion stänger av animation och övergångar; cockpitens uttryckliga på-val är undantaget. */
 
 /* ---------------------------------------------------------------- Shell */
 body{background-color:var(--bg);background-image:var(--bg-glod);background-attachment:fixed;min-height:100vh}
@@ -951,12 +951,14 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 @media(max-width:560px){.ck-kortrad{grid-template-columns:1fr}.ck-piller{gap:10px}.ck-beslut-stack{position:static;width:auto;max-width:none;margin-top:12px}}
 
 /* ---------------------------------------------------------------- Mindre rörelse (WCAG 2.3.3)
-   Globalt: ingen animation och inga övergångar någonstans, och cockpitens paket döljs. Allt innehåll
-   och all statustext finns kvar; nya rader visas direkt. */
+   Ingen animation eller övergång utan uttryckligt rörelseval i cockpiten. Allt innehåll
+   och all statustext finns kvar; nya rader visas direkt. Undantaget ändrar inte övriga vyer. */
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-  .paket{display:none}
-  .ck-ny,.mc-in{opacity:1;transform:none}
+  *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *),
+  *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)::before,
+  *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .paket:not(#ckSkal.ck-motion-optin .paket){display:none}
+  .ck-ny:not(#ckSkal.ck-motion-optin .ck-ny),.mc-in:not(#ckSkal.ck-motion-optin .mc-in){opacity:1;transform:none}
 }
 </style>
 <style id="v3-cockpit-arbete">/* Godkänd nodkarta 2026-11-07. Gemensamma uppdragsdata sätter klasserna;
@@ -1096,11 +1098,12 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 #ckSkal.ck-modern.ck-inaktuell *,#ckSkal.ck-modern.ck-inaktuell *::before,#ckSkal.ck-modern.ck-inaktuell *::after{animation:none!important;transition:none!important}
 #ckSkal.ck-modern.ck-rorelse-av .paket,#ckSkal.ck-modern.ck-inaktuell .paket{display:none!important}
 #ckSkal.ck-modern.ck-rorelse-av .nod .statusring,#ckSkal.ck-modern.ck-inaktuell .nod .statusring{opacity:0!important}
+#ckSkal.ck-modern.ck-rorelse-av :is(.ck-ny,.mc-in),#ckSkal.ck-modern.ck-inaktuell :is(.ck-ny,.mc-in){opacity:1;transform:none}
 #ckSkal.ck-modern.ck-inaktuell .nod .kropp{filter:none}
 @media(prefers-reduced-motion:reduce){
-  #ckSkal.ck-modern *,#ckSkal.ck-modern *::before,#ckSkal.ck-modern *::after{animation:none!important;transition:none!important}
-  #ckSkal.ck-modern .paket{display:none!important}
-  #ckSkal.ck-modern .nod .statusring{opacity:0!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) *,#ckSkal.ck-modern:not(.ck-motion-optin) *::before,#ckSkal.ck-modern:not(.ck-motion-optin) *::after{animation:none!important;transition:none!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) .paket{display:none!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) .nod .statusring{opacity:0!important}
 }
 @container (max-width:920px){
   #ckSkal.ck-modern .ck-layout{grid-template-columns:1fr}
@@ -1123,6 +1126,7 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 }
 
 /* Full approved design study: one panel, quiet context, real work only. */
+.innehall:has(#ckSkal.ck-modern){max-width:1600px;margin-inline:auto}
 #ckSkal.ck-modern{--ck-panel:light-dark(#f5f6fc,#1a2130);--ck-node:light-dark(#f2f3f9,#252c3b);--ck-line:light-dark(#d5d9e6,#343d51)}
 #ckSkal.ck-modern .ck-overview{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:18px 0 20px;padding-bottom:17px;border-bottom:1px solid var(--ck-line);font-size:11px;color:var(--dampad)}
 #ckSkal.ck-modern .ck-overview-items{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
@@ -1712,8 +1716,8 @@ function sorteraKo(rader){return [...rader].sort((a,b)=>(PRIO[a.prioritet]-PRIO[
 function mcRorelse(){try{return !(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);}catch{return true;}}
 function mcFormat(v,fmt){const n=Number(v)||0;return fmt==='kr'?kr(n):fmt==='krHel'?krHel(n):String(Math.round(n));}
 // Räknar el från fran till till på 600 ms (ease-out cubic), samma kurva som cockpitmockupen.
-function mcRakna(el,fran,till,fmt){
- if(!mcRorelse()||fran===till||typeof requestAnimationFrame!=='function'){el.textContent=mcFormat(till,fmt);return;}
+function mcRakna(el,fran,till,fmt,rorelse=mcRorelse()){
+ if(!rorelse||fran===till||typeof requestAnimationFrame!=='function'){el.textContent=mcFormat(till,fmt);return;}
  const start=performance.now(),dur=600;
  const steg=t=>{const p=Math.min(1,(t-start)/dur),e=1-Math.pow(1-p,3);el.textContent=mcFormat(fran+(till-fran)*e,fmt);if(p<1)requestAnimationFrame(steg);else el.textContent=mcFormat(till,fmt);};
  requestAnimationFrame(steg);
@@ -9701,9 +9705,9 @@ function ckAggregera(vaxel,mbudget){
 const ckTal=v=>{const n=Number(v);return Number.isFinite(n)?n:0;};
 const ckKl=s=>new Date(s).toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit'});
 const ckAttr=s=>String(s).replace(/["\\]/g,'\\$&');
-// Rörelse bara när ägaren inte har bett om mindre rörelse (WCAG 2.3.3). CSS stänger av all
-// animation i samma läge; JS hoppar då över paket och count-up och sätter slutvärdet direkt.
-// Rörelse, format och count-up är delade med de andra vyerna (35-mc.js).
+// Systemets minskade rörelse är standard. Ägaren kan välja rörelse för just cockpiten.
+// Av-val och inaktuell data stoppar alltid kartans animationer och paket.
+// Format och count-up delas med de andra vyerna (35-mc.js).
 const ckRorelse=()=>ckMotionEnabled();
 
 // ---- Tillstånd mellan läsningarna ----
@@ -10283,7 +10287,7 @@ function ckVyHtml(d){
   arkiv=m.dolda?'<button type="button" class="mini ck-arkivknapp" data-ck-arkiv aria-pressed="'+ckVisaArkiv+'">'+esc(ckVisaArkiv?'Dölj arkiverade ('+m.dolda+')':'Visa arkiverade ('+m.dolda+')')+'</button>':'';
  }
  const logg=ckLive.logg.map(e=>ckRad(e,false)).join('');
- return '<div id="ckSkal" class="ck-skal ck-modern'+(!ckRorelse()?' ck-rorelse-av':'')+(ckInaktuellNu()?' ck-inaktuell':'')+'" data-ck-vy="'+esc(ckFlik)+'">'
+ return '<div id="ckSkal" class="ck-skal ck-modern'+(ckMotionChoice==='pa'?' ck-motion-optin':'')+(!ckRorelse()?' ck-rorelse-av':'')+(ckInaktuellNu()?' ck-inaktuell':'')+'" data-ck-vy="'+esc(ckFlik)+'">'
   +'<div class="ck-overview" data-ck-k="overview">'+ckOverview(d)+'</div>'
   +'<div class="ck-layout"><div class="ck-vanster"><section class="ck-map-panel" aria-label="'+esc(titel)+'">'
   +'<div class="ck-tools"><div class="cockpit-flikar" role="tablist" aria-label="Cockpit-vyer">'
@@ -10322,7 +10326,7 @@ function ckEnhetsText(el){
  for(const l of c.querySelectorAll?c.querySelectorAll('[data-ck-lista]'):[])l.innerHTML='';
  return c.outerHTML;
 }
-const ckRaknaUpp=(el,fran,till,fmt)=>mcRakna(el,fran,till,fmt);
+const ckRaknaUpp=(el,fran,till,fmt)=>mcRakna(el,fran,till,fmt,ckRorelse());
 function ckListaSynka(levande,ny){
  const finns=new Map([...levande.children].map(c=>[c.getAttribute('data-ck-r'),c]));
  const ordning=[...ny.children];
@@ -10560,7 +10564,8 @@ if(!ckLadaLyssnare){
 // Godkänd nodkarta 2026-11-07: kartor, centrum och kort använder samma arbetsbild.
 let ckMotionChoice=null;
 try{ckMotionChoice=localStorage.getItem('zeus.cockpit.rorelse');}catch{}
-function ckMotionEnabled(){return ckMotionChoice!=='av'&&mcRorelse();}
+// Systemets rörelseval gäller tills ägaren uttryckligen väljer på eller av här.
+function ckMotionEnabled(){return ckMotionChoice==='pa'||(ckMotionChoice!=='av'&&mcRorelse());}
 function ckBild(d){return d.arbetsbild||ckArbetsbild(d);}
 function ckBildUppdatera(d){
  const b=ckArbetsbild(d);

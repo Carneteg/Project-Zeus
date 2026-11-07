@@ -1,7 +1,8 @@
 // Godkänd nodkarta 2026-11-07: kartor, centrum och kort använder samma arbetsbild.
 let ckMotionChoice=null;
 try{ckMotionChoice=localStorage.getItem('zeus.cockpit.rorelse');}catch{}
-function ckMotionEnabled(){return ckMotionChoice!=='av'&&mcRorelse();}
+// Systemets rörelseval gäller tills ägaren uttryckligen väljer på eller av här.
+function ckMotionEnabled(){return ckMotionChoice==='pa'||(ckMotionChoice!=='av'&&mcRorelse());}
 function ckBild(d){return d.arbetsbild||ckArbetsbild(d);}
 function ckBildUppdatera(d){
  const b=ckArbetsbild(d);
