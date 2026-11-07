@@ -736,3 +736,10 @@ Gemensam funktion för flera repon betyder central nyckelförvaltning, inte priv
 Inventeringstoken får bara metadata; skrivtoken avgränsas till ett repo och återkallas. Bind signerade kvitton
 till repo/PR/head, och håll Zeus databasmandat borta från andra repon. Läs verklig standardgren: Aurefolds är
 inte main. Att Appen finns i ett repo innebär inte att dess branch protection är aktiverad.
+
+## Permanent samordning kräver ett samlat skrivägarskap (2026-11-07, Codex)
+
+Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av separata direkta ägarorder och
+registrera dem som avgränsade undantag; låt dem inte bli ett parallellt ledningsspår. Ge den oberoende
+granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
+är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
