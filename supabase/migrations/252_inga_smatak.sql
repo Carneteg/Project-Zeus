@@ -900,11 +900,14 @@ revoke all on function zeus_takt_larm() from public, anon, authenticated, servic
 
 -- budget_hoj_222, kopierat i sin helhet som det är installerat; tillägget (252) är provflaggan zeus.smatak_prov.
 -- 222 är inte i drift: kopian skapas bara där 222:s självtest finns (i drift finns det inte).
+-- Namnet står citerat ("zeus_selftest_budget_hoj_222", samma namn för Postgres), så att driftflödet
+-- (scripts/zeus_drift_godkand.py, sjalvtester) inte räknar kopian som ett av 252:s självtester: i drift finns det
+-- inte, och torrkörningen skulle då stoppa på att funktionen saknas.
 do $kopia222$
 begin
   if to_regprocedure('public.zeus_selftest_budget_hoj_222()') is not null then
     execute $def$
-CREATE OR REPLACE FUNCTION public.zeus_selftest_budget_hoj_222()
+CREATE OR REPLACE FUNCTION public."zeus_selftest_budget_hoj_222"()
  RETURNS TABLE(test text, ok boolean, detalj text)
  LANGUAGE plpgsql
  SET search_path TO 'public'
@@ -3753,6 +3756,11 @@ begin
   update zeus_installningar set varde = '100' where nyckel = 'moln.tak_sek_per_manad';
   update zeus_installningar set varde = '8' where nyckel = 'moln.ore_per_minut';
   update zeus_installningar set varde = 'false' where nyckel = 'exekverare.molnet';
+  -- 252 (drift): en verklig molnkörning som pågår när testet körs i drift (zeus-cloud på) hindrar provets begäran
+  -- (korning_pagar). Den avbryts här, inom testets rollback, som i 237:s självtest (PR #606).
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  update zeus_moln_korningar set status = 'avbruten', klar_at = now() where status in ('begard', 'startad');
+  perform set_config('zeus.moln_korning_fn', '', true);
   insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] självtest 172', v_ws, '2000-01-01')
   returning id into v_task;
 
@@ -7072,6 +7080,11 @@ begin
     perform set_config('zeus.moln_dispatch_av', '1', true);
     perform set_config('request.jwt.claims', '', true);
     update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.molnet', 'bygge.planera_auto');
+    -- I drift är molnexekveraren på (exekverare.molnet, exekverare.via_vaxel och zeus-cloud), så varje väntande
+    -- textuppdrag som testet lägger (idéns bedömning med flera) begär en molnkörning (zeus_moln_uppdrag_vantar). Den
+    -- står kvar som begärd och hindrar startprovet i 10 (korning_pagar). I en tom databas är exekveraren av. Testet
+    -- slår av den här och slår på den först i 10, som förut (allt rullas tillbaka; som 237:s självtest, PR #606).
+    update zeus_installningar set varde = 'false' where nyckel = 'exekverare.molnet';
     update zeus_installningar set varde = 'true' where nyckel = 'bygge.modellval_auto';
     update zeus_installningar set varde = '0' where nyckel in ('bygge.sjalv_omforsok', 'bygge.modell_utforska_procent');
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
@@ -7424,6 +7437,11 @@ begin
       update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.molnet', 'exekverare.molnet');
       update zeus_installningar set varde = 'true' where nyckel = 'exekverare.via_vaxel';
       update zeus_installningar set varde = '8' where nyckel = 'moln.ore_per_minut';
+      -- En verklig molnkörning som pågår när testet körs i drift hindrar också starten (korning_pagar). Provets
+      -- körning ska inte konkurrera med den: den avbryts här, inom testets rollback (som 237:s självtest, PR #606).
+      perform set_config('zeus.moln_korning_fn', '1', true);
+      update zeus_moln_korningar set status = 'avbruten', klar_at = now() where status in ('begard', 'startad');
+      perform set_config('zeus.moln_korning_fn', '', true);
       insert into agent_tasks (goal, workspace_id, created_at)
       values ('[TEXTLÄGE] självtest 252 molnstart', (select id from zeus_workspaces where slug = 'zeus'), '2000-01-01')
       returning id into mt;
