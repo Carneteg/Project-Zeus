@@ -55,6 +55,7 @@ första piloten, i projektet Polymorphic, högst cirka 300 kr.
 - **240, bygge i ett importerat repo** (Tobias 2026-11-07: "yes, start 240"): migrationen och molnkoden i en draft-PR
   (C-listad, Tobias mergar). Zeus bygger vidare i Mingles och Aurefolds egna repon efter Proceed, och mergar aldrig själv
   där. Ägarsteg: installera appen Zeus byggare på `Carneteg/Mingle` och `Carneteg/aurefold`.
+- **265, ägarens avsikt** (Tobias 2026-11-07 14:30–14:40: "Zeus should ask me instead of guessing"): draft-PR, C-listad, Tobias mergar och driften kräver hans ja. Affärsavsikten citeras eller frågas; Mingles avsikt från Tobias gäller vid importen, Polymorphic får hemsida och adminsida, och resten frågas i en samlad fråga per projekt.
 - **Pilot efter 253:** 72 timmar där beslutskön bara får affärsfrågor och ägaråtgärder.
 
 ## Uppföljningar
