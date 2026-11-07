@@ -162,8 +162,10 @@ Varje push till en `claude/*`-gren byggde förhandsvisningar för alla tre proje
 
 - `admin/vercel.json` och `ship/vercel.json` har också `"claude/*": false`. Kommandobryggan (`sites-admin`)
   behåller förhandsvisningen för `claude/*`, eftersom den används i granskningen.
-- Alla tre har `ignoreCommand`: `git diff --quiet HEAD^ HEAD -- .` (för `sites-admin` även `../contracts`, som
-  `build.mjs` läser). Vercel hoppar över bygget när kommandot avslutas med 0, alltså när senaste commiten inte
-  rör projektets filer. Saknas `HEAD^` blir felkoden inte 0 och Vercel bygger som förut.
+- Alla tre har `ignoreCommand` som jämför `HEAD` med senast deployade commit (`VERCEL_GIT_PREVIOUS_SHA`, annars
+  `HEAD^`) inom projektets mapp (för `sites-admin` även `../contracts`, som `build.mjs` läser). Vercel hoppar
+  över bygget när kommandot avslutas med 0, alltså när inget i projektet ändrats sedan förra deployen. En push
+  med flera commits tappar därför inte en tidigare ändring (Qodo på #601). Saknas commiten i Vercels klon
+  avslutas `git cat-file` med fel och Vercel bygger som förut.
 - Gäller Vercels Git-deploy. Workflowets CLI-deploy för `zeus/*` påverkas inte.
 - Byggmaskinen (Settings → Build) ställs av ägaren i Vercel; Claudes Vercel-koppling når inte projekten.

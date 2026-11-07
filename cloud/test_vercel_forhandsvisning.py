@@ -257,12 +257,15 @@ class VercelJson(unittest.TestCase):
 
     def test_bygget_hoppas_over_nar_projektets_filer_inte_andrats(self):
         # Tobias 2026-11-07: byggminuter var 75 % av Vercel-kostnaden. Vercel hoppar över bygget när
-        # ignoreCommand avslutas med 0 (inget ändrat) och bygger annars, även när HEAD^ saknas.
+        # ignoreCommand avslutas med 0 (inget ändrat) och bygger annars. Jämförelsen görs mot senast
+        # deployade commit (VERCEL_GIT_PREVIOUS_SHA), så en push med flera commits inte tappar en tidigare
+        # ändring (Qodo på #601). Saknas den i klonen avslutas cat-file med fel och Vercel bygger.
+        bas = 'base="${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}"; git cat-file -e "$base^{commit}" && git diff --quiet "$base" HEAD -- .'
         vantat = {
-            "admin": "git diff --quiet HEAD^ HEAD -- .",
-            "ship": "git diff --quiet HEAD^ HEAD -- .",
+            "admin": bas,
+            "ship": bas,
             # build.mjs läser ../contracts, så en kontraktsändring ska bygga om Kommandobryggan.
-            "sites-admin": "git diff --quiet HEAD^ HEAD -- . ../contracts",
+            "sites-admin": bas + " ../contracts",
         }
         self.assertEqual(sorted(vantat), sorted(ROTAR))
         for rot, kommando in vantat.items():
