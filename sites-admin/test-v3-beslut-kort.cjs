@@ -70,4 +70,28 @@ assert.strictEqual(ctx.kort({ ...rad, beskrivning: null }).includes('beslut-samm
 const g = ctx.kort({ ...rad, kalla: 'godkannande', beskrivning: LANG });
 assert.ok(g.includes('data-lev-godk="approved"') && g.includes('data-beslut-detalj'), 'godkännandet får Detaljer när texten är förkortad');
 assert.ok(!ctx.kort({ ...rad, kalla: 'godkannande', beskrivning: kort }).includes('data-beslut-detalj'), 'kort text ger ingen extra knapp');
+// Qodo #616 (2): en kort text där domsordet följs av en parentes räknas som förkortad, eftersom parentesen
+// bara står i Detaljer. Kort utan egen Detaljer-knapp får då en.
+const kval = 'KÖR (endast intern test). Bygg en enkel sida.';
+const kq = ctx.samman(kval);
+assert.strictEqual(kq.dom, 'KÖR');
+assert.strictEqual(kq.kort, 'Bygg en enkel sida.');
+assert.strictEqual(kq.kortad, true, 'parentesen efter domsordet syns bara i Detaljer');
+for (const kalla of ['godkannande', 'bestallning', 'eskalering']) {
+  const h = ctx.kort({ ...rad, kalla, beskrivning: kval });
+  assert.ok(h.includes('data-beslut-detalj'), kalla + ': Detaljer finns när parentesen är borttagen');
+}
+assert.ok(ctx.detalj({ ...rad, beskrivning: kval }).includes('KÖR (endast intern test).'), 'Detaljer har parentesen');
+
+// Qodo #616 (1): styrelseärendets kort (41b-styrelse.js byter raden mot svarsknapparna) behåller Detaljer, så att ett
+// långt ärende går att läsa i sin helhet.
+const st = { ...rad, kalla: 'styrelse', id: U(9), beskrivning: LANG, svar: 'board_requests' };
+const sk = ctx.kort(st);
+assert.ok(sk.includes('data-bst-svar="godkänd"') && sk.includes('data-bst-svar="avslagen"') && sk.includes('data-bst-svar="frågad"'), 'styrelsens svarsknappar');
+assert.ok(sk.includes('data-beslut-detalj'), 'styrelseärendet har Detaljer');
+assert.ok(sk.includes('chip dom hog') && !sk.includes('Rådets röster'), 'styrelseärendet visar bara sammanfattningen');
+assert.ok(!sk.includes('Svara i nuvarande sida'), 'länken till gamla sidan är utbytt');
+assert.ok(/data-beslut-detalj>Detaljer →<\/button><span class="dampad" role="status"><\/span><\/div><\/div><\/article>$/.test(sk), 'kortet är välformat');
+const sd = ctx.detalj(st);
+for (const t of ['Rådets röster', 'Stoppvillkor', 'Affärspotential: Osäker']) assert.ok(sd.includes(t), 'Detaljer för styrelseärendet har hela texten: ' + t);
 console.log('test-v3-beslut-kort: ok');

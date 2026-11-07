@@ -57,7 +57,9 @@ function beslutSammanfattning(text){
  const t=typeof text==='string'?text.trim():'';
  const m=BESLUT_DOM_RE.exec(t),dom=m?BESLUT_DOM[m[1]]:'';
  const rest=(m?t.slice(m[0].length):t).trim(),platt=rest.replace(/\s+/g,' ');
- if(platt.length<=BESLUT_SAMMAN_MAX)return {dom,kort:platt,kortad:false};
+ // Är domsordet borttaget (kanske med en parentes som "(endast intern test)") räknas texten som förkortad, så att
+ // kort utan egen Detaljer-knapp får en och hela texten går att nå.
+ if(platt.length<=BESLUT_SAMMAN_MAX)return {dom,kort:platt,kortad:!!dom};
  // De två första meningarna: en mening slutar med . ! ? följt av blanksteg, eller vid en radbrytning.
  const satser=[],re=/[.!?…](?=\s|$)|\n+/g;let start=0,x;
  while(satser.length<2&&(x=re.exec(rest))){
