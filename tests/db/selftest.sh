@@ -179,6 +179,13 @@ n262=$(printf '%s\n' "$m262" | grep -c ' fångas av ' || true)
 v262=$(grep -cE '^select pg_temp\.(rott|mutera262)\(' "$DIR/beteende_262.sql")
 echo "mutationsprov 262: $n262/$v262"
 if [ "$n262" != "$v262" ]; then echo "mutationsprov 262: $n262 av $v262 mutationer fångades" >&2; exit 1; fi
+# 264: stillastående reservationer i växeln släpps som osaker med värsta fallet kvar i taket, med idempotens och
+# mutationsprov. Låset (två sessioner) prövas sist, i reservation_las_264.sh.
+m264=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/reservation_264.sql") || { echo "mutationsprov 264 misslyckades" >&2; exit 1; }
+n264=$(printf '%s\n' "$m264" | grep -c ' fångas av ' || true)
+v264=$(grep -cE '^select pg_temp\.(rott|mutera264)\(' "$DIR/reservation_264.sql")
+echo "mutationsprov 264: $n264/$v264"
+if [ "$n264" != "$v264" ]; then echo "mutationsprov 264: $n264 av $v264 mutationer fångades" >&2; exit 1; fi
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
 echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"
@@ -299,5 +306,8 @@ if ! sh "$DIR/v5_rattning_170.sh"; then fail=1; fi
 # Produktionsdriften ligger på 159. Bevisa separat att 169 inte råkar kräva
 # någon av de ännu ej installerade migrationerna 160--168.
 if ! sh "$DIR/retire_kain_159.sh"; then fail=1; fi
+# 264: släppet hoppar över en rad som en annan session håller (for update skip locked), med mutationsprov. Körs sist:
+# fixturen måste sparas för att den andra sessionen ska se den.
+if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
 exit $fail
 
