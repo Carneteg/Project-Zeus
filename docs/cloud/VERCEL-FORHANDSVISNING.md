@@ -166,7 +166,12 @@ Varje push till en `claude/*`-gren byggde förhandsvisningar för alla tre proje
   `HEAD^`) inom projektets mapp (för `sites-admin` även `../contracts`, som `build.mjs` läser). Vercel hoppar
   över bygget när kommandot avslutas med 0, alltså när inget i projektet ändrats sedan förra deployen. En push
   med flera commits tappar därför inte en tidigare ändring (Qodo på #601). Saknas commiten i Vercels klon
-  avslutas `git cat-file` med fel och Vercel bygger som förut.
+  returnerar kommandot uttryckligen **1**, så Vercel bygger. Även andra Git-fel normaliseras till 1;
+  bara en lyckad jämförelse utan ändringar ger 0. Exit 128 från `git cat-file` stoppar annars deploymenten
+  i `ignoreStep`, vilket hände för admin och ship på main `82531c6` (#640). Det felaktiga antagandet
+  infördes i #601 (`ca95785`); #640 ändrade inte kommandot.
+  `tests/test_vercel_ignore.py` kör kommandona ur alla tre konfigurationerna mot riktiga Git-repon,
+  inklusive ytlig klon och saknad tidigare deployment-commit. Proven ingår i obligatoriska Kontrakt-jobbet.
 - Gäller Vercels Git-deploy. Workflowets CLI-deploy för `zeus/*` påverkas inte.
 - Byggmaskinen (Settings → Build) ställs av ägaren i Vercel; Claudes Vercel-koppling når inte projekten.
 - Alla tre har också `"zeus-drift-godkand/*": false`. Drift-workflowet (#596) committar sina kvitto-grenar som
