@@ -226,7 +226,7 @@ class Forbered(unittest.TestCase):
         """Tobias 2026-11-07: grinden är listan supabase/migrations/DRIFT_JA.json. Ett nummer som väntar i
         STATUS.json men saknas i listan stoppas i forbered, före varje nyckel."""
         self.assertEqual(sorted(z.las_drift_ja()),
-                         ["237", "240", "243", "247", "248", "249", "250", "251", "252", "253"])
+                         ["237", "240", "243", "247", "248", "249", "250", "251", "252", "253", "261", "262", "263"])
         for nr in ("131", "222"):
             with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "står inte i supabase/migrations/DRIFT_JA"):
                 z.forbered([nr], self.status)
@@ -1273,7 +1273,9 @@ class Kartan(unittest.TestCase):
             status = rot / "supabase/migrations/STATUS.json"
             karta = rot / "sites-admin/v3/src/js/56-karta.js"
             status.write_text(fryst_text(), encoding="utf-8")
-            karta.write_text(z.KARTA.read_text(encoding="utf-8"), encoding="utf-8")
+            # Utgångsläget är kartan på 255 oavsett vad den riktiga kartan visar i dag (263 efter run 42370918870).
+            karta.write_text(re.sub(r" migration:'\d+',\n datum:'[^']*',", " migration:'255',\n datum:'2026-11-06',",
+                                    z.KARTA.read_text(encoding="utf-8"), count=1), encoding="utf-8")
             fore = karta.read_text(encoding="utf-8")
             self.assertIn(" migration:'255',\n datum:'2026-11-06',", fore)
             text = z.migrationsfil("237").read_text(encoding="utf-8")

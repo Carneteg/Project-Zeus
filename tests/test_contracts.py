@@ -1201,7 +1201,7 @@ class Leverantorer(unittest.TestCase):
             self.assertIn(k, ids)
             self.assertIn(f"('{k}',", sql)
         status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("261", status["ej_i_drift"])
+        self.assertIn("261", status["ej_i_drift"] + status["i_drift"])
         self.assertIn("261", status["driftordning"])
         sh = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
         self.assertIn('"$DIR/incidenter_261.sql"', sh)
