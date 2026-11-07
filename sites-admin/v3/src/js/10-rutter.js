@@ -157,7 +157,9 @@ function omritaOmMojligt(){
  if($('vy').querySelector?.('details[open] form'))return;
  return omritaAktuell();
 }
-setInterval(omritaOmMojligt,20000);
+// Cockpit läser samma samlade underlag var fjärde sekund; övriga vyer var tjugonde.
+let omritningsTick=0;
+setInterval(()=>{omritningsTick++;if(aktuellRutt?.id==='cockpit'||omritningsTick%5===0)omritaOmMojligt();},4000);
 // Fliken blir synlig igen: läs direkt i stället för att vänta upp till 20 s på gammal data.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();});
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));

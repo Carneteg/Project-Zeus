@@ -713,3 +713,13 @@ En plattform som "känns dyr" var dyr av ett skäl som ingen jämförelse tog up
 räkningen) från förhandsbyggen per `claude/*`-push, inte trafik eller funktioner. Hämta räkningen per tjänst
 (`list_billing_charges`, en vecka i taget, eftersom en månad överskrider verktygets gräns) innan en flytt
 föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`).
+
+## Cockpitens samstämmighet (2026-11-07, Codex)
+
+- Beräkna faktisk aktivitet per unikt uppdrag en gång och återanvänd objekten i
+  karta, centrum och kort. Leverantör, modell, projekt och molnkörning är olika
+  dimensioner, inte olika uppdrag. En global worker-puls är inte uppdragsbevis.
+- `agent_completed` avslutar ett agentsteg; workern kan därefter granska och
+  leverera. Uppdragets terminalstatus eller `task_finished` avslutar uppdraget.
+- Visuell åldring kan ändra hela vyn även när nätuppdateringen pausats för
+  textinmatning. Bevara oskickat utkast, fokus och textmarkering vid omritning.
