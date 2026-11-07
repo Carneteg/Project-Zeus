@@ -26,14 +26,16 @@ function arbNuHtml(d){
  const dig=pfVantar(p,r),vantar=rows.find(t=>t.status==='waiting_approval');
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
  const beslut='<a href="#beslut">Öppna beslutskön →</a>';
+ const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
+  +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
+ const okandNot=nu.lage==='okand'?' '+okandText:'';
  if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
   +(dig.length?' <span>Projektet har också något som väntar på dig.</span>':''));
- if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut);
+ if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
  if(dig.length){const a=arbVantarAtgard(dig[0],r,d.pid);
-  return ruta('vantar','<b>Väntar på dig.</b> '+esc(a.vad)+' <a href="'+esc(a.href)+'">'+esc(a.knapp)+' →</a>');}
+  return ruta('vantar','<b>Väntar på dig.</b> '+esc(a.vad)+' <a href="'+esc(a.href)+'">'+esc(a.knapp)+' →</a>'+okandNot);}
  if(nu.lage==='ko')return ruta('','<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag)));
- if(nu.lage==='okand')return ruta('','<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
-  +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.'));
+ if(nu.lage==='okand')return ruta('',okandText);
  const order=d.order?.fel?null:arbSenasteOrdrar(d.order?.data).sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))[0];
  if(order&&['stoppad','underkand'].includes(order.status))return ruta('stopp','<b>Senaste byggdelen '
   +(order.status==='stoppad'?'stoppades':'underkändes')+'.</b> Öppna Styrning för orsak och nästa steg.');

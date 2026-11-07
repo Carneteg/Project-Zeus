@@ -145,6 +145,15 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     const wait = setup(d); await wait.ctx.vy(P);
     assert(sektion(wait.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), 'uppdrag som väntar på godkännande är inte tomgång');
   }
+  // Qodo 6712568581: ett känt ägarbeslut får inte dölja okänd uppdragsaktivitet.
+  for (const partiell of [false, true]) {
+    const d = bas(); d.board_projects[0].waiting_on_owner = true;
+    if (partiell) d.agent_tasks = Array.from({length: 500}, (_, i) => ({id: U(1000+i), board_project_id: P, status: 'cancelled', goal: 'Tidigare uppdrag', created_at: T}));
+    const t = setup(d, partiell ? {} : {felTabell: 'agent_tasks'}); await t.ctx.vy(P);
+    const head = sektion(t.h(), 'arbHuvud');
+    assert(head.includes('Väntar på dig') && head.includes('href="#beslut"'), 'den kända ägaråtgärden finns kvar');
+    assert(head.includes('Okänt vad Zeus arbetar med') && head.includes(partiell ? 'fler än 500' : 'kunde inte läsas'), 'ägarväntan behåller förklaringen om okänd aktivitet');
+  }
   {
     const d = bas();
     d.agent_events = [
