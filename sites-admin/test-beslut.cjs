@@ -31,3 +31,8 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.beslutArgs(ID,'ja','  Kör 
 assert.strictEqual(ctx.beslutArgs(ID,'nej','').p_kommentar,null,'tom kommentar är null');
 assert(html.includes("sb.rpc('zeus_agarbeslut_svara',args)")&&html.includes("sb.from('zeus_agarbeslut')"),'sidan anropar bara det kontrakterade');
 console.log('PASS 183: beslutskön med Ja/Nej, escaping, okänt som okänt, kontrakterade anrop');
+
+const fulltext=Array.from({length:9},(_,i)=>`${i+1}. Fråga ${i+1}: `+'x'.repeat(700)+` ${i+1}: bekräfta`).join('\n')+'<script>unsafe</script>';
+const full=ctx.beslutHtml([{...fraga,detaljer:fulltext}],NU);
+for(let i=1;i<=9;i++)assert(full.includes(`${i}: bekräfta`),'alla nio bekräftelser syns');
+assert(full.includes('&lt;script&gt;unsafe&lt;/script&gt;')&&!full.includes('<script>unsafe</script>'),'fulltext HTML-escapas');

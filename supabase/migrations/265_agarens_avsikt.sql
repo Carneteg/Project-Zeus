@@ -776,6 +776,31 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke all on function zeus_avsikt_underlag(uuid, text[]) from public, anon, authenticated, service_role;
 
+-- Fullständig, okapad frågetext. Sammanfattningen och svarens underlag hålls separata.
+alter table zeus_agarbeslut add column if not exists detaljer text check (length(detaljer) <= 20000);
+
+create or replace function zeus_avsikt_fragetext(p_nycklar text[], p_underlag jsonb)
+returns text language plpgsql immutable set search_path = public as $$
+declare v_text text := ''; n record; i int := 0; j int; v_alt text; u jsonb;
+begin
+  for n in select * from zeus_avsikt_nycklar() where nyckel = any(p_nycklar) order by ordning loop
+    i := i + 1;
+    v_alt := '';
+    for j in 1 .. coalesce(cardinality(n.alternativ), 0) loop
+      v_alt := v_alt || ' ' || chr(96 + j) || ') ' || n.alternativ[j];
+    end loop;
+    v_text := v_text || E'\n' || i || '. ' || n.etikett || ' (' || n.nyckel || '): ' || n.fraga
+           || case when v_alt <> '' then v_alt || ', eller fritext.' else ' Fritext.' end;
+    u := p_underlag -> n.nyckel;
+    if u is not null then
+      v_text := v_text || E'\n   Underlag ur ' || (u ->> 'sokvag') || ': "' || (u ->> 'citat') || '". Zeus läsning: "'
+             || (u ->> 'text') || '". Den är inte sparad: skriv "' || i || ': bekräfta" om den stämmer, annars ditt svar.';
+    end if;
+  end loop;
+  return v_text;
+end $$;
+revoke all on function zeus_avsikt_fragetext(text[], jsonb) from public, anon, authenticated, service_role;
+
 -- EN samlad fråga per projekt med de okända nycklarna (p_nycklar begränsar, null = alla okända). Ingen ny fråga medan
 -- en är öppen, och tidigast 7 dagar efter ett Nej. Returnerar frågans id (den öppna om den finns) eller null. En
 -- nyckel med baslinjens läsning visar läsningen och citatet (zeus_avsikt_underlag). Saknar den öppna frågan en
@@ -788,13 +813,8 @@ declare
   v_okanda text[];
   v_id uuid;
   v_text text := '';
-  n record;
-  i int := 0;
-  j int;
-  v_alt text;
   fo zeus_avsikt_fraga_rad;
   v_underlag jsonb;
-  u jsonb;
 begin
   if zeus_avsikt_fore265() or p is null then
     return null;
@@ -831,29 +851,17 @@ begin
     return null;
   end if;
   v_underlag := zeus_avsikt_underlag(p, v_okanda);
-  for n in select * from zeus_avsikt_nycklar() where nyckel = any(v_okanda) order by ordning loop
-    i := i + 1;
-    v_alt := '';
-    for j in 1 .. coalesce(cardinality(n.alternativ), 0) loop
-      v_alt := v_alt || ' ' || chr(96 + j) || ') ' || n.alternativ[j];
-    end loop;
-    v_text := v_text || E'\n' || i || '. ' || n.etikett || ' (' || n.nyckel || '): ' || n.fraga
-           || case when v_alt <> '' then v_alt || ', eller fritext.' else ' Fritext.' end;
-    u := v_underlag -> n.nyckel;
-    if u is not null then
-      v_text := v_text || E'\n   Underlag ur ' || (u ->> 'sokvag') || ': "' || (u ->> 'citat') || '". Zeus läsning: "'
-             || (u ->> 'text') || '". Den är inte sparad: skriv "' || i || ': bekräfta" om den stämmer, annars ditt svar.';
-    end if;
-  end loop;
+  v_text := zeus_avsikt_fragetext(v_okanda, v_underlag);
   v_okanda := array(select z.nyckel from zeus_avsikt_nycklar() z where z.nyckel = any(v_okanda) order by z.ordning);
-  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation,
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, detaljer, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation,
                                risk, alternativ, bunt, kategori)
   values ('ovrigt', left(v_namn || ': ägarens avsikt (' || cardinality(v_okanda) || ' frågor)', 200),
           left('Zeus gissar aldrig affärsavsikten (Tobias 2026-11-07). Det här kan bara du svara på för ' || v_namn
                || '. Det som beror på svaren väntar; allt annat fortsätter.'
                || E'\nSvara Ja och skriv en rad per fråga i kommentaren: nummer eller nyckel, kolon och bokstav eller text, '
                || 'till exempel "3: a" eller "exit_agande: sälja till ett bolag när den vuxit". Du kan svara på några nu och resten senare.'
-               || E'\n' || v_text, 4000),  -- 265 (granskningen): instruktionen före frågorna, så att underlaget aldrig klipper bort den
+               || E'\nAlla numrerade frågor, citat och tolkningar står i fulltexten nedan.', 4000),
+          v_text, -- ingen left(): all frågetext och allt underlag visas, annars misslyckas hela insert
           'Varje rad sparas som ägarens avsikt med ditt svar som källa (historiken behålls). Det som väntade på svaret planeras.',
           'Inget sparas. Zeus frågar igen tidigast om 7 dagar; det som beror på svaren väntar.',
           'zeus', p, 'normal', 'Svara på det du vet nu; resten kan vänta.',
@@ -932,7 +940,8 @@ begin
       if t.varde ~* '^\s*bekräfta' then
         -- Ägaren bekräftar baslinjens läsning som frågan visade (granskningen av 265); utan underlag finns inget att
         -- bekräfta, och ordet sparas aldrig som avsikt.
-        continue when u is null;
+        continue when u is null or coalesce(length(u ->> 'text'), 0) = 0
+          or position(u ->> 'text' in coalesce(new.detaljer, '')) = 0;
         perform zeus_avsikt_spara(fr.project_id, t.nyckel, u ->> 'text', 'agaren',
                                   left('Tobias i beslutskön ' || to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD')
                                        || ': ' || left(t.rad, 200) || '. Bekräftade baslinjens läsning med citatet ur '
@@ -1967,14 +1976,17 @@ begin
        or not (select nycklar @> array['intaktsmodell', 'exit_agande'] from zeus_avsikt_fraga_rad where agarbeslut_id = q) then
       m[6] := 'frågan tog inte med de citerade nycklarna: '
               || coalesce((select array_to_string(nycklar, ',') from zeus_avsikt_fraga_rad where agarbeslut_id = q), 'ingen');
+    elsif (select detaljer from zeus_agarbeslut where id = q) is distinct from
+          (select zeus_avsikt_fragetext(nycklar, underlag) from zeus_avsikt_fraga_rad where agarbeslut_id = q) then
+      m[6] := 'fulltexten skiljer sig från svarens underlag';
     elsif exists (select 1 from zeus_projekt_avsikt where project_id = pm) then
       m[6] := 'en citerad läsning sparades som ägarens avsikt utan hans bekräftelse';
     elsif (select underlag #>> '{exit_agande,citat}' from zeus_avsikt_fraga_rad where agarbeslut_id = q) is distinct from 'Piloten körs med tio testare i Göteborg'
        or (select underlag #>> '{intaktsmodell,analys_id}' from zeus_avsikt_fraga_rad where agarbeslut_id = q) is distinct from a.id::text
        or position('Underlag ur README.md: "Piloten körs med tio testare i Göteborg". Zeus läsning: "Sälja bolaget om två år."'
-                   in (select forklaring from zeus_agarbeslut where id = q)) = 0
-       or position('5: bekräfta' in (select forklaring from zeus_agarbeslut where id = q)) = 0 then
-      m[6] := 'frågan visar inte baslinjens läsning med citatet: ' || left((select forklaring from zeus_agarbeslut where id = q), 300);
+                   in (select detaljer from zeus_agarbeslut where id = q)) = 0
+       or position('5: bekräfta' in (select detaljer from zeus_agarbeslut where id = q)) = 0 then
+      m[6] := 'frågan visar inte baslinjens läsning med citatet: ' || left((select detaljer from zeus_agarbeslut where id = q), 300);
     end if;
     insert into board_projects (name, thesis, status) values ('Avsikt 265 känd', 'Prov för 265.', 'aktiv') returning id into p6;
     for k in select nyckel from zeus_avsikt_nycklar() loop
@@ -1986,8 +1998,8 @@ begin
 
     -- 7. Hemsida och adminsida står i samma kort; inget kort för en adminsida; en plandel som beror på adminsidan väntar.
     if not exists (select 1 from zeus_avsikt_fraga_rad where agarbeslut_id = q and nycklar @> array['hemsida', 'adminsida'])
-       or position('Adminsida (adminsida)' in (select forklaring from zeus_agarbeslut where id = q)) = 0
-       or position('Hemsida (hemsida)' in (select forklaring from zeus_agarbeslut where id = q)) = 0 then
+       or position('Adminsida (adminsida)' in (select detaljer from zeus_agarbeslut where id = q)) = 0
+       or position('Hemsida (hemsida)' in (select detaljer from zeus_agarbeslut where id = q)) = 0 then
       m[7] := 'hemsida och adminsida står inte i den samlade frågan';
     elsif exists (select 1 from zeus_kanvas_kort where project_id = pm) then
       m[7] := 'ett kort skapades fast adminsidan och hemsidan är okända';
@@ -2212,6 +2224,26 @@ begin
     perform set_config('request.jwt.claims', '', true);
 
     -- 12. Svaret i beslutskön (ägarens session). I direkt SQL: falska ägarclaims nekas.
+    -- Regression: lagrat underlag utan motsvarande synlig fulltext kan inte bekräftas.
+    if v_agare then
+      insert into board_projects (name, thesis, status) values ('Dolt underlag 265', 'Regression.', 'aktiv') returning id into pn;
+      insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, kategori, bunt)
+      values ('ovrigt', 'Prov: dold avsikt', 'Ingen tolkning visas.', 'Svara', 'Avstå', 'zeus', pn, 'riktning', 'agarens_avsikt')
+      returning id into q3;
+      perform set_config('zeus.avsikt_fn', '1', true);
+      insert into zeus_avsikt_fraga_rad (agarbeslut_id, project_id, nycklar, underlag)
+      values (q3, pn, array['exit_agande'], jsonb_build_object('exit_agande',
+        jsonb_build_object('text', 'Sälja bolaget utan visat underlag.', 'sokvag', 'README.md', 'citat', 'Ett citat.')));
+      perform set_config('zeus.avsikt_fn', '', true);
+      perform set_config('request.jwt.claims', agare, true);
+      perform zeus_agarbeslut_svara(q3, 'ja', '1: bekräfta');
+      perform set_config('request.jwt.claims', '', true);
+      if (select status from zeus_agarbeslut where id = q3) is distinct from 'verkstalld' then
+        m[12] := 'regressionens ägarsvar nådde inte triggern';
+      elsif exists (select 1 from zeus_projekt_avsikt where project_id = pn and nyckel = 'exit_agande') then
+        m[12] := 'en dold tolkning sparades vid bekräfta';
+      end if;
+    end if;
     perform set_config('request.jwt.claims', agare, true);
     begin
       perform zeus_agarbeslut_svara(q, 'ja', E'1: En app för möten i riktiga rum\n2: vuxna i Stockholm; 8: a, med väntelista\n9: c\n3: bekräfta\n4: bekräfta\nokänd: x');
@@ -2318,7 +2350,7 @@ begin
          or not exists (select 1 from zeus_agarbeslut x join zeus_avsikt_fraga_rad fr on fr.agarbeslut_id = x.id
                          where x.project_id = pm and x.status = 'vantar' and 'exit_agande' = any(fr.nycklar)
                            and fr.underlag #>> '{exit_agande,citat}' = 'Piloten körs med tio testare i Göteborg'
-                           and position('Zeus läsning: "Sälja bolaget om två år."' in x.forklaring) > 0) then
+                           and position('Zeus läsning: "Sälja bolaget om två år."' in x.detaljer) > 0) then
         m[13] := 'efter Proceed ligger inte exakt en fråga med baslinjens läsning och citatet hos ägaren';
       end if;
     end if;

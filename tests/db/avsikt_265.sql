@@ -123,7 +123,7 @@ select pg_temp.mutera265('zeus_avsikt_fraga(uuid,text[])', '''agarens_avsikt'', 
 rollback;
 -- H. Frågan visar inte baslinjens läsning och citatet: prov 6 rött.
 begin;
-select pg_temp.mutera265('zeus_avsikt_fraga(uuid,text[])', 'u := v_underlag -> n.nyckel;', 'u := null;', array[6], 'inget underlag i frågan');
+select pg_temp.mutera265('zeus_avsikt_fragetext(text[],jsonb)', 'u := p_underlag -> n.nyckel;', 'u := null;', array[6], 'inget underlag i frågan');
 rollback;
 -- I. En plandel som beror på en okänd avsikt väntar inte: prov 7 rött.
 begin;
@@ -232,4 +232,33 @@ rollback;
 begin;
 select pg_temp.mutera265('zeus_avsikt_fraga(uuid,text[])', E'besvarad_at > now() - interval ''7 days'') then\n    return null;', E'false) then\n    return null;',
                          array[12], 'ingen paus efter Nej', true);
+rollback;
+
+-- Regression: nio maximalt fyllda nycklar får inte kapas före bekräftelsen.
+begin;
+do $$
+declare keys text[]; evidence jsonb; fulltext text; n record;
+begin
+  select array_agg(nyckel order by ordning), jsonb_object_agg(nyckel,
+    jsonb_build_object('text', nyckel || repeat('t', 280), 'sokvag', 'docs/DECISIONS/' || repeat('s', 280),
+                       'citat', nyckel || repeat('c', 130))) into keys, evidence from zeus_avsikt_nycklar();
+  fulltext := zeus_avsikt_fragetext(keys, evidence);
+  if length(fulltext) <= 4000 or length(fulltext) > 20000 then raise exception '265: maxfixturen provar inte fulltextgränsen'; end if;
+  for n in select * from zeus_avsikt_nycklar() loop
+    if position(n.ordning || '. ' || n.etikett || ' (' || n.nyckel || ')' in fulltext) = 0
+       or position(evidence #>> array[n.nyckel, 'text'] in fulltext) = 0
+       or position(evidence #>> array[n.nyckel, 'citat'] in fulltext) = 0
+       or position(n.ordning || ': bekräfta' in fulltext) = 0 then
+      raise exception '265: nyckel % eller dess underlag doldes', n.nyckel;
+    end if;
+  end loop;
+end $$;
+rollback;
+
+-- Den nya servergrinden måste fånga bekräftelse av dolt underlag också genom ägarens session.
+begin;
+select pg_temp.mutera265('zeus_avsikt_svar()',
+  $old$continue when u is null or coalesce(length(u ->> 'text'), 0) = 0
+          or position(u ->> 'text' in coalesce(new.detaljer, '')) = 0;$old$,
+  'continue when u is null;', array[12], 'dold tolkning kan bekräftas', true);
 rollback;

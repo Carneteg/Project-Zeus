@@ -34,6 +34,7 @@ function beslutKort(b){
   +'<div class="row row-mellan"><strong>'+esc(b.rubrik)+'</strong>'+uxChip(BESLUT_LAGE[b.status]||'okand',BESLUT_STATUS[b.status]||b.status)+'</div>'
   +'<p class="muted">'+esc(BESLUT_TYP[b.typ]||b.typ)+(b.migration?' · migration '+esc(b.migration):'')+' · frågat av '+esc(b.fragat_av)+' '+esc(beslutTid(b.skapad_at))+'</p>'
   +'<p class="bs-forklaring">'+esc(b.forklaring)+'</p>'
+  +(b.detaljer?'<div class="bs-forklaring" data-avsikt-fulltext>'+esc(b.detaljer)+'</div>':'')
   +'<div class="bs-rad"><b>Om du säger ja</b><span>'+esc(b.vid_ja)+'</span></div>'
   +'<div class="bs-rad"><b>Om du säger nej</b><span>'+esc(b.vid_nej)+'</span></div>'+kostnad;
  if(b.status==='vantar'){
