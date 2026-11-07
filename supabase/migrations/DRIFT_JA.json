@@ -60,6 +60,16 @@
       "datum": "2026-11-07",
       "citat": "merge 628 and 625 and yes to 261.",
       "kalla": "Tobias i chatten 2026-11-07, ordagrant. Körs efter mergen av #625 och före 262 (#629)."
+    },
+    "262": {
+      "datum": "2026-11-07",
+      "citat": "merge 630, yes to 263, merge 629 and yes to 262",
+      "kalla": "Tobias i chatten 2026-11-07, ordagrant. Körs efter 261 (granskningen av #629) och efter mergen av #629."
+    },
+    "263": {
+      "datum": "2026-11-07",
+      "citat": "merge 630, yes to 263, merge 629 and yes to 262",
+      "kalla": "Tobias i chatten 2026-11-07, ordagrant. desktop_agent_v1_2.py från #627 är på main före körningen."
     }
   }
 }
