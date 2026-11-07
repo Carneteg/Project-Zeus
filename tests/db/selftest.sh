@@ -159,6 +159,13 @@ n251=$(printf '%s\n' "$m251" | grep -c ' fångas av ' || true)
 v251=$(grep -cE '^select pg_temp\.(rott|mutera251)\(' "$DIR/nasta_atgard_251.sql")
 echo "mutationsprov 251: $n251/$v251"
 if [ "$n251" != "$v251" ]; then echo "mutationsprov 251: $n251 av $v251 mutationer fångades" >&2; exit 1; fi
+# 261: Zeus utreder sina egna tekniska fel (Tobias 2026-11-07): ärende -> utredning, samma fel två gånger -> utredning,
+# systematiskt CI-fel och stoppvaktens felkö, med idempotens och mutationsprov.
+m261=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/incidenter_261.sql") || { echo "mutationsprov 261 misslyckades" >&2; exit 1; }
+n261=$(printf '%s\n' "$m261" | grep -c ' fångas av ' || true)
+v261=$(grep -cE '^select pg_temp\.(rott|mutera261)\(' "$DIR/incidenter_261.sql")
+echo "mutationsprov 261: $n261/$v261"
+if [ "$n261" != "$v261" ]; then echo "mutationsprov 261: $n261 av $v261 mutationer fångades" >&2; exit 1; fi
 # 250: planeraren läser projektets repo; saknad källa blir ett uppdrag, inte ett avslag (Tobias 2026-11-06), med mutationsprov.
 m250=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/kallatkomst_250.sql") || { echo "mutationsprov 250 misslyckades" >&2; exit 1; }
 n250=$(printf '%s\n' "$m250" | grep -c ' fångas av ' || true)
