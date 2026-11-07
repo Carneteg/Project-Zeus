@@ -1422,11 +1422,40 @@ def _jamfor(gh, bas, sha):
     return j
 
 
+KVITTO_MD = re.compile(r"^docs/reviews/MIGRATION-[0-9]{3}-DRIFT-(STOPP-)?[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$")
+
+
+def _kvittofiler(lista, var):
+    """Filnamnen i en commit eller jämförelse från GitHub, när varje fil är en kvittofil som lagts till eller
+    ändrats på plats. Status renamed, removed, copied, changed och okänd status stoppar, liksom
+    previous_filename, så att en commit inte kan döpa om en kodfil till en kvittosökväg eller ta bort STATUS.json
+    eller kartan. Ett kvitto i docs/reviews ska vara nytt (added); de övriga filerna finns redan (modified)."""
+    if not isinstance(lista, list) or not lista:
+        raise Stopp("%s har inga filer" % var)
+    ut = []
+    for f in lista:
+        f = f if isinstance(f, dict) else {}
+        namn, status = f.get("filename"), f.get("status")
+        if not isinstance(namn, str) or not TILLATNA_KVITTOFILER.match(namn):
+            raise Stopp("kvittogrenen ändrar filer utanför kvittolistan (%s)" % var)
+        if f.get("previous_filename") or status not in ("added", "modified"):
+            raise Stopp("kvittogrenen har en fil med status %s i %s; bara added och modified godtas" % (
+                str(status)[:20] if not f.get("previous_filename") else "renamed", var))
+        if (status == "added") != bool(KVITTO_MD.match(namn)):
+            raise Stopp("kvittogrenen har %s med status %s i %s; kvitton läggs till, övriga filer ändras" % (
+                namn, status, var))
+        ut.append(namn)
+    if len(set(ut)) != len(ut):
+        raise Stopp("kvittogrenen har samma fil två gånger i %s" % var)
+    return ut
+
+
 def prova_kvittogren(gh, sha, bas, nummer, run_id):
     """Prövar att kvittogrenens spets sha är exakt en kvittocommit ovanpå körningens commit bas (head_sha, som
     jobbet kvitto checkade ut och committade ovanpå), och att PR:en mot main bara får kvittofilerna:
     1. commiten sha har exakt en förälder, och den är bas;
-    2. GET /compare/bas...sha: exakt en commit (sha), status ahead, och varje fil står i TILLATNA_KVITTOFILER;
+    2. GET /compare/bas...sha: exakt en commit (sha), status ahead, och varje fil står i TILLATNA_KVITTOFILER med
+       status added (kvitton) eller modified (övriga) och utan previous_filename (_kvittofiler);
     3. GET /compare/main...sha: exakt en commit före main. Då är bas en förfader till main (main kan ha gått
        vidare efter körningen), sammanslagningsbasen är bas, och det PR:en visar är samma filer som i steg 2;
     4. varje nummer har exakt ett kvitto, och kvittot nämner run_id, repot och migrationens fil.
@@ -1446,15 +1475,13 @@ def prova_kvittogren(gh, sha, bas, nummer, run_id):
     commits = [(c or {}).get("sha") for c in j.get("commits") or []]
     if j.get("status") != "ahead" or j.get("ahead_by") != 1 or j.get("total_commits") != 1 or commits != [sha]:
         raise Stopp("kvittogrenen har inte exakt en commit ovanpå körningens commit")
-    filer = [(f or {}).get("filename") for f in j.get("files") or []]
-    if not filer or any(not isinstance(f, str) or not TILLATNA_KVITTOFILER.match(f) for f in filer):
-        raise Stopp("kvittogrenen ändrar filer utanför kvittolistan")
-    egna = sorted((f or {}).get("filename") for f in commit.get("files") or [])
-    if egna != sorted(filer):
+    filer = _kvittofiler(j.get("files"), "jämförelsen mot körningens commit")
+    egna = _kvittofiler(commit.get("files"), "kvittocommiten")
+    if sorted(egna) != sorted(filer):
         raise Stopp("kvittocommitens filer och jämförelsen mot körningens commit skiljer sig")
     m = _jamfor(gh, "main", sha)
     if m.get("ahead_by") != 1 or [(c or {}).get("sha") for c in m.get("commits") or []] != [sha] \
-            or sorted((f or {}).get("filename") for f in m.get("files") or []) != sorted(filer):
+            or sorted(_kvittofiler(m.get("files"), "jämförelsen mot main")) != sorted(filer):
         raise Stopp("kvittogrenen är inte exakt en kvittocommit ovanpå main (körningens commit finns inte på main?)")
     stopp = False
     for nr in nummer:

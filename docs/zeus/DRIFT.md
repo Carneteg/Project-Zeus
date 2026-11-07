@@ -19,7 +19,8 @@ Ingen automatisk klassning. Grindarna är fyra:
 3. **Torrkörningen** (begin … rollback, med vakten för transaktionen).
 4. **Självtesterna** N/N i torrkörningen och i drift, och kontrollerna efter apply.
 
-253 kräver dessutom, som förut, Tobias ja på `drift_migration` i beslutskön inom 24 timmar (se nedan). Flödet är det
+253 körs med Tobias ja på `drift_migration` i beslutskön (svar ja, inom 24 timmar). Utan det loggar 253:s DDL-vakt
+körningen som ett incidentärende, men stoppar den inte (se nedan). Flödet är det
 i [SAMARBETE.md](../SAMARBETE.md), "Drift av migrationer från 2026-11-04". Kvittot följer
 [DRIFTKVITTO.md](../DRIFTKVITTO.md).
 
@@ -140,6 +141,10 @@ Gick kvittogrenen att pusha men inte PR:en att skapa, kan migrationen inte köra
      - `GET /compare/<head_sha>...<gren>` visar exakt en commit och bara kvittofiler;
      - `GET /compare/main...<gren>` visar exakt en commit före main och samma filer. Det är det PR:en kommer
        att visa, och det betyder att `head_sha` finns på main;
+     - i commiten och i båda jämförelserna har varje fil status `added` (kvittot i `docs/reviews/`) eller
+       `modified` (STATUS.json, kartan och de byggda sidorna), och ingen har `previous_filename`. `renamed`,
+       `removed`, `copied`, `changed` och okänd status stoppar, så att en commit inte kan döpa om en kodfil till
+       en kvittosökväg eller ta bort en fil i listan;
    - att varje nummer har exakt ett kvitto, och att det nämner run-id:t, repot och migrationens fil.
 
    Sedan öppnar jobbet PR:en, eller återanvänder den som redan finns. Ett STOPP-kvitto blir ett utkast.

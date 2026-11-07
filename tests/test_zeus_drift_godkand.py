@@ -1127,7 +1127,8 @@ class Publicering(unittest.TestCase):
                         "head_sha": MAIN}
         gh.grenar[self.GREN] = self.SHA1
         kvitto = "docs/reviews/MIGRATION-131-DRIFT-2026-11-07.md"
-        filer = [{"filename": kvitto}, {"filename": "supabase/migrations/STATUS.json"}]
+        filer = [{"filename": kvitto, "status": "added"},
+                 {"filename": "supabase/migrations/STATUS.json", "status": "modified"}]
         gh.commits[self.SHA1] = {"parents": [{"sha": MAIN}], "commit": {"message": "Kvitto: 131 i drift (zeus-drift-"
                                                                                     "godkand run %s)" % RUN},
                                  "files": filer}
@@ -1163,17 +1164,18 @@ class Publicering(unittest.TestCase):
             "inte körningens commit": lambda gh, kv: gh.commits[self.SHA1].update(parents=[{"sha": "e" * 40}]),
             "saknar head_sha": lambda gh, kv: gh.runs[RUN].pop("head_sha"),
             "utanför kvittolistan": lambda gh, kv: gh.jamforelser["%s...%s" % (MAIN, self.SHA1)]["files"].append(
-                {"filename": "x.py"}),
+                {"filename": "x.py", "status": "modified"}),
             "filer och jämförelsen": lambda gh, kv: gh.commits[self.SHA1]["files"].append(
-                {"filename": "sites-admin/index.html"}),
-            "0 kvitton för 131": lambda gh, kv: [x.update(files=[{"filename": "supabase/migrations/STATUS.json"}])
+                {"filename": "sites-admin/index.html", "status": "modified"}),
+            "0 kvitton för 131": lambda gh, kv: [x.update(files=[{"filename": "supabase/migrations/STATUS.json",
+                                                                  "status": "modified"}])
                                                  for x in (gh.commits[self.SHA1],
                                                            gh.jamforelser["%s...%s" % (MAIN, self.SHA1)],
                                                            gh.jamforelser["main...%s" % self.SHA1])],
             "ovanpå main": lambda gh, kv: gh.jamforelser["main...%s" % self.SHA1].update(
                 ahead_by=2, commits=[{"sha": "e" * 40}, {"sha": self.SHA1}]),
-            "ovanpå main ": lambda gh, kv: gh.jamforelser["main...%s" % self.SHA1]["files"].append(
-                {"filename": "scripts/x.py"}),
+            "utanför kvittolistan .jämförelsen mot main.": lambda gh, kv: gh.jamforelser[
+                "main...%s" % self.SHA1]["files"].append({"filename": "scripts/x.py", "status": "modified"}),
             "stämmer inte": lambda gh, kv: gh.filer.update({kv: gh.filer[kv].replace(RUN, "987654321")}),
             "kvittomeddelande": lambda gh, kv: gh.commits[self.SHA1]["commit"].update(message="hej"),
         }
@@ -1203,6 +1205,55 @@ class Publicering(unittest.TestCase):
         self.assertEqual(gh.prs, [])
         self.assertFalse([a for a in gh.anrop if a[0] == "POST"])
 
+    def andra_filstatus(self, gh, var, andra):
+        """Ändrar filerna i en av de tre listorna (commiten, jämförelsen mot körningen, jämförelsen mot main)."""
+        lista = {"commit": gh.commits[self.SHA1], "bas": gh.jamforelser["%s...%s" % (MAIN, self.SHA1)],
+                 "main": gh.jamforelser["main...%s" % self.SHA1]}[var]
+        andra(lista["files"])
+
+    FILFALL = {
+        # En kodfil döps om till en kvittosökväg: filename står i listan, men det är scripts/… som försvinner.
+        "renamed": lambda filer: filer.__setitem__(0, {
+            "filename": filer[0]["filename"], "status": "renamed",
+            "previous_filename": "scripts/zeus_drift_godkand.py"}),
+        # Samma sak där bara previous_filename avslöjar det.
+        "previous_filename": lambda filer: filer[0].update(previous_filename="scripts/zeus_drift_godkand.py"),
+        # En fil i listan tas bort.
+        "removed": lambda filer: filer.append({"filename": "sites-admin/index.html", "status": "removed"}),
+        "removed STATUS.json": lambda filer: filer[1].update(status="removed"),
+        "copied": lambda filer: filer.__setitem__(0, {
+            "filename": filer[0]["filename"], "status": "copied",
+            "previous_filename": "docs/reviews/MIGRATION-130-DRIFT-2026-11-05.md"}),
+        "changed": lambda filer: filer[1].update(status="changed"),
+        "okänd status": lambda filer: filer[1].pop("status"),
+        "kvitto som ändras": lambda filer: filer[0].update(status="modified"),
+        "STATUS.json som läggs till": lambda filer: filer[1].update(status="added"),
+    }
+
+    def test_filstatus_i_kvitto_igen(self):
+        """Granskningen av d9f26886: bara status added (kvitton) och modified (övriga), utan previous_filename,
+        i commiten och i båda jämförelserna. Ingen PR skapas annars."""
+        for var in ("commit", "bas", "main"):
+            for namn, andra in self.FILFALL.items():
+                with self.subTest(var=var, fall=namn):
+                    gh, _ = self.igen_gh()
+                    self.andra_filstatus(gh, var, andra)
+                    with self.assertRaisesRegex(z.Stopp, "status|kvitton läggs till"):
+                        z.kvitto_igen(gh, ["131"], RUN)
+                    self.assertEqual(gh.prs, [])
+                    self.assertFalse([a for a in gh.anrop if a[0] == "POST"])
+
+    def test_filstatus_nar_kvitto_pr_ateranvander_grenen(self):
+        for var in ("commit", "bas", "main"):
+            for namn, andra in self.FILFALL.items():
+                with self.subTest(var=var, fall=namn):
+                    gh, _ = self.igen_gh()
+                    self.andra_filstatus(gh, var, andra)
+                    with mock.patch.object(z.subprocess, "run", side_effect=AssertionError("ingen git")):
+                        with self.assertRaisesRegex(z.Stopp, "status|kvitton läggs till"):
+                            z.kvitto_pr(gh, self.kvitton(), "gh-prov", [])
+                    self.assertEqual(gh.prs, [])
+
     def test_kvitto_pr_provar_en_gren_som_redan_finns(self):
         """Granskningen av 890c0d84: samma prövning när kvitto_pr återanvänder en gren som redan finns."""
         gh, _ = self.igen_gh()
@@ -1219,7 +1270,7 @@ class Publicering(unittest.TestCase):
         stopp = "docs/reviews/MIGRATION-131-DRIFT-STOPP-2026-11-07.md"
         for x in (gh.commits[self.SHA1], gh.jamforelser["%s...%s" % (MAIN, self.SHA1)],
                   gh.jamforelser["main...%s" % self.SHA1]):
-            x["files"] = [{"filename": stopp}]
+            x["files"] = [{"filename": stopp, "status": "added"}]
         gh.commits[self.SHA1]["commit"]["message"] = "STOPP: migration 131 installerad men inte godkänd"
         gh.filer[stopp] = gh.filer.pop(kv)
         z.kvitto_igen(gh, ["131"], RUN)

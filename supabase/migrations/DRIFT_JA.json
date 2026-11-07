@@ -1,5 +1,5 @@
 {
-  "beskrivning": "Tobias ja per migration för zeus-drift-godkand. Bara nummer här får köras av workflowet; jobbet forbered vägrar andra, och jobbet kor läser listan igen från github.sha. C-listad (supabase/migrations/): bara Tobias ändrar listan. 253 kräver dessutom Tobias ja på drift_migration i beslutskön inom 24 timmar.",
+  "beskrivning": "Tobias ja per migration för zeus-drift-godkand. Bara nummer här får köras av workflowet; jobbet forbered vägrar andra, och jobbet kor läser listan igen från github.sha. C-listad (supabase/migrations/): bara Tobias ändrar listan. 253 körs med Tobias ja på drift_migration i beslutskön (svar ja, inom 24 timmar); utan det loggar 253:s DDL-vakt körningen som ett incidentärende, men stoppar den inte.",
   "beslut_utan_vantan": {
     "datum": "2026-11-07",
     "citat": "det är okej att den inte väntar på mig",
