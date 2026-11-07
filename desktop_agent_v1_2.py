@@ -1177,6 +1177,10 @@ NOTES = []
 FETCHED_URLS = {}
 TASK_STATE_REF = {"state": None}
 
+# 263: the task state refers to the goal instead of repeating it. The goal is
+# in the USER GOAL block (agent step) and in ORIGINAL GOAL (verifier).
+GOAL_REF = "se målet ovan (USER GOAL / ORIGINAL GOAL)"
+
 
 MAX_NOTES = 40
 MAX_NOTE_CHARS = 600
@@ -2067,8 +2071,11 @@ def _run_agent(
                 pass
 
     history = []
+    # 263: the goal is sent once per call, in its own block (ask_agent) or as
+    # ORIGINAL GOAL (verify_completion). The task state only refers to it, so
+    # a long goal (a 600k-character baseline) is not sent three times.
     task_state = {
-        "goal": goal,
+        "goal": GOAL_REF,
         "status": "running",
         "current_step": 0,
         "successful_actions": 0,
@@ -2080,7 +2087,7 @@ def _run_agent(
         "recovery_hint": None,
         "completed_requirements": [],
         "completed_actions": [],
-        "remaining_requirements": [goal],
+        "remaining_requirements": [GOAL_REF],
         "do_not_repeat": [],
         "verification_needed": [],
         "repeated_action_count": 0,
@@ -2313,7 +2320,7 @@ def _run_agent(
 
             if verification["verified"]:
                 task_state["status"] = "completed"
-                task_state["completed_requirements"] = [goal]
+                task_state["completed_requirements"] = [GOAL_REF]
                 task_state["remaining_requirements"] = []
                 print("TASK COMPLETE")
                 print(args["summary"])
