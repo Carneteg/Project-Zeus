@@ -2336,6 +2336,102 @@
       "status": "migration 229",
       "sites": "att_bygga",
       "anmarkning": "50 kr: lägsta budget för en ny byggorder som Zeus bedömer som stor (koda-stor), aldrig mer än planens återstående byggbudget. 0 = inget golv."
+    },
+    {
+      "id": "utredning.tak_sek",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.tak_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.tak_sek"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "20 kr (1–500): kostnadstaket för en utredning av ett tekniskt ärende (261), inom det gemensamma månadstaket. Grinden är zeus_vaxel_zz_utredning_guard på växelns reservation. Ett tak: klass C."
+    },
+    {
+      "id": "utredning.max_forsok",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.max_forsok"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.max_forsok"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "2 (0–3, 0 = av): så många utredningsförsök gör Zeus per ärende (261); därefter står ärendet kvar som loggat med utfallet. En klar utredning startas aldrig om. Skyddet mot loopar: klass C."
+    },
+    {
+      "id": "utredning.system_ci_antal",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.system_ci_antal"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.system_ci_antal"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "3 (2–20): så många ordrar i samma projekt med samma röda CI-jobb inom utredning.system_ci_timmar, hos minst två byggleverantörer eller i minst två delar, gör felet systematiskt (261): kedjans eller mallens, inte byggarens."
+    },
+    {
+      "id": "utredning.system_ci_timmar",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.system_ci_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.system_ci_timmar"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "24 timmar (1–168): fönstret för ett systematiskt CI-fel (261)."
+    },
+    {
+      "id": "utredning.sammanfattning_timmar",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.sammanfattning_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.sammanfattning_timmar"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "24 timmar (1–168): öppna ärenden äldre än så samlas i en sammanfattning om dagen (ett informationsärende) i stället för en fråga per ärende (261)."
+    },
+    {
+      "id": "utredning.tillfalligt_max",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.tillfalligt_max"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.tillfalligt_max"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "2 (0–3, 0 = av): så många gånger kör Zeus själv igen ett uppdrag i felkön med ett tillfälligt fel (HTTP 5xx, leverantörsfel, inaktuell budgetspärr) innan stoppvakten tar det (261). Skyddet mot loopar: klass C."
     }
   ],
   "ej_styrande_kolumner": {
