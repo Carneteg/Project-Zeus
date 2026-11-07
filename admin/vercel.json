@@ -4,7 +4,8 @@
     "deploymentEnabled": {
       "zeus/b-*": false,
       "zeus/*": false,
-      "claude/*": false
+      "claude/*": false,
+      "zeus-drift-godkand/*": false
     }
   },
   "ignoreCommand": "base=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; git cat-file -e \"$base^{commit}\" && git diff --quiet \"$base\" HEAD -- .",

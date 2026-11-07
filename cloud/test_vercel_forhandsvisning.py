@@ -250,8 +250,10 @@ class VercelJson(unittest.TestCase):
                 self.assertIs(regler["zeus/b-*"], False)
                 # Vercel deployar om minst en matchande regel är true; ingen regel får vara true eller täcka main.
                 self.assertEqual(set(regler.values()), {False})
-                # claude/* får stängas av för att spara byggminuter (Tobias 2026-11-07); inget annat prefix.
-                self.assertTrue(all(k.startswith(("zeus/", "claude/")) for k in regler))
+                # claude/* får stängas av för att spara byggminuter, och zeus-drift-godkand/* eftersom
+                # driftkvittonas commit-identitet inte är med i Vercel-teamet (Tobias 2026-11-07); inget annat prefix.
+                self.assertTrue(all(k.startswith(("zeus/", "claude/", "zeus-drift-godkand/")) for k in regler))
+                self.assertIs(regler["zeus-drift-godkand/*"], False)
                 self.assertNotIn("main", regler)
                 self.assertIn("headers", conf)
 
