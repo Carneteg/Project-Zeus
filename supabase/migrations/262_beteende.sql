@@ -29,7 +29,9 @@
 --    provfall) minst larande.forsok_min gånger (3) på 30 dagar en lärdom (hypotes; verifierad vid 5 ordrar på 2 dagar,
 --    som förut), med en fast åtgärd per signatur. Spärrar, miljöfel och 261:s systematiska CI-fel (felsignaturen
 --    system_ci, eller fältet systemfel när det finns: det läses ur to_jsonb, så 262 kräver inte 261) räknas inte mot
---    byggarna. En sådan lärdom föråldras när 5 försök av samma uppgiftstyp godkänns efter den.
+--    byggarna. En sådan lärdom föråldras när 5 försök av samma uppgiftstyp godkänns efter den. zeus_insikter (105)
+--    anger en sådan lärdoms belägg som zeus_forsok och eftermäter ett infört förslag mot byggförsöken med samma
+--    signatur (uppgiftstyp, felsignatur och klass); äldre lärdomar visas och mäts som förut.
 -- 4. Beteendevakten, varje timme. Granskningens huvudregler som SQL-kontroller (zeus_beteende_<kontroll>):
 --      leverans            ingen godkänd order på beteende.leverans_timmar (24) medan minst beteende.leverans_min_fel
 --                          (3) byggförsök misslyckas;
@@ -50,8 +52,8 @@
 --    och bevisen) för Kommandobryggan. Gränserna är inställningar.
 --
 -- Ersatta funktioner, kopierade i sin helhet ur sin senaste definition (ändringarna märkta 262): zeus_workflow_dispatch
--- (214), zeus_moln_svep (207), vyn zeus_fasgrind_status (230) och zeus_larande_sammanstall (105). Ändras någon av dem
--- igen måste 262:s kopia tas om. 262 rör inga funktioner i #625 (261), #626 (240) eller #627 (263).
+-- (214), zeus_moln_svep (207), vyn zeus_fasgrind_status (230), zeus_larande_sammanstall (105) och zeus_insikter (105).
+-- Ändras någon av dem igen måste 262:s kopia tas om. 262 rör inga funktioner i #625 (261), #626 (240) eller #627 (263).
 -- Självtest zeus_selftest_beteende_262, mutationsprov tests/db/beteende_262.sql.
 
 do $$
@@ -585,6 +587,104 @@ begin
   perform set_config('zeus.larande_fn', '', true);
   return jsonb_build_object('lardomar_uppdaterade', v_nya_lardomar, 'foraldrade', v_foraldrade, 'nya_forslag', v_nya_forslag);
 end $$;
+
+-- 105:s zeus_insikter, kopierad i sin helhet (ingen senare migration har definierat om den); ändringarna (262) gäller
+-- lärdomarna ur byggförsöken (steget bygge:<uppgiftstyp>): deras belägg anges som zeus_forsok, och efter ett infört
+-- förslag räknas misslyckade byggförsök med samma signatur i zeus_forsok. Äldre lärdomar visas och mäts som förut.
+create or replace function zeus_insikter(p_dagar int default 30)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_dagar int := greatest(1, least(coalesce(p_dagar, 30), 365));
+  v_fran timestamptz := now() - make_interval(days => greatest(1, least(coalesce(p_dagar, 30), 365)));
+  st jsonb;
+  poster jsonb := '[]';
+  r record;
+  osak text;
+begin
+  if not public.is_admin() and zeus_request_role() not in ('service_role', '') then
+    raise exception 'zeus_spärr: bara ägaren och exekveraren läser insikterna';
+  end if;
+  st := zeus_larande_statistik(v_dagar);
+  osak := coalesce(st ->> 'osakerhet', 'minst 10 avslutade rotuppdrag; andelar har ändå slumpvariation');
+
+  poster := poster || jsonb_build_object('typ', 'fakta', 'omrade', 'fungerar', 'rubrik', 'Verifierade leveranser och första försök',
+    'varde', jsonb_build_object('leverans_andel', st -> 'leverans_andel', 'forstaforsok_andel', st -> 'forstaforsok_andel',
+                                'rattningsrundor_snitt', st -> 'rattningsrundor_snitt', 'kostnad_per_levererad_sek', st -> 'kostnad_per_levererad_sek'),
+    'kalla', jsonb_build_object('tabell', 'zeus_utfall', 'fran', v_fran, 'till', now()),
+    'urval', coalesce((st ->> 'avslutade')::int, 0), 'osakerhet', osak);
+
+  -- Kostnad utan nytta: rotuppdrag som avslutats utan verifierad leverans.
+  select count(*) as n, coalesce(sum(l.kostnad_sek), 0) as sek, (array_agg(distinct u.rot_task_id))[1:20] as ids into r
+  from zeus_utfall u join zeus_vaxel_log l on l.task_id = u.task_id and l.status = 'klar'
+  where u.created_at >= v_fran and u.steg = 'uppdrag' and u.utfall = 'misslyckad'
+    and not exists (select 1 from zeus_utfall v where v.rot_task_id = u.rot_task_id and v.utfall = 'lyckad' and v.steg in ('leverans', 'efterkontroll'));
+  poster := poster || jsonb_build_object('typ', 'fakta', 'omrade', 'kostar_utan_nytta', 'rubrik', 'Modellkostnad för uppdrag utan verifierad leverans',
+    'varde', jsonb_build_object('sek', round(r.sek, 2), 'anrop', r.n),
+    'kalla', jsonb_build_object('tabell', 'zeus_vaxel_log', 'ids', to_jsonb(coalesce(r.ids, '{}')), 'fran', v_fran, 'till', now()),
+    'urval', r.n, 'osakerhet', 'kostnaden är verklig; att den saknade nytta är en bedömning per uppdrag');
+
+  for r in select kategori, count(*) as n, count(distinct rot_task_id) as uppdrag, (array_agg(rot_task_id))[1:10] as ids
+           from zeus_utfall where created_at >= v_fran and utfall = 'blockerad' group by 1 order by 2 desc limit 5 loop
+    poster := poster || jsonb_build_object('typ', 'fakta', 'omrade', 'blockerare', 'rubrik', 'Blockerat av ' || r.kategori,
+      'varde', jsonb_build_object('kategori', r.kategori, 'antal', r.n, 'uppdrag', r.uppdrag),
+      'kalla', jsonb_build_object('tabell', 'zeus_utfall', 'ids', to_jsonb(r.ids), 'fran', v_fran, 'till', now()),
+      'urval', r.n, 'osakerhet', 'en spärr är avsiktlig; den räknas inte som ett fel att lära sig runt');
+  end loop;
+
+  for r in select x from jsonb_array_elements(zeus_modell_jamforelse(null, v_dagar)) x limit 10 loop
+    poster := poster || jsonb_build_object('typ', 'korrelation', 'omrade', 'modellval',
+      'rubrik', (r.x ->> 'modell') || ' för ' || (r.x ->> 'uppgiftsklass') || ' (svårighet ' || (r.x ->> 'svarighet') || ')',
+      'varde', r.x, 'kalla', jsonb_build_object('tabell', 'zeus_vaxel_log', 'fran', v_fran, 'till', now()),
+      'urval', (r.x ->> 'observationer')::int,
+      'osakerhet', left(concat_ws('; ', 'Wilson ' || coalesce(r.x ->> 'wilson_nedre', '?') || '–' || coalesce(r.x ->> 'wilson_ovre', '?'),
+                                  nullif(r.x ->> 'varning', ''), 'uppgiftsmix och urval kan förklara skillnader'), 300));
+  end loop;
+
+  for r in select * from zeus_lardomar where status in ('verifierad', 'hypotes') order by status desc, senaste_stod desc limit 10 loop
+    poster := poster || jsonb_build_object('typ', case when r.status = 'verifierad' then 'korrelation' else 'hypotes' end,
+      'omrade', 'lardom', 'rubrik', left(r.sammanhang, 200),
+      'varde', jsonb_build_object('id', r.id, 'typ', r.typ, 'atgard', r.atgard, 'status', r.status, 'rotuppdrag', r.rotuppdrag),
+      -- 262: en lärdom ur byggförsöken (steget bygge:<uppgiftstyp>, som zeus_utfall aldrig har) har id:n i zeus_forsok.
+      'kalla', jsonb_build_object('tabell', case when r.steg like 'bygge:%' then 'zeus_forsok' else 'zeus_utfall' end,
+                                  'ids', to_jsonb(r.belagg[1:20]), 'fran', null, 'till', r.senaste_stod),
+      'urval', r.rotuppdrag, 'osakerhet', 'återkommande mönster; orsaken är inte bevisad');
+  end loop;
+
+  for r in select * from zeus_forbattringsforslag where status in ('foreslagen', 'testas', 'granskad') order by created_at desc limit 5 loop
+    poster := poster || jsonb_build_object('typ', 'hypotes', 'omrade', 'nasta_atgard', 'rubrik', left(r.forslag, 200),
+      'varde', jsonb_build_object('id', r.id, 'typ', r.typ, 'status', r.status, 'test', r.test, 'kraver_agare', r.kraver_agare),
+      'kalla', jsonb_build_object('tabell', 'zeus_lardomar', 'ids', jsonb_build_array(r.lardom_id), 'fran', null, 'till', null),
+      'urval', coalesce((r.baslinje ->> 'rotuppdrag_med_felet')::int, 0), 'osakerhet', 'oprövat förslag; effekten mäts först efter test och införande');
+  end loop;
+
+  for r in select f.*, l.kategori, l.steg, l.uppgiftsklass as l_klass from zeus_forbattringsforslag f join zeus_lardomar l on l.id = f.lardom_id
+           where f.status in ('infort', 'eftermatt') order by f.uppdaterad_at desc limit 5 loop
+    poster := poster || jsonb_build_object('typ', 'korrelation', 'omrade', 'effekt', 'rubrik', 'Efter införandet: ' || left(r.forslag, 160),
+      'varde', jsonb_build_object('id', r.id, 'fore', r.baslinje,
+        'efter', jsonb_build_object('fel', case when r.steg like 'bygge:%'
+          -- 262: en lärdom ur byggförsöken eftermäts mot zeus_forsok med samma signatur som gav lärdomen (uppgiftstyp,
+          -- felsignatur och klass) och samma urval som zeus_larande_sammanstall (byggarens försök, inte provfall).
+          then (select count(*) from zeus_forsok fo
+                 where fo.resultat in ('fel', 'underkand') and fo.roll = 'bygg' and not fo.testfall
+                   and fo.uppgiftstyp = substr(r.steg, 7) and fo.felsignatur = r.kategori
+                   and r.l_klass = case when fo.project_id is not null then 'projekt' else 'bygge' end
+                   and zeus_larande_forsok_raknas(fo.felsignatur, to_jsonb(fo) ->> 'systemfel')
+                   and fo.skapad_at > r.uppdaterad_at)
+          else (select count(*) from zeus_utfall u where u.kategori = r.kategori and u.steg = r.steg
+                                             and u.utfall = 'misslyckad' and u.created_at > r.uppdaterad_at) end)),
+      'kalla', jsonb_build_object('tabell', case when r.steg like 'bygge:%' then 'zeus_forsok' else 'zeus_utfall' end, -- 262
+                                  'fran', r.uppdaterad_at, 'till', now()),
+      'urval', 0, 'osakerhet', 'före/efter-jämförelse utan kontrollgrupp; annat kan ha ändrats samtidigt');
+  end loop;
+
+  return jsonb_build_object('version', 1,
+    'period', jsonb_build_object('fran', v_fran, 'till', now(), 'dagar', v_dagar),
+    'urval', jsonb_build_object('rotuppdrag', coalesce((st ->> 'rotuppdrag')::int, 0), 'observationer', coalesce((st ->> 'observationer')::int, 0)),
+    'poster', (select coalesce(jsonb_agg(x), '[]') from (select x from jsonb_array_elements(poster) x limit 50) s));
+end $$;
+
+revoke execute on function zeus_insikter(int) from public, anon;
+grant execute on function zeus_insikter(int) to authenticated, service_role;
 
 -- ================================================================ 4. beteendevakten
 
@@ -2253,6 +2353,96 @@ begin
   end if;
   test := '17. bara Zeus kör vakten och starten, ägaren läser vyn, och vakten körs från zeus-fasgrind-svep';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  -- 18–19. Insikterna (zeus_insikter): en lärdom ur byggförsöken citerar zeus_forsok och eftermäts mot byggförsöken
+  -- med samma signatur; en äldre lärdom (zeus_utfall) visas och mäts som förut.
+  msg := null; msg2 := null;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
+    update zeus_installningar set varde = '3' where nyckel = 'larande.forsok_min';
+    insert into board_projects (name, thesis, status, phase) values ('Självtest 262 insikter', 'Prov för insikterna.', 'aktiv', 'Idé')
+      returning id into p;
+    for i in 1..3 loop
+      insert into zeus_forsok (project_id, uppgiftstyp, resultat, felsignatur, sammanfattning, skapad_at)
+      values (p, 'prov_insikter', 'fel', 'ci_rod', 'CI är röd: prov: failure', now() - make_interval(hours => i));
+    end loop;
+    perform zeus_larande_sammanstall();
+    v_sig := zeus_larande_forsok_signatur('projekt', 'prov_insikter', 'ci_rod');
+    -- Lärdomen görs verifierad och nyast, och ett infört förslag läggs till den och till en äldre lärdom ur zeus_utfall.
+    select id into v_ws from zeus_workspaces where slug = 'zeus';
+    insert into agent_tasks (goal, workspace_id, status) values ('Självtest 262 insikter', v_ws, 'cancelled') returning id into t;
+    perform set_config('zeus.utfall_fn', '1', true);
+    insert into zeus_utfall (nyckel, task_id, rot_task_id, forsok, steg, utfall, kategori, orsak, created_at)
+    values ('prov262:' || t, t, t, 1, 'tester', 'misslyckad', 'tester_roda', 'Prov 262.', now());
+    perform set_config('zeus.utfall_fn', '', true);
+    perform set_config('zeus.larande_fn', '1', true);
+    update zeus_lardomar set status = 'verifierad', senaste_stod = now() + interval '1 day' where signatur = v_sig;
+    insert into zeus_lardomar (signatur, typ, uppgiftsklass, steg, kategori, sammanhang, atgard, utfall, belagg,
+                               rotuppdrag, status, tillampning, senaste_stod, giltig_till)
+    values (md5('prov262|utfall|' || p), 'problem', 'projekt', 'tester', 'tester_roda', 'Prov 262: äldre lärdom.',
+            zeus_larande_atgard('tester_roda'), 'Prov.', array[(select max(id) from zeus_utfall)], 3, 'verifierad',
+            'uppgiftsklass projekt, steget tester', now() + interval '1 day', now() + interval '30 days');
+    insert into zeus_forbattringsforslag (signatur, lardom_id, typ, hypotes, forslag, test, kraver_agare, status, baslinje, uppdaterad_at)
+    select md5('prov262|forslag|' || l.signatur), l.id, 'arbetssatt', 'Prov 262.', 'Prov 262: ' || l.steg, 'Prov.', true,
+           'infort', jsonb_build_object('rotuppdrag_med_felet', l.rotuppdrag), now() - interval '1 second'
+      from zeus_lardomar l where l.signatur in (v_sig, md5('prov262|utfall|' || p));
+    perform set_config('zeus.larande_fn', '', true);
+    -- Efter införandet: två räknade byggfel med samma signatur, och fyra som inte räknas (annan felsignatur, annan
+    -- uppgiftstyp, ett provfall och ett systematiskt CI-fel).
+    insert into zeus_forsok (project_id, uppgiftstyp, resultat, felsignatur, skapad_at)
+    values (p, 'prov_insikter', 'fel', 'ci_rod', now()), (p, 'prov_insikter', 'underkand', 'ci_rod', now()),
+           (p, 'prov_insikter', 'fel', 'journal', now()), (p, 'prov_insikter_annan', 'fel', 'ci_rod', now()),
+           (p, 'prov_insikter', 'fel', 'system_ci', now());
+    insert into zeus_forsok (project_id, uppgiftstyp, resultat, felsignatur, testfall, skapad_at)
+    values (p, 'prov_insikter', 'fel', 'ci_rod', true, now());
+    r := zeus_insikter(30);
+    -- 18. Lärdomen ur byggförsöken.
+    r2 := (select x from jsonb_array_elements(r -> 'poster') x
+            where x ->> 'omrade' = 'lardom' and (x #>> '{varde,id}')::bigint = (select id from zeus_lardomar where signatur = v_sig));
+    if r2 is null then
+      msg := 'insikterna visar inte lärdomen ur byggförsöken: ' || r::text;
+    elsif r2 #>> '{kalla,tabell}' is distinct from 'zeus_forsok'
+          or (r2 #> '{kalla,ids}') is distinct from to_jsonb((select belagg[1:20] from zeus_lardomar where signatur = v_sig)) then
+      msg := 'lärdomen ur byggförsöken citerar fel tabell eller fel id:n: ' || r2::text;
+    end if;
+    r2 := (select x from jsonb_array_elements(r -> 'poster') x
+            where x ->> 'omrade' = 'effekt' and (x #>> '{varde,id}')::bigint
+                  = (select f.id from zeus_forbattringsforslag f join zeus_lardomar l on l.id = f.lardom_id where l.signatur = v_sig));
+    if msg is null and r2 is null then
+      msg := 'insikterna eftermäter inte förslaget ur byggförsöken: ' || r::text;
+    elsif msg is null and (r2 #>> '{kalla,tabell}' is distinct from 'zeus_forsok' or (r2 #>> '{varde,efter,fel}')::int is distinct from 2) then
+      msg := 'eftermätningen ur byggförsöken räknar fel (väntade 2 fel i zeus_forsok): ' || r2::text;
+    end if;
+    -- 19. Den äldre lärdomen, som förut.
+    r2 := (select x from jsonb_array_elements(r -> 'poster') x
+            where x ->> 'omrade' = 'lardom' and (x #>> '{varde,id}')::bigint
+                  = (select id from zeus_lardomar where signatur = md5('prov262|utfall|' || p)));
+    if r2 is null then
+      msg2 := 'insikterna visar inte den äldre lärdomen: ' || r::text;
+    elsif r2 #>> '{kalla,tabell}' is distinct from 'zeus_utfall' then
+      msg2 := 'den äldre lärdomen citerar inte zeus_utfall: ' || r2::text;
+    end if;
+    r2 := (select x from jsonb_array_elements(r -> 'poster') x
+            where x ->> 'omrade' = 'effekt' and (x #>> '{varde,id}')::bigint
+                  = (select f.id from zeus_forbattringsforslag f join zeus_lardomar l on l.id = f.lardom_id
+                      where l.signatur = md5('prov262|utfall|' || p)));
+    n := (select count(*) from zeus_utfall u where u.kategori = 'tester_roda' and u.steg = 'tester' and u.utfall = 'misslyckad'
+             and u.created_at > now() - interval '1 second');
+    if msg2 is null and r2 is null then
+      msg2 := 'insikterna eftermäter inte den äldre lärdomens förslag: ' || r::text;
+    elsif msg2 is null and (r2 #>> '{kalla,tabell}' is distinct from 'zeus_utfall' or n < 1
+                            or (r2 #>> '{varde,efter,fel}')::int is distinct from n) then
+      msg2 := 'den äldre eftermätningen räknar inte zeus_utfall (väntade ' || n || '): ' || r2::text;
+    end if;
+    raise exception 'zeus_delprov_rollback';
+  exception when others then
+    if sqlerrm <> 'zeus_delprov_rollback' then msg := coalesce(msg, sqlerrm); end if;
+  end;
+  test := '18. insikterna: en lärdom ur byggförsöken citerar zeus_forsok och eftermäts mot byggförsöken med samma signatur';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+  test := '19. insikterna: en äldre lärdom citerar zeus_utfall och eftermäts mot zeus_utfall som förut';
+  ok := msg is null and msg2 is null; detalj := coalesce(msg2, msg, 'ok'); return next;
 
   perform set_config('request.jwt.claims', coalesce(old_claims, ''), true);
 end $$;

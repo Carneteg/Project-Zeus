@@ -1,8 +1,9 @@
 -- 262: Zeus beter sig som det är beslutat (beteendegranskningen 2026-11-07). Självtestet zeus_selftest_beteende_262 ska
--- vara grönt i alla sjutton delar och lämna inget efter sig, migrationen ska tåla en andra körning, och varje mutation
+-- vara grönt i alla nitton delar och lämna inget efter sig, migrationen ska tåla en andra körning, och varje mutation
 -- ska ge rött i rätt prov: baslinjens körare (svepet, listan, intervallet, leasen, nödstoppet), fasgrinden (planens
 -- mätbara klart när, ingen automatisk Lansering), lärandet (tröskeln, en signatur, system_ci) och var och en av
--- beteendevaktens sju kontroller, ärendet, stängningen och rättigheterna. selftest.sh räknar mutationerna. Varje
+-- beteendevaktens sju kontroller, ärendet, stängningen och rättigheterna, och insikterna (belägg och eftermätning
+-- för lärdomarna ur byggförsöken, äldre lärdomar som förut). selftest.sh räknar mutationerna. Varje
 -- mutation görs i en egen transaktion och rullas tillbaka. Körs med cd tests/db (\ir).
 \set ON_ERROR_STOP on
 begin;
@@ -27,7 +28,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.phase, '|' order by x.id) from board_projects x), ''))
     into efter;
   if fel <> '' then raise exception '262: självtestet är rött: %', fel; end if;
-  if n <> 17 then raise exception '262: självtestet gav % rader, väntade 17', n; end if;
+  if n <> 19 then raise exception '262: självtestet gav % rader, väntade 19', n; end if;
   if fore <> efter then raise exception '262: självtestet lämnade försök, händelser, frågor, ärenden, lärdomar, starter eller projekt efter sig'; end if;
 end $$;
 rollback;
@@ -213,4 +214,40 @@ rollback;
 begin;
 grant execute on function zeus_beteendevakt_kor(uuid[], timestamptz) to authenticated;
 select pg_temp.rott('ägaren kör vakten', array[17]);
+rollback;
+-- AA. Insikterna citerar zeus_utfall för alla lärdomar (som före 262): prov 18 rött.
+begin;
+select pg_temp.mutera262('zeus_insikter(integer)', 'case when r.steg like ''bygge:%'' then ''zeus_forsok'' else ''zeus_utfall'' end',
+  '''zeus_utfall''', array[18], 'insikterna citerar alltid zeus_utfall');
+rollback;
+-- AB. Insikterna citerar zeus_forsok också för äldre lärdomar: prov 19 rött.
+begin;
+select pg_temp.mutera262('zeus_insikter(integer)', 'case when r.steg like ''bygge:%'' then ''zeus_forsok'' else ''zeus_utfall'' end',
+  '''zeus_forsok''', array[19], 'insikterna citerar alltid zeus_forsok');
+rollback;
+-- AC. Eftermätningen räknar bara zeus_utfall (som före 262): prov 18 rött.
+begin;
+select pg_temp.mutera262('zeus_insikter(integer)', '''fel'', case when r.steg like ''bygge:%''', '''fel'', case when false',
+  array[18], 'eftermätningen bara i zeus_utfall');
+rollback;
+-- AD. Eftermätningen räknar zeus_forsok också för äldre lärdomar: prov 19 rött.
+begin;
+select pg_temp.mutera262('zeus_insikter(integer)', '''fel'', case when r.steg like ''bygge:%''', '''fel'', case when true',
+  array[19], 'eftermätningen alltid i zeus_forsok');
+rollback;
+-- AE. Eftermätningen räknar andra felsignaturer: prov 18 rött.
+begin;
+select pg_temp.mutera262('zeus_insikter(integer)', 'and fo.felsignatur = r.kategori', '', array[18], 'eftermätningen utan felsignatur');
+rollback;
+-- AF. Eftermätningen räknar andra uppgiftstyper: prov 18 rött.
+begin;
+select pg_temp.mutera262('zeus_insikter(integer)', 'and fo.uppgiftstyp = substr(r.steg, 7)', '', array[18], 'eftermätningen utan uppgiftstyp');
+rollback;
+-- AG. Eftermätningen räknar provfall: prov 18 rött.
+begin;
+select pg_temp.mutera262('zeus_insikter(integer)', 'and not fo.testfall', '', array[18], 'eftermätningen med provfall');
+rollback;
+-- AH. Eftermätningen räknar fel före införandet: prov 18 rött.
+begin;
+select pg_temp.mutera262('zeus_insikter(integer)', 'and fo.skapad_at > r.uppdaterad_at', '', array[18], 'eftermätningen utan tidsgräns');
 rollback;
