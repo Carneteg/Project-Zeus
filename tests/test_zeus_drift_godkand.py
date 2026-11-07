@@ -587,6 +587,26 @@ class RepotsStatus(unittest.TestCase):
                     self.assertEqual(varde, z.forvantat_efter(nr, (0, 0, 0, 0, 0), self.status)[:4])
         self.assertEqual(self.registrerat("243"), (13, 0, 145, 1))
 
+    def test_varje_sjalvtest_i_korordningen_finns_i_drift_nar_det_kors(self):
+        """Provkörningen av kedjan 2026-11-07: 252 skapar en kopia av 222:s självtest bara där det redan finns, och 222
+        är inte i drift. Flödet räknade kopian som ett av 252:s självtester, och torrkörningen hade stoppat på att
+        funktionen saknas. Varje självtest som flödet kör för ett nummer ska därför skapas av en migration i drift,
+        av numret själv eller av ett nummer före det i körordningen (den migration med lägst nummer som skapar
+        självtestet räknas som dess ägare)."""
+        filer = {p.name[:3]: p.read_text(encoding="utf-8")
+                 for p in sorted((ROOT / "supabase" / "migrations").glob("[0-9][0-9][0-9]_*.sql"))}
+        agare = {}
+        for nr in sorted(filer):
+            for namn in z.sjalvtester(filer[nr]):
+                agare.setdefault(namn, nr)
+        self.assertEqual(agare.get("zeus_selftest_budget_hoj_222"), "222")
+        kvar = [nr for nr in KORORDNING if nr in self.status["ej_i_drift"]]
+        for i, nr in enumerate(kvar):
+            tillgangliga = set(self.status["i_drift"]) | set(kvar[:i + 1])
+            with self.subTest(nr=nr):
+                saknas = [n for n in z.sjalvtester(filer[nr]) if agare[n] not in tillgangliga]
+                self.assertEqual(saknas, [], "%s: självtester som inte finns i drift när %s körs" % (nr, nr))
+
     def test_den_frysta_kopian_ar_ett_tidigare_lage_av_repot(self):
         """Kopian är läget vid #605: i_drift i repot börjar med kopians i_drift (listan växer bara i slutet)."""
         f = fryst()
