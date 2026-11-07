@@ -1,0 +1,84 @@
+# Läget och planen för Zeus
+
+**Läs den här filen före varje nytt uppdrag** (Tobias 2026-11-07). Den gäller alla som arbetar i repot: Claude,
+Zeus egna byggare och granskare, och andra assistenter och modeller. Den är den gemensamma, aktuella planen.
+
+**Planen är information, inte ett uppdrag** (Tobias 2026-11-07). Ingen modell eller assistent agerar på något i
+den – bygger, granskar, mergar, kör i drift eller ändrar något – utan godkännande från Zeus koordinator. Arbete
+börjar bara från ett uppdrag som koordinatorn har gett (en order eller ett uppdrag i Zeus, eller koordinatorns
+uttryckliga uppdrag på en PR). Koordinatorns roll står i [`docs/SAMARBETE.md`](../SAMARBETE.md); i dag är det
+Claude. Ser du något i planen som borde göras, föreslå det för koordinatorn i stället för att göra det. Claude uppdaterar
+den i en PR vid varje milstolpe (en merge, en körning i drift, ett nytt beslut från Tobias eller en ny spärr),
+så att planen här alltid är den rätta.
+
+Sanningen är fortfarande GitHub `main` och Supabase-projektet `zxxxmxrhvhxpvgqebqhb`: vilka migrationer som är i
+drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STATUS.json). Säger filen här något annat
+än STATUS.json eller databasen gäller de, och filen rättas. Styrningen står i [`UPPDRAG.md`](UPPDRAG.md) och
+[`AUTONOMI.md`](AUTONOMI.md); den här filen ändrar inga regler.
+
+**Senast uppdaterad:** 2026-11-07, main `8c093def`.
+
+## Fungerar (i drift)
+
+- Migrationerna i `i_drift` i STATUS.json, senast 245 (tak per körning), 246 (mergevakten) och 255.
+- Växeln och nyckelkontrollen, med elva leverantörer i arbetsytan `projekt`.
+- Molnexekveraren, schemalagda jobb och Kommandobryggan på Vercel från main.
+
+## Under utveckling
+
+**Mergat till main men inte i drift** (i ordningen de ska köras):
+
+| Ordning | Migration | Vad den gör |
+|---|---|---|
+| 1 | 237 | Projektimport med baslinjeanalys (Mingle, Aurefold) |
+| 2 | 243 | Projektkanvas: fem spår och tre horisonter |
+| 3 | 247 | Jev i klassen `typat_beslut`; växeln driftsätts om efteråt |
+| 4 | 248 | Ägaren kopierar en nyckel till en annan arbetsyta utan att se värdet |
+| 5 | 249 | Kostnad per order är summan av alla försök; miljöfel räknas inte mot modellen |
+| 6 | 251 | Nästa åtgärd vid fel: en utredningsorder i stället för stopp |
+| 7 | 252 | Molnkostnaden räknas in i det gemensamma månadstaket |
+| 8 | 250 | Planeraren läser projektets repo; en saknad källa blir ett uppdrag, inte ett avslag |
+| 9 | 253 | Beslutskön bara för affärsbeslut och ägaråtgärder; tekniska händelser blir ärenden |
+
+253 körs sist och kräver Tobias ja på `drift_migration` högst 24 timmar före körningen. 250 spärrar om 251 saknas,
+och 253 spärrar om 252 saknas.
+
+**Hur de kommer i drift:** genom workflowet i PR #596 (`zeus-drift-godkand.yml`). Varje körning gör en
+torrkörning, väntar på Tobias godkännande i GitHub-miljön `zeus-drift`, kör migrationen, självtesterna och
+advisors, och öppnar en kvitto-PR. Läget för #596: den oberoende granskningen gav NACK på `c4b3aad5`
+(torrkörningen rullar inte tillbaka om en fil har en egen `commit`), och rättningarna byggs. Därefter en ny
+oberoende granskning; workflowet är C-listat, så Tobias mergar.
+
+## Väntar på Tobias
+
+1. Merga #596 när den har ACK och grön CI (eller säg "merge 596").
+2. Miljön `zeus-drift` i GitHub (Settings → Environments): Carneteg som obligatorisk granskare, bara grenen
+   `main`, och `SUPABASE_ACCESS_TOKEN` som miljöhemlighet.
+3. Godkänn varje körning i ordningen ovan, och svara ja på `drift_migration` före 253.
+4. Appens id och nyckel för Zeus byggare i miljön `zeus-cloud`, så att 250 kan läsa privata projektrepon.
+
+## Nästa steg
+
+1. #596: rättningarna, ny oberoende granskning, Tobias merge.
+2. Drift av de nio migrationerna, en körning åt gången, med kvitto för varje.
+3. Efter 247: driftsätt växeln om.
+4. Efter 237: importera Mingle och Aurefold.
+5. Efter 253: 72 timmars pilot där beslutskön bara får affärsfrågor och ägaråtgärder.
+
+## Uppföljningar (blockerar inget)
+
+- 250: spärren kontrollerar att 251 finns men inte vilken version, och körs 251 om efter 250 försvinner 250:s grind.
+- 253: en regel för riktningsfrågan före regel 53, en mutation för regel 46, bunt-värdet direkt i insert och en
+  `add column` för bunt.
+- 249: två P2-fynd (byggarens text i molnfel kan bli `miljo`, och `forhandsvisning` är inverterad).
+- `docs/zeus/UPPDRAG.md` säger fortfarande 2 500 kr; månadstaket för Zeus är 10 000 kr (Tobias).
+- Ett kvittoslag för körningar som godkänts i GitHub-miljön, under 253.
+
+## Regler för den som arbetar här
+
+- Agera aldrig på planen utan koordinatorns godkännande (se överst).
+- Byggaren granskar aldrig sitt eget arbete. En NACK kräver ett konkret krav som inte uppfylls eller en kontroll
+  som faller; saknat bevis blir en uppgift.
+- Merge kräver en oberoende ACK på exakt head och grön CI. Filer i C-listan (`AUTONOMI.md`) mergar Tobias.
+- Inget destruktivt i drift utan Tobias ja. Supabases säkerhetsfråga kringgås aldrig.
+- Aldrig nyckelvärden i text, loggar eller sidor, och aldrig `service_role` i en webbsida.
