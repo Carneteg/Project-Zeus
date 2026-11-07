@@ -123,6 +123,31 @@ class V172Dispatch(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual([(a["p_utfall"], a["p_orsak"]) for a in klar(db)], [("misslyckad", "runtime_fel")])
 
+    def test_zero_exit_does_not_hide_a_failed_task(self):
+        db = FakeDb(states=[
+            {"status": "pending", "forsok": 0, "claimed_by": None},
+            {"status": "failed", "forsok": 0, "claimed_by": "zeus-cloud",
+             "error": "växeln HTTP 409 ingen_modell"},
+        ])
+        code, _ = kor(db, FakeChild(code=0))
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [(a["p_utfall"], a["p_orsak"]) for a in klar(db)],
+            [("misslyckad", "ingen_kompatibel_modell")],
+        )
+
+    def test_failure_evidence_is_mapped_to_stable_non_secret_reasons(self):
+        cases = [
+            ({"status": "failed", "error": "ingen_modell: provider body"}, "ingen_kompatibel_modell"),
+            ({"status": "failed", "error": "underlag_otillgangligt: token x"}, "underlag_otillgangligt"),
+            ({"status": "failed", "error": "Agenten blev inte godkänd i verifieringen"}, "verifiering_underkand"),
+            ({"status": "failed", "error": "leverantor_fel: secret body"}, "leverantor_fel"),
+            ({"status": "cancelled", "result": "avbrottskontroll kunde inte läsas"}, "avbrottskontroll_fel"),
+        ]
+        for state, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(d.typed_reason(state), expected)
+
     def test_a_task_that_was_never_claimed_is_ej_claimad_and_can_be_requested_again(self):
         # cloud_runtime.py returns 0 when the targeted claim gives no row (cloud_idle) or is blocked.
         db = FakeDb(states=[{"status": "pending", "forsok": 0, "claimed_by": None},
