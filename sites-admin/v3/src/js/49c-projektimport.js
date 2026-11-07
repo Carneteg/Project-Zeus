@@ -1,9 +1,9 @@
 // ---------- v3: Projekt → Portfölj → Importera projekt ----------
 // Ägaren importerar ett befintligt GitHub-repo som projektcell med zeus_projekt_importera (237), med
-// ägarens egen inloggning (aldrig med serverns nyckel). Två färdiga val, Mingle och Aurefold, har importfälten
+// ägarens egen inloggning (aldrig med serverns nyckel). Två färdiga val, Mingle och Aurefold, har namn och repo
 // ur docs/projekt/import/ (bäddas in av build.mjs, inget hämtas när sidan körs), och ett formulär för ett annat
-// repo med fälten i args-kontraktet. Sidan är en statisk fil som kan hämtas utan inloggning, så ingen baslinje
-// (rapport, nuläge, gap) bäddas in: Zeus läser repot och skriver baslinjen själv, och frågan kommer efter analysen. Argumenten prövas mot kontraktet före anropet, och anropet kräver
+// repo med fälten i args-kontraktet. Sidan är en statisk fil som kan hämtas utan inloggning, så inget om projektens
+// innehåll (baslinje, mandat, sökvägar) bäddas in: Zeus läser repot och skriver baslinjen själv, och frågan kommer efter analysen. Argumenten prövas mot kontraktet före anropet, och anropet kräver
 // confirm() med vad som händer: Zeus läser repot (bara läsning), skriver en baslinjerapport och lägger EN
 // fråga (Proceed/Adjust) i beslutskön; inget byggs före svaret. Svaret räknas bara när det följer
 // svarskontraktet och gäller samma repo. Importen är idempotent på repot: ny=false, eller ett repo som redan
@@ -11,9 +11,13 @@
 // Formuläret ligger i <details>, så att 20-sekundersomritningen väntar medan det är öppet.
 // Args-kontraktets properties bäddas in (inte toppnivåns beskrivning, som nämner serverrollen och inte hör hemma i sidan).
 const PIM_V3={args:{type:'object',additionalProperties:false,required:['p'],properties:@contract("rpc/zeus_projekt_importera.args.schema.json#properties")},svar:@contract("rpc/zeus_projekt_importera.response.schema.json")};
-// Motiveringen skrivs här, kort och utan detaljer ur projekten; filernas motivering följer inte med.
-const PIM_FORBEREDDA={mingle:{etikett:'Mingle',data:{...@projektimport("mingle"),motivering:'Tobias 2026-11-05: Mingle importeras som projektcell, som Polymorphic.'}},
- aurefold:{etikett:'Aurefold',data:{...@projektimport("aurefold"),motivering:'Tobias 2026-11-05: Aurefold importeras som projektcell, som Mingle.'}}};
+// De förberedda valen bär bara namn och repo ur filerna (build.mjs PROJEKTIMPORT_FALT); resten är generiskt och
+// lika för båda (Tobias 2026-11-07: inget om projektens innehåll i den publika sidan). Zeus väljer vad som läses och
+// föreslår mandatet i baslinjen efter importen. Fas och budget är serverns standard för ägaren (Bygge, 500 kr).
+const PIM_GENERISKT={mandat:'Projektcell importerad av ägaren. Mandat enligt docs/zeus/AUTONOMI.md; inga handlingar som når andra människor förrän ägaren svarat Proceed på baslinjen.',
+ motivering:'Importerad av ägaren från Kommandobryggan.',las_forst:['README.md'],fas:'Bygge',budget_sek:500};
+const PIM_FORBEREDDA={mingle:{etikett:'Mingle',data:{...@projektimport("mingle"),...PIM_GENERISKT}},
+ aurefold:{etikett:'Aurefold',data:{...@projektimport("aurefold"),...PIM_GENERISKT}}};
 const PIM_P=PIM_V3.args.properties.p;
 const PIM_FALT={namn:'Namn',repo:'Repo',mandat:'Mandat',motivering:'Motivering',las_forst:'Läs först',fas:'Fas',budget_sek:'Budget',djup:'Läsdjup',skyddade_sokvagar:'Skyddade sökvägar',bkb_kategorier:'BK-B-kategorier',publicering_vid_merge:'Publicering vid merge',baslinje:'Baslinjen'};
 const PIM_TIPS={namn:'3–200 tecken',repo:'ägare/namn',mandat:'10–2 000 tecken',motivering:'10–2 000 tecken',las_forst:'1–12 sökvägar, en per rad',budget_sek:'över 0 och högst 2 500 kr',skyddade_sokvagar:'högst 40 sökvägar, en per rad',bkb_kategorier:'minst en'};
@@ -67,6 +71,8 @@ function pimSparrText(msg){
 const pimArSparr=e=>/zeus_spärr:/.test(String(e?.message||''));
 
 // ---- visning ----
+// Direkt efter importen är repot bara köat för verifiering och läsning, som kan stoppas av ett hinder.
+const PIM_VANTAR='Väntar på att repot verifieras och läses; Zeus skriver sedan baslinjen. Följ läget och eventuella hinder på projektet.';
 const pimFragaFinns=s=>!!s&&s.ny===true&&/ligger som fråga i beslutskön/i.test(String(s.nasta_steg||''));
 function pimStatusHtml(){
  const m=pimMeddelande;
@@ -78,7 +84,7 @@ function pimStatusHtml(){
   const fraga=pimFragaFinns(s);
   return '<p class="pim-ok"><b>'+(s.ny?'Importerat.':'Redan importerat.')+'</b> '+(!s.ny?'Inget ändrades.':fraga?'Svara Proceed eller Adjust i beslutskön.':'Zeus läser repot och skriver baslinjen; frågan kommer i beslutskön när analysen är klar.')+'</p>'
    +'<dl class="pim-svar"><dt>Projekt-id</dt><dd><code>'+esc(s.project_id)+'</code></dd><dt>Nytt projekt</dt><dd>'+(s.ny?'ja (ny=true)':'nej (ny=false)')+'</dd>'
-   +'<dt>Status</dt><dd>'+esc(s.ny?(s.fas||'–')+' · '+(fraga?'frågan väntar i beslutskön':'analysen pågår'):'redan importerat')+'</dd>'
+   +'<dt>Status</dt><dd>'+esc(s.ny?(s.fas||'–')+' · '+(fraga?'frågan väntar i beslutskön':PIM_VANTAR):'redan importerat')+'</dd>'
    +(s.ny&&s.nasta_steg?'<dt>Nästa steg</dt><dd>'+esc(String(s.nasta_steg).slice(0,300))+'</dd>':'')+'</dl>'
    +'<p><a href="'+href+'">Öppna projektet</a>'+(fraga?' · <a href="#beslut">Beslutskön</a>':'')+'</p>';
  }
@@ -109,7 +115,7 @@ function pimFaltHtml(){
   +'</details>';
 }
 function pimHtml(){
- const d=$('pimKort'),oppen=d&&typeof d.open==='boolean'?d.open:pimOppen;
+ const oppen=pimOppen;
  const radio=(v,titel,under)=>'<label class="ide-kryss"><input type="radio" name="pimVal" value="'+v+'"'+(pimVal===v?' checked':'')+'> <b>'+esc(titel)+'</b>'+(under?' <span class="dampad">'+esc(under)+'</span>':'')+'</label>';
  const forb=Object.entries(PIM_FORBEREDDA).map(([k,f])=>radio(k,f.etikett,f.data.repo+(pimKlara[f.data.repo.toLowerCase()]?' · redan importerat':' · förifyllt'))).join('');
  return '<details class="kort pim" id="pimKort"'+(oppen?' open':'')+'><summary>Importera projekt</summary>'
@@ -145,7 +151,7 @@ async function pimImportera(val,r){
  // Det andra klicket: repot är redan importerat i den här sessionen. Samma svar som databasen ger (ny=false).
  if(pimKlara[nyckel]){pimMeddela({typ:'svar',svar:{...pimKlara[nyckel],ny:false}});return 'redan';}
  if(!confirm(pimFraga(args.p))){pimMeddela({typ:'info',text:'Inget importerades.'});return false;}
- pimUpptagen=true;pimOppen=true;pimMeddela({typ:'info',text:'Importerar '+args.p.repo+'…'});
+ pimUpptagen=true;pimMeddela({typ:'info',text:'Importerar '+args.p.repo+'…'});
  let svar=null;
  try{
   let res;
@@ -195,6 +201,8 @@ document.addEventListener('change',e=>{
  else if(t.name==='publicering_vid_merge')pimUtkast.publicering_vid_merge=!!t.checked;
  else if(Object.hasOwn(pimUtkast,t.name))pimUtkast[t.name]=String(t.value??'');
 });
+// Ägarens eget öppna/stänga av kortet sparas och används när kortet ritas om. toggle bubblar inte, så den fångas.
+document.addEventListener('toggle',e=>{if(e.target?.id==='pimKort')pimOppen=!!e.target.open;},true);
 // Utkastet följer med när vyn ritas om.
 document.addEventListener('input',e=>{
  const t=e.target;if(!t?.closest?.('[data-pim-form]')||!Object.hasOwn(pimUtkast,t.name)||['bkb','publicering_vid_merge'].includes(t.name))return;

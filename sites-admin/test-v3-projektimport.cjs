@@ -37,8 +37,10 @@ function setup({ confirmSvar = true, rpc = null, data = bas() } = {}) {
 const svarFor = (a, ny = true) => ({ data: ny ? { project_id: U(77), repo: a.p.repo, slug: 'mingle', ny: true, fas: a.p.fas || 'Bygge', djup: 'standard', budget_sek: a.p.budget_sek ?? 500, nasta_steg: a.p.baslinje ? 'Rapporten är version 1 och ligger som fråga i beslutskön: svara Proceed eller Adjust där.' : 'Provisioneringen verifierar appens åtkomst till repot och läser underlaget. Baslinjen kommer som en fråga.' } : { project_id: U(77), repo: a.p.repo, ny: false }, error: null });
 const kopia = (x) => JSON.parse(JSON.stringify(x));
 // Det som får bäddas in ur filerna (build.mjs PROJEKTIMPORT_FALT); motiveringen skrivs i sidan.
-const FALT = ['namn', 'repo', 'fas', 'budget_sek', 'mandat', 'las_forst', 'skyddade_sokvagar', 'bkb_kategorier', 'publicering_vid_merge', 'djup'];
-const minimal = (n) => { const f = fil(n); return Object.fromEntries(FALT.filter((k) => Object.hasOwn(f, k)).map((k) => [k, f[k]])); };
+// Tobias 2026-11-07: bara namn och repo ur filerna; resten av de förberedda valen är generiskt och lika för båda.
+const GENERISKT = { mandat: 'Projektcell importerad av ägaren. Mandat enligt docs/zeus/AUTONOMI.md; inga handlingar som når andra människor förrän ägaren svarat Proceed på baslinjen.',
+  motivering: 'Importerad av ägaren från Kommandobryggan.', las_forst: ['README.md'], fas: 'Bygge', budget_sek: 500 };
+const minimal = (n) => ({ namn: fil(n).namn, repo: fil(n).repo, ...GENERISKT });
 const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus bygger vidare på sajten.', motivering: 'Tobias vill ha in projektet.', las_forst: 'README.md\n docs/PLAN.md \n', fas: 'Validering', budget_sek: '300', djup: 'standard', skyddade_sokvagar: '', bkb: ['publicering', 'meddelanden', 'betalning', 'personuppgifter', 'kontakt'], publicering_vid_merge: true, ...o });
 
 (async () => {
@@ -53,10 +55,8 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert.deepEqual(Object.keys(s.ctx.PIM_FORBEREDDA), ['mingle', 'aurefold'], 'två förberedda val');
   for (const n of ['mingle', 'aurefold']) {
     const p = kopia(s.ctx.PIM_FORBEREDDA[n].data);
-    const { motivering, ...utan } = p;
-    assert.deepEqual(utan, minimal(n), n + ': bara importfälten ur docs/projekt/import/' + n + '.import.json');
-    assert(!Object.hasOwn(p, 'baslinje'), n + ': ingen baslinje i sidan');
-    assert(typeof motivering === 'string' && motivering.length <= 120 && motivering !== fil(n).motivering && !/baslinje|Proceed/i.test(motivering), n + ': en kort egen motivering');
+    assert.deepEqual(p, minimal(n), n + ': namn och repo ur docs/projekt/import/' + n + '.import.json, resten generiskt');
+    for (const k of ['baslinje', 'skyddade_sokvagar', 'bkb_kategorier', 'publicering_vid_merge', 'djup']) assert(!Object.hasOwn(p, k), n + ': ' + k + ' finns inte i sidan');
     assert.deepEqual(s.ctx.pimFel(p), [], n + ' följer args-kontraktet');
     assert(s.ctx.schemaCheck(s.ctx.PIM_V3.args, { p }), n + ' godtas av kontraktsgrinden som helhet');
     // Hela filen (med baslinjen) följer också kontraktet, så att den kan köras som den är vid behov.
@@ -66,8 +66,23 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   }
   assert.equal(s.ctx.PIM_FORBEREDDA.mingle.data.repo, 'Carneteg/Mingle');
   assert.equal(s.ctx.PIM_FORBEREDDA.aurefold.data.repo, 'Carneteg/Aurefold');
-  // Aurefolds statusfil v27 är ersatt (baslinjen, README.md:25-30); läs-först pekar på det gällande läget.
-  assert(!s.ctx.PIM_FORBEREDDA.aurefold.data.las_forst.includes('Aurefold_STATUS_NEXT_STEPS_v27_0.md') && s.ctx.PIM_FORBEREDDA.aurefold.data.las_forst.includes('claude-handoff/ACTIVE_STATE_2026-08-17.md'), 'Aurefold läser det gällande läget först');
+  assert.deepEqual(kopia(s.ctx.PIM_FORBEREDDA.mingle.data.mandat), kopia(s.ctx.PIM_FORBEREDDA.aurefold.data.mandat), 'samma generiska mandat för båda');
+
+  // ---- inget om projektens innehåll i den statiska sidan ----
+  // Inga strängar ur filernas mandat, las_forst, skyddade_sokvagar eller bkb_kategorier, utom README.md. Undantagen är
+  // generiska och finns i sidan av andra skäl: de åtta BK-B-kategorierna är args-kontraktets enum (formuläret för ett
+  // annat repo listar dem), och "docs/" är början på docs/zeus/AUTONOMI.md i det generiska mandatet.
+  const KATEGORIER = kontrakt('zeus_projekt_importera.args.schema.json').properties.p.properties.bkb_kategorier.items.enum;
+  const UNDANTAG = new Set(['README.md', 'docs/', ...KATEGORIER]);
+  const forb = JSON.stringify(kopia(s.ctx.PIM_FORBEREDDA));
+  for (const n of ['mingle', 'aurefold']) {
+    const f = fil(n), strangar = [f.mandat, ...f.las_forst, ...(f.skyddade_sokvagar || []), ...(f.bkb_kategorier || [])];
+    assert(strangar.length > 8, n + ': filen har strängar att pröva');
+    for (const t of strangar) {
+      if (!UNDANTAG.has(t)) assert(!html.includes(t) && !html.includes(JSON.stringify(t).slice(1, -1)), n + ': inte i sidan: ' + t);
+      if (t !== 'README.md' && t !== 'docs/') assert(!forb.includes(JSON.stringify(t)), n + ': inte i de förberedda valen: ' + t);
+    }
+  }
 
   // ---- inget ur baslinjerna i den statiska sidan ----
   // Rubriken i Beslutskön (41-beslut.js) ritar en rapport som läses med ägarens session; den är den enda
@@ -110,6 +125,17 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert(h.includes('<div id="pimAnnat" class="pim-annat" hidden>'), 'formuläret för ett annat repo är dolt tills det väljs');
   assert(h.includes('<label for="pim-namn">Namn') && h.includes('id="pim-las_forst"') && h.includes('<legend>Vilket repo?</legend>'), 'fälten har etiketter');
   assert(h.includes('id="pimStatus" role="status" aria-live="polite"'), 'svaret läses upp');
+  // Ägarens eget öppna och stänga följer med när kortet ritas om (toggle fångas på document).
+  assert(s.lyssnare.toggle && s.lyssnare.toggle.length === 1, 'toggle lyssnas på');
+  s.lyssnare.toggle.forEach((f) => f({ target: { id: 'pimKort', open: true } }));
+  await s.ctx.vyPortfolj();
+  assert(s.h().includes('<details class="kort pim" id="pimKort" open>'), 'öppnat av ägaren: öppet efter omritningen');
+  s.lyssnare.toggle.forEach((f) => f({ target: { id: 'annat', open: false } }));
+  await s.ctx.vyPortfolj();
+  assert(s.h().includes('id="pimKort" open>'), 'en annan details ändrar inte kortet');
+  s.lyssnare.toggle.forEach((f) => f({ target: { id: 'pimKort', open: false } }));
+  await s.ctx.vyPortfolj();
+  assert(s.h().includes('<details class="kort pim" id="pimKort"><summary>'), 'stängt av ägaren: stängt efter omritningen');
   {
     const t = setup({ data: {} }); await t.ctx.vyPortfolj();
     assert(t.h().includes('id="pimKort"') && t.h().includes('Inga projekt ännu'), 'kortet finns också i en tom portfölj');
@@ -135,7 +161,7 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert(!Object.hasOwn(s.anrop[0][1].p, 'baslinje'), 'ingen baslinje skickas: Zeus skriver den ur repot');
   // Svaret visas: projekt-id, ny och status.
   let st = s.status();
-  assert(st.includes('<b>Importerat.</b>') && st.includes('<code>' + U(77) + '</code>') && st.includes('ja (ny=true)') && st.includes('Bygge · analysen pågår'), 'svaret visar projekt-id, ny=true och status');
+  assert(st.includes('<b>Importerat.</b>') && st.includes('<code>' + U(77) + '</code>') && st.includes('ja (ny=true)') && st.includes('Bygge · Väntar på att repot verifieras och läses; Zeus skriver sedan baslinjen. Följ läget och eventuella hinder på projektet.') && !st.includes('analysen pågår'), 'svaret visar projekt-id, ny=true och status');
   assert(st.includes('Zeus läser repot och skriver baslinjen; frågan kommer i beslutskön när analysen är klar.') && !st.includes('Svara Proceed'), 'utan baslinje: frågan kommer efter analysen');
   assert(st.includes('<dt>Nästa steg</dt><dd>Provisioneringen verifierar appens åtkomst'), 'svarets nästa steg visas');
   assert(st.includes('href="#projekt/' + U(77) + '"') && !st.includes('href="#beslut"'), 'länk till projektet, inte till en fråga som inte finns än');

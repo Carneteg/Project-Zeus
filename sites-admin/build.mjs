@@ -15,8 +15,8 @@
 //
 // @projektimport("mingle") ersätts med importfälten ur docs/projekt/import/mingle.import.json, så att
 // Portföljens förberedda importer följer filerna i repot (inget hämtas när sidan körs). Bara fälten i
-// PROJEKTIMPORT_FALT bäddas in: sidan är en statisk fil som kan hämtas före inloggningen, så baslinjen
-// (rapport, nuläge, gap) och motiveringen följer aldrig med. Zeus skriver då baslinjen själv ur repot.
+// PROJEKTIMPORT_FALT (namn och repo) bäddas in: sidan är en statisk fil som kan hämtas före inloggningen, så
+// inget om projektens innehåll följer med (baslinje, mandat, läs-först, sökvägar). Zeus skriver baslinjen ur repot.
 //
 // v3 delar kod med den nuvarande sidan utan kopior: raden // @shared("js/00-start.js")
 // i v3/src/js ersätts med filen ur src/js, så klient, nycklar och scheman finns på ett ställe.
@@ -47,8 +47,9 @@ export function contractJson(ref) {
   return JSON.stringify(del === undefined ? json : json[del]);
 }
 
-export const PROJEKTIMPORT_FALT = ["namn", "repo", "fas", "budget_sek", "mandat", "las_forst", "skyddade_sokvagar",
-  "bkb_kategorier", "publicering_vid_merge", "djup"];
+// Tobias 2026-11-07: inget om projektens innehåll i den publika sidan. Bara namn och repo kopieras; mandatet,
+// läs-först och resten är generiska i sidan (49c), och Zeus föreslår filer och mandat i baslinjen efter importen.
+export const PROJEKTIMPORT_FALT = ["namn", "repo"];
 export function projektImport(namn) {
   if (!/^[a-z0-9-]+$/.test(namn)) throw new Error(`ogiltig projektimport: ${namn}`);
   const fil = JSON.parse(read(join(IMPORTER, `${namn}.import.json`)));
