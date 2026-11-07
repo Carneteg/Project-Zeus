@@ -177,6 +177,9 @@ printf '%s\n' "$d237" | sed -n 's/^.*NOTICE:  //p'
 # 248: självtestet med Vault som i drift (chiffertext i vault.secrets) och driftens nycklar (torrkörningen 2026-11-07 gav 16/17).
 d248=$($Q -d "$DB" -f "$DIR/driftdata_248.sql" 2>&1) || { printf '%s\n' "$d248" >&2; echo "driftdata 248 misslyckades" >&2; exit 1; }
 printf '%s\n' "$d248" | sed -n 's/^.*NOTICE:  //p'
+# 249: självtestet med en verklig order som väntar på omkörningen efter bakåtfyllnaden, som i drift (torrkörningen 2026-11-07 gav 11/13).
+d249=$($Q -d "$DB" -f "$DIR/driftdata_249.sql" 2>&1) || { printf '%s\n' "$d249" >&2; echo "driftdata 249 misslyckades" >&2; exit 1; }
+printf '%s\n' "$d249" | sed -n 's/^.*NOTICE:  //p'
 # 252: självtesterna med molnexekveraren på och en textkörning som redan pågår, som i drift (provkörningen av kedjan 2026-11-07).
 d252=$($Q -d "$DB" -f "$DIR/driftdata_252.sql" 2>&1) || { printf '%s\n' "$d252" >&2; echo "driftdata 252 misslyckades" >&2; exit 1; }
 printf '%s\n' "$d252" | sed -n 's/^.*NOTICE:  //p'
