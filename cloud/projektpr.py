@@ -451,7 +451,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         raise pb.ByggFel(utfall['orsak'])
 
     # Root-ORDER.md behövs bara under bygget. PR-spåret är orderunikt, annars krockar parallella PR:er.
-    (wt / pb.ORDERFIL).unlink(missing_ok=True)
+    # Finns ORDER.md redan i projektets main (provisioneringens mall, provision.seed_template) återställs
+    # den versionen, så att PR:en aldrig rör filen; annars tas byggets kopia bort.
+    if git(gitdir, wt, 'ls-tree', '--name-only', base, '--', pb.ORDERFIL, run=run).strip():
+        git(gitdir, wt, 'checkout', '-q', base, '--', pb.ORDERFIL, run=run)
+    else:
+        (wt / pb.ORDERFIL).unlink(missing_ok=True)
     if orderfil_i_pr:
         p = wt / orderfil
         p.parent.mkdir(parents=True, exist_ok=True)
