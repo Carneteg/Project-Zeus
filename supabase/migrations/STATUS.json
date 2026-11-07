@@ -207,16 +207,16 @@
     "252",
     "253",
     "237",
+    "240",
     "263",
     "261"
   ],
   "ej_i_drift": [
     "131",
-    "222",
-    "240"
+    "222"
   ],
   "driftordning": {
-    "240": "Kör efter 237 och 253 (spärren överst), alltså sist i kedjan: första raden säger körs efter: 255. Ersätter 237:s zeus_moln_nasta_bygge och zeus_aterstall_kontroll och 226:s zeus_moln_bygge_start, kopierade i sin helhet med tilläggen märkta 240. C-listad tillsammans med cloud/projektpr.py och cloud/github_app.py (byggvägen och mergepolicyn för importerade repon): Tobias mergar. Molnkoden måste vara på main före eller samtidigt som migrationen körs; annars bygger en äldre cloud/projektpr.py en vald order i ett importerat repo på projektvägen och nekas (repot är inte <org>/<slug>), vilket bara ger ett misslyckat försök. Kräver att appen Zeus byggare är installerad på det importerade repot.",
+    "240": "Kör efter 237 och 253 (spärren överst), alltså sist i kedjan: första raden säger körs efter: 255. Ersätter 237:s zeus_moln_nasta_bygge och zeus_aterstall_kontroll och 226:s zeus_moln_bygge_start, kopierade i sin helhet med tilläggen märkta 240. C-listad tillsammans med cloud/projektpr.py och cloud/github_app.py (byggvägen och mergepolicyn för importerade repon): Tobias mergar. Molnkoden måste vara på main före eller samtidigt som migrationen körs; annars bygger en äldre cloud/projektpr.py en vald order i ett importerat repo på projektvägen och nekas (repot är inte <org>/<slug>), vilket bara ger ett misslyckat försök. Kräver att appen Zeus byggare är installerad på det importerade repot. Driftsatt 2026-11-07 11:44 UTC av zeus-drift-godkand med Carneteg ja i supabase/migrations/DRIFT_JA.json, run 42369386473, från main ee2cd0da, som Supabase-migration 20261107114414 / 240_bygg_importerat_repo. Markör zeus.drift_ja: '240 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 42369386473'. Lagrad md5 a3db9dc4a61a38ed15c52a1a6ad18e32 = markörraden plus filen utan sista radbrytning. Torrkörning: rader: *** 22 *** 0 *** / zeus_selftest_importbygge_240 15/15. Självtest i drift: zeus_selftest_importbygge_240 15/15. Advisors 15/0/152/1. Kvitto: docs/reviews/MIGRATION-240-DRIFT-2026-11-07.md. DDL-vakten (253) gjorde körningen till ett incidentärende: inget gällande ja på drift_migration.",
     "039": "Driftsatt 2026-11-06 kl. 05:21 UTC tillsammans med 234 (direkt efter). Lagrad md5 b03ff1212089205fbf46a90f13318930 (md5 över filen utan avslutande radbrytning; markörraden ligger före i lagrad SQL).",
     "129": "Ursprungliga 129 struken 2026-11-05 (Tobias: \"okey, städa migrationerna\"); filen ligger i supabase/migrations/strukna/ som historik och körs aldrig. Kolumnerna cache_las_tokens och cache_skriv_tokens finns redan i drift sedan 2026-10-26 (Supabase-migration 20261026051246 / repair_vaxel_cache_columns_129) och 129:s uppdateringsgrind är ersatt av 146, 163 och 164. 129_repair_vaxel_cache_columns.sql har samma satser som den driftsatta reparationen (bara kommentaren överst skiljer); den är inte idempotent och ska inte köras igen.",
     "131": "Före installation måste även claim_specific_task_ws i migration 158 få samma zeus_uppdrag_projekt_saknas-villkor; annars får 131 inte installeras i drift. Om 172 är installerad ska även zeus_moln_nasta_uppdrag få samma villkor, annars begärs och betalas molnkörningar för uppdrag som inte kan claimas. 228 lägger villkoret t.datakategori <> 'intern_kod' i claim_next_task_ws och claim_specific_task_ws; körs 131 efter 228 ska villkoret finnas kvar (zeus_selftest_personuppgifter_228 prov 8).",
