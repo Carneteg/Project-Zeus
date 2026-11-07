@@ -734,3 +734,10 @@ Visa väntande ägarbeslut och stoppat/avbrutet arbete även när uppdragskön �
 grönt kräver faktiskt pågående arbete. Händelsen vaxel_reservation_slappt markerar osäker kostnad som
 fortfarande räknas mot taket, inte återbetalning. Visa begripliga händelsenamn och skilj agentens avslutade
 delsteg från färdig leverans. Reproducera motsägelsen i hela webbläsarvyn och kontrollera både mobil och bred skärm.
+
+## Permanent samordning kräver ett samlat skrivägarskap (2026-11-07, Codex)
+
+Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av separata direkta ägarorder och
+registrera dem som avgränsade undantag; låt dem inte bli ett parallellt ledningsspår. Ge den oberoende
+granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
+är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
