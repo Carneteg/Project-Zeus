@@ -139,3 +139,8 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Vilka migrationer som är körda i drift: [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json).
 - Samarbete och överlämningar: [`docs/SAMARBETE.md`](docs/SAMARBETE.md) och [`docs/OVERLAMNING.md`](docs/OVERLAMNING.md). Kontrollera driften separat.
 - GitHub-referenser ska bedömas efter bidrag till godkänd leverans och försäljning, kostnad, driftbörda, licens och överlapp med befintlig kod. Nedladdad kod är inte en verifierad integration.
+
+
+## Cockpitens designstudie (2026-11-07)
+
+V3 använder det godkända skalet med Cockpit, Projekt, Beslut och Ekonomi, en separat Zeus-ingång och kontextmenyer för befintliga vyer. Kartans verktyg, prioriterat beslut, händelser och Följ arbetet ligger i samma visuella struktur som designstudien. Aktivitet, modeller och projekt kommer fortsatt från driftdata. Zoom och rörelse är lokala visningsval. Se `docs/qa/COCKPIT-DESIGN-2026-11-07.md` för provomfattning och driftsättningsgräns.

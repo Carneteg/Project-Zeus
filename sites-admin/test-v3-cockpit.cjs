@@ -122,7 +122,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(h.includes('ck-raknare har') && h.includes('beslut väntar'), 'beslutsräknaren lyser när kön inte är tom');
   // Beslutsstacken: stoppvaktens fråga överst trots lägre prioritet.
   const stack = h.slice(h.indexOf('ck-beslut-stack'));
-  assert(stack.indexOf('Stoppvakt · projekt står still') > -1 && stack.indexOf('Frisör står still') < stack.indexOf('Merga kvitto'), 'stoppvaktens fråga överst i stacken');
+  assert(stack.indexOf('Stoppvakt · projekt står still') > -1 && stack.includes('Frisör står still') && stack.includes('+1 till i Beslutskön') && !stack.includes('<b>Merga kvitto'), 'stoppvaktens fråga överst i stacken');
   assert(stack.includes('href="#beslut"') && !/data-ck-svar/.test(stack), 'beslut besvaras i Beslutskön, inte härifrån');
   // esc: data med HTML visas som text.
   assert(!h.includes('<i>byggs</i>') && h.includes('&lt;i&gt;byggs'), 'loggrader escapas');
