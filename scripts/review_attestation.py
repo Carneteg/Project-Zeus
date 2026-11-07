@@ -9,6 +9,7 @@ import base64
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -21,13 +22,15 @@ from scripts.merge_vakt import KODBLOCK, HTML_KOMMENTAR
 PREFIX = 'Zeus-Review-Signature-v1: '
 RECEIPT_PREFIX = 'Zeus-Review-Receipt-v1: '
 VALIDITY_PREFIX = 'Zeus-Review-Validity-v1: '
+GENERATION_PREFIX = 'Zeus-Review-Generation-v1: '
 MAX_REVIEW_AGE = 3600
 ZEUS_REPO = 'Carneteg/Project-Zeus'
 DOMAIN = b'Zeus independent review v1\n'
 SPKI = bytes.fromhex('302a300506032b6570032100')
 FIELDS = ('repo', 'pr_nummer', 'head_sha', 'ci_sha', 'granskning_sha', 'atgard',
           'ci_slutsats', 'byggare_leverantor', 'byggare_modell',
-          'granskare_leverantor', 'granskare_modell', 'policy_version', 'mandat_id', 'reviewed_at', 'expires_at')
+          'granskare_leverantor', 'granskare_modell', 'policy_version', 'mandat_id', 'reviewed_at', 'expires_at',
+          'review_generation')
 
 
 class InvalidProof(Exception):
@@ -69,6 +72,22 @@ def format_validity(row):
     return VALIDITY_PREFIX + row['reviewed_at'] + '/' + row['expires_at']
 
 
+def generation(value):
+    # Public revocation epoch, controlled outside SQL and shared-account comments.
+    # No default; the actual vars source must be independently inventoried.
+    if not isinstance(value, str) or not re.fullmatch(r'[1-9][0-9]{0,17}', value):
+        raise InvalidProof('En giltig skyddad granskningsgeneration krävs')
+    return value
+
+
+def configured_generation():
+    return generation(os.environ.get('ZEUS_CLAUDE_REVIEW_GENERATION'))
+
+
+def format_generation(row):
+    return GENERATION_PREFIX + generation(row.get('review_generation'))
+
+
 def message(row):
     """Bind the proof to all receipt decisions, including models and full paths.
 
@@ -84,6 +103,7 @@ def message(row):
     if row['repo'] != ZEUS_REPO and ('mandat_id' not in row or row['mandat_id'] is not None):
         raise InvalidProof('Andra repon får inte använda Zeus databasmandat; mandat_id ska vara null')
     review_window(row)
+    generation(row.get('review_generation'))
     data = {k: row.get(k) for k in FIELDS}
     if any(not isinstance(data[k], str) or not data[k] or len(data[k]) > 200
            for k in FIELDS if k not in ('pr_nummer', 'mandat_id')):
@@ -177,9 +197,15 @@ def verify(row, comment, public_key):
     if len(windows) != 1 or len(windows[0].split('/')) != 2:
         raise InvalidProof('Exakt en signerad giltighetstid för granskningen krävs')
     reviewed_at, expires_at = windows[0].split('/')
-    bound = dict(row, reviewed_at=reviewed_at, expires_at=expires_at)
-    if any(k in row and row[k] != bound[k] for k in ('reviewed_at', 'expires_at')):
-        raise InvalidProof('Giltighetstiden stämmer inte med det signerade kvittot')
+    generations = re.findall(r'^' + re.escape(GENERATION_PREFIX) + r'([^\n]+)$', text, re.M)
+    if len(generations) != 1:
+        raise InvalidProof('Exakt en signerad granskningsgeneration krävs')
+    epoch = generation(generations[0])
+    bound = dict(row, reviewed_at=reviewed_at, expires_at=expires_at, review_generation=epoch)
+    if any(k in row and row[k] != bound[k] for k in ('reviewed_at', 'expires_at', 'review_generation')):
+        raise InvalidProof('Giltigheten eller generationen stämmer inte med det signerade kvittot')
+    if epoch != configured_generation():
+        raise InvalidProof('Granskningsbevisets generation har återkallats eller är ännu inte aktiv')
     if not current_window(bound):
         raise InvalidProof('Granskningsbeviset har löpt ut eller gäller ännu inte')
     payload = message(bound)
@@ -200,6 +226,8 @@ def verify(row, comment, public_key):
         raise InvalidProof('Granskningssignaturen stämmer inte med kvittot och granskarens nyckel')
     if not current_window(bound):
         raise InvalidProof('Granskningsbeviset löpte ut under verifieringen')
+    if epoch != configured_generation():
+        raise InvalidProof('Granskningsbevisets generation ändrades under verifieringen')
 
 
 def main():
@@ -230,6 +258,7 @@ def main():
             raise InvalidProof('Kvittounderlaget är för stort')
         row = json.loads(raw)
         print(format_validity(row))
+        print(format_generation(row))
         if row.get('repo') != ZEUS_REPO:
             print(format_receipt(row))
         print(format_signature(Path(args.signature).read_bytes()))

@@ -13,6 +13,9 @@ Carnetegs egna repon med signerad Claude-granskning på exakt senaste PR-head, �
 253-kvittot; andra repon använder signerade kvitton i sina egna PR:er. Nycklarna förvaltas centralt, aldrig i
 målrepons byggjobb. Den privata granskningsnyckeln hålls utanför byggare, SQL och GitHub-workflows.
 Granskningsbeviset binder ett UTC-tidsfönster på högst en timme; publikt nyckelfingeravtryck loggas.
+Det binder också en separat skyddad central generation: höjd generation nekar återställda gamla ACK.
+Återkallelsens operatör/credentialseparation och faktiska röda checkar måste verifieras före aktivering.
+Skydd för `zeus-produkter/main` är blockerat tills dess direkta markörallokering fått en granskad PR-väg.
 Faktisk credentialinventering och gränsen för försenade GitHub-kontroller ska verifieras före aktivering.
 Tobias har valt gemensam funktion för alla repon. Det utvidgade exakta inställningsförslaget, ny Claude-granskning
 och plattformsstegen återstår; ingen App, nyckel eller branchregel är ändrad av denna PR.

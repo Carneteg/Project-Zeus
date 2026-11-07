@@ -40,6 +40,7 @@ jobs:
         env:
           ZEUS_REVIEW_APP_ID: ${{ vars.ZEUS_REVIEW_APP_ID }}
           ZEUS_CLAUDE_REVIEW_PUBLIC_KEY: ${{ vars.ZEUS_CLAUDE_REVIEW_PUBLIC_KEY }}
+          ZEUS_CLAUDE_REVIEW_GENERATION: ${{ vars.ZEUS_CLAUDE_REVIEW_GENERATION }}
           ZEUS_REVIEW_APP_KEY: ${{ secrets.ZEUS_REVIEW_APP_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python3 -I scripts/oberoende_granskning.py

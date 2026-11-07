@@ -32,6 +32,8 @@ Kontrollen skapar inga kvitton eller granskningar och kör aldrig kod från mål
   kvitto, delat GitHub-konto och SQL-åtkomst räcker aldrig utan detta bevis;
 - beviset binder `reviewed_at` och `expires_at` i exakt UTC-format `YYYY-MM-DDTHH:MM:SSZ`, med högst
   **en timmes giltighet**; vid varje kontroll måste aktuell tid vara inom det signerade intervallet;
+- bevisets signerade `review_generation` är exakt den separat skyddade centrala generationen;
+  äldre generationer kan inte återupplivas genom att återställa gamla ACK-kommentarer;
 - ingen aktuell NACK för denna head, ingen begäran om ändringar på denna head och ingen avfärdad ACK;
 - headen är fortfarande densamma efter att bevisen lästs.
 
@@ -39,7 +41,8 @@ Saknad nyckel, kvitto, ofullständig paginering eller API-fel godkänner ingenti
 räcker aldrig. Zeus kräver dessutom databaskvittot; andra repon kräver ett kanoniskt kvitto i samma ACK.
 Kvittot är granskarens signerade uppgift om byggare/granskare;
 GitHub-kontots namn används inte som bevis på modellleverantör. Signaturen binder repo, PR, head, CI-SHA,
-gransknings-SHA, båda modellernas leverantör/namn, policyversion, mandat-ID, full filomfattning, C-lista och giltighetstid.
+gransknings-SHA, båda modellernas leverantör/namn, policyversion, mandat-ID, full filomfattning, C-lista, giltighetstid
+och återkallelsegeneration.
 SQL/service_role kan därför inte byta ett granskat värde och behålla beviset. Vid namnbyte krävs både gammal
 och ny sökväg. Själva kontrollen får bara GET mot kvittotabellen. Privat granskningsnyckel får aldrig finnas i
 databasen, GitHub-workflows eller byggarnas miljöer. Ägaren är fortsatt betrodd att hålla nycklarna åtskilda.
@@ -82,7 +85,7 @@ ser alla repon på kontot eller att granskningsappen redan är installerad. Inga
 | Carneteg/Mingle | main | main |
 | Carneteg/Aurefold | claude/interactive-house-map-rzboaq | claude/interactive-house-map-rzboaq |
 | Carneteg/UBRF | main | main |
-| Carneteg/zeus-produkter | main | main |
+| Carneteg/zeus-produkter | main | main — **aktivering blockerad, se beroendet nedan** |
 | Carneteg/Refraim | main | main |
 | Carneteg/kommunradar-agentanbud-pilot | main | main |
 
@@ -90,6 +93,15 @@ Aurefolds faktiska standardgren är alltså inte main. Förslaget byter inte sta
 funktionen när App-installationen omfattar dem, men får **inte automatiskt** branch protection av kontrollen.
 Vid aktivering ska Appens faktiska repolista och nuvarande skydd läsas, jämföras med detta förslag och loggas.
 Ett okänt repo eller ändrad målgren kräver visat ägarbeslut före nya regeländringar.
+
+**Aktiveringsberoende, Qodo High 6709373577:** `cloud/provision.py:allocate_root` uppdaterar i dag
+`zeus-produkter/main` direkt för att reservera `<slug>/ZEUS-PROJECT.json`, även med en no-op PATCH för en
+befintlig markör. Require PR och tom bypass stoppar den vägen. **Aktivera inte regeln på zeus-produkter**
+förrän en separat oberoende granskad ändring har flyttat markörallokeringen till en branch/PR med godkänd
+granskning, CI, konkurrensskydd och verifierad återupptagning efter merge. Ett dokumenterat beroende är
+inte en färdig kodrättning: produktionens allokering är oförändrad här och fyndet är öppet före aktivering.
+Varken direktpush, app-bypass eller tillfälligt borttaget skydd är en lösning. Gemensam granskningsfunktion
+kan testas på repot före dess aktivering; det får inte beskrivas som skyddat under tiden.
 
 ### 2. Skyddad Actions-miljö
 
@@ -100,6 +112,9 @@ Skapa **`zeus-granskning`** enbart i **Carneteg/Project-Zeus**, under Settings �
 - Environment variable **`ZEUS_REVIEW_APP_ID`**: appens numeriska App ID.
 - Environment variable **`ZEUS_CLAUDE_REVIEW_PUBLIC_KEY`**: granskarens Ed25519-publiknyckel i SPKI/PEM-format
   (`BEGIN PUBLIC KEY`). Detta är en publik verifieringsnyckel, aldrig privatnyckeln.
+- **Nytt tillägg att godkänna:** Environment variable **`ZEUS_CLAUDE_REVIEW_GENERATION`**, initialt `1`.
+  Ett publikt positivt decimaltal (1–18 siffror, inga inledande nollor), enbart hos den oberoende operatören.
+  Byggare/SQL/PR-jobb får inte skriva variabeln eller dess repo-/org-fallback. Se återkallelsesteg 2d.
 - Environment secret **`ZEUS_REVIEW_APP_KEY`**: den nya appens privata nyckel.
 - Environment secret **`SUPABASE_SERVICE_ROLE_KEY`**: befintlig nyckel för
   `zxxxmxrhvhxpvgqebqhb`, återanvänd säkert från befintlig lagring; visa den aldrig i chatten.
@@ -144,6 +159,8 @@ och exporterar endast publiknyckeln (`pkey -pubout`). Granskningsflödet, från 
 
 Kvitto-JSON:en ska också innehålla `reviewed_at` (tiden för faktisk slutförd granskning) och `expires_at`
 (senast en timme senare), båda i UTC med hela sekunder och `Z`. Hjälparen hittar inte på eller förlänger dem.
+Den ska också innehålla `review_generation` som sträng med den oberoende operatörens nu aktuella generation.
+Granskaren kontrollerar värdet via den betrodda konfigurationsvägen, aldrig från byggarens meddelande.
 Detta är signerat kommentarsunderlag, **inga nya kolumner eller migrationer i 253**. Zeus verifierar
 databaskvittot ihop med den signerade giltighetsraden; andra repons kommentarskvitto innehåller även tidsfälten.
 
@@ -155,7 +172,8 @@ python3 -I scripts/review_attestation.py format granskning.sig --receipt kvitto.
 
 Prepare/format läser **aldrig** privatnyckeln. OpenSSL-signeringen sker i den isolerade miljön ovan; detta är
 instruktioner för granskaren efter godkännande, inte kommandon som Codex kör med en riktig nyckel.
-Raderna `Zeus-Review-Validity-v1: <reviewed_at>/<expires_at>` och `Zeus-Review-Signature-v1: …`
+Raderna `Zeus-Review-Validity-v1: <reviewed_at>/<expires_at>`, `Zeus-Review-Generation-v1: <generation>`
+och `Zeus-Review-Signature-v1: …`
 läggs i samma ACK-kommentar/review, på egna rader utanför kodblock/HTML-kommentarer.
 Saknad, dubbel eller ändrad giltighetsrad nekas. Kvitto-ID och kommentarens URL binds inte i signaturen eftersom de skapas senare;
 kontrollen binder ändå länken till samma repo/PR, och repo/PR/head kan inte bytas i ett signerat bevis.
@@ -164,7 +182,7 @@ För ett annat eget repo anger kvitto-JSON dess faktiska `repo`, `pr_nummer`, he
 byggar-/granskarmodeller, policy och samtliga filer/C-sökvägar, men uttryckligen **`mandat_id: null`**.
 Förbered och signera på samma sätt; sista kommandot blir
 `python3 -I scripts/review_attestation.py format granskning.sig --receipt kvitto.json`.
-Det ger tre offentliga rader: `Zeus-Review-Validity-v1: …`, `Zeus-Review-Receipt-v1: …` och
+Det ger fyra offentliga rader: `Zeus-Review-Validity-v1: …`, `Zeus-Review-Generation-v1: …`, `Zeus-Review-Receipt-v1: …` och
 `Zeus-Review-Signature-v1: …`. Lägg alla i samma ACK på mål-PR:en, utanför kodblock/HTML. Ett kvitto över kommentarsgränsen nekas;
 dela då PR:en. Varken privata nycklar eller Zeus databasinnehåll ska läggas i målrepot.
 
@@ -186,7 +204,7 @@ Logga endast alias, åtkomlig miljö/jobb, utfärdande identitet, verifierade r�
 | Vad ska verifieras? | Acceptans / bevis att spara |
 |---|---|
 | Administration, branch protection/rulesets, bypass | Ingen credential som byggaren når kan skriva dessa; verifiera den utfärdade credentialens scope/grant, inte bara kontots namn eller ett enstaka 403. |
-| Environments, environment branch rules, secrets och Variables | Ingen sådan builder-credential får skriva miljön, grenregeln, publiknyckeln eller bredare fallback-variabler. Ägarens separata administrationssession finns inte i byggmiljön. |
+| Environments, environment branch rules, secrets och Variables | Ingen sådan builder-credential får skriva miljön, grenregeln, publiknyckeln, återkallelsegenerationen eller bredare fallback-variabler. Ägarens separata administrationssession finns inte i byggmiljön. |
 | Granskningsappens privata nyckel | Endast central betrodd main-miljö efter godkänt ägarsteg; aldrig i PR-byggjobb eller andra repon. Granskarens privata signeringsnyckel är separat och finns bara i den isolerade signeraren. |
 | Publiknyckelns ursprung | Kontrollera faktisk definition i `zeus-granskning` och eventuella repo-/org-namn med samma variabelnamn. En saknad miljödefinition får inte godtas via en oavsiktlig fallback. |
 | Publiknyckelns fingerprint | Jämför oberoende exporterad publiknyckel med skyddad miljö och körningens logg. Samma `SHA256:` av publik SPKI/DER ska stå i aktiveringskvittot. |
@@ -200,6 +218,36 @@ användas som byggarens credential. Inga token-/session-/rättighetsändringar g
 om inventeringen kräver en sådan ändring ska det exakta förslaget visas för Tobias och godkännas först.
 Spara kvittot med repo, fryst kodcommit, credential-alias/scopes/källor, miljödefinition, offentligt fingerprint,
 ansvarig operatör, oberoende granskare och prov-run. Codex kan inte fylla i detta från ett enstaka Administration-403.
+
+### 2d. Återkallelse utanför delat kontos kommentarer — nytt konfigurationsförslag
+
+Qodos High 6709373577 visar att tidsgränsen ensam inte stoppar återställda ACK inom samma timme.
+Återkallelse sker därför med den **centrala skyddade generationen**, inte genom att bara redigera/radera ACK.
+Den oberoende granskaren begär återkallelse via en verifierad separat kanal till Tobias/den godkända
+operatören. Operatören ska inte vara byggaren och dess skrivcredential får inte finnas i byggmiljön.
+Den faktiska kanalen och separationen ska verifieras och kvitteras före aktivering; de är inte etablerade här.
+
+Efter Tobias uttryckliga beslut om ändringen:
+
+1. Operatören stoppar/avbryter pågående **granskningskontrollkörningar** och ser till att inga äldre körningar
+   eller köade jobb med tidigare konfigurationssnapshot senare kan publicera resultat.
+2. Höj `ZEUS_CLAUDE_REVIEW_GENERATION` till ett strikt större, aldrig tidigare använt värde i den skyddade
+   miljön. Logga gammalt/nytt offentligt värde, ägarbeslut och granskarens begäran utanför byggarens skrivåtkomst.
+   Värdet får **aldrig sänkas eller återanvändas**; annars kan gamla signaturer bli giltiga igen.
+3. Kör befintligt betrott main-workflow på nytt och verifiera rött för samtliga äldre kvitton i alla målrepon,
+   även när ursprunglig ACK/signatur och SQL-rad återställs byte för byte. Spara varje faktisk check/run.
+4. Återuppta schemat först med den nya konfigurationen. Nya gröna kvitton kräver ny faktisk granskning och
+   ny signatur bunden till den nya generationen. Gamla generationer räknas inte som konkurrerande kommentarskvitton.
+
+Detta återkallar **alla tidigare generationssignaturer i alla egna repon**, inte bara en PR. Det är avsiktligt
+fail-closed och ger inget nytt merge-/driftmandat. Ingen ny privatnyckel, appbehörighet, RPC, tjänst eller
+automation behövs. Inga sådana inställningar eller scheman ändras av denna PR. Varje verklig ändring av
+den skyddade återkallelsekonfigurationen är ett ägarsteg; Claude har ingen stående konfigurations-/driftroll.
+
+Workflowets env är en **snapshot vid körningen**. Programmet verifierar generation före/efter crypto och
+före varje avslutande PATCH-försök, men kan inte läsa en senare miljöändring genom `os.environ`. Därför är
+stoppet för äldre körningar och de nya röda checkarna nödvändiga. Påstå inte genomförd återkallelse enbart
+för att variabeln ändrats eller ACK raderats. Den kvarvarande native-check-/TTL-gränsen nedan gäller även här.
 
 ### 3. Grenskydd — ändringsförslag, inte en ersättning av hela regeln
 
@@ -255,7 +303,9 @@ ger inte anslutningen åtkomst till Administration-API:t.
    app-ID-, repo-/gren- och adminproven i varje repo innan dess skydd beskrivs som aktivt.
 
 Steg 6 får inte börja utan godkänt förslag, faktisk credential-/fingerprint-inventering enligt 2c och
-prov av utgången/förnyad signatur på samma head. Ingen sådan produktionsinventering eller aktivering är utförd här.
+prov av utgången/förnyad signatur samt generationsåterkallelse enligt 2d på samma head. För zeus-produkter
+krävs dessutom den separata granskade markör-/PR-vägen ovan. Ingen sådan produktionsinventering,
+återkallelse eller aktivering är utförd här.
 
 Körningar triggas av betrodda `pull_request_target`, kommentarshändelser, avslutad Kontrakt-CI,
 manuell start och var femte minut (GitHub kan fördröja scheman). Review-händelser väcker ett

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {
     ".github/workflows/zeus-oberoende-granskning.yml": {
         # Dedicated review App; main-only code, credentials only in final step.
-        "blob": "3585d9d5d0f4f93e30daf87df24c4369fd285da7",
+        "blob": "4a3bd72c71521aa7691dab2d4d8e98ef52225c8b",
         "environment": "zeus-granskning",
         "jobs": {"kontrollera": {"ZEUS_REVIEW_APP_KEY", "SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("kontrollera", 2, "ZEUS_REVIEW_APP_KEY"), ("kontrollera", 2, "SUPABASE_SERVICE_ROLE_KEY")],

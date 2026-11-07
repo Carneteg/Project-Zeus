@@ -524,3 +524,14 @@ skapas. Claude är fortsatt oberoende slutgranskare; äldre ACK gäller inte den
 ### 2026-11-07 — Codex: #645:s tidsbevis och tillitsankare efter faktisk Claude-ACK
 
 Claude ACK 6712079111 på 26332ff gav P2-A/P2-B före aktivering. Codex bygger rättningen: signerade reviewed_at/expires_at i UTC, högst en timme, verifierat vid varje kontroll; befintliga 253-rader kräver inga nya kolumner. Gamla signerade kommentarskvitton kan bevaras efter utgång, medan två samtidigt giltiga kvitton för samma head är tvetydiga. Publik fingerprint loggas före App-token skapas. Exakt aktiveringsprov kräver verklig scope-/session-/miljöinventering och samma publika fingerprint; vars-fallback och avsaknad av native GitHub-TTL är dokumenterade begränsningar, inte förmodat stängda produktionsbevis. Kodprovet för återanvänt utgånget bevis var först rött, därefter grönt. Riktiga flyktiga testnycklar; inga produktionsnycklar eller plattformsinställningar ändras. Ny exakt-head-granskning och CI krävs; gamla ACK gäller inte rättningen. Kostnad chatt/CI ej uppmätt, inga betalda modell-API-anrop i proven.
+
+### 2026-11-07 — Codex: #645:s Qodo-High om återspelning och provisionering
+
+Faktisk Qodo-omgranskning 6709373577 på 05608e0 gav två High. Codex bygger återspelningsskyddet med
+signerad generation mot separat skyddad konfiguration; återställd ACK var först reproducerad rött och nekas
+nu även före signaturens sluttid efter generationshöjning. Ingen ny 253-kolumn. Giltig konfiguration och
+oberoende operatör måste verifieras; inga produktionsvariabler, nycklar eller scheman ändras här. Workflowets
+env är en snapshot och gamla körningar måste stoppas vid verklig återkallelse, följt av verifierade röda checkar.
+zeus-produkter/main får inte skyddet innan direkt markörallokering ersatts av separat granskad PR-väg;
+beroendet är öppet, ingen bypass föreslås. Codex ensam skrivägare enligt #143/6713205176. Claude bara
+exakt-head-läsgranskning; Qodo kompletterar. Kostnad chatt/CI/Qodo okänd, inga betalda modellanrop i proven.

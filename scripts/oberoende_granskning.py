@@ -17,7 +17,7 @@ import urllib.request
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cloud.github_app import app_jwt
 from scripts.merge_vakt import ack
-from scripts.review_attestation import verify, InvalidProof, owned_repository, parse_receipt, fingerprint, current_window
+from scripts.review_attestation import verify, InvalidProof, owned_repository, parse_receipt, fingerprint, current_window, configured_generation
 
 REPO = 'Carneteg/Project-Zeus'
 PROJECT = 'zxxxmxrhvhxpvgqebqhb'
@@ -239,7 +239,7 @@ def comment_receipts(number, head, comments, repository):
             continue
         try:
             row = parse_receipt(comment.get('body'))
-            if not current_window(row):
+            if not current_window(row) or row.get('review_generation') != configured_generation():
                 continue
         except InvalidProof:
             continue
@@ -335,6 +335,7 @@ def main():
         raise Denied('Grinden körs bara från betrodd main')
     # Public identity evidence only; the private reviewer key never enters GitHub.
     print('Granskaridentitet: ' + fingerprint(os.environ.get('ZEUS_CLAUDE_REVIEW_PUBLIC_KEY', '')))
+    print('Granskningsgeneration: ' + configured_generation())
     app_id = os.environ['ZEUS_REVIEW_APP_ID']
     app_key = os.environ['ZEUS_REVIEW_APP_KEY']
     failed = False

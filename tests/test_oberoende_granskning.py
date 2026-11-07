@@ -26,7 +26,14 @@ PUBLIC_KEY = subprocess.check_output(['openssl', 'pkey', '-in', str(KEY_ROOT / '
 OTHER_KEY = subprocess.check_output(['openssl', 'pkey', '-in', str(KEY_ROOT / 'other'), '-pubout']).decode()
 
 
+def setUpModule():
+    global GENERATION_ENV
+    GENERATION_ENV = patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_GENERATION='1')
+    GENERATION_ENV.start()
+
+
 def tearDownModule():
+    GENERATION_ENV.stop()
     KEYS.cleanup()
 
 
@@ -36,7 +43,7 @@ def receipt():
                 byggare_leverantor='openai', byggare_modell='codex', granskare_leverantor='anthropic',
                 granskare_modell='claude', policy_version='253', filer=['admin/vercel.json'],
                 c_lista=['admin/vercel.json'], granskning_url=URL,
-                reviewed_at=utc(ISSUED), expires_at=utc(ISSUED + 3600))
+                reviewed_at=utc(ISSUED), expires_at=utc(ISSUED + 3600), review_generation='1')
 
 
 def sign(row):
@@ -45,7 +52,7 @@ def sign(row):
         (root / 'message').write_bytes(proof.message(row))
         raw = subprocess.check_output(['openssl', 'pkeyutl', '-sign', '-inkey', str(KEY_ROOT / 'reviewer'),
                                        '-rawin', '-in', str(root / 'message')])
-        return proof.format_validity(row) + '\n' + proof.format_signature(raw)
+        return proof.format_validity(row) + '\n' + proof.format_generation(row) + '\n' + proof.format_signature(raw)
 
 
 SIGNED = sign(receipt())
@@ -217,6 +224,28 @@ class PublishingTests(unittest.TestCase):
             self.assertFalse(g.check_pr(self.gh, 643, 'fixture'))
         self.assertEqual(self.gh.patches[-1]['conclusion'], 'failure')
 
+    def test_generation_changed_during_crypto_or_final_read_blocks_publication(self):
+        for sequence in (['1', '2'], ['1', '1', '2']):
+            self.gh = FakeGitHub()
+            with self.subTest(sequence=sequence), patch.object(g, 'receipts', return_value=[receipt()]), \
+                    patch.object(proof, 'configured_generation', side_effect=sequence):
+                self.assertFalse(g.check_pr(self.gh, 643, 'fixture'))
+            self.assertEqual(self.gh.patches[-1]['conclusion'], 'failure')
+
+    def test_restored_signature_is_rejected_on_retry_after_generation_revocation(self):
+        real_repo = self.gh.repo
+        def revoke_then_retry(path, method='GET', body=None):
+            result = real_repo(path, method, body)
+            if method == 'PATCH' and len(self.gh.patches) == 1:
+                g.os.environ['ZEUS_CLAUDE_REVIEW_GENERATION'] = '2'
+                raise g.Denied('fixture retry')
+            return result
+        with patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_GENERATION='1'), \
+                patch.object(self.gh, 'repo', side_effect=revoke_then_retry), \
+                patch.object(g, 'receipts', return_value=[receipt()]), patch.object(g.time, 'sleep'):
+            self.assertFalse(g.check_pr(self.gh, 643, 'fixture'))
+        self.assertEqual([p['conclusion'] for p in self.gh.patches], ['success', 'failure'])
+
     def test_non_main_closed_or_invalid_pr_is_rejected_before_publishing(self):
         for bad in [dict(pr(), state='closed'), dict(pr(), head={'sha': 'abc'}),
                     dict(pr(), base={'ref': 'other'}), dict(pr(), base={'ref': 'main', 'repo': {'full_name': 'other/repo'}})]:
@@ -281,6 +310,18 @@ class SignedReviewTests(unittest.TestCase):
         with self.assertRaises(g.Denied):
             self.validate(row, body='Oberoende granskning: ACK ' + HEAD + '\n' + sign(row))
 
+    def test_withdrawal_survives_restoring_the_original_comment_before_expiry(self):
+        # The trusted operator advances a protected generation outside PR/SQL.
+        # The attacker can restore every original comment/receipt byte, but
+        # cannot roll back that separately controlled configuration.
+        row = dict(receipt(), review_generation='1')
+        original = 'Oberoende granskning: ACK ' + HEAD + '\n' + sign(row)
+        with patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_GENERATION='1'):
+            self.validate(row, body=original)
+        with patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_GENERATION='2'):
+            with self.assertRaises(g.Denied):
+                self.validate(row, body=original)
+
     def test_window_has_strict_utc_format_and_bounded_lifetime(self):
         for change in (dict(reviewed_at=None), dict(expires_at=None),
                        dict(reviewed_at=utc(ISSUED).replace('Z', '+00:00')),
@@ -302,8 +343,41 @@ class SignedReviewTests(unittest.TestCase):
 
     def test_existing_database_schema_needs_no_new_timestamp_columns(self):
         row = receipt()
-        del row['reviewed_at'], row['expires_at']
+        del row['reviewed_at'], row['expires_at'], row['review_generation']
         self.assertIn('anthropic', self.validate(row))
+
+    def test_generation_is_required_and_has_no_untrusted_or_malformed_default(self):
+        for value in ('', '0', '-1', '01', '+1', '1.0', ' 1', '1\n', '１', '1'*19):
+            with self.subTest(value=value), patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_GENERATION=value):
+                with self.assertRaises(g.Denied):
+                    self.validate()
+        with patch.dict(g.os.environ, {}, clear=True):
+            with self.assertRaises(g.Denied):
+                self.validate()
+        for value in (None, True, 1, '', '01'):
+            with self.subTest(value=value), self.assertRaises(proof.InvalidProof):
+                proof.message(dict(receipt(), review_generation=value))
+
+    def test_generation_line_is_signed_and_cannot_be_hidden_or_relabelled(self):
+        row = receipt()
+        del row['review_generation']  # the existing 253 DB row has no new column
+        line = proof.format_generation(receipt())
+        for replacement in ('', '```\n'+line+'\n```', '<!--\n'+line+'\n-->',
+                            '    '+line, line+'\n'+line):
+            with self.subTest(replacement=replacement), self.assertRaises(g.Denied):
+                self.validate(row, body=comment()['body'].replace(line, replacement))
+        with patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_GENERATION='2'):
+            with self.assertRaisesRegex(g.Denied, 'signaturen'):
+                self.validate(row, body=comment()['body'].replace(line, proof.GENERATION_PREFIX+'2'))
+
+    def test_new_signature_in_new_generation_requires_a_new_signing_action(self):
+        row = dict(receipt(), review_generation='2')
+        original = 'Oberoende granskning: ACK ' + HEAD + '\n' + sign(row)
+        with patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_GENERATION='1'):
+            with self.assertRaises(g.Denied):
+                self.validate(row, body=original)
+        with patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_GENERATION='2'):
+            self.validate(row, body=original)
 
     def test_validity_line_cannot_be_missing_hidden_duplicated_or_extended(self):
         row = receipt()
@@ -409,6 +483,7 @@ class WorkflowTests(unittest.TestCase):
         env, run = steps[-1].split('        run:', 1)
         assert re.search(r'^        env:$', env, re.M)
         assert re.search(r'^          ZEUS_CLAUDE_REVIEW_PUBLIC_KEY: \$\{\{ vars.ZEUS_CLAUDE_REVIEW_PUBLIC_KEY \}\}$', env, re.M)
+        assert re.search(r'^          ZEUS_CLAUDE_REVIEW_GENERATION: \$\{\{ vars.ZEUS_CLAUDE_REVIEW_GENERATION \}\}$', env, re.M)
         assert re.findall(r'^          ([A-Z_]+): \$\{\{ secrets\.([A-Z_]+) \}\}$', env, re.M) == [
             ('ZEUS_REVIEW_APP_KEY', 'ZEUS_REVIEW_APP_KEY'), ('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_ROLE_KEY')]
         assert run.strip() == 'python3 -I scripts/oberoende_granskning.py'
@@ -514,6 +589,17 @@ class SharedRepositoryTests(unittest.TestCase):
         rows = g.comment_receipts(643, HEAD, [evidence], self.REPOSITORY)
         with self.assertRaisesRegex(g.Denied, 'signerat granskningsbevis'):
             g.validate(643, HEAD, rows, [{'filename': 'admin/vercel.json'}], [evidence], [], PUBLIC_KEY, self.REPOSITORY)
+
+    def test_revoked_generation_does_not_compete_with_a_new_independent_repo_review(self):
+        old = self.evidence()
+        old['html_url'] += '4'
+        current = self.evidence(dict(self.foreign_receipt(), review_generation='2'))
+        with patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_GENERATION='2'):
+            rows = g.comment_receipts(643, HEAD, [old, current], self.REPOSITORY)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['review_generation'], '2')
+            self.assertIn(self.REPOSITORY, g.validate(643, HEAD, rows, [{'filename': 'admin/vercel.json'}],
+                                                     [old, current], [], PUBLIC_KEY, self.REPOSITORY))
 
     def test_expired_receipt_does_not_block_a_fresh_review_of_the_same_head(self):
         old = dict(self.foreign_receipt(), reviewed_at=utc(0), expires_at=utc(3600))

@@ -749,3 +749,11 @@ Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av 
 registrera dem som avgränsade undantag; låt dem inte bli ett parallellt ledningsspår. Ge den oberoende
 granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
 är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
+
+## Återkallad granskning måste överleva återställd kommentar (2026-11-07, Codex)
+
+En giltighetstid stoppar inte återspelning före sluttiden när samma GitHub-konto kan återställa en ACK.
+Bind beviset till en separat skyddad generation och verifiera en oberoende operatörs åtkomst före aktivering.
+Höjning återkallar alla äldre generationer; sänk/återanvänd aldrig värdet. En workflow-env är en snapshot:
+stoppa gamla körningar och verifiera nya röda checkar innan återkallelse påstås genomförd. Dokumentera
+direktpush-beroenden före nytt PR-krav; lägg aldrig till bypass för att dölja ett sådant beroende.
