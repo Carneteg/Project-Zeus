@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -181,12 +182,45 @@ def check_pr(gh, number, key, duplicated_heads=frozenset()):
         summary = str(error)
     except Exception:
         summary = 'Ofullständigt underlag; ingen granskning godkänns'
-    gh.repo(f"/check-runs/{check['id']}", 'PATCH', {
+    complete_check(gh, check['id'], {
         'status': 'completed', 'conclusion': conclusion,
         'output': {'title': 'Oberoende granskning: ' + conclusion, 'summary': summary},
     })
     print(f'PR #{number}: {conclusion}')
     return conclusion == 'success'
+
+
+def complete_check(gh, check_id, body):
+    # Retrying the same PATCH is idempotent; never retry POST/create blindly.
+    for attempt in range(3):
+        try:
+            gh.repo(f'/check-runs/{check_id}', 'PATCH', body)
+            return
+        except Exception:
+            if attempt == 2:
+                raise Denied('Slutstatus kunde inte publiceras efter tre försök') from None
+            time.sleep((0.2, 0.5)[attempt])
+
+
+def sweep(gh, key):
+    prs = gh.pages('/pulls?state=open&base=main')
+    heads = [p['head'].get('sha') for p in prs
+             if isinstance(p, dict) and isinstance(p.get('head'), dict)]
+    duplicated = {h for h in heads if isinstance(h, str) and heads.count(h) > 1}
+    failed = False
+    for pr in prs:
+        number = pr.get('number') if isinstance(pr, dict) else None
+        if type(number) is not int or number <= 0:
+            failed = True
+            print('Ogiltig PR-post; övriga PR:er kontrolleras fortfarande')
+            continue
+        try:
+            check_pr(gh, number, key, duplicated)
+        except Exception:
+            failed = True
+            print(f'PR #{number}: kontrollen kunde inte publiceras; fortsätter med övriga PR:er')
+    if failed:
+        raise Denied('Minst en kontroll kunde inte publiceras; se säkra PR-diagnoser')
 
 
 def main():
@@ -198,18 +232,7 @@ def main():
     try:
         # Sweep on every event. Nothing from event payloads or artifacts selects executable code.
         # Listing all PRs also refreshes review dismissals, edited/deleted comments and newly registered receipts.
-        prs = gh.pages('/pulls?state=open&base=main')
-        heads = [head_of(p) for p in prs]
-        duplicated = {h for h in heads if heads.count(h) > 1}
-        for pr in prs:
-            number = pr.get('number')
-            if type(number) is not int or number <= 0:
-                raise Denied('Ogiltigt PR-nummer')
-            try:
-                check_pr(gh, number, key, duplicated)
-            except Exception:
-                print(f'PR #{number}: kontrollen kunde inte publiceras')
-                raise Denied('Kontrollen misslyckades; kontrollera GitHub App och API-åtkomst') from None
+        sweep(gh, key)
     finally:
         # Revoke the short-lived token; no token is persisted as an artifact or job output.
         gh.call('/installation/token', 'DELETE')

@@ -1,6 +1,7 @@
 """Fail-closed tests for the trusted receipt-to-required-check bridge."""
 from copy import deepcopy
 import json
+import re
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -198,19 +199,90 @@ class CredentialTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_only_trusted_main_runs_with_secrets(self):
-        root = Path(__file__).resolve().parents[1]
-        text = (root / '.github/workflows/zeus-oberoende-granskning.yml').read_text()
-        self.assertIn('pull_request_target:', text)
-        self.assertIn('ref: refs/heads/main', text)
-        self.assertIn("github.ref == 'refs/heads/main'", text)
-        self.assertIn('environment: zeus-granskning', text)
-        self.assertIn('persist-credentials: false', text)
-        self.assertIn('cancel-in-progress: false', text)
-        self.assertIn('python3 -I scripts/oberoende_granskning.py', text)
+    @staticmethod
+    def validate_workflow(text):
+        # Scoped indentation parsing; comments cannot satisfy executable guards.
+        clean = '\n'.join(line for line in text.splitlines() if not line.lstrip().startswith('#'))
+        jobs = re.split(r'^jobs:\s*$', clean, flags=re.M)
+        assert len(jobs) == 2
+        headers = re.findall(r'^  ([a-zA-Z0-9_-]+):\s*$', jobs[1], flags=re.M)
+        assert headers == ['kontrollera']
+        job = jobs[1]
+        before_steps, steps_text = job.split('    steps:', 1)
+        assert re.search(r"^    if: github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/main'$", before_steps, re.M)
+        assert re.search(r'^    environment: zeus-granskning$', before_steps, re.M)
+        assert 'secrets.' not in before_steps
+        steps = re.split(r'^      - ', steps_text, flags=re.M)[1:]
+        assert len(steps) == 3
+        assert steps[0].startswith('uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262')
+        assert re.search(r'^          ref: refs/heads/main$', steps[0], re.M)
+        assert re.search(r'^          persist-credentials: false$', steps[0], re.M)
+        assert all('secrets.' not in step for step in steps[:-1])
+        env, run = steps[-1].split('        run:', 1)
+        assert re.search(r'^        env:$', env, re.M)
+        assert re.findall(r'^          ([A-Z_]+): \$\{\{ secrets\.([A-Z_]+) \}\}$', env, re.M) == [
+            ('ZEUS_REVIEW_APP_KEY', 'ZEUS_REVIEW_APP_KEY'), ('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_ROLE_KEY')]
+        assert run.strip() == 'python3 -I scripts/oberoende_granskning.py'
+        assert 'secrets.' not in run
         for denied in ('head.sha', 'download-artifact', 'actions/cache', 'statuses: write', 'checks: write', 'pull_request:'):
-            self.assertNotIn(denied, text)
-        relay = (root / '.github/workflows/zeus-review-event.yml').read_text()
-        self.assertIn('permissions: {}', relay)
+            assert denied not in clean
+
+    def source(self):
+        return (Path(__file__).resolve().parents[1] / '.github/workflows/zeus-oberoende-granskning.yml').read_text()
+
+    def test_only_trusted_main_runs_with_secrets(self):
+        self.validate_workflow(self.source())
+        relay = (Path(__file__).resolve().parents[1] / '.github/workflows/zeus-review-event.yml').read_text()
+        job = relay.split('jobs:', 1)[1]
+        self.assertIn('permissions: {}', relay.split('jobs:', 1)[0])
         for denied in ('secrets.', 'checkout', 'environment:'):
-            self.assertNotIn(denied, relay)
+            self.assertNotIn(denied, job)
+
+    def test_workflow_guard_mutations_cannot_be_satisfied_by_comments(self):
+        text = self.source()
+        guards = ['          persist-credentials: false', '          ref: refs/heads/main',
+                  '    environment: zeus-granskning',
+                  "    if: github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/main'"]
+        for guard in guards:
+            with self.subTest(guard=guard), self.assertRaises(AssertionError):
+                self.validate_workflow(text.replace(guard, '# ' + guard))
+        with self.assertRaises(AssertionError):
+            self.validate_workflow(text.replace('    steps:', "    steps:\n      - run: 'true'\n        env:\n          KEY: ${{ secrets.ZEUS_REVIEW_APP_KEY }}"))
+        with self.assertRaises(AssertionError):
+            self.validate_workflow(text + "\n  other:\n    env:\n      KEY: ${{ secrets.ZEUS_REVIEW_APP_KEY }}\n")
+
+
+class SweepRegressionTests(unittest.TestCase):
+    def test_publication_failure_does_not_leave_other_prs_unchecked(self):
+        gh = FakeGitHub()
+        gh.pages = lambda path: [pr(), dict(pr(NEW), number=644)]
+        with patch.object(g, 'check_pr', side_effect=[g.Denied('fixture'), False]) as check:
+            with self.assertRaises(g.Denied):
+                g.sweep(gh, 'fixture')
+        self.assertEqual([call.args[1] for call in check.call_args_list], [643, 644])
+
+    def test_malformed_pr_does_not_abort_other_prs(self):
+        gh = FakeGitHub()
+        gh.pages = lambda path: [dict(pr(), number=None), dict(pr(NEW), number=644)]
+        with patch.object(g, 'check_pr', return_value=False) as check:
+            with self.assertRaises(g.Denied):
+                g.sweep(gh, 'fixture')
+        self.assertEqual(check.call_args.args[1], 644)
+
+    def test_completion_patch_retries_same_check_with_bounded_backoff(self):
+        gh = FakeGitHub()
+        body = {'status': 'completed', 'conclusion': 'failure'}
+        with patch.object(gh, 'repo', side_effect=[g.Denied('fixture'), {}]) as write, patch.object(g.time, 'sleep') as sleep:
+            g.complete_check(gh, 99, body)
+        self.assertEqual(write.call_count, 2)
+        self.assertEqual(write.call_args_list[0], write.call_args_list[1])
+        sleep.assert_called_once_with(0.2)
+
+    def test_exhausted_completion_is_reported_without_sensitive_error(self):
+        gh = FakeGitHub()
+        with patch.object(gh, 'repo', side_effect=RuntimeError('secret')) as write, patch.object(g.time, 'sleep') as sleep:
+            with self.assertRaises(g.Denied) as raised:
+                g.complete_check(gh, 99, {'status': 'completed', 'conclusion': 'failure'})
+        self.assertEqual(write.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertNotIn('secret', str(raised.exception))
