@@ -78,6 +78,16 @@ WORKFLOWS = {
         "jobs": {"testa": {"QODO_API_KEY"}, "publicera": {"QODO_API_KEY"}},
         "placements": [("testa", 5, "QODO_API_KEY"), ("publicera", 3, "QODO_API_KEY")],
     },
+    ".github/workflows/zeus-drift-godkand.yml": {
+        # Tobias 2026-11-06/07: en mergad migration i drift bara med hans ja i supabase/migrations/DRIFT_JA.json, i
+        # miljön zeus-drift (bara main, ingen required reviewer; bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Token bara i körsteget
+        # (steg 2) i jobbet kor; forbered, bygg och kvitto har ingen miljö och ingen hemlighet. Spärrarna i övrigt:
+        # tests/test_zeus_drift_godkand.py.
+        "blob": "f52371b163d800d8490f6366c66cfce9e2c0a5f7",
+        "environment": "zeus-drift",
+        "jobs": {"kor": {"SUPABASE_ACCESS_TOKEN"}},
+        "placements": [("kor", 2, "SUPABASE_ACCESS_TOKEN")],
+    },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(
@@ -395,10 +405,49 @@ class WorkflowCredentialBoundary(unittest.TestCase):
                 CredentialBoundaryError, "without environment zeus-forhandsvisning"):
             validate_reviewed_semantics(path, changed)
         self.assertEqual(WORKFLOWS[path]["environment"], "zeus-forhandsvisning")
+        egna = {path: "zeus-forhandsvisning", ".github/workflows/zeus-drift-godkand.yml": "zeus-drift"}
         self.assertTrue(all(
-            contract.get("environment", DEFAULT_ENVIRONMENT) == DEFAULT_ENVIRONMENT
-            for other, contract in WORKFLOWS.items() if other != path
+            contract.get("environment", DEFAULT_ENVIRONMENT) == egna.get(other, DEFAULT_ENVIRONMENT)
+            for other, contract in WORKFLOWS.items()
         ))
+
+    def test_drift_token_only_in_zeus_drift_environment_and_run_step(self):
+        path = ".github/workflows/zeus-drift-godkand.yml"
+        text = (ROOT / path).read_text(encoding="utf-8")
+        self.assertEqual(validate_reviewed_semantics(path, text)[0], {"kor": {"SUPABASE_ACCESS_TOKEN"}})
+        start = text.index("    environment: zeus-drift\n")
+        kor = (text[:start], text[start:])
+        for andrad, fel in (
+                (text.replace("    environment: zeus-drift\n", "    environment: zeus-cloud\n", 1),
+                 "without environment zeus-drift"),
+                (text.replace("    environment: zeus-drift\n", "", 1), "without environment zeus-drift"),
+                (kor[0] + kor[1].replace("          python-version: '3.12'\n",
+                                         "          python-version: '3.12'\n"
+                                         "          token: ${{ secrets.SUPABASE_ACCESS_TOKEN }}\n", 1),
+                 "unexpected credential placements"),
+                (text.replace("          ZEUS_DRIFT_KVITTON: ${{ needs.kor.outputs.kvitton }}\n",
+                              "          ZEUS_DRIFT_KVITTON: ${{ needs.kor.outputs.kvitton }}\n"
+                              "          NYCKEL: ${{ secrets.SUPABASE_ACCESS_TOKEN }}\n", 1),
+                 "without environment zeus-drift"),
+                (text.replace("          GITHUB_TOKEN: ${{ github.token }}\n",
+                              "          GITHUB_TOKEN: ${{ github.token }}\n"
+                              "          NYCKEL: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}\n", 1),
+                 "unexpected credential inventory")):
+            with self.subTest(fel=fel):
+                self.assertNotEqual(andrad, text)
+                with self.assertRaisesRegex(CredentialBoundaryError, fel):
+                    validate_reviewed_semantics(path, andrad)
+        self.assert_unreviewed_mutation(
+            path, lambda data: data.replace(b"      cancel-in-progress: false\n", b"      cancel-in-progress: true\n", 1))
+        # Qodo på c4e18809: utcheckningen i jobbet med token sparar inga inloggningsuppgifter, och det prövas här
+        # och inte bara genom blob-pinnen. Samma sak för varje annan utcheckning i workflowet.
+        kor_jobb = re.search(r"^  kor:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text, re.M | re.S).group(1)
+        self.assertEqual(kor_jobb.count("uses: actions/checkout@"), 1)
+        self.assertIn("      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n"
+                      "        with:\n          ref: ${{ github.sha }}\n          persist-credentials: false\n", kor_jobb)
+        self.assertEqual(text.count("uses: actions/checkout@"), text.count("          persist-credentials: false\n"))
+        self.assert_unreviewed_mutation(
+            path, lambda data: data.replace(b"          persist-credentials: false\n", b"", 2))
 
 
 if __name__ == "__main__":
