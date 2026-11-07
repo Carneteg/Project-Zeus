@@ -247,6 +247,7 @@ class BkA(unittest.TestCase):
 
     def test_c_listad_fil_ger_fraga(self):
         for namn in (".github/workflows/zeus-drift.yml", "scripts/merge_vakt.py", "cloud/github_app.py", "CLAUDE.md",
+                     "scripts/oberoende_granskning.py", "scripts/review_attestation.py", "docs/zeus/OBLIGATORISK-GRANSKNING.md",
                      "docs/zeus/AUTONOMI.md", ".claude/settings.json", "contracts/zeus/governance.v1.json",
                      "cloud/vercel_keys.py", "supabase/functions/nyckelkontroll/index.ts", "cloud/qodo_tester.py",
                      "cloud/projektpr.py", "desktop_agent_v1_2.py", "docs/BESLUTSKO.md", "config/.env.prod",
@@ -307,6 +308,7 @@ class BkA(unittest.TestCase):
         """Granskningen av #578 (P2-1): oberoende av C-listan ger en ändring av mergevakten själv ingen auto."""
         with mock.patch.object(v, "C_MAPPAR", ()), mock.patch.object(v, "C_FILER", ()):
             for namn in ("scripts/merge_vakt.py", ".github/workflows/zeus-merge-vakt.yml",
+                         "scripts/oberoende_granskning.py", "scripts/review_attestation.py",
                          "supabase/migrations/217_larm_utanfor_flodet.sql", "supabase/migrations/246_mergevakt_bk_a.sql"):
                 with self.subTest(namn=namn):
                     a = self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [

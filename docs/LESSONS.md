@@ -727,3 +727,7 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
 ## Visuell leverans kräver hela skalet (2026-11-07, Codex)
 
 En rättad dataprojektion innebär inte att en godkänd mockup är implementerad. Jämför också navigation, typografi, proportioner, kort, verktyg och responsivitet. Kontrollera både karta och Följ arbetet mot samma data. Vid omritning måste tangentbordsfokus återställas till en synlig kontroll i rätt dialogkontext; samma åtgärd kan finnas både i ett hopfällt kort och i en öppen detaljlåda.
+
+## 2026-11-07 — Delat konto och SQL är inte granskaridentitet (#645)
+
+En ACK från samma GitHub-konto och olika leverantörssträngar i ett databaskvitto bevisar inte oberoende när byggaren har SQL/service_role. Bind kvittots beslut till en separat granskarägd signaturidentitet, vars privata nyckel aldrig finns i bygg-/testmiljö, GitHub eller databasen. Kör aldrig PR-kod i signeringsmiljön. Pröva förfalskat kvitto, återspelning på ny head/PR/modell/fil/mandat och saknad kryptoverifiering med riktiga flyktiga testnycklar. Ny produktionsnyckel och plattformsinställning kräver exakt ägarbeslut före skapande; en signerad kvittotabell ersätter inte C-listans ägargrind.

@@ -1,0 +1,147 @@
+"""Detached Ed25519 review proof; this module never receives a private key.
+
+The reviewer signs the prepared bytes in an isolated, trusted signing environment.
+SQL/service_role access alone cannot produce this proof. No network or PR code runs
+when verifying it. Only the configured Anthropic reviewer key is accepted.
+"""
+import argparse
+import base64
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.merge_vakt import KODBLOCK, HTML_KOMMENTAR
+
+PREFIX = 'Zeus-Review-Signature-v1: '
+DOMAIN = b'Zeus independent review v1\n'
+SPKI = bytes.fromhex('302a300506032b6570032100')
+FIELDS = ('repo', 'pr_nummer', 'head_sha', 'ci_sha', 'granskning_sha', 'atgard',
+          'ci_slutsats', 'byggare_leverantor', 'byggare_modell',
+          'granskare_leverantor', 'granskare_modell', 'policy_version', 'mandat_id')
+
+
+class InvalidProof(Exception):
+    """No sensitive input is included in this exception."""
+
+
+def message(row):
+    """Bind the proof to all receipt decisions, including models and full paths.
+
+    Exclude database ID and comment URL: they do not exist until registration/posting.
+    Neither can substitute a different head/PR because those are signed explicitly.
+    """
+    if not isinstance(row, dict) or row.get('repo') != 'Carneteg/Project-Zeus':
+        raise InvalidProof('Fel repo i signeringsunderlaget')
+    if type(row.get('pr_nummer')) is not int or row['pr_nummer'] <= 0:
+        raise InvalidProof('PR-nummer saknas i signeringsunderlaget')
+    if type(row.get('mandat_id')) is not int or row['mandat_id'] <= 0:
+        raise InvalidProof('Mandat-ID saknas i signeringsunderlaget')
+    data = {k: row.get(k) for k in FIELDS}
+    if any(not isinstance(data[k], str) or not data[k] or len(data[k]) > 200
+           for k in FIELDS if k not in ('pr_nummer', 'mandat_id')):
+        raise InvalidProof('Ofullständigt signeringsunderlag')
+    head = row['head_sha']
+    if not re.fullmatch('[0-9a-f]{40}', head) or any(row[k] != head for k in ('ci_sha', 'granskning_sha')):
+        raise InvalidProof('Signeringen kräver exakt head/CI/gransknings-SHA')
+    if row['atgard'] != 'merge' or row['ci_slutsats'] != 'gron' or row['granskare_leverantor'] != 'anthropic':
+        raise InvalidProof('Signeringen kräver grön CI och Anthropic-granskare')
+    for key in ('filer', 'c_lista'):
+        paths = row.get(key)
+        if not isinstance(paths, list) or any(not isinstance(p, str) or not p or len(p) > 1000 for p in paths):
+            raise InvalidProof('Filunderlaget saknas')
+        if len(paths) != len(set(paths)):
+            raise InvalidProof('Filunderlaget innehåller dubbletter')
+        data[key] = sorted(paths)
+    if not data['filer']:
+        raise InvalidProof('Filunderlaget är tomt')
+    raw = DOMAIN + json.dumps(data, sort_keys=True, ensure_ascii=True, separators=(',', ':')).encode('ascii')
+    if len(raw) > 2_000_000:
+        raise InvalidProof('Signeringsunderlaget är för stort')
+    return raw
+
+
+def public_der(pem):
+    if not isinstance(pem, str) or len(pem) > 512:
+        raise InvalidProof('Granskarens publika Ed25519-nyckel saknas')
+    lines = pem.strip().splitlines()
+    if len(lines) < 3 or lines[0] != '-----BEGIN PUBLIC KEY-----' or lines[-1] != '-----END PUBLIC KEY-----':
+        raise InvalidProof('Granskarens publika Ed25519-nyckel är ogiltig')
+    try:
+        der = base64.b64decode(''.join(lines[1:-1]), validate=True)
+    except Exception:
+        raise InvalidProof('Granskarens publika Ed25519-nyckel är ogiltig') from None
+    if len(der) != len(SPKI) + 32 or not der.startswith(SPKI):
+        raise InvalidProof('Bara Ed25519-publiknycklar godtas')
+    return der
+
+
+def format_signature(raw):
+    if len(raw) != 64:
+        raise InvalidProof('En Ed25519-signatur ska vara 64 byte')
+    return PREFIX + base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
+
+
+def verify(row, comment, public_key):
+    der = public_der(public_key)
+    body = (comment.get('body') or '').replace('\r\n', '\n')
+    if len(body) > 100_000:
+        raise InvalidProof('Granskningsbeviset är för stort')
+    text = KODBLOCK.sub('', HTML_KOMMENTAR.sub('', body))
+    tokens = re.findall(r'^' + re.escape(PREFIX) + r'([A-Za-z0-9_-]{86})$', text, re.M)
+    if len(tokens) != 1:
+        raise InvalidProof('Exakt ett signerat granskningsbevis från Claude krävs')
+    try:
+        signature = base64.b64decode(tokens[0] + '==', altchars=b'-_', validate=True)
+        if format_signature(signature) != PREFIX + tokens[0]:
+            raise ValueError()
+    except Exception:
+        raise InvalidProof('Granskningssignaturen är ogiltig') from None
+    payload = message(row)
+    try:
+        with tempfile.TemporaryDirectory(prefix='zeus-review-') as directory:
+            root = Path(directory)
+            (root / 'public.der').write_bytes(der)
+            (root / 'message').write_bytes(payload)
+            (root / 'signature').write_bytes(signature)
+            result = subprocess.run([
+                'openssl', 'pkeyutl', '-verify', '-pubin', '-keyform', 'DER',
+                '-inkey', str(root / 'public.der'), '-rawin', '-in', str(root / 'message'),
+                '-sigfile', str(root / 'signature'),
+            ], capture_output=True, timeout=10, check=False)
+    except Exception:
+        raise InvalidProof('Granskningssignaturen kunde inte verifieras') from None
+    if result.returncode != 0:
+        raise InvalidProof('Granskningssignaturen stämmer inte med kvittot och granskarens nyckel')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command', required=True)
+    prepare = sub.add_parser('prepare', help='Prepare public signing bytes; never loads a private key')
+    prepare.add_argument('receipt')
+    prepare.add_argument('output')
+    encode = sub.add_parser('format', help='Encode a detached 64-byte signature for the ACK comment')
+    encode.add_argument('signature')
+    args = parser.parse_args()
+    if args.command == 'prepare':
+        raw = Path(args.receipt).read_bytes()
+        if len(raw) > 2_000_000:
+            raise InvalidProof('Kvittounderlaget är för stort')
+        payload = message(json.loads(raw))
+        with open(args.output, 'xb') as output:
+            output.write(payload)
+        print('Signeringsunderlag skrivet. Verifiera hela kvittot före separat signering.')
+    else:
+        print(format_signature(Path(args.signature).read_bytes()))
+
+
+if __name__ == '__main__':
+    # Only run this helper from an independently reviewed, pinned trusted version.
+    try:
+        main()
+    except Exception:
+        raise SystemExit('Signeringsunderlaget kunde inte behandlas; inget bevis skapat.') from None

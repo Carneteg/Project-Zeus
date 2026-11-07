@@ -2,27 +2,53 @@
 from copy import deepcopy
 import json
 import re
+import subprocess
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 from scripts import oberoende_granskning as g
+from scripts import review_attestation as proof
 
 HEAD = 'a' * 40
 NEW = 'b' * 40
 URL = 'https://github.com/Carneteg/Project-Zeus/pull/643#issuecomment-123'
+KEYS = tempfile.TemporaryDirectory(prefix='zeus-review-test-only-')
+KEY_ROOT = Path(KEYS.name)
+for keyname in ('reviewer', 'other'):
+    subprocess.run(['openssl', 'genpkey', '-algorithm', 'ED25519', '-out', str(KEY_ROOT / keyname)],
+                   check=True, capture_output=True)
+PUBLIC_KEY = subprocess.check_output(['openssl', 'pkey', '-in', str(KEY_ROOT / 'reviewer'), '-pubout']).decode()
+OTHER_KEY = subprocess.check_output(['openssl', 'pkey', '-in', str(KEY_ROOT / 'other'), '-pubout']).decode()
+
+
+def tearDownModule():
+    KEYS.cleanup()
 
 
 def receipt():
-    return dict(id=12, repo=g.REPO, pr_nummer=643, head_sha=HEAD, granskning_sha=HEAD,
+    return dict(id=12, mandat_id=25, repo=g.REPO, pr_nummer=643, head_sha=HEAD, granskning_sha=HEAD,
                 ci_sha=HEAD, atgard='merge', ci_slutsats='gron', ersatt_at=None, merge_sha=None,
                 byggare_leverantor='openai', byggare_modell='codex', granskare_leverantor='anthropic',
                 granskare_modell='claude', policy_version='253', filer=['admin/vercel.json'],
                 c_lista=['admin/vercel.json'], granskning_url=URL)
 
 
+def sign(row):
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / 'message').write_bytes(proof.message(row))
+        raw = subprocess.check_output(['openssl', 'pkeyutl', '-sign', '-inkey', str(KEY_ROOT / 'reviewer'),
+                                       '-rawin', '-in', str(root / 'message')])
+        return proof.format_signature(raw)
+
+
+SIGNED = sign(receipt())
+
+
 def comment(**overrides):
     return dict(dict(html_url=URL, author_association='OWNER', created_at='2026-11-07T15:00:00Z',
-                     body='Oberoende granskning: ACK ' + HEAD), **overrides)
+                     body='Oberoende granskning: ACK ' + HEAD + '\n' + SIGNED), **overrides)
 
 
 def pr(head=HEAD):
@@ -33,7 +59,7 @@ class ReceiptTests(unittest.TestCase):
     def validate(self, row=None, comments=None, reviews=None, files=None):
         return g.validate(643, HEAD, [receipt() if row is None else row],
                           [{'filename': 'admin/vercel.json'}] if files is None else files,
-                          [comment()] if comments is None else comments, reviews or [])
+                          [comment()] if comments is None else comments, reviews or [], reviewer_key=PUBLIC_KEY)
 
     def test_c_list_and_admin_are_not_exempt(self):
         self.assertIn('anthropic', self.validate())
@@ -76,6 +102,13 @@ class ReceiptTests(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(g.Denied):
                 self.validate(dict(receipt(), granskning_url=url))
 
+    def test_incomplete_or_duplicate_file_records_never_count_as_complete_coverage(self):
+        for files in ([{'previous_filename': 'admin/vercel.json'}],
+                      [{'filename': 'admin/vercel.json', 'previous_filename': 7}],
+                      [{'filename': 'admin/vercel.json'}] * 2):
+            with self.subTest(files=files), self.assertRaises(g.Denied):
+                self.validate(files=files)
+
     def test_deleted_dismissed_or_wrong_sha_evidence_blocks(self):
         for comments in ([], [comment(state='DISMISSED')], [comment(body='Oberoende granskning: ACK ' + NEW)],
                          [comment(author_association='NONE')], [comment(body='````\nOberoende granskning: ACK ' + HEAD + '\n````')]):
@@ -107,6 +140,7 @@ class FakeGitHub:
         self.reads = 0
         self.new_head = HEAD
         self.comments = [comment()]
+        self.inline_comments = []
 
     def repo(self, path, method='GET', body=None):
         if method == 'POST':
@@ -121,12 +155,15 @@ class FakeGitHub:
     def pages(self, path):
         if '/files' in path:
             return [{'filename': 'admin/vercel.json'}]
-        return self.comments if '/comments' in path else []
+        return self.comments if path.startswith('/issues/') else self.inline_comments if '/comments' in path else []
 
 
 class PublishingTests(unittest.TestCase):
     def setUp(self):
         self.gh = FakeGitHub()
+        env = patch.dict(g.os.environ, ZEUS_CLAUDE_REVIEW_PUBLIC_KEY=PUBLIC_KEY)
+        env.start()
+        self.addCleanup(env.stop)
 
     def test_success_is_posted_to_exact_head(self):
         with patch.object(g, 'receipts', return_value=[receipt()]):
@@ -156,6 +193,12 @@ class PublishingTests(unittest.TestCase):
         self.gh.comments = []
         with patch.object(g, 'receipts', return_value=[receipt()]):
             self.assertFalse(g.check_pr(self.gh, 643, 'fixture'))
+
+    def test_inline_nack_blocks_a_valid_signed_ack(self):
+        self.gh.inline_comments = [comment(html_url=URL + '5', body='Oberoende granskning: NACK ' + HEAD)]
+        with patch.object(g, 'receipts', return_value=[receipt()]):
+            self.assertFalse(g.check_pr(self.gh, 643, 'fixture'))
+        self.assertEqual(self.gh.patches[-1]['conclusion'], 'failure')
 
     def test_non_main_closed_or_invalid_pr_is_rejected_before_publishing(self):
         for bad in [dict(pr(), state='closed'), dict(pr(), head={'sha': 'abc'}),
@@ -198,6 +241,79 @@ class CredentialTests(unittest.TestCase):
                 gh.pages('/pulls')
 
 
+class SignedReviewTests(unittest.TestCase):
+    def validate(self, row=None, body=None, key=PUBLIC_KEY):
+        row = receipt() if row is None else row
+        url = f"https://github.com/{g.REPO}/pull/{row['pr_nummer']}#issuecomment-123"
+        row = dict(row, granskning_url=url)
+        c = comment(html_url=url, body=body if body is not None else
+                    'Oberoende granskning: ACK ' + row['head_sha'] + '\n' + SIGNED)
+        return g.validate(row['pr_nummer'], row['head_sha'], [row],
+                          [{'filename': f} for f in row['filer']], [c], [], reviewer_key=key)
+
+    def test_shared_account_and_forged_database_receipt_are_insufficient(self):
+        # All the previous receipt and OWNER/ACK conditions hold. A SQL writer
+        # still cannot manufacture the reviewer's detached signature.
+        with self.assertRaisesRegex(g.Denied, 'signerat granskningsbevis'):
+            self.validate(body='Oberoende granskning: ACK ' + HEAD)
+        self.assertIn('anthropic', self.validate())
+
+    def test_signed_proof_cannot_be_replayed_for_changed_receipt_decisions(self):
+        mutations = [dict(pr_nummer=644), dict(head_sha=NEW, ci_sha=NEW, granskning_sha=NEW),
+                     dict(byggare_leverantor='mistral'), dict(byggare_modell='other-model'),
+                     dict(granskare_modell='other-reviewer-model'), dict(policy_version='other-policy'),
+                     dict(filer=['.github/workflows/new.yml']), dict(c_lista=[]), dict(mandat_id=26)]
+        for change in mutations:
+            with self.subTest(change=change), self.assertRaisesRegex(g.Denied, 'signaturen'):
+                self.validate(dict(receipt(), **change))
+
+    def test_renames_require_signed_coverage_of_both_old_and_new_paths(self):
+        row = dict(receipt(), filer=['docs/new.txt'], c_lista=['supabase/old.sql'])
+        files = [{'filename': 'docs/new.txt', 'previous_filename': 'supabase/old.sql'}]
+        for covered in (['docs/new.txt'], ['docs/new.txt', 'supabase/old.sql']):
+            row['filer'] = covered
+            signed = comment(body='Oberoende granskning: ACK ' + HEAD + '\n' + sign(row))
+            if len(covered) == 1:
+                with self.assertRaisesRegex(g.Denied, 'samtliga'):
+                    g.validate(643, HEAD, [row], files, [signed], [], reviewer_key=PUBLIC_KEY)
+            else:
+                g.validate(643, HEAD, [row], files, [signed], [], reviewer_key=PUBLIC_KEY)
+
+    def test_only_the_pinned_reviewer_public_key_can_verify(self):
+        for key in ('', OTHER_KEY, '-----BEGIN PRIVATE KEY-----\nnot-a-key\n-----END PRIVATE KEY-----'):
+            with self.subTest(key=key[:25]), self.assertRaises(g.Denied):
+                self.validate(key=key)
+
+    def test_commented_fenced_indented_and_duplicate_signatures_are_not_evidence(self):
+        ack = 'Oberoende granskning: ACK ' + HEAD + '\n'
+        for body in ('```\n' + SIGNED + '\n```', '<!--\n' + SIGNED + '\n-->',
+                     '    ' + SIGNED, SIGNED + '\n' + SIGNED):
+            with self.subTest(body=body[:20]), self.assertRaises(g.Denied):
+                self.validate(body=ack + body)
+
+    def test_unavailable_crypto_tool_fails_closed_without_provider_text(self):
+        with patch.object(proof.subprocess, 'run', side_effect=RuntimeError('sensitive fixture')):
+            with self.assertRaises(g.Denied) as error:
+                self.validate()
+        self.assertNotIn('sensitive fixture', str(error.exception))
+
+    def test_trusted_prepare_and_format_cli_interoperate_with_openssl(self):
+        import sys
+        helper = Path(proof.__file__).resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'receipt.json').write_text(json.dumps(receipt()))
+            subprocess.run([sys.executable, '-I', str(helper), 'prepare', str(root / 'receipt.json'),
+                            str(root / 'message')], check=True, capture_output=True)
+            self.assertEqual((root / 'message').read_bytes(), proof.message(receipt()))
+            subprocess.run(['openssl', 'pkeyutl', '-sign', '-inkey', str(KEY_ROOT / 'reviewer'),
+                            '-rawin', '-in', str(root / 'message'), '-out', str(root / 'signature')],
+                           check=True, capture_output=True)
+            signature = subprocess.check_output([sys.executable, '-I', str(helper), 'format',
+                                                 str(root / 'signature')]).decode().strip()
+            self.validate(body='Oberoende granskning: ACK ' + HEAD + '\n' + signature)
+
+
 class WorkflowTests(unittest.TestCase):
     @staticmethod
     def validate_workflow(text):
@@ -220,6 +336,7 @@ class WorkflowTests(unittest.TestCase):
         assert all('secrets.' not in step for step in steps[:-1])
         env, run = steps[-1].split('        run:', 1)
         assert re.search(r'^        env:$', env, re.M)
+        assert re.search(r'^          ZEUS_CLAUDE_REVIEW_PUBLIC_KEY: \$\{\{ vars.ZEUS_CLAUDE_REVIEW_PUBLIC_KEY \}\}$', env, re.M)
         assert re.findall(r'^          ([A-Z_]+): \$\{\{ secrets\.([A-Z_]+) \}\}$', env, re.M) == [
             ('ZEUS_REVIEW_APP_KEY', 'ZEUS_REVIEW_APP_KEY'), ('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_ROLE_KEY')]
         assert run.strip() == 'python3 -I scripts/oberoende_granskning.py'

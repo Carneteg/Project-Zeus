@@ -80,6 +80,9 @@ C_FILER = (
     "docs/BESLUTSKO.md",
     "scripts/merge_vakt.py",
     "scripts/agarbeslut_verkstall.py",
+    "scripts/oberoende_granskning.py",
+    "scripts/review_attestation.py",
+    "docs/zeus/OBLIGATORISK-GRANSKNING.md",
     "cloud/sjalvbygge.py",
     "cloud/sjalvvakt.py",
     "cloud/github_app.py",
@@ -112,6 +115,7 @@ STATUS_UNDANTAG = "supabase/migrations/STATUS.json"
 # Mergevaktens egen kod: en PR som ändrar något av detta får aldrig auto, oavsett vad C-listan ovan säger.
 EGEN_KOD_MAPPAR = (".github/",)
 EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
+                  "scripts/oberoende_granskning.py", "scripts/review_attestation.py",
                   "supabase/migrations/246_mergevakt_bk_a.sql")
 KODBLOCK = re.compile(r"^[ \t]*(```|~~~).*?(^[ \t]*\1[^\n]*$|\Z)", re.M | re.S)
 # HTML-kommentarer syns inte i den renderade kommentaren; en ACK-rad där räknas inte (en oavslutad till slutet).

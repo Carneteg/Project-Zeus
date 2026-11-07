@@ -17,6 +17,7 @@ import urllib.request
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cloud.github_app import app_jwt
 from scripts.merge_vakt import ack
+from scripts.review_attestation import verify, InvalidProof
 
 REPO = 'Carneteg/Project-Zeus'
 PROJECT = 'zxxxmxrhvhxpvgqebqhb'
@@ -124,7 +125,7 @@ def receipts(number, head, key):
     return data
 
 
-def validate(number, head, rows, files, comments, reviews):
+def validate(number, head, rows, files, comments, reviews, reviewer_key=None):
     if not isinstance(rows, list) or len(rows) != 1:
         raise Denied('Ett aktuellt leveranskvitto från 253 saknas eller är tvetydigt')
     row = rows[0]
@@ -139,7 +140,13 @@ def validate(number, head, rows, files, comments, reviews):
     if not all(isinstance(row.get(k), str) and row[k].strip() for k in
                ('byggare_modell', 'granskare_modell', 'policy_version')):
         raise Denied('Modell- eller policybevis saknas')
-    names = [f.get('filename') for f in files]
+    if not files or any(not isinstance(f, dict) or not isinstance(f.get('filename'), str)
+                        or not f['filename'] or (f.get('previous_filename') is not None and
+                        (not isinstance(f['previous_filename'], str) or not f['previous_filename'])) for f in files):
+        raise Denied('GitHub gav ofullständiga filsökvägar')
+    if len({f['filename'] for f in files}) != len(files):
+        raise Denied('GitHub gav dubbla filposter')
+    names = sorted({name for f in files for name in (f.get('filename'), f.get('previous_filename')) if name})
     if not names or not isinstance(row.get('filer'), list) or sorted(row['filer']) != sorted(names):
         raise Denied('Kvittot måste täcka PR:ens samtliga ändrade filer, även C-listan')
     url = row.get('granskning_url')
@@ -150,6 +157,11 @@ def validate(number, head, rows, files, comments, reviews):
     evidence = [c for c in comments + reviews if c.get('html_url') == url]
     if len(evidence) != 1 or ack(evidence, head)[0] is None:
         raise Denied('Den länkade granskningen saknas, är avfärdad eller saknar ACK för head')
+    try:
+        verify(row, evidence[0], reviewer_key if reviewer_key is not None else
+               os.environ.get('ZEUS_CLAUDE_REVIEW_PUBLIC_KEY', ''))
+    except InvalidProof as error:
+        raise Denied(str(error)) from None
     # A receipt cannot overrule a currently visible NACK or request for changes.
     if ack(comments + reviews, head)[0] is None or any(
         r.get('commit_id') == head and r.get('state') == 'CHANGES_REQUESTED' for r in reviews
@@ -173,7 +185,8 @@ def check_pr(gh, number, key, duplicated_heads=frozenset()):
         if head in duplicated_heads:
             raise Denied('Samma head används av flera öppna PR:er; skapa en unik head före granskning')
         summary = validate(number, head, receipts(number, head, key),
-                           gh.pages(f'/pulls/{number}/files'), gh.pages(f'/issues/{number}/comments'),
+                           gh.pages(f'/pulls/{number}/files'), gh.pages(f'/issues/{number}/comments') +
+                           gh.pages(f'/pulls/{number}/comments'),
                            gh.pages(f'/pulls/{number}/reviews'))
         if head_of(gh.repo(f'/pulls/{number}')) != head:
             raise Denied('PR ändrades under kontrollen; den nya headen måste granskas')
