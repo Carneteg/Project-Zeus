@@ -397,3 +397,14 @@ a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
 .karta-svar .rad{gap:8px}
 .karta-panel .karta-svar{border-top:1px solid var(--kant);padding-top:8px}
 .karta-svar-hint{font-size:13px}
+/* Portfölj: Importera projekt (49c). Ett hopfällt kort; formuläret och svaret i samma kort. */
+.pim>summary{font-family:var(--display);font-size:18px;font-weight:700;list-style:none;gap:8px}.pim>summary::-webkit-details-marker{display:none}
+.pim>summary::before{content:"\25B8";font-size:14px;color:var(--dampad)}.pim[open]>summary::before{content:"\25BE"}
+.pim [aria-invalid="true"]{border-color:var(--fel)}
+.pim .formular{max-width:720px}.pim-annat{display:flex;flex-direction:column;gap:6px}.pim-annat>label{margin-top:4px}
+.pim-par{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pim-par>div{display:flex;flex-direction:column;gap:4px}
+.pim-fler{border-top:1px solid var(--kant);margin-top:6px}.pim-fler>label{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.pim-fel{color:var(--fel);background:var(--fel-bg);border-radius:var(--radie-s);padding:8px 12px;margin:6px 0 0}
+.pim-ok{margin:6px 0 0}.pim-info{margin:6px 0 0;color:var(--dampad)}
+.pim-svar{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 12px;margin:6px 0;font-size:14px}.pim-svar dt{color:var(--dampad)}.pim-svar dd{margin:0;overflow-wrap:anywhere}
+@media (max-width:600px){.pim-par{grid-template-columns:minmax(0,1fr)}}

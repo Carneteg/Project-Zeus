@@ -927,6 +927,16 @@
    "motivering": "Flyttad till roadmapen (Tobias 2026-11-04: \"flytta MCP och import\"). Import av befintligt projekt i karantän är ett eget produktsteg med karantänrepo, licens- och hemlighetsskanning och godkännandeflöde, inte ett krav för att byta från gamla sidan. Steg 1 finns i projektmottagningen (#434)."
   },
   {
+   "id": "projekt.importera",
+   "funktion": "Importera projekt: ägaren importerar ett befintligt repo (Mingle, Aurefold eller ett annat) med zeus_projekt_importera",
+   "idag": "",
+   "ny": "#portfolj",
+   "niva": "projekt",
+   "skiva": 8,
+   "status": "byggd",
+   "motivering": "Nytt i v3 (Tobias 2026-11-07). Kortet Importera projekt i Portföljen anropar 237:s zeus_projekt_importera med ägarens inloggning, efter en bekräftelse. Mingle och Aurefold är filerna i docs/projekt/import/, inbäddade av build.mjs. Ingen karantän: det är spec.import, som är struken."
+  },
+  {
    "id": "spec.stripe",
    "funktion": "Stripe, intäkt, annonser och besök per cell",
    "idag": "",
