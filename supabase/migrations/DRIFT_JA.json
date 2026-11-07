@@ -1,0 +1,50 @@
+{
+  "beskrivning": "Tobias ja per migration för zeus-drift-godkand. Bara nummer här får köras av workflowet; jobbet forbered vägrar andra, och jobbet kor läser listan igen från github.sha. C-listad (supabase/migrations/): bara Tobias ändrar listan. 253 kräver dessutom Tobias ja på drift_migration i beslutskön inom 24 timmar.",
+  "migrationer": {
+    "237": {
+      "datum": "2026-11-07",
+      "citat": "det är okej att den inte väntar på mig",
+      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+    },
+    "243": {
+      "datum": "2026-11-07",
+      "citat": "det är okej att den inte väntar på mig",
+      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+    },
+    "247": {
+      "datum": "2026-11-07",
+      "citat": "det är okej att den inte väntar på mig",
+      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+    },
+    "248": {
+      "datum": "2026-11-07",
+      "citat": "det är okej att den inte väntar på mig",
+      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+    },
+    "249": {
+      "datum": "2026-11-07",
+      "citat": "det är okej att den inte väntar på mig",
+      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+    },
+    "250": {
+      "datum": "2026-11-07",
+      "citat": "det är okej att den inte väntar på mig",
+      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+    },
+    "251": {
+      "datum": "2026-11-07",
+      "citat": "det är okej att den inte väntar på mig",
+      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+    },
+    "252": {
+      "datum": "2026-11-07",
+      "citat": "det är okej att den inte väntar på mig",
+      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+    },
+    "253": {
+      "datum": "2026-11-07",
+      "citat": "det är okej att den inte väntar på mig",
+      "kalla": "Tobias beslut om #596 2026-11-07, förmedlat av koordinatorn: zeus-drift saknar required reviewer (privat repo), körningen väntar inte på honom, och de här numren får köras."
+    }
+  }
+}

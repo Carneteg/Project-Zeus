@@ -78,11 +78,11 @@ WORKFLOWS = {
         "placements": [("testa", 5, "QODO_API_KEY"), ("publicera", 3, "QODO_API_KEY")],
     },
     ".github/workflows/zeus-drift-godkand.yml": {
-        # Tobias 2026-11-06: en mergad migration i drift först efter hans godkännande av körningen i miljön zeus-drift
-        # (required reviewer, bara main; bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Token bara i körsteget
+        # Tobias 2026-11-06/07: en mergad migration i drift bara med hans ja i supabase/migrations/DRIFT_JA.json, i
+        # miljön zeus-drift (bara main, ingen required reviewer; bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Token bara i körsteget
         # (steg 2) i jobbet kor; forbered, bygg och kvitto har ingen miljö och ingen hemlighet. Spärrarna i övrigt:
         # tests/test_zeus_drift_godkand.py.
-        "blob": "a71b71ad50e359ae15e80330c422fc5ac2c2a051",
+        "blob": "f52371b163d800d8490f6366c66cfce9e2c0a5f7",
         "environment": "zeus-drift",
         "jobs": {"kor": {"SUPABASE_ACCESS_TOKEN"}},
         "placements": [("kor", 2, "SUPABASE_ACCESS_TOKEN")],

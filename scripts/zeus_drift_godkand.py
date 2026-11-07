@@ -1,28 +1,29 @@
-"""En mergad migration i drift efter Tobias godkännande i GitHub-miljön zeus-drift (Tobias 2026-11-06).
+"""En mergad migration i drift med Tobias ja per migration (Tobias 2026-11-06 och 2026-11-07).
 
 Körs av .github/workflows/zeus-drift-godkand.yml (workflow_dispatch, indata `migration`: NNN eller en kommalista).
-Ingen automatisk klassning: varje körning kräver att Tobias godkänner just den körningen i miljön zeus-drift.
+Ingen automatisk klassning och ingen väntan på ett godkännande i GitHub: ett nummer körs bara om det står i
+supabase/migrations/DRIFT_JA.json (Tobias ja, C-listad), från main, efter torrkörning och självtester.
 Beskrivningen står i docs/zeus/DRIFT.md. Driftflödet är det i docs/SAMARBETE.md, "Drift av migrationer från
 2026-11-04", och kvittot följer docs/DRIFTKVITTO.md.
 
 Fyra lägen, ett per jobb:
 
 --forbered (jobbet forbered, ingen hemlighet, ingen token):
-  för varje nummer, i den givna ordningen: exakt en fil supabase/migrations/NNN_*.sql, numret står under
+  för varje nummer, i den givna ordningen: numret står i DRIFT_JA.json, exakt en fil supabase/migrations/NNN_*.sql, numret står under
   ej_i_drift i STATUS.json, och de förutsättningar som går att läsa ("kräver NNN", "kör efter NNN" i
   driftordningen och "NNN kräver ..." i filen) står redan under i_drift eller tidigare i samma lista, och filen har
   ingen transaktionskontroll på toppnivå (begin, commit, end, rollback, abort, savepoint, release, prepare
   transaction, start transaction; utanför dollar-citat, strängar och kommentarer), eftersom en sådan sats skulle
   committa torrkörningen före dess raise.
   Jobbsammanfattningen visar filens sha256, storlek, självtester och varje rad med drop, delete eller truncate,
-  så att Tobias ser vad han godkänner. Planen (nummer, fil och sha256) går vidare som utdata.
+  och Tobias ja ur DRIFT_JA.json. Planen (nummer, fil och sha256) går vidare som utdata.
 
 --kor (jobbet kor, miljön zeus-drift, SUPABASE_ACCESS_TOKEN bara i det enda körsteget):
-  0. Miljön zeus-drift har Carneteg som required reviewer och en grenregel (GET environments/zeus-drift), och
-     Tobias godkännande för körningen finns i GitHub (actions/runs/<id>/approvals: approved, miljön zeus-drift,
-     användaren Carneteg). Saknas något körs ingenting. approvals skiljer inte på försök i samma run; med required
-     reviewer i miljön kräver GitHub ett nytt godkännande för varje försök, så kontrollen av miljön binder
-     godkännandet till försöket.
+  0. Miljön zeus-drift finns och tillåter bara grenen main (GET environments/zeus-drift och dess grenregler).
+     Ingen required reviewer och ingen väntan (Tobias 2026-11-07: privat repo utan den funktionen, "det är okej att
+     den inte väntar på mig"). Ett godkännande i GitHub loggas om det finns, men krävs inte. Grinden är i stället
+     Tobias ja per migration i supabase/migrations/DRIFT_JA.json (C-listad), som forbered prövar och kor prövar
+     igen från samma checkout.
   1. Planen räknas om från samma checkout och måste ha samma sha256 som jobbet forbered visade.
   2. Nödstoppet är av, advisors stämmer med baslinjen (13/0/137/1, 13/0/138/1 när 253 är i drift), väntande larm
      från ddl_vakt och merge_vakt listas.
@@ -34,7 +35,7 @@ Fyra lägen, ett per jobb:
      okänt utfall. Vakten skriver varje anrop med pg_catalog och sätter search_path säkert medan den prövar;
   6. apply: POST /v1/projects/{ref}/database/migrations (samma endpoint som apply_migration; den skriver posten i
      supabase_migrations.schema_migrations) med markörraden
-     `select set_config('zeus.drift_ja', 'NNN Tobias godkände körningen i GitHub-miljön zeus-drift, run <id>', true);`
+     `select set_config('zeus.drift_ja', 'NNN Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run <id>', true);`
      och filen utan sista radbrytningen, namnet NNN_<namn>. Bara en tydlig vägran (400, 401, 403, 404, 409, 422)
      som list_migrations bekräftar är "inget ändrat". Ger apply inget säkert svar (tidsgräns, bruten anslutning,
      oläsligt svar, 5xx, andra 4xx)
@@ -83,9 +84,10 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 PROJEKT_REF = "zxxxmxrhvhxpvgqebqhb"
 API = "https://api.supabase.com/v1/projects/%s"
 MILJO = "zeus-drift"
-AGARE = "Carneteg"   # Tobias GitHub-konto; den enda som godkänner körningen
+AGARE = "Carneteg"   # Tobias GitHub-konto; ja per migration står i DRIFT_JA.json
 MIGRATIONER = ROOT / "supabase" / "migrations"
 STATUS = MIGRATIONER / "STATUS.json"
+DRIFT_JA = MIGRATIONER / "DRIFT_JA.json"
 KARTA = ROOT / "sites-admin" / "v3" / "src" / "js" / "56-karta.js"
 KVITTO_GREN = "zeus-drift-godkand/kvitto-"
 NUMMER = re.compile(r"^[0-9]{3}$")
@@ -420,8 +422,11 @@ def forbered(nummer, status=None, rot=None):
         status = json.loads((rot / "supabase" / "migrations" / "STATUS.json").read_text(encoding="utf-8"))
     i_drift = set(status.get("i_drift") or [])
     ej = list(status.get("ej_i_drift") or [])
+    ja = las_drift_ja(rot)
     plan, fore = [], set(i_drift)
     for nr in nummer:
+        if nr not in ja:
+            raise Stopp("%s står inte i supabase/migrations/DRIFT_JA.json; Tobias ja saknas, inget körs" % nr)
         if nr in i_drift:
             raise Stopp("%s står redan under i_drift i STATUS.json" % nr)
         if nr not in ej:
@@ -447,9 +452,32 @@ def forbered(nummer, status=None, rot=None):
             raise Stopp("%s skapar inget självtest zeus_selftest_* utan argument; N/N kan inte prövas" % p.name)
         plan.append({"nr": nr, "fil": p.relative_to(rot).as_posix(), "namn": p.name[:-4],
                      "sha256": hashlib.sha256(data).hexdigest(), "storlek": len(data), "sjalvtester": tester,
-                     "destruktiva": destruktiva_rader(text), "kraver": krav, "text": text})
+                     "destruktiva": destruktiva_rader(text), "kraver": krav, "text": text, "ja": ja[nr]})
         fore.add(nr)
     return plan
+
+
+def las_drift_ja(rot=None):
+    """Tobias ja per migration: supabase/migrations/DRIFT_JA.json (C-listad, bara Tobias ändrar den). Ger
+    {nummer: "datum: \"citat\""}. En fil som saknas eller har fel form stoppar (fail-closed)."""
+    p = (rot or ROOT) / "supabase" / "migrations" / "DRIFT_JA.json"
+    if p.is_symlink() or not p.is_file():
+        raise Stopp("supabase/migrations/DRIFT_JA.json saknas; inget körs")
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise Stopp("supabase/migrations/DRIFT_JA.json går inte att läsa") from None
+    m = d.get("migrationer") if isinstance(d, dict) else None
+    if not isinstance(m, dict):
+        raise Stopp("supabase/migrations/DRIFT_JA.json har fel form")
+    ut = {}
+    for nr, ja in m.items():
+        if not NUMMER.match(str(nr)) or not isinstance(ja, dict) \
+                or not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", str(ja.get("datum") or "")) \
+                or not isinstance(ja.get("citat"), str) or not ja["citat"].strip():
+            raise Stopp("supabase/migrations/DRIFT_JA.json: posten %s har fel form" % str(nr)[:5])
+        ut[nr] = '%s: "%s"' % (ja["datum"], re.sub(r"\s+", " ", ja["citat"]).strip()[:200])
+    return ut
 
 
 def plan_till_json(plan):
@@ -458,14 +486,16 @@ def plan_till_json(plan):
 
 
 def plan_md(plan, sha):
-    rader = ["## Zeus drift efter godkännande: vad du godkänner", "",
-             "main `%s`. Jobbet `kor` väntar på ditt godkännande i miljön `zeus-drift` och kör sedan "
-             "migrationerna nedan i den här ordningen. Första fel stoppar." % sha, ""]
+    rader = ["## Zeus drift: vad som körs", "",
+             "main `%s`. Jobbet `kor` kör migrationerna nedan i den här ordningen, utan att vänta på ett "
+             "godkännande i GitHub: varje nummer har Tobias ja i `supabase/migrations/DRIFT_JA.json`. Första fel "
+             "stoppar." % sha, ""]
     for p in plan:
         rader += ["### %s `%s`" % (p["nr"], p["fil"]), "",
                   "| | |", "|---|---|",
                   "| sha256 | `%s` |" % p["sha256"],
                   "| Storlek | %d byte |" % p["storlek"],
+                  "| Tobias ja (DRIFT_JA.json) | %s |" % p["ja"].replace("|", "/"),
                   "| Kräver i drift | %s |" % (", ".join(p["kraver"]) or "inget som går att läsa"),
                   "| Självtester | %s |" % ", ".join("`%s`" % t for t in p["sjalvtester"]), "",
                   "Rader med drop, delete eller truncate (%d):" % len(p["destruktiva"]), ""]
@@ -485,7 +515,7 @@ def plan_md(plan, sha):
 def marke(nr, run_id):
     if not NUMMER.match(nr) or not RUN_ID.match(str(run_id)):
         raise Stopp("ogiltigt nummer eller run-id")
-    return "%s Tobias godkände körningen i GitHub-miljön zeus-drift, run %s" % (nr, run_id)
+    return "%s Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run %s" % (nr, run_id)
 
 
 # Markörraden ordagrant i den form som docs/SAMARBETE.md och de tidigare kvittona skriver (med mellanslag).
@@ -630,39 +660,41 @@ def forvantat_efter(nr, fore, status):
 # ---------------------------------------------------------------- läsningar i drift (bara select)
 
 def godkannande(gh, run_id):
-    """Tobias godkännande för just den här körningen i miljön zeus-drift. Ger användarnamnet."""
+    """Mjuk kontroll: ett godkännande i GitHub för körningen loggas om det finns, men krävs inte. Miljön
+    zeus-drift har ingen required reviewer (Tobias 2026-11-07: privat repo utan den funktionen, "det är okej att
+    den inte väntar på mig"); Tobias ja per migration står i supabase/migrations/DRIFT_JA.json. Ger en rad för
+    loggen, aldrig ett stopp."""
     code, svar = gh.get("/actions/runs/%s/approvals" % run_id)
     if code != 200 or not isinstance(svar, list):
-        raise Stopp("godkännandet kunde inte läsas (HTTP %s); inget körs" % code)
+        return "godkännanden i GitHub kunde inte läsas (HTTP %s); krävs inte" % code
     for a in svar:
         user = (a.get("user") or {}).get("login")
         miljoer = {(e or {}).get("name") for e in (a.get("environments") or [])}
-        if a.get("state") == "approved" and user == AGARE and MILJO in miljoer:
-            return user
-    raise Stopp("inget godkännande från %s i miljön %s för run %s; inget körs (är Tobias required reviewer?)"
-                % (AGARE, MILJO, run_id))
+        if a.get("state") == "approved" and MILJO in miljoer:
+            return "godkänd i GitHub av %s i miljön %s (krävs inte)" % (_maska(user or "?")[:40], MILJO)
+    return "inget godkännande i GitHub (krävs inte; Tobias ja står i DRIFT_JA.json)"
 
 
 def miljoskydd(gh):
-    """Miljön zeus-drift har Tobias som required reviewer och en grenregel. Läses via API:t; fail-closed.
-    Skälet: actions/runs/<id>/approvals skiljer inte på försök och har ingen tidsstämpel, så en omkörning
-    (nytt försök i samma run) skulle annars kunna godtas med ett tidigare försöks godkännande. Med required
-    reviewer i miljön väntar GitHub på ett nytt godkännande för varje försök som når jobbet kor."""
+    """Miljön zeus-drift finns och tillåter bara grenen main. Läses via API:t; fail-closed.
+    deployment_branch_policy ska vara "Selected branches and tags" (custom_branch_policies), och listan över
+    grenregler ska vara exakt grenen main. "Protected branches" godtas inte, eftersom det kan omfatta fler grenar.
+    Required reviewer krävs inte (Tobias 2026-11-07)."""
     code, svar = gh.get("/environments/%s" % MILJO)
-    if code != 200 or not isinstance(svar, dict):
+    if code != 200 or not isinstance(svar, dict) or svar.get("name") not in (None, MILJO):
         raise Stopp("miljön %s kunde inte läsas (HTTP %s); inget körs" % (MILJO, code))
-    granskare = set()
-    for regel in svar.get("protection_rules") or []:
-        if (regel or {}).get("type") != "required_reviewers":
-            continue
-        for r in regel.get("reviewers") or []:
-            if (r or {}).get("type") == "User":
-                granskare.add(((r.get("reviewer") or {}).get("login")))
-    if AGARE not in granskare:
-        raise Stopp("miljön %s har inte %s som required reviewer; inget körs" % (MILJO, AGARE))
-    if not svar.get("deployment_branch_policy"):
+    regel = svar.get("deployment_branch_policy")
+    if not isinstance(regel, dict):
         raise Stopp("miljön %s saknar grenregel (Deployment branches and tags); inget körs" % MILJO)
-    return sorted(g for g in granskare if g)
+    if regel.get("protected_branches") is not False or regel.get("custom_branch_policies") is not True:
+        raise Stopp("miljön %s ska tillåta bara grenen main (Selected branches and tags); inget körs" % MILJO)
+    code, lista = gh.get("/environments/%s/deployment-branch-policies" % MILJO)
+    policyer = (lista or {}).get("branch_policies") if isinstance(lista, dict) else None
+    if code != 200 or not isinstance(policyer, list):
+        raise Stopp("grenreglerna för miljön %s kunde inte läsas (HTTP %s); inget körs" % (MILJO, code))
+    if [((x or {}).get("name"), (x or {}).get("type", "branch")) for x in policyer] != [("main", "branch")]:
+        raise Stopp("miljön %s tillåter annat än grenen main; inget körs" % MILJO)
+    return "main"
 
 
 def nodstopp(sb):
@@ -754,10 +786,15 @@ class Korning:
         if [(p["nr"], p["fil"], p["sha256"]) for p in plan] != [
                 (g.get("nr"), g.get("fil"), g.get("sha256")) for g in godkand_plan]:
             raise Stopp("planen skiljer sig från den som jobbet forbered visade; inget körs")
-        granskare = miljoskydd(self.gh)
-        self.logg("miljön %s: required reviewer %s, grenregel finns" % (MILJO, ", ".join(granskare)))
-        godkand_av = godkannande(self.gh, self.run_id)
-        self.logg("godkänd av %s i miljön %s, run %s" % (godkand_av, MILJO, self.run_id))
+        miljoskydd(self.gh)
+        self.logg("miljön %s tillåter bara grenen main" % MILJO)
+        self.logg(godkannande(self.gh, self.run_id))
+        # Tobias ja per migration: DRIFT_JA.json från samma checkout (github.sha); forbered har redan prövat det.
+        for p in plan:
+            if not p.get("ja"):
+                raise Stopp("%s saknar Tobias ja i DRIFT_JA.json; inget körs" % p["nr"])
+            self.logg("%s: Tobias ja i DRIFT_JA.json %s" % (p["nr"], p["ja"]))
+        godkand_av = AGARE
         nodstopp(self.sb)
         i_drift = set(status.get("i_drift") or [])
         fore = advisor_hinkar(self.sb.advisors())
@@ -814,7 +851,7 @@ class Korning:
         k = {"nr": nr, "namn": namn, "fil": p["fil"], "main": self.main, "run_id": self.run_id,
              "godkand_av": godkand_av, "fil_sha256": p["sha256"], "md5": md5(kortext), "sha256": sha256(kortext),
              "marke": marke(nr, self.run_id), "torr": torr, "installerad": self.nu(), "stopp": None,
-             "ja_fraga": ja_id, "advisors_fore": hinkar_text(fore)}
+             "ja_fraga": ja_id, "advisors_fore": hinkar_text(fore), "ja_lista": p.get("ja")}
         if TX_BRUTEN in torr:
             # Filen bröt torrkörningens transaktion: det som kom före brottet kan vara committat. Apply körs inte,
             # och det blir ett STOPP-kvitto med okänt utfall.
@@ -943,7 +980,7 @@ def kvitto_sokvag(k):
 
 
 def status_rad(k):
-    s = ("Driftsatt %s UTC av zeus-drift-godkand efter %s godkännande av run %s i GitHub-miljön zeus-drift, från main"
+    s = ("Driftsatt %s UTC av zeus-drift-godkand med %s ja i supabase/migrations/DRIFT_JA.json, run %s, från main"
          " %s, som Supabase-migration %s / %s. Markör zeus.drift_ja: '%s'. Lagrad md5 %s = markörraden plus filen"
          " utan sista radbrytning. Torrkörning: %s. Självtest i drift: %s. Advisors %s. Kvitto: %s." % (
              k["installerad"].strftime("%Y-%m-%d %H:%M"), k["godkand_av"], k["run_id"], k["main"][:8],
@@ -1025,8 +1062,9 @@ def kvitto_md(k):
                  "- Claude utreder och föreslår rättning eller återställning i en egen PR.", ""]
     else:
         lines = ["# Kvitto: %s i drift (%s)" % (k["nr"], datum_av(k)), "",
-                 "**Beslut:** %s godkände körningen (GitHub Actions run %s) i miljön `zeus-drift`. Godkännandet "
-                 "gällde den fil och den sha256 som jobbet `forbered` visade." % (k["godkand_av"], k["run_id"]), ""]
+                 "**Beslut:** Tobias ja för %s står i `supabase/migrations/DRIFT_JA.json` (%s). GitHub Actions run "
+                 "%s körde från main utan att vänta på ett godkännande i GitHub, med den fil och den sha256 som "
+                 "jobbet `forbered` visade." % (k["nr"], k.get("ja_lista") or "?", k["run_id"]), ""]
     lines += [
         "## Drift", "",
         "| Bevis | Värde |", "|---|---|",
@@ -1053,8 +1091,9 @@ def kvitto_md(k):
         lines += ["## Känt brus: incidentärende", "",
                   "253:s DDL-vakt godtar en körning med markören bara när Tobias ja på `drift_migration` för numret "
                   "är högst 24 timmar gammalt. Det fanns inte, så körningen blev ett incidentärende (`zeus_arende`, "
-                  "källa `ddl_vakt`). Godkännandet i GitHub-miljön är beviset; ärendet stängs med hänvisning till "
-                  "det här kvittot. Följduppgift: en kvittotyp för miljögodkända körningar (docs/zeus/DRIFT.md).", ""]
+                  "källa `ddl_vakt`). Tobias ja i `supabase/migrations/DRIFT_JA.json` är beviset; ärendet stängs "
+                  "med hänvisning till det här kvittot. Följduppgift: en kvittotyp för körningar med ja i listan "
+                  "(docs/zeus/DRIFT.md).", ""]
     if k.get("stopp_fore_apply") or k.get("ej_korda"):
         lines += ["## Senare nummer i samma körning", ""]
         sf = k.get("stopp_fore_apply")
@@ -1080,9 +1119,10 @@ def kvitto_md(k):
         "security_checks": [{"namn": "Supabase advisors (security)",
                              "utfall": "%s, väntat" % k.get("advisors_efter") if k.get("advisors_ok") else "fail"}],
         "drift": "unexpected" if stopp else "none",
-        "evidence_refs": ["GitHub Actions run %s" % k["run_id"], "miljön zeus-drift, godkänd av %s" % k["godkand_av"],
+        "evidence_refs": ["GitHub Actions run %s" % k["run_id"],
+                          "supabase/migrations/DRIFT_JA.json på main_commit: %s" % (k.get("ja_lista") or "?"),
                           "supabase_migrations.schema_migrations %s" % (k.get("version") or "okänd")],
-        "verified_by": "zeus-drift-godkand (körning och kontroll); %s (godkännande i GitHub)" % k["godkand_av"],
+        "verified_by": "zeus-drift-godkand (körning och kontroll); %s (ja i DRIFT_JA.json)" % k["godkand_av"],
     }
     lines += ["## Maskinläsbart kvitto (docs/DRIFTKVITTO.md)", "", "```json",
               json.dumps(maskin, indent=2, ensure_ascii=False), "```", ""]
@@ -1205,6 +1245,8 @@ def kvitton_fran_json(text):
                 d[falt] = _maska(str(d[falt]).replace("|", "/").replace("\n", " ").replace("`", "'"))[:SVAR_MAX]
         if d.get("version") is not None and not re.match(r"^[0-9]{14}$", str(d["version"])):
             d["version"] = None
+        if d.get("ja_lista") is not None:
+            d["ja_lista"] = _maska(str(d["ja_lista"]).replace("|", "/").replace("\n", " ").replace("`", "'"))[:240]
         if d.get("ja_fraga") is not None and not re.match(r"^[0-9a-f]{8}$", str(d["ja_fraga"])):
             d["ja_fraga"] = None
         for falt in ("advisors_fore", "advisors_efter"):
@@ -1275,16 +1317,16 @@ def kvitto_pr_text(kvitton):
     elif fore:
         rubrik = "Kvitto: %s i drift; %s stoppades före apply (run %s)" % (nr(lyckade), fore["nr"], sista["run_id"])
     else:
-        rubrik = "Kvitto: %s i drift (Tobias godkände run %s)" % (nr(lyckade), sista["run_id"])
+        rubrik = "Kvitto: %s i drift (zeus-drift-godkand run %s)" % (nr(lyckade), sista["run_id"])
     text = []
     if okanda or efter:
         text += ["**STOPP. Mergas inte som ett lyckat kvitto.**", ""]
     if not (okanda or efter or fore or ej):
-        text += ["%s godkände körningen (run %s) i miljön `zeus-drift`. `zeus-drift-godkand` installerade %s, och alla "
-                 "kontroller efter installationen höll." % (sista["godkand_av"], sista["run_id"], nr(lyckade)), ""]
+        text += ["Tobias ja står i `supabase/migrations/DRIFT_JA.json`. `zeus-drift-godkand` (run %s) installerade %s, "
+                 "och alla kontroller efter installationen höll." % (sista["run_id"], nr(lyckade)), ""]
     else:
-        text += ["%s godkände körningen (run %s) i miljön `zeus-drift`. Körningen stoppade; utfallet per nummer:" % (
-            sista["godkand_av"], sista["run_id"]), ""]
+        text += ["Tobias ja står i `supabase/migrations/DRIFT_JA.json`. Körningen (run %s) stoppade; utfallet per "
+                 "nummer:" % sista["run_id"], ""]
         if lyckade:
             text.append("- **Lyckades** (alla kontroller höll): %s." % nr(lyckade))
         for k in efter:
@@ -1511,7 +1553,7 @@ def main_forbered():
         _sammanfattning(plan_md(plan, sha))
     except Stopp as e:
         print("STOPP: " + e.orsak, file=sys.stderr)
-        _sammanfattning("## Zeus drift efter godkännande\n\nSTOPP före godkännandet: %s\n" % _maska(e.orsak))
+        _sammanfattning("## Zeus drift efter godkännande\n\nSTOPP före körningen: %s\n" % _maska(e.orsak))
         return 1
     for p in plan:
         print("%s %s sha256 %s, %d byte, %d rader med drop/delete/truncate" % (

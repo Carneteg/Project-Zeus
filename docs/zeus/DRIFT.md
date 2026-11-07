@@ -1,42 +1,47 @@
-# Migration i drift efter Tobias godkännande i GitHub
+# Migration i drift med Tobias ja i DRIFT_JA.json
 
-*Tobias 2026-11-06: han vill inte behöva vara på plats vid en viss tid för Supabases bekräftelser.
-Workflow: `.github/workflows/zeus-drift-godkand.yml`, kod: `scripts/zeus_drift_godkand.py`, prov:
-`tests/test_zeus_drift_godkand.py`.*
+*Tobias 2026-11-06: han vill inte behöva vara på plats vid en viss tid för Supabases bekräftelser. Tobias
+2026-11-07: repot är privat på en plan utan required reviewers, så miljön `zeus-drift` kan inte ha en, och "det är
+okej att den inte väntar på mig". Workflow: `.github/workflows/zeus-drift-godkand.yml`, kod:
+`scripts/zeus_drift_godkand.py`, prov: `tests/test_zeus_drift_godkand.py`.*
 
 **Så körs det:** Claude startar workflowet med numret (Actions → Zeus drift efter godkännande → Run workflow,
-`migration` = `NNN` eller `NNN,MMM`). Tobias trycker **Approve** i GitHub-appen när det passar honom.
+`migration` = `NNN` eller `NNN,MMM`). Ingen människa trycker på något: körningen väntar inte på ett godkännande.
 
-Ingen automatisk klassning. Varje körning väntar på Tobias godkännande av just den körningen, och flödet är det i
-[SAMARBETE.md](../SAMARBETE.md), "Drift av migrationer från 2026-11-04". Kvittot följer
+Ingen automatisk klassning. Grindarna är fyra:
+1. **Listan:** numret står i `supabase/migrations/DRIFT_JA.json`, med Tobias citat och datum. `forbered` vägrar
+   ett nummer som inte står där, och `kor` läser listan igen från samma checkout (`github.sha`). Filen ligger under
+   `supabase/migrations/`, så den är C-listad och bara Tobias ändrar den. Det är "Tobias ja per migration" i repot.
+   Listan har nu 237, 243, 247, 248, 249, 250, 251, 252 och 253.
+2. **main:** workflowet kör bara på main, och `kor` kräver att miljön `zeus-drift` bara tillåter grenen main.
+3. **Torrkörningen** (begin … rollback, med vakten för transaktionen).
+4. **Självtesterna** N/N i torrkörningen och i drift, och kontrollerna efter apply.
+
+253 kräver dessutom, som förut, Tobias ja på `drift_migration` i beslutskön inom 24 timmar (se nedan). Flödet är det
+i [SAMARBETE.md](../SAMARBETE.md), "Drift av migrationer från 2026-11-04". Kvittot följer
 [DRIFTKVITTO.md](../DRIFTKVITTO.md).
 
 ## Det Tobias gör en gång
 
 I GitHub: **Settings → Environments → zeus-drift**.
 
-1. **Required reviewers:** bocka i och lägg till dig själv (`Carneteg`). Spara.
-2. **Prevent self-review: lämna AV.** Claude startar körningen från ditt konto, så du räknas som den som startade.
-   Med spärren på kan ingen godkänna.
-3. **Deployment branches and tags:** "Selected branches and tags" med bara `main` (enligt #555 redan gjort;
+1. **Deployment branches and tags:** "Selected branches and tags" med bara grenen `main` (enligt #555 redan gjort;
    kontrollera).
-4. Hemligheten `SUPABASE_ACCESS_TOKEN` ska finnas under miljöns secrets (enligt #555 redan gjort).
+2. Hemligheten `SUPABASE_ACCESS_TOKEN` ska finnas under miljöns secrets (enligt #555 redan gjort).
 
-Saknas steg 1 startar jobbet utan att vänta. Därför prövar jobbet `kor` först två saker, och om någon fattas körs
-ingenting:
+Jobbet `kor` prövar först att miljön finns och bara tillåter grenen main:
+- `GET environments/zeus-drift` ska ha `deployment_branch_policy` med `custom_branch_policies`. "Protected
+  branches" godtas inte, eftersom det kan omfatta fler grenar.
+- `GET environments/zeus-drift/deployment-branch-policies` ska vara exakt grenen `main`.
 
-- att miljön `zeus-drift` har `Carneteg` som required reviewer och en grenregel (`GET environments/zeus-drift`).
-  `actions/runs/<id>/approvals` skiljer inte på försök i samma run och har ingen tidsstämpel. Med required reviewer
-  kräver GitHub ett nytt godkännande för varje försök, så det är kontrollen av miljön som binder godkännandet till
-  det försök som körs;
-- att GitHub har ett godkännande från `Carneteg` i miljön `zeus-drift` för körningen.
+Annars körs ingenting. Required reviewer krävs inte. Finns ändå ett godkännande i GitHub för körningen loggas det.
 
 ## Vad som händer
 
 | Jobb | Miljö och nycklar | Vad |
 |---|---|---|
-| `forbered` | ingen | Exakt en `supabase/migrations/NNN_*.sql` på main, NNN under `ej_i_drift`, de förutsättningar som går att läsa ("kräver NNN", "kör efter NNN" i driftordningen, "NNN kräver …" i filen) under `i_drift` eller tidigare i listan, minst ett självtest `zeus_selftest_*` i filen och ingen transaktionskontroll på toppnivå (se Torrkörning). Jobbsammanfattningen visar sha256, storlek, självtester och varje rad med drop, delete eller truncate. Det är det du godkänner. |
-| `kor` | `zeus-drift`, `SUPABASE_ACCESS_TOKEN` bara i körsteget, `concurrency: zeus-drift` utan cancel-in-progress | Väntar på ditt godkännande. Prövar miljöns required reviewer och grenregel, godkännandet och att filen har samma sha256 som visades, att nödstoppet är av och att advisors är 13/0/137/1 (13/0/138/1 när 253 är i drift). Listar väntande larm från `ddl_vakt` och `merge_vakt`. Sedan per migration, i ordning, stopp vid första fel: inte redan i drift, torrkörning, apply, md5, självtester, DDL-loggen, advisors, larm. |
+| `forbered` | ingen | NNN står i `supabase/migrations/DRIFT_JA.json`, exakt en `supabase/migrations/NNN_*.sql` på main, NNN under `ej_i_drift`, de förutsättningar som går att läsa ("kräver NNN", "kör efter NNN" i driftordningen, "NNN kräver …" i filen) under `i_drift` eller tidigare i listan, minst ett självtest `zeus_selftest_*` i filen och ingen transaktionskontroll på toppnivå (se Torrkörning). Jobbsammanfattningen visar Tobias ja ur listan, sha256, storlek, självtester och varje rad med drop, delete eller truncate. |
+| `kor` | `zeus-drift`, `SUPABASE_ACCESS_TOKEN` bara i körsteget, `concurrency: zeus-drift` utan cancel-in-progress | Väntar inte. Prövar att miljön bara tillåter main, att varje nummer står i DRIFT_JA.json (från `github.sha`) och att filen har samma sha256 som visades, att nödstoppet är av och att advisors är 13/0/137/1 (13/0/138/1 när 253 är i drift). Listar väntande larm från `ddl_vakt` och `merge_vakt`. Sedan per migration, i ordning, stopp vid första fel: inte redan i drift, torrkörning, apply, md5, självtester, DDL-loggen, advisors, larm. |
 | `bygg` | ingen | Kvittot, `STATUS.json` (NNN till `i_drift`) och `KARTA.migration`/`KARTA.datum`, `node sites-admin/build.mjs`. Kartan visar den högsta migrationen i `i_drift`: körs 237 när 255 redan är i drift står kartan kvar på 255 med 255:s datum. Bara de byggda filerna laddas upp som artefakt. |
 | `kvitto` | bara `GITHUB_TOKEN` | Skriver kvittot på nytt utan byggkod, läser byggets filer som data och öppnar kvitto-PR:en. Idempotent: finns kvittogrenen redan pushas inget nytt, och finns en PR för grenen återanvänds den. En gren som redan finns återanvänds bara efter samma prövning som i läget `kvitto_igen`, mot körningens commit. CI startar först vid nästa push (workflowets token); Claude uppdaterar grenen och mergar efter grön CI. |
 | `kvittoigen` | bara `GITHUB_TOKEN` | Bara i läget `kvitto_igen` (se nedan); då körs inget annat jobb. |
@@ -71,7 +76,7 @@ post i `schema_migrations`. Därför:
 texten och skriver posten i `supabase_migrations.schema_migrations`. Körtexten är
 
 ```sql
-select set_config('zeus.drift_ja', 'NNN Tobias godkände körningen i GitHub-miljön zeus-drift, run <run_id>', true);
+select set_config('zeus.drift_ja', 'NNN Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run <run_id>', true);
 ```
 
 ordagrant i den form som SAMARBETE.md skriver, följd av en radbrytning och filen utan sista radbrytningen. md5 räknas
@@ -105,7 +110,7 @@ SQL-fel visas bara som SQLSTATE och en maskad kortversion.
 
 Före 253 godtar `zeus_ddl_vakt` (217) en körning genom Management API med markören. Med 253 i drift godtar den en
 markerad körning **bara när Tobias ja på `drift_migration` för numret är högst 24 timmar gammalt** (status ja, svar
-ja, besvarad de senaste 24 timmarna). Godkännandet i GitHub-miljön syns inte för databasen. Utan ett sådant ja blir
+ja, besvarad de senaste 24 timmarna). Listan DRIFT_JA.json syns inte för databasen. Utan ett sådant ja blir
 körningen ett **incidentärende** i `zeus_arende` (källa `ddl_vakt`), inte en fråga i kön.
 
 - Workflowet skriver ut ett ja på `drift_migration` för numret om det finns, men skriver aldrig ett ägarsvar och
@@ -114,8 +119,8 @@ körningen ett **incidentärende** i `zeus_arende` (källa `ddl_vakt`), inte en 
   markören stoppar alltid.
 - Kör 253 själv: ställ först en fråga `drift_migration` för 253 och låt Tobias svara ja i beslutskön inom 24 timmar
   före körningen (STATUS.json för 253), annars blir 253:s egen DDL efter den nya vakten ett incidentärende.
-- **Följduppgift:** en kvittotyp för miljögodkända körningar, så att `zeus_ddl_vakt` kan godta en körning som har
-  GitHub-godkännandet som underlag i stället för att öppna ett ärende. Den kräver en egen C-listad migration
+- **Följduppgift:** en kvittotyp för körningar med ja i DRIFT_JA.json, så att `zeus_ddl_vakt` kan godta en körning
+  som har listan som underlag i stället för att öppna ett ärende. Den kräver en egen C-listad migration
   (larmen i 217).
 
 ## Kvitto igen

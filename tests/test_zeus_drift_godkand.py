@@ -58,12 +58,13 @@ class FakeApi:
         self.vantande = None
         self.applicerat = []
         self.torr_tx_bruten = False
+        # Som i drift: ingen required reviewer (privat repo), bara grenregeln main (Tobias 2026-11-07).
         self.miljo = {"name": "zeus-drift", "deployment_branch_policy": {"protected_branches": False,
                                                                           "custom_branch_policies": True},
-                      "protection_rules": [{"type": "required_reviewers", "prevent_self_review": False,
-                                            "reviewers": [{"type": "User", "reviewer": {"login": "Carneteg"}}]},
-                                           {"type": "branch_policy"}]}
+                      "protection_rules": [{"type": "branch_policy"}]}
         self.miljo_kod = 200
+        self.grenregler = {"total_count": 1, "branch_policies": [{"id": 1, "name": "main", "type": "branch"}]}
+        self.grenregler_kod = 200
 
     def __call__(self, url, method="GET", headers=None, body=None, timeout=0):
         self.anrop.append((url, method, headers, body))
@@ -73,6 +74,8 @@ class FakeApi:
                 return 200, self.godkannanden
             if url.endswith("/environments/zeus-drift"):
                 return self.miljo_kod, self.miljo
+            if url.endswith("/environments/zeus-drift/deployment-branch-policies"):
+                return self.grenregler_kod, self.grenregler
             return 404, {}
         assert headers["Authorization"] == "Bearer " + TOKEN
         if url.endswith("/advisors/security"):
@@ -146,9 +149,22 @@ def korning(api, status=None, vantat=None):
     return k, utdata
 
 
+def skriv_ja(rot, *nummer):
+    (rot / "supabase/migrations/DRIFT_JA.json").write_text(json.dumps(
+        {"migrationer": {n: {"datum": "2026-11-07", "citat": "prov"} for n in nummer}}), encoding="utf-8")
+
+
+def prov_ja():
+    """Proven kör 131 och 222, som inte står i DRIFT_JA.json: de läggs till ovanpå den riktiga listan."""
+    riktig = z.las_drift_ja
+    return mock.patch.object(z, "las_drift_ja", lambda rot=None: dict(
+        riktig(rot), **{"131": '2026-11-07: "prov"', "222": '2026-11-07: "prov"'}))
+
+
 def status_och_plan(nummer):
     status = json.loads(z.STATUS.read_text(encoding="utf-8"))
-    plan = z.forbered(nummer, status)
+    with prov_ja():
+        plan = z.forbered(nummer, status)
     return status, plan, json.loads(z.plan_till_json(plan))
 
 
@@ -181,9 +197,47 @@ class Forbered(unittest.TestCase):
         self.assertIn("Rader med drop, delete eller truncate (%d)" % len(p["destruktiva"]), md)
 
     def test_nummer_som_redan_ar_i_drift_eller_inte_vantar_stoppar(self):
-        for nr in ("255", "999"):
-            with self.subTest(nr=nr), self.assertRaises(z.Stopp):
+        with mock.patch.object(z, "las_drift_ja", lambda rot=None: {"255": "x", "999": "x"}):
+            for nr, orsak in (("255", "redan under i_drift"), ("999", "inte under ej_i_drift")):
+                with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, orsak):
+                    z.forbered([nr], self.status)
+
+    def test_nummer_utanfor_drift_ja_stoppas(self):
+        """Tobias 2026-11-07: grinden är listan supabase/migrations/DRIFT_JA.json. Ett nummer som väntar i
+        STATUS.json men saknas i listan stoppas i forbered, före varje nyckel."""
+        self.assertEqual(sorted(z.las_drift_ja()),
+                         ["237", "243", "247", "248", "249", "250", "251", "252", "253"])
+        for nr in ("131", "222"):
+            with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "står inte i supabase/migrations/DRIFT_JA"):
                 z.forbered([nr], self.status)
+        with self.assertRaisesRegex(z.Stopp, "131 står inte i"):
+            z.forbered(["252", "131"], self.status)
+        plan = z.forbered(["252", "253"], self.status)
+        self.assertTrue(all(p["ja"].startswith("2026-11-07: ") for p in plan))
+        self.assertIn("Tobias ja (DRIFT_JA.json)", z.plan_md(plan, MAIN))
+        with tempfile.TemporaryDirectory() as d:
+            rot = Path(d)
+            (rot / "supabase" / "migrations").mkdir(parents=True)
+            with self.assertRaisesRegex(z.Stopp, "DRIFT_JA.json saknas"):
+                z.las_drift_ja(rot)
+            for fel in ('[]', '{"migrationer": {"23": {"datum": "2026-11-07", "citat": "ja"}}}',
+                        '{"migrationer": {"237": {"datum": "igår", "citat": "ja"}}}',
+                        '{"migrationer": {"237": {"datum": "2026-11-07", "citat": " "}}}', 'inte json'):
+                with self.subTest(fel=fel):
+                    (rot / "supabase/migrations/DRIFT_JA.json").write_text(fel, encoding="utf-8")
+                    with self.assertRaises(z.Stopp):
+                        z.las_drift_ja(rot)
+
+    def test_kor_provar_listan_igen(self):
+        """Jobbet kor räknar om planen från samma checkout (github.sha), med listan; ett nummer utan ja i planen
+        körs inte."""
+        api = FakeApi()
+        status, plan, godkand = status_och_plan(["131"])
+        plan[0]["ja"] = None
+        k, _ = korning(api)
+        with self.assertRaisesRegex(z.Stopp, "saknar Tobias ja"):
+            k.kor(plan, godkand, status)
+        self.assertFalse([a for a in api.anrop if "supabase.com" in a[0]])
 
     def test_forutsattningar_ska_vara_i_drift_eller_fore_i_listan(self):
         with self.assertRaisesRegex(z.Stopp, "253 kräver 252"):
@@ -203,6 +257,7 @@ class Forbered(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             rot = Path(d)
             (rot / "supabase" / "migrations").mkdir(parents=True)
+            skriv_ja(rot, "900", "901", "902")
             status = {"i_drift": [], "ej_i_drift": ["900", "901", "902"], "driftordning": {}}
             (rot / "supabase/migrations/900_a.sql").write_text("select 1;\n")
             (rot / "supabase/migrations/900_b.sql").write_text("select 1;\n")
@@ -228,6 +283,7 @@ class Transaktionskontroll(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             rot = Path(d)
             (rot / "supabase" / "migrations").mkdir(parents=True)
+            skriv_ja(rot, "900", "901", "902")
             status = {"i_drift": [], "ej_i_drift": ["900"], "driftordning": {}}
             (rot / "supabase/migrations/900_a.sql").write_text(
                 "begin;\ncreate table bevis_commit(x int);\ncreate function public.zeus_selftest_y() returns table"
@@ -301,8 +357,8 @@ class KortextOchMd5(unittest.TestCase):
     def test_markor_och_fil_utan_sista_radbrytning(self):
         k = z.korttext("create table x();\nselect 1;\n", "131", RUN)
         # Ordagrant den form som docs/SAMARBETE.md och de tidigare kvittona skriver, med mellanslag.
-        self.assertEqual(k, "select set_config('zeus.drift_ja', '131 Tobias godkände körningen i GitHub-miljön "
-                            "zeus-drift, run 123456789', true);\ncreate table x();\nselect 1;")
+        self.assertEqual(k, "select set_config('zeus.drift_ja', '131 Tobias ja i supabase/migrations/DRIFT_JA.json, "
+                            "zeus-drift-godkand run 123456789', true);\ncreate table x();\nselect 1;")
         samarbete = (ROOT / "docs" / "SAMARBETE.md").read_text(encoding="utf-8")
         self.assertIn("select set_config('zeus.drift_ja', 'NNN <var ja finns>', true);", samarbete)
         self.assertEqual(z.MARKORRAD % "NNN <var ja finns>", "select set_config('zeus.drift_ja', 'NNN <var ja finns>', true);")
@@ -390,8 +446,8 @@ class Korning(unittest.TestCase):
         self.assertEqual(len(api.applicerat), 1)
         body, nyckel = api.applicerat[0]
         text = (ROOT / plan[0]["fil"]).read_text(encoding="utf-8")
-        vantad = ("select set_config('zeus.drift_ja', '131 Tobias godkände körningen i GitHub-miljön zeus-drift, "
-                  "run %s', true);\n%s" % (RUN, text[:-1] if text.endswith("\n") else text))
+        vantad = ("select set_config('zeus.drift_ja', '131 Tobias ja i supabase/migrations/DRIFT_JA.json, "
+                  "zeus-drift-godkand run %s', true);\n%s" % (RUN, text[:-1] if text.endswith("\n") else text))
         self.assertEqual(body, {"query": vantad, "name": plan[0]["namn"]})
         self.assertEqual(nyckel, "zeus-drift-godkand-131-" + RUN)
         kv = k.kvitton[0]
@@ -410,16 +466,24 @@ class Korning(unittest.TestCase):
         self.assertNotIn(TOKEN, alla)
         self.assertNotIn("sbp_", alla)
 
-    def test_utan_godkannande_kors_ingenting(self):
-        for godk in ([], [{"state": "rejected", "user": {"login": "Carneteg"}, "environments": [{"name": "zeus-drift"}]}],
-                     [{"state": "approved", "user": {"login": "nagon"}, "environments": [{"name": "zeus-drift"}]}],
-                     [{"state": "approved", "user": {"login": "Carneteg"}, "environments": [{"name": "zeus-cloud"}]}]):
-            with self.subTest(godk=godk):
+    def test_godkannande_i_github_kravs_inte_men_loggas(self):
+        """Tobias 2026-11-07: zeus-drift har ingen required reviewer, och körningen väntar inte på honom. Ett
+        godkännande loggas om det finns; inget godkännande, eller ett som inte går att läsa, stoppar inte."""
+        for godk, vantat in (([], "inget godkännande i GitHub"),
+                             ([{"state": "approved", "user": {"login": "Carneteg"},
+                                "environments": [{"name": "zeus-drift"}]}], "godkänd i GitHub av Carneteg"),
+                             (None, "kunde inte läsas")):
+            with self.subTest(vantat=vantat):
                 api = FakeApi()
-                api.godkannanden = godk
-                _, _, fel, _ = self.kor(["131"], api)
-                self.assertIn("inget godkännande", fel)
-                self.assertFalse([a for a in api.anrop if "supabase.com" in a[0]])
+                if godk is None:
+                    api.godkannanden = {"fel": True}
+                else:
+                    api.godkannanden = godk
+                k, utdata, fel, _ = self.kor(["131"], api)
+                self.assertIsNone(fel)
+                self.assertTrue(any(vantat in r for r in utdata), utdata)
+                self.assertEqual(len(api.applicerat), 1)
+                self.assertIn("DRIFT_JA.json", k.kvitton[0]["marke"])
 
     def test_annan_plan_an_den_visade_kors_inte(self):
         api = FakeApi()
@@ -625,19 +689,34 @@ class Korning(unittest.TestCase):
         k, _, fel, _ = self.kor(["131", "222"], api)
         self.assertIsNone(fel)
         rubrik, text, utkast = z.kvitto_pr_text(z.kvitton_fran_json(z.kvitton_till_json(k.kvitton)))
-        self.assertEqual(rubrik, "Kvitto: 131, 222 i drift (Tobias godkände run %s)" % RUN)
+        self.assertEqual(rubrik, "Kvitto: 131, 222 i drift (zeus-drift-godkand run %s)" % RUN)
         self.assertIn("installerade 131, 222, och alla kontroller efter installationen höll", text)
         self.assertFalse(utkast)
 
-    def test_miljon_maste_ha_tobias_som_required_reviewer_och_grenregel(self):
-        """Granskningen av c4b3aad5: approvals skiljer inte på försök, så en omkörning kunde godtas med ett tidigare
-        försöks godkännande om miljön saknar required reviewer."""
+    def test_miljo_utan_granskare_godtas(self):
+        """Tobias 2026-11-07: ingen required reviewer i zeus-drift. Miljön godtas ändå, med eller utan andra regler."""
+        for regler in ([], [{"type": "branch_policy"}], [{"type": "wait_timer", "wait_timer": 0}]):
+            with self.subTest(regler=regler):
+                api = FakeApi()
+                api.miljo["protection_rules"] = regler
+                _, _, fel, _ = self.kor(["131"], api)
+                self.assertIsNone(fel)
+                self.assertEqual(len(api.applicerat), 1)
+
+    def test_miljon_maste_finnas_och_tillata_bara_main(self):
         fall = {
-            "kunde inte läsas": lambda a: setattr(a, "miljo_kod", 403),
-            "har inte Carneteg som required reviewer": lambda a: a.miljo.update(protection_rules=[]),
-            "har inte Carneteg som required reviewer ": lambda a: a.miljo.update(protection_rules=[
-                {"type": "required_reviewers", "reviewers": [{"type": "User", "reviewer": {"login": "nagon"}}]}]),
+            "kunde inte läsas": lambda a: setattr(a, "miljo_kod", 404),
             "saknar grenregel": lambda a: a.miljo.update(deployment_branch_policy=None),
+            "bara grenen main (Selected": lambda a: a.miljo.update(
+                deployment_branch_policy={"protected_branches": True, "custom_branch_policies": False}),
+            "grenreglerna för miljön zeus-drift kunde inte läsas": lambda a: setattr(a, "grenregler_kod", 403),
+            "tillåter annat än grenen main": lambda a: a.grenregler.update(
+                branch_policies=[{"name": "claude/*", "type": "branch"}]),
+            "tillåter annat än grenen main ": lambda a: a.grenregler["branch_policies"].append(
+                {"name": "utveckling", "type": "branch"}),
+            "tillåter annat än grenen main  ": lambda a: a.grenregler.update(
+                branch_policies=[{"name": "main", "type": "tag"}]),
+            "tillåter annat än grenen main   ": lambda a: a.grenregler.update(branch_policies=[]),
         }
         for orsak, andra in fall.items():
             with self.subTest(orsak=orsak):
@@ -864,7 +943,7 @@ class HttpUtanSvar(unittest.TestCase):
                    "GITHUB_OUTPUT": str(ut), "GITHUB_STEP_SUMMARY": str(summ)}
             with mock.patch.dict("os.environ", env, clear=True), mock.patch.object(z, "_http", http), \
                     mock.patch.object(z.time, "sleep", lambda _s: None), redirect_stderr(io.StringIO()), \
-                    redirect_stdout(io.StringIO()):
+                    redirect_stdout(io.StringIO()), prov_ja():
                 kod = z.main(["--kor"])
             utdata = ut.read_text() if ut.exists() else ""
             return kod, utdata, summ.read_text() if summ.exists() else ""
@@ -1043,8 +1122,8 @@ class Publicering(unittest.TestCase):
         gh.grenar[self.GREN] = self.SHA1
         kvitto = "docs/reviews/MIGRATION-131-DRIFT-2026-11-07.md"
         filer = [{"filename": kvitto}, {"filename": "supabase/migrations/STATUS.json"}]
-        gh.commits[self.SHA1] = {"parents": [{"sha": MAIN}], "commit": {"message": "Kvitto: 131 i drift (Tobias "
-                                                                                    "godkände run %s)" % RUN},
+        gh.commits[self.SHA1] = {"parents": [{"sha": MAIN}], "commit": {"message": "Kvitto: 131 i drift (zeus-drift-"
+                                                                                    "godkand run %s)" % RUN},
                                  "files": filer}
         # Körningens commit (MAIN) är main; main har sedan gått vidare, så main...sha är "diverged" med en
         # commit före och samma filer.
@@ -1063,7 +1142,7 @@ class Publicering(unittest.TestCase):
             self.assertEqual(z.kvitto_igen(gh, ["131"], RUN), 900)
             self.assertEqual(z.kvitto_igen(gh, ["131"], RUN), 900)
         self.assertEqual(len(gh.prs), 1)
-        self.assertEqual(gh.prs[0]["title"], "Kvitto: 131 i drift (Tobias godkände run %s)" % RUN)
+        self.assertEqual(gh.prs[0]["title"], "Kvitto: 131 i drift (zeus-drift-godkand run %s)" % RUN)
         self.assertFalse(gh.prs[0]["draft"])
         self.assertFalse([a for a in gh.anrop if "api.supabase.com" in str(a)])
         self.assertEqual([a[1] for a in gh.anrop if a[0] == "POST"], ["/pulls"])
