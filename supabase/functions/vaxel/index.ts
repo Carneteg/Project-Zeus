@@ -497,6 +497,15 @@ Deno.serve(async (req: Request) => {
         let data: Awaited<ReturnType<Response["json"]>>;
         if (jev) {
           try { data = JSON.parse(jevRaw!); } catch { data = null; }
+        } else if (!res.ok && !research) {
+          // Ett felsvar läses som text och tolkas som JSON bara om det går. Ett avvisat översatt anrop (400/404/422)
+          // har inte körts hos leverantören och avslutas för 0 kr även med tom kropp eller HTML; annat felsvar som
+          // inte är JSON går som förut till den osäkra vägen (reservationen ligger kvar).
+          const text = await res.text();
+          try { data = JSON.parse(text); } catch {
+            if (!(!lasStor && avvisatOversattAnrop(status, openai))) throw new Error("provider_body_not_json");
+            data = null;
+          }
         } else data = await res.json();
         if (research) {
           return await settleResearch(anropId, route, steg, status, data, snapshot!, started, r, hoppade, trace);

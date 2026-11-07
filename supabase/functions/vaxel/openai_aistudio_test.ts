@@ -386,3 +386,47 @@ Deno.test("v19: ett översatt anrop som avvisas med 400/404/422 prövar nästa m
   assert(src.lastIndexOf('await finish(anropId, { status: "fel", kostnad_sek: 0', i) > src.lastIndexOf("if (!res.ok) {", i), "felet bokförs först");
   assert(src.indexOf('return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));', i) > i);
 });
+
+// Qodo #638 (Medium 3): tool_choice utan verktyg och utan historik är inte verktygsanvändning, utom any och tool
+// som kräver ett verktyg. gpt-6.1-sol tar då anropet, utan tool_choice (OpenAI nekar tool_choice utan verktyg).
+function provaToolChoice(till: typeof toOpenAIChat): string[] {
+  const fel: string[] = [];
+  const bas = { system: "s", messages: [{ role: "user", content: "Skriv en rad." }], max_tokens: 100 };
+  for (const tc of [{ type: "none" }, { type: "auto" }]) {
+    for (const extra of [{}, { tools: [] }]) {
+      const t = till({ ...bas, ...extra, tool_choice: tc }, "gpt-6.1-sol", "openai");
+      if (!("body" in t)) fel.push(`tool_choice ${tc.type} ${JSON.stringify(extra)}: hoppas över: ${t.orsak}`);
+      else {
+        if ("tool_choice" in t.body) fel.push(`tool_choice ${tc.type}: skickas utan verktyg`);
+        if ("reasoning_effort" in t.body) fel.push(`tool_choice ${tc.type}: reasoning_effort utan verktyg`);
+      }
+    }
+  }
+  for (const tc of [{ type: "any" }, { type: "tool", name: "x" }]) {
+    const t = till({ ...bas, tool_choice: tc }, "gpt-6.1-sol", "openai");
+    if (!("orsak" in t)) fel.push(`tool_choice ${tc.type}: kräver verktyg men skickas till gpt-6.1-sol`);
+  }
+  // Med verktyg hoppas gpt-6.1-sol fortfarande över, även med tool_choice none.
+  const medNone = till({ ...bas, tools: BYGG.tools, tool_choice: { type: "none" } }, "gpt-6.1-sol", "openai");
+  if (!("orsak" in medNone)) fel.push("verktyg med tool_choice none skickas till gpt-6.1-sol");
+  // Andra leverantörer behåller sitt tool_choice som förut.
+  const ds = till({ ...bas, tools: BYGG.tools, tool_choice: { type: "none" } }, "m", "deepseek");
+  if (!("body" in ds) || ds.body.tool_choice !== "none") fel.push("deepseek: tool_choice none ändrat");
+  return fel;
+}
+
+Deno.test("Qodo #638: tool_choice none eller auto utan verktyg räknas inte som verktyg", () => {
+  assertEquals(provaToolChoice(toOpenAIChat), []);
+  // Mutation: varje tool_choice räknas som verktyg (rättelsen i cce3601a).
+  const allaTc: typeof toOpenAIChat = (r, m, p) =>
+    p === "openai" && r.tool_choice !== undefined && !(Array.isArray(r.tools) && r.tools.length)
+      ? { orsak: `${m} tar inte verktyg i Chat Completions (kräver OpenAI:s Responses API, som växeln saknar)` }
+      : toOpenAIChat(r, m, p);
+  assert(provaToolChoice(allaTc).some((x) => x.includes("tool_choice none")));
+  // Mutation: tool_choice skickas även utan verktyg.
+  const medTc: typeof toOpenAIChat = (r, m, p) => {
+    const t = toOpenAIChat(r, m, p);
+    return "body" in t && r.tool_choice ? { body: { ...t.body, tool_choice: "none" } } : t;
+  };
+  assert(provaToolChoice(medTc).some((x) => x.includes("skickas utan verktyg")));
+});

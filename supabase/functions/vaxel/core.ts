@@ -845,7 +845,10 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
       messages.push({ role: m.role, content: texts.join("\n"), ...(calls.length ? { tool_calls: calls } : {}) });
     }
   }
-  const verktyg = (Array.isArray(request.tools) && request.tools.length > 0) || request.tool_choice !== undefined ||
+  // Verktyg används när anropet har verktyg, verktygshistorik eller ett tool_choice som kräver ett verktyg
+  // (any eller tool). tool_choice none eller auto utan verktyg och utan historik är inte verktygsanvändning.
+  const tcTyp = (request.tool_choice as { type?: unknown } | undefined)?.type;
+  const verktyg = (Array.isArray(request.tools) && request.tools.length > 0) || tcTyp === "any" || tcTyp === "tool" ||
     messages.some((m) => m.role === "tool" || m.tool_calls !== undefined);
   if (provider === "openai" && verktyg && !Object.hasOwn(OPENAI_CHAT_VERKTYG, model)) {
     return { orsak: `${model} tar inte verktyg i Chat Completions (kräver OpenAI:s Responses API, som växeln saknar)` };
@@ -869,6 +872,8 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
     else if (tc.type === "tool") body.tool_choice = { type: "function", function: { name: tc.name } };
     else return { orsak: `tool_choice ${String(tc.type)} stöds inte i OpenAI-formatet` };
   }
+  // OpenAI nekar tool_choice utan verktyg; none eller auto utan verktyg betyder detsamma som inget tool_choice.
+  if (provider === "openai" && !verktyg) delete body.tool_choice;
   if (provider === "openai" && verktyg) body.reasoning_effort = OPENAI_CHAT_VERKTYG[model];
   return { body };
 }

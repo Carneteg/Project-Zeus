@@ -378,7 +378,10 @@ for (const scenario of ['ok','prat','fel-varde','extra-falt','utan-usage','http-
 // Växeln v19 (2026-11-07): openai/gpt-6.1-sol avvisade skriva-anrop med HTTP 400 invalid_request_error och anropet
 // slutade i 502 utan att nästa route prövades. Ett översatt anrop (OpenAI-format) som avvisas med 400/404/422 prövar
 // nästa modell; ett anrop i Anthropics eget format gör det inte.
-for (const scenario of ['oversatt-400','oversatt-404','oversatt-422','anthropic-400','oversatt-400-sista','oversatt-400-utan-forsok']) {
+// Qodo #638 (Medium 2): ett felsvar med tom kropp eller HTML läses som text; ett avvisat översatt anrop avslutas
+// ändå för 0 kr och prövar nästa modell. Anthropics format med en sådan kropp går som förut till den osäkra vägen.
+for (const scenario of ['oversatt-400','oversatt-404','oversatt-422','anthropic-400','oversatt-400-sista','oversatt-400-utan-forsok',
+  'oversatt-400-tom','oversatt-422-html','anthropic-400-html','oversatt-500-html']) {
   test(`avvisat anrop: ${scenario}`, async()=>{
     const forst=scenario.startsWith('anthropic')?'anthropic':'mistral';
     const status=Number(scenario.match(/\d{3}/)[0]);
@@ -388,6 +391,8 @@ for (const scenario of ['oversatt-400','oversatt-404','oversatt-422','anthropic-
     globalThis.fetch=async(url,init={})=>{
       if(!String(url).startsWith('https://db.invalid')) {
         const kropp=JSON.parse(init.body); anrop.push(kropp.model);
+        if(kropp.model==='forsta'&&scenario.endsWith('-tom')) return new Response('',{status});
+        if(kropp.model==='forsta'&&scenario.endsWith('-html')) return new Response('<html><body>Bad Request</body></html>',{status,headers:{'content-type':'text/html'}});
         if(kropp.model==='forsta') return Response.json({error:{message:'Function tools are not supported',type:'invalid_request_error',code:null}},{status});
         return Response.json({content:[{type:'text',text:'OK'}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:2}});
       }
@@ -408,9 +413,17 @@ for (const scenario of ['oversatt-400','oversatt-404','oversatt-422','anthropic-
     const res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'skriva',trace_id:'test-trace-avvisat',prompt_version:'test',exekverare:'test',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
     const body=JSON.parse(await res.text());
     assert.ok(rows.length>0,JSON.stringify(body));
+    if(['anthropic-400-html','oversatt-500-html'].includes(scenario)) {
+      // Inte ett känt avvisat översatt anrop: osäkert svar, reservationen ligger kvar, ingen ny modell prövas.
+      assert.equal(res.status,502,JSON.stringify(body));assert.deepEqual(anrop,['forsta']);
+      assert.equal(rows.length,1);assert.equal(rows[0].status,'reserverad');assert.ok(rows[0].kostnad_sek>0);
+      assert.match(body.meddelande,/leverantorssvar_osakert; reservation behålls; HTTP (400|500)$/);
+      return;
+    }
     // Den första modellen är markerad: loggraden är fel för 0 kr med HTTP-koden.
-    assert.equal(rows[0].status,'fel');assert.equal(rows[0].kostnad_sek,0);assert.match(rows[0].fel,new RegExp(`forsta: HTTP ${status} invalid_request_error`));
-    if(['oversatt-400','oversatt-404','oversatt-422'].includes(scenario)) {
+    assert.equal(rows[0].status,'fel');assert.equal(rows[0].kostnad_sek,0);
+    assert.match(rows[0].fel,/-tom$|-html$/.test(scenario)?new RegExp(`^forsta: HTTP ${status}$`):new RegExp(`forsta: HTTP ${status} invalid_request_error`));
+    if(['oversatt-400','oversatt-404','oversatt-422','oversatt-400-tom','oversatt-422-html'].includes(scenario)) {
       assert.equal(res.status,200,JSON.stringify(body));assert.deepEqual(anrop,['forsta','andra']);
       assert.equal(body.model,'andra');assert.equal(rows[1].status,'klar');
     } else {
