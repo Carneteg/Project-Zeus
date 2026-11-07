@@ -2178,3 +2178,71 @@ class KostnadOchMiljofel249(unittest.TestCase):
         # Håller också när kvittot för 249 har flyttat numret till i_drift.
         self.assertIn("249", status["ej_i_drift"] + status["i_drift"])
         self.assertIn("249", status["driftordning"])
+
+
+class BaslinjenRyms263(unittest.TestCase):
+    """263: mallen projekt_baseline v2 ber om svaret i finish_task.summary i första steget, med tak för längden, och
+    agenten skickar målet en gång per anrop (Polymorphics baslinje stoppades av max_tokens 2026-11-07)."""
+
+    def setUp(self):
+        self.sql = (MIGRATIONS / "263_baslinje_ryms.sql").read_text(encoding="utf-8")
+
+    def test_sparren_overst_och_driftstatus(self):
+        forsta = re.search(r"do \$\$.*?end \$\$;", self.sql, re.S)
+        self.assertIn("raise exception '263 kräver 237", forsta.group(0))
+        self.assertNotRegex(self.sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("263", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("Kör efter 237", status["driftordning"]["263"])
+        sh = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
+        self.assertIn('"$DIR/baslinje_263.sql"', sh)
+        self.assertIn("create or replace function zeus_selftest_baslinje_263()", self.sql)
+
+    def test_mallen_v2_och_v1_star_kvar(self):
+        mall = re.search(r"v text := \$mall\$(.*?)\$mall\$;", self.sql, re.S).group(1)
+        self.assertIn("finish_task.summary", mall)
+        self.assertIn("Svara aldrig med bara text", mall)
+        self.assertNotRegex(mall, r"(?i)inga\s+verktyg")
+        for tak in ("20–150 tecken", "högst 6 påståenden", "kritiska_steg högst 5", "3–12 ordnade steg",
+                    "oppna_fragor högst 8", "10 000 tokens"):
+            self.assertIn(tak, mall)
+        self.assertLessEqual(len(mall), 20000)
+        self.assertIn("select 'projekt_baseline', 2, v,", self.sql)
+        # En mall ändras aldrig: inga update eller delete av mallarna, och v1 står kvar.
+        self.assertNotRegex(self.sql, r"(?i)\b(update|delete\s+from)\s+zeus_promptmallar\b")
+
+    def test_inga_andra_andringar_av_provningen_och_inga_nya_rattigheter(self):
+        funktioner = re.findall(r"(?im)^create or replace function (\w+)\(", self.sql)
+        self.assertEqual(funktioner, ["zeus_projektanalys_begar", "zeus_selftest_projektimport_237", "zeus_selftest_baslinje_263"])
+        self.assertNotRegex(self.sql, r"(?i)\bgrant\b")
+        satser = re.sub(r"\$(\w*)\$.*?\$\1\$", "", self.sql, flags=re.S)
+        satser = "\n".join(r for r in satser.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(satser, r"(?i)\bdrop\s+(table|column|function)\b|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+\s+set\b")
+
+    def test_kopiorna_ar_237_utom_de_markerade_raderna(self):
+        k237 = (MIGRATIONS / "237_projektimport.sql").read_text(encoding="utf-8")
+
+        def kropp(text, namn):
+            start = text.index("create or replace function %s(" % namn)
+            slut = text.index("revoke all on function %s(" % namn, start)
+            return text[start:slut]
+
+        for namn in ("zeus_projektanalys_begar", "zeus_selftest_projektimport_237"):
+            gammal, ny = kropp(k237, namn).splitlines(), kropp(self.sql, namn).splitlines()
+            borta = [r for r in gammal if r not in ny]
+            tillagt = [r for r in ny if r not in gammal]
+            self.assertTrue(borta, namn)
+            self.assertTrue(all("263" in r or r.strip().startswith("||") or r.strip().startswith("select id into t")
+                                for r in tillagt), (namn, tillagt))
+            self.assertTrue(any("-- 263" in r for r in tillagt), namn)
+        self.assertNotIn("Svara med en kort motivering", kropp(self.sql, "zeus_projektanalys_begar"))
+        self.assertIn("Lämna svaret med finish_task i ditt första steg", kropp(self.sql, "zeus_projektanalys_begar"))
+
+    def test_agenten_skickar_malet_en_gang(self):
+        src = (REPO / "desktop_agent_v1_2.py").read_text(encoding="utf-8")
+        self.assertIn('"goal": GOAL_REF,', src)
+        self.assertIn('"remaining_requirements": [GOAL_REF],', src)
+        self.assertNotIn('"goal": goal,', src)
+        self.assertNotIn("[goal]", src)
+        # Svarstaket höjs inte (växelns timeout på 120 s).
+        self.assertIn("MAX_TOKENS = 16000\n", src)
