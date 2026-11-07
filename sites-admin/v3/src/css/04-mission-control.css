@@ -413,5 +413,5 @@ table.tabell tbody tr:hover td{background:var(--glas)}
   *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)::before,
   *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .paket:not(#ckSkal.ck-motion-optin .paket){display:none}
-  .ck-ny,.mc-in{opacity:1;transform:none}
+  .ck-ny:not(#ckSkal.ck-motion-optin .ck-ny),.mc-in:not(#ckSkal.ck-motion-optin .mc-in){opacity:1;transform:none}
 }

@@ -229,12 +229,28 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(fel, [])
 
     def test_bred_skarm_som_mockupen(self):
-        """Full bredd, beslut i högerspalten och lugn beredskap skild från verkligt arbete."""
+        """Centrerat innehåll med storlekstak, linjerad layout och verklig arbetsstatus."""
         p, fel = self._sida(viewport={"width": 1920, "height": 1080})
-        hoger, kant = p.evaluate("""() => { const i = document.querySelector('.innehall');
-            return [document.querySelector('#ckSkal').getBoundingClientRect().right,
-                    document.documentElement.clientWidth - parseFloat(getComputedStyle(i).paddingRight)]; }""")
-        self.assertGreaterEqual(hoger, kant - 1, f"cockpiten når fönstrets högerkant ({hoger} av {kant} px), skalet nyttjar tillgänglig bredd medan kartan har eget storlekstak")
+        layout = p.evaluate("""() => {
+            const rect = s => { const r = document.querySelector(s).getBoundingClientRect();
+                return {left:r.left,right:r.right,width:r.width}; };
+            const innehall = rect('.innehall'), sidomeny = rect('.sidofalt');
+            return {bredd:innehall.width, vanster:innehall.left-sidomeny.right,
+                hoger:document.documentElement.clientWidth-innehall.right,
+                delar:Object.fromEntries(['#ckSkal','#vyRubrik','.ck-overview','.ck-map-panel',
+                    '.ck-hoger','.ck-work-grid'].map(s => [s,rect(s)]))}; }""")
+        self.assertAlmostEqual(layout['bredd'], 1600, delta=1,
+                               msg="innehållet använder högst 1600 px även när mer plats finns")
+        self.assertGreater(layout['vanster'], 0, "bredskärmen lämnar marginal utanför innehållet")
+        self.assertAlmostEqual(layout['vanster'], layout['hoger'], delta=1,
+                               msg="innehållet centreras i ytan som återstår efter sidomenyn")
+        delar = layout['delar']
+        for selector in ('#vyRubrik', '.ck-overview', '.ck-map-panel', '.ck-work-grid'):
+            self.assertAlmostEqual(delar[selector]['left'], delar['#ckSkal']['left'], delta=1,
+                                   msg=f"{selector}: rubrik, översikt, karta och kortrad har samma vänsterkant")
+        for selector in ('#vyRubrik', '.ck-overview', '.ck-hoger', '.ck-work-grid'):
+            self.assertAlmostEqual(delar[selector]['right'], delar['#ckSkal']['right'], delta=1,
+                                   msg=f"{selector}: fullbreddsrader och högerspalt har samma högerkant")
         inom = p.evaluate("""() => { const s = document.querySelector('.ck-beslut-stack').getBoundingClientRect(),
             h = document.querySelector('.ck-hoger').getBoundingClientRect();
             return s.left >= h.left - 1 && s.right <= h.right + 1 && s.bottom <= h.bottom + 1; }""")

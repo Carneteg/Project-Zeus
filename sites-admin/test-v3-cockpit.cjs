@@ -92,10 +92,17 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(/ckRorelse\(\)/.test(kalla) && /ckRorelse=\(\)=>ckMotionEnabled\(\)/.test(kalla) && read('v3/src/js/60a-cockpit-folja.js').includes("ckMotionChoice!=='av'&&mcRorelse()") && read('v3/src/js/35-mc.js').includes("prefers-reduced-motion: reduce"), 'JS respekterar både rörelseknappen och reduced-motion före paket och count-up');
   {
     const {ctx}=setup(grund());
+    let frames=0;
+    ctx.requestAnimationFrame=()=>{frames++;};ctx.performance={now:()=>0};ctx.provTal={textContent:''};
     for(const reduced of [true,false]) for(const choice of [null,'pa','av']) {
       const actual=vm.runInContext('this.matchMedia=()=>({matches:'+reduced+'});ckMotionChoice='+JSON.stringify(choice)+';ckMotionEnabled()',ctx);
       assert.equal(actual,choice==='pa'||(choice!=='av'&&!reduced),'rörelseval '+choice+' med systemets minskade rörelse '+reduced);
       assert.equal(vm.runInContext('mcRorelse()',ctx),!reduced,'cockpitens val ändrar inte andra vyers rörelse');
+      frames=0;vm.runInContext('ckRaknaUpp(provTal,0,10,"int")',ctx);
+      assert.equal(frames,actual?1:0,'cockpitens tal följer samma rörelseval');
+      if(!actual)assert.equal(ctx.provTal.textContent,'10','utan rörelse visas det riktiga slutvärdet direkt');
+      frames=0;vm.runInContext('mcRakna(provTal,0,10,"int")',ctx);
+      assert.equal(frames,reduced?0:1,'andra vyers tal följer fortsatt systemet');
     }
   }
   assert(!/color:#fff\b/.test(css), 'ingen vit text på färgade etiketter (AA i mörkt tema)');

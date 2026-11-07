@@ -741,7 +741,7 @@ function ckEnhetsText(el){
  for(const l of c.querySelectorAll?c.querySelectorAll('[data-ck-lista]'):[])l.innerHTML='';
  return c.outerHTML;
 }
-const ckRaknaUpp=(el,fran,till,fmt)=>mcRakna(el,fran,till,fmt);
+const ckRaknaUpp=(el,fran,till,fmt)=>mcRakna(el,fran,till,fmt,ckRorelse());
 function ckListaSynka(levande,ny){
  const finns=new Map([...levande.children].map(c=>[c.getAttribute('data-ck-r'),c]));
  const ordning=[...ny.children];
