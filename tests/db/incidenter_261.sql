@@ -189,11 +189,10 @@ rollback;
 begin;
 select pg_temp.mutera261('zeus_utredning_svep()', 'and m.auto_bevis ->> ''ci'' = ''gron'' ', '', array[10], 'stängning utan grön CI');
 rollback;
--- U. Sammanfattningen varje svep: prov 11 rött.
+-- U. Dagens sammanfattning stängs av nästa svep: prov 11 rött.
 begin;
-select pg_temp.mutera261('zeus_utredning_svep()',
-  'if not exists (select 1 from zeus_arende where kalla = ''arende_sammanfattning'' and signatur = ''sammanfattning:'' || v_dag) then',
-  'if true then', array[11], 'sammanfattning varje svep');
+select pg_temp.mutera261('zeus_utredning_svep()', 'and signatur <> ''sammanfattning:'' || v_dag loop', 'loop',
+  array[11], 'dagens sammanfattning stängs');
 rollback;
 -- V. Ångra återställer inte försöken: prov 7 rött.
 begin;
@@ -261,4 +260,19 @@ rollback;
 begin;
 select pg_temp.mutera261('zeus_vaxel_reserve_guard()', '
      and not zeus_vaxel_utredning_undantag(new.task_id, new.provider, new.model) then  -- 261', ' then', array[2], 'låset nekar utredningen');
+rollback;
+-- AI. Den billiga stängningen kräver inte 246:s godkända bedömning (Qodo på #625): prov 10 rött.
+begin;
+select pg_temp.mutera261('zeus_utredning_svep()', '       and m.auto_godkand is true  -- 246:s bedömning godkände mergen', '       -- 246:s bedömning godkände mergen',
+  array[10], 'underkänd merge stängs');
+rollback;
+-- AJ. Gårdagens sammanfattning stängs bara när en ny läggs (Qodo på #625): prov 11 rött.
+begin;
+select pg_temp.mutera261('zeus_utredning_svep()', 'and signatur <> ''sammanfattning:'' || v_dag loop', 'and false loop',
+  array[11], 'gammal sammanfattning står kvar');
+rollback;
+-- AK. Väntan släpps fast omstarten inte blev av (Qodo på #625): prov 6 rött.
+begin;
+select pg_temp.mutera261('zeus_utredning_slapp(bigint,text,text)', '    if not v_ok and exists (select 1 from agent_tasks t where t.id = h.task_id',
+  '    if false and exists (select 1 from agent_tasks t where t.id = h.task_id', array[6], 'väntan släpps utan omstart');
 rollback;

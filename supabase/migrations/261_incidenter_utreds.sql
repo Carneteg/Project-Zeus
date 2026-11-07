@@ -45,18 +45,20 @@
 --    - Arbetsytans lås: växeln tar utredningens lås först (#624), och 252:s reservationsgrind (kopierad i sin helhet)
 --      nekar inte utredningens egen modell för ett lås till en annan modell (zeus_vaxel_utredning_undantag); varje
 --      annan modell nekas av zeus_vaxel_zz_utredning_guard (Qodos fynd på #624).
---    - Billig stängning utan modellanrop: ett mergeärende (merge_vakt) vars rapport från GitHub (246:s auto_bevis) visar
---      grön CI, squash, samma sha och tom C-lista stängs med utfallet "verifierad: grön CI, ej C-listad" (261).
+--    - Billig stängning utan modellanrop: ett mergeärende (merge_vakt) vars rapport från GitHub hör till ärendet, har
+--      246:s godkända bedömning (auto_godkand) och visar grön CI, squash, samma sha och tom C-lista (auto_bevis) stängs
+--      med utfallet "verifierad: grön CI, ej C-listad" (261). En underkänd bedömning utreds som andra ärenden.
 --    - En sammanfattning om dagen: öppna ärenden äldre än utredning.sammanfattning_timmar (standard 24) samlas i ett
 --      enda informationsärende (kalla arende_sammanfattning), som ägaren ser bland ärendena i Kommandobryggan. Ingen
---      fråga per ärende. Gårdagens sammanfattning stängs.
+--      fråga per ärende. En äldre sammanfattning stängs när dagen byter, också när inget står öppet längre.
 -- 2. Samma fel två gånger -> utredning före nytt försök (regel 2). Två funktioner kopieras i sin helhet med en krok
 --    överst (märkt 261); kroken ger null och 251:s väg gäller i alla andra fall:
 --    - zeus_byggorder_forbedomning_spara: när regeln samma fel två gånger i rad (inte miljö, system_ci eller
 --      förbedömningens egna stopp) eller trappan är slut (251:s två fall) slår till för en order utan ägarval, läggs
 --      ett ärende (kalla samma_fel) med en utredning, och bygget stoppas utan ny byggare och utan fråga. Ordern väntar
 --      (zeus_utredning_hall, typ forbedomning). När utredningen säger KÖR_IGEN körs uppdraget igen
---      (zeus_byggorder_kor_igen, 229/243), och nästa förbedömning går 251:s väg (utredningen är gjord).
+--      (zeus_byggorder_kor_igen, 229/243), och nästa förbedömning går 251:s väg (utredningen är gjord). Väntan släpps
+--      först när omstarten blev av; körs uppdraget fortfarande står den kvar och svepet försöker igen.
 --    - zeus_byggorder_granskad: när molnet underkänner med "CI är röd" och en tidigare order i samma kedja underkändes
 --      med samma röda jobb (zeus_utredning_ci_signatur), läggs ingen tredje rättning: ordern står stoppad och väntar
 --      på utredningen. KÖR_IGEN ger rättningen som granskningen annars hade lagt, med utredningens utfall i målet.
@@ -577,6 +579,13 @@ begin
   select * into o from zeus_byggorder where id = h.order_id for update;
   if h.typ = 'forbedomning' then
     v_ok := case when h.task_id is not null then zeus_byggorder_kor_igen(h.task_id, h.order_id, true, 'zeus', 'utredning_261') else false end;
+    -- Qodo på #625: väntan släpps bara när omstarten blev av. Körs uppdraget fortfarande, eller väntar det på 042:s
+    -- omförsök, står väntan kvar och nästa svep försöker igen (förbedömningen stoppar under tiden). Finns inget att
+    -- starta om (uppdraget saknas eller är klart) släpps väntan.
+    if not v_ok and exists (select 1 from agent_tasks t where t.id = h.task_id
+                              and t.status in ('pending', 'claimed', 'running', 'waiting_approval', 'failed')) then
+      return jsonb_build_object('kvar', true, 'kor_igen', false);
+    end if;
     v := jsonb_build_object('kor_igen', v_ok);
   elsif o.status = 'stoppad' and h.fran_status = 'granskas' then
     v := jsonb_build_object('rattning', zeus_utredning_rattning(o, h.arende_id, p_utfall));
@@ -1872,10 +1881,12 @@ begin
   if zeus_incident_261_av() then
     return jsonb_build_object('av', true);
   end if;
-  -- a) Mergeärenden som GitHubs rapport (246) redan visar är i ordning stängs utan modellanrop.
+  -- a) Mergeärenden som GitHubs rapport (246) redan visar är i ordning stängs utan modellanrop: 246:s bedömning är
+  --    godkänd (auto_godkand), CI grön, squash av samma sha och tom C-lista, och rapporten hör till ärendet.
   for r in
     select a.id from zeus_arende a join zeus_merge_rapport m on m.arende_id = a.id
      where a.kalla = 'merge_vakt' and a.status in ('oppen', 'pagar')
+       and m.auto_godkand is true  -- 246:s bedömning godkände mergen (Qodo på #625: ett underkänt underlag stängs inte)
        and m.auto_bevis ->> 'ci' = 'gron' and m.auto_bevis -> 'squash' = 'true'::jsonb
        and coalesce(m.auto_bevis ->> 'sha', m.sha) = m.sha
        and jsonb_typeof(m.auto_bevis -> 'c_lista') = 'array' and jsonb_array_length(m.auto_bevis -> 'c_lista') = 0
@@ -1911,8 +1922,10 @@ begin
     select h.id from zeus_utredning_hall h join zeus_arende a on a.id = h.arende_id
      where h.slappt_at is null and a.status = 'lost' and h.typ <> 'riktning' and h.skapad_at <= a.stangd_at
   loop
-    perform zeus_utredning_slapp(r.id, 'ärendet är löst', (select a.utfall from zeus_arende a join zeus_utredning_hall h on h.arende_id = a.id where h.id = r.id));
-    v_slappta := v_slappta + 1;
+    if not coalesce((zeus_utredning_slapp(r.id, 'ärendet är löst',
+                       (select a.utfall from zeus_arende a join zeus_utredning_hall h on h.arende_id = a.id where h.id = r.id)) ->> 'kvar')::boolean, false) then
+      v_slappta := v_slappta + 1;
+    end if;
   end loop;
   -- d) Nya utredningar för öppna ärenden (högst 10 per svep).
   for r in
@@ -1928,7 +1941,13 @@ begin
       v_startade := v_startade + 1;
     end if;
   end loop;
-  -- e) En sammanfattning om dagen av det som står öppet äldre än gränsen; gårdagens stängs.
+  -- e) En sammanfattning om dagen av det som står öppet äldre än gränsen. En äldre sammanfattning stängs när dagen
+  --    byter, också när inget står öppet längre (Qodo på #625); en ny läggs bara när det finns något att beskriva.
+  for r in select id from zeus_arende where kalla = 'arende_sammanfattning' and status in ('oppen', 'pagar')
+                                         and signatur <> 'sammanfattning:' || v_dag loop
+    update zeus_arende set status = 'stangd', stangd_at = now(), uppdaterad_at = now(), utfall = 'Ersatt av en nyare dag (261).'
+     where id = r.id;
+  end loop;
   if not exists (select 1 from zeus_arende where kalla = 'arende_sammanfattning' and signatur = 'sammanfattning:' || v_dag) then
     select count(*), string_agg('- ' || left(a.rubrik, 120) || ' (' || a.klass || ', ' || a.kalla || ', ' || a.status
                                 || case when a.ansvarig = 'agaren' then ', behöver ägaren' else '' end
@@ -1937,10 +1956,6 @@ begin
       from zeus_arende a
      where a.status in ('oppen', 'pagar') and a.klass <> 'info' and a.skapad_at < now() - make_interval(hours => v_timmar);
     if v_antal > 0 then
-      for r in select id from zeus_arende where kalla = 'arende_sammanfattning' and status in ('oppen', 'pagar') loop
-        update zeus_arende set status = 'stangd', stangd_at = now(), uppdaterad_at = now(), utfall = 'Ersatt av en nyare sammanfattning (261).'
-         where id = r.id;
-      end loop;
       v_sammanf := zeus_arende_oppna(jsonb_build_object(
         'klass', 'info', 'kalla', 'arende_sammanfattning', 'signatur', 'sammanfattning:' || v_dag, 'ansvarig', 'zeus',
         'rubrik', left('Ärenden som står öppna: ' || v_antal || ' (' || v_dag || ')', 200),
@@ -2533,7 +2548,9 @@ begin
     if h.id is null then
       raise exception 'zeus_spärr: ordern väntar inte längre på en utredning';
     end if;
-    perform zeus_utredning_slapp(h.id, 'ångrad av ägaren', 'Ägaren ångrade väntan (261).');
+    if coalesce((zeus_utredning_slapp(h.id, 'ångrad av ägaren', 'Ägaren ångrade väntan (261).') ->> 'kvar')::boolean, false) then
+      raise exception 'zeus_spärr: väntan kan inte ångras nu (uppdraget körs fortfarande)';
+    end if;
   elsif s.vad = 'utredning' and s.nyckel like 'system_ci:%' then
     select array_agg(x::bigint) into v_ids from jsonb_array_elements_text(coalesce(s.bevis -> 'forsok', '[]'::jsonb)) x;
     update zeus_forsok set felsignatur = felsignatur_fore, felsignatur_fore = null, systemfel = null
@@ -3012,6 +3029,25 @@ begin
         v := zeus_byggorder_forbedomning_spara(tk, bed);
         if coalesce((v ->> 'bygg')::boolean, true) or v ->> 'orsak' not like '%väntar på utredningen%' then
           msg := 'en order som väntar på en utredning byggdes: ' || v::text;
+        else
+          -- KÖR_IGEN medan molnets körning fortfarande pågår: väntan står kvar, och släpps när uppdraget hamnat i felkön.
+          update agent_tasks set status = 'completed', result = E'Orsaken är rättad.\nÅTGÄRD: KÖR_IGEN\nORSAK: TEKNISK'
+           where id = (select task_id from zeus_utredning where arende_id = a and status = 'pagar');
+          perform zeus_utredning_svep();
+          if not exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.typ = 'forbedomning' and h.slappt_at is null)
+             or (select status from agent_tasks where id = tk) <> 'running' then
+            msg := 'väntan släpptes medan uppdraget fortfarande kördes';
+          else
+            perform set_config('zeus.uppdrag_fn', '1', true);
+            update agent_tasks set status = 'failed', i_felko = true, felko_at = now(),
+                   error = 'Bygget stoppades: Förbedömningen stoppade bygget: väntar på utredningen.' where id = tk;
+            perform set_config('zeus.uppdrag_fn', '', true);
+            perform zeus_utredning_svep();
+            if exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.typ = 'forbedomning' and h.slappt_at is null)
+               or (select status from agent_tasks where id = tk) <> 'pending' then
+              msg := 'väntan släpptes inte och uppdraget startades inte om när det hamnat i felkön';
+            end if;
+          end if;
         end if;
       end if;
       v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
@@ -3195,27 +3231,41 @@ begin
              'rubrik', 'Självtest 261: merge', 'beskrivning', 'Självtest 261.'));
       a2 := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'merge_vakt', 'signatur', 'merge:pr:999262',
              'rubrik', 'Självtest 261: merge röd', 'beskrivning', 'Självtest 261.'));
-      insert into zeus_merge_rapport (sha, pr_nummer, merged_by, auto_bevis, arende_id)
-      values (repeat('a', 40), 999261, 'selftest', jsonb_build_object('sha', repeat('a', 40), 'ci', 'gron', 'squash', true, 'c_lista', '[]'::jsonb), a),
-             (repeat('b', 40), 999262, 'selftest', jsonb_build_object('sha', repeat('b', 40), 'ci', 'rod', 'squash', true, 'c_lista', '[]'::jsonb), a2);
+      a3 := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'merge_vakt', 'signatur', 'merge:pr:999263',
+             'rubrik', 'Självtest 261: merge utan ACK', 'beskrivning', 'Självtest 261.'));
+      insert into zeus_merge_rapport (sha, pr_nummer, merged_by, auto_godkand, auto_bevis, arende_id)
+      values (repeat('a', 40), 999261, 'selftest', true, jsonb_build_object('sha', repeat('a', 40), 'ci', 'gron', 'squash', true, 'c_lista', '[]'::jsonb), a),
+             (repeat('b', 40), 999262, 'selftest', true, jsonb_build_object('sha', repeat('b', 40), 'ci', 'rod', 'squash', true, 'c_lista', '[]'::jsonb), a2),
+             -- 246:s bedömning underkände mergen (till exempel ingen ACK) fast CI, squash och C-listan ser rätt ut.
+             (repeat('c', 40), 999263, 'selftest', false, jsonb_build_object('sha', repeat('c', 40), 'ci', 'gron', 'squash', true, 'c_lista', '[]'::jsonb), a3);
       perform zeus_utredning_svep();
       if (select status from zeus_arende where id = a) <> 'stangd' or (select utfall from zeus_arende where id = a) not like 'verifierad: grön CI, ej C-listad%'
          or exists (select 1 from zeus_utredning x where x.arende_id = a) then
         msg := 'mergeärendet stängdes inte utan modellanrop';
       elsif (select status from zeus_arende where id = a2) = 'stangd' then
         msg := 'ett mergeärende med rött CI stängdes';
+      elsif (select status from zeus_arende where id = a3) = 'stangd' then
+        msg := 'ett mergeärende som 246:s bedömning underkände stängdes som verifierat';
       end if;
       v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
       raise exception 'zeus_selftest_261_inre';
     exception when others then
       if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
     end;
-    test := '10. regel 1: ett mergeärende med grön CI, squash och tom C-lista stängs utan modellanrop; rött CI står kvar';
+    test := '10. regel 1: ett godkänt mergeärende med grön CI, squash och tom C-lista stängs utan modellanrop; rött CI eller en underkänd bedömning står kvar';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 11. En sammanfattning om dagen.
+    -- 11. En sammanfattning om dagen; gårdagens stängs också när inget står öppet.
     msg := null;
     begin
+      a2 := zeus_arende_oppna(jsonb_build_object('klass', 'info', 'kalla', 'arende_sammanfattning', 'signatur', 'sammanfattning:2000-01-01',
+              'rubrik', 'Självtest 261: gårdagens sammanfattning', 'beskrivning', 'Självtest 261.'));
+      perform zeus_utredning_svep();
+      if (select status from zeus_arende where id = a2) <> 'stangd' then
+        msg := 'gårdagens sammanfattning stängdes inte när inget stod öppet';
+      elsif exists (select 1 from zeus_arende x where x.kalla = 'arende_sammanfattning' and x.status in ('oppen', 'pagar')) then
+        msg := 'en sammanfattning lades fast inget stod öppet';
+      end if;
       a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest:261:gammal',
              'rubrik', 'Självtest 261: gammalt ärende', 'beskrivning', 'Självtest 261.'));
       update zeus_arende set skapad_at = now() - interval '2 days' where id = a;
@@ -3223,10 +3273,11 @@ begin
       perform zeus_utredning_svep();
       if (select count(*) from zeus_arende x where x.kalla = 'arende_sammanfattning'
             and x.signatur = 'sammanfattning:' || to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD')) <> 1
-         or not exists (select 1 from zeus_arende x where x.kalla = 'arende_sammanfattning' and x.klass = 'info' and x.beskrivning like '%gammalt ärende%') then
-        msg := 'ingen eller mer än en sammanfattning';
+         or not exists (select 1 from zeus_arende x where x.kalla = 'arende_sammanfattning' and x.klass = 'info' and x.status = 'oppen'
+                          and x.beskrivning like '%gammalt ärende%') then
+        msg := coalesce(msg, 'ingen eller mer än en sammanfattning');
       elsif exists (select 1 from zeus_utredning x join zeus_arende y on y.id = x.arende_id where y.kalla = 'arende_sammanfattning') then
-        msg := 'sammanfattningen utreddes';
+        msg := coalesce(msg, 'sammanfattningen utreddes');
       end if;
       v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
       raise exception 'zeus_selftest_261_inre';
