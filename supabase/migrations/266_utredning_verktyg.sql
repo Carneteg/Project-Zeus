@@ -1,0 +1,49 @@
+-- 266 (WIP, överlämnad till Codex 2026-11-07 16:38): utredningen väljer bara en modell som kan ta verktyg genom växeln
+-- [C-listad: ändrar räkningen av utredningsförsök (utredning.max_forsok, skyddet mot loopar, klass C i 261); Tobias
+-- mergar och säger ja till driften].
+--
+-- FILEN ÄR BARA ETT HUVUD. Ingen SQL körs. Inget av punkterna 1–5 nedan är byggt; se TODO längst ned och PR-texten.
+--
+-- Läget (läst i drift 2026-11-07, bara select):
+-- - zeus_utredning_valj_modell (261) tar den första routen i klass skriva vars leverantör inte är inblandad. För alla
+--   ärenden där försök 1 kördes på anthropic/claude-sonnet-5-5 blir försök 2 openai/gpt-6.1-sol (skriva ordning 2).
+-- - Växeln (supabase/functions/vaxel/core.ts, toOpenAIChat) hoppar över en modell hos leverantören openai som inte står i
+--   OPENAI_CHAT_VERKTYG (i dag bara gpt-6-luna) när anropet bär verktyg, verktygshistorik eller tool_choice any/tool.
+--   Utredningen körs i agentloopen (worker_v1_2.py, agentklass/verktygsklass), som alltid skickar verktyg. Med
+--   utredningens lås finns bara den routen: anropet slutar 409 ingen_modell, 409 modell_last eller 502 leverantor_fel
+--   (HTTP 400 invalid_request_error).
+-- - 26 ärenden står öppna med försök 2 misslyckat på openai/gpt-6.1-sol (alla klass incident: merge_vakt 18,
+--   ddl_vakt 4, beteendevakt 4 (av dem 5 ansvarig zeus, 21 ansvarig claude); fel: 16 modell_last, 8 leverantor_fel,
+--   2 ingen_modell). Alla har försök 1 misslyckat på anthropic/claude-sonnet-5-5. Inga har en väntan
+--   (zeus_utredning_hall) eller 251:s riktningsfråga. utredning.max_forsok = 2, så svepet startar inget mer.
+-- - Två ärenden har försök 1 pågående på anthropic; de skulle få försök 2 på gpt-6.1-sol och fastna likadant.
+-- - Med verktygsfiltret blir valet för alla 26 mistral/mistral-small-2603 (inblandade: anthropic och openai; inte
+--   avslappat). Kontrollerat med en select-emulering av valet i drift.
+--
+-- Design (inte byggd):
+-- 1. En sanning för "modellen kan ta verktyg genom växelns nuvarande adapter": zeus_vaxel_openai_chat_verktyg()
+--    (immutable, text[] = nycklarna i OPENAI_CHAT_VERKTYG) och zeus_modell_tar_verktyg(provider, model) = provider <>
+--    'openai' or model = any(...), exakt som villkoret i toOpenAIChat (provider === "openai"). Kontraktstest i
+--    tests/test_contracts.py som läser nycklarna ur core.ts och listan ur den senaste migrationen som definierar
+--    funktionen och faller när de skiljer sig (också villkoret provider === "openai").
+-- 2. zeus_utredning_valj_modell kopierad i sin helhet; båda urvalen får "and zeus_modell_tar_verktyg(q.provider,
+--    q.model)  -- 266" (utredningen skickar alltid verktyg). zeus_utredning_anropbar kan lämnas oförändrad (nycklar,
+--    pris, arbetsyta; 261:s självtest använder den som förutsättning) eller få samma villkor – välj ett ställe.
+-- 3. Ett nytt försök för de 26 genom 261:s egen väg: ett misslyckat försök på en modell som inte kan ta verktyg, med
+--    felet ingen_modell, leverantor_fel eller modell_last, räknas inte mot utredning.max_forsok, högst ett sådant per
+--    ärende. Kräver kopior i sin helhet av zeus_utredning_starta (räkningen; nytt försöksnummer = antal + 1 för
+--    unique(arende_id, forsok)) och zeus_utredning_svep (urvalet i d), och helst zeus_utredning_avsluta (texten "N av
+--    max" och riktningsfrågan vid u.forsok >= v_max). Loggas av 261:s zeus_utredning_logga i zeus_sjalvandring.
+--    Väntad effekt i drift: 26 nya utredningsuppdrag (försök 3) på mistral/mistral-small-2603, högst 10 per svep (tre
+--    svep, cirka 30 minuter), värsta fallet 26 × 20 kr = 520 kr inom totaltaket. Ingen dokumenterad ägarregel säger
+--    emot (utredning.max_forsok är 261:s standardvärde; Tobias godkände luckorna, inte talet), men räkningen är skyddet
+--    mot loopar och därför BK-C.
+-- 4. "Släpp verktygshistoriken bara när anropet bär verktyg": finns inte i databasen eller i 261:s mål
+--    (zeus_utredning_mal). Villkoret som räknar historiken som verktyg ligger i växeln (core.ts toOpenAIChat). Uppföljning,
+--    ingen ändring i 266.
+-- 5. zeus_selftest_utredning_266 med mutationsprov i tests/db/, inkopplat i tests/db/selftest.sh; STATUS.json
+--    (ej_i_drift, driftordning); contracts/ rörs inte (inga CHECKSUMS). Advisors väntas 15/0/152/1 oförändrat (inga
+--    nya funktioner för anon eller authenticated).
+--
+-- TODO: allt ovan under Design; spärr överst (261:s versioner av funktionerna som kopieras); STATUS.json; köra
+-- tests/db/selftest.sh, python3 -m unittest tests.test_contracts.
