@@ -17,11 +17,13 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 [`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
 regel om hur planen får användas (nedan).
 
-**Senast uppdaterad:** 2026-11-07, main `32e7696e`.
+**Senast uppdaterad:** 2026-11-07, main `8d366739` (243 i drift).
 
 ## Fungerar (i drift)
 
-- Migrationerna i `i_drift` i STATUS.json, senast 245 (tak per körning), 246 (mergevakten) och 255.
+- Migrationerna i `i_drift` i STATUS.json, senast 245 (tak per körning), 246 (mergevakten), 255 och 243
+  (projektkanvasen, 2026-11-07 genom `zeus-drift-godkand`, run 42331634676; kvitto
+  `docs/reviews/MIGRATION-243-DRIFT-2026-11-07.md`).
 - Växeln och nyckelkontrollen, med elva leverantörer i arbetsytan `projekt`.
 - Molnexekveraren, schemalagda jobb och Kommandobryggan på Vercel från main.
 
@@ -31,17 +33,19 @@ regel om hur planen får användas (nedan).
 
 | Ordning | Migration | Vad den gör |
 |---|---|---|
-| 1 | 237 | Projektimport med baslinjeanalys (Mingle, Aurefold) |
-| 2 | 243 | Projektkanvas: fem spår och tre horisonter |
-| 3 | 247 | Jev i klassen `typat_beslut`; växeln driftsätts om efteråt |
-| 4 | 248 | Ägaren kopierar en nyckel till en annan arbetsyta utan att se värdet |
-| 5 | 249 | Kostnad per order är summan av alla försök; miljöfel räknas inte mot modellen |
-| 6 | 251 | Nästa åtgärd vid fel: en utredningsorder i stället för stopp |
-| 7 | 250 | Planeraren läser projektets repo; en saknad källa blir ett uppdrag, inte ett avslag |
-| 8 | 252 | Molnkostnaden räknas in i det gemensamma månadstaket |
-| 9 | 253 | Beslutskön bara för affärsbeslut och ägaråtgärder; tekniska händelser blir ärenden |
+| 1 | 247 | Jev i klassen `typat_beslut`; växeln driftsätts om efteråt |
+| 2 | 248 | Ägaren kopierar en nyckel till en annan arbetsyta utan att se värdet |
+| 3 | 249 | Kostnad per order är summan av alla försök; miljöfel räknas inte mot modellen |
+| 4 | 251 | Nästa åtgärd vid fel: en utredningsorder i stället för stopp |
+| 5 | 250 | Planeraren läser projektets repo; en saknad källa blir ett uppdrag, inte ett avslag |
+| 6 | 252 | Molnkostnaden räknas in i det gemensamma månadstaket |
+| 7 | 253 | Beslutskön bara för affärsbeslut och ägaråtgärder; tekniska händelser blir ärenden |
+| 8 | 237 | Projektimport med baslinjeanalys (Mingle, Aurefold), efter rättningen av självtestet |
 
-Ordningen är den som självtesterna har provkört (`tests/db/selftest.sh`: 251 före 250, 252 före 253). 253 körs sist
+Varje nummer anger i STATUS.json vilka advisors det väntas ge ("Advisors väntas bli a/b/c/d från e/f/g/h"), och
+baslinjen före en körning är värdet som STATUS.json registrerat för den senaste i `i_drift` (`docs/zeus/DRIFT.md`).
+
+Ordningen är den som självtesterna har provkört (`tests/db/selftest.sh`: 251 före 250, 252 före 253). 253 körs sist av 247–253
 och kräver Tobias ja på `drift_migration` högst 24 timmar före körningen. 250 spärrar om 251 saknas,
 och 253 spärrar om 252 saknas.
 
@@ -64,7 +68,7 @@ körningen gav inget kvitto). Rättningarna av den andra byggs. Därefter en ny 
 ## Nästa steg
 
 1. #596: rättningarna, ny oberoende granskning, Tobias merge.
-2. Drift av de nio migrationerna, en körning åt gången, med kvitto för varje.
+2. Drift av de åtta återstående migrationerna, en körning åt gången, med kvitto för varje.
 3. Efter 247: driftsätt växeln om.
 4. Efter 237: importera Mingle och Aurefold.
 5. Efter 253: 72 timmars pilot där beslutskön bara får affärsfrågor och ägaråtgärder.
