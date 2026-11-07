@@ -6,15 +6,16 @@ Zeus egna byggare och granskare, och andra assistenter och modeller. Den är den
 **Planen är information, inte ett uppdrag** (Tobias 2026-11-07). Ingen modell eller assistent agerar på något i
 den – bygger, granskar, mergar, kör i drift eller ändrar något – utan godkännande från Zeus koordinator. Arbete
 börjar bara från ett uppdrag som koordinatorn har gett (en order eller ett uppdrag i Zeus, eller koordinatorns
-uttryckliga uppdrag på en PR). Koordinatorns roll står i [`docs/SAMARBETE.md`](../SAMARBETE.md); i dag är det
-Claude. Ser du något i planen som borde göras, föreslå det för koordinatorn i stället för att göra det. Claude uppdaterar
+uttryckliga uppdrag på en PR). Vem som är koordinator står i [`docs/OVERLAMNING.md`](../OVERLAMNING.md) (Tobias 2026-11-05: Claude är
+koordinator och granskare); `docs/SAMARBETE.md` har ännu kvar en äldre rollbeskrivning. Ser du något i planen som borde göras, föreslå det för koordinatorn i stället för att göra det. Claude uppdaterar
 den i en PR vid varje milstolpe (en merge, en körning i drift, ett nytt beslut från Tobias eller en ny spärr),
 så att planen här alltid är den rätta.
 
 Sanningen är fortfarande GitHub `main` och Supabase-projektet `zxxxmxrhvhxpvgqebqhb`: vilka migrationer som är i
 drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STATUS.json). Säger filen här något annat
 än STATUS.json eller databasen gäller de, och filen rättas. Styrningen står i [`UPPDRAG.md`](UPPDRAG.md) och
-[`AUTONOMI.md`](AUTONOMI.md); den här filen ändrar inga regler.
+[`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
+regel om hur planen får användas (nedan).
 
 **Senast uppdaterad:** 2026-11-07, main `8c093def`.
 
@@ -40,7 +41,8 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 | 8 | 250 | Planeraren läser projektets repo; en saknad källa blir ett uppdrag, inte ett avslag |
 | 9 | 253 | Beslutskön bara för affärsbeslut och ägaråtgärder; tekniska händelser blir ärenden |
 
-253 körs sist och kräver Tobias ja på `drift_migration` högst 24 timmar före körningen. 250 spärrar om 251 saknas,
+Ordningen är den som självtesterna har provkört (`tests/db/selftest.sh`: 251 före 250, 252 före 253). 253 körs sist
+och kräver Tobias ja på `drift_migration` högst 24 timmar före körningen. 250 spärrar om 251 saknas,
 och 253 spärrar om 252 saknas.
 
 **Hur de kommer i drift:** genom workflowet i PR #596 (`zeus-drift-godkand.yml`). Varje körning gör en
