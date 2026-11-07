@@ -218,6 +218,8 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(huvud.locator('.arb-nu-pagar').count(), 0)
         self.assertIn('Osäker kostnad registrerad', p.locator('#arbHandelser').inner_text())
         self.assertNotIn('vaxel_reservation_slappt', p.locator('#arbHandelser').inner_text())
+        self.assertIn('bara avbrutna eller avslagna uppdrag', p.locator('#arbUppdrag').inner_text())
+        self.assertNotIn('Projektet har inga uppdrag ännu', p.locator('#arbUppdrag').inner_text())
         for width in (2048, 1440, 1024, 768, 390):
             with self.subTest(width=width):
                 p.set_viewport_size({'width': width, 'height': 1000})

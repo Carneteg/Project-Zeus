@@ -136,6 +136,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     const t = setup(d); await t.ctx.vy(P); const head = sektion(t.h(), 'arbHuvud');
     assert(head.includes('Väntar på dig') && head.includes('href="#beslut"'), 'ägarbeslut visas även när inget uppdrag körs');
     assert(!head.includes('Inget körs eller väntar') && !head.includes('arb-nu-pagar'), 'ägarsvar presenteras inte som grön tomgång');
+    assert(sektion(t.h(), 'arbUppdrag').includes('bara avbrutna eller avslagna uppdrag') && !sektion(t.h(), 'arbUppdrag').includes('har inga uppdrag ännu'), 'tidigare avbrutna uppdrag blir inte falskt tom historik');
     assert.equal(t.skrivningar.length, 0, 'statusrättningen återstartar inget');
     d.board_projects[0].waiting_on_owner = false; d.zeus_byggorder = [];
     const stopped = setup(d); await stopped.ctx.vy(P);

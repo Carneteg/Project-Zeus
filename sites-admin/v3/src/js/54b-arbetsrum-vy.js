@@ -223,7 +223,8 @@ function arbUppdragHtml(d){
     +(ARB_AVBRYTBAR.includes(t.status)?arbKnapp('avbryt','Avbryt',' data-task="'+esc(t.id)+'"','farlig'):'')+'</div>'
     +'<details><summary>Tekniska detaljer</summary><dl class="arb-teknik"><dt>Uppdrags-id</dt><dd><code>'+esc(t.id)+'</code></dd><dt>Instruktion till agenten</dt><dd>'+esc(t.goal||'–')+'</dd><dt>'+(fel?'Fel':'Resultat')+'</dt><dd>'+esc(t.result||t.error||'–')+'</dd></dl></details>'
     +arbTidslinjeHtml(t)+'</article>';
-  }).join(''):'<p class="dampad">Projektet har inga uppdrag ännu.</p>')+'</section>';
+  }).join(''):d.uppdrag.data.rader.length?'<p class="dampad">Det lästa urvalet innehåller bara avbrutna eller avslagna uppdrag. De finns i <a href="#arkiv">Arkiv</a>.</p>'
+   :'<p class="dampad">Projektet har inga uppdrag ännu.</p>')+'</section>';
 }
 
 // ---- höger: resultatpanelen (24a, 12) ----
