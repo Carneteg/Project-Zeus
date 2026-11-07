@@ -28,7 +28,7 @@
 --    aldrig fått en rad. Nu ger samma felsignatur i zeus_forsok (resultat fel eller underkand, byggarens försök, inte
 --    provfall) minst larande.forsok_min gånger (3) på 30 dagar en lärdom (hypotes; verifierad vid 5 ordrar på 2 dagar,
 --    som förut), med en fast åtgärd per signatur. Spärrar, miljöfel och 261:s systematiska CI-fel (felsignaturen
---    system_ci, eller fältet systemfel när det finns: det läses ur to_jsonb, så 262 kräver inte 261) räknas inte mot
+--    system_ci, eller 261:s fält systemfel, som läses ur to_jsonb) räknas inte mot
 --    byggarna. En sådan lärdom föråldras när 5 försök av samma uppgiftstyp godkänns efter den. zeus_insikter (105)
 --    anger en sådan lärdoms belägg som zeus_forsok och eftermäter ett infört förslag mot byggförsöken med samma
 --    signatur (uppgiftstyp, felsignatur och klass); äldre lärdomar visas och mäts som förut.
@@ -50,6 +50,9 @@
 --    ärende som ingen har börjat på stängs (lost) när kontrollen är grön igen. Inga frågor i beslutskön. Varje
 --    körning loggas i zeus_beteendevakt_logg, och vyn zeus_beteendevakt visar senaste läget per kontroll (ok eller fel
 --    och bevisen) för Kommandobryggan. Gränserna är inställningar.
+--
+-- Kräver 214, 230, 237, 249, 253 och 261 (spärren överst avbryter innan något ändras). 261 krävs så att 262 körs efter
+-- 261: annars gör nästa zeus-larande de systematiska CI-felen, som 261 klassar som system_ci, till lärdomar mot byggarna.
 --
 -- Ersatta funktioner, kopierade i sin helhet ur sin senaste definition (ändringarna märkta 262): zeus_workflow_dispatch
 -- (214), zeus_moln_svep (207), vyn zeus_fasgrind_status (230), zeus_larande_sammanstall (105) och zeus_insikter (105).
@@ -73,6 +76,9 @@ begin
   end if;
   if to_regprocedure('zeus_ci_miljojobb()') is null then
     raise exception '262 kräver 249 (miljöjobben)';
+  end if;
+  if to_regprocedure('zeus_utredning_svep()') is null then
+    raise exception '262 kräver 261 (zeus_utredning_svep, utredningen av ärenden)';
   end if;
 end $$;
 
@@ -486,7 +492,7 @@ begin
   -- 1b. 262: Problem ur byggförsöken. Varje rad i zeus_utfall har steg uppdrag, så steg 1 träffar aldrig, och byggfelen
   -- hamnar bara i zeus_forsok. Samma felsignatur i byggarens försök (inte provfall) minst larande.forsok_min gånger
   -- (30 dagar) ger en lärdom. Spärrar, miljöfel och 261:s systematiska CI-fel räknas inte mot byggarna; 261:s fält
-  -- systemfel läses ur to_jsonb, så att 262 inte kräver 261. Steget är bygge:<uppgiftstyp>.
+  -- systemfel läses ur to_jsonb. Steget är bygge:<uppgiftstyp>.
   for r in
     select x.klass, x.uppgiftstyp, x.felsignatur, array_agg(x.id order by x.skapad_at desc) as ids, count(*) as antal,
            count(distinct x.rot) as rotar, count(distinct x.skapad_at::date) as dagar, max(x.skapad_at) as senast,

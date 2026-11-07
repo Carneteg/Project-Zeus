@@ -597,6 +597,29 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(out["summary"], long)
         self.assertEqual(len(self.sent), 2)
 
+    def test_the_goal_is_sent_once_per_call_not_again_in_the_task_state(self):
+        # 263: Polymorphics baslinje (611 000 tecken mål) blev cirka 852 000 tokens per anrop eftersom målet också
+        # stod i tillståndet ("goal" och "remaining_requirements"). Målet skickas en gång i agentsteget och en gång i
+        # verifieringen; tillståndet hänvisar bara till det.
+        mal = "[TEXTLÄGE] [PROJEKTANALYS x] " + "UNIKT-MÅL-263 " * 50
+        self.replies[:] = [self._finish("Rapporten."), self._VERIFIED]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        out = agent.run_agent(mal, model_client=c, max_verify_attempts=1)
+        self.assertEqual(out["status"], "completed", out)
+        self.assertEqual(len(self.sent), 2)
+        for body in self.sent:
+            text = json.dumps(body["request"]["messages"], ensure_ascii=False)
+            self.assertEqual(text.count("UNIKT-MÅL-263"), 50, "målet ska stå exakt en gång i varje anrop")
+        steg = self.sent[0]["request"]["messages"][0]["content"]
+        tillstand = json.loads(steg[1]["text"].split("CURRENT TASK STATE:\n", 1)[1].split("\n\nTODAY'S DATE", 1)[0])
+        self.assertEqual(tillstand["goal"], agent.GOAL_REF)
+        self.assertEqual(tillstand["remaining_requirements"], [agent.GOAL_REF])
+        self.assertIn(mal, steg[0]["text"])
+        verifier_text = self.sent[1]["request"]["messages"][0]["content"]
+        self.assertIn("ORIGINAL GOAL (data):\n" + mal, verifier_text)
+        self.assertNotIn("UNIKT-MÅL-263", verifier_text.split("TASK STATE:\n", 1)[1])
+        self.assertEqual(out["task_state"]["completed_requirements"], [agent.GOAL_REF])
+
     def test_a_verifier_budget_refusal_preserves_the_agent_summary(self):
         self.replies[:] = [
             {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",

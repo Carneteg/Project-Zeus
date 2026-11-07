@@ -159,6 +159,13 @@ n251=$(printf '%s\n' "$m251" | grep -c ' fångas av ' || true)
 v251=$(grep -cE '^select pg_temp\.(rott|mutera251)\(' "$DIR/nasta_atgard_251.sql")
 echo "mutationsprov 251: $n251/$v251"
 if [ "$n251" != "$v251" ]; then echo "mutationsprov 251: $n251 av $v251 mutationer fångades" >&2; exit 1; fi
+# 261: Zeus utreder sina egna tekniska fel (Tobias 2026-11-07): ärende -> utredning, samma fel två gånger -> utredning,
+# systematiskt CI-fel och stoppvaktens felkö, med idempotens och mutationsprov.
+m261=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/incidenter_261.sql") || { echo "mutationsprov 261 misslyckades" >&2; exit 1; }
+n261=$(printf '%s\n' "$m261" | grep -c ' fångas av ' || true)
+v261=$(grep -cE '^select pg_temp\.(rott|mutera261)\(' "$DIR/incidenter_261.sql")
+echo "mutationsprov 261: $n261/$v261"
+if [ "$n261" != "$v261" ]; then echo "mutationsprov 261: $n261 av $v261 mutationer fångades" >&2; exit 1; fi
 # 250: planeraren läser projektets repo; saknad källa blir ett uppdrag, inte ett avslag (Tobias 2026-11-06), med mutationsprov.
 m250=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/kallatkomst_250.sql") || { echo "mutationsprov 250 misslyckades" >&2; exit 1; }
 n250=$(printf '%s\n' "$m250" | grep -c ' fångas av ' || true)
@@ -242,6 +249,31 @@ else
 fi
 # 237 (Qodo #560, fynd 7): två samtidiga importer prövar totaltaket en i taget (rullas tillbaka).
 if ! sh "$DIR/projektimport_samtidig_237.sh"; then fail=1; fi
+# 263: baslinjen ryms (mallen projekt_baseline v2: svaret i finish_task.summary), idempotens och mutationsprov.
+# Antalet räknas som för 237: varje fångad mutation skriver en rad "... fångas av ...".
+if ! m263=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/baslinje_263.sql"); then echo "mutationsprov 263 misslyckades" >&2; fail=1
+else
+  n263=$(printf '%s\n' "$m263" | grep -c ' fångas av ' || true)
+  v263=$(grep -cE '^select pg_temp\.(rott|mutera263|mutera237)\(' "$DIR/baslinje_263.sql")
+  echo "mutationsprov 263: $n263/$v263"
+  if [ "$n263" != "$v263" ]; then echo "mutationsprov 263: $n263 av $v263 mutationer fångades" >&2; fail=1; fi
+fi
+# 240: byggvägen för ett importerat repo. Omkörningen (idempotens), ägarens riktiga väg (session_user authenticator)
+# och mutationsprov; antalen räknas som för 237.
+if ! $Q -d "$DB" -f "$REPO/supabase/migrations/240_bygg_importerat_repo.sql" >/dev/null 2>&1; then echo "240 gick inte att köra igen" >&2; fail=1; else echo "omkörning 240: ok"; fi
+if ! a240=$(psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/importbygge_agare_240.sql" 2>&1); then echo "ägarens väg 240 misslyckades: $a240" >&2; fail=1
+else
+  r240=$(printf '%s\n' "$a240" | sed -n 's/.*ägarens väg 240: \([0-9]*\/[0-9]*\).*/\1/p' | tail -1)
+  echo "ägarens väg 240: ${r240:-okänt}"
+  if [ "$r240" != "15/15" ]; then echo "ägarens väg 240: fel antal ($r240)" >&2; fail=1; fi
+fi
+if ! m240=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/importbygge_mutation_240.sql" 2>&1); then echo "mutationsprov 240 misslyckades: $m240" >&2; fail=1
+else
+  n240=$(printf '%s\n' "$m240" | grep -c ' fångas av ' || true)
+  v240=$(grep -cE '^select pg_temp\.(mutera240|kor240)\(' "$DIR/importbygge_mutation_240.sql")
+  echo "mutationsprov 240: $n240/$v240"
+  if [ "$n240" != "$v240" ]; then echo "mutationsprov 240: $n240 av $v240 mutationer fångades" >&2; fail=1; fi
+fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
