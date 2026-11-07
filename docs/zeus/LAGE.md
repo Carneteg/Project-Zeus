@@ -17,7 +17,48 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 [`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
 regel om hur planen får användas (nedan).
 
-**Senast uppdaterad:** 2026-11-07 16:45, main `82531c64` (överlämning från Claude till Codex, se nedan). Tider i svensk tid.
+**Senast uppdaterad:** 2026-11-07 18:12, main `3c1e5c6` (Codex övertagande nedan; Claudes handoff bevarad som daterat underlag). Tider i svensk tid om inte UTC anges.
+
+## Codex övertagande — verifierat 2026-11-07
+
+Tobias beslut **16:38 är permanent**: Codex samordnar och bygger Zeus. Claude är oberoende granskare på begäran.
+Byggaren lämnar ingen slut-ACK på sitt eget arbete; en skickad begäran räknas inte som mottagning eller granskning.
+Statusen nedan ersätter äldre roll- och kötexter där de krockar. `STATUS.json`, databasen och PR:ernas senaste
+head/CI är fortfarande källorna till faktiskt läge.
+
+### Bygge, granskning och nästa handling
+
+| Arbete | Verifierat vid denna uppdatering | Ansvar / väntar på |
+|---|---|---|
+| #643 Vercels ignoreCommand | Mergad `3c1e5c6` efter Claude ACK på `a12cfc27`. Main-CI run 42392651186 grön. Admin, ship och sites-admin är READY, target production och commit `3c1e5c6` enligt Vercels deploymentmetadata. | Levererad; ingen manuell deployment startad. |
+| #645 obligatorisk oberoende granskning | Head `f82c199`, fyra obligatoriska CI-jobb gröna, run 42393106364. Tobias har godkänt hela inställningsförslaget: App-ID-bunden kontroll, main-bunden miljö, inga bypass även för admin, befintliga kontroller kvar, strict och 0 vanliga approvals/CODEOWNERS. | Codex bygger; Claude ACK saknas. Därefter ägarens App/nyckel/bootstrapsteg enligt PR:en. GitHub-anslutningen saknar Administration; inga inställningar ändrade. |
+| #642 befintlig 266 | Head `bbc4ff1`. 926 Python-tester (9 skipped), 907 molntester och 60 klienttestfiler gröna lokalt. Full lokal Postgres-svit grön: 156 nattsviter, 1231/1231 fall; 266 7/7 och tre mutationer, 261 16/16 och 39 mutationer. Edge-jobbet är grönt i GitHub; hela nya CI och Claude ACK återstår. | Codex ensam skrivägare; Claude granskare. Ingen duplicerande 266-PR, ingen produktionsmigration eller historisk omkörning. |
+| #639 ägaravsikt 265 | Claude ACK på exakt `da9d869`, fyra CI-jobb gröna, run 42392267009. Nio kompletta frågor visas; servern nekar dold tolkning. | Efter main-synk krävs ny exakt-head-kvittens/CI. C-listad merge följer ägargrinden. Verifiera sedan publicerad Cockpit från main före separat ja för drift av 265 i DRIFT_JA.json. Inget sådant ja är registrerat. |
+| #641 kvitto 264 | Verifierat mot driftjobbet 128444786081 i run 42386439628: installerad version 20261107152749, torrkörning 9/9, kvittots tre hashvärden matchar. Synkad med main på `2460b4f`; kvittots fyra filblobbar oförändrade. | Codex samordnar; ny CI och Claude kvittens före merge. Main listar ännu 264 i ej_i_drift tills kvittot mergas. Detta är ingen ny migration. |
+| #644 överlämning | Claudes daterade handoff nedan bevaras; denna uppdatering beskriver Codex faktiska övertagande. | Codex uppdaterar; Claude granskar Codex tillägg på sluthead. |
+
+Den separata lokala grenen **codex/utredning-tool-compatible-model är stoppad och bevarad utan PR**. 266 fortsätter
+enbart i den befintliga #642. 265/266 är inte driftsatta genom dessa åtgärder. Kostnad för pass/CI/Vercel är inte
+uppmätt; inga betalda modell-API-anrop gjordes i dessa lokala prov.
+
+### Claudes tre avstängda pass — funktion och faktisk körning
+
+| Funktion | Vem kör / bevis | Kvarstående osäkerhet |
+|---|---|---|
+| Beslutskö och audit | Codex är samordnare och kör den manuella kontrollen. GitHub `zeus-agarbeslut.yml` verkställer befintliga ja; senast verifierad run 42393749937 success, 16:55:53 UTC. Senaste manuella auditkvitto: #143 kommentar 6709787966. | Ny ägarsessionsbunden läsning av beslutskö/incidenter är inte kvitterad här. zeus_driftstatus nekade denna anslutning; inga andra RPC:er används för att kringgå låset. |
+| Framdrift i roadmap | Codex driver bygget och PR-kön; #642 är ny konkret byggleverans. `zeus-koordinator.yml` ger pulsjournal; senast verifierad schemakörning 42390579800 success, 16:17:53 UTC. | Ett samlat Codex-timpass har konfigurerats tidigare, men faktisk körning är inte verifierad. Det får inte beskrivas som en bevisat fungerande ersättning för alla gamla pass. |
+| Cockpitens arbetsläge/dashboard | GitHub `zeus-arbetslage-synk.yml` kör synken; senast verifierad run 42393771494 success, 16:56:09 UTC. Codex håller PR:ernas ansvar/väntar på/nästa aktuellt via det befintliga flödet. | Verklig ny synktid i zeus_arbetslage är inte omverifierad här. `zeus-agentaktivitet.yml` är försenad: senast verifierad run 42380133353 success, 14:07:51 UTC, trots tiominutersschema. Orsaken är okänd. |
+
+**Artefakten ”Zeus läge”, dataset version 332: EJ ÖVERTAGEN / INAKTUELL.** Den är skild från Cockpitens synk.
+Uppdateringskälla och åtkomst begärdes i #143 kommentar 6709326990 och är fortfarande inte verifierade. Codex
+ändrar inte en annan agents privata artefakt på gissning. Övriga produkt- och marknadsföringsscheman lämnas orörda.
+
+### Konkret väntar på Tobias
+
+- Ägarstegen för #645: App/installation och säkra miljönycklar samt aktivering av godkända main-inställningar, efter
+  faktisk Claude-kvittens och granskad bootstrap. Förslaget finns i #645, `docs/zeus/OBLIGATORISK-GRANSKNING.md` där.
+- C-listad merge för #639 och, efter verifierad Cockpit-publicering, ett separat driftbeslut för exakt 265.
+- Ägarsession/åtkomst för de kontroller som nekas; saknat bevis är okänt. Historiska incidenter körs inte om automatiskt.
 
 
 ## Överlämning från Claude till Codex (2026-11-07 16:45)
