@@ -52,7 +52,17 @@ class FakeApi:
         self.lagrad = None          # None = md5 av det som applicerades
         self.ddl = None             # None = alla rader med markören, i flödet
         self.apply_kod = 200
+        self.apply_installerar = False   # med apply_kod != 200: installeras migrationen ändå (svaret gick förlorat)
+        self.syns_efter = 0              # antal list_migrations efter apply innan posten syns
+        self.vantande = None
         self.applicerat = []
+        self.torr_tx_bruten = False
+        self.miljo = {"name": "zeus-drift", "deployment_branch_policy": {"protected_branches": False,
+                                                                          "custom_branch_policies": True},
+                      "protection_rules": [{"type": "required_reviewers", "prevent_self_review": False,
+                                            "reviewers": [{"type": "User", "reviewer": {"login": "Carneteg"}}]},
+                                           {"type": "branch_policy"}]}
+        self.miljo_kod = 200
 
     def __call__(self, url, method="GET", headers=None, body=None, timeout=0):
         self.anrop.append((url, method, headers, body))
@@ -60,14 +70,24 @@ class FakeApi:
             assert headers["Authorization"] == "Bearer gh-prov"
             if url.endswith("/actions/runs/%s/approvals" % RUN):
                 return 200, self.godkannanden
+            if url.endswith("/environments/zeus-drift"):
+                return self.miljo_kod, self.miljo
             return 404, {}
         assert headers["Authorization"] == "Bearer " + TOKEN
         if url.endswith("/advisors/security"):
             return 200, {"lints": self.advisors.pop(0) if len(self.advisors) > 1 else self.advisors[0]}
         if url.endswith("/database/migrations") and method == "GET":
+            if self.vantande is not None:
+                self.syns_efter -= 1
+                if self.syns_efter <= 0:
+                    self.installerade.append(self.vantande)
+                    self.vantande = None
             return 200, list(self.installerade)
         if url.endswith("/database/migrations") and method == "POST":
             if self.apply_kod != 200:
+                if self.apply_installerar:
+                    self.applicerat.append((body, headers.get("Idempotency-Key")))
+                    self.vantande = {"version": "2026110709%04d" % len(self.applicerat), "name": body["name"]}
                 return self.apply_kod, {"message": "ERROR: 42501: permission denied for secret 'x'"}
             self.applicerat.append((body, headers.get("Idempotency-Key")))
             self.installerade.append({"version": "2026110709%04d" % len(self.applicerat), "name": body["name"]})
@@ -76,10 +96,13 @@ class FakeApi:
         sql = body["query"]
         m = re.findall(r"raise exception '(zeus_drift_(?:torr|sjalvtest)_(?:ok|fel)_[0-9a-f]+):", sql)
         if sql.startswith("begin;") or sql.startswith("do $zeus_drift_kontroll$"):
-            ok_ord, fel_ord = m
+            ok_ord = next(o for o in m if "_ok_" in o)
+            fel_ord = next(o for o in m if "_fel_" in o)
             tester = re.findall(r"from public\.(zeus_selftest_[a-z0-9_]+)\(\)", sql)
             torr = sql.startswith("begin;")
             fel = self.torr_fel if torr else self.test_fel
+            if torr and self.torr_tx_bruten:
+                return 400, {"message": "ERROR: P0001: %s: zeus_drift_tx_bruten" % fel_ord}
             if fel:
                 return 400, {"message": "ERROR: P0001: %s: x |%s 0/1" % (fel_ord, fel)}
             sammanf = " ".join("%s 3/3" % t for t in tester)
@@ -97,6 +120,9 @@ class FakeApi:
             return 201, list(self.ja)
         if "clock_timestamp()" in sql:
             return 201, [{"t": "2026-11-07 09:30:00+00"}]
+        if "count(*)::int as n from supabase_migrations.schema_migrations" in sql:
+            namn = re.search(r"where name = '([^']+)'", sql).group(1)
+            return 201, [{"n": sum(1 for m in self.installerade if m["name"] == namn)}]
         if "supabase_migrations.schema_migrations" in sql:
             if self.lagrad is not None:
                 return 201, [self.lagrad]
@@ -110,11 +136,12 @@ class FakeApi:
         return [b["name"] for b, _ in self.applicerat]
 
 
-def korning(api, status=None):
+def korning(api, status=None, vantat=None):
     sb = z.Supabase(TOKEN, http=api)
     gh = z.GitHub("gh-prov", http=api)
     utdata = []
-    k = z.Korning(sb, gh, RUN, MAIN, logg=utdata.append, nu=lambda: NU)
+    vantat = [] if vantat is None else vantat
+    k = z.Korning(sb, gh, RUN, MAIN, logg=utdata.append, nu=lambda: NU, vanta=vantat.append)
     return k, utdata
 
 
@@ -193,11 +220,76 @@ class Forbered(unittest.TestCase):
         self.assertEqual(z.sjalvtester(text), ["zeus_selftest_b", "zeus_selftest_a"])
 
 
+class Transaktionskontroll(unittest.TestCase):
+    """Granskningen av c4b3aad5: en toppnivå-commit i filen committar torrkörningen före dess raise."""
+
+    def test_toppniva_commit_avvisas_i_forbered(self):
+        with tempfile.TemporaryDirectory() as d:
+            rot = Path(d)
+            (rot / "supabase" / "migrations").mkdir(parents=True)
+            status = {"i_drift": [], "ej_i_drift": ["900"], "driftordning": {}}
+            (rot / "supabase/migrations/900_a.sql").write_text(
+                "begin;\ncreate table bevis_commit(x int);\ncreate function public.zeus_selftest_y() returns table"
+                " (test text, ok boolean) language sql as $$ select 'a'::text, true $$;\ncommit;\n")
+            with self.assertRaisesRegex(z.Stopp, r"transaktionskontroll på toppnivå \(rad 1: begin, rad 4: commit\)"):
+                z.forbered(["900"], status, rot)
+
+    def test_varje_sats_som_styr_transaktionen(self):
+        for sats in ("commit", "COMMIT AND CHAIN", "end", "end transaction", "rollback", "abort", "savepoint s",
+                     "release savepoint s", "release s", "prepare transaction 'x'", "commit prepared 'x'",
+                     "rollback prepared 'x'", "start transaction", "begin", "begin work", "Begin isolation level serializable"):
+            with self.subTest(sats=sats):
+                self.assertTrue(z.transaktionskontroll("create table a(x int);\n  %s;\nselect 1;\n" % sats))
+        self.assertEqual(z.transaktionskontroll("select 1;\n-- x\n/* y */ commit;\n"), [(3, "commit")])
+        self.assertTrue(z.transaktionskontroll("create function f() returns int language sql\nbegin atomic\n"
+                                               "select 1;\nend;\n"))
+
+    def test_begin_end_i_dollarkropp_strang_och_kommentar_godtas(self):
+        text = ("create or replace function public.zeus_selftest_a() returns table (test text, ok boolean)\n"
+                "language plpgsql as $$\nbegin\n  begin\n    perform 1;\n  exception when others then null;\n"
+                "  end;\n  return query select 'x'::text, true;\nend;\n$$;\n"
+                "do $zeus$ begin commit; end $zeus$;\n"
+                "do $$ declare s text := $q$ ; commit; $q$; begin null; end $$;\n"
+                "select '; commit; ''; end;', \"; rollback;\" from (select 1) as \"x\"\"y\";\n"
+                "select E'\\'; commit; \\\\', 2;\n"
+                "-- ; commit;\n/* ; commit; /* nästlad ; end; */ ; rollback; */ select 3;\n"
+                "select $1, a$b$c from t;\n")
+        self.assertEqual(z.transaktionskontroll(text), [])
+
+    def test_oavslutat_citat_eller_kommentar_stoppar(self):
+        for text in ("select 'a;\n", "select \"a;\n", "do $$ begin; commit;\n", "/* /* */ commit;\n",
+                     "select E'\\';\n"):
+            with self.subTest(text=text), self.assertRaises(z.Stopp):
+                z.transaktionskontroll(text)
+
+    def test_de_nio_vantande_filerna_godtas_och_150_151_169_avvisas(self):
+        status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+        for nr in ("237", "243", "247", "248", "249", "250", "251", "252", "253"):
+            with self.subTest(nr=nr):
+                self.assertEqual(z.transaktionskontroll(z.migrationsfil(nr).read_text(encoding="utf-8")), [])
+        for nr in status["ej_i_drift"]:
+            with self.subTest(nr=nr):
+                self.assertEqual(z.transaktionskontroll(z.migrationsfil(nr).read_text(encoding="utf-8")), [])
+        for nr in ("150", "151", "169"):
+            with self.subTest(nr=nr):
+                fynd = [s for _, s in z.transaktionskontroll(z.migrationsfil(nr).read_text(encoding="utf-8"))]
+                self.assertEqual(fynd, ["begin", "commit"])
+
+    def test_skelettet_behaller_radnumren(self):
+        text = "select '\n;\n' as a;\n/*\n*/\ncommit;\n"
+        self.assertEqual(z.sql_skelett(text).count("\n"), text.count("\n"))
+        self.assertEqual(z.transaktionskontroll(text), [(6, "commit")])
+
+
 class KortextOchMd5(unittest.TestCase):
     def test_markor_och_fil_utan_sista_radbrytning(self):
         k = z.korttext("create table x();\nselect 1;\n", "131", RUN)
-        self.assertEqual(k, "select set_config('zeus.drift_ja','131 Tobias godkände körningen i GitHub-miljön "
-                            "zeus-drift, run 123456789',true);\ncreate table x();\nselect 1;")
+        # Ordagrant den form som docs/SAMARBETE.md och de tidigare kvittona skriver, med mellanslag.
+        self.assertEqual(k, "select set_config('zeus.drift_ja', '131 Tobias godkände körningen i GitHub-miljön "
+                            "zeus-drift, run 123456789', true);\ncreate table x();\nselect 1;")
+        samarbete = (ROOT / "docs" / "SAMARBETE.md").read_text(encoding="utf-8")
+        self.assertIn("select set_config('zeus.drift_ja', 'NNN <var ja finns>', true);", samarbete)
+        self.assertEqual(z.MARKORRAD % "NNN <var ja finns>", "select set_config('zeus.drift_ja', 'NNN <var ja finns>', true);")
         self.assertEqual(z.md5(k), hashlib.md5(k.encode("utf-8")).hexdigest())
         self.assertEqual(z.korttext("select 1;", "131", RUN).split("\n", 1)[1], "select 1;")
         for nr, run in (("13", RUN), ("131", "1;drop"), ("131", "")):
@@ -207,8 +299,12 @@ class KortextOchMd5(unittest.TestCase):
     def test_torrkorningen_ar_hela_texten_i_en_transaktion_som_rullas_tillbaka(self):
         k = z.korttext("select 1;\n", "131", RUN)
         sql = z.torrkorning_sql(k, ["zeus_selftest_a"], "zeus_drift_torr_ok_x", "zeus_drift_torr_fel_x")
-        self.assertTrue(sql.startswith("begin;\n" + k + "\n"))
+        self.assertTrue(sql.startswith("begin;\n" + z.TX_SPARA + "\n" + k + "\n"))
         self.assertTrue(sql.endswith("rollback;"))
+        # Vakten: samma transaktion vid självtesterna som direkt efter begin, annars fel med tx_bruten.
+        self.assertIn("is distinct from txid_current()::text", sql)
+        self.assertIn("raise exception 'zeus_drift_torr_fel_x: zeus_drift_tx_bruten'", sql)
+        self.assertNotIn("txid_current", z.sjalvtest_block(["zeus_selftest_a"], "a", "b"))
         self.assertIn("raise exception 'zeus_drift_torr_ok_x:%'", sql)
         self.assertIn("from public.zeus_selftest_a()", sql)
 
@@ -253,8 +349,8 @@ class Korning(unittest.TestCase):
         self.assertEqual(len(api.applicerat), 1)
         body, nyckel = api.applicerat[0]
         text = (ROOT / plan[0]["fil"]).read_text(encoding="utf-8")
-        vantad = ("select set_config('zeus.drift_ja','131 Tobias godkände körningen i GitHub-miljön zeus-drift, "
-                  "run %s',true);\n%s" % (RUN, text[:-1] if text.endswith("\n") else text))
+        vantad = ("select set_config('zeus.drift_ja', '131 Tobias godkände körningen i GitHub-miljön zeus-drift, "
+                  "run %s', true);\n%s" % (RUN, text[:-1] if text.endswith("\n") else text))
         self.assertEqual(body, {"query": vantad, "name": plan[0]["namn"]})
         self.assertEqual(nyckel, "zeus-drift-godkand-131-" + RUN)
         kv = k.kvitton[0]
@@ -346,6 +442,124 @@ class Korning(unittest.TestCase):
         k.kor(plan, godkand, status)
         self.assertTrue(k.kvitton[0]["md5_ok"])
         self.assertIsNone(k.kvitton[0]["stopp"])
+
+    def test_apply_utan_svar_och_inte_synlig_ger_stoppkvitto_med_okant_utfall(self):
+        for kod in (0, 502, 504):
+            with self.subTest(kod=kod):
+                api = FakeApi()
+                api.apply_kod = kod
+                status, plan, godkand = status_och_plan(["131", "222"])
+                vantat = []
+                k, utdata = korning(api, vantat=vantat)
+                with self.assertRaises(z.Stopp) as e:
+                    k.kor(plan, godkand, status)
+                self.assertIn(z.OKANT, e.exception.orsak)
+                self.assertNotIn("inget ändrat", e.exception.orsak)
+                self.assertEqual(vantat, [z.APPLY_FRAGA_VANTA] * z.APPLY_FRAGA_ANTAL)
+                # Både list_migrations och den lagrade satsens md5 frågades efter varje väntan.
+                md5_fragor = [b for u, m, _, b in api.anrop if u.endswith("/database/query")
+                              and "count(*)::int as n from supabase_migrations" in b["query"]]
+                self.assertEqual(len(md5_fragor), z.APPLY_FRAGA_ANTAL + 1)
+                self.assertIn(k.kvitton[0]["md5"], md5_fragor[0]["query"])
+                self.assertEqual([kv["nr"] for kv in k.kvitton], ["131"])
+                kv = z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))[0]
+                self.assertTrue(kv["utfall_okant"])
+                self.assertEqual(kv["ej_korda"], ["222"])
+                self.assertEqual(z.kvitto_sokvag(kv), "docs/reviews/MIGRATION-131-DRIFT-STOPP-2026-11-07.md")
+                md = z.kvitto_md(kv)
+                self.assertIn("utfallet okänt", md)
+                self.assertIn(z.OKANT, md)
+                self.assertNotIn("inget ändrat", md)
+                rubrik, text, utkast = z.kvitto_pr_text([kv])
+                self.assertIn("utfallet okänt", rubrik)
+                self.assertTrue(utkast)
+                self.assertIn("**Kördes inte:** 222", text)
+                self.assertNotIn("alla kontroller", text)
+
+    def test_apply_utan_svar_som_syns_senare_kontrolleras(self):
+        api = FakeApi()
+        api.apply_kod = 0
+        api.apply_installerar = True
+        api.syns_efter = 3          # posten syns i list_migrations först vid tredje frågan efter apply
+        status, plan, godkand = status_och_plan(["131"])
+        vantat = []
+        k, _ = korning(api, vantat=vantat)
+        k.kor(plan, godkand, status)
+        self.assertTrue(k.kvitton[0]["md5_ok"])
+        self.assertIsNone(k.kvitton[0]["stopp"])
+        self.assertTrue(vantat)
+
+    def test_4xx_fran_apply_ar_inget_andrat_utan_vantan(self):
+        api = FakeApi()
+        api.apply_kod = 400
+        vantat = []
+        status, plan, godkand = status_och_plan(["131"])
+        k, _ = korning(api, vantat=vantat)
+        with self.assertRaisesRegex(z.Stopp, "inget ändrat"):
+            k.kor(plan, godkand, status)
+        self.assertEqual(vantat, [])
+        self.assertEqual(k.kvitton, [])
+
+    def test_torrkorning_som_bryter_transaktionen_ar_okant_inte_inget_andrat(self):
+        api = FakeApi()
+        api.torr_tx_bruten = True
+        _, _, fel, _ = self.kor(["131"], api)
+        self.assertIn("utfallet är okänt", fel)
+        self.assertNotIn("inget ändrat", fel)
+        self.assertEqual(api.applicerat, [])
+
+    def test_kommalista_dar_ett_senare_nummer_stoppar_fore_apply(self):
+        api = FakeApi()
+        anrop = api.__call__
+
+        def torr_fel_for_222(url, method="GET", headers=None, body=None, timeout=0):
+            if body and body.get("query", "").startswith("begin;") and "222" in body["query"].split("\n", 3)[2]:
+                api.torr_fel = " zeus_selftest_x: 1 av 1 rader inte ok"
+            return anrop(url, method, headers, body, timeout)
+        status, plan, godkand = status_och_plan(["131", "222"])
+        k = z.Korning(z.Supabase(TOKEN, http=torr_fel_for_222), z.GitHub("gh-prov", http=torr_fel_for_222), RUN,
+                      MAIN, logg=lambda _t: None, nu=lambda: NU, vanta=lambda _s: None)
+        with self.assertRaisesRegex(z.Stopp, "torrkörningen av 222"):
+            k.kor(plan, godkand, status)
+        self.assertEqual([n[:3] for n in api.applicerade_namn()], ["131"])
+        kv = z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))
+        self.assertEqual(len(kv), 1)
+        self.assertIsNone(kv[0]["stopp"])
+        self.assertEqual(kv[0]["stopp_fore_apply"]["nr"], "222")
+        self.assertIn("Senare nummer i samma körning", z.kvitto_md(kv[0]))
+        rubrik, text, utkast = z.kvitto_pr_text(kv)
+        self.assertIn("222 stoppades före apply", rubrik)
+        self.assertIn("**Lyckades** (alla kontroller höll): 131.", text)
+        self.assertIn("**Stoppade före apply** (inte installerat): 222", text)
+        self.assertNotIn("alla kontroller efter installationen höll", text)
+        self.assertFalse(utkast)
+
+    def test_kvitto_pr_text_nar_allt_lyckades(self):
+        api = FakeApi()
+        k, _, fel, _ = self.kor(["131", "222"], api)
+        self.assertIsNone(fel)
+        rubrik, text, utkast = z.kvitto_pr_text(z.kvitton_fran_json(z.kvitton_till_json(k.kvitton)))
+        self.assertEqual(rubrik, "Kvitto: 131, 222 i drift (Tobias godkände run %s)" % RUN)
+        self.assertIn("installerade 131, 222, och alla kontroller efter installationen höll", text)
+        self.assertFalse(utkast)
+
+    def test_miljon_maste_ha_tobias_som_required_reviewer_och_grenregel(self):
+        """Granskningen av c4b3aad5: approvals skiljer inte på försök, så en omkörning kunde godtas med ett tidigare
+        försöks godkännande om miljön saknar required reviewer."""
+        fall = {
+            "kunde inte läsas": lambda a: setattr(a, "miljo_kod", 403),
+            "har inte Carneteg som required reviewer": lambda a: a.miljo.update(protection_rules=[]),
+            "har inte Carneteg som required reviewer ": lambda a: a.miljo.update(protection_rules=[
+                {"type": "required_reviewers", "reviewers": [{"type": "User", "reviewer": {"login": "nagon"}}]}]),
+            "saknar grenregel": lambda a: a.miljo.update(deployment_branch_policy=None),
+        }
+        for orsak, andra in fall.items():
+            with self.subTest(orsak=orsak):
+                api = FakeApi()
+                andra(api)
+                _, _, fel, _ = self.kor(["131"], api)
+                self.assertIn(orsak.strip(), fel)
+                self.assertFalse([a for a in api.anrop if "supabase.com" in a[0]])
 
     def test_kommalista_i_ordning(self):
         api = FakeApi()

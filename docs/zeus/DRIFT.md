@@ -22,32 +22,57 @@ I GitHub: **Settings → Environments → zeus-drift**.
    kontrollera).
 4. Hemligheten `SUPABASE_ACCESS_TOKEN` ska finnas under miljöns secrets (enligt #555 redan gjort).
 
-Saknas steg 1 startar jobbet utan att vänta. Därför prövar jobbet `kor` först att GitHub har ett godkännande från
-`Carneteg` i miljön `zeus-drift` för körningen (`actions/runs/<id>/approvals`). Finns det inte körs ingenting.
+Saknas steg 1 startar jobbet utan att vänta. Därför prövar jobbet `kor` först två saker, och om någon fattas körs
+ingenting:
+
+- att miljön `zeus-drift` har `Carneteg` som required reviewer och en grenregel (`GET environments/zeus-drift`).
+  `actions/runs/<id>/approvals` skiljer inte på försök i samma run och har ingen tidsstämpel. Med required reviewer
+  kräver GitHub ett nytt godkännande för varje försök, så det är kontrollen av miljön som binder godkännandet till
+  det försök som körs;
+- att GitHub har ett godkännande från `Carneteg` i miljön `zeus-drift` för körningen.
 
 ## Vad som händer
 
 | Jobb | Miljö och nycklar | Vad |
 |---|---|---|
-| `forbered` | ingen | Exakt en `supabase/migrations/NNN_*.sql` på main, NNN under `ej_i_drift`, de förutsättningar som går att läsa ("kräver NNN", "kör efter NNN" i driftordningen, "NNN kräver …" i filen) under `i_drift` eller tidigare i listan, och minst ett självtest `zeus_selftest_*` i filen. Jobbsammanfattningen visar sha256, storlek, självtester och varje rad med drop, delete eller truncate. Det är det du godkänner. |
-| `kor` | `zeus-drift`, `SUPABASE_ACCESS_TOKEN` bara i körsteget, `concurrency: zeus-drift` utan cancel-in-progress | Väntar på ditt godkännande. Prövar godkännandet och att filen har samma sha256 som visades, att nödstoppet är av och att advisors är 13/0/137/1 (13/0/138/1 när 253 är i drift). Listar väntande larm från `ddl_vakt` och `merge_vakt`. Sedan per migration, i ordning, stopp vid första fel: inte redan i drift, torrkörning, apply, md5, självtester, DDL-loggen, advisors, larm. |
+| `forbered` | ingen | Exakt en `supabase/migrations/NNN_*.sql` på main, NNN under `ej_i_drift`, de förutsättningar som går att läsa ("kräver NNN", "kör efter NNN" i driftordningen, "NNN kräver …" i filen) under `i_drift` eller tidigare i listan, minst ett självtest `zeus_selftest_*` i filen och ingen transaktionskontroll på toppnivå (se Torrkörning). Jobbsammanfattningen visar sha256, storlek, självtester och varje rad med drop, delete eller truncate. Det är det du godkänner. |
+| `kor` | `zeus-drift`, `SUPABASE_ACCESS_TOKEN` bara i körsteget, `concurrency: zeus-drift` utan cancel-in-progress | Väntar på ditt godkännande. Prövar miljöns required reviewer och grenregel, godkännandet och att filen har samma sha256 som visades, att nödstoppet är av och att advisors är 13/0/137/1 (13/0/138/1 när 253 är i drift). Listar väntande larm från `ddl_vakt` och `merge_vakt`. Sedan per migration, i ordning, stopp vid första fel: inte redan i drift, torrkörning, apply, md5, självtester, DDL-loggen, advisors, larm. |
 | `bygg` | ingen | Kvittot, `STATUS.json` (NNN till `i_drift`) och `KARTA.migration`/`KARTA.datum`, `node sites-admin/build.mjs`. Bara de byggda filerna laddas upp som artefakt. |
 | `kvitto` | bara `GITHUB_TOKEN` | Skriver kvittot på nytt utan byggkod, läser byggets filer som data och öppnar kvitto-PR:en. CI startar först vid nästa push (workflowets token); Claude uppdaterar grenen och mergar efter grön CI. |
 
-**Torrkörning:** `begin;`, markörraden, hela filen, självtesterna och ett avslutande `raise`, `rollback;`, genom
-`POST /v1/projects/{ref}/database/query`. Det avslutande raise gör att allt rullas tillbaka även om API:t skulle
-committa. Självtesternas svar bär bara räkneverk (N/N per självtest) och en nonce per körning.
+**Torrkörning:** `begin;`, transaktionens id, markörraden, hela filen, självtesterna och ett avslutande `raise`,
+`rollback;`, som en enda fråga genom `POST /v1/projects/{ref}/database/query`. Självtesternas svar bär bara räkneverk
+(N/N per självtest) och en nonce per körning.
+
+Det avslutande raise rullar bara tillbaka det som hör till torrkörningens egen transaktion. En sats i filen som
+styr transaktionen (`commit`, `end`, `rollback`, `abort`, `begin`, `start transaction`, `savepoint`, `release`,
+`prepare transaction`, `commit prepared`) skulle committa allt före sig, så att migrationen blev kvar i drift utan
+post i `schema_migrations`. Därför:
+
+- `forbered` avvisar en fil som har en sådan sats på toppnivå, alltså utanför dollar-citerade kroppar
+  (`$$ … $$`, `$tagg$ … $tagg$`), strängar (`'…'`, `E'…'`), citerade namn (`"…"`) och kommentarer (`--`, `/* */`).
+  `begin … end;` inuti en `$$`-kropp godtas. `begin atomic` avvisas också, eftersom kroppen har semikolon som inte
+  går att dela säkert. Filer som 150, 151 och 169 (`begin; … commit;`) körs alltså inte genom flödet;
+- som extra vakt sparar torrkörningen transaktionens id direkt efter `begin`. Är id:t ett annat vid självtesterna
+  har transaktionen brutits, och körningen stoppar med okänt utfall, aldrig med "inget ändrat".
 
 **Apply:** `POST /v1/projects/{ref}/database/migrations` med `{"query": körtexten, "name": "NNN_namn"}` och
 `Idempotency-Key: zeus-drift-godkand-NNN-<run_id>`. Det är samma endpoint som `apply_migration` använder: den kör
 texten och skriver posten i `supabase_migrations.schema_migrations`. Körtexten är
 
 ```sql
-select set_config('zeus.drift_ja','NNN Tobias godkände körningen i GitHub-miljön zeus-drift, run <run_id>',true);
+select set_config('zeus.drift_ja', 'NNN Tobias godkände körningen i GitHub-miljön zeus-drift, run <run_id>', true);
 ```
 
-följd av en radbrytning och filen utan sista radbrytningen. Supabase dokumenterar att endpointen bara är öppen för
-vissa konton. Svarar den 403 stoppar körningen före varje ändring (torrkörningen är redan tillbakarullad).
+ordagrant i den form som SAMARBETE.md skriver, följd av en radbrytning och filen utan sista radbrytningen. md5 räknas
+på just den texten. Supabase dokumenterar att endpointen bara är öppen för vissa konton. Svarar den med ett fel
+(4xx, till exempel 403) och migrationen inte står i `list_migrations` stoppar körningen med "inget ändrat".
+
+**Apply utan säkert svar** (tidsgräns, nätverksfel, 5xx): frågan kan fortfarande köra på servern och committa
+senare. Flödet frågar då efter migrationen i `list_migrations` och efter en post i `schema_migrations` med namnet
+och körtextens md5, direkt och sedan tio gånger med 30 sekunder emellan. Syns den körs kontrollerna som vanligt.
+Syns den inte blir det ett STOPP-kvitto med läget **"okänt — kan fortfarande committas på servern, kontrollera
+innan omkörning"**, jobbet misslyckas och senare nummer körs inte.
 
 **Kontroller efter apply:** versionen i `list_migrations`; `md5(statements[1])` i
 `supabase_migrations.schema_migrations` lika med md5 av körtexten och exakt en sats; självtesterna N/N; DDL-loggen
@@ -55,6 +80,10 @@ vissa konton. Svarar den 403 stoppar körningen före varje ändring (torrkörni
 för authenticated WARN / läckta lösenord WARN, övriga får inte ändras) lika med läget före, eller med
 driftordningens "Advisors väntas bli a/b/c/d" (253: 13/0/138/1). Ett fel efter apply ger ett STOPP-kvitto som utkast,
 numret står kvar under `ej_i_drift`, och senare nummer i listan körs inte.
+
+**Kommalista som stoppar:** kvitto-PR:en räknar upp per nummer vad som hände: lyckades (alla kontroller höll),
+stoppade efter apply, utfall okänt, stoppade före apply (inte installerat) och kördes inte. Den säger "alla
+kontroller höll" bara när varje nummer i körningen lyckades.
 
 Nyckeln skrivs aldrig ut: den maskeras i steget, skickas bara i Authorization-huvudet till api.supabase.com, och
 SQL-fel visas bara som SQLSTATE och en maskad kortversion.

@@ -8,8 +8,9 @@ name: Zeus drift efter godkännande
 # - forbered: ingen miljö, ingen hemlighet, ingen token. Prövar listan mot main och visar filens sha256, storlek,
 #   självtester och raderna med drop, delete eller truncate i jobbsammanfattningen.
 # - kor: miljön zeus-drift (bara main, Tobias som required reviewer) och den enda hemligheten
-#   SUPABASE_ACCESS_TOKEN, bara i körsteget. Prövar att Tobias godkännande finns för körningen, torrkör, kör apply
-#   och kontrollerar md5, självtester, DDL-vakten och advisors. En körning åt gången (concurrency zeus-drift).
+#   SUPABASE_ACCESS_TOKEN, bara i körsteget. Prövar att miljön har Tobias som required reviewer och en grenregel
+#   och att hans godkännande finns för körningen, torrkör, kör apply och kontrollerar md5, självtester, DDL-vakten
+#   och advisors. En körning åt gången (concurrency zeus-drift).
 # - bygg: ingen miljö, ingen hemlighet, bara läsrätt. Skriver kvittot och bygger kartan (sites-admin/build.mjs) och
 #   laddar upp bara de byggda filerna som artefakt.
 # - kvitto: bara GITHUB_TOKEN. Skriver kvittot på nytt utan byggkod, läser byggets filer som data och öppnar
@@ -53,7 +54,10 @@ jobs:
     needs: forbered
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Per nummer högst cirka 19 minuter (torrkörning, apply med 10 minuters tidsgräns, 5 minuters frågor efter en
+    # apply utan svar, kontroller) och högst tio nummer. Ett jobb som dödas mitt i en apply skulle inte hinna skriva
+    # STOPP-kvittot med okänt utfall, så gränsen ligger över det värsta fallet.
+    timeout-minutes: 200
     environment: zeus-drift
     concurrency:
       group: zeus-drift
