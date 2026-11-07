@@ -16,6 +16,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_DIR = ROOT / ".github" / "workflows"
 CREDENTIAL_WORKFLOWS = frozenset({
+    ".github/workflows/zeus-oberoende-granskning.yml",
     ".github/workflows/zeus-build-base.yml",
     ".github/workflows/zeus-build-live.yml",
     ".github/workflows/zeus-cloud-run.yml",

@@ -1,0 +1,17 @@
+name: Zeus review event
+
+# Unprivileged relay only. The trusted workflow_run consumer re-reads GitHub and
+# the database; it ignores all code, artifacts and outputs from this workflow.
+on:
+  pull_request_review:
+    branches: [main]
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: 'true'

@@ -13,6 +13,13 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {
+    ".github/workflows/zeus-oberoende-granskning.yml": {
+        # Dedicated review App; main-only code, credentials only in final step.
+        "blob": "041453ddb290bf244e35c5a1208aefec85925f7a",
+        "environment": "zeus-granskning",
+        "jobs": {"kontrollera": {"ZEUS_REVIEW_APP_KEY", "SUPABASE_SERVICE_ROLE_KEY"}},
+        "placements": [("kontrollera", 2, "ZEUS_REVIEW_APP_KEY"), ("kontrollera", 2, "SUPABASE_SERVICE_ROLE_KEY")],
+    },
     ".github/workflows/zeus-build-live.yml": {
         "blob": "b8e2baebc04d22ad172a82fb2c1720802920a8bc",
         "jobs": {
@@ -405,7 +412,8 @@ class WorkflowCredentialBoundary(unittest.TestCase):
                 CredentialBoundaryError, "without environment zeus-forhandsvisning"):
             validate_reviewed_semantics(path, changed)
         self.assertEqual(WORKFLOWS[path]["environment"], "zeus-forhandsvisning")
-        egna = {path: "zeus-forhandsvisning", ".github/workflows/zeus-drift-godkand.yml": "zeus-drift"}
+        egna = {path: "zeus-forhandsvisning", ".github/workflows/zeus-drift-godkand.yml": "zeus-drift",
+                ".github/workflows/zeus-oberoende-granskning.yml": "zeus-granskning"}
         self.assertTrue(all(
             contract.get("environment", DEFAULT_ENVIRONMENT) == egna.get(other, DEFAULT_ENVIRONMENT)
             for other, contract in WORKFLOWS.items()
