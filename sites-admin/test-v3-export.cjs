@@ -258,8 +258,44 @@ const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exportera
     assert(s.h().includes('Nekades: bara ägaren begär en ny baslinje'), 'felet står i Alfas kort');
   }
 
-  // ---- Qodo #634: inget att läsa spärrar knappen; texten följer källan ----
   const utanFiler = (d) => { d.zeus_projektfil_status.forEach((f) => { f.anvand_i_ai = false; }); return d; };
+  // ---- Qodo #634 omgång 2: anropet som pågår spärrar bara sitt eget projekt ----
+  {
+    let svara;
+    // Beta får en egen kö utan väntande läsning, så att bara anropet kan spärra knappen.
+    const d = blData(); d.zeus_projekt_underlag_ko[1].behovs = false;
+    s = setup(d, { rpcSvar: { zeus_projektanalys_igen: (a) => new Promise((r) => { svara = () => r(okSvar(a)); }) } });
+    await oppna(s);
+    const pagar = s.ctx.blNy(P);
+    await new Promise((r) => setImmediate(r));
+    await oppna(s, Q);
+    assert(!blKnapp(s).includes('disabled'), 'Betas knapp är öppen medan Alfas anrop pågår');
+    svara(); assert.equal(await pagar, true);
+    await oppna(s, Q);
+    assert(!blKnapp(s).includes('disabled'), 'Betas knapp är öppen när Alfas anrop är klart');
+  }
+  // Under huven listar högst 100 filer; en äldre aktiv fil räknas ändå (egen fråga med filter).
+  {
+    const d = blData(ko(), [], null);
+    d.zeus_projektfil_status = [...Array.from({ length: 100 }, (_, n) => ({ ...d.zeus_projektfil_status[1], id: U(500 + n), anvand_i_ai: false })), { ...d.zeus_projektfil_status[0], id: U(700) }];
+    s = setup(d); await oppna(s);
+    assert(!blKnapp(s).includes('disabled'), 'en aktiv fil efter de 100 första räknas');
+    assert(s.fragorDb.some(([t, q]) => t === 'zeus_projektfil_status' && q.limit === 1 && q.filter.some(([, c, v]) => c === 'anvand_i_ai' && v === true) && q.filter.some(([, c, v]) => c === 'radering_begard' && v === false)), 'egen filtrerad fråga');
+    // Frågan nekas: källan är okänd, knappen öppen och texten ärlig.
+    s = setup(utanFiler(blData(ko(), [], null)), { felTabell: 'zeus_projektfil_status', rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
+    assert(!blKnapp(s).includes('disabled') && s.h().includes('kunde inte avgöras'), 'filfrågan nekas: okänd källa');
+  }
+  // Ett möjligt eget repo: organisationen (projekt.github_org) läses inte i en projektvy, så källan är okänd,
+  // inte klar. Knappen är öppen, och varken kortet eller frågan lovar nästa körning.
+  for (const repo of ['zeus-org/alfa', 'annan-org/alfa', 'Carneteg/alfa']) {
+    s = setup(utanFiler(blData(ko(), [], importerat(P, { repo, importerad: false }))), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
+    assert(!blKnapp(s).includes('disabled') && s.h().includes('kunde inte avgöras'), repo + ': okänd källa, öppen med förklaring');
+    assert.equal(await s.ctx.blNy(P), true);
+    assert(s.fragor[0].includes('när det finns något att läsa') && s.ctx.blM(P).includes('när det finns något att läsa'), repo + ': ärlig fråga och kvitto');
+  }
+  assert(!s.fragorDb.some(([t]) => t === 'zeus_installningar'), 'kortet läser aldrig Zeus inställningar');
+
+  // ---- Qodo #634: inget att läsa spärrar knappen; texten följer källan ----
   for (const [namn, infraRad] of [
     ['inget repo', null],
     ['det delade repot', importerat(P, { repo: 'Carneteg/zeus-produkter', importerad: false })],
@@ -271,7 +307,7 @@ const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exportera
     assert.equal(await s.ctx.blNy(P), false);
     assert(!s.fragor.length && !igen(s).length, namn + ': ingen fråga och inget anrop');
   }
-  // Ett eget klart repo i organisationen räcker.
+  // Ett möjligt eget repo spärrar inte (källan är okänd, se ovan).
   s = setup(utanFiler(blData(ko(), [], importerat(P, { repo: 'zeus-org/alfa', importerad: false }))), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
   assert(!blKnapp(s).includes('disabled'), 'eget repo: öppen');
   // Bara en aktiv projektfil: öppen, och frågan säger projektfilerna.
