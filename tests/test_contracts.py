@@ -1472,14 +1472,22 @@ class Leverantorer(unittest.TestCase):
             i = text.index(start)
             return text[i:text.index(slut, i)]
 
-        # 262:s beteendevakt kopierad i sin helhet; bara rader märkta 264 är tillagda.
+        # 262:s beteendevakt kopierad i sin helhet; bara rader märkta 264 är tillagda. De enda ändrade raderna är de två
+        # som gav kontrollerna och loggen det råa p_nu: nu får de vaktens enda tid v_nu (granskningen av #637).
         start = "create or replace function zeus_beteendevakt_kor("
         gammal = kropp((MIGRATIONS / "262_beteende.sql").read_text(encoding="utf-8"), start).splitlines()
         ny = kropp(sql, start).splitlines()
-        self.assertEqual([r for r in gammal if r not in set(ny)], [])
+        borta = [r for r in gammal if r not in set(ny)]
+        self.assertEqual(len(borta), 2, borta)
+        for r in borta:
+            self.assertEqual(r.count("p_nu"), 1, r)
+            self.assertIn(r.replace("p_nu", "v_nu") + "  -- 264", ny)
         tillagda = [r for r in ny if r not in set(gammal)]
         self.assertTrue(tillagda and all("264" in r for r in tillagda), tillagda)
-        self.assertIn("perform zeus_reservation_slapp(p_omfang, p_nu);  -- 264", "\n".join(ny))
+        text_ny = "\n".join(ny)
+        self.assertIn("v_nu := zeus_reservation_nu(p_nu);  -- 264", text_ny)
+        self.assertIn("perform zeus_reservation_slapp(p_omfang, v_nu);  -- 264", text_ny)
+        self.assertNotRegex(text_ny, r"(?m)^(?!.*v_nu := ).*\bp_nu\b(?!\s+timestamptz)", "vakten ger bara v_nu vidare")
         self.assertNotIn("cron.schedule", sql, "inget nytt cron-jobb")
         # Släppet: bara reserverad, osaker med oförändrat belopp, låst med skip locked, loggat i zeus_sjalvandring.
         slapp = kropp(sql, "create or replace function zeus_reservation_slapp(")
@@ -1488,7 +1496,19 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("update zeus_vaxel_log set status = 'osaker', fel = v_fel where id = l.id and status = 'reserverad';", slapp)
         self.assertNotRegex(slapp, r"(?i)kostnad_sek\s*=|status\s*=\s*'klar'|delete\s+from", "beloppet står kvar och raden blir aldrig klar")
         self.assertIn("insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)", slapp)
-        self.assertIn("least(coalesce(p_nu, now()), now())", slapp, "ett nu i framtiden godtas bara i provet")
+        self.assertIn("v_nu timestamptz := zeus_reservation_nu(p_nu);", slapp)
+        nu = kropp(sql, "create or replace function zeus_reservation_nu(", "$$;")
+        self.assertIn("least(coalesce(p_nu, now()), now())", nu, "ett nu i framtiden godtas bara i provet")
+        self.assertIn("select case when zeus_request_role() = ''", nu, "provflaggorna gäller bara från SQL")
+        # Samma omfång som 262:s kontroll reservation: uppdraget eller projekt_id, aldrig board_project_id.
+        kontroll = kropp((MIGRATIONS / "262_beteende.sql").read_text(encoding="utf-8"),
+                         "create or replace function zeus_beteende_reservation(")
+        self.assertIn("t.projekt_id = any (p_omfang)", kontroll)
+        self.assertNotIn("board_project_id", kontroll)
+        self.assertIn("where t.id = x.task_id and t.projekt_id = any (p_omfang)))", slapp)
+        self.assertNotIn("board_project_id = any", slapp)
+        # Bara avslutade uppdrag släpps: 143:s granskning räknar byggets leverantörer ur reserverad och klar.
+        self.assertIn("t.status in ('completed', 'cancelled', 'failed')", slapp)
         self.assertIn("select greatest(\n    60,", kropp(sql, "create or replace function zeus_reservation_grans_min()", "$$;"))
         # Uppdateringsgrinden (164) och avstämningen (163) ändras inte; bara engångsbehörighetens mål vidgas.
         self.assertNotIn("function zeus_vaxel_update_guard", sql)

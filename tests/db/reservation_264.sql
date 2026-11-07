@@ -1,6 +1,7 @@
 -- 264: stillastående reservationer i växeln släpps som osaker. Självtestet zeus_selftest_reservation_264 ska vara grönt i
--- alla åtta delar och lämna inget efter sig, migrationen ska tåla en andra körning, och varje mutation ska ge rött i rätt
--- prov: klockan, gränsen, beloppet och statusen, loggen, idempotensen, omfånget, svepet, ångra och rättigheterna.
+-- alla nio delar och lämna inget efter sig, migrationen ska tåla en andra körning, och varje mutation ska ge rött i rätt
+-- prov: klockan, gränsen, beloppet och statusen, loggen, idempotensen, omfånget, svepet, ångra, rättigheterna och
+-- vaktens enda tid för släppet och kontrollerna.
 -- Låset (for update skip locked) prövas med två sessioner i reservation_las_264.sh. selftest.sh räknar mutationerna.
 -- Varje mutation görs i en egen transaktion och rullas tillbaka. Körs med cd tests/db (\ir).
 \set ON_ERROR_STOP on
@@ -24,7 +25,7 @@ begin
           || coalesce((select string_agg(x.id::text || x.status || x.kostnad_sek, '|' order by x.id) from zeus_vaxel_log x), ''))
     into efter;
   if fel <> '' then raise exception '264: självtestet är rött: %', fel; end if;
-  if n <> 8 then raise exception '264: självtestet gav % rader, väntade 8', n; end if;
+  if n <> 9 then raise exception '264: självtestet gav % rader, väntade 9', n; end if;
   if fore <> efter then raise exception '264: självtestet lämnade växelrader, händelser, självändringar, ärenden eller uppdrag efter sig'; end if;
 end $$;
 rollback;
@@ -70,10 +71,20 @@ begin
   return pg_temp.rott(p_namn, p_fall);
 end $$;
 
--- A. Ett nu i framtiden godtas av alla (ingen klämning till databasens klocka): prov 1 rött.
+-- A. Ett nu i framtiden godtas av alla (ingen klämning till databasens klocka): prov 1 och 9 röda.
 begin;
-select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 'least(coalesce(p_nu, now()), now())', 'coalesce(p_nu, now())',
-  array[1], 'nu utan klämning');
+select pg_temp.mutera264('zeus_reservation_nu(timestamptz)', 'least(coalesce(p_nu, now()), now())', 'coalesce(p_nu, now())',
+  array[1, 9], 'nu utan klämning');
+rollback;
+-- A2. Släppet räknar med det råa nu i stället för zeus_reservation_nu: prov 1 rött.
+begin;
+select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 'v_nu timestamptz := zeus_reservation_nu(p_nu);',
+  'v_nu timestamptz := coalesce(p_nu, now());', array[1], 'släppet utan klämning');
+rollback;
+-- A3. Provflaggan gäller även för service_role (rollvillkoret borta): prov 9 rött.
+begin;
+select pg_temp.mutera264('zeus_reservation_nu(timestamptz)', 'select case when zeus_request_role() = ''''', 'select case when true',
+  array[9], 'provflaggan utan rollvillkor');
 rollback;
 -- B. Gränsen tar det minsta värdet i stället för det största: prov 2 rött.
 begin;
@@ -122,6 +133,16 @@ begin;
 select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 'and (p_omfang is null or x.task_id = any (p_omfang)',
   'and (true or x.task_id = any (p_omfang)', array[4], 'utan omfång');
 rollback;
+-- L2. Omfånget räknar board_project_id (som före granskningen), till skillnad från 262:s kontroll: prov 4 rött.
+begin;
+select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 'and t.projekt_id = any (p_omfang)))',
+  'and (t.projekt_id = any (p_omfang) or t.board_project_id = any (p_omfang))))', array[4], 'omfånget med board_project_id');
+rollback;
+-- L3. Uppdragets status gäller inte (ett pågående uppdrags reservation släpps, som före granskningen): prov 4 rött.
+begin;
+select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 't.status in (''completed'', ''cancelled'', ''failed'')',
+  't.status is not null', array[4], 'pågående uppdrag släpps');
+rollback;
 -- M. Ett ångrat släpp släpps igen: prov 6 rött.
 begin;
 select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 'and s.angrad_at is not null', 'and false', array[6], 'ångrat släpps igen');
@@ -133,8 +154,23 @@ select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 'if zeus_
 rollback;
 -- O. Svepet släpper inte före kontrollerna (som före 264): prov 7 rött.
 begin;
-select pg_temp.mutera264('zeus_beteendevakt_kor(uuid[],timestamptz)', 'perform zeus_reservation_slapp(p_omfang, p_nu);  -- 264', 'null;',
+select pg_temp.mutera264('zeus_beteendevakt_kor(uuid[],timestamptz)', 'perform zeus_reservation_slapp(p_omfang, v_nu);  -- 264', 'null;',
   array[7], 'vakten utan släpp');
+rollback;
+-- O2. Kontrollerna får det råa nu (som före granskningen) medan släppet får den klämda tiden: prov 9 rött.
+begin;
+select pg_temp.mutera264('zeus_beteendevakt_kor(uuid[],timestamptz)', 'into r using p_omfang, v_nu;  -- 264', 'into r using p_omfang, p_nu;',
+  array[9], 'kontrollerna med det råa nu');
+rollback;
+-- O3. Vakten loggar kord_at med det råa nu: prov 9 rött.
+begin;
+select pg_temp.mutera264('zeus_beteendevakt_kor(uuid[],timestamptz)', 'v_arende, v_nu);  -- 264', 'v_arende, p_nu);',
+  array[9], 'kord_at med det råa nu');
+rollback;
+-- O4. Vakten klämmer inte alls (v_nu är det råa nu): prov 9 rött.
+begin;
+select pg_temp.mutera264('zeus_beteendevakt_kor(uuid[],timestamptz)', 'v_nu := zeus_reservation_nu(p_nu);  -- 264', 'v_nu := p_nu;',
+  array[9], 'vakten utan klämning');
 rollback;
 -- P. Ångra utan ägarspärren: prov 6 rött.
 begin;
@@ -164,4 +200,9 @@ rollback;
 begin;
 grant execute on function zeus_reservation_angra(bigint) to anon;
 select pg_temp.rott('anon ångrar', array[8]);
+rollback;
+-- V. service_role får anropa zeus_reservation_nu: prov 8 rött.
+begin;
+grant execute on function zeus_reservation_nu(timestamptz) to service_role;
+select pg_temp.rott('service_role läser nu', array[8]);
 rollback;
