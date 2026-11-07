@@ -52,9 +52,18 @@ post i `schema_migrations`. Därför:
 - `forbered` avvisar en fil som har en sådan sats på toppnivå, alltså utanför dollar-citerade kroppar
   (`$$ … $$`, `$tagg$ … $tagg$`), strängar (`'…'`, `E'…'`), citerade namn (`"…"`) och kommentarer (`--`, `/* */`).
   `begin … end;` inuti en `$$`-kropp godtas. `begin atomic` avvisas också, eftersom kroppen har semikolon som inte
-  går att dela säkert. Filer som 150, 151 och 169 (`begin; … commit;`) körs alltså inte genom flödet;
+  går att dela säkert. Filer som 150, 151 och 169 (`begin; … commit;`) körs alltså inte genom flödet. Som i
+  Postgres räknas varje tecken utanför ASCII, även astrala tecken, som en del av ett namn: `x😀$a$` är ett namn och
+  inte en dollar-tagg, och `åE'…'` är namnet `åE` följt av en vanlig sträng och inte en E-sträng;
 - som extra vakt sparar torrkörningen transaktionens id direkt efter `begin`. Är id:t ett annat vid självtesterna
-  har transaktionen brutits, och körningen stoppar med okänt utfall, aldrig med "inget ändrat".
+  har transaktionen brutits. Då kör flödet ingen apply och skriver ett STOPP-kvitto med läget **"okänt —
+  torrkörningen kan ha lämnat ändringar i drift, kontrollera innan omkörning"**, aldrig "inget ändrat". Vakten
+  skriver varje anrop med schemat (`pg_catalog.txid_current()`, `pg_catalog.current_setting`,
+  `pg_catalog.set_config`, `operator(pg_catalog.<>)`, `::pg_catalog.text`) och sätter `search_path` till
+  `pg_catalog, pg_temp` medan den prövar. En fil som skapar `public.txid_current()` eller sätter
+  `search_path = public, pg_catalog` kan alltså inte förfalska jämförelsen. Den tidigare `search_path` återställs
+  före självtesterna. Markörraden skrivs däremot ordagrant som i SAMARBETE.md, utan schema, eftersom md5 och
+  tidigare kvitton bygger på den formen. Den står först i körtexten, före filen, så filen kan inte påverka den.
 
 **Apply:** `POST /v1/projects/{ref}/database/migrations` med `{"query": körtexten, "name": "NNN_namn"}` och
 `Idempotency-Key: zeus-drift-godkand-NNN-<run_id>`. Det är samma endpoint som `apply_migration` använder: den kör
@@ -65,10 +74,12 @@ select set_config('zeus.drift_ja', 'NNN Tobias godkände körningen i GitHub-mil
 ```
 
 ordagrant i den form som SAMARBETE.md skriver, följd av en radbrytning och filen utan sista radbrytningen. md5 räknas
-på just den texten. Supabase dokumenterar att endpointen bara är öppen för vissa konton. Svarar den med ett fel
-(4xx, till exempel 403) och migrationen inte står i `list_migrations` stoppar körningen med "inget ändrat".
+på just den texten. Supabase dokumenterar att endpointen bara är öppen för vissa konton. Bara en tydlig vägran
+(400, 401, 403, 404, 409 eller 422) räknas som "inget ändrat", och först när `list_migrations` har lästs efteråt och
+bekräftar att migrationen inte står i drift.
 
-**Apply utan säkert svar** (tidsgräns, nätverksfel, 5xx): frågan kan fortfarande köra på servern och committa
+**Apply utan säkert svar** (tidsgräns, nätverksfel, en anslutning som bryts efter att begäran skickats, ett oläsligt
+svar, 5xx, 408, 429, 499 och andra 4xx, eller en vägran som listan inte kunde bekräfta): frågan kan fortfarande köra på servern och committa
 senare. Flödet frågar då efter migrationen i `list_migrations` och efter en post i `schema_migrations` med namnet
 och körtextens md5, direkt och sedan tio gånger med 30 sekunder emellan. Syns den körs kontrollerna som vanligt.
 Syns den inte blir det ett STOPP-kvitto med läget **"okänt — kan fortfarande committas på servern, kontrollera
@@ -83,7 +94,8 @@ numret står kvar under `ej_i_drift`, och senare nummer i listan körs inte.
 
 **Kommalista som stoppar:** kvitto-PR:en räknar upp per nummer vad som hände: lyckades (alla kontroller höll),
 stoppade efter apply, utfall okänt, stoppade före apply (inte installerat) och kördes inte. Den säger "alla
-kontroller höll" bara när varje nummer i körningen lyckades.
+kontroller höll" bara när varje nummer i körningen lyckades. Även ett oväntat fel mitt i listan stoppar som ett
+vanligt stopp: kvittona för nummer som redan gått igenom skrivs alltid ut, så att `bygg` och `kvitto` körs för dem.
 
 Nyckeln skrivs aldrig ut: den maskeras i steget, skickas bara i Authorization-huvudet till api.supabase.com, och
 SQL-fel visas bara som SQLSTATE och en maskad kortversion.

@@ -275,6 +275,21 @@ class Transaktionskontroll(unittest.TestCase):
                 fynd = [s for _, s in z.transaktionskontroll(z.migrationsfil(nr).read_text(encoding="utf-8"))]
                 self.assertEqual(fynd, ["begin", "commit"])
 
+    def test_tecken_utanfor_ascii_i_namn_som_i_postgres(self):
+        """Granskningen av 4cb86887: Postgres räknar varje tecken utanför ASCII som en del av ett namn, även
+        astrala tecken. x😀$a$ är då ett namn, inte en dollar-tagg, och åE'…' är namnet åE följt av en vanlig
+        sträng, inte en E-sträng. Båda gömde en commit på toppnivå. Återgivet på Postgres 16."""
+        self.assertEqual(z.transaktionskontroll("select 1 as x\U0001F600$a$;\ncommit;\nselect 1 as y\U0001F600$a$;\n"),
+                         [(2, "commit")])
+        self.assertEqual(z.transaktionskontroll("select 1 as xå$a$; commit; select 1 as yå$a$;"), [(1, "commit")])
+        self.assertEqual(z.transaktionskontroll("create domain åE as text;\nselect åE'\\';\ncommit;\n--';\n"),
+                         [(3, "commit")])
+        self.assertEqual(z.transaktionskontroll("select \U0001F600E'\\'; commit; --';"), [(1, "commit")])
+        # Dollar-taggar och E-strängar som Postgres läser så står kvar som citat.
+        self.assertEqual(z.transaktionskontroll("do $å$ begin commit; end $å$;\n"
+                                                "do $\U0001F600$ commit; $\U0001F600$;\nselect (E'\\'; commit;');\n"
+                                                "select 1, E'a\\' ; commit; ';"), [])
+
     def test_skelettet_behaller_radnumren(self):
         text = "select '\n;\n' as a;\n/*\n*/\ncommit;\n"
         self.assertEqual(z.sql_skelett(text).count("\n"), text.count("\n"))
@@ -302,11 +317,36 @@ class KortextOchMd5(unittest.TestCase):
         self.assertTrue(sql.startswith("begin;\n" + z.TX_SPARA + "\n" + k + "\n"))
         self.assertTrue(sql.endswith("rollback;"))
         # Vakten: samma transaktion vid självtesterna som direkt efter begin, annars fel med tx_bruten.
-        self.assertIn("is distinct from txid_current()::text", sql)
+        self.assertIn("operator(pg_catalog.<>) pg_catalog.txid_current()::pg_catalog.text", sql)
         self.assertIn("raise exception 'zeus_drift_torr_fel_x: zeus_drift_tx_bruten'", sql)
         self.assertNotIn("txid_current", z.sjalvtest_block(["zeus_selftest_a"], "a", "b"))
         self.assertIn("raise exception 'zeus_drift_torr_ok_x:%'", sql)
         self.assertIn("from public.zeus_selftest_a()", sql)
+
+    def test_vakten_kan_inte_forfalskas_med_egen_txid_current_eller_search_path(self):
+        """Granskningen av 4cb86887: en fil som skapar public.txid_current() och sätter search_path = public,
+        pg_catalog fick vakten att godta en bruten transaktion. Varje anrop i vakten bär nu schemat pg_catalog, och
+        vakten sätter search_path till pg_catalog, pg_temp medan den prövar."""
+        vakt = z.TX_SPARA + "\n" + z.TX_VAKT
+        anrop = re.findall(r"([A-Za-z_.]+)\s*\(", vakt)
+        self.assertTrue(anrop)
+        for namn in anrop:
+            with self.subTest(namn=namn):
+                self.assertTrue(namn.startswith("pg_catalog.") or namn in ("coalesce", "operator"), namn)
+        self.assertNotRegex(vakt, r"(?<!pg_catalog\.)\b(txid_current|current_setting|set_config)\b")
+        self.assertNotRegex(vakt, r"::(?!pg_catalog\.)")
+        self.assertNotIn("is distinct from", vakt)
+        self.assertIn("operator(pg_catalog.<>)", vakt)
+        # search_path sätts säkert före jämförelsen och återställs efter, före självtesterna.
+        i_satt = z.TX_VAKT.index("set_config('search_path', 'pg_catalog, pg_temp', true)")
+        i_jmf = z.TX_VAKT.index("operator(pg_catalog.<>)")
+        i_ater = z.TX_VAKT.index("set_config('search_path', zeus_drift_sp, true)")
+        self.assertLess(i_satt, i_jmf)
+        self.assertLess(i_jmf, i_ater)
+        sql = z.sjalvtest_block(["zeus_selftest_a"], "ok_x", "fel_x", rader=True)
+        self.assertLess(sql.index(z.TX_VAKT % "fel_x"), sql.index("from public.zeus_selftest_a()"))
+        # Markörraden är oförändrad: ordagrant SAMARBETE.md:s form, så att md5 stämmer med tidigare kvitton.
+        self.assertEqual(z.MARKORRAD, "select set_config('zeus.drift_ja', '%s', true);")
 
     def test_sjalvtestsvaret_bara_raknevark(self):
         ok, text = z.tolka_raise(400, {"message": "ERROR: zok: zeus_selftest_a 3/3 hemlig_data\nCONTEXT"},
@@ -490,23 +530,68 @@ class Korning(unittest.TestCase):
         self.assertTrue(vantat)
 
     def test_4xx_fran_apply_ar_inget_andrat_utan_vantan(self):
+        for kod in (400, 401, 403, 404, 409, 422):
+            with self.subTest(kod=kod):
+                api = FakeApi()
+                api.apply_kod = kod
+                vantat = []
+                status, plan, godkand = status_och_plan(["131"])
+                k, _ = korning(api, vantat=vantat)
+                with self.assertRaisesRegex(z.Stopp, "inget ändrat"):
+                    k.kor(plan, godkand, status)
+                self.assertEqual(vantat, [])
+                self.assertEqual(k.kvitton, [])
+                # Listan lästes efter vägran, och bekräftade att migrationen inte står i drift.
+                post = max(i for i, a in enumerate(api.anrop) if a[1] == "POST" and a[0].endswith("/migrations"))
+                self.assertTrue(any(a[1] == "GET" and a[0].endswith("/database/migrations")
+                                    for a in api.anrop[post + 1:]))
+
+    def test_andra_4xx_ger_okant_utfall_med_fragor(self):
+        for kod in (402, 405, 408, 410, 413, 425, 429, 499):
+            with self.subTest(kod=kod):
+                api = FakeApi()
+                api.apply_kod = kod
+                vantat = []
+                status, plan, godkand = status_och_plan(["131"])
+                k, _ = korning(api, vantat=vantat)
+                with self.assertRaises(z.Stopp) as e:
+                    k.kor(plan, godkand, status)
+                self.assertIn(z.OKANT, e.exception.orsak)
+                self.assertNotIn("inget ändrat", e.exception.orsak)
+                self.assertEqual(len(vantat), z.APPLY_FRAGA_ANTAL)
+                self.assertTrue(k.kvitton[0]["utfall_okant"])
+
+    def test_klar_vagran_men_migrationen_star_i_drift_kontrolleras(self):
         api = FakeApi()
-        api.apply_kod = 400
-        vantat = []
+        api.apply_kod = 409
+        api.apply_installerar = True
         status, plan, godkand = status_och_plan(["131"])
-        k, _ = korning(api, vantat=vantat)
-        with self.assertRaisesRegex(z.Stopp, "inget ändrat"):
-            k.kor(plan, godkand, status)
-        self.assertEqual(vantat, [])
-        self.assertEqual(k.kvitton, [])
+        k, _ = korning(api)
+        k.kor(plan, godkand, status)
+        self.assertTrue(k.kvitton[0]["md5_ok"])
 
     def test_torrkorning_som_bryter_transaktionen_ar_okant_inte_inget_andrat(self):
         api = FakeApi()
         api.torr_tx_bruten = True
-        _, _, fel, _ = self.kor(["131"], api)
-        self.assertIn("utfallet är okänt", fel)
+        k, _, fel, _ = self.kor(["131", "222"], api)
+        self.assertIn(z.OKANT_TORR, fel)
         self.assertNotIn("inget ändrat", fel)
         self.assertEqual(api.applicerat, [])
+        # Ett STOPP-kvitto med okänt utfall, fast apply aldrig kördes.
+        kv = z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))
+        self.assertEqual([(x["nr"], x["okant"]) for x in kv], [("131", "torr")])
+        self.assertTrue(kv[0]["utfall_okant"])
+        self.assertEqual(kv[0]["ej_korda"], ["222"])
+        self.assertEqual(z.kvitto_sokvag(kv[0]), "docs/reviews/MIGRATION-131-DRIFT-STOPP-2026-11-07.md")
+        md = z.kvitto_md(kv[0])
+        self.assertIn("utfallet okänt efter torrkörningen", md)
+        self.assertIn(z.OKANT_TORR, md)
+        self.assertIn('"drift": "unexpected"', md)
+        rubrik, text, utkast = z.kvitto_pr_text(kv)
+        self.assertTrue(utkast)
+        self.assertIn("utfallet okänt", rubrik)
+        self.assertIn(z.OKANT_TORR, text)
+        self.assertIn("**Kördes inte:** 222", text)
 
     def test_kommalista_dar_ett_senare_nummer_stoppar_fore_apply(self):
         api = FakeApi()
@@ -686,6 +771,138 @@ class Main(unittest.TestCase):
                 with mock.patch.dict("os.environ", env, clear=True), redirect_stderr(io.StringIO()):
                     with mock.patch.object(z, "_http", side_effect=AssertionError("nätverk")):
                         self.assertEqual(z.main(["--kor"]), 1)
+
+
+class HttpUtanSvar(unittest.TestCase):
+    """Granskningen av 4cb86887: en anslutning som bryts efter att begäran skickats gav RemoteDisconnected, som
+    gick förbi _http, Korning.kor och main_kor. Nu ger varje sådant fel kod 0, alltså okänt utfall."""
+
+    def server(self, svara):
+        import socket
+        import threading
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        s.listen(5)
+        self.addCleanup(s.close)
+
+        def kor():
+            while True:
+                try:
+                    c, _ = s.accept()
+                except OSError:
+                    return
+                try:
+                    c.recv(65536)
+                    svara(c)
+                finally:
+                    c.close()
+        threading.Thread(target=kor, daemon=True).start()
+        return "http://127.0.0.1:%d/v1/projects/x/database/migrations" % s.getsockname()[1]
+
+    def test_bruten_anslutning_ger_kod_0(self):
+        import socket
+        import struct
+
+        def aterstall(c):
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        fall = {
+            "stänger utan svar": lambda c: None,
+            "återställer": aterstall,
+            "halvt svar": lambda c: c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"a"),
+            "oläsligt 200": lambda c: c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n{x}"),
+            "skräp": lambda c: c.sendall(b"inte http\r\n\r\n"),
+        }
+        for namn, svara in fall.items():
+            with self.subTest(namn=namn):
+                url = self.server(svara)
+                code, body = z._http(url, "POST", {}, {"query": "select 1", "name": "131_x"}, timeout=5)
+                self.assertEqual(code, 0, body)
+                self.assertTrue(body["message"].startswith(("nätverksfel", "oläsligt")))
+
+    def test_svar_som_kommer_fram_ar_oforandrade(self):
+        url = self.server(lambda c: c.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 15\r\n\r\n{\"message\":\"x\"}"))
+        self.assertEqual(z._http(url, "POST", {}, {}, timeout=5), (403, {"message": "x"}))
+        url = self.server(lambda c: c.sendall(b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n[]"))
+        self.assertEqual(z._http(url, "POST", {}, {}, timeout=5), (201, []))
+
+    def test_bruten_apply_i_en_kommalista_ger_kvitton_for_bada(self):
+        """131 går igenom, apply av 222 bryts med RemoteDisconnected direkt ur anropet. 222 får ett STOPP-kvitto
+        med okänt utfall efter frågorna, och 131 behåller sitt kvitto."""
+        import http.client
+        api = FakeApi()
+        anrop = api.__call__
+
+        def bryt_222(url, method="GET", headers=None, body=None, timeout=0):
+            if url.endswith("/database/migrations") and method == "POST" and body["name"].startswith("222"):
+                api.anrop.append((url, method, headers, body))
+                raise http.client.RemoteDisconnected("Remote end closed connection without response")
+            return anrop(url, method, headers, body, timeout)
+        status, plan, godkand = status_och_plan(["131", "222"])
+        vantat = []
+        k = z.Korning(z.Supabase(TOKEN, http=bryt_222), z.GitHub("gh-prov", http=bryt_222), RUN, MAIN,
+                      logg=lambda _t: None, nu=lambda: NU, vanta=vantat.append)
+        with self.assertRaises(z.Stopp) as e:
+            k.kor(plan, godkand, status)
+        self.assertIn(z.OKANT, e.exception.orsak)
+        self.assertEqual(len(vantat), z.APPLY_FRAGA_ANTAL)
+        kv = z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))
+        self.assertEqual([(x["nr"], bool(x["stopp"]), x["utfall_okant"]) for x in kv],
+                         [("131", False, False), ("222", True, True)])
+        self.assertTrue(kv[0]["md5_ok"] and kv[0]["advisors_ok"])
+        rubrik, text, utkast = z.kvitto_pr_text(kv)
+        self.assertTrue(utkast)
+        self.assertIn("**Lyckades** (alla kontroller höll): 131.", text)
+        self.assertIn("**Utfall okänt**", text)
+
+    def kor_main(self, http):
+        status, plan, godkand = status_och_plan(["131", "222"])
+        with tempfile.TemporaryDirectory() as d:
+            ut, summ = Path(d) / "out", Path(d) / "sum"
+            env = {"ZEUS_DRIFT_MIGRATION": "131,222", "ZEUS_DRIFT_PLAN": json.dumps(godkand), "GITHUB_SHA": MAIN,
+                   "GITHUB_RUN_ID": RUN, "SUPABASE_ACCESS_TOKEN": TOKEN, "GITHUB_TOKEN": "gh-prov",
+                   "GITHUB_OUTPUT": str(ut), "GITHUB_STEP_SUMMARY": str(summ)}
+            with mock.patch.dict("os.environ", env, clear=True), mock.patch.object(z, "_http", http), \
+                    mock.patch.object(z.time, "sleep", lambda _s: None), redirect_stderr(io.StringIO()), \
+                    redirect_stdout(io.StringIO()):
+                kod = z.main(["--kor"])
+            utdata = ut.read_text() if ut.exists() else ""
+            return kod, utdata, summ.read_text() if summ.exists() else ""
+
+    def test_main_kor_skriver_kvitton_aven_vid_ovantat_fel(self):
+        """Ett oväntat fel (inte ett nätverksfel) under 222 före apply: 131:s kvitto skrivs ändå ut, med 222 som
+        stoppat före apply, och jobbsammanfattningen skrivs."""
+        api = FakeApi()
+        anrop = api.__call__
+
+        def fel_222(url, method="GET", headers=None, body=None, timeout=0):
+            if body and str(body.get("query", "")).startswith("begin;") and "'222 " in body["query"]:
+                raise KeyError("oväntat")
+            return anrop(url, method, headers, body, timeout)
+        kod, utdata, summ = self.kor_main(fel_222)
+        self.assertEqual(kod, 1)
+        self.assertIn("kvitton=", utdata)
+        kv = z.kvitton_fran_json(utdata.split("kvitton=", 1)[1].strip())
+        self.assertEqual([(x["nr"], x["stopp"]) for x in kv], [("131", None)])
+        self.assertEqual(kv[0]["stopp_fore_apply"]["nr"], "222")
+        self.assertIn("oväntat fel (KeyError)", kv[0]["stopp_fore_apply"]["orsak"])
+        self.assertIn("utfall: STOPP", summ)
+
+    def test_main_kor_med_bruten_apply_skriver_bada_kvittona(self):
+        import http.client
+        api = FakeApi()
+        anrop = api.__call__
+
+        def bryt_222(url, method="GET", headers=None, body=None, timeout=0):
+            if url.endswith("/database/migrations") and method == "POST" and body["name"].startswith("222"):
+                raise ConnectionResetError(104, "Connection reset by peer")
+            if url.endswith("/database/migrations") and method == "GET" and api.applicerat and \
+                    api.applicerat[-1][0]["name"].startswith("222"):
+                raise http.client.IncompleteRead(b"")
+            return anrop(url, method, headers, body, timeout)
+        kod, utdata, _ = self.kor_main(bryt_222)
+        self.assertEqual(kod, 1)
+        kv = z.kvitton_fran_json(utdata.split("kvitton=", 1)[1].strip())
+        self.assertEqual([(x["nr"], x["utfall_okant"]) for x in kv], [("131", False), ("222", True)])
 
 
 class Workflow(unittest.TestCase):

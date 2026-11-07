@@ -30,11 +30,14 @@ Fyra lägen, ett per jobb:
   3. migrationen finns inte redan i drift (list_migrations);
   4. ett ja på drift_migration för NNN i beslutskön skrivs ut om det finns (läses, skrivs aldrig);
   5. torrkörning: begin, transaktionens id, markören, hela filen, självtesterna och ett avslutande raise, rollback.
-     Är transaktionens id ett annat vid självtesterna har transaktionen brutits: stopp med okänt utfall;
+     Är transaktionens id ett annat vid självtesterna har transaktionen brutits: ingen apply, STOPP-kvitto med
+     okänt utfall. Vakten skriver varje anrop med pg_catalog och sätter search_path säkert medan den prövar;
   6. apply: POST /v1/projects/{ref}/database/migrations (samma endpoint som apply_migration; den skriver posten i
      supabase_migrations.schema_migrations) med markörraden
      `select set_config('zeus.drift_ja', 'NNN Tobias godkände körningen i GitHub-miljön zeus-drift, run <id>', true);`
-     och filen utan sista radbrytningen, namnet NNN_<namn>. Ger apply inget säkert svar (tidsgräns, nätverk, 5xx)
+     och filen utan sista radbrytningen, namnet NNN_<namn>. Bara en tydlig vägran (400, 401, 403, 404, 409, 422)
+     som list_migrations bekräftar är "inget ändrat". Ger apply inget säkert svar (tidsgräns, bruten anslutning,
+     oläsligt svar, 5xx, andra 4xx)
      frågar flödet efter migrationen (list_migrations och den lagrade satsens md5) en begränsad tid; syns den
      inte blir det ett STOPP-kvitto med läget "okänt — kan fortfarande committas på servern";
   7. versionen i list_migrations, md5 av den lagrade satsen (statements[1]) = md5 av körtexten, en sats;
@@ -57,6 +60,7 @@ import argparse
 import base64
 import datetime
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -87,6 +91,10 @@ MAX_ANTAL = 10
 # Efter en apply utan säkert svar: fråga efter migrationen så här många gånger, med så här många sekunder emellan.
 APPLY_FRAGA_ANTAL, APPLY_FRAGA_VANTA = 10, 30
 OKANT = "okänt — kan fortfarande committas på servern, kontrollera innan omkörning"
+OKANT_TORR = "okänt — torrkörningen kan ha lämnat ändringar i drift, kontrollera innan omkörning"
+# Svar från apply som är en tydlig vägran. Bara de räknas som "inget ändrat", och först när list_migrations
+# bekräftar det. Allt annat utan 200/201 (0, 5xx, 408, 429, 499 och andra 4xx) ger okänt utfall och frågor.
+KLAR_VAGRAN = frozenset((400, 401, 403, 404, 409, 422))
 # Självtestsvaret: en migration kan skapa många självtester (252 har 19), så svaret kortas inte under 4000 tecken.
 SVAR_MAX = 4000
 TORR_OK, TORR_FEL = "zeus_drift_torr_ok", "zeus_drift_torr_fel"
@@ -127,14 +135,24 @@ def _http(url, method="GET", headers=None, body=None, timeout=120):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read()
-            return r.status, (json.loads(raw) if raw else None)
+            status = r.status
+        try:
+            return status, (json.loads(raw) if raw else None)
+        except ValueError:
+            # Ett svar som inte går att läsa är inget säkert svar.
+            return 0, {"message": "oläsligt svar (HTTP %s)" % status}
     except urllib.error.HTTPError as e:
-        raw = e.read()
+        try:
+            raw = e.read()
+        except (http.client.HTTPException, OSError):
+            return 0, {"message": "nätverksfel: %s" % type(e).__name__}
         try:
             return e.code, json.loads(raw)
         except Exception:
             return e.code, {"message": raw.decode("utf-8", "replace")[:500]}
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (urllib.error.URLError, TimeoutError, http.client.HTTPException, OSError) as e:
+        # Tidsgräns, nätverksfel och en anslutning som bryts efter att begäran skickats (RemoteDisconnected,
+        # ConnectionResetError, IncompleteRead): utfallet är okänt, kod 0.
         return 0, {"message": "nätverksfel: %s" % type(e).__name__}
 
 
@@ -259,7 +277,12 @@ def sjalvtester(text):
     return ut
 
 
-_DOLLAR = re.compile(r"\$([A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$")
+# Postgres räknar varje byte 0x80-0xFF som en bokstav i ett namn och i en dollar-tagg, alltså varje tecken utanför
+# ASCII, även astrala tecken (scan.l: ident_start, ident_cont, dolq_start, dolq_cont).
+_ICKE_ASCII = "\\u0080-\\U0010ffff"
+_DOLLAR = re.compile(r"\$([A-Za-z_%s][A-Za-z0-9_%s]*)?\$" % (_ICKE_ASCII, _ICKE_ASCII))
+# Ett tecken som fortsätter ett namn (ident_cont). Står ett sådant före $ eller E' hör $ eller E till namnet.
+_NAMNTECKEN = re.compile(r"[A-Za-z0-9_$%s]" % _ICKE_ASCII)
 # Satser som styr transaktionen. En sådan sats på toppnivå i filen skulle committa (eller avsluta) torrkörningens
 # begin innan det avslutande raise, så att ändringarna blev kvar i drift. "commit prepared" och "rollback prepared"
 # fångas av commit och rollback.
@@ -298,7 +321,7 @@ def sql_skelett(text):
             ut.append(blank(text[i:j]))
             i = j
         elif c == "'":
-            e_strang = i > 0 and text[i - 1] in "eE" and (i < 2 or not re.match(r"[A-Za-z0-9_$]", text[i - 2]))
+            e_strang = i > 0 and text[i - 1] in "eE" and (i < 2 or not _NAMNTECKEN.match(text[i - 2]))
             j = i + 1
             while True:
                 if j >= n:
@@ -326,7 +349,7 @@ def sql_skelett(text):
                 break
             ut.append(blank(text[i:j + 1]))
             i = j + 1
-        elif c == "$" and not (i > 0 and re.match(r"[A-Za-z0-9_\u0080-\uffff$]", text[i - 1])):
+        elif c == "$" and not (i > 0 and _NAMNTECKEN.match(text[i - 1])):
             m = _DOLLAR.match(text, i)
             if not m:
                 ut.append(c)
@@ -493,7 +516,7 @@ def sjalvtest_block(tester, ok_ord, fel_ord, rader=False):
             " else nfel || ' av ' || n || ' rader inte ok' end; end if;\n"
             % (t, t, t))
     return ("do $zeus_drift_kontroll$\n"
-            "declare n bigint; nfel bigint; sammanf text := %s; fel text := '';\n"
+            "declare n bigint; nfel bigint; sammanf text := %s; fel text := ''; zeus_drift_sp text;\n"
             "begin\n%s%s"
             "  if fel = '' then raise exception '%s:%%', sammanf; end if;\n"
             "  raise exception '%s:%% |%%', sammanf, fel;\n"
@@ -513,9 +536,17 @@ def torrkorning_sql(kortext, tester, ok_ord, fel_ord):
 
 
 TX_BRUTEN = "zeus_drift_tx_bruten"
-TX_SPARA = "select set_config('zeus.drift_torr_tx', txid_current()::text, true);"
-TX_VAKT = ("  if coalesce(current_setting('zeus.drift_torr_tx', true), '') is distinct from txid_current()::text then\n"
-           "    raise exception '%s: " + TX_BRUTEN + "';\n  end if;\n")
+# Vakten skriver varje funktion, operator och typ med schemat pg_catalog och sätter search_path till
+# pg_catalog, pg_temp medan den prövar (pg_temp söks aldrig efter funktioner eller operatorer). En fil som skapar
+# public.txid_current() eller sätter search_path = public, pg_catalog kan då inte förfalska jämförelsen. Den
+# tidigare search_path återställs före självtesterna, så att de körs som förut.
+TX_SPARA = ("select pg_catalog.set_config('zeus.drift_torr_tx', pg_catalog.txid_current()::pg_catalog.text, true);")
+TX_VAKT = ("  zeus_drift_sp := pg_catalog.current_setting('search_path');\n"
+           "  perform pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);\n"
+           "  if coalesce(pg_catalog.current_setting('zeus.drift_torr_tx', true), '') operator(pg_catalog.<>)"
+           " pg_catalog.txid_current()::pg_catalog.text then\n"
+           "    raise exception '%s: " + TX_BRUTEN + "';\n  end if;\n"
+           "  perform pg_catalog.set_config('search_path', zeus_drift_sp, true);\n")
 
 
 def _rakneverk(text):
@@ -670,7 +701,7 @@ def agarens_ja(sb, nr):
 # ---------------------------------------------------------------- jobbet kor
 
 class Korning:
-    def __init__(self, sb, gh, run_id, main, logg=print, nu=None, vanta=time.sleep):
+    def __init__(self, sb, gh, run_id, main, logg=print, nu=None, vanta=None):
         if not RUN_ID.match(str(run_id)):
             raise Stopp("ogiltigt run-id")
         if not SHA.match(main or ""):
@@ -683,7 +714,7 @@ class Korning:
             logg(text)
         self.logg = _logg
         self.nu = nu or (lambda: datetime.datetime.now(datetime.timezone.utc))
-        self.vanta = vanta
+        self.vanta = vanta or (lambda sekunder: time.sleep(sekunder))
         self.kvitton = []
         nonce = secrets.token_hex(16)
         self.torr_ok, self.torr_fel = TORR_OK + "_" + nonce, TORR_FEL + "_" + nonce
@@ -699,7 +730,7 @@ class Korning:
                 r = self.sb.rader("select count(*)::int as n from supabase_migrations.schema_migrations"
                                   " where name = %s and md5(statements[1]) = %s" % (lit(namn), lit(md5_varde)))
                 return bool(r and (r[0].get("n") or 0) > 0)
-        except Stopp:
+        except Exception:  # noqa: BLE001 — ett läsfel räknas som "syns inte än"
             return False
         return False
 
@@ -736,14 +767,25 @@ class Korning:
         for i, p in enumerate(plan):
             try:
                 fore = self.en(p, godkand_av, fore, status)
-            except Stopp as e:
+            except Exception as e:  # noqa: BLE001 — även ett oväntat fel ska ge kvitton för det som redan gjorts
+                if isinstance(e, Stopp):
+                    orsak = e.orsak
+                else:
+                    orsak = "oväntat fel (%s) under %s; apply kördes inte" % (type(e).__name__, p["nr"])
+                    if self.kvitton and self.kvitton[-1]["nr"] == p["nr"]:
+                        # Felet kom efter apply; en() sätter då själv stoppet, men för säkerhets skull:
+                        self.kvitton[-1]["stopp"] = self.kvitton[-1]["stopp"] or "oväntat fel efter apply (%s)" % (
+                            type(e).__name__)
+                        orsak = self.kvitton[-1]["stopp"]
                 # Kvitto-PR:en ska visa vilka nummer som lyckades, vilket som stoppade och vilka som inte kördes.
                 if self.kvitton:
                     sista = self.kvitton[-1]
                     sista["ej_korda"] = [q["nr"] for q in plan[i + 1:]]
                     if sista["nr"] != p["nr"]:
-                        sista["stopp_fore_apply"] = {"nr": p["nr"], "orsak": e.orsak}
-                raise
+                        sista["stopp_fore_apply"] = {"nr": p["nr"], "orsak": orsak}
+                if isinstance(e, Stopp):
+                    raise
+                raise Stopp(orsak) from None
 
     def en(self, p, godkand_av, fore, status):
         nr, namn = p["nr"], p["namn"]
@@ -764,37 +806,63 @@ class Korning:
         code, body = self.sb.fraga(torrkorning_sql(kortext, p["sjalvtester"], self.torr_ok, self.torr_fel))
         ok, torr = tolka_raise(code, body, self.torr_ok, self.torr_fel)
         self.logg("%s torrkörning: %s %s" % (nr, "ok" if ok else "FEL", torr))
+        k = {"nr": nr, "namn": namn, "fil": p["fil"], "main": self.main, "run_id": self.run_id,
+             "godkand_av": godkand_av, "fil_sha256": p["sha256"], "md5": md5(kortext), "sha256": sha256(kortext),
+             "marke": marke(nr, self.run_id), "torr": torr, "installerad": self.nu(), "stopp": None,
+             "ja_fraga": ja_id, "advisors_fore": hinkar_text(fore)}
         if TX_BRUTEN in torr:
-            raise Stopp("torrkörningen av %s bröt sin transaktion (filen styr transaktionen själv); utfallet är "
-                        "okänt, ändringar kan ha blivit kvar i drift. Kontrollera innan omkörning" % nr)
+            # Filen bröt torrkörningens transaktion: det som kom före brottet kan vara committat. Apply körs inte,
+            # och det blir ett STOPP-kvitto med okänt utfall.
+            k["utfall_okant"], k["okant"] = True, "torr"
+            k["stopp"] = ("torrkörningen av %s bröt sin transaktion (filen styr transaktionen själv); apply kördes "
+                          "inte; %s" % (nr, OKANT_TORR))
+            self.kvitton.append(k)
+            raise Stopp(k["stopp"])
         if not ok or not alla_godkanda(torr, p["sjalvtester"]):
             raise Stopp("torrkörningen av %s misslyckades: %s; inget ändrat" % (nr, torr))
         # Apply.
         nodstopp(self.sb)
         t0 = self.sb.rader("select clock_timestamp()::text as t")[0]["t"]
-        code, body = self.sb.apply(kortext, namn, "zeus-drift-godkand-%s-%s" % (nr, self.run_id))
-        k = {"nr": nr, "namn": namn, "fil": p["fil"], "main": self.main, "run_id": self.run_id,
-             "godkand_av": godkand_av, "fil_sha256": p["sha256"], "md5": md5(kortext), "sha256": sha256(kortext),
-             "marke": marke(nr, self.run_id), "torr": torr, "installerad": self.nu(), "stopp": None,
-             "ja_fraga": ja_id, "advisors_fore": hinkar_text(fore)}
-        if code not in (200, 201):
-            if code == 0 or code >= 500:
-                # Inget säkert svar (tidsgräns, nätverk, 5xx): frågan kan fortfarande köra på servern och committa
-                # senare. Flödet säger därför aldrig "inget ändrat" här. Det frågar efter migrationen en begränsad
-                # tid; syns den fortsätter kontrollerna, annars blir det ett STOPP-kvitto med okänt utfall.
-                self.logg("%s: apply gav inget säkert svar (HTTP %s); frågar efter migrationen i upp till %d s" % (
-                    nr, code, APPLY_FRAGA_ANTAL * APPLY_FRAGA_VANTA))
-                if not self.syns_efter_apply(namn, k["md5"]):
-                    k["utfall_okant"] = True
-                    k["stopp"] = ("apply av %s gav inget säkert svar (HTTP %s) och migrationen syns inte efter %d s; "
-                                  "%s" % (nr, code, APPLY_FRAGA_ANTAL * APPLY_FRAGA_VANTA, OKANT))
-                    self.kvitton.append(k)
-                    raise Stopp(k["stopp"])
-            elif not any(m.get("name") == namn for m in self.sb.migrationer()):
-                # Servern svarade med ett fel (4xx): den har avvisat eller rullat tillbaka anropet. Kan listan inte
-                # läsas stoppar migrationer() med sitt eget fel, utan "inget ändrat".
-                raise Stopp("apply av %s misslyckades (HTTP %s): %s; inget ändrat" % (nr, code, sakert_fel(body)))
-            self.logg("%s: apply svarade HTTP %s men migrationen står i drift; kontrollerna körs" % (nr, code))
+        try:
+            code, body = self.sb.apply(kortext, namn, "zeus-drift-godkand-%s-%s" % (nr, self.run_id))
+        except Exception as e:  # noqa: BLE001 — vilket fel som helst i anropet ger okänt utfall, aldrig ett avbrott
+            code, body = 0, {"message": "oväntat fel i anropet: %s" % type(e).__name__}
+        k["installerad"] = self.nu()
+        try:
+            if code not in (200, 201):
+                listad = None
+                if code in KLAR_VAGRAN:
+                    try:
+                        listad = any(m.get("name") == namn for m in self.sb.migrationer())
+                    except Stopp:
+                        listad = None   # listan kunde inte läsas: inget är bekräftat
+                    if listad is False:
+                        # Servern vägrade tydligt (400, 401, 403, 404, 409, 422), och listan bekräftar att
+                        # migrationen inte står i drift.
+                        raise Stopp("apply av %s misslyckades (HTTP %s): %s; inget ändrat" % (
+                            nr, code, sakert_fel(body)))
+                if not listad:
+                    # Inget säkert svar (tidsgräns, bruten anslutning, 5xx, 408, 429, 499 och andra 4xx, eller en
+                    # vägran som listan inte kunde bekräfta): frågan kan fortfarande köra på servern och committa
+                    # senare. Flödet säger därför aldrig "inget ändrat" här. Det frågar efter migrationen en
+                    # begränsad tid; syns den fortsätter kontrollerna, annars blir det ett STOPP-kvitto med okänt
+                    # utfall.
+                    self.logg("%s: apply gav inget säkert svar (HTTP %s); frågar efter migrationen i upp till %d s"
+                              % (nr, code, APPLY_FRAGA_ANTAL * APPLY_FRAGA_VANTA))
+                    if not self.syns_efter_apply(namn, k["md5"]):
+                        k["utfall_okant"], k["okant"] = True, "apply"
+                        k["stopp"] = ("apply av %s gav inget säkert svar (HTTP %s) och migrationen syns inte efter "
+                                      "%d s; %s" % (nr, code, APPLY_FRAGA_ANTAL * APPLY_FRAGA_VANTA, OKANT))
+                        self.kvitton.append(k)
+                        raise Stopp(k["stopp"])
+                self.logg("%s: apply svarade HTTP %s men migrationen står i drift; kontrollerna körs" % (nr, code))
+        except Stopp:
+            raise
+        except Exception as e:  # noqa: BLE001 — apply är skickad; ett oväntat fel här ger okänt utfall
+            k["utfall_okant"], k["okant"] = True, "apply"
+            k["stopp"] = "oväntat fel (%s) efter att apply av %s skickats; %s" % (type(e).__name__, nr, OKANT)
+            self.kvitton.append(k)
+            raise Stopp(k["stopp"]) from None
         self.kvitton.append(k)
         try:
             version = [m for m in self.sb.migrationer() if m.get("name") == namn]
@@ -912,7 +980,15 @@ def kvitto_md(k):
             return text
         return "**inte godkänd**" if stopp else "inte kontrollerad"
 
-    if stopp and k.get("utfall_okant"):
+    if stopp and k.get("utfall_okant") and k.get("okant") == "torr":
+        lines = ["# STOPP: migration %s, utfallet okänt efter torrkörningen (%s)" % (k["nr"], datum_av(k)), "",
+                 "**Det här kvittot är inget godkännande och ska inte mergas som ett lyckat kvitto.** "
+                 "Torrkörningen bröt sin egen transaktion (vakten med transaktionens id), så det som filen gjorde "
+                 "före brottet kan vara committat. Apply kördes inte: %s." % stopp, "",
+                 "- Läge: **%s**." % OKANT_TORR,
+                 "- Numret står kvar under `ej_i_drift` i `STATUS.json`. Senare nummer i samma körning kördes inte.",
+                 "- Claude kontrollerar DDL-loggen och schemat innan någon kör om.", ""]
+    elif stopp and k.get("utfall_okant"):
         lines = ["# STOPP: migration %s, utfallet okänt (%s)" % (k["nr"], datum_av(k)), "",
                  "**Det här kvittot är inget godkännande och ska inte mergas som ett lyckat kvitto.** "
                  "`zeus-drift-godkand` skickade apply men fick inget säkert svar, och migrationen syntes inte i "
@@ -1131,6 +1207,10 @@ def kvitton_fran_json(text):
                 "|", "/").replace("\n", " ").replace("`", "'"))[:SVAR_MAX]}
         if d.get("utfall_okant") is True and not d.get("stopp"):
             raise Stopp("kvittot har okänt utfall men inget stopp")
+        if d.get("okant") not in (None, "apply", "torr") or (d.get("okant") and d.get("utfall_okant") is not True):
+            raise Stopp("kvittot har ett ogiltigt fält okant")
+        if d.get("utfall_okant") is True and d.get("okant") is None:
+            d["okant"] = "apply"
         for falt in ("md5_ok", "sjalvtest_ok", "ddl_ok", "advisors_ok", "incident", "utfall_okant"):
             d[falt] = d.get(falt) is True
         ut.append(d)
@@ -1190,7 +1270,8 @@ def kvitto_pr_text(kvitton):
             text.append("- **Stoppade efter apply** (installerad, står kvar under `ej_i_drift`): %s: %s." % (
                 k["nr"], k["stopp"]))
         for k in okanda:
-            text.append("- **Utfall okänt** (%s): %s: %s." % (OKANT, k["nr"], k["stopp"]))
+            text.append("- **Utfall okänt** (%s): %s: %s." % (OKANT_TORR if k.get("okant") == "torr" else OKANT,
+                                                            k["nr"], k["stopp"]))
         if fore:
             text.append("- **Stoppade före apply** (inte installerat): %s: %s." % (fore["nr"], fore["orsak"]))
         if ej:
@@ -1297,17 +1378,22 @@ def main_kor():
             raise Stopp("planen från jobbet forbered saknas")
         status = json.loads(STATUS.read_text(encoding="utf-8"))
         plan = forbered(nummer, status)
-        sb = Supabase(token)
-        gh = GitHub(os.environ.get("GITHUB_TOKEN", ""))
+        sb = Supabase(token, http=_http)
+        gh = GitHub(os.environ.get("GITHUB_TOKEN", ""), http=_http)
         d = Korning(sb, gh, os.environ.get("GITHUB_RUN_ID", ""), _main_sha())
         d.kor(plan, godkand_plan, status)
-    except Stopp as e:
-        print("STOPP: " + e.orsak, file=sys.stderr)
+    except Exception as e:  # noqa: BLE001 — kvittona som redan finns skrivs alltid ut
+        orsak = e.orsak if isinstance(e, Stopp) else "oväntat fel (%s)" % type(e).__name__
+        print("STOPP: " + orsak, file=sys.stderr)
         if d is not None:
-            d.loggrader.append("STOPP: " + e.orsak)
+            d.loggrader.append("STOPP: " + orsak)
         kod = 1
     if d is not None and d.kvitton:
-        _skriv_utdata("kvitton", kvitton_till_json(d.kvitton))
+        try:
+            _skriv_utdata("kvitton", kvitton_till_json(d.kvitton))
+        except Exception as e:  # noqa: BLE001
+            print("FEL: kvittona kunde inte skrivas ut (%s)" % type(e).__name__, file=sys.stderr)
+            kod = 1
     rader = ["## Zeus drift efter godkännande: körningen", ""]
     rader += ["- %s" % _maska(l)[:300] for l in (d.loggrader if d else [])[-60:]]
     rader.append("- utfall: %s" % ("STOPP" if kod else "ok"))
