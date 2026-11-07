@@ -17,7 +17,99 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 [`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
 regel om hur planen får användas (nedan).
 
-**Senast uppdaterad:** 2026-11-07, main `75c1fa61` (hela kedjan i drift, kvitto för 237 mergat). Tider i svensk tid.
+**Senast uppdaterad:** 2026-11-07 16:45, main `82531c64` (överlämning från Claude till Codex, se nedan). Tider i svensk tid.
+
+
+## Överlämning från Claude till Codex (2026-11-07 16:45)
+
+**Beslut Tobias 2026-11-07 16:38:** Codex tar över ägandeskapet för Zeus som samordnare och byggare. Claude startar
+inga nya uppdrag, byggare eller schemalagda pass och mergar ingenting själv. Claudes roll är bara oberoende granskare
+när Codex eller Tobias ber om det (första uppgiften: #643 på head `a12cfc2`). Där den här filen eller
+`docs/OVERLAMNING.md` säger att Claude är koordinator gäller detta beslut i stället.
+
+### I drift i dag (alla med Tobias ja i `DRIFT_JA.json`)
+
+| Migration / ändring | I drift | Körning | Kvitto |
+|---|---|---|---|
+| 240 Bygge i importerat repo | 12:44 | run 42369386473 | #631 (mergad) |
+| 263 Baslinjen ryms, mall v2 | 13:05 | run 42370918870 | #632 (mergad) |
+| 261 Incidentutredning | 13:06 | run 42370918870 | #632 (mergad) |
+| 262 Beteendevakten | 13:38 | run 42373329539 | #635 (mergad) |
+| 264 Stillastående reservationer släpps som `osaker` | ~16:33 | run 42386439628 | **#641 öppen** (se nedan) |
+| Växeln v19 (från main `d59abbdf`, #624) | 14:25 | edge deploy | – |
+| Växeln **v20** (från main `dca6e4f7`, #638 OpenAI-fix) | 15:07 | edge deploy, alla 6 filer byte för byte lika med main | – |
+
+Advisors efter 262: 15/0/152/1. 264 deklarerar +1 (`zeus_reservation_angra`) → 15/0/153/1.
+
+### Läge per PR
+
+- **#641 Kvitto 264** (öppnad av workflowets token, head `ce9f29a0`): Claudes verifieringsagent kontrollerar körningen
+  (md5, självtest 9/9, advisors) och får igång CI, men **mergar inte**. Codex/Tobias mergar efter grön CI. De 11
+  reservationerna (68,97 kr) blir `osaker` först vid beteendevaktens nästa körning (minut 41); totaltaket ska vara
+  oförändrat. Kontrollera efter 17:41.
+- **#639 265 Ägarens avsikt** (C-listad, head `df71b4ae`): oberoende NACK på `a7f1300f` (P1 Proceed befordrade
+  modelltext till avsikt; P2 en väntande del stoppade senare delar). Rättat i `df71b4ae` enligt Codex förslag
+  (Proceed sparar aldrig avsikt; citat är underlag i den samlade frågan; ägaren bekräftar med `N: bekräfta`;
+  nya planer kräver `beror_pa`). Qodo: inga öppna fynd. **Deltagranskning pågår** (Claude-granskaren). Tobias
+  mergar och ger ja för drift; ingen DRIFT_JA-rad finns. Vid drift skapas 0 frågor (inget aktivt projekt har baslinje)
+  och Polymorphic får avsikterna hemsida = ja och adminsida = ja med två kanvaskort.
+- **#642 266 (Codex)**: Codex egen 266. Claude hade parallellt börjat på samma problem på grenen
+  `claude/266-utredning-verktyg` (ingen PR öppnas; grenen pushas som WIP för jämförelse). Rotorsaken som Claude fann:
+  261:s `zeus_utredning_valj_modell`/`zeus_utredning_anropbar` låser försök 2 till openai/gpt-6.1-sol, som växeln inte
+  kan skicka verktyg till (`OPENAI_CHAT_VERKTYG` i `core.ts` har bara gpt-6-luna). Resultat: 409 `ingen_modell` (tidigare
+  502/`modell_last`). 26 ärenden har misslyckat försök 2 och står öppna eftersom `utredning.max_forsok` = 2.
+- **#643 Vercel ignoreCommand (Codex)**: väntar på Claudes oberoende granskning.
+- **Äldre öppna, ej aktiva:** #567, #565, #562, #559 (väntar Tobias), drafts #558, #557, #556, #555, #552 (vilande).
+
+### Mergat i dag efter 12:00 (Claude)
+
+#627, #628, #625, #630, #631, #632, #629, #635 (263/240/261/262 med kvitton), #638 (OpenAI-fix i växeln), #634
+(knappen *Starta ny baslinje*), #637 (264, på Tobias "merge 637"), #640 (DRIFT_JA 264, på Tobias "merge 640").
+
+### Pågående agenter (Claude) vid överlämningen
+
+1. Verifiering av 264 och kvittot #641 – slutar utan merge.
+2. Deltagranskning av #639 på `df71b4ae` – lämnar ACK/NACK som rapport.
+3. Byggaren för Claudes 266 – stoppad, pushar WIP utan PR.
+
+Inga andra agenter körs. Inga byggare startas.
+
+### Väntar på Tobias
+
+- **#639 (265):** merge och ja för drift efter ACK och grön CI.
+- **29fe1750** i beslutskön: svara **Nej** (Polymorphics baslinje v1); därefter *Starta ny baslinje* under Under huven
+  för Polymorphic (knappen finns sedan #634).
+- **Import av Mingle och Aurefold** via Cockpit (appen Zeus byggare är installerad 12:49).
+- **Polymorphic-historik** (Drive-mappens 0.3-dokument m.m.) till `docs/poly/historik/` – inget beslut än.
+- **Zeus egen cell (afd516a2)** är pausad tills 261 och 262 är i drift och beteendevakten är grön; vakten var röd
+  13:41 (leverans, ci_samma, reservation, cron_utan_resultat, teknisk_fraga).
+
+### Schemalagda pass som måste flyttas
+
+Claude har stängt av sina tre timpass (16:40). De är *inaktiverade*, inte borttagna:
+
+| Pass | trigger | Schema (UTC) | Vad det gjorde |
+|---|---|---|---|
+| Beslutskön: verkställ drift och övrigt efter ja | `trig_01Wc72Gd16S2xzSvD33auEEg` | `25 * * * *` | Läser ja-frågor och larm, kör `zeus_audit_rapportera` (advisors, ci_main, paritet, roadmap) |
+| Zeus roadmap: keep building | `trig_01MYiY6aUrvhwdEdhLxeZVRt` | `20 */2 * * *` | Driver kedjan och startar nästa roadmappost |
+| Uppdatera Zeus läge-dashboarden | `trig_01KaH5r6wQLpERf5PBYcGHMe` | `7 * * * *` | Bygger om `arbete` i artefakten "Zeus läge" (dataset version 332) |
+
+Om Codex vill behålla funktionen behöver audit-rapporteringen (`zeus_audit_extern`) och dashboarden nya ägare;
+annars blir de inaktuella. Ett fjärde pass, *Mingle Instagram- och Facebook-publicering*, är inte Zeus och lämnas
+orört (det publicerar inte efter 8 november).
+
+### Kända risker
+
+- **Utredningar (261) misslyckas på försök 2** tills 266 är i drift (se #642).
+- **Byggarvalet** kan fortfarande välja gpt-6.1-sol/astra för verktygsbyggen (Qodo High på #638); i dag finns 0 öppna
+  byggordrar låsta till openai. Responses API-adapter för OpenAI saknas.
+- **DDL-vakten (253)** öppnar ett incidentärende för varje körning via `zeus-drift-godkand` eftersom den inte känner
+  `DRIFT_JA.json` (känt brus; följer 264 också).
+- **Kvitto-PR:er från workflowets token får ingen CI** – de måste stängas och öppnas av kontot.
+- **Beteendevakten** visar 0 godkända byggordrar och 25 misslyckade försök senaste 24 h; lärandet körs först 04:20.
+- **Disk i Claudes container** var full 15:35 (städad till ~6 GB). En testdatabas i bruk raderades av misstag vid
+  städningen (ingen driftpåverkan).
+- **Huvudutcheckningen** `/home/user/project-zeus` står mitt i en merge på `claude/regel-migrationer`; den har inte rörts.
 
 ## Fungerar (i drift)
 
