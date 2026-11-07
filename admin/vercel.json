@@ -3,9 +3,11 @@
   "git": {
     "deploymentEnabled": {
       "zeus/b-*": false,
-      "zeus/*": false
+      "zeus/*": false,
+      "claude/*": false
     }
   },
+  "ignoreCommand": "base=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; git cat-file -e \"$base^{commit}\" && git diff --quiet \"$base\" HEAD -- .",
   "headers": [
     {
       "source": "/(.*)",
