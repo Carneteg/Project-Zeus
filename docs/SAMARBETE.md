@@ -209,9 +209,10 @@ båda sidorna.
    `zxxxmxrhvhxpvgqebqhb` är den enda sanningen. Det som bara finns i en
    chatt, en Site eller en lokal kopia gäller inte förrän det ligger där.
    Inget annat Supabase-projekt rörs, inte ens för att titta.
-2. **Passlogg.** Den som avslutar ett pass skriver i passloggen nedan vad som
+2. **Passlogg.** Den som avslutar ett skrivande pass skriver i passloggen nedan vad som
    gjorts och vad som återstår. En anteckning per pass, nyast längst ned,
-   med datum och vem som skrev den.
+   med datum och vem som skrev den. En oberoende läsgranskare lämnar i stället passanteckning,
+   lärdomar, testbevis och faktisk ACK/NACK på exakt head i PR-kommentar utan filändringar.
 3. **En exekverare.** Det får bara finnas en som kör uppdrag ur kön. När
    molnagenten går live stängs den lokala workern av: nödstoppet för
    `tobias-pc-1` slås av och `uninstall-autostart.bat` körs på PC:n. Två
