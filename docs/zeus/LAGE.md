@@ -17,70 +17,56 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 [`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
 regel om hur planen får användas (nedan).
 
-**Senast uppdaterad:** 2026-11-07, main `8d366739` (243 i drift).
+**Senast uppdaterad:** 2026-11-07, main `75c1fa61` (hela kedjan i drift, kvitto för 237 mergat). Tider i svensk tid.
 
 ## Fungerar (i drift)
 
-- Migrationerna i `i_drift` i STATUS.json, senast 245 (tak per körning), 246 (mergevakten), 255 och 243
-  (projektkanvasen, 2026-11-07 genom `zeus-drift-godkand`, run 42331634676; kvitto
-  `docs/reviews/MIGRATION-243-DRIFT-2026-11-07.md`).
-- Växeln och nyckelkontrollen, med elva leverantörer i arbetsytan `projekt`.
-- Molnexekveraren, schemalagda jobb och Kommandobryggan på Vercel från main.
+Hela kedjan kom i drift 2026-11-07 genom `zeus-drift-godkand`, med Tobias ja i
+`supabase/migrations/DRIFT_JA.json`, en migration i taget och med kvitto för varje. Advisors efter kedjan: 15/0/152/1.
 
-## Under utveckling
+| Migration | I drift (svensk tid) | Körning | Kvitto (PR) |
+|---|---|---|---|
+| 243 Projektkanvasen | 03:57 | run 42331634676 | [`MIGRATION-243`](../reviews/MIGRATION-243-DRIFT-2026-11-07.md) (#605) |
+| 247 Jev i typade beslut | 04:42 | run 42335172157 | [`MIGRATION-247`](../reviews/MIGRATION-247-DRIFT-2026-11-07.md) (#607) |
+| 248 Nyckel till en annan arbetsyta | 06:33 | run 42343226897 | [`MIGRATION-248`](../reviews/MIGRATION-248-DRIFT-2026-11-07.md) (#611) |
+| 249 Kostnad per order och miljöfel | 07:10 | run 42345766521 | [`MIGRATION-249`](../reviews/MIGRATION-249-DRIFT-2026-11-07.md) (#614) |
+| 251 Nästa åtgärd vid fel | 07:10 | run 42345766521 | [`MIGRATION-251`](../reviews/MIGRATION-251-DRIFT-2026-11-07.md) (#614) |
+| 250 Källåtkomst | 07:11 | run 42345766521 | [`MIGRATION-250`](../reviews/MIGRATION-250-DRIFT-2026-11-07.md) (#614) |
+| 252 Inga småtak | 07:12 | run 42345766521 | [`MIGRATION-252`](../reviews/MIGRATION-252-DRIFT-2026-11-07.md) (#614) |
+| 253 Beslutsrouting | 07:32 | run 42347422400 | [`MIGRATION-253`](../reviews/MIGRATION-253-DRIFT-2026-11-07.md) (#617) |
+| 237 Projektimport och baslinje | 07:49 | run 42348610864 | [`MIGRATION-237`](../reviews/MIGRATION-237-DRIFT-2026-11-07.md) (#619) |
 
-**Mergat till main men inte i drift** (i ordningen de ska köras):
+Dessutom finns i drift allt annat i `i_drift` i STATUS.json (bland annat 245, 246 och 255), Växeln och
+nyckelkontrollen, molnexekveraren, schemalagda jobb och Kommandobryggan på Vercel från main. Inga migrationer i
+kedjan väntar på drift; `ej_i_drift` har bara 131 och 222.
 
-| Ordning | Migration | Vad den gör |
-|---|---|---|
-| 1 | 247 | Jev i klassen `typat_beslut`; växeln driftsätts om efteråt |
-| 2 | 248 | Ägaren kopierar en nyckel till en annan arbetsyta utan att se värdet |
-| 3 | 249 | Kostnad per order är summan av alla försök; miljöfel räknas inte mot modellen |
-| 4 | 251 | Nästa åtgärd vid fel: en utredningsorder i stället för stopp |
-| 5 | 250 | Planeraren läser projektets repo; en saknad källa blir ett uppdrag, inte ett avslag |
-| 6 | 252 | Molnkostnaden räknas in i det gemensamma månadstaket |
-| 7 | 253 | Beslutskön bara för affärsbeslut och ägaråtgärder; tekniska händelser blir ärenden |
-| 8 | 237 | Projektimport med baslinjeanalys (Mingle, Aurefold), efter rättningen av självtestet |
+**Klart efter 247:** växeln (`supabase/functions/vaxel`) är driftsatt om som v18 från main `90c53796`.
 
-Varje nummer anger i STATUS.json vilka advisors det väntas ge ("Advisors väntas bli a/b/c/d från e/f/g/h"), och
-baslinjen före en körning är värdet som STATUS.json registrerat för den senaste i `i_drift` (`docs/zeus/DRIFT.md`).
+**Budget (Tobias 2026-11-07):** totaltaket står kvar på 10 000 kr i månaden (migration 255) och är sedan 252 det
+enda penningtaket i databasen. Codex-ordrarna #603 och #610 har tillsammans en egen ram på högst 2 500 kr, och den
+första piloten, i projektet Polymorphic, högst cirka 300 kr.
 
-Ordningen är den som självtesterna har provkört (`tests/db/selftest.sh`: 251 före 250, 252 före 253). 253 körs sist av 247–253
-och kräver Tobias ja på `drift_migration` högst 24 timmar före körningen. 250 spärrar om 251 saknas,
-och 253 spärrar om 252 saknas.
+## Öppet
 
-**Hur de kommer i drift:** genom workflowet i PR #596 (`zeus-drift-godkand.yml`). Varje körning gör en
-torrkörning, väntar på Tobias godkännande i GitHub-miljön `zeus-drift`, kör migrationen, självtesterna och
-advisors, och öppnar en kvitto-PR. Läget för #596: två oberoende granskningar har gett NACK (`c4b3aad5`:
-torrkörningen rullade inte tillbaka en fil med egen `commit`; `4cb86887`: ett tappat anslutningsfel under
-körningen gav inget kvitto). Rättningarna av den andra byggs. Därefter en ny oberoende granskning; workflowet
-är C-listat, så Tobias mergar.
+- **#603**, Cockpit-pilot med modellöverlämning och säker återhämtning (pilotprojekt Polymorphic, högst cirka 300 kr).
+- **#610**, projektbehov, lösningsdialog och ägarens forcerande push. #603 och #610 delar ramen på 2 500 kr.
+- **Importknappen i Cockpit** för Mingle och Aurefold byggs i en egen PR (`sites-admin/`). Importen görs genom den,
+  med baslinjerapporter som blir frågor i beslutskön.
+- **Pilot efter 253:** 72 timmar där beslutskön bara får affärsfrågor och ägaråtgärder.
 
-## Väntar på Tobias
+## Uppföljningar
 
-1. Merga #598 (pekarna till den här filen i `AGENTS.md` och `CLAUDE.md`; ACK och grön CI, C-listad).
-2. Merga #596 när den har ACK och grön CI (eller säg "merge 596").
-3. Miljön `zeus-drift` i GitHub (Settings → Environments): Carneteg som obligatorisk granskare, bara grenen
-   `main`, och `SUPABASE_ACCESS_TOKEN` som miljöhemlighet.
-4. Godkänn varje körning i ordningen ovan, och svara ja på `drift_migration` före 253.
-5. Appens id och nyckel för Zeus byggare i miljön `zeus-cloud`, så att 250 kan läsa privata projektrepon.
-
-## Nästa steg
-
-1. #596: rättningarna, ny oberoende granskning, Tobias merge.
-2. Drift av de åtta återstående migrationerna, en körning åt gången, med kvitto för varje.
-3. Efter 247: driftsätt växeln om.
-4. Efter 237: importera Mingle och Aurefold.
-5. Efter 253: 72 timmars pilot där beslutskön bara får affärsfrågor och ägaråtgärder.
-
-## Uppföljningar (blockerar inget)
-
-- 250: spärren kontrollerar att 251 finns men inte vilken version, och körs 251 om efter 250 försvinner 250:s grind.
-- 253: en regel för riktningsfrågan före regel 53, en mutation för regel 46, bunt-värdet direkt i insert och en
-  `add column` för bunt.
-- 249: två P2-fynd (byggarens text i molnfel kan bli `miljo`, och `forhandsvisning` är inverterad).
-- `docs/zeus/UPPDRAG.md` säger fortfarande 2 500 kr; månadstaket för Zeus är 10 000 kr (Tobias).
-- Ett kvittoslag för körningar som godkänts i GitHub-miljön, under 253.
+- **Ett flödes-PR för kvittona** (`zeus-drift-godkand`): `verified_at` sätts efter kontrollerna, inte vid apply;
+  `checksum_avser` ska täcka sha256; och kvitto-PR:en öppnas med appens token, så att CI startar (i dag skapas den
+  med workflowets token, och kvitto-PR:erna #613, #615 och #618 stängdes och öppnades om som #614, #617 och #619).
+- **Tillåtelselistan för `_rakneverk`.**
+- **Vercel `deploymentEnabled` för `zeus-drift-godkand/*`**, så att kvittogrenarna inte ger förhandsbyggen.
+- **De stoppade eller avfärdade ordrarna 96d8216e och 15c3c0e1** ska utredas.
+- 237:s körning blev ett incidentärende i 253:s DDL-vakt (7b4b1044) eftersom inget ja på `drift_migration` fanns;
+  det behövs ett kvittoslag för körningar med ja i `DRIFT_JA.json` (`docs/zeus/DRIFT.md`).
+- Äldre fynd som står kvar: 250:s spärr kontrollerar inte 251:s version; 253:s regler (riktningsfrågan före regel
+  53, en mutation för regel 46, bunt-värdet i insert och en `add column` för bunt); 249:s två P2-fynd;
+  `docs/zeus/UPPDRAG.md` säger fortfarande 2 500 kr som totaltak (det är 10 000 kr).
 
 ## Regler för den som arbetar här
 
