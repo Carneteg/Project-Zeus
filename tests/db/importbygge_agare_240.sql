@@ -13,7 +13,7 @@ declare
   fel text;
 begin
   select string_agg(test || ': ' || detalj, '; ') into fel from agare_240 where not ok or detalj <> 'ok';
-  if fel is not null or (select count(*) from agare_240) <> 13 then
+  if fel is not null or (select count(*) from agare_240) <> 15 then
     raise exception 'ägarens väg 240: %', coalesce(fel, 'fel antal prov');
   end if;
   -- Räknat, inte skrivet: gröna prov av alla prov (selftest.sh läser raden).

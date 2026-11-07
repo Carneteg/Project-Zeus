@@ -73,8 +73,8 @@ rollback;
 
 begin;
 select pg_temp.mutera240('zeus_import_bygg_hinder(uuid)',
-  'if m.analys_id is not null and strpos(',
-  'if false and strpos(',
+  'if strpos(coalesce(pl.motivering',
+  'if false and strpos(coalesce(pl.motivering',
   'planen spårar till baslinjen och gapet');
 rollback;
 
@@ -167,6 +167,20 @@ select pg_temp.mutera240('zeus_import_byggkontext(uuid)',
   '''skyddade_sokvagar'', to_jsonb(imp.skyddade_sokvagar)',
   '''skyddade_sokvagar'', ''[]''::jsonb',
   'bygget får importens sammanhang');
+rollback;
+
+begin;
+select pg_temp.mutera240('zeus_import_bygg_hinder(uuid)',
+  '  if m.analys_id is null then',
+  '  if false then',
+  'en målprofil utan baslinje bygger inte');
+rollback;
+
+begin;
+select pg_temp.mutera240('zeus_aterstall_kontroll(uuid,text,text)',
+  'when coalesce(zeus_projekt_bygg_budget(p_projekt), 0) <= 0 then',
+  'when not exists (select 1 from zeus_projektmandat x where x.project_id = p_projekt and x.budget_bygge_sek > 0) then',
+  'en ersatt plan återaktiveras med budget från ägarens höjningar');
 rollback;
 
 -- Regeln i beslutskön (253): den första mergefrågan per projekt är ett affärsbeslut.

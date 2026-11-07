@@ -17,8 +17,8 @@
 --      där zeus_import_bygg_hinder(order) är tomt, det vill säga när allt detta gäller:
 --        - repot är importens (zeus_projekt_import.repo, utan hänsyn till skiftläge) och raden är importerad;
 --        - importen är verifierad: infrastrukturen är klar med repo_id och huvudgrenens commit (237:s läsning med appen);
---        - ägaren har svarat Proceed: en gällande målprofil finns (zeus_malprofil);
---        - orderns plan hänvisar till den gällande baslinjen ([BASELINE <analys>]) och orderns del spårar till ett
+--        - ägaren har svarat Proceed: en gällande målprofil finns (zeus_malprofil) och bygger på en baslinje (analys_id);
+--        - orderns plan hänvisar till exakt den baslinjen ([BASELINE <analys>]) och orderns del spårar till ett
 --          steg i målprofilens gap (gap_steg) som inte är ägarens.
 --      Allt annat i urvalet är som förut. Ett projekt som inte är importerat prövas exakt som i 237 (186:s
 --      zeus_projekt_repo_giltigt, oförändrad), så projektorganisationens fall är oförändrat: ett importerat repo som
@@ -41,7 +41,9 @@
 --      senare: en senare migration vidgar mönstret och bygger verkställaren; 240 läser bara "agaren" och nekar allt
 --      annat (fail closed).
 --   5. Återställning: ett importerat repo återställs aldrig automatiskt (zeus_aterstall_kontroll utesluter det som i
---      237). Kontrollen säger nu varför: återställningen blir en revert-PR, en byggorder som ägaren mergar.
+--      237). Kontrollen säger nu varför: återställningen blir en revert-PR, en byggorder som ägaren mergar. När en
+--      ersatt plan återaktiveras prövas den verkliga byggbudgeten (zeus_projekt_bygg_budget: mandatet och ägarens
+--      godkända höjningar), inte bara mandatets belopp (Qodo #626).
 --   6. Projekt utan CI: molnet rapporterar "ingen CI", och det räknas aldrig som grönt (granskaren får veta det, och
 --      ägarens fråga säger det). zeus_import_granskad godtar bara gron eller ingen.
 --   7. zeus_selftest_importbygge_240(), med ägarens session i tests/db/importbygge_agare_240.sql och mutationsprov i
@@ -148,7 +150,12 @@ begin
     return 'ägaren har inte svarat Proceed på projektets baslinje';
   end if;
   select * into pl from zeus_byggplaner where id = o.plan_id;
-  if m.analys_id is not null and strpos(coalesce(pl.motivering, ''), '[BASELINE ' || m.analys_id || ']') = 0 then
+  -- En målprofil utan baslinje (ägaren satte den innan någon analys fanns) bygger aldrig i ett importerat repo:
+  -- planen ska hänvisa till exakt den baslinje som målprofilen bygger på.
+  if m.analys_id is null then
+    return 'den gällande målprofilen bygger inte på någon baslinje (analys)';
+  end if;
+  if strpos(coalesce(pl.motivering, ''), '[BASELINE ' || m.analys_id || ']') = 0 then
     return 'planen hänvisar inte till den gällande baslinjen';
   end if;
   select x into d from jsonb_array_elements(coalesce(pl.delar, '[]'::jsonb)) x where (x ->> 'nr')::int = o.del_nr limit 1;
@@ -659,8 +666,9 @@ begin
       when pl.id is null then 'målet är inte en plan i projektet'
       when pl.status <> 'ersatt' then 'bara en ersatt plan kan återaktiveras (planen är ' || pl.status || ')'
       when v_summa > v_kvar then 'planen kostar ' || v_summa || ' kr men bara ' || round(v_kvar, 2) || ' kr återstår av byggbudgeten'
-      when not exists (select 1 from board_projects p join zeus_projektmandat m on m.project_id = p.id
-                        where p.id = p_projekt and m.budget_bygge_sek > 0) then 'projektet saknar byggbudget'
+      -- 240: den verkliga byggbudgeten (mandatet och ägarens godkända höjningar, zeus_projekt_bygg_budget), inte bara
+      -- mandatets belopp.
+      when coalesce(zeus_projekt_bygg_budget(p_projekt), 0) <= 0 then 'projektet saknar byggbudget'
     end);
     return jsonb_build_object('typ', 'plan', 'giltig', v_hinder is null, 'hinder', v_hinder, 'mal', p_mal,
       'fran', case when nu.id is null then null else jsonb_build_object('plan_id', nu.id, 'version', nu.version,
@@ -719,11 +727,12 @@ declare
     'ingen automatisk merge: granskarens ja blir ägarens fråga', 'första merge per projekt är BK-B, sedan ägaråtgärd',
     'ägarens ja godkänner delen, nej ger en rättning', 'återställning av kod i ett importerat repo blir en revert-PR',
     'projektorganisationens fall är oförändrat', 'bygget får importens sammanhang',
-    'bara molnet granskar och bara ägaren svarar', 'mergepolicyn är ägaren (kan släppas senare)'];
-  m text[] := array_fill(null::text, array[13]);
+    'bara molnet granskar och bara ägaren svarar', 'mergepolicyn är ägaren (kan släppas senare)',
+    'en ersatt plan återaktiveras med budget från ägarens höjningar', 'en målprofil utan baslinje bygger inte'];
+  m text[] := array_fill(null::text, array[15]);
   steg int := 1;
   r jsonb; s jsonb; j jsonb; pm uuid; an uuid; pl uuid; o uuid; o2 uuid; q uuid; q2 uuid; e text; h text;
-  v_framtid jsonb; v_gap jsonb; delar jsonb; v_org jsonb; v_slug text;
+  v_framtid jsonb; v_gap jsonb; delar jsonb; v_org jsonb; v_slug text; ph uuid; v_ide uuid; v_plan uuid;
 begin
   begin
     perform set_config('request.jwt.claims', '', true);
@@ -804,6 +813,32 @@ begin
       if sqlerrm not like 'zeus_spärr: bara Zeus granskning%' then m[12] := coalesce(m[12], sqlerrm); end if;
     end;
     perform set_config('request.jwt.claims', '', true);
+
+    -- 14. återaktivering av en ersatt plan: mandatet ger 0 kr och en godkänd höjning ger budgeten (Qodo #626)
+    steg := 14;
+    insert into board_projects (name, thesis, status, phase, next_action)
+    values ('Höjning självtest 240', 'Prov för 240: budget bara från en höjning.', 'pausad', 'Bygge', 'Prov för 240.')
+    returning id into ph;
+    perform set_config('zeus.ide_fn', '1', true);
+    insert into zeus_ideer (workspace_id, titel, kort, kalla, status, project_id)
+    values ((select id from zeus_workspaces where slug = 'zeus'), 'Höjning självtest 240', '{"problem": "Prov för 240."}'::jsonb,
+            'import', 'godkand', ph)
+    returning id into v_ide;
+    insert into zeus_projektmandat (project_id, ide_id, ide_bedomning_id, board_sha, budget_bygge_sek, budget_verktyg_sek,
+                                    budget_annonser_sek, budget_utskick_sek, mandat, kommentar, kalla)
+    values (ph, v_ide, null, null, 0, 0, 0, 0, '{}'::text[], 'Prov för 240: mandatet ger ingen byggbudget.', 'import');
+    perform set_config('zeus.ide_fn', '', true);
+    insert into zeus_projekt_budgethojningar (project_id, belopp_sek, motivering) values (ph, 100, 'Prov för 240.');
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+    values (ph, 1, delar - 1, 5, repeat('e', 64), 'ersatt', 'Prov för 240: en ersatt plan.', now())
+    returning id into v_plan;
+    perform set_config('zeus.byggorder_fn', '', true);
+    j := zeus_aterstall_kontroll(ph, 'plan', v_plan::text);
+    if zeus_projekt_bygg_budget(ph) is distinct from 100 or (j ->> 'giltig')::boolean is not true then
+      m[14] := 'en ersatt plan med budget från en höjning återaktiveras inte: ' || coalesce(j ->> 'hinder', left(j::text, 200));
+    end if;
+    steg := 1;
 
     if not v_agare then
       -- Falska ägarclaims i direkt SQL sätter ingen målprofil.
@@ -921,6 +956,26 @@ begin
         raise exception 'zeus_selftest_rulla_tillbaka';
       exception when others then
         if sqlerrm <> 'zeus_selftest_rulla_tillbaka' then m[4] := coalesce(m[4], sqlerrm); end if;
+      end;
+      perform set_config('request.jwt.claims', '', true);
+
+      -- 15. en målprofil utan baslinje (ägaren satte den innan någon analys fanns) bygger inte (Qodo #626)
+      steg := 15;
+      begin
+        perform set_config('zeus.forstaelse_fn', '1', true);
+        update zeus_malprofil set status = 'ersatt', ersatt_at = now() where project_id = pm and status = 'gallande';
+        perform set_config('request.jwt.claims', agare, true);
+        insert into zeus_malprofil (project_id, version, profil, gap, intakt_3m_sek, intakt_12m_sek, analys_id, kalla)
+        values (pm, (select max(version) + 1 from zeus_malprofil where project_id = pm), v_framtid, v_gap, 0, 5000, null, 'agare');
+        perform set_config('request.jwt.claims', '', true);
+        perform set_config('zeus.forstaelse_fn', '', true);
+        if zeus_import_bygg_hinder(o) is distinct from 'den gällande målprofilen bygger inte på någon baslinje (analys)'
+           or zeus_moln_nasta_bygge() is not distinct from o then
+          m[15] := 'en målprofil utan baslinje valdes eller fick fel hinder: ' || coalesce(zeus_import_bygg_hinder(o), 'inget');
+        end if;
+        raise exception 'zeus_selftest_rulla_tillbaka';
+      exception when others then
+        if sqlerrm <> 'zeus_selftest_rulla_tillbaka' then m[15] := coalesce(m[15], sqlerrm); end if;
       end;
       perform set_config('request.jwt.claims', '', true);
 
@@ -1085,10 +1140,10 @@ begin
       m[steg] := coalesce(m[steg], 'oväntat fel: ' || sqlerrm);
     end if;
   end;
-  for i in 1..13 loop
+  for i in 1..15 loop
     test := namn[i];
     ok := m[i] is null;
-    detalj := coalesce(m[i], case when not v_agare and i between 2 and 11
+    detalj := coalesce(m[i], case when not v_agare and (i between 2 and 11 or i = 15)
                                   then 'ok i direkt SQL; provas med ägarens session i tests/db/importbygge_agare_240.sql'
                                   else 'ok' end);
     return next;

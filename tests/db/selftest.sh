@@ -242,7 +242,7 @@ if ! a240=$(psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/importbygge_agare_24
 else
   r240=$(printf '%s\n' "$a240" | sed -n 's/.*ägarens väg 240: \([0-9]*\/[0-9]*\).*/\1/p' | tail -1)
   echo "ägarens väg 240: ${r240:-okänt}"
-  if [ "$r240" != "13/13" ]; then echo "ägarens väg 240: fel antal ($r240)" >&2; fail=1; fi
+  if [ "$r240" != "15/15" ]; then echo "ägarens väg 240: fel antal ($r240)" >&2; fail=1; fi
 fi
 if ! m240=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/importbygge_mutation_240.sql" 2>&1); then echo "mutationsprov 240 misslyckades: $m240" >&2; fail=1
 else

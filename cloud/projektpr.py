@@ -276,6 +276,10 @@ class GitHub:
 IMPORT_REPO = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}')
 ZEUS_REPON = ('carneteg/project-zeus', 'carneteg/zeus-produkter')
 GREN = re.compile(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,199}')
+# 240: samma gränser som zeus_import_granskad (p_filer: 1–2000 filer, varje sökväg 1–400 tecken). Prövas före push,
+# så att en PR aldrig öppnas som databasen sedan inte kan lämna till ägaren (Qodo #626).
+IMPORT_MAX_FILER = 2000
+IMPORT_MAX_SOKVAG = 400
 
 
 class ImportGitHub(GitHub):
@@ -598,6 +602,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     # och PR:en mergas aldrig av Zeus; en träff här står i PR:en och i ägarens fråga.
     filer = [e[2] for e in entries]
     skyddade = pb.skyddade_traffar(filer, imp.get('skyddade_sokvagar')) if imp is not None else []
+    if imp is not None and (not 1 <= len(filer) <= IMPORT_MAX_FILER
+                            or any(not 1 <= len(f) <= IMPORT_MAX_SOKVAG for f in filer)):
+        raise pb.ByggFel(f'ändringen är för stor för ägarens fråga (högst {IMPORT_MAX_FILER} filer och '
+                         f'{IMPORT_MAX_SOKVAG} tecken per sökväg); inget pushades')
 
     pub_token = tokens(github_app.PUBLISH_PERMISSIONS if imp is None else github_app.IMPORT_BUILD_PERMISSIONS)
     branch = branch or f'zeus/p-{slug}-{run_id}'

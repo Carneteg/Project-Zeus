@@ -249,6 +249,28 @@ class Flodet(unittest.TestCase):
         klocka = iter(range(0, 100000, 30))
         self.assertEqual(pp.wait_ci(gh, 'a' * 40, sleep=lambda s: None, now=lambda: next(klocka))[0], 'rod')
 
+    def test_for_lang_sokvag_nekas_fore_push(self):
+        # Byggarens arbetskatalog nekar redan långa sökvägar; gränsen sänks här för att pröva spärren före push.
+        gh = FakeGitHub()
+        with mock.patch.object(pp, 'IMPORT_MAX_SOKVAG', 5), self.assertRaisesRegex(pb.ByggFel, 'för stor för ägarens fråga'):
+            self.bygg_index(gh=gh)
+        self.assertNotIn('POST', [m for m, _, _ in gh.anrop])
+        grenar = subprocess.run(['git', '--git-dir', str(self.bare), 'branch', '--list', 'zeus/*'],
+                                capture_output=True, text=True).stdout
+        self.assertEqual(grenar.strip(), '')
+
+    def test_for_manga_filer_nekas_fore_push(self):
+        gh = FakeGitHub()
+        with mock.patch.object(pp, 'IMPORT_MAX_FILER', 1), self.assertRaisesRegex(pb.ByggFel, 'för stor för ägarens fråga'):
+            self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x'), tool('write_file', 3, sokvag='src/a.ts', innehall='y')],
+                      [journal_anrop(2), tool('klar', 12, sammanfattning='Två filer.')]], gh=gh)
+        self.assertNotIn('POST', [m for m, _, _ in gh.anrop])
+
+    def test_granserna_ar_databasens(self):
+        sql = (ROOT / 'supabase/migrations/240_bygg_importerat_repo.sql').read_text(encoding='utf-8')
+        self.assertIn(f'cardinality(p_filer) not between 1 and {pp.IMPORT_MAX_FILER}', sql)
+        self.assertIn(f'length(f) not between 1 and {pp.IMPORT_MAX_SOKVAG}', sql)
+
     def test_rod_ci_underkanns_som_forut(self):
         res, db, gh, _, granskare = self.bygg_index(gh=FakeGitHub(ci='failure'))
         self.assertFalse(res['ok'])
