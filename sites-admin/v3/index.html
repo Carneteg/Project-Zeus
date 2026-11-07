@@ -9209,7 +9209,7 @@ function ckArbetsbild(d={},now=Date.now()){
  const addUnavailable=n=>{if(!unavailable.includes(n))unavailable.push(n);};
  const oldRuns=!!g.korningar,oldLogs=!!g.vaxel;
  const eventCoverageComplete=a?.eventCoverageComplete!==false;
- const logCoverageComplete=!!a&&!oldA&&a.logCoverageComplete!==false&&Array.isArray(a.vaxel);
+ const logCoverageComplete=!!a&&!oldA&&a.logSourceAvailable===true&&a.logCoverageComplete===true&&Array.isArray(a.vaxel);
  const taskRead=!!a&&a.taskSourceAvailable!==false&&!oldA&&Array.isArray(a.uppdrag);
  const jobRead=!!d.jobb&&!d.jobb.fel&&!g.jobb&&Array.isArray(d.jobb.uppdrag);
  if(!taskRead&&!jobRead)addUnavailable('agent_tasks');
@@ -9311,7 +9311,14 @@ function ckArbetsbild(d={},now=Date.now()){
   const via=rr.find(r=>r.via)?.via,role={planering:'Planering',tillagg:'Projektarbete',byggorder:'Bygguppdrag',svar:'Dialog'}[via]||'Uppdrag';
   const reason=scopeConflict?'Motstridiga projektkopplingar':!terminal&&!eventCoverageComplete?'Ofullständig händelsetäckning':!current?'Källan är inaktuell eller uppdragets status är okänd':working&&!active?'Uppdraget saknar en färsk egen arbetssignal':null;
   const costRow=taskRead?(a.uppdrag||[]).find(x=>x.id===taskId):jobRead?(d.jobb.uppdrag||[]).find(x=>x.id===taskId):null;
-  const costSek=costRow?ckArbKostnad(costRow.cost_sek):null;
+  // 196:s körningsvy summerar uppdragets anrop i databasen och använder taskcost
+  // bara när anrop saknas. Ta det beloppet en gång: meddelandedubbletter och
+  // molnminuter får aldrig adderas. En begränsad klientlogg är ingen totalsumma.
+  const costRun=!oldRuns&&!scopeConflict?rr.find(r=>r.i_budget===true&&r.project_id===projectId
+   &&(taskId?r.kalla==='uppdrag'&&r.korning_id===taskId&&(r.task_id==null||r.task_id===taskId):r.kalla==='dialog')
+   &&ckArbKostnad(r.kostnad_sek)!==null):null;
+  const costSek=costRun?ckArbKostnad(costRun.kostnad_sek)
+   :taskId&&logCoverageComplete&&ll.length===0&&costRow?ckArbKostnad(costRow.cost_sek):null;
   tasks.push({id:taskId?'task:'+taskId:id,taskId,projectId,title:t?ckArbTitel(t):via==='svar'?'Svar i projektdialog':ownOrder?.titel?ckArbText(ownOrder.titel):'Uppdrag utan beskrivning',provider:lastModel?.provider||null,model:lastModel?.model||null,modelState:lastModel?'observed':'unknown',modelHistory,historyPartial:!logCoverageComplete,costSek,role,status,state,active,terminal,signalAt,latest,next,source:t?'agent_tasks':'zeus_trad_korningar',sources:[...(t?['agent_tasks']:[]),...(rr.length?['zeus_trad_korningar']:[]),...(ev.length?['agent_events']:[]),...(actual.length?['zeus_vaxel_log']:[])],stale:!current||working&&!fresh(signalAt),reason,orderStatus:ownOrder?.status||null,runIds:[...new Set(rr.map(r=>r.kalla+':'+r.korning_id))]});
  }
  const rank={working:0,unknown:1,waiting:2,queued:3,failed:4,completed:5,cancelled:6};

@@ -159,6 +159,37 @@ class Flodet(unittest.TestCase):
         self.assertIn('<h1>Hej</h1>', prompt)
         self.assertIn('test: success', prompt)
 
+    def _pr_filer(self):
+        return subprocess.run(['git', '--git-dir', str(self.bare), 'diff', '--name-status', 'main',
+                               'refs/heads/zeus/p-polymorphic-123'], capture_output=True, text=True).stdout
+
+    def _bygg_index(self):
+        return self.kor([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                         [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], FakeGitHub())[0]
+
+    def test_order_md_i_main_rors_inte_av_pr(self):
+        # Provisioneringens mall har ORDER.md i main och mallprovet kräver den; PR:en får varken ta bort
+        # eller skriva om den.
+        seed = Path(self.tmp.name) / 'seed'
+        mall = '# Order\n\nMallens ORDER.md.\n'
+        (seed / 'ORDER.md').write_text(mall)
+        sh('git', 'add', '-A', cwd=seed)
+        sh('git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'mall', cwd=seed)
+        sh('git', 'push', '-q', str(self.bare), 'main', cwd=seed)
+        res = self._bygg_index()
+        self.assertTrue(res['ok'])
+        filer = self._pr_filer()
+        self.assertNotRegex(filer, r'(?m)\tORDER\.md$')
+        self.assertIn('index.html', filer)
+        innehall = subprocess.run(['git', '--git-dir', str(self.bare), 'show', 'refs/heads/zeus/p-polymorphic-123:ORDER.md'],
+                                  capture_output=True, text=True).stdout
+        self.assertEqual(innehall, mall)
+
+    def test_order_md_saknas_i_main_laggs_inte_till(self):
+        res = self._bygg_index()
+        self.assertTrue(res['ok'])
+        self.assertNotRegex(self._pr_filer(), r'(?m)\tORDER\.md$')
+
     def test_rod_ci_underkanns_utan_granskare(self):
         gh = FakeGitHub(ci='failure')
         res, db, granskare = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],

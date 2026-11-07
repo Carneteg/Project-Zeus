@@ -139,10 +139,34 @@ check('klar körning ger inte verifierad leverans eller framtida modellval',()=>
  assert.equal(by(m,A).state,'completed');assert.match(by(m,A).latest.text,/ej verifierad/);assert.equal(by(m,A).next.model,null);
 });
 check('kostnad är färskt explicit belopp; okänt blir aldrig noll',()=>{
- for(const value of [null,undefined,'', '  ',-1,Infinity,'fel',false]){const d=base();d.arbetsunderlag.uppdrag[0].cost_sek=value;assert.equal(by(project(d),A).costSek,null);}
- for(const [value,expected] of [[0,0],['0',0],[1.25,1.25],['2.50',2.5]]){const d=base();d.arbetsunderlag.uppdrag[0].cost_sek=value;assert.equal(by(project(d),A).costSek,expected);}
- const d=base();d.arbetsunderlag.uppdrag=d.arbetsunderlag.uppdrag.map(t=>({...t,cost_sek:17}));d.gamla.arbetsunderlag=NOW-90000;
+ const noCalls=()=>{const d=base();d.vaxel=[];Object.assign(d.arbetsunderlag,{vaxel:[],logSourceAvailable:true,logCoverageComplete:true});return d;};
+ for(const value of [null,undefined,'', '  ',-1,Infinity,'fel',false]){const d=noCalls();d.arbetsunderlag.uppdrag[0].cost_sek=value;assert.equal(by(project(d),A).costSek,null);}
+ for(const [value,expected] of [[0,0],['0',0],[1.25,1.25],['2.50',2.5]]){const d=noCalls();d.arbetsunderlag.uppdrag[0].cost_sek=value;assert.equal(by(project(d),A).costSek,expected);}
+ const d=noCalls();d.arbetsunderlag.uppdrag=d.arbetsunderlag.uppdrag.map(t=>({...t,cost_sek:17}));d.gamla.arbetsunderlag=NOW-90000;
  assert.equal(by(project(d),A).costSek,null,'ett gammalt belopp får inte bli färskt via jobbstatus utan kostnadsfält');
+});
+check('färsk databassumma prioriteras framför taskcost0 utan dubblering eller molnminuter',()=>{
+ const d=base();d.arbetsunderlag.uppdrag[0].cost_sek=0;
+ const aggregate={...run(A,P),i_budget:true,kostnad_sek:12.5};
+ d.korningar[0]=aggregate;d.korningar.push({...aggregate,meddelande_id:U(99)},{...run(A,P,'moln'),i_budget:false,kostnad_sek:8});
+ const m=project(d);assert.equal(by(m,A).costSek,12.5);assert.equal(m.tasks.filter(t=>t.taskId===A).length,1);
+ d.korningar=d.korningar.filter(r=>r.task_id!==A||r.kalla==='moln');assert.equal(by(project(d),A).costSek,null,'molnkostnad är inte uppdragets modellkostnad');
+});
+check('gammal aggregatkostnad och ofullständig anropskälla blir aldrig taskcost0',()=>{
+ const d=base();d.arbetsunderlag.uppdrag[0].cost_sek=0;d.korningar[0]={...run(A,P),i_budget:true,kostnad_sek:7};d.gamla.korningar=NOW-90000;
+ assert.equal(by(project(d),A).costSek,null,'cachelagrad summa ska inte redovisas som färsk');
+ d.korningar=[];d.gamla={};d.vaxel=[];
+ for(const flags of [{},{vaxel:[],logSourceAvailable:true,logCoverageComplete:false},{vaxel:[],logSourceAvailable:false,logCoverageComplete:true}]){
+  Object.assign(d.arbetsunderlag,flags);assert.equal(by(project(d),A).costSek,null,'ingen verifierad frånvaro av anrop, alltså ingen taskcostfallback');
+ }
+ Object.assign(d.arbetsunderlag,{vaxel:[log('exists',A,'openai','gpt')],logSourceAvailable:true,logCoverageComplete:true});
+ assert.equal(by(project(d),A).costSek,null,'kända anrop utan totalsumma får inte ersättas av taskcost0');
+});
+check('dialog tar sin färska aggregerade kostnad en gång och ignorerar cache',()=>{
+ const d=base(),dialog={...run(A,P),korning_id:'dialog-cost',task_id:null,kalla:'dialog',via:'svar',status:'klar',klar_at:iso(1),i_budget:true,kostnad_sek:3.75};
+ d.korningar.push(dialog,{...dialog,meddelande_id:U(99)});let m=project(d);
+ assert.equal(m.tasks.find(t=>t.id==='run:dialog:dialog-cost').costSek,3.75);
+ d.gamla.korningar=NOW-90000;m=project(d);assert.equal(m.tasks.find(t=>t.id==='run:dialog:dialog-cost').costSek,null);
 });
 
 function fakeDb(data,{fail=new Set(),invalid=new Set()}={}){

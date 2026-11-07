@@ -16,7 +16,10 @@ Claude informerades i #143, kommentar 6704267803. Samordning och slutkvitto för
   ändrar uppdragets leverantörsgrupp utan ett dubbelt uppdrag.
 - Terminalstatus stoppar aktiviteten. `agent_completed` är bara ett delsteg.
   Inaktuell källa, framtida tid och motstridig projektkoppling ger okänt.
-- Uppdragsdetaljen visar rapporterad kostnad, eller okänd när belopp saknas.
+- Uppdragsdetaljen använder körningsvyns färska kostnad, där databasen redan
+  sammanför uppdragets modellanrop. Dubbla meddelanden eller molnminuter adderas
+  inte. Direkt uppdragskostnad används bara när fullständig anropshistorik
+  bekräftar att inga växelanrop finns; annars är kostnaden okänd.
 - Runt hörnet visar registrerade köade/planerade steg. Ordning och modell är
   obekräftade tills ett faktiskt genomförande rapporteras.
 - Rörelseval sparas lokalt och respekterar minskad rörelse i systemet.
