@@ -84,6 +84,11 @@ bredvid filen (aldrig mot drift samtidigt som molnet är på: en exekverare åt 
 
 Full genomgång: `OPERATIONS.md`.
 
+Migrationer i drift: Claude startar `zeus-drift-godkand.yml` med numret. Det körs bara om numret står i
+`supabase/migrations/DRIFT_JA.json` (Tobias ja per migration), från main, och ingen väntar på ett godkännande i
+GitHub. Därefter torrkörning, apply, kontroller och kvitto-PR:
+[`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
+
 ## Doktrin och dokument
 
 - `docs/zeus/AUTONOMI.md` — överordnad styrregel: beslutsklasserna BK-A, BK-B och BK-C, vad som når beslutskön och vilka grindar som ändras i 229–233
