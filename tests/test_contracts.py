@@ -107,7 +107,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "5951d240bfb17c4293d18cf19bf031b2bcb71eccfe36897c2e2cf9b67c830b58",
+    "installningar.json": "82a736821ca501ab9cb953dbc91a6ce59c3f1baf5efd7cb1352d48c7709b8e2b",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -1388,6 +1388,74 @@ class Leverantorer(unittest.TestCase):
         self.assertNotIn("PUBLISH_PERMISSIONS", las)
         self.assertNotIn("installation_token_sjalv", las)
 
+    def test_beteendet_som_beslutat_262(self):
+        """Beteendegranskningen 2026-11-07 (Tobias: kontrollera systemet och få det att bete sig som det är beslutat):
+        baslinjens körare utan workflow-ändring, fasgrinden med en godkänd plan, lärandet ur byggförsöken och
+        beteendevakten, som öppnar ärenden och aldrig frågar ägaren. C-listad: zeus_workflow_dispatch läser Vault-nyckeln."""
+        sql = (MIGRATIONS / "262_beteende.sql").read_text(encoding="utf-8")
+        self.assertIn("[C-listad", sql.splitlines()[1])
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        for krav in ("262 kräver 253", "262 kräver 237", "262 kräver 214", "262 kräver 230", "262 kräver 249",
+                     "262 kräver 261"):
+            self.assertIn(krav, forsta.group(0))
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+        # Granskningen av #630: att 262 körs efter 261 prövas av maskinen (261:s utredningssvep måste finnas).
+        self.assertIn("to_regprocedure('zeus_utredning_svep()') is null", forsta.group(0))
+
+        def kropp(text, start, slut="end $$;"):
+            i = text.index(start)
+            return text[i:text.index(slut, i)]
+
+        # Kopierade i sin helhet: bara de märkta raderna skiljer sig från den senaste definitionen.
+        jamfor = [("214_start_utan_schema.sql", "create or replace function zeus_workflow_dispatch(", "end $$;", 1),
+                  ("207_tidsestimat.sql", "create or replace function zeus_moln_svep()", "end $$;", 0),
+                  ("105_larande.sql", "create or replace function zeus_larande_sammanstall()", "end $$;", 1),
+                  ("230_nasta_steg.sql", "create or replace view zeus_fasgrind_status ", "from utfall u join p on p.id = u.project_id;", 3),
+                  ("252_inga_smatak.sql", "CREATE OR REPLACE FUNCTION public.zeus_selftest_nasta_steg_230()", "\nend $$;", 1)]
+        for fil, start, slut, andrade in jamfor:
+            gammal = kropp((MIGRATIONS / fil).read_text(encoding="utf-8"), start, slut).splitlines()
+            ny = kropp(sql, start, slut)
+            saknas = [r for r in gammal if r not in set(ny.splitlines())]
+            self.assertEqual(len(saknas), andrade, f"{start}: {saknas}")
+            self.assertIn("262", ny)
+        # 1. Svepet startar provisioneringen; inget arbetsflöde ändras, bara listan i zeus_workflow_dispatch vidgas.
+        self.assertIn("perform zeus_underlag_start('svep');", kropp(sql, "create or replace function zeus_moln_svep()"))
+        self.assertIn("'zeus-project-infrastructure.yml') then  -- 262", kropp(sql, "create or replace function zeus_workflow_dispatch("))
+        self.assertIn("workflow_dispatch:", (REPO / ".github" / "workflows" / "zeus-project-infrastructure.yml").read_text(encoding="utf-8"))
+        # 2. Fasgrinden: en godkänd plan med mätbart klart när uppfyller milstolpe_satt; Zeus höjer högst till Bygge.
+        self.assertIn("when 'milstolpe_satt' then f.milstolpar > 0 or f.plan_matbar_version is not null  -- 262", sql)
+        self.assertIn("select 2", kropp((MIGRATIONS / "230_nasta_steg.sql").read_text(encoding="utf-8"),
+                                        "create or replace function zeus_steg_auto_max()", "$$;"))
+        self.assertNotIn("create or replace function zeus_steg_auto_max", sql)
+        # 3. Lärandet läser byggförsöken; 261:s fält läses ur to_jsonb, så 262 kräver inte 261.
+        self.assertIn("zeus_larande_forsok_raknas(f.felsignatur, to_jsonb(f) ->> 'systemfel')", sql)
+        self.assertIn("'system_ci'", kropp(sql, "create or replace function zeus_larande_forsok_raknas(", "$$;"))
+        # 4. Vakten: sju kontroller, ett incidentärende per signatur, inga frågor, gränserna är inställningar.
+        vakt = kropp(sql, "create or replace function zeus_beteendevakt_kor(")
+        self.assertIn("'klass', 'incident', 'kalla', 'beteendevakt', 'signatur', 'beteende:' || k,", vakt)
+        for k in ("leverans", "ci_samma", "arende_utan_forsok", "teknisk_fraga", "reservation", "cron_utan_resultat", "fas_fast"):
+            self.assertIn(f"create or replace function zeus_beteende_{k}(p_omfang uuid[] default null, p_nu timestamptz default now())", sql)
+        fore_prov = sql[:sql.index("CREATE OR REPLACE FUNCTION public.zeus_selftest_nasta_steg_230()")]
+        for fraga in ("zeus_agarbeslut_skapa", "insert into zeus_agarbeslut", "zeus_larm_fraga"):
+            self.assertNotIn(fraga, fore_prov, "beteendevakten ställer inga frågor till ägaren")
+        self.assertIn("select zeus_fasgrind_svep(); select zeus_beteendevakt_kor()", sql)
+        self.assertIn("create or replace view zeus_beteendevakt with (security_invoker = true)", sql)
+        # Rättigheter: bara service_role kör vakten; ägaren läser vyn; inga skrivrätter.
+        self.assertEqual(sorted(re.findall(r"(?im)^grant execute on function (\w+)\([^)]*\) to service_role;", sql)),
+                         ["zeus_beteendevakt_kor"])
+        self.assertNotRegex(sql, r"(?i)grant [^;]*\b(insert|update|delete|all)\b[^;]* to ")
+        self.assertNotRegex(sql, r"(?i)grant execute on function zeus_(beteendevakt_kor|underlag_start|beteende_[a-z_]+)\([^)]*\) to [^;]*\b(anon|authenticated)\b")
+        satser = re.sub(r"\$\$.*?\$\$", "", sql, flags=re.S)
+        satser = "\n".join(r for r in satser.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(satser, r"(?i)\bdrop\s+(table|column|function|view)\b|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+\s+set\b",
+                            "inga drop, delete eller update vid installationen")
+        self.assertNotRegex(sql, r"(?i)\b(claude|gpt|gemini|mistral|deepseek|mimo|haiku|sonnet|opus)-[0-9a-z]", "inga modell-id:n")
+        self.assertIn('"$DIR/beteende_262.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("262", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("262", status["driftordning"])
+
     def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
         """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,
         så att den version som körs sist (228 eller 230, i vilken ordning som helst) alltid har kravet."""
@@ -1476,7 +1544,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251", "migration 252", "migration 240", "migration 261"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251", "migration 252", "migration 240", "migration 261", "migration 262"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

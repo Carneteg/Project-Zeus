@@ -172,6 +172,13 @@ n250=$(printf '%s\n' "$m250" | grep -c ' fångas av ' || true)
 v250=$(grep -cE '^select pg_temp\.(rott|mutera250)\(' "$DIR/kallatkomst_250.sql")
 echo "mutationsprov 250: $n250/$v250"
 if [ "$n250" != "$v250" ]; then echo "mutationsprov 250: $n250 av $v250 mutationer fångades" >&2; exit 1; fi
+# 262: Zeus beter sig som det är beslutat (beteendegranskningen 2026-11-07): baslinjens körare, fasgrinden, lärandet och
+# beteendevakten, med idempotens och mutationsprov.
+m262=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/beteende_262.sql") || { echo "mutationsprov 262 misslyckades" >&2; exit 1; }
+n262=$(printf '%s\n' "$m262" | grep -c ' fångas av ' || true)
+v262=$(grep -cE '^select pg_temp\.(rott|mutera262)\(' "$DIR/beteende_262.sql")
+echo "mutationsprov 262: $n262/$v262"
+if [ "$n262" != "$v262" ]; then echo "mutationsprov 262: $n262 av $v262 mutationer fångades" >&2; exit 1; fi
 # 229: ägaren och Zeus höjer en byggorders budget, golv när ordern skapas (självtest och mutationsprov).
 $Q -d "$DB" -f "$DIR/byggorder_budget_229.sql" >/dev/null
 echo "byggorder_budget_229: självtest 26/26, mutationsprov 81/81"
