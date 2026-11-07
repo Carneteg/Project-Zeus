@@ -4,6 +4,9 @@ installation_token is for the projects' own organisation and never for Carneteg.
 (migration 211, docs/plan/SJALVBYGGE.md) has its own function, installation_token_sjalv, which reaches
 exactly one repository, Carneteg/Project-Zeus, through that repository's installation, with Contents and
 Pull requests at most and never Administration or Workflows. Nothing here can merge: the owner merges.
+240: an imported repository (237, for example Carneteg/Mingle) is reached only through installation_token_import,
+which looks the installation up through that repository and is limited to it: read-only for verification, and at
+most Contents and Pull requests for the build lane.
 The private key comes from the workflow environment, is written to a 0600 temporary file only
 for the openssl signature and is removed immediately. Neither the key nor any token is logged
 or returned in an error. No third-party action or package is needed: openssl is part of the
@@ -161,16 +164,27 @@ def installation_token_sjalv(app_id, key_pem, *, permissions=None, request=bound
 # 237: ett befintligt repo som ägaren har importerat som projekt (till exempel Carneteg/Mingle). Bara läsning:
 # provisioneringen verifierar åtkomsten och läser underlaget; den skapar, seedar eller skriver aldrig i repot.
 IMPORT_READ_PERMISSIONS = {'contents': 'read', 'metadata': 'read'}
+# 240: byggvägen för ett importerat repo (cloud/projektpr.py). Som mest Contents och Pull requests för att pusha
+# grenen zeus/<order> och öppna PR:en, och läsning av projektets CI. Aldrig Administration eller Workflows (en push
+# som rör .github/workflows nekas då av GitHub). Att merga i ett importerat repo gör ägaren (240: aldrig automatiskt).
+IMPORT_BUILD_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
+                            'statuses': 'read', 'metadata': 'read'}
 REPO_NAME = re.compile(r'[A-Za-z0-9._-]{1,100}')
 
 
-def installation_token_import(owner, repo, app_id, key_pem, *, request=bounded_request,
+def installation_token_import(owner, repo, app_id, key_pem, *, permissions=None, request=bounded_request,
                               sign=_sign_with_openssl, now=None):
-    """237: a read-only token for exactly one imported repository, valid for at most one hour.
+    """237: a token for exactly one imported repository, valid for at most one hour; read-only by default.
 
     The installation is looked up through the repository itself (/repos/<owner>/<repo>/installation), so the
-    app must be installed on that repository; the token is limited to it and to Contents and Metadata read.
+    app must be installed on that repository; the token is limited to it. Without permissions it is Contents and
+    Metadata read (237: verification and reading). 240: the build lane passes a subset of IMPORT_BUILD_PERMISSIONS;
+    checks, statuses and metadata can only be read, and Administration and Workflows are never granted.
     Zeus own repositories never go this way (the self-build lane has installation_token_sjalv)."""
+    perms = dict(permissions or IMPORT_READ_PERMISSIONS)
+    if not perms or any(k not in IMPORT_BUILD_PERMISSIONS or v not in ('read', 'write')
+                        or (IMPORT_BUILD_PERMISSIONS[k] == 'read' and v != 'read') for k, v in perms.items()):
+        raise AppTokenError('permissions')
     if (not isinstance(owner, str) or not ORG.fullmatch(owner) or not isinstance(repo, str)
             or not REPO_NAME.fullmatch(repo) or repo in ('.', '..')
             or (owner.lower(), repo.lower()) in (('carneteg', 'project-zeus'), ('carneteg', 'zeus-produkter'))):
@@ -192,7 +206,7 @@ def installation_token_import(owner, repo, app_id, key_pem, *, request=bounded_r
         if (status != 200 or type(installation) is not int or installation <= 0
                 or not isinstance(account, str) or account.lower() != owner.lower()):
             raise ValueError()
-        body = {'permissions': dict(IMPORT_READ_PERMISSIONS), 'repositories': [repo]}
+        body = {'permissions': perms, 'repositories': [repo]}
         status, raw = request('api.github.com', '/app/installations/' + str(installation) + '/access_tokens',
                               headers, 65536, method='POST', body=json.dumps(body).encode())
         value = json.loads(raw)
