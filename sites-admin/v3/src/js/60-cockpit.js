@@ -120,9 +120,9 @@ function ckAggregera(vaxel,mbudget){
 const ckTal=v=>{const n=Number(v);return Number.isFinite(n)?n:0;};
 const ckKl=s=>new Date(s).toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit'});
 const ckAttr=s=>String(s).replace(/["\\]/g,'\\$&');
-// Rörelse bara när ägaren inte har bett om mindre rörelse (WCAG 2.3.3). CSS stänger av all
-// animation i samma läge; JS hoppar då över paket och count-up och sätter slutvärdet direkt.
-// Rörelse, format och count-up är delade med de andra vyerna (35-mc.js).
+// Systemets minskade rörelse är standard. Ägaren kan välja rörelse för just cockpiten.
+// Av-val och inaktuell data stoppar alltid kartans animationer och paket.
+// Format och count-up delas med de andra vyerna (35-mc.js).
 const ckRorelse=()=>ckMotionEnabled();
 
 // ---- Tillstånd mellan läsningarna ----
@@ -702,7 +702,7 @@ function ckVyHtml(d){
   arkiv=m.dolda?'<button type="button" class="mini ck-arkivknapp" data-ck-arkiv aria-pressed="'+ckVisaArkiv+'">'+esc(ckVisaArkiv?'Dölj arkiverade ('+m.dolda+')':'Visa arkiverade ('+m.dolda+')')+'</button>':'';
  }
  const logg=ckLive.logg.map(e=>ckRad(e,false)).join('');
- return '<div id="ckSkal" class="ck-skal ck-modern'+(!ckRorelse()?' ck-rorelse-av':'')+(ckInaktuellNu()?' ck-inaktuell':'')+'" data-ck-vy="'+esc(ckFlik)+'">'
+ return '<div id="ckSkal" class="ck-skal ck-modern'+(ckMotionChoice==='pa'?' ck-motion-optin':'')+(!ckRorelse()?' ck-rorelse-av':'')+(ckInaktuellNu()?' ck-inaktuell':'')+'" data-ck-vy="'+esc(ckFlik)+'">'
   +'<div class="ck-overview" data-ck-k="overview">'+ckOverview(d)+'</div>'
   +'<div class="ck-layout"><div class="ck-vanster"><section class="ck-map-panel" aria-label="'+esc(titel)+'">'
   +'<div class="ck-tools"><div class="cockpit-flikar" role="tablist" aria-label="Cockpit-vyer">'
@@ -741,7 +741,7 @@ function ckEnhetsText(el){
  for(const l of c.querySelectorAll?c.querySelectorAll('[data-ck-lista]'):[])l.innerHTML='';
  return c.outerHTML;
 }
-const ckRaknaUpp=(el,fran,till,fmt)=>mcRakna(el,fran,till,fmt);
+const ckRaknaUpp=(el,fran,till,fmt)=>mcRakna(el,fran,till,fmt,ckRorelse());
 function ckListaSynka(levande,ny){
  const finns=new Map([...levande.children].map(c=>[c.getAttribute('data-ck-r'),c]));
  const ordning=[...ny.children];

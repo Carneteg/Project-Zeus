@@ -135,11 +135,12 @@
 #ckSkal.ck-modern.ck-inaktuell *,#ckSkal.ck-modern.ck-inaktuell *::before,#ckSkal.ck-modern.ck-inaktuell *::after{animation:none!important;transition:none!important}
 #ckSkal.ck-modern.ck-rorelse-av .paket,#ckSkal.ck-modern.ck-inaktuell .paket{display:none!important}
 #ckSkal.ck-modern.ck-rorelse-av .nod .statusring,#ckSkal.ck-modern.ck-inaktuell .nod .statusring{opacity:0!important}
+#ckSkal.ck-modern.ck-rorelse-av :is(.ck-ny,.mc-in),#ckSkal.ck-modern.ck-inaktuell :is(.ck-ny,.mc-in){opacity:1;transform:none}
 #ckSkal.ck-modern.ck-inaktuell .nod .kropp{filter:none}
 @media(prefers-reduced-motion:reduce){
-  #ckSkal.ck-modern *,#ckSkal.ck-modern *::before,#ckSkal.ck-modern *::after{animation:none!important;transition:none!important}
-  #ckSkal.ck-modern .paket{display:none!important}
-  #ckSkal.ck-modern .nod .statusring{opacity:0!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) *,#ckSkal.ck-modern:not(.ck-motion-optin) *::before,#ckSkal.ck-modern:not(.ck-motion-optin) *::after{animation:none!important;transition:none!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) .paket{display:none!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) .nod .statusring{opacity:0!important}
 }
 @container (max-width:920px){
   #ckSkal.ck-modern .ck-layout{grid-template-columns:1fr}
@@ -162,6 +163,7 @@
 }
 
 /* Full approved design study: one panel, quiet context, real work only. */
+.innehall:has(#ckSkal.ck-modern){max-width:1600px;margin-inline:auto}
 #ckSkal.ck-modern{--ck-panel:light-dark(#f5f6fc,#1a2130);--ck-node:light-dark(#f2f3f9,#252c3b);--ck-line:light-dark(#d5d9e6,#343d51)}
 #ckSkal.ck-modern .ck-overview{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:18px 0 20px;padding-bottom:17px;border-bottom:1px solid var(--ck-line);font-size:11px;color:var(--dampad)}
 #ckSkal.ck-modern .ck-overview-items{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
