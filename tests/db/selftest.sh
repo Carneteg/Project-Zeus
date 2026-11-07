@@ -265,6 +265,14 @@ else
   echo "mutationsprov 263: $n263/$v263"
   if [ "$n263" != "$v263" ]; then echo "mutationsprov 263: $n263 av $v263 mutationer fångades" >&2; fail=1; fi
 fi
+# 266: incidentutredaren väljer bara verktygskompatibel modell; idempotens och två mutationsprov.
+if ! m266=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/incidentverktyg_266.sql"); then
+  echo "mutationsprov 266 misslyckades" >&2; fail=1
+else
+  n266=$(printf '%s\n' "$m266" | grep -c ' fångas av ' || true)
+  echo "mutationsprov 266: $n266/2"
+  if [ "$n266" != "2" ]; then echo "mutationsprov 266: $n266 av 2 mutationer fångades" >&2; fail=1; fi
+fi
 # 240: byggvägen för ett importerat repo. Omkörningen (idempotens), ägarens riktiga väg (session_user authenticator)
 # och mutationsprov; antalen räknas som för 237.
 if ! $Q -d "$DB" -f "$REPO/supabase/migrations/240_bygg_importerat_repo.sql" >/dev/null 2>&1; then echo "240 gick inte att köra igen" >&2; fail=1; else echo "omkörning 240: ok"; fi
