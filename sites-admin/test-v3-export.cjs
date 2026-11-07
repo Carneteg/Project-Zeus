@@ -261,18 +261,27 @@ const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exportera
   const utanFiler = (d) => { d.zeus_projektfil_status.forEach((f) => { f.anvand_i_ai = false; }); return d; };
   // ---- Qodo #634 omgång 2: anropet som pågår spärrar bara sitt eget projekt ----
   {
-    let svara;
+    const svara = {};
     // Beta får en egen kö utan väntande läsning, så att bara anropet kan spärra knappen.
     const d = blData(); d.zeus_projekt_underlag_ko[1].behovs = false;
-    s = setup(d, { rpcSvar: { zeus_projektanalys_igen: (a) => new Promise((r) => { svara = () => r(okSvar(a)); }) } });
+    s = setup(d, { rpcSvar: { zeus_projektanalys_igen: (a) => new Promise((r) => { svara[a.p_projekt] = () => r(okSvar(a)); }) } });
     await oppna(s);
     const pagar = s.ctx.blNy(P);
     await new Promise((r) => setImmediate(r));
     await oppna(s, Q);
     assert(!blKnapp(s).includes('disabled'), 'Betas knapp är öppen medan Alfas anrop pågår');
-    svara(); assert.equal(await pagar, true);
+    // Betas egen beställning når bekräftelsen och anropet medan Alfas pågår (ingen global spärr i blNy).
+    const betaPagar = s.ctx.blNy(Q);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(s.fragor.length, 2, 'Betas beställning når bekräftelsen');
+    assert.deepEqual(igen(s).map(([, a]) => a.p_projekt), [P, Q], 'Betas anrop går ut');
+    svara[P](); assert.equal(await pagar, true);
+    svara[Q](); assert.equal(await betaPagar, true);
     await oppna(s, Q);
     assert(!blKnapp(s).includes('disabled'), 'Betas knapp är öppen när Alfas anrop är klart');
+    // Tillbaka i Alfa: knappen är öppen igen när anropet är klart.
+    await oppna(s, P);
+    assert(!blKnapp(s).includes('disabled'), 'Alfas knapp är öppen igen när dess anrop är klart');
   }
   // Under huven listar högst 100 filer; en äldre aktiv fil räknas ändå (egen fråga med filter).
   {
@@ -310,11 +319,11 @@ const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exportera
   // Ett möjligt eget repo spärrar inte (källan är okänd, se ovan).
   s = setup(utanFiler(blData(ko(), [], importerat(P, { repo: 'zeus-org/alfa', importerad: false }))), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
   assert(!blKnapp(s).includes('disabled'), 'eget repo: öppen');
-  // Bara en aktiv projektfil: öppen, och frågan säger projektfilerna.
+  // En aktiv projektfil och inget repo som säkert läses: öppen, och frågan är neutral om vad som läses.
   s = setup(blData(ko(), [], null), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
   assert(!blKnapp(s).includes('disabled'), 'en aktiv ägarfil räcker');
   assert.equal(await s.ctx.blNy(P), true);
-  assert(s.fragor[0].includes('läser projektfilerna igen'), 'frågan nämner projektfilerna');
+  assert(s.fragor[0].includes('läser projektet igen (repo och projektfiler)') && !s.fragor[0].includes('läser projektfilerna'), 'neutral fråga: ' + s.fragor[0]);
   // Importerat repo vars åtkomst inte är verifierad: ingen utfästelse om nästa körning.
   s = setup(blData(ko(), [], importerat(P, { status: 'vantar' })), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
   assert.equal(await s.ctx.blNy(P), true);

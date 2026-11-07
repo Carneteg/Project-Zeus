@@ -9418,7 +9418,7 @@ function blNar(kalla){
 }
 function blFraga(k,kalla){
  return 'Starta en ny baslinje?\n\n'
-  +'Zeus läser '+(kalla==='fil'?'projektfilerna':'repot')+' igen med samma läsdjup'+(k?' ('+(k.djup==='djup'?'djup':'standard')+')':'')+' och skriver en ny baslinjerapport med den aktiva mallen. '
+  +'Zeus läser '+(kalla==='repo'||kalla==='verifieras'?'repot':'projektet')+' igen'+(kalla==='repo'||kalla==='verifieras'?'':' (repo och projektfiler)')+' med samma läsdjup'+(k?' ('+(k.djup==='djup'?'djup':'standard')+')':'')+' och skriver en ny baslinjerapport med den aktiva mallen. '
   +'En djup läsning kostar ungefär 15 kr.\n\n'
   +blNar(kalla)+' Rapporten kommer som en fråga i beslutskön.';
 }
