@@ -1810,6 +1810,22 @@
       "anmarkning": "500 kr efter att den första självbyggda ordern är godkänd med verifierad SHA; före det gäller pilotbudgeten 250 kr. 252: inget tak längre (inga småtak, Tobias 2026-11-06)."
     },
     {
+      "id": "importbygge.merge",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "importbygge.merge"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "importbygge.merge"
+      },
+      "angra": true,
+      "status": "migration 240",
+      "sites": "att_bygga",
+      "anmarkning": "Vem som mergar en PR i ett importerat repo. I dag bara agaren (mönstret ^agaren$): Zeus mergar aldrig själv, varje PR blir en fråga i beslutskön, den första per projekt BK-B. Kan släppas senare med en migration."
+    },
+    {
       "id": "bygge.modellval_auto",
       "omrade": "bygge",
       "kalla": {
