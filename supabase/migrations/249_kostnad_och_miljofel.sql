@@ -1122,6 +1122,16 @@ begin
     perform set_config('request.jwt.claims', '', true);
     update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.molnet', 'bygge.planera_auto');
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
+    -- Torrkörningen mot drift 2026-11-07 (run 42343226897) gav 11/13: migrationens bakåtfyllnad ovan lägger en verklig
+    -- order (96d8216e, stoppad bara av förhandsvisningen) i väntan på omkörningen, och svepet i prov 5 körde om den
+    -- (svepet gav 1, inte 0); prov 7 föll av samma skäl. I en tom databas finns ingen sådan order. Svepet ska bara se
+    -- testets ordrar: väntande omkörningar som fanns före testet markeras klara här, inom testets rollback.
+    insert into agent_events (task_id, event_type, data)
+    select x.task_id, 'miljo_omforsok_klar', jsonb_build_object('order', x.data ->> 'order', 'utfall', 'nekad', 'hinder', 'självtest 249')
+      from agent_events x
+     where x.event_type = 'miljo_omforsok_vantar'
+       and not exists (select 1 from agent_events y where y.event_type in ('miljo_omforsok', 'miljo_omforsok_klar')
+                         and y.data ->> 'order' = x.data ->> 'order' and y.id > x.id);
     perform set_config('request.jwt.claims', owner_claims, true);
     r := zeus_ide_skapa('Kostnad och miljöfel självtest 249', jsonb_build_object(
       'problem', 'Team bygger interna appar långsamt.', 'malgrupp', 'Tekniska team',
