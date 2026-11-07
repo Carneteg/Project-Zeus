@@ -140,8 +140,13 @@ select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 'and t.pr
 rollback;
 -- L3. Uppdragets status gäller inte (ett pågående uppdrags reservation släpps, som före granskningen): prov 4 rött.
 begin;
-select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 't.status in (''completed'', ''cancelled'', ''failed'')',
+select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 't.status in (''completed'', ''failed'', ''cancelled'', ''done_test'')',
   't.status is not null', array[4], 'pågående uppdrag släpps');
+rollback;
+-- L4. done_test räknas inte som avslutat (som före granskningen): prov 4 rött.
+begin;
+select pg_temp.mutera264('zeus_reservation_slapp(uuid[],timestamptz)', 't.status in (''completed'', ''failed'', ''cancelled'', ''done_test'')',
+  't.status in (''completed'', ''failed'', ''cancelled'')', array[4], 'done_test släpps inte');
 rollback;
 -- M. Ett ångrat släpp släpps igen: prov 6 rött.
 begin;

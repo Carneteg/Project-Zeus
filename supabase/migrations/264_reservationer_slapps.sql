@@ -26,7 +26,7 @@
 --
 -- 1. zeus_reservation_slapp(omfång, nu): rader i status reserverad som är äldre än zeus_reservation_grans_min() blir
 --    osaker med oförändrad kostnad_sek; fel får en rad om släppet. Bara rader vars uppdrag är avslutat (completed,
---    cancelled eller failed) eller som saknar uppdrag släpps: 143:s granskning (zeus_granskning_spara_intern) räknar
+--    failed, cancelled eller done_test, alla slutstatusar i agent_tasks_status_check, 001) eller som saknar uppdrag släpps: 143:s granskning (zeus_granskning_spara_intern) räknar
 --    byggets leverantörer ur reserverad och klar, så ett släpp i ett uppdrag som fortfarande pågår kunde få en granskning
 --    med samma leverantör att se oberoende ut. Raderna låses med for update skip locked: en rad som
 --    någon annan håller (växelns avräkning) hoppas över och tas vid nästa svep. Gränsen är generös mot ett levande anrop:
@@ -189,8 +189,10 @@ begin
        and (p_omfang is null or x.task_id = any (p_omfang)
             or exists (select 1 from agent_tasks t where t.id = x.task_id and t.projekt_id = any (p_omfang)))
        -- Bara avslutade uppdrag (eller inget uppdrag): 143:s granskning räknar byggets leverantörer ur reserverad och klar.
+       -- Alla slutstatusar i agent_tasks_status_check (001), samma lista som 049 och 261.
        and (x.task_id is null
-            or exists (select 1 from agent_tasks t where t.id = x.task_id and t.status in ('completed', 'cancelled', 'failed')))
+            or exists (select 1 from agent_tasks t where t.id = x.task_id
+                        and t.status in ('completed', 'failed', 'cancelled', 'done_test')))
        and not exists (select 1 from zeus_sjalvandring s
                         where s.vad = 'reservation' and s.nyckel = 'vaxel:' || x.id and s.angrad_at is not null)
      order by x.created_at, x.id
@@ -352,7 +354,7 @@ declare
   agent_claims text := '{"role":"service_role"}';
   old_claims text := current_setting('request.jwt.claims', true);
   r jsonb; v_ws uuid; v_prov text; v_mod text; t uuid; t2 uuid; v_id uuid; v_id2 uuid; v_id3 uuid; sj bigint;
-  p1 uuid; p2 uuid; t3 uuid; t4 uuid; v_id4 uuid; v_id5 uuid; t5 uuid; v_id6 uuid;
+  p1 uuid; p2 uuid; t3 uuid; t4 uuid; v_id4 uuid; v_id5 uuid; t5 uuid; v_id6 uuid; v_slut text;
   b0 numeric; b1 numeric; m0 numeric; m1 numeric; n int; fel0 text;
   msg text;
 begin
@@ -489,7 +491,8 @@ begin
   -- 4. Idempotent, bara reserverad, och omfånget gäller: en andra körning släpper inget; klar och fel rörs inte;
   --    ett annat uppdrags reservation rörs inte när omfånget är ett uppdrag; med ett projekt som omfång släpps uppdrag
   --    med det projekt_id, men inte ett uppdrag som bara har projektet som board_project_id (262:s kontroll räknar det inte);
-  --    en reservation i ett uppdrag som fortfarande pågår släpps inte (143:s granskning räknar den som byggets leverantör).
+  --    en reservation i ett uppdrag som fortfarande pågår släpps inte (143:s granskning räknar den som byggets leverantör);
+  --    en reservation i ett uppdrag med varje annan slutstatus (completed, failed, done_test) släpps.
   msg := null;
   begin
     perform set_config('request.jwt.claims', '', true);
@@ -554,6 +557,16 @@ begin
     if msg is null and ((r ->> 'slappta')::int <> 0 or (select status from zeus_vaxel_log where id = v_id6) <> 'reserverad') then
       msg := 'en reservation i ett uppdrag som pågår släpptes: ' || r::text;
     end if;
+    -- Varje slutstatus (agent_tasks_status_check, 001) räknas som avslutat; cancelled provas ovan.
+    foreach v_slut in array array['completed', 'failed', 'done_test'] loop
+      insert into agent_tasks (goal, workspace_id, status) values ('Självtest 264 ' || v_slut, v_ws, v_slut) returning id into t5;
+      insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, kostnad_sek)
+      values (v_ws, t5, 'klassa', v_prov, v_mod, 0.5) returning id into v_id6;
+      r := zeus_reservation_slapp(array[t5], now() + interval '2 hours');
+      if msg is null and ((r ->> 'slappta')::int <> 1 or (select status from zeus_vaxel_log where id = v_id6) <> 'osaker') then
+        msg := 'en gammal reservation i ett uppdrag med status ' || v_slut || ' släpptes inte: ' || r::text;
+      end if;
+    end loop;
     raise exception 'zeus_delprov_rollback';
   exception when others then
     if sqlerrm <> 'zeus_delprov_rollback' then msg := coalesce(msg, sqlerrm); end if;

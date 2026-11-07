@@ -1508,7 +1508,12 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("where t.id = x.task_id and t.projekt_id = any (p_omfang)))", slapp)
         self.assertNotIn("board_project_id = any", slapp)
         # Bara avslutade uppdrag släpps: 143:s granskning räknar byggets leverantörer ur reserverad och klar.
-        self.assertIn("t.status in ('completed', 'cancelled', 'failed')", slapp)
+        self.assertIn("t.status in ('completed', 'failed', 'cancelled', 'done_test')", slapp)
+        # Listan är alla slutstatusar i agent_tasks_status_check (001): allt utom de levande.
+        m = re.search(r"check \(status in \(([^)]*)\)\)", (MIGRATIONS / "001_control_plane.sql").read_text(encoding="utf-8"))
+        statusar = set(re.findall(r"'(\w+)'", m.group(1)))
+        self.assertEqual(statusar - {"pending", "claimed", "running", "waiting_approval"},
+                         {"completed", "failed", "cancelled", "done_test"})
         self.assertIn("select greatest(\n    60,", kropp(sql, "create or replace function zeus_reservation_grans_min()", "$$;"))
         # Uppdateringsgrinden (164) och avstämningen (163) ändras inte; bara engångsbehörighetens mål vidgas.
         self.assertNotIn("function zeus_vaxel_update_guard", sql)
