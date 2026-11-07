@@ -1,6 +1,7 @@
 """zeus-drift-godkand: migration i drift efter Tobias godkännande i GitHub-miljön zeus-drift.
 
 Ingen SQL körs mot drift här. Management API och GitHub är attrapper; filerna läses ur repot."""
+import base64
 import datetime
 import hashlib
 import io
@@ -905,6 +906,190 @@ class HttpUtanSvar(unittest.TestCase):
         self.assertEqual([(x["nr"], x["utfall_okant"]) for x in kv], [("131", False), ("222", True)])
 
 
+class Kartan(unittest.TestCase):
+    """Qodo på c4e18809: kartan ska visa den högsta migrationen i i_drift, inte den senast körda."""
+
+    def kvitto(self, nr, dag):
+        return {"nr": nr, "namn": nr + "_x", "stopp": None,
+                "installerad": datetime.datetime(2026, 11, dag, 9, 0, tzinfo=datetime.timezone.utc)}
+
+    def test_karta_mal(self):
+        status = json.dumps({"i_drift": ["131", "255", "237"]})
+        self.assertIsNone(z.karta_mal(status, [self.kvitto("237", 7)]))
+        self.assertEqual(z.karta_mal(json.dumps({"i_drift": ["131", "237", "252", "253"]}),
+                                     [self.kvitto("252", 7), self.kvitto("253", 8)]), ("253", "2026-11-08"))
+        self.assertEqual(z.karta_mal(json.dumps({"i_drift": ["255", "256", "237"]}),
+                                     [self.kvitto("237", 7), self.kvitto("256", 8)]), ("256", "2026-11-08"))
+
+    def test_237_efter_255_lamnar_kartan_pa_255(self):
+        with tempfile.TemporaryDirectory() as d:
+            rot = Path(d)
+            (rot / "supabase/migrations").mkdir(parents=True)
+            (rot / "sites-admin/v3/src/js").mkdir(parents=True)
+            (rot / "docs/reviews").mkdir(parents=True)
+            status = rot / "supabase/migrations/STATUS.json"
+            karta = rot / "sites-admin/v3/src/js/56-karta.js"
+            status.write_text(z.STATUS.read_text(encoding="utf-8"), encoding="utf-8")
+            karta.write_text(z.KARTA.read_text(encoding="utf-8"), encoding="utf-8")
+            fore = karta.read_text(encoding="utf-8")
+            self.assertIn(" migration:'255',\n datum:'2026-11-06',", fore)
+            text = z.migrationsfil("237").read_text(encoding="utf-8")
+            k = {"nr": "237", "namn": z.migrationsfil("237").name[:-4],
+                 "fil": "supabase/migrations/%s" % z.migrationsfil("237").name, "main": MAIN, "run_id": RUN,
+                 "godkand_av": "Carneteg", "fil_sha256": "b" * 64, "md5": z.md5(z.korttext(text, "237", RUN)),
+                 "sha256": "c" * 64, "marke": z.marke("237", RUN), "torr": "rader: inga", "installerad": NU,
+                 "stopp": None, "version": "20261107093000", "md5_ok": True, "sjalvtest_ok": True, "ddl_ok": True,
+                 "advisors_ok": True, "advisors_fore": "13/0/137/1", "advisors_efter": "13/0/137/1"}
+            kv = z.kvitton_fran_json(z.kvitton_till_json([k]))
+            with mock.patch.object(z, "ROOT", rot), mock.patch.object(z, "STATUS", status), \
+                    mock.patch.object(z, "KARTA", karta), mock.patch.dict("os.environ", {}, clear=True):
+                andrade = z.skriv_kvitton(kv, bygg=False)
+            self.assertIn("237", json.loads(status.read_text(encoding="utf-8"))["i_drift"])
+            self.assertEqual(karta.read_text(encoding="utf-8"), fore)
+            self.assertNotIn("sites-admin/v3/src/js/56-karta.js", andrade)
+            self.assertEqual(sorted(andrade), ["docs/reviews/MIGRATION-237-DRIFT-2026-11-07.md",
+                                               "supabase/migrations/STATUS.json"])
+
+
+class FakeGitHub:
+    """GitHub API för kvitto-PR:en: grenar, PR:er, körningar, commits och filer."""
+
+    def __init__(self):
+        self.grenar = {}
+        self.prs = []
+        self.runs = {}
+        self.commits = {}
+        self.filer = {}
+        self.post_kod = 201
+        self.anrop = []
+
+    def get(self, path):
+        self.anrop.append(("GET", path))
+        if path.startswith("/git/ref/heads/"):
+            sha = self.grenar.get(path[len("/git/ref/heads/"):])
+            return (200, {"object": {"sha": sha}}) if sha else (404, {})
+        if path.startswith("/pulls?state=all&head=Carneteg:"):
+            gren = path.split(":", 1)[1]
+            return 200, [p for p in self.prs if p["head"]["ref"] == gren]
+        if path.startswith("/actions/runs/"):
+            r = self.runs.get(path.rsplit("/", 1)[1])
+            return (200, r) if r else (404, {})
+        if path.startswith("/commits/"):
+            c = self.commits.get(path.rsplit("/", 1)[1])
+            return (200, c) if c else (404, {})
+        if path.startswith("/contents/"):
+            f = self.filer.get(path[len("/contents/"):].split("?", 1)[0])
+            return (200, {"content": base64.b64encode(f.encode()).decode()}) if f is not None else (404, {})
+        return 404, {}
+
+    def post(self, path, body):
+        self.anrop.append(("POST", path, body))
+        if self.post_kod != 201:
+            return self.post_kod, {}
+        nr = 900 + len(self.prs)
+        self.prs.append({"number": nr, "head": {"ref": body["head"]}, "title": body["title"], "draft": body["draft"]})
+        return 201, {"number": nr}
+
+
+class Publicering(unittest.TestCase):
+    """Qodo på c4e18809: en PR som inte gick att skapa efter push lämnade kvittot strandat."""
+
+    GREN = "zeus-drift-godkand/kvitto-131-run-" + RUN
+    SHA1 = "d" * 40
+
+    def kvitton(self):
+        text = z.migrationsfil("131").read_text(encoding="utf-8")
+        k = {"nr": "131", "namn": z.migrationsfil("131").name[:-4],
+             "fil": "supabase/migrations/%s" % z.migrationsfil("131").name, "main": MAIN, "run_id": RUN,
+             "godkand_av": "Carneteg", "fil_sha256": "b" * 64, "md5": z.md5(z.korttext(text, "131", RUN)),
+             "sha256": "c" * 64, "marke": z.marke("131", RUN), "torr": "rader: inga", "installerad": NU,
+             "stopp": None, "version": "20261107093000", "md5_ok": True, "sjalvtest_ok": True, "ddl_ok": True,
+             "advisors_ok": True, "advisors_fore": "13/0/137/1", "advisors_efter": "13/0/137/1"}
+        return z.kvitton_fran_json(z.kvitton_till_json([k]))
+
+    def test_misslyckad_pr_kan_koras_om_utan_ny_push(self):
+        gh = FakeGitHub()
+        gh.post_kod = 502
+        git = []
+
+        def kor_git(args, **kw):
+            git.append(args[1])
+            if args[1] == "push":
+                gh.grenar[self.GREN] = self.SHA1
+            return mock.Mock(returncode=0, stderr="")
+        with mock.patch.object(z.subprocess, "run", kor_git):
+            with self.assertRaisesRegex(z.Stopp, "kvitto_igen"):
+                z.kvitto_pr(gh, self.kvitton(), "gh-prov", ["docs/reviews/MIGRATION-131-DRIFT-2026-11-07.md"])
+            self.assertEqual(git, ["checkout", "add", "commit", "push"])
+            # Omkörning: grenen finns, ingen ny push, PR:en skapas.
+            gh.post_kod = 201
+            nr = z.kvitto_pr(gh, self.kvitton(), "gh-prov", ["docs/reviews/MIGRATION-131-DRIFT-2026-11-07.md"])
+            self.assertEqual(git, ["checkout", "add", "commit", "push"])
+            self.assertEqual(nr, 900)
+            # En tredje gång återanvänds PR:en.
+            self.assertEqual(z.kvitto_pr(gh, self.kvitton(), "gh-prov", []), 900)
+        self.assertEqual(len(gh.prs), 1)
+
+    def igen_gh(self):
+        gh = FakeGitHub()
+        gh.runs[RUN] = {"path": ".github/workflows/zeus-drift-godkand.yml", "head_branch": "main",
+                        "event": "workflow_dispatch", "repository": {"full_name": "Carneteg/Project-Zeus"}}
+        gh.grenar[self.GREN] = self.SHA1
+        kvitto = "docs/reviews/MIGRATION-131-DRIFT-2026-11-07.md"
+        gh.commits[self.SHA1] = {"parents": [{"sha": MAIN}], "commit": {"message": "Kvitto: 131 i drift (Tobias "
+                                                                                    "godkände run %s)" % RUN},
+                                 "files": [{"filename": kvitto}, {"filename": "supabase/migrations/STATUS.json"}]}
+        gh.filer[kvitto] = z.kvitto_md(self.kvitton()[0])
+        return gh, kvitto
+
+    def test_kvitto_igen_publicerar_fran_grenen_utan_databas(self):
+        gh, _ = self.igen_gh()
+        with mock.patch.object(z.subprocess, "run", side_effect=AssertionError("ingen git")):
+            self.assertEqual(z.kvitto_igen(gh, ["131"], RUN), 900)
+            self.assertEqual(z.kvitto_igen(gh, ["131"], RUN), 900)
+        self.assertEqual(len(gh.prs), 1)
+        self.assertEqual(gh.prs[0]["title"], "Kvitto: 131 i drift (Tobias godkände run %s)" % RUN)
+        self.assertFalse(gh.prs[0]["draft"])
+        self.assertFalse([a for a in gh.anrop if "api.supabase.com" in str(a)])
+        self.assertEqual([a[1] for a in gh.anrop if a[0] == "POST"], ["/pulls"])
+
+    def test_kvitto_igen_provar_gren_korning_och_kvitto(self):
+        fall = {
+            "kräver run-id": lambda gh, kv: None,
+            "är inte zeus-drift-godkand": lambda gh, kv: gh.runs[RUN].update(path=".github/workflows/annat.yml"),
+            "är inte zeus-drift-godkand ": lambda gh, kv: gh.runs[RUN].update(head_branch="claude/x"),
+            "finns inte": lambda gh, kv: gh.grenar.clear(),
+            "exakt en förälder": lambda gh, kv: gh.commits[self.SHA1].update(parents=[]),
+            "utanför kvittolistan": lambda gh, kv: gh.commits[self.SHA1]["files"].append({"filename": "x.py"}),
+            "0 kvitton för 131": lambda gh, kv: gh.commits[self.SHA1].update(
+                files=[{"filename": "supabase/migrations/STATUS.json"}]),
+            "stämmer inte": lambda gh, kv: gh.filer.update({kv: gh.filer[kv].replace(RUN, "987654321")}),
+            "kvittomeddelande": lambda gh, kv: gh.commits[self.SHA1]["commit"].update(message="hej"),
+        }
+        for orsak, andra in fall.items():
+            with self.subTest(orsak=orsak):
+                gh, kv = self.igen_gh()
+                andra(gh, kv)
+                with self.assertRaisesRegex(z.Stopp, orsak.strip()):
+                    z.kvitto_igen(gh, ["131"], "" if orsak == "kräver run-id" else RUN)
+                self.assertEqual(gh.prs, [])
+
+    def test_kvitto_igen_med_stoppkvitto_blir_utkast(self):
+        gh, kv = self.igen_gh()
+        stopp = "docs/reviews/MIGRATION-131-DRIFT-STOPP-2026-11-07.md"
+        gh.commits[self.SHA1]["files"] = [{"filename": stopp}]
+        gh.commits[self.SHA1]["commit"]["message"] = "STOPP: migration 131 installerad men inte godkänd"
+        gh.filer[stopp] = gh.filer.pop(kv)
+        z.kvitto_igen(gh, ["131"], RUN)
+        self.assertTrue(gh.prs[0]["draft"])
+
+    def test_main_kvitto_igen_vagrar_supabase_nyckel(self):
+        with mock.patch.dict("os.environ", {"SUPABASE_ACCESS_TOKEN": "x", "ZEUS_DRIFT_MIGRATION": "131",
+                                            "ZEUS_DRIFT_KVITTO_IGEN": RUN}, clear=True), \
+                redirect_stderr(io.StringIO()):
+            self.assertEqual(z.main(["--kvitto-igen"]), 1)
+
+
 class Workflow(unittest.TestCase):
     def setUp(self):
         self.text = WF.read_text(encoding="utf-8")
@@ -916,10 +1101,15 @@ class Workflow(unittest.TestCase):
         self.assertIn("on:\n  workflow_dispatch:\n    inputs:\n      migration:\n", self.text)
         self.assertNotIn("schedule:", self.text)
         self.assertNotIn("push:", self.text)
-        for namn in ("forbered", "kor", "bygg", "kvitto"):
+        for namn in ("forbered", "kor", "bygg", "kvitto", "kvittoigen"):
             with self.subTest(namn=namn):
                 self.assertIn("github.ref == 'refs/heads/main'", self.jobb(namn))
                 self.assertEqual("secrets." in self.jobb(namn), namn == "kor")
+        # Läget kvitto_igen kör bara jobbet kvittoigen; forbered och kor (och därmed bygg och kvitto) hoppas över.
+        self.assertIn("if: github.ref == 'refs/heads/main' && inputs.kvitto_igen == ''\n", self.jobb("forbered"))
+        self.assertIn("if: github.ref == 'refs/heads/main' && inputs.kvitto_igen == ''\n", self.jobb("kor"))
+        self.assertIn("if: github.ref == 'refs/heads/main' && inputs.kvitto_igen != ''\n", self.jobb("kvittoigen"))
+        self.assertNotIn("environment:", self.jobb("kvittoigen"))
         self.assertEqual(self.text.count("secrets."), 1)
         kor = self.jobb("kor")
         self.assertIn("    needs: forbered\n", kor)
@@ -934,7 +1124,7 @@ class Workflow(unittest.TestCase):
             if rad.strip().startswith("run:") or rad.startswith("          python3"):
                 self.assertNotIn("${{", rad)
         self.assertEqual(self.text.count("uses: actions/checkout@"), self.text.count("persist-credentials: false"))
-        self.assertEqual(self.text.count("python3 -I scripts/zeus_drift_godkand.py"), 4)
+        self.assertEqual(self.text.count("python3 -I scripts/zeus_drift_godkand.py"), 5)
 
     def test_behorigheter_ar_minsta_mojliga(self):
         def perms(namn):
@@ -949,6 +1139,8 @@ class Workflow(unittest.TestCase):
         self.assertEqual(perms("kor"), {"contents: read", "actions: read"})
         self.assertEqual(perms("bygg"), {"contents: read"})
         self.assertEqual(perms("kvitto"), {"contents: write", "pull-requests: write"})
+        self.assertEqual(perms("kvittoigen"), {"contents: read", "actions: read", "pull-requests: write"})
+        self.assertNotIn("node ", self.jobb("kvittoigen"))
         self.assertNotIn("GITHUB_TOKEN", self.jobb("bygg"))
         self.assertNotIn("node ", self.jobb("kvitto"))
 
@@ -958,7 +1150,8 @@ class Workflow(unittest.TestCase):
         except ImportError:
             self.skipTest("PyYAML saknas")
         d = yaml.safe_load(self.text)
-        self.assertEqual(set(d["jobs"]), {"forbered", "kor", "bygg", "kvitto"})
+        self.assertEqual(set(d["jobs"]), {"forbered", "kor", "bygg", "kvitto", "kvittoigen"})
+        self.assertEqual(d[True]["workflow_dispatch"]["inputs"]["kvitto_igen"]["default"], "")
         self.assertEqual(d["jobs"]["kor"]["environment"], "zeus-drift")
         self.assertEqual(d["jobs"]["kvitto"]["needs"], ["kor", "bygg"])
         self.assertEqual(d[True]["workflow_dispatch"]["inputs"]["migration"]["type"], "string")

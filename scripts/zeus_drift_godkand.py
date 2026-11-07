@@ -48,10 +48,15 @@ Fyra lägen, ett per jobb:
  11. väntande larm efter körningen listas.
 
 --kvitto-skriv (jobbet bygg, ingen hemlighet, ingen token): kvittot, STATUS.json (NNN till i_drift),
-  KARTA.migration/KARTA.datum och `node sites-admin/build.mjs`. De byggda filerna laddas upp som artefakt.
+  KARTA.migration/KARTA.datum (den högsta migrationen i i_drift, se karta_mal) och `node sites-admin/build.mjs`.
+  De byggda filerna laddas upp som artefakt.
 
 --kvitto-pr (jobbet kvitto, bara GITHUB_TOKEN): skriver kvittot på nytt utan byggkod, läser byggets filer ur
-  artefakten som data och öppnar kvitto-PR:en. Claude mergar den efter grön CI.
+  artefakten som data och öppnar kvitto-PR:en. Idempotent: en kvittogren som redan finns pushas inte igen, och en
+  PR som redan finns för grenen återanvänds. Claude mergar den efter grön CI.
+
+--kvitto-igen (jobbet kvittoigen, läget kvitto_igen, bara GITHUB_TOKEN): öppnar kvitto-PR:en från en kvittogren
+  som redan är pushad, efter att körningen, grenen och kvittona prövats (kvitto_igen). Inget körs mot databasen.
 
 Nyckeln läses bara ur miljön, skickas bara i Authorization-huvudet till api.supabase.com och skrivs aldrig ut.
 SQL-fel skrivs aldrig ordagrant (sakert_fel), och självtesternas svar bär bara räkneverk (_rakneverk).
@@ -962,6 +967,21 @@ def flytta_status(text, k):
     return json.dumps(d, indent=2, ensure_ascii=False) + "\n"
 
 
+def karta_mal(status_text, klara):
+    """(nummer, datum) som kartan ska visa efter körningen, eller None när kartan ska stå kvar.
+    Kartan visar den högsta migrationen i i_drift (test-v3-karta.cjs kräver det), inte den senast körda: körs 237
+    när 255 redan är i drift står kartan kvar på 255 med 255:s datum. Bara när ett nummer i den här körningen är
+    det högsta i i_drift flyttas kartan, till det numret och dess datum."""
+    i_drift = [x for x in json.loads(status_text).get("i_drift") or [] if NUMMER.match(str(x))]
+    if not i_drift:
+        return None
+    hogsta = max(i_drift, key=int)
+    for k in klara:
+        if k["nr"] == hogsta:
+            return k["nr"], datum_av(k)
+    return None
+
+
 def uppdatera_karta(text, nr, datum):
     ny, n = re.subn(r"(const KARTA=\{\n migration:')[0-9]+(',\n datum:')[0-9-]+(')",
                     lambda m: "%s%s%s%s%s" % (m.group(1), nr, m.group(2), datum, m.group(3)), text, count=1)
@@ -1096,7 +1116,8 @@ def skriv_kvitton(kvitton, bygg=True):
     STATUS.write_text(status, encoding="utf-8")
     andrade.append(STATUS.relative_to(ROOT).as_posix())
     karta = KARTA.read_text(encoding="utf-8")
-    ny = uppdatera_karta(karta, klara[-1]["nr"], datum_av(klara[-1]))
+    mal = karta_mal(status, klara)
+    ny = uppdatera_karta(karta, *mal) if mal else karta
     if ny != karta:
         KARTA.write_text(ny, encoding="utf-8")
         andrade.append(KARTA.relative_to(ROOT).as_posix())
@@ -1306,14 +1327,104 @@ def kvitto_pr(gh, kvitton, token, andrade):
             raise Stopp("git %s misslyckades: %s" % (args[0], _maska(r.stderr.strip()[-300:])))
 
     rubrik, text, utkast = kvitto_pr_text(kvitton)
-    g("checkout", "-b", gren)
-    g("add", "--", *andrade)
-    g("commit", "-m", rubrik)
-    g("push", "https://github.com/%s.git" % REPO, "HEAD:refs/heads/" + gren)
+    # Idempotent: en omkörning av jobbet kvitto (samma run) hittar grenen och PR:en från förra försöket.
+    finns = gren_sha(gh, gren)
+    if finns is None:
+        g("checkout", "-b", gren)
+        g("add", "--", *andrade)
+        g("commit", "-m", rubrik)
+        g("push", "https://github.com/%s.git" % REPO, "HEAD:refs/heads/" + gren)
+    return publicera_pr(gh, gren, rubrik, text, utkast)
+
+
+def gren_sha(gh, gren):
+    """sha för grenen på GitHub, eller None när den inte finns. Ett annat svar än 200 eller 404 stoppar."""
+    if not KVITTO_GREN_MONSTER.match(gren):
+        raise Stopp("ogiltigt namn på kvittogrenen")
+    code, svar = gh.get("/git/ref/heads/" + gren)
+    if code == 404:
+        return None
+    sha = ((svar or {}).get("object") or {}).get("sha") if isinstance(svar, dict) else None
+    if code != 200 or not SHA.match(str(sha or "")):
+        raise Stopp("kvittogrenen kunde inte läsas (HTTP %s)" % code)
+    return sha
+
+
+def publicera_pr(gh, gren, rubrik, text, utkast):
+    """Öppnar kvitto-PR:en, eller återanvänder en som redan finns för grenen (öppen eller stängd)."""
+    owner = REPO.split("/", 1)[0]
+    code, svar = gh.get("/pulls?state=all&head=%s:%s" % (owner, gren))
+    if code != 200 or not isinstance(svar, list):
+        raise Stopp("PR:erna för kvittogrenen kunde inte läsas (HTTP %s)" % code)
+    for pr in svar:
+        if ((pr or {}).get("head") or {}).get("ref") == gren and isinstance(pr.get("number"), int):
+            return pr["number"]
     code, svar = gh.post("/pulls", {"title": rubrik, "head": gren, "base": "main", "body": text, "draft": utkast})
-    if code != 201:
-        raise Stopp("kvitto-PR:en kunde inte skapas (HTTP %s)" % code)
+    if code != 201 or not isinstance(svar, dict):
+        raise Stopp("kvitto-PR:en kunde inte skapas (HTTP %s); kör om jobbet kvitto eller läget kvitto_igen" % code)
     return svar.get("number")
+
+
+WORKFLOW_FIL = ".github/workflows/zeus-drift-godkand.yml"
+KVITTO_GREN_MONSTER = re.compile(r"^zeus-drift-godkand/kvitto-[0-9]{3}(-[0-9]{3}){0,9}-run-[0-9]{1,20}$")
+
+
+def kvitto_igen(gh, nummer, run_id):
+    """Läget kvitto_igen: öppnar kvitto-PR:en från en kvittogren som redan är pushad, utan att köra något mot
+    databasen. Grenen, den ursprungliga körningen och kvittofilerna prövas först:
+    - körningen run_id är det här workflowet, startad med workflow_dispatch på main i det här repot;
+    - grenen zeus-drift-godkand/kvitto-<nummer>-run-<run_id> finns, och dess commit har en förälder och ändrar
+      bara kvittofilerna (TILLATNA_KVITTOFILER);
+    - för varje nummer finns exakt ett kvitto docs/reviews/MIGRATION-NNN-DRIFT-…, och det nämner run_id,
+      repot och migrationens fil.
+    Ger PR-numret."""
+    if not RUN_ID.match(str(run_id or "")):
+        raise Stopp("kvitto_igen kräver run-id för den ursprungliga körningen (bara siffror)")
+    code, run = gh.get("/actions/runs/%s" % run_id)
+    if code != 200 or not isinstance(run, dict):
+        raise Stopp("körningen %s kunde inte läsas (HTTP %s)" % (run_id, code))
+    if (run.get("path") != WORKFLOW_FIL or run.get("head_branch") != "main" or run.get("event") != "workflow_dispatch"
+            or ((run.get("repository") or {}).get("full_name")) != REPO):
+        raise Stopp("körningen %s är inte zeus-drift-godkand på main i %s" % (run_id, REPO))
+    gren = KVITTO_GREN + "-".join(nummer) + "-run-" + str(run_id)
+    sha = gren_sha(gh, gren)
+    if sha is None:
+        raise Stopp("kvittogrenen %s finns inte; inget att publicera" % gren)
+    code, commit = gh.get("/commits/%s" % sha)
+    if code != 200 or not isinstance(commit, dict):
+        raise Stopp("kvittogrenens commit kunde inte läsas (HTTP %s)" % code)
+    if len(commit.get("parents") or []) != 1:
+        raise Stopp("kvittogrenens commit ska ha exakt en förälder")
+    filer = [(f or {}).get("filename") for f in commit.get("files") or []]
+    if not filer or any(not isinstance(f, str) or not TILLATNA_KVITTOFILER.match(f) for f in filer):
+        raise Stopp("kvittogrenen ändrar filer utanför kvittolistan")
+    stopp = False
+    for nr in nummer:
+        kv = [f for f in filer if re.match(r"^docs/reviews/MIGRATION-%s-DRIFT-(STOPP-)?[0-9-]{10}\.md$" % nr, f)]
+        if len(kv) != 1:
+            raise Stopp("kvittogrenen har %d kvitton för %s (exakt ett krävs)" % (len(kv), nr))
+        stopp = stopp or "-STOPP-" in kv[0]
+        code, inne = gh.get("/contents/%s?ref=%s" % (kv[0], sha))
+        try:
+            text = base64.b64decode((inne or {}).get("content") or "").decode("utf-8") if code == 200 else ""
+        except (ValueError, UnicodeDecodeError):
+            text = ""
+        fil = migrationsfil(nr).relative_to(ROOT).as_posix()
+        if ("GitHub Actions run %s" % run_id) not in text or ('"repository": "%s"' % REPO) not in text \
+                or ("`%s`" % fil) not in text:
+            raise Stopp("kvittot %s stämmer inte med migrationen %s och run %s" % (kv[0], nr, run_id))
+    meddelande = re.sub(r"\s+", " ", str((commit.get("commit") or {}).get("message") or "")).strip()
+    if not re.match(r"^(Kvitto|STOPP): ", meddelande):
+        raise Stopp("kvittogrenens commit har inte ett kvittomeddelande")
+    rubrik = meddelande[:200]
+    text = "\n".join([
+        "Återpublicerad av `zeus-drift-godkand` i läget `kvitto_igen`: inget kördes mot databasen.", "",
+        "- Gren `%s`, commit `%s`." % (gren, sha),
+        "- Ursprunglig körning: GitHub Actions run %s." % run_id,
+        "- Filer: %s." % ", ".join("`%s`" % f for f in filer), "",
+        "Grenen, körningen och kvittona prövades före publiceringen (docs/zeus/DRIFT.md). PR:en är skapad med "
+        "workflowets token, så CI startar först vid nästa push till grenen. Claude mergar efter grön CI."])
+    return publicera_pr(gh, gren, rubrik, text, stopp or rubrik.startswith("STOPP"))
 
 
 # ---------------------------------------------------------------- main
@@ -1446,6 +1557,23 @@ def main_kvitto_pr(bygg):
     return 1 if any(k["stopp"] for k in kvitton) else 0
 
 
+def main_kvitto_igen():
+    if os.environ.get("SUPABASE_ACCESS_TOKEN"):
+        print("FEL: läget kvitto_igen ska inte ha SUPABASE_ACCESS_TOKEN", file=sys.stderr)
+        return 1
+    try:
+        nummer = las_nummer(os.environ.get("ZEUS_DRIFT_MIGRATION", ""))
+        nr = kvitto_igen(GitHub(os.environ.get("GITHUB_TOKEN", ""), http=_http), nummer,
+                         os.environ.get("ZEUS_DRIFT_KVITTO_IGEN", "").strip())
+    except Stopp as e:
+        print("FEL: " + e.orsak, file=sys.stderr)
+        _sammanfattning("## Zeus drift: kvitto igen\n\nSTOPP: %s\n" % _maska(e.orsak))
+        return 1
+    print("kvitto-PR #%s" % nr)
+    _sammanfattning("## Zeus drift: kvitto igen\n\n- kvitto-PR #%s\n" % nr)
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     lage = ap.add_mutually_exclusive_group(required=True)
@@ -1453,12 +1581,16 @@ def main(argv=None):
     lage.add_argument("--kor", action="store_true", help="jobbet kor: torrkörning, apply och kontroller")
     lage.add_argument("--kvitto-skriv", action="store_true", help="byggjobbet: kvitto, STATUS, karta och bygget")
     lage.add_argument("--kvitto-pr", action="store_true", help="kvittojobbet: kvitto-PR:en")
+    lage.add_argument("--kvitto-igen", action="store_true",
+                      help="läget kvitto_igen: kvitto-PR:en från en pushad kvittogren, inget mot databasen")
     ap.add_argument("--bygg", default=None, help="katalogen för byggets artefakt (utanför arbetsytan)")
     a = ap.parse_args(argv)
     if a.forbered:
         return main_forbered()
     if a.kor:
         return main_kor()
+    if a.kvitto_igen:
+        return main_kvitto_igen()
     if not a.bygg:
         print("FEL: --bygg krävs", file=sys.stderr)
         return 1

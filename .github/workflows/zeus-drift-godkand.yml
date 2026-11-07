@@ -15,6 +15,9 @@ name: Zeus drift efter godkännande
 #   laddar upp bara de byggda filerna som artefakt.
 # - kvitto: bara GITHUB_TOKEN. Skriver kvittot på nytt utan byggkod, läser byggets filer som data och öppnar
 #   kvitto-PR:en. Claude mergar den efter grön CI.
+# - kvittoigen: bara när indata kvitto_igen är satt (run-id för en tidigare körning), och då körs inget annat jobb.
+#   Ingen miljö, ingen hemlighet, bara GITHUB_TOKEN. Öppnar kvitto-PR:en från en kvittogren som redan är pushad,
+#   efter att grenen, körningen och kvittona prövats. Inget körs mot databasen.
 # - Indata går in via miljövariabler, aldrig interpolerade i skalet. Hemligheten maskeras och skrivs aldrig ut.
 on:
   workflow_dispatch:
@@ -23,13 +26,18 @@ on:
         description: 'Migration att köra: NNN, eller en kommalista (körs i ordning, stopp vid första fel)'
         required: true
         type: string
+      kvitto_igen:
+        description: 'Bara för att publicera ett kvitto igen: run-id för den körning vars kvittogren saknar PR. Tomt = vanlig körning'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   forbered:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.kvitto_igen == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -52,7 +60,7 @@ jobs:
 
   kor:
     needs: forbered
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.kvitto_igen == ''
     runs-on: ubuntu-latest
     # Per nummer högst cirka 19 minuter (torrkörning, apply med 10 minuters tidsgräns, 5 minuters frågor efter en
     # apply utan svar, kontroller) och högst tio nummer. Ett jobb som dödas mitt i en apply skulle inte hinna skriva
@@ -138,3 +146,26 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           ZEUS_DRIFT_KVITTON: ${{ needs.kor.outputs.kvitton }}
         run: python3 -I scripts/zeus_drift_godkand.py --kvitto-pr --bygg "$RUNNER_TEMP/zeus-drift-godkand-bygg"
+
+  kvittoigen:
+    if: github.ref == 'refs/heads/main' && inputs.kvitto_igen != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Kvitto-PR från en pushad kvittogren (inget körs mot databasen)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ZEUS_DRIFT_MIGRATION: ${{ inputs.migration }}
+          ZEUS_DRIFT_KVITTO_IGEN: ${{ inputs.kvitto_igen }}
+        run: python3 -I scripts/zeus_drift_godkand.py --kvitto-igen

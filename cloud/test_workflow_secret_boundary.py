@@ -82,7 +82,7 @@ WORKFLOWS = {
         # (required reviewer, bara main; bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Token bara i körsteget
         # (steg 2) i jobbet kor; forbered, bygg och kvitto har ingen miljö och ingen hemlighet. Spärrarna i övrigt:
         # tests/test_zeus_drift_godkand.py.
-        "blob": "b895f48f353cd914fd11aa1c2e20d6b121a046a8",
+        "blob": "a71b71ad50e359ae15e80330c422fc5ac2c2a051",
         "environment": "zeus-drift",
         "jobs": {"kor": {"SUPABASE_ACCESS_TOKEN"}},
         "placements": [("kor", 2, "SUPABASE_ACCESS_TOKEN")],
@@ -438,6 +438,15 @@ class WorkflowCredentialBoundary(unittest.TestCase):
                     validate_reviewed_semantics(path, andrad)
         self.assert_unreviewed_mutation(
             path, lambda data: data.replace(b"      cancel-in-progress: false\n", b"      cancel-in-progress: true\n", 1))
+        # Qodo på c4e18809: utcheckningen i jobbet med token sparar inga inloggningsuppgifter, och det prövas här
+        # och inte bara genom blob-pinnen. Samma sak för varje annan utcheckning i workflowet.
+        kor_jobb = re.search(r"^  kor:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text, re.M | re.S).group(1)
+        self.assertEqual(kor_jobb.count("uses: actions/checkout@"), 1)
+        self.assertIn("      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n"
+                      "        with:\n          ref: ${{ github.sha }}\n          persist-credentials: false\n", kor_jobb)
+        self.assertEqual(text.count("uses: actions/checkout@"), text.count("          persist-credentials: false\n"))
+        self.assert_unreviewed_mutation(
+            path, lambda data: data.replace(b"          persist-credentials: false\n", b"", 2))
 
 
 if __name__ == "__main__":

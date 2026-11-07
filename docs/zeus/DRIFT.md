@@ -37,8 +37,9 @@ ingenting:
 |---|---|---|
 | `forbered` | ingen | Exakt en `supabase/migrations/NNN_*.sql` på main, NNN under `ej_i_drift`, de förutsättningar som går att läsa ("kräver NNN", "kör efter NNN" i driftordningen, "NNN kräver …" i filen) under `i_drift` eller tidigare i listan, minst ett självtest `zeus_selftest_*` i filen och ingen transaktionskontroll på toppnivå (se Torrkörning). Jobbsammanfattningen visar sha256, storlek, självtester och varje rad med drop, delete eller truncate. Det är det du godkänner. |
 | `kor` | `zeus-drift`, `SUPABASE_ACCESS_TOKEN` bara i körsteget, `concurrency: zeus-drift` utan cancel-in-progress | Väntar på ditt godkännande. Prövar miljöns required reviewer och grenregel, godkännandet och att filen har samma sha256 som visades, att nödstoppet är av och att advisors är 13/0/137/1 (13/0/138/1 när 253 är i drift). Listar väntande larm från `ddl_vakt` och `merge_vakt`. Sedan per migration, i ordning, stopp vid första fel: inte redan i drift, torrkörning, apply, md5, självtester, DDL-loggen, advisors, larm. |
-| `bygg` | ingen | Kvittot, `STATUS.json` (NNN till `i_drift`) och `KARTA.migration`/`KARTA.datum`, `node sites-admin/build.mjs`. Bara de byggda filerna laddas upp som artefakt. |
-| `kvitto` | bara `GITHUB_TOKEN` | Skriver kvittot på nytt utan byggkod, läser byggets filer som data och öppnar kvitto-PR:en. CI startar först vid nästa push (workflowets token); Claude uppdaterar grenen och mergar efter grön CI. |
+| `bygg` | ingen | Kvittot, `STATUS.json` (NNN till `i_drift`) och `KARTA.migration`/`KARTA.datum`, `node sites-admin/build.mjs`. Kartan visar den högsta migrationen i `i_drift`: körs 237 när 255 redan är i drift står kartan kvar på 255 med 255:s datum. Bara de byggda filerna laddas upp som artefakt. |
+| `kvitto` | bara `GITHUB_TOKEN` | Skriver kvittot på nytt utan byggkod, läser byggets filer som data och öppnar kvitto-PR:en. Idempotent: finns kvittogrenen redan pushas inget nytt, och finns en PR för grenen återanvänds den. CI startar först vid nästa push (workflowets token); Claude uppdaterar grenen och mergar efter grön CI. |
+| `kvittoigen` | bara `GITHUB_TOKEN` | Bara i läget `kvitto_igen` (se nedan); då körs inget annat jobb. |
 
 **Torrkörning:** `begin;`, transaktionens id, markörraden, hela filen, självtesterna och ett avslutande `raise`,
 `rollback;`, som en enda fråga genom `POST /v1/projects/{ref}/database/query`. Självtesternas svar bär bara räkneverk
@@ -116,6 +117,21 @@ körningen ett **incidentärende** i `zeus_arende` (källa `ddl_vakt`), inte en 
 - **Följduppgift:** en kvittotyp för miljögodkända körningar, så att `zeus_ddl_vakt` kan godta en körning som har
   GitHub-godkännandet som underlag i stället för att öppna ett ärende. Den kräver en egen C-listad migration
   (larmen i 217).
+
+## Kvitto igen
+
+Gick kvittogrenen att pusha men inte PR:en att skapa, kan migrationen inte köras om, eftersom den redan står i
+`list_migrations`. Då finns två vägar, och ingen av dem kör något mot databasen:
+
+1. **Kör om jobbet `kvitto`** i samma körning (Re-run failed jobs). Det hittar grenen och öppnar PR:en.
+2. **Läget `kvitto_igen`:** starta workflowet med `migration` = samma nummer som körningen och `kvitto_igen` =
+   den körningens run-id. Bara jobbet `kvittoigen` körs, utan miljö och utan hemlighet. Det prövar tre saker:
+   - att körningen är det här workflowet, startad med `workflow_dispatch` på main i det här repot;
+   - att grenen `zeus-drift-godkand/kvitto-<nummer>-run-<run-id>` finns, och att dess commit har en förälder och
+     bara ändrar kvittofilerna;
+   - att varje nummer har exakt ett kvitto, och att det nämner run-id:t, repot och migrationens fil.
+
+   Sedan öppnar jobbet PR:en, eller återanvänder den som redan finns. Ett STOPP-kvitto blir ett utkast.
 
 ## Gränser
 
