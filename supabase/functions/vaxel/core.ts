@@ -450,6 +450,15 @@ export function orderLock(orders: Byggorder[] | null, klass: string): Lock | nul
   return null;
 }
 
+/** 261: en utredning av ett tekniskt ärende är låst till den modell som databasen valde (zeus_utredning, en annan
+ *  leverantör än de inblandade). Låset gäller före orderns och arbetsytans; databasens grind
+ *  (zeus_vaxel_zz_utredning_guard) nekar en annan modell och en reservation över utredningens tak. */
+export type Utredning = { leverantor: string | null; modell: string | null };
+export function utredningLock(rows: Utredning[] | null): Lock | null {
+  const u = (rows ?? []).find((x) => x.leverantor && x.modell);
+  return u ? { provider: u.leverantor!, model: u.modell! } : null;
+}
+
 /** Gäller toppmodellerna? Vid kritisk uppgift eller efter tröskeln för
  *  underkännanden (inställningen kaskad.underkannanden_fore_topp). */
 export function useTopp(req: Pick<VaxelRequest, "kritisk" | "underkannanden">, threshold: number): boolean {

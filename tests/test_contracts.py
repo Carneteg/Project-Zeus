@@ -107,7 +107,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "4b57bbf9342001b8af7f757ee3fc9343e0c087d687ca0bbe612ba93aba19f02e",
+    "installningar.json": "01ec95ec1aecd455bd39879a786d8fd74a723e2ab3004f831eeb089e9ba777ea",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -1252,6 +1252,53 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("Kör efter 246", status["driftordning"]["253"])
         self.assertIn("C-listad", status["driftordning"]["253"])
 
+    def test_importerat_repo_byggs_utan_automatisk_merge_240(self):
+        """Tobias 2026-11-07: Zeus bygger vidare i ett importerat repo (237), men mergar aldrig själv där."""
+        sql = (MIGRATIONS / "240_bygg_importerat_repo.sql").read_text(encoding="utf-8")
+        self.assertTrue(sql.startswith("-- körs efter: 255\n"))
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIn("raise exception '240 kräver 237", forsta.group(0))
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+        kod = "\n".join(r for r in sql.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(kod, r"(?i)\bdelete\s+from\b|^\s*truncate\b|\bdrop\s+table\b")
+        for m in re.finditer(r"\bupdate\s+\w+(?:\s+\w+)?\s+set\b(.*?);", kod, re.S | re.I):
+            if "on conflict" in kod[max(0, m.start() - 300):m.start()]:
+                continue
+            self.assertRegex(m.group(1), r"(?i)\bwhere\b", m.group(0)[:100])
+        # Urvalet: 237:s rad för projekt som inte är importerade står kvar; importens rad kräver hindret tomt.
+        self.assertIn("and ((not i.sjalv and not i.importerad  -- 237", sql)
+        self.assertIn("or (i.importerad and not i.sjalv and zeus_import_bygg_hinder(o.id) is null)", sql)
+        for hinder in ("'importen är inte verifierad", "'ägaren har inte svarat Proceed", "'planen hänvisar inte till den gällande baslinjen'",
+                       "'delen spårar inte till ett steg i målprofilens gap (gap_steg)'"):
+            self.assertIn(hinder, sql)
+        # Ingen automatisk merge: policyn är bara ägaren, och en order godkänns bara av ägarens ja.
+        self.assertIn("'importbygge.merge', '\"agaren\"', '\"agaren\"', 'text', null, null, '^agaren$'", sql)
+        self.assertIn("if v_policy <> 'agaren' then", sql)
+        self.assertIn("coalesce(current_setting('zeus.importbygge_ja_fn', true), '') <> '1'", sql)
+        self.assertIn("grant execute on function zeus_import_granskad(uuid, int, text, text, text[], text) to service_role;", sql)
+        self.assertNotIn("grant execute on function zeus_import_granskad(uuid, int, text, text, text[], text) to authenticated", sql)
+        self.assertIn("if not zeus_agarens_session() then", sql)
+        self.assertIn("where zeus_sokvag_skyddad(f, x);", sql)
+        self.assertIn("then 'ett importerat repo återställs aldrig automatiskt (240)", sql)
+        # Huvudet listar varje ny security definer-funktion.
+        huvud = sql[:forsta.start()]
+        for m in re.finditer(r"create or replace function (\w+)\((.*?)\$\$", sql, re.S):
+            if re.search(r"security\s+definer", m.group(2), re.I) and m.group(1) not in (
+                    "zeus_moln_bygge_start", "zeus_aterstall_kontroll", "zeus_selftest_importbygge_240"):
+                self.assertIn(m.group(1), huvud, f"{m.group(1)} saknas i huvudet")
+        # Molnet: importens nyckel och ingen merge.
+        pr = (REPO / "cloud" / "projektpr.py").read_text(encoding="utf-8")
+        self.assertIn("'zeus_import_granskad'", pr)
+        self.assertIn("raise pb.ByggFel('Zeus mergar aldrig i ett importerat repo (240)", pr)
+        app = (REPO / "cloud" / "github_app.py").read_text(encoding="utf-8")
+        self.assertIn("IMPORT_BUILD_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',", app)
+        sh = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
+        self.assertIn('"$DIR/importbygge_agare_240.sql"', sh)
+        self.assertIn('"$DIR/importbygge_mutation_240.sql"', sh)
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("240", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("C-listad", status["driftordning"]["240"])
+
     def test_kallatkomst_las_repot_och_vanta_i_stallet_for_avslag_250(self):
         """Tobias 2026-11-06: planeraren läser projektets repo på riktigt, och saknad källa blir ett uppdrag, inte ett avslag."""
         sql = (MIGRATIONS / "250_kallatkomst.sql").read_text(encoding="utf-8")
@@ -1386,7 +1433,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251", "migration 252"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251", "migration 252", "migration 240"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

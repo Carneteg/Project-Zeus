@@ -517,8 +517,124 @@ def brief_md(brief):
     return '\n'.join(rader) + '\n\n'
 
 
+# 240: ett importerat repo (237) är ett befintligt projekt. Byggaren får ett eget avsnitt överst i ordern: bygg
+# vidare på det som finns, läs först de filer baslinjen citerar, och fråga i stället för att gissa.
+IMPORT_INSTRUKTION = (
+    'Detta är ett befintligt projekt. Bygg vidare på befintlig kod och dess struktur, konventioner och beroenden. '
+    'Skriv inte om eller ersätt fungerande kod. Läs först de filer baslinjen citerar.')
+# Kroken för den senare frågekanalen ("förståelse"): byggarens blockerad med en konkret fråga. Kanalen byggs inte i 240;
+# frågan når i dag ägaren som orsaken till att delen stoppades.
+IMPORT_FRAGA = (
+    'När något är oklart (vad en befintlig del gör, vilken konvention som gäller, om något får ändras): gissa inte. '
+    'Anropa blockerad med en konkret fråga som börjar med "FRÅGA:" och säger vad du behöver veta och varför.')
+MAX_IMPORT_CITAT = 40
+
+
+def _glob_stjarna(x):
+    """Som databasens zeus_glob_stjarna (237): ? och [...] tolkas som * (strängare)."""
+    return re.sub(r'\?', '*', re.sub(r'\[[^]]*\]?', '*', x))
+
+
+def _like(text, monster):
+    """text LIKE monster, där * i mönstret är %% och allt annat ordagrant (zeus_glob_snitt)."""
+    return re.fullmatch('.*'.join(re.escape(d) for d in monster.split('*')), text, re.S) is not None
+
+
+def _glob_snitt(a, b):
+    """Som databasens zeus_glob_snitt (237): kan något matcha båda mönstren?"""
+    if '*' not in a and '*' not in b:
+        return a == b
+    if '*' not in a:
+        return _like(a, b)
+    if '*' not in b:
+        return _like(b, a)
+    a_pre, b_pre = a.split('*', 1)[0], b.split('*', 1)[0]
+    a_slut, b_slut = a.rsplit('*', 1)[1], b.rsplit('*', 1)[1]
+    return ((a_pre[:len(b_pre)] == b_pre or b_pre[:len(a_pre)] == a_pre)
+            and (a_slut[len(a_slut) - len(b_slut):] == b_slut or b_slut[len(b_slut) - len(a_slut):] == a_slut))
+
+
+def sokvag_skyddad(s, p):
+    """240: exakt databasens zeus_sokvag_skyddad(s, p) (237): kan sökvägen s träffa den skyddade sökvägen p?
+    En sökväg som slutar med / gäller allt under mappen (mapp/*); utan / är den ett mönster, inte en mapp
+    (skyddet "manuscript" träffar inte "manuscript/ch1.md"). * matchar även /, ? och [...] är *, och skiftläget
+    räknas inte. Provtabellen tests/fixtures/skyddade_sokvagar_237.json körs mot båda."""
+    if s is None or p is None:
+        return True
+    ss = _glob_stjarna(s + '*' if s.endswith('/') else s).lower()
+    pp = _glob_stjarna(p + '*' if p.endswith('/') else p).lower()
+    return (_glob_snitt(ss, pp) or s.rstrip('/').lower() == p.rstrip('/').lower()
+            or p.lower().startswith(s.rstrip('/').lower() + '/'))
+
+
+def skyddade_traffar(paths, skyddade):
+    """240: de ändrade filer som rör en skyddad sökväg (237: bara upphovspersonen ändrar dem), med databasens
+    tolkning (sokvag_skyddad, som zeus_sokvag_skyddad). Databasen prövar samma filer igen i zeus_import_granskad."""
+    traffar = []
+    for p in paths:
+        for x in skyddade or []:
+            if sokvag_skyddad(str(p), str(x)):
+                traffar.append(f'{p} (skyddat: {x})')
+                break
+    return traffar
+
+
+def import_order_md(order, imp):
+    """240: orderns text i ett importerat repo (orderkvittot och PR:en). Repot kan vara publikt, så bara orderns mål
+    (utan baslinjens block med målprofilen, intäktsmålen och ägarens ord), delen och gapsteget."""
+    mal = str(order.get('mal') or '').split('\n\nPROJEKTETS BASLINJE', 1)[0].split('\n\nRör aldrig (bara upphovspersonen)', 1)[0]
+    st = imp.get('gap_steg') if isinstance(imp, dict) else None
+    rader = [f"# Byggorder del {order['del_nr']}: {order['titel']}", '',
+             f"Order: `{order['order_id']}`, försök {order['forsok']}.", '', mal.strip(), '']
+    if isinstance(st, dict):
+        rader += [f"Gapsteg {st.get('nr')}: {str(st.get('steg') or '')[:300]}", '']
+    rader += ['## Klart när', *[f'- {x}' for x in order['klart_nar']], '',
+              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '']
+    return '\n'.join(rader)
+
+
+def import_md(imp):
+    """240: avsnittet för ett importerat repo, med baslinjens filcitat och målprofilen som sammanhang."""
+    if not isinstance(imp, dict):
+        return ''
+    rader = ['## Befintligt projekt (importerat repo)', IMPORT_INSTRUKTION, '']
+    las = [str(x)[:300] for x in (imp.get('las_forst') or [])][:12]
+    if las:
+        rader += ['Läs först (importens läs-först-filer): ' + ', '.join(f'`{x}`' for x in las), '']
+    citat = [c for c in (imp.get('citat') or []) if isinstance(c, dict) and c.get('sokvag')][:MAX_IMPORT_CITAT]
+    if citat:
+        rader.append('### Baslinjens filcitat (läs de här filerna innan du ändrar något)')
+        rader += [f"- `{str(c['sokvag'])[:300]}`: \"{str(c.get('citat') or '')[:300]}\"" for c in citat]
+        rader.append('')
+    mp = imp.get('malprofil') if isinstance(imp.get('malprofil'), dict) else {}
+    profil = mp.get('profil') if isinstance(mp.get('profil'), dict) else {}
+    if profil or mp.get('gap'):
+        rader.append('### Målprofilen (ägarens godkända framtidsbild och gap)')
+        modell = profil.get('intaktsmodell') if isinstance(profil.get('intaktsmodell'), dict) else {}
+        if modell:
+            rader.append(f"Intäktsmodell: {modell.get('vem_betalar', '?')} betalar för {modell.get('for_vad', '?')}.")
+        for k, rubrik in (('malkund', 'Målkund'), ('karaktar', 'Karaktär'), ('agarens_ord', 'Ägarens ord')):
+            if profil.get(k):
+                rader.append(f'{rubrik}: {str(profil[k])[:600]}')
+        if isinstance(profil.get('aldrig'), list) and profil['aldrig']:
+            rader.append('Får aldrig hända: ' + '; '.join(str(x)[:200] for x in profil['aldrig'][:10]))
+        for st in (mp.get('gap') or [])[:20]:
+            if isinstance(st, dict):
+                rader.append(f"{st.get('nr')}. {str(st.get('steg') or '')[:300]} (flyttar {st.get('flyttar', '?')}: "
+                             f"{str(st.get('utfall') or '')[:200]})")
+        rader.append('')
+    st = imp.get('gap_steg')
+    if isinstance(st, dict):
+        rader += [f"Den här delen bygger gapsteg {st.get('nr')}: {str(st.get('steg') or '')[:300]}.", '']
+    skyddade = [str(x)[:300] for x in (imp.get('skyddade_sokvagar') or [])][:40]
+    if skyddade:
+        rader += ['Rör aldrig (bara upphovspersonen ändrar dem): ' + ', '.join(f'`{x}`' for x in skyddade), '']
+    rader += [IMPORT_FRAGA, '']
+    return '\n'.join(rader) + '\n'
+
+
 def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900,
-         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL):
+         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL, importkontext=None):
     """Kör byggaren tills den anropar klar, budgeten tar slut, varven tar slut eller tiden går ut.
     Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek', 'verktyg', 'mjuk_varning'}.
 
@@ -547,7 +663,8 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     fore = journal_text(ws, journal)
     # 203: en kort sammanfattning av vad som gått fel i tidigare försök (inte hela historiken).
     fore_forsok = ('\n## Tidigare försök med ordern (kort)\n' + str(tidigare)[:1500] + '\nUndvik samma fel.\n') if tidigare else ''
-    messages = [{'role': 'user', 'content': brief_md(brief) + order_md(order) + journal_md(order, fore, journal) + fore_forsok
+    messages = [{'role': 'user', 'content': import_md(importkontext) + brief_md(brief) + order_md(order)
+                 + journal_md(order, fore, journal) + fore_forsok
                  + '\nBörja med att läsa repot.'}]
     paminnelser = avklippta = journal_nekad = 0
     verktyg = {}
