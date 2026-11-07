@@ -8,6 +8,8 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 ## Läget just nu
 
+> **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).
+
 **Uppdaterad 2026-11-04.** Det här är den enda platsen som säger vad som gäller nu. Sektionen uppdateras i samma PR som ändringen och får aldrig beskriva något som inte längre finns.
 
 - **I drift:** Supabase-kontrollplanet, molnexekveringen och Kommandobryggan på Vercel. PC:n behövs inte för molnkörningar. Migration 212 för säkra parallellbyggen är installerad och verifierad enligt STATUS.json. Inget projekt är live och ingen intäkt är verifierad.
