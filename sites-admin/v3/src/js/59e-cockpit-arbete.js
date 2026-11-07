@@ -1,7 +1,7 @@
 // Cockpitens kartor, räknare och "Följ arbetet" använder samma uppdragsbild.
 // Ren projektion: en leverantör är inte en agent, en molnkörning är inte ett extra uppdrag,
 // och avslutad körning är aldrig i sig en verifierad leverans. Inga skrivningar eller modellanrop.
-const CK_ARB_MAX=200,CK_ARB_EVENT_MAX=1000,CK_ARB_RECENT_MAX=30,CK_ARB_SIGNAL_MS=600000;
+const CK_ARB_MAX=200,CK_ARB_EVENT_MAX=1000,CK_ARB_LOG_MAX=1000,CK_ARB_RECENT_MAX=30,CK_ARB_SIGNAL_MS=600000;
 const CK_ARB_KOR=new Set(['claimed','running','startad']);
 const CK_ARB_SLUT=new Set(['completed','done_test','failed','aborted','cancelled','klar','misslyckad','avbruten']);
 const CK_ARB_KO=new Set(['pending','queued','begard','reserverad','planerad']);
@@ -13,6 +13,7 @@ const ckArbText=(v,max=140)=>String(v??'').trim().split(/\r?\n/)[0].slice(0,max)
 const ckArbTitel=t=>ckArbText(String(t?.goal||'').replace(/^(\[[^\]]+\]\s*)+/,''))||'Uppdrag utan beskrivning';
 const ckArbTid=t=>{const n=typeof t==='number'?t:Date.parse(t);return Number.isFinite(n)?n:null;};
 const ckArbIso=t=>{const n=ckArbTid(t);return n===null?null:new Date(n).toISOString();};
+const ckArbKostnad=v=>{if(typeof v!=='number'&&(typeof v!=='string'||!v.trim()))return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;};
 // Samma observerade-anrop-filter i arbetsbilden och projektens modelluppgift.
 // En reservation/överhoppning bevisar inte att modellen anropats. Ett fel behöver
 // mätt latency eller tokens; en framtida eller ogiltig tidsstämpel godtas aldrig.
@@ -31,21 +32,25 @@ const ckArbEventRow=e=>!!e&&(typeof e.id==='string'||Number.isInteger(e.id))&&ck
 const ckArbOrderRow=o=>!!o&&ckArbUuid(o.id)&&(o.task_id==null||ckArbUuid(o.task_id))&&(o.plan_id==null||ckArbUuid(o.plan_id))
  &&(o.project_id==null||ckArbUuid(o.project_id))&&typeof o.status==='string'&&Number.isInteger(o.del_nr)&&Number.isInteger(o.forsok)
  &&(o.titel==null||typeof o.titel==='string')&&typeof o.uppdaterad_at==='string';
+const ckArbLogRow=l=>!!l&&typeof l.id==='string'&&ckArbUuid(l.task_id)&&typeof l.provider==='string'&&typeof l.model==='string'
+ &&['klar','fel'].includes(l.status)&&typeof l.created_at==='string'&&(l.updated_at==null||typeof l.updated_at==='string')
+ &&['latency_ms','tokens_in','tokens_out'].every(k=>l[k]==null||ckArbKostnad(l[k])!==null);
 
 // Samma uttryckliga kolumner som Arbetsrum (54a), plus claimed_by från jobbstatus (36).
 // Aktiva/köade uppdrag läses separat så att en ström av avslutade jobb inte gömmer dem.
 // extraIds kommer från körningsvyn: en avslutad uppdragsrad får då slå ut en gammal molnkörning.
 async function ckLasArbetsunderlag(extraIds=[]){
- const ut={uppdrag:[],handelser:[],order:[],fel:[],partiell:false,lastAt:Date.now(),taskSourceAvailable:false,eventSourceAvailable:false,orderSourceAvailable:false};
+ const ut={uppdrag:[],handelser:[],order:[],vaxel:[],fel:[],partiell:false,lastAt:Date.now(),taskSourceAvailable:false,eventSourceAvailable:false,orderSourceAvailable:false,logSourceAvailable:false,eventCoverageComplete:false,orderCoverageComplete:false,logCoverageComplete:false};
  const ids=[...new Set((extraIds||[]).filter(ckArbUuid))];
  const columns='id,goal,status,cost_sek,result,error,created_at,completed_at,claimed_by,board_project_id,projekt_id,source,projekt_typ';
+ const orderColumns='id,plan_id,task_id,status,del_nr,forsok,titel,uppdaterad_at,project_id';
  const las=async(namn,q,valid,max)=>{try{const {data,error}=await q;if(error||!Array.isArray(data)||!data.every(valid))throw new Error();if(data.length>=max)ut.partiell=true;return data;}catch{ut.fel.push(namn);return null;}};
  if(ids.length>CK_ARB_MAX)ut.partiell=true;
  const [aktuella,kopplade,senaste,order]=await Promise.all([
   las('agent_tasks (aktuella)',sb.from('agent_tasks').select(columns).in('status',['pending','queued','claimed','running','waiting_approval']).order('created_at',{ascending:false}).limit(CK_ARB_MAX),ckArbTaskRow,CK_ARB_MAX),
   ids.length?las('agent_tasks (körningarnas uppdrag)',sb.from('agent_tasks').select(columns).in('id',ids.slice(0,CK_ARB_MAX)).limit(CK_ARB_MAX),ckArbTaskRow,CK_ARB_MAX):Promise.resolve([]),
   las('agent_tasks (senaste avslutade)',sb.from('agent_tasks').select(columns).in('status',['completed','done_test','failed','aborted','cancelled']).order('completed_at',{ascending:false,nullsFirst:false}).limit(CK_ARB_RECENT_MAX),ckArbTaskRow,Infinity),
-  las('zeus_byggorder',sb.from('zeus_byggorder').select('id,plan_id,task_id,status,del_nr,forsok,titel,uppdaterad_at,project_id').in('status',['planerad','byggs','granskas']).order('uppdaterad_at',{ascending:false}).limit(CK_ARB_MAX),ckArbOrderRow,CK_ARB_MAX)
+  las('zeus_byggorder',sb.from('zeus_byggorder').select(orderColumns).in('status',['planerad','byggs','granskas']).order('uppdaterad_at',{ascending:false}).limit(CK_ARB_MAX),ckArbOrderRow,CK_ARB_MAX)
  ]);
  ut.taskSourceAvailable=aktuella!==null&&kopplade!==null;
  ut.orderSourceAvailable=order!==null;ut.order=order||[];
@@ -55,10 +60,27 @@ async function ckLasArbetsunderlag(extraIds=[]){
   if(!fore||CK_ARB_SLUT.has(t.status)||!CK_ARB_SLUT.has(fore.status))per.set(t.id,t);
  }
  ut.uppdrag=[...per.values()];
- const eventIds=ut.uppdrag.map(t=>t.id).slice(0,CK_ARB_MAX);
- if(ut.uppdrag.length>eventIds.length)ut.partiell=true;
- const ev=eventIds.length?await las('agent_events',sb.from('agent_events').select('id,task_id,event_type,data,created_at').in('task_id',eventIds).order('created_at',{ascending:false}).limit(CK_ARB_EVENT_MAX),ckArbEventRow,CK_ARB_EVENT_MAX):[];
- ut.eventSourceAvailable=ev!==null;ut.handelser=(ev||[]).filter(e=>eventIds.includes(e.task_id));
+ const displayedIds=ut.uppdrag.map(t=>t.id).slice(0,CK_ARB_MAX),allIdsCovered=ut.uppdrag.length<=displayedIds.length;
+ if(!allIdsCovered)ut.partiell=true;
+ // Tre batchläsningar, aldrig en extra fråga per uppdrag. En avslutad orders plan_id
+ // behövs för kopplingen till nästa planerade del. Den globala 120-radersloggen räcker
+ // inte för modellhistorik: läs uppdragens anrop efter senast uppdaterat.
+ const [ev,linkedOrders,logs]=displayedIds.length?await Promise.all([
+  las('agent_events',sb.from('agent_events').select('id,task_id,event_type,data,created_at').in('task_id',displayedIds).order('created_at',{ascending:false}).limit(CK_ARB_EVENT_MAX),ckArbEventRow,CK_ARB_EVENT_MAX),
+  las('zeus_byggorder (uppdragens ordrar)',sb.from('zeus_byggorder').select(orderColumns).in('task_id',displayedIds).order('uppdaterad_at',{ascending:false}).limit(CK_ARB_MAX),ckArbOrderRow,CK_ARB_MAX),
+  las('zeus_vaxel_log (uppdragens anrop)',sb.from('zeus_vaxel_log').select('id,task_id,provider,model,status,latency_ms,tokens_in,tokens_out,created_at,updated_at').in('task_id',displayedIds).in('status',['klar','fel']).order('updated_at',{ascending:false,nullsFirst:false}).limit(CK_ARB_LOG_MAX),ckArbLogRow,CK_ARB_LOG_MAX)
+ ]):[[],[],[]];
+ ut.eventSourceAvailable=ev!==null;ut.handelser=(ev||[]).filter(e=>displayedIds.includes(e.task_id));
+ ut.eventCoverageComplete=ev!==null&&ev.length<CK_ARB_EVENT_MAX&&allIdsCovered&&ut.taskSourceAvailable;
+ ut.logSourceAvailable=logs!==null;ut.vaxel=(logs||[]).filter(l=>displayedIds.includes(l.task_id));
+ ut.logCoverageComplete=logs!==null&&logs.length<CK_ARB_LOG_MAX&&allIdsCovered&&ut.taskSourceAvailable;
+ const orders=new Map();
+ for(const o of [...(order||[]),...(linkedOrders||[]).filter(o=>displayedIds.includes(o.task_id))]){
+  const previous=orders.get(o.id);if(!previous||String(o.uppdaterad_at)>=String(previous.uppdaterad_at))orders.set(o.id,o);
+ }
+ ut.order=[...orders.values()];ut.orderSourceAvailable=order!==null&&linkedOrders!==null;
+ ut.orderCoverageComplete=ut.orderSourceAvailable&&(order||[]).length<CK_ARB_MAX&&(linkedOrders||[]).length<CK_ARB_MAX&&allIdsCovered&&ut.taskSourceAvailable;
+ if(!ut.eventCoverageComplete||!ut.logCoverageComplete||!ut.orderCoverageComplete)ut.partiell=true;
  return ut;
 }
 
@@ -74,6 +96,8 @@ function ckArbetsbild(d={},now=Date.now()){
  const readAt=ckArbTid(a?.lastAt),oldA=!!g.arbetsunderlag||(readAt!==null&&(readAt>now||now-readAt>60000));
  const addUnavailable=n=>{if(!unavailable.includes(n))unavailable.push(n);};
  const oldRuns=!!g.korningar,oldLogs=!!g.vaxel;
+ const eventCoverageComplete=a?.eventCoverageComplete!==false;
+ const logCoverageComplete=!!a&&!oldA&&a.logCoverageComplete!==false&&Array.isArray(a.vaxel);
  const taskRead=!!a&&a.taskSourceAvailable!==false&&!oldA&&Array.isArray(a.uppdrag);
  const jobRead=!!d.jobb&&!d.jobb.fel&&!g.jobb&&Array.isArray(d.jobb.uppdrag);
  if(!taskRead&&!jobRead)addUnavailable('agent_tasks');
@@ -81,6 +105,9 @@ function ckArbetsbild(d={},now=Date.now()){
  if(!Array.isArray(d.vaxel)||oldLogs)addUnavailable('zeus_vaxel_log');
  if(!a||a.eventSourceAvailable===false||oldA)addUnavailable('agent_events');
  if(!a||a.orderSourceAvailable===false||oldA)addUnavailable('zeus_byggorder');
+ if(!eventCoverageComplete)addUnavailable('agent_events (ofullständig täckning)');
+ if(a?.logCoverageComplete===false)addUnavailable('zeus_vaxel_log (ofullständig uppdragshistorik)');
+ if(a?.orderCoverageComplete===false)addUnavailable('zeus_byggorder (ofullständig täckning)');
  for(const f of a?.fel||[])addUnavailable(f);
  const tasksById=new Map(),runsById=new Map(),eventsById=new Map(),logsById=new Map();
  const rows=[...(d.jobb?.uppdrag||[]),...(a?.uppdrag||[])];
@@ -105,8 +132,16 @@ function ckArbetsbild(d={},now=Date.now()){
   if(!eventsById.has(e.task_id))eventsById.set(e.task_id,new Map());
   eventsById.get(e.task_id).set(String(e.id??e.event_type+':'+e.created_at),e);
  }
- for(const l of Array.isArray(d.vaxel)?d.vaxel:[]){
-  if(!l)continue;
+ // Samma anrop kan finnas i båda läsningarna. Färsk källa vinner över cache;
+ // därefter vinner senast uppdaterad rad, även om created_at ligger långt bak.
+ const calls=new Map();
+ const addLogs=(rows,isFresh)=>{for(const l of rows){if(!l)continue;const key=l.id||[l.task_id,l.provider,l.model,l.created_at].join(':');const previous=calls.get(key);
+  if(!previous||isFresh&&!previous.fresh||isFresh===previous.fresh&&(ckArbTid(l.updated_at||l.created_at)||0)>=(ckArbTid(previous.row.updated_at||previous.row.created_at)||0))calls.set(key,{row:l,fresh:isFresh});
+ }};
+ addLogs(Array.isArray(d.vaxel)?d.vaxel:[],!oldLogs);
+ addLogs(Array.isArray(a?.vaxel)?a.vaxel:[],!oldA&&a?.logSourceAvailable!==false);
+ const allLogs=[...calls.values()].map(c=>c.row),freshLogs=new Set([...calls.values()].filter(c=>c.fresh).map(c=>c.row));
+ for(const l of allLogs){
   const id=ckArbId(l.task_id);
   if(id){if(!logsById.has(id))logsById.set(id,[]);logsById.get(id).push(l);}
  }
@@ -131,7 +166,7 @@ function ckArbetsbild(d={},now=Date.now()){
   const ended=!oldA&&!!end&&(!latestStart||ckArbTid(end.created_at)>=ckArbTid(latestStart.created_at));
   if(!CK_ARB_SLUT.has(status)&&ended){status=end.event_type==='task_failed'?'failed':end.event_type==='agent_aborted'||end.event_type==='worker_stopped'?'cancelled':String(end.data?.status||'completed');if(!CK_ARB_SLUT.has(status))status='completed';}
   const terminal=CK_ARB_SLUT.has(status)||!!row?.klar_at;
-  const ll=(taskId?logsById.get(taskId)||[]:(Array.isArray(d.vaxel)?d.vaxel:[]).filter(l=>rr.some(r=>r.kalla==='dialog'&&(l.id===r.korning_id||l.trace_id===r.korning_id))));
+  const ll=(taskId?logsById.get(taskId)||[]:allLogs.filter(l=>rr.some(r=>r.kalla==='dialog'&&(l.id===r.korning_id||l.trace_id===r.korning_id))));
   const actual=ll.filter(l=>ckArbObserveratAnrop(l,now)).sort((x,y)=>(ckArbTid(y.updated_at||y.created_at)||0)-(ckArbTid(x.updated_at||x.created_at)||0));
   // Återanvänd inte föregående försöks modell när samma task_id har startats om.
   const currentActual=latestStart?actual.filter(l=>ckArbTid(l.updated_at||l.created_at)>=ckArbTid(latestStart.created_at)):actual;
@@ -141,39 +176,42 @@ function ckArbetsbild(d={},now=Date.now()){
   // Det används därför aldrig som bevis här; bara detta uppdrags lästa händelser/anrop.
   const ownEvent=!oldA&&a?.eventSourceAvailable!==false?ev.find(e=>CK_ARB_EGEN_SIGNAL.has(e.event_type)):null;
   const eventSignal=ownEvent?validTime(ownEvent.created_at):null;
-  const logSignal=!oldLogs&&actual[0]?validTime(actual[0].updated_at||actual[0].created_at):null;
+  const freshLog=actual.find(l=>freshLogs.has(l));
+  const logSignal=freshLog?validTime(freshLog.updated_at||freshLog.created_at):null;
   const signalAt=eventSignal===null?logSignal:logSignal===null?eventSignal:Math.max(eventSignal,logSignal);
   const currentTask=taskRead&&!!t||jobRead&&(d.jobb.uppdrag||[]).some(x=>x.id===taskId)||!oldRuns&&authoritative.length>0;
   const currentRun=!oldRuns&&rr.length>0;
   const current=taskId?currentTask:currentRun;
   const working=CK_ARB_KOR.has(status);
-  const active=working&&!terminal&&current&&fresh(signalAt)&&!scopeConflict;
+  const active=working&&!terminal&&current&&fresh(signalAt)&&!scopeConflict&&eventCoverageComplete;
   const state=active?'working':terminal?(status==='failed'||status==='misslyckad'?'failed':['aborted','cancelled','avbruten'].includes(status)?'cancelled':'completed')
-   :['waiting_approval','pausad','paused','blocked','stoppad'].includes(status)?'waiting':CK_ARB_KO.has(status)?'queued':'unknown';
+   :!eventCoverageComplete?'unknown':['waiting_approval','pausad','paused','blocked','stoppad'].includes(status)?'waiting':CK_ARB_KO.has(status)?'queued':'unknown';
   const latestEvent=ev[0],latestLog=actual[0];
   const lastEventTime=latestEvent?ckArbTid(latestEvent.created_at):null,lastLogTime=latestLog?ckArbTid(latestLog.updated_at||latestLog.created_at):null;
   let latest=lastEventTime!==null&&(lastLogTime===null||lastEventTime>=lastLogTime)?{text:ckArbEventText(latestEvent),time:ckArbIso(latestEvent.created_at)}
    :latestLog?{text:latestLog.status==='klar'?'Modellanrop avslutat':'Modellanrop misslyckades',time:ckArbIso(latestLog.updated_at||latestLog.created_at)}
    :{text:'Inget arbetssteg registrerat i lästa källor',time:null};
   if(terminal)latest={text:state==='failed'?'Körningen misslyckades':state==='cancelled'?'Körningen avbröts':'Körningen avslutad · leverans ej verifierad',time:ckArbIso(t?.completed_at||row?.klar_at||end?.created_at)||latest.time};
-  const ownOrder=(a?.order||[]).filter(o=>o.task_id===taskId&&o.project_id===projectId).sort((x,y)=>String(y.uppdaterad_at).localeCompare(String(x.uppdaterad_at)))[0];
-  const later=ownOrder&&!oldA?(a?.order||[]).filter(o=>o.project_id===projectId&&o.plan_id&&o.plan_id===ownOrder.plan_id&&o.del_nr>ownOrder.del_nr&&o.status==='planerad').sort((x,y)=>x.del_nr-y.del_nr)[0]:null;
+  const ownOrder=taskId?(a?.order||[]).filter(o=>o.task_id===taskId&&o.project_id===projectId).sort((x,y)=>String(y.uppdaterad_at).localeCompare(String(x.uppdaterad_at)))[0]:null;
+  const later=ownOrder&&!oldA&&a?.orderCoverageComplete!==false?(a?.order||[]).filter(o=>o.project_id===projectId&&o.plan_id&&o.plan_id===ownOrder.plan_id&&o.del_nr>ownOrder.del_nr&&o.status==='planerad').sort((x,y)=>x.del_nr-y.del_nr)[0]:null;
   const next=later?{text:'Planerad del '+later.del_nr+': '+ckArbText(later.titel||'Utan titel')+' · ordning och modell ej bekräftade',state:'planned',model:null,taskId:later.task_id||null}
    :{text:'Nästa uppgift är inte verifierad',state:'unknown',model:null};
   const via=rr.find(r=>r.via)?.via,role={planering:'Planering',tillagg:'Projektarbete',byggorder:'Bygguppdrag',svar:'Dialog'}[via]||'Uppdrag';
-  const reason=scopeConflict?'Motstridiga projektkopplingar':!current?'Källan är inaktuell eller uppdragets status är okänd':working&&!active?'Uppdraget saknar en färsk egen arbetssignal':null;
-  tasks.push({id:taskId?'task:'+taskId:id,taskId,projectId,title:t?ckArbTitel(t):via==='svar'?'Svar i projektdialog':ownOrder?.titel?ckArbText(ownOrder.titel):'Uppdrag utan beskrivning',provider:lastModel?.provider||null,model:lastModel?.model||null,modelState:lastModel?'observed':'unknown',modelHistory,role,status,state,active,terminal,signalAt,latest,next,source:t?'agent_tasks':'zeus_trad_korningar',sources:[...(t?['agent_tasks']:[]),...(rr.length?['zeus_trad_korningar']:[]),...(ev.length?['agent_events']:[]),...(actual.length?['zeus_vaxel_log']:[])],stale:!current||working&&!fresh(signalAt),reason,orderStatus:ownOrder?.status||null,runIds:[...new Set(rr.map(r=>r.kalla+':'+r.korning_id))]});
+  const reason=scopeConflict?'Motstridiga projektkopplingar':!terminal&&!eventCoverageComplete?'Ofullständig händelsetäckning':!current?'Källan är inaktuell eller uppdragets status är okänd':working&&!active?'Uppdraget saknar en färsk egen arbetssignal':null;
+  const costRow=taskRead?(a.uppdrag||[]).find(x=>x.id===taskId):jobRead?(d.jobb.uppdrag||[]).find(x=>x.id===taskId):null;
+  const costSek=costRow?ckArbKostnad(costRow.cost_sek):null;
+  tasks.push({id:taskId?'task:'+taskId:id,taskId,projectId,title:t?ckArbTitel(t):via==='svar'?'Svar i projektdialog':ownOrder?.titel?ckArbText(ownOrder.titel):'Uppdrag utan beskrivning',provider:lastModel?.provider||null,model:lastModel?.model||null,modelState:lastModel?'observed':'unknown',modelHistory,historyPartial:!logCoverageComplete,costSek,role,status,state,active,terminal,signalAt,latest,next,source:t?'agent_tasks':'zeus_trad_korningar',sources:[...(t?['agent_tasks']:[]),...(rr.length?['zeus_trad_korningar']:[]),...(ev.length?['agent_events']:[]),...(actual.length?['zeus_vaxel_log']:[])],stale:!current||working&&!fresh(signalAt),reason,orderStatus:ownOrder?.status||null,runIds:[...new Set(rr.map(r=>r.kalla+':'+r.korning_id))]});
  }
  const rank={working:0,unknown:1,waiting:2,queued:3,failed:4,completed:5,cancelled:6};
  tasks.sort((x,y)=>rank[x.state]-rank[y.state]||(ckArbTid(y.latest.time)||0)-(ckArbTid(x.latest.time)||0)||x.id.localeCompare(y.id));
  const byProject=new Map(),byProvider=new Map();
  for(const t of tasks){for(const [map,key] of [[byProject,t.projectId],[byProvider,t.provider]]){if(!map.has(key))map.set(key,[]);map.get(key).push(t);}}
  const confirmedActiveCount=tasks.filter(t=>t.active).length,knownUnknownCount=tasks.filter(t=>t.state==='unknown').length;
- const partial=!!a?.partiell||(d.jobb?.uppdrag?.length||0)>=CK_ARB_MAX||runs.length>=CK_ARB_MAX;
+ const partial=!!a?.partiell||!eventCoverageComplete||a?.logCoverageComplete===false||a?.orderCoverageComplete===false||(d.jobb?.uppdrag?.length||0)>=CK_ARB_MAX||runs.length>=CK_ARB_MAX;
  const coverage=!!taskRead&&!oldRuns&&Array.isArray(d.korningar)&&!partial;
  const uncertainSignals=knownUnknownCount>0&&(oldA||a?.eventSourceAvailable===false||!Array.isArray(d.vaxel)||oldLogs);
  const activeCount=coverage&&!uncertainSignals?confirmedActiveCount:null;
  const upcoming=tasks.filter(t=>t.state==='queued').map(t=>({id:t.id,taskId:t.taskId,projectId:t.projectId,text:t.title,state:'queued',model:null}));
  for(const o of a?.order||[]){if(o.status!=='planerad'||!o.project_id||upcoming.some(t=>t.taskId&&t.taskId===o.task_id))continue;upcoming.push({id:'order:'+o.id,taskId:o.task_id||null,projectId:o.project_id,text:ckArbText(o.titel)||'Planerad byggdel',state:'planned',model:null});}
- return {tasks,byProject,byProvider,activeCount,confirmedActiveCount,unknownCount:coverage?knownUnknownCount:null,knownUnknownCount,unavailable,partial,lastAt:ckArbTid(a?.lastAt),upcoming};
+ return {tasks,byProject,byProvider,activeCount,confirmedActiveCount,unknownCount:coverage?knownUnknownCount:null,knownUnknownCount,unavailable,partial,lastAt:ckArbTid(a?.lastAt),upcoming,eventCoverageComplete,logCoverageComplete};
 }

@@ -8,12 +8,15 @@ Claude informerades i #143, kommentar 6704267803. Samordning och slutkvitto för
 
 - Centrum räknar unika uppdrag. Leverantörsnoder och projektnoder grupperar samma
   uppdrag som korten. Självbygget innehåller enbart explicit kopplad Zeus-cell.
-- Färska egna arbetssignaler ger puls; tidigare anrop, reserverad modell eller
-  worker-heartbeat ensamma ger ingen arbetspuls. Lugnt redo-läge är separat.
+- Pågående uppdrag med en färsk egen arbetshändelse eller ett faktiskt genomfört
+  modellanrop ger puls. Ett anrop utan pågående uppdrag, en gammal signal, en
+  reserverad modell eller worker-heartbeat ensamma ger ingen arbetspuls.
+  Lugnt redo-läge är separat.
 - Faktiskt observerad modell visas, inte gissad framtida tilldelning. Fallback
   ändrar uppdragets leverantörsgrupp utan ett dubbelt uppdrag.
 - Terminalstatus stoppar aktiviteten. `agent_completed` är bara ett delsteg.
   Inaktuell källa, framtida tid och motstridig projektkoppling ger okänt.
+- Uppdragsdetaljen visar rapporterad kostnad, eller okänd när belopp saknas.
 - Runt hörnet visar registrerade köade/planerade steg. Ordning och modell är
   obekräftade tills ett faktiskt genomförande rapporteras.
 - Rörelseval sparas lokalt och respekterar minskad rörelse i systemet.

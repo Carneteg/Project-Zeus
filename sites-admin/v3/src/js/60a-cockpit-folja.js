@@ -50,6 +50,7 @@ function ckUppdragLada(d,id){
  if(!t)return '<div class="lh"><h3>Uppdraget finns inte i aktuellt urval</h3><button type="button" data-ck-stang>Stäng ✕</button></div>';
  return '<div class="lh"><div><h3>'+esc(t.title)+'</h3><div class="roll">'+esc(ckProjektNamn(d,t.projectId))+'</div></div><button type="button" class="stang" data-ck-stang>Stäng ✕</button></div><div class="kropp">'
   +'<div class="ck-orderkort"><b>'+esc(CK_ARBETSLAGE[t.state]||t.status)+'</b><p>'+esc(t.model||'Modell ej rapporterad')+(t.provider?' · '+esc(ckLevNamn(t.provider)):'')+'</p>'
+  +'<p>Rapporterad kostnad: '+(t.costSek==null?'okänd':esc(kr(t.costSek)))+(t.costSek!=null&&!t.terminal?' · hittills':'')+'</p>'
   +'<p>'+esc(t.reason||'')+'</p><p>Senaste signal: '+esc(t.signalAt?tid(new Date(t.signalAt).toISOString()):'saknas')+'</p></div>'
   +'<div class="cockpit-sektion">Senast gjort</div><p>'+esc(t.latest?.text||'Inget resultat rapporterat')+'</p>'
   +'<div class="cockpit-sektion">Härnäst</div><p>'+esc(t.next?.text||'Ingen nästa uppgift registrerad')+'</p>'

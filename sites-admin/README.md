@@ -56,7 +56,11 @@ Cockpit läses var fjärde sekund; övriga vyer var tjugonde. Källornas faktisk
 rapportering kan vara långsammare. Uppdragets signal får vara högst tio minuter
 gammal; läsunderlag högst sextio sekunder. Worker-heartbeat bevisar aldrig
 aktivitet. Gränserna 200 aktuella uppdrag/körningar och 1 000 händelser ger
-"ofullständigt urval", inte ett falskt exakt totalantal. GitHub-korten behåller
+"ofullständigt urval", inte ett falskt exakt totalantal. Modellanrop läses även
+riktat för visade uppdrag, efter uppdateringstid, med högst 1 000 rader. Vid
+ofullständig händelsetäckning saknar icke-avslutade uppdrag bekräftad aktivitet.
+Även avslutade byggorder läses för de visade uppdragens nästa planerade steg.
+Uppdragsdetaljen visar rapporterad kostnad eller okänd. GitHub-korten behåller
 sin separat märkta tiominuterskälla under Fler detaljer.
 
 `test-v3-cockpit.cjs` kör även `test-v3-cockpit-arbete.cjs`. Browserproven finns i

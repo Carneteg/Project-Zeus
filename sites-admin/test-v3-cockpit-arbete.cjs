@@ -127,14 +127,27 @@ check('modellbyte visar faktiskt anrop och dess historik, inte visningssträng f
  assert.equal(by(m,A).provider,'openai');assert.equal(by(m,A).model,'actual-new');assert.equal(by(m,A).modelHistory.length,2);
  assert.equal(m.byProvider.get('anthropic'),undefined);assert.equal(m.byProvider.get('openai').length,2);
 });
+check('dialog utan task_id får aldrig en byggorder via två null-kopplingar',()=>{
+ const d=base();d.korningar.push({...run(A,P),korning_id:'dialog-without-task',task_id:null,kalla:'dialog',via:'svar',status:'klar',klar_at:iso(1)});
+ d.arbetsunderlag.order=[{id:U(40),project_id:P,plan_id:U(50),task_id:null,del_nr:1,forsok:0,status:'planerad',titel:'Första delen',uppdaterad_at:iso(0)},
+  {id:U(41),project_id:P,plan_id:U(50),task_id:null,del_nr:2,forsok:0,status:'planerad',titel:'Andra delen',uppdaterad_at:iso(1/60)}];
+ const dialog=project(d).tasks.find(t=>t.id==='run:dialog:dialog-without-task');
+ assert(dialog);assert.equal(dialog.taskId,null);assert.equal(dialog.orderStatus,null);assert.equal(dialog.next.state,'unknown');assert.doesNotMatch(dialog.next.text,/Planerad del/);
+});
 check('klar körning ger inte verifierad leverans eller framtida modellval',()=>{
  const d=base();d.arbetsunderlag.uppdrag[0]=task(A,P,'completed');const m=project(d);
  assert.equal(by(m,A).state,'completed');assert.match(by(m,A).latest.text,/ej verifierad/);assert.equal(by(m,A).next.model,null);
 });
+check('kostnad är färskt explicit belopp; okänt blir aldrig noll',()=>{
+ for(const value of [null,undefined,'', '  ',-1,Infinity,'fel',false]){const d=base();d.arbetsunderlag.uppdrag[0].cost_sek=value;assert.equal(by(project(d),A).costSek,null);}
+ for(const [value,expected] of [[0,0],['0',0],[1.25,1.25],['2.50',2.5]]){const d=base();d.arbetsunderlag.uppdrag[0].cost_sek=value;assert.equal(by(project(d),A).costSek,expected);}
+ const d=base();d.arbetsunderlag.uppdrag=d.arbetsunderlag.uppdrag.map(t=>({...t,cost_sek:17}));d.gamla.arbetsunderlag=NOW-90000;
+ assert.equal(by(project(d),A).costSek,null,'ett gammalt belopp får inte bli färskt via jobbstatus utan kostnadsfält');
+});
 
 function fakeDb(data,{fail=new Set(),invalid=new Set()}={}){
  const calls=[];
- return {calls,from(name){const filters=[];let max=Infinity,sort=null;const q={select(columns){calls.push({name,columns});return q;},in(k,values){filters.push(r=>values.includes(r[k]));return q;},order(k,opts){sort=[k,opts];return q;},limit(n){max=n;return q;},then(resolve,reject){
+ return {calls,from(name){const filters=[];let max=Infinity,sort=null,call=null;const q={select(columns){call={name,columns};calls.push(call);return q;},in(k,values){filters.push(r=>values.includes(r[k]));return q;},order(k,opts){sort=[k,opts];if(call)call.order=k;return q;},limit(n){max=n;if(call)call.limit=n;return q;},then(resolve,reject){
   if(fail.has(name))return Promise.resolve({error:{message:'unavailable'},data:null}).then(resolve,reject);
   let rows=(data[name]||[]).filter(r=>filters.every(f=>f(r)));if(sort)rows.sort((a,b)=>String(a[sort[0]]||'').localeCompare(String(b[sort[0]]||''))*(sort[1].ascending?1:-1));rows=rows.slice(0,max);
   if(invalid.has(name))rows=[{invalid:true}];return Promise.resolve({error:null,data:rows}).then(resolve,reject);
@@ -143,10 +156,44 @@ function fakeDb(data,{fail=new Set(),invalid=new Set()}={}){
 (async()=>{
  const db=fakeDb({agent_tasks:[task(A,P),task(B,P,'pending'),task(C,Z,'completed')],agent_events:[event(1,A),event(2,C)],zeus_byggorder:[]}),c=env(db),r=await c.read([C]);
  assert(r.taskSourceAvailable&&r.eventSourceAvailable&&r.orderSourceAvailable);assert.equal(r.uppdrag.length,3);assert.equal(r.uppdrag.find(t=>t.id===C).status,'completed');
- assert(db.calls.some(q=>q.name==='agent_tasks'&&q.columns.includes('claimed_by')));assert(!db.calls.some(q=>/secret|key|token/.test(q.columns)));count++;console.log('OK läsaren läser även avslutade explicit kopplade uppdrag utan skrivning');
+ assert(db.calls.some(q=>q.name==='agent_tasks'&&q.columns.includes('claimed_by')));assert(!db.calls.some(q=>/(^|,)(secret|api_key|access_token|refresh_token)(,|$)/.test(q.columns)));count++;console.log('OK läsaren läser även avslutade explicit kopplade uppdrag utan skrivning');
  const failed=await env(fakeDb({}, {fail:new Set(['agent_tasks','agent_events','zeus_byggorder'])})).read([A]);
  assert.equal(failed.taskSourceAvailable,false);assert.equal(failed.orderSourceAvailable,false);assert(failed.fel.includes('agent_tasks (aktuella)'));count++;console.log('OK läsfel behålls som okänd källa');
  const malformed=await env(fakeDb({}, {invalid:new Set(['agent_tasks'])})).read([A]);assert.equal(malformed.taskSourceAvailable,false);count++;console.log('OK felaktig källform accepteras inte');
  const many=Array.from({length:200},(_,i)=>task(U(1000+i),P));const limited=await env(fakeDb({agent_tasks:many,agent_events:[],zeus_byggorder:[]})).read();assert.equal(limited.partiell,true);count++;console.log('OK full läsgräns signalerar ett ofullständigt urval');
+ {
+  const order=(id,del,status,taskId)=>({id:U(id),project_id:P,plan_id:U(60),del_nr:del,forsok:1,status,task_id:taskId,titel:'Del '+del,uppdaterad_at:iso(1)});
+  const rr=await env(fakeDb({agent_tasks:[task(A,P,'completed')],agent_events:[],zeus_byggorder:[order(40,1,'godkand',A),order(41,2,'planerad',null)]})).read();
+  assert.equal(rr.order.length,2);assert(rr.orderCoverageComplete);const d={...base(),jobb:{uppdrag:[],fel:null},korningar:[],vaxel:[],arbetsunderlag:{...rr,lastAt:NOW}},m=project(d);
+  assert.equal(by(m,A).state,'completed');assert.equal(by(m,A).next.state,'planned');assert.match(by(m,A).next.text,/Planerad del 2/);assert.equal(by(m,A).orderStatus,'godkand');count++;console.log('OK avslutad orders plan kopplar nästa planerade del');
+ }
+ {
+  const foreign=Array.from({length:120},(_,i)=>log('foreign'+i,U(80),'foreign','other',0.5));
+  const target={...log('long-call',A,'openai','actual-long-call',90),updated_at:iso(0.1)},previous=log('previous-call',A,'anthropic','previous',5);
+  const targetDb=fakeDb({agent_tasks:[task(A,P)],agent_events:[event(5,A)],zeus_byggorder:[],zeus_vaxel_log:[...foreign,previous,target]});
+  const rr=await env(targetDb).read();assert(rr.logSourceAvailable&&rr.logCoverageComplete);assert.equal(rr.vaxel.length,2);assert.equal(rr.vaxel[0].id,'long-call');
+  const d={...base(),korningar:[run(A,P)],jobb:{uppdrag:[task(A,P)],fel:null},vaxel:[...foreign,{...target,status:'reserverad',updated_at:iso(2)}],arbetsunderlag:{...rr,lastAt:NOW}},m=project(d);
+  assert.equal(by(m,A).model,'actual-long-call');assert.equal(by(m,A).modelHistory.length,2);assert.equal(by(m,A).historyPartial,false);assert.equal(by(m,A).active,true);
+  assert(targetDb.calls.some(q=>q.name==='zeus_vaxel_log'&&q.order==='updated_at'&&q.limit===1000));assert(targetDb.calls.length<=7,'antal frågor ska inte växa per uppdrag');count++;console.log('OK riktad logg hittar modell utanför globala 120 och väljer uppdaterad lång körning utan dublett');
+  d.gamla.vaxel=NOW-90000;assert.equal(by(project(d),A).active,true,'färsk riktad logg kan användas trots gammal global logg');
+  d.gamla={arbetsunderlag:NOW-90000};d.vaxel=[{...target,model:'fresh-global',updated_at:iso(0.2)}];assert.equal(by(project(d),A).model,'fresh-global','färsk rad vinner över cache även om dess tidsstämpel är tidigare');
+ }
+ {
+  const busy=Array.from({length:1000},(_,i)=>event(i+10,B,1));const hiddenEnd=event(1,A,2,'task_finished');
+  const rr=await env(fakeDb({agent_tasks:[task(A,P),task(B,P),task(C,Z,'completed')],agent_events:[...busy,hiddenEnd],zeus_byggorder:[],zeus_vaxel_log:[log('recent-A',A,'openai','gpt',0.1),log('recent-B',B,'anthropic','claude',0.1)]})).read();
+  assert.equal(rr.handelser.length,1000);assert.equal(rr.eventCoverageComplete,false);assert(rr.partiell);
+  const m=project({...base(),arbetsunderlag:{...rr,lastAt:NOW}});assert.equal(m.activeCount,null);assert.equal(m.confirmedActiveCount,0);
+  for(const id of [A,B]){assert.equal(by(m,id).state,'unknown');assert.equal(by(m,id).active,false);assert.equal(by(m,id).reason,'Ofullständig händelsetäckning');}
+  assert.equal(by(m,C).state,'completed');count++;console.log('OK begränsad händelselista kan dölja avslut och får därför inte skapa arbetspuls');
+ }
+ {
+  const logs=Array.from({length:1000},(_,i)=>log('call'+i,A,'openai','gpt',1));
+  const rr=await env(fakeDb({agent_tasks:[task(A,P)],agent_events:[event(1,A)],zeus_byggorder:[],zeus_vaxel_log:logs})).read();
+  assert.equal(rr.logCoverageComplete,false);assert(rr.partiell);const m=project({...base(),arbetsunderlag:{...rr,lastAt:NOW}});assert.equal(by(m,A).historyPartial,true);assert.equal(m.activeCount,null);count++;console.log('OK begränsad modellhistorik märks ofullständig');
+  const bad=await env(fakeDb({agent_tasks:[task(A,P)],agent_events:[event(1,A)],zeus_byggorder:[]},{fail:new Set(['zeus_vaxel_log'])})).read();assert.equal(bad.logSourceAvailable,false);assert.equal(bad.logCoverageComplete,false);assert(bad.partiell);count++;console.log('OK fel vid riktad loggläsning märks ofullständigt');
+ }
+ {
+  const empty=await env(fakeDb({agent_tasks:[],agent_events:[],zeus_byggorder:[],zeus_vaxel_log:[]})).read();assert(empty.eventCoverageComplete&&empty.logCoverageComplete&&empty.orderCoverageComplete);assert.equal(empty.partiell,false);count++;console.log('OK bekräftat tom källa är komplett');
+ }
  console.log(count+' tester godkända');
 })().catch(e=>{console.error(e);process.exitCode=1;});
