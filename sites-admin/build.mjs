@@ -15,8 +15,8 @@
 //
 // @projektimport("mingle") ersätts med importfälten ur docs/projekt/import/mingle.import.json, så att
 // Portföljens förberedda importer följer filerna i repot (inget hämtas när sidan körs). Bara fälten i
-// PROJEKTIMPORT_FALT (namn och repo) bäddas in: sidan är en statisk fil som kan hämtas före inloggningen, så
-// inget om projektens innehåll följer med (baslinje, mandat, läs-först, sökvägar). Zeus skriver baslinjen ur repot.
+// PROJEKTIMPORT_FALT (namn, repo och skyddade sökvägar) bäddas in: sidan är en statisk fil som kan hämtas före
+// inloggningen, så inget annat om projektens innehåll följer med (baslinje, mandat, läs-först). Zeus skriver baslinjen ur repot.
 //
 // v3 delar kod med den nuvarande sidan utan kopior: raden // @shared("js/00-start.js")
 // i v3/src/js ersätts med filen ur src/js, så klient, nycklar och scheman finns på ett ställe.
@@ -47,9 +47,11 @@ export function contractJson(ref) {
   return JSON.stringify(del === undefined ? json : json[del]);
 }
 
-// Tobias 2026-11-07: inget om projektens innehåll i den publika sidan. Bara namn och repo kopieras; mandatet,
-// läs-först och resten är generiska i sidan (49c), och Zeus föreslår filer och mandat i baslinjen efter importen.
-export const PROJEKTIMPORT_FALT = ["namn", "repo"];
+// Tobias 2026-11-07: inget om projektens innehåll i den publika sidan. Namn, repo och skyddade sökvägar kopieras;
+// mandatet, läs-först och resten är generiska i sidan (49c), och Zeus föreslår filer och mandat i baslinjen efter
+// importen. skyddade_sokvagar är ett skydd: utan dem sparar importen en tom lista, och plan- och ordervakterna
+// skyddar då inte till exempel Aurefolds kanon och manus efter Proceed (Qodo #620, HIGH).
+export const PROJEKTIMPORT_FALT = ["namn", "repo", "skyddade_sokvagar"];
 export function projektImport(namn) {
   if (!/^[a-z0-9-]+$/.test(namn)) throw new Error(`ogiltig projektimport: ${namn}`);
   const fil = JSON.parse(read(join(IMPORTER, `${namn}.import.json`)));

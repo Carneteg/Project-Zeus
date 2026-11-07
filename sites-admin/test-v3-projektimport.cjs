@@ -37,10 +37,11 @@ function setup({ confirmSvar = true, rpc = null, data = bas() } = {}) {
 const svarFor = (a, ny = true) => ({ data: ny ? { project_id: U(77), repo: a.p.repo, slug: 'mingle', ny: true, fas: a.p.fas || 'Bygge', djup: 'standard', budget_sek: a.p.budget_sek ?? 500, nasta_steg: a.p.baslinje ? 'Rapporten är version 1 och ligger som fråga i beslutskön: svara Proceed eller Adjust där.' : 'Provisioneringen verifierar appens åtkomst till repot och läser underlaget. Baslinjen kommer som en fråga.' } : { project_id: U(77), repo: a.p.repo, ny: false }, error: null });
 const kopia = (x) => JSON.parse(JSON.stringify(x));
 // Det som får bäddas in ur filerna (build.mjs PROJEKTIMPORT_FALT); motiveringen skrivs i sidan.
-// Tobias 2026-11-07: bara namn och repo ur filerna; resten av de förberedda valen är generiskt och lika för båda.
+// Tobias 2026-11-07: bara namn, repo och skyddade sökvägar (ett skydd, Qodo #620) ur filerna; resten av de
+// förberedda valen är generiskt och lika för båda.
 const GENERISKT = { mandat: 'Projektcell importerad av ägaren. Mandat enligt docs/zeus/AUTONOMI.md; inga handlingar som når andra människor förrän ägaren svarat Proceed på baslinjen.',
   motivering: 'Importerad av ägaren från Kommandobryggan.', las_forst: ['README.md'], fas: 'Bygge', budget_sek: 500 };
-const minimal = (n) => ({ namn: fil(n).namn, repo: fil(n).repo, ...GENERISKT });
+const minimal = (n) => ({ namn: fil(n).namn, repo: fil(n).repo, skyddade_sokvagar: fil(n).skyddade_sokvagar, ...GENERISKT });
 const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus bygger vidare på sajten.', motivering: 'Tobias vill ha in projektet.', las_forst: 'README.md\n docs/PLAN.md \n', fas: 'Validering', budget_sek: '300', djup: 'standard', skyddade_sokvagar: '', bkb: ['publicering', 'meddelanden', 'betalning', 'personuppgifter', 'kontakt'], publicering_vid_merge: true, ...o });
 
 (async () => {
@@ -55,8 +56,8 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert.deepEqual(Object.keys(s.ctx.PIM_FORBEREDDA), ['mingle', 'aurefold'], 'två förberedda val');
   for (const n of ['mingle', 'aurefold']) {
     const p = kopia(s.ctx.PIM_FORBEREDDA[n].data);
-    assert.deepEqual(p, minimal(n), n + ': namn och repo ur docs/projekt/import/' + n + '.import.json, resten generiskt');
-    for (const k of ['baslinje', 'skyddade_sokvagar', 'bkb_kategorier', 'publicering_vid_merge', 'djup']) assert(!Object.hasOwn(p, k), n + ': ' + k + ' finns inte i sidan');
+    assert.deepEqual(p, minimal(n), n + ': namn, repo och skyddade sökvägar ur docs/projekt/import/' + n + '.import.json, resten generiskt');
+    for (const k of ['baslinje', 'bkb_kategorier', 'publicering_vid_merge', 'djup']) assert(!Object.hasOwn(p, k), n + ': ' + k + ' finns inte i sidan');
     assert.deepEqual(s.ctx.pimFel(p), [], n + ' följer args-kontraktet');
     assert(s.ctx.schemaCheck(s.ctx.PIM_V3.args, { p }), n + ' godtas av kontraktsgrinden som helhet');
     // Hela filen (med baslinjen) följer också kontraktet, så att den kan köras som den är vid behov.
@@ -69,15 +70,21 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert.deepEqual(kopia(s.ctx.PIM_FORBEREDDA.mingle.data.mandat), kopia(s.ctx.PIM_FORBEREDDA.aurefold.data.mandat), 'samma generiska mandat för båda');
 
   // ---- inget om projektens innehåll i den statiska sidan ----
-  // Inga strängar ur filernas mandat, las_forst, skyddade_sokvagar eller bkb_kategorier, utom README.md. Undantagen är
+  // Inga strängar ur filernas mandat, las_forst eller bkb_kategorier, utom README.md. skyddade_sokvagar får finnas
+  // (skyddet för plan- och ordervakterna, prövas nedan). Undantagen är
   // generiska och finns i sidan av andra skäl: de åtta BK-B-kategorierna är args-kontraktets enum (formuläret för ett
-  // annat repo listar dem), och "docs/" är början på docs/zeus/AUTONOMI.md i det generiska mandatet.
+  // annat repo listar dem), "docs/" är början på docs/zeus/AUTONOMI.md i det generiska mandatet, och en sträng som
+  // också är en skyddad sökväg i någon av filerna (till exempel CLAUDE.md) finns där som skydd.
   const KATEGORIER = kontrakt('zeus_projekt_importera.args.schema.json').properties.p.properties.bkb_kategorier.items.enum;
-  const UNDANTAG = new Set(['README.md', 'docs/', ...KATEGORIER]);
-  const forb = JSON.stringify(kopia(s.ctx.PIM_FORBEREDDA));
+  const SKYDD = ['mingle', 'aurefold'].flatMap((n) => fil(n).skyddade_sokvagar);
+  const UNDANTAG = new Set(['README.md', 'docs/', ...KATEGORIER, ...SKYDD]);
   for (const n of ['mingle', 'aurefold']) {
-    const f = fil(n), strangar = [f.mandat, ...f.las_forst, ...(f.skyddade_sokvagar || []), ...(f.bkb_kategorier || [])];
+    const f = fil(n), strangar = [f.mandat, ...f.las_forst, ...(f.bkb_kategorier || [])];
     assert(strangar.length > 8, n + ': filen har strängar att pröva');
+    assert(Array.isArray(f.skyddade_sokvagar) && f.skyddade_sokvagar.length > 0, n + ': filen har skyddade sökvägar');
+    // Valets data utom sökvägarna får inte bära något ur filen (mandat, läs-först, kategorier).
+    const { skyddade_sokvagar, ...ovrigt } = kopia(s.ctx.PIM_FORBEREDDA[n].data);
+    const forb = JSON.stringify(ovrigt);
     for (const t of strangar) {
       if (!UNDANTAG.has(t)) assert(!html.includes(t) && !html.includes(JSON.stringify(t).slice(1, -1)), n + ': inte i sidan: ' + t);
       if (t !== 'README.md' && t !== 'docs/') assert(!forb.includes(JSON.stringify(t)), n + ': inte i de förberedda valen: ' + t);
@@ -159,6 +166,15 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert.equal(s.anrop.length, 1);
   assert.deepEqual(kopia(s.anrop[0][1]), { p: kopia(s.ctx.PIM_FORBEREDDA.aurefold.data) }, 'argumentet är { p: importfälten }');
   assert(!Object.hasOwn(s.anrop[0][1].p, 'baslinje'), 'ingen baslinje skickas: Zeus skriver den ur repot');
+  assert.deepEqual(kopia(s.anrop[0][1].p.skyddade_sokvagar), fil('aurefold').skyddade_sokvagar, 'Aurefolds skyddade sökvägar skickas exakt som i filen');
+  {
+    const t = setup({ rpc: (n, a) => svarFor(a) });
+    await t.ctx.pimImportera('mingle');
+    assert.deepEqual(kopia(t.anrop[0][1].p.skyddade_sokvagar), fil('mingle').skyddade_sokvagar, 'Mingles skyddade sökvägar skickas exakt som i filen');
+    for (const k of ['baslinje', 'bkb_kategorier']) assert(!Object.hasOwn(t.anrop[0][1].p, k), 'Mingle skickar inte ' + k);
+    assert.deepEqual(kopia(t.anrop[0][1].p.las_forst), ['README.md']);
+    assert.equal(t.anrop[0][1].p.mandat, GENERISKT.mandat);
+  }
   // Svaret visas: projekt-id, ny och status.
   let st = s.status();
   assert(st.includes('<b>Importerat.</b>') && st.includes('<code>' + U(77) + '</code>') && st.includes('ja (ny=true)') && st.includes('Bygge · Väntar på att repot verifieras och läses; Zeus skriver sedan baslinjen. Följ läget och eventuella hinder på projektet.') && !st.includes('analysen pågår'), 'svaret visar projekt-id, ny=true och status');

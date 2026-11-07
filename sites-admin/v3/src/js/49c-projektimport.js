@@ -1,9 +1,9 @@
 // ---------- v3: Projekt → Portfölj → Importera projekt ----------
 // Ägaren importerar ett befintligt GitHub-repo som projektcell med zeus_projekt_importera (237), med
-// ägarens egen inloggning (aldrig med serverns nyckel). Två färdiga val, Mingle och Aurefold, har namn och repo
-// ur docs/projekt/import/ (bäddas in av build.mjs, inget hämtas när sidan körs), och ett formulär för ett annat
-// repo med fälten i args-kontraktet. Sidan är en statisk fil som kan hämtas utan inloggning, så inget om projektens
-// innehåll (baslinje, mandat, sökvägar) bäddas in: Zeus läser repot och skriver baslinjen själv, och frågan kommer efter analysen. Argumenten prövas mot kontraktet före anropet, och anropet kräver
+// ägarens egen inloggning (aldrig med serverns nyckel). Två färdiga val, Mingle och Aurefold, har namn, repo och
+// skyddade sökvägar ur docs/projekt/import/ (bäddas in av build.mjs, inget hämtas när sidan körs), och ett formulär för ett annat
+// repo med fälten i args-kontraktet. Sidan är en statisk fil som kan hämtas utan inloggning, så inget annat om
+// projektens innehåll (baslinje, mandat, läs-först) bäddas in: Zeus läser repot och skriver baslinjen själv, och frågan kommer efter analysen. Argumenten prövas mot kontraktet före anropet, och anropet kräver
 // confirm() med vad som händer: Zeus läser repot (bara läsning), skriver en baslinjerapport och lägger EN
 // fråga (Proceed/Adjust) i beslutskön; inget byggs före svaret. Svaret räknas bara när det följer
 // svarskontraktet och gäller samma repo. Importen är idempotent på repot: ny=false, eller ett repo som redan
@@ -11,7 +11,8 @@
 // Formuläret ligger i <details>, så att 20-sekundersomritningen väntar medan det är öppet.
 // Args-kontraktets properties bäddas in (inte toppnivåns beskrivning, som nämner serverrollen och inte hör hemma i sidan).
 const PIM_V3={args:{type:'object',additionalProperties:false,required:['p'],properties:@contract("rpc/zeus_projekt_importera.args.schema.json#properties")},svar:@contract("rpc/zeus_projekt_importera.response.schema.json")};
-// De förberedda valen bär bara namn och repo ur filerna (build.mjs PROJEKTIMPORT_FALT); resten är generiskt och
+// De förberedda valen bär bara namn, repo och skyddade sökvägar ur filerna (build.mjs PROJEKTIMPORT_FALT; sökvägarna
+// är ett skydd för plan- och ordervakterna och följer därför med); resten är generiskt och
 // lika för båda (Tobias 2026-11-07: inget om projektens innehåll i den publika sidan). Zeus väljer vad som läses och
 // föreslår mandatet i baslinjen efter importen. Fas och budget är serverns standard för ägaren (Bygge, 500 kr).
 const PIM_GENERISKT={mandat:'Projektcell importerad av ägaren. Mandat enligt docs/zeus/AUTONOMI.md; inga handlingar som når andra människor förrän ägaren svarat Proceed på baslinjen.',

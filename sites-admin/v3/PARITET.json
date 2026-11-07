@@ -934,7 +934,7 @@
    "niva": "projekt",
    "skiva": 8,
    "status": "byggd",
-   "motivering": "Nytt i v3 (Tobias 2026-11-07). Kortet Importera projekt i Portföljen anropar 237:s zeus_projekt_importera med ägarens inloggning, efter en bekräftelse. Mingle och Aurefold har bara namn och repo ur docs/projekt/import/ (build.mjs), med ett generiskt mandat och README.md som läs-först: sidan är statisk, så inget om projektens innehåll finns i den. Zeus skriver baslinjen ur repot. Ingen karantän: det är spec.import, som är struken."
+   "motivering": "Nytt i v3 (Tobias 2026-11-07). Kortet Importera projekt i Portföljen anropar 237:s zeus_projekt_importera med ägarens inloggning, efter en bekräftelse. Mingle och Aurefold har bara namn, repo och skyddade sökvägar (ett skydd) ur docs/projekt/import/ (build.mjs), med ett generiskt mandat och README.md som läs-först: sidan är statisk, så inget om projektens innehåll finns i den. Zeus skriver baslinjen ur repot. Ingen karantän: det är spec.import, som är struken."
   },
   {
    "id": "spec.stripe",
