@@ -1334,6 +1334,10 @@ def kvitto_pr(gh, kvitton, token, andrade):
         g("add", "--", *andrade)
         g("commit", "-m", rubrik)
         g("push", "https://github.com/%s.git" % REPO, "HEAD:refs/heads/" + gren)
+    else:
+        # En gren som redan finns återanvänds bara om den är exakt en kvittocommit ovanpå körningens commit
+        # (main_commit, den som jobbet kvitto checkade ut), med kvitton för just de här numren och den här körningen.
+        prova_kvittogren(gh, finns, kvitton[-1]["main"], [k["nr"] for k in kvitton], kvitton[-1]["run_id"])
     return publicera_pr(gh, gren, rubrik, text, utkast)
 
 
@@ -1369,35 +1373,47 @@ WORKFLOW_FIL = ".github/workflows/zeus-drift-godkand.yml"
 KVITTO_GREN_MONSTER = re.compile(r"^zeus-drift-godkand/kvitto-[0-9]{3}(-[0-9]{3}){0,9}-run-[0-9]{1,20}$")
 
 
-def kvitto_igen(gh, nummer, run_id):
-    """Läget kvitto_igen: öppnar kvitto-PR:en från en kvittogren som redan är pushad, utan att köra något mot
-    databasen. Grenen, den ursprungliga körningen och kvittofilerna prövas först:
-    - körningen run_id är det här workflowet, startad med workflow_dispatch på main i det här repot;
-    - grenen zeus-drift-godkand/kvitto-<nummer>-run-<run_id> finns, och dess commit har en förälder och ändrar
-      bara kvittofilerna (TILLATNA_KVITTOFILER);
-    - för varje nummer finns exakt ett kvitto docs/reviews/MIGRATION-NNN-DRIFT-…, och det nämner run_id,
-      repot och migrationens fil.
-    Ger PR-numret."""
-    if not RUN_ID.match(str(run_id or "")):
-        raise Stopp("kvitto_igen kräver run-id för den ursprungliga körningen (bara siffror)")
-    code, run = gh.get("/actions/runs/%s" % run_id)
-    if code != 200 or not isinstance(run, dict):
-        raise Stopp("körningen %s kunde inte läsas (HTTP %s)" % (run_id, code))
-    if (run.get("path") != WORKFLOW_FIL or run.get("head_branch") != "main" or run.get("event") != "workflow_dispatch"
-            or ((run.get("repository") or {}).get("full_name")) != REPO):
-        raise Stopp("körningen %s är inte zeus-drift-godkand på main i %s" % (run_id, REPO))
-    gren = KVITTO_GREN + "-".join(nummer) + "-run-" + str(run_id)
-    sha = gren_sha(gh, gren)
-    if sha is None:
-        raise Stopp("kvittogrenen %s finns inte; inget att publicera" % gren)
+def _jamfor(gh, bas, sha):
+    code, j = gh.get("/compare/%s...%s" % (bas, sha))
+    if code != 200 or not isinstance(j, dict):
+        raise Stopp("jämförelsen %s...%s kunde inte läsas (HTTP %s)" % (bas[:12], sha[:12], code))
+    return j
+
+
+def prova_kvittogren(gh, sha, bas, nummer, run_id):
+    """Prövar att kvittogrenens spets sha är exakt en kvittocommit ovanpå körningens commit bas (head_sha, som
+    jobbet kvitto checkade ut och committade ovanpå), och att PR:en mot main bara får kvittofilerna:
+    1. commiten sha har exakt en förälder, och den är bas;
+    2. GET /compare/bas...sha: exakt en commit (sha), status ahead, och varje fil står i TILLATNA_KVITTOFILER;
+    3. GET /compare/main...sha: exakt en commit före main. Då är bas en förfader till main (main kan ha gått
+       vidare efter körningen), sammanslagningsbasen är bas, och det PR:en visar är samma filer som i steg 2;
+    4. varje nummer har exakt ett kvitto, och kvittot nämner run_id, repot och migrationens fil.
+    Ger (filer, stopp, commitmeddelandet)."""
+    if not SHA.match(str(sha or "")) or not SHA.match(str(bas or "")):
+        raise Stopp("ogiltig sha för kvittogrenen eller körningen")
     code, commit = gh.get("/commits/%s" % sha)
     if code != 200 or not isinstance(commit, dict):
         raise Stopp("kvittogrenens commit kunde inte läsas (HTTP %s)" % code)
-    if len(commit.get("parents") or []) != 1:
+    foraldrar = [(p or {}).get("sha") for p in commit.get("parents") or []]
+    if len(foraldrar) != 1:
         raise Stopp("kvittogrenens commit ska ha exakt en förälder")
-    filer = [(f or {}).get("filename") for f in commit.get("files") or []]
+    if foraldrar[0] != bas:
+        raise Stopp("kvittogrenens commit har föräldern %s, inte körningens commit %s" % (
+            str(foraldrar[0])[:12], bas[:12]))
+    j = _jamfor(gh, bas, sha)
+    commits = [(c or {}).get("sha") for c in j.get("commits") or []]
+    if j.get("status") != "ahead" or j.get("ahead_by") != 1 or j.get("total_commits") != 1 or commits != [sha]:
+        raise Stopp("kvittogrenen har inte exakt en commit ovanpå körningens commit")
+    filer = [(f or {}).get("filename") for f in j.get("files") or []]
     if not filer or any(not isinstance(f, str) or not TILLATNA_KVITTOFILER.match(f) for f in filer):
         raise Stopp("kvittogrenen ändrar filer utanför kvittolistan")
+    egna = sorted((f or {}).get("filename") for f in commit.get("files") or [])
+    if egna != sorted(filer):
+        raise Stopp("kvittocommitens filer och jämförelsen mot körningens commit skiljer sig")
+    m = _jamfor(gh, "main", sha)
+    if m.get("ahead_by") != 1 or [(c or {}).get("sha") for c in m.get("commits") or []] != [sha] \
+            or sorted((f or {}).get("filename") for f in m.get("files") or []) != sorted(filer):
+        raise Stopp("kvittogrenen är inte exakt en kvittocommit ovanpå main (körningens commit finns inte på main?)")
     stopp = False
     for nr in nummer:
         kv = [f for f in filer if re.match(r"^docs/reviews/MIGRATION-%s-DRIFT-(STOPP-)?[0-9-]{10}\.md$" % nr, f)]
@@ -1416,6 +1432,34 @@ def kvitto_igen(gh, nummer, run_id):
     meddelande = re.sub(r"\s+", " ", str((commit.get("commit") or {}).get("message") or "")).strip()
     if not re.match(r"^(Kvitto|STOPP): ", meddelande):
         raise Stopp("kvittogrenens commit har inte ett kvittomeddelande")
+    return filer, stopp, meddelande
+
+
+def kvitto_igen(gh, nummer, run_id):
+    """Läget kvitto_igen: öppnar kvitto-PR:en från en kvittogren som redan är pushad, utan att köra något mot
+    databasen. Grenen, den ursprungliga körningen och kvittofilerna prövas först:
+    - körningen run_id är det här workflowet, startad med workflow_dispatch på main i det här repot;
+    - grenen zeus-drift-godkand/kvitto-<nummer>-run-<run_id> finns och är exakt en kvittocommit ovanpå
+      körningens head_sha, och PR:en mot main får bara kvittofilerna (prova_kvittogren);
+    - för varje nummer finns exakt ett kvitto docs/reviews/MIGRATION-NNN-DRIFT-…, och det nämner run_id,
+      repot och migrationens fil.
+    Ger PR-numret."""
+    if not RUN_ID.match(str(run_id or "")):
+        raise Stopp("kvitto_igen kräver run-id för den ursprungliga körningen (bara siffror)")
+    code, run = gh.get("/actions/runs/%s" % run_id)
+    if code != 200 or not isinstance(run, dict):
+        raise Stopp("körningen %s kunde inte läsas (HTTP %s)" % (run_id, code))
+    if (run.get("path") != WORKFLOW_FIL or run.get("head_branch") != "main" or run.get("event") != "workflow_dispatch"
+            or ((run.get("repository") or {}).get("full_name")) != REPO):
+        raise Stopp("körningen %s är inte zeus-drift-godkand på main i %s" % (run_id, REPO))
+    gren = KVITTO_GREN + "-".join(nummer) + "-run-" + str(run_id)
+    sha = gren_sha(gh, gren)
+    if sha is None:
+        raise Stopp("kvittogrenen %s finns inte; inget att publicera" % gren)
+    bas = run.get("head_sha")
+    if not SHA.match(str(bas or "")):
+        raise Stopp("körningen %s saknar head_sha" % run_id)
+    filer, stopp, meddelande = prova_kvittogren(gh, sha, bas, nummer, run_id)
     rubrik = meddelande[:200]
     text = "\n".join([
         "Återpublicerad av `zeus-drift-godkand` i läget `kvitto_igen`: inget kördes mot databasen.", "",

@@ -960,6 +960,7 @@ class FakeGitHub:
         self.runs = {}
         self.commits = {}
         self.filer = {}
+        self.jamforelser = {}       # "bas...sha" -> svaret från /compare
         self.post_kod = 201
         self.anrop = []
 
@@ -977,6 +978,9 @@ class FakeGitHub:
         if path.startswith("/commits/"):
             c = self.commits.get(path.rsplit("/", 1)[1])
             return (200, c) if c else (404, {})
+        if path.startswith("/compare/"):
+            j = self.jamforelser.get(path[len("/compare/"):])
+            return (200, j) if j else (404, {})
         if path.startswith("/contents/"):
             f = self.filer.get(path[len("/contents/"):].split("?", 1)[0])
             return (200, {"content": base64.b64encode(f.encode()).decode()}) if f is not None else (404, {})
@@ -1008,14 +1012,15 @@ class Publicering(unittest.TestCase):
         return z.kvitton_fran_json(z.kvitton_till_json([k]))
 
     def test_misslyckad_pr_kan_koras_om_utan_ny_push(self):
-        gh = FakeGitHub()
+        gh, _ = self.igen_gh()
+        pushad = gh.grenar.pop(self.GREN)
         gh.post_kod = 502
         git = []
 
         def kor_git(args, **kw):
             git.append(args[1])
             if args[1] == "push":
-                gh.grenar[self.GREN] = self.SHA1
+                gh.grenar[self.GREN] = pushad
             return mock.Mock(returncode=0, stderr="")
         with mock.patch.object(z.subprocess, "run", kor_git):
             with self.assertRaisesRegex(z.Stopp, "kvitto_igen"):
@@ -1033,12 +1038,22 @@ class Publicering(unittest.TestCase):
     def igen_gh(self):
         gh = FakeGitHub()
         gh.runs[RUN] = {"path": ".github/workflows/zeus-drift-godkand.yml", "head_branch": "main",
-                        "event": "workflow_dispatch", "repository": {"full_name": "Carneteg/Project-Zeus"}}
+                        "event": "workflow_dispatch", "repository": {"full_name": "Carneteg/Project-Zeus"},
+                        "head_sha": MAIN}
         gh.grenar[self.GREN] = self.SHA1
         kvitto = "docs/reviews/MIGRATION-131-DRIFT-2026-11-07.md"
+        filer = [{"filename": kvitto}, {"filename": "supabase/migrations/STATUS.json"}]
         gh.commits[self.SHA1] = {"parents": [{"sha": MAIN}], "commit": {"message": "Kvitto: 131 i drift (Tobias "
                                                                                     "godkände run %s)" % RUN},
-                                 "files": [{"filename": kvitto}, {"filename": "supabase/migrations/STATUS.json"}]}
+                                 "files": filer}
+        # Körningens commit (MAIN) är main; main har sedan gått vidare, så main...sha är "diverged" med en
+        # commit före och samma filer.
+        gh.jamforelser["%s...%s" % (MAIN, self.SHA1)] = {"status": "ahead", "ahead_by": 1, "behind_by": 0,
+                                                         "total_commits": 1, "commits": [{"sha": self.SHA1}],
+                                                         "files": [dict(f) for f in filer]}
+        gh.jamforelser["main...%s" % self.SHA1] = {"status": "diverged", "ahead_by": 1, "behind_by": 3,
+                                                   "total_commits": 1, "commits": [{"sha": self.SHA1}],
+                                                   "files": [dict(f) for f in filer]}
         gh.filer[kvitto] = z.kvitto_md(self.kvitton()[0])
         return gh, kvitto
 
@@ -1060,9 +1075,20 @@ class Publicering(unittest.TestCase):
             "är inte zeus-drift-godkand ": lambda gh, kv: gh.runs[RUN].update(head_branch="claude/x"),
             "finns inte": lambda gh, kv: gh.grenar.clear(),
             "exakt en förälder": lambda gh, kv: gh.commits[self.SHA1].update(parents=[]),
-            "utanför kvittolistan": lambda gh, kv: gh.commits[self.SHA1]["files"].append({"filename": "x.py"}),
-            "0 kvitton för 131": lambda gh, kv: gh.commits[self.SHA1].update(
-                files=[{"filename": "supabase/migrations/STATUS.json"}]),
+            "inte körningens commit": lambda gh, kv: gh.commits[self.SHA1].update(parents=[{"sha": "e" * 40}]),
+            "saknar head_sha": lambda gh, kv: gh.runs[RUN].pop("head_sha"),
+            "utanför kvittolistan": lambda gh, kv: gh.jamforelser["%s...%s" % (MAIN, self.SHA1)]["files"].append(
+                {"filename": "x.py"}),
+            "filer och jämförelsen": lambda gh, kv: gh.commits[self.SHA1]["files"].append(
+                {"filename": "sites-admin/index.html"}),
+            "0 kvitton för 131": lambda gh, kv: [x.update(files=[{"filename": "supabase/migrations/STATUS.json"}])
+                                                 for x in (gh.commits[self.SHA1],
+                                                           gh.jamforelser["%s...%s" % (MAIN, self.SHA1)],
+                                                           gh.jamforelser["main...%s" % self.SHA1])],
+            "ovanpå main": lambda gh, kv: gh.jamforelser["main...%s" % self.SHA1].update(
+                ahead_by=2, commits=[{"sha": "e" * 40}, {"sha": self.SHA1}]),
+            "ovanpå main ": lambda gh, kv: gh.jamforelser["main...%s" % self.SHA1]["files"].append(
+                {"filename": "scripts/x.py"}),
             "stämmer inte": lambda gh, kv: gh.filer.update({kv: gh.filer[kv].replace(RUN, "987654321")}),
             "kvittomeddelande": lambda gh, kv: gh.commits[self.SHA1]["commit"].update(message="hej"),
         }
@@ -1074,10 +1100,41 @@ class Publicering(unittest.TestCase):
                     z.kvitto_igen(gh, ["131"], "" if orsak == "kräver run-id" else RUN)
                 self.assertEqual(gh.prs, [])
 
+    def test_extra_commits_under_kvittocommiten_avvisas(self):
+        """Granskningen av 890c0d84: en gren med godtyckliga commits under en sista kvittocommit. Varken föräldern
+        eller jämförelsen godtar den, och ingen PR skapas."""
+        gh, kv = self.igen_gh()
+        frammande = "f" * 40
+        gh.commits[self.SHA1]["parents"] = [{"sha": frammande}]
+        gh.jamforelser["%s...%s" % (MAIN, self.SHA1)].update(
+            ahead_by=2, total_commits=2, commits=[{"sha": frammande}, {"sha": self.SHA1}],
+            files=gh.jamforelser["%s...%s" % (MAIN, self.SHA1)]["files"] + [{"filename": "worker_v1_2.py"}])
+        with self.assertRaisesRegex(z.Stopp, "inte körningens commit"):
+            z.kvitto_igen(gh, ["131"], RUN)
+        # Även om föräldern skulle se rätt ut stoppar jämförelsen mot körningens commit.
+        gh.commits[self.SHA1]["parents"] = [{"sha": MAIN}]
+        with self.assertRaisesRegex(z.Stopp, "exakt en commit ovanpå körningens commit"):
+            z.kvitto_igen(gh, ["131"], RUN)
+        self.assertEqual(gh.prs, [])
+        self.assertFalse([a for a in gh.anrop if a[0] == "POST"])
+
+    def test_kvitto_pr_provar_en_gren_som_redan_finns(self):
+        """Granskningen av 890c0d84: samma prövning när kvitto_pr återanvänder en gren som redan finns."""
+        gh, _ = self.igen_gh()
+        gh.commits[self.SHA1]["parents"] = [{"sha": "e" * 40}]
+        with mock.patch.object(z.subprocess, "run", side_effect=AssertionError("ingen git")):
+            with self.assertRaisesRegex(z.Stopp, "inte körningens commit"):
+                z.kvitto_pr(gh, self.kvitton(), "gh-prov", [])
+            self.assertEqual(gh.prs, [])
+            gh.commits[self.SHA1]["parents"] = [{"sha": MAIN}]
+            self.assertEqual(z.kvitto_pr(gh, self.kvitton(), "gh-prov", []), 900)
+
     def test_kvitto_igen_med_stoppkvitto_blir_utkast(self):
         gh, kv = self.igen_gh()
         stopp = "docs/reviews/MIGRATION-131-DRIFT-STOPP-2026-11-07.md"
-        gh.commits[self.SHA1]["files"] = [{"filename": stopp}]
+        for x in (gh.commits[self.SHA1], gh.jamforelser["%s...%s" % (MAIN, self.SHA1)],
+                  gh.jamforelser["main...%s" % self.SHA1]):
+            x["files"] = [{"filename": stopp}]
         gh.commits[self.SHA1]["commit"]["message"] = "STOPP: migration 131 installerad men inte godkänd"
         gh.filer[stopp] = gh.filer.pop(kv)
         z.kvitto_igen(gh, ["131"], RUN)
