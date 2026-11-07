@@ -1,5 +1,9 @@
 # Project Zeus — agentinstruktioner
 
+**Läs först [`docs/zeus/LAGE.md`](docs/zeus/LAGE.md) före varje nytt uppdrag** (Tobias 2026-11-07): den
+aktuella planen, vad som är i drift, vad som väntar på vem och nästa steg. Säger den något annat än
+`STATUS.json` eller databasen gäller de.
+
 Läs `README.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, `docs/OVERLAMNING.md` och
 `docs/LESSONS.md` före varje uppgift. GitHub `main` och Supabase-projektet som
 anges där är enda källan till aktuell status.
