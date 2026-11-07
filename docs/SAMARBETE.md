@@ -1,8 +1,9 @@
 # Samarbete: så bygger vi Zeus
 
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
-Skrivande pass antecknas längst ned innan de avslutas. En oberoende läsgranskare ändrar inga filer:
-passanteckning, lärdomar, testbevis och faktisk ACK/NACK med exakt head lämnas i PR-kommentar i stället.*
+Alla pass dokumenteras innan de avslutas: skrivande pass längst ned, samordningspass utan filändringar
+i #143 och oberoende läsgranskningar på PR:en. Läsgranskaren ändrar inga filer: passanteckning, lärdomar,
+testbevis och faktisk ACK/NACK med exakt head lämnas i PR-kommentar i stället.*
 
 ## Gällande roller från 2026-11-07 16:38 (Tobias)
 
@@ -11,6 +12,11 @@ Aktuellt ansvar och kö finns i [zeus/LAGE.md](zeus/LAGE.md). Codex fördelar av
 modeller först efter verifierad anropsväg, pris, budget/reservation och kvittens enligt MODELLRUTT/SAMORDNING.
 En skrivägare per fil. Codex lämnar aldrig slut-ACK på en PR Codex byggt; faktisk oberoende granskning av
 exakt senaste head och grön obligatorisk CI krävs. Claude får inga stående bygg-, merge-, drift- eller passuppdrag.
+
+Codex ska vid varje pass läsa nya granskningskommentarer och vid nästa skrivande pass föra in relevanta
+lärdomar i `docs/LESSONS.md` med källa (PR/kommentar/head). Tills de är sparade hålls de synliga som
+väntande uppföljning i #143 med ansvarig Codex och nästa handling; saknad filåtkomst eller annat skrivägarskap
+är ingen tyst avskrivning. Läsgranskaren behöver aldrig ändra filer för denna beständighet.
 
 Äldre rollfördelningar nedan är daterad historik **i rollfrågan** och ersatta av detta beslut, inklusive
 text om att Codex inte tar pass eller att Claude samordnar/bygger. Budget-, behörighets-, gransknings-,
@@ -209,9 +215,9 @@ båda sidorna.
    `zxxxmxrhvhxpvgqebqhb` är den enda sanningen. Det som bara finns i en
    chatt, en Site eller en lokal kopia gäller inte förrän det ligger där.
    Inget annat Supabase-projekt rörs, inte ens för att titta.
-2. **Passlogg.** Den som avslutar ett skrivande pass skriver i passloggen nedan vad som
-   gjorts och vad som återstår. En anteckning per pass, nyast längst ned,
-   med datum och vem som skrev den. En oberoende läsgranskare lämnar i stället passanteckning,
+2. **Passlogg.** Alla pass får ett kvitto med tid, ansvarig, åtgärd/beslut, verifierade källor,
+   blockerare och nästa steg. Skrivande pass antecknas nedan, nyast längst ned.
+   Samordning utan filändringar dokumenteras i #143 innan passet avslutas. En oberoende läsgranskare lämnar i stället passanteckning,
    lärdomar, testbevis och faktisk ACK/NACK på exakt head i PR-kommentar utan filändringar.
 3. **En exekverare.** Det får bara finnas en som kör uppdrag ur kön. När
    molnagenten går live stängs den lokala workern av: nödstoppet för
@@ -533,3 +539,14 @@ får bara oberoende läsgranskning, och samordnaren slutgodkänner inte eget byg
 CI-, behörighets-, merge- och driftgrindar behålls. Ingen produktionskod, SQL, workflow eller konfiguration
 ändras. C-listad dokument-PR: faktisk Claude-ACK och grön CI krävs, ägarens mergegrind kvarstår. Kostnad
 chatt/CI okänd; inga nya betalda modell-API-anrop, och inga andra modeller räknas aktiva utan pris-/budgetbevis.
+
+### 2026-11-07 — Codex: bevara granskarens lärdomar och samordning utan filändringar
+
+Faktisk Qodo-omgranskning 6713894491 på #649/5e7fd69 gav nytt Medium. Codex ensam skrivägare fortsätter
+samma sexfilersscope, registrerat i #143/6714473739. Codex ska läsa nya granskningskommentarer varje pass,
+spara relevanta lärdomar med PR/kommentar/head-källa i nästa skrivande pass och hålla dem väntande i #143
+tills det är gjort. Samordningspass utan filskrivning lämnar också ett faktiskt kvitto i #143. Läsgranskaren
+ändrar fortfarande inga filer. Själva lärdomen från fyndet är införd ovan i LESSONS.md med denna källnotis;
+ingen kvarvarande osparad lärdom från detta fynd påstås stängd utan filbevis. Budget-/gransknings-/driftgrindar
+oförändrade. Claude får bara läsgranskning på nytt exakt head; ingen egen slut-ACK eller merge. Kostnad okänd,
+inga nya betalda modell-API-anrop i proven.

@@ -51,8 +51,11 @@ Before starting ANY task in this repo, invoke the `improvement-loop` skill (`.cl
 
 For an independent read-only review, record the pass, lessons, test evidence and actual exact-head ACK/NACK
 in a PR comment instead of editing or committing files. This exception also applies to the skills' memory/pass
-instructions below: the assigned builder persists relevant lessons in the next writing pass. The reviewer
-must leave the reviewed head unchanged.
+instructions below. Codex must read new review comments each pass and persist relevant lessons with their
+PR/comment/head source in `docs/LESSONS.md` in the next writing pass. Until persisted, Codex records them
+as pending follow-up in #143 with responsibility and next action; ownership/access blockers do not silently
+drop them. Coordination passes without file changes must also record their decisions, evidence and next
+action in #143 before finishing. The reviewer must leave the reviewed head unchanged.
 
 1. Read `docs/LESSONS.md` — binding working rules and accumulated project memory.
 2. Check `.claude/skills/` for a skill matching the task type and follow it.

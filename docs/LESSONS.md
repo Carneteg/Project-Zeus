@@ -742,3 +742,6 @@ En korrekt LAGE.md räcker inte om första instruktionen fortfarande utser fel g
 den nya byggaren att ta pass. Märk äldre rollordning som historik utan att försvaga dess säkerhetsgrindar.
 Håll samordning och oberoende slutgranskning åtskilda även när samordnaren själv bygger.
 En läsgranskare lämnar pass-/lärdomskvitto på PR:en och ändrar aldrig filer för att uppfylla skrivpassets loggkrav.
+Codex äger uppföljningen från granskningskommentar till beständig lärdom med källhänvisning i nästa skrivande
+pass. Håll osparade lärdomar synliga i #143 tills de är införda. Samordning utan filändringar kräver också
+ett faktiskt kvitto i #143; inga pass får försvinna ur revisionsspåret för att de saknar en commit.
