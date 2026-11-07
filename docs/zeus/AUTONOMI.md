@@ -173,8 +173,9 @@ Beslutsklasserna, C-listan och säkerhetsräckena ovan och nedan gäller oförä
 
 ## Zeus egen cell har inget penningtak
 
-Zeus egen cell har inga småtak, enligt Tobias beslut 2026-11-05 (migration 235, planerad). Sedan migration 252 är i
-drift (2026-11-07) gäller det alla projekt (nedan); totaltaket på 10 000 kr gäller all förbrukning, även Zeus egen cell.
+Tobias beslut 2026-11-05 (migration 235, planerad) är att Zeus egen cell inte har något penningtak alls. Migration
+252, i drift sedan 2026-11-07, tar bort småtaken för alla projekt (nedan) men håller Zeus egen cell under totaltaket på
+10 000 kr, tills Tobias beslutar annat.
 
 **Ändrat 2026-11-06: inga småtak för något projekt.** Tobias: "Remove per-order, per-plan and per-run caps and the
 budget questions for all projects (like Zeus's own cell already has). Keep one monthly total as the only ceiling, the

@@ -40,6 +40,8 @@ Dessutom finns i drift allt annat i `i_drift` i STATUS.json (bland annat 245, 24
 nyckelkontrollen, molnexekveraren, schemalagda jobb och Kommandobryggan på Vercel från main. Inga migrationer i
 kedjan väntar på drift; `ej_i_drift` har bara 131 och 222.
 
+**Klart efter 247:** växeln (`supabase/functions/vaxel`) är driftsatt om som v18 från main `90c53796`.
+
 **Budget (Tobias 2026-11-07):** totaltaket står kvar på 10 000 kr i månaden (migration 255) och är sedan 252 det
 enda penningtaket i databasen. Codex-ordrarna #603 och #610 har tillsammans en egen ram på högst 2 500 kr, och den
 första piloten, i projektet Polymorphic, högst cirka 300 kr.
@@ -57,8 +59,6 @@ första piloten, i projektet Polymorphic, högst cirka 300 kr.
 - **Ett flödes-PR för kvittona** (`zeus-drift-godkand`): `verified_at` sätts efter kontrollerna, inte vid apply;
   `checksum_avser` ska täcka sha256; och kvitto-PR:en öppnas med appens token, så att CI startar (i dag skapas den
   med workflowets token, och kvitto-PR:erna #613, #615 och #618 stängdes och öppnades om som #614, #617 och #619).
-- **Växeln efter 247:** `supabase/functions/vaxel` ska driftsättas om från main efter 247; kontrollera att det är
-  gjort (tills dess är Jev stängd).
 - **Tillåtelselistan för `_rakneverk`.**
 - **Vercel `deploymentEnabled` för `zeus-drift-godkand/*`**, så att kvittogrenarna inte ger förhandsbyggen.
 - **De stoppade eller avfärdade ordrarna 96d8216e och 15c3c0e1** ska utredas.
