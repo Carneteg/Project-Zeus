@@ -584,9 +584,20 @@ export function mapDbError(message: string): Fel {
 /** Ska nästa modell i ordningen prövas? När leverantören inte svarar, är
  *  överbelastad eller inte kan ta emot anropet (slut på krediter, avvisad
  *  nyckel, se providerUnavailable). Ett felaktigt anrop blir inte bättre av en
- *  annan modell. */
+ *  annan modell; ett översatt anrop som leverantören avvisar är ett annat fall
+ *  (avvisatOversattAnrop). */
 export function shouldFallBack(status: number | null, data?: unknown): boolean {
   return status === null || status === 429 || status === 529 || status >= 500 || providerUnavailable(status, data) !== null;
+}
+
+/** Avvisade leverantören ett översatt anrop (HTTP 400, 404 eller 422)? Då prövas nästa modell, som när översättningen
+ *  själv hoppar över modellen med en orsak. Kontraktets anrop är redan prövat (validateRequest); det leverantören
+ *  avvisade är kroppen växeln byggde åt den, och den passar modellen men inte nödvändigtvis anropet (OpenAI 2026-11-07:
+ *  gpt-6.1-sol nekar verktyg i Chat Completions med HTTP 400). Ett anrop i Anthropics eget format översätts inte, och
+ *  där gäller som förut att ett felaktigt anrop inte blir bättre av en annan modell. Nyckeln rörs inte: felet gäller
+ *  modellen och anropet, inte leverantören, och loggraden (status fel med HTTP-koden) är markeringen. */
+export function avvisatOversattAnrop(status: number | null, oversatt: boolean): boolean {
+  return oversatt && (status === 400 || status === 404 || status === 422);
 }
 
 export type Otillganglig = "saldo_slut" | "fel_nyckel";
@@ -766,6 +777,13 @@ export const OPENAI_EGNA_ADRESSER: Record<string, RegExp> = {
  *  (max_tokens är avvecklat i Chat Completions och fungerar inte med resonerande modeller). */
 const MAX_COMPLETION_TOKENS = ["xiaomi_mimo", "openai"];
 
+/** OpenAI-modeller som får verktyg (function calling) i Chat Completions, och den reasoning_effort som krävs då.
+ *  OpenAI:s modellsidor (developers.openai.com/api/docs/models, 2026-11-07): gpt-6-luna tar verktyg i Chat Completions
+ *  bara med reasoning_effort none; gpt-6.1-sol, gpt-6-astra och gpt-6.1-terra kräver Responses API för verktyg och
+ *  nekar dem i Chat Completions med HTTP 400 invalid_request_error (växeln v19, 2026-11-07). Växeln har bara Chat
+ *  Completions, så en annan OpenAI-modell hoppas över för 0 kr när anropet bär verktyg eller verktygshistorik. */
+export const OPENAI_CHAT_VERKTYG: Record<string, string> = { "gpt-6-luna": "none" };
+
 type Block = Record<string, unknown>;
 const blocks = (c: unknown): Block[] =>
   typeof c === "string" ? [{ type: "text", text: c }] : Array.isArray(c) ? c as Block[] : [];
@@ -827,6 +845,14 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
       messages.push({ role: m.role, content: texts.join("\n"), ...(calls.length ? { tool_calls: calls } : {}) });
     }
   }
+  // Verktyg används när anropet har verktyg, verktygshistorik eller ett tool_choice som kräver ett verktyg
+  // (any eller tool). tool_choice none eller auto utan verktyg och utan historik är inte verktygsanvändning.
+  const tcTyp = (request.tool_choice as { type?: unknown } | undefined)?.type;
+  const verktyg = (Array.isArray(request.tools) && request.tools.length > 0) || tcTyp === "any" || tcTyp === "tool" ||
+    messages.some((m) => m.role === "tool" || m.tool_calls !== undefined);
+  if (provider === "openai" && verktyg && !Object.hasOwn(OPENAI_CHAT_VERKTYG, model)) {
+    return { orsak: `${model} tar inte verktyg i Chat Completions (kräver OpenAI:s Responses API, som växeln saknar)` };
+  }
   const body: Record<string, unknown> = provider && MAX_COMPLETION_TOKENS.includes(provider)
     ? { model, messages, max_completion_tokens: request.max_tokens }
     : { model, messages, max_tokens: request.max_tokens };
@@ -846,6 +872,9 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
     else if (tc.type === "tool") body.tool_choice = { type: "function", function: { name: tc.name } };
     else return { orsak: `tool_choice ${String(tc.type)} stöds inte i OpenAI-formatet` };
   }
+  // OpenAI nekar tool_choice utan verktyg; none eller auto utan verktyg betyder detsamma som inget tool_choice.
+  if (provider === "openai" && !verktyg) delete body.tool_choice;
+  if (provider === "openai" && verktyg) body.reasoning_effort = OPENAI_CHAT_VERKTYG[model];
   return { body };
 }
 

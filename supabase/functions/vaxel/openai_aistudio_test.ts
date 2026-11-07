@@ -4,7 +4,8 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import {
   actualCostSek, cacheFields, fromOpenAIChat, GEMINI_SIGNATUR_ERSATTNING, normalizeProviderUsage, openAIHeaders, openAIUrl,
-  type Price, providerUnavailable, shouldFallBack, skipReason, toOpenAIChat, type Usage,
+  OPENAI_CHAT_VERKTYG, type Price, providerUnavailable, shouldFallBack, skipReason, toOpenAIChat, type Usage,
+  avvisatOversattAnrop,
 } from "./core.ts";
 import { IMPLEMENTERADE, OPENAI_FORMAT } from "./contract.ts";
 import { providerAvailability } from "./availability.ts";
@@ -73,7 +74,8 @@ function provaAdress(h: Hjalp): string[] {
 function provaVerktyg(h: Hjalp): string[] {
   const fel: string[] = [];
   for (const p of NYA) {
-    const t = h.till(BYGG, p === "openai" ? "gpt-6.1-sol" : "gemini-3.8-flash", p);
+    // OpenAI: bara gpt-6-luna tar verktyg i Chat Completions (med reasoning_effort none); se provaOpenAIVerktyg.
+    const t = h.till(BYGG, p === "openai" ? "gpt-6-luna" : "gemini-3.8-flash", p);
     if (!("body" in t)) { fel.push(`${p}: översättningen nekade bygget: ${t.orsak}`); continue; }
     const b = t.body as Record<string, unknown>;
     const msgs = b.messages as Record<string, unknown>[];
@@ -95,6 +97,8 @@ function provaVerktyg(h: Hjalp): string[] {
     // Taket på svaret: OpenAI max_completion_tokens (max_tokens är avvecklat), AI Studio max_tokens.
     if (p === "openai" && (b.max_completion_tokens !== 4000 || "max_tokens" in b)) fel.push("openai: taket är inte max_completion_tokens");
     if (p === "gemini_aistudio" && (b.max_tokens !== 4000 || "max_completion_tokens" in b)) fel.push("aistudio: taket är inte max_tokens");
+    if (p === "openai" && b.reasoning_effort !== "none") fel.push("openai: verktyg utan reasoning_effort none");
+    if (p === "gemini_aistudio" && "reasoning_effort" in b) fel.push("aistudio: OpenAI:s reasoning_effort skickas till Gemini");
     // Gemini 3: tankesignaturen på det första anropet i varje steg, inte på resten; OpenAI får ingen.
     const sig = (c: Record<string, unknown> | undefined) =>
       ((c?.extra_content as Record<string, Record<string, unknown>> | undefined)?.google?.thought_signature);
@@ -308,4 +312,121 @@ Deno.test("244 (granskningen av #571, P3): skrivning till OpenAI:s 12-timmarscac
   assert(src.includes(".ttl_12h_tokens"), "index.ts läser ttl_12h_tokens");
   assert(src.includes('if (ttl12 !== undefined && ttl12 !== 0) throw new Error("usage_missing");'),
     "en 12-timmarsskrivning ger usage_missing (reservationen behålls)");
+});
+
+// ------------------------------------------------------------------ växeln v19 (2026-11-07): OpenAI HTTP 400
+
+/** gpt-6.1-sol, gpt-6-astra och gpt-6.1-terra tar inte verktyg i Chat Completions (OpenAI:s modellsidor: "Tool calling
+ *  requires the Responses API"); gpt-6-luna gör det bara med reasoning_effort none. Växeln v19 skickade verktygen till
+ *  gpt-6.1-sol och fick HTTP 400 invalid_request_error på varje skriva-anrop från desktop-agenten. */
+function provaOpenAIVerktyg(till: typeof toOpenAIChat): string[] {
+  const fel: string[] = [];
+  const utanVerktyg = { system: "s", messages: [{ role: "user", content: "Skriv en rad." }], max_tokens: 100 };
+  const medVerktyg = { ...utanVerktyg, tools: BYGG.tools, tool_choice: { type: "auto" } };
+  // Verktygshistorik utan verktygslista räknas också (rollen tool och tool_calls i Chat Completions).
+  const historik = { system: "s", messages: BYGG.messages, max_tokens: 100 };
+  for (const m of ["gpt-6.1-sol", "gpt-6-astra", "gpt-6.1-terra", "okand-framtida-modell"]) {
+    for (const [namn, req] of [["verktyg", medVerktyg], ["historik", historik]] as const) {
+      const t = till(req, m, "openai");
+      if (!("orsak" in t)) fel.push(`${m} (${namn}): verktygen skickas till Chat Completions`);
+      else if (!/Responses API/.test(t.orsak)) fel.push(`${m} (${namn}): orsaken nämner inte Responses API: ${t.orsak}`);
+    }
+    const t = till(utanVerktyg, m, "openai");
+    if (!("body" in t)) fel.push(`${m}: ett anrop utan verktyg nekas: ${t.orsak}`);
+    else if ("reasoning_effort" in t.body) fel.push(`${m}: reasoning_effort utan verktyg`);
+  }
+  const luna = till(medVerktyg, "gpt-6-luna", "openai");
+  if (!("body" in luna)) fel.push(`gpt-6-luna: verktygen nekas: ${luna.orsak}`);
+  else if (luna.body.reasoning_effort !== "none") fel.push("gpt-6-luna: verktyg utan reasoning_effort none");
+  const lunaUtan = till(utanVerktyg, "gpt-6-luna", "openai");
+  if ("body" in lunaUtan && "reasoning_effort" in lunaUtan.body) fel.push("gpt-6-luna: reasoning_effort utan verktyg");
+  // Andra leverantörer i OpenAI-format berörs inte, även om modellnamnet råkar vara OpenAI:s.
+  for (const p of ["deepseek", "mistral", "gemini_aistudio", "xiaomi_mimo"]) {
+    const t = till(medVerktyg, "gpt-6.1-sol", p);
+    if (!("body" in t)) fel.push(`${p}: verktygen nekas: ${t.orsak}`);
+    else if ("reasoning_effort" in t.body) fel.push(`${p}: reasoning_effort skickas`);
+  }
+  return fel;
+}
+
+Deno.test("v19: OpenAI-modeller som kräver Responses API för verktyg hoppas över för 0 kr, gpt-6-luna får reasoning_effort none", () => {
+  assertEquals(provaOpenAIVerktyg(toOpenAIChat), []);
+  assertEquals(OPENAI_CHAT_VERKTYG, { "gpt-6-luna": "none" });
+  // Mutation: växeln före rättelsen (verktygen till alla OpenAI-modeller, inget reasoning_effort).
+  const fore: typeof toOpenAIChat = (r, m, p) => toOpenAIChat(r, m, p === "openai" ? "xiaomi_mimo" : p);
+  assert(provaOpenAIVerktyg(fore).some((x) => x.startsWith("gpt-6.1-sol (verktyg)")));
+  // Mutation: bara verktygslistan prövas, inte historiken.
+  const endastLista: typeof toOpenAIChat = (r, m, p) =>
+    p === "openai" && !r.tools ? toOpenAIChat(r, m, "xiaomi_mimo") : toOpenAIChat(r, m, p);
+  assert(provaOpenAIVerktyg(endastLista).some((x) => x.includes("(historik)")));
+});
+
+/** Avvisar leverantören ett översatt anrop prövas nästa modell; Anthropics eget format och andra koder som förut. */
+function provaAvvisat(f: typeof avvisatOversattAnrop): string[] {
+  const fel: string[] = [];
+  for (const s of [400, 404, 422]) {
+    if (!f(s, true)) fel.push(`${s} i OpenAI-format prövar inte nästa modell`);
+    if (f(s, false)) fel.push(`${s} i Anthropics format prövar nästa modell`);
+  }
+  for (const s of [null, 200, 401, 402, 403, 409, 413, 429, 500]) if (f(s, true)) fel.push(`${s} räknas som avvisat anrop`);
+  return fel;
+}
+
+Deno.test("v19: ett översatt anrop som avvisas med 400/404/422 prövar nästa modell, Anthropics eget format gör det inte", async () => {
+  assertEquals(provaAvvisat(avvisatOversattAnrop), []);
+  assert(provaAvvisat((s) => s === 400).some((x) => x.includes("Anthropics format")));
+  assert(provaAvvisat((s, o) => o && s !== null && s >= 400 && s < 500).some((x) => x.includes("429")));
+  // shouldFallBack är oförändrad: ett felaktigt anrop i sig ger ingen reserv.
+  assert(!shouldFallBack(400, { error: { type: "invalid_request_error" } }));
+  // index.ts: regeln gäller bara utanför las-stor, efter bokföringen av felet och före 502.
+  const src = await Deno.readTextFile(new URL("index.ts", here));
+  const rad = "if (!lasStor && avvisatOversattAnrop(status, openai)) continue;";
+  assert(src.includes(rad), "index.ts prövar nästa modell vid ett avvisat översatt anrop");
+  const i = src.indexOf(rad);
+  assert(src.lastIndexOf('await finish(anropId, { status: "fel", kostnad_sek: 0', i) > src.lastIndexOf("if (!res.ok) {", i), "felet bokförs först");
+  assert(src.indexOf('return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));', i) > i);
+});
+
+// Qodo #638 (Medium 3): tool_choice utan verktyg och utan historik är inte verktygsanvändning, utom any och tool
+// som kräver ett verktyg. gpt-6.1-sol tar då anropet, utan tool_choice (OpenAI nekar tool_choice utan verktyg).
+function provaToolChoice(till: typeof toOpenAIChat): string[] {
+  const fel: string[] = [];
+  const bas = { system: "s", messages: [{ role: "user", content: "Skriv en rad." }], max_tokens: 100 };
+  for (const tc of [{ type: "none" }, { type: "auto" }]) {
+    for (const extra of [{}, { tools: [] }]) {
+      const t = till({ ...bas, ...extra, tool_choice: tc }, "gpt-6.1-sol", "openai");
+      if (!("body" in t)) fel.push(`tool_choice ${tc.type} ${JSON.stringify(extra)}: hoppas över: ${t.orsak}`);
+      else {
+        if ("tool_choice" in t.body) fel.push(`tool_choice ${tc.type}: skickas utan verktyg`);
+        if ("reasoning_effort" in t.body) fel.push(`tool_choice ${tc.type}: reasoning_effort utan verktyg`);
+      }
+    }
+  }
+  for (const tc of [{ type: "any" }, { type: "tool", name: "x" }]) {
+    const t = till({ ...bas, tool_choice: tc }, "gpt-6.1-sol", "openai");
+    if (!("orsak" in t)) fel.push(`tool_choice ${tc.type}: kräver verktyg men skickas till gpt-6.1-sol`);
+  }
+  // Med verktyg hoppas gpt-6.1-sol fortfarande över, även med tool_choice none.
+  const medNone = till({ ...bas, tools: BYGG.tools, tool_choice: { type: "none" } }, "gpt-6.1-sol", "openai");
+  if (!("orsak" in medNone)) fel.push("verktyg med tool_choice none skickas till gpt-6.1-sol");
+  // Andra leverantörer behåller sitt tool_choice som förut.
+  const ds = till({ ...bas, tools: BYGG.tools, tool_choice: { type: "none" } }, "m", "deepseek");
+  if (!("body" in ds) || ds.body.tool_choice !== "none") fel.push("deepseek: tool_choice none ändrat");
+  return fel;
+}
+
+Deno.test("Qodo #638: tool_choice none eller auto utan verktyg räknas inte som verktyg", () => {
+  assertEquals(provaToolChoice(toOpenAIChat), []);
+  // Mutation: varje tool_choice räknas som verktyg (rättelsen i cce3601a).
+  const allaTc: typeof toOpenAIChat = (r, m, p) =>
+    p === "openai" && r.tool_choice !== undefined && !(Array.isArray(r.tools) && r.tools.length)
+      ? { orsak: `${m} tar inte verktyg i Chat Completions (kräver OpenAI:s Responses API, som växeln saknar)` }
+      : toOpenAIChat(r, m, p);
+  assert(provaToolChoice(allaTc).some((x) => x.includes("tool_choice none")));
+  // Mutation: tool_choice skickas även utan verktyg.
+  const medTc: typeof toOpenAIChat = (r, m, p) => {
+    const t = toOpenAIChat(r, m, p);
+    return "body" in t && r.tool_choice ? { body: { ...t.body, tool_choice: "none" } } : t;
+  };
+  assert(provaToolChoice(medTc).some((x) => x.includes("skickas utan verktyg")));
 });
