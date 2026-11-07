@@ -28,8 +28,10 @@ prova() {  # $1 namn, $2 förberedande SQL, $3 väntat fel
 prova utan252 "alter function zeus_selftest_inga_smatak_252() rename to zeus_prov253_utan_252;" "253 kräver 252 (inga småtak"
 # (b) Den omslutna zeus_selftest_byggorder är inte 252:s version (som om 252 aldrig ersatt den).
 prova fel_version "create or replace function zeus_fore253_selftest_byggorder() returns table (test text, ok boolean, detalj text) language sql as \$\$ select 'prov'::text, true, null::text \$\$;" "253 kräver 252:s versioner"
-# (c) Med 252 går 253 in igen, och självtestet är grönt.
-{ echo "begin;"; cat "$F"
+# (c) Med 252 går 253 in igen, och självtestet är grönt. 261 (regel 29, felkön blir ett ärende) omsluter 253:s självtest;
+# körs 253 igen ska 261 köras efter den, som i driftordningen.
+F261="$REPO/supabase/migrations/261_incidenter_utreds.sql"
+{ echo "begin;"; cat "$F"; if [ -f "$F261" ]; then cat "$F261"; fi
   echo "do \$\$ begin if exists (select 1 from zeus_selftest_beslutsrouting_253() where ok is not true) then"
   echo "  raise exception 'självtestet är rött efter omkörningen'; end if; end \$\$;"
   echo "rollback;"; } > "$T/c.sql"

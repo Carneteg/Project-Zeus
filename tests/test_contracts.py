@@ -107,7 +107,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "01ec95ec1aecd455bd39879a786d8fd74a723e2ab3004f831eeb089e9ba777ea",
+    "installningar.json": "5951d240bfb17c4293d18cf19bf031b2bcb71eccfe36897c2e2cf9b67c830b58",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -1163,6 +1163,49 @@ class Leverantorer(unittest.TestCase):
         pb = (REPO / "cloud" / "projektbygge.py").read_text(encoding="utf-8")
         self.assertIn("OBEGRANSAD_SEK = 99_999_999", pb)
 
+    def test_incidenter_utreds_261(self):
+        """Tobias 2026-11-07: Zeus utreder sina egna tekniska fel själv; inga tekniska frågor till ägaren."""
+        sql = (MIGRATIONS / "261_incidenter_utreds.sql").read_text(encoding="utf-8")
+        huvud = sql[:sql.index("do $ordning$")]
+        self.assertIn("[C-listad", huvud)
+        self.assertIn("Advisors", huvud)
+        self.assertIn("GRANSKAREN PRÖVAR", huvud)
+        # Inga nya frågor i beslutskön: bara 251:s utlovade riktningsfråga när utredningen av en byggdel misslyckats.
+        i = sql.index("create or replace function zeus_stoppvakt()")
+        egen = sql[:i] + sql[sql.index("end $$;", i):]  # 230:s stoppvakt, kopierad oförändrad, frågar som förut
+        self.assertNotIn("insert into zeus_agarbeslut", egen)
+        self.assertEqual(sql.count("zeus_agarbeslut_skapa_v2("), 1)  # bara i zeus_utredning_riktning, en per ärende
+        self.assertIn("s.nyckel = 'riktning:' || p_arende", sql)
+        # Gränserna (granskningen av #625) och arbetsytans lås (Qodos fynd på #624).
+        self.assertIn("if not (o.forsok < v_max) then", sql)
+        self.assertIn("and not zeus_vaxel_utredning_undantag(new.task_id, new.provider, new.model) then  -- 261", sql)
+        self.assertIn("and h.slappt_at is null and a.status in ('oppen', 'pagar')", sql)
+        # Qodo på #625: den billiga stängningen kräver 246:s godkända bedömning.
+        self.assertIn("and m.auto_godkand is true", sql)
+        # Granskningen av #625 (b068e9d3): en begärd släppning försöks igen också efter STÄNG.
+        self.assertIn("or h.slapp_begard_at is not null)", sql)
+        self.assertIn("'kategori', 'riktning'", sql)
+        # Provflaggan sätts bara i de två omslutningarna av äldre självtester.
+        self.assertEqual(sql.count("set_config('zeus.incident_261_prov', '1', true)"), 2)
+        self.assertNotIn("beslut_routning_prov", sql)
+        # Kopiorna utgår från de installerade versionerna och har sina krokar.
+        self.assertIn("v_261 := zeus_utredning_forbedomning(o, p_task, b, v_agar);", sql)
+        self.assertIn("v_261 := zeus_utredning_granskning(o, v_motiv);", sql)
+        self.assertIn("perform zeus_utredning_svep();", sql)
+        self.assertIn("return zeus_utredning_angra(s);", sql)
+        self.assertIn("create trigger zeus_vaxel_zz_utredning_guard before insert on zeus_vaxel_log", sql)
+        # Inställningarna, statusen och proven.
+        ids = {i["id"] for i in load("installningar.json")["installningar"]}
+        for k in ("utredning.tak_sek", "utredning.max_forsok", "utredning.system_ci_antal", "utredning.system_ci_timmar",
+                  "utredning.sammanfattning_timmar", "utredning.tillfalligt_max"):
+            self.assertIn(k, ids)
+            self.assertIn(f"('{k}',", sql)
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("261", status["ej_i_drift"])
+        self.assertIn("261", status["driftordning"])
+        sh = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
+        self.assertIn('"$DIR/incidenter_261.sql"', sh)
+
     def test_beslutskon_bara_affarsbeslut_253(self):
         """Tobias 2026-11-06: beslutskön får bara affärsbeslut och ägaråtgärder; tekniska händelser blir ärenden."""
         sql = (MIGRATIONS / "253_beslutsrouting.sql").read_text(encoding="utf-8")
@@ -1433,7 +1476,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251", "migration 252", "migration 240"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251", "migration 252", "migration 240", "migration 261"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])
