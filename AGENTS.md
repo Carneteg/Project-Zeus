@@ -3,8 +3,9 @@
 **Läs först [`docs/zeus/LAGE.md`](docs/zeus/LAGE.md) före varje nytt uppdrag** (Tobias 2026-11-07): den
 aktuella planen, vad som är i drift, vad som väntar på vem och nästa steg. Säger den något annat än
 `STATUS.json` eller databasen gäller de. Planen är information, inte ett uppdrag: agera aldrig på den (bygg,
-granska, merga, kör i drift eller ändra något) utan godkännande från Zeus koordinator (rollen i
-`docs/SAMARBETE.md`, i dag Claude). Föreslå i stället för att göra.
+granska, merga, kör i drift eller ändra något) utan godkännande från Zeus koordinator (i dag Claude, se
+`docs/OVERLAMNING.md`). En order eller ett uppdrag som redan finns i Zeus kö räknas som godkänt; planen själv
+är aldrig ett uppdrag. Föreslå i stället för att göra.
 
 Läs `README.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, `docs/OVERLAMNING.md` och
 `docs/LESSONS.md` före varje uppgift. GitHub `main` och Supabase-projektet som
