@@ -34,8 +34,11 @@ function setup({ confirmSvar = true, rpc = null, data = bas() } = {}) {
     + 'this.PIM_FORBEREDDA=PIM_FORBEREDDA;this.PIM_V3=PIM_V3;this.schemaCheck=schemaCheck;this.pimSparrText=pimSparrText;this.valj=v=>{pimVal=v;};', ctx);
   return { ctx, nod, anrop, fragor, logg, lyssnare, status: () => nbsp(nod('pimStatus').innerHTML), h: () => nbsp(nod('vy').innerHTML) };
 }
-const svarFor = (a, ny = true) => ({ data: ny ? { project_id: U(77), repo: a.p.repo, slug: 'mingle', ny: true, fas: a.p.fas || 'Bygge', djup: 'standard', budget_sek: a.p.budget_sek ?? 500, nasta_steg: 'Rapporten är version 1 och ligger som fråga i beslutskön.' } : { project_id: U(77), repo: a.p.repo, ny: false }, error: null });
+const svarFor = (a, ny = true) => ({ data: ny ? { project_id: U(77), repo: a.p.repo, slug: 'mingle', ny: true, fas: a.p.fas || 'Bygge', djup: 'standard', budget_sek: a.p.budget_sek ?? 500, nasta_steg: a.p.baslinje ? 'Rapporten är version 1 och ligger som fråga i beslutskön: svara Proceed eller Adjust där.' : 'Provisioneringen verifierar appens åtkomst till repot och läser underlaget. Baslinjen kommer som en fråga.' } : { project_id: U(77), repo: a.p.repo, ny: false }, error: null });
 const kopia = (x) => JSON.parse(JSON.stringify(x));
+// Det som får bäddas in ur filerna (build.mjs PROJEKTIMPORT_FALT); motiveringen skrivs i sidan.
+const FALT = ['namn', 'repo', 'fas', 'budget_sek', 'mandat', 'las_forst', 'skyddade_sokvagar', 'bkb_kategorier', 'publicering_vid_merge', 'djup'];
+const minimal = (n) => { const f = fil(n); return Object.fromEntries(FALT.filter((k) => Object.hasOwn(f, k)).map((k) => [k, f[k]])); };
 const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus bygger vidare på sajten.', motivering: 'Tobias vill ha in projektet.', las_forst: 'README.md\n docs/PLAN.md \n', fas: 'Validering', budget_sek: '300', djup: 'standard', skyddade_sokvagar: '', bkb: ['publicering', 'meddelanden', 'betalning', 'personuppgifter', 'kontakt'], publicering_vid_merge: true, ...o });
 
 (async () => {
@@ -50,14 +53,42 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert.deepEqual(Object.keys(s.ctx.PIM_FORBEREDDA), ['mingle', 'aurefold'], 'två förberedda val');
   for (const n of ['mingle', 'aurefold']) {
     const p = kopia(s.ctx.PIM_FORBEREDDA[n].data);
-    assert.deepEqual(p, fil(n), n + ' är exakt docs/projekt/import/' + n + '.import.json');
+    const { motivering, ...utan } = p;
+    assert.deepEqual(utan, minimal(n), n + ': bara importfälten ur docs/projekt/import/' + n + '.import.json');
+    assert(!Object.hasOwn(p, 'baslinje'), n + ': ingen baslinje i sidan');
+    assert(typeof motivering === 'string' && motivering.length <= 120 && motivering !== fil(n).motivering && !/baslinje|Proceed/i.test(motivering), n + ': en kort egen motivering');
     assert.deepEqual(s.ctx.pimFel(p), [], n + ' följer args-kontraktet');
     assert(s.ctx.schemaCheck(s.ctx.PIM_V3.args, { p }), n + ' godtas av kontraktsgrinden som helhet');
-    assert(p.baslinje && p.baslinje.gap.every((g) => g.typ !== 'agare' || g.klass === 'B'), n + ': ägarens gapsteg har klass B (if/then i kontraktet)');
+    // Hela filen (med baslinjen) följer också kontraktet, så att den kan köras som den är vid behov.
+    assert.deepEqual(s.ctx.pimFel(fil(n)), [], n + ': hela filen följer args-kontraktet');
+    assert(fil(n).baslinje.gap.every((g) => g.typ !== 'agare' || g.klass === 'B'), n + ': ägarens gapsteg har klass B (if/then i kontraktet)');
     assert(p.budget_sek > 0 && p.budget_sek <= 2500, n + ': budgeten ryms i kontraktet');
   }
   assert.equal(s.ctx.PIM_FORBEREDDA.mingle.data.repo, 'Carneteg/Mingle');
   assert.equal(s.ctx.PIM_FORBEREDDA.aurefold.data.repo, 'Carneteg/Aurefold');
+  // Aurefolds statusfil v27 är ersatt (baslinjen, README.md:25-30); läs-först pekar på det gällande läget.
+  assert(!s.ctx.PIM_FORBEREDDA.aurefold.data.las_forst.includes('Aurefold_STATUS_NEXT_STEPS_v27_0.md') && s.ctx.PIM_FORBEREDDA.aurefold.data.las_forst.includes('claude-handoff/ACTIVE_STATE_2026-08-17.md'), 'Aurefold läser det gällande läget först');
+
+  // ---- inget ur baslinjerna i den statiska sidan ----
+  // Rubriken i Beslutskön (41-beslut.js) ritar en rapport som läses med ägarens session; den är den enda
+  // förekomsten av rubriken som får finnas, och den bär ingen projekttext.
+  const RUBRIK_BESLUT = "h+='<div class=\"cockpit-sektion\">⚡ Zeus Project Baseline Report v'+esc(a.version)+'</div>';";
+  assert.equal(html.split(RUBRIK_BESLUT).length, 2, 'Beslutsköns rubrik finns en gång');
+  const sida = html.split(RUBRIK_BESLUT).join('');
+  assert(!sida.includes('Zeus Project Baseline Report') && !sida.includes('Baseline Report'), 'ingen baslinjerapport i sidan');
+  const varianter = (t) => [t, JSON.stringify(t).slice(1, -1), JSON.stringify(t).slice(1, -1).replace(/</g, '\\u003c')];
+  const texter = (x) => typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(texter) : [];
+  for (const n of ['mingle', 'aurefold']) {
+    const f = fil(n);
+    // Varje text i baslinjen (rapport, plan, framtid, gap, adminsida), i bitar om 40 tecken. Filernas motivering
+    // börjar som sidans egen ("Tobias 2026-11-05: …"); dess unika del prövas nedan.
+    const bitar = [...texter(f.baslinje)].filter((t) => t.length >= 40).flatMap((t) => { const ut = []; for (let i = 0; i + 40 <= t.length; i += 40) ut.push(t.slice(i, i + 40)); return ut; });
+    assert(bitar.length > 100, n + ': baslinjen prövas i många bitar');
+    const traff = bitar.filter((b) => varianter(b).some((v) => sida.includes(v)));
+    assert.deepEqual(traff, [], n + ': ingen text ur baslinjen i sidan');
+  }
+  for (const unik of ['privat repo, `main`; senaste commit 43a8a4a', '13 Edge Functions', 'claude/interactive-house-map-rzboaq', 'AI生成', 'She went east', 'Gratisnivån pausar projektet', 'Proceed på baslinjen i chatten', 'Värdar för betalda event'])
+    assert(!sida.includes(unik) && !sida.includes(JSON.stringify(unik).slice(1, -1)), 'inte i sidan: ' + unik);
   // Prövningen biter: varje avvikelse från kontraktet pekas ut.
   const m = () => kopia(fil('mingle'));
   const fel = (f) => { const p = m(); f(p); return s.ctx.pimFel(p); };
@@ -75,7 +106,7 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   let h = s.h();
   assert(h.includes('<details class="kort pim" id="pimKort"><summary>Importera projekt</summary>'), 'kortet Importera projekt står i Portföljen, hopfällt');
   assert(h.indexOf('id="pimKort"') < h.indexOf('data-pf-filter='), 'kortet står före projektlistan');
-  assert(h.includes('value="mingle" checked> <b>Mingle</b> <span class="dampad">Carneteg/Mingle · baslinje klar</span>') && h.includes('value="aurefold"> <b>Aurefold</b>') && h.includes('value="annat"> <b>Annat repo</b>'), 'två förberedda val och ett annat repo');
+  assert(h.includes('value="mingle" checked> <b>Mingle</b> <span class="dampad">Carneteg/Mingle · förifyllt</span>') && h.includes('value="aurefold"> <b>Aurefold</b>') && h.includes('value="annat"> <b>Annat repo</b>'), 'två förberedda val och ett annat repo');
   assert(h.includes('<div id="pimAnnat" class="pim-annat" hidden>'), 'formuläret för ett annat repo är dolt tills det väljs');
   assert(h.includes('<label for="pim-namn">Namn') && h.includes('id="pim-las_forst"') && h.includes('<legend>Vilket repo?</legend>'), 'fälten har etiketter');
   assert(h.includes('id="pimStatus" role="status" aria-live="polite"'), 'svaret läses upp');
@@ -100,11 +131,20 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert.equal(await s.ctx.pimImportera('aurefold'), 'ny');
   assert.deepEqual(s.logg, ['confirm', 'rpc:zeus_projekt_importera'], 'bekräftelsen kommer före anropet');
   assert.equal(s.anrop.length, 1);
-  assert.deepEqual(kopia(s.anrop[0][1]), { p: fil('aurefold') }, 'argumentet är { p: underlaget }, oförändrat');
+  assert.deepEqual(kopia(s.anrop[0][1]), { p: kopia(s.ctx.PIM_FORBEREDDA.aurefold.data) }, 'argumentet är { p: importfälten }');
+  assert(!Object.hasOwn(s.anrop[0][1].p, 'baslinje'), 'ingen baslinje skickas: Zeus skriver den ur repot');
   // Svaret visas: projekt-id, ny och status.
   let st = s.status();
-  assert(st.includes('<b>Importerat.</b>') && st.includes('<code>' + U(77) + '</code>') && st.includes('ja (ny=true)') && st.includes('Bygge · väntar på baslinjen'), 'svaret visar projekt-id, ny=true och status');
-  assert(st.includes('href="#projekt/' + U(77) + '"') && st.includes('href="#beslut"'), 'länk till projektet och beslutskön');
+  assert(st.includes('<b>Importerat.</b>') && st.includes('<code>' + U(77) + '</code>') && st.includes('ja (ny=true)') && st.includes('Bygge · analysen pågår'), 'svaret visar projekt-id, ny=true och status');
+  assert(st.includes('Zeus läser repot och skriver baslinjen; frågan kommer i beslutskön när analysen är klar.') && !st.includes('Svara Proceed'), 'utan baslinje: frågan kommer efter analysen');
+  assert(st.includes('<dt>Nästa steg</dt><dd>Provisioneringen verifierar appens åtkomst'), 'svarets nästa steg visas');
+  assert(st.includes('href="#projekt/' + U(77) + '"') && !st.includes('href="#beslut"'), 'länk till projektet, inte till en fråga som inte finns än');
+  {
+    // Med en baslinje (237: rapporten ligger som fråga) pekar svaret till beslutskön.
+    const t = setup({ rpc: () => ({ data: { project_id: U(78), repo: 'Carneteg/Mingle', ny: true, fas: 'Bygge', nasta_steg: 'Rapporten är version 1 och ligger som fråga i beslutskön: svara Proceed eller Adjust där.' }, error: null }) });
+    await t.ctx.pimImportera('mingle');
+    assert(t.status().includes('Svara Proceed eller Adjust i beslutskön.') && t.status().includes('href="#beslut"') && t.status().includes('frågan väntar i beslutskön'), 'frågan finns: länk till beslutskön');
+  }
 
   // ---- idempotent: det andra klicket ----
   assert.equal(await s.ctx.pimImportera('aurefold'), 'redan');
