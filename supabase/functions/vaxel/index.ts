@@ -42,7 +42,7 @@
 // JSON som stämmer exakt mot schemat, annars blir det fel och inget av svaret skickas vidare (jev.ts). Jev nås
 // aldrig från någon annan klass: en sådan rad i routningen, ett lås eller en order hoppas över.
 import {
-  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, openAIHeaders, type Lock, type Byggorder, orderLock,
+  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, openAIHeaders, type Lock, type Byggorder, orderLock, type Utredning, utredningLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
   kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
@@ -251,7 +251,15 @@ Deno.serve(async (req: Request) => {
     const byggordrar = r.task_id && ["koda-liten", "koda-stor", "granska"].includes(r.klass)
       ? await db(`zeus_byggorder?task_id=eq.${encodeURIComponent(r.task_id)}&status=in.(byggs,granskas)&select=status,bygg_leverantor,bygg_modell,granskare_leverantor,granskare_modell`) as Byggorder[]
       : null;
-    const lock = orderLock(byggordrar, r.klass)
+    // 261: en utredning går före allt annat lås. Finns inte tabellen (före 261) eller går den inte att läsa gäller
+    // låsen som förut; databasens grind nekar ändå en annan modell för en utredning.
+    let utredningar: Utredning[] | null = null;
+    if (r.task_id && !research && !lasStor && !typat) {
+      try {
+        utredningar = await db(`zeus_utredning?task_id=eq.${encodeURIComponent(r.task_id)}&status=eq.pagar&select=leverantor,modell`) as Utredning[];
+      } catch { utredningar = null; }
+    }
+    const lock = utredningLock(utredningar) ?? orderLock(byggordrar, r.klass)
       ?? locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
     // Research: bara Anthropic, ingen reservleverantör (en annan skulle tyst tappa sökningen).
     // las-stor: bara Vertex EU. Ett lås till en annan leverantör följs inte ut ur EU: det loggas som hoppat

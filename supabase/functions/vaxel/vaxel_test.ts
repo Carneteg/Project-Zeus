@@ -8,7 +8,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
-  arFelkuvert, researchAvrakning, orderLock, kaskadSkip, lasStorRoutes, LAS_STOR_LEVERANTOR,
+  arFelkuvert, researchAvrakning, orderLock, utredningLock, kaskadSkip, lasStorRoutes, LAS_STOR_LEVERANTOR,
 } from "./core.ts";
 import { IMPLEMENTERADE, OPENAI_FORMAT } from "./contract.ts";
 
@@ -736,4 +736,13 @@ Deno.test("steg 3: byggorderns modellval låser växeln per fas", () => {
   assertEquals(orderLock([{ ...o, bygg_modell: null }], "koda-liten"), null);
   assertEquals(orderLock(null, "koda-liten"), null);
   assertEquals(orderLock([o], "research"), null);
+});
+
+Deno.test("261: en utredning är låst till databasens val, före orderns och arbetsytans lås", () => {
+  assertEquals(utredningLock(null), null);
+  assertEquals(utredningLock([]), null);
+  assertEquals(utredningLock([{ leverantor: null, modell: null }]), null);
+  assertEquals(utredningLock([{ leverantor: "openai", modell: "m" }]), { provider: "openai", model: "m" });
+  const plan = planRoutes([AN], utredningLock([{ leverantor: "openai", modell: "m" }]), 0, false);
+  assertEquals(plan.map((x) => x.provider), ["openai"]);
 });
