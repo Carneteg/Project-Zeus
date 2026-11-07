@@ -18,7 +18,7 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 [`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
 regel om hur planen får användas (nedan).
 
-**Senast kontrollerad:** 2026-11-07 19:26 UTC, main `31c0c4a` (Codex övertagande nedan; Claudes handoff bevarad som daterat underlag). Tider i svensk tid om inte UTC anges.
+**Senast uppdaterad:** 2026-11-07 21:03 svensk tid, main `0487a7f`. Drift-/passkontrollerna nedan är daterade 19:26 UTC; de påstås inte vara omkörda. Claudes handoff bevaras som daterat underlag.
 
 ## Codex övertagande — verifierat 2026-11-07
 
@@ -27,15 +27,21 @@ Byggaren lämnar ingen slut-ACK på sitt eget arbete; en skickad begäran räkna
 Statusen nedan ersätter äldre roll- och kötexter där de krockar. `STATUS.json`, databasen och PR:ernas senaste
 head/CI är fortfarande källorna till faktiskt läge.
 
+Tobias har åter betonat att **Codex ska leda arbetet**. Codex är ensam skrivägare för #645, denna handoff
+och befintliga #642. Claude får avgränsade läsgranskningar med exakt head, inga stående bygg-, merge-, drift-
+eller passuppdrag. Rollavgränsningen är skickad i #645 kommentar 6712344218; faktisk mottagningskvittens
+är ännu inte verifierad. Claudes avslutade #639/#646/#647 hänvisar till separata Tobias-instruktioner och
+är inte en generell delegation av samordningen. Codex ansvarar för att upptäcka och reda ut parallella spår.
+
 ### Bygge, granskning och nästa handling
 
 | Arbete | Verifierat vid denna uppdatering | Ansvar / väntar på |
 |---|---|---|
 | #643 Vercels ignoreCommand | Mergad `3c1e5c6` efter Claude ACK på `a12cfc27`. Main-CI run 42392651186 grön. Admin, ship och sites-admin är READY, target production och commit `3c1e5c6` enligt Vercels deploymentmetadata. | Levererad; ingen manuell deployment startad. |
-| #645 obligatorisk oberoende granskning | Head `26332ffdab4d8681cda66b536f3ce7c58e66a091`, fyra obligatoriska jobb success i 42402444685. Byggd gemensam funktion för Carnetegs repon: isolerad Ed25519-granskaridentitet, repoavgränsade token, 253 för Zeus och signerade egna PR-kvitton för andra repon. SQL/service_role och delad-konto-ACK räcker inte. | **Första prioritet, Codex bygger. Faktisk Claude ACK på denna head saknas**, begärd 6711479297. Tobias har valt gemensam funktion; det utvidgade exakta App-/signerar-/grenskyddsförslaget väntar på beslut. Inga nya nycklar eller plattformsinställningar är skapade/ändrade av Codex. Förslaget i #645 har 0 approvals/CODEOWNERS, App-ID-bindning, strict, admin-skydd och tom bypass. Administration-åtkomst saknas. |
+| #645 obligatorisk oberoende granskning | Head `26332ffdab4d8681cda66b536f3ce7c58e66a091`, fyra jobb success i 42402444685 och **faktisk Claude ACK 6712079111**. Byggd gemensam signerad funktion för Carnetegs repon. | **Första prioritet, Codex rättar** P2-A (verifierad credentialgräns/tillitsankare/fingeravtryck) och P2-B (tidsbegränsat bevis) före aktivering. Claude granskar rättningen på ny exakt head, bygger den inte. Tobias utvidgade exakta App-/signerar-/grenskyddsförslag väntar på beslut; inga nycklar/inställningar ändras. Förslaget har 0 approvals/CODEOWNERS, App-ID-bindning, strict, admin-skydd och tom bypass. |
 | #642 befintlig 266 | Head `bbc4ff1`, fyra jobb success i 42394505190 men **Claude NACK 6710747651**. P1: kontraktstest som jämför SQL:s verktygsmodellista med Växelns saknas. Faktisk App-läsåtkomst för checks/statuses är också overifierad före merge. | Codex ensam skrivägare; rättar NACK efter #645. 266 är ej i drift. Ingen duplicerande gren, migration eller historisk incidentomkörning. |
-| #639 ägaravsikt 265 / #646 drift-ja | Mergade som `2355c62` respektive `31c0c4a`. Claude rapporterar separat Tobias-order, ACK 6711394110 på `41452a54` och grön CI 42400837431. Publicerad v2/v3 uppges byte-identisk med main före drift (6711405268); det är Claudes publiceringsbevis. | Kod/ja levererat av det separata Claude-flödet, ingen parallell skrivning av Codex. 265 installerad enligt faktiskt kontrollerat driftjobb; bokföringskvittot #647 är ännu öppet. |
-| #647 kvitto 265 | Head `fb6d4410f823adafa82705f74704feaf24c8d271`, fyra CI-jobb gröna. Drift 42403002111/job 128494683414 verifierar version `20261107184759`, md5 `54c7ecb1545012b5fe62f319eab5a438`, direkt-SQL-prov 22/22, 6/6 och 13/13. | 265 finns i databasen men står kvar i main:s ej_i_drift tills kvittot mergas. Qodo 6711630004: 13/13 bevisar inte den separata ägarsessionsvägen. Fyndet behöver hanteras före slutkvittens; Codex kör ingen gissad ägarsession eller ny drift. Ingen Claude ACK på kvittot verifierad. |
+| #639 ägaravsikt 265 / #646 drift-ja | Mergade som `2355c62` respektive `31c0c4a`. Claude rapporterar separat Tobias-order, ACK 6711394110 på `41452a54` och grön CI 42400837431. Publicerad v2/v3 uppges byte-identisk med main före drift (6711405268); det är Claudes publiceringsbevis. | Avslutade Claude-åtgärder; de ger ingen stående fortsättningsroll. Codex samordnar fortsättningen och har inte kört parallell drift. |
+| #647 kvitto 265 | **Mergat `0487a7f`** efter fyra gröna jobb på `fb6d4410`. Drift 42403002111/job 128494683414 verifierar version `20261107184759`, md5 `54c7ecb1545012b5fe62f319eab5a438`, direkt-SQL-prov 22/22, 6/6 och 13/13. | Main bokför nu 265 i drift. Claudes 6712051650 avgränsar Qodo-/Codex-fyndet: ägarsessionsvägen är **overifierad i drift**, provad i CI via avsikt_agare_265.sql. Ingen gissad produktionssession körs. |
 | #641 kvitto 264 | **Mergad `85fa987`** efter faktisk Claude ACK på `2460b4f` (6710585780) och fyra gröna CI-jobb i 42394907817. Kvittot matchar driftjobbet 128444786081/run 42386439628: version 20261107152749, torrkörning 9/9 och tre hashvärden. | Main bokför nu 264 i i_drift och kartan visar 264. Ingen ny migration kördes av kvittomergen. Claude rapporterar skrivskyddat efterprov vid 16:41: alla 11 reserverade rader osaker med samma 68,97 kr; det är Claudes bevis, inte en ny ägarsessionsläsning av Codex. |
 | #644 överlämning | Claudes daterade handoff nedan bevaras; denna uppdatering beskriver Codex faktiska övertagande. | Codex uppdaterar; Claude granskar Codex tillägg på sluthead. |
 
