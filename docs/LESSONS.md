@@ -727,3 +727,10 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
 ## Visuell leverans kräver hela skalet (2026-11-07, Codex)
 
 En rättad dataprojektion innebär inte att en godkänd mockup är implementerad. Jämför också navigation, typografi, proportioner, kort, verktyg och responsivitet. Kontrollera både karta och Följ arbetet mot samma data. Vid omritning måste tangentbordsfokus återställas till en synlig kontroll i rätt dialogkontext; samma åtgärd kan finnas både i ett hopfällt kort och i en öppen detaljlåda.
+
+## Permanent samordning kräver ett samlat skrivägarskap (2026-11-07, Codex)
+
+Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av separata direkta ägarorder och
+registrera dem som avgränsade undantag; låt dem inte bli ett parallellt ledningsspår. Ge den oberoende
+granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
+är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
