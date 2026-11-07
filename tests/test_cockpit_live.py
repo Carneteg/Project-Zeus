@@ -345,25 +345,34 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(fel, [])
 
     def test_zoom_andrar_verklig_kartbredd_och_aterstalls(self):
-        """Zoom måste ändra SVG:ns beräknade bredd, inte bara knappens procenttal."""
-        p, fel = self._sida(viewport={"width": 1712, "height": 1200})
-        bredd = lambda: p.eval_on_selector('.ck-karta .ck-svg',
-                                         'e => parseFloat(getComputedStyle(e).width)')
-        bas = bredd()
-        self.assertGreater(bas, 620, "bredskärmsprovet är inte låst vid minbredden")
-        p.click('[data-ck-zoom="in"]')
-        p.click('[data-ck-zoom="in"]')
-        p.wait_for_function("() => document.querySelector('[data-ck-zoom=reset]').textContent === '120%'")
-        self.assertAlmostEqual(bredd() / bas, 1.2, delta=0.02,
-                               msg="120 % förstorar kartans faktiska bredd")
-        p.click('[data-ck-zoom="ut"]')
-        p.wait_for_function("() => document.querySelector('[data-ck-zoom=reset]').textContent === '110%'")
-        self.assertAlmostEqual(bredd() / bas, 1.1, delta=0.02,
-                               msg="Zooma ut minskar kartans faktiska bredd")
-        p.click('[data-ck-zoom="reset"]')
-        p.wait_for_function("() => document.querySelector('[data-ck-zoom=reset]').textContent === '100%'")
-        self.assertAlmostEqual(bredd(), bas, delta=1, msg="återställningen återger ursprunglig kartbredd")
-        self.assertEqual(fel, [])
+        """Begränsad normalstorlek även på ultrabred skärm; zoom ändrar verklig bredd."""
+        for viewport in (1712, 3114):
+            with self.subTest(viewport=viewport):
+                p, fel = self._sida(viewport={"width": viewport, "height": 1200})
+                bredd = lambda: p.eval_on_selector('.ck-karta .ck-svg',
+                                                 'e => parseFloat(getComputedStyle(e).width)')
+                bas = bredd()
+                self.assertGreater(bas, 620, "bredskärmsprovet är inte låst vid minbredden")
+                self.assertLessEqual(bas, 1201,
+                                     "100 % får inte förstora kartan obegränsat med skärmens bredd")
+                hojd = p.eval_on_selector('.ck-karta .ck-svg',
+                                         'e => parseFloat(getComputedStyle(e).height)')
+                self.assertLessEqual(hojd, 800,
+                                     "normal kartstorlek får inte skjuta Följ arbetet långt ned på bred skärm")
+                p.click('[data-ck-zoom="in"]')
+                p.click('[data-ck-zoom="in"]')
+                p.wait_for_function("() => document.querySelector('[data-ck-zoom=reset]').textContent === '120%'")
+                self.assertAlmostEqual(bredd() / bas, 1.2, delta=0.02,
+                                       msg="120 % förstorar kartans faktiska bredd även vid storlekstaket")
+                p.click('[data-ck-zoom="ut"]')
+                p.wait_for_function("() => document.querySelector('[data-ck-zoom=reset]').textContent === '110%'")
+                self.assertAlmostEqual(bredd() / bas, 1.1, delta=0.02,
+                                       msg="Zooma ut minskar kartans faktiska bredd")
+                p.click('[data-ck-zoom="reset"]')
+                p.wait_for_function("() => document.querySelector('[data-ck-zoom=reset]').textContent === '100%'")
+                self.assertAlmostEqual(bredd(), bas, delta=1,
+                                       msg="återställningen återger ursprunglig begränsad kartbredd")
+                self.assertEqual(fel, [])
 
     def test_rorelseknapp_ar_bestandig_utan_att_andra_arbetsstatus(self):
         p, fel = self._sida()
