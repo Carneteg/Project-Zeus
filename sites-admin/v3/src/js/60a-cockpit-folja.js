@@ -30,7 +30,7 @@ function ckArbetsKort(d,t){
  const f=t.provider?ckFarg(t.provider):'var(--du)',modell=t.model||'Modell ej rapporterad';
  const latest=t.latest||{},next=t.next||{};
  return '<button type="button" class="ck-work-card '+esc(t.state)+'" data-ck-nod="task:'+esc(t.id)+'" data-active="'+t.active+'" data-task-id="'+esc(t.taskId||t.id)+'" style="--work-color:'+f+'">'
-  +'<span class="ck-work-head"><b title="Senast observerade modell för detta uppdrag">'+esc(modell)+'</b><span aria-hidden="true">↗</span></span>'
+  +'<span class="ck-work-head"><span class="ck-work-icon" aria-hidden="true">'+esc(({openai:'◎',anthropic:'A',gemini_aistudio:'✧',gemini_vertex_eu:'V',mistral:'M',moonshot:'K'})[t.provider]||'ϟ')+'</span><b title="Senast observerade modell för detta uppdrag">'+esc(modell)+'</b><span aria-hidden="true">↗</span></span>'
   +'<span class="ck-work-meta">'+esc([t.role,ckProjektNamn(d,t.projectId)].filter(Boolean).join(' · '))+'</span>'
   +'<span class="ck-work-status '+(t.state==='unknown'?'okand':t.state==='waiting'?'blockerad':'')+'">'+esc(CK_ARBETSLAGE[t.state]||t.status)+(t.signalAt?' · '+esc(ckSedanText(new Date(t.signalAt).toISOString())):'')+'</span>'
   +'<span class="ck-work-now"><b>Nu</b> '+esc(t.title||'Uppdrag utan beskrivning')+(t.reason?'<small>'+esc(t.reason)+'</small>':'')+'</span>'

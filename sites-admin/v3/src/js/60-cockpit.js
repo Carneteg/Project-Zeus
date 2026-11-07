@@ -35,7 +35,7 @@ const CK_SCHEMAS={
  riktningArgs:@contract("rpc/zeus_riktning_korrigera.args.schema.json"),
  riktningSvar:@contract("rpc/zeus_riktning_korrigera.response.schema.json"),
 };
-const CK_FARG={anthropic:'var(--moln)',mistral:'var(--zeus)',gemini_vertex_eu:'var(--projekt)',gemini_aistudio:'var(--projekt)',moonshot:'var(--du)',openai:'var(--lank)',jev:'var(--varning)',deepinfra:'var(--du)',nebius:'var(--zeus)',deepseek:'var(--moln)',xiaomi_mimo:'var(--projekt)'};
+const CK_FARG={anthropic:'light-dark(#9d5038,#e9af96)',mistral:'var(--zeus)',gemini_vertex_eu:'var(--projekt)',gemini_aistudio:'var(--projekt)',moonshot:'light-dark(#286c76,#9adce1)',openai:'var(--lank)',jev:'var(--varning)',deepinfra:'var(--du)',nebius:'var(--zeus)',deepseek:'var(--moln)',xiaomi_mimo:'light-dark(#985a91,#deb1d7)'};
 const ckFarg=p=>CK_FARG[p]||'var(--lank)';
 // Codex är ett eget GitHub-agentflöde, inte växeln; OpenAI här är växelns GPT-anrop.
 const CK_LEV_NAMN={anthropic:'Anthropic (Claude)',mistral:'Mistral',gemini_vertex_eu:'Gemini (Vertex EU)',gemini_aistudio:'Gemini (AI Studio)',moonshot:'Moonshot (Kimi)',openai:'OpenAI (GPT)',jev:'Jev',deepinfra:'DeepInfra (Kimi)',nebius:'Nebius (Kimi, EU)',deepseek:'DeepSeek (Flash)',xiaomi_mimo:'Xiaomi MiMo (Pro)'};
@@ -235,6 +235,7 @@ function ckNodSvg(n){
  }else{
   h+='<circle class="ytterring" cx="'+n.x+'" cy="'+n.y+'" r="'+(r+5)+'" style="stroke:'+n.farg+'"></circle>'
    +'<circle class="kropp" cx="'+n.x+'" cy="'+n.y+'" r="'+r+'" style="stroke:'+n.farg+'"></circle>'
+   +'<circle class="ck-inner" cx="'+n.x+'" cy="'+n.y+'" r="'+(r-10)+'"></circle>'
    +(n.symbol?'':'<circle cx="'+n.x+'" cy="'+n.y+'" r="'+(r*0.35).toFixed(1)+'" style="fill:'+n.farg+';opacity:.85"></circle>');
  }
  if(n.symbol)h+='<text class="nod-symbol" x="'+n.x+'" y="'+(n.y+9)+'" text-anchor="middle">'+esc(n.symbol)+'</text>';
@@ -251,6 +252,7 @@ function ckLinjeSvg(id,d,farg,klass){
 function ckHubSvg(x,y,r,namn,sub,halo,arbetar){
  const redo=!arbetar&&!ckInaktuellNu()&&ckData&&ckBild(ckData).activeCount!==null&&!ckBild(ckData).unknownCount;
  return '<g class="nod'+(arbetar?' arbetar':redo?' redo':'')+' hub" data-ck-k="hub" data-ck-nod="all" role="button" tabindex="0" aria-label="Zeus, '+esc(sub)+'" style="color:var(--du)">'
+  +'<defs><radialGradient id="ckHubGradient" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#a18cce"/><stop offset=".55" stop-color="#63528d"/><stop offset="1" stop-color="#29273e"/></radialGradient></defs>'
   +'<circle cx="'+x+'" cy="'+y+'" r="'+halo+'" class="halo"></circle>'
   +'<circle class="statusring" cx="'+x+'" cy="'+y+'" r="'+(r+8)+'" style="stroke:var(--du)"></circle>'
   +'<circle class="kropp hubkropp" cx="'+x+'" cy="'+y+'" r="'+r+'"></circle>'
@@ -327,14 +329,14 @@ function ckKartaAgenter(d,m){
   const dd='M'+HX+','+HY+' C'+(HX+(x-HX)*0.38).toFixed(0)+','+(HY+(y-HY)*0.27).toFixed(0)+' '+(HX+(x-HX)*0.73).toFixed(0)+','+(HY+(y-HY)*0.67).toFixed(0)+' '+x+','+y;
   const arb=ckArbetar(id),dampad=!arb&&(l.stoppad||l.avstangd);
   linjer+=ckLinjeSvg(id,dd,ckFarg(l.p),(!arb&&l.avstangd?'avstangd':!arb&&l.stoppad?'stoppad':'alder-'+l.alder)+(arb?' aktiv':''));
-  noder+=ckNodSvg({id,x,y,r:46,farg:ckFarg(l.p),klass:(!arb&&l.avstangd?'avstangd':!arb&&l.stoppad?'stoppad':'alder-'+l.alder+(l.lage!=='aktiv'?' vilar':''))+(arb?' arbetar':''),
+  noder+=ckNodSvg({id,x,y,r:40,farg:ckFarg(l.p),klass:(!arb&&l.avstangd?'avstangd':!arb&&l.stoppad?'stoppad':'alder-'+l.alder+(l.lage!=='aktiv'?' vilar':''))+(arb?' arbetar':''),
    namn:ckLevKortNamn(l.p),symbol:({anthropic:'A',openai:'◎',mistral:'M',moonshot:'K',gemini_vertex_eu:'V',gemini_aistudio:'✧',deepseek:'D',xiaomi_mimo:'m',jev:'J'})[l.p]||ckLevKortNamn(l.p)[0],etikett:ckLevNamn(l.p),sub:ckLevSub(l),subKlass:l.stoppad?'stopp':l.avstangd?'avst':l.pagar.length?'arb':''});
  });
  const kpd='M'+HX+','+HY+' C'+HX+',360 '+HX+',430 '+HX+',482';
  linjer+=ckLinjeSvg('kp',kpd,'var(--dampad)',ckArbetar('kp')?'aktiv':'');
  noder+=ckNodSvg({id:'kp',x:HX,y:482,r:34,farg:'var(--dampad)',klass:ckArbetar('kp')?'arbetar':'',namn:'Händelseloggen',symbol:'≋',sub:'BESLUT & RESULTAT'});
  return '<svg class="ck-svg" viewBox="0 0 900 '+ckDHojd(m.lev.length)+'" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc('Kontrollplanet med '+m.lev.length+' leverantörer')+'">'
-  +linjer+noder+ckHubSvg(HX,HY,58,'Kontrollplan · Zeus',ckArbetsAntalText(d),82,m.pagar.length>0&&!ckInaktuellNu())+'</svg>';
+  +linjer+noder+ckHubSvg(HX,HY,62,'Kontrollplan · Zeus',ckArbetsAntalText(d),82,m.pagar.length>0&&!ckInaktuellNu())+'</svg>';
 }
 function ckPagarText(k){return 'Arbetar: '+[k.via,k.modell,k.kalla==='moln'?'molnkörning':''].filter(Boolean).join(' · ')+' · startad '+ckSedanText(k.startad_at);}
 function ckLevUppgift(l){
@@ -523,7 +525,7 @@ function ckBeslutStack(d){
  const stopp=new Set((d.agarRader||[]).filter(a=>a&&a.fragat_av==='stoppvakt'&&a.status==='vantar').map(a=>a.id));
  const prio={hog:0,normal:1,lag:2};
  const ko=[...beslut].sort((a,b)=>(stopp.has(b.id)-stopp.has(a.id))||((prio[a.prioritet]??1)-(prio[b.prioritet]??1))||String(b.skapad_at).localeCompare(String(a.skapad_at)));
- const visa=ko.slice(0,3);
+ const visa=ko.slice(0,1);
  let h='<div class="ck-beslut-stack" data-ck-lista="stack" aria-live="polite">';
  for(const b of visa){
   const ar=stopp.has(b.id);
@@ -668,6 +670,15 @@ function ckModalHtml(d){
  return h+'</div></div>';
 }
 
+// Presentation is derived from the same work projection as nodes and cards.
+let ckZoom=100;
+function ckOverview(d){
+ const b=ckBild(d),n=ckUtanLarm(d).length,larm=d.beslut.length-n;
+ const spaces=new Set(b.tasks.filter(t=>t.active&&t.projectId).map(t=>t.projectId)).size;
+ const unavailable=ckInaktuellNu()||b.unavailable.length||b.partial||b.activeCount===null||Object.keys(CK_KALLNAMN).some(k=>d[k]==null||d.gamla?.[k]);
+ return '<div class="ck-overview-items"><span><i></i>'+esc(ckArbetsAntalText(d))+'</span><span><i></i>'+spaces+' arbetsytor med aktivitet</span><a href="#beslut"><i></i>'+n+' behöver ditt beslut</a>'+(larm?'<a class="ck-larmlank" href="#beslut"><i></i>'+larm+' larm</a>':'')+'</div>'
+  +'<span class="ck-overview-fresh">'+(unavailable?'<span class="ck-source-warning">Ofullständig eller inaktuell signal · se detaljer</span>':farskSpan('cockpit'))+'</span>';
+}
 // ---- Hela vyn som sträng ----
 function ckVyHtml(d){
  let huvud,karta,kort,titel,tagg,bygg='',arkiv='';
@@ -692,25 +703,27 @@ function ckVyHtml(d){
  }
  const logg=ckLive.logg.map(e=>ckRad(e,false)).join('');
  return '<div id="ckSkal" class="ck-skal ck-modern'+(!ckRorelse()?' ck-rorelse-av':'')+(ckInaktuellNu()?' ck-inaktuell':'')+'" data-ck-vy="'+esc(ckFlik)+'">'
+  +'<div class="ck-overview" data-ck-k="overview">'+ckOverview(d)+'</div>'
+  +'<div class="ck-layout"><div class="ck-vanster"><section class="ck-map-panel" aria-label="'+esc(titel)+'">'
   +'<div class="ck-tools"><div class="cockpit-flikar" role="tablist" aria-label="Cockpit-vyer">'
-  +'<button type="button" role="tab" data-ck-flik="agenter" aria-selected="'+(ckFlik==='agenter')+'">Agenter</button>'
-  +'<button type="button" role="tab" data-ck-flik="projekt" aria-selected="'+(ckFlik==='projekt')+'">Projekt</button></div>'
-  +'<button type="button" class="ck-motion" data-ck-rorelse data-ck-k="motion" aria-pressed="'+ckRorelse()+'">≋ Rörelse: '+(ckRorelse()?'på':'av')+'</button></div>'
-  +'<div class="ck-status" data-ck-k="shared-status">'+ckStatusRad(d)+'</div>'
-  +'<div class="ck-layout"><div class="ck-vanster">'
-  +(ckFel?'<div class="kalla-otillganglig" role="alert"><b>Källa otillgänglig.</b> '+esc(ckFel.text)+'. Kartan visar senast kända data från '+esc(tid(new Date(ckFel.senast).toISOString()))+'; all rörelse är stoppad.</div>':'')
-  +'<div class="ck-paneltitel">'+esc(titel)+' <span class="live-tag">'+esc(tagg)+'</span>'+arkiv+'</div>'
-  +'<div class="ck-karta">'+karta+'</div>'
+  +'<button type="button" role="tab" aria-label="Agenter" data-ck-flik="agenter" aria-selected="'+(ckFlik==='agenter')+'">◎ &nbsp; Agenter</button>'
+  +'<button type="button" role="tab" aria-label="Projekt" data-ck-flik="projekt" aria-selected="'+(ckFlik==='projekt')+'">▦ &nbsp; Projekt</button></div>'
+  +'<span class="ck-guide" title="Uppdateras automatiskt från samma uppdrag som Följ arbetet">Klicka på en nod för att följa arbetet</span>'
+  +'<button type="button" class="ck-motion" data-ck-rorelse data-ck-k="motion" aria-pressed="'+ckRorelse()+'">≋ Rörelse: '+(ckRorelse()?'på':'av')+'</button>'
+  +'<div class="ck-zoom" aria-label="Kartans zoom"><button type="button" data-ck-zoom="ut" aria-label="Zooma ut">−</button><button type="button" data-ck-zoom="reset" aria-label="Återställ zoom">'+ckZoom+'%</button><button type="button" data-ck-zoom="in" aria-label="Zooma in">+</button></div>'+arkiv+'</div>'
+  +(ckFel?'<div class="kalla-otillganglig" role="alert"><b>Källa otillgänglig.</b> '+esc(ckFel.text)+'. Visar senast kända data; all rörelse är stoppad.</div>':'')
+  +'<div class="ck-karta" style="--ck-width:'+ckZoom+'%;--ck-min-width:'+620*ckZoom/100+'px">'+karta+'</div>'
+  +'<div class="ck-legend"><span><i class="working"></i>Arbetar</span><span><i></i>Redo</span><span><i class="waiting"></i>Behöver dig</span><small>Noder = '+(ckFlik==='agenter'?'leverantörer · exakt modell och uppdrag vid klick':'projekt · status och uppdrag vid klick')+'</small></div></section></div>'
+  +'<div class="ck-hoger">'+ckBeslutStack(d)+'<section class="ck-events"><h2>Händelser</h2>'
+  +'<div class="ck-terminal" data-ck-lista="terminal">'+logg+'</div>'
+  +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')
+  +'<p class="ck-event-foot">Spår av arbetssteg, beslut och resultat</p></section>'
+  +'<button type="button" class="ck-upcoming" data-ck-nod="next"><span aria-hidden="true">↗</span><span><strong>Runt hörnet</strong><small>Nästa uppgifter och beroenden</small></span><span aria-hidden="true">→</span></button></div></div>'
+  +ckFoljArbetet(d)
   +'<details class="ck-extra"><summary>Fler detaljer</summary>'+huvud+'<div class="ck-kortrad">'+kort+'</div>'
-  // Mottaget (underlag och idéer som inte är projekt än) står bredvid de registrerade projekten.
   +(ckFlik==='projekt'?'<div class="ck-mottaget" data-ck-k="mottaget">'+mottagetHtml(d.mottaget)+'</div>':'')
   +(ckFlik==='agenter'?'<div class="ck-paneltitel ck-byggtitel">Byggagenter · GitHub <span class="live-tag gh">'+esc(CK_BYGG_KALLA)+'</span></div><div class="ck-byggyta"><div class="ck-byggrad">'+bygg+'</div></div>':'')
-  +'</details></div>'
-  +'<div class="ck-hoger">'+ckBeslutStack(d)+'<div class="ck-paneltitel">Händelser</div>'
-  +'<div class="ck-terminal" data-ck-lista="terminal">'+(logg||'')+'</div>'
-  +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')
-  +'<button type="button" class="ck-upcoming" data-ck-nod="next"><span aria-hidden="true">↗</span><span><strong>Runt hörnet</strong><small>Nästa uppgifter och beroenden</small></span></button></div></div>'
-  +ckFoljArbetet(d)
+  +'</details>'
   +'<div class="cockpit-bakgrund'+(ckLive.lada?' oppna':'')+'" id="ckBakgrund" data-ck-k="bakgrund"></div>'
   +'<aside class="cockpit-lada'+(ckLive.lada?' oppna':'')+'" id="ckLada" data-ck-k="lada" aria-label="Detaljer"'+(ckLive.lada?' role="dialog" aria-modal="true"':'')+'>'+ckLadaHtml(d,ckLive.lada)+'</aside>'
   +(ckLive.modal?ckModalHtml(d):'<div data-ck-k="modal" hidden></div>')
@@ -844,11 +857,31 @@ async function ckRiktning(pid,text){
  toast('Planeringsuppdraget är lagt. Zeus föreslår en ny plan som du godkänner.');
  ckLive.modal=null;ckStangLada();await vyCockpit();return true;
 }
-function ckOppnaLada(id){ckLive.lada=id;ckLive.modal=null;if(ckData)ckApplicera(ckData);}
-function ckStangLada(){ckLive.lada=null;if(ckData)ckApplicera(ckData);}
-function ckOppnaModal(typ,pid){ckLive.modal={typ,pid};if(ckData)ckApplicera(ckData);
- setTimeout(()=>{$('vy')?.querySelector?.('#ckRiktningText')?.focus?.();},0);}
-function ckStangModal(){ckLive.modal=null;if(ckData)ckApplicera(ckData);}
+let ckFocusReturn=null,ckModalReturn=null;
+function ckFocusMark(element,selector){
+ const owner=element?.closest?.('[data-ck-k],.ck-beslut-kort[data-ck-r]');
+ const ownerAttr=owner?.hasAttribute?.('data-ck-k')?'data-ck-k':owner?'data-ck-r':null;
+ return {element,selector,ownerAttr,ownerKey:ownerAttr?owner.getAttribute(ownerAttr):null};
+}
+function ckFocusDialog(){
+ const root=$('vy')?.querySelector?.(ckLive.modal?'.ck-modal':'#ckLada.oppna');
+ root?.querySelector?.('textarea,button:not([disabled]),a[href],input')?.focus?.();
+}
+function ckRestoreFocus(mark){
+ const vy=$('vy'),visible=el=>el?.isConnected&&!el.disabled&&el.getClientRects?.().length;
+ if(visible(mark?.element)){mark.element.focus?.();return;}
+ const scope=mark?.ownerAttr?(mark.ownerAttr==='data-ck-r'?'.ck-beslut-kort':'')+'['+mark.ownerAttr+'="'+ckAttr(mark.ownerKey)+'"]':null;
+ const root=scope?vy?.querySelector?.(scope):vy;
+ const target=mark&&(root?.matches?.(mark.selector)?root:[...(root?.querySelectorAll?.(mark.selector)||[])].find(visible));
+ if(visible(target))target.focus?.();
+ else if(ckLive.lada)ckFocusDialog();
+ else vy?.querySelector?.('[data-ck-flik][aria-selected="true"]')?.focus?.();
+}
+function ckOppnaLada(id,opener=document.activeElement){ckFocusReturn=ckFocusMark(opener,'[data-ck-nod="'+ckAttr(id)+'"]');ckLive.lada=id;ckLive.modal=null;if(ckData)ckApplicera(ckData);ckFocusDialog();}
+function ckStangLada(){ckLive.lada=null;if(ckData)ckApplicera(ckData);ckRestoreFocus(ckFocusReturn);ckFocusReturn=null;}
+function ckOppnaModal(typ,pid,opener=document.activeElement){if(!ckLive.modal)ckModalReturn=ckFocusMark(opener,'[data-ck-modal="'+ckAttr(typ)+'"][data-pid="'+ckAttr(pid)+'"]');ckLive.modal={typ,pid};if(ckData)ckApplicera(ckData);ckFocusDialog();}
+function ckStangModal(){ckLive.modal=null;if(ckData)ckApplicera(ckData);
+ ckRestoreFocus(ckModalReturn);ckModalReturn=null;}
 
 // ---- Huvudvy ----
 async function vyCockpit(){
@@ -907,16 +940,18 @@ if(!ckLadaLyssnare){
  ckLadaLyssnare=true;
  document.addEventListener('click',e=>{
   const t=e.target;
-  if(t?.closest?.('[data-ck-rorelse]')){ckMotionChoice=ckMotionEnabled()?'av':'pa';try{localStorage.setItem('zeus.cockpit.rorelse',ckMotionChoice);}catch{}ckLive.sig='';if(ckData)ckApplicera(ckData);return;}
+  if(t?.closest?.('[data-ck-rorelse]')){ckMotionChoice=ckMotionEnabled()?'av':'pa';try{localStorage.setItem('zeus.cockpit.rorelse',ckMotionChoice);}catch{}ckLive.sig='';if(ckData)ckApplicera(ckData);$('vy')?.querySelector?.('[data-ck-rorelse]')?.focus?.();return;}
+  const zoom=t?.closest?.('[data-ck-zoom]');
+  if(zoom){const action=zoom.getAttribute('data-ck-zoom');ckZoom=action==='reset'?100:Math.max(80,Math.min(140,ckZoom+(action==='in'?10:-10)));ckLive.sig='';if(ckData)ckApplicera(ckData);$('vy')?.querySelector?.('[data-ck-zoom="'+ckAttr(action)+'"]')?.focus?.();return;}
   const flik=t?.closest?.('button[data-ck-flik]');
-  if(flik){ckFlik=flik.getAttribute('data-ck-flik');ckLive.lada=null;ckLive.modal=null;ckLive.sig='';if(ckData)ckApplicera(ckData);vyCockpit();return;}
+  if(flik){ckFlik=flik.getAttribute('data-ck-flik');ckLive.lada=null;ckLive.modal=null;ckLive.sig='';if(ckData)ckApplicera(ckData);$('vy')?.querySelector?.('[data-ck-flik="'+ckAttr(ckFlik)+'"]')?.focus?.();vyCockpit();return;}
   if(t?.closest?.('button[data-ck-arkiv]')){ckVisaArkiv=!ckVisaArkiv;ckLive.lada=null;ckLive.sig='';if(ckData)ckApplicera(ckData);return;}
   // En extern länk (PR på GitHub) öppnas i en ny flik; lådan står kvar.
   if(t?.closest?.('a[data-ck-extern]'))return;
   // En länk i modalen eller lådan leder till en annan vy: stäng båda först, så att de inte ritas igen vid återkomst (#506).
   if(t?.closest?.('.ck-modal a[href], #ckLada a[href]')){ckLamnaOverlager();return;}
   const modal=t?.closest?.('[data-ck-modal]');
-  if(modal){e.stopPropagation?.();ckOppnaModal(modal.getAttribute('data-ck-modal'),modal.getAttribute('data-pid'));return;}
+  if(modal){e.stopPropagation?.();ckOppnaModal(modal.getAttribute('data-ck-modal'),modal.getAttribute('data-pid'),modal);return;}
   if(t?.closest?.('[data-ck-modalstang]')){ckStangModal();return;}
   const rikt=t?.closest?.('[data-ck-riktning]');
   if(rikt){ckRiktning(rikt.getAttribute('data-ck-riktning'),$('vy')?.querySelector?.('#ckRiktningText')?.value);return;}
@@ -928,11 +963,16 @@ if(!ckLadaLyssnare){
   const ater=t?.closest?.('[data-ck-ateruppta]');
   if(ater){ckPausa(ater.getAttribute('data-ck-ateruppta'),false,ater.getAttribute('data-namn')||'projektet');return;}
   const nod=t?.closest?.('[data-ck-nod]');
-  if(nod){ckOppnaLada(nod.getAttribute('data-ck-nod'));return;}
+  if(nod){ckOppnaLada(nod.getAttribute('data-ck-nod'),nod);return;}
  });
  window.addEventListener('hashchange',()=>{if(tolkaHash(location.hash).rutt.id!=='cockpit')ckLamnaOverlager();});
  document.addEventListener('keydown',e=>{
+  if(e.key==='Tab'&&(ckLive.modal||ckLive.lada)){
+   const root=$('vy')?.querySelector?.(ckLive.modal?'.ck-modal':'#ckLada.oppna');
+   const items=[...(root?.querySelectorAll?.('button:not([disabled]),a[href],textarea,input,select,[tabindex="0"]')||[])].filter(x=>!x.hidden&&x.getClientRects?.().length);
+   if(items.length){const first=items[0],last=items[items.length-1];if(e.shiftKey&&(document.activeElement===first||!root.contains(document.activeElement))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||!root.contains(document.activeElement))){e.preventDefault();first.focus();}}
+  }
   if(e.key==='Escape'&&(ckLive.modal||ckLive.lada)){if(ckLive.modal)ckStangModal();else ckStangLada();return;}
-  if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('[data-ck-nod]')&&!e.target.closest('button,a,textarea')){e.preventDefault?.();ckOppnaLada(e.target.closest('[data-ck-nod]').getAttribute('data-ck-nod'));}
+  if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('[data-ck-nod]')&&!e.target.closest('button,a,textarea')){e.preventDefault?.();const nod=e.target.closest('[data-ck-nod]');ckOppnaLada(nod.getAttribute('data-ck-nod'),nod);}
  });
 }

@@ -9,7 +9,7 @@
 <script>try{var zt=localStorage.getItem('zeus.tema');if(zt==='ljus')document.documentElement.dataset.theme='light';else if(zt==='mork')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
 <style id="v3-tokens">/* Kommandobryggan v3: enda tokenkällan. Ljust och mörkt tema via light-dark(); sidan följer systemet.
    Designen följer "Zeus just nu" (Tobias 2026-11-02: "varför använder vi inte detta som design nu?"):
    fyra färger återkommer – du (orange: allt som väntar på ditt ja), Zeus · systemet (blålila),
@@ -1121,19 +1121,224 @@ table.tabell tbody tr:hover td{background:var(--glas)}
   #ckSkal.ck-modern .ck-follow h2{gap:7px}
   #ckSkal.ck-modern .ck-extra{padding:11px 12px}
 }
+
+/* Full approved design study: one panel, quiet context, real work only. */
+#ckSkal.ck-modern{--ck-panel:light-dark(#f5f6fc,#1a2130);--ck-node:light-dark(#f2f3f9,#252c3b);--ck-line:light-dark(#d5d9e6,#343d51)}
+#ckSkal.ck-modern .ck-overview{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:18px 0 20px;padding-bottom:17px;border-bottom:1px solid var(--ck-line);font-size:11px;color:var(--dampad)}
+#ckSkal.ck-modern .ck-overview-items{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+#ckSkal.ck-modern .ck-overview-items>span,#ckSkal.ck-modern .ck-overview-items>a{display:flex;align-items:center;gap:7px}
+#ckSkal.ck-modern .ck-overview-items i{width:5px;height:5px;border-radius:50%;background:var(--ck-hub)}
+#ckSkal.ck-modern .ck-overview-items>span:first-child i{background:var(--projekt)}
+#ckSkal.ck-modern .ck-overview-items>a{color:var(--varning);text-decoration:none}
+#ckSkal.ck-modern .ck-overview-items>a i{background:var(--varning)}
+#ckSkal.ck-modern .ck-source-warning{color:var(--varning)}
+#ckSkal.ck-modern .ck-layout{grid-template-columns:minmax(0,1fr) 266px;gap:18px}
+#ckSkal.ck-modern .ck-vanster{display:flex;flex-direction:column}
+#ckSkal.ck-modern .ck-map-panel{display:flex;flex-direction:column;flex:1;min-width:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--ck-hub) 30%,var(--ck-line));border-radius:24px;background:var(--ck-panel)}
+#ckSkal.ck-modern .ck-tools{padding:15px 17px 4px;margin:0;gap:10px;flex-wrap:wrap}
+#ckSkal.ck-modern .cockpit-flikar{border-radius:14px}
+#ckSkal.ck-modern .cockpit-flikar button{font-size:11px;min-height:32px;padding:6px 12px;border-radius:10px}
+#ckSkal.ck-modern .ck-guide{font-size:9px;color:var(--dampad);margin-left:auto}
+#ckSkal.ck-modern [data-ck-rorelse]{font-size:10px;min-height:32px;padding:5px 9px;border-radius:10px;margin-left:0}
+#ckSkal.ck-modern .ck-zoom{display:flex;margin-left:auto;border:1px solid var(--ck-line);border-radius:10px;overflow:hidden}
+#ckSkal.ck-modern .ck-zoom button{border:0;background:none;color:var(--dampad);padding:6px 8px;font-size:11px;border-radius:0;min-height:30px}
+#ckSkal.ck-modern .ck-zoom button:hover{background:var(--yta-2)}
+#ckSkal.ck-modern .ck-karta{display:flex;align-items:center;flex:1;border:0;border-radius:0;padding:25px 20px 8px;min-height:365px;background-color:transparent;background-size:auto,17px 17px,auto}
+#ckSkal.ck-modern .ck-svg{width:var(--ck-width,100%);min-width:var(--ck-min-width,620px);flex-shrink:0;max-height:none;overflow:visible;margin:auto}
+#ckSkal.ck-modern .nod .kropp{stroke-width:1.2;stroke-opacity:.4;fill:var(--ck-node)}
+#ckSkal.ck-modern .nod .ck-inner{fill:currentColor;opacity:.035;stroke:currentColor;stroke-opacity:.12;stroke-width:1;pointer-events:none}
+#ckSkal.ck-modern .nod .ytterring{stroke-dasharray:3 7;opacity:.13}
+#ckSkal.ck-modern .nod:not(.arbetar):not(.behov)>.statusring{opacity:0}
+#ckSkal.ck-modern .nod-namn{font-size:13px;font-weight:600}
+#ckSkal.ck-modern .nod-sub{font-size:8px;letter-spacing:1px}
+#ckSkal.ck-modern .nod-symbol{font-size:27px;font-weight:500}
+#ckSkal.ck-modern .flode{stroke-width:1;stroke-dasharray:3 7;opacity:.27}
+#ckSkal.ck-modern .flode.aktiv{stroke-dasharray:none;stroke-width:1.6;opacity:.7}
+#ckSkal.ck-modern .hub .kropp{fill:url(#ckHubGradient);stroke:#c1b0f3!important;stroke-width:1!important;filter:drop-shadow(0 0 18px #b29aee66)}
+#ckSkal.ck-modern .hub-label{fill:#fff;font-size:21px;letter-spacing:3px}
+#ckSkal.ck-modern .hub-caption{fill:#e5dcfa;font-size:7px}
+#ckSkal.ck-modern .hub .hubnamn{font-size:10px;letter-spacing:1.2px;text-transform:uppercase}
+#ckSkal.ck-modern .hub .nod-sub{font-size:9px}
+#ckSkal.ck-modern .ck-legend{display:flex;align-items:center;gap:16px;padding:14px 19px;border-top:1px solid var(--ck-line);font-size:9px;color:var(--dampad);flex-wrap:wrap}
+#ckSkal.ck-modern .ck-legend>span{display:flex;gap:6px;align-items:center;white-space:nowrap}
+#ckSkal.ck-modern .ck-legend i{width:6px;height:6px;border:1px solid var(--dampad);border-radius:50%}
+#ckSkal.ck-modern .ck-legend i.working{background:var(--projekt);border-color:var(--projekt)}
+#ckSkal.ck-modern .ck-legend i.waiting{background:var(--varning);border-color:var(--varning)}
+#ckSkal.ck-modern .ck-legend small{margin-left:auto;font-size:8px;text-align:right}
+#ckSkal.ck-modern .ck-events{display:flex;flex-direction:column;flex:1;border:1px solid var(--ck-line);border-radius:21px;background:linear-gradient(145deg,var(--ck-panel),var(--bg));padding:20px;min-height:260px;min-width:0}
+#ckSkal.ck-modern .ck-events h2{font-family:var(--font);font-size:12px;margin:0 0 12px;font-weight:600}
+#ckSkal.ck-modern .ck-terminal{border:0;border-radius:0;padding:0;background:none;max-height:430px;min-height:0;font-family:var(--font)}
+#ckSkal.ck-modern .ck-terminal .vem{font-size:11px;font-weight:600}
+#ckSkal.ck-modern .ck-terminal .txt{font-size:10px}
+#ckSkal.ck-modern .ck-event-foot{font-size:8px;color:var(--dampad);padding-top:12px;border-top:1px solid var(--ck-line);margin:12px 0 0}
+#ckSkal.ck-modern .ck-beslut-kort{padding:17px;border-radius:21px;background:linear-gradient(135deg,color-mix(in srgb,var(--varning) 12%,var(--ck-panel)),var(--ck-panel))}
+#ckSkal.ck-modern .bk-titel{font-size:9px;letter-spacing:.3px;margin-bottom:10px}
+#ckSkal.ck-modern .bk-text{font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+#ckSkal.ck-modern .bk-text b{font-size:16px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#ckSkal.ck-modern .bk-knapp.ja{background:light-dark(#f2c492,#f2c492);color:#30251c;border:0}
+#ckSkal.ck-modern .bk-knappar{margin-top:16px}
+#ckSkal.ck-modern .ck-upcoming{font-size:11px;padding:14px 17px}
+#ckSkal.ck-modern .ck-upcoming>span:first-child{color:var(--ck-hub);font-size:20px}
+#ckSkal.ck-modern .ck-upcoming>span:last-child{margin-left:auto}
+#ckSkal.ck-modern .ck-upcoming small{font-size:9px}
+#ckSkal.ck-modern .ck-follow>.ck-paneltitel{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+#ckSkal.ck-modern .ck-follow h2{font-size:15px;margin:0}
+#ckSkal.ck-modern .ck-follow>.ck-paneltitel>span{font-size:10px;color:var(--dampad)}
+#ckSkal.ck-modern .ck-work-head{font-family:var(--font);font-size:12px}
+#ckSkal.ck-modern .ck-work-head>span:last-child{margin-left:auto;color:var(--dampad)}
+#ckSkal.ck-modern .ck-work-icon{width:30px;height:30px;border-radius:11px;display:grid;place-items:center;flex-shrink:0;background:color-mix(in srgb,var(--work-color) 14%,transparent);color:var(--work-color);font-size:16px}
+#ckSkal.ck-modern .ck-work-card{padding:20px;font-size:12px;gap:8px}
+#ckSkal.ck-modern .ck-work-status{border:0;background:none!important;padding:0;font-size:10px;color:var(--work-color)}
+#ckSkal.ck-modern .ck-work-status:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+#ckSkal.ck-modern .ck-work-meta{font-size:10px}
+#ckSkal.ck-modern .ck-work-now,#ckSkal.ck-modern .ck-work-last,#ckSkal.ck-modern .ck-work-next{font-size:11px}
+@media(min-width:1550px){#ckSkal.ck-modern .ck-layout{grid-template-columns:minmax(0,1fr) 300px}}
+@container(max-width:1100px){#ckSkal.ck-modern .ck-guide{display:none}}
+@container(max-width:840px){#ckSkal.ck-modern .ck-layout{grid-template-columns:1fr}#ckSkal.ck-modern .ck-hoger{display:grid;grid-template-columns:1fr 1fr}#ckSkal.ck-modern .ck-upcoming{grid-column:1/-1}#ckSkal.ck-modern .ck-karta{min-height:0}#ckSkal.ck-modern .ck-overview{flex-wrap:wrap}}
+@container(max-width:570px){#ckSkal.ck-modern .ck-hoger{display:flex}#ckSkal.ck-modern .ck-tools{padding:11px 12px;gap:7px}#ckSkal.ck-modern .ck-karta{padding:20px 10px 6px}#ckSkal.ck-modern .ck-tools button{font-size:10px}#ckSkal.ck-modern .ck-overview-items{gap:12px}#ckSkal.ck-modern .ck-legend small{margin:0;text-align:left}#ckSkal.ck-modern .ck-legend:after{content:'Dra kartan i sidled för att se alla noder';width:100%}}
+
+#ckSkal.ck-modern .nod>circle.ck-inner{opacity:.035}
+#ckSkal.ck-modern .ck-karta{align-items:flex-start}
+#ckSkal.ck-modern .ck-map-panel{justify-content:space-between}
+#ckSkal.ck-modern .ck-terminal{max-height:360px}
+
+#ckSkal.ck-modern .ck-svg{margin:0 auto}
+#ckSkal.ck-modern .ck-terminal{flex:1 1 auto;max-height:clamp(200px,calc(42vw - 340px),360px)}
+#ckSkal.ck-modern .ck-events{min-height:240px}
+#ckSkal.ck-modern:has(.cockpit-lada.oppna,.ck-modal-bak.oppna){position:relative;z-index:50}
+#ckSkal.ck-modern .bk-knappar{display:flex;flex-wrap:wrap;gap:7px}
+#ckSkal.ck-modern .bk-knapp.ja{flex-basis:100%}
+#ckSkal.ck-modern .bk-knapp.auktoritet,#ckSkal.ck-modern .bk-knapp.nej{font-size:10px;min-height:28px;padding:4px 6px;background:transparent;color:var(--dampad);border:0}
+#ckSkal.ck-modern .ck-terminal{overflow-x:hidden}
+#ckSkal.ck-modern .ck-terminal .txt{white-space:normal}
+</style>
+<style id="v3-designskal">/* Godkänd designstudie 2026-11-07: appskal och navigationshierarki.
+   Samma routes, inloggning och datakällor; inga simulerade produktionskontroller. */
+:root{
+ --font:"DM Sans","Segoe UI",system-ui,sans-serif;
+ --display:"Manrope","Segoe UI",system-ui,sans-serif;
+ --bg:light-dark(#f4f6fb,#10141f);
+ --yta:light-dark(#fff,#1b2231);
+ --yta-2:light-dark(#f0f3f9,#242d40);
+ --kant:light-dark(#dce2ed,#354157);
+ --text:light-dark(#19243a,#edf1fb);
+ --dampad:light-dark(#566680,#a0aec5);
+ --lank:light-dark(#315fb3,#a0bdff);
+ --glas:light-dark(#fff,#1b2231);
+ --glas-2:light-dark(#f0f3f9,#242d40);
+ --glas-kant:light-dark(#dce2ed,#354157);
+ --glas-kant-2:light-dark(#bcc8dc,#596780);
+ --sidofalt:light-dark(#fff,#131824);
+ --sidobredd:205px;
+ --bg-glod:none;
+}
+body{font-size:14px;line-height:1.5;background:var(--bg)}
+h1,h2,h3{font-family:var(--display)}
+.app{display:block;min-height:100vh;padding-left:var(--sidobredd)}
+.sidofalt{position:fixed;inset:0 auto 0 0;z-index:30;width:var(--sidobredd);padding:17px 15px 15px;background:var(--sidofalt);border-right:1px solid var(--kant);display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin}
+.marke{display:flex;align-items:center;gap:12px;color:var(--text);font-size:24px;font-weight:800;letter-spacing:2px;margin:0 10px 39px;text-decoration:none;flex:none}
+.marke-symbol{width:38px;height:43px;border:1px solid light-dark(#b7a5dc,#8e7fd66b);background:light-dark(#eee7fa,#302943);border-radius:16px;display:grid;place-items:center;color:light-dark(#7154ad,#c6b7ff);font:40px/1 Georgia}
+.marke small{display:block;font:6px var(--font);letter-spacing:1.35px;color:var(--dampad);margin-top:1px;white-space:nowrap}
+.meny{background:none;border:0;padding:0;display:flex;flex-direction:column;gap:0;max-width:none;flex:1 0 auto;width:100%;backdrop-filter:none;-webkit-backdrop-filter:none}
+.meny-rubrik{margin:0 14px 13px;padding:0;color:var(--dampad);font:700 10px var(--font);letter-spacing:1.7px;text-transform:uppercase}
+.meny-rubrik::before{display:none}
+.meny-primar{display:grid;gap:7px}
+.meny .meny-val{width:100%;display:flex;align-items:center;gap:12px;min-height:54px;padding:10px;border-radius:17px;border:1px solid transparent;color:var(--dampad);font-size:14px;font-weight:600;transition:background .2s,border-color .2s}
+.meny .meny-val.bla{--nav-color:light-dark(#315fb3,#a0bdff);--nav-bg:light-dark(#e6edfd,#2c3d5e)}
+.meny .meny-val.gron{--nav-color:light-dark(#14725c,#85ddc7);--nav-bg:light-dark(#e0f4ed,#203e3a)}
+.meny .meny-val.orange{--nav-color:light-dark(#8e4d0b,#f4c58e);--nav-bg:light-dark(#fff1df,#493728)}
+.meny .meny-val.cyan{--nav-color:light-dark(#197587,#8bd6e0);--nav-bg:light-dark(#e2f2f6,#24414a)}
+.meny .meny-val.violett{--nav-color:light-dark(#7154ad,#c3b4f3);--nav-bg:light-dark(#eee7fa,#3b304f)}
+.meny .meny-val:hover{background:var(--yta-2);color:var(--text)}
+.meny a.meny-val.aktiv-grupp,.meny a.meny-val[aria-current="page"]{color:var(--text);background:var(--nav-bg);border-color:color-mix(in srgb,var(--nav-color) 45%,transparent);box-shadow:inset 3px 0 var(--nav-color)}
+.meny-ikon{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:10px;color:var(--nav-color);background:var(--nav-bg);font-size:19px;font-weight:400}
+.meny-pil{margin-left:auto;color:var(--dampad)}
+.meny .antal{margin-left:auto;background:light-dark(#f2be78,#f4c58e);color:#38220d;padding:0 6px;border-radius:6px;font:600 11px/21px var(--font);animation:none}
+.meny-not{margin-top:27px;padding:25px 13px;border-top:1px solid var(--kant);color:var(--dampad);font-size:12px}
+.meny-not i{display:block;width:30px;height:6px;margin-bottom:15px;border-radius:8px;background:linear-gradient(90deg,var(--zeus),transparent)}
+.meny-not strong{font-size:11px;font-weight:600;color:var(--text)}
+.meny-not p{font-size:12px;line-height:1.8;margin:8px 0 0}
+.meny-system{margin-top:auto;padding-top:25px}
+.sidofot{margin-top:14px;padding-top:13px;border-top:1px solid var(--kant);flex:none}
+.sidofot-lank{display:flex;align-items:center;gap:12px;min-height:44px;width:100%;padding:8px 12px;border:0;background:none;color:var(--dampad);font-size:12px;text-align:left;text-decoration:none;box-shadow:none}
+.sidofot-lank:hover{color:var(--text);background:var(--yta-2)}
+.sidofot-lank>span:first-child{width:19px;text-align:center;font-size:17px;flex:none}
+#temaVaxlaText{font-size:12px}
+.agarprofil{display:flex;align-items:center;gap:10px;margin:12px 8px 0;font-size:11px;min-width:0}
+.agarprofil>div{min-width:0}
+#vem{display:block;overflow-wrap:anywhere}
+.agarprofil small{display:block;color:var(--dampad);font-size:10px}
+.agar-avatar{flex:none;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--kant);background:var(--yta-2);border-radius:50%;color:var(--dampad);font-size:19px}
+.logga-ut{padding-left:50px;font-size:11px;min-height:32px}
+.topp{height:56px;min-height:56px;margin-left:var(--sidobredd);padding:0 26px;display:flex;flex-wrap:nowrap;align-items:center;gap:15px;background:var(--bg);border-bottom:1px solid var(--kant);position:sticky;top:0;z-index:20;backdrop-filter:none;-webkit-backdrop-filter:none}
+.brodsmula{display:flex;align-items:center;gap:16px;color:var(--dampad);font-size:12px;white-space:nowrap}
+.brodsmula b{font-weight:600;color:var(--text)}
+.topp-hoger{display:flex;flex-wrap:nowrap;gap:16px;margin-left:auto;align-items:center}
+.topp-status{font:11px var(--font);color:var(--dampad)}
+.nodstopp-lank{min-height:32px;padding:6px 11px;border:1px solid var(--kant);border-radius:12px;background:none;color:var(--text);font-size:11px;font-weight:600;white-space:nowrap}
+.nodstopp-lank:hover{border-color:var(--fel);color:var(--fel)}
+.mobil-marke{display:none}
+.innehall{padding:24px 26px 110px;max-width:none;width:100%;min-width:0}
+.innehall h1{margin:5px 0 4px;font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1.25}
+.vy-niva,.vy-niva.global{font:800 9px var(--font);letter-spacing:1.8px;color:var(--zeus);margin:0}
+#vyBeskrivning{font-size:12px;line-height:1.6;margin:5px 0 19px}
+.sekunder-meny{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 22px;padding-bottom:16px;border-bottom:1px solid var(--kant)}
+.sekunder-meny a{display:inline-flex;align-items:center;min-height:36px;padding:6px 10px;border-radius:9px;border:1px solid transparent;color:var(--dampad);font-size:12px;text-decoration:none}
+.sekunder-meny a:hover{background:var(--yta-2);color:var(--text)}
+.sekunder-meny a[aria-current="page"]{border-color:var(--kant);background:var(--yta);color:var(--text);font-weight:600}
+.fraga-flytande{position:fixed;bottom:22px;right:30px;z-index:25;display:flex;align-items:center;gap:11px;padding:12px 17px;border:1px solid light-dark(#b7a5dc,#8c77c777);border-radius:20px;background:light-dark(#eee7fa,#3b304f);color:var(--text);font-size:12px;font-weight:600;text-decoration:none;box-shadow:0 12px 40px #0002}
+.fraga-flytande span:first-child{color:var(--zeus);font:24px/1 Georgia}
+.fraga-flytande span:last-child{color:var(--zeus)}
+.toast{z-index:60;bottom:84px}
+/* Hide the desktop gutter while signed out; the authentication form retains its ids. */
+body:has(#app[hidden]) .topp{margin-left:0}
+body:has(#app[hidden]) .mobil-marke{display:inline-flex;color:var(--text);text-decoration:none;font-weight:800;letter-spacing:2px}
+@media(max-height:820px) and (min-width:761px){.meny-not{padding:16px 13px;margin-top:18px}.marke{margin-bottom:29px}.meny-system{padding-top:16px}}
+@media(max-width:1100px){.topp{padding:0 20px}.innehall{padding:24px 20px 110px}.topp-hoger{gap:10px}}
+@media(max-width:760px){
+ :root{--sidobredd:0px}
+ .app{padding-left:0;min-height:100vh}
+ .sidofalt{position:relative;width:100%;padding:14px 16px 8px;border-right:0;border-bottom:1px solid var(--kant);display:block;overflow:visible}
+ .marke{display:inline-flex;margin:0 0 15px;font-size:21px;gap:9px}
+ .marke-symbol{width:31px;height:34px;font-size:31px;border-radius:12px}
+ .marke small{font-size:6px}
+ .meny{display:block}
+ .meny>.meny-rubrik,.meny-not,.meny-system>.meny-rubrik{display:none}
+ .meny-primar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .meny .meny-val{padding:7px 5px;gap:6px;min-height:44px;justify-content:center;font-size:11px;border-radius:12px}
+ .meny-ikon{width:23px;height:25px;border-radius:8px;font-size:16px}
+ .meny .antal{font-size:9px;line-height:17px;margin-left:0;padding:0 4px}
+ .meny-system{position:absolute;right:16px;top:15px;margin:0;padding:0}
+ .meny-system .meny-val{width:auto;padding:5px 9px;font-size:11px;min-height:34px}
+ .meny-system .meny-pil{display:none}
+ .sidofot{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:9px 0 0;padding-top:7px}
+ .sidofot-lank{width:auto;min-height:32px;font-size:10px;padding:4px 7px;gap:5px}
+ #temaVaxlaText{font-size:10px}
+ .sidofot-lank>span:first-child{font-size:14px;width:15px}
+ .agarprofil{display:none}
+ .logga-ut{margin-left:auto}
+ .topp{margin-left:0;position:relative;height:auto;min-height:50px;padding:8px 16px;flex-wrap:wrap;gap:5px}
+ .brodsmula{font-size:10px;gap:8px;white-space:normal}
+ .topp-status{font-size:10px;max-width:150px}
+ .nodstopp-lank{font-size:10px;padding:5px 8px;min-height:30px}
+ .innehall{padding:23px 17px 110px}
+ .innehall h1{font-size:28px}
+ #vyBeskrivning{font-size:12px}
+ .sekunder-meny{gap:3px}.sekunder-meny a{font-size:11px;padding:5px 8px}
+ .fraga-flytande{right:17px;bottom:18px;font-size:11px;padding:10px 14px}
+}
+@media(max-width:390px){.meny .meny-val{gap:4px;font-size:10px}.meny-ikon{width:19px;height:23px;font-size:14px}.topp-hoger{gap:6px}.topp-status{max-width:125px}}
 </style>
 </head>
 <body>
 <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
 
 <header class="topp">
-  <a class="marke" href="#hem"><span aria-hidden="true">ϟ</span> Kommandobryggan</a>
-  <span class="topp-status" id="synk" role="status" aria-live="polite">Inte ansluten</span>
+  <a class="mobil-marke" href="#cockpit" aria-label="Zeus cockpit">ϟ ZEUS</a>
+  <span class="brodsmula">Arbetsyta <span>/</span> <b id="brodsmulaVy">Cockpit</b></span>
   <div class="topp-hoger">
-    <a href="#fraga" class="knapp-lank">Fråga Zeus</a>
-    <a href="#zeus" class="nodstopp-lank" aria-label="Nödstopp: körstatus och stoppknapp under Zeus läge och drift">Nödstopp</a>
-    <span id="vem" class="dampad"></span>
-    <button id="loggaUt" type="button" hidden>Logga ut</button>
+    <span class="topp-status" id="synk" role="status" aria-live="polite">Inte ansluten</span>
+    <a href="#zeus" class="nodstopp-lank" aria-label="Nödstopp: körstatus och stoppknapp under Zeus läge och drift">Körstatus och stopp</a>
   </div>
 </header>
 
@@ -1152,14 +1357,25 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 </section>
 
 <div id="app" class="app" hidden>
-  <nav id="meny" class="meny" aria-label="Huvudmeny"></nav>
+  <aside class="sidofalt">
+    <a class="marke" href="#cockpit" aria-label="Zeus cockpit"><span class="marke-symbol" aria-hidden="true">ϟ</span><span>ZEUS<small>DIN LEVERANSCENTRAL</small></span></a>
+    <nav id="meny" class="meny" aria-label="Huvudmeny"></nav>
+    <div class="sidofot">
+      <button id="temaVaxla" class="sidofot-lank" type="button"><span aria-hidden="true">◐</span><span id="temaVaxlaText">Byt tema</span></button>
+      <a href="#zeus/sa-funkar" class="sidofot-lank"><span aria-hidden="true">?</span>Så fungerar vyn</a>
+      <div class="agarprofil"><span class="agar-avatar" aria-hidden="true">ϟ</span><div><span id="vem"></span><small>Ägare</small></div></div>
+      <button id="loggaUt" type="button" class="sidofot-lank logga-ut" hidden>Logga ut</button>
+    </div>
+  </aside>
   <main id="innehall" class="innehall" tabindex="-1">
+    <nav id="sekunderMeny" class="sekunder-meny" aria-label="Vyer inom området" hidden></nav>
     <p class="vy-niva" id="vyNiva"></p>
     <h1 id="vyRubrik">Hem</h1>
     <p id="vyBeskrivning" class="dampad"></p>
     <div id="pulsYta" hidden></div>
     <div id="vy" aria-live="polite"></div>
   </main>
+  <a href="#fraga" class="fraga-flytande"><span aria-hidden="true">ϟ</span>Fråga Zeus<span aria-hidden="true">↗</span></a>
 </div>
 
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
@@ -1222,7 +1438,7 @@ const NIVAER={global:'Global',projekt:'Projekt',zeus:'Zeus · systemet'};
 const RUTTER=[
  {id:'hem',niva:'global',etikett:'Hem',beskrivning:'Beställ, se vad som väntar och hur det går för projekten.'},
  {id:'karta',niva:'global',etikett:'Zeus just nu',beskrivning:'Hur Zeus är byggt, vad som väntar på dig, vad som pågår och vad som kommer härnäst.'},
- {id:'cockpit',niva:'global',etikett:'Cockpit',beskrivning:'Agenterna och projekten live på en karta: verklig aktivitet, flöden och status — inget simulerat.'},
+ {id:'cockpit',niva:'global',etikett:'Cockpit',beskrivning:'Zeus, agenterna och projekten. Samma karta, tydligare arbete.'},
  {id:'beslut',niva:'global',etikett:'Beslutskö',beskrivning:'Alla beslut som väntar på dig, från projekten och från Zeus.'},
  {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
  {id:'arkiv',niva:'global',etikett:'Arkiv',beskrivning:'Avslagna idéer, stoppade projekt och avbrutet arbete.'},
@@ -1257,17 +1473,28 @@ function tolkaHash(hash){
 }
 let valtProjekt=null;
 function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+r.id.split('/')[1]:'portfolj'):r.id);}
+// Fyra arbetsytor; detaljverktygen visas i sitt sammanhang. Alla gamla adresser finns kvar.
+function menyOmrade(r){
+ if(r.niva==='projekt')return 'portfolj';
+ if(r.niva==='zeus'||['hem','karta','arkiv'].includes(r.id))return 'zeus';
+ return ['beslut','ekonomi'].includes(r.id)?r.id:'cockpit';
+}
 function ritaMeny(aktiv){
- const delar=[];
- for(const niva of Object.keys(NIVAER)){
-  if(niva!=='global')delar.push('<p class="meny-rubrik '+niva+'">'+esc(NIVAER[niva])+'</p>');
-  for(const r of RUTTER.filter(x=>x.niva===niva)){
-   if(r.cell&&!valtProjekt)continue;
-   const på=r===aktiv;
-   delar.push('<a class="niva-'+niva+(r.cell?' cell':'')+'" href="'+ruttHref(r,valtProjekt)+'"'+(på?' aria-current="page"':'')+'>'+esc(r.etikett)+(r.id==='beslut'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+'</a>');
-  }
+ const omrade=menyOmrade(aktiv);
+ const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='beslut'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+(id==='zeus'?'<span class="meny-pil" aria-hidden="true">↗</span>':'')+'</a>';
+ $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Arbetsyta</p><div class="meny-primar">'
+  +lank('cockpit','Cockpit','◇','bla')+lank('portfolj','Projekt','▦','gron')+lank('beslut','Beslut','◇','orange')+lank('ekonomi','Ekonomi','↗','cyan')
+  +'</div><div class="meny-not"><i aria-hidden="true"></i><strong>Från idé till leverans.</strong><p>En plats för arbetet.<br>Du behåller riktningen.</p></div>'
+  +'<div class="meny-system"><p class="meny-rubrik">Systemet</p>'+lank('zeus','Zeus','ϟ','violett')+'</div>';
+ const sekundar=$('sekunderMeny');
+ if(sekundar){
+  let rader=[];
+  if(omrade==='portfolj')rader=RUTTER.filter(r=>r.niva==='projekt'&&(!r.cell||valtProjekt));
+  else if(omrade==='zeus')rader=RUTTER.filter(r=>r.niva==='zeus'||['hem','karta','arkiv'].includes(r.id));
+  sekundar.innerHTML=rader.map(r=>'<a class="niva-'+r.niva+'" href="'+ruttHref(r,valtProjekt)+'"'+(r===aktiv?' aria-current="page"':'')+'>'+esc(r.etikett)+'</a>').join('');
+  sekundar.hidden=!rader.length;
  }
- $('meny').innerHTML=delar.join('');
+ const brod=$('brodsmulaVy');if(brod)brod.textContent=aktiv.cell?'Projekt / '+aktiv.etikett:aktiv.etikett;
 }
 // Paritetslistan visar på varje vy som inte är byggd än var funktionen finns i dag.
 let PARITET=null;
@@ -1288,7 +1515,7 @@ async function visaRutt(hash,fokus=false){
  const {rutt,projekt}=tolkaHash(hash);
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
- const n=$('vyNiva');n.textContent=NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
+ const n=$('vyNiva');n.textContent=rutt.id==='cockpit'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
  // Sidbytet syns direkt: senast ritade innehåll för adressen, annars "Läser…". Klick fungerar i det
@@ -3776,6 +4003,7 @@ function temaSatt(t){
  const r=document.documentElement;
  if(t==='ljus')r.dataset.theme='light';else if(t==='mork')r.dataset.theme='dark';else{t='system';delete r.dataset.theme;}
  try{if(t==='system')localStorage.removeItem(TEMA_NYCKEL);else localStorage.setItem(TEMA_NYCKEL,t);}catch(e){}
+ temaKnappRita();
  return t;
 }
 function temaKort(){
@@ -3790,6 +4018,23 @@ document.addEventListener('change',e=>{
  const i=e.target;
  if(i&&i.name==='tema'&&i.type==='radio'&&i.checked){const t=temaSatt(i.value);toast(t==='ljus'?'Ljust tema':t==='mork'?'Mörkt tema':'Temat följer systemet');}
 });
+
+// Samma sparade temaval går också att ändra direkt från sidofältet.
+function temaArMorkt(){
+ const tema=temaLas();
+ return tema==='mork'||(tema==='system'&&typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches);
+}
+function temaKnappRita(){
+ const etikett=document.getElementById?.('temaVaxlaText');
+ if(etikett)etikett.textContent=temaArMorkt()?'Ljust tema':'Mörkt tema';
+}
+document.addEventListener('click',e=>{
+ if(!e.target?.closest?.('#temaVaxla'))return;
+ const t=temaSatt(temaArMorkt()?'ljus':'mork');
+ toast(t==='ljus'?'Ljust tema':'Mörkt tema');
+});
+if(typeof matchMedia==='function')matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',temaKnappRita);
+temaKnappRita();
 // ---------- v3: Zeus · systemet → Så funkar Zeus ----------
 // Statisk förklaring, flyttad från nuvarande sidas <section id="view-flow"> (src/layout.html).
 // Ingen databas läses och inget kan ändras här.
@@ -9371,7 +9616,7 @@ const CK_SCHEMAS={
  riktningArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_riktning_korrigera.args.v1.json","title":"RPC zeus_riktning_korrigera(): ägaren korrigerar ett projekts riktning (210)","description":"Bara ägaren (is_admin). Projektet ska vara aktivt med byggbudget och inget planeringsuppdrag får pågå. Instruktionen (10–2 000 tecken) läggs först i ett planeringsuppdrag ([TEXTLÄGE] [BYGGPLAN <projekt>]); Zeus föreslår en ny planversion som ägaren godkänner. Den godkända planen gäller tills dess; inget byggs på den nya riktningen före ja. Loggas i zeus_overstyrningar (kontroll riktning).","type":"object","additionalProperties":false,"required":["p_projekt","p_instruktion"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_instruktion":{"type":"string","minLength":10,"maxLength":2000}}},
  riktningSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_riktning_korrigera.response.v1.json","title":"RPC zeus_riktning_korrigera(): svar","description":"Överstyrningen och planeringsuppdraget.","type":"object","additionalProperties":false,"required":["overstyrning_id","project_id","uppdrag","galler_nu","status"],"properties":{"overstyrning_id":{"type":"integer","minimum":1},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"uppdrag":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"galler_nu":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"planering_lagd"}}},
 };
-const CK_FARG={anthropic:'var(--moln)',mistral:'var(--zeus)',gemini_vertex_eu:'var(--projekt)',gemini_aistudio:'var(--projekt)',moonshot:'var(--du)',openai:'var(--lank)',jev:'var(--varning)',deepinfra:'var(--du)',nebius:'var(--zeus)',deepseek:'var(--moln)',xiaomi_mimo:'var(--projekt)'};
+const CK_FARG={anthropic:'light-dark(#9d5038,#e9af96)',mistral:'var(--zeus)',gemini_vertex_eu:'var(--projekt)',gemini_aistudio:'var(--projekt)',moonshot:'light-dark(#286c76,#9adce1)',openai:'var(--lank)',jev:'var(--varning)',deepinfra:'var(--du)',nebius:'var(--zeus)',deepseek:'var(--moln)',xiaomi_mimo:'light-dark(#985a91,#deb1d7)'};
 const ckFarg=p=>CK_FARG[p]||'var(--lank)';
 // Codex är ett eget GitHub-agentflöde, inte växeln; OpenAI här är växelns GPT-anrop.
 const CK_LEV_NAMN={anthropic:'Anthropic (Claude)',mistral:'Mistral',gemini_vertex_eu:'Gemini (Vertex EU)',gemini_aistudio:'Gemini (AI Studio)',moonshot:'Moonshot (Kimi)',openai:'OpenAI (GPT)',jev:'Jev',deepinfra:'DeepInfra (Kimi)',nebius:'Nebius (Kimi, EU)',deepseek:'DeepSeek (Flash)',xiaomi_mimo:'Xiaomi MiMo (Pro)'};
@@ -9571,6 +9816,7 @@ function ckNodSvg(n){
  }else{
   h+='<circle class="ytterring" cx="'+n.x+'" cy="'+n.y+'" r="'+(r+5)+'" style="stroke:'+n.farg+'"></circle>'
    +'<circle class="kropp" cx="'+n.x+'" cy="'+n.y+'" r="'+r+'" style="stroke:'+n.farg+'"></circle>'
+   +'<circle class="ck-inner" cx="'+n.x+'" cy="'+n.y+'" r="'+(r-10)+'"></circle>'
    +(n.symbol?'':'<circle cx="'+n.x+'" cy="'+n.y+'" r="'+(r*0.35).toFixed(1)+'" style="fill:'+n.farg+';opacity:.85"></circle>');
  }
  if(n.symbol)h+='<text class="nod-symbol" x="'+n.x+'" y="'+(n.y+9)+'" text-anchor="middle">'+esc(n.symbol)+'</text>';
@@ -9587,6 +9833,7 @@ function ckLinjeSvg(id,d,farg,klass){
 function ckHubSvg(x,y,r,namn,sub,halo,arbetar){
  const redo=!arbetar&&!ckInaktuellNu()&&ckData&&ckBild(ckData).activeCount!==null&&!ckBild(ckData).unknownCount;
  return '<g class="nod'+(arbetar?' arbetar':redo?' redo':'')+' hub" data-ck-k="hub" data-ck-nod="all" role="button" tabindex="0" aria-label="Zeus, '+esc(sub)+'" style="color:var(--du)">'
+  +'<defs><radialGradient id="ckHubGradient" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#a18cce"/><stop offset=".55" stop-color="#63528d"/><stop offset="1" stop-color="#29273e"/></radialGradient></defs>'
   +'<circle cx="'+x+'" cy="'+y+'" r="'+halo+'" class="halo"></circle>'
   +'<circle class="statusring" cx="'+x+'" cy="'+y+'" r="'+(r+8)+'" style="stroke:var(--du)"></circle>'
   +'<circle class="kropp hubkropp" cx="'+x+'" cy="'+y+'" r="'+r+'"></circle>'
@@ -9663,14 +9910,14 @@ function ckKartaAgenter(d,m){
   const dd='M'+HX+','+HY+' C'+(HX+(x-HX)*0.38).toFixed(0)+','+(HY+(y-HY)*0.27).toFixed(0)+' '+(HX+(x-HX)*0.73).toFixed(0)+','+(HY+(y-HY)*0.67).toFixed(0)+' '+x+','+y;
   const arb=ckArbetar(id),dampad=!arb&&(l.stoppad||l.avstangd);
   linjer+=ckLinjeSvg(id,dd,ckFarg(l.p),(!arb&&l.avstangd?'avstangd':!arb&&l.stoppad?'stoppad':'alder-'+l.alder)+(arb?' aktiv':''));
-  noder+=ckNodSvg({id,x,y,r:46,farg:ckFarg(l.p),klass:(!arb&&l.avstangd?'avstangd':!arb&&l.stoppad?'stoppad':'alder-'+l.alder+(l.lage!=='aktiv'?' vilar':''))+(arb?' arbetar':''),
+  noder+=ckNodSvg({id,x,y,r:40,farg:ckFarg(l.p),klass:(!arb&&l.avstangd?'avstangd':!arb&&l.stoppad?'stoppad':'alder-'+l.alder+(l.lage!=='aktiv'?' vilar':''))+(arb?' arbetar':''),
    namn:ckLevKortNamn(l.p),symbol:({anthropic:'A',openai:'◎',mistral:'M',moonshot:'K',gemini_vertex_eu:'V',gemini_aistudio:'✧',deepseek:'D',xiaomi_mimo:'m',jev:'J'})[l.p]||ckLevKortNamn(l.p)[0],etikett:ckLevNamn(l.p),sub:ckLevSub(l),subKlass:l.stoppad?'stopp':l.avstangd?'avst':l.pagar.length?'arb':''});
  });
  const kpd='M'+HX+','+HY+' C'+HX+',360 '+HX+',430 '+HX+',482';
  linjer+=ckLinjeSvg('kp',kpd,'var(--dampad)',ckArbetar('kp')?'aktiv':'');
  noder+=ckNodSvg({id:'kp',x:HX,y:482,r:34,farg:'var(--dampad)',klass:ckArbetar('kp')?'arbetar':'',namn:'Händelseloggen',symbol:'≋',sub:'BESLUT & RESULTAT'});
  return '<svg class="ck-svg" viewBox="0 0 900 '+ckDHojd(m.lev.length)+'" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc('Kontrollplanet med '+m.lev.length+' leverantörer')+'">'
-  +linjer+noder+ckHubSvg(HX,HY,58,'Kontrollplan · Zeus',ckArbetsAntalText(d),82,m.pagar.length>0&&!ckInaktuellNu())+'</svg>';
+  +linjer+noder+ckHubSvg(HX,HY,62,'Kontrollplan · Zeus',ckArbetsAntalText(d),82,m.pagar.length>0&&!ckInaktuellNu())+'</svg>';
 }
 function ckPagarText(k){return 'Arbetar: '+[k.via,k.modell,k.kalla==='moln'?'molnkörning':''].filter(Boolean).join(' · ')+' · startad '+ckSedanText(k.startad_at);}
 function ckLevUppgift(l){
@@ -9859,7 +10106,7 @@ function ckBeslutStack(d){
  const stopp=new Set((d.agarRader||[]).filter(a=>a&&a.fragat_av==='stoppvakt'&&a.status==='vantar').map(a=>a.id));
  const prio={hog:0,normal:1,lag:2};
  const ko=[...beslut].sort((a,b)=>(stopp.has(b.id)-stopp.has(a.id))||((prio[a.prioritet]??1)-(prio[b.prioritet]??1))||String(b.skapad_at).localeCompare(String(a.skapad_at)));
- const visa=ko.slice(0,3);
+ const visa=ko.slice(0,1);
  let h='<div class="ck-beslut-stack" data-ck-lista="stack" aria-live="polite">';
  for(const b of visa){
   const ar=stopp.has(b.id);
@@ -10004,6 +10251,15 @@ function ckModalHtml(d){
  return h+'</div></div>';
 }
 
+// Presentation is derived from the same work projection as nodes and cards.
+let ckZoom=100;
+function ckOverview(d){
+ const b=ckBild(d),n=ckUtanLarm(d).length,larm=d.beslut.length-n;
+ const spaces=new Set(b.tasks.filter(t=>t.active&&t.projectId).map(t=>t.projectId)).size;
+ const unavailable=ckInaktuellNu()||b.unavailable.length||b.partial||b.activeCount===null||Object.keys(CK_KALLNAMN).some(k=>d[k]==null||d.gamla?.[k]);
+ return '<div class="ck-overview-items"><span><i></i>'+esc(ckArbetsAntalText(d))+'</span><span><i></i>'+spaces+' arbetsytor med aktivitet</span><a href="#beslut"><i></i>'+n+' behöver ditt beslut</a>'+(larm?'<a class="ck-larmlank" href="#beslut"><i></i>'+larm+' larm</a>':'')+'</div>'
+  +'<span class="ck-overview-fresh">'+(unavailable?'<span class="ck-source-warning">Ofullständig eller inaktuell signal · se detaljer</span>':farskSpan('cockpit'))+'</span>';
+}
 // ---- Hela vyn som sträng ----
 function ckVyHtml(d){
  let huvud,karta,kort,titel,tagg,bygg='',arkiv='';
@@ -10028,25 +10284,27 @@ function ckVyHtml(d){
  }
  const logg=ckLive.logg.map(e=>ckRad(e,false)).join('');
  return '<div id="ckSkal" class="ck-skal ck-modern'+(!ckRorelse()?' ck-rorelse-av':'')+(ckInaktuellNu()?' ck-inaktuell':'')+'" data-ck-vy="'+esc(ckFlik)+'">'
+  +'<div class="ck-overview" data-ck-k="overview">'+ckOverview(d)+'</div>'
+  +'<div class="ck-layout"><div class="ck-vanster"><section class="ck-map-panel" aria-label="'+esc(titel)+'">'
   +'<div class="ck-tools"><div class="cockpit-flikar" role="tablist" aria-label="Cockpit-vyer">'
-  +'<button type="button" role="tab" data-ck-flik="agenter" aria-selected="'+(ckFlik==='agenter')+'">Agenter</button>'
-  +'<button type="button" role="tab" data-ck-flik="projekt" aria-selected="'+(ckFlik==='projekt')+'">Projekt</button></div>'
-  +'<button type="button" class="ck-motion" data-ck-rorelse data-ck-k="motion" aria-pressed="'+ckRorelse()+'">≋ Rörelse: '+(ckRorelse()?'på':'av')+'</button></div>'
-  +'<div class="ck-status" data-ck-k="shared-status">'+ckStatusRad(d)+'</div>'
-  +'<div class="ck-layout"><div class="ck-vanster">'
-  +(ckFel?'<div class="kalla-otillganglig" role="alert"><b>Källa otillgänglig.</b> '+esc(ckFel.text)+'. Kartan visar senast kända data från '+esc(tid(new Date(ckFel.senast).toISOString()))+'; all rörelse är stoppad.</div>':'')
-  +'<div class="ck-paneltitel">'+esc(titel)+' <span class="live-tag">'+esc(tagg)+'</span>'+arkiv+'</div>'
-  +'<div class="ck-karta">'+karta+'</div>'
+  +'<button type="button" role="tab" aria-label="Agenter" data-ck-flik="agenter" aria-selected="'+(ckFlik==='agenter')+'">◎ &nbsp; Agenter</button>'
+  +'<button type="button" role="tab" aria-label="Projekt" data-ck-flik="projekt" aria-selected="'+(ckFlik==='projekt')+'">▦ &nbsp; Projekt</button></div>'
+  +'<span class="ck-guide" title="Uppdateras automatiskt från samma uppdrag som Följ arbetet">Klicka på en nod för att följa arbetet</span>'
+  +'<button type="button" class="ck-motion" data-ck-rorelse data-ck-k="motion" aria-pressed="'+ckRorelse()+'">≋ Rörelse: '+(ckRorelse()?'på':'av')+'</button>'
+  +'<div class="ck-zoom" aria-label="Kartans zoom"><button type="button" data-ck-zoom="ut" aria-label="Zooma ut">−</button><button type="button" data-ck-zoom="reset" aria-label="Återställ zoom">'+ckZoom+'%</button><button type="button" data-ck-zoom="in" aria-label="Zooma in">+</button></div>'+arkiv+'</div>'
+  +(ckFel?'<div class="kalla-otillganglig" role="alert"><b>Källa otillgänglig.</b> '+esc(ckFel.text)+'. Visar senast kända data; all rörelse är stoppad.</div>':'')
+  +'<div class="ck-karta" style="--ck-width:'+ckZoom+'%;--ck-min-width:'+620*ckZoom/100+'px">'+karta+'</div>'
+  +'<div class="ck-legend"><span><i class="working"></i>Arbetar</span><span><i></i>Redo</span><span><i class="waiting"></i>Behöver dig</span><small>Noder = '+(ckFlik==='agenter'?'leverantörer · exakt modell och uppdrag vid klick':'projekt · status och uppdrag vid klick')+'</small></div></section></div>'
+  +'<div class="ck-hoger">'+ckBeslutStack(d)+'<section class="ck-events"><h2>Händelser</h2>'
+  +'<div class="ck-terminal" data-ck-lista="terminal">'+logg+'</div>'
+  +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')
+  +'<p class="ck-event-foot">Spår av arbetssteg, beslut och resultat</p></section>'
+  +'<button type="button" class="ck-upcoming" data-ck-nod="next"><span aria-hidden="true">↗</span><span><strong>Runt hörnet</strong><small>Nästa uppgifter och beroenden</small></span><span aria-hidden="true">→</span></button></div></div>'
+  +ckFoljArbetet(d)
   +'<details class="ck-extra"><summary>Fler detaljer</summary>'+huvud+'<div class="ck-kortrad">'+kort+'</div>'
-  // Mottaget (underlag och idéer som inte är projekt än) står bredvid de registrerade projekten.
   +(ckFlik==='projekt'?'<div class="ck-mottaget" data-ck-k="mottaget">'+mottagetHtml(d.mottaget)+'</div>':'')
   +(ckFlik==='agenter'?'<div class="ck-paneltitel ck-byggtitel">Byggagenter · GitHub <span class="live-tag gh">'+esc(CK_BYGG_KALLA)+'</span></div><div class="ck-byggyta"><div class="ck-byggrad">'+bygg+'</div></div>':'')
-  +'</details></div>'
-  +'<div class="ck-hoger">'+ckBeslutStack(d)+'<div class="ck-paneltitel">Händelser</div>'
-  +'<div class="ck-terminal" data-ck-lista="terminal">'+(logg||'')+'</div>'
-  +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')
-  +'<button type="button" class="ck-upcoming" data-ck-nod="next"><span aria-hidden="true">↗</span><span><strong>Runt hörnet</strong><small>Nästa uppgifter och beroenden</small></span></button></div></div>'
-  +ckFoljArbetet(d)
+  +'</details>'
   +'<div class="cockpit-bakgrund'+(ckLive.lada?' oppna':'')+'" id="ckBakgrund" data-ck-k="bakgrund"></div>'
   +'<aside class="cockpit-lada'+(ckLive.lada?' oppna':'')+'" id="ckLada" data-ck-k="lada" aria-label="Detaljer"'+(ckLive.lada?' role="dialog" aria-modal="true"':'')+'>'+ckLadaHtml(d,ckLive.lada)+'</aside>'
   +(ckLive.modal?ckModalHtml(d):'<div data-ck-k="modal" hidden></div>')
@@ -10180,11 +10438,31 @@ async function ckRiktning(pid,text){
  toast('Planeringsuppdraget är lagt. Zeus föreslår en ny plan som du godkänner.');
  ckLive.modal=null;ckStangLada();await vyCockpit();return true;
 }
-function ckOppnaLada(id){ckLive.lada=id;ckLive.modal=null;if(ckData)ckApplicera(ckData);}
-function ckStangLada(){ckLive.lada=null;if(ckData)ckApplicera(ckData);}
-function ckOppnaModal(typ,pid){ckLive.modal={typ,pid};if(ckData)ckApplicera(ckData);
- setTimeout(()=>{$('vy')?.querySelector?.('#ckRiktningText')?.focus?.();},0);}
-function ckStangModal(){ckLive.modal=null;if(ckData)ckApplicera(ckData);}
+let ckFocusReturn=null,ckModalReturn=null;
+function ckFocusMark(element,selector){
+ const owner=element?.closest?.('[data-ck-k],.ck-beslut-kort[data-ck-r]');
+ const ownerAttr=owner?.hasAttribute?.('data-ck-k')?'data-ck-k':owner?'data-ck-r':null;
+ return {element,selector,ownerAttr,ownerKey:ownerAttr?owner.getAttribute(ownerAttr):null};
+}
+function ckFocusDialog(){
+ const root=$('vy')?.querySelector?.(ckLive.modal?'.ck-modal':'#ckLada.oppna');
+ root?.querySelector?.('textarea,button:not([disabled]),a[href],input')?.focus?.();
+}
+function ckRestoreFocus(mark){
+ const vy=$('vy'),visible=el=>el?.isConnected&&!el.disabled&&el.getClientRects?.().length;
+ if(visible(mark?.element)){mark.element.focus?.();return;}
+ const scope=mark?.ownerAttr?(mark.ownerAttr==='data-ck-r'?'.ck-beslut-kort':'')+'['+mark.ownerAttr+'="'+ckAttr(mark.ownerKey)+'"]':null;
+ const root=scope?vy?.querySelector?.(scope):vy;
+ const target=mark&&(root?.matches?.(mark.selector)?root:[...(root?.querySelectorAll?.(mark.selector)||[])].find(visible));
+ if(visible(target))target.focus?.();
+ else if(ckLive.lada)ckFocusDialog();
+ else vy?.querySelector?.('[data-ck-flik][aria-selected="true"]')?.focus?.();
+}
+function ckOppnaLada(id,opener=document.activeElement){ckFocusReturn=ckFocusMark(opener,'[data-ck-nod="'+ckAttr(id)+'"]');ckLive.lada=id;ckLive.modal=null;if(ckData)ckApplicera(ckData);ckFocusDialog();}
+function ckStangLada(){ckLive.lada=null;if(ckData)ckApplicera(ckData);ckRestoreFocus(ckFocusReturn);ckFocusReturn=null;}
+function ckOppnaModal(typ,pid,opener=document.activeElement){if(!ckLive.modal)ckModalReturn=ckFocusMark(opener,'[data-ck-modal="'+ckAttr(typ)+'"][data-pid="'+ckAttr(pid)+'"]');ckLive.modal={typ,pid};if(ckData)ckApplicera(ckData);ckFocusDialog();}
+function ckStangModal(){ckLive.modal=null;if(ckData)ckApplicera(ckData);
+ ckRestoreFocus(ckModalReturn);ckModalReturn=null;}
 
 // ---- Huvudvy ----
 async function vyCockpit(){
@@ -10243,16 +10521,18 @@ if(!ckLadaLyssnare){
  ckLadaLyssnare=true;
  document.addEventListener('click',e=>{
   const t=e.target;
-  if(t?.closest?.('[data-ck-rorelse]')){ckMotionChoice=ckMotionEnabled()?'av':'pa';try{localStorage.setItem('zeus.cockpit.rorelse',ckMotionChoice);}catch{}ckLive.sig='';if(ckData)ckApplicera(ckData);return;}
+  if(t?.closest?.('[data-ck-rorelse]')){ckMotionChoice=ckMotionEnabled()?'av':'pa';try{localStorage.setItem('zeus.cockpit.rorelse',ckMotionChoice);}catch{}ckLive.sig='';if(ckData)ckApplicera(ckData);$('vy')?.querySelector?.('[data-ck-rorelse]')?.focus?.();return;}
+  const zoom=t?.closest?.('[data-ck-zoom]');
+  if(zoom){const action=zoom.getAttribute('data-ck-zoom');ckZoom=action==='reset'?100:Math.max(80,Math.min(140,ckZoom+(action==='in'?10:-10)));ckLive.sig='';if(ckData)ckApplicera(ckData);$('vy')?.querySelector?.('[data-ck-zoom="'+ckAttr(action)+'"]')?.focus?.();return;}
   const flik=t?.closest?.('button[data-ck-flik]');
-  if(flik){ckFlik=flik.getAttribute('data-ck-flik');ckLive.lada=null;ckLive.modal=null;ckLive.sig='';if(ckData)ckApplicera(ckData);vyCockpit();return;}
+  if(flik){ckFlik=flik.getAttribute('data-ck-flik');ckLive.lada=null;ckLive.modal=null;ckLive.sig='';if(ckData)ckApplicera(ckData);$('vy')?.querySelector?.('[data-ck-flik="'+ckAttr(ckFlik)+'"]')?.focus?.();vyCockpit();return;}
   if(t?.closest?.('button[data-ck-arkiv]')){ckVisaArkiv=!ckVisaArkiv;ckLive.lada=null;ckLive.sig='';if(ckData)ckApplicera(ckData);return;}
   // En extern länk (PR på GitHub) öppnas i en ny flik; lådan står kvar.
   if(t?.closest?.('a[data-ck-extern]'))return;
   // En länk i modalen eller lådan leder till en annan vy: stäng båda först, så att de inte ritas igen vid återkomst (#506).
   if(t?.closest?.('.ck-modal a[href], #ckLada a[href]')){ckLamnaOverlager();return;}
   const modal=t?.closest?.('[data-ck-modal]');
-  if(modal){e.stopPropagation?.();ckOppnaModal(modal.getAttribute('data-ck-modal'),modal.getAttribute('data-pid'));return;}
+  if(modal){e.stopPropagation?.();ckOppnaModal(modal.getAttribute('data-ck-modal'),modal.getAttribute('data-pid'),modal);return;}
   if(t?.closest?.('[data-ck-modalstang]')){ckStangModal();return;}
   const rikt=t?.closest?.('[data-ck-riktning]');
   if(rikt){ckRiktning(rikt.getAttribute('data-ck-riktning'),$('vy')?.querySelector?.('#ckRiktningText')?.value);return;}
@@ -10264,12 +10544,17 @@ if(!ckLadaLyssnare){
   const ater=t?.closest?.('[data-ck-ateruppta]');
   if(ater){ckPausa(ater.getAttribute('data-ck-ateruppta'),false,ater.getAttribute('data-namn')||'projektet');return;}
   const nod=t?.closest?.('[data-ck-nod]');
-  if(nod){ckOppnaLada(nod.getAttribute('data-ck-nod'));return;}
+  if(nod){ckOppnaLada(nod.getAttribute('data-ck-nod'),nod);return;}
  });
  window.addEventListener('hashchange',()=>{if(tolkaHash(location.hash).rutt.id!=='cockpit')ckLamnaOverlager();});
  document.addEventListener('keydown',e=>{
+  if(e.key==='Tab'&&(ckLive.modal||ckLive.lada)){
+   const root=$('vy')?.querySelector?.(ckLive.modal?'.ck-modal':'#ckLada.oppna');
+   const items=[...(root?.querySelectorAll?.('button:not([disabled]),a[href],textarea,input,select,[tabindex="0"]')||[])].filter(x=>!x.hidden&&x.getClientRects?.().length);
+   if(items.length){const first=items[0],last=items[items.length-1];if(e.shiftKey&&(document.activeElement===first||!root.contains(document.activeElement))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||!root.contains(document.activeElement))){e.preventDefault();first.focus();}}
+  }
   if(e.key==='Escape'&&(ckLive.modal||ckLive.lada)){if(ckLive.modal)ckStangModal();else ckStangLada();return;}
-  if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('[data-ck-nod]')&&!e.target.closest('button,a,textarea')){e.preventDefault?.();ckOppnaLada(e.target.closest('[data-ck-nod]').getAttribute('data-ck-nod'));}
+  if((e.key==='Enter'||e.key===' ')&&e.target?.closest?.('[data-ck-nod]')&&!e.target.closest('button,a,textarea')){e.preventDefault?.();const nod=e.target.closest('[data-ck-nod]');ckOppnaLada(nod.getAttribute('data-ck-nod'),nod);}
  });
 }
 // Godkänd nodkarta 2026-11-07: kartor, centrum och kort använder samma arbetsbild.
@@ -10304,7 +10589,7 @@ function ckArbetsKort(d,t){
  const f=t.provider?ckFarg(t.provider):'var(--du)',modell=t.model||'Modell ej rapporterad';
  const latest=t.latest||{},next=t.next||{};
  return '<button type="button" class="ck-work-card '+esc(t.state)+'" data-ck-nod="task:'+esc(t.id)+'" data-active="'+t.active+'" data-task-id="'+esc(t.taskId||t.id)+'" style="--work-color:'+f+'">'
-  +'<span class="ck-work-head"><b title="Senast observerade modell för detta uppdrag">'+esc(modell)+'</b><span aria-hidden="true">↗</span></span>'
+  +'<span class="ck-work-head"><span class="ck-work-icon" aria-hidden="true">'+esc(({openai:'◎',anthropic:'A',gemini_aistudio:'✧',gemini_vertex_eu:'V',mistral:'M',moonshot:'K'})[t.provider]||'ϟ')+'</span><b title="Senast observerade modell för detta uppdrag">'+esc(modell)+'</b><span aria-hidden="true">↗</span></span>'
   +'<span class="ck-work-meta">'+esc([t.role,ckProjektNamn(d,t.projectId)].filter(Boolean).join(' · '))+'</span>'
   +'<span class="ck-work-status '+(t.state==='unknown'?'okand':t.state==='waiting'?'blockerad':'')+'">'+esc(CK_ARBETSLAGE[t.state]||t.status)+(t.signalAt?' · '+esc(ckSedanText(new Date(t.signalAt).toISOString())):'')+'</span>'
   +'<span class="ck-work-now"><b>Nu</b> '+esc(t.title||'Uppdrag utan beskrivning')+(t.reason?'<small>'+esc(t.reason)+'</small>':'')+'</span>'
