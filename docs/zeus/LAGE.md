@@ -17,7 +17,7 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 [`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
 regel om hur planen får användas (nedan).
 
-**Senast uppdaterad:** 2026-11-07 18:12, main `3c1e5c6` (Codex övertagande nedan; Claudes handoff bevarad som daterat underlag). Tider i svensk tid om inte UTC anges.
+**Senast uppdaterad:** 2026-11-07 efter #641, main `85fa987` (Codex övertagande nedan; Claudes handoff bevarad som daterat underlag). Tider i svensk tid om inte UTC anges.
 
 ## Codex övertagande — verifierat 2026-11-07
 
@@ -31,10 +31,10 @@ head/CI är fortfarande källorna till faktiskt läge.
 | Arbete | Verifierat vid denna uppdatering | Ansvar / väntar på |
 |---|---|---|
 | #643 Vercels ignoreCommand | Mergad `3c1e5c6` efter Claude ACK på `a12cfc27`. Main-CI run 42392651186 grön. Admin, ship och sites-admin är READY, target production och commit `3c1e5c6` enligt Vercels deploymentmetadata. | Levererad; ingen manuell deployment startad. |
-| #645 obligatorisk oberoende granskning | Head `f82c199`, fyra obligatoriska CI-jobb gröna, run 42393106364. Tobias har godkänt hela inställningsförslaget: App-ID-bunden kontroll, main-bunden miljö, inga bypass även för admin, befintliga kontroller kvar, strict och 0 vanliga approvals/CODEOWNERS. | Codex bygger; Claude ACK saknas. Därefter ägarens App/nyckel/bootstrapsteg enligt PR:en. GitHub-anslutningen saknar Administration; inga inställningar ändrade. |
-| #642 befintlig 266 | Head `bbc4ff1`. 926 Python-tester (9 skipped), 907 molntester och 60 klienttestfiler gröna lokalt. Full lokal Postgres-svit grön: 156 nattsviter, 1231/1231 fall; 266 7/7 och tre mutationer, 261 16/16 och 39 mutationer. Edge-jobbet är grönt i GitHub; hela nya CI och Claude ACK återstår. | Codex ensam skrivägare; Claude granskare. Ingen duplicerande 266-PR, ingen produktionsmigration eller historisk omkörning. |
-| #639 ägaravsikt 265 | Claude ACK på exakt `da9d869`, fyra CI-jobb gröna, run 42392267009. Nio kompletta frågor visas; servern nekar dold tolkning. | Efter main-synk krävs ny exakt-head-kvittens/CI. C-listad merge följer ägargrinden. Verifiera sedan publicerad Cockpit från main före separat ja för drift av 265 i DRIFT_JA.json. Inget sådant ja är registrerat. |
-| #641 kvitto 264 | Verifierat mot driftjobbet 128444786081 i run 42386439628: installerad version 20261107152749, torrkörning 9/9, kvittots tre hashvärden matchar. Synkad med main på `2460b4f`; kvittots fyra filblobbar oförändrade. | Codex samordnar; ny CI och Claude kvittens före merge. Main listar ännu 264 i ej_i_drift tills kvittot mergas. Detta är ingen ny migration. |
+| #645 obligatorisk oberoende granskning | Föregående head `f82c199` har grön CI (42393106364) och faktisk Claude ACK (6710627844), men P2-1 blockerar aktivering: SQL/service_role kan förfalska leverantörssträngar. Codex har byggt separat Ed25519-granskningsbevis; det nya slutheadet behöver egen granskning/CI. | Grundförslaget är godkänt (App-ID, main-miljö, inga bypass även för admin, strict, befintliga kontroller kvar, 0 approvals/CODEOWNERS). **Ny signaturidentitet och publiknyckelvariabel behöver separat exakt ägarbeslut.** Privatnyckeln får bara finnas i isolerad Claude-signering, aldrig hos byggare/SQL/GitHub. Ingen produktionsnyckel eller plattformsinställning ändrad; Administration-åtkomst saknas. |
+| #642 befintlig 266 | Head `bbc4ff1`, fyra obligatoriska CI-jobb gröna, run 42394505190. 926 Python-tester (9 skipped), 907 molntester och 60 klienttestfiler gröna lokalt. Full lokal Postgres-svit grön: 156 nattsviter, 1231/1231 fall; 266 7/7 och tre mutationer, 261 16/16 och 39 mutationer. | Codex ensam skrivägare; Claude ACK och slutlig main-synk återstår. Fortsättning efter #645 enligt prioriteten. Ingen duplicerande 266-PR, produktionsmigration eller historisk omkörning. |
+| #639 ägaravsikt 265 | Claude ACK på `da9d869` och grön CI 42392267009; därefter ren main-synk till `d8b1b07`, alla 22 PR-filblobbar oförändrade. Nio kompletta frågor visas; servern nekar dold tolkning. | Efter #641 krävs slutlig main-synk med 264:s driftstatus bevarad, ny exakt-head-kvittens/CI. Fortsättning efter #645. C-listad merge följer ägargrinden. Verifiera sedan publicerad Cockpit från main före separat ja för 265 i DRIFT_JA.json. Inget sådant ja är registrerat. |
+| #641 kvitto 264 | **Mergad `85fa987`** efter faktisk Claude ACK på `2460b4f` (6710585780) och fyra gröna CI-jobb i 42394907817. Kvittot matchar driftjobbet 128444786081/run 42386439628: version 20261107152749, torrkörning 9/9 och tre hashvärden. | Main bokför nu 264 i i_drift och kartan visar 264. Ingen ny migration kördes av kvittomergen. Claude rapporterar skrivskyddat efterprov vid 16:41: alla 11 reserverade rader osaker med samma 68,97 kr; det är Claudes bevis, inte en ny ägarsessionsläsning av Codex. |
 | #644 överlämning | Claudes daterade handoff nedan bevaras; denna uppdatering beskriver Codex faktiska övertagande. | Codex uppdaterar; Claude granskar Codex tillägg på sluthead. |
 
 Den separata lokala grenen **codex/utredning-tool-compatible-model är stoppad och bevarad utan PR**. 266 fortsätter
@@ -56,7 +56,9 @@ Uppdateringskälla och åtkomst begärdes i #143 kommentar 6709326990 och är fo
 ### Konkret väntar på Tobias
 
 - Ägarstegen för #645: App/installation och säkra miljönycklar samt aktivering av godkända main-inställningar, efter
-  faktisk Claude-kvittens och granskad bootstrap. Förslaget finns i #645, `docs/zeus/OBLIGATORISK-GRANSKNING.md` där.
+  faktisk Claude-kvittens och granskad bootstrap. Tillägget med isolerad Ed25519-granskaridentitet och endast
+  publiknyckel i GitHub behöver ett nytt exakt beslut innan någon produktionsnyckel skapas. Förslaget finns i #645,
+  `docs/zeus/OBLIGATORISK-GRANSKNING.md` där.
 - C-listad merge för #639 och, efter verifierad Cockpit-publicering, ett separat driftbeslut för exakt 265.
 - Ägarsession/åtkomst för de kontroller som nekas; saknat bevis är okänt. Historiska incidenter körs inte om automatiskt.
 
