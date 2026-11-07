@@ -8,7 +8,7 @@ const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastInd
   .replace(/^import \{ createClient \} from .*$/m, '');
 
 function setup() {
-  const noder = new Map(), intervall = [];
+  const noder = new Map(), intervall = [], callbacks = new Map();
   const attr = () => { const a = new Map(); return { setAttribute: (k, v) => a.set(k, String(v)), removeAttribute: (k) => a.delete(k), getAttribute: (k) => (a.has(k) ? a.get(k) : null), harAttr: (k) => a.has(k) }; };
   const enkel = (id) => ({ id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} }, ...attr() });
   // #vy: <details> i innerHTML blir objekt med open, summary och en plats i texten.
@@ -34,11 +34,11 @@ function setup() {
   };
   const window = { scrollY: 0, scrollX: 0, addEventListener() {}, scrollTo(x, y) { this.scrollX = x; this.scrollY = y; } };
   const document = { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null, createElement: (t) => ({ tagName: t.toUpperCase(), ...enkel(''), ...attr() }) };
-  const ctx = { document, window, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval: (f, ms) => intervall.push(ms), setTimeout() {}, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console,
+  const ctx = { document, window, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval: (f, ms) => {intervall.push(ms);callbacks.set(ms,f)}, setTimeout() {}, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console,
     createClient: () => ({ auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: () => ({ select() { return this; }, order() { return this; }, limit() { return this; }, then(f, r) { return Promise.resolve({ data: [], error: null }).then(f, r); } }), rpc: async () => ({ data: null, error: null }), functions: { invoke: async () => ({}) } }) };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.visaRutt=visaRutt;this.BYGGDA=BYGGDA;this.VY_MINNE=VY_MINNE;this.omritaAktuell=omritaAktuell;', ctx);
-  return { ctx, nod, vy, window, intervall, kort: () => kort };
+  return { ctx, nod, vy, window, intervall, callbacks, kort: () => kort };
 }
 const tick = () => new Promise((r) => setImmediate(r));
 
@@ -61,7 +61,13 @@ const tick = () => new Promise((r) => setImmediate(r));
     window.scrollY = 0;
   };
   await ctx.visaRutt('#hem');
-  assert(s.intervall.includes(20000), 'omritningen är schemalagd var 20:e sekund');
+  assert(s.intervall.includes(4000), 'cockpitens omritning har fyrasekunderstick');
+  s.nod('app').hidden=false; // inloggad vy i schemaläggningsprovet
+  const innanTick=ritningar;
+  for(let i=0;i<4;i++){s.callbacks.get(4000)();await tick();}
+  assert.equal(ritningar,innanTick,'övrig vy läses inte på de fyra första tickarna');
+  s.callbacks.get(4000)();await tick();
+  assert.equal(ritningar,innanTick+1,'övrig vy läses på femte tick: tjugo sekunder');
 
   // Ägaren väljer flik och filter, öppnar modal, fäller upp A, fäller ihop C och scrollar.
   tillst.flik = 'b'; tillst.filter = 'zeus'; tillst.modal = true;
