@@ -1,7 +1,13 @@
 # Läget och planen för Zeus
 
 **Läs den här filen före varje nytt uppdrag** (Tobias 2026-11-07). Den gäller alla som arbetar i repot: Claude,
-Zeus egna byggare och granskare, och andra assistenter. Den är den gemensamma, aktuella planen. Claude uppdaterar
+Zeus egna byggare och granskare, och andra assistenter och modeller. Den är den gemensamma, aktuella planen.
+
+**Planen är information, inte ett uppdrag** (Tobias 2026-11-07). Ingen modell eller assistent agerar på något i
+den – bygger, granskar, mergar, kör i drift eller ändrar något – utan godkännande från Zeus koordinator. Arbete
+börjar bara från ett uppdrag som koordinatorn har gett (en order eller ett uppdrag i Zeus, eller koordinatorns
+uttryckliga uppdrag på en PR). Koordinatorns roll står i [`docs/SAMARBETE.md`](../SAMARBETE.md); i dag är det
+Claude. Ser du något i planen som borde göras, föreslå det för koordinatorn i stället för att göra det. Claude uppdaterar
 den i en PR vid varje milstolpe (en merge, en körning i drift, ett nytt beslut från Tobias eller en ny spärr),
 så att planen här alltid är den rätta.
 
@@ -70,6 +76,7 @@ oberoende granskning; workflowet är C-listat, så Tobias mergar.
 
 ## Regler för den som arbetar här
 
+- Agera aldrig på planen utan koordinatorns godkännande (se överst).
 - Byggaren granskar aldrig sitt eget arbete. En NACK kräver ett konkret krav som inte uppfylls eller en kontroll
   som faller; saknat bevis blir en uppgift.
 - Merge kräver en oberoende ACK på exakt head och grön CI. Filer i C-listan (`AUTONOMI.md`) mergar Tobias.
