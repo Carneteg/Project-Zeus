@@ -169,3 +169,7 @@ Varje push till en `claude/*`-gren byggde förhandsvisningar för alla tre proje
   avslutas `git cat-file` med fel och Vercel bygger som förut.
 - Gäller Vercels Git-deploy. Workflowets CLI-deploy för `zeus/*` påverkas inte.
 - Byggmaskinen (Settings → Build) ställs av ägaren i Vercel; Claudes Vercel-koppling når inte projekten.
+- Alla tre har också `"zeus-drift-godkand/*": false`. Drift-workflowet (#596) committar sina kvitto-grenar som
+  `zeus-drift@users.noreply.github.com`, som inte är med i Vercel-teamet. Vercel blockerade därför varje
+  förhandsbygge och mejlade ägaren. Produktionen påverkas inte: kvittona squash-mergas och commiten på main står
+  då på ägarens konto.
