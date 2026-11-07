@@ -42,12 +42,52 @@ async function lasStannaIds(ko){
  const baslinje=new Set(rader.filter(a=>a.bunt==='baslinje'&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id));
  return {stanna,vid,larm,baslinje,olast};
 }
+// Kortet ska gå att läsa på några sekunder (Tobias 2026-11-07: "för mycket information"). Styrelsens utlåtande om en
+// idé börjar med KÖR, ÄNDRA, VÄNTA eller STOPPA (BUILD/CHANGE/WAIT/KILL, worker_v1_2.py), ibland följt av en parentes
+// som "(WAIT)" eller "(hög)". Ordet blir en etikett, och kortet visar bara de en eller två första meningarna efter
+// det, högst cirka 220 tecken och avbrutet vid ett ord med "…". Hela texten finns bara i Detaljer.
+// En kort text utan domsord visas som förut.
+const BESLUT_DOM={'KÖR':'KÖR','ÄNDRA':'ÄNDRA','VÄNTA':'VÄNTA','STOPPA':'STOPPA',BUILD:'KÖR',CHANGE:'ÄNDRA',WAIT:'VÄNTA',KILL:'STOPPA'};
+const BESLUT_DOM_KLASS={'KÖR':'dom-kor','ÄNDRA':'hog','VÄNTA':'hog','STOPPA':'fel'};
+const BESLUT_DOM_RE=/^[\s#*_>]*(KÖR|ÄNDRA|VÄNTA|STOPPA|BUILD|CHANGE|WAIT|KILL)(?![\p{L}\p{N}])[*_]*(?:\s*\([^()\n]{0,40}\))?[*_]*\s*[.:,;!—–-]*[*_]*\s*/u;
+const BESLUT_SAMMAN_MAX=220;
+// Förkortningar som slutar på punkt men inte avslutar en mening.
+const BESLUT_FORKORTNING=/(?:^|[\s(])(?:t\.ex|bl\.a|d\.v\.s|dvs|s\.k|m\.m|m\.fl|osv|ca|resp|inkl|exkl|jfr|kr|st|nr|t\.o\.m|fr\.o\.m|e\.d|o\.d)\.$/i;
+function beslutSammanfattning(text){
+ const t=typeof text==='string'?text.trim():'';
+ const m=BESLUT_DOM_RE.exec(t),dom=m?BESLUT_DOM[m[1]]:'';
+ const rest=(m?t.slice(m[0].length):t).trim(),platt=rest.replace(/\s+/g,' ');
+ if(platt.length<=BESLUT_SAMMAN_MAX)return {dom,kort:platt,kortad:false};
+ // De två första meningarna: en mening slutar med . ! ? följt av blanksteg, eller vid en radbrytning.
+ const satser=[],re=/[.!?…](?=\s|$)|\n+/g;let start=0,x;
+ while(satser.length<2&&(x=re.exec(rest))){
+  const slut=x[0][0]==='\n'?x.index:x.index+1,bit=rest.slice(start,slut);
+  if(x[0][0]!=='\n'&&BESLUT_FORKORTNING.test(bit))continue;
+  start=x.index+x[0].length;
+  const b=bit.trim().replace(/\s+/g,' ');if(b)satser.push(b);
+ }
+ if(satser.length<2){const b=rest.slice(start).trim().replace(/\s+/g,' ');if(b)satser.push(b);}
+ let kort=satser[0]||'';
+ if(satser[1]&&kort.length+1+satser[1].length<=BESLUT_SAMMAN_MAX)kort+=' '+satser[1];
+ if(kort.length>BESLUT_SAMMAN_MAX){
+  let s=kort.slice(0,BESLUT_SAMMAN_MAX);const j=s.lastIndexOf(' ');
+  if(j>BESLUT_SAMMAN_MAX/2)s=s.slice(0,j);
+  kort=s.replace(/[\s,;:.—–-]+$/,'')+'…';
+ }
+ return {dom,kort,kortad:true};
+}
+function beslutSammanHtml(r){
+ if(!r.beskrivning)return '';
+ const {dom,kort}=beslutSammanfattning(r.beskrivning);
+ if(!dom&&!kort)return '';
+ return '<p class="beslut-samman">'+(dom?'<span class="chip dom '+BESLUT_DOM_KLASS[dom]+'" title="Rekommendation">'+esc(dom)+'</span> ':'')+esc(kort)+'</p>';
+}
 function beslutKort(r){
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
  let h='<article class="beslut niva-'+esc(r.niva)+'" data-id="'+esc(r.id)+'"><div class="huvud">'+niva+'<span class="chip">'+esc(KALLA[r.kalla]||r.kalla)+'</span>'
   +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'')
   +'<span class="nar">'+esc(tid(r.skapad_at))+(r.forfaller_at?' · förfaller '+esc(tid(r.forfaller_at)):'')+'</span></div><div class="kropp"><h2>'+esc(r.rubrik)+'</h2>'
-  +(r.beskrivning?'<p>'+esc(r.beskrivning)+'</p>':'')+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
+  +beslutSammanHtml(r)+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
  if(r.kalla==='agarbeslut'){
   const vid=beslutVid.get(r.id)||{},baslinje=beslutBaslinje.has(r.id),olast=baslinje&&!beslutRapportLast.has(r.id),okand=beslutOlast.has(r.id);
   h+=(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')
@@ -59,7 +99,9 @@ function beslutKort(r){
    +(beslutStanna.has(r.id)?'<button type="button" data-svar="ja" data-stanna="1">Ja, och stanna efter denna del</button>':'')
    +'<button type="button" data-svar="nej">Nej</button>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'<span class="dampad" role="status"></span></div>';
  }else if(levBeslutKropp(r)!==null){
-  h+=levBeslutKropp(r);
+  // Beställningar, eskaleringar och godkännanden har ingen Detaljer-knapp; är texten förkortad får kortet en, så att
+  // hela texten alltid går att nå.
+  h+=levBeslutKropp(r)+(r.beskrivning&&beslutSammanfattning(r.beskrivning).kortad?'<div class="rad"><button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button></div>':'');
  }else{
   const cellStyr=r.kalla==='leveranssteg'&&UUID_RE.test(r.project_id||'');
   const plats=cellStyr?'#projekt/'+r.project_id+'/styrning':GAMMAL_PLATS[r.kalla];
@@ -82,7 +124,8 @@ function ritaBeslut(){
 async function vyBeslut(){
  try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
 }
-// Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Svar ges på kortet, inte i lådan.
+// Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Frågans hela text står bara här (kortet
+// visar en sammanfattning), med radbrytningarna kvar. Svar ges på kortet, inte i lådan.
 const PRIO_TEXT={hog:'Hög',normal:'Normal',lag:'Låg'};
 function beslutDetaljHtml(r){
  const vid=beslutVid.get(r.id)||{},f=(l,v)=>'<div class="cockpit-stat"><div class="l">'+esc(l)+'</div><div class="v">'+v+'</div></div>';
@@ -90,7 +133,7 @@ function beslutDetaljHtml(r){
   +f('Prioritet',esc(PRIO_TEXT[r.prioritet]||r.prioritet||'–'))+f('Ställd',esc(tid(r.skapad_at)||'–'))
   +(r.forfaller_at?f('Förfaller',esc(tid(r.forfaller_at))):'')+(r.belopp_sek!=null?f('Belopp',esc(kr(r.belopp_sek))):'')+'</div>';
  if(r.projekt)h+='<div class="cockpit-sektion">Projekt</div><p>'+esc(r.projekt)+'</p>';
- h+='<div class="cockpit-sektion">Frågan</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad">'+esc(r.beskrivning)+'</p>':'');
+ h+='<div class="cockpit-sektion">Frågan</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad beslut-fulltext">'+esc(r.beskrivning)+'</p>':'');
  if(vid.ja||vid.nej)h+='<div class="cockpit-sektion">Vad svaret betyder</div><div class="lada-vid">'
   +(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')+'</div>';
  if(beslutStanna.has(r.id))h+='<p class="dampad">Du kan också svara Ja, och stanna efter denna del: projektet pausas vid nästa säkra punkt innan svaret sparas.</p>';
