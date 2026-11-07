@@ -8,6 +8,10 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 ## Läget just nu
 
+**Arbetsrummets status (byggd, ej publicerad):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
+uppdragskö. Agenthändelser visas med begripliga namn; osäker kostnad beskrivs utan att antyda återbetalning.
+Codex bygger rättningen från Tobias skärmbild; oberoende granskning, CI och publiceringsgrind återstår.
+
 > **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).
 
 **Uppdaterad 2026-11-07.** Sektionen beskriver vad som körs och finns, och uppdateras i samma PR som ändringen; den får aldrig beskriva något som inte längre finns. Planen, alltså vad som väntar på vem och nästa steg, står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).

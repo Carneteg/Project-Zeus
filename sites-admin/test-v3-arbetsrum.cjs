@@ -129,6 +129,34 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   const hv = sektion(h, 'arbHuvud');
   assert(hv.includes('3 av 6') && hv.includes('380 kr') && hv.includes('href="#projekt/' + P + '/styrning"') && hv.includes('Zeus arbetar nu med:') && hv.includes('Bygg kassan'), 'huvud: steg, budget kvar, länk till Styrning och vad Zeus gör');
   assert(!hv.includes('[BYGG]'), 'markörer tas bort ur titeln');
+  // Skärmbilden: avslaget/stoppat uppdrag, ingen kö, men planen väntar på ägaren.
+  {
+    const d = bas(); d.board_projects[0].waiting_on_owner = true;
+    d.agent_tasks = d.agent_tasks.filter(t => t.id === K6);
+    const t = setup(d); await t.ctx.vy(P); const head = sektion(t.h(), 'arbHuvud');
+    assert(head.includes('Väntar på dig') && head.includes('href="#beslut"'), 'ägarbeslut visas även när inget uppdrag körs');
+    assert(!head.includes('Inget körs eller väntar') && !head.includes('arb-nu-pagar'), 'ägarsvar presenteras inte som grön tomgång');
+    assert.equal(t.skrivningar.length, 0, 'statusrättningen återstartar inget');
+    d.board_projects[0].waiting_on_owner = false; d.zeus_byggorder = [];
+    const stopped = setup(d); await stopped.ctx.vy(P);
+    assert(sektion(stopped.h(), 'arbHuvud').includes('Senaste uppdraget avbröts'), 'avbrutet uppdrag visas skilt från tom kö');
+    d.agent_tasks[0].status = 'waiting_approval';
+    const wait = setup(d); await wait.ctx.vy(P);
+    assert(sektion(wait.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), 'uppdrag som väntar på godkännande är inte tomgång');
+  }
+  {
+    const d = bas();
+    d.agent_events = [
+      {id: 91, task_id: K1, event_type: 'vaxel_reservation_slappt', data: {kostnad_sek: 3.77}, created_at: T},
+      {id: 92, task_id: K1, event_type: 'felko_avfarda', data: {}, created_at: T},
+      {id: 93, task_id: K1, event_type: 'framtida_teknisk_handelse', data: {text: '<img src=x>'}, created_at: T},
+    ];
+    const t = setup(d); await t.ctx.vy(P); const events = sektion(t.h(), 'arbHandelser');
+    assert(events.includes('Osäker kostnad registrerad') && events.includes('Uppdraget avfärdades'), 'händelser har begripliga namn');
+    assert(!events.includes('vaxel_reservation_slappt') && !events.includes('felko_avfarda') && !events.includes('framtida_teknisk_handelse'), 'internkoder är inte händelserubriker');
+    await t.ctx.atgard(knapp('tidslinje', {task: K1}));
+    assert(t.h().includes('står kvar som osäker kostnad') && !t.h().includes('<img src=x>'), 'reservationen blir inte pengar tillbaka och händelsetext escapas');
+  }
   // Områdesflikar: Plan först.
   let om = sektion(h, 'arbOmraden');
   assert(om.includes('role="tablist"') && om.includes('data-arb-flik="plan" aria-selected="true"') && om.includes('3 / 10 betalda köp') && om.includes('Nästa steg:'), 'Plan: mål och nästa steg');
@@ -171,7 +199,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   const lv = sektion(h, 'arbLive');
   assert(lv.includes('data-arb-live="' + K1 + '"') && !lv.includes(K4) && lv.includes('Steg 3') && lv.includes('src/&lt;kassa&gt;.js') && lv.includes('data-arb-form="styr" data-arb-task="' + K1 + '"') && lv.includes('data-arb-atgard="avbryt" data-task="' + K1 + '"'), 'live: projektets körning med steg, styrning och stopp');
   const hn = sektion(h, 'arbHandelser');
-  assert(hn.includes('Klar') && !hn.includes('hemligt_annat'), 'agenthändelser bara för projektet');
+  assert(hn.includes('Agentens delsteg avslutades') && !hn.includes('hemligt_annat'), 'agenthändelser bara för projektet; delsteg är inte färdig leverans');
   const up = sektion(h, 'arbUpNext');
   assert(up.includes('Up next · 1') && up.includes('Skriv startsidan') && up.includes('data-task="' + K2 + '"'), 'Up next: projektets köade uppdrag');
   const ul = sektion(h, 'arbUppdrag');
