@@ -257,8 +257,17 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(animationer, 0, "reduced-motion stänger av all rörelse")
         self.assertEqual(p.evaluate("() => [...document.querySelectorAll('.paket')].filter(e => getComputedStyle(e).display !== 'none').length"), 0)
         text = p.inner_text("#ckSkal")
-        for t in ("STÅR STILL", "PAUSAD", "Refraim", "Webb ansluten", "Schemaläggare: okänd", "uppdaterad för"):
+        for t in ("STÅR STILL", "PAUSAD", "Refraim"):
             self.assertIn(t, text, f"texten {t} finns kvar utan rörelse")
+        # Den godkända layouten samlar teknisk källstatus under Fler detaljer.
+        # Öppna den via samma synliga kontroll som ägaren använder.
+        p.click('.ck-extra > summary')
+        detaljer = p.inner_text('.ck-extra')
+        for t in ("Webb ansluten", "Schemaläggare: okänd", "uppdaterad för"):
+            self.assertIn(t, detaljer, f"detaljtexten {t} finns kvar utan rörelse")
+        self.assertEqual(p.evaluate("() => document.getAnimations().length"), 0,
+                         "reduced-motion gäller också efter att detaljer öppnats")
+        self.assertEqual(p.evaluate("() => [...document.querySelectorAll('.paket')].filter(e => getComputedStyle(e).display !== 'none').length"), 0)
         self.assertEqual(fel, [])
 
     def test_mobil_utan_horisontell_rullning(self):
