@@ -8393,7 +8393,9 @@ function kartaCellLage(c,D){
 
 // ---- Senast hänt: Tid | Vad | Utfall ----
 // Tekniska ord ur loggen på svenska. Okända ord med understreck blir ord med mellanslag.
-const HANT_ORD={bygge_fel:'byggfel',runtime_fel:'körfel',start_uteblev:'starten uteblev',forvantade_fel:'förväntade fel',ersatt_plan:'ersatt av en ny plan',fel_nyckel:'fel nyckel',
+const HANT_ORD={bygge_fel:'byggfel',runtime_fel:'körfel',ingen_kompatibel_modell:'ingen kompatibel modell',underlag_otillgangligt:'underlag saknas',
+ verifiering_underkand:'verifieringen underkände',leverantor_fel:'leverantörsfel',avbrottskontroll_fel:'avbrottskontrollfel',
+ start_uteblev:'starten uteblev',forvantade_fel:'förväntade fel',ersatt_plan:'ersatt av en ny plan',fel_nyckel:'fel nyckel',
  runnerkostnad_over_reservation:'körkostnaden blev högre än reservationen',runnerkostnad_okand_eller_ogiltig:'körkostnaden är okänd'};
 // Statusordet först i detaljen -> [bricka, chipklass, förklaring när inget annat finns, vikt vid sammanslagning].
 const HANT_STATUS={verkstalld:['Verkställd','projekt','',2],klar:['Klar','projekt','',1],godkand:['Klar','projekt','Godkänd',1],ja:['Klar','projekt','Du svarade ja',1],

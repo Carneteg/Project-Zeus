@@ -53,12 +53,22 @@ prov249() {
   echo "mutationsprov 249: $n249/$v249"
   if [ "$n249" != "$v249" ]; then echo "mutationsprov 249: $n249 av $v249 mutationer fångades" >&2; exit 1; fi
 }
+# 261:s idempotens återställer dess gamla anropbarhetsfunktion. Pröva den
+# historiska versionen före 266; det slutliga självtestet körs även efter 266.
+prov261() {
+  m261=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/incidenter_261.sql") || { echo "mutationsprov 261 misslyckades" >&2; exit 1; }
+  n261=$(printf '%s\n' "$m261" | grep -c ' fångas av ' || true)
+  v261=$(grep -cE '^select pg_temp\.(rott|mutera261)\(' "$DIR/incidenter_261.sql")
+  echo "mutationsprov 261: $n261/$v261"
+  if [ "$n261" != "$v261" ]; then echo "mutationsprov 261: $n261 av $v261 mutationer fångades" >&2; exit 1; fi
+}
 # Samma ordning som i drift: en migration vars första rad är "-- körs efter: NNN" körs direkt efter
 # migration NNN (143 kom efter 145, som redan låg i drift). Övriga i nummerordning.
 uppskjutna=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
+  if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
   applicera "$f"
   if [ "$(basename "$f")" = "163_zeus_styrkontrakt.sql" ]; then
     # Bevisa 163:s egen mellanversion före 164:s CREATE OR REPLACE.
@@ -159,13 +169,6 @@ n251=$(printf '%s\n' "$m251" | grep -c ' fångas av ' || true)
 v251=$(grep -cE '^select pg_temp\.(rott|mutera251)\(' "$DIR/nasta_atgard_251.sql")
 echo "mutationsprov 251: $n251/$v251"
 if [ "$n251" != "$v251" ]; then echo "mutationsprov 251: $n251 av $v251 mutationer fångades" >&2; exit 1; fi
-# 261: Zeus utreder sina egna tekniska fel (Tobias 2026-11-07): ärende -> utredning, samma fel två gånger -> utredning,
-# systematiskt CI-fel och stoppvaktens felkö, med idempotens och mutationsprov.
-m261=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/incidenter_261.sql") || { echo "mutationsprov 261 misslyckades" >&2; exit 1; }
-n261=$(printf '%s\n' "$m261" | grep -c ' fångas av ' || true)
-v261=$(grep -cE '^select pg_temp\.(rott|mutera261)\(' "$DIR/incidenter_261.sql")
-echo "mutationsprov 261: $n261/$v261"
-if [ "$n261" != "$v261" ]; then echo "mutationsprov 261: $n261 av $v261 mutationer fångades" >&2; exit 1; fi
 # 250: planeraren läser projektets repo; saknad källa blir ett uppdrag, inte ett avslag (Tobias 2026-11-06), med mutationsprov.
 m250=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/kallatkomst_250.sql") || { echo "mutationsprov 250 misslyckades" >&2; exit 1; }
 n250=$(printf '%s\n' "$m250" | grep -c ' fångas av ' || true)
@@ -265,13 +268,13 @@ else
   echo "mutationsprov 263: $n263/$v263"
   if [ "$n263" != "$v263" ]; then echo "mutationsprov 263: $n263 av $v263 mutationer fångades" >&2; fail=1; fi
 fi
-# 266: incidentutredaren väljer bara verktygskompatibel modell; idempotens och två mutationsprov.
+# 266: incidentutredaren väljer bara verktygskompatibel modell; verkligt urval, idempotens och tre mutationsprov.
 if ! m266=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/incidentverktyg_266.sql"); then
   echo "mutationsprov 266 misslyckades" >&2; fail=1
 else
   n266=$(printf '%s\n' "$m266" | grep -c ' fångas av ' || true)
-  echo "mutationsprov 266: $n266/2"
-  if [ "$n266" != "2" ]; then echo "mutationsprov 266: $n266 av 2 mutationer fångades" >&2; fail=1; fi
+  echo "mutationsprov 266: $n266/3"
+  if [ "$n266" != "3" ]; then echo "mutationsprov 266: $n266 av 3 mutationer fångades" >&2; fail=1; fi
 fi
 # 240: byggvägen för ett importerat repo. Omkörningen (idempotens), ägarens riktiga väg (session_user authenticator)
 # och mutationsprov; antalen räknas som för 237.

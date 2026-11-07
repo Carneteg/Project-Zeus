@@ -46,6 +46,23 @@ $$;
 revoke all on function zeus_utredning_anropbar(text, text)
   from public, anon, authenticated, service_role;
 
+-- 261:s fixtur krävde en andra leverantör just i skriva. Det är för snävt:
+-- utredaren väljer även granska/sammanfatta/klassa, där gpt-6-luna finns.
+-- Anpassa bara fixturens kandidatklass till det riktiga urvalet. Inga assertioner,
+-- modeller, prisrader, nycklar eller routningsrader ändras av migrationen.
+do $selftest$
+declare
+  v_def text := pg_get_functiondef('zeus_selftest_incidenter_261()'::regprocedure);
+  v_fore text := 'q.klass = ''skriva'' and q.provider <> ''anthropic'' and zeus_utredning_anropbar(q.provider, q.model)';
+  v_efter text := 'q.klass in (''skriva'', ''granska'', ''sammanfatta'', ''klassa'') and q.provider <> ''anthropic'' and zeus_utredning_anropbar(q.provider, q.model)';
+begin
+  if position(v_fore in v_def) > 0 then
+    execute replace(v_def, v_fore, v_efter);
+  elsif position(v_efter in v_def) = 0 then
+    raise exception '266: okänd version av 261:s självtestfixtur';
+  end if;
+end $selftest$;
+
 create or replace function zeus_selftest_incidentverktyg_266()
 returns table(test text, ok boolean, detalj text)
 language sql stable set search_path = public as $$

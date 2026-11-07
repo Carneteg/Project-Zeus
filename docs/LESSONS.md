@@ -727,3 +727,7 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
 ## Visuell leverans kräver hela skalet (2026-11-07, Codex)
 
 En rättad dataprojektion innebär inte att en godkänd mockup är implementerad. Jämför också navigation, typografi, proportioner, kort, verktyg och responsivitet. Kontrollera både karta och Följ arbetet mot samma data. Vid omritning måste tangentbordsfokus återställas till en synlig kontroll i rätt dialogkontext; samma åtgärd kan finnas både i ett hopfällt kort och i en öppen detaljlåda.
+
+## 2026-11-07 — Verktygsurval och incidentbevis (Codex, #642)
+
+När en ny migration skärper anropbarhet ska tidigare självtestfixturer använda samma kandidatklasser som det verkliga urvalet. Kör historiska idempotensprov före den ersättande migrationen och hela slutliga självtestet efteråt; försvaga inga assertioner och ändra inte historiska migrationer. Pröva även verkligt modellval och en mutation som kopplar bort grinden. PR-filer hämtas utan SHA i URL:en: återläs head/base efter diffen, markera ofullständigt underlag och filtrera både nytt och tidigare filnamn vid namnbyte av en hemlig fil. Exit 0 utan verifierad terminal uppgiftsstatus är inte ett grönt utfall.

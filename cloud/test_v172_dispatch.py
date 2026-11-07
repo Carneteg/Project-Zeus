@@ -171,8 +171,18 @@ class V172Dispatch(unittest.TestCase):
 
     def test_an_unreadable_task_never_turns_into_ej_claimad(self):
         db = FakeDb(read_fails=True)
-        kor(db)
-        self.assertEqual([(a["p_utfall"], a["p_orsak"]) for a in klar(db)], [("klar", None)])
+        code, _ = kor(db)
+        self.assertEqual(code, 1)
+        self.assertEqual([(a["p_utfall"], a["p_orsak"]) for a in klar(db)], [("misslyckad", "runtime_fel")])
+
+    def test_zero_exit_with_an_unfinished_claimed_task_is_not_success(self):
+        db = FakeDb(states=[
+            {"status": "pending", "forsok": 0, "claimed_by": None},
+            {"status": "running", "forsok": 0, "claimed_by": "zeus-cloud"},
+        ])
+        code, _ = kor(db)
+        self.assertEqual(code, 1)
+        self.assertEqual([(a["p_utfall"], a["p_orsak"]) for a in klar(db)], [("misslyckad", "runtime_fel")])
 
     def test_invalid_input_never_reaches_the_database(self):
         db = FakeDb()

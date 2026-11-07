@@ -116,6 +116,11 @@ def main():
             outcome, reason = "misslyckad", typed_reason(after, code)
         elif after and after.get("status") == "cancelled":
             outcome, reason = "avbruten", typed_reason(after, code)
+        elif not after or (
+            after.get("status") != "completed" and not never_claimed(before, after)
+        ):
+            # Exit 0 utan ett färdigt uppdrag är inget leveransbevis.
+            outcome, reason, code = "misslyckad", "runtime_fel", 1
     except Cancelled:
         outcome, reason, code = "avbruten", "avbruten", 130
         if child is not None and child.poll() is None:

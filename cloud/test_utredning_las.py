@@ -40,7 +40,7 @@ class UtredningLas(unittest.TestCase):
                     return 200, json.dumps({
                         "number": 634, "state": "closed", "merged": True,
                         "title": "test", "head": {"sha": head}, "base": {"sha": "c" * 40},
-                        "user": {"login": "Carneteg"}, "changed_files": 2,
+                        "user": {"login": "Carneteg"}, "changed_files": 3,
                         "merge_commit_sha": "d" * 40,
                     }).encode()
                 if "/pulls/634/files" in path:
@@ -49,6 +49,8 @@ class UtredningLas(unittest.TestCase):
                          "deletions": 0, "patch": "@@ -1 +1 @@\n+x"},
                         {"filename": ".env.production", "status": "modified", "additions": 1,
                          "deletions": 0, "patch": "@@\n+SECRET=x"},
+                        {"filename": "renamed.txt", "previous_filename": ".env.local",
+                         "status": "renamed", "patch": "@@\n-SECRET=old\n+SECRET=new"},
                     ]).encode()
                 if "/check-runs" in path:
                     return 200, json.dumps({"check_runs": [{
@@ -70,11 +72,43 @@ class UtredningLas(unittest.TestCase):
             self.assertIn("diff --git a/cloud/a.py", diff)
             self.assertNotIn(".env.production", diff)
             self.assertNotIn("SECRET=x", diff)
+            self.assertNotIn("SECRET=old", diff)
+            self.assertNotIn("renamed.txt", diff)
+            meta = json.loads(reader.las("__bevis__/pull_request_634.json")["content"])
+            self.assertFalse(meta["diff_complete"])
+            self.assertEqual(meta["filtered_files"], 2)
+            self.assertFalse(meta["checks_complete"], "okänd sidräkning är inte komplett")
             checks = json.loads(
                 reader.las("__bevis__/pull_request_634_checks.json")["content"]
             )
             self.assertEqual(checks["head_sha"], head)
             self.assertEqual(checks["checks"][0]["conclusion"], "success")
+
+    def test_a_push_during_reading_cannot_label_new_diff_with_old_head(self):
+        with tempfile.TemporaryDirectory() as d:
+            old = {"number": 7, "head": {"sha": "b" * 40}, "base": {"sha": "c" * 40}}
+            new = dict(old, head={"sha": "d" * 40})
+            payloads = [old, [], {"check_runs": []}, {"statuses": []}, new]
+            with mock.patch.object(u.UtredningLasare, "_get", side_effect=[
+                json.dumps(p).encode() for p in payloads
+            ]):
+                with self.assertRaises(u.UtredningLasFel):
+                    u.UtredningLasare(d, "token", [7], tracked=[], sha="a" * 40)
+
+    def test_a_partial_diff_is_explicitly_incomplete(self):
+        with tempfile.TemporaryDirectory() as d:
+            meta = {"number": 7, "head": {"sha": "b" * 40},
+                    "base": {"sha": "c" * 40}, "changed_files": 101}
+            files = [{"filename": f"file{n}.txt", "patch": "+x"} for n in range(100)]
+            payloads = [meta, files, {"check_runs": [], "total_count": 0},
+                        {"statuses": [], "total_count": 0}, meta]
+            with mock.patch.object(u.UtredningLasare, "_get", side_effect=[
+                json.dumps(p).encode() for p in payloads
+            ]):
+                reader = u.UtredningLasare(d, "token", [7], tracked=[], sha="a" * 40)
+            result = json.loads(reader.las("__bevis__/pull_request_7.json")["content"])
+            self.assertFalse(result["diff_complete"])
+            self.assertTrue(result["checks_complete"])
 
     def test_open_requests_read_permissions_only(self):
         seen = {}
