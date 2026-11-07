@@ -745,3 +745,5 @@ En läsgranskare lämnar pass-/lärdomskvitto på PR:en och ändrar aldrig filer
 Codex äger uppföljningen från granskningskommentar till beständig lärdom med källhänvisning i nästa skrivande
 pass. Håll osparade lärdomar synliga i #143 tills de är införda. Samordning utan filändringar kräver också
 ett faktiskt kvitto i #143; inga pass får försvinna ur revisionsspåret för att de saknar en commit.
+Källa: [Qodos Medium i #649](https://github.com/Carneteg/Project-Zeus/pull/649#issuecomment-6713894491),
+omgranskning av head `5e7fd699018d502bd5ba6fd560a18a84053c10b5`.
