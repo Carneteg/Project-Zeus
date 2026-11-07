@@ -2125,5 +2125,6 @@ class KostnadOchMiljofel249(unittest.TestCase):
         sh = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
         self.assertIn('"$DIR/kostnad_miljo_249.sql"', sh)
         status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("249", status["ej_i_drift"])
+        # Håller också när kvittot för 249 har flyttat numret till i_drift.
+        self.assertIn("249", status["ej_i_drift"] + status["i_drift"])
         self.assertIn("249", status["driftordning"])
