@@ -23,6 +23,25 @@ TOKEN = "sbp_hemlig_prov_0123456789abcdef0123"
 RUN = "123456789"
 MAIN = "a" * 40
 NU = datetime.datetime(2026, 11, 7, 9, 30, tzinfo=datetime.timezone.utc)
+# STATUS.json fryst som den var när #605 mergades: 243 sist i i_drift (advisors 13/0/145/1) och de åtta som återstår
+# under ej_i_drift. Proven av flödet läser den, så att en kvitto-PR som flyttar ett nummer till i_drift inte ändrar
+# dem. Proven av det riktiga repot (klassen RepotsStatus) håller i varje läge i kedjan.
+FRYST_STATUS = ROOT / "tests" / "fixtures" / "STATUS-vid-605.json"
+
+
+def fryst_text():
+    return FRYST_STATUS.read_text(encoding="utf-8")
+
+
+def fryst():
+    return json.loads(fryst_text())
+
+
+def med_fryst_status():
+    """main() läser STATUS.json själv (forbered utan status, och --kor). Proven av main läser då den frysta kopian."""
+    riktig = z.forbered
+    return mock.patch.multiple(z, STATUS=FRYST_STATUS, forbered=lambda nummer, status=None, rot=None: riktig(
+        nummer, fryst() if status is None and rot is None else status, rot))
 
 
 def lint(namn, niva, nyckel):
@@ -163,7 +182,7 @@ def prov_ja():
 
 
 def status_och_plan(nummer):
-    status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+    status = fryst()
     with prov_ja():
         plan = z.forbered(nummer, status)
     return status, plan, json.loads(z.plan_till_json(plan))
@@ -181,7 +200,7 @@ class Indata(unittest.TestCase):
 
 class Forbered(unittest.TestCase):
     def setUp(self):
-        self.status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+        self.status = fryst()
 
     def test_en_vantande_migration_ger_plan_med_sha256_och_destruktiva_rader(self):
         plan = z.forbered(["237"], self.status)
@@ -327,7 +346,7 @@ class Transaktionskontroll(unittest.TestCase):
                 z.transaktionskontroll(text)
 
     def test_de_nio_vantande_filerna_godtas_och_150_151_169_avvisas(self):
-        status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+        status = fryst()
         for nr in ("237", "243", "247", "248", "249", "250", "251", "252", "253"):
             with self.subTest(nr=nr):
                 self.assertEqual(z.transaktionskontroll(z.migrationsfil(nr).read_text(encoding="utf-8")), [])
@@ -428,7 +447,7 @@ class KortextOchMd5(unittest.TestCase):
         h = z.advisor_hinkar(lints() + [lint("x", "ERROR", "e"), lint("function_search_path_mutable", "WARN", "f")])
         self.assertEqual(h, (13, 1, 145, 1, 1))
         self.assertEqual(z.hinkar_text(h), "13/1/145/1 (+1 övriga)")
-        status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+        status = fryst()
         self.assertEqual(z.forvantat_efter("253", (15, 0, 147, 1, 0), status), (15, 0, 148, 1, 0))
         self.assertEqual(z.forvantat_efter("131", (13, 0, 145, 1, 2), status), (13, 0, 145, 1, 2))
         # Övriga (femte hinken) följer alltid läget före, också när driftordningen anger ett värde.
@@ -441,13 +460,15 @@ KORORDNING = ["247", "248", "249", "251", "250", "252", "253", "237"]
 
 
 class Baslinje(unittest.TestCase):
-    """Baslinjen för advisors läses ur STATUS.json, inte ur en konstant i koden (från 243, 2026-11-07)."""
+    """Baslinjen för advisors läses ur STATUS.json, inte ur en konstant i koden (från 243, 2026-11-07).
+    Proven här läser den frysta kopian (läget vid #605); RepotsStatus prövar det riktiga repot."""
 
     def setUp(self):
-        self.status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+        self.status = fryst()
 
     def test_baslinjen_ar_det_som_star_registrerat_for_243(self):
         self.assertEqual(self.status["i_drift"][-1], "243")
+        self.assertEqual([n for n in KORORDNING if n not in self.status["ej_i_drift"]], [])
         self.assertNotIn("243", self.status["ej_i_drift"])
         bas, kalla = z.baslinje(self.status)
         self.assertEqual(bas, (13, 0, 145, 1))
@@ -470,7 +491,7 @@ class Baslinje(unittest.TestCase):
         """Det bygg skriver i STATUS.json efter en lyckad körning är det som nästa körning läser som baslinje."""
         k = Kvittot.kvitto(Kvittot(), advisors_efter="13/0/147/1")
         k["nr"] = "247"
-        ny = json.loads(z.flytta_status(z.STATUS.read_text(encoding="utf-8"), k))
+        ny = json.loads(z.flytta_status(fryst_text(), k))
         self.assertEqual(ny["i_drift"][-1], "247")
         self.assertEqual(z.baslinje(ny)[0], (13, 0, 147, 1))
 
@@ -516,6 +537,81 @@ class Baslinje(unittest.TestCase):
                 efter = z.forvantat_efter(nr, fore + (0,), self.status)
                 self.assertEqual(efter[2] - fore[2], len(vantat[nr]))
             tidigare |= sd
+
+
+class RepotsStatus(unittest.TestCase):
+    """Det riktiga supabase/migrations/STATUS.json. Proven håller i varje läge i kedjan 247 → 248 → 249 → 251 → 250
+    → 252 → 253 → 237, alltså också när en kvitto-PR har flyttat nästa nummer till i_drift."""
+
+    def setUp(self):
+        self.status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+
+    def registrerat(self, nr):
+        traffar = z.ADVISORS_I_DRIFT.findall(self.status["driftordning"].get(nr) or "")
+        return tuple(int(x) for x in traffar[-1]) if traffar else None
+
+    def test_baslinjen_ar_sista_registrerade_vardet_for_den_senaste_i_i_drift(self):
+        sista = self.status["i_drift"][-1]
+        bas, kalla = z.baslinje(self.status)
+        self.assertIsNotNone(self.registrerat(sista), "%s saknar Advisors a/b/c/d i driftordningen" % sista)
+        self.assertEqual(bas, self.registrerat(sista))
+        self.assertIn(sista, kalla)
+        self.assertNotIn("reservvärdet", kalla)
+
+    def test_varje_kvarvarande_anger_fran_som_foregaende_vantade_varde(self):
+        """Första kvarvarande i körordningen: "från" = baslinjen. Därefter: "från" = föregående nummers värde."""
+        fore = z.baslinje(self.status)[0]
+        kvar = [nr for nr in KORORDNING if nr in self.status["ej_i_drift"]]
+        for nr in kvar:
+            with self.subTest(nr=nr):
+                self.assertEqual(len(z.ADVISORS_VANTAS.findall(self.status["driftordning"][nr])), 1)
+                self.assertEqual(z.forvantat_fore(nr, self.status), fore)
+                fore = z.forvantat_efter(nr, fore + (0,), self.status)[:4]
+        if kvar:
+            self.assertEqual(fore, (15, 0, 152, 1))
+        # Varje nummer i körordningen står antingen kvar eller i drift, aldrig i båda och aldrig i ingen.
+        for nr in KORORDNING:
+            with self.subTest(nr=nr):
+                self.assertEqual((nr in self.status["i_drift"]) + (nr in self.status["ej_i_drift"]), 1)
+
+    def test_varje_nummer_i_drift_sedan_243_har_registrerade_advisors(self):
+        """243 och varje nummer i körordningen som redan är i drift har "Advisors a/b/c/d" registrerat. För dem som
+        angav ett väntat värde är det registrerade just det värdet; annars ändrades advisors utan att det står här."""
+        klara = [nr for nr in ["243"] + KORORDNING if nr in self.status["i_drift"]]
+        self.assertIn("243", klara)
+        for nr in klara:
+            with self.subTest(nr=nr):
+                varde = self.registrerat(nr)
+                self.assertIsNotNone(varde, "%s saknar Advisors a/b/c/d" % nr)
+                if z.forvantat_fore(nr, self.status) is not None:
+                    self.assertEqual(varde, z.forvantat_efter(nr, (0, 0, 0, 0, 0), self.status)[:4])
+        self.assertEqual(self.registrerat("243"), (13, 0, 145, 1))
+
+    def test_varje_sjalvtest_i_korordningen_finns_i_drift_nar_det_kors(self):
+        """Provkörningen av kedjan 2026-11-07: 252 skapar en kopia av 222:s självtest bara där det redan finns, och 222
+        är inte i drift. Flödet räknade kopian som ett av 252:s självtester, och torrkörningen hade stoppat på att
+        funktionen saknas. Varje självtest som flödet kör för ett nummer ska därför skapas av en migration i drift,
+        av numret själv eller av ett nummer före det i körordningen (den migration med lägst nummer som skapar
+        självtestet räknas som dess ägare)."""
+        filer = {p.name[:3]: p.read_text(encoding="utf-8")
+                 for p in sorted((ROOT / "supabase" / "migrations").glob("[0-9][0-9][0-9]_*.sql"))}
+        agare = {}
+        for nr in sorted(filer):
+            for namn in z.sjalvtester(filer[nr]):
+                agare.setdefault(namn, nr)
+        self.assertEqual(agare.get("zeus_selftest_budget_hoj_222"), "222")
+        kvar = [nr for nr in KORORDNING if nr in self.status["ej_i_drift"]]
+        for i, nr in enumerate(kvar):
+            tillgangliga = set(self.status["i_drift"]) | set(kvar[:i + 1])
+            with self.subTest(nr=nr):
+                saknas = [n for n in z.sjalvtester(filer[nr]) if agare[n] not in tillgangliga]
+                self.assertEqual(saknas, [], "%s: självtester som inte finns i drift när %s körs" % (nr, nr))
+
+    def test_den_frysta_kopian_ar_ett_tidigare_lage_av_repot(self):
+        """Kopian är läget vid #605: i_drift i repot börjar med kopians i_drift (listan växer bara i slutet)."""
+        f = fryst()
+        self.assertEqual(f["i_drift"][-1], "243")
+        self.assertEqual(f["i_drift"], self.status["i_drift"][:len(f["i_drift"])])
 
 
 class Korning(unittest.TestCase):
@@ -960,7 +1056,7 @@ class Kvittot(unittest.TestCase):
 
     def test_status_och_karta(self):
         k = self.kvitto()
-        ny = json.loads(z.flytta_status(z.STATUS.read_text(encoding="utf-8"), k))
+        ny = json.loads(z.flytta_status(fryst_text(), k))
         self.assertNotIn("131", ny["ej_i_drift"])
         self.assertEqual(ny["i_drift"][-1], "131")
         self.assertIn("Driftsatt 2026-11-07 09:30 UTC av zeus-drift-godkand", ny["driftordning"]["131"])
@@ -1001,13 +1097,13 @@ class Main(unittest.TestCase):
             ut, summ = Path(d) / "out", Path(d) / "sum"
             env = {"ZEUS_DRIFT_MIGRATION": "252,253", "GITHUB_SHA": MAIN, "GITHUB_OUTPUT": str(ut),
                    "GITHUB_STEP_SUMMARY": str(summ)}
-            with mock.patch.dict("os.environ", env, clear=True), redirect_stdout(io.StringIO()):
+            with mock.patch.dict("os.environ", env, clear=True), redirect_stdout(io.StringIO()), med_fryst_status():
                 self.assertEqual(z.main(["--forbered"]), 0)
             plan = json.loads(ut.read_text().split("plan=", 1)[1])
             self.assertEqual([p["nr"] for p in plan], ["252", "253"])
             self.assertIn(plan[1]["sha256"], summ.read_text())
             with mock.patch.dict("os.environ", dict(env, ZEUS_DRIFT_MIGRATION="253"), clear=True), \
-                    redirect_stderr(io.StringIO()):
+                    redirect_stderr(io.StringIO()), med_fryst_status():
                 self.assertEqual(z.main(["--forbered"]), 1)
 
     def test_kor_utan_nyckel_eller_med_fel_ref_stoppar(self):
@@ -1111,7 +1207,7 @@ class HttpUtanSvar(unittest.TestCase):
                    "GITHUB_OUTPUT": str(ut), "GITHUB_STEP_SUMMARY": str(summ)}
             with mock.patch.dict("os.environ", env, clear=True), mock.patch.object(z, "_http", http), \
                     mock.patch.object(z.time, "sleep", lambda _s: None), redirect_stderr(io.StringIO()), \
-                    redirect_stdout(io.StringIO()), prov_ja():
+                    redirect_stdout(io.StringIO()), prov_ja(), med_fryst_status():
                 kod = z.main(["--kor"])
             utdata = ut.read_text() if ut.exists() else ""
             return kod, utdata, summ.read_text() if summ.exists() else ""
@@ -1176,7 +1272,7 @@ class Kartan(unittest.TestCase):
             (rot / "docs/reviews").mkdir(parents=True)
             status = rot / "supabase/migrations/STATUS.json"
             karta = rot / "sites-admin/v3/src/js/56-karta.js"
-            status.write_text(z.STATUS.read_text(encoding="utf-8"), encoding="utf-8")
+            status.write_text(fryst_text(), encoding="utf-8")
             karta.write_text(z.KARTA.read_text(encoding="utf-8"), encoding="utf-8")
             fore = karta.read_text(encoding="utf-8")
             self.assertIn(" migration:'255',\n datum:'2026-11-06',", fore)

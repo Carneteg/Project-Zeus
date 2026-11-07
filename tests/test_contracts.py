@@ -1142,7 +1142,9 @@ class Leverantorer(unittest.TestCase):
         self.assertNotRegex(sql, r"(?i)grant [^;]* to [^;]*\b(anon|authenticated)\b")
         self.assertEqual(re.findall(r"(?im)^grant execute on function (\w+)\([^)]*\) to service_role;", sql), ["zeus_obegransad_sek"])
         # Varje kopierat äldre självtest slår på provflaggan och av den sist.
-        kopior = re.findall(r"CREATE OR REPLACE FUNCTION public\.(zeus_selftest_\w+)\(\).*?\nAS \$\$(.*?)\$\$", sql, re.S)
+        # 222:s kopia har namnet citerat, så att driftflödet inte räknar den som ett av 252:s självtester (222 är inte
+        # i drift; provkörningen av kedjan 2026-11-07).
+        kopior = re.findall(r"CREATE OR REPLACE FUNCTION public\.\"?(zeus_selftest_\w+)\"?\(\).*?\nAS \$\$(.*?)\$\$", sql, re.S)
         self.assertEqual(len(kopior), 18)
         for namn, kropp in kopior:
             self.assertIn("perform set_config('zeus.smatak_prov', '1', true);", kropp, namn)
@@ -1150,6 +1152,7 @@ class Leverantorer(unittest.TestCase):
             self.assertIn("revoke all on function public.%s() from public, anon, authenticated" % namn, sql, namn)
         # 222 är inte i drift: dess självtest skapas bara där det redan finns.
         self.assertIn("if to_regprocedure('public.zeus_selftest_budget_hoj_222()') is not null then", sql)
+        self.assertIn('CREATE OR REPLACE FUNCTION public."zeus_selftest_budget_hoj_222"()', sql)
         self.assertIn("create or replace function zeus_selftest_inga_smatak_252()", sql)
         self.assertIn('"$DIR/inga_smatak_252.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
         status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
@@ -2125,5 +2128,6 @@ class KostnadOchMiljofel249(unittest.TestCase):
         sh = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
         self.assertIn('"$DIR/kostnad_miljo_249.sql"', sh)
         status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("249", status["ej_i_drift"])
+        # Håller också när kvittot för 249 har flyttat numret till i_drift.
+        self.assertIn("249", status["ej_i_drift"] + status["i_drift"])
         self.assertIn("249", status["driftordning"])

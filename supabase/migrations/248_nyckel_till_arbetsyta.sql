@@ -495,6 +495,10 @@ end $$;
 -- ================================================================ 3. självtest
 
 -- Kör: select * from zeus_selftest_nyckel_till_arbetsyta_248();  Varje fall rullas tillbaka. 17 fall.
+-- Värdena prövas i vault.decrypted_secrets, inte i vault.secrets.secret: i drift är secret chiffertext (torrkörningen
+-- 2026-11-07, run 42339822800, gav 16/17 i fall 16), och bara stubben i CI lagrar klartext. Självtestet läser bara
+-- sina egna testvärden och ger bara ok/fel; det är stängt för alla roller (nedan). tests/db/driftdata_248.sql kör
+-- det med en Vault som lagrar chiffertext.
 create or replace function zeus_selftest_nyckel_till_arbetsyta_248()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
@@ -662,7 +666,7 @@ begin
       end;
     end loop;
     msg := coalesce(msg, case when (select count(*) from zeus_secrets where label = 'selftest-248') <> 1 then 'en rad skrevs'
-                              when exists (select 1 from vault.secrets x where x.secret like '%obehorig%') then 'ett obehörigt byte skrev till Vault' end);
+                              when exists (select 1 from vault.decrypted_secrets x where x.decrypted_secret like '%obehorig%') then 'ett obehörigt byte skrev till Vault' end);
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
@@ -831,7 +835,7 @@ begin
     if msg is null and v is distinct from nytt then msg := 'projekt läser inte det nya värdet efter bytet i zeus'; end if;
     v := null;
     msg := coalesce(msg, case
-      when exists (select 1 from vault.secrets x where x.secret = varde) then 'det gamla värdet finns kvar i Vault'
+      when exists (select 1 from vault.decrypted_secrets x where x.decrypted_secret = varde) then 'det gamla värdet finns kvar i Vault'
       when (select count(*) from zeus_secrets where grupp_id = src.grupp_id and aktiv) <> 2 then 'gruppen har inte två aktiva rader'
       when exists (select 1 from zeus_secrets where grupp_id = src.grupp_id and aktiv and status <> 'okontrollerad') then 'en rad är inte okontrollerad efter bytet'
       when (select count(*) from zeus_secrets where kind = 'gemini_aistudio' and aktiv and label = 'selftest-248') <> 2 then 'bytet skapade en ny grupp'
@@ -841,7 +845,7 @@ begin
            or not (svar -> 'keys') @> jsonb_build_array(jsonb_build_object('id', ny.id, 'workspace_id', projekt_id, 'check', true)) then 'fel svar: ' || svar::text
       when svar2 <> svar then 'samma begäran gav ett annat svar'
       when n2 <> n then 'samma begäran skrev igen'
-      when exists (select 1 from vault.secrets x where x.secret like '%tredje%') then 'ett ändrat värde med samma begäran skrevs till Vault'
+      when exists (select 1 from vault.decrypted_secrets x where x.decrypted_secret like '%tredje%') then 'ett ändrat värde med samma begäran skrevs till Vault'
       -- Hashen: 64 hextecken, och inte värdets osaltade hash. Bara den här begärans sparade svar prövas.
       when h is null or h !~ '^[0-9a-f]{64}$'
            or h = encode(sha256(convert_to(nytt, 'UTF8')), 'hex') then 'begärans hash saknas, har fel format eller är värdets osaltade hash'
@@ -952,7 +956,7 @@ begin
     v := null;
     msg := coalesce(msg, case
       when (select aktiv from zeus_secrets where id = ny.id) then 'projekts egen nyckel är kvar aktiv'
-      when exists (select 1 from vault.secrets x where x.secret = 'sk-selftest248-egen-1111') then 'den egna nyckelns Vault-post skrevs inte över'
+      when exists (select 1 from vault.decrypted_secrets x where x.decrypted_secret = 'sk-selftest248-egen-1111') then 'den egna nyckelns Vault-post skrevs inte över'
       when (select count(*) from zeus_secret_audit a where a.secret_id = ny.id and a.handling = 'ersatt av kopia') <> 1 then 'ingen loggrad för den ersatta nyckeln'
       when exists (select 1 from zeus_secret_audit a where strpos(a.detalj, 'sk-selftest248-egen-1111') > 0 or strpos(a.detalj, varde) > 0) then 'ett värde hamnade i loggen'
       when (svar ->> 'replaced')::int <> 1 then 'svaret räknar inte den ersatta nyckeln: ' || svar::text
@@ -1071,8 +1075,8 @@ begin
     msg := coalesce(msg, case
       when not (select aktiv from zeus_secrets where id = ny.id) then 'den arkiverade arbetsytans rad inaktiverades'
       when not (select aktiv from zeus_secrets where id = src.id) then 'den aktiva arbetsytans rad inaktiverades'
-      when exists (select 1 from vault.secrets x where x.secret like '%arkiv-4826%') then 'det nya värdet skrevs till Vault'
-      when not exists (select 1 from vault.secrets x where x.id = src.vault_secret_id and x.secret = varde) then 'den delade Vault-posten ändrades'
+      when exists (select 1 from vault.decrypted_secrets x where x.decrypted_secret like '%arkiv-4826%') then 'det nya värdet skrevs till Vault'
+      when not exists (select 1 from vault.decrypted_secrets x where x.id = src.vault_secret_id and x.decrypted_secret = varde) then 'den delade Vault-posten ändrades'
       when (select count(*) from zeus_secret_audit) <> n then 'en loggrad skrevs trots spärren'
       when exists (select 1 from zeus_secret_requests where request_id = req) then 'begäran registrerades trots spärren'
     end);
@@ -1113,7 +1117,7 @@ begin
     select q.args_hash into h from zeus_secret_requests q where q.request_id = req;
     msg := coalesce(msg, case
       when (select count(*) from zeus_secrets) <> n or (select count(*) from vault.secrets) <> n2 then 'en upprepning skrev en rad eller Vault-post'
-      when exists (select 1 from vault.secrets x where x.secret like '%annat-6420%') then 'ett ändrat värde med samma id skrevs till Vault'
+      when exists (select 1 from vault.decrypted_secrets x where x.decrypted_secret like '%annat-6420%') then 'ett ändrat värde med samma id skrevs till Vault'
       when h is null or h !~ '^[0-9a-f]{64}$'
            or h = encode(sha256(convert_to(varde, 'UTF8')), 'hex') then 'sparandets hash saknas, har fel format eller är värdets osaltade hash'
       when (select strpos(q.svar::text, varde) > 0 from zeus_secret_requests q where q.request_id = req) then 'sparandets svar bär värdet'
@@ -1128,7 +1132,7 @@ begin
     exception when raise_exception then
       if sqlerrm <> 'zeus_spärr: p_request_id används redan för en annan begäran' then msg := coalesce(msg, 'fel spärr: ' || sqlerrm); end if;
     end;
-    if msg is null and ((select count(*) from zeus_secrets) <> n or exists (select 1 from vault.secrets x where x.secret like '%kopia-9182%')) then
+    if msg is null and ((select count(*) from zeus_secrets) <> n or exists (select 1 from vault.decrypted_secrets x where x.decrypted_secret like '%kopia-9182%')) then
       msg := 'sparandet med kopieringens id skrev ändå';
     end if;
     -- En begäran från före 248 (ingen args_hash) ger saved: true och skriver ingenting.
