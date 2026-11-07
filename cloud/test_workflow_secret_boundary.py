@@ -42,10 +42,11 @@ WORKFLOWS = {
         "placements": [("prepare", 2, "ZEUS_PRODUKTER_TOKEN")],
     },
     ".github/workflows/zeus-cloud-run.yml": {
-        # 172 (#287): korning_id in, cloud/v172_dispatch.py runs; same single secret in the same last step.
-        "blob": "4dce36e10cf2dbd016cf14465ae5d2be42273841",
-        "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY"}},
-        "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY")],
+        # 172 (#287): korning_id in, cloud/v172_dispatch.py runs; the secrets only in the same last step.
+        # 250: appens nyckel (Zeus byggare) för att planeraren ska läsa projektets privata repo.
+        "blob": "e5f93fbe3e4ad6e407874320d52ea09b6df734c2",
+        "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
+        "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY"), ("run_once", 7, "ZEUS_BYGGARE_APP_KEY")],
     },
     ".github/workflows/zeus-arbetslage-synk.yml": {
         # Steg 2 (2026-10-30): startar också när Kontrakt eller beslutskön blir klar; samma enda hemlighet.
