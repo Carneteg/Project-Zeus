@@ -111,7 +111,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.RUTT=RUTT;this.satt=(r)=>{aktuellRutt=RUTT[r];};this.drift=vyProjektDrift;this.uh=vyProjektUnderhuven;this.ekonomi=vyEkonomi;this.beslut=vyBeslut;'
     + 'this.anvand=uhAnvand;this.taBort=uhTaBort;this.ladda=uhLaddaUpp;this.rapport=uhOppnaRapport;this.uhLage=()=>({m:uhMeddelande});this.fdBeslut=fdBeslut;this.fdArgs=fdArgs;this.fdLage=()=>({osaker:fdOsaker,m:fdMeddelande});'
     + 'this.exHamta=exHamta;this.exLadda=exLaddaNer;this.exHtml=exHtml;this.exM=()=>exMeddelande;this.bst=bstSvara;this.summera=ekSummera;this.rapportHor=uhRapportHor;this.filnamn=uhFilnamn;'
-    + 'this.blNy=blNy;this.blM=()=>blMeddelande;', ctx);
+    + 'this.blNy=blNy;this.blM=(p)=>blMeddelanden.get(p)||"";this.valj=(p)=>{valtProjekt=p;};', ctx);
   return { ctx, filer, klickat, nod, anrop, fragor, fragorDb, skrivningar, lagrat, h: () => nbsp(nod('vy').innerHTML) };
 }
 
@@ -164,13 +164,16 @@ const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exportera
 
   // ---- Baslinje: en ny baslinje med zeus_projektanalys_igen (237) ----
   const ko = (extra = {}) => ({ project_id: P, behovs: false, pagaende_omgang: null, omgang: 2, djup: 'djup', hinder: null, orsak: 'forsta', ...extra });
-  const blData = (koRad = ko(), uppdrag = []) => ({ ...bas(), zeus_projekt_underlag_ko: koRad ? [koRad, { ...koRad, project_id: Q, behovs: true }] : [],
-    zeus_projektanalys: [{ project_id: P, version: 3, mall_version: 1, status: 'godkand', skapad_at: T }], agent_tasks: uppdrag });
+  const importerat = (pid, extra = {}) => ({ project_id: pid, repo: 'Carneteg/Polymorphic', slug: pid === P ? 'alfa' : 'beta', status: 'klar', importerad: true, sjalv: false, ...extra });
+  const blData = (koRad = ko(), uppdrag = [], infraRad = importerat(P)) => ({ ...bas(), zeus_projekt_underlag_ko: koRad ? [koRad, { ...koRad, project_id: Q, behovs: true }] : [],
+    zeus_projektanalys: [{ project_id: P, version: 3, mall_version: 1, status: 'godkand', skapad_at: T }], agent_tasks: uppdrag,
+    zeus_projekt_infra: [...(infraRad ? [infraRad] : []), importerat(Q)] });
+  const oppna = async (x, pid = P) => { x.ctx.satt('projekt/underhuven'); x.ctx.valj(pid); await x.ctx.uh(pid); };
   const igen = (x) => x.anrop.filter(([n]) => n === 'zeus_projektanalys_igen');
   const blKnapp = (x) => (x.h().match(/<button type="button" data-bl-ny="[^"]*"[^>]*>/) || [''])[0];
   const okSvar = (a) => ({ data: { project_id: a.p_projekt, status: 'underlag_begart' }, error: null });
   // Kortet står i Under huven med senaste rapporten och läsdjupet; knappen är öppen när inget väntar.
-  s = setup(blData(), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(blData(), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
   assert(s.h().includes('id="blBaslinje"') && s.h().includes('version <b>3</b> med mall v1, godkänd'), 'senaste baslinjen visas');
   assert(s.h().includes('Läsdjup: djup (alla textfiler)'), 'läsdjupet visas');
   assert(blKnapp(s).includes('data-bl-ny="' + P + '"') && !blKnapp(s).includes('disabled'), 'knappen är öppen');
@@ -181,13 +184,13 @@ const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exportera
   assert.equal(s.fragor.length, 1, 'en bekräftelse');
   const fr = s.fragor[0];
   assert(fr.includes('läser repot igen med samma läsdjup (djup)') && fr.includes('ungefär 15 kr') && fr.includes('nästa körning (varje timme)') && fr.includes('aktiva mallen'), 'bekräftelsen: ' + fr);
-  assert(s.ctx.blM().text.includes('En ny baslinje är beställd') && s.nod('toast').textContent === 'En ny baslinje är beställd.', 'kvittot och toasten');
+  assert(s.ctx.blM(P).includes('En ny baslinje är beställd') && s.nod('toast').textContent === 'En ny baslinje är beställd.', 'kvittot och toasten');
   // Avbruten bekräftelse: inget anrop.
-  s = setup(blData(), { confirmSvar: false, rpcSvar: { zeus_projektanalys_igen: okSvar } }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(blData(), { confirmSvar: false, rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
   assert.equal(await s.ctx.blNy(P), false);
   assert.equal(s.fragor.length, 1, 'frågan ställdes');
   assert.equal(igen(s).length, 0, 'avbruten bekräftelse anropar inte');
-  assert(s.ctx.blM().text.includes('Ingen ny baslinje beställdes'), 'avbrottet sägs ut');
+  assert(s.ctx.blM(P).includes('Ingen ny baslinje beställdes'), 'avbrottet sägs ut');
   // Spärrad medan en läsning är beställd, pågår eller en analys väntar: ingen fråga och inget anrop.
   for (const [namn, d, text] of [
     ['beställd läsning', blData(ko({ behovs: true })), 'startar vid nästa körning'],
@@ -195,30 +198,96 @@ const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exportera
     ['väntande analys', blData(ko(), [{ id: U(88), goal: '[TEXTLÄGE] [PROJEKTANALYS ' + P + '] omgång 2 mall 2 …', status: 'pending' }]), 'Analysen av den senaste läsningen pågår'],
     ['projekt utan baslinje', blData(null), 'följer inte baslinjen'],
   ]) {
-    s = setup(d, { rpcSvar: { zeus_projektanalys_igen: okSvar } }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+    s = setup(d, { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
     assert(blKnapp(s).includes('disabled') && s.h().includes(text), namn + ': spärrad med förklaring');
     assert.equal(await s.ctx.blNy(P), false);
     assert(!s.fragor.length && !igen(s).length, namn + ': ingen fråga och inget anrop');
   }
   // Ett annat projekts analysuppdrag eller ett avslutat uppdrag spärrar inte.
   s = setup(blData(ko(), [{ id: U(88), goal: '[TEXTLÄGE] [PROJEKTANALYS ' + Q + '] omgång 1', status: 'running' }, { id: U(89), goal: '[TEXTLÄGE] [PROJEKTANALYS ' + P + '] omgång 2', status: 'completed' }]));
-  s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  await oppna(s);
   assert(!blKnapp(s).includes('disabled'), 'bara projektets aktiva analys spärrar');
   // Kön går inte att läsa: knappen går att använda och databasens spärr gäller; spärrtexten visas utan prefix.
   s = setup(blData(), { felTabell: 'zeus_projekt_underlag_ko', rpcSvar: { zeus_projektanalys_igen: { data: null, error: { message: 'zeus_spärr: projektet följer inte baslinjen' } } } });
-  s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  await oppna(s);
   assert(!blKnapp(s).includes('disabled') && s.h().includes('Läsningskön kunde inte läsas'), 'okänt läge: öppen knapp och förklaring');
   assert.equal(await s.ctx.blNy(P), false);
   assert.equal(igen(s).length, 1);
-  assert(s.ctx.blM().text === 'Nekades: projektet följer inte baslinjen' && s.h().includes('Nekades: projektet följer inte baslinjen'), 'spärren utan prefix: ' + s.ctx.blM().text);
+  assert(s.ctx.blM(P) === 'Nekades: projektet följer inte baslinjen' && s.h().includes('Nekades: projektet följer inte baslinjen'), 'spärren utan prefix: ' + s.ctx.blM(P));
   // Ett svar som gäller ett annat projekt bekräftar inget.
-  s = setup(blData(), { rpcSvar: { zeus_projektanalys_igen: { data: { project_id: Q, status: 'underlag_begart' }, error: null } } }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  s = setup(blData(), { rpcSvar: { zeus_projektanalys_igen: { data: { project_id: Q, status: 'underlag_begart' }, error: null } } }); await oppna(s);
   assert.equal(await s.ctx.blNy(P), false);
-  assert(s.ctx.blM().text.includes('kunde inte bekräftas'), 'obekräftat svar');
+  assert(s.ctx.blM(P).includes('kunde inte bekräftas'), 'obekräftat svar');
   // Ett ogiltigt projekt-id skickas aldrig.
   s = setup(blData());
   assert.equal(await s.ctx.blNy('javascript:x'), false);
   assert(!igen(s).length && !s.fragor.length, 'inget anrop med ogiltigt id');
   assert(!s.skrivningar.length, 'kortet skriver aldrig i tabeller');
+
+  // ---- Qodo #634: ägaren byter projekt medan anropet pågår ----
+  {
+    let svara;
+    s = setup(blData(), { rpcSvar: { zeus_projektanalys_igen: (a) => new Promise((r) => { svara = () => r(okSvar(a)); }) } });
+    await oppna(s);
+    const pagar = s.ctx.blNy(P);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(igen(s).length, 1, 'anropet har gått ut');
+    assert.equal(s.nod('blStatus').textContent, 'Beställer en ny baslinje…', 'status i det öppna projektets kort');
+    await oppna(s, Q);
+    assert(s.h().includes('data-bl-ny="' + Q + '"'), 'Beta visas');
+    const lasningarP = () => s.fragorDb.filter(([t, q]) => t === 'zeus_projekt_underlag_ko' && q.filter.some(([, c, v]) => c === 'project_id' && v === P)).length;
+    const fore = lasningarP();
+    svara(); assert.equal(await pagar, true);
+    assert(s.h().includes('data-bl-ny="' + Q + '"') && !s.h().includes('data-bl-ny="' + P + '"'), 'Betas vy står kvar, Alfa ritas inte över den');
+    assert.equal(lasningarP(), fore, 'Alfa läses inte om när Beta visas');
+    assert.equal(s.nod('blStatus').textContent, 'Beställer en ny baslinje…', 'Alfas kvitto skrivs inte i Betas kort');
+    assert(!s.h().includes('En ny baslinje är beställd'), 'Betas kort har inte Alfas meddelande');
+    assert(s.ctx.blM(P).startsWith('En ny baslinje är beställd') && s.ctx.blM(Q) === '', 'meddelandet sparas per projekt');
+    // Tillbaka i Alfa: det sparade kvittot står i kortet.
+    await oppna(s, P);
+    assert(s.h().includes('id="blStatus">En ny baslinje är beställd'), 'Alfas kvitto visas när kortet ritas igen');
+    // Samma sak när anropet nekas: Betas kort ritas inte om med Alfas fel.
+    s = setup(blData(), { rpcSvar: { zeus_projektanalys_igen: (a) => new Promise((r) => { svara = () => r({ data: null, error: { message: 'zeus_spärr: bara ägaren begär en ny baslinje' } }); }) } });
+    await oppna(s);
+    const nekas = s.ctx.blNy(P);
+    await new Promise((r) => setImmediate(r));
+    await oppna(s, Q);
+    svara(); assert.equal(await nekas, false);
+    assert(!s.h().includes('Nekades') && s.h().includes('data-bl-ny="' + Q + '"'), 'felet hamnar inte i Betas kort');
+    await oppna(s, P);
+    assert(s.h().includes('Nekades: bara ägaren begär en ny baslinje'), 'felet står i Alfas kort');
+  }
+
+  // ---- Qodo #634: inget att läsa spärrar knappen; texten följer källan ----
+  const utanFiler = (d) => { d.zeus_projektfil_status.forEach((f) => { f.anvand_i_ai = false; }); return d; };
+  for (const [namn, infraRad] of [
+    ['inget repo', null],
+    ['det delade repot', importerat(P, { repo: 'Carneteg/zeus-produkter', importerad: false })],
+    ['Zeus eget repo', importerat(P, { repo: 'zeus-org/alfa', importerad: false, sjalv: true })],
+    ['eget repo som inte är klart', importerat(P, { repo: 'zeus-org/alfa', importerad: false, status: 'vantar' })],
+  ]) {
+    s = setup(utanFiler(blData(ko(), [], infraRad)), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
+    assert(blKnapp(s).includes('disabled') && s.h().includes('Det finns inget att läsa'), namn + ': spärrad med skälet');
+    assert.equal(await s.ctx.blNy(P), false);
+    assert(!s.fragor.length && !igen(s).length, namn + ': ingen fråga och inget anrop');
+  }
+  // Ett eget klart repo i organisationen räcker.
+  s = setup(utanFiler(blData(ko(), [], importerat(P, { repo: 'zeus-org/alfa', importerad: false }))), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
+  assert(!blKnapp(s).includes('disabled'), 'eget repo: öppen');
+  // Bara en aktiv projektfil: öppen, och frågan säger projektfilerna.
+  s = setup(blData(ko(), [], null), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
+  assert(!blKnapp(s).includes('disabled'), 'en aktiv ägarfil räcker');
+  assert.equal(await s.ctx.blNy(P), true);
+  assert(s.fragor[0].includes('läser projektfilerna igen'), 'frågan nämner projektfilerna');
+  // Importerat repo vars åtkomst inte är verifierad: ingen utfästelse om nästa körning.
+  s = setup(blData(ko(), [], importerat(P, { status: 'vantar' })), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
+  assert.equal(await s.ctx.blNy(P), true);
+  assert(s.fragor[0].includes('när appens åtkomst till repot är verifierad') && !s.fragor[0].includes('nästa körning'), 'frågan: ' + s.fragor[0]);
+  assert(s.ctx.blM(P).includes('när appens åtkomst till repot är verifierad') && !s.ctx.blM(P).includes('nästa körning'), 'kvittot: ' + s.ctx.blM(P));
+  // Byggplatsen går inte att läsa: öppen, och texten säger att läsningen kräver något att läsa.
+  s = setup(utanFiler(blData()), { felTabell: 'zeus_projekt_infra', rpcSvar: { zeus_projektanalys_igen: okSvar } }); await oppna(s);
+  assert(!blKnapp(s).includes('disabled') && s.h().includes('kunde inte avgöras'), 'okänd källa: öppen med förklaring');
+  assert.equal(await s.ctx.blNy(P), true);
+  assert(s.fragor[0].includes('när det finns något att läsa'), 'okänd källa: ärlig fråga');
   console.log('test-v3-export: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
