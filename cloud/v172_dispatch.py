@@ -24,21 +24,59 @@ def _cancel(signum, frame):
 
 
 def task_state(db, task_id):
-    """(status, forsok, claimed_by) for the task, or None when it cannot be read."""
+    """Task state and bounded failure evidence, or None when it cannot be read."""
     try:
-        rows = db.table("agent_tasks").select("status,forsok,claimed_by").eq("id", task_id).execute().data
+        rows = (
+            db.table("agent_tasks")
+            .select("status,forsok,claimed_by,error,result")
+            .eq("id", task_id)
+            .execute()
+            .data
+        )
     except Exception:
         return None
     if not rows:
         return None
     r = rows[0]
-    return r.get("status"), r.get("forsok"), r.get("claimed_by")
+    return {
+        "status": r.get("status"),
+        "forsok": r.get("forsok"),
+        "claimed_by": r.get("claimed_by"),
+        "error": str(r.get("error") or "")[:4000],
+        "result": str(r.get("result") or "")[:4000],
+    }
+
+
+def typed_reason(state, code=0):
+    """Stable, non-secret reason for Cockpit; never return provider text."""
+    if not state:
+        return "runtime_fel"
+    evidence = (state.get("error", "") + "\n" + state.get("result", "")).lower()
+    if "ingen_modell" in evidence:
+        return "ingen_kompatibel_modell"
+    if "underlag_otillgangligt" in evidence or (
+        "agenten blev inte godkänd i verifieringen" in evidence
+        and any(x in evidence for x in ("repo_lista", "diffen kunde inte läsas", "underlag"))
+    ):
+        return "underlag_otillgangligt"
+    if "agenten blev inte godkänd i verifieringen" in evidence:
+        return "verifiering_underkand"
+    if "leverantor_fel" in evidence:
+        return "leverantor_fel"
+    if state.get("status") == "cancelled" and "avbrottskontroll" in evidence:
+        return "avbrottskontroll_fel"
+    return "runtime_fel"
 
 
 def never_claimed(before, after):
     """The task is still pending on the same attempt and no executor holds it."""
-    return (before is not None and after is not None and after[0] == "pending"
-            and after[1] == before[1] and after[2] in (None, ""))
+    return (
+        before is not None
+        and after is not None
+        and after.get("status") == "pending"
+        and after.get("forsok") == before.get("forsok")
+        and after.get("claimed_by") in (None, "")
+    )
 
 
 def main():
@@ -48,8 +86,10 @@ def main():
         print("Invalid korning_id or GitHub run id", file=sys.stderr)
         return 64
 
-    db = create_client(os.environ["SUPABASE_URL"].strip(),
-                       os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip())
+    db = create_client(
+        os.environ["SUPABASE_URL"].strip(),
+        os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip(),
+    )
     started = db.rpc("zeus_moln_start", {
         "p_korning": korning_id,
         "p_github_run_id": run_id,
@@ -69,8 +109,13 @@ def main():
     try:
         child = subprocess.Popen([sys.executable, "cloud_runtime.py"], env=env)
         code = child.wait()
+        after = task_state(db, task_id)
         if code:
-            outcome, reason = "misslyckad", "runtime_fel"
+            outcome, reason = "misslyckad", typed_reason(after, code)
+        elif after and after.get("status") == "failed":
+            outcome, reason = "misslyckad", typed_reason(after, code)
+        elif after and after.get("status") == "cancelled":
+            outcome, reason = "avbruten", typed_reason(after, code)
     except Cancelled:
         outcome, reason, code = "avbruten", "avbruten", 130
         if child is not None and child.poll() is None:
@@ -82,7 +127,8 @@ def main():
     except Exception:
         outcome, reason, code = "misslyckad", "runtime_fel", 1
     finally:
-        if never_claimed(before, task_state(db, task_id)):
+        after = task_state(db, task_id)
+        if never_claimed(before, after):
             outcome, reason = "avbruten", "ej_claimad"
         seconds = max(0, min(86400, int(time.monotonic() - began)))
         db.rpc("zeus_moln_klar", {
