@@ -14,6 +14,10 @@ begin
     raise exception 'mutationen hittar inte texten exakt en gång i %: %', p_fn, p_gammal;
   end if;
   execute replace(v_def, p_gammal, p_ny);
+  -- Planerna som självtestet sparade i sessionen (konstanter ur immutable-funktioner som zeus_glob_stjarna) gäller inte
+  -- längre efter mutationen; de görs om. Efter 265 låg en sådan plan kvar från förra provet i samma session, och
+  -- mutationen av zeus_glob_stjarna syntes inte.
+  discard plans;
   if p_agare then
     grant execute on function zeus_selftest_projektimport_237() to authenticator;
     execute 'set local session authorization authenticator';
