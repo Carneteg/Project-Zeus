@@ -17,7 +17,7 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 [`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
 regel om hur planen får användas (nedan).
 
-**Senast uppdaterad:** 2026-11-07, main `8c093def`.
+**Senast uppdaterad:** 2026-11-07, main `32e7696e`.
 
 ## Fungerar (i drift)
 
@@ -37,8 +37,8 @@ regel om hur planen får användas (nedan).
 | 4 | 248 | Ägaren kopierar en nyckel till en annan arbetsyta utan att se värdet |
 | 5 | 249 | Kostnad per order är summan av alla försök; miljöfel räknas inte mot modellen |
 | 6 | 251 | Nästa åtgärd vid fel: en utredningsorder i stället för stopp |
-| 7 | 252 | Molnkostnaden räknas in i det gemensamma månadstaket |
-| 8 | 250 | Planeraren läser projektets repo; en saknad källa blir ett uppdrag, inte ett avslag |
+| 7 | 250 | Planeraren läser projektets repo; en saknad källa blir ett uppdrag, inte ett avslag |
+| 8 | 252 | Molnkostnaden räknas in i det gemensamma månadstaket |
 | 9 | 253 | Beslutskön bara för affärsbeslut och ägaråtgärder; tekniska händelser blir ärenden |
 
 Ordningen är den som självtesterna har provkört (`tests/db/selftest.sh`: 251 före 250, 252 före 253). 253 körs sist
@@ -47,17 +47,19 @@ och 253 spärrar om 252 saknas.
 
 **Hur de kommer i drift:** genom workflowet i PR #596 (`zeus-drift-godkand.yml`). Varje körning gör en
 torrkörning, väntar på Tobias godkännande i GitHub-miljön `zeus-drift`, kör migrationen, självtesterna och
-advisors, och öppnar en kvitto-PR. Läget för #596: den oberoende granskningen gav NACK på `c4b3aad5`
-(torrkörningen rullar inte tillbaka om en fil har en egen `commit`), och rättningarna byggs. Därefter en ny
-oberoende granskning; workflowet är C-listat, så Tobias mergar.
+advisors, och öppnar en kvitto-PR. Läget för #596: två oberoende granskningar har gett NACK (`c4b3aad5`:
+torrkörningen rullade inte tillbaka en fil med egen `commit`; `4cb86887`: ett tappat anslutningsfel under
+körningen gav inget kvitto). Rättningarna av den andra byggs. Därefter en ny oberoende granskning; workflowet
+är C-listat, så Tobias mergar.
 
 ## Väntar på Tobias
 
-1. Merga #596 när den har ACK och grön CI (eller säg "merge 596").
-2. Miljön `zeus-drift` i GitHub (Settings → Environments): Carneteg som obligatorisk granskare, bara grenen
+1. Merga #598 (pekarna till den här filen i `AGENTS.md` och `CLAUDE.md`; ACK och grön CI, C-listad).
+2. Merga #596 när den har ACK och grön CI (eller säg "merge 596").
+3. Miljön `zeus-drift` i GitHub (Settings → Environments): Carneteg som obligatorisk granskare, bara grenen
    `main`, och `SUPABASE_ACCESS_TOKEN` som miljöhemlighet.
-3. Godkänn varje körning i ordningen ovan, och svara ja på `drift_migration` före 253.
-4. Appens id och nyckel för Zeus byggare i miljön `zeus-cloud`, så att 250 kan läsa privata projektrepon.
+4. Godkänn varje körning i ordningen ovan, och svara ja på `drift_migration` före 253.
+5. Appens id och nyckel för Zeus byggare i miljön `zeus-cloud`, så att 250 kan läsa privata projektrepon.
 
 ## Nästa steg
 
