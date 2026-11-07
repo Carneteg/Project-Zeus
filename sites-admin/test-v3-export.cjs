@@ -1,6 +1,7 @@
 // Kommandobryggan v3, paritet C etapp B: export av cellens data i Under huven (zeus_projekt_export, 219).
 // Argument och svar prövas mot kontrakten, en fil skapas bara av ett svar för exakt det öppna projektet och
-// aldrig med Stripe-kontots id. Kör den byggda sidan i en vm med samma låtsasklient som test-v3-paritet-b.cjs.
+// aldrig med Stripe-kontots id. Kortet Baslinje i Under huven (zeus_projektanalys_igen, 237): anropet går bara
+// ut efter bekräftelsen, med det öppna projektets id, och knappen är spärrad medan en läsning eller analys väntar. Kör den byggda sidan i en vm med samma låtsasklient som test-v3-paritet-b.cjs.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
@@ -65,12 +66,13 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
       select(c, o) { if (q.kol === null) q.kol = c; if (o?.count) q.count = true; return k; }, order() { return k; }, limit(n) { q.limit = n; return k; },
       eq(c, v) { q.filter.push(['eq', c, v]); return k; }, in(c, v) { q.filter.push(['in', c, v]); return k; },
       gte(c, v) { q.filter.push(['gte', c, v]); return k; }, lt(c, v) { q.filter.push(['lt', c, v]); return k; },
-      ilike(c, v) { q.filter.push(['ilike', c, v]); return k; }, range(a, b) { q.range = [a, b]; return k; },
+      ilike(c, v) { q.filter.push(['ilike', c, v]); return k; }, like(c, v) { q.filter.push(['like', c, v]); return k; }, range(a, b) { q.range = [a, b]; return k; },
       update(v) { q.upd = v; return k; },
       then(f, r) {
         fragorDb.push([tabell, q]);
         if (tabell === felTabell) return Promise.resolve({ data: null, error: { message: 'nej' } }).then(f, r);
         const passar = (x) => q.filter.every(([op, c, v]) => op === 'in' ? v.includes(x[c]) : op === 'eq' ? x[c] === v : op === 'gte' ? x[c] >= v : op === 'lt' ? x[c] < v
+          : op === 'like' ? String(x[c]).startsWith(String(v).replace(/%$/, ''))
           : String(x[c]).toLowerCase().includes(String(v).replace(/%/g, '').toLowerCase()));
         let rader = (data[tabell] || []).filter(passar);
         if (q.upd) { skrivningar.push([tabell, q.upd, q.filter]); rader = rader.map((x) => Object.assign(x, q.upd)).map((x) => ({ id: x.id, status: x.status })); }
@@ -108,7 +110,8 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.RUTT=RUTT;this.satt=(r)=>{aktuellRutt=RUTT[r];};this.drift=vyProjektDrift;this.uh=vyProjektUnderhuven;this.ekonomi=vyEkonomi;this.beslut=vyBeslut;'
     + 'this.anvand=uhAnvand;this.taBort=uhTaBort;this.ladda=uhLaddaUpp;this.rapport=uhOppnaRapport;this.uhLage=()=>({m:uhMeddelande});this.fdBeslut=fdBeslut;this.fdArgs=fdArgs;this.fdLage=()=>({osaker:fdOsaker,m:fdMeddelande});'
-    + 'this.exHamta=exHamta;this.exLadda=exLaddaNer;this.exHtml=exHtml;this.exM=()=>exMeddelande;this.bst=bstSvara;this.summera=ekSummera;this.rapportHor=uhRapportHor;this.filnamn=uhFilnamn;', ctx);
+    + 'this.exHamta=exHamta;this.exLadda=exLaddaNer;this.exHtml=exHtml;this.exM=()=>exMeddelande;this.bst=bstSvara;this.summera=ekSummera;this.rapportHor=uhRapportHor;this.filnamn=uhFilnamn;'
+    + 'this.blNy=blNy;this.blM=()=>blMeddelande;', ctx);
   return { ctx, filer, klickat, nod, anrop, fragor, fragorDb, skrivningar, lagrat, h: () => nbsp(nod('vy').innerHTML) };
 }
 
@@ -158,5 +161,64 @@ const exportSvar = (pid, extra = {}) => ({ schema: 1, project_id: pid, exportera
   assert.equal(await s.ctx.exLadda(P), true);
   assert.deepEqual(s.klickat, ['zeus-' + P.slice(0, 8) + '-2026-11-04.json'], 'osäker slug byts mot id');
   assert(!s.skrivningar.length, 'exporten skriver aldrig');
+
+  // ---- Baslinje: en ny baslinje med zeus_projektanalys_igen (237) ----
+  const ko = (extra = {}) => ({ project_id: P, behovs: false, pagaende_omgang: null, omgang: 2, djup: 'djup', hinder: null, orsak: 'forsta', ...extra });
+  const blData = (koRad = ko(), uppdrag = []) => ({ ...bas(), zeus_projekt_underlag_ko: koRad ? [koRad, { ...koRad, project_id: Q, behovs: true }] : [],
+    zeus_projektanalys: [{ project_id: P, version: 3, mall_version: 1, status: 'godkand', skapad_at: T }], agent_tasks: uppdrag });
+  const igen = (x) => x.anrop.filter(([n]) => n === 'zeus_projektanalys_igen');
+  const blKnapp = (x) => (x.h().match(/<button type="button" data-bl-ny="[^"]*"[^>]*>/) || [''])[0];
+  const okSvar = (a) => ({ data: { project_id: a.p_projekt, status: 'underlag_begart' }, error: null });
+  // Kortet står i Under huven med senaste rapporten och läsdjupet; knappen är öppen när inget väntar.
+  s = setup(blData(), { rpcSvar: { zeus_projektanalys_igen: okSvar } }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  assert(s.h().includes('id="blBaslinje"') && s.h().includes('version <b>3</b> med mall v1, godkänd'), 'senaste baslinjen visas');
+  assert(s.h().includes('Läsdjup: djup (alla textfiler)'), 'läsdjupet visas');
+  assert(blKnapp(s).includes('data-bl-ny="' + P + '"') && !blKnapp(s).includes('disabled'), 'knappen är öppen');
+  assert(s.h().includes('>Starta ny baslinje</button>'), 'knappens text');
+  // Bekräftat: anropet går ut med projektets id, och bekräftelsen säger läsdjup, kostnad och när det startar.
+  assert.equal(await s.ctx.blNy(P), true);
+  assert.deepEqual(igen(s).map(([, a]) => a), [{ p_projekt: P }], 'rätt RPC och argument');
+  assert.equal(s.fragor.length, 1, 'en bekräftelse');
+  const fr = s.fragor[0];
+  assert(fr.includes('läser repot igen med samma läsdjup (djup)') && fr.includes('ungefär 15 kr') && fr.includes('nästa körning (varje timme)') && fr.includes('aktiva mallen'), 'bekräftelsen: ' + fr);
+  assert(s.ctx.blM().text.includes('En ny baslinje är beställd') && s.nod('toast').textContent === 'En ny baslinje är beställd.', 'kvittot och toasten');
+  // Avbruten bekräftelse: inget anrop.
+  s = setup(blData(), { confirmSvar: false, rpcSvar: { zeus_projektanalys_igen: okSvar } }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  assert.equal(await s.ctx.blNy(P), false);
+  assert.equal(s.fragor.length, 1, 'frågan ställdes');
+  assert.equal(igen(s).length, 0, 'avbruten bekräftelse anropar inte');
+  assert(s.ctx.blM().text.includes('Ingen ny baslinje beställdes'), 'avbrottet sägs ut');
+  // Spärrad medan en läsning är beställd, pågår eller en analys väntar: ingen fråga och inget anrop.
+  for (const [namn, d, text] of [
+    ['beställd läsning', blData(ko({ behovs: true })), 'startar vid nästa körning'],
+    ['pågående läsning', blData(ko({ pagaende_omgang: 3 })), 'läser repot nu (omgång 3)'],
+    ['väntande analys', blData(ko(), [{ id: U(88), goal: '[TEXTLÄGE] [PROJEKTANALYS ' + P + '] omgång 2 mall 2 …', status: 'pending' }]), 'Analysen av den senaste läsningen pågår'],
+    ['projekt utan baslinje', blData(null), 'följer inte baslinjen'],
+  ]) {
+    s = setup(d, { rpcSvar: { zeus_projektanalys_igen: okSvar } }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+    assert(blKnapp(s).includes('disabled') && s.h().includes(text), namn + ': spärrad med förklaring');
+    assert.equal(await s.ctx.blNy(P), false);
+    assert(!s.fragor.length && !igen(s).length, namn + ': ingen fråga och inget anrop');
+  }
+  // Ett annat projekts analysuppdrag eller ett avslutat uppdrag spärrar inte.
+  s = setup(blData(ko(), [{ id: U(88), goal: '[TEXTLÄGE] [PROJEKTANALYS ' + Q + '] omgång 1', status: 'running' }, { id: U(89), goal: '[TEXTLÄGE] [PROJEKTANALYS ' + P + '] omgång 2', status: 'completed' }]));
+  s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  assert(!blKnapp(s).includes('disabled'), 'bara projektets aktiva analys spärrar');
+  // Kön går inte att läsa: knappen går att använda och databasens spärr gäller; spärrtexten visas utan prefix.
+  s = setup(blData(), { felTabell: 'zeus_projekt_underlag_ko', rpcSvar: { zeus_projektanalys_igen: { data: null, error: { message: 'zeus_spärr: projektet följer inte baslinjen' } } } });
+  s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  assert(!blKnapp(s).includes('disabled') && s.h().includes('Läsningskön kunde inte läsas'), 'okänt läge: öppen knapp och förklaring');
+  assert.equal(await s.ctx.blNy(P), false);
+  assert.equal(igen(s).length, 1);
+  assert(s.ctx.blM().text === 'Nekades: projektet följer inte baslinjen' && s.h().includes('Nekades: projektet följer inte baslinjen'), 'spärren utan prefix: ' + s.ctx.blM().text);
+  // Ett svar som gäller ett annat projekt bekräftar inget.
+  s = setup(blData(), { rpcSvar: { zeus_projektanalys_igen: { data: { project_id: Q, status: 'underlag_begart' }, error: null } } }); s.ctx.satt('projekt/underhuven'); await s.ctx.uh(P);
+  assert.equal(await s.ctx.blNy(P), false);
+  assert(s.ctx.blM().text.includes('kunde inte bekräftas'), 'obekräftat svar');
+  // Ett ogiltigt projekt-id skickas aldrig.
+  s = setup(blData());
+  assert.equal(await s.ctx.blNy('javascript:x'), false);
+  assert(!igen(s).length && !s.fragor.length, 'inget anrop med ogiltigt id');
+  assert(!s.skrivningar.length, 'kortet skriver aldrig i tabeller');
   console.log('test-v3-export: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
