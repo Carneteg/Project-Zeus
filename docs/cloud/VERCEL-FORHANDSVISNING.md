@@ -153,3 +153,17 @@ Felraden i deploy-steget säger vilket projekt och vad. Värden visas aldrig.
 
 Återkalla token under **Tokens** i Vercel om den läcker eller inte behövs längre. Jobbet blir då grönt med
 notisen om den också tas bort ur miljön, annars rött i statusen.
+
+## Byggkostnad (Tobias 2026-11-07)
+
+Vercels räkning 31 okt–6 nov var 38,43 USD, varav 28,64 USD (75 %) byggminuter; funktioner och trafik kostade 0.
+Varje push till en `claude/*`-gren byggde förhandsvisningar för alla tre projekten, även de statiska `admin` och
+`ship`. Därför:
+
+- `admin/vercel.json` och `ship/vercel.json` har också `"claude/*": false`. Kommandobryggan (`sites-admin`)
+  behåller förhandsvisningen för `claude/*`, eftersom den används i granskningen.
+- Alla tre har `ignoreCommand`: `git diff --quiet HEAD^ HEAD -- .` (för `sites-admin` även `../contracts`, som
+  `build.mjs` läser). Vercel hoppar över bygget när kommandot avslutas med 0, alltså när senaste commiten inte
+  rör projektets filer. Saknas `HEAD^` blir felkoden inte 0 och Vercel bygger som förut.
+- Gäller Vercels Git-deploy. Workflowets CLI-deploy för `zeus/*` påverkas inte.
+- Byggmaskinen (Settings → Build) ställs av ägaren i Vercel; Claudes Vercel-koppling når inte projekten.

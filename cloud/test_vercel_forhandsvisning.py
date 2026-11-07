@@ -250,8 +250,35 @@ class VercelJson(unittest.TestCase):
                 self.assertIs(regler["zeus/b-*"], False)
                 # Vercel deployar om minst en matchande regel är true; ingen regel får vara true eller täcka main.
                 self.assertEqual(set(regler.values()), {False})
-                self.assertTrue(all(k.startswith("zeus/") for k in regler))
+                # claude/* får stängas av för att spara byggminuter (Tobias 2026-11-07); inget annat prefix.
+                self.assertTrue(all(k.startswith(("zeus/", "claude/")) for k in regler))
+                self.assertNotIn("main", regler)
                 self.assertIn("headers", conf)
+
+    def test_bygget_hoppas_over_nar_projektets_filer_inte_andrats(self):
+        # Tobias 2026-11-07: byggminuter var 75 % av Vercel-kostnaden. Vercel hoppar över bygget när
+        # ignoreCommand avslutas med 0 (inget ändrat) och bygger annars, även när HEAD^ saknas.
+        vantat = {
+            "admin": "git diff --quiet HEAD^ HEAD -- .",
+            "ship": "git diff --quiet HEAD^ HEAD -- .",
+            # build.mjs läser ../contracts, så en kontraktsändring ska bygga om Kommandobryggan.
+            "sites-admin": "git diff --quiet HEAD^ HEAD -- . ../contracts",
+        }
+        self.assertEqual(sorted(vantat), sorted(ROTAR))
+        for rot, kommando in vantat.items():
+            with self.subTest(rot=rot):
+                conf = json.loads((ROOT / rot / "vercel.json").read_text(encoding="utf-8"))
+                self.assertEqual(conf.get("ignoreCommand"), kommando)
+
+    def test_admin_och_ship_bygger_inte_claude_grenar(self):
+        # Statiska sidor utan bygge: förhandsvisning per claude/*-push kostade byggminuter utan nytta.
+        # Kommandobryggan (sites-admin) behåller förhandsvisningen för granskning.
+        for rot in ("admin", "ship"):
+            with self.subTest(rot=rot):
+                conf = json.loads((ROOT / rot / "vercel.json").read_text(encoding="utf-8"))
+                self.assertIs(conf["git"]["deploymentEnabled"]["claude/*"], False)
+        conf = json.loads((ROOT / "sites-admin" / "vercel.json").read_text(encoding="utf-8"))
+        self.assertNotIn("claude/*", conf["git"]["deploymentEnabled"])
 
     def test_projekten_och_rotarna_hor_ihop(self):
         self.assertEqual(sorted(vf.PROJEKT), sorted(ROTAR))

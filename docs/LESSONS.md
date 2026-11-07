@@ -706,3 +706,10 @@ En regel som slutar med "Zeus slutar försöka" blir ett dött stopp när inget 
 ### 2026-11-06 — Ett läsfel i planeringen är ett uppdrag, inte en plan på gissningar (250)
 
 `fetch_url` läser GitHub utan nyckel, så ett privat projektrepo ger 404 och planeraren gissar sökvägar (Polymorphic v4). Läs projektets repo med appens läsnyckel vid en fast commit och spara trädet, så att sökvägarna kan prövas i databasen. Men en grind får inte bli en broms: ett läsfel ger ett åtkomstuppdrag och väntande koddelar (som planeras om), inte ett avslag, och ägaren frågas bara när bara han kan laga åtkomsten. Tester som kör `run_task` i en egen namnrymd (`cloud/test_runtime.py`) ser inte modulens konstanter; skriv markörer som literaler i `run_task`.
+
+### 2026-11-07 — Läs räkningen innan du byter plattform
+
+En plattform som "känns dyr" var dyr av ett skäl som ingen jämförelse tog upp: Vercels byggminuter (75 % av
+räkningen) från förhandsbyggen per `claude/*`-push, inte trafik eller funktioner. Hämta räkningen per tjänst
+(`list_billing_charges`, en vecka i taget, eftersom en månad överskrider verktygets gräns) innan en flytt
+föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`).

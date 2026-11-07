@@ -3,9 +3,11 @@
   "git": {
     "deploymentEnabled": {
       "zeus/b-*": false,
-      "zeus/*": false
+      "zeus/*": false,
+      "claude/*": false
     }
   },
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- .",
   "cleanUrls": true,
   "headers": [
     {

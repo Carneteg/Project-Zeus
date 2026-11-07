@@ -6,6 +6,7 @@
       "zeus/*": false
     }
   },
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../contracts",
   "headers": [
     {
       "source": "/(.*)",
