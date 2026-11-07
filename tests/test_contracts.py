@@ -2437,3 +2437,62 @@ class BaslinjenRyms263(unittest.TestCase):
         self.assertNotIn("[goal]", src)
         # Svarstaket höjs inte (växelns timeout på 120 s).
         self.assertIn("MAX_TOKENS = 16000\n", src)
+
+
+class Incidentverktyg266(unittest.TestCase):
+    """266: verktygsutredning får bevis och kan inte välja en inkompatibel modell."""
+
+    def setUp(self):
+        self.sql = (MIGRATIONS / "266_incidentverktyg.sql").read_text(encoding="utf-8")
+
+    def test_sparren_overst_c_listad_och_inga_dataandringar(self):
+        first = re.search(r"do \$ordning\$.*?end \$ordning\$;", self.sql, re.S)
+        self.assertIsNotNone(first)
+        self.assertIn("266 kräver 261", first.group(0))
+        self.assertNotRegex(self.sql[:first.start()], r"(?im)^(?!\s*--)\s*\S")
+        statements = re.sub(r"\$(\w*)\$.*?\$\1\$", "", self.sql, flags=re.S)
+        statements = "\n".join(
+            row for row in statements.splitlines() if not row.lstrip().startswith("--")
+        )
+        self.assertNotRegex(
+            statements,
+            r"(?i)\b(update|delete\s+from|insert\s+into|truncate|drop\s+(table|column|function))\b",
+        )
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("266", status["ej_i_drift"] + status["i_drift"])
+        self.assertTrue(status["driftordning"]["266"].startswith("[C-listad]"))
+
+    def test_modellgrinden_ar_uttrycklig_och_apiroller_saknar_rattighet(self):
+        for model in ("gpt-6.1-sol", "gpt-6-astra", "gpt-6.1-terra", "gpt-6-luna"):
+            self.assertIn(model, self.sql)
+        self.assertIn(
+            "zeus_utredning_verktygskompatibel(p_provider, p_model)",
+            self.sql,
+        )
+        self.assertNotRegex(self.sql, r"(?im)^\s*grant\b")
+        self.assertIn("create or replace function zeus_selftest_incidentverktyg_266()", self.sql)
+        self.assertIn('"$DIR/incidentverktyg_266.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
+
+    def test_worker_binder_skrivskyddat_underlag_utan_modellanrop_vid_fel(self):
+        worker = (REPO / "worker_v1_2.py").read_text(encoding="utf-8")
+        self.assertIn('[TEXTLÄGE] [KLASS:skriva] [UTREDNING ', worker)
+        self.assertIn("utredning_las.oppna(", worker)
+        self.assertIn('"status": "failed", "error": text, "result": text', worker)
+        self.assertIn("Inget modellanrop gjordes.", worker)
+        helper = (REPO / "cloud" / "utredning_las.py").read_text(encoding="utf-8")
+        self.assertIn('"pull_requests": "read"', helper)
+        self.assertNotRegex(helper, r'"(contents|pull_requests|checks|statuses|metadata)": "(write|admin)"')
+        self.assertIn("hemlig_sokvag(filename)", helper)
+
+    def test_cockpit_har_manskliga_felorsaker(self):
+        ui = (REPO / "sites-admin" / "v3" / "src" / "js" / "56a-karta-lage.js").read_text(encoding="utf-8")
+        expected = {
+            "ingen_kompatibel_modell": "ingen kompatibel modell",
+            "underlag_otillgangligt": "underlag saknas",
+            "verifiering_underkand": "verifieringen underkände",
+            "leverantor_fel": "leverantörsfel",
+            "avbrottskontroll_fel": "avbrottskontrollfel",
+        }
+        for code, label in expected.items():
+            self.assertIn(code + ":'" + label + "'", ui)
+
