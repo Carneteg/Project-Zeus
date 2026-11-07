@@ -1456,6 +1456,61 @@ class Leverantorer(unittest.TestCase):
         self.assertIn("262", status["ej_i_drift"] + status["i_drift"])
         self.assertIn("262", status["driftordning"])
 
+    def test_reservationer_slapps_264(self):
+        """Stillastående reservationer i växeln (262:s kontroll reservation, 11 rader i drift 2026-11-07) släpps som osaker
+        med oförändrat belopp, så att värsta fallet står kvar i totaltaket tills ägaren stämt av. Aldrig klar, aldrig 0 kr,
+        aldrig en borttagen rad. Svepet är beteendevakten (inget nytt cron-jobb). C-listad: rör reservationerna mot taket."""
+        sql = (MIGRATIONS / "264_reservationer_slapps.sql").read_text(encoding="utf-8")
+        self.assertIn("[C-listad", sql.splitlines()[1])
+        forsta = re.search(r"^do (\$\w*\$).*?^end \1;", sql, re.S | re.M)
+        self.assertIsNotNone(forsta)
+        for krav in ("264 kräver 262", "264 kräver 164:s uppdateringsgrind", "264 kräver 203"):
+            self.assertIn(krav, forsta.group(0))
+        self.assertNotRegex(sql[:forsta.start()], r"(?im)^(?!\s*--)\s*\S", "inget körs före spärren överst")
+
+        def kropp(text, start, slut="end $$;"):
+            i = text.index(start)
+            return text[i:text.index(slut, i)]
+
+        # 262:s beteendevakt kopierad i sin helhet; bara rader märkta 264 är tillagda.
+        start = "create or replace function zeus_beteendevakt_kor("
+        gammal = kropp((MIGRATIONS / "262_beteende.sql").read_text(encoding="utf-8"), start).splitlines()
+        ny = kropp(sql, start).splitlines()
+        self.assertEqual([r for r in gammal if r not in set(ny)], [])
+        tillagda = [r for r in ny if r not in set(gammal)]
+        self.assertTrue(tillagda and all("264" in r for r in tillagda), tillagda)
+        self.assertIn("perform zeus_reservation_slapp(p_omfang, p_nu);  -- 264", "\n".join(ny))
+        self.assertNotIn("cron.schedule", sql, "inget nytt cron-jobb")
+        # Släppet: bara reserverad, osaker med oförändrat belopp, låst med skip locked, loggat i zeus_sjalvandring.
+        slapp = kropp(sql, "create or replace function zeus_reservation_slapp(")
+        self.assertIn("where x.status = 'reserverad'", slapp)
+        self.assertIn("for update of x skip locked", slapp)
+        self.assertIn("update zeus_vaxel_log set status = 'osaker', fel = v_fel where id = l.id and status = 'reserverad';", slapp)
+        self.assertNotRegex(slapp, r"(?i)kostnad_sek\s*=|status\s*=\s*'klar'|delete\s+from", "beloppet står kvar och raden blir aldrig klar")
+        self.assertIn("insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)", slapp)
+        self.assertIn("least(coalesce(p_nu, now()), now())", slapp, "ett nu i framtiden godtas bara i provet")
+        self.assertIn("select greatest(\n    60,", kropp(sql, "create or replace function zeus_reservation_grans_min()", "$$;"))
+        # Uppdateringsgrinden (164) och avstämningen (163) ändras inte; bara engångsbehörighetens mål vidgas.
+        self.assertNotIn("function zeus_vaxel_update_guard", sql)
+        self.assertNotIn("function public.zeus_vaxel_avstam(", sql)
+        self.assertNotIn("function zeus_sjalvandring_angra", sql, "zeus_sjalvandring_angra skrivs om i öppna PR:er")
+        # Rättigheter: ångra bara för authenticated (is_admin), vakten bara för service_role; släppet för ingen API-roll.
+        self.assertEqual(sorted(re.findall(r"(?im)^grant execute on function (\w+)\([^)]*\) to (\w+);", sql)),
+                         [("zeus_beteendevakt_kor", "service_role"), ("zeus_reservation_angra", "authenticated")])
+        self.assertIn("if not public.is_admin() then", kropp(sql, "create or replace function zeus_reservation_angra("))
+        self.assertNotRegex(sql, r"(?i)grant [^;]*\b(insert|update|delete|all)\b[^;]* to ")
+        satser = re.sub(r"\$(\w*)\$.*?\$\1\$", "", sql, flags=re.S)
+        satser = "\n".join(r for r in satser.splitlines() if not r.lstrip().startswith("--"))
+        self.assertNotRegex(satser, r"(?i)\bdrop\s+(table|column|function|view)\b|\btruncate\b|\bdelete\s+from\b|\bupdate\s+\w+\s+set\b",
+                            "inga rader ändras vid installationen")
+        self.assertNotRegex(sql, r"(?i)\b(claude|gpt|gemini|mistral|deepseek|mimo|haiku|sonnet|opus|kimi|fable)-[0-9a-z]", "inga modell-id:n")
+        selftest = (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8")
+        self.assertIn('"$DIR/reservation_264.sql"', selftest)
+        self.assertIn('"$DIR/reservation_las_264.sh"', selftest)
+        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("264", status["ej_i_drift"] + status["i_drift"])
+        self.assertIn("C-listad", status["driftordning"]["264"])
+
     def test_zeus_egen_cell_kraver_slugen_i_varje_definition_228(self):
         """Granskningen av #546 (P2-1): varje migration som definierar zeus_ar_egen_cell kräver slugen project-zeus,
         så att den version som körs sist (228 eller 230, i vilken ordning som helst) alltid har kravet."""
