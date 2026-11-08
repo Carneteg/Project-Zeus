@@ -58,7 +58,7 @@ begin
       fel := fel || r.test || '; ';
     end if;
   end loop;
-  if n <> 7 then raise exception '266: självtestet gav % rader, väntade 7', n; end if;
+  if n <> 8 then raise exception '266: självtestet gav % rader, väntade 8', n; end if;
   if fel <> '' then raise exception '266: självtestet är rött: %', fel; end if;
 end $$;
 rollback;
@@ -123,4 +123,21 @@ begin
   end if;
 end $$;
 select 'bortkopplad grind fångas av verkligt modellval';
+rollback;
+
+-- Mutation D: okänd indata släpps igenom genom ett felaktigt coalesce-default.
+begin;
+do $$
+declare v_def text := pg_get_functiondef('zeus_utredning_verktygskompatibel(text,text)'::regprocedure);
+begin
+  if position('end, false)' in v_def) = 0 then
+    raise exception '266: mutationen saknar sitt coalesce-ankare';
+  end if;
+  execute replace(v_def, 'end, false)', 'end, true)');
+  if (select ok from zeus_selftest_incidentverktyg_266()
+       where test = 'saknad leverantör eller modell nekas') is not false then
+    raise exception '266: coalesce true fångades inte';
+  end if;
+end $$;
+select 'öppen null-standard fångas av 8';
 rollback;

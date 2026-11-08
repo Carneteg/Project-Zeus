@@ -268,13 +268,28 @@ else
   echo "mutationsprov 263: $n263/$v263"
   if [ "$n263" != "$v263" ]; then echo "mutationsprov 263: $n263 av $v263 mutationer fångades" >&2; fail=1; fi
 fi
-# 266: incidentutredaren väljer bara verktygskompatibel modell; verkligt urval, idempotens och tre mutationsprov.
+# 265: ägarens avsikt (Tobias 2026-11-07: fråga i stället för att gissa), idempotens och mutationsprov, och ägarens
+# riktiga väg (session_user authenticator) för svaret, zeus_avsikt_satt och Proceed. Antalen räknas som för 237 och 263.
+if ! m265=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/avsikt_265.sql" 2>&1); then echo "mutationsprov 265 misslyckades: $m265" >&2; fail=1
+else
+  n265=$(printf '%s\n' "$m265" | grep -c ' fångas av ' || true)
+  v265=$(grep -cE '^select pg_temp\.(rott|mutera265)\(' "$DIR/avsikt_265.sql")
+  echo "mutationsprov 265: $n265/$v265"
+  if [ "$n265" != "$v265" ]; then echo "mutationsprov 265: $n265 av $v265 mutationer fångades" >&2; fail=1; fi
+fi
+if ! a265=$(psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/avsikt_agare_265.sql" 2>&1); then echo "ägarens väg 265 misslyckades: $a265" >&2; fail=1
+else
+  r265=$(printf '%s\n' "$a265" | sed -n 's/.*ägarens väg 265: \([0-9]*\/[0-9]*\).*/\1/p' | tail -1)
+  echo "ägarens väg 265: ${r265:-okänt}"
+  if [ "$r265" != "13/13" ]; then echo "ägarens väg 265: fel antal ($r265)" >&2; fail=1; fi
+fi
+# 266: incidentutredaren väljer bara verktygskompatibel modell; verkligt urval, idempotens och fyra mutationsprov.
 if ! m266=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/incidentverktyg_266.sql"); then
   echo "mutationsprov 266 misslyckades" >&2; fail=1
 else
   n266=$(printf '%s\n' "$m266" | grep -c ' fångas av ' || true)
-  echo "mutationsprov 266: $n266/3"
-  if [ "$n266" != "3" ]; then echo "mutationsprov 266: $n266 av 3 mutationer fångades" >&2; fail=1; fi
+  echo "mutationsprov 266: $n266/4"
+  if [ "$n266" != "4" ]; then echo "mutationsprov 266: $n266 av 4 mutationer fångades" >&2; fail=1; fi
 fi
 # 240: byggvägen för ett importerat repo. Omkörningen (idempotens), ägarens riktiga väg (session_user authenticator)
 # och mutationsprov; antalen räknas som för 237.

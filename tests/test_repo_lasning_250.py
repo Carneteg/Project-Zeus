@@ -7,12 +7,11 @@ import sys
 import types
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_board_os as base  # stubbar skrivbordsmodulerna och laddar workern
 
-from cloud import repo_las, utredning_las
+from cloud import repo_las
 
 worker, agent, FakeDB, Res = base.worker, base.agent, base.FakeDB, base.Res
 REPO = Path(__file__).resolve().parents[1]
@@ -102,36 +101,6 @@ class Planeringen(unittest.TestCase):
         self.assertEqual(sparat[0]["sha"], SHA)
         self.assertEqual(sparat[-1]["lasta"], ["README.md"], "lästa filer sparas efter körningen")
         self.assertEqual(row["status"], "completed")
-
-    def test_incidentutredningen_far_det_bundna_skrivskyddade_underlaget(self):
-        goal = "[TEXTLÄGE] [KLASS:skriva] [UTREDNING abc] Utred PR #7."
-        reader = utredning_las.UtredningLasare(REPO, tracked=["README.md"], sha=SHA)
-        seen = {}
-
-        def run_agent(bound_goal, **kw):
-            seen["ops"] = set(kw["board_ops"])
-            self.assertIn(SHA, bound_goal)
-            self.assertIn("README.md", kw["board_ops"]["repo_lista"]({})["paths"])
-            self.assertTrue(kw["board_ops"]["repo_las"]({"sokvag": "README.md"})["success"])
-            return {"status": "completed", "summary": "ÅTGÄRD: VÄNTA\nORSAK: TEKNISK"}
-
-        db = DB()
-        with mock.patch.object(utredning_las, "oppna", return_value=reader) as oppna:
-            row = self.kor(db, run_agent, goal=goal)
-        oppna.assert_called_once_with(goal, root=REPO)
-        self.assertEqual(seen["ops"], {"repo_lista", "repo_las"})
-        self.assertEqual(self.sparat(db), [], "incidentbevis skriver inte planerarens kvitto")
-        self.assertEqual(row["status"], "completed")
-
-    def test_incidentens_atkomstfel_stoppar_fore_modellanropet_utan_hemlig_feltext(self):
-        goal = "[TEXTLÄGE] [KLASS:skriva] [UTREDNING abc] Utred PR #7."
-        runner = mock.Mock(side_effect=AssertionError("modellen får inte anropas"))
-        with mock.patch.object(utredning_las, "oppna", side_effect=RuntimeError("SYNTHETIC-SECRET")):
-            row = self.kor(DB(), runner, goal=goal)
-        runner.assert_not_called()
-        self.assertEqual(row["status"], "failed")
-        self.assertIn("underlag_otillgangligt", row["error"])
-        self.assertNotIn("SYNTHETIC-SECRET", str(row))
 
     def test_lasta_filer_sparas_aven_nar_korningen_kastar(self):
         """Qodo (medel): lästa filer sparas i en finally runt körningen, innan uppdraget markeras som misslyckat."""

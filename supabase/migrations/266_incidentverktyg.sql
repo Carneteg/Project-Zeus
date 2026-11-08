@@ -7,9 +7,10 @@
 -- som den driftsatta adaptern: OpenAI är tillåtet för verktygsutredningar bara när modellen finns i den uttryckliga
 -- Chat Completions-listan (nu gpt-6-luna). Andra leverantörer prövas som förut.
 --
--- Repo- och PR-beviset ligger i molnkoden i samma PR. Felkoderna ligger i cloud/v172_dispatch.py.
--- Driftordning: molnkoden från exakt samma head ska vara i main före migrationen. Ingen automatisk omkörning av
--- historiska 2/2-utredningar; de omprövas senare endast mot verifierat underlag.
+-- Avgränsad till rotorsak 1 i Tobias uppdrag 2026-11-08. Repo-läsning, reservkedja och adapterutbyggnad
+-- hanteras separat; inga moln-, worker- eller UI-ändringar ingår här. Listan kontraktsprövas mot core.ts.
+-- Driftgrindar: Supabase-gren, torrkörning, Claude ACK på exakt head, grön CI och Tobias uttryckliga ja.
+-- Ingen automatisk omkörning av historiska 2/2-utredningar.
 
 do $ordning$
 begin
@@ -22,7 +23,8 @@ end $ordning$;
 
 create or replace function zeus_utredning_verktygskompatibel(p_provider text, p_model text)
 returns boolean language sql immutable set search_path = public as $$
-  select coalesce(p_provider <> 'openai' or p_model = any(array['gpt-6-luna']::text[]), false)
+  select coalesce(case when p_provider is null or p_model is null then null
+    else p_provider <> 'openai' or p_model = any(array['gpt-6-luna']::text[]) end, false)
 $$;
 revoke all on function zeus_utredning_verktygskompatibel(text, text)
   from public, anon, authenticated, service_role;
@@ -85,7 +87,12 @@ language sql stable set search_path = public as $$
       not has_function_privilege('anon', 'zeus_utredning_verktygskompatibel(text,text)', 'execute')
       and not has_function_privilege('authenticated', 'zeus_utredning_verktygskompatibel(text,text)', 'execute')
       and not has_function_privilege('service_role', 'zeus_utredning_verktygskompatibel(text,text)', 'execute'),
-      null::text)
+      null::text),
+    ('saknad leverantör eller modell nekas',
+      not zeus_utredning_verktygskompatibel(null, 'gpt-6-luna')
+      and not zeus_utredning_verktygskompatibel('openai', null)
+      and not zeus_utredning_verktygskompatibel('anthropic', null)
+      and not zeus_utredning_verktygskompatibel(null, null), null::text)
 $$;
 revoke all on function zeus_selftest_incidentverktyg_266()
   from public, anon, authenticated, service_role;

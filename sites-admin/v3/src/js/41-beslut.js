@@ -37,7 +37,7 @@ async function lasStannaIds(ko){
  const ko2=new Map(ko.map(r=>[r.id,r]));
  const stanna=new Set(rader.filter(a=>a.typ==='merge_pr'&&a.status==='vantar'&&UUID_RE.test(a.project_id||'')&&ko2.get(a.id)?.project_id===a.project_id).map(a=>a.id));
  const text=v=>typeof v==='string'?v.trim():'';
- const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej)}]));
+ const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),detaljer:text(a.detaljer)}]));
  const larm=rader.filter(a=>a.typ==='ovrigt'&&LARM_AV.has(a.fragat_av)&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id);
  const baslinje=new Set(rader.filter(a=>a.bunt==='baslinje'&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id));
  return {stanna,vid,larm,baslinje,olast};
@@ -92,6 +92,7 @@ function beslutKort(r){
   +beslutSammanHtml(r)+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
  if(r.kalla==='agarbeslut'){
   const vid=beslutVid.get(r.id)||{},baslinje=beslutBaslinje.has(r.id),olast=baslinje&&!beslutRapportLast.has(r.id),okand=beslutOlast.has(r.id);
+  h+=(vid.detaljer?'<div data-avsikt-fulltext style="white-space:pre-wrap">'+esc(vid.detaljer)+'</div>':'');
   h+=(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')
    +(baslinje?'<div class="baslinje-rapport"><p class="dampad">Frågan är förkortad. Läs hela rapporten med filcitaten innan du svarar'
      +(olast?'; Proceed (Ja) släpps när den är läst.':'.')+'</p><div class="rad"><button type="button" data-baslinje-rapport>Hela rapporten med filcitat →</button></div></div>':'')

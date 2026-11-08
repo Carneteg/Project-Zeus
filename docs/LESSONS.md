@@ -728,6 +728,17 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
 
 En rättad dataprojektion innebär inte att en godkänd mockup är implementerad. Jämför också navigation, typografi, proportioner, kort, verktyg och responsivitet. Kontrollera både karta och Följ arbetet mot samma data. Vid omritning måste tangentbordsfokus återställas till en synlig kontroll i rätt dialogkontext; samma åtgärd kan finnas både i ett hopfällt kort och i en öppen detaljlåda.
 
-## 2026-11-07 — Verktygsurval och incidentbevis (Codex, #642)
+## Permanent samordning kräver ett samlat skrivägarskap (2026-11-07, Codex)
 
-När en ny migration skärper anropbarhet ska tidigare självtestfixturer använda samma kandidatklasser som det verkliga urvalet. Kör historiska idempotensprov före den ersättande migrationen och hela slutliga självtestet efteråt; försvaga inga assertioner och ändra inte historiska migrationer. Pröva även verkligt modellval och en mutation som kopplar bort grinden. PR-filer hämtas utan SHA i URL:en: återläs head/base efter diffen, markera ofullständigt underlag och filtrera både nytt och tidigare filnamn vid namnbyte av en hemlig fil. Exit 0 utan verifierad terminal uppgiftsstatus är inte ett grönt utfall.
+Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av separata direkta ägarorder och
+registrera dem som avgränsade undantag; låt dem inte bli ett parallellt ledningsspår. Ge den oberoende
+granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
+är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
+
+## 2026-11-08 — Pröva modellval mot den faktiskt stödda verktygsvägen
+
+Jämför databasens explicita modellista med Växelns i ordinarie CI; fristående prov av varje lista
+fångar inte drift mellan dem (Claude NACK på #642, kommentar 6710747651). Mutera båda källorna
+var för sig och kräv rött kontrakt. Skilj Vault-nyckel i rätt arbetsyta från krediter och adapterstöd.
+Bevara andra rotorsakers kod i historiken när en PR avgränsas; grön lokal Postgres med stubbar
+ersätter varken Supabase-gren, oberoende ACK eller ägarens drift-ja.

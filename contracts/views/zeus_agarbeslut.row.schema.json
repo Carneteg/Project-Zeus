@@ -197,6 +197,14 @@
       ],
       "minLength": 10,
       "maxLength": 500
+    },
+    "detaljer": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 20000,
+      "description": "265: fullständig frågetext och citerat underlag; sammanfattningen kan vara förkortad."
     }
   }
 }
