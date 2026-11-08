@@ -151,6 +151,8 @@ let utvOmrade='alla',utvData=null;
 function ritaBygglogg(d){
  const alOkant=!!d.arbetslage.fel,karnaOkand=!!(d.bestallning.fel||d.bygguppdrag.fel),felkoOkand=!!d.felko.fel;
  const beslut=d.agarbeslut.fel?null:d.agarbeslut.data;
+ const ko=d.beslutsko||{data:[],fel:'Beslutskön kunde inte läsas'};
+ const fragor=ko.fel?[]:sorteraKo(ko.data);
  const al=alOkant?[]:utvMedBeslut([...d.arbetslage.data],beslut).sort((a,b)=>Number(a.ordning)-Number(b.ordning));
  const karna=karnaOkand?[]:utvKarnaPoster(d.bestallning.data,d.bygguppdrag.data);
  const alla=utvPoster(al,karna,felkoOkand?[]:d.felko.data);
@@ -159,6 +161,7 @@ function ritaBygglogg(d){
  const poster=utvOmrade==='alla'?alla:alla.filter(p=>p.omrade===utvOmrade);
  const n={byggt:0,pagar:0,dig:0,backlogg:0,blockerat:0};for(const p of poster)n[p.kolumn]++;
  const okanda=utvOkanda(alOkant,karnaOkand,felkoOkand);
+ n.dig=fragor.length;if(ko.fel)okanda.add('dig');else okanda.delete('dig');
  const notiser=[];
  if(alOkant)notiser.push('Arbetsläget kunde inte läsas, så pågående arbete och backlogg är okända, inte tomma.');
  else if(!d.arbetslage.data.length)notiser.push('Synkjobbet har inte skrivit något arbetsläge än.');
@@ -167,15 +170,17 @@ function ritaBygglogg(d){
   const alder=senast?(Date.now()-new Date(senast).getTime())/36e5:Infinity;
   notiser.push(utvArbetslageSammanfattning(al)+' Synkat '+(tid(senast)||'okänt')+'.'+(alder>3?' Synken är äldre än tre timmar; läget kan ha ändrats.':''));
  }
- if(d.agarbeslut.fel)notiser.push('Beslutskön kunde inte läsas; frågor till dig kan saknas här.');
+ if(d.agarbeslut.fel)notiser.push('Beslutens arbetsstatus kunde inte läsas.');
+ if(ko.fel)notiser.push('Beslutskön kunde inte läsas; antalet är okänt.');
  if(karnaOkand)notiser.push('Zeus byggkedja kunde inte läsas och är okänd, inte tom.');
  if(felkoOkand)notiser.push('Fastnade uppdrag kunde inte läsas och är okända, inte noll.');
  const dig=utvSortera('dig',poster),blockerat=utvSortera('blockerat',poster);
  const lev=utvLevererat(poster,Date.now(),UTV_LEV_DAGAR),levOkand=okanda.has('byggt');
  const levPost=p=>'<li><span class="num dampad">'+esc(tid(p.levererad))+'</span><span class="vad">'+(utvPrLank(p,false)?utvPrLank(p,false)+' ':'')+esc(p.sak)+'</span></li>';
- let h='<section class="kort utv-dig" id="utvDig"><h2>Väntar på dig · '+esc(utvTal(dig.length,okanda.has('dig')))+'</h2>'
-  +(dig.length?'<ul>'+dig.map(p=>'<li><b>'+esc(p.sak)+'</b>'+(p.vantar_pa||p.nasta?' – '+esc(p.vantar_pa||p.nasta):'')+(p.beslut==='vantar'?' · <a href="#beslut">Svara i beslutskön</a>':'')+'</li>').join('')+'</ul>'
-   :'<p class="dampad">'+(okanda.has('dig')?'Okänt: arbetsläget kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</section>';
+ let h='<section class="kort utv-dig" id="utvDig"><h2>Väntar på dig · '+esc(utvTal(fragor.length,!!ko.fel))+'</h2>'
+  +'<p class="dampad">Samma beslutskö som Hem, för Zeus och alla projekt.</p>'
+  +(fragor.length?'<ul>'+fragor.slice(0,UTV_VISA).map(p=>'<li><b>'+esc(p.rubrik)+'</b> · <a href="#beslut">Svara i beslutskön</a></li>').join('')+'</ul>'
+   :'<p class="dampad">'+(ko.fel?'Okänt: beslutskön kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</section>';
  h+='<section class="kort" id="bygglogg"><h2>Bygglogg och arbetsläge</h2><p class="dampad" aria-live="polite">'+esc(notiser.join(' '))+'</p>'
   +'<section class="rutnat utv-tal" aria-label="Bygglogg i siffror">'+Object.keys(UTV_KOLUMNER).map(k=>'<div class="siffra"><div class="etikett">'+esc(UTV_KOLUMNER[k])+'</div><div class="varde">'+esc(utvTal(n[k],okanda.has(k)))+'</div></div>').join('')+'</section>'
   +(omraden.length>1?'<div class="filter" role="group" aria-label="Filtrera på område">'+['alla',...omraden].map(o=>'<button type="button" data-utv-omrade="'+esc(o)+'" aria-pressed="'+(o===utvOmrade)+'">'+esc(o==='alla'?'Alla':o)+'</button>').join('')+'</div>':'')
@@ -310,7 +315,7 @@ function ritaSystemhalsa(d){
 // ---- läsning och ritning ----
 async function lasUtveckling(){
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler]=await Promise.all([
+ const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko]=await Promise.all([
   del('zeus_arbetslage',UTV_V3.arbetslage,q=>q.order('ordning',{ascending:true}).limit(200)),
   las(async()=>(await lasVy('zeus_agarbeslut',UTV_V3.agarbeslut,q=>q.is('project_id',null).order('skapad_at',{ascending:false}).limit(100))).filter(r=>r.project_id==null)),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
@@ -324,9 +329,10 @@ async function lasUtveckling(){
   las(lasNycklar),
   las(async()=>{const {data,error}=await sb.rpc('zeus_driftstatus');if(error||!giltigDriftstatus(data))throw new Error('Körstatus kunde inte verifieras');return data;}),
   del('zeus_selftest_logg',DRIFT_V3.sjalvtest,q=>q.order('kord_at',{ascending:false}).limit(300)),
-  las(lasCeller)
+  las(lasCeller),
+  las(lasBeslutsko)
  ]);
- return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler};
+ return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko};
 }
 function ritaUtveckling(d){
  $('vy').innerHTML=ritaBygglogg(d)+ritaRadet(d)+ritaZeusUppdrag(d)+ritaUtveckla(d)+ritaAiArbete(d)+ritaSystemhalsa(d);

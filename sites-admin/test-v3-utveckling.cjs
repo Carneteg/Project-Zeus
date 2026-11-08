@@ -35,8 +35,12 @@ const bas = () => ({
     al({ ordning: 3, typ: 'steg', lage: 'ej_paborjad', sak: 'Skiva 3', ansvarig: 'codex' }),
     al({ ordning: 4, lage: 'pagar', sak: 'Merga 402', ansvarig: 'claude', pr: 402 }),
   ],
+  zeus_beslutsko: [
+    {kalla:'agarbeslut',id:U(1),niva:'zeus',project_id:null,projekt:null,rubrik:'Merga 402',beskrivning:'Förklaring av beslutet',prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:T,svar:'zeus_agarbeslut_svara'},
+    {kalla:'agarbeslut',id:U(2),niva:'zeus',project_id:null,projekt:null,rubrik:'Kör migration 199',beskrivning:'Förklaring av beslutet',prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:T,svar:'zeus_agarbeslut_svara'},
+  ],
   zeus_agarbeslut: [
-    { id: U(1), typ: 'merge_pr', rubrik: 'Merga 402', forklaring: 'Förklaring av beslutet', vid_ja: 'mergas', vid_nej: 'stängs', pr_nummer: 402, status: 'vantar', fragat_av: 'claude', skapad_at: T, project_id: null },
+    { id: U(1), typ: 'merge_pr', rubrik: 'Merga 402', forklaring: 'Förklaring av beslutet', vid_ja: 'mergas', vid_nej: 'stängs', rekommendation:'Granska exakt version',risk:'Ändrad kod',alternativ:['Ja','Nej'],bunt:null, pr_nummer: 402, status: 'vantar', fragat_av: 'claude', skapad_at: T, project_id: null },
     { id: U(2), typ: 'drift_migration', rubrik: 'Kör migration 199', forklaring: 'Förklaring av beslutet', vid_ja: 'körs', vid_nej: 'väntar', status: 'vantar', fragat_av: 'claude', skapad_at: T, project_id: null },
     { id: U(3), typ: 'ovrigt', rubrik: 'Projektets hemliga beslut', forklaring: 'Förklaring av beslutet', vid_ja: 'a', vid_nej: 'b', status: 'vantar', fragat_av: 'zeus', skapad_at: T, project_id: U(50) },
   ],
@@ -159,7 +163,7 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
 
   // Okända källor visas som okända, aldrig som tomma.
   s = setup(bas(), { felTabell: 'zeus_arbetslage' }); await s.ctx.vy(); h = s.h();
-  assert(h.includes('Arbetsläget kunde inte läsas') && h.includes('Pågår · okänt') && h.includes('Väntar på dig · okänt') && !h.includes('Inget pågår just nu'), 'okänt arbetsläge är inte tomt');
+  assert(h.includes('Arbetsläget kunde inte läsas') && h.includes('Pågår · okänt') && h.includes('Väntar på dig · 2') && !h.includes('Inget pågår just nu'), 'okänt arbetsläge är inte tomt');
   s = setup(bas(), { felTabell: 'zeus_bestallning_status' }); await s.ctx.vy(); h = s.h();
   assert(h.includes('Beställningarna är okända, inte tomma') && h.includes('byggkedja kunde inte läsas'), 'okänd byggkedja');
   s = setup(bas(), { felTabell: 'zeus_felko' }); await s.ctx.vy(); h = s.h();
@@ -241,5 +245,12 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
   assert(upd.length === 1 && upd[0][1] === 'agent_tasks' && upd[0][2].status === 'cancelled', 'uppdraget avbryts');
   assert.deepEqual(upd[0][3].map((f) => f.slice(0, 2).join(':')), ['eq:id', 'eq:workspace_id', 'in:status']);
   assert.equal(upd[0][3][1][2], ZWS, 'skrivningen gäller bara Zeus arbetsyta');
+  // En tom faktisk kö slår ut sex gamla arbetsrader med ägarstatus.
+  {const d=bas();d.zeus_beslutsko=[];d.zeus_agarbeslut=[];
+   d.zeus_arbetslage=Array.from({length:6},(_,i)=>al({ordning:i,lage:'stoppad',sak:'Gammal ägarrad '+i,ansvarig:'tobias'}));
+   const z=setup(d);await z.ctx.vy();const h=z.h();
+   assert(h.includes('Väntar på dig · 0')&&!h.includes('Väntar på dig · 6'),'arbetsrader är inte frågor');}
+  {const z=setup(bas(),{felTabell:'zeus_beslutsko'});await z.ctx.vy();
+   assert(z.h().includes('Väntar på dig · okänt'),'köläsfel är okänt, aldrig noll eller arbetsradernas antal');}
   console.log('test-v3-utveckling: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
