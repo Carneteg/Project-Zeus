@@ -110,6 +110,28 @@ class UtredningLas(unittest.TestCase):
             self.assertFalse(result["diff_complete"])
             self.assertTrue(result["checks_complete"])
 
+    def test_missing_check_permissions_do_not_hide_repo_and_diff(self):
+        with tempfile.TemporaryDirectory() as d:
+            meta = {"number": 7, "head": {"sha": "b" * 40},
+                    "base": {"sha": "c" * 40}, "changed_files": 1}
+            payloads = [
+                json.dumps(meta).encode(),
+                json.dumps([{"filename": "a.py", "patch": "+x"}]).encode(),
+                u.UtredningLasFel("GitHub-beviset kunde inte läsas (403)"),
+                json.dumps(meta).encode(),
+            ]
+            with mock.patch.object(u.UtredningLasare, "_get", side_effect=payloads):
+                reader = u.UtredningLasare(d, "token", [7], tracked=[], sha="a" * 40)
+            pr = json.loads(reader.las("__bevis__/pull_request_7.json")["content"])
+            checks = json.loads(
+                reader.las("__bevis__/pull_request_7_checks.json")["content"]
+            )
+            self.assertFalse(pr["checks_complete"])
+            self.assertIn("minsta läsrättigheter", checks["availability"])
+            self.assertIn("diff --git a/a.py", reader.las(
+                "__bevis__/pull_request_7.diff"
+            )["content"])
+
     def test_open_requests_read_permissions_only(self):
         seen = {}
 
@@ -145,8 +167,7 @@ class UtredningLas(unittest.TestCase):
                     root=root, request=request, token_factory=token_factory,
                 )
         self.assertEqual(seen["permissions"], {
-            "contents": "read", "pull_requests": "read", "checks": "read",
-            "statuses": "read", "metadata": "read",
+            "contents": "read", "pull_requests": "read", "metadata": "read",
         })
 
 
