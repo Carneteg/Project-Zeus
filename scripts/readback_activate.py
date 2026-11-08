@@ -112,7 +112,7 @@ def activate(mode, env=None, send=http, pause=time.sleep, audit=None):
     def gh(path, method='GET', data=None):
         return send(GH + path, method, token, data)
     if audit is None:
-        audit = json.loads((ROOT / 'supabase/migrations/DRIFT_JA.json').read_text()).get('readback_environment_audit', {})
+        audit = json.loads((ROOT / 'supabase/migrations/DRIFT_JA.json').read_text(encoding='utf-8')).get('readback_environment_audit', {})
     verify_empty_environment_audit(audit)
     verify_environment(gh)
     key = env.get('SUPABASE_ACCESS_TOKEN')

@@ -24,7 +24,8 @@ Ingen ny dubblett skapas och inget ärende stängs av denna bokföring.
   funnits före installationen. Historiska ägarord och faktiska maskingrindar
   hålls isär.
 
-Nästa steg: Claude granskar bokföringshead och befintliga belägg; ärendet följs
+Nästa steg: Gemini granskar bokföringshead och befintliga belägg; ärendet följs
 upp genom normal ärendehantering. Ingen historisk incident körs om eller
 räknarnollställs. Alla nya migrationer måste följa Supabase-gren →
 rollback-torrkörning → zeus-drift-godkand med faktiskt ja i DRIFT_JA.json.
+

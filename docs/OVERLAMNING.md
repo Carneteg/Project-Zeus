@@ -1,5 +1,9 @@
 # Överlämningar: öppna punkter
 
+**Veckouppdrag 8–15 november 2026:** Codex samordnar och bygger; Gemini Code Assist granskar exakt sluthead under veckouppdraget. Zeus egen cell förblir pausad. Inga nya Zeus-funktioner utanför ägarens sex punkter. Totaltaket är 5 000 kr per månad; bara Tobias ändrar det. Den gamla C-listan gäller tills #645 är verifierat i drift. Alla migrationer följer Supabase-gren → torrkörning med rollback → `zeus-drift-godkand` med faktiskt ja i `DRIFT_JA.json`. Ingen egen ACK eller generell granskningsdispens. [Gemensam veckobacklogg #670](https://github.com/Carneteg/Project-Zeus/issues/670).
+
+**Aktuell överlämning:** #660 innehåller enbart veckopunkt 5/steg 0. Tidigare förslag om utökat projektmandat bevaras i PR-historiken och är borttaget ur aktiv diff. Codex bygger; Gemini ska granska sluthead. 268 är inte installerad. Äldre roller och öppna uppdrag nedan är daterad historik där de krockar med veckofrysen. #670 är gemensam backlogg.
+
 Det här är öppna punkter som någon måste göra något åt. Det är ingen logg: en
 punkt tas bort när den är klar. Allt som är avslutat ligger i
 `docs/overlamningar/arkiv/`, och historiken finns i git.
@@ -44,21 +48,6 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
    självtester; Växeln). Administratörer kan inte kringgå skyddet, och force
    push och radering är avstängda. GitHub kräver inget godkännande, så
    koordinatorns granskning skrivs här eller på PR:en.
-
-## Nytt ägaruppdrag 2026-11-08 — acceptans, steg 0/1
-
-Codex ensam skrivägare på codex/zeus-acceptance-0-1 från main76436fa.
-AUTONOMI-PR lämnas till Tobias före prov och mergas av honom själv. Claude
-ska granska exakt head, inte byggarens egen bedömning. Detta pass kör inga
-acceptans-/larm-/Supabase-grenprov. Korrektionsmigration268 är ett förslag,
-inte installerad; den rättar 255:s självtest utan budgetskrivning. Mandatets
-utökade DB-/Edge-verkställighet återstår efter regelbeslutet.
-
-267 står kvar enligt Tobias uttryckliga svar medan Claude eftergranskar
-#653/#655 och de relevanta delta som faktiskt är i drift. Inget tidigare
-undantag återanvänds för nya PR:er. 266:s öppna DDL-ärende84441e55… återanvänds
-som avvikelse; inget falskt workflow-kvitto eller efterhands-ja skapas.
-Se zeus/ACCEPTANSKRAV-2026-11-08.md för nuläge, beroenden och beviskrav.
 
 ## Öppna punkter just nu
 
@@ -193,3 +182,4 @@ oberoende ACK. Inloggad ägarvy har inte liveprovats i denna session. Den faktis
 maskinkedjan och begränsningarna står i DB-LASKVITTO-DRIFT-2026-11-08.md;
 fullständigt SQL-kvitto finns i MIGRATION-267-DRIFT-2026-11-08.md. Kvitto-PR #657
 samlar verifierat läge, STATUS och byggd karta och mergas först efter grön CI.
+

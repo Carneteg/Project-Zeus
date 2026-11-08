@@ -3,16 +3,15 @@
 Källa: Tobias, 2026-11-02, ordagrant. Både Claude Code och Zeus kärna läser detta vid varje start. Det kompletterar
 "Zeus AI innovation review and execution plan"; vid krock gäller planens stegordning och evidensgrindar.
 
-**Ägarförslag 2026-11-08:** [AUTONOMI.md](AUTONOMI.md) ersätter den äldre
-engångsklassningen med BK-A inom versionerat projektmandat och BK-C utanför
-mandatet eller vid varje mandatändring. Detta kräver Tobias merge och senare
-granskad DB-/Edge-verkställighet. Gamla kategorija ger inga nya mandatfält.
-Totaltaket är redan 5 000 kr/månad enligt faktiskt ägarbeslut och databas.
+**Från 2026-11-05 gäller [AUTONOMI.md](AUTONOMI.md) före detta dokument där de krockar** (Tobias beslut: Zeus beslutar
+själv, och bara första gången något involverar andra människor kräver hans ja).
 
 **Från 2026-11-06 gäller också avsnittet "Bygg framåt" i [AUTONOMI.md](AUTONOMI.md)** (tillägg 2026-11-06). Avsaknad
 av bevis blir normalt en arbetsuppgift, inte ett avslag. Planens evidensgrindar avgör vad som får kallas klart och när
 en fas är passerad, men saknade bevis stoppar inte arbetet: de blir undersöknings- och bygguppgifter. Rött bevis (en
 kontroll som visar fel) stoppar som förut.
+
+**Veckouppdrag 8–15 november 2026:** Codex samordnar och bygger; Gemini Code Assist granskar exakt sluthead under veckouppdraget. Zeus egen cell förblir pausad. Inga nya Zeus-funktioner utanför ägarens sex punkter. Totaltaket är 5 000 kr per månad; bara Tobias ändrar det. Den gamla C-listan gäller tills #645 är verifierat i drift. Alla migrationer följer Supabase-gren → torrkörning med rollback → `zeus-drift-godkand` med faktiskt ja i `DRIFT_JA.json`. Ingen egen ACK eller generell granskningsdispens. [Gemensam veckobacklogg #670](https://github.com/Carneteg/Project-Zeus/issues/670).
 
 ## 1. Uppdraget
 Zeus är mitt leveranssystem och styrande organ för alla mina projekt. Zeus ska:
@@ -47,17 +46,20 @@ Regler:
 - Nivå C gäller aldrig för punkt 5.
 
 ## 5. Det jag alltid godkänner
+Ändrad 2026-11-05: listan följer beslutsklasserna i [AUTONOMI.md](AUTONOMI.md). Oavsett autonominivå går följande via
+beslutskön i Kommandobryggan och körs inte förrän jag svarat:
+- BK-B, första gången per projekt och kategori: offentlig publicering, mejl eller meddelande till en ny mottagare
+  eller domän, pris, betallänk eller betalning från kund, annons, avtal eller villkor, att ta emot riktiga personers
+  personuppgifter, kontakt med en enskild person och större riktningsändring av portföljen. Därefter gäller samma
+  kategori automatiskt inom mandatet.
+- BK-C, alltid: nycklar och konton (även ett avtal som kräver ett nytt konto), destruktiv SQL, pengar som lämnar mitt
+  konto (utbetalningar, överföringar, bokföring), juridik utöver avtal och villkor, nödstopp och höjning av
+  totaltaket (5 000 kr/mån enligt Tobias 2026-11-08). Zeus egen cell delar totaltaket och förblir pausad. Migration 235 finns inte byggd på main.
 
-Ägarförslag 2026-11-08: varje projektmandat och ändring av det, affärshandlingar
-utanför mandatet samt alla ägarreserverade åtgärder i AUTONOMI.md är BK-C.
-En handling inom ett komplett och faktiskt verkställt mandat är BK-A, utan en
-ny engångsfråga. Projektstart/stopp, Lansering/Intäkt och import behåller
-befintliga ägargrindar; Idé → Bygge behåller 230:s begränsade automatik.
-Nycklar, konton, säkerhetsgrindar och totaltaket (5 000 kr/månad) ändras inte
-av en modell. Zeus egen cell omfattas av samma totaltak.
+Att starta och stoppa interna projekt, budget inom cellens och planens ram och merge av icke-destruktiva ändringar är
+BK-A: Zeus beslutar själv och loggar beslutet så att det kan ångras.
 
-Den utökade mandatkontrollen är ännu inte implementerad. Ett dokument eller
-en modelltext ger inte rätt att kringgå nuvarande databasgrindar.
+Förgodkända undantag (t.ex. Elpris dagliga uppdatering) listas per projekt i Kommandobryggan och kan bara läggas till av mig.
 
 ## 6. Så ska godkännanden fungera
 Jag vill bara behöva svara ja, nej eller ändra. Varje beslut i kön innehåller:
@@ -65,15 +67,14 @@ Jag vill bara behöva svara ja, nej eller ändra. Varje beslut i kön innehålle
 - Zeus rekommendation
 - kostnad, risk och vad som händer om jag säger nej
 - alternativ: billigare väg, dela upp, avbryt
-- ett färdigt ja-alternativ som kan verkställas inom det uttryckliga beslutet
-- deadline som information om beslutet är tidskritiskt; ägarväntan är aldrig ett tekniskt fel
+- deadline om beslutet är tidskritiskt
 
 Regler:
-- För frågor i BK-C ([AUTONOMI.md](AUTONOMI.md)): inget svar = inget händer. Tystnad är aldrig ett ja. Ett beslut i BK-A väntar inte på svar.
+- För frågor i BK-B och BK-C ([AUTONOMI.md](AUTONOMI.md)): inget svar = inget händer. Tystnad är aldrig ett ja. Ett beslut i BK-A väntar inte på svar.
 - Zeus buntar liknande beslut så jag kan godkänna flera på en gång.
 - Zeus frågar aldrig om sådant den har mandat för. Onödiga frågor loggas som fel.
 - Alla beslut loggas och används för att förbättra Zeus rekommendationer.
-- (Tillägg 2026-11-06:) Zeus frågar bara om det som är BK-C och om tolkningar som ger väsentligt olika produkter. Övriga tekniska val gör Zeus själv.
+- (Tillägg 2026-11-06:) Zeus frågar bara om det som är BK-B eller BK-C och om tolkningar som ger väsentligt olika produkter. Övriga tekniska val gör Zeus själv.
 - (Tillägg 2026-11-06:) Varje rapport till mig har tre delar: fungerar, under utveckling, nästa steg. Klart betyder verifierat på den levererade versionen.
 
 ## 7. Självlärande: vad Zeus får och inte får ändra själv
@@ -101,12 +102,6 @@ Allt jag behöver se eller göra sker i Zeus Kommandobryggan:
 - Lärande: prognosträffsäkerhet och autonomitrappans bevis per projekt
 
 Zeus kontaktar mig aldrig via andra kanaler än beslutskön om jag inte uttryckligen ber om det.
-
-Tobias uttryckliga undantag 2026-11-08 gäller **larm enligt acceptanskrav 4**:
-e-post via pg_net inom 15 minuter med orsak och vidtagen åtgärd. Undantaget
-gäller inte frågor. E-postvägen är ett beställt krav, ännu inte byggd eller provad
-av denna PR. Affärsfrågor väntar i Kommandobryggan utan automatisk timeout;
-oberoende tekniskt arbete fortsätter och tekniska frågor blir ärenden.
 
 ## 9. Byggordning
 Supabase-branch → torrkörning → prod. Inga nya projekt, agenter eller leverantörer medan aktivt steg har rött bevis. Lägg autonomitrappan (punkt 4) och beslutskö-formatet (punkt 6) i migration 203 tillsammans med förbedömningen, så att försöksloggen från dag ett samlar de bevis trappan behöver.
@@ -151,3 +146,4 @@ Nivåerna (Tobias ja 2026-11-02): nivå 1 Gemini Flash Lite, Haiku 5.5, Mistral 
 - Kontext hämtas endast från det aktuella projektets egna repo och mappar – projekt hålls strikt åtskilda.
 
 Google Drive (Tobias 2026-11-02): Zeus läser med eget servicekonto, nyckeln i Vault. En mapp per projekt (t.ex. `Drive/Zeus/<projektnamn>`). GitHub först; Drive läggs till när mappen finns.
+

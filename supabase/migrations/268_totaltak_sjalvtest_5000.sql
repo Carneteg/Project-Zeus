@@ -21,3 +21,4 @@ language sql stable security definer set search_path = pg_catalog, public as $$
     from (select (public.zeus_installning('budget.manadstak_totalt_sek') #>> '{}')::numeric as tak) v
 $$;
 revoke all on function public.zeus_selftest_totaltak_255() from public, anon, authenticated, service_role;
+

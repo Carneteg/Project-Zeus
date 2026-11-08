@@ -1,9 +1,12 @@
 import datetime as dt
 import hashlib
 import importlib.util
+import json
 from pathlib import Path
 import re
+import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('readback_activate', ROOT / 'scripts/readback_activate.py')
@@ -50,6 +53,26 @@ class Release(unittest.TestCase):
             [{'name': 'ZEUS_READBACK_ENABLED', 'value': '1'}]),
             (m.EDGE, 'POST', None, {}), (m.EDGE, 'POST', m.INVALID_IDENTITY, {})])
         self.assertTrue(all(c[1] == 'GET' for c in self.calls if c[0].startswith(m.GH)))
+
+    def test_saved_owner_audit_uses_utf8_even_with_non_utf8_platform_default(self):
+        read_text = Path.read_text
+        def platform_read_text(path, encoding=None, errors=None):
+            return read_text(path, encoding=encoding or 'ascii', errors=errors)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit_path = root / 'supabase/migrations/DRIFT_JA.json'
+            audit_path.parent.mkdir(parents=True)
+            owner_audit = {**AUDIT, 'notering': 'Ägarens godkännande för läsvägen'}
+            audit_path.write_bytes(json.dumps({'readback_environment_audit': owner_audit},
+                                            ensure_ascii=False).encode('utf-8'))
+            workflow = root / '.github/workflows/zeus-readback.yml'
+            workflow.parent.mkdir(parents=True)
+            workflow.write_bytes((ROOT / '.github/workflows/zeus-readback.yml').read_bytes())
+            verify_audit = m.verify_empty_environment_audit
+            with patch.object(m, 'ROOT', root), patch.object(Path, 'read_text', platform_read_text), \
+                    patch.object(m, 'verify_empty_environment_audit', wraps=verify_audit) as checked:
+                m.activate('enable', ENV, self.sender())
+                checked.assert_called_once_with(owner_audit)
 
     def test_secret_bearing_stale_or_unapproved_owner_audit_stops_before_network(self):
         for patch in [{'secret_count': 1}, {'secret_count': None}, {'approved': False},
@@ -151,7 +174,7 @@ class Release(unittest.TestCase):
             self.assertRegex(block, r'actions/checkout@[a-f0-9]{40}')
 
     def test_release_workflow_has_exact_gates_and_no_environment_admin_identity(self):
-        source = (ROOT / '.github/workflows/zeus-readback-activate.yml').read_text()
+        source = (ROOT / '.github/workflows/zeus-readback-activate.yml').read_text(encoding='utf-8')
         self.assert_workflow_boundaries(source)
         for fragment in ["if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus'",
                          'persist-credentials: false', 'ref: ${{ github.sha }}',

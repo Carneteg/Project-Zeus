@@ -1,11 +1,6 @@
 # Beslutskön (183)
 
-> **Ägarförslag 2026-11-08:** AUTONOMI.md:s versionsbundna projektmandat ersätter
-> engångskategorier när Tobias mergat regelförslaget och DB-/Edge-verkställigheten
-> är installerad. Inom mandatet BK-A; utanför mandatet och mandatändringar BK-C.
-> Ägarväntan är inget fel. Tekniska frågor är ärenden, och e-postundantaget gäller
-> bara larm. De detaljerade ändringarna i kö/verkställare ingår i steg 2 och är
-> inte driftsatta av denna dokumentation. Se zeus/ACCEPTANSKRAV-2026-11-08.md.
+**Veckouppdrag 8–15 november 2026:** Codex samordnar och bygger; Gemini Code Assist granskar exakt sluthead under veckouppdraget. Zeus egen cell förblir pausad. Inga nya Zeus-funktioner utanför ägarens sex punkter. Totaltaket är 5 000 kr per månad; bara Tobias ändrar det. Den gamla C-listan gäller tills #645 är verifierat i drift. Alla migrationer följer Supabase-gren → torrkörning med rollback → `zeus-drift-godkand` med faktiskt ja i `DRIFT_JA.json`. Ingen egen ACK eller generell granskningsdispens. [Gemensam veckobacklogg #670](https://github.com/Carneteg/Project-Zeus/issues/670).
 
 Tobias 2026-10-30: "här vill jag kunna ta beslut i zeus". Frågor till ägaren ställs i Zeus, inte bara i chatten
 eller som en länk till GitHub.
@@ -219,3 +214,8 @@ själv hanterar och loggar.
 - **Ägarens session.** `zeus_agarens_session()` kräver PostgREST (`session_user` authenticator) och är densamma som i
   237; ägarens claims i direkt SQL räknas inte.
 - **Mandatets omfång.** Bara `alla` stöds; `lista` avvisas av `zeus_mandat_satt` tills kvittot bär ett projekt.
+
+
+## Sanningsrättning 8 november, veckopunkt 5
+
+229 och 230 används i drift men saknar migrationsrader; DDL-spår och kvarstående bokföringsavvikelse redovisas i [LAGE.md](zeus/LAGE.md). Förslagen 231–233 och 235 finns inte byggda på main. Ett dokument eller en gammal plan aktiverar dem inte. #653:s granskningsundantag och 266:s direktinstallation är avvikelser, aldrig ett nytt normalt driftflöde. Inga svar eller efterhands-ja skapas av denna dokumentation. Den snävare C-listan förbereds separat enligt veckopunkt 2; tills #645 är verifierad i drift gäller den gamla listan.

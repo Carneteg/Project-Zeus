@@ -86,9 +86,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
-# Endast den nyskapade lokala/CI-testdatabasen: återspegla det efterföljande
-# ägarbeslutet 2026-11-08. Historiska 255 återspelas oförändrad och 268 får inte
-# skriva ett budgetvärde i produktion. Inga hemligheter eller driftanrop här.
+# Isolerad CI-databas: återspela ägarens senare 5 000-beslut utan att ändra historiska 255.
+# 268 skriver bara en testdefinition; inget budgetvärde ändras av migrationsfilen.
 $Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
 $Q -d "$DB" -f "$DIR/totaltak_5000_268.sql"
 
@@ -329,4 +328,5 @@ if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
 # 267: actual owner/server/anon identities, no receipt writes.
 $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 exit $fail
+
 

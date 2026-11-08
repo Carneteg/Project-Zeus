@@ -523,9 +523,7 @@ class BkA(unittest.TestCase):
     def test_c_listan_foljer_autonomi(self):
         """Varje fil som C-listan i docs/zeus/AUTONOMI.md nämner med sökväg står i skriptets C-lista."""
         text = (REPO / "docs" / "zeus" / "AUTONOMI.md").read_text(encoding="utf-8")
-        start = text.index("**C-listan.**")
-        # Decision classes may change; the next section ends the C-list.
-        avsnitt = text[start:text.index("\n### ", start)]
+        avsnitt = text[text.index("**C-listan.**"):text.index("### BK-B")]
         namn = set(re.findall(r"`([^`\s]+\.(?:md|py|yml|json)|[^`\s]+/)`", avsnitt))
         self.assertGreater(len(namn), 15)
         for n in sorted(namn):
