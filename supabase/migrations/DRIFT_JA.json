@@ -80,6 +80,11 @@
       "datum": "2026-11-07",
       "citat": "yes to 265",
       "kalla": "Tobias i chatten 2026-11-07 ca 19:00 CET, ordagrant (\"merge 639, yes to 265, 645 answered codex\"). #639 mergas före körningen."
+    },
+    "266": {
+      "datum": "2026-11-08",
+      "citat": "Läs senaste chatten om supabase o kör",
+      "kalla": "Tobias återupptar senaste Supabase-dialogens tidigare drift-ja. Slutprov och rollback före direkt Supabase MCP-apply 20261108050442; #642 Claude ACK c5f05ff och merge 9568445 verifierade. Denna registerrad bokförs efter utförd drift, inte som en tidigare workflow-grind."
     }
   }
 }
