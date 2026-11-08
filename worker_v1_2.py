@@ -2567,6 +2567,34 @@ def _ns(value):
     return value
 
 
+def vaxel_provider_error(body, http_status):
+    """Safe, stable retry classification from the authenticated gateway, never from provider prose.
+
+    Investigation selection is owned by PostgreSQL. A definite refusal ends this attempt;
+    the existing sweep counts it and selects another provider within utredning.max_forsok.
+    Ordinary rate limits retain the existing delayed retry. No task/model/limit is rewritten here.
+    """
+    if not isinstance(body, dict) or body.get("fel") != "leverantor_fel":
+        return None
+    failure = body.get("leverantorsfel")
+    if not isinstance(failure, dict):
+        return None
+    reason = failure.get("orsak")
+    status = failure.get("http_status")
+    valid = {"saldo_slut": (400, 402, 429), "fel_nyckel": (401, 403), "taktgrans": (429,)}
+    if (not isinstance(reason, str) or reason not in valid or type(status) is not int or status not in valid[reason]
+            or type(failure.get("byt_utredningsmodell")) is not bool
+            or http_status != (402 if reason == "saldo_slut" else status)):
+        return None
+    # No raw message, provider/model name or request id here: those are durable in the gateway log,
+    # and untrusted text must not accidentally match the database's transient-error regexp.
+    if failure["byt_utredningsmodell"]:
+        return f"växeln: utredning_modell_otillganglig ({reason}); se Växelns logg"
+    if reason != "taktgrans":
+        return f"växeln: leverantor_{reason}; se Växelns logg"
+    return "växeln HTTP 429: leverantor_taktgrans; invänta ordinarie omförsök"
+
+
 class VaxelClient:
     """Drop-in for anthropic.Anthropic().messages.create via växeln."""
 
@@ -2609,6 +2637,11 @@ class VaxelClient:
                 fel = json.loads(e.read().decode("utf-8"))
             except Exception:
                 fel = {}
+            if not isinstance(fel, dict):
+                fel = {}
+            classified = vaxel_provider_error(fel, e.code)
+            if classified:
+                raise RuntimeError(classified) from None
             raise RuntimeError(f"växeln HTTP {e.code} {fel.get('fel', '')}: "
                                f"{str(fel.get('meddelande', ''))[:300]}") from None
         self.total_sek = round(self.total_sek + float(svar.get("kostnad_sek") or 0), 4)
@@ -4439,4 +4472,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
