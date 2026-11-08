@@ -33,6 +33,46 @@ Nästa rotorsak och verkligt modellutfall efter 266 återstår; systemet är int
 
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
 
+### Senaste direktuppdrag: DB-återläsning i drift, 2026-11-08 09:57 UTC
+
+Tobias godkände produktion och överskred separat granskning. Undantaget är
+uttryckligt, ingen oberoende ACK. Fyra gröna CI-jobb krävdes före varje kodmerge.
+Migration 267 installerad via 42468051485, version 20261108093926, lagrad md5
+c2669b9ca959bbdf1319c7256bd1ddb1; 6/6 självtester och väntad advisor-delta.
+Testgrenens sex verkliga HTTP-prov passerade, och grenen är borttagen.
+
+Edge drift-lasare version 4 är ACTIVE och aktiverad med egen JWT-verifierare.
+Fem nedladdningsbara runtimefiler matchar main 97b0ecd; deno.lock skickad men
+inte returnerad av käll-API:t. Giltigt OIDC-kvitto i 42469358023 är schema- och
+hashvaliderat och avstämt mot faktiska DB-tabeller: två modellförsök, fyra anrop,
+0,0896 kr bokfört, ingen reservation eller osäker kostnad och settled=true.
+Saknad/ogiltig identitet får 401. Direkt SQL med falsk claim nekas fortfarande.
+
+Produktnyckelns felaktiga scope, PostgRESTs P0002-status, Deno-hämtningens 504
+samt GitHubs nya immutable-ID-subject rättades under leveransen. Inga nya
+modelluppdrag startades för läsprovet. Befintlig driftstatus, ägarspärr och RLS
+är oförändrade. Inloggad ägarvy är inte liveverifierad i denna session.
+[Produktionsprotokoll](../reviews/DB-LASKVITTO-DRIFT-2026-11-08.md),
+[driftkvitto 267](../reviews/MIGRATION-267-DRIFT-2026-11-08.md) och
+[specifikation](../specs/DRIFT-LASKVITTO.md). Kvitto-PR #657 samlar status/karta
+med slutprotokollet; ordinarie grön CI krävs även där. Tidigare validerings-WIP
+bevaras separat och äldre daterade passkontroller nedan är inte omkörda här.
+
+### Senare direktuppdrag: rätta leverantörsfel, 2026-11-08
+
+Tobias: **”Rätta felhanteringen”**, efter kontrollprovet i #650 kommentar 6717662992.
+Codex ensam skrivägare. Mistral gav 429 och DeepSeek 402; inget alternativ gav modellsvar.
+Byte till DeepSeek initierades manuellt och räknas inte som bevis för automatisk fallback.
+Byggd rättning bevarar säkra leverantörsavvisningar som strukturerade fel genom Växeln till workern.
+Databasens eget utredningslås avgör om ett försök ska avslutas; befintligt svep väljer nästa modell.
+Tvåförsöksgräns, budget, RLS, nödstopp, transportosäkerhet och bokföringsgrindar ändras inte.
+Ingen ny migration. Lokalt: 105 nätverksfria HTTP-/logikprov och 5 verkliga workerklientprov gröna.
+Skrivskyddad DB-kontroll: utredningsfel/saldofel är inte tillfälliga; vanlig 429 är tillfällig.
+**Ej driftsatt:** oberoende exakt-head-granskning och CI, merge, Edge-publicering och liveprov återstår.
+Worker från main ska komma före ny Edge-version; upprepade historiska 2/2-ärenden startas inte automatiskt.
+Kompatibilitet: äldre Edge utan metadata får äldre klienthantering tills Edge publicerats.
+
+
 Tobias senaste direkta order är leverantörernas **rotorsaker 1–9 i angiven ordning**:
 en rotorsak per PR, inget nästa steg byggs före föregående bevisats i drift.
 Den ersätter byggordningen i den äldre daterade tabellen nedan, som bevaras som historik.
@@ -277,3 +317,12 @@ första piloten, i projektet Polymorphic, högst cirka 300 kr.
 - Merge kräver en oberoende ACK på exakt head och grön CI. Filer i C-listan (`AUTONOMI.md`) mergar Tobias.
 - Inget destruktivt i drift utan Tobias ja. Supabases säkerhetsfråga kringgås aldrig.
 - Aldrig nyckelvärden i text, loggar eller sidor, och aldrig `service_role` i en webbsida.
+
+
+### Senaste svar 2026-11-08 08:30 UTC — fortsätt driftsättningen
+
+Båda frågorna ovan är besvarade av Tobias: ”Ja, återställ och testa grenen”
+och ”Miljön är skapad med endast main och utan secrets”. Miljörevisionen är
+registrerad med tid och kodhash i DRIFT_JA.json. Codex fortsätter de redan
+godkända stegen; testgrenen ska tas bort efter provet. Drift påstås först efter
+verifierad installation och faktiskt giltigt OIDC-kvitto.

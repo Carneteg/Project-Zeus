@@ -521,3 +521,25 @@ Tobias vill inte behöva vara på plats vid en viss tid för Supabases bekräfte
 - Inga nya modelluppdrag, nycklar, produktionsändringar, historiska omkörningar eller scheman.
   Kostnad för Codex/CI/Supabase-gren okänd; ingen gren skapad vid första utgångna kostnadsbekräftelsen.
 - Nästa handling: avsluta prov, ny Claude-ACK, riktig Supabase-gren, därefter Tobias merge/driftgrindar.
+
+
+### 2026-11-08 — Codex: rättning av 402/429 i utredningskedjan
+
+Tobias direktorder ”Rätta felhanteringen”, registrerad #143/6717702434. Codex ensam byggare.
+Verifierade livefel #650/6717662992: Mistral 429 och DeepSeek 402 blev generella 502 och återköades.
+Byggd ren klassificering i Växeln och strukturerat felkuvert (synkade scheman), samt säker klienttolkning.
+Säkert avvisad modell i databaslåst utredning avslutar försöket så befintligt svep kan välja nästa leverantör;
+vanlig 429 har fortsatt fördröjt omförsök. Inga SQL-, mandat-, budget-, nyckel- eller försöksgränsändringar.
+Lokalt 105 HTTP-/logikprov och 5 klientprov gröna; transport-, usage- och bokföringsosäkerhet behåller reservationen.
+Deno-typkontroll och fulla sviter kräver GitHub CI; lokalt finns Node 24 men inte Deno.
+Oberoende Claude-granskning begärs på exakt PR-head. Ingen egen ACK, merge eller Edge-publicering utförd.
+Driftordning: granskad worker på main före Edge, därefter nytt märkt kontrollprov. Ingen historisk massomkörning.
+Kostnad Codex/CI/granskning okänd; inga nya betalda modellprov i kodpasset.
+
+### 2026-11-08 — direktuppdrag: DB-läskvitto
+
+Tobias godkände ägar-/maskinvägen för kontrollkvitton. Codex ensam skrivägare på `codex/scoped-drift-readback`, bas main577ebd7; den tidigare valideringsgrenen bevaras. Migration267, fast kvitto-RPC, OIDC-mäklare för ett bundet GitHub-main-workflow, klientskript och UI för båda Kommandobryggorna har byggts. Inga befintliga ägarspärrar eller tabellrättigheter ändras. Maskinidentiteten får bara en begränsad HTTP-läsrätt; mäklarens befintliga servernyckel stannar internt. Ingen kostnad för modell-API, ingen nyckel/produktion/aktivering. Oberoende review, Supabase-gren och ordinarie C-listad leveransgrind återstår. Spec: `docs/specs/DRIFT-LASKVITTO.md`. GitHub-identiteten Carneteg och commit-identitet tobias.carneteg@gmail.com har verifierats mot bekräftat OWNER-medlemskap i Vercel-teamet via anslutna verktyg före eventuell commit/push.
+
+### 2026-11-08 — Codex: rätta befintligt driftkvitto #650
+
+Codex ensam skrivägare enligt #143/6728098620. Synkar ce117b5 utan rebase; bevarar267/269/270, kompletterar endast266:s status/ja och listfixtur. Kartans267 står kvar. Fullt driftunderlag och rekonstruerad grengräns bevarade. Ingen ny migration, produktion, modellkörning, nyckel eller budget. CI/kostnad och exakt sluthead i PR-kvittot; oberoende granskning återstår.

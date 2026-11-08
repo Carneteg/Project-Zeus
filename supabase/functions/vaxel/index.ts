@@ -50,6 +50,7 @@ import {
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
+import { definiteProviderRefusal, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
 import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, jevReservationSek, type JevSchema,
   jevState, jevStorlekHinder, jevStyrkontrakt, jevSvar, schemaSha256, validateBeslutsschema } from "./jev.ts";
 import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
@@ -323,6 +324,7 @@ Deno.serve(async (req: Request) => {
     }
 
     let lastError = "leverantören svarade inte";
+    let lastProviderFailure: ProviderFailure | null = null;
     let forsok = 0;
     for (let i = 0; i < order.length && forsok < maxForsok; i++) {
       const route = order[i];
@@ -476,6 +478,7 @@ Deno.serve(async (req: Request) => {
         return json(409, errorBody("ingen_modell", "tillgänglighetsbeslutet återkallades eller löpte ut före transport", trace, anropId, hoppade));
       }
       forsok++;
+      lastProviderFailure = null;
       const started = Date.now();
       let status: number | null = null;
       let phase = "transport";
@@ -503,7 +506,7 @@ Deno.serve(async (req: Request) => {
           // inte är JSON går som förut till den osäkra vägen (reservationen ligger kvar).
           const text = await res.text();
           try { data = JSON.parse(text); } catch {
-            if (!(!lasStor && avvisatOversattAnrop(status, openai))) throw new Error("provider_body_not_json");
+            if (!(!lasStor && (definiteProviderRefusal(status) || avvisatOversattAnrop(status, openai)))) throw new Error("provider_body_not_json");
             data = null;
           }
         } else data = await res.json();
@@ -512,6 +515,8 @@ Deno.serve(async (req: Request) => {
         }
         if (!res.ok) {
           lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? data?.type ?? ""}`.trim();
+          lastProviderFailure = !lasStor && !typat
+            ? providerFailure(status, data, route, utredningLock(utredningar) !== null) : null;
           phase = "accounting";
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
@@ -535,6 +540,10 @@ Deno.serve(async (req: Request) => {
           // försöket är bokfört ovan som fel för 0 kr med HTTP-koden. Anthropics eget format och las-stor ger
           // leverantor_fel som förut.
           if (!lasStor && avvisatOversattAnrop(status, openai)) continue;
+          if (lastProviderFailure) {
+            const refusal = providerFailureReply(lastProviderFailure, lastError, trace, anropId, hoppade);
+            return json(refusal.status, refusal.body);
+          }
           return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
         }
         // 247: typat_beslut. Tolkbar usage krävs (annars behålls reservationen); ett ogiltigt beslut bokförs med
@@ -656,11 +665,16 @@ Deno.serve(async (req: Request) => {
     if (forsok === 0) {
       return json(409, errorBody("ingen_modell", `ingen modell i klassen ${r.klass} är tillgänglig för arbetsytan ${r.workspace}`, trace, null, hoppade));
     }
+    if (lastProviderFailure) {
+      const refusal = providerFailureReply(lastProviderFailure, lastError, trace, anropId, hoppade);
+      return json(refusal.status, refusal.body);
+    }
     return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
   } catch (e) {
     const fel = e instanceof DbError ? mapDbError(e.message) : "internt_fel";
     return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
   }
 });
+
 
 

@@ -31,6 +31,11 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-qodo-tester.yml",
     ".github/workflows/zeus-forhandsvisning.yml",
     ".github/workflows/zeus-drift-godkand.yml",
+    # Separate protected environment and short-lived OIDC, with no database secrets.
+    ".github/workflows/zeus-readback.yml",
+    # Approved release only; environment setup and flag setting use separate jobs.
+    ".github/workflows/zeus-readback-activate.yml",
+    ".github/workflows/zeus-readback-stage.yml",
 })
 SECRET_USAGE = re.compile(
     r"\$\{\{(?:(?!\}\}).)*\bsecrets\b(?:(?!\}\}).)*\}\}",
@@ -214,6 +219,21 @@ class WorkflowCredentialDiscovery(unittest.TestCase):
         )
         self.assertNotIn("environment: zeus-cloud", workflow_sources()[preview])
         self.assertIn(preview, CREDENTIAL_WORKFLOWS)
+
+    def test_readback_identity_has_a_separate_environment_and_no_database_key(self):
+        source = workflow_sources()[".github/workflows/zeus-readback.yml"]
+        self.assertRegex(source, r"(?m)^    environment: zeus-readback$")
+        self.assertIn("github.ref == 'refs/heads/main'", source)
+        self.assertIn("github.repository == 'Carneteg/Project-Zeus'", source)
+        self.assertRegex(source, r"(?m)^  id-token: write$")
+        self.assertRegex(source, r"(?m)^  contents: read$")
+        self.assertIn("persist-credentials: false", source)
+        self.assertNotRegex(source, SECRET_USAGE)
+        self.assertNotRegex(source, SECRET_INHERIT)
+        self.assertNotIn("zeus-cloud", source)
+        self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", source)
+        for action in re.findall(r"(?m)^      - uses: (\S+)$", source):
+            self.assertRegex(action, r"^[\w/-]+@[a-f0-9]{40}$")
 
 
 if __name__ == "__main__":

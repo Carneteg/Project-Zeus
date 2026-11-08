@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/vaxel/error.v2.json",
   "title": "Växeln: svar vid fel (HTTP 4xx/5xx)",
-  "description": "HTTP-status per fel: ogiltigt_anrop 400, obehorig 401, workspace_ej_tillaten 403, isolering 403, ingen_nyckel 409, modell_last 409, redan_kort 409, ingen_modell 409 (alla modeller i ordningen hoppades över; se hoppade), budget_sparr 402, nodstopp 503, las_stor_eu_nere 503 (klassen las-stor kunde inte anropa Vertex AI i EU; ingen annan leverantör prövas), leverantor_fel 502, internt_fel 500.",
+  "description": "HTTP-status per fel: ogiltigt_anrop 400, obehorig 401, workspace_ej_tillaten 403, isolering 403, ingen_nyckel 409, modell_last 409, redan_kort 409, ingen_modell 409 (alla modeller i ordningen hoppades över; se hoppade), budget_sparr 402, nodstopp 503, las_stor_eu_nere 503 (klassen las-stor kunde inte anropa Vertex AI i EU; ingen annan leverantör prövas), leverantor_fel 402 vid leverantörssaldo, 401/403 vid leverantörsnyckel, 429 vid anropsgräns, annars 502; leverantorsfel skiljer leverantörsvägran från Zeus budget och anroparens behörighet, internt_fel 500.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -69,6 +69,46 @@
           }
         }
       }
+    },
+    "leverantorsfel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model",
+        "http_status",
+        "orsak",
+        "byt_utredningsmodell"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "http_status": {
+          "enum": [
+            400,
+            401,
+            402,
+            403,
+            429
+          ]
+        },
+        "orsak": {
+          "enum": [
+            "saldo_slut",
+            "fel_nyckel",
+            "taktgrans"
+          ]
+        },
+        "byt_utredningsmodell": {
+          "type": "boolean"
+        }
+      },
+      "description": "Endast säkert avvisat leverantörsanrop. byt_utredningsmodell sätts av serverns databaslästa utredningslås; avslutar försöket så befintligt svep väljer nästa modell. Inte transport-, usage- eller bokföringsosäkerhet."
     }
   }
 }
+

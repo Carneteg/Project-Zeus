@@ -742,3 +742,31 @@ fångar inte drift mellan dem (Claude NACK på #642, kommentar 6710747651). Mute
 var för sig och kräv rött kontrakt. Skilj Vault-nyckel i rätt arbetsyta från krediter och adapterstöd.
 Bevara andra rotorsakers kod i historiken när en PR avgränsas; grön lokal Postgres med stubbar
 ersätter varken Supabase-gren, oberoende ACK eller ägarens drift-ja.
+
+
+## 2026-11-08 — Bevara leverantörsorsaken genom hela återförsökskedjan
+
+Källa: verkliga kontrollförsök #650 kommentar 6717662992 (Mistral 429 i run 42450069302 och DeepSeek 402 i run 42450206959).
+Leverantörsfel kändes igen i Växeln men slutkuvertet blev 502; databasen schemalade därför samma modell igen.
+Pröva både gatewayns faktiska HTTP-svar och klientens feltext mot databasens aktuella återförsöksklassning.
+Kopiera inte leverantörens fria feltext till texten som styr återförsök: en siffra eller ”rate_limited” kan ändra utfallet.
+Skilj ett låst utredningsförsök från ett vanligt uppdrag. Nästa utredningsmodell väljs av databasen inom befintligt tak,
+inte genom att klienten rundar låset. Okänd transport/usage/bokföring är fortfarande okänd kostnad, aldrig en säker avvisning.
+En manuellt startad reservmodell är inget bevis för automatisk återhämtning; efter driftsättning behövs ett nytt liveprov.
+
+Qodo #652/6717799196 på 8c82f82: ett oläsligt HTML-401/403 kan komma från en proxy/WAF, inte leverantörens nyckelkontroll.
+Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant svar; pröva också ett senare anrop genom samma nyckel.
+
+### 2026-11-08 — begränsad maskinväg för läskvitton
+
+- Skilj maskinens HTTP-läsrätt från mäklarprocessens interna servernyckel. Lämna inte ut service_role till ett workflow och kalla den read-only; använd signerad kortlivad identitet, exakt issuer/audience/repo/ref/workflow-bindning och en fast, parameterbegränsad läsfunktion.
+- Kräva verklig PostgREST-session även på nya ägar-/server-RPC:er. Testa direkt SQL med falska claims separat från authenticator-vägen. Avsaknad av loggrader och icke-finit kostnad ska ge okänd avräkning, inte ett slutligt 0-kronorskvitto.
+- Kör också nattens faktiska självteststartare. Den läser kolumnerna `test`, `ok`, `detalj`; en felaktig kolumn `namn` gav rött trots att det direkt anropade katalogprovet var grönt. Rätta producentens format, inte runnerns kontroll. Nya skyddade workflow-miljöer måste klassas i behörighetsinventeringen även när de bara använder OIDC och saknar DB-hemligheter.
+- Dokumentera ett uttryckligt ägarundantag som undantag, aldrig som oberoende ACK. För en leverans där anslutningen saknar miljö-/secret-API: använd en fast main-bunden aktiveringsrutin i de befintliga skyddade CI-miljöerna; flytta aldrig deras nycklar till läsklienten. Supabase-grenen kan stanna på en äldre vy-kolumnkonflikt före den nya migrationen; skilj historiskt replayfel från den nya funktionens testutfall.
+- Qodo #654/6718871048: anta aldrig att ZEUS_PRODUKTER_TOKEN når Carneteg/Project-Zeus; dokumenterat scope är produktorganisationen. Ett ägarundantag från separat review ersätter inte läsning av redan postade blockerande fynd. Codex missade kommentaren före merge och rättar före aktivering. Miljöadministrationen tas bort, ägaren skapar main-only-miljön och ingen ny bred nyckel införs. Mutationstesta varje credentialjobs checkout- och main/repo-grind. Ett headerlöst 401 är bara ett rökprov: prova tillförd ogiltig identitet och kräv sedan faktiskt giltigt OIDC-kvitto innan drift påstås verifierad.
+- PostgREST översätter no_data_found/P0002 till HTTP 500. Verifiera det exakta SQLSTATE-svaret vid negativa HTTP-prov; acceptera aldrig ett godtyckligt 500 som bevis på behörighetsisolering. Katalogprov och lyckade positiva läsningar ersätter inte parameterproven efter det första avslaget.
+- GitHub-repos skapade efter 2026-07-15 använder oföränderliga owner-/repo-ID:n i OIDC-subject. Matcha dokumenterade exakta former mot faktiska signerade claims och bevara separata ID-, workflow-, miljö- och main-grindar. Godkända 401-rökprov är inte bevis för att ett giltigt workflow kan läsa; kräv faktisk positiv OIDC-läsning.
+
+## 2026-11-08 — Ett äldre driftkvitto får inte skriva tillbaka senare drift
+
+Synka kvittogrenen med aktuell main och för in bara dess migrationsrad. Bevara senare Advisors-baslinje och högsta kartnummer. Bokfört äldre ja kräver motsvarande testfixtur; grön produktionskontroll friskförklarar inte kvitto-PR:ens CI. Källa: #650, röda jobb128635484032/128635484099.

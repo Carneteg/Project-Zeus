@@ -45,3 +45,23 @@ Inga verkliga betalda modellkörningar verifierades. Modellsaldon och faktisk an
 Nästa rotorsak startas inte som del av detta migrationspass.
 
 Kostnad: faktisk grenkostnad okänd; tidigare verifierat timpris 0,01344 USD. Grenen var aktiv cirka 10 minuter. Codex-/CI-kostnad okänd.
+
+## Senare återläsning och bokföringsrättning — 2026-11-08 22:33 UTC
+
+Efterprov i produktion återläst: 266 8/8. Nyckelkoppling till projekt finns nu för alla elva
+leverantörer; det ersätter den tidigare daterade inventeringens uppgift om åtta saknade kopplingar,
+men verifierar inte aktuella saldon/förmågor. Aktuell Växel är ACTIVE v22.
+
+Före-fönstret 7nov00:44–8nov00:44 UTC hade21 completed-uppdrag med Anthropic som sista
+lyckade Växelleverantör. Efter driften, 8nov05:04:42–22:27 UTC (17h22m), finns14 completed
+med lyckat kostnadskvitto: Anthropic10, Vertex3, Mistral1. Alla efteruppdrag är skriva och
+inkluderar kontrollprov; detta är inte14 färdiga byggleveranser eller full24h-observation.
+Vid felkontrollen fanns19 failed och3 cancelled efter05:04; inga feltexter matchade
+ingen_modell/ingen modell. Andra fel och alla HTTP-anrop friskförklaras inte.
+
+Kvitto-PR:ens två röda jobb42449503457 gällde register/prov/karta, inte en ny produktionskörning.
+Rättningen synkar maince117b5, bevarar267 som högsta drift-/kartnummer och269/270 som ej i drift,
+kompletterar endast266:s ja-fixtur och skriver en kanonisk daterad Advisors-notering.
+Aktuell advisors155 definerWARN efter267 ersätter inte266:s historiska154 vid05:04.
+Ny aktuell CI och oberoende headgranskning krävs; inget nytt drift-ja konstrueras.
+Verifierbara mät-/driftkällor: #143/6728081912 och #652/6718182151.

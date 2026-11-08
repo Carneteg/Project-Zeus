@@ -89,3 +89,92 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 Allt före 2026-10-30 ligger ordagrant i
 `docs/overlamningar/arkiv/2026-10-30.md`. Nya avslutade punkter flyttas dit i
 samma PR som de stängs.
+
+### 2026-11-08 — direktuppdrag: DB-läskvitto
+
+Tobias godkände ägar-/maskinvägen för kontrollkvitton. Codex ensam skrivägare på `codex/scoped-drift-readback`, bas main577ebd7; den tidigare valideringsgrenen bevaras. Migration267, fast kvitto-RPC, OIDC-mäklare för ett bundet GitHub-main-workflow, klientskript och UI för båda Kommandobryggorna har byggts. Inga befintliga ägarspärrar eller tabellrättigheter ändras. Maskinidentiteten får bara en begränsad HTTP-läsrätt; mäklarens befintliga servernyckel stannar internt. Ingen kostnad för modell-API, ingen nyckel/produktion/aktivering. Oberoende review, Supabase-gren och ordinarie C-listad leveransgrind återstår. Spec: `docs/specs/DRIFT-LASKVITTO.md`. GitHub-identiteten Carneteg och commit-identitet tobias.carneteg@gmail.com har verifierats mot bekräftat OWNER-medlemskap i Vercel-teamet via anslutna verktyg före eventuell commit/push.
+
+### 2026-11-08 — ägarens produktionsbeslut för #653
+
+Tobias: ”jag överskrider granskningen, sätt i produktion”. Separat granskning är
+uttryckligen undantagen för denna leverans; ingen oberoende ACK påstås. #653
+mergad som 3ed2b459 efter fyra gröna CI-jobb. Codex ensam installerare. Drift-ja
+267 och en fast aktiveringsväg för miljö/flagga förbereds på codex/readback-production-267.
+Ingen ny nyckel, identiteterna stannar i befintliga skyddade CI-miljöer.
+Supabase-testgren test-267-readback-release (ctpxnbukfwuvicvzbkdr) skapad med
+leverantörens kostnadsbekräftelse; den ska tas bort efter provet. Dess historiska
+replay stannade före 218 på en äldre vydefinition; testbasen återställs isolerat.
+Produktionens 267 och aktiveringsflagga är ännu inte ändrade vid denna anteckning.
+
+### 2026-11-08 — rättelse av aktiveringens credentialscope
+
+#654 mergad som b6d74e2b efter fyra gröna CI-jobb, men Codex missade Qodos
+kommentar 6718871048 före mergen. Verkligt fynd: ZEUS_PRODUKTER_TOKEN får inte
+administrera Project-Zeus. Configure-jobbet och miljöskrivningarna tas bort;
+ägaren är ombedd att skapa en tom main-only zeus-readback-miljö. Ingen ny bred
+nyckel begärs. Aktiveringens tester kräver nu varje jobs exakta main/repo-grind,
+utcheckning av github.sha och persist-credentials:false, med mutationsprov.
+Ogiltig tillförd Bearer provas också; osäkert/felaktigt aktiveringsförsök begär
+flaggan av en gång. Verkligt giltigt OIDC-kvitto krävs fortfarande efteråt.
+
+drift-lasare v1 publicerad men av: fem nedladdningsbara runtimefiler matchar
+main byte för byte; deno.lock skickades men returneras inte av käll-API:t.
+Unauthenticated POST gav 503/not_enabled. 267 är ännu inte i produktion.
+Testgrenens 218 reparerad isolerat; 219–228 återlagda, inga aktiva cron-jobb.
+229:s separata verktygsbekräftelse löpte ut; uttrycklig bekräftelse på fortsatt
+återställning av testgrenen är begärd i chatten. Inga ägarclaims förfalskas.
+
+Qodo #655/6719101033: orsaken till ett aktiveringsfel behålls som fast säker
+kategori tillsammans med avaktiveringens utfall. Den tomma miljön kräver ett
+färskt, kodbundet ägarkvitto i DRIFT_JA.json före varje flaggskrivning. Kvittot
+är pending, ingen bekräftelse eller noll secrets är påhittad. Detta använder
+ägarens redan begärda manuella miljörevision, ingen bred API-nyckel.
+
+Qodos efterföljande synpunkt om självdeklarerat ägarnamn hanteras med GitHubs
+autentiserade aktör: jobbet och skriptet kräver Carneteg/83163288 samt Carneteg
+som triggering_actor. Det faktiska tidigare dispatchförsöket hade exakt den
+identiteten. JSON-kvittot är revisionsdata inom tilliten till main, ingen
+kryptografisk ägaridentitet. Skydd mot en angripare som redan kan ändra releasekod
+och komma åt CI-nycklar hör till den separata signerade releasegrinden, inte detta
+läskvitto. Flaggan är fortsatt av; väntande ägarsvar är inte godkännanden.
+
+### 2026-11-08 08:30 UTC — båda ägarsvaren bekräftade
+
+Tobias svarade ”Ja, återställ och testa grenen” för 229–266 och prov av 267 i
+test-267-readback-release (ctpxnbukfwuvicvzbkdr). Han bekräftade också ”Miljön
+är skapad med endast main och utan secrets”. Miljörevisionen är nu registrerad
+med faktisk tid, noll secrets och läsworkflowets hash i DRIFT_JA.json. Inget
+godkännande är längre väntande för dessa två steg; Codex fortsätter test, 267,
+aktivering och giltigt OIDC-kvitto. Ingen separat review-ACK påstås.
+
+Ett fast, separat ägarbundet testjobb provar faktisk PostgREST mot ctpx-grenen.
+Det verifierar förälder/isolering, håller barnets befintliga API-nycklar inne i
+CI-processen och avvisar en nyckel med fel projektref. Reservation till faktisk
+slutbokföring samt anon/annan arbetsyta/extra SQL-parameter/UUID-array provas.
+Ingen produktionsskrivning, inget modellanrop och ingen SQL-ägarimpersonering.
+
+
+### 2026-11-08 09:57 UTC — DB-läskvitto verifierat i produktion
+
+267 installerad med ordinarie driver 42468051485: version 20261108093926,
+md5 c2669b9ca959bbdf1319c7256bd1ddb1, rollback-torrkörning och drift 6/6,
+advisors 15/0/155/1. Testgrenens sex riktiga HTTP-prov passerade i 42467983884;
+grenen ctpxnbukfwuvicvzbkdr är borttagen och efterkontrollen listar bara main.
+
+#658/main 97b0ecd rättade GitHubs dokumenterade immutable-ID-subject utan att
+sänka övriga identitetsgrindar; fyra gröna jobb på 190e60c i 42468530582 och
+Qodo 6719979144 utan fynd före merge. Faktisk Edge-version 4 publicerad,
+bundle d83fb29997238fba7c42e8e8336ee57c3b276cff273d31cd15db4a3664b8b4c3.
+Fem källfiler matchar main, lockfil skickad men inte återläsbar från käll-API:t.
+
+Giltig OIDC-läsning 42469358023 på main 97b0ecd passerade. ZIP-/JSON-hash och
+stängt schema verifierade. Separat DB-läsning matchar taskstatus, fyra anrop,
+två modellförsök, GitHub-run-id och 0,0896 kr bokfört, 0 reserverat/osäkert,
+settled=true. Efterdeploy-proven utan/med ogiltig identitet ger 401. Direkt
+SQL/MCP med falsk service_role-claim nekas fortsatt. Inga nya modelluppdrag.
+
+Tobias undantag från separat granskning dokumenteras som undantag; ingen
+oberoende ACK. Inloggad ägarvy har inte liveprovats i denna session. Den faktiska
+maskinkedjan och begränsningarna står i DB-LASKVITTO-DRIFT-2026-11-08.md;
+fullständigt SQL-kvitto finns i MIGRATION-267-DRIFT-2026-11-08.md. Kvitto-PR #657
+samlar verifierat läge, STATUS och byggd karta och mergas först efter grön CI.
