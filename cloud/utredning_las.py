@@ -166,10 +166,17 @@ class UtredningLasare:
                     f"# status={item.get('status')} additions={item.get('additions')} "
                     f"deletions={item.get('deletions')}\n{patch}"
                 )
-            checks = json.loads(
-                self._get(f"{base}/commits/{head}/check-runs?per_page=100", maximum=1_000_000)
-            )
-            status = json.loads(self._get(f"{base}/commits/{head}/status", maximum=512_000))
+            checks_error = None
+            try:
+                checks = json.loads(
+                    self._get(f"{base}/commits/{head}/check-runs?per_page=100", maximum=1_000_000)
+                )
+                status = json.loads(self._get(f"{base}/commits/{head}/status", maximum=512_000))
+            except (UtredningLasFel, TypeError, json.JSONDecodeError):
+                # Kontroller är stödbevis, inte en förutsättning för att läsa repot och diffen.
+                # Appens beprövade contents/pull_requests-rättigheter räcker därför för utredning.
+                checks, status = {}, {}
+                checks_error = "Kontroller/status kunde inte läsas med appens minsta läsrättigheter."
             clean_checks = [{
                 "name": str(x.get("name") or "")[:200],
                 "status": x.get("status"),
@@ -183,7 +190,8 @@ class UtredningLasare:
                 "description": str(x.get("description") or "")[:300],
             } for x in (status.get("statuses") or [])[:100] if isinstance(x, dict)]
             clean["checks_complete"] = (
-                checks.get("total_count") == len(clean_checks)
+                checks_error is None
+                and checks.get("total_count") == len(clean_checks)
                 and status.get("total_count") == len(clean_status)
             )
             # /pulls/N/files är inte SHA-adresserad. En push under läsningen
@@ -198,7 +206,8 @@ class UtredningLasare:
         self.virtual[prefix + ".json"] = json.dumps(clean, ensure_ascii=False, indent=2)
         self.virtual[prefix + ".diff"] = "\n\n".join(patches)
         self.virtual[prefix + "_checks.json"] = json.dumps(
-            {"head_sha": head, "checks": clean_checks, "commit_statuses": clean_status},
+            {"head_sha": head, "checks_complete": clean["checks_complete"],
+             "availability": checks_error, "checks": clean_checks, "commit_statuses": clean_status},
             ensure_ascii=False, indent=2,
         )
 
@@ -258,8 +267,6 @@ def oppna(goal, env=None, root=None, *, request=bounded_request, token_factory=N
                 permissions={
                     "contents": "read",
                     "pull_requests": "read",
-                    "checks": "read",
-                    "statuses": "read",
                     "metadata": "read",
                 },
             )
