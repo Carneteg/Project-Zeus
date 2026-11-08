@@ -296,9 +296,28 @@ class PublishTests(unittest.TestCase):
     def test_older_source_does_not_overwrite_newer(self):
         api = FakeAPI()
         api.comments = [self.owned(m.MARKER + "\n<!-- source:43:1 -->\nnewer")]
-        with self.assertRaises(m.Invalid):
-            m.publish(api, NOW)
+        self.assertEqual(m.publish(api, NOW), 0)
         self.assertEqual(api.writes, [])
+
+    def test_newer_report_skips_only_that_pr_and_still_updates_next_pr(self):
+        class TwoPRs(FakeAPI):
+            def pages(self, path):
+                if path == "/pulls?state=open&base=main":
+                    return [{"number": 123}, {"number": 124}]
+                if path == "/issues/124/comments":
+                    return []
+                return super().pages(path)
+
+            def request(self, path, method="GET", body=None, archive=False):
+                if path == "/pulls/124" and method == "GET":
+                    return dict(copy.deepcopy(PR), number=124)
+                return super().request(path, method, body, archive)
+
+        api = TwoPRs()
+        api.comments = [self.owned(m.MARKER + "\n<!-- source:43:1 -->\nnewer")]
+        self.assertEqual(m.publish(api, NOW), 1)
+        self.assertEqual(len(api.writes), 1)
+        self.assertEqual(api.writes[0][:2], ("/issues/124/comments", "POST"))
 
     def test_head_changed_during_publication(self):
         api = FakeAPI()

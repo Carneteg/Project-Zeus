@@ -334,8 +334,8 @@ def publish(api, now):
             prior_version = tuple(map(int, prior.groups())) if prior is not None else (0, 0)
             current = (run["id"], run["run_attempt"]) if run else (0, 0)
             # Removed run history is an explicit UNKNOWN state, not an older receipt.
-            if run is not None:
-                require(prior_version <= current)
+            if run is not None and prior_version > current:
+                continue  # Preserve newer evidence; this PR must not block unrelated PRs.
         # Recheck metadata immediately before mutation. All triggers share concurrency.
         stage("kallomkontroll")
         require(fingerprint(latest_run(api)) == fingerprint(run))
