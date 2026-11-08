@@ -35,6 +35,9 @@ begin;
 create temp table fore_263 as
   select md5(string_agg(namn || version || sha256 || kalla, '|' order by namn, version)) as h from zeus_promptmallar;
 \ir ../../supabase/migrations/263_baslinje_ryms.sql
+-- 265 ersätter 263:s zeus_projektanalys_begar och självtest och omsluter 237:s självtest; körs 263 igen ska 265 köras
+-- efter den, som i driftordningen.
+\ir ../../supabase/migrations/265_agarens_avsikt.sql
 do $$
 begin
   if (select h from fore_263) <> (select md5(string_agg(namn || version || sha256 || kalla, '|' order by namn, version)) from zeus_promptmallar) then
@@ -110,12 +113,18 @@ begin;
 select pg_temp.mutera263('zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)',
   'and strpos(zeus_citat_norm(u.text), c) > 0', '', array[6], 'ingen citatprövning');
 rollback;
--- G. En nyare mall som säger "Du har inga verktyg": prov 1 och 2 röda.
+-- G. 265 lägger version 3, och 263:s självtest ser högst version 2 (flaggan zeus.fore265_prov). Utan den spärren är
+-- version 3 aktiv i testet: prov 1 och 3 röda. En nyare mall som säger "Du har inga verktyg" (version 4) som testet ser:
+-- prov 1 och 2 röda.
+begin;
+select pg_temp.mutera263('zeus_promptmall(text)', 'or namn <> ''projekt_baseline'' or version <= 2)', 'or true)', array[1, 3], 'spärren före 265 borta');
+rollback;
 begin;
 insert into zeus_promptmallar (namn, version, text, sha256, kalla)
-select 'projekt_baseline', 3, t, encode(sha256(convert_to(t, 'UTF8')), 'hex'), 'mutationsprov 263'
+select 'projekt_baseline', 4, t, encode(sha256(convert_to(t, 'UTF8')), 'hex'), 'mutationsprov 263'
   from (select 'Du har inga verktyg. Lämna svaret i finish_task.summary i första steget. Svara aldrig med bara text.'::text as t) x;
-select pg_temp.rott('en ny mall som säger inga verktyg', array[1, 2]);
+select pg_temp.mutera263('zeus_promptmall(text)', 'or namn <> ''projekt_baseline'' or version <= 2)', 'or namn <> ''projekt_baseline'' or version <> 2)',
+                         array[1, 2], 'en ny mall som säger inga verktyg');
 rollback;
 -- H. Uppdraget utan mallens text: prov 3 rött.
 begin;
@@ -123,6 +132,6 @@ select pg_temp.mutera263('zeus_projektanalys_begar(uuid,text)', '|| E''\n\n'' ||
 rollback;
 -- I. 237:s självtest söker en fast mall 1 som före 263: 237:s prov 7 rött.
 begin;
-select pg_temp.mutera237('zeus_selftest_projektimport_237()',
+select pg_temp.mutera237('zeus_fore265_selftest_projektimport_237()',
   '|| (zeus_promptmall(''projekt_baseline'')).version || '' %''', '|| ''1 %''', '237 söker mall 1');
 rollback;

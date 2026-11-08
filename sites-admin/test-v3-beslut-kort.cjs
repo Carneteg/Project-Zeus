@@ -95,3 +95,9 @@ assert.ok(/data-beslut-detalj>Detaljer →<\/button><span class="dampad" role="s
 const sd = ctx.detalj(st);
 for (const t of ['Rådets röster', 'Stoppvillkor', 'Affärspotential: Osäker']) assert.ok(sd.includes(t), 'Detaljer för styrelseärendet har hela texten: ' + t);
 console.log('test-v3-beslut-kort: ok');
+
+const allQuestions=Array.from({length:9},(_,i)=>`${i+1}. Fråga: `+'x'.repeat(700)+` ${i+1}: bekräfta`).join('\n')+'<script>unsafe</script>';
+vm.runInContext(`beslutVid.set('${U(999)}',{ja:'Spara',nej:'Avstå',detaljer:${JSON.stringify(allQuestions)}})`,ctx);
+const fullCard=ctx.kort({...rad,id:U(999),kalla:'agarbeslut'});
+for(let i=1;i<=9;i++)assert(fullCard.includes(`${i}: bekräfta`),'alla nio fullständiga frågor syns i v3');
+assert(!fullCard.includes('<script>unsafe</script>')&&fullCard.includes('&lt;script&gt;unsafe&lt;/script&gt;'),'även v3 escaper fulltext');
