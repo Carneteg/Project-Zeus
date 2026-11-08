@@ -5,8 +5,11 @@ remains in zeus-drift-godkand. The owner creates the empty main-only GitHub
 environment; this script verifies it and sets only the non-secret broker flag.
 """
 import argparse
+import datetime as dt
+import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import time
 import urllib.error
@@ -19,6 +22,23 @@ SB = 'https://api.supabase.com/v1/projects/' + PROJECT
 EDGE = 'https://' + PROJECT + '.supabase.co/functions/v1/drift-lasare'
 ENV_PATH = '/environments/zeus-readback'
 INVALID_IDENTITY = 'eyJhbGciOiJub25lIn0.e30.'
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def verify_empty_environment_audit(audit):
+    try:
+        stamp = dt.datetime.fromisoformat(audit['checked_at'].replace('Z', '+00:00'))
+        age = (dt.datetime.now(dt.timezone.utc) - stamp).total_seconds()
+        valid = (audit.get('owner') == 'Carneteg' and audit.get('approved') is True
+            and audit.get('repository') == REPO and audit.get('environment') == 'zeus-readback'
+            and type(audit.get('secret_count')) is int and audit['secret_count'] == 0
+            and -60 <= age <= 86400
+            and audit.get('read_workflow_sha256') == hashlib.sha256(
+                (ROOT / '.github/workflows/zeus-readback.yml').read_bytes()).hexdigest())
+    except Exception:
+        valid = False
+    if not valid:
+        raise ReleaseError('empty_environment_owner_audit_required')
 
 
 class ReleaseError(Exception):
@@ -68,7 +88,7 @@ def verify_environment(call):
         raise ReleaseError('environment_not_main_only')
 
 
-def activate(mode, env=None, send=http, pause=time.sleep):
+def activate(mode, env=None, send=http, pause=time.sleep, audit=None):
     env = os.environ if env is None else env
     if mode != 'enable':
         raise ReleaseError('unknown_release_mode')
@@ -81,6 +101,9 @@ def activate(mode, env=None, send=http, pause=time.sleep):
         raise ReleaseError('missing_github_identity')
     def gh(path, method='GET', data=None):
         return send(GH + path, method, token, data)
+    if audit is None:
+        audit = json.loads((ROOT / 'supabase/migrations/DRIFT_JA.json').read_text()).get('readback_environment_audit', {})
+    verify_empty_environment_audit(audit)
     verify_environment(gh)
     key = env.get('SUPABASE_ACCESS_TOKEN')
     if not key:
@@ -96,13 +119,16 @@ def activate(mode, env=None, send=http, pause=time.sleep):
     def set_flag(value):
         code, _ = send(SB + '/secrets', 'POST', key, [{'name': 'ZEUS_READBACK_ENABLED', 'value': value}])
         require(code, {200, 201})
+    phase = 'enable_write'
     try:
         set_flag('1')
         # Poll only read-only probes; never repeat the enable write. A supplied
         # invalid bearer reaches the handler's verifier, unlike a missing header.
         for attempt in range(9):
+            phase = 'missing_identity_probe'
             code, _ = send(EDGE, 'POST', None, {})
             if code == 401:
+                phase = 'invalid_identity_probe'
                 code, _ = send(EDGE, 'POST', INVALID_IDENTITY, {})
                 if code != 401:
                     raise ReleaseError('invalid_identity_accepted')
@@ -110,12 +136,15 @@ def activate(mode, env=None, send=http, pause=time.sleep):
             if code != 503 or attempt == 8:
                 raise ReleaseError('activation_probe_failed')
             pause(5)
-    except Exception:
+    except Exception as error:
+        cause = str(error) if isinstance(error, ReleaseError) else 'request_failed'
+        if cause not in {'request_failed', 'invalid_identity_accepted', 'activation_probe_failed'} and not re.fullmatch(r'unexpected_http_status_[1-5][0-9]{2}', cause):
+            cause = 'request_failed'
         try:
             set_flag('0')
         except Exception:
-            raise ReleaseError('probe_failed_disable_unconfirmed') from None
-        raise ReleaseError('probe_failed_disable_requested') from None
+            raise ReleaseError(phase + ':' + cause + ':disable_unconfirmed') from None
+        raise ReleaseError(phase + ':' + cause + ':disable_requested') from None
 
 
 def main():

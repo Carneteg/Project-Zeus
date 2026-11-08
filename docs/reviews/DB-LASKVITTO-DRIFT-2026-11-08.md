@@ -30,6 +30,10 @@ visade att aktiveringens produkter-token inte får administrera Zeus-repot.
 Codex missade kommentaren före merge. Den automatiska miljöadministrationen tas
 bort. Ägaren är ombedd att skapa zeus-readback, endast main av typen Branch och
 utan secrets. Aktiveringsjobbet verifierar gränsen men behöver ingen ny adminnyckel.
+Qodo #655/6719101033 följs med ett explicit ägarkvitto för tom miljö, högst 24
+timmar gammalt och bundet till läsworkflowets SHA-256, innan flaggan får skrivas.
+Kvittot är pending tills ägaren faktiskt bekräftat. Diagnostiken skiljer det
+ursprungliga skriv-/identitetsfelet och avaktiveringens utfall utan fria feltexter.
 401-proven är auth-rökprov; ett korrekt bundet, faktiskt OIDC-kvitto krävs efteråt.
 
 När branchprovet är grönt: ordinarie zeus-drift-godkand med 267, rollback-torrkörning,

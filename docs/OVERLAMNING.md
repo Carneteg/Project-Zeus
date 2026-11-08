@@ -123,3 +123,9 @@ Unauthenticated POST gav 503/not_enabled. 267 är ännu inte i produktion.
 Testgrenens 218 reparerad isolerat; 219–228 återlagda, inga aktiva cron-jobb.
 229:s separata verktygsbekräftelse löpte ut; uttrycklig bekräftelse på fortsatt
 återställning av testgrenen är begärd i chatten. Inga ägarclaims förfalskas.
+
+Qodo #655/6719101033: orsaken till ett aktiveringsfel behålls som fast säker
+kategori tillsammans med avaktiveringens utfall. Den tomma miljön kräver ett
+färskt, kodbundet ägarkvitto i DRIFT_JA.json före varje flaggskrivning. Kvittot
+är pending, ingen bekräftelse eller noll secrets är påhittad. Detta använder
+ägarens redan begärda manuella miljörevision, ingen bred API-nyckel.

@@ -90,15 +90,22 @@ inte en oberoende ACK. #653 är mergad som `3ed2b459c2a5586f2cec61be143889a0d82f
 Aktiveringen körs med `zeus-readback-activate.yml`, bara workflow_dispatch från
 main. Ägaren skapar först miljön `zeus-readback` i GitHub Settings → Environments,
 utan secrets, med Selected branches and tags och exakt `main` av typen Branch.
+Ägarens faktiska bekräftelse registreras som readback_environment_audit i
+DRIFT_JA.json, med tid, noll secrets och läsworkflowets SHA-256. Den måste vara
+högst 24 timmar gammal och matcha koden. Fältet är uttryckligen pending tills
+ägaren har bekräftat; produktionsgodkännandet räknas inte som miljörevision.
 Aktiveringen administrerar inga GitHub-miljöer och använder ingen produktnyckel.
 Qodo #654/6718871048 hittade att ZEUS_PRODUKTER_TOKEN inte omfattar Zeus-repot;
 den automatiska configure-vägen är borttagen. Ingen ny bred nyckel behövs.
 
 Jobbet enable använder befintlig Management-identitet i zeus-drift och GitHubs
-egen läsidentitet för att kontrollera miljön, installerad 267 och aktiv mäklare
-med egen JWT-kontroll. Det sätter endast ZEUS_READBACK_ENABLED=1 och kräver att
+egen läsidentitet (`contents:read` och `actions:read`, ingen GitHub-skrivrätt).
+Det kontrollerar miljön, installerad 267 och aktiv mäklare med egen JWT-kontroll.
+Det sätter endast ZEUS_READBACK_ENABLED=1 och kräver att
 både saknad och tillförd ogiltig Bearer-identitet nekas. Vid fel efter ett
 aktiveringsförsök begärs flaggan av en gång; en osäker skrivning körs inte om.
+Felet behåller en fast kategori för skriv-/identitetssteget och skiljer begärd
+avaktivering från okänd avaktivering, utan tokenvärden eller råa feltexter.
 Det är ett auth-rökprov, inte bevis för att giltig OIDC fungerar. Leveransen är
 verifierad först efter kodparitet och det separata, bundna läsworkflowets faktiska
 kontrollkvitto. Identiteterna stannar i respektive tjänst. Läsworkflowet ändras

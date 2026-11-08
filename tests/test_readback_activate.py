@@ -1,3 +1,5 @@
+import datetime as dt
+import hashlib
 import importlib.util
 from pathlib import Path
 import re
@@ -7,11 +9,18 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('readback_activate', ROOT / 'scripts/readback_activate.py')
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
+AUDIT = {'approved': True, 'owner': 'Carneteg', 'repository': m.REPO, 'environment': 'zeus-readback',
+         'secret_count': 0, 'checked_at': dt.datetime.now(dt.timezone.utc).isoformat(),
+         'read_workflow_sha256': hashlib.sha256((ROOT / '.github/workflows/zeus-readback.yml').read_bytes()).hexdigest()}
 ENV = {'GITHUB_REPOSITORY': m.REPO, 'GITHUB_REF': 'refs/heads/main', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
        'GITHUB_SHA': 'a' * 40, 'ZEUS_RELEASE_GITHUB_TOKEN': 'github-only', 'SUPABASE_ACCESS_TOKEN': 'supabase-only'}
 
 
 class Release(unittest.TestCase):
+    def activate(self, *args, **kwargs):
+        kwargs.setdefault('audit', AUDIT)
+        return m.activate(*args, **kwargs)
+
     def sender(self, changes=None):
         self.calls = []
         responses = {
@@ -34,26 +43,33 @@ class Release(unittest.TestCase):
         return send
 
     def test_credentials_never_cross_services_and_only_activation_flag_is_written(self):
-        m.activate('enable', ENV, self.sender())
+        self.activate('enable', ENV, self.sender())
         writes = [c for c in self.calls if c[1] != 'GET']
         self.assertEqual(writes, [(m.SB + '/secrets', 'POST', 'supabase-only',
             [{'name': 'ZEUS_READBACK_ENABLED', 'value': '1'}]),
             (m.EDGE, 'POST', None, {}), (m.EDGE, 'POST', m.INVALID_IDENTITY, {})])
         self.assertTrue(all(c[1] == 'GET' for c in self.calls if c[0].startswith(m.GH)))
 
+    def test_secret_bearing_stale_or_unapproved_owner_audit_stops_before_network(self):
+        for patch in [{'secret_count': 1}, {'secret_count': None}, {'approved': False},
+                      {'checked_at': '2020-01-01T00:00:00Z'}, {'owner': 'other'},
+                      {'read_workflow_sha256': 'f' * 64}]:
+            with self.assertRaisesRegex(m.ReleaseError, '^empty_environment_owner_audit_required$'):
+                self.activate('enable', ENV, lambda *_a: self.fail('network'), audit={**AUDIT, **patch})
+
     def test_untrusted_workflow_context_stops_before_any_network(self):
         for patch in [{'GITHUB_REF': 'refs/pull/1/merge'}, {'GITHUB_REPOSITORY': 'other/repo'},
                       {'GITHUB_EVENT_NAME': 'push'}, {'GITHUB_SHA': 'main'}]:
             with self.assertRaises(m.ReleaseError):
-                m.activate('enable', {**ENV, **patch}, lambda *_a: self.fail('network'))
+                self.activate('enable', {**ENV, **patch}, lambda *_a: self.fail('network'))
         with self.assertRaises(m.ReleaseError):
-            m.activate('configure', ENV, lambda *_a: self.fail('no environment creation identity'))
+            self.activate('configure', ENV, lambda *_a: self.fail('no environment creation identity'))
 
     def test_missing_migration_or_wrong_function_prevents_activation(self):
         for url, data in [(m.SB + '/database/migrations', []),
                 (m.SB + '/functions/drift-lasare', {'verify_jwt': True, 'status': 'ACTIVE'})]:
             with self.assertRaises(m.ReleaseError):
-                m.activate('enable', ENV, self.sender({url: (200, data)}))
+                self.activate('enable', ENV, self.sender({url: (200, data)}))
             self.assertTrue(all(c[1] == 'GET' for c in self.calls))
 
     def test_missing_or_mismatched_environment_is_refused_without_changes(self):
@@ -62,7 +78,7 @@ class Release(unittest.TestCase):
                 (m.GH + m.ENV_PATH + '/deployment-branch-policies?per_page=100',
                  (200, {'total_count': 2, 'branch_policies': [{'name': 'main'}, {'name': '*'}]}))]:
             with self.assertRaises(m.ReleaseError):
-                m.activate('enable', ENV, self.sender({url: response}))
+                self.activate('enable', ENV, self.sender({url: response}))
             self.assertTrue(all(c[1] == 'GET' for c in self.calls))
 
     def test_probe_wait_does_not_repeat_the_flag_write(self):
@@ -74,7 +90,7 @@ class Release(unittest.TestCase):
                 if len(probes) < 3:
                     return 503, {}
             return send(url, method, token, data)
-        m.activate('enable', ENV, delayed, pause=lambda _: None)
+        self.activate('enable', ENV, delayed, pause=lambda _: None)
         self.assertEqual(len(probes), 3)
         self.assertEqual(sum(c[0] == m.SB + '/secrets' for c in self.calls), 1)
         self.assertTrue(any(c[2] == m.INVALID_IDENTITY for c in self.calls))
@@ -85,8 +101,8 @@ class Release(unittest.TestCase):
             if url == m.EDGE and token is not None:
                 return 200, {}
             return send(url, method, token, data)
-        with self.assertRaisesRegex(m.ReleaseError, 'probe_failed_disable_requested'):
-            m.activate('enable', ENV, unsafe)
+        with self.assertRaisesRegex(m.ReleaseError, 'invalid_identity_probe:invalid_identity_accepted:disable_requested'):
+            self.activate('enable', ENV, unsafe)
         flags = [c[3][0]['value'] for c in self.calls if c[0] == m.SB + '/secrets']
         self.assertEqual(flags, ['1', '0'])
 
@@ -98,12 +114,25 @@ class Release(unittest.TestCase):
                 enables.append(1)
                 raise OSError('supabase-only')
             return send(url, method, token, data)
-        with self.assertRaisesRegex(m.ReleaseError, '^probe_failed_disable_requested$'):
-            m.activate('enable', ENV, uncertain)
+        with self.assertRaisesRegex(m.ReleaseError, '^enable_write:request_failed:disable_requested$'):
+            self.activate('enable', ENV, uncertain)
         self.assertEqual(len(enables), 1)
         self.assertEqual([c[3][0]['value'] for c in self.calls if c[0] == m.SB + '/secrets'], ['0'])
 
+    def test_disable_failure_keeps_original_safe_category_without_exception_secrets(self):
+        send = self.sender()
+        def broken(url, method, token=None, data=None):
+            if url == m.EDGE and token is not None:
+                return 200, {}
+            if url == m.SB + '/secrets' and data[0]['value'] == '0':
+                raise OSError('supabase-only')
+            return send(url, method, token, data)
+        with self.assertRaisesRegex(m.ReleaseError, '^invalid_identity_probe:invalid_identity_accepted:disable_unconfirmed$'):
+            self.activate('enable', ENV, broken)
+
     def assert_workflow_boundaries(self, source):
+        self.assertIn('actions: read', source)
+        self.assertNotIn('actions: write', source)
         self.assertNotIn('ZEUS_PRODUKTER_TOKEN', source)
         self.assertNotIn('zeus-cloud', source)
         self.assertNotIn('id-token: write', source)

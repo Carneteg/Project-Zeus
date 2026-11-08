@@ -86,5 +86,15 @@
       "citat": "jag överskrider granskningen, sätt i produktion",
       "kalla": "Tobias i denna Codex-chatt efter PR #653 och fyra gröna obligatoriska CI-jobb på 4fbccfbeb0bdaffcd5d092627015d4a7dc739086. Godkänner merge/produktion och undantag från separat granskning för denna leverans."
     }
+  },
+  "readback_environment_audit": {
+    "approved": false,
+    "owner": null,
+    "repository": "Carneteg/Project-Zeus",
+    "environment": "zeus-readback",
+    "secret_count": null,
+    "checked_at": null,
+    "read_workflow_sha256": null,
+    "evidence": "Pending explicit owner confirmation of the main-only environment without secrets. No audit approval is inferred from production approval."
   }
 }
