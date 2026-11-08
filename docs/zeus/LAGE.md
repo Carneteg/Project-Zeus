@@ -22,6 +22,21 @@ regel om hur planen får användas (nedan).
 
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
 
+### Senaste direktuppdrag: verifierbar DB-återläsning, 2026-11-08
+
+Tobias: **”okey då gör vi det!”**, efter förslaget om ägarkvitto och separat smal
+maskinidentitet. Codex ensam skrivägare på `codex/scoped-drift-readback`, från
+main `577ebd7` (#652). Tidigare validerings-WIP bevaras separat.
+Ny migration 267 ger ett fast, skrivskyddat Zeus-kvitto; båda Kommandobryggorna
+använder ägarens verkliga session. Ett separat main-workflow använder kortlivad,
+exakt bunden GitHub OIDC till en avstängd-som-standard Edge-mäklare; inga DB-nycklar
+finns i workflowet. Befintlig driftstatus, ägarspärrar och RLS ändras inte.
+Byggd, **ej aktiverad i produktion**. Tester, tillitsgräns och återstående villkor:
+[`DB-LASKVITTO-VERIFIERING-2026-11-08`](../reviews/DB-LASKVITTO-VERIFIERING-2026-11-08.md)
+och [`DRIFT-LASKVITTO`](../specs/DRIFT-LASKVITTO.md).
+Oberoende exakt-head-ACK, obligatorisk CI, isolerad Supabase-gren och ordinarie
+C-listad merge-/driftgrind återstår. Ingen ny historisk incident eller modellkörning startas.
+
 ### Senare direktuppdrag: rätta leverantörsfel, 2026-11-08
 
 Tobias: **”Rätta felhanteringen”**, efter kontrollprovet i #650 kommentar 6717662992.

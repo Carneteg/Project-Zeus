@@ -44,6 +44,7 @@ jobs:
       - name: Kommandobryggans klienttester
         run: |
           node sites-admin/test-keys.cjs
+          node --test sites-admin/test-kontrollkvitto.cjs
           node sites-admin/test-tokens.cjs
           node sites-admin/test-oversikt-beslut.cjs
           node sites-admin/test-sanering.cjs
@@ -167,6 +168,10 @@ jobs:
         run: deno check supabase/functions/vaxel/index.ts
       - name: Deno-tester mot kontraktet
         run: deno test --allow-read supabase/functions/vaxel/
+      - name: Typkontroll och behörighetsprov för läskvitto
+        run: |
+          deno check supabase/functions/drift-lasare/index.ts
+          deno test --allow-read supabase/functions/drift-lasare/
       - name: Typkontroll Zeus-dialog
         run: deno check supabase/functions/zeus-dialog/index.ts
       - name: Deno-tester Zeus-dialog

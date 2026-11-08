@@ -756,3 +756,9 @@ En manuellt startad reservmodell är inget bevis för automatisk återhämtning;
 
 Qodo #652/6717799196 på 8c82f82: ett oläsligt HTML-401/403 kan komma från en proxy/WAF, inte leverantörens nyckelkontroll.
 Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant svar; pröva också ett senare anrop genom samma nyckel.
+
+### 2026-11-08 — begränsad maskinväg för läskvitton
+
+- Skilj maskinens HTTP-läsrätt från mäklarprocessens interna servernyckel. Lämna inte ut service_role till ett workflow och kalla den read-only; använd signerad kortlivad identitet, exakt issuer/audience/repo/ref/workflow-bindning och en fast, parameterbegränsad läsfunktion.
+- Kräva verklig PostgREST-session även på nya ägar-/server-RPC:er. Testa direkt SQL med falska claims separat från authenticator-vägen. Avsaknad av loggrader och icke-finit kostnad ska ge okänd avräkning, inte ett slutligt 0-kronorskvitto.
+- Kör också nattens faktiska självteststartare. Den läser kolumnerna `test`, `ok`, `detalj`; en felaktig kolumn `namn` gav rött trots att det direkt anropade katalogprovet var grönt. Rätta producentens format, inte runnerns kontroll. Nya skyddade workflow-miljöer måste klassas i behörighetsinventeringen även när de bara använder OIDC och saknar DB-hemligheter.
