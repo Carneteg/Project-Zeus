@@ -1755,7 +1755,8 @@ async function lasCeller(){
 }
 function cellBudgetText(c,celler){
  if(c?.egen_cell||c?.niva==='zeus'){
-  const tot=celler?.find(x=>x.niva==='totalt');
+  if(!Array.isArray(celler))throw new Error('Totaltakets underlag kunde inte verifieras');
+  const tot=celler.find(x=>x.niva==='totalt');
   return 'Delar totaltaket'+(tot?.budget_sek!=null?' '+krHel(tot.budget_sek):' (okänt belopp)');
  }
  return c?.budget_sek==null?'okänt':krHel(c.budget_sek);
@@ -2568,7 +2569,7 @@ async function vyEkonomi(){
   for(const c of rader){
    const andel=Number(c.budget_sek)>0?Math.min(100,Math.round(100*Number(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)/Number(c.budget_sek))):null;
    const namn=c.niva==='totalt'?'Hela Zeus':(c.niva==='projekt'?'<span class="chip projekt">Projekt</span> ':c.niva==='zeus'?'<span class="chip zeus">Zeus</span> ':'<span class="chip">Gemensamt</span> ')+esc(String(c.namn).split(':')[0]);
-   h+='<tr'+(c.niva==='totalt'?' class="summa"':'')+'><td>'+namn+'</td><td class="num">'+esc(cellBudgetText(c,celler))+'</td><td class="num">'+kr(c.forbrukat_manad_sek)+'</td><td>'
+   h+='<tr'+(c.niva==='totalt'?' class="summa"':'')+'><td>'+namn+'</td><td class="num">'+esc(cellBudgetText(c,rader))+'</td><td class="num">'+kr(c.forbrukat_manad_sek)+'</td><td>'
     +(andel===null?'':'<div class="stapel '+(c.niva==='projekt'?'projekt':c.niva==='zeus'?'zeus':'')+'" role="img" aria-label="'+andel+' procent av budgeten"><span style="width:'+Math.max(andel,1)+'%"></span></div>')
     +'</td><td class="num">'+kr(c.github_manad_sek)+'</td><td class="num">'+kr(c.forbrukat_totalt_sek)+'</td><td class="num">'+(c.niva==='zeus'||c.niva==='gemensamt'?'–':kr(c.intakt_verifierad_sek))+'</td><td class="num">'+kr(c.netto_sek)+'</td></tr>';
   }
@@ -10007,7 +10008,11 @@ const ckSenasteFas=new Map();
 // projektraden ifall vyn en dag bär dem.
 const CK_SJALV_REPO='Carneteg/Project-Zeus',CK_SJALV_SLUG='project-zeus';
 const ckArSjalvRad=r=>!!r&&(r.sjalv===true||r.repo===CK_SJALV_REPO||r.slug===CK_SJALV_SLUG);
-const ckArSjalv=(p,infra,celler=[])=>ckArSjalvRad(p)||celler.some(c=>c.project_id===p.project_id&&c.egen_cell)||(infra||[]).some(r=>r&&r.project_id===p.project_id&&ckArSjalvRad(r));
+const ckArSjalv=(p,infra,celler=[])=>{
+ if(!p)return false;
+ if(!Array.isArray(celler))throw new Error('Cellernas identitet kunde inte verifieras');
+ return ckArSjalvRad(p)||celler.some(c=>c.project_id===p.project_id&&c.egen_cell)||(infra||[]).some(r=>r&&r.project_id===p.project_id&&ckArSjalvRad(r));
+};
 function ckSenasteVaxelPerProjekt(d){
  const m=new Map();
  for(const r of d.vaxel){if(!ckArbObserveratAnrop(r))continue;const pid=d.vaxelProjekt.get(r.id);if(!pid)continue;

@@ -121,7 +121,7 @@ function setup(data, { confirmSvar = true, felTabell = null, ignoreraFilter = fa
   let uuid = 0;
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(200 + uuid++) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyZeusUtveckling;this.skickaForslag=skickaForslag;this.utvFormular=utvFormular;this.utvAtgard=utvAtgard;this.skapaBygguppdrag=skapaBygguppdrag;this.avbryt=avbrytZeusUppdrag;this.BYGGDA=BYGGDA;this.lasCeller=lasCeller;', ctx);
+  vm.runInContext(kod + ';this.vy=vyZeusUtveckling;this.skickaForslag=skickaForslag;this.utvFormular=utvFormular;this.utvAtgard=utvAtgard;this.skapaBygguppdrag=skapaBygguppdrag;this.avbryt=avbrytZeusUppdrag;this.BYGGDA=BYGGDA;this.lasCeller=lasCeller;this.cellBudgetText=cellBudgetText;this.ckArSjalv=ckArSjalv;', ctx);
   const rpc = (n) => anrop.filter((a) => a[0] === 'rpc' && a[1] === n).map((a) => a[2]);
   return { ctx, nod, anrop, fragor, rpc, h: () => nbsp(s_vy(nod)) };
 }
@@ -267,5 +267,13 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
   }
   {const z=setup(bas(),{felTabell:'board_projects'});
    await assert.rejects(z.ctx.lasCeller(),/Zeus cellidentitet kunde inte verifieras/,'ett läsfel får ingen gissad cellidentitet');}
+  // Oväntade svarstyper får inget påhittat nollvärde eller gissad Zeus-identitet.
+  {const z=setup(bas()),rows=[{niva:'totalt',budget_sek:5000}];
+   assert.equal(z.ctx.cellBudgetText({niva:'zeus',budget_sek:75},rows).replace(/\u00a0/g,' '),'Delar totaltaket 5 000 kr','aktuell totalsumma gäller före historisk cellbudget');
+   for(const wrong of [null,{data:rows,fel:null}]){
+    assert.throws(()=>z.ctx.cellBudgetText({niva:'zeus'},wrong),/underlag kunde inte verifieras/);
+    assert.throws(()=>z.ctx.ckArSjalv({project_id:U(51)},[],wrong),/identitet kunde inte verifieras/);
+   }
+   assert(z.ctx.ckArSjalv({project_id:U(51)},[],[{project_id:U(51),egen_cell:true}]),'råa verifierade cellrader identifierar Zeus');}
   console.log('test-v3-utveckling: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

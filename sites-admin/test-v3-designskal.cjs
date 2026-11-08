@@ -52,9 +52,13 @@ const query = new Proxy({}, { get(_, k) {
   if (k === 'then') return (ok, fail) => Promise.resolve({ data: [], error: null }).then(ok, fail);
   return () => query;
 } });
+const zeusIdentityQuery = new Proxy({}, { get(_, k) {
+  if (k === 'then') return (ok, fail) => Promise.resolve({ data: [{id:'00000000-0000-4000-8000-000000000099',slug:'project-zeus'}], error: null }).then(ok, fail);
+  return () => zeusIdentityQuery;
+} });
 const sb = {
   auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
-  from: () => query,
+  from: table => table === 'board_projects' ? zeusIdentityQuery : query,
   rpc: async (name, args) => { rpcCalls.push([name, args]); return { data: [], error: null }; },
 };
 const document = {

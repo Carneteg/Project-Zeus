@@ -36,7 +36,8 @@ async function lasCeller(){
 }
 function cellBudgetText(c,celler){
  if(c?.egen_cell||c?.niva==='zeus'){
-  const tot=celler?.find(x=>x.niva==='totalt');
+  if(!Array.isArray(celler))throw new Error('Totaltakets underlag kunde inte verifieras');
+  const tot=celler.find(x=>x.niva==='totalt');
   return 'Delar totaltaket'+(tot?.budget_sek!=null?' '+krHel(tot.budget_sek):' (okänt belopp)');
  }
  return c?.budget_sek==null?'okänt':krHel(c.budget_sek);

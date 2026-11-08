@@ -205,7 +205,11 @@ const ckSenasteFas=new Map();
 // projektraden ifall vyn en dag bär dem.
 const CK_SJALV_REPO='Carneteg/Project-Zeus',CK_SJALV_SLUG='project-zeus';
 const ckArSjalvRad=r=>!!r&&(r.sjalv===true||r.repo===CK_SJALV_REPO||r.slug===CK_SJALV_SLUG);
-const ckArSjalv=(p,infra,celler=[])=>ckArSjalvRad(p)||celler.some(c=>c.project_id===p.project_id&&c.egen_cell)||(infra||[]).some(r=>r&&r.project_id===p.project_id&&ckArSjalvRad(r));
+const ckArSjalv=(p,infra,celler=[])=>{
+ if(!p)return false;
+ if(!Array.isArray(celler))throw new Error('Cellernas identitet kunde inte verifieras');
+ return ckArSjalvRad(p)||celler.some(c=>c.project_id===p.project_id&&c.egen_cell)||(infra||[]).some(r=>r&&r.project_id===p.project_id&&ckArSjalvRad(r));
+};
 function ckSenasteVaxelPerProjekt(d){
  const m=new Map();
  for(const r of d.vaxel){if(!ckArbObserveratAnrop(r))continue;const pid=d.vaxelProjekt.get(r.id);if(!pid)continue;
