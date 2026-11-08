@@ -11,9 +11,12 @@ OIDC-identitet. Dess behörigheter, Edge-funktion och databas ändras inte.
 
 Det separata `zeus-pr-drift-report.yml` publicerar en sanerad sammanställning av
 kvittot från senast beställda läsning som en vanlig PR-kommentar. Gemini kan läsa kommentaren.
-Publiceraren får `contents:read`, `actions:read`, `pull-requests:read` och
-`issues:write` för GitHub;
-den har ingen databasnyckel, OIDC-behörighet, skrivrätt till kod eller mergerätt.
+Publiceraren föreslås få `contents:read`, `actions:read`, `pull-requests:write` och
+`issues:read` för GitHub;
+den har ingen databasnyckel, OIDC-behörighet eller skrivrätt till kod. GitHubs
+PR-skrivscope är bredare än kommentarskrivning och omfattar även PR-metadata och
+reviews; skriptet använder det endast för att skapa/uppdatera rapportkommentarer.
+Scopeväxlingen kräver Tobias uttryckliga godkännande före merge/aktivering.
 Publiceraren lämnar inga nycklar eller skrivrättigheter till kod/databas till Gemini.
 Efter separat ägarbeslut är Geminis GitHub-app installerad för enbart
 `Carneteg/Project-Zeus`, med läsrätt till kod/metadata och skrivrätt till issues/PR
@@ -71,7 +74,8 @@ Authorization-header. Signerade URL:er och svarskroppar loggas aldrig.
 
 Vid publiceringsfel skrivs bara en fast operationsetikett och en fast felkategori.
 Det går att skilja exempelvis underlagsläsning från kommentarskrivning utan att
-logga undantagstext, tokens, råa svar eller signerade URL:er.
+logga undantagstext, tokens, råa svar eller signerade URL:er. HTTP-fel visar enbart
+validerad numerisk status (400–599, annars 0), aldrig svarskropp eller headers.
 
 Endast en kommentar med rätt markör **och** verifierad `github-actions[bot]`-
 identitet uppdateras. Mänskliga markörkopior skrivs inte över. Äldre källkörning
@@ -89,3 +93,24 @@ villkor: grön CI och faktisk Gemini-granskning på relevant exakt kodversion.
 Publiceringsworkflowen mergas av Tobias enligt C-listan, efter Gemini-granskning
 och grön CI på dess egen head. Då kan en manuell publiceringskörning fylla
 kommentarer på redan öppna PR:er utan ny databasläsning.
+
+## Faktisk driftkontroll och föreslagen rättning 2026-11-08
+
+#663 mergades som f8b9db0 efter Gemini-bekräftelse på ed7da5e5 och fyra gröna
+obligatoriska jobb i42497621514. Första verkliga publiceringen42498357091
+(job128785502640) checkade ut rätt main-SHA men misslyckades vid
+kommentarskrivning/kategorikontroll. Ingen lyckad automatisk publicering påstås.
+
+Sannolik orsak: GitHubs runtime kan kräva PR-skrivscope för tidslinjekommentarer,
+trots REST-dokumentationens alternativa issues-scope. GitHubs eget ärende
+[rest-api-description#6994](https://github.com/github/rest-api-description/issues/6994)
+redovisar samma konfiguration med403 och ett GITHUB_TOKEN-prov2november där
+PR:write/Issues:read fungerade. Vår ursprungliga logg visade inte HTTP-status;
+orsaken är därför ännu en välunderbyggd hypotes, inte ett eget verifierat403.
+
+Föreslagen rättning växlar Issues från write till read och PR från read till write,
+och tillför säker HTTP-diagnostik. Inga nycklar eller befogenheter ges till Gemini.
+Efter Tobias godkännande krävs verklig publiceringskörning, verifierade botkommentarer
+och ny körning som uppdaterar samma kommentar utan dubbletter. Först då är
+rapportpubliceringen verifierad i drift.
+

@@ -378,6 +378,26 @@ class PublishTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
+    def test_http_denial_reports_only_fixed_status_and_no_response_details(self):
+        api = m.GitHub("test-private-token")
+        class Opener:
+            def open(self, req, timeout):
+                raise urllib.error.HTTPError(req.full_url, 403, "Bearer private-token",
+                                             {"Authorization": "secret"}, io.BytesIO(b"private-response"))
+        api.opener = Opener()
+        error = io.StringIO()
+        env = {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/heads/main",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "ZEUS_REPORT_GITHUB_TOKEN": "test-token"}
+        def write_denied(*_):
+            m.stage("kommentarskrivning")
+            return api.request("/issues/123/comments", "POST", {"body": "report"})
+        with patch.dict(os.environ, env, clear=True), patch.object(m, "publish", side_effect=write_denied), \
+                patch.object(m.sys, "stderr", error):
+            self.assertEqual(m.entrypoint(), 1)
+        self.assertIn("Steg=kommentarskrivning; kategori=http; http_status=403", error.getvalue())
+        for secret in ("private-token", "private-response", "Bearer", "Authorization", "https://"):
+            self.assertNotIn(secret, error.getvalue())
+
     def assert_checkout_hardened(self, text):
         # Inspect each actual step, not occurrences in comments or other steps.
         steps = list(re.finditer(r"^( +)- (?:uses|name):.*$", text, re.MULTILINE))
@@ -427,9 +447,9 @@ class TransportTests(unittest.TestCase):
         self.assertIn("pull_request_target:", text)
         self.assertIn("workflow_run:", text)
         self.assert_checkout_hardened(text)
-        self.assertIn("issues: write", text)
+        self.assertIn("issues: read", text)
         self.assertIn("actions: read", text)
-        self.assertIn("pull-requests: read", text)
+        self.assertIn("pull-requests: write", text)
         for forbidden in ("secrets.", "id-token:", "actions: write", "contents: write", "pull_request.head", "github.event."):
             self.assertNotIn(forbidden, text)
 
