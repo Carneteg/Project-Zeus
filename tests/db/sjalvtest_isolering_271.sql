@@ -30,28 +30,31 @@ end $seed271$;
 commit;
 begin;
 
-create temp view snapshot_view_271 as select jsonb_build_object(
-  'workspaces',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_workspaces t),
-  'keys',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_secrets t),
-  'vault',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from vault.secrets t),
-  'settings',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_installningar t),
-  'routing',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_routing t),
-  'prices',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_model_prices t),
-  'models',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_modell_formaga t),
-  'projects',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from board_projects t),
-  'tasks',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from agent_tasks t),
-  'reservations',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_vaxel_log t),
-  'cloud_runs',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_moln_korningar t),
-  'lessons',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_lardomar t),
-  'proposals',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_forbattringsforslag t)
-) value;
+-- Samtliga bastabeller, även audit/arbetsorder/budget/lärande, jämförs utan att innehåll skrivs ut.
+-- Temporära resultattabeller ligger utanför dessa scheman.
+create function pg_temp.snapshot_271() returns jsonb language plpgsql as $snapshot271$
+declare rel record; fingerprint text; resultat jsonb := '{}'::jsonb;
+begin
+  for rel in
+    select n.nspname,c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname in ('public','vault') and c.relkind in ('r','p')
+    order by n.nspname,c.relname
+  loop
+    execute format($hash271$select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from %I.%I t$hash271$,
+                   rel.nspname,rel.relname) into fingerprint;
+    resultat := resultat || jsonb_build_object(rel.nspname || '.' || rel.relname,fingerprint);
+  end loop;
+  return resultat;
+end $snapshot271$;
+create temp view snapshot_view_271 as select pg_temp.snapshot_271() value;
 
 create temp table snapshot271 as select value from snapshot_view_271;
 
 create temp table resultat271(funktion text,test text,ok boolean,detalj text);
 do $run271$
-declare r record; n int; k int; bad text; failures text[] := array[]::text[];
+declare r record; n int; k int; bad text; expected_snapshot jsonb; current_snapshot jsonb; failures text[] := array[]::text[];
 begin
+  select value into expected_snapshot from snapshot271;
   for r in select * from (values
     ('zeus_selftest_installningar',19),('zeus_selftest_nyckelkontroll',3),
     ('zeus_selftest_nyckelsidan',2),('zeus_selftest_nycklar',9),
@@ -64,6 +67,13 @@ begin
     exception when others then
       insert into resultat271 values(r.fn,'SQL execution',false,sqlerrm);
     end;
+    select value into current_snapshot from snapshot_view_271;
+    if current_snapshot is distinct from expected_snapshot then
+      select string_agg(key,', ' order by key) into bad
+      from (select jsonb_object_keys(expected_snapshot || current_snapshot) key) keys
+      where expected_snapshot->key is distinct from current_snapshot->key;
+      failures := array_append(failures, format('%s läckte data i: %s',r.fn,bad));
+    end if;
     select count(*),count(*) filter(where ok) into n,k from resultat271 where funktion=r.fn;
     if n<>r.expected or k<>n or exists(select 1 from resultat271 where funktion=r.fn and (test is null or btrim(test)='')) then
       select string_agg(coalesce(test,'Namnlöst test') || ': ' || coalesce(detalj,'null'),'; ') into bad from resultat271 where funktion=r.fn and ok is not true;
