@@ -69,13 +69,27 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyCockpit=vyCockpit;this.ckOppnaLada=ckOppnaLada;this.ckPausa=ckPausa;this.ckRiktning=ckRiktning;this.ckAggregera=ckAggregera;this.ckLevStatus=ckLevStatus;'
     + 'this.ckDiff=ckDiff;this.ckHandelserUr=ckHandelserUr;this.ckLive=ckLive;this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckOppnaModal=ckOppnaModal;this.ckData=()=>ckData;this.toastar=[];toast=(t)=>this.toastar.push(t);'
-    + 'this.ckFasIndex=ckFasIndex;this.ckSenasteFas=ckSenasteFas;this.ckSenasteVaxelPerProjekt=ckSenasteVaxelPerProjekt;this.VY_MINNE=VY_MINNE;this.sattRutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
+    + 'this.ckProjektModell=ckProjektModell;this.ckNodSvg=ckNodSvg;this.ckFasIndex=ckFasIndex;this.ckSenasteFas=ckSenasteFas;this.ckSenasteVaxelPerProjekt=ckSenasteVaxelPerProjekt;this.VY_MINNE=VY_MINNE;this.sattRutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
   // Skicka en händelse till de lyssnare sidan registrerat (bara cockpitens, som filtrerar själva).
   const skicka = (dar, typ, e) => { for (const fn of lyssnare[dar][typ] || []) fn(e); };
   return { ctx, nod, rpc, from, skicka, h: () => nod('vy').innerHTML };
 }
 
 (async () => {
+  // Nekad identitet behåller kostnaden men ger aldrig en falsk 0%-budgetring.
+  {const d=grund();d.errors={board_projects:'nekad'};d.puls=[];
+   const z=setup(d);z.ctx.satt('projekt');await z.ctx.vyCockpit();
+   const model=z.ctx.ckProjektModell(z.ctx.ckData()).projekt.find(x=>x.p.project_id===P1);
+   assert.equal(model.b,220,'läst förbrukning bevaras');
+   assert.strictEqual(model.t,null,'okänd budget är inte noll');
+   assert.strictEqual(model.ring.andel,null,'okänd budget får ingen procent');
+   assert.equal(model.ring.mitt,'okänt');
+   const node=z.ctx.ckNodSvg({id:'test',x:1,y:1,r:30,farg:'red',namn:'test',ring:model.ring});
+   assert(!node.includes('class="bage"')&&!node.includes('0%'),'ingen nollprocentbåge vid läsfel');
+   assert(z.h().includes('Budget: okänt'),'projektkortet visar okänd budget');
+   z.ctx.ckOppnaLada('prj:'+P1);
+   assert(z.h().includes('okänt · kostnad 220'),'detaljen skiljer okänd budget från faktisk kostnad');
+  }
   // ---- Ingen simulering i källan ----
   assert(!/Math\.random|setInterval\(/.test(kalla), 'cockpiten simulerar inget: inga slumpvärden och ingen egen klocka');
   assert(!/simuler|exempeldata|lorem/i.test(kalla), 'ingen simulerad data i koden');
