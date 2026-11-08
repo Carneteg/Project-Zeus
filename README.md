@@ -1,5 +1,16 @@
 # Project Zeus
 
+## GitHub-länkintag och selektivt återbruk — under utveckling
+
+`cloud/repo_aterbruk.py` förbereder skrivskyddad läsning vid låst commit,
+beslutsutfall och ett isolerat importförslag utan skrivning eller körning.
+Det är ännu inte kopplat till Beställ, databasen eller appen Zeus byggare i drift.
+[Tolv förberedda bedömningar](docs/scouting/GITHUB-LANKINTAG-2026-11-08.md)
+finns i det befintliga referensregistret; inga kandidater är importerade eller
+ägarbesvarade. [Leveranskontraktet](docs/specs/GITHUB-LANKINTAG.md) skiljer lokala
+prov från återstående driftkrav. Scoutens #559 och självbyggets vakt återanvänds;
+ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
+
 > **Leverantörsfel, byggd rättning 2026-11-08 (ej driftsatt):** Växeln bevarar saldofel (402), nyckelfel
 > (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
 > utredningsförsök vid dessa säkra avvisningar; befintligt databassvep väljer nästa modell inom samma
@@ -174,4 +185,5 @@ en pågående hämtning. En layoutorsakad scroll-reset när innehållet ersätts
 senaste position. Regressionen körs genom navigationsprovet och ett isolerat Chrome-prov i CI.
 Versionsbindning, provomfattning och driftsättningsgräns står i
 [leveransbeskrivningen](docs/reviews/OMRITNING-INFLIGHT-2026-11-08.md).
+
 

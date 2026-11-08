@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-04",
+  "updated_at": "2026-11-08",
   "policy": {
     "purpose": "knowledge_and_decision_support_only",
     "coverage": "seeded_not_exhaustive",
@@ -1752,6 +1752,673 @@
         "basis": "Planeringsuppskattning för att anpassa mönstren till WP-2, WP-3 och WP-7; inte ett uppmätt Zeus-utfall."
       },
       "next_review_on": "2026-12-04"
+    },
+    {
+      "id": "xstate",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "statelyai/xstate",
+        "url": "https://github.com/statelyai/xstate",
+        "github_id": 42455934,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "975ba721932b5bc84f77c50a467ae6093e1392cf",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "MIT",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/statelyai/xstate/blob/975ba721932b5bc84f77c50a467ae6093e1392cf/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Samma jobb får skilda statusar för aktivitet och leverans. Studera övergångs- och återläsningsprov. UI-status i #603 §5. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "packages/core/src/transition.ts",
+          "fingerprint_sha256": "48fda1f860dd60cde9c180cf4ca0f61f2cbc5d217c5a21f83652c9fb03c0e28e",
+          "mode": "study_only",
+          "intended_value": "Samma jobb får skilda statusar för aktivitet och leverans. Studera övergångs- och återläsningsprov."
+        },
+        {
+          "upstream_path": "packages/core/test/persistenceConformance.v6.test.ts",
+          "fingerprint_sha256": "bf5da550a31836407e0a39ee3662511920316e95dee6176a8018c773f0e204fb",
+          "mode": "study_only",
+          "intended_value": "Samma jobb får skilda statusar för aktivitet och leverans. Studera övergångs- och återläsningsprov."
+        }
+      ],
+      "risks": [
+        "Nytt TypeScript-beroende och konkurrerande tillståndsmaskin om det installeras.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Zeus äger redan tillstånd i PostgreSQL; ersätter ingen nuvarande kod."
+      ],
+      "do_not_take": [
+        "Hela XState-runtime, actor-systemet och klientägt mandat"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "gorules-zen",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "gorules/zen",
+        "url": "https://github.com/gorules/zen",
+        "github_id": 621008232,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "ec108e8069d9eb3154e1856310cc1e8b6bcf4276",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "MIT",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/gorules/zen/blob/ec108e8069d9eb3154e1856310cc1e8b6bcf4276/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "rejected",
+        "rationale": "Inget öppet krav motiverar en ny JDM/Rust-regelmotor. Inget belagt öppet behov av en ny regelmotor. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "Egna paket och HTTP-krokar; inte en fristående modul.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Överlappar databasens deterministiska mandat-, budget- och policyprövning."
+      ],
+      "do_not_take": [
+        "Rust-motor, HTTP-noder, bindings och produktberoenden"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "json-rules-engine",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "CacheControl/json-rules-engine",
+        "url": "https://github.com/CacheControl/json-rules-engine",
+        "github_id": 50392353,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "e1f1fda81bb384752531dc29a3817672df51d439",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "ISC",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/CacheControl/json-rules-engine/blob/e1f1fda81bb384752531dc29a3817672df51d439/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "rejected",
+        "rationale": "Regelmotor efterfrågas inte i ett verifierat öppet krav. Inget belagt öppet behov av en ny regelmotor. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "Egna paket och lifecycle-skript i manifestet; ingen BK-A-modul.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Skulle lägga en andra policyväg bredvid PostgreSQL."
+      ],
+      "do_not_take": [
+        "Engine, fact-providers, npm-beroenden och publiceringsskript"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "open-saas",
+      "project_scopes": [
+        "local-news-podcasts"
+      ],
+      "repository": {
+        "full_name": "wasp-lang/open-saas",
+        "url": "https://github.com/wasp-lang/open-saas",
+        "github_id": 726082384,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "5f5dd77403b97952f6b3c3ff2131d1e9eea03f1f",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "MIT",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/wasp-lang/open-saas/blob/5f5dd77403b97952f6b3c3ff2131d1e9eea03f1f/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Studera struktur för kundportal och inloggning i poddprojektet, inte i Zeus kärna. Kundportal och inloggning i #86. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "template/app/src/auth/auth.wasp.ts",
+          "fingerprint_sha256": "4332c830eb311e00b57d5a21587e74c94e6b4d451bd9337c189a923810d3226a",
+          "mode": "study_only",
+          "intended_value": "Studera struktur för kundportal och inloggning i poddprojektet, inte i Zeus kärna."
+        },
+        {
+          "upstream_path": "template/app/main.wasp.ts",
+          "fingerprint_sha256": "b71e28de2afd9c42b9254a344fd050d31da8267f8d09fc036a5ff5c8b7c72e22",
+          "mode": "study_only",
+          "intended_value": "Studera struktur för kundportal och inloggning i poddprojektet, inte i Zeus kärna."
+        }
+      ],
+      "risks": [
+        "En hel Wasp/Prisma-app med drift- och migrationsansvar om den tas in.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Zeus har redan projektstyrning; inget verifierat kodbyte ännu."
+      ],
+      "do_not_take": [
+        "Wasp-runtime, autentiseringsbyte, Stripe, e-post och databasmodell"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "next-saas-stripe-starter",
+      "project_scopes": [
+        "local-news-podcasts"
+      ],
+      "repository": {
+        "full_name": "mickasmt/next-saas-stripe-starter",
+        "url": "https://github.com/mickasmt/next-saas-stripe-starter",
+        "github_id": 706545962,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "c6df229ae73c207e87356d5e592779c511a9b56d",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "MIT",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/mickasmt/next-saas-stripe-starter/blob/c6df229ae73c207e87356d5e592779c511a9b56d/LICENSE.md"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Alternativ referens för avgränsad kundportal. Betalmodulerna löser inte portalens fil-/granskningskrav. Kundportal och inloggning i #86. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "modules/billing/sync.ts",
+          "fingerprint_sha256": "43ab96f73d06cb46e0bcf319ec7606e4b0aa73f997000b0e2143e707351e53ec",
+          "mode": "study_only",
+          "intended_value": "Alternativ referens för avgränsad kundportal. Betalmodulerna löser inte portalens fil-/granskningskrav."
+        },
+        {
+          "upstream_path": "package.json",
+          "fingerprint_sha256": "f786ddbcd5a64c9a3cb60b63b42d03a3127ac11f5d6f758a204c45a5eedb23f8",
+          "mode": "study_only",
+          "intended_value": "Alternativ referens för avgränsad kundportal. Betalmodulerna löser inte portalens fil-/granskningskrav."
+        }
+      ],
+      "risks": [
+        "Nätverk och beroenden; full installation är BK-C och har okänd total driftkostnad.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Befintlig betalnings- och kontohantering får inte ersättas utan separat behov."
+      ],
+      "do_not_take": [
+        "Stripe-anrop, auth, nycklar, migrationsfiler och hela starterappen"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "medusa",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "medusajs/medusa",
+        "url": "https://github.com/medusajs/medusa",
+        "github_id": 234739976,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "0f9014650066193280e0cbc4f3898c02319fffc6",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": null,
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Root MIT excludes Enterprise materials. No code selected; import not permitted by this record.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/medusajs/medusa/blob/0f9014650066193280e0cbc4f3898c02319fffc6/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "rejected",
+        "rationale": "Inget öppet behov av order-, lager- eller handelsplattform. Inget öppet krav på e-handelsmotor. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "Rotlicensen undantar Enterprise. Licensomfånget är inte verifierat för en utvald modul.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Överlappar befintlig betalningsväg och inför en onödig domänmodell."
+      ],
+      "do_not_take": [
+        "Enterprise-material, handelsmotor, lager, checkout och paket"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "openhands",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "OpenHands/OpenHands",
+        "url": "https://github.com/OpenHands/OpenHands",
+        "github_id": 771302083,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "cc99322a1efd0f4be8d6934ae93a4d1d4bc33e05",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "MIT",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/OpenHands/OpenHands/blob/cc99322a1efd0f4be8d6934ae93a4d1d4bc33e05/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Studera testfall för beständig samtalsmetadata och dubblerade händelser när en modell fortsätter. Beständig modellöverlämning i #603 §3. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "__tests__/api/conversation-metadata-store.test.ts",
+          "fingerprint_sha256": "0f081ab0586c9d08109224cb7e0ea16f4d5a11f4454903ae8dece4ab65c5b8d0",
+          "mode": "study_only",
+          "intended_value": "Studera testfall för beständig samtalsmetadata och dubblerade händelser när en modell fortsätter."
+        },
+        {
+          "upstream_path": "__tests__/components/conversation-events/chat/duplicate-streamed-message.test.tsx",
+          "fingerprint_sha256": "75aa8d06102b014a1b1d0523a1fd766d4217a2ad9ea79942622bd1e77bda6927",
+          "mode": "study_only",
+          "intended_value": "Studera testfall för beständig samtalsmetadata och dubblerade händelser när en modell fortsätter."
+        }
+      ],
+      "risks": [
+        "Stor plattform; mönster får inte ersätta DB-ägd lease/fence och kvitton.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Zeus har worker, checkpoint och App-byggväg; ingen andra agentplattform behövs."
+      ],
+      "do_not_take": [
+        "Agent/runtime, nätåtkomst, konton, desktop, molntjänst och verktygsmandat"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "metagpt",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "FoundationAgents/MetaGPT",
+        "url": "https://github.com/FoundationAgents/MetaGPT",
+        "github_id": 660551251,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "11cdf466d042aece04fc6cfd13b28e1a70341b1f",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "MIT",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/FoundationAgents/MetaGPT/blob/11cdf466d042aece04fc6cfd13b28e1a70341b1f/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "rejected",
+        "rationale": "Ett rollteam/minne uppfyller inte #298:s låsta baseline-, evaluerings- och rollbackkrav. Inget öppet krav på ytterligare rollbaserad agentplattform. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "Dubblerad styrning och stor Python-beroendekedja utan belagd kodbesparing.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Zeus har redan koordinator, modellval, roller och minnes-/lärandekrav."
+      ],
+      "do_not_take": [
+        "Team-runtime, LLM-kopplingar, agentroller och paket"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "swe-agent",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "SWE-agent/SWE-agent",
+        "url": "https://github.com/SWE-agent/SWE-agent",
+        "github_id": 780737106,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "3ea751c087f32b16e039a2233dd6eefecef325d5",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "MIT",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Studera hur agentens tillstånd och arbetsmiljö avgränsas före återstart; pröva mönstret mot Zeus egna kvitton. Beständig modellöverlämning i #603 §3. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "sweagent/agent/agents.py",
+          "fingerprint_sha256": "d6cdf7ac66a6509ceba08e3541b856f0734acf79f9a485ed8a6e2c72f0d211a8",
+          "mode": "study_only",
+          "intended_value": "Studera hur agentens tillstånd och arbetsmiljö avgränsas före återstart; pröva mönstret mot Zeus egna kvitton."
+        },
+        {
+          "upstream_path": "pyproject.toml",
+          "fingerprint_sha256": "c15229fac40a10716b53fda2cf6ba756d62cb59d682e7d10d7d62b640dfccef9",
+          "mode": "study_only",
+          "intended_value": "Studera hur agentens tillstånd och arbetsmiljö avgränsas före återstart; pröva mönstret mot Zeus egna kvitton."
+        }
+      ],
+      "risks": [
+        "Exekverings- och nätverksförmåga; inte ett beroendefritt kodstycke.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Överlappar 211:s isolerade självbygge och befintlig projektbyggare."
+      ],
+      "do_not_take": [
+        "Agent, shellverktyg, Docker-runtime, dataset och Python-paket"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "hatchet",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "hatchet-dev/hatchet",
+        "url": "https://github.com/hatchet-dev/hatchet",
+        "github_id": 732124850,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "4a0a4f10b132f9d71236e6ab7324e4efb682c192",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "MIT",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/hatchet-dev/hatchet/blob/4a0a4f10b132f9d71236e6ab7324e4efb682c192/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Studera beständiga väntelägen och avbrott. Backoff-koden importerar net/http och ska inte kopieras till Zeus cell. Återhämtning efter osäkert externt utfall i #603 §4. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "pkg/client/durable_task_listener.go",
+          "fingerprint_sha256": "509a139b0684e9d5c726f0fbc12e2e30c2a3696be19987aac0ea4d5f327e1d23",
+          "mode": "study_only",
+          "intended_value": "Studera beständiga väntelägen och avbrott. Backoff-koden importerar net/http och ska inte kopieras till Zeus cell."
+        },
+        {
+          "upstream_path": "pkg/client/retry/backoff.go",
+          "fingerprint_sha256": "4c77ddb502a1055e3689453beb125b3f63f43ef4e7d98bc8cbbc4d8851925af8",
+          "mode": "study_only",
+          "intended_value": "Studera beständiga väntelägen och avbrott. Backoff-koden importerar net/http och ska inte kopieras till Zeus cell."
+        }
+      ],
+      "risks": [
+        "Separat orkestreringsplattform och andra försöksgränser; inget verifierat kodbyte.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Överlappar molnkön, checkpoint och 429-återhämtning som redan finns."
+      ],
+      "do_not_take": [
+        "Server, Go/SDK-paket, retry-mandat och nätverkskod"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "trigger-dev",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "triggerdotdev/trigger.dev",
+        "url": "https://github.com/triggerdotdev/trigger.dev",
+        "github_id": 572570113,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "41ad1995b30573a9b55cfaab80c3293b7c35c1f8",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": "Apache-2.0",
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "Reference only. Preserve licence and attribution; full file-scoped verification is required before any copying.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/triggerdotdev/trigger.dev/blob/41ad1995b30573a9b55cfaab80c3293b7c35c1f8/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Studera testbar återhämtningsåtgärd och tydlig fortsatt körning; nästa steg är riktat mönsterprov, inte plattformsbyte. Återhämtning efter osäkert externt utfall i #603 §4. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "apps/webapp/app/components/dashboard-agent/retry-action.test.ts",
+          "fingerprint_sha256": "bcfe2e51bcbcbcd8ba16b9d75390443907755fac1e829aadd952500b85e9a9aa",
+          "mode": "study_only",
+          "intended_value": "Studera testbar återhämtningsåtgärd och tydlig fortsatt körning; nästa steg är riktat mönsterprov, inte plattformsbyte."
+        },
+        {
+          "upstream_path": "apps/webapp/app/components/dashboard-agent/retry-action.ts",
+          "fingerprint_sha256": "0e068159613afcd7885ad39b2eb3213fc38dda409f1105738bd9316b8acd6e4e",
+          "mode": "study_only",
+          "intended_value": "Studera testbar återhämtningsåtgärd och tydlig fortsatt körning; nästa steg är riktat mönsterprov, inte plattformsbyte."
+        }
+      ],
+      "risks": [
+        "Monorepo och flera driftkomponenter; en installation skulle vara BK-C.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Zeus har egna jobb, molnkörningar och UI-åtgärder."
+      ],
+      "do_not_take": [
+        "SDK, server, deploy-stack, credentials och automatiska återförsök"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "inngest",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "inngest/inngest",
+        "url": "https://github.com/inngest/inngest",
+        "github_id": 374763231,
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "8ffc717d61035d178b14007858687bbd7195764a",
+        "assessed_at": "2026-11-08"
+      },
+      "license": {
+        "status": "partial",
+        "spdx": null,
+        "scope": "Pinned root licence read; selected-file and ancestor scope not cleared for import.",
+        "notice": "SSPL/future licence: copying blocked, including after owner override.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/inngest/inngest/blob/8ffc717d61035d178b14007858687bbd7195764a/LICENSE.md"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Problemet är relevant, men den låsta rotlicensen är SSPL med framtida licensbyte. Källkod väljs inte för import. Återhämtning efter osäkert externt utfall i #603 §4. Prepared by Codex; not yet a Zeus runtime decision card."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "Fair-code/SSPL stoppar import även efter ägarmotivering; framtida licens är inte aktuell tillåtelse.",
+        "No verified code replacement or measured savings; all imports remain unapproved."
+      ],
+      "overlap": [
+        "Överlappar DB-ägd körkö, avstämning och externa operations-ID:n."
+      ],
+      "do_not_take": [
+        "Serverkod, runtime och alla filer utan separat verifierad tillåten licens"
+      ],
+      "evidence": [
+        "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
     }
   ]
 }

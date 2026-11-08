@@ -476,6 +476,9 @@ class ReferenceRegistry(unittest.TestCase):
             "last30days-skill",
             "openbot",
             "pandaos",
+            "xstate", "gorules-zen", "json-rules-engine", "open-saas",
+            "next-saas-stripe-starter", "medusa", "openhands", "metagpt",
+            "swe-agent", "hatchet", "trigger-dev", "inngest",
         }
         self.assertEqual(set(by_id), expected)
         self.assertTrue(
@@ -488,6 +491,27 @@ class ReferenceRegistry(unittest.TestCase):
         self.assertTrue(
             any("TrustBoost" in item for item in by_id["500-ai-agents-projects"]["do_not_take"])
         )
+
+    def test_link_intake_assessments_are_inert_and_unapproved(self):
+        report = load_json(REPO / "docs/scouting/GITHUB-LANKINTAG-2026-11-08.json")
+        self.assertEqual(len(report["cards"]), 12)
+        self.assertEqual(report["status"], "prepared_not_in_queue")
+        self.assertFalse(report["runtime_execution"])
+        self.assertEqual(report["imports"], 0)
+        needs = {}
+        by_id = {entry["id"]: entry for entry in self.registry["entries"]}
+        for card in report["cards"]:
+            self.assertIsNone(card["owner_answer"])
+            self.assertEqual(card["replaced_code_lines"], 0)
+            self.assertEqual(card["level"], "study")
+            entry = by_id[card["id"]]
+            self.assertEqual(entry["source"]["reviewed_commit"], card["sha"])
+            self.assertEqual(entry["license"]["status"], "partial")
+            self.assertEqual(entry["decision"]["status"], "evaluate" if card["relevant"] else "rejected")
+            if card["relevant"]:
+                self.assertTrue(card["need_id"])
+                needs[card["need_id"]] = needs.get(card["need_id"], 0) + 1
+        self.assertTrue(all(count <= 3 for count in needs.values()))
 
     def test_checks_catch_deliberate_policy_bypasses(self):
         self.assert_invalid(
@@ -612,3 +636,4 @@ class ReferenceRegistry(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

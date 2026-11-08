@@ -1,0 +1,367 @@
+"""Selective reuse: read-only, pinned intake and a side-effect-free import plan.
+
+This module grants no authority, creates no task, spends no money and writes
+no upstream code. The database must bind an assessment to an open need, book
+all calls against its 25 SEK reservation and authenticate the owner's answer.
+Only a trusted executor may use an approved plan after re-reading that state.
+The existing 237 project import, 250 reader and 211 self-build remain intact.
+"""
+from __future__ import annotations
+
+import ast
+import base64
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+import hashlib
+import json
+from pathlib import PurePosixPath
+import re
+import unicodedata
+from urllib.parse import quote, urlsplit
+
+
+SHA = re.compile(r"[0-9a-f]{40}")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")
+LICENSES = frozenset({"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "ISC"})
+LEVELS = frozenset({"study", "module", "framework"})
+ANSWERS = frozenset({"no", "take", "take_with_reason"})
+MAX_ASSESSMENT = Decimal("25")
+MAX_FILE = 200_000
+MAX_FILES = 100
+MAX_TOTAL = 2_000_000
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+SECRET_PATH = re.compile(r"(^|/)(\.env(?:\..*)?|\.npmrc|\.netrc|credentials?\.json|id_rsa.*|id_ed25519.*)$|secret|credential|\.(pem|key|p12|pfx|jks|keystore)$", re.I)
+SECRET_TEXT = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16})\b|(?:password|api[_-]?key|access[_-]?token|client[_-]?secret)\s*[:=]\s*['\"][^'\"\n]{8,}['\"]", re.I)
+INSTALL_NAMES = frozenset({"setup.py", "setup.sh", "install.sh", "postinstall.js", "preinstall.js", "makefile", "dockerfile"})
+MANIFESTS = frozenset({"package.json", "pyproject.toml", "setup.cfg", "cargo.toml", "go.mod", "composer.json", "gemfile", "requirements.txt"})
+LIFECYCLE = frozenset({"preinstall", "install", "postinstall", "prepare", "prepublish", "prepublishOnly"})
+NETWORK = re.compile(r"\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|axios|requests|urllib|httpx|aiohttp|socket|webbrowser|curl|wget|net|https?|dns|grpc)\b", re.I)
+# Conservative executable subset for a Zeus-cell module. Unknown language or
+# dynamic access is a stop, not an assertion that a regex proves code safe.
+PURE_IMPORTS = frozenset({"math", "decimal", "fractions", "statistics", "string", "re", "itertools", "functools", "collections", "operator", "enum", "dataclasses", "typing"})
+DYNAMIC = frozenset({"eval", "exec", "compile", "__import__", "getattr", "setattr", "delattr", "globals", "locals", "vars", "open", "input", "breakpoint", "help", "dir", "type", "object", "memoryview"})
+
+
+class ReuseError(ValueError):
+    """Fixed error code only; never carries fetched contents or credentials."""
+
+
+def path_ok(path):
+    return (isinstance(path, str) and 0 < len(path) <= 400
+            and not CONTROL.search(path) and "\\" not in path
+            and unicodedata.normalize("NFKC", path) == path
+            and not any(unicodedata.category(c) == "Cf" for c in path)
+            and all(p not in ("", ".", "..") for p in path.split("/")))
+
+
+@dataclass(frozen=True)
+class Link:
+    repo: str
+    ref: str | None = None
+    path: str | None = None
+
+
+def github_link(value):
+    """One HTTPS GitHub repo/tree/blob/commit URL; never a shell argument."""
+    if not isinstance(value, str) or value != value.strip() or CONTROL.search(value):
+        raise ReuseError("invalid_link")
+    u = urlsplit(value)
+    if (u.scheme != "https" or u.netloc != "github.com" or u.query or u.fragment
+            or "%" in u.path or "\\" in u.path):
+        raise ReuseError("invalid_link")
+    parts = u.path.rstrip("/").split("/")[1:]
+    if len(parts) < 2 or not all(NAME.fullmatch(x) for x in parts[:2]):
+        raise ReuseError("invalid_repository")
+    owner, repo = parts[:2]
+    if repo.endswith(".git"):
+        repo = repo[:-4]
+    if not NAME.fullmatch(repo) or repo in (".", ".."):
+        raise ReuseError("invalid_repository")
+    if len(parts) == 2:
+        return Link(owner + "/" + repo)
+    if (len(parts) < 4 or parts[2] not in ("tree", "blob", "commit")
+            or not NAME.fullmatch(parts[3])):
+        raise ReuseError("invalid_ref")
+    if parts[2] == "blob":
+        path = "/".join(parts[4:])
+        if not path_ok(path):
+            raise ReuseError("invalid_path")
+    elif len(parts) != 4:
+        raise ReuseError("invalid_ref")
+    else:
+        path = None
+    return Link(owner + "/" + repo, parts[3], path)
+
+
+def amount(value):
+    if isinstance(value, bool) or value is None:
+        raise ReuseError("unknown_cost")
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise ReuseError("unknown_cost") from None
+    if not result.is_finite() or result < 0:
+        raise ReuseError("unknown_cost")
+    return result
+
+
+def assessment_room(actual, reserved, next_worst_case):
+    """Necessary local preflight; DB must repeat atomically before each call."""
+    return amount(actual) + amount(reserved) + amount(next_worst_case) <= MAX_ASSESSMENT
+
+
+class PinnedReader:
+    """GET-only facade over an injected Zeus-byggare App reader.
+
+    get(path) returns (HTTP status, decoded JSON). It must use the existing
+    bounded HTTP transport, a short-lived read token and no redirects. No
+    anonymous fallback and no cloning are provided here.
+    """
+
+    def __init__(self, link, get):
+        self.link, self._get = link, get
+        self.base = "/repos/" + link.repo
+        self.sha = None
+        self.entries = {}
+        self._cache = {}
+
+    def _read(self, suffix):
+        try:
+            status, data = self._get(self.base + suffix)
+        except Exception:
+            raise ReuseError("read_failed") from None
+        if status != 200 or data is None:
+            raise ReuseError("read_failed")
+        return data
+
+    def pin(self):
+        info = self._read("")
+        if (not isinstance(info, dict) or str(info.get("full_name", "")).lower() != self.link.repo.lower()
+                or type(info.get("id")) is not int or info["id"] <= 0):
+            raise ReuseError("repository_mismatch")
+        ref = self.link.ref or info.get("default_branch")
+        if not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,100}", ref):
+            raise ReuseError("invalid_ref")
+        commit = self._read("/commits/" + quote(ref, safe=""))
+        sha = commit.get("sha") if isinstance(commit, dict) else None
+        if not isinstance(sha, str) or not SHA.fullmatch(sha):
+            raise ReuseError("invalid_sha")
+        if SHA.fullmatch(ref) and ref != sha:
+            raise ReuseError("commit_mismatch")
+        tree = self._read("/git/trees/" + sha + "?recursive=1")
+        if (not isinstance(tree, dict) or tree.get("truncated") is not False
+                or not isinstance(tree.get("tree"), list) or len(tree["tree"]) > 100_000):
+            raise ReuseError("incomplete_tree")
+        entries = {}
+        for item in tree["tree"]:
+            if not isinstance(item, dict) or not path_ok(item.get("path")) or item["path"] in entries:
+                raise ReuseError("invalid_tree")
+            entries[item["path"]] = item
+        self.sha, self.entries, self.repository_id = sha, entries, info["id"]
+        return self
+
+    def read(self, path):
+        if self.sha is None:
+            raise ReuseError("not_pinned")
+        if not path_ok(path) or SECRET_PATH.search(path):
+            raise ReuseError("forbidden_path")
+        if path in self._cache:
+            return self._cache[path]
+        if len(self._cache) >= MAX_FILES:
+            raise ReuseError("too_many_files")
+        entry = self.entries.get(path, {})
+        if entry.get("type") != "blob" or entry.get("mode") != "100644":
+            raise ReuseError("not_regular_file")
+        data = self._read("/contents/" + quote(path, safe="/") + "?ref=" + self.sha)
+        if (not isinstance(data, dict) or data.get("type") != "file" or data.get("path") != path
+                or data.get("encoding") != "base64" or data.get("sha") != entry.get("sha")
+                or type(data.get("size")) is not int or not 0 <= data["size"] <= MAX_FILE):
+            raise ReuseError("file_mismatch")
+        try:
+            raw = base64.b64decode("".join(data["content"].split()), validate=True)
+            text = raw.decode("utf-8", errors="strict")
+        except (ValueError, KeyError, AttributeError, UnicodeError):
+            raise ReuseError("invalid_content") from None
+        blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+        if len(raw) != data["size"] or blob != entry["sha"] or "\0" in text:
+            raise ReuseError("file_mismatch")
+        if sum(len(x.encode()) for x in self._cache.values()) + len(raw) > MAX_TOTAL:
+            raise ReuseError("too_much_content")
+        if SECRET_TEXT.search(text):
+            raise ReuseError("secret_detected")
+        self._cache[path] = text
+        return text
+
+
+def executable_findings(path, text, own_cell=True):
+    """Return fixed findings; unknown/dynamic code is never silently passed."""
+    findings = []
+    name = PurePosixPath(path).name.lower()
+    if name in INSTALL_NAMES or path.lower().endswith((".sh", ".bash", ".ps1", ".bat", ".cmd")):
+        findings.append("installation_script")
+    if SECRET_PATH.search(path) or SECRET_TEXT.search(text):
+        findings.append("secret_detected")
+    if own_cell and NETWORK.search(text):
+        findings.append("network_code")
+    if path.endswith(".py") and own_cell:
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, RecursionError):
+            return sorted(set(findings + ["unparseable_code"]))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                modules = [n.name.split(".")[0] for n in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+                if any(m not in PURE_IMPORTS for m in modules) or (isinstance(node, ast.ImportFrom) and node.level):
+                    findings.append("unapproved_import")
+            if isinstance(node, ast.Name) and (node.id in DYNAMIC or node.id.startswith("__")):
+                findings.append("dynamic_code")
+            if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
+                findings.append("dynamic_code")
+    elif own_cell and PurePosixPath(path).suffix not in (".json", ".txt", ".md"):
+        # The first safe executable lane is Python. JS/TS/native code needs a
+        # separately reviewed scanner; a framework answer cannot bypass this.
+        findings.append("unsupported_executable_language")
+    return sorted(set(findings))
+
+
+def manifest_findings(path, text, level):
+    """Inspect, never execute. Only an explicit dependency-free npm manifest
+    is supported in the first module lane; other manifests fail closed."""
+    name = PurePosixPath(path).name.lower()
+    if name not in MANIFESTS:
+        return []
+    if name != "package.json":
+        return ["manifest_requires_review"]
+    try:
+        data = json.loads(text)
+    except (ValueError, TypeError):
+        return ["invalid_manifest"]
+    if not isinstance(data, dict):
+        return ["invalid_manifest"]
+    findings = []
+    scripts = data.get("scripts", {})
+    if not isinstance(scripts, dict):
+        findings.append("invalid_manifest")
+    elif any(k in scripts for k in LIFECYCLE):
+        findings.append("installation_script")
+    dependency_fields = ("dependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "bundleDependencies")
+    if level == "module" and any(data.get(k) for k in dependency_fields):
+        findings.append("module_has_dependencies")
+    if data.get("license") is not None and data["license"] not in LICENSES:
+        findings.append("forbidden_manifest_license")
+    return sorted(set(findings))
+
+
+def decision_outcome(relevant, level, answer, reason, findings):
+    """Interpret an authenticated stored answer; this is not authentication.
+    Relevance can be overridden, immutable scan failures cannot."""
+    if type(relevant) is not bool or level not in LEVELS or answer not in ANSWERS:
+        raise ReuseError("invalid_decision")
+    if not isinstance(reason, str) or len(reason) > 4000 or SECRET_TEXT.search(reason):
+        raise ReuseError("invalid_reason")
+    if answer == "no":
+        return {"status": "archived", "override": False, "import": False}
+    override = answer == "take_with_reason"
+    if override and not reason.strip():
+        raise ReuseError("reason_required")
+    if findings:
+        return {"status": "blocked", "override": override, "import": False}
+    if not relevant and not override:
+        return {"status": "needs_reason", "override": False, "import": False}
+    return {"status": "study" if level == "study" else "ready_for_import",
+            "override": override, "import": level != "study"}
+
+
+def verify_card(card, open_need_ids, candidates_for_need):
+    """Validate an assessment before DB publication; reject invented needs.
+    candidates_for_need is read under the DB lock, not supplied by a model."""
+    required = {"repo", "sha", "need_id", "relevant", "level", "files", "license", "overlap", "do_not_take", "replaced_code", "maintenance_risk"}
+    if not isinstance(card, dict) or not required <= card.keys():
+        raise ReuseError("incomplete_assessment")
+    if (not isinstance(card["sha"], str) or not SHA.fullmatch(card["sha"])
+            or github_link("https://github.com/" + str(card["repo"])).repo != card["repo"]):
+        raise ReuseError("invalid_source")
+    if card["level"] not in LEVELS or type(card["relevant"]) is not bool:
+        raise ReuseError("invalid_assessment")
+    if card["relevant"] and card["need_id"] not in open_need_ids:
+        raise ReuseError("no_open_need")
+    if card["relevant"] and (type(candidates_for_need) is not int or not 0 <= candidates_for_need < 3):
+        raise ReuseError("candidate_limit")
+    for key in ("files", "overlap", "do_not_take", "replaced_code"):
+        if not isinstance(card[key], list) or not all(isinstance(x, str) and x.strip() for x in card[key]):
+            raise ReuseError("invalid_assessment")
+    if any(not path_ok(p) for p in card["files"]):
+        raise ReuseError("invalid_path")
+    if card["level"] != "study" and (not card["files"] or not card["replaced_code"]):
+        raise ReuseError("missing_replacement")
+    if not isinstance(card["maintenance_risk"], str) or not card["maintenance_risk"].strip():
+        raise ReuseError("missing_maintenance_risk")
+    return card
+
+
+def import_plan(reader, card, *, license_check, answer, reason="", open_need_ids=(), candidates_for_need=0):
+    """Compute candidate bytes and receipt only. Never writes or imports code.
+
+    license_check is the trusted #559 per-file licence verifier, adapted for
+    the owner's allowlist. It must inspect ancestor licences and manifests on
+    reader.sha. A model's SPDX string is not a licence proof.
+    DB authorization, cross-provider exact-head review, adapter+test, toggles,
+    two-error circuit breaker and self-change/revert logging remain release
+    prerequisites; returning a plan fulfils none of them.
+    """
+    verify_card(card, open_need_ids, candidates_for_need)
+    if reader.sha != card["sha"] or reader.link.repo != card["repo"]:
+        raise ReuseError("source_changed")
+    if answer == "no":
+        return {"outcome": decision_outcome(card["relevant"], card["level"], answer, reason, []), "files": {}}
+    if card["level"] == "study":
+        return {"outcome": decision_outcome(card["relevant"], "study", answer, reason, []), "files": {}}
+    findings = []
+    selected = card["files"]
+    if len(selected) != len(set(selected)) or not 1 <= len(selected) <= MAX_FILES:
+        raise ReuseError("invalid_file_set")
+    output, proofs = {}, []
+    # Include owner and repo to avoid collisions between forks with equal names.
+    prefix = "third_party/" + card["repo"].replace("/", "--") + "@" + reader.sha + "/"
+    for path in selected:
+        if any(p.lower() in ("third_party", "vendor", "external", "deps", "node_modules") for p in path.split("/")):
+            findings.append("nested_third_party")
+        text = reader.read(path)
+        findings += executable_findings(path, text)
+        proof = license_check(path, reader.sha)
+        if (not isinstance(proof, dict) or proof.get("allowed") is not True
+                or proof.get("spdx") not in LICENSES or proof.get("spdx") != card["license"]
+                or proof.get("sha") != reader.sha
+                or not path_ok(proof.get("license_path"))):
+            findings.append("license_not_verified")
+            continue
+        license_text = reader.read(proof["license_path"])
+        fingerprint = hashlib.sha256(license_text.encode()).hexdigest()
+        if proof.get("license_sha256") != fingerprint:
+            findings.append("license_changed")
+        proofs.append({"path": path, "spdx": proof["spdx"], "license_path": proof["license_path"], "license_sha256": fingerprint})
+        output[prefix + path] = text
+        output[prefix + proof["license_path"]] = license_text
+        # Read every manifest on the source path before proposing a byte to copy.
+        parts = path.split("/")[:-1]
+        for i in range(len(parts) + 1):
+            folder = "/".join(parts[:i])
+            for entry in reader.entries:
+                parent = str(PurePosixPath(entry).parent)
+                if parent == (folder or ".") and PurePosixPath(entry).name.lower() in MANIFESTS:
+                    findings += manifest_findings(entry, reader.read(entry), card["level"])
+    findings = sorted(set(findings))
+    outcome = decision_outcome(card["relevant"], card["level"], answer, reason, findings)
+    receipt = {"schema_version": 1, "repo": card["repo"], "sha": reader.sha,
+               "need_id": card["need_id"], "level": card["level"], "assessment": card,
+               "answer": answer, "owner_reason": reason, "relevance_override": outcome["override"],
+               "scan": {"status": "blocked" if findings else "passed", "findings": findings,
+                        "limits": "static Python subset; not a runtime safety proof"},
+               "licenses": proofs,
+               "files": {p: hashlib.sha256(v.encode()).hexdigest() for p, v in sorted(output.items())},
+               "release_status": "not_authorized"}
+    if not outcome["import"]:
+        output = {}
+    else:
+        output[prefix + "ZEUS-RECEIPT.json"] = json.dumps(receipt, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    return {"outcome": outcome, "receipt": receipt, "files": output}
