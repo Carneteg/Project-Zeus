@@ -25,6 +25,10 @@ begin
   end loop;
   perform set_config('request.jwt.claims','',true);
 end $seed271$;
+-- Uppställningen är tidigare, committed data i den nya CI-databasen.
+-- Annars skulle ångraprovet korrekt försöka ångra även sin egen transaktions uppställning.
+commit;
+begin;
 
 create temp table snapshot271 as select jsonb_build_object(
   'workspaces',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_workspaces t),
@@ -42,7 +46,7 @@ create temp table snapshot271 as select jsonb_build_object(
 
 create temp table resultat271(funktion text,test text,ok boolean,detalj text);
 do $run271$
-declare r record; n int; k int; bad text;
+declare r record; n int; k int; bad text; failures text[] := array[]::text[];
 begin
   for r in select * from (values
     ('zeus_selftest_installningar',19),('zeus_selftest_nyckelkontroll',3),
@@ -51,13 +55,18 @@ begin
     ('zeus_selftest_trappan_227',23),('zeus_selftest_byggorder_budget_229',26),
     ('zeus_selftest_larande_kontroll',10),('zeus_selftest_larande',7)
   ) v(fn,expected) loop
-    execute format('insert into resultat271 select %L,test,ok,detalj from public.%I()',r.fn,r.fn);
+    begin
+      execute format('insert into resultat271 select %L,test,ok,detalj from public.%I()',r.fn,r.fn);
+    exception when others then
+      insert into resultat271 values(r.fn,'SQL execution',false,sqlerrm);
+    end;
     select count(*),count(*) filter(where ok) into n,k from resultat271 where funktion=r.fn;
-    if n<>r.expected or k<>n then
-      select string_agg(test || ': ' || coalesce(detalj,'null'),'; ') into bad from resultat271 where funktion=r.fn and ok is not true;
-      raise exception '271: % gav %/% (förväntat % kontrollfall): %',r.fn,k,n,r.expected,bad;
+    if n<>r.expected or k<>n or exists(select 1 from resultat271 where funktion=r.fn and (test is null or btrim(test)='')) then
+      select string_agg(coalesce(test,'Namnlöst test') || ': ' || coalesce(detalj,'null'),'; ') into bad from resultat271 where funktion=r.fn and ok is not true;
+      failures := array_append(failures, format('%s gav %s/%s (förväntat %s): %s',r.fn,k,n,r.expected,coalesce(bad,'felaktiga testnamn')));
     end if;
   end loop;
+  if cardinality(failures)>0 then raise exception '271: %',array_to_string(failures,E'\n'); end if;
 end $run271$;
 
 do $unchanged271$
