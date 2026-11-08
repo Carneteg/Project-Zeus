@@ -99,6 +99,46 @@ class MissionControl(unittest.TestCase):
         p.wait_for_timeout(800)
         self.assertEqual(p.inner_text("[data-mc-tal='ek-kost']").replace("\u00a0", " ").strip(), "958 kr")
 
+    def test_senaste_kort_och_scroll_under_vantande_omritning(self):
+        # Routern har module-scope. Bryggan finns bara i detta provs fejkade HTML-svar.
+        original = self.html
+        marker = '// ---------- v3: inloggning och åtkomst ----------'.encode()
+        self.assertEqual(original.count(marker), 1)
+        self.html = original.replace(marker, b'window.__testOmritning={BYGGDA,visaRutt,omritaAktuell};\n' + marker)
+        try:
+            p, fel = self._sida(HEM)
+        finally:
+            self.html = original
+        # Riktig DOM och native summary-klick/scroll-event, isolerad vy och inget produktionsanrop.
+        p.evaluate("""async () => {
+          const {BYGGDA,visaRutt,omritaAktuell}=window.__testOmritning;
+          const vy=document.getElementById('vy');
+          const html='<div style="height:600px"></div>'
+            +'<details id="flight-open"><summary>Öppna under väntan</summary>Innehåll</details>'
+            +'<details id="flight-close" open><summary>Stäng under väntan</summary>Innehåll</details>'
+            +'<div style="height:3000px"></div>';
+          BYGGDA.hem=async()=>{vy.innerHTML=html;};
+          await visaRutt('#hem');window.scrollTo(0,420);
+          BYGGDA.hem=()=>new Promise(resolve=>{
+            window.__flightDone=()=>{vy.innerHTML=html;window.scrollTo(0,0);resolve();};
+          });
+          window.__flightPromise=omritaAktuell();
+        }""")
+        p.click('#flight-open summary')
+        p.click('#flight-close summary')
+        p.mouse.move(700, 500)
+        p.mouse.wheel(0, 650)
+        p.wait_for_function('window.scrollY > 600')
+        # Låt webbläsaren leverera scroll-eventet innan nätväntan avslutas.
+        p.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+        fore = p.evaluate('window.scrollY')
+        self.assertGreater(fore, 600)
+        p.evaluate('async () => { window.__flightDone(); await window.__flightPromise; }')
+        self.assertTrue(p.locator('#flight-open').evaluate('e => e.open'))
+        self.assertFalse(p.locator('#flight-close').evaluate('e => e.open'))
+        self.assertAlmostEqual(p.evaluate('window.scrollY'), fore, delta=1)
+        self.assertEqual(fel, [])
+
 
 if __name__ == "__main__":
     unittest.main()
