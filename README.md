@@ -12,6 +12,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 **Uppdaterad 2026-11-07.** Sektionen beskriver vad som körs och finns, och uppdateras i samma PR som ändringen; den får aldrig beskriva något som inte längre finns. Planen, alltså vad som väntar på vem och nästa steg, står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).
 
+- **Incidentutredarens modellval 266:** i drift 2026-11-08 06:04 svensk tid. Slutgrenprov 8/8 och fyra mutationer; produktionstorrkörning och efterprov 266 8/8 + 261 16/16, advisors oförändrade. Ingen historisk incident återstartad. Se [driftkvittot](docs/reviews/MIGRATION-266-DRIFT-2026-11-08.md).
 - **I drift:** Supabase-kontrollplanet, molnexekveringen och Kommandobryggan på Vercel. PC:n behövs inte för molnkörningar. Migration 212 för säkra parallellbyggen är installerad och verifierad enligt STATUS.json. Inget projekt är live och ingen intäkt är verifierad.
 - **Driftmätning 218:** installerad 2026-11-04, självtest 7/7. Det nya måttet för körning på begäran börjar 2026-11-05; tidigare dygn behåller pulsmåttet. Manuellt hälsoprov och schemaproven 4 november kl. 09:30 och 09:40 svensk tid var utan hinder. Första avslutade dygnet är ännu inte verifierat. Se [driftkvittot](docs/reviews/MIGRATION-218-DRIFT-2026-11-04.md).
 - **Prognos och export 219:** installerad 2026-11-05, självtest 3/3, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-219-DRIFT-2026-11-05.md).
