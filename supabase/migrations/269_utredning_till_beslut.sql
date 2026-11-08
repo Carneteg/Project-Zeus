@@ -12,7 +12,7 @@ returns uuid language plpgsql security definer set search_path = public as $$
 declare
   a zeus_arende;
   v_max int := least(greatest(coalesce((zeus_installning('utredning.max_forsok') #>> '{}')::int, 2), 0), 3);
-  v_id uuid; v_n int; v_orsak text; v_forslag text;
+  v_id uuid; v_n int; v_orsak text; v_forslag text; v_kategori text;
 begin
   select * into a from zeus_arende where id = p_arende for update;
   if a.id is null or a.status <> 'oppen' or a.klass = 'info' then return null; end if;
@@ -38,15 +38,23 @@ begin
       then 'Leverantören nekade ett försök på grund av saldo (402).'
     when a.ansvarig='agaren' then 'Utredningen kräver en ägaråtgärd; se ärendets verifierade underlag.'
     else 'Utredningen gav inget godkänt resultat inom försöksgränsen.' end;
-  v_forslag := 'Codex rättar orsaken manuellt och redovisar nytt testbevis. Ingen automatisk omkörning eller utökad försöksgräns.';
+  v_kategori := case
+    when exists(select 1 from zeus_utredning where arende_id=a.id and orsak='budget') then 'budget_over_mandat'
+    when exists(select 1 from zeus_utredning where arende_id=a.id and orsak='nyckel')
+      or a.nasta_atgard like 'Behöver ägaren (261, nyckel)%' then 'nyckel'
+    else 'riktning' end;
+  v_forslag := case v_kategori
+    when 'nyckel' then 'Kontrollera och rätta anslutningen under Nycklar. Nyckelvärden skrivs bara där, aldrig i kommentaren.'
+    when 'budget_over_mandat' then 'Ta ställning till det gemensamma taket eller behåll stoppet. Ett ja här ändrar ingen budget.'
+    else 'Prioritera manuell rättning av Codex och nytt testbevis. Ingen automatisk omkörning eller utökad försöksgräns.' end;
   v_id := zeus_agarbeslut_skapa_v2(jsonb_build_object(
-    'typ','ovrigt','fragat_av','zeus','project_id',a.project_id,'prioritet','hog','kategori','riktning',
+    'typ','ovrigt','fragat_av','zeus','project_id',a.project_id,'prioritet','hog','kategori',v_kategori,
     'bunt','utredning269:' || a.id,
     'rubrik','Utredning behöver ditt beslut: ' || left(a.rubrik,160),
     'forklaring','Ärende ' || a.id || '. ' || v_n || ' misslyckade försök. ' || v_orsak,
     'rekommendation',v_forslag,'risk','Ärendet är olöst och beroende arbete står kvar stoppat.',
     'alternativ',jsonb_build_array('Prioritera manuell rättning','Behåll stoppet'),
-    'vid_ja','Codex får en synlig uppgift att rätta och återrapportera; inga modellförsök startas av svaret.',
+    'vid_ja','Ditt prioriteringsbeslut sparas. Åtgärden behöver sedan genomföras manuellt; inga uppdrag, modellförsök eller budgetändringar startas av svaret.',
     'vid_nej','Ärendet och beroende arbete står kvar stoppade; inga nya modellförsök.'));
   if v_id is null or not exists(select 1 from zeus_agarbeslut where id=v_id and status='vantar'
                                   and beslutsklass in ('affar','agaratgard')) then
@@ -62,12 +70,16 @@ revoke all on function zeus_utredning_agarfraga_269(uuid) from public, anon, aut
 create or replace function zeus_utredning_agarfraga_svep_269()
 returns integer language plpgsql security definer set search_path = public as $$
 declare r record; n int := 0; v_id uuid;
+  v_max int := least(greatest(coalesce((zeus_installning('utredning.max_forsok') #>> '{}')::int,2),0),3);
 begin
   for r in select a.id from zeus_arende a where a.status='oppen' and a.klass<>'info'
-    and (a.ansvarig='agaren' or
+    and (a.ansvarig='agaren' or (v_max>0 and
       (select count(*) from zeus_utredning u where u.arende_id=a.id and u.status='misslyckad') >=
-        least(greatest(coalesce((zeus_installning('utredning.max_forsok') #>> '{}')::int,2),1),3))
+        v_max))
     and not exists(select 1 from zeus_agarbeslut b where b.bunt='utredning269:' || a.id)
+    and not exists(select 1 from zeus_utredning u where u.arende_id=a.id and u.status='pagar')
+    and not exists(select 1 from zeus_sjalvandring s join zeus_agarbeslut b on b.id::text=s.bevis->>'fraga'
+      where s.vad='utredning' and s.nyckel='riktning:' || a.id)
     order by a.skapad_at limit 50
   loop
     v_id := zeus_utredning_agarfraga_269(r.id);
