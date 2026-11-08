@@ -5,10 +5,15 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch, MagicMock
+import contextlib
+import io
+import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import cockpit_atgarder as c
+import arbetslage_synk as sync
 
 HEAD = 'a' * 40
 NOW = dt.datetime(2026, 11, 8, 18, 0, tzinfo=dt.timezone.utc)
@@ -20,7 +25,7 @@ def checks(head=HEAD):
 
 
 def pr():
-    return {'number': 666, 'title': 'Baslinjefråga', 'head': {'sha': HEAD, 'ref': 'codex/fix'},
+    return {'number': 666, 'title': 'Baslinjefråga', 'html_url': c.WEB + '/pull/666', 'head': {'sha': HEAD, 'ref': 'codex/fix'},
             'base': {'ref': 'main'}, 'state': 'open', 'draft': False, 'mergeable_state': 'clean', 'merged': False}
 
 
@@ -126,6 +131,44 @@ class Evidence(unittest.TestCase):
         c.publish({666: self.result()}, lambda item: seen.append(item) or {'head_sha': HEAD})
         self.assertEqual(len(seen), 1)
         self.assertNotIn('ja', seen[0])
+
+    def test_only_missing_rpc_404_is_a_waiting_rollout_state(self):
+        import json
+        for status, code, expected in [(404, 'PGRST202', c.DatabaseNotReady),
+                                       (403, '42501', urllib.error.HTTPError),
+                                       (500, 'XX000', urllib.error.HTTPError)]:
+            error = urllib.error.HTTPError('https://example.invalid', status, 'synthetic', {},
+                                           io.BytesIO(json.dumps({'code': code}).encode()))
+            with patch.dict('os.environ', {'SUPABASE_URL': 'https://example.invalid', 'SUPABASE_SERVICE_ROLE_KEY': 'synthetic'}), \
+                 patch('urllib.request.urlopen', side_effect=error), self.assertRaises(expected):
+                c.rpc(self.result())
+
+    def test_code_merge_before_272_keeps_existing_sync_and_withholds_owner_actions(self):
+        item = self.result();fake_path = MagicMock();fake_path.exists.return_value = False
+        with patch.dict('os.environ', {'GITHUB_TOKEN': 'synthetic', 'GITHUB_REPOSITORY': c.REPO}), \
+             patch.object(sync, 'STEG_FIL', fake_path), \
+             patch.object(sync, 'hamta_github', return_value=([pr()], {666: checks()})), \
+             patch.object(c, 'tracked_prs', return_value=set()), \
+             patch.object(c, 'collect', return_value={666: item}), \
+             patch.object(c, 'publish', side_effect=c.DatabaseNotReady()), \
+             patch.object(sync, 'skriv', return_value={'skrivna': 1, 'borttagna': 0}) as write, \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(sync.main([]), 0)
+            row = write.call_args.args[0][0]
+            self.assertEqual(row['ansvarig'], 'codex')
+            self.assertNotEqual(row['vantar_pa'], 'Ditt beslut')
+
+    def test_real_database_failure_is_not_mistaken_for_an_uninstalled_rpc(self):
+        item = self.result();fake_path = MagicMock();fake_path.exists.return_value = False
+        with patch.dict('os.environ', {'GITHUB_TOKEN': 'synthetic', 'GITHUB_REPOSITORY': c.REPO}), \
+             patch.object(sync, 'STEG_FIL', fake_path), \
+             patch.object(sync, 'hamta_github', return_value=([pr()], {666: checks()})), \
+             patch.object(c, 'tracked_prs', return_value=set()), \
+             patch.object(c, 'collect', return_value={666: item}), \
+             patch.object(c, 'publish', side_effect=ValueError('no receipt')), \
+             patch.object(sync, 'skriv') as write, self.assertRaises(ValueError):
+            sync.main([])
+        write.assert_not_called()
 
     def test_client_requirements_run_in_existing_python_ci(self):
         run = subprocess.run(['node', str(ROOT / 'sites-admin/test-v3-cockpit-atgarder.cjs')],

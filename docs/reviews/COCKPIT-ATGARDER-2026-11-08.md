@@ -41,7 +41,7 @@ Inga budgetar, nycklar, verkliga försöksräknare eller befintliga RLS-policyer
 
 - Skrivskyddad GitHub-kontroll av #666/head `215eb562ca3ddbffa43958d49ebe09fa4ba9637f`:
   `ci=gron`, `granskning=saknas`, `redo=false`, `kallor_ok=true`.
-- 18 befintliga synkprov och 14 nya Python-prov, inklusive klientens gränsfall, passerar lokalt.
+- 18 befintliga synkprov och 17 nya Python-prov, inklusive klientens gränsfall, passerar lokalt.
 - 33 v3-klientprogram och build --check har körts lokalt; slutversionens CI är det bindande kvittot.
 - SQL-självtestet prövar granskning, saknad fråga, idempotens, giltigt ja, ändrad head, läsfel och verifierat utfall med rollback.
 - CI:s browserprov prövar dessutom den verkliga komponenten vid 1280 och 390 px. Lokalt saknades Chromium;
@@ -50,10 +50,18 @@ Inga budgetar, nycklar, verkliga försöksräknare eller befintliga RLS-policyer
 
 Inget är driftsatt. Ordning: #665, synkning mot main, grön CI och Gemini på exakt sluthead,
 ägarmerge samt Supabase-gren → rollback-torrkörning → zeus-drift-godkand med faktiskt ja i DRIFT_JA.json.
+Mellan kodmerge och godkänd installation av 272 fortsätter den befintliga arbetssynken.
+Endast exakt HTTP404/PGRST202 för den nya RPC:n behandlas som ännu ej installerad;
+nya PR-åtgärder hålls då tillbaka och underlaget visas som saknat. Andra DB-fel förblir fel.
+Efter godkänd installation använder nästa ordinarie synk samma väg utan ny flagga eller behörighetsändring.
 Återställning: revert av denna PR och avstängd publicering före eventuell rollback av 272.
 Historiska ärenden och svar raderas inte. Inga direkta betalda modellprov har körts; chatt-/CI-kostnad är okänd.
 
 Qodo6725417721: det höga fyndet om äldre mergerader har reproducerats rött och rättats grönt.
 Nullable head accepteras bara för historiska mergerader; åtgärder kräver fortfarande exakt matchande head.
 Även tre Medium är rättade: terminala frågor rapporteras som Zeus-avstämning, mergerader utan resultatbevis
-blir väntande, och en sentinelrad skiljer exakt500 från ett faktiskt större urval.18 klientgränsfall passerar.
+blir väntande, och en sentinelrad skiljer exakt500 från ett faktiskt större urval.19 klientgränsfall passerar.
+
+Qodos senare driftsättningsfynd hanteras med det testade HTTP404/PGRST202-vänteläget ovan.
+Browser-CI visade även att en oförändrad avstämning inte får tvinga om kartan: en sparad signatur
+för själva åtgärdsbilden behåller den befintliga arbets- och terminalsignalen mellan läsningarna.

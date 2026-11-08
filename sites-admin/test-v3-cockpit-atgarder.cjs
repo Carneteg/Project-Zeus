@@ -82,6 +82,8 @@ async function asyncTests(){
  const boundary=n=>env({from:t=>make(t,{data:t==='zeus_arbetslage'?Array.from({length:n},(_,i)=>({nyckel:'steg-'+i,typ:'steg',sak:'Steg',synkad_at:new Date().toISOString()})):[],error:null})});
  assert.equal((await boundary(500).read()).arbete.fel,null,'500 är ett komplett accepterat urval');
  assert.notEqual((await boundary(501).read()).arbete.fel,null,'sentinelraden bevisar överstort urval');tests++;
+ const stable=env({from:t=>make(t,{data:[],error:null})});await stable.vyCockpit();stable.ckLive.sig='existing-map';
+ await stable.vyCockpit();assert.equal(stable.ckLive.sig,'existing-map','oförändrat beslutsunderlag får inte tvinga om kartan eller ta bort arbetssignalen');tests++;
  const hang=env({from:()=>({select(){return this},order(){return this},eq(){return this},in(){return this},limit(){return this},then(){}})});
  const timeout=await hang.read(5);assert.equal(timeout.ko.data,null);assert.match(timeout.ko.fel,/kunde inte läsas/);tests++;
  console.log(tests+' Cockpit action cases passed');

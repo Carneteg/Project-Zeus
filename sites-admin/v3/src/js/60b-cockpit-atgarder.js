@@ -1,7 +1,7 @@
 // Samma Cockpit, tre skilda väntelägen. Endast läsning och länkar till befintliga
 // åtgärder; aldrig mandat, ja-svar, merge eller en ny klientväg till serverrollen.
 const CK_ATGARD_MAX=500,CK_ATGARD_FARSK_MS=75*60000;
-let ckAtgardData=null,ckAtgardEpoch=0,ckAtgardRead=0;
+let ckAtgardData=null,ckAtgardEpoch=0,ckAtgardRead=0,ckAtgardLastSig='';
 const ckAtgardSha=v=>typeof v==='string'&&/^[0-9a-f]{40}$/.test(v);
 const ckAtgardUUID=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 function ckAtgardLank(v,pr,typ='pr',sha=''){
@@ -128,7 +128,10 @@ vyCockpit=async function(){
  const nr=++ckAtgardRead,epoch=ckAtgardEpoch;
  const data=await ckLasAtgardUnderlag();
  if(nr!==ckAtgardRead||epoch!==ckAtgardEpoch)return;
- ckAtgardData=data;ckLive.sig='';
+ ckAtgardData=data;
+ const sig=JSON.stringify(ckAtgardsbild({},data));
+ if(sig!==ckAtgardLastSig)ckLive.sig='';
+ ckAtgardLastSig=sig;
  return ckAtgardOriginalVy();
 };
 ckBeslutStack=function(d){return ckAtgardHtml(d);};
@@ -146,5 +149,5 @@ if(typeof document!=='undefined')document.addEventListener('click',event=>{
  if(event.target?.closest?.('[data-ck-atgarder]')){event.preventDefault();document.getElementById('ckAtgarder')?.scrollIntoView?.({block:'start'});}
 });
 if(sb.auth?.onAuthStateChange)sb.auth.onAuthStateChange(event=>{
- if(['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)){ckAtgardEpoch++;ckAtgardRead++;ckAtgardData=null;}
+ if(['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)){ckAtgardEpoch++;ckAtgardRead++;ckAtgardData=null;ckAtgardLastSig='';}
 });

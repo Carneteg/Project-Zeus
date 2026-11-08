@@ -260,7 +260,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.torr:
         print(json.dumps(rader, ensure_ascii=False, indent=1))
         return 0
-    avstamda = cockpit_atgarder.publish(underlag)
+    try:
+        avstamda = cockpit_atgarder.publish(underlag)
+    except cockpit_atgarder.DatabaseNotReady:
+        # Mergad klient/synk före ägarens godkända migration är ett vänteläge,
+        # inte ett avbrott i den fungerande 147-synken. Inga frågor/svar antas.
+        avstamda = {}
+        print('Cockpits beslutsavstämning väntar på godkänd 272; arbetsläget synkas utan nya ägaråtgärder.', file=sys.stderr)
     for r in rader:
         if avstamda.get(r.get('pr'), {}).get('grupp') == 'nu':
             r.update(lage='vantar', ansvarig='tobias', vantar_pa='Din manuella åtgärd med verifierat underlag',

@@ -28,6 +28,10 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 
 
+class DatabaseNotReady(RuntimeError):
+    """Only the new RPC is absent; the old work snapshot can still be synced."""
+
+
 def pages(url, token, get, field=None):
     rows = []
     sep = "&" if "?" in url else "?"
@@ -156,8 +160,17 @@ def rpc(payload):
     key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     req = urllib.request.Request(url, method="POST", data=json.dumps({"p": payload}).encode(),
                                  headers={"apikey": key, "Authorization": "Bearer " + key, "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as res:
-        result = json.loads(res.read())
+    try:
+        with urllib.request.urlopen(req, timeout=30) as res:
+            result = json.loads(res.read())
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read(32768))
+        except (ValueError, OSError):
+            raise exc from None
+        if exc.code == 404 and isinstance(detail, dict) and detail.get('code') == 'PGRST202':
+            raise DatabaseNotReady('Cockpits rapport-RPC väntar på godkänd migration 272') from None
+        raise
     if not isinstance(result, dict) or result.get("head_sha") != payload["head_sha"]:
         raise ValueError("Avstämningen saknar versionsbundet kvitto")
     return result
