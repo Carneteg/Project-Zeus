@@ -36,7 +36,7 @@ function grund() {
     zeus_handelselogg: [{ tid: min(2), niva: 'projekt', project_id: P1, typ: 'byggorder', rubrik: 'Del 2 <i>byggs</i>', detalj: null, kostnad_sek: 2.1, aktor: 'zeus', kalla_id: U(30) }],
     zeus_beslutsko: [{ kalla: 'agarbeslut', id: U(41), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Merga kvitto', beskrivning: null, prioritet: 'hog', forfaller_at: null, belopp_sek: null, skapad_at: min(5), svar: 'zeus_agarbeslut_svara' },
       { kalla: 'agarbeslut', id: U(40), niva: 'projekt', project_id: P2, projekt: 'Frisör', rubrik: 'Frisör står still', beskrivning: 'Inget har hänt', prioritet: 'normal', forfaller_at: null, belopp_sek: null, skapad_at: min(30), svar: 'zeus_agarbeslut_svara' }],
-    zeus_agarbeslut: [{ id: U(40), typ: 'ovrigt', status: 'vantar', project_id: P2, vid_ja: null, vid_nej: null, fragat_av: 'stoppvakt' }, { id: U(41), typ: 'merge_pr', status: 'vantar', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'claude' }],
+    zeus_agarbeslut: [{ id: U(40), typ: 'ovrigt', status: 'vantar', project_id: P2, vid_ja: null, vid_nej: null, fragat_av: 'stoppvakt' }, { id: U(41), typ: 'merge_pr', pr_nummer: 351, status: 'vantar', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'claude' }],
     puls: [puls(P1, 'arbetar'), puls(P2, 'star_still'), puls(P3, 'pausad', { delar: 0, klara: 0 })],
   };
 }
@@ -135,10 +135,10 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(/data-ck-linje="lev:anthropic"/.test(h) && /data-ck-paket="lev:anthropic"/.test(h), 'linje och paket per leverantör');
   assert(/class="nod stoppad"[^>]*data-ck-nodg="lev:openai"/.test(h) && h.includes('SENASTE ANROP: FEL') && h.includes('badge stopp">STOPPAD'), 'ett misslyckat senaste anrop märks som historiskt fel, budgetstoppet finns kvar i detaljkortet');
   assert(/class="flode stoppad" data-ck-linje="lev:openai"/.test(h), 'stoppad leverantör har dämpad linje');
-  assert(h.includes('ck-raknare har') && h.includes('beslut väntar'), 'beslutsräknaren lyser när kön inte är tom');
+  assert(h.includes('ck-raknare har') && h.includes('<b>1</b> behöver min åtgärd'), 'endast den svarbara frågan räknas som ägaråtgärd');
   // Beslutsstacken: stoppvaktens fråga överst trots lägre prioritet.
-  const stack = h.slice(h.indexOf('ck-beslut-stack'));
-  assert(stack.indexOf('Stoppvakt · projekt står still') > -1 && stack.includes('Frisör står still') && stack.includes('+1 till i Beslutskön') && !stack.includes('<b>Merga kvitto'), 'stoppvaktens fråga överst i stacken');
+  const stack = h.slice(h.indexOf('id="ckAtgarder"'));
+  assert(stack.includes('Frisör står still') && stack.includes('Merga kvitto') && stack.indexOf('Frisör står still') < stack.indexOf('Merga kvitto') && stack.includes('Kommande beslut'), 'stoppvaktens svarbara fråga kommer före PR-beslutet som saknar underlag');
   assert(stack.includes('href="#beslut"') && !/data-ck-svar/.test(stack), 'beslut besvaras i Beslutskön, inte härifrån');
   // esc: data med HTML visas som text.
   assert(!h.includes('<i>byggs</i>') && h.includes('&lt;i&gt;byggs'), 'loggrader escapas');
@@ -309,10 +309,10 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     const texter = ls.ctx.ckLive.logg.map(e => e.text).join('|');
     assert(!texter.includes('Schemaändring utanför driftflödet'), 'ägarens svar på ett larm syns inte i cockpitens logg');
     assert(texter.includes('Merga del 2'), 'ett vanligt beslut syns i loggen');
-    const st = lh.slice(lh.indexOf('ck-beslut-stack'));
+    const st = lh.slice(lh.indexOf('id="ckAtgarder"'));
     assert(!st.includes('Merge utanför verkställaren') && st.includes('Frisör står still'), 'stacken utelämnar larm men visar stoppvaktens fråga');
-    assert(/<b>(<span[^>]*>)?2(<\/span>)?<\/b> beslut väntar/.test(lh) && lh.includes('+1 larm</a>'), 'räknaren visar beslut utan larm, och larmen som länk till Beslutskön');
-    assert(lh.indexOf('ck-beslut-stack') > lh.indexOf('ck-hoger'), 'stacken ligger i högerspalten');
+    assert(lh.includes('<b>1</b> behöver min åtgärd') && lh.includes('+1 larm</a>'), 'räknaren skiljer svarbart beslut från PR utan underlag; larmen har kvar sin länk');
+    assert(lh.indexOf('id="ckAtgarder"') > lh.indexOf('ck-hoger'), 'åtgärderna ligger på samma plats i högerspalten');
   }
 
   // ---- En källa som inte går att läsa visas ärligt ----

@@ -252,3 +252,16 @@
 #ckSkal.ck-modern .bk-knapp.auktoritet,#ckSkal.ck-modern .bk-knapp.nej{font-size:10px;min-height:28px;padding:4px 6px;background:transparent;color:var(--dampad);border:0}
 #ckSkal.ck-modern .ck-terminal{overflow-x:hidden}
 #ckSkal.ck-modern .ck-terminal .txt{white-space:normal}
+/* Åtgärder i befintliga beslutsytan: färg kompletteras alltid av rubrik/text. */
+#ckSkal .ck-atgarder{display:grid;gap:14px;min-width:0;padding:18px;background:var(--yta);border:1px solid var(--ck-line);border-radius:20px}
+#ckSkal .ck-atgarder h2{font-size:19px;margin:0}
+#ckSkal .ck-atgard-grupp{border-top:1px solid var(--ck-line);padding-top:12px;min-width:0}
+#ckSkal .ck-atgard-grupp h3{font-size:14px;margin:0 0 10px;line-height:1.5}
+#ckSkal .ck-atgard-kort{padding:12px;margin:8px 0;background:var(--bg);border:1px solid var(--ck-line);border-radius:12px;overflow-wrap:anywhere}
+#ckSkal .ck-atgard-kort h4{margin:0 0 10px;font-size:14px;line-height:1.5}
+#ckSkal .ck-atgard-kort dl{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:7px 10px;margin:0;font-size:12px;line-height:1.6}
+#ckSkal .ck-atgard-kort dt{font-weight:700;color:var(--dampad)}
+#ckSkal .ck-atgard-kort dd{margin:0;min-width:0}
+#ckSkal .ck-atgard-kort .bk-knapp{display:inline-block;padding:10px 12px;min-height:44px;text-decoration:none;border:1px solid var(--ck-line);border-radius:10px;line-height:1.5;white-space:normal}
+#ckSkal .ck-atgarder [role=alert]{color:var(--fel);font-size:13px;line-height:1.6}
+@media(max-width:600px){#ckSkal .ck-atgard-kort dl{grid-template-columns:1fr;gap:2px}#ckSkal .ck-atgard-kort dd{margin-bottom:6px}}

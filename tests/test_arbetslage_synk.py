@@ -68,19 +68,19 @@ class Rader(unittest.TestCase):
         fall = [(pr(160, draft=False), [], ("vantar", "claude", "CI har inte startat")),
                 (pr(161, draft=False), kor, ("vantar", "claude", "CI körs")),
                 (pr(162, draft=False), rod, ("pagar", "claude", None)),
-                (pr(163, draft=False), gron, ("vantar", "tobias", "Ditt beslut")),
+                (pr(163, draft=False), gron, ("vantar", "claude", "Granskning och beslutsunderlag")),
                 (pr(164), gron, ("pagar", "claude", None))]
         for p, checks, (lage, ansvarig, vantar) in fall:
             r = s.rad_fran_pr(p, checks, 1)
             self.assertEqual((r["lage"], r["ansvarig"], r["vantar_pa"] or None), (lage, ansvarig, vantar), p["number"])
             self.assertNotIn("zeus-läge", r["vantar_pa"] + r["nasta"])
             self.assertTrue(r["nasta"])
-        self.assertIn("Klart för ditt beslut", s.rad_fran_pr(pr(163, draft=False), gron, 1)["nasta"])
+        self.assertIn("exakt granskad kodversion", s.rad_fran_pr(pr(163, draft=False), gron, 1)["nasta"])
 
     def test_a_partial_block_keeps_its_fields_and_fills_the_rest(self):
         r = s.rad_fran_pr(pr(165, draft=False, body="<!-- zeus-läge\nnästa: Driftsätt 184\n-->"),
                           [{"status": "completed", "conclusion": "success"}], 1)
-        self.assertEqual((r["lage"], r["ansvarig"], r["vantar_pa"], r["nasta"]), ("vantar", "tobias", "Ditt beslut", "Driftsätt 184"))
+        self.assertEqual((r["lage"], r["ansvarig"], r["vantar_pa"], r["nasta"]), ("vantar", "claude", "Granskning och beslutsunderlag", "Driftsätt 184"))
 
     def test_merged_is_always_done_and_closed_is_left_out(self):
         r = s.rad_fran_pr(pr(148, state="closed", merged_at="2026-10-21T10:00:00Z", body=BLOCK), None, 1)

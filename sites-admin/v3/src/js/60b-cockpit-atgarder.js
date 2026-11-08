@@ -1,0 +1,139 @@
+// Samma Cockpit, tre skilda väntelägen. Endast läsning och länkar till befintliga
+// åtgärder; aldrig mandat, ja-svar, merge eller en ny klientväg till serverrollen.
+const CK_ATGARD_MAX=500,CK_ATGARD_FARSK_MS=75*60000;
+let ckAtgardData=null,ckAtgardEpoch=0,ckAtgardRead=0;
+const ckAtgardSha=v=>typeof v==='string'&&/^[0-9a-f]{40}$/.test(v);
+const ckAtgardUUID=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+function ckAtgardLank(v,pr,typ='pr',sha=''){
+ const bas='https://github.com/Carneteg/Project-Zeus/';
+ if(typ==='ci')return ckAtgardSha(sha)&&v===bas+'commit/'+sha+'/checks'?v:null;
+ if(typ==='review')return new RegExp('^https://github\\.com/Carneteg/Project-Zeus/pull/'+pr+'#pullrequestreview-[0-9]+$').test(v||'')?v:null;
+ return v===bas+'pull/'+pr?v:null;
+}
+function ckAtgardMeta(m){
+ return !!m&&m.version===1&&Number.isInteger(m.pr)&&m.pr>0&&ckAtgardSha(m.head_sha)
+  &&['nu','vantar','kommande','lost'].includes(m.grupp)&&typeof m.kallor_ok==='boolean'
+  &&typeof m.redo==='boolean'&&['gron','rod','kor','okand'].includes(m.ci)
+  &&['klar','saknas','fynd','okand'].includes(m.granskning)
+  &&['oppen','mergad','stangd'].includes(m.pr_lage)
+  &&typeof m.resultat_verifierat==='boolean'&&typeof m.giltigt_ja==='boolean'
+  &&['ansvarig','blockerare','konsekvens','nasta'].every(k=>typeof m[k]==='string')
+  &&!!ckAtgardLank(m.lank,m.pr)&&!!ckAtgardLank(m.ci_url,m.pr,'ci',m.head_sha)
+  &&(m.granskning!=='klar'||!!ckAtgardLank(m.granskning_url,m.pr,'review'))
+  &&(m.beslut_id==null||ckAtgardUUID(m.beslut_id))&&Number.isFinite(Date.parse(m.kontrollerad_at));
+}
+async function ckLasAtgardUnderlag(){
+ const read=async(name,query,valid)=>{
+  try{const {data,error}=await query;if(error||!Array.isArray(data)||data.length>=CK_ATGARD_MAX||!data.every(valid))throw new Error();return {data,fel:null};}
+  catch{return {data:null,fel:name+' kunde inte läsas fullständigt'};}
+ };
+ const [arbete,arenden,svar,ko]=await Promise.all([
+  read('Arbetsläget',sb.from('zeus_arbetslage').select('*').order('ordning').limit(CK_ATGARD_MAX),r=>r&&typeof r.nyckel==='string'&&['pr','steg'].includes(r.typ)&&typeof r.synkad_at==='string'&&typeof r.sak==='string'&&(r.typ!=='pr'||Number.isInteger(r.pr)&&r.pr>0&&['oppen','utkast','mergad','stangd'].includes(r.pr_lage)&&ckAtgardSha(r.head_sha))),
+  read('Granskningsunderlaget',sb.from('zeus_arende').select('id,pr_nummer,status,underlag,uppdaterad_at').eq('kalla','cockpit_arbetslage').order('uppdaterad_at',{ascending:false}).limit(CK_ATGARD_MAX),r=>r&&ckAtgardUUID(r.id)&&ckAtgardMeta(r.underlag)),
+  read('Tidigare godkännanden',sb.from('zeus_agarbeslut').select('id,typ,pr_nummer,status,bunt,fragat_av,vid_ja,vid_nej,besvarad_at').in('status',['vantar','ja']).limit(CK_ATGARD_MAX),r=>r&&ckAtgardUUID(r.id)&&['vantar','ja'].includes(r.status)),
+  read('Beslutskön',sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(CK_ATGARD_MAX),r=>r&&ckAtgardUUID(r.id)&&typeof r.kalla==='string'&&typeof r.rubrik==='string')
+ ]);
+ return {arbete,arenden,svar,ko,lastAt:Date.now()};
+}
+// Ko är originalvyns lästa beslutskö. Den jämförs med fulla ägarsvar och
+// arbetsläget: ett tomt lyckat svar och ett läsfel är olika fakta.
+function ckAtgardsbild(d,snapshot,now=Date.now()){
+ const grupper={nu:[],vantar:[],kommande:[],lost:[]},fel=[];
+ const ko=snapshot?.ko&&!snapshot.ko.fel&&Array.isArray(snapshot.ko.data)?snapshot.ko.data:null;
+ for(const name of ['arbete','arenden','svar','ko'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
+ if(snapshot&&(snapshot.lastAt>now||now-snapshot.lastAt>60000))fel.push('Cockpitens senaste avstämning är inaktuell');
+ const arbete=snapshot?.arbete?.data||[],arenden=snapshot?.arenden?.data||[],svar=snapshot?.svar?.data||[];
+ const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),perPr=new Map();
+ for(const a of arenden){const m=a.underlag;if(!ckAtgardMeta(m))continue;const old=perPr.get(m.pr);if(!old||Date.parse(m.kontrollerad_at)>Date.parse(old.kontrollerad_at))perPr.set(m.pr,m);}
+ for(const r of arbete.filter(x=>x.typ==='pr'&&(x.pr_lage!=='mergad'||perPr.has(x.pr)))){
+  const m=perPr.get(r.pr),q=svar.find(a=>a.id===m?.beslut_id);
+  const fresh=!!m&&m.head_sha===r.head_sha&&Date.parse(m.kontrollerad_at)<=now
+   &&now-Date.parse(m.kontrollerad_at)<=CK_ATGARD_FARSK_MS;
+  let grupp=m?.grupp||'kommande',blockerare=m?.blockerare||'Gransknings- och beslutsunderlag saknas';
+  let ansvarig=m?.ansvarig||'Zeus',nasta=m?.nasta||'Zeus säkerställer versionsbundet underlag och stämmer av beslutskön.';
+  let knapp=null,saknas=false;
+  if(!fresh||fel.length){
+   grupp=m?.granskning&&m.granskning!=='klar'?'vantar':'kommande';
+   blockerare=!fresh?'Underlaget saknas, är inaktuellt eller gäller en annan kodversion':'Källor kunde inte läsas fullständigt';
+   ansvarig='Zeus';nasta='Läs om och verifiera källorna. Inget nytt svar krävs innan underlaget är klart.';
+  }else if(grupp==='lost'){
+   if(!(m.kallor_ok&&m.pr_lage==='mergad'&&m.resultat_verifierat&&m.merge_ci==='gron'&&ckAtgardSha(m.merge_sha))){grupp='vantar';blockerare='Verifierat resultatkvitto saknas';}
+  }else if(grupp==='nu'){
+   const exact=q?.bunt==='cockpit272:'+r.pr+':'+r.head_sha&&q.fragat_av==='cockpit_atgard'&&q.typ==='ovrigt';
+   const approved=exact&&q.status==='ja'&&m.giltigt_ja;
+   const ready=m.kallor_ok&&m.redo&&m.ci==='gron'&&m.granskning==='klar'&&m.agare_kravs===true;
+   if(!ready){grupp='vantar';blockerare='Nödvändiga kontroller är inte klara';ansvarig='Zeus';}
+   else if(approved){knapp={text:'Öppna granskad PR · giltigt ja finns',url:m.lank};}
+   else if(exact&&q.status==='vantar'&&koIds.has(q.id)){knapp={text:'Läs underlag och ta beslut',url:'#beslut'};}
+   else{grupp='vantar';ansvarig='Zeus';saknas=true;blockerare='Saknat eller osynkat köärende';nasta='Zeus säkerställer ett svarbart kort eller verifierar tidigare godkännande. Inget antaget ja.';}
+  }
+  if(m?.beslut_id)brukade.add(m.beslut_id);
+  grupper[grupp].push({id:'pr-'+r.pr,rubrik:'#'+r.pr+' · '+r.sak,ansvarig,blockerare,
+   konsekvens:m?.konsekvens||'Leveransen väntar på verifierat underlag.',nasta,knapp,saknas,
+   bevis:[{text:'PR #'+r.pr,url:ckAtgardLank(r.lank,r.pr)},
+    {text:'Head '+(r.head_sha||'okänd'),url:m&&ckAtgardLank(m.ci_url,r.pr,'ci',r.head_sha)},
+    {text:'CI '+(m?.ci||r.ci||'okänd'),url:m&&ckAtgardLank(m.ci_url,r.pr,'ci',r.head_sha)},
+    {text:'Granskning '+(m?.granskning||'okänd'),url:m&&ckAtgardLank(m.granskning_url,r.pr,'review')}],
+   tid:m?.kontrollerad_at||r.synkad_at,head:r.head_sha});
+ }
+ // Verkliga beslut utan PR behålls. En köpost för en PR utan arbetsrad får inte
+ // bli tyst noll eller svarbar utan granskning: Zeus får ett avstämningsbehov.
+ for(const b of ko||[]){
+  if(brukade.has(b.id))continue;
+  const q=svar.find(x=>x.id===b.id),pr=q?.pr_nummer;
+  if(['merge_vakt','ddl_vakt'].includes(q?.fragat_av))continue;
+  const saknar=!!pr&&!arbete.some(r=>r.pr===pr)||b.kalla==='agarbeslut'&&!q;
+  const prUtanKontroll=!!pr||b.kalla==='agarbeslut'&&(!q||q.typ==='merge_pr'||q.typ==='drift_migration');
+  const grupp=fel.length||prUtanKontroll?'kommande':'nu';
+  grupper[grupp].push({id:'beslut-'+b.id,rubrik:b.rubrik||'Beslut',ansvarig:grupp==='nu'?'Du':'Zeus',
+   blockerare:saknar?'Beslutets PR saknas i arbetsläget':prUtanKontroll?'Granskningsunderlaget är inte avstämt':fel.length?'Underlaget kunde inte läsas':'',
+   konsekvens:b.beskrivning||'Beslutet väntar på handläggning.',nasta:grupp==='nu'?'Läs hela beslutsunderlaget och svara.':'Zeus stämmer av saknade kö- och arbetsrader innan du behöver svara.',
+   knapp:grupp==='nu'?{text:'Öppna beslutet',url:'#beslut'}:null,saknas:saknar,bevis:[{text:'Beslutskön · '+b.id,url:'#beslut'}],tid:b.skapad_at});
+ }
+ const count=k=>fel.length?null:grupper[k].length;
+ return {grupper,fel,antal:{nu:count('nu'),vantar:count('vantar'),kommande:count('kommande')},saknade:fel.length?null:Object.values(grupper).flat().filter(x=>x.saknas).length};
+}
+function ckAtgardKort(r){
+ const rad=(k,v)=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'Inget verifierat hinder')+'</dd>';
+ const links=r.bevis.map(b=>b.url?'<a href="'+esc(b.url)+'"'+(b.url.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(b.text)+'</a>':'<span>'+esc(b.text)+'</span>').join(' · ');
+ return '<article class="ck-atgard-kort" data-ck-r="'+esc(r.id)+'"><h4>'+esc(r.rubrik)+'</h4><dl>'
+  +rad('Ansvarig',r.ansvarig)+rad('Blockerare',r.blockerare)+rad('Konsekvens',r.konsekvens)+rad('Nästa steg',r.nasta)
+  +'<dt>Bevis</dt><dd>'+links+'</dd></dl><p class="dampad">Kontrollerat '+esc(tid(r.tid)||'okänt')+'</p>'
+  +(r.knapp?'<a class="bk-knapp ja" href="'+esc(r.knapp.url)+'"'+(r.knapp.url.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(r.knapp.text)+'</a>':'<span class="dampad">Ingen åtgärd från dig ännu</span>')+'</article>';
+}
+function ckAtgardHtml(d){
+ const b=ckAtgardsbild(d,ckAtgardData),namn={nu:'Behöver min åtgärd nu',vantar:'Väntar på Zeus eller extern part',kommande:'Kommande beslut · underlag saknas'};
+ return '<section class="ck-atgarder" id="ckAtgarder" data-ck-k="atgarder" aria-live="polite"><h2>Åtgärder och väntan</h2>'
+  +(b.fel.length?'<p role="alert">Okänt: '+esc(b.fel.join('. '))+'. Läsfel räknas aldrig som noll.</p>':'')
+  +(b.saknade?'<p role="status">'+esc(b.saknade)+' saknade eller osynkade kö-/arbetsärenden. Zeus ansvarar för avstämningen.</p>':'')
+  +Object.entries(namn).map(([k,namn])=>'<section class="ck-atgard-grupp" aria-label="'+esc(namn)+'"><h3>'+esc(namn)+' · '+esc(b.antal[k]===null?'okänt':String(b.antal[k]))+'</h3>'
+   +(b.grupper[k].length?b.grupper[k].map(ckAtgardKort).join(''):'<p class="dampad">'+(b.fel.length?'Antalet är okänt.':'Inget i denna grupp i lästa källor.')+'</p>')+'</section>').join('')
+  +(b.grupper.lost.length?'<details><summary>Verifierade mergeresultat · '+b.grupper.lost.length+'</summary>'+b.grupper.lost.map(ckAtgardKort).join('')+'</details>':'')+'</section>';
+}
+// Tilläggsmodulen återanvänder samma karta, läsloop och komponentplats som
+// tidigare beslutsstack. Befintliga källfiler har en annan skrivägare (#665).
+const ckAtgardOriginalVy=vyCockpit,ckAtgardOriginalHuvud=ckHuvud,ckAtgardOriginalOverview=ckOverview;
+vyCockpit=async function(){
+ const nr=++ckAtgardRead,epoch=ckAtgardEpoch;
+ const core=ckAtgardOriginalVy();
+ const data=await ckLasAtgardUnderlag();
+ if(nr!==ckAtgardRead||epoch!==ckAtgardEpoch)return;
+ ckAtgardData=data;ckLive.sig='';
+ await core;
+ if(nr!==ckAtgardRead||epoch!==ckAtgardEpoch)return;
+ if(typeof ckData!=='undefined'&&ckData&&(!aktuellRutt||aktuellRutt.id==='cockpit'))ckApplicera(ckData);
+};
+ckBeslutStack=function(d){return ckAtgardHtml(d);};
+ckHuvud=function(d,...args){
+ const b=ckAtgardsbild(d,ckAtgardData),v=b.antal.nu===null?'okänt':b.antal.nu;
+ return ckAtgardOriginalHuvud(d,...args).replace(/<a href="#beslut" class="ck-raknare[^>]*>.*?<\/a>/,
+  '<a href="#ckAtgarder" class="ck-raknare'+(typeof v==='number'&&v>0?' har':'')+'"><b>'+esc(String(v))+'</b> behöver min åtgärd</a>');
+};
+ckOverview=function(d){
+ const b=ckAtgardsbild(d,ckAtgardData),v=b.antal.nu===null?'okänt':b.antal.nu;
+ return ckAtgardOriginalOverview(d).replace(/<a href="#beslut"><i><\/i>[^<]* behöver ditt beslut<\/a>/,
+  '<a href="#ckAtgarder"><i></i>'+esc(String(v))+' behöver min åtgärd</a>');
+};
+if(sb.auth?.onAuthStateChange)sb.auth.onAuthStateChange(event=>{
+ if(['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)){ckAtgardEpoch++;ckAtgardRead++;ckAtgardData=null;}
+});
