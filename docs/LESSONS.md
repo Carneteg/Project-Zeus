@@ -742,3 +742,14 @@ fångar inte drift mellan dem (Claude NACK på #642, kommentar 6710747651). Mute
 var för sig och kräv rött kontrakt. Skilj Vault-nyckel i rätt arbetsyta från krediter och adapterstöd.
 Bevara andra rotorsakers kod i historiken när en PR avgränsas; grön lokal Postgres med stubbar
 ersätter varken Supabase-gren, oberoende ACK eller ägarens drift-ja.
+
+
+## 2026-11-08 — Bevara leverantörsorsaken genom hela återförsökskedjan
+
+Källa: verkliga kontrollförsök #650 kommentar 6717662992 (Mistral 429 i run 42450069302 och DeepSeek 402 i run 42450206959).
+Leverantörsfel kändes igen i Växeln men slutkuvertet blev 502; databasen schemalade därför samma modell igen.
+Pröva både gatewayns faktiska HTTP-svar och klientens feltext mot databasens aktuella återförsöksklassning.
+Kopiera inte leverantörens fria feltext till texten som styr återförsök: en siffra eller ”rate_limited” kan ändra utfallet.
+Skilj ett låst utredningsförsök från ett vanligt uppdrag. Nästa utredningsmodell väljs av databasen inom befintligt tak,
+inte genom att klienten rundar låset. Okänd transport/usage/bokföring är fortfarande okänd kostnad, aldrig en säker avvisning.
+En manuellt startad reservmodell är inget bevis för automatisk återhämtning; efter driftsättning behövs ett nytt liveprov.
