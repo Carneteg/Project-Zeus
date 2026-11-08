@@ -20,6 +20,15 @@ regel om hur planen får användas (nedan).
 
 **Senast uppdaterad:** 2026-11-07 21:03 svensk tid, main `0487a7f`. Drift-/passkontrollerna nedan är daterade 19:26 UTC; de påstås inte vara omkörda. Claudes handoff bevaras som daterat underlag.
 
+## Ägarbeslut om budget — 2026-11-08
+
+Tobias: **”Ändra budget permanent till 5000”**. Gällande månadsram är 5 000 kr.
+Codex sparade budget.manadstak_totalt_sek = 5000 i produktion 2026-11-08 05:11:38 UTC och återläste värdet.
+Ändringslogg b81712af-0762-407b-b286-8a02f3dfb0c2: 10000 → 5000, aktör sql. Inga egna claims, ändrade funktioner eller kringgång av validering användes.
+Detta ersätter den äldre instruktionstextens 500 kr och tidigare databasvärde 10000. Befintliga kostnader och reservationer ligger kvar; ingen budget nollställdes.
+Det tidigare begärda modellprovet återupptogs som avgränsat TEXTLÄGE-uppdrag bac3e85d-5b9b-4771-b812-c8aa37014fc0 genom ordinarie kö, med befintlig standardbudget 10 kr. Köat betyder inte verifierat modellsvar.
+Operatör OpenAI Codex. Inga kodändringar eller migrationer ingår i budgetbeslutet.
+
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
 
 Tobias senaste direkta order är leverantörernas **rotorsaker 1–9 i angiven ordning**:
