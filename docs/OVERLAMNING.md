@@ -45,6 +45,21 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
    push och radering är avstängda. GitHub kräver inget godkännande, så
    koordinatorns granskning skrivs här eller på PR:en.
 
+## Nytt ägaruppdrag 2026-11-08 — acceptans, steg 0/1
+
+Codex ensam skrivägare på codex/zeus-acceptance-0-1 från main76436fa.
+AUTONOMI-PR lämnas till Tobias före prov och mergas av honom själv. Claude
+ska granska exakt head, inte byggarens egen bedömning. Detta pass kör inga
+acceptans-/larm-/Supabase-grenprov. Korrektionsmigration268 är ett förslag,
+inte installerad; den rättar 255:s självtest utan budgetskrivning. Mandatets
+utökade DB-/Edge-verkställighet återstår efter regelbeslutet.
+
+267 står kvar enligt Tobias uttryckliga svar medan Claude eftergranskar
+#653/#655 och de relevanta delta som faktiskt är i drift. Inget tidigare
+undantag återanvänds för nya PR:er. 266:s öppna DDL-ärende84441e55… återanvänds
+som avvikelse; inget falskt workflow-kvitto eller efterhands-ja skapas.
+Se zeus/ACCEPTANSKRAV-2026-11-08.md för nuläge, beroenden och beviskrav.
+
 ## Öppna punkter just nu
 
 | Punkt | Läge |

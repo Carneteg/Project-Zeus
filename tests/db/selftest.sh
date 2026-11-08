@@ -86,6 +86,12 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
+# Endast den nyskapade lokala/CI-testdatabasen: återspegla det efterföljande
+# ägarbeslutet 2026-11-08. Historiska 255 återspelas oförändrad och 268 får inte
+# skriva ett budgetvärde i produktion. Inga hemligheter eller driftanrop här.
+$Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
+$Q -d "$DB" -f "$DIR/totaltak_5000_268.sql"
+
 # Regression 159: exercise the real trigger as the same role used by the Edge Function.
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
 $Q -d "$DB" -f "$DIR/governance_acl_163.sql"

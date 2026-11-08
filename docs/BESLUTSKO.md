@@ -1,5 +1,12 @@
 # Beslutskön (183)
 
+> **Ägarförslag 2026-11-08:** AUTONOMI.md:s versionsbundna projektmandat ersätter
+> engångskategorier när Tobias mergat regelförslaget och DB-/Edge-verkställigheten
+> är installerad. Inom mandatet BK-A; utanför mandatet och mandatändringar BK-C.
+> Ägarväntan är inget fel. Tekniska frågor är ärenden, och e-postundantaget gäller
+> bara larm. De detaljerade ändringarna i kö/verkställare ingår i steg 2 och är
+> inte driftsatta av denna dokumentation. Se zeus/ACCEPTANSKRAV-2026-11-08.md.
+
 Tobias 2026-10-30: "här vill jag kunna ta beslut i zeus". Frågor till ägaren ställs i Zeus, inte bara i chatten
 eller som en länk till GitHub.
 

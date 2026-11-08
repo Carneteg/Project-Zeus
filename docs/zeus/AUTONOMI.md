@@ -1,57 +1,64 @@
 # Zeus autonomi: vem beslutar vad
 
-Beslutad av: Tobias Carneteg, 2026-11-05. Kompletterad 2026-11-06 med avsnittet "Bygg framåt".
-Gäller från: den dag dokumentet mergas till main.
-Status: överordnad styrregel. Den gäller före `docs/zeus/UPPDRAG.md`, `docs/ZEUS-UPPDRAG.md`, `docs/PLAN.md`,
-`docs/specs/MULTIPROJEKT.md`, `docs/BOARD_OS.md`, `docs/SAMARBETE.md` och äldre instruktioner där de säger emot
-varandra. Allt annat i de dokumenten gäller som förut.
+Ägarförslag 2026-11-08 enligt Tobias uppdrag ”acceptanskrav för Zeus”. Tobias
+mergar denna PR själv efter Claudes granskning av exakt head. Fram till dess är
+texten ett förslag. Den är inte ett nytt projektmandat eller ett driftgodkännande.
+
+Från ägarens merge är detta överordnad styrregel före äldre motstridiga texter i
+UPPDRAG.md, ZEUS-UPPDRAG.md, PLAN.md, BESLUTSKO.md och SAMARBETE.md.
+Faktisk verkställighet avgörs av main, STATUS.json och databasen. Dokumenttext
+får aldrig ensam ge en modell nya rättigheter. Övergången beskrivs sist.
 
 ## Beslutet
 
-Tobias 2026-11-05: Zeus ska fatta beslut själv, vara autonom och lära sig själv. Hans ord:
+Zeus löser tekniskt arbete själv och utför affärshandlingar inom ett uttryckligt,
+versionsbundet projektmandat. Tobias beslutar om varje mandat och ändring av det.
+Engångsregeln ”första gången per kategori” ersätts av mandatkontrollen. Ett tidigare
+ja inom en kategori ger inte rätt till ett nytt pris, en ny kanal eller en vidgning.
 
-> "Det enda incitamentet som behövs är att jag godkänner när det gäller första gången händelser som involverar andra människor."
+Databasens befintliga ägargrindar för projektstart, återaktivering, stopp,
+Lansering/Intäkt och import behålls. Det befintliga automatiska flödet
+Idé → Validering → Bygge inom ett aktivt projekt behålls enligt 230. Det ger
+varken rätt att starta ett projekt eller att gå till marknaden.
 
-Samma dag godkände han planen där den här regeln är fas 0 och migrationerna 229–233 följer. Samma dag sa han också
-om Zeus egen cell:
+## Två beslutsklasser
 
-> "Zeus är det viktigaste av allt så det har obegränsat tak av pengar. Den är ju hjärnan."
-
-Om merge sa han samma dag: "jag skall inte behöva göra detta, utan det skall du kunna verifiera och merga".
-
-## Tre beslutsklasser
-
-Varje beslut Zeus kan fatta hör till exakt en beslutsklass. Klassen avgör vem som säger ja.
-
-| Beslutsklass | Namn | Vem säger ja |
+| Beslutsklass | Innebörd | Vem beslutar |
 |---|---|---|
-| **BK-A** | Själv | Zeus, med loggning och ångra |
-| **BK-B** | Första gången | Tobias, första gången per projekt och kategori |
-| **BK-C** | Alltid människa | en människa, varje gång |
+| **BK-A** | Tekniskt arbete inom gällande räcken och affärshandling inom ett giltigt projektmandat | Zeus; beslut och mandatversion loggas |
+| **BK-C** | Allt utanför mandatet, varje mandatändring och ägarreserverade åtgärder | Tobias; ett uttryckligt beslut krävs |
 
-Beslutsklasserna har prefixet BK- för att inte blandas ihop med autonominivåerna A–C i `UPPDRAG.md` §4 eller
-riskklasserna A–D i `PLAN.md`. Där de krockar gäller beslutsklassen här.
+Klasserna skiljs från autonominivåerna A–C i UPPDRAG.md §4 och riskklasserna i
+PLAN.md. En modell får inte ändra sin beslutsklass genom text eller en egen etikett.
+Vid osäkerhet om affärsbehörighet utförs ingen affärshandling.
 
-### BK-A: Själv
+### BK-A: Zeus inom mandatet
 
-Allt internt, inom de tak som gäller:
-- planer, faserna Idé → Validering → Bygge, budget inom totaltaket (sedan 252 finns inga tak per order, plan eller
-  körning), modellval, tid, dela en order och kör igen;
-- merge och drift av ändringar som inte är destruktiva, med villkoren nedan;
-- SQL i drift som inte är destruktiv, och flaggor och inställningar, utom de som hör till BK-C (totaltaket,
-  nödstoppet, skyddsreglerna F36, ägarspärrarna, skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`)
-  och larmet om takten (`zeus.takt_larm_sek_per_timme`));
-- Vercel-byggen av Zeus egna sidor (`admin/`, `sites-admin/`);
-- att starta och stoppa interna projekt.
+- Undersökning, teknisk planering, byggande och felsökning inom räcken och totaltak.
+- Idé → Validering → Bygge genom 230:s befintliga kontroller för aktiva projekt.
+- Modellval, teknisk uppdelning och återhämtning inom försöks- och loopskydden.
+- Affärshandlingar som databasens centrala mandatkontroll uttryckligen tillåter
+  för projektet, åtgärden, priset, kanalen och den aktuella mandatversionen.
+- Leverans av ändringar som klarar samtliga merge- och driftvillkor nedan.
 
-Varje BK-A-beslut loggas i `zeus_sjalvandring` (203) och kan ångras med `zeus_sjalvandring_angra`. Beslutet visas i
-ett flöde i Kommandobryggan, inte i beslutskön.
+BK-A loggas i zeus_sjalvandring där befintligt loggstöd finns, med underlag,
+gällande mandatversion, faktisk kostnad och hur en tillåten ändring ångras.
+En loggrad eller ett modellsvar är aldrig ett godkännande av sitt eget resultat.
 
-**Merge som BK-A.** Claude, och senare Zeus verkställare, verifierar och mergar själv när alla villkor håller:
-- CI är grön på exakt head;
-- en oberoende granskare från en annan leverantör än byggaren har sagt ACK på den head;
-- ingen skyddsregel (F36) har slagit till;
-- ingen fil i C-listan är ändrad.
+**Merge som BK-A.** Zeus eget repo får mergas automatiskt först när:
+- CI är grön på exakt head och alla blockerande fynd är kvitterade;
+- en faktisk oberoende granskare från en annan leverantör än byggaren har granskat
+  samma head; nya PR:er i detta uppdrag granskas av Claude;
+- zeus_leveranskvitto binder byggarens och granskarens leverantör/modell,
+  granskningsbevis, CI, policy och mandat till exakt samma head;
+- granskarens identitet/proveniens kan verifieras genom #645 eller en egen
+  granskaridentitet; en ACK-rad från det delade GitHub-kontot räcker inte;
+- inga skyddsregler F36 träffas och ingen fil i C-listan har ändrats.
+
+Det befintliga kvittot i 253 ersätts inte. Dess koppling till en oberoende
+identitet är ett aktiveringsberoende, inte en redan fungerande garanti.
+Tills det är löst aktiveras ingen automatisk BK-A-merge. Importerade repon
+behåller sina befintliga ägar- och leveransgrindar.
 
 **C-listan.** En ändring i något av följande mergas aldrig som BK-A, utan är BK-C:
 - `.github/workflows/`;
@@ -72,7 +79,7 @@ ett flöde i Kommandobryggan, inte i beslutskön.
   `docs/zeus/UPPDRAG.md` och `docs/BESLUTSKO.md`;
 - destruktiv SQL.
 
-`zeus.takt_larm_sek_per_timme` finns från migration 252; `bygge.zeus_samma_fel_max` är en planerad inställning (235).
+`zeus.takt_larm_sek_per_timme` finns från migration 252; `bygge.zeus_samma_fel_max` är ett äldre förslag; migration 235 finns inte på main.
 Tills den finns gäller samma sak för de spärrar som finns i dag:
 - skyddet mot loopar: `zeus_eskalera` (061), `attempts` i `contracts/zeus/governance.v1.json` (högst två försök,
   två leverantörsanrop per begäran och två kvalitetsrevisioner, sedan eskalering), eskaleringstrappan i
@@ -80,35 +87,66 @@ Tills den finns gäller samma sak för de spärrar som finns i dag:
 Taket per körning i kronor (`zeus_forsok_tak`, 203/205/207/245) och `bygge.order_max_sek` (212) stoppar inte längre
 sedan 252: försöket har inget kostnadstak, och `bygge.order_max_sek` avgör bara om en order körs ensam i projektet.
 
-### BK-B: Första gången
+### BK-C: alltid ägaren
 
-Tobias ja krävs första gången per projekt och kategori. Kategorierna:
-1. första offentliga publicering, till exempel `ship/` eller en projektsajt;
-2. första mejl eller meddelande till en ny mottagare eller domän;
-3. första gången pengar tas emot från andra: pris, betallänk eller betalning från kund;
-4. första annons;
-5. första avtal eller villkor. Kräver avtalet ett nytt konto är det BK-C;
-6. första gången riktiga personers personuppgifter tas emot;
-7. första kontakt med en enskild person;
-8. en större riktningsändring av portföljen.
+- Att skapa, ersätta, vidga, återkalla eller på annat sätt ändra ett projektmandat.
+- En affärshandling som saknar komplett mandat eller ligger utanför det.
+- Projektstart, återaktivering, stopp, Lansering/Intäkt och import genom de
+  befintliga ägargrindarna. Idé → Bygge genom 230 behåller sitt smala undantag.
+- Nycklar och konton; inga sådana ändras i detta uppdrag.
+- Destruktiv SQL, pengar ut från Tobias konto såsom utbetalningar,
+  återbetalningar och överföringar, samt juridiska åtgärder som saknar mandat.
+- Nödstopp, ägarspärrar, RLS/auth, F36, loop- och försöksgränser och takt-larmets skydd.
+- Att ändra det gemensamma månadstaket: **5 000 kr**. Bara Tobias ändrar det.
+- Merge av C-listade filer, inklusive denna AUTONOMI-PR som Tobias mergar själv.
 
-När Tobias har sagt ja gäller samma kategori automatiskt för projektet, inom mandatet. Ett nytt projekt eller en
-ny kategori ger en ny BK-B-fråga.
+Ett projektmandat får inte upphäva dessa ägarreserverade systemgrindar. Ett
+nekande i databasen får inte ersättas med ett lokalt ja i Edge eller en prompt.
 
-### BK-C: Alltid människa
+## Projektmandatets kontrakt
 
-- nycklar och konton, även ett avtal som kräver ett nytt konto;
-- destruktiv SQL: allt som tar bort eller skriver över data enligt SQL-villkoret i `docs/ZEUS-UPPDRAG.md`
-  (punkt 3, "Inte destruktiv", under "Driftsättning av mergade migrationer", och "Bindande SQL-villkor"). Undantag:
-  prov som rullas tillbaka, och ändrat värde på en inställningsrad som loggas i `zeus_sjalvandring` med det gamla
-  värdet och kan ångras. Undantaget för inställningar gäller inte inställningarna i BK-C;
-- pengar som lämnar Tobias konto: utbetalningar, återbetalningar, överföringar och bokföring;
-- att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`) eller larmet om takten (`zeus.takt_larm_sek_per_timme`), och att återinföra ett tak per order, plan eller körning (borttagna i 252);
-- juridik utöver avtal och villkor;
-- nödstopp;
-- att ändra totaltaket (10 000 kr i månaden sedan Tobias beslut 2026-11-06, `budget.manadstak_totalt_sek`, 177 och 255), det enda penningtaket. Det är Tobias ram,
-  och Zeus fördelar fritt inom den;
-- merge av en ändring i C-listan.
+Bygg vidare på zeus_projektmandat (073/077/143/237); skapa inte ett parallellt
+mandatsystem. Mandatet ska bära:
+
+| Del | Bindande innehåll |
+|---|---|
+| Identitet och historik | Projekt-id, version, giltighet, ägarens beslut/källa och oföränderlig ändringslogg |
+| Pris | Ägarens uttryckliga intervall med valuta och åtgärdstyp; saknat underlag ger ingen prisbehörighet |
+| Kanaler | Tillåtna kanaler och deras avgränsningar; ingen ny kanal genom modelltext |
+| Handlingar | Uttryckliga tillåtelser för publicering, organiskt, annonser, försäljning och utskick |
+| Känsliga handlingar | Separata spärrar för avtal/villkor, personuppgifter och kontakt med enskilda |
+| Stoppvillkor | Maskinellt prövbara villkor som spärrar fortsatt berörd affärshandling när de träffar |
+| Pengar | Ägarens affärsram inom mandatet och det gemensamma totaltaket; ingen automatisk mandat- eller takhöjning |
+
+Bara zeus_agarens_session() får skapa eller ändra mandat. Kontrollen ska finnas
+både i ägar-RPC:erna och i samtliga mandatguards: direkt SQL utan JWT,
+service_role, falska claims och pg_cron får aldrig räknas som ägare.
+zeus_is_owner_or_sql får inte längre ge tom JWT ägarrätt. Dess anropare måste
+inventeras vid rättningen så att legitim teknisk drift använder smala systemvägar
+utan rätt att skriva mandat. Transaktionsflaggor räcker inte som ägaridentitet.
+
+All affärskontroll går genom zeus_projekt_mandat_tillater. Den befintliga
+signaturen bevaras där den räcker; utökad kontext för pris, kanal, känslig
+handling och mandatversion måste finnas före sådana åtgärder. Saknad kontext
+får inte falla tillbaka till ett allmänt ja i mandatets handlingslista.
+Edge Functions och databasens slutliga skriv-/köfunktioner ska använda samma
+kontroll. service_role är ingen genväg för en otillåten affärshandling.
+
+En tillåten maskinhandling inom mandatet skiljs från rätten att skriva mandatet:
+den förra kan verkställas genom godkänd Edge/RPC, den senare är alltid ägarens.
+Ett importerat projekt utan giltigt mandat får ingen affärshandling, även om
+import, baslinje, Proceed eller byggplan är godkända. Tekniskt arbete fortsätter
+så långt befintliga grindar tillåter.
+
+Version och stoppvillkor ska kontrolleras i samma databastransaktion som
+verkställigheten/reservationen, under lås. En köad extern handling får inte
+skickas med ett återkallat eller ändrat mandat utan en ny kontroll. Gamla
+mandatrader får inte förses med påhittade nya priser, kanaler eller ägarbeslut.
+
+Ett avslag på en legitim affärsbegäran ska kunna lämna en färdig fråga i kön
+utan affärsmutation. En exception som rullar tillbaka både handling och fråga
+är inte en fungerande köväg. Obehöriga kringgångsförsök nekas; de ger inte
+angriparen rätt att ändra mandat eller klassificera om en fråga.
 
 ## Bygg framåt (Tobias 2026-11-06)
 
@@ -151,134 +189,100 @@ Grundregeln:
 2. **Saknade tester.** Saknas tester blir det en uppgift för byggaren i samma order, inte ett underkännande.
 3. **Granskningens djup följer beslutsklassen.**
    - BK-A: grön CI och en oberoende granskare (villkoren för merge ovan).
-   - BK-B: som BK-A, plus att en människa granskar och godkänner.
    - BK-C: full granskning, det vill säga grön CI, en oberoende granskare från en annan leverantör som går igenom
      varje ändrad rad mot kraven och risken, och en människa som godkänner exakt den head som mergas.
-4. **Samma fel två gånger.** Ordern stoppas som förut. Nästa steg är exakt en undersökningsorder med en annan väg
-   eller en annan modell, inte en fråga till Tobias. Undersökningsordern omfattas själv av försöken (`attempts` i
-   `contracts/zeus/governance.v1.json`), eskaleringstrappan och taken. Misslyckas den går frågan till Tobias.
-   Spärrarna ändras inte av detta. Källa: Tobias 2026-11-06, "Lös hinder aktivt: utred, prova alternativ och ta hjälp
-   av andra modeller" och "Sluta kedjan så att avslutade eller misslyckade uppdrag automatiskt leder till rätt nästa
-   åtgärd", och samma dag hans ja till planens steg "samma fel två gånger → undersökningsuppdrag före fråga". Tobias
-   bekräftade också regeln i chatten samma dag ("no, you are right"): exakt en undersökningsorder inom försöken,
-   trappan och taken, och först om den misslyckas får han frågan. Regeln gäller i drift först när migration 251 är i
-   drift; tills dess stoppar förbedömningen (203) och frågar som förut.
-5. **Frågor till Tobias.** Zeus frågar bara om det som är BK-B eller BK-C och om tolkningar som ger väsentligt olika
+4. **Samma fel två gånger.** Behåll loopskyddet och högst två försök. Nästa steg är
+   ett avgränsat tekniskt undersökningsärende med annan väg/leverantör inom ramen.
+   Misslyckandet eller ägarens väntetid får inte omklassificeras till en teknisk
+   ja-fråga. Ärendet behåller belägg och nästa åtgärd; larm skickas när kraven
+   föreskriver det. En verklig affärs- eller mandatändring är fortfarande BK-C.
+5. **Frågor till Tobias.** Zeus frågar bara om det som är BK-C och om tolkningar som ger väsentligt olika
    produkter. Övriga tekniska val gör Zeus själv.
 6. **"Klar".** Något får kallas klart först när det är verifierat på den levererade versionen (exakt head eller det
    som faktiskt är i drift).
 7. **Rapporter.** Varje rapport har tre delar: fungerar, under utveckling, nästa steg.
 
-Beslutsklasserna, C-listan och säkerhetsräckena ovan och nedan gäller oförändrade.
+Beslutsklasserna, C-listan och säkerhetsräckena i detta dokument gäller.
 
-## Zeus egen cell har inget penningtak
+## Ett gemensamt penningtak
 
-Tobias beslut 2026-11-05 (migration 235, planerad) är att Zeus egen cell inte har något penningtak alls. Migration
-252, i drift sedan 2026-11-07, tar bort småtaken för alla projekt (nedan) men håller Zeus egen cell under totaltaket på
-10 000 kr, tills Tobias beslutar annat.
+Totaltaket är **5 000 kr per månad**, även för Zeus egen cell:
+budget.manadstak_totalt_sek. Tobias beslut är sparat 2026-11-08
+05:11:38 UTC / 06:11:38 svensk tid; logg b81712af-0762-407b-b286-8a02f3dfb0c2
+visar 10 000 → 5 000. Den historiska migrationen 255 ändras inte i efterhand.
+Dess självtest rättas i en separat, granskad korrektionsmigration utan att
+skriva till budgetinställningen.
 
-**Ändrat 2026-11-06: inga småtak för något projekt.** Tobias: "Remove per-order, per-plan and per-run caps and the
-budget questions for all projects (like Zeus's own cell already has). Keep one monthly total as the only ceiling, the
-endless-loop guard, the rate alarm (500 kr/hour) and the emergency stop. Zeus never stops for budget below the monthly
-total." Det genomfördes i migration 252, i drift sedan 2026-11-07 kl. 07:12 svensk tid (`zeus-drift-godkand` run
-42345766521 med Tobias ja i `supabase/migrations/DRIFT_JA.json`; kvitto `docs/reviews/MIGRATION-252-DRIFT-2026-11-07.md`).
-252 ersätter 235:s penningdel. Funktionerna som räknade ett småtak svarar nu med värdet `zeus_obegransad_sek()`, så
-att varje befintlig jämförelse släpper ordern; kolumner, inställningar och historik står kvar. Ordrar som redan hade
-stoppats på ett småtak körs igen av svepet utan höjning, en gång per order, och väntande budgetfrågor om dem blir
-inaktuella. Borta för alla projekt, även Zeus egen cell: budgeten per order, per plan och per cell (mandatets byggbudget,
-`sjalvbygge.budget_sek`), taket per körning i kronor, uppdragets budget i växeln, arbetsytornas månadsbudget i växeln,
-modellernas månadstak och budgetfrågorna. Delgränserna `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara
-information. Kvar:
-- totaltaket, 10 000 kr i månaden (`budget.manadstak_totalt_sek`), det enda penningtaket, för all förbrukning och även
-  för Zeus egen cell. Molnets kostnad (avslutade körningar i månaden, och begärda eller startade körningar med sitt
-  värsta fall) räknas in i totalen (`zeus_budget_global_total`), så varje grind som prövar taket räknar den. Om Zeus
-  egen cell ska stå utanför totaltaket (beslutet 2026-11-05) avgör Tobias;
-- skydd mot loopar (eskaleringstrappan, högst två försök och stopp vid samma fel, tids- och stegtaket per försök);
-- larm om takten, 500 kr per timme (`zeus.takt_larm_sek_per_timme`). Larmet är bara ett meddelande och stoppar inget;
-- nödstoppet;
-- att varje anrop reserveras och avräknas i växeln, med klassens tokentak som tekniskt tak för ett anrop;
-- Board OS köpspärr för köp (pengar som lämnar Tobias konto, klass C) och de små taken utanför byggvägen (idéanalysens
-  tak per idé, 128, v5-kedjan, 167, och modulernas arbetsytebudget); de rör inte byggordrar och ändrades inte av 252.
+252:s borttagna småtak per order, plan och körning återinförs inte. Moln- och
+modellkostnader samt reservationer räknas i den gemensamma totalen. En
+projektspecifik affärsbegränsning i mandatet får inte användas som ett nytt
+generellt småtak som stoppar allt tekniskt arbete.
 
-**Beslut 2026-11-07 (Tobias): totaltaket står kvar på 10 000 kr i månaden** (migration 255). Inom det har
-Codex-ordrarna #603 och #610 tillsammans en egen ram på högst 2 500 kr, och den första piloten, i projektet
-Polymorphic, högst cirka 300 kr. Att höja totaltaket är fortfarande klass C.
+Loopskydd, högst två försök enligt gällande kontrakt, tids-/steggränser,
+reservation och avräkning, nödstopp och takt-larmet 500 kr/timme behålls.
+Takt-larmet är en varning och ger inte högre budget. Zeus egen cell går inte
+till marknaden och står inte utanför det gemensamma totaltaket.
 
-Zeus egen cell går aldrig till marknaden: den har inga faser efter Bygge och visas som självbygge, inte som projekt
-(Tobias 2026-11-05).
+## Beslutskön och larm
 
-## Beslutskön
+Affärsfrågor utanför mandatet väntar på Tobias så länge det behövs. Väntetid på
+ägaren är inget fel och ger inte timeout, automatiskt nej eller nytt ja. Bara
+det berörda affärssteget väntar; oberoende tekniskt arbete fortsätter.
+Frågan har rekommendation, kostnad, risk, konsekvens av nej och ett färdigt
+ja-alternativ enligt UPPDRAG.md §6. Tystnad är aldrig ett ja.
 
-Beslutskön får bara frågor i BK-B och BK-C. En BK-A-fråga i kön räknas som ett fel. Den stängs med motiveringen
-"Zeus beslutade", och beslutet loggas i stället.
+Tekniska frågor blir ärenden som Zeus löser enligt 253/261/262 och hamnar inte
+i affärskön. En modell får inte ändra mandat eller frågekategori i text.
 
-"Tystnad är aldrig ett ja" gäller för frågor i BK-B och BK-C. Ett BK-A-beslut väntar inte på något svar.
+Tobias har uttryckligen gjort undantag från UPPDRAG.md §8 **bara för larm**:
+krav 4:s larm ska skickas via e-post med pg_net inom 15 minuter, med orsak och
+vidtagen åtgärd. Affärsfrågor stannar i Kommandobryggans beslutskö. Detta är
+ett beställt krav; dokumentet påstår inte att e-postvägen är byggd eller provad.
 
-## Säkerhetsräcken som finns kvar
+## Säkerhetsräcken
 
-- **Taken.** Totaltaket är det enda penningtaket och ligger som spärr i databasen (252, i drift sedan 2026-11-07).
-  Skyddet mot loopar, larmet om takten och nödstoppet finns kvar för alla (se ovan).
-- **Skyddsreglerna F36** (203) på ordern, byggarens kommandon och leveransen. En träff stoppar som förut.
-- **Allt kan ångras.** Varje självändring loggas i `zeus_sjalvandring` och kan ångras. Försämras utfallet backar Zeus
-  själv.
-- **Projektisolering**, nycklar i Vault och att samma leverantör inte både bygger och slutgodkänner gäller som förut.
-- **Projektets egna regler** gäller där de är strängare, till exempel ett mandat av typen förslag eller att en
-  arbetsyta aldrig får publicera automatiskt.
-- **Vid tvekan** väljs den strängare klassen. Det som rör andra människor, pengar som lämnar Tobias konto eller
-  rättigheter är aldrig BK-A.
-- **Den här regeln** ändras bara av Tobias. Zeus får inte själv flytta något från BK-B eller BK-C till BK-A.
+F36, projektisolering, RLS/auth, Vault, ägarspärrar, nödstopp och leverantörs-
+separation i granskningen gäller fortsatt. En modell får inte ändra vad som
+räknas som godkänd leverans eller märka ett eget prov som godkänt.
+Alla nya migrationer följer Supabase-gren → rollback-torrkörning →
+zeus-drift-godkand, med Tobias ja i DRIFT_JA.json. Ingen direkt apply i produktion.
+Varje ny PR kräver Claudes granskning av exakt head. Ett undantag kräver ett
+nytt uttryckligt ägarbeslut för just den PR:en; tidigare undantag återanvänds inte.
 
-## Dagens grindar och vart de går
+## Dagens grindar
 
-Migrationerna 229–233 och 235 är planerade och inte byggda. "Inte numrerad" betyder att planen tar upp grinden i en
-senare fas utan ett migrationsnummer än.
+Tabellen skiljer installerad funktion från beställd ändring. 229/230 finns i
+STATUS.json och deras valda funktionskroppar matchar aktuell DB. Deras separata
+migrationsposter saknas i det lästa ledgerurvalet; ingen historisk post uppfinns.
+231–233 och 235 finns inte på main eller som sådana poster i den lästa DB-historiken.
+Utkasten #558/#552 är inte levererad funktion.
 
-| Grind i dag | Var | Beslutsklass | Ändras av |
-|---|---|---|---|
-| Byggordern stoppas på för liten budget; höjning inom planen och cellen | 203, 222, 189 | BK-A | 229 (planerad) |
-| En klar plan byter inte status, och nästa plan skapas inte | 185, 189, 210 | BK-A | 230 (planerad) |
-| Fasgrinden Idé → Validering → Bygge begärs bara av ägaren | 195 | BK-A | 230 (planerad) |
-| Fasgrinden Lansering och Intäkt | 195 | BK-B | 230 (planerad); kategorierna i 233 (planerad) |
-| Godkännande av byggplan (`zeus_byggplan_godkann`, bara ägaren) | 185 | BK-A | 231 (planerad) |
-| Bygggodkännandet: inget bygge utan ägarens ja till utvärderingen | 057 | BK-A för interna projekt | fas 1 (inte numrerad), hör ihop med 231 (planerad) |
-| Byggaren svarar `blockerad`, och delen väntar på ägaren | 185, 189 | BK-A | 231 (planerad) |
-| Stopp i förbedömningen eller körningstaket, "kör igen" | 203, 210 | BK-A | 232 (planerad) |
-| "Dela" en order | 210 | BK-A | 232 (planerad) |
-| Tidsestimat inom taket | 207, 224 | BK-A | 232 (planerad) |
-| Öppna BK-A-frågor i beslutskön | 183 | BK-A | 232 (planerad) |
-| Penningtaket för arbetsytan zeus | 146, 177 | BK-A (inget småtak; totaltaket gäller) | 252 (i drift 2026-11-07); 235 (planerad) |
-| Taken per order, plan, cell, körning, uppdrag och arbetsyta, modellernas månadstak och budgetfrågorna | 055, 146, 201, 203, 205, 207, 212, 229, 245 | borttagna utom totaltaket | 252 (i drift 2026-11-07) |
-| Merge av Zeus egen kod (`merge_pr`, `automerge: False`) | 183, 211 | BK-A med villkoren ovan | fas 2, verkställaren (inte numrerad) |
-| Larmet `merge_vakt` vid merge utan `merge_pr`-fråga | 217 | BK-A (larmet kvitteras med "Zeus beslutade") | fas 2: larmet ändras så att en BK-A-merge inte larmar (inte numrerad) |
-| Drift av icke-destruktiv migration (`drift_migration`) | 183 | BK-A | fas 2, `zeus-drift.yml` (inte numrerad) |
-| Deploy av edge functions | – | BK-A | fas 2, `zeus-edge-deploy.yml` (inte numrerad) |
-| Bara ägaren startar eller återaktiverar ett projekt (`zeus_projekt_start_guard`) | 059 | BK-A för interna projekt | migration i fas 1 (inte numrerad); inte i fas 0 |
-| Styrelsens uppdrag får bara vara research eller värdering (`zeus_styrelse_uppdrag_guard`) | 059 | BK-A för interna projekt | migration i fas 1 (inte numrerad); inte i fas 0 |
-| Stoppkriterier blir förslag, aldrig automatiskt stopp | 045 | BK-A för interna projekt | fas 3 (inte numrerad) |
-| Modellval i skuggläge (`larande.modellval`) | 105 | BK-A | fas 3 (inte numrerad) |
-| Fördelaren i skuggläge (`fordelning.lage`) | 180 | BK-A | fas 3 (inte numrerad) |
-| Skyddsreglerna F36 frågar om första gången | 203 | BK-B | 233 (planerad) |
-| Första utskicket (Tobias granskar målgrupp och tre första mejl) | 077 | BK-B | 233 (planerad) |
-| Första publicering | 081, 143 | BK-B | 233 (planerad) |
-| Första pris, betallänk eller betalning från kund | 083, 089 | BK-B | 233 (planerad) |
-| Första annons | – | BK-B | 233 (planerad) |
-| Första avtal, villkor, personuppgifter eller kontakt med en enskild person | – | BK-B | 233 (planerad) |
-| Nycklar och konton (nyckelsidan, Vault) | 034 | BK-C | ingen ändring |
-| Destruktiv SQL (SQL-villkoret) | ZEUS-UPPDRAG | BK-C | ingen ändring |
-| Utbetalningar, överföringar och bokföring | 083, PLAN (Bokföringsunderlag) | BK-C | ingen ändring |
-| Nödstopp | – | BK-C | ingen ändring |
-| Totaltaket för projekten (`budget.manadstak_totalt_sek`) | 146, 177, 255 | BK-C | ingen ändring |
-| Merge av filer i C-listan | – | BK-C | ingen ändring |
+| Grind | Faktiskt läge | Nästa ändring |
+|---|---|---|
+| Orderbudget och intern återhämtning | 229 i drift, senare påverkad av 252/261 | Inga gamla småtak återinförs |
+| Klar plan, nästa plan och Idé → Bygge | 230 i drift, kompletterad av 237/262 | Behåll befintligt flöde |
+| Planers automatiska godkännande | 231 saknas på main; #558 är utkast | Steg 3, efter mandatkontroll och totaltak; inte aktiverat här |
+| Interna stopp och tekniska frågor | 232 saknas; 251/253/261/262 ger befintlig ärendehantering | Återanvänd den i stället för en ny parallell kö |
+| Affärskategorier | 233 saknas | Versionerat projektmandat ersätter engångskategorier |
+| Zeus särskilda penningundantag | 235 saknas; 252 gäller | 5 000 kr gemensamt tak, inget undantag |
+| Projektstart, återaktivering och stopp | Befintliga ägargrindar; äldre owner_or_sql-lucka är identifierad | Bevara ägargrind och stäng tom-JWT-vägen |
+| Lansering/Intäkt och import | Befintliga ägargrindar 195/230/237 | Mandatet upphäver dem inte |
+| Pris, kanal, utskick och känslig handling | 073/077 m.fl. har äldre mandatkontroller | Steg 1:s centrala kontroll och versionslogg återstår |
+| Automerge i Zeus eget repo | 253 har leveranskvitto; #645 saknar aktiverad oberoende identitet | Ingen automatisk aktivering före verifierad identitet |
+| Byggplanering och självbygge | Flaggor/cell aktiveras inte av denna PR | Steg 3 efter grön beteendevakt och granskning |
+| Lärande | 189/262 finns; koppling till molnbyggordrar återstår | Steg 4, genererat register från driftstatus och STATUS |
+| Totaltakets självtest | 255 kräver fortfarande minst 10 000 i nuvarande driftkod | Korrektionsmigration utan budgetändring |
+| 266:s installation | Faktiskt installerad direkt via MCP; avvikelse 84441e55-b54f-493e-a0d5-04a6d5ac46b8 | Bokför avvikelsen, ingen påhittad workflow-körning |
+| 267:s läsväg | I drift enligt tidigare ägarbeslut; faktisk maskinläsning finns | Står kvar enligt nytt ägarsvar; Claude eftergranskar 653/655 och aktuella koddelta |
 
-Migration 059 ändras inte i fas 0. Fas 0 ändrar bara dokument. Triggrarna i 059 ändras i en migration i fas 1, som
-ännu inte har något nummer.
+## Övergång och acceptans
 
-## Övergången
+Denna PR lämnas till Tobias före prov. Den är ett regel- och genomförandeförslag,
+inte ett påstående att det utökade projektmandatet är implementerat i databasen.
+Äldre mandat ger inte automatiskt rättigheter enligt det nya kontraktet.
+Nuvarande strängare databasgrindar gäller tills ersättningen är granskad,
+grenprovad och installerad via det godkända driftflödet.
 
-- Dokumentet gäller från merge.
-- Kod som fortfarande frågar ägaren i BK-A-fall ändras i migrationerna 229–233 och 235, och i planens fas 1–3.
-- Fram till dess får Claude verkställa BK-A-frågor utan Tobias klick, även merge enligt villkoren ovan. Claude loggar
-  varje sådant beslut med vad, varför och hur det ångras: i `zeus_sjalvandring` där en verkställare finns, annars i
-  passposten i `docs/SAMARBETE.md` och på PR:en. Frågan i beslutskön stängs med motiveringen "Zeus beslutade".
-- Under övergången gäller BK-B och BK-C fullt ut. En fråga som rör en fil i C-listan, destruktiv SQL, nycklar,
-  konton, pengar ut från Tobias konto, nödstoppet eller totaltaket verkställs aldrig utan en människa.
+De fyra acceptanskraven och mätperioderna finns i
+[ACCEPTANSKRAV-2026-11-08.md](ACCEPTANSKRAV-2026-11-08.md).
+Ingen markeras godkänd innan driftsatt version och oberoende bedömning finns.

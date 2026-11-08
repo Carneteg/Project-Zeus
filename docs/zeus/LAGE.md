@@ -18,9 +18,45 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 [`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
 regel om hur planen får användas (nedan).
 
-**Senast uppdaterad:** 2026-11-07 21:03 svensk tid, main `0487a7f`. Drift-/passkontrollerna nedan är daterade 19:26 UTC; de påstås inte vara omkörda. Claudes handoff bevaras som daterat underlag.
+**Aktuellt ägaruppdrag:** acceptanskrav 2026-11-08, bas main `76436fa`. Nya stycken är förslag i denna PR. Äldre drift-/passkontroller behåller sina dateringar och påstås inte vara omkörda; faktisk DB och STATUS gäller vid skillnad.
 
-## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
+## Aktuellt direktuppdrag — acceptanskrav 2026-11-08
+
+**Fungerar:** totaltaket är faktiskt **5 000 kr/månad**, sparat 2026-11-08
+05:11:38 UTC / 06:11 svensk tid; logg b81712af-0762-407b-b286-8a02f3dfb0c2
+visar 10000 → 5000. 229/230 finns i STATUS.json och valda funktionskroppar
+matchar DB. 266 är faktiskt installerad som 20261108050442 genom direkt MCP,
+med öppet avvikelseärende 84441e55-b54f-493e-a0d5-04a6d5ac46b8. 267 står
+kvar i befintlig drift under eftergranskning enligt Tobias nya uttryckliga svar.
+Dessa fakta godkänner inte de nya acceptanskraven. Databasen visar redan
+bygge.planera_auto=true och sjalvbygge.pa=true; larande.modellval=skugga,
+nodstopp=false. Det är inställningsvärden, inte bevis för grön beteendevakt,
+aktiv Zeus-cell eller godkänd autonom drift. Inga flaggor ändras här.
+
+**Under utveckling:** AUTONOMI-förslaget ersätter engångskategorier med
+versionsbundet projektmandat. Databas-/Edge-verkställigheten för pris, kanal,
+känsliga handlingar, version och stoppvillkor är inte byggd i detta steg.
+255:s nuvarande självtest kräver 10000; korrektionsförslag 268 ändrar bara
+testfunktionen, inte budgetvärdet. 231–233/235 finns inte på main. Inget
+självbygge, automatisk planering eller e-postprov aktiveras i denna PR.
+
+**Nästa steg:** lämna AUTONOMI-PR till Tobias före prov; Claude granskar exakt
+head och Tobias mergar själv. Inga tidigare granskningsundantag gäller nya
+PR:er. Korrektionsmigration 268 kräver eget grenprov, rollback-torrkörning och
+ja i DRIFT_JA.json före zeus-drift-godkand. Claude eftergranskar #653/#655 och
+relevanta delta till faktisk 267-runtime. Ingen ny aktivering krävs för att
+behålla den befintliga driften enligt ägarsvaret.
+
+[Bindande stegordning och fyra acceptanskrav](ACCEPTANSKRAV-2026-11-08.md),
+[AUTONOMI-förslag](AUTONOMI.md) och
+[266:s avvikelse](../reviews/MIGRATION-266-AVVIKELSE-2026-11-08.md).
+Äldre daterade uppdrag nedan är underlag, inte aktuella startorder eller nya
+verifieringar. Den nya ordningen börjar med steg 0/1; resterande steg startas
+inte genom att en äldre plantext står kvar här.
+
+## Historiska direktuppdrag och driftbevis
+
+## Daterat direktuppdrag — 2026-11-08 02:40 svensk tid
 
 ### Senaste direktuppdrag: DB-återläsning i drift, 2026-11-08 09:57 UTC
 
