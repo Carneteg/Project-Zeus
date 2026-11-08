@@ -3,6 +3,7 @@
 Run in CI with ZEUS_KRAV_WEBBLASARE=1 ZEUS_WEBBLASARKANAL=chrome.
 Screenshots are test fixtures with synthetic data, never production evidence.
 """
+from datetime import datetime, timezone
 import importlib.util
 import os
 from pathlib import Path
@@ -32,6 +33,7 @@ export function createClient(){const client=baseClient(),rpc=client.rpc.bind(cli
   window.__maCalls.push(JSON.parse(JSON.stringify(a)));
   if(window.__maReceipts[a.p_request_id])return {data:window.__maReceipts[a.p_request_id],error:null};
   const r=window.__maRow;
+  if(window.__maRejectOnce){const reason=window.__maRejectOnce;window.__maRejectOnce=null;return {data:{id:r.id,request_id:a.p_request_id,accepted:false,reason},error:null};}
   if(a.p_version!==r.version)return {data:{id:r.id,request_id:a.p_request_id,accepted:false,reason:'stale_version'},error:null};
   if(a.p_action==='pause'){r.status='paused';r.next_probe_at=null;}
   if(a.p_action==='resume'||a.p_action==='refilled'||a.p_action==='probe_now'){r.status='ready_to_probe';r.next_probe_at=new Date().toISOString();}
@@ -77,6 +79,7 @@ class ModelConnectionsBrowser(unittest.TestCase):
                                            color_scheme="light", timezone_id="America/Los_Angeles")
         self.addCleanup(context.close)
         page = context.new_page()
+        page.clock.set_fixed_time(datetime(2026, 11, 8, 18, tzinfo=timezone.utc))
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
 
@@ -167,6 +170,22 @@ class ModelConnectionsBrowser(unittest.TestCase):
         page.evaluate("window.__maRow.fallback_work_status=null")
         self.refresh(page)
         page.wait_for_function("document.querySelector('.ma-progress').textContent.startsWith('Fortsatt arbete är inte verifierat')")
+        self.assertEqual(errors, [])
+
+    def test_invalid_or_past_reset_does_not_lock_other_actions(self):
+        page, errors = self.page()
+        page.click(".ma-edit > summary")
+        page.fill('[data-ma-field="reset_at"]', "2026-11-08T18:00")
+        page.click('[data-ma-action="reset_at"]')
+        page.wait_for_function("document.querySelector('.ma-message').textContent.includes('Ange en tid framåt')")
+        self.assertEqual(page.evaluate("window.__maCalls.length"), 0)
+        page.fill('[data-ma-field="reset_at"]', "2026-11-09T09:00")
+        page.evaluate("window.__maRejectOnce='reset_in_past'")
+        page.click('[data-ma-action="reset_at"]')
+        page.wait_for_function("window.__maCalls.length===1 && !document.querySelector('[data-ma-action=pause]').disabled")
+        page.click('[data-ma-action="pause"]')
+        page.wait_for_function("document.querySelector('.ma-state').textContent==='Manuellt pausad'")
+        self.assertEqual(page.evaluate("window.__maCalls[1].p_action"), "pause")
         self.assertEqual(errors, [])
 
     def test_service_error_and_blocked_step_are_visible(self):

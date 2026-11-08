@@ -153,8 +153,8 @@ begin
     p_action not in ('reason','refilled','reset_at','reset_unknown','probe_now','pause','resume') or
     p_reason is not null and p_reason not in ('credits','quota','temporary','unknown') or
     p_balance is not null and (p_balance < 0 or p_balance::text in ('NaN','Infinity','-Infinity')) or
-    p_action='reason' and p_reason is null or p_action='reset_at' and (p_reset_at is null or p_reset_at<=now()) then
-    raise exception 'zeus_spärr: ogiltig anslutningsåtgärd';
+    p_id is null or p_action='reason' and p_reason is null or p_action='reset_at' and p_reset_at is null then
+    return jsonb_build_object('id',p_id,'request_id',p_request_id,'accepted',false,'reason','invalid');
   end if;
   a:=jsonb_build_object('id',p_id,'action',p_action,'version',p_version,'reason',p_reason,'reset_at',p_reset_at,'balance',p_balance);
   -- Global request-id serialization also prevents concurrent reuse on another connection.
@@ -164,6 +164,8 @@ begin
     if old_req.args is distinct from a then raise exception 'zeus_spärr: begäran återanvänd med annat innehåll'; end if;
     return old_req.result;
   end if;
+  if p_action='reset_at' and p_reset_at<=now() then
+    return jsonb_build_object('id',p_id,'request_id',p_request_id,'accepted',false,'reason','reset_in_past');end if;
   select * into c from zeus_modellanslutningar where id=p_id for update;
   if not found or c.version<>p_version then
     return jsonb_build_object('id',p_id,'request_id',p_request_id,'accepted',false,'reason','stale_version');end if;
@@ -271,6 +273,29 @@ begin
   return jsonb_build_object('id',c.id,'recorded',true);
 end $$;
 
+create or replace function zeus_modellanslutning_opgate(p_workspace uuid,p_task uuid default null,p_idempotency_key text default null)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare allowed boolean;k text:=nullif(btrim(p_idempotency_key),'');
+begin
+  perform zeus_modellanslutning_service();
+  if p_workspace is null or p_task is not null and not exists(select 1 from agent_tasks where id=p_task and workspace_id=p_workspace) then
+    return jsonb_build_object('allowed',false);end if;
+  select not exists(select 1 from zeus_vaxel_log pending where pending.workspace_id=p_workspace
+    and (pending.status in ('reserverad','osaker') or pending.status in ('klar','fel') and pending.kostnad_sek is null)
+    and (p_task is null and k is null or p_task is not null and pending.task_id=p_task or k is not null and pending.idempotency_key=k)) into allowed;
+  return jsonb_build_object('allowed',allowed);
+end $$;
+revoke all on function zeus_modellanslutning_opgate(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function zeus_modellanslutning_opgate(uuid,uuid,text) to service_role;
+
+create or replace function zeus_modellanslutning_prov_tillaten(p_id uuid)
+returns boolean language sql stable security definer set search_path=public as $$
+ select coalesce((zeus_installning('vaxel.connection_recovery.v1')#>>'{}')::boolean,false)
+   and exists(select 1 from zeus_modellanslutningar connection join zeus_routing route
+     on (route.klass,route.provider,route.model)=(connection.klass,connection.provider,connection.model) where connection.id=p_id)
+$$;
+revoke all on function zeus_modellanslutning_prov_tillaten(uuid) from public,anon,authenticated,service_role;
+
 create or replace function zeus_modellanslutning_gate(p_workspace uuid,p_provider text,p_model text,p_probe uuid default null)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare c zeus_modellanslutningar; p zeus_modellanslutning_prov; allowed boolean;
@@ -290,7 +315,8 @@ begin
   if p_probe is not null then
     select * into p from zeus_modellanslutning_prov where id=p_probe and connection_id=c.id;
     allowed:=p.id is not null and p.status in ('claimed','transport') and p.lease_until>now()
-      and c.status='probing' and p.connection_version=c.version and zeus_modellanslutning_nyckel_gallande(c.id);
+      and c.status='probing' and p.connection_version=c.version and zeus_modellanslutning_nyckel_gallande(c.id)
+      and zeus_modellanslutning_prov_tillaten(c.id);
   end if;
   if exists(select 1 from zeus_modellanslutningar x where x.secret_group=c.secret_group and x.access_path=c.access_path
     and x.id<>c.id and (x.status in ('paused','reconcile') or p_probe is null and x.status<>'available' and x.reason='credits')) then allowed:=false;end if;
@@ -305,7 +331,7 @@ begin
   select * into p from zeus_modellanslutning_prov where id=p_probe;
   select * into c from zeus_modellanslutningar where id=p.connection_id;
   if p.id is null or p.status<>'claimed' or p.lease_until<=now() or c.status<>'probing' or c.version<>p.connection_version
-    or not zeus_modellanslutning_nyckel_gallande(c.id) then
+    or not zeus_modellanslutning_nyckel_gallande(c.id) or not zeus_modellanslutning_prov_tillaten(c.id) then
     raise exception 'zeus_spärr: kontrollprovet är inte aktivt';end if;
   return jsonb_build_object('probe_id',p.id,'connection_id',c.id,'workspace_id',c.workspace_id,
     'workspace',(select slug from zeus_workspaces where id=c.workspace_id),'provider',c.provider,'model',c.model,
@@ -332,9 +358,11 @@ begin
   perform zeus_modellanslutning_service();
   if coalesce((zeus_installning('nodstopp')#>>'{}')::boolean,false) then return null;end if;
   perform zeus_modellanslutning_utgangna();
+  if not coalesce((zeus_installning('vaxel.connection_recovery.v1')#>>'{}')::boolean,false) then return null;end if;
   for c in select x.* from zeus_modellanslutningar x where (p_id is null or x.id=p_id)
     and x.status in ('unavailable','ready_to_probe') and x.next_probe_at<=now()
     order by x.next_probe_at,x.id for update skip locked limit 20 loop
+    if not zeus_modellanslutning_prov_tillaten(c.id) then continue;end if;
     perform pg_advisory_xact_lock(hashtextextended(coalesce(c.secret_group::text,c.id::text),273));
     if not zeus_modellanslutning_nyckel_gallande(c.id) then
       update zeus_modellanslutningar set next_probe_at=null,blocked_step='Anslutningens nyckel har ändrats; nytt verifieringsunderlag krävs',version=version+1 where id=c.id;continue;end if;
@@ -378,7 +406,7 @@ begin
   select * into p from zeus_modellanslutning_prov where id=p_probe for update;
   select * into l from zeus_vaxel_log where id=p_anrop_id;
   if p.id is null or p.status<>'claimed' or p.lease_until<=now() or c.status<>'probing' or c.version<>p.connection_version or
-    not zeus_modellanslutning_nyckel_gallande(c.id) or l.id is null or l.status<>'reserverad' or (l.workspace_id,l.provider,l.model,l.klass,l.idempotency_key)
+    not zeus_modellanslutning_nyckel_gallande(c.id) or not zeus_modellanslutning_prov_tillaten(c.id) or l.id is null or l.status<>'reserverad' or (l.workspace_id,l.provider,l.model,l.klass,l.idempotency_key)
       is distinct from(c.workspace_id,c.provider,c.model,c.klass,'connection-probe:'||p.id) then
     raise exception 'zeus_spärr: kontrollprovet saknar unik bunden reservation';end if;
   if exists(select 1 from zeus_modellanslutningar x where x.secret_group=c.secret_group and x.id<>c.id
@@ -427,7 +455,10 @@ begin
   select * into c from zeus_modellanslutningar where id=p.connection_id for update;
   select * into p from zeus_modellanslutning_prov where id=p_probe for update;
   if p.id is null or p.status not in ('claimed','transport','reconcile') then raise exception 'zeus_spärr: inget aktivt kontrollprov';end if;
-  unsent:=p.status='claimed' and not exists(select 1 from zeus_vaxel_log where idempotency_key='connection-probe:'||p.id);
+  unsent:=p.status='claimed' and p.anrop_id is null and not exists(select 1 from zeus_vaxel_log receipt
+    where receipt.idempotency_key='connection-probe:'||p.id and (
+      receipt.status='fel' and receipt.kostnad_sek=0 and receipt.fel='availability_stopped_before_transport'
+      and (receipt.workspace_id,receipt.provider,receipt.model,receipt.klass)=(c.workspace_id,c.provider,c.model,c.klass)) is not true);
   update zeus_modellanslutning_prov set status=case when unsent then 'unsent' else 'reconcile' end,
     finished_at=case when unsent then now() else null end,reason=left(p_reason,120) where id=p.id;
   update zeus_modellanslutningar set status=case when status='paused' then 'paused' when unsent then 'unavailable' else 'reconcile' end,
@@ -487,16 +518,17 @@ begin
   select * into t from agent_tasks where id=p_task for update;
   if t.id is null or t.status not in ('claimed','running') then return null;end if;
   select * into l from zeus_vaxel_log where id=p_failed_anrop;
-  if l.id is null or l.workspace_id is distinct from t.workspace_id or l.status<>'fel'
-    or l.kostnad_sek is distinct from 0::numeric or coalesce(l.fel,'') !~ 'HTTP (400|401|402|403|404|422|429)( |$)' then
+  if l.id is null or l.workspace_id is distinct from t.workspace_id or not (
+      l.status='fel' and l.kostnad_sek=0 and coalesce(l.fel,'') ~ 'HTTP (400|401|402|403|404|422|429)( |$)'
+      or (l.status in ('reserverad','osaker') or l.status='fel' and l.kostnad_sek is null)
+        and l.task_id is distinct from p_task and (l.task_id is not null or nullif(l.idempotency_key,'') is not null)) then
     raise exception 'zeus_spärr: reservövertagande kräver ett säkert avvisat, avstämt anrop';end if;
-  if exists(select 1 from zeus_vaxel_log where task_id=p_task and status in ('reserverad','osaker')) then return null;end if;
+  if not (zeus_modellanslutning_opgate(t.workspace_id,p_task)->>'allowed')::boolean then return null;end if;
   -- The outage belongs to a connection, not the task that happened to discover it.
-  -- Only its latest safe rejection can authorize another task in the same workspace.
+  -- An unrelated operation may switch routes while the original reservation remains unresolved.
   select * into c from zeus_modellanslutningar where last_anrop_id=l.id and access_path='vaxel'
     and workspace_id=t.workspace_id and provider=l.provider and model=l.model for update;
-  if c.id is null or c.status in ('available','reconcile') or not zeus_modellanslutning_nyckel_gallande(c.id)
-    or exists(select 1 from zeus_modellanslutningar x where x.secret_group=c.secret_group and x.status='reconcile') then return null;end if;
+  if c.id is null or c.status='available' or not zeus_modellanslutning_nyckel_gallande(c.id) then return null;end if;
   select * into o from zeus_byggorder where task_id=p_task and status in ('byggs','granskas') for update;
   select * into u from zeus_utredning where task_id=p_task and status='pagar' for update;
   if o.id is null and u.id is null then return null;end if;
@@ -537,7 +569,7 @@ begin
       where key_now.status not in ('fel_nyckel','saldo_slut') or exists(select 1 from zeus_modellanslutningar x
         where x.workspace_id=l.workspace_id and x.provider=q.provider and x.model=q.model and x.status='available'
           and zeus_modellanslutning_nyckel_gallande(x.id)))
-    and exists(select 1 from zeus_vaxel_log v where v.workspace_id=l.workspace_id and v.provider=q.provider and v.model=q.model
+    and exists(select 1 from zeus_vaxel_log v where v.provider=q.provider and v.model=q.model
       and v.klass=p_klass and v.status='klar' and v.kostnad_sek is not null and v.tokens_out>0)
     order by q.ordning,q.provider,q.model limit 1;
   if r.provider is null then
@@ -597,7 +629,7 @@ insert into zeus_installningar(nyckel,varde,standard,typ,beskrivning)
 
 create or replace function zeus_selftest_modellanslutning_273()
 returns table(test text,ok boolean,detalj text) language plpgsql security definer set search_path=public as $$
-declare t timestamptz:='2026-11-08T12:00:00Z';w uuid;s record;m text;c uuid;p uuid;l uuid;r jsonb;n integer;msg text;error_context text;ws_slug text;f uuid;tt uuid;ar uuid;target_ids uuid[]:='{}';m2 text;idx integer;
+declare t timestamptz:='2026-11-08T12:00:00Z';w uuid;s record;m text;c uuid;p uuid;l uuid;r jsonb;n integer;msg text;error_context text;ws_slug text;f uuid;tt uuid;ar uuid;target_ids uuid[]:='{}';m2 text;idx integer;gv record;w2 uuid;route_fixture jsonb;m3 text;uncertain_log uuid;origin_task uuid;
 begin
   return query select v.name,v.pass,case when v.pass then 'ok' else 'fel' end from (values
     ('kreditstopp väntar även när en återställningstid finns',zeus_modellanslutning_nasta('credits',t+interval '1 hour',t+interval '2 hours',0,t) is null),
@@ -615,6 +647,7 @@ begin
       and not has_function_privilege('anon','zeus_modellanslutningar_lista()','execute'))
   ) v(name,pass);
   begin
+    select version,sha256 into gv from zeus_styrkontrakt_aktiv();
     perform set_config('zeus.moln_dispatch_av','1',true);
     perform zeus_testhjalp_projekt_nycklar();
     perform set_config('request.jwt.claims','',true);
@@ -622,6 +655,8 @@ begin
     ws_slug:='selftest-273-'||left(gen_random_uuid()::text,20);
     insert into zeus_workspaces(slug,name,mandate,monthly_budget_sek,status,is_test,vaxel_pa,tillatna_leverantorer)
       values(ws_slug,'273 isolerad testyta','autonom',100,'aktiv',true,true,array['anthropic']) returning id into w;
+    insert into zeus_workspaces(slug,name,mandate,monthly_budget_sek,status,is_test,vaxel_pa,tillatna_leverantorer)
+      values(ws_slug||'-b','273 isolerad bevistest','autonom',100,'aktiv',true,true,array['anthropic']) returning id into w2;
     perform set_config('request.jwt.claims','{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}',true);
     perform zeus_secret_save('anthropic','273 test','synthetic-never-used-273',array[ws_slug]);
     perform set_config('request.jwt.claims','',true);
@@ -637,8 +672,26 @@ begin
       (select temporary_attempts from zeus_modellanslutningar where id=c)<>1 then raise exception '273 dubbelclaim eller återställd räknare';end if;
     if (zeus_modellanslutning_gate(w,'anthropic',m)->>'allowed')::boolean or
       not (zeus_modellanslutning_gate(w,'anthropic',m,p)->>'allowed')::boolean then raise exception '273 fel probegrind';end if;
-    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare)
-      values(w,'klassa','anthropic',m,'reserverad',0.01,'connection-probe:'||p,'selftest') returning id into l;
+    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+      values(w,'klassa','anthropic',m,'reserverad',0.01,'connection-probe:'||p,'selftest',gv.version,gv.sha256) returning id into l;
+    perform set_config('request.jwt.claims','',true);
+    update zeus_installningar set varde='false' where nyckel='vaxel.connection_recovery.v1';
+    perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+    if (zeus_modellanslutning_gate(w,'anthropic',m,p)->>'allowed')::boolean or zeus_modellanslutning_claim(c) is not null then
+      raise exception '273 avstängd återkontroll släppte prov';end if;
+    begin perform zeus_modellanslutning_prov_starta(p,l);raise exception '273 avstängning släppte transport';
+    exception when others then if sqlerrm='273 avstängning släppte transport' or sqlerrm not like '%unik bunden reservation%' then raise;end if;end;
+    perform set_config('request.jwt.claims','',true);
+    update zeus_installningar set varde='true' where nyckel='vaxel.connection_recovery.v1';
+    select jsonb_agg(to_jsonb(q)) into route_fixture from zeus_routing q where klass='klassa' and provider='anthropic' and model=m;
+    delete from zeus_routing where klass='klassa' and provider='anthropic' and model=m;
+    perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+    if (zeus_modellanslutning_gate(w,'anthropic',m,p)->>'allowed')::boolean then raise exception '273 borttagen rutt godtogs av provgrinden';end if;
+    begin perform zeus_modellanslutning_prov_starta(p,l);raise exception '273 borttagen rutt släppte transport';
+    exception when others then if sqlerrm='273 borttagen rutt släppte transport' or sqlerrm not like '%unik bunden reservation%' then raise;end if;end;
+    perform set_config('request.jwt.claims','',true);
+    insert into zeus_routing select * from jsonb_populate_recordset(null::zeus_routing,route_fixture);
+    perform set_config('request.jwt.claims','{"role":"service_role"}',true);
     perform zeus_modellanslutning_prov_starta(p,l);
     begin
       perform zeus_modellanslutning_prov_starta(p,l);raise exception '273 dubbelt transporttillstånd';
@@ -654,16 +707,16 @@ begin
       zeus_modellanslutning_claim(c) is not null then raise exception '273 fortsatt fel eller för tidigt prov';end if;
     update zeus_modellanslutningar set next_probe_at=now()-interval '1 second' where id=c;
     r:=zeus_modellanslutning_claim(c);p:=(r->>'probe_id')::uuid;
-    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare)
-      values(w,'klassa','anthropic',m,'reserverad',0.01,'connection-probe:'||p,'selftest') returning id into l;
+    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+      values(w,'klassa','anthropic',m,'reserverad',0.01,'connection-probe:'||p,'selftest',gv.version,gv.sha256) returning id into l;
     perform zeus_modellanslutning_prov_starta(p,l);
     update zeus_vaxel_log set status='klar',kostnad_sek=0.001,tokens_in=2,tokens_out=2 where id=l;
     perform zeus_modellanslutning_slutfor(p,l,false);
     if (select status from zeus_modellanslutningar where id=c)='available' then raise exception '273 frisk utan förmågebevis';end if;
     update zeus_modellanslutningar set next_probe_at=now()-interval '1 second' where id=c;
     r:=zeus_modellanslutning_claim(c);p:=(r->>'probe_id')::uuid;
-    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare)
-      values(w,'klassa','anthropic',m,'reserverad',0.01,'connection-probe:'||p,'selftest') returning id into l;
+    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+      values(w,'klassa','anthropic',m,'reserverad',0.01,'connection-probe:'||p,'selftest',gv.version,gv.sha256) returning id into l;
     perform zeus_modellanslutning_prov_starta(p,l);
     update zeus_vaxel_log set status='klar',kostnad_sek=0.001,tokens_in=2,tokens_out=2 where id=l;
     perform zeus_modellanslutning_slutfor(p,l,true);
@@ -702,11 +755,13 @@ begin
     insert into zeus_modell_godkannande(klass,provider,model,godkand,klarade,totalt)
       values('klassa','anthropic',m2,true,1,1);
     perform set_config('request.jwt.claims','{"role":"service_role"}',true);
-    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare)
-      values(w,'klassa','anthropic',m2,'reserverad',0.01,gen_random_uuid()::text,'selftest') returning id into l;
+    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+      values(w,'klassa','anthropic',m2,'reserverad',0.01,gen_random_uuid()::text,'selftest',gv.version,gv.sha256) returning id into l;
     update zeus_vaxel_log set status='klar',kostnad_sek=0.001,tokens_in=2,tokens_out=2 where id=l;
+    if not (zeus_modellanslutning_kandidat(w2,'anthropic',m2,'klassa')->>'allowed')::boolean then
+      raise exception '273 verifierad rollförmåga kunde inte användas i ny behörig arbetsyta';end if;
     for idx in 1..2 loop
-      insert into agent_tasks(goal,workspace_id,status) values('[TEXTLÄGE] 273 isolerat reservprov',w,'running') returning id into tt;
+      insert into agent_tasks(goal,workspace_id,status,styrkontrakt_version,styrkontrakt_sha256) values('[TEXTLÄGE] 273 isolerat reservprov',w,'running',gv.version,gv.sha256) returning id into tt;
       target_ids:=array_append(target_ids,tt);
       insert into zeus_arende(klass,kalla,signatur,rubrik,beskrivning,nasta_atgard)
         values('incident','selftest',gen_random_uuid()::text,'273 prov','273 prov utan externa anrop','Kontrollera reserv') returning id into ar;
@@ -722,8 +777,8 @@ begin
     if (r->>'unconfirmed_active_count')::int<>2 or r->>'fallback_work_status' is not null then
       raise exception '273 modellval presenterades som fortsatt arbete';end if;
     for idx in 1..2 loop
-      insert into zeus_vaxel_log(workspace_id,task_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare)
-        values(w,target_ids[idx],'klassa','anthropic',m2,'reserverad',0.01,gen_random_uuid()::text,'selftest') returning id into l;
+      insert into zeus_vaxel_log(workspace_id,task_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+        values(w,target_ids[idx],'klassa','anthropic',m2,'reserverad',0.01,gen_random_uuid()::text,'selftest',gv.version,gv.sha256) returning id into l;
       update zeus_vaxel_log set status='klar',kostnad_sek=0.001,tokens_in=2,tokens_out=2 where id=l;
       r:=zeus_modellanslutning_kortarbete(c);
       if (r->>'unconfirmed_active_count')::int<>2-idx or r->>'fallback_work_status'<>'running'
@@ -731,26 +786,64 @@ begin
         raise exception '273 kortet räknade inte verkligt reservövertagande: %',r;end if;
     end loop;
 
-    insert into agent_tasks(goal,workspace_id,status)
-      select '[TEXTLÄGE] 273 annan arbetsyta',id,'running' from zeus_workspaces where slug='zeus' returning id into tt;
+    insert into agent_tasks(goal,workspace_id,status,styrkontrakt_version,styrkontrakt_sha256)
+      select '[TEXTLÄGE] 273 annan arbetsyta',id,'running',gv.version,gv.sha256 from zeus_workspaces where slug='zeus' returning id into tt;
     begin
       perform zeus_modellanslutning_reserv(tt,'klassa',f);raise exception '273 annan arbetsyta tilläts';
     exception when others then
       if sqlerrm='273 annan arbetsyta tilläts' or sqlerrm not like '%säkert avvisat%' then raise;end if;
     end;
-    insert into zeus_vaxel_log(workspace_id,task_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare)
-      values(w,target_ids[1],'klassa','anthropic',m2,'reserverad',0.01,gen_random_uuid()::text,'selftest') returning id into l;
+    insert into zeus_vaxel_log(workspace_id,task_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+      values(w,target_ids[1],'klassa','anthropic',m2,'reserverad',0.01,gen_random_uuid()::text,'selftest',gv.version,gv.sha256) returning id into l;
     if zeus_modellanslutning_reserv(target_ids[1],'klassa',f) is not null then raise exception '273 aktiv reservation tillät nytt reservbeslut';end if;
+    if (zeus_modellanslutning_opgate(w,target_ids[1],null)->>'allowed')::boolean
+      or (zeus_modellanslutning_opgate(w,null,(select idempotency_key from zeus_vaxel_log where id=l))->>'allowed')::boolean
+      or (zeus_modellanslutning_opgate(w,null,null)->>'allowed')::boolean
+      or not (zeus_modellanslutning_opgate(w,target_ids[2],gen_random_uuid()::text)->>'allowed')::boolean then
+      raise exception '273 osäkerhet följde inte samma logiska operation';end if;
     update zeus_vaxel_log set status='fel',kostnad_sek=0,fel='selftest: HTTP 429' where id=l;
+    -- An unrelated task can use another verified connection without releasing the old reservation.
+    perform set_config('request.jwt.claims','',true);
+    update zeus_workspaces set tillatna_leverantorer=array['anthropic','moonshot'] where id=w;
+    update zeus_providers set aktiv=true where id='moonshot';
+    m3:='selftest-273-'||gen_random_uuid()::text;
+    insert into zeus_model_prices select (jsonb_populate_record(null::zeus_model_prices,
+      to_jsonb(mp)||jsonb_build_object('provider','moonshot','model',m3))).* from zeus_model_prices mp where provider='anthropic' and model=m;
+    perform set_config('request.jwt.claims','{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}',true);
+    perform zeus_secret_save('moonshot','273 test','synthetic-never-used-273',array[ws_slug]);
+    perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+    insert into agent_tasks(goal,workspace_id,status,styrkontrakt_version,styrkontrakt_sha256)
+      values('[TEXTLÄGE] 273 pågående ursprungsoperation',w,'running',gv.version,gv.sha256) returning id into origin_task;
+    insert into zeus_vaxel_log(workspace_id,task_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+      values(w,origin_task,'klassa','moonshot',m3,'reserverad',0.01,gen_random_uuid()::text,'selftest',gv.version,gv.sha256) returning id into uncertain_log;
+    update zeus_vaxel_log set status='osaker' where id=uncertain_log;
+    perform zeus_modellanslutning_rapport(uncertain_log,'unknown');
+    insert into agent_tasks(goal,workspace_id,status,styrkontrakt_version,styrkontrakt_sha256)
+      values('[TEXTLÄGE] 273 oberoende ny operation',w,'running',gv.version,gv.sha256) returning id into tt;
+    insert into zeus_arende(klass,kalla,signatur,rubrik,beskrivning,nasta_atgard)
+      values('incident','selftest',gen_random_uuid()::text,'273 prov','273 prov utan externa anrop','Kontrollera reserv') returning id into ar;
+    insert into zeus_utredning(arende_id,forsok,task_id,leverantor,modell,tak_sek) values(ar,1,tt,'moonshot',m3,1);
+    r:=zeus_modellanslutning_reserv(tt,'klassa',uncertain_log);
+    if r->>'model' is distinct from m2 or (zeus_modellanslutning_opgate(w,origin_task)->>'allowed')::boolean
+      or (select status from zeus_vaxel_log where id=uncertain_log)<>'osaker'
+      or (select kostnad_sek from zeus_vaxel_log where id=uncertain_log)<>0.01 then
+      raise exception '273 annan operation stoppades eller dess gamla reservation ändrades';end if;
     update agent_tasks set status='completed' where id=any(target_ids);
     r:=zeus_modellanslutning_kortarbete(c);
     if r->>'fallback_work_status'<>'completed' or r->'affected_tasks'->0->>'status'<>'completed' then
       raise exception '273 avslutat reservuppdrag presenterades som pågående';end if;
+    update zeus_modellanslutningar set status='ready_to_probe',manual_probe=true,next_probe_at=now() where id=c;
+    r:=zeus_modellanslutning_claim(c);p:=(r->>'probe_id')::uuid;
+    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+      values(w,'klassa','anthropic',m,'reserverad',0.01,'connection-probe:'||p,'selftest',gv.version,gv.sha256) returning id into l;
+    update zeus_vaxel_log set status='fel',kostnad_sek=0,fel='availability_stopped_before_transport' where id=l;
+    if not (zeus_modellanslutning_avbryt(p,'route_removed')->>'unsent')::boolean then
+      raise exception '273 bevisat stopp före transport lämnades osäkert';end if;
     -- A lost runner after reservation is not inferred unsent and cannot spend again.
     update zeus_modellanslutningar set status='ready_to_probe',manual_probe=true,next_probe_at=now() where id=c;
     r:=zeus_modellanslutning_claim(c);p:=(r->>'probe_id')::uuid;
-    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare)
-      values(w,'klassa','anthropic',m,'reserverad',0.01,'connection-probe:'||p,'selftest') returning id into l;
+    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+      values(w,'klassa','anthropic',m,'reserverad',0.01,'connection-probe:'||p,'selftest',gv.version,gv.sha256) returning id into l;
     perform zeus_modellanslutning_prov_starta(p,l);
     update zeus_modellanslutning_prov set lease_until=now()-interval '1 second' where id=p;
     perform zeus_modellanslutning_koa();
@@ -762,8 +855,8 @@ begin
     n:=(select count(*) from zeus_modellanslutning_prov where connection_id=c);
     update zeus_modellanslutningar set status='available',temporary_attempts=3,detected_at=now()-interval '1 day',
       owner_reset_at=now()+interval '2 days',owner_reason='credits' where id=c;
-    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare)
-      values(w,'klassa','anthropic',m,'reserverad',0.01,gen_random_uuid()::text,'selftest') returning id into l;
+    insert into zeus_vaxel_log(workspace_id,klass,provider,model,status,kostnad_sek,idempotency_key,exekverare,styrkontrakt_version,styrkontrakt_sha256)
+      values(w,'klassa','anthropic',m,'reserverad',0.01,gen_random_uuid()::text,'selftest',gv.version,gv.sha256) returning id into l;
     update zeus_vaxel_log set status='fel',kostnad_sek=0,fel='selftest: HTTP 503' where id=l;
     perform zeus_modellanslutning_rapport(l,'temporary');
     if exists(select 1 from zeus_modellanslutningar where id=c and (temporary_attempts<>0 or detected_at<>now()
@@ -792,6 +885,10 @@ begin
     if session_user::text='authenticator' then
       update zeus_modellanslutningar set status='unavailable',reason='credits',secret_id=s.id where id=c;
       n:=(select version from zeus_modellanslutningar where id=c);
+      if zeus_modellanslutning_atgard(c,'reset_at',n,gen_random_uuid(),null,now()-interval '1 second')->>'reason'<>'reset_in_past'
+        or zeus_modellanslutning_atgard(c,'reason',n,gen_random_uuid(),'invalid')->>'reason'<>'invalid'
+        or (select version from zeus_modellanslutningar where id=c)<>n then
+        raise exception '273 ogiltig ägaråtgärd saknade entydigt oförändrat kvitto';end if;
       p:=gen_random_uuid();r:=zeus_modellanslutning_atgard(c,'refilled',n,p,null,null,123);
       if r->>'accepted'<>'true' or zeus_modellanslutning_atgard(c,'refilled',n,p,null,null,123) is distinct from r or
         (select status from zeus_modellanslutningar where id=c)<>'ready_to_probe' or not zeus_modellanslutning_nyckel_gallande(c) then raise exception '273 påfyllning, ny nyckelbindning eller idempotens';end if;
@@ -829,7 +926,7 @@ begin
     where g.klass=p_klass and g.provider=p_provider and g.model=p_model and g.godkand
       and p_provider=any(zeus_vaxel_implementerade()) and mp.sek_per_mtok_in is not null and mp.sek_per_mtok_out is not null
       and exists(select 1 from zeus_routing where klass=p_klass and provider=p_provider and model=p_model)
-      and exists(select 1 from zeus_vaxel_log l where l.workspace_id=p_workspace and l.klass=p_klass and l.provider=p_provider
+      and exists(select 1 from zeus_vaxel_log l where l.klass=p_klass and l.provider=p_provider
         and l.model=p_model and l.status='klar' and l.kostnad_sek is not null and l.tokens_out>0)) into eligible;
   if p_klass='granska' then
     select * into o from zeus_byggorder where task_id=p_task and status='granskas';
@@ -876,6 +973,7 @@ declare t uuid;ws uuid;old_flag text;
 begin
   if not pg_try_advisory_xact_lock(273,273) then return null;end if;
   perform zeus_modellanslutning_utgangna();
+  if not coalesce((zeus_installning('vaxel.connection_recovery.v1')#>>'{}')::boolean,false) then return null;end if;
   if coalesce((zeus_installning('nodstopp')#>>'{}')::boolean,false) then return null;end if;
   if not exists(select 1 from agent_workers where name='zeus-cloud' and enabled and 'modellanslutning_aterprov'=any(capabilities)) then return null;end if;
   if exists(select 1 from zeus_modellanslutning_uppdrag b join agent_tasks queued_task on queued_task.id=b.task_id
@@ -884,7 +982,7 @@ begin
     join zeus_providers pr on pr.id=c.provider and pr.aktiv
     join zeus_model_prices mp on mp.provider=c.provider and mp.model=c.model and mp.aktiv
     where c.status in ('unavailable','ready_to_probe') and c.next_probe_at<=now() and c.provider=any(w.tillatna_leverantorer)
-      and zeus_modellanslutning_nyckel_gallande(c.id)
+      and zeus_modellanslutning_nyckel_gallande(c.id) and zeus_modellanslutning_prov_tillaten(c.id)
       and not exists(select 1 from zeus_modellanslutning_prov p where p.connection_id=c.id and p.status in ('claimed','transport','reconcile'))
       and not exists(select 1 from zeus_modellanslutningar x where x.secret_group=c.secret_group and x.status in ('paused','reconcile'))) then return null;end if;
   select id into ws from zeus_workspaces where slug='zeus' and status='aktiv' and vaxel_pa;

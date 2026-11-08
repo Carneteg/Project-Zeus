@@ -12,7 +12,7 @@ Molnåterprov använder befintlig agent_tasks/molnkörningskö med befintlig run
 
 ## Verifiering och drift
 
-Lokala HTTP-återhämtningsprov: 20/20. Tidigare växelbokföring: 105/105. Klientmodul: 29/29. Kontraktsprov: 115/115, inklusive schemaproven. Molnrunner: 20/20. Första DB-körningen på 909d14b gav 11/12: ett tvetydigt SQL-alias. Felet är rättat och DB-felen ger nu exakt SQL-kontext. Browserproven på a8c51d3 passerade; nya scenarier och slutlig DB-körning måste fortfarande verifieras på senaste head. Inga betalande modellprov eller produktionsändringar har genomförts. Faktiska kostnader för modellen som bygger i chatten är okända; inga nya API-kostnader från syntetiska lokala prov.
+Lokala HTTP-återhämtningsprov: 26/26. Tidigare växelbokföring: 105/105. Klientmodul: 31/31. Kontraktsprov: 115/115, inklusive schemaproven. Molnrunner: 20/20. Första DB-körningen på 909d14b gav 11/12: ett tvetydigt SQL-alias. Felet är rättat och DB-felen ger nu exakt SQL-kontext. Browserproven på 910c422 passerade. DB-provet där visade att testfixturen saknade befintliga styrkontraktsstämplar; fixturen är rättad utan att försvaga spärren. Nya scenarier och slutlig DB-körning måste fortfarande verifieras på senaste head. Inga betalande modellprov eller produktionsändringar har genomförts. Faktiska kostnader för modellen som bygger i chatten är okända; inga nya API-kostnader från syntetiska lokala prov.
 
 All implementering har gjorts av OpenAI Codex (huvudagent och tre avgränsade underagenter för SQL, UI och molnrunner). Detta är inte en oberoende leverantörsgranskning.
 
@@ -27,3 +27,5 @@ Kortets åtkomstväg är Växel/API. Externa chattabonnemang och GitHub Code Ass
 Modulen 60c och dess CSS är separata från #674:s pågående Cockpitändring. Genererade HTML-filer och layout måste byggas om efter eventuell basuppdatering; ingen annan PRs nya migrationsnummer eller källmodul ingår.
 
 Kompletterande säkerhet: nyckelbevis binds även till nyckelns ändringstid, en ny incident efter återhämtning får egen försöksserie, schemat upptäcker utgångna prov utan att beställa en ny betald körning, och historiska reservkvitton visas inte som pågående arbete.
+
+Qodo granskade 910c422 (kommentar 6726076191). Fem fynd är åtgärdade för omgranskning: osäker kostnad stoppar samma logiska operation medan andra identifierade uppdrag kan använda reserv; rollbevis kan återanvändas över behöriga arbetsytor; definitiva fel i ägaruppgifter frigör formuläret; avstängd funktion och borttagna vägar kan inte starta eller fortsätta ett prov. Ett fel utan kostnadsuppgift är fortfarande osäkert och får aldrig bokföras som noll. Qodos faktiska underliggande modell/leverantör har inte bekräftats; någon oberoende slut-ACK finns inte.

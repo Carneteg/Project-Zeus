@@ -87,7 +87,7 @@ function maPayload(row,action,draft){
  if(!['reason','refilled','reset_at','reset_unknown','probe_now','pause','resume'].includes(action))throw new Error('Okänd åtgärd.');
  const p={p_id:row.id,p_action:action,p_version:row.version,p_request_id:crypto.randomUUID(),p_reason:null,p_reset_at:null,p_balance:null};
  if(action==='reason'){if(!Object.hasOwn(MA_REASON,draft.reason))throw new Error('Välj orsak.');p.p_reason=draft.reason;}
- if(action==='reset_at')p.p_reset_at=maStockholmISO(draft.reset_at);
+ if(action==='reset_at'){p.p_reset_at=maStockholmISO(draft.reset_at);if(Date.parse(p.p_reset_at)<=Date.now())throw new Error('Återställningstiden har passerat. Ange en tid framåt.');}
  if(action==='refilled'&&draft.balance!==''){const n=Number(String(draft.balance).replace(',','.'));if(!Number.isFinite(n)||n<0||String(draft.balance).trim()==='')throw new Error('Saldo ska vara ett positivt tal eller noll.');p.p_balance=n;}
  return p;
 }
@@ -105,7 +105,7 @@ async function maAction(id,action){
   if(session.error||session?.data?.session?.user?.id!==owner){maClear();return;}
   const {data,error}=await client.rpc('zeus_modellanslutning_atgard',{...pending.payload});
   if(epoch!==maState.epoch||client!==sb)return;
-  const rejected={stale_version:'Anslutningen ändrades. Läs det nya läget och skicka åtgärden igen.',paused:'Anslutningen är pausad. Återaktivera den innan du begär kontrollprov.',reconciliation_required:'Osäker kostnad eller verkställighet måste stämmas av före kontrollprov.'};
+  const rejected={invalid:'Uppgiften är ogiltig. Kontrollera fälten och försök igen.',reset_in_past:'Återställningstiden har passerat. Ange en tid framåt.',stale_version:'Anslutningen ändrades. Läs det nya läget och skicka åtgärden igen.',paused:'Anslutningen är pausad. Återaktivera den innan du begär kontrollprov.',reconciliation_required:'Osäker kostnad eller verkställighet måste stämmas av före kontrollprov.'};
   if(!error&&data?.id===id&&data.request_id===pending.payload.p_request_id&&data.accepted===false&&Object.hasOwn(rejected,data.reason)){
    maState.pending.delete(id);maState.messages.set(id,rejected[data.reason]);maState.serial++;maState.inflight=null;await maRead();return;
   }
