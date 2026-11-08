@@ -67,7 +67,7 @@ for (const mode of ['governance','governance-accounting','ok','accounting','prov
 }
 
 // A real synthetic signing key exercises Vertex OAuth without external calls.
-for(const scenario of ['vertex-success','vertex-price-change-final-check','vertex-rpc-missing-after-reserve']) {
+for(const scenario of ['vertex-success','vertex-price-change-final-check','vertex-rpc-missing-after-reserve','vertex-refusal-402','vertex-refusal-429']) {
   test(`atomic availability: ${scenario}`, async()=>{
     clearTokenCache();
     const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,
@@ -75,6 +75,7 @@ for(const scenario of ['vertex-success','vertex-price-change-final-check','verte
     const der=await crypto.subtle.exportKey('pkcs8',pair.privateKey);
     const account={type:'service_account',project_id:'zeus-test-123',client_email:'test@zeus-test-123.iam.gserviceaccount.com',
       private_key:`-----BEGIN PRIVATE KEY-----\n${Buffer.from(der).toString('base64')}\n-----END PRIVATE KEY-----\n`};
+    const refusal=scenario.startsWith('vertex-refusal-');
     const provider='gemini_vertex_eu',model='test-model',receiptId='00000000-0000-0000-0000-000000000002';
     const price={provider,model,tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30};
     const policy={policy_version:1,generation:1,adapter_revision:AVAILABILITY_REVISION,mode:'enforce',attestations:[{
@@ -86,6 +87,7 @@ for(const scenario of ['vertex-success','vertex-price-change-final-check','verte
       if(String(url)===GOOGLE_TOKEN_URL) {oauth++;return Response.json({access_token:'synthetic-token',expires_in:3600});}
       if(!String(url).startsWith('https://db.invalid')) {
         providers++;
+        if(refusal) return new Response('<html>denied</html>',{status:Number(scenario.slice(-3))});
         return Response.json({choices:[{message:{content:'OK'},finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:2}});
       }
       const path=new URL(url).pathname.split('/').pop();
@@ -120,14 +122,17 @@ for(const scenario of ['vertex-success','vertex-price-change-final-check','verte
       assert.ok(path in data,path);return Response.json(data[path]);
     };
     const res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
-      body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'granska',trace_id:'test-trace',prompt_version:'test',
+      body:JSON.stringify({contract_version:2,workspace:'zeus',klass:refusal?'las-stor':'granska',trace_id:'test-trace',prompt_version:'test',
         exekverare:'test',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
     const body=await res.text();
     assert.equal(keys,1);assert.equal(oauth,1);assert.equal(reserves,1);
-    assert.equal(providers,scenario==='vertex-success'?1:0);
-    assert.equal(res.status,scenario==='vertex-success'?200:409,body);
-    assert.equal(row.status,scenario==='vertex-success'?'klar':'fel');
-    if(scenario!=='vertex-success') assert.equal(row.kostnad_sek,0);
+    assert.equal(providers,scenario==='vertex-success'||refusal?1:0);
+    assert.equal(res.status,refusal?503:scenario==='vertex-success'?200:409,body);
+    assert.equal(row.status,refusal?'reserverad':scenario==='vertex-success'?'klar':'fel');
+    if(refusal) {
+      assert.ok(row.kostnad_sek>0,'las-stor preserves the previous conservative reservation on non-JSON errors');
+      assert.equal(JSON.parse(body).leverantorsfel,undefined);
+    } else if(scenario!=='vertex-success') assert.equal(row.kostnad_sek,0);
     assert.equal(snapshots,4);assert.equal(separatePolicyReads,0);
     clearTokenCache();
   });
