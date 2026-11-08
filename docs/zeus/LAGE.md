@@ -22,6 +22,21 @@ regel om hur planen får användas (nedan).
 
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
 
+### Senare direktuppdrag: rätta leverantörsfel, 2026-11-08
+
+Tobias: **”Rätta felhanteringen”**, efter kontrollprovet i #650 kommentar 6717662992.
+Codex ensam skrivägare. Mistral gav 429 och DeepSeek 402; inget alternativ gav modellsvar.
+Byte till DeepSeek initierades manuellt och räknas inte som bevis för automatisk fallback.
+Byggd rättning bevarar säkra leverantörsavvisningar som strukturerade fel genom Växeln till workern.
+Databasens eget utredningslås avgör om ett försök ska avslutas; befintligt svep väljer nästa modell.
+Tvåförsöksgräns, budget, RLS, nödstopp, transportosäkerhet och bokföringsgrindar ändras inte.
+Ingen ny migration. Lokalt: 101 nätverksfria HTTP-/logikprov och 5 verkliga workerklientprov gröna.
+Skrivskyddad DB-kontroll: utredningsfel/saldofel är inte tillfälliga; vanlig 429 är tillfällig.
+**Ej driftsatt:** oberoende exakt-head-granskning och CI, merge, Edge-publicering och liveprov återstår.
+Worker från main ska komma före ny Edge-version; upprepade historiska 2/2-ärenden startas inte automatiskt.
+Kompatibilitet: äldre Edge utan metadata får äldre klienthantering tills Edge publicerats.
+
+
 Tobias senaste direkta order är leverantörernas **rotorsaker 1–9 i angiven ordning**:
 en rotorsak per PR, inget nästa steg byggs före föregående bevisats i drift.
 Den ersätter byggordningen i den äldre daterade tabellen nedan, som bevaras som historik.
@@ -266,3 +281,4 @@ första piloten, i projektet Polymorphic, högst cirka 300 kr.
 - Merge kräver en oberoende ACK på exakt head och grön CI. Filer i C-listan (`AUTONOMI.md`) mergar Tobias.
 - Inget destruktivt i drift utan Tobias ja. Supabases säkerhetsfråga kringgås aldrig.
 - Aldrig nyckelvärden i text, loggar eller sidor, och aldrig `service_role` i en webbsida.
+
