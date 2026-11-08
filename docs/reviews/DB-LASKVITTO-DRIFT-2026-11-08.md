@@ -84,3 +84,21 @@ och deras JWT-ref måste matcha barnet före användning. De lämnas inte till
 produktionens OIDC-läsworkflow, logg, miljö eller artefakt. Provet skapar enbart
 syntetiska rader i barnet, bokför en syntetisk reservation och testar verklig
 RPC samt anon-/workspace-/parameteravslag. Inga modell-API-anrop.
+
+## HTTP-provet 09:07 UTC
+
+#655 mergad som 6d8f649eb801dda87348dcb641dfcfa2871bc17f efter fyra gröna
+CI-jobb i 42464656276, försök 2. Första försöket stannade före kodproven på
+Deno-nedladdningens HTTP 504; omkörningen gick igenom utan kodändring.
+
+Ägaren godkände uttryckligen intern användning av den befintliga dispatchnyckeln
+för de fyra fasta workflowstarterna på main. Testgrensjobbet 42465816440 startades
+som Carneteg/83163288 (pg_net 1011, HTTP 204). Reservationen 0,1234 och den
+faktiska slutbokföringen 0,0896 lästes korrekt via riktig PostgREST. Anon nekades.
+Jobbet stannade sedan på fel statusförväntan för främmande arbetsyta: migrationens
+no_data_found ger SQLSTATE P0002, som PostgREST översätter till HTTP 500. Grenens
+Postgreslogg bekräftar P0002 i zeus_kontrollkvitto vid RAISE. Testet rättas att
+kräva exakt 500/P0002 och den fasta saknas-texten, aldrig ett allmänt serverfel.
+Ett regressionsprov kräver fortsatt stopp för andra 500-fel. Migrationens SQL,
+hash och behörighetsgränser ändras inte. De sista parameterproven återstår vid
+denna anteckning. Produktionens 267 och flagga är fortfarande oförändrade.

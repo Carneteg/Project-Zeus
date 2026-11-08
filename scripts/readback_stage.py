@@ -91,8 +91,13 @@ update public.agent_tasks set status='completed',completed_at=now() where id='{t
             or Decimal(str(receipt['accounting']['reserved_sek'])) != 0
             or receipt['accounting']['settled'] is not True):
         raise ReleaseError('stage_final_accounting_invalid')
+    # PostgREST maps PostgreSQL's no_data_found (P0002) to HTTP 500.
+    # Accept only this exact missing-task exception, never an arbitrary 500.
+    code, missing = rpc(server, {'p_task_id': foreign})
+    if (code != 500 or not isinstance(missing, dict) or missing.get('code') != 'P0002'
+            or missing.get('message') != 'kontrollkvitto: uppdrag saknas'):
+        raise ReleaseError('stage_foreign_task_not_rejected')
     for key, args, allowed in [(anon, {'p_task_id': task}, {401, 403, 404}),
-            (server, {'p_task_id': foreign}, {400, 404}),
             (server, {'p_task_id': task, 'sql': 'select 1'}, {400, 404}),
             (server, {'p_task_id': [task]}, {400})]:
         code, _ = rpc(key, args)
