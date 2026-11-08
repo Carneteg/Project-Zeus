@@ -100,9 +100,18 @@ class MissionControl(unittest.TestCase):
         self.assertEqual(p.inner_text("[data-mc-tal='ek-kost']").replace("\u00a0", " ").strip(), "958 kr")
 
     def test_senaste_kort_och_scroll_under_vantande_omritning(self):
-        p, fel = self._sida(HEM)
+        # Routern har module-scope. Bryggan finns bara i detta provs fejkade HTML-svar.
+        original = self.html
+        marker = '// ---------- v3: inloggning och åtkomst ----------'.encode()
+        self.assertEqual(original.count(marker), 1)
+        self.html = original.replace(marker, b'window.__testOmritning={BYGGDA,visaRutt,omritaAktuell};\n' + marker)
+        try:
+            p, fel = self._sida(HEM)
+        finally:
+            self.html = original
         # Riktig DOM och native summary-klick/scroll-event, isolerad vy och inget produktionsanrop.
         p.evaluate("""async () => {
+          const {BYGGDA,visaRutt,omritaAktuell}=window.__testOmritning;
           const vy=document.getElementById('vy');
           const html='<div style="height:600px"></div>'
             +'<details id="flight-open"><summary>Öppna under väntan</summary>Innehåll</details>'
