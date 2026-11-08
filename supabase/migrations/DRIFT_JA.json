@@ -80,6 +80,11 @@
       "datum": "2026-11-07",
       "citat": "yes to 265",
       "kalla": "Tobias i chatten 2026-11-07 ca 19:00 CET, ordagrant (\"merge 639, yes to 265, 645 answered codex\"). #639 mergas före körningen."
+    },
+    "267": {
+      "datum": "2026-11-08",
+      "citat": "jag överskrider granskningen, sätt i produktion",
+      "kalla": "Tobias i denna Codex-chatt efter PR #653 och fyra gröna obligatoriska CI-jobb på 4fbccfbeb0bdaffcd5d092627015d4a7dc739086. Godkänner merge/produktion och undantag från separat granskning för denna leverans."
     }
   }
 }

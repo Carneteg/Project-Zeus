@@ -37,6 +37,12 @@ och [`DRIFT-LASKVITTO`](../specs/DRIFT-LASKVITTO.md).
 Oberoende exakt-head-ACK, obligatorisk CI, isolerad Supabase-gren och ordinarie
 C-listad merge-/driftgrind återstår. Ingen ny historisk incident eller modellkörning startas.
 
+**Senare ägarbeslut:** Tobias ”jag överskrider granskningen, sätt i produktion”.
+#653 mergad som 3ed2b459 med det uttryckliga undantaget från separat granskning.
+Codex gör Supabase-gren, ordinarie torrkörning, 267 och aktivering, med ett
+befintligt syntetiskt uppdrag som liveprov. Flagga/DB-drift redovisas först efter
+verifierat kvitto; inga andra säkerhetsgrindar sänks.
+
 ### Senare direktuppdrag: rätta leverantörsfel, 2026-11-08
 
 Tobias: **”Rätta felhanteringen”**, efter kontrollprovet i #650 kommentar 6717662992.
