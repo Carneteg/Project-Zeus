@@ -13,7 +13,7 @@ end $beroende$;
 
 create or replace function public.zeus_selftest_totaltak_255()
 returns table(test text, ok boolean, detalj text)
-language sql stable security definer set search_path = pg_catalog, public as $$
+language sql stable security definer set search_path = pg_catalog as $$
   select 'totaltaket följer Tobias beslut: 5000 kr per månad'::text,
          coalesce(tak = 5000, false),
          case when tak = 5000 then null::text
