@@ -137,6 +137,7 @@ for(const scenario of ['vertex-success','vertex-price-change-final-check','verte
 globalThis.Deno.test = test;
 globalThis.Deno.readTextFile = path => readFile(path, 'utf8');
 await import('../supabase/functions/vaxel/availability_test.ts');
+await import('../supabase/functions/vaxel/provider_failure_test.ts');
 
 for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'missing', 'invalid-version',
   'old-revision', 'wrong-workspace', 'wrong-model', 'duplicate', 'bad-receipt', 'receipt-read-fails',
@@ -375,6 +376,73 @@ for (const scenario of ['ok','prat','fel-varde','extra-falt','utan-usage','http-
   });
 }
 
+// Actual handler regressions for the 402/429 incident observed in production on 2026-11-08.
+for (const scenario of ['locked-402','locked-429','locked-401','locked-403','locked-402-empty','locked-429-html',
+  'ordinary-429','fallback-402-ok','fallback-402-transport','locked-402-accounting']) {
+  test(`provider refusal: ${scenario}`, async()=>{
+    const locked=scenario.startsWith('locked-');
+    const status=Number(scenario.match(/\d{3}/)[0]);
+    const models=[{ordning:1,provider:'mistral',model:'first'},
+      ...(scenario.startsWith('fallback-')?[{ordning:2,provider:'anthropic',model:'second'}]:[])];
+    const calls=[],rows=[],checks=[];
+    globalThis.fetch=async(url,init={})=>{
+      if(!String(url).startsWith('https://db.invalid')) {
+        const model=JSON.parse(init.body).model;calls.push(model);
+        if(model==='second') {
+          if(scenario.endsWith('-transport')) throw new Error('do-not-expose-secret');
+          return Response.json({content:[{type:'text',text:'OK'}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:2}});
+        }
+        if(scenario.endsWith('-empty')) return new Response('',{status});
+        if(scenario.endsWith('-html')) return new Response('<html>denied</html>',{status});
+        return Response.json({error:{type:status===429?'rate_limited':'insufficient_balance_error'}},{status});
+      }
+      const path=new URL(url).pathname.split('/').pop();
+      if(path==='zeus_vaxel_log'&&init.method==='POST') {
+        const row={status:'reserverad',...JSON.parse(init.body),id:`log-${rows.length}`};rows.push(row);return Response.json([row]);
+      }
+      if(path==='zeus_vaxel_log'&&init.method==='PATCH') {
+        const patch=JSON.parse(init.body);
+        if(scenario.endsWith('-accounting')&&patch.status==='fel') return Response.json({message:'write unavailable'},{status:503});
+        const id=new URL(url).searchParams.get('id').slice(3);Object.assign(rows.find(r=>r.id===id),patch);
+        return new Response(null,{status:204});
+      }
+      if(path==='zeus_edge_report_check') {checks.push(JSON.parse(init.body));return Response.json(null);}
+      const data={zeus_installningar:[],
+        zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:['mistral','anthropic']}],
+        zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_routing:models,zeus_model_locks:[],
+        zeus_utredning:locked?[{leverantor:'mistral',modell:'first'}]:[],
+        zeus_model_prices_idag:models.map(r=>({...r,tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30})),
+        zeus_providers:[{id:'mistral'},{id:'anthropic'}],
+        zeus_secrets:[{id:'key',kind:'mistral',status:'fungerar',senast_kontrollerad:null}],
+        zeus_edge_read_secret:'fake-only'};
+      assert.ok(path in data,path);return Response.json(data[path]);
+    };
+    const res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
+      body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'skriva',task_id:'11111111-1111-4111-8111-111111111111',
+        trace_id:'provider-refusal',prompt_version:'test',exekverare:'test',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
+    const body=await res.json();
+    if(scenario==='fallback-402-ok') {
+      assert.equal(res.status,200,JSON.stringify(body));assert.deepEqual(calls,['first','second']);
+      assert.equal(rows[0].kostnad_sek,0);assert.equal(rows[1].status,'klar');assert.equal(body.leverantorsfel,undefined);
+    } else if(scenario==='fallback-402-transport') {
+      assert.equal(res.status,502);assert.deepEqual(calls,['first','second']);assert.equal(body.leverantorsfel,undefined);
+      assert.equal(rows[0].status,'fel');assert.equal(rows[1].status,'reserverad');assert.ok(rows[1].kostnad_sek>0);
+      assert.ok(!JSON.stringify(body).includes('do-not-expose-secret'));
+    } else if(scenario.endsWith('-accounting')) {
+      assert.equal(res.status,500);assert.equal(body.leverantorsfel,undefined);assert.deepEqual(calls,['first']);
+      assert.equal(rows[0].status,'reserverad');assert.ok(rows[0].kostnad_sek>0);
+    } else {
+      assert.equal(res.status,status,JSON.stringify(body));assert.deepEqual(calls,['first']);
+      assert.equal(body.fel,'leverantor_fel');
+      assert.deepEqual(body.leverantorsfel,{provider:'mistral',model:'first',http_status:status,
+        orsak:status===429?'taktgrans':status===402?'saldo_slut':'fel_nyckel',byt_utredningsmodell:locked});
+      assert.equal(rows[0].status,'fel');assert.equal(rows[0].kostnad_sek,0);
+      assert.match(rows[0].fel,new RegExp(`HTTP ${status}`));
+      assert.equal(checks.length,status===429?0:1,'rate limit must not mark a valid key as broken');
+    }
+  });
+}
+
 // Växeln v19 (2026-11-07): openai/gpt-6.1-sol avvisade skriva-anrop med HTTP 400 invalid_request_error och anropet
 // slutade i 502 utan att nästa route prövades. Ett översatt anrop (OpenAI-format) som avvisas med 400/404/422 prövar
 // nästa modell; ett anrop i Anthropics eget format gör det inte.
@@ -432,3 +500,4 @@ for (const scenario of ['oversatt-400','oversatt-404','oversatt-422','anthropic-
     }
   });
 }
+
