@@ -35,6 +35,7 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-readback.yml",
     # Approved release only; environment setup and flag setting use separate jobs.
     ".github/workflows/zeus-readback-activate.yml",
+    ".github/workflows/zeus-readback-stage.yml",
 })
 SECRET_USAGE = re.compile(
     r"\$\{\{(?:(?!\}\}).)*\bsecrets\b(?:(?!\}\}).)*\}\}",

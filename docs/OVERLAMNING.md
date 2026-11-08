@@ -105,3 +105,50 @@ Supabase-testgren test-267-readback-release (ctpxnbukfwuvicvzbkdr) skapad med
 leverantörens kostnadsbekräftelse; den ska tas bort efter provet. Dess historiska
 replay stannade före 218 på en äldre vydefinition; testbasen återställs isolerat.
 Produktionens 267 och aktiveringsflagga är ännu inte ändrade vid denna anteckning.
+
+### 2026-11-08 — rättelse av aktiveringens credentialscope
+
+#654 mergad som b6d74e2b efter fyra gröna CI-jobb, men Codex missade Qodos
+kommentar 6718871048 före mergen. Verkligt fynd: ZEUS_PRODUKTER_TOKEN får inte
+administrera Project-Zeus. Configure-jobbet och miljöskrivningarna tas bort;
+ägaren är ombedd att skapa en tom main-only zeus-readback-miljö. Ingen ny bred
+nyckel begärs. Aktiveringens tester kräver nu varje jobs exakta main/repo-grind,
+utcheckning av github.sha och persist-credentials:false, med mutationsprov.
+Ogiltig tillförd Bearer provas också; osäkert/felaktigt aktiveringsförsök begär
+flaggan av en gång. Verkligt giltigt OIDC-kvitto krävs fortfarande efteråt.
+
+drift-lasare v1 publicerad men av: fem nedladdningsbara runtimefiler matchar
+main byte för byte; deno.lock skickades men returneras inte av käll-API:t.
+Unauthenticated POST gav 503/not_enabled. 267 är ännu inte i produktion.
+Testgrenens 218 reparerad isolerat; 219–228 återlagda, inga aktiva cron-jobb.
+229:s separata verktygsbekräftelse löpte ut; uttrycklig bekräftelse på fortsatt
+återställning av testgrenen är begärd i chatten. Inga ägarclaims förfalskas.
+
+Qodo #655/6719101033: orsaken till ett aktiveringsfel behålls som fast säker
+kategori tillsammans med avaktiveringens utfall. Den tomma miljön kräver ett
+färskt, kodbundet ägarkvitto i DRIFT_JA.json före varje flaggskrivning. Kvittot
+är pending, ingen bekräftelse eller noll secrets är påhittad. Detta använder
+ägarens redan begärda manuella miljörevision, ingen bred API-nyckel.
+
+Qodos efterföljande synpunkt om självdeklarerat ägarnamn hanteras med GitHubs
+autentiserade aktör: jobbet och skriptet kräver Carneteg/83163288 samt Carneteg
+som triggering_actor. Det faktiska tidigare dispatchförsöket hade exakt den
+identiteten. JSON-kvittot är revisionsdata inom tilliten till main, ingen
+kryptografisk ägaridentitet. Skydd mot en angripare som redan kan ändra releasekod
+och komma åt CI-nycklar hör till den separata signerade releasegrinden, inte detta
+läskvitto. Flaggan är fortsatt av; väntande ägarsvar är inte godkännanden.
+
+### 2026-11-08 08:30 UTC — båda ägarsvaren bekräftade
+
+Tobias svarade ”Ja, återställ och testa grenen” för 229–266 och prov av 267 i
+test-267-readback-release (ctpxnbukfwuvicvzbkdr). Han bekräftade också ”Miljön
+är skapad med endast main och utan secrets”. Miljörevisionen är nu registrerad
+med faktisk tid, noll secrets och läsworkflowets hash i DRIFT_JA.json. Inget
+godkännande är längre väntande för dessa två steg; Codex fortsätter test, 267,
+aktivering och giltigt OIDC-kvitto. Ingen separat review-ACK påstås.
+
+Ett fast, separat ägarbundet testjobb provar faktisk PostgREST mot ctpx-grenen.
+Det verifierar förälder/isolering, håller barnets befintliga API-nycklar inne i
+CI-processen och avvisar en nyckel med fel projektref. Reservation till faktisk
+slutbokföring samt anon/annan arbetsyta/extra SQL-parameter/UUID-array provas.
+Ingen produktionsskrivning, inget modellanrop och ingen SQL-ägarimpersonering.

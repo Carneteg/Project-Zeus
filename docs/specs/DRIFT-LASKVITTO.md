@@ -88,15 +88,43 @@ inte en oberoende ACK. #653 är mergad som `3ed2b459c2a5586f2cec61be143889a0d82f
 267:s drift-ja registreras i DRIFT_JA.json; övriga kontroller och torrkörning kvarstår.
 
 Aktiveringen körs med `zeus-readback-activate.yml`, bara workflow_dispatch från
-main. Jobbet configure använder den befintliga GitHub-anslutningen i zeus-cloud
-för att skapa en tom miljö zeus-readback med exakt grenen main. En befintlig miljö
-som avviker eller innehåller hemligheter avslås. Jobbet enable använder den
-befintliga Management-identiteten i zeus-drift, kontrollerar miljön, installerad
-267 och aktiv mäklare med egen JWT-kontroll och sätter endast den icke-hemliga
-flaggan ZEUS_READBACK_ENABLED=1. Identiteterna stannar i respektive jobb och tjänst.
-Läsworkflowet ändras inte och får inga DB-nycklar. Ett misslyckat anrop leder inte
-till automatisk omkörning av skrivsteget. Aktiveringen följs av det vanliga
-läsworkflowet för ett befintligt syntetiskt uppdrag.
+main. Ägaren skapar först miljön `zeus-readback` i GitHub Settings → Environments,
+utan secrets, med Selected branches and tags och exakt `main` av typen Branch.
+Ägarens faktiska bekräftelse registreras som readback_environment_audit i
+DRIFT_JA.json, med tid, noll secrets och läsworkflowets SHA-256. Den måste vara
+högst 24 timmar gammal och matcha koden. Fältet är uttryckligen pending tills
+ägaren har bekräftat; produktionsgodkännandet räknas inte som miljörevision.
+JSON-fälten autentiserar ingen. Jobbet och skriptet kräver dessutom GitHubs
+verifierade anropare Carneteg/83163288 och Carneteg även som triggering_actor
+vid omkörning. Driftkvittot är en revisionspost inom tilliten till skyddad main,
+inte ett signerat ägarbevis som skyddar mot någon som redan får ändra releasekoden.
+Aktiveringen administrerar inga GitHub-miljöer och använder ingen produktnyckel.
+Qodo #654/6718871048 hittade att ZEUS_PRODUKTER_TOKEN inte omfattar Zeus-repot;
+den automatiska configure-vägen är borttagen. Ingen ny bred nyckel behövs.
+
+Jobbet enable använder befintlig Management-identitet i zeus-drift och GitHubs
+egen läsidentitet (`contents:read` och `actions:read`, ingen GitHub-skrivrätt).
+Det kontrollerar miljön, installerad 267 och aktiv mäklare med egen JWT-kontroll.
+Det sätter endast ZEUS_READBACK_ENABLED=1 och kräver att
+både saknad och tillförd ogiltig Bearer-identitet nekas. Vid fel efter ett
+aktiveringsförsök begärs flaggan av en gång; en osäker skrivning körs inte om.
+Felet behåller en fast kategori för skriv-/identitetssteget och skiljer begärd
+avaktivering från okänd avaktivering, utan tokenvärden eller råa feltexter.
+Det är ett auth-rökprov, inte bevis för att giltig OIDC fungerar. Leveransen är
+verifierad först efter kodparitet och det separata, bundna läsworkflowets faktiska
+kontrollkvitto. Identiteterna stannar i respektive tjänst. Läsworkflowet ändras
+inte och får inga DB-nycklar.
+
+Det separata testjobbet `zeus-readback-stage.yml` är också main-/ägarbundet och
+kör bara mot den tillfälliga grenen ctpxnbukfwuvicvzbkdr, vars förälder och
+with_data=false kontrolleras före skrivning. Det använder testgrenens befintliga
+server-/anonidentiteter internt från Management API och kontrollerar även JWT:ns
+projektref innan en nyckel används. Ingen nyckel skrivs till logg, miljö eller
+artefakt. En reserverad syntetisk rad följs till slutbokföring genom verklig RPC;
+anon, annan arbetsyta, extra SQL-argument och UUID-array nekas. Inga modell-API:er
+anropas och inga skrivningar får gå till produktionsprojektet. Detta behövs för
+ett faktiskt PostgREST-prov: SQL-rollen postgres på Supabase är inte superuser
+och ska inte få emulera ägarens PostgREST-session.
 
 1. Granska exakt PR-head separat från byggaren och kräv gröna obligatoriska CI-jobb.
 2. Prova migration 267 och funktionerna på en riktig isolerad Supabase-gren enligt

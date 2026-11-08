@@ -43,6 +43,13 @@ Codex gör Supabase-gren, ordinarie torrkörning, 267 och aktivering, med ett
 befintligt syntetiskt uppdrag som liveprov. Flagga/DB-drift redovisas först efter
 verifierat kvitto; inga andra säkerhetsgrindar sänks.
 
+Qodo #654/6718871048 hittade fel credentialscope i aktiveringsförberedelsen.
+Produkter-token används inte för att administrera Zeus; configure-vägen tas bort.
+Ägaren är ombedd att skapa den tomma main-only läsmiljön. Läsfunktion v1 är
+publicerad avstängd (503/not_enabled), 267 ännu ej installerad. Testgrenen
+ctpxnbukfwuvicvzbkdr har återlagts till 228 efter ett historiskt vyfel; 229:s
+verktygsbekräftelse löpte ut och kompletterande testgrensgodkännande är begärt.
+
 ### Senare direktuppdrag: rätta leverantörsfel, 2026-11-08
 
 Tobias: **”Rätta felhanteringen”**, efter kontrollprovet i #650 kommentar 6717662992.
@@ -303,3 +310,11 @@ första piloten, i projektet Polymorphic, högst cirka 300 kr.
 - Inget destruktivt i drift utan Tobias ja. Supabases säkerhetsfråga kringgås aldrig.
 - Aldrig nyckelvärden i text, loggar eller sidor, och aldrig `service_role` i en webbsida.
 
+
+### Senaste svar 2026-11-08 08:30 UTC — fortsätt driftsättningen
+
+Båda frågorna ovan är besvarade av Tobias: ”Ja, återställ och testa grenen”
+och ”Miljön är skapad med endast main och utan secrets”. Miljörevisionen är
+registrerad med tid och kodhash i DRIFT_JA.json. Codex fortsätter de redan
+godkända stegen; testgrenen ska tas bort efter provet. Drift påstås först efter
+verifierad installation och faktiskt giltigt OIDC-kvitto.

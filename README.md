@@ -18,6 +18,7 @@ En separat ägar- och maskinväg för tidsstämplade, skrivskyddade Zeus-kvitton
 men inte aktiverad i drift. Ägarspärrarna ändras inte. Lösning, behörighetsgräns och
 aktivering beskrivs i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
 Tobias har godkänt produktion; den fasta aktiveringen körs via `zeus-readback-activate.yml`.
+Det separata API-provet mot den tillfälliga Supabase-grenen körs via `zeus-readback-stage.yml`.
 
 ## Läget just nu
 

@@ -86,5 +86,15 @@
       "citat": "jag överskrider granskningen, sätt i produktion",
       "kalla": "Tobias i denna Codex-chatt efter PR #653 och fyra gröna obligatoriska CI-jobb på 4fbccfbeb0bdaffcd5d092627015d4a7dc739086. Godkänner merge/produktion och undantag från separat granskning för denna leverans."
     }
+  },
+  "readback_environment_audit": {
+    "approved": true,
+    "owner": "Carneteg",
+    "repository": "Carneteg/Project-Zeus",
+    "environment": "zeus-readback",
+    "secret_count": 0,
+    "checked_at": "2026-11-08T08:30:33.816064+00:00",
+    "read_workflow_sha256": "0583e85089060bc90beed0292f7be74d8cb38e6e5ef99b156136fbe21242ee5a",
+    "evidence": "Tobias bekräftade i Codex-frågan 2026-11-08: ”Miljön är skapad med endast main och utan secrets”. Samtidigt: ”Ja, återställ och testa grenen” för test-267-readback-release, ctpxnbukfwuvicvzbkdr."
   }
 }
