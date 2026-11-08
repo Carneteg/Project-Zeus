@@ -753,3 +753,6 @@ Kopiera inte leverantörens fria feltext till texten som styr återförsök: en 
 Skilj ett låst utredningsförsök från ett vanligt uppdrag. Nästa utredningsmodell väljs av databasen inom befintligt tak,
 inte genom att klienten rundar låset. Okänd transport/usage/bokföring är fortfarande okänd kostnad, aldrig en säker avvisning.
 En manuellt startad reservmodell är inget bevis för automatisk återhämtning; efter driftsättning behövs ett nytt liveprov.
+
+Qodo #652/6717799196 på 8c82f82: ett oläsligt HTML-401/403 kan komma från en proxy/WAF, inte leverantörens nyckelkontroll.
+Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant svar; pröva också ett senare anrop genom samma nyckel.
