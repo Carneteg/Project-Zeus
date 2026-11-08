@@ -1,0 +1,3 @@
+# This endpoint validates GitHub OIDC itself; Supabase user JWTs are not machine credentials.
+[functions.drift-lasare]
+verify_jwt = false

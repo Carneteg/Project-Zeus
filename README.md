@@ -12,6 +12,12 @@
 
 Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Systemet hittar och utreder idéer och startar interna projekt och byggen själv efter analysen. Tobias ja krävs första gången ett projekt involverar andra människor.
 
+## Kontrollkvitto för DB-återläsning (under utveckling)
+
+En separat ägar- och maskinväg för tidsstämplade, skrivskyddade Zeus-kvitton är byggd
+men inte aktiverad i drift. Ägarspärrarna ändras inte. Lösning, behörighetsgräns och
+aktivering beskrivs i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
+
 ## Läget just nu
 
 > **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).

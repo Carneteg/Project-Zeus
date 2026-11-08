@@ -36,6 +36,8 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
+    "rpc/zeus_kontrollkvitto.args.schema.json": "d134388f5e51aecae778efcfaf0818b84182cd0e7f207a6f941d25c3691cc562",
+    "rpc/zeus_kontrollkvitto.response.schema.json": "114e44bd2ba1119912da8d065526213ece0d1404751b015334d409ae5dd69de9",
     "views/zeus_projekt_kanvas_huvud.row.schema.json": "e3aab05e4acf0f0d7fb3940a872baf4490ec6956fa1edfb3ba28d322a6b11fd3",
     "views/zeus_projekt_kanvas.row.schema.json": "4c3e8d75961c6a64413b267587f4ba5e426a6ba7efbdc6d7cb05517a62879e74",
     "views/zeus_kanvas_samtal.row.schema.json": "38046ee48fe2729828fa842616fb65771e0c814e360c8b2b9b9182dc56e5a1c7",
@@ -254,7 +256,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "fe35bd1ad80fc7726666125cd113eb832362e1a110b9607b5ea8b810904386b1",
+    "sites-access.json": "73057ff80f622824460d9aa6182f45f75b41c6a62783bb91efb326c0bd4de7f1",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",

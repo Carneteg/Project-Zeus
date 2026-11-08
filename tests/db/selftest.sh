@@ -320,5 +320,7 @@ if ! sh "$DIR/retire_kain_159.sh"; then fail=1; fi
 # 264: släppet hoppar över en rad som en annan session håller (for update skip locked), med mutationsprov. Körs sist:
 # fixturen måste sparas för att den andra sessionen ska se den.
 if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
+# 267: actual owner/server/anon identities, no receipt writes.
+$Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 exit $fail
 
