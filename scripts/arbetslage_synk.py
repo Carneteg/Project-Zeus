@@ -12,9 +12,9 @@ Källor:
         område: C1 3A agent
         -->
 
-    En mergad PR är alltid klar. En öppen PR utan raden får sitt läge av utkast och CI (Tobias 2026-10-30:
+    En mergad PR väntar på verifierat mergeresultat. En öppen PR utan raden får sitt grundläge av utkast och CI (Tobias 2026-10-30:
     "Ingen zeus-läge-rad" säger ingenting): utkast pågår, röd CI rättas av Claude, CI som körs eller inte
-    har startat väntar på CI, och grön CI är klar för ditt beslut.
+    har startat väntar på CI. Grön CI kräver dessutom exakt granskning och avstämt beslutsunderlag.
   - docs/arbetslage.json: steg som inte är PR:er (drift, beslut, kommande arbete), samma fält.
 
 Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs när CI (Kontrakt) eller
@@ -121,8 +121,12 @@ def rad_fran_pr(pr: dict, check_runs: list[dict] | None, ordning: int) -> dict |
         "pr_lage": "mergad" if mergad else ("utkast" if pr.get("draft") else "oppen"),
         "andrad_at": pr.get("updated_at"),
     }
+    sha = (pr.get("head") or {}).get("sha") or ""
+    if re.fullmatch(r"[0-9a-f]{40}", sha):
+        rad["head_sha"] = sha
     if mergad:
-        rad.update(lage="klar", nasta="Mergad")
+        rad.update(lage="vantar", vantar_pa="Verifiering av mergeresultat",
+                   nasta="Kodmergad; resultat och drift är ännu inte verifierade.")
     else:
         rad["ci"] = ci_lage(check_runs or [])
         harlett = harlett_lage(rad["pr_lage"], rad["ci"])

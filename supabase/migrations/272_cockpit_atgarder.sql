@@ -74,6 +74,9 @@ begin
     nasta:='Zeus verifierar det tidigare godkännandets omfattning. Inget svar skrivs över och ingen ny dubblettfråga skapas.';
   elsif q.id is not null and (q.status='nej' or q.svar='nej') then
     blockerare:='Du har avböjt denna kodversion';nasta:='Zeus hanterar avslaget. Samma beslut frågas inte igen.';
+  elsif q.id is not null and q.status not in ('vantar','ja') then
+    blockerare:='Den tidigare frågan är avslutad och kan inte besvaras igen';
+    nasta:='Zeus stämmer av det tidigare utfallet och säkerställer ett giltigt nästa steg. Inget nytt ja antas.';
   else
     grupp:='nu';ansvarig:='Du';blockerare:='';
     nasta:=case when giltigt_ja then 'Giltigt ja finns redan. Öppna underlaget och utför den skyddade mergen själv.'
@@ -125,7 +128,7 @@ grant execute on function zeus_cockpit_rapportera_272(jsonb) to service_role;
 
 create or replace function zeus_selftest_cockpit_atgarder_272()
 returns table(test text,ok boolean,detalj text) language plpgsql set search_path=public as $$
-declare p jsonb; r jsonb; b uuid; a uuid; msg text;
+declare p jsonb; r jsonb; b uuid; a uuid; msg text; slutstatus text;
 begin
   begin
     perform set_config('request.jwt.claims','{"role":"service_role"}',true);
@@ -145,6 +148,13 @@ begin
     r:=zeus_cockpit_rapportera_272(p);
     if (select count(*) from zeus_agarbeslut where pr_nummer=990272)<>1
       or (r->>'koarende_skapat')::boolean then raise exception 'Dubblettfråga skapades';end if;
+    foreach slutstatus in array array['misslyckad','inaktuell','verkstalld'] loop
+      update zeus_agarbeslut set status=slutstatus where id=b;
+      r:=zeus_cockpit_rapportera_272(p);
+      if r->>'grupp'<>'vantar' or exists(select 1 from zeus_beslutsko where id=b) then
+        raise exception 'Avslutad fråga % presenterades som svarbar',slutstatus;end if;
+      update zeus_agarbeslut set status='vantar' where id=b;
+    end loop;
     -- Bara syntetiska testdata; inget verkligt ägarsvar skapas eller körs.
     perform set_config('request.jwt.claims','{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}',true);
     perform zeus_agarbeslut_svara(b,'ja',null);

@@ -77,6 +77,11 @@ async function asyncTests(){
  const make=(table,result)=>{const q={};for(const k of ['select','eq','in','order','limit'])q[k]=()=>q;q.then=(a,b)=>Promise.resolve(result).then(a,b);return q;};
  const sb={from:t=>make(t,{data:null,error:{message:'denied'}})};
  const e=env(sb),s=await e.read();assert.equal(s.arbete.data,null);assert.equal(e.project(d,s,NOW).antal.nu,null);tests++;
+ const mixed=env({from:t=>make(t,{data:t==='zeus_arbetslage'?[{nyckel:'pr-1',typ:'pr',pr:1,sak:'Historisk merge',pr_lage:'mergad',head_sha:null,synkad_at:new Date().toISOString()}]:[],error:null})});
+ const mixedRead=await mixed.read();assert.equal(mixedRead.arbete.fel,null,'normal äldre mergerad får inte blockera hela arbetskällan');tests++;
+ const boundary=n=>env({from:t=>make(t,{data:t==='zeus_arbetslage'?Array.from({length:n},(_,i)=>({nyckel:'steg-'+i,typ:'steg',sak:'Steg',synkad_at:new Date().toISOString()})):[],error:null})});
+ assert.equal((await boundary(500).read()).arbete.fel,null,'500 är ett komplett accepterat urval');
+ assert.notEqual((await boundary(501).read()).arbete.fel,null,'sentinelraden bevisar överstort urval');tests++;
  const hang=env({from:()=>({select(){return this},order(){return this},eq(){return this},in(){return this},limit(){return this},then(){}})});
  const timeout=await hang.read(5);assert.equal(timeout.ko.data,null);assert.match(timeout.ko.fel,/kunde inte läsas/);tests++;
  console.log(tests+' Cockpit action cases passed');

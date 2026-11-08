@@ -52,3 +52,8 @@ Inget är driftsatt. Ordning: #665, synkning mot main, grön CI och Gemini på e
 ägarmerge samt Supabase-gren → rollback-torrkörning → zeus-drift-godkand med faktiskt ja i DRIFT_JA.json.
 Återställning: revert av denna PR och avstängd publicering före eventuell rollback av 272.
 Historiska ärenden och svar raderas inte. Inga direkta betalda modellprov har körts; chatt-/CI-kostnad är okänd.
+
+Qodo6725417721: det höga fyndet om äldre mergerader har reproducerats rött och rättats grönt.
+Nullable head accepteras bara för historiska mergerader; åtgärder kräver fortfarande exakt matchande head.
+Även tre Medium är rättade: terminala frågor rapporteras som Zeus-avstämning, mergerader utan resultatbevis
+blir väntande, och en sentinelrad skiljer exakt500 från ett faktiskt större urval.18 klientgränsfall passerar.

@@ -82,9 +82,9 @@ class Rader(unittest.TestCase):
                           [{"status": "completed", "conclusion": "success"}], 1)
         self.assertEqual((r["lage"], r["ansvarig"], r["vantar_pa"], r["nasta"]), ("vantar", "claude", "Granskning och beslutsunderlag", "Driftsätt 184"))
 
-    def test_merged_is_always_done_and_closed_is_left_out(self):
+    def test_merged_requires_result_evidence_and_closed_is_left_out(self):
         r = s.rad_fran_pr(pr(148, state="closed", merged_at="2026-10-21T10:00:00Z", body=BLOCK), None, 1)
-        self.assertEqual((r["lage"], r["pr_lage"]), ("klar", "mergad"))
+        self.assertEqual((r["lage"], r["pr_lage"]), ("vantar", "mergad"))
         self.assertNotIn("ci", r)
         self.assertIsNone(s.rad_fran_pr(pr(150, state="closed"), None, 1))
 
