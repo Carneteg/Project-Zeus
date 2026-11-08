@@ -322,5 +322,8 @@ if ! sh "$DIR/retire_kain_159.sh"; then fail=1; fi
 if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
 # 267: actual owner/server/anon identities, no receipt writes.
 $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
+
+# 273: deterministic recovery, owner inputs, receipts and duplicate guards.
+$Q -d "$DB" -f "$DIR/modellanslutning_273.sql"
 exit $fail
 

@@ -354,7 +354,7 @@ def cloud_capabilities(root=ROOT):
     are installed (requirements-cloud.txt). bygge and projekt only once the
     separated build path exists (SPLIT_BUILD_READY): until then this job, which
     holds the server key, never runs generated code."""
-    caps = ['board', 'nudge', 'cloud', 'github_context']
+    caps = ['board', 'nudge', 'cloud', 'github_context', 'modellanslutning_aterprov']
     # The agent job parks builds (step 3); it neither tests nor pushes, so it
     # needs no write token: the trusted publish job pushes after the database's last check.
     if can_park(root):
@@ -673,5 +673,6 @@ if __name__ == '__main__':
         preflight(ROOT)
     else:
         raise SystemExit(main())
+
 
 

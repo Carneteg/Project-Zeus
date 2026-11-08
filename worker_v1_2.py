@@ -3551,6 +3551,27 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         log_db_event(client, "task_failed", {"error": INTERN_KOD_NEJ}, task_id=task_id, worker_id=worker_id)
         return
 
+    # Only SQL-created, bound maintenance tasks may probe a connection. Never
+    # infer this authority from the goal or pass the task to an agent model.
+    if task.get("source") == "modellanslutning_aterprov":
+        from scripts.modellanslutning_aterprov import run_bound_task
+        try:
+            summary = run_bound_task(client, worker_id, task)
+            failed = bool(summary["uncertain"])
+            set_task_status(client, task_id, {
+                "status": "failed" if failed else "completed",
+                "completed_at": now_iso(),
+                "result": json.dumps(summary, sort_keys=True),
+                "error": "Återprovet kräver avstämning; inget nytt anrop gjordes efter osäkert svar." if failed else None,
+            }, owner=worker_id)
+        except Exception:
+            # No exception text: HTTP/database errors can contain credentials.
+            set_task_status(client, task_id, {
+                "status": "failed", "completed_at": now_iso(),
+                "error": "Återprovet stoppades; uppdragets behörighet eller säkra avslut kunde inte bekräftas.",
+            }, owner=worker_id)
+        return
+
     if FORDELNING_UTFALL_MARKER in goal:
         kor_fordelning_utfall(client, worker_id, task_id)
         return

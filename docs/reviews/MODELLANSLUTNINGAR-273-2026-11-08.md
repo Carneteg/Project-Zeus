@@ -1,0 +1,27 @@
+# Modellanslutningar och återprov — 273
+
+Ägare: Codex. Beställare: Tobias, direkt uppdrag i ChatGPT 2026-11-08. Bas: main f8b9db0b36134160346f2ac1745b46ac679c688e. Samordning: #143. Migration 273 reserverad; 268–272 tillhör andra uppdrag.
+
+## Leverans
+
+Befintlig Växel får beständiga anslutningskort och kontrollerat reservövertagande. När en leverantör säkert avvisat ett anrop kan databasen byta modell för samma uppdrag och roll. Källfynd, uppdragsläge, kodversion och tidigare kostnadsbokföring behålls. Ny granskare måste ha annan leverantörsfamilj än byggaren, rätt klass, godkänd utvärdering, faktiskt lyckat rollanrop, aktuell pris- och workspacebehörighet. Okänd verkställighet eller debitering blockerar nytt anrop till avstämning.
+
+Kort visar separat leverantörsbesked, ägaruppgifter och antaganden. Svensk lokal tid omvandlas explicit med Europe/Stockholm; tvetydiga och obefintliga sommartidsklockslag avvisas. Påfyllning betyder endast redo för kontrollprov. Tillgänglig kräver databasbundet, kostnadsavstämt kontrollprov med exakt förmågesvar; återhämtning ändrar inte redan övertaget arbete.
+
+Molnåterprov använder befintlig agent_tasks/molkörningskö med befintlig runnerreservation och slutbokföring. Ny capability skyddar mot gamla workers. Ett särskilt workflow eller ny leverantör införs inte. Kontrollschemat behåller försöksräknare och unika aktiva prov; samma ägarbegäran återanvänds vid osäkra svar.
+
+## Verifiering och drift
+
+Lokala HTTP-återhämtningsprov: 20/20. Tidigare växelbokföring: 105/105. Klientmodul: 27/27. Molnrunner: 20/20. Databasens faktiska körning och browserproven kräver CI innan verifierad status. Inga betalande modellprov eller produktionsändringar har genomförts. Faktiska kostnader för modellen som bygger i chatten är okända; inga nya API-kostnader från syntetiska lokala prov.
+
+All implementering har gjorts av OpenAI Codex (huvudagent och tre avgränsade underagenter för SQL, UI och molnrunner). Detta är inte en oberoende leverantörsgranskning.
+
+## Driftsättningsgrindar
+
+C-listad ändring: oberoende granskning på exakt head, grön CI, isolerad Supabase-gren, rollback-prov och ägarens godkännande före produktionsmigration. Därefter Edge, workerregistrering och UI samt verifierat molnprov när Cockpit är stängd. Befintlig global budget ändras inte. installation av 273 får inte bokföras som lyckad återhämtning.
+
+Kortets åtkomstväg är Växel/API. Externa chattabonnemang och GitHub Code Assist är separata åtkomstvägar och blir inte verifierat tillgängliga av ett API-prov. Denna leverans får inte användas som bevis att ett sådant abonnemang återställts. Adapter för deras faktiska fel och kontrollprov krävs innan de kan få samma automatiska hantering.
+
+## Samordning
+
+Modulen 60c och dess CSS är separata från #674:s pågående Cockpitändring. Genererade HTML-filer och layout måste byggas om efter eventuell basuppdatering; ingen annan PRs nya migrationsnummer eller källmodul ingår.
