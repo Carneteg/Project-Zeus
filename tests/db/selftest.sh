@@ -88,12 +88,15 @@ if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$upp
 
 # Veckopunkt 4: samtliga tio sviter och oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
-(
-  db271="${DB}_271_$$"
-  trap 'dropdb --if-exists -- "$db271" >/dev/null 2>&1' 0
-  createdb --template="$DB" -- "$db271"
-  $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql"
-)
+db271="${DB}_271_$$"
+createdb --template="$DB" -- "$db271"
+if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql"; then
+  dropdb --if-exists -- "$db271"
+else
+  status271=$?
+  dropdb --if-exists -- "$db271" || true
+  exit "$status271"
+fi
 
 # Regression 159: exercise the real trigger as the same role used by the Edge Function.
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"

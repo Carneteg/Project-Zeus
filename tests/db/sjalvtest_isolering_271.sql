@@ -88,7 +88,7 @@ declare efter jsonb; snap jsonb; k text; diffs text[] := array[]::text[];
 begin
   select value into efter from snapshot_view_271;
   select value into snap from snapshot271;
-  for k in select jsonb_object_keys(snap) loop
+  for k in select jsonb_object_keys(snap || efter) loop
     if snap->k is distinct from efter->k then diffs:=array_append(diffs,k); end if;
   end loop;
   if cardinality(diffs)>0 then
