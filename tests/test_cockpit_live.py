@@ -687,5 +687,65 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(fel, [])
 
 
+    def test_cockpit_atgarder_granskning_ko_ja_och_lasfel(self):
+        """Befintlig vy: tre lägen, #666, läsfel och ett återanvänt ja, utan skrivning."""
+        for width in (1280, 390):
+            with self.subTest(width=width):
+                p, fel = self._kontext(viewport={"width": width, "height": 900})
+                p.clock.install()
+                p.goto(HEM)
+                p.wait_for_selector('#ckSkal')
+                p.evaluate("""() => {
+                  const D=window.__ckD,U=window.__ckU,h='a'.repeat(40),at=new Date().toISOString();
+                  const m={version:1,pr:666,head_sha:h,rubrik:'Baslinjefråga',kontrollerad_at:at,
+                    ci:'gron',granskning:'saknas',granskning_url:null,agare_kravs:true,kallor_ok:true,
+                    pr_lage:'oppen',merge_sha:null,merge_ci:'okand',redo:false,
+                    lank:'https://github.com/Carneteg/Project-Zeus/pull/666',
+                    ci_url:'https://github.com/Carneteg/Project-Zeus/commit/'+h+'/checks',
+                    grupp:'vantar',ansvarig:'Gemini',blockerare:'Blockerad av granskning',nasta:'Gemini granskar exakt head',
+                    konsekvens:'Projektet väntar',beslut_id:null,giltigt_ja:false,resultat_verifierat:false};
+                  D.zeus_arbetslage=[{nyckel:'pr-666',typ:'pr',pr:666,sak:'Baslinjefråga',head_sha:h,pr_lage:'oppen',synkad_at:at,lank:m.lank}];
+                  D.zeus_arende=[{id:U(910),pr_nummer:666,status:'oppen',kalla:'cockpit_arbetslage',underlag:m,uppdaterad_at:at}];
+                }""")
+                refresh = lambda: (p.clock.run_for(21000), p.wait_for_timeout(200))
+                refresh()
+                card = p.locator('#ck-atgard-pr-666')
+                self.assertIn('Blockerad av granskning', card.locator('summary').inner_text())
+                self.assertEqual(card.locator('a.bk-knapp').count(), 0)
+                for label in ('Behöver min åtgärd nu', 'Väntar på Zeus eller extern part', 'Kommande beslut'):
+                    self.assertIn(label, p.locator('#ckAtgarder').inner_text())
+                card.locator('summary').click()
+                for label in ('Ansvarig', 'Blockerare', 'Konsekvens', 'Nästa steg', 'Bevis'):
+                    self.assertIn(label, card.inner_text())
+                p.evaluate("() => { window.__ckErrors={zeus_arende:'denied'}; }")
+                refresh()
+                self.assertIn('Okänt', p.locator('#ckAtgarder [role=alert]').inner_text())
+                self.assertIn('okänt behöver min åtgärd', p.locator('.ck-overview').inner_text())
+                p.evaluate("""() => {
+                  window.__ckErrors={};const D=window.__ckD,U=window.__ckU,m=D.zeus_arende[0].underlag;
+                  Object.assign(m,{grupp:'nu',ansvarig:'Du',blockerare:'',granskning:'klar',
+                    granskning_url:m.lank+'#pullrequestreview-1',redo:true,beslut_id:U(911)});
+                  D.zeus_agarbeslut.push({id:U(911),pr_nummer:666,status:'vantar',typ:'ovrigt',fragat_av:'cockpit_atgard',
+                    bunt:'cockpit272:666:'+m.head_sha,vid_ja:'Manuell merge',vid_nej:'Avstå'});
+                  D.zeus_beslutsko.push({kalla:'agarbeslut',id:U(911),niva:'zeus',project_id:null,projekt:null,
+                    rubrik:'Skyddad merge #666',beskrivning:'Verifierat underlag',prioritet:'normal',forfaller_at:null,
+                    belopp_sek:null,skapad_at:new Date().toISOString(),svar:'zeus_agarbeslut_svara'});
+                }""")
+                refresh()
+                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), '#beslut')
+                p.evaluate("""() => {const D=window.__ckD,U=window.__ckU;
+                  D.zeus_agarbeslut.find(q=>q.id===U(911)).status='ja';D.zeus_arende[0].underlag.giltigt_ja=true;
+                  D.zeus_beslutsko=D.zeus_beslutsko.filter(q=>q.id!==U(911));}""")
+                refresh()
+                self.assertIn('giltigt ja finns', card.locator('a.bk-knapp').inner_text())
+                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), 'https://github.com/Carneteg/Project-Zeus/pull/666')
+                p.evaluate("() => {window.__ckD.zeus_arbetslage[0].head_sha='b'.repeat(40);}")
+                refresh()
+                self.assertEqual(card.locator('a.bk-knapp').count(), 0)
+                self.assertEqual(p.evaluate("() => (window.__ckRpc||[]).filter(([n])=>n==='zeus_agarbeslut_svara').length"), 0)
+                self.assertLessEqual(p.evaluate('() => document.documentElement.scrollWidth'), width+1)
+                self.assertEqual(fel, [])
+
+
 if __name__ == "__main__":
     unittest.main()

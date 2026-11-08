@@ -87,7 +87,7 @@ def evidence(pr, runs, token, get, now):
            "byggare": "Codex" if "codex" in pr.get("head", {}).get("ref", "") else "Zeus",
            "kontrollerad_at": now.isoformat(), "ci": "okand", "granskning": "okand",
            "granskning_url": None, "agare_kravs": None, "kallor_ok": False,
-           "pr_lage": "oppen", "merge_sha": None, "merge_ci": "okand", "redo": False,
+           "pr_lage": "oppen", "utkast": bool(pr.get("draft")), "merge_sha": None, "merge_ci": "okand", "redo": False,
            "lank": f"{WEB}/pull/{nr}", "ci_url": f"{WEB}/commit/{pr.get('head', {}).get('sha', '')}/checks"}
     try:
         if not SHA.fullmatch(out["head_sha"] or ""):

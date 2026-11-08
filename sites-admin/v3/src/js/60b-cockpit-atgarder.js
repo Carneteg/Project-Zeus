@@ -22,10 +22,12 @@ function ckAtgardMeta(m){
   &&(m.granskning!=='klar'||!!ckAtgardLank(m.granskning_url,m.pr,'review'))
   &&(m.beslut_id==null||ckAtgardUUID(m.beslut_id))&&Number.isFinite(Date.parse(m.kontrollerad_at));
 }
-async function ckLasAtgardUnderlag(){
+async function ckLasAtgardUnderlag(timeoutMs=20000){
  const read=async(name,query,valid)=>{
-  try{const {data,error}=await query;if(error||!Array.isArray(data)||data.length>=CK_ATGARD_MAX||!data.every(valid))throw new Error();return {data,fel:null};}
+  let timer;
+  try{const {data,error}=await Promise.race([query,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error()),timeoutMs);})]);if(error||!Array.isArray(data)||data.length>=CK_ATGARD_MAX||!data.every(valid))throw new Error();return {data,fel:null};}
   catch{return {data:null,fel:name+' kunde inte läsas fullständigt'};}
+  finally{clearTimeout(timer);}
  };
  const [arbete,arenden,svar,ko]=await Promise.all([
   read('Arbetsläget',sb.from('zeus_arbetslage').select('*').order('ordning').limit(CK_ATGARD_MAX),r=>r&&typeof r.nyckel==='string'&&['pr','steg'].includes(r.typ)&&typeof r.synkad_at==='string'&&typeof r.sak==='string'&&(r.typ!=='pr'||Number.isInteger(r.pr)&&r.pr>0&&['oppen','utkast','mergad','stangd'].includes(r.pr_lage)&&ckAtgardSha(r.head_sha))),
@@ -76,6 +78,13 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
     {text:'Granskning '+(m?.granskning||'okänd'),url:m&&ckAtgardLank(m.granskning_url,r.pr,'review')}],
    tid:m?.kontrollerad_at||r.synkad_at,head:r.head_sha});
  }
+ // Ägarberoende steg utan en maskinell koppling till beslutskön är kommande,
+ // aldrig en gissad Ja-knapp eller ett bevis på att kön är tom.
+ for(const r of arbete.filter(x=>x.typ==='steg'&&x.lage!=='klar'&&x.ansvarig==='tobias')){
+  grupper.kommande.push({id:'steg-'+r.nyckel,rubrik:r.sak,ansvarig:'Zeus',blockerare:'Steget saknar verifierad koppling till ett svarbart beslut',
+   konsekvens:r.vantar_pa||'Steget väntar på avstämt underlag.',nasta:r.nasta||'Zeus säkerställer underlag och giltiga tidigare godkännanden.',
+   knapp:null,saknas:true,bevis:[{text:'Arbetsläge · '+r.nyckel,url:null}],tid:r.synkad_at});
+ }
  // Verkliga beslut utan PR behålls. En köpost för en PR utan arbetsrad får inte
  // bli tyst noll eller svarbar utan granskning: Zeus får ett avstämningsbehov.
  for(const b of ko||[]){
@@ -96,12 +105,12 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
 function ckAtgardKort(r){
  const rad=(k,v)=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'Inget verifierat hinder')+'</dd>';
  const links=r.bevis.map(b=>b.url?'<a href="'+esc(b.url)+'"'+(b.url.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(b.text)+'</a>':'<span>'+esc(b.text)+'</span>').join(' · ');
- return '<article class="ck-atgard-kort" data-ck-r="'+esc(r.id)+'"><h4>'+esc(r.rubrik)+'</h4><dl>'
+ return '<details class="ck-atgard-kort" id="ck-atgard-'+esc(r.id)+'" data-ck-r="'+esc(r.id)+'"'+(r.knapp?' open':'')+'><summary><b>'+esc(r.rubrik)+'</b><span class="dampad">'+esc([r.ansvarig,r.blockerare].filter(Boolean).join(' · '))+'</span></summary><dl>'
   +rad('Ansvarig',r.ansvarig)+rad('Blockerare',r.blockerare)+rad('Konsekvens',r.konsekvens)+rad('Nästa steg',r.nasta)
   +'<dt>Bevis</dt><dd>'+links+'</dd></dl><p class="dampad">Kontrollerat '+esc(tid(r.tid)||'okänt')+'</p>'
   +(r.knapp?'<a class="bk-knapp ja" href="'+esc(r.knapp.url)+'"'+(r.knapp.url.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(r.knapp.text)+'</a>'
    +(r.projectId?'<button type="button" class="bk-knapp auktoritet" data-ck-modal="auktoritet" data-pid="'+esc(r.projectId)+'">Ge auktoritet…</button><button type="button" class="bk-knapp nej" data-ck-modal="riktning" data-pid="'+esc(r.projectId)+'">Planera nästa steg</button>':'')
-   :'<span class="dampad">Ingen åtgärd från dig ännu</span>')+'</article>';
+   :'<span class="dampad">Ingen åtgärd från dig ännu</span>')+'</details>';
 }
 function ckAtgardHtml(d){
  const b=ckAtgardsbild(d,ckAtgardData),namn={nu:'Behöver min åtgärd nu',vantar:'Väntar på Zeus eller extern part',kommande:'Kommande beslut · underlag saknas'};
@@ -117,25 +126,25 @@ function ckAtgardHtml(d){
 const ckAtgardOriginalVy=vyCockpit,ckAtgardOriginalHuvud=ckHuvud,ckAtgardOriginalOverview=ckOverview;
 vyCockpit=async function(){
  const nr=++ckAtgardRead,epoch=ckAtgardEpoch;
- const core=ckAtgardOriginalVy();
  const data=await ckLasAtgardUnderlag();
  if(nr!==ckAtgardRead||epoch!==ckAtgardEpoch)return;
  ckAtgardData=data;ckLive.sig='';
- await core;
- if(nr!==ckAtgardRead||epoch!==ckAtgardEpoch)return;
- if(typeof ckData!=='undefined'&&ckData&&(!aktuellRutt||aktuellRutt.id==='cockpit'))ckApplicera(ckData);
+ return ckAtgardOriginalVy();
 };
 ckBeslutStack=function(d){return ckAtgardHtml(d);};
 ckHuvud=function(d,...args){
  const b=ckAtgardsbild(d,ckAtgardData),v=b.antal.nu===null?'okänt':b.antal.nu;
  return ckAtgardOriginalHuvud(d,...args).replace(/<a href="#beslut" class="ck-raknare[^>]*>.*?<\/a>/,
-  '<a href="#ckAtgarder" class="ck-raknare'+(typeof v==='number'&&v>0?' har':'')+'"><b>'+esc(String(v))+'</b> behöver min åtgärd</a>');
+  '<a href="#cockpit" data-ck-atgarder class="ck-raknare'+(typeof v==='number'&&v>0?' har':'')+'"><b>'+esc(String(v))+'</b> behöver min åtgärd</a>');
 };
 ckOverview=function(d){
  const b=ckAtgardsbild(d,ckAtgardData),v=b.antal.nu===null?'okänt':b.antal.nu;
  return ckAtgardOriginalOverview(d).replace(/<a href="#beslut"><i><\/i>[^<]* behöver ditt beslut<\/a>/,
-  '<a href="#ckAtgarder"><i></i>'+esc(String(v))+' behöver min åtgärd</a>');
+  '<a href="#cockpit" data-ck-atgarder><i></i>'+esc(String(v))+' behöver min åtgärd</a>');
 };
+if(typeof document!=='undefined')document.addEventListener('click',event=>{
+ if(event.target?.closest?.('[data-ck-atgarder]')){event.preventDefault();document.getElementById('ckAtgarder')?.scrollIntoView?.({block:'start'});}
+});
 if(sb.auth?.onAuthStateChange)sb.auth.onAuthStateChange(event=>{
  if(['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)){ckAtgardEpoch++;ckAtgardRead++;ckAtgardData=null;}
 });

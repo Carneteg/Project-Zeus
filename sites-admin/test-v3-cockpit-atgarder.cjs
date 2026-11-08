@@ -3,7 +3,7 @@ const source=fs.readFileSync(path.join(__dirname,'v3/src/js/60b-cockpit-atgarder
 const NOW=Date.parse('2026-11-08T18:00:00Z'),HEAD='a'.repeat(40),UUID='00000000-0000-4000-8000-000000000001';
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 function env(sb={}){
- const c=vm.createContext({Date,Map,Set,Number,String,Array,Object,RegExp,sb,esc,tid:x=>x,ckLive:{sig:''},vyCockpit:async()=>{},ckHuvud:()=>'',ckOverview:()=>'',ckBeslutStack:()=>''});
+ const c=vm.createContext({Date,Map,Set,Number,String,Array,Object,RegExp,setTimeout,clearTimeout,sb,esc,tid:x=>x,ckLive:{sig:''},vyCockpit:async()=>{},ckHuvud:()=>'',ckOverview:()=>'',ckBeslutStack:()=>''});
  vm.runInContext(source+';this.project=ckAtgardsbild;this.read=ckLasAtgardUnderlag;this.card=ckAtgardKort;this.html=d=>ckAtgardHtml(d);this.set=s=>ckAtgardData=s;',c);return c;
 }
 function base(){
@@ -66,6 +66,10 @@ test('proof URLs and text cannot inject HTML or scripts',()=>{
 test('fresh empty reads really are zero',()=>{
  const s=base();s.arbete.data=[];s.arenden.data=[];assert.equal(c.project(d,s,NOW).antal.nu,0);
 });
+test('owner-dependent backlog step without linked question is upcoming',()=>{
+ const s=base();s.arbete.data.push({typ:'steg',nyckel:'baseline',sak:'Läs baslinjen',ansvarig:'tobias',lage:'stoppad',synkad_at:new Date(NOW).toISOString()});
+ const b=c.project(d,s,NOW);assert.equal(b.antal.kommande,1);assert.equal(b.saknade,1);assert.equal(b.grupper.kommande[0].knapp,null);
+});
 test('all required labels appear in the existing decision surface',()=>{
  c.set(base());const h=c.html(d);for(const x of ['Behöver min åtgärd nu','Väntar på Zeus eller extern part','Kommande beslut','Ansvarig','Blockerare','Konsekvens','Nästa steg','Bevis'])assert.ok(h.includes(x),x);
 });
@@ -73,6 +77,8 @@ async function asyncTests(){
  const make=(table,result)=>{const q={};for(const k of ['select','eq','in','order','limit'])q[k]=()=>q;q.then=(a,b)=>Promise.resolve(result).then(a,b);return q;};
  const sb={from:t=>make(t,{data:null,error:{message:'denied'}})};
  const e=env(sb),s=await e.read();assert.equal(s.arbete.data,null);assert.equal(e.project(d,s,NOW).antal.nu,null);tests++;
+ const hang=env({from:()=>({select(){return this},order(){return this},eq(){return this},in(){return this},limit(){return this},then(){}})});
+ const timeout=await hang.read(5);assert.equal(timeout.ko.data,null);assert.match(timeout.ko.fel,/kunde inte läsas/);tests++;
  console.log(tests+' Cockpit action cases passed');
 }
 asyncTests().catch(e=>{console.error(e);process.exitCode=1;});

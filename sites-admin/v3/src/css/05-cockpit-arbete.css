@@ -259,6 +259,8 @@
 #ckSkal .ck-atgard-grupp h3{font-size:14px;margin:0 0 10px;line-height:1.5}
 #ckSkal .ck-atgard-kort{padding:12px;margin:8px 0;background:var(--bg);border:1px solid var(--ck-line);border-radius:12px;overflow-wrap:anywhere}
 #ckSkal .ck-atgard-kort h4{margin:0 0 10px;font-size:14px;line-height:1.5}
+#ckSkal .ck-atgard-kort>summary{display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.5;font-size:13px}
+#ckSkal .ck-atgard-kort[open]>summary{margin-bottom:12px}
 #ckSkal .ck-atgard-kort dl{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:7px 10px;margin:0;font-size:12px;line-height:1.6}
 #ckSkal .ck-atgard-kort dt{font-weight:700;color:var(--dampad)}
 #ckSkal .ck-atgard-kort dd{margin:0;min-width:0}

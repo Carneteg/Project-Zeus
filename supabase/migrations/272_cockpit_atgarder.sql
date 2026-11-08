@@ -55,8 +55,13 @@ begin
     else blockerare:='Mergad kod saknar grönt resultatkvitto';nasta:='Zeus verifierar CI på den faktiska merge-commiten.';end if;
   elsif p->>'pr_lage'='stangd' then
     blockerare:='PR stängd utan verifierad merge';nasta:='Zeus stämmer av avbrutet arbete; det markeras inte löst.';
+  elsif coalesce((p->>'utkast')::boolean,false) then
+    grupp:='kommande';blockerare:='Förslaget är ännu ett utkast';nasta:='Zeus färdigställer underlaget innan något beslut behövs.';
+  elsif p->>'ci'='rod' then
+    blockerare:='CI är röd';nasta:='Zeus rättar och verifierar felet innan leveransen kan gå vidare.';
   elsif p->>'granskning'<>'klar' then
-    ansvarig:='Gemini';blockerare:=case when p->>'granskning'='fynd' then 'Granskningsfynd återstår' else 'Blockerad av granskning' end;
+    ansvarig:=case when p->>'granskning'='fynd' then 'Zeus' else 'Gemini' end;
+    blockerare:=case when p->>'granskning'='fynd' then 'Granskningsfynd återstår' else 'Blockerad av granskning' end;
     nasta:='Gemini granskar exakt head. Zeus rättar höga/kritiska fynd och begär omgranskning.';
   elsif p->>'ci'<>'gron' or not (p->>'redo')::boolean then
     blockerare:='Kontroller eller beroenden återstår';nasta:='Zeus slutför CI och synkar basgrenen; därefter nytt exakt granskningsunderlag.';

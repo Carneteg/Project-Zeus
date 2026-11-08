@@ -157,7 +157,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   assert(alerts.includes('0 behöver min åtgärd'), 'åtgärdstalet följer läst underlag, inte lösa beslutsobjekt eller larm');
   assert(alerts.includes('2 larm'), 'alarms remain visible in the main overview');
   assert.equal(links(alerts).filter(href => href === '#beslut').length, 1, 'larm har kvar länken till beslutskön');
-  assert.equal(links(alerts).filter(href => href === '#ckAtgarder').length, 1, 'åtgärder leder till det verifierade underlaget');
+  assert.equal(links(alerts).filter(href => href === '#cockpit').length, 1, 'åtgärder leder till det verifierade underlaget');
   const onlyAlerts = api.overview({ ...fresh, beslut: [{id:'alarm-1'}], larm: new Set(['alarm-1']) });
   assert(onlyAlerts.includes('1 larm'), 'alarm-only queue is never silently empty');
   assert(rendered.includes('--ck-width:100%') && rendered.includes('--ck-min-width:620px'), 'base zoom emits supported CSS lengths');
