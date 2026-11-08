@@ -55,7 +55,11 @@ function maHTML(){return '<div class="ma-heading"><div><h2>Modellanslutningar</h
  +(maState.rows===null?'<p role="status">'+(maState.error?'Ingen verifierad anslutningsstatus.':'Läser anslutningar…')+'</p>':maState.rows.length?'<div class="ma-grid">'+maState.rows.map(r=>maCard(r,!!maState.error)).join('')+'</div>':'<p>Inga drabbade anslutningar rapporterade.</p>');}
 function maFocus(){const e=document.activeElement,d=e?.dataset;return d&&MA_UUID.test(d.maId||'')&&['reason','balance','reset_at'].includes(d.maField)?{id:d.maId,field:d.maField,start:e.selectionStart,end:e.selectionEnd}:null;}
 function maRestoreFocus(mark){if(!mark)return;const e=$('modellanslutningar')?.querySelector?.('[data-ma-id="'+mark.id+'"][data-ma-field="'+mark.field+'"]');if(e&&!e.disabled){e.focus?.();try{if(Number.isInteger(mark.start))e.setSelectionRange?.(mark.start,mark.end);}catch{}}}
-function maMount(){if(!maActive())return;const vy=$('vy');if(!vy)return;const focus=maFocus();let box=$('modellanslutningar');if(!box){box=document.createElement('section');box.id='modellanslutningar';box.className='kort ma-section';box.setAttribute('aria-label','Modellanslutningar');vy.appendChild(box);}const html=maHTML();if(box.innerHTML!==html){box.innerHTML=html;maRestoreFocus(focus);}}
+function maToggle(e){const id=e.target?.dataset?.maEdit;if(MA_UUID.test(id||''))maDraft(id).open=!!e.target.open;}
+function maMount(){if(!maActive())return;const vy=$('vy');if(!vy)return;const focus=maFocus();let box=$('modellanslutningar');if(!box){box=document.createElement('section');box.id='modellanslutningar';box.className='kort ma-section';box.setAttribute('aria-label','Modellanslutningar');vy.appendChild(box);}
+ // toggle bubblar inte. Fånga bara på det egna kortområdet, även när routern återställt HTML ur minnet.
+ if(!box.__maToggleBound&&typeof box.addEventListener==='function'){box.addEventListener('toggle',maToggle,true);box.__maToggleBound=true;}
+ const html=maHTML();if(box.innerHTML!==html){box.innerHTML=html;maRestoreFocus(focus);}}
 async function maRead(){
  if(typeof sb==='undefined'||!sb?.auth?.getSession){maState.error=true;maMount();return;}
  if(maState.inflight)return maState.inflight;
@@ -112,7 +116,6 @@ async function maAction(id,action){
 if(typeof document!=='undefined'){
  document.addEventListener('input',e=>{const t=e.target;if(t?.dataset?.maField&&MA_UUID.test(t.dataset.maId||'')){const d=maDraft(t.dataset.maId);if(['reason','balance','reset_at'].includes(t.dataset.maField))d[t.dataset.maField]=String(t.value);}});
  document.addEventListener('change',e=>{const t=e.target;if(t?.dataset?.maField==='reason'&&MA_UUID.test(t.dataset.maId||''))maDraft(t.dataset.maId).reason=String(t.value);});
- document.addEventListener('toggle',e=>{const id=e.target?.dataset?.maEdit;if(MA_UUID.test(id||''))maDraft(id).open=!!e.target.open;},true);
  document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-ma-action],[data-ma-refresh]');if(!b||b.disabled)return;if(b.hasAttribute('data-ma-refresh'))void maRead();else void maAction(b.dataset.maId,b.dataset.maAction);});
 }
 if(typeof sb!=='undefined'&&sb.auth?.onAuthStateChange)sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'&&maState.owner&&session?.user?.id!==maState.owner)maClear();});
