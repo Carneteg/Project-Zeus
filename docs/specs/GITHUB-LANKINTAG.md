@@ -123,7 +123,10 @@ Kopieringsförslag kräver betrodd filspecifik licensverifierare. Den gamla
 Scout-verifieraren täcker ännu inte BSD/ISC; den får inte kringgås med en
 modellgenererad proof-dict. Inga funktioner är exponerade som modellverktyg.
 
-Första exekverbara scanunderlaget stöder konservativ Python samt datafiler.
+Första exekverbara scanunderlaget stöder Python-hjälpkod utan importer,
+attributanrop, externa callbacks eller klasser, samt datafiler. Modulers
+interna export av sys/os är inte en säker gräns. En framtida körväg måste
+också binda JSON-indata/-utdata och en separat nätverksfri process.
 JavaScript/TypeScript/native code stoppas som ej stödd tills en separat
 granskad scanner/körmiljö finns. Detta är en redovisad implementationslucka,
 inte en omklassificering av beställningen eller ett krav på ramverksbyte.

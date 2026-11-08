@@ -170,11 +170,22 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(r.executable_findings("notes.MD", "a note"), [])
         self.assertIn("dynamic_code", r.executable_findings("pure.Py", "eval('1')"))
 
-    def test_only_explicit_pure_submodules_are_allowed(self):
-        self.assertEqual(r.executable_findings("pure.py", "from collections.abc import Iterable"), [])
-        for text in ["import re._compiler", "from re import _compiler", "from math import *", "from .collections import abc"]:
+    def test_first_module_lane_rejects_imports_and_attribute_calls(self):
+        for text in ["from collections.abc import Iterable", "import re._compiler", "from re import _compiler", "from math import *", "from .collections import abc"]:
             self.assertIn("unapproved_import", r.executable_findings("pure.py", text))
         self.assertIn("dynamic_code", r.executable_findings("pure.py", "import re\nx = re._compiler"))
+
+    def test_allowed_module_escape_and_indirect_call_are_blocked(self):
+        # Scanner input only; never execute these upstream payloads.
+        for text in ["import enum\nenum.sys.modules['os'].system('clear')",
+                     "from enum import sys as s\ns.modules['os'].system('clear')",
+                     "def fn(callback):\n    return callback('clear')"]:
+            self.assertTrue(r.executable_findings("pure.py", text), text)
+
+    def test_secret_labels_in_json_yaml_and_short_values_are_blocked(self):
+        for text in ['{"api_key": "example-key-value"}', 'api_key: example-key-value',
+                     'api_key = "x"', '{"access_token":"short"}']:
+            self.assertIn("secret_detected", r.executable_findings("data.json", text))
 
     def test_lifecycle_scripts_never_run_and_are_blocked(self):
         with patch("subprocess.run", side_effect=AssertionError("must not execute")):

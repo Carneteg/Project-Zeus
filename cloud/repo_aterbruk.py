@@ -31,14 +31,18 @@ MAX_FILES = 100
 MAX_TOTAL = 2_000_000
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 SECRET_PATH = re.compile(r"(^|/)(\.env(?:\..*)?|\.npmrc|\.netrc|credentials?\.json|id_rsa.*|id_ed25519.*)$|secret|credential|\.(pem|key|p12|pfx|jks|keystore)$", re.I)
-SECRET_TEXT = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16})\b|(?:password|api[_-]?key|access[_-]?token|client[_-]?secret)\s*[:=]\s*['\"][^'\"\n]{8,}['\"]", re.I)
+SECRET_TEXT = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16})\b|(?<![\w])['\"]?(?:password|api[_-]?key|access[_-]?token|client[_-]?secret|service[_-]?role[_-]?key|authorization|token)['\"]?\s*[:=]\s*(?:['\"][^'\"\r\n]+['\"]|[^\s,'\"}\]#]+)", re.I)
 INSTALL_NAMES = frozenset({"setup.py", "setup.sh", "install.sh", "postinstall.js", "preinstall.js", "makefile", "dockerfile"})
 MANIFESTS = frozenset({"package.json", "pyproject.toml", "setup.cfg", "cargo.toml", "go.mod", "composer.json", "gemfile", "requirements.txt"})
 LIFECYCLE = frozenset({"preinstall", "install", "postinstall", "prepare", "prepublish", "prepublishOnly"})
 NETWORK = re.compile(r"\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|axios|requests|urllib|httpx|aiohttp|socket|webbrowser|curl|wget|net|https?|dns|grpc)\b", re.I)
 # Conservative executable subset for a Zeus-cell module. Unknown language or
 # dynamic access is a stop, not an assertion that a regex proves code safe.
-PURE_IMPORTS = frozenset({"math", "decimal", "fractions", "statistics", "string", "re", "itertools", "functools", "collections", "collections.abc", "operator", "enum", "dataclasses", "typing"})
+# No module import is a proven pure boundary: even enum exposes sys. Keep
+# the first executable lane to local arithmetic/collection helpers. A later
+# executor must also enforce JSON-only inputs/outputs and a network-free
+# process; this scanner is never itself execution authorization.
+SAFE_CALLS = frozenset({"abs", "all", "any", "bool", "chr", "dict", "divmod", "enumerate", "float", "int", "len", "list", "max", "min", "ord", "pow", "range", "round", "set", "sorted", "str", "sum", "tuple", "zip"})
 DYNAMIC = frozenset({"eval", "exec", "compile", "__import__", "getattr", "setattr", "delattr", "globals", "locals", "vars", "open", "input", "breakpoint", "help", "dir", "type", "object", "memoryview"})
 
 
@@ -210,16 +214,18 @@ def executable_findings(path, text, own_cell=True):
             tree = ast.parse(text)
         except (SyntaxError, RecursionError):
             return sorted(set(findings + ["unparseable_code"]))
+        local_functions = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
-                modules = [n.name for n in node.names] if isinstance(node, ast.Import) else [node.module or ""]
-                if (any(m not in PURE_IMPORTS for m in modules)
-                        or any(n.name.startswith("_") or n.name == "*" for n in node.names)
-                        or (isinstance(node, ast.ImportFrom) and node.level)):
-                    findings.append("unapproved_import")
+                findings.append("unapproved_import")
             if isinstance(node, ast.Name) and (node.id in DYNAMIC or node.id.startswith("__")):
                 findings.append("dynamic_code")
-            if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
+            if isinstance(node, ast.Attribute):
+                findings.append("dynamic_code")
+            if isinstance(node, ast.Call) and (not isinstance(node.func, ast.Name)
+                                              or node.func.id not in SAFE_CALLS | local_functions):
+                findings.append("dynamic_code")
+            if isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef)):
                 findings.append("dynamic_code")
     elif own_cell and PurePosixPath(path).suffix.lower() not in (".json", ".txt", ".md"):
         # The first safe executable lane is Python. JS/TS/native code needs a
@@ -297,6 +303,8 @@ def verify_card(card, open_need_ids, candidates_for_need):
             raise ReuseError("invalid_assessment")
     if any(not path_ok(p) for p in card["files"]):
         raise ReuseError("invalid_path")
+    if len(card["files"]) != len(set(card["files"])) or len(card["files"]) > MAX_FILES:
+        raise ReuseError("invalid_file_set")
     if card["level"] != "study" and (not card["files"] or not card["replaced_code"]):
         raise ReuseError("missing_replacement")
     if not isinstance(card["maintenance_risk"], str) or not card["maintenance_risk"].strip():
@@ -318,9 +326,9 @@ def import_plan(reader, card, *, license_check, answer, reason="", open_need_ids
     if reader.sha != card["sha"] or reader.link.repo != card["repo"]:
         raise ReuseError("source_changed")
     if answer == "no":
-        return {"outcome": decision_outcome(card["relevant"], card["level"], answer, reason, []), "files": {}}
+        return {"outcome": decision_outcome(card["relevant"], card["level"], answer, reason, []), "receipt": None, "files": {}}
     if card["level"] == "study":
-        return {"outcome": decision_outcome(card["relevant"], "study", answer, reason, []), "files": {}}
+        return {"outcome": decision_outcome(card["relevant"], "study", answer, reason, []), "receipt": None, "files": {}}
     findings = []
     selected = card["files"]
     if len(selected) != len(set(selected)) or not 1 <= len(selected) <= MAX_FILES:
