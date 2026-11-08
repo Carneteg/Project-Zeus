@@ -2473,6 +2473,28 @@ class Incidentverktyg266(unittest.TestCase):
         self.assertIn("create or replace function zeus_selftest_incidentverktyg_266()", self.sql)
         self.assertIn('"$DIR/incidentverktyg_266.sql"', (REPO / "tests" / "db" / "selftest.sh").read_text(encoding="utf-8"))
 
+    def test_openai_verktygslistan_ar_exakt_samma_i_vaxeln_och_sql(self):
+        core = (REPO / "supabase" / "functions" / "vaxel" / "core.ts").read_text(encoding="utf-8")
+        ts = re.search(
+            r"OPENAI_CHAT_VERKTYG:\s*Record<string,\s*string>\s*=\s*\{([^}]*)\}",
+            core,
+            re.S,
+        )
+        self.assertIsNotNone(ts)
+        ts_models = set(re.findall(r'"([^"]+)"\s*:', ts.group(1)))
+        gate = re.search(
+            r"create or replace function zeus_utredning_verktygskompatibel\(.*?\$\$(.*?)\$\$;",
+            self.sql,
+            re.S,
+        )
+        self.assertIsNotNone(gate)
+        sql_list = re.search(r"p_model\s*=\s*any\(array\[([^\]]*)\]::text\[\]\)", gate.group(1))
+        self.assertIsNotNone(sql_list)
+        sql_models = set(re.findall(r"'([^']+)'", sql_list.group(1)))
+        self.assertEqual(ts_models, sql_models)
+        comment = core[core.rfind("/**", 0, ts.start()):ts.start()]
+        self.assertIn("zeus_utredning_verktygskompatibel", comment)
+
     def test_worker_binder_skrivskyddat_underlag_utan_modellanrop_vid_fel(self):
         worker = (REPO / "worker_v1_2.py").read_text(encoding="utf-8")
         self.assertIn('[TEXTLÄGE] [KLASS:skriva] [UTREDNING ', worker)
