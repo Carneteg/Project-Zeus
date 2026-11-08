@@ -1,5 +1,7 @@
 # Project Zeus
 
+> **Veckouppdrag punkt 4, byggd kandidat:** migration 271 rättar fixturerna i de tio röda testsviterna. Samtliga testnamn och 152 kontrollfall bevaras. SQL/CI, Gemini, Supabase-gren och godkänd drift återstår; nattens 144/154 är oförändrat driftbevis. Se [testrapporten](docs/reviews/SJALVTESTER-271-2026-11-08.md).
+
 > **Leverantörsfel, byggd rättning 2026-11-08 (ej driftsatt):** Växeln bevarar saldofel (402), nyckelfel
 > (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
 > utredningsförsök vid dessa säkra avvisningar; befintligt databassvep väljer nästa modell inom samma
@@ -174,4 +176,5 @@ en pågående hämtning. En layoutorsakad scroll-reset när innehållet ersätts
 senaste position. Regressionen körs genom navigationsprovet och ett isolerat Chrome-prov i CI.
 Versionsbindning, provomfattning och driftsättningsgräns står i
 [leveransbeskrivningen](docs/reviews/OMRITNING-INFLIGHT-2026-11-08.md).
+
 

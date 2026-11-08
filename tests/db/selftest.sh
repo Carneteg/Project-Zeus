@@ -86,6 +86,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
+# Veckopunkt 4: samtliga tio sviter och oförändrade orelaterade data.
+$Q -d "$DB" -f "$DIR/sjalvtest_isolering_271.sql"
+
 # Regression 159: exercise the real trigger as the same role used by the Edge Function.
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
 $Q -d "$DB" -f "$DIR/governance_acl_163.sql"
@@ -323,4 +326,5 @@ if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
 # 267: actual owner/server/anon identities, no receipt writes.
 $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 exit $fail
+
 
