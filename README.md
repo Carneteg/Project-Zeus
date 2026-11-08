@@ -1,5 +1,11 @@
 # Project Zeus
 
+> **Leverantörsfel, byggd rättning 2026-11-08 (ej driftsatt):** Växeln bevarar saldofel (402), nyckelfel
+> (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
+> utredningsförsök vid dessa säkra avvisningar; befintligt databassvep väljer nästa modell inom samma
+> försöksgräns. Vanliga 429-fel behåller ordinarie väntande återförsök. Merge, oberoende granskning,
+> publicering av Växeln och nytt liveprov återstår. Inga krediter fylls på och inga nycklar ändras.
+
 > **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 10 000 kr i månaden (migration 255), är det enda penningtaket.
 >
 > **Styrande uppdrag: [Zeus v2.0](docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version, och AUTONOMI.md före båda.
@@ -152,3 +158,4 @@ Befintliga #642/266 avgränsas till verktygskompatibelt modellval och ett CI-kon
 modellista. Den är inte i drift. Leverantörernas faktiska bortfall, daterad fördelning och kvarvarande
 Supabase-gren-/gransknings-/ägargrindar står i
 [rotorsaksunderlaget](docs/reviews/LEVERANTORSBORTFALL-2026-11-08.md).
+
