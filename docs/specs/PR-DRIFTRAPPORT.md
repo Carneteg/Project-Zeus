@@ -65,10 +65,17 @@ schema och dess attestering binds till körningens ID/SHA och starttid.
 Artefaktens GitHub-redirect följs en gång till tillåten HTTPS-lagring, utan
 Authorization-header. Signerade URL:er och svarskroppar loggas aldrig.
 
+Vid publiceringsfel skrivs bara en fast operationsetikett och en fast felkategori.
+Det går att skilja exempelvis underlagsläsning från kommentarskrivning utan att
+logga undantagstext, tokens, råa svar eller signerade URL:er.
+
 Endast en kommentar med rätt markör **och** verifierad `github-actions[bot]`-
 identitet uppdateras. Mänskliga markörkopior skrivs inte över. Äldre källkörning
 får inte ersätta nyare. Senaste källmetadata och aktuell PR-head kontrolleras
 omedelbart före skrivning; ändrad head lämnas åt nästa synkroniseringshändelse.
+Om all källhistorik har tagits bort ersätts även en befintlig rapport med uttryckligt
+okänt läge, efter ny kontroll av att ingen källkörning finns. Den situationen är
+inte ett äldre kvitto och får inte låsa kvar en tidigare positiv rapport.
 
 ## Aktiveringsgrind
 

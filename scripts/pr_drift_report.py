@@ -26,6 +26,9 @@ UUID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\Z")
 UTC = dt.timezone.utc
 MAX_ZIP = 512000
 MAX_JSON = 256000
+STAGES = {"forvillkor", "lasunderlag", "pr_lista", "pr_lasning", "kommentarlista",
+          "kallomkontroll", "headomkontroll", "kommentarskrivning"}
+STAGE = "forvillkor"
 
 
 class Invalid(ValueError):
@@ -35,6 +38,12 @@ class Invalid(ValueError):
 def require(condition):
     if not condition:
         raise Invalid("Kontrollen av rapportunderlaget misslyckades")
+
+
+def stage(value):
+    global STAGE
+    require(value in STAGES)
+    STAGE = value
 
 
 def positive(value):
@@ -288,14 +297,18 @@ def fingerprint(run):
 
 
 def publish(api, now):
+    stage("lasunderlag")
     run, receipt, message = source_report(api, now)
     count = 0
+    stage("pr_lista")
     for item in api.pages("/pulls?state=open&base=main"):
         number = positive(item.get("number"))
+        stage("pr_lasning")
         pr = api.request(f"/pulls/{number}")
         if not target(pr):
             continue
         body = render(pr, run, receipt, message, now)
+        stage("kommentarlista")
         comments = api.pages(f"/issues/{number}/comments")
         owned = [c for c in comments if c.get("body", "").startswith(MARKER + "\n")
                  and c.get("user", {}).get("id") == 41898282
@@ -305,9 +318,13 @@ def publish(api, now):
             prior = re.search(r"<!-- source:(\d+):(\d+) -->", owned[0]["body"])
             require(prior is not None)
             current = (run["id"], run["run_attempt"]) if run else (0, 0)
-            require(tuple(map(int, prior.groups())) <= current)
+            # Removed run history is an explicit UNKNOWN state, not an older receipt.
+            if run is not None:
+                require(tuple(map(int, prior.groups())) <= current)
         # Recheck metadata immediately before mutation. All triggers share concurrency.
+        stage("kallomkontroll")
         require(fingerprint(latest_run(api)) == fingerprint(run))
+        stage("headomkontroll")
         fresh = api.request(f"/pulls/{number}")
         if not target(fresh) or fresh["head"]["sha"] != pr["head"]["sha"]:
             continue  # The next synchronize event fans out and repairs this PR too.
@@ -315,14 +332,17 @@ def publish(api, now):
             if owned[0]["body"] == body:
                 continue
             comment_id = positive(owned[0].get("id"))
+            stage("kommentarskrivning")
             api.request(f"/issues/comments/{comment_id}", "PATCH", {"body": body})
         else:
+            stage("kommentarskrivning")
             api.request(f"/issues/{number}/comments", "POST", {"body": body})
         count += 1
     return count
 
 
 def main():
+    stage("forvillkor")
     require(os.environ.get("GITHUB_REPOSITORY") == REPO
             and os.environ.get("GITHUB_REF") == "refs/heads/main"
             and os.environ.get("GITHUB_EVENT_NAME") in
@@ -331,10 +351,20 @@ def main():
     print(f"Driftrapport publicerad på {count} PR.")
 
 
-if __name__ == "__main__":
+def entrypoint():
     try:
         main()
-    except Exception:
+        return 0
+    except Exception as exc:
         # No raw exception: it could contain Authorization, a signed URL or free DB text.
-        print("Driftrapporten kunde inte publiceras säkert. Kontrollera arbetsflödet.", file=sys.stderr)
-        sys.exit(1)
+        category = {Invalid: "kontroll", urllib.error.URLError: "transport",
+                    TimeoutError: "timeout", ValueError: "format", KeyError: "format",
+                    TypeError: "format"}.get(type(exc), "internt")
+        safe_stage = STAGE if STAGE in STAGES else "forvillkor"
+        print(f"Driftrapporten kunde inte publiceras säkert. Steg={safe_stage}; kategori={category}.",
+              file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(entrypoint())

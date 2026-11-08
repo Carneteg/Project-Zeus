@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import unittest
 from unittest.mock import patch
@@ -267,6 +268,35 @@ class PublishTests(unittest.TestCase):
         self.assertIn("Ingen läsning", api.writes[0][2]["body"])
         self.assertIn("okänt", api.writes[0][2]["body"])
 
+    def test_removed_run_history_replaces_existing_report_with_unknown(self):
+        api = FakeAPI()
+        api.run = None
+        api.comments = [self.owned(m.MARKER + "\n<!-- source:42:1 -->\nprevious receipt")]
+        self.assertEqual(m.publish(api, NOW), 1)
+        self.assertEqual(api.writes[0][:2], ("/issues/comments/987", "PATCH"))
+        self.assertIn("Ingen läsning", api.writes[0][2]["body"])
+        self.assertNotIn("previous receipt", api.writes[0][2]["body"])
+
+    def test_safe_failure_diagnosis_distinguishes_read_and_write_without_details(self):
+        for fail_write, expected_stage in [(False, "lasunderlag"), (True, "kommentarskrivning")]:
+            api = FakeAPI()
+            request = api.request
+            def failing(path, method="GET", body=None, archive=False):
+                if (method != "GET") == fail_write:
+                    raise ValueError("Bearer private-token https://signed.example/?secret=value")
+                return request(path, method, body, archive)
+            api.request = failing
+            error = io.StringIO()
+            env = {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/heads/main",
+                   "GITHUB_EVENT_NAME": "workflow_dispatch", "ZEUS_REPORT_GITHUB_TOKEN": "test-token"}
+            with self.subTest(fail_write=fail_write), patch.dict(os.environ, env, clear=True), \
+                    patch.object(m, "GitHub", return_value=api), patch.object(m.sys, "stderr", error):
+                self.assertEqual(m.entrypoint(), 1)
+            self.assertIn("Steg=" + expected_stage, error.getvalue())
+            self.assertIn("kategori=format", error.getvalue())
+            for secret in ("private-token", "https://", "Bearer", "secret=value"):
+                self.assertNotIn(secret, error.getvalue())
+
     def test_guard_rejects_pr_context_before_network(self):
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/pull/1/merge",
                                     "GITHUB_EVENT_NAME": "pull_request"}, clear=True), patch.object(m, "GitHub") as api:
@@ -276,6 +306,21 @@ class PublishTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
+    def assert_checkout_hardened(self, text):
+        # Inspect each actual step, not occurrences in comments or other steps.
+        steps = list(re.finditer(r"^( +)- (?:uses|name):.*$", text, re.MULTILINE))
+        checkouts = 0
+        for index, step in enumerate(steps):
+            if not re.fullmatch(r" +- uses: actions/checkout@[a-f0-9]{40}", step[0]):
+                continue
+            checkouts += 1
+            block = text[step.start():steps[index + 1].start() if index + 1 < len(steps) else len(text)]
+            indent = re.escape(step[1] + "    ")
+            self.assertRegex(block, r"(?m)^" + indent + r"ref: \$\{\{ github\.sha \}\}$")
+            self.assertRegex(block, r"(?m)^" + indent + r"persist-credentials: false$")
+        self.assertGreater(checkouts, 0)
+        self.assertEqual(checkouts, len(re.findall(r"^ +- uses: actions/checkout@", text, re.MULTILINE)))
+
     def test_token_is_stripped_on_artifact_redirect(self):
         api = m.GitHub("test-private-token")
         seen = []
@@ -309,13 +354,22 @@ class TransportTests(unittest.TestCase):
         text = (ROOT / ".github/workflows/zeus-pr-drift-report.yml").read_text()
         self.assertIn("pull_request_target:", text)
         self.assertIn("workflow_run:", text)
-        self.assertIn("ref: ${{ github.sha }}", text)
-        self.assertIn("persist-credentials: false", text)
+        self.assert_checkout_hardened(text)
         self.assertIn("issues: write", text)
         self.assertIn("actions: read", text)
         self.assertIn("pull-requests: read", text)
         for forbidden in ("secrets.", "id-token:", "actions: write", "contents: write", "pull_request.head", "github.event."):
             self.assertNotIn(forbidden, text)
+
+    def test_checkout_guard_rejects_removed_hardening_even_with_decoy_text(self):
+        text = (ROOT / ".github/workflows/zeus-pr-drift-report.yml").read_text()
+        for remove in ("          ref: ${{ github.sha }}\n", "          persist-credentials: false\n"):
+            mutated = text.replace(remove, "") + "\n# " + remove.strip() + "\n"
+            with self.subTest(remove=remove), self.assertRaises(AssertionError):
+                self.assert_checkout_hardened(mutated)
+        extra = text + "\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n"
+        with self.assertRaises(AssertionError):
+            self.assert_checkout_hardened(extra)
 
 
 if __name__ == "__main__":
