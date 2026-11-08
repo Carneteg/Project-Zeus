@@ -161,9 +161,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: "2.5.6"
+      - name: Deno 2.5.6 från officiellt npm-paket, låst SHA-512
+        run: python3 scripts/install_ci_deno.py
       - name: Typkontroll
         run: deno check supabase/functions/vaxel/index.ts
       - name: Deno-tester mot kontraktet

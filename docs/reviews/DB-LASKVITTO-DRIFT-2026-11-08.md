@@ -102,3 +102,10 @@ kräva exakt 500/P0002 och den fasta saknas-texten, aldrig ett allmänt serverfe
 Ett regressionsprov kräver fortsatt stopp för andra 500-fel. Migrationens SQL,
 hash och behörighetsgränser ändras inte. De sista parameterproven återstår vid
 denna anteckning. Produktionens 267 och flagga är fortfarande oförändrade.
+
+Deno-nedladdningen gav åter HTTP 504 i #656:s första CI-försök och dess
+omkörning. Därför byts bara installationssteget till Denos officiella
+@deno/linux-x64-glibc 2.5.6 på npm. Hela arkivet verifieras mot en låst SHA-512
+innan enbart binären läses ut; inga npm-installationsskript körs. Binärens
+faktiska version verifierades lokalt som 2.5.6. Alla obligatoriska typkontroller
+och testkommandon lämnas oförändrade och krävs på den nya slutheaden.
