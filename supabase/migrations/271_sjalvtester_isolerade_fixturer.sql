@@ -4586,20 +4586,29 @@ declare
   fixture_rotar int; fixture_dagar int; fixture_status text; fixture_lardom bigint; fixture_prior_verified boolean;
   fixture_before_ids bigint[]; fixture_before_today int; fixture_new int; fixture_pending int; fixture_today int;
   fixture_prior_proposal jsonb;
+  fixture_valid_before bigint[];
   steg_lista text[] := array['tester', 'granskning', 'visuell', 'rokprov', 'efterkontroll', 'publicering', 'leverans'];
   kat_lista text[] := array['tester_roda', 'granskning_underkand', 'visuell', 'rokprov', 'efterkontroll', 'publicering', 'nya_hoppningar'];
 begin
-  -- 1. Beslutsunderlaget: idempotent, maskerat, läget av utan lärdomar ger otillräcklig evidens.
+  -- 1. Beslutsunderlaget: idempotent och maskerat; befintliga giltiga lärdomar är baslinjen.
   msg := null;
   begin
     -- 109: läget av sätts inom det rullade blocket; ägarens val påverkar inte testet.
     perform set_config('request.jwt.claims', '', true);
     update zeus_installningar set varde = '"av"' where nyckel = 'larande.modellval';
+    select coalesce(array_agg(id), '{}'::bigint[]) into fixture_valid_before
+      from zeus_lardomar where status = 'verifierad' and giltig_till > now() and uppgiftsklass = 'bygge';
     tid := zeus_gr_test_bygge(20);
     perform set_config('request.jwt.claims', agent_claims, true);
     svar := zeus_beslut_registrera(tid, 'bygge', 2, 'medel', 'Bygge enligt omfattningen; nyckel sk-ant-api03-SYNTETISKT0123456789');
-    if svar ->> 'id' is null or svar ->> 'lage' <> 'av' or svar ->> 'evidens' <> 'otillracklig'
-       or jsonb_array_length(svar -> 'lardomar') <> 0 or svar -> 'rekommendation' <> 'null'::jsonb then
+    if svar ->> 'id' is null or svar ->> 'lage' is distinct from 'av'
+       or svar ->> 'evidens' is distinct from case when cardinality(fixture_valid_before) > 0 then 'tillracklig' else 'otillracklig' end
+       or jsonb_array_length(svar -> 'lardomar') is distinct from least(5, cardinality(fixture_valid_before))
+       or exists (select 1 from jsonb_array_elements(svar -> 'lardomar') l
+                  where not ((l ->> 'id')::bigint = any(fixture_valid_before)))
+       or (select count(distinct (l ->> 'id')::bigint) from jsonb_array_elements(svar -> 'lardomar') l)
+          is distinct from jsonb_array_length(svar -> 'lardomar')::bigint
+       or svar -> 'rekommendation' is distinct from 'null'::jsonb then
       msg := 'första beslutet blev ' || svar::text;
     elsif zeus_beslut_registrera(tid, 'bygge', 2, 'medel', 'igen') ->> 'id' is not null then
       msg := 'samma försök fick två beslutsunderlag';

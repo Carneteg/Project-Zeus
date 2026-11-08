@@ -90,7 +90,7 @@ if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$upp
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
 db271="${DB}_271_$$"
 createdb --template="$DB" -- "$db271"
-if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql"; then
+if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql"; then
   dropdb --if-exists -- "$db271"
 else
   status271=$?

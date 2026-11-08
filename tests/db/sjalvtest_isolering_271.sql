@@ -40,7 +40,7 @@ begin
     where n.nspname in ('public','vault') and c.relkind in ('r','p')
     order by n.nspname,c.relname
   loop
-    execute format($hash271$select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from %I.%I t$hash271$,
+    execute format($hash271$select md5(coalesce(jsonb_agg(to_jsonb(t.*) order by to_jsonb(t.*)::text)::text,'null')) from %I.%I t$hash271$,
                    rel.nspname,rel.relname) into fingerprint;
     resultat := resultat || jsonb_build_object(rel.nspname || '.' || rel.relname,fingerprint);
   end loop;
@@ -53,6 +53,7 @@ create temp table snapshot271 as select value from snapshot_view_271;
 create temp table resultat271(funktion text,test text,ok boolean,detalj text);
 do $run271$
 declare r record; n int; k int; bad text; expected_snapshot jsonb; current_snapshot jsonb; failures text[] := array[]::text[];
+  expected_claims text := coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}');
 begin
   select value into expected_snapshot from snapshot271;
   for r in select * from (values
@@ -67,6 +68,7 @@ begin
     exception when others then
       insert into resultat271 values(r.fn,'SQL execution',false,sqlerrm);
     end;
+    perform set_config('request.jwt.claims',expected_claims,true);
     select value into current_snapshot from snapshot_view_271;
     if current_snapshot is distinct from expected_snapshot then
       select string_agg(key,', ' order by key) into bad
