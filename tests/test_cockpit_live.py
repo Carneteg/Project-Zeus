@@ -44,6 +44,7 @@ function data(){
  const P1=U(9),P2=U(10),P3=U(11),P4=U(12);
  const v=(i,prov,model,klass,status,kost,m,task)=>({id:U(100+i),workspace_id:U(50),task_id:task||null,klass,provider:prov,model,tier:null,steg:1,kritisk:false,topp:false,status,tokens_in:100,tokens_out:50,kostnad_sek:kost,godkand:status==='klar',latency_ms:900,fel:status==='fel'?'timeout':null,exekverare:'moln',prompt_version:null,trace_id:null,idempotency_key:null,created_at:min(m),updated_at:min(m),cache_las_tokens:null,cache_skriv_tokens:null});
  return {
+  board_projects:[{id:U(99),slug:'project-zeus'}],
   zeus_vaxel_log:[v(1,'anthropic','claude-modell','koda','klar',1.25,3),v(2,'mistral','mistral-large','research','klar',0.4,4),v(3,'moonshot','kimi-k3','granska','klar',0.3,6),v(4,'gemini_vertex_eu','gemini-3-pro','research','klar',0.2,9),v(5,'openai','codex','koda','fel',0,60*30)],
   zeus_kostnadsposter:[{kalla:'ai',post_id:U(101),tid:min(3),belopp_sek:1.25,workspace_id:U(50),project_id:P1,i_budget:true},{kalla:'ai',post_id:U(103),tid:min(6),belopp_sek:0.3,workspace_id:U(50),project_id:P2,i_budget:true}],
   zeus_modell_budget_status:[['anthropic',900,310],['mistral',600,120],['moonshot',500,40],['gemini_vertex_eu',400,60],['openai',300,300]].map(([p,t,f])=>({provider:p,model:'x',sek_per_mtok_in:1,sek_per_mtok_out:1,prognos_liten_sek:null,prognos_stor_sek:null,tak_sek_manad:t,forbrukat_manad_sek:f,kvar_manad_sek:t-f})),
@@ -304,6 +305,7 @@ class CockpitLive(unittest.TestCase):
         p.wait_for_selector('#ckSkal')
         p.evaluate("""() => { const D=window.__ckD,U=window.__ckU,min=m=>new Date(Date.now()-m*60000).toISOString(),Z=U(14),r=D.zeus_projekt_status[0];
           D.zeus_projekt_status.push({...r,project_id:Z,namn:'Zeus',status:'aktiv',fas:'Bygge'});
+          D.board_projects=[{id:Z,slug:'project-zeus'}];
           D.zeus_projekt_infrastruktur=[{project_id:Z,slug:'project-zeus',repo:'Carneteg/Project-Zeus',team_id:'',status:'klar',retry_at:r.startad,created_at:r.startad,service:null,code:null,repo_id:null,repo_sha:null,vercel_project:null,checked_at:null,hinder:null,http_status:null}];
           D.agent_tasks=[window.__ckTask(U(801),U(9),'Bygg företagsmatchningen'),window.__ckTask(U(802),U(9),'Granska sökningens grundfilter'),window.__ckTask(U(803),Z,'Verifiera leveransens status')];
           D.agent_events=D.agent_tasks.map(t=>window.__ckEvent(t.id));
@@ -602,7 +604,8 @@ class CockpitLive(unittest.TestCase):
                 p.click('[data-ck-flik="projekt"]')
                 p.evaluate("""() => { const D = window.__ckD, U = window.__ckU, Z = U(14), r = D.zeus_projekt_status[0];
                     D.zeus_projekt_status.push({...r, project_id: Z, namn: 'Zeus', status: 'pausad', fas: 'Pausat'});
-                    D.zeus_projekt_infrastruktur = [{project_id: Z, slug: 'project-zeus', repo: 'Carneteg/Project-Zeus', team_id: '', status: 'klar', retry_at: r.startad, created_at: r.startad, service: null, code: null, repo_id: null, repo_sha: null, vercel_project: null, checked_at: null, hinder: null, http_status: null}];
+                    D.board_projects = [{id:Z,slug:'project-zeus'}];
+                    D.zeus_projekt_infrastruktur = [{project_id: Z, slug: 'project-zeus', repo: 'Carneteg/Project-Zeus', team_id: '', status: 'klar', retry_at: r.startad, created_at: r.startad, service: null, code: null,repo_id: null, repo_sha: null, vercel_project: null, checked_at: null, hinder: null, http_status: null}];
                     D.puls.push({...D.puls[3], project_id: Z, projekt: 'Zeus', delar: 5, klara: 1});
                     // Tre projekt i IDÉ, ett med långt namn (22 tecken ritas): etiketterna får inte nå satelliten.
                     D.zeus_projekt_status.push({...r, project_id: U(15), namn: 'Ett mycket långt idénamn med svans', fas: 'Idé'},
