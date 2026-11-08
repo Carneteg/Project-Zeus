@@ -199,6 +199,41 @@ def hitta_pr(gh, sha):
 
 # ---------------------------------------------------------------- 246: bedömningen
 
+def c_listforslag():
+    """Veckopunkt 2: beredningsunderlag, aldrig ett tillstånd eller en aktiveringsväg.
+
+    c_orsak/c_traffar och alla mergevägar använder fortsatt de gamla reglerna.
+    #645 måste först bevisas i drift; native review-läsning ensam räcker inte.
+    En framtida aktivering kräver separat C-listad kodändring och ägarbeslut.
+    Inga flaggor, miljövariabler, credentials eller inkommande kvitton aktiverar
+    detta förslag. Nyckelförbudet i veckomandatet gäller fortfarande.
+    """
+    return {
+        "veckopunkt": 2,
+        "status": "inaktivt_forslag",
+        "gallande_klassning": "befintlig_c_lista",
+        "skyddade_filer": [
+            "docs/zeus/AUTONOMI.md", "CLAUDE.md", "AGENTS.md", "docs/SAMARBETE.md",
+        ],
+        "skyddade_omraden": [
+            "nycklar/hemligheter", "nödstopp", "totaltak", "destruktiv SQL",
+            "RLS/auth", "grindkoden", "mergevakten",
+        ],
+        "villkorad_bk_a": ["vanliga migrationer", "vanliga workflows"],
+        "bk_a_villkor": [
+            "samtliga check-runs och statuses gröna på exakt head",
+            "faktisk oberoende fullständig head-review och källänkat ACK",
+            "inga öppna hög/kritisk eller träffar i skyddade områden",
+            "oförändrade F36-, projekt-, budget- och behörighetsgrindar",
+        ],
+        "aktiveringskrav": [
+            "#645 verifierat i drift med zeus_leveranskvitto",
+            "verifierad credentialseparation och skydd för alla mergevägar inklusive admin/bypass",
+            "separat C-listad aktiveringsändring med Tobias beslut",
+        ],
+    }
+
+
 def c_orsak(path):
     """None om filen inte står i C-listan, annars orsaken."""
     if not isinstance(path, str) or not path.strip():

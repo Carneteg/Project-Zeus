@@ -6,6 +6,41 @@ Status: överordnad styrregel. Den gäller före `docs/zeus/UPPDRAG.md`, `docs/Z
 `docs/specs/MULTIPROJEKT.md`, `docs/BOARD_OS.md`, `docs/SAMARBETE.md` och äldre instruktioner där de säger emot
 varandra. Allt annat i de dokumenten gäller som förut.
 
+## Veckopunkt 2, 8–15 november: förberedd C-lista, inte aktiverad
+
+Tobias veckouppdrag i #670 anger följande **framtida snäva lista**:
+
+| Skydd | Förslag som alltid kräver människa |
+|---|---|
+| Filer | `docs/zeus/AUTONOMI.md`, `CLAUDE.md`, `AGENTS.md`, `docs/SAMARBETE.md` |
+| Ändringens innehåll | nycklar/hemligheter, nödstopp, totaltak, destruktiv SQL, RLS/auth, grindkoden och mergevakten |
+| Möjlig BK-A efter aktivering | vanliga migrationer och vanliga workflows, endast med grön CI och oberoende exakt-head-granskning |
+
+Ändringens innehåll avgör om den rör ett skyddat område; ett vanligt filnamn räcker inte.
+F36, projektisolering, budget- och behörighetsgrindar ska bevaras. Förslaget inför ingen
+automatisk bedömning av SQL eller workflow-innehåll.
+
+**Gamla C-listan nedan och mergevaktens nuvarande klassning gäller fortfarande.** Förslaget är
+beredningsunderlag i `scripts/merge_vakt.py:c_listforslag`, utan anrop från den aktiva bedömningen.
+Det ger inget merge-, SQL-, workflow- eller driftmandat. Det kan inte slås på med flagga,
+miljövariabel, en påstådd ACK eller genom att ändra det returnerade underlaget.
+
+Aktivering kräver först **#645 verifierat i drift med `zeus_leveranskvitto`**, verifierad
+credentialseparation och skydd för alla mergevägar inklusive admin/bypass. Nuvarande mergevakt
+rapporterar efter push; en nyckelfri läsning av native Gemini-review bevisar inte detta skydd.
+Geminis aktiverings-High #645/6724286620 är en kvarstående blockerare. Veckans nyckelförbud gäller;
+den här ändringen skapar ingen App, signerare, credential eller annan åtkomstväg.
+
+Efter dessa bevis krävs en **separat C-listad aktiveringsändring och Tobias beslut**.
+Samtliga check-runs och statuses ska vara gröna på exakt head; fyra gröna kodjobb med ett rött
+publiceringsjobb är inte grönt helhetsläge. Gemini Code Assist granskar hela sluthead enligt
+veckomandatet, hög/kritisk rättas och omgranskas och ACK länkar faktisk kommentar. Codex/Qodo
+ersätter inte den granskningen. Inga produktionsmigrationer utförs utan Tobias och ordinarie
+gren → rollback-torrkörning → `zeus-drift-godkand` med verkligt ja i `DRIFT_JA.json`.
+
+Den här PR:en ändrar inte budget, projektscope eller de äldre klassningsreglerna. Steg 0:s
+separata sanningsrättning finns i #660. Ingen befogenhet från äldre rolltexter återinförs.
+
 ## Beslutet
 
 Tobias 2026-11-05: Zeus ska fatta beslut själv, vara autonom och lära sig själv. Hans ord:

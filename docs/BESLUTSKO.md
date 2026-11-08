@@ -7,6 +7,25 @@ Från 2026-11-05 får kön bara frågor i BK-B och BK-C ([zeus/AUTONOMI.md](zeus
 exempel merge eller drift av en icke-destruktiv ändring, loggas i stället och kan ångras. Tills 232 är i drift får
 Claude verkställa en sådan fråga utan Tobias svar och stänger den med motiveringen "Zeus beslutade".
 
+## Veckopunkt 2, 8–15 november: förslag utan ändrad beslutsklassning
+
+Den förberedda snäva C-listan i [AUTONOMI](zeus/AUTONOMI.md) och
+`scripts/merge_vakt.py:c_listforslag` är **inaktiv**. Gamla C-listan och nuvarande
+databasklassning gäller; inga köfrågor stängs, omklassas eller verkställs av förslaget.
+Ordinarie migrationer och workflows blir alltså inte BK-A genom denna dokumentation.
+
+Före en separat ägarbeslutad aktivering måste #645 vara verifierat i drift med
+`zeus_leveranskvitto`, credentialseparation och skydd för alla mergevägar, även admin/bypass.
+Den befintliga efterhandsrapporten från mergevakten eller en ensam native-review-läsning
+räcker inte. Nyckelförbudet kvarstår; inga nya App-/signerar-/credentialvägar byggs här.
+
+Nycklar/hemligheter, nödstopp, totaltak, destruktiv SQL, RLS/auth, grindkod och mergevakt
+förblir mänskliga beslut även i förslaget. Ett tekniskt hinder får inte döljas genom en
+påhittad granskning eller ett svar från koordinatorn. Gemini granskar exakt fullständig head
+enligt veckomandatet; samtliga checks/statuses ska vara gröna. C-listan och alla
+produktionsmigrationer väntar på Tobias. De äldre daterade rolltexterna nedan ger inget
+undantag från veckofrysen eller återgång till Claude.
+
 ## Ställa en fråga (Claude, agenter)
 
 ```sql
