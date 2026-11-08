@@ -521,3 +521,17 @@ Tobias vill inte behöva vara på plats vid en viss tid för Supabases bekräfte
 - Inga nya modelluppdrag, nycklar, produktionsändringar, historiska omkörningar eller scheman.
   Kostnad för Codex/CI/Supabase-gren okänd; ingen gren skapad vid första utgångna kostnadsbekräftelsen.
 - Nästa handling: avsluta prov, ny Claude-ACK, riktig Supabase-gren, därefter Tobias merge/driftgrindar.
+
+
+### 2026-11-08 — Codex: rättning av 402/429 i utredningskedjan
+
+Tobias direktorder ”Rätta felhanteringen”, registrerad #143/6717702434. Codex ensam byggare.
+Verifierade livefel #650/6717662992: Mistral 429 och DeepSeek 402 blev generella 502 och återköades.
+Byggd ren klassificering i Växeln och strukturerat felkuvert (synkade scheman), samt säker klienttolkning.
+Säkert avvisad modell i databaslåst utredning avslutar försöket så befintligt svep kan välja nästa leverantör;
+vanlig 429 har fortsatt fördröjt omförsök. Inga SQL-, mandat-, budget-, nyckel- eller försöksgränsändringar.
+Lokalt 105 HTTP-/logikprov och 5 klientprov gröna; transport-, usage- och bokföringsosäkerhet behåller reservationen.
+Deno-typkontroll och fulla sviter kräver GitHub CI; lokalt finns Node 24 men inte Deno.
+Oberoende Claude-granskning begärs på exakt PR-head. Ingen egen ACK, merge eller Edge-publicering utförd.
+Driftordning: granskad worker på main före Edge, därefter nytt märkt kontrollprov. Ingen historisk massomkörning.
+Kostnad Codex/CI/granskning okänd; inga nya betalda modellprov i kodpasset.
