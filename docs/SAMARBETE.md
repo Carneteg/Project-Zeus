@@ -10,6 +10,15 @@ Europe/Stockholm (CET) ersätter **Gemini Code Assist** Claude som oberoende gra
 Codex samordnar och bygger fortsatt. Denna senare daterade instruktion gäller före äldre
 roll- och mergebeskrivningar i dokumentet under perioden. Övriga krav kvarstår.
 
+**Uttryckligt undantag från AUTONOMI.md:** Tobias direkta ägarbeslut 2026-11-08
+ersätter under perioden 8–12 november 2026 även AUTONOMI.md:s äldre uppgifter om
+Claude som granskare och verkställare av merge samt BK-A för produktionsmigrationer.
+Codex får merga endast efter Geminis granskning av exakt head, rättade och omgranskade
+hög/kritisk-fynd och grön CI. C-listan och alla produktionsmigrationer väntar på Tobias.
+Detta är ägarens direkta uppdrag som dokumenteras, inte en självbeslutad policyändring
+eller mandat från en ännu omergad plan. Undantaget upphör 2026-11-13 kl. 00:00
+Europe/Stockholm; i övrigt gäller AUTONOMI.md oförändrat.
+
 - Gemini ska ha granskat **exakt aktuell fullständig head-SHA** före merge. En skickad
   granskningsbegäran eller granskning av en äldre version räcker inte.
 - Fynd med allvarlighetsgrad **hög eller kritisk** ska vara rättade och omgranskade av Gemini.

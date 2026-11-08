@@ -8,6 +8,15 @@ granskare under perioden. Codex fortsätter som samordnare och byggare. Detta er
 äldre uppgifter i planen och SAMARBETE.md om att Claude måste slutgranska under perioden.
 Det avslutade undantaget för #661 ger inget undantag för nya PR:er.
 
+**Uttryckligt undantag från AUTONOMI.md:** Tobias direkta ägarbeslut 2026-11-08
+ersätter under perioden 8–12 november 2026 även AUTONOMI.md:s äldre uppgifter om
+Claude som granskare och verkställare av merge samt BK-A för produktionsmigrationer.
+Codex får merga endast efter Geminis granskning av exakt head, rättade och omgranskade
+hög/kritisk-fynd och grön CI. C-listan och alla produktionsmigrationer väntar på Tobias.
+Detta är ägarens direkta uppdrag som dokumenteras, inte en självbeslutad policyändring
+eller mandat från en ännu omergad plan. Undantaget upphör 2026-11-13 kl. 00:00
+Europe/Stockholm; i övrigt gäller AUTONOMI.md oförändrat.
+
 Före varje merge som Codex får utföra måste samtliga villkor vara styrkta:
 
 1. Gemini Code Assist har faktiskt granskat PR:ens **exakta aktuella fullständiga head-SHA**.
