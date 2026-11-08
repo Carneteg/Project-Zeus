@@ -30,7 +30,7 @@ Byte till DeepSeek initierades manuellt och räknas inte som bevis för automati
 Byggd rättning bevarar säkra leverantörsavvisningar som strukturerade fel genom Växeln till workern.
 Databasens eget utredningslås avgör om ett försök ska avslutas; befintligt svep väljer nästa modell.
 Tvåförsöksgräns, budget, RLS, nödstopp, transportosäkerhet och bokföringsgrindar ändras inte.
-Ingen ny migration. Lokalt: 101 nätverksfria HTTP-/logikprov och 5 verkliga workerklientprov gröna.
+Ingen ny migration. Lokalt: 105 nätverksfria HTTP-/logikprov och 5 verkliga workerklientprov gröna.
 Skrivskyddad DB-kontroll: utredningsfel/saldofel är inte tillfälliga; vanlig 429 är tillfällig.
 **Ej driftsatt:** oberoende exakt-head-granskning och CI, merge, Edge-publicering och liveprov återstår.
 Worker från main ska komma före ny Edge-version; upprepade historiska 2/2-ärenden startas inte automatiskt.
