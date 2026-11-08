@@ -87,7 +87,13 @@ done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
 # Veckopunkt 4: samtliga tio sviter och oförändrade orelaterade data.
-$Q -d "$DB" -f "$DIR/sjalvtest_isolering_271.sql"
+# Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
+(
+  db271="${DB}_271_$$"
+  trap 'dropdb --if-exists -- "$db271" >/dev/null 2>&1' 0
+  createdb --template="$DB" -- "$db271"
+  $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql"
+)
 
 # Regression 159: exercise the real trigger as the same role used by the Edge Function.
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"

@@ -30,7 +30,7 @@ end $seed271$;
 commit;
 begin;
 
-create temp table snapshot271 as select jsonb_build_object(
+create temp view snapshot_view_271 as select jsonb_build_object(
   'workspaces',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_workspaces t),
   'keys',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_secrets t),
   'vault',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from vault.secrets t),
@@ -45,6 +45,8 @@ create temp table snapshot271 as select jsonb_build_object(
   'lessons',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_lardomar t),
   'proposals',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_forbattringsforslag t)
 ) value;
+
+create temp table snapshot271 as select value from snapshot_view_271;
 
 create temp table resultat271(funktion text,test text,ok boolean,detalj text);
 do $run271$
@@ -65,7 +67,7 @@ begin
     select count(*),count(*) filter(where ok) into n,k from resultat271 where funktion=r.fn;
     if n<>r.expected or k<>n or exists(select 1 from resultat271 where funktion=r.fn and (test is null or btrim(test)='')) then
       select string_agg(coalesce(test,'Namnlöst test') || ': ' || coalesce(detalj,'null'),'; ') into bad from resultat271 where funktion=r.fn and ok is not true;
-      failures := array_append(failures, format('%s gav %s/%s (förväntat %s): %s',r.fn,k,n,r.expected,coalesce(bad,'felaktiga testnamn')));
+      failures := array_append(failures, format('%s gav %s/%s (förväntat %s): %s',r.fn,k,n,r.expected,coalesce(bad,'fel antal testfall eller tomma testnamn')));
     end if;
   end loop;
   if cardinality(failures)>0 then raise exception '271: %',array_to_string(failures,E'\n'); end if;
@@ -74,21 +76,7 @@ end $run271$;
 do $unchanged271$
 declare efter jsonb; snap jsonb; k text; diffs text[] := array[]::text[];
 begin
-  select jsonb_build_object(
-    'workspaces',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_workspaces t),
-    'keys',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_secrets t),
-    'vault',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from vault.secrets t),
-    'settings',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_installningar t),
-    'routing',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_routing t),
-    'prices',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_model_prices t),
-    'models',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_modell_formaga t),
-    'projects',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from board_projects t),
-    'tasks',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from agent_tasks t),
-    'reservations',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_vaxel_log t),
-    'cloud_runs',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_moln_korningar t),
-    'lessons',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_lardomar t),
-    'proposals',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_forbattringsforslag t)
-  ) into efter;
+  select value into efter from snapshot_view_271;
   select value into snap from snapshot271;
   for k in select jsonb_object_keys(snap) loop
     if snap->k is distinct from efter->k then diffs:=array_append(diffs,k); end if;
