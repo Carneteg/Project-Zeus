@@ -74,7 +74,7 @@ async function vyHem(){
    +'<section class="rutnat" aria-label="Projektceller">';
   for(const c of proj){
    h+='<a class="projektkort" href="#projekt/'+esc(c.project_id)+'"><span class="chip projekt">Projektcell</span><span class="namn">'+esc(String(c.namn).split(':')[0])+'</span><span class="dampad">'+esc(String(c.namn).split(':').slice(1).join(':').trim())+'</span><span class="puls-rad">'+pulsKort(c.project_id)+'</span>'
-    +'<span class="tal"><span>Budget<b>'+kr(c.budget_sek)+'</b></span><span>Förbrukat<b>'+kr(c.forbrukat_totalt_sek)+'</b></span><span>Intäkt<b>'+kr(c.intakt_verifierad_sek)+'</b></span></span></a>';
+    +'<span class="tal"><span>Budget<b>'+esc(cellBudgetText(c,celler))+'</b></span><span>Förbrukat<b>'+kr(c.forbrukat_totalt_sek)+'</b></span><span>Intäkt<b>'+kr(c.intakt_verifierad_sek)+'</b></span></span></a>';
   }
   h+='<a class="projektkort" href="#ideer" style="align-items:center;justify-content:center;border-style:dashed;color:var(--dampad)">+ Beställ ett nytt projekt</a></section>';
   h+=ritaTidslogg(d);

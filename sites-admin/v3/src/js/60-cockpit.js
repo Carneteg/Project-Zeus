@@ -205,7 +205,11 @@ const ckSenasteFas=new Map();
 // projektraden ifall vyn en dag bär dem.
 const CK_SJALV_REPO='Carneteg/Project-Zeus',CK_SJALV_SLUG='project-zeus';
 const ckArSjalvRad=r=>!!r&&(r.sjalv===true||r.repo===CK_SJALV_REPO||r.slug===CK_SJALV_SLUG);
-const ckArSjalv=(p,infra)=>ckArSjalvRad(p)||(infra||[]).some(r=>r&&r.project_id===p.project_id&&ckArSjalvRad(r));
+const ckArSjalv=(p,infra,celler=[])=>{
+ if(!p)return false;
+ if(!Array.isArray(celler))throw new Error('Cellernas identitet kunde inte verifieras');
+ return ckArSjalvRad(p)||celler.some(c=>c.project_id===p.project_id&&c.egen_cell)||(infra||[]).some(r=>r&&r.project_id===p.project_id&&ckArSjalvRad(r));
+};
 function ckSenasteVaxelPerProjekt(d){
  const m=new Map();
  for(const r of d.vaxel){if(!ckArbObserveratAnrop(r))continue;const pid=d.vaxelProjekt.get(r.id);if(!pid)continue;
@@ -230,7 +234,7 @@ function ckNodSvg(n){
  if(n.ring){
   const rr=r-5,C=2*Math.PI*rr,off=C*(1-Math.max(0,Math.min(1,n.ring.andel)));
   h+='<circle cx="'+n.x+'" cy="'+n.y+'" r="'+rr+'" class="bana"></circle>'
-   +'<circle class="bage" cx="'+n.x+'" cy="'+n.y+'" r="'+rr+'" style="stroke:'+n.farg+';stroke-dasharray:'+C.toFixed(1)+';stroke-dashoffset:'+off.toFixed(1)+'" transform="rotate(-90 '+n.x+' '+n.y+')"><title>'+esc(n.ring.etikett)+'</title></circle>'
+   +(Number.isFinite(n.ring.andel)?'<circle class="bage" cx="'+n.x+'" cy="'+n.y+'" r="'+rr+'" style="stroke:'+n.farg+';stroke-dasharray:'+C.toFixed(1)+';stroke-dashoffset:'+off.toFixed(1)+'" transform="rotate(-90 '+n.x+' '+n.y+')"><title>'+esc(n.ring.etikett)+'</title></circle>':'<title>'+esc(n.ring.etikett)+'</title>')
    +'<circle class="kropp" cx="'+n.x+'" cy="'+n.y+'" r="'+(r-9)+'" style="stroke:'+n.farg+'"></circle>';
  }else{
   h+='<circle class="ytterring" cx="'+n.x+'" cy="'+n.y+'" r="'+(r+5)+'" style="stroke:'+n.farg+'"></circle>'
@@ -371,8 +375,8 @@ function ckKortAgenter(d,m){
 // bredare reservtypsnitt. Fyra fasta kort, även utan rad i vyn. research och annat får ingen egen plats.
 // Källan är zeus_agent_aktivitet, som GitHub-jobbet fyller var tionde minut: aktiviteten ligger upp till
 // ~10 min efter, och det står på raden och i lådan. Grenprefixet koordinator/ (agenten kimi i 221) visas som
-// Claude (koordinator): ägaren beslutade 2026-11-05 att Claude är koordinator. Prefixet och agentens id är oförändrade.
-const CK_BYGG=[['codex','Codex','var(--lank)'],['claude_code','Claude Code','var(--moln)'],['kimi','Claude (koordinator)','var(--du)'],['zeus_byggare','Zeus byggare','var(--zeus)']];
+// Codex samordnar enligt ägarbeslut 2026-11-07; gamla agent-ID:n behålls för historiken. Prefixet och agentens id är oförändrade.
+const CK_BYGG=[['codex','Codex · samordnar','var(--lank)'],['claude_code','Claude Code','var(--moln)'],['kimi','Koordinator (äldre källa)','var(--du)'],['zeus_byggare','Zeus byggare','var(--zeus)']];
 const CK_GITHUB_PR='https://github.com/Carneteg/Project-Zeus/pull/';
 const CK_BYGG_KALLA='via GitHub · uppdateras var 10:e min';
 function ckByggModell(d){
@@ -433,21 +437,21 @@ function ckProjektModell(d){
  const alla=d.projekt.filter(p=>p&&p.project_id),dolda=alla.filter(arArkiverad).length;
  const projekt=alla.filter(p=>ckVisaArkiv||!arArkiverad(p)||jobbProjekt.has(p.project_id)).map(p=>{
   const cell=d.celler.find(c=>c.project_id===p.project_id);
-  const b=cell?ckTal(cell.forbrukat_manad_sek):ckTal(p.kop_sek),t=cell?ckTal(cell.budget_sek):0;
+  const b=cell?ckTal(cell.forbrukat_manad_sek):ckTal(p.kop_sek),t=cell&&cell.budget_sek!=null&&cell.budget_sek!==''&&Number.isFinite(Number(cell.budget_sek))?Number(cell.budget_sek):null;
   let {lage,puls}=ckPrjLage(p,jobbProjekt);
   const uppdrag=ckBild(d).byProject.get(p.project_id)||[];
   if(lage==='vantar'&&uppdrag.some(t=>t.state==='unknown'))lage='tyst';
   const behov=d.beslut.some(b=>b.project_id===p.project_id)||uppdrag.some(t=>t.state==='waiting');
   const agent=vaxelPer.get(p.project_id)||null;
   const ring=puls&&puls.delar>0?{andel:puls.klara/puls.delar,mitt:puls.klara+'/'+puls.delar,etikett:puls.klara+' av '+puls.delar+' delar klara (godkänd plan)'}
-   :{andel:t?b/t:0,mitt:(t?Math.round(b/t*100):0)+'%',etikett:cell?'Budget denna månad: '+kr(b)+(t?' av '+kr(t):''):'Ingen budgetcell: köpt hittills '+kr(b)};
+   :{andel:t===null?null:t?b/t:0,mitt:t===null?'okänt':(t?Math.round(b/t*100):0)+'%',etikett:cell?.egen_cell?cellBudgetText(cell,d.celler):cell?'Budget denna månad: '+(t===null?'okänt · kostnad '+kr(b):kr(b)+' av '+kr(t)):'Ingen budgetcell: köpt hittills '+kr(b)};
   const kand=ckFasKand(p.fas);
   if(kand>=0)ckSenasteFas.set(p.project_id,p.fas);
   // Zeus egen cell går aldrig till marknaden: den ritas som självbygge bredvid hubben, inte i en faskolumn.
   // fasOkand: varken fasen eller en tidigare sedd fas är känd (t.ex. pausad vid första läsningen). Projektet
   // står då i IDÉ, men noden säger att fasen är okänd i stället för att låtsas att det är en idé.
   const senaste=ckSenasteFas.get(p.project_id);
-  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
+  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra,d.celler),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
  });
  // De vanliga projekten: pipelinen och rubrikens antal räknar samma rader, utan självbygget.
  return {projekt,vanliga:projekt.filter(q=>!q.sjalv),sjalv:projekt.filter(q=>q.sjalv),dolda,jobbProjekt};
@@ -505,7 +509,7 @@ function ckKortProjekt(d,m){
    +'<div class="uppgift">'+esc(uppgift)+'</div>'
    +'<div class="agent-rad"><span class="aprick" style="background:'+(q.agent?ckFarg(q.agent.provider):'var(--kant)')+'"></span>'+agent+'</div>'
    +'<div class="ck-minilogg" data-ck-lista="mini:'+esc(id)+'">'+ckMiniRader(id)+'</div>'
-   +'<div class="ck-stapel"><i style="width:'+(q.t?Math.min(100,Math.round(q.b/q.t*100)):0)+'%;background:var(--projekt)"></i></div>'
+   +(q.t===null?'<div class="dampad">Budget: okänt</div>':'<div class="ck-stapel"><i style="width:'+(q.t?Math.min(100,Math.round(q.b/q.t*100)):0)+'%;background:var(--projekt)"></i></div>')
    +'<div class="fot"><span>'+esc(p.status||'')+'</span><span>'+ckTalSpan(q.b,'kr')+(q.t?' / '+esc(kr(q.t)):'')+'</span></div>'
    +(q.lage==='stillast'?'<div class="ck-atgarder"><button type="button" class="mini ja" data-ck-modal="riktning" data-pid="'+esc(p.project_id)+'">Planera steg</button><button type="button" class="mini auk" data-ck-modal="auktoritet" data-pid="'+esc(p.project_id)+'">Auktoritet…</button></div>':'')
    +'</div>';
@@ -618,7 +622,7 @@ function ckLadaHtml(d,id){
    +'<div class="kropp"><div class="cockpit-statrad">'
    +'<div class="cockpit-stat"><div class="l">Fas</div><div class="v">'+esc(p.fas||'–')+'</div></div>'
    +'<div class="cockpit-stat"><div class="l">Status</div><div class="v" style="color:'+(q.lage==='stillast'?'var(--varning)':dod||q.lage==='pausad'?'var(--dampad)':'var(--ok)')+'">'+esc(q.lage==='stillast'?'STÅR STILL':(p.status||'').toUpperCase())+'</div></div>'
-   +'<div class="cockpit-stat"><div class="l">Budget denna månad</div><div class="v">'+esc(kr(q.b))+(q.t?' / '+esc(kr(q.t)):'')+'</div></div>'
+   +'<div class="cockpit-stat"><div class="l">Budget denna månad</div><div class="v">'+(q.t===null?'okänt · kostnad '+esc(kr(q.b)):esc(kr(q.b))+' / '+esc(kr(q.t)))+'</div></div>'
    +'<div class="cockpit-stat"><div class="l">'+esc(q.puls&&q.puls.delar>0?'Delar klara':'Intäkt verifierad')+'</div><div class="v">'+esc(q.puls&&q.puls.delar>0?q.puls.klara+' / '+q.puls.delar:kr(p.intakt_verifierad_sek))+'</div></div>'
    +'<div class="cockpit-stat bred"><div class="l">Senaste modell (växeln)</div><div class="v">'+(q.agent?'<span style="color:'+ckFarg(q.agent.provider)+'">'+esc(ckLevNamn(q.agent.provider))+'</span> · '+esc(q.agent.model||''):'Ingen observerad modell i lästa källor')+'</div></div>'
    +'</div>'
@@ -655,7 +659,7 @@ function ckModalHtml(d){
  }else if(m.typ==='auktoritet'){
   const cell=d.celler.find(c=>c.project_id===m.pid);
   const alt=[
-   ['Höj projektets budgettak','Begär mer pengar för projektet. Beslutet tas i Ekonomi och går genom din budgetbegäran.','nu '+(cell?kr(cell.budget_sek):'–'),'#ekonomi'],
+   cell?.egen_cell?['Se gemensamt månadstak','Zeus egen cell har inget separat budgettak.',cellBudgetText(cell,d.celler),'#ekonomi']:['Höj projektets budgettak','Begär mer pengar för projektet. Beslutet tas i Ekonomi och går genom din budgetbegäran.','nu '+(cell?kr(cell.budget_sek):'–'),'#ekonomi'],
    ['Byt modell eller öka tiden för nästa order','Överstyr en byggorder (leverantör, modell, godkänd tid). Görs i projektets Styrning.','order','#projekt/'+m.pid+'/styrning'],
    ['Planera nästa steg','Lägg ett planeringsuppdrag med din instruktion.','riktning',null],
   ];
