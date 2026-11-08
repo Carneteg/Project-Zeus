@@ -26,7 +26,8 @@ Deno.test("provider refusals: transport and unknown results are never a definite
     assert.equal(providerFailure(status, {}, route, false), null);
     assert.equal(definiteProviderRefusal(status), false);
   }
-  for (const status of [401, 402, 403, 429]) assert.equal(definiteProviderRefusal(status), true);
+  for (const status of [401, 403]) assert.equal(definiteProviderRefusal(status), false);
+  for (const status of [402, 429]) assert.equal(definiteProviderRefusal(status), true);
 });
 
 Deno.test("provider refusals: only the database lock requests another investigation model", () => {
