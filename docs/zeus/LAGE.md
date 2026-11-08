@@ -26,7 +26,7 @@ Tobias: **”Ändra budget permanent till 5000”**. Gällande månadsram är 5 
 Codex sparade budget.manadstak_totalt_sek = 5000 i produktion 2026-11-08 05:11:38 UTC och återläste värdet.
 Ändringslogg b81712af-0762-407b-b286-8a02f3dfb0c2: 10000 → 5000, aktör sql. Inga egna claims, ändrade funktioner eller kringgång av validering användes.
 Detta ersätter den äldre instruktionstextens 500 kr och tidigare databasvärde 10000. Befintliga kostnader och reservationer ligger kvar; ingen budget nollställdes.
-Det tidigare begärda modellprovet återupptogs som avgränsat TEXTLÄGE-uppdrag bac3e85d-5b9b-4771-b812-c8aa37014fc0 genom ordinarie kö, med befintlig standardbudget 10 kr. Köat betyder inte verifierat modellsvar.
+Det tidigare begärda modellprovet återupptogs som avgränsat TEXTLÄGE-uppdrag bac3e85d-5b9b-4771-b812-c8aa37014fc0 genom ordinarie kö, med befintlig standardbudget 10 kr. Efterkontroll: uppdraget är completed med exakt svar ZEUS_266_LIVE_OK_20261108; molnkörning 42449824450 är klar utan orsak/fel. Två verkliga Växelanrop till anthropic/claude-sonnet-5-5 är klar, totalt bokfört 0,2247 kr. Detta verifierar ordinarie modell-/molnkedja, inte incidentutredarens alternativa modellval eller hela Zeus.
 Operatör OpenAI Codex. Inga kodändringar eller migrationer ingår i budgetbeslutet.
 
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
