@@ -18,8 +18,8 @@
 //    Claude läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'265',
- datum:'2026-11-07',
+ migration:'267',
+ datum:'2026-11-08',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Claude)
  // och mig (migrationen som införde kortet).
