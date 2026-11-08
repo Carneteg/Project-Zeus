@@ -506,7 +506,7 @@ Deno.serve(async (req: Request) => {
           // inte är JSON går som förut till den osäkra vägen (reservationen ligger kvar).
           const text = await res.text();
           try { data = JSON.parse(text); } catch {
-            if (!(definiteProviderRefusal(status) || (!lasStor && avvisatOversattAnrop(status, openai)))) throw new Error("provider_body_not_json");
+            if (!(!lasStor && (definiteProviderRefusal(status) || avvisatOversattAnrop(status, openai)))) throw new Error("provider_body_not_json");
             data = null;
           }
         } else data = await res.json();
