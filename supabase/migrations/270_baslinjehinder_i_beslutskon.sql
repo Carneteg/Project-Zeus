@@ -10,11 +10,22 @@ returns uuid language plpgsql security definer set search_path = public as $$
 declare bp board_projects; q zeus_projekt_underlag_ko; a zeus_projektanalys; v_id uuid; v_bunt text;
 begin
   select * into bp from board_projects where id=p_projekt for update;
-  if bp.id is null or bp.status<>'aktiv' or bp.phase in ('Pausat','Avvecklat')
-    or zeus_projekt_pausar(bp.id) or zeus_projekt_baslinje_godkand(bp.id) then return null; end if;
+  if bp.id is null then return null; end if;
   select * into q from zeus_projekt_underlag_ko where project_id=bp.id for update;
   if q.project_id is null then return null; end if;
   select * into a from zeus_projektanalys where project_id=bp.id order by version desc limit 1;
+  -- Överspelade frågor ska lämna kön. SKIP LOCKED väntar inte på ett pågående ägarsvar.
+  update zeus_agarbeslut set status='inaktuell',resultat='Baslinjeläget har ändrats; se aktuell läsning eller rapport.'
+   where id in(select b.id from zeus_agarbeslut b where b.project_id=bp.id and b.status='vantar'
+    and b.bunt like 'baslinjehinder270:%'
+    and (b.bunt is distinct from 'baslinjehinder270:' || bp.id || ':' || q.begaran
+      or q.behovs or q.pagaende_omgang is not null or bp.status<>'aktiv' or bp.phase in ('Pausat','Avvecklat')
+      or zeus_projekt_pausar(bp.id) or zeus_projekt_baslinje_godkand(bp.id) or a.status='vantar_svar'
+      or exists(select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || bp.id || ']%'
+                  and t.status in ('pending','claimed','running','waiting_approval')))
+    for update skip locked);
+  if bp.status<>'aktiv' or bp.phase in ('Pausat','Avvecklat') or zeus_projekt_pausar(bp.id)
+    or zeus_projekt_baslinje_godkand(bp.id) then return null; end if;
   if a.id is not null then
     -- En färdig, obesvarad rapport ska alltid ha sin riktiga Proceed/Adjust-fråga.
     if a.status='vantar_svar' and not exists(select 1 from zeus_agarbeslut b
@@ -24,7 +35,9 @@ begin
       perform set_config('zeus.forstaelse_fn','',true);
       return zeus_baslinje_fraga(a.id);
     end if;
-    return a.agarbeslut_id;
+    if a.status='vantar_svar' then return a.agarbeslut_id; end if;
+    -- Justeras/ersatt är ingen aktuell svarbar rapport. Ett avslutat ersättningsförsök
+    -- ska gå vidare till samma saknad-rapport-fråga som första försöket.
   end if;
   -- En beställd/pågående läsning eller analys är arbete, inte en ny ägarfråga.
   if q.behovs or q.pagaende_omgang is not null then return null; end if;
@@ -53,17 +66,27 @@ returns void language plpgsql security definer set search_path = public as $$
 declare r record;
 begin
   for r in select f.project_id from zeus_projekt_forstaelse f join board_projects bp on bp.id=f.project_id
-    where bp.status='aktiv' order by bp.created_at loop
-    perform zeus_baslinjehinder_fraga_270(r.project_id);
+    where bp.status='aktiv' or exists(select 1 from zeus_agarbeslut b where b.project_id=bp.id
+      and b.status='vantar' and b.bunt like 'baslinjehinder270:%') order by bp.created_at loop
+    begin
+      perform zeus_baslinjehinder_fraga_270(r.project_id);
+    exception when others then
+      insert into agent_events(event_type,data) values('baslinjehinder270_fel',
+        jsonb_build_object('project_id',r.project_id,'kod',sqlstate,'fel','Baslinjefrågan kunde inte säkerställas.'));
+    end;
   end loop;
 end $$;
 revoke all on function zeus_baslinjehinder_svep_270() from public, anon, authenticated, service_role;
 
 create or replace function zeus_baslinjehinder_svar_270()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare q zeus_projekt_underlag_ko;
+declare q zeus_projekt_underlag_ko; bp board_projects;
 begin
   if not zeus_agarens_session() then raise exception 'zeus_spärr: bara ägaren svarar på baslinjehindret'; end if;
+  select * into bp from board_projects where id=new.project_id for update;
+  if bp.id is null or bp.status<>'aktiv' or bp.phase in ('Pausat','Avvecklat') or zeus_projekt_pausar(bp.id) then
+    raise exception 'zeus_spärr: projektet är inte aktivt eller är pausat';
+  end if;
   select * into q from zeus_projekt_underlag_ko where project_id=new.project_id for update;
   if q.project_id is null or new.bunt is distinct from 'baslinjehinder270:' || new.project_id || ':' || q.begaran then
     raise exception 'zeus_spärr: baslinjehindret har ändrats; läs aktuellt läge';
@@ -112,7 +135,11 @@ declare
   v_hinder text;
   v_uppdrag uuid;
 begin
-  perform zeus_baslinjehinder_svep_270();
+  begin
+    perform zeus_baslinjehinder_svep_270();
+  exception when others then
+    insert into agent_events(event_type,data) values('baslinjehinder270_fel',jsonb_build_object('kod',sqlstate,'fel','Baslinjesvepet avbröts; övrig stoppvakt fortsätter.'));
+  end;
   -- 261: Zeus kör själv igen uppdrag i felkön med ett tillfälligt fel, före stoppvaktens frågor. Ett fel här stoppar
   -- aldrig stoppvakten.
   begin

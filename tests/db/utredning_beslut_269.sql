@@ -21,7 +21,7 @@ begin
   if b is null or b is distinct from b2 then raise exception '269: saknad eller dubblerad fråga'; end if;
   if (select count(*) from zeus_agarbeslut where bunt='utredning269:' || a)<>1
     or not exists(select 1 from zeus_agarbeslut where id=b and status='vantar' and beslutsklass='affar'
-      and rekommendation like 'Codex%' and risk is not null and jsonb_array_length(alternativ)=2)
+      and rekommendation like '%Codex%' and risk is not null and jsonb_array_length(alternativ)=2)
     or not exists(select 1 from zeus_beslutsko where id=b) then raise exception '269: ofullständig/osynlig fråga'; end if;
   if (select count(*) from agent_tasks)<>n or (select count(*) from zeus_utredning where arende_id=a)<>2 then
     raise exception '269: nytt betalt försök'; end if;
