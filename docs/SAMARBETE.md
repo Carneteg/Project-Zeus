@@ -3,6 +3,41 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
+## Tillfällig granskningsordning 8–12 november 2026
+
+**Uttryckligt ägarbeslut 2026-11-08.** Från beslutet till och med 2026-11-12 kl. 23:59:59
+Europe/Stockholm (CET) ersätter **Gemini Code Assist** Claude som oberoende granskare.
+Codex samordnar och bygger fortsatt. Denna senare daterade instruktion gäller före äldre
+roll- och mergebeskrivningar i dokumentet under perioden. Övriga krav kvarstår.
+
+- Gemini ska ha granskat **exakt aktuell fullständig head-SHA** före merge. En skickad
+  granskningsbegäran eller granskning av en äldre version räcker inte.
+- Fynd med allvarlighetsgrad **hög eller kritisk** ska vara rättade och omgranskade av Gemini.
+  Efter varje ny commit krävs Gemini-granskning och grön obligatorisk CI på den nya headen.
+  Övriga befintliga blockerare och skyddsregler gäller fortsatt.
+- Codex läser Geminis verkliga granskningskommentar och eventuell omgranskning, verifierar
+  head och CI och bokför ACK-raden med klickbara källhänvisningar på PR:en före merge.
+  Detta är en sammanställning av granskarens bevis, ingen oberoende självgranskning.
+- **C-listan och allt som rör migrationer i produktion väntar på Tobias**, även
+  icke-destruktiva produktionsmigrationer. Codex förbereder underlag men mergar inte en
+  C-listad ändring och startar inte en produktionsmigration utan hans beslut.
+- Det tidigare undantaget för #661 är avslutat. Qodo och andra modeller kan bidra med
+  underlag, men ersätter inte Gemini Code Assist i denna granskningsroll.
+
+**Mall, inte ett utfärdat godkännande:**
+
+```text
+ACK — PR #<nummer> — head <fullständig SHA> — Gemini Code Assist: <URL till granskningskommentar> — hög/kritisk: 0 kvar, omgranskning: <URL eller ej behövd> — CI: <URL till grön körning på samma head>.
+```
+
+Saknas något bevis skrivs **ACK väntar** med orsaken; inga länkar, granskningssvar eller
+färdiga statusar konstrueras. Vid ändrad head får tidigare ACK inte återanvändas.
+
+Perioden upphör 2026-11-13 kl. 00:00 Europe/Stockholm. Tidigare Claude-roll återgår om
+Tobias inte fattat ett nytt beslut; faktisk tillgänglighet och granskningskvitto verifieras
+fortfarande. Inga konton, nycklar, appinstallationer, skyddsinställningar, budgetar eller
+produktionsmigrationer ändras av denna dokumentation.
+
 ## Autonomi från 2026-11-05 (Tobias)
 
 [zeus/AUTONOMI.md](zeus/AUTONOMI.md) är överordnad styrregel och gäller före avsnitten nedan där de krockar.
@@ -539,3 +574,15 @@ Kostnad Codex/CI/granskning okänd; inga nya betalda modellprov i kodpasset.
 ### 2026-11-08 — direktuppdrag: DB-läskvitto
 
 Tobias godkände ägar-/maskinvägen för kontrollkvitton. Codex ensam skrivägare på `codex/scoped-drift-readback`, bas main577ebd7; den tidigare valideringsgrenen bevaras. Migration267, fast kvitto-RPC, OIDC-mäklare för ett bundet GitHub-main-workflow, klientskript och UI för båda Kommandobryggorna har byggts. Inga befintliga ägarspärrar eller tabellrättigheter ändras. Maskinidentiteten får bara en begränsad HTTP-läsrätt; mäklarens befintliga servernyckel stannar internt. Ingen kostnad för modell-API, ingen nyckel/produktion/aktivering. Oberoende review, Supabase-gren och ordinarie C-listad leveransgrind återstår. Spec: `docs/specs/DRIFT-LASKVITTO.md`. GitHub-identiteten Carneteg och commit-identitet tobias.carneteg@gmail.com har verifierats mot bekräftat OWNER-medlemskap i Vercel-teamet via anslutna verktyg före eventuell commit/push.
+
+
+### 2026-11-08 — Codex: tillfälligt granskarbyte till Gemini Code Assist
+
+Tobias ersätter Claude med Gemini Code Assist till och med 12 november svensk tid.
+Codex bokför beslutet i LAGE.md och detta dokument från main9a78c29. Exakt-head-granskning,
+rättning och omgranskning av hög/kritisk, grön CI samt källänkat ACK krävs. C-listan och
+produktionsmigrationer väntar på Tobias. Endast dessa två dokument ändras; inga tekniska
+skydd eller API-inställningar justeras. Före commit verifierades GitHub Carneteg/83163288
+mot bekräftad Vercel OWNER med samma GitHub-login och commit-identitet.
+Faktisk Gemini-granskning och CI bokförs på dokumentations-PR:en; ingen ACK påstås här.
+Denna C-listade PR lämnas för Tobias merge. Codex-/CI-kostnad okänd; inga direkta modell-API-anrop.

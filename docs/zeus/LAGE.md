@@ -1,5 +1,39 @@
 # Läget och planen för Zeus
 
+## Tillfällig oberoende granskare: Gemini Code Assist, 8–12 november 2026
+
+**Tobias beslut 2026-11-08, gäller direkt från beslutet till och med 2026-11-12
+kl. 23:59:59 Europe/Stockholm (CET).** Gemini Code Assist ersätter Claude som oberoende
+granskare under perioden. Codex fortsätter som samordnare och byggare. Detta ersätter
+äldre uppgifter i planen och SAMARBETE.md om att Claude måste slutgranska under perioden.
+Det avslutade undantaget för #661 ger inget undantag för nya PR:er.
+
+Före varje merge som Codex får utföra måste samtliga villkor vara styrkta:
+
+1. Gemini Code Assist har faktiskt granskat PR:ens **exakta aktuella fullständiga head-SHA**.
+   En begäran, sammanfattning eller granskning av en äldre commit är inte ett granskningskvitto.
+2. Alla fynd med allvarlighetsgrad **hög eller kritisk** är rättade och omgranskade av Gemini
+   på den aktuella headen. Ny commit kräver ny Gemini-granskning och aktuella CI-bevis.
+3. Alla obligatoriska CI-kontroller är gröna på samma head, och övriga befintliga blockerare
+   och skyddsregler är uppfyllda.
+4. Codex bokför en ACK-rad som länkar till **Geminis faktiska granskningskommentar** och,
+   när rättningar krävts, till omgranskningen. Raden dokumenterar Geminis granskning;
+   byggaren lämnar ingen egen oberoende slutgranskning.
+
+**Ägarreserverat:** filer på C-listan och allt som rör migrationer i produktion väntar på
+Tobias. Det gäller även icke-destruktiva produktionsmigrationer. Gemini-ACK och grön CI
+ersätter inte hans beslut. Denna dokumentationsändring rör SAMARBETE.md på C-listan och
+mergas därför av Tobias, inte av Codex.
+
+Från 2026-11-13 kl. 00:00 Europe/Stockholm upphör den tillfälliga ersättningen; den tidigare
+Claude-rollen gäller åter om Tobias inte fattat ett nytt beslut. Faktisk granskningsförmåga
+och kvitto måste fortsatt verifieras. Det är ingen schemalagd aktivering eller ändring av
+GitHubs tekniska skydd.
+
+ACK-format och arbetsgång finns i [SAMARBETE.md](../SAMARBETE.md).
+Dokumentations-PR och verkliga gransknings-/CI-kvitton redovisas i #143. Inget Gemini-ACK
+påstås innan en sådan kommentar finns.
+
 **Läs den här filen före varje nytt uppdrag** (Tobias 2026-11-07). Den gäller alla som arbetar i repot: Claude,
 Zeus egna byggare och granskare, och andra assistenter och modeller. Den är den gemensamma, aktuella planen.
 
@@ -7,7 +41,7 @@ Zeus egna byggare och granskare, och andra assistenter och modeller. Den är den
 den – bygger, granskar, mergar, kör i drift eller ändrar något – utan godkännande från Zeus koordinator. Arbete
 börjar bara från ett uppdrag som koordinatorn har gett (en order eller ett uppdrag i Zeus, eller koordinatorns
 uttryckliga uppdrag på en PR). **Codex är permanent samordnare och byggare enligt Tobias beslut 2026-11-07
-16:38; Claude är oberoende granskare.** Äldre tillfälliga rolltexter i [`docs/OVERLAMNING.md`](../OVERLAMNING.md)
+16:38; Gemini Code Assist ersätter Claude som oberoende granskare 8–12 november 2026 enligt beslutet ovan.** Äldre tillfälliga rolltexter i [`docs/OVERLAMNING.md`](../OVERLAMNING.md)
 och andra dokument är ersatta av det beslutet. Ser du något i planen som borde göras, föreslå det för
 koordinatorn. Codex uppdaterar planen i en PR vid varje milstolpe (merge, drift, ägarbeslut eller ny spärr),
 så att planen här alltid är den rätta.
@@ -15,10 +49,10 @@ så att planen här alltid är den rätta.
 Sanningen är fortfarande GitHub `main` och Supabase-projektet `zxxxmxrhvhxpvgqebqhb`: vilka migrationer som är i
 drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STATUS.json). Säger filen här något annat
 än STATUS.json eller databasen gäller de, och filen rättas. Styrningen står i [`UPPDRAG.md`](UPPDRAG.md) och
-[`AUTONOMI.md`](AUTONOMI.md). Den här filen ändrar inga av deras regler; den enda regeln den själv bär är Tobias
-regel om hur planen får användas (nedan).
+[`AUTONOMI.md`](AUTONOMI.md). Det uttryckliga ägarbeslutet om granskare och produktionsmigrationer ovan gäller under sin period.
+I övrigt ändrar planen inga styrregler.
 
-**Senast uppdaterad:** 2026-11-07 21:03 svensk tid, main `0487a7f`. Drift-/passkontrollerna nedan är daterade 19:26 UTC; de påstås inte vara omkörda. Claudes handoff bevaras som daterat underlag.
+**Rollbeslutet uppdaterat:** 2026-11-08, bas main `9a78c29`. Drift-/passkontrollerna nedan är daterade och påstås inte vara omkörda av rolländringen. Claudes handoff bevaras som historiskt underlag.
 
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
 
