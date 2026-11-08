@@ -43,7 +43,7 @@ do $extra$
 declare p uuid; b uuid; ws uuid; n int;
 begin
   select id into ws from zeus_workspaces where slug='projekt';
-  for n in 2..4 loop
+  for n in select unnest(array[2,3,4,7]) loop
     insert into board_projects(name,thesis,status,workspace_id)
       values('Självtest 270 extra '||n,'Baslinjehinder utan modelltrafik','aktiv',ws) returning id into p;
     perform set_config('zeus.forstaelse_fn','1',true);
@@ -66,9 +66,15 @@ begin
   perform set_config('zeus.forstaelse_fn','1',true);
   update zeus_projekt_underlag_ko set begaran=3,behovs=true where project_id=(select e.p from extra270 e where e.n=4);
   perform set_config('zeus.forstaelse_fn','',true);
-  if zeus_baslinjehinder_fraga_270((select e.p from extra270 e where e.n=4)) is not null
+  -- Kör skrivningen före köläsningen i ett eget SQL-kommando. Syskonuttryck i
+  -- samma SELECT kan fortfarande se snapshoten före funktionens uppdatering.
+  b := zeus_baslinjehinder_fraga_270((select e.p from extra270 e where e.n=4));
+  if b is not null
     or exists(select 1 from extra270 e join zeus_beslutsko b on b.id=e.b where e.n=4) then
     raise exception '270: överspelad generationsfråga ligger kvar'; end if;
+  if not exists(select 1 from extra270 e join zeus_agarbeslut b on b.id=e.b
+                where e.n=4 and b.status='inaktuell') then
+    raise exception '270: gammal generationsfråga saknar inaktiveringskvitto'; end if;
 end $extra$;
 grant select on fall270 to authenticator;
 grant select on extra270 to authenticator;
@@ -86,6 +92,7 @@ begin
   end;
 end $paus$;
 select zeus_agarbeslut_svara(b,'ja',null) from fall270;
+select zeus_agarbeslut_svara(b,'nej','Behåll stoppet') from extra270 where n=7;
 reset session authorization;
 select set_config('request.jwt.claims','',true);
 do $efter$
@@ -103,9 +110,21 @@ begin
   perform zeus_baslinjehinder_svep_270();
   if exists(select 1 from extra270 e join zeus_beslutsko b on b.id=e.b where e.n=3) then
     raise exception '270: pausad fråga ligger kvar efter svepet'; end if;
+  if not exists(select 1 from extra270 e join zeus_agarbeslut b on b.id=e.b where e.n=7
+      and b.status='verkstalld' and b.svar='nej' and b.verkstalld_at is not null
+      and b.kommentar='Behåll stoppet' and b.resultat='Ingen ny läsning beställs. Projektets baslinjegrind och stopp står kvar.') then
+    raise exception '270: nej saknar sparat ägarsvar eller slutkvitto'; end if;
+  select e.p,e.b into p,b from extra270 e where e.n=7;
+  if (select q.behovs or q.begaran<>2 from zeus_projekt_underlag_ko q where q.project_id=p)
+    or zeus_projekt_baslinje_godkand(p) then raise exception '270: nej startade läsning eller gav Proceed'; end if;
+  if zeus_baslinjehinder_fraga_270(p) is distinct from b then
+    raise exception '270: nej återskapade frågan i samma generation'; end if;
+  if exists(select 1 from zeus_beslutsko where project_id=p)
+    or (select count(*) from zeus_agarbeslut where project_id=p)<>1 then
+    raise exception '270: nej gav dubblett eller svarbar fråga efter svep'; end if;
   if has_function_privilege('authenticated','zeus_baslinjehinder_fraga_270(uuid)','execute')
      or has_function_privilege('service_role','zeus_baslinjehinder_svep_270()','execute') then raise exception '270: intern funktion blev publik'; end if;
-  raise notice '270: saknad rapport -> en synlig fråga -> riktigt ägar-ja -> läsning, fortfarande inget Proceed';
+  raise notice '270: saknad rapport -> en fråga -> ägar-ja/nej med kvitto, fortfarande inget Proceed';
 end $efter$;
 -- Ett trasigt projekt får inte hindra nästa projekt i samma stoppvaktssvep.
 create temp table backup270(def text) on commit drop;

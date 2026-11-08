@@ -20,7 +20,7 @@ begin
     and b.bunt like 'baslinjehinder270:%'
     and (b.bunt is distinct from 'baslinjehinder270:' || bp.id || ':' || q.begaran
       or q.behovs or q.pagaende_omgang is not null or bp.status<>'aktiv' or bp.phase in ('Pausat','Avvecklat')
-      or zeus_projekt_pausar(bp.id) or zeus_projekt_baslinje_godkand(bp.id) or a.status='vantar_svar'
+      or zeus_projekt_pausar(bp.id) or zeus_projekt_baslinje_godkand(bp.id) or coalesce(a.status,'')='vantar_svar'
       or exists(select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || bp.id || ']%'
                   and t.status in ('pending','claimed','running','waiting_approval')))
     for update skip locked);
@@ -99,6 +99,9 @@ begin
     if not q.behovs and q.pagaende_omgang is null then perform zeus_projektanalys_igen(new.project_id); end if;
     update zeus_agarbeslut set status='verkstalld',verkstalld_at=now(),
       resultat='Ny baslinje beställd. Inget bygge godkänt; separat Proceed krävs när rapporten finns.' where id=new.id;
+  elsif new.status='nej' then
+    update zeus_agarbeslut set status='verkstalld',verkstalld_at=now(),
+      resultat='Ingen ny läsning beställs. Projektets baslinjegrind och stopp står kvar.' where id=new.id;
   end if;
   return null;
 end $$;
