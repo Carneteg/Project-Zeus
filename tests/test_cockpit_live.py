@@ -307,6 +307,8 @@ class CockpitLive(unittest.TestCase):
         dod = p.eval_on_selector('[data-ck-nodg="lev:openai"] .kropp', "e => getComputedStyle(e).animationName")
         self.assertEqual(dod, "none", "en stoppad nod andas inte")
         self.assertEqual(p.locator('.nod.hub.redo').count(), 1, "Zeus är redo utan att påstå arbete")
+        self.assertEqual(p.text_content('.hub .hubnamn'), 'Inget aktivt jobb',
+                         'tomgång är inte en kvittens på verifierad API-tillgång')
         self.assertEqual(p.locator('.nod.hub.arbetar, .flode.aktiv').count(), 0)
         self.assertNotEqual(p.eval_on_selector('.hub .kropp', 'e => getComputedStyle(e).animationName'), 'none', "navets lugna beredskap är synlig")
         self.assertEqual(fel, [])
@@ -442,7 +444,7 @@ class CockpitLive(unittest.TestCase):
         p.click('[data-ck-rorelse]')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
         self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0)
-        self.assertEqual(p.text_content('.hub .hubnamn'), 'Redo', 'knappen ändrar presentation, inte registrerad status')
+        self.assertEqual(p.text_content('.hub .hubnamn'), 'Inget aktivt jobb', 'knappen ändrar presentation, inte registrerad status')
         p.reload()
         p.wait_for_selector('#ckSkal.ck-rorelse-av')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false', 'rörelsevalet sparas')

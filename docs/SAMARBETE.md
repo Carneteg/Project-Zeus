@@ -514,3 +514,14 @@ Tobias vill inte behöva vara på plats vid en viss tid för Supabases bekräfte
 ### 2026-11-07 — Codex: arbetsrummets motsägande status och agenthändelser
 
 Tobias skärmbild visade grön tomgång samtidigt som projektet väntade på honom, och råa agenthändelser. Codex äger v3-arbetsrummets JS/CSS, motsvarande prov och genererad HTML på codex/arbetsrum-status-layout från main 0487a7f. Samma webbläsarprov är rött på main och grönt med rättningen. 60 klienttestfiler, 929 Python-tester (9 skipped), 898 cloud och 14 riktiga browserprov gröna; arbetsrummet ryms vid 390/768/1024/1440/2048 px. Horisontell rullning reproducerades inte med bildens huvuddata, så ingen sådan rotorsak påstås. Inga uppdrag återstartas, inga DB-/budget-/schemainställningar ändras av UI-rättningen. Codex bygger; Claude lämnar oberoende exakt-head-granskning. Qodos befintliga PR-integration får komplettera med testfynd, inte ersätta slutgranskningen. Kostnad för chatt/CI okänd; inga betalda modell-API-anrop i proven. PR/commit/CI/slutkvitto registreras i #143.
+
+### 2026-11-08 — Codex: Cockpitens historik är inte API-tillgång
+
+Fortsatt #648 efter Tobias API-fråga och utredning #143/6715039396, scope utökat i 6715071060. Codex ensam
+skrivägare för 60-cockpit.js/60a-cockpit-folja.js och motsvarande prov/genererad HTML; den tidigare arbetsrumsfixen
+bevaras. Begränsad historik kallas "Inga anrop visas", känd tomgång "Inget aktivt jobb", okänd månadskostnad
+förblir okänd i texten. Ingen API-verifiering påstås, och aktivitetsregler, kartlayout/rörelse eller backend
+ändras inte. Samma klientprov var först rött och är nu grönt; 60 klienttestfiler och 14 verkliga Chromium-prov
+gröna. Inga betalda leverantörsanrop eller omstarter, inga schema-/budget-/produktionsinställningar ändrade.
+Ny exakt-head-CI, Qodo-omkontroll och faktisk oberoende Claude-ACK krävs; Claude läser, bygger/mergar/driftsätter
+inte. Codex ger ingen egen slut-ACK. C-listad passnotis följer ägarens mergegrind. Kostnad chatt/CI/Qodo okänd.

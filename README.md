@@ -8,9 +8,12 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 ## Läget just nu
 
-**Arbetsrummets status (byggd, ej publicerad):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
+**Cockpitens status (byggd, ej publicerad):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
 uppdragskö. Agenthändelser visas med begripliga namn; osäker kostnad beskrivs utan att antyda återbetalning.
 Codex bygger rättningen från Tobias skärmbild; oberoende granskning, CI och publiceringsgrind återstår.
+Leverantörskartan säger nu "Inga anrop visas" för tomt historikunderlag och "Inget aktivt jobb" vid känd
+tomgång. Det är inte ett test av API-tillgång; okänd månadskostnad beskrivs som okänd. Aktivitetsregler,
+layout och rörelse behålls, och inga uppdrag eller leverantörer startas av visningen.
 
 > **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).
 

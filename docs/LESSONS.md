@@ -741,3 +741,10 @@ Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av 
 registrera dem som avgränsade undantag; låt dem inte bli ett parallellt ledningsspår. Ge den oberoende
 granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
 är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
+
+## Begränsad historik bevisar inte API-beredskap (2026-11-08, Codex)
+
+Skriv "Inga anrop visas" när underlaget bara är de senaste anropen och månadens kostnad; "aldrig använd"
+kräver livstidsbevis. Tomgång betyder "Inget aktivt jobb", inte verifierad nyckel/pris/routning. Håll okänd
+månadskostnad skild från nollförbrukning även i detaljtexten. Ändra inte arbetsstatus eller godkänd rörelse
+för att rätta formuleringar. Källa: [API-utredningen i #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6715039396).

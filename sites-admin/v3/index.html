@@ -10051,7 +10051,7 @@ function ckLevSub(l){
  if(l.signalSaknas)return 'SIGNAL SAKNAS';
  if(l.avstangd)return '■ AVSTÄNGD';
  if(l.stoppad)return 'SENASTE ANROP: FEL';
- if(l.lage==='aldrig')return 'ALDRIG ANVÄND';
+ if(l.lage==='aldrig')return 'INGA ANROP VISAS';
  if(!l.a)return 'VILAR · ÄLDRE ÄN LOGGEN';
  return 'VILAR · '+ckSedanText(l.a.senast).toUpperCase();
 }
@@ -10074,13 +10074,17 @@ function ckKartaAgenter(d,m){
   +linjer+noder+ckHubSvg(HX,HY,62,'Kontrollplan · Zeus',ckArbetsAntalText(d),82,m.pagar.length>0&&!ckInaktuellNu())+'</svg>';
 }
 function ckPagarText(k){return 'Arbetar: '+[k.via,k.modell,k.kalla==='moln'?'molnkörning':''].filter(Boolean).join(' · ')+' · startad '+ckSedanText(k.startad_at);}
+// Historiken är begränsad; den verifierar varken livstidsanvändning eller API-tillgång.
+function ckHistorikText(l){
+ return 'Inga anrop bland de 120 senaste. '+(l.b==null?'Månadens förbrukning är okänd. ':'Ingen registrerad förbrukning denna månad. ')+'API-tillgång är inte verifierad här.';
+}
 function ckLevUppgift(l){
  const a=l.a;
  if(l.avstangd)return 'AVSTÄNGD — '+ckAvstangdText(l);
  if(l.stoppad)return 'STOPPAD — '+l.orsak+'.';
  if(l.pagar.length)return ckPagarText(l.pagar[0])+(l.pagar.length>1?' (+'+(l.pagar.length-1)+' till)':'');
  if(a?.senaste)return 'Senast: '+[a.senaste.model,a.senaste.klass,a.senaste.status].filter(Boolean).join(' · ')+' · '+ckSedanText(a.senast);
- if(l.lage==='aldrig')return 'Aldrig använd: inga anrop bland växelns 120 senaste och ingen förbrukning denna månad.';
+ if(l.lage==='aldrig')return ckHistorikText(l);
  return 'Förbrukning denna månad, men inga anrop bland växelns 120 senaste.';
 }
 function ckKortAgenter(d,m){
@@ -10090,7 +10094,7 @@ function ckKortAgenter(d,m){
   return '<div class="ck-kort'+(l.avstangd?' avstangd':l.stoppad?' stoppad':'')+'" data-ck-k="kort:'+esc(id)+'" data-ck-nod="'+esc(id)+'" role="button" tabindex="0">'
    +'<div class="huvud"><span class="prick'+(!l.avstangd&&!l.stoppad&&l.pagar.length&&ckArbetar(id)?' pulserar':'')+'" style="background:'+ckFarg(l.p)+'"></span>'
    +'<span class="namn" style="color:'+ckFarg(l.p)+'">'+esc(ckLevNamn(l.p))+'</span>'
-   +(l.avstangd?'<span class="badge avst">AVSTÄNGD</span>':l.stoppad?'<span class="badge stopp">STOPPAD</span>':l.lage==='aldrig'?'<span class="badge aldrig">ALDRIG ANVÄND</span>':'<span class="roll">'+esc(roll)+'</span>')+'</div>'
+   +(l.avstangd?'<span class="badge avst">AVSTÄNGD</span>':l.stoppad?'<span class="badge stopp">STOPPAD</span>':l.lage==='aldrig'?'<span class="badge aldrig">INGA ANROP VISAS</span>':'<span class="roll">'+esc(roll)+'</span>')+'</div>'
    +'<div class="uppgift">'+esc(ckLevUppgift(l))+'</div>'
    +'<div class="ck-minilogg" data-ck-lista="mini:'+esc(id)+'">'+ckMiniRader(id)+'</div>'
    +'<div class="ck-stapel"><i style="width:'+(l.t&&l.b!=null?Math.min(100,Math.round(l.b/l.t*100)):0)+'%;background:'+ckFarg(l.p)+'"></i></div>'
@@ -10325,13 +10329,13 @@ function ckLadaHtml(d,id){
    +'<button type="button" class="stang" data-ck-stang>Stäng ✕</button></div>'
    +'<div class="kropp"><div class="cockpit-statrad">'
    +'<div class="cockpit-stat"><div class="l">Leverantör</div><div class="v">'+esc(p+(l.rad?.region?' · '+String(l.rad.region).toUpperCase():''))+'</div></div>'
-   +'<div class="cockpit-stat"><div class="l">Status</div><div class="v" style="color:'+(l.stoppad?'var(--fel)':l.avstangd?'var(--dampad)':l.st==='aktiv'||l.pagar.length?'var(--ok)':'var(--dampad)')+'">'+esc(l.avstangd?'AVSTÄNGD':l.stoppad?'STOPPAD':l.pagar.length?'ARBETAR':{aktiv:'AKTIV',vilar:'VILAR',aldrig:'ALDRIG ANVÄND'}[l.lage])+'</div></div>'
+   +'<div class="cockpit-stat"><div class="l">Status</div><div class="v" style="color:'+(l.stoppad?'var(--fel)':l.avstangd?'var(--dampad)':l.st==='aktiv'||l.pagar.length?'var(--ok)':'var(--dampad)')+'">'+esc(l.avstangd?'AVSTÄNGD':l.stoppad?'STOPPAD':l.pagar.length?'ARBETAR':{aktiv:'AKTIV',vilar:'VILAR',aldrig:'INGA ANROP VISAS'}[l.lage])+'</div></div>'
    +'<div class="cockpit-stat"><div class="l">Kostnad · månad'+(l.bKalla==='logg'?' (ur anropsloggen)':'')+'</div><div class="v">'+esc(l.b==null?'okänt':(l.bMinst?'minst ':'')+kr(l.b))+(l.t?' / '+esc(kr(l.t)):'')+'</div></div>'
    +'<div class="cockpit-stat"><div class="l">Anrop (120 senaste)</div><div class="v">'+esc(String(a.anrop))+(a.fel?' · '+esc(String(a.fel))+' fel':'')+'</div></div>'
    +'</div>'
    +(l.avstangd?'<div class="cockpit-sektion">Avstängd i zeus_providers</div><div class="ck-orderkort varn"><b>■ Avstängd</b><br>'+esc(ckAvstangdText(l))+'</div>':'')
    +'<div class="cockpit-sektion">Aktuell order</div><div class="ck-orderkort'+(l.stoppad?' varn':'')+'">'
-   +(l.stoppad?'<b>■ Stoppad</b><br>Orsak: '+esc(l.orsak):l.pagar.length?l.pagar.map(k=>esc(ckPagarText(k))).join('<br>'):esc(a.senaste?('Senast: '+[a.senaste.model,a.senaste.klass,a.senaste.status].filter(Boolean).join(' · ')+' · '+ckSedanText(a.senast)):l.lage==='aldrig'?'Aldrig använd: inga anrop bland växelns 120 senaste och ingen förbrukning denna månad.':'Ingen order registrerad ännu.'))+'</div>'
+   +(l.stoppad?'<b>■ Stoppad</b><br>Orsak: '+esc(l.orsak):l.pagar.length?l.pagar.map(k=>esc(ckPagarText(k))).join('<br>'):esc(a.senaste?('Senast: '+[a.senaste.model,a.senaste.klass,a.senaste.status].filter(Boolean).join(' · ')+' · '+ckSedanText(a.senast)):l.lage==='aldrig'?ckHistorikText(l):'Ingen order registrerad ännu.'))+'</div>'
    +'<div class="cockpit-sektion">Modeller i bruk</div><p>'+esc([...a.modeller].join(', ')||'—')+'</p>'
    +ckFoljArbetet(d,t=>t.provider===p)
    +'<div class="cockpit-sektion">Senaste anropen</div><div class="cockpit-historik">'
@@ -10448,7 +10452,7 @@ function ckVyHtml(d){
   +'<div class="ck-zoom" aria-label="Kartans zoom"><button type="button" data-ck-zoom="ut" aria-label="Zooma ut">−</button><button type="button" data-ck-zoom="reset" aria-label="Återställ zoom">'+ckZoom+'%</button><button type="button" data-ck-zoom="in" aria-label="Zooma in">+</button></div>'+arkiv+'</div>'
   +(ckFel?'<div class="kalla-otillganglig" role="alert"><b>Källa otillgänglig.</b> '+esc(ckFel.text)+'. Visar senast kända data; all rörelse är stoppad.</div>':'')
   +'<div class="ck-karta" style="--ck-width:'+ckZoom+'%;--ck-min-width:'+620*ckZoom/100+'px">'+karta+'</div>'
-  +'<div class="ck-legend"><span><i class="working"></i>Arbetar</span><span><i></i>Redo</span><span><i class="waiting"></i>Behöver dig</span><small>Noder = '+(ckFlik==='agenter'?'leverantörer · exakt modell och uppdrag vid klick':'projekt · status och uppdrag vid klick')+'</small></div></section></div>'
+  +'<div class="ck-legend"><span><i class="working"></i>Arbetar</span><span><i></i>Vilar</span><span><i class="waiting"></i>Behöver dig</span><small>Noder = '+(ckFlik==='agenter'?'leverantörer · exakt modell och uppdrag vid klick':'projekt · status och uppdrag vid klick')+'</small></div></section></div>'
   +'<div class="ck-hoger">'+ckBeslutStack(d)+'<section class="ck-events"><h2>Händelser</h2>'
   +'<div class="ck-terminal" data-ck-lista="terminal">'+logg+'</div>'
   +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')
@@ -10728,7 +10732,7 @@ function ckBildUppdatera(d){
 }
 function ckArbetsAntalText(d){
  const b=ckBild(d),n=b.confirmedActiveCount;
- return b.activeCount===null?(n?'Minst '+n+' uppdrag arbetar':'Arbete: okänt'):n?n+' uppdrag arbetar':b.unknownCount?'Ingen färsk arbetssignal':'Redo';
+ return b.activeCount===null?(n?'Minst '+n+' uppdrag arbetar':'Arbete: okänt'):n?n+' uppdrag arbetar':b.unknownCount?'Ingen färsk arbetssignal':'Inget aktivt jobb';
 }
 function ckAktivaKorningar(d){
  return ckBild(d).tasks.filter(t=>t.active).map(t=>({...t,lev:t.provider,modell:t.model,via:t.role,task_id:t.taskId,project_id:t.projectId,startad_at:t.signalAt?new Date(t.signalAt).toISOString():null}));
