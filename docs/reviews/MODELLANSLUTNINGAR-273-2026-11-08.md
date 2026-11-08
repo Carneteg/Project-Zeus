@@ -8,11 +8,11 @@ Befintlig Växel får beständiga anslutningskort och kontrollerat reservöverta
 
 Kort visar separat leverantörsbesked, ägaruppgifter och antaganden. Svensk lokal tid omvandlas explicit med Europe/Stockholm; tvetydiga och obefintliga sommartidsklockslag avvisas. Påfyllning betyder endast redo för kontrollprov. Tillgänglig kräver databasbundet, kostnadsavstämt kontrollprov med exakt förmågesvar; återhämtning ändrar inte redan övertaget arbete.
 
-Molnåterprov använder befintlig agent_tasks/molkörningskö med befintlig runnerreservation och slutbokföring. Ny capability skyddar mot gamla workers. Ett särskilt workflow eller ny leverantör införs inte. Kontrollschemat behåller försöksräknare och unika aktiva prov; samma ägarbegäran återanvänds vid osäkra svar.
+Molnåterprov använder befintlig agent_tasks/molnkörningskö med befintlig runnerreservation och slutbokföring. Ny capability skyddar mot gamla workers. Ett särskilt workflow eller ny leverantör införs inte. Kontrollschemat behåller försöksräknare och unika aktiva prov; samma ägarbegäran återanvänds vid osäkra svar.
 
 ## Verifiering och drift
 
-Lokala HTTP-återhämtningsprov: 20/20. Tidigare växelbokföring: 105/105. Klientmodul: 27/27. Molnrunner: 20/20. Databasens faktiska körning och browserproven kräver CI innan verifierad status. Inga betalande modellprov eller produktionsändringar har genomförts. Faktiska kostnader för modellen som bygger i chatten är okända; inga nya API-kostnader från syntetiska lokala prov.
+Lokala HTTP-återhämtningsprov: 20/20. Tidigare växelbokföring: 105/105. Klientmodul: 29/29. Kontraktsprov: 115/115, inklusive schemaproven. Molnrunner: 20/20. Första DB-körningen på 909d14b gav 11/12: ett tvetydigt SQL-alias. Felet är rättat och DB-felen ger nu exakt SQL-kontext. Browserproven på a8c51d3 passerade; nya scenarier och slutlig DB-körning måste fortfarande verifieras på senaste head. Inga betalande modellprov eller produktionsändringar har genomförts. Faktiska kostnader för modellen som bygger i chatten är okända; inga nya API-kostnader från syntetiska lokala prov.
 
 All implementering har gjorts av OpenAI Codex (huvudagent och tre avgränsade underagenter för SQL, UI och molnrunner). Detta är inte en oberoende leverantörsgranskning.
 
@@ -25,3 +25,5 @@ Kortets åtkomstväg är Växel/API. Externa chattabonnemang och GitHub Code Ass
 ## Samordning
 
 Modulen 60c och dess CSS är separata från #674:s pågående Cockpitändring. Genererade HTML-filer och layout måste byggas om efter eventuell basuppdatering; ingen annan PRs nya migrationsnummer eller källmodul ingår.
+
+Kompletterande säkerhet: nyckelbevis binds även till nyckelns ändringstid, en ny incident efter återhämtning får egen försöksserie, schemat upptäcker utgångna prov utan att beställa en ny betald körning, och historiska reservkvitton visas inte som pågående arbete.

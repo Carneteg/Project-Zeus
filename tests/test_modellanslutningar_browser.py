@@ -22,7 +22,7 @@ window.__maRow={id:'00000000-0000-4000-8000-000000009273',provider:'moonshot',mo
  provider_reset_at:'2026-11-09T08:00:00Z',owner_reason:null,owner_reset_at:null,owner_balance:null,
  assumption:'Återställningstid från leverantören används med en minuts marginal.',
  last_success_at:'2026-11-08T10:00:00Z',detected_at:'2026-11-08T12:00:00Z',next_probe_at:'2026-11-09T08:01:00Z',
- active_fallback:{provider:'mistral',model:'Verifierad granskare'},affected_tasks:[{id:'fixture-task',title:'Granska exakt kodversion'}],
+ active_fallback:{provider:'mistral',model:'Verifierad granskare',task_id:'fixture-task'},fallback_work_status:'running',affected_tasks:[{id:'fixture-task',title:'Granska exakt kodversion',status:'running'}],
  blocked_step:null,version:1};
 export function createClient(){const client=baseClient(),rpc=client.rpc.bind(client);
  client.rpc=async(n,a)=>{
@@ -156,6 +156,17 @@ class ModelConnectionsBrowser(unittest.TestCase):
         calls = page.evaluate("window.__maCalls")
         self.assertEqual(len(calls), 3)
         self.assertEqual(calls[1], calls[2], "uncertain pause repeats exact payload, not a new operation")
+        self.assertEqual(errors, [])
+
+    def test_historical_fallback_is_not_shown_as_running(self):
+        page, errors = self.page()
+        page.evaluate("window.__maRow.fallback_work_status='completed';window.__maRow.affected_tasks[0].status='completed'")
+        self.refresh(page)
+        page.wait_for_function("document.querySelector('.ma-progress').textContent.startsWith('Reservmodellens uppdrag är avslutat')")
+        self.assertNotIn("Arbetet fortsätter", page.locator(".ma-card").inner_text())
+        page.evaluate("window.__maRow.fallback_work_status=null")
+        self.refresh(page)
+        page.wait_for_function("document.querySelector('.ma-progress').textContent.startsWith('Fortsatt arbete är inte verifierat')")
         self.assertEqual(errors, [])
 
     def test_service_error_and_blocked_step_are_visible(self):

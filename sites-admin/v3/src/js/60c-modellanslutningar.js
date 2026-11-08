@@ -1,6 +1,7 @@
 // Anslutningskort. Molnet äger återprov; den här vyn läser och lämnar ägarens uppgifter.
 // Avsiktligt separat från 60/60b: befintlig Cockpit och dess omritningscykel återanvänds.
 const MA_REASON={credits:'Krediter slut',quota:'Användningskvot slut',temporary:'Tillfälligt fel',unknown:'Okänt'};
+const MA_TASK_STATUS={running:'Pågår',claimed:'Tilldelat',pending:'I kö',completed:'Avslutat',done_test:'Test avslutat',failed:'Misslyckat',cancelled:'Avbrutet'};
 const MA_STATUS={unavailable:'Otillgänglig',ready_to_probe:'Redo att provas',probing:'Kontrollprov pågår',paused:'Manuellt pausad',uncertain:'Avstämning krävs',reconcile:'Avstämning krävs',available:'Tillgänglig efter kontrollprov'};
 const MA_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const maState={rows:null,error:null,readAt:null,cloudChecks:null,owner:null,epoch:0,serial:0,inflight:null,drafts:new Map(),pending:new Map(),messages:new Map()};
@@ -31,14 +32,16 @@ function maStockholmISO(value){
 function maDraft(id){if(!maState.drafts.has(id))maState.drafts.set(id,{reason:'unknown',reset_at:'',balance:'',open:false});return maState.drafts.get(id);}
 function maCard(r,stale=false){
  const d=maDraft(r.id),pending=maState.pending.get(r.id),busy=pending?.busy,disabled=stale||busy?' disabled':'',fieldDisabled=stale||pending?' disabled':'',fallback=maFallback(r),paused=r.status==='paused';
+ const fallbackActive=!!fallback&&['running','claimed'].includes(r.fallback_work_status),fallbackCompleted=!!fallback&&r.fallback_work_status==='completed';
+ const progress=r.blocked_step?'Blockerat steg: '+r.blocked_step:fallbackActive?'Arbetet fortsätter med reservmodell: '+fallback:fallbackCompleted?'Reservmodellens uppdrag är avslutat: '+fallback:'Fortsatt arbete är inte verifierat.'+(fallback?' Senast verifierade reservmodell: '+fallback:' Ingen aktiv reservmodell rapporterad.');
  const locked=paused||r.status==='reconcile'||r.status==='uncertain',readyDisabled=locked?' disabled':fieldDisabled;
  const btn=(action,label)=>'<button type="button" data-ma-id="'+esc(r.id)+'" data-ma-action="'+action+'"'+disabled+(locked&&['refilled','reset_at','reset_unknown','probe_now'].includes(action)?' disabled':'')+(pending&&pending.payload.p_action!==action?' disabled':'')+'>'+(pending&&pending.payload.p_action===action?'Kontrollera samma begäran':label)+'</button>';
- const taskText=t=>typeof t==='string'?t:t&&typeof t==='object'?(maText(t.title)||maText(t.label)||maText(t.task_id)||maText(t.id)||'Uppdrag utan namn'):'Okänt uppdrag';
+ const taskText=t=>typeof t==='string'?t+' · Status okänd':t&&typeof t==='object'?(maText(t.title)||maText(t.label)||maText(t.task_id)||maText(t.id)||'Uppdrag utan namn')+' · '+(MA_TASK_STATUS[t.status]||maText(t.status)||'Status okänd'):'Okänt uppdrag';
  return '<article class="ma-card" data-ma-card="'+esc(r.id)+'"><header><div><h3>'+esc(r.model)+'</h3><p>'+esc(r.provider)+' · '+esc(r.access_path)+' · '+esc(r.workspace)+'</p></div><span class="ma-state">'+esc(maStatus(r))+'</span></header>'
   +(r.status==='reconcile'||r.status==='uncertain'?'<p class="ma-error">Osäker debitering eller pågående verkställighet måste stämmas av före ett nytt kontrollprov.</p>':'')
-  +'<p class="ma-progress">'+esc(r.blocked_step?'Blockerat steg: '+r.blocked_step:fallback?'Arbetet fortsätter med reservmodell: '+fallback:'Fortsatt arbete är inte verifierat. Ingen aktiv reservmodell rapporterad.')+'</p>'
-  +(r.blocked_step&&fallback?'<p>Övrigt arbete fortsätter med '+esc(fallback)+'.</p>':'')
-  +'<dl><div><dt>Upptäckt fel</dt><dd>'+esc(maReason(r.reason))+'</dd></div><div><dt>Upptäckt</dt><dd>'+esc(maTime(r.detected_at))+'</dd></div><div><dt>Senaste lyckade anrop</dt><dd>'+esc(maTime(r.last_success_at))+'</dd></div><div><dt>Nästa kontroll</dt><dd>'+esc(paused?'Väntar på återaktivering':r.next_probe_at?maTime(r.next_probe_at):'Ingen tid fastställd')+'</dd></div><div><dt>Aktiv reservmodell</dt><dd>'+esc(fallback||'Ingen rapporterad')+'</dd></div></dl>'
+  +'<p class="ma-progress">'+esc(progress)+'</p>'
+  +(r.blocked_step&&fallbackActive?'<p>Ett berört uppdrag fortsätter med '+esc(fallback)+'.</p>':'')
+  +'<dl><div><dt>Upptäckt fel</dt><dd>'+esc(maReason(r.reason))+'</dd></div><div><dt>Upptäckt</dt><dd>'+esc(maTime(r.detected_at))+'</dd></div><div><dt>Senaste lyckade anrop</dt><dd>'+esc(maTime(r.last_success_at))+'</dd></div><div><dt>Nästa kontroll</dt><dd>'+esc(paused?'Väntar på återaktivering':r.next_probe_at?maTime(r.next_probe_at):'Ingen tid fastställd')+'</dd></div><div><dt>'+(fallback&&!fallbackActive?'Senast verifierade reservmodell':'Aktiv reservmodell')+'</dt><dd>'+esc(fallback||'Ingen rapporterad')+'</dd></div></dl>'
   +'<div class="ma-sources"><div><h4>Leverantörens uppgifter</h4><p>Orsak: '+esc(maReason(r.provider_reason))+'<br>Återställning: '+esc(maTime(r.provider_reset_at))+'</p></div><div><h4>Din uppgift</h4><p>Orsak: '+esc(maReason(r.owner_reason))+'<br>Återställning: '+esc(maTime(r.owner_reset_at))+'<br>Saldo: '+esc(maAmount(r.owner_balance))+'</p></div><div><h4>Zeus antagande</h4><p>'+esc(maText(r.assumption)||'Inget antagande registrerat.')+'</p></div></div>'
   +'<details class="ma-tasks"><summary>Berörda uppdrag ('+r.affected_tasks.length+')</summary><ul>'+r.affected_tasks.map(t=>'<li>'+esc(taskText(t))+'</li>').join('')+'</ul></details>'
   +'<details class="ma-edit" data-ma-edit="'+esc(r.id)+'"'+(d.open?' open':'')+'><summary>Uppdatera anslutningen</summary><div class="ma-form">'
