@@ -117,3 +117,14 @@ Den nuvarande Zeus-roadmapen har **28 byggda och 33 planerade poster, ingen påg
 - **Kostnad:** nya direkta modell-API-anrop 0 kr; chatt, CI, granskning och eventuell gren är okända, inte noll. Det tidigare avgränsade fallbackprovet kostade bokfört 0,0896 kr.
 
 Slutliga heads, CI och granskning uppdateras på respektive PR. De här kodförslagen utgör inte en friskförklaring av Zeus.
+
+
+## Leveransbeslut 8 november, kvotstopp
+
+Tobias: ”skippa gemini och pusha till drift idag då det är kvotstopp uppenbarlien, gäller även 665 när det ärklart”. Det är ett avgränsat undantag från väntan på Gemini för #665/#674, inte en egen ACK eller permanent policyändring. Fyra gröna obligatoriska kontroller krävs på den nya kodversionen. Qodos faktiska omgranskning och öppna fynd redovisas separat.
+
+Qodos kvarstående läsfel rättas: en nekad, tom, felaktig eller tvetydig projektidentitet bevarar redan kontraktsvaliderade cellrader. Projekt-/Zeus-budgetar blir okända och ingen egen cell gissas. Ett fel i själva cellkällan förblir ett fel. Negativa identitetsfall behålls och provar nu säker degradering i stället för avvisning av all cellinformation.
+
+Periodkontrollen i O9 finns kvar. Den avsiktligt ändrade förväntningen visar gemensamt totaltak i stället för det historiska celltaket1500; det följer ägarens befintliga budgetbeslut och rättningen i detta uppdrag. Den gamla felaktiga visningen förbjuds uttryckligen i ett separat prov. Inget test tas bort.
+
+Inga nycklar, budgetar, mandat, RLS-policyer eller produktionsdata ändras av #665. Migrations272 i #674 behåller egen Supabase-gren, rollback-torrkörning och zeus-drift-godkand. Drift är inte verifierad av detta dokument.

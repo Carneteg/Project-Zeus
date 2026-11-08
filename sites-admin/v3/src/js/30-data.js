@@ -28,13 +28,14 @@ const lasBeslutsko=()=>lasVy('zeus_beslutsko',V3_SCHEMAS.beslutsko,q=>q.order('s
 async function lasCeller(){
  const [rader,meta]=await Promise.all([
   lasVy('zeus_cell_ekonomi',V3_SCHEMAS.cell,q=>q),
-  sb.from('board_projects').select('id,slug').eq('slug','project-zeus').limit(2)
+  Promise.resolve(sb.from('board_projects').select('id,slug').eq('slug','project-zeus').limit(2)).catch(()=>({data:null,error:true}))
  ]);
- if(meta.error||!Array.isArray(meta.data)||meta.data.length!==1||meta.data.some(p=>!p||p.slug!=='project-zeus'||typeof p.id!=='string'))throw new Error('Zeus cellidentitet kunde inte verifieras');
- const ids=new Set(meta.data.map(p=>p.id));
- return rader.map(c=>({...c,egen_cell:ids.has(c.project_id),budget_sek:ids.has(c.project_id)||c.niva==='zeus'?null:c.budget_sek}));
+ const ok=!!meta&&!meta.error&&Array.isArray(meta.data)&&meta.data.length===1&&meta.data.every(p=>p&&p.slug==='project-zeus'&&typeof p.id==='string');
+ const ids=new Set(ok?meta.data.map(p=>p.id):[]);
+ return rader.map(c=>({...c,identitet_ok:ok,egen_cell:ok&&ids.has(c.project_id),budget_sek:ids.has(c.project_id)||c.niva==='zeus'||!ok&&c.niva==='projekt'?null:c.budget_sek}));
 }
 function cellBudgetText(c,celler){
+ if(c?.identitet_ok===false&&['projekt','zeus'].includes(c.niva))return 'okänt (cellidentitet kunde inte verifieras)';
  if(c?.egen_cell||c?.niva==='zeus'){
   if(!Array.isArray(celler))throw new Error('Totaltakets underlag kunde inte verifieras');
   const tot=celler.find(x=>x.niva==='totalt');

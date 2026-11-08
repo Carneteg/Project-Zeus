@@ -65,3 +65,10 @@ blir väntande, och en sentinelrad skiljer exakt500 från ett faktiskt större u
 Qodos senare driftsättningsfynd hanteras med det testade HTTP404/PGRST202-vänteläget ovan.
 Browser-CI visade även att en oförändrad avstämning inte får tvinga om kartan: en sparad signatur
 för själva åtgärdsbilden behåller den befintliga arbets- och terminalsignalen mellan läsningarna.
+
+
+## Avgränsat driftbeslut8nov
+
+Tobias: ”skippa gemini och pusha till drift idag då det är kvotstopp uppenbarlien, gäller även 665 när det ärklart”. Gemini-väntan för just #674/#665 är undantagen; tidigare beskrivningar av det återstående hindret är daterade före detta beslut. Inget eget oberoende ACK ges. Exakt slutversion ska ha fyra gröna obligatoriska CI-kontroller; Qodos faktiska omgranskning redovisas separat. Andra PR:ers granskningsgrindar förblir oförändrade.
+
+Ditt ja registreras för272 i DRIFT_JA.json med ordagrant citat/källa. Det skapar inga påhittade ägarsvar i databasen. Supabase-gren, rollback-prov, ordinarie zeus-drift-godkand och faktisk återläsning gäller fortfarande. #665:s rättning behålls: verifierade celler försvinner inte vid metadatafel, men identitet och budget blir okända. Ingen nyckel eller policy ändras av undantaget. Ingen drift är verifierad av denna text.

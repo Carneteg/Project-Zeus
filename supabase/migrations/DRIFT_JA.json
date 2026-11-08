@@ -85,6 +85,11 @@
       "datum": "2026-11-08",
       "citat": "jag överskrider granskningen, sätt i produktion",
       "kalla": "Tobias i denna Codex-chatt efter PR #653 och fyra gröna obligatoriska CI-jobb på 4fbccfbeb0bdaffcd5d092627015d4a7dc739086. Godkänner merge/produktion och undantag från separat granskning för denna leverans."
+    },
+    "272": {
+      "datum": "2026-11-08",
+      "citat": "skippa gemini och pusha till drift idag då det är kvotstopp uppenbarlien, gäller även 665 när det ärklart",
+      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #674/headce83dabb med migration272. Avgränsat ja till denna Cockpit-leverans inklusive #665 när den är klar, inte #666 eller andra migrationer. Undantag från Gemini-väntan, ingen egen ACK. Riktig Supabase-gren och rollback-torrkörning ska vara gröna före zeus-drift-godkand."
     }
   },
   "readback_environment_audit": {
