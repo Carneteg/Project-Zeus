@@ -79,6 +79,7 @@ async function ritaVy(r){
   +'</ul></div></section>';
 }
 async function visaRutt(hash,fokus=false){
+ omritning?.slutaFolj?.();
  const {rutt,projekt}=tolkaHash(hash);
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
@@ -134,12 +135,24 @@ function vyDetaljer(){
  return m;
 }
 function vyTillstandTa(){
- return {oppna:new Map([...vyDetaljer()].map(([k,d])=>[k,!!d.open])),scrollY:typeof window.scrollY==='number'?window.scrollY:null};
+ // De gamla noderna behåller sina senaste open-värden även när omritningen tar bort dem.
+ // En tidig kopia av booleska värden skulle förlora klick under nätväntan.
+ return {oppna:vyDetaljer(),scrollY:typeof window.scrollY==='number'?window.scrollY:null};
 }
 function vyTillstandSatt(t){
  const nu=vyDetaljer();
- for(const [k,oppen] of t.oppna)if(nu.has(k)&&!!nu.get(k).open!==oppen)nu.get(k).open=oppen;
+ for(const [k,gammal] of t.oppna)if(nu.has(k)&&!!nu.get(k).open!==!!gammal.open)nu.get(k).open=!!gammal.open;
  if(t.scrollY!==null&&typeof window.scrollTo==='function'&&Math.abs((window.scrollY||0)-t.scrollY)>1)window.scrollTo(window.scrollX||0,t.scrollY);
+}
+function vyTillstandFolj(t,n,mitt){
+ const vy=$('vy'),rot=vy?.firstChild;
+ const scroll=()=>{
+  // Layoutens scroll-klämning efter att den gamla roten bytts ut är inte användarens nya läge.
+  if(rot&&rot.parentNode===vy&&mitt===vyNummer&&n===aktuellNyckel)t.scrollY=window.scrollY;
+ };
+ window.addEventListener?.('scroll',scroll,{passive:true});
+ let aktiv=true;
+ return ()=>{if(aktiv){aktiv=false;window.removeEventListener?.('scroll',scroll);}};
 }
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 20:e sekund när fliken syns, och direkt när fliken blir synlig igen (Cockpit A), så att kön och
@@ -152,13 +165,17 @@ async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])awa
 // tillbaka. Vyerna har dessutom egna sekvensnummer, så att ett sent svar aldrig ritar över ett nyare.
 let omritning=null;
 function omritaAktuell(){
- const n=aktuellNyckel,mitt=vyNummer,cell=aktuellRutt.cell,tillstand=vyTillstandTa();
+ const n=aktuellNyckel,mitt=vyNummer,cell=aktuellRutt.cell;
  if(omritning&&omritning.n===n&&omritning.mitt===mitt)return omritning.p;
- const p=Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{
+ const tillstand=vyTillstandTa(),slutaFolj=vyTillstandFolj(tillstand,n,mitt);
+ let resultat;
+ try{resultat=BYGGDA[aktuellRutt.id](valtProjekt);}catch(e){slutaFolj();throw e;}
+ const p=Promise.resolve(resultat).then(()=>{
+  slutaFolj();
   if(mitt===vyNummer&&n===aktuellNyckel&&$('vy')){vyTillstandSatt(tillstand);VY_MINNE.set(n,$('vy').innerHTML);}
   if(cell&&mitt===vyNummer)pulsYtaRita(valtProjekt);
- }).finally(()=>{if(omritning&&omritning.p===p)omritning=null;});
- omritning={n,mitt,p};
+ }).finally(()=>{slutaFolj();if(omritning&&omritning.p===p)omritning=null;});
+ omritning={n,mitt,p,slutaFolj};
  return p;
 }
 function omritaOmMojligt(){

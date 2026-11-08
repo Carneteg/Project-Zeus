@@ -167,3 +167,11 @@ modellista. Den är inte i drift. Leverantörernas faktiska bortfall, daterad f�
 Supabase-gren-/gransknings-/ägargrindar står i
 [rotorsaksunderlaget](docs/reviews/LEVERANTORSBORTFALL-2026-11-08.md).
 
+## Omritning under nätväntan
+
+Kommandobryggans omritning bevarar även kort som öppnas eller stängs och observerad scroll under
+en pågående hämtning. En layoutorsakad scroll-reset när innehållet ersätts tar inte över användarens
+senaste position. Regressionen körs genom navigationsprovet och ett isolerat Chrome-prov i CI.
+Versionsbindning, provomfattning och driftsättningsgräns står i
+[leveransbeskrivningen](docs/reviews/OMRITNING-INFLIGHT-2026-11-08.md).
+

@@ -14,9 +14,12 @@ function setup() {
   // #vy: <details> i innerHTML blir objekt med open, summary och en plats i texten.
   const vy = enkel('vy');
   let mall = '', kort = [];
+  vy.firstChild = null;
   Object.defineProperty(vy, 'innerHTML', {
     get: () => mall.replace(/<details#(\d+)>/g, (_, i) => '<details' + (kort[i].open ? ' open' : '') + '>'),
     set: (h) => {
+      if(vy.firstChild)vy.firstChild.parentNode=null;
+      vy.firstChild=String(h)?{parentNode:vy}:null;
       kort = [];
       mall = String(h).replace(/<details([^>]*)>(?:<summary>(.*?)<\/summary>)?/g, (m, a, s) => {
         kort.push({ open: /\bopen\b/.test(a), summary: s || '' });
@@ -32,7 +35,14 @@ function setup() {
     if (!noder.has(id)) noder.set(id, enkel(id));
     return noder.get(id);
   };
-  const window = { scrollY: 0, scrollX: 0, addEventListener() {}, scrollTo(x, y) { this.scrollX = x; this.scrollY = y; } };
+  const lyssnare = new Map();
+  const window = { scrollY: 0, scrollX: 0,
+    addEventListener(typ,fn) { if(!lyssnare.has(typ))lyssnare.set(typ,new Set());lyssnare.get(typ).add(fn); },
+    removeEventListener(typ,fn) { lyssnare.get(typ)?.delete(fn); },
+    scrollTo(x, y) { this.scrollX = x; this.scrollY = y; },
+    scrollHandelse(y) { this.scrollY=y;for(const fn of [...(lyssnare.get('scroll')||[])])fn(); },
+    antalScrollLyssnare() { return lyssnare.get('scroll')?.size||0; }
+  };
   const document = { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null, createElement: (t) => ({ tagName: t.toUpperCase(), ...enkel(''), ...attr() }) };
   const ctx = { document, window, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval: (f, ms) => {intervall.push(ms);callbacks.set(ms,f)}, setTimeout() {}, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console,
     createClient: () => ({ auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: () => ({ select() { return this; }, order() { return this; }, limit() { return this; }, then(f, r) { return Promise.resolve({ data: [], error: null }).then(f, r); } }), rpc: async () => ({ data: null, error: null }), functions: { invoke: async () => ({}) } }) };
@@ -133,5 +143,47 @@ const tick = () => new Promise((r) => setImmediate(r));
   slappA(); await gamla;
   assert.equal(s2.vy.getAttribute('aria-busy'), 'true', 'nyare vy läses fortfarande');
   assert(!s2.nod('vyStatus').hidden);
+
+  // Användaren hinner ändra kort och scroll under nätväntan. När svaret ersätter DOM får
+  // dess scroll-reset inte räknas som en ny användarscroll, ens om renderingen väntar igen.
+  const s3=setup();
+  const innehall='<details><summary>A</summary>a</details><details open><summary>B</summary>b</details>';
+  s3.ctx.BYGGDA.hem=async()=>{s3.vy.innerHTML=innehall;};
+  await s3.ctx.visaRutt('#hem');s3.window.scrollY=420;
+  let rita,slut;
+  s3.ctx.BYGGDA.hem=()=>new Promise(r=>{
+    rita=()=>{s3.vy.innerHTML=innehall;s3.window.scrollHandelse(0);};slut=r;
+  });
+  const vantan=s3.ctx.omritaAktuell();
+  assert.equal(s3.ctx.omritaAktuell(),vantan,'dubbelt anrop återanvänder samma hämtning');
+  const underVantan=s3.window.antalScrollLyssnare();
+  s3.kort()[0].open=true;s3.kort()[1].open=false;s3.window.scrollHandelse(850);
+  rita();slut();await vantan;
+  assert.deepEqual(s3.kort().map(k=>k.open),[true,false],'senaste öppning och stängning följer med');
+  assert.equal(s3.window.scrollY,850,'senaste användarscroll bevaras trots renderarens reset');
+  assert.equal(underVantan,1,'en scroll-lyssnare under hämtningen');
+  assert.equal(s3.window.antalScrollLyssnare(),0,'lyssnaren tas bort efter svar');
+  assert(s3.ctx.VY_MINNE.get('hem|').includes('<details open><summary>A'),'minnesbilden har senaste kortläget');
+
+  // Delvis omritning behåller roten: det senaste läget ska bevaras även utan DOM-byte.
+  s3.ctx.BYGGDA.hem=()=>new Promise(r=>{slut=r;});
+  const delvis=s3.ctx.omritaAktuell();s3.kort()[0].open=false;s3.window.scrollHandelse(630);slut();await delvis;
+  assert.equal(s3.kort()[0].open,false);assert.equal(s3.window.scrollY,630);
+  assert.equal(s3.window.antalScrollLyssnare(),0);
+
+  // Fel och vybyte lämnar inte kvar lyssnare; gammal återställning får inte scrolla den nya vyn.
+  s3.ctx.BYGGDA.hem=()=>{throw new Error('synkront fel');};
+  assert.throws(()=>s3.ctx.omritaAktuell(),/synkront fel/);
+  assert.equal(s3.window.antalScrollLyssnare(),0);
+  s3.ctx.BYGGDA.hem=async()=>{throw new Error('async fel');};
+  await assert.rejects(s3.ctx.omritaAktuell(),/async fel/);
+  assert.equal(s3.window.antalScrollLyssnare(),0);
+  s3.ctx.BYGGDA.hem=()=>new Promise(r=>{slut=r;});
+  const gammalVy=s3.ctx.omritaAktuell();
+  s3.ctx.BYGGDA.beslut=async()=>{s3.vy.innerHTML='NY VY';s3.window.scrollY=77;};
+  await s3.ctx.visaRutt('#beslut');
+  assert.equal(s3.window.antalScrollLyssnare(),0,'vybyte kopplar bort den gamla lyssnaren direkt');
+  slut();await gammalVy;
+  assert.equal(s3.window.scrollY,77,'den nya vyns scroll skrivs inte över');
   console.log('test-v3-omritning: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
