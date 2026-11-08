@@ -4602,7 +4602,7 @@ begin
     perform set_config('request.jwt.claims', agent_claims, true);
     svar := zeus_beslut_registrera(tid, 'bygge', 2, 'medel', 'Bygge enligt omfattningen; nyckel sk-ant-api03-SYNTETISKT0123456789');
     if svar ->> 'id' is null or svar ->> 'lage' is distinct from 'av'
-       or svar ->> 'evidens' is distinct from case when cardinality(fixture_valid_before) > 0 then 'tillracklig' else 'otillracklig' end
+       or svar ->> 'evidens' is distinct from (case when cardinality(fixture_valid_before) > 0 then 'tillracklig' else 'otillracklig' end)
        or jsonb_array_length(svar -> 'lardomar') is distinct from least(5, cardinality(fixture_valid_before))
        or exists (select 1 from jsonb_array_elements(svar -> 'lardomar') l
                   where not ((l ->> 'id')::bigint = any(fixture_valid_before)))
