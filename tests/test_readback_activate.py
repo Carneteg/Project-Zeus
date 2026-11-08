@@ -13,6 +13,7 @@ AUDIT = {'approved': True, 'owner': 'Carneteg', 'repository': m.REPO, 'environme
          'secret_count': 0, 'checked_at': dt.datetime.now(dt.timezone.utc).isoformat(),
          'read_workflow_sha256': hashlib.sha256((ROOT / '.github/workflows/zeus-readback.yml').read_bytes()).hexdigest()}
 ENV = {'GITHUB_REPOSITORY': m.REPO, 'GITHUB_REF': 'refs/heads/main', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+       'GITHUB_ACTOR': 'Carneteg', 'GITHUB_ACTOR_ID': '83163288', 'GITHUB_TRIGGERING_ACTOR': 'Carneteg',
        'GITHUB_SHA': 'a' * 40, 'ZEUS_RELEASE_GITHUB_TOKEN': 'github-only', 'SUPABASE_ACCESS_TOKEN': 'supabase-only'}
 
 
@@ -59,7 +60,8 @@ class Release(unittest.TestCase):
 
     def test_untrusted_workflow_context_stops_before_any_network(self):
         for patch in [{'GITHUB_REF': 'refs/pull/1/merge'}, {'GITHUB_REPOSITORY': 'other/repo'},
-                      {'GITHUB_EVENT_NAME': 'push'}, {'GITHUB_SHA': 'main'}]:
+                      {'GITHUB_EVENT_NAME': 'push'}, {'GITHUB_SHA': 'main'}, {'GITHUB_ACTOR': 'other'},
+                      {'GITHUB_ACTOR_ID': '99'}, {'GITHUB_TRIGGERING_ACTOR': 'other'}]:
             with self.assertRaises(m.ReleaseError):
                 self.activate('enable', {**ENV, **patch}, lambda *_a: self.fail('network'))
         with self.assertRaises(m.ReleaseError):
@@ -142,6 +144,7 @@ class Release(unittest.TestCase):
         self.assertEqual([name for name, _ in jobs], ['enable'])
         for _, block in jobs:
             self.assertIn("if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus'", block)
+            self.assertIn("&& github.actor_id == '83163288' && github.triggering_actor == 'Carneteg'", block)
             self.assertIn('environment: zeus-drift', block)
             self.assertIn('ref: ${{ github.sha }}', block)
             self.assertIn('persist-credentials: false', block)
@@ -151,6 +154,7 @@ class Release(unittest.TestCase):
         source = (ROOT / '.github/workflows/zeus-readback-activate.yml').read_text()
         self.assert_workflow_boundaries(source)
         for fragment in ["if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus'",
-                         'persist-credentials: false', 'ref: ${{ github.sha }}']:
+                         'persist-credentials: false', 'ref: ${{ github.sha }}',
+                         "&& github.actor_id == '83163288' && github.triggering_actor == 'Carneteg'"]:
             with self.assertRaises(AssertionError):
                 self.assert_workflow_boundaries(source.replace(fragment, '', 1))

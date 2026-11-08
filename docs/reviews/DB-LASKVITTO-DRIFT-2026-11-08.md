@@ -34,6 +34,10 @@ Qodo #655/6719101033 följs med ett explicit ägarkvitto för tom miljö, högst
 timmar gammalt och bundet till läsworkflowets SHA-256, innan flaggan får skrivas.
 Kvittot är pending tills ägaren faktiskt bekräftat. Diagnostiken skiljer det
 ursprungliga skriv-/identitetsfelet och avaktiveringens utfall utan fria feltexter.
+Jobbet och skriptet binder dessutom anroparen till GitHubs autentiserade
+Carneteg/83163288 och Carneteg som triggering_actor. Revisionsfilen autentiserar
+ingen på egen hand och påstås inte skydda mot någon som kan ersätta releasekoden
+på main. Det är samma tillitsgräns som den befintliga driftvägen.
 401-proven är auth-rökprov; ett korrekt bundet, faktiskt OIDC-kvitto krävs efteråt.
 
 När branchprovet är grönt: ordinarie zeus-drift-godkand med 267, rollback-torrkörning,

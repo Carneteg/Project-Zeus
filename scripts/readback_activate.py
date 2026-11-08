@@ -94,6 +94,8 @@ def activate(mode, env=None, send=http, pause=time.sleep, audit=None):
         raise ReleaseError('unknown_release_mode')
     if (env.get('GITHUB_REPOSITORY') != REPO or env.get('GITHUB_REF') != 'refs/heads/main'
             or env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
+            or env.get('GITHUB_ACTOR') != 'Carneteg' or env.get('GITHUB_ACTOR_ID') != '83163288'
+            or env.get('GITHUB_TRIGGERING_ACTOR') != 'Carneteg'
             or not re.fullmatch('[a-f0-9]{40}', env.get('GITHUB_SHA', ''))):
         raise ReleaseError('untrusted_release_context')
     token = env.get('ZEUS_RELEASE_GITHUB_TOKEN')

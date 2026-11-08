@@ -129,3 +129,11 @@ kategori tillsammans med avaktiveringens utfall. Den tomma miljön kräver ett
 färskt, kodbundet ägarkvitto i DRIFT_JA.json före varje flaggskrivning. Kvittot
 är pending, ingen bekräftelse eller noll secrets är påhittad. Detta använder
 ägarens redan begärda manuella miljörevision, ingen bred API-nyckel.
+
+Qodos efterföljande synpunkt om självdeklarerat ägarnamn hanteras med GitHubs
+autentiserade aktör: jobbet och skriptet kräver Carneteg/83163288 samt Carneteg
+som triggering_actor. Det faktiska tidigare dispatchförsöket hade exakt den
+identiteten. JSON-kvittot är revisionsdata inom tilliten till main, ingen
+kryptografisk ägaridentitet. Skydd mot en angripare som redan kan ändra releasekod
+och komma åt CI-nycklar hör till den separata signerade releasegrinden, inte detta
+läskvitto. Flaggan är fortsatt av; väntande ägarsvar är inte godkännanden.

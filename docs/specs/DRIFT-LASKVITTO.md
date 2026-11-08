@@ -94,6 +94,10 @@ utan secrets, med Selected branches and tags och exakt `main` av typen Branch.
 DRIFT_JA.json, med tid, noll secrets och läsworkflowets SHA-256. Den måste vara
 högst 24 timmar gammal och matcha koden. Fältet är uttryckligen pending tills
 ägaren har bekräftat; produktionsgodkännandet räknas inte som miljörevision.
+JSON-fälten autentiserar ingen. Jobbet och skriptet kräver dessutom GitHubs
+verifierade anropare Carneteg/83163288 och Carneteg även som triggering_actor
+vid omkörning. Driftkvittot är en revisionspost inom tilliten till skyddad main,
+inte ett signerat ägarbevis som skyddar mot någon som redan får ändra releasekoden.
 Aktiveringen administrerar inga GitHub-miljöer och använder ingen produktnyckel.
 Qodo #654/6718871048 hittade att ZEUS_PRODUKTER_TOKEN inte omfattar Zeus-repot;
 den automatiska configure-vägen är borttagen. Ingen ny bred nyckel behövs.

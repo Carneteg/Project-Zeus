@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   enable:
-    if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus'
+    if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus' && github.actor_id == '83163288' && github.triggering_actor == 'Carneteg'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     environment: zeus-drift
