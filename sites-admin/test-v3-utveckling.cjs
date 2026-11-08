@@ -259,14 +259,22 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
    assert(c.find(x=>x.project_id===U(51)).egen_cell&&c.find(x=>x.project_id===U(51)).budget_sek===null,'gammal planbudget är inget celltak');
    assert.equal(c.find(x=>x.project_id===U(50)).budget_sek,230,'andra projekts historiska budgetdata skrivs inte om');
    assert.equal(d.zeus_cell_ekonomi.find(x=>x.project_id===U(51)).budget_sek,75,'en läsvy skriver inte om historiken');}
-  // Gemini High: utan exakt en verifierad Zeus-identitet ska celläsningen avvisas.
+  // Ingen gissad cellidentitet/budget, men redan lästa celler överlever metadatafel.
   for(const identities of [[],[{id:U(51),slug:'project-zeus'},{id:U(52),slug:'project-zeus'}],[{id:U(51),slug:'annat-projekt'}],[{slug:'project-zeus'}]]){
     const d=bas();d.board_projects=identities;
     const z=setup(d,{ignoreraFilter:true});
-    await assert.rejects(z.ctx.lasCeller(),/Zeus cellidentitet kunde inte verifieras/,'saknad, tvetydig eller felaktig identitet får ingen cellbudget');
+    const c=await z.ctx.lasCeller();
+    assert.equal(c.length,d.zeus_cell_ekonomi.length,'saknad, tvetydig eller felaktig identitet tappar inga lästa celler');
+    assert(c.every(x=>x.identitet_ok===false&&!x.egen_cell),'ingen gissad cellidentitet');
+    assert(c.filter(x=>['projekt','zeus'].includes(x.niva)).every(x=>x.budget_sek===null&&z.ctx.cellBudgetText(x,c).includes('okänt')),'ingen gissad cellbudget');
   }
   {const z=setup(bas(),{felTabell:'board_projects'});
-   await assert.rejects(z.ctx.lasCeller(),/Zeus cellidentitet kunde inte verifieras/,'ett läsfel får ingen gissad cellidentitet');}
+   const c=await z.ctx.lasCeller();
+   assert(c.length>0&&c.every(x=>x.identitet_ok===false&&!x.egen_cell),'metadata-läsfel bevarar celler utan gissad identitet');
+   assert(c.filter(x=>x.niva==='projekt').every(x=>x.budget_sek===null),'metadata-läsfel gissar inga projektbudgetar');
+   await z.ctx.vy();assert(!z.h().includes('Zeus cellidentitet kunde inte verifieras</div>'),'vyn behåller övrigt verifierat underlag');}
+  {const z=setup(bas(),{felTabell:'zeus_cell_ekonomi'});
+   await assert.rejects(z.ctx.lasCeller(),/kunde inte läsas/,'själva cellkällans läsfel blir aldrig en tom lista');}
   // Oväntade svarstyper får inget påhittat nollvärde eller gissad Zeus-identitet.
   {const z=setup(bas()),rows=[{niva:'totalt',budget_sek:5000}];
    assert.equal(z.ctx.cellBudgetText({niva:'zeus',budget_sek:75},rows).replace(/\u00a0/g,' '),'Delar totaltaket 5 000 kr','aktuell totalsumma gäller före historisk cellbudget');
