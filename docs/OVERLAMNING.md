@@ -105,3 +105,21 @@ Supabase-testgren test-267-readback-release (ctpxnbukfwuvicvzbkdr) skapad med
 leverantörens kostnadsbekräftelse; den ska tas bort efter provet. Dess historiska
 replay stannade före 218 på en äldre vydefinition; testbasen återställs isolerat.
 Produktionens 267 och aktiveringsflagga är ännu inte ändrade vid denna anteckning.
+
+### 2026-11-08 — rättelse av aktiveringens credentialscope
+
+#654 mergad som b6d74e2b efter fyra gröna CI-jobb, men Codex missade Qodos
+kommentar 6718871048 före mergen. Verkligt fynd: ZEUS_PRODUKTER_TOKEN får inte
+administrera Project-Zeus. Configure-jobbet och miljöskrivningarna tas bort;
+ägaren är ombedd att skapa en tom main-only zeus-readback-miljö. Ingen ny bred
+nyckel begärs. Aktiveringens tester kräver nu varje jobs exakta main/repo-grind,
+utcheckning av github.sha och persist-credentials:false, med mutationsprov.
+Ogiltig tillförd Bearer provas också; osäkert/felaktigt aktiveringsförsök begär
+flaggan av en gång. Verkligt giltigt OIDC-kvitto krävs fortfarande efteråt.
+
+drift-lasare v1 publicerad men av: fem nedladdningsbara runtimefiler matchar
+main byte för byte; deno.lock skickades men returneras inte av käll-API:t.
+Unauthenticated POST gav 503/not_enabled. 267 är ännu inte i produktion.
+Testgrenens 218 reparerad isolerat; 219–228 återlagda, inga aktiva cron-jobb.
+229:s separata verktygsbekräftelse löpte ut; uttrycklig bekräftelse på fortsatt
+återställning av testgrenen är begärd i chatten. Inga ägarclaims förfalskas.

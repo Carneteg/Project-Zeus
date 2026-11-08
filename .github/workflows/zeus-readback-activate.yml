@@ -7,22 +7,7 @@ concurrency:
   group: zeus-readback-activate
   cancel-in-progress: false
 jobs:
-  configure:
-    if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus'
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    environment: zeus-cloud
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Create the empty main-only readback environment
-        env:
-          ZEUS_RELEASE_GITHUB_TOKEN: ${{ secrets.ZEUS_PRODUKTER_TOKEN }}
-        run: python3 scripts/readback_activate.py configure
   enable:
-    needs: configure
     if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus'
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -32,7 +17,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Enable only the installed readback broker and probe authentication
+      - name: Enable installed broker; live OIDC receipt remains mandatory
         env:
           ZEUS_RELEASE_GITHUB_TOKEN: ${{ github.token }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

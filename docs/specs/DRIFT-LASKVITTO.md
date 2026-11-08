@@ -88,15 +88,21 @@ inte en oberoende ACK. #653 är mergad som `3ed2b459c2a5586f2cec61be143889a0d82f
 267:s drift-ja registreras i DRIFT_JA.json; övriga kontroller och torrkörning kvarstår.
 
 Aktiveringen körs med `zeus-readback-activate.yml`, bara workflow_dispatch från
-main. Jobbet configure använder den befintliga GitHub-anslutningen i zeus-cloud
-för att skapa en tom miljö zeus-readback med exakt grenen main. En befintlig miljö
-som avviker eller innehåller hemligheter avslås. Jobbet enable använder den
-befintliga Management-identiteten i zeus-drift, kontrollerar miljön, installerad
-267 och aktiv mäklare med egen JWT-kontroll och sätter endast den icke-hemliga
-flaggan ZEUS_READBACK_ENABLED=1. Identiteterna stannar i respektive jobb och tjänst.
-Läsworkflowet ändras inte och får inga DB-nycklar. Ett misslyckat anrop leder inte
-till automatisk omkörning av skrivsteget. Aktiveringen följs av det vanliga
-läsworkflowet för ett befintligt syntetiskt uppdrag.
+main. Ägaren skapar först miljön `zeus-readback` i GitHub Settings → Environments,
+utan secrets, med Selected branches and tags och exakt `main` av typen Branch.
+Aktiveringen administrerar inga GitHub-miljöer och använder ingen produktnyckel.
+Qodo #654/6718871048 hittade att ZEUS_PRODUKTER_TOKEN inte omfattar Zeus-repot;
+den automatiska configure-vägen är borttagen. Ingen ny bred nyckel behövs.
+
+Jobbet enable använder befintlig Management-identitet i zeus-drift och GitHubs
+egen läsidentitet för att kontrollera miljön, installerad 267 och aktiv mäklare
+med egen JWT-kontroll. Det sätter endast ZEUS_READBACK_ENABLED=1 och kräver att
+både saknad och tillförd ogiltig Bearer-identitet nekas. Vid fel efter ett
+aktiveringsförsök begärs flaggan av en gång; en osäker skrivning körs inte om.
+Det är ett auth-rökprov, inte bevis för att giltig OIDC fungerar. Leveransen är
+verifierad först efter kodparitet och det separata, bundna läsworkflowets faktiska
+kontrollkvitto. Identiteterna stannar i respektive tjänst. Läsworkflowet ändras
+inte och får inga DB-nycklar.
 
 1. Granska exakt PR-head separat från byggaren och kräv gröna obligatoriska CI-jobb.
 2. Prova migration 267 och funktionerna på en riktig isolerad Supabase-gren enligt

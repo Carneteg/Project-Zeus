@@ -43,6 +43,13 @@ Codex gör Supabase-gren, ordinarie torrkörning, 267 och aktivering, med ett
 befintligt syntetiskt uppdrag som liveprov. Flagga/DB-drift redovisas först efter
 verifierat kvitto; inga andra säkerhetsgrindar sänks.
 
+Qodo #654/6718871048 hittade fel credentialscope i aktiveringsförberedelsen.
+Produkter-token används inte för att administrera Zeus; configure-vägen tas bort.
+Ägaren är ombedd att skapa den tomma main-only läsmiljön. Läsfunktion v1 är
+publicerad avstängd (503/not_enabled), 267 ännu ej installerad. Testgrenen
+ctpxnbukfwuvicvzbkdr har återlagts till 228 efter ett historiskt vyfel; 229:s
+verktygsbekräftelse löpte ut och kompletterande testgrensgodkännande är begärt.
+
 ### Senare direktuppdrag: rätta leverantörsfel, 2026-11-08
 
 Tobias: **”Rätta felhanteringen”**, efter kontrollprovet i #650 kommentar 6717662992.

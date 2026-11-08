@@ -1,8 +1,8 @@
 """One-purpose release of #653, authorized by Tobias on 2026-11-08.
 
 No credentials are copied between services or returned. Migration deployment
-remains in zeus-drift-godkand; this script only configures the read environment
-and sets the broker's non-secret activation flag after that migration exists.
+remains in zeus-drift-godkand. The owner creates the empty main-only GitHub
+environment; this script verifies it and sets only the non-secret broker flag.
 """
 import argparse
 import json
@@ -18,6 +18,7 @@ GH = 'https://api.github.com/repos/' + REPO
 SB = 'https://api.supabase.com/v1/projects/' + PROJECT
 EDGE = 'https://' + PROJECT + '.supabase.co/functions/v1/drift-lasare'
 ENV_PATH = '/environments/zeus-readback'
+INVALID_IDENTITY = 'eyJhbGciOiJub25lIn0.e30.'
 
 
 class ReleaseError(Exception):
@@ -54,7 +55,7 @@ def require(code, allowed):
         raise ReleaseError('unexpected_http_status_' + str(code))
 
 
-def verify_environment(call, empty=False):
+def verify_environment(call):
     code, env = call(ENV_PATH)
     require(code, {200})
     policy = env.get('deployment_branch_policy') or {}
@@ -65,15 +66,12 @@ def verify_environment(call, empty=False):
     items = rules.get('branch_policies', [])
     if rules.get('total_count') != 1 or len(items) != 1 or items[0].get('name') != 'main' or items[0].get('type') != 'branch':
         raise ReleaseError('environment_not_main_only')
-    if empty:
-        code, secrets = call(ENV_PATH + '/secrets?per_page=100')
-        require(code, {200})
-        if secrets.get('total_count') != 0 or secrets.get('secrets') != []:
-            raise ReleaseError('readback_environment_has_secrets')
 
 
 def activate(mode, env=None, send=http, pause=time.sleep):
     env = os.environ if env is None else env
+    if mode != 'enable':
+        raise ReleaseError('unknown_release_mode')
     if (env.get('GITHUB_REPOSITORY') != REPO or env.get('GITHUB_REF') != 'refs/heads/main'
             or env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
             or not re.fullmatch('[a-f0-9]{40}', env.get('GITHUB_SHA', ''))):
@@ -83,52 +81,54 @@ def activate(mode, env=None, send=http, pause=time.sleep):
         raise ReleaseError('missing_github_identity')
     def gh(path, method='GET', data=None):
         return send(GH + path, method, token, data)
-    if mode == 'configure':
-        code, _ = gh(ENV_PATH)
-        require(code, {200, 404})
-        if code == 404:
-            code, _ = gh(ENV_PATH, 'PUT', {'deployment_branch_policy':
-                {'protected_branches': False, 'custom_branch_policies': True}})
-            require(code, {200, 201})
-            code, _ = gh(ENV_PATH + '/deployment-branch-policies', 'POST', {'name': 'main', 'type': 'branch'})
-            require(code, {200, 201})
-        # Existing mismatched environments are never silently reset or widened.
-        verify_environment(gh, empty=True)
-    elif mode == 'enable':
-        verify_environment(gh)
-        key = env.get('SUPABASE_ACCESS_TOKEN')
-        if not key:
-            raise ReleaseError('missing_supabase_identity')
-        code, migrations = send(SB + '/database/migrations', 'GET', key)
-        require(code, {200})
-        if not isinstance(migrations, list) or not any(m.get('name') == '267_drift_laskvitto' for m in migrations):
-            raise ReleaseError('migration_267_missing')
-        code, function = send(SB + '/functions/drift-lasare', 'GET', key)
-        require(code, {200})
-        if function.get('verify_jwt') is not False or function.get('status') != 'ACTIVE':
-            raise ReleaseError('broker_not_ready')
-        code, _ = send(SB + '/secrets', 'POST', key, [{'name': 'ZEUS_READBACK_ENABLED', 'value': '1'}])
+    verify_environment(gh)
+    key = env.get('SUPABASE_ACCESS_TOKEN')
+    if not key:
+        raise ReleaseError('missing_supabase_identity')
+    code, migrations = send(SB + '/database/migrations', 'GET', key)
+    require(code, {200})
+    if not isinstance(migrations, list) or not any(m.get('name') == '267_drift_laskvitto' for m in migrations):
+        raise ReleaseError('migration_267_missing')
+    code, function = send(SB + '/functions/drift-lasare', 'GET', key)
+    require(code, {200})
+    if function.get('verify_jwt') is not False or function.get('status') != 'ACTIVE':
+        raise ReleaseError('broker_not_ready')
+    def set_flag(value):
+        code, _ = send(SB + '/secrets', 'POST', key, [{'name': 'ZEUS_READBACK_ENABLED', 'value': value}])
         require(code, {200, 201})
-        # Poll only the authentication probe, never repeat a state-changing request.
+    try:
+        set_flag('1')
+        # Poll only read-only probes; never repeat the enable write. A supplied
+        # invalid bearer reaches the handler's verifier, unlike a missing header.
         for attempt in range(9):
             code, _ = send(EDGE, 'POST', None, {})
             if code == 401:
+                code, _ = send(EDGE, 'POST', INVALID_IDENTITY, {})
+                if code != 401:
+                    raise ReleaseError('invalid_identity_accepted')
                 return
             if code != 503 or attempt == 8:
                 raise ReleaseError('activation_probe_failed')
             pause(5)
-    else:
-        raise ReleaseError('unknown_release_mode')
+    except Exception:
+        try:
+            set_flag('0')
+        except Exception:
+            raise ReleaseError('probe_failed_disable_unconfirmed') from None
+        raise ReleaseError('probe_failed_disable_requested') from None
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('mode', choices=['configure', 'enable'])
+    parser.add_argument('mode', choices=['enable'])
     args = parser.parse_args()
     try:
         activate(args.mode)
-        print('Readback release step verified: ' + args.mode)
+        print('Readback flag enabled; bound live OIDC receipt is still required.')
         return 0
+    except ReleaseError as error:
+        print('Readback release stopped: ' + str(error))
+        return 1
     except Exception:
         print('Readback release failed; no automatic retry. Check fixed prerequisites and HTTP status.')
         return 1
