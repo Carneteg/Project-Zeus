@@ -115,6 +115,17 @@ verifierad först efter kodparitet och det separata, bundna läsworkflowets fakt
 kontrollkvitto. Identiteterna stannar i respektive tjänst. Läsworkflowet ändras
 inte och får inga DB-nycklar.
 
+Det separata testjobbet `zeus-readback-stage.yml` är också main-/ägarbundet och
+kör bara mot den tillfälliga grenen ctpxnbukfwuvicvzbkdr, vars förälder och
+with_data=false kontrolleras före skrivning. Det använder testgrenens befintliga
+server-/anonidentiteter internt från Management API och kontrollerar även JWT:ns
+projektref innan en nyckel används. Ingen nyckel skrivs till logg, miljö eller
+artefakt. En reserverad syntetisk rad följs till slutbokföring genom verklig RPC;
+anon, annan arbetsyta, extra SQL-argument och UUID-array nekas. Inga modell-API:er
+anropas och inga skrivningar får gå till produktionsprojektet. Detta behövs för
+ett faktiskt PostgREST-prov: SQL-rollen postgres på Supabase är inte superuser
+och ska inte få emulera ägarens PostgREST-session.
+
 1. Granska exakt PR-head separat från byggaren och kräv gröna obligatoriska CI-jobb.
 2. Prova migration 267 och funktionerna på en riktig isolerad Supabase-gren enligt
    projektets driftvillkor; lokala Postgres-stubbar ersätter inte den grenen.

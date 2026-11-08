@@ -50,10 +50,14 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def http(url, method, token=None, data=None):
+def http(url, method, token=None, data=None, extra_headers=None):
     headers = {'Accept': 'application/json', 'Content-Type': 'application/json'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
+    if extra_headers:
+        if set(extra_headers) != {'apikey'}:
+            raise ReleaseError('headers_denied')
+        headers.update(extra_headers)
     req = urllib.request.Request(url, method=method, headers=headers,
         data=None if data is None else json.dumps(data).encode())
     try:
@@ -88,16 +92,20 @@ def verify_environment(call):
         raise ReleaseError('environment_not_main_only')
 
 
-def activate(mode, env=None, send=http, pause=time.sleep, audit=None):
-    env = os.environ if env is None else env
-    if mode != 'enable':
-        raise ReleaseError('unknown_release_mode')
+def verify_release_context(env):
     if (env.get('GITHUB_REPOSITORY') != REPO or env.get('GITHUB_REF') != 'refs/heads/main'
             or env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
             or env.get('GITHUB_ACTOR') != 'Carneteg' or env.get('GITHUB_ACTOR_ID') != '83163288'
             or env.get('GITHUB_TRIGGERING_ACTOR') != 'Carneteg'
             or not re.fullmatch('[a-f0-9]{40}', env.get('GITHUB_SHA', ''))):
         raise ReleaseError('untrusted_release_context')
+
+
+def activate(mode, env=None, send=http, pause=time.sleep, audit=None):
+    env = os.environ if env is None else env
+    if mode != 'enable':
+        raise ReleaseError('unknown_release_mode')
+    verify_release_context(env)
     token = env.get('ZEUS_RELEASE_GITHUB_TOKEN')
     if not token:
         raise ReleaseError('missing_github_identity')

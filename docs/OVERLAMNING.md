@@ -137,3 +137,18 @@ identiteten. JSON-kvittot är revisionsdata inom tilliten till main, ingen
 kryptografisk ägaridentitet. Skydd mot en angripare som redan kan ändra releasekod
 och komma åt CI-nycklar hör till den separata signerade releasegrinden, inte detta
 läskvitto. Flaggan är fortsatt av; väntande ägarsvar är inte godkännanden.
+
+### 2026-11-08 08:30 UTC — båda ägarsvaren bekräftade
+
+Tobias svarade ”Ja, återställ och testa grenen” för 229–266 och prov av 267 i
+test-267-readback-release (ctpxnbukfwuvicvzbkdr). Han bekräftade också ”Miljön
+är skapad med endast main och utan secrets”. Miljörevisionen är nu registrerad
+med faktisk tid, noll secrets och läsworkflowets hash i DRIFT_JA.json. Inget
+godkännande är längre väntande för dessa två steg; Codex fortsätter test, 267,
+aktivering och giltigt OIDC-kvitto. Ingen separat review-ACK påstås.
+
+Ett fast, separat ägarbundet testjobb provar faktisk PostgREST mot ctpx-grenen.
+Det verifierar förälder/isolering, håller barnets befintliga API-nycklar inne i
+CI-processen och avvisar en nyckel med fel projektref. Reservation till faktisk
+slutbokföring samt anon/annan arbetsyta/extra SQL-parameter/UUID-array provas.
+Ingen produktionsskrivning, inget modellanrop och ingen SQL-ägarimpersonering.

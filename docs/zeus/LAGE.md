@@ -310,3 +310,11 @@ första piloten, i projektet Polymorphic, högst cirka 300 kr.
 - Inget destruktivt i drift utan Tobias ja. Supabases säkerhetsfråga kringgås aldrig.
 - Aldrig nyckelvärden i text, loggar eller sidor, och aldrig `service_role` i en webbsida.
 
+
+### Senaste svar 2026-11-08 08:30 UTC — fortsätt driftsättningen
+
+Båda frågorna ovan är besvarade av Tobias: ”Ja, återställ och testa grenen”
+och ”Miljön är skapad med endast main och utan secrets”. Miljörevisionen är
+registrerad med tid och kodhash i DRIFT_JA.json. Codex fortsätter de redan
+godkända stegen; testgrenen ska tas bort efter provet. Drift påstås först efter
+verifierad installation och faktiskt giltigt OIDC-kvitto.

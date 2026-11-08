@@ -58,3 +58,29 @@ cron-ändring. 229:s senare hinder är en separat utgången Supabase-bekräftels
 Inga nya modell-API-anrop, konton eller nycklar. Grenens och CI:s faktiska kostnad
 är inte avläst och anges inte som noll. Test-/driftkvitton kompletterar rapporten
 när respektive steg faktiskt passerat.
+
+## Uppdatering 08:30 UTC — användarsvaren finns
+
+Tobias bekräftade ”Ja, återställ och testa grenen” och ”Miljön är skapad med
+endast main och utan secrets”. De tidigare väntande svaren är därmed uppfyllda.
+Miljörevisionen registrerades med faktisk tid och läsworkflowets SHA-256 i
+DRIFT_JA.json. Fortsatt schemaåterställning gäller enbart ctpxnbukfwuvicvzbkdr;
+produktionens 267 och ett verkligt OIDC-kvitto återstår vid denna uppdatering.
+
+## Testgrenens schema och katalogprov
+
+Alla återstående beroenden har återlagts enbart i ctpx-grenen. Migration 267
+installerades där som 20261108084354. Lagrad SHA-256 är exakt
+52a4168ec6940b478b3437be4c0ff0e210cf951ec243440bb338be2fe014894d,
+en sats, lika med main-filen. De sex katalog-/ACL-självtesterna är gröna, och
+inga cron-jobb är aktiva. Grenens historiska controllerstatus MIGRATIONS_FAILED
+påstås inte vara grön; det är den manuellt återställda schemabasen och det nya
+provets faktiska resultat som redovisas.
+
+Den hanterade SQL-rollen postgres är inte superuser. Därför använder nästa
+behörighetsprov det riktiga Data API:t från ett separat main-/ägarbundet jobb i
+zeus-drift. Barnets redan befintliga server-/anonnycklar stannar i CI-processen,
+och deras JWT-ref måste matcha barnet före användning. De lämnas inte till
+produktionens OIDC-läsworkflow, logg, miljö eller artefakt. Provet skapar enbart
+syntetiska rader i barnet, bokför en syntetisk reservation och testar verklig
+RPC samt anon-/workspace-/parameteravslag. Inga modell-API-anrop.
