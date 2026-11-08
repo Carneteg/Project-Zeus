@@ -781,7 +781,7 @@ const MAX_COMPLETION_TOKENS = ["xiaomi_mimo", "openai"];
  *  OpenAI:s modellsidor (developers.openai.com/api/docs/models, 2026-11-07): gpt-6-luna tar verktyg i Chat Completions
  *  bara med reasoning_effort none; gpt-6.1-sol, gpt-6-astra och gpt-6.1-terra kräver Responses API för verktyg och
  *  nekar dem i Chat Completions med HTTP 400 invalid_request_error (växeln v19, 2026-11-07). Växeln har bara Chat
- *  Completions, så en annan OpenAI-modell hoppas över för 0 kr när anropet bär verktyg eller verktygshistorik. */
+ *  Completions, så en annan OpenAI-modell hoppas över för 0 kr när anropet bär verktyg eller verktygshistorik.\n *  Listan är samma kontrakt som public.zeus_utredning_verktygskompatibel i senaste migrationen. */
 export const OPENAI_CHAT_VERKTYG: Record<string, string> = { "gpt-6-luna": "none" };
 
 type Block = Record<string, unknown>;
