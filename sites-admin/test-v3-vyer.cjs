@@ -56,7 +56,7 @@ function setup(data, rpcFel = {}) {
   // Ägarbeslutens rader i zeus_agarbeslut: en fråga vars rad inte kan läsas får inget Ja (237, granskningen av 0fdfbcde).
   const agarRader = [{ id: U(1), typ: 'ovrigt', status: 'vantar', project_id: null }, { id: U(3), typ: 'ovrigt', status: 'vantar', project_id: U(9) }];
   const arbete = [{nyckel:'pr:664',typ:'pr',omrade:'Kommandobryggan',vantar_pa:'Gemini',nasta:'Granskning före merge',pr:664,pr_lage:'oppen',ci:'gron',head_sha:'ae0f9a0',lank:'https://github.com/Carneteg/Project-Zeus/pull/664',kalla:'github',andrad_at:T,synkad_at:T,ordning:1,lage:'pagar',sak:'Terminal utredning till beslutskön',ansvarig:'codex'}];
-  const ok = { zeus_beslutsko: ko, zeus_agarbeslut: agarRader, zeus_cell_ekonomi: celler, zeus_handelselogg: handelser, zeus_roadmap: roadmap, zeus_audit: audit, zeus_arbetslage:arbete };
+  const ok = { board_projects:[{id:U(99),slug:'project-zeus'}], zeus_beslutsko: ko, zeus_agarbeslut: agarRader, zeus_cell_ekonomi: celler, zeus_handelselogg: handelser, zeus_roadmap: roadmap, zeus_audit: audit, zeus_arbetslage:arbete };
   let s = setup(ok);
   // Beslutskön: hög prioritet först, sedan förfallodatum; HTML i rubriken visas som text.
   assert.deepEqual(s.ctx.sorteraKo(ko).map((r) => r.id), [U(2), U(3), U(1)]);

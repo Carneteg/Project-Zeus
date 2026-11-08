@@ -29,6 +29,7 @@ const ui = {
 };
 const al = (o) => ({ nyckel: 'k' + o.ordning, typ: 'pr', omrade: 'Kommandobryggan', vantar_pa: null, nasta: null, pr: null, pr_lage: null, ci: null, head_sha: null, lank: null, kalla: 'github', andrad_at: null, synkad_at: T, ...o });
 const bas = () => ({
+  board_projects: [{id:U(51),slug:'project-zeus'}],
   zeus_arbetslage: [
     al({ ordning: 1, lage: 'pagar', sak: 'Skiva <b>2c</b>', ansvarig: 'claude', pr: 401, pr_lage: 'oppen', ci: 'gron', lank: 'https://github.com/Carneteg/Project-Zeus/pull/401' }),
     al({ ordning: 2, lage: 'klar', sak: 'Skiva 2b', ansvarig: 'claude', pr: 399, pr_lage: 'mergad', lank: 'javascript:alert(1)', andrad_at: T }),

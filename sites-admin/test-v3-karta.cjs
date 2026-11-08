@@ -24,7 +24,8 @@ const bas = () => ({
     { niva: 'zeus', kolumn: 'byggt', rubrik: 'Skiva 5', ordning: 1, kalla: 'post' },
   ],
   zeus_audit: [{ niva: 'zeus', kontroll: 'ci_main', rubrik: 'CI på main', lage: 'fel', bevis: 'röd', kalla: 'GitHub' }],
-  zeus_cell_ekonomi: [
+  board_projects: [{id:U(99),slug:'project-zeus'}],
+    zeus_cell_ekonomi: [
     { niva: 'projekt', project_id: P, namn: 'Polymorphic AI Engine: patchar en graf', budget_sek: 500, forbrukat_manad_sek: 120, github_manad_sek: 1, forbrukat_totalt_sek: 125, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -125, manad_start: T },
     { niva: 'zeus', project_id: null, namn: 'Zeus', budget_sek: 2500, forbrukat_manad_sek: 300, github_manad_sek: 2, forbrukat_totalt_sek: 300, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -300, manad_start: T },
   ],
@@ -247,7 +248,7 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
   }
 
   // Tom databas: inget väntar, inget påhittat.
-  s = setup({ zeus_beslutsko: [], zeus_roadmap: [], zeus_audit: [], zeus_cell_ekonomi: [], zeus_cell_styrning: [], zeus_felko: [], zeus_handelselogg: [], zeus_claude_instruktioner: [] });
+  s = setup({ board_projects:[{id:U(99),slug:'project-zeus'}], zeus_beslutsko: [], zeus_roadmap: [], zeus_audit: [], zeus_cell_ekonomi: [], zeus_cell_styrning: [], zeus_felko: [], zeus_handelselogg: [], zeus_claude_instruktioner: [] });
   await s.ctx.vyKarta(); h = s.h();
   assert(h.includes('Inget väntar på dig just nu') && h.includes('Inget pågår i roadmapen') && !h.includes('uppdrag i felkön'), 'tomt läge');
 
