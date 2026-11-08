@@ -6,7 +6,7 @@ const now=new Date('2026-11-08T06:30:00Z'),sec=now.getTime()/1000;
 const pair=await generateKeyPair('RS256'),other=await generateKeyPair('RS256');
 const jwk={...await exportJWK(pair.publicKey),kid:'test',alg:'RS256'};
 const resolver=createLocalJWKSet({keys:[jwk]});
-const claims={iss:ISSUER,aud:AUDIENCE,sub:'repo:Carneteg/Project-Zeus:environment:zeus-readback',
+const claims={iss:ISSUER,aud:AUDIENCE,sub:'repo:Carneteg@83163288/Project-Zeus@1342799409:environment:zeus-readback',
   jti:'synthetic-only',iat:sec,exp:sec+300,repository:'Carneteg/Project-Zeus',repository_id:'1342799409',
   repository_owner_id:'83163288',ref:'refs/heads/main',ref_type:'branch',
   workflow_ref:'Carneteg/Project-Zeus/.github/workflows/zeus-readback.yml@refs/heads/main',
@@ -15,6 +15,22 @@ const sign=(patch:Record<string,unknown>={},key=pair.privateKey)=>new SignJWT({.
  .setProtectedHeader({alg:'RS256',kid:'test'}).sign(key);
 const check=(token:string)=>verifyMachine(token,resolver,now);
 Deno.test('real signed machine identity accepted',async()=>assertEquals((await check(await sign())).sha,claims.sha));
+Deno.test('legacy subject retains the same signed repository ID gates',async()=>{
+ const sub='repo:Carneteg/Project-Zeus:environment:zeus-readback';
+ assertEquals((await check(await sign({sub}))).sha,claims.sha);
+ await assertRejects(()=>sign({sub,repository_id:'9'}).then(check));
+ await assertRejects(()=>sign({sub,repository_owner_id:'9'}).then(check));
+});
+for(const sub of [
+ 'repo:Carneteg@9/Project-Zeus@1342799409:environment:zeus-readback',
+ 'repo:Carneteg@83163288/Project-Zeus@9:environment:zeus-readback',
+ 'repo:attacker@83163288/Project-Zeus@1342799409:environment:zeus-readback',
+ 'repo:Carneteg@83163288/Other@1342799409:environment:zeus-readback',
+ 'repo:Carneteg@83163288/Project-Zeus@1342799409:environment:other',
+ 'repo:Carneteg@83163288/Project-Zeus@1342799409:ref:refs/heads/main',
+])Deno.test(`immutable subject rejects mismatched identity: ${sub}`,async()=>{
+ await assertRejects(()=>sign({sub}).then(check));
+});
 for(const [field,value] of Object.entries({iss:'https://attacker.invalid',aud:'other',sub:'repo:Carneteg/Project-Zeus:ref:refs/heads/main',
  repository:'attacker/Project-Zeus',repository_id:'9',repository_owner_id:'9',ref:'refs/pull/1/merge',ref_type:'tag',
  workflow_ref:'Carneteg/Project-Zeus/.github/workflows/other.yml@refs/heads/main',event_name:'pull_request_target',sha:'main',run_id:'bad',
