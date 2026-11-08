@@ -145,3 +145,10 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 ## Cockpitens designstudie (2026-11-07)
 
 V3 använder det godkända skalet med Cockpit, Projekt, Beslut och Ekonomi, en separat Zeus-ingång och kontextmenyer för befintliga vyer. Kartans verktyg, prioriterat beslut, händelser och Följ arbetet ligger i samma visuella struktur som designstudien. Aktivitet, modeller och projekt kommer fortsatt från driftdata. Zoom och rörelse är lokala visningsval. Se `docs/qa/COCKPIT-DESIGN-2026-11-07.md` för provomfattning och driftsättningsgräns.
+
+## Utredningarnas modellval — rotorsak 1 (2026-11-08)
+
+Befintliga #642/266 avgränsas till verktygskompatibelt modellval och ett CI-kontrakt mot Växelns
+modellista. Den är inte i drift. Leverantörernas faktiska bortfall, daterad fördelning och kvarvarande
+Supabase-gren-/gransknings-/ägargrindar står i
+[rotorsaksunderlaget](docs/reviews/LEVERANTORSBORTFALL-2026-11-08.md).

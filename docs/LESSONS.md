@@ -734,3 +734,11 @@ Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av 
 registrera dem som avgränsade undantag; låt dem inte bli ett parallellt ledningsspår. Ge den oberoende
 granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
 är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
+
+## 2026-11-08 — Pröva modellval mot den faktiskt stödda verktygsvägen
+
+Jämför databasens explicita modellista med Växelns i ordinarie CI; fristående prov av varje lista
+fångar inte drift mellan dem (Claude NACK på #642, kommentar 6710747651). Mutera båda källorna
+var för sig och kräv rött kontrakt. Skilj Vault-nyckel i rätt arbetsyta från krediter och adapterstöd.
+Bevara andra rotorsakers kod i historiken när en PR avgränsas; grön lokal Postgres med stubbar
+ersätter varken Supabase-gren, oberoende ACK eller ägarens drift-ja.

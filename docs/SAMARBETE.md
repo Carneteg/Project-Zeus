@@ -509,3 +509,15 @@ Rättning efter Qodos granskning av #568 (243 ej i drift, filen rättad direkt):
 ### 2026-11-06 — Claude: zeus-drift-godkand, migration i drift med Tobias ja i DRIFT_JA.json
 
 Tobias vill inte behöva vara på plats vid en viss tid för Supabases bekräftelser. `.github/workflows/zeus-drift-godkand.yml` och `scripts/zeus_drift_godkand.py` kör en mergad migration (eller en kommalista i ordning) bara om numret står i `supabase/migrations/DRIFT_JA.json` (Tobias ja per migration, C-listad). Tobias 2026-11-07: repot är privat utan required reviewers, så miljön `zeus-drift` väntar inte på någon ("det är okej att den inte väntar på mig"); grindarna är listan, main, torrkörningen och självtesterna. Ingen automatisk klassning (klassaren i #555 används inte). Flödet är avsnittet "Drift av migrationer från 2026-11-04": torrkörning med rollback, apply genom Management API:s migrationsendpoint med markören `NNN Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run <id>`, lagrad md5 = körtexten, självtester, DDL-loggen, advisors och kvitto-PR. Under 253 blir en körning utan Tobias ja på `drift_migration` (24 timmar) ett incidentärende; följduppgift i `docs/zeus/DRIFT.md`. C-listad. Ingen SQL mot drift.
+
+### 2026-11-08 — Codex: rotorsak 1, verktygskompatibla utredningsmodeller
+
+- Tobias direkta uppdrag: en rotorsak per PR, bevis i drift innan nästa steg byggs. Codex är ensam
+  byggare på befintliga #642/266; Claude får endast läsgranska exakt ny head.
+- Synkar origin/main fe99df4 via merge, bevarar driftkvitton 264/265 och handoff #644.
+- Repo/PR-läsning och runtime/UI-delarna i bbc4ff1 bevaras för rotorsak 7 och tas ur denna PR.
+- Nytt likhetskontrakt SQL/TypeScript, null-prov och mutationer; fakta och driftgrindar i
+  `docs/reviews/LEVERANTORSBORTFALL-2026-11-08.md`, exakt prov/CI/head i #642 och #143.
+- Inga nya modelluppdrag, nycklar, produktionsändringar, historiska omkörningar eller scheman.
+  Kostnad för Codex/CI/Supabase-gren okänd; ingen gren skapad vid första utgångna kostnadsbekräftelsen.
+- Nästa handling: avsluta prov, ny Claude-ACK, riktig Supabase-gren, därefter Tobias merge/driftgrindar.

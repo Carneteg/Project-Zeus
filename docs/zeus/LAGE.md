@@ -20,6 +20,38 @@ regel om hur planen får användas (nedan).
 
 **Senast uppdaterad:** 2026-11-07 21:03 svensk tid, main `0487a7f`. Drift-/passkontrollerna nedan är daterade 19:26 UTC; de påstås inte vara omkörda. Claudes handoff bevaras som daterat underlag.
 
+## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
+
+Tobias senaste direkta order är leverantörernas **rotorsaker 1–9 i angiven ordning**:
+en rotorsak per PR, inget nästa steg byggs före föregående bevisats i drift.
+Den ersätter byggordningen i den äldre daterade tabellen nedan, som bevaras som historik.
+
+- **Codex bygger rotorsak 1 i befintliga #642/266**, från uppdaterad main `fe99df4`.
+  Senast hämtade remote-head `ccee6016` bevaras och tas in via vanlig merge; ingen ny 266-gren.
+  Slutdiffen begränsas till verktygskompatibelt modellval och regression. Repo/PR-läsning och
+  runtime/UI-delarna bevaras i historiken för rotorsak 7 och ingår inte i detta steg.
+- **#645, #648 och #649 är pausade** för det nya uppdraget och är inte mergade/publicerade av Codex.
+  Redan mergade #643/#641/#639/#644/#646/#647 återöppnas inte. Den separata stoppade modell-WIP:en bevaras utan PR.
+- **Claude är endast oberoende läsgranskare** på exakt nytt head. Tidigare NACK/ACK och CI får inte återanvändas
+  som slutkvittens för ändrad kod. Codex rättar fynd; Tobias beslutar om merge och produktion.
+- **Driftgrindar kvar:** riktig Supabase-gren med verifierat skrivägarskap och slutresultat. Det egna första försöket
+  skapade ingen gren (kostnadsbekräftelsen löpte ut). En annan gren upptäcktes senare 01:43 UTC:
+  `test-266-complete-replay`, `MIGRATIONS_FAILED`, med pågående test_restore-migrationer;
+  ansvar/kostnad/head/slutkvitto är begärda i #642 kommentar 6715767652. Ingen dubblett skapas.
+  Därefter krävs
+  gröna prov, faktisk Claude-ACK, Tobias merge, torrkörning med rollback och separat Tobias-ja enligt DRIFT_JA-flödet.
+  Migration 266 är inte i drift vid den faktiska kontrollen i leverantörsunderlaget.
+- **Gamla 2/2-ärenden:** Codex ansvarar för senare manuell prövning mot verifierat underlag;
+  inga historiska incidenter körs om automatiskt eller som del av detta steg.
+- Leverantörstabellen visades före rättning. Mistral har nyckel i `zeus` men inte `projekt`;
+  DeepInfra/Nebius saknar adapter i v20. Färskt saldo, aktuell budgetreservation och fungerande
+  dispatch av nya modelluppdrag är ännu inte verifierade och räknas inte som aktiva modeller.
+
+Källor, klassfilter och anropsfördelning före/efter:
+[leverantörsbortfall 2026-11-08](../reviews/LEVERANTORSBORTFALL-2026-11-08.md).
+Exakt sluthead, tester, CI, granskningsbegäran och återstående bevis registreras i #642 och #143.
+De äldre drift-/synktiderna nedan är inte omkörda av denna planuppdatering.
+
 ## Codex övertagande — verifierat 2026-11-07
 
 Tobias beslut **16:38 är permanent**: Codex samordnar och bygger Zeus. Claude är oberoende granskare på begäran.
