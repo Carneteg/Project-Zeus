@@ -47,7 +47,7 @@ class Stage(unittest.TestCase):
             if isinstance(data['p_task_id'], list):
                 return 400, {}
             if data['p_task_id'] != task:
-                return 404, {}
+                return 500, {'code': 'P0002', 'message': 'kontrollkvitto: uppdrag saknas'}
             reads.append(1)
             return 200, {'task_id': task, 'workspace': 'zeus', 'accounting':
                 {'reserved_sek': 0.1234 if len(reads) == 1 else 0, 'settled': len(reads) == 2, 'booked_sek': 0.0896}}
@@ -56,6 +56,27 @@ class Stage(unittest.TestCase):
         self.assertEqual(result['production_writes'], 0)
         self.assertFalse(any(k in json.dumps(result) for k in [server, anon, 'management-only']))
         self.assertEqual(len([c for c in calls if c[1] == 'POST' and c[0].startswith(s.API)]), 2)
+
+    def test_unrelated_server_error_is_never_a_successful_isolation_test(self):
+        task = str(uuid.uuid5(uuid.NAMESPACE_URL, 'zeus-stage267-123-1-task'))
+        reads = []
+        def send(url, method, key=None, data=None, extra_headers=None):
+            if url.endswith('/branches'):
+                return 200, [{'name': s.BRANCH, 'project_ref': s.STAGE, 'parent_project_ref': s.PROJECT,
+                              'is_default': False, 'with_data': False}]
+            if url.endswith('/database/migrations'):
+                return 200, [{'name': '267_drift_laskvitto'}]
+            if '/api-keys?' in url:
+                return 200, [{'name': role, 'api_key': token(role)} for role in ['service_role', 'anon']]
+            if url.endswith('/database/query'):
+                return 200, []
+            if data['p_task_id'] != task:
+                return 500, {'code': 'XX000', 'message': 'unrelated server error'}
+            reads.append(1)
+            return 200, {'task_id': task, 'workspace': 'zeus', 'accounting':
+                {'reserved_sek': 0.1234 if len(reads) == 1 else 0, 'settled': len(reads) == 2, 'booked_sek': 0.0896}}
+        with self.assertRaisesRegex(s.ReleaseError, '^stage_foreign_task_not_rejected$'):
+            s.check(ENV, send)
 
     def test_wrong_parent_and_owner_stop_before_keys_or_database_writes(self):
         calls = []
