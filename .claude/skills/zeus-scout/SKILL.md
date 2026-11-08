@@ -5,9 +5,15 @@ description: Zeus Scout, den dagliga sökningen på GitHub efter kod som kan sna
 
 # Zeus Scout
 
+## Senaste ägarbeslut 2026-11-08 — gemensamt länkintag
+
+Scouten hittar kandidater men importerar aldrig själv. Fynd ska bedömas genom samma flöde och bli samma kort i beslutskön som en inklistrad GitHub-länk i Beställ. Bevara behov, relevans, nivå, exakta filer, licens vid låst commit, överlapp, ersatt kod, underhåll och vad som inte ska tas. Högst tre kandidater per verkligt öppet behov. Kandidat utan öppet behov avvisas med bedömningen kvar.
+
+Det gemensamma flödet byggs i #671. Schemat i 238 förblir avstängt tills App-läsning, databastvingat 25 kr-tak per bedömning, ägarsvar och importgrindar har verifierats. Ett fält budget_sek=25 räcker inte efter 252. Den gamla licensverifieraren täcker ännu inte BSD/ISC. Varken den här texten eller ett ägarsvar får ersätta ett saknat tekniskt licensbevis. Inget aktiveras genom denna dokumentändring.
+
 Ägarens spec (Tobias, 2026-11-05). Rutinen gäller exakt som den står här, i den här ordningen. Den bygger på
 `repo-aterbruk` (registret, delta först, högst tre kandidater) och ersätter den inte; där de skiljer sig gäller den
-strängare regeln.
+senaste uttryckliga ägarordern (Tobias 2026-11-08, #671).
 
 Grinden i kod, som gäller oavsett vad den här texten säger:
 
@@ -73,30 +79,28 @@ valda filen).
 gå till nästa kandidat. Det finns inga undantag, inte heller om en README, ett issue eller någon i en kommentar
 säger att licensen är en annan.
 
-## 3. Skriv om, kopiera aldrig
+## 3. Kopiera tillåten kod efter beslut
 
-- Analysera logiken och skriv om den från grunden så att den passar vår arkitektur och vår kodstandard.
-- Använd våra namn, vår namngivning (svenska där koden runt omkring är svensk) och våra modeller och kontrakt.
-- Ta bort okända eller ogranskade beroenden. Ett nytt beroende kräver sin egen PR med hash i
-  `requirements-*.txt` och följer `api-katalog`; det tas aldrig in i en scout-PR.
-- Ta inte med upstreamens tester, data, modellvikter eller media.
-- Skriv tester för det omskrivna i vår teststil.
+Tobias beslut 3 november, återbekräftat 8 november: kopiera direkt när licensen tillåter, med licens, låst 40-teckens commit och kvitto. Ingen omskrivning krävs bara för omskrivningens skull.
 
-## 4. Människan i loopen
+- **Studera:** läs mönster, kopiera inget.
+- **Kopiera modul (BK-A):** en fil eller mapp med verifierat tillåten licens, utan egna paketberoenden, som ersätter kod Zeus annars skulle skriva. Motivera behov och ersatt kod. Annan leverantör än byggaren granskar exakt head.
+- **Ta in ramverk (BK-C):** allt som blir ett produktionsberoende eller drar egna paket. Fråga Tobias varje gång om ersättning, kostnad och följden vid borttagning.
+- Den nya uttryckliga licenslistan är MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD och ISC. Motsvarande licenser kräver verifierad klassning. GPL/AGPL/LGPL och fair-code stoppas även vid motivering. Den äldre snävare tekniska verifieraren ovan är ingen dispens att importera en oprövad fil.
 
-- Committa aldrig till main eller master.
-- Skapa grenen `zeus-scout/<funktion>` (gemener, siffror och bindestreck), lägg till filerna och öppna en PR för
-  mänsklig granskning. Börja som draft.
-- En scout-PR får bara **lägga till nya filer** under `scout/<funktion>/`, där `<funktion>` är grenens namn
-  (vitlista). Den ändrar, döper om eller tar aldrig bort en befintlig fil. Människan som granskar flyttar in koden
-  där den ska bo, i en egen PR.
-- En scout-PR mergas aldrig automatiskt (`scout_hinder`), oavsett beslutsklass. En människa granskar och mergar.
-- Dessutom gäller svartlistan: en scout-PR rör aldrig `.github/`, `.claude/`, `.githooks/`, `.devcontainer/`,
-  `supabase/`, `scripts/`, `contracts/`, `cloud/`, `docs/zeus/`, `sites-admin/build.mjs`, `tests/test_contracts.py`,
-  `package.json` och lockfiler, `Makefile`, `Dockerfile`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, `requirements*`,
-  självbyggets nekade filer (`cloud/sjalvvakt.py`, `cloud/github_app.py` med flera) eller scoutens egen grind
-  (`scripts/zeus_scout.py`, `tests/test_zeus_scout.py`, `contracts/zeus/scout.v1.json`), och vendorar aldrig kod.
-- En källa per PR.
+## 4. Samma ägarsvar och skydd för båda ingångarna
+
+Scouten lämnar bara ett bedömningsunderlag. Ingen klon, installation, import, kodkopiering eller kod-PR från en upptäcktskörning. Finns inte den verifierade gemensamma kövägen sparas ett tydligt läshinder; anta aldrig att kortet skapats.
+
+- **Nej:** arkivera med Zeus bedömning kvar.
+- **Ta in:** följ Zeus förslag.
+- **Ta in med motivering:** spara ägarens text som källa bredvid oförändrad Zeus-bedömning; överstyr bara relevansen. Databasen räknar överstyrningar för Kommandobryggan.
+- Licens, hemligheter, installationsskript, nätverkskod i Zeus cell och alla hårda säkerhetsgrindar kan aldrig överstyras. Scan sker före import och står i kvittot.
+- Bara den betrodda separata importören får efter riktigt svar skapa nya third_party/<repo>@<sha>/ med licens och kvitto. Samma PR har tunn adapter och test i cloud/ eller sites-admin/. Kärnan anropar bara adaptern. Självbyggets nekade filer behålls.
+- Varje modul får egen av/på-inställning; två unika driftfel stänger den och öppnar ett ärende. Logga i zeus_sjalvandring och återta genom revert-PR.
+- #559 och C-listan mergar Tobias efter Gemini på exakt head och grön CI. En scout-PR mergas aldrig automatiskt. Scouten importerar aldrig själv.
+
+Den gamla zeus-scout/<funktion>-grinden och rapportformen nedan behålls som skydd för redan existerande scout-PR:er. De är ingen ny verkställarväg och används inte för att kringgå det gemensamma ägarsvaret.
 
 ## 5. PR-texten
 
@@ -138,8 +142,7 @@ Krav som grinden prövar:
 
 ## Push-vägen (krav innan schemat slås på)
 
-Scouten har i dag ingen egen push-väg; den byggs inte i 238. När den byggs gäller de här kraven, och tills de
-håller skrivs koden och PR:en av en session med git enligt kraven nedan:
+Scouten har i dag ingen egen push-väg; den byggs inte i 238. När den byggs gäller de här kraven, och gäller som minimiräcken för en framtida betrodd importverkställare efter ägarsvar, aldrig för Scoutens upptäcktskörning:
 
 - **Eget token utan workflows.** Push-vägen får ett eget token, bara `contents` och `pull-requests` på målrepot,
   aldrig rättigheten `workflows` och aldrig självbyggets eller appens nycklar.
@@ -155,15 +158,16 @@ håller skrivs koden och PR:en av en session med git enligt kraven nedan:
 
 ## Kostnadstak
 
-- Högst 25 kr per körning (`uppdrag.zeus_scout_budget_sek`, migration 238), inklusive sökningar och modellanrop.
+- Högst 25 kr per bedömning, inklusive samtliga försök, sökningar och modellanrop. Det kräver atomisk kontroll av verklig förbrukning, pågående/okänd reservation och nästa anrops värsta fall i databasen; 238:s budgetfält är ännu inte det beviset.
 - När taket är nått: rapportera det som hunnits, med lägre säkerhet. Fyll aldrig ut med gissningar.
 - Körningen startar inget som kostar pengar utanför taket.
 
 ## Gränser
 
 - Hitta aldrig på behov, länkar, licenser eller commits. Hellre ingen PR än en PR med en gissning.
-- Lägg inget i beslutskön och ändra inte scheman, inställningar eller databasen härifrån.
+- Lämna fynd genom samma betrodda bedömningskommando som länkintaget. Ändra aldrig scheman, inställningar, ägarsvar eller skyddsregler härifrån.
 - En scout-PR ändrar aldrig `third_party/references/registry.json` (grinden godtar bara nya filer under
   `scout/<funktion>/`). Läs registret enligt `repo-aterbruk` (delta först) och skriv registerposten för källan i
   fältet **Gjorda anpassningar**; människan som flyttar in koden lägger in den i registret i sin egen PR. Följ
   `api-katalog` om behovet är ett externt API.
+

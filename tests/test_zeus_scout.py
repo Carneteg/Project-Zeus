@@ -345,6 +345,21 @@ class Sjalvbygget(unittest.TestCase):
 
 
 class Kopplingarna(unittest.TestCase):
+    def test_agarbeslut_8_nov_ger_gemensamt_kort_och_inte_egen_import(self):
+        s = (REPO / ".claude" / "skills" / "zeus-scout" / "SKILL.md").read_text(encoding="utf-8")
+        for krav in ("Scouten hittar kandidater men importerar aldrig själv", "samma kort i beslutskön",
+                     "Ta in med motivering", "Kopiera modul (BK-A)", "Ta in ramverk (BK-C)",
+                     "25 kr per bedömning", "Schemat i 238 förblir avstängt"):
+            self.assertIn(krav, s)
+        self.assertNotIn("## 3. Skriv om, kopiera aldrig", s)
+
+    def test_schemamalet_forbjuder_egen_import_utan_kopieringsforbud(self):
+        sql = (REPO / "supabase" / "migrations" / "238_zeus_scout.sql").read_text(encoding="utf-8")
+        self.assertIn("Scouten importerar aldrig själv", sql)
+        self.assertIn("Kopiera direkt när licensen tillåter", sql)
+        self.assertIn("samma beslutskökort som länkintaget", sql)
+        self.assertNotIn("Kopiera aldrig:", sql)
+
     def test_kontraktet_och_koden_har_samma_listor(self):
         k = zs.kontrakt()
         self.assertEqual(set(k["tillatna_licenser"]), zs.TILLATNA_LICENSER)
@@ -1567,3 +1582,4 @@ class Granskning5(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
