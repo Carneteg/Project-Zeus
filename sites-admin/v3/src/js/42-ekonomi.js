@@ -60,7 +60,7 @@ function ekMissionControl(celler,mb,veckor,logg){
  // i månaden mot månadsbudgeten (granskningen av #592: ingen rad utan period).
  h+='<div class="ek-split"><section class="kort"><h2>Kostnad per cell</h2>'
   +(cellRader.length?cellRader.map(c=>ekCellRad(c.niva==='zeus'?'Zeus · systemet':String(c.namn).split(':')[0],ekCellAndel(c),
-    kr(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)+(Number(c.budget_sek)>0?' / '+krHel(c.budget_sek):'')+(c.niva==='projekt'?' · sedan start':' · i månaden'),c.niva==='zeus'?'zeus':c.niva==='projekt'?'projekt':'moln')).join(''):'<p class="dampad">Inga celler ännu.</p>')
+    kr(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)+(c.egen_cell||c.niva==='zeus'?' · '+cellBudgetText(c,celler):(Number(c.budget_sek)>0?' / '+krHel(c.budget_sek):''))+(c.niva==='projekt'?' · sedan start':' · i månaden'),c.niva==='zeus'?'zeus':c.niva==='projekt'?'projekt':'moln')).join(''):'<p class="dampad">Inga celler ännu.</p>')
   +'<p class="dampad">Gul glöd från '+Math.round(EK_NARA_TAK*100)+' % av budgeten, röd vid taket. Två perioder, utskrivna på varje rad: projekt räknas sedan start mot byggbudgeten, Zeus och Gemensamt i månaden mot månadsbudgeten.</p></section><div>';
  // Veckostaplar ur kostnadsposterna
  h+='<section class="kort"><h2>Kostnad per vecka</h2><p class="dampad">senaste '+EK_VECKOR+' veckorna ur kostnadsposterna</p>';
@@ -102,7 +102,7 @@ async function vyEkonomi(){
   for(const c of rader){
    const andel=Number(c.budget_sek)>0?Math.min(100,Math.round(100*Number(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)/Number(c.budget_sek))):null;
    const namn=c.niva==='totalt'?'Hela Zeus':(c.niva==='projekt'?'<span class="chip projekt">Projekt</span> ':c.niva==='zeus'?'<span class="chip zeus">Zeus</span> ':'<span class="chip">Gemensamt</span> ')+esc(String(c.namn).split(':')[0]);
-   h+='<tr'+(c.niva==='totalt'?' class="summa"':'')+'><td>'+namn+'</td><td class="num">'+(c.budget_sek==null?'–':krHel(c.budget_sek))+'</td><td class="num">'+kr(c.forbrukat_manad_sek)+'</td><td>'
+   h+='<tr'+(c.niva==='totalt'?' class="summa"':'')+'><td>'+namn+'</td><td class="num">'+esc(cellBudgetText(c,celler))+'</td><td class="num">'+kr(c.forbrukat_manad_sek)+'</td><td>'
     +(andel===null?'':'<div class="stapel '+(c.niva==='projekt'?'projekt':c.niva==='zeus'?'zeus':'')+'" role="img" aria-label="'+andel+' procent av budgeten"><span style="width:'+Math.max(andel,1)+'%"></span></div>')
     +'</td><td class="num">'+kr(c.github_manad_sek)+'</td><td class="num">'+kr(c.forbrukat_totalt_sek)+'</td><td class="num">'+(c.niva==='zeus'||c.niva==='gemensamt'?'–':kr(c.intakt_verifierad_sek))+'</td><td class="num">'+kr(c.netto_sek)+'</td></tr>';
   }

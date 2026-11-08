@@ -40,7 +40,7 @@ const bas = () => ({
     {kalla:'agarbeslut',id:U(2),niva:'zeus',project_id:null,projekt:null,rubrik:'Kör migration 199',beskrivning:'Förklaring av beslutet',prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:T,svar:'zeus_agarbeslut_svara'},
   ],
   zeus_agarbeslut: [
-    { id: U(1), typ: 'merge_pr', rubrik: 'Merga 402', forklaring: 'Förklaring av beslutet', vid_ja: 'mergas', vid_nej: 'stängs', rekommendation:'Granska exakt version',risk:'Ändrad kod',alternativ:['Ja','Nej'],bunt:null, pr_nummer: 402, status: 'vantar', fragat_av: 'claude', skapad_at: T, project_id: null },
+    { id: U(1), typ: 'merge_pr', rubrik: 'Merga 402', forklaring: 'Förklaring av beslutet', vid_ja: 'mergas', vid_nej: 'stängs', rekommendation:'Granska exakt version',risk:'Ändrad kod',alternativ:[{id:'ja',text:'Ja'},'Nej'],bunt:null, pr_nummer: 402, status: 'vantar', fragat_av: 'claude', skapad_at: T, project_id: null },
     { id: U(2), typ: 'drift_migration', rubrik: 'Kör migration 199', forklaring: 'Förklaring av beslutet', vid_ja: 'körs', vid_nej: 'väntar', status: 'vantar', fragat_av: 'claude', skapad_at: T, project_id: null },
     { id: U(3), typ: 'ovrigt', rubrik: 'Projektets hemliga beslut', forklaring: 'Förklaring av beslutet', vid_ja: 'a', vid_nej: 'b', status: 'vantar', fragat_av: 'zeus', skapad_at: T, project_id: U(50) },
   ],
@@ -120,7 +120,7 @@ function setup(data, { confirmSvar = true, felTabell = null, ignoreraFilter = fa
   let uuid = 0;
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(200 + uuid++) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyZeusUtveckling;this.skickaForslag=skickaForslag;this.utvFormular=utvFormular;this.utvAtgard=utvAtgard;this.skapaBygguppdrag=skapaBygguppdrag;this.avbryt=avbrytZeusUppdrag;this.BYGGDA=BYGGDA;', ctx);
+  vm.runInContext(kod + ';this.vy=vyZeusUtveckling;this.skickaForslag=skickaForslag;this.utvFormular=utvFormular;this.utvAtgard=utvAtgard;this.skapaBygguppdrag=skapaBygguppdrag;this.avbryt=avbrytZeusUppdrag;this.BYGGDA=BYGGDA;this.lasCeller=lasCeller;', ctx);
   const rpc = (n) => anrop.filter((a) => a[0] === 'rpc' && a[1] === n).map((a) => a[2]);
   return { ctx, nod, anrop, fragor, rpc, h: () => nbsp(s_vy(nod)) };
 }
@@ -157,7 +157,7 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
 
   // Utveckla Zeus, AI-arbete och systemhälsa.
   assert(h.includes('href="https://github.com/Carneteg/Project-Zeus/issues/77"') && !h.includes('evil.example'), 'bara Zeus-ärenden länkas');
-  assert(h.includes('Verifierade modellkopplingar') && h.includes('Inaktuell: Publicering') && /15,63\s?kr av 1\s500\s?kr/.test(h), 'AI-arbete och systemhälsa ur sina källor');
+  assert(h.includes('Verifierade modellkopplingar') && h.includes('Inaktuell: Publicering') && /15,63\s?kr denna månad/.test(h)&&h.includes('Delar totaltaket'), 'AI-arbete och systemhälsa ur sina källor');
   assert(!h.includes('Hemligt projekt') && !h.includes('115,67'), 'ingen projektekonomi på Zeus-nivån');
   assert(!/service_role|sb_secret_/.test(html), 'inga serverroller i sidan');
 
@@ -249,8 +249,14 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
   {const d=bas();d.zeus_beslutsko=[];d.zeus_agarbeslut=[];
    d.zeus_arbetslage=Array.from({length:6},(_,i)=>al({ordning:i,lage:'stoppad',sak:'Gammal ägarrad '+i,ansvarig:'tobias'}));
    const z=setup(d);await z.ctx.vy();const h=z.h();
-   assert(h.includes('Väntar på dig · 0')&&!h.includes('Väntar på dig · 6'),'arbetsrader är inte frågor');}
+   assert(h.includes('Väntar på dig · 0')&&!h.includes('Väntar på dig · 6')&&!h.includes('6 saker väntar på dig')&&h.includes('Gammal ägarrad 0')&&h.includes('Stoppat eller ägarberoende arbete'),'arbetsrader är inte frågor och detaljerna bevaras');}
   {const z=setup(bas(),{felTabell:'zeus_beslutsko'});await z.ctx.vy();
    assert(z.h().includes('Väntar på dig · okänt'),'köläsfel är okänt, aldrig noll eller arbetsradernas antal');}
+  {const d=bas();d.board_projects=[{id:U(51),slug:'project-zeus'}];
+   d.zeus_cell_ekonomi.push({...d.zeus_cell_ekonomi[1],project_id:U(51),namn:'Zeus',budget_sek:75});
+   const z=setup(d),c=await z.ctx.lasCeller();
+   assert(c.find(x=>x.project_id===U(51)).egen_cell&&c.find(x=>x.project_id===U(51)).budget_sek===null,'gammal planbudget är inget celltak');
+   assert.equal(c.find(x=>x.project_id===U(50)).budget_sek,230,'andra projekts historiska budgetdata skrivs inte om');
+   assert.equal(d.zeus_cell_ekonomi.find(x=>x.project_id===U(51)).budget_sek,75,'en läsvy skriver inte om historiken');}
   console.log('test-v3-utveckling: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

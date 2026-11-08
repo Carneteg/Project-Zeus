@@ -530,7 +530,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert.deepEqual(byggKort(th).map((x) => x[0]), BYGG, 'fyra byggagentkort alltid, i fast ordning');
     assert(byggKort(th).every((x) => x[1] === 'alder-aldrig'), 'utan rad: aldrig-läge');
     assert.equal((th.match(/ck-bygg-status">INGEN AKTIVITET RAPPORTERAD/g) || []).length, 4, 'utan rad står ingen aktivitet rapporterad');
-    for (const n of ['>Codex<', '>Claude Code<', '>Claude (koordinator)<', '>Zeus byggare<']) assert(th.includes(n), 'namn ' + n);
+    for (const n of ['>Codex · samordnar<', '>Claude Code<', '>Koordinator (äldre källa)<', '>Zeus byggare<']) assert(th.includes(n), 'namn ' + n);
     assert(!th.includes('Kimi (koordinator)'), 'ägaren 2026-11-05: Claude är koordinator; grenprefixet koordinator/ visas som Claude');
     assert(th.includes('Byggagenter · GitHub') && th.includes('via GitHub · uppdateras var 10:e min'), 'källan och fördröjningen står på raden');
     assert(tom.from.some(([t]) => t === 'zeus_agent_aktivitet'), 'vyn läses');

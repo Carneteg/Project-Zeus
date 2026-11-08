@@ -95,12 +95,12 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
 
   // Korten är klickbara och har en nyckel; öppna instruktioner syns på kortet.
   assert(h.includes('data-karta-kort="felko"') && h.includes('data-karta-kort="vaxeln"') && h.includes('data-karta-kort="cell:' + P + '"') && h.includes('data-karta-kort="beslut:' + U(11) + '"'), 'korten har nycklar');
-  assert(/data-karta-kort="felko"[^>]*data-till-claude="1"/.test(h) && h.includes('1 till Claude'), 'en öppen instruktion syns på kortet');
-  assert(h.includes('Avfärda gamla &lt;Del 1&gt;') && h.includes('Claude: Klart, Gemini granskar nu.'), 'listan Till Claude med svar, escapat');
-  // Panelen: läget, administrera och Säg till Claude.
+  assert(/data-karta-kort="felko"[^>]*data-till-claude="1"/.test(h) && h.includes('1 till Codex'), 'en öppen instruktion syns på kortet');
+  assert(h.includes('Avfärda gamla &lt;Del 1&gt;') && h.includes('Svar: Klart, Gemini granskar nu.'), 'listan Till Codex med svar, escapat');
+  // Panelen: läget, administrera och Säg till Codex.
   s.ctx.oppna('cell:' + P);
   let p = s.p();
-  assert(p.includes('href="#projekt/' + P + '/styrning"') && p.includes('href="#projekt/' + P + '/arbetsrum"') && p.includes('Säg till Claude') && p.includes('id="kartaText"'), 'cellens panel leder till Styrning och Arbetsrum');
+  assert(p.includes('href="#projekt/' + P + '/styrning"') && p.includes('href="#projekt/' + P + '/arbetsrum"') && p.includes('Säg till Codex') && p.includes('id="kartaText"'), 'cellens panel leder till Styrning och Arbetsrum');
   s.ctx.oppna('felko');
   p = s.p();
   assert(p.includes('href="#zeus"') && p.includes('Tidigare om det här kortet') && p.includes('Avfärda gamla &lt;Del 1&gt;'), 'felköns panel med tidigare instruktioner');
@@ -126,9 +126,9 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
   s.nod('kartaText').value = 'Igen'; await s.ctx.skicka();
   assert.equal(s.anrop.length, 1, 'låst fält skickar inte igen');
 
-  // Panelen har fasta sektioner i ordning: Läge, vad kortet är, (vad är fel), Det här kan du göra, Säg till Claude.
+  // Panelen har fasta sektioner i ordning: Läge, vad kortet är, (vad är fel), Det här kan du göra, Säg till Codex.
   const ordning = (p, delar) => { let i = -1; for (const d of delar) { const j = p.indexOf(d); assert(j > i, d + ' i ordning'); i = j; } };
-  const KLAUDE = 'Skriv om du vill att Claude gör något annat. Claude svarar här inom en timme. Drift, merge och kostnad kräver ditt ja.';
+  const KLAUDE = 'Skriv om du vill att Codex gör något annat. Instruktionen sparas i samordnarens kö. Svarstiden är inte verifierad. Granskning och ordinarie mandat gäller.';
   const lagen = (d) => { const t = setup(d); return t.ctx.vyKarta().then(() => t); };
   const audit = (kontroll, rubrik, bevis, lage = 'fel', pid = null) => ({ niva: pid ? 'projekt' : 'zeus', project_id: pid, kontroll, rubrik, lage, bevis, kalla: 'x' });
   {
@@ -140,7 +140,7 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
     s = await lagen(d); h = s.h();
     // Rött: vad som är fel och nästa steg i klartext, ur auditradens bevis.
     s.ctx.oppna('audit:stabil_drift'); p = s.p();
-    ordning(p, ['data-karta-lage="fel"', '>Läge<', 'Vad är fel', 'Driften är inte stabil: 0 av 3 senaste dygnen stabila · senast rött: exekveraren, växeln, felkön.', 'Nästa steg:', 'Det här kan du göra', 'href="#zeus">Öppna Läge och drift →', 'Säg till Claude', KLAUDE]);
+    ordning(p, ['data-karta-lage="fel"', '>Läge<', 'Vad är fel', 'Driften är inte stabil: 0 av 3 senaste dygnen stabila · senast rött: exekveraren, växeln, felkön.', 'Nästa steg:', 'Det här kan du göra', 'href="#zeus">Öppna Läge och drift →', 'Säg till Codex', KLAUDE]);
     assert(!p.includes('Röd i audit.'), 'inte bara "Röd i audit"');
     s.ctx.oppna('vaxeln'); p = s.p();
     assert(p.includes('data-karta-lage="fel"') && p.includes('3 med fel nyckel') && p.includes('byt nyckeln') && p.includes('href="#zeus/vaxeln"'), 'Växeln är röd med fel nyckel och leder till nycklarna');
@@ -151,13 +151,13 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
     assert(p.includes('Svara i beslutskön (1 väntar)') && p.includes('href="#projekt/' + P + '/arbetsrum"'), 'cellen leder till beslutskön och Arbetsrum');
     // Gult: väntar på dig, med antalet ur kön.
     s.ctx.oppna('beslutsko'); p = s.p();
-    ordning(p, ['data-karta-lage="vantar"', 'Väntar på dig', '2 frågor väntar på ditt svar', 'Det här kan du göra', 'Öppna beslutskön (2 väntar) →', 'Säg till Claude']);
+    ordning(p, ['data-karta-lage="vantar"', 'Väntar på dig', '2 frågor väntar på ditt svar', 'Det här kan du göra', 'Öppna beslutskön (2 väntar) →', 'Säg till Codex']);
     // Felkön är röd med nästa steg, och åtgärden visar antalet.
     s.ctx.oppna('uppdrag'); p = s.p();
     assert(p.includes('data-karta-lage="fel"') && p.includes('Visa felkön (1 fastnade)') && p.includes('Stoppvakten frågar dig'), 'felkön: fel, nästa steg och antal');
     // Kommandobryggan: vad kortet är och vad man kan göra.
     s.ctx.oppna('bryggan'); p = s.p();
-    ordning(p, ['data-karta-lage="ok"', 'Alla källor gick att läsa', 'Den här sidan.', 'Det här kan du göra', 'Öppna beslutskön (2 väntar)', 'href="#hem"', 'Säg till Claude']);
+    ordning(p, ['data-karta-lage="ok"', 'Alla källor gick att läsa', 'Den här sidan.', 'Det här kan du göra', 'Öppna beslutskön (2 väntar)', 'href="#hem"', 'Säg till Codex']);
     assert(/placeholder="Till exempel: Visa kostnaden per cell[^"]*"/.test(p), 'exempeltexten passar kortet');
     // Ett kort utan åtgärder säger det.
     s.ctx.kort('x', { rubrik: 'X <i>', text: '', lage: { niva: 'ok', text: 'Grönt.' }, atgarder: [] }); s.ctx.oppna('x'); p = s.p();
@@ -280,7 +280,7 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
       assert(!p.includes('data-karta-ja') && !p.includes('svarar inte på frågan'), k + ': inga knappar och ingen hänvisning');
     }
     s.ctx.oppna('beslut:' + U(10)); p = s.p();
-    ordning(p, ['data-karta-lage="vantar"', 'Ja betyder:', 'Kvittot &lt;mergas&gt;', 'Nej betyder:', 'Inget mergas', 'Belopp: <span class="num">', 'data-karta-ja="ja"', 'data-karta-ja="nej"', 'Det här kan du göra', 'Säg till Claude', 'id="kartaText"', 'Texten här svarar inte på frågan – använd Ja eller Nej.', 'data-karta-skicka']);
+    ordning(p, ['data-karta-lage="vantar"', 'Ja betyder:', 'Kvittot &lt;mergas&gt;', 'Nej betyder:', 'Inget mergas', 'Belopp: <span class="num">', 'data-karta-ja="ja"', 'data-karta-ja="nej"', 'Det här kan du göra', 'Säg till Codex', 'id="kartaText"', 'Texten här svarar inte på frågan – använd Ja eller Nej.', 'data-karta-skicka']);
     assert(!p.includes('Kvittot <mergas>'), 'Ja betyder escapas');
     // Ja: zeus_agarbeslut_svara med frågans id och ja, knappen visar Sparar… medan det sparas, sedan läses vyn om.
     let underTiden = '';
@@ -365,7 +365,7 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
     }
   }
 
-  // Inga skrivningar och ingen hemlig nyckel. Vyn anropar exakt två RPC:er: instruktioner till Claude och
+  // Inga skrivningar och ingen hemlig nyckel. Vyn anropar exakt två RPC:er: instruktioner till Codex och
   // ägarens svar på en fråga (samma som Beslutskön).
   const src = read('v3/src/js/56-karta.js') + read('v3/src/js/56a-karta-lage.js') + read('v3/src/js/56b-karta-svar.js');
   assert(!/\.insert\(|\.update\(|\.delete\(|service_role/.test(src), 'vyn skriver bara via RPC och utan hemlig nyckel');

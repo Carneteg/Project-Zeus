@@ -8,10 +8,22 @@ async function vyRoadmap(niva,projekt){
  const vy=$('vy');
  if(niva==='projekt'&&!projekt){vy.innerHTML='<div class="tom">Välj ett projekt i Portföljen.</div>';return;}
  try{
-  const [road,audit]=await Promise.all([lasRoadmap(),lasAudit()]);
+  const [road,audit,arbete]=await Promise.all([lasRoadmap(),lasAudit(),niva==='zeus'?las(()=>lasVy('zeus_arbetslage',UTV_V3.arbetslage,q=>q.order('ordning').limit(200))):Promise.resolve(null)]);
   const egen=r=>niva==='zeus'?r.niva==='zeus':r.niva==='projekt'&&r.project_id===projekt;
   const rader=road.filter(egen),kontroller=audit.filter(egen);
-  let h='<section class="kort"><h2>Roadmap</h2><div class="roadmap">';
+  let h='';
+  if(niva==='zeus'){
+   h+='<section class="kort"><h2>Aktuellt arbete · Codex samordnar</h2><p>Endast rättningar av Kommandobryggan tills driftluckorna är lösta. Gemini granskar exakt kodversion före merge.</p>';
+   if(arbete.fel)h+='<p role="alert">Aktuellt arbete kunde inte läsas. Pågående arbete är okänt.</p>';
+   else{
+    const rader=arbete.data.filter(r=>r.lage!=='klar');
+    const senast=arbete.data.reduce((m,r)=>String(r.synkad_at||'')>m?String(r.synkad_at):m,'');
+    h+='<p class="dampad">Källa: GitHub och gemensam backlogg. Senast synkat '+esc(tid(senast)||'okänt')+'. En öppen PR är byggd, inte driftsatt.</p>';
+    h+=rader.length?'<ul>'+rader.map(r=>'<li><b>'+esc(r.sak)+'</b> · '+esc({pagar:'Pågår',vantar:'Väntar',stoppad:'Stoppat',ej_paborjad:'Planerat'}[r.lage]||r.lage)+(r.nasta?' · '+esc(r.nasta):'')+(safeUrl(r.lank)?' · <a href="'+esc(safeUrl(r.lank))+'" target="_blank" rel="noopener">Bevis</a>':'')+'</li>').join('')+'</ul>':'<p>Ingen pågående arbetsrad i den senaste synken.</p>';
+   }
+   h+='</section>';
+  }
+  h+='<section class="kort"><h2>Roadmap</h2>'+(niva==='zeus'?'<p class="dampad">Långsiktiga poster och registrerade milstolpar. Faktiskt pågående arbete visas ovan.</p>':'')+'<div class="roadmap">';
   for(const [k,t,farg] of KOLUMNER){
    const poster=rader.filter(r=>r.kolumn===k).sort((a,b)=>a.ordning-b.ordning);
    h+='<div class="roadmap-kolumn"><h3 class="roadmap-rubrik '+farg+'">'+esc(t)+' · '+poster.length+'</h3><ul>'

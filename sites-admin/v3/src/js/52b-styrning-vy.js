@@ -60,6 +60,7 @@ function styrForloppHtml(d){
  if(d.forlopp.fel)return styrOkand('Förlopp och budget',d.forlopp.fel+'; förloppet är okänt, inte tomt','styrForlopp');
  const r=d.forlopp.data;
  if(!r)return '<section class="kort" id="styrForlopp"><h2>Förlopp och budget</h2>'+styrInfraHtml(d)+'<p class="dampad">Inget förlopp ännu.</p></section>';
+ const egenCell=d.projekt?.data?.slug==='project-zeus';
  const spent=Number(r.forbrukat_bygge_sek||0),budget=Number(r.budget_bygge_sek||0),pct=budget>0?Math.min(100,Math.round(spent/budget*100)):0;
  const l=styrByggLage(r);
  const utanfor=r.utanfor_scope||[],kvar=(r.kvar||[]).filter(k=>k&&typeof k.namn==='string'&&k.namn&&!utanfor.includes(k.namn));
@@ -67,11 +68,11 @@ function styrForloppHtml(d){
   +(l?'<div class="styr-ruta fel" role="alert"><b>Bygget misslyckades.</b> '+esc(l.orsak)+'<br><span class="dampad">Ingen körning pågår, och det misslyckade uppdraget startas inte om av sig självt. Se Fastnade uppdrag nedan.</span></div>':'')
   +(r.kraver_atgard?'<div class="styr-ruta varn" role="alert"><b>Kräver åtgärd:</b> '+esc(r.kraver_atgard)+' Höj budgeten eller minska scope nedan, annars pausas bygget.'+(r.senaste_fel?'<br><span class="dampad">Senaste fel: '+esc(r.senaste_fel)+'</span>':'')+'</div>':'')
   +'<p>Byggt: '+esc(r.bygg_klara??0)+' klara, '+esc(r.bygg_misslyckade??0)+' misslyckade'+(Number(r.pagaende)>0?', '+esc(r.pagaende)+' pågår':'')+'. Systemkartan: '+esc(r.komponenter_finns??0)+' finns, '+esc(r.komponenter_delvis??0)+' delvis, '+esc(r.komponenter_saknas??0)+' saknas.</p>'
-  +'<p>Förbrukat <span class="num">'+kr(spent)+'</span> av <span class="num">'+kr(budget)+'</span>'+(Number(r.hojningar_sek)>0?' (varav höjningar '+kr(r.hojningar_sek)+')':'')+' · kvar <span class="num">'+kr(r.budget_kvar_sek)+'</span></p>'
-  +'<div class="stapel projekt" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div>'
+  +(egenCell?'<p>Zeus egen cell delar det gemensamma månadstaket. <a href="#ekonomi">Se aktuellt tak och förbrukning</a>.</p>':'<p>Förbrukat <span class="num">'+kr(spent)+'</span> av <span class="num">'+kr(budget)+'</span>'+(Number(r.hojningar_sek)>0?' (varav höjningar '+kr(r.hojningar_sek)+')':'')+' · kvar <span class="num">'+kr(r.budget_kvar_sek)+'</span></p>'
+  +'<div class="stapel projekt" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div>')
   +'<p>'+(r.bygg_status==='klar'?'Bygget är klart.':'Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b> (ungefär '+esc(r.uppdrag_kvar_uppskattning)+' bygguppdrag kvar à '+kr(r.kostnad_per_uppdrag_uppskattning)+'). Uppskattning från systemkartan och snittkostnaden hittills.')+'</p>'
   +(safeUrl(r.url)&&/^https:/.test(r.url)?'<p><a href="'+esc(safeUrl(r.url))+'" target="_blank" rel="noopener noreferrer">Öppna publicerad adress</a></p>':'<p class="dampad">Ingen publicerad adress ännu.</p>');
- h+='<details data-styr-details="hoj"'+(r.kraver_atgard?' open':'')+'><summary>Höj byggbudgeten</summary><form class="formular styr-form" data-styr-form="hoj">'
+ if(!egenCell)h+='<details data-styr-details="hoj"'+(r.kraver_atgard?' open':'')+'><summary>Höj byggbudgeten</summary><form class="formular styr-form" data-styr-form="hoj">'
   +'<p class="dampad">Läggs till som ett eget beslut; mandatet ändras inte. Högst 5 000 kr åt gången.</p>'
   +'<label>Belopp (kr)<input name="belopp" type="number" min="1" max="5000" step="1" inputmode="numeric" required></label>'
   +'<label>Varför<input name="motivering" maxlength="500" required placeholder="Till exempel: bygg klart betalningen"></label>'

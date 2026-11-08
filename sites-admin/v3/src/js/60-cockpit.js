@@ -205,7 +205,7 @@ const ckSenasteFas=new Map();
 // projektraden ifall vyn en dag bär dem.
 const CK_SJALV_REPO='Carneteg/Project-Zeus',CK_SJALV_SLUG='project-zeus';
 const ckArSjalvRad=r=>!!r&&(r.sjalv===true||r.repo===CK_SJALV_REPO||r.slug===CK_SJALV_SLUG);
-const ckArSjalv=(p,infra)=>ckArSjalvRad(p)||(infra||[]).some(r=>r&&r.project_id===p.project_id&&ckArSjalvRad(r));
+const ckArSjalv=(p,infra,celler=[])=>ckArSjalvRad(p)||celler.some(c=>c.project_id===p.project_id&&c.egen_cell)||(infra||[]).some(r=>r&&r.project_id===p.project_id&&ckArSjalvRad(r));
 function ckSenasteVaxelPerProjekt(d){
  const m=new Map();
  for(const r of d.vaxel){if(!ckArbObserveratAnrop(r))continue;const pid=d.vaxelProjekt.get(r.id);if(!pid)continue;
@@ -371,8 +371,8 @@ function ckKortAgenter(d,m){
 // bredare reservtypsnitt. Fyra fasta kort, även utan rad i vyn. research och annat får ingen egen plats.
 // Källan är zeus_agent_aktivitet, som GitHub-jobbet fyller var tionde minut: aktiviteten ligger upp till
 // ~10 min efter, och det står på raden och i lådan. Grenprefixet koordinator/ (agenten kimi i 221) visas som
-// Claude (koordinator): ägaren beslutade 2026-11-05 att Claude är koordinator. Prefixet och agentens id är oförändrade.
-const CK_BYGG=[['codex','Codex','var(--lank)'],['claude_code','Claude Code','var(--moln)'],['kimi','Claude (koordinator)','var(--du)'],['zeus_byggare','Zeus byggare','var(--zeus)']];
+// Codex samordnar enligt ägarbeslut 2026-11-07; gamla agent-ID:n behålls för historiken. Prefixet och agentens id är oförändrade.
+const CK_BYGG=[['codex','Codex · samordnar','var(--lank)'],['claude_code','Claude Code','var(--moln)'],['kimi','Koordinator (äldre källa)','var(--du)'],['zeus_byggare','Zeus byggare','var(--zeus)']];
 const CK_GITHUB_PR='https://github.com/Carneteg/Project-Zeus/pull/';
 const CK_BYGG_KALLA='via GitHub · uppdateras var 10:e min';
 function ckByggModell(d){
@@ -440,14 +440,14 @@ function ckProjektModell(d){
   const behov=d.beslut.some(b=>b.project_id===p.project_id)||uppdrag.some(t=>t.state==='waiting');
   const agent=vaxelPer.get(p.project_id)||null;
   const ring=puls&&puls.delar>0?{andel:puls.klara/puls.delar,mitt:puls.klara+'/'+puls.delar,etikett:puls.klara+' av '+puls.delar+' delar klara (godkänd plan)'}
-   :{andel:t?b/t:0,mitt:(t?Math.round(b/t*100):0)+'%',etikett:cell?'Budget denna månad: '+kr(b)+(t?' av '+kr(t):''):'Ingen budgetcell: köpt hittills '+kr(b)};
+   :{andel:t?b/t:0,mitt:(t?Math.round(b/t*100):0)+'%',etikett:cell?.egen_cell?cellBudgetText(cell,d.celler):cell?'Budget denna månad: '+kr(b)+(t?' av '+kr(t):''):'Ingen budgetcell: köpt hittills '+kr(b)};
   const kand=ckFasKand(p.fas);
   if(kand>=0)ckSenasteFas.set(p.project_id,p.fas);
   // Zeus egen cell går aldrig till marknaden: den ritas som självbygge bredvid hubben, inte i en faskolumn.
   // fasOkand: varken fasen eller en tidigare sedd fas är känd (t.ex. pausad vid första läsningen). Projektet
   // står då i IDÉ, men noden säger att fasen är okänd i stället för att låtsas att det är en idé.
   const senaste=ckSenasteFas.get(p.project_id);
-  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
+  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra,d.celler),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
  });
  // De vanliga projekten: pipelinen och rubrikens antal räknar samma rader, utan självbygget.
  return {projekt,vanliga:projekt.filter(q=>!q.sjalv),sjalv:projekt.filter(q=>q.sjalv),dolda,jobbProjekt};
@@ -655,7 +655,7 @@ function ckModalHtml(d){
  }else if(m.typ==='auktoritet'){
   const cell=d.celler.find(c=>c.project_id===m.pid);
   const alt=[
-   ['Höj projektets budgettak','Begär mer pengar för projektet. Beslutet tas i Ekonomi och går genom din budgetbegäran.','nu '+(cell?kr(cell.budget_sek):'–'),'#ekonomi'],
+   cell?.egen_cell?['Se gemensamt månadstak','Zeus egen cell har inget separat budgettak.',cellBudgetText(cell,d.celler),'#ekonomi']:['Höj projektets budgettak','Begär mer pengar för projektet. Beslutet tas i Ekonomi och går genom din budgetbegäran.','nu '+(cell?kr(cell.budget_sek):'–'),'#ekonomi'],
    ['Byt modell eller öka tiden för nästa order','Överstyr en byggorder (leverantör, modell, godkänd tid). Görs i projektets Styrning.','order','#projekt/'+m.pid+'/styrning'],
    ['Planera nästa steg','Lägg ett planeringsuppdrag med din instruktion.','riktning',null],
   ];

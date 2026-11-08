@@ -95,7 +95,7 @@ CHECKSUMS = {
     "rpc/zeus_projekt_sammanslagning_godkann.response.schema.json": "589abe2a12424138c4f0c8e03fb701b6e8a9044454eeab3d43ce1866ad69fb98",
     "views/zeus_projekt_tillagg_status.row.schema.json": "7446404b31c35a225f14d5f90440d0b1e433588a20efa752e8daed83bece67c2",
     "views/zeus_projekt_produktkrav.row.schema.json": "13e1c45ec570e827e5d600b998861494ca44ae75cb86caa91b8442b4ed1f2ea6",
-    "views/zeus_agarbeslut.row.schema.json": "3c4eacbdeb5bf4075038fd42506c8ee0184b1c788bf6038b7371eba621a530ff",
+    "views/zeus_agarbeslut.row.schema.json": "e8916a85f1da775eea51d8e86263c2796e36200c527153fcfbfa029641abda48",
     "views/zeus_roadmap.row.schema.json": "143c74f5915a01616ff6eb35f92cb1f55558ece1f59bb85c32097627ec3dadca",
     "views/zeus_audit.row.schema.json": "8764f08378f7666466b474a6d3a59cce345c4d69e58637e1fb9d0ede5bd20ec8",
     "views/zeus_beslutsko.row.schema.json": "d64a7cb436f0349215481cdee76dd3267f01fc51f482b11342973f5ce9008e6a",

@@ -91,7 +91,7 @@ function utvMedBeslut(rader,beslut){
 function utvArbetslageSammanfattning(rader){
  const n=l=>rader.filter(r=>r.lage===l).length;
  const dig=rader.filter(r=>r.lage!=='klar'&&r.ansvarig==='tobias').length;
- return n('pagar')+' pågår, '+n('vantar')+' väntar och '+n('stoppad')+' är stoppade. '+(dig?dig+(dig===1?' sak väntar':' saker väntar')+' på dig.':'Inget väntar på dig just nu.');
+ return n('pagar')+' pågår, '+n('vantar')+' väntar och '+n('stoppad')+' är stoppade. Frågor till dig räknas separat ur beslutskön.';
 }
 function utvPoster(arbetslage,karna,felko){
  const ut=[];
@@ -182,9 +182,10 @@ function ritaBygglogg(d){
   +(fragor.length?'<ul>'+fragor.slice(0,UTV_VISA).map(p=>'<li><b>'+esc(p.rubrik)+'</b> · <a href="#beslut">Svara i beslutskön</a></li>').join('')+'</ul>'
    :'<p class="dampad">'+(ko.fel?'Okänt: beslutskön kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</section>';
  h+='<section class="kort" id="bygglogg"><h2>Bygglogg och arbetsläge</h2><p class="dampad" aria-live="polite">'+esc(notiser.join(' '))+'</p>'
-  +'<section class="rutnat utv-tal" aria-label="Bygglogg i siffror">'+Object.keys(UTV_KOLUMNER).map(k=>'<div class="siffra"><div class="etikett">'+esc(UTV_KOLUMNER[k])+'</div><div class="varde">'+esc(utvTal(n[k],okanda.has(k)))+'</div></div>').join('')+'</section>'
+  +'<section class="rutnat utv-tal" aria-label="Bygglogg i siffror">'+Object.keys(UTV_KOLUMNER).filter(k=>k!=='dig').map(k=>'<div class="siffra"><div class="etikett">'+esc(UTV_KOLUMNER[k])+'</div><div class="varde">'+esc(utvTal(n[k],okanda.has(k)))+'</div></div>').join('')+'</section>'
   +(omraden.length>1?'<div class="filter" role="group" aria-label="Filtrera på område">'+['alla',...omraden].map(o=>'<button type="button" data-utv-omrade="'+esc(o)+'" aria-pressed="'+(o===utvOmrade)+'">'+esc(o==='alla'?'Alla':o)+'</button>').join('')+'</div>':'')
   +'<div class="roadmap utv-banor">'+utvBana('byggt',poster,'Inget mergat eller levererat den senaste veckan.',okanda.has('byggt'))+utvBana('pagar',poster,'Inget pågår just nu.',okanda.has('pagar'))+utvBana('backlogg',poster,'Backloggen är tom. Lägg till steg i docs/arbetslage.json.',okanda.has('backlogg'))+'</div>'
+  +(dig.length?'<h3>Stoppat eller ägarberoende arbete</h3><p class="dampad">Arbetsstatus; dessa rader räknas inte som frågor. Svarbara frågor visas ovan.</p><ul class="utv-lista">'+dig.map(p=>utvPostKort(p,0)).join('')+'</ul>':'')
   +'<h3>Levererat senaste '+UTV_LEV_DAGAR+' dagarna · '+esc(utvTal(lev.inom.length,levOkand))+'</h3>'
   +(lev.inom.length?'<ul class="handelser">'+lev.inom.slice(0,UTV_LEV_VISA).map(levPost).join('')+'</ul>'+(lev.inom.length>UTV_LEV_VISA?'<details><summary>Visa alla '+lev.inom.length+'</summary><ul class="handelser">'+lev.inom.slice(UTV_LEV_VISA).map(levPost).join('')+'</ul></details>':'')
    :'<p class="dampad">'+(levOkand?'Okänt: underlaget för det byggda kunde inte läsas.':'Inget levererat de senaste '+UTV_LEV_DAGAR+' dagarna.')+'</p>')
@@ -308,7 +309,7 @@ function ritaSystemhalsa(d){
  if(d.nycklar.fel)h+=okand('Modellkapacitet',d.nycklar.fel);
  else{const st=NYCKEL_MODELLER.map(p=>nyckelStatus(d.nycklar.data,p)),ok=st.filter(s=>s.state==='ok').length;h+=rad('Modellkapacitet',ok+' verifierade',ok?'projekt':'fel',(st.length-ok)+' saknade eller med fel.');}
  if(d.celler.fel)h+=okand('Ekonomi',d.celler.fel);
- else{const z=d.celler.data.find(c=>c.niva==='zeus');h+=z?rad('Ekonomi',kr(z.forbrukat_manad_sek)+' av '+(z.budget_sek==null?'–':krHel(z.budget_sek))+' denna månad',Number(z.budget_sek)>0&&Number(z.forbrukat_manad_sek)>Number(z.budget_sek)?'fel':'','Bara Zeus egen cell. Hela ekonomin finns under Ekonomi.'):okand('Ekonomi','Zeus cell saknas');}
+ else{const z=d.celler.data.find(c=>c.niva==='zeus');h+=z?rad('Ekonomi',kr(z.forbrukat_manad_sek)+' denna månad · '+cellBudgetText(z,d.celler.data),Number(z.budget_sek)>0&&Number(z.forbrukat_manad_sek)>Number(z.budget_sek)?'fel':'','Bara Zeus egen cell. Hela ekonomin finns under Ekonomi.'):okand('Ekonomi','Zeus cell saknas');}
  h+=d.felko.fel?okand('Incidenter',d.felko.fel):rad('Incidenter',d.felko.data.length?d.felko.data.length+' i felkön':'Inga i felkön',d.felko.data.length?'hog':'projekt','Teknisk skuld har inget eget kontrakt och visas därför inte som ett påhittat tal.');
  return h+'</div></section>';
 }
