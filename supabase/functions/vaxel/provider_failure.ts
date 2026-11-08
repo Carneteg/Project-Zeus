@@ -25,7 +25,7 @@ export function providerFailureReply(failure: ProviderFailure, message: string, 
     leverantorsfel: failure } };
 }
 
-/** A non-JSON 402/401/403/429 is still a definite refusal, unlike an unreadable success/5xx. */
+/** Status-only 402/429 refusals. An unreadable 401/403 may be an intermediary, not a rejected key. */
 export function definiteProviderRefusal(status: number): boolean {
-  return [401, 402, 403, 429].includes(status);
+  return [402, 429].includes(status);
 }
