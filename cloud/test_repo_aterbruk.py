@@ -165,6 +165,17 @@ class PolicyTests(unittest.TestCase):
             self.assertTrue(r.executable_findings("x.py", text), text)
         self.assertIn("unsupported_executable_language", r.executable_findings("x.ts", "const a = 1"))
 
+    def test_case_variants_use_the_same_scanner(self):
+        self.assertEqual(r.executable_findings("pure.PY", CODE), [])
+        self.assertEqual(r.executable_findings("notes.MD", "a note"), [])
+        self.assertIn("dynamic_code", r.executable_findings("pure.Py", "eval('1')"))
+
+    def test_only_explicit_pure_submodules_are_allowed(self):
+        self.assertEqual(r.executable_findings("pure.py", "from collections.abc import Iterable"), [])
+        for text in ["import re._compiler", "from re import _compiler", "from math import *", "from .collections import abc"]:
+            self.assertIn("unapproved_import", r.executable_findings("pure.py", text))
+        self.assertIn("dynamic_code", r.executable_findings("pure.py", "import re\nx = re._compiler"))
+
     def test_lifecycle_scripts_never_run_and_are_blocked(self):
         with patch("subprocess.run", side_effect=AssertionError("must not execute")):
             for event in r.LIFECYCLE:
@@ -233,6 +244,21 @@ class PlanTests(unittest.TestCase):
         with patch("builtins.open", side_effect=AssertionError("no write")), \
              patch("subprocess.run", side_effect=AssertionError("no git")):
             self.assertTrue(self.plan(Fixture())["outcome"]["import"])
+
+    def test_manifest_index_scans_large_tree_only_once(self):
+        class CountEntries(dict):
+            scans = 0
+            def __iter__(self):
+                self.scans += 1
+                return super().__iter__()
+        f = Fixture({"src/other.py": CODE})
+        reader = f.reader()
+        reader.entries = CountEntries(reader.entries)
+        reader.entries.update({"unrelated/" + str(i): {} for i in range(2000)})
+        result = r.import_plan(reader, card(files=["src/pure.py", "src/other.py"]),
+                               license_check=f.proof, answer="take", open_need_ids={"87"})
+        self.assertEqual(result["outcome"]["status"], "ready_for_import")
+        self.assertEqual(reader.entries.scans, 1)
 
 
 if __name__ == "__main__":

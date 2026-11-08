@@ -38,7 +38,7 @@ LIFECYCLE = frozenset({"preinstall", "install", "postinstall", "prepare", "prepu
 NETWORK = re.compile(r"\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|axios|requests|urllib|httpx|aiohttp|socket|webbrowser|curl|wget|net|https?|dns|grpc)\b", re.I)
 # Conservative executable subset for a Zeus-cell module. Unknown language or
 # dynamic access is a stop, not an assertion that a regex proves code safe.
-PURE_IMPORTS = frozenset({"math", "decimal", "fractions", "statistics", "string", "re", "itertools", "functools", "collections", "operator", "enum", "dataclasses", "typing"})
+PURE_IMPORTS = frozenset({"math", "decimal", "fractions", "statistics", "string", "re", "itertools", "functools", "collections", "collections.abc", "operator", "enum", "dataclasses", "typing"})
 DYNAMIC = frozenset({"eval", "exec", "compile", "__import__", "getattr", "setattr", "delattr", "globals", "locals", "vars", "open", "input", "breakpoint", "help", "dir", "type", "object", "memoryview"})
 
 
@@ -203,21 +203,23 @@ def executable_findings(path, text, own_cell=True):
         findings.append("secret_detected")
     if own_cell and NETWORK.search(text):
         findings.append("network_code")
-    if path.endswith(".py") and own_cell:
+    if path.lower().endswith(".py") and own_cell:
         try:
             tree = ast.parse(text)
         except (SyntaxError, RecursionError):
             return sorted(set(findings + ["unparseable_code"]))
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
-                modules = [n.name.split(".")[0] for n in node.names] if isinstance(node, ast.Import) else [node.module or ""]
-                if any(m not in PURE_IMPORTS for m in modules) or (isinstance(node, ast.ImportFrom) and node.level):
+                modules = [n.name for n in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+                if (any(m not in PURE_IMPORTS for m in modules)
+                        or any(n.name.startswith("_") or n.name == "*" for n in node.names)
+                        or (isinstance(node, ast.ImportFrom) and node.level)):
                     findings.append("unapproved_import")
             if isinstance(node, ast.Name) and (node.id in DYNAMIC or node.id.startswith("__")):
                 findings.append("dynamic_code")
-            if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
+            if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
                 findings.append("dynamic_code")
-    elif own_cell and PurePosixPath(path).suffix not in (".json", ".txt", ".md"):
+    elif own_cell and PurePosixPath(path).suffix.lower() not in (".json", ".txt", ".md"):
         # The first safe executable lane is Python. JS/TS/native code needs a
         # separately reviewed scanner; a framework answer cannot bypass this.
         findings.append("unsupported_executable_language")
@@ -323,6 +325,12 @@ def import_plan(reader, card, *, license_check, answer, reason="", open_need_ids
     output, proofs = {}, []
     # Include owner and repo to avoid collisions between forks with equal names.
     prefix = "third_party/" + card["repo"].replace("/", "--") + "@" + reader.sha + "/"
+    manifests_by_folder = {}
+    for entry in reader.entries:
+        if PurePosixPath(entry).name.lower() in MANIFESTS:
+            folder = str(PurePosixPath(entry).parent)
+            manifests_by_folder.setdefault(folder, []).append(entry)
+    checked_manifests = set()
     for path in selected:
         if any(p.lower() in ("third_party", "vendor", "external", "deps", "node_modules") for p in path.split("/")):
             findings.append("nested_third_party")
@@ -345,11 +353,11 @@ def import_plan(reader, card, *, license_check, answer, reason="", open_need_ids
         # Read every manifest on the source path before proposing a byte to copy.
         parts = path.split("/")[:-1]
         for i in range(len(parts) + 1):
-            folder = "/".join(parts[:i])
-            for entry in reader.entries:
-                parent = str(PurePosixPath(entry).parent)
-                if parent == (folder or ".") and PurePosixPath(entry).name.lower() in MANIFESTS:
+            folder = "/".join(parts[:i]) or "."
+            for entry in manifests_by_folder.get(folder, []):
+                if entry not in checked_manifests:
                     findings += manifest_findings(entry, reader.read(entry), card["level"])
+                    checked_manifests.add(entry)
     findings = sorted(set(findings))
     outcome = decision_outcome(card["relevant"], card["level"], answer, reason, findings)
     receipt = {"schema_version": 1, "repo": card["repo"], "sha": reader.sha,
