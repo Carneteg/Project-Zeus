@@ -240,6 +240,25 @@ class PublishTests(unittest.TestCase):
         m.publish(api, NOW)
         self.assertEqual(api.writes[0][1], "POST")
 
+    def test_deleted_account_with_null_user_does_not_abort_publication(self):
+        api = FakeAPI()
+        api.comments = [{"id": 456, "body": m.MARKER + "\nold", "user": None}]
+        self.assertEqual(m.publish(api, NOW), 1)
+        self.assertEqual(api.writes[0][:2], ("/issues/123/comments", "POST"))
+
+    def test_missing_body_or_invalid_user_is_not_an_owned_comment(self):
+        for comment in [{"body": None, "user": {"id": 41898282}},
+                        {"body": m.MARKER + "\n", "user": []},
+                        {"body": m.MARKER + "\n"}]:
+            self.assertFalse(m.owned_comment(comment))
+
+    def test_verified_bot_comment_with_missing_source_marker_is_repaired(self):
+        api = FakeAPI()
+        api.comments = [self.owned(m.MARKER + "\ncorrupted metadata")]
+        self.assertEqual(m.publish(api, NOW), 1)
+        self.assertEqual(api.writes[0][:2], ("/issues/comments/987", "PATCH"))
+        self.assertIn("<!-- source:42:1 -->", api.writes[0][2]["body"])
+
     def test_older_source_does_not_overwrite_newer(self):
         api = FakeAPI()
         api.comments = [self.owned(m.MARKER + "\n<!-- source:43:1 -->\nnewer")]

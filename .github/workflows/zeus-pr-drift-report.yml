@@ -10,7 +10,7 @@ on:
     types: [completed]
   workflow_dispatch:
 
-# Only the publisher writes a sanitized GitHub comment. Gemini receives no token.
+# The publisher posts sanitized comments; its token is never passed to the reviewer.
 permissions:
   contents: read
   actions: read

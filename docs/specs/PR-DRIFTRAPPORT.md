@@ -14,7 +14,11 @@ kvittot från senast beställda läsning som en vanlig PR-kommentar. Gemini kan 
 Publiceraren får `contents:read`, `actions:read`, `pull-requests:read` och
 `issues:write` för GitHub;
 den har ingen databasnyckel, OIDC-behörighet, skrivrätt till kod eller mergerätt.
-Inga nycklar eller skrivrättigheter lämnas till Gemini.
+Publiceraren lämnar inga nycklar eller skrivrättigheter till kod/databas till Gemini.
+Efter separat ägarbeslut är Geminis GitHub-app installerad för enbart
+`Carneteg/Project-Zeus`, med läsrätt till kod/metadata och skrivrätt till issues/PR
+för granskningssvar. OAuth-nyckeln stannar i Google Clouds Secret Manager, inte i
+modellens kontext. Dessa appbehörigheter beviljas inte av publiceringsworkflowen.
 
 Publicering sker efter en avslutad läsning, vid öppning/återöppning/uppdatering/
 ändring av en PR mot main och manuellt. Varje körning behandlar alla öppna PR:er

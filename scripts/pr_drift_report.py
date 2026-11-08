@@ -288,12 +288,21 @@ def render(pr, run, receipt, message, now):
                   f"| Osäkra anrop / samtliga anrop | {a['uncertain_calls']} / {a['call_count']} |",
                   f"| Bokföring slutreglerad | {'ja' if a['settled'] else 'nej'} |"]
     lines += ["", "Statusfält, modellnamn, orsaker, prompter, resultat och nycklar publiceras inte.",
-              "Gemini Code Assist kan läsa denna kommentar. Inga nycklar, DB-anrop eller skrivrättigheter överlämnas till granskaren."]
+              "Gemini Code Assist kan läsa denna kommentar. Publiceraren lämnar inga nycklar, DB-anrop eller skrivrättigheter till kod/databas till granskaren.",
+              "Geminis separata GitHub-app har ägargodkänd läsrätt till kod/metadata och skrivrätt till issues/PR för granskningssvar."]
     return "\n".join(lines) + "\n"
 
 
 def fingerprint(run):
     return None if run is None else (run["id"], run["run_attempt"], run["status"], run["conclusion"])
+
+
+def owned_comment(comment):
+    user = comment.get("user")
+    body = comment.get("body")
+    return (isinstance(user, dict) and isinstance(body, str)
+            and body.startswith(MARKER + "\n") and user.get("id") == 41898282
+            and user.get("login") == "github-actions[bot]" and user.get("type") == "Bot")
 
 
 def publish(api, now):
@@ -310,17 +319,15 @@ def publish(api, now):
         body = render(pr, run, receipt, message, now)
         stage("kommentarlista")
         comments = api.pages(f"/issues/{number}/comments")
-        owned = [c for c in comments if c.get("body", "").startswith(MARKER + "\n")
-                 and c.get("user", {}).get("id") == 41898282
-                 and c["user"].get("login") == "github-actions[bot]" and c["user"].get("type") == "Bot"]
+        owned = [c for c in comments if owned_comment(c)]
         require(len(owned) <= 1)
         if owned:
             prior = re.search(r"<!-- source:(\d+):(\d+) -->", owned[0]["body"])
-            require(prior is not None)
+            prior_version = tuple(map(int, prior.groups())) if prior is not None else (0, 0)
             current = (run["id"], run["run_attempt"]) if run else (0, 0)
             # Removed run history is an explicit UNKNOWN state, not an older receipt.
             if run is not None:
-                require(tuple(map(int, prior.groups())) <= current)
+                require(prior_version <= current)
         # Recheck metadata immediately before mutation. All triggers share concurrency.
         stage("kallomkontroll")
         require(fingerprint(latest_run(api)) == fingerprint(run))
