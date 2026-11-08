@@ -1,0 +1,322 @@
+import copy
+import datetime as dt
+import hashlib
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import stat
+import unittest
+from unittest.mock import patch
+import urllib.error
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("pr_drift_report", ROOT / "scripts/pr_drift_report.py")
+m = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(m)
+NOW = dt.datetime(2026, 11, 8, 10, 0, tzinfo=dt.timezone.utc)
+TASK = "e50e7318-0c51-4a5d-9c4e-1eb319139358"
+REPO = {"id": m.REPO_ID, "full_name": m.REPO}
+RUN = {"id": 42, "workflow_id": m.WORKFLOW_ID, "path": m.WORKFLOW_PATH,
+       "event": "workflow_dispatch", "head_branch": "main", "head_sha": "a" * 40,
+       "repository": REPO, "head_repository": REPO, "run_attempt": 1,
+       "run_started_at": "2026-11-08T09:57:38Z", "status": "completed", "conclusion": "success"}
+PR = {"number": 123, "state": "open", "base": {"ref": "main", "repo": REPO}, "head": {"sha": "b" * 40}}
+RECEIPT = {"contract_version": 1, "snapshot_at": "2026-11-08T09:57:47Z", "source": "db",
+           "workspace": "zeus", "task_id": TASK, "arende_id": None,
+           "tasks": [{"id": TASK, "status": "klar", "created_at": "2026-11-08T09:57:00Z", "completed_at": None}],
+           "attempts": [], "calls": [], "runs": [], "arende_status": None,
+           "accounting": {"booked_sek": 0.0896, "reserved_sek": 0, "uncertain_calls": 0,
+                          "call_count": 0, "settled": True}}
+
+
+def envelope(receipt=None):
+    return {"receipt": copy.deepcopy(receipt or RECEIPT),
+            "verified_by": {"kind": "github_oidc", "run_id": "42", "sha": "a" * 40}}
+
+
+def archive(data, name="zeus-kontrollkvitto.json", extra=False, symlink=False):
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as z:
+        info = zipfile.ZipInfo(name)
+        if symlink:
+            info.external_attr = (stat.S_IFLNK | 0o777) << 16
+        z.writestr(info, data)
+        if extra:
+            z.writestr("other.json", "{}")
+    return stream.getvalue()
+
+
+class FakeAPI:
+    def __init__(self, env=None, raw=None):
+        self.run = copy.deepcopy(RUN)
+        self.zip = archive(raw if raw is not None else json.dumps(env or envelope()))
+        self.artifact = {"id": 77, "name": "zeus-kontrollkvitto-42", "size_in_bytes": len(self.zip),
+                         "expired": False, "digest": "sha256:" + hashlib.sha256(self.zip).hexdigest(),
+                         "created_at": "2026-11-08T09:57:48Z", "workflow_run": {
+                             "id": 42, "head_sha": "a" * 40, "repository_id": m.REPO_ID,
+                             "head_repository_id": m.REPO_ID}}
+        self.pr = copy.deepcopy(PR)
+        self.comments = []
+        self.writes = []
+        self.get_pr_count = 0
+        self.before_recheck = None
+
+    def set_zip(self, value):
+        self.zip = value
+        self.artifact["size_in_bytes"] = len(value)
+        self.artifact["digest"] = "sha256:" + hashlib.sha256(value).hexdigest()
+
+    def request(self, path, method="GET", body=None, archive=False):
+        if method != "GET":
+            self.writes.append((path, method, body))
+            return {}
+        if path.startswith(f"/actions/workflows/{m.WORKFLOW_ID}/runs?"):
+            return {"workflow_runs": [] if self.run is None else [copy.deepcopy(self.run)]}
+        if path == "/actions/runs/42/artifacts?per_page=100":
+            return {"total_count": 1, "artifacts": [self.artifact]}
+        if path == "/actions/artifacts/77/zip":
+            assert archive
+            return self.zip
+        if path == "/pulls/123":
+            self.get_pr_count += 1
+            if self.get_pr_count == 2 and self.before_recheck:
+                self.before_recheck(self)
+            return copy.deepcopy(self.pr)
+        raise AssertionError(path)
+
+    def pages(self, path):
+        if path == "/pulls?state=open&base=main":
+            return [{"number": 123}]
+        if path == "/issues/123/comments":
+            return self.comments
+        raise AssertionError(path)
+
+
+class ReceiptTests(unittest.TestCase):
+    def test_valid_existing_contract(self):
+        self.assertEqual(m.read_receipt(FakeAPI(), RUN, NOW), RECEIPT)
+
+    def test_untrusted_source_metadata(self):
+        for key, value in [("workflow_id", 99), ("path", ".github/workflows/fake.yml"),
+                           ("event", "pull_request"), ("head_branch", "evil"),
+                           ("head_sha", "x" * 40), ("run_attempt", 0),
+                           ("repository", {"id": 1}), ("head_repository", {"id": 1})]:
+            with self.subTest(key=key), self.assertRaises(m.Invalid):
+                m.trusted_run(dict(RUN, **{key: value}))
+
+    def test_bad_digest_or_wrong_artifact_binding(self):
+        for field, value in [("expired", True), ("digest", "sha256:" + "0" * 64),
+                             ("size_in_bytes", m.MAX_ZIP + 1), ("created_at", "2026-11-08T08:00:00Z"),
+                             ("workflow_run", {"id": 9})]:
+            api = FakeAPI()
+            api.artifact[field] = value
+            with self.subTest(field=field), self.assertRaises(m.Invalid):
+                m.read_receipt(api, RUN, NOW)
+
+    def test_wrong_attestation(self):
+        for key, value in [("run_id", "43"), ("sha", "c" * 40), ("kind", "self_declared")]:
+            env = envelope()
+            env["verified_by"][key] = value
+            with self.subTest(key=key), self.assertRaises(m.Invalid):
+                m.read_receipt(FakeAPI(env), RUN, NOW)
+
+    def test_hostile_archives(self):
+        good = json.dumps(envelope())
+        for zipped in [archive(good, "../zeus-kontrollkvitto.json"), archive(good, extra=True),
+                       archive(good, symlink=True), archive("x" * (m.MAX_JSON + 1)), b"broken zip"]:
+            api = FakeAPI()
+            api.set_zip(zipped)
+            with self.subTest(size=len(zipped)):
+                run, receipt, message = m.source_report(api, NOW)
+                self.assertIsNone(receipt)
+                self.assertIn("okänt", message)
+
+    def test_duplicate_json_keys_and_nonfinite_numbers(self):
+        for raw in ['{"receipt":{},"receipt":{}}', json.dumps(envelope()).replace("0.0896", "NaN"),
+                    json.dumps(envelope()).replace("0.0896", "1e999"),
+                    json.dumps(envelope()).replace("0.0896", "Infinity")]:
+            with self.subTest(raw=raw[:30]):
+                self.assertIsNone(m.source_report(FakeAPI(raw=raw), NOW)[1])
+
+    def test_future_timezone_missing_and_earlier_attempt_snapshot(self):
+        for snapshot in ["2026-11-08T12:00:00Z", "2026-11-08T09:57:47", "2026-11-07T09:57:47Z"]:
+            env = envelope()
+            env["receipt"]["snapshot_at"] = snapshot
+            with self.subTest(snapshot=snapshot):
+                self.assertIsNone(m.source_report(FakeAPI(env), NOW)[1])
+
+    def test_extra_fields_and_accounting_inconsistencies(self):
+        for change in [{"uncertain_calls": 1}, {"reserved_sek": 1}, {"booked_sek": -1},
+                       {"booked_sek": True}, {"booked_sek": None}, {"extra": "secret"}, {"call_count": 1}]:
+            env = envelope()
+            env["receipt"]["accounting"].update(change)
+            with self.subTest(change=change):
+                self.assertIsNone(m.source_report(FakeAPI(env), NOW)[1])
+
+    def test_unknown_cost_stays_unknown(self):
+        env = envelope()
+        env["receipt"]["accounting"].update(booked_sek=None, reserved_sek=None, settled=False)
+        api = FakeAPI(env)
+        run, receipt, msg = m.source_report(api, NOW)
+        self.assertIsNotNone(receipt)
+        self.assertIn("| Bokfört | okänd |", m.render(PR, run, receipt, msg, NOW))
+
+    def test_new_failure_does_not_fall_back_to_old_success(self):
+        api = FakeAPI()
+        for status, conclusion in [("completed", "failure"), ("in_progress", None)]:
+            api.run.update(status=status, conclusion=conclusion)
+            _, receipt, msg = m.source_report(api, NOW)
+            self.assertIsNone(receipt)
+            self.assertIn("okänt", msg)
+
+    def test_latest_requested_run_is_selected_without_success_filter(self):
+        paths = []
+        class API:
+            def request(self, path):
+                paths.append(path)
+                return {"workflow_runs": [dict(RUN, status="completed", conclusion="failure")]}
+        selected = m.latest_run(API())
+        self.assertEqual(selected["conclusion"], "failure")
+        self.assertIn("event=workflow_dispatch&per_page=1", paths[0])
+        self.assertNotIn("status=", paths[0])
+
+    def test_rerun_rejects_artifact_from_prior_attempt(self):
+        api = FakeAPI()
+        api.run.update(run_attempt=2, run_started_at="2026-11-08T10:00:00Z")
+        self.assertIsNone(m.source_report(api, NOW)[1])
+
+    def test_explicit_stale_cutoff_and_scope(self):
+        text = m.render(PR, RUN, RECEIPT, None, NOW + dt.timedelta(hours=2))
+        self.assertIn("Inaktuellt underlag", text)
+        self.assertIn("2026-11-08T10:57:47Z", text)
+        self.assertIn("inget ACK", text)
+        self.assertIn("ett befintligt uppdrag", text)
+        self.assertIn("b" * 40, text)
+        self.assertIn("a" * 40, text)
+
+    def test_free_text_never_reaches_comment(self):
+        receipt = copy.deepcopy(RECEIPT)
+        receipt["tasks"][0]["status"] = "@all /gemini review sk-secret <script>alert(1)</script>"
+        receipt["arende_status"] = "sk-secret"
+        receipt["arende_id"] = "sk-secret"
+        env = envelope(receipt)
+        _, verified, _ = m.source_report(FakeAPI(env), NOW)
+        self.assertIsNotNone(verified)
+        text = m.render(PR, RUN, verified, None, NOW)
+        for hostile in ("@all", "/gemini", "sk-secret", "<script>"):
+            self.assertNotIn(hostile, text)
+
+
+class PublishTests(unittest.TestCase):
+    def test_creates_one_comment(self):
+        api = FakeAPI()
+        self.assertEqual(m.publish(api, NOW), 1)
+        self.assertEqual(api.writes[0][:2], ("/issues/123/comments", "POST"))
+
+    def owned(self, body):
+        return {"id": 987, "body": body, "user": {"id": 41898282, "type": "Bot", "login": "github-actions[bot]"}}
+
+    def test_existing_bot_comment_is_idempotent(self):
+        api = FakeAPI()
+        api.comments = [self.owned(m.render(PR, RUN, RECEIPT, None, NOW))]
+        self.assertEqual(m.publish(api, NOW), 0)
+        self.assertEqual(api.writes, [])
+
+    def test_updates_only_verified_bot_comment(self):
+        api = FakeAPI()
+        api.comments = [self.owned(m.MARKER + "\n<!-- source:41:1 -->\nold")]
+        self.assertEqual(m.publish(api, NOW), 1)
+        self.assertEqual(api.writes[0][:2], ("/issues/comments/987", "PATCH"))
+
+    def test_human_marker_forgery_is_not_overwritten(self):
+        api = FakeAPI()
+        forged = self.owned(m.MARKER + "\n<!-- source:41:1 -->\nforged")
+        forged["user"]["id"] = 123
+        api.comments = [forged]
+        m.publish(api, NOW)
+        self.assertEqual(api.writes[0][1], "POST")
+
+    def test_older_source_does_not_overwrite_newer(self):
+        api = FakeAPI()
+        api.comments = [self.owned(m.MARKER + "\n<!-- source:43:1 -->\nnewer")]
+        with self.assertRaises(m.Invalid):
+            m.publish(api, NOW)
+        self.assertEqual(api.writes, [])
+
+    def test_head_changed_during_publication(self):
+        api = FakeAPI()
+        api.before_recheck = lambda a: a.pr["head"].update(sha="c" * 40)
+        self.assertEqual(m.publish(api, NOW), 0)
+        self.assertEqual(api.writes, [])
+
+    def test_non_main_closed_or_foreign_pr_not_written(self):
+        for pr in [dict(PR, state="closed"), dict(PR, base={"ref": "develop", "repo": REPO}),
+                   dict(PR, base={"ref": "main", "repo": {"id": 1}})]:
+            api = FakeAPI()
+            api.pr = pr
+            self.assertEqual(m.publish(api, NOW), 0)
+            self.assertEqual(api.writes, [])
+
+    def test_no_readback_yet_is_explicit_unknown(self):
+        api = FakeAPI()
+        api.run = None
+        m.publish(api, NOW)
+        self.assertIn("Ingen läsning", api.writes[0][2]["body"])
+        self.assertIn("okänt", api.writes[0][2]["body"])
+
+    def test_guard_rejects_pr_context_before_network(self):
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/pull/1/merge",
+                                    "GITHUB_EVENT_NAME": "pull_request"}, clear=True), patch.object(m, "GitHub") as api:
+            with self.assertRaises(m.Invalid):
+                m.main()
+            api.assert_not_called()
+
+
+class TransportTests(unittest.TestCase):
+    def test_token_is_stripped_on_artifact_redirect(self):
+        api = m.GitHub("test-private-token")
+        seen = []
+        class Response(io.BytesIO):
+            status = 200
+        class Opener:
+            def open(self, req, timeout):
+                seen.append(req)
+                if len(seen) == 1:
+                    raise urllib.error.HTTPError(req.full_url, 302, "Found",
+                                                 {"Location": "https://results.blob.core.windows.net/artifact?signed=yes"}, None)
+                return Response(b"zip")
+        api.opener = Opener()
+        self.assertEqual(api.request("/actions/artifacts/77/zip", archive=True), b"zip")
+        self.assertEqual(seen[0].get_header("Authorization"), "Bearer test-private-token")
+        self.assertIsNone(seen[1].get_header("Authorization"))
+
+    def test_rejects_untrusted_redirect_hosts_and_url_authority(self):
+        for url in ("https://evil.example/zip", "http://results.blob.core.windows.net/zip",
+                    "https://a.blob.core.windows.net@evil.example/zip",
+                    "https://a.blob.core.windows.net:444/zip"):
+            api = m.GitHub("test-token")
+            class Opener:
+                def open(self, req, timeout):
+                    raise urllib.error.HTTPError(req.full_url, 302, "Found", {"Location": url}, None)
+            api.opener = Opener()
+            with self.subTest(url=url), self.assertRaises(m.Invalid):
+                api.request("/actions/artifacts/77/zip", archive=True)
+
+    def test_workflow_has_no_db_oidc_or_pr_checkout(self):
+        text = (ROOT / ".github/workflows/zeus-pr-drift-report.yml").read_text()
+        self.assertIn("pull_request_target:", text)
+        self.assertIn("workflow_run:", text)
+        self.assertIn("ref: ${{ github.sha }}", text)
+        self.assertIn("persist-credentials: false", text)
+        self.assertIn("issues: write", text)
+        self.assertIn("actions: read", text)
+        self.assertIn("pull-requests: read", text)
+        for forbidden in ("secrets.", "id-token:", "actions: write", "contents: write", "pull_request.head", "github.event."):
+            self.assertNotIn(forbidden, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

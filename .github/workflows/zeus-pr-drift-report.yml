@@ -1,0 +1,39 @@
+name: Zeus PR drift report
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+  workflow_run:
+    workflows: [Zeus read-only receipt]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+# Only the publisher writes a sanitized GitHub comment. Gemini receives no token.
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  issues: write
+
+# Every invocation repairs ALL open main PRs, including coalesced pending events.
+concurrency:
+  group: zeus-pr-drift-report
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # github.sha is the trusted base/default branch for these events, never PR head.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Publicera sanerat läskvitto på alla öppna PR mot main
+        env:
+          ZEUS_REPORT_GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/pr_drift_report.py
