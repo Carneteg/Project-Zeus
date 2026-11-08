@@ -154,9 +154,10 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
     assert(api.overview({ ...fresh, [source]: null }).includes('ck-source-warning'), source + ': unavailable source visible in overview');
   }
   const alerts = api.overview({ ...fresh, beslut: [{id:'decision'}, {id:'alarm-1'}, {id:'alarm-2'}], larm: new Set(['alarm-1', 'alarm-2']) });
-  assert(alerts.includes('1 behöver ditt beslut'), 'decision count excludes alarms');
+  assert(alerts.includes('0 behöver min åtgärd'), 'åtgärdstalet följer läst underlag, inte lösa beslutsobjekt eller larm');
   assert(alerts.includes('2 larm'), 'alarms remain visible in the main overview');
-  assert.equal(links(alerts).filter(href => href === '#beslut').length, 2, 'decisions and alarms each link to their queue');
+  assert.equal(links(alerts).filter(href => href === '#beslut').length, 1, 'larm har kvar länken till beslutskön');
+  assert.equal(links(alerts).filter(href => href === '#ckAtgarder').length, 1, 'åtgärder leder till det verifierade underlaget');
   const onlyAlerts = api.overview({ ...fresh, beslut: [{id:'alarm-1'}], larm: new Set(['alarm-1']) });
   assert(onlyAlerts.includes('1 larm'), 'alarm-only queue is never silently empty');
   assert(rendered.includes('--ck-width:100%') && rendered.includes('--ck-min-width:620px'), 'base zoom emits supported CSS lengths');

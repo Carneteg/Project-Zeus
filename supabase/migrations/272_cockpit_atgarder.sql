@@ -4,7 +4,7 @@
 create or replace function zeus_cockpit_rapportera_272(p jsonb)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare
-  nr int; sha text; bunt text; aid uuid; q zeus_agarbeslut; a zeus_arende;
+  nr int; sha text; v_bunt text; aid uuid; q zeus_agarbeslut; a zeus_arende;
   grupp text:='vantar'; blockerare text; ansvarig text:='Zeus'; nasta text;
   behov boolean:=false; giltigt_ja boolean:=false; skapat boolean:=false; verifierat boolean:=false;
   meta jsonb; at timestamptz; url text; resultat text;
@@ -33,12 +33,17 @@ begin
   end if;
   -- En källa per PR och atomisk avstämning även om två producenter sammanfaller.
   perform pg_advisory_xact_lock(hashtextextended('cockpit272:pr:'||nr,0));
-  bunt:='cockpit272:'||nr||':'||sha;
+  select * into a from zeus_arende where kalla='cockpit_arbetslage' and signatur='pr:'||nr
+    order by uppdaterad_at desc limit 1 for update;
+  if a.id is not null and (a.underlag->>'kontrollerad_at')::timestamptz>at then
+    raise exception '272: en nyare kontroll finns redan';
+  end if;
+  v_bunt:='cockpit272:'||nr||':'||sha;
   select * into q from zeus_agarbeslut where pr_nummer=nr
-    and (status in ('vantar','ja') or bunt=zeus_cockpit_rapportera_272.bunt)
+    and (status in ('vantar','ja') or bunt=v_bunt)
     order by (status in ('vantar','ja')) desc,skapad_at desc limit 1 for update;
-  giltigt_ja:=q.id is not null and q.bunt=bunt and q.status='ja' and q.typ='ovrigt' and q.fragat_av='cockpit_atgard'
-    and q.svar='ja' and q.besvarad_at is not null and q.svar_av is not null;
+  giltigt_ja:=coalesce(q.id is not null and q.bunt=v_bunt and q.status='ja' and q.typ='ovrigt' and q.fragat_av='cockpit_atgard'
+    and q.svar='ja' and q.besvarad_at is not null and q.svar_av is not null,false);
   if not (p->>'kallor_ok')::boolean then
     grupp:='kommande';blockerare:='Underlag kunde inte läsas eller ändrades under kontrollen';
     nasta:='Zeus läser om källorna. Inga beslut eller nollvärden antas.';
@@ -59,7 +64,7 @@ begin
     grupp:='kommande';blockerare:='Beslutets omfattning är okänd';nasta:='Zeus verifierar vilka skyddade filer som berörs.';
   elsif not (p->>'agare_kravs')::boolean then
     blockerare:='Inväntar Zeus leverans';nasta:='Zeus följer befintligt mandat och leveransgrindar. Ingen ny ägarfråga.';
-  elsif q.id is not null and q.bunt is distinct from bunt then
+  elsif q.id is not null and q.bunt is distinct from v_bunt then
     blockerare:='Tidigare beslut behöver stämmas av mot aktuell kodversion';
     nasta:='Zeus verifierar det tidigare godkännandets omfattning. Inget svar skrivs över och ingen ny dubblettfråga skapas.';
   elsif q.id is not null and (q.status='nej' or q.svar='nej') then
@@ -71,7 +76,7 @@ begin
     behov:=q.id is null;
     if behov then
       aid:=zeus_agarbeslut_skapa_v2(jsonb_build_object(
-        'typ','ovrigt','kategori','mandat','fragat_av','cockpit_atgard','pr_nummer',nr,'bunt',bunt,
+        'typ','ovrigt','kategori','mandat','fragat_av','cockpit_atgard','pr_nummer',nr,'bunt',v_bunt,
         'rubrik','Skyddad merge: #'||nr||' '||left(p->>'rubrik',140),
         'forklaring','Exakt kodversion: '||sha||chr(10)||'CI: '||(p->>'ci_url')||chr(10)
           ||'Oberoende granskning: '||(p->>'granskning_url')||chr(10)||'Åtgärd: '||url,
@@ -102,7 +107,7 @@ begin
     stangd_at=case when verifierat then coalesce(stangd_at,now()) else null end,
     utfall=case when verifierat then nasta else null end where id=aid and kalla='cockpit_arbetslage';
   -- Endast den här producentens exakt bundna fråga får avslutas mot verifierad merge.
-  if verifierat and q.id is not null and q.bunt=bunt and q.fragat_av='cockpit_atgard' and q.typ='ovrigt'
+  if verifierat and q.id is not null and q.bunt=v_bunt and q.fragat_av='cockpit_atgard' and q.typ='ovrigt'
     and q.status in ('vantar','ja') then
     update zeus_agarbeslut set status=case when q.status='ja' then 'verkstalld' else 'inaktuell' end,
       verkstalld_at=now(),resultat=nasta where id=q.id;
