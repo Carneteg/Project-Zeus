@@ -124,6 +124,7 @@ class PinnedReader:
         self.sha = None
         self.entries = {}
         self._cache = {}
+        self._cached_size = 0
 
     def _read(self, suffix):
         try:
@@ -185,11 +186,12 @@ class PinnedReader:
         blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
         if len(raw) != data["size"] or blob != entry["sha"] or "\0" in text:
             raise ReuseError("file_mismatch")
-        if sum(len(x.encode()) for x in self._cache.values()) + len(raw) > MAX_TOTAL:
+        if self._cached_size + len(raw) > MAX_TOTAL:
             raise ReuseError("too_much_content")
         if SECRET_TEXT.search(text):
             raise ReuseError("secret_detected")
         self._cache[path] = text
+        self._cached_size += len(raw)
         return text
 
 
@@ -249,7 +251,8 @@ def manifest_findings(path, text, level):
     dependency_fields = ("dependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "bundleDependencies")
     if level == "module" and any(data.get(k) for k in dependency_fields):
         findings.append("module_has_dependencies")
-    if data.get("license") is not None and data["license"] not in LICENSES:
+    lic = data.get("license")
+    if lic is not None and (not isinstance(lic, str) or lic not in LICENSES):
         findings.append("forbidden_manifest_license")
     return sorted(set(findings))
 
@@ -327,8 +330,9 @@ def import_plan(reader, card, *, license_check, answer, reason="", open_need_ids
     prefix = "third_party/" + card["repo"].replace("/", "--") + "@" + reader.sha + "/"
     manifests_by_folder = {}
     for entry in reader.entries:
-        if PurePosixPath(entry).name.lower() in MANIFESTS:
-            folder = str(PurePosixPath(entry).parent)
+        parts = entry.split("/")
+        if parts[-1].lower() in MANIFESTS:
+            folder = "/".join(parts[:-1]) or "."
             manifests_by_folder.setdefault(folder, []).append(entry)
     checked_manifests = set()
     for path in selected:

@@ -188,6 +188,11 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("module_has_dependencies", r.manifest_findings("package.json", text, "module"))
         self.assertNotIn("module_has_dependencies", r.manifest_findings("package.json", text, "framework"))
 
+    def test_non_string_licence_is_a_finding_not_an_exception(self):
+        for value in [{"type": "MIT"}, ["MIT"], 42, True]:
+            with self.subTest(value=value):
+                self.assertIn("forbidden_manifest_license", r.manifest_findings("package.json", json.dumps({"license": value}), "module"))
+
 
 class PlanTests(unittest.TestCase):
     def plan(self, f, assessment=None, **kwargs):
