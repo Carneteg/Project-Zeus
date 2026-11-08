@@ -275,6 +275,7 @@ else
   n266=$(printf '%s\n' "$m266" | grep -c ' fångas av ' || true)
   echo "mutationsprov 266: $n266/3"
   if [ "$n266" != "3" ]; then echo "mutationsprov 266: $n266 av 3 mutationer fångades" >&2; fail=1; fi
+fi
 # 265: ägarens avsikt (Tobias 2026-11-07: fråga i stället för att gissa), idempotens och mutationsprov, och ägarens
 # riktiga väg (session_user authenticator) för svaret, zeus_avsikt_satt och Proceed. Antalen räknas som för 237 och 263.
 if ! m265=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/avsikt_265.sql" 2>&1); then echo "mutationsprov 265 misslyckades: $m265" >&2; fail=1
