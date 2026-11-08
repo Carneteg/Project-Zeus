@@ -88,7 +88,7 @@ if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$upp
 
 # Veckopunkt 4: samtliga tio sviter och oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
-db271="${DB}_271_$$"
+db271="${DB}_271_$"
 createdb --template="$DB" -- "$db271"
 if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql"; then
   dropdb --if-exists -- "$db271"
@@ -221,6 +221,9 @@ d252=$($Q -d "$DB" -f "$DIR/driftdata_252.sql" 2>&1) || { printf '%s\n' "$d252" 
 printf '%s\n' "$d252" | sed -n 's/^.*NOTICE:  //p'
 
 fail=0
+if ! $Q -d "$DB" -f "$DIR/baslinjehinder_270.sql"; then fail=1; fi
+# 269: terminal utredning måste synas i beslutskön, utan nya modellförsök.
+if ! $Q -d "$DB" -f "$DIR/utredning_beslut_269.sql"; then fail=1; fi
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                                       where n.nspname = 'public' and proname like 'zeus\_selftest\_%' order by 1"); do
   res=$(psql -X -A -t -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from $t()")
