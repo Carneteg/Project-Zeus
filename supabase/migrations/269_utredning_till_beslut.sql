@@ -182,7 +182,7 @@ begin
   values (u.task_id, 'utredning_261_klar', jsonb_build_object('arende', a.id, 'utredning', u.id, 'status', p_status,
                                                                'atgard', v_atgard, 'orsak', v_orsak, 'kostnad_sek', v_kostnad) || v_res);
   return jsonb_build_object('utredning', u.id, 'arende', a.id, 'status', p_status, 'atgard', v_atgard, 'orsak', v_orsak) || v_res;
-end $function$
+end $function$;
 
 
 CREATE OR REPLACE FUNCTION public.zeus_utredning_starta(p_arende uuid, p_via text DEFAULT 'svep'::text)
@@ -257,7 +257,7 @@ begin
                                                              'modell', v_val ->> 'modell', 'avslappad', (v_val ->> 'avslappad')::boolean,
                                                              'tak_sek', v_tak, 'via', p_via));
   return v_id;
-end $function$
+end $function$;
 
 
 CREATE OR REPLACE FUNCTION public.zeus_utredning_svep()
@@ -371,7 +371,7 @@ begin
   end if;
   return jsonb_build_object('stangda', v_stangda, 'avslutade', v_avslutade, 'slappta', v_slappta, 'startade', v_startade,
                             'sammanfattning', v_sammanf);
-end $function$
+end $function$;
 
 
 -- Ägarbeslutet ändrar kontraktet i 261:3/13. Övriga 16 scenarier behålls.
