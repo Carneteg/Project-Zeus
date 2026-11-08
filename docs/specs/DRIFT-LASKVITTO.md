@@ -82,6 +82,22 @@ sb_secret-nyckel skickas enbart som apikey; legacy JWT får även Bearer internt
 
 Detta är en C-listad behörighets-/säkerhetsändring. Ingen aktivering har gjorts.
 
+Tobias 2026-11-08 efter #653: **”jag överskrider granskningen, sätt i produktion”**.
+Det är ett explicit ägarundantag från separat granskning för denna leverans,
+inte en oberoende ACK. #653 är mergad som `3ed2b459c2a5586f2cec61be143889a0d82f807a`.
+267:s drift-ja registreras i DRIFT_JA.json; övriga kontroller och torrkörning kvarstår.
+
+Aktiveringen körs med `zeus-readback-activate.yml`, bara workflow_dispatch från
+main. Jobbet configure använder den befintliga GitHub-anslutningen i zeus-cloud
+för att skapa en tom miljö zeus-readback med exakt grenen main. En befintlig miljö
+som avviker eller innehåller hemligheter avslås. Jobbet enable använder den
+befintliga Management-identiteten i zeus-drift, kontrollerar miljön, installerad
+267 och aktiv mäklare med egen JWT-kontroll och sätter endast den icke-hemliga
+flaggan ZEUS_READBACK_ENABLED=1. Identiteterna stannar i respektive jobb och tjänst.
+Läsworkflowet ändras inte och får inga DB-nycklar. Ett misslyckat anrop leder inte
+till automatisk omkörning av skrivsteget. Aktiveringen följs av det vanliga
+läsworkflowet för ett befintligt syntetiskt uppdrag.
+
 1. Granska exakt PR-head separat från byggaren och kräv gröna obligatoriska CI-jobb.
 2. Prova migration 267 och funktionerna på en riktig isolerad Supabase-gren enligt
    projektets driftvillkor; lokala Postgres-stubbar ersätter inte den grenen.

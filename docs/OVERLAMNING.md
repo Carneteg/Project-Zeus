@@ -93,3 +93,15 @@ samma PR som de stängs.
 ### 2026-11-08 — direktuppdrag: DB-läskvitto
 
 Tobias godkände ägar-/maskinvägen för kontrollkvitton. Codex ensam skrivägare på `codex/scoped-drift-readback`, bas main577ebd7; den tidigare valideringsgrenen bevaras. Migration267, fast kvitto-RPC, OIDC-mäklare för ett bundet GitHub-main-workflow, klientskript och UI för båda Kommandobryggorna har byggts. Inga befintliga ägarspärrar eller tabellrättigheter ändras. Maskinidentiteten får bara en begränsad HTTP-läsrätt; mäklarens befintliga servernyckel stannar internt. Ingen kostnad för modell-API, ingen nyckel/produktion/aktivering. Oberoende review, Supabase-gren och ordinarie C-listad leveransgrind återstår. Spec: `docs/specs/DRIFT-LASKVITTO.md`. GitHub-identiteten Carneteg och commit-identitet tobias.carneteg@gmail.com har verifierats mot bekräftat OWNER-medlemskap i Vercel-teamet via anslutna verktyg före eventuell commit/push.
+
+### 2026-11-08 — ägarens produktionsbeslut för #653
+
+Tobias: ”jag överskrider granskningen, sätt i produktion”. Separat granskning är
+uttryckligen undantagen för denna leverans; ingen oberoende ACK påstås. #653
+mergad som 3ed2b459 efter fyra gröna CI-jobb. Codex ensam installerare. Drift-ja
+267 och en fast aktiveringsväg för miljö/flagga förbereds på codex/readback-production-267.
+Ingen ny nyckel, identiteterna stannar i befintliga skyddade CI-miljöer.
+Supabase-testgren test-267-readback-release (ctpxnbukfwuvicvzbkdr) skapad med
+leverantörens kostnadsbekräftelse; den ska tas bort efter provet. Dess historiska
+replay stannade före 218 på en äldre vydefinition; testbasen återställs isolerat.
+Produktionens 267 och aktiveringsflagga är ännu inte ändrade vid denna anteckning.

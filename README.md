@@ -17,6 +17,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 En separat ägar- och maskinväg för tidsstämplade, skrivskyddade Zeus-kvitton är byggd
 men inte aktiverad i drift. Ägarspärrarna ändras inte. Lösning, behörighetsgräns och
 aktivering beskrivs i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
+Tobias har godkänt produktion; den fasta aktiveringen körs via `zeus-readback-activate.yml`.
 
 ## Läget just nu
 
