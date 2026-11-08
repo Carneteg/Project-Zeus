@@ -137,8 +137,9 @@ def trusted_run(run):
             and run.get("event") == "workflow_dispatch" and run.get("head_branch") == "main"
             and isinstance(run.get("head_sha"), str) and SHA.fullmatch(run["head_sha"]))
     for key in ("repository", "head_repository"):
-        repo = run.get(key, {})
-        require(repo.get("id") == REPO_ID and repo.get("full_name") == REPO)
+        repo = run.get(key)
+        require(isinstance(repo, dict)
+                and repo.get("id") == REPO_ID and repo.get("full_name") == REPO)
     timestamp(run.get("run_started_at"))
     return run
 
@@ -198,7 +199,8 @@ def read_receipt(api, run, now):
     require(artifact.get("expired") is False and type(artifact.get("size_in_bytes")) is int
             and 0 < artifact["size_in_bytes"] <= MAX_ZIP
             and re.fullmatch(r"sha256:[a-f0-9]{64}", artifact.get("digest", ""))
-            and artifact.get("workflow_run", {}).get("id") == run["id"]
+            and isinstance(artifact.get("workflow_run"), dict)
+            and artifact["workflow_run"].get("id") == run["id"]
             and artifact["workflow_run"].get("head_sha") == run["head_sha"]
             and artifact["workflow_run"].get("repository_id") == REPO_ID
             and artifact["workflow_run"].get("head_repository_id") == REPO_ID)
@@ -251,11 +253,17 @@ def source_report(api, now):
 
 
 def target(pr):
-    return (pr.get("state") == "open" and pr.get("base", {}).get("ref") == "main"
-            and pr.get("base", {}).get("repo", {}).get("id") == REPO_ID
-            and pr["base"]["repo"].get("full_name") == REPO
-            and isinstance(pr.get("head", {}).get("sha"), str)
-            and bool(SHA.fullmatch(pr["head"]["sha"])))
+    if not isinstance(pr, dict):
+        return False
+    base, head = pr.get("base"), pr.get("head")
+    if not (isinstance(base, dict) and isinstance(head, dict)):
+        return False
+    repo = base.get("repo")
+    return (isinstance(repo, dict) and pr.get("state") == "open"
+            and base.get("ref") == "main" and repo.get("id") == REPO_ID
+            and repo.get("full_name") == REPO
+            and isinstance(head.get("sha"), str)
+            and bool(SHA.fullmatch(head["sha"])))
 
 
 def money(value):
@@ -375,3 +383,4 @@ def entrypoint():
 
 if __name__ == "__main__":
     sys.exit(entrypoint())
+

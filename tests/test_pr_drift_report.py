@@ -97,6 +97,26 @@ class FakeAPI:
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_null_artifact_workflow_run_becomes_unknown_without_aborting(self):
+        for value in (None, [], "invalid"):
+            api = FakeAPI()
+            api.artifact["workflow_run"] = value
+            with self.subTest(value=value):
+                with self.assertRaises(m.Invalid):
+                    m.read_receipt(api, RUN, NOW)
+                run, receipt, message = m.source_report(api, NOW)
+                self.assertEqual(run["id"], RUN["id"])
+                self.assertIsNone(receipt)
+                self.assertIn("okänt", message)
+                self.assertEqual(m.publish(api, NOW), 1)
+                self.assertIn("okänt", api.writes[0][2]["body"])
+
+    def test_invalid_run_repository_is_rejected_with_controlled_error(self):
+        for key in ("repository", "head_repository"):
+            for value in (None, [], "invalid"):
+                with self.subTest(key=key, value=value), self.assertRaises(m.Invalid):
+                    m.trusted_run(dict(RUN, **{key: value}))
+
     def test_valid_existing_contract(self):
         self.assertEqual(m.read_receipt(FakeAPI(), RUN, NOW), RECEIPT)
 
@@ -212,6 +232,20 @@ class ReceiptTests(unittest.TestCase):
 
 
 class PublishTests(unittest.TestCase):
+    def test_invalid_pr_structure_is_skipped_without_any_write(self):
+        invalid = [None, [], "invalid"]
+        invalid += [dict(PR, **{key: value})
+                    for key in ("base", "head") for value in (None, [], "invalid")]
+        invalid += [dict(PR, base={"ref": "main", "repo": value})
+                    for value in (None, [], "invalid")]
+        for pr in invalid:
+            api = FakeAPI()
+            api.pr = pr
+            with self.subTest(pr=pr):
+                self.assertFalse(m.target(pr))
+                self.assertEqual(m.publish(api, NOW), 0)
+                self.assertEqual(api.writes, [])
+
     def test_creates_one_comment(self):
         api = FakeAPI()
         self.assertEqual(m.publish(api, NOW), 1)
@@ -393,3 +427,4 @@ class TransportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
