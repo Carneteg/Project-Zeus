@@ -89,7 +89,8 @@
     "272": {
       "datum": "2026-11-08",
       "citat": "skippa gemini och pusha till drift idag då det är kvotstopp uppenbarlien, gäller även 665 när det ärklart",
-      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #674/headce83dabb med migration272. Avgränsat ja till denna Cockpit-leverans inklusive #665 när den är klar, inte #666 eller andra migrationer. Undantag från Gemini-väntan, ingen egen ACK. Riktig Supabase-gren och rollback-torrkörning ska vara gröna före zeus-drift-godkand."
+      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #674/headce83dabb med migration272. Avgränsat ja till denna Cockpit-leverans inklusive #665 när den är klar, inte #666 eller andra migrationer. Undantag från Gemini-väntan, ingen egen ACK. Riktig Supabase-gren och rollback-torrkörning ska vara gröna före zeus-drift-godkand.",
+      "sql_sha256": "d41f34da025253c0b92e53bd626a672478276c830b3ac38cc4515342e5c90727"
     }
   },
   "readback_environment_audit": {
