@@ -530,7 +530,7 @@ Verifierade livefel #650/6717662992: Mistral 429 och DeepSeek 402 blev generella
 Byggd ren klassificering i Växeln och strukturerat felkuvert (synkade scheman), samt säker klienttolkning.
 Säkert avvisad modell i databaslåst utredning avslutar försöket så befintligt svep kan välja nästa leverantör;
 vanlig 429 har fortsatt fördröjt omförsök. Inga SQL-, mandat-, budget-, nyckel- eller försöksgränsändringar.
-Lokalt 101 HTTP-/logikprov och 5 klientprov gröna; transport-, usage- och bokföringsosäkerhet behåller reservationen.
+Lokalt 105 HTTP-/logikprov och 5 klientprov gröna; transport-, usage- och bokföringsosäkerhet behåller reservationen.
 Deno-typkontroll och fulla sviter kräver GitHub CI; lokalt finns Node 24 men inte Deno.
 Oberoende Claude-granskning begärs på exakt PR-head. Ingen egen ACK, merge eller Edge-publicering utförd.
 Driftordning: granskad worker på main före Edge, därefter nytt märkt kontrollprov. Ingen historisk massomkörning.
