@@ -22,33 +22,30 @@ regel om hur planen får användas (nedan).
 
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
 
-### Senaste direktuppdrag: verifierbar DB-återläsning, 2026-11-08
+### Senaste direktuppdrag: DB-återläsning i drift, 2026-11-08 09:57 UTC
 
-Tobias: **”okey då gör vi det!”**, efter förslaget om ägarkvitto och separat smal
-maskinidentitet. Codex ensam skrivägare på `codex/scoped-drift-readback`, från
-main `577ebd7` (#652). Tidigare validerings-WIP bevaras separat.
-Ny migration 267 ger ett fast, skrivskyddat Zeus-kvitto; båda Kommandobryggorna
-använder ägarens verkliga session. Ett separat main-workflow använder kortlivad,
-exakt bunden GitHub OIDC till en avstängd-som-standard Edge-mäklare; inga DB-nycklar
-finns i workflowet. Befintlig driftstatus, ägarspärrar och RLS ändras inte.
-Byggd, **ej aktiverad i produktion**. Tester, tillitsgräns och återstående villkor:
-[`DB-LASKVITTO-VERIFIERING-2026-11-08`](../reviews/DB-LASKVITTO-VERIFIERING-2026-11-08.md)
-och [`DRIFT-LASKVITTO`](../specs/DRIFT-LASKVITTO.md).
-Oberoende exakt-head-ACK, obligatorisk CI, isolerad Supabase-gren och ordinarie
-C-listad merge-/driftgrind återstår. Ingen ny historisk incident eller modellkörning startas.
+Tobias godkände produktion och överskred separat granskning. Undantaget är
+uttryckligt, ingen oberoende ACK. Fyra gröna CI-jobb krävdes före varje kodmerge.
+Migration 267 installerad via 42468051485, version 20261108093926, lagrad md5
+c2669b9ca959bbdf1319c7256bd1ddb1; 6/6 självtester och väntad advisor-delta.
+Testgrenens sex verkliga HTTP-prov passerade, och grenen är borttagen.
 
-**Senare ägarbeslut:** Tobias ”jag överskrider granskningen, sätt i produktion”.
-#653 mergad som 3ed2b459 med det uttryckliga undantaget från separat granskning.
-Codex gör Supabase-gren, ordinarie torrkörning, 267 och aktivering, med ett
-befintligt syntetiskt uppdrag som liveprov. Flagga/DB-drift redovisas först efter
-verifierat kvitto; inga andra säkerhetsgrindar sänks.
+Edge drift-lasare version 4 är ACTIVE och aktiverad med egen JWT-verifierare.
+Fem nedladdningsbara runtimefiler matchar main 97b0ecd; deno.lock skickad men
+inte returnerad av käll-API:t. Giltigt OIDC-kvitto i 42469358023 är schema- och
+hashvaliderat och avstämt mot faktiska DB-tabeller: två modellförsök, fyra anrop,
+0,0896 kr bokfört, ingen reservation eller osäker kostnad och settled=true.
+Saknad/ogiltig identitet får 401. Direkt SQL med falsk claim nekas fortfarande.
 
-Qodo #654/6718871048 hittade fel credentialscope i aktiveringsförberedelsen.
-Produkter-token används inte för att administrera Zeus; configure-vägen tas bort.
-Ägaren är ombedd att skapa den tomma main-only läsmiljön. Läsfunktion v1 är
-publicerad avstängd (503/not_enabled), 267 ännu ej installerad. Testgrenen
-ctpxnbukfwuvicvzbkdr har återlagts till 228 efter ett historiskt vyfel; 229:s
-verktygsbekräftelse löpte ut och kompletterande testgrensgodkännande är begärt.
+Produktnyckelns felaktiga scope, PostgRESTs P0002-status, Deno-hämtningens 504
+samt GitHubs nya immutable-ID-subject rättades under leveransen. Inga nya
+modelluppdrag startades för läsprovet. Befintlig driftstatus, ägarspärr och RLS
+är oförändrade. Inloggad ägarvy är inte liveverifierad i denna session.
+[Produktionsprotokoll](../reviews/DB-LASKVITTO-DRIFT-2026-11-08.md),
+[driftkvitto 267](../reviews/MIGRATION-267-DRIFT-2026-11-08.md) och
+[specifikation](../specs/DRIFT-LASKVITTO.md). Kvitto-PR #657 samlar status/karta
+med slutprotokollet; ordinarie grön CI krävs även där. Tidigare validerings-WIP
+bevaras separat och äldre daterade passkontroller nedan är inte omkörda här.
 
 ### Senare direktuppdrag: rätta leverantörsfel, 2026-11-08
 

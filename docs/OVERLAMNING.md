@@ -152,3 +152,29 @@ Det verifierar förälder/isolering, håller barnets befintliga API-nycklar inne
 CI-processen och avvisar en nyckel med fel projektref. Reservation till faktisk
 slutbokföring samt anon/annan arbetsyta/extra SQL-parameter/UUID-array provas.
 Ingen produktionsskrivning, inget modellanrop och ingen SQL-ägarimpersonering.
+
+
+### 2026-11-08 09:57 UTC — DB-läskvitto verifierat i produktion
+
+267 installerad med ordinarie driver 42468051485: version 20261108093926,
+md5 c2669b9ca959bbdf1319c7256bd1ddb1, rollback-torrkörning och drift 6/6,
+advisors 15/0/155/1. Testgrenens sex riktiga HTTP-prov passerade i 42467983884;
+grenen ctpxnbukfwuvicvzbkdr är borttagen och efterkontrollen listar bara main.
+
+#658/main 97b0ecd rättade GitHubs dokumenterade immutable-ID-subject utan att
+sänka övriga identitetsgrindar; fyra gröna jobb på 190e60c i 42468530582 och
+Qodo 6719979144 utan fynd före merge. Faktisk Edge-version 4 publicerad,
+bundle d83fb29997238fba7c42e8e8336ee57c3b276cff273d31cd15db4a3664b8b4c3.
+Fem källfiler matchar main, lockfil skickad men inte återläsbar från käll-API:t.
+
+Giltig OIDC-läsning 42469358023 på main 97b0ecd passerade. ZIP-/JSON-hash och
+stängt schema verifierade. Separat DB-läsning matchar taskstatus, fyra anrop,
+två modellförsök, GitHub-run-id och 0,0896 kr bokfört, 0 reserverat/osäkert,
+settled=true. Efterdeploy-proven utan/med ogiltig identitet ger 401. Direkt
+SQL/MCP med falsk service_role-claim nekas fortsatt. Inga nya modelluppdrag.
+
+Tobias undantag från separat granskning dokumenteras som undantag; ingen
+oberoende ACK. Inloggad ägarvy har inte liveprovats i denna session. Den faktiska
+maskinkedjan och begränsningarna står i DB-LASKVITTO-DRIFT-2026-11-08.md;
+fullständigt SQL-kvitto finns i MIGRATION-267-DRIFT-2026-11-08.md. Kvitto-PR #657
+samlar verifierat läge, STATUS och byggd karta och mergas först efter grön CI.

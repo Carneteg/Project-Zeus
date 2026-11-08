@@ -80,12 +80,20 @@ sb_secret-nyckel skickas enbart som apikey; legacy JWT får även Bearer internt
 
 ## Leverans och aktivering
 
-Detta är en C-listad behörighets-/säkerhetsändring. Ingen aktivering har gjorts.
+Detta är en C-listad behörighets-/säkerhetsändring. **I drift 2026-11-08:**
+267 installerad via 42468051485; Edge version 4 och giltigt OIDC-kvitto i
+42469358023 är avstämda mot faktisk DB. Fullständigt
+[produktionskvitto](../reviews/DB-LASKVITTO-DRIFT-2026-11-08.md).
 
 Tobias 2026-11-08 efter #653: **”jag överskrider granskningen, sätt i produktion”**.
 Det är ett explicit ägarundantag från separat granskning för denna leverans,
 inte en oberoende ACK. #653 är mergad som `3ed2b459c2a5586f2cec61be143889a0d82f807a`.
-267:s drift-ja registreras i DRIFT_JA.json; övriga kontroller och torrkörning kvarstår.
+267:s drift-ja finns i DRIFT_JA.json; isolerad Supabase-gren, rollback-torrkörning,
+självtester, hash/ACL/advisors och faktisk maskinläsning har passerat.
+
+GitHubs exakta legacy- och immutable-ID-subject för samma repo/miljö godtas;
+separata signerade owner-/repo-ID:n och samtliga övriga identitetsgrindar krävs
+i båda fallen. Inloggad ägarvy är inte liveverifierad i denna session.
 
 Aktiveringen körs med `zeus-readback-activate.yml`, bara workflow_dispatch från
 main. Ägaren skapar först miljön `zeus-readback` i GitHub Settings → Environments,

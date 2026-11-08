@@ -12,13 +12,13 @@
 
 Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Systemet hittar och utreder idéer och startar interna projekt och byggen själv efter analysen. Tobias ja krävs första gången ett projekt involverar andra människor.
 
-## Kontrollkvitto för DB-återläsning (under utveckling)
+## Kontrollkvitto för DB-återläsning
 
-En separat ägar- och maskinväg för tidsstämplade, skrivskyddade Zeus-kvitton är byggd
-men inte aktiverad i drift. Ägarspärrarna ändras inte. Lösning, behörighetsgräns och
-aktivering beskrivs i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
-Tobias har godkänt produktion; den fasta aktiveringen körs via `zeus-readback-activate.yml`.
-Det separata API-provet mot den tillfälliga Supabase-grenen körs via `zeus-readback-stage.yml`.
+Migration 267 och den smala maskinläsningen är i drift. Ett faktiskt GitHub-OIDC-
+kvitto är verifierat mot databasens taskstatus, modellförsök, körningar och bokföring.
+Ägarspärrarna är oförändrade. [Produktionskvittot](docs/reviews/DB-LASKVITTO-DRIFT-2026-11-08.md)
+redovisar tester, kodparitet och den inloggade ägarvyns verifieringsbegränsning.
+Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
 
 ## Läget just nu
 
