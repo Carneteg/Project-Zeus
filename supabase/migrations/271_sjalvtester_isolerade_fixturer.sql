@@ -1666,6 +1666,20 @@ begin
     update zeus_byggorder set granskare_leverantor = 'moonshot', granskare_modell = kim where id = o1;
     perform set_config('zeus.byggorder_fn', '', true);
     update zeus_installningar set varde = '100' where nyckel = 'bygge.modell_utforska_procent';
+    -- Negativ kontroll: minst prövad API-kandidat med pris/routing men utan anropbar behörighet.
+    -- Utan anropbarhetsfiltret ska den befintliga 100%-assertionen bli röd (mutation 226).
+    update zeus_modell_formaga set vag = 'api', niva = 2
+     where provider = 'deepinfra' and model = 'moonshotai/Kimi-K3';
+    update zeus_model_prices set sek_per_mtok_in = 31.35, sek_per_mtok_out = 156.75,
+      sek_per_mtok_cache_las = 3.14, sek_per_mtok_cache_skriv = null,
+      lang_kontext_troskel = null, lang_kontext_faktor = null, kontext_tak_tokens = null,
+      aktiv = true, kontrollerad_den = current_date, kalla = 'Selftest: synthetic unreachable negative candidate'
+     where provider = 'deepinfra' and model = 'moonshotai/Kimi-K3';
+    insert into zeus_routing(klass, ordning, provider, model)
+    values('koda-liten', (select max(ordning)+1 from zeus_routing where klass='koda-liten'), 'deepinfra', 'moonshotai/Kimi-K3');
+    if zeus_modell_anropbar('deepinfra', 'moonshotai/Kimi-K3') then
+      raise exception '226: den negativa API-fixturen får inte vara anropbar';
+    end if;
     v := zeus_byggorder_forbedomning_spara(tk1, bed);
     res := res || (case when not coalesce((v ->> 'bygg')::boolean, false) then 'delen byggdes inte: ' || v::text
                         when v ->> 'leverantor' is distinct from 'moonshot' or v ->> 'modell' is distinct from kim then '100 % valde ' || coalesce((v ->> 'leverantor') || '/' || coalesce(v ->> 'modell', v::text), v::text)
