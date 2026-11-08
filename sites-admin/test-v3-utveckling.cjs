@@ -258,5 +258,13 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
    assert(c.find(x=>x.project_id===U(51)).egen_cell&&c.find(x=>x.project_id===U(51)).budget_sek===null,'gammal planbudget är inget celltak');
    assert.equal(c.find(x=>x.project_id===U(50)).budget_sek,230,'andra projekts historiska budgetdata skrivs inte om');
    assert.equal(d.zeus_cell_ekonomi.find(x=>x.project_id===U(51)).budget_sek,75,'en läsvy skriver inte om historiken');}
+  // Gemini High: utan exakt en verifierad Zeus-identitet ska celläsningen avvisas.
+  for(const identities of [[],[{id:U(51),slug:'project-zeus'},{id:U(52),slug:'project-zeus'}],[{id:U(51),slug:'annat-projekt'}],[{slug:'project-zeus'}]]){
+    const d=bas();d.board_projects=identities;
+    const z=setup(d,{ignoreraFilter:true});
+    await assert.rejects(z.ctx.lasCeller(),/Zeus cellidentitet kunde inte verifieras/,'saknad, tvetydig eller felaktig identitet får ingen cellbudget');
+  }
+  {const z=setup(bas(),{felTabell:'board_projects'});
+   await assert.rejects(z.ctx.lasCeller(),/Zeus cellidentitet kunde inte verifieras/,'ett läsfel får ingen gissad cellidentitet');}
   console.log('test-v3-utveckling: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

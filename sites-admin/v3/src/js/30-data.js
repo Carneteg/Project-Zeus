@@ -30,7 +30,7 @@ async function lasCeller(){
   lasVy('zeus_cell_ekonomi',V3_SCHEMAS.cell,q=>q),
   sb.from('board_projects').select('id,slug').eq('slug','project-zeus').limit(2)
  ]);
- if(meta.error||!Array.isArray(meta.data)||meta.data.length>1||meta.data.some(p=>!p||p.slug!=='project-zeus'||typeof p.id!=='string'))throw new Error('Zeus cellidentitet kunde inte verifieras');
+ if(meta.error||!Array.isArray(meta.data)||meta.data.length!==1||meta.data.some(p=>!p||p.slug!=='project-zeus'||typeof p.id!=='string'))throw new Error('Zeus cellidentitet kunde inte verifieras');
  const ids=new Set(meta.data.map(p=>p.id));
  return rader.map(c=>({...c,egen_cell:ids.has(c.project_id),budget_sek:ids.has(c.project_id)||c.niva==='zeus'?null:c.budget_sek}));
 }
