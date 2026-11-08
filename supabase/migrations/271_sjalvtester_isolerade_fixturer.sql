@@ -562,8 +562,13 @@ begin
     returning id into fixture_b;
     perform set_config('request.jwt.claims', owner_claims, true);
     srv := zeus_token_issue('selftest-vaxel', 'server', array[fixture_a_slug]);
-    perform set_config('request.jwt.claims', anon_claims, true);
-    lid := zeus_vaxel_reserve(srv, fixture_a_slug, null, 'klassa', 'anthropic', 'claude-haiku-5-5', 1, false, 0.01, 'selftest');
+    -- Edge-växeln reserverar direkt i loggen; den äldre reserve-RPC:n är pensionerad.
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, steg, kritisk, kostnad_sek,
+                               exekverare, styrkontrakt_version, styrkontrakt_sha256)
+    values (fixture_a, null, 'klassa', 'anthropic', 'claude-haiku-5-5', 1, false, 0.01,
+            'selftest', 'zeus-governance-v2', '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd')
+    returning id into lid;
     msg := null; raise exception 'zeus_selftest_rollback';
   exception when others then
     msg := nullif(sqlerrm, 'zeus_selftest_rollback');
@@ -1103,7 +1108,7 @@ begin
       perform zeus_save_workspace_secret('gemini_aistudio', 'selftest-248-ny', array[zeus_id], 'sk-selftest248-runt-2468', gen_random_uuid());
       msg := 'ett nytt värde sparades bara i zeus fast nyckeln delas med projekt';
     exception when raise_exception then
-      if sqlerrm not like 'zeus_spärr: nyckeln för gemini_aistudio delas med projekt.%' then msg := 'fel spärr: ' || sqlerrm; end if;
+      if sqlerrm not like 'zeus_spärr: nyckeln för gemini_aistudio delas med ' || fixture_projekt_slug || '.%' then msg := 'fel spärr: ' || sqlerrm; end if;
     end;
     msg := coalesce(msg, case
       when (select count(*) from zeus_secrets) <> n or (select count(*) from vault.secrets) <> n2 then 'en rad eller Vault-post skrevs trots spärren'
@@ -1198,7 +1203,7 @@ begin
       perform zeus_nyckel_till_arbetsyta(src.id, array[projekt_id], gen_random_uuid());
       msg := 'kopierades över projekts egen nyckel utan Ersätt';
     exception when raise_exception then
-      if sqlerrm not like 'zeus_spärr: projekt har redan en egen nyckel för gemini_aistudio.%' then msg := 'fel spärr: ' || sqlerrm; end if;
+      if sqlerrm not like 'zeus_spärr: ' || fixture_projekt_slug || ' har redan en egen nyckel för gemini_aistudio.%' then msg := 'fel spärr: ' || sqlerrm; end if;
     end;
     if msg is null and ((select count(*) from zeus_secrets) <> n or not (select aktiv from zeus_secrets where id = ny.id)) then
       msg := 'något ändrades trots spärren';
@@ -1946,6 +1951,8 @@ begin
     perform set_config('request.jwt.claims', '', true);
     m := m || (case when zeus_moln_nasta_bygge() is distinct from o2 then 'ägarval till en annan leverantör startade inte del 2' else 'ok' end);
     -- Ägarval till en modell som inte kan anropas (ingen nyckel för deepinfra): del 2 startar inte.
+    -- Denna katalogmodell ska vara valbar som API-modell men sakna anropbar nyckel/routing.
+    update zeus_modell_formaga set vag = 'api' where provider = 'deepinfra' and model = 'moonshotai/Kimi-K3';
     perform set_config('request.jwt.claims', owner_claims, true);
     perform zeus_beslut_overstyr('byggorder', o2::text, jsonb_build_object('leverantor', 'deepinfra', 'modell', 'moonshotai/Kimi-K3'),
                                  'Selftest 226: ägaren vill ha deepinfra för del 2.');
@@ -3718,9 +3725,15 @@ begin
     fel9 := coalesce(fel9, case when zeus_byggorder_vantar(o1) then 'urvalet väntade fast Zeus kan höja inom ramarna' end);
     -- den lediga modellens månadstak nås: Zeus höjning hjälper inte, ordern väntar
     if fel9 is null then
+      -- Taket har golvet 1 kr. En syntetisk tidigare reservation gör spärren oberoende av driftens historik.
+      insert into zeus_vaxel_log(workspace_id, klass, provider, model, status, kostnad_sek, exekverare)
+      values(ws, 'koda-liten', v1 ->> 'provider', v1 ->> 'model', 'reserverad', 1, 'selftest229-y');
       perform set_config('request.jwt.claims', owner_claims, true);
       begin perform zeus_modell_budget_satt(v1 ->> 'provider', v1 ->> 'model', 1); exception when others then fel9 := 'månadstaket: ' || sqlerrm; end;
       perform set_config('request.jwt.claims', '', true);
+      if zeus_modell_inom_tak(v1 ->> 'provider', v1 ->> 'model', (v1 ->> 'prognos')::numeric) then
+        fel9 := coalesce(fel9, 'fixturen når inte modellens månadstak');
+      end if;
       fel9 := coalesce(fel9, case when not zeus_byggorder_vantar(o1) then 'urvalet väntade inte fast den lediga modellens månadstak nås' end);
     end if;
     delete from zeus_modell_budget;

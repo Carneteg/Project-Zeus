@@ -23,7 +23,7 @@ begin
     select id into strict kid from zeus_secrets where workspace_id=a and kind=k and aktiv;
     perform zeus_nyckel_till_arbetsyta(kid,array[b],gen_random_uuid());
   end loop;
-  perform set_config('request.jwt.claims','',true);
+  perform set_config('request.jwt.claims','{}',true);
 end $seed271$;
 -- Uppställningen är tidigare, committed data i den nya CI-databasen.
 -- Annars skulle ångraprovet korrekt försöka ångra även sin egen transaktions uppställning.
@@ -40,6 +40,8 @@ create temp table snapshot271 as select jsonb_build_object(
   'models',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_modell_formaga t),
   'projects',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from board_projects t),
   'tasks',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from agent_tasks t),
+  'reservations',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_vaxel_log t),
+  'cloud_runs',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_moln_korningar t),
   'lessons',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_lardomar t),
   'proposals',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_forbattringsforslag t)
 ) value;
@@ -70,7 +72,7 @@ begin
 end $run271$;
 
 do $unchanged271$
-declare efter jsonb;
+declare efter jsonb; snap jsonb; k text; diffs text[] := array[]::text[];
 begin
   select jsonb_build_object(
     'workspaces',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_workspaces t),
@@ -82,11 +84,17 @@ begin
     'models',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_modell_formaga t),
     'projects',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from board_projects t),
     'tasks',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from agent_tasks t),
+    'reservations',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_vaxel_log t),
+    'cloud_runs',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_moln_korningar t),
     'lessons',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_lardomar t),
     'proposals',(select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) from zeus_forbattringsforslag t)
   ) into efter;
-  if efter is distinct from (select value from snapshot271) then
-    raise exception '271: självtesterna ändrade data utanför sina återställda fixturer';
+  select value into snap from snapshot271;
+  for k in select jsonb_object_keys(snap) loop
+    if snap->k is distinct from efter->k then diffs:=array_append(diffs,k); end if;
+  end loop;
+  if cardinality(diffs)>0 then
+    raise exception '271: självtesterna ändrade data i tabeller: %',array_to_string(diffs,', ');
   end if;
 end $unchanged271$;
 select funktion,count(*) filter(where ok) passed,count(*) total from resultat271 group by funktion order by funktion;
