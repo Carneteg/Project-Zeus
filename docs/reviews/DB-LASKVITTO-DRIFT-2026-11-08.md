@@ -109,3 +109,32 @@ omkörning. Därför byts bara installationssteget till Denos officiella
 innan enbart binären läses ut; inga npm-installationsskript körs. Binärens
 faktiska version verifierades lokalt som 2.5.6. Alla obligatoriska typkontroller
 och testkommandon lämnas oförändrade och krävs på den nya slutheaden.
+
+## Produktionens installation och upptäckt OIDC-format
+
+#656 mergad som 1acba93aa1052e5b3b6f585d60e022e4afb5779e efter fyra gröna
+CI-jobb i 42467029357 på 133deb82745c07bbf599432d5c7b27a19dd3dca5.
+Det verkliga grenprovet 42467983884 passerade alla sex kontroller, noll
+produktionsskrivningar och noll modellanrop. Den tillfälliga grenen togs bort;
+efterkontrollen listar enbart huvudgrenen.
+
+Ordinarie driftkörning 42468051485 installerade 267 som 20261108093926,
+lagrad md5 c2669b9ca959bbdf1319c7256bd1ddb1 (en sats inklusive drift-ja-markör).
+Torrkörning och drift gav 6/6 självtester, advisors 15/0/154/1 → 15/0/155/1.
+Kvitto-PR #657 skapades. Direkt SQL med falsk service_role-claim nekades även
+i produktion. Ägarspärren har inte öppnats för MCP/SQL.
+
+Aktiveringen 42468174192 passerade inklusive avslag för saknad och ogiltig
+identitet. Första giltiga OIDC-provet 42468224476 fick däremot 401 före DB-läsning.
+Supabases funktionslogg visar GitHubs faktiskt utfärdade subject:
+repo:Carneteg@83163288/Project-Zeus@1342799409:environment:zeus-readback.
+Verifieraren väntade enbart den äldre namnformen. GitHubs
+[OIDC-referens](https://github.com/github/docs/blob/8cd1075179df75319912891d6620c9cb78eefb4d/content/actions/reference/security/oidc.md)
+beskriver att nya repos efter 2026-07-15 använder oföränderliga ID:n i subject.
+
+Rättelsen tillåter exakt dessa två dokumenterade former för samma repo och
+miljö. Separata signerade owner/repository-ID:n, RS256, issuer/audience, main,
+workflow, event och tidsgränser är fortsatt obligatoriska. Nya signerade
+regressionsprov avvisar fel ID, namn, miljö och ref även när övriga claims är rätt.
+Ingen GitHub-OIDC-inställning eller SQL ändras. Ny Edge-version, runtimeparitet
+och giltigt läskvitto återstår tills rättelsen har grön CI och är publicerad.
