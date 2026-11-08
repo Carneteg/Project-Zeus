@@ -20,6 +20,17 @@ regel om hur planen får användas (nedan).
 
 **Senast uppdaterad:** 2026-11-07 21:03 svensk tid, main `0487a7f`. Drift-/passkontrollerna nedan är daterade 19:26 UTC; de påstås inte vara omkörda. Claudes handoff bevaras som daterat underlag.
 
+## Verifierad milstolpe — 2026-11-08 06:04 svensk tid
+
+**266 är nu i drift**, version 20261108050442. Supabase-anslutningen fungerade vid återupptagandet.
+Codex körde slutversionens 8/8, fyra mutationer, modellval och idempotens i en isolerad, rekonstruerad Supabase-gren, därefter torrkörning med rollback och apply av endast mergad 266 i produktion.
+Efterprov: 266 8/8 och 261 16/16. Security Advisor oförändrad 15/0/154/1. Lagrad SQL innehåller exakt mergad fil.
+Testgrenen är verifierat borttagen. Ingen historisk incident återstartad, inget nytt modell-API-uppdrag.
+Claude ACK på c5f05ff finns i #642 kommentar 6716012213; merge 9568445 är verifierad.
+Driften gjordes direkt via Supabase MCP; ingen Actions-körning påstås, och DRIFT_JA-registret kompletteras efteråt.
+[Kvitto](../reviews/MIGRATION-266-DRIFT-2026-11-08.md). Tidigare vänteläge nedan är daterad historik.
+Nästa rotorsak och verkligt modellutfall efter 266 återstår; systemet är inte därmed friskförklarat.
+
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
 
 Tobias senaste direkta order är leverantörernas **rotorsaker 1–9 i angiven ordning**:
