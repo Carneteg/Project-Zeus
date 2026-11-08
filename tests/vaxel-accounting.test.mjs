@@ -383,7 +383,7 @@ for (const scenario of ['ok','prat','fel-varde','extra-falt','utan-usage','http-
 
 // Actual handler regressions for the 402/429 incident observed in production on 2026-11-08.
 for (const scenario of ['locked-402','locked-429','locked-401','locked-403','locked-402-empty','locked-429-html',
-  'ordinary-429','fallback-402-ok','fallback-402-transport','locked-402-accounting']) {
+  'locked-401-html','locked-403-html','ordinary-429','fallback-402-ok','fallback-402-transport','locked-402-accounting']) {
   test(`provider refusal: ${scenario}`, async()=>{
     const locked=scenario.startsWith('locked-');
     const status=Number(scenario.match(/\d{3}/)[0]);
@@ -393,6 +393,9 @@ for (const scenario of ['locked-402','locked-429','locked-401','locked-403','loc
     globalThis.fetch=async(url,init={})=>{
       if(!String(url).startsWith('https://db.invalid')) {
         const model=JSON.parse(init.body).model;calls.push(model);
+        if(/locked-40[13]-html/.test(scenario)&&calls.length>1) {
+          return Response.json({choices:[{message:{content:'OK'},finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:2}});
+        }
         if(model==='second') {
           if(scenario.endsWith('-transport')) throw new Error('do-not-expose-secret');
           return Response.json({content:[{type:'text',text:'OK'}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:2}});
@@ -422,9 +425,10 @@ for (const scenario of ['locked-402','locked-429','locked-401','locked-403','loc
         zeus_edge_read_secret:'fake-only'};
       assert.ok(path in data,path);return Response.json(data[path]);
     };
-    const res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
+    const req=new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
       body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'skriva',task_id:'11111111-1111-4111-8111-111111111111',
-        trace_id:'provider-refusal',prompt_version:'test',exekverare:'test',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
+        trace_id:'provider-refusal',prompt_version:'test',exekverare:'test',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})});
+    const res=await handler(req.clone());
     const body=await res.json();
     if(scenario==='fallback-402-ok') {
       assert.equal(res.status,200,JSON.stringify(body));assert.deepEqual(calls,['first','second']);
@@ -436,6 +440,14 @@ for (const scenario of ['locked-402','locked-429','locked-401','locked-403','loc
     } else if(scenario.endsWith('-accounting')) {
       assert.equal(res.status,500);assert.equal(body.leverantorsfel,undefined);assert.deepEqual(calls,['first']);
       assert.equal(rows[0].status,'reserverad');assert.ok(rows[0].kostnad_sek>0);
+    } else if(/locked-40[13]-html/.test(scenario)) {
+      assert.equal(res.status,502);assert.equal(body.leverantorsfel,undefined);
+      assert.equal(rows[0].status,'reserverad');assert.ok(rows[0].kostnad_sek>0);
+      assert.equal(checks.length,0,'an unreadable intermediary response must not demote a valid key');
+      const again=await handler(req);
+      assert.equal(again.status,200,await again.text());
+      assert.deepEqual(calls,['first','first'],'later requests can still route to the same valid key');
+      assert.equal(rows[1].status,'klar');
     } else {
       assert.equal(res.status,status,JSON.stringify(body));assert.deepEqual(calls,['first']);
       assert.equal(body.fel,'leverantor_fel');
