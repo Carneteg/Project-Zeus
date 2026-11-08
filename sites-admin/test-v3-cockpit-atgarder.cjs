@@ -21,6 +21,12 @@ test('666: green CI without review is external waiting, no owner button',()=>{
  const b=c.project(d,base(),NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.vantar[0].ansvarig,'Gemini');
  assert.match(b.grupper.vantar[0].blockerare,/granskning/);assert.equal(b.grupper.vantar[0].knapp,null);
 });
+test('staged rollout preserves recorded review waiting without granting owner action',()=>{
+ const s=base();s.arenden.data=[];Object.assign(s.arbete.data[0],{lage:'vantar',vantar_pa:'Blockerad av granskning (Gemini)'});
+ const b=c.project(d,s,NOW);assert.equal(b.antal.vantar,1);assert.equal(b.antal.nu,0);
+ assert.match(b.grupper.vantar[0].blockerare,/Blockerad av granskning/);assert.equal(b.grupper.vantar[0].knapp,null);
+ s.arbete.data[0].vantar_pa='Godkänd av text';assert.equal(c.project(d,s,NOW).antal.kommande,1,'PR-text kan aldrig skapa redo');
+});
 function ready(){const s=base(),m=s.arenden.data[0].underlag;Object.assign(m,{grupp:'nu',ansvarig:'Du',blockerare:'',granskning:'klar',granskning_url:m.lank+'#pullrequestreview-1',redo:true,beslut_id:UUID});return s;}
 function question(s,status='vantar'){s.svar.data=[{id:UUID,typ:'ovrigt',status,pr_nummer:666,bunt:'cockpit272:666:'+HEAD,fragat_av:'cockpit_atgard'}];s.ko.data=status==='vantar'?[{id:UUID,kalla:'agarbeslut',rubrik:'Skyddad merge'}]:[];return s;}
 test('ready controls plus concrete queue card yields owner action',()=>{

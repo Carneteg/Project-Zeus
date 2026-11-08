@@ -55,8 +55,9 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
   let ansvarig=m?.ansvarig||'Zeus',nasta=m?.nasta||'Zeus säkerställer versionsbundet underlag och stämmer av beslutskön.';
   let knapp=null,saknas=false;
   if(!fresh||fel.length){
-   grupp=m?.granskning&&m.granskning!=='klar'?'vantar':'kommande';
-   blockerare=!fresh?'Underlaget saknas, är inaktuellt eller gäller en annan kodversion':'Källor kunde inte läsas fullständigt';
+   const kändVäntan=!m&&!fel.length&&r.lage==='vantar'&&/granskning/i.test(r.vantar_pa||'');
+   grupp=m?.granskning&&m.granskning!=='klar'||kändVäntan?'vantar':'kommande';
+   blockerare=kändVäntan?r.vantar_pa+' · detaljerat underlag saknas':!fresh?'Underlaget saknas, är inaktuellt eller gäller en annan kodversion':'Källor kunde inte läsas fullständigt';
    ansvarig='Zeus';nasta='Läs om och verifiera källorna. Inget nytt svar krävs innan underlaget är klart.';
   }else if(grupp==='lost'){
    if(!(m.kallor_ok&&m.pr_lage==='mergad'&&m.resultat_verifierat&&m.merge_ci==='gron'&&ckAtgardSha(m.merge_sha))){grupp='vantar';blockerare='Verifierat resultatkvitto saknas';}
