@@ -810,3 +810,5 @@ claim-/behörighetskontroll och övriga verktygspolicyer; en tillåten verktygst
 ger ingen ny reporätt. Prova både molnadapter och direkt worker med ett oanmält
 skrivanrop, bevarad VÄNTA-rapport och nästa vanliga uppdrags approvalgrind.
 Källa: #143/6736685666 och run42621991877, parkerad `write_file`-begäran.
+Gemini #694: behandla ett ensamt verktygsnamn som ett namn, inte en teckenmängd;
+återställ hela RUN_CONFIG mellan tester så att verktygsfiltret inte läcker.

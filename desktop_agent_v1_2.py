@@ -2062,6 +2062,8 @@ def _run_agent(
     RUN_CONFIG["model"] = (model or "").strip() or None
     RUN_CONFIG["effort"] = (effort or "").strip() or None
     RUN_CONFIG["client"] = model_client
+    if isinstance(allowed_tool_names, str):
+        allowed_tool_names = (allowed_tool_names,)
     allowed_tool_names = (None if allowed_tool_names is None else frozenset(allowed_tool_names))
     RUN_CONFIG["allowed_tool_names"] = allowed_tool_names
     try:

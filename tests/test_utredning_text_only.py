@@ -39,6 +39,9 @@ class TextInvestigationTests(unittest.TestCase):
     def setUp(self):
         agent.ABORT.clear()
         self.addCleanup(agent.ABORT.clear)
+        config = mock.patch.dict(agent.RUN_CONFIG)
+        config.start()
+        self.addCleanup(config.stop)
 
     def run_report(self, replies, session=None, cloud=False, verifier=None):
         db = FakeDB()
@@ -164,6 +167,15 @@ class TextInvestigationTests(unittest.TestCase):
                              allowed_tool_names=("note", "finish_task"), tool_policy=policy)
         policy.assert_called_once_with("note", {"text": "no"})
         execute.assert_not_called()
+
+    def test_single_tool_name_is_one_tool_not_individual_characters(self):
+        model = Client([reply("finish_task", {"summary": REPORT})])
+        with mock.patch.object(agent, "verify_completion", return_value={"verified": True}), \
+             contextlib.redirect_stdout(io.StringIO()):
+            result = agent._run_agent("[TEXTLÄGE] Rapportera.", model_client=model,
+                                      allowed_tool_names="finish_task")
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual([t["name"] for t in model.requests[0]["tools"]], ["finish_task"])
 
 
 if __name__ == "__main__":
