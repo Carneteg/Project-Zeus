@@ -91,7 +91,7 @@ typkontroll och den nya fristående routingsviten kan köras med officiellt lås
 
 ## Införande, återställning och M6
 
-Risk: hög; schema-/körvägar påverkar betalt urval. För skarp förändring krävs slutlig versionsbunden
+Kvalitetsrisk: kritisk enligt681-v1; separat mandatklass: BK-C. Workflowkod, nyckelhantering och SQL ingår. Schema-/körvägar påverkar betalt urval. För skarp förändring krävs slutlig versionsbunden
 CI, relevanta isolerade SQL-/rollbackprov, avstämda blockerare och befintligt införandebeslut.
 Det generella AI-ACK-kravet återinförs inte; denna sessions granskningar är interna samma-leverantörsprov.
 
@@ -138,3 +138,15 @@ Efter ytter-ROLLBACK:0kvarvarande selftest279-bound-hemligheter,1oförändrad ä
 Lokalt slutligt integrationsprov: full SQL-replay från tom databas genom281 och hela historiska svansen exit0; kanoniska köprov7/7 utan skips och samtidighetsprov11/11. Python1135OK/14befintliga eller opt-in-skips. CI på2c4b22e har grön Python/worker, Edge inklusive Växeln125/125Deno, klient/webbläsare, riskkontroll och cloud preflight; SQL-jobbets slutstatus verifieras separat. CI-fyndet i exakta5000kr-provet var en fixturavrundning: direktuppdragens budget har2decimaler, historiken4. Ett tänkt startsaldo4999 blev4999.0045, och båda1kr-reservationerna nekades korrekt av den oförändrade grinden. Fixturen fyller nu hela ören genom den verkliga direktuppdragsreservationen och återstående bråkdel av öret genom Växel-loggens verkliga reservationsgrind med aktiv tillåten modell och aktuellt styrkontrakt. Exakt4999 före tävlingen och exakt5000 efteråt krävs. Hela099→146→5000-sekvensen reproducerade felet före rättningen och passerade efteråt på samma historik. Ingen produktionsfunktion, delbudget eller säkerhetsgrind ändrades.
 
 Slutlig lokal nattestaggregering på sammanslagen SQL:163sviter,1290/1290 godkända. Ny exakt-head-CI efter den isolerade fixturrättningen krävs och redovisas i PR-kvittot.
+
+## Slutlig risk- och ägarprövning efter ägarens ”kör”
+
+Prövningen är intern Codex-verifiering, inte oberoende AI-ACK eller ägarens merge-/driftbeslut. CI på035df25 avslutades grön4/4 i42674032308/försök2. Därefter hade main gått till22bf93e (#700); den sammanfördes normalt på featurebranchen som759399a. PR-diffen behåller samma279/280/281-SQL-blobbar och samma Edge-/checkpointkod. Den sammanslagna versionen måste få nya egna gröna kontroller före merge.18 riktade checkpoint-, ägardokument- och baslinjerapportprov passerade lokalt efter integrationen.
+
+**Kvalitetsrisk kritisk, mandat BK-C.** scripts/kvalitet.py klassar skyddade filer och SQL kritiskt. docs/zeus/AUTONOMI.md anger att .github/workflows/ och hantering av hemligheter/nycklar ligger i C-listan. Tidigare etikett hög i denna rapport är därför korrigerad. Gröna kvalitetsjobb ändrar inte mandatklassen; deras generiska CI-producent lämnar isolering och rollback falska tills separat betrodd källa verifierat dem. QA-kvittot ovan gäller faktiskt provade SQL-blobbar och får inte beskrivas som ett komplett skarpt worker→Edge→DB→leverans-prov.
+
+**Fynd4516011368:** Geminis påstående att re saknar import är inte reproducerbart. cloud/forbedomning.py importerar re pårad15 och samtliga8 verkligt anropande checkpointklientprov passerar. Anmärkningen avfärdas genom intern kod-/provverifiering, inte genom ett påhittat återtaget AI-fynd. Historisk kommentar bevaras.
+
+**Produktionsberedskap är villkorad.** Skrivskyddad återläsning2026-11-09T18:49:41Z gav0aktiva/pending/claimed uppdrag och ingen installerad bound-reader-RPC. Färska kostnadsavstämda rollanrop finns bara för Zeus/skriva (Anthropic, Mistral och Vertex); inga projektspecifika bygg-/klassa-kvitton påvisades. Den striktare väljaren ska därför väntas stoppa overifierade roller tills de bevisats via befintlig begränsad provväg. Inga gamla incidenters försök återställs.
+
+**Rekommendation:** ta den slutliga, återkontrollerade integrationsversionen till ett uttryckligt versionsbundet BK-C-beslut om merge. Denna riskprövning och ägarens ”kör” efter frågan om riskprövning bokförs inte som separat godkännande av merge,278–281 i produktion, nyckeländring eller betalda M6-prov. Produktion prövas därefter med worker-version och avslutade gamla jobb före279, SQL278–281 före den nya Edge-versionen, återställningsdefinitioner från faktiskt installerad baslinje och relevant efterkontroll. M6 och slutacceptans förblir öppna.
