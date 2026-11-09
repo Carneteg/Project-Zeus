@@ -32,6 +32,20 @@ Claude ACK på c5f05ff finns i #642 kommentar 6716012213; merge 9568445 är veri
 Driften gjordes direkt via Supabase MCP; ingen Actions-körning påstås, och DRIFT_JA-registret kompletteras efteråt.
 [Kvitto](../reviews/MIGRATION-266-DRIFT-2026-11-08.md). Tidigare vänteläge nedan är daterad historik.
 Nästa rotorsak och verkligt modellutfall efter 266 återstår; systemet är inte därmed friskförklarat.
+## Äldre PR:er och revisionsåtgärd — 2026-11-09
+
+Aktiva rollpekare följer nu permanent Codexsamordning och #681. En passiv strikt licensparser från #559 och
+apptoken-rättningen för den befintliga manuella publiceringsvägen #567 införs som avgränsade delmål.
+Scout-discovery, automatisk import och nytt publiceringsjobb aktiveras inte av detta införande.
+[Leveransscope och bevis](../reviews/OLDER-PRS-688-DELIVERY-2026-11-09.md).
+
+#652:s incident är fortsatt öppen. Ägaren svarade nej på avvikelsebeslut `b5a199d5-04e9-40c3-a9dc-67ce8f554ba1`;
+ingen acceptans eller stängning görs och samma fråga ställs inte igen. #562 är fortfarande blockerad för aktivering: Node/Qodo-processens
+nyckelgräns är olöst, och nyckelfritt verkligt Actions-prov stoppade på DNS för den låsta klientens värd.
+Vercelanslutningens projekt-/deploymentåtkomst kräver separat klarläggande av befintliga grants; miljöns
+CONNECT403 är ett annat fel och säger inget om produktionssidans HTTP-status.
+[Alla 16 äldre PR-spår](../reviews/OLDER-PRS-688-2026-11-09.md) har separata kvarstående krav.
+
 ## Kontrollerat införande — 2026-11-09
 
 #686 och #692 är mergade. Databas273–276 och Växeln23 är installerade från main6b753; exakta SQL-hashar, produktionsprov och Edge-källparitet är återlästa. Vercels GitHub-status säger att sites-admin-bygget är klart, men full produktionsläsning/aliasverifiering återstår på grund av anslutningens403/404. #652:s historiska revisionsärende och egna DDL-avvikelser hålls öppna. M1/M6 är inte slutkvitterade.
@@ -355,4 +369,4 @@ M1 inventerad på main2bd7038. Första M2/M3-steget är byggt separat: kvalitets
 
 ## Framåträttning av Cockpit-mergebevis — 2026-11-09
 
-277 är byggd och provad i lokal full SQL-kedja samt verklig isolerad Supabase-rollback. Exakt PR/head/merge-SHA och GitHubs merged_at binds till ett riktigt tidigare Cockpit-ja; inga gamla ägarposter ändras. #652:s ägare har avböjt avvikelseacceptans och incidenten hålls öppen. Ingen installation/DRIFT_JA finns för277. Slutlig exakt-head-CI och ordinarie C-/ägar-/driftgrindar återstår. [Bevis och införandegräns](../reviews/COCKPIT-MERGE-PROOF-277-2026-11-09.md).
+277 är byggd och provad i lokal full SQL-kedja samt verklig isolerad Supabase-rollback. Exakt PR/head/merge-SHA och GitHubs merged_at binds till ett riktigt tidigare Cockpit-ja; inga gamla ägarposter ändras. #652:s ägare har avböjt avvikelseacceptans och incidenten hålls öppen. Ingen installation/DRIFT_JA finns för277. Tidigare head e7130c8 hade 4/4 CI; normal integration med main72c7a5a kräver nya exakt-head-kontroller och slutgranskning. Inget versionsbundet produktionsmandat skapas här; ordinarie C-/ägar-/driftgrindar återstår. [Bevis och införandegräns](../reviews/COCKPIT-MERGE-PROOF-277-2026-11-09.md).
