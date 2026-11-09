@@ -502,15 +502,36 @@ class TransportTests(unittest.TestCase):
         self.assertIn("pull_request_target:", text)
         self.assertIn("workflow_run:", text)
         self.assert_checkout_hardened(text)
-        self.assertIn("issues: write", text)
+        self.assertIn("issues: read", text)
         self.assertIn("actions: read", text)
-        self.assertIn("pull-requests: read", text)
+        self.assertIn("pull-requests: write", text)
         block = re.search(r"(?ms)^permissions:\n(.*?)(?=^\S|\Z)", text).group(1)
         grants = re.findall(r"(?m)^  ([\w-]+): (\w+)$", block)
         self.assertEqual(sorted(grants), sorted({"contents": "read", "actions": "read",
-                                                "pull-requests": "read", "issues": "write"}.items()))
+                                                "pull-requests": "write", "issues": "read"}.items()))
         for forbidden in ("secrets.", "id-token:", "actions: write", "contents: write", "pull_request.head", "github.event."):
             self.assertNotIn(forbidden, text)
+
+    def test_workflow_permission_boundary_rejects_extra_or_old_write_scopes(self):
+        text = (ROOT / ".github/workflows/zeus-pr-drift-report.yml").read_text()
+        expected = {"contents": "read", "actions": "read",
+                    "pull-requests": "write", "issues": "read"}
+        def check(candidate):
+            block = re.search(r"(?ms)^permissions:\n(.*?)(?=^\S|\Z)", candidate)
+            self.assertIsNotNone(block)
+            grants = re.findall(r"(?m)^  ([\w-]+): (\w+)$", block.group(1))
+            self.assertEqual(sorted(grants), sorted(expected.items()))
+        check(text)
+        for wrong in (
+            text.replace("  issues: read", "  issues: write"),
+            text.replace("  pull-requests: write", "  pull-requests: read"),
+            text.replace("  contents: read", "  contents: write"),
+            text.replace("  actions: read", "  actions: write"),
+            text.replace("permissions:\n", "permissions:\n  id-token: write\n"),
+            text.replace("permissions:\n", "permissions:\n  checks: write\n"),
+        ):
+            with self.subTest(candidate=wrong), self.assertRaises(AssertionError):
+                check(wrong)
 
     def test_checkout_guard_rejects_removed_hardening_even_with_decoy_text(self):
         text = (ROOT / ".github/workflows/zeus-pr-drift-report.yml").read_text()
