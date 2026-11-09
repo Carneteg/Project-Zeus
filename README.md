@@ -1,5 +1,10 @@
 # Project Zeus
 
+> **Baslinjer och ägarunderlag, kandidat 2026-11-09:** rapportanrop väljer uttryckligen
+> `finish_task` och ber om högst 12 000 tecken med bibehållet schema. Ägarfiler läses
+> i överlappande delar i stället för att kapas efter 12 000 tecken. För stora
+> ägarunderlag blir ett uttryckligt läshinder. [Prov och införande](docs/reviews/BASLINJE-AGARUNDERLAG-2026-11-09.md).
+
 > **Aktuella roller:** Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
 > Andra modeller får avgränsade uppdrag med verifierad mottagning och en skrivägare per fil.
 > Claude gör läsgranskningar när de beställs; inga äldre rolltexter startar stående pass.

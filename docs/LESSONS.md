@@ -1,5 +1,11 @@
 # Lessons ledger
 
+2026-11-09, baslinjer/ägarunderlag: skilj en saknad rapport från ett väntande ägarsvar.
+Bevara hela ägarfilen i överlappande, transportanpassade delar; kontrollera krav i
+slutet, Unicode och för stora dokument. Styr rapportuppdrag till dess sparverktyg
+så att ett långt textsvar inte kostar ett extra försök. En Drive-länk eller lokal
+kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att dölja felet.
+
 Accumulated project memory. Read in full before starting any task (see `.claude/skills/improvement-loop/`). Append new lessons at the end of the matching section, dated. Never delete — mark superseded entries instead.
 
 ## Working rules (binding)
