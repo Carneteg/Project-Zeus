@@ -4,8 +4,12 @@ Run only from reviewed main in a credential-separated publisher/verifier job.
 The existing build flag is deliberately NOT changed by this module.
 """
 import argparse
+import contextlib
 import json
 import os
+import sys
+
+from cloud import github_app
 
 from cloud.pipeline import publication_inputs, preview_stage
 from cloud.publication_pipeline import publish_and_register
@@ -25,13 +29,47 @@ def publish_live(*, repos, artifact, results, source_run, source_attempt,
         run_id=source_run, run_attempt=source_attempt, worker_id=worker_id, load_snapshot=ports.snapshot)
     # Both the repository choice and immutable build ID come from the DB read.
     typ = trusted['typ']
-    if typ not in repos or not repos[typ] or not git_tokens.get(typ):
+    access = git_tokens.get(typ)
+    if typ not in repos or not repos[typ] or not access:
         raise PublicationPending('Trusted repository access is not configured')
     identity = {key: trusted[key] for key in ('build_id', 'task_id', 'run_id', 'run_attempt')}
-    return publish_operation(repo=repos[typ], bundle=os.path.join(artifact, 'bygge.bundle'),
-        manifest=manifest, test_result=test_result, trusted=trusted, identity=identity,
-        worker_id=worker_id, owner_run_id=owner_run, owner_attempt=owner_attempt,
-        rpc=rpc, git_token=git_tokens[typ], vercel_token=vercel_token)
+
+    def run(git_token):
+        return publish_operation(repo=repos[typ], bundle=os.path.join(artifact, 'bygge.bundle'),
+            manifest=manifest, test_result=test_result, trusted=trusted, identity=identity,
+            worker_id=worker_id, owner_run_id=owner_run, owner_attempt=owner_attempt,
+            rpc=rpc, git_token=git_token, vercel_token=vercel_token)
+    if callable(access):
+        # 'zeus': a short-lived app token, issued only once the DB has chosen the type, revoked after.
+        with access() as git_token:
+            return run(git_token)
+    return run(access)
+
+
+@contextlib.contextmanager
+def zeus_app_token(env, *, issue=None, revoke=None):
+    """Installation token of the app Zeus byggare for exactly Carneteg/Project-Zeus.
+
+    Contents write and Metadata read only: enough to push a new branch, never Workflows, so GitHub
+    itself refuses a push that touches .github/workflows (cloud/publish_validate.py already rejects
+    hidden paths). Missing app id or key, or a refused issuance, is PublicationPending as before.
+    Revocation is attempted in finally; failure emits a fixed warning and the token expires within an hour. The token never appears in an error."""
+    issue = issue or github_app.installation_token_sjalv
+    revoke = revoke or github_app.revoke_installation_token
+    app_id = (env.get('ZEUS_BYGGARE_APP_ID') or '').strip()
+    key = env.get('ZEUS_BYGGARE_APP_KEY') or ''
+    if not app_id or not key.strip():
+        raise PublicationPending('Trusted repository access is not configured')
+    try:
+        token = issue(app_id, key, permissions=dict(github_app.LIVE_PUSH_PERMISSIONS))
+    except Exception:
+        raise PublicationPending('Zeus app token unavailable') from None
+    try:
+        yield token
+    finally:
+        if not revoke(token):
+            print(json.dumps({'warning': 'Zeus app token revocation not confirmed; it expires within the hour'}),
+                  file=sys.stderr)
 
 
 def verify_live(*, worker_id, run_id, rpc, vercel_token):
@@ -88,7 +126,7 @@ def main(argv=None):
             result = publish_live(repos={'zeus': args.zeus_repo, 'projekt': args.products_repo},
                 artifact=args.artifact, results=args.results, source_run=run, source_attempt=attempt,
                 worker_id=worker, owner_run=run, owner_attempt=attempt, rpc=rpc,
-                git_tokens={'zeus': os.environ.get('ZEUS_PUBLISH_GIT_TOKEN'),
+                git_tokens={'zeus': lambda: zeus_app_token(os.environ),
                             'projekt': os.environ.get('ZEUS_PRODUKTER_TOKEN')}, vercel_token=keys.deployment)
         elif args.operation == 'recover':
             result = recover_one(worker_id=worker, owner_run_id=run, owner_attempt=attempt,
