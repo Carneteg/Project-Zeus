@@ -453,7 +453,20 @@ def collect(job, *, gh, storage):
         if data is None or hashlib.sha256(data).hexdigest() != f['sha256']:
             out.append(_utdrag('agarfil', 'agarfil/' + f['filnamn'], '', f['sha256'], last=False))
             continue
-        out.append(_utdrag('agarfil', 'agarfil/' + f['filnamn'], file_text(data, f['typ']), f['sha256']))
+        # Owner requirements often end beyond the first 12k characters. Use
+        # the same overlapping, transport-safe parts as the deep repo read.
+        # Never mark a partial owner document as a successful complete read.
+        text = file_text(data, f['typ']).replace('\x00', '')
+        parts, cut = _parts(text)
+        if cut:
+            raise Blocked('system', 'configuration', None,
+                          'En ägarfil är för stor för fullständig läsning; dela upp filen.')
+        for i, part in enumerate(parts or [''], 1):
+            out.append(_utdrag('agarfil', 'agarfil/' + f['filnamn'], part, f['sha256'], del_=i))
+    owner_limit = DJUP_MAX_FILES - MAX_FILES if job['djup'] == 'djup' else MAX_FILES - 3
+    if len(out) > owner_limit or sum(len(u['text']) for u in out) > DJUP_MAX_CHARS - 2 * UTDRAG_MAX:
+        raise Blocked('system', 'configuration', None,
+                      'Ägarfilerna ryms inte i en fullständig läsning; dela upp underlaget.')
     if gh is not None and job['repo']:
         path = '/repos/' + job['repo']
         status, repo = gh.call(path)
@@ -499,7 +512,7 @@ def collect(job, *, gh, storage):
                 rows.append(c['sha'][:7] + ' ' + when + ' ' + msg)
         out.append(_utdrag('commits', '(commits)', '\n'.join(rows)))
         wanted = list(dict.fromkeys(job['las_forst'] + ['README.md'] + [d for d in DEPENDENCY_FILES if d in paths]))
-        for name in wanted[:MAX_FILES - len(out)]:
+        for name in wanted[:max(0, MAX_FILES - len(out))]:
             status, content = gh.call(path + '/contents/' + quote(name, safe='/') + '?ref=' + head, maximum=1_500_000)
             if status == 200 and isinstance(content, dict) and content.get('type') == 'file' \
                     and content.get('encoding') == 'base64':
@@ -515,7 +528,7 @@ def collect(job, *, gh, storage):
                 gh.denied(status, content)
         if job['djup'] == 'djup':
             return out + deep_read(path, head, paths, blobs, gh, set(wanted), out)
-    return out[:MAX_FILES]
+    return out
 
 
 def deep_read(path, head, paths, blobs, gh, done, already):
