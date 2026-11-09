@@ -26,6 +26,7 @@ GRON = {"success", "neutral", "skipped"}
 BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
 # Högst tre blanksteg först: fyra blanksteg eller en tabb är ett indraget kodblock i Markdown och räknas inte.
 ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
+HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
 # C-listan i docs/zeus/AUTONOMI.md ("C-listan": mergas aldrig som BK-A). Vid tvekan den strängare läsningen:
@@ -350,6 +351,7 @@ def bedom(gh, sha, nr, pr):
         skal.append(str(e))
     try:
         kommentarer = gh.alla("/issues/%d/comments" % nr) + gh.alla("/pulls/%d/reviews" % nr)
+        inline = gh.alla('/pulls/%d/comments' % nr)
         if not pr.get("merged_at"):
             raise RuntimeError("PR:ens merged_at saknas")
         # #681: absence of an AI opinion is not a quality failure. A real
@@ -357,7 +359,9 @@ def bedom(gh, sha, nr, pr):
         k, orsak = ack(kommentarer, head, pr["merged_at"])
         blockerare = bool(orsak and orsak.startswith("NACK")) or any(
             c.get('commit_id') == head and c.get('state') == 'CHANGES_REQUESTED'
-            and (c.get('author_association') or '').upper() in BETRODDA for c in kommentarer)
+            for c in kommentarer)
+        blockerare |= any(c.get('commit_id') == head and HIGH.search(c.get('body') or '')
+                          for c in kommentarer + inline)
         if blockerare:
             skal.append(orsak if orsak and orsak.startswith('NACK') else 'Blockerande granskningsfynd')
         if k is not None:

@@ -212,6 +212,7 @@ def bk_a_svar(andra=None):
             {"body": ACK, "author_association": "OWNER", "user": {"login": "Carneteg"}, "html_url": "https://x/1",
              "created_at": "2026-11-06T14:00:00Z"}]),
         ("GET", GH + "/pulls/575/reviews?per_page=100&page=1"): (200, []),
+        ('GET', GH + '/pulls/575/comments?per_page=100&page=1'): (200, []),
         ("POST", RPC): (200, 77),
     }
     svar.update(andra or {})
@@ -231,6 +232,11 @@ class BkA(unittest.TestCase):
         self.assertTrue(result['auto'], result['skal'])
         self.assertIsNone(result['ack_sha'])
         self.assertTrue(v.kvalitet.giltig(result['kvalitet'], HEAD))
+        for severity in ('[P0] security flaw', '[P1] security flaw', 'severity: high', 'severity: critical'):
+            self.assert_inte_auto(bk_a_svar({
+                ('GET', GH + '/issues/575/comments?per_page=100&page=1'): (200, []),
+                ('GET', GH + '/pulls/575/comments?per_page=100&page=1'):
+                    (200, [{'commit_id': HEAD, 'body': severity}])}), 'Blockerande granskningsfynd')
 
     def test_bk_a_merge_ger_auto_med_bevis(self):
         kod, http, logg = kor(bk_a_svar())
