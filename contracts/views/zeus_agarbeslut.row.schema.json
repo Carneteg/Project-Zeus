@@ -205,6 +205,31 @@
       ],
       "maxLength": 20000,
       "description": "265: fullständig frågetext och citerat underlag; sammanfattningen kan vara förkortad."
+    },
+    "rekommendation": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "risk": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "alternativ": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {}
+    },
+    "bunt": {
+      "type": [
+        "string",
+        "null"
+      ]
     }
   }
 }

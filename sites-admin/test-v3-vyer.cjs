@@ -40,7 +40,7 @@ const handelser = [{ tid: T, niva: 'projekt', project_id: U(9), typ: 'byggorder'
 function setup(data, rpcFel = {}) {
   const noder = new Map(), rpc = [], from = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, onclick: null, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
-  const svar = (rows) => ({ select() { return this; }, order() { return this; }, limit() { return this; }, in() { return this; }, then(f, r) { return Promise.resolve({ data: rows, error: null }).then(f, r); } });
+  const svar = (rows) => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return this; }, in() { return this; }, then(f, r) { return Promise.resolve({ data: rows, error: null }).then(f, r); } });
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
     from: (v) => { from.push(v); return svar(data[v] || []); },
@@ -55,7 +55,8 @@ function setup(data, rpcFel = {}) {
 (async () => {
   // Ägarbeslutens rader i zeus_agarbeslut: en fråga vars rad inte kan läsas får inget Ja (237, granskningen av 0fdfbcde).
   const agarRader = [{ id: U(1), typ: 'ovrigt', status: 'vantar', project_id: null }, { id: U(3), typ: 'ovrigt', status: 'vantar', project_id: U(9) }];
-  const ok = { zeus_beslutsko: ko, zeus_agarbeslut: agarRader, zeus_cell_ekonomi: celler, zeus_handelselogg: handelser, zeus_roadmap: roadmap, zeus_audit: audit };
+  const arbete = [{nyckel:'pr:664',typ:'pr',omrade:'Kommandobryggan',vantar_pa:'Gemini',nasta:'Granskning före merge',pr:664,pr_lage:'oppen',ci:'gron',head_sha:'ae0f9a0',lank:'https://github.com/Carneteg/Project-Zeus/pull/664',kalla:'github',andrad_at:T,synkad_at:T,ordning:1,lage:'pagar',sak:'Terminal utredning till beslutskön',ansvarig:'codex'}];
+  const ok = { board_projects:[{id:U(99),slug:'project-zeus'}], zeus_beslutsko: ko, zeus_agarbeslut: agarRader, zeus_cell_ekonomi: celler, zeus_handelselogg: handelser, zeus_roadmap: roadmap, zeus_audit: audit, zeus_arbetslage:arbete };
   let s = setup(ok);
   // Beslutskön: hög prioritet först, sedan förfallodatum; HTML i rubriken visas som text.
   assert.deepEqual(s.ctx.sorteraKo(ko).map((r) => r.id), [U(2), U(3), U(1)]);
@@ -97,11 +98,15 @@ function setup(data, rpcFel = {}) {
   await s.ctx.vyRoadmap('zeus', null);
   h = nbsp(s.nod('vy').innerHTML);
   assert(h.includes('Skiva 0') && h.includes('Merga 194') && !h.includes('Del 1: Bryggans'), 'Zeus roadmap visar bara Zeus');
+  assert(h.includes('Terminal utredning till beslutskön') && h.includes('Granskning före merge') && h.includes('/pull/664') && h.includes('byggd, inte driftsatt'), 'aktuellt arbete hämtas från synkad backlogg och skiljs från drift');
   assert(h.indexOf('Stabil drift') < h.indexOf('Självtester i databasen') && !h.includes('115.67'), 'audit sorterar fel först och visar inte projektets rader');
   await s.ctx.vyRoadmap('projekt', U(9));
   h = nbsp(s.nod('vy').innerHTML);
   assert(h.includes('Del 1: Bryggans') && h.includes('Del 2: Modelladapter') && !h.includes('Skiva 0') && !h.includes('Stabil drift'), 'projektets roadmap och audit visar bara projektet');
   assert(!h.includes('javascript:'), 'en osäker länk visas aldrig');
+  const felRoad = setup({...ok,zeus_arbetslage:[{...arbete[0],lage:'ogiltigt'}]});
+  await felRoad.ctx.vyRoadmap('zeus',null);
+  assert(felRoad.nod('vy').innerHTML.includes('Pågående arbete är okänt') && !felRoad.nod('vy').innerHTML.includes('Terminal utredning till beslutskön'), 'felaktig arbetskälla visas som okänd, inte tom eller aktiv');
 
   // Del 3: Ja betyder / Nej betyder ovanför knapparna, ur vid_ja och vid_nej i zeus_agarbeslut, escapade.
   const vidRader = [

@@ -28,6 +28,7 @@ const ul = (n, filnamn, lage, ide_id = null) => ({ underlag_id: U(600 + n), filn
 function bas() {
   return {
     zeus_beslutsko: [],
+    board_projects: [{id:U(99),slug:'project-zeus'}],
     zeus_cell_ekonomi: [cell('projekt', P1, 'Alfa: a', 10, 20), cell('projekt', P2, 'Lärande 146 paid-canary', 0, 5), cell('projekt', P3, 'Beta: b', 1, 1),
       { ...cell('totalt', null, 'Hela Zeus', 613.541, 1104.7479), budget_sek: 2500 }],
     zeus_projekt_status: [prj(P1, 'Alfa', 'aktiv', 'Bygge'), prj(P2, 'Lärande 146 paid-canary', 'dödad', 'Avvecklat'), prj(P3, 'Beta', 'aktiv', 'Idé')],

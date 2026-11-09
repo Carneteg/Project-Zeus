@@ -91,7 +91,7 @@ function utvMedBeslut(rader,beslut){
 function utvArbetslageSammanfattning(rader){
  const n=l=>rader.filter(r=>r.lage===l).length;
  const dig=rader.filter(r=>r.lage!=='klar'&&r.ansvarig==='tobias').length;
- return n('pagar')+' pågår, '+n('vantar')+' väntar och '+n('stoppad')+' är stoppade. '+(dig?dig+(dig===1?' sak väntar':' saker väntar')+' på dig.':'Inget väntar på dig just nu.');
+ return n('pagar')+' pågår, '+n('vantar')+' väntar och '+n('stoppad')+' är stoppade. Frågor till dig räknas separat ur beslutskön.';
 }
 function utvPoster(arbetslage,karna,felko){
  const ut=[];
@@ -151,6 +151,8 @@ let utvOmrade='alla',utvData=null;
 function ritaBygglogg(d){
  const alOkant=!!d.arbetslage.fel,karnaOkand=!!(d.bestallning.fel||d.bygguppdrag.fel),felkoOkand=!!d.felko.fel;
  const beslut=d.agarbeslut.fel?null:d.agarbeslut.data;
+ const ko=d.beslutsko||{data:[],fel:'Beslutskön kunde inte läsas'};
+ const fragor=ko.fel?[]:sorteraKo(ko.data);
  const al=alOkant?[]:utvMedBeslut([...d.arbetslage.data],beslut).sort((a,b)=>Number(a.ordning)-Number(b.ordning));
  const karna=karnaOkand?[]:utvKarnaPoster(d.bestallning.data,d.bygguppdrag.data);
  const alla=utvPoster(al,karna,felkoOkand?[]:d.felko.data);
@@ -159,6 +161,7 @@ function ritaBygglogg(d){
  const poster=utvOmrade==='alla'?alla:alla.filter(p=>p.omrade===utvOmrade);
  const n={byggt:0,pagar:0,dig:0,backlogg:0,blockerat:0};for(const p of poster)n[p.kolumn]++;
  const okanda=utvOkanda(alOkant,karnaOkand,felkoOkand);
+ n.dig=fragor.length;if(ko.fel)okanda.add('dig');else okanda.delete('dig');
  const notiser=[];
  if(alOkant)notiser.push('Arbetsläget kunde inte läsas, så pågående arbete och backlogg är okända, inte tomma.');
  else if(!d.arbetslage.data.length)notiser.push('Synkjobbet har inte skrivit något arbetsläge än.');
@@ -167,19 +170,22 @@ function ritaBygglogg(d){
   const alder=senast?(Date.now()-new Date(senast).getTime())/36e5:Infinity;
   notiser.push(utvArbetslageSammanfattning(al)+' Synkat '+(tid(senast)||'okänt')+'.'+(alder>3?' Synken är äldre än tre timmar; läget kan ha ändrats.':''));
  }
- if(d.agarbeslut.fel)notiser.push('Beslutskön kunde inte läsas; frågor till dig kan saknas här.');
+ if(d.agarbeslut.fel)notiser.push('Beslutens arbetsstatus kunde inte läsas.');
+ if(ko.fel)notiser.push('Beslutskön kunde inte läsas; antalet är okänt.');
  if(karnaOkand)notiser.push('Zeus byggkedja kunde inte läsas och är okänd, inte tom.');
  if(felkoOkand)notiser.push('Fastnade uppdrag kunde inte läsas och är okända, inte noll.');
  const dig=utvSortera('dig',poster),blockerat=utvSortera('blockerat',poster);
  const lev=utvLevererat(poster,Date.now(),UTV_LEV_DAGAR),levOkand=okanda.has('byggt');
  const levPost=p=>'<li><span class="num dampad">'+esc(tid(p.levererad))+'</span><span class="vad">'+(utvPrLank(p,false)?utvPrLank(p,false)+' ':'')+esc(p.sak)+'</span></li>';
- let h='<section class="kort utv-dig" id="utvDig"><h2>Väntar på dig · '+esc(utvTal(dig.length,okanda.has('dig')))+'</h2>'
-  +(dig.length?'<ul>'+dig.map(p=>'<li><b>'+esc(p.sak)+'</b>'+(p.vantar_pa||p.nasta?' – '+esc(p.vantar_pa||p.nasta):'')+(p.beslut==='vantar'?' · <a href="#beslut">Svara i beslutskön</a>':'')+'</li>').join('')+'</ul>'
-   :'<p class="dampad">'+(okanda.has('dig')?'Okänt: arbetsläget kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</section>';
+ let h='<section class="kort utv-dig" id="utvDig"><h2>Väntar på dig · '+esc(utvTal(fragor.length,!!ko.fel))+'</h2>'
+  +'<p class="dampad">Samma beslutskö som Hem, för Zeus och alla projekt.</p>'
+  +(fragor.length?'<ul>'+fragor.slice(0,UTV_VISA).map(p=>'<li><b>'+esc(p.rubrik)+'</b> · <a href="#beslut">Svara i beslutskön</a></li>').join('')+'</ul>'
+   :'<p class="dampad">'+(ko.fel?'Okänt: beslutskön kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</section>';
  h+='<section class="kort" id="bygglogg"><h2>Bygglogg och arbetsläge</h2><p class="dampad" aria-live="polite">'+esc(notiser.join(' '))+'</p>'
-  +'<section class="rutnat utv-tal" aria-label="Bygglogg i siffror">'+Object.keys(UTV_KOLUMNER).map(k=>'<div class="siffra"><div class="etikett">'+esc(UTV_KOLUMNER[k])+'</div><div class="varde">'+esc(utvTal(n[k],okanda.has(k)))+'</div></div>').join('')+'</section>'
+  +'<section class="rutnat utv-tal" aria-label="Bygglogg i siffror">'+Object.keys(UTV_KOLUMNER).filter(k=>k!=='dig').map(k=>'<div class="siffra"><div class="etikett">'+esc(UTV_KOLUMNER[k])+'</div><div class="varde">'+esc(utvTal(n[k],okanda.has(k)))+'</div></div>').join('')+'</section>'
   +(omraden.length>1?'<div class="filter" role="group" aria-label="Filtrera på område">'+['alla',...omraden].map(o=>'<button type="button" data-utv-omrade="'+esc(o)+'" aria-pressed="'+(o===utvOmrade)+'">'+esc(o==='alla'?'Alla':o)+'</button>').join('')+'</div>':'')
   +'<div class="roadmap utv-banor">'+utvBana('byggt',poster,'Inget mergat eller levererat den senaste veckan.',okanda.has('byggt'))+utvBana('pagar',poster,'Inget pågår just nu.',okanda.has('pagar'))+utvBana('backlogg',poster,'Backloggen är tom. Lägg till steg i docs/arbetslage.json.',okanda.has('backlogg'))+'</div>'
+  +(dig.length?'<h3>Stoppat eller ägarberoende arbete</h3><p class="dampad">Arbetsstatus; dessa rader räknas inte som frågor. Svarbara frågor visas ovan.</p><ul class="utv-lista">'+dig.map(p=>utvPostKort(p,0)).join('')+'</ul>':'')
   +'<h3>Levererat senaste '+UTV_LEV_DAGAR+' dagarna · '+esc(utvTal(lev.inom.length,levOkand))+'</h3>'
   +(lev.inom.length?'<ul class="handelser">'+lev.inom.slice(0,UTV_LEV_VISA).map(levPost).join('')+'</ul>'+(lev.inom.length>UTV_LEV_VISA?'<details><summary>Visa alla '+lev.inom.length+'</summary><ul class="handelser">'+lev.inom.slice(UTV_LEV_VISA).map(levPost).join('')+'</ul></details>':'')
    :'<p class="dampad">'+(levOkand?'Okänt: underlaget för det byggda kunde inte läsas.':'Inget levererat de senaste '+UTV_LEV_DAGAR+' dagarna.')+'</p>')
@@ -303,14 +309,14 @@ function ritaSystemhalsa(d){
  if(d.nycklar.fel)h+=okand('Modellkapacitet',d.nycklar.fel);
  else{const st=NYCKEL_MODELLER.map(p=>nyckelStatus(d.nycklar.data,p)),ok=st.filter(s=>s.state==='ok').length;h+=rad('Modellkapacitet',ok+' verifierade',ok?'projekt':'fel',(st.length-ok)+' saknade eller med fel.');}
  if(d.celler.fel)h+=okand('Ekonomi',d.celler.fel);
- else{const z=d.celler.data.find(c=>c.niva==='zeus');h+=z?rad('Ekonomi',kr(z.forbrukat_manad_sek)+' av '+(z.budget_sek==null?'–':krHel(z.budget_sek))+' denna månad',Number(z.budget_sek)>0&&Number(z.forbrukat_manad_sek)>Number(z.budget_sek)?'fel':'','Bara Zeus egen cell. Hela ekonomin finns under Ekonomi.'):okand('Ekonomi','Zeus cell saknas');}
+ else{const z=d.celler.data.find(c=>c.niva==='zeus');h+=z?rad('Ekonomi',kr(z.forbrukat_manad_sek)+' denna månad · '+cellBudgetText(z,d.celler.data),Number(z.budget_sek)>0&&Number(z.forbrukat_manad_sek)>Number(z.budget_sek)?'fel':'','Bara Zeus egen cell. Hela ekonomin finns under Ekonomi.'):okand('Ekonomi','Zeus cell saknas');}
  h+=d.felko.fel?okand('Incidenter',d.felko.fel):rad('Incidenter',d.felko.data.length?d.felko.data.length+' i felkön':'Inga i felkön',d.felko.data.length?'hog':'projekt','Teknisk skuld har inget eget kontrakt och visas därför inte som ett påhittat tal.');
  return h+'</div></section>';
 }
 // ---- läsning och ritning ----
 async function lasUtveckling(){
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler]=await Promise.all([
+ const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko]=await Promise.all([
   del('zeus_arbetslage',UTV_V3.arbetslage,q=>q.order('ordning',{ascending:true}).limit(200)),
   las(async()=>(await lasVy('zeus_agarbeslut',UTV_V3.agarbeslut,q=>q.is('project_id',null).order('skapad_at',{ascending:false}).limit(100))).filter(r=>r.project_id==null)),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
@@ -324,9 +330,10 @@ async function lasUtveckling(){
   las(lasNycklar),
   las(async()=>{const {data,error}=await sb.rpc('zeus_driftstatus');if(error||!giltigDriftstatus(data))throw new Error('Körstatus kunde inte verifieras');return data;}),
   del('zeus_selftest_logg',DRIFT_V3.sjalvtest,q=>q.order('kord_at',{ascending:false}).limit(300)),
-  las(lasCeller)
+  las(lasCeller),
+  las(lasBeslutsko)
  ]);
- return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler};
+ return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko};
 }
 function ritaUtveckling(d){
  $('vy').innerHTML=ritaBygglogg(d)+ritaRadet(d)+ritaZeusUppdrag(d)+ritaUtveckla(d)+ritaAiArbete(d)+ritaSystemhalsa(d);
