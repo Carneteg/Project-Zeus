@@ -75,3 +75,22 @@ ingen dublett på nästa oförändrade puls samt äldre ren sektion intill okän
 Alla ursprungliga sex testmetoder behålls. Ny head kräver egen obligatorisk CI och
 versionsbundet C-/riskunderlag; tidigare heads kvitton ger inte godkänd aktuell version.
 Ingen merge, driftsättning eller liveverifiering ingår i denna rättning.
+
+## Faktisk CI-blockerare: stäng HTTP-felresponser
+
+Första CI på Qodo-rättningen b60d20ec, run42659995127/job129308669717, var röd.
+Två oförändrade sekretessprov för pr_drift_report såg Python3.14 ResourceWarning
+från en ej stängd HTTPError med privata testmeddelanden. Lokal Python3.12 fick inte
+samma GC-tidpunkt. Ingen blind omkörning eller borttagen sekretessassertion används.
+
+Tilläggsscope scripts/pr_drift_report.py och tests/test_pr_drift_report.py registrerades
+i #143/6746174752. Den redan fångade HTTP-felresponsen stängs i finally efter att
+slutna status-/behörighetsetiketter eller den tillåtna redirectadressen kontrollerats.
+Felbody läses aldrig och en tillåten artefaktredirect följs först efter stängning.
+Headers, URL-whitelist, Authorization-gräns, utskriftsformat och rättigheter är oförändrade.
+
+Ett nytt livscykelprov fångar tre tidigare öppna responser:403, tillåten302 och nekad302.
+Det kräver stängning utan bodyläsning, bevarad403-status, ingen förbjuden redirect och
+stängning före godkänd följdhämtning. Ursprungliga sekretessprov behålls. Återställningen
+omfattar nu alla fem ändrade filer mot exakt bas, inte bara de tidigare tre. Ny head
+måste ha egen obligatorisk CI; b60d20ec är ett historiskt misslyckat försök.
