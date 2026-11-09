@@ -787,3 +787,9 @@ Vid avstämning av äldre SQL: jämför avvikande kroppar med senare definitione
 söks i senare källor.252 deklarerar självtestet som public.zeus_selftest_byggorder_budget_229;
 en parser som bara söker oprefixat namn missar korrekt match. Jämför också
 uttryckliga rollvillkor separat från hela historiska ACL-kedjan.
+
+2026-11-09, veckopunkt5/228: räkna inte DO-blockens dynamiska omskrivningar som
+fullständigt jämförda CREATE OR REPLACE-kroppar. Märk separat vad som bara har
+markör-/fingeravtrycksbevis; identiska kroppar i228/230 bevisar inte vilken
+fil som installerades.245:s korta253-omslag är inte hela självtestet; jämför
+också fore253-kroppen, som matchar252, innan någon testförlust påstås.

@@ -4,11 +4,11 @@ Veckouppdrag punkt 5. Skrivskyddat läst ur `supabase_migrations.schema_migratio
 
 | Nummer | Migrationsrad | Markerade DDL-händelser 6 november UTC | Aktuellt objekt / nattprov | Slutsats och åtgärd |
 |---|---|---|---|---|
-| 228 | Saknas | 38, kl. 12:56:41, markör börjar `228 Tobias ja` | Datakategori-/modellfunktioner; 9/9 | Provisorisk, ej klassificerad. DDL-spåret är belagt; lagrad original-SQL, hela kedjan till241 samt ursprungliga data-/ACL-effekter återstår att stämma av. Bevara senare policy. |
+| 228 | Saknas | 38, kl. 12:56:41, markör börjar `228 Tobias ja` | Datakategori-/modellfunktioner; 9/9 | Provisorisk, ej klassificerad. 11 kroppar från228, fyra från241; aktuell metadata och explicit ACL belagda. Fyra dynamiska kroppars helparitet, historisk SQL/data/ACL återstår. Se228-underlaget. Bevara senare policy. |
 | 229 | Saknas | 34, kl. 11:59:42, markör börjar `229 Tobias ja` | Budget-/förbedömningsfunktioner; 23/26 | Provisorisk, ej klassificerad. 19 kroppar matchar229, tio senare230/243/250/252/261; explicit ACL och objektmetadata belagda. Original-SQL, historiska budgetdata och ärvda ACL återstår. Se229-underlaget nedan. Kör inte om budgetpolicyn. |
 | 230 | Saknas | 37, kl. 12:32:53, markör börjar `230 Tobias ja` | `zeus_byggplan_ar_klar`, `zeus_byggplan_markera_klar`, fas-/planobjekt; 9/9 historiskt | Provisorisk, ej klassificerad. 20 kroppar matchar230 och fyra senare237/261/262; aktuella ACL/objekt belagda. Original-SQL, historiska plan-/fasdata, vy-/ändringskedja och ärvda ACL återstår. Se230-underlaget nedan. |
 | 241 | Saknas | 7, kl. 13:00:41, markör börjar `241 Tobias ja` | `zeus_modell_anropbar_cell`, `zeus_modell_valbar_cell`; 7/7 | Provisorisk, ej klassificerad. DDL-spår och senare komponentjämförelse belagda; full original-SQL, historiska DML-effekter, beroendekedja och ärvda ACL återstår. Se241-underlaget nedan. |
-| 245 | Saknas | 13, kl. 16:34:12, markör börjar `245 Tobias ja` | `zeus_forsok_tak`, `zeus_forsok_tak_golv`; 11/11 | Provisorisk, ej klassificerad. DDL-spår belagt; original-SQL, kedjan249/251/252, inställningsdata och ACL återstår. Inga tak eller loopgrindar ändras. |
+| 245 | Saknas | 13, kl. 16:34:12, markör börjar `245 Tobias ja` | `zeus_forsok_tak`, `zeus_forsok_tak_golv`; 11/11 | Provisorisk, ej klassificerad. Nio kroppar från245, fyra från252/253/261; explicit ACL belagd. Original-SQL, full senare kedja/data/ärvd ACL återstår. Se245-underlaget. Inga tak eller loopgrindar ändras. |
 
 DDL-vakten markerar samtliga fem grupper `utanfor_flodet=true`. Beviset visar körda DDL-kommandon med objektnamn och markör, inte en lyckad installation av varje rad i originalfilen. Samtliga fem är därför **provisoriska och ej klassificerade**: avsaknad av migrationsrad är ett observerat faktum, men orsaken och full filparitet är inte bevisade. Tidigare formuleringar om bekräftade bokföringsluckor var för starka och rättas här. Inget migrationsnummer läggs till påhittat i databasen, inget larm nollställs och ingen historisk fil körs om blint. 266 är en separat installerad rad med avvikelse, inte en av dessa fem.
 
@@ -56,3 +56,18 @@ REVOKE-/GRANT-rollvillkor stämmer; två inställningsmetadata, trigger och chec
 lästa.34 DDL-spår men ingen lagrad original-SQL.201:s dynamiska testomskrivning,
 historiska budgetdata och full ACL-/ändringskedja är inte styrkta.229 förblir
 provisorisk. Inget självtest, budgetbeslut eller återstart kördes i drift.
+
+## Senare komponentavstämningar av228 och245, 2026-11-09
+
+[228-underlaget](MIGRATION-228-KOMPONENTPARITET-2026-11-09.md) identifierar15
+uttryckliga kroppar:11 från228 och fyra från241. Fyra DO-omskrivna funktioner
+har separat markör-/fingeravtrycksläsning, inte helkropps-/historikparitet.
+67 explicita ACL-rollvillkor samt aktuella kolumn-/trigger-/checkmetadata stämmer
+med angiven källa; workspace-checken är borttagen i linje med241.
+
+[245-underlaget](MIGRATION-245-KOMPONENTPARITET-2026-11-09.md) identifierar13
+kroppar: nio från245 och fyra från252/253/261.52 explicita ACL-rollvillkor
+stämmer.253:s omslutna245-självtest har en separat26150-byte-kropp som matchar252.
+38 respektive13 DDL-spår återlästa; lagrad original-SQL saknas för båda.
+Full historisk data-/installations-/ACL-kedja är inte styrkt. Båda förblir
+provisoriska; inga tak, policyer, uppdrag eller självtester körs/ändras i drift.
