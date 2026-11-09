@@ -335,6 +335,11 @@ if [ -n "$m276" ]; then
   applicera "$m276"
   $Q -d "$DB" -f "$DIR/granskare_valfri_276.sql"
 fi
+#278: full-project matrix rolls back; focused concurrent cases use a separate clone.
+$Q -d "$DB" -f "$DIR/m3m4_scheduler.sql"
+if [ -n "${ZEUS_M4A_CI_CONTAINER:-}" ]; then
+  ZEUS_M4A_BASE_DB="$DB" python3 "$REPO/tests/test_m3m4_scheduler_contract.py" --postgres-container "$ZEUS_M4A_CI_CONTAINER"
+fi
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
 # testfixturer inte påverkar nattens rollback-självtester.
