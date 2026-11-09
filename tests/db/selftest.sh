@@ -89,6 +89,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
+  if [ "$(basename "$f")" = "273_modellanslutning_aterprov.sql" ]; then
+    $Q -d "$DB" -f "$DIR/advisor_delta_273_276.sql"
+  fi
   applicera "$f"
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
@@ -112,6 +115,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   uppskjutna=$kvar
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
+
+# 273: run the focused direct/owner cases before the broader regression suite.
+# This transaction rolls all fixtures back; nightly tests still exercise it too.
+$Q -d "$DB" -f "$DIR/modellanslutning_273.sql"
 
 # Regression 159: exercise the real trigger as the same role used by the Edge Function.
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
@@ -347,5 +354,3 @@ $Q -d "$DB" -f "$DIR/riskbaserad_kvalitet_274.sql"
 # 275: intern verifiering behåller FK, claim, kravbindning och immutable utfall.
 $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
 exit $fail
-
-

@@ -49,6 +49,7 @@ import {
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
+import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, type RecoveryClaim } from "./recovery.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { definiteProviderRefusal, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
 import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, jevReservationSek, type JevSchema,
@@ -145,7 +146,25 @@ Deno.serve(async (req: Request) => {
   const trace = typeof (body as Record<string, unknown>)?.trace_id === "string"
     ? (body as Record<string, string>).trace_id : null;
   if (problems.length) return json(400, errorBody("ogiltigt_anrop", problems.join("; "), trace));
-  const incoming = body as VaxelRequest;
+  let incoming = body as VaxelRequest;
+  let recoveryProbe: RecoveryClaim | null = null;
+  const abortUnsentProbe = async (reason: string): Promise<void> => {
+    if (!recoveryProbe) return;
+    try { await db("rpc/zeus_modellanslutning_avbryt", {method: "POST", body: JSON.stringify({
+      p_probe: recoveryProbe.probe_id, p_reason: reason,
+    })}); } catch { /* SQL keeps uncertain attempts locked; never infer release from an HTTP error. */ }
+  };
+  if (incoming.recovery_probe_id) {
+    try {
+      recoveryProbe = await db("rpc/zeus_modellanslutning_prov_las", {method: "POST",
+        body: JSON.stringify({p_probe: incoming.recovery_probe_id})}) as RecoveryClaim;
+      if (!recoveryProbe || recoveryProbe.probe_id !== incoming.recovery_probe_id) throw new Error("invalid_claim");
+      // The caller cannot use the probe exception to send work or customer data.
+      incoming = probeRequest(recoveryProbe);
+    } catch {
+      return json(409, errorBody("ingen_modell", "återprovet saknar en giltig, oanvänd databasreservation", trace));
+    }
+  }
   if (containsSecret(incoming.request)) {
     return json(400, errorBody("ogiltigt_anrop", "anropet innehåller något som liknar en nyckel; hemligheter får aldrig skickas i en prompt", trace));
   }
@@ -175,6 +194,11 @@ Deno.serve(async (req: Request) => {
     // 3. Inställningarna gäller ur databasen; koden har bara standardvärden.
     const rows = await db("zeus_installningar?select=nyckel,varde") as { nyckel: string; varde: unknown }[];
     const settings = Object.fromEntries(rows.map((x) => [x.nyckel, x.varde]));
+    const recoveryEnabled = settings[RECOVERY_SETTING] === true;
+    if (recoveryProbe && !recoveryEnabled) {
+      await abortUnsentProbe("recovery_disabled_before_transport");
+      return json(409, errorBody("ingen_modell", "återprov är inte aktiverade", trace));
+    }
     if (settings["nodstopp"] === true) {
       return json(503, errorBody("nodstopp", "nödstoppet är på i Kommandobryggan", trace));
     }
@@ -230,6 +254,17 @@ Deno.serve(async (req: Request) => {
       return json(403, errorBody("workspace_ej_tillaten", `arbetsytan ${r.workspace} är ${ws[0].status}`, trace));
     }
     const wsId = ws[0].id;
+    if (recoveryEnabled) {
+      const operation = await db("rpc/zeus_modellanslutning_opgate", {method: "POST", body: JSON.stringify({
+        p_workspace: wsId, p_task: r.task_id ?? null, p_idempotency_key: r.idempotency_key ?? null,
+      })}) as {allowed?: boolean};
+      if (operation?.allowed !== true) {
+        // No reservation/transport occurred in this request. SQL still decides
+        // unsent versus reconcile from durable receipts; never infer release here.
+        await abortUnsentProbe("operation_gate_before_transport");
+        return json(409, errorBody("ingen_modell", "uppdragets tidigare verkställighet eller debitering måste stämmas av före nytt anrop", trace));
+      }
+    }
     const klass = await db(`zeus_klasser?klass=eq.${encodeURIComponent(r.klass)}&select=max_tokens_tak,aktiv`) as
       { max_tokens_tak: number; aktiv: boolean }[];
     if (!klass.length || !klass[0].aktiv) return json(400, errorBody("ogiltigt_anrop", `klassen ${r.klass} är avstängd`, trace));
@@ -244,6 +279,10 @@ Deno.serve(async (req: Request) => {
     const routing = (klass: string) =>
       db(`zeus_routing?klass=eq.${encodeURIComponent(klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Promise<Route[]>;
     const routes = await routing(r.klass);
+    if (recoveryProbe && !routes.some(x => x.provider === recoveryProbe!.provider && x.model === recoveryProbe!.model)) {
+      await abortUnsentProbe("route_removed_before_transport");
+      return json(409, errorBody("ingen_modell", "kontrollprovets modell ingår inte längre i arbetsrollens tillåtna väg", trace));
+    }
     const toppRoutes = topp ? await routing("topp") : [];
     const now = encodeURIComponent(new Date().toISOString());
     const locks = await db(`zeus_model_locks?workspace_id=eq.${wsId}&giltig_till=gt.${now}&select=klass,provider,model`) as
@@ -260,7 +299,7 @@ Deno.serve(async (req: Request) => {
         utredningar = await db(`zeus_utredning?task_id=eq.${encodeURIComponent(r.task_id)}&status=eq.pagar&select=leverantor,modell`) as Utredning[];
       } catch { utredningar = null; }
     }
-    const lock = utredningLock(utredningar) ?? orderLock(byggordrar, r.klass)
+    const lock = recoveryProbe ? {provider: recoveryProbe.provider, model: recoveryProbe.model} : utredningLock(utredningar) ?? orderLock(byggordrar, r.klass)
       ?? locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
     // Research: bara Anthropic, ingen reservleverantör (en annan skulle tyst tappa sökningen).
     // las-stor: bara Vertex EU. Ett lås till en annan leverantör följs inte ut ur EU: det loggas som hoppat
@@ -296,7 +335,7 @@ Deno.serve(async (req: Request) => {
     const viloMinuter = settingInt(settings, "vaxel.otillganglig_minuter", 60);
     // Research gör exakt ett HTTP-anrop (C1 §7.2d); annars högst två försök (#222).
     // typat_beslut (247): ett försök, ingen reserv (Jev är enda leverantören).
-    const maxForsok = research || typat ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
+    const maxForsok = research || typat || recoveryProbe ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
@@ -374,7 +413,41 @@ Deno.serve(async (req: Request) => {
             freshPriceSnapshot(current.price_snapshot, price!, now);
         } catch { return false; }
       };
-      const nyckelOrsak = keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
+      let connectionStatus: string | null = null;
+      let failedConnectionCall: string | null = null;
+      const connectionAllowed = async (): Promise<boolean> => {
+        if (!recoveryEnabled) return true;
+        const gate = await db("rpc/zeus_modellanslutning_gate", {method: "POST", body: JSON.stringify({
+          p_workspace: wsId, p_provider: route.provider, p_model: route.model, p_probe: recoveryProbe?.probe_id ?? null,
+        })}) as {allowed?: boolean; status?: string; last_anrop_id?: string};
+        connectionStatus = gate?.status ?? null;
+        failedConnectionCall = gate?.last_anrop_id ?? null;
+        return gate?.allowed === true;
+      };
+      if (!await connectionAllowed()) {
+        if (connectionStatus === "reconcile") {
+          const operation = await db("rpc/zeus_modellanslutning_opgate", {method: "POST", body: JSON.stringify({
+            p_workspace: wsId, p_task: r.task_id ?? null, p_idempotency_key: r.idempotency_key ?? null,
+          })}) as {allowed?: boolean};
+          if (operation?.allowed !== true) return json(409, errorBody("ingen_modell", "uppdragets tidigare verkställighet eller debitering måste stämmas av före nytt anrop", trace, null, hoppade));
+        }
+        await skip(route, steg, "anslutningen väntar på kontrollprov eller avstämning");
+        if (!recoveryProbe && r.task_id && lock && failedConnectionCall) {
+          const replacement = await db("rpc/zeus_modellanslutning_reserv", {method: "POST", body: JSON.stringify({
+            p_task: r.task_id, p_klass: r.klass, p_failed_anrop: failedConnectionCall,
+          })}) as Route | null;
+          if (replacement && !order.some(x => x.provider === replacement.provider && x.model === replacement.model)) order.push(replacement);
+        }
+        continue;
+      }
+      if (recoveryEnabled && !recoveryProbe && (i > 0 || r.klass === "granska")) {
+        const eligible = await db("rpc/zeus_modellanslutning_kandidat", {method: "POST", body: JSON.stringify({
+          p_workspace: wsId, p_provider: route.provider, p_model: route.model, p_klass: r.klass, p_task: r.task_id ?? null,
+        })}) as {allowed?: boolean};
+        if (eligible?.allowed !== true) { await skip(route, steg, "reservmodellen saknar verifierad behörighet för arbetsrollen"); continue; }
+      }
+      // A claimed probe must reach the provider despite an old key health flag.
+      const nyckelOrsak = recoveryProbe || connectionStatus === "available" ? null : keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter);
       if (nyckelOrsak) { await skip(route, steg, nyckelOrsak); continue; }
 
       // Leverantörer i OpenAI-format: översätt innan nyckeln läses, så att
@@ -405,7 +478,7 @@ Deno.serve(async (req: Request) => {
 
       // Nyckeln läses internt; den lämnar aldrig funktionen. Saknas den
       // hoppas modellen över (0.8).
-      if (!await currentDecision()) {
+      if (!await currentDecision() || !await connectionAllowed()) {
         await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före nyckelläsning"); continue;
       }
       let key: string;
@@ -423,7 +496,7 @@ Deno.serve(async (req: Request) => {
       if (vertex) {
         const sa = parseServiceAccount(key);
         if ("orsak" in sa) { await skip(route, steg, sa.orsak); continue; }
-        if (!await currentDecision()) {
+        if (!await currentDecision() || !await connectionAllowed()) {
           await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före OAuth"); continue;
         }
         try {
@@ -437,7 +510,7 @@ Deno.serve(async (req: Request) => {
 
       // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod. För
       // research räknar databasen värsta fallet och sparar prisvärdena.
-      if (!await currentDecision()) {
+      if (!await currentDecision() || !await connectionAllowed()) {
         await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före reservation"); continue;
       }
       let snapshot: PrisSnapshot | null = null;
@@ -466,7 +539,7 @@ Deno.serve(async (req: Request) => {
       }
 
       // 7. Leverantören.
-      if (!await currentDecision()) {
+      if (!await currentDecision() || !await connectionAllowed()) {
         // The provider has definitely not been called. Only a confirmed finish
         // may release this unsent reservation; failure leaves it fail-closed.
         try {
@@ -474,8 +547,15 @@ Deno.serve(async (req: Request) => {
         } catch {
           return json(500, errorBody("internt_fel", "den osända reservationen kunde inte avslutas", trace, anropId, hoppade));
         }
+        await abortUnsentProbe("availability_stopped_before_transport");
         if (lasStor) return lasStorNere("tillgänglighetsbeslutet återkallades eller löpte ut före transport", anropId);
         return json(409, errorBody("ingen_modell", "tillgänglighetsbeslutet återkallades eller löpte ut före transport", trace, anropId, hoppade));
+      }
+      if (recoveryProbe) {
+        // Atomic consume before the HTTP boundary: an ambiguous response is never retried.
+        const consumed = await db("rpc/zeus_modellanslutning_prov_starta", {method: "POST",
+          body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId})});
+        if (!(consumed && typeof consumed === "object" && (consumed as {accepted?: boolean}).accepted === true)) return json(409, errorBody("redan_kort", "återprovet är redan förbrukat eller pausat", trace, anropId));
       }
       forsok++;
       lastProviderFailure = null;
@@ -517,8 +597,31 @@ Deno.serve(async (req: Request) => {
           lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? data?.type ?? ""}`.trim();
           lastProviderFailure = !lasStor && !typat
             ? providerFailure(status, data, route, utredningLock(utredningar) !== null) : null;
+          // A 5xx can follow execution and billing. Preserve its reservation;
+          // connection recovery must not turn it into a free fallback.
+          if (recoveryEnabled && (status >= 500 || data && typeof data === "object" && data.usage != null)) {
+            throw new Error("provider_execution_uncertain");
+          }
           phase = "accounting";
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
+          if (recoveryEnabled && (lastProviderFailure || status === 429 || status === 402 || status === 401 || status === 403)) {
+            await db("rpc/zeus_modellanslutning_rapport", {method: "POST", body: JSON.stringify({
+              p_anrop_id: anropId, p_reason: recoveryReason(status, data),
+              p_reset_at: providerResetAt(res.headers), p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
+            })});
+            if (recoveryProbe) await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
+              body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false})});
+            if (!recoveryProbe && r.task_id && lock && forsok < maxForsok) {
+              // The database transfers ONLY the current role on the same task/head.
+              // Its old findings, counters and reservations remain attached.
+              const replacement = await db("rpc/zeus_modellanslutning_reserv", {method: "POST", body: JSON.stringify({
+                p_task: r.task_id, p_klass: r.klass, p_failed_anrop: anropId,
+              })}) as (Route & {head_sha?: string}) | null;
+              if (replacement && !order.some(x => x.provider === replacement.provider && x.model === replacement.model)) {
+                order.push(replacement);
+              }
+            }
+          }
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
           // resten av anropet och kommande anrop hoppar över leverantören.
           const otillganglig = providerUnavailable(status, data);
@@ -640,6 +743,11 @@ Deno.serve(async (req: Request) => {
           tokens_out: usage.output_tokens ?? 0,
           ...cacheFields(usage),
         });
+        if (recoveryProbe) {
+          await db("rpc/zeus_modellanslutning_slutfor", {method: "POST", body: JSON.stringify({
+            p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: probeCapabilityOK(recoveryProbe, svar.content),
+          })});
+        }
         return json(200, responseBody({
           anrop_id: anropId, req: r, provider: route.provider, model: route.model, steg, topp: route.topp === true,
           content: svar.content, stop_reason: svar.stop_reason, usage, kostnad_sek: cost, hoppade,
@@ -654,11 +762,18 @@ Deno.serve(async (req: Request) => {
           // Research (146): mark uncertain explicitly so zeus_vaxel_avstam finds the row.
           await finish(anropId, { ...(research ? { status: "osaker" } : {}), latency_ms: Date.now() - started, fel: lastError });
         } catch { /* Original reservation remains durable even if metadata fails. */ }
+        if (recoveryEnabled) {
+          try { await db("rpc/zeus_modellanslutning_rapport", {method: "POST", body: JSON.stringify({
+            p_anrop_id: anropId, p_reason: "temporary", p_reset_at: null,
+            p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
+          })}); } catch { /* Missing metadata never releases the original reservation. */ }
+        }
         // las-stor: ett transportfel är Vertex EU nere; reservationen ligger kvar som för andra klasser.
         if (lasStor && !accounting) return lasStorNere(lastError, anropId);
         return json(accounting ? 500 : 502, errorBody(accounting ? "internt_fel" : "leverantor_fel", lastError, trace, anropId, hoppade));
       }
     }
+    if (recoveryProbe && forsok === 0) await abortUnsentProbe("no_eligible_route_before_transport");
     if (lasStor) {
       return lasStorNere(forsok === 0 ? `${LAS_STOR_LEVERANTOR} kunde inte anropas (se hoppade)` : lastError, anropId);
     }

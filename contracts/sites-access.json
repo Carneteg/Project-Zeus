@@ -90,7 +90,9 @@
     "zeus_kanvas_forslag_svara": "rpc/zeus_kanvas_forslag_svara.args.schema.json",
     "zeus_kanvas_fraga": "rpc/zeus_kanvas_fraga.args.schema.json",
     "zeus_kanvas_angra": "rpc/zeus_kanvas_angra.args.schema.json",
-    "zeus_kontrollkvitto": "rpc/zeus_kontrollkvitto.args.schema.json"
+    "zeus_kontrollkvitto": "rpc/zeus_kontrollkvitto.args.schema.json",
+    "zeus_modellanslutningar_lista": null,
+    "zeus_modellanslutning_atgard": "rpc/zeus_modellanslutning_atgard.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",

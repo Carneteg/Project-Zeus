@@ -22,6 +22,34 @@ regel om hur planen får användas (nedan).
 
 **Senast uppdaterad:** 2026-11-07 21:03 svensk tid, main `0487a7f`. Drift-/passkontrollerna nedan är daterade 19:26 UTC; de påstås inte vara omkörda. Claudes handoff bevaras som daterat underlag.
 
+## Verifierad milstolpe — 2026-11-08 06:04 svensk tid
+
+**266 är nu i drift**, version 20261108050442. Supabase-anslutningen fungerade vid återupptagandet.
+Codex körde slutversionens 8/8, fyra mutationer, modellval och idempotens i en isolerad, rekonstruerad Supabase-gren, därefter torrkörning med rollback och apply av endast mergad 266 i produktion.
+Efterprov: 266 8/8 och 261 16/16. Security Advisor oförändrad 15/0/154/1. Lagrad SQL innehåller exakt mergad fil.
+Testgrenen är verifierat borttagen. Ingen historisk incident återstartad, inget nytt modell-API-uppdrag.
+Claude ACK på c5f05ff finns i #642 kommentar 6716012213; merge 9568445 är verifierad.
+Driften gjordes direkt via Supabase MCP; ingen Actions-körning påstås, och DRIFT_JA-registret kompletteras efteråt.
+[Kvitto](../reviews/MIGRATION-266-DRIFT-2026-11-08.md). Tidigare vänteläge nedan är daterad historik.
+Nästa rotorsak och verkligt modellutfall efter 266 återstår; systemet är inte därmed friskförklarat.
+## Pågående kontrollerat införande — 2026-11-09
+
+Tobias har beställt merge och drift av alla kontrollerade kandidater. #686 är
+mergad som67ed0de;274–276 är ännu inte produktionsinstallerade. Befintliga
+#650/#651/#672/#675/#677/#680/#691 sammanförs och provas på aktuell main före
+nästa skyddade merge. #652:s historiska revisionsärende hålls öppet.
+[Scope, prov och införandeordning](../reviews/CONTROLLED-RELEASE-688-2026-11-09.md).
+Inget helt produktionskvitto eller ny generell säkerhets-/budgetlättnad påstås.
+
+## Ägarbeslut om budget — 2026-11-08
+
+Tobias: **”Ändra budget permanent till 5000”**. Gällande månadsram är 5 000 kr.
+Codex sparade budget.manadstak_totalt_sek = 5000 i produktion 2026-11-08 05:11:38 UTC och återläste värdet.
+Ändringslogg b81712af-0762-407b-b286-8a02f3dfb0c2: 10000 → 5000, aktör sql. Inga egna claims, ändrade funktioner eller kringgång av validering användes.
+Detta ersätter den äldre instruktionstextens 500 kr och tidigare databasvärde 10000. Befintliga kostnader och reservationer ligger kvar; ingen budget nollställdes.
+Det tidigare begärda modellprovet återupptogs som avgränsat TEXTLÄGE-uppdrag bac3e85d-5b9b-4771-b812-c8aa37014fc0 genom ordinarie kö, med befintlig standardbudget 10 kr. Efterkontroll: uppdraget är completed med exakt svar ZEUS_266_LIVE_OK_20261108; molnkörning 42449824450 är klar utan orsak/fel. Två verkliga Växelanrop till anthropic/claude-sonnet-5-5 är klar, totalt bokfört 0,2247 kr. Detta verifierar ordinarie modell-/molnkedja, inte incidentutredarens alternativa modellval eller hela Zeus.
+Operatör OpenAI Codex. Inga kodändringar eller migrationer ingår i budgetbeslutet.
+
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
 
 ### Senaste direktuppdrag: DB-återläsning i drift, 2026-11-08 09:57 UTC

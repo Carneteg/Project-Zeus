@@ -226,7 +226,7 @@ class Forbered(unittest.TestCase):
         """Tobias 2026-11-07: grinden är listan supabase/migrations/DRIFT_JA.json. Ett nummer som väntar i
         STATUS.json men saknas i listan stoppas i forbered, före varje nyckel."""
         self.assertEqual(sorted(z.las_drift_ja()),
-                         ["237", "240", "243", "247", "248", "249", "250", "251", "252", "253", "261", "262", "263", "264", "265", "267", "272"])
+                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '272', '273', '274', '275', '276'])
         for nr in ("131", "222"):
             with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "står inte i supabase/migrations/DRIFT_JA"):
                 z.forbered([nr], self.status)
@@ -568,6 +568,13 @@ class RepotsStatus(unittest.TestCase):
 
     def setUp(self):
         self.status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+
+    def test_273_advisor_delta_preserves_other_lints(self):
+        # Real Supabase advisor names match pg_catalog: five private RLS
+        # tables and two owner-only authenticated SECURITY DEFINER RPCs.
+        self.assertEqual(z.forvantat_fore("273", self.status), (15, 0, 155, 1))
+        self.assertEqual(z.forvantat_efter("273", (15, 0, 155, 1, 3), self.status),
+                         (20, 0, 157, 1, 3))
 
     def registrerat(self, nr):
         traffar = z.ADVISORS_I_DRIFT.findall(self.status["driftordning"].get(nr) or "")
