@@ -34,14 +34,14 @@ Tobias hanterar själv #664, #666 och #662, de två fastnade #652-granskningarna
 
 ## Migrationerna som driftlarmet saknar
 
-Detta är **bokföringsluckor med verifierade DDL-spår**, inte bevis för att originalfilerna ska köras om. Samtliga fem saknar historikrad. DDL-vakten visar följande daterade ändringar och markerar dem utanför flödet. Full historisk filparitet är ännu inte styrkt; nyare migrationer har ersatt flera funktioner.
+Dessa migrationslarm är **provisoriska och ej klassificerade**, med verifierade DDL-spår. Spåren är inget bevis för att hela originalfiler installerats eller ska köras om. Samtliga fem saknar historikrad. DDL-vakten visar följande daterade ändringar och markerar dem utanför flödet. Full historisk filparitet är ännu inte styrkt; nyare migrationer har ersatt flera funktioner.
 
 | Nummer | DDL-spår i drift 6 november UTC | Senaste nattprov | Nästa åtgärd |
 |---|---|---:|---|
 | 228 | 12:56:41, 38 DDL-händelser under markör 228 | 9/9 | Bevara aktuell datakategoripolicy, jämför funktioner/data/ACL och dokumentera proveniens. |
 | 229 | 11:59:42, 34 DDL-händelser under markör 229 | 23/26 | Rätta testfixturen; stäm av senare 252/261-versioner och historiken. |
-| 230 | 12:32:53, 37 DDL-händelser under markör 230 | 9/9 | Stäm av plan-/fasobjekt och bokför den verkliga installationsvägen utan att starta planer. |
-| 241 | 13:00:41, 7 DDL-händelser under markör 241 | 7/7 | Stäm av nuvarande modell-/klassfilter; återinstallera inte äldre policy. |
+| 230 | 12:32:53, 37 DDL-händelser under markör 230 | 9/9 | Stäm av plan-/fasobjekt och utred installationsvägen utan att starta planer. |
+| 241 | 13:00:41, 7 DDL-händelser under markör 241 | 7/7 | Sex kroppar matchar original241 i läskontrollen9nov; full SQL-/data-/ACL-proveniens återstår. Återinstallera inte äldre policy. |
 | 245 | 16:34:12, 13 DDL-händelser under markör 245 | 11/11 | Stäm av försöks-/tidsgränser efter 249/251/252. Ingen ändring av totaltak eller loopskydd. |
 
 Detaljer och objektspår: [migrationsavstämningen](../reviews/MIGRATIONER-BOKFORING-2026-11-08.md). 229 och 230 används alltså i drift trots saknad historikrad. 231–233 och 235 finns inte byggda på main. Äldre förslag i öppna PR är inte drift.

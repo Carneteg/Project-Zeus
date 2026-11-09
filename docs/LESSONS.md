@@ -771,3 +771,7 @@ Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant 
 ## 2026-11-08 — Veckofrys och sanningsrättning
 
 Veckan 8–15 november ska Zeus leverera Polymorphic del 1 och rätta drift/tester, inte bygga nya egna funktioner. Håll nya PR till uttrycklig veckopunkt. Bevara historiska migrationer; rätta 255:s testförväntan framåtriktat utan budgetskrivning. Skilj DDL-spår från migrationshistorik och saknad nattlogg från grönt test. Oförändrade riktiga nycklar och isolerade testfixturer gäller även när nattproven är röda. Gemini granskar den faktiskt levererade headen; ingen egen ACK och ingen snävare C-lista före verifierad #645-drift.
+
+## 2026-11-09 — DDL-spår och kroppshash är komponentbevis
+
+Veckopunkt5/#660, Qodo6724414270: kalla inte en saknad migrationsrad bekräftad bokföringslucka innan hela filens lagrade SQL, senare ersättningar, data och ACL stämts av. Skilj MD5(prosrc), MD5(pg_get_functiondef) och filhash. Sex matchande241-kroppar och aktuella eftervillkor bevisar inte historisk DML/ärvda ACL. Behåll oklassificerat tills proveniensen räcker.
