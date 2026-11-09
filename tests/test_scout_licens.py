@@ -20,6 +20,29 @@ def licensfel(text, licenser):
 
 
 class Licensparser(unittest.TestCase):
+    def test_unicodevillkor_bevaras_genom_hela_restprovet(self):
+        for tillagg in ("仅限非商业用途", "Только для некоммерческого использования",
+                        "للاستخدام غير التجاري فقط", "商用利用禁止", "μόνο μη εμπορική χρήση",
+                        "केवल गैर व्यावसायिक उपयोग", "☞", "\u0301"):
+            for text in (mit() + "\n" + tillagg, tillagg + "\n" + mit()):
+                with self.subTest(tillagg=tillagg, fore=text.startswith(tillagg)):
+                    self.assertTrue(zs.mallrest(text, {"MIT"}, expected_holders=("Acme",)))
+                    self.assertIsNotNone(zs._licensfil_fel(text, {"MIT"}, expected_holders=("Acme",)))
+
+    def test_unicode_bevaras_ocksa_i_lang_rest(self):
+        # Utöva mallrest:s längdgräns, som har en separat returväg.
+        text = mit() + "\n" + "商业限制 " * 1000
+        rest = zs.mallrest(text, {"MIT"}, expected_holders=("Acme",))
+        self.assertIn("商业限制", rest)
+        self.assertIsNotNone(licensfel(text, {"MIT"}))
+
+    def test_verifierad_unicodeagare_godtas(self):
+        for agare in ("Åsa Öberg", "王小明", "Алексей Иванов", "Acme_日本"):
+            text = mit("Copyright (c) 2024 " + agare)
+            with self.subTest(agare=agare):
+                self.assertIsNone(zs._licensfil_fel(text, {"MIT"}, expected_holders=(agare,)))
+                self.assertIsNotNone(zs._licensfil_fel(text, {"MIT"}, expected_holders=("Acme",)))
+
     def test_standardagare_kraver_externt_bevis(self):
         self.assertIsNotNone(zs._licensfil_fel(mit(), {"MIT"}))
         self.assertIsNone(zs._licensfil_fel(mit(), {"MIT"}, expected_holders=("Acme",)))

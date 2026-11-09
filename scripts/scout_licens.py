@@ -232,7 +232,10 @@ def _ord_utan_copyright(text, expected_holders=(), *, template=False):
         spdx = SPDX_RAD.fullmatch(r)
         if spdx and spdx_uttryck_ok(spdx["uttryck"]):
             continue
-        ut += re.findall(r"[a-z0-9]+", r.lower())
+        # Bevara Unicodeord och även icke-ASCII-symboler/markeringar utanför
+        # ordklassen. En kinesisk, kyrillisk eller kombinerande rest får aldrig
+        # försvinna innan malljämförelsen. ASCII-interpunktion är formatering.
+        ut += re.findall(r"\w+|[^\x00-\x7f\s]", r.lower())
     return ut
 
 _MALLORD = {}
