@@ -1,5 +1,6 @@
 // ---------- v3: Zeus · systemet → Växeln och leverantörer ----------
-// Nycklar och kopplingar (zeus_key_ui_state, nyckelkontroll, zeus_save_workspace_secret) och växelns läge
+// Nycklar och kopplingar (zeus_key_ui_state, nyckelkontroll, zeus_save_workspace_secret, zeus_nyckel_till_arbetsyta,
+// zeus_nyckel_byt_varde) och växelns läge
 // (rekommendationer, routning, godkända modeller, statistik, modellås, leverantörer, dagens priser, logg).
 // Samma kontrakt och regler som nuvarande sida (01-keys.js). Ett nyckelvärde visas aldrig: fältet töms
 // innan anropet väntas in, och bara metadata (namn, sista fyra tecken, status) kommer tillbaka.
@@ -7,6 +8,12 @@ const V3_NYCKEL={
  ui:@contract("rpc/zeus_key_ui_state.response.schema.json"),
  spara:@contract("rpc/zeus_save_workspace_secret.args.schema.json"),
  sparat:@contract("rpc/zeus_save_workspace_secret.response.schema.json"),
+ // 248: kopiera en modellnyckel till fler arbetsytor (samma Vault-post på serversidan; inget värde i webbläsaren).
+ kopiera:@contract("rpc/zeus_nyckel_till_arbetsyta.args.schema.json"),
+ kopierat:@contract("rpc/zeus_nyckel_till_arbetsyta.response.schema.json"),
+ // 248: Ersätt nyckel byter värdet för hela nyckelgruppen, i alla arbetsytor som delar nyckeln.
+ byt:@contract("rpc/zeus_nyckel_byt_varde.args.schema.json"),
+ bytt:@contract("rpc/zeus_nyckel_byt_varde.response.schema.json"),
  version:@contract("rpc/zeus_contract_version.response.schema.json"),
  kontroll:@contract("nyckelkontroll/request.schema.json"),
  // Svaret prövas mot sina obligatoriska fält (contracts/nyckelkontroll/response.schema.json); kontraktets
@@ -33,15 +40,34 @@ let budgetLast=false;   // ett obekräftat svar låser taken tills sidan har lad
 // Samma listor som 01-keys.js; test-v3-vaxeln kräver att de är lika.
 const NYCKEL_LEVERANTORER={"anthropic":"Anthropic (Claude)","openai":"OpenAI (GPT)","gemini_aistudio":"Google Gemini (AI Studio)","gemini_vertex_eu":"Google Gemini (Vertex AI, EU)","moonshot":"Moonshot (Kimi K3)","deepinfra":"DeepInfra (Kimi K3)","nebius":"Nebius Token Factory (Kimi K3, EU)","mistral":"Mistral (EU)","jev":"Jev (TypeSafe AI)","deepseek":"DeepSeek (V4.1 Flash)","xiaomi_mimo":"Xiaomi MiMo (V2.6-Pro)","composio":"Composio","stripe":"Stripe","github":"GitHub-token","supabase":"Supabase","instantly":"Instantly (utskick)","vercel":"Vercel","glasser":"Glasser (marknadsdata)","qodo":"Qodo (testarbetare, pilot)","other":"Annan hemlighet"};
 const NYCKEL_TJANSTER=['github','supabase','vercel','stripe','instantly','composio','glasser','qodo'];
-const NYCKEL_TIPS={github:'Kod, issues och leveranser till Zeus-repot.',supabase:'Databas, Vault och Edge Functions.',vercel:'Publicering och projektkopplingar.',stripe:'Betalningar och verifierade intäkter.',instantly:'Utskick och svarshantering.',composio:'Externa verktyg när ett uppdrag kräver dem.',glasser:'Marknadsdata med pris före köp (pilot, 117). Inget köps förrän dygnstaket är satt.',deepseek:'Billig arbetare för stora volymer och asynkrona jobb: klassa, sammanfatta, skriva, koda-liten. Utanför EU tillåtet, personuppgifter tillåtna (228), aldrig kunddata eller nycklar.',xiaomi_mimo:'Komplexa uppgifter och stor kontext: koda-stor och granskning av en annan leverantörs bygge. Utanför EU tillåtet, personuppgifter tillåtna (228), aldrig kunddata eller nycklar.',qodo:'Testarbetare (pilot, 5 byggordrar): skriver tester som en egen commit som granskaren ser. Mergar aldrig och anropar inga modeller åt Zeus.'};
+const NYCKEL_TIPS={github:'Kod, issues och leveranser till Zeus-repot.',supabase:'Databas, Vault och Edge Functions.',vercel:'Publicering och projektkopplingar.',stripe:'Betalningar och verifierade intäkter.',instantly:'Utskick och svarshantering.',composio:'Externa verktyg när ett uppdrag kräver dem.',glasser:'Marknadsdata med pris före köp (pilot, 117). Inget köps förrän dygnstaket är satt.',deepseek:'Billig arbetare för stora volymer och asynkrona jobb: klassa, sammanfatta, skriva, koda-liten. Utanför EU tillåtet. Kunddata och personuppgifter tillåtna (Tobias 2026-11-06: "inga begränsningar", 241); aldrig nycklar och aldrig las-stor.',xiaomi_mimo:'Komplexa uppgifter och stor kontext: koda-stor och granskning av en annan leverantörs bygge. Utanför EU tillåtet. Kunddata och personuppgifter tillåtna (Tobias 2026-11-06: "inga begränsningar", 241); aldrig nycklar och aldrig las-stor.',qodo:'Testarbetare (pilot, 5 byggordrar): skriver tester som en egen commit som granskaren ser. Mergar aldrig och anropar inga modeller åt Zeus.'};
 const NYCKEL_MODELLER=V3_NYCKEL.ui.properties.providers.items.properties.id.enum;
 const NYCKEL_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let nyckelLage=null,nyckelUpptagen=false,vaxelData=null;
+// Återkoppling vid raden (510): kontrollen får en tidsgräns så att nyckelUpptagen aldrig fastnar, och resultatet
+// (status, tid och probens detaljtext) sparas per nyckel-id så att det överlever omritningen av vyn.
+const NYCKEL_TIDSGRANS_MS=30000;
+const NYCKEL_KONTROLLTEXT={fungerar:'Fungerar',fel_nyckel:'Fel nyckel',saldo_slut:'Saldo slut',okant:'Okänd status'};
+const nyckelSvar={};
+// Kontroller som pågår, per nyckel-id ('alla' för Kontrollera alla). Omritningen var 20:e sekund (10-rutter.js)
+// kan landa mitt i ett anrop; då ritas knappen spärrad med Kontrollerar…, inte som en klickbar knapp som ignoreras.
+const nyckelPagar=new Set();
+// 248: Kopiera till arbetsyta. Valet (nyckel, arbetsytor, begärans id) ligger utanför vyn så att omritningen inte
+// tappar det; samma begärans id används tills kopieringen är bekräftad, så att ett nytt försök inte kopierar två gånger.
+let nyckelKopiera=null;
+// Detaljtexten är bara information. Allt som liknar ett nyckelvärde (långa teckenföljder, kända nyckelprefix,
+// Bearer-huvuden, PEM-block) ersätts innan det visas, och texten kortas.
+const rensaDetalj=t=>String(t??'').replace(/-----BEGIN[\s\S]*/g,'[dolt]').replace(/\b(Bearer|Basic)\s+\S+/gi,'$1 [dolt]').replace(/\b(?:sk|pk|rk|ghp|gho|ghs|ghu|xox[a-z])[-_][A-Za-z0-9_-]{6,}/g,'[dolt]').replace(/AIza[\w-]{6,}/g,'[dolt]').replace(/[A-Za-z0-9_\-+/=]{20,}/g,'[dolt]').replace(/\s+/g,' ').trim().slice(0,200);
+// Tidsgränsen rensas när anropet svarar, så att ingen timer ligger kvar efter en klar kontroll.
+const medTidsgrans=(starta,ms)=>new Promise((klar,nej)=>{const t=setTimeout(()=>nej(new Error('tidsgrans')),ms);const sluta=f=>v=>{clearTimeout(t);f(v);};try{Promise.resolve(starta()).then(sluta(klar),sluta(nej));}catch(e){sluta(nej)(e);}});
 function rensaNyckellage(data,wid){
  if(!schemaCheck(V3_NYCKEL.ui,data))throw new Error('Nyckelregistret följer inte kontraktet');
  if(data.workspaces.some(w=>!NYCKEL_UUID.test(w.id))||data.keys.some(k=>!NYCKEL_UUID.test(k.id)||!data.workspaces.some(w=>w.id===k.workspace_id)))throw new Error('Nyckelregistret har oväntade kopplingar');
  const ws=data.workspaces.filter(w=>w.id===wid),namn=new Set(ws.map(w=>w.name));
- return {providers:data.providers,workspaces:ws,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>namn.has(a.workspace_name))};
+ // Andra arbetsytor (248): id, namn, tillåtna leverantörer och deras gällande modellnycklar (namn och sista fyra, så att
+ // kopieringen kan säga vilken nyckel som gäller efteråt). Inga tjänstehemligheter.
+ const andra=data.workspaces.filter(w=>w.id!==wid).map(w=>({id:w.id,name:w.name,allowed_providers:w.allowed_providers,har:[...new Set(data.keys.filter(k=>k.workspace_id===w.id).map(k=>k.provider))],nycklar:data.keys.filter(k=>k.workspace_id===w.id&&NYCKEL_MODELLER.includes(k.provider)&&!k.superseded).map(k=>({id:k.id,provider:k.provider,label:k.label,last4:k.last4,shared_with:k.shared_with||[]}))}));
+ return {providers:data.providers,workspaces:ws,andra,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>namn.has(a.workspace_name))};
 }
 function nyckelStatus(lage,p){
  const rader=lage.keys.filter(k=>k.provider===p);
@@ -55,6 +81,38 @@ function nyckelStatus(lage,p){
 // zeus_save_workspace_secret. Bara en registrerad leverantör som ingen arbetsyta tillåter spärras.
 const tillaten=(lage,p)=>{const x=lage.providers.find(y=>y.id===p);return !NYCKEL_MODELLER.includes(p)||!x||lage.workspaces.some(w=>w.allowed_providers.includes(p));};
 const nyckelNot=(lage,p)=>{if(!NYCKEL_MODELLER.includes(p))return '';const x=lage.providers.find(y=>y.id===p);if(!x)return ' (aktiveras när migrationen är i drift)';if(!tillaten(lage,p))return ' (inte tillåten)';return x.active?'':' (inaktiv – nyckeln sparas, aktivera i Växeln)';};
+// 248: den gällande nyckeln för en leverantör i arbetsytan: aldrig en som är ersatt (superseded), och av flera den
+// senast sparade (listan är i sparordning), som växeln läser.
+const gallandeNyckel=(lage,p)=>{const r=lage.keys.filter(k=>k.provider===p&&!k.superseded);return r[r.length-1]||null;};
+// Vilken nyckel som kopieras: bara den gällande, och aldrig en med Fel nyckel eller Saldo slut (servern stoppar dem också).
+const kopieraKalla=(lage,p)=>{if(!NYCKEL_MODELLER.includes(p))return null;const k=gallandeNyckel(lage,p);return k&&!['invalid','exhausted'].includes(k.status)?k:null;};
+// Namnen på arbetsytorna som delar nyckeln, den här först.
+const nyckelArbetsytor=(lage,k)=>{const alla=[...lage.workspaces,...(lage.andra||[])];return [k.workspace_id,...(k.shared_with||[])].map(id=>alla.find(w=>w.id===id)?.name).filter(Boolean);};
+// Målets egen gällande nyckel för leverantören, om den inte redan är den här nyckeln.
+const egenNyckel=(w,k)=>(w.nycklar||[]).filter(x=>x.provider===k.provider&&!(k.shared_with||[]).includes(w.id)).pop()||null;
+const harDenna=(w,k)=>(k.shared_with||[]).includes(w.id);
+const bytText=(lage,k)=>'Ersätt nyckeln för '+(NYCKEL_LEVERANTORER[k.provider]||k.provider)+' ("'+k.label+'", slutar på '+k.last4+')? Det nya värdet gäller i '+nyckelArbetsytor(lage,k).join(', ')+'. Det gamla värdet skrivs över i Vault och används inte längre av någon av dem. Har nyckeln läckt: spärra den också hos leverantören.';
+const kopieraMal=(lage,p)=>(lage.andra||[]).filter(w=>w.allowed_providers.includes(p));
+function ritaKopiera(lage){
+ const k=nyckelKopiera&&lage.keys.find(x=>x.id===nyckelKopiera.id);
+ if(!k)return '';
+ const mal=kopieraMal(lage,k.provider),namn=NYCKEL_LEVERANTORER[k.provider]||k.provider;
+ return '<form id="kopieraForm" class="formular nyckel-sektion" autocomplete="off"><h3>Kopiera '+esc(namn)+' till arbetsyta</h3>'
+  +'<p class="dampad">Samma nyckel kopplas till arbetsytorna du väljer. Värdet lämnar aldrig Vault och klistras inte in igen. Nyckeln prövas i varje arbetsyta direkt efteråt. Ersätt nyckel byter sedan värdet i alla arbetsytor som delar den.</p>'
+  +'<fieldset class="arbetsytor"><legend>Arbetsyta</legend>'+(lage.andra||[]).map(w=>{const ja=w.allowed_providers.includes(k.provider);
+    const har=harDenna(w,k),egen=egenNyckel(w,k),valbar=ja&&!har;
+    return '<label><input type="checkbox" value="'+esc(w.id)+'"'+(valbar?(nyckelKopiera.valda.includes(w.id)?' checked':''):' disabled')+'> '+esc(w.name)+(!ja?' · leverantören är inte tillåten':har?' · har redan den här nyckeln':egen?' · har en egen nyckel "'+esc(egen.label)+'" (slutar på '+esc(egen.last4)+')':'')+'</label>';}).join('')+'</fieldset>'
+  +((lage.andra||[]).some(w=>w.allowed_providers.includes(k.provider)&&egenNyckel(w,k))?'<label><input type="checkbox" id="kopieraErsatt"'+(nyckelKopiera.ersatt?' checked':'')+'> Ersätt arbetsytans egen nyckel: den kopierade nyckeln gäller där, och den egna inaktiveras</label>':'')
+  +'<div class="rad"><button type="submit" class="primar"'+(mal.length?'':' disabled')+'>Kopiera</button><button type="button" data-nyckel-kopiera-stang>Avbryt</button><span class="dampad" role="status" id="kopieraStatus">'+esc(nyckelKopiera.text||'')+'</span></div></form>';
+}
+// Öppnar rutan för en nyckel som visas och som får kopieras; samma nyckel igen behåller valet och begärans id.
+function oppnaKopiera(id){
+ const k=NYCKEL_UUID.test(String(id))&&nyckelLage?.keys.find(x=>x.id===id);
+ if(!k||kopieraKalla(nyckelLage,k.provider)?.id!==id||!kopieraMal(nyckelLage,k.provider).length)return false;
+ if(nyckelKopiera?.id!==id)nyckelKopiera={id,valda:[],req:crypto.randomUUID(),text:''};
+ visaKopiera();return true;
+}
+function visaKopiera(){const r=$('nyckelKopieraRuta');if(r&&nyckelLage)r.innerHTML=ritaKopiera(nyckelLage);}
 async function lasNycklar(){
  const [v,ui,wid]=await Promise.all([sb.rpc('zeus_contract_version'),sb.rpc('zeus_key_ui_state'),zeusWorkspaceId()]);
  if(v.error||!schemaCheck(V3_NYCKEL.version,v.data)||v.data.nycklar!==2||ui.error||!wid)throw new Error('Nyckelregistret kunde inte läsas');
@@ -63,62 +121,159 @@ async function lasNycklar(){
 function ritaNycklar(lage){
  const alla=[...NYCKEL_MODELLER,...NYCKEL_TJANSTER],st=Object.fromEntries(alla.map(p=>[p,nyckelStatus(lage,p)]));
  const n=s=>alla.filter(p=>st[p].state===s).length;
- const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status);
+ const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status),kalla=kopieraKalla(lage,p);
+  // Resultatet av en kontroll (status, tid, detaljtext) står kvar vid raden även när vyn ritas om (510).
+  const svarText=lage.keys.filter(k=>k.provider===p).map(k=>nyckelSvar[k.id]).find(Boolean)||'';
+  const pagar=kontroll&&(nyckelPagar.has(s.id)||nyckelPagar.has('alla'));
   // Namn och syfte till vänster; statusbrickan, tiden och knappen i linje till höger (225).
   return '<div class="nyckel-rad"><span class="nyckel-namn"><b>'+esc(NYCKEL_LEVERANTORER[p]||p)+'</b><span class="dampad">'+esc(NYCKEL_TIPS[p]||'Modellalternativ i växeln.')+'</span></span><span class="nyckel-lage"><span class="chip '+s.klass+'">'+esc(s.text)+'</span>'
    +(s.tid?'<span class="dampad">kontrollerad '+esc(tid(s.tid))+'</span>':'')
-   +(kontroll?'<button type="button" data-nyckel-kontroll="'+esc(s.id)+'">Kontrollera</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')+'</span></div>';};
+   // 248: vilka andra arbetsytor som delar den gällande nyckeln (ett byte gäller dem alla).
+   +(()=>{const a=gallandeNyckel(lage,p),n=a?nyckelArbetsytor(lage,a).slice(1):[];return n.length?'<span class="dampad nyckel-delad">Delas med '+esc(n.join(', '))+'</span>':'';})()
+   +(kontroll||svarText?'<span class="dampad nyckel-svar" role="status"'+(kontroll?' id="nyckelSvar-'+esc(s.id)+'"':'')+'>'+esc(svarText)+'</span>':'')
+   +(kontroll?'<button type="button" id="nyckelKnapp-'+esc(s.id)+'" data-nyckel-kontroll="'+esc(s.id)+'"'+(pagar?' disabled>Kontrollerar…':'>Kontrollera')+'</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')
+   // 248: en modellnyckel kan kopieras till en annan arbetsyta som tillåter leverantören.
+   +(kalla&&kopieraMal(lage,p).length?'<button type="button" data-nyckel-kopiera="'+esc(kalla.id)+'">Kopiera till arbetsyta</button>':'')+'</span></div>';};
  let h='<section class="kort" id="nycklar"><h2>Nycklar och kopplingar</h2><section class="rutnat"><div class="siffra"><div class="etikett">Fungerar</div><div class="varde">'+n('ok')+'</div></div><div class="siffra"><div class="etikett">Saknas</div><div class="varde">'+n('saknas')+'</div></div><div class="siffra"><div class="etikett">Fel eller okänd status</div><div class="varde">'+n('problem')+'</div></div></section>'
-  +'<div class="rad"><button type="button" data-nyckel-kontroll="alla">Kontrollera alla nycklar</button><span class="dampad" role="status" id="nyckelStatus">Kontrollen frågar leverantörens kostnadsfria modellista. Den visar åtkomst, inte saldo.</span></div>'
+  +'<div class="rad"><button type="button" id="nyckelKnappAlla" data-nyckel-kontroll="alla"'+(nyckelPagar.has('alla')?' disabled>Kontrollerar…':'>Kontrollera alla nycklar')+'</button><span class="dampad" role="status" id="nyckelStatus">'+(nyckelPagar.size?'Kontrollerar…':'Kontrollen frågar leverantörens kostnadsfria modellista. Den visar åtkomst, inte saldo.')+'</span></div>'
   +'<h3>Kärnkopplingar</h3><div class="nyckel-lista">'+['github','supabase'].map(rad).join('')+'</div>'
   +'<h3>Modellalternativ</h3><div class="nyckel-lista">'+NYCKEL_MODELLER.map(rad).join('')+'</div>'
-  +'<h3>Övriga tjänster</h3><div class="nyckel-lista">'+NYCKEL_TJANSTER.filter(p=>!['github','supabase'].includes(p)).map(rad).join('')+'</div>';
+  +'<h3>Övriga tjänster</h3><div class="nyckel-lista">'+NYCKEL_TJANSTER.filter(p=>!['github','supabase'].includes(p)).map(rad).join('')+'</div>'
+  +'<div id="nyckelKopieraRuta">'+ritaKopiera(lage)+'</div>';
  const forsta=Object.keys(NYCKEL_LEVERANTORER).find(id=>tillaten(lage,id))||'';
  h+='<details id="nyckelFormular" class="nyckel-sektion"><summary>Lägg till eller byt en nyckel</summary><form id="nyckelForm" class="formular" autocomplete="off">'
   +'<label for="nyckelLev">Leverantör</label><select id="nyckelLev">'+Object.entries(NYCKEL_LEVERANTORER).map(([id,t])=>'<option value="'+id+'"'+(tillaten(lage,id)?'':' disabled')+(id===forsta?' selected':'')+'>'+esc(t)+nyckelNot(lage,id)+'</option>').join('')+'</select>'
   +'<p class="dampad nyckel-syfte" id="nyckelSyfte" role="status">'+esc(nyckelSyfte(forsta))+'</p>'
+  +'<p class="dampad" id="nyckelByt" role="status">'+esc(nyckelBytRad(lage,forsta))+'</p>'
   +'<label for="nyckelNamn">Namn på kopplingen</label><input id="nyckelNamn" maxlength="80" required>'
   +'<label for="nyckelVarde">Nyckel (visas aldrig igen; för Vertex AI: servicekontots JSON)</label><textarea id="nyckelVarde" rows="2" spellcheck="false" autocomplete="off" required></textarea>'
   +'<fieldset class="arbetsytor"><legend>Arbetsyta</legend>'+lage.workspaces.map(w=>'<label><input type="checkbox" value="'+esc(w.id)+'" checked> '+esc(w.name)+' · '+esc(w.monthly_budget_sek)+' kr/mån</label>').join('')+'</fieldset>'
-  +'<div class="rad"><button type="submit" class="primar">Spara krypterat</button><span class="dampad" role="status" id="nyckelSpara">Nyckeln sparas i Vault. Bara namn och sista fyra tecknen syns sedan.</span></div></form></details>';
+  +'<div class="rad"><button type="submit" class="primar">Spara krypterat</button>'+bytAllaKnapp(lage,forsta)+'<span class="dampad" role="status" id="nyckelSpara">Nyckeln sparas i Vault, bara i arbetsytorna du har valt. Bara namn och sista fyra tecknen syns sedan.</span></div></form></details>';
  h+=lage.audit.length?'<details class="nyckel-sektion"><summary>Ändringslogg för nycklar ('+lage.audit.length+')</summary><div class="tabell-rull" tabindex="0" role="region" aria-label="Nyckellogg"><table class="tabell"><thead><tr><th>Vem</th><th>När</th><th>Händelse</th></tr></thead><tbody>'+lage.audit.map(a=>'<tr><td>'+esc(a.actor_label)+'</td><td>'+esc(tid(a.created_at))+'</td><td>'+esc(a.action_label)+'</td></tr>').join('')+'</tbody></table></div></details>':'';
  return h+'</section>';
 }
 // Syftet med nyckeln visas bredvid fältet där den klistras in (225, docs/specs/MODELLROLLER.md).
 const nyckelSyfte=p=>p?(NYCKEL_TIPS[p]||(NYCKEL_MODELLER.includes(p)?'Modellalternativ i växeln.':'Annan hemlighet; används bara där ett uppdrag kräver den.')):'';
-function visaNyckelSyfte(){const s=$('nyckelSyfte'),v=$('nyckelLev')?.value;if(s)s.textContent=nyckelSyfte(v);}
-async function kontrolleraNycklar(id){
+// 248 (granskningen av PR #582): Spara krypterat gäller bara arbetsytorna som är valda. En nyckel som delas med andra
+// arbetsytor byts i stället med den separata knappen Ersätt i alla arbetsytor, som namnger varje arbetsyta som berörs.
+const delarMed=(lage,p)=>{const k=p&&gallandeNyckel(lage,p);return k&&(k.shared_with||[]).length?k:null;};
+const nyckelBytRad=(lage,p)=>{const k=delarMed(lage,p);return k?'"'+k.label+'" (slutar på '+k.last4+') delas med '+nyckelArbetsytor(lage,k).slice(1).join(', ')+'. Spara krypterat byter inte en delad nyckel; Ersätt i alla arbetsytor byter värdet i '+nyckelArbetsytor(lage,k).join(', ')+'.':'';};
+const bytAllaText=(lage,k)=>'Ersätt i alla arbetsytor: '+nyckelArbetsytor(lage,k).join(', ');
+const bytAllaKnapp=(lage,p)=>{const k=delarMed(lage,p);return '<button type="button" id="nyckelBytAlla" data-nyckel-byt-alla'+(k?'>'+esc(bytAllaText(lage,k)):' hidden disabled>Ersätt i alla arbetsytor')+'</button>';};
+function visaNyckelSyfte(){const s=$('nyckelSyfte'),v=$('nyckelLev')?.value;if(s)s.textContent=nyckelSyfte(v);const b=$('nyckelByt');if(b&&nyckelLage)b.textContent=nyckelBytRad(nyckelLage,v);
+ const k=$('nyckelBytAlla'),d=nyckelLage&&delarMed(nyckelLage,v);if(k){k.hidden=!d;k.disabled=!d;k.textContent=d?bytAllaText(nyckelLage,d):'Ersätt i alla arbetsytor';}}
+// inifran: anropet görs inuti ett sparande eller byte som redan håller nyckelUpptagen (granskningen av PR #582); då
+// prövas inte låset och det släpps inte heller här, utan av det omgivande anropets finally.
+async function kontrolleraNycklar(id,inifran=false){
  const status=$('nyckelStatus');
- if(nyckelUpptagen||!nyckelLage)return false;
+ if((nyckelUpptagen&&!inifran)||!nyckelLage)return false;
  if(id!==null&&(!NYCKEL_UUID.test(id)||!nyckelLage.keys.some(k=>k.id===id)))return false;
  const body={contract_version:2};if(id!==null)body.secret_id=id;
  if(!schemaCheck(V3_NYCKEL.kontroll,body))return false;
- nyckelUpptagen=true;if(status)status.textContent='Kontrollerar…';
- try{const {data,error}=await sb.functions.invoke('nyckelkontroll',{body});
+ // Knappen vid raden är spärrad och visar Kontrollerar… under anropet. Den slås upp på nytt efteråt: vyn kan ha ritats om.
+ // Kontrollera alla spärrar också radernas knappar, eftersom de klicken ignoreras under tiden.
+ const knapp=(k,upptagen,alla)=>{if(k){k.disabled=upptagen;k.textContent=upptagen?'Kontrollerar…':alla?'Kontrollera alla nycklar':'Kontrollera';}};
+ const knappLage=upptagen=>{knapp($(id===null?'nyckelKnappAlla':'nyckelKnapp-'+id),upptagen,id===null);if(id===null)for(const k of nyckelLage.keys)knapp($('nyckelKnapp-'+k.id),upptagen,false);};
+ const visa=(rad,text)=>{if(rad===null)return;nyckelSvar[rad]=text;const r=$('nyckelSvar-'+rad);if(r)r.textContent=text;};
+ // Det gamla resultatet vid raden töms när en ny kontroll startar, både i minnet och på sidan.
+ const tom=rad=>{delete nyckelSvar[rad];const r=$('nyckelSvar-'+rad);if(r)r.textContent='';};
+ const lage=nyckelLage,pagarId=id===null?'alla':id;
+ if(!inifran)nyckelUpptagen=true;nyckelPagar.add(pagarId);
+ if(id!==null)tom(id);else for(const k of lage.keys)tom(k.id);
+ knappLage(true);if(status)status.textContent='Kontrollerar…';
+ try{
+  // Tidsgränsen gör att ett anrop som aldrig svarar ändå släpper nyckelUpptagen (finally nedan).
+  const {data,error}=await medTidsgrans(()=>sb.functions.invoke('nyckelkontroll',{body}),NYCKEL_TIDSGRANS_MS);
   if(error||!schemaCheck(V3_NYCKEL.kontrollSvar,data))throw new Error();
+  const nu=tid(new Date().toISOString()),resultat=Array.isArray(data.resultat)?data.resultat:[];
+  const text=r=>(r&&NYCKEL_KONTROLLTEXT[r.status]||'Kontroll klar')+(nu?' · '+nu:'')+(r&&typeof r.detalj==='string'&&r.detalj.trim()?' · '+rensaDetalj(r.detalj):'');
+  for(const r of resultat)if(r&&typeof r.secret_id==='string'&&nyckelLage.keys.some(k=>k.id===r.secret_id))visa(r.secret_id,text(r));
+  if(id!==null&&!nyckelSvar[id])visa(id,text(null));
+  if(status)status.textContent=id!==null?nyckelSvar[id]:'Kontroll klar: '+data.kontrollerade+' nycklar.';
   toast('Kontroll klar: '+data.kontrollerade+' nycklar.');return true;
- }catch{if(status)status.textContent='Kontrollen kunde inte bekräftas. Försök igen; ingen nyckel sparas på nytt.';return false;}
- finally{nyckelUpptagen=false;}
+ }catch(e){
+  const t=e&&e.message==='tidsgrans'?'Kontrollen svarade inte inom '+NYCKEL_TIDSGRANS_MS/1000+' sekunder. Försök igen; ingen nyckel sparas på nytt.':'Kontrollen kunde inte bekräftas. Försök igen; ingen nyckel sparas på nytt.';
+  visa(id,t);if(status)status.textContent=t;return false;
+ }
+ finally{if(!inifran)nyckelUpptagen=false;nyckelPagar.delete(pagarId);knappLage(false);}
 }
-async function sparaNyckel(){
+// Två separata åtgärder (granskningen av PR #582):
+//  * 'arbetsyta' (Spara krypterat): zeus_save_workspace_secret, bara i de valda arbetsytorna. En nyckel för
+//    leverantören som delas med en arbetsyta utanför valet stoppas här, före anropet (servern stoppar den också).
+//  * 'alla' (Ersätt i alla arbetsytor): zeus_nyckel_byt_varde för den gällande delade nyckeln, i hela nyckelgruppen.
+//    Bekräftelsen namnger varje arbetsyta som berörs, och arbetsytan där nyckeln visas ska vara vald.
+// Båda prövar valet av arbetsytor först: inget valt, eller en arbetsyta som inte visas, ger ett fel och inget anrop.
+async function sparaNyckel(atgard='arbetsyta'){
  const meddela=t=>{const s=$('nyckelSpara');if(s)s.textContent=t;};
  if(nyckelUpptagen||!nyckelLage)return;
  const falt=$('nyckelVarde'),lev=$('nyckelLev').value,namn=$('nyckelNamn').value.trim();
  const ws=[...($('nyckelForm').querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);
+ if(!ws.length||ws.some(id=>!nyckelLage.workspaces.some(w=>w.id===id))){meddela('Välj minst en arbetsyta. Inget sparades.');return;}
+ const alla=atgard==='alla',byt=alla?delarMed(nyckelLage,lev):null;
+ if(alla&&!byt){meddela('Nyckeln för leverantören delas inte med någon annan arbetsyta. Använd Spara krypterat. Inget byttes.');return;}
+ if(alla&&!ws.includes(byt.workspace_id)){meddela('Välj arbetsytan där nyckeln finns för att ersätta den i alla arbetsytor. Inget byttes.');return;}
+ // Spara krypterat byter aldrig en delad nyckel: den andra arbetsytan skulle annars behålla det gamla värdet.
+ const delad=alla?[]:nyckelLage.keys.filter(k=>k.provider===lev&&ws.includes(k.workspace_id)&&(k.shared_with||[]).some(id=>!ws.includes(id)));
+ if(delad.length){meddela('Nyckeln för '+(NYCKEL_LEVERANTORER[lev]||lev)+' delas med '+[...new Set(delad.flatMap(k=>nyckelArbetsytor(nyckelLage,k).slice(1)))].sort().join(', ')+'. Använd Ersätt i alla arbetsytor, så får alla som delar den det nya värdet. Inget sparades.');return;}
  let varde=String(falt.value||'').trim();
- const args={p_provider:lev,p_label:namn,p_workspace_ids:ws,p_secret_value:varde,p_request_id:crypto.randomUUID()};
- if(!tillaten(nyckelLage,lev)||!schemaCheck(V3_NYCKEL.spara,args)||ws.some(id=>!nyckelLage.workspaces.some(w=>w.id===id))){meddela('Välj en tillåten leverantör, ett namn och en arbetsyta. Nyckeln ska vara 8–8000 tecken.');return;}
+ const args=byt?{p_secret_id:byt.id,p_label:namn,p_secret_value:varde,p_request_id:crypto.randomUUID()}:{p_provider:lev,p_label:namn,p_workspace_ids:ws,p_secret_value:varde,p_request_id:crypto.randomUUID()};
+ if(!tillaten(nyckelLage,lev)||!schemaCheck(byt?V3_NYCKEL.byt:V3_NYCKEL.spara,args)){meddela('Välj en tillåten leverantör, ett namn och en arbetsyta. Nyckeln ska vara 8–8000 tecken.');return;}
  if(lev==='gemini_vertex_eu'){try{const j=JSON.parse(varde);if(j.type!=='service_account'||['project_id','client_email','private_key','private_key_id'].some(k=>typeof j[k]!=='string'||!j[k]))throw new Error();}catch{meddela('Servicekontots JSON måste ha type=service_account, project_id, client_email, private_key och private_key_id.');return;}}
- nyckelUpptagen=true;falt.value='';meddela('Sparar krypterat…');
+ if(byt&&!confirm(bytText(nyckelLage,byt))){meddela('Inget byttes.');return;}
+ nyckelUpptagen=true;falt.value='';meddela(byt?'Byter krypterat…':'Sparar krypterat…');
  try{
   // supabase-js bygger anropet lat och läser argumenten först vid await: skicka en egen kopia, töm sedan bara de lokala.
-  const vantar=sb.rpc('zeus_save_workspace_secret',{p_provider:args.p_provider,p_label:args.p_label,p_workspace_ids:args.p_workspace_ids,p_secret_value:args.p_secret_value,p_request_id:args.p_request_id});
+  const vantar=byt?sb.rpc('zeus_nyckel_byt_varde',{p_secret_id:args.p_secret_id,p_label:args.p_label,p_secret_value:args.p_secret_value,p_request_id:args.p_request_id})
+   :sb.rpc('zeus_save_workspace_secret',{p_provider:args.p_provider,p_label:args.p_label,p_workspace_ids:args.p_workspace_ids,p_secret_value:args.p_secret_value,p_request_id:args.p_request_id});
   varde='';args.p_secret_value='';
   const {data,error}=await vantar;
-  if(error||!schemaCheck(V3_NYCKEL.sparat,data))throw new Error();
-  nyckelUpptagen=false;await kontrolleraNycklar(null);toast('Nyckeln är sparad.');await vyZeusVaxeln();
- }catch{meddela('Sparandet kunde inte bekräftas. Uppdatera sidan och kontrollera listan innan du försöker igen.');}
+  if(error||!schemaCheck(byt?V3_NYCKEL.bytt:V3_NYCKEL.sparat,data)||(byt&&!data.keys.some(x=>x.id===byt.id)))throw new Error();
+  // Låset hålls tills kontrollerna och omritningen är klara (granskningen av PR #582) och släpps bara i finally.
+  if(byt){
+   // Varje rad i gruppen kontrolleras för sig, i alla arbetsytor som fick det nya värdet.
+   for(const x of data.keys.filter(x=>x.check)){try{await medTidsgrans(()=>sb.functions.invoke('nyckelkontroll',{body:{contract_version:2,secret_id:x.id}}),NYCKEL_TIDSGRANS_MS);}catch{}}
+   toast('Nyckeln är ersatt i '+data.keys.length+(data.keys.length===1?' arbetsyta.':' arbetsytor.'));
+  }else{await kontrolleraNycklar(null,true);toast('Nyckeln är sparad.');}
+  await vyZeusVaxeln();
+ }catch{meddela((byt?'Bytet':'Sparandet')+' kunde inte bekräftas. Uppdatera sidan och kontrollera listan innan du försöker igen.');}
  finally{varde='';args.p_secret_value='';nyckelUpptagen=false;}
+}
+// 248: Kopiera till arbetsyta. Bara nyckelns id och arbetsytornas id skickas; servern kopplar samma Vault-post.
+// Varje ny rad kontrolleras sedan för sig (ägaren väljer nyckel i nyckelkontrollen).
+async function kopieraNyckel(){
+ const meddela=t=>{if(nyckelKopiera)nyckelKopiera.text=t;const s=$('kopieraStatus');if(s)s.textContent=t;};
+ if(nyckelUpptagen||!nyckelLage||!nyckelKopiera)return false;
+ const k=nyckelLage.keys.find(x=>x.id===nyckelKopiera.id);
+ const ws=[...($('kopieraForm')?.querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);
+ const mal=k?kopieraMal(nyckelLage,k.provider):[];
+ const ersatt=!!$('kopieraErsatt')?.checked;
+ const args={p_secret_id:nyckelKopiera.id,p_workspace_ids:ws,p_request_id:nyckelKopiera.req,p_ersatt:ersatt};
+ if(!k||kopieraKalla(nyckelLage,k.provider)?.id!==k.id||!ws.length||ws.some(id=>!mal.some(w=>w.id===id))||ws.some(id=>harDenna(mal.find(w=>w.id===id),k))||!schemaCheck(V3_NYCKEL.kopiera,args)){meddela('Välj minst en arbetsyta som tillåter leverantören och inte redan har nyckeln.');return false;}
+ const namn=ws.map(id=>mal.find(w=>w.id===id).name);
+ // 248: en arbetsyta med en egen nyckel för leverantören får den kopierade bara med Ersätt, och texten säger vilken som gäller.
+ const egna=ws.map(id=>mal.find(w=>w.id===id)).map(w=>[w,egenNyckel(w,k)]).filter(x=>x[1]);
+ if(egna.length&&!ersatt){meddela(egna.map(x=>x[0].name).join(', ')+' har en egen nyckel för leverantören. Kryssa i Ersätt för att låta den kopierade gälla där, eller avmarkera arbetsytan.');return false;}
+ nyckelKopiera.ersatt=ersatt;
+ if(!confirm('Kopiera nyckeln för '+(NYCKEL_LEVERANTORER[k.provider]||k.provider)+' ("'+k.label+'") till '+namn.join(', ')+'? Samma nyckel används då där.'
+  +egna.map(([w,e])=>' I '+w.name+' inaktiveras den egna nyckeln "'+e.label+'" (slutar på '+e.last4+'), och den kopierade gäller.').join('')
+  +' Ersätt nyckel byter sedan värdet i alla arbetsytor som delar den.'))return false;
+ // Ett nytt försök med samma val har samma begärans id; ett ändrat val (arbetsytor eller Ersätt) är en ny begäran.
+ const val=JSON.stringify([[...ws].sort(),ersatt]);
+ if(nyckelKopiera.forsok&&nyckelKopiera.forsok!==val){nyckelKopiera.req=crypto.randomUUID();args.p_request_id=nyckelKopiera.req;}
+ nyckelKopiera.forsok=val;nyckelKopiera.valda=ws;nyckelUpptagen=true;meddela('Kopierar…');
+ try{
+  const {data,error}=await sb.rpc('zeus_nyckel_till_arbetsyta',{p_secret_id:args.p_secret_id,p_workspace_ids:args.p_workspace_ids,p_request_id:args.p_request_id,p_ersatt:args.p_ersatt});
+  if(error||!schemaCheck(V3_NYCKEL.kopierat,data)||data.keys.some(x=>!ws.includes(x.workspace_id))||ws.some(id=>!data.keys.some(x=>x.workspace_id===id)))throw new Error();
+  // Kopieringen är bekräftad: rutan stängs nedan, och en ny kopiering får ett nytt begärans id.
+  let ok=0;const att=data.keys.filter(x=>x.check);
+  for(const x of att){
+   meddela('Kopierad. Kontrollerar '+(ok+1)+' av '+att.length+'…');
+   try{const svar=await medTidsgrans(()=>sb.functions.invoke('nyckelkontroll',{body:{contract_version:2,secret_id:x.id}}),NYCKEL_TIDSGRANS_MS);if(!svar.error&&schemaCheck(V3_NYCKEL.kontrollSvar,svar.data))ok++;}catch{}
+  }
+  const text='Kopierad till '+namn.join(', ')+'.'+(data.replaced?' '+data.replaced+(data.replaced===1?' egen nyckel inaktiverades.':' egna nycklar inaktiverades.'):'')+(att.length?(ok===att.length?' Kontrollen är klar.':' Kontrollen kunde inte bekräftas för alla; den görs igen vid nästa kontroll.'):'');
+  nyckelKopiera=null;toast(text);await vyZeusVaxeln();return true;
+ }catch{meddela('Kopieringen kunde inte bekräftas. Försök igen; samma begäran kopierar aldrig två gånger.');return false;}
+ finally{nyckelUpptagen=false;}
 }
 // ---------- växeln ----------
 async function lasVaxeln(){
@@ -189,8 +344,13 @@ async function vyZeusVaxeln(){
 }
 document.addEventListener('click',e=>{
  const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusVaxeln();});return;}
+ const c=e.target.closest?.('[data-nyckel-kopiera]');if(c){oppnaKopiera(c.dataset.nyckelKopiera);return;}
+ if(e.target.closest?.('[data-nyckel-kopiera-stang]')){nyckelKopiera=null;visaKopiera();return;}
+ if(e.target.closest?.('[data-nyckel-byt-alla]')){sparaNyckel('alla');return;}
  const l=e.target.closest?.('[data-nyckel-lagg]');if(l){const f=$('nyckelFormular');if(f)f.open=true;const s=$('nyckelLev');if(s)s.value=l.dataset.nyckelLagg;visaNyckelSyfte();$('nyckelNamn')?.focus();return;}
  const f=e.target.closest?.('[data-forst]');if(f){try{const [a,b,c]=JSON.parse(f.dataset.forst);sattForst(a,b,c);}catch{}}
 });
-document.addEventListener('change',e=>{if(e.target?.id==='nyckelLev')visaNyckelSyfte();});
-document.addEventListener('submit',e=>{if(e.target?.id==='nyckelForm'){e.preventDefault();sparaNyckel();}if(e.target?.id==='budgetForm'){e.preventDefault();sattModellTak();}});
+document.addEventListener('change',e=>{if(e.target?.id==='nyckelLev')visaNyckelSyfte();
+ // Valda arbetsytor sparas så att omritningen behåller dem (248).
+ if(nyckelKopiera&&e.target?.closest?.('#kopieraForm')){nyckelKopiera.valda=[...($('kopieraForm')?.querySelectorAll('fieldset input:checked')||[])].map(x=>x.value);nyckelKopiera.ersatt=!!$('kopieraErsatt')?.checked;}});
+document.addEventListener('submit',e=>{if(e.target?.id==='nyckelForm'){e.preventDefault();sparaNyckel();}if(e.target?.id==='kopieraForm'){e.preventDefault();kopieraNyckel();}if(e.target?.id==='budgetForm'){e.preventDefault();sattModellTak();}});

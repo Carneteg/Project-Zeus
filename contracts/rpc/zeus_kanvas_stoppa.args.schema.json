@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_kanvas_stoppa.args.v1.json",
+  "title": "RPC zeus_kanvas_stoppa(): ägaren stoppar ett kort (243)",
+  "description": "Bara ägaren. Som pausa, men kortet blir stoppad; ett kort som redan är stoppat eller klart nekas. Kortets uppdrag avbryts och en planerad order stoppas med befintliga vägar. Loggas och kan ångras (kortet blir då planerat; avbrutna uppdrag startas inte om).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_kort",
+    "p_version"
+  ],
+  "properties": {
+    "p_kort": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "p_orsak": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2000
+    }
+  }
+}

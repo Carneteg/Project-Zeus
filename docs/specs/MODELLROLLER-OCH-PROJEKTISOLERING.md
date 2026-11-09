@@ -63,8 +63,8 @@ tillåten, nåbar, prismärkt och godkänd för klassen i arbetsytan.
 | **Kimi K3** | Oberoende utmanare, lång kontext, alternativ kodlösning och reservbyggare | Personuppgifter, opublicerat känsligt material eller egna mandat | Moonshot-adapter aktiv; arbetsytans leverantörslista gäller |
 | **Kimi Claw** | Obemannad orkestrering: hämta avgränsat jobb, hålla lease, köra och lämna kvitto | Vara sanningskälla, domare eller ändra kontrollplanet | Molnexekverare/pilot |
 | **OpenAI GPT** | Andra bedömning, svår problemlösning och reservgranskning när API-adaptern är verifierad | Räknas som tillgänglig innan adapter, nyckel och prov är gröna | API-rutt finns men adapter är inte aktiv |
-| **DeepSeek (V4.1 Flash)** | Billig arbetare för stora volymer: klassning, sammanfattning, text, liten kod (225, `docs/specs/MODELLROLLER.md`) | Arkitektur, säkerhet, slutgranskning, `las-stor`, kunddata | Adapter i växeln (225, ej i drift); sist i sina klasser |
-| **Xiaomi MiMo (V2.6-Pro)** | Komplexa uppgifter med stor kontext och granskning av en annan leverantörs bygge (225) | `las-stor`, kunddata, granska sitt eget bygge; bild/ljud/video genom växeln än | Adapter i växeln (225, ej i drift); sist i `koda-stor` och `granska` |
+| **DeepSeek (V4.1 Flash)** | Billig arbetare för stora volymer: klassning, sammanfattning, text, liten kod (225, `docs/specs/MODELLROLLER.md`) | Arkitektur, säkerhet, slutgranskning, `las-stor`, nycklar (kunddata tillåtet sedan 241, Tobias 2026-11-06) | Adapter i växeln (225, ej i drift); sist i sina klasser |
+| **Xiaomi MiMo (V2.6-Pro)** | Komplexa uppgifter med stor kontext och granskning av en annan leverantörs bygge (225) | `las-stor`, nycklar, granska sitt eget bygge; bild/ljud/video genom växeln än (kunddata tillåtet sedan 241) | Adapter i växeln (225, ej i drift); sist i `koda-stor` och `granska` |
 | **Qodo** | Testarbetare i pilot: tester som egen commit på en byggorders PR (225) | Merga, godkänna, vara byggare eller granskare | Pilot, fem byggordrar, sedan ägarbeslut |
 | **Jules/Jev** | Framtida specialister efter separat verifiering | Ingå i obligatorisk produktionsväg i dag | Ej aktivt produktionsberoende |
 

@@ -1,0 +1,58 @@
+[
+  {
+    "repo": "paperclipai/paperclip",
+    "id": 1170821064,
+    "branch": "master",
+    "sha": "7d92b6a7cd6274b36ba4c8434fd64bf0daa0470d",
+    "date": "2026-11-09T06:31:49Z",
+    "license_metadata": "MIT"
+  },
+  {
+    "repo": "obra/superpowers",
+    "id": 1073224795,
+    "branch": "main",
+    "sha": "22f0b463e7a5e579904dd6211a520321035526f7",
+    "date": "2026-11-03T22:17:07Z",
+    "license_metadata": "MIT"
+  },
+  {
+    "repo": "stablyai/orca",
+    "id": 1183888342,
+    "branch": "main",
+    "sha": "c897ae4649b717221fff0785fa9041bb29d84e33",
+    "date": "2026-11-09T06:30:56Z",
+    "license_metadata": "MIT"
+  },
+  {
+    "repo": "langchain-ai/langgraph",
+    "id": 676672661,
+    "branch": "main",
+    "sha": "e5e37b5d70dbfd93c7006bd90a658c6179a95946",
+    "date": "2026-11-06T16:08:12Z",
+    "license_metadata": "MIT"
+  },
+  {
+    "repo": "public-apis/public-apis",
+    "id": 54346799,
+    "branch": "master",
+    "sha": "88706670ac0ffaad7bf3c6307747e2515f638bed",
+    "date": "2026-11-07T19:45:54Z",
+    "license_metadata": "MIT"
+  },
+  {
+    "repo": "langgenius/dify",
+    "id": 626805178,
+    "branch": "main",
+    "sha": "c4da2670c0139a6603e29b261349dd3bdf24e2e9",
+    "date": "2026-11-09T04:33:06Z",
+    "license_metadata": "NOASSERTION"
+  },
+  {
+    "repo": "n8n-io/n8n",
+    "id": 193215554,
+    "branch": "master",
+    "sha": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+    "date": "2026-11-09T02:30:21Z",
+    "license_metadata": "NOASSERTION"
+  }
+]

@@ -122,6 +122,7 @@ function instVisaVarde(rad){
 }
 function instEtikett(item,rader){return INST_ETIKETT[item.id]||(item.kalla.nyckel&&rader?.[0]?.beskrivning)||item.id;}
 function instPost(item,d){
+ if(['sjalvbygge.budget_sek','sjalvbygge.pilot_budget_sek'].includes(item.id))return '<details class="inst" data-inst="'+esc(item.id)+'"><summary>Historisk cellbudget</summary><p>Detta tak används inte sedan migration 252. Zeus egen cell delar det gemensamma månadstaket. Aktuellt belopp finns under Ekonomi.</p></details>';
  const tabell=item.kalla.tabell,annan=INST_ANNANSTANS[item.id],rader=annan&&item.id!=='nodstopp'?null:instRader(item,d);
  const lasbar=!annan&&INST_PK[tabell]&&(item.kalla.nyckel||item.sites==='byggd');
  const varde=item.kalla.nyckel&&rader?.length===1?'<span class="num inst-varde">'+esc(instVisaVarde(rader[0]))+'</span>':'';

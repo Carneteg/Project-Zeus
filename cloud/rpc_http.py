@@ -26,6 +26,10 @@ METHODS = {
     'zeus_projekt_infra_kontrollera': ({'p_project', 'p_lease', 'p_run_id'}, set()),
     'zeus_projekt_infra_resultat': ({'p_project', 'p_lease', 'p_run_id', 'p_result'}, set()),
     'zeus_projekt_infra_nyckel': ({'p_project', 'p_lease', 'p_run_id', 'p_kind'}, set()),
+    # 237: projektets underlag, skrivskyddat insamlat av provisioneringen.
+    'zeus_projekt_underlag_ta': ({'p_run_id'}, set()),
+    'zeus_projekt_underlag_fil': ({'p_project', 'p_lease', 'p_run_id', 'p_fil'}, set()),
+    'zeus_projekt_underlag_klar': ({'p_project', 'p_lease', 'p_run_id', 'p_result'}, set()),
     'zeus_moln_publicering_snapshot': (COMMON, set()),
     'zeus_moln_preview_bindning': ({'p_preview', 'p_task', 'p_worker', 'p_run_id'}, set()),
     'zeus_moln_deployment_hamta': (CHECKPOINT, set()),

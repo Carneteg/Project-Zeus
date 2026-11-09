@@ -5,7 +5,8 @@
 // projektet slutar vänta på ägaren när inget annat ärende är öppet. Tabellerna har inga RPC-kontrakt, så
 // ärendet läses om före svaret, varje uppdatering gäller bara ett öppet ärende och räknas klar först när
 // raden som kommer tillbaka har det nya läget. Varje svar kräver confirm(). Kortet ritas av Beslutskön;
-// här byts bara dess länk till gamla sidan mot knapparna.
+// här byts bara dess länk till gamla sidan mot knapparna. Detaljer-knappen följer med, eftersom kortet bara visar
+// en sammanfattning av ärendet och hela texten står i Detaljer.
 const BST_SVAR={godkänd:'Godkänn','avslagen':'Avslå','frågad':'Be om förtydligande'};
 const BST_OBEKRAFTAT='Svaret kunde inte bekräftas. Det kan ha sparats. Uppdatera kön och kontrollera före ett nytt försök.';
 const bstUuid=v=>typeof v==='string'&&PF_UUID.test(v);
@@ -13,7 +14,8 @@ const bstArArende=r=>!!r&&bstUuid(r.id)&&typeof r.status==='string'&&typeof r.ti
 let bstUpptagen=false;
 function bstKnappar(r){
  return '<label class="dampad" for="bst-'+esc(r.id)+'">Ditt svar (krävs för en fråga, valfritt vid avslag)</label><textarea id="bst-'+esc(r.id)+'" maxlength="2000"></textarea>'
-  +'<div class="rad">'+Object.entries(BST_SVAR).map(([v,t])=>'<button type="button"'+(v==='godkänd'?' class="ja"':'')+' data-bst-svar="'+esc(v)+'">'+esc(t)+'</button>').join('')+'<span class="dampad" role="status"></span></div>';
+  +'<div class="rad">'+Object.entries(BST_SVAR).map(([v,t])=>'<button type="button"'+(v==='godkänd'?' class="ja"':'')+' data-bst-svar="'+esc(v)+'">'+esc(t)+'</button>').join('')
+  +'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button><span class="dampad" role="status"></span></div>';
 }
 // Om Beslutskön någon gång gör beslutKort till en konstant faller sidan tillbaka på länken; test-v3-paritet-b
 // kräver knapparna, så det syns direkt.

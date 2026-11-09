@@ -8,9 +8,10 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
-  arFelkuvert, researchAvrakning, orderLock, kaskadSkip, kunddataSkip, KUNDDATA_VILLKOR, type Kundkontext, nyckelArbetsyta, nyckelstatusFor,
+  arFelkuvert, researchAvrakning, orderLock, utredningLock, kaskadSkip, lasStorRoutes, LAS_STOR_LEVERANTOR,
 } from "./core.ts";
-import { IMPLEMENTERADE, KUNDDATASPARR, OPENAI_FORMAT } from "./contract.ts";
+import { IMPLEMENTERADE, OPENAI_FORMAT } from "./contract.ts";
+import { providerFailure, providerFailureReply } from "./provider_failure.ts";
 
 const here = new URL(".", import.meta.url);
 const readJson = async (rel: string, base: URL = here) => JSON.parse(await Deno.readTextFile(new URL(rel, base)));
@@ -19,6 +20,15 @@ const ajv = new Ajv2020({ allErrors: true, strict: false });
 const requestSchema = ajv.compile(await readJson("schemas/request.schema.json"));
 const responseSchema = ajv.compile(await readJson("schemas/response.schema.json"));
 const errorSchema = ajv.compile(await readJson("schemas/error.schema.json"));
+
+Deno.test("provider refusal error metadata follows the shared error contract", () => {
+  for (const status of [401, 402, 403, 429]) {
+    const failure = providerFailure(status, {}, { ordning: 1, provider: "mistral", model: "test-model" }, true)!;
+    const reply = providerFailureReply(failure, "safe summary", "trace", null, []);
+    assert(errorSchema(reply.body), JSON.stringify(errorSchema.errors));
+    assert(!errorSchema({ ...reply.body, leverantorsfel: { ...failure, raw_body: "never forward" } }));
+  }
+});
 
 Deno.test("växelns validering håller med kontraktet om alla anropsexempel", async () => {
   for await (const entry of Deno.readDir(examples)) {
@@ -369,174 +379,79 @@ Deno.test("228: växeln har ingen personuppgiftsspärr; spärren kan inte komma 
   // index.ts läser bara aktiva leverantörer, inte personuppgifter_ok, och kaskadSkip är det första provet i loopen.
   const src = await Deno.readTextFile(new URL("index.ts", here));
   assert(src.includes('zeus_providers?aktiv=is.true&select=id"'));
-  const steg = src.indexOf("const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price, kundkontext);");
+  const steg = src.indexOf("const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);");
   assert(steg > 0 && steg < src.indexOf('db("rpc/zeus_edge_read_secret"'), "kaskadSkip prövas i varje steg före nyckeln");
   assert(!/skipReason\(/.test(src), "index.ts använder kaskadSkip, inte en egen kopia");
 });
 
-const ZEUS_WS = "11111111-1111-4111-8111-111111111111";
-const PROJEKT_WS = "55555555-5555-4555-8555-555555555555";
-const CELL = "afd516a2-0000-4000-8000-000000000001";
-// Zeus egen kod: uppdraget märkt intern_kod av databasen, i arbetsytan zeus, utan projekt, från molnet.
-// Självbygget i Zeus egen cell körs i arbetsytan projekt; växeln har själv slagit upp att projektet är cellen.
-const INTERN: Kundkontext = { workspace: "projekt", workspaceId: PROJEKT_WS, exekverare: "zeus-cloud", egenCell: true, cellorderAktiv: true,
-  uppdrag: { datakategori: "intern_kod", workspace_id: PROJEKT_WS, projekt_id: CELL, board_project_id: null, status: "running",
-             goal: "[BYGGORDER x] Del 1: Zeus egen kod" } };
+// 241 (Tobias 2026-11-06: "jag säger att deepseek och xiao är okey att hantera det hela ändå, så inga begränsningar").
+const pris241 = (provider: string, model: string) => ({ provider, model, tier: "billig", aktiv: true, sek_per_mtok_in: 1, sek_per_mtok_out: 1 });
+const DS = { ordning: 1, provider: "deepseek", model: "deepseek-flash" };
+const AN = { ordning: 2, provider: "anthropic", model: "an-modell" };
+const MIMO = { ordning: 3, provider: "xiaomi_mimo", model: "mimo-v2.6-pro" };
+const VERTEX = { ordning: 4, provider: "gemini_vertex_eu", model: "gemini-3.8-flash" };
 
-Deno.test("228: alla leverantörer släpps igenom som förstahand, reserv och vid orderlås, oberoende av personuppgifter_ok", () => {
-  const pris = (provider: string, model: string) => ({ provider, model, tier: "billig", aktiv: true, sek_per_mtok_in: 1, sek_per_mtok_out: 1 });
-  // Även en rad med personuppgifter_ok = false (som före 228) påverkar inget: växeln läser inte fältet.
-  const aktiva = ["anthropic", "moonshot", "mistral", "deepseek", "xiaomi_mimo"].map((id) => ({ id, personuppgifter_ok: false }));
+/** Det som 241 lovar om kaskaden, prövat med en given kaskadSkip. Tom lista betyder att allt håller. */
+function prova241(skip: typeof kaskadSkip): string[] {
+  const fel: string[] = [];
+  const aktiva = ["anthropic", "moonshot", "mistral", "deepseek", "xiaomi_mimo", "gemini_vertex_eu"].map((id) => ({ id }));
   const alla = aktiva.map((p) => p.id);
-  for (const id of alla) assertEquals(kaskadSkip({ ordning: 1, provider: id, model: "m" }, alla, aktiva, pris(id, "m"), INTERN), null, id);
-  const ds = { ordning: 1, provider: "deepseek", model: "deepseek-flash" };
-  const an = { ordning: 2, provider: "anthropic", model: "claude-sonnet-5-5" };
-  const mimo = { ordning: 3, provider: "xiaomi_mimo", model: "mimo-v2.6-pro" };
-  // Reserv i ett internt anrop: Anthropic är inte tillåten i arbetsytan, kaskaden går vidare till MiMo.
-  const valda = planEscalation([], [ds, an, mimo], null, 1, false)
-    .filter((r) => kaskadSkip(r, ["deepseek", "xiaomi_mimo"], aktiva, pris(r.provider, r.model), INTERN) === null);
-  assertEquals(valda.map((r) => r.provider), ["xiaomi_mimo"]);
-  // Övriga skäl gäller som förut: avstängd leverantör och leverantör utanför arbetsytan.
-  assertEquals(kaskadSkip(ds, alla, aktiva.filter((p) => p.id !== "deepseek"), pris("deepseek", "deepseek-flash"), INTERN), "leverantören är avstängd");
-  // Utanför cellen gäller arbetsytans lista som förut (i cellen gäller det smala undantaget, se kunddataprovet).
-  assert(kaskadSkip(ds, ["anthropic"], aktiva, pris("deepseek", "deepseek-flash"), { ...INTERN, egenCell: false }) !== null);
+  const ok = (r: { provider: string; model: string; ordning: number }, tillatna = alla) => skip(r, tillatna, aktiva, pris241(r.provider, r.model)) === null;
+  // Förstahand, i varje arbetsyta som har dem i sin lista (zeus, projekt, refraim, mingle, aurefold).
+  for (const r of [DS, MIMO, AN]) if (!ok(r)) fel.push(`${r.provider} nekas som förstahand`);
+  // Reserv: Anthropic är inte tillåten, kaskaden går från DeepSeek till MiMo.
+  const kaskad = planEscalation([], [AN, DS, MIMO], null, 0, false).filter((r) => ok(r, ["deepseek", "xiaomi_mimo"]));
+  if (kaskad.map((r) => r.provider).join() !== "deepseek,xiaomi_mimo") fel.push(`reserven blev ${kaskad.map((r) => r.provider).join()}`);
+  // Orderlås till MiMo som granskare och DeepSeek som byggare följs (en byggorder i ett kundprojekt).
+  const lasG = planEscalation([], [AN], orderLock([{ status: "granskas", bygg_leverantor: "anthropic", bygg_modell: "x",
+                                                    granskare_leverantor: "xiaomi_mimo", granskare_modell: "mimo-v2.6-pro" }], "granska"), 0, false);
+  if (lasG[0]?.provider !== "xiaomi_mimo" || !ok(lasG[0])) fel.push("orderlåset till MiMo följs inte");
+  const lasB = planEscalation([], [AN], orderLock([{ status: "byggs", bygg_leverantor: "deepseek", bygg_modell: "deepseek-flash",
+                                                    granskare_leverantor: "anthropic", granskare_modell: "x" }], "koda-liten"), 0, false);
+  if (lasB[0]?.provider !== "deepseek" || !ok(lasB[0])) fel.push("orderlåset till DeepSeek följs inte");
+  // Det som gäller alla leverantörer gäller fortfarande dem: arbetsytans lista och avstängd leverantör.
+  if (skip(DS, ["anthropic"], aktiva, pris241(DS.provider, DS.model)) !== "leverantören är inte tillåten i arbetsytan") fel.push("arbetsytans lista gäller inte");
+  if (skip(MIMO, alla, aktiva.filter((p) => p.id !== "xiaomi_mimo"), pris241(MIMO.provider, MIMO.model)) !== "leverantören är avstängd") fel.push("avstängd gäller inte");
+  return fel;
+}
+
+Deno.test("241: ingen kunddataspärr: DeepSeek och MiMo som alla andra leverantörer, som förstahand, reserv och vid orderlås", () => {
+  assertEquals(prova241(kaskadSkip), []);
+  // Mutationsprov: en återinförd spärr för de två (som 228:s KUNDDATASPARR) eller en spärr för bara MiMo fångas.
+  const sparr = ["deepseek", "xiaomi_mimo"];
+  const muterad: typeof kaskadSkip = (r, a, ak, p) => sparr.includes(r.provider) ? "leverantören får aldrig kunddata" : kaskadSkip(r, a, ak, p);
+  assert(prova241(muterad).length > 0, "en återinförd kunddataspärr fångas");
+  const bara: typeof kaskadSkip = (r, a, ak, p) => r.provider === "xiaomi_mimo" ? "x" : kaskadSkip(r, a, ak, p);
+  assert(prova241(bara).some((f) => f.includes("MiMo") || f.includes("xiaomi_mimo")), "en spärr för bara MiMo fångas");
+  // Arbetsytans lista avgör fortfarande: utan listan släpps en otillåten leverantör igenom, och det fångas.
+  const utanLista: typeof kaskadSkip = (r, _a, ak, p) => kaskadSkip(r, [r.provider], ak, p);
+  assert(prova241(utanLista).includes("arbetsytans lista gäller inte"));
 });
 
-Deno.test("228: kunddata når aldrig DeepSeek eller MiMo: standardnej, bara Zeus egen kod släpps igenom, i varje steg", async () => {
-  assertEquals(KUNDDATASPARR, ["deepseek", "xiaomi_mimo"]);
-  const pris = (provider: string, model: string) => ({ provider, model, tier: "billig", aktiv: true, sek_per_mtok_in: 1, sek_per_mtok_out: 1 });
-  const aktiva = ["anthropic", "moonshot", "deepseek", "xiaomi_mimo"].map((id) => ({ id }));
-  const alla = aktiva.map((p) => p.id);
-  const ds = { ordning: 1, provider: "deepseek", model: "deepseek-flash" };
-  const an = { ordning: 2, provider: "anthropic", model: "claude-sonnet-5-5" };
-  const mimo = { ordning: 3, provider: "xiaomi_mimo", model: "mimo-v2.6-pro" };
-  const med = (andring: Partial<Kundkontext>, uppdrag?: Record<string, unknown>): Kundkontext =>
-    ({ ...INTERN, ...andring, uppdrag: uppdrag === undefined ? INTERN.uppdrag : { ...INTERN.uppdrag, ...uppdrag } });
-  const nekade: [string, Kundkontext][] = [
-    // Qodos kedja (#546): det dagliga [UTSKICK] i arbetsytan zeus utan projekt, från arbetaren, med verktyg som läser
-    // e-post, företag och organisationsnummer. Uppdraget är kund (standardvärdet).
-    ["utskick i zeus utan projekt", { workspace: "zeus", workspaceId: ZEUS_WS, exekverare: "zeus-worker", egenCell: false,
-                                      uppdrag: { datakategori: "kund", workspace_id: ZEUS_WS, projekt_id: null, board_project_id: null,
-                                                 status: "running", goal: "[UTSKICK] dagens utskick" } }],
-    ["intern kod i zeus utan projekt", { workspace: "zeus", workspaceId: ZEUS_WS, exekverare: "zeus-cloud", egenCell: false,
-                                         uppdrag: { datakategori: "intern_kod", workspace_id: ZEUS_WS, projekt_id: null, board_project_id: null,
-                                                    status: "running", goal: "x" } }],
-    ["arbetaren (zeus-worker) kör aldrig cellen", med({ exekverare: "zeus-worker" })],
-    ["uppdraget väntar (pending)", med({}, { status: "pending" })],
-    ["uppdraget är klart", med({}, { status: "completed" })],
-    ["byggplan", med({}, { goal: "[BYGGPLAN p] Planera Zeus" })],
-    ["projektanalys", med({}, { goal: "[PROJEKTANALYS p] Analysera" })],
-    ["målet saknas", med({}, { goal: undefined })],
-    ["cellens order bygger inte", med({ cellorderAktiv: false })],
-    ["datakategori kund i cellen", med({}, { datakategori: "kund" })],
-    ["datakategori saknas (gammal databas)", med({}, { datakategori: undefined })],
-    ["uppdraget saknas (inget task_id)", { ...INTERN, uppdrag: null }],
-    ["board_project_id", med({}, { board_project_id: "22222222-2222-4222-8222-222222222222" })],
-    ["ett annat projekt (Polymorphic)", med({ egenCell: false }, { projekt_id: "33333333-3333-4333-8333-333333333333" })],
-    ["cellen inte uppslagen (anropets kropp räknas inte)", med({ egenCell: undefined })],
-    ["cellen men projekt_id saknas", med({}, { projekt_id: null })],
-    ["Zeus-dialogen", med({ exekverare: "zeus-dialog" })],
-    ["okänd anropare", med({ exekverare: "tobias-pc-1" })],
-    ["uppdraget i en annan arbetsyta än anropet", med({}, { workspace_id: "44444444-4444-4444-8444-444444444444" })],
-    ["cellen i mingle", med({ workspace: "mingle" })],
-    ["cellen i aurefold", med({ workspace: "aurefold" })],
-  ];
-  for (const [namn, k] of nekade) {
-    for (const r of [ds, mimo]) {
-      const orsak = kaskadSkip(r, alla, aktiva, pris(r.provider, r.model), k);
-      assert(orsak !== null && orsak.startsWith("leverantören får aldrig kunddata"), `${r.provider} nekas: ${namn}`);
-    }
-    assertEquals(kaskadSkip(an, alla, aktiva, pris(an.provider, an.model), k), null, `övriga påverkas inte: ${namn}`);
-    // Förstahand och reserv: DeepSeek först och MiMo som reserv hoppas över; Anthropic tar anropet.
-    const kaskad = planEscalation([], [ds, an, mimo], null, 0, false)
-      .filter((r) => kaskadSkip(r, alla, aktiva, pris(r.provider, r.model), k) === null);
-    assertEquals(kaskad.map((r) => r.provider), ["anthropic"], namn);
-    // Orderlås till MiMo (granskare) och DeepSeek (byggare) följs inte.
-    const lasG = planEscalation([], [an], orderLock([{ status: "granskas", bygg_leverantor: "anthropic", bygg_modell: "x",
-                                                      granskare_leverantor: "xiaomi_mimo", granskare_modell: "mimo-v2.6-pro" }], "granska"), 0, false);
-    assert(kaskadSkip(lasG[0], alla, aktiva, pris(lasG[0].provider, lasG[0].model), k)?.includes("kunddata"), namn);
-    const lasB = planEscalation([], [an], orderLock([{ status: "byggs", bygg_leverantor: "deepseek", bygg_modell: "deepseek-flash",
-                                                      granskare_leverantor: "anthropic", granskare_modell: "x" }], "koda-liten"), 0, false);
-    assert(kaskadSkip(lasB[0], alla, aktiva, pris(lasB[0].provider, lasB[0].model), k)?.includes("kunddata"), namn);
+Deno.test("241: oförändrat för alla leverantörer: las-stor bara Vertex AI i EU och ingen nyckel i ett anrop", () => {
+  assertEquals(LAS_STOR_LEVERANTOR, "gemini_vertex_eu");
+  assertEquals(lasStorRoutes([DS, MIMO, AN, VERTEX]), [VERTEX]);
+  assertEquals(lasStorRoutes([DS, MIMO]), []);
+  assert(containsSecret({ messages: [{ role: "user", content: "nyckeln sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123" }] }));
+});
+
+Deno.test("241: växelns kod har inga rester av kunddataspärren; nyckeln läses i anropets arbetsyta", async () => {
+  for (const f of ["contract.ts", "core.ts", "index.ts"]) {
+    const src = (await Deno.readTextFile(new URL(f, here))).split("\n").filter((r) => !r.trimStart().startsWith("//") && !r.trimStart().startsWith("*")).join("\n");
+    assert(!/KUNDDATA|kunddataSkip|Kundkontext|KundUppdrag|kundkontext|egenCell|cellorderAktiv|nyckelArbetsyta|nyckelstatusFor|nyckelCell|zeus_vaxel_egen_cell|datakategori/.test(src),
+           `${f} bär kunddataspärren`);
   }
-  // Tillåtet: Zeus egen kod, från molnet och från arbetaren, även som reserv och vid lås.
-  for (const k of [INTERN, med({}, { status: "claimed" }),
-                   { ...INTERN, workspace: "zeus", workspaceId: ZEUS_WS, uppdrag: { ...INTERN.uppdrag, workspace_id: ZEUS_WS } }]) {
-    for (const r of [ds, mimo]) assertEquals(kunddataSkip(r, k), null, `${r.provider} ${k.exekverare}`);
-    const lasIntern = planEscalation([], [an], orderLock([{ status: "granskas", bygg_leverantor: "anthropic", bygg_modell: "x",
-                                                            granskare_leverantor: "xiaomi_mimo", granskare_modell: "mimo-v2.6-pro" }], "granska"), 0, false);
-    assertEquals(kaskadSkip(lasIntern[0], alla, aktiva, pris(lasIntern[0].provider, lasIntern[0].model), k), null);
+  const contract = await import("./contract.ts") as Record<string, unknown>;
+  const core = await import("./core.ts") as Record<string, unknown>;
+  for (const namn of ["KUNDDATASPARR", "KUNDDATA_CELLENS_ARBETSYTOR", "KUNDDATA_NYCKEL_ARBETSYTA", "KUNDDATA_TILLATNA_ANROPARE"]) {
+    assertEquals(contract[namn], undefined, namn);
   }
-  // Ett villkor som kastar räknas som nej.
-  assertEquals(kunddataSkip(ds, INTERN, [["kastar", () => { throw new Error("x"); }]])?.includes("kastar"), true);
-  // Mutationsprov: tas ett villkor bort ur KUNDDATA_VILLKOR släpps ett nekat fall igenom, så provet ovan blir rött.
-  const fall = new Map(nekade);
-  const mutationer: [string, string][] = [
-    ["uppdraget är inte märkt som Zeus egen kod (datakategori intern_kod)", "datakategori kund i cellen"],
-    ["uppdraget hör till ett styrelseprojekt", "board_project_id"],
-    ["uppdraget hör inte till Zeus egen cell (växeln slår upp cellen själv)", "ett annat projekt (Polymorphic)"],
-    ["Zeus egen cell körs bara i arbetsytan zeus eller projekt", "cellen i mingle"],
-    ["uppdraget hör till en annan arbetsyta än anropet", "uppdraget i en annan arbetsyta än anropet"],
-    ["uppdraget är en byggplan eller projektanalys", "byggplan"],
-    ["uppdraget körs inte (status claimed eller running)", "uppdraget väntar (pending)"],
-    ["ingen byggorder i cellen bygger eller granskas med uppdraget", "cellens order bygger inte"],
-  ];
-  for (const [villkor, namn] of mutationer) {
-    assert(KUNDDATA_VILLKOR.some(([n]) => n === villkor), villkor);
-    const muterad = KUNDDATA_VILLKOR.filter(([n]) => n !== villkor);
-    assertEquals(kunddataSkip(ds, fall.get(namn)!, muterad), null, `utan "${villkor}" släpps ${namn} igenom`);
-    assert(kunddataSkip(ds, fall.get(namn)!) !== null);
-  }
-  const anropare = KUNDDATA_VILLKOR.filter(([n]) => !n.startsWith("anroparen"));
-  assertEquals(kunddataSkip(ds, fall.get("Zeus-dialogen")!, anropare), null, "utan anroparvillkoret släpps dialogen igenom");
-  assertEquals(kunddataSkip(ds, fall.get("arbetaren (zeus-worker) kör aldrig cellen")!, anropare), null, "och arbetaren");
-  // Arbetsytans filter: i projekt står DeepSeek och MiMo inte bland de tillåtna. Cellen släpps igenom som ett smalt
-  // undantag; ett annat projekt i samma arbetsyta hoppas över ("inte tillåten").
-  const projektTillatna = ["anthropic", "moonshot"];
-  for (const r of [ds, mimo]) {
-    assertEquals(kaskadSkip(r, projektTillatna, aktiva, pris(r.provider, r.model), INTERN), null, `cellen: ${r.provider}`);
-    const annat = med({ egenCell: false }, { projekt_id: "33333333-3333-4333-8333-333333333333" });
-    assert(kaskadSkip(r, projektTillatna, aktiva, pris(r.provider, r.model), annat) !== null, `annat projekt: ${r.provider}`);
-    assert(kaskadSkip(r, projektTillatna, aktiva, pris(r.provider, r.model), med({}, { datakategori: "kund" })) !== null);
-  }
-  assert(kaskadSkip({ ordning: 1, provider: "openai", model: "x" }, projektTillatna, [...aktiva, { id: "openai" }], pris("openai", "x"), INTERN) !== null,
-         "undantaget gäller bara KUNDDATASPARR");
-  // index.ts: cellen slås upp med rpc/zeus_vaxel_egen_cell (service_role läser inte zeus_projekt_infra), aldrig ur
-  // anropet; cellens order ska bygga eller granskas med uppdraget; ett läsfel ger false. Nyckeln för cellens DeepSeek
-  // och MiMo läses i arbetsytan zeus.
-  const srcCell = await Deno.readTextFile(new URL("index.ts", here));
-  assert(!srcCell.includes("zeus_projekt_infra?"), "växeln läser inte zeus_projekt_infra direkt");
-  assert(srcCell.includes('egenCell = await db("rpc/zeus_vaxel_egen_cell", {'));
-  assert(srcCell.includes("body: JSON.stringify({ p_projekt: uppdrag.projekt_id }),\n        }) === true;"));
-  assert(srcCell.includes("} catch { egenCell = false; }"));
-  assert(srcCell.includes("cellorderAktiv = o.some((x) => x.project_id === uppdrag!.projekt_id && (x.status === \"byggs\" || x.status === \"granskas\"));"));
-  assert(srcCell.includes("} catch { cellorderAktiv = false; }"));
-  assert(srcCell.includes("p_workspace: nyckelArbetsyta(route, kundkontext), p_kind: route.provider"));
-  assert(srcCell.includes("keySkipReason(nyckelstatusFor(route, kundkontext, nyckel, nyckelCell), new Date(), viloMinuter)"));
-  assert(!srcCell.includes("keySkipReason(nyckel.get(route.provider)"), "statusen läses aldrig ur fel arbetsyta");
-  // Statusen och nyckeln i samma arbetsyta (Qodo #546): en gammal projektnyckel med fel_nyckel får inte hoppa över en
-  // fungerande zeus-nyckel för cellen, och för allt annat gäller anropets arbetsyta.
-  const nu = new Date();
-  const projektNycklar = new Map([["deepseek", { id: "p", kind: "deepseek", status: "fel_nyckel", senast_kontrollerad: nu.toISOString() }],
-                                  ["anthropic", { id: "a", kind: "anthropic", status: "saldo_slut", senast_kontrollerad: nu.toISOString() }]]);
-  const zeusNycklar = new Map([["deepseek", { id: "z", kind: "deepseek", status: "fungerar", senast_kontrollerad: nu.toISOString() }]]);
-  assertEquals(nyckelArbetsyta(ds, INTERN), "zeus");
-  assertEquals(nyckelstatusFor(ds, INTERN, projektNycklar, zeusNycklar)?.id, "z");
-  assertEquals(keySkipReason(nyckelstatusFor(ds, INTERN, projektNycklar, zeusNycklar) as never, nu, 60), null, "cellens fungerande zeus-nyckel prövas");
-  assertEquals(nyckelArbetsyta(an, INTERN), "projekt");
-  assert(keySkipReason(nyckelstatusFor(an, INTERN, projektNycklar, zeusNycklar) as never, nu, 60) !== null, "övriga i anropets arbetsyta");
-  const kund = med({}, { datakategori: "kund" });
-  assertEquals(nyckelArbetsyta(ds, kund), "projekt", "utan cellen läses aldrig zeus-nyckeln");
-  assertEquals(nyckelstatusFor(ds, kund, projektNycklar, zeusNycklar)?.id, "p");
-  // index.ts: uppdraget läses av växeln, och ett läsfel eller ett saknat task_id ger null (nej).
+  for (const namn of ["KUNDDATA_VILLKOR", "kunddataSkip", "nyckelArbetsyta", "nyckelstatusFor"]) assertEquals(core[namn], undefined, namn);
+  assertEquals(kaskadSkip.length, 4, "kaskadSkip tar inget sammanhang om uppdraget");
   const src = await Deno.readTextFile(new URL("index.ts", here));
-  assert(src.includes("agent_tasks?id=eq.${encodeURIComponent(r.task_id)}&select=datakategori,workspace_id,projekt_id,board_project_id,status,goal"));
-  assert(src.includes("uppdrag = t.length === 1 ? t[0] : null;"));
-  assert(src.includes("} catch { uppdrag = null; }"));
-  assert(src.includes("let uppdrag: KundUppdrag = null;"));
-  assert(src.includes("const kundkontext: Kundkontext = { workspace: r.workspace, workspaceId: wsId, exekverare: r.exekverare, uppdrag, egenCell,"));
-  const core = await Deno.readTextFile(new URL("core.ts", here));
-  assert(core.includes("return skipReason(route, cellUndantag ? [...allowed, route.provider] : allowed, aktiva.map((p) => p.id), price)"));
+  assert(src.includes("p_workspace: r.workspace, p_kind: route.provider"), "nyckeln läses i anropets arbetsyta");
+  assert(src.includes("keySkipReason(nyckel.get(route.provider), new Date(), viloMinuter)"), "statusen läses i samma arbetsyta");
+  assert(!src.includes("agent_tasks?id=eq."), "växeln läser inte uppdragets datakategori");
 });
 
 Deno.test("225: DeepSeek tar max_tokens, MiMo max_completion_tokens; bilder hoppar över modellen", () => {
@@ -832,3 +747,13 @@ Deno.test("steg 3: byggorderns modellval låser växeln per fas", () => {
   assertEquals(orderLock(null, "koda-liten"), null);
   assertEquals(orderLock([o], "research"), null);
 });
+
+Deno.test("261: en utredning är låst till databasens val, före orderns och arbetsytans lås", () => {
+  assertEquals(utredningLock(null), null);
+  assertEquals(utredningLock([]), null);
+  assertEquals(utredningLock([{ leverantor: null, modell: null }]), null);
+  assertEquals(utredningLock([{ leverantor: "openai", modell: "m" }]), { provider: "openai", model: "m" });
+  const plan = planRoutes([AN], utredningLock([{ leverantor: "openai", modell: "m" }]), 0, false);
+  assertEquals(plan.map((x) => x.provider), ["openai"]);
+});
+

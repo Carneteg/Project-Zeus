@@ -1,15 +1,49 @@
 # Project Zeus
 
-> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, genomförs i migration 235).
+## GitHub-länkintag och selektivt återbruk — under utveckling
+
+`cloud/repo_aterbruk.py` förbereder skrivskyddad läsning vid låst commit,
+beslutsutfall och ett isolerat importförslag utan skrivning eller körning.
+Det är ännu inte kopplat till Beställ, databasen eller appen Zeus byggare i drift.
+[Tolv förberedda bedömningar](docs/scouting/GITHUB-LANKINTAG-2026-11-08.md)
+finns i det befintliga referensregistret; inga kandidater är importerade eller
+ägarbesvarade. [Leveranskontraktet](docs/specs/GITHUB-LANKINTAG.md) skiljer lokala
+prov från återstående driftkrav. Scoutens #559 och självbyggets vakt återanvänds;
+ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
+
+> **Utredningsunderlag, mergat för molnkörning 2026-11-09:** Rättningen under #688 binder
+> mergeutredningens kod och diff till incidentens exakta PR och merge-SHA. En färdig rapport
+> betyder inte verifierad leverans. Saknat underlag ger VÄNTA utan ett blint modellförsök.
+> Se [driftkvittot](docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md). #692 är mergad; DB273–276 och Växeln23 är installerade;
+> #652:s revisionsavvikelse är öppen. Ägaren har nu beställt merge/drift av kontrollerade leveranser.
+
+> **Leverantörsfel, installerad rättning 2026-11-09:** Växeln bevarar saldofel (402), nyckelfel
+> (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
+> utredningsförsök vid dessa säkra avvisningar; befintligt databassvep väljer nästa modell inom samma
+> försöksgräns. Vanliga 429-fel behåller ordinarie väntande återförsök. Merge och publicering av Växeln är genomförda;
+> nytt betalt liveprov är inte utfört. Inga krediter fylls på och inga nycklar ändras.
+
+> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 5 000 kr i månaden (ägarbeslut 2026-11-08), är det enda penningtaket.
 >
 > **Styrande uppdrag: [Zeus v2.0](docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version, och AUTONOMI.md före båda.
 
 Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Systemet hittar och utreder idéer och startar interna projekt och byggen själv efter analysen. Tobias ja krävs första gången ett projekt involverar andra människor.
 
+## Kontrollkvitto för DB-återläsning
+
+Migration 267 och den smala maskinläsningen är i drift. Ett faktiskt GitHub-OIDC-
+kvitto är verifierat mot databasens taskstatus, modellförsök, körningar och bokföring.
+Ägarspärrarna är oförändrade. [Produktionskvittot](docs/reviews/DB-LASKVITTO-DRIFT-2026-11-08.md)
+redovisar tester, kodparitet och den inloggade ägarvyns verifieringsbegränsning.
+Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
+
 ## Läget just nu
 
-**Uppdaterad 2026-11-04.** Det här är den enda platsen som säger vad som gäller nu. Sektionen uppdateras i samma PR som ändringen och får aldrig beskriva något som inte längre finns.
+> **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).
 
+**Uppdaterad 2026-11-07.** Sektionen beskriver vad som körs och finns, och uppdateras i samma PR som ändringen; den får aldrig beskriva något som inte längre finns. Planen, alltså vad som väntar på vem och nästa steg, står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).
+
+- **Incidentutredarens modellval 266:** i drift 2026-11-08 06:04 svensk tid. Slutgrenprov 8/8 och fyra mutationer; produktionstorrkörning och efterprov 266 8/8 + 261 16/16, advisors oförändrade. Ingen historisk incident återstartad. Se [driftkvittot](docs/reviews/MIGRATION-266-DRIFT-2026-11-08.md).
 - **I drift:** Supabase-kontrollplanet, molnexekveringen och Kommandobryggan på Vercel. PC:n behövs inte för molnkörningar. Migration 212 för säkra parallellbyggen är installerad och verifierad enligt STATUS.json. Inget projekt är live och ingen intäkt är verifierad.
 - **Driftmätning 218:** installerad 2026-11-04, självtest 7/7. Det nya måttet för körning på begäran börjar 2026-11-05; tidigare dygn behåller pulsmåttet. Manuellt hälsoprov och schemaproven 4 november kl. 09:30 och 09:40 svensk tid var utan hinder. Första avslutade dygnet är ännu inte verifierat. Se [driftkvittot](docs/reviews/MIGRATION-218-DRIFT-2026-11-04.md).
 - **Prognos och export 219:** installerad 2026-11-05, självtest 3/3, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-219-DRIFT-2026-11-05.md).
@@ -21,6 +55,22 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 - **Tak per idé 128:** installerad 2026-11-05, självtest 5/5. Analysen av en idé stoppas i växeln när ronden kostat taket (standard 25 kr), och ägaren kan sätta ett eget tak på idékortet. Advisors +3 avsiktliga rader (13/0/135/1). Se [driftkvittot](docs/reviews/MIGRATION-128-DRIFT-2026-11-05.md).
 - **Automatiska idéronder 132:** installerad 2026-11-05, självtest 4/4, advisors oförändrade. När styrelsen svarar ÄNDRA startar nästa rond utan ägarens klick, högst `ide.max_ronder` ronder med 25 kr per rond. Se [driftkvittot](docs/reviews/MIGRATION-132-DRIFT-2026-11-05.md).
 - **Automatiska leveranssteg 130:** installerad 2026-11-05, självtest 7/7 och 220 8/8, advisors oförändrade. Zeus kopplar och verifierar automatiska steg genom samma verifiering som ägaren, med återförsök. Se [driftkvittot](docs/reviews/MIGRATION-130-DRIFT-2026-11-05.md).
+- **Kedjan 243–253 och 237 i drift 2026-11-07** genom `zeus-drift-godkand` med Tobias ja i `supabase/migrations/DRIFT_JA.json`, en körning i taget och med kvitto för varje (tider i svensk tid). Advisors efter kedjan: 15/0/152/1.
+- **Projektkanvasen 243:** i drift 2026-11-07 kl. 03:57 (run 42331634676), självtest 22/22, advisors 13/0/137/1 → 13/0/145/1 (+8 avsiktliga ägar-RPC:er). Se [driftkvittot](docs/reviews/MIGRATION-243-DRIFT-2026-11-07.md).
+- **Jev i typade beslut 247:** i drift 2026-11-07 kl. 04:42 (run 42335172157), självtest 11/11, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-247-DRIFT-2026-11-07.md).
+- **Nyckel till en annan arbetsyta 248:** i drift 2026-11-07 kl. 06:33 (run 42343226897), självtest 17/17, advisors 13/0/145/1 → 13/0/147/1. Se [driftkvittot](docs/reviews/MIGRATION-248-DRIFT-2026-11-07.md).
+- **Kostnad per order och miljöfel 249:** i drift 2026-11-07 kl. 07:10 (run 42345766521), självtest 13/13, advisors oförändrade. Kostnaden för en order är summan av alla försök, och ett fel i miljön räknas inte mot modellen. Se [driftkvittot](docs/reviews/MIGRATION-249-DRIFT-2026-11-07.md).
+- **Nästa åtgärd vid fel 251:** i drift 2026-11-07 kl. 07:10 (run 42345766521), självtest 14/14, advisors oförändrade. Samma fel två gånger ger en utredningsorder i stället för stopp. Se [driftkvittot](docs/reviews/MIGRATION-251-DRIFT-2026-11-07.md).
+- **Inga småtak 252:** i drift 2026-11-07 kl. 07:12 (run 42345766521), 18 självtester gröna, 252:s eget 11/11 medräknat, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-252-DRIFT-2026-11-07.md).
+- **Beslutsrouting 253:** i drift 2026-11-07 kl. 07:32 (run 42347422400), självtest 19/19, advisors 15/0/147/1 → 15/0/148/1. Beslutskön får bara affärsbeslut och ägaråtgärder; tekniska händelser blir ärenden. Se [driftkvittot](docs/reviews/MIGRATION-253-DRIFT-2026-11-07.md).
+- **Projektimport och baslinje 237 (i drift 2026-11-07 kl. 07:49, run 42348610864; självtest 22/22, advisors 15/0/148/1 → 15/0/152/1; [driftkvittot](docs/reviews/MIGRATION-237-DRIFT-2026-11-07.md)):** ägaren kan importera ett befintligt repo som projektcell (`zeus_projekt_importera`); repot verifieras bara och skapas eller skrivs aldrig över. Varje projekt (utom Zeus egen cell) får först en ⚡ Zeus Project Baseline Report ur sina egna filer, med nuläge, framtidsbild med intäktsmodell och gapet, och ingen plan, order eller infrastruktur skapas förrän ägaren svarat Proceed. Mingle och Aurefold importeras med sina rapporter enligt `docs/projekt/import/` (genom en importknapp i Cockpit som byggs i en egen PR); rapporterna blir frågor i beslutskön. Polymorphic skrevs in vid installationen och får sin rapport som en fråga; dess godkända plan och ordrar körs vidare, och nästa plan kräver Proceed. Platstaket blir 8 (Tobias 2026-11-05). Bara ägarens repon importeras (Carneteg eller projektorganisationen, aldrig en fork eller annan ägare), skrivskyddat. Läsdjupet är standard eller djup (alla textfiler i delar; Polymorphic läses djupt). Kan repot inte läsas (till exempel appen Zeus byggare saknas på ett privat repo, som gav 404 för Polymorphic 2026-11-06) blir det ett synligt hinder och en fråga, aldrig en plan på gissningar. Baslinjen säger om en adminsida/testsida finns och märker varje gapsteg A (internt) eller B (affär).
+- **Bygge i ett importerat repo 240 (ej i drift; C-listad, Tobias mergar):** byggvägen för Mingle, Aurefold och andra importerade repon. Molnet bygger en order i projektets eget repo bara när importen är verifierad, ägaren har svarat Proceed och delen spårar till baslinjens gap; nyckeln kommer från appen Zeus byggare på just det repot (Contents och Pull requests, aldrig Administration eller Workflows), grenen heter `zeus/<order>-<run>` och PR:en går mot repots standardgren. Byggaren får ett eget avsnitt för ett befintligt projekt (bygg vidare, skriv inte om, läs först filerna baslinjen citerar, fråga hellre än gissa). Zeus mergar aldrig i ett importerat repo: granskarens ja blir en fråga i beslutskön (den första per projekt BK-B), ägaren mergar själv och svarar. Skyddade sökvägar nekas i plan och order och står i frågan om en PR ändå rör dem; ett projekt utan CI får "ingen CI", som aldrig räknas som grönt; inga Zeus-filer hamnar i repot om projektet inte redan har `docs/zeus/orders/`. Kräver att Tobias installerar appen Zeus byggare på repot.
+- **Baslinjen ryms 263 (ej i drift):** Polymorphics första baslinje stoppades av max_tokens 2026-11-07. Mallen `projekt_baseline` v2 ber om svaret direkt i `finish_task.summary` i första steget, med ett citat per påstående och tak för längden (cirka 10 000 tokens); v1 står kvar som historik. Agenten (`desktop_agent_v1_2.py`) skickar målet en gång per anrop i stället för tre. Svarstaket (16 000) höjs inte.
+- **Ägarens avsikt 265 (PR, ej i drift; C-listad):** Zeus gissar aldrig affärsavsikten (Tobias 2026-11-07). Per projekt finns ägarens avsikt för nio nycklar (syfte, målgrupp, intäktsmodell, tillväxtmål, exit och ägande, marknadsposition, framgång, hemsida och adminsida) i `zeus_projekt_avsikt`, versionerad och med källa: ägarens ord eller ett citerat grundarbeslut, aldrig ett förslag. Mallen `projekt_baseline` v3 kräver avsnittet Ägarens avsikt, och databasen nekar en baslinje som anger avsikt utan citat ur ägarfilen, README eller docs/DECISIONS/. Ett citat är bara underlag: Proceed sparar aldrig en avsikt, utan baslinjens läsning visas med citatet i frågan och gäller först när ägaren svarar "bekräfta" eller med egna ord. Det som är okänt blir EN samlad fråga per projekt i beslutskön (affärsbeslut, bunt `agarens_avsikt`) med korta alternativ och fritext; ägaren svarar Ja med en rad per fråga, eller med `zeus_avsikt_satt`. Plandelar som beror på en okänd avsikt väntar och kort som strider mot den flaggas (`zeus_projekt_avsikt_flaggor`). Ja till en hemsida eller adminsida blir ett kort på kanvasen (adminsidan privat bakom inloggning; hemsidans första publicering är BK-B). Tobias ord för Mingle (gratis, många användare, sälja till ett bolag, utmana datingappars betalmodell) gäller när Mingle importeras, och Polymorphic får hemsida och adminsida. Självtest `zeus_selftest_avsikt_265`, mutationsprov i `tests/db/avsikt_265.sql`.
+- **Källåtkomst 250 (i drift 2026-11-07 kl. 07:11, run 42345766521; självtest 15/15, advisors 13/0/147/1 → 15/0/147/1; [driftkvittot](docs/reviews/MIGRATION-250-DRIFT-2026-11-07.md)):** planeraren läser projektets eget privata repo vid en fast commit med appen Zeus byggare (`cloud/repo_las.py`, verktygen `repo_lista` och `repo_las`, bara läsning och bara det repot) i stället för `fetch_url`. Ett läsfel avslår ingen plan: det blir ett åtkomstuppdrag, och delar som bygger på kod väntar och planeras om mot koden när repot går att läsa; delar utan kod fortsätter. Appens id (`ZEUS_BYGGARE_APP_ID`) och nyckel (`ZEUS_BYGGARE_APP_KEY`) finns i miljön `zeus-cloud`, och `zeus-cloud-run.yml` skickar dem till körsteget.
+- **Incidenter utreds 261 (PR, ej i drift; C-listad):** öppna tekniska ärenden får ett utredningsuppdrag av stoppvakten (en annan leverantör, 20 kr i tak, högst två försök), samma fel två gånger ger en utredning före nytt försök, och samma röda CI-jobb i flera ordrar hos flera byggare blir ett systemfel som inte räknas mot byggarna. Ingen teknisk fråga i beslutskön.
+- **Cockpitens gemensamma arbetsbild (2026-11-07):** nodkartorna, Zeus centrum och Följ arbetet använder samma unika uppdrag och deras egna signaler. Zeus självbygge hålls separat. Rörelse kan stängas av; avslutad körning betyder inte verifierad leverans. Läsning var fjärde sekund när cockpiten är synlig och inget formulär skrivs. Källfel, gammal signal och ofullständigt urval visas som okänt. Se [leveransbeskrivningen](docs/reviews/COCKPIT-SAMSTAMMIGHET-2026-11-07.md); driftstatus kräver ett separat Vercel-kvitto på PR:en.
+- **Beteendet som beslutat 262 (PR, ej i drift; C-listad):** beteendegranskningen 2026-11-07 fann regler som aldrig verkar. Underlagskön (237) startar provisioneringen från molnsvepet varje minut i stället för att vänta på GitHubs schema; en godkänd byggplan med mätbart klart när uppfyller fasgrindens milstolpe, så Idé → Validering går av sig själv (Lansering kräver fortfarande ägarens ja); lärandet läser byggförsökens felsignaturer (samma fel tre gånger ger en lärdom; systematiska CI-fel räknas inte mot byggarna); och beteendevakten prövar sju regler varje timme och öppnar ett incidentärende per regel som faller, aldrig en fråga. Senaste läget i vyn `zeus_beteendevakt`.
 - **Samordning:** aktuella roller och beroenden står i [koordineringsplanen](docs/plan/KOORDINERING-2026-11-04.md). Öppna PR:er, ägarbeslut och verifierade driftbevis är skilda steg.
 
 **Driftkvitto 216 (kompletterat 2026-11-04):** mjuk kostnadsvarning är installerad sedan 2026-11-03, med 4/4 godkända driftprov. Ett skarpt 80 %-utfall är ännu inte verifierat. Se [kvittot](docs/reviews/MIGRATION-216-DRIFT-2026-11-03.md).
@@ -35,7 +85,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 **Modellväxeln är en kärnfunktion:** modellval ska väga kvalitet, faktisk kostnad och tid per uppgift. Betalda modellsteg ska gå genom samma budgetkontroll och loggning.
 
-**Budget:** när migration 212 är verifierad i drift är den globala modellbudgeten **2 000 kr per månad**, under det totala taket för projekten **2 500 kr**. Zeus egen cell har inget penningtak (Tobias 2026-11-05, genomförs i migration 235); kvar finns skydd mot loopar, larm om takten och nödstoppet. Första självbyggpiloten har **250 kr**, därefter **500 kr**, och varje parallellt körd byggorder högst **100 kr**; större order körs seriellt. Fram till dess gäller driftens nuvarande inställningar. Zeus höjer en budget själv bara inom cellens och planens ram; totaltaket höjer bara Tobias (AUTONOMI.md).
+**Budget:** totaltaket för all förbrukning är **5 000 kr i månaden** (`budget.manadstak_totalt_sek`; Tobias 2026-11-08: ”Ändra budget permanent till 5000”). Värdet är sparat i produktion 2026-11-08 05:11:38 UTC och återläst som 5000. Ändringslogg b81712af-0762-407b-b286-8a02f3dfb0c2 visar 10 000 → 5 000. Det ersätter både äldre chattinstruktioners 500 kr och 255:s tidigare 10 000 kr; inga övriga skyddsregler ändras. Sedan migration 252 kom i drift 2026-11-07 är totaltaket det enda penningtaket i databasen, även för molnkörningar och Zeus egen cell: taken per order, plan, cell och körning, uppdragets och arbetsytans budget i växeln, modellernas månadstak och budgetfrågorna stoppar inte längre, och `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara information. Kvar är skyddet mot loopar, takt-larmet 500 kr i timmen (`zeus.takt_larm_sek_per_timme`, bara ett meddelande) och nödstoppet. Tobias ramar 2026-11-07: Codex-ordrarna #603 och #610 har tillsammans en egen ram på högst **2 500 kr**, och den första piloten, i projektet Polymorphic, högst cirka **300 kr**; båda ryms under totaltaket. Zeus höjer en budget själv bara inom cellens och planens ram; totaltaket höjer bara Tobias (AUTONOMI.md).
 
 **Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton och domäner skapar Tobias, och första avtalet per projekt kräver hans ja. Ändringar i Zeus egen kod mergas enligt BK-A i AUTONOMI.md; ändringar i Zeus regler kräver hans klick. Produktkod får publiceras inom projektets mandat efter hans första ja per projekt. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 
@@ -80,9 +130,15 @@ bredvid filen (aldrig mot drift samtidigt som molnet är på: en exekverare åt 
 
 Full genomgång: `OPERATIONS.md`.
 
+Migrationer i drift: Claude startar `zeus-drift-godkand.yml` med numret. Det körs bara om numret står i
+`supabase/migrations/DRIFT_JA.json` (Tobias ja per migration), från main, och ingen väntar på ett godkännande i
+GitHub. Därefter torrkörning, apply, kontroller och kvitto-PR:
+[`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
+
 ## Doktrin och dokument
 
 - `docs/zeus/AUTONOMI.md` — överordnad styrregel: beslutsklasserna BK-A, BK-B och BK-C, vad som når beslutskön och vilka grindar som ändras i 229–233
+- `docs/BESLUTSKO.md` — beslutskön; från migration 253 får den bara affärsbeslut och ägaråtgärder, och tekniska händelser blir ärenden (`zeus_arende`) med rutinmandatet (`zeus_mandat`) och leveranskvittot (`zeus_leveranskvitto`)
 - `docs/BOARD_OS.md` — styrelsens stadga: mandat, grindar, tak, trappa, Stripe
 - `docs/LESSONS.md` — bindande arbets- och säkerhetsregler, läses före varje uppdrag
 - `docs/ROADMAP.md` — vision och säkerhetscharter
@@ -117,3 +173,29 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Vilka migrationer som är körda i drift: [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json).
 - Samarbete och överlämningar: [`docs/SAMARBETE.md`](docs/SAMARBETE.md) och [`docs/OVERLAMNING.md`](docs/OVERLAMNING.md). Kontrollera driften separat.
 - GitHub-referenser ska bedömas efter bidrag till godkänd leverans och försäljning, kostnad, driftbörda, licens och överlapp med befintlig kod. Nedladdad kod är inte en verifierad integration.
+
+## Cockpitens designstudie (2026-11-07)
+
+V3 använder det godkända skalet med Cockpit, Projekt, Beslut och Ekonomi, en separat Zeus-ingång och kontextmenyer för befintliga vyer. Kartans verktyg, prioriterat beslut, händelser och Följ arbetet ligger i samma visuella struktur som designstudien. Aktivitet, modeller och projekt kommer fortsatt från driftdata. Zoom och rörelse är lokala visningsval. Se `docs/qa/COCKPIT-DESIGN-2026-11-07.md` för provomfattning och driftsättningsgräns.
+
+## Utredningarnas modellval — rotorsak 1 (2026-11-08)
+
+Befintliga #642/266 avgränsas till verktygskompatibelt modellval och ett CI-kontrakt mot Växelns
+modellista. Den är inte i drift. Leverantörernas faktiska bortfall, daterad fördelning och kvarvarande
+Supabase-gren-/gransknings-/ägargrindar står i
+[rotorsaksunderlaget](docs/reviews/LEVERANTORSBORTFALL-2026-11-08.md).
+
+## Omritning under nätväntan
+
+Kommandobryggans omritning bevarar även kort som öppnas eller stängs och observerad scroll under
+en pågående hämtning. En layoutorsakad scroll-reset när innehållet ersätts tar inte över användarens
+senaste position. Regressionen körs genom navigationsprovet och ett isolerat Chrome-prov i CI.
+Versionsbindning, provomfattning och driftsättningsgräns står i
+[leveransbeskrivningen](docs/reviews/OMRITNING-INFLIGHT-2026-11-08.md).
+
+
+## Kvalitetsmodell från 9 november 2026
+
+Ägarbeslut #681 avskaffar generellt obligatoriskt AI-ACK. [Riskbaserad kvalitet](docs/zeus/KVALITET.md) skiljer verifiering från mandat; befintliga säkerhets- och ägargrindar består. PR:en förbereder första producent-/DB-steget; den innebär inte att hela M3 eller produktionen är verifierad.
+
+275 förbereder [intern verifiering med bevarad kravbindning](docs/reviews/INTERN-VERIFIERING-275-2026-11-09.md): explicit workeradapter, verkliga kriteriebevis och typade kvitton utan AI-leverantör. DB275 är installerad enligt driftkvittot; ingen automatisk workeromkoppling är aktiverad.

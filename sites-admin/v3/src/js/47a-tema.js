@@ -12,6 +12,7 @@ function temaSatt(t){
  const r=document.documentElement;
  if(t==='ljus')r.dataset.theme='light';else if(t==='mork')r.dataset.theme='dark';else{t='system';delete r.dataset.theme;}
  try{if(t==='system')localStorage.removeItem(TEMA_NYCKEL);else localStorage.setItem(TEMA_NYCKEL,t);}catch(e){}
+ temaKnappRita();
  return t;
 }
 function temaKort(){
@@ -26,3 +27,20 @@ document.addEventListener('change',e=>{
  const i=e.target;
  if(i&&i.name==='tema'&&i.type==='radio'&&i.checked){const t=temaSatt(i.value);toast(t==='ljus'?'Ljust tema':t==='mork'?'Mörkt tema':'Temat följer systemet');}
 });
+
+// Samma sparade temaval går också att ändra direkt från sidofältet.
+function temaArMorkt(){
+ const tema=temaLas();
+ return tema==='mork'||(tema==='system'&&typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches);
+}
+function temaKnappRita(){
+ const etikett=document.getElementById?.('temaVaxlaText');
+ if(etikett)etikett.textContent=temaArMorkt()?'Ljust tema':'Mörkt tema';
+}
+document.addEventListener('click',e=>{
+ if(!e.target?.closest?.('#temaVaxla'))return;
+ const t=temaSatt(temaArMorkt()?'ljus':'mork');
+ toast(t==='ljus'?'Ljust tema':'Mörkt tema');
+});
+if(typeof matchMedia==='function')matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',temaKnappRita);
+temaKnappRita();

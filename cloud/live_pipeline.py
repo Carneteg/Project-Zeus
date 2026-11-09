@@ -53,7 +53,7 @@ def zeus_app_token(env, *, issue=None, revoke=None):
     Contents write and Metadata read only: enough to push a new branch, never Workflows, so GitHub
     itself refuses a push that touches .github/workflows (cloud/publish_validate.py already rejects
     hidden paths). Missing app id or key, or a refused issuance, is PublicationPending as before.
-    The token is revoked in finally and never appears in an error."""
+    Revocation is attempted in finally; failure emits a fixed warning and the token expires within an hour. The token never appears in an error."""
     issue = issue or github_app.installation_token_sjalv
     revoke = revoke or github_app.revoke_installation_token
     app_id = (env.get('ZEUS_BYGGARE_APP_ID') or '').strip()

@@ -45,5 +45,8 @@ jobs:
       - name: Run exactly the requested cloud run
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # 250: planeraren läser projektets privata repo med appen Zeus byggare (bara läsning, bara det repot).
+          ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
+          ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
           ZEUS_KORNING_ID: ${{ inputs.korning_id }}
         run: python cloud/v172_dispatch.py

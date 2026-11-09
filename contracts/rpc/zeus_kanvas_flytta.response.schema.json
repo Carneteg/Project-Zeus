@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_kanvas_flytta.response.v1.json",
+  "title": "RPC zeus_kanvas_flytta(): svar",
+  "description": "Svaret från zeus_kanvas_flytta.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kort_id",
+    "spar",
+    "horisont",
+    "ordning",
+    "version",
+    "sjalvandring_id"
+  ],
+  "properties": {
+    "kort_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "spar": {
+      "enum": [
+        "produkt",
+        "marknad",
+        "forsaljning",
+        "support",
+        "ekonomi_drift"
+      ]
+    },
+    "horisont": {
+      "enum": [
+        "nu",
+        "nasta",
+        "senare"
+      ]
+    },
+    "ordning": {
+      "type": "integer"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sjalvandring_id": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

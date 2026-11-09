@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_byggorder_delkostnad.row.v1.json",
+  "title": "Vy zeus_byggorder_delkostnad: kostnad per plandel över rättningsordrarna (249)",
+  "description": "Bara ägaren och Zeus (security_invoker och samma villkor som zeus_modell_effektivitet). En rad per plandel och kedja av rättningsordrar (zeus_byggorder.foregaende), från den första ordern (rot_order). kostnad_sek är summan av ordrarnas kostnad, och varje orders kostnad är summan av alla dess försök i zeus_forsok (249). forsok och miljo_forsok räknar försöken (inte provuppgifter); miljo_kostnad_sek är kostnaden för försök med felsignaturen miljo, som räknas i kostnaden men inte mot modellen. Sites: filtrera på project_id eller plan_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "plan_id",
+    "del_nr",
+    "rot_order",
+    "senaste_order",
+    "senaste_status",
+    "ordrar",
+    "forsok",
+    "miljo_forsok",
+    "budget_sek",
+    "kostnad_sek",
+    "miljo_kostnad_sek"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "plan_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "del_nr": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rot_order": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "senaste_order": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "senaste_status": {
+      "type": "string"
+    },
+    "ordrar": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "forsok": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "miljo_forsok": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "budget_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "kostnad_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "miljo_kostnad_sek": {
+      "type": [
+        "number",
+        "string"
+      ]
+    }
+  }
+}

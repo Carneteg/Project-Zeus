@@ -8,7 +8,7 @@ KEY_PROVIDERS.vercel='Vercel (publicering)';
 const KEY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY_SERVICE_PROVIDERS=['github','supabase','vercel','stripe','instantly','composio','glasser','qodo'];
 const KEY_SERVICE_LABELS={github:'GitHub',supabase:'Supabase',vercel:'Vercel',stripe:'Stripe',instantly:'Instantly',composio:'Composio',glasser:'Glasser',qodo:'Qodo'};
-const KEY_SERVICE_HINTS={github:'Kod, issues och leveranser till Zeus-repot.',supabase:'Databas, Vault och Edge Functions.',vercel:'Publicering och projektkopplingar.',stripe:'Betalningar och verifierade intäkter.',instantly:'Utskick och svarshantering.',composio:'Externa verktyg när ett uppdrag kräver dem.',glasser:'Marknadsdata med pris före köp (pilot, 117). Inget köps förrän dygnstaket är satt.',deepseek:'Billig arbetare för stora volymer och asynkrona jobb: klassa, sammanfatta, skriva, koda-liten. Utanför EU tillåtet, personuppgifter tillåtna (228), aldrig kunddata eller nycklar.',xiaomi_mimo:'Komplexa uppgifter och stor kontext: koda-stor och granskning av en annan leverantörs bygge. Utanför EU tillåtet, personuppgifter tillåtna (228), aldrig kunddata eller nycklar.',qodo:'Testarbetare (pilot, 5 byggordrar): skriver tester som en egen commit som granskaren ser. Mergar aldrig och anropar inga modeller åt Zeus.'};
+const KEY_SERVICE_HINTS={github:'Kod, issues och leveranser till Zeus-repot.',supabase:'Databas, Vault och Edge Functions.',vercel:'Publicering och projektkopplingar.',stripe:'Betalningar och verifierade intäkter.',instantly:'Utskick och svarshantering.',composio:'Externa verktyg när ett uppdrag kräver dem.',glasser:'Marknadsdata med pris före köp (pilot, 117). Inget köps förrän dygnstaket är satt.',deepseek:'Billig arbetare för stora volymer och asynkrona jobb: klassa, sammanfatta, skriva, koda-liten. Utanför EU tillåtet. Kunddata och personuppgifter tillåtna (Tobias 2026-11-06: "inga begränsningar", 241); aldrig nycklar och aldrig las-stor.',xiaomi_mimo:'Komplexa uppgifter och stor kontext: koda-stor och granskning av en annan leverantörs bygge. Utanför EU tillåtet. Kunddata och personuppgifter tillåtna (Tobias 2026-11-06: "inga begränsningar", 241); aldrig nycklar och aldrig las-stor.',qodo:'Testarbetare (pilot, 5 byggordrar): skriver tester som en egen commit som granskaren ser. Mergar aldrig och anropar inga modeller åt Zeus.'};
 const KEY_UI_STATE_SCHEMA=(()=>{const s=JSON.parse(JSON.stringify(RPC_SCHEMAS['zeus_key_ui_state.response.schema']));const e=s.properties.keys.items.properties.provider.enum;if(!e.includes('vercel'))e.push('vercel');return s;})();
 const KEY_SAVE_SCHEMA=(()=>{const s=JSON.parse(JSON.stringify(RPC_SCHEMAS['zeus_save_workspace_secret.args.schema']));if(!s.properties.p_provider.enum.includes('vercel'))s.properties.p_provider.enum.push('vercel');return s;})();
 let keyReady=false,keyBusy=false,keyChecking=false,keyLoading=false,keyLoadedAt=0,keyGeneration=0,keyState=null;
@@ -157,6 +157,7 @@ $("keyList").onclick=event=>{
 };
 $("keyProvider").onchange=keyProviderChanged;
 $("keyRefresh").onclick=()=>loadKeys(true);
+const KEY_SHARED_MESSAGE=provider=>'Nyckeln för '+(KEY_PROVIDERS[provider]||provider)+' delas med en annan arbetsyta. Byt den i Kommandobryggan v3 (Zeus · systemet, Nycklar och kopplingar) med Ersätt i alla arbetsytor, så får alla som delar den det nya värdet. Inget sparades.';
 $("keySave").onclick=async()=>{
   if(!keyReady||keyBusy||keyChecking||!keyState)return;
   const workspaceIds=[...$("keyWorkspaces").querySelectorAll('input:checked')].map(x=>x.value);
@@ -169,15 +170,20 @@ $("keySave").onclick=async()=>{
     try{const j=JSON.parse(secretValue);if(j.type!=='service_account'||['project_id','client_email','private_key','private_key_id'].some(k=>typeof j[k]!=='string'||!j[k]))throw new Error();}
     catch{keyMessage('Servicekontots JSON måste ha type=service_account, project_id, client_email, private_key och private_key_id.');return;}
   }
+  // 248 (granskningen av PR #582): en nyckel som delas med en arbetsyta utanför valet byts inte här; servern stoppar
+  // det också. Sidan säger var den byts i stället, före anropet och utan att något skickas.
+  if(keyState.keys.some(k=>k.provider===provider&&workspaceIds.includes(k.workspace_id)&&(k.shared_with||[]).some(id=>!workspaceIds.includes(id)))){keyMessage(KEY_SHARED_MESSAGE(provider));return;}
   keyBusy=true;keyLocked(false);const generation=keyGeneration;clearKeyForm();keyMessage('Sparar krypterat…');
   try{
     const pending=sb.rpc("zeus_save_workspace_secret",{p_provider:args.p_provider,p_label:args.p_label,p_workspace_ids:args.p_workspace_ids,p_secret_value:args.p_secret_value,p_request_id:args.p_request_id});
     secretValue='';args.p_secret_value='';
     const {data,error}=await pending;
     if(generation!==keyGeneration)return;
+    // Serverns spärr för en delad nyckel visas som den åtgärd den är, inte som ett obekräftat sparande.
+    if(error&&String(error.message||'').startsWith('zeus_spärr: nyckeln för ')&&String(error.message).includes(' delas med '))throw new Error('delad');
     if(error||!schemaCheck(RPC_SCHEMAS['zeus_save_workspace_secret.response.schema'],data))throw new Error();
     await checkKeys(null,generation);
-  }catch{if(generation===keyGeneration)keyMessage('Kunde inte bekräfta sparandet. Uppdatera listan och kontrollera resultatet innan du försöker igen.');}
+  }catch(e){if(generation===keyGeneration)keyMessage(e?.message==='delad'?KEY_SHARED_MESSAGE(args.p_provider):'Kunde inte bekräfta sparandet. Uppdatera listan och kontrollera resultatet innan du försöker igen.');}
   finally{secretValue='';args.p_secret_value='';keyBusy=false;if(generation===keyGeneration)keyLocked(!keyReady);}
 };
 // ---------- End write-only Vault adapter ----------

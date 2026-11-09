@@ -9,23 +9,24 @@
 <script>try{var zt=localStorage.getItem('zeus.tema');if(zt==='ljus')document.documentElement.dataset.theme='light';else if(zt==='mork')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
 <style id="v3-tokens">/*@include css/00-tokens.css*/</style>
 <style id="v3-base">/*@include css/01-base.css*/</style>
 <style id="v3-komponenter">/*@include css/02-komponenter.css*/</style>
 <style id="v3-mc">/*@include css/04-mission-control.css*/</style>
+<style id="v3-cockpit-arbete">/*@include css/05-cockpit-arbete.css*/</style>
+<style id="v3-modellanslutningar">/*@include css/05c-modellanslutningar.css*/</style>
+<style id="v3-designskal">/*@include css/06-designskal.css*/</style>
 </head>
 <body>
 <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
 
 <header class="topp">
-  <a class="marke" href="#hem"><span aria-hidden="true">ϟ</span> Kommandobryggan</a>
-  <span class="topp-status" id="synk" role="status" aria-live="polite">Inte ansluten</span>
+  <a class="mobil-marke" href="#cockpit" aria-label="Zeus cockpit">ϟ ZEUS</a>
+  <span class="brodsmula">Arbetsyta <span>/</span> <b id="brodsmulaVy">Cockpit</b></span>
   <div class="topp-hoger">
-    <a href="#fraga" class="knapp-lank">Fråga Zeus</a>
-    <a href="#zeus" class="nodstopp-lank" aria-label="Nödstopp: körstatus och stoppknapp under Zeus läge och drift">Nödstopp</a>
-    <span id="vem" class="dampad"></span>
-    <button id="loggaUt" type="button" hidden>Logga ut</button>
+    <span class="topp-status" id="synk" role="status" aria-live="polite">Inte ansluten</span>
+    <a href="#zeus" class="nodstopp-lank" aria-label="Nödstopp: körstatus och stoppknapp under Zeus läge och drift">Körstatus och stopp</a>
   </div>
 </header>
 
@@ -44,14 +45,25 @@
 </section>
 
 <div id="app" class="app" hidden>
-  <nav id="meny" class="meny" aria-label="Huvudmeny"></nav>
+  <aside class="sidofalt">
+    <a class="marke" href="#cockpit" aria-label="Zeus cockpit"><span class="marke-symbol" aria-hidden="true">ϟ</span><span>ZEUS<small>DIN LEVERANSCENTRAL</small></span></a>
+    <nav id="meny" class="meny" aria-label="Huvudmeny"></nav>
+    <div class="sidofot">
+      <button id="temaVaxla" class="sidofot-lank" type="button"><span aria-hidden="true">◐</span><span id="temaVaxlaText">Byt tema</span></button>
+      <a href="#zeus/sa-funkar" class="sidofot-lank"><span aria-hidden="true">?</span>Så fungerar vyn</a>
+      <div class="agarprofil"><span class="agar-avatar" aria-hidden="true">ϟ</span><div><span id="vem"></span><small>Ägare</small></div></div>
+      <button id="loggaUt" type="button" class="sidofot-lank logga-ut" hidden>Logga ut</button>
+    </div>
+  </aside>
   <main id="innehall" class="innehall" tabindex="-1">
+    <nav id="sekunderMeny" class="sekunder-meny" aria-label="Vyer inom området" hidden></nav>
     <p class="vy-niva" id="vyNiva"></p>
     <h1 id="vyRubrik">Hem</h1>
     <p id="vyBeskrivning" class="dampad"></p>
     <div id="pulsYta" hidden></div>
     <div id="vy" aria-live="polite"></div>
   </main>
+  <a href="#fraga" class="fraga-flytande"><span aria-hidden="true">ϟ</span>Fråga Zeus<span aria-hidden="true">↗</span></a>
 </div>
 
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
