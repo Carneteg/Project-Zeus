@@ -79,6 +79,11 @@ select pg_temp.assert279(has_function_privilege('service_role','zeus_edge_read_s
   and not has_function_privilege('authenticated','zeus_edge_read_secret_bunden(text,text,uuid,timestamptz)','execute')
   and not has_function_privilege('anon','zeus_edge_read_secret_bunden(text,text,uuid,timestamptz)','execute'),
   'bound key read retains server-only access');
+select pg_temp.assert279(lower(pg_get_functiondef('zeus_edge_read_secret_bunden(text,text,uuid,timestamptz)'::regprocedure))
+  like '%lock table public.zeus_secrets in share mode nowait%'
+  and lower(pg_get_functiondef('zeus_edge_read_secret_bunden(text,text,uuid,timestamptz)'::regprocedure))
+    not like '%from vault.secrets%',
+  'bound key read fences atomic metadata writers without managed Vault mutation privileges');
 do $epoch279$
 declare ws uuid;k zeus_secrets;vid uuid;value text;audits int;gv record;lid uuid;r jsonb;
   old_claims text:=current_setting('request.jwt.claims',true);before_epoch timestamptz;

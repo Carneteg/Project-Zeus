@@ -116,6 +116,9 @@ class GitHub:
         try:
             response = self.opener.open(request, timeout=30)
         except urllib.error.HTTPError as exc:
+            # Close the response even when rejecting it; Python 3.14 otherwise
+            # emits a ResourceWarning containing the private HTTP reason.
+            exc.close()
             if not archive or exc.code != 302:
                 raise HTTPFailure(exc.code, exc.headers.get("X-Accepted-GitHub-Permissions")
                                   if exc.headers is not None else None) from None

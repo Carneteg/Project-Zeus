@@ -3672,9 +3672,12 @@ begin
     or exists(select 1 from zeus_secrets duplicate where duplicate.workspace_id=workspace and duplicate.kind=p_kind
       and duplicate.aktiv and duplicate.id<>key_now.id and duplicate.nyckel_satt_den=key_now.nyckel_satt_den) then
     raise exception 'zeus_spärr: nyckelversionen ändrades eller är tvetydig';end if;
-  perform 1 from vault.secrets stored where stored.id=key_now.vault_secret_id for share nowait;
-  if not found then raise exception 'zeus_spärr: verifierad nyckel saknas i Vault';end if;
+  -- Supported key writers change Vault and metadata in one transaction.
+  -- The metadata SHARE lock prevents that transaction committing a new value
+  -- or epoch while this reader runs; MVCC reads the previous committed value.
+  -- Direct Vault row locks require UPDATE rights unavailable on managed Vault.
   key_value:=zeus_edge_read_secret(p_workspace,p_kind);
+  if key_value is null then raise exception 'zeus_spärr: verifierad nyckel saknas i Vault';end if;
   return key_value;
 end $$;
 revoke all on function zeus_edge_read_secret_bunden(text,text,uuid,timestamptz) from public,anon,authenticated;

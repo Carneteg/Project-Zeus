@@ -71,12 +71,12 @@ Läst2026-11-09 **16:14:13 UTC / 17:14:13 svensk tid**, utan reservation eller m
 - Befintliga SQL-/runtime-/bokföringsprov för filkonflikter, fencing, idempotens, okänd transport,
   återstart och reservationer kvarstår. `kontrakt.yml` kör nya prov i obligatoriska jobb.
 
-### Slutlig lokal och isolerad verifiering
+### Lokal och isolerad verifiering
 
-- Exakt 279 SHA256: `2038330030a016f8cdc06c2ee340b743d69ffd91e39788dbfa8a8040a355e86c`.
+- Exakt 279 SHA256: `4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca`.
 - Exakt 280 SHA256: `e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec`.
-- Två interna separata verifieringspass: riktig nattstartare, **163 sviter / 1290 av 1290 gröna** efter slutlig 280.
-- 17 routing-/nyckelversionsfall, 22 checkpoint-/avstämningsfall och 16 provider-/resurs-/kapacitetsfall gröna.
+- Föregående 279-blob och slutlig 280 klarade två interna separata verifieringspass: riktig nattstartare, **163 sviter / 1290 av 1290 gröna** efter slutlig 280.
+- 18 routing-/nyckelversionsfall, 22 checkpoint-/avstämningsfall och 16 provider-/resurs-/kapacitetsfall gröna.
 - Gatewayns HTTP-/logikprov: **162 av 162 gröna**; separat Deno-typkontroll och 6 routingenhetstester gröna.
 - Checkpointklient och befintligt byggflöde: **110 av 110 gröna**. UI: 20 modellfall, 32 anslutningsfall och 38 Cockpitfall gröna; byggd sida kontrollerad.
 - Verkliga samtidiga transaktioner mot exakt 5000 kr: godkänt. Inga testkvitton kvar efter SQL-rollback.
@@ -120,3 +120,9 @@ Sparad förbedömning binds till order, task och SHA256 av uppdragets omfattning
 Osäker debitering behåller historiken och väntar utan körplats. Befintligt omval får väcka först efter fullständig ändlig avstämning, färskt kompatibelt modellval och fri claim/run. Direkta eller blandade kostnadsvägar skrivs inte om som om de bara vore gatewaykostnader. Ett känt checkpointkrav på modellnivå gäller också vid omval, dispatch och start.
 
 Ingen produktion är godkänd av denna rapport. Efter slutlig isolerad Supabase-verifiering och grön exakt-head-CI återstår ordinarie införandebeslut, nyckel-/rollprover inom befintliga tak samt M6:s tre riktiga samtidiga uppdrag. Historiska incidenters försöksräknare nollställs inte.
+
+### CI- och Supabase-fynd under slutgranskning
+
+Första CI-körningen hittade två föråldrade testselektorer (nyckel-RPC och flera kort i webbläsaren), samt ett befintligt HTTP-resurshanteringsfel som Python 3.14 upptäcker. Testerna är uppdaterade till den bundna nyckel-RPC:n respektive anslutningskortets identifierare. HTTPError stängs uttryckligen så att dess privata reason inte läcker via ResourceWarning. Sex verkliga Chromium-anslutningsprov och 51 driftrapportprov är gröna lokalt; ny CI krävs.
+
+Supabase-provet upptäckte att managed postgres saknar UPDATE på vault.secrets, vilket FOR SHARE kräver. Kandidaten använder nu endast metadata-tabellens befintliga SHARE NOWAIT-fence och den befintliga auditerade läsaren. Modellnyckelrotationerna i 034/248 skriver Vault och metadata i samma transaktion; fencen hindrar rotationens commit och MVCC ger den bundna äldre nyckeln under läsningen. Inga Vault-behörigheter utökas. Direkt Vault-mutation utanför dessa stödda RPC:er ingår inte i rotationskontraktet. Slutligt grenprov pågår.

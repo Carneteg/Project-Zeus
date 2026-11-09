@@ -380,7 +380,7 @@ Deno.test("228: växeln har ingen personuppgiftsspärr; spärren kan inte komma 
   const src = await Deno.readTextFile(new URL("index.ts", here));
   assert(src.includes('zeus_providers?aktiv=is.true&select=id"'));
   const steg = src.indexOf("const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);");
-  assert(steg > 0 && steg < src.indexOf('db("rpc/zeus_edge_read_secret"'), "kaskadSkip prövas i varje steg före nyckeln");
+  assert(steg > 0 && steg < src.indexOf('db("rpc/zeus_edge_read_secret_bunden"'), "kaskadSkip prövas i varje steg före nyckeln");
   assert(!/skipReason\(/.test(src), "index.ts använder kaskadSkip, inte en egen kopia");
 });
 
