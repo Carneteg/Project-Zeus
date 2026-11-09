@@ -800,3 +800,20 @@ Saknat underlag ska ge sista åtgärd VÄNTA, inte ett modellgissat STÄNG.
 ## 2026-11-08 — Ett äldre driftkvitto får inte skriva tillbaka senare drift
 
 Synka kvittogrenen med aktuell main och för in bara dess migrationsrad. Bevara senare Advisors-baslinje och högsta kartnummer. Bokfört äldre ja kräver motsvarande testfixtur; grön produktionskontroll friskförklarar inte kvitto-PR:ens CI. Källa: #650, röda jobb128635484032/128635484099.
+
+### 2026-11-09 — Aktiva rollpekare ska följa senaste ägarbeslutet (#649/#681)
+
+Rätta aktiva ingångsinstruktioner till Codex permanenta samordnings- och byggansvar. Bevara äldre
+daterade rollbeslut som tydlig historik. När ett äldre roll-PR återupptas, ta inte med dess ersatta
+generella AI-ACK-krav: #681:s riskbaserade verifiering och befintliga säkerhets-/ägargrindar gäller.
+Läsgranskaren rapporterar utan att ändra head; Codex följer upp dess källbundna lärdomar i nästa
+skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
+
+### 2026-11-09 — äldre PR och separata åtkomstfel
+
+- Grön CI på gammalt head överförs inte genom en konfliktlösning. Pröva kvarvarande konkreta fynd innan en gammal PR kallas ersatt eller färdig.
+- En copyright-rad är inte ett betrott ägarfält. En denylist för villkorsord gör inte en licensparser fail-closed; neka tvetydig fri text och bevara kraven.
+- Skilj Envoys CONNECT403 från produktionsserverns HTTP-status. Ett synligt Vercelteam med osynliga kända projekt och nekad deploymentlista visar anslutningens resursosynlighet, inte exakt vilken grant eller SSO-åtgärd som löser den.
+- Ett nytt avvikelsebeslut ska dateras nu och kopplas till den exakta historiska incidenten. Skapa aldrig ett retroaktivt ja för att fylla en revisionslucka.
+
+- Läs om riktiga ägarbeslut före slutstatus: ett svar kan ha kommit under arbetet. Ett nej ersätter inte väntan med ett eget ja; behåll bundna incidenter öppna och ställ inte samma avslagna fråga igen.
