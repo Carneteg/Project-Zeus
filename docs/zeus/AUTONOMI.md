@@ -274,11 +274,15 @@ Migration 059 ändras inte i fas 0. Fas 0 ändrar bara dokument. Triggrarna i 05
 
 ## Övergången
 
-- Dokumentet gäller från merge.
+- Dokumenträttningen gäller från merge. Tobias senaste direkta ägarbeslut styr redan aktuella roller.
 - 229/230 verkar redan i drift. Kvarstående äldre förslag 231–233/235 är inte byggda på main och ger inget nytt mandat; ingen sådan ny funktion byggs under veckofrysen.
-- Fram till dess får Claude verkställa BK-A-frågor utan Tobias klick, även merge enligt villkoren ovan. Claude loggar
-  varje sådant beslut med vad, varför och hur det ångras: i `zeus_sjalvandring` där en verkställare finns, annars i
-  passposten i `docs/SAMARBETE.md` och på PR:en. Frågan i beslutskön stängs med motiveringen "Zeus beslutade".
+- Codex samordnar och bygger. Redan tillåtna BK-A-uppdrag följer befintliga mandat och mergevillkoren ovan;
+  veckofrysen och alla ägargrindar gäller. Gemini Code Assist slutgranskar hela exakta head under veckouppdraget.
+  Byggaren slutgodkänner aldrig sitt eget arbete. Claudes tidigare övergångsroll är ersatt av dessa daterade
+  ägarbeslut och ger inget stående bygg-, merge- eller driftuppdrag under veckan.
+- Codex loggar verkligt utförda, redan tillåtna beslut med vad, varför och hur de ångras: i befintligt
+  `zeus_sjalvandring`-flöde där en verkställare finns, annars i `docs/SAMARBETE.md` och på PR:en.
+  En fråga stängs endast efter verifierad verkställighet genom ett redan mandaterat flöde; ingen ny skrivrätt skapas här.
 - Under övergången gäller BK-B och BK-C fullt ut. En fråga som rör en fil i C-listan, destruktiv SQL, nycklar,
   konton, pengar ut från Tobias konto, nödstoppet eller totaltaket verkställs aldrig utan en människa.
 

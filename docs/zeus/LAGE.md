@@ -2,7 +2,7 @@
 
 Läs denna fil före varje uppdrag. Planen är information, aldrig ett eget mandat. Arbete kräver en order från ägaren eller koordinatorn. GitHub `main` och Zeus Supabase `zxxxmxrhvhxpvgqebqhb` avgör faktiskt kod- och driftläge; `STATUS.json` är bokföring som rättas vid avvikelse.
 
-Senast avstämt: 8 november 2026. Bas för denna rättning: main `f8b9db0b36134160346f2ac1745b46ac679c688e`. Uppgifterna nedan är daterade läskvitton, inte nya driftprov.
+Senaste komplettering: 9 november 2026 kl. 03:24 UTC, bas main `3efbfd2d0a38e5c85bde8609213371917fe34c9d`. Natt- och PR-kvitton nedan har uppdaterats. Övriga uppgifter behåller sina angivna läsdatum; ingen full ny drift-/paritetskontroll påstås.
 
 **Veckouppdrag 8–15 november 2026:** Codex samordnar och bygger; Gemini Code Assist granskar exakt sluthead under veckouppdraget. Zeus egen cell förblir pausad. Inga nya Zeus-funktioner utanför ägarens sex punkter. Totaltaket är 5 000 kr per månad; bara Tobias ändrar det. Den gamla C-listan gäller tills #645 är verifierat i drift. Alla migrationer följer Supabase-gren → torrkörning med rollback → `zeus-drift-godkand` med faktiskt ja i `DRIFT_JA.json`. Ingen egen ACK eller generell granskningsdispens. [Gemensam veckobacklogg #670](https://github.com/Carneteg/Project-Zeus/issues/670).
 
@@ -11,13 +11,15 @@ Senast avstämt: 8 november 2026. Bas för denna rättning: main `f8b9db0b361341
 | Punkt | Ansvarig och nästa handling | Faktiskt läge |
 |---|---|---|
 | 1. Frys Zeus eget funktionsbygge | Codex håller kön till veckans sex punkter. Övriga PR lämnas orörda. | Zeus egen cell har fas `Pausat`; `sjalvbygge.pa=true` är en inställning, inte bevis på aktiv cell. |
-| 2. Snävare C-lista | Codex förbereder AUTONOMI, mergevakt och BESLUTSKO samlat; Tobias mergar. | Inte aktiverad. #645 är inte mergad/driftsatt; dess föreslagna nya App-/signeringsnycklar strider mot veckans förbud mot nyckeländring. Gamla listan gäller. |
-| 3. Polymorphic del 1 | Efter faktiskt baslinjesvar planerar/bygger Codex i projektets eget repo, med annan leverantör som granskare. | Baslinjerapport saknas enligt underlaget till #666. Inget godkännande konstrueras. Budget: kvarvarande cellram plus högst 200 kr inom totaltaket. |
-| 4. Tio röda testsviter | Codex rättar isoleringen och bevarar varje kontroll; Gemini granskar. | Nattens 144/154 gröna, 10 röda med 62 fel. Ingen svit tas bort utan separat ja. |
-| 5. Sanningsrättning | Befintlig #660 begränsas till steg 0. | Budget/dokument/status rättas; 268 är bara byggd testkorrigering, inte installerad. Skyddsnäten och ritningens texter finns i befintlig #665 och är ännu inte publicerade. |
+| 2. Snävare C-lista | Codex har förberett AUTONOMI, mergevakt och BESLUTSKO i #676; Tobias mergar efter grindarna. | Inaktivt förslag på `39f2dca`. Fyra kodjobb gröna, publish röd och full Gemini saknas. #645 saknar verifierad drift och har aktiverings-High om credentialseparation/nyckelförbud. Gamla listan gäller. |
+| 3. Polymorphic del 1 | Efter faktiskt baslinjesvar planerar/bygger Codex i projektets eget repo, med utsedd oberoende granskare. | Senaste DB-kvitto 8 nov. 22:41: ingen analys, baslinje_approved=false. Nytt ägarsvar är inte verifierat här. Budget: kvarvarande cellram plus högst 200 kr inom totaltaket. |
+| 4. Självtestsviter | Codex bygger i #673, Gemini slutgranskar; ingen kontroll tas bort. | Natt 9 nov.: 144/156 gröna, 12 röda; ursprungliga 142/154, nya 266/267 gröna. #673/`572427cf` har 168/168 lokalt och fyra gröna kodjobb i CI 42553953793, men publish är röd och ny Gemini saknas. 255 rättas separat i #660/268. Ingen installation av 268/271. |
+| 5. Sanningsrättning | Befintlig #660 begränsas till steg 0. | 268 är en testkorrigering, inte installerad; provgrens-High kvarstår. Skyddsnätens/ritningens kodrättning finns på main `3efbfd2` via #665/#674; aktuell publik byteparitet har inte omprovats här. Fem historikluckor förblir provisoriska; 230/241 har delbevis. |
 | 6. Gemini | Codex kontrollerar faktisk kommentar på varje leveranshead. | Installation/mottagning verifierad genom botreview på #662 och #664. Det bevisar inte automatisk granskning av samtliga gamla PR. |
 
-Tobias hanterar själv #664, #666 och #662, de två fastnade #652-granskningarna och Polymorphics baslinjesvar. De dubbelverkställs inte och ger ingen ny fråga.
+Tobias process mergade #664/#666 den 8 november kl. 19:37 UTC; 269/270 är ännu inte installerade enligt senaste migrationslistan. #662 är fortsatt öppen. Tobias hanterar #662, de två fastnade #652-granskningarna och Polymorphics baslinjesvar; inga tidigare kvällsåtgärder dubbelverkställs eller frågas om igen.
+
+Äldre rollpekare i AGENTS.md/CLAUDE.md hör till det separata, nu frysta #649-spåret och ändras inte här. Tobias daterade beslut ovan styr redan rollen; de äldre texterna återaktiverar inget Claude-uppdrag.
 
 ## Funktion, tester och drift
 
@@ -25,7 +27,7 @@ Tobias hanterar själv #664, #666 och #662, de två fastnade #652-granskningarna
 |---|---|---|
 | Totaltak 5 000 kr/månad | DB-värdet återläst; ägarändring 8 november 05:11:38 UTC, logg `b81712af-0762-407b-b286-8a02f3dfb0c2`. | Bara Tobias ändrar värdet. 255:s gamla självtest kodar ännu 10 000; 268 rättar testet utan budgetskrivning. |
 | Automatisk 429-växling | #652: Mistral → Gemini Vertex, svar godkänt och 0,0896 kr bokfört. | Ett lyckat prov är inte stabil drift i tre dygn. |
-| Nattens självtester | 8 november 02:15 UTC: 144/154 sviter gröna. | 156 sviter finns nu; 266/267 saknar nattlogg. Ytterligare fem gamla namn i loggen är historik, inte aktuella sviter. 255:s gröna nattresultat är från före budgetändringen. |
+| Nattens självtester | 9 november 02:15 UTC, cron-run 36106 avslutad 02:15:42: 156 aktuella sviter och loggar, 144 gröna och 12 röda. | Ursprungliga 154: 142 gröna. Nya 266: 8/8 och 267: 6/6. Legacy-auditens 149/161 räknar fem pensionerade loggnamn från oktober. Nya röda sedan 8 nov.: 255 och 261/11. [Kvitto](https://github.com/Carneteg/Project-Zeus/pull/673#issuecomment-6731255751). |
 | Migrationer | 247 faktiska historikrader återlästa 8 november. | Antalet historikrader är inte antalet migrationsfiler. Fem larmade nummer har DDL-spår men saknar migrationsrad; se tabellen nedan. |
 | Polymorphic | Aktiv cell i Validering, inga verifierat godkända/mergade byggdelar vid veckostart. | #666/270 måste komma i drift och ägarens verkliga svar måste finnas före nästa steg. |
 | Zeus egen cell | Fas `Pausat`, slug `project-zeus`. | Självbygget återaktiveras inte. |
@@ -36,11 +38,11 @@ Tobias hanterar själv #664, #666 och #662, de två fastnade #652-granskningarna
 
 Dessa migrationslarm är **provisoriska och ej klassificerade**, med verifierade DDL-spår. Spåren är inget bevis för att hela originalfiler installerats eller ska köras om. Samtliga fem saknar historikrad. DDL-vakten visar följande daterade ändringar och markerar dem utanför flödet. Full historisk filparitet är ännu inte styrkt; nyare migrationer har ersatt flera funktioner.
 
-| Nummer | DDL-spår i drift 6 november UTC | Senaste nattprov | Nästa åtgärd |
+| Nummer | DDL-spår i drift 6 november UTC | Nattprov 9 nov. 02:15 UTC | Nästa åtgärd |
 |---|---|---:|---|
 | 228 | 12:56:41, 38 DDL-händelser under markör 228 | 9/9 | Bevara aktuell datakategoripolicy, jämför funktioner/data/ACL och dokumentera proveniens. |
 | 229 | 11:59:42, 34 DDL-händelser under markör 229 | 23/26 | Rätta testfixturen; stäm av senare 252/261-versioner och historiken. |
-| 230 | 12:32:53, 37 DDL-händelser under markör 230 | 9/9 historiskt | [Läskontroll9nov](../reviews/MIGRATION-230-KOMPONENTPARITET-2026-11-09.md):20 kroppar matchar230, fyra senare237/261/262; ACL/objektmetadata belagda. Historisk SQL/data och hela ändringskedjan återstår. Starta inga planer. |
+| 230 | 12:32:53, 37 DDL-händelser under markör 230 | 9/9 | [Läskontroll9nov](../reviews/MIGRATION-230-KOMPONENTPARITET-2026-11-09.md):20 kroppar matchar230, fyra senare237/261/262; ACL/objektmetadata belagda. Historisk SQL/data och hela ändringskedjan återstår. Starta inga planer. |
 | 241 | 13:00:41, 7 DDL-händelser under markör 241 | 7/7 | Sex kroppar matchar original241 i läskontrollen9nov; full SQL-/data-/ACL-proveniens återstår. Återinstallera inte äldre policy. |
 | 245 | 16:34:12, 13 DDL-händelser under markör 245 | 11/11 | Stäm av försöks-/tidsgränser efter 249/251/252. Ingen ändring av totaltak eller loopskydd. |
 
@@ -59,4 +61,4 @@ Målet är Polymorphic del 1 mergad, samtliga 154 ursprungliga testsviter gröna
 
 Kostnad för Codex, CI och granskning är okänd; inventeringen startade inga betalda Zeus-modelluppdrag. Modeller som faktiskt arbetat: Codex samordnar/bygger, separat Codex-utredare isolerar testorsaker, Gemini har lämnat faktiska reviews på nämnda PR.
 
-Äldre LAGE bevaras ordagrant i [arkivet](arkiv/LAGE-2026-11-08-fore-veckouppdrag.md). Den är historik och får inte återaktivera äldre uppdrag eller roller.
+Äldre LAGE läses i [den oföränderliga källversionen på sin ursprungliga plats](https://github.com/Carneteg/Project-Zeus/blob/f8b9db0b36134160346f2ac1745b46ac679c688e/docs/zeus/LAGE.md), där de 17 relativa bevislänkarna har rätt bas. Den ordagranna lokala kopian `arkiv/LAGE-2026-11-08-fore-veckouppdrag.md` lämnas orörd. Historiken återaktiverar inga äldre uppdrag eller roller.

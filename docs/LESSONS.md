@@ -777,3 +777,8 @@ Veckan 8–15 november ska Zeus leverera Polymorphic del 1 och rätta drift/test
 Veckopunkt5/#660, Qodo6724414270: kalla inte en saknad migrationsrad bekräftad bokföringslucka innan hela filens lagrade SQL, senare ersättningar, data och ACL stämts av. Skilj MD5(prosrc), MD5(pg_get_functiondef) och filhash. Sex matchande241-kroppar och aktuella eftervillkor bevisar inte historisk DML/ärvda ACL. Behåll oklassificerat tills proveniensen räcker.
 
 Vid avstämning av äldre SQL: jämför avvikande kroppar med senare definitioner på den angivna main-revisionen innan de kallas driftfel.230 har20 originalkroppar och fyra kroppar från237/261/262; också cron-kommandot har senare tillägg. Återinstallera inte äldre SQL för att återställa ett ursprungligt fingeravtryck. Katalog-/cron-konfiguration och historiskt gröna tester bevisar inte aktuell körning eller originalets dataåterfyllning. (2026-11-09, veckopunkt5.)
+
+### 2026-11-09 — roller och historiska bevislänkar
+
+- Jämför övergångsregler med aktuella ägarbeslut, inte bara dokumentets inledning. Rätta vem som samordnar/granskar utan att utöka mandat eller ändra C-listan. Äldre frysta agentpekare ska markeras, inte användas som tillstånd.
+- När ett historiskt dokument flyttas ändras basen för relativa länkar. Behåll arkivkopian orörd och länka läsaren till en verifierad oföränderlig originalversion på rätt plats. Kontrollera varje relativt mål i just den revisionen; en aktuell fil på main bevisar inte ett historiskt länkmål.
