@@ -1,0 +1,41 @@
+{
+  "source_sha": "3efbfd2d0a38e5c85bde8609213371917fe34c9d",
+  "branch": "codex/recover-m1-analysis-20261109",
+  "reports": [
+    {
+      "file": "M1_2_SKILLS.md",
+      "content_sha": "cfe0a6a9324b23b0d70fe0cd07ba8ed0493ec02d",
+      "sha256": "e3a38441449badc8468d10f13d0e3e837e71b1f3af1f177e1c5ca8909ff3a534",
+      "commit": "4010199ec5110a998697dfbd6bb6223f55d0640b",
+      "readback": true
+    },
+    {
+      "file": "M1_3_GOVERNANCE.md",
+      "sha256": "2d262bf3067233113a2e4e102143e06ce20b4e2ca3413f5ea5bff61732b9f302",
+      "content_sha": "47e2cf1f645e0311c976c371625812b1054f0940",
+      "commit": "5ef8cdcbe9ec89be7d1ba28cac6a1d2e31b1b4e9",
+      "readback": true
+    },
+    {
+      "file": "M1_4_COCKPIT.md",
+      "sha256": "9f7a59a286d4ca5850e6d49b86b9e6206edb2e6d19e8ddec0d3805d0571453c2",
+      "content_sha": "7db1d38e772576d506dcb3eb26f3075d7fe8286b",
+      "commit": "59c688609b718fa01dc8dcf597d5fc66ed70d3e1",
+      "readback": true
+    },
+    {
+      "file": "M1_1_AGENTS.md",
+      "sha256": "c1cfcde5e2e9daf55d1d521632f66e9c655dd1497b6bd7afe81edd0a5161032f",
+      "content_sha": "8e5c89baa49f0cd11e16fa24db914b5c6eb9ce99",
+      "commit": "879c8de399ee3df9a037b94da86be55a32530a8d",
+      "readback": true
+    },
+    {
+      "file": "M1_ZEUS_BASELINE.md",
+      "sha256": "0ba5512fbffdae93bffe0a3a976e391bafa9456929df315bf89bf8aa85693bb1",
+      "content_sha": "d7d2d23ab0273545eece47d7ebd18cf5b4677a5d",
+      "commit": "5a4478f7c6de2d021b55c27e0e7a5c500951c16e",
+      "readback": true
+    }
+  ]
+}
