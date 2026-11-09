@@ -376,11 +376,22 @@ Deno.test("228: växeln har ingen personuppgiftsspärr; spärren kan inte komma 
   assertEquals(validateRequest(bas), []);
   assert(validateRequest({ ...bas, utan_personuppgifter: true }).includes("okänt fält: utan_personuppgifter"));
   assertEquals(requestSchema({ ...bas, utan_personuppgifter: true }), false, "schemat nekar fältet");
-  // index.ts läser bara aktiva leverantörer, inte personuppgifter_ok, och kaskadSkip är det första provet i loopen.
+  // index.ts läser bara aktiva leverantörer, inte personuppgifter_ok. Även
+  // den versionsbundna nyckelläsningen ska ligga efter kaskadens grind.
   const src = await Deno.readTextFile(new URL("index.ts", here));
   assert(src.includes('zeus_providers?aktiv=is.true&select=id"'));
-  const steg = src.indexOf("const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);");
-  assert(steg > 0 && steg < src.indexOf('db("rpc/zeus_edge_read_secret_bunden"'), "kaskadSkip prövas i varje steg före nyckeln");
+  const gate = "const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);";
+  const guardedKeyReads = (source: string) => {
+    const steg = source.indexOf(gate);
+    const reads = [...source.matchAll(/db\("rpc\/zeus_edge_read_secret(?:_bunden)?"/g)];
+    return steg > 0 && reads.length > 0 && reads.every((read) => read.index > steg);
+  };
+  assert(guardedKeyReads(src), "kaskadSkip prövas i varje steg före samtliga nyckelläsningar");
+  assert(src.includes('db("rpc/zeus_edge_read_secret_bunden"'), "aktuell nyckelversion binds serverledes");
+  assert(!guardedKeyReads(src.replace(gate, "")), "saknad grind måste få provet att falla");
+  for (const rpc of ["zeus_edge_read_secret", "zeus_edge_read_secret_bunden"]) {
+    assert(!guardedKeyReads(`db("rpc/${rpc}");\n${src}`), "tidig nyckelläsning måste få provet att falla");
+  }
   assert(!/skipReason\(/.test(src), "index.ts använder kaskadSkip, inte en egen kopia");
 });
 

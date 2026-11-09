@@ -503,6 +503,41 @@ class TransportTests(unittest.TestCase):
                 self.assertEqual(caught.exception.status, status)
                 self.assertEqual(str(caught.exception), "GitHub-anropet misslyckades")
 
+    def test_http_error_response_closes_without_read_before_failure_or_redirect(self):
+        for status, archive, location in ((403, False, None),
+                                          (302, True, 'https://results.blob.core.windows.net/artifact'),
+                                          (302, True, 'https://untrusted.example/artifact')):
+            with self.subTest(status=status, archive=archive, location=location):
+                class ErrorBody(io.BytesIO):
+                    def read(self, *_):
+                        raise AssertionError('HTTP error body must not be read')
+                body = ErrorBody(b'private-response')
+                error = urllib.error.HTTPError('https://api.github.com/private', status,
+                                                'private-message', {'Location': location}, body)
+                class Response(io.BytesIO):
+                    status = 200
+                class Opener:
+                    calls = 0
+                    def open(inner, req, timeout):
+                        inner.calls += 1
+                        if inner.calls == 1:
+                            raise error
+                        self.assertTrue(body.closed, 'close redirect response before following it')
+                        return Response(b'zip')
+                api = m.GitHub('private-token')
+                api.opener = Opener()
+                if status == 403:
+                    with self.assertRaises(m.HTTPFailure) as caught:
+                        api.request('/issues/123/comments', 'POST', {'body': 'report'})
+                    self.assertEqual(caught.exception.status, 403)
+                elif 'untrusted' in location:
+                    with self.assertRaises(m.Invalid):
+                        api.request('/actions/artifacts/77/zip', archive=True)
+                    self.assertEqual(api.opener.calls, 1)
+                else:
+                    self.assertEqual(api.request('/actions/artifacts/77/zip', archive=True), b'zip')
+                self.assertTrue(body.closed)
+
     def test_malformed_http_status_never_enters_diagnostic_output(self):
         for status in (True, False, 200, 302, 399, 600, "403 private-token", None, float("nan")):
             with self.subTest(status=status):
