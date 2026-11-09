@@ -1,18 +1,7 @@
--- 278: Lediga byggplatser får prövas när kontrollkön väntar på en annan körning.
--- Ägaruppdrag #688, samordning #143. Endast isolerad utveckling godkänd.
--- Ingen ny kö, dispatchväg, inställning eller behörighet. 4/2-gränser, filkonflikter,
--- kontrollplanets ensamhet och global budget kontrolleras av befintliga funktioner.
--- Befintliga migrationer skrivs inte om. Ingen produktionsinstallation här.
--- Låsordning: schedulerlås -> orderrad -> global budget i byggvägen.
--- En tävling som uppstår efter förkontrollen får konservativt vänta till nästa svep.
-
-DO $krav$
-BEGIN
-  IF to_regprocedure('public.zeus_moln_begar_bygge_intern()') IS NULL
-     OR to_regprocedure('public.zeus_budget_globalt_lasa()') IS NULL THEN
-    RAISE EXCEPTION '278 kräver befintlig byggbegäran och global budgetgrind (252)';
-  END IF;
-END $krav$;
+-- 278: M4-A, ägaruppdrag2026-11-09, samordning #143/6745174282.
+-- Framåträttning av252: ett blockerat kontrolluppdrag får pröva befintlig bygggrind.
+-- Ingen ändring i kapacitet, budget, projekt-/filskydd, lease/fence eller dispatch.
+-- Oberoende av277. Produktion kräver separat giltigt införandebeslut.
 
 create or replace function zeus_moln_begar_intern()
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -31,14 +20,12 @@ begin
   if not found then
     return zeus_moln_begar_bygge_intern();
   end if;
-  -- 278: Pröva byggkön FÖRE budgetlåset. Bygghjälparen tar orderns radlås
-  -- före budgetlåset; ett anrop efter budgetlåset skulle invertera den ordningen.
-  -- Den befintliga bygggrinden avgör ensam om ett oberoende bygge får starta.
+  -- 278: håll samma låsordning som den befintliga byggvägen: order före budget.
+  -- Bygggrinden kontrollerar alla hinder och budgeten igen under sina lås.
   if zeus_moln_hinder() = 'korning_pagar' then
     return zeus_moln_begar_bygge_intern();
   end if;
   perform zeus_budget_globalt_lasa();  -- 252
-  -- Obligatorisk ny kontroll efter låset: förkontrollen ger inget startmandat.
   v_hinder := zeus_moln_hinder();
   if v_hinder is not null then
     if v_hinder not in ('molnet_av', 'korning_pagar') then
@@ -55,4 +42,3 @@ begin
   return v_id;
 end $$;
 revoke all on function zeus_moln_begar_intern() from public, anon, authenticated, service_role;
-
