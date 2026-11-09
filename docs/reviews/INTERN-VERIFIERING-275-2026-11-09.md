@@ -32,9 +32,9 @@ SQL-proven körs av `tests/db/selftest.sh`: registrering med realistiska synteti
 
 275 är en kandidat och står `ej_i_drift`. Den ger en provbar intern väg med bevarade leveransbindningar. Den växlar ännu inte automatiskt om alla workers eller projektbyggare: en betrodd källa för verifieringsplan och provresultat måste vara ansluten först. Kritiska ändringars verkliga isolerings-/rollback-/ägarkvitton får inte ersättas med syntetiska prov eller en boolean från en modell. Kritisk positiv intern registrering är därför fortsatt stängd i denna grundversion.
 
-Modellval/stoppvakt före bygge har ytterligare AI-granskarberoenden. De ska senare skiljas från den slutliga verifieringen, med bevarad byggarbehörighet, budget, paus, mandat och försöksgräns. Ingen leverans blir godkänd bara för att byggstart tillåts. Hela M3 räknas inte som klart innan dessa delar och automatkopplingen är testade.
+Modellval/stoppvakt före bygge har ytterligare AI-granskarberoenden. Kandidat276 skiljer dessa från den slutliga verifieringen, med bevarad byggarbehörighet, budget, paus, mandat och försöksgräns. Dess provkvitto redovisas separat. Ingen leverans blir godkänd bara för att byggstart tillåts. Hela M3 räknas inte som klart innan dessa delar och automatkopplingen är testade.
 
-Den separata ägaren av Supabase-grenen `oiqyiqtmgqminwvztedp` återställer dess historiska baslinje och provar274. Detta pass har inte skrivit i den grenen eller i273-grenen. Ett framtida grenprov måste redovisa exakt kod-/filhash, verkliga prov och före-/efterhashar för rollback innan ett kritiskt bevis kan användas.
+Det separata Supabase-provet stoppades före274 av historiskt schemafel218 (SQLSTATE42P16), registrerat i [#683](https://github.com/Carneteg/Project-Zeus/issues/683). Dess engångsgren är borttagen och frånvaron återläst enligt #681/6735555781. Detta pass har inte skrivit i den grenen eller i273-grenen. Isolering och rollback är fortfarande overifierade; inget grönt kritiskt kvitto får skapas. Ett framtida grenprov måste redovisa exakt kod-/filhash, verkliga prov och före-/efterhashar för rollback.
 
 ## Återställning
 

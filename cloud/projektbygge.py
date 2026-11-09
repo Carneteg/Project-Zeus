@@ -106,6 +106,18 @@ def validate_order(order, org):
     return validate_fields(order)
 
 
+def normalisera_granskare(order):
+    """276: SQL exports an absent reviewer as either null or an exact null pair."""
+    val = order.get('granskare')
+    if isinstance(val, dict) and set(val) == {'leverantor', 'modell'} and all(v is None for v in val.values()):
+        order['granskare'] = None
+        val = None
+    if val is not None and (not isinstance(val, dict) or
+                           not _text(val.get('leverantor'), 1, 60) or not _text(val.get('modell'), 1, 100)):
+        raise ByggFel('ordern saknar Zeus val av granskare')
+    return val
+
+
 def validate_fields(order):
     """Orderns innehåll utom repot (211: självbygget prövar sitt repo själv, cloud/sjalvbygge.py)."""
     if not isinstance(order, dict):
@@ -129,12 +141,13 @@ def validate_fields(order):
         raise ByggFel('orderns budget är ogiltig')
     if order.get('klass') not in KLASSER:
         raise ByggFel('orderns klass är inte en kodklass')
-    for roll in ('bygg', 'granskare'):
+    # #681/276: a reviewer is optional at build admission. This does not
+    # authorize delivery; the post-build quality/mandate gates still decide.
+    normalisera_granskare(order)
+    for roll in ('bygg',):
         val = order.get(roll)
         if not isinstance(val, dict) or not _text(val.get('leverantor'), 1, 60) or not _text(val.get('modell'), 1, 100):
             raise ByggFel(f'ordern saknar Zeus val av {roll}')
-    if order['bygg']['leverantor'] == order['granskare']['leverantor']:
-        raise ByggFel('granskaren måste vara en annan leverantör än byggaren')
     return order
 
 

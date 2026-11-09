@@ -195,7 +195,8 @@ begin
     if (select count(*) from jsonb_object_keys(test))<>3
       or exists(select 1 from jsonb_object_keys(test) k where k not in ('id','ok','kord'))
       or jsonb_typeof(test->'id') is distinct from 'string'
-      or (test->>'id') !~ '^[A-Za-z0-9_.:/-]{1,500}$' or test->'ok' is distinct from 'true'::jsonb
+      or (test->>'id') !~ '^[A-Za-z0-9_.:/-]+$' or length(test->>'id') not between 1 and 500
+      or test->'ok' is distinct from 'true'::jsonb
       or test->'kord' is distinct from 'true'::jsonb or (test->>'id')=any(ids) then
       raise exception '275: varje unikt prov måste faktiskt vara kört och grönt';end if;
     ids:=ids||(test->>'id');

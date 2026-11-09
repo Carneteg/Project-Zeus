@@ -36,3 +36,7 @@ Codex samordnar; en skrivägare per fil. Redovisa vilka modeller som faktiskt ar
 ## Intern verifiering i befintlig leveransbindning
 
 Migration275 och cloud/intern_verifiering.py förbereder en intern verifieringsmetod i befintligt kvittoregister. Historiska AI-utlåtanden bevaras. Interna kvitton har oberoende=false, inga AI-modellfält och fullständig task-/claim-/SHA-/krav-/filbindning. Alla normativa kriterier och ärvda fynd måste mappas till faktiskt körda gröna prov. Ingen modell får ange p_godkand. Den explicita workeradaptern är testad utan modell; automatisk plan-/provmatning och kritisk ägarkvittokälla är fortfarande separata acceptanskrav. Se [275-protokollet](../reviews/INTERN-VERIFIERING-275-2026-11-09.md).
+
+## Valfri granskare vid byggstart
+
+Kandidat276 tar bort granskarberoende i modellval, stoppvakt och molnexport. Byggarbehörighet och alla övriga startvillkor består. Utan kriteriebevis stannar leveransen i verifieringsarbete; ingen underkänd AI-post, ny rättningsorder eller automatisk merge skapas. Se [276-protokollet](../reviews/GRANSKARE-VALFRI-276-2026-11-09.md).

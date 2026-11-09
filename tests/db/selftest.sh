@@ -81,11 +81,18 @@ if [ "$r253" != "4/4" ]; then echo "ägarens väg 253: fel antal ($r253)" >&2; e
 # Samma ordning som i drift: en migration vars första rad är "-- körs efter: NNN" körs direkt efter
 # migration NNN (143 kom efter 145, som redan låg i drift). Övriga i nummerordning.
 uppskjutna=""
+m276=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
+  # 276 changes the historical reviewer assertions. Run all retained legacy
+  # tests against275 first; apply276 before the final nightly chain below.
+  if [ "$(basename "$f")" = "276_granskare_valfri_fore_bygge.sql" ]; then m276="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
   applicera "$f"
+  if [ "$(basename "$f")" = "275_intern_verifiering.sql" ]; then
+    $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
+  fi
   if [ "$(basename "$f")" = "163_zeus_styrkontrakt.sql" ]; then
     # Bevisa 163:s egen mellanversion före 164:s CREATE OR REPLACE.
     $Q -d "$DB" -f "$DIR/vaxel_avstam_acl_163.sql"
@@ -314,6 +321,10 @@ else
   if [ "$n240" != "$v240" ]; then echo "mutationsprov 240: $n240 av $v240 mutationer fångades" >&2; fail=1; fi
 fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
+if [ -n "$m276" ]; then
+  applicera "$m276"
+  $Q -d "$DB" -f "$DIR/granskare_valfri_276.sql"
+fi
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
 # testfixturer inte påverkar nattens rollback-självtester.
