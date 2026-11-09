@@ -12,7 +12,7 @@ import re
 import urllib.error
 import urllib.request
 
-from merge_vakt import c_traffar
+from merge_vakt import c_traffar, merge_identity
 import kvalitet
 
 REPO = "Carneteg/Project-Zeus"
@@ -102,7 +102,7 @@ def evidence(pr, runs, token, get, now):
            "byggare": "Codex" if "codex" in pr.get("head", {}).get("ref", "") else "Zeus",
            "kontrollerad_at": now.isoformat(), "ci": "okand", "granskning": "okand",
            "granskning_url": None, "agare_kravs": None, "kallor_ok": False,
-           "pr_lage": "oppen", "utkast": bool(pr.get("draft")), "merge_sha": None, "merge_ci": "okand", "redo": False,
+           "pr_lage": "oppen", "utkast": bool(pr.get("draft")), "merge_sha": None, "merge_identity": None, "merge_ci": "okand", "redo": False,
            "lank": f"{WEB}/pull/{nr}", "ci_url": f"{WEB}/commit/{pr.get('head', {}).get('sha', '')}/checks"}
     try:
         if not SHA.fullmatch(out["head_sha"] or ""):
@@ -127,8 +127,9 @@ def evidence(pr, runs, token, get, now):
         out["pr_lage"] = "mergad" if detail.get("merged") else "stangd" if detail.get("state") == "closed" else "oppen"
         if out["pr_lage"] == "mergad":
             merge = detail.get("merge_commit_sha")
-            if not SHA.fullmatch(merge or ""):
-                raise ValueError("Mergebevis saknar commit")
+            out['merge_identity'] = merge_identity(detail, nr, merge)
+            if out['merge_identity'] is None:
+                raise ValueError("Mergebevis saknar exakt GitHub-identitet eller tid")
             out["merge_sha"] = merge
             out["merge_ci"] = ci(pages(f"{ROOT}/commits/{merge}/check-runs", token, get, "check_runs"), merge)
         out["redo"] = bool(out["pr_lage"] == "oppen" and not detail.get("draft")
@@ -140,7 +141,10 @@ def evidence(pr, runs, token, get, now):
         final = get(f"{ROOT}/pulls/{nr}", token)
         if (final.get("head", {}).get("sha") != out["head_sha"]
                 or bool(final.get("merged")) != bool(detail.get("merged"))
-                or final.get("state") != detail.get("state")):
+                or final.get("state") != detail.get("state")
+                or final.get('base', {}).get('ref') != detail.get('base', {}).get('ref')
+                or final.get('merge_commit_sha') != detail.get('merge_commit_sha')
+                or final.get('merged_at') != detail.get('merged_at')):
             raise ValueError("PR ändrades under kontrollen")
         out["kallor_ok"] = True
     except (ValueError, KeyError, TypeError, OSError):

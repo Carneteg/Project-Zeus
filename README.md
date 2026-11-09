@@ -1,5 +1,7 @@
 # Project Zeus
 
+> **Routingrättning 277, förberedd:** Exakt headbundet Cockpit-ja före GitHubs mergetid kan verifieras av den befintliga mergevakten. [Prov och införandegräns](docs/reviews/COCKPIT-MERGE-PROOF-277-2026-11-09.md). SQL är inte installerad; #652:s historiska nej/öppna incident förändras inte.
+
 ## GitHub-länkintag och selektivt återbruk — under utveckling
 
 `cloud/repo_aterbruk.py` förbereder skrivskyddad läsning vid låst commit,

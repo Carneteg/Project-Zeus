@@ -1,0 +1,34 @@
+# Framåträttning 277: ägarbevis för Cockpit-merge
+
+Ägaruppdraget under #688 omfattar #652:s revisionsincident och befintliga routingproblem. Detta är en smal rättning av nuvarande producenter och databasfunktioner, ingen ny orkestrering, tabell, privilegierad kanal eller automatisk merge.
+
+## Styrkt orsak och gräns
+
+Aktuell DB274:s mergevakt känner endast `merge_pr/verkstalld`. Cockpit skapar däremot `ovrigt/cockpit_atgard` med bunt `cockpit272:PR:HEAD`. Dess gamla verkställningsgren saknar kontroll av ägaridentitet och svarstid före merge. GitHub-producenten läser faktisk `merged_at` men kastar bort den i underlaget. Nätfri PostgreSQL-reproduktion med de riktiga funktionsblocken visade både att ett giltigt tidigare Cockpit-ja missas och att ett sent/ofullständigt underlag kan markeras verkställt av Cockpit.
+
+Detta är en separat latent routinglucka. #652 har inget sådant premerge-ja. Dess verkliga avvikelseförslag `b5a199d5-04e9-40c3-a9dc-67ce8f554ba1` fick ägarens **nej** 14:53:06 UTC. Den historiska incidenten förblir öppen; inga gamla rapporter behandlas om, inget ja skapas och samma fråga ställs inte igen.
+
+## Minsta rättning
+
+Befintliga GitHub-producenter bevarar en strikt versionsbunden identitet: repo, main, PR, head, faktisk merge-SHA och GitHubs UTC `merged_at`. Saknad eller ändrad identitet stänger den nya vägen. `--utan-auto` eller saknad tidigare betrodd revision får inte skapa auktoriserande identitetsbevis.
+
+Två privata DB-helpers kräver exakt bunden Cockpit-bunt, rätt PR, äkta ja med sparad identitet, `skapad_at <= besvarad_at < merged_at` och giltighet vid merge. Samma verifiering används i mergevakten och Cockpits resultatgren. Grön CI och giltigt riskbaserat #681-underlag är fortfarande obligatoriska. Ja är inte ett kvalitetsbevis; kritiska ändringar väntar fortsatt på verkliga isolerings-/rollbackbevis och tillämpligt ägarbeslut. Tid är aldrig kontrolltid eller gitcommit-tid. Äldre merge_pr-/mandat-/kvittovägar lämnas oförändrade.
+
+Inga API-roller får execute på de nya helpers. Befintlig service_role-rapportväg och dess behörighetsgräns kvarstår. Historiska migrationer, riktiga ägarsvar och incidenter ändras inte.
+
+## Verifiering
+
+- 181 fokuserade Python-/kontrakts-/styrtester gröna. Separat intern granskare körde 57 relevanta prov och fann inga kodblockerare i den granskade versionen.
+- Full kanonisk `tests/db/selftest.sh` på exakt SQL-kandidat avslutade exit0 i en egen nätfri Postgres16-container: 161 självtestfunktioner, 1276/1276 fall samt befintliga mutations-, samtidighets-, ägar- och ACL-steg.
+- Nya riktiga SQL-fall: 27, inklusive historisk #652 som negativfixture. Åtta mutationer fångar saknad premerge-tid, headbunt, PR, ja-svar, merge-SHA, identitet och kvalitetsgrindar i båda konsumenterna.
+- Befintlig isolerad Supabase-gren `xzsdvsithlicemrptfzh`, Postgres17.11, användes utan ny resurs. Den har rekonstruerad bas genom273; gamla grenstatusen MIGRATIONS_FAILED avser tidigare replay och påstås inte reparerad. Exakta mergade274–276 och277-kandidaten kördes tillsammans med 27 fall/åtta mutationer i en bevakad enda transaktion med avsiktlig slutexception och rollback.
+- Slutlig unik OK-nonce bekräftar alla nya prov och efterprov:27312/12,2746/6,2466/6,2722/2,2752/2,modellval8/8,anropbar8/8,27612/12. Första kombinerade harnessen lämnade standalone-provets service_role-kontext aktiv inför äldre modellvalstester, som korrekt nekades av ägarspärren. Harnessen sparar/återställer nu den exakta ursprungskontexten mellan block; ingen produktionsregel eller ownerclaim ändrades.
+- Återläsning efter rollback: beslut7, ärenden10, mergerapporter0 oförändrade;274/277-funktioner åter frånvarande; de tre tidigare funktionernas MD5/ACL/ägare är exakt ursprungliga. Requestroll är tom och claims null igen. Detta är verkligt Supabase-prov och rollback för de namngivna funktionerna, inte full produktionsdataparitet.
+
+SQL277 SHA256: `43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79`.
+
+## Införandekrav
+
+277 är **inte installerad** och saknar DRIFT_JA. Exakt-head-CI och slutlig granskning av publicerad kandidat samt gällande C-/ägar-/driftsteg återstår. Produktion ska aldrig köra SQL som bara finns i en testgren. Verifierat prov, merge, installation och produktionseffekt redovisas var för sig.
+
+Första mergen som inför producenten rapporteras fortfarande av föregående betrodda revision. Den nya vägen kan därför bara användas för senare merger när både betrodd producent och DB277 finns. Den friskförklarar inte #652 eller sin egen eventuella införandeincident. Inga historiska bevis fylls i efteråt. Återställning före installation är att avstå/revertera kod-PR; efter installation krävs separat versionsbunden återställning av de föregående två funktionerna och ordinarie driftgrindar.

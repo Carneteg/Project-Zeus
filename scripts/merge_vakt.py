@@ -5,9 +5,10 @@ Gamla ACK läses bara som historiskt underlag; NACK/fynd förblir blockerare.
 Squash, CI, C-lista, självä̈ndringsskydd och databassidans mandat består.
 Workflowet kör föregående betrodda revision; ny kod bedömer inte sin egen merge.
 Inget skript här mergar, svarar ja eller ändrar GitHub-skyddsregler.
-DB274 krävs innan de nya kvalitetskvittona kan användas av DB-grindarna.
+DB274 krävs för kvalitetskvitton; DB277 för den headbundna manuella Cockpit-vägen.
 """
 import fnmatch
+import datetime as dt
 import json
 import os
 import re
@@ -272,6 +273,34 @@ def ack(kommentarer, head, merged_at=None):
     return acks[-1], None
 
 
+def merge_identity(pr, nr, sha):
+    """Exact GitHub merge evidence, independent of optional auto qualification.
+
+    No control time or commit timestamp substitutes for GitHub merged_at.
+    Unknown evidence is None and cannot authorize the Cockpit approval route.
+    """
+    if (REPO != 'Carneteg/Project-Zeus' or not isinstance(pr, dict)
+            or type(nr) is not int or nr < 1
+            or type(pr.get('number')) is not int or pr['number'] != nr
+            or pr.get('merged') is not True or not isinstance(pr.get('base'), dict)
+            or pr['base'].get('ref') != 'main'
+            or not isinstance(sha, str) or not SHA.fullmatch(sha)
+            or pr.get('merge_commit_sha') != sha):
+        return None
+    head = (pr.get('head') or {}).get('sha') if isinstance(pr.get('head'), dict) else None
+    at = pr.get('merged_at')
+    if (not isinstance(head, str) or not SHA.fullmatch(head)
+            or not isinstance(at, str)
+            or not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z', at)):
+        return None
+    try:
+        dt.datetime.fromisoformat(at.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return {'version': 1, 'repo': 'Carneteg/Project-Zeus', 'base': 'main',
+            'pr': nr, 'head_sha': head, 'merge_sha': sha, 'merged_at': at}
+
+
 def bedom(gh, sha, nr, pr):
     """Bedömningen som skickas som p_auto. auto är true bara när alla villkor håller; varje fel ger skäl."""
     skal = []
@@ -404,6 +433,9 @@ def kor(gh, zeus, sha, utan_auto=False):
     if utan_auto:
         auto["auto"] = False
         auto.setdefault("skal", []).append(UTAN_AUTO_SKAL)
+    # Preserve authority evidence even if quality assessment failed. The DB
+    # still checks quality separately; identity alone never authorizes a merge.
+    auto['merge_identity'] = None if utan_auto else merge_identity(pr, nr, sha)
     zeus.rapportera(sha, nr, login, auto)
     return "%s: PR #%d (mergad av %s) rapporterad, %s" % (
         sha[:7], nr, login or "okänd",
