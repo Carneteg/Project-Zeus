@@ -86,7 +86,10 @@ def _anthropic_tools():
     """Our TOOLS list is written in the OpenAI function shape. Convert once:
     name/description carry over, `parameters` becomes `input_schema`."""
     converted = []
+    allowed = RUN_CONFIG.get("allowed_tool_names")
     for tool in TOOLS:
+        if allowed is not None and tool["name"] not in allowed:
+            continue
         converted.append({
             "name": tool["name"],
             "description": tool["description"],
@@ -2011,7 +2014,8 @@ def _run_agent(
     model_client=None,
     max_verify_attempts=None,
     verification_evidence=None,
-    max_summary_lines=None
+    max_summary_lines=None,
+    allowed_tool_names=None,
 ):
     """Run one task.
 
@@ -2040,6 +2044,10 @@ def _run_agent(
         Optional limit on non-blank lines in the finish_task summary, set by
         the worker when the goal asks for one. Checked in code before the
         verifier; see SUMMARY_LINE_RETRIES.
+    allowed_tool_names:
+        Optional trusted per-run restriction, applied to both the model's
+        tool definitions and dispatch before any safety/approval handler.
+        It grants no authority; existing tool policies still apply.
     """
 
     if approval_handler is None:
@@ -2054,6 +2062,8 @@ def _run_agent(
     RUN_CONFIG["model"] = (model or "").strip() or None
     RUN_CONFIG["effort"] = (effort or "").strip() or None
     RUN_CONFIG["client"] = model_client
+    allowed_tool_names = (None if allowed_tool_names is None else frozenset(allowed_tool_names))
+    RUN_CONFIG["allowed_tool_names"] = allowed_tool_names
     try:
         verify_limit = (MAX_VERIFY_ATTEMPTS if max_verify_attempts is None
                         else int(max_verify_attempts))
@@ -2271,7 +2281,7 @@ def _run_agent(
         print("DECISION:", call.name, "ARGS:", args)
         emit("decision", {"step": step, "action": call.name, "args": maskera(args)})
 
-        if call.name == "finish_task":
+        if call.name == "finish_task" and (allowed_tool_names is None or call.name in allowed_tool_names):
             lines = [x for x in str(args.get("summary") or "").splitlines() if x.strip()]
             if summary_line_limit and len(lines) > summary_line_limit:
                 if task_state["summary_line_rejections"] < SUMMARY_LINE_RETRIES:
@@ -2395,7 +2405,11 @@ def _run_agent(
             }
 
         print("ACT")
-        denied = tool_policy(call.name, args) if tool_policy else None
+        if allowed_tool_names is not None and call.name not in allowed_tool_names:
+            denied = {"success": False, "blocked": True,
+                      "message": "Verktyget ingår inte i uppdragets läs- och rapportläge. Rapportera via finish_task.summary."}
+        else:
+            denied = tool_policy(call.name, args) if tool_policy else None
         result = denied if denied is not None else execute_tool(call.name, args, approval_handler)
         error_info = classify_error(result)
 
