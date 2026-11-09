@@ -213,15 +213,15 @@
     "262",
     "264",
     "265",
-    "267"
+    "267",
+    "272"
   ],
   "ej_i_drift": [
     "131",
     "222",
     "266",
     "269",
-    "270",
-    "272"
+    "270"
   ],
   "driftordning": {
     "129": "Ursprungliga 129 struken 2026-11-05 (Tobias: \"okey, städa migrationerna\"); filen ligger i supabase/migrations/strukna/ som historik och körs aldrig. Kolumnerna cache_las_tokens och cache_skriv_tokens finns redan i drift sedan 2026-10-26 (Supabase-migration 20261026051246 / repair_vaxel_cache_columns_129) och 129:s uppdateringsgrind är ersatt av 146, 163 och 164. 129_repair_vaxel_cache_columns.sql har samma satser som den driftsatta reparationen (bara kommentaren överst skiljer); den är inte idempotent och ska inte köras igen.",
@@ -326,7 +326,7 @@
     "267": "C-listad: smalt läskvitto för Zeus-uppdrag. Ny ägar-/server-RPC, befintlig ägarspärr oförändrad. Kräver 253 och 261, separat granskning, isolerade behörighetsprov och godkänd installation. Edge-mäklarens OIDC-identitet måste konfigureras separat. Ej i drift. Tobias drift-ja 2026-11-08: ”jag överskrider granskningen, sätt i produktion”, registrerat i DRIFT_JA.json. Advisors väntas bli 15/0/155/1 från 15/0/154/1 (+1 authenticated-definer med ägar-/serversessionsvakt). Driftsatt 2026-11-08 09:39 UTC av zeus-drift-godkand med Carneteg ja i supabase/migrations/DRIFT_JA.json, run 42468051485, från main 1acba93a, som Supabase-migration 20261108093926 / 267_drift_laskvitto. Markör zeus.drift_ja: '267 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 42468051485'. Lagrad md5 c2669b9ca959bbdf1319c7256bd1ddb1 = markörraden plus filen utan sista radbrytning. Torrkörning: rader: *** 2 *** 0 *** / zeus_selftest_kontrollkvitto_267 6/6. Självtest i drift: zeus_selftest_kontrollkvitto_267 6/6. Advisors 15/0/155/1. Kvitto: docs/reviews/MIGRATION-267-DRIFT-2026-11-08.md. DDL-vakten (253) gjorde körningen till ett incidentärende: inget gällande ja på drift_migration.",
     "269": "Kräver 261 och 266. Terminala utredningar blir idempotenta ägarfrågor, även utan byggorder; befintligt svep tar historiska slutstopp utan modellanrop. Ingen höjd försöksgräns eller budget. C-listad: Gemini på exakt head, full CI, isolerad Supabase-gren, rollback-prov och Tobias produktions-ja krävs. Ej installerad.",
     "270": "Kräver 237/265. Stoppvakten gör saknad rapport till en synlig ägarfråga, reparerar en saknad Proceed-fråga för befintlig rapport, och endast riktigt ägar-ja beställer ny baslinje via befintlig ägarfunktion. Ingen modellstart vid installation. Gemini-granskning, full CI, Supabase-gren, rollback-prov och Tobias drift-ja krävs. Ej installerad.",
-    "272": "Befintlig Cockpits tre väntelägen. Återanvänder infoärenden och osvarade manuella mergefrågor via smal service_role-RPC. Kräver 253. Inga mandat, RLS-policyer, nycklar, budget eller arbetsförsök ändras. Nyckelfri GitHub-läsning verifierar fyra obligatoriska CI-kontroller och Geminis faktiska exakta head. Skyddad merge sker manuellt av Tobias; godkännandets svar skrivs aldrig av synken. Saknat köärende återskapas först med färdigt underlag; befintligt ja återanvänds bara för samma head. Resultat verifieras mot merge-commitens CI, aldrig mot enbart merged_at. Gemini och full CI, Supabase-gren, rollback-torrkörning, ägarmerge och drift-ja krävs. Ej installerad.",
+    "272": "Befintlig Cockpits tre väntelägen. Återanvänder infoärenden och osvarade manuella mergefrågor via smal service_role-RPC. Kräver 253. Inga mandat, RLS-policyer, nycklar, budget eller arbetsförsök ändras. Nyckelfri GitHub-läsning verifierar fyra obligatoriska CI-kontroller och Geminis faktiska exakta head. Skyddad merge sker manuellt av Tobias; godkännandets svar skrivs aldrig av synken. Saknat köärende återskapas först med färdigt underlag; befintligt ja återanvänds bara för samma head. Resultat verifieras mot merge-commitens CI, aldrig mot enbart merged_at. Gemini och full CI, Supabase-gren, rollback-torrkörning, ägarmerge och drift-ja krävs. Ej installerad. Driftsatt 2026-11-09 05:34 UTC av zeus-drift-godkand med Carneteg ja i supabase/migrations/DRIFT_JA.json, run 42567985710, från main 3efbfd2d, som Supabase-migration 20261109053404 / 272_cockpit_atgarder. Markör zeus.drift_ja: '272 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 42567985710'. Lagrad md5 724504b47fecba571eedeecfc1305d19 = markörraden plus filen utan sista radbrytning. Torrkörning: rader: *** 1 *** 0 *** / zeus_selftest_cockpit_atgarder_272 2/2. Självtest i drift: zeus_selftest_cockpit_atgarder_272 2/2. Advisors 15/0/155/1. Kvitto: docs/reviews/MIGRATION-272-DRIFT-2026-11-09.md. DDL-vakten (253) gjorde körningen till ett incidentärende: inget gällande ja på drift_migration.",
     "039": "Driftsatt 2026-11-06 kl. 05:21 UTC tillsammans med 234 (direkt efter). Lagrad md5 b03ff1212089205fbf46a90f13318930 (md5 över filen utan avslutande radbrytning; markörraden ligger före i lagrad SQL)."
   }
 }
