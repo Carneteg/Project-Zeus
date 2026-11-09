@@ -112,3 +112,18 @@ OK fel vid riktad loggläsning märks ofullständigt
 OK bekräftat tom källa är komplett
 38 tester godkända
 ```
+
+## Governance – rootens återkontroll av samma befintliga prov
+
+```text
+test_required_invariants (test_governance_contract.GovernanceContractTests.test_required_invariants) ... ok
+test_runtime_embeddings_are_exact_contract_bytes (test_governance_contract.GovernanceContractTests.test_runtime_embeddings_are_exact_contract_bytes) ... ok
+test_unenforced_gates_are_explicit (test_governance_contract.GovernanceContractTests.test_unenforced_gates_are_explicit) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK
+```
+
+Kommando: python3 -m unittest discover -s tests -p test_governance_contract.py -v, i verifierad snapshot. Detta är samma tre fall, inte ytterligare tre unika tester.
