@@ -1,0 +1,104 @@
+{
+  "source_sha": "3efbfd2d0a38e5c85bde8609213371917fe34c9d",
+  "branch": "codex/recover-m1-analysis-20261109",
+  "reports": [
+    {
+      "file": "M1_2_SKILLS.md",
+      "content_sha": "cfe0a6a9324b23b0d70fe0cd07ba8ed0493ec02d",
+      "sha256": "e3a38441449badc8468d10f13d0e3e837e71b1f3af1f177e1c5ca8909ff3a534",
+      "commit": "4010199ec5110a998697dfbd6bb6223f55d0640b",
+      "readback": true
+    },
+    {
+      "file": "M1_3_GOVERNANCE.md",
+      "sha256": "2d262bf3067233113a2e4e102143e06ce20b4e2ca3413f5ea5bff61732b9f302",
+      "content_sha": "47e2cf1f645e0311c976c371625812b1054f0940",
+      "commit": "5ef8cdcbe9ec89be7d1ba28cac6a1d2e31b1b4e9",
+      "readback": true
+    },
+    {
+      "file": "M1_4_COCKPIT.md",
+      "sha256": "9f7a59a286d4ca5850e6d49b86b9e6206edb2e6d19e8ddec0d3805d0571453c2",
+      "content_sha": "7db1d38e772576d506dcb3eb26f3075d7fe8286b",
+      "commit": "59c688609b718fa01dc8dcf597d5fc66ed70d3e1",
+      "readback": true
+    },
+    {
+      "file": "M1_1_AGENTS.md",
+      "sha256": "c1cfcde5e2e9daf55d1d521632f66e9c655dd1497b6bd7afe81edd0a5161032f",
+      "content_sha": "8e5c89baa49f0cd11e16fa24db914b5c6eb9ce99",
+      "commit": "879c8de399ee3df9a037b94da86be55a32530a8d",
+      "readback": true
+    },
+    {
+      "file": "M1_ZEUS_BASELINE.md",
+      "sha256": "0ba5512fbffdae93bffe0a3a976e391bafa9456929df315bf89bf8aa85693bb1",
+      "content_sha": "d7d2d23ab0273545eece47d7ebd18cf5b4677a5d",
+      "commit": "5a4478f7c6de2d021b55c27e0e7a5c500951c16e",
+      "readback": true
+    },
+    {
+      "file": "M3_A_SUPERPOWERS_ORCA.md",
+      "sha256": "ab7c64cc130b26e8c9d3dcb090e198ee45264d5f3fe93161f46d2597da8f4f19",
+      "content_sha": "9e3d6cd0f1c43fe249e75b8912cdb4e8cf530a47",
+      "commit": "b9f83962e7a612a5fcaeda0a3fcfcc7f2d9384a0",
+      "readback": true
+    },
+    {
+      "file": "M3_B_LANGGRAPH_DIFY.md",
+      "sha256": "e1e4d4592c9f810c3610a6cd758c82c254aec2c67bf7855666bdf7486d7a3efc",
+      "content_sha": "a0b0a8c6494dfd6acabc0fbf413139b684a8edf0",
+      "commit": "7c343f8c39966bf733552f8a843949ba22dcd981",
+      "readback": true
+    },
+    {
+      "file": "M3_C_APIS_N8N.md",
+      "sha256": "0cf9dd862dfc283ca0380928ce7ef92c39a64a07e9366c5ff01f6114f1e63d32",
+      "content_sha": "c93cf6af8f6ee5f6f25ba91255078c94719f52c6",
+      "commit": "f732039ad4b1df07e2b88f4a62d8883598a1bd23",
+      "readback": true
+    },
+    {
+      "file": "M2_PAPERCLIP_ANALYSIS.md",
+      "sha256": "8cdf23ae34eda63365f9db0d13f665333deaf7d857a1f9cb929a41d27b1d7bf9",
+      "content_sha": "f7bef239d868ccb6abe1ec655260d63d35583a7a",
+      "commit": "7b039efdd04134c88f9ec55d730c974e7ec5efc2",
+      "readback": true
+    },
+    {
+      "file": "M3_REPOSITORY_REVIEWS.md",
+      "content_sha": "40c0bd2be20c3a4a0ec9288fdaf1b6f13b4cfd6a",
+      "commit": "35c72ef881dbfaa59574d2d837ec7e8f6bf02b33",
+      "readback": true,
+      "sha256": "8e1e35c7b4710693adbac168d84722f4712bc39e46fe3b38fe2193f0d78eb63f"
+    },
+    {
+      "file": "M4_ARCHITECTURE_COMPARISON.md",
+      "content_sha": "24f52c0c043d427fe4be1b4c651411d091cb2d68",
+      "commit": "b75b309c05872c9dc771c448fff8ddbab939db3b",
+      "readback": true,
+      "sha256": "3b94708ce20effb2cb57011c9be34bf92bee85cdaf2140b02b4c5a19b5ca5448"
+    },
+    {
+      "file": "M5_REUSE_PRIORITIES.md",
+      "sha256": "90056fb7399ef46b04a191569774db523bc642b3a942de8ff0344e78ad76784b",
+      "content_sha": "e06161062919dd323b4fc8b285f64d2f766b8d07",
+      "commit": "1c7dc45728f14275b8859538602425f7ada15b06",
+      "readback": true
+    },
+    {
+      "file": "M6_PEER_CHECK.md",
+      "sha256": "eb71749ea0ab80ed04e3d163da8a2c0d7dda4eb666f56d409a5ee3469c21ee23",
+      "content_sha": "c5a8b20c71d90f58e8127c060ed1ce43cc3a0c91",
+      "commit": "60ab22a26a5ae839e0971cbe577e26288138d49b",
+      "readback": true
+    },
+    {
+      "file": "M6_FINAL_RECOMMENDATION.md",
+      "content_sha": "4bd684759f9bf84bf63f9e8493b026a888c131b4",
+      "commit": "1caa2e602cb9156fe4820b8f58ed2ce1e751af0a",
+      "readback": true,
+      "sha256": "5d724254d0a1bbd6743bad5215c8e5ab7dcd4bf1aeabe28299889d1e5fe7b57e"
+    }
+  ]
+}

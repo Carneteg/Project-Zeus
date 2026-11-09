@@ -1,12 +1,29 @@
 # Project Zeus
 
+## GitHub-länkintag och selektivt återbruk — under utveckling
+
+`cloud/repo_aterbruk.py` förbereder skrivskyddad läsning vid låst commit,
+beslutsutfall och ett isolerat importförslag utan skrivning eller körning.
+Det är ännu inte kopplat till Beställ, databasen eller appen Zeus byggare i drift.
+[Tolv förberedda bedömningar](docs/scouting/GITHUB-LANKINTAG-2026-11-08.md)
+finns i det befintliga referensregistret; inga kandidater är importerade eller
+ägarbesvarade. [Leveranskontraktet](docs/specs/GITHUB-LANKINTAG.md) skiljer lokala
+prov från återstående driftkrav. Scoutens #559 och självbyggets vakt återanvänds;
+ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
+
+> **Utredningsunderlag, testgren 2026-11-09 (ej driftsatt):** Rättningen under #688 binder
+> mergeutredningens kod och diff till incidentens exakta PR och merge-SHA. En färdig rapport
+> betyder inte verifierad leverans. Saknat underlag ger VÄNTA utan ett blint modellförsök.
+> Se [avgränsning och verifiering](docs/specs/UTREDNING-UNDERLAG.md). Merge och drift återstår;
+> #652:s revisionsavvikelse är öppen. Ägaren har nu beställt merge/drift av kontrollerade leveranser.
+
 > **Leverantörsfel, byggd rättning 2026-11-08 (ej driftsatt):** Växeln bevarar saldofel (402), nyckelfel
 > (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
 > utredningsförsök vid dessa säkra avvisningar; befintligt databassvep väljer nästa modell inom samma
 > försöksgräns. Vanliga 429-fel behåller ordinarie väntande återförsök. Merge, oberoende granskning,
 > publicering av Växeln och nytt liveprov återstår. Inga krediter fylls på och inga nycklar ändras.
 
-> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 10 000 kr i månaden (migration 255), är det enda penningtaket.
+> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 5 000 kr i månaden (ägarbeslut 2026-11-08), är det enda penningtaket.
 >
 > **Styrande uppdrag: [Zeus v2.0](docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version, och AUTONOMI.md före båda.
 
@@ -26,6 +43,7 @@ Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKV
 
 **Uppdaterad 2026-11-07.** Sektionen beskriver vad som körs och finns, och uppdateras i samma PR som ändringen; den får aldrig beskriva något som inte längre finns. Planen, alltså vad som väntar på vem och nästa steg, står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).
 
+- **Incidentutredarens modellval 266:** i drift 2026-11-08 06:04 svensk tid. Slutgrenprov 8/8 och fyra mutationer; produktionstorrkörning och efterprov 266 8/8 + 261 16/16, advisors oförändrade. Ingen historisk incident återstartad. Se [driftkvittot](docs/reviews/MIGRATION-266-DRIFT-2026-11-08.md).
 - **I drift:** Supabase-kontrollplanet, molnexekveringen och Kommandobryggan på Vercel. PC:n behövs inte för molnkörningar. Migration 212 för säkra parallellbyggen är installerad och verifierad enligt STATUS.json. Inget projekt är live och ingen intäkt är verifierad.
 - **Driftmätning 218:** installerad 2026-11-04, självtest 7/7. Det nya måttet för körning på begäran börjar 2026-11-05; tidigare dygn behåller pulsmåttet. Manuellt hälsoprov och schemaproven 4 november kl. 09:30 och 09:40 svensk tid var utan hinder. Första avslutade dygnet är ännu inte verifierat. Se [driftkvittot](docs/reviews/MIGRATION-218-DRIFT-2026-11-04.md).
 - **Prognos och export 219:** installerad 2026-11-05, självtest 3/3, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-219-DRIFT-2026-11-05.md).
@@ -67,7 +85,7 @@ Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKV
 
 **Modellväxeln är en kärnfunktion:** modellval ska väga kvalitet, faktisk kostnad och tid per uppgift. Betalda modellsteg ska gå genom samma budgetkontroll och loggning.
 
-**Budget:** totaltaket för all förbrukning är **10 000 kr i månaden** (`budget.manadstak_totalt_sek`; Tobias 2026-11-06, migration 255) och står kvar oförändrat (Tobias 2026-11-07). Sedan migration 252 kom i drift 2026-11-07 är totaltaket det enda penningtaket i databasen, även för molnkörningar och Zeus egen cell: taken per order, plan, cell och körning, uppdragets och arbetsytans budget i växeln, modellernas månadstak och budgetfrågorna stoppar inte längre, och `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara information. Kvar är skyddet mot loopar, takt-larmet 500 kr i timmen (`zeus.takt_larm_sek_per_timme`, bara ett meddelande) och nödstoppet. Tobias ramar 2026-11-07: Codex-ordrarna #603 och #610 har tillsammans en egen ram på högst **2 500 kr**, och den första piloten, i projektet Polymorphic, högst cirka **300 kr**; båda ryms under totaltaket. Zeus höjer en budget själv bara inom cellens och planens ram; totaltaket höjer bara Tobias (AUTONOMI.md).
+**Budget:** totaltaket för all förbrukning är **5 000 kr i månaden** (`budget.manadstak_totalt_sek`; Tobias 2026-11-08: ”Ändra budget permanent till 5000”). Värdet är sparat i produktion 2026-11-08 05:11:38 UTC och återläst som 5000. Ändringslogg b81712af-0762-407b-b286-8a02f3dfb0c2 visar 10 000 → 5 000. Det ersätter både äldre chattinstruktioners 500 kr och 255:s tidigare 10 000 kr; inga övriga skyddsregler ändras. Sedan migration 252 kom i drift 2026-11-07 är totaltaket det enda penningtaket i databasen, även för molnkörningar och Zeus egen cell: taken per order, plan, cell och körning, uppdragets och arbetsytans budget i växeln, modellernas månadstak och budgetfrågorna stoppar inte längre, och `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara information. Kvar är skyddet mot loopar, takt-larmet 500 kr i timmen (`zeus.takt_larm_sek_per_timme`, bara ett meddelande) och nödstoppet. Tobias ramar 2026-11-07: Codex-ordrarna #603 och #610 har tillsammans en egen ram på högst **2 500 kr**, och den första piloten, i projektet Polymorphic, högst cirka **300 kr**; båda ryms under totaltaket. Zeus höjer en budget själv bara inom cellens och planens ram; totaltaket höjer bara Tobias (AUTONOMI.md).
 
 **Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton och domäner skapar Tobias, och första avtalet per projekt kräver hans ja. Ändringar i Zeus egen kod mergas enligt BK-A i AUTONOMI.md; ändringar i Zeus regler kräver hans klick. Produktkod får publiceras inom projektets mandat efter hans första ja per projekt. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 

@@ -206,6 +206,14 @@
           "description": "247: bara i klassen typat_beslut, och krävs där. Ett JSON Schema (draft 2020-12) för beslutet: type object, additionalProperties false, required = alla egenskaper (1–20), varje egenskap type string med description (frågan) och oneOf med 2–50 {const, description} (de tillåtna värdena). Det är exakt vad Jevs frågetyp choice kan uttrycka; annat nekas med ogiltigt_anrop. messages är då exakt ett user-meddelande med kontexten som text; system, tools, tool_choice och output_config tas inte emot. Jev skriver aldrig kod och validerar aldrig uppdrag eller andras utdata (docs/specs/MODELLROLLER.md)."
         }
       }
+    },
+    "recovery_probe_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Service-only one-use database claim for a fixed synthetic recovery probe. No task payload is used."
     }
   },
   "allOf": [
