@@ -1,5 +1,11 @@
 # Project Zeus
 
+> **Aktuella roller:** Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
+> Andra modeller får avgränsade uppdrag med verifierad mottagning och en skrivägare per fil.
+> Claude gör läsgranskningar när de beställs; inga äldre rolltexter startar stående pass.
+> [Riskbaserad kvalitet](docs/zeus/KVALITET.md) enligt #681 gäller: AI-granskning är frivillig,
+> intern verifiering märks som intern och befintliga säkerhets-, budget- och ägargrindar består.
+
 ## Objektivt modellval och rättvis kö — kandidat, inte driftsatt
 
 Ägarens P1-uppdrag 2026-11-09 genomförs i befintlig Växel, byggkö och Cockpit. Kandidaten jämför verifierad rollförmåga, godkänd kvalitet, förväntad kostnad och belastning samt sparar urvalsskäl. Migration 278–280 är inte i drift; slutbeviset med tre samtidiga uppdrag på två leverantörer återstår. [Ändringar, testbevis och införandegrindar](docs/reviews/MODELLFORDELNING-PARALLELLITET-2026-11-09.md).
@@ -112,7 +118,7 @@ nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 | `safety_v2.py` | Semantisk säkerhetsgrind: GREEN / RED (kräver godkännande) / BLOCKED (aldrig, inte ens med godkännande) |
 | `worker_v1_2.py` | Hämtar uppdrag ur Supabase, kör agenten, relayar godkännanden, rapporterar kostnad och förmågor |
 | `browser_controller.py` | Persistent Chromium (Playwright), text-/etikettbaserad interaktion |
-| `sites-admin/index.html` | Kommandobryggan, ägarens adminyta på Vercel från main (`https://project-zeus-sites-admin.vercel.app`): portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden. Ägs av Claude sedan 2026-10-18 |
+| `sites-admin/index.html` | Kommandobryggan, ägarens adminyta på Vercel från main (`https://project-zeus-sites-admin.vercel.app`): portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden. Codex samordnar nuvarande filägarskap; äldre Claude-ägarskap är historik |
 | `admin/index.html` | Den gamla Vercel-adminen, samma funktioner. Låses när Kommandobryggan klarar allt |
 | `docs/SAMARBETE.md` | Vem gör vad (ägaren, ChatGPT, Claude, Board OS), reglerna och passloggen |
 | `ship/` | Tidigare publiceringsyta. Produktpublicering enligt v2.0 beskrivs i `docs/projekt/INSTALLATION.md`; Zeus-repot förblir privat |
@@ -134,7 +140,7 @@ bredvid filen (aldrig mot drift samtidigt som molnet är på: en exekverare åt 
 
 Full genomgång: `OPERATIONS.md`.
 
-Migrationer i drift: Claude startar `zeus-drift-godkand.yml` med numret. Det körs bara om numret står i
+Migrationer i drift: den utsedda operatören startar `zeus-drift-godkand.yml` med numret inom befintligt mandat; Codex samordnar. Det körs bara om numret står i
 `supabase/migrations/DRIFT_JA.json` (Tobias ja per migration), från main, och ingen väntar på ett godkännande i
 GitHub. Därefter torrkörning, apply, kontroller och kvitto-PR:
 [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).

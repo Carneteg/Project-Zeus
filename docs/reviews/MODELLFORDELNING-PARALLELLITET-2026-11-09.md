@@ -4,7 +4,7 @@
 #681:s riskbaserade kvalitet och befintliga säkerhets-/införandegrindar består.
 Återbruk: #688:s verifierade routing-/köanalys, #675:s installerade återhämtningsväg273,
 #649:s rollrättning (samlad i #695), #659:s driftkedja och #681:s kvalitetsbeslut.
-Bas: `f6165a59886bbd29c674cf8e792c247d0623a400`.
+Ursprungsbas: `f6165a59886bbd29c674cf8e792c247d0623a400`. Slutkandidaten sammanförs normalt med main `72c7a5a` (#695); båda dokumentationsspåren bevaras.
 
 **Detta är byggd testkod, inte slutacceptans, merge, installation eller livebevis.**
 Inga betalda modellanrop, produktionsskrivningar eller nya projekt görs av detta ändringspaket.
