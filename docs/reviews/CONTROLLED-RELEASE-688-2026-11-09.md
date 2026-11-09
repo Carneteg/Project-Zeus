@@ -72,3 +72,7 @@ Qodo fann därefter ett verkligt High i273:s advisorförväntan och ett Medium i
 Edge:s tidiga operation-gate-nej. Båda är reproducerade och rättade i samma
 leveransgren; [prov och begränsningar](ADVISOR-273-692-2026-11-09.md). Ny exakt-head
 CI krävs. Ingen av de tidigare gröna körningarna återanvänds som nytt slutkvitto.
+
+## Genomfört införande
+
+#692 mergad som6b75392c3ba24169fd00b47ef65a2314fd5b6819. DB273–276 och Växeln23 är installerade och återlästa. [Faktiskt driftkvitto](MIGRATION-273-276-DRIFT-2026-11-09.md) ersätter vänteläget ovan; Vercels fulla produktionsverifiering och historiska revisionen återstår.

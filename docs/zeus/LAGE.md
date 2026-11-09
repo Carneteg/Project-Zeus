@@ -32,14 +32,10 @@ Claude ACK på c5f05ff finns i #642 kommentar 6716012213; merge 9568445 är veri
 Driften gjordes direkt via Supabase MCP; ingen Actions-körning påstås, och DRIFT_JA-registret kompletteras efteråt.
 [Kvitto](../reviews/MIGRATION-266-DRIFT-2026-11-08.md). Tidigare vänteläge nedan är daterad historik.
 Nästa rotorsak och verkligt modellutfall efter 266 återstår; systemet är inte därmed friskförklarat.
-## Pågående kontrollerat införande — 2026-11-09
+## Kontrollerat införande — 2026-11-09
 
-Tobias har beställt merge och drift av alla kontrollerade kandidater. #686 är
-mergad som67ed0de;274–276 är ännu inte produktionsinstallerade. Befintliga
-#650/#651/#672/#675/#677/#680/#691 sammanförs och provas på aktuell main före
-nästa skyddade merge. #652:s historiska revisionsärende hålls öppet.
-[Scope, prov och införandeordning](../reviews/CONTROLLED-RELEASE-688-2026-11-09.md).
-Inget helt produktionskvitto eller ny generell säkerhets-/budgetlättnad påstås.
+#686 och #692 är mergade. Databas273–276 och Växeln23 är installerade från main6b753; exakta SQL-hashar, produktionsprov och Edge-källparitet är återlästa. Vercels GitHub-status säger att sites-admin-bygget är klart, men full produktionsläsning/aliasverifiering återstår på grund av anslutningens403/404. #652:s historiska revisionsärende och egna DDL-avvikelser hålls öppna. M1/M6 är inte slutkvitterade.
+[Driftkvitto](../reviews/MIGRATION-273-276-DRIFT-2026-11-09.md).
 
 ## Ägarbeslut om budget — 2026-11-08
 
