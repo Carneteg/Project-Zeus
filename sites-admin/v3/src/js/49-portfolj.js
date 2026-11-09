@@ -77,7 +77,8 @@ function pfHalsa(p,r,ljus,dig){
 }
 const PF_HALSA_CHIP={avslagen:'',fastnat:'fel','behover-dig':'hog',pagar:'projekt'};
 // Budget bygge ur förloppet: förbrukat av budget. Utan förlopp är budgeten okänd, inte 0.
-function pfBudgetText(r){
+function pfBudgetText(r,p){
+ if(p?.slug==='project-zeus')return 'Delar totaltaket';
  if(!r||!Number.isFinite(Number(r.budget_bygge_sek)))return 'okänt';
  return kr(Number(r.forbrukat_bygge_sek||0))+' av '+kr(Number(r.budget_bygge_sek));
 }
@@ -162,7 +163,7 @@ function pfRadHtml(p,d){
   +'<td class="pf-namn"><a href="'+pfHref(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
   +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text"><b>'+esc(p.phase||'Fas okänd')+'</b>'+(dagar!==null&&Number.isFinite(dagar)?' i '+dagar+' '+(dagar===1?'dag':'dagar'):'')+'</span></td>'
   +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')+'</td>'
-  +'<td class="num">'+esc(pfBudgetText(r))+'</td>'
+  +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
   +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
   +'<td class="pf-nasta'+(nasta.du?' du':'')+'">'+esc(nasta.text)+(p.keep_alive_reason?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
@@ -178,13 +179,13 @@ function pfProjRad(p,r){
  const dod=p.status==='dödad',paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
  const farg=dod||paus?'':PF_FASFARG[p.phase]||'moln';
  const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:[PF_FASKLASS[p.phase]||'bygge',p.phase||'Fas okänd'];
- const budget=r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
+ const budget=p.slug!=='project-zeus'&&r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
  const andel=budget?Math.max(1,Math.min(100,Math.round(100*forb/budget))):null;
  return '<a class="projrad'+(dod?' dodad':still?' stillast':'')+'" href="'+pfHref(p.id)+'">'
   +(dod||paus?'<span class="mc-puls vilar" aria-hidden="true"></span>':'<span class="mc-puls '+(still?'du':farg)+'" aria-hidden="true"></span>')
   +'<span class="namn">'+esc(p.name||'Namnlöst projekt')+'</span><span class="faschip '+chip[0]+'">'+esc(chip[1])+'</span>'
   +'<span class="stapel" role="img" aria-label="'+(andel==null?'Budget okänd':andel+' procent av byggbudgeten')+'"><i class="'+(still?'varning':dod||paus?'dampad':farg)+'" style="width:'+(andel==null?0:andel)+'%"></i></span>'
-  +'<span class="belopp">'+(budget?esc(kr(forb))+' / '+esc(krHel(budget)):'budget okänd')+'</span></a>';
+  +'<span class="belopp">'+(p.slug==='project-zeus'?'Delar totaltaket':budget?esc(kr(forb))+' / '+esc(krHel(budget)):'budget okänd')+'</span></a>';
 }
 function pfMissionControl(d,alla,radFor){
  const aktiva=alla.filter(p=>p.status==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));

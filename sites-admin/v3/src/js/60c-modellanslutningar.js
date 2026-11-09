@@ -105,7 +105,7 @@ async function maAction(id,action){
   if(session.error||session?.data?.session?.user?.id!==owner){maClear();return;}
   const {data,error}=await client.rpc('zeus_modellanslutning_atgard',{...pending.payload});
   if(epoch!==maState.epoch||client!==sb)return;
-  const rejected={invalid:'Uppgiften är ogiltig. Kontrollera fälten och försök igen.',reset_in_past:'Återställningstiden har passerat. Ange en tid framåt.',stale_version:'Anslutningen ändrades. Läs det nya läget och skicka åtgärden igen.',paused:'Anslutningen är pausad. Återaktivera den innan du begär kontrollprov.',reconciliation_required:'Osäker kostnad eller verkställighet måste stämmas av före kontrollprov.'};
+  const rejected={missing_connection:'Anslutningen saknar giltig åtkomst. Kontrollera API-inställningarna före ett nytt prov.',invalid:'Uppgiften är ogiltig. Kontrollera fälten och försök igen.',reset_in_past:'Återställningstiden har passerat. Ange en tid framåt.',stale_version:'Anslutningen ändrades. Läs det nya läget och skicka åtgärden igen.',paused:'Anslutningen är pausad. Återaktivera den innan du begär kontrollprov.',reconciliation_required:'Osäker kostnad eller verkställighet måste stämmas av före kontrollprov.'};
   if(!error&&data?.id===id&&data.request_id===pending.payload.p_request_id&&data.accepted===false&&Object.hasOwn(rejected,data.reason)){
    maState.pending.delete(id);maState.messages.set(id,rejected[data.reason]);maState.serial++;maState.inflight=null;await maRead();return;
   }

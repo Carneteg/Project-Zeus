@@ -29,3 +29,16 @@ Modulen 60c och dess CSS är separata från #674:s pågående Cockpitändring. G
 Kompletterande säkerhet: nyckelbevis binds även till nyckelns ändringstid, en ny incident efter återhämtning får egen försöksserie, schemat upptäcker utgångna prov utan att beställa en ny betald körning, och historiska reservkvitton visas inte som pågående arbete.
 
 Qodo granskade 910c422 (kommentar 6726076191). Fem fynd är åtgärdade för omgranskning: osäker kostnad stoppar samma logiska operation medan andra identifierade uppdrag kan använda reserv; rollbevis kan återanvändas över behöriga arbetsytor; definitiva fel i ägaruppgifter frigör formuläret; avstängd funktion och borttagna vägar kan inte starta eller fortsätta ett prov. Ett fel utan kostnadsuppgift är fortfarande osäkert och får aldrig bokföras som noll. Qodos faktiska underliggande modell/leverantör har inte bekräftats; någon oberoende slut-ACK finns inte.
+
+
+## Fortsättning 2026-11-09
+
+Sammanfogad med main `3efbfd2d0a38e5c85bde8609213371917fe34c9d`, inklusive #674. Både migration 272 och 273 behålls i statusfilen och åtkomstkontrakten sammanfogas. Genererade sidor byggda från förenade källor.
+
+Ett definitivt `missing_connection`-avslag från ägar-RPC:n frigör nu formuläret och förklarar att åtkomst saknas. Tidigare låstes kortet som om begärans utfall var okänt. Nytt regressionsprov misslyckades före rättningen och passerar efteråt; paus går därefter att begära med nytt begäran-ID. Osäkra transportutfall behåller sin tidigare spärr.
+
+Lokalt efter sammanfogning: 131/131 HTTP-/bokföringsprov, 32/32 anslutningsklientprov och befintliga Cockpit-/sanningsprov passerar. Python körde 141 fall: 131 passerade, fyra schemavalideringar och sex browserfall hoppades över eftersom jsonschema/Playwright saknas här; de måste verifieras i CI på nya head. Inget lokalt överhoppat prov räknas som grönt.
+
+Supabase-grenen `codex-recovery-273-validation` (`xzsdvsithlicemrptfzh`) finns nu, skapad 2026-11-08 22:50 UTC efter föregående kvitto. Läsning visar migrationshistorik till 217, inga hemligheter eller uppdrag, samtliga cronjobb inaktiva. Försök att fortsätta med oförändrad 218 avvisades atomiskt: befintlig vy har `elpris_ok` där 218 vill införa `exekverare_lage` (42P16). Det är en äldre återspelningskonflikt i testgrenens bas, inte ett godkänt 273-prov. Inga säkerhetsgrindar ändrades för att passera den. 273-/rollback-prov i Supabase återstår; ingen produktion har ändrats.
+
+Denna fortsättning utfördes av OpenAI Codex, utan nya underagenter eller externa modellprov. Ingen oberoende slut-ACK på den nya sammanfogningen finns ännu.

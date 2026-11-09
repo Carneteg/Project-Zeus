@@ -26,10 +26,10 @@ function kartaAuditFel(a,namn){
    'Öppna Växeln och leverantörer och byt nyckeln som är markerad med fel nyckel. Claude ser aldrig nyckelvärdena.',
    [{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],'Stäng av leverantören med fel nyckel tills jag har bytt den.');
   case 'molnet':return f('Molnkörningarna senaste dygnet: '+b+'. Mer än hälften misslyckades.',
-   'Öppna Läge och drift och läs orsaken till de misslyckade körningarna. Är det samma orsak flera gånger, be Claude rätta den.',
+   'Öppna Läge och drift och läs orsaken till de misslyckade körningarna. Är det samma orsak flera gånger, be Codex rätta den.',
    [{t:'Öppna Läge och drift',h:'#zeus'}],'Ta reda på varför molnkörningarna misslyckas och rätta det.');
   case 'sjalvtester':return f('Självtesterna i databasen är inte gröna: '+b+'.',
-   'Öppna Läge och drift och se vilken funktion som är röd under Stabil körning och självtester. Be Claude rätta den.',
+   'Öppna Läge och drift och se vilken funktion som är röd under Stabil körning och självtester. Be Codex rätta den.',
    [{t:'Öppna Läge och drift',h:'#zeus'}],'Rätta självtestet som är rött.');
   case 'budget':return f(cell+' har förbrukat mer än byggbudgeten: '+b+'.',
    'Höj byggbudgeten eller minska scope i cellens Styrning, annars pausas bygget.',
@@ -37,7 +37,7 @@ function kartaAuditFel(a,namn){
   case 'senaste_bygge':return f(cell+', senaste bygget: '+b+'.',
    'Öppna cellens Arbetsrum och läs varför. Zeus kör om ett stannat bygge själv; går det inte vidare får du en fråga i beslutskön.',
    pid?[{t:'Öppna Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'},{t:'Öppna beslutskön',h:'#beslut',n:'ko'}]:[{t:'Öppna byggkartan',h:'#byggkarta'}],'Kör om delen med en starkare modell.');
-  default:return f(a.rubrik+': '+b+'.','Läs beviset i Roadmap och audit. Be Claude rätta det om det behövs.',[],'Ta reda på varför '+a.rubrik+' är rött och rätta det.');
+  default:return f(a.rubrik+': '+b+'.','Läs beviset i Roadmap och audit. Be Codex rätta det om det behövs.',[],'Ta reda på varför '+a.rubrik+' är rött och rätta det.');
  }
 }
 // Läget för ett kort i ritningen eller skyddsnäten. d.kalla säger vilken data som avgör.

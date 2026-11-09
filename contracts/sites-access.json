@@ -198,7 +198,8 @@
     "zeus_projekt_kanvas",
     "zeus_projekt_kanvas_huvud",
     "zeus_kanvas_logg",
-    "zeus_kanvas_samtal"
+    "zeus_kanvas_samtal",
+    "zeus_arende"
   ],
   "forbidden": [
     "zeus_secrets",
