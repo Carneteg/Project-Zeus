@@ -64,7 +64,7 @@ const KARTA={
    atgarder:[{t:'Öppna Ekonomi',h:'#ekonomi'}],exempel:'Varna mig när en cell har använt 80 procent av budgeten.'},
   {k:'nodstopp',rubrik:'Nödstopp',text:'En knapp i Läge och drift stoppar alla körningar och nya modellanrop.',
    atgarder:[{t:'Öppna Läge och drift och nödstoppet',h:'#zeus'}],exempel:'Lägg nödstoppet även på Hem.'},
-  {k:'tva-nycklar',rubrik:'Verifierad kvalitet',text:'AI-granskning är valfri. Exakt kodversion, grön CI, kriteriebevis och inga blockerande säkerhetsfynd krävs. Kritisk risk kräver isolerat prov, återställning och uttryckligt ägarbeslut.',kalla:'audit:nycklar',
+  {k:'tva-nycklar',rubrik:'Verifierad kvalitet',text:'AI-granskning är valfri. Exakt kodversion, grön CI, kriteriebevis och inga blockerande säkerhetsfynd krävs. Kritisk risk kräver isolerat prov, återställning och uttryckligt ägarbeslut.',
    atgarder:[{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],exempel:'Lägg till frivillig AI-granskning av betalflöden.'},
   {k:'sjalvlakning-nat',rubrik:'Självläkning',text:'Ett bygge som stannar för att byggaren tappar tråden körs om av Zeus, sista gången med större klass.',kalla:'bygge',
    atgarder:[{t:'Öppna Inställningar',h:'#zeus/installningar'}],exempel:'Kör om tre gånger i stället för två.'},
