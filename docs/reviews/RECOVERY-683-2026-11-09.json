@@ -1,0 +1,388 @@
+{
+  "schema_version": 1,
+  "issue": 683,
+  "source_main": "2bd7038d826e2489321dc5b997ef54835407cc50",
+  "branch": {
+    "id": "71ae39db-a8a2-4745-be15-f5ce12b73980",
+    "project_ref": "qbfbgvrwlwgviejmekrc",
+    "with_data": false,
+    "deleted": true,
+    "absent_on_final_list": true,
+    "reserved273_untouched": true
+  },
+  "root_cause": "071 absent from persisted production migration history;218 requires its seven-column drift view.",
+  "baseline": {
+    "kind": "reconstructed main test schema, not production parity",
+    "historical_migration_rows_preserved": 211,
+    "last_historical_version": "20261104055728",
+    "repair071_blob": "5e1da437d6856d72f516f843fc0e42f398885e01",
+    "source218_version": "20261104082334",
+    "source218_md5": "464879b2dfc4e8048881e84f67ea3488",
+    "batch1": [
+      {
+        "path": "supabase/migrations/039_installning_angra.sql",
+        "sha": "2b3bd9e3085fd0aa5b409d50c98e540bd1ac329c"
+      },
+      {
+        "path": "supabase/migrations/126_ide_signaltyper.sql",
+        "sha": "1342c886904b2d21012a79bf9258112fb46259f1"
+      },
+      {
+        "path": "supabase/migrations/128_tak_per_ide.sql",
+        "sha": "2ca28011ebfb8a7654ff16c4d32d8cfa6daf43df"
+      },
+      {
+        "path": "supabase/migrations/130_leveranssteg_auto_koppling.sql",
+        "sha": "3cdcfcdaab14a82f1fa408d2ffa7e052ae956d94"
+      },
+      {
+        "path": "supabase/migrations/132_ide_auto_rond.sql",
+        "sha": "ff31614f1e05ffc355c9aab7bb363598ea05dcf4"
+      },
+      {
+        "path": "supabase/migrations/219_prognos_och_export.sql",
+        "sha": "4499eda8625c5fba8d01970cb7a88c8bdf87dd0b"
+      },
+      {
+        "path": "supabase/migrations/220_sjalvtest_platstak.sql",
+        "sha": "6ab032fb8255e748bd7bb5cafd1b75bb9ae37caf"
+      },
+      {
+        "path": "supabase/migrations/221_agentaktivitet.sql",
+        "sha": "dc0e3736de2279b6460754e316c713fc1b32a42b"
+      },
+      {
+        "path": "supabase/migrations/223_las_stor.sql",
+        "sha": "9a70ab8c2547fa3cdeaacd9da7dec0001143517b"
+      },
+      {
+        "path": "supabase/migrations/224_flode_utan_stopp.sql",
+        "sha": "cd79dd35223191dfddac28ce419dbc8e6b125d6a"
+      },
+      {
+        "path": "supabase/migrations/225_nya_leverantorer.sql",
+        "sha": "07391b050c4d43b03fea8d39e8e3278ef4fa98bf"
+      },
+      {
+        "path": "supabase/migrations/226_utforska_forbedomning.sql",
+        "sha": "afc2cc1c5c0be20171c6e876233cde67956e061c"
+      },
+      {
+        "path": "supabase/migrations/227_trappan_syskon.sql",
+        "sha": "3f09921cc593ec188d9b2a3b8d1fddea45931a65"
+      },
+      {
+        "path": "supabase/migrations/228_personuppgifter_nya_leverantorer.sql",
+        "sha": "0e0f68dfc9556706f02e73ca53f7d4f21f46d6c6"
+      },
+      {
+        "path": "supabase/migrations/229_byggorder_budget.sql",
+        "sha": "f7c9e079689006e7f9969396570934a380ac1cad"
+      },
+      {
+        "path": "supabase/migrations/230_nasta_steg.sql",
+        "sha": "aa0ea2b6f4cb449c5d6e68bd6dbd0ca43ccb7b64"
+      },
+      {
+        "path": "supabase/migrations/234_installningar_sjalvtest_angra.sql",
+        "sha": "8208e2fb0085e72dba774abb58e5a093dda0b396"
+      }
+    ],
+    "batch2": [
+      {
+        "path": "supabase/migrations/237_projektimport.sql",
+        "sha": "d5d49f9e8b6d2108f7b2e30a54ca0325b09dfc78"
+      },
+      {
+        "path": "supabase/migrations/241_deepseek_mimo_utan_sparr.sql",
+        "sha": "07d5c883a93ca35454f4a21bba6f7ecbca597e88"
+      },
+      {
+        "path": "supabase/migrations/243_projektkanvas.sql",
+        "sha": "d4e9005c85c7df8e022b9c5eb191864358db8141"
+      },
+      {
+        "path": "supabase/migrations/244_openai_aistudio_byggare.sql",
+        "sha": "3f3012a66b849e00c2554936c34fc459050237e5"
+      },
+      {
+        "path": "supabase/migrations/245_korningstak.sql",
+        "sha": "c9e38e96c40b7ae7a199e42933cf8ae3709c9678"
+      },
+      {
+        "path": "supabase/migrations/246_mergevakt_bk_a.sql",
+        "sha": "7949aebd494c2e485c8bea9237c90dcaac5b27ea"
+      },
+      {
+        "path": "supabase/migrations/247_jev_typade_beslut.sql",
+        "sha": "02ca8767e029eda582a0b74c370a21d558b620eb"
+      },
+      {
+        "path": "supabase/migrations/248_nyckel_till_arbetsyta.sql",
+        "sha": "a94bf99fff5d3f96f57e5bdcc4fb15df55840c7e"
+      },
+      {
+        "path": "supabase/migrations/249_kostnad_och_miljofel.sql",
+        "sha": "f4b64a66165e4c4a2fb40556fde5cc3bb100aa36"
+      },
+      {
+        "path": "supabase/migrations/251_nasta_atgard.sql",
+        "sha": "08bd4a2b13145e4ddb95b03376872f6985d8e3e6"
+      },
+      {
+        "path": "supabase/migrations/250_kallatkomst.sql",
+        "sha": "4fd864a2d97f0d4e84cf3519e5fbfd8284b47d08"
+      },
+      {
+        "path": "supabase/migrations/252_inga_smatak.sql",
+        "sha": "3213d743d3aad65d12afba23213acaa5a6d8aeb7"
+      },
+      {
+        "path": "supabase/migrations/253_beslutsrouting.sql",
+        "sha": "c43a4dff2686b0302e5d72df24b8a757af1f36e7"
+      },
+      {
+        "path": "supabase/migrations/255_totaltak_10000.sql",
+        "sha": "3bb632f265b1b4ba5015a00845a54c0a2c7bdfb2"
+      },
+      {
+        "path": "supabase/migrations/240_bygg_importerat_repo.sql",
+        "sha": "aa7cbd6786adbf7e076d7a63fbed625bf3e7ce6e"
+      },
+      {
+        "path": "supabase/migrations/261_incidenter_utreds.sql",
+        "sha": "5ac3f7ca8c4fa356de8d19a40290ee7bd49e9fd3"
+      },
+      {
+        "path": "supabase/migrations/262_beteende.sql",
+        "sha": "126390ff1f584860e19ebddb0c8b88c048bb073d"
+      },
+      {
+        "path": "supabase/migrations/263_baslinje_ryms.sql",
+        "sha": "e1693fc04bd519b5b738018e815c1087e40691f3"
+      },
+      {
+        "path": "supabase/migrations/264_reservationer_slapps.sql",
+        "sha": "759152f77468a31c3d5c3df7d041e5d32667ea01"
+      },
+      {
+        "path": "supabase/migrations/265_agarens_avsikt.sql",
+        "sha": "d9a76fb2937b0756b35326f68672c2a29896cedf"
+      },
+      {
+        "path": "supabase/migrations/266_incidentverktyg.sql",
+        "sha": "13743bc30cd2b7ac8b5312e4630cfb0d5f9e9c5d"
+      },
+      {
+        "path": "supabase/migrations/267_drift_laskvitto.sql",
+        "sha": "a55e0f21f896c5f15c65d4339ec7bbbfaa5d8dce"
+      },
+      {
+        "path": "supabase/migrations/269_utredning_till_beslut.sql",
+        "sha": "9c7995b998a68aa89ce040dc7a3daa7a0c1f3d58"
+      },
+      {
+        "path": "supabase/migrations/270_baslinjehinder_i_beslutskon.sql",
+        "sha": "1b839f46a0237e1fdcbcdd4ba81a92bc91ce2813"
+      },
+      {
+        "path": "supabase/migrations/272_cockpit_atgarder.sql",
+        "sha": "43036d483cc8e4fcd36e0be816aae33c81d93767"
+      }
+    ]
+  },
+  "candidate": {
+    "pr": 682,
+    "head_sha": "f4ccdf40fea2e868ab9894e59dd67c148693dd06",
+    "files": [
+      {
+        "path": "supabase/migrations/274_riskbaserad_kvalitet.sql",
+        "git_blob_sha": "8acabb107f97587c8382b1fdf60fbdef9e3b753a"
+      },
+      {
+        "path": "supabase/migrations/275_intern_verifiering.sql",
+        "git_blob_sha": "06a5a611978ff0648e693e4270126f3652230bb9"
+      },
+      {
+        "path": "tests/db/riskbaserad_kvalitet_274.sql",
+        "git_blob_sha": "bb6c26486ac46bda20034fea8d45bb527827e2a1"
+      },
+      {
+        "path": "tests/db/intern_verifiering_275.sql",
+        "git_blob_sha": "1e316aac4886cc754683fc919107072c13799290"
+      }
+    ]
+  },
+  "results": {
+    "recovery_dryrun": [
+      {
+        "result": {
+          "active_cron": 0,
+          "recovery683": "passed",
+          "acl_preserved": true,
+          "history_unchanged": true,
+          "audit_oid_preserved": true,
+          "security_invoker_preserved": true
+        }
+      }
+    ],
+    "recovery_applied": [
+      {
+        "result": {
+          "active_cron": 0,
+          "recovery683": "passed",
+          "acl_preserved": true,
+          "history_unchanged": true,
+          "audit_oid_preserved": true,
+          "security_invoker_preserved": true
+        }
+      }
+    ],
+    "migration218": [
+      {
+        "proof": {
+          "tests": [
+            {
+              "ok": true,
+              "test": "regeln: vilande, arbetade och fel skiljs åt; okänt underlag är fel",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "timmarna: varje avslutad timme kräver sitt eget svep; pågående timme räknas inte; 23/24/25 timmar",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "körningar och försummat arbete klassas rätt",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "dygnsregeln: räddning bara samma dygn, avstängt moln är fel, tom kö är vilande, timme utan prov är fel",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "dygnsloggen och vyn (testklocka 2001): fryst logg, pulsmåttet före bytet, fel utan underlag, dagen live",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "rättigheter: bara ägaren läser, ingen app-roll skriver, bytesdagen flyttas aldrig",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "pulsen och provet: 1970 är ingen puls; ett prov sparar hindret när molnet inte kan köra",
+              "detalj": "ok"
+            }
+          ],
+          "migration": "218",
+          "active_cron": 0,
+          "source_version": "20261104082334"
+        }
+      }
+    ],
+    "candidate_dryrun": [
+      {
+        "proof": {
+          "274": [
+            {
+              "ok": true,
+              "test": "Kvalitet274: lag med exakta versionsbundna bevis utan AI-ACK",
+              "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+            },
+            {
+              "ok": true,
+              "test": "Kvalitet274: medel med exakta versionsbundna bevis utan AI-ACK",
+              "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+            },
+            {
+              "ok": true,
+              "test": "Kvalitet274: hog med exakta versionsbundna bevis utan AI-ACK",
+              "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+            },
+            {
+              "ok": true,
+              "test": "Kvalitet274: kritisk med exakta versionsbundna bevis utan AI-ACK",
+              "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+            },
+            {
+              "ok": true,
+              "test": "Kvalitet274: fel version/head, osäkra fynd och saknade kritiska kontroller nekas",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "Kvalitet274: bara betrodd producent når verifieringsfunktionen",
+              "detalj": "ok"
+            }
+          ],
+          "275": [
+            {
+              "ok": true,
+              "test": "Intern verifiering275: realistiskt bygge/projekt, fullscope, samtliga kriterier, ägar-/filgränser, idempotens och gamla fynd",
+              "detalj": "56 positiva/negativa fixturekontroller, helt återställda"
+            },
+            {
+              "ok": true,
+              "test": "Intern verifiering275: bara service_role når nya RPC; ingen app-roll skriver direkt i kvitton",
+              "detalj": "ok"
+            }
+          ],
+          "candidate_head": "f4ccdf40fea2e868ab9894e59dd67c148693dd06"
+        }
+      }
+    ],
+    "installed_tests": [
+      {
+        "proof": "installed_candidate_tests_passed"
+      }
+    ],
+    "candidate_rollback_catalog_equal": true,
+    "baseline_fingerprint": {
+      "rows": "d41d8cd98f00b204e9800998ecf8427e",
+      "tasks": 0,
+      "models": 0,
+      "columns": "104af9772ce115c6836364de2b7466a6",
+      "functions": "2c4f46934fd644ea7b078b7b31de10af",
+      "cloud_runs": 0,
+      "active_cron": 0,
+      "constraints": "aff4eca14f9ffd3ad71fbea4d9243061"
+    },
+    "after_rollback_fingerprint": {
+      "rows": "d41d8cd98f00b204e9800998ecf8427e",
+      "tasks": 0,
+      "models": 0,
+      "columns": "104af9772ce115c6836364de2b7466a6",
+      "functions": "2c4f46934fd644ea7b078b7b31de10af",
+      "cloud_runs": 0,
+      "active_cron": 0,
+      "constraints": "aff4eca14f9ffd3ad71fbea4d9243061"
+    }
+  },
+  "limitations": [
+    "No production write or deployment",
+    "No proof for276 or complete M3",
+    "No production rollback authorization",
+    "No positive legitimate owner HTTP session tested",
+    "Sequence increments are not transactional; parity covers functions/ACL/owners, live columns, constraints and review rows, not sequence counters",
+    "Canonical psql files adapted only by removing psql meta-command and inlining exact275 include; test bodies unchanged",
+    "SQL NOTICE counts unavailable in logs; no fabricated total274 assertion count"
+  ],
+  "cost": {
+    "actual_supabase_sek": null,
+    "actual_ci_sek": null,
+    "zeus_model_calls": 0,
+    "zeus_model_reservations": 0
+  },
+  "models": {
+    "builder": "Codex/OpenAI",
+    "other_model_calls_by_this_recovery": false
+  },
+  "artifact_hashes": {
+    "tests/db/recovery683_candidate_rollback.sql": "d67c476da00cb15b4544bbd7949e8e3109bf517e445282a6d7e00af8286f2d4b",
+    "tests/db/recovery683_baseline.sql": "0f896c74e023eb4ef12a13985ccecd62e4295dab2945cb80a1db7c3c8bd3c3bc"
+  }
+}

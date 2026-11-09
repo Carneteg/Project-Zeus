@@ -44,6 +44,7 @@ jobs:
       - name: Kommandobryggans klienttester
         run: |
           node sites-admin/test-keys.cjs
+          node --test sites-admin/test-kontrollkvitto.cjs
           node sites-admin/test-tokens.cjs
           node sites-admin/test-oversikt-beslut.cjs
           node sites-admin/test-sanering.cjs
@@ -55,6 +56,7 @@ jobs:
           node sites-admin/test-v3-paritet-a.cjs
           node sites-admin/test-v3-drift.cjs
           node sites-admin/test-v3-vaxeln.cjs
+          node sites-admin/test-v3-modellanslutningar.cjs
           node sites-admin/test-v3-installningar.cjs
           node sites-admin/test-v3-utveckling.cjs
           node sites-admin/test-v3-fasgrind.cjs
@@ -101,7 +103,7 @@ jobs:
       - name: Nyckelkontrollens HTTP-test utan nätverk
         run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs
       - name: Växelns bokföringsfel utan nätverk
-        run: node --experimental-strip-types --test tests/vaxel-accounting.test.mjs
+        run: node --experimental-strip-types --test tests/vaxel-accounting.test.mjs tests/vaxel-recovery.test.mjs
       - name: Uppdragsformat v1 (kontroll, graf, stor kontext, prompter)
         run: node --experimental-strip-types --test tests/uppdrag.test.mjs
       - name: Portföljvyn i båda adminsidorna
@@ -127,6 +129,11 @@ jobs:
           ZEUS_KRAV_WEBBLASARE: "1"
           ZEUS_WEBBLASARKANAL: "chrome"
         run: python3 -m unittest tests.test_mission_control -v
+      - name: Modellanslutningar i webbläsare (Supabase fejkad)
+        env:
+          ZEUS_KRAV_WEBBLASARE: "1"
+          ZEUS_WEBBLASARKANAL: "chrome"
+        run: python3 -m unittest tests.test_modellanslutningar_browser -v
 
   databas:
     name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
@@ -160,13 +167,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: "2.5.6"
+      - name: Deno 2.5.6 från officiellt npm-paket, låst SHA-512
+        run: python3 scripts/install_ci_deno.py
       - name: Typkontroll
         run: deno check supabase/functions/vaxel/index.ts
       - name: Deno-tester mot kontraktet
         run: deno test --allow-read supabase/functions/vaxel/
+      - name: Typkontroll och behörighetsprov för läskvitto
+        run: |
+          deno check supabase/functions/drift-lasare/index.ts
+          deno test --allow-read supabase/functions/drift-lasare/
       - name: Typkontroll Zeus-dialog
         run: deno check supabase/functions/zeus-dialog/index.ts
       - name: Deno-tester Zeus-dialog

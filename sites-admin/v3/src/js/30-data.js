@@ -23,7 +23,26 @@ async function lasVy(namn,schema,bygg){
  return data;
 }
 const lasBeslutsko=()=>lasVy('zeus_beslutsko',V3_SCHEMAS.beslutsko,q=>q.order('skapad_at',{ascending:false}).limit(200));
-const lasCeller=()=>lasVy('zeus_cell_ekonomi',V3_SCHEMAS.cell,q=>q);
+// 252: gamla plan-/pilotbelopp är historik, inte aktiva tak. Identiteten läses ur
+// databasens projektslug, aldrig ur namnet eller ett hårdkodat projekt-ID.
+async function lasCeller(){
+ const [rader,meta]=await Promise.all([
+  lasVy('zeus_cell_ekonomi',V3_SCHEMAS.cell,q=>q),
+  Promise.resolve(sb.from('board_projects').select('id,slug').eq('slug','project-zeus').limit(2)).catch(()=>({data:null,error:true}))
+ ]);
+ const ok=!!meta&&!meta.error&&Array.isArray(meta.data)&&meta.data.length===1&&meta.data.every(p=>p&&p.slug==='project-zeus'&&typeof p.id==='string');
+ const ids=new Set(ok?meta.data.map(p=>p.id):[]);
+ return rader.map(c=>({...c,identitet_ok:ok,egen_cell:ok&&ids.has(c.project_id),budget_sek:ids.has(c.project_id)||c.niva==='zeus'||!ok&&c.niva==='projekt'?null:c.budget_sek}));
+}
+function cellBudgetText(c,celler){
+ if(c?.identitet_ok===false&&['projekt','zeus'].includes(c.niva))return 'okänt (cellidentitet kunde inte verifieras)';
+ if(c?.egen_cell||c?.niva==='zeus'){
+  if(!Array.isArray(celler))throw new Error('Totaltakets underlag kunde inte verifieras');
+  const tot=celler.find(x=>x.niva==='totalt');
+  return 'Delar totaltaket'+(tot?.budget_sek!=null?' '+krHel(tot.budget_sek):' (okänt belopp)');
+ }
+ return c?.budget_sek==null?'okänt':krHel(c.budget_sek);
+}
 const lasHandelser=(n=15)=>lasVy('zeus_handelselogg',V3_SCHEMAS.handelse,q=>q.order('tid',{ascending:false}).limit(n));
 const lasRoadmap=()=>lasVy('zeus_roadmap',V3_SCHEMAS.roadmap,q=>q.order('ordning').limit(500));
 const lasAudit=()=>lasVy('zeus_audit',V3_SCHEMAS.audit,q=>q.limit(200));

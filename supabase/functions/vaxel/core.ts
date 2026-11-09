@@ -5,7 +5,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
 const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
-  "prompt_version", "idempotency_key", "exekverare", "request"];
+  "prompt_version", "idempotency_key", "exekverare", "request", "recovery_probe_id"];
 // 247: beslutsschema (JSON Schema) finns bara i klassen typat_beslut och krävs där (jev.ts).
 const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config", "beslutsschema"];
 
@@ -21,6 +21,7 @@ export type VaxelRequest = {
   contract_version: number;
   workspace: string;
   task_id?: string | null;
+  recovery_probe_id?: string | null;
   klass: string;
   kritisk?: boolean;
   underkannanden?: number;
@@ -89,6 +90,7 @@ export function validateRequest(body: unknown): string[] {
   if ("contract_version" in b && b.contract_version !== CONTRACT_VERSION) e.push("fel contract_version");
   if ("workspace" in b && !(typeof b.workspace === "string" && SLUG.test(b.workspace))) e.push("ogiltig workspace");
   if (b.task_id != null && !(typeof b.task_id === "string" && UUID.test(b.task_id))) e.push("ogiltigt task_id");
+  if (b.recovery_probe_id != null && !(typeof b.recovery_probe_id === "string" && UUID.test(b.recovery_probe_id))) e.push("ogiltigt recovery_probe_id");
   if ("klass" in b && !(KLASSER as readonly string[]).includes(b.klass as string)) e.push("okänd klass");
   if ("kritisk" in b && typeof b.kritisk !== "boolean") e.push("kritisk ska vara true/false");
   if ("underkannanden" in b && !(Number.isInteger(b.underkannanden) && (b.underkannanden as number) >= 0 &&
@@ -781,7 +783,9 @@ const MAX_COMPLETION_TOKENS = ["xiaomi_mimo", "openai"];
  *  OpenAI:s modellsidor (developers.openai.com/api/docs/models, 2026-11-07): gpt-6-luna tar verktyg i Chat Completions
  *  bara med reasoning_effort none; gpt-6.1-sol, gpt-6-astra och gpt-6.1-terra kräver Responses API för verktyg och
  *  nekar dem i Chat Completions med HTTP 400 invalid_request_error (växeln v19, 2026-11-07). Växeln har bara Chat
- *  Completions, så en annan OpenAI-modell hoppas över för 0 kr när anropet bär verktyg eller verktygshistorik. */
+ *  Completions, så en annan OpenAI-modell hoppas över för 0 kr när anropet bär verktyg eller verktygshistorik.
+ *  Databasens zeus_utredning_verktygskompatibel i migration 266 ska ha exakt samma modellista;
+ *  tests/test_utredning_tool_parity_266.py stoppar avvikelser i CI. */
 export const OPENAI_CHAT_VERKTYG: Record<string, string> = { "gpt-6-luna": "none" };
 
 type Block = Record<string, unknown>;

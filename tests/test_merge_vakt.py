@@ -202,16 +202,17 @@ def bk_a_svar(andra=None):
         ("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
             {"filename": "sites-admin/v3/src/js/60-cockpit.js", "patch": "@@ -1 +1 @@\n-a\n+b"},
             {"filename": "sites-admin/test-v3-cockpit.cjs", "patch": "@@ -1 +1 @@\n-a\n+b"}]),
-        ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"total_count": 3, "check_runs": [
-            {"name": "kontrakt", "status": "completed", "conclusion": "success"},
-            {"name": "databas", "status": "completed", "conclusion": "success"},
-            {"name": "valfri", "status": "completed", "conclusion": "skipped"}]}),
+        ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"check_runs": [
+            {"name": name, "id": i+1, "head_sha": HEAD, "app": {"id": 15368},
+             "status": "completed", "conclusion": "success"}
+            for i, name in enumerate((*v.kvalitet.REQUIRED, v.kvalitet.ANALYS))]}),
         ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, [
             {"context": "vercel", "state": "success"}, {"context": "vercel", "state": "pending"}]),
         ("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, [
             {"body": ACK, "author_association": "OWNER", "user": {"login": "Carneteg"}, "html_url": "https://x/1",
              "created_at": "2026-11-06T14:00:00Z"}]),
         ("GET", GH + "/pulls/575/reviews?per_page=100&page=1"): (200, []),
+        ('GET', GH + '/pulls/575/comments?per_page=100&page=1'): (200, []),
         ("POST", RPC): (200, 77),
     }
     svar.update(andra or {})
@@ -224,6 +225,29 @@ def auto_av(http):
 
 
 class BkA(unittest.TestCase):
+    def test_quality_passes_without_ai_ack_but_not_with_nack(self):
+        no_ack = bk_a_svar({('GET', GH + '/issues/575/comments?per_page=100&page=1'): (200, [])})
+        _, http, _ = kor(no_ack)
+        result = auto_av(http)
+        self.assertTrue(result['auto'], result['skal'])
+        self.assertIsNone(result['ack_sha'])
+        self.assertTrue(v.kvalitet.giltig(result['kvalitet'], HEAD))
+        for severity in ('[P0] security flaw', '[P1] security flaw', 'severity: high', 'severity: critical'):
+            self.assert_inte_auto(bk_a_svar({
+                ('GET', GH + '/issues/575/comments?per_page=100&page=1'): (200, []),
+                ('GET', GH + '/pulls/575/comments?per_page=100&page=1'):
+                    (200, [{'commit_id': HEAD, 'body': severity}])}), 'Blockerande granskningsfynd')
+
+    def test_head_change_does_not_clear_a_high_finding(self):
+        self.assert_inte_auto(bk_a_svar({
+            ('GET', GH + '/pulls/575/reviews?per_page=100&page=1'):
+                (200, [{'id': 8, 'commit_id': 'c'*40, 'state': 'CHANGES_REQUESTED'}])}),
+            'Blockerande granskningsfynd')
+        self.assert_inte_auto(bk_a_svar({
+            ('GET', GH + '/pulls/575/comments?per_page=100&page=1'):
+                (200, [{'commit_id': 'c'*40, 'pull_request_review_id': 8, 'body': '[P1] security flaw'}])}),
+            'Blockerande granskningsfynd')
+
     def test_bk_a_merge_ger_auto_med_bevis(self):
         kod, http, logg = kor(bk_a_svar())
         self.assertEqual(kod, 0, logg)
@@ -338,6 +362,13 @@ class BkA(unittest.TestCase):
         self.assert_inte_auto(bk_a_svar({("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"):
                                            (403, {"message": "Resource not accessible by integration"})}), "HTTP 403")
 
+    def assert_ack_metadata_absent(self, svar, _old_reason):
+        _, http, _ = kor(svar)
+        result = auto_av(http)
+        self.assertIsNone(result['ack_sha'])
+        self.assertFalse(any('ingen rad' in x or 'före mergen' in x for x in result['skal']))
+        return result
+
     def test_ack_kraver_exakt_head_betrodd_forfattare_och_inget_nack(self):
         kom = "/issues/575/comments?per_page=100&page=1"
         fall = [
@@ -354,7 +385,7 @@ class BkA(unittest.TestCase):
         ]
         for body, assoc in fall:
             with self.subTest(body=body, assoc=assoc):
-                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
+                self.assert_ack_metadata_absent(bk_a_svar({("GET", GH + kom): (200, [
                     {"body": body, "author_association": assoc, "user": {"login": "x"},
                      "created_at": "2026-11-06T14:00:00Z"}])}), "ingen rad")
         # Indraget kodblock (fyra blanksteg eller tabb) och HTML-kommentarer räknas inte.
@@ -364,7 +395,7 @@ class BkA(unittest.TestCase):
                      "<!-- Oberoende granskning: ACK " + HEAD + " -->",
                      "Text\n<!--\nOberoende granskning: ACK " + HEAD + "\n"):
             with self.subTest(body=body):
-                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
+                self.assert_ack_metadata_absent(bk_a_svar({("GET", GH + kom): (200, [
                     {"body": body, "author_association": "OWNER", "user": {"login": "x"},
                      "created_at": "2026-11-06T14:00:00Z"}])}), "ingen rad")
         # Upp till tre blanksteg och text efter en HTML-kommentar räknas.
@@ -377,7 +408,7 @@ class BkA(unittest.TestCase):
         # En ACK-kommentar som redigerats efter mergen räknas inte (updated_at).
         for upd in ("2026-11-06T15:00:00Z", "2026-11-06T16:00:00Z"):
             with self.subTest(updated_at=upd):
-                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
+                self.assert_ack_metadata_absent(bk_a_svar({("GET", GH + kom): (200, [
                     {"body": ACK, "author_association": "OWNER", "user": {"login": "x"},
                      "created_at": "2026-11-06T14:00:00Z", "updated_at": upd}])}), "före mergen")
         kod, http, _ = kor(bk_a_svar({("GET", GH + kom): (200, [
@@ -387,12 +418,12 @@ class BkA(unittest.TestCase):
         # ACK efter mergen, eller utan tid, räknas inte.
         for tid in ("2026-11-06T15:00:01Z", "2026-11-06T15:00:00Z", None):
             with self.subTest(tid=tid):
-                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, [
+                self.assert_ack_metadata_absent(bk_a_svar({("GET", GH + kom): (200, [
                     {"body": ACK, "author_association": "OWNER", "user": {"login": "x"}, "created_at": tid}])}), "före mergen")
         # En review med begärda ändringar eller som avfärdats är inget ACK.
         for state in ("CHANGES_REQUESTED", "DISMISSED"):
             with self.subTest(state=state):
-                self.assert_inte_auto(bk_a_svar({("GET", GH + kom): (200, []), ("GET", GH + "/pulls/575/reviews?per_page=100&page=1"):
+                self.assert_ack_metadata_absent(bk_a_svar({("GET", GH + kom): (200, []), ("GET", GH + "/pulls/575/reviews?per_page=100&page=1"):
                     (200, [{"body": ACK, "state": state, "author_association": "OWNER", "user": {"login": "r"},
                             "submitted_at": "2026-11-06T14:00:00Z"}])}), "ingen rad")
         # Text före och efter kodblocket räknas.

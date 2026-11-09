@@ -28,6 +28,7 @@ function grund() {
     zeus_kostnadsposter: [{ kalla: 'ai', post_id: U(101), tid: min(3), belopp_sek: 1.25, workspace_id: U(50), project_id: P1, i_budget: true }],
     zeus_modell_budget_status: [['anthropic', 900, 310], ['mistral', 600, 120], ['openai', 300, 300]].map(([p, t, f]) => ({ provider: p, model: 'x', sek_per_mtok_in: 1, sek_per_mtok_out: 1, prognos_liten_sek: null, prognos_stor_sek: null, tak_sek_manad: t, forbrukat_manad_sek: f, kvar_manad_sek: t - f })),
     zeus_projekt_status: [prj(P1, 'Refraim <b>x</b>', 'aktiv', 'Bygge'), prj(P2, 'Frisör', 'aktiv', 'Analys'), prj(P3, 'Nordlic', 'pausad', 'Idé'), prj(P4, 'Kain', 'dödad', 'Lansering')],
+    board_projects: [{id:U(99),slug:'project-zeus'}],
     zeus_cell_ekonomi: [{ niva: 'projekt', project_id: P1, namn: 'Refraim', budget_sek: 500, forbrukat_manad_sek: 220, github_manad_sek: 0, forbrukat_totalt_sek: 300, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -300, manad_start: '2026-11-01T00:00:00+00:00' },
       { niva: 'totalt', project_id: null, namn: 'Hela Zeus', budget_sek: 2500, forbrukat_manad_sek: 470, github_manad_sek: 0, forbrukat_totalt_sek: 600, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -600, manad_start: '2026-11-01T00:00:00+00:00' }],
     zeus_milstolpar_status: [{ milstolpe_id: U(20), initiativ_id: U(21), initiativ: 'Refraim', initiativ_status: 'aktivt', project_id: P1, titel: 'Första betalande kund', mal: 'x', kill_kriterium: '0 kr på 45 d', kill_senast: null, till_steg: null, status: 'oppen', kill_utlost: false, kill_orsak: null, bevis_kalla: null, bevis_text: null, markerad_at: null, skapad_at: min(600) }],
@@ -35,7 +36,7 @@ function grund() {
     zeus_handelselogg: [{ tid: min(2), niva: 'projekt', project_id: P1, typ: 'byggorder', rubrik: 'Del 2 <i>byggs</i>', detalj: null, kostnad_sek: 2.1, aktor: 'zeus', kalla_id: U(30) }],
     zeus_beslutsko: [{ kalla: 'agarbeslut', id: U(41), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Merga kvitto', beskrivning: null, prioritet: 'hog', forfaller_at: null, belopp_sek: null, skapad_at: min(5), svar: 'zeus_agarbeslut_svara' },
       { kalla: 'agarbeslut', id: U(40), niva: 'projekt', project_id: P2, projekt: 'Frisör', rubrik: 'Frisör står still', beskrivning: 'Inget har hänt', prioritet: 'normal', forfaller_at: null, belopp_sek: null, skapad_at: min(30), svar: 'zeus_agarbeslut_svara' }],
-    zeus_agarbeslut: [{ id: U(40), typ: 'ovrigt', status: 'vantar', project_id: P2, vid_ja: null, vid_nej: null, fragat_av: 'stoppvakt' }, { id: U(41), typ: 'merge_pr', status: 'vantar', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'claude' }],
+    zeus_agarbeslut: [{ id: U(40), typ: 'ovrigt', status: 'vantar', project_id: P2, vid_ja: null, vid_nej: null, fragat_av: 'stoppvakt' }, { id: U(41), typ: 'merge_pr', pr_nummer: 351, status: 'vantar', project_id: null, vid_ja: null, vid_nej: null, fragat_av: 'claude' }],
     puls: [puls(P1, 'arbetar'), puls(P2, 'star_still'), puls(P3, 'pausad', { delar: 0, klara: 0 })],
   };
 }
@@ -68,13 +69,27 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyCockpit=vyCockpit;this.ckOppnaLada=ckOppnaLada;this.ckPausa=ckPausa;this.ckRiktning=ckRiktning;this.ckAggregera=ckAggregera;this.ckLevStatus=ckLevStatus;'
     + 'this.ckDiff=ckDiff;this.ckHandelserUr=ckHandelserUr;this.ckLive=ckLive;this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckOppnaModal=ckOppnaModal;this.ckData=()=>ckData;this.toastar=[];toast=(t)=>this.toastar.push(t);'
-    + 'this.ckFasIndex=ckFasIndex;this.ckSenasteFas=ckSenasteFas;this.ckSenasteVaxelPerProjekt=ckSenasteVaxelPerProjekt;this.VY_MINNE=VY_MINNE;this.sattRutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
+    + 'this.ckProjektModell=ckProjektModell;this.ckNodSvg=ckNodSvg;this.ckFasIndex=ckFasIndex;this.ckSenasteFas=ckSenasteFas;this.ckSenasteVaxelPerProjekt=ckSenasteVaxelPerProjekt;this.VY_MINNE=VY_MINNE;this.sattRutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
   // Skicka en händelse till de lyssnare sidan registrerat (bara cockpitens, som filtrerar själva).
   const skicka = (dar, typ, e) => { for (const fn of lyssnare[dar][typ] || []) fn(e); };
   return { ctx, nod, rpc, from, skicka, h: () => nod('vy').innerHTML };
 }
 
 (async () => {
+  // Nekad identitet behåller kostnaden men ger aldrig en falsk 0%-budgetring.
+  {const d=grund();d.errors={board_projects:'nekad'};d.puls=[];
+   const z=setup(d);z.ctx.satt('projekt');await z.ctx.vyCockpit();
+   const model=z.ctx.ckProjektModell(z.ctx.ckData()).projekt.find(x=>x.p.project_id===P1);
+   assert.equal(model.b,220,'läst förbrukning bevaras');
+   assert.strictEqual(model.t,null,'okänd budget är inte noll');
+   assert.strictEqual(model.ring.andel,null,'okänd budget får ingen procent');
+   assert.equal(model.ring.mitt,'okänt');
+   const node=z.ctx.ckNodSvg({id:'test',x:1,y:1,r:30,farg:'red',namn:'test',ring:model.ring});
+   assert(!node.includes('class="bage"')&&!node.includes('0%'),'ingen nollprocentbåge vid läsfel');
+   assert(z.h().includes('Budget: okänt'),'projektkortet visar okänd budget');
+   z.ctx.ckOppnaLada('prj:'+P1);
+   assert(z.h().includes('okänt · kostnad 220'),'detaljen skiljer okänd budget från faktisk kostnad');
+  }
   // ---- Ingen simulering i källan ----
   assert(!/Math\.random|setInterval\(/.test(kalla), 'cockpiten simulerar inget: inga slumpvärden och ingen egen klocka');
   assert(!/simuler|exempeldata|lorem/i.test(kalla), 'ingen simulerad data i koden');
@@ -134,10 +149,10 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(/data-ck-linje="lev:anthropic"/.test(h) && /data-ck-paket="lev:anthropic"/.test(h), 'linje och paket per leverantör');
   assert(/class="nod stoppad"[^>]*data-ck-nodg="lev:openai"/.test(h) && h.includes('SENASTE ANROP: FEL') && h.includes('badge stopp">STOPPAD'), 'ett misslyckat senaste anrop märks som historiskt fel, budgetstoppet finns kvar i detaljkortet');
   assert(/class="flode stoppad" data-ck-linje="lev:openai"/.test(h), 'stoppad leverantör har dämpad linje');
-  assert(h.includes('ck-raknare har') && h.includes('beslut väntar'), 'beslutsräknaren lyser när kön inte är tom');
+  assert(h.includes('ck-raknare har') && h.includes('<b>1</b> behöver min åtgärd'), 'endast den svarbara frågan räknas som ägaråtgärd');
   // Beslutsstacken: stoppvaktens fråga överst trots lägre prioritet.
-  const stack = h.slice(h.indexOf('ck-beslut-stack'));
-  assert(stack.indexOf('Stoppvakt · projekt står still') > -1 && stack.includes('Frisör står still') && stack.includes('+1 till i Beslutskön') && !stack.includes('<b>Merga kvitto'), 'stoppvaktens fråga överst i stacken');
+  const stack = h.slice(h.indexOf('id="ckAtgarder"'));
+  assert(stack.includes('Frisör står still') && stack.includes('Merga kvitto') && stack.indexOf('Frisör står still') < stack.indexOf('Merga kvitto') && stack.includes('Kommande beslut'), 'stoppvaktens svarbara fråga kommer före PR-beslutet som saknar underlag');
   assert(stack.includes('href="#beslut"') && !/data-ck-svar/.test(stack), 'beslut besvaras i Beslutskön, inte härifrån');
   // esc: data med HTML visas som text.
   assert(!h.includes('<i>byggs</i>') && h.includes('&lt;i&gt;byggs'), 'loggrader escapas');
@@ -308,10 +323,10 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     const texter = ls.ctx.ckLive.logg.map(e => e.text).join('|');
     assert(!texter.includes('Schemaändring utanför driftflödet'), 'ägarens svar på ett larm syns inte i cockpitens logg');
     assert(texter.includes('Merga del 2'), 'ett vanligt beslut syns i loggen');
-    const st = lh.slice(lh.indexOf('ck-beslut-stack'));
+    const st = lh.slice(lh.indexOf('id="ckAtgarder"'));
     assert(!st.includes('Merge utanför verkställaren') && st.includes('Frisör står still'), 'stacken utelämnar larm men visar stoppvaktens fråga');
-    assert(/<b>(<span[^>]*>)?2(<\/span>)?<\/b> beslut väntar/.test(lh) && lh.includes('+1 larm</a>'), 'räknaren visar beslut utan larm, och larmen som länk till Beslutskön');
-    assert(lh.indexOf('ck-beslut-stack') > lh.indexOf('ck-hoger'), 'stacken ligger i högerspalten');
+    assert(lh.includes('<b>1</b> behöver min åtgärd') && lh.includes('+1 larm</a>'), 'räknaren skiljer svarbart beslut från PR utan underlag; larmen har kvar sin länk');
+    assert(lh.indexOf('id="ckAtgarder"') > lh.indexOf('ck-hoger'), 'åtgärderna ligger på samma plats i högerspalten');
   }
 
   // ---- En källa som inte går att läsa visas ärligt ----
@@ -530,7 +545,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert.deepEqual(byggKort(th).map((x) => x[0]), BYGG, 'fyra byggagentkort alltid, i fast ordning');
     assert(byggKort(th).every((x) => x[1] === 'alder-aldrig'), 'utan rad: aldrig-läge');
     assert.equal((th.match(/ck-bygg-status">INGEN AKTIVITET RAPPORTERAD/g) || []).length, 4, 'utan rad står ingen aktivitet rapporterad');
-    for (const n of ['>Codex<', '>Claude Code<', '>Claude (koordinator)<', '>Zeus byggare<']) assert(th.includes(n), 'namn ' + n);
+    for (const n of ['>Codex · samordnar<', '>Claude Code<', '>Koordinator (äldre källa)<', '>Zeus byggare<']) assert(th.includes(n), 'namn ' + n);
     assert(!th.includes('Kimi (koordinator)'), 'ägaren 2026-11-05: Claude är koordinator; grenprefixet koordinator/ visas som Claude');
     assert(th.includes('Byggagenter · GitHub') && th.includes('via GitHub · uppdateras var 10:e min'), 'källan och fördröjningen står på raden');
     assert(tom.from.some(([t]) => t === 'zeus_agent_aktivitet'), 'vyn läses');

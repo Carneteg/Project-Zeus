@@ -1,5 +1,7 @@
 # Zeus uppdrag och styrmodell
 
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
 Källa: Tobias, 2026-11-02, ordagrant. Både Claude Code och Zeus kärna läser detta vid varje start. Det kompletterar
 "Zeus AI innovation review and execution plan"; vid krock gäller planens stegordning och evidensgrindar.
 

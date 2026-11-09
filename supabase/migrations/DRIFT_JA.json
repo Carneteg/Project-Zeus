@@ -80,6 +80,51 @@
       "datum": "2026-11-07",
       "citat": "yes to 265",
       "kalla": "Tobias i chatten 2026-11-07 ca 19:00 CET, ordagrant (\"merge 639, yes to 265, 645 answered codex\"). #639 mergas före körningen."
+    },
+    "267": {
+      "datum": "2026-11-08",
+      "citat": "jag överskrider granskningen, sätt i produktion",
+      "kalla": "Tobias i denna Codex-chatt efter PR #653 och fyra gröna obligatoriska CI-jobb på 4fbccfbeb0bdaffcd5d092627015d4a7dc739086. Godkänner merge/produktion och undantag från separat granskning för denna leverans."
+    },
+    "272": {
+      "datum": "2026-11-08",
+      "citat": "skippa gemini och pusha till drift idag då det är kvotstopp uppenbarlien, gäller även 665 när det ärklart",
+      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #674/headce83dabb med migration272. Avgränsat ja till denna Cockpit-leverans inklusive #665 när den är klar, inte #666 eller andra migrationer. Undantag från Gemini-väntan, ingen egen ACK. Riktig Supabase-gren och rollback-torrkörning ska vara gröna före zeus-drift-godkand.",
+      "sql_sha256": "d41f34da025253c0b92e53bd626a672478276c830b3ac38cc4515342e5c90727"
+    },
+    "273": {
+      "datum": "2026-11-09",
+      "citat": "alla som är kontrollerade skall mergas och driftsättas",
+      "kalla": "Tobias i denna Codex-chatt efter ”Merga och driftsätt dessa”. Avgränsas här till kontrollerade273–276: isolerings-/rollbackbevis i #675 och #686, ny kombinerad CI före merge. #652:s historiska revisionsavvikelse lämnas öppen. Ingen generell säkerhets- eller budgetlättnad.",
+      "sql_sha256": "8198a01cc0e791f188d96fcfa1b96f40fdcb26cf9a65a555c8ef14e1a9c2d005"
+    },
+    "274": {
+      "datum": "2026-11-09",
+      "citat": "alla som är kontrollerade skall mergas och driftsättas",
+      "kalla": "Tobias i denna Codex-chatt efter ”Merga och driftsätt dessa”. Avgränsas här till kontrollerade273–276: isolerings-/rollbackbevis i #675 och #686, ny kombinerad CI före merge. #652:s historiska revisionsavvikelse lämnas öppen. Ingen generell säkerhets- eller budgetlättnad.",
+      "sql_sha256": "3bba92adc161dd91d65a01c7532b0bf5676dc6c51a0626be9eae282519d93614"
+    },
+    "275": {
+      "datum": "2026-11-09",
+      "citat": "alla som är kontrollerade skall mergas och driftsättas",
+      "kalla": "Tobias i denna Codex-chatt efter ”Merga och driftsätt dessa”. Avgränsas här till kontrollerade273–276: isolerings-/rollbackbevis i #675 och #686, ny kombinerad CI före merge. #652:s historiska revisionsavvikelse lämnas öppen. Ingen generell säkerhets- eller budgetlättnad.",
+      "sql_sha256": "89677226c4a7042add754e97134f6b746e920b39f7c0a4febfa13ccfe97dff0f"
+    },
+    "276": {
+      "datum": "2026-11-09",
+      "citat": "alla som är kontrollerade skall mergas och driftsättas",
+      "kalla": "Tobias i denna Codex-chatt efter ”Merga och driftsätt dessa”. Avgränsas här till kontrollerade273–276: isolerings-/rollbackbevis i #675 och #686, ny kombinerad CI före merge. #652:s historiska revisionsavvikelse lämnas öppen. Ingen generell säkerhets- eller budgetlättnad.",
+      "sql_sha256": "f80b02aa393da4797b4399e67062c82494a825caf5e78d6f0237f983fabaacf3"
     }
+  },
+  "readback_environment_audit": {
+    "approved": true,
+    "owner": "Carneteg",
+    "repository": "Carneteg/Project-Zeus",
+    "environment": "zeus-readback",
+    "secret_count": 0,
+    "checked_at": "2026-11-08T08:30:33.816064+00:00",
+    "read_workflow_sha256": "0583e85089060bc90beed0292f7be74d8cb38e6e5ef99b156136fbe21242ee5a",
+    "evidence": "Tobias bekräftade i Codex-frågan 2026-11-08: ”Miljön är skapad med endast main och utan secrets”. Samtidigt: ”Ja, återställ och testa grenen” för test-267-readback-release, ctpxnbukfwuvicvzbkdr."
   }
 }

@@ -735,15 +735,83 @@ registrera dem som avgränsade undantag; låt dem inte bli ett parallellt lednin
 granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
 är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
 
-## Rollbeslut måste nå agentens ingångsfiler (2026-11-07, Codex)
+## 2026-11-08 — Pröva modellval mot den faktiskt stödda verktygsvägen
 
-Rätta AGENTS.md, CLAUDE.md och den aktuella överlämningens rollpekare när ägaren byter samordnare.
-En korrekt LAGE.md räcker inte om första instruktionen fortfarande utser fel godkännare eller förbjuder
-den nya byggaren att ta pass. Märk äldre rollordning som historik utan att försvaga dess säkerhetsgrindar.
-Håll samordning och oberoende slutgranskning åtskilda även när samordnaren själv bygger.
-En läsgranskare lämnar pass-/lärdomskvitto på PR:en och ändrar aldrig filer för att uppfylla skrivpassets loggkrav.
-Codex äger uppföljningen från granskningskommentar till beständig lärdom med källhänvisning i nästa skrivande
-pass. Håll osparade lärdomar synliga i #143 tills de är införda. Samordning utan filändringar kräver också
-ett faktiskt kvitto i #143; inga pass får försvinna ur revisionsspåret för att de saknar en commit.
-Källa: [Qodos Medium i #649](https://github.com/Carneteg/Project-Zeus/pull/649#issuecomment-6713894491),
-omgranskning av head `5e7fd699018d502bd5ba6fd560a18a84053c10b5`.
+Jämför databasens explicita modellista med Växelns i ordinarie CI; fristående prov av varje lista
+fångar inte drift mellan dem (Claude NACK på #642, kommentar 6710747651). Mutera båda källorna
+var för sig och kräv rött kontrakt. Skilj Vault-nyckel i rätt arbetsyta från krediter och adapterstöd.
+Bevara andra rotorsakers kod i historiken när en PR avgränsas; grön lokal Postgres med stubbar
+ersätter varken Supabase-gren, oberoende ACK eller ägarens drift-ja.
+
+
+## 2026-11-08 — Bevara leverantörsorsaken genom hela återförsökskedjan
+
+Källa: verkliga kontrollförsök #650 kommentar 6717662992 (Mistral 429 i run 42450069302 och DeepSeek 402 i run 42450206959).
+Leverantörsfel kändes igen i Växeln men slutkuvertet blev 502; databasen schemalade därför samma modell igen.
+Pröva både gatewayns faktiska HTTP-svar och klientens feltext mot databasens aktuella återförsöksklassning.
+Kopiera inte leverantörens fria feltext till texten som styr återförsök: en siffra eller ”rate_limited” kan ändra utfallet.
+Skilj ett låst utredningsförsök från ett vanligt uppdrag. Nästa utredningsmodell väljs av databasen inom befintligt tak,
+inte genom att klienten rundar låset. Okänd transport/usage/bokföring är fortfarande okänd kostnad, aldrig en säker avvisning.
+En manuellt startad reservmodell är inget bevis för automatisk återhämtning; efter driftsättning behövs ett nytt liveprov.
+
+Qodo #652/6717799196 på 8c82f82: ett oläsligt HTML-401/403 kan komma från en proxy/WAF, inte leverantörens nyckelkontroll.
+Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant svar; pröva också ett senare anrop genom samma nyckel.
+
+### 2026-11-08 — begränsad maskinväg för läskvitton
+
+- Skilj maskinens HTTP-läsrätt från mäklarprocessens interna servernyckel. Lämna inte ut service_role till ett workflow och kalla den read-only; använd signerad kortlivad identitet, exakt issuer/audience/repo/ref/workflow-bindning och en fast, parameterbegränsad läsfunktion.
+- Kräva verklig PostgREST-session även på nya ägar-/server-RPC:er. Testa direkt SQL med falska claims separat från authenticator-vägen. Avsaknad av loggrader och icke-finit kostnad ska ge okänd avräkning, inte ett slutligt 0-kronorskvitto.
+- Kör också nattens faktiska självteststartare. Den läser kolumnerna `test`, `ok`, `detalj`; en felaktig kolumn `namn` gav rött trots att det direkt anropade katalogprovet var grönt. Rätta producentens format, inte runnerns kontroll. Nya skyddade workflow-miljöer måste klassas i behörighetsinventeringen även när de bara använder OIDC och saknar DB-hemligheter.
+- Dokumentera ett uttryckligt ägarundantag som undantag, aldrig som oberoende ACK. För en leverans där anslutningen saknar miljö-/secret-API: använd en fast main-bunden aktiveringsrutin i de befintliga skyddade CI-miljöerna; flytta aldrig deras nycklar till läsklienten. Supabase-grenen kan stanna på en äldre vy-kolumnkonflikt före den nya migrationen; skilj historiskt replayfel från den nya funktionens testutfall.
+- Qodo #654/6718871048: anta aldrig att ZEUS_PRODUKTER_TOKEN når Carneteg/Project-Zeus; dokumenterat scope är produktorganisationen. Ett ägarundantag från separat review ersätter inte läsning av redan postade blockerande fynd. Codex missade kommentaren före merge och rättar före aktivering. Miljöadministrationen tas bort, ägaren skapar main-only-miljön och ingen ny bred nyckel införs. Mutationstesta varje credentialjobs checkout- och main/repo-grind. Ett headerlöst 401 är bara ett rökprov: prova tillförd ogiltig identitet och kräv sedan faktiskt giltigt OIDC-kvitto innan drift påstås verifierad.
+- PostgREST översätter no_data_found/P0002 till HTTP 500. Verifiera det exakta SQLSTATE-svaret vid negativa HTTP-prov; acceptera aldrig ett godtyckligt 500 som bevis på behörighetsisolering. Katalogprov och lyckade positiva läsningar ersätter inte parameterproven efter det första avslaget.
+- GitHub-repos skapade efter 2026-07-15 använder oföränderliga owner-/repo-ID:n i OIDC-subject. Matcha dokumenterade exakta former mot faktiska signerade claims och bevara separata ID-, workflow-, miljö- och main-grindar. Godkända 401-rökprov är inte bevis för att ett giltigt workflow kan läsa; kräv faktisk positiv OIDC-läsning.
+
+
+
+### 2026-11-09 — Separera HTTP-diagnos från behörighetsantagande
+
+En generell kontrollkategori som ersatt HTTPError bevisar inte 403 eller saknad
+rättighet. Logga bara validerad numerisk HTTP-status, aldrig headers/svar/URL.
+Kontrollera producentens checkout-SHA: ett pull_request_target-jobb som kör main
+prövar inte PR:ens föreslagna rättning. Redovisa införandespärren utan att bredda
+scopes, flytta skrivtoken till PR-kod eller kalla en simulering för löst driftfel.
+
+GitHubs faktiska branchmetadata ska avgöra vilka kontroller som är obligatoriska;
+total röd status och blockerande required-check är olika uppgifter. Tolka endast
+en sluten mängd kända X-Accepted-GitHub-Permissions-värden till fasta etiketter;
+komma är AND, semikolon OR, okänd form förblir okänd. Logga aldrig råheadern.
+
+2026-11-09, Kimi-granskningsväg: en namngiven granskare är inte en startad
+modell. Skilj OIDC-identitet för läsning från identitet som får reservera
+modellkostnad. Kör bara main-kod, läs hela PR via verifierade blobbar, bind
+offert/kvittens till exakt bas/head och behåll kostnadskvittot även vid
+headbyte eller ogiltigt utlåtande. Aktivera inte bootstrap utan rätt grind.
+
+
+2026-11-09, #688: en avslutad utredningsrapport är inte en verifierad leverans.
+Ge endast mergeutredningen läsning av den incidentbundna PR:ens låsta kod/diff;
+måltext är inte behörighet. Bind task, claimtid, försök, körning och mergeärende
+före och efter läsning. Slutför med villkorad uppdatering av samma claim och
+kräv en matchad rad. Frys evidens före terminalstatus; en avsiktligt avslutad
+task får inte felklassas som återkallad efteråt. Respektera att DB:s feltrigger
+kan öka försöksnummer och schemalägga återförsök efter en giltig uppdatering.
+Saknat underlag ska ge sista åtgärd VÄNTA, inte ett modellgissat STÄNG.
+## 2026-11-08 — Ett äldre driftkvitto får inte skriva tillbaka senare drift
+
+Synka kvittogrenen med aktuell main och för in bara dess migrationsrad. Bevara senare Advisors-baslinje och högsta kartnummer. Bokfört äldre ja kräver motsvarande testfixtur; grön produktionskontroll friskförklarar inte kvitto-PR:ens CI. Källa: #650, röda jobb128635484032/128635484099.
+
+### 2026-11-09 — Aktiva rollpekare ska följa senaste ägarbeslutet (#649/#681)
+
+Rätta aktiva ingångsinstruktioner till Codex permanenta samordnings- och byggansvar. Bevara äldre
+daterade rollbeslut som tydlig historik. När ett äldre roll-PR återupptas, ta inte med dess ersatta
+generella AI-ACK-krav: #681:s riskbaserade verifiering och befintliga säkerhets-/ägargrindar gäller.
+Läsgranskaren rapporterar utan att ändra head; Codex följer upp dess källbundna lärdomar i nästa
+skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
+
+### 2026-11-09 — äldre PR och separata åtkomstfel
+
+- Grön CI på gammalt head överförs inte genom en konfliktlösning. Pröva kvarvarande konkreta fynd innan en gammal PR kallas ersatt eller färdig.
+- En copyright-rad är inte ett betrott ägarfält. En denylist för villkorsord gör inte en licensparser fail-closed; neka tvetydig fri text och bevara kraven.
+- Skilj Envoys CONNECT403 från produktionsserverns HTTP-status. Ett synligt Vercelteam med osynliga kända projekt och nekad deploymentlista visar anslutningens resursosynlighet, inte exakt vilken grant eller SSO-åtgärd som löser den.
+- Ett nytt avvikelsebeslut ska dateras nu och kopplas till den exakta historiska incidenten. Skapa aldrig ett retroaktivt ja för att fylla en revisionslucka.

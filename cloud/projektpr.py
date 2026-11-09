@@ -9,8 +9,8 @@ Körs av .github/workflows/zeus-project-build.yml med en molnkörning (172/188):
   publicera  en ny nyckel (Contents, Pull requests) pushar grenen zeus/p-<slug>-<run> och öppnar en
              PR mot main. Aldrig direkt till main.
   CI         projektets egen CI körs utan Zeus nycklar. Flödet läser bara resultatet.
-  granska    granskaren (en annan leverantör, klass granska, samma uppdrag) läser ordern, diffen och
-             CI. Röd CI underkänns utan modellanrop. Godkänt: PR:en mergas till projektets main.
+  verifiera  röd CI underkänns utan modellanrop. En vald AI-granskare kan läsa ordern och diffen.
+             Utan vald granskare krävs ännu kriteriebevis; byggstart ger aldrig automatiskt godkännande.
   utfall     zeus_byggorder_inlamnad och zeus_byggorder_granskad (185, 189 lär av utfallet),
              uppdraget avslutas och zeus_moln_klar bokför runnern mot månadstaket.
 
@@ -452,6 +452,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     240: importkontext (zeus_moln_bygge_start, nyckeln import) gör ordern till ett bygge i ett importerat repo: PR mot
     repots standardgren, byggarens avsnitt för ett befintligt projekt, inga Zeus-filer i repot utom när projektet redan
     har docs/zeus/orders/, ingen CI blir "ingen CI" (aldrig grönt) och granskarens ja blir zeus_import_granskad."""
+    pb.normalisera_granskare(order)
     repo, slug = order['repo'], order['slug']
     journal = pb.journal_path(order)
     orderfil = pb.order_path(order)
@@ -525,8 +526,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             if fb.get('leverantor') and fb.get('modell'):
                 order['bygg'] = {'leverantor': fb['leverantor'], 'modell': fb['modell']}
             # 226: förbedömningen kan byta granskare när byggaren byts; historiken ska ange den som granskar.
-            if fb.get('granskare_leverantor') and fb.get('granskare_modell'):
-                order['granskare'] = {'leverantor': fb['granskare_leverantor'], 'modell': fb['granskare_modell']}
+            if 'granskare_leverantor' in fb or 'granskare_modell' in fb:
+                order['granskare'] = {'leverantor': fb.get('granskare_leverantor'),
+                                     'modell': fb.get('granskare_modell')}
+                pb.normalisera_granskare(order)
             tidigare = fb.get('tidigare')
             if isinstance(fb.get('tak'), dict):
                 tak = fb['tak']
@@ -640,14 +643,29 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 db.rpc('zeus_bevis_logga', {'p_task': order['task_id'], 'p_bevis': bevisrader})
         except Exception as e:  # noqa: BLE001  bevisen får inte stoppa granskningen; det syns i loggen
             print(f'Skärmdumparna kunde inte tas eller loggas ({type(e).__name__})', file=sys.stderr)
-        granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
-        ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
-                                  kontext.get('kriterier'), bevistext, ci_lage=lage)
-        if not ok:
-            mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: granskarens text kan aldrig bli molnets miljöfel
-        historik.update({'granskare': f"{order['granskare']['leverantor']}/{order['granskare']['modell']}",
-                         'kriterier': utslag})
-        kostnad = round(kostnad + granskare.total_sek, 4)
+        if order.get('granskare') is None:
+            # #681/276: build admission is separate from final acceptance.
+            # Never buy an unrequested AI review, and never turn its absence
+            # into a successful delivery. A concrete test plan must fill this
+            # evidence gap through the internal verification path first.
+            ok, mot = False, ('Verifieringsarbete återstår: låsta kriterier saknar betrodda provbevis '
+                             'för denna kodversion. Ingen AI-granskare krävs för byggstart.')
+            historik.update({'granskare': None, 'kriterier': [], 'verifieringsarbete': 'kriteriebevis_saknas'})
+            # Keep the order in its existing `granskas` state. A negative
+            # review RPC would create paid correction orders for a missing
+            # verifier, although no code defect has been established.
+            return {'ok': False, 'pr': pr, 'url': url, 'branch': branch, 'head': head,
+                    'kostnad_sek': kostnad, 'motivering': mot, 'verifieringsarbete': 'kriteriebevis_saknas',
+                    'text': f'PR #{pr} byggd; leveransen är inte verifierad. {mot}'}
+        else:
+            granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
+            ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
+                                      kontext.get('kriterier'), bevistext, ci_lage=lage)
+            if not ok:
+                mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: fri modelltext är aldrig molnets miljöfel
+            historik.update({'granskare': f"{order['granskare']['leverantor']}/{order['granskare']['modell']}",
+                             'kriterier': utslag})
+            kostnad = round(kostnad + granskare.total_sek, 4)
     if ok and imp is not None:
         # 240: ett importerat repo mergas aldrig av Zeus. Ordern står kvar som granskas och ägaren får frågan; databasen
         # prövar själv de ändrade filerna mot de skyddade sökvägarna.
@@ -763,7 +781,10 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
                 res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
                                 run_id=run_id, forbedom=forbedom, **extra)
             db.avsluta_uppdrag(order['task_id'], True, res['text'])
-            forsok = ('godkand' if res['ok'] else 'underkand', None if res['ok'] else res['motivering'], res['motivering'])
+            # The build attempt has ended; an open verification order is not
+            # a successful delivery or a negative verdict about the builder.
+            resultat = 'stoppad' if res.get('verifieringsarbete') else ('godkand' if res['ok'] else 'underkand')
+            forsok = (resultat, None if res['ok'] else res['motivering'], res['motivering'])
             print(res['text'][:500])
         except Ersatt as e:
             # 251: uppdraget är ersatt av en utredningsorder (databasen satte det till cancelled); inget försök loggas.

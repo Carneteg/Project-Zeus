@@ -52,9 +52,13 @@ const query = new Proxy({}, { get(_, k) {
   if (k === 'then') return (ok, fail) => Promise.resolve({ data: [], error: null }).then(ok, fail);
   return () => query;
 } });
+const zeusIdentityQuery = new Proxy({}, { get(_, k) {
+  if (k === 'then') return (ok, fail) => Promise.resolve({ data: [{id:'00000000-0000-4000-8000-000000000099',slug:'project-zeus'}], error: null }).then(ok, fail);
+  return () => zeusIdentityQuery;
+} });
 const sb = {
   auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
-  from: () => query,
+  from: table => table === 'board_projects' ? zeusIdentityQuery : query,
   rpc: async (name, args) => { rpcCalls.push([name, args]); return { data: [], error: null }; },
 };
 const document = {
@@ -150,9 +154,10 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
     assert(api.overview({ ...fresh, [source]: null }).includes('ck-source-warning'), source + ': unavailable source visible in overview');
   }
   const alerts = api.overview({ ...fresh, beslut: [{id:'decision'}, {id:'alarm-1'}, {id:'alarm-2'}], larm: new Set(['alarm-1', 'alarm-2']) });
-  assert(alerts.includes('1 behöver ditt beslut'), 'decision count excludes alarms');
+  assert(alerts.includes('0 behöver min åtgärd'), 'åtgärdstalet följer läst underlag, inte lösa beslutsobjekt eller larm');
   assert(alerts.includes('2 larm'), 'alarms remain visible in the main overview');
-  assert.equal(links(alerts).filter(href => href === '#beslut').length, 2, 'decisions and alarms each link to their queue');
+  assert.equal(links(alerts).filter(href => href === '#beslut').length, 1, 'larm har kvar länken till beslutskön');
+  assert.equal(links(alerts).filter(href => href === '#cockpit').length, 1, 'åtgärder leder till det verifierade underlaget');
   const onlyAlerts = api.overview({ ...fresh, beslut: [{id:'alarm-1'}], larm: new Set(['alarm-1']) });
   assert(onlyAlerts.includes('1 larm'), 'alarm-only queue is never silently empty');
   assert(rendered.includes('--ck-width:100%') && rendered.includes('--ck-min-width:620px'), 'base zoom emits supported CSS lengths');
