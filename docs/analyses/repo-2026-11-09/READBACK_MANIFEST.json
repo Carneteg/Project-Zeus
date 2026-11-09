@@ -81,10 +81,24 @@
     },
     {
       "file": "M5_REUSE_PRIORITIES.md",
-      "content_sha": "a305cfebaf2440a2c52dac35c18fa80daffe8142",
-      "commit": "6c4edf06f92813ce7cd619c824aac10629b20a74",
+      "sha256": "90056fb7399ef46b04a191569774db523bc642b3a942de8ff0344e78ad76784b",
+      "content_sha": "e06161062919dd323b4fc8b285f64d2f766b8d07",
+      "commit": "1c7dc45728f14275b8859538602425f7ada15b06",
+      "readback": true
+    },
+    {
+      "file": "M6_PEER_CHECK.md",
+      "sha256": "eb71749ea0ab80ed04e3d163da8a2c0d7dda4eb666f56d409a5ee3469c21ee23",
+      "content_sha": "c5a8b20c71d90f58e8127c060ed1ce43cc3a0c91",
+      "commit": "60ab22a26a5ae839e0971cbe577e26288138d49b",
+      "readback": true
+    },
+    {
+      "file": "M6_FINAL_RECOMMENDATION.md",
+      "content_sha": "4bd684759f9bf84bf63f9e8493b026a888c131b4",
+      "commit": "1caa2e602cb9156fe4820b8f58ed2ce1e751af0a",
       "readback": true,
-      "sha256": "b8fff04b4a0ad56eff00011dca8b26bc30f9d41a8e8679e176a6343d4d278473"
+      "sha256": "5d724254d0a1bbd6743bad5215c8e5ab7dcd4bf1aeabe28299889d1e5fe7b57e"
     }
   ]
 }

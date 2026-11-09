@@ -1,0 +1,219 @@
+{
+  "date": "2026-11-09",
+  "tracking_issue": "https://github.com/Carneteg/Project-Zeus/issues/679",
+  "pull_request": "https://github.com/Carneteg/Project-Zeus/pull/680",
+  "source_sha": "3efbfd2d0a38e5c85bde8609213371917fe34c9d",
+  "scope": "Approved existing analysis recovery. No runtime or production changes.",
+  "m1_overall_status": "Granskning",
+  "milestones": [
+    {
+      "id": "M1.1",
+      "responsible_agent": "m1_agents",
+      "status": "Granskning",
+      "report": "M1_1_AGENTS.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "8/8 dispatcherprov; exakt rapportåterläsning",
+      "blocker": "Aktiv komplett driftkedja Ej verifierat",
+      "next_action": "Use persisted evidence; keep unknowns explicit; obtain final review",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    },
+    {
+      "id": "M1.2",
+      "responsible_agent": "m1_skills",
+      "status": "Granskning",
+      "report": "M1_2_SKILLS.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "6/6 projektkontextprov; exakt rapportåterläsning",
+      "blocker": "Generell skill-livscykel Ej verifierat",
+      "next_action": "Use persisted evidence; keep unknowns explicit; obtain final review",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    },
+    {
+      "id": "M1.3",
+      "responsible_agent": "m1_governance",
+      "status": "Granskning",
+      "report": "M1_3_GOVERNANCE.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "3/3 kontrakt; read-only DB-budget; exakt rapportåterläsning",
+      "blocker": "Full projektproveniens Ej verifierat",
+      "next_action": "Use persisted evidence; keep unknowns explicit; obtain final review",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    },
+    {
+      "id": "M1.4",
+      "responsible_agent": "m1_cockpit",
+      "status": "Granskning",
+      "report": "M1_4_COCKPIT.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "58/58 UI-logikprov; driftläsning; exakt rapportåterläsning",
+      "blocker": "Analysens Cockpit-projektion Ej verifierat",
+      "next_action": "Use persisted evidence; keep unknowns explicit; obtain final review",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    },
+    {
+      "id": "M1.5",
+      "responsible_agent": "Codex",
+      "status": "Granskning",
+      "report": "M1_ZEUS_BASELINE.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "Fyra delrapporter sparade/återlästa före syntes; syntesen exakt återläst",
+      "blocker": "Exakt kostnad och slutgranskning saknas",
+      "next_action": "Use persisted evidence; keep unknowns explicit; obtain final review",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    },
+    {
+      "id": "M2",
+      "responsible_agent": "m1_agents",
+      "status": "Granskning",
+      "report": "M2_PAPERCLIP_ANALYSIS.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "13 funktioner; 33 källblobbar; exakt rapportåterläsning",
+      "blocker": "Upstreamkörning ej gjord; inte oberoende slutgranskat",
+      "next_action": "Use persisted evidence; keep unknowns explicit; obtain final review",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    },
+    {
+      "id": "M3",
+      "responsible_agent": "Codex + m1_skills/m1_governance/m1_cockpit",
+      "status": "Granskning",
+      "report": "M3_REPOSITORY_REVIEWS.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "Alla sex repon; tre delrapporter exakt sparade/återlästa före syntes",
+      "blocker": "Inga kandidat-API-prov eller integrationer",
+      "next_action": "Use persisted evidence; keep unknowns explicit; obtain final review",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    },
+    {
+      "id": "M4",
+      "responsible_agent": "Codex",
+      "status": "Granskning",
+      "report": "M4_ARCHITECTURE_COMPARISON.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "Tre scenarier; bevarade styr-/isoleringsgränser; exakt återläsning",
+      "blocker": "Analysförslag, ingen implementerad arkitekturändring",
+      "next_action": "Use persisted evidence; keep unknowns explicit; obtain final review",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    },
+    {
+      "id": "M5",
+      "responsible_agent": "Codex",
+      "status": "Granskning",
+      "report": "M5_REUSE_PRIORITIES.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "Sju viktade poäng; fyra förslag; 0 föreslagna/startade piloter; exakt återläsning",
+      "blocker": "SEK/besparing och införandenytta Ej verifierat",
+      "next_action": "Use persisted evidence; keep unknowns explicit; obtain final review",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    },
+    {
+      "id": "M6",
+      "responsible_agent": "Codex; separate OpenAI peer m1_governance",
+      "status": "Blockerad",
+      "report": "M6_FINAL_RECOMMENDATION.md",
+      "report_saved": true,
+      "readback_verified": true,
+      "evidence": "Slutunderlag och peer-rättningar sparade/återlästa",
+      "blocker": "Gemini kvotstopp; CI-publish; kostnad och Cockpit-uppföljning kvar",
+      "next_action": "Resolve existing review/operational evidence gates; no new analysis approval",
+      "cost": {
+        "actual_sek": null,
+        "actual_state": "Ej verifierat",
+        "reserved_sek": null,
+        "reserved_state": "Ej verifierat; no new Zeus reservations initiated",
+        "estimate_sek": null
+      },
+      "deployed": false
+    }
+  ],
+  "new_zeus_model_calls_initiated": 0,
+  "new_zeus_reservations_initiated": 0,
+  "unique_existing_local_tests": {
+    "passed": 75,
+    "total": 75,
+    "scope": "component/contract tests; not full CI or live tests"
+  },
+  "cockpit_projection": {
+    "state": "Ej verifierat",
+    "observed": "Not visible in read signed-in work list",
+    "evidence": "LIVE_COCKPIT_EVIDENCE.md"
+  },
+  "independent_other_provider_review": {
+    "state": "Blockerad",
+    "evidence": "https://github.com/Carneteg/Project-Zeus/pull/680#issuecomment-6733957825",
+    "self_ack": false
+  },
+  "previous_cost_attribution": "11.6901 SEK belongs to Polymorphic, not external M1",
+  "new_owner_action_required_for_existing_analysis": false
+}
