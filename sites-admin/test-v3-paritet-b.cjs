@@ -36,7 +36,7 @@ const bas = () => ({
     { kalla: 'modul', post_id: U(63), tid: T, belopp_sek: 0.5, workspace_id: null, project_id: null, i_budget: true },
     { kalla: 'github', post_id: U(64), tid: T, belopp_sek: 2, workspace_id: null, project_id: P, i_budget: false },
   ],
-  board_projects: [{ id: P, name: 'Alfa: butik', status: 'aktiv' }, { id: Q, name: 'Beta', status: 'aktiv' }],
+  board_projects: [{ id: P, name: 'Alfa: butik', status: 'aktiv' }, { id: Q, name: 'Beta', status: 'aktiv' }, {id:U(99),slug:'project-zeus',name:'Zeus',status:'aktiv'}],
   zeus_installningar: [{ nyckel: 'boardos.manadstak_sek', varde: 1000 }, { nyckel: 'fordelning.skugga_till', varde: '2026-12-01' }],
   zeus_budgetbegaran: [
     { id: B1, manad: nuManad + '-01', begart_sek: 300, motivering: 'Behöver <mer> för annonser i Alfa under månaden.', status: 'vantar', beviljat_sek: null, ursprungligt_beviljat_sek: null, kommentar: null, skapad_at: T },
