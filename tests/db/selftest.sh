@@ -89,6 +89,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
+  if [ "$(basename "$f")" = "273_modellanslutning_aterprov.sql" ]; then
+    $Q -d "$DB" -f "$DIR/advisor_delta_273_276.sql"
+  fi
   applicera "$f"
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"

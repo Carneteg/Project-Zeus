@@ -64,3 +64,11 @@ Miljöbegränsning vid förberedelsen: api.github.com nekas av lokal nätverkspo
 vilket hindrar CLI-start av driftworkflow. GitHub-anslutningen kan merga men har
 inte workflow-dispatch. Vercel ger404 för känt projekt och tom projektlista i
 rätt team; ingen ny webbresurs skapas som ersättning och inget driftkvitto antas.
+
+
+## Slutgranskning före merge
+
+Qodo fann därefter ett verkligt High i273:s advisorförväntan och ett Medium i
+Edge:s tidiga operation-gate-nej. Båda är reproducerade och rättade i samma
+leveransgren; [prov och begränsningar](ADVISOR-273-692-2026-11-09.md). Ny exakt-head
+CI krävs. Ingen av de tidigare gröna körningarna återanvänds som nytt slutkvitto.

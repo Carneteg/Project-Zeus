@@ -258,7 +258,12 @@ Deno.serve(async (req: Request) => {
       const operation = await db("rpc/zeus_modellanslutning_opgate", {method: "POST", body: JSON.stringify({
         p_workspace: wsId, p_task: r.task_id ?? null, p_idempotency_key: r.idempotency_key ?? null,
       })}) as {allowed?: boolean};
-      if (operation?.allowed !== true) return json(409, errorBody("ingen_modell", "uppdragets tidigare verkställighet eller debitering måste stämmas av före nytt anrop", trace));
+      if (operation?.allowed !== true) {
+        // No reservation/transport occurred in this request. SQL still decides
+        // unsent versus reconcile from durable receipts; never infer release here.
+        await abortUnsentProbe("operation_gate_before_transport");
+        return json(409, errorBody("ingen_modell", "uppdragets tidigare verkställighet eller debitering måste stämmas av före nytt anrop", trace));
+      }
     }
     const klass = await db(`zeus_klasser?klass=eq.${encodeURIComponent(r.klass)}&select=max_tokens_tak,aktiv`) as
       { max_tokens_tak: number; aktiv: boolean }[];

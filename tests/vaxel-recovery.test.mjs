@@ -22,7 +22,7 @@ test('synthetic relevant capability must return exact nonce and correct tool',()
   for(const body of [[{type:'text',text:'OK'}],[{type:'tool_use',name:'other',input:{nonce:id}}],[{type:'tool_use',name:'recovery_echo',input:{nonce:id,extra:true}}]]) assert.equal(probeCapabilityOK(c,body),false);
 });
 for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified','locked-quota-fallback','locked-already-unavailable','locked-uncertain','other-operation-uncertain','standalone-uncertain','gate-unavailable','gate-read-failed','pause-before-reserve','pause-before-transport',
-  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-disabled','probe-route-removed','probe-route-removed-late','report-failed']) {
+  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','report-failed']) {
   test(`actual Edge recovery: ${scenario}`,async()=>{
     const probe=scenario.startsWith('probe'),locked=scenario.startsWith('locked');let providerCalls=0,gates=0,consumes=0;const rows=[],reports=[],completed=[],sent=[],transfers=[],aborted=[];
     globalThis.fetch=async(url,init={})=>{
@@ -39,8 +39,8 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
       }
       if(path==='zeus_modellanslutning_prov_las')return Response.json({...claim,probe_id:scenario==='probe-wrong-id'?'wrong':id});
       if(path==='zeus_modellanslutning_kandidat')return Response.json({allowed:scenario!=='fallback-unverified'});
-      if(path==='zeus_modellanslutning_opgate')return Response.json({allowed:!['locked-uncertain','standalone-uncertain'].includes(scenario)});
-      if(path==='zeus_modellanslutning_avbryt'){aborted.push(b);return Response.json({unsent:true});}
+      if(path==='zeus_modellanslutning_opgate')return Response.json({allowed:!['locked-uncertain','standalone-uncertain','probe-operation-blocked','probe-operation-uncertain'].includes(scenario)});
+      if(path==='zeus_modellanslutning_avbryt'){aborted.push(b);return Response.json({unsent:scenario!=='probe-operation-uncertain'});}
       if(path==='zeus_modellanslutning_reserv'){transfers.push(b);return Response.json({provider:'mistral',model:'second-model',ordning:2,head_sha:'same-head'});}
       if(path==='zeus_modellanslutning_gate'){
         gates++;
@@ -72,7 +72,7 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
     const body=await res.text();assert.ok(!body.includes('sensitive-transport-value'));
     if(scenario==='other-operation-uncertain'){
       assert.equal(res.status,200,body);assert.equal(providerCalls,1);assert.equal(sent[0].model,'second-model');assert.equal(transfers.length,0);
-    } else if(['probe-disabled','probe-route-removed','probe-route-removed-late'].includes(scenario)){
+    } else if(['probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late'].includes(scenario)){
       assert.equal(res.status,409,body);assert.equal(providerCalls,0);assert.equal(consumes,0);assert.equal(aborted.length,1);
       if(scenario==='probe-route-removed-late')assert.equal(rows[0].kostnad_sek,0);
     } else if(scenario==='locked-quota-fallback'||scenario==='locked-already-unavailable'){
@@ -88,6 +88,7 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
     } else if(['transport-unknown','server-uncertain','refusal-with-usage','report-failed'].includes(scenario)){
       assert.equal(providerCalls,1);assert.notEqual(res.status,200);assert.equal(rows[0].status,scenario==='report-failed'?'fel':'reserverad');
       if(scenario!=='report-failed')assert.ok(rows[0].kostnad_sek>0);
+      assert.equal(aborted.length,0); // uncertain provider/accounting outcomes remain locked
     } else if(scenario==='probe-success'||scenario==='probe-wrong-output'){
       assert.equal(res.status,200,body);assert.equal(providerCalls,1);assert.equal(consumes,1);
       assert.equal(completed[0].p_capability_ok,scenario==='probe-success');assert.ok(!JSON.stringify(sent).includes('original work state'));
