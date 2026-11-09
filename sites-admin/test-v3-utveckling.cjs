@@ -29,14 +29,19 @@ const ui = {
 };
 const al = (o) => ({ nyckel: 'k' + o.ordning, typ: 'pr', omrade: 'Kommandobryggan', vantar_pa: null, nasta: null, pr: null, pr_lage: null, ci: null, head_sha: null, lank: null, kalla: 'github', andrad_at: null, synkad_at: T, ...o });
 const bas = () => ({
+  board_projects: [{id:U(51),slug:'project-zeus'}],
   zeus_arbetslage: [
     al({ ordning: 1, lage: 'pagar', sak: 'Skiva <b>2c</b>', ansvarig: 'claude', pr: 401, pr_lage: 'oppen', ci: 'gron', lank: 'https://github.com/Carneteg/Project-Zeus/pull/401' }),
     al({ ordning: 2, lage: 'klar', sak: 'Skiva 2b', ansvarig: 'claude', pr: 399, pr_lage: 'mergad', lank: 'javascript:alert(1)', andrad_at: T }),
     al({ ordning: 3, typ: 'steg', lage: 'ej_paborjad', sak: 'Skiva 3', ansvarig: 'codex' }),
     al({ ordning: 4, lage: 'pagar', sak: 'Merga 402', ansvarig: 'claude', pr: 402 }),
   ],
+  zeus_beslutsko: [
+    {kalla:'agarbeslut',id:U(1),niva:'zeus',project_id:null,projekt:null,rubrik:'Merga 402',beskrivning:'Förklaring av beslutet',prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:T,svar:'zeus_agarbeslut_svara'},
+    {kalla:'agarbeslut',id:U(2),niva:'zeus',project_id:null,projekt:null,rubrik:'Kör migration 199',beskrivning:'Förklaring av beslutet',prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:T,svar:'zeus_agarbeslut_svara'},
+  ],
   zeus_agarbeslut: [
-    { id: U(1), typ: 'merge_pr', rubrik: 'Merga 402', forklaring: 'Förklaring av beslutet', vid_ja: 'mergas', vid_nej: 'stängs', pr_nummer: 402, status: 'vantar', fragat_av: 'claude', skapad_at: T, project_id: null },
+    { id: U(1), typ: 'merge_pr', rubrik: 'Merga 402', forklaring: 'Förklaring av beslutet', vid_ja: 'mergas', vid_nej: 'stängs', rekommendation:'Granska exakt version',risk:'Ändrad kod',alternativ:[{id:'ja',text:'Ja'},'Nej'],bunt:null, pr_nummer: 402, status: 'vantar', fragat_av: 'claude', skapad_at: T, project_id: null },
     { id: U(2), typ: 'drift_migration', rubrik: 'Kör migration 199', forklaring: 'Förklaring av beslutet', vid_ja: 'körs', vid_nej: 'väntar', status: 'vantar', fragat_av: 'claude', skapad_at: T, project_id: null },
     { id: U(3), typ: 'ovrigt', rubrik: 'Projektets hemliga beslut', forklaring: 'Förklaring av beslutet', vid_ja: 'a', vid_nej: 'b', status: 'vantar', fragat_av: 'zeus', skapad_at: T, project_id: U(50) },
   ],
@@ -116,7 +121,7 @@ function setup(data, { confirmSvar = true, felTabell = null, ignoreraFilter = fa
   let uuid = 0;
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(200 + uuid++) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyZeusUtveckling;this.skickaForslag=skickaForslag;this.utvFormular=utvFormular;this.utvAtgard=utvAtgard;this.skapaBygguppdrag=skapaBygguppdrag;this.avbryt=avbrytZeusUppdrag;this.BYGGDA=BYGGDA;', ctx);
+  vm.runInContext(kod + ';this.vy=vyZeusUtveckling;this.skickaForslag=skickaForslag;this.utvFormular=utvFormular;this.utvAtgard=utvAtgard;this.skapaBygguppdrag=skapaBygguppdrag;this.avbryt=avbrytZeusUppdrag;this.BYGGDA=BYGGDA;this.lasCeller=lasCeller;this.cellBudgetText=cellBudgetText;this.ckArSjalv=ckArSjalv;', ctx);
   const rpc = (n) => anrop.filter((a) => a[0] === 'rpc' && a[1] === n).map((a) => a[2]);
   return { ctx, nod, anrop, fragor, rpc, h: () => nbsp(s_vy(nod)) };
 }
@@ -153,13 +158,13 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
 
   // Utveckla Zeus, AI-arbete och systemhälsa.
   assert(h.includes('href="https://github.com/Carneteg/Project-Zeus/issues/77"') && !h.includes('evil.example'), 'bara Zeus-ärenden länkas');
-  assert(h.includes('Verifierade modellkopplingar') && h.includes('Inaktuell: Publicering') && /15,63\s?kr av 1\s500\s?kr/.test(h), 'AI-arbete och systemhälsa ur sina källor');
+  assert(h.includes('Verifierade modellkopplingar') && h.includes('Inaktuell: Publicering') && /15,63\s?kr denna månad/.test(h)&&h.includes('Delar totaltaket'), 'AI-arbete och systemhälsa ur sina källor');
   assert(!h.includes('Hemligt projekt') && !h.includes('115,67'), 'ingen projektekonomi på Zeus-nivån');
   assert(!/service_role|sb_secret_/.test(html), 'inga serverroller i sidan');
 
   // Okända källor visas som okända, aldrig som tomma.
   s = setup(bas(), { felTabell: 'zeus_arbetslage' }); await s.ctx.vy(); h = s.h();
-  assert(h.includes('Arbetsläget kunde inte läsas') && h.includes('Pågår · okänt') && h.includes('Väntar på dig · okänt') && !h.includes('Inget pågår just nu'), 'okänt arbetsläge är inte tomt');
+  assert(h.includes('Arbetsläget kunde inte läsas') && h.includes('Pågår · okänt') && h.includes('Väntar på dig · 2') && !h.includes('Inget pågår just nu'), 'okänt arbetsläge är inte tomt');
   s = setup(bas(), { felTabell: 'zeus_bestallning_status' }); await s.ctx.vy(); h = s.h();
   assert(h.includes('Beställningarna är okända, inte tomma') && h.includes('byggkedja kunde inte läsas'), 'okänd byggkedja');
   s = setup(bas(), { felTabell: 'zeus_felko' }); await s.ctx.vy(); h = s.h();
@@ -241,5 +246,42 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
   assert(upd.length === 1 && upd[0][1] === 'agent_tasks' && upd[0][2].status === 'cancelled', 'uppdraget avbryts');
   assert.deepEqual(upd[0][3].map((f) => f.slice(0, 2).join(':')), ['eq:id', 'eq:workspace_id', 'in:status']);
   assert.equal(upd[0][3][1][2], ZWS, 'skrivningen gäller bara Zeus arbetsyta');
+  // En tom faktisk kö slår ut sex gamla arbetsrader med ägarstatus.
+  {const d=bas();d.zeus_beslutsko=[];d.zeus_agarbeslut=[];
+   d.zeus_arbetslage=Array.from({length:6},(_,i)=>al({ordning:i,lage:'stoppad',sak:'Gammal ägarrad '+i,ansvarig:'tobias'}));
+   const z=setup(d);await z.ctx.vy();const h=z.h();
+   assert(h.includes('Väntar på dig · 0')&&!h.includes('Väntar på dig · 6')&&!h.includes('6 saker väntar på dig')&&h.includes('Gammal ägarrad 0')&&h.includes('Stoppat eller ägarberoende arbete'),'arbetsrader är inte frågor och detaljerna bevaras');}
+  {const z=setup(bas(),{felTabell:'zeus_beslutsko'});await z.ctx.vy();
+   assert(z.h().includes('Väntar på dig · okänt'),'köläsfel är okänt, aldrig noll eller arbetsradernas antal');}
+  {const d=bas();d.board_projects=[{id:U(51),slug:'project-zeus'}];
+   d.zeus_cell_ekonomi.push({...d.zeus_cell_ekonomi[1],project_id:U(51),namn:'Zeus',budget_sek:75});
+   const z=setup(d),c=await z.ctx.lasCeller();
+   assert(c.find(x=>x.project_id===U(51)).egen_cell&&c.find(x=>x.project_id===U(51)).budget_sek===null,'gammal planbudget är inget celltak');
+   assert.equal(c.find(x=>x.project_id===U(50)).budget_sek,230,'andra projekts historiska budgetdata skrivs inte om');
+   assert.equal(d.zeus_cell_ekonomi.find(x=>x.project_id===U(51)).budget_sek,75,'en läsvy skriver inte om historiken');}
+  // Ingen gissad cellidentitet/budget, men redan lästa celler överlever metadatafel.
+  for(const identities of [[],[{id:U(51),slug:'project-zeus'},{id:U(52),slug:'project-zeus'}],[{id:U(51),slug:'annat-projekt'}],[{slug:'project-zeus'}]]){
+    const d=bas();d.board_projects=identities;
+    const z=setup(d,{ignoreraFilter:true});
+    const c=await z.ctx.lasCeller();
+    assert.equal(c.length,d.zeus_cell_ekonomi.length,'saknad, tvetydig eller felaktig identitet tappar inga lästa celler');
+    assert(c.every(x=>x.identitet_ok===false&&!x.egen_cell),'ingen gissad cellidentitet');
+    assert(c.filter(x=>['projekt','zeus'].includes(x.niva)).every(x=>x.budget_sek===null&&z.ctx.cellBudgetText(x,c).includes('okänt')),'ingen gissad cellbudget');
+  }
+  {const z=setup(bas(),{felTabell:'board_projects'});
+   const c=await z.ctx.lasCeller();
+   assert(c.length>0&&c.every(x=>x.identitet_ok===false&&!x.egen_cell),'metadata-läsfel bevarar celler utan gissad identitet');
+   assert(c.filter(x=>x.niva==='projekt').every(x=>x.budget_sek===null),'metadata-läsfel gissar inga projektbudgetar');
+   await z.ctx.vy();assert(!z.h().includes('Zeus cellidentitet kunde inte verifieras</div>'),'vyn behåller övrigt verifierat underlag');}
+  {const z=setup(bas(),{felTabell:'zeus_cell_ekonomi'});
+   await assert.rejects(z.ctx.lasCeller(),/kunde inte läsas/,'själva cellkällans läsfel blir aldrig en tom lista');}
+  // Oväntade svarstyper får inget påhittat nollvärde eller gissad Zeus-identitet.
+  {const z=setup(bas()),rows=[{niva:'totalt',budget_sek:5000}];
+   assert.equal(z.ctx.cellBudgetText({niva:'zeus',budget_sek:75},rows).replace(/\u00a0/g,' '),'Delar totaltaket 5 000 kr','aktuell totalsumma gäller före historisk cellbudget');
+   for(const wrong of [null,{data:rows,fel:null}]){
+    assert.throws(()=>z.ctx.cellBudgetText({niva:'zeus'},wrong),/underlag kunde inte verifieras/);
+    assert.throws(()=>z.ctx.ckArSjalv({project_id:U(51)},[],wrong),/identitet kunde inte verifieras/);
+   }
+   assert(z.ctx.ckArSjalv({project_id:U(51)},[],[{project_id:U(51),egen_cell:true}]),'råa verifierade cellrader identifierar Zeus');}
   console.log('test-v3-utveckling: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

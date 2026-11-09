@@ -1,0 +1,97 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'v3/src/js/60b-cockpit-atgarder.js'),'utf8');
+const NOW=Date.parse('2026-11-08T18:00:00Z'),HEAD='a'.repeat(40),UUID='00000000-0000-4000-8000-000000000001';
+const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+function env(sb={}){
+ const c=vm.createContext({Date,Map,Set,Number,String,Array,Object,RegExp,setTimeout,clearTimeout,sb,esc,tid:x=>x,ckLive:{sig:''},vyCockpit:async()=>{},ckHuvud:()=>'',ckOverview:()=>'',ckBeslutStack:()=>''});
+ vm.runInContext(source+';this.project=ckAtgardsbild;this.read=ckLasAtgardUnderlag;this.card=ckAtgardKort;this.html=d=>ckAtgardHtml(d);this.set=s=>ckAtgardData=s;',c);return c;
+}
+function base(){
+ const m={version:1,pr:666,head_sha:HEAD,rubrik:'Baslinjefråga',byggare:'Codex',kontrollerad_at:new Date(NOW).toISOString(),
+  ci:'gron',granskning:'saknas',granskning_url:null,agare_kravs:true,kallor_ok:true,pr_lage:'oppen',merge_sha:null,merge_ci:'okand',redo:false,
+  lank:'https://github.com/Carneteg/Project-Zeus/pull/666',ci_url:'https://github.com/Carneteg/Project-Zeus/commit/'+HEAD+'/checks',
+  grupp:'vantar',ansvarig:'Gemini',blockerare:'Blockerad av granskning',nasta:'Gemini granskar exakt head',konsekvens:'Baslinjefrågan och projektet väntar',
+  beslut_id:null,giltigt_ja:false,resultat_verifierat:false};
+ return {arbete:{data:[{nyckel:'pr-666',typ:'pr',pr:666,sak:'Baslinjehinder',head_sha:HEAD,pr_lage:'oppen',synkad_at:m.kontrollerad_at,lank:m.lank}],fel:null},
+  arenden:{data:[{id:UUID,underlag:m}],fel:null},svar:{data:[],fel:null},ko:{data:[],fel:null},lastAt:NOW};
+}
+const d={beslut:[]},c=env();let tests=0;
+function test(name,fn){fn();tests++;console.log('ok '+name);}
+test('666: green CI without review is external waiting, no owner button',()=>{
+ const b=c.project(d,base(),NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.vantar[0].ansvarig,'Gemini');
+ assert.match(b.grupper.vantar[0].blockerare,/granskning/);assert.equal(b.grupper.vantar[0].knapp,null);
+});
+test('staged rollout preserves recorded review waiting without granting owner action',()=>{
+ const s=base();s.arenden.data=[];Object.assign(s.arbete.data[0],{lage:'vantar',vantar_pa:'Blockerad av granskning (Gemini)'});
+ const b=c.project(d,s,NOW);assert.equal(b.antal.vantar,1);assert.equal(b.antal.nu,0);
+ assert.match(b.grupper.vantar[0].blockerare,/Blockerad av granskning/);assert.equal(b.grupper.vantar[0].knapp,null);
+ s.arbete.data[0].vantar_pa='Godkänd av text';assert.equal(c.project(d,s,NOW).antal.kommande,1,'PR-text kan aldrig skapa redo');
+});
+function ready(){const s=base(),m=s.arenden.data[0].underlag;Object.assign(m,{grupp:'nu',ansvarig:'Du',blockerare:'',granskning:'klar',granskning_url:m.lank+'#pullrequestreview-1',redo:true,beslut_id:UUID});return s;}
+function question(s,status='vantar'){s.svar.data=[{id:UUID,typ:'ovrigt',status,pr_nummer:666,bunt:'cockpit272:666:'+HEAD,fragat_av:'cockpit_atgard'}];s.ko.data=status==='vantar'?[{id:UUID,kalla:'agarbeslut',rubrik:'Skyddad merge'}]:[];return s;}
+test('ready controls plus concrete queue card yields owner action',()=>{
+ const b=c.project(d,question(ready()),NOW);assert.equal(b.antal.nu,1);assert.equal(b.grupper.nu[0].knapp.url,'#beslut');
+});
+test('ready but missing queue card is detected, never an invented button',()=>{
+ const b=c.project(d,ready(),NOW);assert.equal(b.antal.nu,0);assert.equal(b.saknade,1);assert.equal(b.grupper.vantar[0].knapp,null);
+});
+test('valid yes is reused without asking again',()=>{
+ const s=question(ready(),'ja');s.arenden.data[0].underlag.giltigt_ja=true;
+ const b=c.project(d,s,NOW);assert.match(b.grupper.nu[0].knapp.text,/giltigt ja/);assert.match(b.grupper.nu[0].knapp.url,/pull\/666$/);
+});
+test('new head cannot inherit old approval',()=>{
+ const s=question(ready(),'ja');s.arenden.data[0].underlag.giltigt_ja=true;s.arbete.data[0].head_sha='b'.repeat(40);
+ const b=c.project(d,s,NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.kommande[0].knapp,null);
+});
+test('every read error yields unknown counts, never zero',()=>{
+ for(const key of ['arbete','arenden','svar','ko']){
+  const s=question(ready());s[key]={data:null,fel:key+' läsfel'};
+  const b=c.project(d,s,NOW);assert.equal(b.antal.nu,null);assert.equal(b.antal.vantar,null);assert.equal(b.antal.kommande,null);
+  assert.equal(Object.values(b.grupper).flat().some(r=>r.knapp),false);
+ }
+});
+test('no snapshot is unknown, not an empty queue',()=>{assert.equal(c.project(d,null,NOW).antal.nu,null);});
+test('merge alone is not resolved',()=>{
+ const s=base(),m=s.arenden.data[0].underlag;Object.assign(m,{grupp:'lost',pr_lage:'mergad',resultat_verifierat:true,merge_sha:'c'.repeat(40)});
+ assert.equal(c.project(d,s,NOW).grupper.lost.length,0);
+ m.merge_ci='gron';assert.equal(c.project(d,s,NOW).grupper.lost.length,1);
+});
+test('future or stale evidence cannot enable action',()=>{
+ const s=question(ready());s.arenden.data[0].underlag.kontrollerad_at=new Date(NOW+1000).toISOString();
+ assert.equal(c.project(d,s,NOW).antal.nu,0);
+ s.arenden.data[0].underlag.kontrollerad_at=new Date(NOW-76*60000).toISOString();assert.equal(c.project(d,s,NOW).antal.nu,0);
+});
+test('a queue PR without work record is visible as missing',()=>{
+ const s=question(ready());s.arbete.data=[];const b=c.project(d,s,NOW);assert.equal(b.saknade,1);assert.equal(b.antal.nu,0);
+});
+test('proof URLs and text cannot inject HTML or scripts',()=>{
+ const s=base();s.arbete.data[0].sak='<img src=x onerror=evil()>';s.arbete.data[0].lank='javascript:evil()';
+ const r=c.project(d,s,NOW).grupper.vantar[0],html=c.card(r);
+ assert.ok(!html.includes('<img'));assert.ok(!html.includes('href="javascript:'));assert.ok(html.includes('&lt;img'));
+});
+test('fresh empty reads really are zero',()=>{
+ const s=base();s.arbete.data=[];s.arenden.data=[];assert.equal(c.project(d,s,NOW).antal.nu,0);
+});
+test('owner-dependent backlog step without linked question is upcoming',()=>{
+ const s=base();s.arbete.data.push({typ:'steg',nyckel:'baseline',sak:'Läs baslinjen',ansvarig:'tobias',lage:'stoppad',synkad_at:new Date(NOW).toISOString()});
+ const b=c.project(d,s,NOW);assert.equal(b.antal.kommande,1);assert.equal(b.saknade,1);assert.equal(b.grupper.kommande[0].knapp,null);
+});
+test('all required labels appear in the existing decision surface',()=>{
+ c.set(base());const h=c.html(d);for(const x of ['Behöver min åtgärd nu','Väntar på Zeus eller extern part','Kommande beslut','Ansvarig','Blockerare','Konsekvens','Nästa steg','Bevis'])assert.ok(h.includes(x),x);
+});
+async function asyncTests(){
+ const make=(table,result)=>{const q={};for(const k of ['select','eq','in','order','limit'])q[k]=()=>q;q.then=(a,b)=>Promise.resolve(result).then(a,b);return q;};
+ const sb={from:t=>make(t,{data:null,error:{message:'denied'}})};
+ const e=env(sb),s=await e.read();assert.equal(s.arbete.data,null);assert.equal(e.project(d,s,NOW).antal.nu,null);tests++;
+ const mixed=env({from:t=>make(t,{data:t==='zeus_arbetslage'?[{nyckel:'pr-1',typ:'pr',pr:1,sak:'Historisk merge',pr_lage:'mergad',head_sha:null,synkad_at:new Date().toISOString()}]:[],error:null})});
+ const mixedRead=await mixed.read();assert.equal(mixedRead.arbete.fel,null,'normal äldre mergerad får inte blockera hela arbetskällan');tests++;
+ const boundary=n=>env({from:t=>make(t,{data:t==='zeus_arbetslage'?Array.from({length:n},(_,i)=>({nyckel:'steg-'+i,typ:'steg',sak:'Steg',synkad_at:new Date().toISOString()})):[],error:null})});
+ assert.equal((await boundary(500).read()).arbete.fel,null,'500 är ett komplett accepterat urval');
+ assert.notEqual((await boundary(501).read()).arbete.fel,null,'sentinelraden bevisar överstort urval');tests++;
+ const stable=env({from:t=>make(t,{data:[],error:null})});await stable.vyCockpit();stable.ckLive.sig='existing-map';
+ await stable.vyCockpit();assert.equal(stable.ckLive.sig,'existing-map','oförändrat beslutsunderlag får inte tvinga om kartan eller ta bort arbetssignalen');tests++;
+ const hang=env({from:()=>({select(){return this},order(){return this},eq(){return this},in(){return this},limit(){return this},then(){}})});
+ const timeout=await hang.read(5);assert.equal(timeout.ko.data,null);assert.match(timeout.ko.fel,/kunde inte läsas/);tests++;
+ console.log(tests+' Cockpit action cases passed');
+}
+asyncTests().catch(e=>{console.error(e);process.exitCode=1;});

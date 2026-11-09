@@ -84,7 +84,8 @@ assert.equal(ctx.ekCellAndel({ niva: 'zeus', budget_sek: null }), null, 'utan bu
     assert(hl.includes('1,92 kr (ur loggen)') && hl.includes('summa ur zeus_vaxel_log'), 'Vertex utan budgetrad: loggens summa');
   }
   assert(/class="cellrad nara"><div class="namn" title="Frisör">/.test(h), 'Frisör nära taket glöder (288 av 300)');
-  assert(/288 kr \/ 300 kr · sedan start/.test(h.replace(/[\u00a0\u202f]/g, ' ')) && /600 kr \/ 1 500 kr · i månaden/.test(h.replace(/[\u00a0\u202f]/g, ' ')), 'Kostnad per cell: varje rad säger sin period');
+  assert(/288 kr \/ 300 kr · sedan start/.test(h.replace(/[\u00a0\u202f]/g, ' ')) && /600 kr · Delar totaltaket 2 500 kr · i månaden/.test(h.replace(/[\u00a0\u202f]/g, ' ')), 'Kostnad per cell: varje rad säger sin period och Zeus delar det verkliga totaltaket');
+  assert(!/600 kr \/ 1 500 kr/.test(h.replace(/[\u00a0\u202f]/g, ' ')), 'historisk Zeus-budget visas inte som aktivt celltak');
   assert(h.includes('Modellfördelning') && h.indexOf('Anthropic') < h.indexOf('Mistral'), 'modellfördelning sorterad på förbrukning');
   const fel = ctx.ekMissionControl(celler, { fel: 'nekad' }, { fel: 'nekad' });
   assert(fel.includes('Modellbudgeten kunde inte läsas') && fel.includes('veckorna är okända'), 'läsfel visas som okänt, inte 0');

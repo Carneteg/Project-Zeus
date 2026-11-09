@@ -94,4 +94,3 @@ etiketten bekräftad bokföringslucka kan fortfarande inte härledas.
 Ingen schema_migrations-rad läggs till, inget larm stängs och ingen äldre SQL
 återinstalleras. Budget, nycklar och produktion är oförändrade. Kostnad för
 chatt/anslutning/CI okänd; inga modell-API-prov startade.
-

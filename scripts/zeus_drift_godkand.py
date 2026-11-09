@@ -484,6 +484,13 @@ def las_drift_ja(rot=None):
                 or not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", str(ja.get("datum") or "")) \
                 or not isinstance(ja.get("citat"), str) or not ja["citat"].strip():
             raise Stopp("supabase/migrations/DRIFT_JA.json: posten %s har fel form" % str(nr)[:5])
+        if "sql_sha256" in ja:
+            digest = ja["sql_sha256"]
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise Stopp("%s har ogiltig sql_sha256 i DRIFT_JA.json" % nr)
+            fil = migrationsfil(nr, rot or ROOT)
+            if hashlib.sha256(fil.read_bytes()).hexdigest() != digest:
+                raise Stopp("%s SQL skiljer sig från Tobias versionsbundna ja; nytt godkännande krävs" % nr)
         ut[nr] = '%s: "%s"' % (ja["datum"], re.sub(r"\s+", " ", ja["citat"]).strip()[:200])
     return ut
 
@@ -1746,3 +1753,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+

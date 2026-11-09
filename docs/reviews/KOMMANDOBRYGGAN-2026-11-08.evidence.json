@@ -1,0 +1,619 @@
+{
+  "project_ref": "zxxxmxrhvhxpvgqebqhb",
+  "main": "9a78c29d7c3e0faf138af1f678749ed375470fc3",
+  "collection_start": "2026-11-08 14:21:53.789008+00",
+  "collection_end": "2026-11-08 15:01:50.003224+00",
+  "tests": [
+    {
+      "id": "a8cf89df-1d9a-4d99-9ea9-174444035a87",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_byggorder_budget_229",
+      "ok": 23,
+      "totalt": 26,
+      "fel": [
+        {
+          "test": "(v) 227:s väntan för budgetens skull: Zeus höjer och bygger med den lediga modellen",
+          "detalj": "ordern väntade i stället för att höja: Förbedömningen: Alla leverantörer med en modell på nivå 1 som ryms i budget och tak har ett syskon som bygger, granskas eller körs (deepseek), och orderns eget val deepseek/deepseek-flash kan inte användas."
+        },
+        {
+          "test": "(x) väntan av (bygge.vanta_pa): trappans val som i 226, och Zeus höjer för den",
+          "detalj": "den upptagna leverantören gällde fast en ledig ryms efter höjning"
+        },
+        {
+          "test": "(y) urvalets väntan prövar orderns eget val mot budgeten och släpps när Zeus kan höja",
+          "detalj": "provet hittade ingen ledig modell"
+        }
+      ]
+    },
+    {
+      "id": "606a6b96-ab1f-445a-9149-910cba5537de",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_installningar",
+      "ok": 18,
+      "totalt": 19,
+      "fel": [
+        {
+          "test": "Vertex-nyckel måste vara servicekontots JSON",
+          "detalj": "zeus_spärr: nyckeln för gemini_vertex_eu delas med aurefold, mingle, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        }
+      ]
+    },
+    {
+      "id": "c27ca526-ee70-417a-9e02-9f3b6cd1d85b",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_larande",
+      "ok": 5,
+      "totalt": 7,
+      "fel": [
+        {
+          "test": "lärdomar: hypotes→verifierad ur utfall, fasta texter, spärrar och förgiftad text lärs aldrig, ett förslag",
+          "detalj": "förslaget skapades inte exakt en gång, eller utan ägarens krav"
+        },
+        {
+          "test": "förbättring: högst 5 nya förslag per dygn, deduplicerade",
+          "detalj": "sju mönster gav 9 verifierade lärdomar"
+        }
+      ]
+    },
+    {
+      "id": "1c58ab44-2401-4b15-9152-bb9dd3e98166",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_larande_kontroll",
+      "ok": 9,
+      "totalt": 10,
+      "fel": [
+        {
+          "test": "tak: gemensamt månadstak över arbetsytorna, köpens delta, samma total i board_budget_status",
+          "detalj": "board_budget_status visar inte den globala totalen"
+        }
+      ]
+    },
+    {
+      "id": "ac7c6f95-1560-4f7e-b64d-912fcfdcd94f",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_nyckel_till_arbetsyta_248",
+      "ok": 2,
+      "totalt": 17,
+      "fel": [
+        {
+          "test": "kopierar samma Vault-post till arbetsytan: ny rad i gruppen, okontrollerad, loggrad, inget värde",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "idempotent per begäran, och en arbetsyta som redan har nyckeln hoppas över",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "bara till arbetsytor som tillåter leverantören, annars skrivs ingenting",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "bara ägarens inloggning kopierar eller byter en nyckel",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "den kopierade nyckeln står i kontrollens kö och prövas i sin egen arbetsyta",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "byte och inaktivering gäller hela gruppen, även den delade Vault-posten",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "en Vault-post delas bara inom samma grupp och leverantör",
+          "detalj": "zeus_spärr: nyckeln för anthropic delas med aurefold, mingle, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "Ersätt nyckel byter värdet i alla arbetsytor som delar nyckeln; det gamla värdet läses inte längre",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "ett nytt värde för en delad nyckel sparas inte bara i en av arbetsytorna",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "en nyckel med fel_nyckel, saldo_slut eller som är ersatt kopieras inte",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "en egen nyckel i arbetsytan ersätts bara med Ersätt, och då gäller den kopierade",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "begärans id gäller bara samma argument, och samma begäran ger det sparade svaret",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "nyckelsidan visar vilka arbetsytor som delar en nyckel och vilken som är ersatt",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "Ersätt nyckel stoppas när nyckeln delas med en arkiverad arbetsyta, och ingenting ändras",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        },
+        {
+          "test": "sparandets begärans id gäller bara samma sparande; en kopierings eller ett bytes id bekräftar inget",
+          "detalj": "zeus_spärr: nyckeln för gemini_aistudio delas med aurefold, projekt, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        }
+      ]
+    },
+    {
+      "id": "7377cf53-c23a-435e-a691-02434c88ffa3",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_nyckelkontroll",
+      "ok": 2,
+      "totalt": 3,
+      "fel": [
+        {
+          "test": "kontrollen listar nya nycklar, läser internt, rapporterar status, loggar aldrig värdet",
+          "detalj": "zeus_spärr: nyckeln för anthropic delas med aurefold, mingle, refraim. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        }
+      ]
+    },
+    {
+      "id": "41bfec42-a26c-488d-9ea4-d664fd9e5035",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_nyckelsidan",
+      "ok": 1,
+      "totalt": 2,
+      "fel": [
+        {
+          "test": "nyckelsidan: idempotent sparning, metadata utan värde, pending_budget vid budget 0",
+          "detalj": "zeus_spärr: nyckeln för openai delas med aurefold, projekt, refraim, zeus. Byt den med Ersätt nyckel, så får alla arbetsytor som delar den det nya värdet."
+        }
+      ]
+    },
+    {
+      "id": "a710572f-5728-44e3-888a-158fa3b2c9db",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_nycklar",
+      "ok": 8,
+      "totalt": 9,
+      "fel": [
+        {
+          "test": "växeln läser mingles nyckel för mingle men inte för aurefold",
+          "detalj": "mingles nyckel lästes för aurefold"
+        }
+      ]
+    },
+    {
+      "id": "4f77150b-3c6e-45b0-8d0a-e8980a5aefae",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_trappan_227",
+      "ok": 5,
+      "totalt": 23,
+      "fel": [
+        {
+          "test": "utan syskon som kör: samma nivå och val som i 226",
+          "detalj": "nivå 2 gav inte sonnet: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "upptagen leverantör: trappan väljer den billigaste lediga på samma nivå och loggar det",
+          "detalj": "trappan valde inte kimi på nivå 2: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "ingen ledig modell på nivån: ordern väntar (pending, planerad, orsak), stoppas inte och går inte till en högre nivå",
+          "detalj": "ordern väntade inte: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\", \"moonshot\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "orderns eget val behålls när dess leverantör är ledig och modellen är minst på nivån, annars väntar ordern",
+          "detalj": "orderns eget lediga val behölls inte: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\", \"moonshot\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "ett syskon med en aktiv körning men status planerad räknas som upptaget (226:202)",
+          "detalj": "kontroll: del 2 utforskade inte kimi: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "en order i ett annat projekt är inget syskon",
+          "detalj": "en order i ett annat projekt räknades som syskon: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "ordern själv är inget syskon, varken i utforskningen eller i trappan",
+          "detalj": "ordern räknades som sitt eget syskon i utforskningen: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "utan syskon: stoppet Ingen modell är oförändrat",
+          "detalj": "stoppet Ingen modell ändrades: {\"tak\": {\"min\": 12, \"sek\": 18.36, \"steg\": 40}, \"bygg\": true, \"niva\": 3, \"klass\": \"koda-stor\", \"modell\": \"gpt-6-astra\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\", \"moonshot\"], \"granskare\": \"gemini_vertex_eu/gemini-3.5-flash-lite\", \"leverantor\": \"openai\", \"prognos_min\": 8, \"prognos_sek\": 12.24, \"utforskning\": false, \"per_godkand_sek\": 12.24, \"granskare_modell\": \"gemini-3.5-flash-lite\", \"granskare_leverantor\": \"gemini_vertex_eu\"}"
+        },
+        {
+          "test": "väntetiden växer (2, 4, 8 … högst 60 min) och väntans nummer sparas",
+          "detalj": "den andra förbedömningen väntade inte: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\", \"moonshot\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "taket: efter bygge.vanta_max_antal väntor byggs ordern med trappans val (som i 226)",
+          "detalj": "taket för antal väntor gav inte trappans val: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\", \"moonshot\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "taket: efter bygge.vanta_max_timmar sedan första väntan byggs ordern med trappans val",
+          "detalj": "kontroll: en ny följd började inte med en väntan: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\", \"moonshot\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "budget: en ledig modell över budget eller månadstak ger väntan, ingen fråga",
+          "detalj": "ledig modell över budget gav inte väntan: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 3, \"tidigare\": null, \"upptagna\": [\"anthropic\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "budget: orderns eget val över budget ger väntan",
+          "detalj": "orderns eget val över budget gav inte väntan: {\"tak\": {\"min\": 12, \"sek\": 0.40, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 0.4, \"tidigare\": null, \"upptagna\": [\"anthropic\", \"moonshot\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "utforskning på det egna valets nivå byter bort det (egen_modell false)",
+          "detalj": "utforskningen bytte inte bort det egna valet: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "platser: en väntande order tar ingen av projektets platser",
+          "detalj": "del 4 skapades inte bredvid en väntande order"
+        },
+        {
+          "test": "urvalet avgör väntan: ingen körning under väntan, start först när en leverantör är ledig och väntetiden gått",
+          "detalj": "kontroll: del 2 väntade inte: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\", \"moonshot\"], \"granskare\": \"gemini_vertex_eu/gemini-3.5-flash-lite\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"gemini-3.5-flash-lite\", \"granskare_leverantor\": \"gemini_vertex_eu\"}"
+        },
+        {
+          "test": "ägarens modellval gäller före väntan i urvalet (210)",
+          "detalj": "kontroll: del 2 väntar inte"
+        },
+        {
+          "test": "bygge.vanta_pa av: trappans val som i 226 och ingen väntan i urvalet",
+          "detalj": "väntan av gav inte trappans val: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"anthropic\", \"moonshot\"], \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        }
+      ]
+    },
+    {
+      "id": "016cae7f-0572-4087-953d-f7502d8e2d4c",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "funktion": "zeus_selftest_utforska_226",
+      "ok": 17,
+      "totalt": 36,
+      "fel": [
+        {
+          "test": "(a) 0 %: alltid billigast, utforskning false loggas",
+          "detalj": "0 % valde mimo-v2.6-pro"
+        },
+        {
+          "test": "gränsen: orderns tal ur md5 (189/190) avgör, procent = talet utforskar inte, talet + 1 gör det",
+          "detalj": "procent 3 (= orderns tal) utforskade: mimo-v2.6-pro"
+        },
+        {
+          "test": "(b) 100 %: minst prövade modellen på steget (andra uppgiftstyper räknas inte)",
+          "detalj": "100 % valde xiaomi_mimo/mimo-v2.6-pro"
+        },
+        {
+          "test": "(b) utforskningen loggas i valet, förbedömningens rad, händelsen och valmotiveringen; granskaren från en annan leverantör",
+          "detalj": "utforskning true saknas i valet"
+        },
+        {
+          "test": "(e) utforskningsmodellen över budget: billigast i stället, inget stopp",
+          "detalj": "över budget valde mimo-v2.6-pro"
+        },
+        {
+          "test": "(e) gränsen: prognos lika med kvar ryms",
+          "detalj": "kontroll: kvar är inte lika med prognosen: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 3.67, \"tidigare\": null, \"granskare\": \"moonshot/kimi-k3\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"kimi-k3\", \"granskare_leverantor\": \"moonshot\"}"
+        },
+        {
+          "test": "(e) negativt: ryms inte heller det billigaste stoppar Zeus som förut",
+          "detalj": "delen byggdes över budget: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 2, \"tidigare\": null, \"granskare\": \"moonshot/kimi-k3\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"kimi-k3\", \"granskare_leverantor\": \"moonshot\"}"
+        },
+        {
+          "test": "(e) utforskningsmodellens månadstak nås: billigast i stället, inget stopp",
+          "detalj": "över månadstaket valde mimo-v2.6-pro"
+        },
+        {
+          "test": "(f) bara en kandidat på steget: billigast, ingen utforskning",
+          "detalj": "en kandidat gav mimo-v2.6-pro"
+        },
+        {
+          "test": "fel och tidsgräns räknas som prövade; samma modell som billigast är ingen utforskning",
+          "detalj": "fel och tidsgräns räknades inte: mimo-v2.6-pro"
+        },
+        {
+          "test": "försöken räknas per modell, inte per leverantör",
+          "detalj": "försöken räknades inte per modell: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"granskare\": \"moonshot/kimi-k3\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"kimi-k3\", \"granskare_leverantor\": \"moonshot\"}"
+        },
+        {
+          "test": "samma villkor: utan kodroutning eller utan api prövas modellen inte",
+          "detalj": "modell utan kodroutning: mimo-v2.6-pro"
+        },
+        {
+          "test": "(c) negativt: ett godkänt försök på ordern hindrar inte utforskningen",
+          "detalj": "ett godkänt försök stoppade utforskningen: mimo-v2.6-pro"
+        },
+        {
+          "test": "(c) omförsök efter ett försök som slog i tidsgränsen: ingen utforskning",
+          "detalj": "omförsöket efter tidsgränsen utforskade: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": \"försök 2778 (anthropic/claude-sonnet-5-5, nivå 2): godkand\\nförsök 2779 (anthropic/claude-sonnet-5-5, nivå 2): tidsgrans\", \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "(c) omförsök efter ett underkänt försök: trappan styr, ingen utforskning",
+          "detalj": "omförsöket utforskade: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": \"försök 2778 (anthropic/claude-sonnet-5-5, nivå 2): godkand\\nförsök 2779 (anthropic/claude-sonnet-5-5, nivå 2): tidsgrans\\nförsök 2780 (anthropic/claude-sonnet-5-5, nivå 2): ci_rod\", \"granskare\": \"anthropic/claude-sonnet-5-5\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"claude-sonnet-5-5\", \"granskare_leverantor\": \"anthropic\"}"
+        },
+        {
+          "test": "(c) rättningsorder: ett underkänt försök på föregående order hindrar utforskningen",
+          "detalj": "kontroll: del 1 utan kedja utforskade inte: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"granskare\": \"moonshot/kimi-k3\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"kimi-k3\", \"granskare_leverantor\": \"moonshot\"}"
+        },
+        {
+          "test": "upptagen leverantör: ett syskon som bygger med leverantören utforskas inte",
+          "detalj": "trappans val gällde inte: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"moonshot\"], \"granskare\": \"moonshot/kimi-k3\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"kimi-k3\", \"granskare_leverantor\": \"moonshot\"}"
+        },
+        {
+          "test": "upptagen leverantör: syskonets ägarval räknas, ett syskon som inte kör hindrar inte",
+          "detalj": "syskonets ägarval räknades inte som upptaget: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"upptagna\": [\"gemini_vertex_eu\", \"moonshot\"], \"granskare\": \"moonshot/kimi-k3\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"kimi-k3\", \"granskare_leverantor\": \"moonshot\"}"
+        },
+        {
+          "test": "lika många försök: billigast per godkänt resultat",
+          "detalj": "kontroll: kimi är inte billigast per godkänt: {\"tak\": {\"min\": 12, \"sek\": 0.60, \"steg\": 40}, \"bygg\": true, \"niva\": 2, \"klass\": \"koda-stor\", \"modell\": \"mimo-v2.6-pro\", \"kvar_sek\": 100, \"tidigare\": null, \"granskare\": \"moonshot/kimi-k3\", \"leverantor\": \"xiaomi_mimo\", \"prognos_min\": 8, \"prognos_sek\": 0.40, \"utforskning\": false, \"per_godkand_sek\": 0.40, \"granskare_modell\": \"kimi-k3\", \"granskare_leverantor\": \"moonshot\"}"
+        }
+      ]
+    }
+  ],
+  "failed_suites": 10,
+  "failed_assertions": 62,
+  "key_errors": [
+    {
+      "id": "68b13f30-948e-4a98-8616-14355e0cf5bf",
+      "workspace": "zeus",
+      "kind": "composio",
+      "status": "fel_nyckel",
+      "status_detalj": "composio: nyckeln avvisades (401)",
+      "senast_kontrollerad": "2026-11-06 15:39:20.714413+00",
+      "aktiv": true
+    },
+    {
+      "id": "28c05b5a-1f46-4ced-ad36-02b2c761b7d9",
+      "workspace": "zeus",
+      "kind": "deepinfra",
+      "status": "fel_nyckel",
+      "status_detalj": "deepinfra: nyckeln avvisades (401)",
+      "senast_kontrollerad": "2026-10-23 15:56:55.159209+00",
+      "aktiv": true
+    },
+    {
+      "id": "f064e0df-2560-466e-9f3a-72706fa21751",
+      "workspace": "zeus",
+      "kind": "deepinfra",
+      "status": "fel_nyckel",
+      "status_detalj": "deepinfra: nyckeln avvisades (401)",
+      "senast_kontrollerad": "2026-11-06 15:39:18.918105+00",
+      "aktiv": true
+    },
+    {
+      "id": "a51174bc-3ff0-4fc0-9738-c1f41a6e418a",
+      "workspace": "zeus",
+      "kind": "deepseek",
+      "status": "fel_nyckel",
+      "status_detalj": "deepseek: nyckeln avvisades (401)",
+      "senast_kontrollerad": "2026-11-06 15:39:15.306127+00",
+      "aktiv": true
+    },
+    {
+      "id": "bcb97fcd-1202-4f79-ab87-c25041ec783b",
+      "workspace": "zeus",
+      "kind": "deepseek",
+      "status": "fel_nyckel",
+      "status_detalj": "deepseek: nyckeln avvisades (401)",
+      "senast_kontrollerad": "2026-11-06 15:39:14.491308+00",
+      "aktiv": true
+    },
+    {
+      "id": "97b024b6-dafd-422e-b925-c450cbc6d221",
+      "workspace": "zeus",
+      "kind": "stripe",
+      "status": "fel_nyckel",
+      "status_detalj": "stripe: nyckeln avvisades (403)",
+      "senast_kontrollerad": "2026-11-06 15:39:22.906395+00",
+      "aktiv": true
+    },
+    {
+      "id": "d22454cd-044e-4f70-8b5b-e3c308b362e3",
+      "workspace": "zeus",
+      "kind": "supabase",
+      "status": "fel_nyckel",
+      "status_detalj": "supabase: nyckeln avvisades (401)",
+      "senast_kontrollerad": "2026-11-06 06:19:12.654841+00",
+      "aktiv": true
+    },
+    {
+      "id": "5d18201f-10e4-4fb1-bc7b-4daa7e6fc660",
+      "workspace": "zeus",
+      "kind": "supabase",
+      "status": "fel_nyckel",
+      "status_detalj": "supabase: nyckeln avvisades (401)",
+      "senast_kontrollerad": "2026-11-06 15:36:42.358489+00",
+      "aktiv": true
+    },
+    {
+      "id": "8ef627fc-1c33-4532-881e-2ad0436b2489",
+      "workspace": "zeus",
+      "kind": "supabase",
+      "status": "fel_nyckel",
+      "status_detalj": "supabase: nyckeln avvisades (401)",
+      "senast_kontrollerad": "2026-11-06 06:19:59.512194+00",
+      "aktiv": true
+    }
+  ],
+  "other_key_status_counts": [
+    {
+      "status": "fel_nyckel",
+      "count": 9
+    },
+    {
+      "status": "fungerar",
+      "count": 51
+    },
+    {
+      "status": "okant",
+      "count": 3
+    },
+    {
+      "status": "saldo_slut",
+      "count": 2
+    }
+  ],
+  "missing_report": [
+    {
+      "kontrollerad_at": "2026-11-08 13:50:46.639192+00",
+      "saknas": [
+        "228_personuppgifter_nya_leverantorer",
+        "229_byggorder_budget",
+        "230_nasta_steg",
+        "241_deepseek_mimo_utan_sparr",
+        "245_korningstak"
+      ]
+    }
+  ],
+  "function_fingerprints": [
+    {
+      "proname": "zeus_byggorder_budget_hinder",
+      "definition_md5": "dccce461b591ce111512aea702f98bac"
+    },
+    {
+      "proname": "zeus_byggplan_gallande",
+      "definition_md5": "f567929b90b00265ba44555c8a692a6c"
+    },
+    {
+      "proname": "zeus_byggplan_kvar",
+      "definition_md5": "4c39517b368fb66b8657290ba8bd95a9"
+    },
+    {
+      "proname": "zeus_datakategori_hinder",
+      "definition_md5": "de645cb4cf8d718cdb04a9b831d88981"
+    },
+    {
+      "proname": "zeus_forsok_tak",
+      "definition_md5": "55bdfcc02c5b949881131ce1a43fa928"
+    },
+    {
+      "proname": "zeus_forsok_tak",
+      "definition_md5": "6f0ae4f51e358f98ff1c50efbd42086f"
+    },
+    {
+      "proname": "zeus_forsok_tak",
+      "definition_md5": "16be4e341dbb573f649b086b54537b2b"
+    },
+    {
+      "proname": "zeus_modell_anropbar_cell",
+      "definition_md5": "56f3832c28ab623609313ba75cf118e8"
+    }
+  ],
+  "relevant_nightly_tests": [
+    {
+      "funktion": "zeus_selftest_byggorder_budget_229",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "ok": 23,
+      "totalt": 26
+    },
+    {
+      "funktion": "zeus_selftest_korningstak_245",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "ok": 11,
+      "totalt": 11
+    },
+    {
+      "funktion": "zeus_selftest_nasta_steg_230",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "ok": 9,
+      "totalt": 9
+    },
+    {
+      "funktion": "zeus_selftest_personuppgifter_228",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "ok": 9,
+      "totalt": 9
+    },
+    {
+      "funktion": "zeus_selftest_totaltak_255",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "ok": 1,
+      "totalt": 1
+    },
+    {
+      "funktion": "zeus_selftest_utan_sparr_241",
+      "kord_at": "2026-11-08 02:15:00.051931+00",
+      "ok": 7,
+      "totalt": 7
+    }
+  ],
+  "settings": [
+    {
+      "nyckel": "budget.manadstak_totalt_sek",
+      "varde": 5000,
+      "standard": 500,
+      "beskrivning": "Gemensamt månadstak för hela Zeus, alla arbetsytor och projekt (146, C1 §7.2). Förbrukat plus aktiva reservationer."
+    },
+    {
+      "nyckel": "sjalvbygge.budget_sek",
+      "varde": 500,
+      "standard": 500,
+      "beskrivning": "Byggbudgeten för Zeus egen cell (211). Cellen har inget mandat; den här budgeten gäller i stället."
+    },
+    {
+      "nyckel": "sjalvbygge.pa",
+      "varde": true,
+      "standard": false,
+      "beskrivning": "På: molnet bygger ordrar i Zeus egen cell som PR:er i Carneteg/Project-Zeus (211). Ägaren mergar alltid själv i beslutskön. Av: inga självbyggen startas."
+    },
+    {
+      "nyckel": "sjalvbygge.pilot_budget_sek",
+      "varde": 250,
+      "standard": 250,
+      "beskrivning": "Byggbudget för Zeus egen cell tills den första självbyggda ordern är verifierad och godkänd."
+    },
+    {
+      "nyckel": "utredning.max_forsok",
+      "varde": 2,
+      "standard": 2,
+      "beskrivning": "Så många utredningsförsök gör Zeus per ärende (261) innan ärendet står kvar som loggat med utfallet. 0 = av. Skyddet mot loopar, klass C."
+    },
+    {
+      "nyckel": "utredning.sammanfattning_timmar",
+      "varde": 24,
+      "standard": 24,
+      "beskrivning": "Öppna ärenden äldre än så samlas i en sammanfattning om dagen till ägaren (261), i stället för en fråga per ärende."
+    },
+    {
+      "nyckel": "utredning.system_ci_antal",
+      "varde": 3,
+      "standard": 3,
+      "beskrivning": "Så många ordrar i samma projekt med samma röda CI-jobb inom utredning.system_ci_timmar gör felet systematiskt (261): kedjans eller mallens, inte byggarens."
+    },
+    {
+      "nyckel": "utredning.system_ci_timmar",
+      "varde": 24,
+      "standard": 24,
+      "beskrivning": "Fönstret för ett systematiskt CI-fel (261)."
+    },
+    {
+      "nyckel": "utredning.tak_sek",
+      "varde": 20,
+      "standard": 20,
+      "beskrivning": "Kostnadstaket för en utredning av ett tekniskt ärende (261), inom det gemensamma månadstaket. Klass C (ett tak)."
+    },
+    {
+      "nyckel": "utredning.tillfalligt_max",
+      "varde": 2,
+      "standard": 2,
+      "beskrivning": "Så många gånger kör Zeus själv igen ett uppdrag i felkön med ett tillfälligt fel (HTTP 5xx, leverantörsfel, inaktuell budgetspärr) innan stoppvakten tar det (261). 0 = av."
+    }
+  ],
+  "open_cases": [
+    {
+      "oppna": 43,
+      "exhausted": 28,
+      "owner_blocked": 0
+    }
+  ],
+  "failed_investigation_categories": {
+    "429, strukturerad": 8,
+    "409, ingen kompatibel modell": 7,
+    "429, äldre generellt 502-fel": 3,
+    "Tomt taskfel": 2,
+    "Verifieringen underkände utredningen": 12,
+    "402, saldo": 1
+  },
+  "decision_count": 0,
+  "polymorphic": {
+    "project_id": "14ba21a7-1037-47fc-9eba-d9390f8303c8",
+    "baseline_rows": 0,
+    "last_analysis_task": "1193d9c7-aec1-4438-a354-c736ea232057",
+    "last_analysis_status": "cancelled",
+    "last_analysis_error": "max_tokens",
+    "failed_stoppvakt_question": "12e5afc9-ac73-46cb-918c-5def027c8537"
+  }
+}

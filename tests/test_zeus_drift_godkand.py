@@ -226,7 +226,7 @@ class Forbered(unittest.TestCase):
         """Tobias 2026-11-07: grinden är listan supabase/migrations/DRIFT_JA.json. Ett nummer som väntar i
         STATUS.json men saknas i listan stoppas i forbered, före varje nyckel."""
         self.assertEqual(sorted(z.las_drift_ja()),
-                         ["237", "240", "243", "247", "248", "249", "250", "251", "252", "253", "261", "262", "263", "264", "265", "267"])
+                         ["237", "240", "243", "247", "248", "249", "250", "251", "252", "253", "261", "262", "263", "264", "265", "267", "272"])
         for nr in ("131", "222"):
             with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "står inte i supabase/migrations/DRIFT_JA"):
                 z.forbered([nr], self.status)
@@ -253,6 +253,29 @@ class Forbered(unittest.TestCase):
                     (rot / "supabase/migrations/DRIFT_JA.json").write_text(fel, encoding="utf-8")
                     with self.assertRaises(z.Stopp):
                         z.las_drift_ja(rot)
+
+    def test_versionsbundet_drift_ja_stoppar_andrad_sql(self):
+        with tempfile.TemporaryDirectory() as d:
+            rot = Path(d)
+            m = rot / "supabase" / "migrations"
+            m.mkdir(parents=True)
+            sql = m / "272_cockpit.sql"
+            sql.write_bytes(b"select 1;\n")
+            approval = {"datum": "2026-11-08", "citat": "ja", "sql_sha256": hashlib.sha256(sql.read_bytes()).hexdigest()}
+            def save():
+                (m / "DRIFT_JA.json").write_text(json.dumps({"migrationer": {"272": approval}}), encoding="utf-8")
+            save()
+            self.assertIn("272", z.las_drift_ja(rot))
+            sql.write_bytes(b"select 2;\n")
+            with self.assertRaisesRegex(z.Stopp, "nytt godkännande krävs"):
+                z.las_drift_ja(rot)
+            approval["sql_sha256"] = "fel"
+            save()
+            with self.assertRaisesRegex(z.Stopp, "ogiltig sql_sha256"):
+                z.las_drift_ja(rot)
+            del approval["sql_sha256"]
+            save()
+            self.assertIn("272", z.las_drift_ja(rot), "befintliga äldre ja utan versionsfält har samma beteende")
 
     def test_kor_provar_listan_igen(self):
         """Jobbet kor räknar om planen från samma checkout (github.sha), med listan; ett nummer utan ja i planen
@@ -1612,3 +1635,4 @@ class Workflow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
