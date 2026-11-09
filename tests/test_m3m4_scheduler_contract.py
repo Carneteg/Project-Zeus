@@ -101,6 +101,18 @@ class Scheduler278(unittest.TestCase):
                 return
         self.fail('contender did not actually wait on held lock')
 
+    def close_interactive(self, process):
+        try:
+            process.stdin.close()
+            try:
+                process.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+        finally:
+            process.stdout.close()
+            process.stderr.close()
+
     def test_simultaneous_requests_have_distinct_runs_and_no_duplicate_effect(self):
         self.seed()
         self.sql("BEGIN; SELECT set_config('zeus.moln_dispatch_av','1',true); "
@@ -124,10 +136,7 @@ class Scheduler278(unittest.TestCase):
             self.assertTrue(other)
             self.assertNotEqual(run, other)
         finally:
-            first.stdin.close()
-            first.wait(timeout=20)
-            first.stdout.close()
-            first.stderr.close()
+            self.close_interactive(first)
         out, _ = self.sql("SELECT count(*)||':'||count(distinct task_id)||':'||"
                           "count(distinct byggorder_id) FROM zeus_moln_korningar "
                           "WHERE status IN ('begard','startad')")
@@ -171,10 +180,7 @@ class Scheduler278(unittest.TestCase):
                 self.ready(owner, 'BUDGET_READY')
                 self.assertIsNotNone(scheduler.result())
         finally:
-            owner.stdin.close()
-            owner.wait(timeout=20)
-            owner.stdout.close()
-            owner.stderr.close()
+            self.close_interactive(owner)
 
 
 if __name__ == '__main__':
