@@ -5,8 +5,9 @@ const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
 const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
-  "prompt_version", "idempotency_key", "exekverare", "request"];
-const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config"];
+  "prompt_version", "idempotency_key", "exekverare", "request", "recovery_probe_id"];
+// 247: beslutsschema (JSON Schema) finns bara i klassen typat_beslut och krävs där (jev.ts).
+const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config", "beslutsschema"];
 
 // Nycklar och hemligheter får aldrig hamna i en prompt (spec v4 avsnitt 0.5).
 const HEMLIGHETER = [
@@ -20,6 +21,7 @@ export type VaxelRequest = {
   contract_version: number;
   workspace: string;
   task_id?: string | null;
+  recovery_probe_id?: string | null;
   klass: string;
   kritisk?: boolean;
   underkannanden?: number;
@@ -88,6 +90,7 @@ export function validateRequest(body: unknown): string[] {
   if ("contract_version" in b && b.contract_version !== CONTRACT_VERSION) e.push("fel contract_version");
   if ("workspace" in b && !(typeof b.workspace === "string" && SLUG.test(b.workspace))) e.push("ogiltig workspace");
   if (b.task_id != null && !(typeof b.task_id === "string" && UUID.test(b.task_id))) e.push("ogiltigt task_id");
+  if (b.recovery_probe_id != null && !(typeof b.recovery_probe_id === "string" && UUID.test(b.recovery_probe_id))) e.push("ogiltigt recovery_probe_id");
   if ("klass" in b && !(KLASSER as readonly string[]).includes(b.klass as string)) e.push("okänd klass");
   if ("kritisk" in b && typeof b.kritisk !== "boolean") e.push("kritisk ska vara true/false");
   if ("underkannanden" in b && !(Number.isInteger(b.underkannanden) && (b.underkannanden as number) >= 0 &&
@@ -121,6 +124,8 @@ export function validateRequest(body: unknown): string[] {
       if (!(Number.isInteger(r.max_tokens) && (r.max_tokens as number) >= 1 && (r.max_tokens as number) <= 64000)) {
         e.push("request.max_tokens ska vara 1–64000");
       }
+      if (b.klass === "typat_beslut" && !("beslutsschema" in r)) e.push("klassen typat_beslut kräver request.beslutsschema");
+      if (b.klass !== "typat_beslut" && "beslutsschema" in r) e.push("request.beslutsschema finns bara i klassen typat_beslut");
       if ("system" in r && !(typeof r.system === "string" || Array.isArray(r.system))) e.push("ogiltig system");
       if ("tools" in r && !Array.isArray(r.tools)) e.push("tools ska vara en lista");
       else if (Array.isArray(r.tools)) for (const t of r.tools as Record<string, unknown>[]) {
@@ -447,6 +452,15 @@ export function orderLock(orders: Byggorder[] | null, klass: string): Lock | nul
   return null;
 }
 
+/** 261: en utredning av ett tekniskt ärende är låst till den modell som databasen valde (zeus_utredning, en annan
+ *  leverantör än de inblandade). Låset gäller före orderns och arbetsytans; databasens grind
+ *  (zeus_vaxel_zz_utredning_guard) nekar en annan modell och en reservation över utredningens tak. */
+export type Utredning = { leverantor: string | null; modell: string | null };
+export function utredningLock(rows: Utredning[] | null): Lock | null {
+  const u = (rows ?? []).find((x) => x.leverantor && x.modell);
+  return u ? { provider: u.leverantor!, model: u.modell! } : null;
+}
+
 /** Gäller toppmodellerna? Vid kritisk uppgift eller efter tröskeln för
  *  underkännanden (inställningen kaskad.underkannanden_fore_topp). */
 export function useTopp(req: Pick<VaxelRequest, "kritisk" | "underkannanden">, threshold: number): boolean {
@@ -572,9 +586,20 @@ export function mapDbError(message: string): Fel {
 /** Ska nästa modell i ordningen prövas? När leverantören inte svarar, är
  *  överbelastad eller inte kan ta emot anropet (slut på krediter, avvisad
  *  nyckel, se providerUnavailable). Ett felaktigt anrop blir inte bättre av en
- *  annan modell. */
+ *  annan modell; ett översatt anrop som leverantören avvisar är ett annat fall
+ *  (avvisatOversattAnrop). */
 export function shouldFallBack(status: number | null, data?: unknown): boolean {
   return status === null || status === 429 || status === 529 || status >= 500 || providerUnavailable(status, data) !== null;
+}
+
+/** Avvisade leverantören ett översatt anrop (HTTP 400, 404 eller 422)? Då prövas nästa modell, som när översättningen
+ *  själv hoppar över modellen med en orsak. Kontraktets anrop är redan prövat (validateRequest); det leverantören
+ *  avvisade är kroppen växeln byggde åt den, och den passar modellen men inte nödvändigtvis anropet (OpenAI 2026-11-07:
+ *  gpt-6.1-sol nekar verktyg i Chat Completions med HTTP 400). Ett anrop i Anthropics eget format översätts inte, och
+ *  där gäller som förut att ett felaktigt anrop inte blir bättre av en annan modell. Nyckeln rörs inte: felet gäller
+ *  modellen och anropet, inte leverantören, och loggraden (status fel med HTTP-koden) är markeringen. */
+export function avvisatOversattAnrop(status: number | null, oversatt: boolean): boolean {
+  return oversatt && (status === 400 || status === 404 || status === 422);
 }
 
 export type Otillganglig = "saldo_slut" | "fel_nyckel";
@@ -629,6 +654,7 @@ export function errorStatus(fel: Fel): number {
 export function responseBody(args: {
   anrop_id: string; req: VaxelRequest; provider: string; model: string; steg: number; topp: boolean;
   content: unknown[]; stop_reason: string | null; usage: Usage; kostnad_sek: number; hoppade: Skipped[];
+  beslut?: Record<string, string>;
 }) {
   const u = args.usage;
   return {
@@ -651,6 +677,8 @@ export function responseBody(args: {
     },
     kostnad_sek: args.kostnad_sek,
     hoppade: args.hoppade,
+    // 247: klassen typat_beslut. Bara det validerade beslutet; inget annat ur Jevs svar skickas vidare.
+    ...(args.beslut ? { beslut: args.beslut } : {}),
   };
 }
 
@@ -702,7 +730,7 @@ export function serviceRoleCaller(
   }
 }
 
-// ================================================================ OpenAI-formatet (Mistral)
+// ================================================================ OpenAI-formatet (Mistral, Moonshot, DeepSeek, MiMo, OpenAI, Gemini)
 
 // Kontraktets anrop och svar har Anthropics format (contracts/vaxel/). En
 // leverantör med api openai_chat får anropet översatt hit och svaret
@@ -718,7 +746,27 @@ export const OPENAI_BAS: Record<string, string> = {
   // 225: DeepSeeks OpenAI-format ligger på roten (api-docs.deepseek.com), MiMo på /v1 (mimo.mi.com).
   deepseek: "https://api.deepseek.com",
   xiaomi_mimo: "https://api.xiaomimimo.com/v1",
+  // 244: OpenAI Chat Completions och Googles OpenAI-kompatibla Gemini-endpoint (AI Studio).
+  openai: "https://api.openai.com/v1",
+  gemini_aistudio: "https://generativelanguage.googleapis.com/v1beta/openai",
 };
+
+/** Leverantörer vars nyckel bara får gå till den fasta, officiella adressen i OPENAI_BAS. En inställning
+ *  leverantor.<id>.bas_url läses inte för dem, så databasen kan aldrig styra om nyckeln till en annan värd. */
+export const OPENAI_FAST_ADRESS = ["moonshot", "openai", "gemini_aistudio"];
+
+/** 244: Gemini-modellerna (Vertex AI och AI Studio) i OpenAI-format. Gemini 3 kräver en tankesignatur på det första
+ *  verktygsanropet i varje assistentsteg som skickas tillbaka; kontraktets format bär ingen, så Googles dokumenterade
+ *  ersättningsvärde skickas (se toOpenAIChat). */
+export const GEMINI_OPENAI = ["gemini_vertex_eu", "gemini_aistudio"];
+export const GEMINI_SIGNATUR_ERSATTNING = "skip_thought_signature_validator";
+
+/** 244: rubrikerna till leverantören i OpenAI-format. Alla, även AI Studio, tar nyckeln som Bearer: Googles
+ *  OpenAI-kompatibla endpoint dokumenterar bara Authorization: Bearer (aistudio.google.com/docs/openai). Nyckeln
+ *  skickas aldrig i adressen, så att den inte hamnar i loggar. Vertex AI får en åtkomsttoken som Bearer. */
+export function openAIHeaders(_provider: string, key: string): Record<string, string> {
+  return { Authorization: `Bearer ${key}`, "content-type": "application/json" };
+}
 
 /** 225: leverantörens egna adresser. Nyckeln får bara lämna funktionen dit, även om inställningen
  *  leverantor.<id>.bas_url ändras (databasen prövar samma mönster, men koden litar inte på den ensam). */
@@ -727,8 +775,18 @@ export const OPENAI_EGNA_ADRESSER: Record<string, RegExp> = {
   xiaomi_mimo: /^https:\/\/api\.xiaomimimo\.com\/v1$/,
 };
 
-/** 225: MiMo tar taket på svaret som max_completion_tokens (mimo.mi.com, Chat Completions). */
-const MAX_COMPLETION_TOKENS = ["xiaomi_mimo"];
+/** 225: MiMo tar taket på svaret som max_completion_tokens (mimo.mi.com, Chat Completions). 244: OpenAI likaså
+ *  (max_tokens är avvecklat i Chat Completions och fungerar inte med resonerande modeller). */
+const MAX_COMPLETION_TOKENS = ["xiaomi_mimo", "openai"];
+
+/** OpenAI-modeller som får verktyg (function calling) i Chat Completions, och den reasoning_effort som krävs då.
+ *  OpenAI:s modellsidor (developers.openai.com/api/docs/models, 2026-11-07): gpt-6-luna tar verktyg i Chat Completions
+ *  bara med reasoning_effort none; gpt-6.1-sol, gpt-6-astra och gpt-6.1-terra kräver Responses API för verktyg och
+ *  nekar dem i Chat Completions med HTTP 400 invalid_request_error (växeln v19, 2026-11-07). Växeln har bara Chat
+ *  Completions, så en annan OpenAI-modell hoppas över för 0 kr när anropet bär verktyg eller verktygshistorik.
+ *  Databasens zeus_utredning_verktygskompatibel i migration 266 ska ha exakt samma modellista;
+ *  tests/test_utredning_tool_parity_266.py stoppar avvikelser i CI. */
+export const OPENAI_CHAT_VERKTYG: Record<string, string> = { "gpt-6-luna": "none" };
 
 type Block = Record<string, unknown>;
 const blocks = (c: unknown): Block[] =>
@@ -772,8 +830,12 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
     for (const b of blocks(m.content)) {
       if (b.type === "text") texts.push(String(b.text ?? ""));
       else if (b.type === "tool_use" && m.role === "assistant") {
+        // 244: Gemini 3 nekar ett återskickat verktygsanrop utan tankesignatur (HTTP 400). Bara det första anropet i
+        // steget bär den; ersättningsvärdet är Googles eget för historik som saknar signaturen.
+        const signatur = provider && GEMINI_OPENAI.includes(provider) && calls.length === 0
+          ? { extra_content: { google: { thought_signature: GEMINI_SIGNATUR_ERSATTNING } } } : {};
         calls.push({ id: verktygsId(String(b.id)), type: "function",
-                     function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) } });
+                     function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) }, ...signatur });
       } else if (b.type === "tool_result" && m.role === "user") {
         const out = textOf(b.content ?? "");
         if (out === null) return { orsak: "ett verktygssvar innehåller annat än text" };
@@ -786,6 +848,14 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
     if (texts.length || calls.length) {
       messages.push({ role: m.role, content: texts.join("\n"), ...(calls.length ? { tool_calls: calls } : {}) });
     }
+  }
+  // Verktyg används när anropet har verktyg, verktygshistorik eller ett tool_choice som kräver ett verktyg
+  // (any eller tool). tool_choice none eller auto utan verktyg och utan historik är inte verktygsanvändning.
+  const tcTyp = (request.tool_choice as { type?: unknown } | undefined)?.type;
+  const verktyg = (Array.isArray(request.tools) && request.tools.length > 0) || tcTyp === "any" || tcTyp === "tool" ||
+    messages.some((m) => m.role === "tool" || m.tool_calls !== undefined);
+  if (provider === "openai" && verktyg && !Object.hasOwn(OPENAI_CHAT_VERKTYG, model)) {
+    return { orsak: `${model} tar inte verktyg i Chat Completions (kräver OpenAI:s Responses API, som växeln saknar)` };
   }
   const body: Record<string, unknown> = provider && MAX_COMPLETION_TOKENS.includes(provider)
     ? { model, messages, max_completion_tokens: request.max_tokens }
@@ -806,13 +876,19 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
     else if (tc.type === "tool") body.tool_choice = { type: "function", function: { name: tc.name } };
     else return { orsak: `tool_choice ${String(tc.type)} stöds inte i OpenAI-formatet` };
   }
+  // OpenAI nekar tool_choice utan verktyg; none eller auto utan verktyg betyder detsamma som inget tool_choice.
+  if (provider === "openai" && !verktyg) delete body.tool_choice;
+  if (provider === "openai" && verktyg) body.reasoning_effort = OPENAI_CHAT_VERKTYG[model];
   return { body };
 }
 
 const STOP: Record<string, string> = { stop: "end_turn", length: "max_tokens", model_length: "max_tokens", tool_calls: "tool_use" };
 
 /** Leverantörens svar till kontraktets content, stop_reason och usage.
- *  Cachade tokens räknas som cacheläsning (priskatalogens cachepris). */
+ *  Cachade tokens räknas som cacheläsning (priskatalogens cachepris). 244: OpenAI rapporterar cacheskrivning
+ *  (prompt_tokens_details.cache_write_tokens, en del av prompt_tokens) som räknas till cachens skrivpris. Är
+ *  total_tokens större än prompt_tokens + completion_tokens (Gemini kan lämna tankens tokens utanför
+ *  completion_tokens) räknas skillnaden som utdata: hellre för högt än för lågt. */
 export function fromOpenAIChat(data: Record<string, unknown>): { content: Block[]; stop_reason: string | null; usage: Usage } {
   const choice = ((data.choices ?? []) as Record<string, unknown>[])[0] ?? {};
   const msg = (choice.message ?? {}) as Record<string, unknown>;
@@ -827,15 +903,20 @@ export function fromOpenAIChat(data: Record<string, unknown>): { content: Block[
     content.push({ type: "tool_use", id: String(c.id ?? ""), name: String(f.name ?? ""), input });
   }
   const u = (data.usage ?? {}) as Record<string, unknown>;
-  const cached = Number(((u.prompt_tokens_details ?? {}) as Record<string, unknown>).cached_tokens ?? 0) || 0;
+  const details = (u.prompt_tokens_details ?? {}) as Record<string, unknown>;
+  const cached = Number(details.cached_tokens ?? 0) || 0;
+  const write = Number(details.cache_write_tokens ?? 0) || 0;
   const prompt = Number(u.prompt_tokens ?? 0) || 0;
+  const completion = Number(u.completion_tokens ?? 0) || 0;
+  const total = Number(u.total_tokens ?? 0) || 0;
   const fr = choice.finish_reason as string | undefined;
   return {
     content,
     stop_reason: fr ? (STOP[fr] ?? fr) : null,
     usage: {
-      input_tokens: Math.max(prompt - cached, 0), output_tokens: Number(u.completion_tokens ?? 0) || 0,
+      input_tokens: Math.max(prompt - cached - write, 0), output_tokens: Math.max(completion, total - prompt),
       ...(cached ? { cache_read_input_tokens: cached } : {}),
+      ...(write ? { cache_creation_input_tokens: write } : {}),
     },
   };
 }
@@ -843,9 +924,9 @@ export function fromOpenAIChat(data: Record<string, unknown>): { content: Block[
 /** Adressen till leverantörens chat completions, ur inställningen
  *  leverantor.<id>.bas_url eller standardadressen. Bara https. */
 export function openAIUrl(provider: string, settings: Record<string, unknown>): string | null {
-  // Moonshots bearer-token får bara lämna funktionen till den officiella,
+  // Moonshots, OpenAI:s och AI Studios nycklar får bara lämna funktionen till den officiella,
   // fasta origin. Databasinställningar får inte styra om nyckeln till annan host.
-  if (provider === "moonshot") return `${OPENAI_BAS.moonshot}/chat/completions`;
+  if (OPENAI_FAST_ADRESS.includes(provider)) return `${OPENAI_BAS[provider]}/chat/completions`;
   const v = settings[`leverantor.${provider}.bas_url`];
   const bas = typeof v === "string" && v ? v : OPENAI_BAS[provider];
   if (!bas || !bas.startsWith("https://")) return null;

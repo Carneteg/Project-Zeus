@@ -8,9 +8,10 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, keySkipReason, providerUnavailable, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, GOVERNANCE_SHA256, GOVERNANCE_SYSTEM, governanceFlag, injectGovernance, mapDbError,
   normalizeProviderUsage, openAIUrl, planEscalation, planRoutes, responseBody, serviceRoleCaller, settingInt, shouldFallBack, skipReason, toOpenAIChat, useTopp,
   validateRequest, verktygsId, type VaxelRequest, webSearchCheck, researchCostSek, researchUtfall, webSearchRequests,
-  arFelkuvert, researchAvrakning, orderLock, kaskadSkip, lasStorRoutes, LAS_STOR_LEVERANTOR,
+  arFelkuvert, researchAvrakning, orderLock, utredningLock, kaskadSkip, lasStorRoutes, LAS_STOR_LEVERANTOR,
 } from "./core.ts";
 import { IMPLEMENTERADE, OPENAI_FORMAT } from "./contract.ts";
+import { providerFailure, providerFailureReply } from "./provider_failure.ts";
 
 const here = new URL(".", import.meta.url);
 const readJson = async (rel: string, base: URL = here) => JSON.parse(await Deno.readTextFile(new URL(rel, base)));
@@ -19,6 +20,15 @@ const ajv = new Ajv2020({ allErrors: true, strict: false });
 const requestSchema = ajv.compile(await readJson("schemas/request.schema.json"));
 const responseSchema = ajv.compile(await readJson("schemas/response.schema.json"));
 const errorSchema = ajv.compile(await readJson("schemas/error.schema.json"));
+
+Deno.test("provider refusal error metadata follows the shared error contract", () => {
+  for (const status of [401, 402, 403, 429]) {
+    const failure = providerFailure(status, {}, { ordning: 1, provider: "mistral", model: "test-model" }, true)!;
+    const reply = providerFailureReply(failure, "safe summary", "trace", null, []);
+    assert(errorSchema(reply.body), JSON.stringify(errorSchema.errors));
+    assert(!errorSchema({ ...reply.body, leverantorsfel: { ...failure, raw_body: "never forward" } }));
+  }
+});
 
 Deno.test("växelns validering håller med kontraktet om alla anropsexempel", async () => {
   for await (const entry of Deno.readDir(examples)) {
@@ -737,3 +747,13 @@ Deno.test("steg 3: byggorderns modellval låser växeln per fas", () => {
   assertEquals(orderLock(null, "koda-liten"), null);
   assertEquals(orderLock([o], "research"), null);
 });
+
+Deno.test("261: en utredning är låst till databasens val, före orderns och arbetsytans lås", () => {
+  assertEquals(utredningLock(null), null);
+  assertEquals(utredningLock([]), null);
+  assertEquals(utredningLock([{ leverantor: null, modell: null }]), null);
+  assertEquals(utredningLock([{ leverantor: "openai", modell: "m" }]), { provider: "openai", model: "m" });
+  const plan = planRoutes([AN], utredningLock([{ leverantor: "openai", modell: "m" }]), 0, false);
+  assertEquals(plan.map((x) => x.provider), ["openai"]);
+});
+

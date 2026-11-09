@@ -1078,9 +1078,12 @@ class Arbetsflodet(unittest.TestCase):
     def test_grinden_stoppar_om_variabeln_inte_ar_exakt_true(self):
         for namn in ("plats", "testa"):
             run = self.grind(namn)
-            for varde, kod in (("", 1), ("false", 1), ("TRUE", 1), ("true ", 1), ("1", 1), ("true", 0)):
+            for varde, kod in ((None, 1), ("", 1), ("false", 1), ("TRUE", 1), ("true ", 1), ("1", 1), ("true", 0)):
                 with self.subTest(namn=namn, varde=varde):
-                    r = subprocess.run(["sh", "-c", run], env={"ISOLERAD": varde, "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
+                    miljo = {"PATH": "/usr/bin:/bin"}
+                    if varde is not None:
+                        miljo["ISOLERAD"] = varde
+                    r = subprocess.run(["sh", "-c", run], env=miljo, capture_output=True, text=True)
                     self.assertEqual(r.returncode, kod)
             # Mutationsprov: utan exit 1 går jobbet vidare med variabeln osatt.
             muterad = run.replace("exit 1", "true")
@@ -1115,13 +1118,17 @@ class Arbetsflodet(unittest.TestCase):
         self.assertNotEqual(qt.PROVWORKFLOW, qt.WORKFLOW)
         prov = (ROOT / ".github" / "workflows" / qt.PROVWORKFLOW).read_text(encoding="utf-8")
         kod = "\n".join(r for r in prov.splitlines() if not r.lstrip().startswith("#"))
-        self.assertNotRegex(kod, r"pull_request(_target)?\s*:|schedule\s*:|push\s*:|workflow_run\s*:")
+        self.assertNotRegex(kod, r"pull_request(_target)?\s*:|schedule\s*:|workflow_run\s*:")
         self.assertIn("workflow_dispatch:", kod)
         self.assertNotIn("inputs:", kod)
         self.assertEqual(re.findall(r"^  ([A-Za-z0-9_-]+):$", kod.split("\njobs:\n")[1], re.M), ["prov"])
-        self.assertIn("if: github.ref == 'refs/heads/main'\n", kod)
+        self.assertIn("github.repository == 'Carneteg/Project-Zeus' &&", kod)
+        self.assertIn("(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')", kod)
+        self.assertIn("(github.event_name == 'push' && github.ref == 'refs/heads/claude/qodo-nyckel')", kod)
+        self.assertIn("branches: [claude/qodo-nyckel]", kod)
+        self.assertIn("    paths:\n      - .github/workflows/zeus-qodo-isoleringsprov.yml\n      - cloud/qodo_tester.py\n      - tests/test_qodo_isolering.py\n", kod)
         self.assertEqual(kod.count("qodo_tester.py prov"), 1)
-        self.assertIn("ref: main", kod)
+        self.assertIn("ref: ${{ github.sha }}", kod)
         self.assertIn("persist-credentials: false", kod)
         self.assertIn("permissions:\n  contents: read\n", kod)
         self.assertIn("    permissions:\n      contents: read\n    steps:", kod)

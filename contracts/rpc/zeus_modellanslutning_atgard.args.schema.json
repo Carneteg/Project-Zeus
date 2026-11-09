@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_id",
+    "p_action",
+    "p_version",
+    "p_request_id"
+  ],
+  "properties": {
+    "p_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "p_action": {
+      "enum": [
+        "reason",
+        "refilled",
+        "reset_at",
+        "reset_unknown",
+        "probe_now",
+        "pause",
+        "resume"
+      ]
+    },
+    "p_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "p_request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "p_reason": {
+      "enum": [
+        "credits",
+        "quota",
+        "temporary",
+        "unknown",
+        null
+      ]
+    },
+    "p_reset_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "p_balance": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    }
+  }
+}

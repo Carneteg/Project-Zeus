@@ -19,7 +19,7 @@ plats; se sandladeprov):
             bort en befintlig fil, eller skapar något annat än en tillåten testfil, committas ingenting.
             Qodo körs som en egen användare (zeus-qodo, utan sudo och grupper) i en systemd-sandlåda där bara node
             och det som ligger i katalogen med delade bibliotek går att köra (inget skal, ingen python, ingen git,
-            ingen kod ur PR:en), med --permissions=rw och --tools=filesystem, och med nätet spärrat till Qodos
+            ingen direkt OS-exekvering av PR-filer), med --permissions=rw och --tools=filesystem, och med nätet spärrat till Qodos
             värdnamn (nftables och en lokal SNI-proxy). Ett prov i sandlådan före Qodo måste visa att Qodos värd nås
             via namnet i /etc/hosts och att hem, arbetsyta, RUNNER_TEMP, skal, DNS och nätet utanför vitlistan är
             spärrade. Efteråt dödas alla användarens processer och det prövas att ingen finns kvar; resultatet läses
@@ -523,6 +523,7 @@ class Natsparr:
         self.uppslag = uppslag or self._uppslag
         self.proxy = None
         self.tillatna = {}
+        self.nft_forsokt = False
 
     def nekade(self):
         """De namn som proxyn nekat sedan provet (glom_nekade), rensade (nekade_namn). Bara för provläget, som saknar
@@ -562,6 +563,9 @@ class Natsparr:
                 raise Stopp(f"nätspärren: {namn} gick inte att slå upp; Qodo körs inte")
         self.tillatna = dict(tillatna)
         self.proxy = SniProxy(tillatna)
+        # Även ett misslyckat installationsförsök ska städas. Om förberedelsen
+        # stoppade före nätspärren finns däremot inga regler att ta bort.
+        self.nft_forsokt = True
         r = self.sh(["sudo", "-n", "nft", "-f", "-"], input=nft_regler(self.anvandare, self.proxy.port, self.tabell).encode(),
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if r.returncode != 0:
@@ -576,8 +580,9 @@ class Natsparr:
         return self.proxy.port
 
     def stoppa(self):
-        self.sh(["sudo", "-n", "nft", "delete", "table", "inet", self.tabell], stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL)
+        if self.nft_forsokt:
+            self.sh(["sudo", "-n", "nft", "delete", "table", "inet", self.tabell], stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL)
         if self.proxy:
             self.proxy.stang()
 
@@ -647,16 +652,16 @@ PROV_OK = "sandlådan håller: "
 
 
 class Isolering:
-    """Qodo körs som en egen användare i en systemd-sandlåda, utan att PR:ens kod kan köras.
+    """Qodo körs som en egen användare i en systemd-sandlåda, med begränsad OS-exekvering; Node-tolkning är inte spärrad.
 
     Kedjan (P1-1 i granskningen av #562):
       1. Qodo startas med --permissions=rw och --tools=filesystem. Flaggorna är ingen spärr: de ändrar bara vilka
          verktyg klienten annonserar och skickar till Qodos server. Skal-servern är fortfarande registrerad i klienten,
          filverktyget skriver i PR-kopian, och Qodo startar själv underprocesser (versionskollen kör /bin/sh -c npm
-         ...). Det som stoppar körning är sandlådan på kärnnivå (NoExecPaths nedan):
+         ...). Sandlådan begränsar OS-exekvering (NoExecPaths nedan), inte JavaScript-tolkning i node:
       2. systemd-run (--wait --pipe) som zeus-qodo med NoExecPaths=/ och ExecPaths bara för node och katalogen med
          delade bibliotek (/usr/lib/<arkitektur>-linux-gnu; där finns också några hjälpprogram, som då går att köra):
-         inget skal, ingen python, ingen git och inget ur PR:en går att köra. NoNewPrivileges, PrivateTmp,
+         inget skal, ingen python, ingen git eller direkt OS-exekvering av PR-filer. NoNewPrivileges, PrivateTmp,
          ProtectHome (runnerns hem, GITHUB_WORKSPACE och RUNNER_TEMP syns inte), ProtectSystem=strict (skriv bara
          PR-kopian och hemmet under /srv/zeus-qodo), RestrictNamespaces, RestrictAddressFamilies=AF_INET AF_INET6
          (inga unix-socklar: ingen DNS via resolved, ingen D-Bus, ingen docker), KillMode=control-group.
@@ -670,7 +675,9 @@ class Isolering:
          utan uppackning (bara vanliga filer och symlänkar godtas).
     Finns inte systemd som init stannar steget: inget sämre alternativ används.
 
-    Detta är skyddsnät. Nyckeln finns i Qodos egen process, och det som Qodos server ber klienten göra kan läsa den."""
+    Detta är skyddsnät, inte credentialseparation. Tillåten node kan läsa och tolka PR-JavaScript trots noexec.
+    Nyckeln finns i Qodos egen process, och det som Qodos server ber klienten göra kan läsa den.
+    Node-tolkning och credentialseparation kvarstår som High och aktiveringsblockerare."""
 
     def __init__(self, sh=subprocess.run, popen=subprocess.Popen, anvandare=ISOLERAD_ANVANDARE, arbetsrot=ARBETSROT,
                  vanta=0.2, natsparr=None, miljo=None):

@@ -15,7 +15,8 @@ name: Zeus Qodo-tester (pilot)
 #              (--ignore-scripts). PR:ens kod checkas ut utan inloggningsuppgifter; Qodo-steget ser bara QODO_API_KEY,
 #              och det som Qodos server ber klienten göra kan nå nyckeln. En omkörning av körningen kör inte Qodo igen.
 #              Qodo körs som en egen användare utan sudo och grupper, i en systemd-sandlåda där bara node och
-#              katalogen med delade bibliotek har körrätt (inget skal, ingen python, ingen git, ingen kod ur PR:en),
+#              katalogen med delade bibliotek har körrätt (inget skal, ingen python, ingen git, ingen direkt OS-exekvering av PR-filer),
+#              Node kan fortfarande tolka PR-JavaScript; credentialseparation saknas (High, aktiveringsblockerare).
 #              med --permissions=rw --tools=filesystem och nätet spärrat till Qodos värdnamn (nftables + lokal
 #              SNI-proxy). Ett prov i sandlådan före Qodo måste visa att Qodos värd nås via /etc/hosts och att allt
 #              annat är spärrat.

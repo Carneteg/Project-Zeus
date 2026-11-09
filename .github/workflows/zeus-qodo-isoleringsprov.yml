@@ -2,11 +2,17 @@ name: Zeus Qodo-isoleringsprov
 
 # Qodo-pilotens provläge (cloud/qodo_tester.py prov, se sandladeprov): isoleringsprovet ensamt i samma sandlåda och
 # nätspärr som Qodo i zeus-qodo-tester.yml, med tom PR-kopia, utan nyckel (ingen miljö, inga hemligheter), utan plats
-# och utan etikett. Fail-closed som före Qodo. Bara manuell start, och bara från main.
+# och utan etikett. Fail-closed som före Qodo. Manuellt från main, eller nyckelfritt prov på den granskade #562-grenen.
 # Eget workflow (Qodo #562): pilotens räkning bläddrar i zeus-qodo-tester.yml:s körhistorik (högst fem sidor), och
 # provkörningar där skulle kunna fylla den och stoppa piloten. Här varken räknas eller blockerar de.
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/qodo-nyckel]
+    paths:
+      - .github/workflows/zeus-qodo-isoleringsprov.yml
+      - cloud/qodo_tester.py
+      - tests/test_qodo_isolering.py
 
 permissions:
   contents: read
@@ -18,7 +24,10 @@ concurrency:
 jobs:
   prov:
     name: prov
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'Carneteg/Project-Zeus' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/claude/qodo-nyckel'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -26,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: main
+          ref: ${{ github.sha }}
           path: zeus
           persist-credentials: false
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c

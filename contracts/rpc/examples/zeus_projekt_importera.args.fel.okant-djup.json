@@ -1,0 +1,23 @@
+{
+  "p": {
+    "namn": "Mingle",
+    "repo": "Carneteg/Mingle",
+    "fas": "Bygge",
+    "budget_sek": 500,
+    "mandat": "Bygg vidare på den befintliga appen. Allt som rör riktiga användare är BK-B.",
+    "motivering": "Har passerat styrelsen; Tobias ja i chatten 2026-11-05.",
+    "las_forst": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/IMPLEMENTATION_STATUS.md",
+      "docs/GO_NO_GO.md",
+      "docs/PILOT_TODO.md",
+      "docs/PRODUCT_ROADMAP.md"
+    ],
+    "skyddade_sokvagar": [
+      "eas.json"
+    ],
+    "publicering_vid_merge": true,
+    "djup": "allt"
+  }
+}

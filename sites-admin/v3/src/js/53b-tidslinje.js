@@ -36,7 +36,7 @@ const TL_TYP={planversion:'Planversion',byggorder:'Byggorder',forsok:'Försök',
 const TL_FALT=[['observation','Observation'],['bedomning','Bedömning'],['alternativ','Alternativ'],['beslut','Beslut'],['atgard','Åtgärd'],['resultat','Resultat'],['nasta_steg','Nästa steg'],['mandat','Mandat']];
 const TL_STATUS={godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],fel:['Fel','fel'],stoppad:['Stoppad','fel'],forslag:['Förslag','hog'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel'],
  planerad:['Planerad',''],byggs:['Byggs','hog'],granskas:['Granskas','hog'],vantar:['Väntar','hog'],ja:['Ja','projekt'],nej:['Nej',''],verkstalld:['Verkställd','projekt'],misslyckad:['Misslyckad','fel'],
- inaktuell:['Inaktuell',''],galler:['Gäller','projekt'],planering_lagd:['Planering lagd','hog'],aktiv:['Aktiv','projekt'],pausad:['Pausad','fel'],pausar:['Pausas','hog'],begard:['Begärd','hog'],
+ inaktuell:['Inaktuell',''],omklassificerad:['Omklassificerad · ärende',''],galler:['Gäller','projekt'],planering_lagd:['Planering lagd','hog'],aktiv:['Aktiv','projekt'],pausad:['Pausad','fel'],pausar:['Pausas','hog'],begard:['Begärd','hog'],
  pagar:['Pågår','hog'],klar:['Klar','projekt'],avbruten:['Avbruten','']};
 const TL_ETIKETT={version:'Version',delar:'Delar',delplan:'Delplan',nr:'Nr',titel:'Titel',uppskattad_sek:'Uppskattat',motivering:'Motivering',total_sek:'Totalt',tidigare_version:'Tidigare version',
  vid_nej:'Vid nej',vid_ja:'Vid ja',vid_godkant:'Vid godkänt',vid_underkant:'Vid underkänt',vid_fel:'Vid fel',status:'Status',beslutad_at:'Beslutad',av:'Av',roll:'Roll',sha256:'Kontrollsumma',

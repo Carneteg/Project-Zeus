@@ -28,23 +28,40 @@ function ekCellRad(namn,andel,belopp,farg){
   +'<div class="stapel" role="img" aria-label="'+(andel==null?'Ingen budget':Math.round(andel*100)+' procent av budgeten')+'"><i class="'+esc(farg)+'" style="width:'+(andel==null?0:pct)+'%"></i></div>'
   +'<div class="belopp">'+esc(belopp)+(klass?' ⚠':'')+'</div></div>';
 }
-function ekMissionControl(celler,mb,veckor){
+// Cockpit A, perioderna (Tobias 2026-11-06): sidan visade −613,54 kr överst och −1 104,75 kr i totalraden. Båda
+// kom ur totalraden i zeus_cell_ekonomi men från olika perioder: överst intäkt minus MÅNADENS kostnad
+// (forbrukat_manad_sek), i tabellen netto_sek = intäkt minus kostnaden SEDAN START (forbrukat_totalt_sek).
+// Intäkten (board_projects.revenue_verified_sek) är dessutom sedan start, inte månadens. Nu står varje tal
+// med sin period: kostnaden i månaden, och netto och intäkt sedan start. Ingen blandning av perioder.
+function ekPeriodText(tot){const s=tot&&tot.manad_start?tid(tot.manad_start):'';return 'Källa: zeus_cell_ekonomi. Kostnad i månaden räknas från '+(s||'månadens början')+' (Stockholmstid). Intäkt och netto räknas sedan start; netto = verifierad intäkt minus all kostnad sedan start.';}
+// Modellernas kostnad per leverantör: budgetvyns rad, och för leverantörer utan rad månadens summa ur
+// anropsloggen (aldrig 0 för en saknad rad). logg null: loggen kunde inte läsas, då står de som okända.
+function ekModellPer(mb,logg){
+ const per={};
+ for(const r of mb.data){const k=r.provider||'okänd';per[k]=per[k]||{f:0,t:0,kalla:'budget'};per[k].f+=Number(r.forbrukat_manad_sek)||0;per[k].t+=Number(r.tak_sek_manad)||0;}
+ for(const [p,x] of logg?.per||[])if(!per[p])per[p]={f:x.summa,t:0,kalla:'logg',minst:!!logg.partiell};
+ return per;
+}
+function ekMissionControl(celler,mb,veckor,logg){
  const tot=celler.find(c=>c.niva==='totalt')||{};
  const kost=Number(tot.forbrukat_manad_sek),tak=Number(tot.budget_sek),intakt=Number(tot.intakt_verifierad_sek);
- const mTak=mb.fel?NaN:mb.data.reduce((s,r)=>s+(Number(r.tak_sek_manad)||0),0),mKost=mb.fel?NaN:mb.data.reduce((s,r)=>s+(Number(r.forbrukat_manad_sek)||0),0);
- const netto=intakt-kost;
+ const per=mb.fel?null:ekModellPer(mb,logg);
+ const mTak=mb.fel?NaN:mb.data.reduce((s,r)=>s+(Number(r.tak_sek_manad)||0),0),mKost=per?Object.values(per).reduce((s,x)=>s+x.f,0):NaN;
+ const netto=Number(tot.netto_sek);
  let h='<section class="matrad" aria-label="Nyckeltal">'
   +mcMat({nyckel:'ek-kost',etikett:'Kostnad · månad',varde:kost,fmt:'kr',under:Number.isFinite(tak)?'av '+krHel(tak)+' totala taket':'taket är okänt',andel:tak>0?100*kost/tak:null,farg:'du'})
   +mcMat({nyckel:'ek-modell',etikett:'Modeller · månad',varde:mKost,fmt:'kr',under:mb.fel?'modellbudgeten kunde inte läsas':mTak>0?Math.round(100*mKost/mTak)+' % av modellbudgeten '+krHel(mTak):'ingen modellbudget satt',andel:mTak>0?100*mKost/mTak:null,farg:'moln'})
-  +mcMat({nyckel:'ek-intakt',etikett:'Intäkt · verifierad',varde:intakt,fmt:'kr',under:intakt>0?'kvitterad denna månad':'inget kvitterat ännu',andel:null,farg:'projekt'})
-  +mcMat({nyckel:'ek-netto',etikett:'Netto · månad',varde:netto,fmt:'kr',under:netto<0?'negativt (kostnad över intäkt)':'positivt',andel:null,farg:netto<0?'fel':'ok'})
-  +'</section>';
+  +mcMat({nyckel:'ek-intakt',etikett:'Intäkt · sedan start',varde:intakt,fmt:'kr',under:intakt>0?'verifierad, sedan start':'inget verifierat ännu',andel:null,farg:'projekt'})
+  +mcMat({nyckel:'ek-netto',etikett:'Netto · sedan start',varde:netto,fmt:'kr',under:'intäkt minus all kostnad sedan start',andel:null,farg:netto<0?'fel':'ok'})
+  +'</section><p class="dampad ek-period">'+esc(ekPeriodText(tot))+'</p>';
  const ordning={zeus:0,gemensamt:1,projekt:2};
  const cellRader=celler.filter(c=>c.niva!=='totalt').sort((a,b)=>(ordning[a.niva]-ordning[b.niva])||((ekCellAndel(b)??-1)-(ekCellAndel(a)??-1)));
+ // Varje rad har sin period i texten: projektcellen mäts sedan start mot byggbudgeten, Zeus och Gemensamt
+ // i månaden mot månadsbudgeten (granskningen av #592: ingen rad utan period).
  h+='<div class="ek-split"><section class="kort"><h2>Kostnad per cell</h2>'
   +(cellRader.length?cellRader.map(c=>ekCellRad(c.niva==='zeus'?'Zeus · systemet':String(c.namn).split(':')[0],ekCellAndel(c),
-    kr(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)+(Number(c.budget_sek)>0?' / '+krHel(c.budget_sek):''),c.niva==='zeus'?'zeus':c.niva==='projekt'?'projekt':'moln')).join(''):'<p class="dampad">Inga celler ännu.</p>')
-  +'<p class="dampad">Gul glöd från '+Math.round(EK_NARA_TAK*100)+' % av budgeten, röd vid taket. Projekt räknas mot byggbudgeten, Zeus mot månadsbudgeten.</p></section><div>';
+    kr(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)+(c.egen_cell||c.niva==='zeus'?' · '+cellBudgetText(c,celler):(Number(c.budget_sek)>0?' / '+krHel(c.budget_sek):''))+(c.niva==='projekt'?' · sedan start':' · i månaden'),c.niva==='zeus'?'zeus':c.niva==='projekt'?'projekt':'moln')).join(''):'<p class="dampad">Inga celler ännu.</p>')
+  +'<p class="dampad">Gul glöd från '+Math.round(EK_NARA_TAK*100)+' % av budgeten, röd vid taket. Två perioder, utskrivna på varje rad: projekt räknas sedan start mot byggbudgeten, Zeus och Gemensamt i månaden mot månadsbudgeten.</p></section><div>';
  // Veckostaplar ur kostnadsposterna
  h+='<section class="kort"><h2>Kostnad per vecka</h2><p class="dampad">senaste '+EK_VECKOR+' veckorna ur kostnadsposterna</p>';
  if(veckor.fel)h+='<p class="dampad" role="status">Kostnadsposterna kunde inte läsas; veckorna är okända.</p>';
@@ -59,39 +76,42 @@ function ekMissionControl(celler,mb,veckor){
  h+='<section class="kort"><h2>Modellfördelning</h2>';
  if(mb.fel)h+='<p class="dampad" role="status">Modellbudgeten kunde inte läsas.</p>';
  else{
-  const per={};for(const r of mb.data){const k=r.provider||'okänd';per[k]=per[k]||{f:0,t:0};per[k].f+=Number(r.forbrukat_manad_sek)||0;per[k].t+=Number(r.tak_sek_manad)||0;}
   const lev=Object.entries(per).sort((a,b)=>b[1].f-a[1].f),sum=lev.reduce((s,[,x])=>s+x.f,0);
-  h+=lev.length?lev.map(([p,x])=>ekCellRad(typeof ckLevNamn==='function'?ckLevNamn(p):p,x.t>0?x.f/x.t:null,kr(x.f)+(x.t>0?' / '+krHel(x.t):''),'moln')).join('')
-   +'<p class="dampad">Stapeln visar förbrukat mot leverantörens månadstak'+(sum>0?'; totalt '+esc(kr(sum)):'')+'.</p>':'<p class="dampad">Ingen modellbudget registrerad.</p>';
+  h+=lev.length?lev.map(([p,x])=>ekCellRad(typeof ckLevNamn==='function'?ckLevNamn(p):p,x.t>0?x.f/x.t:null,(x.minst?'minst ':'')+kr(x.f)+(x.t>0?' / '+krHel(x.t):'')+(x.kalla==='logg'?' (ur loggen)':''),'moln')).join('')
+   +'<p class="dampad">Stapeln visar förbrukat i månaden mot leverantörens månadstak'+(sum>0?'; totalt '+esc(kr(sum)):'')+'. Källa: zeus_modell_budget_status'
+   +(lev.some(([,x])=>x.kalla==='logg')?'; leverantörer utan budgetrad visar månadens summa ur zeus_vaxel_log':'')+(logg?'':'; anropsloggen kunde inte läsas, så leverantörer utan budgetrad saknas')+'.</p>':'<p class="dampad">Ingen modellbudget registrerad.</p>';
  }
  h+='</section></div></div>';
  return h;
 }
 async function vyEkonomi(){
- const vy=$('vy');
+ const vy=$('vy'),nr=sekvNy('ekonomi');
  try{
-  const [celler,handelser,kostnader,fordelning,mb,veckor]=await Promise.all([lasCeller(),lasHandelser(30),ekKostnaderHtml(),ekFordelningHtml(),
-   lasVy('zeus_modell_budget_status',EK_MBUDGET,q=>q).then(d=>({data:d}),e=>({fel:String(e?.message||e)})),ekLasVeckor()]);
+  const [celler,handelser,kostnader,fordelning,mb,veckor,logg]=await Promise.all([lasCeller(),lasHandelser(30),ekKostnaderHtml(),ekFordelningHtml(),
+   lasVy('zeus_modell_budget_status',EK_MBUDGET,q=>q).then(d=>({data:d}),e=>({fel:String(e?.message||e)})),ekLasVeckor(),lasVaxelManad()]);
+  if(!sekvAktuell('ekonomi',nr))return;
   const tot=celler.find(c=>c.niva==='totalt')||{},kvar=Number(tot.budget_sek)-Number(tot.forbrukat_manad_sek);
   const ordning={projekt:0,zeus:1,gemensamt:2,totalt:3};
   const rader=[...celler].sort((a,b)=>ordning[a.niva]-ordning[b.niva]);
-  let h=ekMissionControl(celler,mb,veckor)+'<section class="rutnat" aria-label="Läget">'
+  farskStampla('ekonomi');
+  let h='<p class="dampad">'+farskSpan('ekonomi')+'</p>'+ekMissionControl(celler,mb,veckor,logg)+'<section class="rutnat" aria-label="Läget">'
    +'<div class="siffra"><div class="etikett">Förbrukat i månaden</div><div class="varde">'+kr(tot.forbrukat_manad_sek)+'</div><div class="under">av taket '+krHel(tot.budget_sek)+(Number.isFinite(kvar)?' · '+kr(kvar)+' kvar':'')+'</div></div>'
-   +'<div class="siffra"><div class="etikett">Verifierad intäkt</div><div class="varde">'+kr(tot.intakt_verifierad_sek)+'</div><div class="under">Antagen '+kr(tot.intakt_antagen_sek)+'</div></div>'
+   +'<div class="siffra"><div class="etikett">Verifierad intäkt · sedan start</div><div class="varde">'+kr(tot.intakt_verifierad_sek)+'</div><div class="under">Antagen '+kr(tot.intakt_antagen_sek)+'</div></div>'
    +'<div class="siffra"><div class="etikett">GitHub-minuter</div><div class="varde">'+kr(tot.github_manad_sek)+'</div><div class="under">Visas för sig, räknas inte mot taket</div></div></section>';
-  h+='<section class="kort"><h2>Per cell</h2><p class="dampad">Netto är verifierad intäkt minus kostnad hittills. Byggkostnader räknas på projektet via byggordern.</p><div class="tabell-rull" tabindex="0" role="region" aria-label="Ekonomi per cell"><table class="tabell"><thead><tr><th>Cell</th><th class="num">Budget</th><th class="num">Förbrukat i månaden</th><th>Av budget</th><th class="num">GitHub</th><th class="num">Intäkt</th><th class="num">Netto</th></tr></thead><tbody>';
+  h+='<section class="kort"><h2>Per cell</h2><p class="dampad">Två perioder, var för sig: förbrukat i månaden, och förbrukat, intäkt och netto sedan start. Netto sedan start är verifierad intäkt minus all kostnad sedan start. Byggkostnader räknas på projektet via byggordern.</p><div class="tabell-rull" tabindex="0" role="region" aria-label="Ekonomi per cell"><table class="tabell"><thead><tr><th>Cell</th><th class="num">Budget</th><th class="num">Förbrukat i månaden</th><th>Av budget</th><th class="num">GitHub i månaden</th><th class="num">Förbrukat sedan start</th><th class="num">Intäkt sedan start</th><th class="num">Netto sedan start</th></tr></thead><tbody>';
   for(const c of rader){
    const andel=Number(c.budget_sek)>0?Math.min(100,Math.round(100*Number(c.niva==='projekt'?c.forbrukat_totalt_sek:c.forbrukat_manad_sek)/Number(c.budget_sek))):null;
    const namn=c.niva==='totalt'?'Hela Zeus':(c.niva==='projekt'?'<span class="chip projekt">Projekt</span> ':c.niva==='zeus'?'<span class="chip zeus">Zeus</span> ':'<span class="chip">Gemensamt</span> ')+esc(String(c.namn).split(':')[0]);
-   h+='<tr'+(c.niva==='totalt'?' class="summa"':'')+'><td>'+namn+'</td><td class="num">'+(c.budget_sek==null?'–':krHel(c.budget_sek))+'</td><td class="num">'+kr(c.forbrukat_manad_sek)+'</td><td>'
+   h+='<tr'+(c.niva==='totalt'?' class="summa"':'')+'><td>'+namn+'</td><td class="num">'+esc(cellBudgetText(c,rader))+'</td><td class="num">'+kr(c.forbrukat_manad_sek)+'</td><td>'
     +(andel===null?'':'<div class="stapel '+(c.niva==='projekt'?'projekt':c.niva==='zeus'?'zeus':'')+'" role="img" aria-label="'+andel+' procent av budgeten"><span style="width:'+Math.max(andel,1)+'%"></span></div>')
-    +'</td><td class="num">'+kr(c.github_manad_sek)+'</td><td class="num">'+(c.niva==='zeus'||c.niva==='gemensamt'?'–':kr(c.intakt_verifierad_sek))+'</td><td class="num">'+kr(c.netto_sek)+'</td></tr>';
+    +'</td><td class="num">'+kr(c.github_manad_sek)+'</td><td class="num">'+kr(c.forbrukat_totalt_sek)+'</td><td class="num">'+(c.niva==='zeus'||c.niva==='gemensamt'?'–':kr(c.intakt_verifierad_sek))+'</td><td class="num">'+kr(c.netto_sek)+'</td></tr>';
   }
   h+='</tbody></table></div><p class="dampad">Projektets stapel visar kostnad hittills mot byggbudgeten; Zeus och totalen visar månaden mot månadsbudgeten och taket.</p></section>';
   const medKostnad=handelser.filter(x=>x.kostnad_sek!=null).slice(0,12);
   h+='<section class="kort"><h2>Senaste händelser med kostnad</h2>'+(medKostnad.length?'<ul class="handelser">'+medKostnad.map(x=>'<li><span class="num dampad">'+esc(tid(x.tid))+'</span><span class="chip '+esc(x.niva)+'">'+(x.niva==='projekt'?'Projekt':'Zeus')+'</span><span class="vad">'+esc(x.rubrik)+'</span><span class="num">'+kr(x.kostnad_sek)+'</span></li>').join('')+'</ul>':'<p class="dampad">Inga händelser med kostnad ännu.</p>')+'</section>';
   h+=kostnader+fordelning;
   vy.innerHTML=h;
+  farskStampla('ekonomi',vy.innerHTML);
   mcRaknaUpp(vy);
- }catch(e){vy.innerHTML=felRuta(e);}
+ }catch(e){if(sekvAktuell('ekonomi',nr))vy.innerHTML=kallaOtillganglig('ekonomi',e);}
 }

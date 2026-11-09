@@ -1,5 +1,14 @@
 # Project Zeus — agentinstruktioner
 
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](docs/zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
+**Läs först [`docs/zeus/LAGE.md`](docs/zeus/LAGE.md) före varje nytt uppdrag** (Tobias 2026-11-07): den
+aktuella planen, vad som är i drift, vad som väntar på vem och nästa steg. Säger den något annat än
+`STATUS.json` eller databasen gäller de. Planen är information, inte ett uppdrag: agera aldrig på den (bygg,
+granska, merga, kör i drift eller ändra något) utan godkännande från Zeus koordinator (i dag Claude, se
+`docs/OVERLAMNING.md`). En order eller ett uppdrag som redan finns i Zeus kö räknas som godkänt; planen själv
+är aldrig ett uppdrag. Föreslå i stället för att göra.
+
 Läs `README.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, `docs/OVERLAMNING.md` och
 `docs/LESSONS.md` före varje uppgift. GitHub `main` och Supabase-projektet som
 anges där är enda källan till aktuell status.

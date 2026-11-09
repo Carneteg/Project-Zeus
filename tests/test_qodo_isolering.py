@@ -248,6 +248,12 @@ class Sandladan(unittest.TestCase):
 
 
 class Natsparren(unittest.TestCase):
+    def test_oanvand_natspärr_stadas_utan_privilegierade_kommandon(self):
+        with patch("subprocess.run", side_effect=AssertionError("ingen nätspärr har startats")) as sh:
+            n = qt.Natsparr(sh=sh)
+            n.stoppa()
+            sh.assert_not_called()
+
     def test_reglerna_slapper_bara_proxyn(self):
         r = qt.nft_regler("zeus-qodo", 40123)
         self.assertIn('meta skuid "zeus-qodo" tcp dport 443 redirect to :40123', r)
@@ -793,7 +799,7 @@ class QodosFilverktyg(unittest.TestCase):
     def test_tools_filesystem_ar_klientens_kod_och_skalservern_finns_kvar(self):
         """Hur --tools=filesystem kopplas i klientens egen kod (available_tools, ServerRegistry, MCPManager). Flaggorna
         är ingen spärr: de styr bara vad klienten annonserar och skickar till Qodos server, och skal-servern är
-        fortfarande registrerad (id "shell"). Det som stoppar körning är NoExecPaths i sandlådan (se Isolering)."""
+        fortfarande registrerad (id "shell"). NoExecPaths begränsar OS-exekvering; tillåten Node kan fortfarande tolka PR-JavaScript (se Isolering)."""
         d = _paket() / "dist"
         init = (d / "core" / "initialization.js").read_text(encoding="utf-8")
         self.assertIn("command.permissions = permissionsFlag", init)
