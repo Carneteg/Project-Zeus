@@ -178,7 +178,7 @@ MALLAR = {"MIT": _MIT, "Apache-2.0": _APACHE, "Unlicense": _UNLICENSE, "WTFPL": 
 COPYRIGHT_RAD = re.compile(r"^\s*(?:copyright\b|\(c\)|©)", re.IGNORECASE)
 _COPYRIGHT_METADATA = re.compile(
     r"(?:copyright\s*(?:\(c\)|©)?|\(c\)|©)\s*"
-    r"(?P<years>[0-9]{4}(?:\s*[-–]\s*[0-9]{4})?(?:\s*,\s*[0-9]{4})*)"
+    r"(?P<years>[0-9]{4}(?:\s*[-\u2013]\s*[0-9]{4})?(?:\s*,\s*[0-9]{4})*)"
     r"\s+(?P<holder>.+)", re.IGNORECASE)
 _FYLLORD = frozenset({"the", "mit", "license", "licence", "all", "rights", "reserved", "and", "of"})
 _MINSTA_BLOCK = 4
