@@ -6,7 +6,7 @@ import json
 import unittest
 from scripts import kimi_review as kr
 
-HEAD, BASE, SOURCE = 'b' * 40, 'a' * 40, 'c' * 40
+HEAD, BASE, SOURCE, MERGE_BASE = 'b' * 40, 'a' * 40, 'c' * 40, 'f' * 40
 
 
 def blob(text):
@@ -27,19 +27,24 @@ class FakeAPI:
         self.mutate_after_quote = False
         self.mutate_after_review = False
         self.quote = None
+        self.paths = []
+        self.comparison = {'base_commit': {'sha': BASE}, 'merge_base_commit': {'sha': MERGE_BASE}}
 
     def identity(self):
         return 'identity'
 
     def github(self, path):
+        self.paths.append(path)
         if path == '/pulls/660':
             return copy.deepcopy(self.pr)
+        if path == f'/compare/{BASE}...{HEAD}?per_page=1':
+            return copy.deepcopy(self.comparison)
         if '/files?' in path:
             return self.files if path.endswith('page=1') else []
         if '/comments?' in path:
             return []
         if '/git/trees/' in path:
-            oid = self.old if BASE in path else self.new
+            oid = self.old if BASE in path or MERGE_BASE in path else self.new
             return {'truncated': False, 'tree': [{'path': 'app.py', 'type': 'blob', 'mode': '100644', 'sha': oid}]}
         if path.startswith('/git/blobs/'):
             return copy.deepcopy(self.oldblob if self.old in path else self.newblob)
@@ -65,6 +70,97 @@ class FakeAPI:
 
 
 class PacketTests(unittest.TestCase):
+    def test_main_advanced_reads_predecessor_from_merge_base(self):
+        class AdvancedMain(FakeAPI):
+            def __init__(self):
+                super().__init__()
+                self.main_oid, self.main_blob = blob('print("senare ändring på main")')
+
+            def github(self, path):
+                if path == f'/git/trees/{BASE}?recursive=1':
+                    return {'truncated': False, 'tree': [
+                        {'path': 'app.py', 'type': 'blob', 'mode': '100644', 'sha': self.main_oid}]}
+                if path == f'/git/blobs/{self.main_oid}':
+                    return self.main_blob
+                return super().github(path)
+
+        api = AdvancedMain()
+        p = kr.packet(api, 660, HEAD)
+        self.assertEqual(p['files'][0]['before'], 'print("före")')
+        self.assertEqual(p['files'][0]['after'], 'print("efter")')
+        self.assertEqual(p['base_sha'], BASE)
+        self.assertEqual(json.loads(p['context'])['merge_base_sha'], MERGE_BASE)
+        self.assertIn(f'/git/trees/{MERGE_BASE}?recursive=1', api.paths)
+        self.assertNotIn(f'/git/trees/{BASE}?recursive=1', api.paths)
+
+    def test_unverified_comparison_never_requests_quote(self):
+        for comparison in (None, [], {}, {'merge_base_commit': {'sha': MERGE_BASE}},
+                           {'base_commit': None, 'merge_base_commit': {'sha': MERGE_BASE}},
+                           {'base_commit': {'sha': 'd' * 40}, 'merge_base_commit': {'sha': MERGE_BASE}},
+                           {'base_commit': {'sha': BASE}, 'merge_base_commit': None},
+                           {'base_commit': {'sha': BASE}, 'merge_base_commit': {'sha': 'short'}},
+                           {'base_commit': {'sha': BASE}, 'merge_base_commit': {'sha': 'F' * 40}},
+                           {'base_commit': {'sha': BASE}, 'merge_base_commit': {'sha': 123}}):
+            with self.subTest(comparison=comparison):
+                api = FakeAPI()
+                api.comparison = comparison
+                with self.assertRaisesRegex(kr.ReviewFailure, 'merge_base_unverified'):
+                    kr.run(api, 660, HEAD, 20, True)
+                self.assertEqual(api.broker_calls, [])
+
+    def test_comparison_read_failure_never_falls_back_to_base_tip(self):
+        class FailedComparison(FakeAPI):
+            def github(self, path):
+                if path.startswith('/compare/'):
+                    raise kr.ReviewFailure('request_failed')
+                return super().github(path)
+        api = FailedComparison()
+        with self.assertRaisesRegex(kr.ReviewFailure, 'request_failed'):
+            kr.run(api, 660, HEAD, 20, True)
+        self.assertEqual(api.broker_calls, [])
+
+    def test_merge_base_equal_to_base_tip_is_supported(self):
+        api = FakeAPI()
+        api.comparison['merge_base_commit']['sha'] = BASE
+        p = kr.packet(api, 660, HEAD)
+        self.assertEqual(p['files'][0]['before'], 'print("före")')
+        self.assertEqual(p['base_sha'], BASE)
+
+    def test_merge_base_is_bound_by_existing_packet_digest(self):
+        api = FakeAPI()
+        p = kr.packet(api, 660, HEAD)
+        api.comparison['merge_base_commit']['sha'] = BASE
+        other = kr.packet(api, 660, HEAD)
+        self.assertEqual(p['files'], other['files'])
+        self.assertNotEqual(kr.packet_digest(p), kr.packet_digest(other))
+
+    def test_base_change_during_packet_denies_before_quote(self):
+        class MovedBase(FakeAPI):
+            def github(self, path):
+                result = super().github(path)
+                if path.startswith('/compare/'):
+                    self.pr['base']['sha'] = 'd' * 40
+                return result
+        api = MovedBase()
+        with self.assertRaisesRegex(kr.ReviewFailure, 'base_changed'):
+            kr.run(api, 660, HEAD, 20, True)
+        self.assertEqual(api.broker_calls, [])
+
+    def test_renamed_and_removed_files_use_merge_base_paths(self):
+        class Renamed(FakeAPI):
+            def github(self, path):
+                result = super().github(path)
+                if path == f'/git/trees/{MERGE_BASE}?recursive=1':
+                    result['tree'][0]['path'] = 'old.py'
+                return result
+        api = Renamed()
+        api.files = [{'filename': 'app.py', 'previous_filename': 'old.py', 'status': 'renamed'}]
+        self.assertEqual(kr.packet(api, 660, HEAD)['files'][0],
+                         {'path': 'app.py', 'before': 'print("före")', 'after': 'print("efter")'})
+        api.files = [{'filename': 'old.py', 'status': 'removed'}]
+        self.assertEqual(kr.packet(api, 660, HEAD)['files'][0],
+                         {'path': 'old.py', 'before': 'print("före")', 'after': None})
+
     def test_reads_complete_utf8_versions_and_red_checks(self):
         p = kr.packet(FakeAPI(), 660, HEAD)
         self.assertEqual(p['files'][0]['before'], 'print("före")')
@@ -124,6 +220,18 @@ class PacketTests(unittest.TestCase):
 
 
 class RunTests(unittest.TestCase):
+    def test_base_change_after_quote_denies_before_payment(self):
+        class MovedBase(FakeAPI):
+            def broker(self, identity, request):
+                result = super().broker(identity, request)
+                if request['mode'] == 'quote':
+                    self.pr['base']['sha'] = 'd' * 40
+                return result
+        api = MovedBase()
+        with self.assertRaisesRegex(kr.ReviewFailure, 'base_changed'):
+            kr.run(api, 660, HEAD, 20, True)
+        self.assertEqual(api.broker_calls, ['quote'])
+
     def test_quote_default_never_calls_review(self):
         api = FakeAPI()
         self.assertEqual(kr.run(api, 660, HEAD, 20)['kind'], 'quote')
@@ -208,3 +316,4 @@ class BoundaryTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+

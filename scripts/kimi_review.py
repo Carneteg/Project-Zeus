@@ -144,6 +144,17 @@ def packet(api, number, head):
         raise ReviewFailure('invalid_pr')
     pr = current(api, number, head)
     base = pr['base']['sha']
+    # PR files use a three-dot comparison, not the current base tip. Keep
+    # base_sha for freshness/quote binding, but read predecessors at merge-base.
+    comparison = api.github(f'/compare/{base}...{head}?per_page=1')
+    if (not isinstance(comparison, dict)
+            or not isinstance(comparison.get('base_commit'), dict)
+            or comparison['base_commit'].get('sha') != base
+            or not isinstance(comparison.get('merge_base_commit'), dict)):
+        raise ReviewFailure('merge_base_unverified')
+    merge_base = comparison['merge_base_commit'].get('sha')
+    if not isinstance(merge_base, str) or not SHA.fullmatch(merge_base):
+        raise ReviewFailure('merge_base_unverified')
     changed = []
     for page in range(1, 12):
         batch = api.github(f'/pulls/{number}/files?per_page=100&page={page}')
@@ -154,7 +165,7 @@ def packet(api, number, head):
             break
     if not changed or len(changed) != pr['changed_files'] or len(changed) > 1000:
         raise ReviewFailure('file_list_incomplete')
-    before, after = tree(api, base), tree(api, head)
+    before, after = tree(api, merge_base), tree(api, head)
     files = []
     for f in changed:
         path = f['filename']
@@ -184,7 +195,8 @@ def packet(api, number, head):
     else:
         raise ReviewFailure('discussion_incomplete')
     result = {'repo': REPO, 'pr': number, 'base_sha': base, 'head_sha': head, 'builder_provider': 'openai',
-              'changed_files': len(files), 'files': files, 'context': json.dumps({'pr_body': pr.get('body', ''), 'discussion': discussion}, ensure_ascii=False),
+              'changed_files': len(files), 'files': files, 'context': json.dumps(
+                  {'merge_base_sha': merge_base, 'pr_body': pr.get('body', ''), 'discussion': discussion}, ensure_ascii=False),
               'checks': [{'name': c['name'], 'status': c['status'], 'conclusion': c['conclusion']} for c in checks['check_runs']]
                         + [{'name': s['context'], 'state': s['state']} for s in statuses['statuses']]}
     if len(json.dumps(result, ensure_ascii=False).encode()) > MAX_BYTES:
@@ -254,3 +266,4 @@ def main():
 
 if __name__ == '__main__':
     raise SystemExit(main())
+
