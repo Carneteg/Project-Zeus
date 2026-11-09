@@ -155,9 +155,12 @@ begin
       v_kvitto := zeus_leveranskvitto_for_merge(r.sha, r.pr_nummer);
     end if;
     -- 253: kvittot godtas bara om 246:s egen bedömning från GitHub (auto_bevis) inte motsäger det: finns bedömningen
-    -- ska dess C-lista vara tom och dess head, när den är satt, vara kvittots head (granskningen av #593, Qodos 5).
+    -- ska hela den aktuella kvalitetsbedömningen vara giltig. Ett äldre kvitto
+    -- får aldrig dölja röd CI, kvarstående fynd eller felaktig squash/kvalitet.
+    -- Äldre kvitton utan en aktuell bedömning behåller sin befintliga väg.
     if v_kvitto is not null and r.auto_bevis is not null then
       select r.auto_bevis -> 'c_lista' is distinct from '[]'::jsonb
+             or r.auto_godkand is distinct from true
              or (r.auto_bevis ->> 'head_sha' is not null and lower(r.auto_bevis ->> 'head_sha') <> k.head_sha)
         into v_motsagd
         from zeus_leveranskvitto k where k.id = v_kvitto;

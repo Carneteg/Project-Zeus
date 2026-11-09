@@ -23,3 +23,7 @@ SQL-kandidaten innehåller28 verkans-/regressionsfall:8modellval,8anropbarhet oc
 Full M3 är inte klart. Betrodd automatisk plan-/provmatning saknas fortfarande i projektens leveransväg.253:s separata mergekvitto har ytterligare AI-fält som behöver typad ersättning. Kritiska isolerings-/rollbackbevis saknas: separat prov blockerades före274 av schemafelet218, arbetsärende #683; engångsgrenen har städats bort. Inget saknat bevis sätts grönt och inget gammalt säkerhetsfynd försvinner.
 
 Före drift återställs kandidaten via PR-revert. Efter eventuell framtida godkänd drift krävs separat testad framåtriktad återställning till exakta tidigare funktioner; historiska AI-/internkvitton får inte raderas. Ordinarie gren-, rollback-, ägar- och driftgrindar består. Ingen merge eller drift i detta pass. Chatt/CI-kostnad är okänd; inga nya Zeus-modellanrop eller reservationer.
+
+## Extra säkerhetsfynd: äldre mergekvitto
+
+Intern omkontroll fann att253:s befintliga kvitto kunde accepteras trots en motsägande aktuell rapport med röd CI, fynd eller fel squash/kvalitet.274:s motsägelsekontroll kräver nu också att den strikt validerade aktuella bedömningen är godkänd. Befintlig ägarväg och historiska kvitton utan aktuell rapport bevaras. Ett separat SQL-prov använder verkliga registrerings-/rapport-/vaktfunktioner,10positiva/negativa fall och en återställd mutation som tar bort just spärren. Ingen AI-ACK återinförs. Resultat på exakt sluthead redovisas i #681.
