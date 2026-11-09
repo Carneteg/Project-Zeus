@@ -1,6 +1,6 @@
 # Project Zeus
 
-> **Veckouppdrag punkt 4, byggd kandidat:** migration 271 rättar fixturerna i de tio röda testsviterna. Samtliga testnamn och 152 kontrollfall bevaras. SQL/CI, Gemini, Supabase-gren och godkänd drift återstår; nattens 144/154 är oförändrat driftbevis. Se [testrapporten](docs/reviews/SJALVTESTER-271-2026-11-08.md).
+> **Veckouppdrag punkt 4, byggd kandidat9nov:** 271 rättar tio ursprungliga sviter samt261:s dagsbaslinje. Ursprungliga152 kontrollfall bevaras,261:s16 tillkommer oförändrade:168 totalt. Faktisk natt9nov02:15 är144/156 gröna (ursprungliga142/154, nya266/2672/2),12 röda;255:s rättning är separat268/#660. NyCI/Gemini, Supabase-gren, rollback och godkänd drift återstår. Se [testrapporten](docs/reviews/SJALVTESTER-271-2026-11-08.md).
 
 > **Leverantörsfel, byggd rättning 2026-11-08 (ej driftsatt):** Växeln bevarar saldofel (402), nyckelfel
 > (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst

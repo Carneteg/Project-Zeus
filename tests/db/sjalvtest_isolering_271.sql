@@ -61,7 +61,8 @@ begin
     ('zeus_selftest_nyckelsidan',2),('zeus_selftest_nycklar',9),
     ('zeus_selftest_nyckel_till_arbetsyta_248',17),('zeus_selftest_utforska_226',36),
     ('zeus_selftest_trappan_227',23),('zeus_selftest_byggorder_budget_229',26),
-    ('zeus_selftest_larande_kontroll',10),('zeus_selftest_larande',7)
+    ('zeus_selftest_larande_kontroll',10),('zeus_selftest_larande',7),
+    ('zeus_selftest_incidenter_261',16)
   ) v(fn,expected) loop
     begin
       execute format('insert into resultat271 select %L,test,ok,detalj from public.%I()',r.fn,r.fn);

@@ -74,6 +74,19 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
     # Bevisa 163:s egen mellanversion före 164:s CREATE OR REPLACE.
     $Q -d "$DB" -f "$DIR/vaxel_avstam_acl_163.sql"
   fi
+  if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then
+    # Samma261/266 som i drift, före269:s senare kontrakt:271 provas bara i en kastbar kopia.
+    db271fore="${DB}_271_fore269_$$"
+    createdb --template="$DB" -- "$db271fore"
+    if $Q -d "$db271fore" -f "$REPO/supabase/migrations/271_sjalvtester_isolerade_fixturer.sql" \
+       && $Q -d "$db271fore" -f "$DIR/incident_populationer_271.sql"; then
+      dropdb --if-exists -- "$db271fore"
+    else
+      status271fore=$?
+      dropdb --if-exists -- "$db271fore" || true
+      exit "$status271fore"
+    fi
+  fi
   if [ "$(basename "$f")" = "228_personuppgifter_nya_leverantorer.sql" ]; then prov228; fi
   if [ "$(basename "$f")" = "246_mergevakt_bk_a.sql" ]; then prov246; fi
   if [ "$(basename "$f")" = "249_kostnad_och_miljofel.sql" ]; then prov249; fi
@@ -86,11 +99,12 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
-# Veckopunkt 4: samtliga tio sviter och oförändrade orelaterade data.
+# Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
 db271="${DB}_271_$"
 createdb --template="$DB" -- "$db271"
-if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql"; then
+if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql" \
+   && $Q -d "$db271" -f "$DIR/incident_populationer_271.sql"; then
   dropdb --if-exists -- "$db271"
 else
   status271=$?

@@ -1,11 +1,11 @@
--- 271: veckouppdrag punkt 4, isolera de tio befintliga röda självtestsviterna.
+-- 271: veckouppdrag punkt 4, isolera tio ursprungliga röda sviter och natt9novs261-fixtur.
 -- Byggd kandidat; inte installerad eller slutgodkänd. Ingen runtimepolicy ändras.
 -- Kräver 262/265/266. Riktiga nycklar, historik, budget och loopskydd ändras inte.
 -- Supabase-gren -> torrkörning med rollback -> zeus-drift-godkand med faktiskt DRIFT_JA.
 do $beroende271$
 declare namn text;
 begin
-  foreach namn in array array['zeus_selftest_installningar','zeus_selftest_nyckelkontroll','zeus_selftest_nyckelsidan','zeus_selftest_nycklar','zeus_selftest_nyckel_till_arbetsyta_248','zeus_selftest_utforska_226','zeus_selftest_trappan_227','zeus_selftest_byggorder_budget_229','zeus_selftest_larande_kontroll','zeus_selftest_larande'] loop
+  foreach namn in array array['zeus_selftest_installningar','zeus_selftest_nyckelkontroll','zeus_selftest_nyckelsidan','zeus_selftest_nycklar','zeus_selftest_nyckel_till_arbetsyta_248','zeus_selftest_utforska_226','zeus_selftest_trappan_227','zeus_selftest_byggorder_budget_229','zeus_selftest_larande_kontroll','zeus_selftest_larande','zeus_selftest_incidenter_261'] loop
     if to_regprocedure('public.' || namn || '()') is null then
       raise exception '271 kräver befintlig självtestfunktion %',namn;
     end if;
@@ -4862,3 +4862,800 @@ begin
   detalj := case when ok then 'ok' else 'en rättighet saknas eller är öppen' end; return next;
 end $function$;
 
+-- Natt9nov gav261 15/16: dagens befintliga sammanfattning stör test11.
+-- Kopia av261 med266:s kandidatfixtur; endast dagsuppställningen tillagd.
+create or replace function zeus_selftest_incidenter_261()
+returns table (test text, ok boolean, detalj text)
+language plpgsql set search_path = public as $$
+declare
+  owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
+  r jsonb; v jsonb;
+  ide uuid; p uuid; o uuid; tk uuid; pl uuid; wsz uuid; wsp uuid;
+  a uuid; a2 uuid; a3 uuid; a4 uuid; x1 uuid; x2 uuid; o2 uuid; tk2 uuid; t1 uuid; t2 uuid;
+  u zeus_utredning; u2 zeus_utredning;
+  n0 int; n int; v_nya int := 0; ma text; sj bigint; msg text; v_andel numeric; v_sig text;
+  ci text := 'CI är röd: test: failure; lint: success; forhandsvisning (inte obligatorisk, avgör inte): failure';
+  bed jsonb := jsonb_build_object('typ', 'kod', 'svarighet', 'medel', 'min_niva', 1, 'tokens_in', 20000, 'tokens_out', 2000,
+                                  'minuter', 6, 'risk_tid', 'lag', 'dela', false, 'delningsforslag', '[]'::jsonb,
+                                  'motivering', 'Selftest 261: en del som har misslyckats.');
+  delar jsonb := jsonb_build_array(
+    jsonb_build_object('nr', 1, 'titel', 'Skelett', 'mal', 'Minsta sida med CI.', 'klart_nar', jsonb_build_array('CI grön'),
+                       'sokvagar', jsonb_build_array('index.html'), 'uppskattad_sek', 5),
+    jsonb_build_object('nr', 2, 'titel', 'Stil', 'mal', 'En stilmall för sidan.', 'klart_nar', jsonb_build_array('CI grön'),
+                       'sokvagar', jsonb_build_array('stil.css'), 'uppskattad_sek', 5),
+    jsonb_build_object('nr', 3, 'titel', 'Skript', 'mal', 'Ett skript för sidan.', 'klart_nar', jsonb_build_array('CI grön'),
+                       'sokvagar', jsonb_build_array('app.js'), 'uppskattad_sek', 5));
+begin
+  begin
+    perform set_config('zeus.incident_261_prov', '', true);
+    perform zeus_testhjalp_projekt_nycklar();  -- 190 (sätter zeus.modellbudget_prov; 261 prövas utan den)
+    perform set_config('zeus.modellbudget_prov', '', true);
+    perform set_config('zeus.moln_dispatch_av', '1', true);
+    perform set_config('request.jwt.claims', '', true);
+    update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.molnet', 'bygge.planera_auto');
+    update zeus_installningar set varde = '0' where nyckel in ('bygge.sjalv_omforsok', 'bygge.modell_utforska_procent');
+    update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
+    update zeus_installningar set varde = standard
+     where nyckel in ('utredning.tak_sek', 'utredning.max_forsok', 'utredning.system_ci_antal', 'utredning.system_ci_timmar',
+                      'utredning.sammanfattning_timmar', 'utredning.tillfalligt_max');
+    wsz := (select id from zeus_workspaces where slug = 'zeus');
+    wsp := (select id from zeus_workspaces where slug = 'projekt');
+    update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
+           tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer || array['anthropic', 'openai', 'moonshot']) x)
+     where id = wsz;
+    perform set_config('zeus.secret_fn', '1', true);
+    insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+    select gen_random_uuid(), wsz, k, 'selftest 261', gen_random_uuid(), 'xxxx', 'fungerar'
+      from unnest(array['anthropic', 'openai']) k
+     where not exists (select 1 from zeus_secrets s where s.workspace_id = wsz and s.kind = k and s.aktiv and s.status not in ('fel_nyckel', 'saldo_slut'));
+    perform set_config('zeus.secret_fn', '', true);
+    -- Den inblandade modellen ur routningen (inga modellnamn i koden).
+    ma := (select q.model from zeus_routing q where q.klass = 'skriva' and q.provider = 'anthropic' order by q.ordning limit 1);
+    if ma is null or not zeus_utredning_anropbar('anthropic', ma)
+       or not exists (select 1 from zeus_routing q where q.klass in ('skriva', 'granska', 'sammanfatta', 'klassa') and q.provider <> 'anthropic' and zeus_utredning_anropbar(q.provider, q.model)) then
+      raise exception 'selftest 261: saknar två anropbara leverantörer i arbetsytan zeus';
+    end if;
+    -- Projektet med en godkänd plan i tre delar (som 251:s prov).
+    perform set_config('request.jwt.claims', owner_claims, true);
+    r := zeus_ide_skapa('Incidenter självtest 261', jsonb_build_object(
+      'problem', 'Team bygger interna appar långsamt.', 'malgrupp', 'Tekniska team',
+      'efterfragan', jsonb_build_array(jsonb_build_object('belagg', 'Selftest', 'kalla', 'selftest', 'url', 'https://example.com/261')),
+      'konkurrenter', 'Retool', 'intaktsmodell', 'Abonnemang', 'kostnad', 'Låg', 'risker', 'Okänd efterfrågan',
+      'stoppvillkor', 'Färre än 3 av 10 beskriver problemet'), null);
+    ide := (r ->> 'ide_id')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'completed', result = 'KÖR (hög): rimligt.' where rad_id = (r ->> 'rad_id')::uuid;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    r := zeus_ide_godkann(ide, (select x.sha from zeus_ide_bedomningar x where x.ide_id = ide order by x.version desc limit 1),
+                          1000, 0, 0, array[]::text[], null, 0);
+    p := (r ->> 'project_id')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    r := zeus_byggplan_foresla(p, delar, 'Selftest 261: tre delar.');
+    perform set_config('request.jwt.claims', owner_claims, true);
+    o := ((zeus_byggplan_godkann((r ->> 'plan_id')::uuid, r ->> 'sha256')) ->> 'forsta_order')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    pl := (select plan_id from zeus_byggorder where id = o);
+    update agent_tasks set status = 'cancelled' where status = 'pending' and projekt_id = p;
+    perform set_config('zeus.projekt_fn', '1', true);
+    insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
+    values ('[BYGGORDER ' || o || '] Del 1: Skelett', wsp, 'projekt', 30, p, 'bygg', 'pending') returning id into tk;
+    insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
+    values ('Selftest 261: andra uppdraget', wsp, 'projekt', 30, p, 'bygg', 'pending') returning id into tk2;
+    perform set_config('zeus.projekt_fn', '', true);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set task_id = tk, budget_sek = 30 where id = o;
+    perform set_config('zeus.byggorder_fn', '', true);
+    -- Ärenden som redan står öppna (i drift, eller från uppställningen) prövas inte här; de stängs i den återrullade transaktionen.
+    update zeus_arende set status = 'stangd', stangd_at = now() where status in ('oppen', 'pagar');
+    n0 := (select count(*) from zeus_agarbeslut where status = 'vantar');
+
+    -- 1. Ett ärende ger exakt ett utredningsuppdrag, en annan leverantör och taket. Ett andra svep lägger inget nytt.
+    msg := null;
+    a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest:261:a',
+           'rubrik', 'Självtest 261: en incident', 'beskrivning', 'Självtest 261: anthropic var inblandad.',
+           'underlag', jsonb_build_object('leverantorer', jsonb_build_array('anthropic'))));
+    r := zeus_utredning_svep();
+    perform zeus_utredning_svep();
+    select * into u from zeus_utredning where arende_id = a;
+    if (select count(*) from zeus_utredning where arende_id = a) <> 1 then
+      msg := 'ärendet fick ' || (select count(*) from zeus_utredning where arende_id = a) || ' utredningar';
+    elsif u.leverantor = 'anthropic' or u.avslappad or not ('anthropic' = any (u.uteslutna)) then
+      msg := 'utredningen valde den inblandade leverantören: ' || u.leverantor;
+    elsif u.tak_sek <> 20 or u.status <> 'pagar' then
+      msg := 'taket eller statusen är fel: ' || u.tak_sek || ', ' || u.status;
+    elsif not exists (select 1 from agent_tasks t where t.id = u.task_id and t.workspace_id = wsz and t.status = 'pending'
+                        and t.goal like '[TEXTLÄGE] [KLASS:skriva] [UTREDNING ' || a || ']%') then
+      msg := 'uppdraget går inte den befintliga vägen (textläge i arbetsytan zeus)';
+    elsif (select count(*) from agent_tasks t where t.goal like '%[UTREDNING ' || a || ']%') <> 1 then
+      msg := 'mer än ett uppdrag för ärendet';
+    elsif (select status from zeus_arende where id = a) <> 'pagar' or (select forsok from zeus_arende where id = a) <> 1 then
+      msg := 'ärendet står inte som pågående med ett försök';
+    end if;
+    test := '1. regel 1: ett ärende ger exakt ett utredningsuppdrag, en annan leverantör, taket 20 kr; inget nytt i nästa svep';
+    ok := msg is null; detalj := coalesce(msg, u.leverantor || '/' || u.modell); return next;
+
+    -- 2. Växeln: en annan modell nekas, en reservation över taket nekas, en inom taket går igenom.
+    msg := null;
+    begin
+      insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+      values (wsz, u.task_id, 'skriva', 'anthropic', ma, 'reserverad', 0.5, 'selftest');
+      msg := 'en annan modell än utredningens reserverades';
+    exception when others then
+      if sqlerrm not like '%utredningen (261) är låst%' then msg := 'fel nej för en annan modell: ' || sqlerrm; end if;
+    end;
+    begin
+      insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+      values (wsz, u.task_id, 'skriva', u.leverantor, u.modell, 'reserverad', 25, 'selftest');
+      msg := coalesce(msg, 'en reservation över utredningens tak gick igenom');
+    exception when others then
+      if sqlerrm not like 'budget_spärr: utredningens tak (261)%' then msg := coalesce(msg, 'fel nej över taket: ' || sqlerrm); end if;
+    end;
+    begin
+      insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+      values (wsz, u.task_id, 'skriva', u.leverantor, u.modell, 'reserverad', 1, 'selftest');
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, 'en reservation inom taket nekades: ' || sqlerrm); end if;
+    end;
+    -- Arbetsytans lås till en annan modell: utredningens egen modell går igenom, låsets modell nekas för utredningen,
+    -- och låset gäller som förut för ett annat uppdrag.
+    begin
+      insert into zeus_model_locks (workspace_id, klass, provider, model, orsak, giltig_till)
+      values (wsz, 'skriva', 'anthropic', ma, 'selftest 261', now() + interval '1 hour');
+      begin
+        insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+        values (wsz, u.task_id, 'skriva', u.leverantor, u.modell, 'reserverad', 1, 'selftest');
+      exception when others then
+        msg := coalesce(msg, 'arbetsytans lås nekade utredningens modell: ' || sqlerrm);
+      end;
+      begin
+        insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+        values (wsz, u.task_id, 'skriva', 'anthropic', ma, 'reserverad', 1, 'selftest');
+        msg := coalesce(msg, 'låsets modell reserverades för utredningen');
+      exception when others then
+        if sqlerrm not like '%utredningen (261) är låst%' then msg := coalesce(msg, 'fel nej för låsets modell: ' || sqlerrm); end if;
+      end;
+      insert into agent_tasks (goal, workspace_id) values ('Självtest 261: ett vanligt uppdrag', wsz) returning id into t1;
+      begin
+        insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+        values (wsz, t1, 'skriva', u.leverantor, u.modell, 'reserverad', 1, 'selftest');
+        msg := coalesce(msg, 'arbetsytans lås gällde inte för ett vanligt uppdrag');
+      exception when others then
+        if sqlerrm not like '%är låst till%' then msg := coalesce(msg, 'fel nej för ett vanligt uppdrag: ' || sqlerrm); end if;
+      end;
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '2. regel 1: växeln nekar en annan modell och en reservation över taket, men inte en inom taket; arbetsytans lås nekar inte utredningens modell';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 3. Ett misslyckat försök körs en gång till; efter två försök inget tredje, och ärendet står kvar loggat.
+    msg := null;
+    begin
+      perform set_config('zeus.uppdrag_fn', '1', true);
+      update agent_tasks set status = 'failed', error = 'Självtest 261: modellen svarade inte', i_felko = true, felko_at = now() where id = u.task_id;
+      perform set_config('zeus.uppdrag_fn', '', true);
+      perform zeus_utredning_svep();
+      select * into u2 from zeus_utredning where arende_id = a and forsok = 2;
+      if (select status from zeus_utredning where id = u.id) <> 'misslyckad' or u2.id is null or u2.status <> 'pagar' then
+        msg := 'inget andra försök efter ett misslyckat';
+      else
+        perform set_config('zeus.uppdrag_fn', '1', true);
+        update agent_tasks set status = 'failed', error = 'Självtest 261: igen', i_felko = true, felko_at = now() where id = u2.task_id;
+        perform set_config('zeus.uppdrag_fn', '', true);
+        perform zeus_utredning_svep();
+        perform zeus_utredning_svep();
+        if (select count(*) from zeus_utredning where arende_id = a) <> 2 then
+          msg := 'ett tredje försök lades';
+        elsif (select status from zeus_arende where id = a) <> 'oppen' or (select ansvarig from zeus_arende where id = a) = 'agaren'
+              or (select nasta_atgard from zeus_arende where id = a) not like 'Utredd 2 gånger utan resultat%' then
+          msg := 'ärendet står inte kvar som loggat: ' || (select status || ', ' || ansvarig || ', ' || nasta_atgard from zeus_arende where id = a);
+        end if;
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      perform set_config('zeus.uppdrag_fn', '', true);
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '3. regel 1: högst två försök per ärende; därefter loggat med utfallet, inte hos ägaren';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 4. Utfallen: nyckel ger "Behöver ägaren", ÄGAREN med en teknisk orsak gör det inte, KÖR_IGEN löser ärendet.
+    msg := null;
+    begin
+      a2 := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest:261:nyckel',
+              'rubrik', 'Självtest 261: nyckel', 'beskrivning', 'Självtest 261.'));
+      a3 := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest:261:teknisk',
+              'rubrik', 'Självtest 261: teknisk', 'beskrivning', 'Självtest 261.'));
+      a4 := zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', 'selftest', 'signatur', 'selftest:261:kor',
+              'rubrik', 'Självtest 261: kör igen', 'beskrivning', 'Självtest 261.'));
+      perform zeus_utredning_svep();
+      update agent_tasks set status = 'completed', result = E'Nyckeln saknas.\nÅTGÄRD: ÄGAREN\nORSAK: NYCKEL'
+       where id = (select task_id from zeus_utredning where arende_id = a2);
+      update agent_tasks set status = 'completed', result = E'Ett fel i Zeus.\nÅTGÄRD: ÄGAREN\nORSAK: TEKNISK'
+       where id = (select task_id from zeus_utredning where arende_id = a3);
+      update agent_tasks set status = 'completed', result = E'Tillfälligt.\nÅTGÄRD: KÖR_IGEN\nORSAK: TEKNISK'
+       where id = (select task_id from zeus_utredning where arende_id = a4);
+      perform zeus_utredning_svep();
+      if (select ansvarig from zeus_arende where id = a2) <> 'agaren'
+         or (select nasta_atgard from zeus_arende where id = a2) not like 'Behöver ägaren (261, nyckel)%' then
+        msg := 'nyckeln gav inte "Behöver ägaren"';
+      elsif (select ansvarig from zeus_arende where id = a3) = 'agaren' or (select status from zeus_arende where id = a3) <> 'oppen' then
+        msg := 'en teknisk orsak gick till ägaren';
+      elsif (select status from zeus_arende where id = a4) <> 'lost' then
+        msg := 'KÖR_IGEN löste inte ärendet';
+      elsif exists (select 1 from zeus_utredning where arende_id = a3 and status = 'pagar') then
+        msg := 'en klar utredning startades om';
+      end if;
+      perform zeus_utredning_svep();
+      if msg is null and (select count(*) from zeus_utredning where arende_id in (a2, a3, a4)) <> 3 then
+        msg := 'en klar utredning startades om';
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '4. regel 1: "Behöver ägaren" bara vid nyckel, budget eller riktning; KÖR_IGEN löser ärendet';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 5. Samma röda jobb två gånger i kedjan: ingen tredje rättning, en utredning; KÖR_IGEN ger rättningen.
+    msg := null;
+    begin
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder set status = 'underkand', utfall = ci, bygg_leverantor = 'anthropic' where id = o;
+      insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar, sokvagar, budget_sek)
+      select plan_id, project_id, del_nr, forsok + 1, id, titel, mal, klart_nar, sokvagar, budget_sek from zeus_byggorder where id = o
+      returning id into o2;
+      perform set_config('zeus.byggorder_fn', '1', true);  -- triggrarna vid insert återställer flaggan
+      update zeus_byggorder set status = 'granskas', task_id = tk2, bygg_leverantor = 'anthropic' where id = o2;
+      perform set_config('zeus.byggorder_fn', '', true);
+      v := zeus_byggorder_granskad(o2, false, ci);
+      a := (v ->> 'utredning_arende')::uuid;
+      if v ->> 'status' is distinct from 'stoppad' or (select status from zeus_byggorder where id = o2) <> 'stoppad' then
+        msg := 'ordern stoppades inte: ' || v::text;
+      elsif exists (select 1 from zeus_byggorder b where b.foregaende = o2) then
+        msg := 'en tredje rättning lades';
+      elsif not exists (select 1 from zeus_arende x where x.id = a and x.kalla = 'samma_fel' and x.signatur like 'ci:%' and x.klass = 'incident')
+            or not exists (select 1 from zeus_utredning x where x.arende_id = a and x.status = 'pagar')
+            or not exists (select 1 from zeus_utredning_hall h where h.order_id = o2 and h.typ = 'granskning' and h.slappt_at is null) then
+        msg := 'ärende, utredning eller väntan saknas';
+      elsif exists (select 1 from zeus_arende x where x.kalla = 'system_ci' and x.project_id = p) then
+        msg := 'två underkännanden hos en byggare gav system_ci';
+      else
+        update agent_tasks set status = 'completed', result = E'Rättat i kedjan.\nÅTGÄRD: KÖR_IGEN\nORSAK: TEKNISK'
+         where id = (select task_id from zeus_utredning where arende_id = a and status = 'pagar');
+        perform zeus_utredning_svep();
+        if not exists (select 1 from zeus_byggorder b where b.foregaende = o2 and b.status = 'planerad' and b.mal like '%Utredning (261)%') then
+          msg := 'KÖR_IGEN gav ingen rättning';
+        elsif exists (select 1 from zeus_utredning_hall h where h.order_id = o2 and h.slappt_at is null) then
+          msg := 'väntan släpptes inte';
+        end if;
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '5. regel 2: samma röda jobb två gånger ger en utredning, ingen tredje rättning; KÖR_IGEN ger rättningen';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 6. Samma fel två gånger i förbedömningen: en utredning, inte 251:s utredningsorder med en ny byggare.
+    msg := null;
+    begin
+      update agent_tasks set status = 'running', started_at = now(), claimed_at = now() where id = tk;
+      insert into zeus_forsok (project_id, order_id, task_id, uppgiftstyp, niva, provider, model, kostnad_sek, minuter, resultat, felsignatur, sammanfattning, skapad_at)
+      values (p, o, tk, 'bygg', 1, 'anthropic', ma, 4, 5, 'underkand', 'ci_rod', 'CI är röd: test: failure', now() - interval '10 minutes'),
+             (p, o, tk, 'bygg', 2, 'anthropic', ma, 6, 5, 'underkand', 'ci_rod', 'CI är röd: test: failure', now() - interval '9 minutes');
+      n := (select count(*) from zeus_byggorder where plan_id = pl);
+      v := zeus_byggorder_forbedomning_spara(tk, bed);
+      a := (v ->> 'utredning_arende')::uuid;
+      if coalesce((v ->> 'bygg')::boolean, true) or v ? 'utredningsorder' or a is null then
+        msg := 'ingen utredning: ' || v::text;
+      elsif (select count(*) from zeus_byggorder where plan_id = pl) <> n then
+        msg := 'en utredningsorder (ny byggare) lades';
+      elsif not exists (select 1 from zeus_utredning x where x.arende_id = a and x.status = 'pagar' and x.leverantor <> 'anthropic')
+            or not exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.typ = 'forbedomning') then
+        msg := 'utredningen eller väntan saknas, eller samma leverantör';
+      else
+        v := zeus_byggorder_forbedomning_spara(tk, bed);
+        if coalesce((v ->> 'bygg')::boolean, true) or v ->> 'orsak' not like '%väntar på utredningen%' then
+          msg := 'en order som väntar på en utredning byggdes: ' || v::text;
+        else
+          -- STÄNG medan molnets körning fortfarande pågår (granskningen av #625): väntan står kvar och släpps av ett
+          -- senare svep, när uppdraget hamnat i felkön (det körs igen) eller blivit klart (inget att starta om).
+          for n in 1..2 loop
+            begin
+              update agent_tasks set status = 'completed', result = E'Inget att göra.\nÅTGÄRD: STÄNG\nORSAK: TEKNISK'
+               where id = (select task_id from zeus_utredning where arende_id = a and status = 'pagar');
+              perform zeus_utredning_svep();
+              if (select status from zeus_arende where id = a) <> 'stangd'
+                 or not exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.slappt_at is null and h.slapp_begard_at is not null)
+                 or (select status from agent_tasks where id = tk) <> 'running' then
+                msg := coalesce(msg, 'STÄNG medan uppdraget körs: väntan släpptes för tidigt eller begärdes inte');
+              else
+                perform set_config('zeus.uppdrag_fn', '1', true);
+                if n = 1 then
+                  update agent_tasks set status = 'failed', i_felko = true, felko_at = now(),
+                         error = 'Bygget stoppades: Förbedömningen stoppade bygget: väntar på utredningen.' where id = tk;
+                else
+                  update agent_tasks set status = 'completed', completed_at = now(), result = 'Klart.' where id = tk;
+                end if;
+                perform set_config('zeus.uppdrag_fn', '', true);
+                perform zeus_utredning_svep();
+                if exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.slappt_at is null) then
+                  msg := coalesce(msg, 'STÄNG: väntan släpptes inte efter att uppdraget ' || case when n = 1 then 'hamnat i felkön' else 'blivit klart' end);
+                elsif (select h.slappt_hur from zeus_utredning_hall h where h.order_id = o order by h.id desc limit 1) is distinct from 'utredningen: stäng' then
+                  msg := coalesce(msg, 'STÄNG: släppningen loggade fel orsak: '
+                                  || coalesce((select h.slappt_hur from zeus_utredning_hall h where h.order_id = o order by h.id desc limit 1), '-'));
+                elsif n = 1 and (select status from agent_tasks where id = tk) <> 'pending' then
+                  msg := coalesce(msg, 'STÄNG: uppdraget i felkön startades inte om');
+                end if;
+              end if;
+              raise exception 'zeus_selftest_261_inre6';
+            exception when others then
+              perform set_config('zeus.uppdrag_fn', '', true);
+              if sqlerrm <> 'zeus_selftest_261_inre6' then msg := coalesce(msg, sqlerrm); end if;
+            end;
+          end loop;
+          -- KÖR_IGEN medan molnets körning fortfarande pågår: väntan står kvar, och släpps när uppdraget hamnat i felkön.
+          update agent_tasks set status = 'completed', result = E'Orsaken är rättad.\nÅTGÄRD: KÖR_IGEN\nORSAK: TEKNISK'
+           where id = (select task_id from zeus_utredning where arende_id = a and status = 'pagar');
+          perform zeus_utredning_svep();
+          if not exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.typ = 'forbedomning' and h.slappt_at is null)
+             or (select status from agent_tasks where id = tk) <> 'running' then
+            msg := 'väntan släpptes medan uppdraget fortfarande kördes';
+          else
+            perform set_config('zeus.uppdrag_fn', '1', true);
+            update agent_tasks set status = 'failed', i_felko = true, felko_at = now(),
+                   error = 'Bygget stoppades: Förbedömningen stoppade bygget: väntar på utredningen.' where id = tk;
+            perform set_config('zeus.uppdrag_fn', '', true);
+            perform zeus_utredning_svep();
+            if exists (select 1 from zeus_utredning_hall h where h.order_id = o and h.typ = 'forbedomning' and h.slappt_at is null)
+               or (select status from agent_tasks where id = tk) <> 'pending' then
+              msg := 'väntan släpptes inte och uppdraget startades inte om när det hamnat i felkön';
+            end if;
+          end if;
+        end if;
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '6. regel 2: samma fel två gånger i förbedömningen ger en utredning, ingen ny byggare och ingen fråga';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 7. Tre underkännanden med samma jobb hos två byggare: system_ci, väntan, betygen oförändrade; ångra återställer.
+    msg := null;
+    begin
+      perform set_config('zeus.byggorder_fn', '1', true);
+      insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek)
+      values (pl, p, 2, 0, 'Stil', 'En stilmall för sidan.', array['CI grön'], array['stil.css'], 5) returning id into x1;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek)
+      values (pl, p, 3, 0, 'Skript', 'Ett skript för sidan.', array['CI grön'], array['app.js'], 5) returning id into x2;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder set status = 'underkand', utfall = ci, bygg_leverantor = 'anthropic' where id = x1;
+      update zeus_byggorder set status = 'underkand', utfall = ci, bygg_leverantor = 'moonshot' where id = x2;
+      update zeus_byggorder set status = 'granskas', bygg_leverantor = 'anthropic' where id = o;
+      perform set_config('zeus.byggorder_fn', '', true);
+      insert into zeus_forsok (project_id, uppgiftstyp, niva, provider, model, resultat, felsignatur)
+      select p, 'bygg', 1, 'moonshot', 'selftest-261', 'godkand', null from generate_series(1, 3);
+      insert into zeus_forsok (project_id, order_id, uppgiftstyp, niva, provider, model, resultat, felsignatur, sammanfattning)
+      values (p, x1, 'bygg', 1, 'anthropic', ma, 'underkand', 'ci_rod', ci),
+             (p, x2, 'bygg', 1, 'moonshot', 'selftest-261', 'underkand', 'ci_rod', ci);
+      v := zeus_byggorder_granskad(o, false, ci);
+      a := (v ->> 'utredning_arende')::uuid;
+      -- Molnet loggar försöket efter granskningen; det märks vid insert.
+      insert into zeus_forsok (project_id, order_id, uppgiftstyp, niva, provider, model, resultat, felsignatur, sammanfattning)
+      values (p, o, 'bygg', 1, 'moonshot', 'selftest-261', 'underkand', 'ci_rod', ci),
+             (p, o, 'bygg', 1, 'moonshot', 'selftest-261', 'underkand', 'ci_rod', ci);
+      v_andel := zeus_modell_andel_godkanda('moonshot', 'selftest-261', 'bygg');
+      v_sig := (select signatur from zeus_arende where id = a);
+      if v ->> 'regel' is distinct from '261:system_ci'
+         or not exists (select 1 from zeus_arende x where x.id = a and x.kalla = 'system_ci' and x.klass = 'incident' and x.signatur ~ '^system_ci:[0-9a-f]{12}$') then
+        msg := 'ingen flagga system_ci: ' || v::text;
+      elsif (select status from zeus_byggorder where id = o) <> 'stoppad' or exists (select 1 from zeus_byggorder b where b.foregaende = o) then
+        msg := 'granskningen lade en rättning för ett systematiskt fel';
+      elsif v_andel is distinct from 1 then
+        msg := 'byggarens betyg ändrades: andel ' || coalesce(v_andel::text, 'null');
+      elsif exists (select 1 from zeus_forsok f where f.order_id in (x1, x2, o) and f.felsignatur <> 'system_ci')
+            or exists (select 1 from zeus_forsok f where f.order_id in (x1, x2) and f.felsignatur_fore is distinct from 'ci_rod') then
+        msg := 'försöken fick inte signaturen system_ci';
+      elsif not exists (select 1 from zeus_utredning x join agent_tasks t on t.id = x.task_id
+                         where x.arende_id = a and x.status = 'pagar' and t.goal like '%byggkedja%') then
+        msg := 'ingen utredning riktad mot byggkedjan';
+      elsif zeus_forsok_underkant('underkand', 'system_ci') or not zeus_forsok_underkant('underkand', 'ci_rod') then
+        msg := 'zeus_forsok_underkant räknar fel';
+      elsif zeus_byggorder_trappsteg_aktuell(o, 1) <> 2 then
+        msg := 'trappan räknar inte systemfelen (skyddet mot loopar): steg ' || zeus_byggorder_trappsteg_aktuell(o, 1);
+      else
+        sj := (select id from zeus_sjalvandring where vad = 'utredning' and nyckel = v_sig);
+        perform set_config('request.jwt.claims', owner_claims, true);
+        perform zeus_sjalvandring_angra(sj);
+        perform set_config('request.jwt.claims', '', true);
+        if exists (select 1 from zeus_forsok f where f.order_id in (x1, x2, o) and f.felsignatur = 'system_ci')
+           or (select status from zeus_arende where id = a) <> 'stangd'
+           or not exists (select 1 from zeus_byggorder b where b.foregaende = o) then
+          msg := 'ångra återställde inte försöken, ärendet eller rättningen';
+        else
+          -- Efter ångra får ett nytt rött försök sin egen signatur.
+          insert into zeus_forsok (project_id, order_id, uppgiftstyp, niva, provider, model, resultat, felsignatur, sammanfattning)
+          values (p, o, 'bygg', 2, 'moonshot', 'selftest-261', 'underkand', 'ci_rod', ci) returning id into sj;
+          if (select felsignatur from zeus_forsok where id = sj) <> 'ci_rod' then
+            msg := 'ett nytt försök märktes system_ci efter ångra';
+          end if;
+        end if;
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      perform set_config('request.jwt.claims', '', true);
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '7. regel 3: tre underkännanden med samma jobb hos två byggare ger system_ci och väntan; betygen oförändrade; ångra';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 8. Två underkännanden ger ingen flagga, och inte heller tre hos en enda byggare (i två delar).
+    msg := null;
+    begin
+      begin
+        perform set_config('zeus.byggorder_fn', '1', true);
+        insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek)
+        values (pl, p, 2, 0, 'Stil', 'En stilmall för sidan.', array['CI grön'], array['stil.css'], 5) returning id into x1;
+        perform set_config('zeus.byggorder_fn', '1', true);
+        update zeus_byggorder set status = 'underkand', utfall = ci, bygg_leverantor = 'anthropic' where id = x1;
+        update zeus_byggorder set status = 'granskas', bygg_leverantor = 'moonshot' where id = o;
+        perform set_config('zeus.byggorder_fn', '', true);
+        v := zeus_byggorder_granskad(o, false, ci);
+        if exists (select 1 from zeus_arende x where x.kalla = 'system_ci' and x.project_id = p) then
+          msg := 'två underkännanden gav system_ci';
+        elsif v ->> 'rattning' is null then
+          msg := 'granskningen lade inte rättningen som förut: ' || v::text;
+        end if;
+        raise exception 'zeus_selftest_261_inre8';
+      exception when others then
+        perform set_config('zeus.byggorder_fn', '', true);
+        if sqlerrm <> 'zeus_selftest_261_inre8' then msg := coalesce(msg, sqlerrm); end if;
+      end;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek)
+      values (pl, p, 2, 0, 'Stil', 'En stilmall för sidan.', array['CI grön'], array['stil.css'], 5) returning id into x1;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek)
+      values (pl, p, 3, 0, 'Skript', 'Ett skript för sidan.', array['CI grön'], array['app.js'], 5) returning id into x2;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder set status = 'underkand', utfall = ci, bygg_leverantor = 'anthropic' where id in (x1, x2);
+      update zeus_byggorder set status = 'granskas', bygg_leverantor = 'anthropic' where id = o;
+      perform set_config('zeus.byggorder_fn', '', true);
+      v := zeus_byggorder_granskad(o, false, ci);
+      if exists (select 1 from zeus_arende x where x.kalla = 'system_ci' and x.project_id = p) then
+        msg := coalesce(msg, 'tre underkännanden hos en enda byggare gav system_ci');
+      elsif v ->> 'rattning' is null then
+        msg := coalesce(msg, 'granskningen lade inte rättningen som förut: ' || v::text);
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '8. regel 3: två underkännanden ger ingen flagga, tre hos en enda byggare inte heller; granskningen lägger rättningen som förut';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 9. Stoppvakten: felköfrågan blir ett ärende med en utredning; ett tillfälligt fel körs igen av Zeus, högst två gånger.
+    msg := null;
+    begin
+      perform set_config('zeus.uppdrag_fn', '1', true);
+      insert into agent_tasks (goal, workspace_id, status, error, i_felko, felko_at)
+      values ('Självtest 261: ett uppdrag med fel i uppdraget', wsz, 'failed', 'Uppdraget saknar en fil som det behöver.', true, now())
+      returning id into t1;
+      insert into agent_tasks (goal, workspace_id, status, error, i_felko, felko_at)
+      values ('Självtest 261: ett tillfälligt fel', wsz, 'failed', 'växeln HTTP 502 leverantor_fel: Kimi svarade inte', true, now())
+      returning id into t2;
+      perform set_config('zeus.uppdrag_fn', '', true);
+      perform zeus_stoppvakt();
+      a := (select s.arende_id from zeus_stoppvakt s where s.task_id = t1);
+      if a is null or exists (select 1 from zeus_agarbeslut b join zeus_stoppvakt s on s.agarbeslut_id = b.id where s.task_id = t1) then
+        msg := 'felköfrågan blev en fråga, inte ett ärende';
+      elsif not exists (select 1 from zeus_arende x where x.id = a and x.klass = 'incident' and x.kalla = 'stoppvakt')
+            or not exists (select 1 from zeus_utredning x where x.arende_id = a and x.status = 'pagar') then
+        msg := 'ärendet eller utredningen saknas';
+      elsif (select status from agent_tasks where id = t2) <> 'pending'
+            or exists (select 1 from zeus_stoppvakt s where s.task_id = t2)
+            or not exists (select 1 from zeus_sjalvandring s where s.vad = 'omforsok' and s.nyckel = 'uppdrag:' || t2) then
+        msg := 'det tillfälliga felet kördes inte igen av Zeus, eller loggades inte';
+      else
+        update agent_tasks set status = 'completed', result = E'Filen finns nu.\nÅTGÄRD: KÖR_IGEN\nORSAK: TEKNISK'
+         where id = (select task_id from zeus_utredning where arende_id = a and status = 'pagar');
+        for n in 1..2 loop
+          perform set_config('zeus.uppdrag_fn', '1', true);
+          update agent_tasks set status = 'failed', i_felko = true, felko_at = now() + make_interval(secs => n) where id = t2;
+          perform set_config('zeus.uppdrag_fn', '', true);
+          perform zeus_stoppvakt();
+        end loop;
+        if (select status from agent_tasks where id = t1) <> 'pending' then
+          msg := 'KÖR_IGEN körde inte uppdraget i felkön igen';
+        elsif (select count(*) from agent_events e where e.task_id = t2 and e.event_type = 'tillfalligt_omforsok_261') <> 2
+              or not exists (select 1 from zeus_stoppvakt s where s.task_id = t2 and s.arende_id is not null) then
+          msg := 'det tillfälliga felet kördes igen mer än två gånger eller gick inte till ett ärende';
+        end if;
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      perform set_config('zeus.uppdrag_fn', '', true);
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '9. punkt 4: stoppvaktens felköfråga blir ett ärende med en utredning; ett tillfälligt fel körs igen av Zeus högst två gånger';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 10. Billig stängning: grön CI, squash och tom C-lista stängs utan modellanrop; rött CI står kvar.
+    msg := null;
+    begin
+      a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'merge_vakt', 'signatur', 'merge:pr:999261',
+             'rubrik', 'Självtest 261: merge', 'beskrivning', 'Självtest 261.'));
+      a2 := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'merge_vakt', 'signatur', 'merge:pr:999262',
+             'rubrik', 'Självtest 261: merge röd', 'beskrivning', 'Självtest 261.'));
+      a3 := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'merge_vakt', 'signatur', 'merge:pr:999263',
+             'rubrik', 'Självtest 261: merge utan ACK', 'beskrivning', 'Självtest 261.'));
+      insert into zeus_merge_rapport (sha, pr_nummer, merged_by, auto_godkand, auto_bevis, arende_id)
+      values (repeat('a', 40), 999261, 'selftest', true, jsonb_build_object('sha', repeat('a', 40), 'ci', 'gron', 'squash', true, 'c_lista', '[]'::jsonb), a),
+             (repeat('b', 40), 999262, 'selftest', true, jsonb_build_object('sha', repeat('b', 40), 'ci', 'rod', 'squash', true, 'c_lista', '[]'::jsonb), a2),
+             -- 246:s bedömning underkände mergen (till exempel ingen ACK) fast CI, squash och C-listan ser rätt ut.
+             (repeat('c', 40), 999263, 'selftest', false, jsonb_build_object('sha', repeat('c', 40), 'ci', 'gron', 'squash', true, 'c_lista', '[]'::jsonb), a3);
+      perform zeus_utredning_svep();
+      if (select status from zeus_arende where id = a) <> 'stangd' or (select utfall from zeus_arende where id = a) not like 'verifierad: grön CI, ej C-listad%'
+         or exists (select 1 from zeus_utredning x where x.arende_id = a) then
+        msg := 'mergeärendet stängdes inte utan modellanrop';
+      elsif (select status from zeus_arende where id = a2) = 'stangd' then
+        msg := 'ett mergeärende med rött CI stängdes';
+      elsif (select status from zeus_arende where id = a3) = 'stangd' then
+        msg := 'ett mergeärende som 246:s bedömning underkände stängdes som verifierat';
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '10. regel 1: ett godkänt mergeärende med grön CI, squash och tom C-lista stängs utan modellanrop; rött CI eller en underkänd bedömning står kvar';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 11. En sammanfattning om dagen; gårdagens stängs också när inget står öppet.
+    msg := null;
+    begin
+      -- 271: isolera dagens sammanfattning endast i detta återlämnande rollbackfall.
+      -- En tidigare öppen/stängd dagsrad är bakgrund, inte fallets nyskapade sammanfattning.
+      update zeus_arende set signatur = 'selftest:261:baslinje:' || id::text
+       where kalla = 'arende_sammanfattning'
+         and signatur = 'sammanfattning:' || to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD');
+      a2 := zeus_arende_oppna(jsonb_build_object('klass', 'info', 'kalla', 'arende_sammanfattning', 'signatur', 'sammanfattning:2000-01-01',
+              'rubrik', 'Självtest 261: gårdagens sammanfattning', 'beskrivning', 'Självtest 261.'));
+      perform zeus_utredning_svep();
+      if (select status from zeus_arende where id = a2) <> 'stangd' then
+        msg := 'gårdagens sammanfattning stängdes inte när inget stod öppet';
+      elsif exists (select 1 from zeus_arende x where x.kalla = 'arende_sammanfattning' and x.status in ('oppen', 'pagar')) then
+        msg := 'en sammanfattning lades fast inget stod öppet';
+      end if;
+      a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest:261:gammal',
+             'rubrik', 'Självtest 261: gammalt ärende', 'beskrivning', 'Självtest 261.'));
+      update zeus_arende set skapad_at = now() - interval '2 days' where id = a;
+      perform zeus_utredning_svep();
+      perform zeus_utredning_svep();
+      if (select count(*) from zeus_arende x where x.kalla = 'arende_sammanfattning'
+            and x.signatur = 'sammanfattning:' || to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD')) <> 1
+         or not exists (select 1 from zeus_arende x where x.kalla = 'arende_sammanfattning' and x.klass = 'info' and x.status = 'oppen'
+                          and x.beskrivning like '%gammalt ärende%') then
+        msg := coalesce(msg, 'ingen eller mer än en sammanfattning');
+      elsif exists (select 1 from zeus_utredning x join zeus_arende y on y.id = x.arende_id where y.kalla = 'arende_sammanfattning') then
+        msg := coalesce(msg, 'sammanfattningen utreddes');
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '11. regel 1: öppna ärenden samlas i en sammanfattning om dagen, ett informationsärende';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 12. Loggning och ångra en utredning.
+    msg := null;
+    begin
+      a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest:261:angra',
+             'rubrik', 'Självtest 261: ångra', 'beskrivning', 'Självtest 261.'));
+      perform zeus_utredning_svep();
+      select * into u from zeus_utredning where arende_id = a;
+      sj := (select id from zeus_sjalvandring where vad = 'utredning' and nyckel = 'utredning:' || u.id);
+      if sj is null or (select bevis ->> 'klass' from zeus_sjalvandring where id = sj) <> 'A' then
+        msg := 'utredningen loggades inte i zeus_sjalvandring';
+      else
+        begin
+          perform zeus_sjalvandring_angra(sj);
+          msg := 'ångra gick utan ägaren';
+        exception when others then null;
+        end;
+        perform set_config('request.jwt.claims', owner_claims, true);
+        perform zeus_sjalvandring_angra(sj);
+        perform set_config('request.jwt.claims', '', true);
+        if (select status from zeus_utredning where id = u.id) <> 'avbruten' or (select status from agent_tasks where id = u.task_id) <> 'cancelled'
+           or (select angrad_at from zeus_sjalvandring where id = sj) is null then
+          msg := coalesce(msg, 'ångra avbröt inte utredningen');
+        else
+          perform zeus_utredning_svep();
+          if exists (select 1 from zeus_utredning x where x.arende_id = a and x.status = 'pagar') then
+            msg := coalesce(msg, 'en ångrad utredning startades om');
+          end if;
+        end if;
+      end if;
+      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar') - n0, 0);  -- prov 13
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      perform set_config('request.jwt.claims', '', true);
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '12. punkt 5: besluten loggas i zeus_sjalvandring och ägaren kan ångra en utredning';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 13. Ingen teknisk fråga i beslutskön under provet.
+    test := '13. ingen teknisk fråga i zeus_agarbeslut';
+    n := (select count(*) from zeus_agarbeslut where status = 'vantar');
+    ok := n = n0 and v_nya = 0;
+    detalj := case when ok then 'ok' else (v_nya + n - n0) || ' nya frågor i proven' end;
+    return next;
+
+    -- 14. Gränserna: KÖR_IGEN lägger ingen rättning över bygge.max_rattningar (riktningsfrågan i stället), och samma
+    --     systemfel igen inom fönstret efter ett löst ärende ger ingen ny utredning, bara en riktningsfråga.
+    msg := null;
+    begin
+      perform set_config('zeus.byggorder_fn', '1', true);
+      insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek)
+      values (pl, p, 2, 0, 'Stil', 'En stilmall för sidan.', array['CI grön'], array['stil.css'], 5) returning id into x1;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek)
+      values (pl, p, 3, 0, 'Skript', 'Ett skript för sidan.', array['CI grön'], array['app.js'], 5) returning id into x2;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder set status = 'underkand', utfall = ci, bygg_leverantor = 'anthropic' where id = x1;
+      update zeus_byggorder set status = 'underkand', utfall = ci, bygg_leverantor = 'moonshot' where id = x2;
+      update zeus_byggorder set status = 'granskas', bygg_leverantor = 'anthropic',
+             forsok = coalesce((zeus_installning('bygge.max_rattningar') #>> '{}')::int, 2) where id = o;
+      perform set_config('zeus.byggorder_fn', '', true);
+      v := zeus_byggorder_granskad(o, false, ci);
+      a := (v ->> 'utredning_arende')::uuid;
+      if v ->> 'regel' is distinct from '261:system_ci' then
+        msg := 'ingen flagga system_ci: ' || v::text;
+      else
+        update agent_tasks set status = 'completed', result = E'Kedjan är rättad.\nÅTGÄRD: KÖR_IGEN\nORSAK: TEKNISK'
+         where id = (select task_id from zeus_utredning where arende_id = a and status = 'pagar');
+        perform zeus_utredning_svep();
+        if exists (select 1 from zeus_byggorder b where b.foregaende = o) then
+          msg := 'en rättning över bygge.max_rattningar lades';
+        elsif (select status from zeus_byggorder where id = o) <> 'stoppad'
+              or (select count(*) from zeus_agarbeslut b where b.status = 'vantar' and b.kategori = 'riktning'
+                    and b.forklaring like '%' || a || '%') <> 1 then
+          msg := 'ordern stannade inte med en riktningsfråga';
+        else
+          perform set_config('zeus.byggorder_fn', '1', true);
+          insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar, sokvagar, budget_sek)
+          values (pl, p, 2, 1, x1, 'Stil', 'En stilmall för sidan.', array['CI grön'], array['stil.css'], 5) returning id into o2;
+          perform set_config('zeus.byggorder_fn', '1', true);
+          update zeus_byggorder set status = 'granskas', bygg_leverantor = 'moonshot' where id = o2;
+          perform set_config('zeus.byggorder_fn', '', true);
+          v := zeus_byggorder_granskad(o2, false, ci);
+          perform zeus_utredning_svep();
+          if v ->> 'regel' is distinct from '261:riktning' or (select status from zeus_byggorder where id = o2) <> 'stoppad' then
+            msg := 'samma systemfel efter det lösta ärendet stoppades inte: ' || v::text;
+          elsif (select count(*) from zeus_arende x where x.kalla = 'system_ci' and x.project_id = p) <> 1
+                or (select count(*) from zeus_utredning x where x.arende_id = a) <> 1
+                or exists (select 1 from zeus_byggorder b where b.foregaende = o2) then
+            msg := 'ett löst ärende inom fönstret gav en ny utredning, ett nytt ärende eller en rättning';
+          elsif (select count(*) from zeus_agarbeslut b where b.status = 'vantar' and b.kategori = 'riktning'
+                   and b.forklaring like '%' || a || '%') <> 1 then
+            msg := 'mer än en riktningsfråga för ärendet';
+          end if;
+        end if;
+      end if;
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '14. gränserna: ingen rättning över bygge.max_rattningar, och ett löst systemfel inom fönstret ger ingen ny utredning, bara en riktningsfråga';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 15. Ägarens frågor: ett stopp vid det gemensamma månadstaket går till ägaren, och en utredning som taket stoppar
+    --     får "Behöver ägaren" direkt.
+    msg := null;
+    begin
+      perform set_config('zeus.uppdrag_fn', '1', true);
+      insert into agent_tasks (goal, workspace_id, status, error, i_felko, felko_at)
+      values ('Självtest 261: totaltaket', wsz, 'failed',
+              'växeln HTTP 409 budget_spärr: gemensamt månadstak 10000 kr: förbrukat och reserverat 10001 kr, ny kostnad upp till 1 kr',
+              true, now())
+      returning id into t1;
+      perform set_config('zeus.uppdrag_fn', '', true);
+      perform zeus_stoppvakt();
+      if not exists (select 1 from zeus_stoppvakt s join zeus_agarbeslut b on b.id = s.agarbeslut_id
+                      where s.task_id = t1 and b.status = 'vantar' and b.beslutsklass = 'affar')
+         or exists (select 1 from zeus_stoppvakt s where s.task_id = t1 and s.arende_id is not null)
+         or (select status from agent_tasks where id = t1) <> 'failed' then
+        msg := 'stoppet vid totaltaket gick inte till ägaren';
+      else
+        a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest:261:tak',
+               'rubrik', 'Självtest 261: taket', 'beskrivning', 'Självtest 261.'));
+        perform zeus_utredning_svep();
+        perform set_config('zeus.uppdrag_fn', '1', true);
+        update agent_tasks set status = 'failed', i_felko = true, felko_at = now(),
+               error = 'växeln HTTP 409 budget_spärr: gemensamt månadstak 10000 kr: förbrukat och reserverat 10001 kr'
+         where id = (select task_id from zeus_utredning where arende_id = a and status = 'pagar');
+        perform set_config('zeus.uppdrag_fn', '', true);
+        perform zeus_utredning_svep();
+        if (select ansvarig from zeus_arende where id = a) <> 'agaren'
+           or (select nasta_atgard from zeus_arende where id = a) not like 'Behöver ägaren (261, budget)%'
+           or (select count(*) from zeus_utredning where arende_id = a) <> 1 then
+          msg := 'en utredning som totaltaket stoppade gick inte till ägaren direkt';
+        end if;
+      end if;
+      raise exception 'zeus_selftest_261_inre';
+    exception when others then
+      perform set_config('zeus.uppdrag_fn', '', true);
+      if sqlerrm <> 'zeus_selftest_261_inre' then msg := coalesce(msg, sqlerrm); end if;
+    end;
+    test := '15. ägarens frågor: totaltaket, en nyckel eller riktningen går till ägaren, och en utredning som taket stoppar får "Behöver ägaren"';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+    raise exception 'zeus_selftest_261_rollback';
+  exception when others then
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('zeus.projekt_fn', '', true);
+    perform set_config('zeus.uppdrag_fn', '', true);
+    perform set_config('zeus.secret_fn', '', true);
+    perform set_config('request.jwt.claims', '', true);
+    if sqlerrm <> 'zeus_selftest_261_rollback' then
+      test := 'uppställning'; ok := false; detalj := sqlerrm; return next;
+    end if;
+  end;
+  test := '16. rättigheter: svepet, starten och avslutet bara för service_role, ångra bara för ägaren, tabellerna läses av ägaren';
+  ok := has_function_privilege('service_role', 'zeus_utredning_svep()', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_utredning_svep()', 'execute')
+    and not has_function_privilege('anon', 'zeus_utredning_svep()', 'execute')
+    and has_function_privilege('service_role', 'zeus_utredning_starta(uuid,text)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_utredning_starta(uuid,text)', 'execute')
+    and has_function_privilege('service_role', 'zeus_utredning_klar(uuid,text,text,text)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_utredning_klar(uuid,text,text,text)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_utredning_avsluta(uuid,text,text,text,text)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_utredning_angra(zeus_sjalvandring)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_utredning_angra(zeus_sjalvandring)', 'execute')
+    and has_function_privilege('authenticated', 'zeus_sjalvandring_angra(bigint)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_sjalvandring_angra(bigint)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_stoppvakt()', 'execute')
+    and has_function_privilege('service_role', 'zeus_byggorder_granskad(uuid,boolean,text)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggorder_granskad(uuid,boolean,text)', 'execute')
+    and has_function_privilege('service_role', 'zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggorder_forbedomning_spara(uuid,jsonb)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_vaxel_zz_utredning_guard()', 'execute')
+    and (select bool_and(relrowsecurity) from pg_class where oid in ('zeus_utredning'::regclass, 'zeus_utredning_hall'::regclass))
+    and has_table_privilege('authenticated', 'zeus_utredning', 'select')
+    and not has_table_privilege('authenticated', 'zeus_utredning', 'insert')
+    and not has_table_privilege('service_role', 'zeus_utredning', 'insert')
+    and not has_table_privilege('anon', 'zeus_utredning_hall', 'select')
+    and not exists (select 1 from pg_policies where tablename in ('zeus_utredning', 'zeus_utredning_hall') and cmd <> 'SELECT');
+  detalj := case when ok then 'ok' else 'en rättighet är fel' end; return next;
+end $$;
+
+-- Bevara269:s redan beslutade självtestkontrakt när269 finns; före269 gäller261/266.
+do $testkontrakt$
+declare v text := pg_get_functiondef('zeus_selftest_incidenter_261()'::regprocedure);
+begin
+  if to_regprocedure('public.zeus_utredning_agarfraga_269(uuid)') is null then return; end if;
+  v := replace(v, 'from zeus_agarbeslut where status = ''vantar''',
+                    'from zeus_agarbeslut where status = ''vantar'' and coalesce(bunt, '''') not like ''utredning269:%''');
+  v := replace(v, 'or (select nasta_atgard from zeus_arende where id = a) not like ''Utredd 2 gånger utan resultat%''',
+    'or not exists(select 1 from zeus_agarbeslut where bunt = ''utredning269:'' || a and status = ''vantar'' and beslutsklass = ''affar'')');
+  v := replace(v, 'därefter loggat med utfallet, inte hos ägaren', 'därefter en verifierad ägarfråga utan tredje försök (269)');
+  execute v;
+end $testkontrakt$;
