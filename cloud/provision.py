@@ -515,7 +515,8 @@ def collect(job, *, gh, storage):
                 rows.append(c['sha'][:7] + ' ' + when + ' ' + msg)
         out.append(_utdrag('commits', '(commits)', '\n'.join(rows)))
         wanted = list(dict.fromkeys(job['las_forst'] + ['README.md'] + [d for d in DEPENDENCY_FILES if d in paths]))
-        for name in wanted[:max(0, MAX_FILES - len(out))]:
+        selected = wanted[:max(0, MAX_FILES - len(out))]
+        for name in selected:
             status, content = gh.call(path + '/contents/' + quote(name, safe='/') + '?ref=' + head, maximum=1_500_000)
             if status == 200 and isinstance(content, dict) and content.get('type') == 'file' \
                     and content.get('encoding') == 'base64':
@@ -530,7 +531,7 @@ def collect(job, *, gh, storage):
             else:
                 gh.denied(status, content)
         if job['djup'] == 'djup':
-            return out + deep_read(path, head, paths, blobs, gh, set(wanted), out)
+            return out + deep_read(path, head, paths, blobs, gh, set(selected), out)
     return out
 
 
