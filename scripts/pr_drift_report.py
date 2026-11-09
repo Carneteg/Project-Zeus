@@ -116,17 +116,21 @@ class GitHub:
         try:
             response = self.opener.open(request, timeout=30)
         except urllib.error.HTTPError as exc:
-            if not archive or exc.code != 302:
-                raise HTTPFailure(exc.code, exc.headers.get("X-Accepted-GitHub-Permissions")
-                                  if exc.headers is not None else None) from None
-            # Location is issued by GitHub. Follow once with NO Authorization header.
-            url = exc.headers.get("Location", "")
-            parsed = urllib.parse.urlsplit(url)
-            require(parsed.scheme == "https" and parsed.hostname is not None
-                    and parsed.username is None and parsed.password is None
-                    and parsed.port is None and not parsed.fragment
-                    and any(parsed.hostname.endswith(suffix) for suffix in
-                            (".blob.core.windows.net", ".actions.githubusercontent.com")))
+            try:
+                if not archive or exc.code != 302:
+                    raise HTTPFailure(exc.code, exc.headers.get("X-Accepted-GitHub-Permissions")
+                                      if exc.headers is not None else None) from None
+                # Location is issued by GitHub. Follow once with NO Authorization header.
+                url = exc.headers.get("Location", "")
+                parsed = urllib.parse.urlsplit(url)
+                require(parsed.scheme == "https" and parsed.hostname is not None
+                        and parsed.username is None and parsed.password is None
+                        and parsed.port is None and not parsed.fragment
+                        and any(parsed.hostname.endswith(suffix) for suffix in
+                                (".blob.core.windows.net", ".actions.githubusercontent.com")))
+            finally:
+                # Release the unread error body; later GC warnings can expose its message.
+                exc.close()
             response = self.opener.open(urllib.request.Request(url), timeout=30)
         limit = MAX_ZIP if archive else 4_000_000
         with response:

@@ -92,7 +92,7 @@ function mfHTML(d={},routing=mfState.routing,events=mfState.events){
  h+='<p class="dampad">'+(partial?'Ofullständigt utsnitt. ':'')+'Antal och kostnader gäller lästa anrop, inte hela historiken. Saknad uppdragstilldelning räknas inte som modellens tomma kö.</p>';
  if(!rows.length)return h+'<p>Inga modeller i det lästa registret eller urvalsunderlaget.</p>';
  const task=t=>esc(t.title||t.taskId||'Uppdrag')+(t.projectId?' · '+esc((d.projekt||[]).find(p=>p.id===t.projectId||p.project_id===t.projectId)?.namn||t.projectId):' · Projekt ej verifierat');
- return h+rows.map(r=>'<article class="ma-card"><header><div><h3>'+esc(r.provider+' / '+r.model)+'</h3><p>Registrerad: '+(r.registered?'Ja':r.registrationKnown?'Nej':'Okänd')+' · Arbetsroller: '+esc([...r.classes].join(', ')||'Ingen aktuell route')+'</p></div><span class="ma-state">'+esc(r.status)+'</span></header>'
+ return h+rows.map(r=>'<article class="mf-card"><header><div><h3>'+esc(r.provider+' / '+r.model)+'</h3><p>Registrerad: '+(r.registered?'Ja':r.registrationKnown?'Nej':'Okänd')+' · Arbetsroller: '+esc([...r.classes].join(', ')||'Ingen aktuell route')+'</p></div><span class="mf-state">'+esc(r.status)+'</span></header>'
   +'<p>Anropbar vid senaste urval: '+(r.verified?'Verifierad':'Ej verifierad')+'</p><p>'+esc(r.reason)+'</p>'
   +'<p>Senaste verifierade modellanrop: '+esc(r.signal?maTime(r.signal):'Okänt')+'</p>'
   +'<p>Aktiva uppdrag: '+(r.active.length?r.active.map(task).join('; '):'Inga verifierade i utsnittet')+'</p>'

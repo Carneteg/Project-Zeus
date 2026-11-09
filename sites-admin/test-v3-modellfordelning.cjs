@@ -19,6 +19,12 @@ const candidate={provider:'anthropic',model:'test',eligible:true,reason:'eligibl
 const event=(patch={})=>({id:'event',task_id:'task',event_type:'modellval',created_at:ISO,data:{version:'objective-routing-1',workspace_id:'ws',klass:'skriva',candidates:[candidate]},...patch});
 const log=(patch={})=>({id:'log',provider:'anthropic',model:'test',task_id:'task',status:'klar',created_at:ISO,kostnad_sek:0.1,...patch});
 let n=0;const check=(name,fn)=>{fn();console.log('ok mf '+ ++n+' - '+name);};
+check('distribution cards cannot collide with connection card selectors',()=>{
+ const h=setup().api.mfHTML({},[route],[event()]);
+ assert.match(h, /class="mf-card"/);
+ assert.match(h, /class="mf-state"/);
+ assert.doesNotMatch(h, /class="[^"]*\bma-(?:card|state)\b/);
+});
 check('registered idle model is not callable without evidence',()=>{const s=setup(),r=s.api.mfProjection({},[route],[])[0];assert.equal(r.registered,true);assert.equal(r.verified,false);assert.equal(r.status,'Ej verifierad');});
 check('fresh current task AND model run required for active',()=>{const s=setup(),task={taskId:'task',active:true,provider:'anthropic',model:'test',title:'Bygg',projectId:'p'};
  for(const logs of [[],[log({created_at:new Date(NOW-600001).toISOString()})]])assert.notEqual(s.api.mfProjection({tasks:[task],vaxel:logs},[route],[event()])[0].status,'Aktiv');
