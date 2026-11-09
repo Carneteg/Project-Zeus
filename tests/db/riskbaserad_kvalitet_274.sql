@@ -51,9 +51,10 @@ begin
         or zeus_kvalitet_giltig(q||'{"riskdokumentation":" "}',h)
         or zeus_kvalitet_giltig(q||'{"riskdokumentation":true}',h)
         or zeus_kvalitet_giltig(q||'{"riskdokumentation":"123456789"}',h)
+        or zeus_kvalitet_giltig(q||jsonb_build_object('riskdokumentation',E'\t123456789\t'),h)
         or zeus_kvalitet_giltig(q||jsonb_build_object('riskdokumentation',repeat('x',4001)),h) then
         raise exception '274: % saknade verklig riskdokumentation',risk;end if;
-      n:=n+5;
+      n:=n+6;
     end if;
   end loop;
   q:=pg_temp.kvalitet_274('lag',h);
@@ -63,7 +64,7 @@ begin
   end loop;
   foreach bad in array array[
     'null'::jsonb,'[]'::jsonb,'true'::jsonb,
-    q||'{"version":"1"}',q||'{"version":2}',q||'{"policy_version":"annan"}',
+    q||'{"version":"1"}',q||'{"version":1.0}',q||'{"version":2}',q||'{"policy_version":"annan"}',
     q||'{"riskklass":"okand"}',q||'{"blockerande_fynd":true}',
     q||'{"blockerande_fynd":"false"}',q||'{"kontroller":[]}',
     jsonb_set(q,'{head_sha}',to_jsonb(repeat('f',40)))

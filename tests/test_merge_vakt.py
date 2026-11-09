@@ -238,6 +238,16 @@ class BkA(unittest.TestCase):
                 ('GET', GH + '/pulls/575/comments?per_page=100&page=1'):
                     (200, [{'commit_id': HEAD, 'body': severity}])}), 'Blockerande granskningsfynd')
 
+    def test_head_change_does_not_clear_a_high_finding(self):
+        self.assert_inte_auto(bk_a_svar({
+            ('GET', GH + '/pulls/575/reviews?per_page=100&page=1'):
+                (200, [{'id': 8, 'commit_id': 'c'*40, 'state': 'CHANGES_REQUESTED'}])}),
+            'Blockerande granskningsfynd')
+        self.assert_inte_auto(bk_a_svar({
+            ('GET', GH + '/pulls/575/comments?per_page=100&page=1'):
+                (200, [{'commit_id': 'c'*40, 'pull_request_review_id': 8, 'body': '[P1] security flaw'}])}),
+            'Blockerande granskningsfynd')
+
     def test_bk_a_merge_ger_auto_med_bevis(self):
         kod, http, logg = kor(bk_a_svar())
         self.assertEqual(kod, 0, logg)

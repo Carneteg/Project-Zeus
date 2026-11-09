@@ -13,6 +13,7 @@ declare
 begin
   if jsonb_typeof(p) is distinct from 'object' or octet_length(p::text)>12000
     or p->'version' is distinct from '1'::jsonb
+    or p->>'version' is distinct from '1'
     or p->>'policy_version' is distinct from '681-v1'
     or coalesce(p_head,'')!~'^[0-9a-f]{40}$'
     or p->>'head_sha' is distinct from p_head
@@ -26,7 +27,7 @@ begin
   if risk in ('hog','kritisk') then
     krav:=krav||array['sakerhetstester','negativa_tester'];
     if jsonb_typeof(p->'riskdokumentation') is distinct from 'string'
-      or length(btrim(p->>'riskdokumentation')) not between 10 and 4000 then return false;end if;
+      or length(btrim(p->>'riskdokumentation',E' \t\r\n\013\f')) not between 10 and 4000 then return false;end if;
   end if;
   if risk='kritisk' then krav:=krav||array['isolerad_provning','rollback'];end if;
   foreach k in array krav loop

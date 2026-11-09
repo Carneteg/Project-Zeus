@@ -37,11 +37,12 @@ class RiskbaseradKvalitet(unittest.TestCase):
                         self.assertFalse(k.giltig(r, HEAD))
 
     def test_red_ci_high_critical_wrong_head_unknown_policy_block(self):
-        for patch in ({'head_sha': 'b'*40}, {'policy_version': 'old'}, {'version': True},
+        for patch in ({'head_sha': 'b'*40}, {'policy_version': 'old'}, {'version': True}, {'version': 1.0},
                       {'blockerande_fynd': True}, {'blockerande_fynd': None}, {'riskklass': 'BK-A'}):
             self.assertFalse(k.giltig({**receipt(), **patch}, HEAD))
         for risk in ('hog', 'kritisk'):
             self.assertFalse(k.giltig({**receipt(risk), 'riskdokumentation': ''}, HEAD))
+            self.assertFalse(k.giltig({**receipt(risk), 'riskdokumentation': '\t123456789\t'}, HEAD))
 
     def test_critical_owner_and_existing_owner_gate_cannot_be_skipped(self):
         self.assertFalse(k.tillaten(receipt('kritisk'), HEAD, agarbeslut=False))

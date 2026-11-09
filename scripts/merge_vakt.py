@@ -357,11 +357,16 @@ def bedom(gh, sha, nr, pr):
         # #681: absence of an AI opinion is not a quality failure. A real
         # rejection remains blocking; never invent an ACK for internal checks.
         k, orsak = ack(kommentarer, head, pr["merged_at"])
+        reviews = [c for c in kommentarer if c.get('commit_id') and c.get('state') != 'DISMISSED']
+        dismissed = {c.get('id') for c in kommentarer if c.get('state') == 'DISMISSED'}
         blockerare = bool(orsak and orsak.startswith("NACK")) or any(
-            c.get('commit_id') == head and c.get('state') == 'CHANGES_REQUESTED'
-            for c in kommentarer)
-        blockerare |= any(c.get('commit_id') == head and HIGH.search(c.get('body') or '')
-                          for c in kommentarer + inline)
+            c.get('state') == 'CHANGES_REQUESTED' for c in reviews)
+        # A head change is not a resolution receipt. Retain older findings until
+        # GitHub records dismissal; this GET-only consumer cannot prove thread
+        # resolution, so it never guesses that a security finding was fixed.
+        blockerare |= any(HIGH.search(c.get('body') or '') for c in reviews)
+        blockerare |= any(c.get('pull_request_review_id') not in dismissed
+                          and HIGH.search(c.get('body') or '') for c in inline)
         if blockerare:
             skal.append(orsak if orsak and orsak.startswith('NACK') else 'Blockerande granskningsfynd')
         if k is not None:

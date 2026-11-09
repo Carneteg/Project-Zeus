@@ -81,6 +81,17 @@ class Evidence(unittest.TestCase):
         state, _ = c.review([review(), newer], [{'pull_request_review_id': 10, 'body': '[P1] flaw'}], HEAD)
         self.assertEqual(state, 'fynd')
 
+    def test_new_head_does_not_erase_old_security_findings(self):
+        old = review('b' * 40)
+        old['state'] = 'CHANGES_REQUESTED'
+        state, _ = c.review([old], [], HEAD)
+        self.assertEqual(state, 'fynd')
+        old['state'] = 'COMMENTED'
+        state, _ = c.review([old], [{'pull_request_review_id': 10, 'body': '[P1] security flaw'}], HEAD)
+        self.assertEqual(state, 'fynd')
+        old['state'] = 'DISMISSED'
+        self.assertEqual(c.review([old], [{'pull_request_review_id': 10, 'body': '[P1] security flaw'}], HEAD), ('saknas', None))
+
     def test_missing_required_checks_and_wrong_head_are_unknown(self):
         self.assertEqual(c.ci(checks()[:-2], HEAD), 'okand')
         self.assertEqual(c.ci(checks('b' * 40), HEAD), 'okand')

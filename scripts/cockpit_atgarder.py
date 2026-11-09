@@ -67,7 +67,9 @@ def ci(runs, head):
 def review(reviews, comments, head):
     # Optional review is still evidence of concrete faults, whatever provider
     # raised them. An unavailable reviewer cannot erase another provider's high.
-    current = [r for r in reviews if r.get('commit_id') == head and r.get('state') != 'DISMISSED']
+    # REST cannot prove resolution of an old inline finding. A new commit must
+    # not silently clear it now that a fresh AI review is no longer mandatory.
+    current = [r for r in reviews if r.get('state') != 'DISMISSED']
     ids_all = {r.get('id') for r in current}
     findings = any(r.get('state') == 'CHANGES_REQUESTED' or HIGH.search(r.get('body') or '') for r in current)
     findings |= any(c.get('pull_request_review_id') in ids_all and HIGH.search(c.get('body') or '') for c in comments)

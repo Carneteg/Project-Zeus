@@ -76,7 +76,7 @@ def giltig(receipt, head):
         return False
     if receipt['riskklass'] in ('hog', 'kritisk'):
         risk = receipt.get('riskdokumentation')
-        if not isinstance(risk, str) or not 10 <= len(risk.strip()) <= 4000:
+        if not isinstance(risk, str) or not 10 <= len(risk.strip(' \t\r\n\v\f')) <= 4000:
             return False
     return True
 
