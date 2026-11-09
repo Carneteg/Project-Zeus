@@ -13,8 +13,8 @@ OIDC-identitet. Dess behörigheter, Edge-funktion och databas ändras inte.
 
 Det separata `zeus-pr-drift-report.yml` publicerar en sanerad sammanställning av
 kvittot från senast beställda läsning som en vanlig PR-kommentar. Gemini kan läsa kommentaren.
-Publiceraren behåller `contents:read`, `actions:read`, `pull-requests:read` och
-`issues:write` för GitHub. Den har ingen databasnyckel, OIDC-behörighet eller
+Publiceraren behåller `contents:read`, `actions:read`, `pull-requests:write` och
+`issues:read` för GitHub. Den har ingen databasnyckel, OIDC-behörighet eller
 skrivrätt till kod. #669:s tidigare förslag om PR-skrivscope är borttaget ur
 slutdiffen enligt det senare direktuppdraget. Samma token och API-anrop används.
 Publiceraren lämnar inga nycklar eller skrivrättigheter till kod/databas till Gemini.
@@ -155,3 +155,34 @@ andra körning som uppdaterar samma botkommentar utan dubbletter. Först det
 bevisar att rapportpubliceringen är rättad i drift. #678:s engångsundantag
 omfattar inte #669 eller dess CI.
 
+
+
+## Verifierad läsning och registrerat utfall, 2026-11-09
+
+Den senaste läsningen42469358676 var avbruten, inte ett verifierat databasfel.
+Samma befintliga read-only-jobb återupptogs som försök2 med befintlig OIDC-grind
+och lyckades: jobb129093416137, snapshot2026-11-09T09:58:40Z. Artefakt13664287523
+har verifierad SHA256
+`9bf82c52c7d0c0c10cf98544f15bffbab3709ba5e6b8eb435e7b68d9a210e56f`.
+Kvittot innehåller två uppgifter: det beställda huvuduppdraget är completed,
+en annan uppgift i samma kedja är failed. Kostnaden är0,0896SEK, inget reserverat,
+fyra anrop och slutreglerad bokföring. Detta är ett uppdragsutfall, inte
+godkännande av den PR där kommentaren visas.
+
+Publiceraren visar nu fasta svenska etiketter för huvuduppdragets registrerade
+status och antal klara/misslyckade/avbrutna/ej avslutade/okända uppgifter i kedjan.
+Huvuduppdraget väljs med exakt task_id, aldrig listordning, en lyckad deluppgift
+eller bokföringsstatus. Dubbla uppgiftsidentiteter ger okänt utfall. Okända och
+fria statussträngar visas aldrig ordagrant, även om de innehåller instruktioner
+eller hemligheter. Statusens betydelse gäller angiven snapshot och den befintliga
+färskhetsgränsen; completed är ingen ny verifiering av PR-kod, drift eller mål.
+
+#687:s ägargodkända publiceringsscope är infört som b319e1e1 och verifierat genom
+faktisk skapad, oförändrad och uppdaterad botkommentar. Inga scopes, workflows,
+kontrakt, databasanrop eller credentials ändras av denna presentationsrättning.
+Råa modellnamn, orsaker, resultat, statussträngar och nycklar är fortsatt dolda.
+
+Vid upprättandet av denna rättning är själva läsningen och publiceringen återställda.
+Utfallsprojektionen i PR #689 är byggd och provad med 51 riktade tester samt den
+SHA256-verifierade verkliga artefakten ovan; den ska inte beskrivas som driftsatt
+före eget grönt CI-kvitto, normal merge och återläst botkommentar från nya main.

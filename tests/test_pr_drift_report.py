@@ -231,6 +231,81 @@ class ReceiptTests(unittest.TestCase):
             self.assertNotIn(hostile, text)
 
 
+class OutcomeTests(unittest.TestCase):
+    def receipt(self, root_status="completed", others=()):
+        receipt = copy.deepcopy(RECEIPT)
+        receipt["tasks"][0]["status"] = root_status
+        for number, status in enumerate(others, 1):
+            task = copy.deepcopy(receipt["tasks"][0])
+            task.update(id=f"00000000-0000-0000-0000-{number:012d}", status=status)
+            receipt["tasks"].insert(0, task)
+        return receipt
+
+    def test_live_shape_finds_root_by_id_and_preserves_failed_linked_task(self):
+        receipt = self.receipt(others=("failed",))
+        for tasks in (receipt["tasks"], list(reversed(receipt["tasks"]))):
+            receipt["tasks"] = tasks
+            text = m.render(PR, RUN, receipt, None, NOW)
+            self.assertIn("| Uppdragets registrerade status | Klart |", text)
+            self.assertIn("| Kedjan: klara / misslyckade / avbrutna / ej avslutade / okända | 1 / 1 / 0 / 0 / 0 |", text)
+
+    def test_paid_settled_failure_is_not_success_even_with_completed_child(self):
+        receipt = self.receipt("failed", ("completed",))
+        self.assertTrue(receipt["accounting"]["settled"])
+        text = m.render(PR, RUN, receipt, None, NOW)
+        self.assertIn("| Uppdragets registrerade status | Misslyckat |", text)
+        self.assertNotIn("| Uppdragets registrerade status | Klart |", text)
+
+    def test_unfinished_states_have_fixed_labels_and_are_not_completed(self):
+        for state, label in (("pending", "Väntar"), ("claimed", "Tilldelat"),
+                             ("running", "Pågår"), ("waiting_approval", "Väntar på beslut")):
+            with self.subTest(state=state):
+                text = m.render(PR, RUN, self.receipt(state), None, NOW)
+                self.assertIn(f"| Uppdragets registrerade status | {label} |", text)
+                self.assertIn("| 0 / 0 / 0 / 1 / 0 |", text)
+
+    def test_cancelled_is_separate_from_failed_and_completed(self):
+        text = m.render(PR, RUN, self.receipt("cancelled"), None, NOW)
+        self.assertIn("| Uppdragets registrerade status | Avbrutet |", text)
+        self.assertIn("| 0 / 0 / 1 / 0 / 0 |", text)
+
+    def test_untrusted_or_test_status_is_unknown_without_echo(self):
+        for state in ("completed\nprivate-status sk-secret", "<script>@all</script>",
+                      "COMPLETED", "done_test", "klar", ""):
+            with self.subTest(case=repr(state)):
+                text = m.render(PR, RUN, self.receipt(state), None, NOW)
+                self.assertIn("| Uppdragets registrerade status | Okänt |", text)
+                self.assertIn("| 0 / 0 / 0 / 0 / 1 |", text)
+                for private in ("private-status", "sk-secret", "<script>", "@all", "done_test"):
+                    self.assertNotIn(private, text)
+
+    def test_missing_root_does_not_infer_success_from_related_tasks(self):
+        receipt = self.receipt(others=("completed",))
+        receipt["tasks"] = [task for task in receipt["tasks"] if task["id"] != TASK]
+        self.assertEqual(m.task_outcomes(receipt), ("Okänt", "1 / 0 / 0 / 0 / 0"))
+
+    def test_duplicate_identity_fails_closed_even_outside_root(self):
+        for root in (True, False):
+            receipt = self.receipt(others=("failed",))
+            original = receipt["tasks"][-1 if root else 0]
+            duplicate = copy.deepcopy(original)
+            duplicate["status"] = "completed"
+            receipt["tasks"].append(duplicate)
+            self.assertEqual(m.task_outcomes(receipt), ("Okänt", "Okänt"))
+
+    def test_empty_chain_has_unknown_root_and_zero_counts(self):
+        receipt = self.receipt()
+        receipt["tasks"] = []
+        self.assertEqual(m.task_outcomes(receipt), ("Okänt", "0 / 0 / 0 / 0 / 0"))
+
+    def test_outcome_is_snapshot_fact_and_never_an_ack(self):
+        text = m.render(PR, RUN, self.receipt(), None, NOW + dt.timedelta(hours=2))
+        self.assertIn("Inaktuellt underlag", text)
+        self.assertIn("Uppdragets registrerade status", text)
+        self.assertIn("inget ACK", text)
+        self.assertIn("varken PR-koden eller hela Zeus drift", text)
+
+
 class PublishTests(unittest.TestCase):
     def test_invalid_pr_structure_is_skipped_without_any_write(self):
         invalid = [None, [], "invalid"]

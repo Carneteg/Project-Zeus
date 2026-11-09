@@ -289,6 +289,32 @@ def money(value):
     return "okänd" if value is None else f"{value:.4f} SEK"
 
 
+# Fixed labels only: receipt strings are untrusted and are never copied to a comment.
+TASK_STATES = {
+    "pending": ("Väntar", "unfinished"),
+    "claimed": ("Tilldelat", "unfinished"),
+    "running": ("Pågår", "unfinished"),
+    "waiting_approval": ("Väntar på beslut", "unfinished"),
+    "completed": ("Klart", "completed"),
+    "failed": ("Misslyckat", "failed"),
+    "cancelled": ("Avbrutet", "cancelled"),
+}
+
+
+def task_outcomes(receipt):
+    tasks = receipt["tasks"]
+    ids = [task["id"] for task in tasks]
+    if len(set(ids)) != len(ids):
+        return "Okänt", "Okänt"
+    root = [task for task in tasks if task["id"] == receipt["task_id"]]
+    label = TASK_STATES.get(root[0]["status"], ("Okänt", "unknown"))[0] if len(root) == 1 else "Okänt"
+    counts = {key: 0 for key in ("completed", "failed", "cancelled", "unfinished", "unknown")}
+    for task in tasks:
+        counts[TASK_STATES.get(task["status"], ("Okänt", "unknown"))[1]] += 1
+    summary = " / ".join(str(counts[key]) for key in counts)
+    return label, summary
+
+
 def render(pr, run, receipt, message, now):
     head = pr["head"]["sha"]
     run_id = run["id"] if run else 0
@@ -309,12 +335,16 @@ def render(pr, run, receipt, message, now):
                   "Underlaget räknas som inaktuellt efter färskhetsgränsen ovan, även om kommentaren inte uppdaterats.",
                   f"Uppdrag: `{receipt['task_id']}`.", "", "| Mätvärde för uppdraget | Värde |", "| --- | --- |",
                   f"| Uppgifter / försök / anrop / körningar i kvittot | {len(receipt['tasks'])} / {len(receipt['attempts'])} / {len(receipt['calls'])} / {len(receipt['runs'])} |"]
+        outcome, chain = task_outcomes(receipt)
+        lines += [f"| Uppdragets registrerade status | {outcome} |",
+                  f"| Kedjan: klara / misslyckade / avbrutna / ej avslutade / okända | {chain} |",
+                  "Kedjans utfall beskriver uppgifter i kvittot, inte antalet öppna driftfel."]
         a = receipt["accounting"]
         lines += [f"| Bokfört | {money(a['booked_sek'])} |",
                   f"| Reserverat | {money(a['reserved_sek'])} |",
                   f"| Osäkra anrop / samtliga anrop | {a['uncertain_calls']} / {a['call_count']} |",
                   f"| Bokföring slutreglerad | {'ja' if a['settled'] else 'nej'} |"]
-    lines += ["", "Statusfält, modellnamn, orsaker, prompter, resultat och nycklar publiceras inte.",
+    lines += ["", "Endast fasta statusetiketter och antal visas. Råa statusfält, modellnamn, orsaker, prompter, resultat och nycklar publiceras inte.",
               "Gemini Code Assist kan läsa denna kommentar. Publiceraren lämnar inga nycklar, DB-anrop eller skrivrättigheter till kod/databas till granskaren.",
               "Geminis separata GitHub-app har ägargodkänd läsrätt till kod/metadata och skrivrätt till issues/PR för granskningssvar."]
     return "\n".join(lines) + "\n"
