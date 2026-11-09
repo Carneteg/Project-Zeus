@@ -1,0 +1,269 @@
+/* Godkänd nodkarta 2026-11-07. Gemensamma uppdragsdata sätter klasserna;
+   CSS skapar aldrig aktivitet. Rörelsen är lokal till ringarna, så texter och
+   klickytor ligger still. Alla regler är avgränsade till den nya cockpiten. */
+#ckSkal.ck-modern{
+  --ck-panel:light-dark(#f7f8fc,#1b2231);
+  --ck-node:light-dark(#edf0f8,#282f40);
+  --ck-line:light-dark(#d2d8e6,#3c455c);
+  --ck-hub:light-dark(#7454a1,#c3b4f3);
+  --ck-dot:light-dark(#80759b26,#b6c3ef1c);
+  container-type:inline-size;
+}
+#ckSkal.ck-modern .ck-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+#ckSkal.ck-modern .cockpit-flikar{display:flex;gap:4px;padding:4px;border:1px solid var(--ck-line);border-radius:16px;background:var(--bg);margin:0}
+#ckSkal.ck-modern .cockpit-flikar button{border:1px solid transparent;border-radius:12px;background:transparent;color:var(--dampad);min-height:40px;padding:7px 14px;font-size:13px}
+#ckSkal.ck-modern .cockpit-flikar button[aria-selected="true"]{background:color-mix(in srgb,var(--ck-hub) 18%,var(--yta));border-color:color-mix(in srgb,var(--ck-hub) 45%,var(--ck-line));color:var(--text);font-weight:700}
+#ckSkal.ck-modern .cockpit-flikar button:hover{background:color-mix(in srgb,var(--ck-hub) 10%,var(--yta))}
+#ckSkal.ck-modern .ck-motion,#ckSkal.ck-modern [data-ck-rorelse]{margin-left:auto;border:1px solid var(--ck-line);border-radius:12px;padding:6px 12px;min-height:40px;font-size:12px;color:var(--dampad);background:var(--bg)}
+#ckSkal.ck-modern .ck-motion[aria-pressed="true"],#ckSkal.ck-modern [data-ck-rorelse][aria-pressed="true"]{color:var(--projekt);border-color:color-mix(in srgb,var(--projekt) 50%,var(--ck-line));background:var(--projekt-ton)}
+#ckSkal.ck-modern .ck-huvud{border-radius:16px;border-color:var(--ck-line);background:var(--ck-panel);padding:12px 16px;margin:0 0 16px}
+#ckSkal.ck-modern .ck-chip{font-size:10px;letter-spacing:.8px}
+#ckSkal.ck-modern .ck-status{gap:7px;font-family:var(--font);font-size:12px;line-height:1.6}
+#ckSkal.ck-modern .ck-sig{padding:3px 9px}
+#ckSkal.ck-modern .ck-paneltitel{font-family:var(--font);font-size:12px;letter-spacing:.1px;text-transform:none;margin:2px 2px 10px}
+#ckSkal.ck-modern .live-tag{font-size:9px;letter-spacing:.3px;border-radius:6px;padding:3px 6px}
+#ckSkal.ck-modern .ck-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,290px);gap:18px;align-items:stretch}
+#ckSkal.ck-modern .ck-vanster{min-width:0}
+#ckSkal.ck-modern .ck-karta{height:auto;min-height:0;border:1px solid var(--ck-line);border-radius:24px;padding:16px 10px;overflow:auto;background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--ck-hub) 7%,transparent),transparent 65%),radial-gradient(var(--ck-dot) .65px,transparent .65px),var(--ck-panel);background-size:auto,18px 18px,auto;scrollbar-width:thin;scrollbar-color:var(--ck-line) transparent;backdrop-filter:none}
+#ckSkal.ck-modern .ck-svg{display:block;width:100%;height:auto;min-width:620px;overflow:visible}
+#ckSkal.ck-modern .flode{stroke-width:1.3;stroke-dasharray:4 7;opacity:.35}
+#ckSkal.ck-modern .flode.aktiv{stroke-width:1.9;opacity:.8;filter:drop-shadow(0 0 3px currentColor);animation:mcFlyt 2.4s linear infinite}
+#ckSkal.ck-modern .flode.pausad,#ckSkal.ck-modern .flode.dodad,#ckSkal.ck-modern .flode.stoppad{opacity:.2;animation:none;filter:none}
+#ckSkal.ck-modern .paket{filter:drop-shadow(0 0 5px currentColor)}
+#ckSkal.ck-modern .nod .kropp{fill:var(--ck-node);stroke-width:1.6;stroke-opacity:.65;transition:stroke-opacity .2s,filter .2s}
+#ckSkal.ck-modern .nod .ytterring{stroke-width:1;opacity:.25}
+#ckSkal.ck-modern .nod.alder-aldrig .kropp{stroke-dasharray:none}
+#ckSkal.ck-modern .nod.alder-gammal>circle,#ckSkal.ck-modern .nod.alder-aldrig>circle{opacity:.75}
+#ckSkal.ck-modern .nod.avstangd>circle{opacity:.35}
+#ckSkal.ck-modern .nod:hover .kropp,#ckSkal.ck-modern .nod:focus-visible .kropp{stroke-width:2.7;stroke-opacity:1;filter:brightness(1.13)}
+#ckSkal.ck-modern .nod.arbetar .kropp{stroke-opacity:1;stroke-width:2;filter:drop-shadow(0 0 9px currentColor)}
+#ckSkal.ck-modern .nod .kropp,#ckSkal.ck-modern .nod .statusring,#ckSkal.ck-modern .hub .halo{transform-box:fill-box;transform-origin:center}
+#ckSkal.ck-modern .nod.arbetar .statusring{stroke-width:1.8;animation:ckWorkWave 3.2s ease-out infinite}
+#ckSkal.ck-modern .nod.arbetar .kropp{animation:ckNodeBreath 3.2s ease-in-out infinite}
+#ckSkal.ck-modern .nod.behov .kropp{stroke:var(--varning)!important;stroke-width:2.2}
+#ckSkal.ck-modern .nod.behov .statusring{stroke:var(--varning)!important;animation:ckAttentionWave 4.8s ease-in-out infinite}
+#ckSkal.ck-modern .nod.behov .nod-sub{fill:var(--varning)}
+#ckSkal.ck-modern .nod.pausad .kropp,#ckSkal.ck-modern .nod.dodad .kropp,#ckSkal.ck-modern .nod.stoppad .kropp{animation:none;filter:grayscale(.6);stroke-opacity:.55}
+#ckSkal.ck-modern .nod.pausad .statusring,#ckSkal.ck-modern .nod.dodad .statusring,#ckSkal.ck-modern .nod.stoppad .statusring{animation:none;opacity:0}
+#ckSkal.ck-modern .nod-namn{font-family:var(--display);font-size:13.5px;font-weight:700;letter-spacing:0}
+#ckSkal.ck-modern .nod-sub{font-family:var(--font);font-size:10px;font-weight:600;letter-spacing:.65px}
+#ckSkal.ck-modern .nod-symbol{font-family:var(--display);fill:currentColor;font-size:28px;font-weight:500;letter-spacing:0}
+#ckSkal.ck-modern .nod-mitt{font-family:var(--font);font-size:13px}
+#ckSkal.ck-modern .hub{color:var(--ck-hub)!important}
+#ckSkal.ck-modern .hub[role="button"]{cursor:pointer}
+#ckSkal.ck-modern .hub .kropp{fill:color-mix(in srgb,var(--ck-hub) 26%,var(--ck-node));stroke:var(--ck-hub)!important;stroke-opacity:.85;stroke-width:1.7!important;filter:drop-shadow(0 0 18px color-mix(in srgb,var(--ck-hub) 25%,transparent))}
+#ckSkal.ck-modern .hub .halo{stroke:var(--ck-hub);stroke-width:1.2;stroke-dasharray:none;opacity:.27}
+#ckSkal.ck-modern .hub .statusring{stroke:var(--ck-hub)!important}
+#ckSkal.ck-modern .hub.redo .kropp{animation:ckReadyBreath 5.8s ease-in-out infinite}
+#ckSkal.ck-modern .hub.redo .halo{animation:ckReadyHalo 5.8s ease-in-out infinite}
+#ckSkal.ck-modern .hub.arbetar .kropp{animation:ckHubBreath 3.8s ease-in-out infinite}
+#ckSkal.ck-modern .hub.arbetar .halo{animation:ckHubHalo 3.8s ease-in-out infinite}
+#ckSkal.ck-modern .hub.arbetar .statusring{animation:ckHubWave 3.8s ease-out infinite}
+#ckSkal.ck-modern .hub-label{font-family:var(--display);font-weight:700;font-size:23px;letter-spacing:2.5px;fill:var(--text)}
+#ckSkal.ck-modern .hub-caption{font-family:var(--font);font-size:7px;font-weight:600;letter-spacing:1.9px;fill:var(--text);opacity:.8}
+#ckSkal.ck-modern .hub .hubnamn{fill:var(--ck-hub);font-family:var(--font);font-size:11px;font-weight:700;letter-spacing:.7px}
+#ckSkal.ck-modern .hub .nod-sub{fill:var(--dampad)!important;font-size:9.5px;letter-spacing:0}
+#ckSkal.ck-modern .fasetikett{font-family:var(--font);font-size:11px;letter-spacing:1px;fill:var(--dampad)}
+#ckSkal.ck-modern .faslinje{stroke:var(--ck-line);opacity:.35}
+#ckSkal.ck-modern .ck-phase{fill:color-mix(in srgb,var(--yta-2) 60%,transparent);stroke:var(--ck-line);stroke-opacity:.4}
+
+/* Beslut och logg har egna ytor; inget läggs ovanpå andra händelser. */
+#ckSkal.ck-modern .ck-hoger{position:static;display:flex;flex-direction:column;gap:13px;min-width:0}
+#ckSkal.ck-modern .ck-hoger>.ck-paneltitel{margin:0 2px -5px}
+#ckSkal.ck-modern .ck-beslut-stack{position:static;inset:auto;z-index:auto;width:auto;max-width:none;max-height:none;margin:0;overflow:visible;gap:10px}
+#ckSkal.ck-modern .ck-beslut-kort{border-radius:21px;padding:17px 18px;background:linear-gradient(135deg,var(--varning-bg),var(--ck-panel));border-color:color-mix(in srgb,var(--varning) 45%,var(--ck-line));box-shadow:none}
+#ckSkal.ck-modern .bk-titel{font-family:var(--font);font-size:10px;letter-spacing:.6px;line-height:1.5}
+#ckSkal.ck-modern .bk-text{font-family:var(--font);font-size:13px;line-height:1.6}
+#ckSkal.ck-modern .bk-text b{display:block;font-family:var(--display);font-size:15px;margin-bottom:5px}
+#ckSkal.ck-modern .bk-knapp{display:inline-flex;align-items:center;justify-content:center;min-height:40px;flex:1;border-radius:12px;font-family:var(--font);font-size:12px;font-weight:600;padding:8px 11px}
+#ckSkal.ck-modern .bk-knapp.auktoritet,#ckSkal.ck-modern .bk-knapp.ja{background:var(--varning-bg);color:var(--varning);border-color:color-mix(in srgb,var(--varning) 50%,var(--ck-line))}
+#ckSkal.ck-modern .ck-terminal{flex:1;min-height:180px;max-height:460px;height:auto;justify-content:flex-start;gap:0;border-radius:21px;border-color:var(--ck-line);background:var(--ck-panel);padding:13px 16px;line-height:1.5;font-family:var(--font);font-size:12px;scrollbar-width:thin}
+#ckSkal.ck-modern .ck-terminal .tl{display:grid;grid-template-columns:38px minmax(0,1fr);column-gap:8px;row-gap:3px;padding:10px 0;border-bottom:1px solid var(--ck-line)}
+#ckSkal.ck-modern .ck-terminal .tl:last-child{border-bottom:0}
+#ckSkal.ck-modern .ck-terminal .tid{grid-column:1;grid-row:1 / span 2;font-size:10px;line-height:1.7;font-family:var(--mono)}
+#ckSkal.ck-modern .ck-terminal .vem{grid-column:2;width:auto;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:11px}
+#ckSkal.ck-modern .ck-terminal .txt{grid-column:2;min-width:0;overflow-wrap:anywhere;font-size:11px;color:var(--dampad)}
+#ckSkal.ck-modern .ck-terminal .nu-rad{margin:0 -6px;padding:10px 6px 10px 4px;border-radius:8px;background:var(--zeus-ton);border-left-color:var(--ck-hub)}
+#ckSkal.ck-modern .ck-tomlogg{font-size:12px;line-height:1.7;padding:0 12px}
+#ckSkal.ck-modern .ck-upcoming{display:flex;align-items:center;gap:10px;width:100%;padding:14px 16px;min-height:64px;text-align:left;border:1px solid var(--ck-line);border-radius:19px;background:var(--ck-panel);font-size:12px;color:var(--text)}
+#ckSkal.ck-modern .ck-upcoming strong{font-weight:700}
+#ckSkal.ck-modern .ck-upcoming small{display:block;font-size:11px;color:var(--dampad);margin-top:3px}
+#ckSkal.ck-modern .ck-upcoming:hover{border-color:var(--ck-hub);background:color-mix(in srgb,var(--ck-hub) 7%,var(--ck-panel))}
+
+/* Ett uppdragskort, oavsett från vilken karta uppdraget öppnades. */
+#ckSkal.ck-modern .ck-follow{margin-top:22px}
+#ckSkal.ck-modern .ck-follow h2{font-size:18px;margin:0 0 13px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#ckSkal.ck-modern .ck-follow h2 small{font-family:var(--font);font-size:12px;color:var(--dampad);font-weight:400}
+#ckSkal.ck-modern .ck-work-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+#ckSkal.ck-modern .ck-work-card{display:flex;flex-direction:column;gap:10px;min-width:0;width:100%;padding:18px;text-align:left;line-height:1.55;border:1px solid var(--ck-line);border-radius:21px;background:var(--ck-panel);color:var(--text);font-size:13px;transition:border-color .2s,background-color .2s}
+#ckSkal.ck-modern .ck-work-card:hover,#ckSkal.ck-modern .ck-work-card:focus-visible{border-color:var(--ck-hub);background:color-mix(in srgb,var(--ck-hub) 6%,var(--ck-panel))}
+#ckSkal.ck-modern .ck-work-head{display:flex;gap:9px;align-items:center;font-family:var(--display);font-weight:700;overflow-wrap:anywhere}
+#ckSkal.ck-modern .ck-work-head strong{font-size:14px}
+#ckSkal.ck-modern .ck-work-head .prick{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+#ckSkal.ck-modern .ck-work-meta{color:var(--dampad);font-family:var(--font);font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+#ckSkal.ck-modern .ck-work-status{display:inline-flex;align-items:center;gap:5px;width:fit-content;max-width:100%;font-family:var(--font);font-size:11px;font-weight:600;border:1px solid var(--ck-line);border-radius:99px;padding:2px 8px;color:var(--dampad)}
+#ckSkal.ck-modern .ck-work-card[data-active="true"] .ck-work-status,#ckSkal.ck-modern .ck-work-status.arbetar{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,var(--ck-line));background:var(--projekt-ton)}
+#ckSkal.ck-modern .ck-work-status.okand,#ckSkal.ck-modern .ck-work-status.blockerad{color:var(--varning);background:var(--varning-bg);border-color:color-mix(in srgb,var(--varning) 40%,var(--ck-line))}
+#ckSkal.ck-modern .ck-work-now,#ckSkal.ck-modern .ck-work-last,#ckSkal.ck-modern .ck-work-next{overflow-wrap:anywhere;font-size:12px}
+#ckSkal.ck-modern .ck-work-now{color:var(--text)}
+#ckSkal.ck-modern .ck-work-last,#ckSkal.ck-modern .ck-work-next{color:var(--dampad)}
+#ckSkal.ck-modern .ck-work-next{margin-top:auto;padding-top:10px;border-top:1px solid var(--ck-line)}
+#ckSkal.ck-modern .ck-work-now b,#ckSkal.ck-modern .ck-work-last b,#ckSkal.ck-modern .ck-work-next b{font-size:10px;font-weight:600;letter-spacing:.55px;text-transform:uppercase;margin-right:5px}
+#ckSkal.ck-modern .ck-extra{border:1px solid var(--ck-line);border-radius:18px;margin-top:16px;padding:12px 16px;background:var(--ck-panel)}
+#ckSkal.ck-modern .ck-extra>summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--dampad);padding:3px 0}
+#ckSkal.ck-modern .ck-extra[open]>summary{color:var(--text);margin-bottom:12px}
+#ckSkal.ck-modern .ck-extra .ck-kortrad{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+#ckSkal.ck-modern .ck-extra .ck-kort{border-radius:15px;background:var(--yta);backdrop-filter:none}
+#ckSkal.ck-modern .ck-extra .ck-minilogg{min-height:0}
+#ckSkal.ck-modern .ck-extra .ck-kort .uppgift{display:block;overflow:visible;overflow-wrap:anywhere}
+#ckSkal.ck-modern .cockpit-lada{border-radius:25px 0 0 25px}
+#ckSkal.ck-modern .cockpit-lada .ck-work-grid{grid-template-columns:1fr}
+#ckSkal.ck-modern .cockpit-lada .ck-work-card{padding:14px;border-radius:16px}
+
+@keyframes ckReadyBreath{0%,100%{transform:scale(.985)}50%{transform:scale(1.035)}}
+@keyframes ckReadyHalo{0%,100%{transform:scale(.99);opacity:.18}50%{transform:scale(1.065);opacity:.32}}
+@keyframes ckNodeBreath{0%,100%{transform:scale(.985)}50%{transform:scale(1.045)}}
+@keyframes ckWorkWave{0%{transform:scale(.96);opacity:0}18%{opacity:.64}100%{transform:scale(1.27);opacity:0}}
+@keyframes ckHubBreath{0%,100%{transform:scale(.97)}50%{transform:scale(1.075)}}
+@keyframes ckHubHalo{0%,100%{transform:scale(.94);opacity:.18}50%{transform:scale(1.1);opacity:.48}}
+@keyframes ckHubWave{0%{transform:scale(.97);opacity:0}18%{opacity:.62}100%{transform:scale(1.4);opacity:0}}
+@keyframes ckAttentionWave{0%,100%{transform:scale(1);opacity:.12}50%{transform:scale(1.12);opacity:.55}}
+
+/* Rörelseval påverkar enbart presentation. Även äldre animerade komponenter
+   inne i den här cockpiten omfattas av samma stopp. */
+#ckSkal.ck-modern.ck-rorelse-av *,#ckSkal.ck-modern.ck-rorelse-av *::before,#ckSkal.ck-modern.ck-rorelse-av *::after,
+#ckSkal.ck-modern.ck-inaktuell *,#ckSkal.ck-modern.ck-inaktuell *::before,#ckSkal.ck-modern.ck-inaktuell *::after{animation:none!important;transition:none!important}
+#ckSkal.ck-modern.ck-rorelse-av .paket,#ckSkal.ck-modern.ck-inaktuell .paket{display:none!important}
+#ckSkal.ck-modern.ck-rorelse-av .nod .statusring,#ckSkal.ck-modern.ck-inaktuell .nod .statusring{opacity:0!important}
+#ckSkal.ck-modern.ck-rorelse-av :is(.ck-ny,.mc-in),#ckSkal.ck-modern.ck-inaktuell :is(.ck-ny,.mc-in){opacity:1;transform:none}
+#ckSkal.ck-modern.ck-inaktuell .nod .kropp{filter:none}
+@media(prefers-reduced-motion:reduce){
+  #ckSkal.ck-modern:not(.ck-motion-optin) *,#ckSkal.ck-modern:not(.ck-motion-optin) *::before,#ckSkal.ck-modern:not(.ck-motion-optin) *::after{animation:none!important;transition:none!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) .paket{display:none!important}
+  #ckSkal.ck-modern:not(.ck-motion-optin) .nod .statusring{opacity:0!important}
+}
+@container (max-width:920px){
+  #ckSkal.ck-modern .ck-layout{grid-template-columns:1fr}
+  #ckSkal.ck-modern .ck-hoger{display:flex}
+  #ckSkal.ck-modern .ck-hoger>.ck-terminal{min-height:180px;max-height:300px}
+  #ckSkal.ck-modern .ck-work-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:570px){
+  #ckSkal.ck-modern .ck-tools{gap:8px}
+  #ckSkal.ck-modern .cockpit-flikar button{padding:7px 10px;font-size:12px}
+  #ckSkal.ck-modern .ck-motion,#ckSkal.ck-modern [data-ck-rorelse]{padding:6px 9px;font-size:11px}
+  #ckSkal.ck-modern .ck-huvud{padding:10px 12px}
+  #ckSkal.ck-modern .ck-karta{padding:10px 7px;border-radius:20px}
+  #ckSkal.ck-modern .ck-hoger{display:flex}
+  #ckSkal.ck-modern .ck-terminal{max-height:300px;min-height:160px}
+  #ckSkal.ck-modern .ck-work-grid{grid-template-columns:1fr}
+  #ckSkal.ck-modern .ck-work-card{padding:16px}
+  #ckSkal.ck-modern .ck-follow h2{gap:7px}
+  #ckSkal.ck-modern .ck-extra{padding:11px 12px}
+}
+
+/* Full approved design study: one panel, quiet context, real work only. */
+.innehall:has(#ckSkal.ck-modern){max-width:1600px;margin-inline:auto}
+#ckSkal.ck-modern{--ck-panel:light-dark(#f5f6fc,#1a2130);--ck-node:light-dark(#f2f3f9,#252c3b);--ck-line:light-dark(#d5d9e6,#343d51)}
+#ckSkal.ck-modern .ck-overview{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:18px 0 20px;padding-bottom:17px;border-bottom:1px solid var(--ck-line);font-size:11px;color:var(--dampad)}
+#ckSkal.ck-modern .ck-overview-items{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+#ckSkal.ck-modern .ck-overview-items>span,#ckSkal.ck-modern .ck-overview-items>a{display:flex;align-items:center;gap:7px}
+#ckSkal.ck-modern .ck-overview-items i{width:5px;height:5px;border-radius:50%;background:var(--ck-hub)}
+#ckSkal.ck-modern .ck-overview-items>span:first-child i{background:var(--projekt)}
+#ckSkal.ck-modern .ck-overview-items>a{color:var(--varning);text-decoration:none}
+#ckSkal.ck-modern .ck-overview-items>a i{background:var(--varning)}
+#ckSkal.ck-modern .ck-source-warning{color:var(--varning)}
+#ckSkal.ck-modern .ck-layout{grid-template-columns:minmax(0,1fr) 266px;gap:18px}
+#ckSkal.ck-modern .ck-vanster{display:flex;flex-direction:column}
+#ckSkal.ck-modern .ck-map-panel{display:flex;flex-direction:column;flex:1;min-width:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--ck-hub) 30%,var(--ck-line));border-radius:24px;background:var(--ck-panel)}
+#ckSkal.ck-modern .ck-tools{padding:15px 17px 4px;margin:0;gap:10px;flex-wrap:wrap}
+#ckSkal.ck-modern .cockpit-flikar{border-radius:14px}
+#ckSkal.ck-modern .cockpit-flikar button{font-size:11px;min-height:32px;padding:6px 12px;border-radius:10px}
+#ckSkal.ck-modern .ck-guide{font-size:9px;color:var(--dampad);margin-left:auto}
+#ckSkal.ck-modern [data-ck-rorelse]{font-size:10px;min-height:32px;padding:5px 9px;border-radius:10px;margin-left:0}
+#ckSkal.ck-modern .ck-zoom{display:flex;margin-left:auto;border:1px solid var(--ck-line);border-radius:10px;overflow:hidden}
+#ckSkal.ck-modern .ck-zoom button{border:0;background:none;color:var(--dampad);padding:6px 8px;font-size:11px;border-radius:0;min-height:30px}
+#ckSkal.ck-modern .ck-zoom button:hover{background:var(--yta-2)}
+#ckSkal.ck-modern .ck-karta{display:flex;align-items:center;flex:1;border:0;border-radius:0;padding:25px 20px 8px;min-height:365px;background-color:transparent;background-size:auto,17px 17px,auto}
+#ckSkal.ck-modern .ck-svg{width:var(--ck-width,100%);min-width:var(--ck-min-width,620px);flex-shrink:0;max-height:none;overflow:visible;margin:auto}
+#ckSkal.ck-modern .nod .kropp{stroke-width:1.2;stroke-opacity:.4;fill:var(--ck-node)}
+#ckSkal.ck-modern .nod .ck-inner{fill:currentColor;opacity:.035;stroke:currentColor;stroke-opacity:.12;stroke-width:1;pointer-events:none}
+#ckSkal.ck-modern .nod .ytterring{stroke-dasharray:3 7;opacity:.13}
+#ckSkal.ck-modern .nod:not(.arbetar):not(.behov)>.statusring{opacity:0}
+#ckSkal.ck-modern .nod-namn{font-size:13px;font-weight:600}
+#ckSkal.ck-modern .nod-sub{font-size:8px;letter-spacing:1px}
+#ckSkal.ck-modern .nod-symbol{font-size:27px;font-weight:500}
+#ckSkal.ck-modern .flode{stroke-width:1;stroke-dasharray:3 7;opacity:.27}
+#ckSkal.ck-modern .flode.aktiv{stroke-dasharray:none;stroke-width:1.6;opacity:.7}
+#ckSkal.ck-modern .hub .kropp{fill:url(#ckHubGradient);stroke:#c1b0f3!important;stroke-width:1!important;filter:drop-shadow(0 0 18px #b29aee66)}
+#ckSkal.ck-modern .hub-label{fill:#fff;font-size:21px;letter-spacing:3px}
+#ckSkal.ck-modern .hub-caption{fill:#e5dcfa;font-size:7px}
+#ckSkal.ck-modern .hub .hubnamn{font-size:10px;letter-spacing:1.2px;text-transform:uppercase}
+#ckSkal.ck-modern .hub .nod-sub{font-size:9px}
+#ckSkal.ck-modern .ck-legend{display:flex;align-items:center;gap:16px;padding:14px 19px;border-top:1px solid var(--ck-line);font-size:9px;color:var(--dampad);flex-wrap:wrap}
+#ckSkal.ck-modern .ck-legend>span{display:flex;gap:6px;align-items:center;white-space:nowrap}
+#ckSkal.ck-modern .ck-legend i{width:6px;height:6px;border:1px solid var(--dampad);border-radius:50%}
+#ckSkal.ck-modern .ck-legend i.working{background:var(--projekt);border-color:var(--projekt)}
+#ckSkal.ck-modern .ck-legend i.waiting{background:var(--varning);border-color:var(--varning)}
+#ckSkal.ck-modern .ck-legend small{margin-left:auto;font-size:8px;text-align:right}
+#ckSkal.ck-modern .ck-events{display:flex;flex-direction:column;flex:1;border:1px solid var(--ck-line);border-radius:21px;background:linear-gradient(145deg,var(--ck-panel),var(--bg));padding:20px;min-height:260px;min-width:0}
+#ckSkal.ck-modern .ck-events h2{font-family:var(--font);font-size:12px;margin:0 0 12px;font-weight:600}
+#ckSkal.ck-modern .ck-terminal{border:0;border-radius:0;padding:0;background:none;max-height:430px;min-height:0;font-family:var(--font)}
+#ckSkal.ck-modern .ck-terminal .vem{font-size:11px;font-weight:600}
+#ckSkal.ck-modern .ck-terminal .txt{font-size:10px}
+#ckSkal.ck-modern .ck-event-foot{font-size:8px;color:var(--dampad);padding-top:12px;border-top:1px solid var(--ck-line);margin:12px 0 0}
+#ckSkal.ck-modern .ck-beslut-kort{padding:17px;border-radius:21px;background:linear-gradient(135deg,color-mix(in srgb,var(--varning) 12%,var(--ck-panel)),var(--ck-panel))}
+#ckSkal.ck-modern .bk-titel{font-size:9px;letter-spacing:.3px;margin-bottom:10px}
+#ckSkal.ck-modern .bk-text{font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+#ckSkal.ck-modern .bk-text b{font-size:16px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#ckSkal.ck-modern .bk-knapp.ja{background:light-dark(#f2c492,#f2c492);color:#30251c;border:0}
+#ckSkal.ck-modern .bk-knappar{margin-top:16px}
+#ckSkal.ck-modern .ck-upcoming{font-size:11px;padding:14px 17px}
+#ckSkal.ck-modern .ck-upcoming>span:first-child{color:var(--ck-hub);font-size:20px}
+#ckSkal.ck-modern .ck-upcoming>span:last-child{margin-left:auto}
+#ckSkal.ck-modern .ck-upcoming small{font-size:9px}
+#ckSkal.ck-modern .ck-follow>.ck-paneltitel{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+#ckSkal.ck-modern .ck-follow h2{font-size:15px;margin:0}
+#ckSkal.ck-modern .ck-follow>.ck-paneltitel>span{font-size:10px;color:var(--dampad)}
+#ckSkal.ck-modern .ck-work-head{font-family:var(--font);font-size:12px}
+#ckSkal.ck-modern .ck-work-head>span:last-child{margin-left:auto;color:var(--dampad)}
+#ckSkal.ck-modern .ck-work-icon{width:30px;height:30px;border-radius:11px;display:grid;place-items:center;flex-shrink:0;background:color-mix(in srgb,var(--work-color) 14%,transparent);color:var(--work-color);font-size:16px}
+#ckSkal.ck-modern .ck-work-card{padding:20px;font-size:12px;gap:8px}
+#ckSkal.ck-modern .ck-work-status{border:0;background:none!important;padding:0;font-size:10px;color:var(--work-color)}
+#ckSkal.ck-modern .ck-work-status:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+#ckSkal.ck-modern .ck-work-meta{font-size:10px}
+#ckSkal.ck-modern .ck-work-now,#ckSkal.ck-modern .ck-work-last,#ckSkal.ck-modern .ck-work-next{font-size:11px}
+@media(min-width:1550px){#ckSkal.ck-modern .ck-layout{grid-template-columns:minmax(0,1fr) 300px}}
+@container(max-width:1100px){#ckSkal.ck-modern .ck-guide{display:none}}
+@container(max-width:840px){#ckSkal.ck-modern .ck-layout{grid-template-columns:1fr}#ckSkal.ck-modern .ck-hoger{display:grid;grid-template-columns:1fr 1fr}#ckSkal.ck-modern .ck-upcoming{grid-column:1/-1}#ckSkal.ck-modern .ck-karta{min-height:0}#ckSkal.ck-modern .ck-overview{flex-wrap:wrap}}
+@container(max-width:570px){#ckSkal.ck-modern .ck-hoger{display:flex}#ckSkal.ck-modern .ck-tools{padding:11px 12px;gap:7px}#ckSkal.ck-modern .ck-karta{padding:20px 10px 6px}#ckSkal.ck-modern .ck-tools button{font-size:10px}#ckSkal.ck-modern .ck-overview-items{gap:12px}#ckSkal.ck-modern .ck-legend small{margin:0;text-align:left}#ckSkal.ck-modern .ck-legend:after{content:'Dra kartan i sidled för att se alla noder';width:100%}}
+
+#ckSkal.ck-modern .nod>circle.ck-inner{opacity:.035}
+#ckSkal.ck-modern .ck-karta{align-items:flex-start}
+#ckSkal.ck-modern .ck-map-panel{justify-content:space-between}
+#ckSkal.ck-modern .ck-terminal{max-height:360px}
+
+#ckSkal.ck-modern .ck-svg{margin:0 auto}
+#ckSkal.ck-modern .ck-terminal{flex:1 1 auto;max-height:clamp(200px,calc(42vw - 340px),360px)}
+#ckSkal.ck-modern .ck-events{min-height:240px}
+#ckSkal.ck-modern:has(.cockpit-lada.oppna,.ck-modal-bak.oppna){position:relative;z-index:50}
+#ckSkal.ck-modern .bk-knappar{display:flex;flex-wrap:wrap;gap:7px}
+#ckSkal.ck-modern .bk-knapp.ja{flex-basis:100%}
+#ckSkal.ck-modern .bk-knapp.auktoritet,#ckSkal.ck-modern .bk-knapp.nej{font-size:10px;min-height:28px;padding:4px 6px;background:transparent;color:var(--dampad);border:0}
+#ckSkal.ck-modern .ck-terminal{overflow-x:hidden}
+#ckSkal.ck-modern .ck-terminal .txt{white-space:normal}
+/* Åtgärder i befintliga beslutsytan: färg kompletteras alltid av rubrik/text. */
+#ckSkal .ck-atgarder{display:grid;gap:14px;min-width:0;padding:18px;background:var(--yta);border:1px solid var(--ck-line);border-radius:20px}
+#ckSkal .ck-atgarder h2{font-size:19px;margin:0}
+#ckSkal .ck-atgard-grupp{border-top:1px solid var(--ck-line);padding-top:12px;min-width:0}
+#ckSkal .ck-atgard-grupp h3{font-size:14px;margin:0 0 10px;line-height:1.5}
+#ckSkal .ck-atgard-kort{padding:12px;margin:8px 0;background:var(--bg);border:1px solid var(--ck-line);border-radius:12px;overflow-wrap:anywhere}
+#ckSkal .ck-atgard-kort h4{margin:0 0 10px;font-size:14px;line-height:1.5}
+#ckSkal .ck-atgard-kort>summary{display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.5;font-size:13px}
+#ckSkal .ck-atgard-kort[open]>summary{margin-bottom:12px}
+#ckSkal .ck-atgard-kort dl{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:7px 10px;margin:0;font-size:12px;line-height:1.6}
+#ckSkal .ck-atgard-kort dt{font-weight:700;color:var(--dampad)}
+#ckSkal .ck-atgard-kort dd{margin:0;min-width:0}
+#ckSkal .ck-atgard-kort .bk-knapp{display:inline-block;padding:10px 12px;min-height:44px;text-decoration:none;border:1px solid var(--ck-line);border-radius:10px;line-height:1.5;white-space:normal}
+#ckSkal .ck-atgarder [role=alert]{color:var(--fel);font-size:13px;line-height:1.6}
+@media(max-width:600px){#ckSkal .ck-atgard-kort dl{grid-template-columns:1fr;gap:2px}#ckSkal .ck-atgard-kort dd{margin-bottom:6px}}

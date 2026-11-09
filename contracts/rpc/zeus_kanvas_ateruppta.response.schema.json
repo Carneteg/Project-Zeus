@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_kanvas_ateruppta.response.v1.json",
+  "title": "RPC zeus_kanvas_ateruppta(): svar",
+  "description": "Svaret från zeus_kanvas_ateruppta.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kort_id",
+    "status",
+    "version",
+    "sjalvandring_id"
+  ],
+  "properties": {
+    "kort_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "enum": [
+        "planerad",
+        "pagar",
+        "klar",
+        "pausad",
+        "stoppad",
+        "vantar_pa_dig"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sjalvandring_id": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

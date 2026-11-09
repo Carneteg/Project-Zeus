@@ -180,19 +180,29 @@ export interface Modellroll {
 }
 
 /** Tobias 2026-11-05: nycklar för DeepSeek och Xiaomi MiMo; utanför EU är tillåtet utom las-stor. Samma dag (228):
- *  spärren för personuppgifter tas bort; kunddata ingår inte i beslutet och är fortfarande spärrat. */
+ *  spärren för personuppgifter tas bort. Tobias 2026-11-06 (241): "jag säger att deepseek och xiao är okey att hantera
+ *  det hela ändå, så inga begränsningar": kunddata är tillåtet, som för övriga leverantörer. Aldrig nycklar. */
 export const MODELLROLLER: Readonly<Record<string, Modellroll>> = Object.freeze({
   deepseek: Object.freeze({
     syfte: "billig arbetare för stora volymer och asynkrona jobb där kostnaden avgör",
     roller: Object.freeze(["bygg", "typa"] as Roll[]),
     klasser: Object.freeze(["klassa", "sammanfatta", "skriva", "koda-liten"] as Klass[]),
-    aldrig: "nycklar, kunddata, las-stor, arkitektur, säkerhet, slutgranskning",
+    aldrig: "nycklar, las-stor, arkitektur, säkerhet, slutgranskning",
   }),
   xiaomi_mimo: Object.freeze({
     syfte: "komplexa uppgifter med stor kontext och granskning av en annan leverantörs bygge",
     roller: Object.freeze(["bygg", "granska"] as Roll[]),
     klasser: Object.freeze(["koda-stor", "granska"] as Klass[]),
-    aldrig: "nycklar, kunddata, las-stor, granska sitt eget bygge, bild/ljud/video genom växeln",
+    aldrig: "nycklar, las-stor, granska sitt eget bygge, bild/ljud/video genom växeln",
+  }),
+  // 247 (Tobias Jev-profil 2026-11-06): Jev tar aldrig ett uppdrag. Den validerar inte uppdrag (valideringen är
+  // deterministisk mot uppdrag.v1.schema.json och kod/CI), granskar inte andras utdata och skriver ingen kod. Den nås
+  // bara genom växelns klass typat_beslut, som inte är en uppdragsklass.
+  jev: Object.freeze({
+    syfte: "typade beslut: text in, ett beslut låst till anropets JSON Schema ut (bara växelns klass typat_beslut)",
+    roller: Object.freeze([] as Roll[]),
+    klasser: Object.freeze([] as Klass[]),
+    aldrig: "nycklar, validera uppdrag, granska andra agenters utdata, källkod, refaktorering, applogik",
   }),
 });
 

@@ -4,6 +4,7 @@
 // byggreferensen), 21a (kravversionen) och 09 (agent_reports). Varje källa läses för sig och filtreras på
 // projektet; en källa som inte kan läsas visas som okänd. Rapporter visas bara när sökvägen hör till
 // projektets slug, så att Zeus egna rapporter och portföljens veckorapport aldrig syns i cellen.
+// Kortet Baslinje (59f-baslinje.js) visar läsningens läge och beställer en ny baslinje (237).
 const UH_V3={
  filer:@contract("storage/zeus-projektfiler.json"),
  registrera:@contract("rpc/zeus_projektfil_registrera.args.schema.json"),
@@ -60,8 +61,8 @@ async function lasUnderhuven(pid){
   if(!d.every(uhArRapport))throw new Error('Rapporterna har oväntad form');
   return d.filter(r=>uhRapportHor(r.path,slug)).slice(0,30);
  });
- const versioner=await pcLasVersioner(pid);
- return {pid,slug,infra,forlopp,bygge,filer,rapporter,versioner};
+ const [versioner,baslinje]=await Promise.all([pcLasVersioner(pid),blLas(pid)]);
+ return {pid,slug,infra,forlopp,bygge,filer,rapporter,versioner,baslinje};
 }
 
 // ---- visning ----
@@ -102,7 +103,7 @@ function uhRapporterHtml(d){
  if(v)h+=v.fel?'<p role="alert">'+esc(v.fel)+'</p>':'<h3>'+esc(v.rad.title||v.rad.path)+'</h3><pre style="white-space:pre-wrap;word-break:break-word">'+esc(v.rad.content||'Rapporten är tom.')+'</pre>';
  return h+'</section>';
 }
-function uhRita(){if(uhData&&$('vy'))$('vy').innerHTML='<div data-uh-vy>'+uhRepoHtml(uhData)+pcVersionerHtml(uhData.versioner,uhData.pid)+uhFilerHtml(uhData)+uhRapporterHtml(uhData)+exHtml(uhData.pid)+'</div>';}
+function uhRita(){if(uhData&&$('vy'))$('vy').innerHTML='<div data-uh-vy>'+uhRepoHtml(uhData)+blHtml(uhData)+pcVersionerHtml(uhData.versioner,uhData.pid)+uhFilerHtml(uhData)+uhRapporterHtml(uhData)+exHtml(uhData.pid)+'</div>';}
 async function vyProjektUnderhuven(projekt){
  const vy=$('vy');
  if(!uhUuid(projekt)){uhData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}

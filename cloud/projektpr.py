@@ -9,10 +9,17 @@ Körs av .github/workflows/zeus-project-build.yml med en molnkörning (172/188):
   publicera  en ny nyckel (Contents, Pull requests) pushar grenen zeus/p-<slug>-<run> och öppnar en
              PR mot main. Aldrig direkt till main.
   CI         projektets egen CI körs utan Zeus nycklar. Flödet läser bara resultatet.
-  granska    granskaren (en annan leverantör, klass granska, samma uppdrag) läser ordern, diffen och
-             CI. Röd CI underkänns utan modellanrop. Godkänt: PR:en mergas till projektets main.
+  verifiera  röd CI underkänns utan modellanrop. En vald AI-granskare kan läsa ordern och diffen.
+             Utan vald granskare krävs ännu kriteriebevis; byggstart ger aldrig automatiskt godkännande.
   utfall     zeus_byggorder_inlamnad och zeus_byggorder_granskad (185, 189 lär av utfallet),
              uppdraget avslutas och zeus_moln_klar bokför runnern mot månadstaket.
+
+240: ett importerat repo (237, till exempel Carneteg/Mingle) byggs på samma väg med fem skillnader: nycklarna
+kommer från appens installation på just det repot (github_app.installation_token_import), grenen heter
+zeus/<order>-<run> och PR:en går mot repots egen standardgren, byggaren får avsnittet för ett befintligt projekt
+(projektbygge.import_md), Zeus egna filer (ORDER.md, orderkvittot och journalen) hamnar aldrig i repot utom när
+projektet redan har docs/zeus/orders/, och PR:en mergas aldrig av Zeus: granskarens ja blir zeus_import_granskad,
+en fråga till ägaren. Har projektet ingen CI står det "ingen CI" och det räknas aldrig som grönt.
 
 Inga nycklar skrivs till disk, loggas eller ges till containern.
 """
@@ -40,6 +47,18 @@ SHA = re.compile(r'^[0-9a-f]{40}$')
 CI_VANTA_S = 10 * 60
 CI_INTERVALL_S = 20
 MAX_DIFF = 60_000
+# GitHub Actions-jobb som körs på PR:en men inte är projektets prov och därför aldrig avgör CI-läget.
+# forhandsvisning: .github/workflows/zeus-forhandsvisning.yml, "Inte en obligatorisk kontroll". Den deployar
+# en förhandsvisning hos Vercel och kan bli röd av skäl som inte har med bygget att göra (PR #572-#574
+# underkändes bara för den). Den redovisas som information, som Vercels egna check runs.
+# Gäller bara Zeus eget repo: ett kundprojekt kan ha ett eget jobb med samma namn, och då är det projektets prov.
+EJ_AVGORANDE_REPO = 'carneteg/project-zeus'
+EJ_AVGORANDE_JOBB = frozenset({'forhandsvisning'})
+# 249: granskarens motivering är fri modelltext. Ett underkännande från granskaren börjar alltid med prefixet, så att
+# det aldrig kan se ut som molnets egna fel ("CI är röd: …", "Godkänd men …", "Bygget stoppades: …"). Databasen
+# (zeus_felsignatur, zeus_ci_bara_miljo) klassar bara molnets egna texter som miljöfel, och ett miljöfel räknas inte
+# mot modellen och ger en omkörning i stället för en rättning.
+GRANSKARE_PREFIX = 'Granskaren: '
 GIT_SAFE = {'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
 
 
@@ -51,6 +70,14 @@ class Vantar(Exception):
 VANTAR_ORSAK = 'vantar_leverantor'  # 227: zeus_moln_nasta_bygge startar uppdraget igen trots en körning med orsaken
 
 
+class Ersatt(Vantar):
+    """251: förbedömningen lade en utredningsorder som tar över delen. Databasen har redan avslutat uppdraget
+    (cancelled); körningen avslutas utan försök, med en egen orsak."""
+
+
+ERSATT_ORSAK = 'ersatt_utredning'  # 251: uppdraget ersattes av en utredningsorder; startas inte igen
+
+
 class Avbruten(Exception):
     """GitHub avbröt jobbet (SIGTERM)."""
 
@@ -59,7 +86,8 @@ class Avbruten(Exception):
 
 RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
        'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
-       'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad')
+       'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
+       'zeus_import_granskad')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -143,7 +171,7 @@ class GitHub:
         self.repo, self._token, self._req = repo, token, request
 
     def call(self, method, path, body=None, maximum=1_000_000):
-        if not path.startswith('/') or '..' in path:
+        if (path and not path.startswith('/')) or '..' in path:
             raise pb.ByggFel('ogiltig GitHub-väg')
         headers = {'Authorization': 'Bearer ' + self._token, 'Accept': 'application/vnd.github+json',
                    'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare'}
@@ -158,8 +186,20 @@ class GitHub:
             value = None
         return status, value
 
-    def open_pr(self, branch, title, body):
-        status, v = self.call('POST', '/pulls', {'title': title[:250], 'head': branch, 'base': 'main',
+    def repo_info(self):
+        """240: repots standardgren (ett importerat repo behöver inte heta main) och om repot är privat.
+        Returnerar (gren, privat); privat är True bara när GitHub säger det (allt annat räknas som publikt)."""
+        status, v = self.call('GET', '')
+        gren = v.get('default_branch') if isinstance(v, dict) else None
+        if status != 200 or not isinstance(gren, str) or not GREN.fullmatch(gren):
+            raise pb.ByggFel(f'repots standardgren kunde inte läsas (HTTP {status})')
+        return gren, v.get('private') is True
+
+    def default_branch(self):
+        return self.repo_info()[0]
+
+    def open_pr(self, branch, title, body, base='main'):
+        status, v = self.call('POST', '/pulls', {'title': title[:250], 'head': branch, 'base': base,
                                                   'body': body[:60000], 'maintainer_can_modify': False})
         if status != 201 or not isinstance(v, dict) or type(v.get('number')) is not int:
             raise pb.ByggFel(f'PR:en kunde inte öppnas (HTTP {status})')
@@ -178,12 +218,15 @@ class GitHub:
         if status != 200 or s2 != 200 or not isinstance(runs, dict) or not isinstance(comb, dict):
             return 'vantar', ['CI kunde inte läsas']
         rader, info, vantar, rod, egna = [], [], False, False, 0
-        grona = roda = 0
+        grona = roda = lyckade = 0
         for r in runs.get('check_runs') or []:
             namn, st, slut = str(r.get('name'))[:80], r.get('status'), r.get('conclusion')
             app = (r.get('app') or {}).get('slug') if isinstance(r.get('app'), dict) else None
             if app not in (None, 'github-actions'):
                 info.append(f'{namn} ({app}, avgör inte): {slut or st}')
+                continue
+            if str(self.repo).lower() == EJ_AVGORANDE_REPO and r.get('name') in EJ_AVGORANDE_JOBB:
+                info.append(f'{namn} (inte obligatorisk, avgör inte): {slut or st}')
                 continue
             egna += 1
             rader.append(f'{namn}: {slut or st}')
@@ -194,6 +237,7 @@ class GitHub:
                 roda += 1
             else:
                 grona += 1
+                lyckade += slut == 'success'
         for s in comb.get('statuses') or []:
             info.append(f"{str(s.get('context'))[:80]} (status, avgör inte): {s.get('state')}")
         # 209: projektets egna prov till försöksloggen (tidslinjen), bara antal och var de syns.
@@ -201,6 +245,9 @@ class GitHub:
                        'ci_url': f'https://github.com/{self.repo}/commit/{sha}/checks' if SHA.match(str(sha)) else None}
         if not egna:
             return 'ingen', rader + info
+        # 240: bara överhoppade eller neutrala körningar (ingen som lyckades) är ingen CI, aldrig grönt.
+        if not vantar and not rod and not lyckade:
+            return 'ingen', rader + info + ['inget av projektets CI-jobb lyckades (alla överhoppade eller neutrala)']
         return ('vantar' if vantar else 'rod' if rod else 'gron'), rader + info
 
     def forhandsvisning(self, sha):
@@ -225,6 +272,30 @@ class GitHub:
         return v.get('sha')
 
 
+# 240: ett importerat repo. Zeus egna repon byggs aldrig här (självbygget har sin egen väg).
+IMPORT_REPO = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}')
+ZEUS_REPON = ('carneteg/project-zeus', 'carneteg/zeus-produkter')
+GREN = re.compile(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,199}')
+# 240: samma gränser som zeus_import_granskad (p_filer: 1–2000 filer, varje sökväg 1–400 tecken). Prövas före push,
+# så att en PR aldrig öppnas som databasen sedan inte kan lämna till ägaren (Qodo #626).
+IMPORT_MAX_FILER = 2000
+IMPORT_MAX_SOKVAG = 400
+
+
+class ImportGitHub(GitHub):
+    """240: REST mot exakt ett importerat repo (Carneteg eller projektorganisationen). Kan öppna en PR och läsa CI,
+    men aldrig merga: i ett importerat repo mergar ägaren (första versionen; zeus_import_granskad ställer frågan)."""
+
+    def __init__(self, repo, token, request):
+        if (not isinstance(repo, str) or not IMPORT_REPO.fullmatch(repo) or repo.split('/')[1] in ('.', '..')
+                or repo.lower() in ZEUS_REPON):
+            raise pb.ByggFel('fel repo för det importerade repots GitHub-anrop')
+        self.repo, self._token, self._req = repo, token, request
+
+    def merge(self, number, sha, title):
+        raise pb.ByggFel('Zeus mergar aldrig i ett importerat repo (240); ägaren mergar efter frågan i beslutskön')
+
+
 def https_request(method, path, headers, body, maximum):
     """Ett anrop till api.github.com utan omdirigeringar, med gräns för svarets storlek."""
     import http.client
@@ -244,14 +315,24 @@ def https_request(method, path, headers, body, maximum):
         conn.close()
 
 
-def wait_ci(gh, sha, *, timeout=CI_VANTA_S, interval=CI_INTERVALL_S, sleep=time.sleep, now=time.monotonic):
-    """Väntar på projektets CI. 'ingen' räknas efter två minuter som att CI saknas (underkänt)."""
+INGEN_CI = 'ingen CI: projektet har ingen CI som kördes på PR:en; det räknas inte som grönt'
+
+
+def wait_ci(gh, sha, *, timeout=CI_VANTA_S, interval=CI_INTERVALL_S, sleep=time.sleep, now=None,
+            ingen_ar_rod=True):
+    """Väntar på projektets CI. 'ingen' räknas efter två minuter som att CI saknas (underkänt).
+
+    240: för ett importerat repo (ingen_ar_rod=False) blir det i stället ('ingen', [INGEN_CI]): projektet har ingen
+    CI, och Zeus kan inte lägga till en. Det är aldrig grönt; granskningen och ägarens fråga säger "ingen CI"."""
+    now = now or time.monotonic
     start = now()
     while True:
         lage, rader = gh.ci(sha)
         if lage in ('gron', 'rod'):
             return lage, rader
         if lage == 'ingen' and now() - start > 120:
+            if not ingen_ar_rod:
+                return 'ingen', rader + [INGEN_CI]
             return 'rod', ['projektet har ingen CI som kördes på PR:en']
         if now() - start > timeout:
             return 'rod', rader + [f'CI blev inte klar på {timeout // 60} minuter']
@@ -278,9 +359,17 @@ GRANSKA_TOOL = {'name': 'utlatande', 'description': 'Granskningens utlåtande.',
                     'required': ['godkand', 'motivering', 'kriterier']}}
 
 
-def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None):
+GRANSKA_INGEN_CI = (
+    'Projektet har ingen CI, och det räknas inte som grönt: pröva själv i diffen att ändringen hänger ihop med den '
+    'befintliga koden. Det här är ett befintligt projekt; underkänn en ändring som skriver om eller ersätter fungerande '
+    'kod utan att ordern kräver det. ')
+
+
+def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron'):
     """(godkand, motivering, utslag). 203 (F39): godkänt kräver att granskaren godkänner och att varje
-    kriterium har ett utslag och är uppfyllt. Ett svar utan giltigt utlåtande underkänns."""
+    kriterium har ett utslag och är uppfyllt. Ett svar utan giltigt utlåtande underkänns.
+
+    240: ci_lage 'ingen' (ett importerat repo utan CI) byter meningen "CI är grön." mot GRANSKA_INGEN_CI."""
     kriterier = [k for k in (kriterier or []) if isinstance(k, dict) and 'nr' in k and k.get('text')]
     text = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + (sammanfattning or '-')
             + '\n\n## CI\n' + '\n'.join(ci_rader)
@@ -288,7 +377,8 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                if kriterier else '')
             + ('\n\n## Bevis\n' + bevis if bevis else '')
             + '\n\n## Diff\n```diff\n' + diff + '\n```')
-    svar = client.create(system=GRANSKA_SYSTEM, messages=[{'role': 'user', 'content': text}],
+    system = GRANSKA_SYSTEM if ci_lage == 'gron' else GRANSKA_SYSTEM.replace('CI är grön. ', GRANSKA_INGEN_CI)
+    svar = client.create(system=system, messages=[{'role': 'user', 'content': text}],
                          tools=[GRANSKA_TOOL], tool_choice={'type': 'auto'},
                          max_tokens=2500)
     for b in svar['content']:
@@ -335,26 +425,34 @@ def changed_entries(gitdir, wt, base, run=subprocess.run):
 
 
 def standardtak_sek(order, kontext):
-    """Kostnadstaket när förbedömningen inte svarar (204): orderns budget, men aldrig mer än det som är kvar."""
+    """Kostnadstaket när förbedömningen inte svarar (204): orderns budget, men aldrig mer än det som är kvar.
+    252: är det som är kvar zeus_obegransad_sek() (databasen utan småtak) är taket också obegränsat."""
     budget = float(order['budget_sek'])
     try:
         kvar = float(kontext.get('kvar_sek'))
     except (TypeError, ValueError):
         return budget
+    if kvar >= pb.OBEGRANSAD_SEK:
+        return float(pb.OBEGRANSAD_SEK)
     return round(max(0.0, min(budget, kvar)), 2)
 
 
 def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=https_request,
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
-              ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None):
+              ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
     Standardvärdena är projektvägen. 211 (självbygget, cloud/sjalvbygge.py): automerge=False mergar aldrig
     utan lämnar en godkänd PR till ägaren (zeus_sjalv_granskad); vakt(sökvägar) prövar ändringarna före
     commit och den slutliga diffen före push; orderfil_i_pr=False lämnar ORDER.md utanför PR:en;
-    prov(arbetskatalog) kör provet före commit; bevis=None tar inga skärmdumpar."""
+    prov(arbetskatalog) kör provet före commit; bevis=None tar inga skärmdumpar.
+
+    240: importkontext (zeus_moln_bygge_start, nyckeln import) gör ordern till ett bygge i ett importerat repo: PR mot
+    repots standardgren, byggarens avsnitt för ett befintligt projekt, inga Zeus-filer i repot utom när projektet redan
+    har docs/zeus/orders/, ingen CI blir "ingen CI" (aldrig grönt) och granskarens ja blir zeus_import_granskad."""
+    pb.normalisera_granskare(order)
     repo, slug = order['repo'], order['slug']
     journal = pb.journal_path(order)
     orderfil = pb.order_path(order)
@@ -362,14 +460,36 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     github = github or GitHub
     wt, gitdir = Path(workroot) / 'w', Path(workroot) / 'git'
     wt.mkdir(parents=True)
+    imp = importkontext if isinstance(importkontext, dict) else None
+    if imp is not None:
+        automerge = False  # 240: ett importerat repo mergas aldrig av Zeus, oavsett anroparen
     read_token = tokens(github_app.BUILD_READ_PERMISSIONS)
+    bas_gren, privat = github(repo, read_token, request).repo_info() if imp is not None else ('main', True)
+    # 240: i ett importerat repo står bara orderns mål, delen och gapsteget i det som hamnar i repot eller PR:en,
+    # aldrig målprofilen, intäktsmålen eller ägarens ord (repot kan vara publikt).
+    ordertext = pb.order_md(order) if imp is None else pb.import_order_md(order, imp)
     git(gitdir, wt, 'init', '-q', '-b', 'main', run=run)
-    git(gitdir, wt, 'fetch', '-q', '--depth', '50', f'https://github.com/{repo}.git', 'refs/heads/main',
+    git(gitdir, wt, 'fetch', '-q', '--depth', '50', f'https://github.com/{repo}.git', f'refs/heads/{bas_gren}',
         token=read_token, run=run)
     base = git(gitdir, wt, 'rev-parse', 'FETCH_HEAD', run=run).strip()
     if not SHA.match(base):
         raise pb.ByggFel('projektrepots main kunde inte läsas')
     git(gitdir, wt, 'checkout', '-q', '-B', 'bygge', base, run=run)
+
+    def i_basen(sokvag):
+        return bool(git(gitdir, wt, 'ls-tree', '--name-only', base, '--', sokvag, run=run).strip())
+
+    def som_i_basen(sokvag):
+        # Filen som den är i basen (#622): finns den där återställs basens version, annars tas byggets kopia bort.
+        if i_basen(sokvag):
+            git(gitdir, wt, 'checkout', '-q', base, '--', sokvag, run=run)
+        else:
+            (wt / sokvag).unlink(missing_ok=True)
+
+    # 240: i ett importerat repo följer Zeus orderkvitto och journal bara med när projektet redan har
+    # docs/zeus/orders/ (projektet har själv tagit in Zeus spår); annars står de bara i PR:ens text.
+    zeus_spar = imp is None or i_basen(pb.ORDERDIR.rstrip('/'))
+    orderfil_i_pr = orderfil_i_pr and zeus_spar
     (wt / pb.ORDERFIL).write_text(pb.order_md(order), encoding='utf-8')
 
     ws = ws_factory(wt, arbetsvagar)
@@ -396,6 +516,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             raise Vantar(f'uppdraget är {e} efter förbedömningen') from None
         if fb is not None:
             if not fb.get('bygg'):
+                if fb.get('vanta') and fb.get('utredningsorder'):
+                    raise Ersatt(str(fb.get('orsak') or 'utredningsorder')[:500])
                 if fb.get('vanta'):
                     raise Vantar(str(fb.get('orsak') or 'ingen ledig leverantör')[:500])
                 raise pb.ByggFel(fbm.stopptext(fb))
@@ -404,8 +526,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             if fb.get('leverantor') and fb.get('modell'):
                 order['bygg'] = {'leverantor': fb['leverantor'], 'modell': fb['modell']}
             # 226: förbedömningen kan byta granskare när byggaren byts; historiken ska ange den som granskar.
-            if fb.get('granskare_leverantor') and fb.get('granskare_modell'):
-                order['granskare'] = {'leverantor': fb['granskare_leverantor'], 'modell': fb['granskare_modell']}
+            if 'granskare_leverantor' in fb or 'granskare_modell' in fb:
+                order['granskare'] = {'leverantor': fb.get('granskare_leverantor'),
+                                     'modell': fb.get('granskare_modell')}
+                pb.normalisera_granskare(order)
             tidigare = fb.get('tidigare')
             if isinstance(fb.get('tak'), dict):
                 tak = fb['tak']
@@ -415,7 +539,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     historik['tak'] = tak
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
-                     brief=order['brief'], journal=journal)
+                     brief=order['brief'], journal=journal, importkontext=imp)
     historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {},
                      'mjuk_varning': utfall.get('mjuk_varning')})
     kostnad = utfall['kostnad_sek']
@@ -423,17 +547,32 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         raise pb.ByggFel(utfall['orsak'])
 
     # Root-ORDER.md behövs bara under bygget. PR-spåret är orderunikt, annars krockar parallella PR:er.
-    (wt / pb.ORDERFIL).unlink(missing_ok=True)
+    # Finns ORDER.md redan i projektets main (provisioneringens mall, provision.seed_template) återställs
+    # den versionen, så att PR:en aldrig rör filen; annars tas byggets kopia bort.
+    if git(gitdir, wt, 'ls-tree', '--name-only', base, '--', pb.ORDERFIL, run=run).strip():
+        git(gitdir, wt, 'checkout', '-q', base, '--', pb.ORDERFIL, run=run)
+    else:
+        (wt / pb.ORDERFIL).unlink(missing_ok=True)
+    journaltext = None
+    if not zeus_spar:
+        # 240: journalen följer PR:ens text, inte repot.
+        try:
+            journaltext = (wt / journal).read_text(encoding='utf-8')
+        except OSError:
+            journaltext = None
+        som_i_basen(journal)
     if orderfil_i_pr:
         p = wt / orderfil
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(pb.order_md(order), encoding='utf-8')
+        p.write_text(ordertext, encoding='utf-8')
     entries = changed_entries(gitdir, wt, base, run=run)
     if not [e for e in entries if e[2] not in (pb.ORDERFIL, orderfil)]:
         raise pb.ByggFel('byggaren ändrade inga filer')
     pb.check_changes(entries, arbetsvagar)
     if vakt is not None:
         vakt([e[2] for e in entries])
+    if not zeus_spar and [e for e in entries if e[2] in (pb.ORDERFIL, orderfil, journal)]:
+        raise pb.ByggFel('Zeus egna filer skulle hamna i det importerade repot')
     if prov is not None:
         prov(wt, [e[2] for e in entries])
         # 224: provet kan bygga om en genererad fil (sites-admin/v3/index.html). Den följer med i commit och prövas
@@ -462,21 +601,38 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if len(diff) > MAX_DIFF:
         diff = diff[:MAX_DIFF] + '\n… (diffen kortad)'
 
-    pub_token = tokens(github_app.PUBLISH_PERMISSIONS)
+    # 240: de ändrade filer som rör projektets skyddade sökvägar. Planen och ordern nekas redan i databasen (237),
+    # och PR:en mergas aldrig av Zeus; en träff här står i PR:en och i ägarens fråga.
+    filer = [e[2] for e in entries]
+    skyddade = pb.skyddade_traffar(filer, imp.get('skyddade_sokvagar')) if imp is not None else []
+    if imp is not None and (not 1 <= len(filer) <= IMPORT_MAX_FILER
+                            or any(not 1 <= len(f) <= IMPORT_MAX_SOKVAG for f in filer)):
+        raise pb.ByggFel(f'ändringen är för stor för ägarens fråga (högst {IMPORT_MAX_FILER} filer och '
+                         f'{IMPORT_MAX_SOKVAG} tecken per sökväg); inget pushades')
+
+    pub_token = tokens(github_app.PUBLISH_PERMISSIONS if imp is None else github_app.IMPORT_BUILD_PERMISSIONS)
     branch = branch or f'zeus/p-{slug}-{run_id}'
     git(gitdir, wt, 'push', '-q', f'https://github.com/{repo}.git', f'{head}:refs/heads/{branch}',
         token=pub_token, run=run)
     gh = github(repo, pub_token, request)
-    body = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + utfall['sammanfattning']
+    body = (ordertext + '\n## Byggarens sammanfattning\n' + utfall['sammanfattning']
             + f"\n\nModell: {', '.join(utfall['modeller']) or '-'}. Kostnad: {kostnad} kr. Körning {run_id}.")
-    pr, url = gh.open_pr(branch, f"Del {order['del_nr']}: {order['titel']}", body)
+    if imp is not None:
+        body += ('\n\n## Merge\nZeus mergar aldrig i ett importerat repo (240). Ägaren får en fråga i beslutskön '
+                 'och mergar PR:en själv.')
+        if skyddade:
+            body += '\n\n## Skyddade sökvägar\nPR:en rör sökvägar som bara upphovspersonen ändrar: ' + '; '.join(skyddade[:20])
+        if journaltext and privat:
+            # Journalen bara när repot är privat: den kan citera baslinjen och målprofilen.
+            body += '\n\n## Byggjournal (inte i repot)\n' + journaltext[-20000:]
+    pr, url = gh.open_pr(branch, f"Del {order['del_nr']}: {order['titel']}", body, base=bas_gren)
     # 209: PR och exakt head till försöksloggen; databasen sätter verifierad_sha när delen godkänns.
     historik.update({'pr_nummer': pr, 'head_sha': head if SHA.match(head) else None})
     db.rpc('zeus_byggorder_inlamnad', {'p_order': order['order_id'], 'p_kostnad_sek': kostnad})
 
-    lage, rader = wait_ci(gh, head, sleep=sleep, timeout=ci_timeout)
+    lage, rader = wait_ci(gh, head, sleep=sleep, timeout=ci_timeout, ingen_ar_rod=imp is None)
     historik['tester'] = {**(getattr(gh, 'tester', None) or {'grona': 0, 'roda': 0, 'ci_url': None}), 'lage': lage}
-    if lage != 'gron':
+    if lage not in ('gron', 'ingen'):
         ok, mot = False, 'CI är röd: ' + '; '.join(rader)[:1800]
     else:
         # 203 (F69): skärmdumpar före och efter som bevis, sedan granskning med kriterierna (F39).
@@ -487,12 +643,39 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 db.rpc('zeus_bevis_logga', {'p_task': order['task_id'], 'p_bevis': bevisrader})
         except Exception as e:  # noqa: BLE001  bevisen får inte stoppa granskningen; det syns i loggen
             print(f'Skärmdumparna kunde inte tas eller loggas ({type(e).__name__})', file=sys.stderr)
-        granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
-        ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
-                                  kontext.get('kriterier'), bevistext)
-        historik.update({'granskare': f"{order['granskare']['leverantor']}/{order['granskare']['modell']}",
-                         'kriterier': utslag})
-        kostnad = round(kostnad + granskare.total_sek, 4)
+        if order.get('granskare') is None:
+            # #681/276: build admission is separate from final acceptance.
+            # Never buy an unrequested AI review, and never turn its absence
+            # into a successful delivery. A concrete test plan must fill this
+            # evidence gap through the internal verification path first.
+            ok, mot = False, ('Verifieringsarbete återstår: låsta kriterier saknar betrodda provbevis '
+                             'för denna kodversion. Ingen AI-granskare krävs för byggstart.')
+            historik.update({'granskare': None, 'kriterier': [], 'verifieringsarbete': 'kriteriebevis_saknas'})
+            # Keep the order in its existing `granskas` state. A negative
+            # review RPC would create paid correction orders for a missing
+            # verifier, although no code defect has been established.
+            return {'ok': False, 'pr': pr, 'url': url, 'branch': branch, 'head': head,
+                    'kostnad_sek': kostnad, 'motivering': mot, 'verifieringsarbete': 'kriteriebevis_saknas',
+                    'text': f'PR #{pr} byggd; leveransen är inte verifierad. {mot}'}
+        else:
+            granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
+            ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
+                                      kontext.get('kriterier'), bevistext, ci_lage=lage)
+            if not ok:
+                mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: fri modelltext är aldrig molnets miljöfel
+            historik.update({'granskare': f"{order['granskare']['leverantor']}/{order['granskare']['modell']}",
+                             'kriterier': utslag})
+            kostnad = round(kostnad + granskare.total_sek, 4)
+    if ok and imp is not None:
+        # 240: ett importerat repo mergas aldrig av Zeus. Ordern står kvar som granskas och ägaren får frågan; databasen
+        # prövar själv de ändrade filerna mot de skyddade sökvägarna.
+        mot = mot if len(mot) >= 10 else mot + ' (granskning)'
+        res = db.rpc('zeus_import_granskad', {'p_order': order['order_id'], 'p_pr': pr, 'p_head': head,
+                                              'p_ci': lage, 'p_filer': filer, 'p_motivering': mot})
+        return {'ok': True, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
+                'motivering': mot, 'granskad': res, 'vantar_pa_agaren': True, 'ci': lage, 'skyddade': skyddade,
+                'text': f"PR #{pr} i {repo} godkänd av granskaren ({'ingen CI' if lage == 'ingen' else 'CI grön'}); "
+                        f"väntar på ägarens merge i beslutskön: {mot}"}
     if ok and not automerge:
         # 211: självbygget mergar aldrig. Ordern står kvar som granskas och ägaren får frågan merge_pr.
         mot = mot if len(mot) >= 10 else mot + ' (granskning)'
@@ -513,10 +696,36 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             f"PR #{pr} {'godkänd och mergad' if ok else 'underkänd'}: {mot}"}
 
 
+def _import_forbered(order, db, env, org):
+    """240: ett importerat repo. Repot är importens (zeus_projekt_import), ägaren är Tobias konto eller
+    projektorganisationen, och nycklarna kommer från appens installation på just det repot."""
+    imp = order.get('import')
+    repo = order.get('repo')
+    if not isinstance(imp, dict) or not isinstance(repo, str) or imp.get('repo') != repo:
+        raise pb.ByggFel('det importerade repot stämmer inte med importen')
+    if not IMPORT_REPO.fullmatch(repo) or repo.lower() in ZEUS_REPON or repo.split('/')[1] in ('.', '..'):
+        raise pb.ByggFel('det importerade repot är inte tillåtet')
+    owner, namn = repo.split('/', 1)
+    if owner.lower() not in {'carneteg', *([org.lower()] if org else [])}:
+        raise pb.ByggFel('det importerade repots ägare är varken Carneteg eller projektorganisationen')
+    pb.validate_fields(order)
+    app_id, key = env.get('ZEUS_BYGGARE_APP_ID', ''), env.get('ZEUS_BYGGARE_APP_KEY', '')
+    run_id = int(env.get('GITHUB_RUN_ID', '0') or 0)
+    if run_id <= 0:
+        raise pb.ByggFel('ogiltigt run_id')
+
+    def tokens(perms):
+        return github_app.installation_token_import(owner, namn, app_id, key, permissions=perms)
+    return {'tokens': tokens, 'automerge': False, 'github': ImportGitHub, 'importkontext': imp,
+            'branch': f"zeus/{order['order_id']}-{run_id}"}
+
+
 def _projekt_forbered(order, db, env):
     """Projektvägen: ordern ska ligga i projektens organisation, och nycklarna gäller bara projektets repo."""
     varde = db.installning('projekt.github_org')  # jsonb-text, till exempel "zeus-projekt"
     org = varde if isinstance(varde, str) else ''
+    if order.get('importerad') is True:
+        return _import_forbered(order, db, env, org)
     pb.validate_order(order, org)
     app_id, key = env.get('ZEUS_BYGGARE_APP_ID', ''), env.get('ZEUS_BYGGARE_APP_KEY', '')
 
@@ -572,8 +781,15 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
                 res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
                                 run_id=run_id, forbedom=forbedom, **extra)
             db.avsluta_uppdrag(order['task_id'], True, res['text'])
-            forsok = ('godkand' if res['ok'] else 'underkand', None if res['ok'] else res['motivering'], res['motivering'])
+            # The build attempt has ended; an open verification order is not
+            # a successful delivery or a negative verdict about the builder.
+            resultat = 'stoppad' if res.get('verifieringsarbete') else ('godkand' if res['ok'] else 'underkand')
+            forsok = (resultat, None if res['ok'] else res['motivering'], res['motivering'])
             print(res['text'][:500])
+        except Ersatt as e:
+            # 251: uppdraget är ersatt av en utredningsorder (databasen satte det till cancelled); inget försök loggas.
+            utfall, orsak = 'avbruten', ERSATT_ORSAK
+            print(f'Uppdraget ersattes av en utredningsorder: {e}')
         except Vantar as e:
             # 227: uppdraget väntar redan (databasen satte det till pending); inget försök loggas.
             utfall, orsak = 'avbruten', VANTAR_ORSAK

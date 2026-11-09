@@ -154,22 +154,6 @@
       "anmarkning": "Budget för idébevakningsuppdrag från schema med [IDÉBEVAKNING] (Tobias 2026-10-30, förslag 25 kr). Övriga uppdrag får standardbudgeten."
     },
     {
-      "id": "uppdrag.zeus_scout_budget_sek",
-      "omrade": "budgetar",
-      "kalla": {
-        "tabell": "zeus_installningar",
-        "nyckel": "uppdrag.zeus_scout_budget_sek"
-      },
-      "kommandobryggan": {
-        "vy": "Budget",
-        "falt": "uppdrag.zeus_scout_budget_sek"
-      },
-      "angra": true,
-      "status": "migration 238",
-      "sites": "att_bygga",
-      "anmarkning": "Budget för Zeus Scout-uppdrag från schema med [ZEUS-SCOUT] (Tobias spec 2026-11-05, 25 kr per körning som idébevakningen). Övriga uppdrag får standardbudgeten."
-    },
-    {
       "id": "fordelning.lage",
       "omrade": "budgetar",
       "kalla": {
@@ -576,7 +560,7 @@
       "angra": true,
       "status": "migration 146",
       "sites": "att_bygga",
-      "anmarkning": "Gemensamt månadstak för alla arbetsytor och kostnadsvägar (C1 §7, Tobias 2026-10-22: 500 kr; 2026-10-29: 2 500 kr, migration 177). Förbrukat plus aktiva reservationer prövas mot det under ett globalt lås."
+      "anmarkning": "Gemensamt månadstak för alla arbetsytor och kostnadsvägar (C1 §7, Tobias 2026-10-22: 500 kr; 2026-10-29: 2 500 kr, migration 177; 2026-11-06: 10 000 kr, migration 255). Förbrukat plus aktiva reservationer prövas mot det under ett globalt lås. 252: det enda penningtaket (Tobias 2026-11-06), även för molnkörningar."
     },
     {
       "id": "vaxel.websok_sek_per_sokning",
@@ -951,7 +935,7 @@
       "angra": true,
       "status": "migration 172",
       "sites": "att_bygga",
-      "anmarkning": "Högsta beräknade runnerkostnad per Stockholmsmånad. Tobias 2026-10-28: 100 kr."
+      "anmarkning": "Högsta beräknade runnerkostnad per Stockholmsmånad. Tobias 2026-10-28: 100 kr. 252: bara information; en körning prövas mot det gemensamma månadstaket."
     },
     {
       "id": "exekverare.standardklass",
@@ -1485,7 +1469,7 @@
       "angra": true,
       "status": "migration 114",
       "sites": "att_bygga",
-      "anmarkning": "Högst så många Jev-anrop per arbetsyta och dygn (Stockholm), också anrop som blev fel (standard 1, 0 stänger Jev). Prövas i växelns reservationsgrind."
+      "anmarkning": "Högst så många Jev-anrop per arbetsyta och dygn (Stockholm), också anrop som blev fel (standard 200 sedan 247, max 200, 0 stänger Jev). Jev nås bara i växelns klass typat_beslut (247). Prövas i växelns reservationsgrind."
     },
     {
       "id": "schema.rad",
@@ -1823,7 +1807,23 @@
       "angra": true,
       "status": "migration 211",
       "sites": "att_bygga",
-      "anmarkning": "500 kr efter att den första självbyggda ordern är godkänd med verifierad SHA; före det gäller pilotbudgeten 250 kr."
+      "anmarkning": "500 kr efter att den första självbyggda ordern är godkänd med verifierad SHA; före det gäller pilotbudgeten 250 kr. 252: inget tak längre (inga småtak, Tobias 2026-11-06)."
+    },
+    {
+      "id": "importbygge.merge",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "importbygge.merge"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "importbygge.merge"
+      },
+      "angra": true,
+      "status": "migration 240",
+      "sites": "att_bygga",
+      "anmarkning": "Vem som mergar en PR i ett importerat repo. I dag bara agaren (mönstret ^agaren$): Zeus mergar aldrig själv, varje PR blir en fråga i beslutskön, den första per projekt BK-B. Kan släppas senare med en migration."
     },
     {
       "id": "bygge.modellval_auto",
@@ -1872,6 +1872,54 @@
       "status": "migration 230",
       "sites": "att_bygga",
       "anmarkning": "1 timme: när den senaste byggplanen är klar planerar Zeus nästa själv, men inte förrän så här länge efter att planen blev klar (klar_at) om ingen ny information har kommit. Högst ett planeringsuppdrag per projekt och dygn gäller alltid."
+    },
+    {
+      "id": "bygge.utredning_max",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.utredning_max"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.utredning_max"
+      },
+      "angra": true,
+      "status": "migration 251",
+      "sites": "att_bygga",
+      "anmarkning": "1 (högst 1, 0 = av): när samma fel kommer två gånger i rad, trappan är slut eller testerna föll efter sista rättningen lägger Zeus en utredningsorder med en annan leverantör, högst en per plandel; därefter frågas ägaren. Skyddet mot loopar: klass C."
+    },
+    {
+      "id": "bygge.kallkontroll_pa",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.kallkontroll_pa"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.kallkontroll_pa"
+      },
+      "angra": true,
+      "status": "migration 250",
+      "sites": "att_bygga",
+      "anmarkning": "På: en plandel som bygger på befintlig kod startar inte förrän projektets repo är läst och delens sökvägar finns vid läsningens commit. Delen väntar och planeras om; den avslås aldrig."
+    },
+    {
+      "id": "bygge.kallatkomst_intervall_h",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "bygge.kallatkomst_intervall_h"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "bygge.kallatkomst_intervall_h"
+      },
+      "angra": true,
+      "status": "migration 250",
+      "sites": "att_bygga",
+      "anmarkning": "6 timmar: högst ett omplaneringsuppdrag för väntande delar per plan och intervall. Ett ja på åtkomstfrågan försöker direkt."
     },
     {
       "id": "bygge.sjalv_omforsok",
@@ -2095,7 +2143,7 @@
       "angra": true,
       "status": "migration 212",
       "sites": "att_bygga",
-      "anmarkning": "Separat global modellbudget 2 000 kr/månad; underordnad Zeus totala tak."
+      "anmarkning": "Separat global modellbudget 2 000 kr/månad; underordnad Zeus totala tak. 252: bara information; stoppar inte under det gemensamma månadstaket."
     },
     {
       "id": "sjalvbygge.pilot_budget_sek",
@@ -2111,7 +2159,7 @@
       "angra": true,
       "status": "migration 212",
       "sites": "att_bygga",
-      "anmarkning": "250 kr tills första självbyggda ordern är godkänd med verifierad SHA."
+      "anmarkning": "250 kr tills första självbyggda ordern är godkänd med verifierad SHA. 252: inget tak längre."
     },
     {
       "id": "bygge.order_max_sek",
@@ -2160,6 +2208,22 @@
       "status": "migration 212",
       "sites": "att_bygga",
       "anmarkning": "Högst fyra samtidiga byggkörningar i portföljen; kontrollplanet förblir ensamt."
+    },
+    {
+      "id": "zeus.takt_larm_sek_per_timme",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "zeus.takt_larm_sek_per_timme"
+      },
+      "kommandobryggan": {
+        "vy": "Budget",
+        "falt": "zeus.takt_larm_sek_per_timme"
+      },
+      "angra": true,
+      "status": "migration 252",
+      "sites": "att_bygga",
+      "anmarkning": "Takt-larm: över 500 kr på en rullande timme (all förbrukning) ger en informationsfråga, högst en per 6 timmar; stoppar inget. Att ändra det är klass C."
     },
     {
       "id": "bygge.tid_auto_max_min",
@@ -2272,6 +2336,262 @@
       "status": "migration 229",
       "sites": "att_bygga",
       "anmarkning": "50 kr: lägsta budget för en ny byggorder som Zeus bedömer som stor (koda-stor), aldrig mer än planens återstående byggbudget. 0 = inget golv."
+    },
+    {
+      "id": "underlag.start_intervall_min",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "underlag.start_intervall_min"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "underlag.start_intervall_min"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "10 minuter (1–120): när underlagskön (237) har ett jobb startar databasen provisioneringen (zeus-project-infrastructure.yml) från molnsvepet, högst en gång per intervall (262)."
+    },
+    {
+      "id": "larande.forsok_min",
+      "omrade": "larande",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "larande.forsok_min"
+      },
+      "kommandobryggan": {
+        "vy": "Lärande",
+        "falt": "larande.forsok_min"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "3 (2–20): så många byggförsök med samma felsignatur på 30 dagar ger en lärdom (262). Spärrar, miljöfel och systematiska CI-fel räknas inte."
+    },
+    {
+      "id": "beteende.leverans_timmar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beteende.leverans_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "beteende.leverans_timmar"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "24 timmar: beteendevakten (262) ger fel när ingen order godkänns under perioden medan byggförsök misslyckas."
+    },
+    {
+      "id": "beteende.leverans_min_fel",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beteende.leverans_min_fel"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "beteende.leverans_min_fel"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "3 försök: så många misslyckade byggförsök utan godkänd order ger fel i beteendevakten (262)."
+    },
+    {
+      "id": "beteende.ci_ordrar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beteende.ci_ordrar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "beteende.ci_ordrar"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "3 ordrar: samma röda CI-jobb i så många ordrar ger fel i beteendevakten (262)."
+    },
+    {
+      "id": "beteende.ci_timmar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beteende.ci_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "beteende.ci_timmar"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "24 timmar: fönstret för samma röda CI-jobb i flera ordrar (beteendevakten, 262)."
+    },
+    {
+      "id": "beteende.arende_timmar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beteende.arende_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "beteende.arende_timmar"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "24 timmar: ett öppet ärende utan försök som är äldre ger fel i beteendevakten (262)."
+    },
+    {
+      "id": "beteende.reservation_min",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beteende.reservation_min"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "beteende.reservation_min"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "30 minuter: en reservation i växeln som står kvar längre ger fel i beteendevakten (262)."
+    },
+    {
+      "id": "beteende.cron_dagar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beteende.cron_dagar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "beteende.cron_dagar"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "3 dagar: perioden där zeus-larande och zeus-fasgrind-svep ska ha gett resultat när de körts (beteendevakten, 262)."
+    },
+    {
+      "id": "beteende.fas_dagar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "beteende.fas_dagar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "beteende.fas_dagar"
+      },
+      "angra": true,
+      "status": "migration 262",
+      "sites": "att_bygga",
+      "anmarkning": "7 dagar: ett projekt i Idé eller Validering utan fasbyte trots godkända planer ger fel i beteendevakten (262)."
+    },
+    {
+      "id": "utredning.tak_sek",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.tak_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.tak_sek"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "20 kr (1–500): kostnadstaket för en utredning av ett tekniskt ärende (261), inom det gemensamma månadstaket. Grinden är zeus_vaxel_zz_utredning_guard på växelns reservation. Ett tak: klass C."
+    },
+    {
+      "id": "utredning.max_forsok",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.max_forsok"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.max_forsok"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "2 (0–3, 0 = av): så många utredningsförsök gör Zeus per ärende (261); därefter står ärendet kvar som loggat med utfallet. En klar utredning startas aldrig om. Skyddet mot loopar: klass C."
+    },
+    {
+      "id": "utredning.system_ci_antal",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.system_ci_antal"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.system_ci_antal"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "3 (2–20): så många ordrar i samma projekt med samma röda CI-jobb inom utredning.system_ci_timmar, hos minst två byggleverantörer eller i minst två delar, gör felet systematiskt (261): kedjans eller mallens, inte byggarens."
+    },
+    {
+      "id": "utredning.system_ci_timmar",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.system_ci_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.system_ci_timmar"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "24 timmar (1–168): fönstret för ett systematiskt CI-fel (261)."
+    },
+    {
+      "id": "utredning.sammanfattning_timmar",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.sammanfattning_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.sammanfattning_timmar"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "24 timmar (1–168): öppna ärenden äldre än så samlas i en sammanfattning om dagen (ett informationsärende) i stället för en fråga per ärende (261)."
+    },
+    {
+      "id": "utredning.tillfalligt_max",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.tillfalligt_max"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.tillfalligt_max"
+      },
+      "angra": true,
+      "status": "migration 261",
+      "sites": "att_bygga",
+      "anmarkning": "2 (0–3, 0 = av): så många gånger kör Zeus själv igen ett uppdrag i felkön med ett tillfälligt fel (HTTP 5xx, leverantörsfel, inaktuell budgetspärr) innan stoppvakten tar det (261). Skyddet mot loopar: klass C."
     }
   ],
   "ej_styrande_kolumner": {

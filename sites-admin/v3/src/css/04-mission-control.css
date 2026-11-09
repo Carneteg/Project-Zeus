@@ -6,7 +6,7 @@
    Mörkt tema = full Mission Control (glas, blur, glow). Ljust tema behåller platt karaktär: tokens för
    glas är solida och glow genomskinlig där (00-tokens.css), men rörelselagret gäller.
    Cockpitens stil (tidigare 03-cockpit.css) ligger i sektionen Cockpit längst ned: ett lager, ett underhåll.
-   prefers-reduced-motion stänger av all animation och alla övergångar globalt; innehållet finns kvar. */
+   prefers-reduced-motion stänger av animation och övergångar; cockpitens uttryckliga på-val är undantaget. */
 
 /* ---------------------------------------------------------------- Shell */
 body{background-color:var(--bg);background-image:var(--bg-glod);background-attachment:fixed;min-height:100vh}
@@ -54,7 +54,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--glas-kant-2)}
 /* Versaler och spärrning gör etiketten bredare än förut: den får bryta rad i stället för att rulla sidan (390 px). */
 .chip.projekt{background:transparent;border-color:currentColor}.chip.zeus{background:transparent;border-color:currentColor}
 .chip.moln{background:transparent;border-color:currentColor}.chip.du{background:transparent;border-color:currentColor}
-.chip.hog{background:transparent;border-color:currentColor}.chip.fel{background:transparent;border-color:currentColor}
+.chip.hog{background:transparent;border-color:currentColor}.chip.fel{background:transparent;border-color:currentColor}.chip.dom-kor{background:transparent;border-color:currentColor}
 .filter button{border-radius:99px;padding:0 16px;font-size:13px;font-weight:600}
 .filter button[aria-selected="true"],.filter button[aria-pressed="true"]{background:var(--moln);border-color:var(--moln);color:var(--yta)}
 table.tabell th{font-family:var(--mono);font-size:10px;letter-spacing:1.4px;text-transform:uppercase;border-bottom:1px solid var(--glas-kant)}
@@ -74,6 +74,9 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .lada-vid .vid-ja,.lada-vid .vid-nej{font-size:13px;padding-left:12px;border-left:2px solid var(--glas-kant)}
 .lada-vid .vid-ja{border-left-color:var(--ok)}.lada-vid .vid-nej{border-left-color:var(--fel)}
 .lada-vid{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+.baslinje-md{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:13px;margin:4px 0 8px}
+.baslinje-citat{margin:2px 0 8px;padding-left:12px;border-left:2px solid var(--glas-kant);font-size:12px}
+.baslinje-citat code{font-size:12px}.baslinje-falt dt{font-weight:600;margin-top:6px}.baslinje-falt dd{margin:0 0 0 12px}
 .beslut .ja,.beslut.niva-zeus .ja{background:var(--projekt-ton);border-color:var(--projekt);color:var(--projekt)}
 .beslut .ja:hover{background:var(--projekt);color:var(--yta)}
 .beslut.niva-zeus .ja{background:var(--zeus-ton);border-color:var(--zeus);color:var(--zeus)}
@@ -160,9 +163,6 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 @keyframes mcAndning{0%,100%{box-shadow:0 0 0 transparent}50%{box-shadow:0 0 18px var(--glow-du)}}
 @keyframes mcFlyt{to{stroke-dashoffset:-24}}
 @keyframes mcNodpuls{0%{opacity:.9;stroke-width:2}100%{opacity:0;stroke-width:14}}
-@keyframes mcStillapuls{0%,100%{stroke-width:2}50%{stroke-width:5}}
-@keyframes mcNodAndas{0%,100%{filter:drop-shadow(0 0 1px currentColor)}50%{filter:drop-shadow(0 0 max(6px,calc(var(--blur)*.9)) currentColor)}}
-@keyframes mcSnurr{to{transform:rotate(360deg)}}
 @keyframes mcBeslutIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 
 /* ---------------------------------------------------------------- Cockpit (O5 + O7)
@@ -189,9 +189,23 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .ck-larmlank:hover{color:var(--text)}
 .ck-budgetmini{display:inline-block;width:110px;height:4px;border-radius:99px;background:var(--yta-2);overflow:hidden;vertical-align:middle}
 .ck-budgetmini>i{display:block;height:100%;background:var(--du);transition:width .8s cubic-bezier(.2,.8,.2,1)}
-.ck-system{display:inline-flex;align-items:center;gap:8px;color:var(--ok);font-weight:600}
-.ck-puls{position:relative;width:9px;height:9px;border-radius:50%;background:var(--ok)}
-.ck-puls::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--ok);animation:mcRing 1.8s ease-out infinite}
+/* Cockpit A: statusraden i stället för "SYSTEM LIVE". Varje signal är en text; färgen upprepar bara det
+   texten säger (ok, fel, okänd). Ingen ring som pulserar: raden rör sig inte. */
+.ck-status{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ck-sig{border:1px solid var(--kant);border-radius:99px;padding:2px 9px;color:var(--dampad)}
+.ck-sig.ok{color:var(--ok);border-color:currentColor}
+.ck-sig.fel{color:var(--fel);border-color:currentColor;background:var(--fel-bg)}
+.ck-sig.okand{border-style:dashed}
+.farsk{color:var(--dampad)}
+.farsk.inaktuell{color:var(--varning);font-weight:600}
+.ck-arkivknapp{margin-left:auto;text-transform:none;letter-spacing:0}
+/* En källa som inte kan läsas: rutan säger det, och senast kända data visas dämpade under den. */
+.kalla-otillganglig{border:1px solid var(--fel);background:var(--fel-bg);color:var(--text);border-radius:var(--radie);padding:10px 14px;margin:0 0 12px}
+.kalla-otillganglig b{color:var(--fel)}
+.inaktuell-data{opacity:.6;filter:grayscale(.5)}
+/* Inaktuell data i cockpiten: all arbetsrörelse stannar (klassen sätts av klockan i 36-sanning.js). */
+.ck-inaktuell .flode.aktiv,.ck-inaktuell .nod.arbetar .statusring,.ck-inaktuell .prick.pulserar,.ck-inaktuell .paket{animation:none!important}
+.ck-inaktuell .paket{opacity:0}
 
 /* Layout: karta + kort till vänster, terminal till höger (mockupens 1.55fr/1fr) */
 .ck-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;align-items:stretch}
@@ -204,7 +218,7 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 /* SVG: flödeslinjer, paket, noder (mockup D/E) */
 .flode{fill:none;stroke-width:1.6;stroke-dasharray:5 7;opacity:.35;transition:opacity .3s}
 .flode.aktiv{opacity:.95;animation:mcFlyt 1.1s linear infinite}
-.flode.stillast{stroke:var(--varning)!important;stroke-dasharray:3 5;opacity:.55;animation:mcFlyt 2.8s linear infinite}
+.flode.stillast{stroke:var(--varning)!important;stroke-dasharray:3 5;opacity:.55}
 .flode.pausad,.flode.dodad,.flode.stoppad{stroke-dasharray:2 6;opacity:.15;animation:none}
 .paket{opacity:0;transition:opacity .2s}
 .paket.aktiv{opacity:1}
@@ -213,17 +227,16 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .nod.arbetar .statusring{animation:mcNodpuls 1.4s ease-out infinite}
 .nod .kropp{fill:var(--yta);stroke-width:2.5;transition:filter .3s}
 .nod .ytterring{fill:none;stroke-width:1.5;opacity:.28}
-/* Levande noder andas i sin identitetsfärg även när inget händer (mockup D/E). Det är en statisk loop som
-   visar att noden finns, inte aktivitet: paket och linjepuls kommer bara från verkliga rader. */
-.nod:not(.dodad):not(.pausad):not(.stoppad):not(.stillast):not(.hub):not(.avstangd):not(.alder-aldrig) .kropp{animation:mcNodAndas var(--andning) ease-in-out infinite}
-.hub .halo{animation:mcSnurr 30s linear infinite;transform-box:fill-box;transform-origin:center}
+/* Cockpit A (Tobias 2026-11-06): noder andas inte längre av sig själva (O7b lade till det som dekor) och
+   navets gloria snurrar inte. Rörelse betyder ett jobb som körs med färsk livssignal: .nod.arbetar och
+   .flode.aktiv sätts bara då (60-cockpit.js). Ett projekt som står still har en fast varningsfärg, ingen puls. */
 .nod:hover .kropp,.nod:focus .kropp{filter:brightness(1.35)}
 .nod.arbetar .kropp{filter:drop-shadow(0 0 calc(var(--blur)*.7) currentColor)}
 .nod:focus{outline:none}
 .nod:focus-visible .kropp{stroke-width:3.5}
 .nod .bana{fill:none;stroke:var(--kant);stroke-width:4}
 .nod .bage{fill:none;stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
-.nod.stillast .kropp{animation:mcStillapuls 1.6s ease-in-out infinite;stroke:var(--varning)!important}
+.nod.stillast .kropp{stroke:var(--varning)!important;stroke-width:4}
 .nod.pausad .kropp,.nod.dodad .kropp,.nod.stoppad .kropp{filter:grayscale(1) brightness(.75)}
 /* O7d: noden bleknar stegvis med åldern på senaste anropet (ckAlder): full <15 min, sedan <6 h, <24 h,
    äldre. Aldrig använd och avstängd är tydligt dämpade; avstängd har streckad kropp. Texten bleknar inte. */
@@ -393,10 +406,12 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 @media(max-width:560px){.ck-kortrad{grid-template-columns:1fr}.ck-piller{gap:10px}.ck-beslut-stack{position:static;width:auto;max-width:none;margin-top:12px}}
 
 /* ---------------------------------------------------------------- Mindre rörelse (WCAG 2.3.3)
-   Globalt: ingen animation och inga övergångar någonstans, och cockpitens paket döljs. Allt innehåll
-   och all statustext finns kvar; nya rader visas direkt. */
+   Ingen animation eller övergång utan uttryckligt rörelseval i cockpiten. Allt innehåll
+   och all statustext finns kvar; nya rader visas direkt. Undantaget ändrar inte övriga vyer. */
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-  .paket{display:none}
-  .ck-ny,.mc-in{opacity:1;transform:none}
+  *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *),
+  *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)::before,
+  *:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .paket:not(#ckSkal.ck-motion-optin .paket){display:none}
+  .ck-ny:not(#ckSkal.ck-motion-optin .ck-ny),.mc-in:not(#ckSkal.ck-motion-optin .mc-in){opacity:1;transform:none}
 }

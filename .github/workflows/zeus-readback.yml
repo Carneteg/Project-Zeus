@@ -1,0 +1,35 @@
+name: Zeus read-only receipt
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: Exakt UUID för Zeus-uppdraget som ska läsas
+        required: true
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: zeus-readback
+  cancel-in-progress: false
+jobs:
+  readback:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: zeus-readback
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Läs exakt ett uppdrag med maskinidentiteten
+        env:
+          ZEUS_READBACK_TASK: ${{ inputs.task_id }}
+        run: python3 scripts/drift_readback.py --task-id "$ZEUS_READBACK_TASK"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zeus-kontrollkvitto-${{ github.run_id }}
+          path: zeus-kontrollkvitto.json
+          if-no-files-found: error
+          retention-days: 7

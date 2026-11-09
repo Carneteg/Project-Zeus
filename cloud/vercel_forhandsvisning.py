@@ -44,6 +44,15 @@ PROJEKT = {
 NEKADE_KONFIG = frozenset({
     "vercel.ts", "vercel.mts", "vercel.js", "vercel.mjs", "vercel.cjs", "now.json",
 })
+# Vercel läser konfigurationen bara i mappen som deployas (repots rot, --cwd) och i projektets rotmapp
+# (rootDirectory: admin/, ship/, sites-admin/). En vercel.ts djupare ner, t.ex. supabase/functions/_shared/,
+# är vanlig kod som Vercel CLI aldrig kör, så den nekas inte.
+# Spärren förutsätter att varje projekts rootDirectory hos Vercel är exakt mappen här. kontrollera_projekt
+# läser rootDirectory före varje deploy och nekar om den har ändrats.
+KONFIG_MAPPAR = frozenset({"", *PROJEKT})
+# Namn som Vercel CLI läser i en konfigurationsmapp. Är något av dem, eller en rotmapp i PROJEKT, en symbolisk
+# länk kan PR:en peka om konfigurationen till en mapp som spärren aldrig granskar, så länken nekas.
+LASTA_NAMN = NEKADE_KONFIG | {"vercel.json", ".vercelignore", ".vercel"}
 SHA = re.compile(r"[0-9a-f]{40}")
 # Bara ett led efter zeus/, så att grenen matchar mönstret "zeus/*" i vercel.json (minimatch: * täcker inte /).
 GREN = re.compile(r"zeus/[A-Za-z0-9._-]+")
@@ -84,8 +93,8 @@ def tarfile_sakert(version=None):
 
 
 def berorda_rotar(filer):
-    """Rotmapparna (i PROJEKT) som någon av filerna ligger under."""
-    return sorted({rot for rot in PROJEKT for f in filer if f.startswith(rot + "/")})
+    """Rotmapparna (i PROJEKT) som någon av filerna ligger under, eller som själva ändras (t.ex. blir en länk)."""
+    return sorted({rot for rot in PROJEKT for f in filer if f == rot or f.startswith(rot + "/")})
 
 
 def andrade_filer(repo, bas, head):
@@ -118,9 +127,17 @@ def kontrollera_kalla(kalla):
     """Nekar filer som Vercel CLI skulle köra eller läsa som länk lokalt."""
     kalla = Path(kalla)
     fel = []
+    for rot in sorted(PROJEKT):
+        if (kalla / rot).is_symlink():
+            fel.append(f"{rot}: en projektrot får inte vara en symbolisk länk")
     for sokvag in sorted(kalla.rglob("*")):
         rel = sokvag.relative_to(kalla).as_posix()
-        if sokvag.name in NEKADE_KONFIG:
+        mapp = sokvag.parent.relative_to(kalla).as_posix()
+        mapp = "" if mapp == "." else mapp
+        # Skiftläget jämförs inte, så att VERCEL.TS i en rotmapp också nekas.
+        if mapp in KONFIG_MAPPAR and sokvag.is_symlink() and sokvag.name.lower() in LASTA_NAMN:
+            fel.append(f"{rel}: en konfigurationsfil får inte vara en symbolisk länk")
+        elif mapp in KONFIG_MAPPAR and sokvag.name.lower() in NEKADE_KONFIG:
             fel.append(f"{rel}: Vercel CLI skulle köra eller läsa den lokalt")
         elif sokvag.name == ".vercel":
             fel.append(f"{rel}: en .vercel-mapp hör inte hemma i repot")
@@ -223,6 +240,9 @@ def kontrollera_projekt(rot, token, hamta=_hamta_json):
     projekt = hamta(projekt_url(projekt_id), token)
     if projekt.get("id") != projekt_id:
         raise Nekad(f"{namn}: Vercel svarade med ett annat projekt")
+    if projekt.get("rootDirectory") != rot:
+        raise Nekad(f"{namn}: rootDirectory hos Vercel är inte {rot}, så spärren mot vercel.ts gäller inte. "
+                    "Se docs/cloud/VERCEL-FORHANDSVISNING.md")
     if not preview_skyddat(projekt):
         raise Nekad(f"{namn}: Deployment Protection saknas för Preview. Se docs/cloud/VERCEL-FORHANDSVISNING.md")
 

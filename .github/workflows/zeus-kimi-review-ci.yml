@@ -1,0 +1,18 @@
+name: Kimi review route tests
+on:
+  pull_request:
+    paths: ['scripts/kimi_review.py', 'tests/test_kimi_review.py', 'supabase/functions/pr-granskare/**', 'supabase/functions/vaxel/pr_review*', '.github/workflows/zeus-kimi-review*.yml']
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: python3 -m unittest tests.test_kimi_review
+      - run: python3 scripts/install_ci_deno.py
+      - run: deno check --config supabase/functions/pr-granskare/deno.json --frozen supabase/functions/pr-granskare/index.ts
+      - run: deno test --config supabase/functions/pr-granskare/deno.json --frozen --allow-read supabase/functions/pr-granskare/ supabase/functions/vaxel/pr_review_test.ts
