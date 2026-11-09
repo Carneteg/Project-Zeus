@@ -1,8 +1,10 @@
 # M1–M6: återupptagen analys, 9 november 2026
 
-Börja med [slutunderlaget](M6_FINAL_RECOMMENDATION.md) och [status per del](ANALYSIS_STATUS.json). [#679](https://github.com/Carneteg/Project-Zeus/issues/679) är arbetsärendet; [#680](https://github.com/Carneteg/Project-Zeus/pull/680) är dokumentations-PR:n. Ingen produktion ändras.
+Börja med [aktuell policy- och statuskomplettering](POLICY_681_STATUS_UPDATE.md), därefter [slutunderlaget](M6_FINAL_RECOMMENDATION.md) och [status per del](ANALYSIS_STATUS.json). [#679](https://github.com/Carneteg/Project-Zeus/issues/679) är arbetsärendet; [#680](https://github.com/Carneteg/Project-Zeus/pull/680) är dokumentations-PR:n. Ingen produktion ändras.
 
-Rapporterna är beständiga och exakt återlästa. Hela uppdraget är **inte Klar**: oberoende slutgranskning, exakt analyskostnad och verifierad Cockpit-uppföljning saknas. Den faktiska tidigare max_tokens-körningen hör Polymorphic; projekten eller godkännandena har inte slagits ihop.
+Rapporterna är beständiga och exakt återlästa. Ägarbeslut [#681](https://github.com/Carneteg/Project-Zeus/issues/681) tar bort obligatoriskt AI-ACK; Gemini-kvot är därför ingen obligatorisk blockerare. De åtta avgränsade källanalysleveranserna M1.1–M1.4 och M2–M5 är verifierade som rapporter. M1 som helhet och M6 är fortfarande **Pågår**: exakt analyskostnad och verifierad Cockpit-uppföljning saknas. Rapportpubliceringens CI-fel är ett separat rättningsarbete. Ingen produktfunktion, integration eller drift friskförklaras av rapportstatusen.
+
+De daterade rapporterna bevaras som historik; deras äldre generella AI-ACK-krav gäller inte längre. Den faktiska tidigare max_tokens-körningen hör Polymorphic; projekten, kostnaderna och godkännandena har inte slagits ihop.
 
 |Leverans|Rapport|
 |---|---|
