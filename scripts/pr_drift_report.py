@@ -35,6 +35,24 @@ class Invalid(ValueError):
     """Fixed-message error: never print tokens, response bodies or signed URLs."""
 
 
+class HTTPFailure(Invalid):
+    def __init__(self, status, permissions=None):
+        self.status = status if type(status) is int and 400 <= status <= 599 else 0
+        # Emit only closed labels, never the untrusted header. Comma means AND,
+        # semicolon separates alternative permission sets in GitHub's header.
+        rules = {"pull_requests=write": "pr_write",
+                 "issues=write": "issues_write",
+                 "issues=write,pull_requests=write": "issues_and_pr_write",
+                 "pull_requests=write,issues=write": "issues_and_pr_write",
+                 "issues=write;pull_requests=write": "issues_or_pr_write",
+                 "pull_requests=write;issues=write": "issues_or_pr_write"}
+        rule = re.sub(r"[ \t]", "", permissions.lower()) if (
+            type(permissions) is str and len(permissions) <= 200
+            and "\r" not in permissions and "\n" not in permissions) else ""
+        self.permission_hint = rules.get(rule, "unknown")
+        super().__init__("GitHub-anropet misslyckades")
+
+
 def require(condition):
     if not condition:
         raise Invalid("Kontrollen av rapportunderlaget misslyckades")
@@ -99,7 +117,8 @@ class GitHub:
             response = self.opener.open(request, timeout=30)
         except urllib.error.HTTPError as exc:
             if not archive or exc.code != 302:
-                raise Invalid("GitHub-anropet misslyckades") from None
+                raise HTTPFailure(exc.code, exc.headers.get("X-Accepted-GitHub-Permissions")
+                                  if exc.headers is not None else None) from None
             # Location is issued by GitHub. Follow once with NO Authorization header.
             url = exc.headers.get("Location", "")
             parsed = urllib.parse.urlsplit(url)
@@ -372,11 +391,13 @@ def entrypoint():
         return 0
     except Exception as exc:
         # No raw exception: it could contain Authorization, a signed URL or free DB text.
-        category = {Invalid: "kontroll", urllib.error.URLError: "transport",
+        category = {Invalid: "kontroll", HTTPFailure: "http", urllib.error.URLError: "transport",
                     TimeoutError: "timeout", ValueError: "format", KeyError: "format",
                     TypeError: "format"}.get(type(exc), "internt")
         safe_stage = STAGE if STAGE in STAGES else "forvillkor"
-        print(f"Driftrapporten kunde inte publiceras säkert. Steg={safe_stage}; kategori={category}.",
+        http = (f"; http_status={exc.status}; permission_hint={exc.permission_hint}"
+                if type(exc) is HTTPFailure else "")
+        print(f"Driftrapporten kunde inte publiceras säkert. Steg={safe_stage}; kategori={category}{http}.",
               file=sys.stderr)
         return 1
 

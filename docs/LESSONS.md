@@ -767,6 +767,21 @@ Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant 
 - PostgREST översätter no_data_found/P0002 till HTTP 500. Verifiera det exakta SQLSTATE-svaret vid negativa HTTP-prov; acceptera aldrig ett godtyckligt 500 som bevis på behörighetsisolering. Katalogprov och lyckade positiva läsningar ersätter inte parameterproven efter det första avslaget.
 - GitHub-repos skapade efter 2026-07-15 använder oföränderliga owner-/repo-ID:n i OIDC-subject. Matcha dokumenterade exakta former mot faktiska signerade claims och bevara separata ID-, workflow-, miljö- och main-grindar. Godkända 401-rökprov är inte bevis för att ett giltigt workflow kan läsa; kräv faktisk positiv OIDC-läsning.
 
+
+
+### 2026-11-09 — Separera HTTP-diagnos från behörighetsantagande
+
+En generell kontrollkategori som ersatt HTTPError bevisar inte 403 eller saknad
+rättighet. Logga bara validerad numerisk HTTP-status, aldrig headers/svar/URL.
+Kontrollera producentens checkout-SHA: ett pull_request_target-jobb som kör main
+prövar inte PR:ens föreslagna rättning. Redovisa införandespärren utan att bredda
+scopes, flytta skrivtoken till PR-kod eller kalla en simulering för löst driftfel.
+
+GitHubs faktiska branchmetadata ska avgöra vilka kontroller som är obligatoriska;
+total röd status och blockerande required-check är olika uppgifter. Tolka endast
+en sluten mängd kända X-Accepted-GitHub-Permissions-värden till fasta etiketter;
+komma är AND, semikolon OR, okänd form förblir okänd. Logga aldrig råheadern.
+
 2026-11-09, Kimi-granskningsväg: en namngiven granskare är inte en startad
 modell. Skilj OIDC-identitet för läsning från identitet som får reservera
 modellkostnad. Kör bara main-kod, läs hela PR via verifierade blobbar, bind
