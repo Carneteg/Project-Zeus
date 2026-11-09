@@ -457,19 +457,19 @@ def collect(job, *, gh, storage):
         # the same overlapping, transport-safe parts as the deep repo read.
         # Never mark a partial owner document as a successful complete read.
         text = file_text(data, f['typ']).replace('\x00', '')
+        if job['djup'] != 'djup':
+            fil = _utdrag('agarfil', 'agarfil/' + f['filnamn'], text, f['sha256'])
+            if fil['avkortad'] or _fits(job['project_id'], fil) != fil:
+                raise Blocked('system', 'configuration', None,
+                              'Ägarfilen kräver flera delar; välj djup läsning eller dela upp filen.')
+            out.append(fil)
+            continue
         parts, cut = _parts(text)
         if cut:
             raise Blocked('system', 'configuration', None,
                           'En ägarfil är för stor för fullständig läsning; dela upp filen.')
-        if len(parts) > 1 and job['djup'] != 'djup':
-            raise Blocked('system', 'configuration', None,
-                          'Ägarfilen kräver flera delar; välj djup läsning eller dela upp filen.')
         for i, part in enumerate(parts or [''], 1):
             out.append(_utdrag('agarfil', 'agarfil/' + f['filnamn'], part, f['sha256'], del_=i))
-    owner_limit = DJUP_MAX_FILES - MAX_FILES if job['djup'] == 'djup' else MAX_FILES - 3
-    if len(out) > owner_limit or sum(len(u['text']) for u in out) > DJUP_MAX_CHARS - 2 * UTDRAG_MAX:
-        raise Blocked('system', 'configuration', None,
-                      'Ägarfilerna ryms inte i en fullständig läsning; dela upp underlaget.')
     if gh is not None and job['repo']:
         path = '/repos/' + job['repo']
         status, repo = gh.call(path)
@@ -531,7 +531,14 @@ def collect(job, *, gh, storage):
             else:
                 gh.denied(status, content)
         if job['djup'] == 'djup':
-            return out + deep_read(path, head, paths, blobs, gh, set(selected), out)
+            out += deep_read(path, head, paths, blobs, gh, set(selected), out)
+    limit = DJUP_MAX_FILES if job['djup'] == 'djup' else MAX_FILES
+    if len(out) > limit or (job['djup'] == 'djup' and sum(len(u['text']) for u in out) > DJUP_MAX_CHARS):
+        # collect() returns the full set before run_underlag_one sends its
+        # first excerpt. Reject the actual combined payload, not a guessed
+        # reservation that also blocks otherwise valid owner-only reads.
+        raise Blocked('system', 'configuration', None,
+                      'Det samlade underlaget ryms inte i en fullständig läsning; dela upp underlaget.')
     return out
 
 

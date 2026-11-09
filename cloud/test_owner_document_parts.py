@@ -38,6 +38,29 @@ class OwnerDocumentParts(unittest.TestCase):
             self.collect_text('x' * 15000, 'standard')
         self.assertIn('djup läsning', error.exception.reason)
 
+    def test_standard_read_accepts_full_11500_character_document(self):
+        parts = self.collect_text('x' * 11500, 'standard')
+        self.assertEqual(len(parts), 1)
+        self.assertEqual(parts[0]['text'], 'x' * 11500)
+        self.assertFalse(parts[0]['avkortad'])
+
+    def test_standard_read_blocks_unicode_that_needs_transport_parts(self):
+        with self.assertRaises(Blocked):
+            self.collect_text('😀' * 4000, 'standard')
+
+    def test_owner_only_can_use_actual_deep_limit_without_unused_repo_reservation(self):
+        data = b'x' * 190000
+        job = {'project_id': '11111111-1111-4111-8111-111111111111', 'repo': None,
+               'djup': 'djup', 'filer': [
+                   {'filnamn': str(i) + '.md', 'storage_sokvag': str(i), 'typ': 'md',
+                    'sha256': hashlib.sha256(data).hexdigest()} for i in range(3)]}
+        parts = collect(job, gh=None, storage=lambda _: data)
+        self.assertGreater(sum(len(p['text']) for p in parts), 576000)
+        self.assertLessEqual(sum(len(p['text']) for p in parts), 600000)
+        job['filer'].append(dict(job['filer'][0], filnamn='extra.md'))
+        with self.assertRaises(Blocked):
+            collect(job, gh=None, storage=lambda _: data)
+
     def test_escaped_unicode_also_fits_transport_without_cutting_requirements(self):
         parts = self.collect_text('😀漢字' * 4000 + 'SISTA KRAVET')
         self.assertIn('SISTA KRAVET', parts[-1]['text'])
@@ -47,6 +70,7 @@ class OwnerDocumentParts(unittest.TestCase):
         data = b'x' * 160000
         text = b'Documented development goal'
         repo = 'Carneteg/Mingle'
+        extra_paths = []
         def call(path, **kwargs):
             if path == '/repos/' + repo:
                 return 200, {'id': 42, 'full_name': repo, 'default_branch': 'main'}
@@ -54,7 +78,7 @@ class OwnerDocumentParts(unittest.TestCase):
                 return 200, {'object': {'sha': 'b' * 40}}
             if '/git/trees/' in path:
                 return 200, {'truncated': False, 'tree': [
-                    {'path': 'README.md', 'type': 'blob', 'sha': 'a' * 40, 'size': len(text)}]}
+                    {'path': 'README.md', 'type': 'blob', 'sha': 'a' * 40, 'size': len(text)}] + extra_paths}
             if '/commits?' in path:
                 return 200, []
             if '/git/blobs/' in path:
@@ -68,6 +92,15 @@ class OwnerDocumentParts(unittest.TestCase):
         readme = [p for p in parts if p['sokvag'] == 'README.md']
         self.assertEqual(len(readme), 1)
         self.assertEqual(readme[0]['text'], text.decode())
+        # All owner documents fit alone, but the real structure makes the
+        # complete set exceed 600k. Fail before returning any excerpts to RPC.
+        data = b'x' * 190000
+        for f in job['filer']:
+            f['sha256'] = hashlib.sha256(data).hexdigest()
+        extra_paths.extend({'path': str(i) + '-' + 'b' * 100 + '.bin', 'type': 'blob'} for i in range(200))
+        with self.assertRaises(Blocked) as error:
+            collect(job, gh=SimpleNamespace(call=call), storage=lambda _: data)
+        self.assertIn('samlade underlaget', error.exception.reason)
 
 
 if __name__ == '__main__':
