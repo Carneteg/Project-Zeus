@@ -46,9 +46,20 @@ class Ordern(unittest.TestCase):
             with self.subTest(org=org, repo=o['repo']), self.assertRaises(pb.ByggFel):
                 pb.validate_order(o, org)
 
-    def test_granskaren_ar_en_annan_leverantor(self):
-        with self.assertRaises(pb.ByggFel):
-            pb.validate_order(order(granskare={'leverantor': 'anthropic', 'modell': 'x'}), 'zeus-projekt')
+    def test_valfri_granskare_behover_inte_vara_en_annan_leverantor(self):
+        self.assertEqual(pb.validate_order(order(granskare={'leverantor': 'anthropic', 'modell': 'x'}),
+                                           'zeus-projekt')['granskare']['leverantor'], 'anthropic')
+        self.assertIsNone(pb.validate_order(order(granskare=None), 'zeus-projekt')['granskare'])
+        self.assertIsNone(pb.validate_order(order(granskare={'leverantor': None, 'modell': None}),
+                                            'zeus-projekt')['granskare'])
+        o = order();o.pop('granskare')
+        self.assertNotIn('granskare', pb.validate_order(o, 'zeus-projekt'))
+        for patch in ({'bygg': None}, {'bygg': {'leverantor': 'anthropic'}},
+                      {'granskare': {}}, {'granskare': {'leverantor': 'anthropic'}},
+                      {'granskare': {'leverantor': None, 'modell': 'x'}},
+                      {'granskare': {'leverantor': 'anthropic', 'modell': None}}):
+            with self.subTest(patch=patch), self.assertRaises(pb.ByggFel):
+                pb.validate_order(order(**patch), 'zeus-projekt')
 
     def test_ogiltiga_sokvagar_nekas(self):
         for v in (['../x'], ['/etc/passwd'], ['.github/workflows/x.yml'], ['.git/config'], []):

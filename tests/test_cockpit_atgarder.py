@@ -20,8 +20,8 @@ NOW = dt.datetime(2026, 11, 8, 18, 0, tzinfo=dt.timezone.utc)
 
 
 def checks(head=HEAD):
-    return [{'id': i + 1, 'name': name, 'status': 'completed', 'conclusion': 'success', 'head_sha': head}
-            for i, name in enumerate(c.REQUIRED)]
+    return [{'id': i + 1, 'name': name, 'status': 'completed', 'conclusion': 'success', 'head_sha': head, 'app': {'id': 15368}}
+            for i, name in enumerate((*c.REQUIRED, c.kvalitet.ANALYS))]
 
 
 def pr():
@@ -36,7 +36,7 @@ def review(head=HEAD):
 
 class Evidence(unittest.TestCase):
     def gateway(self, changes=None):
-        values = {'pr': pr(), 'files': [{'filename': 'supabase/migrations/270_example.sql'}],
+        values = {'pr': pr(), 'files': [{'filename': 'sites-admin/v3/src/styles.css'}],
                   'reviews': [review()], 'comments': []}
         values.update(changes or {})
         def get(url, token):
@@ -55,15 +55,15 @@ class Evidence(unittest.TestCase):
         item = self.result({'reviews': [review('b' * 40)]})
         self.assertTrue(item['kallor_ok'])
         self.assertEqual(item['granskning'], 'saknas')
-        self.assertFalse(item['redo'])
+        self.assertTrue(item['redo'])
         row = c.apply_to_row({'lage': 'klar', 'ansvarig': 'tobias'}, item)
         self.assertEqual(row['ansvarig'], 'codex')
-        self.assertIn('Blockerad av granskning', row['vantar_pa'])
+        self.assertIn('Avstämning mot beslutskön', row['vantar_pa'])
 
     def test_all_checks_and_actual_review_produce_readiness(self):
         item = self.result()
         self.assertTrue(item['redo'])
-        self.assertTrue(item['agare_kravs'])
+        self.assertFalse(item['agare_kravs'])
         self.assertEqual(item['granskning_url'], review()['html_url'])
 
     def test_fake_reviewer_and_quota_comment_do_not_count(self):
@@ -81,8 +81,19 @@ class Evidence(unittest.TestCase):
         state, _ = c.review([review(), newer], [{'pull_request_review_id': 10, 'body': '[P1] flaw'}], HEAD)
         self.assertEqual(state, 'fynd')
 
+    def test_new_head_does_not_erase_old_security_findings(self):
+        old = review('b' * 40)
+        old['state'] = 'CHANGES_REQUESTED'
+        state, _ = c.review([old], [], HEAD)
+        self.assertEqual(state, 'fynd')
+        old['state'] = 'COMMENTED'
+        state, _ = c.review([old], [{'pull_request_review_id': 10, 'body': '[P1] security flaw'}], HEAD)
+        self.assertEqual(state, 'fynd')
+        old['state'] = 'DISMISSED'
+        self.assertEqual(c.review([old], [{'pull_request_review_id': 10, 'body': '[P1] security flaw'}], HEAD), ('saknas', None))
+
     def test_missing_required_checks_and_wrong_head_are_unknown(self):
-        self.assertEqual(c.ci(checks()[:-1], HEAD), 'okand')
+        self.assertEqual(c.ci(checks()[:-2], HEAD), 'okand')
         self.assertEqual(c.ci(checks('b' * 40), HEAD), 'okand')
         runs = checks() + [{**checks()[0], 'id': 99, 'conclusion': 'failure'}]
         self.assertEqual(c.ci(runs, HEAD), 'rod')

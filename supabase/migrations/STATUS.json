@@ -221,7 +221,10 @@
     "266",
     "269",
     "270",
-    "272"
+    "272",
+    "274",
+    "275",
+    "276"
   ],
   "driftordning": {
     "129": "Ursprungliga 129 struken 2026-11-05 (Tobias: \"okey, städa migrationerna\"); filen ligger i supabase/migrations/strukna/ som historik och körs aldrig. Kolumnerna cache_las_tokens och cache_skriv_tokens finns redan i drift sedan 2026-10-26 (Supabase-migration 20261026051246 / repair_vaxel_cache_columns_129) och 129:s uppdateringsgrind är ersatt av 146, 163 och 164. 129_repair_vaxel_cache_columns.sql har samma satser som den driftsatta reparationen (bara kommentaren överst skiljer); den är inte idempotent och ska inte köras igen.",
@@ -327,6 +330,9 @@
     "269": "Kräver 261 och 266. Terminala utredningar blir idempotenta ägarfrågor, även utan byggorder; befintligt svep tar historiska slutstopp utan modellanrop. Ingen höjd försöksgräns eller budget. C-listad: Gemini på exakt head, full CI, isolerad Supabase-gren, rollback-prov och Tobias produktions-ja krävs. Ej installerad.",
     "270": "Kräver 237/265. Stoppvakten gör saknad rapport till en synlig ägarfråga, reparerar en saknad Proceed-fråga för befintlig rapport, och endast riktigt ägar-ja beställer ny baslinje via befintlig ägarfunktion. Ingen modellstart vid installation. Gemini-granskning, full CI, Supabase-gren, rollback-prov och Tobias drift-ja krävs. Ej installerad.",
     "272": "Befintlig Cockpits tre väntelägen. Återanvänder infoärenden och osvarade manuella mergefrågor via smal service_role-RPC. Kräver 253. Inga mandat, RLS-policyer, nycklar, budget eller arbetsförsök ändras. Nyckelfri GitHub-läsning verifierar fyra obligatoriska CI-kontroller och Geminis faktiska exakta head. Skyddad merge sker manuellt av Tobias; godkännandets svar skrivs aldrig av synken. Saknat köärende återskapas först med färdigt underlag; befintligt ja återanvänds bara för samma head. Resultat verifieras mot merge-commitens CI, aldrig mot enbart merged_at. Gemini och full CI, Supabase-gren, rollback-torrkörning, ägarmerge och drift-ja krävs. Ej installerad.",
-    "039": "Driftsatt 2026-11-06 kl. 05:21 UTC tillsammans med 234 (direkt efter). Lagrad md5 b03ff1212089205fbf46a90f13318930 (md5 över filen utan avslutande radbrytning; markörraden ligger före i lagrad SQL)."
+    "039": "Driftsatt 2026-11-06 kl. 05:21 UTC tillsammans med 234 (direkt efter). Lagrad md5 b03ff1212089205fbf46a90f13318930 (md5 över filen utan avslutande radbrytning; markörraden ligger före i lagrad SQL).",
+    "274": "Förberedd i #681. Riskbaserad kvalitet681-v1 ersätter enbart AI-ACK i mergevakt246 och Cockpit272; gamla C-listan, CI, säkerhetsfynd, källbindning, idempotens och ägarbeslut kvarstår. Kritisk risk kräver isolerad provning/rollback och uttryckligt ägarbeslut. Övriga modellvals-/worker-/leveranskedjor kvarstår tills motsvarande verifieringsbevis införts. Ej installerad; Supabase-gren och rollback-/driftgrindar återstår.",
+    "275": "Kandidat i #681/#682, ej installerad. Typad intern deterministisk verifiering i befintligt kvittoregister; historiska AI-poster och FK-bindningar bevaras. Full commit/claim/kravversion/hash/filslista och ALLA kriteriebevis krävs. Ingen AI-leverantör/modell eller oberoende påstås för intern metod. Gamla negativa utfall får inte skrivas över. Kritisk risk och automatisk runtimekoppling är inte aktiverade. Supabase-gren, rollback-prov och gällande ägar-/driftgrindar återstår.",
+    "276": "Kandidat i #681/#682 efter275, ej installerad. Valfri AI-granskare före byggstart och i operativ export; valbar byggare, klass, mandat, budget, nödstopp och försöksgränser består. Ingen automatisk leverans-/mergekvittens. Historiska revieweruppgifter bevaras. Prov mot Supabase-gren, rollback och gällande ägar-/driftgrindar återstår."
   }
 }
