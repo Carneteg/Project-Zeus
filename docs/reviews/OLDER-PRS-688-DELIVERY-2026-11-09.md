@@ -7,7 +7,7 @@ Bas `f6165a59886bbd29c674cf8e792c247d0623a400`. Sammanfogningen bevarar de tre n
 | --- | --- | --- |
 | #649 | `c83772c90c10ebe7f6b04c695df6de8d8fde8d53` | Aktiva rollpekare enligt senare ägarbeslut/#681, exakt bevarad #662-historik och revisionsunderlag |
 | #567 | `31cc00704aaa9307cc7746dba9bd6d19d4e781b7` | Fast repoavgränsad apptoken i den befintliga manuella publiceringsvägen; återkallningsförsök även vid fel |
-| #559 | `7081196e4d7b035e766ed7a103d4842249abcd05` | Enbart passiv strikt licensrestparser och tester; ingen discovery, 238, budgettrigger eller workflow |
+| #559 | `50d868411093473450c386f6a6c6d5dd0605ab73` | Enbart passiv strikt licensrestparser och tester; ingen discovery, 238, budgettrigger eller workflow |
 
 Varje befintlig käll-PR är uppdaterad med slutligt scope och en normal sammanfogning av main utan force-push. #559 har uttryckligen reducerats till ett säkerhetsdelmål; hela Scout är inte levererad. De äldre ursprungliga heads bevaras i respektive historik.
 
@@ -19,13 +19,15 @@ Varje befintlig käll-PR är uppdaterad med slutligt scope och en normal sammanf
 
 #559: ursprungligt Qodo High och ytterligare okända copyrightvillkor reproducerades före rättning. Efter strikt fullmatch mot separat betrodda expected_holders och omatchbar restmarkör vid okänd metadata passerar 14 tester och separat negativrepro. NOTICE har motsvarande strikta kontroll. Detta är ett restprov efter separat licensidentifiering, inget självständigt kopieringsmandat.
 
+Ett senare faktiskt review-High på integrationshead a1a525a1 visade att ASCII-tokenisering tappade rena Unicodevillkor. Det reproducerades och rättades genom Unicodebevarande ord-/symbol-/markeringstoken i hela restprovet; 17 parserprov inklusive sex skriftsystem och lång rest är gröna. Källhead för #559 uppdateras med denna rättning, och slutcommitens föräldrar binder den faktiska nya källversionen.
+
 Alla dessa granskningar är interna. Inget nytt modell-API eller oberoende leverantörs-ACK påstås. Den sammanfogade kandidatens egna lokala prov och fyra obligatoriska exakt-head-CI redovisas på integrations-PR:en före merge; käll-PR:ernas äldre gröna jobb ersätter dem inte.
 
 ## Avgränsade återstående blockerare
 
-#652: ett nytt nutida avvikelsebeslut finns i ordinarie Zeus-kö. Incidenten är fortsatt öppen och inget historiskt ja skapas. [Beslutsunderlag](REVISION-652-ATGARDSUNDERLAG-2026-11-09.md).
+#652: ägaren svarade nej 14:53:06 UTC på det nutida avvikelseförslaget. Beslutet är inte längre väntande och får inte användas för avslut. Incidenten är fortsatt öppen, ingen likadan fråga ställs igen och inget historiskt ja skapas. [Beslutsunderlag](REVISION-652-ATGARDSUNDERLAG-2026-11-09.md).
 
-#562 ingår inte. Ett verkligt nyckelfritt Actions-prov på `478bda9bfb4c8dc8c7817510c63d9cc394077a68`, run 42641538395, stoppade före Qodo eftersom `api.ng.command.qodo.ai` inte kunde slås upp. Det integritetskontrollerade låsta paketet 0.36.0 anger just denna produktionsvärd; ingen annan värd gissas in i tillåtelselistan. Lokal DNS misslyckades även för kontrollvärdar och bevisar därför inte NXDOMAIN. DNS-diagnos på riktig runner förbereds separat. Node kan fortfarande tolka PR-JavaScript och Qodos nyckel finns i dess egen process: credentialseparation och detta säkerhetskrav är High/aktiveringsblockerare. Pilotflagga, nycklar och produktion är orörda; säkerhetskravet är inte klart.
+#562 ingår inte. Ett verkligt nyckelfritt Actions-prov på `478bda9bfb4c8dc8c7817510c63d9cc394077a68`, run 42641538395, stoppade före Qodo eftersom `api.ng.command.qodo.ai` inte kunde slås upp. Det integritetskontrollerade låsta paketet 0.36.0 anger just denna produktionsvärd; ingen annan värd gissas in i tillåtelselistan. Lokal DNS misslyckades även för kontrollvärdar och bevisar därför inte NXDOMAIN. Senare nyckelfri DNS-diagnos i run 42642533811 på head d4fcb6b gav NXDOMAIN för A/AAAA/CNAME/SOA på exakt denna värd med qodo.ai-SOA i authority, medan kontrollvärden registry.npmjs.org gav NOERROR och A/AAAA på samma runner. Detta belägger det saknade namnet i denna avläsning; ingen ersättningshost gissas fram. Node kan fortfarande tolka PR-JavaScript och Qodos nyckel finns i dess egen process: credentialseparation och detta säkerhetskrav är High/aktiveringsblockerare. Pilotflagga, nycklar och produktion är orörda; säkerhetskravet är inte klart.
 
 Vercel: Gitintegrationen har tidigare rapporterat slutförda sites-admin-byggen. Färska API-läsningar ser teamet men inga kända projekt/deployments, även med rätt namn/ID/teamscope; deploymentlistan nekas uttryckligen. Shellens 403 kommer från Envoy vid CONNECT före origin. Integrationernas accountlista gav också tomt resultat, men inget svar identifierar exakt saknad grant. Ingen SSO-, reconnect- eller grantändring påstås lösa det utan verifiering. [Detaljer och request-ID:n](VERCEL-ACCESS-DIAGNOSIS-2026-11-09.md).
 

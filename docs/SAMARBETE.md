@@ -404,8 +404,8 @@ på befintliga PR #649 och verifierar nya exakta headets CI före införande. Ch
 
 Ägaren beställer att lösa #652 och äldre PR:er samt åtkomstfelen. Befintliga spår återanvänds. Alla 16 äldre
 PR:er har lästs mot main f6165a5; konkreta fel och minsta fortsättning finns i
-[avstämningen](reviews/OLDER-PRS-688-2026-11-09.md). #652:s nutida avvikelsebeslut finns obesvarat i Zeus
-beslutskö; incidenten hålls öppen och inget historiskt ja skapas. Vercelanslutningens resursosynlighet
+[avstämningen](reviews/OLDER-PRS-688-2026-11-09.md). #652:s nutida avvikelsebeslut besvarades nej av ägaren i Zeus
+beslutskö; incidenten hålls öppen, samma fråga ställs inte igen och inget historiskt ja skapas. Vercelanslutningens resursosynlighet
 skiljs från miljöns CONNECT403. #662:s 58 extra arkivrader bevaras från exakt commit120ce182 utan att
 återinföra dess ersatta rollpolicy. Root integrerar dokumentationen i befintliga #649. Inga nya modellprov,
 nycklar, scopes, budgetar, SQL eller produktionsinställningar ändras av denna dokumentleverans.

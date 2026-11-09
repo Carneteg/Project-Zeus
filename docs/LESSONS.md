@@ -815,3 +815,5 @@ skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
 - En copyright-rad är inte ett betrott ägarfält. En denylist för villkorsord gör inte en licensparser fail-closed; neka tvetydig fri text och bevara kraven.
 - Skilj Envoys CONNECT403 från produktionsserverns HTTP-status. Ett synligt Vercelteam med osynliga kända projekt och nekad deploymentlista visar anslutningens resursosynlighet, inte exakt vilken grant eller SSO-åtgärd som löser den.
 - Ett nytt avvikelsebeslut ska dateras nu och kopplas till den exakta historiska incidenten. Skapa aldrig ett retroaktivt ja för att fylla en revisionslucka.
+
+- Läs om riktiga ägarbeslut före slutstatus: ett svar kan ha kommit under arbetet. Ett nej ersätter inte väntan med ett eget ja; behåll bundna incidenter öppna och ställ inte samma avslagna fråga igen.

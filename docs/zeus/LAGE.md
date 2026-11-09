@@ -39,8 +39,8 @@ apptoken-rättningen för den befintliga manuella publiceringsvägen #567 inför
 Scout-discovery, automatisk import och nytt publiceringsjobb aktiveras inte av detta införande.
 [Leveransscope och bevis](../reviews/OLDER-PRS-688-DELIVERY-2026-11-09.md).
 
-#652:s incident är fortsatt öppen. Nutida avvikelsebeslut `b5a199d5-04e9-40c3-a9dc-67ce8f554ba1` väntar i Zeus
-beslutskö; det är inget retroaktivt ja. #562 är fortfarande blockerad för aktivering: Node/Qodo-processens
+#652:s incident är fortsatt öppen. Ägaren svarade nej på avvikelsebeslut `b5a199d5-04e9-40c3-a9dc-67ce8f554ba1`;
+ingen acceptans eller stängning görs och samma fråga ställs inte igen. #562 är fortfarande blockerad för aktivering: Node/Qodo-processens
 nyckelgräns är olöst, och nyckelfritt verkligt Actions-prov stoppade på DNS för den låsta klientens värd.
 Vercelanslutningens projekt-/deploymentåtkomst kräver separat klarläggande av befintliga grants; miljöns
 CONNECT403 är ett annat fel och säger inget om produktionssidans HTTP-status.
