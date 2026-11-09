@@ -181,3 +181,8 @@ färskhetsgränsen; completed är ingen ny verifiering av PR-kod, drift eller m�
 faktisk skapad, oförändrad och uppdaterad botkommentar. Inga scopes, workflows,
 kontrakt, databasanrop eller credentials ändras av denna presentationsrättning.
 Råa modellnamn, orsaker, resultat, statussträngar och nycklar är fortsatt dolda.
+
+Vid upprättandet av denna rättning är själva läsningen och publiceringen återställda.
+Utfallsprojektionen i PR #689 är byggd och provad med 51 riktade tester samt den
+SHA256-verifierade verkliga artefakten ovan; den ska inte beskrivas som driftsatt
+före eget grönt CI-kvitto, normal merge och återläst botkommentar från nya main.
