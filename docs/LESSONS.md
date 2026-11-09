@@ -782,3 +782,8 @@ Vid avstämning av äldre SQL: jämför avvikande kroppar med senare definitione
 
 - Jämför övergångsregler med aktuella ägarbeslut, inte bara dokumentets inledning. Rätta vem som samordnar/granskar utan att utöka mandat eller ändra C-listan. Äldre frysta agentpekare ska markeras, inte användas som tillstånd.
 - När ett historiskt dokument flyttas ändras basen för relativa länkar. Behåll arkivkopian orörd och länka läsaren till en verifierad oföränderlig originalversion på rätt plats. Kontrollera varje relativt mål i just den revisionen; en aktuell fil på main bevisar inte ett historiskt länkmål.
+
+2026-11-09, veckopunkt5/229: ta med schema-prefix när CREATE OR REPLACE-kroppar
+söks i senare källor.252 deklarerar självtestet som public.zeus_selftest_byggorder_budget_229;
+en parser som bara söker oprefixat namn missar korrekt match. Jämför också
+uttryckliga rollvillkor separat från hela historiska ACL-kedjan.

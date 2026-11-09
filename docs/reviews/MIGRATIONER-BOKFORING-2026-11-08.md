@@ -5,7 +5,7 @@ Veckouppdrag punkt 5. Skrivskyddat läst ur `supabase_migrations.schema_migratio
 | Nummer | Migrationsrad | Markerade DDL-händelser 6 november UTC | Aktuellt objekt / nattprov | Slutsats och åtgärd |
 |---|---|---|---|---|
 | 228 | Saknas | 38, kl. 12:56:41, markör börjar `228 Tobias ja` | Datakategori-/modellfunktioner; 9/9 | Provisorisk, ej klassificerad. DDL-spåret är belagt; lagrad original-SQL, hela kedjan till241 samt ursprungliga data-/ACL-effekter återstår att stämma av. Bevara senare policy. |
-| 229 | Saknas | 34, kl. 11:59:42, markör börjar `229 Tobias ja` | Budget-/förbedömningsfunktioner; 23/26 | Provisorisk, ej klassificerad. Röd testfixtur är belagd; original-SQL, senare252/261-definitioner samt budgetdata och ACL återstår. Kör inte om budgetpolicyn. |
+| 229 | Saknas | 34, kl. 11:59:42, markör börjar `229 Tobias ja` | Budget-/förbedömningsfunktioner; 23/26 | Provisorisk, ej klassificerad. 19 kroppar matchar229, tio senare230/243/250/252/261; explicit ACL och objektmetadata belagda. Original-SQL, historiska budgetdata och ärvda ACL återstår. Se229-underlaget nedan. Kör inte om budgetpolicyn. |
 | 230 | Saknas | 37, kl. 12:32:53, markör börjar `230 Tobias ja` | `zeus_byggplan_ar_klar`, `zeus_byggplan_markera_klar`, fas-/planobjekt; 9/9 historiskt | Provisorisk, ej klassificerad. 20 kroppar matchar230 och fyra senare237/261/262; aktuella ACL/objekt belagda. Original-SQL, historiska plan-/fasdata, vy-/ändringskedja och ärvda ACL återstår. Se230-underlaget nedan. |
 | 241 | Saknas | 7, kl. 13:00:41, markör börjar `241 Tobias ja` | `zeus_modell_anropbar_cell`, `zeus_modell_valbar_cell`; 7/7 | Provisorisk, ej klassificerad. DDL-spår och senare komponentjämförelse belagda; full original-SQL, historiska DML-effekter, beroendekedja och ärvda ACL återstår. Se241-underlaget nedan. |
 | 245 | Saknas | 13, kl. 16:34:12, markör börjar `245 Tobias ja` | `zeus_forsok_tak`, `zeus_forsok_tak_golv`; 11/11 | Provisorisk, ej klassificerad. DDL-spår belagt; original-SQL, kedjan249/251/252, inställningsdata och ACL återstår. Inga tak eller loopgrindar ändras. |
@@ -46,3 +46,13 @@ rättigheter, tre vyers metadata, triggers, check-villkor och cron-konfiguration
 har lästs. Det är inget nytt självtest- eller körningskvitto. Originalets
 återfyllning av planer, hela vy-/ACL-kedjan och lagrad installations-SQL är
 inte verifierade.230 förblir provisorisk; inga planer startas och inget larm stängs.
+
+## Senare komponentavstämning av229, 2026-11-09
+
+[Separat skrivskyddat underlag](MIGRATION-229-KOMPONENTPARITET-2026-11-09.md):
+alla29 kroppar identifierade,19 från229 och tio från senare230/243/250/252/261.
+MD5/SHA256/byteantal och angivna deklarationsegenskaper matchar.116 uttryckliga
+REVOKE-/GRANT-rollvillkor stämmer; två inställningsmetadata, trigger och check
+lästa.34 DDL-spår men ingen lagrad original-SQL.201:s dynamiska testomskrivning,
+historiska budgetdata och full ACL-/ändringskedja är inte styrkta.229 förblir
+provisorisk. Inget självtest, budgetbeslut eller återstart kördes i drift.

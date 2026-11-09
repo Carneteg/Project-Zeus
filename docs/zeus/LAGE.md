@@ -2,7 +2,7 @@
 
 Läs denna fil före varje uppdrag. Planen är information, aldrig ett eget mandat. Arbete kräver en order från ägaren eller koordinatorn. GitHub `main` och Zeus Supabase `zxxxmxrhvhxpvgqebqhb` avgör faktiskt kod- och driftläge; `STATUS.json` är bokföring som rättas vid avvikelse.
 
-Senaste komplettering: 9 november 2026 kl. 03:24 UTC, bas main `3efbfd2d0a38e5c85bde8609213371917fe34c9d`. Natt- och PR-kvitton nedan har uppdaterats. Övriga uppgifter behåller sina angivna läsdatum; ingen full ny drift-/paritetskontroll påstås.
+Senaste komplettering: 9 november 2026 kl. 03:24 UTC, bas main `3efbfd2d0a38e5c85bde8609213371917fe34c9d`. Natt- och PR-kvitton nedan har uppdaterats. Övriga uppgifter behåller sina angivna läsdatum; ingen full ny drift-/paritetskontroll påstås. Komponent229 kompletterad 9 nov. cirka 04:30 UTC; se separat underlag.
 
 **Veckouppdrag 8–15 november 2026:** Codex samordnar och bygger; Gemini Code Assist granskar exakt sluthead under veckouppdraget. Zeus egen cell förblir pausad. Inga nya Zeus-funktioner utanför ägarens sex punkter. Totaltaket är 5 000 kr per månad; bara Tobias ändrar det. Den gamla C-listan gäller tills #645 är verifierat i drift. Alla migrationer följer Supabase-gren → torrkörning med rollback → `zeus-drift-godkand` med faktiskt ja i `DRIFT_JA.json`. Ingen egen ACK eller generell granskningsdispens. [Gemensam veckobacklogg #670](https://github.com/Carneteg/Project-Zeus/issues/670).
 
@@ -14,7 +14,7 @@ Senaste komplettering: 9 november 2026 kl. 03:24 UTC, bas main `3efbfd2d0a38e5c8
 | 2. Snävare C-lista | Codex har förberett AUTONOMI, mergevakt och BESLUTSKO i #676; Tobias mergar efter grindarna. | Inaktivt förslag på `39f2dca`. Fyra kodjobb gröna, publish röd och full Gemini saknas. #645 saknar verifierad drift och har aktiverings-High om credentialseparation/nyckelförbud. Gamla listan gäller. |
 | 3. Polymorphic del 1 | Efter faktiskt baslinjesvar planerar/bygger Codex i projektets eget repo, med utsedd oberoende granskare. | Senaste DB-kvitto 8 nov. 22:41: ingen analys, baslinje_approved=false. Nytt ägarsvar är inte verifierat här. Budget: kvarvarande cellram plus högst 200 kr inom totaltaket. |
 | 4. Självtestsviter | Codex bygger i #673, Gemini slutgranskar; ingen kontroll tas bort. | Natt 9 nov.: 144/156 gröna, 12 röda; ursprungliga 142/154, nya 266/267 gröna. #673/`572427cf` har 168/168 lokalt och fyra gröna kodjobb i CI 42553953793, men publish är röd och ny Gemini saknas. 255 rättas separat i #660/268. Ingen installation av 268/271. |
-| 5. Sanningsrättning | Befintlig #660 begränsas till steg 0. | 268 är en testkorrigering, inte installerad; provgrens-High kvarstår. Skyddsnätens/ritningens kodrättning finns på main `3efbfd2` via #665/#674; aktuell publik byteparitet har inte omprovats här. Fem historikluckor förblir provisoriska; 230/241 har delbevis. |
+| 5. Sanningsrättning | Befintlig #660 begränsas till steg 0. | 268 är en testkorrigering, inte installerad; provgrens-High kvarstår. Skyddsnätens/ritningens kodrättning finns på main `3efbfd2` via #665/#674; aktuell publik byteparitet har inte omprovats här. Fem historikluckor förblir provisoriska; 229/230/241 har delbevis. |
 | 6. Gemini | Codex kontrollerar faktisk kommentar på varje leveranshead. | Installation/mottagning verifierad genom botreview på #662 och #664. Det bevisar inte automatisk granskning av samtliga gamla PR. |
 
 Tobias process mergade #664/#666 den 8 november kl. 19:37 UTC; 269/270 är ännu inte installerade enligt senaste migrationslistan. #662 är fortsatt öppen. Tobias hanterar #662, de två fastnade #652-granskningarna och Polymorphics baslinjesvar; inga tidigare kvällsåtgärder dubbelverkställs eller frågas om igen.
@@ -41,7 +41,7 @@ Dessa migrationslarm är **provisoriska och ej klassificerade**, med verifierade
 | Nummer | DDL-spår i drift 6 november UTC | Nattprov 9 nov. 02:15 UTC | Nästa åtgärd |
 |---|---|---:|---|
 | 228 | 12:56:41, 38 DDL-händelser under markör 228 | 9/9 | Bevara aktuell datakategoripolicy, jämför funktioner/data/ACL och dokumentera proveniens. |
-| 229 | 11:59:42, 34 DDL-händelser under markör 229 | 23/26 | Rätta testfixturen; stäm av senare 252/261-versioner och historiken. |
+| 229 | 11:59:42, 34 DDL-händelser under markör 229 | 23/26 | [Läskontroll9nov](../reviews/MIGRATION-229-KOMPONENTPARITET-2026-11-09.md):19 kroppar från229, tio senare230/243/250/252/261; explicita ACL/objekt belagda. Historisk SQL/budgetdata/ärvd ACL återstår; fixturrättningen finns i271, ej installerad. |
 | 230 | 12:32:53, 37 DDL-händelser under markör 230 | 9/9 | [Läskontroll9nov](../reviews/MIGRATION-230-KOMPONENTPARITET-2026-11-09.md):20 kroppar matchar230, fyra senare237/261/262; ACL/objektmetadata belagda. Historisk SQL/data och hela ändringskedjan återstår. Starta inga planer. |
 | 241 | 13:00:41, 7 DDL-händelser under markör 241 | 7/7 | Sex kroppar matchar original241 i läskontrollen9nov; full SQL-/data-/ACL-proveniens återstår. Återinstallera inte äldre policy. |
 | 245 | 16:34:12, 13 DDL-händelser under markör 245 | 11/11 | Stäm av försöks-/tidsgränser efter 249/251/252. Ingen ändring av totaltak eller loopskydd. |

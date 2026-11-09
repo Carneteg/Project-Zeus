@@ -548,4 +548,4 @@ Skrivägare root enligt #143/6729354763 på befintliga660. Endast dokumentations
 
 Root ensam skrivägare enligt #143/6730105084, bas660/de508040 och main3efbfd2. Skrivskyddad katalogjämförelse:20 av24 kroppar matchar230, fyra matchar senare237/261/262, samtliga med MD5/SHA256/byteantal och rätt deklaration. Aktuella ACL/triggers/vymetadata/cron/check-villkor lästa;37 DDL-spår, men lagrad original-SQL och historiska återfyllningsdata saknas. Rapport+referenser och denna lärdom är enda egna diffen.230 behålls provisorisk. Inga applikationsfunktioner/självtester/planer körda i produktion, inga schema-/budget-/nyckeländringar eller kostnadsåterförsök. Ny head kräver egen CI och faktisk Gemini; ingen egen ACK/merge. Chatt/CI-kostnad okänd, inga nya modelluppdrag.
 
-9nov/#660: roller/arkiv, kvitto #143/6731519827; CI/Gemini återstår, kostnad okänd.
+9nov/660:229-underlag #143/6732256016;19+10 kroppar,116 ACL; CI/Gemini/kostnad okända.
