@@ -1720,6 +1720,27 @@ def ask_agent(goal, history, task_state):
     if effort:
         request["output_config"] = effort
 
+    # A baseline is a read-only report from frozen excerpts. With auto tool
+    # choice, a full report can become an unsaved text response followed by
+    # another costly attempt at the same report. Submit through finish_task;
+    # normal completion verification and DB citation/owner gates still apply.
+    if re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\]", goal):
+        request["tools"] = [t for t in request["tools"] if t["name"] == "finish_task"]
+        request["tool_choice"] = {
+            "type": "tool", "name": "finish_task", "disable_parallel_tool_use": True,
+        }
+        request["system"].append({"type": "text", "text": (
+            "Baslinjerapport: lämna ett enda finish_task-anrop. Hela summary, "
+            "inklusive JSON, ska rymmas inom 12 000 tecken. Behåll alla obligatoriska "
+            "fält och deras schema; använd korta texter, ett kort ordagrant citat "
+            "per påstående och minsta tillåtna antal poster per lista. Behåll exakt "
+            "tre action_plan-steg och minst tre gapsteg. Återge inte hela källfiler "
+            "eller långa kodblock. Läs ägarens utvecklingsdokument i utdragen före "
+            "egna förslag och skilj deras krav från vad kod och tester faktiskt "
+            "bevisar. En länk utan läst innehåll är inte ett läst underlag. "
+            "Hitta aldrig på saknade källor, avsikter eller uppnådda resultat."
+        )})
+
     response = _model_client().messages.create(**request)
 
     _track_usage(response)
