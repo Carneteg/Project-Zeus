@@ -1,5 +1,6 @@
 """Run the actual pulse publisher with a closed, synthetic GitHub transport."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import unittest
@@ -11,6 +12,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const fixture = JSON.parse(fs.readFileSync(0, 'utf8'));
 const writes = [], logs = [];
+let commentRead = 0;
 const sandbox = {
   process: {env: {GH_TOKEN: 'synthetic-pulse-test', GITHUB_REPOSITORY: 'fixture/repo'}, exit: () => {throw Error('exit');}},
   console: {log: s => logs.push(s), error: s => logs.push(s)}, Date,
@@ -31,7 +33,11 @@ const sandbox = {
       data = fixture.checks[sha];
     } else if (path === '/repos/fixture/repo/actions/runs') data = {workflow_runs: fixture.main || []};
     else if (path === '/search/issues') data = {items: [{number:503, title:'Koordinatorns puls'}]};
-    else if (path === '/repos/fixture/repo/issues/503/comments') data = [{id:17, body:fixture.previous || '<!-- zeus-koordinatorpuls -->'}];
+    else if (path === '/repos/fixture/repo/issues/503/comments') {
+      data = fixture.comments_by_read && commentRead < fixture.comments_by_read.length
+        ? fixture.comments_by_read[commentRead] : [{id:17, body:fixture.previous || '<!-- zeus-koordinatorpuls -->'}];
+      commentRead++;
+    }
     else throw Error('unexpected read ' + path);
     return {ok: true, json: async () => data};
   }
@@ -62,7 +68,6 @@ class PulseTests(unittest.TestCase):
     def publish(self, states, **extra):
         fixture = {'prs': [pr(n) for n in states], 'checks': {str(k): v for k, v in states.items()}, **extra}
         # Node's real fetch/process are never exposed to the repository script.
-        import os
         result = subprocess.run(['node', '--input-type=module', '-e', HARNESS],
                                 input=json.dumps(fixture), text=True, capture_output=True,
                                 env={**os.environ, 'PULSE_SCRIPT': str(SCRIPT)}, timeout=15, check=True)
@@ -88,11 +93,12 @@ class PulseTests(unittest.TestCase):
     def test_empty_partial_and_unrecognized_results_remain_unknown(self):
         report = self.publish({1: checks(), 2: checks(run_state('success'), total=101),
                                3: checks(run_state(None)), 4: checks(run_state('future_status')),
-                               5: {'check_runs': [run_state('success')]}})
+                               5: {'check_runs': [run_state('success')]},
+                               6: None, 7: checks(None)})
         self.assertIn('0 utan fel i l\u00e4sta kontroller', report)
-        self.assertIn('5 med ok\u00e4nt kontrollunderlag', report)
+        self.assertIn('7 med ok\u00e4nt kontrollunderlag', report)
         self.assertIn('### Ok\u00e4nt kontrollunderlag', report)
-        for n in range(1, 6):
+        for n in range(1, 8):
             self.assertIn(f'| #{n} |', report)
         self.assertFalse(any('har inga fel' in w['body'] for w in self.result['writes']))
 
@@ -109,16 +115,30 @@ class PulseTests(unittest.TestCase):
         self.assertIn('0/1 lyckade', report)
 
     def test_main_pending_and_empty_slice_are_unknown_not_red(self):
-        report = self.publish({1: checks()}, main=[{'event': 'push', 'name': 'pending push',
-                            'conclusion': None, 'created_at': '2026-11-09T16:00:00Z'}])
+        report = self.publish(
+            {1: checks()},
+            main=[{'event': 'push', 'name': 'pending push', 'conclusion': None,
+                   'created_at': '2026-11-09T16:00:00Z'}])
         self.assertIn('P\u00e5g\u00e5r eller ok\u00e4nt utfall: pending push', report)
         self.assertFalse(any(w['method'] == 'POST' for w in self.result['writes']))
         report = self.publish({1: checks()})
         self.assertIn('CI p\u00e5 aktuell main \u00e4r inte verifierad', report)
 
+    def test_invalid_comment_reads_never_duplicate_or_overwrite(self):
+        valid = [{'id': 17, 'body': '<!-- zeus-koordinatorpuls -->'}]
+        for replies in ([None], [[{'id': 17}]], [valid, None], [valid, [None]]):
+            with self.subTest(replies=replies):
+                fixture = {'prs': [pr(1)], 'checks': {'1': checks(run_state('success'))},
+                           'comments_by_read': replies}
+                result = subprocess.run(['node', '--input-type=module', '-e', HARNESS],
+                                        input=json.dumps(fixture), text=True, capture_output=True,
+                                        env={**os.environ, 'PULSE_SCRIPT': str(SCRIPT)}, timeout=15, check=True)
+                data = json.loads(result.stdout)
+                self.assertIn('kommentarer kunde inte verifieras', data['error'])
+                self.assertEqual(data['writes'], [])
+
     def test_transport_error_produces_no_published_success(self):
         fixture = {'prs': [pr(1)], 'checks': {'1': checks(run_state('success'))}, 'http_error': 403}
-        import os
         result = subprocess.run(['node', '--input-type=module', '-e', HARNESS],
                                 input=json.dumps(fixture), text=True, capture_output=True,
                                 env={**os.environ, 'PULSE_SCRIPT': str(SCRIPT)}, timeout=15, check=True)

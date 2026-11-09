@@ -25,6 +25,14 @@ async function api(path, opts = {}) {
   return r.json();
 }
 
+// Felaktig kommentarsläsning får inte tolkas som att botkommentaren saknas.
+function pulsKommentarer(svar) {
+  if (!Array.isArray(svar) || svar.some(c => !c || typeof c.body !== 'string')) {
+    throw new Error('Pulsjournalens kommentarer kunde inte verifieras; ingen kommentar skrivs.');
+  }
+  return svar;
+}
+
 function alder(iso) {
   const h = Math.round((Date.now() - Date.parse(iso)) / 3600000);
   if (h < 1) return 'nyss';
@@ -34,19 +42,19 @@ function alder(iso) {
 
 async function prStatus(pr) {
   const checks = await api(`/repos/${OWNER}/${NAME}/commits/${pr.head.sha}/check-runs?per_page=100`);
-  const rader = Array.isArray(checks.check_runs) ? checks.check_runs : [];
-  const avslutade = rader.filter(c => c.status === 'completed');
+  const rader = (checks && Array.isArray(checks.check_runs)) ? checks.check_runs : [];
+  const avslutade = rader.filter(c => c && c.status === 'completed');
   const kändaSlut = ['success', 'skipped', 'neutral', ...FELSLUT];
   // Ett tomt, trunkerat eller okänt svar bevisar aldrig grönt kontrollunderlag.
-  const okänd = rader.length === 0 || checks.total_count !== rader.length
-    || rader.some(c => c.status === 'completed' ? !kändaSlut.includes(c.conclusion)
-      : !['queued', 'in_progress', 'waiting', 'pending', 'requested'].includes(c.status));
+  const okänd = !checks || rader.length === 0 || checks.total_count !== rader.length
+    || rader.some(c => !c || (c.status === 'completed' ? !kändaSlut.includes(c.conclusion)
+      : !['queued', 'in_progress', 'waiting', 'pending', 'requested'].includes(c.status)));
   return { antal: rader.length,
     gröna: avslutade.filter(c => c.conclusion === 'success').length,
     hoppade: avslutade.filter(c => c.conclusion === 'skipped').length,
     neutrala: avslutade.filter(c => c.conclusion === 'neutral').length,
     röda: avslutade.filter(c => FELSLUT.includes(c.conclusion)).length,
-    väntar: rader.filter(c => c.status !== 'completed').length,
+    väntar: rader.filter(c => c && ['queued', 'in_progress', 'waiting', 'pending', 'requested'].includes(c.status)).length,
     okänd };
 }
 
@@ -106,7 +114,7 @@ async function main() {
   // Läs förra pulskommentaren för att se om något väsentligt ändrats
   let förraListade = new Set();
   if (issue) {
-    const kommentarer = await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments?per_page=100`);
+    const kommentarer = pulsKommentarer(await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments?per_page=100`));
     const fast = [...kommentarer].reverse().find(c => c.body.includes(MARKOR));
     if (fast) {
       for (const m of fast.body.matchAll(/\| #(\d+) \|/g)) förraListade.add(Number(m[1]));
@@ -123,7 +131,7 @@ async function main() {
   }
 
   // Uppdatera eller skapa den fasta pulskommentaren
-  const kommentarer2 = await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments?per_page=100`);
+  const kommentarer2 = pulsKommentarer(await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments?per_page=100`));
   const befintlig = [...kommentarer2].reverse().find(c => c.body.includes(MARKOR));
   if (befintlig) {
     await api(`/repos/${OWNER}/${NAME}/issues/comments/${befintlig.id}`, { method: 'PATCH', body: JSON.stringify({ body: md }) });

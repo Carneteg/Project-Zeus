@@ -30,19 +30,22 @@ HTTP-fel avbryter före någon rapportskrivning om checkläsningen misslyckas. I
 
 ## Verifiering
 
-Fem nya nätfria funktionstester kör hela verkliga rapportören i Node med en strikt simulerad fetch.
+Sex nya nätfria funktionstester kör hela verkliga rapportören i Node med en strikt simulerad fetch.
 Endast testets fasta GitHub-läsningar och kommentarsmål accepteras. Skriptets processmiljö innehåller
 bara syntetisk identitet; verklig fetch/process exponeras inte. Testerna omfattar rapport och notiser,
 null/nya slutsvar, saknad total_count, tomt/trunkerat underlag, success/skipped/neutral, fel/avbrott,
-pågående jobb och HTTP403 utan publicerad framgång. Alla fem passerar. Tre av samma tester körda
+pågående jobb och HTTP403 utan publicerad framgång. Alla sex passerar. Ogiltiga kommentarssvar stoppar före skrivning, även vid andra läsningen;
+de tolkas aldrig som frånvaro av botkommentaren eller tillstånd att skapa en dubblett. Tre av samma tester körda
 mot oförändrad bas faller som förväntat, utan transport-/harnessfel.
 
 Intern kodanalys: inga nya endpoints eller dataåtkomster; rapporten kan inte utfärda PR-ACK, merga,
 starta modeller eller ändra drift. Säkerhets-/negativa prov är de okända svaren och HTTP403-fallet ovan.
 Syntax och whitespace kontrolleras. Omvänd patch provas i en separat temporär kopia:
 rapportören ska återställas byteexakt till basen och de två nya filerna ska försvinna. Fulla tester och exakt-head-CI bokförs i PR-kvittot; ett lokalt
-simulerat prov är inte GitHub-liveverifiering. Ingen annan AI-modell har beställts i detta byggscope;
-oberoende review får bara redovisas om ett faktiskt kvitto tillkommer.
+simulerat prov är inte GitHub-liveverifiering. Gemini Code Assist lämnade faktisk review5829089638 på första headbcd2e791, endast Medium.
+Null-svar, kommentarsform och teststil har därefter rättats; kommentarsförslaget att ersätta
+felaktigt svar med tom lista används inte eftersom det kunde skapa dubbletter. Ny head kräver
+egen CI och får inte ärva första headens review. Granskningskostnad okänd.
 
 ## Införande och återställning
 
