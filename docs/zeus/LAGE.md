@@ -40,7 +40,7 @@ Dessa migrationslarm är **provisoriska och ej klassificerade**, med verifierade
 |---|---|---:|---|
 | 228 | 12:56:41, 38 DDL-händelser under markör 228 | 9/9 | Bevara aktuell datakategoripolicy, jämför funktioner/data/ACL och dokumentera proveniens. |
 | 229 | 11:59:42, 34 DDL-händelser under markör 229 | 23/26 | Rätta testfixturen; stäm av senare 252/261-versioner och historiken. |
-| 230 | 12:32:53, 37 DDL-händelser under markör 230 | 9/9 | Stäm av plan-/fasobjekt och utred installationsvägen utan att starta planer. |
+| 230 | 12:32:53, 37 DDL-händelser under markör 230 | 9/9 historiskt | [Läskontroll9nov](../reviews/MIGRATION-230-KOMPONENTPARITET-2026-11-09.md):20 kroppar matchar230, fyra senare237/261/262; ACL/objektmetadata belagda. Historisk SQL/data och hela ändringskedjan återstår. Starta inga planer. |
 | 241 | 13:00:41, 7 DDL-händelser under markör 241 | 7/7 | Sex kroppar matchar original241 i läskontrollen9nov; full SQL-/data-/ACL-proveniens återstår. Återinstallera inte äldre policy. |
 | 245 | 16:34:12, 13 DDL-händelser under markör 245 | 11/11 | Stäm av försöks-/tidsgränser efter 249/251/252. Ingen ändring av totaltak eller loopskydd. |
 
