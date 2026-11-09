@@ -36,6 +36,55 @@
       "content_sha": "d7d2d23ab0273545eece47d7ebd18cf5b4677a5d",
       "commit": "5a4478f7c6de2d021b55c27e0e7a5c500951c16e",
       "readback": true
+    },
+    {
+      "file": "M3_A_SUPERPOWERS_ORCA.md",
+      "sha256": "ab7c64cc130b26e8c9d3dcb090e198ee45264d5f3fe93161f46d2597da8f4f19",
+      "content_sha": "9e3d6cd0f1c43fe249e75b8912cdb4e8cf530a47",
+      "commit": "b9f83962e7a612a5fcaeda0a3fcfcc7f2d9384a0",
+      "readback": true
+    },
+    {
+      "file": "M3_B_LANGGRAPH_DIFY.md",
+      "sha256": "e1e4d4592c9f810c3610a6cd758c82c254aec2c67bf7855666bdf7486d7a3efc",
+      "content_sha": "a0b0a8c6494dfd6acabc0fbf413139b684a8edf0",
+      "commit": "7c343f8c39966bf733552f8a843949ba22dcd981",
+      "readback": true
+    },
+    {
+      "file": "M3_C_APIS_N8N.md",
+      "sha256": "0cf9dd862dfc283ca0380928ce7ef92c39a64a07e9366c5ff01f6114f1e63d32",
+      "content_sha": "c93cf6af8f6ee5f6f25ba91255078c94719f52c6",
+      "commit": "f732039ad4b1df07e2b88f4a62d8883598a1bd23",
+      "readback": true
+    },
+    {
+      "file": "M2_PAPERCLIP_ANALYSIS.md",
+      "sha256": "8cdf23ae34eda63365f9db0d13f665333deaf7d857a1f9cb929a41d27b1d7bf9",
+      "content_sha": "f7bef239d868ccb6abe1ec655260d63d35583a7a",
+      "commit": "7b039efdd04134c88f9ec55d730c974e7ec5efc2",
+      "readback": true
+    },
+    {
+      "file": "M3_REPOSITORY_REVIEWS.md",
+      "content_sha": "40c0bd2be20c3a4a0ec9288fdaf1b6f13b4cfd6a",
+      "commit": "35c72ef881dbfaa59574d2d837ec7e8f6bf02b33",
+      "readback": true,
+      "sha256": "8e1e35c7b4710693adbac168d84722f4712bc39e46fe3b38fe2193f0d78eb63f"
+    },
+    {
+      "file": "M4_ARCHITECTURE_COMPARISON.md",
+      "content_sha": "24f52c0c043d427fe4be1b4c651411d091cb2d68",
+      "commit": "b75b309c05872c9dc771c448fff8ddbab939db3b",
+      "readback": true,
+      "sha256": "3b94708ce20effb2cb57011c9be34bf92bee85cdaf2140b02b4c5a19b5ca5448"
+    },
+    {
+      "file": "M5_REUSE_PRIORITIES.md",
+      "content_sha": "a305cfebaf2440a2c52dac35c18fa80daffe8142",
+      "commit": "6c4edf06f92813ce7cd619c824aac10629b20a74",
+      "readback": true,
+      "sha256": "b8fff04b4a0ad56eff00011dca8b26bc30f9d41a8e8679e176a6343d4d278473"
     }
   ]
 }
