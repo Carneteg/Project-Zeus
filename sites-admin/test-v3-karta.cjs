@@ -64,6 +64,9 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
     'KARTA.migration i v3/src/js/56-karta.js ska vara ' + senaste + ' (senaste i drift); uppdatera ritningen i samma kvitto');
   assert(/^\d{4}-\d{2}-\d{2}$/.test(s.ctx.KARTA.datum), 'kartan har ett datum');
   assert.equal(typeof s.ctx.BYGGDA.karta, 'function', 'vyn är registrerad');
+  const kvalitetslage = vm.runInContext("kartaKortLage(KARTA.nat.find(x=>x.k==='tva-nycklar'), {audit:{data:[{kontroll:'nycklar',lage:'ok',bevis:'nycklar fungerar'}]}}).lage", s.ctx);
+  assert.equal(kvalitetslage.niva, 'info', 'friska nycklar är inget bevis för verifierad kvalitet');
+
   const r = s.ctx.RUTTER.find((x) => x.id === 'karta');
   assert(r && r.niva === 'global' && r.etikett === 'Zeus just nu', 'Zeus just nu ligger under Global');
 

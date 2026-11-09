@@ -215,17 +215,17 @@
     "265",
     "266",
     "267",
-    "272"
+    "272",
+    "273",
+    "274",
+    "275",
+    "276"
   ],
   "ej_i_drift": [
     "131",
     "222",
     "269",
-    "270",
-    "274",
-    "275",
-    "276",
-    "273"
+    "270"
   ],
   "driftordning": {
     "129": "Ursprungliga 129 struken 2026-11-05 (Tobias: \"okey, städa migrationerna\"); filen ligger i supabase/migrations/strukna/ som historik och körs aldrig. Kolumnerna cache_las_tokens och cache_skriv_tokens finns redan i drift sedan 2026-10-26 (Supabase-migration 20261026051246 / repair_vaxel_cache_columns_129) och 129:s uppdateringsgrind är ersatt av 146, 163 och 164. 129_repair_vaxel_cache_columns.sql har samma satser som den driftsatta reparationen (bara kommentaren överst skiljer); den är inte idempotent och ska inte köras igen.",
@@ -332,9 +332,9 @@
     "270": "Kräver 237/265. Stoppvakten gör saknad rapport till en synlig ägarfråga, reparerar en saknad Proceed-fråga för befintlig rapport, och endast riktigt ägar-ja beställer ny baslinje via befintlig ägarfunktion. Ingen modellstart vid installation. Gemini-granskning, full CI, Supabase-gren, rollback-prov och Tobias drift-ja krävs. Ej installerad.",
     "272": "Befintlig Cockpits tre väntelägen. Återanvänder infoärenden och osvarade manuella mergefrågor via smal service_role-RPC. Kräver 253. Inga mandat, RLS-policyer, nycklar, budget eller arbetsförsök ändras. Nyckelfri GitHub-läsning verifierar fyra obligatoriska CI-kontroller och Geminis faktiska exakta head. Skyddad merge sker manuellt av Tobias; godkännandets svar skrivs aldrig av synken. Saknat köärende återskapas först med färdigt underlag; befintligt ja återanvänds bara för samma head. Resultat verifieras mot merge-commitens CI, aldrig mot enbart merged_at. Gemini och full CI, Supabase-gren, rollback-torrkörning, ägarmerge och drift-ja krävs. Ej installerad. Driftsatt 2026-11-09 05:34 UTC av zeus-drift-godkand med Carneteg ja i supabase/migrations/DRIFT_JA.json, run 42567985710, från main 3efbfd2d, som Supabase-migration 20261109053404 / 272_cockpit_atgarder. Markör zeus.drift_ja: '272 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 42567985710'. Lagrad md5 724504b47fecba571eedeecfc1305d19 = markörraden plus filen utan sista radbrytning. Torrkörning: rader: *** 1 *** 0 *** / zeus_selftest_cockpit_atgarder_272 2/2. Självtest i drift: zeus_selftest_cockpit_atgarder_272 2/2. Advisors 15/0/155/1. Kvitto: docs/reviews/MIGRATION-272-DRIFT-2026-11-09.md. DDL-vakten (253) gjorde körningen till ett incidentärende: inget gällande ja på drift_migration.",
     "039": "Driftsatt 2026-11-06 kl. 05:21 UTC tillsammans med 234 (direkt efter). Lagrad md5 b03ff1212089205fbf46a90f13318930 (md5 över filen utan avslutande radbrytning; markörraden ligger före i lagrad SQL).",
-    "274": "Förberedd i #681. Riskbaserad kvalitet681-v1 ersätter enbart AI-ACK i mergevakt246 och Cockpit272; gamla C-listan, CI, säkerhetsfynd, källbindning, idempotens och ägarbeslut kvarstår. Kritisk risk kräver isolerad provning/rollback och uttryckligt ägarbeslut. Övriga modellvals-/worker-/leveranskedjor kvarstår tills motsvarande verifieringsbevis införts. Ej installerad; Supabase-gren och rollback-/driftgrindar återstår.",
-    "275": "Kandidat i #681/#682, ej installerad. Typad intern deterministisk verifiering i befintligt kvittoregister; historiska AI-poster och FK-bindningar bevaras. Full commit/claim/kravversion/hash/filslista och ALLA kriteriebevis krävs. Ingen AI-leverantör/modell eller oberoende påstås för intern metod. Gamla negativa utfall får inte skrivas över. Kritisk risk och automatisk runtimekoppling är inte aktiverade. Supabase-gren, rollback-prov och gällande ägar-/driftgrindar återstår.",
-    "276": "Kandidat i #681/#682 efter275, ej installerad. Valfri AI-granskare före byggstart och i operativ export; valbar byggare, klass, mandat, budget, nödstopp och försöksgränser består. Ingen automatisk leverans-/mergekvittens. Historiska revieweruppgifter bevaras. Prov mot Supabase-gren, rollback och gällande ägar-/driftgrindar återstår.",
-    "273": "C-listad. Beständiga modellanslutningar, återprov och verifierat reservövertagande. Kräver befintlig molnkö, oberoende granskning på exakt head, grön CI, isolerad Supabase-gren och rollback-prov före ägarens drift-ja. Befintlig budget och mandat gäller. Ej installerad. Advisors väntas bli 20/0/157/1 från 15/0/155/1. Verifierad delta: fem privata RLS-tabeller utan direktpolicy (+5 INFO) och två ägar-/sessionsskyddade authenticated SECURITY DEFINER-RPC:er (+2 WARN); ingen ERROR eller annan lint tillåts. Källbevis: docs/reviews/ADVISOR-273-692-2026-11-09.md; kombinerat isolerat273–276-prov i tests/db/advisor_delta_273_276.sql."
+    "274": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109124354 / 274_riskbaserad_kvalitet. Lagrad SQL md5 66882ef1ea97906e5c6b83970ced57d2 (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: 274 6/6; 246 6/6; 272 2/2. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md.",
+    "275": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109124932 / 275_intern_verifiering. Lagrad SQL md5 1978362db039a067a11a656b9a6dffe8 (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: 275 2/2. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md.",
+    "276": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109125107 / 276_granskare_valfri_fore_bygge. Lagrad SQL md5 38cbaaafecb85978e3b68f382554dcb8 (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: modellval 8/8; anropbar 8/8; 276 12/12. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md.",
+    "273": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109123941 / 273_modellanslutning_aterprov. Lagrad SQL md5 e30ed54c4738eb1682f73eba9a4ff1ee (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: 273 12/12. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md. Advisors väntas bli 20/0/157/1 från 15/0/155/1."
   }
 }

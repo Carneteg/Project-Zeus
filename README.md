@@ -11,17 +11,17 @@ finns i det befintliga referensregistret; inga kandidater är importerade eller
 prov från återstående driftkrav. Scoutens #559 och självbyggets vakt återanvänds;
 ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
 
-> **Utredningsunderlag, testgren 2026-11-09 (ej driftsatt):** Rättningen under #688 binder
+> **Utredningsunderlag, mergat för molnkörning 2026-11-09:** Rättningen under #688 binder
 > mergeutredningens kod och diff till incidentens exakta PR och merge-SHA. En färdig rapport
 > betyder inte verifierad leverans. Saknat underlag ger VÄNTA utan ett blint modellförsök.
-> Se [avgränsning och verifiering](docs/specs/UTREDNING-UNDERLAG.md). Merge och drift återstår;
+> Se [driftkvittot](docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md). #692 är mergad; DB273–276 och Växeln23 är installerade;
 > #652:s revisionsavvikelse är öppen. Ägaren har nu beställt merge/drift av kontrollerade leveranser.
 
-> **Leverantörsfel, byggd rättning 2026-11-08 (ej driftsatt):** Växeln bevarar saldofel (402), nyckelfel
+> **Leverantörsfel, installerad rättning 2026-11-09:** Växeln bevarar saldofel (402), nyckelfel
 > (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
 > utredningsförsök vid dessa säkra avvisningar; befintligt databassvep väljer nästa modell inom samma
-> försöksgräns. Vanliga 429-fel behåller ordinarie väntande återförsök. Merge, oberoende granskning,
-> publicering av Växeln och nytt liveprov återstår. Inga krediter fylls på och inga nycklar ändras.
+> försöksgräns. Vanliga 429-fel behåller ordinarie väntande återförsök. Merge och publicering av Växeln är genomförda;
+> nytt betalt liveprov är inte utfört. Inga krediter fylls på och inga nycklar ändras.
 
 > **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 5 000 kr i månaden (ägarbeslut 2026-11-08), är det enda penningtaket.
 >
@@ -198,4 +198,4 @@ Versionsbindning, provomfattning och driftsättningsgräns står i
 
 Ägarbeslut #681 avskaffar generellt obligatoriskt AI-ACK. [Riskbaserad kvalitet](docs/zeus/KVALITET.md) skiljer verifiering från mandat; befintliga säkerhets- och ägargrindar består. PR:en förbereder första producent-/DB-steget; den innebär inte att hela M3 eller produktionen är verifierad.
 
-275 förbereder [intern verifiering med bevarad kravbindning](docs/reviews/INTERN-VERIFIERING-275-2026-11-09.md): explicit workeradapter, verkliga kriteriebevis och typade kvitton utan AI-leverantör. Ingen automatisk omkoppling eller produktion är aktiverad.
+275 förbereder [intern verifiering med bevarad kravbindning](docs/reviews/INTERN-VERIFIERING-275-2026-11-09.md): explicit workeradapter, verkliga kriteriebevis och typade kvitton utan AI-leverantör. DB275 är installerad enligt driftkvittot; ingen automatisk workeromkoppling är aktiverad.

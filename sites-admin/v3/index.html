@@ -8146,7 +8146,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'272',
+ migration:'276',
  datum:'2026-11-09',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
@@ -8157,7 +8157,7 @@ const KARTA={
     atgarder:[{t:'Öppna beslutskön',h:'#beslut',n:'ko'},{t:'Gå till Hem',h:'#hem'},{t:'Så funkar Zeus',h:'#zeus/sa-funkar'}],exempel:'Visa kostnaden per cell överst på Hem.'},
    {k:'beslutsko',rubrik:'Beslutskön',text:'Ett ställe för alla frågor: merge, drift, budget, steg upp och stoppvaktens frågor. Ditt ja verkställs.',kalla:'ko',
     atgarder:[{t:'Öppna beslutskön',h:'#beslut',n:'ko'}],exempel:'Samla alla merge-frågor i en fråga per dag.'},
-   {k:'claude',rubrik:'Codex · samordnar',text:'Samordnar och bygger rättningarna. Gemini granskar exakt kodversion före merge. Produktionsmigrationer och C-listan väntar på ditt beslut.',kalla:'instr',mig:'198',
+   {k:'claude',rubrik:'Codex · samordnar',text:'Samordnar och bygger rättningarna. Exakt kodversion granskas och provas utifrån risk före merge. Produktionsmigrationer och C-listan väntar på ditt beslut.',kalla:'instr',mig:'198',
     atgarder:[{t:'Öppna Utveckling av Zeus',h:'#zeus/utveckling'}],exempel:'Prioritera felkön före nya funktioner i veckan.'}],
    pilar:['ja eller nej','beställningar och idéer','↑ frågor, kvitton och larm']},
   {niva:'zeus',namn:'Zeus · systemet',text:'Kontrollplanet i databasen: regler, köer och pengar.',delar:[
@@ -8179,21 +8179,21 @@ const KARTA={
     atgarder:[{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],exempel:'Använd en billigare modell för idébevakningen.'},
    {k:'cloud-run',rubrik:'zeus-cloud-run',text:'Zeus egna uppdrag: idébevakning, Rådet, The board och planering.',kalla:'audit:molnet',
     atgarder:[{t:'Öppna Läge och drift',h:'#zeus'},{t:'Öppna Utveckling av Zeus',h:'#zeus/utveckling'}],exempel:'Kör idébevakningen en gång om dagen i stället för varje timme.'},
-   {k:'project-build',rubrik:'zeus-project-build',text:'En byggorder i projektets eget repo: Zeus bedömer delens storlek och väljer modell (Sonnet, Opus, Fable eller Kimi), byggaren läser och uppdaterar byggjournalen, provar i en låst container och öppnar en PR. CI kör, en granskare från en annan leverantör godkänner och PR:en mergas. Misslyckas ett försök byter Zeus till en starkare modell.',kalla:'bygge',mig:'199',
+   {k:'project-build',rubrik:'zeus-project-build',text:'En byggorder i projektets eget repo: Zeus bedömer delens storlek och väljer modell (Sonnet, Opus, Fable eller Kimi), byggaren läser och uppdaterar byggjournalen, provar i en låst container och öppnar en PR. CI och kriteriebevis krävs före merge. AI-granskning är valfri; intern verifiering redovisas som intern. Mandat, budget och nödvändiga ägarbeslut gäller. Misslyckas ett försök byter Zeus till en starkare modell.',kalla:'bygge',mig:'199',
     atgarder:[{t:'Öppna byggkartan',h:'#byggkarta'}],exempel:'Börja alltid med den större modellen för betalflöden.'}],
    pilar:['kod, PR och förhandsvisning','↑ utfall, kostnad och lärdomar']},
   {niva:'projekt',namn:'Projektcellerna',text:'Varje projekt är en egen cell med eget repo, budget och mål.',delar:[],celler:true}
  ],
  vag:[['Idé','bevakning eller ditt underlag'],['Rådet','experter och domare'],['The board','kör, avvakta eller stoppa'],
   ['Godkänn idé','mandat och budget',true],['Byggplan','delar med budget',true],['Byggorder','en del i taget i molnet'],
-  ['PR, CI och granskare','en annan leverantör granskar'],['Steg upp','fasgrind med bevis',true],['Lansering och intäkt','Stripe, utskick och besök']],
+  ['PR, CI och verifiering','kriteriebevis och riskbaserad kontroll'],['Steg upp','fasgrind med bevis',true],['Lansering och intäkt','Stripe, utskick och besök']],
  nat:[
   {k:'budgettak',rubrik:'Budgettak',text:'Hela Zeus delar totaltaket 5 000 kr i månaden enligt ägarbeslut 8 november. Gamla cell-, pilot- och orderbudgetar gäller inte som tak sedan migration 252. Aktuell förbrukning och reservationer visas i Ekonomi.',kalla:'budget',
    atgarder:[{t:'Öppna Ekonomi',h:'#ekonomi'}],exempel:'Varna mig när en cell har använt 80 procent av budgeten.'},
   {k:'nodstopp',rubrik:'Nödstopp',text:'En knapp i Läge och drift stoppar alla körningar och nya modellanrop.',
    atgarder:[{t:'Öppna Läge och drift och nödstoppet',h:'#zeus'}],exempel:'Lägg nödstoppet även på Hem.'},
-  {k:'tva-nycklar',rubrik:'Två nycklar',text:'Byggaren och granskaren kommer från olika leverantörer. Röd CI eller granskarens nej stoppar merge.',kalla:'audit:nycklar',
-   atgarder:[{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],exempel:'Låt Gemini granska alla byggen i stället för Kimi.'},
+  {k:'tva-nycklar',rubrik:'Verifierad kvalitet',text:'AI-granskning är valfri. Exakt kodversion, grön CI, kriteriebevis och inga blockerande säkerhetsfynd krävs. Kritisk risk kräver isolerat prov, återställning och uttryckligt ägarbeslut.',
+   atgarder:[{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],exempel:'Lägg till frivillig AI-granskning av betalflöden.'},
   {k:'sjalvlakning-nat',rubrik:'Självläkning',text:'Ett bygge som stannar för att byggaren tappar tråden körs om av Zeus, sista gången med större klass.',kalla:'bygge',
    atgarder:[{t:'Öppna Inställningar',h:'#zeus/installningar'}],exempel:'Kör om tre gånger i stället för två.'},
   {k:'stoppvakt',rubrik:'Stoppvakten',text:'Ett fastnat uppdrag eller en cell som stått still i 2 timmar blir en fråga till dig, med orsak och förslag.',kalla:'felko',
