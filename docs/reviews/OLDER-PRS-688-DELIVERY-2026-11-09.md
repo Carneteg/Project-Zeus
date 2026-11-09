@@ -7,7 +7,7 @@ Bas `f6165a59886bbd29c674cf8e792c247d0623a400`. Sammanfogningen bevarar de tre n
 | --- | --- | --- |
 | #649 | `c83772c90c10ebe7f6b04c695df6de8d8fde8d53` | Aktiva rollpekare enligt senare ägarbeslut/#681, exakt bevarad #662-historik och revisionsunderlag |
 | #567 | `31cc00704aaa9307cc7746dba9bd6d19d4e781b7` | Fast repoavgränsad apptoken i den befintliga manuella publiceringsvägen; återkallningsförsök även vid fel |
-| #559 | `50d868411093473450c386f6a6c6d5dd0605ab73` | Enbart passiv strikt licensrestparser och tester; ingen discovery, 238, budgettrigger eller workflow |
+| #559 | `45ce1366ae9753c53acaabbe5d2ea9a211623f20` | Enbart passiv strikt licensrestparser och tester; ingen discovery, 238, budgettrigger eller workflow |
 
 Varje befintlig käll-PR är uppdaterad med slutligt scope och en normal sammanfogning av main utan force-push. #559 har uttryckligen reducerats till ett säkerhetsdelmål; hela Scout är inte levererad. De äldre ursprungliga heads bevaras i respektive historik.
 
@@ -17,9 +17,9 @@ Varje befintlig käll-PR är uppdaterad med slutligt scope och en normal sammanf
 
 #567: 965 cloudprov och 1106 Pythonprov (10 skip) gröna före sammanfogning. Separat intern granskning körde själv 36 relevanta prov. Minimal token har endast contents:write/metadata:read på exakt Project-Zeus; importvägen 240 samt main, nonce, attempt, databindning och create-only referensskydd består. Misslyckat återkallande varnas utan token; faktisk återkallning garanteras inte. Ingen verklig tokenutgivning eller publicering påstås verifierad.
 
-#559: ursprungligt Qodo High och ytterligare okända copyrightvillkor reproducerades före rättning. Efter strikt fullmatch mot separat betrodda expected_holders och omatchbar restmarkör vid okänd metadata passerar 14 tester och separat negativrepro. NOTICE har motsvarande strikta kontroll. Detta är ett restprov efter separat licensidentifiering, inget självständigt kopieringsmandat.
+#559: ursprungligt Qodo High och ytterligare okända copyrightvillkor reproducerades före rättning. Efter strikt fullmatch mot separat betrodda expected_holders nekas okänd metadata. Den slutliga jämförelsen kräver en komplett normaliserad mall i båda riktningar; borttagen granttext och felaktig SPDX-grammatik nekas. 21 parserprov och separat negativrepro är gröna. NOTICE har motsvarande strikta kontroll. Detta är ett restprov efter separat licensidentifiering, inget självständigt kopieringsmandat.
 
-Ett senare faktiskt review-High på integrationshead a1a525a1 visade att ASCII-tokenisering tappade rena Unicodevillkor. Det reproducerades och rättades genom Unicodebevarande ord-/symbol-/markeringstoken i hela restprovet; 17 parserprov inklusive sex skriftsystem och lång rest är gröna. Källhead för #559 uppdateras med denna rättning, och slutcommitens föräldrar binder den faktiska nya källversionen.
+Ett senare faktiskt review-High på integrationshead a1a525a1 visade att ASCII-tokenisering tappade rena Unicodevillkor. Det reproducerades och rättades genom Unicodebevarande i hela restprovet; 21 parserprov inklusive sex skriftsystem, lång rest och komplett mallmatchning är gröna. Källhead för #559 uppdateras med denna rättning, och slutcommitens föräldrar binder den faktiska nya källversionen.
 
 Alla dessa granskningar är interna. Inget nytt modell-API eller oberoende leverantörs-ACK påstås. Den sammanfogade kandidatens egna lokala prov och fyra obligatoriska exakt-head-CI redovisas på integrations-PR:en före merge; käll-PR:ernas äldre gröna jobb ersätter dem inte.
 
@@ -34,3 +34,5 @@ Vercel: Gitintegrationen har tidigare rapporterat slutförda sites-admin-byggen.
 De övriga äldre PR:erna har sina faktiska fel och minsta fortsättning i [djupavstämningen](OLDER-PRS-688-2026-11-09.md). #645:s generella obligatoriska granskararkitektur och #662:s gamla rolltvång är ersatta av #681; deras disposition får inte ta bort kvarvarande användbar kod eller historik.
 
 Ingen migration, publikationskörning, budget-, credential-, scope- eller produktionsinställning ändras av sammanfogningen. #659:s pilotordning kvarstår.
+
+Samordningsskillen och aktiva SAMORDNING-/MODELLRUTT-/VAKT-regler är preciserade enligt #681 efter faktisk review: riskbaserade kvalitetsbevis och alla säkerhets-/ägargrindar är obligatoriska, separat AI-review är frivillig. En äldre motsägelsefull checklista får inte återinföra ett dolt generellt AI-ACK-krav.

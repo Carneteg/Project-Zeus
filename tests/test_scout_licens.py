@@ -20,6 +20,48 @@ def licensfel(text, licenser):
 
 
 class Licensparser(unittest.TestCase):
+    def test_spdx_grammatik_positiva(self):
+        for uttryck in ("MIT", "MIT OR Apache-2.0", "(MIT AND Unlicense)",
+                        "MIT AND (Apache-2.0 OR (Unlicense AND WTFPL))", " ((MIT)) "):
+            with self.subTest(uttryck=uttryck):
+                self.assertTrue(zs.spdx_uttryck_ok(uttryck))
+                self.assertIsNone(licensfel(mit() + "\nSPDX-License-Identifier: " + uttryck, {"MIT"}))
+                self.assertIsNone(zs.notis_fel("SPDX-License-Identifier: " + uttryck, "fastlib"))
+
+    def test_spdx_grammatik_nekande(self):
+        for uttryck in ("", "MIT OR", "OR MIT", "MIT AND AND Apache-2.0", "MIT OR OR Apache-2.0",
+                        "(MIT", "MIT)", "()", "MIT (Apache-2.0)", "(MIT OR)", "(MIT)(Apache-2.0)",
+                        "MIT Apache-2.0", "MITORApache-2.0", "MIT WITH LLVM-exception", "MIT OR GPL-3.0",
+                        "MIT */", "MIT -->", "MIT #}", "MIT *)", "MIT and Apache-2.0"):
+            with self.subTest(uttryck=uttryck):
+                self.assertFalse(zs.spdx_uttryck_ok(uttryck))
+                marker = "SPDX-License-Identifier: " + uttryck
+                self.assertIsNotNone(licensfel(mit() + "\n" + marker, {"MIT"}))
+                self.assertIsNotNone(zs.notis_fel(marker, "fastlib"))
+
+    def test_komplett_mall_kravs_i_bada_riktningar(self):
+        text = mit()
+        stycken = text.split("\n\n")
+        grant = next(s for s in stycken if s.startswith("Permission is hereby"))
+        disclaimer = next(s for s in stycken if s.startswith("THE SOFTWARE"))
+        for andrad in (text.replace(grant, ""), text.replace(disclaimer, ""),
+                       text.replace("free of charge, ", ""), text.replace("without restriction", ""),
+                       text + "\n" + grant, "\n\n".join(reversed(stycken)), "MIT License\nCopyright 2024 Acme",
+                       text + " and of the license", text + ";"):
+            with self.subTest(andrad=andrad[:90]):
+                self.assertTrue(zs.mallrest(andrad, {"MIT"}, expected_holders=("Acme",)))
+                self.assertIsNotNone(licensfel(andrad, {"MIT"}))
+
+    def test_uttryckliga_formateringsvarianter_godtas(self):
+        for text in (mit().swapcase(), mit().replace(" ", "   ").replace("\n", "\r\n"),
+                     "\n".join("// " + rad for rad in mit().splitlines()),
+                     "\n".join("# " + rad for rad in mit().splitlines())):
+            # Ägarfältet är exakt: casefold av body får inte ändra ägarbeviset.
+            if text == mit().swapcase():
+                self.assertIsNone(zs._licensfil_fel(text, {"MIT"}, expected_holders=("aCME",)))
+            else:
+                self.assertIsNone(licensfel(text, {"MIT"}))
+
     def test_unicodevillkor_bevaras_genom_hela_restprovet(self):
         for tillagg in ("\u4ec5\u9650\u975e\u5546\u4e1a\u7528\u9014", "\u0422\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f \u043d\u0435\u043a\u043e\u043c\u043c\u0435\u0440\u0447\u0435\u0441\u043a\u043e\u0433\u043e \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u044f",
                         "\u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u063a\u064a\u0631 \u0627\u0644\u062a\u062c\u0627\u0631\u064a \u0641\u0642\u0637", "\u5546\u7528\u5229\u7528\u7981\u6b62", "\u03bc\u03cc\u03bd\u03bf \u03bc\u03b7 \u03b5\u03bc\u03c0\u03bf\u03c1\u03b9\u03ba\u03ae \u03c7\u03c1\u03ae\u03c3\u03b7",
@@ -30,7 +72,7 @@ class Licensparser(unittest.TestCase):
                     self.assertIsNotNone(zs._licensfil_fel(text, {"MIT"}, expected_holders=("Acme",)))
 
     def test_unicode_bevaras_ocksa_i_lang_rest(self):
-        # Utöva mallrest:s längdgräns, som har en separat returväg.
+        # Ingen stor Unicode-rest får försvinna i diagnostiken.
         text = mit() + "\n" + "\u5546\u4e1a\u9650\u5236 " * 1000
         rest = zs.mallrest(text, {"MIT"}, expected_holders=("Acme",))
         self.assertIn("\u5546\u4e1a\u9650\u5236", rest)

@@ -6,7 +6,6 @@ Copyrightägare måste verifieras externt och lämnas som expected_holders.
 De får aldrig härledas från texten som prövas. Utan sådant bevis nekas
 copyrightmetadata, utom i exakt oförändrade inbyggda licensmallar.
 """
-import difflib
 import re
 import unicodedata
 
@@ -14,7 +13,7 @@ TILLATNA_LICENSER = frozenset({"MIT", "Apache-2.0", "Unlicense", "WTFPL"})
 
 SPDX_RAD = re.compile(r"SPDX-License-Identifier\s*:\s*(?P<uttryck>[^\r\n]*)", re.IGNORECASE)
 
-_KOMMENTAR = re.compile(r"^[\s#*/;!>|-]*")
+_KOMMENTAR = re.compile(r"^\s*(?:(?://|#|\*)[ \t]+)?")
 
 _MIT = ("MIT License\n\nCopyright (c) <year> <copyright holders>\n\n"
         "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated "
@@ -180,16 +179,31 @@ _COPYRIGHT_METADATA = re.compile(
     r"(?:copyright\s*(?:\(c\)|©)?|\(c\)|©)\s*"
     r"(?P<years>[0-9]{4}(?:\s*[-\u2013]\s*[0-9]{4})?(?:\s*,\s*[0-9]{4})*)"
     r"\s+(?P<holder>.+)", re.IGNORECASE)
-_FYLLORD = frozenset({"the", "mit", "license", "licence", "all", "rights", "reserved", "and", "of"})
-_MINSTA_BLOCK = 4
-
 def spdx_uttryck_ok(uttryck):
-    """True om varje licens i ett SPDX-uttryck (MIT OR Apache-2.0, (MIT AND Unlicense)) är tillåten.
-    WITH, ett okänt id och ett tomt uttryck ger False."""
-    u = re.sub(r"\*/|-->|#}|\*\)", " ", uttryck or "")
-    delar = [d for d in re.split(r"[\s()]+", u) if d]
-    idn = [d for d in delar if d.upper() not in ("AND", "OR")]
-    return bool(idn) and all(d in TILLATNA_LICENSER for d in idn)
+    """Begränsad grammatik: tillåten licens, AND/OR och balanserade parenteser.
+
+    Ingen WITH, kommentarsmarkör, implicit operator eller tom operand.
+    Iterativ prövning undviker rekursion på obetrodd indata.
+    """
+    if not isinstance(uttryck, str) or len(uttryck) > 4096:
+        return False
+    tokens = re.findall(r"[^\s()]+|[()]", uttryck)
+    operand, depth = True, 0
+    for token in tokens:
+        if operand:
+            if token == "(":
+                depth += 1
+            elif token in TILLATNA_LICENSER:
+                operand = False
+            else:
+                return False
+        elif token in ("AND", "OR"):
+            operand = True
+        elif token == ")" and depth:
+            depth -= 1
+        else:
+            return False
+    return bool(tokens) and not operand and depth == 0
 
 def _nfkc(text):
     """NFKC och utan formattecken (Cf, t.ex. nollbredd) och variationsväljare. Radbrytningarna står kvar."""
@@ -219,49 +233,50 @@ def _copyright_ok(rad, expected_holders):
     return False
 
 
-def _ord_utan_copyright(text, expected_holders=(), *, template=False):
-    """Ta bara bort strikt verifierad metadata. Tvetydighet bevaras som fel."""
-    ut = []
+def _normaliserad_licenstext(text, expected_holders=(), *, template=False):
+    """Endast uttryckliga formaterings- och metadatavarianter tas bort.
+
+    Interpunktion och Unicode bevaras; ingen ordlista/fuzzyjämförelse används.
+    template=True används endast för betrodda inbyggda mallkonstanter.
+    """
+    rader = []
     for rad in _nfkc(text).replace("\r", "").split("\n"):
         r = _KOMMENTAR.sub("", rad).strip()
         if COPYRIGHT_RAD.match(r):
             if template or _copyright_ok(r, expected_holders):
                 continue
-            # En egen markör får aldrig matchas bort mot licensmallens ord.
-            ut.append("unverifiedcopyrightmetadata")
+            return None, "unverifiedcopyrightmetadata"
         spdx = SPDX_RAD.fullmatch(r)
-        if spdx and spdx_uttryck_ok(spdx["uttryck"]):
+        if spdx:
+            if not spdx_uttryck_ok(spdx["uttryck"]):
+                return None, "invalidspdxmetadata"
             continue
-        # Bevara Unicodeord och även icke-ASCII-symboler/markeringar utanför
-        # ordklassen. En kinesisk, kyrillisk eller kombinerande rest får aldrig
-        # försvinna innan malljämförelsen. ASCII-interpunktion är formatering.
-        ut += re.findall(r"\w+|[^\x00-\x7f\s]", r.lower())
-    return ut
+        # Två uttryckligen stödda titelvarianter, inte generiska fyllord.
+        if r in ("The MIT License (MIT)", "The MIT License"):
+            r = "MIT License"
+        rader.append(r)
+    return re.sub(r"\s+", " ", "\n".join(rader)).strip().casefold(), None
 
-_MALLORD = {}
 
 def mallrest(text, licenser, *, expected_holders=()):
-    """Rest utöver licensmallen och strikt verifierad metadata.
+    """Tom rest kräver en komplett mall i båda riktningar, inte bara delmängd.
 
-    Oidentifierad copyright ger alltid rest, även om orden liknar malltext.
-    expected_holders ska komma från ett separat betrott bevis.
+    Både saknad granttext och tillägg nekas. Ägarbevis kommer separat.
     """
-    # Bara oförändrade inbyggda mallar är betrodda utan ett ägarbevis.
-    if any(text == MALLAR[s] for s in licenser if s in MALLAR):
+    if not isinstance(licenser, (tuple, list, frozenset, set)) or not licenser:
+        return ["unknownlicensetemplate"]
+    if any(s not in MALLAR for s in licenser):
+        return ["unknownlicensetemplate"]
+    # Endast exakt oförändrade inbyggda mallar är betrodda utan ett ägarbevis.
+    if any(text == MALLAR[s] for s in licenser):
         return []
-    fil = _ord_utan_copyright(text, expected_holders)
-    if "unverifiedcopyrightmetadata" in fil:
-        return ["unverifiedcopyrightmetadata"]
-    mallar = [_MALLORD.setdefault(s, _ord_utan_copyright(MALLAR[s], template=True))
-              for s in sorted(licenser) if s in MALLAR]
-    if len(fil) > 2 * sum(map(len, mallar)) + 100:      # långt mer än mallarna: ingen jämförelse behövs
-        return [w for w in fil if w not in _FYLLORD]
-    tackt = [False] * len(fil)
-    for mall in mallar:
-        for a, _, n in difflib.SequenceMatcher(None, fil, mall, autojunk=False).get_matching_blocks():
-            if n >= _MINSTA_BLOCK:
-                tackt[a:a + n] = [True] * n
-    return [w for w, t in zip(fil, tackt) if not t and w not in _FYLLORD]
+    normal, fel = _normaliserad_licenstext(text, expected_holders)
+    if fel:
+        return [fel]
+    if any(normal == _normaliserad_licenstext(MALLAR[s], template=True)[0] for s in licenser):
+        return []
+    # Diagnostik behåller all Unicode även när licenstexten är ofullständig.
+    return ["incompleteordifferenttemplate"] + re.findall(r"\w+|[^\x00-\x7f\s]", normal)
 
 def notis_fel(text, repo, *, expected_holders=()):
     """Endast exakt produktnamn, verifierad copyright och fast attribution.
@@ -275,7 +290,9 @@ def notis_fel(text, repo, *, expected_holders=()):
         if not r:
             continue
         spdx = SPDX_RAD.fullmatch(r)
-        if spdx and spdx_uttryck_ok(spdx["uttryck"]):
+        if spdx:
+            if not spdx_uttryck_ok(spdx["uttryck"]):
+                return "NOTICE har ett ogiltigt SPDX-uttryck; nekas"
             continue
         if COPYRIGHT_RAD.match(r) and _copyright_ok(r, holders):
             continue
@@ -296,6 +313,6 @@ def _licensfil_fel(text, licenser, *, expected_holders=()):
     """Restprov med externt verifierade copyrightägare; inget kopieringsmandat."""
     rest = mallrest(text, licenser, expected_holders=expected_holders)
     if rest:
-        return "har text utöver licensmallen (%d ord, t.ex. %r); tilläggsvillkor nekas" % (
+        return "avviker från komplett licensmall (%d ord/markörer, t.ex. %r); nekas" % (
             len(rest), " ".join(rest[:12]))
     return None
