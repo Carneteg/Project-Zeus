@@ -185,6 +185,7 @@ Deno.test("signed OIDC -> handler -> reservation -> fixed adapter -> accounted r
     { enabled: true, url: PROJECT, key: "internal" },
     (t) => verifyReviewer(t, key, now),
     fetcher,
+    () => now,
   );
   const signed = await token(claims),
     request = (b: unknown) =>

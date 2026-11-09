@@ -12,6 +12,7 @@ import {
   openAIHeaders,
   openAIUrl,
   type Price,
+  settingInt,
   toOpenAIChat,
 } from "./core.ts";
 import { AVAILABILITY_SETTING, availabilityMode } from "./availability.ts";
@@ -176,15 +177,25 @@ export function makeReviewEngine(
         ws[0].id
       }&kind=eq.moonshot&aktiv=is.true&order=nyckel_satt_den.desc&limit=1&select=id,kind,status,senast_kontrollerad`,
     );
-    if (
-      registrations.length !== 1 || keySkipReason(registrations[0], now(), 60)
-    ) return deny("provider_key_unavailable", 409);
     // Availability enforcement cannot be bypassed by this entrance. An enforced policy
     // needs its own reviewed probe support before this entrance can be activated.
-    const policy = await db(
-      `zeus_installningar?nyckel=eq.${AVAILABILITY_SETTING}&select=varde`,
+    const settingsRows = await db(
+      `zeus_installningar?nyckel=in.(${AVAILABILITY_SETTING},vaxel.otillganglig_minuter)&select=nyckel,varde`,
     );
-    if (policy.length && availabilityMode(policy[0].varde) !== "shadow") {
+    const settings: Record<string, unknown> = Object.fromEntries(
+      settingsRows.map((
+        r: { nyckel: string; varde: unknown },
+      ) => [r.nyckel, r.varde]),
+    );
+    if (
+      registrations.length !== 1 ||
+      keySkipReason(
+        registrations[0],
+        now(),
+        settingInt(settings, "vaxel.otillganglig_minuter", 60),
+      )
+    ) return deny("provider_key_unavailable", 409);
+    if (availabilityMode(settings[AVAILABILITY_SETTING]) !== "shadow") {
       return deny("availability_policy_requires_probe", 409);
     }
     const prices = await db(

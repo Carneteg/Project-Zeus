@@ -7,6 +7,7 @@ import {
   ReviewError,
   validate,
 } from "./pr_review.ts";
+import { AVAILABILITY_SETTING } from "./availability.ts";
 function eq(a: unknown, b: unknown) {
   if (JSON.stringify(a) !== JSON.stringify(b)) {
     throw new Error(`${JSON.stringify(a)} != ${JSON.stringify(b)}`);
@@ -98,7 +99,11 @@ function fixture(o: Options = {}) {
       }]);
     }
     if (u.includes("zeus_installningar?")) {
-      return json(o.policy ? [{ varde: { mode: "enforce" } }] : []);
+      return json(
+        o.policy
+          ? [{ nyckel: AVAILABILITY_SETTING, varde: { mode: "enforce" } }]
+          : [],
+      );
     }
     if (u.includes("zeus_model_prices?")) {
       return json([{

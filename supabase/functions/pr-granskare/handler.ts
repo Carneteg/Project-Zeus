@@ -51,8 +51,9 @@ export function makeHandler(
   config: { enabled: boolean; url: string; key: string },
   verify: typeof verifyReviewer = verifyReviewer,
   fetcher: typeof fetch = fetch,
+  clock = () => new Date(),
 ) {
-  const engine = makeReviewEngine(config.key, fetcher);
+  const engine = makeReviewEngine(config.key, fetcher, clock);
   return async (req: Request) => {
     if (req.method !== "POST") return json(405, { error: "method_denied" });
     if (!config.enabled || config.url !== PROJECT || !config.key) {

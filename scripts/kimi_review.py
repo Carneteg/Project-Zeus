@@ -7,12 +7,14 @@ import os
 import re
 import urllib.parse
 import urllib.request
+import urllib.error
 from pathlib import Path
 
 REPO = 'Carneteg/Project-Zeus'
 AUDIENCE = 'zeus-kimi-review:zxxxmxrhvhxpvgqebqhb'
 ENDPOINT = 'https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/pr-granskare'
 SHA = re.compile(r'[a-f0-9]{40}\Z')
+UUID = re.compile(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\Z')
 MAX_BYTES = 1_500_000
 
 
@@ -40,7 +42,7 @@ class API:
         self.env = os.environ if env is None else env
         self.open = opener or urllib.request.build_opener(NoRedirect()).open
 
-    def request(self, url, *, token, data=None, limit=4_000_000, timeout=30):
+    def request(self, url, *, token, data=None, limit=4_000_000, timeout=30, capture_receipt=False):
         try:
             headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json'}
             payload = None if data is None else json.dumps(data, ensure_ascii=False).encode('utf-8')
@@ -52,6 +54,20 @@ class API:
             if len(raw) > limit:
                 raise ValueError()
             return json.loads(raw.decode('utf-8'))
+        except urllib.error.HTTPError as error:
+            if capture_receipt and url == ENDPOINT:
+                receipt_id = None
+                try:
+                    body = error.read(4097)
+                    value = json.loads(body) if len(body) <= 4096 else {}
+                    candidate = value.get('receipt_id')
+                    if isinstance(candidate, str) and UUID.fullmatch(candidate):
+                        receipt_id = candidate
+                except Exception:
+                    pass
+                # Only a strictly validated UUID crosses this boundary, never provider text.
+                return {'kind': 'unsettled', 'receipt_id': receipt_id}
+            raise ReviewFailure('request_failed') from None
         except Exception:
             # Network exceptions, HTML and error bodies can echo credentials. Do not print them.
             raise ReviewFailure('request_failed') from None
@@ -80,7 +96,7 @@ class API:
         return value
 
     def broker(self, identity, request):
-        return self.request(ENDPOINT, token=identity, data=request, timeout=150)
+        return self.request(ENDPOINT, token=identity, data=request, timeout=150, capture_receipt=True)
 
 
 def current(api, number, expected_head):
@@ -196,11 +212,18 @@ def run(api, number, head, cap, execute=False):
     if current(api, number, head)['base']['sha'] != p['base_sha']:
         raise ReviewFailure('base_changed')
     body.update(mode='review', quote_sha256=quote['quote_sha256'])
-    result = api.broker(identity, body)  # One call only. Never retry uncertain delivery.
+    try:
+        result = api.broker(identity, body)  # One call only. Never retry uncertain delivery.
+    except ReviewFailure:
+        result = {'kind': 'unsettled', 'receipt_id': None}
+    if result.get('kind') == 'unsettled':
+        return {'kind': 'unsettled', 'receipt_id': result.get('receipt_id'), 'cost_sek': None,
+                'quote': quote['quote'], 'quote_sha256': quote['quote_sha256'],
+                'requested_by': {'run_id': api.env['GITHUB_RUN_ID'], 'sha': api.env['GITHUB_SHA']}}
     if (result.get('kind') not in ('review', 'review_invalid') or result.get('quote') != quote['quote']
             or result.get('quote_sha256') != quote['quote_sha256']
             or result.get('verified_by') != {'run_id': api.env['GITHUB_RUN_ID'], 'sha': api.env['GITHUB_SHA']}
-            or not re.fullmatch(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}', result.get('receipt_id', ''))
+            or not UUID.fullmatch(result.get('receipt_id', ''))
             or type(result.get('cost_sek')) not in (int, float) or not 0 <= result['cost_sek'] <= cap):
         raise ReviewFailure('receipt_unverified')
     # Paid work stays visible even if the PR moved while Kimi was reading.

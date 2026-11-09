@@ -164,12 +164,22 @@ class RunTests(unittest.TestCase):
                     raise kr.ReviewFailure('request_failed')
                 return super().broker(identity, request)
         api = Failed()
-        with self.assertRaises(kr.ReviewFailure):
-            kr.run(api, 660, HEAD, 20, True)
+        result = kr.run(api, 660, HEAD, 20, True)
+        self.assertEqual(result['kind'], 'unsettled')
+        self.assertIsNone(result['cost_sek'])
         self.assertEqual(api.broker_calls, ['quote', 'review'])
 
 
 class BoundaryTests(unittest.TestCase):
+    def test_broker_http_failure_retains_only_valid_receipt_id(self):
+        receipt = '00000000-0000-4000-8000-000000000001'
+        for candidate, expected in ((receipt, receipt), ('private-token', None), (None, None)):
+            def failed(*args, **kwargs):
+                body = json.dumps({'receipt_id': candidate, 'error': 'private-token'}).encode()
+                raise kr.urllib.error.HTTPError(kr.ENDPOINT, 502, 'private-token', {}, io.BytesIO(body))
+            result = kr.API({}, failed).broker('private-token', {'mode': 'review'})
+            self.assertEqual(result, {'kind': 'unsettled', 'receipt_id': expected})
+
     def test_errors_never_echo_credentials_or_transport_body(self):
         def failed(*args, **kwargs):
             raise RuntimeError('private-token-and-response')
