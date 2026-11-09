@@ -378,6 +378,81 @@ class PublishTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
+    def test_permission_diagnosis_uses_closed_labels_not_raw_headers(self):
+        for header, expected in (("issues=write, pull_requests=write", "issues_and_pr_write"),
+                                 ("pull_requests=write,issues=write", "issues_and_pr_write"),
+                                 ("issues=write; pull_requests=write", "issues_or_pr_write"),
+                                 ("PULL_REQUESTS=WRITE", "pr_write"), ("issues=write", "issues_write"),
+                                 ("Authorization: private-token", "unknown"),
+                                 ("pull_requests=write\r\nprivate-token", "unknown"),
+                                 ("x" * 201, "unknown"), (None, "unknown"), (True, "unknown")):
+            with self.subTest(header=header):
+                self.assertEqual(m.HTTPFailure(403, header).permission_hint, expected)
+
+    def test_actual_http_header_rule_is_emitted_without_other_headers_or_body(self):
+        api = m.GitHub("private-token")
+        class Opener:
+            def open(self, req, timeout):
+                raise urllib.error.HTTPError(req.full_url, 403, "private-message",
+                    {"X-Accepted-GitHub-Permissions": "issues=write,pull_requests=write",
+                     "Authorization": "private-header"}, io.BytesIO(b"private-response"))
+        api.opener = Opener()
+        error = io.StringIO()
+        def denied(*_):
+            m.stage("kommentarskrivning")
+            api.request("/issues/123/comments", "POST", {"body": "report"})
+        env = {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/heads/main",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "ZEUS_REPORT_GITHUB_TOKEN": "private-token"}
+        with patch.dict(os.environ, env, clear=True), patch.object(m, "publish", side_effect=denied), \
+                patch.object(m.sys, "stderr", error):
+            self.assertEqual(m.entrypoint(), 1)
+        self.assertIn("http_status=403; permission_hint=issues_and_pr_write", error.getvalue())
+        for private in ("private-token", "private-message", "private-header", "private-response",
+                        "Authorization", "X-Accepted", "issues=write", "https://"):
+            self.assertNotIn(private, error.getvalue())
+
+    def test_http_diagnosis_preserves_status_for_distinct_causes(self):
+        for status in (400, 401, 403, 404, 409, 422, 429, 500, 503):
+            with self.subTest(status=status):
+                api = m.GitHub("private-token")
+                class UnreadableBody(io.BytesIO):
+                    def read(self, *_):
+                        raise AssertionError("error response must not be read")
+                class Opener:
+                    def open(self, req, timeout):
+                        raise urllib.error.HTTPError(req.full_url, status, "private-message",
+                                                     {"Authorization": "private-header"}, UnreadableBody(b"private-body"))
+                api.opener = Opener()
+                with self.assertRaises(m.HTTPFailure) as caught:
+                    api.request("/issues/123/comments", "POST", {"body": "report"})
+                self.assertEqual(caught.exception.status, status)
+                self.assertEqual(str(caught.exception), "GitHub-anropet misslyckades")
+
+    def test_malformed_http_status_never_enters_diagnostic_output(self):
+        for status in (True, False, 200, 302, 399, 600, "403 private-token", None, float("nan")):
+            with self.subTest(status=status):
+                self.assertEqual(m.HTTPFailure(status).status, 0)
+
+    def test_http_denial_reports_only_fixed_status_and_no_response_details(self):
+        api = m.GitHub("test-private-token")
+        class Opener:
+            def open(self, req, timeout):
+                raise urllib.error.HTTPError(req.full_url, 403, "Bearer private-token",
+                                             {"Authorization": "secret"}, io.BytesIO(b"private-response"))
+        api.opener = Opener()
+        error = io.StringIO()
+        env = {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/heads/main",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "ZEUS_REPORT_GITHUB_TOKEN": "test-token"}
+        def write_denied(*_):
+            m.stage("kommentarskrivning")
+            return api.request("/issues/123/comments", "POST", {"body": "report"})
+        with patch.dict(os.environ, env, clear=True), patch.object(m, "publish", side_effect=write_denied), \
+                patch.object(m.sys, "stderr", error):
+            self.assertEqual(m.entrypoint(), 1)
+        self.assertIn("Steg=kommentarskrivning; kategori=http; http_status=403", error.getvalue())
+        for secret in ("private-token", "private-response", "Bearer", "Authorization", "https://"):
+            self.assertNotIn(secret, error.getvalue())
+
     def assert_checkout_hardened(self, text):
         # Inspect each actual step, not occurrences in comments or other steps.
         steps = list(re.finditer(r"^( +)- (?:uses|name):.*$", text, re.MULTILINE))
@@ -430,6 +505,10 @@ class TransportTests(unittest.TestCase):
         self.assertIn("issues: write", text)
         self.assertIn("actions: read", text)
         self.assertIn("pull-requests: read", text)
+        block = re.search(r"(?ms)^permissions:\n(.*?)(?=^\S|\Z)", text).group(1)
+        grants = re.findall(r"(?m)^  ([\w-]+): (\w+)$", block)
+        self.assertEqual(sorted(grants), sorted({"contents": "read", "actions": "read",
+                                                "pull-requests": "read", "issues": "write"}.items()))
         for forbidden in ("secrets.", "id-token:", "actions: write", "contents: write", "pull_request.head", "github.event."):
             self.assertNotIn(forbidden, text)
 
