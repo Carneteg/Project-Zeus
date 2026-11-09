@@ -6,7 +6,7 @@ Datum: 2026-11-09. Ansvarig: Codex (OpenAI). Underlag: sparad/återläst [M4](M4
 
 ## Poängmodell och osäkerhet
 
-Slutpoäng för denna analysrevision = summa(kriteriepoäng0–5 × vikt) /5. Vikter: behov30%, kompatibilitet20%, mognad15%, säkerhet/licens15%, kostnad10%, komplexitet10%. Hög siffra betyder bättre: låg integrationskostnad och låg komplexitetsrisk ger högre poäng. Det är granskarens bedömning av avgränsat återbruk, inte ett uppmätt benchmark eller en produktkvalitetscertifiering. Preliminära popularitets-/relevansbetyg från beställningen har inte använts som evidens.
+Slutpoäng för denna analysrevision = summa(kriteriepoäng 0–5 × vikt) /5. Vikter: behov 30%, kompatibilitet 20%, mognad 15%, säkerhet/licens 15%, kostnad 10%, komplexitet 10%. Hög siffra betyder bättre: låg integrationskostnad och låg komplexitetsrisk ger högre poäng. Det är analysens bedömning av avgränsat återbruk, inte ett uppmätt benchmark eller en produktkvalitetscertifiering. Preliminära popularitets-/relevansbetyg från beställningen har inte använts som evidens.
 
 |Repo|Behov30|Kompatibilitet20|Mognad15|Säkerhet/licens15|Kostnad10|Enkelhet10|Total0–100|
 |---|---|---|---|---|---|---|---|
@@ -53,6 +53,6 @@ Om framtida faktisk provmappning mot befintlig Zeus-kod visar mervärde ska ett 
 
 ## Verifiering och kostnadsstatus
 
-Sju repoidentiteter, poäng och viktsumma har kontrollerats deterministiskt. Poängen är analysomdömen. M1:s75 lokala tester verifierar befintliga Zeus-komponenter; inga externa jämförelseprov, nya API-anrop eller piloter har utförts. Analysens faktiska SEK och exakt total inklusive Polymorphics11,6901kr är Ej verifierat för den okända delen; COST_LEDGER.json redovisar separata poster.
+Sju repoidentiteter, poäng och viktsumma har kontrollerats deterministiskt. Poängen är analysomdömen. M1:s 75 lokala tester verifierar befintliga Zeus-komponenter; inga externa jämförelseprov, kandidat-API-provanrop, nya Zeus-modellkörningar eller piloter har utförts. Källhämtningar via GitHubs/Drives API och skrivskyddade Supabase-läsningar har däremot utförts och redovisas som underlag. Analysens faktiska SEK och exakt total inklusive Polymorphics 11,6901 kr är Ej verifierat för den okända delen; COST_LEDGER.json redovisar separata poster.
 
 Nästa steg: M6 sammanställer beslutsläget och återstående verifieringsgrindar. Inget ägarkort om införande ska skapas när relevant kostnads-/licens-/granskningsunderlag saknas.
