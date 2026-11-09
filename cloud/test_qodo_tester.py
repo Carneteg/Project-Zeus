@@ -1134,7 +1134,9 @@ class Arbetsflodet(unittest.TestCase):
         self.assertIn("    permissions:\n      contents: read\n    steps:", kod)
         for fel in ("environment:", "secrets", "github.token", "GITHUB_TOKEN", "QODO_API_KEY", "upload-artifact",
                     "npm", "write", "actions:"):
-            self.assertNotIn(fel, kod)
+            self.assertNotIn(fel, kod.replace("registry.npmjs.org", ""))
+        for run in re.findall(r"(?ms)^        run: (.*?)(?=^      - |\Z)", kod):
+            self.assertNotRegex(run, r"\bnpm\s+(?:ci|install|exec)\b|\bnpx\b")
         self.assertNotIn("group: zeus-qodo-tester\n", kod, "ett köat prov får inte ersätta en köad pilotkörning")
         for u in re.findall(r"uses: (\S+)", prov):
             self.assertRegex(u, r"@[0-9a-f]{40}$")

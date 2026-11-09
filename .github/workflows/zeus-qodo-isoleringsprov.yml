@@ -41,5 +41,41 @@ jobs:
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
+      - name: DNS-fakta före nätspärren (ingen nyckel)
+        run: |
+          python3 - <<'PYDNS'
+          import collections
+          import json
+          import shutil
+          import socket
+          import subprocess
+
+          # Diagnostik ändrar ingen tillåtelselista och ersätter aldrig isoleringsprovet.
+          hosts = ("api.ng.command.qodo.ai", "registry.npmjs.org")
+          for host in hosts:
+              try:
+                  rows = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+                  counts = collections.Counter(socket.AddressFamily(row[0]).name for row in rows)
+                  print(json.dumps({"host": host, "gaierror_errno": None,
+                                    "family_counts": dict(counts)}), flush=True)
+              except socket.gaierror as error:
+                  print(json.dumps({"host": host, "gaierror_errno": error.errno,
+                                    "error": str(error), "family_counts": {}}), flush=True)
+          dig = shutil.which("dig")
+          if dig:
+              for host in hosts:
+                  for record in ("A", "AAAA", "CNAME", "SOA"):
+                      print(f"DNS {host} {record}", flush=True)
+                      try:
+                          result = subprocess.run(
+                              [dig, "+time=5", "+tries=1", "+noall", "+comments", "+answer", "+authority",
+                               host, record], capture_output=True, text=True, timeout=8)
+                          print(result.stdout, end="", flush=True)
+                          print(json.dumps({"dig_exit": result.returncode, "stderr": result.stderr}), flush=True)
+                      except subprocess.TimeoutExpired:
+                          print("dig timeout after 8 seconds", flush=True)
+          else:
+              print("dig unavailable; no DNS record/status result claimed", flush=True)
+          PYDNS
       - name: Isoleringsprovet i sandlådan (ingen nyckel, ingen plats)
         run: python3 zeus/cloud/qodo_tester.py prov

@@ -91,7 +91,7 @@ WORKFLOWS = {
     ".github/workflows/zeus-qodo-isoleringsprov.yml": {
         # Qodo #562: Qodo-pilotens provläge i ett eget workflow, utanför pilotens körhistorik. Ingen hemlighet, ingen
         # miljö och ingen token; varje ändring kräver en ny granskning. Spärrarna i övrigt: cloud/test_qodo_tester.py.
-        "blob": "57bc7693cfed1ed253ac23dce0b3bf060a61e7cf",
+        "blob": "9b85c4da95d1c17755a5118f6feb7229b0dd3219",
         "jobs": {},
         "placements": [],
     },
