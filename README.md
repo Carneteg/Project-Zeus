@@ -1,5 +1,11 @@
 # Project Zeus
 
+> **Utredningsunderlag, testgren 2026-11-09 (ej driftsatt):** Rättningen under #688 binder
+> mergeutredningens kod och diff till incidentens exakta PR och merge-SHA. En färdig rapport
+> betyder inte verifierad leverans. Saknat underlag ger VÄNTA utan ett blint modellförsök.
+> Se [avgränsning och verifiering](docs/specs/UTREDNING-UNDERLAG.md). Merge och drift återstår;
+> #652 är fortfarande öppet och ägarens undantag gäller endast denna testgren.
+
 > **Leverantörsfel, byggd rättning 2026-11-08 (ej driftsatt):** Växeln bevarar saldofel (402), nyckelfel
 > (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
 > utredningsförsök vid dessa säkra avvisningar; befintligt databassvep väljer nästa modell inom samma

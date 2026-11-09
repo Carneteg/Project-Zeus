@@ -787,3 +787,13 @@ modell. Skilj OIDC-identitet för läsning från identitet som får reservera
 modellkostnad. Kör bara main-kod, läs hela PR via verifierade blobbar, bind
 offert/kvittens till exakt bas/head och behåll kostnadskvittot även vid
 headbyte eller ogiltigt utlåtande. Aktivera inte bootstrap utan rätt grind.
+
+
+2026-11-09, #688: en avslutad utredningsrapport är inte en verifierad leverans.
+Ge endast mergeutredningen läsning av den incidentbundna PR:ens låsta kod/diff;
+måltext är inte behörighet. Bind task, claimtid, försök, körning och mergeärende
+före och efter läsning. Slutför med villkorad uppdatering av samma claim och
+kräv en matchad rad. Frys evidens före terminalstatus; en avsiktligt avslutad
+task får inte felklassas som återkallad efteråt. Respektera att DB:s feltrigger
+kan öka försöksnummer och schemalägga återförsök efter en giltig uppdatering.
+Saknat underlag ska ge sista åtgärd VÄNTA, inte ett modellgissat STÄNG.
