@@ -337,14 +337,13 @@ def render(pr, run, receipt, message, now):
                   f"| Uppgifter / försök / anrop / körningar i kvittot | {len(receipt['tasks'])} / {len(receipt['attempts'])} / {len(receipt['calls'])} / {len(receipt['runs'])} |"]
         outcome, chain = task_outcomes(receipt)
         lines += [f"| Uppdragets registrerade status | {outcome} |",
-                  f"| Kedjan: klara / misslyckade / avbrutna / ej avslutade / okända | {chain} |",
-                  "Kedjans utfall beskriver uppgifter i kvittot, inte antalet öppna driftfel."]
+                  f"| Kedjan: klara / misslyckade / avbrutna / ej avslutade / okända | {chain} |"]
         a = receipt["accounting"]
         lines += [f"| Bokfört | {money(a['booked_sek'])} |",
                   f"| Reserverat | {money(a['reserved_sek'])} |",
                   f"| Osäkra anrop / samtliga anrop | {a['uncertain_calls']} / {a['call_count']} |",
                   f"| Bokföring slutreglerad | {'ja' if a['settled'] else 'nej'} |"]
-    lines += ["", "Endast fasta statusetiketter och antal visas. Råa statusfält, modellnamn, orsaker, prompter, resultat och nycklar publiceras inte.",
+    lines += ["", "Kedjans utfall beskriver uppgifter i kvittot, inte antalet öppna driftfel.", "", "Endast fasta statusetiketter och antal visas. Råa statusfält, modellnamn, orsaker, prompter, resultat och nycklar publiceras inte.",
               "Gemini Code Assist kan läsa denna kommentar. Publiceraren lämnar inga nycklar, DB-anrop eller skrivrättigheter till kod/databas till granskaren.",
               "Geminis separata GitHub-app har ägargodkänd läsrätt till kod/metadata och skrivrätt till issues/PR för granskningssvar."]
     return "\n".join(lines) + "\n"
