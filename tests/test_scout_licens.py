@@ -21,9 +21,9 @@ def licensfel(text, licenser):
 
 class Licensparser(unittest.TestCase):
     def test_unicodevillkor_bevaras_genom_hela_restprovet(self):
-        for tillagg in ("仅限非商业用途", "Только для некоммерческого использования",
-                        "للاستخدام غير التجاري فقط", "商用利用禁止", "μόνο μη εμπορική χρήση",
-                        "केवल गैर व्यावसायिक उपयोग", "☞", "\u0301"):
+        for tillagg in ("\u4ec5\u9650\u975e\u5546\u4e1a\u7528\u9014", "\u0422\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f \u043d\u0435\u043a\u043e\u043c\u043c\u0435\u0440\u0447\u0435\u0441\u043a\u043e\u0433\u043e \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u044f",
+                        "\u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u063a\u064a\u0631 \u0627\u0644\u062a\u062c\u0627\u0631\u064a \u0641\u0642\u0637", "\u5546\u7528\u5229\u7528\u7981\u6b62", "\u03bc\u03cc\u03bd\u03bf \u03bc\u03b7 \u03b5\u03bc\u03c0\u03bf\u03c1\u03b9\u03ba\u03ae \u03c7\u03c1\u03ae\u03c3\u03b7",
+                        "\u0915\u0947\u0935\u0932 \u0917\u0948\u0930 \u0935\u094d\u092f\u093e\u0935\u0938\u093e\u092f\u093f\u0915 \u0909\u092a\u092f\u094b\u0917", "\u261e", "\u0301"):
             for text in (mit() + "\n" + tillagg, tillagg + "\n" + mit()):
                 with self.subTest(tillagg=tillagg, fore=text.startswith(tillagg)):
                     self.assertTrue(zs.mallrest(text, {"MIT"}, expected_holders=("Acme",)))
@@ -31,13 +31,13 @@ class Licensparser(unittest.TestCase):
 
     def test_unicode_bevaras_ocksa_i_lang_rest(self):
         # Utöva mallrest:s längdgräns, som har en separat returväg.
-        text = mit() + "\n" + "商业限制 " * 1000
+        text = mit() + "\n" + "\u5546\u4e1a\u9650\u5236 " * 1000
         rest = zs.mallrest(text, {"MIT"}, expected_holders=("Acme",))
-        self.assertIn("商业限制", rest)
+        self.assertIn("\u5546\u4e1a\u9650\u5236", rest)
         self.assertIsNotNone(licensfel(text, {"MIT"}))
 
     def test_verifierad_unicodeagare_godtas(self):
-        for agare in ("Åsa Öberg", "王小明", "Алексей Иванов", "Acme_日本"):
+        for agare in ("Åsa Öberg", "\u738b\u5c0f\u660e", "\u0410\u043b\u0435\u043a\u0441\u0435\u0439 \u0418\u0432\u0430\u043d\u043e\u0432", "Acme_\u65e5\u672c"):
             text = mit("Copyright (c) 2024 " + agare)
             with self.subTest(agare=agare):
                 self.assertIsNone(zs._licensfil_fel(text, {"MIT"}, expected_holders=(agare,)))
@@ -73,6 +73,7 @@ class Licensparser(unittest.TestCase):
 
     def test_vanliga_copyright_rader_godtas(self):
         for rad in ("Copyright (c) 2024 Acme", "Copyright 2019-2024 Acme Inc.",
+                    "Copyright 2019\u20132024 Acme Inc.",
                     "Copyright © 2024 Acme AB", "(c) 2024 Acme", "© 2024 Acme",
                     "Copyright (c) 2024 Acme Inc. All rights reserved."):
             with self.subTest(rad=rad):
@@ -113,7 +114,7 @@ class Licensparser(unittest.TestCase):
             "Copyright (c) 2024 Acme, not for use by any company with more than ten employees"), {"MIT"}))
 
     def test_normaliserade_villkor_nekas(self):
-        for tillagg in (" attribution obligation： display Acme branding",
+        for tillagg in (" attribution obligation\uff1a display Acme branding",
                         " attri\u200bbution obligation: display Acme branding",
                         " ATTRIBUTION OBLIGATION: DISPLAY ACME BRANDING"):
             with self.subTest(tillagg=tillagg):
