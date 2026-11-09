@@ -623,7 +623,7 @@ export function providerUnavailable(status: number | null, data?: unknown): Otil
   return null;
 }
 
-export type Nyckelstatus = { id: string; kind: string; status: string | null; senast_kontrollerad: string | null };
+export type Nyckelstatus = { id: string; kind: string; status: string | null; senast_kontrollerad: string | null; nyckel_satt_den?: string | null };
 
 /** Hoppa över en leverantör vars senaste nyckel saknar krediter eller
  *  avvisades, tills vilotiden (vaxel.otillganglig_minuter) har gått. Därefter

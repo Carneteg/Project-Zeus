@@ -8,13 +8,13 @@
 //      inte innehålla en nyckel
 //   3. inställningarna läses ur databasen (0.10): nödstopp, arbetsytans
 //      växel och tillåtna leverantörer, klassens token-tak, trösklar
-//   4. modellerna tas ur zeus_routing (eller arbetsytans lås som inte gått
-//      ut), billigast först; topp vid kritisk uppgift eller efter
-//      underkännanden (0.8, 0.9)
+//   4. behöriga kandidater tas ur zeus_routing och jämförs på färsk verifierad
+//      rollförmåga, godkänd kvalitet, förväntad kostnad och belastning; ordning
+//      ger ingen förtur. Explicit lås och klassens kompatibilitetskrav består.
 //   5. en modell som inte är tillåten, saknar kod, pris eller nyckel, eller
 //      vars nyckel nyss saknade krediter eller avvisades (vilotid
 //      vaxel.otillganglig_minuter), hoppas över och loggas (status hoppad,
-//      0 kr). Ordningen i 4 ändras inte: nästa tillgängliga tar över.
+//      0 kr). Urvalsskäl sparas före reservation; ett senare försök får ett eget valkvitto.
 //   6. kostnaden RESERVERAS i zeus_vaxel_log; databasens triggers stoppar
 //      budget 0, över budget, isolering, lås, otillåten leverantör, dubblett
 //   7. leverantören anropas (Anthropics format, eller OpenAI-format för
@@ -43,12 +43,13 @@
 // aldrig från någon annan klass: en sådan rad i routningen, ett lås eller en order hoppas över.
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, openAIHeaders, type Lock, type Byggorder, orderLock, type Utredning, utredningLock,
-  keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, planEscalation, type Price, providerUnavailable, responseBody, type Route,
+  keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, type Price, providerUnavailable, responseBody, type Route,
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
+import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, type Assessment } from "./selection.ts";
 import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, type RecoveryClaim } from "./recovery.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { definiteProviderRefusal, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
@@ -307,13 +308,15 @@ Deno.serve(async (req: Request) => {
     const lasStorPlan = lasStor ? planRoutes(routes, lock, 0, false) : [];
     // 247: typat_beslut bara hos Jev; ett lås till en annan leverantör loggas som hoppat nedan.
     const typatPlan = typat ? planRoutes(routes, lock, 0, false) : [];
-    const order = research
+    let order = research
       ? planRoutes(routes, lock, 0, false).filter((x) => x.provider === "anthropic")
       : lasStor
       ? lasStorRoutes(lasStorPlan)
       : typat
       ? typatPlan.filter((x) => x.provider === JEV_LEVERANTOR)
-      : planEscalation(toppRoutes, routes, lock, r.underkannanden ?? 0, topp);
+      : lock ? planRoutes(routes, lock, 0, false)
+      : [...toppRoutes.map(x => ({...x, topp:true})), ...routes.filter(x =>
+          !toppRoutes.some(t => t.provider === x.provider && t.model === x.model))];
     if (research && !order.length) {
       return json(409, errorBody("ingen_modell", "zeus_spärr: research otillgänglig: ingen Anthropic-modell i routningen", trace));
     }
@@ -327,7 +330,7 @@ Deno.serve(async (req: Request) => {
     // Går statusen inte att läsa prövas leverantörerna som förut.
     let nycklar: Nyckelstatus[] = [];
     try {
-      nycklar = await db(`zeus_secrets?workspace_id=eq.${wsId}&aktiv=is.true&select=id,kind,status,senast_kontrollerad&order=nyckel_satt_den.desc`) as
+      nycklar = await db(`zeus_secrets?workspace_id=eq.${wsId}&aktiv=is.true&select=id,kind,status,senast_kontrollerad,nyckel_satt_den&order=nyckel_satt_den.desc,id`) as
         Nyckelstatus[];
     } catch { nycklar = []; }
     const nyckel = new Map<string, Nyckelstatus>();
@@ -343,7 +346,13 @@ Deno.serve(async (req: Request) => {
     // Styrkontraktets stämpel per rad. 247: Jev i typat_beslut får aldrig kontraktet, så raden bär undantaget
     // (contracts/zeus/governance.undantag.v1.json) och ingen stämpel; alla andra rader stämplas som förut.
     const styr = (route: Route) => jevStyrkontrakt(r.klass, route.provider, GOVERNANCE_VERSION, GOVERNANCE_SHA256);
+    let selectionCandidates: {route:Route;assessment:Assessment}[] = [];
+    const rejectCandidate = (route:Route, reason:string) => {
+      const x=selectionCandidates.find(x=>x.route.provider===route.provider&&x.route.model===route.model);
+      if(x){x.assessment.eligible=false;x.assessment.reason=reason;}
+    };
     const skip = async (route: Route, steg: number, orsak: string) => {
+      rejectCandidate(route,orsak);
       hoppade.push({ provider: route.provider, model: route.model, orsak });
       await insertLog({ ...base, ...styr(route), provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: orsak });
     };
@@ -360,6 +369,76 @@ Deno.serve(async (req: Request) => {
       if (!order.length) {
         return json(409, errorBody("ingen_modell", `ingen Jev-modell i routningen för ${JEV_KLASS}`, trace, null, hoppade));
       }
+    }
+
+    const proofFresh = (route:Route): boolean => {
+      if (recoveryProbe) return true;
+      const a=selectionCandidates.find(x=>x.route.provider===route.provider&&x.route.model===route.model)?.assessment;
+      return a?.eligible === true && freshCapability(a.receipt_at,new Date());
+    };
+    const saveAttemptChoice = async (route:Route|null, phase="attempt"): Promise<void> => {
+      if (recoveryProbe) return;
+      await db("agent_events",{method:"POST",body:JSON.stringify({task_id:r.task_id??null,event_type:"modellval",
+        data:{version:SELECTION_VERSION,phase,workspace_id:wsId,klass:r.klass,trace_id:r.trace_id,
+          locked:lock!==null,quality_sample_limit:100,candidates:selectionCandidates.map(x=>({...x.assessment,
+            eligible:route!==null&&x.assessment.eligible,
+            reason:route===null&&x.assessment.eligible?"bounded_attempts_or_operation_blocked":x.assessment.reason,
+            outcome:!x.assessment.eligible||route===null?"excluded":x.route.provider===route.provider&&x.route.model===route.model?"selected":"lower_rank"})),
+          selected:route?selectionCandidates.find(x=>x.route.provider===route.provider&&x.route.model===route.model)?.assessment??null:null}})});
+    };
+    // Every normal selection is assessed before any paid transport. The probe
+    // is the existing bounded way to establish missing capability evidence.
+    if (!recoveryProbe) {
+      const permitted = order;
+      const unique = [...order,...routes,...toppRoutes].filter((x,i,a) =>
+        a.findIndex(y => y.provider === x.provider && y.model === x.model) === i);
+      const assessed = await Promise.all(unique.map(async route => {
+        const price = prices.find(p => p.provider === route.provider && p.model === route.model);
+        let blocker = !permitted.some(x => x.provider === route.provider && x.model === route.model)
+          ? lock ? "policy_lock_excludes_candidate" : "class_constraint_excludes_candidate" : null;
+        blocker ??= jevKlassHinder(r.klass, route.provider) ??
+          kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);
+        const keyEpoch=nyckel.get(route.provider)?.nyckel_satt_den;
+        if (!blocker && !nyckel.has(route.provider)) blocker = "active_key_missing";
+        if (!blocker && (!keyEpoch || timestampMicros(keyEpoch)===null)) blocker="key_epoch_unknown";
+        if (!blocker && (OPENAI_FORMAT.includes(route.provider) || VERTEX.includes(route.provider))) {
+          const translated = toOpenAIChat(r.request, VERTEX.includes(route.provider) ? vertexModel(route.model) : route.model, route.provider);
+          if ("orsak" in translated) blocker = translated.orsak;
+        }
+        let recoveredAvailable = false;
+        if (!blocker && recoveryEnabled) {
+          try {
+            const gate = await db("rpc/zeus_modellanslutning_gate", {method:"POST", body:JSON.stringify({
+              p_workspace:wsId,p_provider:route.provider,p_model:route.model,p_probe:null,
+            })}) as {allowed?:boolean;status?:string};
+            if (gate?.allowed !== true) blocker = "connection_unavailable";
+            recoveredAvailable = gate?.allowed === true && gate.status === "available";
+          } catch { blocker = "evidence_read_failed"; }
+        }
+        if (!blocker && !recoveredAvailable) blocker = keySkipReason(nyckel.get(route.provider),new Date(),viloMinuter);
+        const observed = blocker ? {history:[],active:0,blocker} : await evidence(db,route,wsId,r.klass);
+        return {route,assessment:assess(route,price,{...observed,capability_not_before:keyEpoch??undefined},r.request,wsId,r.klass,new Date())};
+      }));
+      selectionCandidates = assessed;
+      const ranked = rank(assessed,r.task_id ?? r.idempotency_key ?? r.trace_id);
+      // Existing event ledger, no second routing/dispatch queue. Failure to
+      // persist the rationale stops BEFORE reservation and provider effects.
+      await db("agent_events", {method:"POST",body:JSON.stringify({task_id:r.task_id ?? null,
+        event_type:"modellval", data:{version:SELECTION_VERSION,phase:"ranking",workspace_id:wsId,klass:r.klass,
+          trace_id:r.trace_id,locked:lock !== null,quality_sample_limit:100,
+          candidates:assessed.map(x => ({...x.assessment,
+            outcome:!x.assessment.eligible ? "excluded" : ranked[0] === x ? "selected" : "lower_rank"})),
+          selected:ranked[0]?.assessment ?? null}})});
+      // Preserve a locked unavailable candidate for the existing database-owned
+      // checkpoint transfer, never unlock a task in the Edge function.
+      for (const x of assessed) {
+        if (!x.assessment.eligible) await skip(x.route,1,x.assessment.reason);
+      }
+      order = ranked.map(x => x.route);
+      if (lock && !order.length && assessed.some(x=>x.assessment.reason === "connection_unavailable")) {
+        order = permitted;
+      }
+      if (!order.length) return json(409,errorBody("ingen_modell","ingen kandidat har verifierad förmåga, tillgänglighet och kostnad",trace,null,hoppade));
     }
 
     let lastError = "leverantören svarade inte";
@@ -399,7 +478,23 @@ Deno.serve(async (req: Request) => {
       // snapshot. Separate GETs cannot establish a coherent decision epoch.
       // Enforced mode stops if the future service_role-only RPC is absent.
       const currentDecision = async (): Promise<boolean> => {
-        if (mode !== "enforce") return true;
+        const oldAssessment=selectionCandidates.findIndex(x=>x.route.provider===route.provider&&x.route.model===route.model);
+        if (!recoveryProbe && (oldAssessment<0 || selectionCandidates[oldAssessment].assessment.reason === "policy_lock_excludes_candidate")) {
+          // A database-owned fallback may append a route after initial ranking.
+          // It needs the same current exact-role proof before a paid attempt.
+          const observed=await evidence(db,route,wsId,r.klass);
+          const current={route,assessment:assess(route,price,{...observed,capability_not_before:nyckel.get(route.provider)?.nyckel_satt_den??undefined},r.request,wsId,r.klass,new Date())};
+          if(oldAssessment<0)selectionCandidates.push(current);else selectionCandidates[oldAssessment]=current;
+        }
+        if (!proofFresh(route)) return false;
+        const expectedKey=nyckel.get(route.provider);
+        if (!expectedKey?.nyckel_satt_den || timestampMicros(expectedKey.nyckel_satt_den)===null) return false;
+        try {
+          const currentKeys=await db(`zeus_secrets?workspace_id=eq.${wsId}&kind=eq.${encodeURIComponent(route.provider)}&aktiv=is.true&select=id,nyckel_satt_den&order=nyckel_satt_den.desc,id&limit=1`) as Nyckelstatus[];
+          if(currentKeys.length!==1 || currentKeys[0].id!==expectedKey.id ||
+            timestampMicros(currentKeys[0].nyckel_satt_den)!==timestampMicros(expectedKey.nyckel_satt_den)) return false;
+        } catch { return false; }
+        if (mode !== "enforce") return proofFresh(route);
         try {
           const snapshot = await db(`rpc/${AVAILABILITY_SNAPSHOT_RPC}`, {
             method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_provider: route.provider, p_model: route.model }),
@@ -410,7 +505,7 @@ Deno.serve(async (req: Request) => {
           const current = routeAttestation(snapshot.policy, r.workspace, route);
           const now = new Date();
           return current !== null && freshPriceSnapshot(current.price_snapshot, snapshot.prices[0] as Price, now) &&
-            freshPriceSnapshot(current.price_snapshot, price!, now);
+            freshPriceSnapshot(current.price_snapshot, price!, now) && proofFresh(route);
         } catch { return false; }
       };
       let connectionStatus: string | null = null;
@@ -478,16 +573,17 @@ Deno.serve(async (req: Request) => {
 
       // Nyckeln läses internt; den lämnar aldrig funktionen. Saknas den
       // hoppas modellen över (0.8).
-      if (!await currentDecision() || !await connectionAllowed()) {
+      if (!await currentDecision() || !await connectionAllowed() || !proofFresh(route)) {
         await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före nyckelläsning"); continue;
       }
       let key: string;
       try {
-        key = await db("rpc/zeus_edge_read_secret", {
-          method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_kind: route.provider }),
+        key = await db("rpc/zeus_edge_read_secret_bunden", {
+          method: "POST", body: JSON.stringify({ p_workspace: r.workspace, p_kind: route.provider,
+            p_secret:nyckel.get(route.provider)?.id,p_set_at:nyckel.get(route.provider)?.nyckel_satt_den }),
         }) as string;
       } catch {
-        await skip(route, steg, `arbetsytan saknar nyckel för ${route.provider}`);
+        await skip(route, steg, "key_read_unverified");
         continue;
       }
 
@@ -496,7 +592,7 @@ Deno.serve(async (req: Request) => {
       if (vertex) {
         const sa = parseServiceAccount(key);
         if ("orsak" in sa) { await skip(route, steg, sa.orsak); continue; }
-        if (!await currentDecision() || !await connectionAllowed()) {
+        if (!await currentDecision() || !await connectionAllowed() || !proofFresh(route)) {
           await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före OAuth"); continue;
         }
         try {
@@ -508,9 +604,14 @@ Deno.serve(async (req: Request) => {
         url = vertexUrl(region!, sa.project_id);
       }
 
+      // A later candidate may become the actual attempt after an earlier
+      // secret/adapter/attestation check. Persist that choice, then recheck
+      // proof expiry before reserving; ranking is never execution evidence.
+      await saveAttemptChoice(route);
+
       // 6. Reservera. Triggern avgör; ett nej blir kontraktets felkod. För
       // research räknar databasen värsta fallet och sparar prisvärdena.
-      if (!await currentDecision() || !await connectionAllowed()) {
+      if (!await currentDecision() || !await connectionAllowed() || !proofFresh(route)) {
         await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före reservation"); continue;
       }
       let snapshot: PrisSnapshot | null = null;
@@ -539,7 +640,7 @@ Deno.serve(async (req: Request) => {
       }
 
       // 7. Leverantören.
-      if (!await currentDecision() || !await connectionAllowed()) {
+      if (!await currentDecision() || !await connectionAllowed() || !proofFresh(route)) {
         // The provider has definitely not been called. Only a confirmed finish
         // may release this unsent reservation; failure leaves it fail-closed.
         try {
@@ -599,11 +700,12 @@ Deno.serve(async (req: Request) => {
             ? providerFailure(status, data, route, utredningLock(utredningar) !== null) : null;
           // A 5xx can follow execution and billing. Preserve its reservation;
           // connection recovery must not turn it into a free fallback.
-          if (recoveryEnabled && (status >= 500 || data && typeof data === "object" && data.usage != null)) {
+          if (status >= 500 || data && typeof data === "object" && data.usage != null) {
             throw new Error("provider_execution_uncertain");
           }
           phase = "accounting";
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
+          rejectCandidate(route,`provider_refusal_HTTP_${status}`);
           if (recoveryEnabled && (lastProviderFailure || status === 429 || status === 402 || status === 401 || status === 403)) {
             await db("rpc/zeus_modellanslutning_rapport", {method: "POST", body: JSON.stringify({
               p_anrop_id: anropId, p_reason: recoveryReason(status, data),
@@ -768,11 +870,14 @@ Deno.serve(async (req: Request) => {
             p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
           })}); } catch { /* Missing metadata never releases the original reservation. */ }
         }
+        rejectCandidate(route,accounting?"cost_reconciliation_required":"transport_result_unknown");
+        try { await saveAttemptChoice(null,"blocked"); } catch { /* Audit failure never releases uncertain money. */ }
         // las-stor: ett transportfel är Vertex EU nere; reservationen ligger kvar som för andra klasser.
         if (lasStor && !accounting) return lasStorNere(lastError, anropId);
         return json(accounting ? 500 : 502, errorBody(accounting ? "internt_fel" : "leverantor_fel", lastError, trace, anropId, hoppade));
       }
     }
+    await saveAttemptChoice(null,"blocked");
     if (recoveryProbe && forsok === 0) await abortUnsentProbe("no_eligible_route_before_transport");
     if (lasStor) {
       return lasStorNere(forsok === 0 ? `${LAS_STOR_LEVERANTOR} kunde inte anropas (se hoppade)` : lastError, anropId);

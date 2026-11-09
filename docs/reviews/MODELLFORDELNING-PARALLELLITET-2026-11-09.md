@@ -1,0 +1,122 @@
+# Modellfördelning och parallellitet — genomförandekandidat 2026-11-09
+
+Ägarens direkta P1-beslut i denna session är uppdraget. Det ersätter generell leverantörsförtur;
+#681:s riskbaserade kvalitet och befintliga säkerhets-/införandegrindar består.
+Återbruk: #688:s verifierade routing-/köanalys, #675:s installerade återhämtningsväg273,
+#649:s rollrättning (samlad i #695), #659:s driftkedja och #681:s kvalitetsbeslut.
+Bas: `f6165a59886bbd29c674cf8e792c247d0623a400`.
+
+**Detta är byggd testkod, inte slutacceptans, merge, installation eller livebevis.**
+Inga betalda modellanrop, produktionsskrivningar eller nya projekt görs av detta ändringspaket.
+Migration 278–280 står under `ej_i_drift`; inget DRIFT_JA skapas.
+
+## Utfört och avgränsning
+
+| Milstolpe | Kandidat | Återstående bevis |
+| --- | --- | --- |
+| M1 Routing | Växelns fria val jämför verifierad rollförmåga, historiska omdömen, förväntad kostnad och aktuell belastning. Listordning ger ingen poäng.279 rättar befintliga DB-väljare. Urval och uteslutningar sparas i befintliga `agent_events`. | Slutlig CI och installerad källparitet; alla relevanta valvägar måste omfattas av slutgranskningen. |
+| M2 Kapacitet | Samma arbetsyta, modell och roll kräver ett lyckat, kostnadsavstämt anrop med utdatatoken yngre än24 timmar. Verktygsöversättning och befintliga åtkomstgrindar prövas separat. | Nya relevanta förmågeprov för modeller/roller som saknar färska kvitton; registrering eller nyckelstatus räcker inte. |
+| M3 Parallellitet |278 återanvänder befintlig byggkö när kontrollplansuppdrag inte kan starta och ger byggen en tur efter kontrollplansarbete. 280 tar bort den gamla preferensen att ett projekt inte får använda samma API-leverantör parallellt. Befintliga 4 globala/2 per projekt, resurslås och budgetgrindar består. | Verkliga samtidiga projektbyggen. Kontrollplanets exklusivitet kvarstår av konkret tekniskt skäl: gemensam worker/claim/arbetsstatus och globala Actions-grupper är inte bevisat isolerade. |
+| M4 Återhämtning |273:s säkra avslag, operationsspärr, checkpoints, kostnads-/uppdragsidentitet och begränsade försök återanvänds;279 ändrar reservkandidaters jämförelse. Osäker effekt får inte bli nytt betalt försök. | Liveprov på den nya källversionen. Befintliga eller simulerade reservprov är inte detta bevis. |
+| M5 Cockpit | Befintlig ägarvy visar register, faktisk färsk aktivitet/uppdrag/projekt, sparat modellval, köade tilldelningar, utfall, kostnad och skilda blockerare. Utsnitt och okända läsningar märks. | Inloggad användarresa mot publicerad version, datakällornas aktualitet och full historik. |
+| M6 End-to-end | Provkrav och kvittokrav nedan. | **Inte utfört.** Tre överlappande registrerade intervall eller gröna jobb ersätter inte tre verkliga samtidiga modelluppdrag. |
+
+## Jämförelse och evidens
+
+Växeln använder högst100 senaste slutliga anrop per modell, arbetsyta och roll som kvalitetsutsnitt.
+Endast uttryckligt `godkand=true/false` är kvalitetsomdömen; `status=klar` är transport-/förmågebevis.
+En gemensam Beta(1,1)-prior ger `(godkända+1)/(godkända+underkända+2)` och behandlar okänd kvalitet lika
+för alla leverantörer. Förväntad kostnad är den aktuella förfrågans uppskattade reservation dividerad
+med denna sannolikhet, inte faktisk debitering eller garanterad leveranskostnad. DB-väljarna använder
+befintlig orderprognos och verifierad godkänd orderhistorik. Likvärdiga jämförelser avgörs av lägre
+kostnad, sedan lägre belastning; neutralt uppdragsbundet utslag avgör full likhet. Varken tidigare
+leverantör, listplacering eller ett gammalt rollnamn är merit.
+
+Belastning läses separat från historikutsnittet; avkortat eller misslyckat belastningsunderlag räknas
+inte som ledig kapacitet. Ursprungligt förmågekvitto och dess tid följer urvalet: en ny urvalshändelse
+förlänger inte kvittots giltighet. Saknad möjlighet att spara motivering stoppar före reservation.
+
+Ägarens explicita arbetsytelås, utrednings-/orderlås, klassen `las-stor` med Vertex EU och researchens
+specifika serververktygsadapter är fortsatt behörighets-/kompatibilitetsvillkor. De får inte utökas
+till generell leverantörsprioritering. En modell som bara registrerats blir aldrig anropbar av denna kod.
+Förmågekvitton måste dessutom tillhöra aktuell nyckelversion, med bevarad mikrosekundprecision.279:s serverbundna nyckelläsning får inte läsa en utbytt nyckel med ett äldre kvitto. Syntetiska testkvitton är rollback-fixturer, inte livekvitton eller underlag för produktionsval.
+
+## Skrivskyddad produktionssnapshot
+
+Läst2026-11-09 **16:14:13 UTC / 17:14:13 svensk tid**, utan reservation eller modellanrop:
+
+- `budget.manadstak_totalt_sek` är5 000 kr; separat `vaxel.manadstak_sek` är2 000 kr. Inget höjs.
+- `bygge.max_parallel_globalt=4`, `bygge.max_parallel_per_project=2`, återhämtning och molnbygge på.
+- Inga pending/running-uppdrag eller planerade byggordrar i snapshoten.
+-94 routingrader över arbetsytorna Zeus/projekt lästes. Bara Zeus/skriva hade färska24 timmar-kvitton:
+  Anthropic Sonnet `2026-11-09 14:15:40.973065UTC` och Mistral Small `2026-11-09 13:51:00.09984UTC`.
+  Detta visar inte projektspecifik byggförmåga, nya modellmandat eller framtida åtkomst.
+- Modellmånadens summerade reserverade/bokförda belopp i lästa statusar var900,9471kr.
+  Det är inte ett nytt budgetgodkännande eller bevis att alla äldre kostnader är avstämda.
+
+#688:s historiska tre överlappande DB-intervall hade olika jobbutfall och är inte M6.
+#675:s tidigare deploy-/rollbackbevis gäller273, inte nya 278–280.
+
+## Obligatoriska kontrollfall
+
+- `selection_test.ts` och `tests/vaxel-selection.test.mjs`: permutation av ordning, kostnad/belastning,
+  inkompatibla verktyg, otillgänglig anslutning, för gammalt/felaktigt rollkvitto, okänd kostnad,
+  oläsligt underlag och auditfel före transport.
+- `tests/db/scheduler_fallthrough_278.sql`: blockerad kontrollplanskö, rättvis byggtur, bibehållna
+  globala säkerhetsstopp, oförändrad claim-/budget-/resursväg och mutationer av ursprungsfelet.
+- `tests/db/modellval_279.sql`: databasens neutrala urval och kandidatskäl.
+- `tests/db/budget_5000_parallel.sh`: verkliga samtidiga transaktioner mot klonad isolerad testdatabas,
+ 4999kr redan reserverat, två1kr-reservationer, exakt en tillåts och totalen blir exakt5 000 kr. Gemensamt
+  reservationslås prövas; inga externa debiteringar eller leverantörsanrop görs.
+- Befintliga SQL-/runtime-/bokföringsprov för filkonflikter, fencing, idempotens, okänd transport,
+  återstart och reservationer kvarstår. `kontrakt.yml` kör nya prov i obligatoriska jobb.
+
+### Slutlig lokal och isolerad verifiering
+
+- Exakt 279 SHA256: `2038330030a016f8cdc06c2ee340b743d69ffd91e39788dbfa8a8040a355e86c`.
+- Exakt 280 SHA256: `e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec`.
+- Två interna separata verifieringspass: riktig nattstartare, **163 sviter / 1290 av 1290 gröna** efter slutlig 280.
+- 17 routing-/nyckelversionsfall, 22 checkpoint-/avstämningsfall och 16 provider-/resurs-/kapacitetsfall gröna.
+- Gatewayns HTTP-/logikprov: **162 av 162 gröna**; separat Deno-typkontroll och 6 routingenhetstester gröna.
+- Checkpointklient och befintligt byggflöde: **110 av 110 gröna**. UI: 20 modellfall, 32 anslutningsfall och 38 Cockpitfall gröna; byggd sida kontrollerad.
+- Verkliga samtidiga transaktioner mot exakt 5000 kr: godkänt. Inga testkvitton kvar efter SQL-rollback.
+- Den första kandidaten före slutliga nyckel-/checkpointfixar klarade också 8 verkliga SQL-kontrollfall i återanvänd Supabase-gren och återställde samtliga funktions-/ACL-definitioner exakt (`fe41d2027ae6103957162802fdb216c5`). Det beviset gäller **inte** de senare blobbarna ovan.
+- Försöket att omköra slutlig 279 i samma testgren fick verktygssvaret **confirmation expired efter två minuter**. Det är inget körnings- eller slutgodkännande. Slutlig Supabase-körning inklusive280 och granskning av advisor-delta återstår; ingen ny testgren/kostnad skapades.
+
+Dessa är interna samma-leverantörsprov och isolerade testfall. De är inte liveleveranser från flera leverantörer, och uppfyller inte M6.
+
+Misslyckade obligatoriska kontrollfall blockerar införande. Lokala gröna resultat räcker inte för
+produktionspåståenden. Full Deno-svit kräver `jsr.io`; miljön nekar destinationen, medan lokal
+typkontroll och den nya fristående routingsviten kan köras med officiellt låst Deno2.5.6.
+
+## Införande, återställning och M6
+
+Risk: hög; schema-/körvägar påverkar betalt urval. För skarp förändring krävs slutlig versionsbunden
+CI, relevanta isolerade SQL-/rollbackprov, avstämda blockerare och befintligt införandebeslut.
+Det generella AI-ACK-kravet återinförs inte; denna sessions granskningar är interna samma-leverantörsprov.
+
+Worker från den nya main-versionen måste finnas före279:s checkpointväg; inga äldre byggjobb får fortsätta över införandet. Därefter kommer SQL i ordning278–280 och först sedan ny Edge-version som kräver det bundna nyckel-RPC:t. UI måste byggas/publiceras från samma godkända main. Kontrollera faktisk version och noll oförenliga pågående jobb, inte bara att filerna är mergade.
+
+Före införande måste förmågekvittobristen hanteras via befintlig begränsad provväg. Att installera
+en striktare väljare gör inte tidigare overifierade byggmodeller körbara. Ingen gammal2/2-incident
+nollställs eller startas om. Nya externa chattadaptrar och en ny orkestreringsmotor ingår inte.
+
+Återställ till exakt tidigare Edge-källversion och UI-version om kandidaten dras tillbaka; bevara
+kostnads-/uppdrags-/urvalshistorik. DB-funktionerna återställs med granskad framåtriktad migration från
+sparade definitioner före 278–280. Körande arbete får först stanna/avstämmas säkert; radera aldrig
+reservationer eller anta nollkostnad. Transaktionellt rollbackprov ersätter inte driftåterställning.
+
+M6 ska använda tre uttryckligt identifierade oberoende uppdrag genom den befintliga byggkön,
+minst två faktiskt verifierade leverantörer, disjunkta resurser och oförändrade4/2-gränser. Spara
+uppdrag/attempt/run/leverantör/modell/checkpoint, faktiska överlappande modellaktiviteter, varje separat
+resultat och bokförd/reserverad/osäker kostnad. Kräv inga duplicerade externa effekter, inga osäkra
+betalda omförsök och samstämmig ägarvy. Bekräfta verkligt slutresultat och avräkning innan M6 kvitteras.
+
+
+## Återupptagning och kvarvarande beslut
+
+Sparad förbedömning binds till order, task och SHA256 av uppdragets omfattning. Byte av modell/status gör inte checkpointen gammal; ändrad omfattning gör det. En aktiv claim krävs vid återanvändning och avslutade/avbrutna uppdrag kan inte återupplivas. Saknad eller felaktig kvittens stoppar genom befintlig, workerbunden felväg, inte med ett nytt betalt bedömningsförsök.
+
+Osäker debitering behåller historiken och väntar utan körplats. Befintligt omval får väcka först efter fullständig ändlig avstämning, färskt kompatibelt modellval och fri claim/run. Direkta eller blandade kostnadsvägar skrivs inte om som om de bara vore gatewaykostnader. Ett känt checkpointkrav på modellnivå gäller också vid omval, dispatch och start.
+
+Ingen produktion är godkänd av denna rapport. Efter slutlig isolerad Supabase-verifiering och grön exakt-head-CI återstår ordinarie införandebeslut, nyckel-/rollprover inom befintliga tak samt M6:s tre riktiga samtidiga uppdrag. Historiska incidenters försöksräknare nollställs inte.

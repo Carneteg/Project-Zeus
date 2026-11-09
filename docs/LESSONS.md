@@ -800,3 +800,11 @@ Saknat underlag ska ge sista åtgärd VÄNTA, inte ett modellgissat STÄNG.
 ## 2026-11-08 — Ett äldre driftkvitto får inte skriva tillbaka senare drift
 
 Synka kvittogrenen med aktuell main och för in bara dess migrationsrad. Bevara senare Advisors-baslinje och högsta kartnummer. Bokfört äldre ja kräver motsvarande testfixtur; grön produktionskontroll friskförklarar inte kvitto-PR:ens CI. Källa: #650, röda jobb128635484032/128635484099.
+
+
+## 2026-11-09 — Objektivt modellval och köplats utan falska bevis
+
+- Skilj lyckat API-anrop från godkänd leverans. Använd uttryckliga kvalitetsomdömen och samma prior för alla leverantörer; listordning är inte kvalitet. Spara kostnadsestimat, belastning, aktuellt rollkvitto och uteslutningar före betalt anrop.
+- Bevara förmågekvittots ursprungliga tid och pröva utgång före reservation och transport. Ett nytt urvalsbeslut förnyar aldrig ett gammalt kvitto. Ett begränsat historikutdrag bevisar inte ledig kapacitet; läs aktiv belastning separat. Ett kandidatspecifikt läsfel ska inte stoppa en frisk, oberoende kandidat.
+- Låt inte ett väntande kontrollplansuppdrag hindra att befintlig byggkö prövas. Behåll låsordningen orderrad före globalbudget; kalla inte bygget från en redan budgetlåst kontrollgren. Aktiv kontrollplans-exklusivitet får tas bort först när worker-/claim-/filisolering är bevisad.
+- Budgetens gemensamma5000kr och Växelns separata2000kr är olika samtidiga gränser. Bevara den striktare gränsen; en totalram höjer inte tyst varje delbudget. Källor: sessionens P1-order, #688, #675/#273 och skrivskyddad snapshot16:14UTC; ingen ny produktionskörning påstås.

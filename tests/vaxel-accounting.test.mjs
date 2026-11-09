@@ -1,3 +1,19 @@
+const SYNTHETIC_ROUTING_KEYS=['anthropic','mistral','gemini_vertex_eu','openai','jev','moonshot','deepseek','xiaomi_mimo'].map(kind=>({id:'synthetic-'+kind,kind,status:'fungerar',senast_kontrollerad:null,nyckel_satt_den:'2020-01-01T00:00:00Z'}));
+
+// Existing accounting/recovery scenarios receive explicit routing evidence.
+// The dedicated selection HTTP suite tests absent, stale and failed evidence.
+function selectionFixture(url,init) {
+  const u=new URL(url);
+  if(u.origin !== 'https://db.invalid') return null;
+  if(u.pathname.endsWith('/zeus_secrets')&&u.searchParams.get('limit')==='1')return Response.json(SYNTHETIC_ROUTING_KEYS.filter(k=>k.kind===u.searchParams.get('kind')?.slice(3)));
+  if(u.pathname.endsWith('/agent_events') && init.method === 'POST') return new Response(null,{status:201});
+  if(init.method || !u.pathname.endsWith('/zeus_vaxel_log') || !u.searchParams.has('limit')) return null;
+  if(u.searchParams.get('status') === 'eq.reserverad') return Response.json([]);
+  const eq=k=>u.searchParams.get(k)?.slice(3);
+  return Response.json([{id:'synthetic-capability',workspace_id:eq('workspace_id'),provider:eq('provider'),
+    model:eq('model'),klass:eq('klass'),status:'klar',created_at:new Date().toISOString(),
+    tokens_out:2,kostnad_sek:0.01,godkand:null}]);
+}
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -7,11 +23,12 @@ let handler;
 globalThis.Deno = {env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
 for (const mode of ['governance','governance-accounting','ok','accounting','provider-accounting','transport','json','usage','metadata','cache-negative','cache-fraction','openai-cache-over-prompt']) {
-  test(mode==='transport' ? 'provider conformance: uncertain transport never retries another route' : mode, async()=>{
+  test(mode==='transport' ? 'provider conformance: uncertain transport never retries another route' : mode==='provider-accounting'?'uncertain server reply keeps reservation even without recovery flag':mode, async()=>{
     let calls=0; let row; const patches=[];
     const openai=mode==='openai-cache-over-prompt';
     const provider=openai?'mistral':'anthropic';
     globalThis.fetch=async(url,init={})=>{
+      const selection=selectionFixture(url,init);if(selection)return selection;
       if(!String(url).startsWith('https://db.invalid')) {
         calls++;
         if(mode==='transport'||mode==='metadata') throw new Error('secret-do-not-leak');
@@ -25,7 +42,7 @@ for (const mode of ['governance','governance-accounting','ok','accounting','prov
       if(init.method==='PATCH') {
         const patch=JSON.parse(init.body);patches.push(patch);
         if(mode==='accounting'&&patch.status==='klar') return Response.json({message:'secret-do-not-leak'},{status:400});
-        if(['provider-accounting','governance-accounting'].includes(mode)&&patch.status==='fel') return Response.json({message:'secret-do-not-leak'},{status:400});
+        if(mode==='governance-accounting'&&patch.status==='fel') return Response.json({message:'secret-do-not-leak'},{status:400});
         if(mode==='metadata') return Response.json({message:'secret-do-not-leak'},{status:400});
         Object.assign(row,patch);return new Response(null,{status:204});
       }
@@ -37,7 +54,7 @@ for (const mode of ['governance','governance-accounting','ok','accounting','prov
         zeus_routing:[{ordning:1,provider,model:'test-model'},{ordning:2,provider,model:'test-model'}],
         zeus_model_locks:[],
         zeus_model_prices_idag:[{provider,model:'test-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30,sek_per_mtok_cache_las:1,sek_per_mtok_cache_skriv:12}],
-        zeus_providers:[{id:provider}],zeus_secrets:[],zeus_edge_read_secret:'fake-only'
+        zeus_providers:[{id:provider}],zeus_secrets:SYNTHETIC_ROUTING_KEYS,zeus_edge_read_secret_bunden:'fake-only'
       };
       assert.ok(path in data,path);return Response.json(data[path]);
     };
@@ -47,15 +64,17 @@ for (const mode of ['governance','governance-accounting','ok','accounting','prov
     assert.ok(!body.includes('secret-do-not-leak'));
     if(mode==='ok'){assert.equal(res.status,200,body);assert.equal(row.status,'klar');assert.equal(row.cache_las_tokens,0);}
     else if(mode==='governance'){assert.equal(res.status,409,body);assert.equal(row.status,'fel');assert.ok(row.kostnad_sek>0);assert.match(row.fel,/governance_escalation/);}
+    else if(mode==='provider-accounting') {
+      assert.equal(res.status,502,body);assert.equal(row.status,'reserverad');assert.ok(row.kostnad_sek>0);
+      assert.ok(patches.every(p=>p.status===undefined&&p.kostnad_sek===undefined),'no uncertain reservation is finalized or released');
+      assert.equal(calls,1);
+    }
     else {
-      assert.equal(res.status,['accounting','provider-accounting','governance-accounting'].includes(mode)?500:502,body);
+      assert.equal(res.status,['accounting','governance-accounting'].includes(mode)?500:502,body);
       assert.equal(row.status,'reserverad');
       assert.ok(row.kostnad_sek>0);
-      if(mode==='provider-accounting') {
-        assert.equal(patches[0].kostnad_sek,0);
-        assert.equal(row.kostnad_sek>0,true);
-      } else assert.ok(!patches.some(p=>p.kostnad_sek===0));
-      if(['accounting','provider-accounting','governance-accounting'].includes(mode)) assert.equal(patches.length,2);
+      assert.ok(!patches.some(p=>p.kostnad_sek===0));
+      if(['accounting','governance-accounting'].includes(mode)) assert.equal(patches.length,2);
       if(mode==='metadata'){assert.equal(patches.length,1);assert.ok(!('status' in patches[0]));}
       if(mode==='transport') {
         assert.equal(calls,1,'an uncertain provider call must not fall through to the second route');
@@ -84,6 +103,7 @@ for(const scenario of ['vertex-success','vertex-price-change-final-check','verte
     const settings=[{nyckel:AVAILABILITY_SETTING,varde:policy},{nyckel:'leverantor.gemini_vertex_eu.region',varde:'eu'}];
     let snapshots=0,separatePolicyReads=0,keys=0,oauth=0,reserves=0,providers=0,row;
     globalThis.fetch=async(url,init={})=>{
+      const selection=selectionFixture(url,init);if(selection)return selection;
       if(String(url)===GOOGLE_TOKEN_URL) {oauth++;return Response.json({access_token:'synthetic-token',expires_in:3600});}
       if(!String(url).startsWith('https://db.invalid')) {
         providers++;
@@ -105,7 +125,7 @@ for(const scenario of ['vertex-success','vertex-price-change-final-check','verte
         if(separatePolicyReads===4 && scenario==='vertex-price-change-final-check') price.sek_per_mtok_in=20;
         return Response.json([{nyckel:AVAILABILITY_SETTING,varde:policy}]);
       }
-      if(path==='zeus_edge_read_secret') {keys++;return Response.json(JSON.stringify(account));}
+      if(path==='zeus_edge_read_secret_bunden') {keys++;return Response.json(JSON.stringify(account));}
       if(path==='zeus_vaxel_log') {
         if(init.method==='PATCH') {Object.assign(row,JSON.parse(init.body));return new Response(null,{status:204});}
         if(init.method==='POST') {
@@ -116,7 +136,7 @@ for(const scenario of ['vertex-success','vertex-price-change-final-check','verte
         return Response.json([{id:receiptId,workspace_id:'ws',provider,model,status:'klar',tokens_in:10,tokens_out:2,
           kostnad_sek:0.0002,created_at:new Date(Date.now()-1000).toISOString(),fel:null}]);
       }
-      const data={zeus_installningar:settings,zeus_model_prices_idag:[price],zeus_secrets:[],zeus_providers:[{id:provider}],
+      const data={zeus_installningar:settings,zeus_model_prices_idag:[price],zeus_secrets:SYNTHETIC_ROUTING_KEYS,zeus_providers:[{id:provider}],
         zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:[provider]}],
         zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_routing:[{ordning:1,provider,model}],zeus_model_locks:[]};
       assert.ok(path in data,path);return Response.json(data[path]);
@@ -183,12 +203,13 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
       };
     }
     globalThis.fetch = async (url, init={}) => {
+      const selection=selectionFixture(url,init);if(selection)return selection;
       if (!String(url).startsWith('https://db.invalid')) {
         providers++;events.push('provider');assert.equal(reserves,1);assert.equal(keys,1);
         return Response.json({content:[{type:'text',text:'OK'}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:2}});
       }
       const path=new URL(url).pathname.split('/').pop();
-      if(path==='zeus_edge_read_secret') {
+      if(path==='zeus_edge_read_secret_bunden') {
         keys++;events.push('key');
         if(scenario==='revoke-during-secret') policy.attestations=[];
         if(scenario==='generation-during-secret') policy.generation++;
@@ -242,7 +263,7 @@ for (const scenario of ['legacy', 'shadow', 'enforce-ok', 'budget-denied', 'miss
         zeus_installningar:scenario==='legacy'?[]:[{nyckel:AVAILABILITY_SETTING,varde:policy}],
         zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:[provider]}],
         zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_routing:[route],zeus_model_locks:[],
-        zeus_model_prices_idag:[price],zeus_providers:[{id:provider}],zeus_secrets:[],
+        zeus_model_prices_idag:[price],zeus_providers:[{id:provider}],zeus_secrets:SYNTHETIC_ROUTING_KEYS,
       };
       assert.ok(path in data,path);return Response.json(data[path]);
     };
@@ -291,6 +312,7 @@ for (const scenario of ['ok','prat','fel-varde','extra-falt','utan-usage','http-
     const klass=['koda-liten','granska','skriva','koda-stor','schema-i-koda'].includes(scenario)
       ? (scenario==='schema-i-koda'?'koda-liten':scenario) : 'typat_beslut';
     globalThis.fetch=async(url,init={})=>{
+      const selection=selectionFixture(url,init);if(selection)return selection;
       if(!String(url).startsWith('https://db.invalid')) {
         providers++;
         sent={url:String(url),headers:init.headers,body:JSON.parse(init.body)};
@@ -303,7 +325,7 @@ for (const scenario of ['ok','prat','fel-varde','extra-falt','utan-usage','http-
         return Response.json(JEV_OK);
       }
       const path=new URL(url).pathname.split('/').pop();
-      if(path==='zeus_edge_read_secret') {keys++;return Response.json('fake-only');}
+      if(path==='zeus_edge_read_secret_bunden') {keys++;return Response.json('fake-only');}
       if(path==='zeus_vaxel_log'&&init.method==='POST') {const row={status:'reserverad',...JSON.parse(init.body),id:'00000000-0000-0000-0000-0000000000a1'};rows.push(row);return Response.json([row]);}
       if(init.method==='PATCH') {const p=JSON.parse(init.body);patches.push(p);Object.assign(rows.at(-1),p);return new Response(null,{status:204});}
       const route=[{ordning:1,provider:'jev',model:'jev-1.13.0'}];
@@ -313,7 +335,7 @@ for (const scenario of ['ok','prat','fel-varde','extra-falt','utan-usage','http-
         zeus_model_locks:scenario==='las-annan'?[{klass:'typat_beslut',provider:'anthropic',model:'test-model'}]:[],
         zeus_model_prices_idag:[{provider:'jev',model:'jev-1.13.0',tier:'billig',aktiv:true,sek_per_mtok_in:0.47,sek_per_mtok_out:0},
           {provider:'anthropic',model:'test-model',tier:'billig',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:50}],
-        zeus_providers:[{id:'jev'},{id:'anthropic'}],zeus_secrets:[],
+        zeus_providers:[{id:'jev'},{id:'anthropic'}],zeus_secrets:SYNTHETIC_ROUTING_KEYS,
       };
       assert.ok(path in data,path);return Response.json(data[path]);
     };
@@ -391,6 +413,7 @@ for (const scenario of ['locked-402','locked-429','locked-401','locked-403','loc
       ...(scenario.startsWith('fallback-')?[{ordning:2,provider:'anthropic',model:'second'}]:[])];
     const calls=[],rows=[],checks=[];
     globalThis.fetch=async(url,init={})=>{
+      const selection=selectionFixture(url,init);if(selection)return selection;
       if(!String(url).startsWith('https://db.invalid')) {
         const model=JSON.parse(init.body).model;calls.push(model);
         if(/locked-40[13]-html/.test(scenario)&&calls.length>1) {
@@ -419,10 +442,10 @@ for (const scenario of ['locked-402','locked-429','locked-401','locked-403','loc
         zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:['mistral','anthropic']}],
         zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_routing:models,zeus_model_locks:[],
         zeus_utredning:locked?[{leverantor:'mistral',modell:'first'}]:[],
-        zeus_model_prices_idag:models.map(r=>({...r,tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30})),
+        zeus_model_prices_idag:models.map(r=>({...r,tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:r.model==='first'?30:60})),
         zeus_providers:[{id:'mistral'},{id:'anthropic'}],
-        zeus_secrets:[{id:'key',kind:'mistral',status:'fungerar',senast_kontrollerad:null}],
-        zeus_edge_read_secret:'fake-only'};
+        zeus_secrets:SYNTHETIC_ROUTING_KEYS,
+        zeus_edge_read_secret_bunden:'fake-only'};
       assert.ok(path in data,path);return Response.json(data[path]);
     };
     const req=new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
@@ -474,6 +497,7 @@ for (const scenario of ['oversatt-400','oversatt-404','oversatt-422','anthropic-
       ...(scenario==='oversatt-400-sista'?[]:[{ordning:2,provider:'anthropic',model:'andra'}])];
     const anrop=[]; const rows=[];
     globalThis.fetch=async(url,init={})=>{
+      const selection=selectionFixture(url,init);if(selection)return selection;
       if(!String(url).startsWith('https://db.invalid')) {
         const kropp=JSON.parse(init.body); anrop.push(kropp.model);
         if(kropp.model==='forsta'&&scenario.endsWith('-tom')) return new Response('',{status});
@@ -484,14 +508,14 @@ for (const scenario of ['oversatt-400','oversatt-404','oversatt-422','anthropic-
       const path=new URL(url).pathname.split('/').pop();
       if(init.method==='PATCH') {const id=new URL(url).searchParams.get('id').slice(3);Object.assign(rows.find(r=>r.id===id),JSON.parse(init.body));return new Response(null,{status:204});}
       if(path==='zeus_vaxel_log') {const row={status:'reserverad',...JSON.parse(init.body),id:`log-${rows.length}`};rows.push(row);return Response.json([row]);}
-      const pris=(provider,model)=>({provider,model,tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30,sek_per_mtok_cache_las:1,sek_per_mtok_cache_skriv:12});
+      const pris=(provider,model)=>({provider,model,tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:model==='forsta'?30:60,sek_per_mtok_cache_las:1,sek_per_mtok_cache_skriv:12});
       const data={
         zeus_installningar:scenario==='oversatt-400-utan-forsok'?[{nyckel:'vaxel.max_forsok',varde:1}]:[],
         zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:['mistral','anthropic']}],
         zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_routing:routing,zeus_model_locks:[],
         zeus_model_prices_idag:[pris(forst,'forsta'),pris('anthropic','andra')],
-        zeus_providers:[{id:'mistral'},{id:'anthropic'}],zeus_secrets:[{id:'k1',kind:forst,status:'ok',senast_kontrollerad:null}],
-        zeus_edge_read_secret:'fake-only',zeus_edge_report_check:null,
+        zeus_providers:[{id:'mistral'},{id:'anthropic'}],zeus_secrets:SYNTHETIC_ROUTING_KEYS,
+        zeus_edge_read_secret_bunden:'fake-only',zeus_edge_report_check:null,
       };
       assert.ok(path in data,path);return Response.json(data[path]);
     };
