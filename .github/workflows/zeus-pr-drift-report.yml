@@ -14,8 +14,8 @@ on:
 permissions:
   contents: read
   actions: read
-  pull-requests: write
-  issues: read
+  pull-requests: read
+  issues: write
 
 # Every invocation repairs ALL open main PRs, including coalesced pending events.
 concurrency:
@@ -37,4 +37,3 @@ jobs:
         env:
           ZEUS_REPORT_GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/pr_drift_report.py
-

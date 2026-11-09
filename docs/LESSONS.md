@@ -766,3 +766,12 @@ Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant 
 - Qodo #654/6718871048: anta aldrig att ZEUS_PRODUKTER_TOKEN når Carneteg/Project-Zeus; dokumenterat scope är produktorganisationen. Ett ägarundantag från separat review ersätter inte läsning av redan postade blockerande fynd. Codex missade kommentaren före merge och rättar före aktivering. Miljöadministrationen tas bort, ägaren skapar main-only-miljön och ingen ny bred nyckel införs. Mutationstesta varje credentialjobs checkout- och main/repo-grind. Ett headerlöst 401 är bara ett rökprov: prova tillförd ogiltig identitet och kräv sedan faktiskt giltigt OIDC-kvitto innan drift påstås verifierad.
 - PostgREST översätter no_data_found/P0002 till HTTP 500. Verifiera det exakta SQLSTATE-svaret vid negativa HTTP-prov; acceptera aldrig ett godtyckligt 500 som bevis på behörighetsisolering. Katalogprov och lyckade positiva läsningar ersätter inte parameterproven efter det första avslaget.
 - GitHub-repos skapade efter 2026-07-15 använder oföränderliga owner-/repo-ID:n i OIDC-subject. Matcha dokumenterade exakta former mot faktiska signerade claims och bevara separata ID-, workflow-, miljö- och main-grindar. Godkända 401-rökprov är inte bevis för att ett giltigt workflow kan läsa; kräv faktisk positiv OIDC-läsning.
+
+
+### 2026-11-09 — Separera HTTP-diagnos från behörighetsantagande
+
+En generell kontrollkategori som ersatt HTTPError bevisar inte 403 eller saknad
+rättighet. Logga bara validerad numerisk HTTP-status, aldrig headers/svar/URL.
+Kontrollera producentens checkout-SHA: ett pull_request_target-jobb som kör main
+prövar inte PR:ens föreslagna rättning. Redovisa införandespärren utan att bredda
+scopes, flytta skrivtoken till PR-kod eller kalla en simulering för löst driftfel.

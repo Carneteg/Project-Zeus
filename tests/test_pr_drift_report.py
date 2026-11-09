@@ -378,6 +378,28 @@ class PublishTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
+    def test_http_diagnosis_preserves_status_for_distinct_causes(self):
+        for status in (400, 401, 403, 404, 409, 422, 429, 500, 503):
+            with self.subTest(status=status):
+                api = m.GitHub("private-token")
+                class UnreadableBody(io.BytesIO):
+                    def read(self, *_):
+                        raise AssertionError("error response must not be read")
+                class Opener:
+                    def open(self, req, timeout):
+                        raise urllib.error.HTTPError(req.full_url, status, "private-message",
+                                                     {"Authorization": "private-header"}, UnreadableBody(b"private-body"))
+                api.opener = Opener()
+                with self.assertRaises(m.HTTPFailure) as caught:
+                    api.request("/issues/123/comments", "POST", {"body": "report"})
+                self.assertEqual(caught.exception.status, status)
+                self.assertEqual(str(caught.exception), "GitHub-anropet misslyckades")
+
+    def test_malformed_http_status_never_enters_diagnostic_output(self):
+        for status in (True, False, 200, 302, 399, 600, "403 private-token", None, float("nan")):
+            with self.subTest(status=status):
+                self.assertEqual(m.HTTPFailure(status).status, 0)
+
     def test_http_denial_reports_only_fixed_status_and_no_response_details(self):
         api = m.GitHub("test-private-token")
         class Opener:
@@ -447,9 +469,13 @@ class TransportTests(unittest.TestCase):
         self.assertIn("pull_request_target:", text)
         self.assertIn("workflow_run:", text)
         self.assert_checkout_hardened(text)
-        self.assertIn("issues: read", text)
+        self.assertIn("issues: write", text)
         self.assertIn("actions: read", text)
-        self.assertIn("pull-requests: write", text)
+        self.assertIn("pull-requests: read", text)
+        block = re.search(r"(?ms)^permissions:\n(.*?)(?=^\S|\Z)", text).group(1)
+        grants = re.findall(r"(?m)^  ([\w-]+): (\w+)$", block)
+        self.assertEqual(sorted(grants), sorted({"contents": "read", "actions": "read",
+                                                "pull-requests": "read", "issues": "write"}.items()))
         for forbidden in ("secrets.", "id-token:", "actions: write", "contents: write", "pull_request.head", "github.event."):
             self.assertNotIn(forbidden, text)
 
