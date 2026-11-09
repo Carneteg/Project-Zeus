@@ -33,6 +33,25 @@ function pulsKommentarer(svar) {
   return svar;
 }
 
+// Bara den tidigare sektionen utan checkfel är notifieringshistorik.
+// Äldre rubrik stöds vid införande; övriga tabeller är inga rena utfall.
+function pulsTidigareUtanCheckfel(body) {
+  const nummer = new Set();
+  const rubriker = new Set(['### Utan fel i lästa kontroller', '### Klara att granska/merga']);
+  let läser = false;
+  for (const rad of body.split(/\r?\n/)) {
+    if (/^#{1,6}\s/.test(rad)) {
+      läser = rubriker.has(rad.trim());
+      continue;
+    }
+    if (läser) {
+      const träff = /^\| #([1-9]\d*) \|/.exec(rad);
+      if (träff && Number.isSafeInteger(Number(träff[1]))) nummer.add(Number(träff[1]));
+    }
+  }
+  return nummer;
+}
+
 function alder(iso) {
   const h = Math.round((Date.now() - Date.parse(iso)) / 3600000);
   if (h < 1) return 'nyss';
@@ -112,13 +131,11 @@ async function main() {
   let issue = sök.items.find(i => i.title === TITEL);
 
   // Läs förra pulskommentaren för att se om något väsentligt ändrats
-  let förraListade = new Set();
+  let förraUtanCheckfel = new Set();
   if (issue) {
     const kommentarer = pulsKommentarer(await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments?per_page=100`));
     const fast = [...kommentarer].reverse().find(c => c.body.includes(MARKOR));
-    if (fast) {
-      for (const m of fast.body.matchAll(/\| #(\d+) \|/g)) förraListade.add(Number(m[1]));
-    }
+    if (fast) förraUtanCheckfel = pulsTidigareUtanCheckfel(fast.body);
   }
   if (!issue) {
     issue = await api(`/repos/${OWNER}/${NAME}/issues`, {
@@ -140,7 +157,7 @@ async function main() {
   }
 
   // Notisrad bara vid meningsfull förändring
-  const nyaUtanCheckfel = utanCheckfel.filter(x => !förraListade.has(x.pr.number));
+  const nyaUtanCheckfel = utanCheckfel.filter(x => !förraUtanCheckfel.has(x.pr.number));
   const mainRött = senasteMain.some(r => FELSLUT.includes(r.slut));
   const notiser = [];
   for (const x of nyaUtanCheckfel) notiser.push(`- PR #${x.pr.number} "${x.pr.title.slice(0, 60)}" har inga fel i det lästa kontrollunderlaget; mergevillkor är inte bedömda (${x.pr.head.ref.split('/')[0]}).`);

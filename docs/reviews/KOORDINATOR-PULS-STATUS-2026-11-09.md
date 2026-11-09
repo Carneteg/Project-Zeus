@@ -30,11 +30,11 @@ HTTP-fel avbryter före någon rapportskrivning om checkläsningen misslyckas. I
 
 ## Verifiering
 
-Sex nya nätfria funktionstester kör hela verkliga rapportören i Node med en strikt simulerad fetch.
+Åtta nya nätfria funktionstester kör hela verkliga rapportören i Node med en strikt simulerad fetch.
 Endast testets fasta GitHub-läsningar och kommentarsmål accepteras. Skriptets processmiljö innehåller
 bara syntetisk identitet; verklig fetch/process exponeras inte. Testerna omfattar rapport och notiser,
 null/nya slutsvar, saknad total_count, tomt/trunkerat underlag, success/skipped/neutral, fel/avbrott,
-pågående jobb och HTTP403 utan publicerad framgång. Alla sex passerar. Ogiltiga kommentarssvar stoppar före skrivning, även vid andra läsningen;
+pågående jobb och HTTP403 utan publicerad framgång. Alla åtta passerar. Ogiltiga kommentarssvar stoppar före skrivning, även vid andra läsningen;
 de tolkas aldrig som frånvaro av botkommentaren eller tillstånd att skapa en dubblett. Tre av samma tester körda
 mot oförändrad bas faller som förväntat, utan transport-/harnessfel.
 
@@ -56,3 +56,22 @@ den ändrar inte GitHub-/databasbehörigheter eller redan skrivna historiska kom
 
 Byggt och isolerat testat; ännu inte mergat, driftsatt eller liveverifierat genom denna rapport.
 Chatt-/CI-kostnad okänd. Inga betalda Zeus-modellprov eller reservationer; Kimi-stopp och 50kr-ram består.
+
+## Qodo-Medium: notifiering vid ändrat kontrollutfall
+
+Faktisk review [697/6745911612](https://github.com/Carneteg/Project-Zeus/pull/697#issuecomment-6745911612)
+på `43ae7d13649d96f53f00ec5eb0f153dce4b40147` hittade att den tidigare tabelläsaren
+samlade alla PR-nummer, även okända/röda. Det undertryckte notisen när samma PR senare
+fick färdiga kontroller utan fel. Två nya testmetoder kör den verkliga publiceraren genom
+flera pulser. De reproducerar tre assertionsfel före rättning, utan harnessfel.
+
+Nu läses nummer endast i föregående sektion Utan fel i lästa kontroller, eller dess äldre
+rubrik Klara att granska/merga vid införande. Nästa Markdown-rubrik avslutar sektionen;
+andra tabeller kan inte räknas som tidigare rena utfall. Den äldre rubriken används bara
+för notifieringshistorik och återinför inget mergepåstående eller kvalitetsgodkännande.
+
+Regressionerna täcker okänt/pågående/fel till rent utfall, exakt en ny notiskommentar,
+ingen dublett på nästa oförändrade puls samt äldre ren sektion intill okända/röda/utkast.
+Alla ursprungliga sex testmetoder behålls. Ny head kräver egen obligatorisk CI och
+versionsbundet C-/riskunderlag; tidigare heads kvitton ger inte godkänd aktuell version.
+Ingen merge, driftsättning eller liveverifiering ingår i denna rättning.

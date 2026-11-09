@@ -114,6 +114,32 @@ class PulseTests(unittest.TestCase):
         self.assertNotIn('### Utan fel i l\u00e4sta kontroller', report)
         self.assertIn('0/1 lyckade', report)
 
+    def test_unknown_pending_or_failed_to_clean_notifies_once(self):
+        for earlier in (checks(), checks(run_state(None, 'in_progress')), checks(run_state('failure'))):
+            with self.subTest(earlier=earlier):
+                first = self.publish({1: earlier})
+                second = self.publish({1: checks(run_state('success'))}, previous=first)
+                notices = [w['body'] for w in self.result['writes'] if w['method'] == 'POST']
+                self.assertEqual(len(notices), 1)
+                self.assertIn('PR #1 ', notices[0])
+                self.assertIn('har inga fel', notices[0])
+                self.assertIn('mergevillkor \u00e4r inte bed\u00f6mda', notices[0])
+                self.publish({1: checks(run_state('success'))}, previous=second)
+                self.assertFalse(any(w['method'] == 'POST' for w in self.result['writes']))
+
+    def test_legacy_clean_section_does_not_include_other_tables(self):
+        previous = '\n'.join([
+            '<!-- zeus-koordinatorpuls -->', '### Klara att granska/merga',
+            '| #2 | already reported |', '### Med r\u00f6da checkar', '| #3 | failed |',
+            '### Ok\u00e4nt kontrollunderlag', '| #1 | unknown |',
+            '### Utkast', '| #4 | draft |'])
+        self.publish({n: checks(run_state('success')) for n in range(1, 5)}, previous=previous)
+        notices = [w['body'] for w in self.result['writes'] if w['method'] == 'POST']
+        self.assertEqual(len(notices), 1)
+        for n in (1, 3, 4):
+            self.assertIn(f'PR #{n} ', notices[0])
+        self.assertNotIn('PR #2 ', notices[0])
+
     def test_main_pending_and_empty_slice_are_unknown_not_red(self):
         report = self.publish(
             {1: checks()},
