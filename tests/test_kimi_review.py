@@ -1,0 +1,200 @@
+import base64
+import copy
+import hashlib
+import io
+import json
+import unittest
+from scripts import kimi_review as kr
+
+HEAD, BASE, SOURCE = 'b' * 40, 'a' * 40, 'c' * 40
+
+
+def blob(text):
+    raw = text.encode()
+    oid = hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+    return oid, {'sha': oid, 'size': len(raw), 'encoding': 'base64', 'content': base64.b64encode(raw).decode()}
+
+
+class FakeAPI:
+    def __init__(self):
+        self.env = {'GITHUB_RUN_ID': '12345', 'GITHUB_SHA': SOURCE}
+        self.old, self.oldblob = blob('print("före")')
+        self.new, self.newblob = blob('print("efter")')
+        self.pr = {'state': 'open', 'base': {'ref': 'main', 'sha': BASE, 'repo': {'full_name': kr.REPO}},
+                   'head': {'sha': HEAD, 'repo': {'full_name': kr.REPO}}, 'changed_files': 1}
+        self.files = [{'filename': 'app.py', 'status': 'modified'}]
+        self.broker_calls = []
+        self.mutate_after_quote = False
+        self.mutate_after_review = False
+        self.quote = None
+
+    def identity(self):
+        return 'identity'
+
+    def github(self, path):
+        if path == '/pulls/660':
+            return copy.deepcopy(self.pr)
+        if '/files?' in path:
+            return self.files if path.endswith('page=1') else []
+        if '/comments?' in path:
+            return []
+        if '/git/trees/' in path:
+            oid = self.old if BASE in path else self.new
+            return {'truncated': False, 'tree': [{'path': 'app.py', 'type': 'blob', 'mode': '100644', 'sha': oid}]}
+        if path.startswith('/git/blobs/'):
+            return copy.deepcopy(self.oldblob if self.old in path else self.newblob)
+        if '/check-runs?' in path:
+            return {'total_count': 1, 'check_runs': [{'name': 'publish', 'status': 'completed', 'conclusion': 'failure'}]}
+        if path.endswith('/status'):
+            return {'total_count': 0, 'statuses': []}
+        raise AssertionError(path)
+
+    def broker(self, identity, request):
+        self.broker_calls.append(request['mode'])
+        if request['mode'] == 'quote':
+            self.quote = {'repo': kr.REPO, 'pr': 660, 'head_sha': HEAD, 'base_sha': BASE, 'provider': 'moonshot',
+                          'model': 'kimi-k3', 'reserved_sek': 1, 'packet_sha256': kr.packet_digest(request['packet'])}
+            if self.mutate_after_quote:
+                self.pr['head']['sha'] = 'd' * 40
+            return {'kind': 'quote', 'quote': copy.deepcopy(self.quote), 'quote_sha256': 'e' * 64}
+        if self.mutate_after_review:
+            self.pr['head']['sha'] = 'd' * 40
+        return {'kind': 'review', 'quote': copy.deepcopy(self.quote), 'quote_sha256': 'e' * 64,
+                'verified_by': {'run_id': '12345', 'sha': SOURCE}, 'cost_sek': 0.1,
+                'receipt_id': '00000000-0000-4000-8000-000000000001'}
+
+
+class PacketTests(unittest.TestCase):
+    def test_reads_complete_utf8_versions_and_red_checks(self):
+        p = kr.packet(FakeAPI(), 660, HEAD)
+        self.assertEqual(p['files'][0]['before'], 'print("före")')
+        self.assertEqual(p['files'][0]['after'], 'print("efter")')
+        self.assertEqual(p['checks'][0]['conclusion'], 'failure')
+
+    def test_incomplete_file_list_never_becomes_full_review(self):
+        api = FakeAPI()
+        api.pr['changed_files'] = 2
+        with self.assertRaisesRegex(kr.ReviewFailure, 'file_list_incomplete'):
+            kr.packet(api, 660, HEAD)
+
+    def test_wrong_head_wrong_repo_and_closed_pr_denied(self):
+        for change in ('head', 'repo', 'closed'):
+            api = FakeAPI()
+            if change == 'head':
+                api.pr['head']['sha'] = 'd' * 40
+            elif change == 'repo':
+                api.pr['head']['repo']['full_name'] = 'other/repo'
+            else:
+                api.pr['state'] = 'closed'
+            with self.assertRaises(kr.ReviewFailure):
+                kr.packet(api, 660, HEAD)
+
+    def test_hash_and_length_are_verified(self):
+        for key, value in [('sha', 'd' * 40), ('size', 9999), ('content', base64.b64encode(b'changed').decode())]:
+            api = FakeAPI()
+            api.newblob[key] = value
+            with self.assertRaisesRegex(kr.ReviewFailure, 'blob_unverified'):
+                kr.packet(api, 660, HEAD)
+
+    def test_symlink_and_binary_denied(self):
+        api = FakeAPI()
+        with self.assertRaisesRegex(kr.ReviewFailure, 'unsupported_file_type'):
+            kr.content(api, {'app.py': {'type': 'blob', 'mode': '120000', 'sha': api.new}}, 'app.py')
+        api.new, api.newblob = blob('binary\0data')
+        with self.assertRaisesRegex(kr.ReviewFailure, 'blob_unverified'):
+            kr.content(api, {'app.py': {'type': 'blob', 'mode': '100644', 'sha': api.new}}, 'app.py')
+
+    def test_truncated_tree_fails_closed(self):
+        class Bad(FakeAPI):
+            def github(self, path):
+                if '/git/trees/' in path:
+                    return {'truncated': True, 'tree': []}
+                return super().github(path)
+        with self.assertRaisesRegex(kr.ReviewFailure, 'tree_incomplete'):
+            kr.packet(Bad(), 660, HEAD)
+
+    def test_missing_checks_not_called_green(self):
+        class Bad(FakeAPI):
+            def github(self, path):
+                if '/check-runs' in path:
+                    return {'total_count': 101, 'check_runs': []}
+                return super().github(path)
+        with self.assertRaisesRegex(kr.ReviewFailure, 'checks_incomplete'):
+            kr.packet(Bad(), 660, HEAD)
+
+
+class RunTests(unittest.TestCase):
+    def test_quote_default_never_calls_review(self):
+        api = FakeAPI()
+        self.assertEqual(kr.run(api, 660, HEAD, 20)['kind'], 'quote')
+        self.assertEqual(api.broker_calls, ['quote'])
+
+    def test_one_review_with_receipt(self):
+        api = FakeAPI()
+        r = kr.run(api, 660, HEAD, 20, True)
+        self.assertTrue(r['current_head'])
+        self.assertEqual(api.broker_calls, ['quote', 'review'])
+
+    def test_head_change_before_payment_denies(self):
+        api = FakeAPI()
+        api.mutate_after_quote = True
+        with self.assertRaises(kr.ReviewFailure):
+            kr.run(api, 660, HEAD, 20, True)
+        self.assertEqual(api.broker_calls, ['quote'])
+
+    def test_head_change_after_payment_retains_cost_receipt(self):
+        api = FakeAPI()
+        api.mutate_after_review = True
+        r = kr.run(api, 660, HEAD, 20, True)
+        self.assertFalse(r['current_head'])
+        self.assertEqual(r['cost_sek'], 0.1)
+
+    def test_bad_budget_denied_without_requests(self):
+        for cap in (0, 51, float('nan'), float('inf'), True):
+            api = FakeAPI()
+            with self.assertRaises(kr.ReviewFailure):
+                kr.run(api, 660, HEAD, cap, True)
+            self.assertEqual(api.broker_calls, [])
+
+    def test_provider_failure_is_not_retried(self):
+        class Failed(FakeAPI):
+            def broker(self, identity, request):
+                if request['mode'] == 'review':
+                    self.broker_calls.append('review')
+                    raise kr.ReviewFailure('request_failed')
+                return super().broker(identity, request)
+        api = Failed()
+        with self.assertRaises(kr.ReviewFailure):
+            kr.run(api, 660, HEAD, 20, True)
+        self.assertEqual(api.broker_calls, ['quote', 'review'])
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_errors_never_echo_credentials_or_transport_body(self):
+        def failed(*args, **kwargs):
+            raise RuntimeError('private-token-and-response')
+        api = kr.API({}, failed)
+        with self.assertRaises(kr.ReviewFailure) as caught:
+            api.request('https://api.github.com', token='private-token')
+        self.assertEqual(str(caught.exception), 'request_failed')
+
+    def test_arbitrary_oidc_host_rejected_before_network(self):
+        env = {'GITHUB_REPOSITORY': kr.REPO, 'GITHUB_REF': 'refs/heads/main', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+               'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_ACTOR': 'Carneteg', 'GITHUB_SHA': SOURCE,
+               'ACTIONS_ID_TOKEN_REQUEST_URL': 'https://attacker.test/token'}
+        with self.assertRaisesRegex(kr.ReviewFailure, 'untrusted_oidc_endpoint'):
+            kr.API(env, lambda *a, **k: self.fail('network called')).identity()
+
+    def test_workflow_has_no_provider_or_database_secret_or_pr_checkout(self):
+        from pathlib import Path
+        text = Path('.github/workflows/zeus-kimi-review.yml').read_text()
+        self.assertNotIn('secrets.', text)
+        self.assertNotIn('pull_request_target', text)
+        self.assertNotIn('schedule:', text)
+        self.assertIn('ref: ${{ github.sha }}', text)
+        self.assertIn('execute:', text)
+        self.assertIn('default: false', text)
+
+
+if __name__ == '__main__':
+    unittest.main()
