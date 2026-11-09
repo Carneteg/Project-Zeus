@@ -12,14 +12,14 @@ Läsaren `cloud/provision.py` kapade dessutom varje ägarfil vid 12 000 tecken, 
 
 - En PROJEKTANALYS med exakt prefix och UUID får endast verktyget finish_task och explicit verktygsval. Ett vanligt textsvar kan därmed inte väljas som avsedd leveransväg. Rapportinstruktionen ber om högst 12 000 tecken, alla obligatoriska fält och minsta tillåtna listor. Det är en instruktion, inte en garanti för varje modells utdata.
 - Ägarens utvecklingsdokument ska läsas före egna förslag; krav, förslag och verifierad implementation hålls isär. En källa som bara länkats räknas inte som läst.
-- Ägarfiler delas med samma transportanpassade överlappning som repofiler. Sökväg och filhash behålls och delarna numreras. Underlag som inte ryms ger ett tydligt blockerat resultat i befintligt protokoll, utan en ny åtgärds-enum.
+- Ägarfiler i djup läsning delas med samma transportanpassade överlappning som repofiler. Sökväg och filhash behålls och delarna numreras. Databasen tillåter flera delar endast i djup läsning: en standardläsning som behöver flera delar blockeras därför med instruktion att välja djup läsning eller dela filen. Underlag som inte ryms ger ett tydligt blockerat resultat i befintligt protokoll, utan en ny åtgärds-enum.
 - Negativa slice-gränser vid många ägarfilsdelar ersätts av noll, och ägardelar kapas inte med en slutlig list-slice. Standardläsningen reserverar tre platser för övrigt underlag.
 
 Ingen automatisk retry, modell-/leverantörsändring, budgethöjning, verifieringslättnad, Proceed, ägarclaim eller direkt produktionsskrivning ingår. Normal slutförandeverifiering, citatkontroll och ägarens baslinjebeslut gäller fortfarande.
 
 ## Prov och risk
 
-Före rättning: rapportanropet valde auto; ägarfilens slut saknades; för stort dokument gav ingen explicit blockering. Efter rättning: 96 riktade agent-/Växel-/projektimport-/ägardokumentprov gröna. Full Python: 1137 prov, OK med 14 befintliga skips. Full cloud: 968 prov, OK. Byggkontroll, klientens test-keys och diffkontroll gröna. Inga betalda modellanrop gjordes. CI- och chattkostnad är inte uppmätt.
+Före rättning: rapportanropet valde auto; ägarfilens slut saknades; för stort dokument gav ingen explicit blockering. Efter rättning: 97 riktade agent-/Växel-/projektimport-/ägardokumentprov gröna. Full Python: 1137 prov, OK med 14 befintliga skips. Full cloud före sista standard/djup-preciseringen: 968 prov, OK. Slutlig omkörning redovisas i PR:en. Byggkontroll, klientens test-keys och diffkontroll gröna. Inga betalda modellanrop gjordes. CI- och chattkostnad är inte uppmätt.
 
 Kvalitetsrisk medel: ändrad rapportväg och antal källdelar kan påverka modellutdata och insamlingsgränser. Negativa prover täcker andra uppdrag, Unicode/transportstorlek, slutkrav och för stora filer. Revert av dessa kodändringar återställer tidigare beteende utan dataändring. Ingen SQL eller Edge-kod ändras; produktionsdatabasens egna gränser och isolering gäller som tidigare.
 

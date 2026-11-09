@@ -461,6 +461,9 @@ def collect(job, *, gh, storage):
         if cut:
             raise Blocked('system', 'configuration', None,
                           'En ägarfil är för stor för fullständig läsning; dela upp filen.')
+        if len(parts) > 1 and job['djup'] != 'djup':
+            raise Blocked('system', 'configuration', None,
+                          'Ägarfilen kräver flera delar; välj djup läsning eller dela upp filen.')
         for i, part in enumerate(parts or [''], 1):
             out.append(_utdrag('agarfil', 'agarfil/' + f['filnamn'], part, f['sha256'], del_=i))
     owner_limit = DJUP_MAX_FILES - MAX_FILES if job['djup'] == 'djup' else MAX_FILES - 3
