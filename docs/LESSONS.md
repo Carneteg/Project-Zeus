@@ -777,6 +777,11 @@ Kontrollera producentens checkout-SHA: ett pull_request_target-jobb som kör mai
 prövar inte PR:ens föreslagna rättning. Redovisa införandespärren utan att bredda
 scopes, flytta skrivtoken till PR-kod eller kalla en simulering för löst driftfel.
 
+GitHubs faktiska branchmetadata ska avgöra vilka kontroller som är obligatoriska;
+total röd status och blockerande required-check är olika uppgifter. Tolka endast
+en sluten mängd kända X-Accepted-GitHub-Permissions-värden till fasta etiketter;
+komma är AND, semikolon OR, okänd form förblir okänd. Logga aldrig råheadern.
+
 2026-11-09, Kimi-granskningsväg: en namngiven granskare är inte en startad
 modell. Skilj OIDC-identitet för läsning från identitet som får reservera
 modellkostnad. Kör bara main-kod, läs hela PR via verifierade blobbar, bind

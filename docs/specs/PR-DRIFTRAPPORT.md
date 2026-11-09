@@ -75,7 +75,14 @@ Authorization-header. Signerade URL:er och svarskroppar loggas aldrig.
 Vid publiceringsfel skrivs bara en fast operationsetikett och en fast felkategori.
 Det går att skilja exempelvis underlagsläsning från kommentarskrivning utan att
 logga undantagstext, tokens, råa svar eller signerade URL:er. HTTP-fel visar enbart
-validerad numerisk status (400–599, annars 0), aldrig svarskropp eller headers.
+validerad numerisk status (400–599, annars 0) samt en sluten tolkningskod för
+`X-Accepted-GitHub-Permissions`, aldrig rå svarskropp eller råa headers.
+Endast kända kombinationer av issues/pull_requests=write ger en namngiven kod;
+saknat, för långt eller annat värde ger `unknown`. Svarskroppen läses inte.
+GitHubs dokumenterade kommatecken betyder krav tillsammans och semikolon
+alternativa uppsättningar; ingen av formerna får tolkas som den andra.
+Koden redovisar endpunktens rapporterade krav, inte automatiskt hela nekandeorsaken.
+Källa: [GitHubs REST-felsökning](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#resource-not-accessible).
 
 Endast en kommentar med rätt markör **och** verifierad `github-actions[bot]`-
 identitet uppdateras. Mänskliga markörkopior skrivs inte över. Äldre källkörning
@@ -123,6 +130,7 @@ HTTP-fel får därför inte anges som observerad rotorsak.
 
 Det reproducerande, isolerade403-provet ger samma generella fel med gammal
 kod och säker http_status=403 med diagnostiken. Andra HTTP-fall skiljs åt;
+ett rapporterat behörighetskrav kan återges som en fast kod utan rå header.
 headers, svarskropp, URL och rå undantagstext kopieras aldrig till loggen.
 Provet använder ingen riktig token och bevisar inte att driften gav403.
 
@@ -131,6 +139,13 @@ alltså betrodd main. Kandidatens ändrade skript körs inte i det publiceringsj
 före merge. Dess röda publicering kan därför inte bevisa att kandidatens
 diagnostik misslyckas, men får heller inte markeras grön eller hoppas över.
 Att köra PR-kod med skrivtoken eller ge granskaren samma token är inte en lösning.
+
+Faktisk branchmetadata9nov visar att `publish` inte är required_status_check.
+Alla obligatoriska kontroller och oberoende granskning krävs ändå på exakt head.
+Den säkra ordningen är därför Kimi-bootstrap enligt678:s ägarundantag,
+separat verklig Kimi-granskning av669, normala gröna mergekontroller och sedan
+verkligt publiceringsprov från ny main. Ingen token behöver lämnas till PR-kod.
+Röd publicering ska fortfarande redovisas röd tills verklig skrivning fungerar.
 
 Ordinarie granskning/CI och godkänd införandeväg återstår för diagnostiken.
 Ingen merge, behörighetsändring, CI-omklassning eller produktion utförs här.
