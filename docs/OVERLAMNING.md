@@ -1,5 +1,7 @@
 # Överlämningar: öppna punkter
 
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
 Det här är öppna punkter som någon måste göra något åt. Det är ingen logg: en
 punkt tas bort när den är klar. Allt som är avslutat ligger i
 `docs/overlamningar/arkiv/`, och historiken finns i git.

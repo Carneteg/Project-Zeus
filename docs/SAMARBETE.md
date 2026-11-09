@@ -1,5 +1,7 @@
 # Samarbete: så bygger vi Zeus
 
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
@@ -541,3 +543,8 @@ Kostnad Codex/CI/granskning okänd; inga nya betalda modellprov i kodpasset.
 Tobias godkände ägar-/maskinvägen för kontrollkvitton. Codex ensam skrivägare på `codex/scoped-drift-readback`, bas main577ebd7; den tidigare valideringsgrenen bevaras. Migration267, fast kvitto-RPC, OIDC-mäklare för ett bundet GitHub-main-workflow, klientskript och UI för båda Kommandobryggorna har byggts. Inga befintliga ägarspärrar eller tabellrättigheter ändras. Maskinidentiteten får bara en begränsad HTTP-läsrätt; mäklarens befintliga servernyckel stannar internt. Ingen kostnad för modell-API, ingen nyckel/produktion/aktivering. Oberoende review, Supabase-gren och ordinarie C-listad leveransgrind återstår. Spec: `docs/specs/DRIFT-LASKVITTO.md`. GitHub-identiteten Carneteg och commit-identitet tobias.carneteg@gmail.com har verifierats mot bekräftat OWNER-medlemskap i Vercel-teamet via anslutna verktyg före eventuell commit/push.
 
 9nov, Codex: Kimi-startväg, scope #143/6733261171; isolerade prov, ej drift/ACK.
+
+
+### 2026-11-09 — #681 riskbaserad kvalitet
+
+Codex/root integrerar; Codex db_gate_inventory byggde endast274 och dess SQL-prov. Ingen annan leverantör har arbetat i detta pass. M1 rapporterad i #681/6734661376 mot main2bd7038, skrivscope i #143/6734636024. Riskklasser681-v1, frivillig AI-review och versionsbundna kontroller är byggda.274 är endast kandidat, inte installerad. Kodproven är lokalt testade; riktig DB/CI och kvarstående äldre leveransgrindar redovisas i PR. Ingen egen oberoende ACK, merge, ny modellreservation eller produktionsändring. Chatt/CI-kostnad okänd.

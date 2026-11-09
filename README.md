@@ -175,3 +175,7 @@ senaste position. Regressionen körs genom navigationsprovet och ett isolerat Ch
 Versionsbindning, provomfattning och driftsättningsgräns står i
 [leveransbeskrivningen](docs/reviews/OMRITNING-INFLIGHT-2026-11-08.md).
 
+
+## Kvalitetsmodell från 9 november 2026
+
+Ägarbeslut #681 avskaffar generellt obligatoriskt AI-ACK. [Riskbaserad kvalitet](docs/zeus/KVALITET.md) skiljer verifiering från mandat; befintliga säkerhets- och ägargrindar består. PR:en förbereder första producent-/DB-steget; den innebär inte att hela M3 eller produktionen är verifierad.

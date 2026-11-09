@@ -1,5 +1,7 @@
 # Läget och planen för Zeus
 
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
 **Läs den här filen före varje nytt uppdrag** (Tobias 2026-11-07). Den gäller alla som arbetar i repot: Claude,
 Zeus egna byggare och granskare, och andra assistenter och modeller. Den är den gemensamma, aktuella planen.
 
@@ -315,3 +317,8 @@ och ”Miljön är skapad med endast main och utan secrets”. Miljörevisionen 
 registrerad med tid och kodhash i DRIFT_JA.json. Codex fortsätter de redan
 godkända stegen; testgrenen ska tas bort efter provet. Drift påstås först efter
 verifierad installation och faktiskt giltigt OIDC-kvitto.
+
+
+### 2026-11-09 — genomförande av #681
+
+M1 inventerad på main2bd7038. Första M2/M3-steget är byggt separat: kvalitetsklasser och merge-/Cockpitproducenter, framåtriktad DB274 samt negativa tester. M3 är inte komplett: modellval, worker och krav-/leveransbindning har äldre AI-grindar kvar. Ingen merge eller drift i detta pass; #670:s övriga leveranser och gamla C-listan består. Se KVALITET.md och AI-ACK-INVENTERING-681-2026-11-09.md.
