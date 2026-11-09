@@ -19,11 +19,11 @@ Ingen automatisk retry, modell-/leverantörsändring, budgethöjning, verifierin
 
 ## Prov och risk
 
-Före rättning: rapportanropet valde auto; ägarfilens slut saknades; för stort dokument gav ingen explicit blockering. Efter rättning: 97 riktade agent-/Växel-/projektimport-/ägardokumentprov gröna. Full Python: 1137 prov, OK med 14 befintliga skips. Full cloud före sista standard/djup-preciseringen: 968 prov, OK. Slutlig omkörning redovisas i PR:en. Byggkontroll, klientens test-keys och diffkontroll gröna. Inga betalda modellanrop gjordes. CI- och chattkostnad är inte uppmätt.
+Före rättning: rapportanropet valde auto; ägarfilens slut saknades; för stort dokument gav ingen explicit blockering. Efter rättning: 97 riktade agent-/Växel-/projektimport-/ägardokumentprov gröna. Full Python: 1137 prov, OK med 14 befintliga skips. Full cloud på slutlig runtimekod: 969 prov, OK. Byggkontroll, klientens test-keys och diffkontroll gröna. Inga betalda modellanrop gjordes. CI- och chattkostnad är inte uppmätt.
 
-Kvalitetsrisk medel: ändrad rapportväg och antal källdelar kan påverka modellutdata och insamlingsgränser. Negativa prover täcker andra uppdrag, Unicode/transportstorlek, slutkrav och för stora filer. Revert av dessa kodändringar återställer tidigare beteende utan dataändring. Ingen SQL eller Edge-kod ändras; produktionsdatabasens egna gränser och isolering gäller som tidigare.
+Automatisk kvalitetsrisk kritisk/BK-C eftersom desktop_agent_v1_2.py står i mergevaktens C-lista. Den avgränsade beteenderisken är ändrad rapportväg och antal källdelar, vilket kan påverka modellutdata och insamlingsgränser. Detta sänker inte den automatiska klassen eller ägarkravet. Negativa prover täcker andra uppdrag, Unicode/transportstorlek, slutkrav och för stora filer. Revert av dessa kodändringar återställer tidigare beteende utan dataändring. Ingen SQL eller Edge-kod ändras; produktionsdatabasens egna gränser och isolering gäller som tidigare.
 
-Lokala prov ersätter inte fyra obligatoriska GitHub-jobb på sluthead eller ett faktiskt slutfört modellprov. Ingen levande omanalys påstås godkänd.
+Ren separat worktree och nätverksfria regressioner är utvecklingsprov, inte en verifierad isolerad produktionskedja. git apply --reverse --check på hela patchen passerar; ingen återställning har körts i drift. Kritiska bevisfält för verklig isolering/återställning fylls inte med antagna värden. Lokala prov ersätter inte fyra obligatoriska GitHub-jobb på sluthead eller ett faktiskt slutfört modellprov. Ingen levande omanalys påstås godkänd.
 
 ## Drive-underlag och återstående åtkomst
 
