@@ -768,6 +768,7 @@ Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant 
 - GitHub-repos skapade efter 2026-07-15 använder oföränderliga owner-/repo-ID:n i OIDC-subject. Matcha dokumenterade exakta former mot faktiska signerade claims och bevara separata ID-, workflow-, miljö- och main-grindar. Godkända 401-rökprov är inte bevis för att ett giltigt workflow kan läsa; kräv faktisk positiv OIDC-läsning.
 
 
+
 ### 2026-11-09 — Separera HTTP-diagnos från behörighetsantagande
 
 En generell kontrollkategori som ersatt HTTPError bevisar inte 403 eller saknad
@@ -775,3 +776,9 @@ rättighet. Logga bara validerad numerisk HTTP-status, aldrig headers/svar/URL.
 Kontrollera producentens checkout-SHA: ett pull_request_target-jobb som kör main
 prövar inte PR:ens föreslagna rättning. Redovisa införandespärren utan att bredda
 scopes, flytta skrivtoken till PR-kod eller kalla en simulering för löst driftfel.
+
+2026-11-09, Kimi-granskningsväg: en namngiven granskare är inte en startad
+modell. Skilj OIDC-identitet för läsning från identitet som får reservera
+modellkostnad. Kör bara main-kod, läs hela PR via verifierade blobbar, bind
+offert/kvittens till exakt bas/head och behåll kostnadskvittot även vid
+headbyte eller ogiltigt utlåtande. Aktivera inte bootstrap utan rätt grind.
