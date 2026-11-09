@@ -548,3 +548,5 @@ Tobias godkände ägar-/maskinvägen för kontrollkvitton. Codex ensam skriväga
 ### 2026-11-09 — #681 riskbaserad kvalitet
 
 Codex/root integrerar; Codex db_gate_inventory byggde endast274 och dess SQL-prov. Ingen annan leverantör har arbetat i detta pass. M1 rapporterad i #681/6734661376 mot main2bd7038, skrivscope i #143/6734636024. Riskklasser681-v1, frivillig AI-review och versionsbundna kontroller är byggda.274 är endast kandidat, inte installerad. Kodproven är lokalt testade; riktig DB/CI och kvarstående äldre leveransgrindar redovisas i PR. Ingen egen oberoende ACK, merge, ny modellreservation eller produktionsändring. Chatt/CI-kostnad okänd.
+
+2026-11-09: Codex/root fortsätter #681/#682 med intern verifiering275. Skrivägare, prov, kvarstående grindar och driftgräns: [275-protokollet](reviews/INTERN-VERIFIERING-275-2026-11-09.md). Ingen drift eller ny modellkostnad.

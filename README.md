@@ -179,3 +179,5 @@ Versionsbindning, provomfattning och driftsättningsgräns står i
 ## Kvalitetsmodell från 9 november 2026
 
 Ägarbeslut #681 avskaffar generellt obligatoriskt AI-ACK. [Riskbaserad kvalitet](docs/zeus/KVALITET.md) skiljer verifiering från mandat; befintliga säkerhets- och ägargrindar består. PR:en förbereder första producent-/DB-steget; den innebär inte att hela M3 eller produktionen är verifierad.
+
+275 förbereder [intern verifiering med bevarad kravbindning](docs/reviews/INTERN-VERIFIERING-275-2026-11-09.md): explicit workeradapter, verkliga kriteriebevis och typade kvitton utan AI-leverantör. Ingen automatisk omkoppling eller produktion är aktiverad.

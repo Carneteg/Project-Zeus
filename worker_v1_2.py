@@ -1681,7 +1681,9 @@ def leverera_bygge(client, task_id, lev, granskare=None, steg=None):
     else:
         utfall = (f"tester röda ({tester.get('misslyckade', 0)} fel: "
                   f"{', '.join(tester.get('fel_tester') or []) or 'namn saknas'})")
-    if gr:
+    if gr and gr.get('verifieringssatt') == 'intern':
+        utfall += ', intern verifiering'
+    elif gr:
         utfall += (f", granskning {gr.get('utlatande')} av {gr.get('granskare', '?')}"
                    + ("" if gr.get("oberoende", True) else " (samma leverantör som byggaren)"))
     elif gr_fel:
@@ -1761,6 +1763,16 @@ def kravkontroll(client, task_id, worker_id):
     return client.rpc("zeus_projekt_kravkontroll", {
         "p_task": task_id, "p_worker": worker_id,
         "p_kravversion": lage.get("uppdragets_kravversion")}).execute().data
+
+
+def make_intern_verifierare(client, task, worker_id, provkorare):
+    """#681: executor-controlled adapter, no model or invented criterion proof.
+
+    Explicitly injected using the existing delivery callback. Automatic routing
+    waits for the trusted verification-plan source and its integration evidence.
+    """
+    from cloud.intern_verifiering import make_verifierare
+    return make_verifierare(client, task['id'], worker_id, provkorare)
 
 
 def make_granskare(client, task, vaxel, typ, projektkontext=""):

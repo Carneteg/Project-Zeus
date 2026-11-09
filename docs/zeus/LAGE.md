@@ -322,3 +322,7 @@ verifierad installation och faktiskt giltigt OIDC-kvitto.
 ### 2026-11-09 — genomförande av #681
 
 M1 inventerad på main2bd7038. Första M2/M3-steget är byggt separat: kvalitetsklasser och merge-/Cockpitproducenter, framåtriktad DB274 samt negativa tester. M3 är inte komplett: modellval, worker och krav-/leveransbindning har äldre AI-grindar kvar. Ingen merge eller drift i detta pass; #670:s övriga leveranser och gamla C-listan består. Se KVALITET.md och AI-ACK-INVENTERING-681-2026-11-09.md.
+
+### Säkerhetsfortsättning #681 — 9 november
+
+Ägarens ”då kör vi säkerhetsarbetet” verkställs i befintlig #682. Intern verifiering275 förbereds med bevarade FK-/kravbindningar, låst task-/worker-/versionsscope och kriteriemappning; automatisk drift är inte aktiverad.224 riktade Pythonprov(4befintliga skips) och70 kvalitetsprov i ren standardmiljö är gröna lokalt. Ny exakt-head-CI och faktisk SQL-provning återstår innan 275 kan kvitteras testad. Inga produktioner eller testgrenar har ändrats av detta pass. Separat ägare återställer isolerad274-testgren; #273-grenen är orörd.

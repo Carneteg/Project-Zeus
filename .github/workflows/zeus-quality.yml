@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Kvalitetsklasser och negativa leveransprov
-        run: python3 -m unittest tests.test_kvalitet tests.test_merge_vakt tests.test_cockpit_atgarder -v
+        run: python3 -m unittest tests.test_kvalitet tests.test_merge_vakt tests.test_cockpit_atgarder tests.test_intern_verifiering -v
       - name: Statisk Pythonanalys utan exekvering
         run: |
           python3 - <<'PY'

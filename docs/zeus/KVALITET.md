@@ -32,3 +32,7 @@ Ingen automatisk merge, aktivering, produktionsmigration eller budgethöjning f�
 ## Samordning och rapportering
 
 Codex samordnar; en skrivägare per fil. Redovisa vilka modeller som faktiskt arbetat, exakt commit, tester och kostnad som faktisk/reserverad/uppskattad/okänd. Separat AI-review får beställas för verkligt behov, inom budget, men inte bli en dold generell leveransspärr. Redovisa byggt, testat, mergat, driftsatt och verifierat var för sig. Återanvänd giltiga ägarbeslut och bevara deras head/scope och nej-svar.
+
+## Intern verifiering i befintlig leveransbindning
+
+Migration275 och cloud/intern_verifiering.py förbereder en intern verifieringsmetod i befintligt kvittoregister. Historiska AI-utlåtanden bevaras. Interna kvitton har oberoende=false, inga AI-modellfält och fullständig task-/claim-/SHA-/krav-/filbindning. Alla normativa kriterier och ärvda fynd måste mappas till faktiskt körda gröna prov. Ingen modell får ange p_godkand. Den explicita workeradaptern är testad utan modell; automatisk plan-/provmatning och kritisk ägarkvittokälla är fortfarande separata acceptanskrav. Se [275-protokollet](../reviews/INTERN-VERIFIERING-275-2026-11-09.md).

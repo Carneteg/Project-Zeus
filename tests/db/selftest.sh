@@ -330,6 +330,8 @@ if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
 $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 # 274: riskbaserade kvalitetsbevis, ägarspärr, fynd, versionsbindning och återspelning.
 $Q -d "$DB" -f "$DIR/riskbaserad_kvalitet_274.sql"
+# 275: intern verifiering behåller FK, claim, kravbindning och immutable utfall.
+$Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
 exit $fail
 
 
