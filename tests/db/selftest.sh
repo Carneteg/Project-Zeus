@@ -84,12 +84,14 @@ uppskjutna=""
 m276=""
 m279=""
 m280=""
+m281=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
   if [ "$(basename "$f")" = "276_granskare_valfri_fore_bygge.sql" ]; then m276="$f"; continue; fi
   if [ "$(basename "$f")" = "279_objektivt_modellval.sql" ]; then m279="$f"; continue; fi
   if [ "$(basename "$f")" = "280_providerparallelitet.sql" ]; then m280="$f"; continue; fi
+  if [ "$(basename "$f")" = "281_scheduler_fallthrough.sql" ]; then m281="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -334,12 +336,15 @@ else
   echo "mutationsprov 240: $n240/$v240"
   if [ "$n240" != "$v240" ]; then echo "mutationsprov 240: $n240 av $v240 mutationer fångades" >&2; fail=1; fi
 fi
-# 278: scheduler fallthrough with actual function behavior and old-bug mutation.
-$Q -d "$DB" -f "$DIR/scheduler_fallthrough_278.sql"
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 if [ -n "$m276" ]; then
   applicera "$m276"
   $Q -d "$DB" -f "$DIR/granskare_valfri_276.sql"
+fi
+#278: preserve the canonical matrix and concurrent lock/budget cases before281.
+$Q -d "$DB" -f "$DIR/m3m4_scheduler.sql"
+if [ -n "${ZEUS_M4A_CI_CONTAINER:-}" ]; then
+  ZEUS_M4A_BASE_DB="$DB" python3 "$REPO/tests/test_m3m4_scheduler_contract.py" --postgres-container "$ZEUS_M4A_CI_CONTAINER"
 fi
 #279 replaces candidate sorting after all retained historical tests.
 if [ -n "$m279" ]; then
@@ -353,6 +358,13 @@ if [ -n "$m280" ]; then
   $Q -d "$DB" -f "$DIR/providerparallelitet_280.sql"
   # Provider preference changes must preserve checkpoint and money behavior.
   $Q -d "$DB" -f "$DIR/checkpoint_279.sql"
+fi
+#281 adds bounded idle fairness after all retained279/280 fixtures.
+if [ -n "$m281" ]; then
+  applicera "$m281"
+  $Q -d "$DB" -f "$DIR/scheduler_fallthrough_281.sql"
+  $Q -d "$DB" -f "$DIR/m3m4_scheduler.sql"
+
 fi
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga

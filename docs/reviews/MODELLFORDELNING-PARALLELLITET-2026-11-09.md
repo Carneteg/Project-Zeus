@@ -8,7 +8,7 @@ Ursprungsbas: `f6165a59886bbd29c674cf8e792c247d0623a400`. Slutkandidaten sammanf
 
 **Detta är byggd testkod, inte slutacceptans, merge, installation eller livebevis.**
 Inga betalda modellanrop, produktionsskrivningar eller nya projekt görs av detta ändringspaket.
-Migration 278–280 står under `ej_i_drift`; inget DRIFT_JA skapas.
+Migration 278–281 står under `ej_i_drift`; inget DRIFT_JA skapas.
 
 ## Utfört och avgränsning
 
@@ -16,7 +16,7 @@ Migration 278–280 står under `ej_i_drift`; inget DRIFT_JA skapas.
 | --- | --- | --- |
 | M1 Routing | Växelns fria val jämför verifierad rollförmåga, historiska omdömen, förväntad kostnad och aktuell belastning. Listordning ger ingen poäng.279 rättar befintliga DB-väljare. Urval och uteslutningar sparas i befintliga `agent_events`. | Slutlig CI och installerad källparitet; alla relevanta valvägar måste omfattas av slutgranskningen. |
 | M2 Kapacitet | Samma arbetsyta, modell och roll kräver ett lyckat, kostnadsavstämt anrop med utdatatoken yngre än24 timmar. Verktygsöversättning och befintliga åtkomstgrindar prövas separat. | Nya relevanta förmågeprov för modeller/roller som saknar färska kvitton; registrering eller nyckelstatus räcker inte. |
-| M3 Parallellitet |278 återanvänder befintlig byggkö när kontrollplansuppdrag inte kan starta och ger byggen en tur efter kontrollplansarbete. 280 tar bort den gamla preferensen att ett projekt inte får använda samma API-leverantör parallellt. Befintliga 4 globala/2 per projekt, resurslås och budgetgrindar består. | Verkliga samtidiga projektbyggen. Kontrollplanets exklusivitet kvarstår av konkret tekniskt skäl: gemensam worker/claim/arbetsstatus och globala Actions-grupper är inte bevisat isolerade. |
+| M3 Parallellitet | Kanonisk278 från #698 återanvänder befintlig byggkö vid blockerad kontrollkörning. Framåträttning281 ger dessutom byggen en tur efter kontrollplansarbete. 280 tar bort den gamla preferensen att ett projekt inte får använda samma API-leverantör parallellt. Befintliga 4 globala/2 per projekt, resurslås och budgetgrindar består. | Verkliga samtidiga projektbyggen. Kontrollplanets exklusivitet kvarstår av konkret tekniskt skäl: gemensam worker/claim/arbetsstatus och globala Actions-grupper är inte bevisat isolerade. |
 | M4 Återhämtning |273:s säkra avslag, operationsspärr, checkpoints, kostnads-/uppdragsidentitet och begränsade försök återanvänds;279 ändrar reservkandidaters jämförelse. Osäker effekt får inte bli nytt betalt försök. | Liveprov på den nya källversionen. Befintliga eller simulerade reservprov är inte detta bevis. |
 | M5 Cockpit | Befintlig ägarvy visar register, faktisk färsk aktivitet/uppdrag/projekt, sparat modellval, köade tilldelningar, utfall, kostnad och skilda blockerare. Utsnitt och okända läsningar märks. | Inloggad användarresa mot publicerad version, datakällornas aktualitet och full historik. |
 | M6 End-to-end | Provkrav och kvittokrav nedan. | **Inte utfört.** Tre överlappande registrerade intervall eller gröna jobb ersätter inte tre verkliga samtidiga modelluppdrag. |
@@ -55,14 +55,14 @@ Läst2026-11-09 **16:14:13 UTC / 17:14:13 svensk tid**, utan reservation eller m
   Det är inte ett nytt budgetgodkännande eller bevis att alla äldre kostnader är avstämda.
 
 #688:s historiska tre överlappande DB-intervall hade olika jobbutfall och är inte M6.
-#675:s tidigare deploy-/rollbackbevis gäller273, inte nya 278–280.
+#675:s tidigare deploy-/rollbackbevis gäller273, inte nya 278–281.
 
 ## Obligatoriska kontrollfall
 
 - `selection_test.ts` och `tests/vaxel-selection.test.mjs`: permutation av ordning, kostnad/belastning,
   inkompatibla verktyg, otillgänglig anslutning, för gammalt/felaktigt rollkvitto, okänd kostnad,
   oläsligt underlag och auditfel före transport.
-- `tests/db/scheduler_fallthrough_278.sql`: blockerad kontrollplanskö, rättvis byggtur, bibehållna
+- `tests/db/scheduler_fallthrough_281.sql`: blockerad kontrollplanskö, rättvis byggtur, bibehållna
   globala säkerhetsstopp, oförändrad claim-/budget-/resursväg och mutationer av ursprungsfelet.
 - `tests/db/modellval_279.sql`: databasens neutrala urval och kandidatskäl.
 - `tests/db/budget_5000_parallel.sh`: verkliga samtidiga transaktioner mot klonad isolerad testdatabas,
@@ -75,10 +75,10 @@ Läst2026-11-09 **16:14:13 UTC / 17:14:13 svensk tid**, utan reservation eller m
 
 - Exakt 279 SHA256: `4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca`.
 - Exakt 280 SHA256: `e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec`.
-- Föregående 279-blob och slutlig 280 klarade två interna separata verifieringspass: riktig nattstartare, **163 sviter / 1290 av 1290 gröna** efter slutlig 280.
+- Slutlig279 och280 samt ett tidigare separat verifieringspass klarade: riktig nattstartare, **163 sviter / 1290 av 1290 gröna** efter slutlig 280.
 - 18 routing-/nyckelversionsfall, 22 checkpoint-/avstämningsfall och 16 provider-/resurs-/kapacitetsfall gröna.
 - Gatewayns HTTP-/logikprov: **162 av 162 gröna**; separat Deno-typkontroll och 6 routingenhetstester gröna.
-- Checkpointklient och befintligt byggflöde: **110 av 110 gröna**. UI: 20 modellfall, 32 anslutningsfall och 38 Cockpitfall gröna; byggd sida kontrollerad.
+- Checkpointklient och befintligt byggflöde: **110 av 110 gröna**. UI: 21 modellfall, 32 anslutningsfall och 38 Cockpitfall gröna; byggd sida kontrollerad.
 - Verkliga samtidiga transaktioner mot exakt 5000 kr: godkänt. Inga testkvitton kvar efter SQL-rollback.
 - Den första kandidaten före slutliga nyckel-/checkpointfixar klarade också 8 verkliga SQL-kontrollfall i återanvänd Supabase-gren och återställde samtliga funktions-/ACL-definitioner exakt (`fe41d2027ae6103957162802fdb216c5`). Det beviset gäller **inte** de senare blobbarna ovan.
 - Försöket att omköra slutlig 279 i samma testgren fick verktygssvaret **confirmation expired efter två minuter**. Det är inget körnings- eller slutgodkännande. Slutlig Supabase-körning inklusive280 och granskning av advisor-delta återstår; ingen ny testgren/kostnad skapades.
@@ -95,7 +95,7 @@ Risk: hög; schema-/körvägar påverkar betalt urval. För skarp förändring k
 CI, relevanta isolerade SQL-/rollbackprov, avstämda blockerare och befintligt införandebeslut.
 Det generella AI-ACK-kravet återinförs inte; denna sessions granskningar är interna samma-leverantörsprov.
 
-Worker från den nya main-versionen måste finnas före279:s checkpointväg; inga äldre byggjobb får fortsätta över införandet. Därefter kommer SQL i ordning278–280 och först sedan ny Edge-version som kräver det bundna nyckel-RPC:t. UI måste byggas/publiceras från samma godkända main. Kontrollera faktisk version och noll oförenliga pågående jobb, inte bara att filerna är mergade.
+Worker från den nya main-versionen måste finnas före279:s checkpointväg; inga äldre byggjobb får fortsätta över införandet. Därefter kommer SQL i ordning278–281 och först sedan ny Edge-version som kräver det bundna nyckel-RPC:t. UI måste byggas/publiceras från samma godkända main. Kontrollera faktisk version och noll oförenliga pågående jobb, inte bara att filerna är mergade.
 
 Före införande måste förmågekvittobristen hanteras via befintlig begränsad provväg. Att installera
 en striktare väljare gör inte tidigare overifierade byggmodeller körbara. Ingen gammal2/2-incident
@@ -103,7 +103,7 @@ nollställs eller startas om. Nya externa chattadaptrar och en ny orkestreringsm
 
 Återställ till exakt tidigare Edge-källversion och UI-version om kandidaten dras tillbaka; bevara
 kostnads-/uppdrags-/urvalshistorik. DB-funktionerna återställs med granskad framåtriktad migration från
-sparade definitioner före 278–280. Körande arbete får först stanna/avstämmas säkert; radera aldrig
+sparade definitioner före 278–281. Körande arbete får först stanna/avstämmas säkert; radera aldrig
 reservationer eller anta nollkostnad. Transaktionellt rollbackprov ersätter inte driftåterställning.
 
 M6 ska använda tre uttryckligt identifierade oberoende uppdrag genom den befintliga byggkön,
@@ -123,6 +123,8 @@ Ingen produktion är godkänd av denna rapport. Efter slutlig isolerad Supabase-
 
 ### CI- och Supabase-fynd under slutgranskning
 
-Första CI-körningen hittade två föråldrade testselektorer (nyckel-RPC och flera kort i webbläsaren), samt ett befintligt HTTP-resurshanteringsfel som Python 3.14 upptäcker. Testerna är uppdaterade till den bundna nyckel-RPC:n respektive anslutningskortets identifierare. HTTPError stängs uttryckligen så att dess privata reason inte läcker via ResourceWarning. Sex verkliga Chromium-anslutningsprov och 51 driftrapportprov är gröna lokalt; ny CI krävs.
+Första CI-körningen hittade två föråldrade testselektorer (nyckel-RPC och flera kort i webbläsaren), samt ett befintligt HTTP-resurshanteringsfel som Python 3.14 upptäcker. Nyckelprovet omfattar den bundna RPC:n och mutationer av spärrordningen. Modellfördelningen använder egna mf-card/mf-state-klasser så att anslutningstesterna behåller sina ursprungliga väljare. HTTPError stängs uttryckligen så att dess privata reason inte läcker via ResourceWarning. Sex verkliga Chromium-anslutningsprov och 52 driftrapportprov är gröna lokalt; ny CI krävs.
 
-Supabase-provet upptäckte att managed postgres saknar UPDATE på vault.secrets, vilket FOR SHARE kräver. Kandidaten använder nu endast metadata-tabellens befintliga SHARE NOWAIT-fence och den befintliga auditerade läsaren. Modellnyckelrotationerna i 034/248 skriver Vault och metadata i samma transaktion; fencen hindrar rotationens commit och MVCC ger den bundna äldre nyckeln under läsningen. Inga Vault-behörigheter utökas. Direkt Vault-mutation utanför dessa stödda RPC:er ingår inte i rotationskontraktet. Slutligt grenprov pågår.
+Supabase-provet upptäckte att managed postgres saknar UPDATE på vault.secrets, vilket FOR SHARE kräver. Kandidaten använder nu endast metadata-tabellens befintliga SHARE NOWAIT-fence och den befintliga auditerade läsaren. Modellnyckelrotationerna i 034/248 skriver Vault och metadata i samma transaktion; fencen hindrar rotationens commit och MVCC ger den bundna äldre nyckeln under läsningen. Inga Vault-behörigheter utökas. Direkt Vault-mutation utanför dessa stödda RPC:er ingår inte i rotationskontraktet. Slutprovet på nuvarande kandidat blockerades av automatisk säkerhetsgranskning: Vault-testhemlighet samt omfattande schema-/datamutationer bedömdes överskrida visad auktorisering och inte vara säkert reversibla. Inget kringgående eller produktionsförsök görs. Föregående felprov lämnade funktioner/ACL med exakt samma fingerprint fe41d2027ae6103957162802fdb216c5 och health lints[]; det är återställningsbevis, inte godkänt slutprov. Explicit godkännande av denna isolerade testtransaktion krävs för det återstående grenprovet.
+
+Main6489c01 (#698) integreras normalt. Dess kanoniska278 bevaras byteexakt och kandidatens ytterligare köbeteende flyttas fram till281. Båda testvägarna måste passera på integrationsversionen. En extern kodgranskningsanmärkning om saknad re-import är inte reproducerbar: filen importerar redan re och checkpointfallen passerar; inget extra ACK påstås.

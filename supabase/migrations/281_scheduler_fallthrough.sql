@@ -1,6 +1,6 @@
--- 278: continue the existing build queue when a queued control-plane task
--- cannot start because a run already exists. Owner decision2026-11-09.
--- Bounded preference after a control run and correction to252's blocked branch; no new queue, no
+-- 281: bounded build preference at idle boundaries after a control request.
+-- Forward addition to canonical278; owner decision2026-11-09.
+-- Preserves278's pre-budget blocked-control probe; no new queue, no
 -- activation and no changed capacity/budget/claim/resource/executor guards.
 -- Control/build coexistence still requires separate worker-isolation proof.
 -- This migration does not claim full M3 or live M6 acceptance.

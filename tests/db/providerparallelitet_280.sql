@@ -8,11 +8,33 @@ select set_config('zeus.modellbudget_prov','1',true);
 select set_config('zeus.smatak_prov','1',true);
 update zeus_installningar set varde='false' where nyckel in ('nodstopp','bygge.molnet','bygge.planera_auto','exekverare.molnet');
 update zeus_installningar set varde='true' where nyckel='bygge.modellval_auto';
-update zeus_installningar set varde='30' where nyckel in ('boardos.platser_max','boardos.platser_fran_start');
+-- Fixture-only headroom derives from branch history; every change rolls back.
+update zeus_installningar set varde=to_jsonb(greatest(20,(select count(*)::int+3 from zeus_rad
+ where workspace_id=(select id from zeus_workspaces where slug='zeus')
+ and created_at at time zone 'Europe/Stockholm'>=date_trunc('day',now() at time zone 'Europe/Stockholm'))))
+ where nyckel='rad.per_dygn';
+update zeus_installningar set varde='30'
+ where nyckel in ('boardos.platser_max','boardos.platser_fran_start');
+update zeus_installningar set varde=to_jsonb(max) where nyckel in
+ ('budget.manadstak_totalt_sek','vaxel.manadstak_sek','moln.tak_sek_per_manad');
+delete from zeus_modell_budget;
+-- Existing branch runs must not occupy this isolated experiment's four slots.
+-- Preserve all guards; use their existing private fixture path, never triggers off.
+select set_config('zeus.moln_korning_fn','1',true);
+update zeus_moln_korningar set status='avbruten',klar_at=now()-interval '2 hours',
+ sekunder=0,kostnad_sek=0,orsak='provider280_fixture_inventory' where status in ('begard','startad');
+update zeus_moln_korningar set klar_at=now()-interval '2 hours'
+ where zeus_moln_omforsokbar(orsak) and klar_at>now()-interval '1 hour';
+select set_config('zeus.moln_korning_fn','',true);
+update agent_tasks set status='cancelled' where status='pending' and projekt_id is null;
 update zeus_installningar set varde='"zeus-projekt-prov"' where nyckel='projekt.github_org';
 update zeus_installningar set varde='8' where nyckel='bygge.max_parallel_per_project';
 update zeus_installningar set varde='100' where nyckel='bygge.order_max_sek';
 select zeus_testhjalp_projekt_nycklar();
+select set_config('zeus.secret_fn','1',true);
+update zeus_secrets set aktiv=false where workspace_id=(select id from zeus_workspaces where slug='projekt')
+ and kind not in ('anthropic','moonshot') and kind in (select distinct provider from zeus_modell_formaga where vag='api');
+select set_config('zeus.secret_fn','',true);
 create temporary table provider280_results(label text primary key);
 create function pg_temp.check280(p_ok boolean,p_label text) returns void language plpgsql as $$begin
  if p_ok is not true then raise exception 'provider280: %',p_label;end if;
