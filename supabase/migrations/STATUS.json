@@ -226,7 +226,10 @@
     "222",
     "269",
     "270",
-    "278"
+    "278",
+    "279",
+    "280",
+    "281"
   ],
   "driftordning": {
     "129": "Ursprungliga 129 struken 2026-11-05 (Tobias: \"okey, städa migrationerna\"); filen ligger i supabase/migrations/strukna/ som historik och körs aldrig. Kolumnerna cache_las_tokens och cache_skriv_tokens finns redan i drift sedan 2026-10-26 (Supabase-migration 20261026051246 / repair_vaxel_cache_columns_129) och 129:s uppdateringsgrind är ersatt av 146, 163 och 164. 129_repair_vaxel_cache_columns.sql har samma satser som den driftsatta reparationen (bara kommentaren överst skiljer); den är inte idempotent och ska inte köras igen.",
@@ -337,6 +340,9 @@
     "275": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109124932 / 275_intern_verifiering. Lagrad SQL md5 1978362db039a067a11a656b9a6dffe8 (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: 275 2/2. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md.",
     "276": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109125107 / 276_granskare_valfri_fore_bygge. Lagrad SQL md5 38cbaaafecb85978e3b68f382554dcb8 (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: modellval 8/8; anropbar 8/8; 276 12/12. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md.",
     "273": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109123941 / 273_modellanslutning_aterprov. Lagrad SQL md5 e30ed54c4738eb1682f73eba9a4ff1ee (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: 273 12/12. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md. Advisors väntas bli 20/0/157/1 från 15/0/155/1.",
-    "278": "M4-A under #688/#143. Köfix: korning_pagar prövar befintlig säker bygggrind före budgetlås, med ursprungliga kontroll-/budget-/projektgrindar kvar. Byggd och isolerat testad, inklusive Supabase-transaktion med rollback; inte installerad. Ingen DRIFT_JA.278 är oberoende av277."
+    "278": "M4-A under #688/#143. Köfix: korning_pagar prövar befintlig säker bygggrind före budgetlås, med ursprungliga kontroll-/budget-/projektgrindar kvar. Byggd och isolerat testad, inklusive Supabase-transaktion med rollback; inte installerad. Ingen DRIFT_JA.278 är oberoende av277.",
+    "279": "Ej i drift. Kräver 278. ",
+    "280": "Ej i drift. Kräver 279. ",
+    "281": "Ej i drift. Kräver 278, 279 och 280. "
   }
 }
