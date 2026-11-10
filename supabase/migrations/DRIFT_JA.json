@@ -143,7 +143,13 @@
       "citat": "Kan indexet på zeus_vaxel_log byggas med CREATE INDEX CONCURRENTLY så att skrivningar inte låses? Kör sedan Supabase-nativeprovet på nya versionen och ta bort grenen efteråt. Om det är grönt: merga #718 och DRIFT_JA för 279 med hash 89b958e4…16043c5 och 280 med hash ad735c42…cc7c01. Installera i ett fönster när molnet är pausat och inga byggen körs.",
       "kalla": "Tobias i aktuell Codex-chatt 2026-11-10. Villkoret uppfyllt: Supabase PostgreSQL 17.11 nativeprov 82/82 efter både 279 och 280, populations-/mutationsregression och underhållsgrindens samtidighetsprov gröna. Provgrenen borttagen. Exakta SQL-bytes från 9dd48e3010f1020296928cb61325c05ba7bfa9ab. Installation endast när molnet är pausat och inga byggen körs, enligt ordinarie driftgrind.",
       "rollback_sha256": "948db66efad1b0a7afeb16fd52e3f6b8bc62b91b5c10afdadea77a0fd76931b6",
-      "native_kvitto": "docs/reviews/718-NATIVE-ROWS-2026-11-10.json"
+      "native_kvitto": "docs/reviews/718-NATIVE-ROWS-2026-11-10.json",
+      "index_fortydligande": {
+        "datum": "2026-11-10",
+        "citat": "sJa till vanlig CREATE INDEX i det pausade fönstret, för de redan angivna hashvärdena för 279 och 280. Kontrollera först antal rader i zeus_vaxel_log och att installationen har en låstidsgräns. Avbryt om bygget beräknas ta mer än en minut.",
+        "kalla": "Tobias i aktuell Codex-chatt; #143/6772765108. Vanlig CREATE INDEX uttryckligen godkänd för befintlig källhash. Minutgrind kontrollerad:3805rader, båda exakta index30.513ms i rollback. Låsväntan1s och DDL-sats60s.",
+        "drift_kvitto": "docs/reviews/MIGRATION-279-DRIFT-2026-11-10.md"
+      }
     },
     "280": {
       "datum": "2026-11-10",
@@ -153,7 +159,13 @@
       "citat": "Kan indexet på zeus_vaxel_log byggas med CREATE INDEX CONCURRENTLY så att skrivningar inte låses? Kör sedan Supabase-nativeprovet på nya versionen och ta bort grenen efteråt. Om det är grönt: merga #718 och DRIFT_JA för 279 med hash 89b958e4…16043c5 och 280 med hash ad735c42…cc7c01. Installera i ett fönster när molnet är pausat och inga byggen körs.",
       "kalla": "Tobias i aktuell Codex-chatt 2026-11-10. Villkoret uppfyllt: Supabase PostgreSQL 17.11 nativeprov 82/82 efter både 279 och 280, populations-/mutationsregression och underhållsgrindens samtidighetsprov gröna. Provgrenen borttagen. Exakta SQL-bytes från 9dd48e3010f1020296928cb61325c05ba7bfa9ab. Installation endast när molnet är pausat och inga byggen körs, enligt ordinarie driftgrind.",
       "rollback_sha256": "ed86fb1ad81c738c6145a9630401985b6525ed918f3ddf1b29dadd3008c41f4b",
-      "native_kvitto": "docs/reviews/718-NATIVE-ROWS-2026-11-10.json"
+      "native_kvitto": "docs/reviews/718-NATIVE-ROWS-2026-11-10.json",
+      "index_fortydligande": {
+        "datum": "2026-11-10",
+        "citat": "sJa till vanlig CREATE INDEX i det pausade fönstret, för de redan angivna hashvärdena för 279 och 280. Kontrollera först antal rader i zeus_vaxel_log och att installationen har en låstidsgräns. Avbryt om bygget beräknas ta mer än en minut.",
+        "kalla": "Tobias i aktuell Codex-chatt; #143/6772765108. Vanlig CREATE INDEX uttryckligen godkänd för befintlig källhash. Minutgrind kontrollerad:3805rader, båda exakta index30.513ms i rollback. Låsväntan1s och DDL-sats60s.",
+        "drift_kvitto": "docs/reviews/MIGRATION-280-DRIFT-2026-11-10.md"
+      }
     }
   },
   "readback_environment_audit": {
