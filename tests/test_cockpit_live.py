@@ -230,7 +230,7 @@ class CockpitLive(unittest.TestCase):
                     self.assertGreaterEqual(box['x'], 0)
                     self.assertLessEqual(box['x'] + box['width'], width + 1)
         self.assertFalse(fel, fel)
-        self.assertFalse(p.evaluate("window.__ckRpc.some(([n])=>!['is_admin','board_ladder_status','zeus_projekt_puls'].includes(n))"),
+        self.assertFalse(p.evaluate("window.__ckRpc.some(([n])=>!['is_admin','board_ladder_status','zeus_projekt_puls','zeus_modellanslutningar_lista'].includes(n))"),
                          'Visningen ska inte starta om något eller skicka en ägaråtgärd')
 
     def test_ny_rad_ger_paket_som_ror_sig_och_ladan_overlever_lasningen(self):
