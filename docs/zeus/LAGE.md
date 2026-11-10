@@ -78,11 +78,11 @@ i #716. Ingen ny produktionsinstallation påstås. Ordinarie driftgrind gäller.
 ## Polymorphic: #709-kvitto och köad återstart bakom molnpaus — 2026-11-10
 
 Aktuell läsning 17:45:43 UTC: samma task c09b85f4 är pending, i_felko=false,
-claimed_by=null. Molnet är fortsatt av. Ingen ny återstart eller modellkörning
+`claimed_by` är `null`. Molnet är fortsatt av. Ingen ny återstart eller modellkörning
 görs i detta dokumentationspass. Nedan bevaras det daterade förloppet från morgonen.
 
 #700, #702, #704 och #706 är mergade. #706 är `a8817fe` och löste den
-verifierade tool_choice-avvisningen. Växeln 24 är fortfarande ACTIVE vid denna
+verifierade `tool_choice`-avvisningen. Växeln 24 är fortfarande ACTIVE vid denna
 kontroll. Main har senare nått `b490740` genom #699; det betyder inte att dess
 Edge-/databasdelar påstås driftsatta i detta Polymorphic-kvitto.
 
@@ -150,7 +150,7 @@ driftåtgärden häver pausen. Ägaren behöver inte klicka igen. SQL-anslutning
 manipuleras. Ingen liveeffekt av låg effort påstås innan uppdraget faktiskt
 har körts med #709.
 
-Följ sedan faktiskt modellsvar, finish_task, slutverifiering, sparad rapport
+Följ sedan faktiskt modellsvar, `finish_task`, slutverifiering, sparad rapport
 för aktuell omgång och svarbar Proceed/Adjust. Separat Proceed/Adjust återstår
 innan plan/bygge. Migration 270 saknas fortfarande; ingen installation sker
 utanför gällande driftflöde. Projektstoppet är inte slutkvitterat.
