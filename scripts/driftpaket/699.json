@@ -1,0 +1,44 @@
+{
+  "migrationer": {
+    "278": {
+      "sql_sha256": "7ede6cde166348468537285e2252ad6c8be196e512de89901fcf7ee9793c9786",
+      "kraver": [],
+      "testfil": "scripts/driftpaket/scheduler_278_281.sql",
+      "test_sha256": "350809d56ee0bfd11750028468486e44f3646b852712d4dad74815b5ab5401ef",
+      "sjalvtester": [
+        "zeus_selftest_drift_scheduler_278"
+      ],
+      "antal": {
+        "zeus_selftest_drift_scheduler_278": 12
+      }
+    },
+    "279": {
+      "sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca",
+      "kraver": [
+        "278"
+      ]
+    },
+    "280": {
+      "sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec",
+      "kraver": [
+        "279"
+      ]
+    },
+    "281": {
+      "sql_sha256": "6ccd4a80a06b0bf48068e1647a6d28c622d1bd66e6c46510842984afb45a2750",
+      "kraver": [
+        "278",
+        "279",
+        "280"
+      ],
+      "testfil": "scripts/driftpaket/scheduler_278_281.sql",
+      "test_sha256": "350809d56ee0bfd11750028468486e44f3646b852712d4dad74815b5ab5401ef",
+      "sjalvtester": [
+        "zeus_selftest_drift_scheduler_281"
+      ],
+      "antal": {
+        "zeus_selftest_drift_scheduler_281": 14
+      }
+    }
+  }
+}
