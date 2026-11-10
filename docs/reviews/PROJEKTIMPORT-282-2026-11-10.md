@@ -4,6 +4,8 @@
 implementera/provköra237 och föra in den om kontrollerna är godkända.
 Skrivägare: Codex/root, START #143/6759116355 och tillägg6759249573.
 Bas: `22bf93e315a717aa321c65b88a924a9c5875ef6f`.
+Normal mainintegration bevarar även `6e045d801b192f9ed9e6805af3456ed4a58add22`
+(#702); båda sidornas README-/lärdomsnotiser behålls.
 Detta är intern verifiering enligt #681, inget oberoende AI-ACK.
 
 ## Rotorsak och slutdiff
