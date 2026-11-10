@@ -172,20 +172,20 @@
     "279": {
       "datum": "2026-11-10",
       "godkand": false,
-      "sql_sha256": "71d970956877759a08288f5c102d3d78bd4cf3b5bfcd32523137a2985f9c5274",
+      "sql_sha256": "89b958e4e51bb6ca9485e0bb7164c2f16a1243c1696c5c8b96acc01ef16043c5",
       "ersatter_sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
-      "citat": "Rätta självtestet i 279 och 280 så att det rensar bort alla icke-avslutade uppdrag före provet, inte bara pending. Behåll alla testfall. Ny PR med grön CI och nytt hashbundet DRIFT_JA. Ta separat upp varför Polymorphic omgång 6 står som waiting_approval fast den är godkänd.",
-      "kalla": "Tobias beställer rättning och nytt hashbundet beslut. Nya SQL-bytes kräver hans nya ja till dessa konkreta hashvärden; tidigare godkännande återanvänds inte. Ingen installation.",
-      "rollback_sha256": "55194edb65979ebbc8e20989d24c6c59d1e7aa6d4db65909554866515d4124d0"
+      "citat": "Vilka är de två låsriskfynden i #718, och kan de låsa produktionstabeller under installationen? Rätta dem eller visa att de inte gäller i drift. Därefter tar jag ställning till DRIFT_JA för 279 och 280.",
+      "kalla": "Tobias beställde rättning av låsriskfynden i #718 före nytt DRIFT_JA. Denna kandidat kräver kontrollerad underhållsgrind, avgränsar Zeus kontrolluppdrag och är inte driftgodkänd. Nytt ägarja till dessa exakta bytes återstår.",
+      "rollback_sha256": "948db66efad1b0a7afeb16fd52e3f6b8bc62b91b5c10afdadea77a0fd76931b6"
     },
     "280": {
       "datum": "2026-11-10",
       "godkand": false,
-      "sql_sha256": "4229be897e1aeb1133d1db5b55adbafc05fb1ebcfc4edb5c4d9d594fdf05f92a",
+      "sql_sha256": "ad735c4274288d3145445672ecad39abf2bcf6053c98c8eae4e58d4cc7cc7c01",
       "ersatter_sql_sha256": "5ee523a9b30d8c04a16b51fb3c8a35f5f5dcd358d048b9a516207261602eb464",
-      "citat": "Rätta självtestet i 279 och 280 så att det rensar bort alla icke-avslutade uppdrag före provet, inte bara pending. Behåll alla testfall. Ny PR med grön CI och nytt hashbundet DRIFT_JA. Ta separat upp varför Polymorphic omgång 6 står som waiting_approval fast den är godkänd.",
-      "kalla": "Tobias beställer rättning och nytt hashbundet beslut. Nya SQL-bytes kräver hans nya ja till dessa konkreta hashvärden; tidigare godkännande återanvänds inte. Ingen installation.",
-      "rollback_sha256": "d99aba4428c5b20d67f419170d6a33c1bf5d55aa0791019dba70bb1feb602212"
+      "citat": "Vilka är de två låsriskfynden i #718, och kan de låsa produktionstabeller under installationen? Rätta dem eller visa att de inte gäller i drift. Därefter tar jag ställning till DRIFT_JA för 279 och 280.",
+      "kalla": "Tobias beställde rättning av låsriskfynden i #718 före nytt DRIFT_JA. Denna kandidat kräver kontrollerad underhållsgrind, avgränsar Zeus kontrolluppdrag och är inte driftgodkänd. Nytt ägarja till dessa exakta bytes återstår.",
+      "rollback_sha256": "ed86fb1ad81c738c6145a9630401985b6525ed918f3ddf1b29dadd3008c41f4b"
     }
   },
   "historik_279_280": [
@@ -223,6 +223,28 @@
           "kalla": "Tobias beställer rättning och nytt hashbundet DRIFT_JA i denna chatt. Detta är det konkreta underlaget för hans nya ja, inte ett återanvänt godkännande av andra SQL-bytes. Ingen automatisk installation.",
           "rollback_sha256": "6988ac187e627309ed1dffa02b834472393e7f1037e8031770c875c7875b94a3"
         }
+      }
+    }
+  ],
+  "historik_forslag_718": [
+    {
+      "279": {
+        "datum": "2026-11-10",
+        "godkand": false,
+        "sql_sha256": "71d970956877759a08288f5c102d3d78bd4cf3b5bfcd32523137a2985f9c5274",
+        "ersatter_sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
+        "citat": "Rätta självtestet i 279 och 280 så att det rensar bort alla icke-avslutade uppdrag före provet, inte bara pending. Behåll alla testfall. Ny PR med grön CI och nytt hashbundet DRIFT_JA. Ta separat upp varför Polymorphic omgång 6 står som waiting_approval fast den är godkänd.",
+        "kalla": "Tobias beställer rättning och nytt hashbundet beslut. Nya SQL-bytes kräver hans nya ja till dessa konkreta hashvärden; tidigare godkännande återanvänds inte. Ingen installation.",
+        "rollback_sha256": "55194edb65979ebbc8e20989d24c6c59d1e7aa6d4db65909554866515d4124d0"
+      },
+      "280": {
+        "datum": "2026-11-10",
+        "godkand": false,
+        "sql_sha256": "4229be897e1aeb1133d1db5b55adbafc05fb1ebcfc4edb5c4d9d594fdf05f92a",
+        "ersatter_sql_sha256": "5ee523a9b30d8c04a16b51fb3c8a35f5f5dcd358d048b9a516207261602eb464",
+        "citat": "Rätta självtestet i 279 och 280 så att det rensar bort alla icke-avslutade uppdrag före provet, inte bara pending. Behåll alla testfall. Ny PR med grön CI och nytt hashbundet DRIFT_JA. Ta separat upp varför Polymorphic omgång 6 står som waiting_approval fast den är godkänd.",
+        "kalla": "Tobias beställer rättning och nytt hashbundet beslut. Nya SQL-bytes kräver hans nya ja till dessa konkreta hashvärden; tidigare godkännande återanvänds inte. Ingen installation.",
+        "rollback_sha256": "d99aba4428c5b20d67f419170d6a33c1bf5d55aa0791019dba70bb1feb602212"
       }
     }
   ]

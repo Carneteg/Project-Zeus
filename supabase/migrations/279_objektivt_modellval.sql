@@ -1295,12 +1295,30 @@ begin
   perform set_config('zeus.smatak_prov', '1', true);  -- 252: provet prövar de gamla taken
   msg := null;
   begin
-    -- Isolate all existing nonterminal tasks, including resumable approved
+    -- Isolate nonterminal Zeus control tasks, including resumable approved
     -- waiting_approval tasks. This is inside the existing exception rollback:
     -- no real task is cancelled after the selftest returns.
+    -- Fail closed outside a quiescent maintenance window. The SHARE lock
+    -- fences worker registration/activation; setting row locks fence cloud-on.
+    if not pg_try_advisory_xact_lock(hashtext('zeus_selftest_226_maintenance')) then
+      raise exception 'selftest226_maintenance_busy';
+    end if;
+    lock table agent_workers in share mode nowait;
+    perform 1 from zeus_installningar where nyckel = 'exekverare.molnet' for share nowait;
+    if coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, true)
+       or exists(select 1 from agent_workers where enabled and name <> 'zeus-cloud')
+       or exists(select 1 from zeus_moln_korningar where status in ('begard','startad'))
+       or exists(select 1 from agent_tasks where status in ('claimed','running') and claimed_by is not null) then
+      raise exception 'selftest226_requires_quiescent_maintenance';
+    end if;
     perform set_config('zeus.moln_dispatch_av', '1', true);
+    -- Only Zeus control work competes in zeus_moln_nasta_uppdrag. Do not lock
+    -- unrelated workspace tasks. NOWAIT refuses an already locked task row.
+    perform 1 from agent_tasks where workspace_id = (select id from zeus_workspaces where slug = 'zeus')
+      and status in ('pending', 'claimed', 'running', 'waiting_approval') for update nowait;
     update agent_tasks set status = 'cancelled'
-      where status in ('pending', 'claimed', 'running', 'waiting_approval');
+      where status in ('pending', 'claimed', 'running', 'waiting_approval')
+        and workspace_id = (select id from zeus_workspaces where slug = 'zeus');
     -- The 36 cases below deliberately compare the original Sonnet/Kimi
     -- fixtures. Live credentials for additional providers must not silently
     -- add cheaper candidates to that controlled comparison. This assignment
@@ -1783,7 +1801,8 @@ begin
     -- har valt kimi. Del 1 kör inte. Urvalet väljer del 2, och molnets start ger kimi med en granskare från en
     -- annan leverantör, skrivet i ordern.
     -- Utgångsläge som i 188:s självtest: bara zeus-cloud påslagen, växeln och molnet på, inget anrop till GitHub.
-    update agent_tasks set status = 'cancelled' where status = 'pending' and projekt_id is null;
+    update agent_tasks set status = 'cancelled' where status = 'pending' and projekt_id is null
+      and workspace_id = (select id from zeus_workspaces where slug = 'zeus');
     update agent_workers set enabled = false where enabled;
     if exists (select 1 from agent_workers where name = 'zeus-cloud') then
       update agent_workers set enabled = true where name = 'zeus-cloud';

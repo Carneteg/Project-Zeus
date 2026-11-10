@@ -102,7 +102,7 @@ do $$
 declare original text; mutant text; n int; good int; failed text[]; before_data jsonb;
 begin
   original := pg_get_functiondef('zeus_selftest_utforska_226()'::regprocedure);
-  mutant := replace(original,E'    update agent_tasks set status = ''cancelled''\n      where status in (''pending'', ''claimed'', ''running'', ''waiting_approval'');', '');
+  mutant := replace(original,E'    update agent_tasks set status = ''cancelled''\n      where status in (''pending'', ''claimed'', ''running'', ''waiting_approval'')\n        and workspace_id = (select id from zeus_workspaces where slug = ''zeus'');', '');
   if mutant=original then raise exception '279 task mutation anchor missing'; end if;
   begin
     execute mutant;

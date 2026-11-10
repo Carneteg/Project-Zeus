@@ -13,14 +13,14 @@
       }
     },
     "279": {
-      "sql_sha256": "71d970956877759a08288f5c102d3d78bd4cf3b5bfcd32523137a2985f9c5274",
+      "sql_sha256": "89b958e4e51bb6ca9485e0bb7164c2f16a1243c1696c5c8b96acc01ef16043c5",
       "kraver": [
         "278"
       ],
       "delade_sjalvtester": true
     },
     "280": {
-      "sql_sha256": "4229be897e1aeb1133d1db5b55adbafc05fb1ebcfc4edb5c4d9d594fdf05f92a",
+      "sql_sha256": "ad735c4274288d3145445672ecad39abf2bcf6053c98c8eae4e58d4cc7cc7c01",
       "kraver": [
         "279"
       ]

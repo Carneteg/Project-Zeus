@@ -1,5 +1,9 @@
 # 279/280: isolera återupptagbara uppdrag i självtest 226
 
+Uppdatering efter låsgranskning: städningen avgränsas till Zeus kontrollarbetsyta
+och omges av en verifierad underhållsgrind. Andra arbetsytor lämnas orörda.
+[Låsfynd, rättning och samtidighetsbevis](718-LOCK-FENCES-2026-11-10.md).
+
 Ägarbeställning: rätta båda kandidatmigrationernas självtest så att alla
 icke-avslutade uppdrag neutraliseras före provet, behåll alla fall, ny PR och
 grön CI samt nytt hashbundet driftbeslut. Bas main cfd867f. Intern verifiering.
@@ -13,8 +17,8 @@ två negativa byggstartprov blev följdfel. Funktionen som väljer kontrollarbet
 och typvakten i byggstarten ändras inte av denna rättning.
 
 I 226:s befintliga inre exception/rollbackblock i både 279 och 280:
-slå av dispatch före fixturändringen och sätt pending, claimed, running och
-waiting_approval till cancelled. Ingen rad raderas. Terminala completed,
+slå av dispatch före fixturändringen och sätt Zeus kontrollarbetsytas pending,
+claimed, running och waiting_approval till cancelled. Ingen rad raderas. Terminala completed,
 failed, cancelled och done_test lämnas orörda. Hela fixturen återställs av det
 befintliga rollbackblocket när självtestet returnerar, även vid fel.
 Detta är ingen permanent rensning eller återstart av produktionsuppdrag.
