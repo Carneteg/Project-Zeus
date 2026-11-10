@@ -11,9 +11,15 @@ rekonstruerad SHA-256. Paketet finns komplett i taskens kontext. Analysen
 Migration 270 är fortsatt inte installerad vid kontrollen.
 
 Tobias har beställt säker fångst av avvisningsorsaken. Codex förbereder en
-avgränsad Växel-diagnostik utan råa leverantörsmeddelanden, nya modellförsök eller
-ändrade grindar. **Inte mergad eller driftsatt genom denna plantext.** Exakt-head-CI,
-isolerings-/återställningskvitto och versionsbundet kritiskt införandebeslut krävs.
+avgränsad Växel-diagnostik utan råa leverantörsmeddelanden eller ändrade grindar.
+**#704 är mergad som `9861aade` efter Tobias versionsbundna ja och fyra gröna
+CI-jobb på `0516f6a`. Växeln 24 är ACTIVE; alla åtta runtimefiler matchar
+mergen exakt och auth-konfigurationen är oförändrad.** Isolerings- och
+återställningsprov på sluthead passerade. Ingen betald modellkörning har
+beställts av denna publicering. Senare parallell omgång 4 har också fem
+kompletta dokument men avbröts efter en avvisning före v24. Ny diagnostisk
+analys väntar på ägarens befintliga beställningsväg.
+[Maskinläsbart driftkvitto](../reviews/VAXEL-24-DRIFT-2026-11-10.json).
 [Underlag och införande](../reviews/LEVERANTORSAVVISNING-DIAGNOSTIK-2026-11-10.md).
 
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
