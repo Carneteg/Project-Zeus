@@ -1,5 +1,11 @@
 # Lessons ledger
 
+2026-11-10, projektimport 282: bind fixturrättningar till den installerade
+delegatens källhash, inte bara en historisk migrationsfil. Prova positivt exakt
+utrymme separat från tak-/summanekningar och mutera runtimegrinden så att en
+dynamisk provbudget inte maskerar säkerhetsfel. Bevara wrapper/ACL, alla gamla
+testnamn och en provad återställning. Källa: #143/6759058328 och #670/6758994584.
+
 2026-11-09, baslinjer/ägarunderlag: skilj en saknad rapport från ett väntande ägarsvar.
 Bevara hela ägarfilen i överlappande, transportanpassade delar; kontrollera krav i
 slutet, Unicode och för stora dokument. Styr rapportuppdrag till dess sparverktyg

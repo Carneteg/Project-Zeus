@@ -341,6 +341,10 @@ if [ -n "${ZEUS_M4A_CI_CONTAINER:-}" ]; then
   ZEUS_M4A_BASE_DB="$DB" python3 "$REPO/tests/test_m3m4_scheduler_contract.py" --postgres-container "$ZEUS_M4A_CI_CONTAINER"
 fi
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
+# 282: samma22fall i olika verkliga budgetpopulationer, båda sessionstyper,
+# gammal-fixtur-reproduktion, summaspärrmutation och katalog-/rollbackparitet.
+$Q -d "$DB" -f "$DIR/projektimport_migration_282.sql"
+ZEUS_TEST_DB="$DB" sh "$DIR/projektimport_populationer_282.sh"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
 # testfixturer inte påverkar nattens rollback-självtester.
 if ! sh "$DIR/v5_budget_idempotency_167.sh"; then fail=1; fi

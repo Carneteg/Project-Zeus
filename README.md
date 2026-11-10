@@ -1,5 +1,11 @@
 # Project Zeus
 
+> **Projektimportens nattprov, kandidat 282 (veckopunkt 4):** den positiva
+> 500-kronorsfixturen anpassas till provpopulationens befintliga budgetsumma.
+> Produktionens tak/grind, de 22 testnamnen och 265-wrappern bevaras.
+> [Prov, risk och införande](docs/reviews/PROJEKTIMPORT-282-2026-11-10.md).
+> Byggd kandidat; produktion och nästa verkliga natt är ännu inte verifierade.
+
 > **Baslinjer och ägarunderlag, kandidat 2026-11-09:** rapportanrop väljer uttryckligen
 > `finish_task` och ber om högst 12 000 tecken med bibehållet schema. Ägarfiler läses
 > i överlappande delar i stället för att kapas efter 12 000 tecken. För stora
