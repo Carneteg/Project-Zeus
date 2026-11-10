@@ -2254,7 +2254,10 @@ def _run_agent(
                 emit("no_action", {"step": step, "reason": "baseline_missing_finish_task"})
                 return {
                     "status": "stopped",
-                    "summary": "Baslinjen saknar finish_task. Ingen rapport sparades; ingen automatisk omkörning gjordes.",
+                    "summary": (
+                        "Baslinjen saknar finish_task. Ingen rapport sparades; ingen automatisk omkörning gjordes."
+                        + ("\nOfullständigt modellsvar (inte godkänd rapport):\n" + text[:12000] if text else "")
+                    ),
                     "task_state": task_state,
                 }
             # A completely empty reply (no text, no tool call) is a provider

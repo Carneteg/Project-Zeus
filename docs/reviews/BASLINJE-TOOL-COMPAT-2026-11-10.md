@@ -23,3 +23,5 @@ Tre regressionsutfall var röda före rättningen: namngivet tvångsval samt aut
 ## Kvar till fungerande kedja
 
 Efter grön kodleverans krävs ett kontrollerat verkligt försök: accepterad begäran, komplett finish_task, godkänd slutverifiering, sparad zeus_projektanalys och svarbar Proceed/Adjust-fråga för samma omgång. Därefter krävs separat ägarbeslut innan projektets nästa byggsteg. Ingen syntetisk rapport eller ägaracceptans skapas. Migration270 saknas fortfarande vid kontrollen; den installeras inte av denna kodändring och dess ordinarie driftflöde gäller.
+
+Automatisk granskning på första head fann att ett vanligt modellsvar förlorades vid stoppet. Rättat: högst12 000 tecken bevaras i den misslyckade körningens sammanfattning, tydligt märkt inte godkänd rapport. Inga extra kopior i stdout/historik behövs eftersom körningen avslutas direkt. Nytt negativt prov verifierar bevarande, gräns och fortsatt stopp. Sex riktade testmetoder på sluthead.

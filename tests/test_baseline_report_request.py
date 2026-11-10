@@ -41,8 +41,21 @@ class BaselineRequest(unittest.TestCase):
                 self.assertEqual(outcome['status'], 'stopped')
                 self.assertIn('finish_task', outcome['summary'])
                 self.assertEqual(ask.call_count, 1)
+                if content:
+                    self.assertIn('unsaved report', outcome['summary'])
+                    self.assertIn('inte godkänd rapport', outcome['summary'])
                 execute.assert_not_called()
                 verify.assert_not_called()
+
+    def test_unsaved_diagnostic_text_is_bounded(self):
+        text = 'x' * 20000 + 'END_MARKER'
+        with mock.patch.object(agent, 'ask_agent', return_value=SimpleNamespace(
+                content=[SimpleNamespace(type='text', text=text)], stop_reason='end_turn')):
+            outcome = agent._run_agent(GOAL)
+        self.assertEqual(outcome['status'], 'stopped')
+        self.assertIn('x' * 12000, outcome['summary'])
+        self.assertNotIn('END_MARKER', outcome['summary'])
+        self.assertLess(len(outcome['summary']), 12300)
 
     def test_finish_task_still_requires_completion_verification(self):
         report = '{"report": "synthetic"}'
