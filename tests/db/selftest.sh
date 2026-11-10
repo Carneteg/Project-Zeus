@@ -374,6 +374,10 @@ if [ -n "$m281" ]; then
 
 fi
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
+# 282: samma22fall i olika verkliga budgetpopulationer, båda sessionstyper,
+# gammal-fixtur-reproduktion, summaspärrmutation och katalog-/rollbackparitet.
+$Q -d "$DB" -f "$DIR/projektimport_migration_282.sql"
+ZEUS_TEST_DB="$DB" sh "$DIR/projektimport_populationer_282.sh"
 # 283: bevara extern historik, entydig källa/identitet och strikt fyra-falls självtest.
 $Q -d "$DB" -f "$DIR/audit_kallidentitet_283.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga

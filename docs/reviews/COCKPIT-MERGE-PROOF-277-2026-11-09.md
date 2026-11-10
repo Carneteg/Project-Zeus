@@ -34,3 +34,39 @@ SQL277 SHA256: `43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79
 277 är **inte installerad** och saknar DRIFT_JA. Exakt-head-CI och slutlig granskning av publicerad kandidat samt gällande C-/ägar-/driftsteg återstår. Produktion ska aldrig köra SQL som bara finns i en testgren. Verifierat prov, merge, installation och produktionseffekt redovisas var för sig.
 
 Första mergen som inför producenten rapporteras fortfarande av föregående betrodda revision. Den nya vägen kan därför bara användas för senare merger när både betrodd producent och DB277 finns. Den friskförklarar inte #652 eller sin egen eventuella införandeincident. Inga historiska bevis fylls i efteråt. Återställning före installation är att avstå/revertera kod-PR; efter installation krävs separat versionsbunden återställning av TRE befintliga funktioner: `zeus_cockpit_rapportera_272`, `zeus_merge_vakt` och `zeus_selftest_cockpit_atgarder_272`, med föregående definitioner, MD5, ACL och ägare. Därefter tas de två nya privata hjälparna `zeus_cockpit_merge_ja_277` och `zeus_merge_identitet_277` bort. Det separata verkliga återställningsprovet körde återställd 272-selftest 2/2 före avsiktlig transaktionsrollback; bevis och precisering finns i [kommentar6745049379](https://github.com/Carneteg/Project-Zeus/pull/696#issuecomment-6745049379). Ordinarie driftgrindar och separat versionsbundet produktionsmandat kvarstår; inget 696/277-ja eller DRIFT_JA skapas genom dokumentationen.
+
+
+## Aktuell beslutsberedning 10 november, efter #703
+
+Normal merge med main 73e2f66 bevarar 279–281/283 i drift och den mergade,
+ännu ej installerade 282-kandidaten. SQL 277 och dess 27-falls/8-mutationsprov
+är byteexakta mot det tidigare verkliga Supabaseprovet ovan. Ingen ny
+kostnadsbärande gren skapas och ingen befintlig gren eller produktion ändras.
+Aktuell kombinerad full CI följs på sluthead; gammal grön CI är inte slutbevis.
+
+172 fokuserade producent-/kontraktsprov passerade efter första main-synken.
+Den kvarvarande Gemini-Medium om isinstance för PR-nummer avvisas med bevis:
+bool är en int-subklass i Python och får aldrig bli en GitHub-identitet.
+Tre negativa varianter är tillagda i befintligt testfall; alla ursprungliga
+fall finns kvar. En isolerad minnesmutation enligt förslaget släpper igenom
+True som PR-nummer; oförändrad strikt produktionskod nekar det. SQL och
+runtimekod har inte ändrats av detta tillägg.
+
+Läsande produktionsavstämning visar att 277 inte är installerad. Före-versioner:
+
+| Funktion | Kropps-MD5 | Definitions-MD5 |
+| --- | --- | --- |
+| zeus_cockpit_rapportera_272(jsonb) | d0e2348f2244691ce006ac39bec9c7a9 | 442596785f567b8cf99fe8aae88a1c58 |
+| zeus_merge_vakt() | a888984ef759de9f87d5cccae27c2592 | 71aee77271e624d40c323602fb97ea90 |
+| zeus_selftest_cockpit_atgarder_272() | 18b0d500fa83e8471e586b73295bfdaf | 8b97b16d954eab79e8c4b560c2c2005a |
+
+Alla ägs av postgres med search_path=public. Runtimefunktionerna är definer,
+självtestet invoker. ACL är postgres-only för mergevakten och postgres plus
+service_role för de två övriga; ingen ny grant har gjorts av avstämningen.
+Detta är läsbevis, inte ny installation eller produktionsrollback.
+
+Ägaren har uttryckligen reserverat beslutet om #696. Kritisk C-listad
+merge-/routingändring införs därför inte innan slut-CI och ägarens beslut.
+Även ett eget hashbundet DRIFT_JA för SQL 277 saknas. Efter ett sådant beslut
+krävs oförändrat produktionstorrkörning, efterprov, lagrad hash, advisors och
+versionsbunden återställning enligt ovan. #652:s nej består.
