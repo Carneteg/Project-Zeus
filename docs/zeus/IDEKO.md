@@ -11,7 +11,7 @@ Gäller Codex, Claude och alla andra agenter i detta repo.
 3. Undantag, och bara dessa: Tobias skriver uttryckligen "avbryt", "pausa" eller "prioritera om", eller det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. Säg då vad som avbryts och varför, och lämna ett kvitto i #143.
 4. En direkt fråga om det pågående uppdraget (status, förklaring, nästa steg) är inget nytt uppdrag. Den besvaras direkt.
 5. När uppdraget är slutfört: läs idékön, redovisa väntande punkter och föreslå ordning. Starta ingen punkt utan Tobias uttryckliga ja.
-6. Ta aldrig bort en rad. Ändra bara status: väntar, godkänd, pågår, klar eller avfärdad.
+6. Ta aldrig bort en rad. Ändra bara status: väntar, godkänd, pågår, klar, parkerad eller avfärdad. Parkerad betyder en stängd PR med arbete kvar; raden ska länka PR:en och ange grenen, enligt docs/zeus/ROLLER.md.
 
 ## Kön
 
