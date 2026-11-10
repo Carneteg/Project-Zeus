@@ -350,6 +350,21 @@ Rättning efter Qodos granskning av #568 (243 ej i drift, filen rättad direkt):
 
 Tobias vill inte behöva vara på plats vid en viss tid för Supabases bekräftelser. `.github/workflows/zeus-drift-godkand.yml` och `scripts/zeus_drift_godkand.py` kör en mergad migration (eller en kommalista i ordning) bara om numret står i `supabase/migrations/DRIFT_JA.json` (Tobias ja per migration, C-listad). Tobias 2026-11-07: repot är privat utan required reviewers, så miljön `zeus-drift` väntar inte på någon ("det är okej att den inte väntar på mig"); grindarna är listan, main, torrkörningen och självtesterna. Ingen automatisk klassning (klassaren i #555 används inte). Flödet är avsnittet "Drift av migrationer från 2026-11-04": torrkörning med rollback, apply genom Management API:s migrationsendpoint med markören `NNN Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run <id>`, lagrad md5 = körtexten, självtester, DDL-loggen, advisors och kvitto-PR. Under 253 blir en körning utan Tobias ja på `drift_migration` (24 timmar) ett incidentärende; följduppgift i `docs/zeus/DRIFT.md`. C-listad. Ingen SQL mot drift.
 
+
+### 2026-11-07 — Codex: arbetsrummets motsägande status och agenthändelser
+
+Tobias skärmbild visade grön tomgång samtidigt som projektet väntade på honom, och råa agenthändelser. Codex äger v3-arbetsrummets JS/CSS, motsvarande prov och genererad HTML på codex/arbetsrum-status-layout från main 0487a7f. Samma webbläsarprov är rött på main och grönt med rättningen. 60 klienttestfiler, 929 Python-tester (9 skipped), 898 cloud och 14 riktiga browserprov gröna; arbetsrummet ryms vid 390/768/1024/1440/2048 px. Horisontell rullning reproducerades inte med bildens huvuddata, så ingen sådan rotorsak påstås. Inga uppdrag återstartas, inga DB-/budget-/schemainställningar ändras av UI-rättningen. Codex bygger; Claude lämnar oberoende exakt-head-granskning. Qodos befintliga PR-integration får komplettera med testfynd, inte ersätta slutgranskningen. Kostnad för chatt/CI okänd; inga betalda modell-API-anrop i proven. PR/commit/CI/slutkvitto registreras i #143.
+
+### 2026-11-08 — Codex: Cockpitens historik är inte API-tillgång
+
+Fortsatt #648 efter Tobias API-fråga och utredning #143/6715039396, scope utökat i 6715071060. Codex ensam
+skrivägare för 60-cockpit.js/60a-cockpit-folja.js och motsvarande prov/genererad HTML; den tidigare arbetsrumsfixen
+bevaras. Begränsad historik kallas "Inga anrop visas", känd tomgång "Inget aktivt jobb", okänd månadskostnad
+förblir okänd i texten. Ingen API-verifiering påstås, och aktivitetsregler, kartlayout/rörelse eller backend
+ändras inte. Samma klientprov var först rött och är nu grönt; 60 klienttestfiler och 14 verkliga Chromium-prov
+gröna. Inga betalda leverantörsanrop eller omstarter, inga schema-/budget-/produktionsinställningar ändrade.
+Ny exakt-head-CI, Qodo-omkontroll och faktisk oberoende Claude-ACK krävs; Claude läser, bygger/mergar/driftsätter
+inte. Codex ger ingen egen slut-ACK. C-listad passnotis följer ägarens mergegrind. Kostnad chatt/CI/Qodo okänd.
 ### 2026-11-08 — Codex: rotorsak 1, verktygskompatibla utredningsmodeller
 
 - Tobias direkta uppdrag: en rotorsak per PR, bevis i drift innan nästa steg byggs. Codex är ensam
@@ -409,3 +424,14 @@ beslutskö; incidenten hålls öppen, samma fråga ställs inte igen och inget h
 skiljs från miljöns CONNECT403. #662:s 58 extra arkivrader bevaras från exakt commit120ce182 utan att
 återinföra dess ersatta rollpolicy. Root integrerar dokumentationen i befintliga #649. Inga nya modellprov,
 nycklar, scopes, budgetar, SQL eller produktionsinställningar ändras av denna dokumentleverans.
+
+### 2026-11-10 — Codex: slutför #648 enligt PR-köordern
+
+Befintliga #648 synkas med main b459f7b efter slutförd #694. Codex är byggare;
+verifieringen är intern enligt #681 och ROLLER, inte ett oberoende AI-ACK.
+De daterade passnotisernas generella Claude-krav ovan är ersatta av #681.
+Ägarens aktuella order omfattar slutförande och ordinarie publicering av
+Zeus befintliga gränssnitt. Ingen ny publiceringsautomation eller API-start.
+Arbetsstatus, säkra händelsetexter och begränsad historik provas i klient och
+riktig Chromium med fejkad Supabase; ingen DB-, budget- eller schemaändring.
+Sluthead, obligatorisk CI och faktisk Vercel-publicering kvitteras i #143.

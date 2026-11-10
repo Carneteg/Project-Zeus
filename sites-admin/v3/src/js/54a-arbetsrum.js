@@ -165,7 +165,7 @@ function arbHandelseText(ev){
    return {t:'Steg '+steg+' · resultat: '+ok,pre:String(body||'').slice(0,1200)};
   }
   case 'owner_nudge':return {t:'Du styrde',pre:d.text};
-  case 'agent_completed':return {t:'Klar',pre:d.summary};
+  case 'agent_completed':return {t:'Agentens delsteg avslutades',pre:d.summary};
   case 'agent_no_action':return {t:'Steg '+steg+' · inget verktyg valdes',pre:d.text};
   case 'agent_bad_arguments':return {t:'Steg '+steg+' · felaktiga argument',pre:d.error};
   case 'agent_aborted':return {t:'Avslaget (steg '+steg+')',pre:null};
@@ -178,7 +178,10 @@ function arbHandelseText(ev){
   case 'task_finished':return {t:'Avslutat: '+(d.status??''),pre:null};
   case 'task_failed':return {t:'Misslyckades',pre:d.error};
   case 'worker_stopped':return {t:'Körningen stoppades',pre:null};
-  default:return {t:ev.event_type,pre:Object.keys(d).length?json(d):null};
+  case 'vaxel_reservation_slappt':return {t:'Osäker kostnad registrerad',pre:
+   (d.kostnad_sek!=null&&Number.isFinite(Number(d.kostnad_sek))?kr(d.kostnad_sek)+' står kvar som osäker kostnad':'Kostnaden är osäker')+' tills ägaren har stämt av. Händelsen betyder inte att pengarna återbetalats.'};
+  case 'felko_avfarda':return {t:'Uppdraget avfärdades',pre:null};
+  default:return {t:'Händelse registrerad',pre:Object.keys(d).length?json(d):null,teknisk:ev.event_type};
  }
 }
 // Det senaste steget i en körning ur händelserna (08 lastStep).

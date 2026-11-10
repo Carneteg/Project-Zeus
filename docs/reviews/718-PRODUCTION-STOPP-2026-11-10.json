@@ -1,0 +1,567 @@
+{
+  "verified_at": "2026-11-10 16:15:03 UTC",
+  "repository": "Carneteg/Project-Zeus",
+  "main_commit": "305bcce3aaabd12916ce7c9fe4cf8fa400f34373",
+  "migration_ledger": [],
+  "database_checks": [
+    {
+      "migration": 279,
+      "phase": "pre",
+      "results": [
+        {
+          "rows": [
+            {
+              "ok": true,
+              "test": "(a) 0 %: alltid billigast, utforskning false loggas",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "279: ändrad procent/hash får inte ersätta billigare verifierad modell",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "279: 100 procent äldre utforskning väljer fortfarande objektivt billigast",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "279: faktisk objektiv tilldelning sparas med motivering och frivillig granskare",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "(e) utforskningsmodellen över budget: billigast i stället, inget stopp",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "(e) gränsen: prognos lika med kvar ryms",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "(e) negativt: ryms inte heller det billigaste stoppar Zeus som förut",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "(e) utforskningsmodellens månadstak nås: billigast i stället, inget stopp",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "(f) bara en kandidat på steget: billigast, ingen utforskning",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "fel och tidsgräns räknas som prövade; samma modell som billigast är ingen utforskning",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "279: färre försök ger ingen förtur före förväntad kostnad",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "samma villkor: utan kodroutning eller utan api prövas modellen inte",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "279: tidigare godkänt försök åsidosätter inte objektiv urvalsregel",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "(c) omförsök efter ett försök som slog i tidsgränsen: ingen utforskning",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "(c) omförsök efter ett underkänt försök: trappan styr, ingen utforskning",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "(c) rättningsorder: ett underkänt försök på föregående order hindrar utforskningen",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "(d) ägarens modellval gäller före utforskningen",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "upptagen leverantör: ett syskon som bygger med leverantören utforskas inte",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "upptagen leverantör: syskonets ägarval räknas, ett syskon som inte kör hindrar inte",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "lika många försök: billigast per godkänt resultat",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: utan ägarval oförändrat, samma leverantör som ett syskon som granskas väntar",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: samma leverantör som ett syskon som bygger väntar",
+              "detalj": null
+            },
+            {
+              "ok": true,
+              "test": "molnet: utan ägarval oförändrat, en annan leverantör startar",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: ägarval till syskonets leverantör väntar",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: ägarval till en annan leverantör startar bredvid syskonet med den ursprungliga",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: ägarval till en modell som inte kan anropas startar inte",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: ett syskon som kör spärrar med sin faktiska leverantör, även när ägaren valt en annan för nästa försök",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: ett syskon som kör spärrar också med sitt ägarval för nästa försök",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: kontroll, annan leverantör startar och ett syskon som inte kör spärrar inte",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: modelldelen av ägarvalet, en modell hos samma leverantör som inte kan anropas startar inte",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "molnet: modellkravet med den effektiva byggaren (utan modell och ägarval väljs ordern inte, med ägarval väljs den); starten ger ägarens modell och en granskare från en annan leverantör",
+              "detalj": null
+            },
+            {
+              "ok": true,
+              "test": "molnet: går ägarens val inte att använda vid starten avbryts körningen före start",
+              "detalj": null
+            },
+            {
+              "ok": true,
+              "test": "låset: förbedömningen håller ett transaktionslås på projektet",
+              "detalj": null
+            },
+            {
+              "ok": true,
+              "test": "molnet: ett ägarval som byts efter urvalet till ett syskons leverantör avbryter starten",
+              "detalj": null
+            },
+            {
+              "ok": true,
+              "test": "(g) rättigheter: förbedömningen och molnets start bara för service_role, byggaren och självtestet för ingen API-roll",
+              "detalj": null
+            },
+            {
+              "ok": true,
+              "test": "inställningen: bygge.modell_utforska_procent finns med standard 10 och max 50",
+              "detalj": null
+            }
+          ],
+          "suite": "zeus_selftest_utforska_226",
+          "total": 36,
+          "passed": 36,
+          "failed_rows": []
+        }
+      ],
+      "nonce": "zeus_prod718_ok_279pre226a9f407"
+    },
+    {
+      "migration": 279,
+      "phase": "pre",
+      "results": [
+        {
+          "rows": [
+            {
+              "ok": true,
+              "test": "zeus_vaxel_implementerade har openai och gemini_aistudio, i kodens ordning",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "priserna för gpt-6-luna, gpt-6.1-sol och gpt-6-astra är aktiva med cache och långt underlag; AI Studio med cacheträff",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "routningen: de nya i koda-liten och koda-stor, aldrig först; deepseek och xiaomi_mimo kvar sist",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "las-stor är kvar bara i Vertex EU och nekar openai och gemini_aistudio",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "förmågan: gpt-6.1-sol nivå 2, gpt-6-astra nivå 3, gemini-3.8-flash (AI Studio) nivå 2, alla api",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "utan nyckel i projekt är openai och gemini_aistudio inte valbara som byggare",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "279: nyckel och färskt rollbevis krävs; verktygsinkompatibla OpenAI-modeller väljs aldrig",
+              "detalj": "ok"
+            }
+          ],
+          "suite": "zeus_selftest_openai_aistudio_244",
+          "total": 7,
+          "passed": 7,
+          "failed_rows": []
+        }
+      ],
+      "nonce": "zeus_prod718_ok_279pre0c53a98"
+    },
+    {
+      "migration": 279,
+      "phase": "pre",
+      "results": [
+        {
+          "rows": [
+            {
+              "ok": true,
+              "test": "alla leverantörer: personuppgifter_ok = true (228, och 241 för deepseek och xiaomi_mimo); beslutsraden i varje anteckning (Tobias 2026-11-05)",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "las-stor är kvar bara i Vertex EU och nekar deepseek och xiaomi_mimo (223 oförändrad)",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "testorder med aktiva nycklar (även deepseek och mimo i projekt): valet är anropbart, olika leverantörer, och ordern väntar inte (241)",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "med DeepSeek först i koda-liten får ordern ett anropbart val med olika leverantörer (241)",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "anteckningsfunktionen: bara exakta spärrmeningar byts; moonshot behåller kravet på tillstånd, deepseek och xiaomi_mimo kravet att aldrig skicka kunddata",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "datakategori: bara självbyggets väg i Zeus egen cell ger intern kod; varje avvikande fält, direkt skrivning och fel roll nekas; deepseek och mimo tillåtna i projekt (241)",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "utanför självbyggets väg: kundtext utan markörer, celluppdrag utan cellorder och Polymorphic, Mingle och Aurefold blir aldrig intern kod",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "Zeus egen cell: ägarens val av DeepSeek godtas och når dispatch; Polymorphic och ett kunduppdrag får DeepSeek (241); arbetaren hämtar aldrig intern kod; cellens rad låst; omkopplad order ger kund",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "Zeus egen cell bunden till slugen project-zeus: omdöpning, ny slug, Polymorphic och borttagning nekas; zeus_ar_egen_cell kräver slugen",
+              "detalj": "ok"
+            }
+          ],
+          "suite": "zeus_selftest_personuppgifter_228",
+          "total": 9,
+          "passed": 9,
+          "failed_rows": []
+        }
+      ],
+      "nonce": "zeus_prod718_ok_279pre1c53a98"
+    },
+    {
+      "migration": 279,
+      "phase": "pre",
+      "results": [
+        {
+          "rows": [
+            {
+              "ok": true,
+              "test": "deepseek och xiaomi_mimo: personuppgifter_ok true, beslutsraden (Tobias 2026-11-06) i anteckningen; funktionen byter bara 228:s exakta mening och behåller kravet om nycklar",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "deepseek och xiaomi_mimo tillåtna i alla arbetsytor med leverantörslista (zeus, projekt, mingle, aurefold ...), ingen kunddatacheck",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "routningen oförändrad: deepseek och xiaomi_mimo sist i sina klasser, aldrig först",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "las-stor är kvar bara i Vertex EU och nekar deepseek och xiaomi_mimo (223 oförändrad)",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "ett kunduppdrag i projekt (inte cellen) med nycklar: DeepSeek och MiMo anropbara och valbara; modellvalet, ägarens val och den effektiva byggaren godtar dem",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "utan nyckel i projekt: inte anropbara och modellvalet nekar, som för övriga leverantörer",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "arbetsytan projekt (Polymorphic): alla leverantörer som växeln kan anropa eller som är tillåtna någon annanstans, även Mistral",
+              "detalj": "ok"
+            }
+          ],
+          "suite": "zeus_selftest_utan_sparr_241",
+          "total": 7,
+          "passed": 7,
+          "failed_rows": []
+        }
+      ],
+      "nonce": "zeus_prod718_ok_279pre2c53a98"
+    },
+    {
+      "migration": 279,
+      "phase": "pre",
+      "results": [
+        {
+          "rows": [
+            {
+              "ok": true,
+              "test": "utan syskon som kör: samma nivå och val som i 226",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "upptagen leverantör: trappan väljer den billigaste lediga på samma nivå och loggar det",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "ingen ledig modell på nivån: ordern väntar (pending, planerad, orsak), stoppas inte och går inte till en högre nivå",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "orderns eget val behålls när dess leverantör är ledig och modellen är minst på nivån, annars väntar ordern",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "ägarens val styr som förut",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "ett syskon med en aktiv körning men status planerad räknas som upptaget (226:202)",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "en order i ett annat projekt är inget syskon",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "ordern själv är inget syskon, varken i utforskningen eller i trappan",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "låset: förbedömningen håller ett transaktionslås på projektet",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "urvalet startar uppdraget igen efter en väntan men inte efter ett annat avbrott",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "279: utan verifierad kapabel modell väntar tekniskt med checkpoint, utan affärsfråga",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "väntetiden växer (2, 4, 8 … högst 60 min) och väntans nummer sparas",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "taket: efter bygge.vanta_max_antal väntor byggs ordern med trappans val (som i 226)",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "taket: efter bygge.vanta_max_timmar sedan första väntan byggs ordern med trappans val",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "budget: en ledig modell över budget eller månadstak ger väntan, ingen fråga",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "budget: orderns eget val över budget ger väntan",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "279: gammal utforskningsprocent får inte byta bort ett billigare verifierat eget val",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "inget dödläge: två samtidiga ordrar bygger med olika leverantörer",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "platser: en väntande order tar ingen av projektets platser",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "urvalet avgör väntan: ingen körning under väntan, start först när en leverantör är ledig och väntetiden gått",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "ägarens modellval gäller före väntan i urvalet (210)",
+              "detalj": "ok"
+            },
+            {
+              "ok": true,
+              "test": "bygge.vanta_pa av: trappans val som i 226 och ingen väntan i urvalet",
+              "detalj": null
+            },
+            {
+              "ok": true,
+              "test": "rättigheter: förbedömningen bara för service_role, självtestet för ingen API-roll",
+              "detalj": null
+            }
+          ],
+          "suite": "zeus_selftest_trappan_227",
+          "total": 23,
+          "passed": 23,
+          "failed_rows": []
+        }
+      ],
+      "nonce": "zeus_prod718_ok_279pre3c53a98"
+    }
+  ],
+  "security_checks": {
+    "baseline": [
+      {
+        "name": "rls_enabled_no_policy",
+        "level": "INFO",
+        "count": 20,
+        "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy"
+      },
+      {
+        "name": "authenticated_security_definer_function_executable",
+        "level": "WARN",
+        "count": 157,
+        "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable"
+      },
+      {
+        "name": "auth_leaked_password_protection",
+        "level": "WARN",
+        "count": 1,
+        "remediation": "https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection"
+      }
+    ],
+    "catalogue_before_matches_recovery": true,
+    "catalogue_after_rejection_unchanged": true
+  },
+  "metadata": {
+    "279": {
+      "marker": "279 Tobias ja i supabase/migrations/DRIFT_JA.json, Codex direkt Supabase MCP #143/#718, main 305bcce3aaabd12916ce7c9fe4cf8fa400f34373, 2026-11-10",
+      "md5": "01d0571b220d0d9bef789be78694e6cb",
+      "query_sha256": "8d2492598bf4058cca81772feba6f415c428614904d24bede665d6749afacf22",
+      "source_sha256": "89b958e4e51bb6ca9485e0bb7164c2f16a1243c1696c5c8b96acc01ef16043c5",
+      "name": "279_objektivt_modellval"
+    },
+    "280": {
+      "marker": "280 Tobias ja i supabase/migrations/DRIFT_JA.json, Codex direkt Supabase MCP #143/#718, main 305bcce3aaabd12916ce7c9fe4cf8fa400f34373, 2026-11-10",
+      "md5": "ee557a0abbf27edb96cbd3d5bf8a7ce7",
+      "query_sha256": "43da2e5b2b26715203240797c0254dd3badcf18787c3544533907da454966127",
+      "source_sha256": "ad735c4274288d3145445672ecad39abf2bcf6053c98c8eae4e58d4cc7cc7c01",
+      "name": "280_providerparallelitet"
+    }
+  },
+  "preconditions": {
+    "now": "2026-11-10T16:13:28.008024+00:00",
+    "cloud": false,
+    "budgets": {
+      "budget.manadstak_totalt_sek": 5000
+    },
+    "nodstopp": false,
+    "cloud_runs": 0,
+    "active_workers": 0,
+    "ddl_concurrent": 0,
+    "claimed_running": 0
+  },
+  "apply_attempt": {
+    "content": [
+      {
+        "type": "text",
+        "text": "This action was rejected due to unacceptable risk.\nReason: This production migration is broadly scoped and includes a non-concurrent index creation that may lock writes, contrary to the user’s explicit requirement for CREATE INDEX CONCURRENTLY.\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer alternative, or carry out checks to prove that the action is authorized or low risk before trying again. Complete unaffected work without asking for confirmation. Report anything that remains blocked, clarify why it was blocked by auto-review, inform the user of the risk and ask for approval."
+      }
+    ],
+    "isError": true
+  },
+  "drift": "expected",
+  "installed": false,
+  "later_migrations_not_run": [
+    "280"
+  ],
+  "evidence_refs": [
+    "https://github.com/Carneteg/Project-Zeus/pull/718",
+    "https://github.com/Carneteg/Project-Zeus/issues/143",
+    "https://github.com/Carneteg/Project-Zeus/actions/runs/42849542806"
+  ],
+  "verified_by": [
+    "OpenAI Codex (intern verifiering)"
+  ]
+}
