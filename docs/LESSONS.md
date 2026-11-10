@@ -1,5 +1,10 @@
 # Lessons ledger
 
+2026-11-10, projektimport 282: bind fixturrättningar till den installerade
+delegatens källhash, inte bara en historisk migrationsfil. Prova positivt exakt
+utrymme separat från tak-/summanekningar och mutera runtimegrinden så att en
+dynamisk provbudget inte maskerar säkerhetsfel. Bevara wrapper/ACL, alla gamla
+testnamn och en provad återställning. Källa: #143/6759058328 och #670/6758994584.
 2026-11-10, audit 283: lägg rapportörsstyrda auditnamn i ett fast namespace
 innan de förenas med inbyggda kontroller. Råfältet kalla är rapportörens text,
 inte bevis på inbyggt ursprung. Bevara lagrad historik och behörigheter;
