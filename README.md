@@ -1,10 +1,12 @@
 # Project Zeus
 
-> **Projektimportens nattprov, kandidat 282 (veckopunkt 4):** den positiva
+> **Projektimportens nattprov, 282 mergad / inväntar DRIFT_JA:** den positiva
 > 500-kronorsfixturen anpassas till provpopulationens befintliga budgetsumma.
 > Produktionens tak/grind, de 22 testnamnen och 265-wrappern bevaras.
 > [Prov, risk och införande](docs/reviews/PROJEKTIMPORT-282-2026-11-10.md).
-> Byggd kandidat; produktion och nästa verkliga natt är ännu inte verifierade.
+> #703 är mergad som 73e2f66. SQL är inte installerad; eget hashbundet DRIFT_JA återstår.
+> Produktion och nästa verkliga natt är ännu inte verifierade.
+>
 > **Audit, 283 i drift / veckopunkt 4:** externa rapporter får en separat
 > kontrollidentitet i vyn. Historiska poster och deras källa bevaras, medan
 > fem inbyggda kontroller förblir exakt fem. [Risk och prov](docs/reviews/AUDIT-283-2026-11-10.md).
