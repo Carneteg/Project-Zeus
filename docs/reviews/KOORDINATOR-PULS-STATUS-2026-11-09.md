@@ -121,3 +121,14 @@ När slut-CI, faktisk isolering och återställning är verifierade återstår
 beslutet att införa denna begränsade rapporttext-/utfallsrättning eller
 parkera den med bevarad gren. Ingen verklig puls körs om för att skaffa ett
 provresultat, inget schema ändras och inget ägarsvar skapas av byggaren.
+
+
+## Införandebeslut 2026-11-11
+
+Tobias beställde uttryckligen merge och drift av #723 och #697 samt #696
+(efter korrigeringen från #698). #723 är mergad som bd422691 och #697
+synkas med den versionen genom normal merge; tekniska puls-/testfiler är
+oförändrade mot den tidigare verifierade kandidaten. Ny slut-CI och verklig
+omvänd nettopatch verifieras före merge. Befintligt timschema används för
+faktisk körnings-/kommentarsverifiering; inget nytt schema eller fabricerat
+workflowresultat skapas. Det reserverade ägarbeslutet är nu lämnat.

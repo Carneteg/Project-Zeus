@@ -1,5 +1,29 @@
 # Läget och planen för Zeus
 
+## Ägarbeslut om införande av #723, #697 och #696 — 2026-11-11
+
+Tobias har uttryckligen beställt merge och drift av #723, #697 och, efter
+korrigering av numret #698, #696. #698/SQL 278 är redan mergad och i drift;
+ingen ominstallation görs. SQL 282 ingår inte i det nya driftbeslutet.
+
+#723 är mergad som `bd422691` från godkänd head `7ae8255` efter alla gröna
+obligatoriska kontroller. Det tidigare automatiska mandatavslaget är löst av
+det nya uttryckliga ägarbeslutet. Databasjobbets yttre CI-marginal är 25
+minuter, alla tester och produktionens tidsgränser bevarade.
+
+Denna leverans synkar #697 med aktuell main och inför pulsen som beskriver
+lästa kontrollutfall utan mergeklarhets-/ACK-påstående. Slut-CI måste vara
+grön på den nya integrationen före merge. Befintligt timschema och dess
+rättigheter ändras inte; faktisk publicerad puls verifieras separat och
+kvitteras i #143. Ingen manuell kommentar påstås vara ett workflowresultat.
+
+Därefter slutför Codex #696 med oförändrad SQL 277-hash
+`43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79`.
+Ägarens uttryckliga beställning avser merge och drift; genuint ja registreras
+versionsbundet före ordinarie produktionstorrkörning, installation, efterprov
+och advisors. Molnpaus och 5 000-kronorsram bevaras. #652:s nej står kvar.
+[Orderkvitto #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6782192279).
+
 ## PR-kö: fyra leveranser mergade, två ägarbeslut återstår — 2026-11-10
 
 #708, #694, #648 och #703 är mergade i beställd ordning. Tio andra PR:er
