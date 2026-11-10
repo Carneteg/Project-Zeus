@@ -9,8 +9,8 @@ Kontraktjobb 42849542806 och risk 42849542670 på `48b6872`.
 | Godkänd källfil SHA256 | `ad735c4274288d3145445672ecad39abf2bcf6053c98c8eae4e58d4cc7cc7c01` |
 | Lagrad körtext md5 | `90a087eed621b6215243995abf841e02`, exakt en statement |
 | Körtext SHA256 | `939638fdf50f5e700b1c76d00eff4d02460f97118dcdc86b98080d1b4acba621` |
-| Torrkörning med transaktionsvakt och rollback | 59/59: 226 36/36,227 23/23 |
-| Efterprov med rollback | 82/82: 226 36/36,244 7/7,228 9/9,241 7/7,227 23/23 |
+| Torrkörning med transaktionsvakt och rollback | 59/59: 226: 36/36, 227: 23/23 |
+| Efterprov med rollback | 82/82: 226: 36/36, 244: 7/7, 228: 9/9, 241: 7/7, 227: 23/23 |
 | Security-advisors före/efter | 20/0/157/1, oförändrat; inga övriga security-lints |
 | Performance/health efter hela passet | Oförändrat mot baslinjen, inga nya fynd |
 | DDL-logg | 14/14 med egen markör; 0 andra |
@@ -18,14 +18,15 @@ Kontraktjobb 42849542806 och risk 42849542670 på `48b6872`.
 
 Alla självtestrader, även tomma failed_rows, finns i
 [maskinkvittot](MIGRATION-279-280-DRIFT-2026-11-10.json).
-Inget testfall eller testnamn togs bort.279:s torrkörning gjordes före det
+Inget testfall eller testnamn togs bort. 279:s torrkörning gjordes före det
 första automatiska avslaget; före återupptaget apply kontrollerades oförändrad
-katalog, exakta källhashar och färska driftvillkor.280:s torrkörning återapplicerade
-exakt kandidat med DDL-gräns60s och återställde bevisat279-läget före apply.
+katalog, exakta källhashar och färska driftvillkor. 280:s torrkörning återapplicerade
+exakt kandidat med DDL-gräns 60 s och återställde bevisat 279-läget före apply.
 
 ## Ägarbeslut, minutgräns och lås
 
 Tobias uttryckliga förtydligande:
+
 > sJa till vanlig CREATE INDEX i det pausade fönstret, för de redan angivna hashvärdena för 279 och 280. Kontrollera först antal rader i zeus_vaxel_log och att installationen har en låstidsgräns. Avbryt om bygget beräknas ta mer än en minut.
 
 Före indexprovet: exakt 3 805 rader och 1 458 176 bytes i zeus_vaxel_log.
@@ -53,11 +54,11 @@ deklarerad operatör. Markör:
 Före varje apply: molnet false, nödstopp false, budget 5 000, inga andra aktiva
 arbetare, inga begard/startad molnbyggen, inga faktiskt claimade/körande uppdrag
 eller samtidiga DDL. Underhållsgrinden höll aktivering spärrad i varje transaktion.
-Slutkontroll 16:35:49 UTC: molnet fortfarande av, budget 5 000,0 aktiva körningar,
-0 claimade uppdrag,3 805 loggrader och båda index indisvalid/indisready.
-Inga historiska incidenter eller Polymorphic/M6 återstartades.281 installerades inte.
+Slutkontroll 16:35:49 UTC: molnet fortfarande av, budget 5 000, 0 aktiva körningar,
+0 claimade uppdrag, 3 805 loggrader och båda index indisvalid/indisready.
+Inga historiska incidenter eller Polymorphic/M6 återstartades. 281 installerades inte.
 
-253:s vakt registrerade 14egna markerade DDL-rader som incidentärenden eftersom
+253:s vakt registrerade 14 egna markerade DDL-rader som incidentärenden eftersom
 giltigt ja i drift_migration-kön saknades. Detta bevaras som dokumenterat känt
 brus; inget ägarsvar skrivs retroaktivt och ingen historik rensas.
 Befintliga rådgivningar: [privat RLS utan direktpolicy](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy)
