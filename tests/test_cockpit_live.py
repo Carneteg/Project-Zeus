@@ -65,6 +65,7 @@ export function createClient(){
  const q=(t)=>{const f=[],orders=[];let first=0,last=Infinity;const k={select(){return k},order(c,o={}){orders.push([c,o]);return k},limit(n){last=first+n;return k},range(a,b){first=a;last=b+1;return k},
   gte(c,v){f.push(r=>r[c]>=v);return k},lt(c,v){f.push(r=>r[c]<v);return k},
   eq(c,v){f.push(r=>r[c]===v);return k},in(c,v){f.push(r=>v.includes(r[c]));return k},maybeSingle:async()=>({data:null}),
+  or(s){f.push(r=>s.split(',').some(x=>{const m=/^(\w+)\.eq\.(.*)$/.exec(x);return m&&r[m[1]]===m[2]}));return k},
   then(ok,nej){if(window.__ckHang?.[t])return new Promise(()=>{});const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));
    rows.sort((a,b)=>{for(const [c,o] of orders){if(a[c]===b[c])continue;if(a[c]==null)return o.nullsFirst?-1:1;if(b[c]==null)return o.nullsFirst?1:-1;return (a[c]<b[c]?-1:1)*(o.ascending===false?-1:1)}return 0});
    return Promise.resolve({data:window.__ckErrors?.[t]?null:rows.slice(first,last),error:window.__ckErrors?.[t]||null}).then(ok,nej)}};return k};
@@ -143,6 +144,9 @@ class CockpitLive(unittest.TestCase):
         try:
             channel = os.environ.get("ZEUS_WEBBLASARKANAL", "").strip()
             launch = {"headless": True, **({"channel": channel} if channel else {})}
+            binary = os.environ.get("ZEUS_WEBBLASARE_BINAR", "").strip()
+            if binary:
+                launch["executable_path"] = binary
             cls.browser = cls.pw.chromium.launch(**launch)
         except Exception as e:  # Chromium saknas
             cls.pw.stop()
@@ -187,6 +191,47 @@ class CockpitLive(unittest.TestCase):
         """Äldre ekonomi- och leverantörskort finns kvar under Fler detaljer."""
         if not p.locator('.ck-extra').evaluate('e => e.open'):
             p.click('.ck-extra > summary')
+
+    def test_arbetsrum_vantar_pa_agaren_utan_gron_tomgang(self):
+        p, fel = self._sida()
+        p.evaluate("""() => {
+            const D=window.__ckD,U=window.__ckU,P=U(9),T=new Date().toISOString();
+            const title='Polymorphic AI Engine: AI som patchar en DNA-graf i stället för att skriva källkod';
+            D.board_projects=[{id:P,name:title,status:'aktiv',phase:'Validering',waiting_on_owner:true,created_at:T}];
+            D.zeus_projekt_forlopp=[{project_id:P,projekt:title,budget_bygge_sek:500,budget_kvar_sek:80.87,
+                uppdrag_kvar_uppskattning:5,trolig_total_sek:500,bygg_status:'stoppad'}];
+            D.zeus_projekt_mal=[];D.zeus_systemkarta_status=[];D.zeus_projekt_tillagg_status=[];
+            D.agent_tasks=[{id:U(71),board_project_id:P,status:'cancelled',goal:'Del 1: Skelett och nätläsning',created_at:T}];
+            D.zeus_byggorder=[{id:U(72),project_id:P,plan_id:U(73),task_id:U(71),status:'stoppad',
+                del_nr:1,forsok:0,titel:'Nätläsning',uppdaterad_at:T}];
+            D.agent_events=[{id:1,task_id:U(71),event_type:'vaxel_reservation_slappt',data:{kostnad_sek:3.77},created_at:T}];
+            D.zeus_moln_korningar=[];
+            D.puls=[{project_id:P,projekt:title,lage:'star_still',rubrik:'Del 1 har inte startat',del_nr:1,
+                titel:'Nätläsning',delar:5,klara:0,sedan:T,kostnad_sek:null,vantande_beslut:1,
+                orsak:'Nästa del har ingen byggorder än.',senaste:[]}];
+            location.hash='#projekt/'+P+'/arbetsrum';
+        }""")
+        p.wait_for_selector('#arbHandelser')
+        huvud = p.locator('#arbHuvud')
+        self.assertIn('Väntar på dig', huvud.inner_text())
+        self.assertNotIn('Inget körs eller väntar', huvud.inner_text())
+        self.assertTrue(huvud.locator('a[href="#beslut"]').is_visible())
+        self.assertEqual(huvud.locator('.arb-nu-pagar').count(), 0)
+        self.assertIn('Osäker kostnad registrerad', p.locator('#arbHandelser').inner_text())
+        self.assertNotIn('vaxel_reservation_slappt', p.locator('#arbHandelser').inner_text())
+        self.assertIn('bara avbrutna eller avslagna uppdrag', p.locator('#arbUppdrag').inner_text())
+        self.assertNotIn('Projektet har inga uppdrag ännu', p.locator('#arbUppdrag').inner_text())
+        for width in (2048, 1440, 1024, 768, 390):
+            with self.subTest(width=width):
+                p.set_viewport_size({'width': width, 'height': 1000})
+                self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), width + 1)
+                for selector in ('.arb-vanster', '.arb-mitten', '.arb-hoger'):
+                    box = p.locator(selector).bounding_box()
+                    self.assertGreaterEqual(box['x'], 0)
+                    self.assertLessEqual(box['x'] + box['width'], width + 1)
+        self.assertFalse(fel, fel)
+        self.assertFalse(p.evaluate("window.__ckRpc.some(([n])=>!['is_admin','board_ladder_status','zeus_projekt_puls','zeus_modellanslutningar_lista'].includes(n))"),
+                         'Visningen ska inte starta om något eller skicka en ägaråtgärd')
 
     def test_ny_rad_ger_paket_som_ror_sig_och_ladan_overlever_lasningen(self):
         p, fel = self._sida()
@@ -263,6 +308,8 @@ class CockpitLive(unittest.TestCase):
         dod = p.eval_on_selector('[data-ck-nodg="lev:openai"] .kropp', "e => getComputedStyle(e).animationName")
         self.assertEqual(dod, "none", "en stoppad nod andas inte")
         self.assertEqual(p.locator('.nod.hub.redo').count(), 1, "Zeus är redo utan att påstå arbete")
+        self.assertEqual(p.text_content('.hub .hubnamn'), 'Inget aktivt jobb',
+                         'tomgång är inte en kvittens på verifierad API-tillgång')
         self.assertEqual(p.locator('.nod.hub.arbetar, .flode.aktiv').count(), 0)
         self.assertNotEqual(p.eval_on_selector('.hub .kropp', 'e => getComputedStyle(e).animationName'), 'none', "navets lugna beredskap är synlig")
         self.assertEqual(fel, [])
@@ -399,7 +446,7 @@ class CockpitLive(unittest.TestCase):
         p.click('[data-ck-rorelse]')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
         self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0)
-        self.assertEqual(p.text_content('.hub .hubnamn'), 'Redo', 'knappen ändrar presentation, inte registrerad status')
+        self.assertEqual(p.text_content('.hub .hubnamn'), 'Inget aktivt jobb', 'knappen ändrar presentation, inte registrerad status')
         p.reload()
         p.wait_for_selector('#ckSkal.ck-rorelse-av')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false', 'rörelsevalet sparas')

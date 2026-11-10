@@ -110,3 +110,29 @@ en särskilt versionsbunden framåtriktad återställning i det ordinarie flöde
 Byggt, mergat, installerat och verifierad natt är separata tillstånd.
 Chat-/CI-/infrastrukturkostnad i kronor är okänd; inga betalda modellprov
 eller nya modellreservationer startas av denna rättning.
+
+
+## Aktuell köavstämning 10 november, efter #648
+
+Ägarens aktuella uppdrag är att synka och slutföra befintliga #703 efter
+#708, #694 och #648. Main 639ea76 bevaras genom normal merge. SQL-/rollback-
+källorna är oförändrade mot nativeprovet på 023a09e: SHA256 fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150
+respektive c40c241832e63429ad728253ca4da1e1e1989d9db15f32b88c4a92682e9f8c9c.
+Det faktiska [nativekvittot](https://github.com/Carneteg/Project-Zeus/pull/703#issuecomment-6760797171)
+ersätter ovanstående daterade uppgift att Supabase-prov återstår. Sex
+populationer gav 22/22 två gånger via direkt SQL, gammalt fel 0/22 och
+summaspärrmutation exakt 21/22; katalog/idempotens/återställning gröna och den
+egna grenen borttagen. Ingen ny kostnadsbärande provgren skapas i detta pass.
+Verklig ägar-HTTP-inloggning eller ny produktionsnatt påstås inte.
+
+Geminis High om permanent trigger med temporär funktion är rättat i 2407dc1:
+public.zeus_prov282_delay_bad_import skapas endast i rollbackprovet och saknar
+appgrants. Två Medium om imp-typen gäller inte: den hashbundna delegaten
+har imp text, vilket är set_config:s avsedda typ. Ingen SQL ändras för dessa
+hypotetiska typer; inga tester tas bort. Nuvarande CI provar den sammanslagna
+migrationskedjan inklusive 279–281 och 283 med båda 282-regressionerna kvar.
+
+SQL 282 saknar fortfarande eget hashbundet DRIFT_JA i aktuell main.
+Köstädning eller QA-kostnadsja registreras aldrig som ett sådant driftbeslut.
+Innan installation behövs ett verkligt ja för ovanstående SQL-hash; då följer
+produktionstorrkörning, efterprov, advisors och kvitto enligt befintlig grind.
