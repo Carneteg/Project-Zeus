@@ -350,12 +350,14 @@ fi
 if [ -n "$m279" ]; then
   applicera "$m279"
   $Q -d "$DB" -f "$DIR/modellval_279.sql"
+  $Q -d "$DB" -f "$DIR/fixture_population_279.sql"
   $Q -d "$DB" -f "$DIR/checkpoint_279.sql"
 fi
 #280 replaces provider-only exclusion after retained279 behavior tests.
 if [ -n "$m280" ]; then
   applicera "$m280"
   $Q -d "$DB" -f "$DIR/providerparallelitet_280.sql"
+  $Q -d "$DB" -f "$DIR/fixture_population_279.sql"
   # Provider preference changes must preserve checkpoint and money behavior.
   $Q -d "$DB" -f "$DIR/checkpoint_279.sql"
 fi
