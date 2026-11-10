@@ -367,6 +367,8 @@ if [ -n "$m281" ]; then
 
 fi
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
+# 283: bevara extern historik, entydig källa/identitet och strikt fyra-falls självtest.
+$Q -d "$DB" -f "$DIR/audit_kallidentitet_283.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
 # testfixturer inte påverkar nattens rollback-självtester.
 if ! sh "$DIR/v5_budget_idempotency_167.sh"; then fail=1; fi
