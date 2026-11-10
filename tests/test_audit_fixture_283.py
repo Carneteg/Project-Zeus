@@ -33,6 +33,6 @@ class Deployment283(unittest.TestCase):
                 'sql_sha256': hashlib.sha256(target.read_bytes()).hexdigest(),
             }}}), encoding='utf-8')
             self.assertEqual(drift.forbered(['283'], status, root)[0]['sjalvtester'], ['zeus_selftest_roadmap_audit'])
-            target.write_text(target.read_text() + '\n-- changed\n')
+            target.write_text(target.read_text(encoding='utf-8') + '\n-- changed\n', encoding='utf-8')
             with self.assertRaisesRegex(drift.Stopp, 'SQL skiljer sig'):
                 drift.forbered(['283'], status, root)
