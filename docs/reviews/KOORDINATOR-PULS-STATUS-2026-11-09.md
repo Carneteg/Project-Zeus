@@ -94,3 +94,30 @@ Det kräver stängning utan bodyläsning, bevarad403-status, ingen förbjuden re
 stängning före godkänd följdhämtning. Ursprungliga sekretessprov behålls. Återställningen
 omfattar nu alla fem ändrade filer mot exakt bas, inte bara de tidigare tre. Ny head
 måste ha egen obligatorisk CI; b60d20ec är ett historiskt misslyckat försök.
+
+
+## Aktuell beslutsberedning 10 november, efter #703
+
+Normal merge med main 73e2f66 bevarar #708/#694/#648/#703 och aktuella
+279–281/283-kvitton. Nettot är tre filer: rapportören, dess åtta nätfria
+pulstester och detta protokoll. HTTPError-fixen och livscykeltestet från den
+äldre femfilspatchen finns redan byteidentiskt på main och ändras inte igen.
+
+60 aktuella puls-/driftrapportprov är gröna. Tre ursprungliga regressioner
+mot oförändrad main ger tre avsedda assertionsfel utan harnessfel. Den
+isolerade Node-transporten exponerar inga verkliga nycklar eller nätanrop.
+Alla åtta testmetoder bevaras. Omvänd nettopatch provas i borttagen tempkopia;
+sluthead, patchhash och aktuell CI kvitteras på PR:en före ägarbeslutet.
+
+Samtliga sex äldre Gemini-Medium är verifierat rättade: null-/okända
+checkdata blir okända; ogiltiga kommentarssvar stoppar före skrivning i
+båda läsningarna; endast modulnivåns os-import finns och self.publish har
+hängande indrag. Trådarna är lösta med underlag i #697/6776646007. Historisk
+review kallas inte slut-ACK och intern verifiering är inte oberoende.
+
+Ägaren har uttryckligen reserverat införandebeslutet om #697. C-listans
+kritiska golv består trots att inga workflows eller rättigheter ändras.
+När slut-CI, faktisk isolering och återställning är verifierade återstår
+beslutet att införa denna begränsade rapporttext-/utfallsrättning eller
+parkera den med bevarad gren. Ingen verklig puls körs om för att skaffa ett
+provresultat, inget schema ändras och inget ägarsvar skapas av byggaren.
