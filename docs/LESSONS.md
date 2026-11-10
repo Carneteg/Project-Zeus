@@ -1,5 +1,10 @@
 # Lessons ledger
 
+2026-11-10, Polymorphic: djup läsning i namnordning kan nå 600k före docs/.
+Prioritera dokumentation inom befintliga gränser och blockera ofullständiga
+dokument. Kontrollera de faktiska frysta utdragen innan en analys räknas som
+underlagskomplett; README-länkar och en ny repo-SHA räcker inte.
+
 2026-11-09, baslinjer/ägarunderlag: skilj en saknad rapport från ett väntande ägarsvar.
 Bevara hela ägarfilen i överlappande, transportanpassade delar; kontrollera krav i
 slutet, Unicode och för stora dokument. Styr rapportuppdrag till dess sparverktyg

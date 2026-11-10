@@ -1,5 +1,11 @@
 # Project Zeus
 
+> **Dokumentprioritet, kandidat 2026-11-10:** djup repoinsamling läser textdokument i
+> `docs/` före övrig kod inom samma tecken-/filgränser. Dokument som inte ryms
+> fullständigt ger ett synligt läshinder. Det rättar ett verifierat fall där
+> Polymorphics kod fyllde gränsen innan ägarens utvecklingsunderlag lästes.
+> En sparad repokopia är fortfarande inte ett bevis på modelläsning.
+
 > **Baslinjer och ägarunderlag, kandidat 2026-11-09:** rapportanrop väljer uttryckligen
 > `finish_task` och ber om högst 12 000 tecken med bibehållet schema. Ägarfiler läses
 > i överlappande delar i stället för att kapas efter 12 000 tecken. För stora
