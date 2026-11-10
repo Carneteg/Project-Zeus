@@ -1,4 +1,5 @@
 // Nätverksfria regressionsprov för riktiga klientfunktioner och RPC-gränsen.
+require('./test-v3-modellfordelning.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const code=fs.readFileSync(path.join(__dirname,'v3/src/js/60c-modellanslutningar.js'),'utf8');
 const ID='12345678-1234-4234-8234-123456789001',OWNER='owner-a';
