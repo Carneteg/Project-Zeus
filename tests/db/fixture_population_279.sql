@@ -39,6 +39,15 @@ select set_config('zeus.secret_fn','',true);
 select zeus_testhjalp_projekt_nycklar();
 select pg_temp.assert_population279(exists(select 1 from zeus_modell_ranking('projekt','koda-stor',true)
   where provider='xiaomi_mimo' and eligible), 'additional cheap provider is genuinely eligible outside selftests');
+-- Cover all four nonterminal states and all four terminal states.
+insert into agent_tasks(goal,workspace_id,status,created_at)
+select '[TEXTLÄGE] synthetic nonterminal279 fixture '||state,
+  (select id from zeus_workspaces where slug='zeus'),state,'2000-01-01'
+from unnest(array['pending','claimed','running','waiting_approval',
+  'completed','failed','cancelled','done_test']) state;
+select pg_temp.assert_population279(exists(select 1 from agent_tasks
+  where goal='[TEXTLÄGE] synthetic nonterminal279 fixture waiting_approval'
+  and zeus_parkerat_klart(id)), 'parked control task is genuinely resumable');
 create temp table population279_names(suite text, names text[]);
 do $$
 declare fn text; n int; good int; names text[]; first_names text[]; before_data jsonb; iteration int;
@@ -87,6 +96,34 @@ begin
     perform pg_temp.assert_population279(pg_get_functiondef((fn||'()')::regprocedure)=definition,
       fn||' mutant source restored exactly');
   end loop;
+end $$;
+-- The exact production failure must return when only task isolation is removed.
+do $$
+declare original text; mutant text; n int; good int; failed text[]; before_data jsonb;
+begin
+  original := pg_get_functiondef('zeus_selftest_utforska_226()'::regprocedure);
+  mutant := replace(original,E'    update agent_tasks set status = ''cancelled''\n      where status in (''pending'', ''claimed'', ''running'', ''waiting_approval'')\n        and workspace_id = (select id from zeus_workspaces where slug = ''zeus'');', '');
+  if mutant=original then raise exception '279 task mutation anchor missing'; end if;
+  begin
+    execute mutant;
+    before_data := pg_temp.data_population279();
+    select count(*),count(*) filter(where ok is true),array_agg(test order by test) filter(where ok is not true)
+      into n,good,failed from zeus_selftest_utforska_226();
+    perform pg_temp.assert_population279(n=36 and good=33 and cardinality(failed)=3 and failed @> array[
+        'molnet: modellkravet med den effektiva byggaren (utan modell och ägarval väljs ordern inte, med ägarval väljs den); starten ger ägarens modell och en granskare från en annan leverantör',
+        'molnet: går ägarens val inte att använda vid starten avbryts körningen före start',
+        case when strpos(original,'280: en sökvägskrock efter urvalet avbryter starten före claim')>0
+          then '280: en sökvägskrock efter urvalet avbryter starten före claim'
+          else 'molnet: ett ägarval som byts efter urvalet till ett syskons leverantör avbryter starten' end],
+      'removing task isolation reproduces all three production failures');
+    perform pg_temp.assert_population279(pg_temp.data_population279()=before_data,
+      'failed task-isolation mutant also restores every table');
+    raise exception 'population279_expected_rollback';
+  exception when raise_exception then
+    if sqlerrm<>'population279_expected_rollback' then raise; end if;
+  end;
+  perform pg_temp.assert_population279(pg_get_functiondef('zeus_selftest_utforska_226()'::regprocedure)=original,
+    'task-isolation mutant source restored exactly');
 end $$;
 -- The controlled fixture must still catch a regression in the real selector.
 do $$

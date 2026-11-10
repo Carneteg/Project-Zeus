@@ -1,9 +1,9 @@
 {
-  "candidate_head": "73b910dfe53f3ce5bfe108681c5c7633d339ba9d",
+  "candidate_head": "98a042082ce5f829d4a88d57c46050bb3833ac41",
   "project_ref": "zxxxmxrhvhxpvgqebqhb",
   "production_applied": false,
   "requires_fresh_baseline": true,
-  "derived_after_states": "isolated replay on read-only production catalog snapshot after283; 279/280 fixture isolation only, no production installation",
+  "derived_after_states": "isolated replay of maintenance-fenced scoped selftest candidates; no production installation",
   "steps": {
     "278": {
       "file": "scripts/driftpaket/recovery_278.sql",
@@ -13,21 +13,21 @@
     },
     "279": {
       "file": "scripts/driftpaket/recovery_279.sql",
-      "sha256": "0d756778ce7eb3af5882e7076145a4270e9ee16013faf082f9996f1c81000358",
+      "sha256": "948db66efad1b0a7afeb16fd52e3f6b8bc62b91b5c10afdadea77a0fd76931b6",
       "before_sha256": "19dec99617f9b8a0e707cd5ac12a491d30a434d68b14c372b90604e0c97b023d",
-      "after_sha256": "57a330bb79f1375c0c12983cb3376e42883e5762c928da7d1037bf2ef19cbc06"
+      "after_sha256": "bcaa39e4ffe972a1d549c08f98d5438ea420df2859881949ee207f231c9c33d9"
     },
     "280": {
       "file": "scripts/driftpaket/recovery_280.sql",
-      "sha256": "6988ac187e627309ed1dffa02b834472393e7f1037e8031770c875c7875b94a3",
-      "before_sha256": "57a330bb79f1375c0c12983cb3376e42883e5762c928da7d1037bf2ef19cbc06",
-      "after_sha256": "ea1d36c8326bb31a209276f55bd0e372fdceb46ed602b12c909c908ca11901bd"
+      "sha256": "ed86fb1ad81c738c6145a9630401985b6525ed918f3ddf1b29dadd3008c41f4b",
+      "before_sha256": "bcaa39e4ffe972a1d549c08f98d5438ea420df2859881949ee207f231c9c33d9",
+      "after_sha256": "43de6fdff422e35290b6891fc968b82700bfae5a60d0b85590ccddb2d3d2130f"
     },
     "281": {
       "file": "scripts/driftpaket/recovery_281.sql",
-      "sha256": "89f083ae703b2c9657ff3c690d9425365326a4347525646d8ffab97a47e5938b",
-      "before_sha256": "ea1d36c8326bb31a209276f55bd0e372fdceb46ed602b12c909c908ca11901bd",
-      "after_sha256": "f97b550ba5dc16001a6c983c58d6c06b1c14ef4da7ec77d40e40bd254c91ed3f"
+      "sha256": "0bf072c47bfd2efb1e67aceb37c72a2e32e4b6febc9055f3550896883a4ac884",
+      "before_sha256": "43de6fdff422e35290b6891fc968b82700bfae5a60d0b85590ccddb2d3d2130f",
+      "after_sha256": "dd515f97933e1467b8af4af50e320440798089a9f251b9f63b7953fe738a158b"
     }
   }
 }

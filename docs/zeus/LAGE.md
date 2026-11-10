@@ -1,5 +1,21 @@
 # Läget och planen för Zeus
 
+## 279/280: återupptagbart kontrolluppdrag störde självtest — 2026-11-10
+
+Run19/20 stoppade på33/36 före apply. De tre felen reproducerades: ett godkänt
+waiting_approval-uppdrag valdes före testbygget. Ny kandidatfix isolerar alla
+icke-avslutade uppdrag inne i226:s befintliga rollbackblock, med alla testfall
+kvar. Låsgranskningen ledde till avgränsad Zeus-städning och en underhållsgrind
+före DDL, självtest och efterprov. Samtidiga aktiveringar spärras och andra
+arbetsytors uppdrag lämnas skrivbara. [Låsbevis](../reviews/718-LOCK-FENCES-2026-11-10.md).
+Nytt ägarbeslut efter grönt Supabase-nativeprov registreras i#718 för
+279 `89b958e4…16043c5` och280 `ad735c42…cc7c01`. Fem sviter82/82 efter
+vardera steget, populationsregression och samtidighetsprov gröna; provgrenen
+är borttagen. [Nativekvitto](../reviews/718-NATIVE-2026-11-10.md).
+Installation återstår, endast med molnet pausat och inga byggen. [Underlag](../reviews/279-NONTERMINAL-FIXTURE-2026-11-10.md).
+Polymorphics parkerade utredning följs separat i#717; den är godkänd men molnet
+är avstängt. Ingen återstart eller statusändring är gjord.
+
 ## 279/280: nativeprov grönt och #715 mergad — 2026-11-10
 
 #715 är mergad som `eace5e9`. Exakt SQL 279 och 280 har prövats i isolerad
