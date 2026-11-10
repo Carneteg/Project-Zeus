@@ -29,17 +29,17 @@ export function requestRefusalCause(status: number, data: unknown): RequestRefus
   if (typeof err.code === "string" && Object.hasOwn(codes, err.code)) return codes[err.code];
   const msg = typeof err.message === "string" ? err.message.slice(0, 4096).toLowerCase() : "";
   // Context errors may mention max_tokens as part of the total; keep the actual cause.
-  if (/\bprompt is too long\b|\bmaximum context length\b|\bcontext window\b.{0,100}\bexceed/.test(msg)
+  if (/\bprompt is too long\b|\b(?:maximum context length|context window)\b.{0,100}\bexceed/.test(msg)
       || /\binput length\b.{0,100}\bexceed/.test(msg)) return "context_window_exceeded";
   const invalid = /\b(invalid|unsupported|not supported|not allowed|must|cannot|not found|exceed)\b/;
   if (!invalid.test(msg)) return "invalid_request_unclassified";
   const matches: RequestRefusalCause[] = [];
   if (/\btool_choice\b/.test(msg)) matches.push("tool_choice_invalid");
-  if (/\binput_schema\b|\btools\.\d+\b/.test(msg)) matches.push("tool_schema_invalid");
+  if (/\binput_schema\b|\btools(?:\.\d+\b|\[\d+\])/.test(msg)) matches.push("tool_schema_invalid");
   if (/\boutput_config\b|\beffort\b/.test(msg)) matches.push("output_config_invalid");
   if (/\bmax_tokens\b/.test(msg)) matches.push("max_tokens_invalid");
   if (/^model\s*:|\bmodel (?:was )?not found\b|\bunsupported model\b/.test(msg)) matches.push("model_invalid");
-  if (/\bmessages(?:\.\d+)?\s*:|\btool_result\b|\bunexpected role\b/.test(msg)) matches.push("message_format_invalid");
+  if (/\bmessages(?:\.\d+|\[\d+\])?\s*:|\btool_result\b|\bunexpected role\b/.test(msg)) matches.push("message_format_invalid");
   return matches.length === 1 ? matches[0] : "invalid_request_unclassified";
 }
 

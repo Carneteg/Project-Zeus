@@ -8,10 +8,13 @@ Deno.test("request diagnostic distinguishes actionable request failures without 
     [400, "input length exceeds the maximum context length (including max_tokens)", "context_window_exceeded"],
     [400, "tool_choice: Tool choice is not supported when thinking is enabled", "tool_choice_invalid"],
     [400, "tools.0.input_schema: invalid JSON schema", "tool_schema_invalid"],
+    [400, "tools[0]: invalid definition", "tool_schema_invalid"],
     [400, "output_config.effort: unsupported value", "output_config_invalid"],
     [400, "max_tokens: must be greater than 0", "max_tokens_invalid"],
+    [400, "max_tokens: must be less than the maximum context length", "max_tokens_invalid"],
     [404, "model: private-model-id not found", "model_invalid"],
     [422, "messages.0: invalid message role", "message_format_invalid"],
+    [422, "messages[0]: invalid message role", "message_format_invalid"],
     [400, "tool_result has an invalid tool_use_id", "message_format_invalid"],
     [413, "unstructured body", "request_size_exceeded"],
   ] as const;
@@ -47,6 +50,15 @@ Deno.test("unknown, ambiguous and oversized messages are not invented diagnoses"
   }
   assert.equal(requestRefusalCause(404, { error: { code: "__proto__" } }), "invalid_request_unclassified");
   assert.equal(requestRefusalCause(400, { error: { code: "tool_name_conflict", message: "private names" } }), "tool_schema_invalid");
+});
+
+Deno.test("a max_tokens constraint mentioning the context limit is not an input overflow", () => {
+  assert.equal(requestRefusalCause(400, { error: {
+    message: "max_tokens: must be less than the maximum context length",
+  } }), "max_tokens_invalid");
+  assert.equal(requestRefusalCause(400, { error: {
+    message: "the maximum context length is a documented limit",
+  } }), "invalid_request_unclassified");
 });
 
 Deno.test("diagnostics do not classify success, auth, quota, rate or uncertain failures as request errors", () => {

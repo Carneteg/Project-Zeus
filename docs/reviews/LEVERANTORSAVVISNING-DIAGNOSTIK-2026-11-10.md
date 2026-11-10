@@ -20,10 +20,12 @@ Kända strukturerade kodnamn kontrollerades mot Anthropics publika SDK-källor `
 
 ## Verifiering och begränsningar
 
-- Åtta riktade Deno-prov och fyra HTTP-delprov passerar. HTTP-proven kör den verkliga handlern med alla nätanrop fångade: vanlig avvisning, okänd feltyp med sekretessmarkör, research och obehörig anropare. Diagnosen når logg och svar, ett leverantörsanrop görs, avräkning sker en gång och obehöriga får inga nätanrop.
+- Nio riktade Deno-prov och fyra HTTP-delprov passerar. HTTP-proven kör den verkliga handlern med alla nätanrop fångade: vanlig avvisning, okänd feltyp med sekretessmarkör, research och obehörig anropare. Diagnosen når logg och svar, ett leverantörsanrop görs, avräkning sker en gång och obehöriga får inga nätanrop.
 - 133 befintliga Node-prov för verklig handler/bokföring/återhämtning passerar. Två ursprungliga regressionsassertioner upptäckte först en ändrad sammanfattning för tomma/HTML-svar; formatteringen rättades för att bevara dessa utan att ändra proven.
 - Deno typkontroll och diffkontroll passerar. Deno 2.5.6 installerades från projektets låsta officiella npm-arkiv med verifierad SHA-512 och TLS-systemcertifikat.
 - Hela lokala Deno-sviten kan inte hämta `jsr.io/@std/assert`; det är en åtkomstbegränsning, inte ett godkänt fulltest. Full obligatorisk CI på sluthead och isolerings-/återställningskvitto redovisas på PR:en.
+
+Automatiska granskningar på kandidat `c91103e` gav två konkreta medelfynd: Qodo fann att en `max_tokens`-begränsning som nämner maximal kontext kunde felklassificeras; Gemini föreslog stöd för hakparenteser i `tools[0]`/`messages[0]`. Nya prov gav två röda testmetoder före rättningen och passerar efteråt. Kontextnamnet ensamt räcker nu inte som bevis för överskridande. Originalutlåtandena bevaras på PR:en; de är inte ett införandebeslut eller ett påstått ACK på den ändrade versionen.
 
 Ingen rå leverantörskropp, riktig nyckel eller Polymorphic-text används i proven. Inga betalda modell-API-anrop eller nya molnuppdrag beställs. CI-/assistanskostnad är okänd. Befintliga regler för reservationer, osäker förbrukning, fallback, återförsök, tillgänglighet, RLS, auth, ägarbeslut och budget är oförändrade. Säkra felsträngar kan ändras för okända leverantörstyper; inga beslut grundas på den nya diagnostiksträngen.
 
