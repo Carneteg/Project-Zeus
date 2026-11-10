@@ -828,3 +828,9 @@ skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
 - Ett nytt avvikelsebeslut ska dateras nu och kopplas till den exakta historiska incidenten. Skapa aldrig ett retroaktivt ja för att fylla en revisionslucka.
 
 - Läs om riktiga ägarbeslut före slutstatus: ett svar kan ha kommit under arbetet. Ett nej ersätter inte väntan med ett eget ja; behåll bundna incidenter öppna och ställ inte samma avslagna fråga igen.
+
+2026-11-10, baslinjer: tidigare råd om tvingat finish_task-val ersätts för Sonnet 5.5.
+Kontrollera modellens aktuella verktygsstöd: tool/any ger 400; använd auto med
+strikt schema och explicit instruktion. Strikt schema garanterar argumentens form,
+inte att verktyget anropas. Behåll därför befintlig verifiering och stopp för text.
+Källa: Anthropic Sonnet 5.5 migration-guide och Växeln24/anrop24c70a87.

@@ -16,9 +16,13 @@ avgränsad Växel-diagnostik utan råa leverantörsmeddelanden eller ändrade gr
 CI-jobb på `0516f6a`. Växeln 24 är ACTIVE; alla åtta runtimefiler matchar
 mergen exakt och auth-konfigurationen är oförändrad.** Isolerings- och
 återställningsprov på sluthead passerade. Ingen betald modellkörning har
-beställts av denna publicering. Senare parallell omgång 4 har också fem
-kompletta dokument men avbröts efter en avvisning före v24. Ny diagnostisk
-analys väntar på ägarens befintliga beställningsväg.
+beställts av denna publicering. Omgång 4 har fem kompletta dokument. Vid ett senare försök genom v24
+fångades `request_cause=tool_choice_invalid` (anrop `24c70a87-137a-47d9-b652-c040dee4ce2b`,
+05:47:28 UTC). Sonnet 5.5 stöder inte tvingat `tool`/`any`. Ägarens nya omgång 5
+samlades in men stoppades före modellförsök för att undvika samma fel.
+Codex förbereder `auto` + strikt `finish_task`-schema i agenten; **inte mergat eller
+verifierat i drift**. Vanlig text får fortfarande inte slutföra rapporten.
+[Kompatibilitetsprov och kvarstående grindar](../reviews/BASLINJE-TOOL-CHOICE-2026-11-10.md).
 [Maskinläsbart driftkvitto](../reviews/VAXEL-24-DRIFT-2026-11-10.json).
 [Underlag och införande](../reviews/LEVERANTORSAVVISNING-DIAGNOSTIK-2026-11-10.md).
 

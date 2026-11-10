@@ -1720,14 +1720,16 @@ def ask_agent(goal, history, task_state):
     if effort:
         request["output_config"] = effort
 
-    # A baseline is a read-only report from frozen excerpts. With auto tool
-    # choice, a full report can become an unsaved text response followed by
-    # another costly attempt at the same report. Submit through finish_task;
-    # normal completion verification and DB citation/owner gates still apply.
+    # Sonnet 5.5 rejects forced tool/any choices. Use auto + a strict schema:
+    # https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide
+    # Only finish_task can submit this frozen, read-only baseline. Auto may
+    # return text; the bounded loop still cannot complete without the tool,
+    # normal completion verification and DB citation/owner gates.
     if re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\]", goal):
-        request["tools"] = [t for t in request["tools"] if t["name"] == "finish_task"]
+        request["tools"] = [dict(t, strict=True) for t in request["tools"]
+                            if t["name"] == "finish_task"]
         request["tool_choice"] = {
-            "type": "tool", "name": "finish_task", "disable_parallel_tool_use": True,
+            "type": "auto", "disable_parallel_tool_use": True,
         }
         request["system"].append({"type": "text", "text": (
             "Baslinjerapport: lämna ett enda finish_task-anrop. Hela summary, "

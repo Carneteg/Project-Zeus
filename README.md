@@ -6,8 +6,8 @@
 > Polymorphics kod fyllde gränsen innan ägarens utvecklingsunderlag lästes.
 > En sparad repokopia är fortfarande inte ett bevis på modelläsning.
 
-> **Baslinjer och ägarunderlag, kandidat 2026-11-09:** rapportanrop väljer uttryckligen
-> `finish_task` och ber om högst 12 000 tecken med bibehållet schema. Ägarfiler läses
+> **Baslinjer och ägarunderlag, kandidat 2026-11-09:** rapportanrop erbjuder bara
+> `finish_task` med strikt schema och modellkompatibelt `auto` och ber om högst 12 000 tecken med bibehållet schema. Ägarfiler läses
 > i överlappande delar i stället för att kapas efter 12 000 tecken. För stora
 > ägarunderlag blir ett uttryckligt läshinder. [Prov och införande](docs/reviews/BASLINJE-AGARUNDERLAG-2026-11-09.md).
 
