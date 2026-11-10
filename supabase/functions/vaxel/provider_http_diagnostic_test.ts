@@ -30,6 +30,8 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
             assert.equal(keyReads, 1, "provider requires the bound key read");
             assert.equal(reservations, 1, "provider requires one reservation");
             assert.deepEqual(choices.map(x => x.phase), ["ranking", "attempt"]);
+            assert.equal((choices[0].candidates as { eligible: boolean }[]).filter(x => x.eligible).length, 2,
+              "a distinct eligible fallback must exist for the no-retry assertion");
             providerCalls++;
             return Response.json({ type: "error", error: {
               type: scenario === "unsafe-type" ? privateText : "invalid_request_error",
@@ -68,14 +70,15 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
             if (init.method !== "POST") {
               const query = new URL(address).searchParams;
               assert.equal(query.get("provider"), "eq.anthropic");
-              assert.equal(query.get("model"), "eq.test-model");
+              const model = query.get("model")?.replace(/^eq\./, "");
+              assert(["test-model", "second-model"].includes(model ?? ""));
               if (query.get("status") === "eq.reserverad") return Response.json([]);
               assert.equal(query.get("workspace_id"), "eq.ws");
               assert.equal(query.get("klass"), "eq." + (research ? "research" : "skriva"));
               assert.equal(query.get("status"), "in.(klar,fel)");
               // Synthetic, exact-role evidence. This is never a live receipt.
               return Response.json(scenario === "missing-proof" ? [] : [{
-                id: "fixture-receipt", workspace_id: "ws", provider: "anthropic", model: "test-model",
+                id: "fixture-receipt-" + model, workspace_id: "ws", provider: "anthropic", model,
                 klass: research ? "research" : "skriva", status: "klar", tokens_out: 1,
                 created_at: new Date(Date.now() - 1000).toISOString(), kostnad_sek: 0.01, godkand: null,
               }]);
@@ -92,10 +95,12 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
               { nyckel: "vaxel.websok_sek_per_sokning", varde: 1 }],
             zeus_workspaces: [{ id: "ws", status: "aktiv", vaxel_pa: true, tillatna_leverantorer: ["anthropic"] }],
             zeus_klasser: [{ max_tokens_tak: 1000, aktiv: true }],
-            zeus_routing: [1, 2].map(ordning => ({ ordning, provider: "anthropic", model: "test-model" })),
+            // Objective routing deduplicates provider/model pairs. Use two
+            // distinct eligible models so an erroneous fallback is observable.
+            zeus_routing: ["test-model", "second-model"].map((model, i) => ({ ordning: i + 1, provider: "anthropic", model })),
             zeus_model_locks: [], zeus_utredning: [],
-            zeus_model_prices_idag: [{ provider: "anthropic", model: "test-model", aktiv: true,
-              sek_per_mtok_in: 10, sek_per_mtok_out: 30 }],
+            zeus_model_prices_idag: ["test-model", "second-model"].map(model => ({ provider: "anthropic", model, aktiv: true,
+              sek_per_mtok_in: 10, sek_per_mtok_out: 30 })),
             zeus_providers: [{ id: "anthropic" }],
             zeus_secrets: [{ id: scenario === "rotated-key" && new URL(address).searchParams.has("kind")
               ? "b1550000-0000-4000-8000-000000000002" : keyId,
