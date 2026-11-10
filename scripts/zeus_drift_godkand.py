@@ -410,6 +410,7 @@ def forutsattningar(nr, text, status):
     """Nummer som måste vara i drift före nr, där det går att läsa:
     - driftordningen i STATUS.json för nr: "Kräver NNN, NNN och NNN", "Kör efter NNN";
     - filen: "NNN kräver ..." (spärren överst) och "Driftordning: kräver ..." i huvudet.
+    - engelska "Requires279"/"Requires 279 and 280" i filens inledande --huvud.
     Egna numret räknas aldrig."""
     krav = set()
     ordning = re.sub(r"\s+", " ", (status.get("driftordning") or {}).get(nr) or "")
@@ -418,6 +419,20 @@ def forutsattningar(nr, text, status):
     fil = re.sub(r"\s*\n\s*(?:--\s*)?", " ", text)
     for m in re.finditer(r"(?:\b%s\s+kräver|Driftordning:\s*kräver|\bKörs?\s+(?:direkt\s+)?efter)\s+%s"
                          % (re.escape(nr), _LISTA), fil, re.I):
+        krav.update(re.findall(r"[0-9]{3}", m.group(1)))
+    # 280 använder Requires279. Läs bara deklarationer i det inledande
+    # kommentarshuvudet, inte strängar, funktionskroppar eller lös prosa.
+    huvud = []
+    for rad in text.splitlines():
+        if not rad.strip():
+            huvud.append("")
+        elif rad.lstrip().startswith("--"):
+            huvud.append(rad.lstrip()[2:].strip())
+        else:
+            break
+    nummer = r"[0-9]{3}(?![\w])"
+    lista = r"(" + nummer + r"(?:(?:\s*,\s*|\s+and\s+|\s+och\s+)" + nummer + r")*)"
+    for m in re.finditer(r"^Requires\s*" + lista, "\n".join(huvud), re.I | re.M):
         krav.update(re.findall(r"[0-9]{3}", m.group(1)))
     krav.discard(nr)
     return sorted(krav)
