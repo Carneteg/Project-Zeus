@@ -100,3 +100,24 @@ just den faktiska main-versionen och är inte beroende av att #723 införs.
 Databasjobbets 25-minutersmarginal ingår i #696:s publicerade sluthead;
 ägarens reserverade beslut gäller hela denna kodversion. Efter ett
 ägarbeslut verifieras aktuell main/sluthead och ordinarie CI åter före merge.
+
+
+## Uttryckligt merge-/driftbeslut 2026-11-11
+
+Tobias beställde "merga  723, 697 och 698 och sätt dem i drift" och
+bekräftade därefter "ja, 696" på den direkta frågan om #698 avsåg #696
+(Cockpit-kontrollen med SQL 277). Båda citaten registreras ordagrant i
+DRIFT_JA.json, bundna till oförändrad SQL-SHA256
+43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79.
+Orderkvitto #143/6782192279. Detta är ett verkligt nytt beslut, inte ett
+ja konstruerat ur tidigare QA eller köstädning. SQL 282 ingår inte.
+
+#723 är mergad bd422691; därefter slutförs #697 före denna leverans.
+Aktuell main integreras normalt med ny grön slut-CI före merge. SQL är
+fortfarande inte installerad under förberedelsen. Dokumenterad direkt
+Supabase-MCP-väg används om anslutningens workflow_dispatch saknas,
+med sanningsenlig manuell markör och samma driftgrindar. Faktisk drift
+kvitteras först efter rollbackbunden torrkörning, efterprov, lagrad hash,
+katalog-/dataparitet och advisors. De 27 isolerade mutations-/ägartidsfallen
+körs inte mot produktion; ordinarie självtester används där. Inga tester
+tas bort eller lättas. Befintlig molnpaus, budget och #652:s nej består.
