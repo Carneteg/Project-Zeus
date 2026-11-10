@@ -36,6 +36,11 @@ class FixtureApproval279(unittest.TestCase):
                 self.assertNotEqual(proposal['ersatter_sql_sha256'], digest)
                 self.assertEqual(approvals['ersatta_godkannanden'][number]['sql_sha256'],
                                  proposal['ersatter_sql_sha256'])
+                history = approvals['historik_279_280'][-1]
+                self.assertEqual(history['foreslag_drift_ja'][number]['sql_sha256'],
+                                 approvals['ersatta_godkannanden'][number]['sql_sha256'])
+                self.assertNotEqual(history['ersatta_godkannanden'][number]['sql_sha256'],
+                                    approvals['ersatta_godkannanden'][number]['sql_sha256'])
                 self.assertNotIn(number, approvals['migrationer'])
                 self.assertNotIn(number, drift.las_drift_ja())
                 with self.assertRaisesRegex(drift.Stopp, 'står inte i supabase/migrations/DRIFT_JA'):
