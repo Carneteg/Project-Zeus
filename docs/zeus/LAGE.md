@@ -31,7 +31,8 @@ försämra rapportkvalitet; ingen lyckad liveeffekt påstås.
 Intern verifiering efter basuppdatering: 1 169 Pythonprov (15 befintliga
 undantag), 985 cloudprov, 10/10 isolerade rapportprov från exakt sluthead och
 verklig omvänd patch som återställer alla 1 703 basfiler byteexakt.
-Sluthead-CI följs separat. **Automatisk godkännandekontroll avvisade merge**
+Alla fyra obligatoriska kodjobb, kvalitet och cloud preflight är gröna på
+exakt sluthead 61282dd. **Automatisk godkännandekontroll avvisade merge**
 för påverkan på betalda analyser och rapportkvalitet samt saknat exakt-head-
 bundet ägarbeslut. Hög statisk klassning ersätter inte den högre
 införandespärren: kritisk risk och uttryckligt ägarbeslut gäller. Ingen annan
