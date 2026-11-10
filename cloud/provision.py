@@ -547,27 +547,48 @@ def deep_read(path, head, paths, blobs, gh, done, already):
     out = []
     chars = sum(len(u['text']) for u in already)
     count = len(already)
-    for name in paths:
+    # Requirements must precede large source trees within the existing shared
+    # bound. GitHub's path order can exhaust it before reaching docs/.
+    def documentation(name):
+        return name.startswith('docs/') and name.lower().endswith(('.md', '.txt', '.rst'))
+
+    for name in sorted(paths, key=lambda name: not documentation(name)):
         if name in done or not is_text_path(name):
             continue
         blob = blobs.get(name) or {}
         size, sha = blob.get('size'), blob.get('sha')
         if type(size) is not int or size > DJUP_FILE_MAX_BYTES or not _sha(sha):
+            if documentation(name):
+                raise Blocked('system', 'configuration', None,
+                              'Dokumentationen kan inte läsas fullständigt; dela upp underlaget.')
             continue
         if count >= DJUP_MAX_FILES or chars >= DJUP_MAX_CHARS:
+            if documentation(name):
+                raise Blocked('system', 'configuration', None,
+                              'Dokumentationen ryms inte i en fullständig läsning; dela upp underlaget.')
             break
         status, content = gh.call(path + '/git/blobs/' + sha, maximum=int(size * 1.4) + 4096)
         if status != 200 or not isinstance(content, dict) or content.get('encoding') != 'base64':
-            if status in (401, 403):
+            if documentation(name) or status in (401, 403):
                 gh.denied(status, content)
             continue
         try:
             data = base64.b64decode(content.get('content') or '')
         except Exception:
+            if documentation(name):
+                raise Blocked('system', 'configuration', None,
+                              'Dokumentationen kunde inte avkodas fullständigt.')
             continue
         if b'\x00' in data[:8000]:
+            if documentation(name):
+                raise Blocked('system', 'configuration', None,
+                              'Dokumentationen innehåller binär data och kunde inte läsas.')
             continue  # binary despite the name
         parts, cut = _parts(data.decode('utf-8', 'replace'))
+        if documentation(name) and (cut or count + len(parts) > DJUP_MAX_FILES
+                                   or chars + sum(map(len, parts)) > DJUP_MAX_CHARS):
+            raise Blocked('system', 'configuration', None,
+                          'Dokumentationen ryms inte i en fullständig läsning; dela upp underlaget.')
         for i, part in enumerate(parts, 1):
             if count >= DJUP_MAX_FILES or chars + len(part) > DJUP_MAX_CHARS:
                 break
