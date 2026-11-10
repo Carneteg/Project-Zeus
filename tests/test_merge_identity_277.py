@@ -31,6 +31,12 @@ class MergeIdentity(unittest.TestCase):
             with self.subTest(path=path, value=value):
                 self.assertIsNone(v.merge_identity(p, 575, old.SHA))
 
+        # bool is an int subclass in Python, but never a GitHub PR number.
+        for stored, requested in [(True, True), (True, 1), (1, True)]:
+            p = merged(); p['number'] = stored
+            with self.subTest(stored=stored, requested=requested):
+                self.assertIsNone(v.merge_identity(p, requested, old.SHA))
+
     def test_exact_contract_rejects_unknown_or_missing_evidence(self):
         schema = json.loads((Path(__file__).resolve().parents[1] /
                              'contracts/merge-identity.schema.json').read_text())
