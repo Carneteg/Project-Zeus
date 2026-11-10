@@ -122,18 +122,6 @@
       "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
       "sql_sha256": "7ede6cde166348468537285e2252ad6c8be196e512de89901fcf7ee9793c9786"
     },
-    "279": {
-      "datum": "2026-11-10",
-      "citat": "gör merge och produktionsinstallation",
-      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
-      "sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca"
-    },
-    "280": {
-      "datum": "2026-11-10",
-      "citat": "gör merge och produktionsinstallation",
-      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
-      "sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec"
-    },
     "281": {
       "datum": "2026-11-10",
       "citat": "gör merge och produktionsinstallation",
@@ -157,5 +145,39 @@
     "checked_at": "2026-11-08T08:30:33.816064+00:00",
     "read_workflow_sha256": "0583e85089060bc90beed0292f7be74d8cb38e6e5ef99b156136fbe21242ee5a",
     "evidence": "Tobias bekräftade i Codex-frågan 2026-11-08: ”Miljön är skapad med endast main och utan secrets”. Samtidigt: ”Ja, återställ och testa grenen” för test-267-readback-release, ctpxnbukfwuvicvzbkdr."
+  },
+  "ersatta_godkannanden": {
+    "279": {
+      "datum": "2026-11-10",
+      "citat": "gör merge och produktionsinstallation",
+      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
+      "sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca"
+    },
+    "280": {
+      "datum": "2026-11-10",
+      "citat": "gör merge och produktionsinstallation",
+      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
+      "sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec"
+    }
+  },
+  "foreslag_drift_ja": {
+    "279": {
+      "datum": "2026-11-10",
+      "godkand": false,
+      "sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
+      "ersatter_sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca",
+      "citat": "Driftkörning 18 (run 42803308583) stoppade i torrkörningen av 279: zeus_selftest_utforska_226 gav 14/36, 22 rader inte ok. Inget ändrat. Ta reda på om felet ligger i 279 eller i ett inaktuellt självtest. Rätta i en PR med grön CI och nytt hashbundet DRIFT_JA. Ta inte bort något test.",
+      "kalla": "Tobias beställer rättning och nytt hashbundet DRIFT_JA i denna chatt. Detta är det konkreta underlaget för hans nya ja, inte ett återanvänt godkännande av andra SQL-bytes. Ingen automatisk installation.",
+      "rollback_sha256": "60f3a245e12c78359a92aa9ca0d7ad8b84c8ae2c4b3db605ced4d95c8f6acb33"
+    },
+    "280": {
+      "datum": "2026-11-10",
+      "godkand": false,
+      "sql_sha256": "5ee523a9b30d8c04a16b51fb3c8a35f5f5dcd358d048b9a516207261602eb464",
+      "ersatter_sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec",
+      "citat": "Driftkörning 18 (run 42803308583) stoppade i torrkörningen av 279: zeus_selftest_utforska_226 gav 14/36, 22 rader inte ok. Inget ändrat. Ta reda på om felet ligger i 279 eller i ett inaktuellt självtest. Rätta i en PR med grön CI och nytt hashbundet DRIFT_JA. Ta inte bort något test.",
+      "kalla": "Tobias beställer rättning och nytt hashbundet DRIFT_JA i denna chatt. Detta är det konkreta underlaget för hans nya ja, inte ett återanvänt godkännande av andra SQL-bytes. Ingen automatisk installation.",
+      "rollback_sha256": "0b66ae0557325d9baf7d8cc20e230ad00e8db5a99474e01fe6b48f9fda2ad2c7"
+    }
   }
 }

@@ -1295,6 +1295,13 @@ begin
   perform set_config('zeus.smatak_prov', '1', true);  -- 252: provet prövar de gamla taken
   msg := null;
   begin
+    -- The 36 cases below deliberately compare the original Sonnet/Kimi
+    -- fixtures. Live credentials for additional providers must not silently
+    -- add cheaper candidates to that controlled comparison. This assignment
+    -- is INSIDE the existing rollback block; real workspace policy and all
+    -- provider-neutral runtime selectors remain unchanged after the test.
+    update zeus_workspaces set tillatna_leverantorer =
+      array['anthropic','moonshot','gemini_vertex_eu'] where slug = 'projekt';
     perform zeus_testhjalp_projekt_nycklar();  -- 190
     perform set_config('zeus.moln_dispatch_av', '1', true);
     perform set_config('request.jwt.claims', '', true);
@@ -3119,6 +3126,10 @@ begin
   perform set_config('zeus.smatak_prov', '1', true);  -- 252: provet prövar de gamla taken
   msg := null;
   begin
+    -- Fixed comparison universe, confined to this test's rollback block.
+    -- Existing live credentials must not add unrelated cheaper candidates.
+    update zeus_workspaces set tillatna_leverantorer =
+      array['anthropic','moonshot','gemini_vertex_eu'] where slug = 'projekt';
     perform zeus_testhjalp_projekt_nycklar();  -- 190
     perform set_config('zeus.moln_dispatch_av', '1', true);
     perform set_config('request.jwt.claims', '', true);

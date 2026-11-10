@@ -1091,6 +1091,10 @@ begin
   perform set_config('zeus.smatak_prov', '1', true);  -- 252: provet prövar de gamla taken
   msg := null;
   begin
+    -- Fixed comparison universe, confined to this test's rollback block.
+    -- Existing live credentials must not add unrelated cheaper candidates.
+    update zeus_workspaces set tillatna_leverantorer =
+      array['anthropic','moonshot','gemini_vertex_eu'] where slug = 'projekt';
     perform zeus_testhjalp_projekt_nycklar();  -- 190
     perform set_config('zeus.moln_dispatch_av', '1', true);
     perform set_config('request.jwt.claims', '', true);
@@ -1781,6 +1785,10 @@ begin
   perform set_config('zeus.smatak_prov', '1', true);  -- 252: provet prövar de gamla taken
   msg := null;
   begin
+    -- Fixed comparison universe, confined to this test's rollback block.
+    -- Existing live credentials must not add unrelated cheaper candidates.
+    update zeus_workspaces set tillatna_leverantorer =
+      array['anthropic','moonshot','gemini_vertex_eu'] where slug = 'projekt';
     perform zeus_testhjalp_projekt_nycklar();  -- 190
     perform set_config('zeus.moln_dispatch_av', '1', true);
     perform set_config('request.jwt.claims', '', true);
