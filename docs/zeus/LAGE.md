@@ -1,6 +1,85 @@
 # Läget och planen för Zeus
 
-## Polymorphic: #709 mergad; ägarens återstart köad bakom molnpaus — 2026-11-10
+## 18-rapport, #720 och 281 verifierade; PR-kön städas — 2026-11-10
+
+Kvällens schemakörning startade 18:04:23 svensk tid och avslutades 18:07:17.
+Rapporten skrevs 18:06:53 med rånyckeln zeus_veckorapport_20261110 och
+återlästes via zeus_audit som extern:zeus_veckorapport_20261110; separat
+DB-jämförelse bekräftar samma innehåll och ingen oprefixad rad i vyn.
+Körnings-ID a06a4aa1-c7dc-8321-adec-e382e7f68e67, kvitto #143/6773870269.
+
+#720 är mergad som `3eee9cf6` efter samtliga gröna körda kontroller på
+`fc6de296`. ROLLER/IDEKO:s PR-tak och parkeringsregel gäller.
+281 är installerad som `20261110173829`, oförändrad godkänd källhash
+`6ccd4a80…45a2750`. Torrkörning och efterprov 14/14, alla fall bevarade;
+lagrad md5 `4f5910b902c1b31a530bd1cabc3d5769`, exakt en statement.
+Katalogparitet och DDL-markör verifierade. Security-advisors 20/0/157/1,
+performance/health oförändrade. Molnet är av, budgeten 5 000 kr. Inget
+Polymorphic-/M6-uppdrag har startats i detta pass.
+[281-kvitto](../reviews/MIGRATION-281-DRIFT-2026-11-10.md).
+
+Codex slutför befintliga #708 först, inklusive detta driftkvitto och
+parkeringsraderna i [idékön](IDEKO.md). #676, #673 och #660 parkeras enligt
+ägarens uttryckliga order. Äldre behörighets-/autonomiförslag #565, #562,
+#558, #557, #556, #555 och #552 bevaras också som parkerat arbete med
+återstående grindar i samma kö. Raderna sparas före stängning och grenarna
+behålls. Därefter slutförs #694, #648 och #703 en i taget. #697/#696 bereds
+innan endast ägarens konkreta beslut återstår. Ingen ny PR öppnas över taket.
+
+## 279/280 i drift och verifierade — 2026-11-10
+
+#718 är mergad som `305bcce3` efter grön CI. Tobias förtydligade uttryckligen
+ja till vanlig CREATE INDEX i det pausade fönstret för befintliga hashvärden.
+Före start: exakt 3 805 loggrader; båda index byggdes på 30,513 ms sammanlagt
+på produktionsdata i ett rollbackprov. Låsväntan är begränsad till 1 s och
+installations-DDL till 60 s per sats. Godkända SQL-källhashar är oförändrade.
+
+279 är installerad som `20261110162450`, 280 som `20261110163212`.
+Torrkörning: 279 82/82, 280 59/59. Efterprov: 82/82 efter vardera steget,
+alla rader loggade. Lagrade checksummor, en statement, full katalogparitet och
+DDL-markörer verifierade. Security-advisors 20/0/157/1; performance/health
+också oförändrade. Molnet är fortsatt pausat, budgettaket 5 000 kr.
+Inga aktiva byggen eller claimade uppdrag. 281 installerades senare i samma pausade läge; se kvittot ovan.
+Kartan står kvar på 283, högsta installerade migrationsnummer.
+
+Slutkvittot är mergat i #721; det tidigare stoppet där är historik.
+[279](../reviews/MIGRATION-279-DRIFT-2026-11-10.md),
+[280](../reviews/MIGRATION-280-DRIFT-2026-11-10.md),
+[alla produktionsrader](../reviews/MIGRATION-279-280-DRIFT-2026-11-10.json).
+Nativeprovgrenen är borttagen. Ingen historisk incident eller Polymorphic/M6
+har återstartats. Kvittot och den lokala resursstädningen är klara.
+
+## 279/280: återupptagbart kontrolluppdrag störde självtest — 2026-11-10
+
+Run19/20 stoppade på33/36 före apply. De tre felen reproducerades: ett godkänt
+waiting_approval-uppdrag valdes före testbygget. Ny kandidatfix isolerar alla
+icke-avslutade uppdrag inne i226:s befintliga rollbackblock, med alla testfall
+kvar. Låsgranskningen ledde till avgränsad Zeus-städning och en underhållsgrind
+före DDL, självtest och efterprov. Samtidiga aktiveringar spärras och andra
+arbetsytors uppdrag lämnas skrivbara. [Låsbevis](../reviews/718-LOCK-FENCES-2026-11-10.md).
+Nytt ägarbeslut efter grönt Supabase-nativeprov registreras i#718 för
+279 `89b958e4…16043c5` och280 `ad735c42…cc7c01`. Fem sviter82/82 efter
+vardera steget, populationsregression och samtidighetsprov gröna; provgrenen
+är borttagen. [Nativekvitto](../reviews/718-NATIVE-2026-11-10.md).
+Installationen är genomförd i pausat fönster; aktuellt driftkvitto finns ovan. [Underlag](../reviews/279-NONTERMINAL-FIXTURE-2026-11-10.md).
+Polymorphics parkerade utredning följs separat i#717; den är godkänd men molnet
+är avstängt. Ingen återstart eller statusändring är gjord.
+
+## 279/280: nativeprov grönt och #715 mergad — 2026-11-10
+
+#715 är mergad som `eace5e9`. Exakt SQL 279 och 280 har prövats i isolerad
+Supabase PostgreSQL 17.11: fem sviter 82/82 efter vardera steget och native
+populations-/mutationsregression grön. Alla slutrader finns i kvittot; inga
+ordinarie självtestrader var inte ok. Inget test borttaget. Tobias villkorade
+DRIFT_JA för 279 `c8d80b34…1e63a27` och 280 `5ee523a9…602eb464` registreras
+i #716. Ingen ny produktionsinstallation påstås. Ordinarie driftgrind gäller.
+[Nativekvitto](../reviews/715-NATIVE-2026-11-10.md).
+
+## Polymorphic: #709-kvitto och köad återstart bakom molnpaus — 2026-11-10
+
+Aktuell läsning 17:45:43 UTC: samma task c09b85f4 är pending, i_felko=false,
+claimed_by=null. Molnet är fortsatt av. Ingen ny återstart eller modellkörning
+görs i detta dokumentationspass. Nedan bevaras det daterade förloppet från morgonen.
 
 #700, #702, #704 och #706 är mergade. #706 är `a8817fe` och löste den
 verifierade tool_choice-avvisningen. Växeln 24 är fortfarande ACTIVE vid denna
@@ -13,7 +92,7 @@ fullständiga i åtta delar, exakta mot verifierade original, och varje
 neutraliserad del finns i uppdragets faktiska mål. Projektets frysta repo är
 `29cf751`. Leverantören accepterade anropet: 272 148 in och 16 000 utgående
 token, bokfört 9,2419 kr; molnkostnad 0,24 kr. Modellen nådde max_tokens.
-Task `c09b85f4-23c1-4748-8b2d-be32953aaddb` är failed i felkön. Ingen
+Task `c09b85f4-23c1-4748-8b2d-be32953aaddb` var då failed i felkön. Ingen
 sparad rapport eller Proceed/Adjust-fråga finns. Inga automatiska omförsök görs.
 Detta bevisar komplett underlag och accepterat anrop, inte en färdig rapport
 eller att modellens innehållsförståelse verifierats. Svarets blockfördelning
@@ -54,10 +133,10 @@ i_felko=false, först enligt zeus_moln_nasta_uppdrag; tidigare kostnad och
 samma frysta dokument bevaras genom ordinarie funktion. Inget nytt
 modellanrop har gjorts efter klicket.
 
-**Aktuellt driftstopp är molnet_av**, inte en saknad ägarbeställning.
+**Driftstoppet vid morgonens kontroll var molnet_av**, inte en saknad ägarbeställning.
 exekverare.molnet sattes true→false 08:03:30 svensk tid, logg
 84ffd9e0-59ba-4d38-8031-a8aedb1e86cb. Drift 42776226861 installerade 278;
-279:s torrkörning stoppade före apply, 280–281 kördes inte. #143:s
+279:s tidigare torrkörning stoppade då före apply, och 280–281 kördes inte i den tidigare körningen. Dessa migrationer har senare installerats och verifierats; se aktuella driftkvitton ovan. #143:s
 [6761820800](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6761820800)
 anger uttryckligen att molnpaus20555 behålls tills säkert mellanläge bedömts.
 [6761881673](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6761881673)
@@ -65,7 +144,7 @@ bekräftar pågående avgränsad prestandautredning. Det arbetets skrivägare oc
 avsiktliga driftpaus lämnas intakta; inget nytt driftförsök, ändrad flagga
 eller alternativ exekverare startas i Polymorphic-spåret.
 
-Ordinarie molnsvep är aktivt varje minut. Uppdraget kan tas när den behöriga
+Ordinarie molnsvep är konfigurerat för varje minut; detta kvitto bevisar inte att varje schemapass faktiskt körts. Uppdraget kan tas när den behöriga
 driftåtgärden häver pausen. Ägaren behöver inte klicka igen. SQL-anslutningen
 är varken admin eller ägarsession; inga claims, räknare eller kvitton
 manipuleras. Ingen liveeffekt av låg effort påstås innan uppdraget faktiskt

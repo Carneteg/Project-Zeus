@@ -1,5 +1,11 @@
 # Lessons ledger
 
+2026-11-10, audit 283: lägg rapportörsstyrda auditnamn i ett fast namespace
+innan de förenas med inbyggda kontroller. Råfältet kalla är rapportörens text,
+inte bevis på inbyggt ursprung. Bevara lagrad historik och behörigheter;
+reproducera 6-av-5 och prova alla fem namn mot externkollisioner. Ändra inte
+antalet till minst fem och dölj inga rader med DISTINCT. Källa: #143/6759058328.
+
 2026-11-10, Polymorphic: djup läsning i namnordning kan nå 600k före docs/.
 Prioritera dokumentation inom befintliga gränser och blockera ofullständiga
 dokument. Kontrollera de faktiska frysta utdragen innan en analys räknas som
@@ -840,8 +846,11 @@ skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
 
 #706 löste den verifierade tool_choice-avvisningen. Omgång 6 tog emot alla fem fullständiga dokument men nådde max_tokens=16000: 272148 in,16000 ut; 9,2419 kr modell och0,24 kr moln. Det bevisar accepterat anrop, inte sparad rapport. Den historiska responsens innehållsfördelning är okänd.
 
-#709 förbereder befintlig låg standardansträngning för baslinjer och säkra räknare vid tokenstopp. Uttryckliga val och alla verifierings-, citat-, budget- och ägargrindar består. Automatisk godkännandekontroll avvisade merge som risk för betalda analyser/rapportkvalitet. Exakt-head-bundet ägarbeslut krävs; en annan mergeväg får inte kringgå avvisningen.
+#709 förberedde befintlig låg standardansträngning för baslinjer och säkra räknare vid tokenstopp. Uttryckliga val och alla verifierings-, citat-, budget- och ägargrindar består. Automatisk godkännandekontroll avvisade merge som risk för betalda analyser/rapportkvalitet. Exakt-head-bundet ägarbeslut krävs; en annan mergeväg får inte kringgå avvisningen.
 
-Kontrollera molnkvittot innan en pausad task utlovas kunna återupptas: omgång 5 hade inget modellanrop men redan avslutat klar-kvitto med orsak null. Omgång 6 ligger i felkön och kan efter godkänt införande återstartas med ägarens befintliga Kör igen, med samma frysta underlag. SQL-anslutningen är varken admin eller ägarsession; inga claims, räknare eller kvitton manipuleras.
+Kontrollera molnkvittot innan en pausad task utlovas kunna återupptas: omgång 5 hade inget modellanrop men redan avslutat klar-kvitto med orsak null. Omgång 6 låg då i felkön och kunde efter godkänt införande återstartas med ägarens befintliga Kör igen, med samma frysta underlag. SQL-anslutningen är varken admin eller ägarsession; inga claims, räknare eller kvitton manipuleras.
 
-#709 godkändes därefter uttryckligen av Tobias på exakt head61282dd och mergades som da34015 genom ordinarie verktyg. Main-preflight med exakt mergeversion passerade utan exekverare. Det kvittot får inte kallas lyckad liveanalys; ägarens Kör igen och den faktiska rapport-/frågekedjan återstår.
+#709 godkändes därefter uttryckligen av Tobias på exakt head61282dd och mergades som da34015 genom ordinarie verktyg. Main-preflight med exakt mergeversion passerade utan exekverare. Det kvittot får inte kallas lyckad liveanalys. Ägaren har senare valt Kör igen; färsk kontroll 10 november 17:45:43 UTC visar samma uppdrag pending utanför felkön, utan claim, bakom fortsatt molnpaus. Den faktiska rapport-/frågekedjan återstår.
+### 2026-11-10: prova hela självtestbatchens tid
+
+Fem gröna sviter i en liten provgren är inte ett tidsbevis för en gemensam DO-sats på produktionshistorik.279 stoppades vid serverns120sekunder efter verifierad278. Reproducera med representativ storlek och mät varje hel svit. Paketstyrd delning till separata rollback-anrop bevarar alla assertioner, transaktionsvakter och tidsgränser. Kräv full katalog-/dataparitet efter både misslyckat och godkänt prov. Se279-PERFORMANCE-protokollet; inga historiska migrationer ändrades.

@@ -350,12 +350,16 @@ fi
 if [ -n "$m279" ]; then
   applicera "$m279"
   $Q -d "$DB" -f "$DIR/modellval_279.sql"
+  $Q -d "$DB" -f "$DIR/fixture_population_279.sql"
+  sh "$DIR/locks_279.sh" "$DB"
   $Q -d "$DB" -f "$DIR/checkpoint_279.sql"
 fi
 #280 replaces provider-only exclusion after retained279 behavior tests.
 if [ -n "$m280" ]; then
   applicera "$m280"
   $Q -d "$DB" -f "$DIR/providerparallelitet_280.sql"
+  $Q -d "$DB" -f "$DIR/fixture_population_279.sql"
+  sh "$DIR/locks_279.sh" "$DB"
   # Provider preference changes must preserve checkpoint and money behavior.
   $Q -d "$DB" -f "$DIR/checkpoint_279.sql"
 fi
@@ -367,6 +371,8 @@ if [ -n "$m281" ]; then
 
 fi
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
+# 283: bevara extern historik, entydig källa/identitet och strikt fyra-falls självtest.
+$Q -d "$DB" -f "$DIR/audit_kallidentitet_283.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
 # testfixturer inte påverkar nattens rollback-självtester.
 if ! sh "$DIR/v5_budget_idempotency_167.sh"; then fail=1; fi

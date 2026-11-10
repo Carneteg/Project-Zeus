@@ -1,0 +1,582 @@
+{
+  "head": "d592c93a1a12f7e164be2edb676c375a1941c346",
+  "environment": "isolated Supabase PostgreSQL 17.11 development branch",
+  "stage": "after exact 279 then exact 280",
+  "rows": [
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(a) 0 %: alltid billigast, utforskning false loggas",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "279: ändrad procent/hash får inte ersätta billigare verifierad modell",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "279: 100 procent äldre utforskning väljer fortfarande objektivt billigast",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "279: faktisk objektiv tilldelning sparas med motivering och frivillig granskare",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(e) utforskningsmodellen över budget: billigast i stället, inget stopp",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(e) gränsen: prognos lika med kvar ryms",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(e) negativt: ryms inte heller det billigaste stoppar Zeus som förut",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(e) utforskningsmodellens månadstak nås: billigast i stället, inget stopp",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(f) bara en kandidat på steget: billigast, ingen utforskning",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "fel och tidsgräns räknas som prövade; samma modell som billigast är ingen utforskning",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "279: färre försök ger ingen förtur före förväntad kostnad",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "samma villkor: utan kodroutning eller utan api prövas modellen inte",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "279: tidigare godkänt försök åsidosätter inte objektiv urvalsregel",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(c) omförsök efter ett försök som slog i tidsgränsen: ingen utforskning",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(c) omförsök efter ett underkänt försök: trappan styr, ingen utforskning",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(c) rättningsorder: ett underkänt försök på föregående order hindrar utforskningen",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(d) ägarens modellval gäller före utforskningen",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "upptagen leverantör: ett syskon som bygger med leverantören utforskas inte",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "upptagen leverantör: syskonets ägarval räknas, ett syskon som inte kör hindrar inte",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "lika många försök: billigast per godkänt resultat",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "280: samma leverantör som ett sökvägsoberoende granskat syskon väljs",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "280: samma leverantör som ett sökvägsoberoende byggande syskon väljs",
+      "ok": true,
+      "detalj": null
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "molnet: utan ägarval oförändrat, en annan leverantör startar",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "280: ägarval till syskonets leverantör är tillåtet",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "molnet: ägarval till en annan leverantör startar bredvid syskonet med den ursprungliga",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "molnet: ägarval till en modell som inte kan anropas startar inte",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "280: syskonets faktiska leverantör spärrar inte oberoende scope",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "280: syskonets nästa ägarval spärrar inte oberoende scope",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "molnet: kontroll, annan leverantör startar och ett syskon som inte kör spärrar inte",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "molnet: modelldelen av ägarvalet, en modell hos samma leverantör som inte kan anropas startar inte",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "molnet: modellkravet med den effektiva byggaren (utan modell och ägarval väljs ordern inte, med ägarval väljs den); starten ger ägarens modell och en granskare från en annan leverantör",
+      "ok": true,
+      "detalj": null
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "molnet: går ägarens val inte att använda vid starten avbryts körningen före start",
+      "ok": true,
+      "detalj": null
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "låset: förbedömningen håller ett transaktionslås på projektet",
+      "ok": true,
+      "detalj": null
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "280: en sökvägskrock efter urvalet avbryter starten före claim",
+      "ok": true,
+      "detalj": null
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "(g) rättigheter: förbedömningen och molnets start bara för service_role, byggaren och självtestet för ingen API-roll",
+      "ok": true,
+      "detalj": null
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utforska_226",
+      "test": "inställningen: bygge.modell_utforska_procent finns med standard 10 och max 50",
+      "ok": true,
+      "detalj": null
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_openai_aistudio_244",
+      "test": "zeus_vaxel_implementerade har openai och gemini_aistudio, i kodens ordning",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_openai_aistudio_244",
+      "test": "priserna för gpt-6-luna, gpt-6.1-sol och gpt-6-astra är aktiva med cache och långt underlag; AI Studio med cacheträff",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_openai_aistudio_244",
+      "test": "routningen: de nya i koda-liten och koda-stor, aldrig först; deepseek och xiaomi_mimo kvar sist",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_openai_aistudio_244",
+      "test": "las-stor är kvar bara i Vertex EU och nekar openai och gemini_aistudio",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_openai_aistudio_244",
+      "test": "förmågan: gpt-6.1-sol nivå 2, gpt-6-astra nivå 3, gemini-3.8-flash (AI Studio) nivå 2, alla api",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_openai_aistudio_244",
+      "test": "utan nyckel i projekt är openai och gemini_aistudio inte valbara som byggare",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_openai_aistudio_244",
+      "test": "279: nyckel och färskt rollbevis krävs; verktygsinkompatibla OpenAI-modeller väljs aldrig",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_personuppgifter_228",
+      "test": "alla leverantörer: personuppgifter_ok = true (228, och 241 för deepseek och xiaomi_mimo); beslutsraden i varje anteckning (Tobias 2026-11-05)",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_personuppgifter_228",
+      "test": "las-stor är kvar bara i Vertex EU och nekar deepseek och xiaomi_mimo (223 oförändrad)",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_personuppgifter_228",
+      "test": "testorder med aktiva nycklar (även deepseek och mimo i projekt): valet är anropbart, olika leverantörer, och ordern väntar inte (241)",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_personuppgifter_228",
+      "test": "med DeepSeek först i koda-liten får ordern ett anropbart val med olika leverantörer (241)",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_personuppgifter_228",
+      "test": "anteckningsfunktionen: bara exakta spärrmeningar byts; moonshot behåller kravet på tillstånd, deepseek och xiaomi_mimo kravet att aldrig skicka kunddata",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_personuppgifter_228",
+      "test": "datakategori: bara självbyggets väg i Zeus egen cell ger intern kod; varje avvikande fält, direkt skrivning och fel roll nekas; deepseek och mimo tillåtna i projekt (241)",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_personuppgifter_228",
+      "test": "utanför självbyggets väg: kundtext utan markörer, celluppdrag utan cellorder och Polymorphic, Mingle och Aurefold blir aldrig intern kod",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_personuppgifter_228",
+      "test": "Zeus egen cell: ägarens val av DeepSeek godtas och når dispatch; Polymorphic och ett kunduppdrag får DeepSeek (241); arbetaren hämtar aldrig intern kod; cellens rad låst; omkopplad order ger kund",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_personuppgifter_228",
+      "test": "Zeus egen cell bunden till slugen project-zeus: omdöpning, ny slug, Polymorphic och borttagning nekas; zeus_ar_egen_cell kräver slugen",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utan_sparr_241",
+      "test": "deepseek och xiaomi_mimo: personuppgifter_ok true, beslutsraden (Tobias 2026-11-06) i anteckningen; funktionen byter bara 228:s exakta mening och behåller kravet om nycklar",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utan_sparr_241",
+      "test": "deepseek och xiaomi_mimo tillåtna i alla arbetsytor med leverantörslista (zeus, projekt, mingle, aurefold ...), ingen kunddatacheck",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utan_sparr_241",
+      "test": "routningen oförändrad: deepseek och xiaomi_mimo sist i sina klasser, aldrig först",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utan_sparr_241",
+      "test": "las-stor är kvar bara i Vertex EU och nekar deepseek och xiaomi_mimo (223 oförändrad)",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utan_sparr_241",
+      "test": "ett kunduppdrag i projekt (inte cellen) med nycklar: DeepSeek och MiMo anropbara och valbara; modellvalet, ägarens val och den effektiva byggaren godtar dem",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utan_sparr_241",
+      "test": "utan nyckel i projekt: inte anropbara och modellvalet nekar, som för övriga leverantörer",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_utan_sparr_241",
+      "test": "arbetsytan projekt (Polymorphic): alla leverantörer som växeln kan anropa eller som är tillåtna någon annanstans, även Mistral",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "utan syskon som kör: samma nivå och val som i 226",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: aktiv leverantör utesluter inte billigaste kompatibla modell",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: aktivitet hos båda leverantörerna ger ingen leverantörsväntan",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: eget val behålls när kompatibelt och ersätts när under nivån",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "ägarens val styr som förut",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "ett syskon med en aktiv körning men status planerad räknas som upptaget (226:202)",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "en order i ett annat projekt är inget syskon",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "ordern själv är inget syskon, varken i utforskningen eller i trappan",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "låset: förbedömningen håller ett transaktionslås på projektet",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "urvalet startar uppdraget igen efter en väntan men inte efter ett annat avbrott",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "279: utan verifierad kapabel modell väntar tekniskt med checkpoint, utan affärsfråga",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: aktivitet skapar ingen väntan och teknisk backoff förblir begränsad",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: gammalt väntetak i antal blockerar inte oberoende arbete",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: gammalt väntetak i tid blockerar inte oberoende arbete",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: billig kompatibel modell inom budget väljs trots syskon och annan modells tak",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: inget bygge med modell över orderbudgeten",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: gammal utforskningsprocent får inte åsidosätta billigaste kompatibla modell",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: samtidiga oberoende ordrar kan välja samma billigaste modell",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: aktiv leverantör blockerar inte oberoende urval",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: faktisk sökvägskrock blockerar urval",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: ägarens modellval kringgår inte faktisk sökvägskrock",
+      "ok": true,
+      "detalj": "ok"
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "280: gammal väntaflagga kringgår inte faktisk sökvägskrock",
+      "ok": true,
+      "detalj": null
+    },
+    {
+      "stage": "280",
+      "suite": "zeus_selftest_trappan_227",
+      "test": "rättigheter: förbedömningen bara för service_role, självtestet för ingen API-roll",
+      "ok": true,
+      "detalj": null
+    }
+  ],
+  "failed_rows": []
+}

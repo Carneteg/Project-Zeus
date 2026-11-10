@@ -458,6 +458,10 @@ def driftpaket(nr, sql_digest, rot):
         if not isinstance(krav, list) or any(not isinstance(k, str) or not NUMMER.fullmatch(k) or k == nr for k in krav):
             raise ValueError('kraver')
         ut = {'kraver': krav, 'paket_sha256': hashlib.sha256(p.read_bytes()).hexdigest()}
+        if 'delade_sjalvtester' in post:
+            if type(post['delade_sjalvtester']) is not bool:
+                raise ValueError('delade_sjalvtester')
+            ut['delade_sjalvtester'] = post['delade_sjalvtester']
         if 'testfil' in post:
             relativ = post['testfil']
             if not re.fullmatch(r'scripts/driftpaket/[a-z0-9_]+\.sql', relativ):
@@ -583,6 +587,8 @@ def plan_md(plan, sha):
         if p.get('testfil'):
             rader += ['Rollback-only testfil: `%s`, sha256 `%s`; förväntade rader `%s`.' % (
                 p['testfil'], p['test_sha256'], json.dumps(p['antal'], sort_keys=True)), '']
+        if p.get('delade_sjalvtester'):
+            rader += ['Varje hel självtestsvit körs i ett separat rollback-anrop före och efter apply; alla måste godkännas.', '']
         if p["destruktiva"]:
             rader.append("````text")
             rader += ["%5d  %s" % (i, rad[:200]) for i, rad in p["destruktiva"][:300]]
@@ -606,10 +612,31 @@ def marke(nr, run_id):
 MARKORRAD = "select set_config('zeus.drift_ja', '%s', true);"
 
 
+# Identical quiescence fence before candidate DDL, apply and postflight.
+# Locks are transaction-scoped; NOWAIT refuses a busy configuration immediately.
+UNDERHALL_718 = """set local statement_timeout='90s';
+set local lock_timeout='1s';
+do $zeus_maintenance_718$ begin
+  if not pg_try_advisory_xact_lock(hashtext('zeus_selftest_226_maintenance')) then
+    raise exception 'selftest226_maintenance_busy';
+  end if;
+  lock table agent_workers in share mode nowait;
+  perform 1 from zeus_installningar where nyckel='exekverare.molnet' for share nowait;
+  if coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean,true)
+     or exists(select 1 from agent_workers where enabled and name<>'zeus-cloud')
+     or exists(select 1 from zeus_moln_korningar where status in ('begard','startad'))
+     or exists(select 1 from agent_tasks where status in ('claimed','running') and claimed_by is not null) then
+    raise exception 'selftest226_requires_quiescent_maintenance';
+  end if;
+end $zeus_maintenance_718$;
+"""
+
+
 def korttext(fil_text, nr, run_id):
-    """Markörraden, en radbrytning och filen utan sista radbrytningen."""
+    """Markör, eventuell underhållsgrind och filen utan sista radbrytningen."""
     text = fil_text[:-1] if fil_text.endswith("\n") else fil_text
-    return MARKORRAD % marke(nr, run_id) + "\n" + text
+    guard = UNDERHALL_718 if nr in ('279', '280') else ''
+    return MARKORRAD % marke(nr, run_id) + "\n" + guard + text
 
 
 def md5(text):
@@ -698,6 +725,37 @@ def alla_godkanda(svar, tester):
         if not m or m.group(1) != m.group(2) or m.group(2) == "0":
             return False
     return True
+
+
+def kor_sjalvtestprov(sb, p, ok_ord, fel_ord, kortext=None):
+    """All suites must pass; package opt-in gives each its own rollback request.
+
+    Reapply the exact candidate inside EVERY preflight transaction. No batch
+    commits, no retries and no shared timeout extension. A failed/unknown batch
+    stops before any later batch or apply. Postflight batches are rollback-only.
+    """
+    delat = p.get('delade_sjalvtester', False)
+    grupper = [[t] for t in p['sjalvtester']] if delat else [p['sjalvtester']]
+    svar = []
+    for tester in grupper:
+        text = '\n'.join(x for x in (kortext, p.get('testtext')) if x)
+        sql = (torrkorning_sql(text, tester, ok_ord, fel_ord, forvantat=p.get('antal'))
+               if kortext is not None or p.get('testtext') or delat
+               else sjalvtest_block(tester, ok_ord, fel_ord))
+        if p.get('nr') in ('279', '280'):
+            # Maintenance tests take short-lived configuration/task locks.
+            # Bound both preflight and postflight on the server, not just HTTP.
+            limits = UNDERHALL_718
+            if sql.startswith('begin;\n'):
+                sql = 'begin;\n' + limits + sql[len('begin;\n'):]
+            else:
+                sql = 'begin;\n' + limits + sql + '\nrollback;'
+        code, body = sb.fraga(sql)
+        ok, resultat = tolka_raise(code, body, ok_ord, fel_ord)
+        svar.append(resultat)
+        if not ok or not alla_godkanda(resultat, tester):
+            return False, ' | '.join(svar)
+    return True, ' | '.join(svar)
 
 
 def _maska(text):
@@ -958,10 +1016,7 @@ class Korning:
                       "incidentärende (känt brus, se docs/zeus/DRIFT.md)." % nr)
         kortext = korttext(p["text"], nr, self.run_id)
         # Torrkörning.
-        testtext = p.get('testtext', '')
-        code, body = self.sb.fraga(torrkorning_sql(kortext + '\n' + testtext if testtext else kortext,
-                                                 p["sjalvtester"], self.torr_ok, self.torr_fel, forvantat=p.get('antal')))
-        ok, torr = tolka_raise(code, body, self.torr_ok, self.torr_fel)
+        ok, torr = kor_sjalvtestprov(self.sb, p, self.torr_ok, self.torr_fel, kortext=kortext)
         self.logg("%s torrkörning: %s %s" % (nr, "ok" if ok else "FEL", torr))
         k = {"nr": nr, "namn": namn, "fil": p["fil"], "main": self.main, "run_id": self.run_id,
              "godkand_av": godkand_av, "fil_sha256": p["sha256"], "md5": md5(kortext), "sha256": sha256(kortext),
@@ -1042,10 +1097,7 @@ class Korning:
             # Självtesterna i drift.
             # Även efterprovet är rollback-only. Testdefinitioner får aldrig
             # installeras permanent eller blandas in i migrationens lagrade SQL.
-            testsql = (torrkorning_sql(testtext, p['sjalvtester'], self.test_ok, self.test_fel, forvantat=p.get('antal'))
-                       if testtext else sjalvtest_block(p["sjalvtester"], self.test_ok, self.test_fel))
-            code, body = self.sb.fraga(testsql)
-            ok, svar = tolka_raise(code, body, self.test_ok, self.test_fel)
+            ok, svar = kor_sjalvtestprov(self.sb, p, self.test_ok, self.test_fel)
             k["sjalvtest"] = svar
             if not ok or not alla_godkanda(svar, p["sjalvtester"]):
                 raise Stopp("självtesterna i drift efter %s: %s" % (nr, svar))
