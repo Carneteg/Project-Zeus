@@ -1660,6 +1660,10 @@ def compact_history(history, keep_last_full=2):
     return head + recent[-keep_last_full:]
 
 
+def _is_baseline_goal(goal):
+    return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\]", goal))
+
+
 def ask_agent(goal, history, task_state):
     """One step. Text only: there is no screenshot and no window list, so
     the prompt is the goal, the compacted history and the task state."""
@@ -1720,15 +1724,12 @@ def ask_agent(goal, history, task_state):
     if effort:
         request["output_config"] = effort
 
-    # A baseline is a read-only report from frozen excerpts. With auto tool
-    # choice, a full report can become an unsaved text response followed by
-    # another costly attempt at the same report. Submit through finish_task;
-    # normal completion verification and DB citation/owner gates still apply.
-    if re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\]", goal):
+    # Baselines expose only the report submission tool. Keep the same auto
+    # choice used by ordinary tasks: the live provider rejected named forced
+    # choice (HTTP 400, request_cause=tool_choice_invalid). A reply without
+    # finish_task stops below; it is never accepted or automatically retried.
+    if _is_baseline_goal(goal):
         request["tools"] = [t for t in request["tools"] if t["name"] == "finish_task"]
-        request["tool_choice"] = {
-            "type": "tool", "name": "finish_task", "disable_parallel_tool_use": True,
-        }
         request["system"].append({"type": "text", "text": (
             "Baslinjerapport: lämna ett enda finish_task-anrop. Hela summary, "
             "inklusive JSON, ska rymmas inom 12 000 tecken. Behåll alla obligatoriska "
@@ -2248,6 +2249,14 @@ def _run_agent(
             text = "\n".join(
                 b.text for b in response.content if b.type == "text"
             ).strip()
+            if _is_baseline_goal(goal):
+                task_state["status"] = "stopped"
+                emit("no_action", {"step": step, "reason": "baseline_missing_finish_task"})
+                return {
+                    "status": "stopped",
+                    "summary": "Baslinjen saknar finish_task. Ingen rapport sparades; ingen automatisk omkörning gjordes.",
+                    "task_state": task_state,
+                }
             # A completely empty reply (no text, no tool call) is a provider
             # hiccup, not an answer: Gemini via Vertex returned 0 tokens on
             # three board runs 2026-10-17..19 and the task failed. Each step
