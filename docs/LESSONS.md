@@ -842,6 +842,15 @@ skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
 - Låt inte ett väntande kontrollplansuppdrag hindra att befintlig byggkö prövas. Behåll låsordningen orderrad före globalbudget; kalla inte bygget från en redan budgetlåst kontrollgren. Aktiv kontrollplans-exklusivitet får tas bort först när worker-/claim-/filisolering är bevisad.
 - Budgetens gemensamma5000kr och Växelns separata2000kr är olika samtidiga gränser. Bevara den striktare gränsen; en totalram höjer inte tyst varje delbudget. Källor: sessionens P1-order, #688, #675/#273 och skrivskyddad snapshot16:14UTC; ingen ny produktionskörning påstås.
 
+### 2026-11-10 — Baslinjer: API-val, svarstak och ägarsession
+
+#706 löste den verifierade `tool_choice`-avvisningen. Omgång 6 tog emot alla fem fullständiga dokument men nådde `max_tokens=16000`: 272 148 in, 16 000 ut; 9,2419 kr modell och 0,24 kr moln. Det bevisar accepterat anrop, inte sparad rapport. Den historiska responsens innehållsfördelning är okänd.
+
+#709 förberedde befintlig låg standardansträngning för baslinjer och säkra räknare vid tokenstopp. Uttryckliga val och alla verifierings-, citat-, budget- och ägargrindar består. Automatisk godkännandekontroll avvisade merge som risk för betalda analyser/rapportkvalitet. Exakt-head-bundet ägarbeslut krävs; en annan mergeväg får inte kringgå avvisningen.
+
+Kontrollera molnkvittot innan en pausad task utlovas kunna återupptas: omgång 5 hade inget modellanrop men redan avslutat klar-kvitto med orsak `null`. Omgång 6 låg då i felkön och kunde efter godkänt införande återstartas med ägarens befintliga Kör igen, med samma frysta underlag. SQL-anslutningen är varken admin eller ägarsession; inga claims, räknare eller kvitton manipuleras.
+
+#709 godkändes därefter uttryckligen av Tobias på exakt head `61282dd` och mergades som `da34015` genom ordinarie verktyg. Main-preflight med exakt mergeversion passerade utan exekverare. Det kvittot får inte kallas lyckad liveanalys. Ägaren har senare valt Kör igen; färsk kontroll 10 november 17:45:43 UTC visar samma uppdrag pending utanför felkön, utan claim, bakom fortsatt molnpaus. Den faktiska rapport-/frågekedjan återstår.
 ### 2026-11-10: prova hela självtestbatchens tid
 
 Fem gröna sviter i en liten provgren är inte ett tidsbevis för en gemensam DO-sats på produktionshistorik.279 stoppades vid serverns120sekunder efter verifierad278. Reproducera med representativ storlek och mät varje hel svit. Paketstyrd delning till separata rollback-anrop bevarar alla assertioner, transaktionsvakter och tidsgränser. Kräv full katalog-/dataparitet efter både misslyckat och godkänt prov. Se279-PERFORMANCE-protokollet; inga historiska migrationer ändrades.
