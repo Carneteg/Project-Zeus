@@ -41,10 +41,13 @@ class FixtureApproval279(unittest.TestCase):
                                  approvals['ersatta_godkannanden'][number]['sql_sha256'])
                 self.assertNotEqual(history['ersatta_godkannanden'][number]['sql_sha256'],
                                     approvals['ersatta_godkannanden'][number]['sql_sha256'])
-                self.assertNotIn(number, approvals['migrationer'])
-                self.assertNotIn(number, drift.las_drift_ja())
-                with self.assertRaisesRegex(drift.Stopp, 'står inte i supabase/migrations/DRIFT_JA'):
-                    drift.forbered([number])
+                active = approvals['migrationer'][number]
+                self.assertTrue(active['godkand'])
+                self.assertEqual(active['sql_sha256'], digest)
+                self.assertIn('Om det är grönt', active['citat'])
+                self.assertIn('molnet är pausat', active['citat'])
+                self.assertTrue((ROOT / active['native_kvitto']).is_file())
+                self.assertIn(number, drift.las_drift_ja())
                 # The old approval still cannot authorize the new SQL bytes.
                 import tempfile
                 with tempfile.TemporaryDirectory() as directory:
