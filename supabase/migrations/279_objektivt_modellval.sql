@@ -1295,6 +1295,12 @@ begin
   perform set_config('zeus.smatak_prov', '1', true);  -- 252: provet prövar de gamla taken
   msg := null;
   begin
+    -- Isolate all existing nonterminal tasks, including resumable approved
+    -- waiting_approval tasks. This is inside the existing exception rollback:
+    -- no real task is cancelled after the selftest returns.
+    perform set_config('zeus.moln_dispatch_av', '1', true);
+    update agent_tasks set status = 'cancelled'
+      where status in ('pending', 'claimed', 'running', 'waiting_approval');
     -- The 36 cases below deliberately compare the original Sonnet/Kimi
     -- fixtures. Live credentials for additional providers must not silently
     -- add cheaper candidates to that controlled comparison. This assignment

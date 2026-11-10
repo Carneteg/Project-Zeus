@@ -1,5 +1,15 @@
 # Läget och planen för Zeus
 
+## 279/280: återupptagbart kontrolluppdrag störde självtest — 2026-11-10
+
+Run19/20 stoppade på33/36 före apply. De tre felen reproducerades: ett godkänt
+waiting_approval-uppdrag valdes före testbygget. Ny kandidatfix isolerar alla
+icke-avslutade uppdrag inne i226:s befintliga rollbackblock, med alla testfall
+kvar. Tidigare279/280-JA gäller andra bytes; nya hashbundna förslag väntar på
+ägarbeslut. Ingen ny produktionsinstallation. [Underlag](../reviews/279-NONTERMINAL-FIXTURE-2026-11-10.md).
+Polymorphics parkerade utredning följs separat i#717; den är godkänd men molnet
+är avstängt. Ingen återstart eller statusändring är gjord.
+
 ## 279/280: nativeprov grönt och #715 mergad — 2026-11-10
 
 #715 är mergad som `eace5e9`. Exakt SQL 279 och 280 har prövats i isolerad

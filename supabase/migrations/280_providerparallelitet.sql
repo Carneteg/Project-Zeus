@@ -1091,6 +1091,11 @@ begin
   perform set_config('zeus.smatak_prov', '1', true);  -- 252: provet prövar de gamla taken
   msg := null;
   begin
+    -- Isolate all existing nonterminal tasks inside the existing rollback.
+    -- Terminal completed/failed/cancelled/done_test rows stay unchanged.
+    perform set_config('zeus.moln_dispatch_av', '1', true);
+    update agent_tasks set status = 'cancelled'
+      where status in ('pending', 'claimed', 'running', 'waiting_approval');
     -- Fixed comparison universe, confined to this test's rollback block.
     -- Existing live credentials must not add unrelated cheaper candidates.
     update zeus_workspaces set tillatna_leverantorer =
