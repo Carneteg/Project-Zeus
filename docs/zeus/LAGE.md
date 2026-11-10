@@ -1,26 +1,40 @@
 # Läget och planen för Zeus
 
-## Polymorphic: fullständigt underlag, ny leverantörsspärr — 2026-11-10
+## Polymorphic: verktygsval rättat; nytt ägaranrop återstår — 2026-11-10
 
-Projektets PR #17/#18 är mergade i dess eget repo. Omgång 3 frös `29cf751`;
-ägarpaketets sex delar och ägarfilens två delar är återlästa med exakt
-rekonstruerad SHA-256. Paketet finns komplett i taskens kontext. Analysen
-`5d1825df-7e4e-4fd4-aafb-11de97e59932` misslyckades dock med Anthropic HTTP 400
-`invalid_request_error`, även vid systemets automatiska återförsök. Modellkostnad
-0 kr, molnkostnad 0,16 kr. Ingen sparad rapport eller Proceed/Adjust-fråga.
-Migration 270 är fortsatt inte installerad vid kontrollen.
+#700, #702 och #704 är mergade. Växeln 24 är ACTIVE med verifierad källparitet.
+Ett kontrollerat försök efter införandet gav konkret `request_cause=tool_choice_invalid`
+i körning `42764193388` (modell 0 kr, moln 0,08 kr). #706 rättar verktygsvalet:
+**mergad som `a8817feb548d12a1f1a79af1150fb8f79a261230`**, fyra obligatoriska
+CI-jobb, kvalitet och preflight gröna på `739bf99020fe9e34d7d95e78875e512cd934565e`.
+Agentkod, rapporttester och protokoll är byteidentiska i återläst main.
 
-Tobias har beställt säker fångst av avvisningsorsaken. Codex förbereder en
-avgränsad Växel-diagnostik utan råa leverantörsmeddelanden eller ändrade grindar.
-**#704 är mergad som `9861aade` efter Tobias versionsbundna ja och fyra gröna
-CI-jobb på `0516f6a`. Växeln 24 är ACTIVE; alla åtta runtimefiler matchar
-mergen exakt och auth-konfigurationen är oförändrad.** Isolerings- och
-återställningsprov på sluthead passerade. Ingen betald modellkörning har
-beställts av denna publicering. Senare parallell omgång 4 har också fem
-kompletta dokument men avbröts efter en avvisning före v24. Ny diagnostisk
-analys väntar på ägarens befintliga beställningsväg.
-[Maskinläsbart driftkvitto](../reviews/VAXEL-24-DRIFT-2026-11-10.json).
-[Underlag och införande](../reviews/LEVERANTORSAVVISNING-DIAGNOSTIK-2026-11-10.md).
+Baslinjen erbjuder bara `finish_task` med vanligt auto-val. Text/tomt svar utan
+verktyg stoppar efter ett anrop; högst 12 000 tecken bevaras som ofullständigt
+modellsvar. Slutverifiering, max_tokens och databasens citat-/ägargrindar består.
+Intern verifiering: 1 141 Pythonprov (14 befintliga undantag), sex isolerade
+rapportprov från exakt källarkiv och verklig rollback till 1 671 basfiler.
+GitHubs äldre testmerge gav 405 trots grönt; omöppning räckte inte. Uppdatering
+till aktuell main och ny grön CI löste mergen, utan ändrat branchskydd.
+
+Projektets main är fortfarande `29cf751`. Omgång 5 har fem fullständiga
+Drive-källor i åtta delar: exakta texter och SHA jämförda med återmonterad
+omgång 4; alla neutraliserade delar finns i uppdragets faktiska mål.
+Detta bevisar tillgängligt underlag, inte en lyckad modelläsning eller rapport.
+Task `695d65fa-001b-4cba-94ba-d4009df90fef` stoppades före modellanrop men fick
+redan avslutad molnkörning `42764463197` med orsak null. Den befintliga kön
+spärrar därför direkt återstart av samma försök. **Ny baslinje måste begäras
+genom ägarens riktiga session efter #706.** Inga försökstal eller körkvitton
+ändras för att kringgå detta.
+
+Ingen sparad rapport eller Proceed/Adjust-fråga finns ännu. #706:s kod är klar
+för nästa molnkörning men en faktisk ny runtime och lyckad rapportkedja är
+inte verifierade. Efter nästa ägaranrop: följ accepterat modellanrop,
+`finish_task`, slutverifiering, sparad rapport och svarbar fråga för samma
+omgång. Separat Proceed/Adjust krävs därefter. Migration 270 saknas fortfarande;
+ingen installation har gjorts utanför gällande driftflöde.
+[Ändring och risk](../reviews/BASLINJE-TOOL-COMPAT-2026-11-10.md).
+[Verifierad Växel 24](../reviews/VAXEL-24-DRIFT-2026-11-10.json).
 
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
 
