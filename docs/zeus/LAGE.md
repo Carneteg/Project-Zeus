@@ -1,5 +1,21 @@
 # Läget och planen för Zeus
 
+## Polymorphic: fullständigt underlag, ny leverantörsspärr — 2026-11-10
+
+Projektets PR #17/#18 är mergade i dess eget repo. Omgång 3 frös `29cf751`;
+ägarpaketets sex delar och ägarfilens två delar är återlästa med exakt
+rekonstruerad SHA-256. Paketet finns komplett i taskens kontext. Analysen
+`5d1825df-7e4e-4fd4-aafb-11de97e59932` misslyckades dock med Anthropic HTTP 400
+`invalid_request_error`, även vid systemets automatiska återförsök. Modellkostnad
+0 kr, molnkostnad 0,16 kr. Ingen sparad rapport eller Proceed/Adjust-fråga.
+Migration 270 är fortsatt inte installerad vid kontrollen.
+
+Tobias har beställt säker fångst av avvisningsorsaken. Codex förbereder en
+avgränsad Växel-diagnostik utan råa leverantörsmeddelanden, nya modellförsök eller
+ändrade grindar. **Inte mergad eller driftsatt genom denna plantext.** Exakt-head-CI,
+isolerings-/återställningskvitto och versionsbundet kritiskt införandebeslut krävs.
+[Underlag och införande](../reviews/LEVERANTORSAVVISNING-DIAGNOSTIK-2026-11-10.md).
+
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
 
 **Läs den här filen före varje nytt uppdrag** (Tobias 2026-11-07). Den gäller alla som arbetar i repot: Claude,
