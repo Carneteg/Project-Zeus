@@ -1,28 +1,30 @@
 # Läget och planen för Zeus
 
-## PR-kö: #708 och #694 mergade, #648 slutförs — 2026-11-10
+## PR-kö: #708, #694 och #648 slutförda; #703 synkas — 2026-11-10
 
-#694 är mergad som `b459f7b` efter alla gröna obligatoriska kontroller på
-`8a5dae5`. Textutredningar har en avgränsad läs-/rapportväg med nekande
-verktygsdispatch; vanliga uppdrags approvalgrindar består. Intern verifiering:
-15 riktade prov, 1 189 Pythonprov (15 befintliga skips), 985 molnprov, tre
-fångade mutationer och verklig omvänd patch i isolerad tempkopia. Ingen gammal
-approval ändrades och inget uppdrag återstartades; molnet förblir pausat.
-Kvitto #143/6775807502. Worker hämtar main vid nästa ordinarie start;
-lyckat liveincidentutfall påstås inte.
+#648 är mergad som `639ea76`, från sluthead `5389201` med alla obligatoriska
+CI-kontroller gröna. Produktionssidan svarar HTTPS 200 och serverar byteexakt
+mergad HTML (SHA256 e3c39e236bde52589349b7f67b769a3ed555fc38b39afb18dbd5fe0d74904f9f).
+Interna prov: 64 klienttestfiler, 15 verkliga Chromium-prov och 18 åtgärdsprov
+gröna; verklig omvänd patch återställde alla 13 filer i en borttagen tempkopia.
+Arbetsstatus skiljer väntan, avbrott och okända källor från tomgång. Ingen
+API-verifiering påstås av historikvyn. Kvitto #143/6776183834.
+
+#694 är mergad som `b459f7b` med grön slut-CI och intern isolerings-/rollback-
+verifiering. Textutredningar har en avgränsad läs-/rapportväg med nekande
+dispatch; vanliga uppdrags approvalgrindar består. Inga gamla approvals eller
+uppdrag ändrades. Worker hämtar main vid nästa normala start; lyckat faktiskt
+incidentutfall påstås inte. Molnet förblir pausat. Kvitto #143/6775807502.
 
 #708 är mergad som `e0551d6` med 281-kvitto och parkeringsregister. Därefter
-stängdes #676, #673, #660, #565, #562, #558, #557, #556, #555 och #552 utan
-merge. [IDEKO.md](IDEKO.md) innehåller återstående arbete och bevarade grenar.
+stängdes tio PR:er utan merge; återstående arbete och bevarade grenar finns
+i [IDEKO.md](IDEKO.md). Inget parkerat arbete återupptas utan ägarens ja.
 
-Fyra PR:er är öppna: #648, #703, #697 och #696. Codex slutför nu #648,
-därefter #703 en i taget. #648 synkas med aktuell main utan att återinföra
-äldre obligatorisk AI-ACK; #681 gäller, intern verifiering märks som intern.
-Statusvyn skiljer ägarväntan, avbrott och okända källor från tomgång och
-kallar begränsad historik för just begränsad historik. Inga API-prov,
-omstarter eller backendändringar görs av vyn. Slut-CI och faktisk publicering
-verifieras före slutkvitto. #697/#696 bereds tills bara ägarbeslut återstår.
-Ingen ny PR öppnas över taket.
+Tre PR:er är öppna: #703, #697 och #696. Codex synkar nu #703 med aktuell
+main. SQL 282 och rollback är byteexakta mot tidigare grönt nativeprov;
+aktuellt kombinerat CI-/regressionsprov krävs. SQL 282 har ännu inget eget
+hashbundet DRIFT_JA; produktion ändras inte utan det. #697/#696 bereds tills
+bara ägarens konkreta beslut återstår. Inga nya sidouppdrag startas.
 
 ## 18-rapport, #720 och 281 verifierade; PR-kön städas — 2026-11-10
 

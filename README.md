@@ -1,5 +1,10 @@
 # Project Zeus
 
+> **Projektimportens nattprov, kandidat 282 (veckopunkt 4):** den positiva
+> 500-kronorsfixturen anpassas till provpopulationens befintliga budgetsumma.
+> Produktionens tak/grind, de 22 testnamnen och 265-wrappern bevaras.
+> [Prov, risk och införande](docs/reviews/PROJEKTIMPORT-282-2026-11-10.md).
+> Byggd kandidat; produktion och nästa verkliga natt är ännu inte verifierade.
 > **Audit, 283 i drift / veckopunkt 4:** externa rapporter får en separat
 > kontrollidentitet i vyn. Historiska poster och deras källa bevaras, medan
 > fem inbyggda kontroller förblir exakt fem. [Risk och prov](docs/reviews/AUDIT-283-2026-11-10.md).
@@ -70,9 +75,9 @@ Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKV
 
 ## Läget just nu
 
-**Cockpitens status (byggd, ej publicerad):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
+**Cockpitens status (i drift, #648):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
 uppdragskö. Agenthändelser visas med begripliga namn; osäker kostnad beskrivs utan att antyda återbetalning.
-Codex slutför rättningen från Tobias skärmbild enligt aktuell PR-köorder; slut-CI och publicering följs.
+Mergad som 639ea76 efter grön slut-CI; serverad HTML är verifierat byteexakt mot main.
 Leverantörskartan säger nu "Inga anrop visas" för tomt historikunderlag och "Inget aktivt jobb" vid känd
 tomgång. Det är inte ett test av API-tillgång; okänd månadskostnad beskrivs som okänd. Aktivitetsregler,
 layout och rörelse behålls, och inga uppdrag eller leverantörer startas av visningen.
