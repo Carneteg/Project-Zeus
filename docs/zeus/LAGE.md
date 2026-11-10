@@ -1,5 +1,20 @@
 # Läget och planen för Zeus
 
+## PR-kö: #708 slutförd, tio arbeten parkerade, #694 bereds — 2026-11-10
+
+#708 är mergad som `e0551d6` med gröna kontroller. Där finns 281-kvittot,
+aktuell driftsanning och parkeringsregistret. Därefter stängdes #676, #673,
+#660, #565, #562, #558, #557, #556, #555 och #552 utan merge, först efter att
+raderna fanns på main. Originalgrenarna/heads är verifierade och behållna.
+[IDEKO.md](IDEKO.md) är kvarvarande arbetes kanoniska register.
+
+Fem PR:er är öppna: #694, #648, #703, #697 och #696. Codex slutför #694 nu,
+därefter #648 och #703 en i taget. Textutredarens nya rapportspärr har 15/15
+riktade prov, 1 189 Pythonprov (15 befintliga skips), 985 molnprov och tre
+fångade minnesmutationer; nästa vanliga uppdrags approvalgrind är bevarad.
+Inga gamla approvals besvaras och ingen utredning startas om. Molnet är pausat.
+#697/#696 tas till ägaren först när bara konkret beslut återstår.
+
 ## 18-rapport, #720 och 281 verifierade; PR-kön städas — 2026-11-10
 
 Kvällens schemakörning startade 18:04:23 svensk tid och avslutades 18:07:17.
@@ -18,7 +33,7 @@ performance/health oförändrade. Molnet är av, budgeten 5 000 kr. Inget
 Polymorphic-/M6-uppdrag har startats i detta pass.
 [281-kvitto](../reviews/MIGRATION-281-DRIFT-2026-11-10.md).
 
-Codex slutför befintliga #708 först, inklusive detta driftkvitto och
+#708 har nu slutförts, inklusive detta driftkvitto och
 parkeringsraderna i [idékön](IDEKO.md). #676, #673 och #660 parkeras enligt
 ägarens uttryckliga order. Äldre behörighets-/autonomiförslag #565, #562,
 #558, #557, #556, #555 och #552 bevaras också som parkerat arbete med

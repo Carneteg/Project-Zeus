@@ -818,6 +818,17 @@ Saknat underlag ska ge sista åtgärd VÄNTA, inte ett modellgissat STÄNG.
 
 Synka kvittogrenen med aktuell main och för in bara dess migrationsrad. Bevara senare Advisors-baslinje och högsta kartnummer. Bokfört äldre ja kräver motsvarande testfixtur; grön produktionskontroll friskförklarar inte kvitto-PR:ens CI. Källa: #650, röda jobb128635484032/128635484099.
 
+## 2026-11-09 — Textutredning ska rapportera utan filgodkännande
+
+Begränsa 261-utredarens verktyg både i modellbegäran och före verklig dispatch;
+prompttext ensam stoppar inte `write_file` från att skapa ett ägarkort. Tillämpa
+begränsningen även när DDL-utredningen saknar merge-läsare. Behåll underlagets
+claim-/behörighetskontroll och övriga verktygspolicyer; en tillåten verktygstyp
+ger ingen ny reporätt. Prova både molnadapter och direkt worker med ett oanmält
+skrivanrop, bevarad VÄNTA-rapport och nästa vanliga uppdrags approvalgrind.
+Källa: #143/6736685666 och run42621991877, parkerad `write_file`-begäran.
+Gemini #694: behandla ett ensamt verktygsnamn som ett namn, inte en teckenmängd;
+återställ hela RUN_CONFIG mellan tester så att verktygsfiltret inte läcker.
 ### 2026-11-09 — Aktiva rollpekare ska följa senaste ägarbeslutet (#649/#681)
 
 Rätta aktiva ingångsinstruktioner till Codex permanenta samordnings- och byggansvar. Bevara äldre

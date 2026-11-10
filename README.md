@@ -42,6 +42,12 @@ ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
 > Se [driftkvittot](docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md). #692 är mergad; DB273–276 och Växeln23 är installerade;
 > #652:s revisionsavvikelse är öppen. Ägaren har nu beställt merge/drift av kontrollerade leveranser.
 
+> **Textutredning 261, begränsad rapportväg:** incidentutredaren lämnar rapporten i
+> `finish_task.summary` och begränsas till anteckning, befintlig webbläsning och redan behörighetsbundna
+> repoläsningar. Filskrivning, shell och kontrollplansändringar nekas före godkännandehanteringen,
+> även om inget merge-underlag finns. Vanliga uppdrags filgodkännanden är oförändrade.
+> Befintliga beslutskort stängs inte av rättningen. Molnarbetaren hämtar main vid nästa ordinarie start; liveutfallet för en verklig utredning är ännu inte omprovat.
+
 > **Leverantörsfel, installerad rättning 2026-11-09:** Växeln bevarar saldofel (402), nyckelfel
 > (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
 > utredningsförsök vid dessa säkra avvisningar; befintligt databassvep väljer nästa modell inom samma
