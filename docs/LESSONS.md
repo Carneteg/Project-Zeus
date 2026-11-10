@@ -841,3 +841,7 @@ skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
 - Bevara förmågekvittots ursprungliga tid och pröva utgång före reservation och transport. Ett nytt urvalsbeslut förnyar aldrig ett gammalt kvitto. Ett begränsat historikutdrag bevisar inte ledig kapacitet; läs aktiv belastning separat. Ett kandidatspecifikt läsfel ska inte stoppa en frisk, oberoende kandidat.
 - Låt inte ett väntande kontrollplansuppdrag hindra att befintlig byggkö prövas. Behåll låsordningen orderrad före globalbudget; kalla inte bygget från en redan budgetlåst kontrollgren. Aktiv kontrollplans-exklusivitet får tas bort först när worker-/claim-/filisolering är bevisad.
 - Budgetens gemensamma5000kr och Växelns separata2000kr är olika samtidiga gränser. Bevara den striktare gränsen; en totalram höjer inte tyst varje delbudget. Källor: sessionens P1-order, #688, #675/#273 och skrivskyddad snapshot16:14UTC; ingen ny produktionskörning påstås.
+
+### 2026-11-10: prova hela självtestbatchens tid
+
+Fem gröna sviter i en liten provgren är inte ett tidsbevis för en gemensam DO-sats på produktionshistorik.279 stoppades vid serverns120sekunder efter verifierad278. Reproducera med representativ storlek och mät varje hel svit. Paketstyrd delning till separata rollback-anrop bevarar alla assertioner, transaktionsvakter och tidsgränser. Kräv full katalog-/dataparitet efter både misslyckat och godkänt prov. Se279-PERFORMANCE-protokollet; inga historiska migrationer ändrades.

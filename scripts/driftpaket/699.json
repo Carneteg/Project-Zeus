@@ -16,7 +16,8 @@
       "sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca",
       "kraver": [
         "278"
-      ]
+      ],
+      "delade_sjalvtester": true
     },
     "280": {
       "sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec",

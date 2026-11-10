@@ -219,14 +219,14 @@
     "273",
     "274",
     "275",
-    "276"
+    "276",
+    "278"
   ],
   "ej_i_drift": [
     "131",
     "222",
     "269",
     "270",
-    "278",
     "279",
     "280",
     "281",
@@ -341,7 +341,7 @@
     "275": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109124932 / 275_intern_verifiering. Lagrad SQL md5 1978362db039a067a11a656b9a6dffe8 (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: 275 2/2. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md.",
     "276": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109125107 / 276_granskare_valfri_fore_bygge. Lagrad SQL md5 38cbaaafecb85978e3b68f382554dcb8 (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: modellval 8/8; anropbar 8/8; 276 12/12. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md.",
     "273": "Driftsatt 2026-11-09 via direkt Supabase MCP enligt docs/SAMARBETE.md och ägarens merge/drift-order i #688. Källa main 6b75392c3ba24169fd00b47ef65a2314fd5b6819, version 20261109123941 / 273_modellanslutning_aterprov. Lagrad SQL md5 e30ed54c4738eb1682f73eba9a4ff1ee (markör plus SQL utan sista radbrytning), en statement. Torrkörning med transaktionsvakt och rollback samt efterprov: 273 12/12. Advisors 20/0/157/1 efter 273, oförändrat därefter; verifierad delta +5 RLS INFO och +2 authenticated-definer WARN. DDL-vaktens markerade incidenter bevaras. Ingen betald modellprob eller historisk incident återstartad. Kvitto: docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md. Advisors väntas bli 20/0/157/1 från 15/0/155/1.",
-    "278": "M4-A under #688/#143. Köfix: korning_pagar prövar befintlig säker bygggrind före budgetlås, med ursprungliga kontroll-/budget-/projektgrindar kvar. Byggd och isolerat testad, inklusive Supabase-transaktion med rollback; inte installerad. Ingen DRIFT_JA.278 är oberoende av277.",
+    "278": "M4-A under #688/#143. Köfix: korning_pagar prövar befintlig säker bygggrind före budgetlås, med ursprungliga kontroll-/budget-/projektgrindar kvar. Byggd och isolerat testad, inklusive Supabase-transaktion med rollback; inte installerad. Ingen DRIFT_JA.278 är oberoende av277. Driftsatt 2026-11-10 07:34 UTC av zeus-drift-godkand med Carneteg ja i supabase/migrations/DRIFT_JA.json, run 42776226861, från main b490740d, som Supabase-migration 20261110073459 / 278_moln_byggko_vid_korning. Markör zeus.drift_ja: '278 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 42776226861'. Lagrad md5 06607c9f00e112b134b3c7d8c18afe95 = markörraden plus filen utan sista radbrytning. Torrkörning: rader: *** 3 *** 0 *** / zeus_selftest_drift_scheduler_278 12/12. Självtest i drift: rader: *** 2 *** 0 *** / zeus_selftest_drift_scheduler_278 12/12. Advisors 20/0/157/1. Kvitto: docs/reviews/MIGRATION-278-DRIFT-2026-11-10.md. paket_sha256: 4fe1b3d4e2eee9bf3900a87f4fe8fd051a15fca8f1d87d934e5c5e03be5ec8c8. test_sha256: 350809d56ee0bfd11750028468486e44f3646b852712d4dad74815b5ab5401ef. DDL-vakten (253) gjorde körningen till ett incidentärende: inget gällande ja på drift_migration.",
     "279": "Ej i drift. Kräver 278. ",
     "280": "Ej i drift. Kräver 279. ",
     "281": "Ej i drift. Kräver 278, 279 och 280. ",

@@ -1,6 +1,7 @@
 """Hash/order/rollback regressions for the existing deployment path. Offline."""
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -33,6 +34,97 @@ class Package699(unittest.TestCase):
 
     def save(self):
         (self.root / 'scripts/driftpaket/699.json').write_text(json.dumps({'migrationer': {'278': self.entry}}))
+
+    def test_split_option_is_strict_and_hash_bound(self):
+        old = self.plan()[0]['paket_sha256']
+        self.entry['delade_sjalvtester'] = True
+        self.save()
+        p = self.plan()[0]
+        self.assertTrue(p['delade_sjalvtester'])
+        self.assertNotEqual(old, p['paket_sha256'])
+        for invalid in ('true', 1, [], None):
+            self.entry['delade_sjalvtester'] = invalid
+            self.save()
+            with self.assertRaises(z.Stopp): self.plan()
+
+    def split_plan(self):
+        p = self.plan()[0]
+        p.update(sjalvtester=['zeus_selftest_first', 'zeus_selftest_second', 'zeus_selftest_last'],
+                 antal=None, testtext='', delade_sjalvtester=True)
+        return p
+
+    def test_per_request_budget_reproduces_batch_failure_then_all_suites_pass(self):
+        class BoundedApi(FakeApi):
+            def __call__(self, url, method='GET', headers=None, body=None, timeout=0):
+                if url.endswith('/database/query') and len(re.findall(
+                        r'from public\.zeus_selftest_\w+\(\)', body['query'])) > 1:
+                    return 0, {'message': 'TimeoutError'}
+                return super().__call__(url, method, headers, body, timeout)
+        p = self.split_plan()
+        api = BoundedApi()
+        runner, _ = korning(api)
+        p['delade_sjalvtester'] = False
+        with self.assertRaisesRegex(z.Stopp, 'torrkörningen'):
+            runner.en(p, 'fixture', (13, 0, 145, 1, 0), {})
+        self.assertFalse(api.applicerat)
+        p['delade_sjalvtester'] = True
+        api = BoundedApi()
+        runner, _ = korning(api)
+        runner.en(p, 'fixture', (13, 0, 145, 1, 0), {})
+        self.assertEqual(len(api.applicerat), 1)
+        queries = [b['query'] for url, _, _, b in api.anrop if url.endswith('/database/query')
+                   and 'from public.zeus_selftest_' in b['query']]
+        self.assertEqual(len(queries), 6)
+        for q in queries:
+            self.assertTrue(q.startswith('begin;\n' + z.TX_SPARA))
+            self.assertTrue(q.endswith('rollback;'))
+            self.assertEqual(len(re.findall(r'from public\.zeus_selftest_\w+\(\)', q)), 1)
+            self.assertNotIn('statement_timeout', q)
+        self.assertTrue(all(p['text'] in q for q in queries[:3]))
+        self.assertEqual(api.applicerat[0][0]['query'], z.korttext(p['text'], '278', runner.run_id))
+        self.assertTrue(z.alla_godkanda(runner.kvitton[0]['sjalvtest'], p['sjalvtester']))
+
+    def test_split_failure_stops_later_suites_and_apply(self):
+        class FailingApi(FakeApi):
+            def __call__(self, url, method='GET', headers=None, body=None, timeout=0):
+                if url.endswith('/database/query') and 'from public.zeus_selftest_second()' in body['query']:
+                    self.torr_fel = 'zeus_selftest_second'
+                return super().__call__(url, method, headers, body, timeout)
+        api = FailingApi()
+        runner, _ = korning(api)
+        with self.assertRaisesRegex(z.Stopp, 'torrkörningen'):
+            runner.en(self.split_plan(), 'fixture', (13, 0, 145, 1, 0), {})
+        self.assertFalse(api.applicerat)
+        self.assertFalse(any('from public.zeus_selftest_last()' in str(b) for _, _, _, b in api.anrop))
+
+    def test_split_broken_transaction_remains_unknown_and_never_applies(self):
+        api = FakeApi()
+        api.torr_tx_bruten = True
+        runner, _ = korning(api)
+        with self.assertRaisesRegex(z.Stopp, 'bröt sin transaktion'):
+            runner.en(self.split_plan(), 'fixture', (13, 0, 145, 1, 0), {})
+        self.assertFalse(api.applicerat)
+        self.assertTrue(runner.kvitton[0]['utfall_okant'])
+
+    def test_split_postflight_failure_records_installed_but_not_verified(self):
+        class PostFailure(FakeApi):
+            def __call__(self, url, method='GET', headers=None, body=None, timeout=0):
+                if url.endswith('/database/query'):
+                    sql = body['query']
+                    if 'zeus_drift_sjalvtest_' in sql and 'from public.zeus_selftest_second()' in sql:
+                        self.torr_fel = 'zeus_selftest_second'
+                return super().__call__(url, method, headers, body, timeout)
+        api = PostFailure()
+        runner, _ = korning(api)
+        with self.assertRaisesRegex(z.Stopp, 'självtesterna i drift'):
+            runner.en(self.split_plan(), 'fixture', (13, 0, 145, 1, 0), {})
+        self.assertEqual(len(api.applicerat), 1)
+        self.assertTrue(runner.kvitton[0]['md5_ok'])
+        self.assertFalse(runner.kvitton[0].get('sjalvtest_ok', False))
+        self.assertTrue(runner.kvitton[0]['stopp'])
+        self.assertFalse(any('zeus_drift_sjalvtest_' in str(b) and
+                             'from public.zeus_selftest_last()' in str(b)
+                             for _, _, _, b in api.anrop))
 
     def plan(self, installed=()):
         # Approval fixture only; no DRIFT_JA file is created or altered.
