@@ -1,5 +1,18 @@
 # Läget och planen för Zeus
 
+## 279/280: mergat, installation stoppad före apply — 2026-11-10
+
+#718 är mergad som `305bcce3` efter grön CI på kombinerad head48b6872.
+Nativeprovet är grönt och provgrenen borttagen; hashbundet ägarja är registrerat.
+279:s produktionstorrkörning passerade82/82 med alla rader sparade och rollback
+bekräftad. Automatisk godkännandegranskning nekade apply eftersom vanlig CREATE
+INDEX kan blockera skrivningar och ägarens fråga tolkades som krav påCONCURRENTLY.
+Ingen annan installationsväg prövades efter avslaget. Historiken saknar279/280,
+och full katalogvakt bekräftar oförändrat före-läge. STATUS/karta ändras inte.
+Codex äger fortsatt uppdraget. Tobias behöver uttryckligen avgöra vanlig indexbyggnad
+i underhållsfönstret eller ny transaktionsfri CONCURRENTLY-leverans med nya hashvärden.
+[Stoppkvitto](../reviews/MIGRATION-279-280-DRIFT-STOPP-2026-11-10.md).
+
 ## 279/280: återupptagbart kontrolluppdrag störde självtest — 2026-11-10
 
 Run19/20 stoppade på33/36 före apply. De tre felen reproducerades: ett godkänt
