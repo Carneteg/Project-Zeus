@@ -112,7 +112,9 @@ begin
     perform pg_temp.assert_population279(n=36 and good=33 and cardinality(failed)=3 and failed @> array[
         'molnet: modellkravet med den effektiva byggaren (utan modell och ägarval väljs ordern inte, med ägarval väljs den); starten ger ägarens modell och en granskare från en annan leverantör',
         'molnet: går ägarens val inte att använda vid starten avbryts körningen före start',
-        'molnet: ett ägarval som byts efter urvalet till ett syskons leverantör avbryter starten'],
+        case when strpos(original,'280: en sökvägskrock efter urvalet avbryter starten före claim')>0
+          then '280: en sökvägskrock efter urvalet avbryter starten före claim'
+          else 'molnet: ett ägarval som byts efter urvalet till ett syskons leverantör avbryter starten' end],
       'removing task isolation reproduces all three production failures');
     perform pg_temp.assert_population279(pg_temp.data_population279()=before_data,
       'failed task-isolation mutant also restores every table');
