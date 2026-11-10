@@ -168,7 +168,7 @@
       "ersatter_sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca",
       "citat": "Driftkörning 18 (run 42803308583) stoppade i torrkörningen av 279: zeus_selftest_utforska_226 gav 14/36, 22 rader inte ok. Inget ändrat. Ta reda på om felet ligger i 279 eller i ett inaktuellt självtest. Rätta i en PR med grön CI och nytt hashbundet DRIFT_JA. Ta inte bort något test.",
       "kalla": "Tobias beställer rättning och nytt hashbundet DRIFT_JA i denna chatt. Detta är det konkreta underlaget för hans nya ja, inte ett återanvänt godkännande av andra SQL-bytes. Ingen automatisk installation.",
-      "rollback_sha256": "60f3a245e12c78359a92aa9ca0d7ad8b84c8ae2c4b3db605ced4d95c8f6acb33"
+      "rollback_sha256": "0d756778ce7eb3af5882e7076145a4270e9ee16013faf082f9996f1c81000358"
     },
     "280": {
       "datum": "2026-11-10",
@@ -177,7 +177,7 @@
       "ersatter_sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec",
       "citat": "Driftkörning 18 (run 42803308583) stoppade i torrkörningen av 279: zeus_selftest_utforska_226 gav 14/36, 22 rader inte ok. Inget ändrat. Ta reda på om felet ligger i 279 eller i ett inaktuellt självtest. Rätta i en PR med grön CI och nytt hashbundet DRIFT_JA. Ta inte bort något test.",
       "kalla": "Tobias beställer rättning och nytt hashbundet DRIFT_JA i denna chatt. Detta är det konkreta underlaget för hans nya ja, inte ett återanvänt godkännande av andra SQL-bytes. Ingen automatisk installation.",
-      "rollback_sha256": "0b66ae0557325d9baf7d8cc20e230ad00e8db5a99474e01fe6b48f9fda2ad2c7"
+      "rollback_sha256": "6988ac187e627309ed1dffa02b834472393e7f1037e8031770c875c7875b94a3"
     }
   }
 }

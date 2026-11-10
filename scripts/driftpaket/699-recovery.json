@@ -1,5 +1,5 @@
 {
-  "candidate_head": "based on 9d36c68177c369e4b4912f2a75defa0644f2c40f; exact PR head recorded in review receipt",
+  "candidate_head": "73b910dfe53f3ce5bfe108681c5c7633d339ba9d",
   "project_ref": "zxxxmxrhvhxpvgqebqhb",
   "production_applied": false,
   "requires_fresh_baseline": true,
@@ -13,21 +13,21 @@
     },
     "279": {
       "file": "scripts/driftpaket/recovery_279.sql",
-      "sha256": "60f3a245e12c78359a92aa9ca0d7ad8b84c8ae2c4b3db605ced4d95c8f6acb33",
-      "before_sha256": "f791d2369aecad4f5152b29ae00729f622c36adf72fd82facb4e92795cb83a40",
-      "after_sha256": "c3dbfe4e93e938ece8cea3e7ebcc961931632baf0cea63248037e0937c862d96"
+      "sha256": "0d756778ce7eb3af5882e7076145a4270e9ee16013faf082f9996f1c81000358",
+      "before_sha256": "19dec99617f9b8a0e707cd5ac12a491d30a434d68b14c372b90604e0c97b023d",
+      "after_sha256": "57a330bb79f1375c0c12983cb3376e42883e5762c928da7d1037bf2ef19cbc06"
     },
     "280": {
       "file": "scripts/driftpaket/recovery_280.sql",
-      "sha256": "0b66ae0557325d9baf7d8cc20e230ad00e8db5a99474e01fe6b48f9fda2ad2c7",
-      "before_sha256": "c3dbfe4e93e938ece8cea3e7ebcc961931632baf0cea63248037e0937c862d96",
-      "after_sha256": "5cdbad80e44d0cfb24843834f81251e45629f87bb0b90d025b69da27513ccb30"
+      "sha256": "6988ac187e627309ed1dffa02b834472393e7f1037e8031770c875c7875b94a3",
+      "before_sha256": "57a330bb79f1375c0c12983cb3376e42883e5762c928da7d1037bf2ef19cbc06",
+      "after_sha256": "ea1d36c8326bb31a209276f55bd0e372fdceb46ed602b12c909c908ca11901bd"
     },
     "281": {
       "file": "scripts/driftpaket/recovery_281.sql",
-      "sha256": "293e8a85d5f5b9382461bd451edebf4f0dbb24480441ac15ba42429ac0f39203",
-      "before_sha256": "5cdbad80e44d0cfb24843834f81251e45629f87bb0b90d025b69da27513ccb30",
-      "after_sha256": "069f27fe26be0ea7e59b1ce15f05416215c56790d9b41911432acd6d6f33d537"
+      "sha256": "89f083ae703b2c9657ff3c690d9425365326a4347525646d8ffab97a47e5938b",
+      "before_sha256": "ea1d36c8326bb31a209276f55bd0e372fdceb46ed602b12c909c908ca11901bd",
+      "after_sha256": "f97b550ba5dc16001a6c983c58d6c06b1c14ef4da7ec77d40e40bd254c91ed3f"
     }
   }
 }
