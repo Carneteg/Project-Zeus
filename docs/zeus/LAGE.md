@@ -1,6 +1,6 @@
 # Läget och planen för Zeus
 
-## Polymorphic: accepterat anrop men tokenstopp; #709 väntar ägarbeslut — 2026-11-10
+## Polymorphic: #709 godkänd och mergad; liveåterstart återstår — 2026-11-10
 
 #700, #702, #704 och #706 är mergade. #706 är `a8817fe` och löste den
 verifierade tool_choice-avvisningen. Växeln 24 är fortfarande ACTIVE vid denna
@@ -19,8 +19,17 @@ Detta bevisar komplett underlag och accepterat anrop, inte en färdig rapport
 eller att modellens innehållsförståelse verifierats. Svarets blockfördelning
 fanns inte i den historiska loggen.
 
-**#709 är byggd men inte mergad eller införd**, sluthead
-`61282dd1bcf50d7cb8ed0225bf975b6f30e8922e`, uppdaterad till #699:s bas.
+**#709 är godkänd av Tobias och mergad som
+`da3401507e08eeacfebe01fbe232ae3d7b67c0f1`.** Tobias svarade ”o, då sätter
+vi det i merge och produktion” på exakt sluthead
+`61282dd1bcf50d7cb8ed0225bf975b6f30e8922e`. Mergeverktyget använde samma
+expected_head_sha. Agentkod, tester och protokoll är återlästa byteidentiska
+mot den godkända versionen. Ingen extra Edge-publicering krävs av denna patch:
+molnarbetaren hämtar main enligt det befintliga produktionsflödet.
+
+Main-körning `42776274819`, workerjobb `129695385723`, har hämtat exakt
+`da34015`, passerat 985 cloudprov och preflight med executor_started=false.
+Det är verifierad kod/preflight på produktionsgrenen, inte en ny liveanalys.
 Den använder befintlig effort=low som baslinjestandard för rapport och
 slutverifiering, med bevarat uttryckligt val. Hela underlaget, max_tokens=16000,
 modeller, citatkontroll, ägargrindar och nekande verifiering består.
@@ -35,10 +44,11 @@ Alla fyra obligatoriska kodjobb, kvalitet och cloud preflight är gröna på
 exakt sluthead 61282dd. **Automatisk godkännandekontroll avvisade merge**
 för påverkan på betalda analyser och rapportkvalitet samt saknat exakt-head-
 bundet ägarbeslut. Hög statisk klassning ersätter inte den högre
-införandespärren: kritisk risk och uttryckligt ägarbeslut gäller. Ingen annan
-mergeväg används. PR hålls som draft i väntan på svaret.
+införandespärren: kritisk risk och uttryckligt ägarbeslut gäller. Detta
+ägarbeslut finns nu på exakt head; ordinarie mergeväg användes efter svaret.
+Den tidigare avvisningen bevaras som historik, inte som ett aktuellt stopp.
 
-Efter godkänt införande kan ägaren välja **Kör igen** för omgång 6 under
+Nästa liveverifiering kräver att ägaren väljer **Kör igen** för omgång 6 under
 Zeus → Läge och drift → Fastnade uppdrag. Då återanvänds samma frysta underlag
 via den befintliga felköfunktionen. SQL-anslutningen är varken admin eller
 ägarsession. Inga claims, räknare eller körkvitton manipuleras. Omgång 5 hade

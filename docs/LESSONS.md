@@ -843,3 +843,5 @@ skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
 #709 förbereder befintlig låg standardansträngning för baslinjer och säkra räknare vid tokenstopp. Uttryckliga val och alla verifierings-, citat-, budget- och ägargrindar består. Automatisk godkännandekontroll avvisade merge som risk för betalda analyser/rapportkvalitet. Exakt-head-bundet ägarbeslut krävs; en annan mergeväg får inte kringgå avvisningen.
 
 Kontrollera molnkvittot innan en pausad task utlovas kunna återupptas: omgång 5 hade inget modellanrop men redan avslutat klar-kvitto med orsak null. Omgång 6 ligger i felkön och kan efter godkänt införande återstartas med ägarens befintliga Kör igen, med samma frysta underlag. SQL-anslutningen är varken admin eller ägarsession; inga claims, räknare eller kvitton manipuleras.
+
+#709 godkändes därefter uttryckligen av Tobias på exakt head61282dd och mergades som da34015 genom ordinarie verktyg. Main-preflight med exakt mergeversion passerade utan exekverare. Det kvittot får inte kallas lyckad liveanalys; ägarens Kör igen och den faktiska rapport-/frågekedjan återstår.
