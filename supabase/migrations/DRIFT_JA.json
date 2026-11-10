@@ -138,6 +138,50 @@
     "279": {
       "datum": "2026-11-10",
       "godkand": true,
+      "sql_sha256": "89b958e4e51bb6ca9485e0bb7164c2f16a1243c1696c5c8b96acc01ef16043c5",
+      "ersatter_sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
+      "citat": "Kan indexet på zeus_vaxel_log byggas med CREATE INDEX CONCURRENTLY så att skrivningar inte låses? Kör sedan Supabase-nativeprovet på nya versionen och ta bort grenen efteråt. Om det är grönt: merga #718 och DRIFT_JA för 279 med hash 89b958e4…16043c5 och 280 med hash ad735c42…cc7c01. Installera i ett fönster när molnet är pausat och inga byggen körs.",
+      "kalla": "Tobias i aktuell Codex-chatt 2026-11-10. Villkoret uppfyllt: Supabase PostgreSQL 17.11 nativeprov 82/82 efter både 279 och 280, populations-/mutationsregression och underhållsgrindens samtidighetsprov gröna. Provgrenen borttagen. Exakta SQL-bytes från 9dd48e3010f1020296928cb61325c05ba7bfa9ab. Installation endast när molnet är pausat och inga byggen körs, enligt ordinarie driftgrind.",
+      "rollback_sha256": "948db66efad1b0a7afeb16fd52e3f6b8bc62b91b5c10afdadea77a0fd76931b6",
+      "native_kvitto": "docs/reviews/718-NATIVE-ROWS-2026-11-10.json",
+      "index_fortydligande": {
+        "datum": "2026-11-10",
+        "citat": "sJa till vanlig CREATE INDEX i det pausade fönstret, för de redan angivna hashvärdena för 279 och 280. Kontrollera först antal rader i zeus_vaxel_log och att installationen har en låstidsgräns. Avbryt om bygget beräknas ta mer än en minut.",
+        "kalla": "Tobias i aktuell Codex-chatt; #143/6772765108. Vanlig CREATE INDEX uttryckligen godkänd för befintlig källhash. Minutgrind kontrollerad:3805rader, båda exakta index30.513ms i rollback. Låsväntan1s och DDL-sats60s.",
+        "drift_kvitto": "docs/reviews/MIGRATION-279-DRIFT-2026-11-10.md"
+      }
+    },
+    "280": {
+      "datum": "2026-11-10",
+      "godkand": true,
+      "sql_sha256": "ad735c4274288d3145445672ecad39abf2bcf6053c98c8eae4e58d4cc7cc7c01",
+      "ersatter_sql_sha256": "5ee523a9b30d8c04a16b51fb3c8a35f5f5dcd358d048b9a516207261602eb464",
+      "citat": "Kan indexet på zeus_vaxel_log byggas med CREATE INDEX CONCURRENTLY så att skrivningar inte låses? Kör sedan Supabase-nativeprovet på nya versionen och ta bort grenen efteråt. Om det är grönt: merga #718 och DRIFT_JA för 279 med hash 89b958e4…16043c5 och 280 med hash ad735c42…cc7c01. Installera i ett fönster när molnet är pausat och inga byggen körs.",
+      "kalla": "Tobias i aktuell Codex-chatt 2026-11-10. Villkoret uppfyllt: Supabase PostgreSQL 17.11 nativeprov 82/82 efter både 279 och 280, populations-/mutationsregression och underhållsgrindens samtidighetsprov gröna. Provgrenen borttagen. Exakta SQL-bytes från 9dd48e3010f1020296928cb61325c05ba7bfa9ab. Installation endast när molnet är pausat och inga byggen körs, enligt ordinarie driftgrind.",
+      "rollback_sha256": "ed86fb1ad81c738c6145a9630401985b6525ed918f3ddf1b29dadd3008c41f4b",
+      "native_kvitto": "docs/reviews/718-NATIVE-ROWS-2026-11-10.json",
+      "index_fortydligande": {
+        "datum": "2026-11-10",
+        "citat": "sJa till vanlig CREATE INDEX i det pausade fönstret, för de redan angivna hashvärdena för 279 och 280. Kontrollera först antal rader i zeus_vaxel_log och att installationen har en låstidsgräns. Avbryt om bygget beräknas ta mer än en minut.",
+        "kalla": "Tobias i aktuell Codex-chatt; #143/6772765108. Vanlig CREATE INDEX uttryckligen godkänd för befintlig källhash. Minutgrind kontrollerad:3805rader, båda exakta index30.513ms i rollback. Låsväntan1s och DDL-sats60s.",
+        "drift_kvitto": "docs/reviews/MIGRATION-280-DRIFT-2026-11-10.md"
+      }
+    }
+  },
+  "readback_environment_audit": {
+    "approved": true,
+    "owner": "Carneteg",
+    "repository": "Carneteg/Project-Zeus",
+    "environment": "zeus-readback",
+    "secret_count": 0,
+    "checked_at": "2026-11-08T08:30:33.816064+00:00",
+    "read_workflow_sha256": "0583e85089060bc90beed0292f7be74d8cb38e6e5ef99b156136fbe21242ee5a",
+    "evidence": "Tobias bekräftade i Codex-frågan 2026-11-08: ”Miljön är skapad med endast main och utan secrets”. Samtidigt: ”Ja, återställ och testa grenen” för test-267-readback-release, ctpxnbukfwuvicvzbkdr."
+  },
+  "ersatta_godkannanden": {
+    "279": {
+      "datum": "2026-11-10",
+      "godkand": true,
       "sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
       "ersatter_sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca",
       "citat": "Kör Supabase-nativeprovet för #715, jag bekräftar kostnaden för en provgren. Logga varje självtestrad som inte är ok, inte bara antalet. Om provet är grönt: merga #715 och DRIFT_JA för 279 med hash c8d80b34…1e63a27 och 280 med hash 5ee523a9…602eb464, enligt grinden.",
@@ -156,48 +200,84 @@
       "native_kvitto": "docs/reviews/715-NATIVE-ROWS-2026-11-10.json"
     }
   },
-  "readback_environment_audit": {
-    "approved": true,
-    "owner": "Carneteg",
-    "repository": "Carneteg/Project-Zeus",
-    "environment": "zeus-readback",
-    "secret_count": 0,
-    "checked_at": "2026-11-08T08:30:33.816064+00:00",
-    "read_workflow_sha256": "0583e85089060bc90beed0292f7be74d8cb38e6e5ef99b156136fbe21242ee5a",
-    "evidence": "Tobias bekräftade i Codex-frågan 2026-11-08: ”Miljön är skapad med endast main och utan secrets”. Samtidigt: ”Ja, återställ och testa grenen” för test-267-readback-release, ctpxnbukfwuvicvzbkdr."
-  },
-  "ersatta_godkannanden": {
-    "279": {
-      "datum": "2026-11-10",
-      "citat": "gör merge och produktionsinstallation",
-      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
-      "sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca"
-    },
-    "280": {
-      "datum": "2026-11-10",
-      "citat": "gör merge och produktionsinstallation",
-      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
-      "sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec"
-    }
-  },
   "foreslag_drift_ja": {
     "279": {
       "datum": "2026-11-10",
       "godkand": false,
-      "sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
-      "ersatter_sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca",
-      "citat": "Driftkörning 18 (run 42803308583) stoppade i torrkörningen av 279: zeus_selftest_utforska_226 gav 14/36, 22 rader inte ok. Inget ändrat. Ta reda på om felet ligger i 279 eller i ett inaktuellt självtest. Rätta i en PR med grön CI och nytt hashbundet DRIFT_JA. Ta inte bort något test.",
-      "kalla": "Tobias beställer rättning och nytt hashbundet DRIFT_JA i denna chatt. Detta är det konkreta underlaget för hans nya ja, inte ett återanvänt godkännande av andra SQL-bytes. Ingen automatisk installation.",
-      "rollback_sha256": "0d756778ce7eb3af5882e7076145a4270e9ee16013faf082f9996f1c81000358"
+      "sql_sha256": "89b958e4e51bb6ca9485e0bb7164c2f16a1243c1696c5c8b96acc01ef16043c5",
+      "ersatter_sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
+      "citat": "Vilka är de två låsriskfynden i #718, och kan de låsa produktionstabeller under installationen? Rätta dem eller visa att de inte gäller i drift. Därefter tar jag ställning till DRIFT_JA för 279 och 280.",
+      "kalla": "Tobias beställde rättning av låsriskfynden i #718 före nytt DRIFT_JA. Denna kandidat kräver kontrollerad underhållsgrind, avgränsar Zeus kontrolluppdrag och är inte driftgodkänd. Nytt ägarja till dessa exakta bytes återstår.",
+      "rollback_sha256": "948db66efad1b0a7afeb16fd52e3f6b8bc62b91b5c10afdadea77a0fd76931b6"
     },
     "280": {
       "datum": "2026-11-10",
       "godkand": false,
-      "sql_sha256": "5ee523a9b30d8c04a16b51fb3c8a35f5f5dcd358d048b9a516207261602eb464",
-      "ersatter_sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec",
-      "citat": "Driftkörning 18 (run 42803308583) stoppade i torrkörningen av 279: zeus_selftest_utforska_226 gav 14/36, 22 rader inte ok. Inget ändrat. Ta reda på om felet ligger i 279 eller i ett inaktuellt självtest. Rätta i en PR med grön CI och nytt hashbundet DRIFT_JA. Ta inte bort något test.",
-      "kalla": "Tobias beställer rättning och nytt hashbundet DRIFT_JA i denna chatt. Detta är det konkreta underlaget för hans nya ja, inte ett återanvänt godkännande av andra SQL-bytes. Ingen automatisk installation.",
-      "rollback_sha256": "6988ac187e627309ed1dffa02b834472393e7f1037e8031770c875c7875b94a3"
+      "sql_sha256": "ad735c4274288d3145445672ecad39abf2bcf6053c98c8eae4e58d4cc7cc7c01",
+      "ersatter_sql_sha256": "5ee523a9b30d8c04a16b51fb3c8a35f5f5dcd358d048b9a516207261602eb464",
+      "citat": "Vilka är de två låsriskfynden i #718, och kan de låsa produktionstabeller under installationen? Rätta dem eller visa att de inte gäller i drift. Därefter tar jag ställning till DRIFT_JA för 279 och 280.",
+      "kalla": "Tobias beställde rättning av låsriskfynden i #718 före nytt DRIFT_JA. Denna kandidat kräver kontrollerad underhållsgrind, avgränsar Zeus kontrolluppdrag och är inte driftgodkänd. Nytt ägarja till dessa exakta bytes återstår.",
+      "rollback_sha256": "ed86fb1ad81c738c6145a9630401985b6525ed918f3ddf1b29dadd3008c41f4b"
     }
-  }
+  },
+  "historik_279_280": [
+    {
+      "ersatta_godkannanden": {
+        "279": {
+          "datum": "2026-11-10",
+          "citat": "gör merge och produktionsinstallation",
+          "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
+          "sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca"
+        },
+        "280": {
+          "datum": "2026-11-10",
+          "citat": "gör merge och produktionsinstallation",
+          "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
+          "sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec"
+        }
+      },
+      "foreslag_drift_ja": {
+        "279": {
+          "datum": "2026-11-10",
+          "godkand": false,
+          "sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
+          "ersatter_sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca",
+          "citat": "Driftkörning 18 (run 42803308583) stoppade i torrkörningen av 279: zeus_selftest_utforska_226 gav 14/36, 22 rader inte ok. Inget ändrat. Ta reda på om felet ligger i 279 eller i ett inaktuellt självtest. Rätta i en PR med grön CI och nytt hashbundet DRIFT_JA. Ta inte bort något test.",
+          "kalla": "Tobias beställer rättning och nytt hashbundet DRIFT_JA i denna chatt. Detta är det konkreta underlaget för hans nya ja, inte ett återanvänt godkännande av andra SQL-bytes. Ingen automatisk installation.",
+          "rollback_sha256": "0d756778ce7eb3af5882e7076145a4270e9ee16013faf082f9996f1c81000358"
+        },
+        "280": {
+          "datum": "2026-11-10",
+          "godkand": false,
+          "sql_sha256": "5ee523a9b30d8c04a16b51fb3c8a35f5f5dcd358d048b9a516207261602eb464",
+          "ersatter_sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec",
+          "citat": "Driftkörning 18 (run 42803308583) stoppade i torrkörningen av 279: zeus_selftest_utforska_226 gav 14/36, 22 rader inte ok. Inget ändrat. Ta reda på om felet ligger i 279 eller i ett inaktuellt självtest. Rätta i en PR med grön CI och nytt hashbundet DRIFT_JA. Ta inte bort något test.",
+          "kalla": "Tobias beställer rättning och nytt hashbundet DRIFT_JA i denna chatt. Detta är det konkreta underlaget för hans nya ja, inte ett återanvänt godkännande av andra SQL-bytes. Ingen automatisk installation.",
+          "rollback_sha256": "6988ac187e627309ed1dffa02b834472393e7f1037e8031770c875c7875b94a3"
+        }
+      }
+    }
+  ],
+  "historik_forslag_718": [
+    {
+      "279": {
+        "datum": "2026-11-10",
+        "godkand": false,
+        "sql_sha256": "71d970956877759a08288f5c102d3d78bd4cf3b5bfcd32523137a2985f9c5274",
+        "ersatter_sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
+        "citat": "Rätta självtestet i 279 och 280 så att det rensar bort alla icke-avslutade uppdrag före provet, inte bara pending. Behåll alla testfall. Ny PR med grön CI och nytt hashbundet DRIFT_JA. Ta separat upp varför Polymorphic omgång 6 står som waiting_approval fast den är godkänd.",
+        "kalla": "Tobias beställer rättning och nytt hashbundet beslut. Nya SQL-bytes kräver hans nya ja till dessa konkreta hashvärden; tidigare godkännande återanvänds inte. Ingen installation.",
+        "rollback_sha256": "55194edb65979ebbc8e20989d24c6c59d1e7aa6d4db65909554866515d4124d0"
+      },
+      "280": {
+        "datum": "2026-11-10",
+        "godkand": false,
+        "sql_sha256": "4229be897e1aeb1133d1db5b55adbafc05fb1ebcfc4edb5c4d9d594fdf05f92a",
+        "ersatter_sql_sha256": "5ee523a9b30d8c04a16b51fb3c8a35f5f5dcd358d048b9a516207261602eb464",
+        "citat": "Rätta självtestet i 279 och 280 så att det rensar bort alla icke-avslutade uppdrag före provet, inte bara pending. Behåll alla testfall. Ny PR med grön CI och nytt hashbundet DRIFT_JA. Ta separat upp varför Polymorphic omgång 6 står som waiting_approval fast den är godkänd.",
+        "kalla": "Tobias beställer rättning och nytt hashbundet beslut. Nya SQL-bytes kräver hans nya ja till dessa konkreta hashvärden; tidigare godkännande återanvänds inte. Ingen installation.",
+        "rollback_sha256": "d99aba4428c5b20d67f419170d6a33c1bf5d55aa0791019dba70bb1feb602212"
+      }
+    }
+  ]
 }

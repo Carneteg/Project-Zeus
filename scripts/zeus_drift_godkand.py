@@ -612,10 +612,31 @@ def marke(nr, run_id):
 MARKORRAD = "select set_config('zeus.drift_ja', '%s', true);"
 
 
+# Identical quiescence fence before candidate DDL, apply and postflight.
+# Locks are transaction-scoped; NOWAIT refuses a busy configuration immediately.
+UNDERHALL_718 = """set local statement_timeout='90s';
+set local lock_timeout='1s';
+do $zeus_maintenance_718$ begin
+  if not pg_try_advisory_xact_lock(hashtext('zeus_selftest_226_maintenance')) then
+    raise exception 'selftest226_maintenance_busy';
+  end if;
+  lock table agent_workers in share mode nowait;
+  perform 1 from zeus_installningar where nyckel='exekverare.molnet' for share nowait;
+  if coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean,true)
+     or exists(select 1 from agent_workers where enabled and name<>'zeus-cloud')
+     or exists(select 1 from zeus_moln_korningar where status in ('begard','startad'))
+     or exists(select 1 from agent_tasks where status in ('claimed','running') and claimed_by is not null) then
+    raise exception 'selftest226_requires_quiescent_maintenance';
+  end if;
+end $zeus_maintenance_718$;
+"""
+
+
 def korttext(fil_text, nr, run_id):
-    """Markörraden, en radbrytning och filen utan sista radbrytningen."""
+    """Markör, eventuell underhållsgrind och filen utan sista radbrytningen."""
     text = fil_text[:-1] if fil_text.endswith("\n") else fil_text
-    return MARKORRAD % marke(nr, run_id) + "\n" + text
+    guard = UNDERHALL_718 if nr in ('279', '280') else ''
+    return MARKORRAD % marke(nr, run_id) + "\n" + guard + text
 
 
 def md5(text):
@@ -721,6 +742,14 @@ def kor_sjalvtestprov(sb, p, ok_ord, fel_ord, kortext=None):
         sql = (torrkorning_sql(text, tester, ok_ord, fel_ord, forvantat=p.get('antal'))
                if kortext is not None or p.get('testtext') or delat
                else sjalvtest_block(tester, ok_ord, fel_ord))
+        if p.get('nr') in ('279', '280'):
+            # Maintenance tests take short-lived configuration/task locks.
+            # Bound both preflight and postflight on the server, not just HTTP.
+            limits = UNDERHALL_718
+            if sql.startswith('begin;\n'):
+                sql = 'begin;\n' + limits + sql[len('begin;\n'):]
+            else:
+                sql = 'begin;\n' + limits + sql + '\nrollback;'
         code, body = sb.fraga(sql)
         ok, resultat = tolka_raise(code, body, ok_ord, fel_ord)
         svar.append(resultat)
