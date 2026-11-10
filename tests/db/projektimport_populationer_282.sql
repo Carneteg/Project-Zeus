@@ -78,14 +78,15 @@ end $old282$;
 -- Isolera bara följdeffekten av den felaktigt tillåtna summa237-importen:
 -- den får inte slumpmässigt ta den positiva importens plats i infrakön.
 -- Budget-/importfunktionerna och samtliga 22 assertioner lämnas orörda.
-create function pg_temp.delay_bad_import_282() returns trigger language plpgsql as $delay282$
+create function public.zeus_prov282_delay_bad_import() returns trigger language plpgsql as $delay282$
 begin
   new.retry_at := now()+interval '1 day';
   return new;
 end $delay282$;
+revoke all on function public.zeus_prov282_delay_bad_import() from public,anon,authenticated,service_role;
 create trigger zz_prov282_summa_retry before insert on public.zeus_projekt_infra
 for each row when (lower(new.repo)='carneteg/summa237')
-execute function pg_temp.delay_bad_import_282();
+execute function public.zeus_prov282_delay_bad_import();
 do $mut282$
 declare d text; needle text := 'or v_ovriga + v_budget > v_tak';
 begin
