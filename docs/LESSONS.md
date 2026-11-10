@@ -745,6 +745,13 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
 
 En rättad dataprojektion innebär inte att en godkänd mockup är implementerad. Jämför också navigation, typografi, proportioner, kort, verktyg och responsivitet. Kontrollera både karta och Följ arbetet mot samma data. Vid omritning måste tangentbordsfokus återställas till en synlig kontroll i rätt dialogkontext; samma åtgärd kan finnas både i ett hopfällt kort och i en öppen detaljlåda.
 
+## Arbetsrummet: tom kö är inte ett frisktecken (2026-11-07, Codex)
+
+Visa väntande ägarbeslut och stoppat/avbrutet arbete även när uppdragskön är tom. Använd neutral tomgång;
+grönt kräver faktiskt pågående arbete. Händelsen vaxel_reservation_slappt markerar osäker kostnad som
+fortfarande räknas mot taket, inte återbetalning. Visa begripliga händelsenamn och skilj agentens avslutade
+delsteg från färdig leverans. Reproducera motsägelsen i hela webbläsarvyn och kontrollera både mobil och bred skärm.
+
 ## Permanent samordning kräver ett samlat skrivägarskap (2026-11-07, Codex)
 
 Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av separata direkta ägarorder och
@@ -752,6 +759,12 @@ registrera dem som avgränsade undantag; låt dem inte bli ett parallellt lednin
 granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
 är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
 
+## Begränsad historik bevisar inte API-beredskap (2026-11-08, Codex)
+
+Skriv "Inga anrop visas" när underlaget bara är de senaste anropen och månadens kostnad; "aldrig använd"
+kräver livstidsbevis. Tomgång betyder "Inget aktivt jobb", inte verifierad nyckel/pris/routning. Håll okänd
+månadskostnad skild från nollförbrukning även i detaljtexten. Ändra inte arbetsstatus eller godkänd rörelse
+för att rätta formuleringar. Källa: [API-utredningen i #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6715039396).
 ## 2026-11-08 — Pröva modellval mot den faktiskt stödda verktygsvägen
 
 Jämför databasens explicita modellista med Växelns i ordinarie CI; fristående prov av varje lista

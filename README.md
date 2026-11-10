@@ -70,6 +70,13 @@ Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKV
 
 ## Läget just nu
 
+**Cockpitens status (byggd, ej publicerad):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
+uppdragskö. Agenthändelser visas med begripliga namn; osäker kostnad beskrivs utan att antyda återbetalning.
+Codex slutför rättningen från Tobias skärmbild enligt aktuell PR-köorder; slut-CI och publicering följs.
+Leverantörskartan säger nu "Inga anrop visas" för tomt historikunderlag och "Inget aktivt jobb" vid känd
+tomgång. Det är inte ett test av API-tillgång; okänd månadskostnad beskrivs som okänd. Aktivitetsregler,
+layout och rörelse behålls, och inga uppdrag eller leverantörer startas av visningen.
+
 > **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).
 
 **Uppdaterad 2026-11-07.** Sektionen beskriver vad som körs och finns, och uppdateras i samma PR som ändringen; den får aldrig beskriva något som inte längre finns. Planen, alltså vad som väntar på vem och nästa steg, står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).

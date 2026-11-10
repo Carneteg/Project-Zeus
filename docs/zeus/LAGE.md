@@ -1,19 +1,28 @@
 # Läget och planen för Zeus
 
-## PR-kö: #708 slutförd, tio arbeten parkerade, #694 bereds — 2026-11-10
+## PR-kö: #708 och #694 mergade, #648 slutförs — 2026-11-10
 
-#708 är mergad som `e0551d6` med gröna kontroller. Där finns 281-kvittot,
-aktuell driftsanning och parkeringsregistret. Därefter stängdes #676, #673,
-#660, #565, #562, #558, #557, #556, #555 och #552 utan merge, först efter att
-raderna fanns på main. Originalgrenarna/heads är verifierade och behållna.
-[IDEKO.md](IDEKO.md) är kvarvarande arbetes kanoniska register.
+#694 är mergad som `b459f7b` efter alla gröna obligatoriska kontroller på
+`8a5dae5`. Textutredningar har en avgränsad läs-/rapportväg med nekande
+verktygsdispatch; vanliga uppdrags approvalgrindar består. Intern verifiering:
+15 riktade prov, 1 189 Pythonprov (15 befintliga skips), 985 molnprov, tre
+fångade mutationer och verklig omvänd patch i isolerad tempkopia. Ingen gammal
+approval ändrades och inget uppdrag återstartades; molnet förblir pausat.
+Kvitto #143/6775807502. Worker hämtar main vid nästa ordinarie start;
+lyckat liveincidentutfall påstås inte.
 
-Fem PR:er är öppna: #694, #648, #703, #697 och #696. Codex slutför #694 nu,
-därefter #648 och #703 en i taget. Textutredarens nya rapportspärr har 15/15
-riktade prov, 1 189 Pythonprov (15 befintliga skips), 985 molnprov och tre
-fångade minnesmutationer; nästa vanliga uppdrags approvalgrind är bevarad.
-Inga gamla approvals besvaras och ingen utredning startas om. Molnet är pausat.
-#697/#696 tas till ägaren först när bara konkret beslut återstår.
+#708 är mergad som `e0551d6` med 281-kvitto och parkeringsregister. Därefter
+stängdes #676, #673, #660, #565, #562, #558, #557, #556, #555 och #552 utan
+merge. [IDEKO.md](IDEKO.md) innehåller återstående arbete och bevarade grenar.
+
+Fyra PR:er är öppna: #648, #703, #697 och #696. Codex slutför nu #648,
+därefter #703 en i taget. #648 synkas med aktuell main utan att återinföra
+äldre obligatorisk AI-ACK; #681 gäller, intern verifiering märks som intern.
+Statusvyn skiljer ägarväntan, avbrott och okända källor från tomgång och
+kallar begränsad historik för just begränsad historik. Inga API-prov,
+omstarter eller backendändringar görs av vyn. Slut-CI och faktisk publicering
+verifieras före slutkvitto. #697/#696 bereds tills bara ägarbeslut återstår.
+Ingen ny PR öppnas över taket.
 
 ## 18-rapport, #720 och 281 verifierade; PR-kön städas — 2026-11-10
 
