@@ -15,7 +15,7 @@ function ckBildUppdatera(d){
 }
 function ckArbetsAntalText(d){
  const b=ckBild(d),n=b.confirmedActiveCount;
- return b.activeCount===null?(n?'Minst '+n+' uppdrag arbetar':'Arbete: okänt'):n?n+' uppdrag arbetar':b.unknownCount?'Ingen färsk arbetssignal':'Redo';
+ return b.activeCount===null?(n?'Minst '+n+' uppdrag arbetar':'Arbete: okänt'):n?n+' uppdrag arbetar':b.unknownCount?'Ingen färsk arbetssignal':'Inget aktivt jobb';
 }
 function ckAktivaKorningar(d){
  return ckBild(d).tasks.filter(t=>t.active).map(t=>({...t,lev:t.provider,modell:t.model,via:t.role,task_id:t.taskId,project_id:t.projectId,startad_at:t.signalAt?new Date(t.signalAt).toISOString():null}));

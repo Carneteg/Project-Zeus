@@ -1,10 +1,29 @@
 # Project Zeus
 
+> **Audit, 283 i drift / veckopunkt 4:** externa rapporter får en separat
+> kontrollidentitet i vyn. Historiska poster och deras källa bevaras, medan
+> fem inbyggda kontroller förblir exakt fem. [Risk och prov](docs/reviews/AUDIT-283-2026-11-10.md).
+
+> **Dokumentprioritet, kandidat 2026-11-10:** djup repoinsamling läser textdokument i
+> `docs/` före övrig kod inom samma tecken-/filgränser. Dokument som inte ryms
+> fullständigt ger ett synligt läshinder. Det rättar ett verifierat fall där
+> Polymorphics kod fyllde gränsen innan ägarens utvecklingsunderlag lästes.
+> En sparad repokopia är fortfarande inte ett bevis på modelläsning.
+
+> **Baslinjer och ägarunderlag, kandidat 2026-11-09:** rapportanrop väljer uttryckligen
+> `finish_task` och ber om högst 12 000 tecken med bibehållet schema. Ägarfiler läses
+> i överlappande delar i stället för att kapas efter 12 000 tecken. För stora
+> ägarunderlag blir ett uttryckligt läshinder. [Prov och införande](docs/reviews/BASLINJE-AGARUNDERLAG-2026-11-09.md).
+
 > **Aktuella roller:** Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
 > Andra modeller får avgränsade uppdrag med verifierad mottagning och en skrivägare per fil.
 > Claude gör läsgranskningar när de beställs; inga äldre rolltexter startar stående pass.
 > [Riskbaserad kvalitet](docs/zeus/KVALITET.md) enligt #681 gäller: AI-granskning är frivillig,
 > intern verifiering märks som intern och befintliga säkerhets-, budget- och ägargrindar består.
+
+## Objektivt modellval och rättvis kö — 278–281 installerade, liveacceptans återstår
+
+Ägarens P1-uppdrag 2026-11-09 genomförs i befintlig Växel, byggkö och Cockpit. Kandidaten jämför verifierad rollförmåga, godkänd kvalitet, förväntad kostnad och belastning samt sparar urvalsskäl. Migrationerna 278–281 är nu verifierade i drift. 279/280 passerade 82/82 efterprov vardera och 281 14/14, med oförändrade advisors; molnet är fortsatt pausat. [Driftkvitto 281](docs/reviews/MIGRATION-281-DRIFT-2026-11-10.md). Tidigare gemensamma självtestbatcher stoppade före apply och ersattes av de verifierade, rollbackbundna proven. [Avgränsad rättning och provbevis](docs/reviews/279-PERFORMANCE-2026-11-10.md). Slutbeviset med tre samtidiga uppdrag på två leverantörer återstår. [Ändringar, testbevis och införandegrindar](docs/reviews/MODELLFORDELNING-PARALLELLITET-2026-11-09.md).
 
 ## GitHub-länkintag och selektivt återbruk — under utveckling
 
@@ -22,6 +41,12 @@ ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
 > betyder inte verifierad leverans. Saknat underlag ger VÄNTA utan ett blint modellförsök.
 > Se [driftkvittot](docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md). #692 är mergad; DB273–276 och Växeln23 är installerade;
 > #652:s revisionsavvikelse är öppen. Ägaren har nu beställt merge/drift av kontrollerade leveranser.
+
+> **Textutredning 261, begränsad rapportväg:** incidentutredaren lämnar rapporten i
+> `finish_task.summary` och begränsas till anteckning, befintlig webbläsning och redan behörighetsbundna
+> repoläsningar. Filskrivning, shell och kontrollplansändringar nekas före godkännandehanteringen,
+> även om inget merge-underlag finns. Vanliga uppdrags filgodkännanden är oförändrade.
+> Befintliga beslutskort stängs inte av rättningen. Molnarbetaren hämtar main vid nästa ordinarie start; liveutfallet för en verklig utredning är ännu inte omprovat.
 
 > **Leverantörsfel, installerad rättning 2026-11-09:** Växeln bevarar saldofel (402), nyckelfel
 > (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
@@ -44,6 +69,13 @@ redovisar tester, kodparitet och den inloggade ägarvyns verifieringsbegränsnin
 Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
 
 ## Läget just nu
+
+**Cockpitens status (byggd, ej publicerad):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
+uppdragskö. Agenthändelser visas med begripliga namn; osäker kostnad beskrivs utan att antyda återbetalning.
+Codex slutför rättningen från Tobias skärmbild enligt aktuell PR-köorder; slut-CI och publicering följs.
+Leverantörskartan säger nu "Inga anrop visas" för tomt historikunderlag och "Inget aktivt jobb" vid känd
+tomgång. Det är inte ett test av API-tillgång; okänd månadskostnad beskrivs som okänd. Aktivitetsregler,
+layout och rörelse behålls, och inga uppdrag eller leverantörer startas av visningen.
 
 > **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).
 

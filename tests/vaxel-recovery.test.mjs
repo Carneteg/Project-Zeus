@@ -1,3 +1,19 @@
+const SYNTHETIC_ROUTING_KEYS=['anthropic','mistral','gemini_vertex_eu','openai','jev','moonshot','deepseek','xiaomi_mimo'].map(kind=>({id:'synthetic-'+kind,kind,status:'fungerar',senast_kontrollerad:null,nyckel_satt_den:'2020-01-01T00:00:00Z'}));
+
+// Existing accounting/recovery scenarios receive explicit routing evidence.
+// The dedicated selection HTTP suite tests absent, stale and failed evidence.
+function selectionFixture(url,init) {
+  const u=new URL(url);
+  if(u.origin !== 'https://db.invalid') return null;
+  if(u.pathname.endsWith('/zeus_secrets')&&u.searchParams.get('limit')==='1')return Response.json(SYNTHETIC_ROUTING_KEYS.filter(k=>k.kind===u.searchParams.get('kind')?.slice(3)));
+  if(u.pathname.endsWith('/agent_events') && init.method === 'POST') return new Response(null,{status:201});
+  if(init.method || !u.pathname.endsWith('/zeus_vaxel_log') || !u.searchParams.has('limit')) return null;
+  if(u.searchParams.get('status') === 'eq.reserverad') return Response.json([]);
+  const eq=k=>u.searchParams.get(k)?.slice(3);
+  return Response.json([{id:'synthetic-capability',workspace_id:eq('workspace_id'),provider:eq('provider'),
+    model:eq('model'),klass:eq('klass'),status:'klar',created_at:new Date().toISOString(),
+    tokens_out:2,kostnad_sek:0.01,godkand:null}]);
+}
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK} from '../supabase/functions/vaxel/recovery.ts';
@@ -26,6 +42,7 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
   test(`actual Edge recovery: ${scenario}`,async()=>{
     const probe=scenario.startsWith('probe'),locked=scenario.startsWith('locked');let providerCalls=0,gates=0,consumes=0;const rows=[],reports=[],completed=[],sent=[],transfers=[],aborted=[];
     globalThis.fetch=async(url,init={})=>{
+      const selection=selectionFixture(url,init);if(selection)return selection;
       const u=new URL(url),path=u.pathname.split('/').pop(),b=init.body?JSON.parse(init.body):{};
       if(u.origin!=='https://db.invalid'){
         providerCalls++;sent.push(b);
@@ -60,11 +77,11 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
       }
       const data={zeus_installningar:[{nyckel:RECOVERY_SETTING,varde:scenario!=='probe-disabled'}],
         zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:['anthropic','mistral']}],
-        zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_model_locks:[],zeus_secrets:[],
+        zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_model_locks:[],zeus_secrets:SYNTHETIC_ROUTING_KEYS,
         zeus_byggorder:locked?[{status:'byggs',bygg_leverantor:'anthropic',bygg_modell:'test-model'}]:[],zeus_utredning:[],
         zeus_routing:scenario==='probe-route-removed'?[]:[{ordning:1,provider:'anthropic',model:'test-model'},{ordning:2,provider:'mistral',model:'second-model'}],
         zeus_model_prices_idag:[{provider:'anthropic',model:'test-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30},{provider:'mistral',model:'second-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30}],
-        zeus_providers:[{id:'anthropic'},{id:'mistral'}],zeus_edge_read_secret:'synthetic'};
+        zeus_providers:[{id:'anthropic'},{id:'mistral'}],zeus_edge_read_secret_bunden:'synthetic'};
       assert.ok(path in data,path);return Response.json(data[path]);
     };
     const request={contract_version:2,workspace:'zeus',klass:locked?'koda-liten':'skriva',...(locked?{task_id:id}:{}),trace_id:'recovery-test',prompt_version:'test',exekverare:'test',idempotency_key:'same-task-step',request:{max_tokens:100,messages:[{role:'user',content:'original work state and findings'}]},...(probe?{recovery_probe_id:id}:{})};
