@@ -52,7 +52,7 @@ import {
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, type Assessment } from "./selection.ts";
 import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, type RecoveryClaim } from "./recovery.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
-import { definiteProviderRefusal, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
+import { definiteProviderRefusal, providerErrorSummary, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
 import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, jevReservationSek, type JevSchema,
   jevState, jevStorlekHinder, jevStyrkontrakt, jevSvar, schemaSha256, validateBeslutsschema } from "./jev.ts";
 import { AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC, availabilityMode, freshPriceSnapshot, policyFingerprint, providerAvailability, routeAttestation, verifiedReceipt } from "./availability.ts";
@@ -111,7 +111,7 @@ async function settleResearch(anropId: string, route: Route, steg: number, statu
   const avrakning = researchAvrakning(status, data, snapshot);
   const latency_ms = Date.now() - started;
   if (avrakning.status === "fel") {
-    const fel = `${route.model}: HTTP ${status} ${(data?.error as { type?: string })?.type ?? ""}`.trim();
+    const fel = providerErrorSummary(route.model, status, data);
     await finish(anropId, { ...avrakning, latency_ms, fel });
     return json(502, errorBody("leverantor_fel", fel, trace, anropId, hoppade));
   }
@@ -695,7 +695,7 @@ Deno.serve(async (req: Request) => {
           return await settleResearch(anropId, route, steg, status, data, snapshot!, started, r, hoppade, trace);
         }
         if (!res.ok) {
-          lastError = `${route.model}: HTTP ${res.status} ${data?.error?.type ?? data?.type ?? ""}`.trim();
+          lastError = providerErrorSummary(route.model, res.status, data);
           lastProviderFailure = !lasStor && !typat
             ? providerFailure(status, data, route, utredningLock(utredningar) !== null) : null;
           // A 5xx can follow execution and billing. Preserve its reservation;
