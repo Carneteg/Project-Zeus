@@ -28,6 +28,12 @@ En roll som saknar bemanning utförs inte. Ta inte en roll du inte har.
 
 Den som startar ett uppdrag äger det tills det är klart. Det lämnas över bara uttryckligen, med mottagarens bekräftelse i #143. En modell som får en roll tar först över de öppna uppdragen för rollen i #143 och `LAGE.md`, innan något nytt påbörjas.
 
+## Högst tre öppna PR:er
+
+Högst 3 PR:er som agenter har öppnat får vara öppna samtidigt i repot. Kvitto-PR:er som driftflödet skapar automatiskt räknas inte. Är taket nått: slutför eller stäng en befintlig PR innan en ny öppnas, även om ägaren ber om något nytt; lägg det nya i idékön. En PR utan aktivitet i 2 dygn tas upp med ägaren med ett förslag: slutför eller stäng. Att stänga en PR är inte att kasta arbete; grenen finns kvar och kan öppnas igen.
+
+En PR som stängs utan merge läggs alltid som en rad i `docs/zeus/IDEKO.md` innan den stängs: länk till PR:en, grenens namn, vad som återstod och varför den stängdes, med status `parkerad`. Idékön är den enda listan över det som är kvar; ingen stängd PR får finnas bara i GitHub. En parkerad punkt återupptas bara med ägarens ja, och då öppnas den gamla grenen igen i stället för att arbetet görs om.
+
 ## Definition av klart
 
 Ett uppdrag är klart först när allt nedan stämmer. Grön CI eller öppen PR är inte klart.
