@@ -14,14 +14,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {
     ".github/workflows/zeus-build-live.yml": {
-        "blob": "b8e2baebc04d22ad172a82fb2c1720802920a8bc",
+        # Publiceringen av typ 'zeus' går via appen Zeus byggare (vars.ZEUS_BYGGARE_APP_ID och nyckeln),
+        # bara i publiceringssteget; den tidigare separata skrivtoken-hemligheten fanns aldrig i miljön.
+        "blob": "bce2e1227814304c3ad19814dffe8857f95e6087",
         "jobs": {
             "prepare": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_PRODUKTER_TOKEN"},
             "agent": {"SUPABASE_SERVICE_ROLE_KEY"},
             "publish": {
                 "SUPABASE_SERVICE_ROLE_KEY",
                 "ZEUS_PRODUKTER_TOKEN",
-                "ZEUS_PUBLISH_GIT_TOKEN",
+                "ZEUS_BYGGARE_APP_KEY",
             },
             "reconcile": {"SUPABASE_SERVICE_ROLE_KEY"},
         },
@@ -31,7 +33,7 @@ WORKFLOWS = {
             ("agent", 6, "SUPABASE_SERVICE_ROLE_KEY"),
             ("publish", 7, "SUPABASE_SERVICE_ROLE_KEY"),
             ("publish", 7, "ZEUS_PRODUKTER_TOKEN"),
-            ("publish", 7, "ZEUS_PUBLISH_GIT_TOKEN"),
+            ("publish", 7, "ZEUS_BYGGARE_APP_KEY"),
             ("reconcile", 4, "SUPABASE_SERVICE_ROLE_KEY"),
             ("reconcile", 5, "SUPABASE_SERVICE_ROLE_KEY"),
         ],

@@ -11,6 +11,7 @@ import {
   arFelkuvert, researchAvrakning, orderLock, utredningLock, kaskadSkip, lasStorRoutes, LAS_STOR_LEVERANTOR,
 } from "./core.ts";
 import { IMPLEMENTERADE, OPENAI_FORMAT } from "./contract.ts";
+import { providerFailure, providerFailureReply } from "./provider_failure.ts";
 
 const here = new URL(".", import.meta.url);
 const readJson = async (rel: string, base: URL = here) => JSON.parse(await Deno.readTextFile(new URL(rel, base)));
@@ -19,6 +20,15 @@ const ajv = new Ajv2020({ allErrors: true, strict: false });
 const requestSchema = ajv.compile(await readJson("schemas/request.schema.json"));
 const responseSchema = ajv.compile(await readJson("schemas/response.schema.json"));
 const errorSchema = ajv.compile(await readJson("schemas/error.schema.json"));
+
+Deno.test("provider refusal error metadata follows the shared error contract", () => {
+  for (const status of [401, 402, 403, 429]) {
+    const failure = providerFailure(status, {}, { ordning: 1, provider: "mistral", model: "test-model" }, true)!;
+    const reply = providerFailureReply(failure, "safe summary", "trace", null, []);
+    assert(errorSchema(reply.body), JSON.stringify(errorSchema.errors));
+    assert(!errorSchema({ ...reply.body, leverantorsfel: { ...failure, raw_body: "never forward" } }));
+  }
+});
 
 Deno.test("växelns validering håller med kontraktet om alla anropsexempel", async () => {
   for await (const entry of Deno.readDir(examples)) {
@@ -366,11 +376,22 @@ Deno.test("228: växeln har ingen personuppgiftsspärr; spärren kan inte komma 
   assertEquals(validateRequest(bas), []);
   assert(validateRequest({ ...bas, utan_personuppgifter: true }).includes("okänt fält: utan_personuppgifter"));
   assertEquals(requestSchema({ ...bas, utan_personuppgifter: true }), false, "schemat nekar fältet");
-  // index.ts läser bara aktiva leverantörer, inte personuppgifter_ok, och kaskadSkip är det första provet i loopen.
+  // index.ts läser bara aktiva leverantörer, inte personuppgifter_ok. Även
+  // den versionsbundna nyckelläsningen ska ligga efter kaskadens grind.
   const src = await Deno.readTextFile(new URL("index.ts", here));
   assert(src.includes('zeus_providers?aktiv=is.true&select=id"'));
-  const steg = src.indexOf("const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);");
-  assert(steg > 0 && steg < src.indexOf('db("rpc/zeus_edge_read_secret"'), "kaskadSkip prövas i varje steg före nyckeln");
+  const gate = "const reason = kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);";
+  const guardedKeyReads = (source: string) => {
+    const steg = source.indexOf(gate);
+    const reads = [...source.matchAll(/db\("rpc\/zeus_edge_read_secret(?:_bunden)?"/g)];
+    return steg > 0 && reads.length > 0 && reads.every((read) => read.index > steg);
+  };
+  assert(guardedKeyReads(src), "kaskadSkip prövas i varje steg före samtliga nyckelläsningar");
+  assert(src.includes('db("rpc/zeus_edge_read_secret_bunden"'), "aktuell nyckelversion binds serverledes");
+  assert(!guardedKeyReads(src.replace(gate, "")), "saknad grind måste få provet att falla");
+  for (const rpc of ["zeus_edge_read_secret", "zeus_edge_read_secret_bunden"]) {
+    assert(!guardedKeyReads(`db("rpc/${rpc}");\n${src}`), "tidig nyckelläsning måste få provet att falla");
+  }
   assert(!/skipReason\(/.test(src), "index.ts använder kaskadSkip, inte en egen kopia");
 });
 
@@ -746,3 +767,4 @@ Deno.test("261: en utredning är låst till databasens val, före orderns och ar
   const plan = planRoutes([AN], utredningLock([{ leverantor: "openai", modell: "m" }]), 0, false);
   assertEquals(plan.map((x) => x.provider), ["openai"]);
 });
+

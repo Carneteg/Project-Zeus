@@ -1,0 +1,7 @@
+# This endpoint validates GitHub OIDC itself; Supabase user JWTs are not machine credentials.
+[functions.drift-lasare]
+verify_jwt = false
+
+# Isolated OIDC spending identity; never accepts the read-only workflow identity.
+[functions.pr-granskare]
+verify_jwt = false

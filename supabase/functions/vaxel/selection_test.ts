@@ -1,0 +1,64 @@
+
+import assert from 'node:assert/strict';
+import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, type Evidence, timestampMicros} from './selection.ts';
+const now=new Date('2026-11-09T12:00:00Z');
+const request={max_tokens:100,messages:[{role:'user',content:'test'}]};
+const route=(provider: string,ordning=1)=>({provider,model:'model',ordning});
+const price=(r: ReturnType<typeof route>)=>({...r,aktiv:true,sek_per_mtok_in:1,sek_per_mtok_out:1});
+const receipt=(r: ReturnType<typeof route>)=>({...r,id:'proof',workspace_id:'ws',klass:'skriva',status:'klar',created_at:now.toISOString(),tokens_out:1,kostnad_sek:1,godkand:null});
+const candidate=(r: ReturnType<typeof route>,patch: Partial<Evidence>={})=>({route:r,assessment:assess(r,price(r),{history:[receipt(r)],active:0,blocker:null,...patch},request,'ws','skriva',now)});
+Deno.test('permuting providers and ordning cannot change winner; cost then load decide',()=>{
+  const a=candidate(route('anthropic',1)),b=candidate(route('mistral',99));
+  b.assessment.expected_cost_sek=b.assessment.expected_cost_sek!/2;
+  assert.equal(rank([a,b],'task')[0],b);
+  assert.equal(rank([b,a],'task')[0],b);
+  a.route.ordning=0;b.route.ordning=100000;
+  assert.equal(rank([a,b],'task')[0],b);
+  a.assessment.expected_cost_sek=b.assessment.expected_cost_sek;a.assessment.active=1;
+  assert.equal(rank([a,b],'task')[0],b);
+});
+Deno.test('equal score tie break is stable per operation and not always Claude',()=>{
+  const a=candidate(route('anthropic')),b=candidate(route('mistral'));
+  const winners=new Set();
+  for(let i=0;i<100;i++) {
+    const seed=`task-${i}`,one=rank([a,b],seed)[0];
+    assert.equal(rank([b,a],seed)[0],one);winners.add(one.route.provider);
+  }
+  assert.equal(winners.size,2);
+});
+Deno.test('incompatible, unavailable, unknown evidence and malformed cost never win',()=>{
+  for(const blocker of ['missing_tools','connection_unavailable','evidence_read_failed']) {
+    const bad=candidate(route('anthropic'),{blocker});assert.equal(rank([bad],'task').length,0);
+  }
+  const r=route('mistral');
+  for(const cost of [null,NaN,Infinity,-1,'','NaN']) {
+    const a=assess(r,{...price(r),sek_per_mtok_in:cost},{history:[receipt(r)],active:0,blocker:null},request,'ws','skriva',now);
+    assert.equal(a.eligible,false);
+  }
+});
+Deno.test('a key or completion alone is not fresh role capability or approved quality',()=>{
+  const r=route('anthropic');
+  for(const patch of [{workspace_id:'other'},{klass:'granska'},{provider:'mistral'},{status:'reserverad'},
+    {created_at:new Date(now.getTime()-CAPABILITY_MAX_AGE_MS).toISOString()},
+    {created_at:new Date(now.getTime()+1).toISOString()},{kostnad_sek:null},{tokens_out:0}]) {
+    assert.equal(candidate(r,{history:[{...receipt(r),...patch}]}).assessment.eligible,false);
+  }
+  const a=candidate(r).assessment;assert.equal(a.approved,0);assert.equal(a.acceptance_probability,0.5);
+  const good=candidate(r,{history:[{...receipt(r),godkand:true}]}).assessment;
+  assert.ok(good.expected_cost_sek!<a.expected_cost_sek!);
+});
+Deno.test('load read failure and truncation fail closed; no partial snapshot treated idle',async()=>{
+  const r=route('mistral');
+  for(const db of [async()=>{throw new Error('no')},async (path: string)=>path.includes('limit=1001')?Array(1001).fill({id:'x'}):[receipt(r)]]) {
+    const e=await evidence(db,r,'ws','skriva');assert.equal(e.blocker,'evidence_read_failed');
+  }
+});
+
+Deno.test('key epochs preserve microseconds and do not renew previous-key capability',()=>{
+ const r=route('mistral'),old={...receipt(r),created_at:'2026-11-09T11:00:00.123456Z'};
+ assert.ok(timestampMicros(old.created_at)!<timestampMicros('2026-11-09T11:00:00.123457+00:00')!);
+ assert.equal(timestampMicros(old.created_at),timestampMicros('2026-11-09 12:00:00.123456+01'));
+ const a=candidate(r,{history:[old],capability_not_before:'2026-11-09T11:00:00.123457Z'}).assessment;
+ assert.equal(a.eligible,false);
+ assert.equal(candidate(r,{history:[old],capability_not_before:old.created_at}).assessment.eligible,true);
+});

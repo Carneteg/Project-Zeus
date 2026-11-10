@@ -1,0 +1,1234 @@
+{
+  "base": "2bd7038d826e2489321dc5b997ef54835407cc50",
+  "pull_requests": [
+    {
+      "pr": 680,
+      "head": "8eb5b070052c264852a8691c51503931515ed352",
+      "draft": true,
+      "checks": [
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42578536163/job/129031616586"
+        },
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/129025987833"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42576711644/job/129025948957"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42576711644/job/129025948846"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42576711644/job/129025948764"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42576711644/job/129025948369"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42576709170/job/129025941534"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/2RjgqFF6wgihyALK4SaQPLn18i1h"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/6diJCdqNgmZ4B3zqsJjZJy5sZb17"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/5ggRyjSLv29wmQCRipoQ9oaGAUHi"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 677,
+      "head": "eaf71a2519b5fae60df0d09df2200258957beaa9",
+      "draft": false,
+      "checks": [],
+      "statuses": {
+        "statuses": []
+      }
+    },
+    {
+      "pr": 676,
+      "head": "39f2dcadbbb5c8735760383a5177a6501b7c08c2",
+      "draft": true,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128900836845"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42536166216/job/128900832105"
+        },
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42536166214/job/128900830626"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42536166244/job/128900830566"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42536166244/job/128900830561"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42536166244/job/128900830549"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42536166244/job/128900830345"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/G4QdbXVbiduCGpn1etwH99AVbEwR"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/BA4CdHLGjFZHHRC8qU9pHZSntW4C"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/BPEwfdSJSPSAjbHGnkLvivkMW2Mw"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 675,
+      "head": "a19975ec421d372783d65212c0edc17ec6fff918",
+      "draft": false,
+      "checks": [
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42568071068/job/128998889417"
+        },
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128992889098"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42566104138/job/128992836579"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42566104138/job/128992836577"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42566104138/job/128992836574"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42566104138/job/128992836264"
+        },
+        {
+          "name": "preflight",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42566104139/job/128992836225"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42566101690/job/128992831859"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/83ouHjRB9yJeWp1RW8FPjZh7ruPg"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/2bNd5wQ6Q3zHyC6P5VM1YsKjaqzs"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/5YjJWvKu3aaLyHcPKoUkjaBEcEvw"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 673,
+      "head": "572427cf87a9bf2fac5fa03212bb1300b1945ec6",
+      "draft": true,
+      "checks": [
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42554067027/job/128955752861"
+        },
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128955456643"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42553953793/job/128955420240"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42553953793/job/128955420098"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42553953793/job/128955419955"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42553953793/job/128955419864"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42553949419/job/128955408730"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/AoHRMyEnk3FEFVHZfwjyvmRHZ2oD"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/4GCfrsjVVAFcVqtwtyeE8Zo7idS4"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/7YmNz1LJfZ1y8CvhE5fn1wkbPqeC"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 672,
+      "head": "1f3b55eb52cef21bf5ad39fa35c1beec9f93fdbb",
+      "draft": true,
+      "checks": [
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42501359765/job/128794640122"
+        },
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128794639126"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42501357478/job/128794623416"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42501357597/job/128794600106"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42501357597/job/128794600017"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42501357597/job/128794599956"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42501357597/job/128794599833"
+        },
+        {
+          "name": "preflight",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42501357622/job/128794599732"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/EjvLbfNZ94ZWmMh2PwmwzfT9fLJR"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/Eg6dU5RxjQ3VUwugWsCJ1fsnhKdU"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/9P9JNY42gimiJurudnhDtCKHQAWD"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 669,
+      "head": "a646102771f288ef2350521c14cf116c10cb264c",
+      "draft": false,
+      "checks": [
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42575014250/job/129020655299"
+        },
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/129020520463"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42574956032/job/129020480248"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42574956032/job/129020480113"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42574956032/job/129020480068"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42574956032/job/129020480050"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42574954049/job/129020476033"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/9MJYi5Pnu5BDbmfoTWRBaxeZwd4H"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/3VPK6Bvrr29SAiBjwv4uHBVT5ELP"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/H8E9dJeg8Qk43WErcCzVgrRZ3aJx"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 662,
+      "head": "120ce1825d7c58ed23825231271dc3ded2da758f",
+      "draft": false,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128755807115"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42488583921/job/128755793275"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42488585870/job/128755772770"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42488585870/job/128755772746"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42488585870/job/128755772670"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42488585870/job/128755772535"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/Rz3tX6ev3HFrwX1QknUBeppa5FdD"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/BsJXPSPYgjfExbgT9azLgHBPigoK"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/Aw7RpEBeNpYEHSzd1guDnDvUXfon"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 660,
+      "head": "c2d10b89a4eb3b22f95a13aec473b21f630f35fd",
+      "draft": false,
+      "checks": [
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42567417201/job/128996861513"
+        },
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128996672685"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42567341581/job/128996670190"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42567343523/job/128996633733"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42567343523/job/128996633596"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42567343523/job/128996633557"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42567343523/job/128996633315"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/44MJCpuPFJL5EPizFHUsZxfFWS1f"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/6qvUKds8FWYQL2WPgJdSNsQjQg2g"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/4SeG7nUjxBcpgbn1QeSNKa5onqET"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 651,
+      "head": "fabd6d2392eb9dae4fcc75b544140377a8667e5d",
+      "draft": false,
+      "checks": [
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42449954311/job/128636858760"
+        },
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128636843797"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42449955707/job/128636831781"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42449955707/job/128636831695"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42449955707/job/128636831637"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42449955707/job/128636831498"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/CMbo5kxqgrj2uaqVK7Z3sdDC7stp"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/9VLkXayZjkBPSP74MAG15SdbHj7u"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/CzYzC3yVTti4rx7v9EDvjQQrmLys"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 650,
+      "head": "989c3ca812654020132c3679517dec46958c4db0",
+      "draft": false,
+      "checks": [
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42531284534/job/128885821908"
+        },
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128885695091"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42531232075/job/128885656538"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42531232075/job/128885656471"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42531232075/job/128885656430"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42531232075/job/128885656335"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42531229994/job/128885651757"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/6MneEXPsEaLfu8AtcVn8L68GjSPQ"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/HeAEPcyQHNLFRJdKXCWk2kff1DgZ"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/HVQ4ELuQWGqZPkPcUqihE9m2GY9r"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 649,
+      "head": "b79967e945c23e2e4331e33afe00e60b6ad8a39a",
+      "draft": false,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128563250287"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42425647125/job/128563226764"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42425647125/job/128563226748"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42425647125/job/128563226698"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42425647125/job/128563226576"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42425644620/job/128563220489"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/7CD5ADe8n9wCMyXArWvi3X1vcb6S"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/FjY9fMxqMCzeouZ1uXp6uKacyrUp"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/8ZbKbQGRc4ZDxLrUwCFBPF1HnQrm"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 648,
+      "head": "0e4af065efeefcc0b4f3a326e77281f7d65db696",
+      "draft": false,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128578047873"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42430463346/job/128578036122"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42430466335/job/128578015426"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42430466335/job/128578015321"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42430466335/job/128578015281"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42430466335/job/128578015157"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/FhSSuDZkF1Yks2FeaLGg3GxcDV4g"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/7wJ1NNSBao6ZnrZzk1KXhxsArL2G"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/HonvAycJu4oHkMr7jS7CUqd2MCAh"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 645,
+      "head": "0684b03435a8d3b753214d0d1d0f86cd352963c7",
+      "draft": false,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128534765067"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42416204587/job/128534756878"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42416206179/job/128534738240"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42416206179/job/128534738228"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42416206179/job/128534738187"
+        },
+        {
+          "name": "preflight",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42416206271/job/128534738089"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42416206179/job/128534738003"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/CxSmhqpVPp8ZUS3hmunfnjC6Vpjf"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/DVW4QrFaFRcEoT9dGgp84D9RSkhp"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/76chKbuEafh7vT2CkuihFnfwn71t"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 567,
+      "head": "802e48cd2bbdf7b479c0f8f21f3070a44d07bf86",
+      "draft": false,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/127776756056"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42183018888/job/127776751635"
+        },
+        {
+          "name": "preflight",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42183018829/job/127776750018"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42183018802/job/127776750004"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42183018802/job/127776749966"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42183018802/job/127776749914"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42183018802/job/127776749632"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/3Lsf3KdKtYDKD2Y38Gp8TdbUYprg"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/Ht4THwCuvtSeeGURkmNeTKBM6SKs"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/G2EXwq1Z7u1KU3NHncukJxniCouH"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 565,
+      "head": "c6670532cdf2d29679b50c4a3529a45bca24c681",
+      "draft": false,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/127786316064"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42185976014/job/127786284251"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42185976014/job/127786284227"
+        },
+        {
+          "name": "preflight",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42185976015/job/127786284150"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42185976014/job/127786284043"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42185976014/job/127786283779"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42185972790/job/127786275105"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/EaCyeVzi6nSp7rGY5v8symZMezxg"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/7ddSisxH8Fhh1znfQXEiZzJi3V6F"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/4jn91QjTbom7XvLH4aPCeezcEih6"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 562,
+      "head": "7a7a9f41e86a58807889ff94a955ca937c570b83",
+      "draft": false,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/127782840311"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42184896881/job/127782802498"
+        },
+        {
+          "name": "preflight",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42184896809/job/127782802462"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42184896881/job/127782802456"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42184896881/job/127782802342"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42184896881/job/127782801971"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42184894642/job/127782796648"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/FicyCVZiDYj6EGWgNups9ge5te8b"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/2yUEh6agVTGUFZ2s79NRixtVeLE4"
+          },
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/2DcUSQsfT2fK91DsrXFdumwDvgDL"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 559,
+      "head": "6da821b17da84c638dfb21c2066e0d8d4c039abe",
+      "draft": true,
+      "checks": [
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42501034343/job/128793622783"
+        },
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/128793136050"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42500864986/job/128793096893"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/DDVXP3rfFy2vc7Wva9abbcBBc3vG"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/2DNigF7p6bmucqNArNUzxFoca2xK"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/8nvwNjr2qd1CKAudazVJxtECpUWf"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 558,
+      "head": "aee7871286dcaeb4a9cb40911326c888d4fb0f3c",
+      "draft": true,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/127446745101"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/BpzAca6882imQXbJ5fZGQ8mTPdeU"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/7BFxJftfu2nRp5AK95kiPss3cQXM"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/7fvHoXXU4xRQrTZq3NUvHLdyM6Jq"
+          }
+        ]
+      }
+    },
+    {
+      "pr": 557,
+      "head": "4110f8d3a4e6458536b10eda2268ce8b00b01edc",
+      "draft": true,
+      "checks": [
+        {
+          "name": "Vercel Preview Comments",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/runs/127514141720"
+        },
+        {
+          "name": "preflight",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42104058536/job/127514107837"
+        },
+        {
+          "name": "Migrationer och självtester (Postgres 16 med Supabase-stubbar)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42104058465/job/127514105462"
+        },
+        {
+          "name": "Växeln (Edge Function)",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42104058465/job/127514105399"
+        },
+        {
+          "name": "Kommandobryggans klienttester",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42104058465/job/127514105206"
+        },
+        {
+          "name": "Kontrakt, Sites, databas och worker",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42104058465/job/127514104675"
+        },
+        {
+          "name": "forhandsvisning",
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Carneteg/Project-Zeus/actions/runs/42104054951/job/127514097127"
+        }
+      ],
+      "statuses": {
+        "statuses": [
+          {
+            "context": "Vercel – project-zeus-sites-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-sites-admin/7hNfxuFAohV8Wu1Mvpb2iRH6vp6Y"
+          },
+          {
+            "context": "Vercel – project-zeus-ship",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-ship/6RbJw6HxpFwx1TsZarnz73R4eouC"
+          },
+          {
+            "context": "Vercel – project-zeus-admin",
+            "state": "success",
+            "target_url": "https://vercel.com/tobiascarneteg-5898s-projects/project-zeus-admin/B39rxuaHVf79ahvRLknQPsSQKXM5"
+          }
+        ]
+      }
+    }
+  ]
+}

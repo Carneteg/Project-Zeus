@@ -1,0 +1,604 @@
+{
+  "schema_version": 1,
+  "assessed_at": "2026-11-08",
+  "zeus_base": "3e21957268839326ec7ae2aa081fb59be3b81dec",
+  "status": "prepared_not_in_queue",
+  "runtime_execution": false,
+  "imports": 0,
+  "notes": [
+    "Metadata och angivna filer lästa skrivskyddat med GitHub-anslutningen; inget repo klonat.",
+    "Inte ett kvitto från Zeus byggare och inte tolv publicerade beslutskökort.",
+    "Rotlicenser är låsta till samma commit men filernas fulla licensomfång är inte importgodkänt.",
+    "Inga API-anrop till betalda modeller för kandidatbedömningen; chatt/anslutningar och CI har okänd kostnad."
+  ],
+  "cards": [
+    {
+      "id": "xstate",
+      "repo": "statelyai/xstate",
+      "repository_id": 42455934,
+      "sha": "975ba721932b5bc84f77c50a467ae6093e1392cf",
+      "need_id": "603-5-vystatus",
+      "relevant": true,
+      "level": "study",
+      "display_level": "Studera",
+      "need": "UI-status i #603 §5",
+      "reason": "Samma jobb får skilda statusar för aktivitet och leverans. Studera övergångs- och återläsningsprov.",
+      "files": [
+        {
+          "path": "packages/core/src/transition.ts",
+          "read": true,
+          "blob_sha": "5b76dfbfb65aa5497300fc9f53cf7166b69d797f",
+          "url": "https://github.com/statelyai/xstate/blob/975ba721932b5bc84f77c50a467ae6093e1392cf/packages/core/src/transition.ts"
+        },
+        {
+          "path": "packages/core/test/persistenceConformance.v6.test.ts",
+          "read": true,
+          "blob_sha": "0ccb0d8a9c7d579c5f223bee13a9e2a9c6ad7bd1",
+          "url": "https://github.com/statelyai/xstate/blob/975ba721932b5bc84f77c50a467ae6093e1392cf/packages/core/test/persistenceConformance.v6.test.ts"
+        }
+      ],
+      "license": {
+        "description": "MIT",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/statelyai/xstate/blob/975ba721932b5bc84f77c50a467ae6093e1392cf/LICENSE"
+      },
+      "overlap": [
+        "Zeus äger redan tillstånd i PostgreSQL; ersätter ingen nuvarande kod."
+      ],
+      "do_not_take": [
+        "Hela XState-runtime, actor-systemet och klientägt mandat"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Nytt TypeScript-beroende och konkurrerande tillståndsmaskin om det installeras.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "gorules-zen",
+      "repo": "gorules/zen",
+      "repository_id": 621008232,
+      "sha": "ec108e8069d9eb3154e1856310cc1e8b6bcf4276",
+      "need_id": null,
+      "relevant": false,
+      "level": "study",
+      "display_level": "Studera (avvisad)",
+      "need": "Inget belagt öppet behov av en ny regelmotor",
+      "reason": "Inget öppet krav motiverar en ny JDM/Rust-regelmotor.",
+      "files": [
+        {
+          "path": "core/engine/src/decision.rs",
+          "read": true,
+          "blob_sha": "ed0a4af67528adc6bb8af16d9f21eedbb36269d6",
+          "url": "https://github.com/gorules/zen/blob/ec108e8069d9eb3154e1856310cc1e8b6bcf4276/core/engine/src/decision.rs"
+        }
+      ],
+      "license": {
+        "description": "MIT",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/gorules/zen/blob/ec108e8069d9eb3154e1856310cc1e8b6bcf4276/LICENSE"
+      },
+      "overlap": [
+        "Överlappar databasens deterministiska mandat-, budget- och policyprövning."
+      ],
+      "do_not_take": [
+        "Rust-motor, HTTP-noder, bindings och produktberoenden"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Egna paket och HTTP-krokar; inte en fristående modul.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "json-rules-engine",
+      "repo": "CacheControl/json-rules-engine",
+      "repository_id": 50392353,
+      "sha": "e1f1fda81bb384752531dc29a3817672df51d439",
+      "need_id": null,
+      "relevant": false,
+      "level": "study",
+      "display_level": "Studera (avvisad)",
+      "need": "Inget belagt öppet behov av en ny regelmotor",
+      "reason": "Regelmotor efterfrågas inte i ett verifierat öppet krav.",
+      "files": [
+        {
+          "path": "src/engine.js",
+          "read": true,
+          "blob_sha": "4cb8751e08050e860091c7fb69123f045c510b29",
+          "url": "https://github.com/CacheControl/json-rules-engine/blob/e1f1fda81bb384752531dc29a3817672df51d439/src/engine.js"
+        },
+        {
+          "path": "package.json",
+          "read": true,
+          "blob_sha": "cb74404228e078d553986284d8f24b6774f40d8e",
+          "url": "https://github.com/CacheControl/json-rules-engine/blob/e1f1fda81bb384752531dc29a3817672df51d439/package.json"
+        }
+      ],
+      "license": {
+        "description": "ISC",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/CacheControl/json-rules-engine/blob/e1f1fda81bb384752531dc29a3817672df51d439/LICENSE"
+      },
+      "overlap": [
+        "Skulle lägga en andra policyväg bredvid PostgreSQL."
+      ],
+      "do_not_take": [
+        "Engine, fact-providers, npm-beroenden och publiceringsskript"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Egna paket och lifecycle-skript i manifestet; ingen BK-A-modul.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "open-saas",
+      "repo": "wasp-lang/open-saas",
+      "repository_id": 726082384,
+      "sha": "5f5dd77403b97952f6b3c3ff2131d1e9eea03f1f",
+      "need_id": "86-kundportal",
+      "relevant": true,
+      "level": "study",
+      "display_level": "Studera",
+      "need": "Kundportal och inloggning i #86",
+      "reason": "Studera struktur för kundportal och inloggning i poddprojektet, inte i Zeus kärna.",
+      "files": [
+        {
+          "path": "template/app/src/auth/auth.wasp.ts",
+          "read": true,
+          "blob_sha": "35dc6cfcfc3e81133f407db4ec8d50e7561842e6",
+          "url": "https://github.com/wasp-lang/open-saas/blob/5f5dd77403b97952f6b3c3ff2131d1e9eea03f1f/template/app/src/auth/auth.wasp.ts"
+        },
+        {
+          "path": "template/app/main.wasp.ts",
+          "read": true,
+          "blob_sha": "07f6adfb79af112ec432a048d734f706d6578ae8",
+          "url": "https://github.com/wasp-lang/open-saas/blob/5f5dd77403b97952f6b3c3ff2131d1e9eea03f1f/template/app/main.wasp.ts"
+        }
+      ],
+      "license": {
+        "description": "MIT",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/wasp-lang/open-saas/blob/5f5dd77403b97952f6b3c3ff2131d1e9eea03f1f/LICENSE"
+      },
+      "overlap": [
+        "Zeus har redan projektstyrning; inget verifierat kodbyte ännu."
+      ],
+      "do_not_take": [
+        "Wasp-runtime, autentiseringsbyte, Stripe, e-post och databasmodell"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "En hel Wasp/Prisma-app med drift- och migrationsansvar om den tas in.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "next-saas-stripe-starter",
+      "repo": "mickasmt/next-saas-stripe-starter",
+      "repository_id": 706545962,
+      "sha": "c6df229ae73c207e87356d5e592779c511a9b56d",
+      "need_id": "86-kundportal",
+      "relevant": true,
+      "level": "study",
+      "display_level": "Studera",
+      "need": "Kundportal och inloggning i #86",
+      "reason": "Alternativ referens för avgränsad kundportal. Betalmodulerna löser inte portalens fil-/granskningskrav.",
+      "files": [
+        {
+          "path": "modules/billing/sync.ts",
+          "read": true,
+          "blob_sha": "df5b68071f857c309eaa8b3ccd9678b3f87ddde9",
+          "url": "https://github.com/mickasmt/next-saas-stripe-starter/blob/c6df229ae73c207e87356d5e592779c511a9b56d/modules/billing/sync.ts"
+        },
+        {
+          "path": "modules/billing/pricing.ts",
+          "read": false,
+          "blob_sha": null,
+          "url": "https://github.com/mickasmt/next-saas-stripe-starter/blob/c6df229ae73c207e87356d5e592779c511a9b56d/modules/billing/pricing.ts"
+        },
+        {
+          "path": "package.json",
+          "read": true,
+          "blob_sha": "995136b00ab493d27ff4354afab762db99ab7866",
+          "url": "https://github.com/mickasmt/next-saas-stripe-starter/blob/c6df229ae73c207e87356d5e592779c511a9b56d/package.json"
+        }
+      ],
+      "license": {
+        "description": "MIT",
+        "status": "partial",
+        "path": "LICENSE.md",
+        "url": "https://github.com/mickasmt/next-saas-stripe-starter/blob/c6df229ae73c207e87356d5e592779c511a9b56d/LICENSE.md"
+      },
+      "overlap": [
+        "Befintlig betalnings- och kontohantering får inte ersättas utan separat behov."
+      ],
+      "do_not_take": [
+        "Stripe-anrop, auth, nycklar, migrationsfiler och hela starterappen"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Nätverk och beroenden; full installation är BK-C och har okänd total driftkostnad.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "medusa",
+      "repo": "medusajs/medusa",
+      "repository_id": 234739976,
+      "sha": "0f9014650066193280e0cbc4f3898c02319fffc6",
+      "need_id": null,
+      "relevant": false,
+      "level": "study",
+      "display_level": "Studera (avvisad)",
+      "need": "Inget öppet krav på e-handelsmotor",
+      "reason": "Inget öppet behov av order-, lager- eller handelsplattform.",
+      "files": [
+        {
+          "path": "LICENSE",
+          "read": true,
+          "blob_sha": "2bc747bf4b0a88864584b033fdeab86012a44c79",
+          "url": "https://github.com/medusajs/medusa/blob/0f9014650066193280e0cbc4f3898c02319fffc6/LICENSE"
+        },
+        {
+          "path": "ENTERPRISE-LICENSE.md",
+          "read": true,
+          "blob_sha": "b62b83aebe1571a7c2b77e3baea29be055e64c3c",
+          "url": "https://github.com/medusajs/medusa/blob/0f9014650066193280e0cbc4f3898c02319fffc6/ENTERPRISE-LICENSE.md"
+        }
+      ],
+      "license": {
+        "description": "MIT + separat Enterprise",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/medusajs/medusa/blob/0f9014650066193280e0cbc4f3898c02319fffc6/LICENSE"
+      },
+      "overlap": [
+        "Överlappar befintlig betalningsväg och inför en onödig domänmodell."
+      ],
+      "do_not_take": [
+        "Enterprise-material, handelsmotor, lager, checkout och paket"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Rotlicensen undantar Enterprise. Licensomfånget är inte verifierat för en utvald modul.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "openhands",
+      "repo": "OpenHands/OpenHands",
+      "repository_id": 771302083,
+      "sha": "cc99322a1efd0f4be8d6934ae93a4d1d4bc33e05",
+      "need_id": "603-3-modelloverlamning",
+      "relevant": true,
+      "level": "study",
+      "display_level": "Studera",
+      "need": "Beständig modellöverlämning i #603 §3",
+      "reason": "Studera testfall för beständig samtalsmetadata och dubblerade händelser när en modell fortsätter.",
+      "files": [
+        {
+          "path": "__tests__/api/conversation-metadata-store.test.ts",
+          "read": true,
+          "blob_sha": "5b3d067a39e2b4073aef10125c1f430ff30ede84",
+          "url": "https://github.com/OpenHands/OpenHands/blob/cc99322a1efd0f4be8d6934ae93a4d1d4bc33e05/__tests__/api/conversation-metadata-store.test.ts"
+        },
+        {
+          "path": "__tests__/components/conversation-events/chat/duplicate-streamed-message.test.tsx",
+          "read": true,
+          "blob_sha": "8d8dbae41e02f628a5be457bed7a04bc0a76ea42",
+          "url": "https://github.com/OpenHands/OpenHands/blob/cc99322a1efd0f4be8d6934ae93a4d1d4bc33e05/__tests__/components/conversation-events/chat/duplicate-streamed-message.test.tsx"
+        }
+      ],
+      "license": {
+        "description": "MIT",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/OpenHands/OpenHands/blob/cc99322a1efd0f4be8d6934ae93a4d1d4bc33e05/LICENSE"
+      },
+      "overlap": [
+        "Zeus har worker, checkpoint och App-byggväg; ingen andra agentplattform behövs."
+      ],
+      "do_not_take": [
+        "Agent/runtime, nätåtkomst, konton, desktop, molntjänst och verktygsmandat"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Stor plattform; mönster får inte ersätta DB-ägd lease/fence och kvitton.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "metagpt",
+      "repo": "FoundationAgents/MetaGPT",
+      "repository_id": 660551251,
+      "sha": "11cdf466d042aece04fc6cfd13b28e1a70341b1f",
+      "need_id": null,
+      "relevant": false,
+      "level": "study",
+      "display_level": "Studera (avvisad)",
+      "need": "Inget öppet krav på ytterligare rollbaserad agentplattform",
+      "reason": "Ett rollteam/minne uppfyller inte #298:s låsta baseline-, evaluerings- och rollbackkrav.",
+      "files": [
+        {
+          "path": "metagpt/team.py",
+          "read": true,
+          "blob_sha": "5a9838885070add38a7cdd3ddf034ea40768d4b2",
+          "url": "https://github.com/FoundationAgents/MetaGPT/blob/11cdf466d042aece04fc6cfd13b28e1a70341b1f/metagpt/team.py"
+        },
+        {
+          "path": "metagpt/memory/memory.py",
+          "read": true,
+          "blob_sha": "5dbadf9c38c590a565df593dc02cc2c67c4f7442",
+          "url": "https://github.com/FoundationAgents/MetaGPT/blob/11cdf466d042aece04fc6cfd13b28e1a70341b1f/metagpt/memory/memory.py"
+        }
+      ],
+      "license": {
+        "description": "MIT",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/FoundationAgents/MetaGPT/blob/11cdf466d042aece04fc6cfd13b28e1a70341b1f/LICENSE"
+      },
+      "overlap": [
+        "Zeus har redan koordinator, modellval, roller och minnes-/lärandekrav."
+      ],
+      "do_not_take": [
+        "Team-runtime, LLM-kopplingar, agentroller och paket"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Dubblerad styrning och stor Python-beroendekedja utan belagd kodbesparing.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "swe-agent",
+      "repo": "SWE-agent/SWE-agent",
+      "repository_id": 780737106,
+      "sha": "3ea751c087f32b16e039a2233dd6eefecef325d5",
+      "need_id": "603-3-modelloverlamning",
+      "relevant": true,
+      "level": "study",
+      "display_level": "Studera",
+      "need": "Beständig modellöverlämning i #603 §3",
+      "reason": "Studera hur agentens tillstånd och arbetsmiljö avgränsas före återstart; pröva mönstret mot Zeus egna kvitton.",
+      "files": [
+        {
+          "path": "sweagent/agent/agents.py",
+          "read": true,
+          "blob_sha": "4844aeb7c42e06121fe37ba223e9263c04b53c3b",
+          "url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/agent/agents.py"
+        },
+        {
+          "path": "sweagent/environment/swe_env.py",
+          "read": false,
+          "blob_sha": null,
+          "url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/sweagent/environment/swe_env.py"
+        },
+        {
+          "path": "pyproject.toml",
+          "read": true,
+          "blob_sha": "f17efb696ee262637823380bbbee5e3ca03ba9c5",
+          "url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/pyproject.toml"
+        }
+      ],
+      "license": {
+        "description": "MIT",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/LICENSE"
+      },
+      "overlap": [
+        "Överlappar 211:s isolerade självbygge och befintlig projektbyggare."
+      ],
+      "do_not_take": [
+        "Agent, shellverktyg, Docker-runtime, dataset och Python-paket"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Exekverings- och nätverksförmåga; inte ett beroendefritt kodstycke.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "hatchet",
+      "repo": "hatchet-dev/hatchet",
+      "repository_id": 732124850,
+      "sha": "4a0a4f10b132f9d71236e6ab7324e4efb682c192",
+      "need_id": "603-4-aterhamtning",
+      "relevant": true,
+      "level": "study",
+      "display_level": "Studera",
+      "need": "Återhämtning efter osäkert externt utfall i #603 §4",
+      "reason": "Studera beständiga väntelägen och avbrott. Backoff-koden importerar net/http och ska inte kopieras till Zeus cell.",
+      "files": [
+        {
+          "path": "pkg/client/durable_task_listener.go",
+          "read": true,
+          "blob_sha": "d00768f1f4bce47481448aae81a00b2e63f8a66f",
+          "url": "https://github.com/hatchet-dev/hatchet/blob/4a0a4f10b132f9d71236e6ab7324e4efb682c192/pkg/client/durable_task_listener.go"
+        },
+        {
+          "path": "pkg/client/retry/backoff.go",
+          "read": true,
+          "blob_sha": "074d7d3b86970e21b96e7c3b6a60d7cca331b872",
+          "url": "https://github.com/hatchet-dev/hatchet/blob/4a0a4f10b132f9d71236e6ab7324e4efb682c192/pkg/client/retry/backoff.go"
+        }
+      ],
+      "license": {
+        "description": "MIT",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/hatchet-dev/hatchet/blob/4a0a4f10b132f9d71236e6ab7324e4efb682c192/LICENSE"
+      },
+      "overlap": [
+        "Överlappar molnkön, checkpoint och 429-återhämtning som redan finns."
+      ],
+      "do_not_take": [
+        "Server, Go/SDK-paket, retry-mandat och nätverkskod"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Separat orkestreringsplattform och andra försöksgränser; inget verifierat kodbyte.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "trigger-dev",
+      "repo": "triggerdotdev/trigger.dev",
+      "repository_id": 572570113,
+      "sha": "41ad1995b30573a9b55cfaab80c3293b7c35c1f8",
+      "need_id": "603-4-aterhamtning",
+      "relevant": true,
+      "level": "study",
+      "display_level": "Studera",
+      "need": "Återhämtning efter osäkert externt utfall i #603 §4",
+      "reason": "Studera testbar återhämtningsåtgärd och tydlig fortsatt körning; nästa steg är riktat mönsterprov, inte plattformsbyte.",
+      "files": [
+        {
+          "path": "apps/webapp/app/components/dashboard-agent/retry-action.test.ts",
+          "read": true,
+          "blob_sha": "13c5ee847ca4398b0f9cae1aea02ccb35a3b8240",
+          "url": "https://github.com/triggerdotdev/trigger.dev/blob/41ad1995b30573a9b55cfaab80c3293b7c35c1f8/apps/webapp/app/components/dashboard-agent/retry-action.test.ts"
+        },
+        {
+          "path": "apps/webapp/app/components/dashboard-agent/retry-action.ts",
+          "read": true,
+          "blob_sha": "ae08b4d9538db2f3f3cc7c426081991ece6b7a13",
+          "url": "https://github.com/triggerdotdev/trigger.dev/blob/41ad1995b30573a9b55cfaab80c3293b7c35c1f8/apps/webapp/app/components/dashboard-agent/retry-action.ts"
+        }
+      ],
+      "license": {
+        "description": "Apache-2.0",
+        "status": "partial",
+        "path": "LICENSE",
+        "url": "https://github.com/triggerdotdev/trigger.dev/blob/41ad1995b30573a9b55cfaab80c3293b7c35c1f8/LICENSE"
+      },
+      "overlap": [
+        "Zeus har egna jobb, molnkörningar och UI-åtgärder."
+      ],
+      "do_not_take": [
+        "SDK, server, deploy-stack, credentials och automatiska återförsök"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Monorepo och flera driftkomponenter; en installation skulle vara BK-C.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    },
+    {
+      "id": "inngest",
+      "repo": "inngest/inngest",
+      "repository_id": 374763231,
+      "sha": "8ffc717d61035d178b14007858687bbd7195764a",
+      "need_id": "603-4-aterhamtning",
+      "relevant": true,
+      "level": "study",
+      "display_level": "Studera / import stoppad",
+      "need": "Återhämtning efter osäkert externt utfall i #603 §4",
+      "reason": "Problemet är relevant, men den låsta rotlicensen är SSPL med framtida licensbyte. Källkod väljs inte för import.",
+      "files": [
+        {
+          "path": "LICENSE.md",
+          "read": true,
+          "blob_sha": "781fe591191b18ab14318aade09d4b6d31f4834a",
+          "url": "https://github.com/inngest/inngest/blob/8ffc717d61035d178b14007858687bbd7195764a/LICENSE.md"
+        }
+      ],
+      "license": {
+        "description": "SSPL-1.0 + Apache-2.0 Future License",
+        "status": "partial",
+        "path": "LICENSE.md",
+        "url": "https://github.com/inngest/inngest/blob/8ffc717d61035d178b14007858687bbd7195764a/LICENSE.md"
+      },
+      "overlap": [
+        "Överlappar DB-ägd körkö, avstämning och externa operations-ID:n."
+      ],
+      "do_not_take": [
+        "Serverkod, runtime och alla filer utan separat verifierad tillåten licens"
+      ],
+      "replaced_code": [],
+      "replaced_code_lines": 0,
+      "maintenance_risk": "Fair-code/SSPL stoppar import även efter ägarmotivering; framtida licens är inte aktuell tillåtelse.",
+      "owner_answer": null,
+      "status": "prepared_not_in_queue",
+      "assessment_author": "Codex via GitHub connector; not Zeus byggare",
+      "cost": {
+        "actual_model_api_sek": 0,
+        "reserved_model_api_sek": 0,
+        "chat_connector_ci": "unknown"
+      }
+    }
+  ]
+}

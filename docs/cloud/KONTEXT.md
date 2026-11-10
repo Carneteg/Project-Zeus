@@ -1,5 +1,8 @@
 # Zeus: kort kontext för ett molnuppdrag
 
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitet](../zeus/KVALITET.md) ersätter generellt obligatoriskt AI-ACK. Intern verifiering får användas men får aldrig kallas oberoende. Säkerhets-, mandat-, budget-, CI- och ägargrindar består. Historiska uppgifter bevaras.
+
+
 Denna brief gäller endast arbetsytan zeus. Andra arbetsytor, projekt och dokument ingår inte. Uppdragets mål är den aktuella begäran; hämta bara extra fakta som krävs för den. Läs ingen full chatt-, pass- eller projekthistorik automatiskt.
 
 ## Roller och regler
@@ -18,3 +21,4 @@ Arbeta endast med Zeus-noter i docs/cloud/. Spara endast ändrade textfiler. KON
 Inget publiceras utan Tobias beslut. Ingen domän, affiliate eller koppling till Refraim AB är godkänd.
 
 Vid checkpointkonflikt bevaras GitHubs fil. Konflikten visas som en händelse för Tobias; övriga filer återställs. Ett misslyckat checkpointsparande ändrar aldrig ett redan klart uppdrags status. Beskriv konkret vad som lyckades, vad som inte sparades och vad ägaren behöver granska.
+
