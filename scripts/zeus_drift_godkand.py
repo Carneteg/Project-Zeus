@@ -410,6 +410,7 @@ def forutsattningar(nr, text, status):
     """Nummer som måste vara i drift före nr, där det går att läsa:
     - driftordningen i STATUS.json för nr: "Kräver NNN, NNN och NNN", "Kör efter NNN";
     - filen: "NNN kräver ..." (spärren överst) och "Driftordning: kräver ..." i huvudet.
+    - engelska "Requires279"/"Requires 279 and 280" i filens inledande --huvud.
     Egna numret räknas aldrig."""
     krav = set()
     ordning = re.sub(r"\s+", " ", (status.get("driftordning") or {}).get(nr) or "")
@@ -419,8 +420,67 @@ def forutsattningar(nr, text, status):
     for m in re.finditer(r"(?:\b%s\s+kräver|Driftordning:\s*kräver|\bKörs?\s+(?:direkt\s+)?efter)\s+%s"
                          % (re.escape(nr), _LISTA), fil, re.I):
         krav.update(re.findall(r"[0-9]{3}", m.group(1)))
+    # 280 använder Requires279. Läs bara deklarationer i det inledande
+    # kommentarshuvudet, inte strängar, funktionskroppar eller lös prosa.
+    huvud = []
+    for rad in text.splitlines():
+        if not rad.strip():
+            huvud.append("")
+        elif rad.lstrip().startswith("--"):
+            huvud.append(rad.lstrip()[2:].strip())
+        else:
+            break
+    nummer = r"[0-9]{3}(?![\w])"
+    lista = r"(" + nummer + r"(?:(?:\s*,\s*(?:and\s+|och\s+)?|\s+and\s+|\s+och\s+)" + nummer + r")*)"
+    for m in re.finditer(r"^Requires\s*" + lista, "\n".join(huvud), re.I | re.M):
+        krav.update(re.findall(r"[0-9]{3}", m.group(1)))
     krav.discard(nr)
     return sorted(krav)
+
+
+def driftpaket(nr, sql_digest, rot):
+    """Versionsbundet test-/beroendetillägg. Ingen SQL från paketet ingår i apply."""
+    p = rot / 'scripts/driftpaket/699.json'
+    if p.is_symlink() or not p.resolve().is_relative_to(rot.resolve()):
+        raise Stopp('driftpaketet är inte en vanlig fil i repot')
+    if not p.exists():
+        return {}
+    if p.is_symlink() or not p.is_file():
+        raise Stopp('driftpaketet är inte en vanlig fil')
+    try:
+        paket = json.loads(p.read_text(encoding='utf-8'))
+        post = paket['migrationer'].get(nr)
+        if post is None:
+            return {}
+        if post['sql_sha256'] != sql_digest:
+            raise Stopp('%s skiljer sig från det versionsbundna driftpaketet' % nr)
+        krav = post['kraver']
+        if not isinstance(krav, list) or any(not isinstance(k, str) or not NUMMER.fullmatch(k) or k == nr for k in krav):
+            raise ValueError('kraver')
+        ut = {'kraver': krav, 'paket_sha256': hashlib.sha256(p.read_bytes()).hexdigest()}
+        if 'testfil' in post:
+            relativ = post['testfil']
+            if not re.fullmatch(r'scripts/driftpaket/[a-z0-9_]+\.sql', relativ):
+                raise ValueError('testfil')
+            fil = rot / relativ
+            if fil.is_symlink() or not fil.is_file() or not fil.resolve().is_relative_to(rot.resolve()):
+                raise ValueError('testfil')
+            data = fil.read_bytes()
+            if hashlib.sha256(data).hexdigest() != post['test_sha256']:
+                raise Stopp('%s testfil har ändrats efter hashbindningen' % nr)
+            text = data.decode('utf-8')
+            if '\x00' in text or transaktionskontroll(text):
+                raise Stopp('%s testfil har NUL eller transaktionskontroll' % nr)
+            tester = post['sjalvtester']
+            if not tester or len(set(tester)) != len(tester) or any(t not in sjalvtester(text) for t in tester):
+                raise ValueError('sjalvtester')
+            antal = post['antal']
+            if not isinstance(antal, dict) or set(antal) != set(tester) or any(type(n) is not int or not 1 <= n <= 1000 for n in antal.values()):
+                raise ValueError('antal')
+            ut.update(testtext=text, testfil=relativ, test_sha256=post['test_sha256'], sjalvtester=tester, antal=antal)
+        return ut
+    except (ValueError, KeyError, TypeError, OSError, AttributeError) as e:
+        raise Stopp('%s har ogiltigt driftpaket (%s)' % (nr, type(e).__name__)) from None
 
 
 def forbered(nummer, status=None, rot=None):
@@ -451,14 +511,16 @@ def forbered(nummer, status=None, rot=None):
         if tk:
             raise Stopp("%s har transaktionskontroll på toppnivå (%s); torrkörningen skulle committa före sitt "
                         "raise, så filen körs inte här" % (p.name, ", ".join("rad %d: %s" % f for f in tk[:5])))
-        krav = forutsattningar(nr, text, status)
+        paket = driftpaket(nr, hashlib.sha256(data).hexdigest(), rot)
+        krav = sorted(set(forutsattningar(nr, text, status) + paket.get('kraver', [])))
         saknas = [k for k in krav if k not in fore]
         if saknas:
             raise Stopp("%s kräver %s, som inte är i drift (och inte står före i listan)" % (nr, ", ".join(saknas)))
-        tester = sjalvtester(text)
+        tester = sjalvtester(text) + [t for t in paket.get('sjalvtester', []) if t not in sjalvtester(text)]
         if not tester:
             raise Stopp("%s skapar inget självtest zeus_selftest_* utan argument; N/N kan inte prövas" % p.name)
-        plan.append({"nr": nr, "fil": p.relative_to(rot).as_posix(), "namn": p.name[:-4],
+        plan.append({**{k: v for k, v in paket.items() if k not in ('kraver', 'sjalvtester')},
+                     "nr": nr, "fil": p.relative_to(rot).as_posix(), "namn": p.name[:-4],
                      "sha256": hashlib.sha256(data).hexdigest(), "storlek": len(data), "sjalvtester": tester,
                      "destruktiva": destruktiva_rader(text), "kraver": krav, "text": text, "ja": ja[nr]})
         fore.add(nr)
@@ -496,7 +558,9 @@ def las_drift_ja(rot=None):
 
 
 def plan_till_json(plan):
-    return json.dumps([{"nr": p["nr"], "fil": p["fil"], "sha256": p["sha256"]} for p in plan],
+    return json.dumps([{"nr": p["nr"], "fil": p["fil"], "sha256": p["sha256"],
+                       **({'paket_sha256': p['paket_sha256']} if 'paket_sha256' in p else {}),
+                       **({'test_sha256': p['test_sha256']} if 'test_sha256' in p else {})} for p in plan],
                       separators=(",", ":"))
 
 
@@ -514,6 +578,11 @@ def plan_md(plan, sha):
                   "| Kräver i drift | %s |" % (", ".join(p["kraver"]) or "inget som går att läsa"),
                   "| Självtester | %s |" % ", ".join("`%s`" % t for t in p["sjalvtester"]), "",
                   "Rader med drop, delete eller truncate (%d):" % len(p["destruktiva"]), ""]
+        if p.get('paket_sha256'):
+            rader += ['Driftpaket sha256: `%s`.' % p['paket_sha256']]
+        if p.get('testfil'):
+            rader += ['Rollback-only testfil: `%s`, sha256 `%s`; förväntade rader `%s`.' % (
+                p['testfil'], p['test_sha256'], json.dumps(p['antal'], sort_keys=True)), '']
         if p["destruktiva"]:
             rader.append("````text")
             rader += ["%5d  %s" % (i, rad[:200]) for i, rad in p["destruktiva"][:300]]
@@ -551,7 +620,7 @@ def sha256(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def sjalvtest_block(tester, ok_ord, fel_ord, rader=False):
+def sjalvtest_block(tester, ok_ord, fel_ord, rader=False, forvantat=None):
     """Ett DO-block som kör självtesterna och alltid slutar med raise, så att inget blir kvar.
     Meddelandet bär bara räkneverk per självtest (antal ok av antal rader), aldrig testets text."""
     for t in tester:
@@ -565,6 +634,11 @@ def sjalvtest_block(tester, ok_ord, fel_ord, rader=False):
             "  if n = 0 or nfel > 0 then fel := fel || ' %s: ' || case when n = 0 then 'inga rader'"
             " else nfel || ' av ' || n || ' rader inte ok' end; end if;\n"
             % (t, t, t))
+        if forvantat and t in forvantat:
+            antal = forvantat[t]
+            if type(antal) is not int or not 1 <= antal <= 1000:
+                raise Stopp('ogiltigt förväntat självtestantal')
+            delar.append("  if n <> %d then fel := fel || ' %s: fel antal rader'; end if;\n" % (antal, t))
     return ("do $zeus_drift_kontroll$\n"
             "declare n bigint; nfel bigint; sammanf text := %s; fel text := ''; zeus_drift_sp text;\n"
             "begin\n%s%s"
@@ -575,14 +649,14 @@ def sjalvtest_block(tester, ok_ord, fel_ord, rader=False):
                 TX_VAKT % fel_ord if rader else "", "".join(delar), ok_ord, fel_ord))
 
 
-def torrkorning_sql(kortext, tester, ok_ord, fel_ord):
+def torrkorning_sql(kortext, tester, ok_ord, fel_ord, forvantat=None):
     """Hela körtexten i begin … rollback, med ett avslutande raise.
     Det håller bara om filen inte själv styr transaktionen: en toppnivå-commit i filen skulle committa allt före
     sig. Därför avvisar forbered sådana filer (transaktionskontroll). Som extra vakt sparas transaktionens id
     direkt efter begin; om det inte är samma id vid självtesterna har transaktionen brutits, och torrkörningen
     räknas som fel med okänt utfall (TX_BRUTEN)."""
     return "begin;\n%s\n%s\n;\n%s\n%s\nrollback;" % (TX_SPARA, kortext, RADER_SQL,
-                                                       sjalvtest_block(tester, ok_ord, fel_ord, rader=True))
+                                                       sjalvtest_block(tester, ok_ord, fel_ord, rader=True, forvantat=forvantat))
 
 
 TX_BRUTEN = "zeus_drift_tx_bruten"
@@ -884,13 +958,18 @@ class Korning:
                       "incidentärende (känt brus, se docs/zeus/DRIFT.md)." % nr)
         kortext = korttext(p["text"], nr, self.run_id)
         # Torrkörning.
-        code, body = self.sb.fraga(torrkorning_sql(kortext, p["sjalvtester"], self.torr_ok, self.torr_fel))
+        testtext = p.get('testtext', '')
+        code, body = self.sb.fraga(torrkorning_sql(kortext + '\n' + testtext if testtext else kortext,
+                                                 p["sjalvtester"], self.torr_ok, self.torr_fel, forvantat=p.get('antal')))
         ok, torr = tolka_raise(code, body, self.torr_ok, self.torr_fel)
         self.logg("%s torrkörning: %s %s" % (nr, "ok" if ok else "FEL", torr))
         k = {"nr": nr, "namn": namn, "fil": p["fil"], "main": self.main, "run_id": self.run_id,
              "godkand_av": godkand_av, "fil_sha256": p["sha256"], "md5": md5(kortext), "sha256": sha256(kortext),
              "marke": marke(nr, self.run_id), "torr": torr, "installerad": self.nu(), "stopp": None,
              "ja_fraga": ja_id, "advisors_fore": hinkar_text(fore), "ja_lista": p.get("ja")}
+        for field in ('paket_sha256', 'test_sha256'):
+            if field in p:
+                k[field] = p[field]
         if TX_BRUTEN in torr:
             # Filen bröt torrkörningens transaktion: det som kom före brottet kan vara committat. Apply körs inte,
             # och det blir ett STOPP-kvitto med okänt utfall.
@@ -961,7 +1040,11 @@ class Korning:
                 raise Stopp("den lagrade texten för %s är inte körtexten (md5 eller antal satser)" % nr)
             k["md5_ok"] = True
             # Självtesterna i drift.
-            code, body = self.sb.fraga(sjalvtest_block(p["sjalvtester"], self.test_ok, self.test_fel))
+            # Även efterprovet är rollback-only. Testdefinitioner får aldrig
+            # installeras permanent eller blandas in i migrationens lagrade SQL.
+            testsql = (torrkorning_sql(testtext, p['sjalvtester'], self.test_ok, self.test_fel, forvantat=p.get('antal'))
+                       if testtext else sjalvtest_block(p["sjalvtester"], self.test_ok, self.test_fel))
+            code, body = self.sb.fraga(testsql)
             ok, svar = tolka_raise(code, body, self.test_ok, self.test_fel)
             k["sjalvtest"] = svar
             if not ok or not alla_godkanda(svar, p["sjalvtester"]):
@@ -1025,6 +1108,9 @@ def status_rad(k):
              k["installerad"].strftime("%Y-%m-%d %H:%M"), k["godkand_av"], k["run_id"], k["main"][:8],
              k.get("version", "?"), k["namn"], k["marke"], k["md5"], k["torr"], k.get("sjalvtest") or "–",
              k.get("advisors_efter") or "?", kvitto_sokvag(k)))
+    for field in ('paket_sha256', 'test_sha256'):
+        if k.get(field):
+            s += ' %s: %s.' % (field, k[field])
     if k.get("incident"):
         s += " DDL-vakten (253) gjorde körningen till ett incidentärende: inget gällande ja på drift_migration."
     return s
@@ -1126,6 +1212,9 @@ def kvitto_md(k):
         "| Advisors före → efter | %s → %s |" % (k.get("advisors_fore") or "?",
                                                utfall("advisors_ok", k.get("advisors_efter") or "?")),
         "| Ja på drift_migration i beslutskön | %s |" % (k.get("ja_fraga") or "inget"), ""]
+    for field in ('paket_sha256', 'test_sha256'):
+        if k.get(field):
+            lines += ['%s: `%s`.' % (field, k[field])]
     if k.get("incident"):
         lines += ["## Känt brus: incidentärende", "",
                   "253:s DDL-vakt godtar en körning med markören bara när Tobias ja på `drift_migration` för numret "
@@ -1274,6 +1363,9 @@ def kvitton_fran_json(text):
         for falt, monster in KVITTO_FALT.items():
             if not isinstance(d.get(falt), str) or not monster.match(d[falt]):
                 raise Stopp("kvittot har ett ogiltigt fält %s" % falt)
+        for field in ('paket_sha256', 'test_sha256'):
+            if field in d and (not isinstance(d[field], str) or not re.fullmatch('[0-9a-f]{64}', d[field])):
+                raise Stopp('kvittot har ett ogiltigt fält %s' % field)
         if d["marke"] != marke(d["nr"], d["run_id"]) or not d["namn"].startswith(d["nr"] + "_") \
                 or d["fil"] != "supabase/migrations/%s.sql" % d["namn"]:
             raise Stopp("kvittot stämmer inte med sig självt")

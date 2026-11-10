@@ -17,6 +17,10 @@
 > [Riskbaserad kvalitet](docs/zeus/KVALITET.md) enligt #681 gäller: AI-granskning är frivillig,
 > intern verifiering märks som intern och befintliga säkerhets-, budget- och ägargrindar består.
 
+## Objektivt modellval och rättvis kö — kandidat, inte driftsatt
+
+Ägarens P1-uppdrag 2026-11-09 genomförs i befintlig Växel, byggkö och Cockpit. Kandidaten jämför verifierad rollförmåga, godkänd kvalitet, förväntad kostnad och belastning samt sparar urvalsskäl. Migration 278–281 är inte i drift; slutbeviset med tre samtidiga uppdrag på två leverantörer återstår. [Ändringar, testbevis och införandegrindar](docs/reviews/MODELLFORDELNING-PARALLELLITET-2026-11-09.md).
+
 ## GitHub-länkintag och selektivt återbruk — under utveckling
 
 `cloud/repo_aterbruk.py` förbereder skrivskyddad läsning vid låst commit,
