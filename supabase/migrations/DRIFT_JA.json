@@ -115,6 +115,30 @@
       "citat": "alla som är kontrollerade skall mergas och driftsättas",
       "kalla": "Tobias i denna Codex-chatt efter ”Merga och driftsätt dessa”. Avgränsas här till kontrollerade273–276: isolerings-/rollbackbevis i #675 och #686, ny kombinerad CI före merge. #652:s historiska revisionsavvikelse lämnas öppen. Ingen generell säkerhets- eller budgetlättnad.",
       "sql_sha256": "f80b02aa393da4797b4399e67062c82494a825caf5e78d6f0237f983fabaacf3"
+    },
+    "278": {
+      "datum": "2026-11-10",
+      "citat": "gör merge och produktionsinstallation",
+      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
+      "sql_sha256": "7ede6cde166348468537285e2252ad6c8be196e512de89901fcf7ee9793c9786"
+    },
+    "279": {
+      "datum": "2026-11-10",
+      "citat": "gör merge och produktionsinstallation",
+      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
+      "sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca"
+    },
+    "280": {
+      "datum": "2026-11-10",
+      "citat": "gör merge och produktionsinstallation",
+      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
+      "sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec"
+    },
+    "281": {
+      "datum": "2026-11-10",
+      "citat": "gör merge och produktionsinstallation",
+      "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
+      "sql_sha256": "6ccd4a80a06b0bf48068e1647a6d28c622d1bd66e6c46510842984afb45a2750"
     }
   },
   "readback_environment_audit": {
