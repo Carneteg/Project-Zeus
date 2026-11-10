@@ -139,6 +139,13 @@
       "citat": "gör merge och produktionsinstallation",
       "kalla": "Tobias i aktuell Codex-chatt, direkt efter slutkvittot för #701/head14a374ba med fyra gröna kodjobb och verkligt Supabase-prov av självtest-/återställningskedjan. Gäller befintlig kontrollerad leverans #699 och #701 med kanonisk278 samt279–281, normal integration av aktuell main och ny kombinerad CI före merge. Produktionsinstallation via befintligt driftworkflow, strikt ordning och aktuella före-/efterkontroller. Inget mandat till nya nycklar, höjda budgetar, M6 eller historik-/incidentåterställning.",
       "sql_sha256": "6ccd4a80a06b0bf48068e1647a6d28c622d1bd66e6c46510842984afb45a2750"
+    },
+    "283": {
+      "datum": "2026-11-10",
+      "citat": "DRIFT_JA för SQL 283 med hash 53eee75e…14ac, med torrkörning, efterprov och advisors enligt grinden. I samma pass: uppdatera instruktionen i den befintliga 18-rapporttasken så att den skriver rånamnet men läser tillbaka med prefixet extern:. Samma task, samma schema, ingen ny automation. Klart före 18:00, kvitto i #143. Misslyckas något, återställ med paketet a8fa3127…d92.",
+      "kalla": "Tobias i denna Codex-chatt 2026-11-10 efter inventering av läsare och användarrapporterat ägarinloggningsprov. Ordagrant citat; fullständiga hashvärden är verifierade mot mergad #711/db3ed66c. Orderkvitto #143/6763507275. Endast283, ordinarie driftgrindar kvar; inga andra migrationer godkänns här.",
+      "sql_sha256": "53eee75e5f0d7540ea81e54708ffd72b65585daba4ed878e4c3c88583d8b14ac",
+      "rollback_sha256": "a8fa3127f646893b6d4a82d0ed6dcff73797e88ce25c291fc71e9dbf062a2d92"
     }
   },
   "readback_environment_audit": {
