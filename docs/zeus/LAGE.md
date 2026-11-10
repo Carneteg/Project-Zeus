@@ -1,6 +1,6 @@
 # Läget och planen för Zeus
 
-## Polymorphic: #709 godkänd och mergad; liveåterstart återstår — 2026-11-10
+## Polymorphic: #709 mergad; ägarens återstart köad bakom molnpaus — 2026-11-10
 
 #700, #702, #704 och #706 är mergade. #706 är `a8817fe` och löste den
 verifierade tool_choice-avvisningen. Växeln 24 är fortfarande ACTIVE vid denna
@@ -48,11 +48,28 @@ införandespärren: kritisk risk och uttryckligt ägarbeslut gäller. Detta
 ägarbeslut finns nu på exakt head; ordinarie mergeväg användes efter svaret.
 Den tidigare avvisningen bevaras som historik, inte som ett aktuellt stopp.
 
-Nästa liveverifiering kräver att ägaren väljer **Kör igen** för omgång 6 under
-Zeus → Läge och drift → Fastnade uppdrag. Då återanvänds samma frysta underlag
-via den befintliga felköfunktionen. SQL-anslutningen är varken admin eller
-ägarsession. Inga claims, räknare eller körkvitton manipuleras. Omgång 5 hade
-redan ett avslutat molnkvitto och får inte återupptas via en dold genväg.
+Ägaren har nu valt **Kör igen** för omgång 6: event `felko_kor_igen`
+2026-11-10 08:42:28 svensk tid på samma task c09b85f4. Den är pending,
+i_felko=false, först enligt zeus_moln_nasta_uppdrag; tidigare kostnad och
+samma frysta dokument bevaras genom ordinarie funktion. Inget nytt
+modellanrop har gjorts efter klicket.
+
+**Aktuellt driftstopp är molnet_av**, inte en saknad ägarbeställning.
+exekverare.molnet sattes true→false 08:03:30 svensk tid, logg
+84ffd9e0-59ba-4d38-8031-a8aedb1e86cb. Drift 42776226861 installerade 278;
+279:s torrkörning stoppade före apply, 280–281 kördes inte. #143:s
+[6761820800](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6761820800)
+anger uttryckligen att molnpaus20555 behålls tills säkert mellanläge bedömts.
+[6761881673](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6761881673)
+bekräftar pågående avgränsad prestandautredning. Det arbetets skrivägare och
+avsiktliga driftpaus lämnas intakta; inget nytt driftförsök, ändrad flagga
+eller alternativ exekverare startas i Polymorphic-spåret.
+
+Ordinarie molnsvep är aktivt varje minut. Uppdraget kan tas när den behöriga
+driftåtgärden häver pausen. Ägaren behöver inte klicka igen. SQL-anslutningen
+är varken admin eller ägarsession; inga claims, räknare eller kvitton
+manipuleras. Ingen liveeffekt av låg effort påstås innan uppdraget faktiskt
+har körts med #709.
 
 Följ sedan faktiskt modellsvar, finish_task, slutverifiering, sparad rapport
 för aktuell omgång och svarbar Proceed/Adjust. Separat Proceed/Adjust återstår
