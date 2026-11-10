@@ -4,7 +4,7 @@
 > 500-kronorsfixturen anpassas till provpopulationens befintliga budgetsumma.
 > Produktionens tak/grind, de 22 testnamnen och 265-wrappern bevaras.
 > [Prov, risk och införande](docs/reviews/PROJEKTIMPORT-282-2026-11-10.md).
-> #703 är mergad som 73e2f66. SQL är inte installerad; eget hashbundet DRIFT_JA återstår.
+> #703 är mergad som 73e2f66. SQL-koden är inte installerad; eget hashbundet DRIFT_JA återstår.
 > Produktion och nästa verkliga natt är ännu inte verifierade.
 >
 > **Audit, 283 i drift / veckopunkt 4:** externa rapporter får en separat
