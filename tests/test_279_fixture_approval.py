@@ -22,7 +22,7 @@ class FixtureApproval279(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(artifact.read_bytes()).hexdigest(),
                                  manifest['steps'][number]['sha256'])
 
-    def test_new_bytes_have_only_a_pending_version_bound_proposal(self):
+    def test_new_bytes_require_the_new_native_conditioned_approval(self):
         approvals = json.loads((ROOT / 'supabase/migrations/DRIFT_JA.json').read_text(encoding='utf-8'))
         package = json.loads((ROOT / 'scripts/driftpaket/699.json').read_text(encoding='utf-8'))['migrationer']
         for number in ('279', '280'):
@@ -36,9 +36,23 @@ class FixtureApproval279(unittest.TestCase):
                 self.assertNotEqual(proposal['ersatter_sql_sha256'], digest)
                 self.assertEqual(approvals['ersatta_godkannanden'][number]['sql_sha256'],
                                  proposal['ersatter_sql_sha256'])
-                self.assertNotIn(number, drift.las_drift_ja())
-                with self.assertRaisesRegex(drift.Stopp, 'står inte i supabase/migrations/DRIFT_JA'):
-                    drift.forbered([number])
+                current = approvals['migrationer'][number]
+                self.assertTrue(current['godkand'])
+                self.assertEqual(current['sql_sha256'], digest)
+                self.assertIn('Om provet är grönt', current['citat'])
+                self.assertIn(number, drift.las_drift_ja())
+                # The old approval still cannot authorize the new SQL bytes.
+                import tempfile
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    target = root / 'supabase/migrations'
+                    target.mkdir(parents=True)
+                    (target / source.name).write_bytes(source.read_bytes())
+                    (target / 'DRIFT_JA.json').write_text(json.dumps({
+                        'migrationer': {number: approvals['ersatta_godkannanden'][number]}
+                    }), encoding='utf-8')
+                    with self.assertRaisesRegex(drift.Stopp, 'nytt godkännande krävs'):
+                        drift.las_drift_ja(root)
 
 
 if __name__ == '__main__':

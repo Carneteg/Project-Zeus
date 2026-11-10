@@ -1,5 +1,15 @@
 # Läget och planen för Zeus
 
+## 279/280: nativeprov grönt och #715 mergad — 2026-11-10
+
+#715 är mergad som `eace5e9`. Exakt SQL 279 och 280 har prövats i isolerad
+Supabase PostgreSQL 17.11: fem sviter 82/82 efter vardera steget och native
+populations-/mutationsregression grön. Alla slutrader finns i kvittot; inga
+ordinarie självtestrader var inte ok. Inget test borttaget. Tobias villkorade
+DRIFT_JA för 279 `c8d80b34…1e63a27` och 280 `5ee523a9…602eb464` registreras
+i #716. Ingen ny produktionsinstallation påstås. Ordinarie driftgrind gäller.
+[Nativekvitto](../reviews/715-NATIVE-2026-11-10.md).
+
 ## Polymorphic: fullständigt underlag, ny leverantörsspärr — 2026-11-10
 
 Projektets PR #17/#18 är mergade i dess eget repo. Omgång 3 frös `29cf751`;

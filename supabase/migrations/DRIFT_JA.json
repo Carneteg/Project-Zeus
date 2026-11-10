@@ -134,6 +134,26 @@
       "kalla": "Tobias i denna Codex-chatt 2026-11-10 efter inventering av läsare och användarrapporterat ägarinloggningsprov. Ordagrant citat; fullständiga hashvärden är verifierade mot mergad #711/db3ed66c. Orderkvitto #143/6763507275. Endast283, ordinarie driftgrindar kvar; inga andra migrationer godkänns här.",
       "sql_sha256": "53eee75e5f0d7540ea81e54708ffd72b65585daba4ed878e4c3c88583d8b14ac",
       "rollback_sha256": "a8fa3127f646893b6d4a82d0ed6dcff73797e88ce25c291fc71e9dbf062a2d92"
+    },
+    "279": {
+      "datum": "2026-11-10",
+      "godkand": true,
+      "sql_sha256": "c8d80b34454a0c24bca4008370cc7e4bdc66b5c518de2cadb1e7aec6c1e63a27",
+      "ersatter_sql_sha256": "4ff63e5f090eeee009a666ec324d3ccdebcb746a636088461cf95042a6d46fca",
+      "citat": "Kör Supabase-nativeprovet för #715, jag bekräftar kostnaden för en provgren. Logga varje självtestrad som inte är ok, inte bara antalet. Om provet är grönt: merga #715 och DRIFT_JA för 279 med hash c8d80b34…1e63a27 och 280 med hash 5ee523a9…602eb464, enligt grinden.",
+      "kalla": "Tobias i aktuell Codex-chatt 2026-11-10. Villkoret uppfyllt: Supabase PostgreSQL 17.11 nativeprov 82/82 efter både 279 och 280 samt populations-/mutationsregression grön. #715 mergad eace5e92403c1369882f7d0e89531360f6289ba6. Ordinarie driftgrind med torrkörning, efterprov, hashkontroll och advisors gäller. Endast dessa exakta SQL-bytes.",
+      "rollback_sha256": "0d756778ce7eb3af5882e7076145a4270e9ee16013faf082f9996f1c81000358",
+      "native_kvitto": "docs/reviews/715-NATIVE-ROWS-2026-11-10.json"
+    },
+    "280": {
+      "datum": "2026-11-10",
+      "godkand": true,
+      "sql_sha256": "5ee523a9b30d8c04a16b51fb3c8a35f5f5dcd358d048b9a516207261602eb464",
+      "ersatter_sql_sha256": "e50d15e0f8e345e3b3d30e7fb5f3183660331bc7ccb0f2114bf25026a4405aec",
+      "citat": "Kör Supabase-nativeprovet för #715, jag bekräftar kostnaden för en provgren. Logga varje självtestrad som inte är ok, inte bara antalet. Om provet är grönt: merga #715 och DRIFT_JA för 279 med hash c8d80b34…1e63a27 och 280 med hash 5ee523a9…602eb464, enligt grinden.",
+      "kalla": "Tobias i aktuell Codex-chatt 2026-11-10. Villkoret uppfyllt: Supabase PostgreSQL 17.11 nativeprov 82/82 efter både 279 och 280 samt populations-/mutationsregression grön. #715 mergad eace5e92403c1369882f7d0e89531360f6289ba6. Ordinarie driftgrind med torrkörning, efterprov, hashkontroll och advisors gäller. Endast dessa exakta SQL-bytes.",
+      "rollback_sha256": "6988ac187e627309ed1dffa02b834472393e7f1037e8031770c875c7875b94a3",
+      "native_kvitto": "docs/reviews/715-NATIVE-ROWS-2026-11-10.json"
     }
   },
   "readback_environment_audit": {
