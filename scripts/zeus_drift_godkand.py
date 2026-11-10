@@ -431,7 +431,7 @@ def forutsattningar(nr, text, status):
         else:
             break
     nummer = r"[0-9]{3}(?![\w])"
-    lista = r"(" + nummer + r"(?:(?:\s*,\s*|\s+and\s+|\s+och\s+)" + nummer + r")*)"
+    lista = r"(" + nummer + r"(?:(?:\s*,\s*(?:and\s+|och\s+)?|\s+and\s+|\s+och\s+)" + nummer + r")*)"
     for m in re.finditer(r"^Requires\s*" + lista, "\n".join(huvud), re.I | re.M):
         krav.update(re.findall(r"[0-9]{3}", m.group(1)))
     krav.discard(nr)

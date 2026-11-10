@@ -28,6 +28,13 @@ dess omgivning och stänger av extern dispatch. Detta ersätter inte de tidigare
 Ingen historisk migration, STATUS, DRIFT_JA, workflow eller produktionsinställning
 är ändrad. Ingen ny kö, granskare, modellrutt eller attesttjänst införs.
 
+Geminis befintliga GitHub-granskning hittade dessutom Oxford-kommafelet
+[#701/4521218918](https://github.com/Carneteg/Project-Zeus/pull/701#discussion_r4521218918):
+`Requires 278, 279, and 280` tappade sista beroendet. Två negativa regressioner
+(and/och, även radbrutet) reproducerade felet och passerar efter rättningen.
+Detta är intern verifiering av botfyndet, inte ett påstått återtaget fynd eller ACK.
+Självtest-/återställnings-SQL och deras hashvärden ändras inte av parserrättningen.
+
 ## Återställningspaketet
 
 `scripts/drift_aterstallning.py` läser katalogsnapshotar och genererar SQL utan

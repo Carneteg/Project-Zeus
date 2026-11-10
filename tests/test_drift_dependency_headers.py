@@ -16,6 +16,9 @@ class DependencyHeaders(unittest.TestCase):
 
     def test_english_list_and_wrapped_comment(self):
         self.assertEqual(z.forutsattningar("281", "-- Requires 278, 279 and\n-- 280.\n", {}), ["278", "279", "280"])
+        for text in ("-- Requires 278, 279, and 280.\n", "-- Requires278, 279, och\n-- 280.\n"):
+            with self.subTest(text=text):
+                self.assertEqual(z.forutsattningar("281", text, {}), ["278", "279", "280"])
 
     def test_no_incidental_references_or_partial_numbers(self):
         for text in ("-- Preserves278; owner decision2026-11-09.",
