@@ -1,6 +1,6 @@
 # Baslinjer: begränsa svararbete inom befintligt svarstak
 
-Direktuppdrag: Tobias vill få hela rapportkedjan att fungera och har startat ny baslinje efter #706. Bas main a8817feb548d12a1f1a79af1150fb8f79a261230. Codex bygger och verifierar internt; ingen oberoende granskning påstås.
+Direktuppdrag: Tobias vill få hela rapportkedjan att fungera och har startat ny baslinje efter #706. Historisk bas main a8817feb548d12a1f1a79af1150fb8f79a261230. Slutgrenen uppdateras till b490740ded77ae8cbe01bef7c17b65398af63448 efter parallell merge #699; själva baslinjerättningen är oförändrad. Codex bygger och verifierar internt; ingen oberoende granskning påstås.
 
 ## Verifierat utfall
 
@@ -18,7 +18,7 @@ Vid max_tokens sparas bara fasta blocktypsräknare och antal vanliga texttecken 
 
 ## Risk och prov
 
-Kvalitetsrisk hög, preliminärt BK-A: ingen C-listad fil eller gräns för eskalering/försök ändras. Ingen SQL, RLS, auth, nyckel, budget eller ägarregel ändras. Mindre modellansträngning kan ge sämre eller ofullständiga rapporter; samma verifiering, ordagranna filcitat och separat Proceed/Adjust krävs fortfarande. Detta är en ändrad strategi inom oförändrade tak, inte ett påstående om löst max_tokens eller ett godkännande av rapporten.
+Automatisk statisk klassning gav hög risk, men den automatiska godkännandekontrollen avvisade merge: ändringen påverkar betalda analyser och rapportkvalitet och kräver ett uttryckligt ägarbeslut på exakt sluthead. För införandet gäller därför kritisk risk och ägarbeslut, trots att ingen C-listad fil eller gräns för eskalering/försök ändras. Ingen merge görs före svaret och avvisningen kringgås inte genom ett annat verktyg. Ingen SQL, RLS, auth, nyckel, budget eller ägarregel ändras. Mindre modellansträngning kan ge sämre eller ofullständiga rapporter; samma verifiering, ordagranna filcitat och separat Proceed/Adjust krävs fortfarande. Detta är en ändrad strategi inom oförändrade tak, inte ett påstående om löst max_tokens eller ett godkännande av rapporten.
 
 Nya regressioner är röda före rättning för standardeffort, verifierarens effort och saknade säkra stoppmått. Efter rättning passerar tio riktade testmetoder, inklusive bevarat uttryckligt high, oförändrade vanliga uppdrag, nekad verifiering, oförändrat svarstak, stopp före exekvering och att privata syntetiska markörer inte når stopp-eventet. Fullsviter och exakt-head-CI redovisas på PR:en. Isolerat källarkivprov och verklig omvänd patch ska vara gröna före merge.
 
