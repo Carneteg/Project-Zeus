@@ -1,17 +1,27 @@
 # Läget och planen för Zeus
 
-## 279/280: mergat, installation stoppad före apply — 2026-11-10
+## 279/280 i drift och verifierade — 2026-11-10
 
-#718 är mergad som `305bcce3` efter grön CI på kombinerad head48b6872.
-Nativeprovet är grönt och provgrenen borttagen; hashbundet ägarja är registrerat.
-279:s produktionstorrkörning passerade82/82 med alla rader sparade och rollback
-bekräftad. Automatisk godkännandegranskning nekade apply eftersom vanlig CREATE
-INDEX kan blockera skrivningar och ägarens fråga tolkades som krav påCONCURRENTLY.
-Ingen annan installationsväg prövades efter avslaget. Historiken saknar279/280,
-och full katalogvakt bekräftar oförändrat före-läge. STATUS/karta ändras inte.
-Codex äger fortsatt uppdraget. Tobias behöver uttryckligen avgöra vanlig indexbyggnad
-i underhållsfönstret eller ny transaktionsfri CONCURRENTLY-leverans med nya hashvärden.
-[Stoppkvitto](../reviews/MIGRATION-279-280-DRIFT-STOPP-2026-11-10.md).
+#718 är mergad som `305bcce3` efter grön CI. Tobias förtydligade uttryckligen
+ja till vanlig CREATE INDEX i det pausade fönstret för befintliga hashvärden.
+Före start: exakt 3 805 loggrader; båda index byggdes på 30,513 ms sammanlagt
+på produktionsdata i ett rollbackprov. Låsväntan är begränsad till 1 s och
+installations-DDL till 60 s per sats. Godkända SQL-källhashar är oförändrade.
+
+279 är installerad som `20261110162450`, 280 som `20261110163212`.
+Torrkörning: 279 82/82, 280 59/59. Efterprov: 82/82 efter vardera steget,
+alla rader loggade. Lagrade checksummor, en statement, full katalogparitet och
+DDL-markörer verifierade. Security-advisors 20/0/157/1; performance/health
+också oförändrade. Molnet är fortsatt pausat, budgettaket 5 000 kr.
+Inga aktiva byggen eller claimade uppdrag. 281 är inte installerad.
+Kartan står kvar på 283, högsta installerade migrationsnummer.
+
+Slutkvittot uppdateras i befintliga #721; det tidigare stoppet där är historik.
+[279](../reviews/MIGRATION-279-DRIFT-2026-11-10.md),
+[280](../reviews/MIGRATION-280-DRIFT-2026-11-10.md),
+[alla produktionsrader](../reviews/MIGRATION-279-280-DRIFT-2026-11-10.json).
+Nativeprovgrenen är borttagen. Ingen historisk incident eller Polymorphic/M6
+har återstartats. Codex slutför kvitto och lokal resursstädning i samma uppdrag.
 
 ## 279/280: återupptagbart kontrolluppdrag störde självtest — 2026-11-10
 
@@ -25,7 +35,7 @@ Nytt ägarbeslut efter grönt Supabase-nativeprov registreras i#718 för
 279 `89b958e4…16043c5` och280 `ad735c42…cc7c01`. Fem sviter82/82 efter
 vardera steget, populationsregression och samtidighetsprov gröna; provgrenen
 är borttagen. [Nativekvitto](../reviews/718-NATIVE-2026-11-10.md).
-Installation återstår, endast med molnet pausat och inga byggen. [Underlag](../reviews/279-NONTERMINAL-FIXTURE-2026-11-10.md).
+Installationen är genomförd i pausat fönster; aktuellt driftkvitto finns ovan. [Underlag](../reviews/279-NONTERMINAL-FIXTURE-2026-11-10.md).
 Polymorphics parkerade utredning följs separat i#717; den är godkänd men molnet
 är avstängt. Ingen återstart eller statusändring är gjord.
 

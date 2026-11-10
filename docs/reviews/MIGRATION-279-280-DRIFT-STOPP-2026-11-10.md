@@ -1,6 +1,8 @@
-# STOPP före installation av 279/280 — 2026-11-10
+# Historiskt stopp före installation av 279/280 — 2026-11-10
 
-**279 och280 är inte installerade.** Ingen apply kördes efter godkännandegranskningens avslag.
+> Senare förtydligade Tobias ja till vanlig indexbyggnad. Båda migrationerna är nu installerade och verifierade; se [279](MIGRATION-279-DRIFT-2026-11-10.md) och [280](MIGRATION-280-DRIFT-2026-11-10.md). Följande beskriver endast det tidigare stoppet före installation.
+
+**Vid detta tidigare stopp var 279 och 280 inte installerade.** Ingen apply kördes efter godkännandegranskningens avslag.
 STATUS.json står korrekt kvar med båda under ej_i_drift. Kartan står kvar på283.
 
 #718 mergades som `305bcce3aaabd12916ce7c9fe4cf8fa400f34373`, efter fyra gröna
