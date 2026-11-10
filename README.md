@@ -75,6 +75,12 @@ kvitto är verifierat mot databasens taskstatus, modellförsök, körningar och 
 redovisar tester, kodparitet och den inloggade ägarvyns verifieringsbegränsning.
 Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
 
+## Koordinatorns puls — införande godkänt 2026-11-11
+
+Pulsen beskriver endast lästa kontrollutfall, med okända och överhoppade
+kontroller skilda från lyckade tester. Den utfärdar inget mergebeslut eller
+ACK. Befintligt timschema återanvänds; faktiskt driftutfall kvitteras i #143.
+
 ## Läget just nu
 
 **Cockpitens status (i drift, #648):** väntande ägarbeslut och stoppade uppdrag skiljs från tom

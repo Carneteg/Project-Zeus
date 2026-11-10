@@ -9,6 +9,7 @@ const [OWNER, NAME] = REPO.split('/');
 const API = 'https://api.github.com';
 const TITEL = 'Koordinatorns puls';
 const MARKOR = '<!-- zeus-koordinatorpuls -->';
+const FELSLUT = ['failure', 'cancelled', 'timed_out', 'action_required', 'stale', 'startup_failure'];
 
 async function api(path, opts = {}) {
   const r = await fetch(`${API}${path}`, {
@@ -24,6 +25,33 @@ async function api(path, opts = {}) {
   return r.json();
 }
 
+// Felaktig kommentarsläsning får inte tolkas som att botkommentaren saknas.
+function pulsKommentarer(svar) {
+  if (!Array.isArray(svar) || svar.some(c => !c || typeof c.body !== 'string')) {
+    throw new Error('Pulsjournalens kommentarer kunde inte verifieras; ingen kommentar skrivs.');
+  }
+  return svar;
+}
+
+// Bara den tidigare sektionen utan checkfel är notifieringshistorik.
+// Äldre rubrik stöds vid införande; övriga tabeller är inga rena utfall.
+function pulsTidigareUtanCheckfel(body) {
+  const nummer = new Set();
+  const rubriker = new Set(['### Utan fel i lästa kontroller', '### Klara att granska/merga']);
+  let läser = false;
+  for (const rad of body.split(/\r?\n/)) {
+    if (/^#{1,6}\s/.test(rad)) {
+      läser = rubriker.has(rad.trim());
+      continue;
+    }
+    if (läser) {
+      const träff = /^\| #([1-9]\d*) \|/.exec(rad);
+      if (träff && Number.isSafeInteger(Number(träff[1]))) nummer.add(Number(träff[1]));
+    }
+  }
+  return nummer;
+}
+
 function alder(iso) {
   const h = Math.round((Date.now() - Date.parse(iso)) / 3600000);
   if (h < 1) return 'nyss';
@@ -33,14 +61,20 @@ function alder(iso) {
 
 async function prStatus(pr) {
   const checks = await api(`/repos/${OWNER}/${NAME}/commits/${pr.head.sha}/check-runs?per_page=100`);
-  const kör = checkRuns => {
-    const antal = checks.check_runs.length;
-    const gröna = checks.check_runs.filter(c => c.conclusion === 'success').length;
-    const röda = checks.check_runs.filter(c => ['failure', 'cancelled', 'timed_out'].includes(c.conclusion)).length;
-    const väntar = checks.check_runs.filter(c => c.status !== 'completed').length;
-    return { antal, gröna, röda, väntar };
-  };
-  return kör(checks);
+  const rader = (checks && Array.isArray(checks.check_runs)) ? checks.check_runs : [];
+  const avslutade = rader.filter(c => c && c.status === 'completed');
+  const kändaSlut = ['success', 'skipped', 'neutral', ...FELSLUT];
+  // Ett tomt, trunkerat eller okänt svar bevisar aldrig grönt kontrollunderlag.
+  const okänd = !checks || rader.length === 0 || checks.total_count !== rader.length
+    || rader.some(c => !c || (c.status === 'completed' ? !kändaSlut.includes(c.conclusion)
+      : !['queued', 'in_progress', 'waiting', 'pending', 'requested'].includes(c.status)));
+  return { antal: rader.length,
+    gröna: avslutade.filter(c => c.conclusion === 'success').length,
+    hoppade: avslutade.filter(c => c.conclusion === 'skipped').length,
+    neutrala: avslutade.filter(c => c.conclusion === 'neutral').length,
+    röda: avslutade.filter(c => FELSLUT.includes(c.conclusion)).length,
+    väntar: rader.filter(c => c && ['queued', 'in_progress', 'waiting', 'pending', 'requested'].includes(c.status)).length,
+    okänd };
 }
 
 async function main() {
@@ -57,19 +91,25 @@ async function main() {
     .slice(0, 3)
     .map(r => ({ namn: r.name, slut: r.conclusion, tid: r.created_at }));
 
-  const klaraAttMerga = rader.filter(x => !x.pr.draft && x.st.röda === 0 && x.st.väntar === 0 && x.pr.mergeable_state !== 'dirty');
+  const utanCheckfel = rader.filter(x => !x.st.okänd && x.st.röda === 0 && x.st.väntar === 0);
+  const okända = rader.filter(x => x.st.okänd);
   const väntarCI = rader.filter(x => x.st.väntar > 0);
   const medFel = rader.filter(x => x.st.röda > 0);
   const utkast = rader.filter(x => x.pr.draft);
   const smutsiga = rader.filter(x => x.pr.mergeable_state === 'dirty');
 
   const tid = nu.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-  const prRad = x => `| #${x.pr.number} | ${x.pr.title.slice(0, 60)} | ${x.pr.head.ref.split('/')[0]} | ${x.st.gröna}/${x.st.antal} gröna | ${alder(x.pr.updated_at)} |`;
+  const prRad = x => `| #${x.pr.number} | ${x.pr.title.slice(0, 60)} | ${x.pr.head.ref.split('/')[0]} | ${x.st.gröna}/${x.st.antal} lyckade; ${x.st.hoppade} överhoppade; ${x.st.neutrala} neutrala${x.st.okänd ? "; underlag okänt" : ""} | ${alder(x.pr.updated_at)} |`;
   let md = `${MARKOR}\n## Koordinatorns puls · ${tid}\n\n`;
-  md += `**${prs.length} öppna PR:ar** · ${klaraAttMerga.length} klara att merga · ${väntarCI.length} väntar på CI · ${medFel.length} med rött · ${utkast.length} utkast\n\n`;
-  if (klaraAttMerga.length) {
-    md += `### Klara att granska/merga\n\n| PR | Titel | Gren | CI | Ålder |\n|---|---|---|---|---|\n`;
-    md += klaraAttMerga.map(prRad).join('\n') + '\n\n';
+  md += `**${prs.length} öppna PR:ar i läst utsnitt** · ${utanCheckfel.length} utan fel i lästa kontroller · ${okända.length} med okänt kontrollunderlag · ${väntarCI.length} väntar på CI · ${medFel.length} med rött · ${utkast.length} utkast\n\n`;
+  if (utanCheckfel.length) {
+    md += `### Utan fel i lästa kontroller\n\n| PR | Titel | Gren | CI | Ålder |\n|---|---|---|---|---|\n`;
+    md += utanCheckfel.map(prRad).join('\n') + '\n\n';
+  }
+  md += 'Kontrollöversikten bedömer inte mergeklarhet. Obligatoriska jobb, commit-statusar, säkerhetsfynd, versionsbundna kvalitetsbevis och ägarbeslut måste verifieras separat. Överhoppade och neutrala jobb är inte lyckade tester.\n\n';
+  if (okända.length) {
+    md += `### Okänt kontrollunderlag\n\n| PR | Titel | Gren | CI | Ålder |\n|---|---|---|---|---|\n`;
+    md += okända.map(prRad).join('\n') + '\n\n';
   }
   if (medFel.length) {
     md += `### Med röda checkar\n\n| PR | Titel | Gren | CI | Ålder |\n|---|---|---|---|---|\n`;
@@ -83,21 +123,19 @@ async function main() {
     md += `### Utkast\n\n| PR | Titel | Gren | CI | Ålder |\n|---|---|---|---|---|\n`;
     md += utkast.map(prRad).join('\n') + '\n\n';
   }
-  md += `### CI på main (senaste pusharna)\n\n` + senasteMain.map(r => `- ${r.slut === 'success' ? '✅' : '❌'} ${r.namn} (${alder(r.tid)})`).join('\n');
-  md += `\n\n_Passet är rent läsande och skriver bara här. Det stoppar eller ändrar inget. Nästa puls om en timme._`;
+  md += `### Main: pushkörningar bland de tio senaste körningarna\n\n` + (senasteMain.length ? senasteMain.map(r => `- ${r.slut === 'success' ? 'Lyckad' : FELSLUT.includes(r.slut) ? 'Fel eller avbruten' : 'Pågår eller okänt utfall'}: ${r.namn} (${alder(r.tid)})`).join('\n') : 'Ingen pushkörning finns i utsnittet. CI på aktuell main är inte verifierad här.');
+  md += `\n\n_Passet är rent läsande och skriver bara här. Det stoppar eller ändrar inget. Schemat är timvis; nästa faktiska körning och leverans är inte verifierade här._`;
 
   // Hitta eller skapa pulsjournalen
   const sök = await api(`/search/issues?q=${encodeURIComponent(`repo:${OWNER}/${NAME} is:issue is:open "${TITEL}" in:title`)}`);
   let issue = sök.items.find(i => i.title === TITEL);
 
   // Läs förra pulskommentaren för att se om något väsentligt ändrats
-  let förraKlara = new Set();
+  let förraUtanCheckfel = new Set();
   if (issue) {
-    const kommentarer = await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments?per_page=100`);
+    const kommentarer = pulsKommentarer(await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments?per_page=100`));
     const fast = [...kommentarer].reverse().find(c => c.body.includes(MARKOR));
-    if (fast) {
-      for (const m of fast.body.matchAll(/\| #(\d+) \|/g)) förraKlara.add(Number(m[1]));
-    }
+    if (fast) förraUtanCheckfel = pulsTidigareUtanCheckfel(fast.body);
   }
   if (!issue) {
     issue = await api(`/repos/${OWNER}/${NAME}/issues`, {
@@ -110,7 +148,7 @@ async function main() {
   }
 
   // Uppdatera eller skapa den fasta pulskommentaren
-  const kommentarer2 = await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments?per_page=100`);
+  const kommentarer2 = pulsKommentarer(await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments?per_page=100`));
   const befintlig = [...kommentarer2].reverse().find(c => c.body.includes(MARKOR));
   if (befintlig) {
     await api(`/repos/${OWNER}/${NAME}/issues/comments/${befintlig.id}`, { method: 'PATCH', body: JSON.stringify({ body: md }) });
@@ -119,19 +157,19 @@ async function main() {
   }
 
   // Notisrad bara vid meningsfull förändring
-  const nyaKlara = klaraAttMerga.filter(x => !förraKlara.has(x.pr.number));
-  const mainRött = senasteMain.some(r => r.slut !== 'success');
+  const nyaUtanCheckfel = utanCheckfel.filter(x => !förraUtanCheckfel.has(x.pr.number));
+  const mainRött = senasteMain.some(r => FELSLUT.includes(r.slut));
   const notiser = [];
-  for (const x of nyaKlara) notiser.push(`- PR #${x.pr.number} "${x.pr.title.slice(0, 60)}" är grön och klar att granska/merga (${x.pr.head.ref.split('/')[0]}).`);
+  for (const x of nyaUtanCheckfel) notiser.push(`- PR #${x.pr.number} "${x.pr.title.slice(0, 60)}" har inga fel i det lästa kontrollunderlaget; mergevillkor är inte bedömda (${x.pr.head.ref.split('/')[0]}).`);
   for (const x of medFel) notiser.push(`- PR #${x.pr.number} "${x.pr.title.slice(0, 60)}" har röda checkar — rättning krävs.`);
-  if (mainRött) notiser.push('- CI på main är röd på minst en av de tre senaste pusharna.');
+  if (mainRött) notiser.push('- En läst pushkörning på main har fel eller är avbruten.');
   if (notiser.length) {
     await api(`/repos/${OWNER}/${NAME}/issues/${issue.number}/comments`, {
       method: 'POST',
       body: JSON.stringify({ body: `**Pulsnotis ${tid}**\n\n${notiser.join('\n')}` }),
     });
   }
-  console.log(`Puls klar: ${prs.length} PR:ar, ${klaraAttMerga.length} klara, ${medFel.length} röda, notiser: ${notiser.length}`);
+  console.log(`Puls klar: ${prs.length} PR:ar, ${utanCheckfel.length} utan lästa checkfel, ${okända.length} okända, ${medFel.length} röda, notiser: ${notiser.length}`);
 }
 
 main().catch(e => { console.error(e.message); process.exit(1); });
