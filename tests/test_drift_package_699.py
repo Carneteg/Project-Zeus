@@ -1,0 +1,137 @@
+"""Hash/order/rollback regressions for the existing deployment path. Offline."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts import zeus_drift_godkand as z
+from tests.test_zeus_drift_godkand import FakeApi, korning
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Package699(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / 'scripts/driftpaket').mkdir(parents=True)
+        (self.root / 'supabase/migrations').mkdir(parents=True)
+        self.testfile = self.root / 'scripts/driftpaket/scheduler_278_281.sql'
+        shutil.copyfile(ROOT / 'scripts/driftpaket/scheduler_278_281.sql', self.testfile)
+        self.sql = 'select 1;\n'
+        (self.root / 'supabase/migrations/278_fixture.sql').write_text(self.sql)
+        self.entry = {'sql_sha256': hashlib.sha256(self.sql.encode()).hexdigest(), 'kraver': [],
+                      'testfil': 'scripts/driftpaket/scheduler_278_281.sql',
+                      'test_sha256': hashlib.sha256(self.testfile.read_bytes()).hexdigest(),
+                      'sjalvtester': ['zeus_selftest_drift_scheduler_278'],
+                      'antal': {'zeus_selftest_drift_scheduler_278': 12}}
+        self.save()
+
+    def save(self):
+        (self.root / 'scripts/driftpaket/699.json').write_text(json.dumps({'migrationer': {'278': self.entry}}))
+
+    def plan(self, installed=()):
+        # Approval fixture only; no DRIFT_JA file is created or altered.
+        with patch.object(z, 'las_drift_ja', return_value={'278': 'fixture'}):
+            return z.forbered(['278'], {'i_drift': list(installed), 'ej_i_drift': ['278']}, self.root)
+
+    def test_preparation_binds_tests_and_expected_count(self):
+        p = self.plan()[0]
+        self.assertEqual(p['sjalvtester'], ['zeus_selftest_drift_scheduler_278'])
+        self.assertEqual(p['antal'], {'zeus_selftest_drift_scheduler_278': 12})
+        self.assertEqual(p['text'], self.sql)
+        self.assertIn('test_sha256', z.plan_till_json([p]))
+        self.assertIn('paket_sha256', z.plan_till_json([p]))
+
+    def test_sql_or_test_hash_mismatch_stops(self):
+        for field in ('sql_sha256', 'test_sha256'):
+            with self.subTest(field=field):
+                old = self.entry[field]
+                self.entry[field] = '0' * 64
+                self.save()
+                with self.assertRaises(z.Stopp): self.plan()
+                self.entry[field] = old
+
+    def test_package_requires_dependencies(self):
+        self.entry['kraver'] = ['277']
+        self.save()
+        with self.assertRaisesRegex(z.Stopp, '278 kräver 277'): self.plan()
+        self.assertEqual(self.plan(installed=['277'])[0]['kraver'], ['277'])
+
+    def test_sidecar_commit_or_unbound_function_stops(self):
+        self.testfile.write_text('commit;\n' + self.testfile.read_text())
+        self.entry['test_sha256'] = hashlib.sha256(self.testfile.read_bytes()).hexdigest()
+        self.save()
+        with self.assertRaisesRegex(z.Stopp, 'transaktionskontroll'): self.plan()
+        shutil.copyfile(ROOT / 'scripts/driftpaket/scheduler_278_281.sql', self.testfile)
+        self.entry['test_sha256'] = hashlib.sha256(self.testfile.read_bytes()).hexdigest()
+        self.entry['sjalvtester'] = ['zeus_selftest_not_defined']
+        self.save()
+        with self.assertRaises(z.Stopp): self.plan()
+
+    def test_path_escape_and_symlink_stop(self):
+        self.entry['testfil'] = 'scripts/driftpaket/../../../outside.sql'
+        self.save()
+        with self.assertRaises(z.Stopp): self.plan()
+        self.entry['testfil'] = 'scripts/driftpaket/scheduler_278_281.sql'
+        self.save()
+        self.testfile.unlink()
+        self.testfile.symlink_to(ROOT / 'scripts/driftpaket/scheduler_278_281.sql')
+        with self.assertRaises(z.Stopp): self.plan()
+
+    def test_expected_count_is_exact_and_validated(self):
+        p = self.plan()[0]
+        sql = z.torrkorning_sql(p['testtext'], p['sjalvtester'], 'ok', 'fel', forvantat=p['antal'])
+        self.assertIn('if n <> 12 then', sql)
+        for n in (0, True, '12', 1001):
+            self.entry['antal']['zeus_selftest_drift_scheduler_278'] = n
+            self.save()
+            with self.assertRaises(z.Stopp): self.plan()
+
+    def test_real_execution_path_keeps_sidecar_out_of_apply(self):
+        p = self.plan()[0]
+        api = FakeApi()
+        runner, _ = korning(api)
+        runner.en(p, 'Carneteg', (13, 0, 145, 1, 0), {})
+        self.assertEqual(len(api.applicerat), 1)
+        self.assertEqual(api.applicerat[0][0]['query'], z.korttext(self.sql, '278', runner.run_id))
+        queries = [body['query'] for url, method, headers, body in api.anrop if url.endswith('/database/query')]
+        wrapped = [q for q in queries if 'create function public.zeus_drift_scheduler_probe_699' in q]
+        self.assertEqual(len(wrapped), 2)  # rollback dry-run AND rollback post-test
+        for sql in wrapped:
+            self.assertTrue(sql.startswith('begin;'))
+            self.assertTrue(sql.endswith('rollback;'))
+            self.assertIn(z.TX_SPARA, sql)
+            self.assertIn('if n <> 12 then', sql)
+        receipts = z.kvitton_till_json(runner.kvitton)
+        self.assertEqual(z.kvitton_fran_json(receipts)[0]['test_sha256'], p['test_sha256'])
+        self.assertIn(p['test_sha256'], z.status_rad(runner.kvitton[0]))
+        broken = json.loads(receipts)
+        broken[0]['test_sha256'] = 'untrusted fixture'
+        with self.assertRaisesRegex(z.Stopp, 'test_sha256'):
+            z.kvitton_fran_json(json.dumps(broken))
+
+    def test_frozen_dependency_order(self):
+        package = json.loads((ROOT / 'scripts/driftpaket/699.json').read_text())['migrationer']
+        self.assertEqual(package['279']['kraver'], ['278'])
+        self.assertEqual(package['280']['kraver'], ['279'])
+        self.assertEqual(package['281']['kraver'], ['278', '279', '280'])
+        self.assertEqual(z.driftpaket('278', hashlib.sha256(z.migrationsfil('278').read_bytes()).hexdigest(), ROOT)['antal'],
+                         {'zeus_selftest_drift_scheduler_278': 12})
+
+    def test_recovery_package_integrity_and_transaction_compatibility(self):
+        package = json.loads((ROOT / 'scripts/driftpaket/699-recovery.json').read_text())
+        self.assertFalse(package['production_applied'])
+        self.assertTrue(package['requires_fresh_baseline'])
+        for nr, entry in package['steps'].items():
+            data = (ROOT / entry['file']).read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), entry['sha256'])
+            self.assertFalse(z.transaktionskontroll(data.decode()))
+            self.assertIn('source state changed; stop', data.decode())
+
+
+if __name__ == '__main__': unittest.main()
