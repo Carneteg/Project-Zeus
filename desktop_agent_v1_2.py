@@ -1664,6 +1664,12 @@ def _is_baseline_goal(goal):
     return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\]", goal))
 
 
+def _request_output_config(goal):
+    # Preserve explicit run/environment choices. Frozen baseline reports use
+    # low effort by default instead of leaving it to the provider's high default.
+    return _output_config() or ({"effort": "low"} if _is_baseline_goal(goal) else None)
+
+
 def ask_agent(goal, history, task_state):
     """One step. Text only: there is no screenshot and no window list, so
     the prompt is the goal, the compacted history and the task state."""
@@ -1720,7 +1726,7 @@ def ask_agent(goal, history, task_state):
         "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
         "messages": [{"role": "user", "content": content}],
     }
-    effort = _output_config()
+    effort = _request_output_config(goal)
     if effort:
         request["output_config"] = effort
 
@@ -1825,7 +1831,8 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             f"ACTION HISTORY:\n{recent_history}\n\n"
             f"TASK STATE:\n{json.dumps(task_state, ensure_ascii=False)}\n\n"
             f"AUTHORITATIVE EXTERNAL EVIDENCE:\n{external_evidence_json}"
-        )}]
+        )}],
+        **({"output_config": _request_output_config(goal)} if _is_baseline_goal(goal) else {}),
     )
 
     _track_usage(verification)
@@ -2232,7 +2239,17 @@ def _run_agent(
                 "Minska uppgiften eller höj ett uttryckligen godkänt tokentak; "
                 "fortsätt inte automatiskt."
             )
-            emit("max_tokens", {"step": step, "stop_reason": stop_reason})
+            # Counts only: never persist response text, thinking or tool inputs.
+            counts = dict.fromkeys(("text", "tool_use", "thinking", "redacted_thinking", "other"), 0)
+            text_chars = 0
+            for block in (getattr(response, "content", None) or []):
+                kind = getattr(block, "type", None)
+                counts[kind if kind in counts else "other"] += 1
+                text = getattr(block, "text", None)
+                if kind == "text" and isinstance(text, str):
+                    text_chars += len(text)
+            emit("max_tokens", {"step": step, "stop_reason": stop_reason,
+                                "response_blocks": counts, "text_chars": text_chars})
             print("SAFETY STOP: model response reached max_tokens.")
             return {
                 "status": "max_tokens",

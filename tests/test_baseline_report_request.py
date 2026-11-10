@@ -30,6 +30,53 @@ class BaselineRequest(unittest.TestCase):
         self.assertIn('ägarens utvecklingsdokument', text)
         self.assertEqual(request['max_tokens'], 16000)
 
+    def test_baseline_defaults_to_low_effort_without_changing_caps(self):
+        with mock.patch.object(agent, '_output_config', return_value=None):
+            req = self.request(GOAL)
+        self.assertEqual(req['output_config'], {'effort': 'low'})
+        self.assertEqual(req['max_tokens'], 16000)
+        self.assertEqual([t['name'] for t in req['tools']], ['finish_task'])
+
+    def test_explicit_effort_is_preserved_and_other_tasks_are_unchanged(self):
+        with mock.patch.object(agent, '_output_config', return_value={'effort': 'high'}):
+            self.assertEqual(self.request(GOAL)['output_config'], {'effort': 'high'})
+        with mock.patch.object(agent, '_output_config', return_value=None):
+            self.assertNotIn('output_config', self.request('ordinary task'))
+
+    def test_baseline_verifier_uses_same_effort_without_relaxing_verdict(self):
+        for goal, configured, expected in ((GOAL, None, {'effort': 'low'}),
+                (GOAL, {'effort': 'high'}, {'effort': 'high'}), ('ordinary task', None, None)):
+            for verdict, accepted in (('VERIFIED', True), ('FAILED: missing citation', False)):
+                with self.subTest(goal=goal, configured=configured, verdict=verdict):
+                    client = mock.Mock()
+                    client.messages.create.return_value = SimpleNamespace(content=[
+                        SimpleNamespace(type='text', text=verdict)])
+                    with mock.patch.object(agent, '_model_client', return_value=client), \
+                         mock.patch.object(agent, '_track_usage'), \
+                         mock.patch.object(agent, '_output_config', return_value=configured):
+                        result = agent.verify_completion(goal, 'report', [], {})
+                    req = client.messages.create.call_args.kwargs
+                    self.assertEqual(req.get('output_config'), expected)
+                    self.assertEqual(req['max_tokens'], 16000)
+                    self.assertEqual(result['verified'], accepted)
+                    self.assertIn('Check every explicit requirement separately.', req['system'])
+
+    def test_token_stop_exposes_counts_without_response_contents(self):
+        blocks = [SimpleNamespace(type='thinking', thinking='PRIVATE_THOUGHT'),
+                  SimpleNamespace(type='text', text='PRIVATE_TEXT'),
+                  SimpleNamespace(type='tool_use', input={'secret': 'PRIVATE_TOOL'}),
+                  SimpleNamespace(type='PRIVATE_UNKNOWN')]
+        events = []
+        with mock.patch.object(agent, 'ask_agent', return_value=SimpleNamespace(
+                content=blocks, stop_reason='max_tokens')):
+            result = agent._run_agent(GOAL, on_event=lambda n,d: events.append((n,d)))
+        event = next(d for n,d in events if n == 'max_tokens')
+        self.assertEqual(result['status'], 'max_tokens')
+        self.assertEqual(event['response_blocks'],
+                         {'text': 1, 'tool_use': 1, 'thinking': 1, 'redacted_thinking': 0, 'other': 1})
+        self.assertEqual(event['text_chars'], len('PRIVATE_TEXT'))
+        self.assertNotIn('PRIVATE_', repr(event))
+
     def test_baseline_without_tool_stops_after_one_call(self):
         for content in ([], [SimpleNamespace(type='text', text='unsaved report')]):
             with self.subTest(content=content), \
