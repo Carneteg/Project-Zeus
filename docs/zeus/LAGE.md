@@ -1,30 +1,55 @@
 # Läget och planen för Zeus
 
-## PR-kö: #708, #694 och #648 slutförda; #703 synkas — 2026-11-10
+## PR-kö: fyra leveranser mergade, två ägarbeslut återstår — 2026-11-10
 
-#648 är mergad som `639ea76`, från sluthead `5389201` med alla obligatoriska
-CI-kontroller gröna. Produktionssidan svarar HTTPS 200 och serverar byteexakt
-mergad HTML (SHA256 e3c39e236bde52589349b7f67b769a3ed555fc38b39afb18dbd5fe0d74904f9f).
-Interna prov: 64 klienttestfiler, 15 verkliga Chromium-prov och 18 åtgärdsprov
-gröna; verklig omvänd patch återställde alla 13 filer i en borttagen tempkopia.
-Arbetsstatus skiljer väntan, avbrott och okända källor från tomgång. Ingen
-API-verifiering påstås av historikvyn. Kvitto #143/6776183834.
+#708, #694, #648 och #703 är mergade i beställd ordning. Tio andra PR:er
+är parkerade och stängda först efter att deras rader fanns på main i
+[IDEKO.md](IDEKO.md); originalgrenarna är behållna. #720 var mergad före
+någon stängning. Inget parkerat arbete återupptas utan ägarens ja.
 
-#694 är mergad som `b459f7b` med grön slut-CI och intern isolerings-/rollback-
-verifiering. Textutredningar har en avgränsad läs-/rapportväg med nekande
-dispatch; vanliga uppdrags approvalgrindar består. Inga gamla approvals eller
-uppdrag ändrades. Worker hämtar main vid nästa normala start; lyckat faktiskt
-incidentutfall påstås inte. Molnet förblir pausat. Kvitto #143/6775807502.
+#703 är mergad som `73e2f66` från `3913886` efter grön slut-CI 42879071106.
+SQL 282 och rollback är byteexakta mot det gröna nativeprovet; alla 22 fall
+och negativa budgetprov består. **282 är inte installerad:** eget hashbundet
+DRIFT_JA saknas. SQL-hash `fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150`,
+rollback `c40c241832e63429ad728253ca4da1e1e1989d9db15f32b88c4a92682e9f8c9c`.
+Därefter återstår produktionstorrkörning, efterprov och advisors enligt grinden.
+Kvitto #143/6776705244. QA-ja är inget produktionsbeslut.
 
-#708 är mergad som `e0551d6` med 281-kvitto och parkeringsregister. Därefter
-stängdes tio PR:er utan merge; återstående arbete och bevarade grenar finns
-i [IDEKO.md](IDEKO.md). Inget parkerat arbete återupptas utan ägarens ja.
+#648 är mergad som `639ea76`, sluthead `5389201`, samtliga obligatoriska
+kontroller gröna. Faktisk HTTPS 200 och serverad HTML byteexakt mot main,
+SHA256 e3c39e236bde52589349b7f67b769a3ed555fc38b39afb18dbd5fe0d74904f9f.
+64 klienttestfiler, 15 riktiga Chromium-prov och 18 åtgärdsprov gröna.
+Arbetsstatus skiljer väntan, avbrott och okända källor från tomgång;
+leverantörshistorik påstår ingen verifierad API-tillgång. Kvitto #143/6776183834.
 
-Tre PR:er är öppna: #703, #697 och #696. Codex synkar nu #703 med aktuell
-main. SQL 282 och rollback är byteexakta mot tidigare grönt nativeprov;
-aktuellt kombinerat CI-/regressionsprov krävs. SQL 282 har ännu inget eget
-hashbundet DRIFT_JA; produktion ändras inte utan det. #697/#696 bereds tills
-bara ägarens konkreta beslut återstår. Inga nya sidouppdrag startas.
+#694 är mergad som `b459f7b` med grön slut-CI, 15 riktade prov,
+1 189 Pythonprov (15 befintliga skips), 985 molnprov, tre fångade mutationer
+och verklig isolerad återställning. Textutredningar har avgränsad läs-/rapport-
+väg och nekande dispatch. Vanliga uppdrags approvalgrindar består. Worker
+hämtar main vid nästa normala start; lyckat liveincidentutfall påstås inte.
+Ingen gammal approval besvarades och inget uppdrag startades om.
+Kvitto #143/6775807502. Molnet förblir pausat.
+
+Efter dokumentationskvittot återstår bara #697 och #696 i PR-kön. Ägaren har
+uttryckligen reserverat deras beslut. Codex synkar kandidaterna med aktuell
+main och verifierar samtliga obligatoriska kontroller på exakt sluthead
+innan frågorna tas upp. Faktiska slutheads och CI-länkar finns på respektive PR.
+Ingen av dem mergas av denna dokumentation.
+
+- [#697](https://github.com/Carneteg/Project-Zeus/pull/697): beslutet gäller
+  införande av pulsen som redovisar lästa kontrollutfall utan att påstå
+  mergeklarhet. Åtta nätfria pulstestmetoder och totalt 60 riktade prov gröna;
+  tre regressioner faller på gamla main. Nettot är tre filer, ingen workflow-
+  eller rättighetsändring. Kritisk C-listegrind och ägarbeslut består.
+- [#696](https://github.com/Carneteg/Project-Zeus/pull/696): beslutet gäller
+  framåträttad bindning mellan verkligt Cockpit-ja och exakt GitHub-merge.
+  SQL 277 är oförändrad mot tidigare verkligt native-/rollbackprov,
+  SHA256 `43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79`.
+  172 riktade prov gröna; bool som PR-nummer nekas. 277 är varken mergad
+  eller installerad och saknar eget DRIFT_JA. #652:s nej/historik består.
+
+[Samlat kökvitto och införandegränser](../reviews/PR-KO-2026-11-10.md).
+Nya idéer stannar i idékön; inget nytt funktionsarbete har startats.
 
 ## 18-rapport, #720 och 281 verifierade; PR-kön städas — 2026-11-10
 
