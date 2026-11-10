@@ -8,7 +8,8 @@ Ingen JWT, svar/svar_av eller retroaktiv JA-post konstrueras.
 
 ## Avgränsning
 
-Ordinarie integration av #699/1de28ba, #701/14a374ba och main6e045d8 (#702),
+Ordinarie integration av #699/1de28ba, #701/14a374ba och aktuell main
+9861aad (#702 och #704),
 med båda historierna bevarade och ny kombinerad CI. Fyra runtime-SQL-filer
 278–281 behålls byteexakt. `DRIFT_JA.json` bär datum, ordagrant citat,
 avgränsning och SQL SHA256 per migration. Den befintliga listans negativa
@@ -16,6 +17,22 @@ testassertion uppdateras med exakt dessa fyra verkligt godkända nummer;
 negativproven för olistade 131/222 förblir oförändrade. STATUS anger explicit
 ordningen 278→279→280→281 men inget nummer flyttas till i_drift före kvitto.
 277 är inte ett artificiellt beroende och 282 tillhör sin andra skrivägare.
+
+Under första integrations-CI hade main hunnit få #704:s säkra
+leverantörsdiagnostik. Actions provade ett faktiskt merge-träd med den nya
+huvudkoden, där HTTP-diagnostikens äldre attrapp inte kände till #699:s
+urvalsjournal, färska rollbevis och bundna nyckelläsare. Alla tre positiva
+HTTP-fall avbröts med `unexpected database call: agent_events`.
+Main9861aad har därför tagits in normalt med diagnostikrättningen bevarad.
+Endast dess testfixture anpassas till verklig nyckel-/bevis-/journalkoppling;
+ingen runtimegrind ändras för att dölja felet.
+
+Lokalt kördes det oförändrade verkliga HTTP-handlarflödet i Node24 med en liten
+Deno env/serve/test-attrapp: 3 fail/1 pass före rättningen, 7/7 pass efter.
+De tre nya negativa fallen nekar saknat bevis, roterad nyckel och nekad journal
+med noll nyckelläsningar, reservationer och leverantörsanrop. Originalproven
+för research, obehörig anropare, säker diagnostik, exakt ett försök och en
+slutavräkning består. Detta är inte full native-Deno; den krävs i ny head-CI.
 
 Merge av #699 kan publicera befintlig Cockpit automatiskt från main och nya
 workerjobb använder main. Detta ingår i ägarens publiceringsorder. Ny separat

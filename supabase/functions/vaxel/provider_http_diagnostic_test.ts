@@ -15,15 +15,21 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
   assert(handler);
   const privateText = "private-project-text-and-key-sentinel";
   try {
-    for (const scenario of ["normal", "unsafe-type", "research", "unauthorized"] as const) {
+    for (const scenario of ["normal", "unsafe-type", "research", "unauthorized", "missing-proof", "rotated-key", "journal-failure"] as const) {
       await t.step(scenario, async () => {
         const research = scenario === "research";
-        let providerCalls = 0, databaseCalls = 0;
+        let providerCalls = 0, databaseCalls = 0, keyReads = 0, reservations = 0;
+        const keyId = "b1550000-0000-4000-8000-000000000001";
+        const keyEpoch = new Date(Date.now() - 60_000).toISOString();
+        const choices: Record<string, unknown>[] = [];
         let row: Record<string, unknown> = {};
         const patches: Record<string, unknown>[] = [];
         globalThis.fetch = (async (url: string | URL | Request, init: RequestInit = {}) => {
           const address = String(url);
           if (address === "https://api.anthropic.com/v1/messages") {
+            assert.equal(keyReads, 1, "provider requires the bound key read");
+            assert.equal(reservations, 1, "provider requires one reservation");
+            assert.deepEqual(choices.map(x => x.phase), ["ranking", "attempt"]);
             providerCalls++;
             return Response.json({ type: "error", error: {
               type: scenario === "unsafe-type" ? privateText : "invalid_request_error",
@@ -33,12 +39,50 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
           assert(address.startsWith("https://db.invalid/rest/v1/"), "unexpected network destination");
           databaseCalls++;
           const path = new URL(address).pathname.split("/").pop()!;
+          if (path === "agent_events") {
+            assert.equal(init.method, "POST");
+            const event = JSON.parse(String(init.body));
+            assert.equal(event.event_type, "modellval");
+            assert.equal(event.task_id, "4fad967d-224a-4412-ab52-3026730f14f1");
+            assert.equal(event.data.trace_id, "test-trace");
+            assert.equal(event.data.workspace_id, "ws");
+            assert.equal(event.data.klass, research ? "research" : "skriva");
+            assert(["ranking", "attempt", "blocked"].includes(event.data.phase));
+            choices.push(event.data);
+            if (scenario === "journal-failure") return Response.json({ message: "fixture journal rejected" }, { status: 500 });
+            return new Response(null, { status: 204 });
+          }
+          if (path === "zeus_edge_read_secret_bunden") {
+            assert.equal(init.method, "POST");
+            assert.deepEqual(JSON.parse(String(init.body)), {
+              p_workspace: "zeus", p_kind: "anthropic", p_secret: keyId, p_set_at: keyEpoch,
+            });
+            keyReads++;
+            return Response.json("fake-provider-key");
+          }
           if (init.method === "PATCH") {
             const patch = JSON.parse(String(init.body)); patches.push(patch); Object.assign(row, patch);
             return new Response(null, { status: 204 });
           }
           if (path === "zeus_vaxel_log") {
-            row = { ...JSON.parse(String(init.body)), status: "reserverad", id: "test-log", pris_snapshot: {
+            if (init.method !== "POST") {
+              const query = new URL(address).searchParams;
+              assert.equal(query.get("provider"), "eq.anthropic");
+              assert.equal(query.get("model"), "eq.test-model");
+              if (query.get("status") === "eq.reserverad") return Response.json([]);
+              assert.equal(query.get("workspace_id"), "eq.ws");
+              assert.equal(query.get("klass"), "eq." + (research ? "research" : "skriva"));
+              assert.equal(query.get("status"), "in.(klar,fel)");
+              // Synthetic, exact-role evidence. This is never a live receipt.
+              return Response.json(scenario === "missing-proof" ? [] : [{
+                id: "fixture-receipt", workspace_id: "ws", provider: "anthropic", model: "test-model",
+                klass: research ? "research" : "skriva", status: "klar", tokens_out: 1,
+                created_at: new Date(Date.now() - 1000).toISOString(), kostnad_sek: 0.01, godkand: null,
+              }]);
+            }
+            const inserted = JSON.parse(String(init.body));
+            if (!inserted.status || inserted.status === "reserverad") reservations++;
+            row = { ...inserted, status: inserted.status ?? "reserverad", id: "test-log", pris_snapshot: {
               sek_per_mtok_in: 10, sek_per_mtok_out: 30, websok_sek_per_sokning: 1,
             } };
             return Response.json([row]);
@@ -52,7 +96,10 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
             zeus_model_locks: [], zeus_utredning: [],
             zeus_model_prices_idag: [{ provider: "anthropic", model: "test-model", aktiv: true,
               sek_per_mtok_in: 10, sek_per_mtok_out: 30 }],
-            zeus_providers: [{ id: "anthropic" }], zeus_secrets: [], zeus_edge_read_secret: "fake-provider-key",
+            zeus_providers: [{ id: "anthropic" }],
+            zeus_secrets: [{ id: scenario === "rotated-key" && new URL(address).searchParams.has("kind")
+              ? "b1550000-0000-4000-8000-000000000002" : keyId,
+              kind: "anthropic", status: "ok", nyckel_satt_den: keyEpoch, senast_kontrollerad: keyEpoch }],
           };
           assert(path in data, `unexpected database call: ${path}`);
           return Response.json(data[path]);
@@ -71,13 +118,20 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
           assert.equal(response.status, 401); assert.equal(databaseCalls, 0); assert.equal(providerCalls, 0);
           return;
         }
+        if (["missing-proof", "rotated-key", "journal-failure"].includes(scenario)) {
+          assert.equal(response.status, scenario === "journal-failure" ? 500 : 409, JSON.stringify(body));
+          assert.equal(providerCalls, 0); assert.equal(keyReads, 0); assert.equal(reservations, 0);
+          assert.equal(patches.length, 0);
+          assert(choices.length > 0, "selection must attempt the existing journal before any effects");
+          return;
+        }
         assert.equal(response.status, 502, JSON.stringify(body));
         assert.equal(providerCalls, 1, "a request error must not call the second route");
         assert.equal(row.status, "fel"); assert.equal(row.kostnad_sek, 0);
         assert.equal(patches.length, 1, "settlement is performed once");
         assert.equal(row.fel, body.meddelande);
         assert.match(String(row.fel), /\[request_cause=context_window_exceeded\]$/);
-        assert(!JSON.stringify({ row, body }).includes(privateText));
+        assert(!JSON.stringify({ row, body, choices }).includes(privateText));
         assert.equal(body.fel, "leverantor_fel");
       });
     }
