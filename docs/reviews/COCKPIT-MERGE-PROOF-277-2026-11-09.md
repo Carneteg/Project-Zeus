@@ -70,3 +70,22 @@ merge-/routingändring införs därför inte innan slut-CI och ägarens beslut.
 Även ett eget hashbundet DRIFT_JA för SQL 277 saknas. Efter ett sådant beslut
 krävs oförändrat produktionstorrkörning, efterprov, lagrad hash, advisors och
 versionsbunden återställning enligt ovan. #652:s nej består.
+
+### CI-tidsmarginal efter körning 42882756263
+
+På head 3d67d07 fick DB-jobb 130063044832 slutsvaret cancelled trots att
+samtliga prov- och städsteg rapporterade success. Loggen visar 163 sviter,
+1 290/1 290 fall, 277:s nya fall/mutationer och samtliga samtidighetsprov
+inklusive exakt 5 000 gröna. Sista provet är PASS 19:31:27 UTC; städningen
+slutar 19:31:28, efter jobbstart 19:11:29. Avbrottsannotationen är inte
+åtkomlig via anslutningen; ett läst explicit timeoutmeddelande påstås inte.
+Detta är inte en grön körning och inga förväntade negativa SQL-nekanden
+klassas om till misslyckade assertioner.
+
+Eftersom hela jobbet slutar precis vid den yttre 20-minutersgränsen saknas
+praktisk marginal. Endast databasjobbets timeout-minutes i kontrakt.yml
+ökas till 25 i denna kandidat. Alla teststeg, räknekrav, negativa prov,
+samtidighetsprov och enskilda testtidsgränser består. Produktionens lock-
+och statement-timeouts ändras inte. Det är inget nytt workflow eller
+Supabase-prov. Nya slutheadet måste ha samtliga obligatoriska kontroller
+gröna och ingår i ägarens reserverade C-listebeslut före merge.
