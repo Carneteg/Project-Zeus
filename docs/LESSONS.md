@@ -1,5 +1,11 @@
 # Lessons ledger
 
+2026-11-10, audit 283: lägg rapportörsstyrda auditnamn i ett fast namespace
+innan de förenas med inbyggda kontroller. Råfältet kalla är rapportörens text,
+inte bevis på inbyggt ursprung. Bevara lagrad historik och behörigheter;
+reproducera 6-av-5 och prova alla fem namn mot externkollisioner. Ändra inte
+antalet till minst fem och dölj inga rader med DISTINCT. Källa: #143/6759058328.
+
 2026-11-10, Polymorphic: djup läsning i namnordning kan nå 600k före docs/.
 Prioritera dokumentation inom befintliga gränser och blockera ofullständiga
 dokument. Kontrollera de faktiska frysta utdragen innan en analys räknas som

@@ -1,5 +1,9 @@
 # Project Zeus
 
+> **Audit, kandidat 283 / veckopunkt 4:** externa rapporter får en separat
+> kontrollidentitet i vyn. Historiska poster och deras källa bevaras, medan
+> fem inbyggda kontroller förblir exakt fem. [Risk och prov](docs/reviews/AUDIT-283-2026-11-10.md).
+
 > **Dokumentprioritet, kandidat 2026-11-10:** djup repoinsamling läser textdokument i
 > `docs/` före övrig kod inom samma tecken-/filgränser. Dokument som inte ryms
 > fullständigt ger ett synligt läshinder. Det rättar ett verifierat fall där
