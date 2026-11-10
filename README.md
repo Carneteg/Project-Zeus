@@ -1,10 +1,12 @@
 # Project Zeus
 
-> **Projektimportens nattprov, kandidat 282 (veckopunkt 4):** den positiva
+> **Projektimportens nattprov, 282 mergad / inväntar DRIFT_JA:** den positiva
 > 500-kronorsfixturen anpassas till provpopulationens befintliga budgetsumma.
 > Produktionens tak/grind, de 22 testnamnen och 265-wrappern bevaras.
 > [Prov, risk och införande](docs/reviews/PROJEKTIMPORT-282-2026-11-10.md).
-> Byggd kandidat; produktion och nästa verkliga natt är ännu inte verifierade.
+> #703 är mergad som 73e2f66. SQL-koden är inte installerad; eget hashbundet DRIFT_JA återstår.
+> Produktion och nästa verkliga natt är ännu inte verifierade.
+>
 > **Audit, 283 i drift / veckopunkt 4:** externa rapporter får en separat
 > kontrollidentitet i vyn. Historiska poster och deras källa bevaras, medan
 > fem inbyggda kontroller förblir exakt fem. [Risk och prov](docs/reviews/AUDIT-283-2026-11-10.md).
@@ -73,6 +75,12 @@ kvitto är verifierat mot databasens taskstatus, modellförsök, körningar och 
 Ägarspärrarna är oförändrade. [Produktionskvittot](docs/reviews/DB-LASKVITTO-DRIFT-2026-11-08.md)
 redovisar tester, kodparitet och den inloggade ägarvyns verifieringsbegränsning.
 Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
+
+## Koordinatorns puls — införande godkänt 2026-11-11
+
+Pulsen beskriver endast lästa kontrollutfall, med okända och överhoppade
+kontroller skilda från lyckade tester. Den utfärdar inget mergebeslut eller
+ACK. Befintligt timschema återanvänds; faktiskt driftutfall kvitteras i #143.
 
 ## Läget just nu
 

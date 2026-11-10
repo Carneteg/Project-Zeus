@@ -121,3 +121,13 @@ kvitteras först efter rollbackbunden torrkörning, efterprov, lagrad hash,
 katalog-/dataparitet och advisors. De 27 isolerade mutations-/ägartidsfallen
 körs inte mot produktion; ordinarie självtester används där. Inga tester
 tas bort eller lättas. Befintlig molnpaus, budget och #652:s nej består.
+
+### Slutintegration efter #697
+
+#697 är faktiskt mergad som 81968897207d63241bebfccac259105fa0f1de9f,
+från deb3968 med fyra gröna obligatoriska jobb i 42923910620 och grön
+kvalitet. Denna kandidat integrerar den mergen normalt. 25-minutersraden
+finns redan på main via #723 och är inte en ny nettoändring här. SQL 277
+är oförändrad med hash 43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79.
+Alla gamla tester består; godkännanderegistrets exakta förväntan lägger
+till det verkliga 277-beslutet och negativfallet 282 är fortsatt nekat.
