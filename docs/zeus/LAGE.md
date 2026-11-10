@@ -1,40 +1,54 @@
 # Läget och planen för Zeus
 
-## Polymorphic: verktygsval rättat; nytt ägaranrop återstår — 2026-11-10
+## Polymorphic: accepterat anrop men tokenstopp; #709 väntar ägarbeslut — 2026-11-10
 
-#700, #702 och #704 är mergade. Växeln 24 är ACTIVE med verifierad källparitet.
-Ett kontrollerat försök efter införandet gav konkret `request_cause=tool_choice_invalid`
-i körning `42764193388` (modell 0 kr, moln 0,08 kr). #706 rättar verktygsvalet:
-**mergad som `a8817feb548d12a1f1a79af1150fb8f79a261230`**, fyra obligatoriska
-CI-jobb, kvalitet och preflight gröna på `739bf99020fe9e34d7d95e78875e512cd934565e`.
-Agentkod, rapporttester och protokoll är byteidentiska i återläst main.
+#700, #702, #704 och #706 är mergade. #706 är `a8817fe` och löste den
+verifierade tool_choice-avvisningen. Växeln 24 är fortfarande ACTIVE vid denna
+kontroll. Main har senare nått `b490740` genom #699; det betyder inte att dess
+Edge-/databasdelar påstås driftsatta i detta Polymorphic-kvitto.
 
-Baslinjen erbjuder bara `finish_task` med vanligt auto-val. Text/tomt svar utan
-verktyg stoppar efter ett anrop; högst 12 000 tecken bevaras som ofullständigt
-modellsvar. Slutverifiering, max_tokens och databasens citat-/ägargrindar består.
-Intern verifiering: 1 141 Pythonprov (14 befintliga undantag), sex isolerade
-rapportprov från exakt källarkiv och verklig rollback till 1 671 basfiler.
-GitHubs äldre testmerge gav 405 trots grönt; omöppning räckte inte. Uppdatering
-till aktuell main och ny grön CI löste mergen, utan ändrat branchskydd.
+Ägaren begärde omgång 6 genom sin riktiga session. Insamling `42770826149`
+och worker `42771264586` använder `a8817fe`. Alla fem Drive-källor är
+fullständiga i åtta delar, exakta mot verifierade original, och varje
+neutraliserad del finns i uppdragets faktiska mål. Projektets frysta repo är
+`29cf751`. Leverantören accepterade anropet: 272 148 in och 16 000 utgående
+token, bokfört 9,2419 kr; molnkostnad 0,24 kr. Modellen nådde max_tokens.
+Task `c09b85f4-23c1-4748-8b2d-be32953aaddb` är failed i felkön. Ingen
+sparad rapport eller Proceed/Adjust-fråga finns. Inga automatiska omförsök görs.
+Detta bevisar komplett underlag och accepterat anrop, inte en färdig rapport
+eller att modellens innehållsförståelse verifierats. Svarets blockfördelning
+fanns inte i den historiska loggen.
 
-Projektets main är fortfarande `29cf751`. Omgång 5 har fem fullständiga
-Drive-källor i åtta delar: exakta texter och SHA jämförda med återmonterad
-omgång 4; alla neutraliserade delar finns i uppdragets faktiska mål.
-Detta bevisar tillgängligt underlag, inte en lyckad modelläsning eller rapport.
-Task `695d65fa-001b-4cba-94ba-d4009df90fef` stoppades före modellanrop men fick
-redan avslutad molnkörning `42764463197` med orsak null. Den befintliga kön
-spärrar därför direkt återstart av samma försök. **Ny baslinje måste begäras
-genom ägarens riktiga session efter #706.** Inga försökstal eller körkvitton
-ändras för att kringgå detta.
+**#709 är byggd men inte mergad eller införd**, sluthead
+`61282dd1bcf50d7cb8ed0225bf975b6f30e8922e`, uppdaterad till #699:s bas.
+Den använder befintlig effort=low som baslinjestandard för rapport och
+slutverifiering, med bevarat uttryckligt val. Hela underlaget, max_tokens=16000,
+modeller, citatkontroll, ägargrindar och nekande verifiering består.
+Stopp-event får endast fasta blocktypsräknare och textteckenantal, inga
+svarstexter, tankeinnehåll eller verktygsdata. Mindre modellansträngning kan
+försämra rapportkvalitet; ingen lyckad liveeffekt påstås.
 
-Ingen sparad rapport eller Proceed/Adjust-fråga finns ännu. #706:s kod är klar
-för nästa molnkörning men en faktisk ny runtime och lyckad rapportkedja är
-inte verifierade. Efter nästa ägaranrop: följ accepterat modellanrop,
-`finish_task`, slutverifiering, sparad rapport och svarbar fråga för samma
-omgång. Separat Proceed/Adjust krävs därefter. Migration 270 saknas fortfarande;
-ingen installation har gjorts utanför gällande driftflöde.
-[Ändring och risk](../reviews/BASLINJE-TOOL-COMPAT-2026-11-10.md).
-[Verifierad Växel 24](../reviews/VAXEL-24-DRIFT-2026-11-10.json).
+Intern verifiering efter basuppdatering: 1 169 Pythonprov (15 befintliga
+undantag), 985 cloudprov, 10/10 isolerade rapportprov från exakt sluthead och
+verklig omvänd patch som återställer alla 1 703 basfiler byteexakt.
+Sluthead-CI följs separat. **Automatisk godkännandekontroll avvisade merge**
+för påverkan på betalda analyser och rapportkvalitet samt saknat exakt-head-
+bundet ägarbeslut. Hög statisk klassning ersätter inte den högre
+införandespärren: kritisk risk och uttryckligt ägarbeslut gäller. Ingen annan
+mergeväg används. PR hålls som draft i väntan på svaret.
+
+Efter godkänt införande kan ägaren välja **Kör igen** för omgång 6 under
+Zeus → Läge och drift → Fastnade uppdrag. Då återanvänds samma frysta underlag
+via den befintliga felköfunktionen. SQL-anslutningen är varken admin eller
+ägarsession. Inga claims, räknare eller körkvitton manipuleras. Omgång 5 hade
+redan ett avslutat molnkvitto och får inte återupptas via en dold genväg.
+
+Följ sedan faktiskt modellsvar, finish_task, slutverifiering, sparad rapport
+för aktuell omgång och svarbar Proceed/Adjust. Separat Proceed/Adjust återstår
+innan plan/bygge. Migration 270 saknas fortfarande; ingen installation sker
+utanför gällande driftflöde. Projektstoppet är inte slutkvitterat.
+[Ändring och risk](../reviews/BASLINJE-EFFORT-2026-11-10.md).
+[Verktygsrättning](../reviews/BASLINJE-TOOL-COMPAT-2026-11-10.md).
 
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
 
