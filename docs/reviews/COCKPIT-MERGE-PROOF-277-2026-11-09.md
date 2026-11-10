@@ -89,3 +89,14 @@ samtidighetsprov och enskilda testtidsgränser består. Produktionens lock-
 och statement-timeouts ändras inte. Det är inget nytt workflow eller
 Supabase-prov. Nya slutheadet måste ha samtliga obligatoriska kontroller
 gröna och ingår i ägarens reserverade C-listebeslut före merge.
+
+### Beslutsbas efter kvittots mergeblockerare
+
+#723 har gröna obligatoriska kontroller på 7ae8255, men automatisk
+approvalgranskning avvisade merge eftersom ägarens uttryckliga köorder
+inte bedömdes omfatta den nya PR:en. Ingen merge gjordes och avslaget
+kringgås inte. Main är därför kvar på 73e2f66. Denna kandidat binds till
+just den faktiska main-versionen och är inte beroende av att #723 införs.
+Databasjobbets 25-minutersmarginal ingår i #696:s publicerade sluthead;
+ägarens reserverade beslut gäller hela denna kodversion. Efter ett
+ägarbeslut verifieras aktuell main/sluthead och ordinarie CI åter före merge.
