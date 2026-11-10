@@ -1,0 +1,55 @@
+{
+  "project_ref": "zxxxmxrhvhxpvgqebqhb",
+  "function": "vaxel",
+  "version": 24,
+  "status": "ACTIVE",
+  "verify_jwt": false,
+  "approved_head": "0516f6af9aa14831a5eab3b91b3546147d33fc47",
+  "merge_commit": "9861aade26209cde493e0f86828c5feb435b883e",
+  "approval": "Tobias i denna chatt: Ja, merga och publicera #704",
+  "readback_all_files_match": true,
+  "files": [
+    {
+      "name": "functions/vaxel/index.ts",
+      "sha256": "96c2f940c16abac745401be65dfec0137701defd2c044a5e0678acc0fd8a9d2d",
+      "bytes": 49816
+    },
+    {
+      "name": "functions/vaxel/core.ts",
+      "sha256": "48842a44e31acdb70466fecb78c87aaafc00872b6397aab84f9ae2aa48ac85af",
+      "bytes": 54449
+    },
+    {
+      "name": "functions/vaxel/contract.ts",
+      "sha256": "2cbfecff764f29c46661a09750c4ce720f3528f419dcc8af4f9c0355ba185b7a",
+      "bytes": 3612
+    },
+    {
+      "name": "functions/vaxel/recovery.ts",
+      "sha256": "119c1315b85c22955481873ecd87325de4410bc869f62c785d4d8cf094dbcf2e",
+      "bytes": 3171
+    },
+    {
+      "name": "functions/vaxel/provider_failure.ts",
+      "sha256": "410f14badd96bfb717926a8c04d5371521e171d38e08d39ba9c5db381850ffc1",
+      "bytes": 5266
+    },
+    {
+      "name": "functions/vaxel/jev.ts",
+      "sha256": "4e626f45cf68930a6f00c83e51f7485eadddf1d9b94d4a84d73142721ee2c6e5",
+      "bytes": 13921
+    },
+    {
+      "name": "functions/vaxel/availability.ts",
+      "sha256": "e548c8662f2fdcdf956850eec380425b739018507e4764b45c6d53c10757e4f8",
+      "bytes": 6924
+    },
+    {
+      "name": "functions/_shared/vertex.ts",
+      "sha256": "b26f645a52897e01f14b6587ed533842d4eb1fb60158779e230043273d2be424",
+      "bytes": 6575
+    }
+  ],
+  "deployed_at": "2026-11-10T05:40:53.992Z",
+  "bundle_sha256": "773bf17a1fd054dffb36c82bbaeb6a2e0d72a0f976952e9e79a647070ac73434"
+}

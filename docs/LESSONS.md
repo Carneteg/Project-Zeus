@@ -1,5 +1,22 @@
 # Lessons ledger
 
+2026-11-10, audit 283: lägg rapportörsstyrda auditnamn i ett fast namespace
+innan de förenas med inbyggda kontroller. Råfältet kalla är rapportörens text,
+inte bevis på inbyggt ursprung. Bevara lagrad historik och behörigheter;
+reproducera 6-av-5 och prova alla fem namn mot externkollisioner. Ändra inte
+antalet till minst fem och dölj inga rader med DISTINCT. Källa: #143/6759058328.
+
+2026-11-10, Polymorphic: djup läsning i namnordning kan nå 600k före docs/.
+Prioritera dokumentation inom befintliga gränser och blockera ofullständiga
+dokument. Kontrollera de faktiska frysta utdragen innan en analys räknas som
+underlagskomplett; README-länkar och en ny repo-SHA räcker inte.
+
+2026-11-09, baslinjer/ägarunderlag: skilj en saknad rapport från ett väntande ägarsvar.
+Bevara hela ägarfilen i överlappande, transportanpassade delar; kontrollera krav i
+slutet, Unicode och för stora dokument. Styr rapportuppdrag till dess sparverktyg
+så att ett långt textsvar inte kostar ett extra försök. En Drive-länk eller lokal
+kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att dölja felet.
+
 Accumulated project memory. Read in full before starting any task (see `.claude/skills/improvement-loop/`). Append new lessons at the end of the matching section, dated. Never delete — mark superseded entries instead.
 
 ## Working rules (binding)
@@ -812,3 +829,39 @@ skrivanrop, bevarad VÄNTA-rapport och nästa vanliga uppdrags approvalgrind.
 Källa: #143/6736685666 och run42621991877, parkerad `write_file`-begäran.
 Gemini #694: behandla ett ensamt verktygsnamn som ett namn, inte en teckenmängd;
 återställ hela RUN_CONFIG mellan tester så att verktygsfiltret inte läcker.
+### 2026-11-09 — Aktiva rollpekare ska följa senaste ägarbeslutet (#649/#681)
+
+Rätta aktiva ingångsinstruktioner till Codex permanenta samordnings- och byggansvar. Bevara äldre
+daterade rollbeslut som tydlig historik. När ett äldre roll-PR återupptas, ta inte med dess ersatta
+generella AI-ACK-krav: #681:s riskbaserade verifiering och befintliga säkerhets-/ägargrindar gäller.
+Läsgranskaren rapporterar utan att ändra head; Codex följer upp dess källbundna lärdomar i nästa
+skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
+
+### 2026-11-09 — äldre PR och separata åtkomstfel
+
+- Grön CI på gammalt head överförs inte genom en konfliktlösning. Pröva kvarvarande konkreta fynd innan en gammal PR kallas ersatt eller färdig.
+- En copyright-rad är inte ett betrott ägarfält. En denylist för villkorsord gör inte en licensparser fail-closed; neka tvetydig fri text och bevara kraven.
+- Skilj Envoys CONNECT403 från produktionsserverns HTTP-status. Ett synligt Vercelteam med osynliga kända projekt och nekad deploymentlista visar anslutningens resursosynlighet, inte exakt vilken grant eller SSO-åtgärd som löser den.
+- Ett nytt avvikelsebeslut ska dateras nu och kopplas till den exakta historiska incidenten. Skapa aldrig ett retroaktivt ja för att fylla en revisionslucka.
+
+- Läs om riktiga ägarbeslut före slutstatus: ett svar kan ha kommit under arbetet. Ett nej ersätter inte väntan med ett eget ja; behåll bundna incidenter öppna och ställ inte samma avslagna fråga igen.
+
+## 2026-11-09 — Objektivt modellval och köplats utan falska bevis
+
+- Skilj lyckat API-anrop från godkänd leverans. Använd uttryckliga kvalitetsomdömen och samma prior för alla leverantörer; listordning är inte kvalitet. Spara kostnadsestimat, belastning, aktuellt rollkvitto och uteslutningar före betalt anrop.
+- Bevara förmågekvittots ursprungliga tid och pröva utgång före reservation och transport. Ett nytt urvalsbeslut förnyar aldrig ett gammalt kvitto. Ett begränsat historikutdrag bevisar inte ledig kapacitet; läs aktiv belastning separat. Ett kandidatspecifikt läsfel ska inte stoppa en frisk, oberoende kandidat.
+- Låt inte ett väntande kontrollplansuppdrag hindra att befintlig byggkö prövas. Behåll låsordningen orderrad före globalbudget; kalla inte bygget från en redan budgetlåst kontrollgren. Aktiv kontrollplans-exklusivitet får tas bort först när worker-/claim-/filisolering är bevisad.
+- Budgetens gemensamma5000kr och Växelns separata2000kr är olika samtidiga gränser. Bevara den striktare gränsen; en totalram höjer inte tyst varje delbudget. Källor: sessionens P1-order, #688, #675/#273 och skrivskyddad snapshot16:14UTC; ingen ny produktionskörning påstås.
+
+### 2026-11-10 — Baslinjer: API-val, svarstak och ägarsession
+
+#706 löste den verifierade `tool_choice`-avvisningen. Omgång 6 tog emot alla fem fullständiga dokument men nådde `max_tokens=16000`: 272 148 in, 16 000 ut; 9,2419 kr modell och 0,24 kr moln. Det bevisar accepterat anrop, inte sparad rapport. Den historiska responsens innehållsfördelning är okänd.
+
+#709 förberedde befintlig låg standardansträngning för baslinjer och säkra räknare vid tokenstopp. Uttryckliga val och alla verifierings-, citat-, budget- och ägargrindar består. Automatisk godkännandekontroll avvisade merge som risk för betalda analyser/rapportkvalitet. Exakt-head-bundet ägarbeslut krävs; en annan mergeväg får inte kringgå avvisningen.
+
+Kontrollera molnkvittot innan en pausad task utlovas kunna återupptas: omgång 5 hade inget modellanrop men redan avslutat klar-kvitto med orsak `null`. Omgång 6 låg då i felkön och kunde efter godkänt införande återstartas med ägarens befintliga Kör igen, med samma frysta underlag. SQL-anslutningen är varken admin eller ägarsession; inga claims, räknare eller kvitton manipuleras.
+
+#709 godkändes därefter uttryckligen av Tobias på exakt head `61282dd` och mergades som `da34015` genom ordinarie verktyg. Main-preflight med exakt mergeversion passerade utan exekverare. Det kvittot får inte kallas lyckad liveanalys. Ägaren har senare valt Kör igen; färsk kontroll 10 november 17:45:43 UTC visar samma uppdrag pending utanför felkön, utan claim, bakom fortsatt molnpaus. Den faktiska rapport-/frågekedjan återstår.
+### 2026-11-10: prova hela självtestbatchens tid
+
+Fem gröna sviter i en liten provgren är inte ett tidsbevis för en gemensam DO-sats på produktionshistorik.279 stoppades vid serverns120sekunder efter verifierad278. Reproducera med representativ storlek och mät varje hel svit. Paketstyrd delning till separata rollback-anrop bevarar alla assertioner, transaktionsvakter och tidsgränser. Kräv full katalog-/dataparitet efter både misslyckat och godkänt prov. Se279-PERFORMANCE-protokollet; inga historiska migrationer ändrades.

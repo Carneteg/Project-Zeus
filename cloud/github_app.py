@@ -20,7 +20,7 @@ import subprocess
 import tempfile
 import time
 
-from cloud.preview_http import bounded_request
+from cloud.preview_http import _bounded_request, bounded_request
 
 ORG = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}')
 APP_ID = re.compile(r'[1-9][0-9]{0,15}')
@@ -38,6 +38,8 @@ SJALV_OWNER = 'Carneteg'
 SJALV_REPO = 'Project-Zeus'
 SJALV_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
                      'statuses': 'read', 'metadata': 'read'}
+# Livepubliceringen av typ 'zeus' (cloud/live_pipeline.py) pushar bara en ny gren: ls-remote och push.
+LIVE_PUSH_PERMISSIONS = {'contents': 'write', 'metadata': 'read'}
 
 
 class AppTokenError(Exception):
@@ -218,3 +220,25 @@ def installation_token_import(owner, repo, app_id, key_pem, *, permissions=None,
         raise
     except Exception:
         raise AppTokenError('installation') from None
+
+
+def _revoke_request(headers):
+    """Exactly one operation: DELETE /installation/token, which revokes the token in the header itself."""
+    return _bounded_request('api.github.com', '/installation/token', headers, 4096, method='DELETE',
+                            body=None, methods=('DELETE',))
+
+
+def revoke_installation_token(token, *, request=_revoke_request):
+    """Revoke an installation token before it expires. True when GitHub confirms (204).
+
+    Never raises and never returns or logs the token or a provider message: the caller calls this in
+    finally, where an exception would hide the publication's own outcome. A failed revocation still
+    expires within the hour."""
+    if not isinstance(token, str) or not token:
+        return False
+    try:
+        status, _ = request({'Authorization': 'token ' + token, 'Accept': 'application/vnd.github+json',
+                             'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare'})
+        return status == 204
+    except Exception:
+        return False

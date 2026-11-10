@@ -1,0 +1,227 @@
+{
+  "verified_at": "2026-11-10T17:39:55.066861+00:00",
+  "repository": "Carneteg/Project-Zeus",
+  "main_commit": "3eee9cf6479e6438dd764371a2491d93974bad9c",
+  "migration_ledger": [
+    {
+      "version": "20261110173829",
+      "name": "281_scheduler_fallthrough",
+      "stored_md5": "4f5910b902c1b31a530bd1cabc3d5769",
+      "statements": 1,
+      "source_sha256": "6ccd4a80a06b0bf48068e1647a6d28c622d1bd66e6c46510842984afb45a2750",
+      "query_sha256": "6969c3fb613eca3579151cf129aa209c352d05825ca9f0a644bb910460c18201",
+      "marker": "281 Tobias ja i supabase/migrations/DRIFT_JA.json och aktuell order, Codex direkt Supabase MCP #143, main 3eee9cf6479e6438dd764371a2491d93974bad9c, 2026-11-10"
+    }
+  ],
+  "edge_functions": [],
+  "database_checks": {
+    "dryrun": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "blocked control visits build before budget"
+        },
+        {
+          "ok": true,
+          "test": "unavailable build preserves control and ledger"
+        },
+        {
+          "ok": true,
+          "test": "safety stop nodstopp"
+        },
+        {
+          "ok": true,
+          "test": "safety stop molnet_av"
+        },
+        {
+          "ok": true,
+          "test": "safety stop vaxeln_av"
+        },
+        {
+          "ok": true,
+          "test": "safety stop molnexekveraren_avstangd"
+        },
+        {
+          "ok": true,
+          "test": "safety stop annan_exekverare_pa"
+        },
+        {
+          "ok": true,
+          "test": "safety stop starter_uteblir"
+        },
+        {
+          "ok": true,
+          "test": "safety stop manadstak"
+        },
+        {
+          "ok": true,
+          "test": "empty control queue visits build"
+        },
+        {
+          "ok": true,
+          "test": "recursive task creation does not request work"
+        },
+        {
+          "ok": true,
+          "test": "scheduler remains private and search_path fixed"
+        },
+        {
+          "ok": true,
+          "test": "idle boundary gives independent build its turn"
+        },
+        {
+          "ok": true,
+          "test": "unavailable idle build preserves runnable control"
+        }
+      ],
+      "total": 14,
+      "passed": 14,
+      "failed_rows": []
+    },
+    "postflight": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "blocked control visits build before budget"
+        },
+        {
+          "ok": true,
+          "test": "unavailable build preserves control and ledger"
+        },
+        {
+          "ok": true,
+          "test": "safety stop nodstopp"
+        },
+        {
+          "ok": true,
+          "test": "safety stop molnet_av"
+        },
+        {
+          "ok": true,
+          "test": "safety stop vaxeln_av"
+        },
+        {
+          "ok": true,
+          "test": "safety stop molnexekveraren_avstangd"
+        },
+        {
+          "ok": true,
+          "test": "safety stop annan_exekverare_pa"
+        },
+        {
+          "ok": true,
+          "test": "safety stop starter_uteblir"
+        },
+        {
+          "ok": true,
+          "test": "safety stop manadstak"
+        },
+        {
+          "ok": true,
+          "test": "empty control queue visits build"
+        },
+        {
+          "ok": true,
+          "test": "recursive task creation does not request work"
+        },
+        {
+          "ok": true,
+          "test": "scheduler remains private and search_path fixed"
+        },
+        {
+          "ok": true,
+          "test": "idle boundary gives independent build its turn"
+        },
+        {
+          "ok": true,
+          "test": "unavailable idle build preserves runnable control"
+        }
+      ],
+      "total": 14,
+      "passed": 14,
+      "failed_rows": []
+    }
+  },
+  "security_checks": {
+    "before": [
+      {
+        "name": "rls_enabled_no_policy",
+        "level": "INFO",
+        "count": 20
+      },
+      {
+        "name": "authenticated_security_definer_function_executable",
+        "level": "WARN",
+        "count": 157
+      },
+      {
+        "name": "auth_leaked_password_protection",
+        "level": "WARN",
+        "count": 1
+      }
+    ],
+    "after": [
+      {
+        "name": "rls_enabled_no_policy",
+        "level": "INFO",
+        "count": 20
+      },
+      {
+        "name": "authenticated_security_definer_function_executable",
+        "level": "WARN",
+        "count": 157
+      },
+      {
+        "name": "auth_leaked_password_protection",
+        "level": "WARN",
+        "count": 1
+      }
+    ],
+    "other_advisors": {
+      "performance": {
+        "before": 170,
+        "after": 170,
+        "unchanged": true
+      },
+      "health": {
+        "before": 0,
+        "after": 0,
+        "unchanged": true
+      }
+    },
+    "catalogue_restored_after_dryrun": true,
+    "catalogue_matches_after_apply_and_postflight": true
+  },
+  "ddl": [
+    {
+      "total": 1,
+      "own": 1,
+      "other": 0,
+      "own_incidents": 1
+    }
+  ],
+  "final": {
+    "now": "2026-11-10T17:39:55.066861+00:00",
+    "cloud": false,
+    "budgets": {
+      "budget.manadstak_totalt_sek": 5000
+    },
+    "nodstopp": false,
+    "cloud_runs": 0,
+    "active_workers": 0,
+    "ddl_concurrent": 0,
+    "claimed_running": 0
+  },
+  "test_sha256": "350809d56ee0bfd11750028468486e44f3646b852712d4dad74815b5ab5401ef",
+  "package_sha256": "085854e614fe134feef86128ebd250ce40839ccb4884f421034df11cef2b92a9",
+  "deployment_method": "Documented direct Supabase MCP; no Actions installation or new GitHub environment verification is claimed.",
+  "drift": "none",
+  "evidence_refs": [
+    "https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6774630343",
+    "https://github.com/Carneteg/Project-Zeus/pull/708",
+    "https://github.com/Carneteg/Project-Zeus/pull/720"
+  ],
+  "verified_by": [
+    "OpenAI Codex (intern verifiering enligt #681)"
+  ]
+}

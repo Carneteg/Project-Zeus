@@ -1663,6 +1663,16 @@ def compact_history(history, keep_last_full=2):
     return head + recent[-keep_last_full:]
 
 
+def _is_baseline_goal(goal):
+    return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\]", goal))
+
+
+def _request_output_config(goal):
+    # Preserve explicit run/environment choices. Frozen baseline reports use
+    # low effort by default instead of leaving it to the provider's high default.
+    return _output_config() or ({"effort": "low"} if _is_baseline_goal(goal) else None)
+
+
 def ask_agent(goal, history, task_state):
     """One step. Text only: there is no screenshot and no window list, so
     the prompt is the goal, the compacted history and the task state."""
@@ -1719,9 +1729,27 @@ def ask_agent(goal, history, task_state):
         "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
         "messages": [{"role": "user", "content": content}],
     }
-    effort = _output_config()
+    effort = _request_output_config(goal)
     if effort:
         request["output_config"] = effort
+
+    # Baselines expose only the report submission tool. Keep the same auto
+    # choice used by ordinary tasks: the live provider rejected named forced
+    # choice (HTTP 400, request_cause=tool_choice_invalid). A reply without
+    # finish_task stops below; it is never accepted or automatically retried.
+    if _is_baseline_goal(goal):
+        request["tools"] = [t for t in request["tools"] if t["name"] == "finish_task"]
+        request["system"].append({"type": "text", "text": (
+            "Baslinjerapport: lämna ett enda finish_task-anrop. Hela summary, "
+            "inklusive JSON, ska rymmas inom 12 000 tecken. Behåll alla obligatoriska "
+            "fält och deras schema; använd korta texter, ett kort ordagrant citat "
+            "per påstående och minsta tillåtna antal poster per lista. Behåll exakt "
+            "tre action_plan-steg och minst tre gapsteg. Återge inte hela källfiler "
+            "eller långa kodblock. Läs ägarens utvecklingsdokument i utdragen före "
+            "egna förslag och skilj deras krav från vad kod och tester faktiskt "
+            "bevisar. En länk utan läst innehåll är inte ett läst underlag. "
+            "Hitta aldrig på saknade källor, avsikter eller uppnådda resultat."
+        )})
 
     response = _model_client().messages.create(**request)
 
@@ -1806,7 +1834,8 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             f"ACTION HISTORY:\n{recent_history}\n\n"
             f"TASK STATE:\n{json.dumps(task_state, ensure_ascii=False)}\n\n"
             f"AUTHORITATIVE EXTERNAL EVIDENCE:\n{external_evidence_json}"
-        )}]
+        )}],
+        **({"output_config": _request_output_config(goal)} if _is_baseline_goal(goal) else {}),
     )
 
     _track_usage(verification)
@@ -2222,7 +2251,17 @@ def _run_agent(
                 "Minska uppgiften eller höj ett uttryckligen godkänt tokentak; "
                 "fortsätt inte automatiskt."
             )
-            emit("max_tokens", {"step": step, "stop_reason": stop_reason})
+            # Counts only: never persist response text, thinking or tool inputs.
+            counts = dict.fromkeys(("text", "tool_use", "thinking", "redacted_thinking", "other"), 0)
+            text_chars = 0
+            for block in (getattr(response, "content", None) or []):
+                kind = getattr(block, "type", None)
+                counts[kind if kind in counts else "other"] += 1
+                text = getattr(block, "text", None)
+                if kind == "text" and isinstance(text, str):
+                    text_chars += len(text)
+            emit("max_tokens", {"step": step, "stop_reason": stop_reason,
+                                "response_blocks": counts, "text_chars": text_chars})
             print("SAFETY STOP: model response reached max_tokens.")
             return {
                 "status": "max_tokens",
@@ -2239,6 +2278,17 @@ def _run_agent(
             text = "\n".join(
                 b.text for b in response.content if b.type == "text"
             ).strip()
+            if _is_baseline_goal(goal):
+                task_state["status"] = "stopped"
+                emit("no_action", {"step": step, "reason": "baseline_missing_finish_task"})
+                return {
+                    "status": "stopped",
+                    "summary": (
+                        "Baslinjen saknar finish_task. Ingen rapport sparades; ingen automatisk omkörning gjordes."
+                        + ("\nOfullständigt modellsvar (inte godkänd rapport):\n" + text[:12000] if text else "")
+                    ),
+                    "task_state": task_state,
+                }
             # A completely empty reply (no text, no tool call) is a provider
             # hiccup, not an answer: Gemini via Vertex returned 0 tokens on
             # three board runs 2026-10-17..19 and the task failed. Each step
