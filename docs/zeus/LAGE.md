@@ -1,5 +1,59 @@
 # Läget och planen för Zeus
 
+## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
+
+Tobias: "lös detta: Samlat slutkvitto och status för 287, 555 och 556".
+[Slutkvitto](../reviews/SLUTKVITTO-287-555-556-2026-11-11.md).
+
+- **287** är mergad (#734, `137c4d4d`) och installerad 18:48 CET av Codex.
+  Jobbet går var femtonde minut.
+- **#555** är mergad (`69a3aa76`). Ingen migration.
+- **#556 / 286** är inte mergad och inte installerad. CI föll i ett befintligt
+  prov för 279 (låsfel) och är omstartad. Codex äger den.
+
+**Två fel i 287, båda prövade:**
+1. Startvägen kan väcka ett kort samtidigt som en reservation går igenom. Då
+   stängs leverantörens alla modeller i arbetsytan (`reconcile`). NACK/P1 från
+   den oberoende granskningen är bekräftad i verkliga samtidiga sessioner.
+2. Med molnet av stänger 287 vägarna: fyra kort i arbetsytan `projekt`
+   (Sonnet 5.5, Opus 5.5, Fable 5.1, Kimi K3) står som `ready_to_probe` och
+   nekar vanliga anrop tills molnets prov har gått. Inget prov har tagits.
+
+**Inte gjort:** inget är ändrat i drift. Tobias avgör om korten ska tas bort,
+om jobbet ska pausas och när 287 ska rättas. Ingen skada har skett: `projekt`
+har inga öppna uppdrag och `zeus` berörs inte.
+## 295: 287 rättad – gemensamt lås och molnvillkor — 2026-11-11
+
+Tobias: "lös 287". Migration 295 rättar de två felen i startvägen för kvittona.
+
+- **Lås per väg.** Reservationsvakten (273) tar låset innan den läser kortet;
+  startvägen (287) tar samma lås ensam och prövar trafiken en gång till. En
+  reservation och en väckning kan inte längre båda gå igenom.
+- **Bara med molnet på.** Jobbet kör en omslagsfunktion. Med molnet av läggs
+  inget, och orörda startkort tas bort.
+- **Prov:** fem fall med verkliga samtidiga sessioner
+  (`tests/db/startvag_295_samtidighet.py`), i testkedjan. Provet faller mot den
+  orättade 287 (kortet hamnar i `reconcile`, syskonmodellen stängs).
+
+**Inte gjort:** 295 är inte installerad. Tobias ja ("installera 295, slå på
+jobbet igen och kontrollera att molnet är på") står i `DRIFT_JA.json`; molnet
+är av när detta skrivs, så jobbet lägger inga prov förrän det slås på. Medan ett startprov pågår är vägen stängd för vanliga anrop;
+det är 273:s regel och är inte ändrad. Ett kort som väckts från ett äldre kort
+tas inte bort automatiskt när molnet stängs av.
+
+## 294: startvägen (287) pausas, orörda startkort tas bort — 2026-11-11
+
+Tobias: "ok, då följer vi din rekommendation", efter slutkvittot för 287.
+Migration 294 pausar jobbet `zeus-kvitto-startvag-287` och tar bort de kort
+som 287 har lagt och som ingenting har rört. I drift är det fyra kort i
+arbetsytan `projekt` (Sonnet 5.5, Opus 5.5, Fable 5.1, Kimi K3), som annars
+nekar vanliga anrop så länge molnet är av. 287:s funktioner ligger kvar.
+
+**Inte gjort:** 294 är inte installerad (driftgrinden efter merge). Felet i
+287 (kort väcks mitt i trafik) är inte rättat; det kräver en egen migration
+där reservationsvakten och startvägen tar samma lås. Jobbet slås på igen
+först när det är gjort och molnet är på.
+
 ## 292: avslutat är inte godkänt (punkt 4, Ä5) — 2026-11-11
 
 Ägarbeslut Tobias 2026-11-11. Ett uppdrag blir `completed` när körningen tar
