@@ -18,6 +18,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Två commits: på en pull request är HEAD mergecommiten, och HEAD^1 är basen som grinden nedan jämför mot.
+          fetch-depth: 2
+      - name: Publiceringsgrind, inga nyckelformer i det PR:en lägger till
+        # scripts/wall_check.py (ai-orchestrator, MIT). Läser bara tillagda rader. Tester och migrationer är
+        # undantagna: deras självtester bär syntetiska nycklar (sk-selftest-…) med flit.
+        if: github.event_name == 'pull_request'
+        run: >
+          python3 scripts/wall_check.py --shape "api key shape" --added HEAD^1..HEAD
+          --skip "tests/*" --skip "cloud/test_*" --skip "supabase/migrations/*" --skip "supabase/functions/*_test.ts"
+          --skip "sites-admin/test-*"
       - name: jsonschema
         run: python3 -m pip install --quiet "jsonschema==4.23.0"
       - name: Kontraktstester

@@ -258,6 +258,8 @@ m280=""
 m281=""
 m285=""
 m287=""
+m294=""
+m295=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
@@ -267,6 +269,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "281_scheduler_fallthrough.sql" ]; then m281="$f"; continue; fi
   if [ "$(basename "$f")" = "285_sjalvtest_budgetgrans.sql" ]; then m285="$f"; continue; fi
   if [ "$(basename "$f")" = "287_startvag_for_kvitton.sql" ]; then m287="$f"; continue; fi
+  if [ "$(basename "$f")" = "294_startvag_287_pausad.sql" ]; then m294="$f"; continue; fi
+  if [ "$(basename "$f")" = "295_startvag_las.sql" ]; then m295="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -591,6 +595,34 @@ if [ -n "$m287" ]; then
   v287=$(grep -cE '^select pg_temp\.mutera287\(' "$DIR/startvag_287.sql")
   echo "mutationsprov 287: $n287/$v287"
   if [ "$n287" != "$v287" ]; then echo "mutationsprov 287: $n287 av $v287 mutationer fångades" >&2; exit 1; fi
+fi
+#294 (pausen av 287) kräver 287 och körs därför direkt efter den. Provet lägger riktiga startkort med 287 och visar
+#att bara de orörda tas bort.
+if [ -n "$m294" ]; then
+  u294=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/paus_294.sql") || { echo "prov 294 misslyckades" >&2; exit 1; }
+  printf '%s\n' "$u294" | grep -q '294: prov klart' || { echo "prov 294 gav inget slutbesked" >&2; exit 1; }
+  echo "prov 294: ok"
+  applicera "$m294"
+fi
+#295 (rättningen av 287) körs efter 294. Samtidigheten prövas med verkliga sessioner i en kastbar kopia, eftersom
+#provet committar sina fixturer.
+if [ -n "$m295" ]; then
+  applicera "$m295"
+  # Självtestsvepet ovan körs före 287, 294 och 295. Efter 295 prövas därför dess eget självtest, och 273:s, 287:s
+  # och 294:s en gång till mot de ändrade funktionerna.
+  for st in zeus_selftest_startvag_las_295:4 zeus_selftest_kvitto_startvag_287:7 zeus_selftest_startvag_paus_294:3 zeus_selftest_modellanslutning_273:12; do
+    fn=${st%%:*}; vantat=${st##*:}
+    utfall=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from $fn()")
+    echo "$fn efter 295: $utfall"
+    if [ "$utfall" != "$vantat/$vantat" ]; then echo "$fn efter 295: $utfall, väntade $vantat/$vantat" >&2; exit 1; fi
+  done
+  db295="${DB}_295_$$"
+  createdb --template="$DB" -- "$db295"
+  if PGDATABASE="$db295" python3 "$DIR/startvag_295_samtidighet.py" >/dev/null; then
+    dropdb -- "$db295"; echo "samtidighetsprov 295: ok"
+  else
+    dropdb -- "$db295"; echo "samtidighetsprov 295 misslyckades" >&2; exit 1
+  fi
 fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
