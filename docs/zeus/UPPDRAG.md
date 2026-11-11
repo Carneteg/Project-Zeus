@@ -54,8 +54,7 @@ beslutskön i Kommandobryggan och körs inte förrän jag svarat:
   kategori automatiskt inom mandatet.
 - BK-C, alltid: nycklar och konton (även ett avtal som kräver ett nytt konto), destruktiv SQL, pengar som lämnar mitt
   konto (utbetalningar, överföringar, bokföring), juridik utöver avtal och villkor, nödstopp och höjning av
-  projektens totaltak (2 500 kr/mån). Zeus egen cell har inget penningtak (mitt beslut 2026-11-05, genomförs i
-  migration 235).
+  totaltaket (5 000 kr/mån enligt mitt beslut 2026-11-08). Zeus egen cell delar totaltaket tills jag beslutar annat (migration 235 är inte byggd).
 
 Att starta och stoppa interna projekt, budget inom cellens och planens ram och merge av icke-destruktiva ändringar är
 BK-A: Zeus beslutar själv och loggar beslutet så att det kan ångras.
