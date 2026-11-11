@@ -127,7 +127,7 @@ class Evidence(unittest.TestCase):
         with self.assertRaises(ValueError):c.pages('https://example', '', lambda *a: {}, 'check_runs')
 
     def test_merge_needs_checks_on_actual_merge_commit(self):
-        p = {**pr(), 'merged': True, 'state': 'closed', 'merge_commit_sha': 'c' * 40}
+        p = {**pr(), 'merged': True, 'state': 'closed', 'merge_commit_sha': 'c' * 40, 'merged_at': '2026-11-08T17:59:00Z'}
         item = self.result({'pr': p})
         self.assertEqual(item['merge_ci'], 'gron')
         row = c.apply_to_row({}, {**item, 'merge_ci': 'okand'})

@@ -28,6 +28,7 @@
 > [Riskbaserad kvalitet](docs/zeus/KVALITET.md) enligt #681 gäller: AI-granskning är frivillig,
 > intern verifiering märks som intern och befintliga säkerhets-, budget- och ägargrindar består.
 
+> **Routingrättning 277, förberedd:** Exakt headbundet Cockpit-ja före GitHubs mergetid kan verifieras av den befintliga mergevakten. [Prov och införandegräns](docs/reviews/COCKPIT-MERGE-PROOF-277-2026-11-09.md). SQL är inte installerad; #652:s historiska nej/öppna incident förändras inte.
 ## Objektivt modellval och rättvis kö — 278–281 installerade, liveacceptans återstår
 
 Ägarens P1-uppdrag 2026-11-09 genomförs i befintlig Växel, byggkö och Cockpit. Kandidaten jämför verifierad rollförmåga, godkänd kvalitet, förväntad kostnad och belastning samt sparar urvalsskäl. Migrationerna 278–281 är nu verifierade i drift. 279/280 passerade 82/82 efterprov vardera och 281 14/14, med oförändrade advisors; molnet är fortsatt pausat. [Driftkvitto 281](docs/reviews/MIGRATION-281-DRIFT-2026-11-10.md). Tidigare gemensamma självtestbatcher stoppade före apply och ersattes av de verifierade, rollbackbundna proven. [Avgränsad rättning och provbevis](docs/reviews/279-PERFORMANCE-2026-11-10.md). Slutbeviset med tre samtidiga uppdrag på två leverantörer återstår. [Ändringar, testbevis och införandegrindar](docs/reviews/MODELLFORDELNING-PARALLELLITET-2026-11-09.md).

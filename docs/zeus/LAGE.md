@@ -11,11 +11,13 @@ obligatoriska kontroller. Det tidigare automatiska mandatavslaget är löst av
 det nya uttryckliga ägarbeslutet. Databasjobbets yttre CI-marginal är 25
 minuter, alla tester och produktionens tidsgränser bevarade.
 
-Denna leverans synkar #697 med aktuell main och inför pulsen som beskriver
-lästa kontrollutfall utan mergeklarhets-/ACK-påstående. Slut-CI måste vara
-grön på den nya integrationen före merge. Befintligt timschema och dess
-rättigheter ändras inte; faktisk publicerad puls verifieras separat och
-kvitteras i #143. Ingen manuell kommentar påstås vara ett workflowresultat.
+#697 är mergad som `81968897207d63241bebfccac259105fa0f1de9f` från
+sluthead `deb3968` efter alla fyra gröna obligatoriska CI-jobb (42923910620)
+och grön kvalitet. 60 riktade prov är gröna; omvänd full femfilspatch är
+byteverifierad mot main bd422691. Befintligt timschema och rättigheter
+ändras inte. Faktisk publicerad puls är ännu inte verifierad efter merge;
+anslutningen saknar workflow_dispatch och CLI-token fungerar inte.
+Ingen manuell kommentar påstås vara ett workflowresultat.
 
 Därefter slutför Codex #696 med oförändrad SQL 277-hash
 `43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79`.
@@ -598,3 +600,7 @@ M1 inventerad på main2bd7038. Första M2/M3-steget är byggt separat: kvalitets
 Ägarens ”då kör vi säkerhetsarbetet” verkställs i befintlig #682. Intern verifiering275 förbereds med bevarade FK-/kravbindningar, låst task-/worker-/versionsscope och kriteriemappning; automatisk drift är inte aktiverad.224 riktade Pythonprov(4befintliga skips) och70 kvalitetsprov i ren standardmiljö är gröna lokalt. Ny exakt-head-CI och faktisk SQL-provning återstår innan 275 kan kvitteras testad. Inga produktioner eller testgrenar har ändrats av detta pass. Separat ägare återställer isolerad274-testgren; #273-grenen är orörd.
 
 2026-11-09, #681: kandidat276 skiljer byggstart från slutverifiering. Ingen AI-granskare krävs för start; saknade kriteriebevis ger fortsatt verifieringsarbete utan automatgodkännande eller betald rättningsloop. Ej mergat/driftsatt. Verkligt isoleringsprov blockerat av #683, ingen grön rollback. Se [276-protokollet](../reviews/GRANSKARE-VALFRI-276-2026-11-09.md).
+
+## Framåträttning av Cockpit-mergebevis — 2026-11-09
+
+277 är byggd och provad i lokal full SQL-kedja samt verklig isolerad Supabase-rollback. Exakt PR/head/merge-SHA och GitHubs merged_at binds till ett riktigt tidigare Cockpit-ja; inga gamla ägarposter ändras. #652:s ägare har avböjt avvikelseacceptans och incidenten hålls öppen. Ingen installation/DRIFT_JA finns för277. Tidigare head e7130c8 hade 4/4 CI; normal integration med main72c7a5a kräver nya exakt-head-kontroller och slutgranskning. Inget versionsbundet produktionsmandat skapas här; ordinarie C-/ägar-/driftgrindar återstår. [Bevis och införandegräns](../reviews/COCKPIT-MERGE-PROOF-277-2026-11-09.md).

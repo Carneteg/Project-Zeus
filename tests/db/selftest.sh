@@ -102,6 +102,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
   fi
+  if [ "$(basename "$f")" = "277_cockpit_mergebevis.sql" ]; then
+    $Q -d "$DB" -f "$DIR/cockpit_mergebevis_277.sql"
+  fi
   if [ "$(basename "$f")" = "275_intern_verifiering.sql" ]; then
     $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
   fi

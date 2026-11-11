@@ -166,6 +166,13 @@
         "kalla": "Tobias i aktuell Codex-chatt; #143/6772765108. Vanlig CREATE INDEX uttryckligen godkänd för befintlig källhash. Minutgrind kontrollerad:3805rader, båda exakta index30.513ms i rollback. Låsväntan1s och DDL-sats60s.",
         "drift_kvitto": "docs/reviews/MIGRATION-280-DRIFT-2026-11-10.md"
       }
+    },
+    "277": {
+      "datum": "2026-11-11",
+      "citat": "merga  723, 697 och 698 och sätt dem i drift",
+      "fortydligande": "ja, 696",
+      "kalla": "Tobias i aktuell Codex-chatt, uttrycklig merge-/driftorder och därefter direkt bekräftelse att #698 avsåg #696 (Cockpit-kontrollen med SQL277). Ordagranna två chattsvar. Hashen hade redovisats i föregående beslutsunderlag och är oförändrad på den godkända PR:en. Orderkvitto #143/6782192279. Normal integration av aktuell main, grön slut-CI och ordinarie torrkörning, efterprov, lagrad hash och advisors före slutkvitto. Inga nycklar, budgetar, historiska nej, incidentåterstarter eller andra migrationer godkänns.",
+      "sql_sha256": "43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79"
     }
   },
   "readback_environment_audit": {
