@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-11",
+  "source_head": "8dc5b6ef2bb7b735641519816d15dd7ade3e1eb8",
+  "sql268_sha256": "0cd26cfc89cf463797965fa5e98707e060e99a14754fccbb239c8f1e98c153ec",
+  "native": {
+    "project": "axkwlhbluharikjpquxv",
+    "branch_id": "35b7a9bb-0562-4c3e-9653-090a6e68985c",
+    "with_data": false,
+    "existing_prerequisite": "255",
+    "result": {
+      "pass": true,
+      "cases": [
+        {
+          "ok": false,
+          "cap": 2500,
+          "test": "totaltaket följer Tobias beslut: 5000 kr per månad",
+          "detalj": "tak 2500, ägarbeslut 5000",
+          "expected_ok": false
+        },
+        {
+          "ok": true,
+          "cap": 5000,
+          "test": "totaltaket följer Tobias beslut: 5000 kr per månad",
+          "detalj": null,
+          "expected_ok": true
+        },
+        {
+          "ok": false,
+          "cap": 10000,
+          "test": "totaltaket följer Tobias beslut: 5000 kr per månad",
+          "detalj": "tak 10000, ägarbeslut 5000",
+          "expected_ok": false
+        }
+      ],
+      "before_md5": "93851ca6578b993816351f5b6c4aec8c",
+      "idempotence": true,
+      "candidate_md5": "64a83bba6403caaa2f3278d9573daf6c",
+      "app_acl_closed": true,
+      "old_fixture_at5000": {
+        "ok": false,
+        "test": "totaltaket är minst 10000 kr",
+        "detalj": "tak 5000"
+      },
+      "final_catalog_restored": true,
+      "explicit_catalog_restore": true,
+      "all_public_vault_rows_restored": true
+    },
+    "temporary_branch_deleted": true
+  },
+  "production_before": {
+    "definition": "CREATE OR REPLACE FUNCTION public.zeus_selftest_totaltak_255()\n RETURNS TABLE(test text, ok boolean, detalj text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare\n  v_tak numeric := (zeus_installning('budget.manadstak_totalt_sek') #>> '{}')::numeric;\nbegin\n  test := 'totaltaket är minst 10000 kr'; ok := coalesce(v_tak >= 10000, false);\n  detalj := case when ok then null else 'tak ' || coalesce(v_tak::text, 'saknas') end; return next;\nend $function$\n",
+    "md5": "93851ca6578b993816351f5b6c4aec8c",
+    "metadata": [
+      "postgres",
+      "{postgres=X/postgres}",
+      [
+        "search_path=public"
+      ],
+      true,
+      "v"
+    ],
+    "cap": 5000
+  },
+  "production_changed": false,
+  "quality_review": "pending Claude Code on final integrated head",
+  "github_ci": "pending final integrated head",
+  "native_730_285_271": {
+    "new_cases": 0,
+    "blocked_at_existing": "229",
+    "reason": "Automatic approval rejected canonical229 replay twice despite verified isolated empty QA target; explicit273approval not accepted as229authorization."
+  }
+}
