@@ -124,7 +124,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "9e87beac64b35a409508233c4515022b0b6671f8f54fcd5e6432bd36260778e8",
+    "providers.json": "68065e560727d9f6f944fd53106e38e52691e3285e70a66733a5e5c6a0d9f7e4",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -169,7 +169,7 @@ CHECKSUMS = {
     "rpc/zeus_ide_underlag_skicka.response.schema.json": "9e3c98ea5dec876bbad25fcc28192ead251d85918d90f3e41ca7e682e5d9e18d",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
-    "rpc/zeus_key_ui_state.response.schema.json": "f57b6db1e5bc02f965e55f9ed0041a3d78aff686c7cfaf500580b02f62e1f1b3",
+    "rpc/zeus_key_ui_state.response.schema.json": "608c023a453068f159daf0cc4732f7342d7e57d2a3b36f4eb99d60186e4ac0d0",
     "rpc/zeus_leveransrapport_nu.response.schema.json": "7ca3df85355205a46b3e8cb6b7867b6dab86014661b7beaaabb0a063761b9de9",
     "rpc/zeus_mandat_satt.args.schema.json": "4b88416025c6c22de58a3e28b08ed7f3b060c5b09b491b1f9e04181142c7b311",
     "rpc/zeus_leveranskvitto_registrera.args.schema.json": "2a17d02f047d13deca4894382c32c7df11b5774c41ab48ba7c6b03f127c83a8e",
@@ -199,13 +199,13 @@ CHECKSUMS = {
     "rpc/zeus_rad_infor_schema.response.schema.json": "b5e4758db1dae0bc5333c1cca9220c482f1d190280302512686f46905bb06163",
     "rpc/zeus_rad_starta.args.schema.json": "8b6f7867fa570885dc06f022e29305088df93b2b7eb0d0942764af4193bfb70e",
     "rpc/zeus_rad_starta.response.schema.json": "06d7ff0d46853cf88137d43540e7749ddd0eb9226173fe3727ad9af55a19593f",
-    "rpc/zeus_routing_satt_forst.args.schema.json": "739300286869857e0b85f934ed41e2de6548ddc6257d40876b3486b8e6ff1752",
+    "rpc/zeus_routing_satt_forst.args.schema.json": "8ddfc5310e46a7d6eff3f12042f3166e75d34787c331c7c0cfa33251cb4efe01",
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_nyckel_till_arbetsyta.args.schema.json": "599197a5706cf54193bde8cbcd427e9138b93fe4062b38a2119be40023d71e70",
     "rpc/zeus_nyckel_till_arbetsyta.response.schema.json": "ea9f7f4f209dd1bd842f7855652d25d7001dd57ca4b86a6d367d9c7ef0c02abc",
     "rpc/zeus_nyckel_byt_varde.args.schema.json": "f32eb63041428d6d6dd3962583614eb1457d01d93be796b4093c650e27058480",
     "rpc/zeus_nyckel_byt_varde.response.schema.json": "50ca0f4903efffa7b1c21a2c470ee2ea4dfb213eff9b960071e68e762b284155",
-    "rpc/zeus_save_workspace_secret.args.schema.json": "46cd9c4850bc130ddab93edfacceda558461ac27ff34d319abb39b9eb3fa6d26",
+    "rpc/zeus_save_workspace_secret.args.schema.json": "669cb571499a0283a5f052ed1ff8cf7bb2cae221d52b2ddaf55f36c3e8031509",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
     "rpc/zeus_systemkarta_rita_om.args.schema.json": "0c3706a71e27078a1b66d20d66c2e1b9e5d8bb6c55ab914d1fc1cac90da0c26b",
     "rpc/zeus_systemkarta_rita_om.response.schema.json": "40398550d2d8031320aed39e900f763eca91fd25a8e2e9d501981fcb44bdc712",
@@ -269,7 +269,7 @@ CHECKSUMS = {
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "798bb217ef7d2cfca1395d35e5dfd211b4eb4e02138e07635c0bfd878a824e6f",
     "vaxel/request.schema.json": "11cc5ab934281839636da0672ed39779019f197970a55894fbd032af651f356a",
-    "vaxel/response.schema.json": "825777c54766e8f51db4febde07416be9d073b2d845f0717b3afec189118515c",
+    "vaxel/response.schema.json": "4ca5723f66c3b7dc58de98ab1f5a5565d55c078ede49ad946217e082b2929034",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
     "views/zeus_bygg_status.row.schema.json": "e080e0319dcf17fa2a26a322bea31a8bcf78b58a2e9bc4721bd1807d9327370c",
@@ -287,11 +287,11 @@ CHECKSUMS = {
     "views/zeus_klasser.row.schema.json": "1e10da8f2e5df4d4049a911d2e15455e915507003260f25c7fa08c9945b9cebe",
     "views/zeus_leveranssteg_status.row.schema.json": "2a8ff2a5e10206b8878f7b28a808f79d5dc6c51503c0f516a67b8c80c96b5d9c",
     "views/zeus_manuell_tid.row.schema.json": "1cc19e7b22621c902bd4e85d005283b299bdaa195dba9030f55501ca89f9ebb4",
-    "views/zeus_model_locks.row.schema.json": "76e19ffc23aaa610b2e57b72e1feec9c293527f230c30d1cf1776c532dcab608",
-    "views/zeus_model_price_schedule.row.schema.json": "0c8c5fff12f9abb64d6dc96e716ac302526e98b182f0513440da1609e01292e0",
-    "views/zeus_model_prices.row.schema.json": "81698de453797fba4a6878a63f094405543bc1a9b39b29378de7e6aeeb23e1cf",
+    "views/zeus_model_locks.row.schema.json": "97a1d5936019dbafe8a044ec57a7ee31a9e43d85df86b6fdc4d9da9739d4ea0a",
+    "views/zeus_model_price_schedule.row.schema.json": "147ea2c6fd06377c40ba908d2146714b8e16d1683f4d3ffd8e76ed94271fb332",
+    "views/zeus_model_prices.row.schema.json": "65a47d3c19e7eb5a855af03d3799201419fbfeb2188318ded2f7319eace0ff44",
     "views/zeus_model_prices_idag.row.schema.json": "b2205ac2894a9744e53b966049c81c570fae027b50ec50db05a975cd61fddfd4",
-    "views/zeus_modell_godkannande.row.schema.json": "87d2107b5b05c0d85cdd557109b9e1f4edd50e49f93d90890f7aa2c953c5ea16",
+    "views/zeus_modell_godkannande.row.schema.json": "f7db528de5387456746dc11607726eebfcfa52996216a379a08bc1d9a7b9fa26",
     "views/zeus_modul_anrop.row.schema.json": "090cc844aad3f8af638acb4afcf7648efcb0342e8727db3e3a8d072f7236ee81",
     "views/zeus_moduler.row.schema.json": "a4c7cbd058c67462971efdd3b4a55e09d2bf35b4dbcf320784dc286c2f171084",
     "views/zeus_moln_filer.row.schema.json": "6da2666788078807af20586adabb7b862ddb97d98de7d3513901a646515ac7af",
@@ -302,10 +302,10 @@ CHECKSUMS = {
     "views/zeus_leveranser_summering.row.schema.json": "7e4f808925083a5e7097861e144e1e7916d405c98fd22e11a8fee21ac7bf58b9",
     "views/zeus_projekt_status.row.schema.json": "da62f6e1eb8839fa46b117b1f811b7d3bfc67111d3e63c16cf896a39c1670d35",
     "views/zeus_projekt_utforande.row.schema.json": "3b31edf5b287cfcbb2bcd6520bcd20601cacf87dc079be066b0de9732d704f8c",
-    "views/zeus_providers.row.schema.json": "c2b17e1de3414466922e8446e0b708d35fe3f69cf25edcbe69a90272a3d7f809",
+    "views/zeus_providers.row.schema.json": "c667cdb42b70167bbc079c646820ad44ca8b6144d459ab2a801cf00068d8abb2",
     "views/zeus_rad_katalog.row.schema.json": "aa2c1390ff4e7d817dd90c7a19b238c5dadf787fc4d2b2543534f6778df3d977",
     "views/zeus_rad_status.row.schema.json": "577b8010520d3fb0c0c89fa0b36aa92250850ab7b2d4248bd1eda4754c786e76",
-    "views/zeus_routing.row.schema.json": "ed1ab69cfafc2df0362c2eef6dc2860a3660917463f2cadd574d7d7c9acf532d",
+    "views/zeus_routing.row.schema.json": "e932e4fbcf3f28f0dbc0ee64d10789709f2d1328f45605b8e69b5c67838ea1e0",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_systemkarta_status.row.schema.json": "168566219c286cabeb32923dab325ddba92c04a35f9224e1d8b86558c30fbb99",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
@@ -318,7 +318,7 @@ CHECKSUMS = {
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
     "views/zeus_workspace_moduler.row.schema.json": "92ad62967da3371021d102dcbfed268e459f8d0cb20047d760c89c5ac6e0a992",
     "views/zeus_workspace_oversikt.row.schema.json": "f5515b6c97d70ef41becb9467ac2a606d1daa077b69b72ade0fbcfa40c774401",
-    "views/zeus_workspaces.row.schema.json": "7a443346553db24374c42f39d76c7bb384de70acf9bdb576aaab68aee55f2640",
+    "views/zeus_workspaces.row.schema.json": "b71ea7138a854cff1f181821064b9d330fc84247b4631f929c3bafbefdbdbac8",
 }
 
 
@@ -755,7 +755,11 @@ class Leverantorer(unittest.TestCase):
                             r"add constraint zeus_providers_id_check\s+check) \(id in \(([^)]*)\)", self.all_sql)
         self.assertEqual(re.findall(r"'([a-z_]+)'", checks[-1]), self.ids)
         seeded = re.findall(r"^\s*\('([a-z_]+)', '[^']+', '(?:anthropic_messages|openai_chat|gemini|vertex_gemini|jev)'", self.all_sql, re.M)
-        self.assertEqual(sorted(seeded), sorted(self.ids))
+        # Framåtriktade borttag (293, #516) räknas av: en leverantör som tagits bort i en senare
+        # migration ska inte finnas i den aktuella listan, men seeden i den gamla migrationen ändras aldrig.
+        borttagna = {x for m in re.finditer(r"delete from zeus_providers where id in \(([^)]*)\)", self.all_sql)
+                     for x in re.findall(r"'([a-z_]+)'", m.group(1))}
+        self.assertEqual(sorted(x for x in seeded if x not in borttagna), sorted(self.ids))
         kinds = re.findall(r"add constraint zeus_secrets_kind_check\s+check \(kind in \(([^)]*)\)", self.all_sql)[-1]
         self.assertEqual(re.findall(r"'([a-z_]+)'", kinds),
                          self.ids + [k if k != "other" else "annan" for k in self.prov["ovriga_nyckeltyper"]])
@@ -801,6 +805,11 @@ class Leverantorer(unittest.TestCase):
                 slugs = [m.group(2)] if m.group(2) else re.findall(r"'([a-z]+)'", m.group(3))
                 if slug in slugs:
                     found = re.findall(r"'([a-z_]+)'", m.group(1))
+            # 293 (#516): borttagna leverantörer stryks ur 038:s seed via array_remove i den nya migrationen.
+            borttagna = {x for m in re.finditer(r"delete from zeus_providers where id in \(([^)]*)\)", self.all_sql)
+                         for x in re.findall(r"'([a-z_]+)'", m.group(1))}
+            if found is not None:
+                found = [x for x in found if x not in borttagna]
             self.assertEqual(found, expected, slug)
         self.assertNotIn("moonshot", self.prov["standard_tillatna"]["mingle"], "0.8: inte Moonshot i mingle")
         # Tobias beslut 2026-10-12: Mistral tillåts ingenstans förrän han slår på den. Det gäller standardlistorna (038)
