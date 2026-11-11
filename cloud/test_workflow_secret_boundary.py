@@ -59,9 +59,11 @@ WORKFLOWS = {
     ".github/workflows/zeus-agarbeslut.yml": {
         # 183: verkställer ägarens ja i beslutskön; hemligheterna bara i sista steget.
         # 211: appens nyckel (Zeus byggare) för att ta in main i en självbyggd PR så att CI startar.
-        "blob": "62970d177d623abf6897a68fff5bee93111edf15",
+        # 285: auto-merge inom mandat (scripts/auto_merge.py) i steget före, med samma två nycklar.
+        "blob": "99b9121b6c10a0cae198aa10df2c3099d55e0a5c",
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
-        "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY")],
+        "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY"),
+                       ("verkstall", 4, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 4, "ZEUS_BYGGARE_APP_KEY")],
     },
     ".github/workflows/zeus-forhandsvisning.yml": {
         # Alternativ A (Tobias 2026-11-05): förhandsvisning av zeus/-grenar hos Vercel. pull_request_target från main,

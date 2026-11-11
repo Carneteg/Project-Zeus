@@ -1,5 +1,5 @@
-"""236: auto-merge av BK-A-PR:er. Varje villkor i docs/zeus/AUTONOMI.md ("Merge som BK-A") med ett positivt och ett
-negativt fall, C-listan lika med dokumentet, revert-flödet och workflowet."""
+"""285: auto-merge inom mandat (#556, ombyggd efter #681). Varje villkor med ett positivt och ett negativt fall,
+kvalitetskvittot ur CI, C-listan lika med AUTONOMI.md, revert-flödet och workflowet."""
 import base64
 import datetime
 import importlib.util
@@ -25,9 +25,9 @@ MERGE = "b" * 40
 GREN = "zeus/s-11111111-42"
 ORDER = "11111111-2222-4333-8444-555555555555"
 
-GHA = {"slug": "github-actions"}
+GHA = {"slug": "github-actions", "id": 15368}
 GRONA = [{"id": i + 1, "name": n, "status": "completed", "conclusion": "success", "app": GHA}
-         for i, n in enumerate(am.OBLIGATORISKA)] + [
+         for i, n in enumerate(am.OBLIGATORISKA + (am.kvalitet.ANALYS,))] + [
         {"id": 9, "name": "Vercel", "status": "completed", "conclusion": "neutral"}]
 
 
@@ -57,6 +57,7 @@ class FakeGitHub:
         self.checks_per_sha = {}
         self.innehall = {}
         self.main_sha, self.jfr = "e" * 40, "ahead"
+        self.granskningar = {}
 
     def get(self, path):
         self.anrop.append(("GET", path))
@@ -66,6 +67,8 @@ class FakeGitHub:
                 return 404, {}
             return 200, {"type": "file", "encoding": "base64", "ref": ref,
                          "content": base64.b64encode(self.innehall[fil].encode()).decode()}
+        if re.match(r"^/(issues|pulls)/\d+/(comments|reviews)\?", path):
+            return 200, (self.granskningar.get(path.split("?")[0], []) if "page=1" in path else [])
         if "/files" in path:
             return 200, self.filer if "page=1" in path else []
         if path == "/commits/main":
@@ -74,7 +77,8 @@ class FakeGitHub:
             return 200, {"status": self.jfr}
         if path.startswith("/commits/"):
             sha = path.split("/")[2]
-            return 200, {"check_runs": self.checks_per_sha.get(sha, self.checks)}
+            return 200, {"check_runs": [dict(r, head_sha=r.get("head_sha", sha))
+                                        for r in self.checks_per_sha.get(sha, self.checks)]}
         if path.startswith("/pulls/"):
             nr = int(path.split("/")[2])
             return 200, self.prs.get(nr, self.p)
@@ -109,8 +113,9 @@ class FakeZeus:
     def kandidater(self):
         return [kandidat()]
 
-    def besluta(self, fraga, head, gren, motivering):
+    def besluta(self, fraga, head, gren, kv, filer, motivering):
         self.anrop.append(("besluta", fraga, head, gren, motivering))
+        self.kvalitet, self.filer = kv, filer
         if self.besluta_fel:
             raise RuntimeError(self.besluta_fel)
         return 41
@@ -179,7 +184,7 @@ class Grinden(unittest.TestCase):
         self.assertEqual(z.anrop[1], ("mergad", 41, MERGE))
         self.assertEqual(z.anrop[2], ("sjalv_mergad", ORDER, R))
         self.assertEqual(z.anrop[3][2], "verkstalld")
-        self.assertIn("Zeus beslutade (BK-A", z.anrop[3][3])
+        self.assertIn("Zeus beslutade inom mandat (285)", z.anrop[3][3])
         self.assertIn("auto-mergad", ut)
 
     def test_c_listad_fil_mergas_aldrig(self):
@@ -429,8 +434,8 @@ class SitesAdmin(unittest.TestCase):
         self.assertIn("undantaget för klientproven är avstängt", ut)
         wf = (REPO / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
         self.assertIn("QODO_API_KEY", wf, "läckan finns kvar; slå på undantaget först när den är rättad")
-        autonomi = (REPO / am.AUTONOMI).read_text(encoding="utf-8")
-        self.assertIn("undantaget avstängt", autonomi)
+        kod = (REPO / "scripts" / "auto_merge.py").read_text(encoding="utf-8")
+        self.assertIn("undantaget för klientproven är avstängt", kod)
 
     def test_klientprov_ensamma_som_vanliga_filer_ar_bk_a_nar_undantaget_ar_pa(self):
         self.undantag_pa()
@@ -770,6 +775,51 @@ class Workflow(unittest.TestCase):
         self.assertIn("if: github.ref == 'refs/heads/main'", self.wf)
         self.assertIn("persist-credentials: false", self.wf)
         self.assertNotIn("pull_request_target", self.wf)
+
+
+class Kvalitet(unittest.TestCase):
+    """#681: kvalitetskvittot byggs ur CI på exakt head; ett AI-utlåtande är aldrig kvalitetsbevis."""
+
+    def kor_med(self, granskningar=None, **kw):
+        z = FakeZeus()
+        gh, skriv = FakeGitHub(**kw), FakeGitHub(**kw)
+        gh.granskningar = granskningar or {}
+        ut = am.hantera(gh, skriv, z, kandidat(), None)
+        return skriv, z, ut
+
+    def test_kvittot_och_filerna_gar_till_databasen(self):
+        skriv, z, ut = self.kor_med()
+        self.assertEqual(len(skriv.puts()), 1, ut)
+        self.assertEqual((z.kvalitet["head_sha"], z.kvalitet["riskklass"], z.kvalitet["policy_version"]),
+                         (R, "lag", "681-v1"))
+        self.assertIs(z.kvalitet["blockerande_fynd"], False)
+        self.assertEqual(z.filer, ["docs/plan/x.md"])
+        self.assertNotIn("ACK", z.anrop[0][4])
+
+    def test_inget_ai_svar_ar_inget_hinder(self):
+        skriv, z, ut = self.kor_med(granskningar={})
+        self.assertEqual(len(skriv.puts()), 1, ut)
+
+    def test_blockerande_granskningsfynd_ger_ingen_merge(self):
+        for path, post in (("/pulls/551/reviews", {"id": 1, "state": "CHANGES_REQUESTED", "commit_id": R, "body": ""}),
+                           ("/pulls/551/reviews", {"id": 2, "state": "COMMENTED", "commit_id": R,
+                                                   "body": "severity: high"}),
+                           ("/pulls/551/comments", {"id": 3, "pull_request_review_id": 9, "body": "[P1] fel"})):
+            skriv, z, ut = self.kor_med(granskningar={path: [post]})
+            self.assertEqual((skriv.puts(), z.anrop), ([], []), (path, ut))
+            self.assertIn("kvalitetskvittot", ut)
+
+    def test_kod_utan_kvalitetsanalys_mergas_inte(self):
+        utan_analys = [r for r in GRONA if r["name"] != am.kvalitet.ANALYS]
+        skriv, z, ut = self.kor_med(filer=("tests/test_x.py",), checks=utan_analys)
+        self.assertEqual((skriv.puts(), z.anrop), ([], []), ut)
+        self.assertIn("risk medel", ut)
+
+    def test_kontroller_fran_annan_app_racknas_inte(self):
+        annan = [dict(r, app={"slug": "github-actions", "id": 1}) if r["name"] in am.OBLIGATORISKA else r
+                 for r in GRONA]
+        skriv, z, ut = self.kor_med(checks=annan)
+        self.assertEqual(skriv.puts(), [], ut)
 
 
 if __name__ == "__main__":

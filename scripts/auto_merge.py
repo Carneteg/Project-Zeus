@@ -1,51 +1,42 @@
-"""236: auto-merge av BK-A-PR:er i verkställaren (docs/zeus/AUTONOMI.md, "Merge som BK-A").
+"""285: verkställaren mergar en självbyggd PR inom mandat (#556, ombyggd efter #681; designen i #143).
 
-Körs av .github/workflows/zeus-agarbeslut.yml före verkställningen av ägarens ja: var tionde minut, när CI-workflowet
-Kontrakt blir klart, vid check_suite completed och när databasen startar workflowet. Zeus mergar då en självbyggd PR
-(211) utan en Claude-session och utan Tobias klick, men bara när alla villkor håller. Annars görs ingenting, orsaken
-skrivs i körningens logg och frågan står kvar i beslutskön för Tobias.
+Körs av .github/workflows/zeus-agarbeslut.yml före verkställningen av ägarens ja: var tionde minut, när Kontrakt blir
+klart och vid check_suite completed. Zeus mergar då en självbyggd PR (211) utan Tobias klick, men bara när alla villkor
+håller. Annars görs ingenting, orsaken skrivs i körningens logg och frågan står kvar i beslutskön för Tobias.
 
 Villkoren, i den ordning de prövas:
 
-  databasen   zeus_automerge_kandidater() (236) ger hindret för varje väntande merge_pr-fråga från självbygget:
-              nödstoppet av, automerge.pa på, auto-merge inte pausad, en ACK från en granskare från en annan
-              leverantör än byggaren (raden i zeus_sjalvbygge_pr, som bara zeus_sjalv_granskad skriver, och
-              byggorderns bygg_leverantor och granskare_leverantor, som ska vara olika) och ingen träff på en
-              skyddsregel (F36) för ordern. zeus_automerge_besluta prövar samma hinder igen i samma transaktion som
-              beslutet, så att skriptet inte kan besluta förbi dem.
-  PR:en       öppen, mot main, i Zeus eget repo (ingen fork), på en självbyggd gren (zeus/s-...).
-  C-listan    ingen ändrad fil (också det gamla namnet vid en flytt) ligger i C-listan (C_LISTA nedan). Listan
-              hålls lika med AUTONOMI.md av tests/test_auto_merge.py. Allt under .github/, cloud/ och scripts/ och
-              rotfilerna som körs med hemligheter är C.
-  migrationer varje fil i supabase/migrations/ är C i auto-mergen, oavsett vad driftflödets klassare säger
-              (kedjan auto-merge och drift går aldrig utan en människa).
-  sites-admin hela Kommandobryggan är C (den körs med Tobias session, och en textfiltrering kan aldrig täcka alla
-              omvägar via befintliga hjälpfunktioner). Undantag: klientproven (sites-admin/test-*.cjs och
-              sites-admin/tests/*.test.mjs) är BK-A när ingen annan fil i PR:en ändras.
+  databasen   zeus_automerge_kandidater() (285) ger hindret för varje väntande merge_pr-fråga från självbygget:
+              nödstoppet av, ett aktivt mandat för merge (zeus_mandat, som bara Tobias sätter och återkallar),
+              auto-merge inte pausad, en i taget, ordern i Zeus egen cell och granskas, ingen skyddsregel (F36).
+              zeus_automerge_besluta prövar samma hinder igen i samma transaktion som beslutet.
+  PR:en       öppen, mot main, i Zeus eget repo (ingen fork), på självbyggets gren för just ordern.
+  C-listan    ingen ändrad fil (också det gamla namnet vid en flytt) ligger i C-listan (C_LISTA nedan): listan i
+              AUTONOMI.md, mergevaktens lista (scripts/merge_vakt.c_traffar) och de strängare tilläggen här (allt
+              under .github/, cloud/, scripts/, sites-admin/ och supabase/migrations/).
   sökvägar    varje sökväg ska vara kanonisk.
-  grenen      ska vara självbyggets gren för just ordern (zeus/s-<orderns första 8 tecken>-<körning>).
   draft       markeras klar för granskning; prövas igen vid nästa körning.
-  efter main  main tas in i grenen (merge, aldrig rebase eller force) med verkställarens Gren.uppdatera, och
-              grinden väntar på CI på den nya headen. En head som inte är den granskade godtas bara om
-              Gren.verifiera visar att den är den granskade med main intagen.
-  CI          de obligatoriska kontrollerna (OBLIGATORISKA, jobben i kontrakt.yml) är gröna på exakt aktuell head,
-              och ingen annan kontroll på headen är röd.
-              En obligatorisk kontroll räknas bara från appen github-actions.
+  efter main  main tas in i grenen (merge, aldrig rebase eller force) och grinden väntar på CI på den nya headen. En
+              head som inte är den granskade godtas bara om Gren.verifiera visar att den är den granskade med main
+              intagen.
+  CI          de obligatoriska kontrollerna är gröna på exakt aktuell head, och ingen annan kontroll är röd.
+  kvalitet    ett kvalitetskvitto enligt #681 (scripts/kvalitet.fran_ci) ur CI på exakt head, med C-listan som skyddade
+              sökvägar och blockerande granskningsfynd (NACK, changes requested, high/critical) som blockerande. Ett
+              AI-utlåtande är aldrig kvalitetsbevis. Riskklassen prövas mot automerge.max_risk i databasen.
   mergeable   mergeable och merge-läget clean.
-  en i taget  högst en merge per körning, och databasen beslutar ingen ny medan CI på main väntar.
+  en i taget  högst en merge per körning.
 
-Sedan: zeus_automerge_besluta (frågan blir ja med "Zeus beslutade"), squash-merge med exakt head (sha) med appen
-Zeus byggare, så att Kontrakt och mergevakten körs på main, zeus_automerge_mergad (loggas i zeus_sjalvandring),
-zeus_sjalv_mergad och verkstalld. Mergevakten (217) ser då en verkställd merge_pr-fråga och larmar inte. Nekar GitHub
-mergen läses PR:en igen; är den inte mergad blir frågan väntande igen (zeus_automerge_atergang).
+Sedan: zeus_automerge_besluta (frågan blir ja med "Zeus beslutade inom mandat", ett leveranskvitto registreras),
+squash-merge med exakt head med appen Zeus byggare, zeus_automerge_mergad (mergens sha på kvittot, så att
+mergevakten känner igen mergen), zeus_sjalv_mergad och verkstalld. Nekar GitHub mergen läses PR:en igen; är den inte
+mergad blir frågan väntande igen (zeus_automerge_atergang).
 
 Efter mergen bevakas CI på main. Blir någon obligatorisk kontroll röd skapar Zeus en revert-PR (git revert av
 mergecommiten, en ny commit på en ny gren, aldrig force och aldrig direkt mot main) och zeus_automerge_main_ci
-pausar auto-merge och lägger en fråga merge_pr om revert-PR:en. Kommer ingen CI inom två timmar pausas auto-merge
-också. Pausen hävs när en människa har svarat på frågan eller kvitterat (zeus_automerge_kvittera) och main är
-grön igen på en commit efter mergen (zeus_automerge_gron_igen).
+pausar auto-merge. Kommer ingen CI inom två timmar pausas auto-merge också. Pausen hävs när en människa har svarat
+eller kvitterat och main är grön igen på en commit efter mergen.
 
-Nycklarna (service-nyckeln, workflowets token och appens nyckel) loggas aldrig. Före migration 236 i drift gör
+Nycklarna (service-nyckeln, workflowets token och appens nyckel) loggas aldrig. Före migration 285 i drift gör
 skriptet ingenting.
 """
 import datetime
@@ -59,6 +50,8 @@ HAR = Path(__file__).resolve().parent
 if str(HAR) not in sys.path:
     sys.path.insert(0, str(HAR))
 import agarbeslut_verkstall as v  # noqa: E402
+import kvalitet  # noqa: E402
+import merge_vakt  # noqa: E402
 
 AppTokenError = v.AppTokenError
 
@@ -87,25 +80,20 @@ C_FRAN_AUTONOMI = (
     "docs/zeus/UPPDRAG.md",
     "docs/BESLUTSKO.md",
     "contracts/zeus/governance.v1.json",
-    # #555: driftflödet och dess klassare.
-    ".github/workflows/zeus-drift.yml",
-    "scripts/zeus_drift.py",
-    "scripts/drift_klassa.py",
-    "supabase/advisors_baslinje.json",
-    "tests/test_drift_klassa.py",
-    "tests/test_zeus_drift.py",
-    "docs/zeus/DRIFT.md",
-    "scripts/drift_lint.py",
-    ".github/workflows/zeus-drift-lint.yml",
-    ".github/workflows/zeus-qodo-tester.yml",
-    "scripts/auto_merge.py",
-    "tests/test_auto_merge.py",
-    "sites-admin/",
-    "supabase/migrations/",
 )
 
 # Strängare än dokumentet ("vid tvekan väljs den strängare klassen"), med skälet.
 C_EXTRA = (
+    # Hela Kommandobryggan (körs med Tobias session) och varje migration: aldrig auto-merge, oavsett klassare.
+    ("sites-admin/", "Kommandobryggan körs med ägarens session"),
+    ("supabase/migrations/", "en migration i drift kräver ägarens ja (DRIFT_JA.json eller lågriskposten)"),
+    # Grindens egna filer och styrdokumenten för drift, kvalitet och roller.
+    ("scripts/auto_merge.py", "den här grinden"),
+    ("tests/test_auto_merge.py", "den här grindens prov"),
+    ("docs/zeus/DRIFT.md", "driftflödet"),
+    ("docs/zeus/KVALITET.md", "kvalitetsmodellen (#681)"),
+    ("docs/zeus/ROLLER.md", "roller och ägarbeslut"),
+    ("scripts/kvalitet.py", "kvalitetskvittot (#681)"),
     # All kod som körs med hemligheter (#556 NACK P1-1): allt under .github/ (workflows, CODEOWNERS, lokala actions),
     # cloud/ (molnadaptern, växelns klient som ger ACK:en, förbedömningen, låsfilerna) och scripts/ (körs med
     # nycklar). tests/test_auto_merge.py härleder mängden ur workflowens run:-rader och importer och kräver att
@@ -212,7 +200,7 @@ def fil_orsak(fil, bara_klientprov=False):
 # ---------------------------------------------------------------- databasen
 
 class Zeus(v.Zeus):
-    """Verkställarens Zeus (verkstall, sjalv_mergad) och auto-mergens RPC:er (236)."""
+    """Verkställarens Zeus (verkstall, sjalv_mergad) och auto-mergens RPC:er (285)."""
 
     def _rpc(self, namn, body, fel):
         code, svar = v._req(self.url + "/rest/v1/rpc/" + namn, "POST", self.h, body)
@@ -223,7 +211,7 @@ class Zeus(v.Zeus):
     def lage(self):
         code, svar = v._req(self.url + "/rest/v1/rpc/zeus_automerge_lage", "POST", self.h, {})
         if code == 404:
-            return None     # 236 är inte i drift
+            return None     # 285 är inte i drift
         if code != 200 or not isinstance(svar, dict):
             raise RuntimeError("auto-mergens läge kunde inte läsas (HTTP %s)" % code)
         return svar
@@ -234,8 +222,9 @@ class Zeus(v.Zeus):
             raise RuntimeError("kandidaterna har fel form")
         return svar
 
-    def besluta(self, fraga, head, gren, motivering):
+    def besluta(self, fraga, head, gren, kvalitet_, filer, motivering):
         return int(self._rpc("zeus_automerge_besluta", {"p_fraga": fraga, "p_head": head, "p_gren": gren,
+                                                        "p_kvalitet": kvalitet_, "p_filer": filer,
                                                         "p_motivering": motivering}, "databasen nekade auto-mergen"))
 
     def verifierad_head(self, fraga, head):
@@ -338,6 +327,53 @@ def kontroller(gh, sha):
     return {k: (s, c) for k, (_, s, c) in senaste.items()}
 
 
+def kontrollkorningar(gh, sha):
+    """Råa check runs på exakt sha, i den form som scripts/kvalitet.fran_ci läser (head_sha, app.id, namn, status)."""
+    alla, sida = [], 1
+    while sida <= 5:
+        code, svar = gh.get("/commits/%s/check-runs?per_page=100&page=%d" % (sha, sida))
+        if code != 200 or not isinstance(svar, dict):
+            return None
+        runs = svar.get("check_runs") or []
+        alla += [r for r in runs if isinstance(r, dict)]
+        if len(runs) < 100:
+            break
+        sida += 1
+    return alla
+
+
+def blockerande_fynd(gh, nr, head):
+    """Sant om PR:en har ett blockerande granskningsfynd, med samma regler som mergevakten (merge_vakt.bedom): NACK,
+    changes requested eller ett fynd märkt high/critical. Ett saknat AI-svar är inget fynd (#681). Ger None om
+    granskningarna inte kunde läsas."""
+    try:
+        kommentarer = []
+        for path in ("/issues/%d/comments" % nr, "/pulls/%d/reviews" % nr, "/pulls/%d/comments" % nr):
+            sida = 1
+            while sida <= merge_vakt.MAX_SIDOR:
+                code, svar = gh.get("%s?per_page=100&page=%d" % (path, sida))
+                if code != 200 or not isinstance(svar, list):
+                    return None
+                kommentarer += [(path, c) for c in svar if isinstance(c, dict)]
+                if len(svar) < 100:
+                    break
+                sida += 1
+    except RuntimeError:
+        return None
+    reviews = [c for p, c in kommentarer if p.endswith("/reviews") and c.get("state") != "DISMISSED"]
+    dismissed = {c.get("id") for p, c in kommentarer if p.endswith("/reviews") and c.get("state") == "DISMISSED"}
+    inline = [c for p, c in kommentarer if p.endswith("/pulls/%d/comments" % nr)]
+    _, orsak = merge_vakt.ack([c for p, c in kommentarer if not p.endswith("/pulls/%d/comments" % nr)], head)
+    if orsak and orsak.startswith("NACK"):
+        return True
+    if any(c.get("state") == "CHANGES_REQUESTED" for c in reviews):
+        return True
+    if any(merge_vakt.HIGH.search(c.get("body") or "") for c in reviews):
+        return True
+    return any(c.get("pull_request_review_id") not in dismissed and merge_vakt.HIGH.search(c.get("body") or "")
+               for c in inline)
+
+
 def ci_lage(gh, sha, bara_obligatoriska=False):
     """('gron' | 'vantar' | 'rod', detalj). Grön kräver att varje obligatorisk kontroll finns, är klar och grön på
     exakt sha, och (före merge) att ingen annan kontroll på sha är röd."""
@@ -432,14 +468,25 @@ def hantera(gh, skriv, zeus, k, gren):
         return "#%d väntar: CI %s på %s (%s)" % (nr, "röd" if lage == "rod" else "inte klar", head[:7], detalj)
     if pr.get("mergeable") is not True or state != "clean":
         return "#%d väntar: merge-läget är %s" % (nr, state)
-    mot = ("CI grön på exakt head %s (%s), ACK från %s på %s (byggare %s), ingen skyddsregel, ingen fil i C-listan "
-           "(%d filer)." % (head[:7], ", ".join(OBLIGATORISKA), k.get("granskare_leverantor"), granskad[:7],
-                            k.get("bygg_leverantor"), len(filer)))
+    # #681: kvalitetskvittot byggs bara ur CI på exakt head; ett AI-utlåtande räknas aldrig.
+    runs = kontrollkorningar(gh, head)
+    blockerare = blockerande_fynd(gh, nr, head)
+    if runs is None or blockerare is None:
+        return "#%d väntar: kontrollerna eller granskningarna kunde inte läsas" % nr
+    skyddade = merge_vakt.c_traffar(filer)
+    kv = kvalitet.fran_ci(filer, runs, head, protected=skyddade, ci_gron=True, blockerande_fynd=blockerare)
+    if not kvalitet.giltig(kv, head):
+        return "#%d: ingen auto-merge: kvalitetskvittot (#681) håller inte (risk %s%s)" % (
+            nr, kv.get("riskklass"), ", blockerande fynd" if blockerare else "")
+    if kv["riskklass"] == "kritisk":
+        return "#%d: ingen auto-merge: kritisk kvalitetsrisk kräver Tobias beslut" % nr
+    mot = ("CI grön på exakt head %s (%s), kvalitetskvitto #681 risk %s, ingen skyddsregel, ingen fil i C-listan "
+           "(%d filer)." % (head[:7], ", ".join(OBLIGATORISKA), kv["riskklass"], len(filer)))
     try:
         if head != granskad:
             # Gren.verifiera höll ovan: headen är den granskade med main intagen. Databasen godtar bara en sådan.
             zeus.verifierad_head(k["fraga"], head)
-        am = zeus.besluta(k["fraga"], head, ref, mot)
+        am = zeus.besluta(k["fraga"], head, ref, kv, [f["filename"] for f in filer], mot)
     except RuntimeError as e:
         return "#%d: ingen auto-merge: %s" % (nr, e)
     try:
@@ -467,8 +514,8 @@ def _efter_merge(zeus, am, k, nr, head, merge_sha, redan=False):
     """Mergen loggas först (zeus_sjalvandring, bevakningen av main), sedan ordern och frågan."""
     zeus.mergad(am, merge_sha)
     zeus.sjalv_mergad(k["order_id"], k["granskad_head"])
-    text = ("Zeus beslutade (BK-A, auto-merge 236): PR #%d squash-mergad som %s efter grön CI på %s och ACK från %s "
-            "(byggare %s)." % (nr, merge_sha[:7], head[:7], k.get("granskare_leverantor"), k.get("bygg_leverantor")))
+    text = ("Zeus beslutade inom mandat (285): PR #%d squash-mergad som %s efter grön CI och kvalitetskvitto (#681) "
+            "på %s." % (nr, merge_sha[:7], head[:7]))
     try:
         zeus.verkstall(k["fraga"], "verkstalld", text)
     except RuntimeError:
@@ -525,7 +572,7 @@ def skapa_revert(gren, skriv, nr, merge_sha):
         raise RuntimeError("revert-grenen kunde inte pushas")
     code, svar = skriv.call("POST", "/pulls", {
         "title": "Återställ #%d (main röd efter auto-merge)" % nr, "head": grennamn, "base": "main",
-        "body": ("Zeus mergade #%d (%s) som BK-A och CI på main blev röd. Den här PR:en återställer mergecommiten med "
+        "body": ("Zeus mergade #%d (%s) inom mandat och CI på main blev röd. Den här PR:en återställer mergecommiten med "
                  "git revert; historiken på main ändras inte. Auto-merge är pausad tills en människa har svarat i "
                  "beslutskön." % (nr, merge_sha[:7]))})
     if code != 201 or not isinstance(svar, dict) or type(svar.get("number")) is not int:
@@ -592,7 +639,7 @@ def gron_igen(gh, zeus, lage):
 def kor(gh, skriv, zeus, gren, nu):
     lage = zeus.lage()
     if lage is None:
-        print("auto-merge: migration 236 är inte i drift; ingenting görs")
+        print("auto-merge: migration 285 är inte i drift; ingenting görs")
         return 0
     fel = 0
     for steg in (lambda: stada(gh, zeus, lage), lambda: bevaka(gh, skriv, zeus, gren, lage, nu)):
