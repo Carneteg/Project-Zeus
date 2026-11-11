@@ -1,5 +1,19 @@
 # Läget och planen för Zeus
 
+## #673 mergad; SQL271 stoppad före installation — 2026-11-11
+
+#673 mergad som `5bbf41b9554738a904f7a55d706a69f58c037eac` efter grön CI på
+sluthead `c50b9d7`. Tobias hashbundna DRIFT_JA 271 finns på main och gäller
+oförändrad SQL-SHA256 `ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e`.
+**271 är inte installerad.** Torrkörningen stoppade i den befintliga 229-sviten:
+25/26; test **280: budgetbrist stoppas öppet och eget val respekterar modellens
+månadstak**, detalj **280: monthly model cap was bypassed by own choice**.
+Ingen apply anropad och inga tester ändrade. Alla åtta föredefinitioner
+återlästa oförändrade. [Stoppkvitto](../reviews/MIGRATION-271-STOPP-2026-11-11.md).
+Codex äger kvarvarande 271-installation. Nästa steg är att klarlägga den
+befintliga 280-test-/dataskillnaden; 271 ändrar inte 229. Inget nytt drift-ja
+för oförändrad 271 efterfrågas. En eventuell ändrad SQL kräver eget nytt beslut.
+
 ## #673: nativeprov klart, merge och drift271 godkända — 2026-11-11
 
 Tobias har uttryckligen godkänt merge av #673 och produktionsinstallation
