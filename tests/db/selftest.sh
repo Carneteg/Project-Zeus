@@ -259,6 +259,7 @@ m281=""
 m285=""
 m287=""
 m294=""
+m295=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
@@ -269,6 +270,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "285_sjalvtest_budgetgrans.sql" ]; then m285="$f"; continue; fi
   if [ "$(basename "$f")" = "287_startvag_for_kvitton.sql" ]; then m287="$f"; continue; fi
   if [ "$(basename "$f")" = "294_startvag_287_pausad.sql" ]; then m294="$f"; continue; fi
+  if [ "$(basename "$f")" = "295_startvag_las.sql" ]; then m295="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -601,6 +603,18 @@ if [ -n "$m294" ]; then
   printf '%s\n' "$u294" | grep -q '294: prov klart' || { echo "prov 294 gav inget slutbesked" >&2; exit 1; }
   echo "prov 294: ok"
   applicera "$m294"
+fi
+#295 (rättningen av 287) körs efter 294. Samtidigheten prövas med verkliga sessioner i en kastbar kopia, eftersom
+#provet committar sina fixturer.
+if [ -n "$m295" ]; then
+  applicera "$m295"
+  db295="${DB}_295_$$"
+  createdb --template="$DB" -- "$db295"
+  if PGDATABASE="$db295" python3 "$DIR/startvag_295_samtidighet.py" >/dev/null; then
+    dropdb -- "$db295"; echo "samtidighetsprov 295: ok"
+  else
+    dropdb -- "$db295"; echo "samtidighetsprov 295 misslyckades" >&2; exit 1
+  fi
 fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.

@@ -1,5 +1,23 @@
 # Läget och planen för Zeus
 
+## 295: 287 rättad – gemensamt lås och molnvillkor — 2026-11-11
+
+Tobias: "lös 287". Migration 295 rättar de två felen i startvägen för kvittona.
+
+- **Lås per väg.** Reservationsvakten (273) tar låset innan den läser kortet;
+  startvägen (287) tar samma lås ensam och prövar trafiken en gång till. En
+  reservation och en väckning kan inte längre båda gå igenom.
+- **Bara med molnet på.** Jobbet kör en omslagsfunktion. Med molnet av läggs
+  inget, och orörda startkort tas bort.
+- **Prov:** fem fall med verkliga samtidiga sessioner
+  (`tests/db/startvag_295_samtidighet.py`), i testkedjan. Provet faller mot den
+  orättade 287 (kortet hamnar i `reconcile`, syskonmodellen stängs).
+
+**Inte gjort:** 295 är inte installerad och har inget installations-ja i
+`DRIFT_JA.json`. Medan ett startprov pågår är vägen stängd för vanliga anrop;
+det är 273:s regel och är inte ändrad. Ett kort som väckts från ett äldre kort
+tas inte bort automatiskt när molnet stängs av.
+
 ## 294: startvägen (287) pausas, orörda startkort tas bort — 2026-11-11
 
 Tobias: "ok, då följer vi din rekommendation", efter slutkvittot för 287.
