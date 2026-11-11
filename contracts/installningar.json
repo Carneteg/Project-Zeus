@@ -2605,9 +2605,9 @@
         "falt": "automerge.max_risk"
       },
       "angra": true,
-      "status": "migration 285",
+      "status": "migration 286",
       "sites": "att_bygga",
-      "anmarkning": "Högsta kvalitetsrisk (#681) som Zeus mergar själv inom mandatet (285, #556). lag = bara dokument. medel och hog kräver Tobias beslut (C-listan); kritisk mergas aldrig automatiskt. Utan ett aktivt mandat för merge (zeus_mandat) mergas inget alls."
+      "anmarkning": "Högsta kvalitetsrisk (#681) som Zeus mergar själv inom mandatet (286, #556). lag = bara dokument. medel och hog kräver Tobias beslut (C-listan); kritisk mergas aldrig automatiskt. Utan ett aktivt mandat för merge (zeus_mandat) mergas inget alls."
     }
   ],
   "ej_styrande_kolumner": {

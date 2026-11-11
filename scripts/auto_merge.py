@@ -1,4 +1,4 @@
-"""285: verkställaren mergar en självbyggd PR inom mandat (#556, ombyggd efter #681; designen i #143).
+"""286: verkställaren mergar en självbyggd PR inom mandat (#556, ombyggd efter #681; designen i #143).
 
 Körs av .github/workflows/zeus-agarbeslut.yml före verkställningen av ägarens ja: var tionde minut, när Kontrakt blir
 klart och vid check_suite completed. Zeus mergar då en självbyggd PR (211) utan Tobias klick, men bara när alla villkor
@@ -6,7 +6,7 @@ håller. Annars görs ingenting, orsaken skrivs i körningens logg och frågan s
 
 Villkoren, i den ordning de prövas:
 
-  databasen   zeus_automerge_kandidater() (285) ger hindret för varje väntande merge_pr-fråga från självbygget:
+  databasen   zeus_automerge_kandidater() (286) ger hindret för varje väntande merge_pr-fråga från självbygget:
               nödstoppet av, ett aktivt mandat för merge (zeus_mandat, som bara Tobias sätter och återkallar),
               auto-merge inte pausad, en i taget, ordern i Zeus egen cell och granskas, ingen skyddsregel (F36).
               zeus_automerge_besluta prövar samma hinder igen i samma transaktion som beslutet.
@@ -36,7 +36,7 @@ mergecommiten, en ny commit på en ny gren, aldrig force och aldrig direkt mot m
 pausar auto-merge. Kommer ingen CI inom två timmar pausas auto-merge också. Pausen hävs när en människa har svarat
 eller kvitterat och main är grön igen på en commit efter mergen.
 
-Nycklarna (service-nyckeln, workflowets token och appens nyckel) loggas aldrig. Före migration 285 i drift gör
+Nycklarna (service-nyckeln, workflowets token och appens nyckel) loggas aldrig. Före migration 286 i drift gör
 skriptet ingenting.
 """
 import datetime
@@ -200,7 +200,7 @@ def fil_orsak(fil, bara_klientprov=False):
 # ---------------------------------------------------------------- databasen
 
 class Zeus(v.Zeus):
-    """Verkställarens Zeus (verkstall, sjalv_mergad) och auto-mergens RPC:er (285)."""
+    """Verkställarens Zeus (verkstall, sjalv_mergad) och auto-mergens RPC:er (286)."""
 
     def _rpc(self, namn, body, fel):
         code, svar = v._req(self.url + "/rest/v1/rpc/" + namn, "POST", self.h, body)
@@ -211,7 +211,7 @@ class Zeus(v.Zeus):
     def lage(self):
         code, svar = v._req(self.url + "/rest/v1/rpc/zeus_automerge_lage", "POST", self.h, {})
         if code == 404:
-            return None     # 285 är inte i drift
+            return None     # 286 är inte i drift
         if code != 200 or not isinstance(svar, dict):
             raise RuntimeError("auto-mergens läge kunde inte läsas (HTTP %s)" % code)
         return svar
@@ -514,7 +514,7 @@ def _efter_merge(zeus, am, k, nr, head, merge_sha, redan=False):
     """Mergen loggas först (zeus_sjalvandring, bevakningen av main), sedan ordern och frågan."""
     zeus.mergad(am, merge_sha)
     zeus.sjalv_mergad(k["order_id"], k["granskad_head"])
-    text = ("Zeus beslutade inom mandat (285): PR #%d squash-mergad som %s efter grön CI och kvalitetskvitto (#681) "
+    text = ("Zeus beslutade inom mandat (286): PR #%d squash-mergad som %s efter grön CI och kvalitetskvitto (#681) "
             "på %s." % (nr, merge_sha[:7], head[:7]))
     try:
         zeus.verkstall(k["fraga"], "verkstalld", text)
@@ -639,7 +639,7 @@ def gron_igen(gh, zeus, lage):
 def kor(gh, skriv, zeus, gren, nu):
     lage = zeus.lage()
     if lage is None:
-        print("auto-merge: migration 285 är inte i drift; ingenting görs")
+        print("auto-merge: migration 286 är inte i drift; ingenting görs")
         return 0
     fel = 0
     for steg in (lambda: stada(gh, zeus, lage), lambda: bevaka(gh, skriv, zeus, gren, lage, nu)):

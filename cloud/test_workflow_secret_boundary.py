@@ -59,8 +59,8 @@ WORKFLOWS = {
     ".github/workflows/zeus-agarbeslut.yml": {
         # 183: verkställer ägarens ja i beslutskön; hemligheterna bara i sista steget.
         # 211: appens nyckel (Zeus byggare) för att ta in main i en självbyggd PR så att CI startar.
-        # 285: auto-merge inom mandat (scripts/auto_merge.py) i steget före, med samma två nycklar.
-        "blob": "99b9121b6c10a0cae198aa10df2c3099d55e0a5c",
+        # 286: auto-merge inom mandat (scripts/auto_merge.py) i steget före, med samma två nycklar.
+        "blob": "9267251c9f58c916d5fa30a4511131e30a86c8ff",
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
         "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY"),
                        ("verkstall", 4, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 4, "ZEUS_BYGGARE_APP_KEY")],

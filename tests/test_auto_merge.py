@@ -1,4 +1,4 @@
-"""285: auto-merge inom mandat (#556, ombyggd efter #681). Varje villkor med ett positivt och ett negativt fall,
+"""286: auto-merge inom mandat (#556, ombyggd efter #681). Varje villkor med ett positivt och ett negativt fall,
 kvalitetskvittot ur CI, C-listan lika med AUTONOMI.md, revert-flödet och workflowet."""
 import base64
 import datetime
@@ -184,7 +184,7 @@ class Grinden(unittest.TestCase):
         self.assertEqual(z.anrop[1], ("mergad", 41, MERGE))
         self.assertEqual(z.anrop[2], ("sjalv_mergad", ORDER, R))
         self.assertEqual(z.anrop[3][2], "verkstalld")
-        self.assertIn("Zeus beslutade inom mandat (285)", z.anrop[3][3])
+        self.assertIn("Zeus beslutade inom mandat (286)", z.anrop[3][3])
         self.assertIn("auto-mergad", ut)
 
     def test_c_listad_fil_mergas_aldrig(self):

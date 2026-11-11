@@ -1,4 +1,4 @@
--- 285: verkställaren mergar en självbyggd PR inom mandat (#556, ombyggd efter #681). Tobias 2026-11-11: "ja, ta
+-- 286: verkställaren mergar en självbyggd PR inom mandat (#556, ombyggd efter #681). Tobias 2026-11-11: "ja, ta
 -- över dem, granskare är codex" och valet "Bygg om enligt #681". Ersätter den parkerade 236 (aldrig i drift).
 --
 -- Varför ombyggd: 236 använde ACK från en annan AI-leverantör som kvalitetsbevis. Enligt ägarbeslutet #681 (274) är
@@ -28,11 +28,11 @@
 -- ägaråtgärd), annars en informationsfråga som routningen kan göra till ett ärende. Pausen hävs när en människa har
 -- tittat (svar på frågan eller zeus_automerge_kvittera) och main är grön igen på en senare commit.
 --
--- Funktioner som ersätts, kopierade ur sin senaste definition med ändringen märkt 285:
+-- Funktioner som ersätts, kopierade ur sin senaste definition med ändringen märkt 286:
 --   zeus_sjalv_mergad (229): utfallet säger "Zeus mergade" efter en auto-merge, annars som förut "Ägaren mergade".
 -- Inställningar: automerge.max_risk (text, lag, medel eller hog). Den ändras bara av Tobias (C-listan).
 -- zeus_sjalvandring_vad_check får 'automerge'; värdena som finns behålls (mönstret från 243, 253, 261 och 264).
--- Inga befintliga rader ändras eller tas bort. Kör: select * from zeus_selftest_automerge_285();
+-- Inga befintliga rader ändras eller tas bort. Kör: select * from zeus_selftest_automerge_286();
 -- Driftordning: kräver 211, 229, 253 och 274.
 
 do $ordning$
@@ -43,7 +43,7 @@ begin
      or to_regprocedure('public.zeus_byggorder_budget_las(uuid)') is null
      or to_regclass('public.zeus_sjalvbygge_pr') is null
      or not exists (select 1 from pg_constraint where conname = 'zeus_sjalvandring_vad_check') then
-    raise exception '285 kräver 211, 229, 253 och 274';
+    raise exception '286 kräver 211, 229, 253 och 274';
   end if;
 end $ordning$;
 
@@ -59,7 +59,7 @@ begin
   select array_agg(m[1] order by n) into v_vals
     from regexp_matches(coalesce(v_def, ''), '''([a-z_]+)''', 'g') with ordinality as x(m, n);
   if coalesce(array_length(v_vals, 1), 0) < 5 or not ('autonomi' = any (v_vals)) or not ('merge' = any (v_vals)) then
-    raise exception '285: zeus_sjalvandring_vad_check har oväntad form: %', v_def;
+    raise exception '286: zeus_sjalvandring_vad_check har oväntad form: %', v_def;
   end if;
   if 'automerge' = any (v_vals) then
     return;
@@ -72,7 +72,7 @@ end $vad$;
 
 insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster, enhet, beskrivning) values
   ('automerge.max_risk', '"lag"', '"lag"', 'text', null, null, '^(lag|medel|hog)$', null,
-   'Högsta kvalitetsrisk (#681) som Zeus mergar själv inom mandatet (285). lag = bara dokument. medel och hog kräver Tobias beslut; kritisk mergas aldrig automatiskt.')
+   'Högsta kvalitetsrisk (#681) som Zeus mergar själv inom mandatet (286). lag = bara dokument. medel och hog kräver Tobias beslut; kritisk mergas aldrig automatiskt.')
 on conflict (nyckel) do nothing;
 
 create table if not exists zeus_automerge (
@@ -322,7 +322,7 @@ begin
     'byggare_leverantor', lower(btrim(coalesce(o.bygg_leverantor, ''))), 'byggare_modell', o.bygg_modell,
     'granskare_leverantor', lower(btrim(coalesce(o.granskare_leverantor, ''))), 'granskare_modell', o.granskare_modell,
     'ci_slutsats', 'gron', 'ci_sha', p_head, 'granskning_sha', p_head,
-    'policy_version', '285 automerge inom mandat; kvalitet ' || coalesce(p_kvalitet ->> 'policy_version', '?'),
+    'policy_version', '286 automerge inom mandat; kvalitet ' || coalesce(p_kvalitet ->> 'policy_version', '?'),
     'mandat_id', v_mandat, 'filer', to_jsonb(p_filer), 'c_lista', '[]'::jsonb));
   insert into zeus_automerge (fraga_id, order_id, pr_nummer, granskad_head, head_sha, mandat_id, kvitto_id, kvalitet,
                               riskklass, motivering)
@@ -331,7 +331,7 @@ begin
   -- Ägarens svar (svar, svar_av) skrivs inte: 253:s trigger sparar det bara när ägaren själv svarar.
   update zeus_agarbeslut
      set status = 'ja', besvarad_at = now(),
-         kommentar = left('Zeus beslutade inom mandat ' || v_mandat || ' (285, risk ' || v_risk || '): ' || v_motiv, 1000)
+         kommentar = left('Zeus beslutade inom mandat ' || v_mandat || ' (286, risk ' || v_risk || '): ' || v_motiv, 1000)
    where id = a.id;
   return v_id;
 end $$;
@@ -575,7 +575,7 @@ create trigger zeus_automerge_larm_svar after update of status on zeus_agarbeslu
 
 -- ================================================================ 5. texten på ordern
 
--- 229:s zeus_sjalv_mergad, kopierad i sin helhet. Enda ändringen (märkt 285): utfallet säger "Zeus mergade" när
+-- 229:s zeus_sjalv_mergad, kopierad i sin helhet. Enda ändringen (märkt 286): utfallet säger "Zeus mergade" när
 -- mergen är en auto-merge inom mandat, annars som förut "Ägaren mergade". Verkställaren rapporterar auto-mergen
 -- (zeus_automerge_mergad) före zeus_sjalv_mergad.
 create or replace function zeus_sjalv_mergad(p_order uuid, p_sha text)
@@ -620,7 +620,7 @@ begin
   perform set_config('zeus.sjalv_mergad_fn', '1', true);
   update zeus_byggorder
      set status = 'godkand', pr_nummer = s.pr_nummer, head_sha = p_sha, uppdaterad_at = now(),
-         -- 285: "Zeus mergade" efter en auto-merge inom mandat.
+         -- 286: "Zeus mergade" efter en auto-merge inom mandat.
          utfall = left(case when exists (select 1 from zeus_automerge m where m.order_id = o.id
                                            and m.fraga_id = s.agarbeslut_id and m.granskad_head = p_sha
                                            and m.status = 'mergad')
@@ -641,18 +641,18 @@ grant execute on function zeus_sjalv_mergad(uuid, text) to service_role;
 -- ================================================================ 6. självtest
 
 -- Testhjälp: ett syntetiskt kvalitetskvitto (#681) för en head och en riskklass, alla kontroller satta.
-create or replace function zeus_testhjalp_kvalitet_285(p_head text, p_risk text)
+create or replace function zeus_testhjalp_kvalitet_286(p_head text, p_risk text)
 returns jsonb language sql immutable set search_path = public, pg_temp as $$
   select jsonb_build_object('version', 1, 'policy_version', '681-v1', 'head_sha', p_head, 'riskklass', p_risk,
     'kontroller', jsonb_build_object('ci', true, 'relevanta_tester', true, 'funktionstester', true, 'kodanalys', true,
                                      'sakerhetstester', true, 'negativa_tester', true, 'isolerad_provning', true,
                                      'rollback', true),
-    'riskdokumentation', 'Syntetiskt underlag för självtest 285; rullas tillbaka.', 'blockerande_fynd', false)
+    'riskdokumentation', 'Syntetiskt underlag för självtest 286; rullas tillbaka.', 'blockerande_fynd', false)
 $$;
-revoke all on function zeus_testhjalp_kvalitet_285(text, text) from public, anon, authenticated, service_role;
+revoke all on function zeus_testhjalp_kvalitet_286(text, text) from public, anon, authenticated, service_role;
 
--- Kör: select * from zeus_selftest_automerge_285();  Allt rullas tillbaka. Utgångsläget är 211:s självtest.
-create or replace function zeus_selftest_automerge_285()
+-- Kör: select * from zeus_selftest_automerge_286();  Allt rullas tillbaka. Utgångsläget är 211:s självtest.
+create or replace function zeus_selftest_automerge_286()
 returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public, pg_temp as $$
 declare
@@ -702,23 +702,23 @@ begin
     update zeus_automerge set main_ci = 'gron' where main_ci = 'vantar';
     update zeus_automerge set status = 'atergang' where status = 'beslutad';
     perform set_config('zeus.mandat_fn', '1', true);
-    update zeus_mandat set aterkallad_at = now(), aterkallad_skal = 'självtest 285' where aterkallad_at is null;
+    update zeus_mandat set aterkallad_at = now(), aterkallad_skal = 'självtest 286' where aterkallad_at is null;
     perform set_config('zeus.mandat_fn', '', true);
     select kand ->> 'leverantor', kand ->> 'modell' into bl, bm
       from jsonb_array_elements(zeus_modell_forslag('koda-liten') -> 'kandidater') kand limit 1;
     select kand ->> 'leverantor', kand ->> 'modell' into gl, gm
       from jsonb_array_elements(zeus_granskare_kandidater()) kand where kand ->> 'leverantor' <> bl limit 1;
     update board_projects set status = 'aktiv' where id = zc;
-    r := zeus_byggplan_foresla(zc, delar, 'Selftest 285: två små delar i Zeus egen kod.');
+    r := zeus_byggplan_foresla(zc, delar, 'Selftest 286: två små delar i Zeus egen kod.');
     perform set_config('request.jwt.claims', owner_claims, true);
     o := ((zeus_byggplan_godkann((r ->> 'plan_id')::uuid, r ->> 'sha256')) ->> 'forsta_order')::uuid;
     perform set_config('request.jwt.claims', '', true);
-    perform zeus_byggorder_valj_modell(o, 'koda-liten', bl, bm, gl, gm, 'Selftest 285: modellval.');
+    perform zeus_byggorder_valj_modell(o, 'koda-liten', bl, bm, gl, gm, 'Selftest 286: modellval.');
     select task_id into v_task from zeus_byggorder where id = o;
     perform zeus_byggorder_starta(o, v_task);
     perform zeus_byggorder_inlamnad(o, 1.5);
     perform set_config('request.jwt.claims', agent_claims, true);
-    q := (zeus_sjalv_granskad(o, 4851, sha1, 'Selftest 285: granskaren godkände och CI är grön.') ->> 'fraga')::uuid;
+    q := (zeus_sjalv_granskad(o, 4851, sha1, 'Selftest 286: granskaren godkände och CI är grön.') ->> 'fraga')::uuid;
     g1 := 'zeus/s-' || left(o::text, 8) || '-42';
 
     -- 0. Utan mandat för merge: hinder, och inget beslut.
@@ -727,7 +727,7 @@ begin
       msg := 'utan mandat: ' || coalesce(zeus_automerge_hinder(q), 'inget hinder');
     end if;
     begin
-      perform zeus_automerge_besluta(q, sha1, g1, zeus_testhjalp_kvalitet_285(sha1, 'lag'), filer, 'Selftest 285: utan mandat.');
+      perform zeus_automerge_besluta(q, sha1, g1, zeus_testhjalp_kvalitet_286(sha1, 'lag'), filer, 'Selftest 286: utan mandat.');
       msg := coalesce(msg || '; ', '') || 'beslutet godtogs utan mandat';
     exception when others then
       if sqlerrm not like '%inget aktivt mandat%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
@@ -738,7 +738,7 @@ begin
     perform set_config('request.jwt.claims', '', true);
     perform set_config('zeus.mandat_fn', '1', true);
     insert into zeus_mandat (namn, atgarder, kontroller, policy_version, beslut_ref, skapad_av)
-    values ('Självtest 285', array['merge'], array['ci'], 'prov-285', 'Självtest 285, rullas tillbaka.', 'självtest')
+    values ('Självtest 286', array['merge'], array['ci'], 'prov-286', 'Självtest 286, rullas tillbaka.', 'självtest')
     returning id into v_mandat;
     perform set_config('zeus.mandat_fn', '', true);
     perform set_config('request.jwt.claims', agent_claims, true);
@@ -749,11 +749,11 @@ begin
     foreach h in array array['fel_head', 'medel', 'hog', 'kritisk', 'utan_tester', 'blockerande'] loop
       begin
         perform zeus_automerge_besluta(q, sha1, g1,
-          case h when 'fel_head' then zeus_testhjalp_kvalitet_285(sha2, 'lag')
-                 when 'utan_tester' then zeus_testhjalp_kvalitet_285(sha1, 'lag') || '{"kontroller":{"ci":true}}'::jsonb
-                 when 'blockerande' then zeus_testhjalp_kvalitet_285(sha1, 'lag') || '{"blockerande_fynd":true}'::jsonb
-                 else zeus_testhjalp_kvalitet_285(sha1, h) end,
-          filer, 'Selftest 285: ska nekas (' || h || ').');
+          case h when 'fel_head' then zeus_testhjalp_kvalitet_286(sha2, 'lag')
+                 when 'utan_tester' then zeus_testhjalp_kvalitet_286(sha1, 'lag') || '{"kontroller":{"ci":true}}'::jsonb
+                 when 'blockerande' then zeus_testhjalp_kvalitet_286(sha1, 'lag') || '{"blockerande_fynd":true}'::jsonb
+                 else zeus_testhjalp_kvalitet_286(sha1, h) end,
+          filer, 'Selftest 286: ska nekas (' || h || ').');
         msg := coalesce(msg || '; ', '') || h || ' godtogs';
       exception when others then
         if sqlerrm not like '%kvalitetskvittot%' and sqlerrm not like '%riskklassen%' then
@@ -771,13 +771,13 @@ begin
     --    leveranskvitto och inget ägarsvar, bara en gång.
     msg := null;
     begin
-      perform zeus_automerge_besluta(q, sha1, 'zeus/s-00000000-42', zeus_testhjalp_kvalitet_285(sha1, 'lag'), filer, 'Selftest 285: fel gren.');
+      perform zeus_automerge_besluta(q, sha1, 'zeus/s-00000000-42', zeus_testhjalp_kvalitet_286(sha1, 'lag'), filer, 'Selftest 286: fel gren.');
       msg := 'fel gren godtogs';
     exception when others then
       if sqlerrm not like '%grenen hör inte till ordern%' then msg := sqlerrm; end if;
     end;
     begin
-      perform zeus_automerge_besluta(q, sha4, g1, zeus_testhjalp_kvalitet_285(sha4, 'lag'), filer, 'Selftest 285: overifierad head.');
+      perform zeus_automerge_besluta(q, sha4, g1, zeus_testhjalp_kvalitet_286(sha4, 'lag'), filer, 'Selftest 286: overifierad head.');
       msg := coalesce(msg || '; ', '') || 'overifierad head godtogs';
     exception when others then
       if sqlerrm not like '%inte verifierad%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
@@ -786,7 +786,7 @@ begin
                     where k ->> 'fraga' = q::text and k ->> 'granskad_head' = sha1 and k -> 'hinder' = 'null'::jsonb) then
       msg := coalesce(msg || '; ', '') || 'frågan saknas bland kandidaterna';
     end if;
-    am := zeus_automerge_besluta(q, sha1, g1, zeus_testhjalp_kvalitet_285(sha1, 'lag'), filer, 'Selftest 285: CI grön på exakt head, bara dokument.');
+    am := zeus_automerge_besluta(q, sha1, g1, zeus_testhjalp_kvalitet_286(sha1, 'lag'), filer, 'Selftest 286: CI grön på exakt head, bara dokument.');
     if not exists (select 1 from zeus_agarbeslut where id = q and status = 'ja' and svar is null and svar_av is null
                      and kommentar like 'Zeus beslutade inom mandat ' || v_mandat || '%' and besvarad_at is not null) then
       msg := coalesce(msg || '; ', '') || 'frågan blev inte ja med "Zeus beslutade inom mandat" (eller fick ett ägarsvar)';
@@ -797,7 +797,7 @@ begin
       msg := coalesce(msg || '; ', '') || 'leveranskvittot saknas eller är fel';
     end if;
     begin
-      perform zeus_automerge_besluta(q, sha1, g1, zeus_testhjalp_kvalitet_285(sha1, 'lag'), filer, 'Selftest 285: samma fråga två gånger.');
+      perform zeus_automerge_besluta(q, sha1, g1, zeus_testhjalp_kvalitet_286(sha1, 'lag'), filer, 'Selftest 286: samma fråga två gånger.');
       msg := coalesce(msg || '; ', '') || 'samma fråga kunde beslutas två gånger';
     exception when others then
       if sqlerrm not like '%inte väntande%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
@@ -819,7 +819,7 @@ begin
       msg := coalesce(msg || '; ', '') || 'samma merge två gånger var inte en no-op';
     end if;
     r := zeus_sjalv_mergad(o, sha1);
-    perform zeus_agarbeslut_verkstall(q, 'verkstalld', 'Selftest 285: mergad inom mandat.');
+    perform zeus_agarbeslut_verkstall(q, 'verkstalld', 'Selftest 286: mergad inom mandat.');
     if (select status <> 'godkand' or utfall not like 'Zeus mergade PR #4851 %' from zeus_byggorder where id = o) then
       msg := coalesce(msg || '; ', '') || 'ordern blev inte godkänd med "Zeus mergade"';
     end if;
@@ -829,12 +829,12 @@ begin
     -- Del två: en ny väntande fråga för de negativa fallen.
     o2 := (r ->> 'nasta_order')::uuid;
     perform set_config('request.jwt.claims', '', true);
-    perform zeus_byggorder_valj_modell(o2, 'koda-liten', bl, bm, gl, gm, 'Selftest 285: modellval del två.');
+    perform zeus_byggorder_valj_modell(o2, 'koda-liten', bl, bm, gl, gm, 'Selftest 286: modellval del två.');
     select task_id into v_task2 from zeus_byggorder where id = o2;
     perform zeus_byggorder_starta(o2, v_task2);
     perform zeus_byggorder_inlamnad(o2, 1.0);
     perform set_config('request.jwt.claims', agent_claims, true);
-    q2 := (zeus_sjalv_granskad(o2, 4852, sha2, 'Selftest 285: granskaren godkände del två.') ->> 'fraga')::uuid;
+    q2 := (zeus_sjalv_granskad(o2, 4852, sha2, 'Selftest 286: granskaren godkände del två.') ->> 'fraga')::uuid;
     g2 := 'zeus/s-' || left(o2::text, 8) || '-43';
 
     -- 4. En i taget: CI på main efter förra auto-mergen väntar, då beslutas ingen ny.
@@ -846,7 +846,7 @@ begin
     -- 5. Riskgränsen höjs bara genom inställningen: medel godtas först när automerge.max_risk är medel.
     msg := null;
     begin
-      perform zeus_automerge_besluta(q2, sha2, g2, zeus_testhjalp_kvalitet_285(sha2, 'medel'), filer, 'Selftest 285: medel över gränsen.');
+      perform zeus_automerge_besluta(q2, sha2, g2, zeus_testhjalp_kvalitet_286(sha2, 'medel'), filer, 'Selftest 286: medel över gränsen.');
       msg := 'medel godtogs med gränsen lag';
     exception when others then
       if sqlerrm not like '%riskklassen medel%' then msg := sqlerrm; end if;
@@ -855,7 +855,7 @@ begin
       perform set_config('request.jwt.claims', '', true);
       update zeus_installningar set varde = '"medel"' where nyckel = 'automerge.max_risk';
       perform set_config('request.jwt.claims', agent_claims, true);
-      am2 := zeus_automerge_besluta(q2, sha2, g2, zeus_testhjalp_kvalitet_285(sha2, 'medel'), filer, 'Selftest 285: medel inom gränsen.');
+      am2 := zeus_automerge_besluta(q2, sha2, g2, zeus_testhjalp_kvalitet_286(sha2, 'medel'), filer, 'Selftest 286: medel inom gränsen.');
       if (select riskklass from zeus_automerge where id = am2) <> 'medel' then msg := coalesce(msg || '; ', '') || 'risken sparades fel'; end if;
       raise exception 'zeus_selftest_steg';
     exception when others then
@@ -869,8 +869,8 @@ begin
     msg := null;
     begin
       insert into zeus_skyddsbrott (regel, project_id, order_id, plats, utfall)
-      values ('prov285', zc, o2, 'output', 'varna');
-      if coalesce(zeus_automerge_hinder(q2), '') not like 'skyddsregeln prov285%' then
+      values ('prov286', zc, o2, 'output', 'varna');
+      if coalesce(zeus_automerge_hinder(q2), '') not like 'skyddsregeln prov286%' then
         msg := 'skyddsbrottet gav inget hinder';
       end if;
       raise exception 'zeus_selftest_steg';
@@ -888,7 +888,7 @@ begin
     end;
     begin
       perform set_config('zeus.mandat_fn', '1', true);
-      update zeus_mandat set aterkallad_at = now(), aterkallad_skal = 'självtest 285' where id = v_mandat;
+      update zeus_mandat set aterkallad_at = now(), aterkallad_skal = 'självtest 286' where id = v_mandat;
       perform set_config('zeus.mandat_fn', '', true);
       if coalesce(zeus_automerge_hinder(q2), '') not like 'inget aktivt mandat%' then
         msg := coalesce(msg || '; ', '') || 'återkallat mandat gav inget hinder';
@@ -907,7 +907,7 @@ begin
     foreach h in array array[owner_claims, '{"role":"anon"}'] loop
       perform set_config('request.jwt.claims', h, true);
       begin
-        perform zeus_automerge_besluta(q2, sha2, g2, zeus_testhjalp_kvalitet_285(sha2, 'lag'), filer, 'Selftest 285: fel roll.');
+        perform zeus_automerge_besluta(q2, sha2, g2, zeus_testhjalp_kvalitet_286(sha2, 'lag'), filer, 'Selftest 286: fel roll.');
         msg := coalesce(msg || '; ', '') || 'beslutet godtogs med ' || h;
       exception when others then
         if sqlerrm not like '%bara verkställaren%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
@@ -929,7 +929,7 @@ begin
     -- 8. En verifierad head (main intagen) kan beslutas; en merge som inte gick återgår och ett beslut stoppar nästa.
     msg := null;
     perform zeus_automerge_verifierad_head(q2, sha4);
-    am2 := zeus_automerge_besluta(q2, sha4, g2, zeus_testhjalp_kvalitet_285(sha4, 'lag'), filer, 'Selftest 285: verifierad head med main intagen.');
+    am2 := zeus_automerge_besluta(q2, sha4, g2, zeus_testhjalp_kvalitet_286(sha4, 'lag'), filer, 'Selftest 286: verifierad head med main intagen.');
     if (select head_sha from zeus_automerge where id = am2) <> sha4 then msg := 'den verifierade headen sparades inte'; end if;
     if coalesce(zeus_automerge_hinder(gen_random_uuid()), '') not like 'ett annat beslut (PR #4852)%' then
       msg := coalesce(msg || '; ', '') || 'ett öppet beslut stoppade inte nästa';
@@ -953,10 +953,10 @@ begin
     perform set_config('request.jwt.claims', '', true);
     update zeus_automerge set main_ci = 'vantar' where id = am;
     perform set_config('request.jwt.claims', agent_claims, true);
-    r := zeus_automerge_main_ci(am, 'rod', 999285,
+    r := zeus_automerge_main_ci(am, 'rod', 999286,
            'rad 1' || chr(10) || 'rad 2' || chr(10) || 'rad 3' || chr(10) || 'rad 4' || chr(10) || repeat('x', 5000));
     larm := (r ->> 'fraga')::uuid;
-    if larm is null or not exists (select 1 from zeus_agarbeslut where id = larm and typ = 'merge_pr' and pr_nummer = 999285
+    if larm is null or not exists (select 1 from zeus_agarbeslut where id = larm and typ = 'merge_pr' and pr_nummer = 999286
                                      and fragat_av = 'automerge' and status = 'vantar' and length(forklaring) < 1000) then
       msg := 'revert-PR:en fick ingen fråga merge_pr: ' || coalesce(r ->> 'fragefel', r::text);
     end if;
@@ -1000,5 +1000,5 @@ begin
     end if;
   end;
 end $$;
-revoke all on function zeus_selftest_automerge_285() from public, anon, authenticated;
-grant execute on function zeus_selftest_automerge_285() to service_role;
+revoke all on function zeus_selftest_automerge_286() from public, anon, authenticated;
+grant execute on function zeus_selftest_automerge_286() to service_role;
