@@ -91,7 +91,15 @@ inte i detta uppdrag.
 
 [Maskinunderlag och alla negativa rader](BUDGETFIXTUR-285-2026-11-11.json).
 
-## Nativeprov blockerat — inte grönt
+## Nativeprov nu slutfört
+
+Tobias godkände därefter hela paketet 3fc32c0b…6ddcaa. Alla 46 beroenden och
+aktuella nativeprov är nu genomförda. Fem giltiga populationer ger 26/26,
+alla negativa kontroller fångades och kombinationen 285+271 ger 168/168.
+[Fullt nativekvitto och råa rader](NATIVE-285-271-2026-11-11.md). Alla provgrenar
+är borttagna. Claude-granskning, slut-CI och driftgrindar återstår.
+
+## Tidigare blockerade nativeförsök, bevarad historik
 
 Uppdatering efter Tobias uttryckliga ja till 273: en andra provgren skapades och
 befintliga 218–228 återskapades. Automatisk godkännandegranskning avvisade
@@ -145,17 +153,14 @@ Nuvarande ROLLER från #727 kräver Claude Codes granskning av Codex större
 jobb på exakt slutversion. Codex bygger och äger kön, slutgranskar inte sig
 själv och beställer inte andra assistenters uppdrag.
 
-Tobias har nu godkänt 273. Hela det versionsbundna QA-beroendepaketet behöver
-godkännas efter det nya 229-avslaget. Claude-granskning av exakt sluthead
-återstår enligt ROLLER.
+Tobias har nu godkänt hela QA-paketet och nativeprovet är genomfört enligt
+kvitto ovan. Claude-granskning av exakt sluthead återstår enligt ROLLER.
 Efter godkänt nativeprov, faktisk motpartsgranskning och grön slut-CI följer
 285-drift och sedan oförändrad 271, med torrkörning, efterprov, lagrad hash,
 DDL-kontroll, advisors och kvitto i #143/LAGE. Ingen installation har gjorts.
 
 ## Kö och granskningsbar leverans
 
-#731 är nu mergad på Tobias uttryckliga order, men #555 återöppnades under
-passet. Kön är åter full med #555, #726 och #730. Ingen fjärde PR öppnas;
-285 ligger kvar på pushad granskningsbar gren. GitHub-CI har därför inte
-körts för denna gren. Claude-granskning krävs på exakt slutversion;
-intern verifiering är ingen ACK.
+#731 och #726 är mergade. #555 och #730 är öppna; 285 kan därför öppnas
+som tredje PR. Ingen fjärde öppnas. Grön slut-CI och Claude-granskning krävs
+på exakt slutversion. Intern verifiering är ingen ACK.

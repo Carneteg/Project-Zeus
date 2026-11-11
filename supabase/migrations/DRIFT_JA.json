@@ -192,10 +192,17 @@
       "sql_sha256": "ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e",
       "rollback_query_sha256": "37c7df6170d0d48e36add509dddd6cf5b2324babca2076f78f2e7255f7beafb7"
     },
+    "268": {
+      "datum": "2026-11-11",
+      "citat": "godkänenr sql 273\nkan vi merga och driftsätta 726, 730 och 731?",
+      "kalla": "Tobias aktuella uttryckliga merge-/driftorder för PR726. Avgränsad till oförändrad SQL268 med SHA256 nedan; inte ett ja till ändrad SQL eller till att kringgå native-, motpartsgransknings-, main-, CI- eller driftgrindar. SQL273-delen gäller endast återskapande i provgren, aldrig produktion. Native268 och återställning är verifierade, granskning/slut-CI kvarstår; ingen installation påstås. Kvitto #143/6795547249.",
+      "sql_sha256": "0cd26cfc89cf463797965fa5e98707e060e99a14754fccbb239c8f1e98c153ec",
+      "rollback_query_sha256": "ef6b00658c88de038d813621499e174cc933aa813ac9847cded32cc243b569b9"
+    },
     "285": {
       "datum": "2026-11-11",
       "citat": "Zeus avgör lågrisk själv",
-      "kalla": "Ägarbeslut 2026-11-11 i ROLLER.md/DRIFT.md (#727). Byggaren registrerar BK-A för enbart befintlig229/280-självtestfixtur: inga runtimefunktioner, riktiga data, budgettak, behörigheter eller larm ändras vid installation. Tobias aktuella uppdrag: gör fixturrättningen och sql271 installationen, kvitto #143/6793187649. Större databasjobb: merge och drift först efter Claude Codes kvalitetsgranskning på exakt slutversion, grön CI, verkligt isolerat Supabase-prov och ordinarie driftgrind. Nativeprov, motpartsgranskning och slut-CI är ännu inte klara; posten påstår inget genomfört införande. SQL271 behåller sitt separata redan givna hashbundna ja.",
+      "kalla": "Ägarbeslut 2026-11-11 i ROLLER.md/DRIFT.md (#727). Byggaren registrerar BK-A för enbart befintlig229/280-självtestfixtur: inga runtimefunktioner, riktiga data, budgettak, behörigheter eller larm ändras vid installation. Tobias aktuella uppdrag: gör fixturrättningen och sql271 installationen, kvitto #143/6793187649. Större databasjobb: merge och drift först efter Claude Codes kvalitetsgranskning på exakt slutversion, grön CI, verkligt isolerat Supabase-prov och ordinarie driftgrind. Nativeprov, motpartsgranskning och slut-CI är ännu inte klara; posten påstår inget genomfört införande. SQL271 behåller sitt separata redan givna hashbundna ja. Uppdatering efter Tobias uttryckliga ja till helaQA-paketet3fc32c0b…6ddcaa: verkligt nativeprov genomfört, fem populationer26/26 och kombination285+271168/168 med katalog-/radåterställning. Motpartsgranskning och slut-CI återstår; ingen installation ännu.",
       "mandatklass": "BK-A",
       "kvalitetsrisk": "hog",
       "sql_sha256": "f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d",

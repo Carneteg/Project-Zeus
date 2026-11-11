@@ -14,6 +14,11 @@ class DependencyHeaders(unittest.TestCase):
     def test_actual_280_header(self):
         self.assertEqual(z.forutsattningar("280", "-- Requires279, whose key epochs/checkpoints/admission definitions are preserved.\n", {}), ["279"])
 
+    def test_actual_268_declares_255_despite_older_status_prose(self):
+        root = Path(__file__).resolve().parents[1]
+        text = (root / "supabase/migrations/268_totaltak_sjalvtest_5000.sql").read_text()
+        self.assertEqual(z.forutsattningar("268", text, {"driftordning": {"268": "Kräver befintlig 255."}}), ["255"])
+
     def test_english_list_and_wrapped_comment(self):
         self.assertEqual(z.forutsattningar("281", "-- Requires 278, 279 and\n-- 280.\n", {}), ["278", "279", "280"])
         for text in ("-- Requires 278, 279, and 280.\n", "-- Requires278, 279, och\n-- 280.\n"):

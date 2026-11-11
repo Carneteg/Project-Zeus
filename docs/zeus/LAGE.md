@@ -1,37 +1,62 @@
 # Läget och planen för Zeus
 
-## 285 byggd: budgetfixtur för 271; nativeprov och Claude-granskning återstår — 2026-11-11
+## QA-paket godkänt och klart: native285 +271 gröna — 2026-11-11
 
-Tobias beställer fixturrättningen och SQL 271-installationen. Rotorsaken är
-klarlagd i [#143/6792242990](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6792242990):
-1 kr är inte uttömt för modeller som kostar 0,40 eller 0,92 kr med ingen
-förbrukning. Nya 285 använder en ny syntetisk arbetsyta/reservation i den
-befintliga 229/280-sviten, med alla 26 fall kvar. Exakt tak ska tillåtas;
-ett öre över ska nekas. Budgetfallet återställer sina egna rader omedelbart
-före nästa fall; borttagen återställning fångas av ett negativt kontrollprov.
-Alla runtimefunktioner och rättigheter bevaras.
-[Risk/prov/överlämning](../reviews/BUDGETFIXTUR-285-2026-11-11.md).
+Tobias godkände hela QA-paketet 3fc32c0b…6ddcaa. Alla 46 befintliga beroenden
+återskapades i en isolerad Supabase-gren med cron pausad, utan riktiga
+användare, modellnycklar eller aktiva arbetare. Grenen är borttagen.
 
-SQL 285 SHA256 `f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d`.
-BK-A-mandatet registreras enligt #727, men inga införandegrindar passeras
-av registreringen: Claude Code ska granska exakt slutversion före merge/drift.
-Lokala katalog-, omkörnings-, återställnings- och populations-/mutationsprov
-är gröna; hela lokala SQL-kedjan har exit 0 och kombinationen med 271:s 168 fall är grön. De 106 riktade Pythonproven är gröna. Verkligt Supabase-nativeprov är **inte kört**: den automatiska
-godkännandegranskningen avvisade först273. Tobias har nu gett uttryckligt273-ja.
-Andra provförsöket stoppade i stället före befintliga229, två avslag även efter
-verifierad isolering. Hela QA-beroendepaketet behöver godkännas. Alla provgrenar
-är borttagna; inga nya285-/271-nativefall påstås.
+Budgetfixtur 285: fem giltiga populationer ger 26/26 vardera. Gamla fixturer,
+bypass-mutanter och bruten uppställning/rollback fångas; alla 12 avsiktliga
+felrader loggas med rånamn/detalj. Kombination 285+271 ger 168/168, exakt nio
+ändrade självtestfunktioner, idempotens, explicit katalogåterställning och
+radparitet. [Nativeunderlag](../reviews/NATIVE-285-271-2026-11-11.md).
+SQL 285:s hash f0248a44…aaeb5d och 271:s godkända ca6239c1…5472e är oförändrade.
+Claude Codes granskning av Codex exakta slutversion återstår före merge/drift.
 
-#731 är mergad som0b196f48 på Tobias order. #726 har ett separat grönt268-nativeprov
-och nytt integrationsheadf0f9ddf, men slut-CI/Claude-granskning återstår. #730
-väntar på nativeprov. #555 återöppnades under passet, så kön är full med
-#555, #726 och #730. Ingen fjärde PR öppnas; GitHub-CI är därför inte körd
-för budgetfixturens gren.
+#726 är parallellt mergad som 8ff7a003 på grönt 7b8f1cd. #731 var redan mergad.
+#730 har separat grönt nativeprov 6/6, 13 fixturer, 6 mutanter och återställning;
+extra native-tvåsessionstest blev inkonklusivt, inte godkänt. Det tidigare
+verkliga tvåsessionsprovet i CI är separat grönt och körs om på synkat head 85cd522.
+SQL 284/rollback/testfilerna är byteexakta mot c67; endast main-/besluts-/kvitto-
+integration. Ny slut-CI pågår. #555 berörs inte av detta pass.
 
-Codex är byggare/köägare. Inget uppdrag skickas till Claude av Codex; Tobias
-beställer motpartsgranskning enligt nuvarande ROLLER. Produktionens 271/285
-är inte installerade. SQL 271 behåller oförändrad godkänd hash
-`ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e`.
+Läskontroll 13:38 UTC: 268/284/285/271 ej installerade, totaltak 5000. Ingen
+produktionsskrivning i QA-passet. Codex fortsätter auktoriserad release enligt
+respektive huvud-/CI-/gransknings-/driftgrind; inga extra ägarja för oförändrade
+SQL 271 eller redan beställda PR-installationer fabriceras eller efterfrågas.
+
+## #731 mergad, #726 nativeprovat; #730/285/271 väntar på QA-beroenden — 2026-11-11
+
+Tobias aktuella order gäller merge/drift av #726, #730 och #731 och uttryckligt ja
+att återskapa 273 endast i provgrenen. #731 är mergad som 0b196f48 efter Codex
+läsgranskning på 880404fb och fyra gröna kodjobb. Bara dokumentation; ingen SQL.
+
+#726 synkas med main utan ändrade SQL-bytes för 268. SHA256
+`0cd26cfc89cf463797965fa5e98707e060e99a14754fccbb239c8f1e98c153ec`.
+Verkligt Supabase-prov: 5000 godkänns; 2500/10000 nekas. Gamla 255-fixturen är
+röd vid 5000. Omkörning, stängd app-ACL, explicit katalogåterställning och
+alla public/vault-raders paritet är gröna. [Underlag](../reviews/NATIVE-268-2026-11-11.md).
+Ett beroendefynd avfärdas med körd verklig parser:268 kräver redan 255 genom
+SQL-spärrens feltext; ingen header-/SQL-rättning behövs. Hashbundet 268-ja
+registrerat från Tobias aktuella order. Slut-CI och Claude Codes granskning
+av det nya integrationsheadet återstår före merge/drift.
+
+Provgrenen 35b7a9bb-0562-4c3e-9653-090a6e68985c är borttagen och list_branches
+visar bara main. Native 268 är ett separat oberoende prov på befintliga 255;
+229 återuppbyggdes inte via någon annan väg. **0 nya nativefall för 284/285/271.**
+Automatisk godkännandegranskning avvisade befintliga 229 två gånger även efter
+verifierad isolering/beroendekedja. Ditt 273-ja godtogs inte som ett 229-ja.
+Codex behöver Tobias uttryckliga ja till hela versionsbundna beroendepaketet
+för att undvika en ny fråga för varje redan befintlig QA-migration.
+
+#730:s284 är kritisk/C-listad och återstår som nativeprov/återställning,
+giltigt driftbeslut påmain och ordinarie grind. Tobias aktuella order gäller
+730:s oförändrade SQL; ingen ny 273-produktionsinstallation är beställd.
+271/285-uppdraget kvarstår enligt #143/6795356851; SQL 285 är lokalt grön med
+SHA256 f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d,
+men native och Claude-granskning återstår. Ingen produktionsinstallation
+utförd i detta pass. Molnet och budgeten ändras inte.
 
 ## #673 mergad; SQL271 stoppad före installation — 2026-11-11
 
