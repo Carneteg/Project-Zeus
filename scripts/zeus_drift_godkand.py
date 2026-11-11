@@ -585,27 +585,224 @@ NAMN_OK = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 _KLASSARE = {}
 # Codex NACK på c633969 (P1): en lågriskpost får bara skapa nytt. Objekt som filen skapar, ändrar, tar bort eller
 # ändrar rättigheter på prövas mot förälderns migrationsfiler, oberoende av klassarens version och objektens namn.
-_KVAL = r"(?:\"?public\"?\s*\.\s*)?\"?([a-z_][a-z0-9_]*)"
-_SKAPAR = re.compile(r"\bcreate\s+(?:or\s+replace\s+)?(?:(?:temp|temporary|unlogged|materialized|recursive|unique|"
-                     r"constraint)\s+)*(function|procedure|view|table|type|trigger|sequence|index|policy|rule|"
-                     r"aggregate|domain)\s+(?:if\s+not\s+exists\s+)?(?:concurrently\s+)?" + _KVAL, re.I)
-_ANDRAR = re.compile(r"\b(?:alter|drop|comment\s+on)\s+(?:materialized\s+)?(function|procedure|view|table|type|"
-                     r"trigger|sequence|index|policy|rule|aggregate|domain)\s+(?:if\s+exists\s+)?(?:only\s+)?" + _KVAL,
-                     re.I)
-_RATT = re.compile(r"\b(?:grant|revoke)\b[^;]*?\bon\s+(?:(function|procedure|table|sequence)\s+)?" + _KVAL, re.I)
+# Codex NACK på 0c39d1d (P1): inventeringen läser SQL med en egen lexer, inte med regex på råtext. Kommentarer
+# (även nästlade) är blanktecken mellan tokens, strängar är en token, dollar-kroppar lexas som SQL (en kropp kan
+# skapa objekt när den körs), och citerade namn läses som namn. Allt lexern inte säkert förstår stoppar:
+# en oavslutad kommentar, sträng eller kropp, dynamisk SQL (execute), ett annat schema än public, ett citerat namn
+# som inte är ett vanligt gemenst namn, och en DDL-form utanför listorna nedan.
 RELATIONSTYPER = ("view", "table", "sequence", "index")
+OBJEKTSLAG = ("function", "procedure", "view", "table", "type", "trigger", "sequence", "index", "policy", "rule",
+              "aggregate", "domain")
+SKAPA_MODIFIERARE = ("or", "replace", "temp", "temporary", "unlogged", "materialized", "recursive", "unique",
+                     "constraint")
+# Former som tar en tabell efter 'on': objektet ändrar den tabellen.
+PA_TABELL = ("trigger", "index", "policy", "rule")
+# Namn och dollar-taggar som i Postgres: tecken utanför ASCII hör till namnet (samma klass som sql_skelett).
+_INV_ORD = re.compile(r"[A-Za-z_%s][A-Za-z0-9_$%s]*" % (_ICKE_ASCII, _ICKE_ASCII))
+_INV_TAL = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+_INV_DOLLAR = re.compile(r"\$([A-Za-z_%s][A-Za-z0-9_%s]*)?\$" % (_ICKE_ASCII, _ICKE_ASCII))
 
 
-def _utan_kommentarer(text):
-    return re.sub(r"--[^\n]*", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S))
+class Osaker(Exception):
+    """Objektinventeringen kan inte göras säkert."""
+
+
+def sql_tokens(text, djup=0):
+    """Tokens som (slag, värde): ('ord', gemener), ('namn', citerat namn), ('str', ''), ('tal', t), ('tecken', c).
+    Kommentarer blir ingenting (de skiljer tokens åt). Dollar-kroppar lexas rekursivt."""
+    if djup > 8:
+        raise Osaker("för djupt nästlade dollar-kroppar")
+    ut, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c.isspace():
+            i += 1
+        elif text.startswith("--", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j + 1
+        elif text.startswith("/*", i):
+            niva, i = 1, i + 2
+            while niva:
+                if i >= n:
+                    raise Osaker("oavslutad kommentar")
+                if text.startswith("/*", i):
+                    niva, i = niva + 1, i + 2
+                elif text.startswith("*/", i):
+                    niva, i = niva - 1, i + 2
+                else:
+                    i += 1
+        elif c == "'" or (c in "eEbBxXuUnN" and text.startswith("'", i + 1)) or text.startswith(("U&'", "u&'"), i):
+            e = c in "eE"
+            i = text.index("'", i) + 1
+            while True:
+                if i >= n:
+                    raise Osaker("oavslutad sträng")
+                if e and text[i] == "\\":
+                    i += 2
+                elif text[i] == "'":
+                    if text.startswith("''", i):
+                        i += 2
+                    else:
+                        i += 1
+                        break
+                else:
+                    i += 1
+            ut.append(("str", ""))
+        elif c == '"' or text.startswith(('U&"', 'u&"'), i):
+            i = text.index('"', i) + 1
+            j, namn = i, []
+            while True:
+                if j >= n:
+                    raise Osaker("oavslutat citerat namn")
+                if text.startswith('""', j):
+                    namn.append('"')
+                    j += 2
+                elif text[j] == '"':
+                    break
+                else:
+                    namn.append(text[j])
+                    j += 1
+            namn = "".join(namn)
+            if not re.fullmatch(r"[a-z_][a-z0-9_]*", namn):
+                raise Osaker("citerat namn %r" % namn[:40])
+            ut.append(("namn", namn))
+            i = j + 1
+        elif c == "$" and _INV_DOLLAR.match(text, i):
+            tagg = _INV_DOLLAR.match(text, i).group(0)
+            j = text.find(tagg, i + len(tagg))
+            if j < 0:
+                raise Osaker("oavslutad dollar-kropp")
+            ut.extend(sql_tokens(text[i + len(tagg):j], djup + 1))
+            ut.append(("tecken", ";"))
+            i = j + len(tagg)
+        elif _INV_ORD.match(text, i):
+            m = _INV_ORD.match(text, i)
+            ut.append(("ord", m.group(0).lower()))
+            i = m.end()
+        elif _INV_TAL.match(text, i):
+            m = _INV_TAL.match(text, i)
+            ut.append(("tal", m.group(0)))
+            i = m.end()
+        else:
+            ut.append(("tecken", c))
+            i += 1
+    return ut
+
+
+def _namn_vid(t, k):
+    """(namn, nästa index) för ett eventuellt public-kvalificerat namn vid t[k], annars Osaker."""
+    if k >= len(t) or t[k][0] not in ("ord", "namn"):
+        raise Osaker("väntade ett namn")
+    if k + 2 < len(t) and t[k + 1] == ("tecken", "."):
+        if t[k][1] != "public" or t[k + 2][0] not in ("ord", "namn"):
+            raise Osaker("schemat %s" % t[k][1][:40])
+        return t[k + 2][1], k + 3
+    return t[k][1], k + 1
+
+
+def _hoppa(t, k, *ord_):
+    while k < len(t) and t[k][0] == "ord" and t[k][1] in ord_:
+        k += 1
+    return k
+
+
+def _pa_tabell(t, k):
+    """Namnet efter nästa 'on' i satsen (för trigger, index, policy och rule)."""
+    while k < len(t) and t[k] != ("tecken", ";"):
+        if t[k] == ("ord", "on"):
+            k = _hoppa(t, k + 1, "only")
+            return _namn_vid(t, k)[0]
+        k += 1
+    raise Osaker("saknar on <tabell>")
 
 
 def filens_objekt(text):
-    """(skapade, rörda): skapade = {namn: typ} för create, rörda = namn som filen ändrar, tar bort eller sätter
-    rättigheter på."""
-    text = _utan_kommentarer(text).lower()
-    skapade = {m.group(2): m.group(1).lower() for m in _SKAPAR.finditer(text)}
-    rorda = {m.group(2) for m in _ANDRAR.finditer(text)} | {m.group(2) for m in _RATT.finditer(text)}
+    """(skapade, rörda): skapade = {namn: slag} för create, rörda = namn som filen ändrar, tar bort, kommenterar
+    eller sätter rättigheter på, och tabeller som en ny trigger, ett nytt index, en policy eller regel sitter på.
+    Osaker när något inte går att inventera säkert."""
+    t = sql_tokens(text)
+    skapade, rorda = {}, set()
+    k = 0
+    while k < len(t):
+        slag, v = t[k]
+        if (slag, v) == ("tecken", ";"):
+            k += 1
+            continue
+        if slag == "ord" and v == "execute":
+            if k + 1 < len(t) and t[k + 1][0] == "ord" and t[k + 1][1] in ("function", "procedure"):
+                k += 2   # create trigger ... execute function f(): ett anrop, ingen dynamisk SQL
+                continue
+            raise Osaker("dynamisk SQL (execute)")
+        if slag == "ord" and v == "create":
+            j = _hoppa(t, k + 1, *SKAPA_MODIFIERARE)
+            if j >= len(t) or t[j][0] != "ord" or t[j][1] not in OBJEKTSLAG:
+                raise Osaker("create %s" % (t[j][1] if j < len(t) else "")[:40])
+            objslag = t[j][1]
+            j = _hoppa(t, j + 1, "if", "not", "exists", "concurrently")
+            if objslag == "index" and j < len(t) and t[j] == ("ord", "on"):
+                namn = None
+            else:
+                namn, _ = _namn_vid(t, j)
+                skapade[namn] = objslag
+            if objslag in PA_TABELL:
+                rorda.add(_pa_tabell(t, j))
+            k = j
+            continue
+        if slag == "ord" and v in ("alter", "drop"):
+            j = _hoppa(t, k + 1, "materialized")
+            if j < len(t) and t[j][0] == "ord" and t[j][1] in OBJEKTSLAG:
+                objslag = t[j][1]
+                j = _hoppa(t, j + 1, "if", "exists", "only")
+                namn, j2 = _namn_vid(t, j)
+                rorda.add(namn)
+                if objslag in PA_TABELL:
+                    rorda.add(_pa_tabell(t, j2))
+                k = j2
+                continue
+            if j < len(t) and t[j][0] == "ord" and t[j][1] in ("default", "column", "constraint"):
+                k = j + 1   # inne i alter table/domain: själva objektet är redan räknat
+                continue
+            raise Osaker("%s %s" % (v, (t[j][1] if j < len(t) else "")[:40]))
+        if slag == "ord" and v == "comment" and k + 1 < len(t) and t[k + 1] == ("ord", "on"):
+            j = k + 2
+            if j < len(t) and t[j][0] == "ord" and t[j][1] == "column":
+                namn, j2 = _namn_vid(t, j + 1)
+                rorda.add(namn)          # tabellen före punkten
+                k = j2
+                continue
+            if j < len(t) and t[j][0] == "ord" and t[j][1] in OBJEKTSLAG:
+                namn, j2 = _namn_vid(t, j + 1)
+                rorda.add(namn)
+                if t[j][1] in PA_TABELL:
+                    rorda.add(_pa_tabell(t, j2))
+                k = j2
+                continue
+            raise Osaker("comment on %s" % (t[j][1] if j < len(t) else "")[:40])
+        if slag == "ord" and v in ("grant", "revoke"):
+            j = k + 1
+            while j < len(t) and t[j] != ("tecken", ";") and t[j] != ("ord", "on"):
+                j += 1
+            if j < len(t) and t[j] == ("ord", "on"):
+                j += 1
+                if j < len(t) and t[j][0] == "ord" and t[j][1] == "all":
+                    raise Osaker("%s on all ... in schema" % v)
+                if j < len(t) and t[j][0] == "ord" and t[j][1] in ("function", "procedure", "table", "sequence"):
+                    j += 1
+                elif j < len(t) and t[j][0] == "ord" and t[j][1] in ("schema", "database", "type", "domain",
+                                                                    "language", "routine", "large", "foreign",
+                                                                    "tablespace", "parameter"):
+                    raise Osaker("%s on %s" % (v, t[j][1]))
+                namn, j2 = _namn_vid(t, j)
+                rorda.add(namn)
+                k = j2
+                continue
+            k = j   # grant <roll> to <roll>: inget objekt
+            continue
+        if slag == "ord" and v in ("truncate", "reindex", "cluster", "vacuum", "reassign", "load", "copy"):
+            raise Osaker(v)
+        if slag == "ord" and k + 1 < len(t) and (v, t[k + 1][1]) in (("security", "label"), ("import", "foreign")):
+            raise Osaker("%s %s" % (v, t[k + 1][1]))
+        k += 1
     return skapade, rorda
 
 
@@ -727,7 +924,11 @@ def lagrisk_klassning(fil, rot=None):
     if not SHA.match(inford):
         raise Stopp("%s: commiten som förde in filen på main hittas inte" % rel)
     forald = prova_inforandet(rot, inford, rel)
-    skapade, rorda = filens_objekt(fil.read_text(encoding="utf-8"))
+    try:
+        skapade, rorda = filens_objekt(fil.read_text(encoding="utf-8"))
+    except Osaker as e:
+        raise Stopp("%s har en lågriskpost i DRIFT_JA.json, men filens objekt går inte att inventera säkert (%s). "
+                    "Tobias eget ja krävs" % (fil.name[:3], e)) from None
     for n in list(skapade) + sorted(rorda):
         if not NAMN_OK.match(n):
             raise Stopp("namnet %r går inte att pröva" % n[:40])

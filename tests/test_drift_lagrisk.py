@@ -33,6 +33,15 @@ KVALITET_900 = ("-- 900: ersätter kvalitetsgrinden\n"
 REPO_900 = ("-- 900: ersätter en befintlig funktion utan grindord i namnet\n"
             "create or replace function public.zeus_projekt_repo_giltigt(p_repo text, p_slug text) returns boolean "
             "language sql as $$ select true $$;\n" + SJALVTEST_900)
+# Codex NACK på 0c39d1d (P1): samma ersättning med SQL-kommentarer i stället för blanktecken mellan tokens.
+REPO_KOMMENTAR_900 = ("-- 900: ersätter en befintlig funktion, kommentarer mellan tokens\n"
+                      "create/**/or replace function public.zeus_projekt_repo_giltigt(p_repo text,p_slug text)\n"
+                      "returns boolean language plpgsql immutable set search_path=public,pg_temp as $$\nbegin\n"
+                      " if public.zeus_request_role() <> 'service_role' then\n   raise exception 'bara tjansterollen';\n"
+                      " end if;\n return true;\nend $$;\n"
+                      "revoke all on/**/function public.zeus_projekt_repo_giltigt(text,text) from public,anon;\n"
+                      + SJALVTEST_900)
+REPO_BLANK_900 = REPO_KOMMENTAR_900.replace("create/**/or", "create or").replace("on/**/function", "on function")
 BKC_900 = MALL_900.replace("update zeus_mall_rad set status = 'arkiverad' where id = p_id;",
                            "delete from zeus_mall_rad where id = p_id;")
 
@@ -189,6 +198,45 @@ class Lagrisk(unittest.TestCase):
             g.forbered(["900"], rot=self.rot)
         self.assertIn("zeus_projekt_repo_giltigt", e.exception.orsak)
 
+    def test_kontrollparet_med_och_utan_kommentarer_stoppas(self):
+        for text in (REPO_BLANK_900, REPO_KOMMENTAR_900,
+                     REPO_BLANK_900.replace("create or replace", "create /* a /* nästlad */ b */ or -- rad\n replace"),
+                     REPO_BLANK_900.replace("public.zeus_projekt_repo_giltigt(p_repo",
+                                            '"public"."zeus_projekt_repo_giltigt"(p_repo')):
+            with self.subTest(text=text[:120]):
+                self.tearDown()
+                self.setUp()
+                fil = self.lagg_in(text)
+                self.post(fil)
+                with self.assertRaises(g.Stopp) as e:
+                    g.forbered(["900"], rot=self.rot)
+                # Lexern hittar ersättningen i varje variant. (Med en nästlad kommentar stoppar en tidigare kontroll
+                # redan, eftersom den inte hittar självtestet; det är också ett stopp.)
+                skapade, rorda = g.filens_objekt(text)
+                self.assertEqual(skapade.get("zeus_projekt_repo_giltigt"), "function")
+                self.assertIn("zeus_projekt_repo_giltigt", rorda)
+                if "nästlad" not in text:
+                    self.assertIn("zeus_projekt_repo_giltigt", e.exception.orsak)
+                    self.assertIn("Tobias eget ja krävs", e.exception.orsak)
+
+    def test_osaker_inventering_stoppas(self):
+        for text in ("do $$ begin execute 'create table zeus_ny_x (a int)'; end $$;\n" + SJALVTEST_900,
+                     "create table annat.zeus_ny_x (a int);\n" + SJALVTEST_900,
+                     'create table "Zeus_Ny" (a int);\n' + SJALVTEST_900,
+                     "create table zeus_ny_x (a int); /* oavslutad\n" + SJALVTEST_900,
+                     "create table zeus_ny_x (a int);\ngrant select on all tables in schema public to anon;\n"
+                     + SJALVTEST_900):
+            with self.subTest(text=text[:80]):
+                self.tearDown()
+                self.setUp()
+                fil = self.lagg_in(text)
+                self.post(fil)
+                with self.assertRaises(g.Stopp):
+                    g.forbered(["900"], rot=self.rot)
+                # Lexern ensam stoppar också, oberoende av klassaren och övriga kontroller.
+                with self.assertRaises(g.Osaker):
+                    g.filens_objekt(text)
+
     def test_ersatt_kvalitetsgrind_med_tobias_ja_gar_sin_vag(self):
         fil = self.lagg_in(KVALITET_900)
         self.post(fil, citat="ja till 900")
@@ -233,6 +281,32 @@ class FinnsRedan(unittest.TestCase):
         self.assertIn("zeus_kvalitet_giltig", rorda)
         skapade, _ = g.filens_objekt("-- create table zeus_gammal (x int);\ncreate table if not exists zeus_ny (x int);")
         self.assertEqual(skapade, {"zeus_ny": "table"})
+
+    def test_lexern_kommentarer_och_strangar(self):
+        # Kommentarer skiljer tokens åt; kommentarstecken i strängar är text; kroppar lexas som SQL.
+        skapade, rorda = g.filens_objekt("create/**/or/* x */replace--y\nfunction zeus_a() returns int language sql "
+                                         "as $f$ select 1 $f$;\nrevoke all on/**/function zeus_a() from anon;")
+        self.assertEqual(skapade, {"zeus_a": "function"})
+        self.assertIn("zeus_a", rorda)
+        skapade, _ = g.filens_objekt("create table zeus_b (a text default '/* inte en kommentar -- */');\n"
+                                     "create table zeus_c (b text default E'it\\'s');")
+        self.assertEqual(skapade, {"zeus_b": "table", "zeus_c": "table"})
+        skapade, rorda = g.filens_objekt("create function zeus_d() returns void language plpgsql as $$ begin "
+                                         "drop table if exists zeus_gammal; end $$;")
+        self.assertIn("zeus_gammal", rorda)
+        skapade, rorda = g.filens_objekt("create trigger zeus_t after insert on zeus_e for each row execute "
+                                         "function zeus_f();\ncreate index on zeus_g (a);")
+        self.assertEqual(skapade, {"zeus_t": "trigger"})
+        self.assertEqual(rorda, {"zeus_e", "zeus_g"})
+        # Tecken utanför ASCII hör till namnet som i Postgres: åE'\' är namnet åE och en vanlig sträng.
+        skapade, _ = g.filens_objekt("create table zeus_h (b text default åE'\\'); -- '\ncreate table zeus_i (c int);")
+        self.assertEqual(skapade, {"zeus_h": "table", "zeus_i": "table"})
+        for text in ("select 1; /* /* */", "select 'x", "select $a$ x", 'create table "a""b" (x int);',
+                     "create event trigger zeus_x on ddl_command_end execute function f();",
+                     "truncate zeus_a;", "do $$ begin execute format('drop table %I', 'x'); end $$;"):
+            with self.subTest(text=text):
+                with self.assertRaises(g.Osaker):
+                    g.filens_objekt(text)
 
     def test_inget_nytt_ger_ingen_fraga(self):
         self.assertIsNone(g.finns_redan_sql({"nya_objekt": {"relationer": [], "funktioner": []}}))

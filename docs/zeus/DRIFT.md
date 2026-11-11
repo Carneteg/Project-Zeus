@@ -49,6 +49,10 @@ igen i `kor`:
 4. Filen skapar bara nytt. Inget objekt som filen skapar (även med `create or replace`), ändrar, tar bort eller
    sätter rättigheter på får stå i någon migrationsfil hos föräldern. Detta prövas av grinden från main-HEAD,
    oberoende av klassarens version och av objektens namn (Codex NACK på c633969: en ersatt kvalitetsgrind).
+   Grinden läser filen med en egen SQL-lexer (Codex NACK på 0c39d1d): kommentarer, även nästlade, skiljer tokens
+   åt, strängar och citerade namn läses som i Postgres och dollar-kroppar lexas som SQL. Det som inte går att
+   inventera säkert stoppar: dynamisk SQL (`execute`), ett annat schema, en oavslutad kommentar eller sträng, och
+   DDL-former utanför listan.
 5. Klassaren och migrationshistoriken tas från föräldern, inte från main-HEAD, och klassaren säger BK-A. Klassaren
    räknar dessutom ersättning av en befintlig grindfunktion (kvalitet, mandat, leverans, merge, ägarbeslut, drift,
    självändring, nödstopp) som hård C.
