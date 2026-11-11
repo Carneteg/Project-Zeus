@@ -228,6 +228,13 @@
       "citat": "fortsätt med punkt 1, provbänken\nInstallera 292",
       "kalla": "Tobias uttryckliga installationsorder i Claude Code-chatten 2026-11-11, efter att 292 redovisats som byggd och inte installerad. Avgränsad till oförändrad SQL292 med nedanstående SHA256: två läsvyer, en ren klassningsfunktion och ett självtest; inga tabeller, spärrar, tak, behörigheter eller larm ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "978f12b61040c40fe49a1f863e633c2f3f79a5c80ee223c42b70268de7244755"
+    },
+    "287": {
+      "datum": "2026-11-11",
+      "citat": "hur kan 555, 556 och 736 vara öppna? pusha och merga och driftsätt dem\njag menar 734",
+      "kalla": "Tobias aktuella uttryckliga merge-/driftorder för734, förtydligad från736. Avgränsad till oförändrad SQL287 med denna hash. Native-/rollback-/slut-CI-, gransknings-, torrkörnings-, efterprovs- och advisorgrindar består. Inget ja till att kringgå säkerhets- eller modellbudgetgrindar. Installationen ändrar inte molnflaggan; verklig provtrafik kräver att K2 tillåter molnstart. Ingen installation påstås av denna post.",
+      "sql_sha256": "e06ede7155e0505d4ed8c99cffb0607aadd3d8f5a6852dc6bd406e380c3977e2",
+      "rollback_sha256": "b4eb4873b1450b2a71bb2219e3a0130622c4f3de4372a3f7b3a27e630ff02ff1"
     }
   },
   "readback_environment_audit": {
