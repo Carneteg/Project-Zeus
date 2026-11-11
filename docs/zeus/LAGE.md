@@ -1,30 +1,42 @@
 # Läget och planen för Zeus
 
-## Ägarbeslut om införande av #723, #697 och #696 — 2026-11-11
+## #723, #697 och #696 mergade; SQL 277 i drift — 2026-11-11
 
-Tobias har uttryckligen beställt merge och drift av #723, #697 och, efter
-korrigering av numret #698, #696. #698/SQL 278 är redan mergad och i drift;
-ingen ominstallation görs. SQL 282 ingår inte i det nya driftbeslutet.
+Tobias uttryckliga merge-/driftorder och förtydligande "ja, 696" är utförda:
+#723 `bd422691`, #697 `81968897`, #696 `c07687fd`. Alla fyra obligatoriska
+CI-jobb och kvalitet var gröna på respektive exakt sluthead. #696:s sluthead
+är `6bcb729`, Kontrakt 42926385643; 256 riktade prov gröna. #697:s sluthead
+är `deb3968`, Kontrakt 42923910620; 60 riktade prov gröna. Båda fulla
+kodpatcherna har återställts byteexakt till respektive main i borttagna
+isolerade kopior. Intern verifiering enligt #681, ingen oberoende ACK påstås.
 
-#723 är mergad som `bd422691` från godkänd head `7ae8255` efter alla gröna
-obligatoriska kontroller. Det tidigare automatiska mandatavslaget är löst av
-det nya uttryckliga ägarbeslutet. Databasjobbets yttre CI-marginal är 25
-minuter, alla tester och produktionens tidsgränser bevarade.
+SQL 277 är installerad som `20261111000709 / 277_cockpit_mergebevis`, från
+main `c07687fd7ce236edef5cfc675758088a3f7dba02`. Källhash
+`43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79`,
+lagrad md5 `cca04b48c35311dc250082da8befe134`, en statement. Torrkörning
+16/16 och efterprov 16/16, alla rader sparade, full katalog-/tabellradparitet
+före/efter rollback. Advisors oförändrade 20/0/157/1, performance 170,
+health 0. DDL 5/5 med egen markör, 0 andra; känt 253-incidentbrus bevarat.
+[Drift- och maskinkvitto](../reviews/MIGRATION-277-DRIFT-2026-11-11.md).
+[Slutkvitto #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6782877044).
 
-#697 är mergad som `81968897207d63241bebfccac259105fa0f1de9f` från
-sluthead `deb3968` efter alla fyra gröna obligatoriska CI-jobb (42923910620)
-och grön kvalitet. 60 riktade prov är gröna; omvänd full femfilspatch är
-byteverifierad mot main bd422691. Befintligt timschema och rättigheter
-ändras inte. Faktisk publicerad puls är ännu inte verifierad efter merge;
-anslutningen saknar workflow_dispatch och CLI-token fungerar inte.
-Ingen manuell kommentar påstås vara ett workflowresultat.
+#697:s nya pulskod finns på main i det befintliga workflowet och oförändrade
+timschemat. Vid kvittots produktionsavstämning 00:07 UTC var en ny faktisk
+publicerad puls ännu inte observerad; den senaste var 22:17 UTC från gamla
+main. Anslutningen saknar workflow_dispatch och CLI-token är ogiltig. Codex
+följer ordinarie schema och redovisar ny körningslänk, head och faktiskt
+publicerat utfall i #143; ingen manuell kommentar räknas som workflowbevis.
+Om schemat inte kör behöver Tobias starta befintliga `zeus-koordinator.yml`
+på main, varefter Codex verifierar utfallet. Inget nytt schema skapas.
 
-Därefter slutför Codex #696 med oförändrad SQL 277-hash
-`43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79`.
-Ägarens uttryckliga beställning avser merge och drift; genuint ja registreras
-versionsbundet före ordinarie produktionstorrkörning, installation, efterprov
-och advisors. Molnpaus och 5 000-kronorsram bevaras. #652:s nej står kvar.
-[Orderkvitto #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6782192279).
+Molnet är fortfarande pausat, budgeten 5 000 kr och inga arbetare, molnbyggen
+eller faktiskt claimade uppdrag var aktiva vid efterkontrollen. Inga nya
+Supabase-grenar eller betalda modellprov skapades. #698/278 var redan i drift
+och installerades inte om. SQL 282 är fortsatt **inte godkänd eller installerad**.
+#652:s verkliga nej och historiska öppna incident består; den nya vägen
+friskförklarar varken den eller sin egen införandemerge retroaktivt.
+Det finns inga öppna agent-PR:er när detta kvitto förbereds; endast detta
+avslutande dokumentationskvitto öppnas. Idéköns tio parkerade PR:er bevaras.
 
 ## PR-kö: fyra leveranser mergade, två ägarbeslut återstår — 2026-11-10
 

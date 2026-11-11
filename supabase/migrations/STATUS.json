@@ -224,15 +224,15 @@
     "283",
     "279",
     "280",
-    "281"
+    "281",
+    "277"
   ],
   "ej_i_drift": [
     "131",
     "222",
     "269",
     "270",
-    "282",
-    "277"
+    "282"
   ],
   "driftordning": {
     "129": "Ursprungliga 129 struken 2026-11-05 (Tobias: \"okey, städa migrationerna\"); filen ligger i supabase/migrations/strukna/ som historik och körs aldrig. Kolumnerna cache_las_tokens och cache_skriv_tokens finns redan i drift sedan 2026-10-26 (Supabase-migration 20261026051246 / repair_vaxel_cache_columns_129) och 129:s uppdateringsgrind är ersatt av 146, 163 och 164. 129_repair_vaxel_cache_columns.sql har samma satser som den driftsatta reparationen (bara kommentaren överst skiljer); den är inte idempotent och ska inte köras igen.",
@@ -349,6 +349,6 @@
     "281": "Kräver 278, 279 och 280. Driftsatt 2026-11-10 via dokumenterad direkt Supabase MCP enligt SAMARBETE.md och Tobias befintliga DRIFT_JA samt aktuell uttrycklig installationsorder. Källa main 3eee9cf6479e6438dd764371a2491d93974bad9c, version 20261110173829 / 281_scheduler_fallthrough. Käll-SHA256 6ccd4a80a06b0bf48068e1647a6d28c622d1bd66e6c46510842984afb45a2750; lagrad md5 4f5910b902c1b31a530bd1cabc3d5769, exakt en statement. Rollbackbunden torrkörning 14/14, efterprov 14/14, alla rader sparade utan fel. Advisors 20/0/157/1, performance/health oförändrade. Full katalogparitet och DDL 1/1 med egen markör, 0 andra; markerat känt 253-incidentbrus bevarat. Hashbundet testpaket 350809d56ee0bfd11750028468486e44f3646b852712d4dad74815b5ab5401ef. Ingen Actions-installation påstås. Kvitto: docs/reviews/MIGRATION-281-DRIFT-2026-11-10.md. Molnet fortsatt pausat, budget 5000, ingen historisk återstart.",
     "283": "Kräver 194. Veckopunkt 4: extern audit får namespace extern:<rå kontrollnyckel> i vyn; lagrad historik/källa, kolumner, RLS/ACL och fyra ursprungliga testnamn bevaras. Driftsatt 2026-11-10 09:30 UTC av zeus-drift-godkand med Carneteg ja i supabase/migrations/DRIFT_JA.json, run 42791190888, från main e5414bff, som Supabase-migration 20261110093031 / 283_audit_kallidentitet. Markör zeus.drift_ja: '283 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 42791190888'. Lagrad md5 a2107645d6af0b75025047fee555bfb1 = markörraden plus filen utan sista radbrytning. Torrkörning: rader: *** 1 *** 0 *** / zeus_selftest_roadmap_audit 4/4. Självtest i drift: zeus_selftest_roadmap_audit 4/4. Advisors 20/0/157/1. Kvitto: docs/reviews/MIGRATION-283-DRIFT-2026-11-10.md. DDL-vakten (253) gjorde körningen till ett incidentärende: inget gällande ja på drift_migration.",
     "282": "Kräver 265. Mergad 2026-11-10 i #703 som 73e2f668d739e512b4eb2bd58c3aeaeb5b4a2575 efter alla fyra gröna obligatoriska CI-jobb på 39138868c3ae27a3b884b187bfb37f30d34bb6bb (run 42879071106). SQL-SHA256 fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150, oförändrad mot verkligt nativeprov #703/6760797171. Endast privat positiv 237-fixtur får utrymme för standard500; 22 ursprungliga fall, negativa budgetprov, runtimeimport, wrapper och ACL bevaras. Ej installerad: eget hashbundet DRIFT_JA saknas. Produktionstorrkörning, efterprov 22/22, lagrad körtext/hash, advisors och driftkvitto återstår efter ägarens beslut. Ingen ny produktionsnatt påstås.",
-    "277": "Ej i drift. Framåträttning av befintlig Cockpit-/mergevakt-routing efter 274–276: exakt GitHub PR/head/merge-SHA/merged_at och verifierat ägar-ja före merge. Ingen historisk incident eller ägarpost ändras. Kräver exakt-head CI, separat granskning, riktig isolerad Supabase-prövning/rollback och gällande ägarsteg före merge/drift. Verkligt Supabase-rollbackprov på befintlig isolerad rekonstruerad273-gren har därefter passerat:27nyaSQLfall,8mutationer och56berörda självtestfall; gamla funktioners MD5/ACL/ägare och radantal återställda. Detta är inte full produktionsdataparitet. Kvitto docs/reviews/COCKPIT-MERGE-PROOF-277-2026-11-09.md. Exakt-head-CI, slutreview och gällande ägar-/driftsteg återstår; Genuint hashbundet DRIFT_JA registrerat 2026-11-11 enligt ägarens merge-/driftorder och förtydligande ja, 696 (#143/6782192279); grön ny slut-CI, merge och ordinarie driftprov återstår."
+    "277": "Driftsatt 2026-11-11 via dokumenterad direkt Supabase MCP enligt ägarens uttryckliga merge-/driftorder och förtydligande ja, 696 (#143/6782192279). Källa main c07687fd7ce236edef5cfc675758088a3f7dba02, version 20261111000709 / 277_cockpit_mergebevis. Käll-SHA256 43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79; lagrad md5 cca04b48c35311dc250082da8befe134, exakt en statement. Rollbackbunden torrkörning 16/16 och efterprov 16/16, alla rånamn/ok/detalj sparade. Full public-funktionskatalog och tabellradshashar identiska före/efter varje probe, inga permanenta probehjälpare. Fem kropps-MD5 matchar planen; gamla ACL/ägare bevarade, två nya helpers postgres-only. Advisors 20/0/157/1, performance 170, health 0, identiska fynd bortsett från observationstid. DDL 5/5 med egen markör, 0 andra; känt markerat 253-incidentbrus bevarat. Molnet fortsatt av, budget 5000, inga aktiva arbetare/molnbyggen/claimade uppdrag vid slutavstämningen. #652:s nej består. Kvitto docs/reviews/MIGRATION-277-DRIFT-2026-11-11.md och #143/6782877044. Ingen Actions-installation påstås."
   }
 }
