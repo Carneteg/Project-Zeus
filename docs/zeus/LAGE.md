@@ -1,5 +1,33 @@
 # Läget och planen för Zeus
 
+## QA-paket klart; #730 synkas för slut-CI — 2026-11-11
+
+Tobias godkände hela QA-paketet 3fc32c0b…6ddcaa. Samtliga 46 befintliga
+beroenden återskapades i en tillfällig Supabase-gren med cron pausad.
+Grenen a48a820f-d6a2-4760-b749-a799efea69c8 är borttagen; bara main kvar.
+Ingen produktionsskrivning i QA-passet.
+
+#730:s oförändrade SQL 284 (SHA256 5c2da142…26d999) har nu verkligt nativeprov:
+6/6 kärnfall, 13 städningsfixturer och 12 ursprungliga transaktionsavsnitt,
+inklusive 6 mutanter. Alla 14 avsiktligt röda mutantrader är individuellt loggade.
+Explicit återställning gav hela funktionskatalogen tillbaka; tabellraderna
+var oförändrade efter hela QA-rollbacken. [Underlag](../reviews/NATIVE-284-2026-11-11.md).
+Extra native-tvåsessionstest blev inkonklusivt och räknas inte som godkänt.
+Det separata riktiga tvåsessionsprovet i c67:s CI är grönt och körs om på sluthead.
+
+#726 är parallellt mergad som 8ff7a003 på grönt 7b8f1cd. Ingen ny merge görs.
+Läsning 13:38 UTC: 268/284/285/271 ännu inte installerade, totaltak 5000.
+Codex synkar endast 730:s mainkonflikt och registrerar befintlig ägarorder.
+SQL 284, 269-spärren, rollbacken och de tre testfilerna bevaras byteexakt mot
+Claude c67. Drift först efter grön slut-CI, Codex läsgranskning av samma
+oförändrade payload och ordinarie main/torrkörning/efterprov/hash/DDL/advisors.
+
+Budgetfixtur 285 har verkligt nativeprov: fem giltiga populationer 26/26 och
+alla negativa kontroller fångade. Kombination 285+271 ger 168/168 samt
+idempotens, exakt nio ändrade självtestfunktioner, katalog-/radåterställning.
+SQL 285/271 är oförändrade. Claude Codes granskning av Codex slutversion
+återstår; ingen själv-ACK eller installation påstås för dessa.
+
 ## #731 mergad, #726 nativeprovat; #730/285/271 väntar på QA-beroenden — 2026-11-11
 
 Tobias aktuella order gäller merge/drift av #726, #730 och #731 och uttryckligt ja

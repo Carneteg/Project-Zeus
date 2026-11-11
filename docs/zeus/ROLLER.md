@@ -53,6 +53,8 @@ Tobias svar 2026-11-11 på frågan hur ändringar ska godkännas: "Zeus avgör l
 - Allt annat kräver ägarens ja i beslutskön, som förut: BK-B, BK-C, C-listan, destruktiv SQL och kritisk kvalitetsrisk enligt [KVALITET.md](KVALITET.md). Vid tvekan gäller den strängare klassen.
 - Nya tabeller och funktioner som följer samma skyddsmönster som de befintliga räknas som lågrisk. Ändringar i befintliga spärrar, behörigheter eller larm gör det inte.
 
+**Stående kostnadsja (ägarbeslut 2026-11-11).** Tobias ord: "ja, stående ja till provkopior, högst 50 kr per steg". Tillfälliga provkopior av databasen (Supabase-grenar) får skapas utan ny fråga, högst 50 kr per steg i åtgärdsplanen. Kopian tas bort när provet är klart, och kostnaden redovisas i kvittot. Alla andra kostnader frågar ägaren som förut.
+
 ## Ett uppdrag, en ägare
 
 Den som startar ett uppdrag äger det tills det är klart. Det lämnas över bara uttryckligen, med mottagarens bekräftelse i #143. En modell som får en roll tar först över de öppna uppdragen för rollen i #143 och `LAGE.md`, innan något nytt påbörjas.
