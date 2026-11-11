@@ -131,3 +131,12 @@ finns redan på main via #723 och är inte en ny nettoändring här. SQL 277
 är oförändrad med hash 43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79.
 Alla gamla tester består; godkännanderegistrets exakta förväntan lägger
 till det verkliga 277-beslutet och negativfallet 282 är fortsatt nekat.
+
+## Faktisk installation 11 november
+
+Ägarbeslutet ovan är verkställt: #696 mergad c07687f från 6bcb729 efter
+alla fyra gröna jobb i 42926385643 och grön kvalitet. SQL 277 är installerad
+som 20261111000709; källhashen är oförändrad. Torrkörning/efterprov 16/16
+vardera, full katalog-/tabellradparitet efter rollback, gamla ACL bevarade,
+nya helpers privata och advisors oförändrade. Äldre besluts-/CI-väntan ovan
+är daterad historik. [Faktiskt driftkvitto](MIGRATION-277-DRIFT-2026-11-11.md).
