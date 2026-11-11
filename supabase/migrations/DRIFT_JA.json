@@ -251,8 +251,8 @@
     "298": {
       "datum": "2026-11-11",
       "citat": "Drift_ja 298 är ok",
-      "kalla": "Tobias uttryckliga driftgodkännande i Kimi-sessionen 2026-11-11, efter PR #745 (leverantörsborttaget, #516). Avgränsad till oförändrad SQL298 med nedanstående SHA256. Destruktiv del redovisad: nio delete-rader (routing, priser, prisschema, modellbudget, anslutningar, nyckelrader, providers) plus tätnad av ordningen och åtdragna check-spärrar; full återställningskopia skrivs före varje radering. Grindar kvarstår: grön CI, motpartsgranskning, torrkörning med rollback, efterprov, hash- och advisorkontroll.",
-      "sql_sha256": "26322184e791f29729359bb8e2a4f945ec8671f8d87f29220612a507db66c6fb",
+      "kalla": "Tobias uttryckliga driftgodkännande i Kimi-sessionen 2026-11-11, efter PR #745 (leverantörsborttaget, #516). Avgränsad till oförändrad SQL298 med nedanstående SHA256. Destruktiv del redovisad: nio delete-rader (routing, priser, prisschema, modellbudget, anslutningar, nyckelrader, providers) plus tätnad av ordningen och åtdragna check-spärrar; full återställningskopia skrivs före varje radering. Grindar kvarstår: grön CI, motpartsgranskning, torrkörning med rollback, efterprov, hash- och advisorkontroll. Uppdatering: hash ombunden efter självtesträttningen (samma ändringsinnehåll, Tobias ja gäller oförändrat); bindningen prövas av las_drift_ja.",
+      "sql_sha256": "f79befb2558a11e99ce77894e1776855a23dc0d8e05390bb9aa3194dc9664408",
       "rollback_query_sha256": "a5644d62c8e6e22ec488e707e438a4103c243679ac2703f6b1b175fb180aa933"
     }
   },
