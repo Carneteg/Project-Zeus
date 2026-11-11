@@ -397,4 +397,8 @@ $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 $Q -d "$DB" -f "$DIR/riskbaserad_kvalitet_274.sql"
 # 275: intern verifiering behåller FK, claim, kravbindning och immutable utfall.
 $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
+# 268 skriver bara en testdefinition; inget budgetvärde ändras av migrationsfilen. Körs sist så
+# takvärdet inte påverkar senare prov.
+$Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
+$Q -d "$DB" -f "$DIR/totaltak_5000_268.sql"
 exit $fail
