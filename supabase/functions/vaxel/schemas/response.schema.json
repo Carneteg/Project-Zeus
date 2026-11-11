@@ -128,6 +128,13 @@
           }
         }
       }
+    },
+    "beslut": {
+      "type": "object",
+      "description": "247: bara i klassen typat_beslut. Det validerade beslutet: exakt anropets beslutsschema, en egenskap per fråga med ett av schemats värden. Samma JSON står i content[0].text. Ett svar från Jev som inte är ren JSON eller inte stämmer mot schemat blir ett fel, aldrig ett beslut.",
+      "additionalProperties": {
+        "type": "string"
+      }
     }
   },
   "description": "hoppade = modeller som växeln hoppade över före den som svarade (saknar nyckel, inte tillåten i arbetsytan, saknar pris eller kod), i ordning. Varje överhoppning är också loggad (status hoppad)."

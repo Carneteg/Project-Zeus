@@ -5,7 +5,7 @@ const NIVAER={global:'Global',projekt:'Projekt',zeus:'Zeus · systemet'};
 const RUTTER=[
  {id:'hem',niva:'global',etikett:'Hem',beskrivning:'Beställ, se vad som väntar och hur det går för projekten.'},
  {id:'karta',niva:'global',etikett:'Zeus just nu',beskrivning:'Hur Zeus är byggt, vad som väntar på dig, vad som pågår och vad som kommer härnäst.'},
- {id:'cockpit',niva:'global',etikett:'Cockpit',beskrivning:'Agenterna och projekten live på en karta: verklig aktivitet, flöden och status — inget simulerat.'},
+ {id:'cockpit',niva:'global',etikett:'Cockpit',beskrivning:'Zeus, agenterna och projekten. Samma karta, tydligare arbete.'},
  {id:'beslut',niva:'global',etikett:'Beslutskö',beskrivning:'Alla beslut som väntar på dig, från projekten och från Zeus.'},
  {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
  {id:'arkiv',niva:'global',etikett:'Arkiv',beskrivning:'Avslagna idéer, stoppade projekt och avbrutet arbete.'},
@@ -40,17 +40,28 @@ function tolkaHash(hash){
 }
 let valtProjekt=null;
 function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+r.id.split('/')[1]:'portfolj'):r.id);}
+// Fyra arbetsytor; detaljverktygen visas i sitt sammanhang. Alla gamla adresser finns kvar.
+function menyOmrade(r){
+ if(r.niva==='projekt')return 'portfolj';
+ if(r.niva==='zeus'||['hem','karta','arkiv'].includes(r.id))return 'zeus';
+ return ['beslut','ekonomi'].includes(r.id)?r.id:'cockpit';
+}
 function ritaMeny(aktiv){
- const delar=[];
- for(const niva of Object.keys(NIVAER)){
-  if(niva!=='global')delar.push('<p class="meny-rubrik '+niva+'">'+esc(NIVAER[niva])+'</p>');
-  for(const r of RUTTER.filter(x=>x.niva===niva)){
-   if(r.cell&&!valtProjekt)continue;
-   const på=r===aktiv;
-   delar.push('<a class="niva-'+niva+(r.cell?' cell':'')+'" href="'+ruttHref(r,valtProjekt)+'"'+(på?' aria-current="page"':'')+'>'+esc(r.etikett)+(r.id==='beslut'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+'</a>');
-  }
+ const omrade=menyOmrade(aktiv);
+ const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='beslut'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+(id==='zeus'?'<span class="meny-pil" aria-hidden="true">↗</span>':'')+'</a>';
+ $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Arbetsyta</p><div class="meny-primar">'
+  +lank('cockpit','Cockpit','◇','bla')+lank('portfolj','Projekt','▦','gron')+lank('beslut','Beslut','◇','orange')+lank('ekonomi','Ekonomi','↗','cyan')
+  +'</div><div class="meny-not"><i aria-hidden="true"></i><strong>Från idé till leverans.</strong><p>En plats för arbetet.<br>Du behåller riktningen.</p></div>'
+  +'<div class="meny-system"><p class="meny-rubrik">Systemet</p>'+lank('zeus','Zeus','ϟ','violett')+'</div>';
+ const sekundar=$('sekunderMeny');
+ if(sekundar){
+  let rader=[];
+  if(omrade==='portfolj')rader=RUTTER.filter(r=>r.niva==='projekt'&&(!r.cell||valtProjekt));
+  else if(omrade==='zeus')rader=RUTTER.filter(r=>r.niva==='zeus'||['hem','karta','arkiv'].includes(r.id));
+  sekundar.innerHTML=rader.map(r=>'<a class="niva-'+r.niva+'" href="'+ruttHref(r,valtProjekt)+'"'+(r===aktiv?' aria-current="page"':'')+'>'+esc(r.etikett)+'</a>').join('');
+  sekundar.hidden=!rader.length;
  }
- $('meny').innerHTML=delar.join('');
+ const brod=$('brodsmulaVy');if(brod)brod.textContent=aktiv.cell?'Projekt / '+aktiv.etikett:aktiv.etikett;
 }
 // Paritetslistan visar på varje vy som inte är byggd än var funktionen finns i dag.
 let PARITET=null;
@@ -68,10 +79,11 @@ async function ritaVy(r){
   +'</ul></div></section>';
 }
 async function visaRutt(hash,fokus=false){
+ omritning?.slutaFolj?.();
  const {rutt,projekt}=tolkaHash(hash);
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
- const n=$('vyNiva');n.textContent=NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
+ const n=$('vyNiva');n.textContent=rutt.id==='cockpit'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
  // Sidbytet syns direkt: senast ritade innehåll för adressen, annars "Läser…". Klick fungerar i det
@@ -86,7 +98,11 @@ async function visaRutt(hash,fokus=false){
  vyUpptagen(true,VY_MINNE.has(nyckel));
  if(vy&&aktuellNyckel!==nyckel)vy.innerHTML=VY_MINNE.get(nyckel)||'<div class="tom" role="status">Läser…</div>';
  aktuellNyckel=nyckel;
- try{await ritaAktuell(rutt,projekt);}finally{if(mitt===vyNummer)vyUpptagen(false);}
+ // Den första läsningen registreras som pågående omritning, så att en synlig flik eller intervallet inte
+ // startar en andra läsning av samma vy medan den här pågår.
+ const p=Promise.resolve(ritaAktuell(rutt,projekt));
+ omritning={n:nyckel,mitt,p};
+ try{await p;}finally{if(omritning&&omritning.p===p)omritning=null;if(mitt===vyNummer)vyUpptagen(false);}
  if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
  if(fokus&&mitt===vyNummer)$('innehall').focus?.();
@@ -119,31 +135,59 @@ function vyDetaljer(){
  return m;
 }
 function vyTillstandTa(){
- return {oppna:new Map([...vyDetaljer()].map(([k,d])=>[k,!!d.open])),scrollY:typeof window.scrollY==='number'?window.scrollY:null};
+ // De gamla noderna behåller sina senaste open-värden även när omritningen tar bort dem.
+ // En tidig kopia av booleska värden skulle förlora klick under nätväntan.
+ return {oppna:vyDetaljer(),scrollY:typeof window.scrollY==='number'?window.scrollY:null};
 }
 function vyTillstandSatt(t){
  const nu=vyDetaljer();
- for(const [k,oppen] of t.oppna)if(nu.has(k)&&!!nu.get(k).open!==oppen)nu.get(k).open=oppen;
+ for(const [k,gammal] of t.oppna)if(nu.has(k)&&!!nu.get(k).open!==!!gammal.open)nu.get(k).open=!!gammal.open;
  if(t.scrollY!==null&&typeof window.scrollTo==='function'&&Math.abs((window.scrollY||0)-t.scrollY)>1)window.scrollTo(window.scrollX||0,t.scrollY);
 }
+function vyTillstandFolj(t,n,mitt){
+ const vy=$('vy'),rot=vy?.firstChild;
+ const scroll=()=>{
+  // Layoutens scroll-klämning efter att den gamla roten bytts ut är inte användarens nya läge.
+  if(rot&&rot.parentNode===vy&&mitt===vyNummer&&n===aktuellNyckel)t.scrollY=window.scrollY;
+ };
+ window.addEventListener?.('scroll',scroll,{passive:true});
+ let aktiv=true;
+ return ()=>{if(aktiv){aktiv=false;window.removeEventListener?.('scroll',scroll);}};
+}
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
-// var 20:e sekund när fliken syns, så att kön och siffrorna inte blir gamla.
+// var 20:e sekund när fliken syns, och direkt när fliken blir synlig igen (Cockpit A), så att kön och
+// siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
 const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
-// Omritning av den öppna vyn. Anropas av intervallet och av testet (tvingad omritning).
+// Omritning av den öppna vyn. Anropas av intervallet, när fliken blir synlig och av testet (tvingad omritning).
+// Överlappande hämtningar: medan en omritning pågår startar ingen ny för samma vy; samma löfte lämnas
+// tillbaka. Vyerna har dessutom egna sekvensnummer, så att ett sent svar aldrig ritar över ett nyare.
+let omritning=null;
 function omritaAktuell(){
- const n=aktuellNyckel,mitt=vyNummer,cell=aktuellRutt.cell,tillstand=vyTillstandTa();
- return Promise.resolve(BYGGDA[aktuellRutt.id](valtProjekt)).then(()=>{
+ const n=aktuellNyckel,mitt=vyNummer,cell=aktuellRutt.cell;
+ if(omritning&&omritning.n===n&&omritning.mitt===mitt)return omritning.p;
+ const tillstand=vyTillstandTa(),slutaFolj=vyTillstandFolj(tillstand,n,mitt);
+ let resultat;
+ try{resultat=BYGGDA[aktuellRutt.id](valtProjekt);}catch(e){slutaFolj();throw e;}
+ const p=Promise.resolve(resultat).then(()=>{
+  slutaFolj();
   if(mitt===vyNummer&&n===aktuellNyckel&&$('vy')){vyTillstandSatt(tillstand);VY_MINNE.set(n,$('vy').innerHTML);}
   if(cell&&mitt===vyNummer)pulsYtaRita(valtProjekt);
- });
+ }).finally(()=>{slutaFolj();if(omritning&&omritning.p===p)omritning=null;});
+ omritning={n,mitt,p,slutaFolj};
+ return p;
 }
-setInterval(()=>{
+function omritaOmMojligt(){
  if(document.hidden||!aktuellRutt||!BYGGDA[aktuellRutt.id]||aktuellRutt.id==='fraga'||$('app').hidden)return;
  // Rita inte om medan ägaren skriver (kommentar i kön, nytt schema) eller har ett formulär uppfällt.
  if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName))return;
  if($('vy').querySelector?.('details[open] form'))return;
- omritaAktuell();
-},20000);
+ return omritaAktuell();
+}
+// Cockpit läser samma samlade underlag var fjärde sekund; övriga vyer var tjugonde.
+let omritningsTick=0;
+setInterval(()=>{omritningsTick++;if(aktuellRutt?.id==='cockpit'||omritningsTick%5===0)omritaOmMojligt();},4000);
+// Fliken blir synlig igen: läs direkt i stället för att vänta upp till 20 s på gammal data.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();});
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));

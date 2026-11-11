@@ -20,14 +20,21 @@ const ARB_KO=['pending','queued'];
 // Samma avbrytbara lägen som nuvarande sida (12 renderTaskCards, 08 liveStop).
 const ARB_AVBRYTBAR=['pending','claimed','running','waiting_approval'];
 const ARB_AVBRUTEN=['aborted','cancelled'];
-const ARB_STATUS={pending:['I kö',''],queued:['I kö',''],claimed:['Startar','projekt'],running:['Körs','projekt'],waiting_approval:['Behöver dig','hog'],completed:['Klart','projekt'],done_test:['Klart (test)',''],failed:['Fastnat','fel'],aborted:['Avslaget',''],cancelled:['Avbrutet','']};
+// Körningens status (agent_tasks) är INTE leveransens utfall: completed betyder att körningen avslutades, även
+// när granskningen underkände leveransen. Etiketten säger därför "Körning klar", aldrig "Klart" (Cockpit A).
+const ARB_STATUS={pending:['I kö',''],queued:['I kö',''],claimed:['Startar','projekt'],running:['Körs','projekt'],waiting_approval:['Behöver dig','hog'],completed:['Körning klar',''],done_test:['Körning klar (test)',''],failed:['Fastnat','fel'],aborted:['Avslaget',''],cancelled:['Avbrutet','']};
 const ARB_OMRADEN={produkt:'Produkt',marknad:'Marknadsföring',forsaljning:'Försäljning',support:'Support'};
 const ARB_FLIKAR={plan:'Plan',produkt:'Bygge',marknad:'Marknad',forsaljning:'Försäljning',support:'Support'};
-const ARB_KOLUMNER={byggt:'Byggt',pagar:'Pågår och ska byggas',backlogg:'Backlogg'};
-// Etiketterna efter talen i områdesflikarna: "5 byggda · 16 pågår · 0 i backlogg" i stället för "5 · 16 · 0"
-// (byggt heter "klara" utanför Bygge).
-const ARB_TAL_ETIKETT={byggt:'byggda',pagar:'pågår',backlogg:'i backlogg'};
-const ARB_KOMPONENT={finns:'Finns',delvis:'Delvis',saknas:'Saknas'};
+// Cockpit A: fem skilda fakta i stället för tre blandade kolumner. Planerat (inte påbörjat), Pågår (ett bygge
+// eller en körning är igång), Byggt (byggt men inte godkänt), Testat (godkänt i granskningen eller verifierat)
+// och Driftsatt (publicerat och klart). En komponent som saknas är planerad, aldrig pågående.
+const ARB_KOLUMNER={planerat:'Planerat',pagar:'Pågår',byggt:'Byggt',testat:'Testat',driftsatt:'Driftsatt'};
+const ARB_LANER=Object.keys(ARB_KOLUMNER);
+// Etiketterna efter talen i områdesflikarna: "2 planerade · 1 pågår · 3 byggda · 1 testad · 0 driftsatta".
+const ARB_TAL_ETIKETT={planerat:['planerad','planerade'],pagar:['pågår','pågår'],byggt:['byggd','byggda'],testat:['testad','testade'],driftsatt:['driftsatt','driftsatta']};
+const ARB_KOMPONENT={finns:'Finns',delvis:'Delvis byggd',saknas:'Saknas'};
+// Byggordrarnas lägen (185). underkand och stoppad hamnar inte i någon fil; underkända räknas för sig.
+const ARB_ORDER={planerad:['planerat','Planerad'],byggs:['pagar','Byggs'],granskas:['byggt','Byggd · granskas'],godkand:['testat','Godkänd i granskningen']};
 const ARB_TILLAGG_STATUS={mottagen:'Mottaget',inplanerad:'Inplanerat',byggs:'Pågår',verifierad:'Verifierat klart',hinder:'Hinder',ersatt:'Ersatt'};
 const ARB_TILLAGG_VANTAR={aktivt_uppdrag:'Pågående delsteg avslutas först',nodstopp:'Zeus är stoppad',mandat:'Nytt mandat krävs',kvot:'Körkvoten är nådd',budget:'Budgeten räcker inte',schema:'Väntar på nästa säkra körning'};
 const ARB_MOLN_STATUS={begard:['Begärd',''],startad:['Körs','projekt'],klar:['Klar','projekt'],misslyckad:['Misslyckad','fel'],avbruten:['Avbruten','']};
@@ -40,6 +47,7 @@ const arbText=v=>v==null||typeof v==='string';
 const arbArUppdrag=t=>!!t&&arbUuid(t.id)&&typeof t.status==='string'&&arbText(t.goal)&&arbText(t.result)&&arbText(t.error)
  &&(t.cost_sek==null||Number.isFinite(Number(t.cost_sek)))&&typeof t.created_at==='string'&&arbText(t.completed_at)
  &&(t.board_project_id==null||typeof t.board_project_id==='string')&&(t.projekt_id==null||typeof t.projekt_id==='string')&&arbText(t.source)&&arbText(t.projekt_typ);
+const arbArOrder=o=>!!o&&arbUuid(o.id)&&(o.plan_id==null||arbUuid(o.plan_id))&&(o.task_id==null||arbUuid(o.task_id))&&typeof o.status==='string'&&Number.isInteger(o.del_nr)&&Number.isInteger(o.forsok)&&arbText(o.titel)&&typeof o.uppdaterad_at==='string';
 const arbArHandelse=e=>!!e&&(Number.isInteger(e.id)||typeof e.id==='string')&&arbUuid(e.task_id)&&typeof e.event_type==='string'
  &&!!e.data&&typeof e.data==='object'&&!Array.isArray(e.data)&&typeof e.created_at==='string';
 
@@ -69,38 +77,76 @@ function arbKolumnFor(t){
  if(['completed','done_test'].includes(st))return 'byggt';
  if(ARB_AVBRUTEN.includes(st))return null;
  if(st==='failed')return 'misslyckad';
+ if(ARB_KO.includes(st))return 'planerat';
  return 'pagar';
+}
+// Senaste försöket per del i projektets aktuella byggplan (planen med den senast ändrade ordern); ett underkänt
+// försök följs ofta av ett nytt. Äldre planers delar visas inte i filerna (de är ersatta).
+function arbSenasteOrdrar(order){
+ const m=new Map(),alla=[...(order||[])].sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)));
+ const plan=alla[0]?.plan_id;
+ for(const o of alla){if(o.plan_id!==plan)continue;const f=m.get(o.del_nr);if(!f||o.forsok>f.forsok||(o.forsok===f.forsok&&String(o.uppdaterad_at)>String(f.uppdaterad_at)))m.set(o.del_nr,o);}
+ return [...m.values()].sort((a,b)=>a.del_nr-b.del_nr);
+}
+// Leveransens utfall för ett uppdrag: byggorderns status när uppdraget hör till en order, annars null.
+function arbOrderFor(order,taskId){return (order||[]).find(o=>o.task_id&&o.task_id===taskId)||null;}
+// Senaste godkända leverans. I dag är källan byggorderns status godkand (granskningens utlåtande) och ett
+// verifierat tillägg; ett avslutat uppdrag (completed) är aldrig en leverans i sig.
+// KROK: när migration 253 är i drift läses leveransen ur zeus_leveranskvitto (PR, head-sha, byggare och
+// granskare från olika leverantörer, CI på samma sha). Byt källan här, inte i visningen.
+function arbSenasteLeverans(order,tillagg){
+ const o=(order||[]).filter(x=>x.status==='godkand').sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))[0]||null;
+ const v=(tillagg||[]).find(x=>x.status==='verifierad')||null;
+ return {order:o,tillagg:v};
 }
 // uppdrag: {rader, partiell} eller undefined (okänt). karta: komponenterna, null (ingen karta) eller undefined
 // (okänd). tillagg: rader eller undefined (okända). okanda håller "område.kolumn" vars underlag saknas eller är
 // ofullständigt; där visas "okänt" eller "minst N", aldrig en nolla (24c projektOmradePoster).
-function arbOmradePoster(pid,uppdrag,karta,tillagg){
+// order: projektets byggordrar, eller undefined (okända). forlopp: förloppsraden, null (inget förlopp) eller
+// undefined (okänt); driftsatt kommer därifrån (publicerad https-adress och bygget klart).
+function arbOmradePoster(pid,uppdrag,karta,tillagg,order,forlopp){
  const ut={},okanda=new Set();
- for(const k of Object.keys(ARB_OMRADEN))ut[k]={byggt:[],pagar:[],backlogg:[],misslyckad:[]};
+ for(const k of Object.keys(ARB_OMRADEN))ut[k]={planerat:[],pagar:[],byggt:[],testat:[],driftsatt:[],misslyckad:[],underkand:[]};
  const kartaOkand=karta===undefined,harKarta=Array.isArray(karta)&&karta.length>0;
  if(!uppdrag||uppdrag.partiell){
-  for(const o of ['produkt','marknad','forsaljning'])okanda.add(o+'.pagar');
+  for(const o of ['produkt','marknad','forsaljning']){okanda.add(o+'.pagar');okanda.add(o+'.planerat');}
   okanda.add('marknad.byggt');okanda.add('forsaljning.byggt');
   if(!harKarta)okanda.add('produkt.byggt');
  }
- if(kartaOkand){okanda.add('produkt.byggt');okanda.add('produkt.pagar');}
- if(tillagg===undefined)for(const c of ['byggt','pagar','backlogg'])okanda.add('produkt.'+c);
- for(const t of uppdrag?.rader||[]){
-  if(!arbHor(t,pid))continue;
+ if(kartaOkand)for(const c of ['planerat','pagar','byggt'])okanda.add('produkt.'+c);
+ if(tillagg===undefined)for(const c of ['planerat','pagar','testat'])okanda.add('produkt.'+c);
+ if(order===undefined)for(const c of ['planerat','pagar','byggt','testat'])okanda.add('produkt.'+c);
+ if(forlopp===undefined)okanda.add('produkt.driftsatt');
+ const orderTask=new Set((order||[]).map(o=>o.task_id).filter(Boolean));
+ const rader=(uppdrag?.rader||[]).filter(t=>arbHor(t,pid));
+ const ordrar=arbSenasteOrdrar(order);
+ // Ett bygge är igång när en order byggs eller granskas eller ett av projektets uppdrag körs.
+ const igang=ordrar.some(o=>o.status==='byggs'||o.status==='granskas')||rader.some(t=>ARB_AKTIV.includes(t.status));
+ for(const t of rader){
   const omrade=arbOmradeFor(t),kolumn=arbKolumnFor(t);
   if(!omrade||!kolumn)continue;
+  // Ett uppdrag som hör till en byggorder visas genom ordern, så att körningen inte blir en leverans.
+  if(orderTask.has(t.id)&&kolumn!=='misslyckad')continue;
   // Produktens byggda delar räknas från systemkartan; ett klart uppdrag ersätter aldrig en okänd karta.
   if(omrade==='produkt'&&kolumn==='byggt'&&(harKarta||kartaOkand))continue;
-  ut[omrade][kolumn].push({titel:arbTitel(t),etikett:(ARB_STATUS[t.status]||[t.status])[0],kalla:'Uppdrag',datum:t.created_at});
+  ut[omrade][kolumn].push({titel:arbTitel(t),etikett:kolumn==='byggt'?'Körning klar · ej granskad':(ARB_STATUS[t.status]||[t.status])[0],kalla:'Uppdrag',datum:t.created_at});
  }
  for(const c of karta||[]){
-  const kolumn=c.status==='finns'?'byggt':(c.status==='delvis'||c.status==='saknas')?'pagar':null;
+  const kolumn=c.status==='finns'?'byggt':c.status==='saknas'?'planerat':c.status==='delvis'?(igang?'pagar':'planerat'):null;
   if(kolumn)ut.produkt[kolumn].push({titel:c.namn||'Namnlös komponent',etikett:ARB_KOMPONENT[c.status],kalla:'Systemkartan'});
  }
  for(const r of tillagg||[]){
-  const kolumn=r.status==='verifierad'?'byggt':(r.status==='byggs'||r.status==='hinder')?'pagar':(r.status==='mottagen'||r.status==='inplanerad')?'backlogg':null;
+  const kolumn=r.status==='verifierad'?'testat':(r.status==='byggs'||r.status==='hinder')?'pagar':(r.status==='mottagen'||r.status==='inplanerad')?'planerat':null;
   if(kolumn)ut.produkt[kolumn].push({titel:r.text||'Tillägg',etikett:ARB_TILLAGG_STATUS[r.status]||r.status,kalla:'Tillägg',datum:r.uppdaterad_at||r.mottagen_at});
  }
+ for(const o of ordrar){
+  const titel='Del '+o.del_nr+(o.titel?': '+o.titel:'');
+  if(o.status==='underkand'){ut.produkt.underkand.push({titel,etikett:'Underkänd i granskningen',kalla:'Byggorder',datum:o.uppdaterad_at});continue;}
+  const m=ARB_ORDER[o.status];if(!m)continue;
+  ut.produkt[m[0]].push({titel,etikett:m[1]+(o.forsok?' · försök '+(o.forsok+1):''),kalla:'Byggorder',datum:o.uppdaterad_at});
+ }
+ const url=forlopp?safeUrl(forlopp.url):'';
+ if(forlopp&&forlopp.bygg_status==='klar'&&url&&/^https:/i.test(url))ut.produkt.driftsatt.push({titel:'Publicerad adress',etikett:url,kalla:'Förloppet'});
  ut.okanda=okanda;
  return ut;
 }
@@ -119,7 +165,7 @@ function arbHandelseText(ev){
    return {t:'Steg '+steg+' · resultat: '+ok,pre:String(body||'').slice(0,1200)};
   }
   case 'owner_nudge':return {t:'Du styrde',pre:d.text};
-  case 'agent_completed':return {t:'Klar',pre:d.summary};
+  case 'agent_completed':return {t:'Agentens delsteg avslutades',pre:d.summary};
   case 'agent_no_action':return {t:'Steg '+steg+' · inget verktyg valdes',pre:d.text};
   case 'agent_bad_arguments':return {t:'Steg '+steg+' · felaktiga argument',pre:d.error};
   case 'agent_aborted':return {t:'Avslaget (steg '+steg+')',pre:null};
@@ -132,7 +178,10 @@ function arbHandelseText(ev){
   case 'task_finished':return {t:'Avslutat: '+(d.status??''),pre:null};
   case 'task_failed':return {t:'Misslyckades',pre:d.error};
   case 'worker_stopped':return {t:'Körningen stoppades',pre:null};
-  default:return {t:ev.event_type,pre:Object.keys(d).length?json(d):null};
+  case 'vaxel_reservation_slappt':return {t:'Osäker kostnad registrerad',pre:
+   (d.kostnad_sek!=null&&Number.isFinite(Number(d.kostnad_sek))?kr(d.kostnad_sek)+' står kvar som osäker kostnad':'Kostnaden är osäker')+' tills ägaren har stämt av. Händelsen betyder inte att pengarna återbetalats.'};
+  case 'felko_avfarda':return {t:'Uppdraget avfärdades',pre:null};
+  default:return {t:'Händelse registrerad',pre:Object.keys(d).length?json(d):null,teknisk:ev.event_type};
  }
 }
 // Det senaste steget i en körning ur händelserna (08 lastStep).
@@ -159,12 +208,15 @@ async function arbLasMoln(ids){
 }
 async function lasArbetsrum(pid){
  const egen=q=>q.eq('project_id',pid);
- const [projekt,forlopp,mal,karta,tillagg,uppdrag]=await Promise.all([
+ const [projekt,forlopp,mal,karta,tillagg,order,uppdrag]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return arbEn(d);}),
   las(async()=>arbEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
   las(async()=>arbEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
   las(async()=>{const r=arbEn(await lasVy('zeus_systemkarta_status',IDE_V3.projektKarta,q=>egen(q).limit(1)));return r?.karta?.komponenter||null;}),
   las(()=>lasVy('zeus_projekt_tillagg_status',ARB_V3.tillagg,q=>egen(q).order('mottagen_at',{ascending:false}).limit(100))),
+  // Byggordrarna (185, bara ägaren): leveransens utfall, skilt från körningens status.
+  las(async()=>{const d=await lasTabell(sb.from('zeus_byggorder').select('id,plan_id,task_id,status,del_nr,forsok,titel,uppdaterad_at,project_id').eq('project_id',pid).order('uppdaterad_at',{ascending:false}).limit(200),'Byggordrarna');
+   if(!d.every(arbArOrder))throw new Error('Byggordrarna har oväntad form');return d.filter(o=>o.project_id===pid);}),
   las(async()=>{
    const d=await lasTabell(sb.from('agent_tasks').select('id,goal,status,cost_sek,result,error,created_at,completed_at,board_project_id,projekt_id,source,projekt_typ')
     .or('board_project_id.eq.'+pid+',projekt_id.eq.'+pid).order('created_at',{ascending:false}).limit(ARB_UPPDRAG_MAX),'Projektets uppdrag');
@@ -182,7 +234,7 @@ async function lasArbetsrum(pid){
   aktivaIds.length?las(()=>arbLasHandelser(aktivaIds,ARB_LIVE_HANDELSER*aktivaIds.length)):{data:[]},
   ids.length?las(arbLasMoln.bind(null,ids)):{data:[]}
  ]);
- return {pid,projekt,forlopp,mal,karta,tillagg,uppdrag,handelser,live,moln};
+ return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln};
 }
 // Tidslinjen för ett uppdrag (12 renderDetail): alla händelser i ordning, bara för ett av projektets uppdrag.
 async function lasArbTidslinje(pid,id,uppdrag){

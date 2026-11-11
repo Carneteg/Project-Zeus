@@ -1,0 +1,30 @@
+name: Zeus riskbaserad kvalitet
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  kvalitet:
+    name: Kvalitetsverifiering (681)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Kvalitetsklasser och negativa leveransprov
+        run: python3 -m unittest tests.test_kvalitet tests.test_merge_vakt tests.test_cockpit_atgarder tests.test_intern_verifiering -v
+      - name: Statisk Pythonanalys utan exekvering
+        run: |
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          for root in ('scripts', 'cloud', 'tests'):
+              for path in Path(root).glob('*.py'):
+                  ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+          PY

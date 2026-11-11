@@ -7,6 +7,8 @@ modellen som når nivån och ryms i budgeten, eller stoppar bygget med orsaken.
 
 Förbedömningen får aldrig ensam stoppa ett bygge av tekniska skäl: svarar växeln inte, eller är svaret inte
 giltigt, fortsätter bygget med det modellval ordern redan har (forbedom returnerar None).
+Ett sparat279-checkpoint återanvänds utan nytt modellanrop; felaktig bindning eller nekad återupptagning
+stoppar däremot uppdraget säkert i stället för att fortsätta med ett äldre modellval.
 """
 
 import json
@@ -80,8 +82,13 @@ def underlag_md(order, ws, underlag):
                        f"{(' – ' + f['sammanfattning']) if f.get('sammanfattning') else ''}"
                        for f in underlag.get('forsok') or []) or '- inga'
     risk = ', '.join(underlag.get('risk') or []) or 'ingen funnen'
+    kvar = underlag.get('kvar_sek')
+    # 252: inga småtak; databasen svarar zeus_obegransad_sek() och ordern har ingen egen budget som stoppar.
+    kvar_text = ('ingen gräns per order (bara Zeus gemensamma månadstak)'
+                 if isinstance(kvar, (int, float)) and not isinstance(kvar, bool) and kvar >= pb.OBEGRANSAD_SEK
+                 else f'{kvar} kr')
     return (pb.brief_md(order.get('brief')) + pb.order_md(order)
-            + f"\n## Budget och risk\nKvar av orderns budget: {underlag.get('kvar_sek')} kr. Risk ur sökvägarna: {risk}.\n"
+            + f"\n## Budget och risk\nKvar av orderns budget: {kvar_text}. Risk ur sökvägarna: {risk}.\n"
             + '\n## Tidigare försök med ordern\n' + forsok + '\n'
             + '\n## Modellnivåer\n' + (modeller or '- inga') + '\n'
             + '\n## Byggjournalen\n' + (journal or '(finns inte ännu)') + '\n'
@@ -148,11 +155,59 @@ def uppdragets_status(db, task_id):
         return None
 
 
+class CheckpointFel(pb.ByggFel):
+    """A corrupt resume must end via the existing fenced task-failure path.
+
+    UppdragetInteIgang is reserved for a task the database already parked.
+    Raising that for an unchanged running task would leave its claim stranded.
+    """
+
+
+def checkpoint_bedomning(order, underlag):
+    """Reuse only the database's exact task/order/scope-bound assessment.
+
+    A corrupt or stale checkpoint stops this task. It must never fall through
+    to another paid assessment or to building against an old model choice.
+    The SQL save function repeats scope/claim checks under its order/task locks.
+    """
+    checkpoint = underlag.get('checkpoint')
+    if checkpoint is None:
+        return None
+    if not isinstance(checkpoint, dict):
+        raise CheckpointFel('Förbedömningen: checkpoint_invalid')
+    binding = {key: checkpoint.get(key) for key in ('order_id', 'task_id', 'order_revision')}
+    revision = binding['order_revision']
+    if (not isinstance(revision, str) or re.fullmatch(r'[0-9a-f]{64}', revision) is None
+            or not isinstance(binding['order_id'], str) or not binding['order_id']
+            or not isinstance(binding['task_id'], str) or not binding['task_id']
+            or binding['order_id'] != (order.get('order_id') or order.get('id'))
+            or order.get('order_id') is not None and order.get('id') is not None and order['order_id'] != order['id']
+            or binding['task_id'] != order.get('task_id')
+            or any(underlag.get(key) != value for key, value in binding.items())):
+        raise CheckpointFel('Förbedömningen: checkpoint_binding_changed')
+    raw = checkpoint.get('bedomning')
+    if not isinstance(raw, dict):
+        raise CheckpointFel('Förbedömningen: checkpoint_assessment_invalid')
+    bedomning = tolka({'content': [{'type': 'text', 'text': json.dumps(raw, ensure_ascii=False)}]})
+    if bedomning is None:
+        raise CheckpointFel('Förbedömningen: checkpoint_assessment_invalid')
+    return {**bedomning, '_checkpoint_binding': binding}
+
+
 def _forbedom(order, ws, client, db):
+    resuming = False
     try:
         underlag = db.rpc('zeus_byggorder_forbedomning_underlag', {'p_task': order['task_id']})
         if not underlag:
             return None
+        checkpoint = checkpoint_bedomning(order, underlag)
+        if checkpoint is not None:
+            resuming = True
+            reply = db.rpc('zeus_byggorder_forbedomning_spara',
+                           {'p_task': order['task_id'], 'p_bedomning': checkpoint})
+            if not isinstance(reply, dict) or type(reply.get('bygg')) is not bool:
+                raise CheckpointFel('Förbedömningen: checkpoint_reply_unverified')
+            return reply
         svar = client.create(system=SYSTEM, messages=[{'role': 'user', 'content': underlag_md(order, ws, underlag)}],
                              max_tokens=MAX_TOKENS)
         bedomning = tolka(svar)
@@ -160,7 +215,11 @@ def _forbedom(order, ws, client, db):
             print('Förbedömningen gav inget giltigt svar; bygget fortsätter med orderns modellval', file=sys.stderr)
             return None
         return db.rpc('zeus_byggorder_forbedomning_spara', {'p_task': order['task_id'], 'p_bedomning': bedomning})
-    except Exception as e:  # noqa: BLE001  förbedömningen stoppar aldrig ett bygge av tekniska skäl
+    except (UppdragetInteIgang, CheckpointFel):
+        raise
+    except Exception as e:  # noqa: BLE001  legacy first-assessment failures retain their existing handling
+        if resuming:
+            raise CheckpointFel('Förbedömningen: checkpoint_save_rejected') from e
         print(f'Förbedömningen misslyckades ({type(e).__name__}); bygget fortsätter med orderns modellval',
               file=sys.stderr)
         return None

@@ -1,0 +1,108 @@
+// Objective routing. Registration/order is never capability or a score.
+import { estimateCostSek, type Price, type Route } from './core.ts';
+
+export const SELECTION_VERSION = 'objective-routing-1';
+export const CAPABILITY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export type Receipt = {
+  id: string; provider: string; model: string; workspace_id: string; klass: string;
+  status: string; created_at: string; tokens_out: number | null;
+  kostnad_sek: number | string | null; godkand: boolean | null;
+};
+export type Evidence = { history: Receipt[]; active: number; blocker: string | null; capability_not_before?: string };
+export type Assessment = {
+  provider: string; model: string; eligible: boolean; reason: string;
+  receipt_id: string | null; receipt_at: string | null; approved: number; rejected: number;
+  acceptance_probability: number | null; expected_cost_sek: number | null;
+  active: number; topp: boolean;
+};
+/** Keep PostgreSQL's microseconds: Date.parse alone would merge two key epochs
+ * within the same millisecond and accept a receipt from the previous key. */
+export function timestampMicros(value: unknown): bigint | null {
+  if(typeof value !== 'string') return null;
+  const m=/^(\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d)(?:\.(\d{1,6}))?(Z|[+-]\d\d(?::?\d\d)?)$/.exec(value);
+  if(!m)return null;
+  let zone=m[3];
+  if(zone.length===3)zone+=':00';else if(zone.length===5&&zone!=="Z")zone=zone.slice(0,3)+':'+zone.slice(3);
+  const ms=Date.parse(m[1].replace(' ','T')+zone);
+  return Number.isFinite(ms)?BigInt(ms)*1000n+BigInt((m[2]??'').padEnd(6,'0')):null;
+}
+export function freshCapability(timestamp:unknown,now:Date):boolean {
+  const t=timestampMicros(timestamp),n=Number.isFinite(now.getTime())?BigInt(now.getTime())*1000n:null;
+  return t!==null&&n!==null&&t<=n&&n-t<BigInt(CAPABILITY_MAX_AGE_MS)*1000n;
+}
+
+const amount = (x: unknown): number | null => {
+  if (!(typeof x === 'number' || typeof x === 'string' && /^\d+(\.\d+)?$/.test(x))) return null;
+  const n = Number(x); return Number.isFinite(n) && n >= 0 ? n : null;
+};
+const identity = (r: Pick<Route, 'provider' | 'model'>) => JSON.stringify([r.provider,r.model]);
+
+/** Evidence belongs to this workspace, model and class. A completed API call
+ * proves transport/capability, not an accepted delivery. Quality uses only
+ * explicit godkand observations. A uniform Beta(1,1) prior keeps unknown
+ * quality visible and treats every provider equally. Cost is an estimate for
+ * THIS request, divided by the estimated probability of acceptance. */
+export function assess(route: Route, price: Price | undefined, evidence: Evidence,
+  request: Record<string, unknown>, workspaceId: string, klass: string, now: Date): Assessment {
+  const a: Assessment = { provider:route.provider, model:route.model, eligible:false,
+    reason:evidence.blocker ?? '', receipt_id:null, receipt_at:null, approved:0, rejected:0,
+    acceptance_probability:null, expected_cost_sek:null, active:evidence.active, topp:route.topp === true };
+  if (a.reason) return a;
+  if (!price || price.aktiv !== true || price.provider !== route.provider || price.model !== route.model ||
+    amount(price.sek_per_mtok_in) === null || amount(price.sek_per_mtok_out) === null) {
+    a.reason='active_price_missing'; return a;
+  }
+  if (!Number.isSafeInteger(evidence.active) || evidence.active < 0) { a.reason='load_unknown'; return a; }
+  const keyEpoch=evidence.capability_not_before===undefined?null:timestampMicros(evidence.capability_not_before);
+  if(evidence.capability_not_before!==undefined&&keyEpoch===null){a.reason='key_epoch_unknown';return a;}
+  const nowMicros=Number.isFinite(now.getTime())?BigInt(now.getTime())*1000n:null;
+  const history = evidence.history.filter(r => r.workspace_id === workspaceId && r.klass === klass &&
+    r.provider === route.provider && r.model === route.model && timestampMicros(r.created_at)!==null &&
+    nowMicros!==null && timestampMicros(r.created_at)!<=nowMicros);
+  const receipt = history.filter(r => r.status === 'klar' && amount(r.kostnad_sek) !== null &&
+    Number.isSafeInteger(r.tokens_out) && Number(r.tokens_out) > 0 && freshCapability(r.created_at,now) &&
+    (keyEpoch===null || timestampMicros(r.created_at)!>=keyEpoch))
+    .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+  if (!receipt) { a.reason='fresh_role_receipt_missing'; return a; }
+  a.receipt_id=receipt.id; a.receipt_at=receipt.created_at;
+  a.approved=history.filter(r=>r.godkand === true && r.status === 'klar').length;
+  a.rejected=history.filter(r=>r.godkand === false && ['klar','fel'].includes(r.status)).length;
+  a.acceptance_probability=(a.approved+1)/(a.approved+a.rejected+2);
+  const reservation=estimateCostSek(request,Number(request.max_tokens),price);
+  const expected=reservation/a.acceptance_probability;
+  if (!Number.isFinite(expected) || expected <= 0) { a.reason='cost_unknown'; return a; }
+  a.expected_cost_sek=expected;
+  a.eligible=true; a.reason='eligible'; return a;
+}
+
+/** Neutral tie break rotates by logical operation, never provider name or list
+ * position. This is not randomness used to promote an ineligible model. */
+function tie(seed: string, route: Route): number {
+  let n=2166136261;
+  for (const ch of seed+identity(route)) n=Math.imul(n^ch.charCodeAt(0),16777619)>>>0;
+  return n;
+}
+export function rank(candidates: {route: Route; assessment: Assessment}[], seed: string) {
+  return candidates.filter(x=>x.assessment.eligible).sort((a,b)=>
+    Number(b.route.topp === true)-Number(a.route.topp === true) ||
+    a.assessment.expected_cost_sek!-b.assessment.expected_cost_sek! ||
+    a.assessment.active-b.assessment.active || tie(seed,a.route)-tie(seed,b.route) ||
+    identity(a.route).localeCompare(identity(b.route)));
+}
+
+export type ReadDb = (path: string, init?: RequestInit) => Promise<unknown>;
+/** Read a bounded, explicitly recorded quality sample per model. Load is read
+ * separately so a busy model is not mistaken for idle when history is capped.
+ * Any truncated active set or failed read makes that candidate ineligible. */
+export async function evidence(db: ReadDb, route: Route, workspace: string, klass: string): Promise<Evidence> {
+  const providerFilter=`provider=eq.${encodeURIComponent(route.provider)}&model=eq.${encodeURIComponent(route.model)}`;
+  const filter=`workspace_id=eq.${encodeURIComponent(workspace)}&${providerFilter}`;
+  try {
+    const [history,active]=await Promise.all([
+      db(`zeus_vaxel_log?${filter}&klass=eq.${encodeURIComponent(klass)}&select=id,provider,model,workspace_id,klass,status,created_at,tokens_out,kostnad_sek,godkand&status=in.(klar,fel)&order=created_at.desc,id.desc&limit=100`),
+      db(`zeus_vaxel_log?${providerFilter}&status=eq.reserverad&select=id&limit=1001`),
+    ]);
+    if (!Array.isArray(history) || !Array.isArray(active) || active.length>=1001) throw new Error('evidence_unknown');
+    return {history:history as Receipt[],active:active.length,blocker:null};
+  } catch { return {history:[],active:0,blocker:'evidence_read_failed'}; }
+}

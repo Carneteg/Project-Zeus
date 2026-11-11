@@ -167,7 +167,7 @@ class Styrdokument(unittest.TestCase):
                                 "| 2026-10-19 | 7 | – | BESKRIVET |") + \
             "| 2026-10-20 | 7 | BESKRIVET | I DRIFT | hopp |\n"
         self.assertTrue(any("hoppar över" in f for f in kapacitetsfel(hopp, self.i_drift)))
-        ej_drift = self.kap.replace("`mig:116` | 2026-10-19", "`mig:039` | 2026-10-19")
+        ej_drift = self.kap.replace("`mig:116` | 2026-10-19", "`mig:131` | 2026-10-19")
         self.assertTrue(any("inte i drift" in f for f in kapacitetsfel(ej_drift, self.i_drift)))
         utan_bevis = self.kap.replace("`docs/ZEUS-UPPDRAG.md` | 2026-10-19 | Bara en typ", "– | 2026-10-19 | Bara en typ")
         self.assertTrue(any("inget bevis" in f for f in kapacitetsfel(utan_bevis, self.i_drift)))

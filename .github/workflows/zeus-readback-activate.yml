@@ -1,0 +1,25 @@
+name: Zeus activate approved readback
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zeus-readback-activate
+  cancel-in-progress: false
+jobs:
+  enable:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus' && github.actor_id == '83163288' && github.triggering_actor == 'Carneteg'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: zeus-drift
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Enable installed broker; live OIDC receipt remains mandatory
+        env:
+          ZEUS_RELEASE_GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 scripts/readback_activate.py enable

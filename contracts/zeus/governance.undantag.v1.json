@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "beskrivning": "Uttryckliga, smala undantag från styrkontraktet zeus-governance-v2 (governance.v1.json). Filen ligger bredvid kontraktet och ändrar inte dess bytes: kontraktets sha256 är bunden i databasen (zeus_styrkontrakt, zeus_vaxel_styrkontrakt_guard), i växeln (GOVERNANCE_SHA256) och i varje uppdrags stämpel, och en ändring av själva filen är en ny kontraktsversion som kräver oberoende granskning och Tobias beslut. Allt som inte står här gäller utan undantag.",
+  "styrkontrakt": {
+    "version": "zeus-governance-v2",
+    "sha256": "9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd"
+  },
+  "undantag": [
+    {
+      "id": "jev_typat_beslut",
+      "regel": "models.must_receive_governance_contract",
+      "provider": "jev",
+      "klass": "typat_beslut",
+      "styrkontraktet_levereras": false,
+      "beslut": "Tobias Jev-profil 2026-11-06 (docs/specs/MODELLROLLER.md avsnitt 4c): Jev är bara för typade beslut, aldrig validering eller kod. Undantaget godkänt av Tobias i chatten 2026-11-06: \"580 skriv in undantaget\".",
+      "varfor": "Jev (TypeSafe AI, POST /v1/systemone) är ingen chattmodell: den tar en kontext och frågor med slutna värdelistor och returnerar bara ett val per fråga. Den kan varken ta emot eller följa styrkontraktet och kan inte flagga överträdelser. Växeln skickar därför bara modell, kontext och frågor.",
+      "villkor": [
+        "gäller bara leverantören jev i klassen typat_beslut; jev får inte stå i någon annan klass (zeus_jev_typat_beslut_guard, 247)",
+        "svaret måste vara ren JSON som stämmer exakt mot anroparens beslutsschema, annars blir det fel och inget skickas vidare",
+        "varje loggrad bär undantaget i stället för stämpeln, så att det syns att styrkontraktet inte levererades"
+      ],
+      "loggrad": {
+        "tabell": "zeus_vaxel_log",
+        "styrkontrakt_undantag": "jev_typat_beslut",
+        "styrkontrakt_version": null,
+        "styrkontrakt_sha256": null
+      },
+      "migration": "247"
+    }
+  ]
+}

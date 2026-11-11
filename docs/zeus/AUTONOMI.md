@@ -1,6 +1,8 @@
 # Zeus autonomi: vem beslutar vad
 
-Beslutad av: Tobias Carneteg, 2026-11-05.
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
+Beslutad av: Tobias Carneteg, 2026-11-05. Kompletterad 2026-11-06 med avsnittet "Bygg framåt".
 Gäller från: den dag dokumentet mergas till main.
 Status: överordnad styrregel. Den gäller före `docs/zeus/UPPDRAG.md`, `docs/ZEUS-UPPDRAG.md`, `docs/PLAN.md`,
 `docs/specs/MULTIPROJEKT.md`, `docs/BOARD_OS.md`, `docs/SAMARBETE.md` och äldre instruktioner där de säger emot
@@ -35,11 +37,12 @@ riskklasserna A–D i `PLAN.md`. Där de krockar gäller beslutsklassen här.
 ### BK-A: Själv
 
 Allt internt, inom de tak som gäller:
-- planer, faserna Idé → Validering → Bygge, budget inom cellens och planens ram, modellval, tid, dela en order och
-  kör igen;
+- planer, faserna Idé → Validering → Bygge, budget inom totaltaket (sedan 252 finns inga tak per order, plan eller
+  körning), modellval, tid, dela en order och kör igen;
 - merge och drift av ändringar som inte är destruktiva, med villkoren nedan;
 - SQL i drift som inte är destruktiv, och flaggor och inställningar, utom de som hör till BK-C (totaltaket,
-  nödstoppet, skyddsreglerna F36, ägarspärrarna, skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning);
+  nödstoppet, skyddsreglerna F36, ägarspärrarna, skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`)
+  och larmet om takten (`zeus.takt_larm_sek_per_timme`));
 - Vercel-byggen av Zeus egna sidor (`admin/`, `sites-admin/`);
 - att starta och stoppa interna projekt.
 
@@ -57,15 +60,13 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 - `docs/zeus/AUTONOMI.md`, `CLAUDE.md`, `.claude/` och `docs/SAMARBETE.md`;
 - kontrakten i `contracts/` som rör rättigheter, budget eller säkerhet;
 - hantering av hemligheter och nycklar;
-- migrationer och inställningar som ändrar budgetspärrar, totaltaket, skyddsreglerna F36, nödstoppet, ägarspärrarna
-  (057, 059), RLS och auth, eller skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
+- migrationer och inställningar som ändrar budgetspärrar: budgetspärrarna och taket per körning är borttagna utom
+  totaltaket (Tobias 2026-11-06, migration 252), och att ändra totaltaket, skyddet mot loopar (eskaleringstrappan,
+  `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) eller nödstoppet, eller att återinföra
+  ett småtak, är fortfarande BK-C; likaså skyddsreglerna F36, ägarspärrarna (057, 059), RLS och auth;
 - grindkoden: `scripts/merge_vakt.py`, `scripts/agarbeslut_verkstall.py`, `cloud/sjalvbygge.py`, `cloud/sjalvvakt.py`,
   `cloud/github_app.py`, `cloud_runtime.py` och eskaleringskoden i `worker_v1_2.py` (`eskalera` och anropet till
   `zeus_eskalera`);
-- driftflödet för migrationer (fas 2, steg 6): `scripts/drift_klassa.py`, `scripts/zeus_drift.py`,
-  `scripts/drift_lint.py`, `.github/workflows/zeus-drift-lint.yml`,
-  `supabase/advisors_baslinje.json`, `.github/workflows/zeus-drift.yml`, beskrivningen `docs/zeus/DRIFT.md` och
-  deras prov (`tests/test_drift_klassa.py`, `tests/test_zeus_drift.py`);
 - larmen i 217, `zeus_ddl_vakt` (händelsetriggern) och `zeus_merge_vakt` (pg_cron-jobbet `zeus-merge-vakt`,
   `.github/workflows/zeus-merge-vakt.yml`), och varje migration eller inställning som kan stänga av, ta bort eller
   försvaga dem;
@@ -73,12 +74,13 @@ ett flöde i Kommandobryggan, inte i beslutskön.
   `docs/zeus/UPPDRAG.md` och `docs/BESLUTSKO.md`;
 - destruktiv SQL.
 
-Namnen `bygge.zeus_samma_fel_max` och `zeus.takt_larm_sek_per_timme` är planerade inställningar (235). Tills de finns
-gäller samma sak för de spärrar som finns i dag:
-- skyddet mot loopar: `zeus_eskalera` (061) och `attempts` i `contracts/zeus/governance.v1.json` (högst två försök,
-  två leverantörsanrop per begäran och två kvalitetsrevisioner, sedan eskalering);
-- taket per körning: `zeus_forsok_tak` (203, 205), som sätter taket för ett försök till 1,5 × prognosen, minst
-  golvet och aldrig mer än det som är kvar, och inställningen `bygge.order_max_sek` (212, 100 kr per order).
+`zeus.takt_larm_sek_per_timme` finns från migration 252; `bygge.zeus_samma_fel_max` är en planerad inställning (235).
+Tills den finns gäller samma sak för de spärrar som finns i dag:
+- skyddet mot loopar: `zeus_eskalera` (061), `attempts` i `contracts/zeus/governance.v1.json` (högst två försök,
+  två leverantörsanrop per begäran och två kvalitetsrevisioner, sedan eskalering), eskaleringstrappan i
+  förbedömningen (203: samma fel två gånger på olika nivåer stoppar) och tids- och stegtaket per försök.
+Taket per körning i kronor (`zeus_forsok_tak`, 203/205/207/245) och `bygge.order_max_sek` (212) stoppar inte längre
+sedan 252: försöket har inget kostnadstak, och `bygge.order_max_sek` avgör bara om en order körs ensam i projektet.
 
 ### BK-B: Första gången
 
@@ -102,25 +104,107 @@ ny kategori ger en ny BK-B-fråga.
   (punkt 3, "Inte destruktiv", under "Driftsättning av mergade migrationer", och "Bindande SQL-villkor"). Undantag:
   prov som rullas tillbaka, och ändrat värde på en inställningsrad som loggas i `zeus_sjalvandring` med det gamla
   värdet och kan ångras. Undantaget för inställningar gäller inte inställningarna i BK-C;
-  I driftflödet `zeus-drift` (`docs/zeus/DRIFT.md`) är `delete` i en funktionskropp BK-C. `update` i en ny eller
-  ersatt funktion, även security definer, på en tabell som inte är skyddad är BK-A, utom i en triggerfunktion;
 - pengar som lämnar Tobias konto: utbetalningar, återbetalningar, överföringar och bokföring;
-- att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) och taket per körning;
+- att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`) eller larmet om takten (`zeus.takt_larm_sek_per_timme`), och att återinföra ett tak per order, plan eller körning (borttagna i 252);
 - juridik utöver avtal och villkor;
 - nödstopp;
-- att höja totaltaket för projekten (2 500 kr i månaden, `budget.manadstak_totalt_sek`, 177). Det är Tobias ram,
+- att ändra totaltaket (10 000 kr i månaden sedan Tobias beslut 2026-11-06, `budget.manadstak_totalt_sek`, 177 och 255), det enda penningtaket. Det är Tobias ram,
   och Zeus fördelar fritt inom den;
 - merge av en ändring i C-listan.
 
+## Bygg framåt (Tobias 2026-11-06)
+
+Tobias uppdrag:
+
+> "Hjälp mig få Zeus att självständigt förstå, bygga och färdigställa projekten. Identifiera vad som hindrar
+> framdriften och lös det. Låt osäkerheter bli undersöknings- och bygguppgifter. Kontrollera resultaten löpande och
+> involvera mig när ett viktigt beslut verkligen behövs."
+
+Grundregeln:
+
+> "Avsaknad av bevis ska normalt bli en arbetsuppgift, inte ett avslag. Underkännande hör hemma när en leverans
+> faktiskt missar ett konkret krav eller en kontroll visar ett fel."
+
+### Läge och vad Zeus gör
+
+| Läge | Vad Zeus gör |
+|---|---|
+| Kundnyttan eller betalningsviljan är ännu oprövad | Bygg enligt den beslutade inriktningen och skapa möjlighet att lära av användningen. |
+| Oklart vilken teknisk lösning som fungerar bäst | Undersök, välj en rimlig väg och prova. Byt väg om den misslyckas. |
+| En funktion är beskriven men inte färdigdefinierad | Konkretisera den utifrån projektets mål. Fråga Tobias när olika tolkningar innebär väsentligt olika produkter. |
+| Tester saknas för något som ännu inte byggts | Bygg funktionen och verifiera den som en del av leveransen. |
+| Något är byggt men fungerar inte | Felsök och rätta. Återför arbetet till utförande. |
+| Något påstås vara färdigt | Kontrollera att det faktiskt fungerar innan det rapporteras som klart. |
+
+### Principerna
+
+- **Bygg mot målbilden.** Behåll bredden och bryt ned den i genomförbara leveranser.
+- **Hantera osäkerhet under arbetet.** Dokumentera viktiga antaganden kort och fortsätt inom mandatet.
+- **Lös hinder aktivt.** Utred, prova alternativ och ta hjälp av andra modeller.
+- **Fråga vid betydande vägval.** Tobias avgör ändrad inriktning, inte tekniska detaljval.
+- **Verifiera proportionerligt.** Kontrollen ska hjälpa leveransen framåt och motsvara ändringens risk.
+- **Rapportera ärligt.** Vad som fungerar, vad som fortfarande utvecklas och nästa steg.
+
+### Reglerna
+
+1. **Underkännande.** En granskare säger normalt NACK bara med ett konkret krav som inte är uppfyllt eller en kontroll
+   som visar fel. NACK:en namnger kravet eller kontrollen. Saknade bevis eller osäkerhet blir normalt en uppgift, inte
+   ett NACK. Saknade bevis hindrar ACK och "klar" tills uppgiften är gjord.
+2. **Saknade tester.** Saknas tester blir det en uppgift för byggaren i samma order, inte ett underkännande.
+3. **Granskningens djup följer beslutsklassen.**
+   - BK-A: grön CI och en oberoende granskare (villkoren för merge ovan).
+   - BK-B: som BK-A, plus att en människa granskar och godkänner.
+   - BK-C: full granskning, det vill säga grön CI, en oberoende granskare från en annan leverantör som går igenom
+     varje ändrad rad mot kraven och risken, och en människa som godkänner exakt den head som mergas.
+4. **Samma fel två gånger.** Ordern stoppas som förut. Nästa steg är exakt en undersökningsorder med en annan väg
+   eller en annan modell, inte en fråga till Tobias. Undersökningsordern omfattas själv av försöken (`attempts` i
+   `contracts/zeus/governance.v1.json`), eskaleringstrappan och taken. Misslyckas den går frågan till Tobias.
+   Spärrarna ändras inte av detta. Källa: Tobias 2026-11-06, "Lös hinder aktivt: utred, prova alternativ och ta hjälp
+   av andra modeller" och "Sluta kedjan så att avslutade eller misslyckade uppdrag automatiskt leder till rätt nästa
+   åtgärd", och samma dag hans ja till planens steg "samma fel två gånger → undersökningsuppdrag före fråga". Tobias
+   bekräftade också regeln i chatten samma dag ("no, you are right"): exakt en undersökningsorder inom försöken,
+   trappan och taken, och först om den misslyckas får han frågan. Regeln gäller i drift först när migration 251 är i
+   drift; tills dess stoppar förbedömningen (203) och frågar som förut.
+5. **Frågor till Tobias.** Zeus frågar bara om det som är BK-B eller BK-C och om tolkningar som ger väsentligt olika
+   produkter. Övriga tekniska val gör Zeus själv.
+6. **"Klar".** Något får kallas klart först när det är verifierat på den levererade versionen (exakt head eller det
+   som faktiskt är i drift).
+7. **Rapporter.** Varje rapport har tre delar: fungerar, under utveckling, nästa steg.
+
+Beslutsklasserna, C-listan och säkerhetsräckena ovan och nedan gäller oförändrade.
+
 ## Zeus egen cell har inget penningtak
 
-Totaltaket på 2 500 kr och de andra penningtaken gäller projekten. Zeus egen cell har inget tak, enligt Tobias
-beslut 2026-11-05. Det genomförs i migration 235 (planerad). För Zeus egen cell finns bara detta kvar:
-- skydd mot loopar (eskaleringstrappan, högst två försök och stopp vid samma fel);
-- larm om takten, 500 kr per timme. Larmet är bara ett meddelande och stoppar inget;
-- nödstoppet.
+Tobias beslut 2026-11-05 (migration 235, planerad) är att Zeus egen cell inte har något penningtak alls. Migration
+252, i drift sedan 2026-11-07, tar bort småtaken för alla projekt (nedan) men håller Zeus egen cell under totaltaket på
+10 000 kr, tills Tobias beslutar annat.
 
-Fram till dess att 235 är i drift ligger de nuvarande spärrarna för arbetsytan zeus kvar i databasen.
+**Ändrat 2026-11-06: inga småtak för något projekt.** Tobias: "Remove per-order, per-plan and per-run caps and the
+budget questions for all projects (like Zeus's own cell already has). Keep one monthly total as the only ceiling, the
+endless-loop guard, the rate alarm (500 kr/hour) and the emergency stop. Zeus never stops for budget below the monthly
+total." Det genomfördes i migration 252, i drift sedan 2026-11-07 kl. 07:12 svensk tid (`zeus-drift-godkand` run
+42345766521 med Tobias ja i `supabase/migrations/DRIFT_JA.json`; kvitto `docs/reviews/MIGRATION-252-DRIFT-2026-11-07.md`).
+252 ersätter 235:s penningdel. Funktionerna som räknade ett småtak svarar nu med värdet `zeus_obegransad_sek()`, så
+att varje befintlig jämförelse släpper ordern; kolumner, inställningar och historik står kvar. Ordrar som redan hade
+stoppats på ett småtak körs igen av svepet utan höjning, en gång per order, och väntande budgetfrågor om dem blir
+inaktuella. Borta för alla projekt, även Zeus egen cell: budgeten per order, per plan och per cell (mandatets byggbudget,
+`sjalvbygge.budget_sek`), taket per körning i kronor, uppdragets budget i växeln, arbetsytornas månadsbudget i växeln,
+modellernas månadstak och budgetfrågorna. Delgränserna `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara
+information. Kvar:
+- totaltaket, 10 000 kr i månaden (`budget.manadstak_totalt_sek`), det enda penningtaket, för all förbrukning och även
+  för Zeus egen cell. Molnets kostnad (avslutade körningar i månaden, och begärda eller startade körningar med sitt
+  värsta fall) räknas in i totalen (`zeus_budget_global_total`), så varje grind som prövar taket räknar den. Om Zeus
+  egen cell ska stå utanför totaltaket (beslutet 2026-11-05) avgör Tobias;
+- skydd mot loopar (eskaleringstrappan, högst två försök och stopp vid samma fel, tids- och stegtaket per försök);
+- larm om takten, 500 kr per timme (`zeus.takt_larm_sek_per_timme`). Larmet är bara ett meddelande och stoppar inget;
+- nödstoppet;
+- att varje anrop reserveras och avräknas i växeln, med klassens tokentak som tekniskt tak för ett anrop;
+- Board OS köpspärr för köp (pengar som lämnar Tobias konto, klass C) och de små taken utanför byggvägen (idéanalysens
+  tak per idé, 128, v5-kedjan, 167, och modulernas arbetsytebudget); de rör inte byggordrar och ändrades inte av 252.
+
+**Beslut 2026-11-07 (Tobias): totaltaket står kvar på 10 000 kr i månaden** (migration 255). Inom det har
+Codex-ordrarna #603 och #610 tillsammans en egen ram på högst 2 500 kr, och den första piloten, i projektet
+Polymorphic, högst cirka 300 kr. Att höja totaltaket är fortfarande klass C.
 
 Zeus egen cell går aldrig till marknaden: den har inga faser efter Bygge och visas som självbygge, inte som projekt
 (Tobias 2026-11-05).
@@ -134,9 +218,8 @@ Beslutskön får bara frågor i BK-B och BK-C. En BK-A-fråga i kön räknas som
 
 ## Säkerhetsräcken som finns kvar
 
-- **Taken.** För projekten ligger totaltaket, cellens och planens budget, taket per körning och arbetsytornas tak
-  kvar som spärrar i databasen. Zeus höjer en projektbudget bara inom den ram som ligger ovanför. Zeus egen cell har
-  inget penningtak, men skyddet mot loopar, larmet om takten och nödstoppet finns kvar (se ovan).
+- **Taken.** Totaltaket är det enda penningtaket och ligger som spärr i databasen (252, i drift sedan 2026-11-07).
+  Skyddet mot loopar, larmet om takten och nödstoppet finns kvar för alla (se ovan).
 - **Skyddsreglerna F36** (203) på ordern, byggarens kommandon och leveransen. En träff stoppar som förut.
 - **Allt kan ångras.** Varje självändring loggas i `zeus_sjalvandring` och kan ångras. Försämras utfallet backar Zeus
   själv.
@@ -165,7 +248,8 @@ senare fas utan ett migrationsnummer än.
 | "Dela" en order | 210 | BK-A | 232 (planerad) |
 | Tidsestimat inom taket | 207, 224 | BK-A | 232 (planerad) |
 | Öppna BK-A-frågor i beslutskön | 183 | BK-A | 232 (planerad) |
-| Penningtaket för arbetsytan zeus | 146, 177 | BK-A (inget tak) | 235 (planerad) |
+| Penningtaket för arbetsytan zeus | 146, 177 | BK-A (inget småtak; totaltaket gäller) | 252 (i drift 2026-11-07); 235 (planerad) |
+| Taken per order, plan, cell, körning, uppdrag och arbetsyta, modellernas månadstak och budgetfrågorna | 055, 146, 201, 203, 205, 207, 212, 229, 245 | borttagna utom totaltaket | 252 (i drift 2026-11-07) |
 | Merge av Zeus egen kod (`merge_pr`, `automerge: False`) | 183, 211 | BK-A med villkoren ovan | fas 2, verkställaren (inte numrerad) |
 | Larmet `merge_vakt` vid merge utan `merge_pr`-fråga | 217 | BK-A (larmet kvitteras med "Zeus beslutade") | fas 2: larmet ändras så att en BK-A-merge inte larmar (inte numrerad) |
 | Drift av icke-destruktiv migration (`drift_migration`) | 183 | BK-A | fas 2, `zeus-drift.yml` (inte numrerad) |
@@ -185,7 +269,7 @@ senare fas utan ett migrationsnummer än.
 | Destruktiv SQL (SQL-villkoret) | ZEUS-UPPDRAG | BK-C | ingen ändring |
 | Utbetalningar, överföringar och bokföring | 083, PLAN (Bokföringsunderlag) | BK-C | ingen ändring |
 | Nödstopp | – | BK-C | ingen ändring |
-| Totaltaket för projekten (`budget.manadstak_totalt_sek`) | 146, 177 | BK-C | ingen ändring |
+| Totaltaket för projekten (`budget.manadstak_totalt_sek`) | 146, 177, 255 | BK-C | ingen ändring |
 | Merge av filer i C-listan | – | BK-C | ingen ändring |
 
 Migration 059 ändras inte i fas 0. Fas 0 ändrar bara dokument. Triggrarna i 059 ändras i en migration i fas 1, som

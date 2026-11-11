@@ -7,6 +7,7 @@ scheduled infrastructure workflow is explicitly classified here but remains
 owned and reviewed by its separate provisioning contract.
 """
 from pathlib import Path
+import hashlib
 import re
 import unittest
 from tempfile import TemporaryDirectory
@@ -30,7 +31,15 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-agentaktivitet.yml",
     ".github/workflows/zeus-qodo-tester.yml",
     ".github/workflows/zeus-forhandsvisning.yml",
-    ".github/workflows/zeus-drift.yml",
+    ".github/workflows/zeus-drift-godkand.yml",
+    # Separate protected environment and short-lived OIDC, with no database secrets.
+    ".github/workflows/zeus-readback.yml",
+    # Approved release only; environment setup and flag setting use separate jobs.
+    ".github/workflows/zeus-readback-activate.yml",
+    ".github/workflows/zeus-readback-stage.yml",
+    # Separate spending OIDC audience, main/manual only; no model/database key in CI.
+    # Candidate activation requires owner decision; exact source locked below.
+    ".github/workflows/zeus-kimi-review.yml",
 })
 SECRET_USAGE = re.compile(
     r"\$\{\{(?:(?!\}\}).)*\bsecrets\b(?:(?!\}\}).)*\}\}",
@@ -214,6 +223,42 @@ class WorkflowCredentialDiscovery(unittest.TestCase):
         )
         self.assertNotIn("environment: zeus-cloud", workflow_sources()[preview])
         self.assertIn(preview, CREDENTIAL_WORKFLOWS)
+
+    def test_readback_identity_has_a_separate_environment_and_no_database_key(self):
+        source = workflow_sources()[".github/workflows/zeus-readback.yml"]
+        self.assertRegex(source, r"(?m)^    environment: zeus-readback$")
+        self.assertIn("github.ref == 'refs/heads/main'", source)
+        self.assertIn("github.repository == 'Carneteg/Project-Zeus'", source)
+        self.assertRegex(source, r"(?m)^  id-token: write$")
+        self.assertRegex(source, r"(?m)^  contents: read$")
+        self.assertIn("persist-credentials: false", source)
+        self.assertNotRegex(source, SECRET_USAGE)
+        self.assertNotRegex(source, SECRET_INHERIT)
+        self.assertNotIn("zeus-cloud", source)
+        self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", source)
+        for action in re.findall(r"(?m)^      - uses: (\S+)$", source):
+            self.assertRegex(action, r"^[\w/-]+@[a-f0-9]{40}$")
+
+    def test_kimi_identity_is_exactly_inventoried_without_server_credentials(self):
+        source = workflow_sources()[".github/workflows/zeus-kimi-review.yml"]
+        raw = source.encode("utf-8")
+        def blob(data):
+            return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+        expected = "abc268a137d69f38fbff8d3725f0d4d5d26070a0"
+        self.assertEqual(blob(raw), expected)
+        for mutation in (b"\nTOKEN: ${{ secrets.NEW_TOKEN }}\n", b"\npermissions: write-all\n"):
+            self.assertNotEqual(blob(raw + mutation), expected)
+        self.assertRegex(source, r"(?m)^    environment: zeus-readback$")
+        self.assertIn("github.ref == 'refs/heads/main'", source)
+        self.assertIn("github.actor == 'Carneteg'", source)
+        self.assertIn("github.run_attempt == 1", source)
+        self.assertNotRegex(source, SECRET_USAGE)
+        self.assertNotRegex(source, SECRET_INHERIT)
+        self.assertNotIn("zeus-cloud", source)
+        self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", source)
+        self.assertNotIn("pull_request_target", source)
+        self.assertNotIn("schedule:", source)
+        self.assertIn("ref: ${{ github.sha }}", source)
 
 
 if __name__ == "__main__":

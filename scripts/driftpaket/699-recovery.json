@@ -1,0 +1,33 @@
+{
+  "candidate_head": "98a042082ce5f829d4a88d57c46050bb3833ac41",
+  "project_ref": "zxxxmxrhvhxpvgqebqhb",
+  "production_applied": false,
+  "requires_fresh_baseline": true,
+  "derived_after_states": "isolated replay of maintenance-fenced scoped selftest candidates; no production installation",
+  "steps": {
+    "278": {
+      "file": "scripts/driftpaket/recovery_278.sql",
+      "sha256": "a6b67752613f8b64230829567c997febe655ff56075df3e230f391a0d37d84c5",
+      "before_sha256": "d6f44bc3bc501de59ecdcd7e5b5068483485849fdd9e2421b22742a616f8d886",
+      "after_sha256": "19dec99617f9b8a0e707cd5ac12a491d30a434d68b14c372b90604e0c97b023d"
+    },
+    "279": {
+      "file": "scripts/driftpaket/recovery_279.sql",
+      "sha256": "948db66efad1b0a7afeb16fd52e3f6b8bc62b91b5c10afdadea77a0fd76931b6",
+      "before_sha256": "19dec99617f9b8a0e707cd5ac12a491d30a434d68b14c372b90604e0c97b023d",
+      "after_sha256": "bcaa39e4ffe972a1d549c08f98d5438ea420df2859881949ee207f231c9c33d9"
+    },
+    "280": {
+      "file": "scripts/driftpaket/recovery_280.sql",
+      "sha256": "ed86fb1ad81c738c6145a9630401985b6525ed918f3ddf1b29dadd3008c41f4b",
+      "before_sha256": "bcaa39e4ffe972a1d549c08f98d5438ea420df2859881949ee207f231c9c33d9",
+      "after_sha256": "43de6fdff422e35290b6891fc968b82700bfae5a60d0b85590ccddb2d3d2130f"
+    },
+    "281": {
+      "file": "scripts/driftpaket/recovery_281.sql",
+      "sha256": "0bf072c47bfd2efb1e67aceb37c72a2e32e4b6febc9055f3550896883a4ac884",
+      "before_sha256": "43de6fdff422e35290b6891fc968b82700bfae5a60d0b85590ccddb2d3d2130f",
+      "after_sha256": "dd515f97933e1467b8af4af50e320440798089a9f251b9f63b7953fe738a158b"
+    }
+  }
+}
