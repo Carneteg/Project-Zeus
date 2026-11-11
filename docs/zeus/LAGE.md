@@ -1,5 +1,19 @@
 # Läget och planen för Zeus
 
+## 294 och 295 i drift; självtestet för 294 behöver följa med (297) — 2026-11-11
+
+294 och 295 installerades 20:32 CET (zeus-drift-godkand run 43088003179), på
+Tobias två ja. Avläst i drift: de fyra startkorten i `projekt` är borta,
+reservationsvakten och startvägen har parets lås, och jobbet går igen med
+molnvillkoret. Första körningen 20:45 CET lade inga kort. Molnet är av.
+
+**Fel som följde med:** `zeus_selftest_startvag_paus_294` kräver att jobbet är
+pausat, och 295 slog på det igen. Självtestet ger därför 2/3 i drift. Det är
+testet som är fel, inte driften. Migration 297 ersätter bara självtestet.
+
+**Inte gjort:** 297 är inte installerad och har inget installations-ja.
+Nattens självtest blir rött på den raden tills den är inne.
+
 ## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
 
 Tobias: "lös detta: Samlat slutkvitto och status för 287, 555 och 556".
