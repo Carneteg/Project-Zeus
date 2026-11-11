@@ -1,14 +1,15 @@
 """Deploy av edge functions efter merge (fas 2 steg 7, AUTONOMI.md: "Deploy av edge functions").
 
-Filen är grindkod i C-listan (AUTONOMI.md): den körs med SUPABASE_ACCESS_TOKEN och avgör vad som når drift.
+Filen är grindkod i C-listan (AUTONOMI.md): den körs med SUPABASE_EDGE_DEPLOY_TOKEN (som SUPABASE_ACCESS_TOKEN för
+CLI:t) och avgör vad som når drift.
 Den körs alltid som `python3 -I scripts/edge_deploy.py ...` med systemets python och bara standardbiblioteket,
 så att en fil i scripts/ (till exempel json.py) inte kan ta över en import.
 
 Körs av .github/workflows/zeus-edge-deploy.yml i tre jobb:
 
-  planera    (miljön zeus-drift)  vilka funktioner som ska deployas, vid vilken commit
+  planera    (miljön zeus-edge-deploy)  vilka funktioner som ska deployas, vid vilken commit
   testa      (utan hemligheter)   deno check och deno test vid commiten, med låsfilen supabase/functions/deno.lock
-  driftsatt  (miljön zeus-drift)  räknar om planen, läser bara grönt/rött från testa, deployar, kontrollerar,
+  driftsatt  (miljön zeus-edge-deploy)  räknar om planen, läser bara grönt/rött från testa, deployar, kontrollerar,
                                    återställer, larmar och skriver kvitto
 
 Vilka funktioner:
@@ -17,7 +18,7 @@ Vilka funktioner:
   _shared/vertex.ts eller nyckelkontroll/kontroll.ts). Det är de filer som deployas; tester och kraver.json
   ingår inte. En funktion vars importer inte kan följas räknas som ändrad och stoppas med orsaken; de andra
   planeras som vanligt. Saknas before används läget nedan.
-- schema var 30:e minut och workflow_run från zeus-drift.yml: varje funktion vars senaste ändring på main är
+- schema var 30:e minut och workflow_run från zeus-drift-godkand.yml: varje funktion vars senaste ändring på main är
   nyare än funktionens updated_at i drift.
 - workflow_dispatch: funktion och commit är valfria. Commiten måste finnas i mains historik.
 
@@ -158,6 +159,10 @@ MODELLNYCKLAR = frozenset({"anthropic", "openai", "mistral", "gemini_vertex_eu",
 # bara innehåller modelleverantörer.
 TILLATNA_DYNAMISKA_NYCKLAR = frozenset({(FUNKTIONER + "/vaxel/index.ts", "route.provider")})
 NYCKELFUNKTION = re.compile(r"\bzeus_(?:edge|vaxel)_read_secret\w*")
+# Nyckelfunktioner som bara läser en modellnyckel med slaget i p_kind (prövas mot MODELLNYCKLAR nedan).
+# zeus_edge_read_secret_bunden (279) läser samma slag genom zeus_edge_read_secret, bundet till den verifierade
+# nyckelversionen (#557, 2026-11-11). Alla andra nyckelfunktioner ger BK-C.
+GRANSKADE_NYCKELFUNKTIONER = frozenset({"zeus_edge_read_secret", "zeus_edge_read_secret_bunden"})
 NYCKELSLAG = re.compile(r"\bp_kind\s*:\s*([^,}\)\n]+)")
 MANNISKA_VARDAR = re.compile(
     r"(?i)instantly\.ai|stripe\.com|resend\.com|sendgrid\.(?:com|net)|mailgun\.(?:org|net|com)|postmarkapp\.com|"
@@ -406,7 +411,7 @@ def statisk_klass(texter):
         spann = kommentarer(text)
         anrop = [m for m in NYCKELFUNKTION.finditer(text) if kodrad(text, m.start(), spann)]
         if anrop:
-            if any(m.group(0) != "zeus_edge_read_secret" for m in anrop):
+            if any(m.group(0) not in GRANSKADE_NYCKELFUNKTIONER for m in anrop):
                 nivå = "C"
                 orsaker.append("%s läser nycklar med %s" % (sokvag, ", ".join(sorted({m.group(0) for m in anrop}))))
             slag = [v.strip() for v in NYCKELSLAG.findall(text)]

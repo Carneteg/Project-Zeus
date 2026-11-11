@@ -3,13 +3,19 @@ name: Zeus edge-deploy
 # Fas 2, steg 7 (Tobias 2026-11-05): edge functions deployas efter merge utan människa. AUTONOMI.md: "Deploy av
 # edge functions" är BK-A. Allt görs av scripts/edge_deploy.py; reglerna står i dess modultext.
 #
-# - Startar när main ändrar supabase/functions/**, när zeus-drift.yml har kört (en migration som en funktion
-#   väntade på kan då vara i drift), var 30:e minut som reserv, och för hand (valfri funktion och commit,
+# - Styrd aktivering (#557, 2026-11-11): workflowet gör ingenting förrän Tobias sätter repo-variabeln
+#   ZEUS_EDGE_DEPLOY till pa. Utan den hoppas varje jobb över, och ingen hemlighet läses. Skriptet kräver dessutom
+#   att migration 239 är i drift.
+# - Startar när main ändrar supabase/functions/**, när zeus-drift-godkand.yml har kört (en migration som en
+#   funktion väntade på kan då vara i drift), var 30:e minut som reserv, och för hand (valfri funktion och commit,
 #   för återställning).
 # - En körning åt gången (concurrency), bara på main.
-# - planera och driftsatt körs i miljön zeus-drift (bara main) med den enda hemligheten SUPABASE_ACCESS_TOKEN,
-#   bara i sista steget. testa (deno check och deno test) körs utan hemligheter. Nyckeln maskeras och skrivs
-#   aldrig ut; skalets kommandospårning slås aldrig på.
+# - Egen nyckel (#557, 2026-11-11): planera och driftsatt körs i miljön zeus-edge-deploy (bara main) med den enda
+#   hemligheten SUPABASE_EDGE_DEPLOY_TOKEN, bara i sista steget, som SUPABASE_ACCESS_TOKEN för CLI:t. Nyckeln delas
+#   inte med migrationsdriften (zeus-drift) och kan dras in för sig. testa (deno check och deno test) körs utan
+#   hemligheter och utan miljö. Nyckeln maskeras och skrivs aldrig ut; skalets kommandospårning slås aldrig på.
+# - Ingen PR-kod körs med nyckeln: alla jobb checkar ut github.sha på main, och workflowet har ingen pull_request-
+#   trigger. En återställning (workflow_dispatch med commit) deployar bara en commit i mains historik.
 # - Deno och Supabase CLI är låsta till version och sha256; testernas beroenden till supabase/functions/deno.lock.
 # - Skriptet körs med systemets python som `python3 -I` (bara standardbiblioteket; inget i scripts/ kan ta över
 #   en import). scripts/edge_deploy.py och kraver.json står i C-listan i docs/zeus/AUTONOMI.md.
@@ -20,7 +26,7 @@ on:
     paths:
       - 'supabase/functions/**'
   workflow_run:
-    workflows: ['Zeus drift (mergade migrationer)']
+    workflows: ['Zeus drift efter godkännande']
     types: [completed]
     branches: [main]
   schedule:
@@ -47,10 +53,10 @@ concurrency:
 
 jobs:
   planera:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.ZEUS_EDGE_DEPLOY == 'pa'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: zeus-drift
+    environment: zeus-edge-deploy
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
     steps:
@@ -67,7 +73,7 @@ jobs:
           EDGE_EFTER: ${{ github.sha }}
           EDGE_FUNKTION: ${{ inputs.funktion }}
           EDGE_COMMIT: ${{ inputs.commit }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_EDGE_DEPLOY_TOKEN }}
         run: /usr/bin/python3 -I scripts/edge_deploy.py planera
 
   testa:
@@ -99,10 +105,10 @@ jobs:
 
   driftsatt:
     needs: [planera, testa]
-    if: ${{ !cancelled() && needs.testa.outputs.resultat != '' && needs.testa.outputs.resultat != '[]' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && vars.ZEUS_EDGE_DEPLOY == 'pa' && needs.testa.outputs.resultat != '' && needs.testa.outputs.resultat != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: zeus-drift
+    environment: zeus-edge-deploy
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -126,5 +132,5 @@ jobs:
           EDGE_FUNKTION: ${{ inputs.funktion }}
           EDGE_COMMIT: ${{ inputs.commit }}
           EDGE_RESULTAT: ${{ needs.testa.outputs.resultat }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_EDGE_DEPLOY_TOKEN }}
         run: /usr/bin/python3 -I scripts/edge_deploy.py driftsatt

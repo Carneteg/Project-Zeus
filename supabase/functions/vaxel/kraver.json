@@ -1,6 +1,6 @@
 {
-  "kommentar": "Läser och skriver växelns tabeller (167, 209), klassen las-stor (223) och leverantörerna deepseek och xiaomi_mimo (225). OPTIONS ger 405 utan anrop.",
-  "migrationer": ["167", "209", "223", "225"],
+  "kommentar": "Läser och skriver växelns tabeller (167, 209), klassen las-stor (223), leverantörerna deepseek och xiaomi_mimo (225), modellanslutningens prov (273) och den versionsbundna nyckelläsningen zeus_edge_read_secret_bunden (279). OPTIONS ger 405 utan anrop.",
+  "migrationer": ["167", "209", "223", "225", "273", "279"],
   "verify_jwt": false,
   "rokprov": {"metod": "OPTIONS", "status": 405}
 }

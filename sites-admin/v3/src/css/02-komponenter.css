@@ -18,6 +18,8 @@
 .beslut .huvud{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--kant)}
 .beslut .huvud .nar{margin-left:auto;font-size:13px;color:var(--dampad)}
 .beslut .kropp{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.beslut .beslut-samman{margin:0;overflow-wrap:anywhere}.beslut .beslut-samman .chip.dom{margin-right:4px;vertical-align:1px}
+.chip.dom-kor{background:var(--yta-2);color:var(--ok)}.beslut-fulltext{white-space:pre-line;overflow-wrap:anywhere}
 .beslut h2{margin:0;font-size:18px}.beslut p{margin:0;line-height:1.5}
 .beslut textarea{min-height:60px;padding:10px 12px}
 .beslut .ja{background:var(--projekt);border-color:var(--projekt);color:#fff;font-weight:600}
@@ -261,7 +263,8 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 .arb-huvud{border-top:3px solid var(--projekt)}.arb-huvud .rad h2{margin:0}
 .arb-fakta{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
 .arb-fakta dt{font-size:12px;color:var(--dampad)}.arb-fakta dd{margin:2px 0 0}
-.arb-nu{background:var(--projekt-bg);border-radius:var(--radie-s);padding:8px 12px;font-size:14px}
+.arb-nu{background:var(--yta-2);border-radius:var(--radie-s);padding:8px 12px;font-size:14px}
+.arb-nu-pagar{background:var(--projekt-bg)}.arb-nu-vantar{background:var(--du-bg)}.arb-nu-stopp{background:var(--fel-bg)}
 .arb-flikar{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--kant);margin-bottom:10px}
 .arb-flikar button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px;min-height:40px;margin-bottom:-1px;color:var(--dampad);font-weight:500}
 .arb-flikar button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--projekt);font-weight:600}
@@ -395,3 +398,14 @@ a.karta-del:hover,a.karta-del:focus-visible{border-color:var(--lank)}
 .karta-svar .rad{gap:8px}
 .karta-panel .karta-svar{border-top:1px solid var(--kant);padding-top:8px}
 .karta-svar-hint{font-size:13px}
+/* Portfölj: Importera projekt (49c). Ett hopfällt kort; formuläret och svaret i samma kort. */
+.pim>summary{font-family:var(--display);font-size:18px;font-weight:700;list-style:none;gap:8px}.pim>summary::-webkit-details-marker{display:none}
+.pim>summary::before{content:"\25B8";font-size:14px;color:var(--dampad)}.pim[open]>summary::before{content:"\25BE"}
+.pim [aria-invalid="true"]{border-color:var(--fel)}
+.pim .formular{max-width:720px}.pim-annat{display:flex;flex-direction:column;gap:6px}.pim-annat>label{margin-top:4px}
+.pim-par{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pim-par>div{display:flex;flex-direction:column;gap:4px}
+.pim-fler{border-top:1px solid var(--kant);margin-top:6px}.pim-fler>label{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.pim-fel{color:var(--fel);background:var(--fel-bg);border-radius:var(--radie-s);padding:8px 12px;margin:6px 0 0}
+.pim-ok{margin:6px 0 0}.pim-info{margin:6px 0 0;color:var(--dampad)}
+.pim-svar{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 12px;margin:6px 0;font-size:14px}.pim-svar dt{color:var(--dampad)}.pim-svar dd{margin:0;overflow-wrap:anywhere}
+@media (max-width:600px){.pim-par{grid-template-columns:minmax(0,1fr)}}

@@ -216,13 +216,14 @@ class Krav(unittest.TestCase):
                 ed.tolka_krav(text)
 
     def test_repots_kravfiler(self):
-        """Varje funktion i drift har en giltig kraver.json; jev-prova och marknadsdata har ingen."""
+        """Varje funktion i drift har en giltig kraver.json; jev-prova, marknadsdata, drift-lasare och pr-granskare har
+        ingen och deployas därför aldrig automatiskt (de två senare kom på main efter #557, #653/#678)."""
         bas = ROOT / "supabase" / "functions"
         med = {p.parent.name: ed.tolka_krav(p.read_text(encoding="utf-8")) for p in bas.glob("*/kraver.json")}
-        self.assertEqual(set(ed.funktionsnamn(ROOT)) - set(med), {"jev-prova", "marknadsdata"})
+        self.assertEqual(set(ed.funktionsnamn(ROOT)) - set(med), {"jev-prova", "marknadsdata", "drift-lasare", "pr-granskare"})
         self.assertEqual({n for n, k in med.items() if not k["verify_jwt"]},
                          {"vaxel", "stripe-webhook", "utskick-svar", "avregistrera", "besok"})
-        self.assertEqual(med["vaxel"]["migrationer"], ["167", "209", "223", "225"])
+        self.assertEqual(med["vaxel"]["migrationer"], ["167", "209", "223", "225", "273", "279"])
         # Golvet i koden och märkningen i kraver.json är samma lista (Tobias 2026-11-05).
         self.assertEqual({n for n, k in med.items() if k["manniska"]}, ed.MANNISKA)
         self.assertEqual(ed.MANNISKA, {"utskick", "utskick-svar", "avregistrera", "publicera", "stripe",
@@ -253,8 +254,12 @@ class Krav(unittest.TestCase):
 
     def test_repots_importer(self):
         """_shared och nyckelkontroll/kontroll.ts räknas i alla funktioner som importerar dem."""
-        self.assertEqual(ed.berorda(ROOT, {"supabase/functions/_shared/vertex.ts"}), ["nyckelkontroll", "vaxel"])
-        self.assertEqual(ed.berorda(ROOT, {"supabase/functions/_shared/instantly.ts"}), ["avregistrera", "utskick"])
+        self.assertEqual(ed.berorda(ROOT, {"supabase/functions/_shared/vertex.ts"}),
+                         ["drift-lasare", "nyckelkontroll", "pr-granskare", "vaxel"])
+        # drift-lasare och pr-granskare har npm-importer som inte kan följas; de räknas därför som berörda av varje
+        # ändring (försiktigt), men saknar kraver.json och deployas aldrig automatiskt.
+        self.assertEqual(ed.berorda(ROOT, {"supabase/functions/_shared/instantly.ts"}),
+                         ["avregistrera", "drift-lasare", "pr-granskare", "utskick"])
         self.assertEqual(ed.berorda(ROOT, {"supabase/functions/nyckelkontroll/kontroll.ts"}),
                          ["nyckelkontroll", "publicera", "stripe", "utskick"])
         # uppdrag.ts importeras inte av någon funktion (växeln nämner den bara i en kommentar).
@@ -917,6 +922,15 @@ class StatiskSparr(unittest.TestCase):
             texter = {f: (ROOT / f).read_text(encoding="utf-8") for f in filer}
             self.assertEqual(ed.statisk_klass(texter), ("A", []), namn)
 
+    def test_bunden_nyckellasning_bara_med_modellslag(self):
+        # #557 (2026-11-11): zeus_edge_read_secret_bunden (279) godtas som zeus_edge_read_secret, bara med ett
+        # modellslag. Ett annat slag eller en annan nyckelfunktion ger BK-C.
+        ok = 'await db("rpc/zeus_edge_read_secret_bunden", { p_workspace: "zeus", p_kind: "anthropic" });\n'
+        self.assertEqual(ed.statisk_klass({"supabase/functions/x/index.ts": ok}), ("A", []))
+        for text in ('await db("rpc/zeus_edge_read_secret_bunden", { p_workspace: "zeus", p_kind: "stripe" });\n',
+                     'await db("rpc/zeus_edge_read_secret_alla", { p_workspace: "zeus", p_kind: "anthropic" });\n'):
+            self.assertEqual(ed.statisk_klass({"supabase/functions/x/index.ts": text})[0], "C", text)
+
     def test_traffar(self):
         v = ed.FUNKTIONER + "/vaxel/index.ts"
         x = ed.FUNKTIONER + "/x/index.ts"
@@ -1185,23 +1199,43 @@ class Workflowet(unittest.TestCase):
 
     def test_triggers(self):
         for rad in ("  push:\n    branches: [main]\n    paths:\n      - 'supabase/functions/**'\n",
-                    "  workflow_run:\n    workflows: ['Zeus drift (mergade migrationer)']\n",
+                    "  workflow_run:\n    workflows: ['Zeus drift efter godkännande']\n",
                     "    - cron: '7,37 * * * *'\n", "  workflow_dispatch:\n", "      funktion:\n", "      commit:\n"):
             self.assertIn(rad, self.text)
 
     def test_en_deploy_at_gangen_och_bara_main(self):
         self.assertIn("concurrency:\n  group: zeus-edge-deploy\n  cancel-in-progress: false\n", self.text)
-        self.assertIn("    if: github.ref == 'refs/heads/main'\n", self.text)
+        self.assertIn("    if: github.ref == 'refs/heads/main' && vars.ZEUS_EDGE_DEPLOY == 'pa'\n", self.text)
         self.assertIn("permissions:\n  contents: read\n", self.text)
 
-    def test_hemligheten_bara_i_zeus_drift_och_aldrig_i_testjobbet(self):
-        self.assertEqual(self.text.count("${{ secrets.SUPABASE_ACCESS_TOKEN }}"), 2)
-        self.assertEqual(self.text.count("    environment: zeus-drift\n"), 2)
+    def test_hemligheten_bara_i_zeus_edge_deploy_och_aldrig_i_testjobbet(self):
+        # #557 (2026-11-11): egen nyckel och egen miljö, skild från migrationsdriften (zeus-drift).
+        self.assertEqual(self.text.count("${{ secrets.SUPABASE_EDGE_DEPLOY_TOKEN }}"), 2)
+        self.assertEqual(self.text.count("secrets."), 2)
+        self.assertEqual(self.text.count("    environment: zeus-edge-deploy\n"), 2)
+        self.assertNotIn("environment: zeus-drift\n", self.text)
+        self.assertNotIn("secrets.SUPABASE_ACCESS_TOKEN", self.text)
         testjobb = self.text[self.text.index("  testa:\n"):self.text.index("  driftsatt:\n")]
         self.assertNotIn("secrets", testjobb)
         self.assertNotIn("environment", testjobb)
         self.assertNotIn("set -x", self.text)
         self.assertNotIn("zeus-cloud", self.text)
+
+    def test_styrd_aktivering(self):
+        # Utan repo-variabeln ZEUS_EDGE_DEPLOY = pa hoppas planera och driftsatt över (Tobias slår på).
+        for jobb in ("  planera:\n", "  driftsatt:\n"):
+            del_ = self.text[self.text.index(jobb):]
+            villkor = del_[:del_.index("runs-on:")]
+            self.assertIn("vars.ZEUS_EDGE_DEPLOY == 'pa'", villkor)
+            self.assertIn("github.ref == 'refs/heads/main'", villkor)
+        self.assertEqual(self.text.count("vars."), 2)
+
+    def test_ingen_pr_kod_med_nyckeln(self):
+        on = self.text[self.text.index("on:\n"):self.text.index("permissions:")]
+        self.assertNotIn("pull_request", on)
+        self.assertEqual(self.text.count("uses: actions/checkout@"), 3)
+        self.assertEqual(self.text.count("          ref: ${{ github.sha }}\n"), 3)
+        self.assertEqual(self.text.count("          persist-credentials: false\n"), 3)
 
     def test_verktygen_ar_last_till_version_och_sha256(self):
         self.assertIn("/v2.121.0/supabase_linux_amd64.tar.gz", self.text)

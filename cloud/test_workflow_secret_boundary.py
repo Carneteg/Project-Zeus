@@ -14,14 +14,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {
     ".github/workflows/zeus-build-live.yml": {
-        "blob": "b8e2baebc04d22ad172a82fb2c1720802920a8bc",
+        # Publiceringen av typ 'zeus' går via appen Zeus byggare (vars.ZEUS_BYGGARE_APP_ID och nyckeln),
+        # bara i publiceringssteget; den tidigare separata skrivtoken-hemligheten fanns aldrig i miljön.
+        "blob": "bce2e1227814304c3ad19814dffe8857f95e6087",
         "jobs": {
             "prepare": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_PRODUKTER_TOKEN"},
             "agent": {"SUPABASE_SERVICE_ROLE_KEY"},
             "publish": {
                 "SUPABASE_SERVICE_ROLE_KEY",
                 "ZEUS_PRODUKTER_TOKEN",
-                "ZEUS_PUBLISH_GIT_TOKEN",
+                "ZEUS_BYGGARE_APP_KEY",
             },
             "reconcile": {"SUPABASE_SERVICE_ROLE_KEY"},
         },
@@ -31,7 +33,7 @@ WORKFLOWS = {
             ("agent", 6, "SUPABASE_SERVICE_ROLE_KEY"),
             ("publish", 7, "SUPABASE_SERVICE_ROLE_KEY"),
             ("publish", 7, "ZEUS_PRODUKTER_TOKEN"),
-            ("publish", 7, "ZEUS_PUBLISH_GIT_TOKEN"),
+            ("publish", 7, "ZEUS_BYGGARE_APP_KEY"),
             ("reconcile", 4, "SUPABASE_SERVICE_ROLE_KEY"),
             ("reconcile", 5, "SUPABASE_SERVICE_ROLE_KEY"),
         ],
@@ -42,10 +44,11 @@ WORKFLOWS = {
         "placements": [("prepare", 2, "ZEUS_PRODUKTER_TOKEN")],
     },
     ".github/workflows/zeus-cloud-run.yml": {
-        # 172 (#287): korning_id in, cloud/v172_dispatch.py runs; same single secret in the same last step.
-        "blob": "4dce36e10cf2dbd016cf14465ae5d2be42273841",
-        "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY"}},
-        "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY")],
+        # 172 (#287): korning_id in, cloud/v172_dispatch.py runs; the secrets only in the same last step.
+        # 250: appens nyckel (Zeus byggare) för att planeraren ska läsa projektets privata repo.
+        "blob": "e5f93fbe3e4ad6e407874320d52ea09b6df734c2",
+        "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
+        "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY"), ("run_once", 7, "ZEUS_BYGGARE_APP_KEY")],
     },
     ".github/workflows/zeus-arbetslage-synk.yml": {
         # Steg 2 (2026-10-30): startar också när Kontrakt eller beslutskön blir klar; samma enda hemlighet.
@@ -70,13 +73,32 @@ WORKFLOWS = {
         "placements": [("forhandsvisning", 6, "VERCEL_TOKEN")],
     },
     ".github/workflows/zeus-edge-deploy.yml": {
-        # Fas 2 steg 7 (Tobias 2026-11-05): deploy av edge functions efter merge. Miljön zeus-drift (bara main,
-        # bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Nyckeln bara i sista steget i planera (1) och driftsatt (2);
+        # Fas 2 steg 7 (Tobias 2026-11-05): deploy av edge functions efter merge. #557 (2026-11-11): egen miljö
+        # zeus-edge-deploy (bara main) och egen nyckel SUPABASE_EDGE_DEPLOY_TOKEN, skild från migrationsdriften
+        # (zeus-drift) och aldrig zeus-cloud. Nyckeln bara i sista steget i planera (1) och driftsatt (2);
         # testjobbet (deno test) har ingen. Spärrarna i övrigt: tests/test_edge_deploy.py.
-        "blob": "1b4a70edca6e58a87a71de09aaab4b06caf8075c",
+        "blob": "15f5485cf7a356bb6b70dab4ef9c48e40c4c8792",
+        "environment": "zeus-edge-deploy",
+        "jobs": {"planera": {"SUPABASE_EDGE_DEPLOY_TOKEN"}, "driftsatt": {"SUPABASE_EDGE_DEPLOY_TOKEN"}},
+        "placements": [("planera", 1, "SUPABASE_EDGE_DEPLOY_TOKEN"), ("driftsatt", 2, "SUPABASE_EDGE_DEPLOY_TOKEN")],
+    },
+    ".github/workflows/zeus-qodo-tester.yml": {
+        # 225/228: Qodo-piloten. QODO_API_KEY bara i Qodo-steget (testa, steg 5, efter grinden QODO_PILOT_ISOLERAD
+        # i steg 0) och i publiceringssteget (publicera, steg 3), där den bara används för att pröva testfilerna mot
+        # nyckeln; jobbet plats har ingen hemlighet. Spärrarna i övrigt: cloud/test_qodo_tester.py.
+        "blob": "d530140bca4c91fd0c945c882dc1c8e64e63c9fb",
+        "jobs": {"testa": {"QODO_API_KEY"}, "publicera": {"QODO_API_KEY"}},
+        "placements": [("testa", 5, "QODO_API_KEY"), ("publicera", 3, "QODO_API_KEY")],
+    },
+    ".github/workflows/zeus-drift-godkand.yml": {
+        # Tobias 2026-11-06/07: en mergad migration i drift bara med hans ja i supabase/migrations/DRIFT_JA.json, i
+        # miljön zeus-drift (bara main, ingen required reviewer; bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Token bara i körsteget
+        # (steg 2) i jobbet kor; forbered, bygg och kvitto har ingen miljö och ingen hemlighet. Spärrarna i övrigt:
+        # tests/test_zeus_drift_godkand.py.
+        "blob": "f52371b163d800d8490f6366c66cfce9e2c0a5f7",
         "environment": "zeus-drift",
-        "jobs": {"planera": {"SUPABASE_ACCESS_TOKEN"}, "driftsatt": {"SUPABASE_ACCESS_TOKEN"}},
-        "placements": [("planera", 1, "SUPABASE_ACCESS_TOKEN"), ("driftsatt", 2, "SUPABASE_ACCESS_TOKEN")],
+        "jobs": {"kor": {"SUPABASE_ACCESS_TOKEN"}},
+        "placements": [("kor", 2, "SUPABASE_ACCESS_TOKEN")],
     },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
@@ -395,11 +417,50 @@ class WorkflowCredentialBoundary(unittest.TestCase):
                 CredentialBoundaryError, "without environment zeus-forhandsvisning"):
             validate_reviewed_semantics(path, changed)
         self.assertEqual(WORKFLOWS[path]["environment"], "zeus-forhandsvisning")
+        egna = {path: "zeus-forhandsvisning", ".github/workflows/zeus-drift-godkand.yml": "zeus-drift",
+                ".github/workflows/zeus-edge-deploy.yml": "zeus-edge-deploy"}
         self.assertTrue(all(
-            contract.get("environment", DEFAULT_ENVIRONMENT) == DEFAULT_ENVIRONMENT
+            contract.get("environment", DEFAULT_ENVIRONMENT) == egna.get(other, DEFAULT_ENVIRONMENT)
             for other, contract in WORKFLOWS.items()
-            if other not in (path, ".github/workflows/zeus-edge-deploy.yml")
         ))
+
+    def test_drift_token_only_in_zeus_drift_environment_and_run_step(self):
+        path = ".github/workflows/zeus-drift-godkand.yml"
+        text = (ROOT / path).read_text(encoding="utf-8")
+        self.assertEqual(validate_reviewed_semantics(path, text)[0], {"kor": {"SUPABASE_ACCESS_TOKEN"}})
+        start = text.index("    environment: zeus-drift\n")
+        kor = (text[:start], text[start:])
+        for andrad, fel in (
+                (text.replace("    environment: zeus-drift\n", "    environment: zeus-cloud\n", 1),
+                 "without environment zeus-drift"),
+                (text.replace("    environment: zeus-drift\n", "", 1), "without environment zeus-drift"),
+                (kor[0] + kor[1].replace("          python-version: '3.12'\n",
+                                         "          python-version: '3.12'\n"
+                                         "          token: ${{ secrets.SUPABASE_ACCESS_TOKEN }}\n", 1),
+                 "unexpected credential placements"),
+                (text.replace("          ZEUS_DRIFT_KVITTON: ${{ needs.kor.outputs.kvitton }}\n",
+                              "          ZEUS_DRIFT_KVITTON: ${{ needs.kor.outputs.kvitton }}\n"
+                              "          NYCKEL: ${{ secrets.SUPABASE_ACCESS_TOKEN }}\n", 1),
+                 "without environment zeus-drift"),
+                (text.replace("          GITHUB_TOKEN: ${{ github.token }}\n",
+                              "          GITHUB_TOKEN: ${{ github.token }}\n"
+                              "          NYCKEL: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}\n", 1),
+                 "unexpected credential inventory")):
+            with self.subTest(fel=fel):
+                self.assertNotEqual(andrad, text)
+                with self.assertRaisesRegex(CredentialBoundaryError, fel):
+                    validate_reviewed_semantics(path, andrad)
+        self.assert_unreviewed_mutation(
+            path, lambda data: data.replace(b"      cancel-in-progress: false\n", b"      cancel-in-progress: true\n", 1))
+        # Qodo på c4e18809: utcheckningen i jobbet med token sparar inga inloggningsuppgifter, och det prövas här
+        # och inte bara genom blob-pinnen. Samma sak för varje annan utcheckning i workflowet.
+        kor_jobb = re.search(r"^  kor:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text, re.M | re.S).group(1)
+        self.assertEqual(kor_jobb.count("uses: actions/checkout@"), 1)
+        self.assertIn("      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n"
+                      "        with:\n          ref: ${{ github.sha }}\n          persist-credentials: false\n", kor_jobb)
+        self.assertEqual(text.count("uses: actions/checkout@"), text.count("          persist-credentials: false\n"))
+        self.assert_unreviewed_mutation(
+            path, lambda data: data.replace(b"          persist-credentials: false\n", b"", 2))
 
     def test_edge_deploy_token_only_in_last_steps_and_never_in_tests(self):
         path = ".github/workflows/zeus-edge-deploy.yml"
@@ -407,26 +468,32 @@ class WorkflowCredentialBoundary(unittest.TestCase):
         needle = "          EDGE_PLAN: ${{ needs.planera.outputs.plan }}\n"
         changed = text.replace(
             needle,
-            needle + "          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}\n",
+            needle + "          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_EDGE_DEPLOY_TOKEN }}\n",
             1,
         )
         self.assertNotEqual(changed, text)
         with self.assertRaisesRegex(
-                CredentialBoundaryError, "without environment zeus-drift"):
+                CredentialBoundaryError, "without environment zeus-edge-deploy"):
             validate_reviewed_semantics(path, changed)
         self.assert_unreviewed_mutation(
             path, lambda data: data.replace(needle.encode(), b"", 1))
 
-    def test_edge_deploy_never_uses_zeus_cloud(self):
+    def test_edge_deploy_has_its_own_environment_and_key(self):
+        # #557 (2026-11-11): nyckeln delas inte med migrationsdriften, och miljön är aldrig zeus-cloud eller zeus-drift.
         path = ".github/workflows/zeus-edge-deploy.yml"
         text = (ROOT / path).read_text(encoding="utf-8")
-        changed = text.replace(
-            "    environment: zeus-drift\n", "    environment: zeus-cloud\n", 1)
-        self.assertNotEqual(changed, text)
-        with self.assertRaisesRegex(
-                CredentialBoundaryError, "without environment zeus-drift"):
-            validate_reviewed_semantics(path, changed)
-        self.assertEqual(WORKFLOWS[path]["environment"], "zeus-drift")
+        for ny in ("zeus-cloud", "zeus-drift"):
+            changed = text.replace(
+                "    environment: zeus-edge-deploy\n", "    environment: %s\n" % ny, 1)
+            self.assertNotEqual(changed, text)
+            with self.assertRaisesRegex(
+                    CredentialBoundaryError, "without environment zeus-edge-deploy"):
+                validate_reviewed_semantics(path, changed)
+        delad = text.replace("secrets.SUPABASE_EDGE_DEPLOY_TOKEN", "secrets.SUPABASE_ACCESS_TOKEN", 1)
+        self.assertNotEqual(delad, text)
+        with self.assertRaises(CredentialBoundaryError):
+            validate_reviewed_semantics(path, delad)
+        self.assertEqual(WORKFLOWS[path]["environment"], "zeus-edge-deploy")
 
 
 if __name__ == "__main__":

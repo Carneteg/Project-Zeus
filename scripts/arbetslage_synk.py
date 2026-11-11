@@ -12,9 +12,9 @@ Källor:
         område: C1 3A agent
         -->
 
-    En mergad PR är alltid klar. En öppen PR utan raden får sitt läge av utkast och CI (Tobias 2026-10-30:
+    En mergad PR väntar på verifierat mergeresultat. En öppen PR utan raden får sitt grundläge av utkast och CI (Tobias 2026-10-30:
     "Ingen zeus-läge-rad" säger ingenting): utkast pågår, röd CI rättas av Claude, CI som körs eller inte
-    har startat väntar på CI, och grön CI är klar för ditt beslut.
+    har startat väntar på CI. Grön CI kräver dessutom exakt granskning och avstämt beslutsunderlag.
   - docs/arbetslage.json: steg som inte är PR:er (drift, beslut, kommande arbete), samma fält.
 
 Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs när CI (Kontrakt) eller
@@ -38,6 +38,7 @@ import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
+import cockpit_atgarder
 
 ROOT = Path(__file__).resolve().parent.parent
 STEG_FIL = ROOT / "docs" / "arbetslage.json"
@@ -97,8 +98,8 @@ def harlett_lage(pr_lage: str, ci: str) -> dict:
     if ci == "rod":
         return {"lage": "pagar", "ansvarig": "claude", "vantar_pa": "", "nasta": "CI är röd; Claude rättar"}
     if ci == "gron":
-        return {"lage": "vantar", "ansvarig": "tobias", "vantar_pa": "Ditt beslut",
-                "nasta": "Klart för ditt beslut: merge när du säger ja"}
+        return {"lage": "vantar", "ansvarig": "claude", "vantar_pa": "Granskning och beslutsunderlag",
+                "nasta": "CI är grön. Zeus verifierar exakt granskad kodversion och tidigare godkännanden."}
     if ci == "kor":
         return {"lage": "vantar", "ansvarig": "claude", "vantar_pa": "CI körs", "nasta": "Klart för ditt beslut när CI är grön"}
     return {"lage": "vantar", "ansvarig": "claude", "vantar_pa": "CI har inte startat", "nasta": "Klart för ditt beslut när CI är grön"}
@@ -120,8 +121,12 @@ def rad_fran_pr(pr: dict, check_runs: list[dict] | None, ordning: int) -> dict |
         "pr_lage": "mergad" if mergad else ("utkast" if pr.get("draft") else "oppen"),
         "andrad_at": pr.get("updated_at"),
     }
+    sha = (pr.get("head") or {}).get("sha") or ""
+    if re.fullmatch(r"[0-9a-f]{40}", sha):
+        rad["head_sha"] = sha
     if mergad:
-        rad.update(lage="klar", nasta="Mergad")
+        rad.update(lage="vantar", vantar_pa="Verifiering av mergeresultat",
+                   nasta="Kodmergad; resultat och drift är ännu inte verifierade.")
     else:
         rad["ci"] = ci_lage(check_runs or [])
         harlett = harlett_lage(rad["pr_lage"], rad["ci"])
@@ -220,8 +225,8 @@ def hamta_github(repo: str, token: str, nu: dt.datetime | None = None, get=None)
     for nr, pr in prs.items():
         if pr.get("state") == "open":
             sha = urllib.parse.quote(pr["head"]["sha"])
-            checks[nr] = get(f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs?per_page=100",
-                             token).get("check_runs", [])
+            checks[nr] = cockpit_atgarder.pages(f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs",
+                                                token, get, "check_runs")
     return list(prs.values()), checks
 
 
@@ -247,9 +252,25 @@ def main(argv: list[str] | None = None) -> int:
     nu = dt.datetime.now(dt.timezone.utc)
     prs, checks = hamta_github(repo, token, nu)
     rader = ogonblicksbild(prs, checks, steg, nu)
+    if repo != cockpit_atgarder.REPO:
+        raise ValueError("Cockpits avstämning är bunden till Zeus eget repo")
+    sparade = () if args.torr else cockpit_atgarder.tracked_prs()
+    underlag = cockpit_atgarder.collect(prs, checks, token, _get, nu, sparade)
+    rader = [cockpit_atgarder.apply_to_row(r, underlag[r['pr']]) if r.get('pr') in underlag else r for r in rader]
     if args.torr:
         print(json.dumps(rader, ensure_ascii=False, indent=1))
         return 0
+    try:
+        avstamda = cockpit_atgarder.publish(underlag)
+    except cockpit_atgarder.DatabaseNotReady:
+        # Mergad klient/synk före ägarens godkända migration är ett vänteläge,
+        # inte ett avbrott i den fungerande 147-synken. Inga frågor/svar antas.
+        avstamda = {}
+        print('Cockpits beslutsavstämning väntar på godkänd 272; arbetsläget synkas utan nya ägaråtgärder.', file=sys.stderr)
+    for r in rader:
+        if avstamda.get(r.get('pr'), {}).get('grupp') == 'nu':
+            r.update(lage='vantar', ansvarig='tobias', vantar_pa='Din manuella åtgärd med verifierat underlag',
+                     nasta='Öppna Cockpit: granskningsbevis, befintligt ja och konkret åtgärd visas där.')
     svar = skriv(rader)
     print(f"arbetsläget: {svar.get('skrivna')} rader skrivna, {svar.get('borttagna')} borttagna")
     return 0

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_nyckel_till_arbetsyta.args.v1.json",
+  "title": "RPC zeus_nyckel_till_arbetsyta(): kopiera en nyckel till fler arbetsytor",
+  "description": "Ägarens inloggning krävs (248). Kopplar samma Vault-post till fler arbetsytor i samma nyckelgrupp; värdet läses, kopieras och skickas aldrig. Bara modellnycklar (providers.json), bara till arbetsytor som tillåter leverantören, aldrig en nyckel med status fel_nyckel eller saldo_slut eller som är ersatt av en nyare. En arbetsyta med en egen nyckel för leverantören stoppar anropet om inte p_ersatt = true; då vinner den kopierade nyckeln och den egna inaktiveras. Idempotent per p_request_id, som binds till argumenten (samma id med andra argument stoppas). Nyckelns id kommer från zeus_key_ui_state.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_secret_id",
+    "p_workspace_ids",
+    "p_request_id"
+  ],
+  "properties": {
+    "p_secret_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_workspace_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "p_request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_ersatt": {
+      "type": "boolean",
+      "description": "true: arbetsytornas egna nycklar för leverantören inaktiveras och den kopierade gäller. Utelämnad eller false: en egen nyckel stoppar anropet."
+    }
+  }
+}

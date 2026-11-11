@@ -77,7 +77,8 @@ function pfHalsa(p,r,ljus,dig){
 }
 const PF_HALSA_CHIP={avslagen:'',fastnat:'fel','behover-dig':'hog',pagar:'projekt'};
 // Budget bygge ur förloppet: förbrukat av budget. Utan förlopp är budgeten okänd, inte 0.
-function pfBudgetText(r){
+function pfBudgetText(r,p){
+ if(p?.slug==='project-zeus')return 'Delar totaltaket';
  if(!r||!Number.isFinite(Number(r.budget_bygge_sek)))return 'okänt';
  return kr(Number(r.forbrukat_bygge_sek||0))+' av '+kr(Number(r.budget_bygge_sek));
 }
@@ -162,7 +163,7 @@ function pfRadHtml(p,d){
   +'<td class="pf-namn"><a href="'+pfHref(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
   +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text"><b>'+esc(p.phase||'Fas okänd')+'</b>'+(dagar!==null&&Number.isFinite(dagar)?' i '+dagar+' '+(dagar===1?'dag':'dagar'):'')+'</span></td>'
   +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')+'</td>'
-  +'<td class="num">'+esc(pfBudgetText(r))+'</td>'
+  +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
   +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
   +'<td class="pf-nasta'+(nasta.du?' du':'')+'">'+esc(nasta.text)+(p.keep_alive_reason?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
@@ -178,13 +179,13 @@ function pfProjRad(p,r){
  const dod=p.status==='dödad',paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
  const farg=dod||paus?'':PF_FASFARG[p.phase]||'moln';
  const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:[PF_FASKLASS[p.phase]||'bygge',p.phase||'Fas okänd'];
- const budget=r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
+ const budget=p.slug!=='project-zeus'&&r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
  const andel=budget?Math.max(1,Math.min(100,Math.round(100*forb/budget))):null;
  return '<a class="projrad'+(dod?' dodad':still?' stillast':'')+'" href="'+pfHref(p.id)+'">'
   +(dod||paus?'<span class="mc-puls vilar" aria-hidden="true"></span>':'<span class="mc-puls '+(still?'du':farg)+'" aria-hidden="true"></span>')
   +'<span class="namn">'+esc(p.name||'Namnlöst projekt')+'</span><span class="faschip '+chip[0]+'">'+esc(chip[1])+'</span>'
   +'<span class="stapel" role="img" aria-label="'+(andel==null?'Budget okänd':andel+' procent av byggbudgeten')+'"><i class="'+(still?'varning':dod||paus?'dampad':farg)+'" style="width:'+(andel==null?0:andel)+'%"></i></span>'
-  +'<span class="belopp">'+(budget?esc(kr(forb))+' / '+esc(krHel(budget)):'budget okänd')+'</span></a>';
+  +'<span class="belopp">'+(p.slug==='project-zeus'?'Delar totaltaket':budget?esc(kr(forb))+' / '+esc(krHel(budget)):'budget okänd')+'</span></a>';
 }
 function pfMissionControl(d,alla,radFor){
  const aktiva=alla.filter(p=>p.status==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));
@@ -198,14 +199,15 @@ function pfMissionControl(d,alla,radFor){
 }
 // puls: pulsens "Just nu" (59-puls.js). F4 visar mätraden och projektraderna först, därefter pulsen.
 function ritaPortfolj(d,puls=''){
- if(d.projekt.fel)return puls+kortFel('Portföljen',d.projekt.fel+'; projektläget är okänt, inte tomt');
+ // Importera projekt (49c) står överst i alla lägen, även när projekten inte kan läsas.
+ if(d.projekt.fel)return pimHtml()+puls+kortFel('Portföljen',d.projekt.fel+'; projektläget är okänt, inte tomt');
  const alla=d.projekt.data;
- if(!alla.length)return puls+'<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
+ if(!alla.length)return pimHtml()+puls+'<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat, eller när du importerar ett repo. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
   +'<ol><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><p><a href="#ideer">Gå till Idéer</a></p></section>';
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d);
  const urval=pfSortera(alla.filter(p=>p.status===pfFilter),radFor);
  const dig=alla.filter(p=>p.status!=='dödad').flatMap(p=>pfVantar(p,radFor(p.id)).map(x=>({p,x})));
- let h=pfMissionControl(d,alla,radFor);
+ let h=pfMissionControl(d,alla,radFor)+pimHtml();
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
  if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+dig.length+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(x.x)+'</li>').join('')+'</ul></section>';
  const noter=[];
@@ -233,8 +235,12 @@ function pfVisa(html){
  else if(l)vy.querySelector?.('tr[data-pf-projekt="'+l+'"] a')?.focus?.();
 }
 async function vyPortfolj(){
- [pfData]=await Promise.all([lasPortfolj(),lasPuls()]);
- pfVisa(ritaPortfolj(pfData,pulsLista()));
+ const nr=sekvNy('portfolj');
+ const [d,,mottaget]=await Promise.all([lasPortfolj(),lasPuls(),lasMottaget().catch(()=>null)]);
+ if(!sekvAktuell('portfolj',nr))return;
+ pfData=d;
+ // Mottaget (Cockpit A): underlag och idéer som inte är projekt än, bredvid de registrerade projekten.
+ pfVisa(ritaPortfolj(pfData,pulsLista())+mottagetHtml(mottaget));
  mcRaknaUpp($('vy'));
 }
 

@@ -205,6 +205,18 @@
           },
           "rotate_due": {
             "type": "boolean"
+          },
+          "shared_with": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "248: andra arbetsytor med en aktiv rad i samma nyckelgrupp. Ersätt nyckel byter värdet i alla."
+          },
+          "superseded": {
+            "type": "boolean",
+            "description": "248: arbetsytan har en nyare nyckel för samma leverantör, som växeln använder i stället."
           }
         }
       }

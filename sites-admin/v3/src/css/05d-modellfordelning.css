@@ -1,0 +1,5 @@
+.mf-card{border:1px solid var(--kant);border-radius:12px;padding:18px;min-width:0;background:var(--yta);overflow-wrap:anywhere}
+.mf-card header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.mf-card header p{color:var(--dampad);margin:5px 0 0}.mf-card h3{margin:0}
+.mf-state{padding:5px 9px;background:var(--yta2,var(--yta));border:1px solid var(--kant);border-radius:8px;font-size:.8rem;flex-shrink:0;max-width:45%}
+@media(max-width:600px){.mf-card{padding:14px}.mf-card header{display:block}.mf-state{display:inline-block;max-width:100%;margin-top:10px}}

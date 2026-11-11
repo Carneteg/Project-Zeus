@@ -1,6 +1,10 @@
+-- körs efter: 253
 -- 239: skyddet av ägarens svar och deployernas kvitton för zeus-edge-deploy.yml (#557, granskningens NACK på
 -- c634e5e). C-listan (AUTONOMI.md): ändrar zeus_agarbeslut_svara och spärrarna runt ägarens svar. Installeras
--- bara med Tobias vid skärmen. zeus-edge-deploy.yml gör ingenting förrän 239 är i drift.
+-- bara genom zeus-drift-godkand med Tobias eget ja i DRIFT_JA.json. zeus-edge-deploy.yml gör ingenting förrän 239
+-- är i drift och Tobias har slagit på repo-variabeln ZEUS_EDGE_DEPLOY (#557, 2026-11-11).
+-- Körs efter 253 (första raden): zeus_agarens_session har samma kropp som i 237 och 253, och 253:s
+-- zeus_agarbeslut_svar_spara körs före svarsgrinden (triggrarna i namnordning).
 --
 -- 1. zeus_agarbeslut får två kolumner:
 --    besvarad_via  'svara' när ägaren svarade ja eller nej med zeus_agarbeslut_svara, annars null;
@@ -41,6 +45,14 @@
 --    svar eller blockera en deploy, aldrig ge ett ja eller peka ut ett återställningsmål som inte deployats.
 -- 5. zeus_selftest_edge_skydd_239(): 7 prov. Ägarens riktiga väg (session_user 'authenticator') prövas i
 --    tests/db/edge_agare_239.sql. Mutationsprov för båda: tests/db/edge_skydd_mutation_239.sql.
+
+do $ordning$
+begin
+  if to_regprocedure('public.zeus_mandat_aktivt(text,uuid)') is null
+     or to_regprocedure('public.zeus_agarens_session()') is null then
+    raise exception '239 kräver 253 (zeus_mandat_aktivt och zeus_agarens_session): kör 253 först';
+  end if;
+end $ordning$;
 
 alter table zeus_agarbeslut add column if not exists besvarad_via text
   check (besvarad_via is null or besvarad_via = 'svara');
