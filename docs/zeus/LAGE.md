@@ -1,5 +1,32 @@
 # Läget och planen för Zeus
 
+## #730 mergad och SQL 284 verifierad i drift — 2026-11-11
+
+#730 mergad som 58465e7fbeaa89c864d4e2e66f13a29609da2605 efter fyra gröna
+kodjobb/kvalitet på 85cd522 och Codex läsgranskning av Claudes oförändrade SQL.
+284 är installerad som 20261111141121 / 284_larm_utreds_inte_automatiskt.
+Torrkörning 6/6 och efterprov 6/6, alla råa rader gröna; lagrad körtext/md5
+matchar exakt, tre DDL-rader med egen markör och inga andra. Advisors
+20/0/157/1, performance 170, health 0, samma fynd. [Driftkvitto](../reviews/MIGRATION-284-DRIFT-2026-11-11.md).
+
+Faktiskt städutfall: 26 utredningar avbrutna, 82 ärenden stängda med historiken
+kvar, 0 pågående utredningar kvar för de två larmkällorna. Fyra ägarärenden är
+fortfarande öppna. Molnet false, budget 5000 och inga aktiva byggen/claimade
+uppdrag. Ingen historisk återstart eller ny automation. 269/270 kördes inte.
+Rollbackfilen återställer funktionen men återupplivar inte avslutad historik.
+
+Hela QA-paketet 3fc32c0b…6ddcaa är genomfört och provgrenen borttagen. Native 284
+har 6/6, 13 städningsfixturer och 6 mutanter gröna, med exakt katalog-/radåterställning.
+Ett extra native-tvåsessionstest var inkonklusivt och räknas inte som godkänt;
+den faktiska ordinarie tvåsessionsregressionen i slut-CI är grön.
+
+#731 och #726 är mergade och görs inte om. 268 är inte installerad av detta
+pass. Budgetfixtur 285 har fem nativepopulationer 26/26, alla negativa kontroller
+fångade och kombination 285+271 ger 168/168 med exakt återställning. SQL 285/271
+är oförändrade; Claude-granskning av Codex exakta slutversion, grön slut-CI
+samt ordinarie main-/driftgrindar återstår. Inget nytt 271-ja efterfrågas.
+Codex slutför först 284:s kvittobokföring och därefter 285-PR:en.
+
 ## QA-paket klart; #730 synkas för slut-CI — 2026-11-11
 
 Tobias godkände hela QA-paketet 3fc32c0b…6ddcaa. Samtliga 46 befintliga

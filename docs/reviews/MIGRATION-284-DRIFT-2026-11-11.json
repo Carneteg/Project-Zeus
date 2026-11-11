@@ -1,0 +1,268 @@
+{
+  "verified_at": "2026-11-11T14:24:14Z",
+  "repository": "Carneteg/Project-Zeus",
+  "main_commit": "58465e7fbeaa89c864d4e2e66f13a29609da2605",
+  "owner_order": {
+    "datum": "2026-11-11",
+    "citat": "kan vi merga och driftsätta 726, 730 och 731?",
+    "pr": 730,
+    "kalla": "Tobias aktuella uttryckliga merge-/driftorder för PR730, vars enda nya produktionsmigration är284. Exakt granskadSQL c67e233, SHA256 nedan, oförändrad efter mekanisk mainintegration. 269:s spärr på samma PR gäller endast den ännu oinstallerade269-filen, ingen269-installation beställs. Native284 och återställning verifierade på sammaSQL. Kritisk/C-listad ändring: larmutredning stoppas för merge_vakt/ddl_vakt och dokumenterad engångsstädning; larmhistorik bevaras. Ordinarie sluthead-CI, Codex läsgranskning av Claudes oförändradepayload, main-, torrkörnings-, efterprovs-, hash/DDL- och advisorgrindar består. QA-paketets separata ja ger ingen produktionsrätt; produktionsrätten kommer från denna tidigare PRorder. Inget införande påstås av posten. Källa #143/6796210113 och #730/6796173218.",
+    "sql_sha256": "5c2da1426a4de9bc133b44c09a33f1e081a49a677dc888e08da607e3ed26d999",
+    "rollback_sha256": "91424680292b91b91f4a9063dcd24c4208edca93e3d9af6e110320fcccae6b9f"
+  },
+  "merged": {
+    "730": "58465e7fbeaa89c864d4e2e66f13a29609da2605"
+  },
+  "exact_head_proof": {
+    "head": "85cd52219ef29643e3820e9be633a947b4c21c5c",
+    "all_four_code_jobs": "success",
+    "quality": "success",
+    "run_id": "43031763622",
+    "db_job_id": "130560331109",
+    "native_protocol": "NATIVE-284-2026-11-11.md"
+  },
+  "migration_ledger": [
+    {
+      "version": "20261111141121",
+      "name": "284_larm_utreds_inte_automatiskt",
+      "statement_count": 1,
+      "stored_md5": "668bafc382fb17cf9ebb950d463e79d6",
+      "stored_sha256": "9e88bde27a8b8d2063ba7ae8f6f7aa0fd72493d0d60d9466d50612fb079b24fe",
+      "checksum": "668bafc382fb17cf9ebb950d463e79d6",
+      "checksum_type": "md5",
+      "checksum_avser": "full stored run text including truthful marker, guards and unchanged source SQL"
+    }
+  ],
+  "edge_functions": [],
+  "database_checks": [
+    {
+      "name": "production dryrun",
+      "total": 6,
+      "passed": 6,
+      "tx_guard": true
+    },
+    {
+      "name": "rollback-only postflight",
+      "total": 6,
+      "passed": 6,
+      "tx_guard": true
+    },
+    {
+      "name": "stored SQL exactly matches source plus truthful marker/guards",
+      "ok": true
+    },
+    {
+      "name": "DDL own marker only",
+      "total": 3,
+      "other": 0
+    }
+  ],
+  "security_checks": [
+    {
+      "name": "security advisors",
+      "before": "20/0/157/1",
+      "after": "20/0/157/1",
+      "findings_unchanged": true
+    },
+    {
+      "name": "performance advisors",
+      "before": 170,
+      "after": 170,
+      "findings_unchanged": true
+    },
+    {
+      "name": "health advisors",
+      "before": 0,
+      "after": 0,
+      "findings_unchanged": true
+    },
+    {
+      "name": "function owners/ACL/config",
+      "ok": true
+    }
+  ],
+  "drift": "none",
+  "transport": "Direct Supabase MCP per SAMARBETE.md; no Actions installation or new automation",
+  "source_sql_sha256": "5c2da1426a4de9bc133b44c09a33f1e081a49a677dc888e08da607e3ed26d999",
+  "stored_sql_sha256": "9e88bde27a8b8d2063ba7ae8f6f7aa0fd72493d0d60d9466d50612fb079b24fe",
+  "stored_sql_md5": "668bafc382fb17cf9ebb950d463e79d6",
+  "marker": "284 Tobias ja i supabase/migrations/DRIFT_JA.json; direkt Supabase MCP; main 58465e7fbeaa89c864d4e2e66f13a29609da2605; #143/6796210113; 2026-11-11",
+  "dryrun_rows": [
+    {
+      "ok": true,
+      "test": "1. undantaget gäller merge_vakt och ddl_vakt och ingen annan källa",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "2. ett mergelarm utreds inte och blir en öppen loggrad",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "3. ett installationslarm utreds inte och blir en öppen loggrad",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "4. andra källor utreds som förut",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "5. ett larmärende hos ägaren rörs inte",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "6. rättigheterna är som i 261",
+      "detalj": "ok"
+    }
+  ],
+  "postflight_rows": [
+    {
+      "ok": true,
+      "test": "1. undantaget gäller merge_vakt och ddl_vakt och ingen annan källa",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "2. ett mergelarm utreds inte och blir en öppen loggrad",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "3. ett installationslarm utreds inte och blir en öppen loggrad",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "4. andra källor utreds som förut",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "5. ett larmärende hos ägaren rörs inte",
+      "detalj": "ok"
+    },
+    {
+      "ok": true,
+      "test": "6. rättigheterna är som i 261",
+      "detalj": "ok"
+    }
+  ],
+  "function_metadata": [
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "body_md5": "6004b1d8ed8b322bd7e40af2b4cfa54b",
+      "signature": "zeus_utredning_starta(uuid,text)",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "body_md5": "195cef45c32afc8cb376ad08d199ea5b",
+      "signature": "zeus_utredning_undantagen(text)",
+      "security_definer": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "body_md5": "225f66f7f7776c7a9023cce6abf04ab8",
+      "signature": "zeus_selftest_larm_utreds_inte_284()",
+      "security_definer": true
+    }
+  ],
+  "ddl_rows": [
+    {
+      "tid": "2026-11-11T14:11:21.216199+00:00",
+      "marke": "284 Tobias ja i supabase/migrations/DRIFT_JA.json; direkt Supabase MCP; main 58465e7fbeaa89c864d4e2e66f13a29609da2605; #143/6796210113; 2026-11-11",
+      "objekt": [
+        "public.zeus_utredning_undantagen(pg_catalog.text)"
+      ],
+      "case_id": "8d1c8e32-bb42-4258-90cb-a10fe335f364",
+      "outside": true,
+      "kommando": "CREATE FUNCTION"
+    },
+    {
+      "tid": "2026-11-11T14:11:21.216199+00:00",
+      "marke": "284 Tobias ja i supabase/migrations/DRIFT_JA.json; direkt Supabase MCP; main 58465e7fbeaa89c864d4e2e66f13a29609da2605; #143/6796210113; 2026-11-11",
+      "objekt": [
+        "public.zeus_utredning_starta(pg_catalog.uuid,pg_catalog.text)"
+      ],
+      "case_id": "8d1c8e32-bb42-4258-90cb-a10fe335f364",
+      "outside": true,
+      "kommando": "CREATE FUNCTION"
+    },
+    {
+      "tid": "2026-11-11T14:11:21.216199+00:00",
+      "marke": "284 Tobias ja i supabase/migrations/DRIFT_JA.json; direkt Supabase MCP; main 58465e7fbeaa89c864d4e2e66f13a29609da2605; #143/6796210113; 2026-11-11",
+      "objekt": [
+        "public.zeus_selftest_larm_utreds_inte_284()"
+      ],
+      "case_id": "5dc57298-15c3-40d2-8eba-d5812372552d",
+      "outside": true,
+      "kommando": "CREATE FUNCTION"
+    }
+  ],
+  "advisor_comparison": {
+    "security": {
+      "same": true,
+      "before_count": 178,
+      "after_count": 178
+    },
+    "performance": {
+      "same": true,
+      "before_count": 170,
+      "after_count": 170
+    },
+    "health": {
+      "same": true,
+      "before_count": 0,
+      "after_count": 0
+    }
+  },
+  "cleanup": {
+    "cancelled_investigations": 26,
+    "closed_cases": 82,
+    "owner_cases_open": 4,
+    "investigations_left": 0
+  },
+  "maintenance": {
+    "cloud": false,
+    "total_cap": 5000,
+    "active_builds": 0,
+    "claimed_tasks": 0,
+    "lock_timeout": "1s",
+    "statement_timeout": "90s"
+  },
+  "rollback": {
+    "file": "supabase/rollback/284_larm_utreds_inte_automatiskt.sql",
+    "sha256": "91424680292b91b91f4a9063dcd24c4208edca93e3d9af6e110320fcccae6b9f",
+    "native_tested": true,
+    "production_executed": false,
+    "history_reopened": false
+  },
+  "limitations": [
+    "Additional native two-session probe inconclusive; not claimed as passed. Separate actual PostgreSQL CI race regression passed.",
+    "Full all-table row parity was tested in native QA; production dryrun/postflight use nonce-bound transaction guards and forced rollback.",
+    "Rollback restores the function/remaining open log rows and preserves closed/cancelled history; it does not reopen completed cleanup records."
+  ],
+  "cost": {
+    "native_branch_rate_usd_per_hour": 0.01344,
+    "actual_invoice": "unknown",
+    "chat_ci_cost": "unknown",
+    "new_external_model_calls": 0
+  },
+  "source_before_definition": "CREATE OR REPLACE FUNCTION public.zeus_utredning_starta(p_arende uuid, p_via text DEFAULT 'svep'::text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare\n  a zeus_arende;\n  v_max int := least(greatest(coalesce((zeus_installning('utredning.max_forsok') #>> '{}')::int, 2), 0), 3);\n  v_tak numeric := least(greatest(coalesce((zeus_installning('utredning.tak_sek') #>> '{}')::numeric, 20), 1), 500);\n  v_n int;\n  v_inbl jsonb;\n  v_val jsonb;\n  v_task uuid;\n  v_id uuid;\nbegin\n  if zeus_incident_261_av() or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) or v_max = 0 then\n    return null;\n  end if;\n  select * into a from zeus_arende where id = p_arende for update;\n  if a.id is null or a.status <> 'oppen' or a.klass = 'info' or a.ansvarig = 'agaren'\n     or (a.klass = 'arbete' and a.ansvarig <> 'zeus') then\n    return null;\n  end if;\n  -- Dedupe: en pågående per ärende, en klar eller ångrad startas aldrig om, högst v_max försök.\n  if exists (select 1 from zeus_utredning u where u.arende_id = a.id and u.status in ('pagar', 'klar', 'avbruten')) then\n    return null;\n  end if;\n  select count(*) into v_n from zeus_utredning u where u.arende_id = a.id;\n  if v_n >= v_max then\n    return null;\n  end if;\n  v_inbl := zeus_utredning_inblandade(a.id);\n  v_val := zeus_utredning_valj_modell(v_inbl);\n  if v_val is null then\n    -- Ingen modell kan anropas i arbetsytan zeus: en nyckel saknas (BK-C). Ingen fråga; ärendet säger det.\n    update zeus_arende\n       set ansvarig = 'agaren', uppdaterad_at = now(),\n           nasta_atgard = 'Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus. Lägg till en nyckel.',\n           utfall = left(coalesce(utfall || ' ', '') || 'Utredningen kunde inte starta: ingen anropbar modell (261).', 2000)\n     where id = a.id;\n    perform zeus_utredning_logga('utredning', a.project_id, 'agaren:' || a.id, 'oppen', 'agaren',\n      'Ärendet kan inte utredas: ingen modell kan anropas i arbetsytan zeus. Orsaken är en nyckel; ärendet behöver ägaren (261).',\n      jsonb_build_object('arende', a.id, 'orsak', 'nyckel', 'inblandade', v_inbl));\n    return null;\n  end if;\n  insert into agent_tasks (goal, workspace_id)\n  values (zeus_utredning_mal(a, v_n + 1, v_max), (select id from zeus_workspaces where slug = 'zeus'))\n  returning id into v_task;\n  insert into zeus_utredning (arende_id, forsok, task_id, leverantor, modell, uteslutna, avslappad, tak_sek)\n  values (a.id, v_n + 1, v_task, v_val ->> 'leverantor', v_val ->> 'modell',\n          array(select jsonb_array_elements_text(v_inbl -> 'leverantorer')), (v_val ->> 'avslappad')::boolean, v_tak)\n  returning id into v_id;\n  update zeus_arende\n     set status = 'pagar', forsok = forsok + 1, uppdaterad_at = now(),\n         nasta_atgard = left('Utredning (261) ' || (v_n + 1) || ' av ' || v_max || ' pågår med ' || (v_val ->> 'leverantor') || '/'\n                             || (v_val ->> 'modell') || ', tak ' || v_tak || ' kr.', 1000)\n   where id = a.id;\n  perform zeus_utredning_logga('utredning', a.project_id, 'utredning:' || v_id, a.status, 'pagar',\n    'Zeus utreder ärendet själv (261) med ' || (v_val ->> 'leverantor') || '/' || (v_val ->> 'modell')\n    || case when (v_val ->> 'avslappad')::boolean then ' (ingen annan leverantör kan anropas: en annan modell hos en inblandad leverantör)'\n            else ', en annan leverantör än de inblandade' end\n    || ', tak ' || v_tak || ' kr, försök ' || (v_n + 1) || ' av ' || v_max || '.',\n    jsonb_build_object('arende', a.id, 'utredning', v_id, 'task', v_task, 'leverantor', v_val ->> 'leverantor',\n                       'modell', v_val ->> 'modell', 'avslappad', (v_val ->> 'avslappad')::boolean, 'tak_sek', v_tak,\n                       'inblandade', v_inbl, 'via', p_via));\n  insert into agent_events (task_id, event_type, data)\n  values (v_task, 'utredning_261_start', jsonb_build_object('arende', a.id, 'utredning', v_id, 'leverantor', v_val ->> 'leverantor',\n                                                             'modell', v_val ->> 'modell', 'avslappad', (v_val ->> 'avslappad')::boolean,\n                                                             'tak_sek', v_tak, 'via', p_via));\n  return v_id;\nend $function$\n"
+}
