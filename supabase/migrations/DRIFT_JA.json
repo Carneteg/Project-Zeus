@@ -247,6 +247,13 @@
       "citat": "installera 295, slå på jobbet igen och kontrollera att molnet är på",
       "kalla": "Tobias uttryckliga installationsorder i Claude Code-chatten 2026-11-11, efter att 295 redovisats som byggd, prövad och inte installerad, och efter frågan om jobbet skulle slås på igen. Avgränsad till oförändrad SQL295 med nedanstående SHA256: ett gemensamt lås i reservationsvakten (273) och i startvägen (287), ett molnvillkor för det schemalagda anropet, jobbet zeus-kvitto-startvag-287 påslaget igen, och ett självtest. Ordern slår inte på molnet (exekverare.molnet); den ber om en kontroll av det. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "55af9af3aa905511108321e3faa3b2700eefbef17a9161e78df545d228f6f965"
+    },
+    "298": {
+      "datum": "2026-11-11",
+      "citat": "Drift_ja 298 är ok",
+      "kalla": "Tobias uttryckliga driftgodkännande i Kimi-sessionen 2026-11-11, efter PR #745 (leverantörsborttaget, #516). Avgränsad till oförändrad SQL298 med nedanstående SHA256. Destruktiv del redovisad: nio delete-rader (routing, priser, prisschema, modellbudget, anslutningar, nyckelrader, providers) plus tätnad av ordningen och åtdragna check-spärrar; full återställningskopia skrivs före varje radering. Grindar kvarstår: grön CI, motpartsgranskning, torrkörning med rollback, efterprov, hash- och advisorkontroll.",
+      "sql_sha256": "26322184e791f29729359bb8e2a4f945ec8671f8d87f29220612a507db66c6fb",
+      "rollback_query_sha256": "a5644d62c8e6e22ec488e707e438a4103c243679ac2703f6b1b175fb180aa933"
     }
   },
   "readback_environment_audit": {
