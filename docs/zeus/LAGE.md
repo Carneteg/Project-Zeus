@@ -1,5 +1,14 @@
 # Läget och planen för Zeus
 
+## SQL 268 installerad och verifierad — 2026-11-11
+
+Tobias godkände Kimi som granskare för 268. Nativeunderlag och grön CI på
+sluthead/merge är kontrollerade. Installation 20261111145639 från main58465e7:
+torrkörning 1/1, efterprov 1/1, lagrad hash/metadata/DDL verifierade. Advisors
+20/0/157/1 och performance170/health0 har samma faktiska fynd före/efter.
+Budget5000 oförändrad, molnet pausat. [Driftkvitto](../reviews/MIGRATION-268-DRIFT-2026-11-11.md).
+285/271 är ännu inte installerade; motpartsgranskning av #733 återstår.
+
 ## #730 mergad och SQL 284 verifierad i drift — 2026-11-11
 
 #730 mergad som 58465e7fbeaa89c864d4e2e66f13a29609da2605 efter fyra gröna
