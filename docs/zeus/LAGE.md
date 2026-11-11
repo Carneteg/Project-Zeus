@@ -12,7 +12,8 @@ Paketet finns på Codex arbetsgren med råa resultat och faktiskt rollbackpaket;
 #732 har under tiden mergats som32fbc21. Ny PR får inte överskrida kötaket.
 Annan driftkörning har installerat285/version20261111154218 och
 271/version20261111154400, verifierat i ledgern. Kvitto i #735. De körs inte om.
-Slut-CI och motpartsgranskning återstår. Ingen installation gjord.
+Hela lokala Postgreskedjan exit0, Python1209OK(15skipped),113 riktade prov
+gröna. Slut-CI och motpartsgranskning återstår. Ingen270-installation gjord.
 
 
 ## Aktuell drift och granskning — 2026-11-11

@@ -10142,5 +10142,25 @@
     "271_version": "20261111154400",
     "operator": "other workflow; not this QA pass",
     "receipt_pr": 735
-  }
+  },
+  "local_before_guard": {
+    "positive": true,
+    "negative_cases": [
+      "changed_body",
+      "changed_metadata",
+      "unexpected_existing_object",
+      "already_installed_ledger"
+    ],
+    "all_rejected": true,
+    "log_sha256": "ffab6c2ccd252beb5fd2e60b7c7e991b6846ba30ab6ffe89281cc1aa4a98627b"
+  },
+  "production_change_assertion_scope": "No production write through Codex tools or candidate tests in this QA pass. The two QA cron-run records were not individually attributed before branch deletion; no stronger global no-effect assertion is made.",
+  "local_full_sql_serial_rerun": {
+    "exit_code": 0,
+    "engine": "Postgres16 with Supabase stubs; not native",
+    "log_sha256": "042f063d149b51be7d48863768f9bfa148a8373b2d78fcd29449d51277ea60b0",
+    "previous_failed_case_now_passed": "zeus_selftest_trappan_227 red test also restores all data",
+    "original_tests_changed": false
+  },
+  "github_ci": "not started for new270 branch: agent PR cap reached"
 }
