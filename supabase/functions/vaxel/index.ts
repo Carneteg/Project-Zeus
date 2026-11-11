@@ -50,7 +50,7 @@ import {
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, type Assessment } from "./selection.ts";
-import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, type RecoveryClaim } from "./recovery.ts";
+import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { definiteProviderRefusal, providerErrorSummary, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
 import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, jevReservationSek, type JevSchema,
@@ -444,6 +444,7 @@ Deno.serve(async (req: Request) => {
     let lastError = "leverantören svarade inte";
     let lastProviderFailure: ProviderFailure | null = null;
     let forsok = 0;
+    let sameRouteRetried = false;
     for (let i = 0; i < order.length && forsok < maxForsok; i++) {
       const route = order[i];
       const steg = Math.min(i + 1, 10);
@@ -705,11 +706,20 @@ Deno.serve(async (req: Request) => {
           }
           phase = "accounting";
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
+          // A short, provider-stated rate limit: wait and spend the second call on the same route.
+          const retryMs = sameRouteRetryMs(status, data, res.headers, { alreadyRetried: sameRouteRetried,
+            attemptsLeft: maxForsok - forsok, eligible: !lasStor && !typat && !research && !recoveryProbe });
+          if (retryMs !== null) {
+            sameRouteRetried = true;
+            await new Promise((resolve) => setTimeout(resolve, retryMs));
+            i--;
+            continue;
+          }
           rejectCandidate(route,`provider_refusal_HTTP_${status}`);
           if (recoveryEnabled && (lastProviderFailure || status === 429 || status === 402 || status === 401 || status === 403)) {
             await db("rpc/zeus_modellanslutning_rapport", {method: "POST", body: JSON.stringify({
               p_anrop_id: anropId, p_reason: recoveryReason(status, data),
-              p_reset_at: providerResetAt(res.headers), p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
+              p_reset_at: providerResetAt(res.headers, Date.now(), data), p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
             })});
             if (recoveryProbe) await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
               body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false})});

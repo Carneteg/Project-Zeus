@@ -1,5 +1,59 @@
 # Läget och planen för Zeus
 
+## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
+
+Tobias: "lös detta: Samlat slutkvitto och status för 287, 555 och 556".
+[Slutkvitto](../reviews/SLUTKVITTO-287-555-556-2026-11-11.md).
+
+- **287** är mergad (#734, `137c4d4d`) och installerad 18:48 CET av Codex.
+  Jobbet går var femtonde minut.
+- **#555** är mergad (`69a3aa76`). Ingen migration.
+- **#556 / 286** är inte mergad och inte installerad. CI föll i ett befintligt
+  prov för 279 (låsfel) och är omstartad. Codex äger den.
+
+**Två fel i 287, båda prövade:**
+1. Startvägen kan väcka ett kort samtidigt som en reservation går igenom. Då
+   stängs leverantörens alla modeller i arbetsytan (`reconcile`). NACK/P1 från
+   den oberoende granskningen är bekräftad i verkliga samtidiga sessioner.
+2. Med molnet av stänger 287 vägarna: fyra kort i arbetsytan `projekt`
+   (Sonnet 5.5, Opus 5.5, Fable 5.1, Kimi K3) står som `ready_to_probe` och
+   nekar vanliga anrop tills molnets prov har gått. Inget prov har tagits.
+
+**Inte gjort:** inget är ändrat i drift. Tobias avgör om korten ska tas bort,
+om jobbet ska pausas och när 287 ska rättas. Ingen skada har skett: `projekt`
+har inga öppna uppdrag och `zeus` berörs inte.
+## 295: 287 rättad – gemensamt lås och molnvillkor — 2026-11-11
+
+Tobias: "lös 287". Migration 295 rättar de två felen i startvägen för kvittona.
+
+- **Lås per väg.** Reservationsvakten (273) tar låset innan den läser kortet;
+  startvägen (287) tar samma lås ensam och prövar trafiken en gång till. En
+  reservation och en väckning kan inte längre båda gå igenom.
+- **Bara med molnet på.** Jobbet kör en omslagsfunktion. Med molnet av läggs
+  inget, och orörda startkort tas bort.
+- **Prov:** fem fall med verkliga samtidiga sessioner
+  (`tests/db/startvag_295_samtidighet.py`), i testkedjan. Provet faller mot den
+  orättade 287 (kortet hamnar i `reconcile`, syskonmodellen stängs).
+
+**Inte gjort:** 295 är inte installerad. Tobias ja ("installera 295, slå på
+jobbet igen och kontrollera att molnet är på") står i `DRIFT_JA.json`; molnet
+är av när detta skrivs, så jobbet lägger inga prov förrän det slås på. Medan ett startprov pågår är vägen stängd för vanliga anrop;
+det är 273:s regel och är inte ändrad. Ett kort som väckts från ett äldre kort
+tas inte bort automatiskt när molnet stängs av.
+
+## 294: startvägen (287) pausas, orörda startkort tas bort — 2026-11-11
+
+Tobias: "ok, då följer vi din rekommendation", efter slutkvittot för 287.
+Migration 294 pausar jobbet `zeus-kvitto-startvag-287` och tar bort de kort
+som 287 har lagt och som ingenting har rört. I drift är det fyra kort i
+arbetsytan `projekt` (Sonnet 5.5, Opus 5.5, Fable 5.1, Kimi K3), som annars
+nekar vanliga anrop så länge molnet är av. 287:s funktioner ligger kvar.
+
+**Inte gjort:** 294 är inte installerad (driftgrinden efter merge). Felet i
+287 (kort väcks mitt i trafik) är inte rättat; det kräver en egen migration
+där reservationsvakten och startvägen tar samma lås. Jobbet slås på igen
+först när det är gjort och molnet är på.
+
 ## 292: avslutat är inte godkänt (punkt 4, Ä5) — 2026-11-11
 
 Ägarbeslut Tobias 2026-11-11. Ett uppdrag blir `completed` när körningen tar
@@ -18,6 +72,73 @@ testdatabasen inga avslutade uppdrag, så självtestets radräkning (del 5–6) 
 bara prövad mot en tom mängd; klassningen (del 1–4) är prövad uttömmande.
 `zeus_projekt_forlopp.bygg_klara` räknar fortfarande avslutade byggen och är inte
 ändrad här.
+## 270-provpaket byggt; native-ägarflöde fortfarande blockerat — 2026-11-11
+
+SQL270 är oförändrad. Tolv rollbackbundna driftkontroller ger12/12 iSupabase;
+återställning, omkörning, rad-/katalogparitet och tre negativa kontroller gröna.
+De ursprungliga CI-testfallen är bevarade och gröna lokalt. Fullt nativeprov
+av ägarens ja/nej-väg är inte godkänt: SQL-sessionbytet nekas och HTTP-provet
+blockeras av nätproxy403. Ingen ägarspärr lättas. QA-grenen är borttagen.
+Två cron-körningar under grenlivstiden redovisas; cron var pausad vid proven.
+Paketet finns på Codex arbetsgren med råa resultat och faktiskt rollbackpaket;
+#732 har under tiden mergats som32fbc21. Ny PR får inte överskrida kötaket.
+Annan driftkörning har installerat285/version20261111154218 och
+271/version20261111154400, verifierat i ledgern. Kvitto i #735. De körs inte om.
+Hela lokala Postgreskedjan exit0, Python1209OK(15skipped),113 riktade prov
+gröna. Slut-CI och motpartsgranskning återstår. Ingen270-installation gjord.
+
+## Stoppet för nya funktioner hävt; extern kod införd (punkt 5 och 6) — 2026-11-11
+
+**Ägarbeslut (Tobias i chatten 2026-11-11):** "ok, häv stoppet helt och börja med
+punkt 5 och 6". Stoppet för nya Zeus-funktioner 8–15 november är därmed hävt i
+sin helhet. Det stod inte i repot eller i databasens inställningar, bara i
+analysuppdraget för de externa repona (Drive, `EXTERNA_REPON_UTVARDERING`,
+avsnitt 8) och i chatten; det här stycket är beslutets post. Budgettak, mandat,
+nödstopp, C-listan och driftgrindarna är oförändrade.
+
+Tobias beslutade samtidigt att färdig extern kod ska tas in där den hör hemma i
+stället för att skrivas om. Första delen är införd i denna PR:
+
+- **Punkt 5, tre kontrollskript från ai-orchestrator** (MIT, commit `7622989`):
+  `scripts/prompt_check.py` nekar ett uppdrag utan observerbart klart-tillstånd,
+  utan tidssatt stopp, med en uppmaning att fråga ägaren eller med en
+  läs-först-fil som inte finns. `scripts/done_on_main.py` visar om arbetet redan
+  är gjort på main innan det delas ut igen. `scripts/wall_check.py` söker
+  nyckelformer och listade ord i text som ska publiceras. Zeus-ändringarna är
+  märkta i koden: svenska tids- och frågeord, å/ä/ö, `--shape` och `--added`.
+- **Punkt 6, paperclips kvotläsare i Växeln** (MIT, commit `4529dfb`):
+  `supabase/functions/vaxel/provider_quota_reset.ts` är oförändrad upstreamkod.
+  `recovery.ts` läser som förut `Retry-After` först; saknas den läses
+  leverantörens egen uppgift i feltexten ("resets 2am (UTC)"), men bara om texten
+  bär ett klockslag (am/pm, kolon eller tidszon) och tiden ligger framåt och inom
+  åtta dygn. Databasen (273) är oförändrad.
+
+Återbruket står i `third_party/references/registry.json` som `adopted_code`,
+licenserna i `LICENSES/`. Prov: `tests/test_externa_skript.py` 18/18 och Växelns
+Deno-svit 136/136 (fem nya prov).
+
+**Tillägg samma dag (Tobias: "Driftsätt växeln. Ändra kontraktet. Inför omförsök
+kravet"):**
+
+- **Omförsök på samma väg, inom regeln om två leverantörsanrop.** En 429 som är
+  en taktgräns (inte slut på saldo eller kvot) och som bär `Retry-After` på högst
+  30 sekunder väntas ut, och begärans andra anrop går till samma väg i stället
+  för till nästa modell. Högst en gång per begäran, aldrig för research, typat
+  beslut, las-stor eller återprov. Styrkontraktet och `vaxel.max_forsok` är
+  oförändrade (`recovery.ts`, `sameRouteRetryMs`).
+- **Publiceringsgrind i CI.** `kontrakt.yml` kör `wall_check` på de rader en PR
+  lägger till. Tester och migrationer är undantagna, eftersom deras självtester
+  bär syntetiska nycklar.
+- **Växeln i drift är version 25** sedan 2026-11-11 18:20 CET: version 24 plus
+  enbart kvotläsaren och omförsöket, inte huvudversionens nya urval
+  (åtgärdsplanen K5). Driftsatt källa är läst tillbaka och byte-lik
+  `drift/vaxel-v25` (`ee68824f`).
+  [Driftkvitto](../reviews/VAXEL-V25-DRIFT-2026-11-11.md).
+
+**Inte gjort:** omförsöket i `index.ts` är typkontrollerat och dess regel prövad
+som ren funktion, men inget prov kör hela anropskedjan med en 429. Punkt 1–4
+(provbänk, körväg för Claude Code/Codex, OpenAI med verktyg, avslutat ≠ godkänt)
+återstår.
 
 ## Aktuell drift och granskning — 2026-11-11
 
