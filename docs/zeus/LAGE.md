@@ -48,12 +48,26 @@ stället för att skrivas om. Första delen är införd i denna PR:
 licenserna i `LICENSES/`. Prov: `tests/test_externa_skript.py` 18/18 och Växelns
 Deno-svit 136/136 (fem nya prov).
 
-**Inte gjort:** Växeln är inte driftsatt, så punkt 6 gäller först efter en egen
-edge-deploy. Ingen CI-grind kör `wall_check` på PR:er; hela trädet går inte att
-använda som grind (134 syntetiska testnycklar), och ett steg som läser bara
-tillagda rader kräver en ändring i `kontrakt.yml`. Att Växeln ska försöka igen
-hos samma leverantör vid kort `Retry-After` är inte infört: det rör regeln om
-högst två leverantörsanrop per begäran och är ett ägarbeslut. Punkt 1–4
+**Tillägg samma dag (Tobias: "Driftsätt växeln. Ändra kontraktet. Inför omförsök
+kravet"):**
+
+- **Omförsök på samma väg, inom regeln om två leverantörsanrop.** En 429 som är
+  en taktgräns (inte slut på saldo eller kvot) och som bär `Retry-After` på högst
+  30 sekunder väntas ut, och begärans andra anrop går till samma väg i stället
+  för till nästa modell. Högst en gång per begäran, aldrig för research, typat
+  beslut, las-stor eller återprov. Styrkontraktet och `vaxel.max_forsok` är
+  oförändrade (`recovery.ts`, `sameRouteRetryMs`).
+- **Publiceringsgrind i CI.** `kontrakt.yml` kör `wall_check` på de rader en PR
+  lägger till. Tester och migrationer är undantagna, eftersom deras självtester
+  bär syntetiska nycklar.
+- **Växeln i drift är version 25** sedan 2026-11-11 18:20 CET: version 24 plus
+  enbart kvotläsaren och omförsöket, inte huvudversionens nya urval
+  (åtgärdsplanen K5). Driftsatt källa är läst tillbaka och byte-lik
+  `drift/vaxel-v25` (`ee68824f`).
+  [Driftkvitto](../reviews/VAXEL-V25-DRIFT-2026-11-11.md).
+
+**Inte gjort:** omförsöket i `index.ts` är typkontrollerat och dess regel prövad
+som ren funktion, men inget prov kör hela anropskedjan med en 429. Punkt 1–4
 (provbänk, körväg för Claude Code/Codex, OpenAI med verktyg, avslutat ≠ godkänt)
 återstår.
 
