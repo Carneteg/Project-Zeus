@@ -1,6 +1,11 @@
 # Project Zeus
 
-> **Larm utreds inte automatiskt, 284 (PR, ej i drift; C-listad):** merge- och installationslarm får ingen automatisk utredning. De står kvar som öppna loggrader, och andra källor utreds som förut. Utredningar som inte har börjat och öppna larmärenden städas en gång. Ägarbeslut 11 november, steg K1 i [åtgärdsplanen](docs/granskning/ZEUS_ATGARDSPLAN.md). [Prov, risk och införande](docs/reviews/LARM-UTREDS-INTE-284-2026-11-11.md).
+> **Budgetfixtur 285 för SQL271, byggd kandidat 11 november:** alla 26 testfall
+> bevaras och modellbudgeten prövas exakt på taket och ett öre över.
+> SQL271:s godkända bytes ändras inte. Nativeprov är grönt: fem populationer 26/26 och 285+271 168/168.
+> Claude Codes motpartsgranskning och slut-CI återstår före merge/drift.
+> [Prov, risk och blockerare](docs/reviews/BUDGETFIXTUR-285-2026-11-11.md).
+
 
 > **Självtestisolering #673 återupptagen 11 november:** äldre kandidat jämförs med nuvarande 279/280 och produktionsdefinitioner. Alla kontrollfall bevaras; ingen installation påstås.
 

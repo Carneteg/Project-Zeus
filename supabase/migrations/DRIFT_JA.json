@@ -206,6 +206,15 @@
       "kalla": "Tobias aktuella uttryckliga merge-/driftorder för PR730, vars enda nya produktionsmigration är284. Exakt granskadSQL c67e233, SHA256 nedan, oförändrad efter mekanisk mainintegration. 269:s spärr på samma PR gäller endast den ännu oinstallerade269-filen, ingen269-installation beställs. Native284 och återställning verifierade på sammaSQL. Kritisk/C-listad ändring: larmutredning stoppas för merge_vakt/ddl_vakt och dokumenterad engångsstädning; larmhistorik bevaras. Ordinarie sluthead-CI, Codex läsgranskning av Claudes oförändradepayload, main-, torrkörnings-, efterprovs-, hash/DDL- och advisorgrindar består. QA-paketets separata ja ger ingen produktionsrätt; produktionsrätten kommer från denna tidigare PRorder. Inget införande påstås av posten. Källa #143/6796210113 och #730/6796173218.",
       "sql_sha256": "5c2da1426a4de9bc133b44c09a33f1e081a49a677dc888e08da607e3ed26d999",
       "rollback_sha256": "91424680292b91b91f4a9063dcd24c4208edca93e3d9af6e110320fcccae6b9f"
+    },
+    "285": {
+      "datum": "2026-11-11",
+      "citat": "Zeus avgör lågrisk själv",
+      "kalla": "Ägarbeslut 2026-11-11 i ROLLER.md/DRIFT.md (#727). Byggaren registrerar BK-A för enbart befintlig229/280-självtestfixtur: inga runtimefunktioner, riktiga data, budgettak, behörigheter eller larm ändras vid installation. Tobias aktuella uppdrag: gör fixturrättningen och sql271 installationen, kvitto #143/6793187649. Större databasjobb: merge och drift först efter Claude Codes kvalitetsgranskning på exakt slutversion, grön CI, verkligt isolerat Supabase-prov och ordinarie driftgrind. Nativeprov, motpartsgranskning och slut-CI är ännu inte klara; posten påstår inget genomfört införande. SQL271 behåller sitt separata redan givna hashbundna ja. Uppdatering efter Tobias uttryckliga ja till helaQA-paketet3fc32c0b…6ddcaa: verkligt nativeprov genomfört, fem populationer26/26 och kombination285+271168/168 med katalog-/radåterställning. Motpartsgranskning och slut-CI återstår; ingen installation ännu.",
+      "mandatklass": "BK-A",
+      "kvalitetsrisk": "hog",
+      "sql_sha256": "f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d",
+      "rollback_query_sha256": "c96d6ee36e4f756ff52cbcfadce2bf36aba0c6eb7ea9669006e096ad86ef2ea2"
     }
   },
   "readback_environment_audit": {
