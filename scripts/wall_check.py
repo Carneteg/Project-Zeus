@@ -182,7 +182,7 @@ def sources(args: argparse.Namespace, root: str):
     if args.added:  # Zeus: only the lines the range adds, per file
         added: dict[str, list[str]] = {}
         rel = None
-        for line in git_or_exit(root, "diff", "--unified=0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR", args.added).decode("utf-8", "replace").splitlines():
+        for line in git_or_exit(root, "diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=ACMR", args.added).decode("utf-8", "replace").splitlines():
             if line.startswith("+++ "):
                 rel = line[6:] if line.startswith("+++ b/") else None
             elif line.startswith("+") and rel and os.path.splitext(rel)[1].lower() not in SKIP_EXT and not skipped(rel, args.skip):

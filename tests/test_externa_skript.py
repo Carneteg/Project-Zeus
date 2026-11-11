@@ -200,6 +200,9 @@ class WallCheck(Repo):
         self.assertIn("ny.txt:", ut.stdout)
         self.assertNotIn("gammal.txt", ut.stdout)
         self.assertEqual(self.kor("--shape", "api key shape", "--added", "finns-inte..HEAD").returncode, 2)
+        # Zeus: en lokal git-inställning utan a/ och b/ får inte göra grinden blind.
+        git(self.rot, "config", "diff.noprefix", "true")
+        self.assertEqual(self.kor("--shape", "api key shape", "--added", f"{bas}..HEAD").returncode, 1)
 
     def test_ordlista_och_staged(self):
         lista = self.fil("../lista-%s.txt" % os.getpid(), "acme corp\n=order_events\n")
