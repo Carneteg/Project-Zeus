@@ -3455,7 +3455,8 @@ const UTV_V3={
  eskArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_eskalering_svara.args.v1.json","title":"RPC zeus_eskalering_svara(): ägarens svar på en eskalering (061, B8)","description":"Bara ägaren. fortsatt: ronder_slut ger en rond till; budget_slut och tester_roda öppnar för ett nytt bygge med zeus_bygg_starta inom godkännandets budget; godkannande_aterkallat går tillbaka till väntar på godkännande. stoppa: som zeus_bestallning_stoppa. Inga pengar tilldelas av svaret. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_id","p_svar"],"properties":{"p_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_svar":{"enum":["fortsatt","stoppa"]},"p_kommentar":{"type":["string","null"],"maxLength":2000}}},
  eskSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_eskalering_svara.response.v1.json","title":"RPC zeus_eskalering_svara(): svar","description":"Svaret och beställningens nya läge.","type":"object","additionalProperties":false,"required":["eskalering_id","svar","status"],"properties":{"eskalering_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"svar":{"enum":["fortsatt","stoppa"]},"status":{"enum":["utvardering","vantar_godkannande","godkand","bygge","levererad","eskalerad","stoppad"]}}},
  byggArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_bygguppdrag_skapa.args.v2.json","title":"RPC zeus_bygguppdrag_skapa(): Bygg/ändra Zeus","description":"Ägarens inloggning krävs. Lägger uppdraget i zeus_bygguppdrag (status ny); servern skapar GitHub-ärendet i Carneteg/project-zeus med etiketten p_byggare och fyller github_nummer och github_url. Samma p_request_id ger samma uppdrag (dubbelklick).","type":"object","additionalProperties":false,"required":["p_byggare","p_titel","p_beskrivning","p_request_id"],"properties":{"p_byggare":{"enum":["claude-code","chatgpt"]},"p_titel":{"type":"string","minLength":3,"maxLength":200},"p_beskrivning":{"type":"string","maxLength":20000},"p_request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
- byggSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_bygguppdrag_skapa.response.v2.json","title":"RPC zeus_bygguppdrag_skapa(): svar","type":"object","additionalProperties":false,"required":["id","status","github_nummer","github_url"],"properties":{"id":{"type":"string"},"status":{"enum":["ny","skapad","fel"]},"github_nummer":{"type":["integer","null"]},"github_url":{"type":["string","null"]}}}
+ byggSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_bygguppdrag_skapa.response.v2.json","title":"RPC zeus_bygguppdrag_skapa(): svar","type":"object","additionalProperties":false,"required":["id","status","github_nummer","github_url"],"properties":{"id":{"type":"string"},"status":{"enum":["ny","skapad","fel"]},"github_nummer":{"type":["integer","null"]},"github_url":{"type":["string","null"]}}},
+ utfall:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_uppdrag_utfall.row.v1.json","title":"Vy zeus_uppdrag_utfall: utfallet för varje avslutat uppdrag, läst ur beviset (292)","description":"Bara ägaren och Zeus (security_invoker). En rad per uppdrag med status completed; testuppdrag (done_test) ingår inte. utfall är skilt från körningens status: godkand, underkand, stoppad eller ej_bedomd. ej_bedomd betyder att inget omdöme finns eller att ordern inte är färdigbedömd, och är aldrig ett godkännande. kalla säger vilket bevis som avgjorde: uppdragets senaste byggorder, annars dess senaste granskning, annars dess senaste försök; null när inget bevis finns.","type":"object","additionalProperties":false,"required":["task_id","workspace_id","projekt_typ","completed_at","utfall","kalla"],"properties":{"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"workspace_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt_typ":{"type":["string","null"]},"completed_at":{"type":["string","null"]},"utfall":{"enum":["godkand","underkand","stoppad","ej_bedomd"]},"kalla":{"enum":["byggorder","granskning","forsok",null]}}}
 };
 // schemaCheck prövar inte "not" och "exclusiveMinimum"; de läses här ur samma kontrakt.
 function utvKontraktExtra(s,args){
@@ -3681,15 +3682,25 @@ async function lasZeusUppdrag(){
  if(!d.every(t=>arUppdrag(t,ws)))throw new Error('Zeus uppdrag har oväntad form');
  return d;
 }
+// 292: avslutat är inte godkänt. Omdömet läses ur vyn zeus_uppdrag_utfall. Går vyn inte att läsa (till exempel
+// innan migration 292 är i drift) visas omdömet som okänt, aldrig som godkänt.
+const UTV_UTFALL={godkand:['Godkänt','projekt'],underkand:['Avslutat, underkänt','fel'],stoppad:['Avslutat, stoppat','fel'],ej_bedomd:['Avslutat, inget omdöme','']};
+async function lasZeusUtfall(){
+ const ws=await zeusWorkspaceId();if(!ws)throw new Error('Zeus arbetsyta kunde inte hittas');
+ return (await lasVy('zeus_uppdrag_utfall',UTV_V3.utfall,q=>q.eq('workspace_id',ws).order('completed_at',{ascending:false}).limit(500))).filter(u=>u.workspace_id===ws);
+}
 function ritaZeusUppdrag(d){
  if(d.uppdrag.fel)return kortFel('Zeus egna uppdrag',d.uppdrag.fel,'zeusUppdrag');
  const r=d.uppdrag.data,n=f=>r.filter(f).length;
+ const utf=d.utfall&&!d.utfall.fel&&Array.isArray(d.utfall.data)?new Map(d.utfall.data.map(u=>[u.task_id,u.utfall])):null;
+ const omdome=t=>t.status!=='completed'?null:!utf?['Avslutat, omdöme okänt','']:UTV_UTFALL[utf.get(t.id)]||UTV_UTFALL.ej_bedomd;
+ const godkanda=utf?n(t=>t.status==='completed'&&utf.get(t.id)==='godkand'):null;
  const rubrik=t=>{const g=String(t.goal||'Namnlöst uppdrag').trim(),a=Array.from(g);return a.length>120?a.slice(0,119).join('')+'…':g;};
  const chip=s=>s==='completed'||s==='done_test'?'projekt':s==='failed'?'fel':s==='waiting_approval'?'hog':UTV_AVBRYTBAR.includes(s)?'zeus':'';
- return '<section class="kort" id="zeusUppdrag"><h2>Zeus egna uppdrag</h2><p class="dampad">De 50 senaste uppdragen i Zeus arbetsyta: '+n(t=>['pending','claimed','running'].includes(t.status))+' pågår · '+n(t=>t.status==='waiting_approval')+' väntar på dig · '+n(t=>t.status==='completed')+' klara · '+n(t=>t.status==='failed')+' misslyckade. Projektens uppdrag syns i projektets arbetsrum.</p>'
+ return '<section class="kort" id="zeusUppdrag"><h2>Zeus egna uppdrag</h2><p class="dampad">De 50 senaste uppdragen i Zeus arbetsyta: '+n(t=>['pending','claimed','running'].includes(t.status))+' pågår · '+n(t=>t.status==='waiting_approval')+' väntar på dig · '+n(t=>t.status==='completed')+' avslutade'+(utf?', varav '+godkanda+' godkända':' (omdömena kunde inte läsas)')+' · '+n(t=>t.status==='failed')+' misslyckade. Projektens uppdrag syns i projektets arbetsrum.</p>'
   +(r.length?tabell('Zeus egna uppdrag',['Uppdrag','Läge','Kostnad','Skapat',''],r.map(t=>[
     '<b>'+esc(rubrik(t))+'</b><details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||'–')+'</p><p class="utv-text"><span class="dampad">'+(t.status==='failed'?'Fel':'Resultat')+':</span> '+esc(t.status==='failed'?t.error||t.result||'–':t.result||'–')+'</p><p class="dampad">Id <code>'+esc(t.id)+'</code>'+(t.i_felko?' · ligger i felkön (se Läge och drift)':'')+'</p></details>',
-    '<span class="chip '+chip(t.status)+'">'+esc(UTV_UPPDRAG_STATUS[t.status])+'</span>',
+    '<span class="chip '+(omdome(t)?omdome(t)[1]:chip(t.status))+'">'+esc(omdome(t)?omdome(t)[0]:UTV_UPPDRAG_STATUS[t.status])+'</span>',
     '<span class="num">'+kr(t.cost_sek)+'</span>',
     '<span class="dampad">'+esc(tid(t.created_at))+'</span>',
     UTV_AVBRYTBAR.includes(t.status)?'<button type="button" class="farlig" data-utv-avbryt="'+esc(t.id)+'">Avbryt</button>':''])):'<p class="dampad">Inga uppdrag i Zeus arbetsyta.</p>')
@@ -3742,7 +3753,7 @@ function ritaSystemhalsa(d){
 // ---- läsning och ritning ----
 async function lasUtveckling(){
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko]=await Promise.all([
+ const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko,utfall]=await Promise.all([
   del('zeus_arbetslage',UTV_V3.arbetslage,q=>q.order('ordning',{ascending:true}).limit(200)),
   las(async()=>(await lasVy('zeus_agarbeslut',UTV_V3.agarbeslut,q=>q.is('project_id',null).order('skapad_at',{ascending:false}).limit(100))).filter(r=>r.project_id==null)),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
@@ -3757,9 +3768,10 @@ async function lasUtveckling(){
   las(async()=>{const {data,error}=await sb.rpc('zeus_driftstatus');if(error||!giltigDriftstatus(data))throw new Error('Körstatus kunde inte verifieras');return data;}),
   del('zeus_selftest_logg',DRIFT_V3.sjalvtest,q=>q.order('kord_at',{ascending:false}).limit(300)),
   las(lasCeller),
-  las(lasBeslutsko)
+  las(lasBeslutsko),
+  las(lasZeusUtfall)
  ]);
- return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko};
+ return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko,utfall};
 }
 function ritaUtveckling(d){
  $('vy').innerHTML=ritaBygglogg(d)+ritaRadet(d)+ritaZeusUppdrag(d)+ritaUtveckla(d)+ritaAiArbete(d)+ritaSystemhalsa(d);
