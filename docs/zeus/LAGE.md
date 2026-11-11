@@ -13,8 +13,9 @@ Tobias: "lös 287". Migration 295 rättar de två felen i startvägen för kvitt
   (`tests/db/startvag_295_samtidighet.py`), i testkedjan. Provet faller mot den
   orättade 287 (kortet hamnar i `reconcile`, syskonmodellen stängs).
 
-**Inte gjort:** 295 är inte installerad och har inget installations-ja i
-`DRIFT_JA.json`. Medan ett startprov pågår är vägen stängd för vanliga anrop;
+**Inte gjort:** 295 är inte installerad. Tobias ja ("installera 295, slå på
+jobbet igen och kontrollera att molnet är på") står i `DRIFT_JA.json`; molnet
+är av när detta skrivs, så jobbet lägger inga prov förrän det slås på. Medan ett startprov pågår är vägen stängd för vanliga anrop;
 det är 273:s regel och är inte ändrad. Ett kort som väckts från ett äldre kort
 tas inte bort automatiskt när molnet stängs av.
 
