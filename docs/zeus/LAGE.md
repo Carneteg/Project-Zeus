@@ -18,6 +18,17 @@ testet som är fel, inte driften. Migration 297 ersätter bara självtestet.
 När molnet slås på tar molnsvepet de fyra väntande uppdragen i arbetsytan zeus,
 ett i taget, inom taken (moln 100 kr per månad, totalt 5 000 kr).
 
+## Qodo borttagen ur repot — 2026-11-12
+
+Tobias: "Qodo skall tas bort". Testpiloten är borta: `zeus-qodo-tester.yml`,
+`cloud/qodo_tester.py`, `cloud/qodo/` och deras prov, posterna i
+hemlighetsinventeringarna och i mergevaktens C-lista.
+
+**Inte gjort, kräver ägaren (GitHub-inställningar):** avinstallera appen
+qodo-code-review, ta bort hemligheten `QODO_API_KEY` i miljön `zeus-cloud` och
+variabeln `QODO_PILOT_ISOLERAD`. Nyckeltypen `qodo` i databasen och
+Kommandobryggan tas bort tillsammans med de andra borttagna leverantörerna (#516).
+
 ## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
 
 Tobias: "lös detta: Samlat slutkvitto och status för 287, 555 och 556".

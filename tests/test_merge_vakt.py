@@ -272,7 +272,7 @@ class BkA(unittest.TestCase):
     def test_c_listad_fil_ger_fraga(self):
         for namn in (".github/workflows/zeus-drift.yml", "scripts/merge_vakt.py", "cloud/github_app.py", "CLAUDE.md",
                      "docs/zeus/AUTONOMI.md", ".claude/settings.json", "contracts/zeus/governance.v1.json",
-                     "cloud/vercel_keys.py", "supabase/functions/nyckelkontroll/index.ts", "cloud/qodo_tester.py",
+                     "cloud/vercel_keys.py", "supabase/functions/nyckelkontroll/index.ts", "cloud/skydd.py",
                      "cloud/projektpr.py", "desktop_agent_v1_2.py", "docs/BESLUTSKO.md", "config/.env.prod",
                      "cloud/preview_http.py", "cloud/projektbygge.py", "cloud/forbedomning.py", "cloud/bevis.py",
                      "cloud/molnbygge.py", "sokvagar.py", "leverans.py"):
@@ -283,7 +283,7 @@ class BkA(unittest.TestCase):
 
     def test_flytt_fran_c_listad_fil_ger_fraga(self):
         self.assert_inte_auto(bk_a_svar({("GET", GH + "/pulls/575/files?per_page=100&page=1"): (200, [
-            {"filename": "docs/gammal.md", "previous_filename": ".github/workflows/zeus-qodo-tester.yml", "patch": ""}])}),
+            {"filename": "docs/gammal.md", "previous_filename": ".github/workflows/zeus-drift-godkand.yml", "patch": ""}])}),
             "C-listan")
 
     def test_varje_migration_och_edge_function_ger_fraga(self):
