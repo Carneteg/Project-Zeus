@@ -76,7 +76,7 @@ each file. Merge or runtime requires risk-based verification of the exact head
 under #681, green required checks and the existing owner/production gates.
 Codex permanently coordinates and builds; Claude performs bounded read-only
 reviews when requested. Internal verification is not independent review. Model roles (when, how and why each
-provider is used, including DeepSeek, Xiaomi MiMo and the Qodo test worker) are
+provider is used, including DeepSeek and Xiaomi MiMo) are
 in `docs/specs/MODELLROLLER.md`: never send keys or customer data to a model;
 running outside the EU is allowed except class `las-stor` (Vertex AI EU only);
 a separately requested reviewer is not the builder. Failed work is reclassified and rerouted;

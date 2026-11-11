@@ -38,7 +38,7 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
   AI-granskning är frivillig; byggarens egen verifiering redovisas som intern.
   När en separat AI-granskare anlitas lämnar den sitt faktiska läskvitto utan att ändra head.
 - Modellernas roller (när, hur och varför en leverantör används, inklusive
-  DeepSeek, Xiaomi MiMo och testarbetaren Qodo) står i
+  DeepSeek och Xiaomi MiMo) står i
   `docs/specs/MODELLROLLER.md`: aldrig nycklar till en modell, kunddata och
   personuppgifter får behandlas av alla leverantörer, även DeepSeek och MiMo
   (Tobias 2026-11-06, migration 241), utanför EU är tillåtet utom klassen

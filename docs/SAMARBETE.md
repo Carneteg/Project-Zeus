@@ -127,7 +127,7 @@ inte överlappar löper parallellt (SAMORDNING-1 och -2).
 Kandidaturvalet omfattar OpenAI/ChatGPT, Claude, Google Gemini, Mistral,
 Kimi/Moonshot, DeepSeek, Xiaomi MiMo och alla andra verifierat anslutna modeller.
 Ingen leverantör har en automatisk plats i körningen. När, hur och varför varje
-leverantör används (och testarbetaren Qodo) står i `docs/specs/MODELLROLLER.md`.
+leverantör används står i `docs/specs/MODELLROLLER.md`.
 
 | ID | Bindande regel |
 |---|---|
