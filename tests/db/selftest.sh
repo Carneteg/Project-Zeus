@@ -591,6 +591,10 @@ if [ -n "$m287" ]; then
   echo "mutationsprov 287: $n287/$v287"
   if [ "$n287" != "$v287" ]; then echo "mutationsprov 287: $n287 av $v287 mutationer fångades" >&2; exit 1; fi
 fi
+# 293 (#516): leverantörsborttaget — idempotens, självtest 8/8 och rollback-återställning.
+if [ -f "$REPO/supabase/migrations/293_leverantorsborttag_516.sql" ]; then
+  $Q -d "$DB" -f "$DIR/leverantorsborttag_293.sql" || { echo "prov 293 misslyckades" >&2; exit 1; }
+fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
 db271="${DB}_271_$$"

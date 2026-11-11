@@ -32,13 +32,13 @@ const T = '2026-11-01T15:00:00+00:00';
 const HEMLIG = 'sk-hemlig-0123456789abcdef';
 const ui = {
   contract_version: 2, write_only: true,
-  providers: [{ id: 'anthropic', name: 'Anthropic', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: true }, { id: 'deepinfra', name: 'DeepInfra', region: 'us', key_format: 'api_nyckel', personal_data_ok: false, active: true }, { id: 'openai', name: 'OpenAI', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: false }],
-  workspaces: [{ id: U(1), name: 'zeus', mandate: 'autonom', monthly_budget_sek: 2500, allowed_providers: ['anthropic', 'deepinfra'], vaxel_on: true }, { id: U(2), name: 'projekt', mandate: 'forslag', monthly_budget_sek: 500, allowed_providers: ['anthropic'], vaxel_on: true }, { id: U(11), name: 'refraim', mandate: 'forslag', monthly_budget_sek: 0, allowed_providers: ['anthropic', 'deepinfra', 'moonshot'], vaxel_on: true }],
+  providers: [{ id: 'anthropic', name: 'Anthropic', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: true }, { id: 'mistral', name: 'Mistral', region: 'us', key_format: 'api_nyckel', personal_data_ok: false, active: true }, { id: 'openai', name: 'OpenAI', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: false }],
+  workspaces: [{ id: U(1), name: 'zeus', mandate: 'autonom', monthly_budget_sek: 2500, allowed_providers: ['anthropic', 'mistral'], vaxel_on: true }, { id: U(2), name: 'projekt', mandate: 'forslag', monthly_budget_sek: 500, allowed_providers: ['anthropic'], vaxel_on: true }, { id: U(11), name: 'refraim', mandate: 'forslag', monthly_budget_sek: 0, allowed_providers: ['anthropic', 'mistral', 'moonshot'], vaxel_on: true }],
   keys: [
     { id: U(13), workspace_id: U(1), provider: 'anthropic', label: 'Gammal', last4: 'old1', status: 'working', checked_at: T, rotate_due: false, shared_with: [U(11)], superseded: true },
     { id: U(3), workspace_id: U(1), provider: 'anthropic', label: 'Zeus', last4: 'abcd', status: 'working', checked_at: T, rotate_due: false, shared_with: [], superseded: false },
     { id: U(12), workspace_id: U(1), provider: 'moonshot', label: 'Kimi K3', last4: 'mo12', status: 'working', checked_at: T, rotate_due: false },
-    { id: U(4), workspace_id: U(1), provider: 'deepinfra', label: '<b>Kimi</b>', last4: 'wxyz', status: 'invalid', checked_at: T, rotate_due: false },
+    { id: U(4), workspace_id: U(1), provider: 'mistral', label: '<b>Kimi</b>', last4: 'wxyz', status: 'invalid', checked_at: T, rotate_due: false },
     { id: U(5), workspace_id: U(1), provider: 'github', label: 'GH', last4: '1234', status: 'unknown', checked_at: null, rotate_due: false },
     { id: U(6), workspace_id: U(2), provider: 'stripe', label: 'Projekt', last4: '9999', status: 'working', checked_at: T, rotate_due: false },
     { id: U(14), workspace_id: U(11), provider: 'anthropic', label: 'Gammal', last4: 'old1', status: 'working', checked_at: T, rotate_due: false, shared_with: [U(1)], superseded: false },
@@ -46,9 +46,9 @@ const ui = {
   audit: [{ actor_label: 'Ägaren', created_at: T, action_label: 'Nyckel sparad', workspace_name: 'zeus' }, { actor_label: 'Ägaren', created_at: T, action_label: 'Projektets nyckel', workspace_name: 'projekt' }],
 };
 const vaxel = {
-  zeus_vaxel_rekommendation: [{ klass: 'skriva', nuvarande_provider: 'anthropic', nuvarande_model: 'dyr', rekommenderad_provider: 'deepinfra', rekommenderad_model: 'billig', rekommenderad_kostnad_per_godkant_sek: 0.02, underlag_godkanda: 12 }],
+  zeus_vaxel_rekommendation: [{ klass: 'skriva', nuvarande_provider: 'anthropic', nuvarande_model: 'dyr', rekommenderad_provider: 'mistral', rekommenderad_model: 'billig', rekommenderad_kostnad_per_godkant_sek: 0.02, underlag_godkanda: 12 }],
   zeus_routing: [{ id: U(7), klass: 'skriva', ordning: 1, provider: 'anthropic', model: 'dyr', verktyg: [], updated_at: T }],
-  zeus_modell_godkannande: [{ klass: 'skriva', provider: 'deepinfra', model: 'billig', godkand: true, klarade: 9, totalt: 10, kontrollerad_at: T }],
+  zeus_modell_godkannande: [{ klass: 'skriva', provider: 'mistral', model: 'billig', godkand: true, klarade: 9, totalt: 10, kontrollerad_at: T }],
   zeus_vaxel_statistik: [{ workspace_id: U(1), klass: 'skriva', provider: 'anthropic', model: 'dyr', anrop: 4, godkanda: 4, underkanda: 0, kostnad_sek: 1.25 }],
   zeus_model_locks: [], zeus_providers: [{ id: 'anthropic', namn: 'Anthropic', region: 'us', nyckelformat: 'api_nyckel', personuppgifter_ok: true, aktiv: true }],
   zeus_model_prices_idag: [], zeus_vaxel_log: [], zeus_workspaces: [{ id: U(1) }],
@@ -106,7 +106,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert(h.includes('Fungerar') && h.includes('Fel nyckel') && h.includes('data-nyckel-kontroll="' + U(5) + '"'), 'nyckelstatus per leverantör');
   assert(!h.includes('Projektets nyckel') && !h.includes(U(6)), 'bara Zeus arbetsyta visas');
   assert(h.includes('value="openai" disabled') || h.includes('<option value="openai" disabled'), 'avstängd leverantör kan inte väljas');
-  assert(h.includes('Sätt först') && h.includes('deepinfra / billig') && h.includes('9 av 10'), 'växeln visar rekommendation och godkännande');
+  assert(h.includes('Sätt först') && h.includes('mistral / billig') && h.includes('9 av 10'), 'växeln visar rekommendation och godkännande');
 
   // 225: DeepSeek, Xiaomi MiMo och Qodo finns i rullgardinen med vänliga namn, och syftet står vid fältet.
   for (const [id, namn] of [['deepseek', 'DeepSeek (V4.1 Flash)'], ['xiaomi_mimo', 'Xiaomi MiMo (V2.6-Pro)'], ['qodo', 'Qodo (testarbetare, pilot)']]) {
@@ -114,7 +114,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   }
   assert(/<p class="dampad nyckel-syfte" id="nyckelSyfte" role="status">[^<]+<\/p>/.test(h), 'syftet för det förvalda valet står där från början');
   assert(h.includes('<details id="nyckelFormular" class="nyckel-sektion">') && h.includes('<details class="nyckel-sektion"><summary>Ändringslogg'), 'sektionerna är tydliga hopfällbara rutor');
-  assert(/<span class="nyckel-lage"><span class="chip hog">Saknas<\/span><button type="button" data-nyckel-lagg="anthropic">|data-nyckel-lagg="deepinfra">Ersätt nyckel<\/button>(<button type="button" data-nyckel-kopiera="[^"]+">Kopiera till arbetsyta<\/button>)?<\/span><\/div>/.test(h), 'knappen ligger i linje med statusbrickan');
+  assert(/<span class="nyckel-lage"><span class="chip hog">Saknas<\/span><button type="button" data-nyckel-lagg="anthropic">|data-nyckel-lagg="mistral">Ersätt nyckel<\/button>(<button type="button" data-nyckel-kopiera="[^"]+">Kopiera till arbetsyta<\/button>)?<\/span><\/div>/.test(h), 'knappen ligger i linje med statusbrickan');
   assert(h.includes('<span class="chip hog">Saknas</span>') && h.includes('<span class="chip projekt">Fungerar</span>') && h.includes('<span class="chip fel">Fel nyckel</span>'), 'statusbrickan har färg efter status');
   for (const [id, ord] of [['deepseek', 'stora volymer'], ['xiaomi_mimo', 'Komplexa uppgifter'], ['qodo', 'Mergar aldrig']]) {
     s.nod('nyckelLev').value = id; s.ctx.visaNyckelSyfte();
@@ -283,7 +283,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert.equal(s.nod(knappId).disabled, false);
 
   // 248: Kopiera till arbetsyta. Knappen finns för en modellnyckel som en annan arbetsyta tillåter (anthropic i projekt),
-  // moonshot (bara refraim tillåter den), inte för deepinfra (Fel nyckel), inte för en ersatt nyckel och inte för en tjänstehemlighet.
+  // moonshot (bara refraim tillåter den), inte för mistral (Fel nyckel), inte för en ersatt nyckel och inte för en tjänstehemlighet.
   s = setup(); await s.ctx.vyZeusVaxeln();
   h = nbsp(s.nod('vy').innerHTML);
   assert(h.includes('<button type="button" data-nyckel-kopiera="' + U(3) + '">Kopiera till arbetsyta</button>'), 'anthropic kan kopieras');
@@ -446,10 +446,10 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   fragor = [];
   s = setup({ bekrafta: fragor }); await s.ctx.vyZeusVaxeln();
   assert(nbsp(s.nod('vy').innerHTML).includes('<button type="button" id="nyckelBytAlla" data-nyckel-byt-alla hidden disabled>'), 'gruppbytet döljs när nyckeln inte delas');
-  // deepinfra har en egen nyckel i zeus (U(4)) som inte delas.
-  formular(s, 'deepinfra', 'Kimi', HEMLIG); await s.ctx.sparaNyckel('alla');
+  // mistral har en egen nyckel i zeus (U(4)) som inte delas.
+  formular(s, 'mistral', 'Kimi', HEMLIG); await s.ctx.sparaNyckel('alla');
   assert(!s.anrop.some((a) => a[1] === 'zeus_nyckel_byt_varde' || a[1] === 'zeus_save_workspace_secret') && s.nod('nyckelSpara').textContent.includes('delas inte'), 'gruppbytet görs inte för en egen nyckel');
-  formular(s, 'deepinfra', 'Kimi', HEMLIG); await s.ctx.sparaNyckel();
+  formular(s, 'mistral', 'Kimi', HEMLIG); await s.ctx.sparaNyckel();
   assert(!s.anrop.some((a) => a[1] === 'zeus_nyckel_byt_varde'), 'Spara krypterat byter aldrig i gruppen');
   assert.deepEqual(s.anrop.filter((a) => a[1] === 'zeus_save_workspace_secret').map((a) => a[2].p_workspace_ids), [[U(1)]], 'sparandet gäller de valda arbetsytorna');
   assert.equal(fragor.length, 0);
@@ -499,8 +499,8 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   // Sätt först: bara för en visad rekommendation.
   s = setup(); await s.ctx.vyZeusVaxeln();
   await s.ctx.sattForst('skriva', 'anthropic', 'dyr');
-  await s.ctx.sattForst('skriva', 'deepinfra', 'billig');
-  assert.deepEqual(s.anrop.filter((a) => a[1] === 'zeus_routing_satt_forst').map((a) => a[2]), [{ p_klass: 'skriva', p_provider: 'deepinfra', p_model: 'billig' }]);
+  await s.ctx.sattForst('skriva', 'mistral', 'billig');
+  assert.deepEqual(s.anrop.filter((a) => a[1] === 'zeus_routing_satt_forst').map((a) => a[2]), [{ p_klass: 'skriva', p_provider: 'mistral', p_model: 'billig' }]);
   // 201: budget per modell. Prognos, tak, förbrukat och kvar visas; taket sätts bara för en visad modell,
   // tomt fält tar bort taket, ett ogiltigt tak skickas aldrig och ett obekräftat svar låser formuläret.
   s = setup(); await s.ctx.vyZeusVaxeln();

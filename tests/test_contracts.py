@@ -743,11 +743,11 @@ class Leverantorer(unittest.TestCase):
         cls.all_sql = migration_text()
 
     def test_ids_are_the_owners(self):
-        # Tobias 0.8 plus nebius (beslut 2026-10-11: EU-väg för Kimi K3) och
-        # mistral (0.11, migration 046).
+        # Tobias 0.8 plus mistral (0.11, migration 046).
         # deepseek och xiaomi_mimo: Tobias 2026-11-05, migration 225 (docs/specs/MODELLROLLER.md).
-        self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra",
-                                    "nebius", "mistral", "jev", "deepseek", "xiaomi_mimo"])
+        # deepinfra och nebius borttagna helt: Tobias 2026-11-05, migration 293 (#516).
+        self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot",
+                                    "mistral", "jev", "deepseek", "xiaomi_mimo"])
 
     def test_database_has_the_same_ids(self):
         """Det senaste läget över alla migrationer (038 och tillägg som 046)."""

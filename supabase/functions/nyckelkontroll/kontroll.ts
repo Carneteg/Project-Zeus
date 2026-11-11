@@ -18,10 +18,6 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
       return { url: "https://api.anthropic.com/v1/models", headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } };
     case "openai":
       return { url: "https://api.openai.com/v1/models", headers: bearer };
-    case "deepinfra":
-      return { url: "https://api.deepinfra.com/v1/openai/models", headers: bearer };
-    case "nebius":
-      return { url: "https://api.tokenfactory.nebius.com/v1/models", headers: bearer };
     case "mistral": {
       const bas = basUrl && basUrl.startsWith("https://") ? basUrl : MISTRAL_BAS;
       return { url: `${bas.replace(/\/+$/, "")}/models`, headers: bearer };
@@ -38,17 +34,6 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
       return { url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": key } };
     case "jev":
       return { url: "https://api.typesafe.ai/v1/models", headers: bearer };
-    case "composio":
-      // Composio: läs verktygskatalogen med projektets API-nyckel.
-      // Endast ett objekt begärs; nyckeln finns bara i x-api-key.
-      return {
-        url: "https://backend.composio.dev/api/v3.1/tools?limit=1",
-        headers: {
-          "x-api-key": key,
-          Accept: "application/json",
-          "User-Agent": "Project-Zeus-nyckelkontroll",
-        },
-      };
     case "instantly":
       // Utskick (079): kontolistan kostar inget och kräver en giltig nyckel.
       return { url: "https://api.instantly.ai/api/v2/accounts?limit=1", headers: bearer };
@@ -81,9 +66,6 @@ export function kontrollFor(kind: string, key: string, basUrl?: string | null): 
     case "stripe":
       // Försäljningen (083): produktlistan, som den begränsade nyckeln får läsa.
       return { url: "https://api.stripe.com/v1/products?limit=1", headers: bearer };
-    case "glasser":
-      // Marknadsdata (117): saldot kostar inget och kräver en giltig nyckel.
-      return { url: "https://api.glasser.ai/v1/balance", headers: bearer };
     default:
       return null; // gemini_vertex_eu har en egen väg (vertexUtfall); övriga: ingen automatisk kontroll än
   }
