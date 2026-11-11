@@ -480,10 +480,19 @@ class ReferenceRegistry(unittest.TestCase):
             "next-saas-stripe-starter", "medusa", "openhands", "metagpt",
             "swe-agent", "hatchet", "trigger-dev", "inngest",
         }
-        self.assertEqual(set(by_id), expected)
+        # Ägarbeslut 2026-11-11: kod från exakt dessa två källor är införd. Allt annat är fortsatt bara referens.
+        adopted = {"ai-orchestrator", "paperclip"}
+        self.assertEqual(set(by_id), expected | adopted)
         self.assertTrue(
-            all(entry["integration_status"] == "reference_only" for entry in by_id.values())
+            all(entry["integration_status"] == "reference_only"
+                for key, entry in by_id.items() if key not in adopted)
         )
+        for key in adopted:
+            self.assertEqual(
+                (by_id[key]["decision"]["status"], by_id[key]["integration_status"], by_id[key]["source"]["kind"]),
+                ("adopted_code", "integrated_main", "github_commit"),
+            )
+            self.assertTrue(all(unit["mode"] == "copy_with_attribution" for unit in by_id[key]["reuse_units"]))
         self.assertNotIn("agent.py", {
             unit["upstream_path"]
             for unit in by_id["500-ai-agents-projects"]["reuse_units"]
