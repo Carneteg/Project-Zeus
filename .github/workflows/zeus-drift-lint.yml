@@ -1,0 +1,39 @@
+name: Zeus drift-lint (information)
+
+# Fas 2, steg 6: klassar nya och ändrade migrationsfiler i en PR med scripts/drift_klassa.py och visar orsaken och
+# hur filen kan skrivas för att en lågriskpost ska godtas av zeus-drift-godkand (BK-A, #555). Bara information:
+# steget stoppar aldrig en merge, och det är inte en obligatorisk kontroll. Inga hemligheter och ingen miljö.
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Klassa nya och ändrade migrationer med grinden från bas (stoppar inte)
+        # Granskningen av d847635 (P3-7): klassaren och lint-skriptet tas från bas-sha, inte från PR:en, och körs
+        # isolerat (python3 -I) från en tempkatalog. PR:ens utcheckning läses bara som data (--rot).
+        env:
+          BAS: ${{ github.event.pull_request.base.sha }}
+        run: |
+          GRIND="$RUNNER_TEMP/zeus-grind"
+          mkdir -p "$GRIND/scripts"
+          if ! git show "$BAS:scripts/drift_klassa.py" > "$GRIND/scripts/drift_klassa.py" 2>/dev/null \
+             || ! git show "$BAS:scripts/drift_lint.py" > "$GRIND/scripts/drift_lint.py" 2>/dev/null; then
+            echo "Grindkoden finns inte på bas $BAS; inget klassades."
+            exit 0
+          fi
+          python3 -I "$GRIND/scripts/drift_lint.py" --rot "$GITHUB_WORKSPACE" --bas "$BAS" || true
