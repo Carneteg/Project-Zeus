@@ -237,8 +237,8 @@
     "269",
     "270",
     "282",
-    "287",
-    "286"
+    "286",
+    "287"
   ],
   "driftordning": {
     "129": "Ursprungliga 129 struken 2026-11-05 (Tobias: \"okey, städa migrationerna\"); filen ligger i supabase/migrations/strukna/ som historik och körs aldrig. Kolumnerna cache_las_tokens och cache_skriv_tokens finns redan i drift sedan 2026-10-26 (Supabase-migration 20261026051246 / repair_vaxel_cache_columns_129) och 129:s uppdateringsgrind är ersatt av 146, 163 och 164. 129_repair_vaxel_cache_columns.sql har samma satser som den driftsatta reparationen (bara kommentaren överst skiljer); den är inte idempotent och ska inte köras igen.",
