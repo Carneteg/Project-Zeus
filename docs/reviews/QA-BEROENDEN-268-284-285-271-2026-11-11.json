@@ -1,0 +1,246 @@
+{
+  "purpose": "Existing deployed dependencies reconstructed only inside disposable schema-only Supabase QA branch for requested268/284/285/271 tests. Never production. Candidate migrations have separate authorization and gates.",
+  "source_main": "0b196f48ba34411b33b57cd240ba9fcd03be416e",
+  "price_usd_per_hour": 0.01344,
+  "additional_usage_charges": true,
+  "requirements": [
+    "No copied production data, users, model API keys, real tasks or enabled workers",
+    "Pause all cron before and after every dependency migration in the same transaction",
+    "Verify branch ID/project_ref and parent before every run",
+    "Delete branch after tests or any unresolvable blocker",
+    "Do not recreate uninstalled269,270,271,282 as baseline dependencies",
+    "No external model calls, no production installation or budget changes"
+  ],
+  "dependencies": [
+    {
+      "file": "supabase/migrations/218_exekverare_pa_begaran.sql",
+      "sql_sha256": "43b6de9d0bb2ba3f1cd7bfefcfd37d55bf30376415a2412c531349036b74c2d0",
+      "characters": 41525
+    },
+    {
+      "file": "supabase/migrations/219_prognos_och_export.sql",
+      "sql_sha256": "4cb3bdf0f0d19de29632d21562ff1e6659cd4032fd9feafc203accc4f9c96cb8",
+      "characters": 10038
+    },
+    {
+      "file": "supabase/migrations/220_sjalvtest_platstak.sql",
+      "sql_sha256": "5a1eed5314da422a7783a7795fe811704918bbe6504b38ae1e3e875a5963cb21",
+      "characters": 24815
+    },
+    {
+      "file": "supabase/migrations/221_agentaktivitet.sql",
+      "sql_sha256": "70fa5cc850899f95a2145f9805257f68fec5f54c944bcafb1481a5085a4f6fe1",
+      "characters": 16486
+    },
+    {
+      "file": "supabase/migrations/223_las_stor.sql",
+      "sql_sha256": "080ba09fe272c7ee41573b73835a1807d21f1dec1a54d9a1288a18575f177317",
+      "characters": 14110
+    },
+    {
+      "file": "supabase/migrations/224_flode_utan_stopp.sql",
+      "sql_sha256": "02d601d36e41c03d3e333383c7a1336a5d9324a32db61a0154d3745092561faf",
+      "characters": 67632
+    },
+    {
+      "file": "supabase/migrations/225_nya_leverantorer.sql",
+      "sql_sha256": "86579c95896b8c587bad31b2372e68e38c51a96bd7982c4630ba6415e72cb91a",
+      "characters": 19414
+    },
+    {
+      "file": "supabase/migrations/226_utforska_forbedomning.sql",
+      "sql_sha256": "6c3bc74b2a991f7eadd6a38093c858537202fc282fa60c828b13f2ced1086e9e",
+      "characters": 105395
+    },
+    {
+      "file": "supabase/migrations/227_trappan_syskon.sql",
+      "sql_sha256": "30703e8870f9b9411771cca6d11ed06023a1027da933477453342cac9583075b",
+      "characters": 154033
+    },
+    {
+      "file": "supabase/migrations/228_personuppgifter_nya_leverantorer.sql",
+      "sql_sha256": "6a6201fe2a020bf6464a386c241aba07d9fe55f736a3fd5b9ae6fb0bbf126473",
+      "characters": 80792
+    },
+    {
+      "file": "supabase/migrations/229_byggorder_budget.sql",
+      "sql_sha256": "e75da25093721825820f5ea1986d2d1831e25a7114517db5054b02e11aa3a3b5",
+      "characters": 204983
+    },
+    {
+      "file": "supabase/migrations/230_nasta_steg.sql",
+      "sql_sha256": "8d9353491c23303207fb2359e9f455d9e72163d45fa2d6b737f9eda1fb235fd8",
+      "characters": 156733
+    },
+    {
+      "file": "supabase/migrations/234_installningar_sjalvtest_angra.sql",
+      "sql_sha256": "d22b53bbff8c2cd51a342253eb0271a7f49daf0b57b85a1f7bae99458ac602d7",
+      "characters": 14615
+    },
+    {
+      "file": "supabase/migrations/237_projektimport.sql",
+      "sql_sha256": "afc05ce537290b4b9e9830f0358796a904c1b4a89faa742b5c8a05d49516c8a4",
+      "characters": 279366
+    },
+    {
+      "file": "supabase/migrations/240_bygg_importerat_repo.sql",
+      "sql_sha256": "b644520e5936fcc35e1e12c01167562bea6b4ee27ca63c153b8ddcc7d5bd7b26",
+      "characters": 76675
+    },
+    {
+      "file": "supabase/migrations/241_deepseek_mimo_utan_sparr.sql",
+      "sql_sha256": "0953a4a7cb24bada38e3c60c8d51eb9e09c79423b43a598c5f92435d7916caac",
+      "characters": 74756
+    },
+    {
+      "file": "supabase/migrations/243_projektkanvas.sql",
+      "sql_sha256": "4d9046cfd66107c4ceb3ed58b8111a4049c3f548865f883736e2e1905e32ae9a",
+      "characters": 146789
+    },
+    {
+      "file": "supabase/migrations/244_openai_aistudio_byggare.sql",
+      "sql_sha256": "acb1930bb0042e518378e09853b75e3aab516d3d7f1a0a06b8c5c7ecf94cf90a",
+      "characters": 31288
+    },
+    {
+      "file": "supabase/migrations/245_korningstak.sql",
+      "sql_sha256": "073f5d031d41ebb29f8b00af75ff79b615112ce529b4bacb7df970b723457857",
+      "characters": 89692
+    },
+    {
+      "file": "supabase/migrations/246_mergevakt_bk_a.sql",
+      "sql_sha256": "14460b3a8cfcf20e87a89b32e3ac88810aeca8fae3ca4a7359d854df31f7d8cf",
+      "characters": 25161
+    },
+    {
+      "file": "supabase/migrations/247_jev_typade_beslut.sql",
+      "sql_sha256": "098dc3405764bf81653cb69df2bfbba68218447e6dedf515bfc57587d9e479f9",
+      "characters": 56863
+    },
+    {
+      "file": "supabase/migrations/248_nyckel_till_arbetsyta.sql",
+      "sql_sha256": "a4b1e56cbeffa30264a7fbae10218e09a57856ea029bd65d780d84bc46aa11d7",
+      "characters": 77716
+    },
+    {
+      "file": "supabase/migrations/249_kostnad_och_miljofel.sql",
+      "sql_sha256": "cd01126cecb0dc28b636442642bf0e24995b9112f67e8272601cb02260bd6dac",
+      "characters": 109858
+    },
+    {
+      "file": "supabase/migrations/250_kallatkomst.sql",
+      "sql_sha256": "c72937966fc27c4bc9cf8ecf306790516d06fdff0159aab974ee49b8f074eae3",
+      "characters": 98071
+    },
+    {
+      "file": "supabase/migrations/251_nasta_atgard.sql",
+      "sql_sha256": "3065a97d94b541931864717733d5b2fb4c10307fa27d45f49029fe85f5d07b92",
+      "characters": 134910
+    },
+    {
+      "file": "supabase/migrations/252_inga_smatak.sql",
+      "sql_sha256": "9bc13cc551fce70c513c29411cfc21fb2e161db5a0029b3e6c3884e31234c9a3",
+      "characters": 525562
+    },
+    {
+      "file": "supabase/migrations/253_beslutsrouting.sql",
+      "sql_sha256": "a62d95c69d4653783d4290067a2f21864e81b2b145286aa9e26c2dd704f5d23c",
+      "characters": 179901
+    },
+    {
+      "file": "supabase/migrations/255_totaltak_10000.sql",
+      "sql_sha256": "3f17c3c1791ed8ebe4618b0df8a5c26a81932a41e7b63b5e9d46a8eae926c994",
+      "characters": 3423
+    },
+    {
+      "file": "supabase/migrations/261_incidenter_utreds.sql",
+      "sql_sha256": "7a526ad89cc7c4487e80d9ad21a584da8d934c20abf7c14d59928f11673c4378",
+      "characters": 240827
+    },
+    {
+      "file": "supabase/migrations/262_beteende.sql",
+      "sql_sha256": "89864f36559d72e0e7b06232f6712e4c10386a014435d5f657245f1411cd3d04",
+      "characters": 166090
+    },
+    {
+      "file": "supabase/migrations/263_baslinje_ryms.sql",
+      "sql_sha256": "1dadd5789f58684c5f183974ef467a2e79f84ff454fdbcbcc2ca3de2810ea07f",
+      "characters": 134575
+    },
+    {
+      "file": "supabase/migrations/264_reservationer_slapps.sql",
+      "sql_sha256": "1fb113f422ee5d50b381282e3da2cfc49088007deb06fed5a2790f3469a73479",
+      "characters": 54778
+    },
+    {
+      "file": "supabase/migrations/265_agarens_avsikt.sql",
+      "sql_sha256": "ad37fd81a9bc2e9f635a506d747a30d31758ee557bb2adb0da990f23d6406a27",
+      "characters": 165093
+    },
+    {
+      "file": "supabase/migrations/266_incidentverktyg.sql",
+      "sql_sha256": "3ce12e1cc815da19326057ced55a91c6c1ac105c07e3bff41f0111926f7b3f61",
+      "characters": 6080
+    },
+    {
+      "file": "supabase/migrations/267_drift_laskvitto.sql",
+      "sql_sha256": "52a4168ec6940b478b3437be4c0ff0e210cf951ec243440bb338be2fe014894d",
+      "characters": 6396
+    },
+    {
+      "file": "supabase/migrations/272_cockpit_atgarder.sql",
+      "sql_sha256": "d41f34da025253c0b92e53bd626a672478276c830b3ac38cc4515342e5c90727",
+      "characters": 14226
+    },
+    {
+      "file": "supabase/migrations/273_modellanslutning_aterprov.sql",
+      "sql_sha256": "8198a01cc0e791f188d96fcfa1b96f40fdcb26cf9a65a555c8ef14e1a9c2d005",
+      "characters": 85093
+    },
+    {
+      "file": "supabase/migrations/274_riskbaserad_kvalitet.sql",
+      "sql_sha256": "3bba92adc161dd91d65a01c7532b0bf5676dc6c51a0626be9eae282519d93614",
+      "characters": 43753
+    },
+    {
+      "file": "supabase/migrations/275_intern_verifiering.sql",
+      "sql_sha256": "89677226c4a7042add754e97134f6b746e920b39f7c0a4febfa13ccfe97dff0f",
+      "characters": 41064
+    },
+    {
+      "file": "supabase/migrations/276_granskare_valfri_fore_bygge.sql",
+      "sql_sha256": "f80b02aa393da4797b4399e67062c82494a825caf5e78d6f0237f983fabaacf3",
+      "characters": 103269
+    },
+    {
+      "file": "supabase/migrations/277_cockpit_mergebevis.sql",
+      "sql_sha256": "43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79",
+      "characters": 27145
+    },
+    {
+      "file": "supabase/migrations/278_moln_byggko_vid_korning.sql",
+      "sql_sha256": "7ede6cde166348468537285e2252ad6c8be196e512de89901fcf7ee9793c9786",
+      "characters": 2055
+    },
+    {
+      "file": "supabase/migrations/279_objektivt_modellval.sql",
+      "sql_sha256": "89b958e4e51bb6ca9485e0bb7164c2f16a1243c1696c5c8b96acc01ef16043c5",
+      "characters": 281722
+    },
+    {
+      "file": "supabase/migrations/280_providerparallelitet.sql",
+      "sql_sha256": "ad735c4274288d3145445672ecad39abf2bcf6053c98c8eae4e58d4cc7cc7c01",
+      "characters": 189230
+    },
+    {
+      "file": "supabase/migrations/281_scheduler_fallthrough.sql",
+      "sql_sha256": "6ccd4a80a06b0bf48068e1647a6d28c622d1bd66e6c46510842984afb45a2750",
+      "characters": 3006
+    },
+    {
+      "file": "supabase/migrations/283_audit_kallidentitet.sql",
+      "sql_sha256": "53eee75e5f0d7540ea81e54708ffd72b65585daba4ed878e4c3c88583d8b14ac",
+      "characters": 13923
+    }
+  ]
+}

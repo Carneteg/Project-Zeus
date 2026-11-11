@@ -141,6 +141,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
+# 268: driftens tak är 5000 (ägarbeslut); replayen av 255 lämnar 10000 i testdatabasen,
+# så värdet pinnas direkt efter replayen före alla självtester.
+$Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
+
 # 273: run the focused direct/owner cases before the broader regression suite.
 # This transaction rolls all fixtures back; nightly tests still exercise it too.
 $Q -d "$DB" -f "$DIR/modellanslutning_273.sql"
@@ -426,4 +430,8 @@ $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 $Q -d "$DB" -f "$DIR/riskbaserad_kvalitet_274.sql"
 # 275: intern verifiering behåller FK, claim, kravbindning och immutable utfall.
 $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
+# 268 skriver bara en testdefinition; inget budgetvärde ändras av migrationsfilen. Körs sist så
+# takvärdet inte påverkar senare prov.
+$Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
+$Q -d "$DB" -f "$DIR/totaltak_5000_268.sql"
 exit $fail

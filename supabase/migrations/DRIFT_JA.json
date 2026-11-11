@@ -191,6 +191,13 @@
       "kalla": "Tobias i aktuell Codex-chatt. Uttrycklig merge-/produktionsorder efter nativeprov #143/6790409230; beslutskvitto #143/6790443914. Nämnd hash är fullständigt redovisad SHA256 nedan. Oförändrad SQL; ordinarie main-, torrkörnings-, efterprovs-, hash- och advisorgrindar består. Ingen annan migration eller kostnad godkänns.",
       "sql_sha256": "ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e",
       "rollback_query_sha256": "37c7df6170d0d48e36add509dddd6cf5b2324babca2076f78f2e7255f7beafb7"
+    },
+    "268": {
+      "datum": "2026-11-11",
+      "citat": "godkänenr sql 273\nkan vi merga och driftsätta 726, 730 och 731?",
+      "kalla": "Tobias aktuella uttryckliga merge-/driftorder för PR726. Avgränsad till oförändrad SQL268 med SHA256 nedan; inte ett ja till ändrad SQL eller till att kringgå native-, motpartsgransknings-, main-, CI- eller driftgrindar. SQL273-delen gäller endast återskapande i provgren, aldrig produktion. Native268 och återställning är verifierade, granskning/slut-CI kvarstår; ingen installation påstås. Kvitto #143/6795547249.",
+      "sql_sha256": "0cd26cfc89cf463797965fa5e98707e060e99a14754fccbb239c8f1e98c153ec",
+      "rollback_query_sha256": "ef6b00658c88de038d813621499e174cc933aa813ac9847cded32cc243b569b9"
     }
   },
   "readback_environment_audit": {
