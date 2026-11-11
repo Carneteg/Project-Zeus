@@ -5,6 +5,11 @@
     "citat": "det är okej att den inte väntar på mig",
     "kalla": "Tobias om #596: repot är privat utan required reviewers, så en körning väntar inte på ett godkännande i GitHub. Gäller hela listan."
   },
+  "lagrisk_utan_agarens_ja": {
+    "datum": "2026-11-11",
+    "citat": "Zeus avgör lågrisk själv",
+    "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
+  },
   "migrationer": {
     "237": {
       "datum": "2026-11-06",
