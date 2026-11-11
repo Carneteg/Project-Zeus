@@ -18,6 +18,21 @@ testdatabasen inga avslutade uppdrag, så självtestets radräkning (del 5–6) 
 bara prövad mot en tom mängd; klassningen (del 1–4) är prövad uttömmande.
 `zeus_projekt_forlopp.bygg_klara` räknar fortfarande avslutade byggen och är inte
 ändrad här.
+## 270-provpaket byggt; native-ägarflöde fortfarande blockerat — 2026-11-11
+
+SQL270 är oförändrad. Tolv rollbackbundna driftkontroller ger12/12 iSupabase;
+återställning, omkörning, rad-/katalogparitet och tre negativa kontroller gröna.
+De ursprungliga CI-testfallen är bevarade och gröna lokalt. Fullt nativeprov
+av ägarens ja/nej-väg är inte godkänt: SQL-sessionbytet nekas och HTTP-provet
+blockeras av nätproxy403. Ingen ägarspärr lättas. QA-grenen är borttagen.
+Två cron-körningar under grenlivstiden redovisas; cron var pausad vid proven.
+Paketet finns på Codex arbetsgren med råa resultat och faktiskt rollbackpaket;
+#732 har under tiden mergats som32fbc21. Ny PR får inte överskrida kötaket.
+Annan driftkörning har installerat285/version20261111154218 och
+271/version20261111154400, verifierat i ledgern. Kvitto i #735. De körs inte om.
+Hela lokala Postgreskedjan exit0, Python1209OK(15skipped),113 riktade prov
+gröna. Slut-CI och motpartsgranskning återstår. Ingen270-installation gjord.
+
 
 ## Aktuell drift och granskning — 2026-11-11
 
