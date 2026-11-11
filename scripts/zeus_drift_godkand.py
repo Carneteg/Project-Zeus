@@ -632,6 +632,12 @@ def sql_tokens(text, djup=0):
                 else:
                     i += 1
         elif c == "'" or (c in "eEbBxXuUnN" and text.startswith("'", i + 1)) or text.startswith(("U&'", "u&'"), i):
+            # En DO-/AS-kropp är körbar kod även med enkla citat. Vi avkodar
+            # inte alla PostgreSQLs literalformer här: kräv dollar-kropp i
+            # lågriskvägen i stället för att tyst tappa kod ur inventeringen.
+            if (ut and ut[-1] in (("ord", "do"), ("ord", "as"))) or (
+                    len(ut) >= 3 and ut[-3] == ("ord", "do") and ut[-2] == ("ord", "language")):
+                raise Osaker("enkelciterad DO-/AS-kropp; använd dollar-kropp för lågrisk")
             e = c in "eE"
             i = text.index("'", i) + 1
             while True:

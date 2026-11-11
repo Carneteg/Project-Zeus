@@ -219,6 +219,29 @@ class Lagrisk(unittest.TestCase):
                     self.assertIn("zeus_projekt_repo_giltigt", e.exception.orsak)
                     self.assertIn("Tobias eget ja krävs", e.exception.orsak)
 
+    def test_exekverbara_literalformer_kraver_eget_ja(self):
+        inner = REPO_BLANK_900.split(SJALVTEST_900)[0]
+        body = "begin execute $q$" + inner + "$q$; end"
+        quoted = "'" + body.replace("'", "''") + "'"
+        for text in ("do $body$" + body + "$body$;\n" + SJALVTEST_900,
+                     "do " + quoted + ";\n" + SJALVTEST_900,
+                     "do E" + quoted + ";\n" + SJALVTEST_900,
+                     "do language plpgsql " + quoted + ";\n" + SJALVTEST_900,
+                     "do language 'plpgsql' " + quoted + ";\n" + SJALVTEST_900,
+                     "create function zeus_ny() returns int language sql as 'select 1';\n" + SJALVTEST_900):
+            with self.subTest(text=text[:70]):
+                self.tearDown()
+                self.setUp()
+                fil = self.lagg_in(text)
+                self.post(fil)
+                with self.assertRaises(g.Stopp):
+                    g.forbered(["900"], rot=self.rot)
+                with self.assertRaises(g.Osaker):
+                    g.filens_objekt(text)
+                # Tobias uttryckliga post går fortsatt sin separata väg.
+                self.post(fil, citat="ja till 900")
+                self.assertFalse(g.forbered(["900"], rot=self.rot)[0]["lagrisk"])
+
     def test_osaker_inventering_stoppas(self):
         for text in ("do $$ begin execute 'create table zeus_ny_x (a int)'; end $$;\n" + SJALVTEST_900,
                      "create table annat.zeus_ny_x (a int);\n" + SJALVTEST_900,
