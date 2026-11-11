@@ -254,11 +254,11 @@
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-12, efter att 297 redovisats som byggd, prövad och inte installerad (självtestet för 294 ger 2/3 i drift sedan 295 slog på jobbet igen). Avgränsad till oförändrad SQL297 med nedanstående SHA256, efter rättningen av Codex P2 på #746: bara självtestet zeus_selftest_startvag_paus_294 ersätts. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "74384356ca5b211c9cd1254995e04043c9fd2af8c0582a3c8c4970fea4632559"
     },
-    "298": {
+    "299": {
       "datum": "2026-11-12",
       "citat": "Molnet skall slås på",
-      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om molnet ska slås på (åtgärdsplanen K2). Avgränsad till oförändrad SQL298 med nedanstående SHA256: sätter bara exekverare.molnet till true och lägger ett läsande självtest; inga tak, spärrar eller behörigheter ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "476885d71677e0f85a5e841cbd6ed0cc082cdfa3a55e3251a751d43f0c377254"
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om molnet ska slås på (åtgärdsplanen K2). Avgränsad till oförändrad SQL299 (omnumrerad från 298, som är reserverad för leverantörsborttaget i #745; samma innehåll utom numret) med nedanstående SHA256: sätter bara exekverare.molnet till true och lägger ett läsande självtest; inga tak, spärrar eller behörigheter ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "5dad6287552f963f520eb6dc00e3357f53ca720a34827481551b52598c93fe49"
     }
   },
   "readback_environment_audit": {

@@ -1,4 +1,4 @@
--- 298: molnet slås på (åtgärdsplanen K2).
+-- 299: molnet slås på (åtgärdsplanen K2).
 --
 -- Ägarbeslut Tobias 2026-11-12: "Molnet skall slås på". Molnet stängdes av 2026-11-10 08:03 svensk tid och har
 -- sedan dess hållits av medan 285, 271, 270, 287, 292, 294 och 295 installerades. Alla är nu i drift.
@@ -13,22 +13,22 @@
 --
 -- Återställning: update zeus_installningar set varde = 'false' where nyckel = 'exekverare.molnet'.
 
-do $ordning298$ begin
+do $ordning299$ begin
   if to_regprocedure('zeus_moln_hinder(uuid)') is null
      or to_regprocedure('zeus_kvitto_startvag_schemalagd_295(text)') is null then
-    raise exception '298 kräver 252 och 295';
+    raise exception '299 kräver 252 och 295';
   end if;
   if not exists (select 1 from zeus_installningar where nyckel = 'exekverare.molnet') then
-    raise exception '298: inställningen exekverare.molnet saknas';
+    raise exception '299: inställningen exekverare.molnet saknas';
   end if;
-end $ordning298$;
+end $ordning299$;
 
 update zeus_installningar set varde = 'true'
  where nyckel = 'exekverare.molnet' and varde is distinct from 'true'::jsonb;
 
 -- ================================================================ självtest
 -- Läser bara. Två delar.
-create or replace function zeus_selftest_molnet_298()
+create or replace function zeus_selftest_molnet_299()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
@@ -43,4 +43,4 @@ begin
   ok := v is distinct from 'molnet_av';
   detalj := coalesce(v, 'inget hinder'); return next;
 end $$;
-revoke all on function zeus_selftest_molnet_298() from public, anon, authenticated, service_role;
+revoke all on function zeus_selftest_molnet_299() from public, anon, authenticated, service_role;

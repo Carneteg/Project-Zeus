@@ -12,9 +12,9 @@ pausat, och 295 slog på det igen. Självtestet ger därför 2/3 i drift. Det ä
 testet som är fel, inte driften. Migration 297 ersätter bara självtestet.
 
 **Ägarbeslut 2026-11-12:** "Ja till 297" och "Molnet skall slås på". Migration
-298 sätter bara `exekverare.molnet` till true. Båda står i `DRIFT_JA.json`.
+299 sätter bara `exekverare.molnet` till true (numret 298 är Kimis, #745). Båda står i `DRIFT_JA.json`.
 
-**Inte gjort:** 297 och 298 är inte installerade (driftgrinden efter merge).
+**Inte gjort:** 297 och 299 är inte installerade (driftgrinden efter merge).
 När molnet slås på tar molnsvepet de fyra väntande uppdragen i arbetsytan zeus,
 ett i taget, inom taken (moln 100 kr per månad, totalt 5 000 kr).
 
