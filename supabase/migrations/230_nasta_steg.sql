@@ -24,38 +24,72 @@
 --    plan är klar och som saknar förslag och godkänd plan. zeus_nasta_plan_hinder(projekt) är spärren mot loopar:
 --    högst ett planeringsuppdrag per projekt och dygn (som förut), och inget nytt när den senaste planen blev klar
 --    (klar_at) för mindre än bygge.nasta_plan_min_timmar (standard 1) sedan, om ingen ny information har kommit
---    (ägarens kommentar på ett beslut eller en riktning, 210). Budgeten (zeus_nasta_plan_budget_hinder): ett mandat
---    med byggbudget, eller utan mandat en tidigare godkänd byggplan (Polymorphic har inget mandat); i båda fallen
---    minst 5 kr kvar enligt zeus_byggplan_kvar. zeus_byggplan_foresla (211, kopierad i sin helhet) godtar samma
---    projekt. Inget mandat skapas och ingen budget ändras: det är det minst ingripande (ett mandat är idéns
---    godkännande, skyddas av sin spärr och styr zeus_projekt_forlopp och budgeten). zeus_byggplan_planeringsmal (189, kopierad i sin
+--    (ägarens kommentar på ett beslut eller en riktning, 210). Hindret spärrar också (prefix vantar:) när
+--    nödstoppet är på, när bygge.planera_auto är av, när projektet pausas och inom sju dagar efter att ägaren sa
+--    nej till ett planförslag utan kommentar (ett nej med kommentar, eller ny information efteråt, släpper spärren
+--    som 189 lovar; zeus_byggplan_ur_uppdrag, 189:s kopierad i sin helhet, säger det i frågan); zeus_nasta_plan_lagg prövar hindret själv, så planeringen, stoppvakten och lagg
+--    omfattas alla. Budgeten är som i 189: ett mandat med byggbudget och minst 5 kr kvar (zeus_byggplan_kvar).
+--    zeus_byggplan_planeringsmal (229:s, med 50 kr i exemplet, kopierad i sin
 --    helhet) skriver ett uppföljande planeringsmål när den senaste planen är klar: föregående plans delar med
 --    utfall, kostnad och PR, och en hänvisning till projektets underlag i repot (docs/*/UNDERLAG.md, för
 --    Polymorphic docs/poly/UNDERLAG.md).
--- 3. Stoppvakten (210, kopierad i sin helhet): undantaget för projekt där alla delar är klara är borta. När planen
+-- 3. Stoppvakten (229:s med zeus_byggorder_budget_svep, kopierad i sin helhet): undantaget för projekt där alla delar är klara är borta. När planen
 --    är klar lägger stoppvakten planeringsuppdraget direkt, utan fråga (klass A), med samma väg som ägarens ja på
 --    frågan "inget nästa steg" (208): zeus_byggplan_planeringsmal i arbetsytan zeus. Hindrar spärren mot loopar
 --    väntar Zeus själv. Saknas byggbudget frågar stoppvakten som förut, med rekommendationen att höja budgeten.
 --    Zeus egen cell planeras av självbygget (211) och frågas inte, som förut.
 -- 4. Fasgrinden. zeus_steg_auto(projekt) (service_role och pg_cron, inte ägaren) prövar samma grind som
 --    zeus_steg_begar (195). Steg upp till och med Bygge (1 och 2) höjs direkt och loggas i zeus_sjalvandring
---    (vad fas, ny i check-villkoret) och board_phase_log; ägaren ångrar med zeus_sjalvandring_angra (203,
---    kopierad i sin helhet, som nu också återställer fasen). Ett ångrat fassteg tas inte om automatiskt. Steg som
+--    (vad fas, ny i check-villkoret bredvid 229:s budget) och board_phase_log; ägaren ångrar med
+--    zeus_sjalvandring_angra (229:s, kopierad i sin helhet, som nu också återställer fasen).
+--    057 ändras med Tobias ja i chatten 2026-11-05 ("Ja Zeus skall själv få kunna flytta projekt"), alltså BK-C:
+--    zeus_projekt_bygg_guard släpper Validering -> Bygge bara med den transaktionslokala flaggan zeus.steg_auto_fn,
+--    som zeus_steg_auto sätter precis före uppdateringen och återställer direkt efter, och bara när fassteget
+--    Validering -> Bygge är loggat i zeus_sjalvandring i samma transaktion; aldrig för Zeus egen cell, under
+--    nödstoppet, när projektet pausas (zeus_projekt_pausar) eller inte är aktivt. Luckan för tom jwt är stängd (inget cron-jobb eller migration
+--    använde den; 215:s självtest sätter nu ägarens claims för sin rad). Ett ångrat fassteg tas inte om automatiskt. Steg som
 --    leder till Lansering, Intäkt eller Skala ger som förut en fråga till ägaren (klass B), samma fråga som
 --    zeus_steg_begar, och verkställs av ägaren med zeus_steg_verkstall. Efter ett nej frågar Zeus tidigast om sju
 --    dagar. zeus_fasgrind_svep() går igenom aktiva projekt varje timme (pg_cron zeus-fasgrind-svep, minut 41).
---    zeus_steg_begar och zeus_steg_verkstall är oförändrade och bara för ägaren.
--- 5. zeus_selftest_nasta_steg_230() (7 prov, återrullat). Mutationsprov: tests/db/nasta_steg_230.sql.
+--    zeus_steg_begar och zeus_steg_verkstall är fortfarande bara för ägaren. Zeus egen cell (zeus_ar_egen_cell: slugen
+--    project-zeus och zeus_projekt_infra.sjalv med Carneteg/Project-Zeus) byter aldrig fas genom 230: zeus_steg_auto och svepet
+--    hoppar över den, och zeus_steg_begar och zeus_steg_verkstall (195, kopierade i sin helhet) nekar Lansering,
+--    Intäkt och Skala för den ("Zeus skall aldrig gå till marknaden", Tobias 2026-11-05). Eftersom
+--    zeus_ar_egen_cell kräver slugen installerar 230 också 228:s slugspärr (zeus_board_projects_cell_slug_guard, exakt
+--    samma kropp och trigger), så att cellprojektet inte kan döpas om även om 230 körs före 228, och avbryter överst om
+--    en infrarad med sjalv pekar på ett projekt utan slugen project-zeus (granskningen av #546).
+-- 5. zeus_selftest_nasta_steg_230() (9 prov, återrullat). Mutationsprov: tests/db/nasta_steg_230.sql.
 --
 -- Inga rader raderas. Befintliga planer ändras bara av backfillen (godkand -> klar för planer där alla delar
--- redan är godkända). Kör efter 225. Oberoende av 226–229.
+-- redan är godkända). Ordning: 226 -> 227 -> 229 -> 230. En spärr överst avbryter om 229 inte är installerad.
 -- Kör: select * from zeus_selftest_nasta_steg_230();
+
+-- ================================================================ ordningen
+
+-- 230 körs efter 229 (226 -> 227 -> 229 -> 230): stoppvakten, ångra och planeringsmålet bygger på 229:s versioner.
+do $ordning$
+begin
+  if to_regprocedure('zeus_byggorder_budget_svep()') is null
+     or pg_get_functiondef('zeus_stoppvakt()'::regprocedure) not like '%zeus_byggorder_budget_svep()%'
+     or pg_get_functiondef('zeus_sjalvandring_angra(bigint)'::regprocedure) not like '%byggorder_budget_angrad%'
+     or not exists (select 1 from pg_constraint where conname = 'zeus_sjalvandring_vad_check'
+                      and pg_get_constraintdef(oid) like '%budget%') then
+    raise exception '230: kör 226, 227 och 229 först; 230 bygger på 229:s stoppvakt, ångra och självändringen budget';
+  end if;
+  -- Granskningen av #546 (P2, ordningen 228/230): samma prov som överst i 228. Zeus egen cell måste vara projektet
+  -- project-zeus innan slugspärren installeras; annars avbryts migrationen här, innan något ändras.
+  if exists (select 1 from zeus_projekt_infra i
+              where i.sjalv
+                and not exists (select 1 from board_projects p where p.id = i.project_id and p.slug = 'project-zeus')) then
+    raise exception '230: Zeus egen cell (zeus_projekt_infra.sjalv) pekar på ett projekt utan slugen project-zeus; rätta slugen först';
+  end if;
+end $ordning$;
 
 -- ================================================================ 0. inställningen
 
 insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster, enhet, beskrivning) values
   ('bygge.nasta_plan_min_timmar', '1', '1', 'heltal', 0, 168, null, 'timmar',
-   'När den senaste byggplanen är klar planerar Zeus nästa själv (230), men inte förrän planen skapades för så här många timmar sedan, om ingen ny information har kommit. Högst ett planeringsuppdrag per projekt och dygn gäller alltid.')
+   'När den senaste byggplanen är klar planerar Zeus nästa själv (230), men inte förrän så här många timmar efter att planen blev klar (klar_at), om ingen ny information har kommit. Högst ett planeringsuppdrag per projekt och dygn gäller alltid.')
 on conflict (nyckel) do nothing;
 
 -- ================================================================ 1. status klar
@@ -70,7 +104,8 @@ create or replace function zeus_byggplan_ar_klar(p_plan uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((select jsonb_array_length(pl.delar) > 0
                       and (select count(distinct o.del_nr) from zeus_byggorder o
-                            where o.plan_id = pl.id and o.status = 'godkand') >= jsonb_array_length(pl.delar)
+                            where o.plan_id = pl.id and o.status = 'godkand'
+                              and o.del_nr between 1 and jsonb_array_length(pl.delar)) >= jsonb_array_length(pl.delar)
                      from zeus_byggplaner pl where pl.id = p_plan), false)
 $$;
 
@@ -667,20 +702,6 @@ end $$;
 
 -- ================================================================ 3. planeringen
 
--- Byggbudgeten för nästa plan (230). Ett projekt får planeras när det har ett mandat med byggbudget, eller, utan
--- mandat, när ägaren redan har godkänt en byggplan för det (budgeten finns då, som i 193:s cellbudget). I båda
--- fallen avgör det som återstår (zeus_byggplan_kvar, minst 5 kr). Inget mandat skapas och inga budgetar ändras.
--- Ren funktion, så att självtestet kan pröva regeln med driftens belopp.
-create or replace function zeus_nasta_plan_budget_hinder(p_mandat boolean, p_godkand_plan boolean, p_kvar numeric)
-returns text language sql immutable set search_path = public as $$
-  select case
-    when not coalesce(p_mandat, false) and not coalesce(p_godkand_plan, false)
-      then 'budget: projektet har varken mandat med byggbudget eller en tidigare godkänd byggplan'
-    when coalesce(p_kvar, 0) < 5
-      then 'budget: mindre än 5 kr återstår av byggbudgeten (' || round(coalesce(p_kvar, 0), 2) || ' kr)'
-  end
-$$;
-
 -- Varför Zeus inte lägger nästa planeringsuppdrag för projektet nu, eller null när det får göras.
 -- Prefixet säger vad det är: budget: (projektet saknar mandat eller byggbudget) eller vantar: (något pågår
 -- redan, eller spärren mot loopar).
@@ -690,8 +711,13 @@ declare
   v_min int := greatest(coalesce((zeus_installning('bygge.nasta_plan_min_timmar') #>> '{}')::int, 1), 0);
   bp board_projects;
   pl zeus_byggplaner;
-  v_budget text;
 begin
+  if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
+    return 'vantar: nödstoppet är på';
+  end if;
+  if not coalesce((zeus_installning('bygge.planera_auto') #>> '{}')::boolean, false) then
+    return 'vantar: Zeus planerar inte själv (bygge.planera_auto är av)';
+  end if;
   select * into bp from board_projects where id = p_projekt;
   if bp.id is null or bp.status <> 'aktiv' or bp.phase in ('Pausat', 'Avvecklat') or zeus_projekt_pausar(p_projekt) then
     return 'vantar: projektet är inte aktivt eller pausas';
@@ -700,12 +726,11 @@ begin
   if exists (select 1 from zeus_projekt_infra i where i.project_id = p_projekt and i.sjalv) then
     return 'vantar: Zeus egen cell planeras av självbygget (211)';
   end if;
-  v_budget := zeus_nasta_plan_budget_hinder(
-    exists (select 1 from zeus_projektmandat m where m.project_id = p_projekt and m.budget_bygge_sek > 0),
-    exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.status in ('godkand', 'klar')),
-    zeus_byggplan_kvar(p_projekt));
-  if v_budget is not null then
-    return v_budget;
+  if not exists (select 1 from zeus_projektmandat m where m.project_id = p_projekt and m.budget_bygge_sek > 0) then
+    return 'budget: projektet har inget mandat med byggbudget';
+  end if;
+  if zeus_byggplan_kvar(p_projekt) < 5 then
+    return 'budget: mindre än 5 kr återstår av byggbudgeten (' || round(zeus_byggplan_kvar(p_projekt), 2) || ' kr)';
   end if;
   if exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.status in ('forslag', 'godkand')) then
     return 'vantar: en plan väntar på ja eller byggs';
@@ -717,6 +742,19 @@ begin
   if exists (select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || p_projekt || ']%'
                and t.created_at > now() - interval '24 hours') then
     return 'vantar: högst ett planeringsuppdrag per projekt och dygn';
+  end if;
+  -- Ett nej utan kommentar: Zeus väntar 7 dagar. Ett nej med kommentar, eller ny information efteråt (ägarens
+  -- kommentar på ett beslut eller en riktning, samma regel som timspärren), släpper spärren: Zeus föreslår en ny
+  -- inom ett dygn med kommentaren som underlag (189).
+  if exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.status = 'avslagen'
+               and b.beslutad_at > now() - interval '7 days'
+               and not exists (select 1 from zeus_agarbeslut a where a.byggplan_id = b.id
+                                 and nullif(btrim(coalesce(a.kommentar, '')), '') is not null)
+               and not exists (select 1 from zeus_agarbeslut a where a.project_id = p_projekt
+                                 and nullif(btrim(coalesce(a.kommentar, '')), '') is not null and a.besvarad_at > b.beslutad_at)
+               and not exists (select 1 from zeus_overstyrningar o where o.project_id = p_projekt and o.kontroll = 'riktning'
+                                 and o.skapad_at > b.beslutad_at)) then
+    return 'vantar: ägaren sa nej till ett planförslag utan kommentar för mindre än 7 dagar sedan';
   end if;
   select * into pl from zeus_byggplaner where project_id = p_projekt order by version desc limit 1;
   if pl.status = 'klar' and coalesce(pl.klar_at, pl.created_at) > now() - make_interval(hours => v_min)
@@ -756,7 +794,7 @@ begin
   return v_id;
 end $$;
 
--- 189:s planeringsmål, kopierat i sin helhet; tillägget (230) är det uppföljande målet när den senaste planen
+-- 229:s planeringsmål (189:s med 50 kr i exemplet), kopierat i sin helhet; tillägget (230) är det uppföljande målet när den senaste planen
 -- är klar: föregående plans delar och utfall, och en hänvisning till projektets underlag i repot.
 create or replace function zeus_byggplan_planeringsmal(p_projekt uuid)
 returns text language plpgsql stable security definer set search_path = public as $$
@@ -824,7 +862,7 @@ begin
       || ' eller koda-stor. Ingenting publiceras.'
       || E'\n\nSvara med en kort motivering och sist ett enda JSON-block mellan ```json och ```:\n'
       || '{"motivering": "...", "delar": [{"nr": 1, "titel": "...", "mal": "...", "klart_nar": ["..."],'
-      || ' "sokvagar": ["..."], "uppskattad_sek": 5, "klass": "koda-liten"}]}', 8000);
+      || ' "sokvagar": ["..."], "uppskattad_sek": 50, "klass": "koda-liten"}]}', 8000);  -- 229: 50 kr
 end $$;
 
 -- 189:s svep, kopierat i sin helhet; tillägget (230) är att projekt vars senaste plan är klar också väljs, med
@@ -839,11 +877,10 @@ begin
      or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
     return null;
   end if;
-  -- 230: mandatet krävs inte längre här; budgetregeln (mandat eller tidigare godkänd plan, minst 5 kr kvar) ligger i
-  -- zeus_nasta_plan_hinder.
   select p.id into v_projekt
-    from board_projects p
-   where p.status = 'aktiv'
+    from board_projects p join zeus_projektmandat m on m.project_id = p.id
+   where p.status = 'aktiv' and m.budget_bygge_sek > 0
+     and zeus_byggplan_kvar(p.id) >= 5
      and not exists (select 1 from zeus_byggplaner b where b.project_id = p.id and b.status in ('forslag', 'godkand'))
      and not exists (select 1 from agent_tasks t
                       where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || p.id || ']%'
@@ -861,56 +898,48 @@ begin
   return v_id;
 end $$;
 
--- 211:s funktion, kopierad i sin helhet; tillägget (230) är att ett projekt utan mandat men med en tidigare
--- godkänd byggplan och minst 5 kr kvar får ett nytt planförslag. Summan prövas mot det som återstår som förut.
-create or replace function zeus_byggplan_foresla(p_projekt uuid, p_delar jsonb, p_motivering text,
-                                                 p_task uuid default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+-- 189:s funktion, kopierad i sin helhet; tillägget (230) är texten vid nej: utan kommentar väntar Zeus 7 dagar
+-- (zeus_nasta_plan_hinder). Triggern zeus_byggplan_ur_uppdrag (189) pekar på funktionen och ändras inte.
+create or replace function zeus_byggplan_ur_uppdrag()
+returns trigger language plpgsql security definer set search_path = public as $$
 declare
-  summa numeric;
-  kvar numeric;
-  v_version int;
-  v_sha text;
-  v_id uuid;
+  v_projekt uuid;
+  v_json jsonb;
+  r jsonb;
+  v_fraga uuid;
+  v_namn text;
 begin
-  if zeus_request_role() not in ('service_role', '') then
-    raise exception 'zeus_spärr: bara Zeus föreslår en byggplan';
-  end if;
-  if not exists (select 1 from board_projects p join zeus_projektmandat m on m.project_id = p.id
-                 where p.id = p_projekt and p.status = 'aktiv' and m.budget_bygge_sek > 0)
-     -- 211: Zeus egen cell har ingen idé och inget mandat, men en byggbudget (sjalvbygge.budget_sek).
-     and not exists (select 1 from board_projects p join zeus_projekt_infra i on i.project_id = p.id
-                     where p.id = p_projekt and p.status = 'aktiv' and i.sjalv and i.repo = 'Carneteg/Project-Zeus'
-                       and coalesce(zeus_projekt_bygg_budget(p.id), 0) > 0)
-     -- 230: ett projekt utan mandat som ägaren redan har godkänt en byggplan för (Polymorphic). Budgeten prövas
-     -- nedan mot det som återstår, som för alla projekt.
-     and not exists (select 1 from board_projects p
-                     where p.id = p_projekt and p.status = 'aktiv'
-                       and not exists (select 1 from zeus_projekt_infra i where i.project_id = p.id and i.sjalv)
-                       and exists (select 1 from zeus_byggplaner b where b.project_id = p.id and b.status in ('godkand', 'klar'))) then
-    raise exception 'zeus_spärr: projektet är inte aktivt eller saknar byggbudget';
-  end if;
-  summa := zeus_byggplan_kontroll(p_delar);
-  kvar := zeus_byggplan_kvar(p_projekt);
-  if summa > kvar then
-    raise exception 'zeus_spärr: planen kostar % kr men bara % kr återstår av byggbudgeten', summa, round(kvar, 2);
-  end if;
-  select coalesce(max(version), 0) + 1 into v_version from zeus_byggplaner where project_id = p_projekt;
-  v_sha := encode(sha256(convert_to(p_projekt::text || '|' || v_version || '|' || p_delar::text, 'UTF8')), 'hex');
-  perform set_config('zeus.byggorder_fn', '1', true);
-  -- Ett äldre förslag som inte har beslutats ersätts. En godkänd plan gäller tills ägaren godkänner en ny.
-  update zeus_byggplaner set status = 'ersatt', beslutad_at = now()
-   where project_id = p_projekt and status = 'forslag';
-  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, motivering, foreslagen_av_task)
-  values (p_projekt, v_version, p_delar, summa, v_sha, btrim(coalesce(p_motivering, '')), p_task)
-  returning id into v_id;
-  perform set_config('zeus.byggorder_fn', '', true);
-  return jsonb_build_object('plan_id', v_id, 'version', v_version, 'sha256', v_sha, 'total_sek', summa);
+  begin
+    v_projekt := substring(new.goal from '^\[TEXTLÄGE\] \[BYGGPLAN ([0-9a-f-]{36})\]')::uuid;
+    v_json := substring(new.result from '```json\s*(\{.*\})\s*```')::jsonb;
+    if v_projekt is null or v_json is null then
+      raise exception 'zeus_spärr: svaret saknar ett JSON-block med planen';
+    end if;
+    r := zeus_byggplan_foresla(v_projekt, v_json -> 'delar', v_json ->> 'motivering', new.id);
+    select name into v_namn from board_projects where id = v_projekt;
+    v_fraga := zeus_agarbeslut_skapa('ovrigt',
+      left('Godkänn byggplanen för ' || v_namn || ' (version ' || (r ->> 'version') || ')', 200),
+      left('Zeus föreslår ' || jsonb_array_length(v_json -> 'delar') || ' delar för totalt ' || (r ->> 'total_sek')
+           || ' kr. Motivering: ' || coalesce(v_json ->> 'motivering', '') || E'\n\nDelar: '
+           || (select string_agg((x ->> 'nr') || '. ' || (x ->> 'titel') || ' (' || (x ->> 'uppskattad_sek') || ' kr)', '; ')
+                 from jsonb_array_elements(v_json -> 'delar') x), 4000),
+      'Planen godkänns direkt i exakt den här versionen. Zeus ger första ordern och bygger del för del inom budgeten.',
+      'Planen avslås. Med en kommentar föreslår Zeus en ny inom ett dygn, med kommentaren som underlag; utan kommentar väntar Zeus 7 dagar.',  -- 230
+      null, null, (r ->> 'total_sek')::numeric, 'zeus');
+    update zeus_agarbeslut set byggplan_id = (r ->> 'plan_id')::uuid where id = v_fraga;
+    insert into agent_events (task_id, event_type, data)
+    values (new.id, 'byggplan_foreslagen', jsonb_build_object('plan_id', r ->> 'plan_id', 'fraga', v_fraga));
+  exception when others then
+    insert into agent_events (task_id, event_type, data)
+    values (new.id, 'byggplan_forslag_nekat', jsonb_build_object('orsak', left(sqlerrm, 300)));
+  end;
+  return null;
 end $$;
+revoke all on function zeus_byggplan_ur_uppdrag() from public, anon, authenticated, service_role;
 
 -- ================================================================ 4. stoppvakten
 
--- 210:s svep, kopierat i sin helhet; tillägget (230) är del c): ett projekt vars plan är klar får nästa
+-- 229:s svep (210:s med zeus_byggorder_budget_svep), kopierat i sin helhet; tillägget (230) är del c): ett projekt vars plan är klar får nästa
 -- planeringsuppdrag direkt (klass A) i stället för att hoppas över. Spärren mot loopar gäller; saknas budget frågar
 -- stoppvakten med rekommendationen att höja den.
 create or replace function zeus_stoppvakt()
@@ -958,6 +987,14 @@ begin
     insert into agent_events (task_id, event_type, data)
     values (t.id, 'felko_avfarda', jsonb_build_object('aktor', 'stoppvakt', 'orsak', 'ersatt_plan'));
   end loop;
+
+  -- 229: ordrar i felkön som stoppades på budget löser Zeus själv (höjer och kör igen) i stället för att fråga
+  -- ägaren; deras frågor om felkön blir inaktuella nedan. Ett fel i svepet stoppar aldrig stoppvakten.
+  begin
+    perform zeus_byggorder_budget_svep();
+  exception when others then
+    insert into agent_events (event_type, data) values ('byggorder_budget_svep_fel', jsonb_build_object('fel', left(sqlerrm, 300)));
+  end;
 
   -- Frågor som inte längre gäller: uppdraget har lämnat felkön, eller projektet har rört sig.
   update zeus_agarbeslut a
@@ -1171,7 +1208,215 @@ end $$;
 -- Ett automatiskt fassteg loggas som en självändring (vad fas) och kan ångras.
 alter table zeus_sjalvandring drop constraint if exists zeus_sjalvandring_vad_check;
 alter table zeus_sjalvandring add constraint zeus_sjalvandring_vad_check
-  check (vad in ('autonomi', 'modellval', 'prognos', 'delning', 'kontext', 'fas'));
+  check (vad in ('autonomi', 'modellval', 'prognos', 'delning', 'kontext', 'budget', 'fas'));  -- 229: budget, 230: fas
+
+-- Zeus egen cell (211: projektet project-zeus, raden i zeus_projekt_infra med sjalv och exakt Carneteg/Project-Zeus). Tobias 2026-11-05:
+-- "Zeus skall aldrig gå till marknaden." Cellen byter aldrig fas genom 230, och Lansering, Intäkt och Skala nekas.
+-- Granskningen av #546 (P2-1): exakt samma kropp som i 228 (slugen project-zeus krävs), så att driftordningen mellan
+-- 228 och 230 inte spelar roll; tests/test_contracts.py prövar att varje definition har kravet. Slugspärren nedan
+-- (också exakt som i 228) gör att slugen inte kan ändras oavsett vilken av dem som körs först.
+create or replace function zeus_ar_egen_cell(p_projekt uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select p_projekt is not null
+     and exists (select 1 from board_projects p where p.id = p_projekt and p.slug = 'project-zeus')
+     and exists (select 1 from zeus_projekt_infra i
+                  where i.project_id = p_projekt and i.sjalv and i.repo = 'Carneteg/Project-Zeus')
+$$;
+
+-- Granskningen av #546 (P2, ordningen 228/230): zeus_ar_egen_cell kräver slugen, så 230 installerar också 228:s
+-- slugspärr med exakt samma kropp och trigger. Körs 230 före 228 nekas omdöpningen av cellprojektet ändå (annars blev
+-- cellen ingen cell och spärrarna mot Lansering, Intäkt och Skala nedan gällde inte för den). tests/test_contracts.py
+-- prövar att kropparna i 228 och 230 är identiska.
+create or replace function zeus_board_projects_cell_slug_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op in ('UPDATE', 'DELETE') and old.slug = 'project-zeus' then
+    if tg_op = 'DELETE' then
+      raise exception 'zeus_spärr: projektet project-zeus (Zeus egen cell) tas aldrig bort';
+    end if;
+    if new.slug is distinct from old.slug then
+      raise exception 'zeus_spärr: slugen för Zeus egen cell (project-zeus) ändras aldrig';
+    end if;
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') and new.slug = 'project-zeus'
+     and (tg_op = 'INSERT' or old.slug is distinct from new.slug)
+     and exists (select 1 from zeus_projekt_infra i where i.sjalv and i.project_id is distinct from new.id) then
+    raise exception 'zeus_spärr: slugen project-zeus hör till Zeus egen cell och ges aldrig till ett annat projekt';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+revoke all on function zeus_board_projects_cell_slug_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_board_projects_cell_slug_guard on board_projects;
+create trigger zeus_board_projects_cell_slug_guard before insert or update of slug or delete on board_projects
+  for each row execute function zeus_board_projects_cell_slug_guard();
+revoke truncate on board_projects, agent_tasks from anon, authenticated, service_role;  -- som i 228 (#546, P3)
+
+-- 195:s funktion, kopierad i sin helhet; tillägget (230) är att Zeus egen cell aldrig begär Lansering eller högre.
+create or replace function zeus_steg_begar(p_project_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  bp board_projects;
+  v_steg int;
+  v_saknas text;
+  v_krav jsonb;
+  v_beslut uuid;
+  v_begaran uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren begär steg upp';
+  end if;
+  select * into bp from board_projects where id = p_project_id for update;
+  if not found then
+    raise exception 'zeus_spärr: projektet finns inte';
+  end if;
+  v_steg := zeus_fas_steg(bp.phase);
+  if bp.status <> 'aktiv' or v_steg is null then
+    raise exception 'zeus_spärr: bara ett aktivt projekt med ett steg kan gå upp (fas %)', bp.phase;
+  end if;
+  if v_steg >= 5 then
+    raise exception 'zeus_spärr: projektet står redan på sista steget';
+  end if;
+  -- 230: Zeus egen cell går aldrig till marknaden (Tobias 2026-11-05).
+  if v_steg + 1 >= 3 and zeus_ar_egen_cell(p_project_id) then
+    raise exception 'zeus_spärr: Zeus egen cell går aldrig till marknaden';
+  end if;
+  if exists (select 1 from zeus_steg_begaran s join zeus_agarbeslut a on a.id = s.agarbeslut_id
+              where s.project_id = p_project_id and a.status in ('vantar', 'ja')) then
+    raise exception 'zeus_spärr: det finns redan en öppen begäran om steg upp för projektet';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('typ', f.typ, 'rubrik', f.rubrik, 'obligatorisk', f.obligatorisk,
+                                               'uppfylld', f.uppfylld, 'bevis', f.bevis, 'kalla', f.kalla) order by f.rubrik), '[]'::jsonb),
+         string_agg(f.rubrik, '; ' order by f.rubrik) filter (where f.obligatorisk and not f.uppfylld)
+    into v_krav, v_saknas
+    from zeus_fasgrind_status f where f.project_id = p_project_id and f.nasta;
+  if v_saknas is not null then
+    raise exception 'zeus_spärr: grinden är inte grön, bevis saknas: %', v_saknas;
+  end if;
+  if not exists (select 1 from jsonb_array_elements(v_krav) k where (k ->> 'obligatorisk')::boolean) then
+    raise exception 'zeus_spärr: grinden har inga krav för steg %', v_steg + 1;
+  end if;
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, forfaller_at)
+  values ('ovrigt',
+          left('Steg upp: ' || bp.name || ' steg ' || v_steg || ' → ' || (v_steg + 1) || ' (' || zeus_steg_fas(v_steg + 1) || ')', 200),
+          left('Grinden till steg ' || (v_steg + 1) || ' är grön. Bevisen när du begärde:' || chr(10)
+               || (select string_agg('✓ ' || (k ->> 'rubrik') || ': ' || coalesce(k ->> 'bevis', '') || ' (' || coalesce(k ->> 'kalla', '') || ')', chr(10))
+                     from jsonb_array_elements(v_krav) k), 4000),
+          'Steget höjs till ' || (v_steg + 1) || ' (' || zeus_steg_fas(v_steg + 1) || ') när du trycker Höj steget i cellens Styrning. Grinden prövas igen då.',
+          'Projektet stannar på steg ' || v_steg || ' (' || bp.phase || '). Du kan begära igen senare.',
+          'fasgrind', p_project_id, 'normal', now() + interval '7 days')
+  returning id into v_beslut;
+  insert into zeus_steg_begaran (project_id, fran_steg, till_steg, agarbeslut_id, bevis)
+  values (p_project_id, v_steg, v_steg + 1, v_beslut, v_krav)
+  returning id into v_begaran;
+  return jsonb_build_object('begaran_id', v_begaran, 'beslut_id', v_beslut, 'project_id', p_project_id,
+                            'fran_steg', v_steg, 'till_steg', v_steg + 1, 'status', 'vantar');
+end $$;
+
+-- 195:s funktion, kopierad i sin helhet; tillägget (230) är att Zeus egen cell aldrig höjs till Lansering eller högre.
+create or replace function zeus_steg_verkstall(p_begaran_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  s zeus_steg_begaran;
+  a zeus_agarbeslut;
+  bp board_projects;
+  v_saknas text;
+  v_status text;
+  v_resultat text;
+begin
+  if not public.is_admin() then
+    raise exception 'zeus_spärr: bara ägaren höjer steget';
+  end if;
+  select * into s from zeus_steg_begaran where id = p_begaran_id for update;
+  if not found then
+    raise exception 'zeus_spärr: begäran finns inte';
+  end if;
+  -- 230: Zeus egen cell går aldrig till marknaden (Tobias 2026-11-05).
+  if s.till_steg >= 3 and zeus_ar_egen_cell(s.project_id) then
+    raise exception 'zeus_spärr: Zeus egen cell går aldrig till marknaden';
+  end if;
+  select * into a from zeus_agarbeslut where id = s.agarbeslut_id for update;
+  if a.status <> 'ja' then
+    raise exception 'zeus_spärr: steget höjs bara efter ditt ja (beslutet är %)', a.status;
+  end if;
+  select * into bp from board_projects where id = s.project_id for update;
+  if zeus_fas_steg(bp.phase) is distinct from s.fran_steg then
+    v_status := 'inaktuell';
+    v_resultat := 'Projektet står inte längre på steg ' || s.fran_steg || ' (fas ' || bp.phase || '). Inget ändrades.';
+  elsif bp.status <> 'aktiv' then
+    v_status := 'misslyckad';
+    v_resultat := 'Projektet är ' || bp.status || '. Inget ändrades.';
+  else
+    select string_agg(f.rubrik, '; ' order by f.rubrik) filter (where f.obligatorisk and not f.uppfylld)
+      into v_saknas
+      from zeus_fasgrind_status f where f.project_id = s.project_id and f.till_steg = s.till_steg;
+    if v_saknas is not null then
+      v_status := 'misslyckad';
+      v_resultat := left('Grinden är inte längre grön, bevis saknas: ' || v_saknas || '. Inget ändrades.', 2000);
+    end if;
+  end if;
+  if v_status is null then
+    update board_projects set phase = zeus_steg_fas(s.till_steg) where id = s.project_id;
+    insert into board_phase_log (project_id, from_phase, to_phase, note)
+    values (s.project_id, bp.phase, zeus_steg_fas(s.till_steg), 'Fasgrinden (195): ägarens ja i beslut ' || a.id);
+    update zeus_steg_begaran set verkstalld_at = now() where id = s.id;
+    v_status := 'verkstalld';
+    v_resultat := 'Steget höjdes från ' || s.fran_steg || ' (' || bp.phase || ') till ' || s.till_steg || ' (' || zeus_steg_fas(s.till_steg) || ').';
+  end if;
+  update zeus_agarbeslut set status = v_status, resultat = v_resultat, verkstalld_at = now() where id = a.id;
+  select * into bp from board_projects where id = s.project_id;
+  return jsonb_build_object('begaran_id', s.id, 'project_id', s.project_id, 'status', v_status,
+                            'steg', zeus_fas_steg(bp.phase), 'fas', bp.phase, 'resultat', v_resultat);
+end $$;
+
+-- 057:s spärr, ersatt (230, Tobias ja i chatten 2026-11-05: "Ja Zeus skall själv få kunna flytta projekt"; BK-C).
+-- Bara ägaren flyttar ett projekt till Bygge, med ett smalt undantag: zeus_steg_auto sätter den transaktionslokala
+-- flaggan zeus.steg_auto_fn precis före uppdateringen och återställer den direkt efter, och då släpps steget
+-- Validering -> Bygge igenom, aldrig för Zeus egen cell och aldrig när nödstoppet är på eller projektet pausas eller
+-- inte är aktivt. Flaggan räcker inte ensam: fassteget måste vara loggat i zeus_sjalvandring i samma transaktion.
+-- Luckan för tom jwt (zeus_is_owner_or_sql: SQL utan claims) är stängd: inget cron-jobb, ingen migration och inget
+-- annat flöde flyttar ett projekt till Bygge utan ägarens claims (zeus_steg_verkstall, zeus_projekt_ateruppta och
+-- zeus_sjalvandring_angra kräver is_admin). Det enda som använde luckan var 215:s självtest, som nedan sätter
+-- ägarens claims för just den raden. SQL i drift som flyttar ett projekt till Bygge måste nu sätta ägarens claims.
+create or replace function zeus_projekt_bygg_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.phase = 'Bygge' and (tg_op = 'INSERT' or old.phase is distinct from 'Bygge') and not public.is_admin() then
+    if tg_op = 'UPDATE' and coalesce(current_setting('zeus.steg_auto_fn', true), '') = '1'
+       and old.phase = 'Validering'
+       and not exists (select 1 from zeus_projekt_infra i where i.project_id = new.id and i.sjalv)
+       and not coalesce((select (i.varde #>> '{}')::boolean from zeus_installningar i where i.nyckel = 'nodstopp'), false)
+       and new.status = 'aktiv' and not zeus_projekt_pausar(new.id)
+       -- Flaggan räcker inte: zeus_steg_auto har loggat just det här fassteget i samma transaktion.
+       and exists (select 1 from zeus_sjalvandring s where s.vad = 'fas' and s.project_id = new.id
+                     and s.fran = 'Validering' and s.till = 'Bygge' and s.angrad_at is null and s.skapad_at = now()) then
+      return new;
+    end if;
+    raise exception 'zeus_spärr: bara ägaren flyttar ett projekt till fasen Bygge (B7)';
+  end if;
+  return new;
+end $$;
+revoke execute on function zeus_projekt_bygg_guard() from public, anon, authenticated;
+
+-- 215:s självtest flyttar Zeus egen cell till Bygge med tom jwt. Raden körs nu med ägarens claims; inget annat i
+-- provet ändras. Hittas inte raden avbryts migrationen.
+do $prov215$
+declare
+  v_def text := pg_get_functiondef('zeus_selftest_stanna_efter_del()'::regprocedure);
+  v_rad text := $r$    update board_projects set status = 'aktiv', phase = 'Bygge' where id = zc;
+$r$;
+begin
+  if position('-- 230: Bygge kräver ägaren (057)' in v_def) > 0 then
+    return;  -- redan ändrad
+  end if;
+  if position(v_rad in v_def) = 0 then
+    raise exception '230: raden i zeus_selftest_stanna_efter_del (215) hittades inte';
+  end if;
+  execute replace(v_def, v_rad,
+    $r$    perform set_config('request.jwt.claims', owner_claims, true);  -- 230: Bygge kräver ägaren (057)
+    update board_projects set status = 'aktiv', phase = 'Bygge' where id = zc;
+    perform set_config('request.jwt.claims', '', true);
+$r$);
+end $prov215$;
 
 -- Det högsta steg Zeus höjer själv (klass A): 2 = Bygge. Steg 3 (Lansering) och uppåt är första gången
 -- projektet når andra människor och kräver ägarens ja (klass B).
@@ -1208,6 +1453,10 @@ begin
   if bp.status <> 'aktiv' or v_steg is null or v_steg >= 5 or zeus_projekt_pausar(p_project_id) then
     return jsonb_build_object('project_id', p_project_id, 'status', 'inget_steg', 'fas', bp.phase);
   end if;
+  -- Zeus egen cell byter aldrig fas genom 230 ("Zeus skall aldrig gå till marknaden").
+  if zeus_ar_egen_cell(p_project_id) then
+    return jsonb_build_object('project_id', p_project_id, 'status', 'egen_cell', 'fas', bp.phase);
+  end if;
   v_till := v_steg + 1;
   if exists (select 1 from zeus_steg_begaran s join zeus_agarbeslut a on a.id = s.agarbeslut_id
               where s.project_id = p_project_id and a.status in ('vantar', 'ja')) then
@@ -1236,7 +1485,10 @@ begin
                  || ') är grön. Ägaren kan ångra med zeus_sjalvandring_angra.', 2000),
             jsonb_build_object('fran_steg', v_steg, 'till_steg', v_till, 'krav', v_krav))
     returning id into v_sjalv;
+    -- 057 släpper Validering -> Bygge bara med den här flaggan (Tobias ja 2026-11-05); den återställs direkt.
+    perform set_config('zeus.steg_auto_fn', '1', true);
     update board_projects set phase = zeus_steg_fas(v_till) where id = p_project_id;
+    perform set_config('zeus.steg_auto_fn', '', true);
     insert into board_phase_log (project_id, from_phase, to_phase, note)
     values (p_project_id, bp.phase, zeus_steg_fas(v_till),
             'Fasgrinden (230): Zeus höjde steget själv (klass A), självändring ' || v_sjalv);
@@ -1288,6 +1540,7 @@ begin
     select s.project_id from zeus_cell_styrning s
      where s.grind_gron and s.status = 'aktiv' and s.steg is not null and s.steg < 5
        and coalesce(s.begaran_status, '') not in ('vantar', 'ja')
+       and not zeus_ar_egen_cell(s.project_id)  -- Zeus egen cell byter aldrig fas genom 230
      order by s.project_id
      limit 50
   loop
@@ -1312,24 +1565,44 @@ begin
   end if;
 end $$;
 
--- 203:s funktion, kopierad i sin helhet; tillägget (230) är att ett automatiskt fassteg (vad fas) kan ångras.
+-- 229:s funktion (203:s med budget), kopierad i sin helhet; tillägget (230) är att ett automatiskt fassteg (vad fas) kan ångras.
 create or replace function zeus_sjalvandring_angra(p_id bigint)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   s zeus_sjalvandring;
-  v_fas text;
+  o zeus_byggorder;  -- 229
+  v_fas text;  -- 230
 begin
   if not public.is_admin() then
     raise exception 'zeus_spärr: bara ägaren ångrar en självändring';
   end if;
   select * into s from zeus_sjalvandring where id = p_id for update;
-  if s.id is null or s.angrad_at is not null or not (s.vad = 'autonomi' or (s.vad = 'kontext' and s.nyckel like 'brief:%')
-                                                     or (s.vad = 'fas' and s.project_id is not null)) then
+  if s.id is null or s.angrad_at is not null
+     or not (s.vad = 'autonomi' or (s.vad = 'kontext' and s.nyckel like 'brief:%')
+             or (s.vad = 'budget' and s.nyckel like 'byggorder:%')  -- 229
+             or (s.vad = 'fas' and s.project_id is not null)) then  -- 230
     raise exception 'zeus_spärr: självändringen finns inte, är redan ångrad eller kan inte ångras här';
   end if;
-  if s.vad = 'autonomi' then
-    update zeus_autonomi set niva = s.fran, andrad_av = 'agaren', andrad_at = now(), motivering = 'Ägaren ångrade självändring ' || s.id
-     where project_id = s.project_id and uppgiftstyp = s.nyckel;
+  if s.vad = 'budget' then
+    -- 229: Zeus höjning av en orders budget. Budgeten återställs om ordern inte byggs och ingen har ändrat den sedan.
+    select * into o from zeus_byggorder where id = substr(s.nyckel, 11)::uuid for update;
+    if o.id is null or o.status not in ('planerad', 'stoppad') or o.budget_sek <> s.till::numeric
+       or exists (select 1 from agent_tasks t where t.id = o.task_id and t.status in ('claimed', 'running', 'waiting_approval'))
+       or exists (select 1 from zeus_moln_korningar k where k.byggorder_id = o.id and k.status in ('begard', 'startad')) then
+      raise exception 'zeus_spärr: budgeten kan inte ångras nu (ordern byggs, är klar eller har fått en annan budget)';
+    end if;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set budget_sek = s.fran::numeric, uppdaterad_at = now() where id = o.id;
+    perform set_config('zeus.byggorder_fn', '', true);
+    if o.task_id is not null then
+      perform set_config('zeus.byggorder_budget_task', o.task_id::text, true);
+      perform set_config('zeus.byggorder_budget_sek', least(s.fran::numeric, 500)::text, true);
+      update agent_tasks set budget_sek = budget_sek where id = o.task_id;
+      perform set_config('zeus.byggorder_budget_task', '', true);
+      perform set_config('zeus.byggorder_budget_sek', '', true);
+    end if;
+    insert into agent_events (task_id, event_type, data) values (o.task_id, 'byggorder_budget_angrad',
+      jsonb_build_object('order', o.id, 'fran', s.till, 'till', s.fran, 'sjalvandring', s.id, 'aktor', zeus_owner_actor()));
   elsif s.vad = 'fas' then
     -- 230: Zeus automatiska fassteg ångras bara om projektet står kvar i fasen som Zeus satte.
     select phase into v_fas from board_projects where id = s.project_id for update;
@@ -1339,6 +1612,9 @@ begin
     update board_projects set phase = s.fran where id = s.project_id;
     insert into board_phase_log (project_id, from_phase, to_phase, note)
     values (s.project_id, s.till, s.fran, 'Fasgrinden (230): ägaren ångrade Zeus fassteg, självändring ' || s.id);
+  elsif s.vad = 'autonomi' then
+    update zeus_autonomi set niva = s.fran, andrad_av = 'agaren', andrad_at = now(), motivering = 'Ägaren ångrade självändring ' || s.id
+     where project_id = s.project_id and uppgiftstyp = s.nyckel;
   else
     update zeus_initiativ set brief_produkt = s.fran::jsonb ->> 'produkt', brief_teknik = s.fran::jsonb ->> 'teknik',
                               brief_uppdaterad_at = now()
@@ -1358,12 +1634,16 @@ revoke all on function zeus_byggplan_gallande(uuid) from public, anon;
 grant execute on function zeus_byggplan_gallande(uuid) to authenticated, service_role;
 revoke all on function zeus_nasta_plan_hinder(uuid) from public, anon, authenticated, service_role;
 revoke all on function zeus_nasta_plan_lagg(uuid, text) from public, anon, authenticated, service_role;
-revoke all on function zeus_nasta_plan_budget_hinder(boolean, boolean, numeric) from public, anon, authenticated, service_role;
-revoke all on function zeus_byggplan_foresla(uuid, jsonb, text, uuid) from public, anon, authenticated;
-grant execute on function zeus_byggplan_foresla(uuid, jsonb, text, uuid) to service_role;
 revoke all on function zeus_byggplan_planeringsmal(uuid) from public, anon, authenticated;
 revoke all on function zeus_byggplan_planera() from public, anon, authenticated, service_role;
 revoke all on function zeus_stoppvakt() from public, anon, authenticated, service_role;
+revoke all on function zeus_ar_egen_cell(uuid) from public, anon, authenticated, service_role;
+revoke all on function zeus_steg_begar(uuid) from public, anon;
+revoke all on function zeus_steg_verkstall(uuid) from public, anon;
+grant execute on function zeus_steg_begar(uuid) to authenticated;
+grant execute on function zeus_steg_verkstall(uuid) to authenticated;
+revoke execute on function zeus_steg_begar(uuid) from service_role;
+revoke execute on function zeus_steg_verkstall(uuid) from service_role;
 revoke all on function zeus_steg_auto_max() from public, anon;
 grant execute on function zeus_steg_auto_max() to authenticated, service_role;
 revoke all on function zeus_steg_auto(uuid) from public, anon, authenticated;
@@ -1406,6 +1686,7 @@ begin
     update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.molnet', 'bygge.planera_auto');
     update zeus_installningar set varde = 'true' where nyckel = 'bygge.modellval_auto';
     update zeus_installningar set varde = '1' where nyckel = 'bygge.nasta_plan_min_timmar';
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto';  -- 230: hindret kräver den
     update zeus_installningar set varde = '2' where nyckel = 'zeus.stoppvakt_timmar';
     update zeus_installningar set varde = '3' where nyckel = 'bygge.max_parallel_per_project';
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
@@ -1443,9 +1724,19 @@ begin
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set status = 'godkand', utfall = 'Skelettet är byggt.', kostnad_sek = 3 where id = o1;
     perform set_config('zeus.byggorder_fn', '', true);
+    -- En godkänd order med ett del_nr som inte finns i planen räknas inte.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status)
+    values (plan1, p, 3, 'Utanför planen', 'En del som inte finns i planen.', array['x'], array['src/c.js'], 1, 'underkand')
+    returning id into t;
+    update zeus_byggorder set status = 'godkand' where id = t;
+    perform set_config('zeus.byggorder_fn', '', true);
     if (select status from zeus_byggplaner where id = plan1) <> 'godkand' then
       msg := 'planen blev ' || (select status from zeus_byggplaner where id = plan1) || ' med en av två delar godkänd';
     end if;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'underkand' where id = t;
+    perform set_config('zeus.byggorder_fn', '', true);
     if msg is null then
       o2 := zeus_byggorder_nasta(p);
       if o2 is null then
@@ -1696,7 +1987,9 @@ begin
       end if;
       -- Projektet med den klara planen i Bygge: steget till Lansering blir en fråga (klass B), inget höjs.
       if msg is null then
+        perform set_config('request.jwt.claims', owner_claims, true);  -- Bygge kräver ägaren (057)
         update board_projects set phase = 'Bygge' where id = p;
+        perform set_config('request.jwt.claims', '', true);
         perform set_config('request.jwt.claims', agent_claims, true);
         r := zeus_steg_auto(p);
         perform set_config('request.jwt.claims', '', true);
@@ -1718,6 +2011,108 @@ begin
         perform zeus_fasgrind_svep();
         if (select count(*) from zeus_steg_begaran where project_id = p) <> 1 then
           msg := 'Zeus frågade om Lansering igen direkt efter nej';
+        else
+          -- efter mer än sju dagar frågar Zeus igen
+          update zeus_agarbeslut a set besvarad_at = now() - interval '8 days', verkstalld_at = now() - interval '8 days',
+                                       skapad_at = now() - interval '8 days'
+            from zeus_steg_begaran s where s.agarbeslut_id = a.id and s.project_id = p;
+          perform zeus_fasgrind_svep();
+          if (select count(*) from zeus_steg_begaran where project_id = p) <> 2 then
+            msg := 'Zeus frågade inte om Lansering igen efter sju dagar';
+          end if;
+        end if;
+      end if;
+      -- Validering -> Bygge sker själv, både via svepet med tom jwt och som service_role.
+      for i in 1..2 loop
+        exit when msg is not null;
+        insert into board_projects (name, thesis, status, phase)
+        values ('Självtest 230 bygge ' || i, 'Prov för Validering till Bygge.', 'aktiv', 'Validering')
+        returning id into q;
+        perform set_config('request.jwt.claims', owner_claims, true);
+        ini := (zeus_initiativ_skapa(q, 'Prova betalviljan') ->> 'id')::uuid;
+        perform zeus_milstolpe_skapa(ini, 'Fem intervjuer', 'Fem kunder bekräftar priset', 'Färre än två vill betala');
+        perform zeus_efterfragebevis_lagg_till(q, 'betalningar', 3, 'stripe:cs_test_230');
+        perform set_config('request.jwt.claims', case when i = 1 then '' else agent_claims end, true);
+        if i = 1 then
+          perform zeus_fasgrind_svep();
+        else
+          perform zeus_steg_auto(q);
+        end if;
+        perform set_config('request.jwt.claims', '', true);
+        if (select phase from board_projects where id = q) <> 'Bygge'
+           or not exists (select 1 from zeus_sjalvandring where vad = 'fas' and project_id = q and fran = 'Validering' and till = 'Bygge') then
+          msg := 'Validering -> Bygge skedde inte ' || case when i = 1 then 'via svepet med tom jwt' else 'som service_role' end
+                 || ': ' || (select phase from board_projects where id = q);
+        elsif coalesce(current_setting('zeus.steg_auto_fn', true), '') <> '' then
+          msg := 'flaggan zeus.steg_auto_fn står kvar efter fassteget';
+        end if;
+      end loop;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('request.jwt.claims', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '5. fasgrinden: Idé till Validering och Validering till Bygge sker själv, loggas och kan ångras; Lansering ger en fråga, igen först efter sju dagar';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 6. Zeus egen cell går aldrig till marknaden: inget automatiskt fassteg, och Lansering nekas för ägaren.
+    msg := null;
+    begin
+      select i.project_id into q from zeus_projekt_infra i where i.sjalv and i.repo = 'Carneteg/Project-Zeus';
+      if q is null then
+        insert into board_projects (name, thesis, status, slug) values ('Zeus självtest 230', 'Prov för Zeus egen cell.', 'aktiv', 'project-zeus')
+          returning id into q;
+        insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv)
+        values (q, 'project-zeus', 'Carneteg/Project-Zeus', '', 'klar', true);
+      end if;
+      update board_projects set status = 'aktiv', phase = 'Idé' where id = q;
+      perform set_config('request.jwt.claims', owner_claims, true);
+      ini := (zeus_initiativ_skapa(q, 'Prova självbygget') ->> 'id')::uuid;
+      perform zeus_milstolpe_skapa(ini, 'En självbyggd PR', 'En PR mergas', 'Ingen PR på en vecka');
+      perform set_config('request.jwt.claims', '', true);
+      if not coalesce((select grind_gron from zeus_cell_styrning where project_id = q), false) then
+        msg := 'provet fick ingen grön grind för cellen';
+      end if;
+      if msg is null then
+        perform zeus_fasgrind_svep();
+        perform set_config('request.jwt.claims', agent_claims, true);
+        r := zeus_steg_auto(q);
+        perform set_config('request.jwt.claims', '', true);
+        if (select phase from board_projects where id = q) <> 'Idé' or r ->> 'status' <> 'egen_cell'
+           or exists (select 1 from zeus_sjalvandring where vad = 'fas' and project_id = q) then
+          msg := 'Zeus egen cell bytte fas automatiskt: ' || coalesce(r::text, '');
+        end if;
+      end if;
+      if msg is null then
+        perform set_config('request.jwt.claims', owner_claims, true);  -- Bygge kräver ägaren (057)
+        update board_projects set phase = 'Bygge' where id = q;
+        perform set_config('request.jwt.claims', '', true);
+        perform set_config('request.jwt.claims', owner_claims, true);
+        begin
+          perform zeus_steg_begar(q);
+          msg := 'ägaren kunde begära Lansering för Zeus egen cell';
+        exception when others then
+          if sqlerrm <> 'zeus_spärr: Zeus egen cell går aldrig till marknaden' then msg := 'fel spärr vid begäran: ' || sqlerrm; end if;
+        end;
+        perform set_config('request.jwt.claims', '', true);
+      end if;
+      if msg is null then
+        insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, status, besvarad_at)
+        values ('ovrigt', 'Steg upp: Zeus 2 → 3', 'Självtest 230: ett ja som inte får verkställas.', 'Höj.', 'Stanna.',
+                'fasgrind', q, 'ja', now())
+        returning id into t;
+        insert into zeus_steg_begaran (project_id, fran_steg, till_steg, agarbeslut_id, bevis)
+        values (q, 2, 3, t, '[]'::jsonb) returning id into t;
+        perform set_config('request.jwt.claims', owner_claims, true);
+        begin
+          perform zeus_steg_verkstall(t);
+          msg := 'ägaren kunde höja Zeus egen cell till Lansering';
+        exception when others then
+          if sqlerrm <> 'zeus_spärr: Zeus egen cell går aldrig till marknaden' then msg := 'fel spärr vid verkställandet: ' || sqlerrm; end if;
+        end;
+        perform set_config('request.jwt.claims', '', true);
+        if msg is null and (select phase from board_projects where id = q) <> 'Bygge' then
+          msg := 'cellens fas ändrades';
         end if;
       end if;
       raise exception 'zeus_delprov_rollback';
@@ -1725,68 +2120,223 @@ begin
       perform set_config('request.jwt.claims', '', true);
       if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
     end;
-    test := '5. fasgrinden: Idé till Validering sker själv, loggas och kan ångras; Lansering ger en fråga till ägaren';
+    test := '6. Zeus egen cell går aldrig till marknaden: inget automatiskt fassteg, Lansering nekas vid begäran och verkställande';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-    -- 6. Ett projekt utan mandat men med en godkänd byggplan (som Polymorphic): budgetregeln godtar det och
-    -- det som återstår avgör. Lokalt ger zeus_byggplan_kvar 0 kr utan mandat, så regeln prövas också med driftens
-    -- belopp (92,19 kr) direkt.
+    -- 7. Hindret: nödstoppet, bygge.planera_auto, pausen och ägarens nej till ett planförslag; zeus_nasta_plan_lagg
+    -- prövar själv hindret, och stoppvakten frågar inte när Zeus väntar.
     msg := null;
     begin
-      insert into board_projects (name, thesis, status, phase, created_at)
-      values ('Självtest 230 utan mandat', 'Prov för byggbudget utan mandat.', 'aktiv', 'Bygge', now() - interval '3 days')
-      returning id into q;
-      if zeus_nasta_plan_hinder(q) not like 'budget: projektet har varken mandat%' then
-        msg := 'ett projekt utan mandat och utan plan släpptes eller fick fel hinder: ' || coalesce(zeus_nasta_plan_hinder(q), 'inget hinder');
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggplaner set created_at = now() - interval '2 days', klar_at = now() - interval '2 days' where id = plan1;
+      update zeus_byggorder set uppdaterad_at = now() - interval '3 days' where project_id = p;
+      perform set_config('zeus.byggorder_fn', '', true);
+      if zeus_nasta_plan_hinder(p) is not null then
+        msg := 'utgångsläget har ett hinder: ' || zeus_nasta_plan_hinder(p);
       end if;
+      -- nödstoppet
+      if msg is null then
+        update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+        if coalesce(zeus_nasta_plan_hinder(p), '') not like 'vantar: nödstoppet%' then
+          msg := 'nödstoppet hindrar inte planeringen: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        elsif zeus_nasta_plan_lagg(p, 'prov') is not null then
+          msg := 'zeus_nasta_plan_lagg lade ett uppdrag under nödstoppet';
+        end if;
+        update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+      end if;
+      -- bygge.planera_auto av
+      if msg is null then
+        update zeus_installningar set varde = 'false' where nyckel = 'bygge.planera_auto';
+        perform zeus_stoppvakt();
+        if coalesce(zeus_nasta_plan_hinder(p), '') not like 'vantar: %planera_auto%' then
+          msg := 'bygge.planera_auto av hindrar inte planeringen: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        elsif zeus_nasta_plan_lagg(p, 'prov') is not null
+           or exists (select 1 from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%' and status = 'pending') then
+          msg := 'ett planeringsuppdrag lades med bygge.planera_auto av';
+        end if;
+        update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto';
+      end if;
+      -- pausen
+      if msg is null then
+        perform set_config('zeus.paus_fn', '1', true);
+        insert into zeus_projekt_paus (project_id, lage, fas_fore, begard_at) values (p, 'pausar', 'Idé', now())
+        on conflict (project_id) do update set lage = 'pausar';
+        perform set_config('zeus.paus_fn', '', true);
+        if coalesce(zeus_nasta_plan_hinder(p), '') not like '%pausas%' then
+          msg := 'pausen hindrar inte planeringen: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        end if;
+        perform set_config('zeus.paus_fn', '1', true);
+        update zeus_projekt_paus set lage = 'aktiv' where project_id = p;
+        perform set_config('zeus.paus_fn', '', true);
+      end if;
+      -- ägarens nej till ett planförslag: inget nytt förslag på sju dagar
       if msg is null then
         perform set_config('zeus.byggorder_fn', '1', true);
-        insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, created_at, beslutad_at, klar_at)
-        values (q, 1, delar, 10, repeat('d', 64), 'klar', 'Självtest 230: plan utan mandat.', now() - interval '3 days',
-                now() - interval '3 days', now() - interval '2 days')
+        insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+        values (p, 2, delar, 10, repeat('e', 64), 'avslagen', 'Självtest 230: ett avslaget förslag.', now() - interval '2 days')
         returning id into plan2;
-        insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, created_at, uppdaterad_at)
-        select plan2, q, n2, 'Del ' || n2, 'Självtest 230: del utan mandat.', array['klar'], array['src/a.js'], 5, 'godkand',
-               now() - interval '3 days', now() - interval '3 days'
-          from generate_series(1, 2) as g(n2);
         perform set_config('zeus.byggorder_fn', '', true);
-        if zeus_nasta_plan_hinder(q) not like 'budget: mindre än 5 kr%' then
-          msg := 'med en godkänd plan avgör inte det som återstår: ' || coalesce(zeus_nasta_plan_hinder(q), 'inget hinder');
-        elsif zeus_nasta_plan_budget_hinder(false, true, 92.19) is not null then
-          msg := 'utan mandat men med plan och 92,19 kr kvar spärrades planeringen';
-        elsif zeus_nasta_plan_budget_hinder(false, false, 92.19) is null then
-          msg := 'utan mandat och utan plan släpptes planeringen';
-        elsif zeus_nasta_plan_budget_hinder(true, false, 92.19) is not null then
-          msg := 'med mandat spärrades planeringen';
-        elsif zeus_nasta_plan_budget_hinder(false, true, 4.99) is null or zeus_nasta_plan_budget_hinder(true, true, null) is null then
-          msg := 'under 5 kr kvar släpptes planeringen';
+        if coalesce(zeus_nasta_plan_hinder(p), '') not like '%sa nej till ett planförslag utan kommentar%' then
+          msg := 'ett nej för två dagar sedan hindrar inte ett nytt förslag: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        end if;
+        -- ett nej med bara blanksteg i kommentaren räknas som utan kommentar
+        if msg is null then
+          insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, status, kommentar,
+                                       besvarad_at, byggplan_id)
+          values ('ovrigt', 'Godkänn byggplanen (prov)', 'Självtest 230: ett nej till planen.', 'Ja.', 'Nej.', 'zeus', p, 'nej',
+                  '   ', now() - interval '2 days' - interval '1 minute', plan2)
+          returning id into t;
+          if coalesce(zeus_nasta_plan_hinder(p), '') not like '%utan kommentar%' then
+            msg := 'en tom kommentar släppte spärren: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+          end if;
+        end if;
+        -- ett nej med kommentar släpper spärren (Zeus föreslår en ny inom ett dygn)
+        if msg is null then
+          update zeus_agarbeslut set kommentar = 'Bygg exporten först.' where id = t;
+          if zeus_nasta_plan_hinder(p) is not null then
+            msg := 'ett nej med kommentar spärrar fortfarande: ' || zeus_nasta_plan_hinder(p);
+          end if;
+          update zeus_agarbeslut set kommentar = null where id = t;
+        end if;
+        if msg is null then
+          perform set_config('zeus.byggorder_fn', '1', true);
+          update zeus_byggplaner set beslutad_at = now() - interval '8 days' where id = plan2;
+          perform set_config('zeus.byggorder_fn', '', true);
+          if zeus_nasta_plan_hinder(p) is not null then
+            msg := 'ett nej för åtta dagar sedan hindrar fortfarande: ' || zeus_nasta_plan_hinder(p);
+          end if;
         end if;
       end if;
-      -- Planförslaget prövas mot budgeten, inte mot mandatet.
+      -- Planförslagets fråga säger att Zeus väntar 7 dagar efter ett nej utan kommentar (eget delprov, rullas tillbaka).
       if msg is null then
-        begin
-          perform zeus_byggplan_foresla(q, delar, 'Självtest 230: nästa plan utan mandat.');
-          msg := 'ett förslag över det som återstår godtogs';
-        exception when others then
-          if sqlerrm not like '%återstår av byggbudgeten%' then
-            msg := 'förslaget nekades för mandatet, inte för budgeten: ' || sqlerrm;
-          end if;
-        end;
+       begin
+        insert into agent_tasks (goal, workspace_id)
+        values (zeus_byggplan_planeringsmal(p), (select id from zeus_workspaces where slug = 'zeus')) returning id into t;
+        update agent_tasks set status = 'completed',
+               result = 'Motivering. ```json {"motivering": "Självtest 230: nästa plan.", "delar": ' || delar::text || '} ```'
+         where id = t;
+        if not exists (select 1 from zeus_agarbeslut a join zeus_byggplaner b on b.id = a.byggplan_id
+                        where b.foreslagen_av_task = t and a.vid_nej like '%utan kommentar väntar Zeus 7 dagar%') then
+          msg := 'planförslagets fråga säger inte att Zeus väntar 7 dagar utan kommentar: '
+                 || coalesce((select data::text from agent_events where task_id = t and event_type like 'byggplan_forslag%' limit 1), 'ingen händelse');
+        end if;
+        raise exception 'zeus_delprov2_rollback';
+       exception when others then
+        if sqlerrm <> 'zeus_delprov2_rollback' then msg := 'planförslaget: ' || sqlerrm; end if;
+       end;
       end if;
-      -- Stoppvakten gör blockeraren synlig: frågan om budgeten.
+      -- Zeus väntar (ett planeringsuppdrag för fem timmar sedan): stoppvakten frågar inte.
       if msg is null then
+        t := zeus_nasta_plan_lagg(p, 'prov');
+        update agent_tasks set status = 'completed', result = 'Inget JSON-block.' where id = t;
+        update agent_tasks set created_at = now() - interval '5 hours', completed_at = now() - interval '5 hours' where id = t;
         perform zeus_stoppvakt();
-        if not exists (select 1 from zeus_stoppvakt s join zeus_agarbeslut a on a.id = s.agarbeslut_id
-                        where s.project_id = q and a.rekommendation like 'Nej – höj byggbudgeten%') then
-          msg := 'stoppvakten frågade inte om budgeten för projektet utan mandat';
+        if t is null or coalesce(zeus_nasta_plan_hinder(p), '') not like 'vantar:%' then
+          msg := 'provet fick inget väntande hinder: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        elsif exists (select 1 from zeus_agarbeslut where project_id = p and status = 'vantar') then
+          msg := 'stoppvakten frågade ägaren fast Zeus väntar själv';
         end if;
       end if;
       raise exception 'zeus_delprov_rollback';
     exception when others then
       perform set_config('zeus.byggorder_fn', '', true);
+      perform set_config('zeus.paus_fn', '', true);
       if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
     end;
-    test := '6. ett projekt utan mandat men med godkänd byggplan planeras när minst 5 kr återstår (zeus_byggplan_kvar)';
+    test := '7. hindret: nödstoppet, planera_auto, pausen och ett nej utan kommentar inom sju dagar spärrar (med kommentar inte); lagg prövar själv; stoppvakten frågar inte när Zeus väntar';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 8. 057: bara ägaren, eller zeus_steg_auto med flaggan och loggat fassteg för Validering -> Bygge, flyttar till Bygge.
+    msg := null;
+    begin
+      insert into board_projects (name, thesis, status, phase) values ('Självtest 230 spärr', 'Prov för 057.', 'aktiv', 'Validering')
+        returning id into q;
+      insert into board_projects (name, thesis, status, phase) values ('Självtest 230 spärr idé', 'Prov för 057.', 'aktiv', 'Idé')
+        returning id into ide;
+      insert into board_projects (name, thesis, status, phase) values ('Självtest 230 spärr utan logg', 'Prov för 057.', 'aktiv', 'Validering')
+        returning id into plan2;  -- (plan2 används här som projekt-id)
+      insert into board_projects (name, thesis, status, phase) values ('Självtest 230 spärr pausad', 'Prov för 057.', 'pausad', 'Validering')
+        returning id into o2;  -- (o2 används här som projekt-id)
+      select i2.project_id into t from zeus_projekt_infra i2 where i2.sjalv and i2.repo = 'Carneteg/Project-Zeus';
+      if t is null then
+        insert into board_projects (name, thesis, status, slug, phase) values ('Zeus självtest 230 spärr', 'Prov.', 'aktiv', 'project-zeus', 'Validering')
+          returning id into t;
+        insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv)
+        values (t, 'project-zeus', 'Carneteg/Project-Zeus', '', 'klar', true);
+      end if;
+      update board_projects set status = 'aktiv', phase = 'Validering' where id = t;
+      -- Loggat fassteg i transaktionen för alla utom projektet "utan logg", så att bara villkoret i fallet nekar.
+      insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering)
+      select 'fas', x, 'steg:2', 'Validering', 'Bygge', 'Självtest 230: loggat fassteg för 057.'
+        from unnest(array[q, ide, o2, t]) as x;
+      for i in 1..7 loop
+        begin
+          perform set_config('request.jwt.claims', '', true);
+          case i
+            when 1 then  -- tom jwt utan flaggan
+              update board_projects set phase = 'Bygge' where id = q;
+            when 2 then  -- service_role utan flaggan
+              perform set_config('request.jwt.claims', agent_claims, true);
+              update board_projects set phase = 'Bygge' where id = q;
+            when 3 then  -- flaggan, men från Idé
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = ide;
+            when 4 then  -- flaggan, men nödstoppet är på
+              update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = q;
+            when 5 then  -- flaggan, men Zeus egen cell
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = t;
+            when 6 then  -- flaggan, men inget loggat fassteg
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = plan2;
+            when 7 then  -- flaggan, men projektet pausas
+              perform set_config('zeus.paus_fn', '1', true);
+              insert into zeus_projekt_paus (project_id, lage, fas_fore, begard_at) values (q, 'pausar', 'Validering', now())
+              on conflict (project_id) do update set lage = 'pausar';
+              perform set_config('zeus.paus_fn', '', true);
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = q;
+          end case;
+          msg := 'fall ' || i || ' släpptes igenom till Bygge';
+          raise exception 'zeus_delprov_rollback';
+        exception when others then
+          perform set_config('zeus.steg_auto_fn', '', true);
+          perform set_config('zeus.paus_fn', '', true);
+          perform set_config('request.jwt.claims', '', true);
+          if sqlerrm = 'zeus_delprov_rollback' then exit; end if;
+          if sqlerrm not like 'zeus_spärr: bara ägaren flyttar ett projekt till fasen Bygge%' then
+            msg := 'fall ' || i || ': ' || sqlerrm; exit;
+          end if;
+        end;
+      end loop;
+      -- Ett projekt som inte är aktivt hamnar aldrig i Bygge (sync_project_phase sätter fasen Pausat före spärren;
+      -- spärrens krav på status aktiv är ett extra skydd).
+      if msg is null then
+        perform set_config('zeus.steg_auto_fn', '1', true);
+        update board_projects set phase = 'Bygge' where id = o2;
+        perform set_config('zeus.steg_auto_fn', '', true);
+        if (select phase from board_projects where id = o2) = 'Bygge' then
+          msg := 'ett pausat projekt flyttades till Bygge';
+        end if;
+      end if;
+      -- Med flaggan och loggat fassteg från Validering, och för ägaren, släpps steget igenom.
+      if msg is null then
+        perform set_config('zeus.steg_auto_fn', '1', true);
+        update board_projects set phase = 'Bygge' where id = q;
+        perform set_config('zeus.steg_auto_fn', '', true);
+        perform set_config('request.jwt.claims', owner_claims, true);
+        update board_projects set phase = 'Bygge' where id = ide;
+        perform set_config('request.jwt.claims', '', true);
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('zeus.steg_auto_fn', '', true);
+      perform set_config('request.jwt.claims', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '8. 057: tom jwt och service_role utan flaggan, flaggan från Idé, vid nödstopp, för Zeus egen cell, utan loggat fassteg, under paus och utan aktiv status nekas; flaggan med loggat steg och ägaren släpps';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     raise exception 'zeus_selftest_rollback';
@@ -1799,7 +2349,7 @@ begin
     end if;
   end;
 
-  test := '7. rättigheter: Zeus fassteg bara för service_role, svepen och hjälparna är interna, ångra bara för ägaren';
+  test := '9. rättigheter: Zeus fassteg bara för service_role, svepen och hjälparna är interna, ångra bara för ägaren';
   ok := has_function_privilege('service_role', 'zeus_steg_auto(uuid)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_steg_auto(uuid)', 'execute')
     and not has_function_privilege('anon', 'zeus_steg_auto(uuid)', 'execute')
@@ -1809,9 +2359,6 @@ begin
     and not has_function_privilege('authenticated', 'zeus_nasta_plan_lagg(uuid,text)', 'execute')
     and not has_function_privilege('service_role', 'zeus_nasta_plan_lagg(uuid,text)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_nasta_plan_hinder(uuid)', 'execute')
-    and not has_function_privilege('authenticated', 'zeus_nasta_plan_budget_hinder(boolean,boolean,numeric)', 'execute')
-    and not has_function_privilege('authenticated', 'zeus_byggplan_foresla(uuid,jsonb,text,uuid)', 'execute')
-    and has_function_privilege('service_role', 'zeus_byggplan_foresla(uuid,jsonb,text,uuid)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_byggplan_markera_klar(uuid)', 'execute')
     and not has_function_privilege('service_role', 'zeus_byggplan_markera_klar(uuid)', 'execute')
     and not has_function_privilege('authenticated', 'zeus_byggplan_klar_backfill()', 'execute')
@@ -1823,6 +2370,12 @@ begin
     and not has_function_privilege('service_role', 'zeus_sjalvandring_angra(bigint)', 'execute')
     and not has_function_privilege('anon', 'zeus_sjalvandring_angra(bigint)', 'execute')
     and not has_function_privilege('service_role', 'zeus_steg_begar(uuid)', 'execute')
+    and has_function_privilege('authenticated', 'zeus_steg_begar(uuid)', 'execute')
+    and has_function_privilege('authenticated', 'zeus_steg_verkstall(uuid)', 'execute')
+    and not has_function_privilege('anon', 'zeus_steg_verkstall(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_ar_egen_cell(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_projekt_bygg_guard()', 'execute')
+    and not has_function_privilege('anon', 'zeus_projekt_bygg_guard()', 'execute')
     and not has_function_privilege('service_role', 'zeus_steg_verkstall(uuid)', 'execute')
     and has_table_privilege('authenticated', 'zeus_fasgrind_status', 'select')
     and not has_table_privilege('anon', 'zeus_roadmap', 'select')

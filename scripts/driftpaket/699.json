@@ -1,0 +1,60 @@
+{
+  "migrationer": {
+    "278": {
+      "sql_sha256": "7ede6cde166348468537285e2252ad6c8be196e512de89901fcf7ee9793c9786",
+      "kraver": [],
+      "testfil": "scripts/driftpaket/scheduler_278_281.sql",
+      "test_sha256": "350809d56ee0bfd11750028468486e44f3646b852712d4dad74815b5ab5401ef",
+      "sjalvtester": [
+        "zeus_selftest_drift_scheduler_278"
+      ],
+      "antal": {
+        "zeus_selftest_drift_scheduler_278": 12
+      }
+    },
+    "279": {
+      "sql_sha256": "89b958e4e51bb6ca9485e0bb7164c2f16a1243c1696c5c8b96acc01ef16043c5",
+      "kraver": [
+        "278"
+      ],
+      "delade_sjalvtester": true
+    },
+    "280": {
+      "sql_sha256": "ad735c4274288d3145445672ecad39abf2bcf6053c98c8eae4e58d4cc7cc7c01",
+      "kraver": [
+        "279"
+      ]
+    },
+    "281": {
+      "sql_sha256": "6ccd4a80a06b0bf48068e1647a6d28c622d1bd66e6c46510842984afb45a2750",
+      "kraver": [
+        "278",
+        "279",
+        "280"
+      ],
+      "testfil": "scripts/driftpaket/scheduler_278_281.sql",
+      "test_sha256": "350809d56ee0bfd11750028468486e44f3646b852712d4dad74815b5ab5401ef",
+      "sjalvtester": [
+        "zeus_selftest_drift_scheduler_281"
+      ],
+      "antal": {
+        "zeus_selftest_drift_scheduler_281": 14
+      }
+    },
+    "285": {
+      "sql_sha256": "f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d",
+      "kraver": [
+        "280"
+      ],
+      "testfil": "scripts/driftpaket/budget_fixture_285.sql",
+      "test_sha256": "f079ddbb3da34ccc43f0d4e7a74c4e4fcd8ed3da6963a7a181d739024bcdd40d",
+      "sjalvtester": [
+        "zeus_selftest_drift_budget_285"
+      ],
+      "antal": {
+        "zeus_selftest_drift_budget_285": 26
+      },
+      "delade_sjalvtester": true
+    }
+  }
+}

@@ -4,6 +4,9 @@ installation_token is for the projects' own organisation and never for Carneteg.
 (migration 211, docs/plan/SJALVBYGGE.md) has its own function, installation_token_sjalv, which reaches
 exactly one repository, Carneteg/Project-Zeus, through that repository's installation, with Contents and
 Pull requests at most and never Administration or Workflows. Nothing here can merge: the owner merges.
+240: an imported repository (237, for example Carneteg/Mingle) is reached only through installation_token_import,
+which looks the installation up through that repository and is limited to it: read-only for verification, and at
+most Contents and Pull requests for the build lane.
 The private key comes from the workflow environment, is written to a 0600 temporary file only
 for the openssl signature and is removed immediately. Neither the key nor any token is logged
 or returned in an error. No third-party action or package is needed: openssl is part of the
@@ -17,7 +20,7 @@ import subprocess
 import tempfile
 import time
 
-from cloud.preview_http import bounded_request
+from cloud.preview_http import _bounded_request, bounded_request
 
 ORG = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}')
 APP_ID = re.compile(r'[1-9][0-9]{0,15}')
@@ -35,6 +38,8 @@ SJALV_OWNER = 'Carneteg'
 SJALV_REPO = 'Project-Zeus'
 SJALV_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
                      'statuses': 'read', 'metadata': 'read'}
+# Livepubliceringen av typ 'zeus' (cloud/live_pipeline.py) pushar bara en ny gren: ls-remote och push.
+LIVE_PUSH_PERMISSIONS = {'contents': 'write', 'metadata': 'read'}
 
 
 class AppTokenError(Exception):
@@ -156,3 +161,84 @@ def installation_token_sjalv(app_id, key_pem, *, permissions=None, request=bound
         raise
     except Exception:
         raise AppTokenError('installation') from None
+
+
+# 237: ett befintligt repo som ägaren har importerat som projekt (till exempel Carneteg/Mingle). Bara läsning:
+# provisioneringen verifierar åtkomsten och läser underlaget; den skapar, seedar eller skriver aldrig i repot.
+IMPORT_READ_PERMISSIONS = {'contents': 'read', 'metadata': 'read'}
+# 240: byggvägen för ett importerat repo (cloud/projektpr.py). Som mest Contents och Pull requests för att pusha
+# grenen zeus/<order> och öppna PR:en, och läsning av projektets CI. Aldrig Administration eller Workflows (en push
+# som rör .github/workflows nekas då av GitHub). Att merga i ett importerat repo gör ägaren (240: aldrig automatiskt).
+IMPORT_BUILD_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'read',
+                            'statuses': 'read', 'metadata': 'read'}
+REPO_NAME = re.compile(r'[A-Za-z0-9._-]{1,100}')
+
+
+def installation_token_import(owner, repo, app_id, key_pem, *, permissions=None, request=bounded_request,
+                              sign=_sign_with_openssl, now=None):
+    """237: a token for exactly one imported repository, valid for at most one hour; read-only by default.
+
+    The installation is looked up through the repository itself (/repos/<owner>/<repo>/installation), so the
+    app must be installed on that repository; the token is limited to it. Without permissions it is Contents and
+    Metadata read (237: verification and reading). 240: the build lane passes a subset of IMPORT_BUILD_PERMISSIONS;
+    checks, statuses and metadata can only be read, and Administration and Workflows are never granted.
+    Zeus own repositories never go this way (the self-build lane has installation_token_sjalv)."""
+    perms = dict(permissions or IMPORT_READ_PERMISSIONS)
+    if not perms or any(k not in IMPORT_BUILD_PERMISSIONS or v not in ('read', 'write')
+                        or (IMPORT_BUILD_PERMISSIONS[k] == 'read' and v != 'read') for k, v in perms.items()):
+        raise AppTokenError('permissions')
+    if (not isinstance(owner, str) or not ORG.fullmatch(owner) or not isinstance(repo, str)
+            or not REPO_NAME.fullmatch(repo) or repo in ('.', '..')
+            or (owner.lower(), repo.lower()) in (('carneteg', 'project-zeus'), ('carneteg', 'zeus-produkter'))):
+        raise AppTokenError('repository')
+    token = app_jwt(app_id, key_pem, now=now, sign=sign)
+    headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
+               'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare',
+               'Content-Type': 'application/json'}
+    try:
+        status, raw = request('api.github.com', '/repos/' + owner + '/' + repo + '/installation',
+                              headers, 65536, method='GET')
+        if status == 404:
+            # 237: the app is not installed on this repository (GitHub also answers 404 for a private repository
+            # the app cannot see). A distinct, visible reason instead of a generic credentials failure.
+            raise AppTokenError('not_installed')
+        value = json.loads(raw)
+        installation = value.get('id') if isinstance(value, dict) else None
+        account = (value.get('account') or {}).get('login') if isinstance(value, dict) else None
+        if (status != 200 or type(installation) is not int or installation <= 0
+                or not isinstance(account, str) or account.lower() != owner.lower()):
+            raise ValueError()
+        body = {'permissions': perms, 'repositories': [repo]}
+        status, raw = request('api.github.com', '/app/installations/' + str(installation) + '/access_tokens',
+                              headers, 65536, method='POST', body=json.dumps(body).encode())
+        value = json.loads(raw)
+        result = value.get('token') if isinstance(value, dict) else None
+        if status != 201 or not isinstance(result, str) or not 20 <= len(result) <= 512:
+            raise ValueError()
+        return result
+    except AppTokenError:
+        raise
+    except Exception:
+        raise AppTokenError('installation') from None
+
+
+def _revoke_request(headers):
+    """Exactly one operation: DELETE /installation/token, which revokes the token in the header itself."""
+    return _bounded_request('api.github.com', '/installation/token', headers, 4096, method='DELETE',
+                            body=None, methods=('DELETE',))
+
+
+def revoke_installation_token(token, *, request=_revoke_request):
+    """Revoke an installation token before it expires. True when GitHub confirms (204).
+
+    Never raises and never returns or logs the token or a provider message: the caller calls this in
+    finally, where an exception would hide the publication's own outcome. A failed revocation still
+    expires within the hour."""
+    if not isinstance(token, str) or not token:
+        return False
+    try:
+        status, _ = request({'Authorization': 'token ' + token, 'Accept': 'application/vnd.github+json',
+                             'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare'})
+        return status == 204
+    except Exception:
+        return False

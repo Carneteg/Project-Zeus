@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -17,6 +18,7 @@ if str(ROOT) not in sys.path:
 from cloud import projektpr as pp  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
+from cloud import sjalvbygge as sb  # noqa: E402
 from cloud.test_projektbygge import FakeVaxel, order, tool, text as meddelande_text, journal as _journal_anrop  # noqa: E402
 
 
@@ -28,6 +30,10 @@ URL = 'https://github.com/zeus-projekt/polymorphic.git'
 
 def sh(*cmd, cwd=None):
     subprocess.run(cmd, cwd=cwd, check=True, capture_output=True)
+
+
+# Självbyggets GitHub (sjalvbygge.GitHub) ärver ci() och är den enda som läser CI i Zeus eget repo.
+ZEUS = 'Carneteg/Project-Zeus'
 
 
 class FakeGitHub:
@@ -132,6 +138,7 @@ class Flodet(unittest.TestCase):
                                        [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh)
         self.assertTrue(res['ok'])
         self.assertEqual(res['pr'], 7)
+
         # Grenen har orderunik orderfil, orderunik journal och byggarens fil.
         files = subprocess.run(['git', '--git-dir', str(self.bare), 'show', '--name-only', '--format=',
                                 'refs/heads/zeus/p-polymorphic-123'], capture_output=True, text=True).stdout.split()
@@ -152,6 +159,60 @@ class Flodet(unittest.TestCase):
         prompt = granskare.anrop[0]['messages'][0]['content']
         self.assertIn('<h1>Hej</h1>', prompt)
         self.assertIn('test: success', prompt)
+
+    def test_byggstart_utan_ai_granskare_ger_aldrig_automatgodkannande(self):
+        gh = FakeGitHub()
+        res, db, reviewer = self.kor([
+            [tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+            [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh, granskare=None)
+        self.assertFalse(res['ok'])
+        self.assertEqual(reviewer.anrop, [])
+        self.assertIn('låsta kriterier', res['motivering'])
+        self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
+        self.assertEqual(res['verifieringsarbete'], 'kriteriebevis_saknas')
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad'])
+
+    def test_sql_nullpar_ar_ingen_ai_granskare(self):
+        gh = FakeGitHub()
+        res, db, reviewer = self.kor([
+            [tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+            [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh,
+            granskare={'leverantor': None, 'modell': None})
+        self.assertFalse(res['ok'])
+        self.assertEqual(reviewer.anrop, [])
+        self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad'])
+
+    def _pr_filer(self):
+        return subprocess.run(['git', '--git-dir', str(self.bare), 'diff', '--name-status', 'main',
+                               'refs/heads/zeus/p-polymorphic-123'], capture_output=True, text=True).stdout
+
+    def _bygg_index(self):
+        return self.kor([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                         [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], FakeGitHub())[0]
+
+    def test_order_md_i_main_rors_inte_av_pr(self):
+        # Provisioneringens mall har ORDER.md i main och mallprovet kräver den; PR:en får varken ta bort
+        # eller skriva om den.
+        seed = Path(self.tmp.name) / 'seed'
+        mall = '# Order\n\nMallens ORDER.md.\n'
+        (seed / 'ORDER.md').write_text(mall)
+        sh('git', 'add', '-A', cwd=seed)
+        sh('git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'mall', cwd=seed)
+        sh('git', 'push', '-q', str(self.bare), 'main', cwd=seed)
+        res = self._bygg_index()
+        self.assertTrue(res['ok'])
+        filer = self._pr_filer()
+        self.assertNotRegex(filer, r'(?m)\tORDER\.md$')
+        self.assertIn('index.html', filer)
+        innehall = subprocess.run(['git', '--git-dir', str(self.bare), 'show', 'refs/heads/zeus/p-polymorphic-123:ORDER.md'],
+                                  capture_output=True, text=True).stdout
+        self.assertEqual(innehall, mall)
+
+    def test_order_md_saknas_i_main_laggs_inte_till(self):
+        res = self._bygg_index()
+        self.assertTrue(res['ok'])
+        self.assertNotRegex(self._pr_filer(), r'(?m)\tORDER\.md$')
 
     def test_rod_ci_underkanns_utan_granskare(self):
         gh = FakeGitHub(ci='failure')
@@ -214,6 +275,57 @@ class Flodet(unittest.TestCase):
         gh.statuses = [{'context': 'Vercel', 'state': 'success'}]
         self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'rod')
 
+    def test_forhandsvisningsjobbet_avgor_inte(self):
+        # PR #572-#574: allt var grönt utom zeus-forhandsvisning.yml, som inte är en obligatorisk kontroll.
+        gh = FakeGitHub(ci='success')
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'failure',
+                          'app': {'slug': 'github-actions'}}]
+        lage, rader = sb.GitHub(ZEUS, 'tok-x', gh).ci('a' * 40)
+        self.assertEqual(lage, 'gron')
+        self.assertIn('forhandsvisning (inte obligatorisk, avgör inte): failure', rader)
+
+    def test_pagaende_forhandsvisning_later_inte_ci_vanta(self):
+        gh = FakeGitHub(ci='success')
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'in_progress', 'conclusion': None,
+                          'app': {'slug': 'github-actions'}}]
+        self.assertEqual(sb.GitHub(ZEUS, 'tok-x', gh).ci('a' * 40)[0], 'gron')
+
+    def test_bara_forhandsvisning_ar_ingen_ci(self):
+        gh = FakeGitHub(ci=None)
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'success',
+                          'app': {'slug': 'github-actions'}}]
+        self.assertEqual(sb.GitHub(ZEUS, 'tok-x', gh).ci('a' * 40)[0], 'ingen')
+
+    def test_rott_kontraktsjobb_avgor_fortfarande(self):
+        gh = FakeGitHub(ci='success')
+        gh.andra_runs = [
+            {'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'success', 'app': {'slug': 'github-actions'}},
+            {'name': 'Kontrakt, Sites, databas och worker', 'status': 'completed', 'conclusion': 'failure',
+             'app': {'slug': 'github-actions'}},
+        ]
+        lage, rader = sb.GitHub(ZEUS, 'tok-x', gh).ci('a' * 40)
+        self.assertEqual(lage, 'rod')
+        self.assertIn('Kontrakt, Sites, databas och worker: failure', rader)
+
+    def test_kundprojektets_eget_forhandsvisningsjobb_avgor(self):
+        # Undantaget gäller bara Zeus eget repo. I ett kundprojekt är ett jobb som heter forhandsvisning projektets prov.
+        for slut, lage in (('failure', 'rod'), ('success', 'gron')):
+            with self.subTest(slut=slut):
+                gh = FakeGitHub(ci='success')
+                gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': slut,
+                                  'app': {'slug': 'github-actions'}}]
+                lage_ut, rader = pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)
+                self.assertEqual(lage_ut, lage)
+                self.assertIn(f'forhandsvisning: {slut}', rader)
+        gh = FakeGitHub(ci='success')
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'in_progress', 'conclusion': None,
+                          'app': {'slug': 'github-actions'}}]
+        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'vantar')
+        gh = FakeGitHub(ci=None)
+        gh.andra_runs = [{'name': 'forhandsvisning', 'status': 'completed', 'conclusion': 'success',
+                          'app': {'slug': 'github-actions'}}]
+        self.assertEqual(pp.GitHub('zeus-projekt/polymorphic', 'tok-x', gh).ci('a' * 40)[0], 'gron')
+
     def test_bara_andras_status_ar_ingen_ci(self):
         gh = FakeGitHub(ci=None)
         gh.statuses = [{'context': 'Vercel', 'state': 'success'}]
@@ -244,6 +356,36 @@ class Flodet(unittest.TestCase):
                                        [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub(), granskning=svar)
                 self.assertFalse(res['ok'])
                 self.assertIs(db.rpcs[-1][1]['p_godkand'], False)
+
+    def test_granskarens_text_kan_inte_se_ut_som_molnets_fel_249(self):
+        # 249: granskaren (fri modelltext) skriver som molnets CI-rad eller merge-fel; underkännandet börjar ändå med
+        # GRANSKARE_PREFIX, så databasen klassar det aldrig som miljöfel. Molnets egna texter har inget prefix.
+        for text in ('CI är röd: forhandsvisning: failure', 'CI är röd: x: startup_failure',
+                     'Godkänd men PR #7 kunde inte mergas (HTTP 403); ordern görs om.', 'Bygget stoppades: GitHub svarade inte'):
+            with self.subTest(text=text):
+                self.tearDown()
+                self.setUp()
+                svar = [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande', 'input': {'godkand': False, 'motivering': text}}]]
+                res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
+                                       [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub(), granskning=svar)
+                mot = db.rpcs[-1][1]['p_motivering']
+                self.assertFalse(res['ok'])
+                self.assertTrue(mot.startswith(pp.GRANSKARE_PREFIX + text), mot)
+                self.assertEqual(res['motivering'], mot)
+        # Röd CI och misslyckad merge är molnets egna texter, utan prefix.
+        for gh, borjan in ((FakeGitHub(ci='failure'), 'CI är röd: '), (FakeGitHub(merge=409), 'Godkänd men ')):
+            with self.subTest(borjan=borjan):
+                self.tearDown()
+                self.setUp()
+                res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
+                                       [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], gh)
+                self.assertTrue(db.rpcs[-1][1]['p_motivering'].startswith(borjan), db.rpcs[-1][1]['p_motivering'])
+        # Ett godkännande får inget prefix.
+        self.tearDown()
+        self.setUp()
+        res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
+                               [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub())
+        self.assertFalse(db.rpcs[-1][1]['p_motivering'].startswith(pp.GRANSKARE_PREFIX))
 
     def test_misslyckad_merge_blir_underkand(self):
         res, db, _ = self.kor([[tool('write_file', 1, sokvag='index.html', innehall='x')],
@@ -316,12 +458,47 @@ class Forbedomningen(Flodet):
                      'Risk ur sökvägarna: data'):
             self.assertIn(del_, prompt)
         self.assertEqual(db.rpcs[-1], ('zeus_byggorder_forbedomning_spara', {'p_task': order()['task_id'], 'p_bedomning': BED}))
+        # 252: utan småtak visas ingen gräns per order i stället för talet 99 999 999.
+        md = fbm.underlag_md(order(), ws, {'kvar_sek': 99999999})
+        self.assertIn('Kvar av orderns budget: ingen gräns per order (bara Zeus gemensamma månadstak).', md)
+        self.assertNotIn('99999999', md)
 
         class Trasig:
             def create(self, **req):
                 raise pb.ByggFel('växeln svarade inte')
         self.assertIsNone(fbm.forbedom(order(), ws, Trasig(), db))
         self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': 'vet inte'}]]), db))
+
+    def test_utan_svar_lases_uppdragets_status(self):
+        # 227: förbedömningen ger inget svar. Är uppdraget inte längre igång avbryts bygget; annars fortsätter det.
+        class Db:
+            def __init__(self, status):
+                self.status = status
+
+            def rpc(self, name, args):
+                if name == 'zeus_byggorder_forbedomning_underlag':
+                    return {'kvar_sek': 100, 'risk': [], 'forsok': [], 'modeller': []}
+                raise RuntimeError('svaret kom aldrig fram')
+
+            def uppdrag_status(self, task_id):
+                return self.status
+        ws = pb.Arbetskatalog(self.work, ['index.html'])
+        (self.work / 'index.html').write_text('<h1>x</h1>')
+        with self.assertRaises(fbm.UppdragetInteIgang) as cm:
+            fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]]), Db('pending'))
+        self.assertEqual(str(cm.exception), 'pending')
+        self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]]), Db('running')))
+        self.assertIsNone(fbm.forbedom(order(), ws, FakeVaxel([[{'type': 'text', 'text': 'vet inte'}]]), Db(None)))
+        # run_order gör det till Vantar: inget byggs.
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+
+        def forbedom(o, w):
+            raise fbm.UppdragetInteIgang('pending')
+        with self.assertRaises(pp.Vantar):
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'rs', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None, forbedom=forbedom)
+        self.assertEqual(byggare.anrop, [])
 
     def test_forbedomningen_haller_sig_inom_klassens_tak(self):
         # 204: växeln svarar 400 när max_tokens är över klassens tak (zeus_klasser.max_tokens_tak för klassa).
@@ -336,6 +513,31 @@ class Forbedomningen(Flodet):
         v = FakeVaxel([[{'type': 'text', 'text': json.dumps(BED)}]])
         fbm.forbedom(order(), ws, v, Db())
         self.assertEqual(v.anrop[0]['max_tokens'], fbm.MAX_TOKENS)
+
+    def test_vanta_bygger_inget_och_ar_inget_stopp(self):
+        # 227: ingen ledig leverantör: databasen har lämnat tillbaka uppdraget; run_order kastar Vantar, inte ByggFel.
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+        with self.assertRaises(pp.Vantar) as cm:
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'rv', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None,
+                         forbedom=lambda o, ws: {'bygg': False, 'vanta': True, 'orsak': 'Förbedömningen: alla upptagna'})
+        self.assertNotIsInstance(cm.exception, pb.ByggFel)
+        self.assertIn('alla upptagna', str(cm.exception))
+        self.assertEqual(byggare.anrop, [])
+
+    def test_utredningsorder_ersatter_uppdraget(self):
+        # 251: förbedömningen lade en utredningsorder; run_order kastar Ersatt (en Vantar), inget byggs.
+        byggare = FakeVaxel([[tool('klar', 1, sammanfattning='x')]])
+        with self.assertRaises(pp.Ersatt) as cm:
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 're', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None,
+                         forbedom=lambda o, ws: {'bygg': False, 'vanta': True, 'utredningsorder': 'u-1',
+                                                 'orsak': 'Förbedömningen (251): samma_fel, utredningsorder u-1'})
+        self.assertNotIsInstance(cm.exception, pb.ByggFel)
+        self.assertIsInstance(cm.exception, pp.Vantar)
+        self.assertEqual(byggare.anrop, [])
 
     def test_stopp_bygger_inget_och_valet_styr_byggaren(self):
         stopp = {'bygg': False, 'orsak': 'delen bör delas: mätningen tar för lång tid',
@@ -373,6 +575,52 @@ class Forbedomningen(Flodet):
         forsta = forsta if isinstance(forsta, str) else ' '.join(str(b.get('text', '')) for b in forsta)
         self.assertIn('Tidigare försök med ordern (kort)', forsta)
         self.assertIn('ci_rod – testet saknades', forsta)
+
+    def test_forbedomningens_granskare_foljer_med(self):
+        # 226: byter förbedömningen byggare och granskare följer granskaren med i ordern (och historiken).
+        fabrik_klasser = []
+
+        def fabrik(klass, pv):
+            fabrik_klasser.append(klass)
+            if klass == 'granska':
+                return FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                    'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+            return FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                              [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]])
+        o = order()
+        res = pp.run_order(o, db=FakeDb(), tokens=self.token, vaxel_factory=fabrik, workroot=self.work / 'r3',
+                           run_id=3, request=FakeGitHub(), sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git,
+                           sleep=lambda s: None,
+                           forbedom=lambda o, ws: {'bygg': True, 'klass': 'koda-stor', 'leverantor': 'moonshot',
+                                                   'modell': 'kimi-k3', 'granskare_leverantor': 'gemini_vertex_eu',
+                                                   'granskare_modell': 'gemini-3.5-flash-lite'})
+        self.assertTrue(res['ok'])
+        self.assertEqual(o['granskare'], {'leverantor': 'gemini_vertex_eu', 'modell': 'gemini-3.5-flash-lite'})
+        self.assertEqual(o['_forsok']['granskare'], 'gemini_vertex_eu/gemini-3.5-flash-lite')
+
+    def test_forbedomningen_kan_ta_bort_inaktuell_granskare(self):
+        # 226: byter förbedömningen byggare och granskare följer granskaren med i ordern (och historiken).
+        fabrik_klasser = []
+
+        def fabrik(klass, pv):
+            fabrik_klasser.append(klass)
+            if klass == 'granska':
+                self.fail('En borttagen granskare får inte anropas')
+                return FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                    'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+            return FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                              [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]])
+        o = order()
+        res = pp.run_order(o, db=FakeDb(), tokens=self.token, vaxel_factory=fabrik, workroot=self.work / 'r3',
+                           run_id=3, request=FakeGitHub(), sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git,
+                           sleep=lambda s: None,
+                           forbedom=lambda o, ws: {'bygg': True, 'klass': 'koda-stor', 'leverantor': 'moonshot',
+                                                   'modell': 'kimi-k3', 'granskare_leverantor': None,
+                                                   'granskare_modell': None})
+        self.assertFalse(res['ok'])
+        self.assertIsNone(o['granskare'])
+        self.assertIsNone(o['_forsok']['granskare'])
+        self.assertEqual(o['_forsok']['verifieringsarbete'], 'kriteriebevis_saknas')
 
     def test_databasen_tillater_forbedomningens_anrop(self):
         for namn in ('zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga'):
@@ -455,6 +703,53 @@ class Main(unittest.TestCase):
                 log.append(('rpc', name, args))
                 return Q(name, start if name == 'zeus_moln_bygge_start' else None)
         return C(), log
+
+    def test_vanta_avslutar_korningen_utan_forsok(self):
+        # 227: körningen avslutas som avbruten med orsaken vantar_leverantor; inget försök loggas och uppdraget
+        # markeras inte som misslyckat (databasen har redan satt det till pending).
+        c, log = self.client(order())
+        with mock.patch.object(pp, 'run_order', side_effect=pp.Vantar('alla upptagna')), \
+                mock.patch.object(pp, '_projekt_forbered', return_value={}):
+            self.assertEqual(pp.main(self.env(), make_client=lambda: c), 0)
+        namn = [x[1] for x in log if x[0] == 'rpc']
+        self.assertNotIn('zeus_forsok_logga', namn)
+        self.assertEqual([x for x in log if x[0] == 'update'], [])
+        klar = [x for x in log if x[1] == 'zeus_moln_klar'][0][2]
+        self.assertEqual((klar['p_utfall'], klar['p_orsak']), ('avbruten', 'vantar_leverantor'))
+        self.assertEqual(pp.VANTAR_ORSAK, 'vantar_leverantor')
+
+    def test_verifieringsarbete_blir_inte_underkant_bygge_eller_positiv_leverans(self):
+        c, log = self.client(order())
+        res = {'ok': False, 'verifieringsarbete': 'kriteriebevis_saknas',
+               'motivering': 'Låsta kriterier saknar provbevis.',
+               'text': 'PR byggd; leveransen är inte verifierad.'}
+        with mock.patch.object(pp, 'run_order', return_value=res), \
+                mock.patch.object(pp, '_projekt_forbered', return_value={}):
+            self.assertEqual(pp.main(self.env(), make_client=lambda: c), 0)
+        calls = [x[1] for x in log if x[0] == 'rpc']
+        self.assertNotIn('zeus_byggorder_granskad', calls)
+        self.assertNotIn('zeus_import_granskad', calls)
+        self.assertNotIn('zeus_sjalv_granskad', calls)
+        attempt = [x for x in log if x[1] == 'zeus_forsok_logga'][0][2]['p_utfall']
+        self.assertEqual(attempt['resultat'], 'stoppad')
+        self.assertNotIn('kriterier', attempt)
+        self.assertIn('saknar provbevis', attempt['fel'])
+        update = [x for x in log if x[0] == 'update'][0][2]
+        self.assertIn('inte verifierad', update['result'])
+
+    def test_ersatt_avslutar_korningen_med_egen_orsak(self):
+        # 251: ett uppdrag som ersattes av en utredningsorder avslutas som avbruten med orsaken ersatt_utredning,
+        # inte vantar_leverantor; inget försök loggas och uppdraget markeras inte (databasen har avslutat det).
+        c, log = self.client(order())
+        with mock.patch.object(pp, 'run_order', side_effect=pp.Ersatt('utredningsorder u-1')), \
+                mock.patch.object(pp, '_projekt_forbered', return_value={}):
+            self.assertEqual(pp.main(self.env(), make_client=lambda: c), 0)
+        namn = [x[1] for x in log if x[0] == 'rpc']
+        self.assertNotIn('zeus_forsok_logga', namn)
+        self.assertEqual([x for x in log if x[0] == 'update'], [])
+        klar = [x for x in log if x[1] == 'zeus_moln_klar'][0][2]
+        self.assertEqual((klar['p_utfall'], klar['p_orsak']), ('avbruten', 'ersatt_utredning'))
+        self.assertRegex(pp.ERSATT_ORSAK, r'^[a-z0-9_:]{1,80}$')
 
     def test_omkorning_nekas(self):
         self.assertEqual(pp.main(self.env(GITHUB_RUN_ATTEMPT='2'), make_client=lambda: None), 64)
@@ -603,6 +898,8 @@ class Styrskydd(Flodet):
         self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': -3}), 0)
         self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {}), 200)
         self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': 'x'}), 200)
+        # 252: databasen utan småtak (kvar = zeus_obegransad_sek()) ger inget kostnadstak.
+        self.assertEqual(pp.standardtak_sek({'budget_sek': 200}, {'kvar_sek': 99999999}), pb.OBEGRANSAD_SEK)
         o = order(budget_sek=200)
         db = FakeDb(kontext={'skyddsregler': lasta_regler(), 'kriterier': [], 'brief': None, 'webbadress': None,
                              'kvar_sek': 42.5})

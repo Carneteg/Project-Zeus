@@ -1,0 +1,2944 @@
+{
+  "date": "2026-11-11",
+  "source_sql285_sha256": "f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d",
+  "source_sql271_sha256": "ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e",
+  "approved_manifest_sha256": "3fc32c0b91deccafbe0b0880480ed6d29e1dcd5b56230bad91d3d43a6d6ddcaa",
+  "branch": {
+    "id": "a48a820f-d6a2-4760-b749-a799efea69c8",
+    "ref": "sbwixtbiglneqdqcrfmj",
+    "parent": "zxxxmxrhvhxpvgqebqhb",
+    "name": "codex-approved-qa-package-20261111"
+  },
+  "branch_deleted": true,
+  "native285_populations": {
+    "factory": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "factory",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "factory",
+          "expected_failure": false
+        }
+      ],
+      "summary": [
+        {
+          "population": "factory",
+          "passed": 26,
+          "total": 26
+        }
+      ]
+    },
+    "mimo": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "mimo",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "mimo",
+          "expected_failure": false
+        }
+      ],
+      "summary": [
+        {
+          "total": 26,
+          "passed": 26,
+          "population": "mimo"
+        }
+      ]
+    },
+    "gemini": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "gemini",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "gemini",
+          "expected_failure": false
+        }
+      ],
+      "summary": [
+        {
+          "total": 26,
+          "passed": 26,
+          "population": "gemini"
+        }
+      ]
+    },
+    "both": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "both",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "both",
+          "expected_failure": false
+        }
+      ],
+      "summary": [
+        {
+          "total": 26,
+          "passed": 26,
+          "population": "both"
+        }
+      ]
+    },
+    "prior_usage": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "prior_usage",
+          "expected_failure": false
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "prior_usage",
+          "expected_failure": false
+        }
+      ],
+      "summary": [
+        {
+          "total": 26,
+          "passed": 26,
+          "population": "prior_usage"
+        }
+      ]
+    },
+    "old_mimo": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "280: monthly model cap was bypassed by own choice",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "old_mimo",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "old_mimo",
+          "expected_failure": true
+        }
+      ],
+      "summary": [
+        {
+          "total": 26,
+          "passed": 25,
+          "population": "old_mimo"
+        }
+      ]
+    },
+    "old_gemini": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "280: monthly model cap was bypassed by own choice",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "old_gemini",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "old_gemini",
+          "expected_failure": true
+        }
+      ],
+      "summary": [
+        {
+          "total": 26,
+          "passed": 25,
+          "population": "old_gemini"
+        }
+      ]
+    },
+    "cap_always_allow": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "280: monthly model cap was bypassed by own choice {\"cap\": 1, \"used\": 0.61, \"model\": \"mimo-v2.6-pro\", \"forecast\": 0.40, \"provider\": \"xiaomi_mimo\", \"own_choice\": {\"egen\": true, \"niva\": 2, \"model\": \"mimo-v2.6-pro\", \"prognos\": 0.40, \"provider\": \"xiaomi_mimo\", \"per_godkand\": 0.40}, \"within_cap\": true}",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "cap_always_allow",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "cap_always_allow",
+          "expected_failure": true
+        }
+      ],
+      "summary": [
+        {
+          "total": 26,
+          "passed": 25,
+          "population": "cap_always_allow"
+        }
+      ]
+    },
+    "cap_always_deny": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "delen byggdes inte: {\"bygg\": false, \"orsak\": \"Budgeten räcker inte: xiaomi_mimo/mimo-v2.6-pro (nivå 2) väntas kosta 0.40 kr; 0.01 kr kvar, och modellens månadstak nås.\", \"alternativ\": [\"Höj budgeten\", \"Dela delen\", \"Avbryt delen\"], \"rekommendation\": \"Höj orderns budget med 1 kr och kör delen.\", \"delningsforslag\": []}",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "förbedömningen byggde inte efter modellvalets höjning: Budgeten räcker inte: xiaomi_mimo/mimo-v2.6-pro (nivå 2) väntas kosta 8.04 kr; 3.01 kr kvar, och modellens månadstak nås.",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "provets första förbedömning valde ingen leverantör: {\"bygg\": false, \"orsak\": \"Budgeten räcker inte: xiaomi_mimo/mimo-v2.6-pro (nivå 2) väntas kosta 0.40 kr; 300 kr kvar, och modellens månadstak nås.\", \"alternativ\": [\"Höj budgeten\", \"Dela delen\", \"Avbryt delen\"], \"rekommendation\": \"Höj orderns budget med 0 kr och kör delen.\", \"delningsforslag\": []}",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "delen byggdes inte: {\"bygg\": false, \"orsak\": \"Budgeten räcker inte: xiaomi_mimo/mimo-v2.6-pro (nivå 2) väntas kosta 0.40 kr; 0.01 kr kvar, och modellens månadstak nås.\", \"alternativ\": [\"Höj budgeten\", \"Dela delen\", \"Avbryt delen\"], \"rekommendation\": \"Höj orderns budget med 1 kr och kör delen.\", \"delningsforslag\": []}",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "hindret för omförsöket loggades inte",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "285: ett modellval exakt på månadstaket nekades",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "cap_always_deny",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "cap_always_deny",
+          "expected_failure": true
+        }
+      ],
+      "summary": [
+        {
+          "total": 26,
+          "passed": 20,
+          "population": "cap_always_deny"
+        }
+      ]
+    },
+    "own_skip_cap": {
+      "rows": [
+        {
+          "ok": true,
+          "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(b) budgeten sänks aldrig",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(c) fel status och en order som byggs nekas",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(e) motiveringen är 3–300 tecken",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": false,
+          "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+          "detalj": "280: monthly model cap was bypassed by own choice {\"cap\": 1, \"used\": 0.61, \"model\": \"mimo-v2.6-pro\", \"forecast\": 0.40, \"provider\": \"xiaomi_mimo\", \"own_choice\": {\"egen\": true, \"niva\": 2, \"model\": \"mimo-v2.6-pro\", \"prognos\": 0.40, \"provider\": \"xiaomi_mimo\", \"per_godkand\": 0.40}, \"within_cap\": false}",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+          "detalj": "ok",
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+          "detalj": null,
+          "population": "own_skip_cap",
+          "expected_failure": true
+        },
+        {
+          "ok": true,
+          "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+          "detalj": null,
+          "population": "own_skip_cap",
+          "expected_failure": true
+        }
+      ],
+      "summary": [
+        {
+          "total": 26,
+          "passed": 25,
+          "population": "own_skip_cap"
+        }
+      ]
+    },
+    "missing_negative_cost": {
+      "rows": [
+        {
+          "ok": false,
+          "test": "uppställning",
+          "detalj": "285: den negativa uppställningen ligger inte ett öre över månadstaket",
+          "population": "missing_negative_cost",
+          "expected_failure": true
+        }
+      ],
+      "summary": [
+        {
+          "total": 1,
+          "passed": 0,
+          "population": "missing_negative_cost"
+        }
+      ]
+    },
+    "missing_fixture_rollback": {
+      "rows": [
+        {
+          "ok": false,
+          "test": "uppställning",
+          "detalj": "285: budgetfallet lämnade syntetiska rader före nästa testfall",
+          "population": "missing_fixture_rollback",
+          "expected_failure": true
+        }
+      ],
+      "summary": [
+        {
+          "total": 1,
+          "passed": 0,
+          "population": "missing_fixture_rollback"
+        }
+      ]
+    }
+  },
+  "combo285271": {
+    "pass": true,
+    "suites": [
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "en agent (service_role) kan inte ändra routningen",
+            "detalj": "zeus_spärr: bara ägaren ändrar zeus_routing (0.10). Agenter lägger ett förslag i beslutskön."
+          },
+          {
+            "ok": true,
+            "test": "en agent kan inte ändra tillåtna leverantörer",
+            "detalj": "zeus_spärr: bara ägaren ändrar budget, mandat, status, leverantörer och växeln (0.10). Agenter lägger ett förslag i beslutskön."
+          },
+          {
+            "ok": true,
+            "test": "okänd leverantör stoppas",
+            "detalj": "zeus_spärr: okänd leverantör {finns-inte}"
+          },
+          {
+            "ok": true,
+            "test": "ändring loggas med vem, gammalt och nytt värde",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "ångra återställer det gamla värdet genom triggrarna",
+            "detalj": "hoppad: ångra (039) är inte i drift"
+          },
+          {
+            "ok": true,
+            "test": "en inställning utanför sina gränser stoppas",
+            "detalj": "zeus_spärr: kaskad.underkannanden_fore_topp ska vara mellan 1 och 5"
+          },
+          {
+            "ok": true,
+            "test": "rekommendationens klick (sätt först) och ångra med ett klick",
+            "detalj": "ok; ångra hoppad (039 är inte i drift)"
+          },
+          {
+            "ok": true,
+            "test": "modellås upphör senast efter 30 dagar",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "modellås kräver orsak",
+            "detalj": "new row for relation \"zeus_model_locks\" violates check constraint \"zeus_model_locks_orsak_check\""
+          },
+          {
+            "ok": true,
+            "test": "överhoppad modell loggas trots budget 0",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "en överhoppad rad kan inte bära kostnad",
+            "detalj": "vaxel_spärr: en överhoppad modell kostar 0 kr"
+          },
+          {
+            "ok": true,
+            "test": "en leverantör som inte är tillåten i arbetsytan spärras i databasen",
+            "detalj": "vaxel_spärr: leverantören moonshot är inte tillåten i arbetsytan mingle"
+          },
+          {
+            "ok": true,
+            "test": "nyckel för otillåten leverantör stoppas på servern",
+            "detalj": "zeus_spärr: leverantören moonshot är inte tillåten i selftest-disallowed-db838fd641ac. Tillåt den för arbetsytan först."
+          },
+          {
+            "ok": true,
+            "test": "Vertex-nyckel måste vara servicekontots JSON",
+            "detalj": "zeus_spärr: Vertex-nyckeln ska vara servicekontots JSON-fil"
+          },
+          {
+            "ok": true,
+            "test": "priskatalogen byter pris på rätt datum",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "en agent kan inte ändra ett schema",
+            "detalj": "zeus_spärr: bara ägaren ändrar scheman (0.10). Agenter lägger ett förslag i beslutskön."
+          },
+          {
+            "ok": true,
+            "test": "utskicket av scheman fungerar fortfarande",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "utskicket får skriva senaste körning, och det loggas inte",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "nya funktioner är stängda för webbläsarens roller där det krävs",
+            "detalj": "ok"
+          }
+        ],
+        "total": 19,
+        "passed": 19,
+        "expected": 19,
+        "function": "zeus_selftest_installningar"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "kontrollen listar nya nycklar, läser internt, rapporterar status, loggar aldrig värdet",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "ägarens inloggning kan inte läsa via kontrollfunktionerna",
+            "detalj": "zeus_spärr: bara växelns Edge Function kontrollerar nycklar"
+          },
+          {
+            "ok": true,
+            "test": "kontrollfunktionerna är stängda för webbläsarens roller",
+            "detalj": "ok"
+          }
+        ],
+        "total": 3,
+        "passed": 3,
+        "expected": 3,
+        "function": "zeus_selftest_nyckelkontroll"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "nyckelsidan: idempotent sparning, metadata utan värde, pending_budget vid budget 0",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "nyckelsidans metadata kräver ägarens inloggning",
+            "detalj": "zeus_spärr: bara ägaren hanterar nycklar och tokens"
+          }
+        ],
+        "total": 2,
+        "passed": 2,
+        "expected": 2,
+        "function": "zeus_selftest_nyckelsidan"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "en Vault-post per arbetsyta, bara sista fyra, värdet loggas aldrig",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "webbläsarens roller kan inte läsa Vault",
+            "detalj": "ingen läsrätt till värde, Vault-id eller tokenhash"
+          },
+          {
+            "ok": true,
+            "test": "läsning utan servertoken stoppas",
+            "detalj": "stoppad"
+          },
+          {
+            "ok": true,
+            "test": "växeln läser mingles nyckel för mingle men inte för aurefold",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "bara ägaren kan spara nycklar",
+            "detalj": "zeus_spärr: bara ägaren hanterar nycklar och tokens"
+          },
+          {
+            "ok": true,
+            "test": "direkt skrivning i nyckeltabellen stoppas",
+            "detalj": "zeus_spärr: hemligheter och tokens ändras bara via nyckelsidans funktioner"
+          },
+          {
+            "ok": true,
+            "test": "tokens: bara hash, rätt typ krävs",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "växelns reservation stoppas vid budget 0",
+            "detalj": "budget_spärr: arbetsytan selftest-keys-a-1688121fc67c har ingen budget (0 kr). Ägaren sätter budget i Kommandobryggan."
+          },
+          {
+            "ok": true,
+            "test": "claim stoppas när en annan exekverare är igång",
+            "detalj": "zeus_spärr: en annan exekverare är igång; det får bara finnas en"
+          }
+        ],
+        "total": 9,
+        "passed": 9,
+        "expected": 9,
+        "function": "zeus_selftest_nycklar"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "kopierar samma Vault-post till arbetsytan: ny rad i gruppen, okontrollerad, loggrad, inget värde",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "idempotent per begäran, och en arbetsyta som redan har nyckeln hoppas över",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "bara till arbetsytor som tillåter leverantören, annars skrivs ingenting",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "bara aktiva modellnycklar, aldrig tjänstehemligheter eller okända nycklar",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "bara ägarens inloggning kopierar eller byter en nyckel",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "den kopierade nyckeln står i kontrollens kö och prövas i sin egen arbetsyta",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "byte och inaktivering gäller hela gruppen, även den delade Vault-posten",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "en Vault-post delas bara inom samma grupp och leverantör",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "rättigheter: bara inloggade (ägaren prövas inuti), fast search_path, ingen läsning av Vault, hjälpfunktionerna stängda",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "Ersätt nyckel byter värdet i alla arbetsytor som delar nyckeln; det gamla värdet läses inte längre",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "ett nytt värde för en delad nyckel sparas inte bara i en av arbetsytorna",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "en nyckel med fel_nyckel, saldo_slut eller som är ersatt kopieras inte",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "en egen nyckel i arbetsytan ersätts bara med Ersätt, och då gäller den kopierade",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "begärans id gäller bara samma argument, och samma begäran ger det sparade svaret",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "nyckelsidan visar vilka arbetsytor som delar en nyckel och vilken som är ersatt",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "Ersätt nyckel stoppas när nyckeln delas med en arkiverad arbetsyta, och ingenting ändras",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "sparandets begärans id gäller bara samma sparande; en kopierings eller ett bytes id bekräftar inget",
+            "detalj": "ok"
+          }
+        ],
+        "total": 17,
+        "passed": 17,
+        "expected": 17,
+        "function": "zeus_selftest_nyckel_till_arbetsyta_248"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "(a) 0 %: alltid billigast, utforskning false loggas",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "279: ändrad procent/hash får inte ersätta billigare verifierad modell",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "279: 100 procent äldre utforskning väljer fortfarande objektivt billigast",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "279: faktisk objektiv tilldelning sparas med motivering och frivillig granskare",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(e) utforskningsmodellen över budget: billigast i stället, inget stopp",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(e) gränsen: prognos lika med kvar ryms",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(e) negativt: ryms inte heller det billigaste stoppar Zeus som förut",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(e) utforskningsmodellens månadstak nås: billigast i stället, inget stopp",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(f) bara en kandidat på steget: billigast, ingen utforskning",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "fel och tidsgräns räknas som prövade; samma modell som billigast är ingen utforskning",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "279: färre försök ger ingen förtur före förväntad kostnad",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "samma villkor: utan kodroutning eller utan api prövas modellen inte",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "279: tidigare godkänt försök åsidosätter inte objektiv urvalsregel",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(c) omförsök efter ett försök som slog i tidsgränsen: ingen utforskning",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(c) omförsök efter ett underkänt försök: trappan styr, ingen utforskning",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(c) rättningsorder: ett underkänt försök på föregående order hindrar utforskningen",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(d) ägarens modellval gäller före utforskningen",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "upptagen leverantör: ett syskon som bygger med leverantören utforskas inte",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "upptagen leverantör: syskonets ägarval räknas, ett syskon som inte kör hindrar inte",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "lika många försök: billigast per godkänt resultat",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: samma leverantör som ett sökvägsoberoende granskat syskon väljs",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: samma leverantör som ett sökvägsoberoende byggande syskon väljs",
+            "detalj": null
+          },
+          {
+            "ok": true,
+            "test": "molnet: utan ägarval oförändrat, en annan leverantör startar",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: ägarval till syskonets leverantör är tillåtet",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "molnet: ägarval till en annan leverantör startar bredvid syskonet med den ursprungliga",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "molnet: ägarval till en modell som inte kan anropas startar inte",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: syskonets faktiska leverantör spärrar inte oberoende scope",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: syskonets nästa ägarval spärrar inte oberoende scope",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "molnet: kontroll, annan leverantör startar och ett syskon som inte kör spärrar inte",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "molnet: modelldelen av ägarvalet, en modell hos samma leverantör som inte kan anropas startar inte",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "molnet: modellkravet med den effektiva byggaren (utan modell och ägarval väljs ordern inte, med ägarval väljs den); starten ger ägarens modell och en granskare från en annan leverantör",
+            "detalj": null
+          },
+          {
+            "ok": true,
+            "test": "molnet: går ägarens val inte att använda vid starten avbryts körningen före start",
+            "detalj": null
+          },
+          {
+            "ok": true,
+            "test": "låset: förbedömningen håller ett transaktionslås på projektet",
+            "detalj": null
+          },
+          {
+            "ok": true,
+            "test": "280: en sökvägskrock efter urvalet avbryter starten före claim",
+            "detalj": null
+          },
+          {
+            "ok": true,
+            "test": "(g) rättigheter: förbedömningen och molnets start bara för service_role, byggaren och självtestet för ingen API-roll",
+            "detalj": null
+          },
+          {
+            "ok": true,
+            "test": "inställningen: bygge.modell_utforska_procent finns med standard 10 och max 50",
+            "detalj": null
+          }
+        ],
+        "total": 36,
+        "passed": 36,
+        "expected": 36,
+        "function": "zeus_selftest_utforska_226"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "utan syskon som kör: samma nivå och val som i 226",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: aktiv leverantör utesluter inte billigaste kompatibla modell",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: aktivitet hos båda leverantörerna ger ingen leverantörsväntan",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: eget val behålls när kompatibelt och ersätts när under nivån",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "ägarens val styr som förut",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "ett syskon med en aktiv körning men status planerad räknas som upptaget (226:202)",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "en order i ett annat projekt är inget syskon",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "ordern själv är inget syskon, varken i utforskningen eller i trappan",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "låset: förbedömningen håller ett transaktionslås på projektet",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "urvalet startar uppdraget igen efter en väntan men inte efter ett annat avbrott",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "279: utan verifierad kapabel modell väntar tekniskt med checkpoint, utan affärsfråga",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: aktivitet skapar ingen väntan och teknisk backoff förblir begränsad",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: gammalt väntetak i antal blockerar inte oberoende arbete",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: gammalt väntetak i tid blockerar inte oberoende arbete",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: billig kompatibel modell inom budget väljs trots syskon och annan modells tak",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: inget bygge med modell över orderbudgeten",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: gammal utforskningsprocent får inte åsidosätta billigaste kompatibla modell",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: samtidiga oberoende ordrar kan välja samma billigaste modell",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: aktiv leverantör blockerar inte oberoende urval",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: faktisk sökvägskrock blockerar urval",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: ägarens modellval kringgår inte faktisk sökvägskrock",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: gammal väntaflagga kringgår inte faktisk sökvägskrock",
+            "detalj": null
+          },
+          {
+            "ok": true,
+            "test": "rättigheter: förbedömningen bara för service_role, självtestet för ingen API-roll",
+            "detalj": null
+          }
+        ],
+        "total": 23,
+        "passed": 23,
+        "expected": 23,
+        "function": "zeus_selftest_trappan_227"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "(a) bara ägaren höjer (utan anspråk, annan användare, anon och service_role nekas)",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(b) budgeten sänks aldrig",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(c) fel status och en order som byggs nekas",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(d) högst 500 kr, inom planens kvar och månadstaken",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(e) motiveringen är 3–300 tecken",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(f) höjningen loggas och frågorna om budgeten blir inaktuella",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(g) ett budgetstopp i felkön körs igen och hämtas av molnets urval",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(h) en order som stoppades på budget hämtas igen, annan orsak nekas",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(i) Zeus höjer som service_role, loggas i zeus_sjalvandring och ångras",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(k) modellvalet höjer själv utan fråga, frågar när höjningen inte ryms",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(l) golvet vid skapande: 15 kr liten, 50 kr stor, högst planens kvar",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(n) stoppvakten höjer och kör igen en order i felkön som stoppades på budget, utan fråga; svepet vilar vid nödstopp",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(o) svepet ger en order där ingen modell rymdes ett nytt val som höjer själv",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(p) service_role höjer och kör igen en order i felkön; ett avfärdat uppdrag nekas",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(s) pausen: svepet, Zeus och ägaren startar inget i ett projekt som pausar",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(t) Zeus i felkön kräver godkänd plan och ingen begärd eller startad körning",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(u) beloppet ur stoppets text och 208:s vakter i återstarten",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: väntaflaggan ändrar inte budgethöjning eller dess månadstak",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(w) som order 4a1f3fbb: 15 kr och 18,83 kr väntat; stoppvakten höjer, startar om och urvalet hämtar ordern",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "(q) låset: ett lås per projekt före orderns rad i höjningarna, först i förbedömningen, och före planens eller orderns rad i nästa order, godkännandet, granskningen och självbyggets merge och svar",
+            "detalj": null
+          },
+          {
+            "ok": true,
+            "test": "(m) rättigheterna: ägarens funktion för authenticated, Zeus väg för service_role, ingen för anon",
+            "detalj": null
+          }
+        ],
+        "total": 26,
+        "passed": 26,
+        "expected": 26,
+        "function": "zeus_selftest_byggorder_budget_229"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "tak: gemensamt månadstak över arbetsytorna, köpens delta, samma total i board_budget_status",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "kostnadsväg: reservation vid claim, reclaim, avräkning, okänd kostnad, inget direkt i växeln, ingen cost_sek på växel",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "försök: idempotens, konflikt, högst 2, kravversion, kostnad 0, lease och fence, osäkert spärrar försök 2, mandat",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "research: worst R10, taket före HTTP, nyckel och försök, okänt pris, osaker kvar till avstämning, over_worst spärrar",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "belägg: dubblett, konflikt, två källor samma innehåll, bara källfält, maskering, cache efter behörighet och TTL",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "utfall: godkänd, regression, hoppade, färre och noll tester, ingen förbättring, kapad lista, annat benchmark",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "experiment: frysning före kandidat, olika körningar, idempotent, fryst benchmark ändras aldrig",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "beslut: byggpaket med olika författare och validerare, CAS på sha, produktionsbeslut bara av ägaren och en gång",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "103: konflikt vid annan payload, maskerat belägg, prompt_version som parameter",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "rättigheter: exekveraren bara via portarna, ägaren beslutar, ingen skriver tabellerna direkt",
+            "detalj": "ok"
+          }
+        ],
+        "total": 10,
+        "passed": 10,
+        "expected": 10,
+        "function": "zeus_selftest_larande_kontroll"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "beslut: idempotent per försök, maskerat skäl, otillräcklig evidens utan lärdomar, bara pågående uppdrag",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "lärdomar: hypotes→verifierad ur utfall, fasta texter, spärrar och förgiftad text lärs aldrig, ett förslag",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "giltighet: en lärdom föråldras när felet slutat och används inte längre",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "förbättring: högst 5 nya förslag per dygn, deduplicerade",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "modellval: tunt underlag ger baslinjen, skuggläget sparar men styr inget, Wilson och policy v1",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "insikter och spärrar: kontraktets form, blockerare redovisas, bara ägaren beslutar, ingen skriver direkt",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "rättigheter: exekveraren registrerar och sammanställer, ägaren läser och beslutar",
+            "detalj": "ok"
+          }
+        ],
+        "total": 7,
+        "passed": 7,
+        "expected": 7,
+        "function": "zeus_selftest_larande"
+      },
+      {
+        "bad": [],
+        "rows": [
+          {
+            "ok": true,
+            "test": "1. regel 1: ett ärende ger exakt ett utredningsuppdrag, en annan leverantör, taket 20 kr; inget nytt i nästa svep",
+            "detalj": "openai/gpt-6-luna"
+          },
+          {
+            "ok": true,
+            "test": "2. regel 1: växeln nekar en annan modell och en reservation över taket, men inte en inom taket; arbetsytans lås nekar inte utredningens modell",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "3. regel 1: högst två försök per ärende; därefter loggat med utfallet, inte hos ägaren",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "4. regel 1: \"Behöver ägaren\" bara vid nyckel, budget eller riktning; KÖR_IGEN löser ärendet",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "5. regel 2: samma röda jobb två gånger ger en utredning, ingen tredje rättning; KÖR_IGEN ger rättningen",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "6. regel 2: samma fel två gånger i förbedömningen ger en utredning, ingen ny byggare och ingen fråga",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "7. regel 3: tre underkännanden med samma jobb hos två byggare ger system_ci och väntan; betygen oförändrade; ångra",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "8. regel 3: två underkännanden ger ingen flagga, tre hos en enda byggare inte heller; granskningen lägger rättningen som förut",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "9. punkt 4: stoppvaktens felköfråga blir ett ärende med en utredning; ett tillfälligt fel körs igen av Zeus högst två gånger",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "10. regel 1: ett godkänt mergeärende med grön CI, squash och tom C-lista stängs utan modellanrop; rött CI eller en underkänd bedömning står kvar",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "11. regel 1: öppna ärenden samlas i en sammanfattning om dagen, ett informationsärende",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "12. punkt 5: besluten loggas i zeus_sjalvandring och ägaren kan ångra en utredning",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "13. ingen teknisk fråga i zeus_agarbeslut",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "14. gränserna: ingen rättning över bygge.max_rattningar, och ett löst systemfel inom fönstret ger ingen ny utredning, bara en riktningsfråga",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "15. ägarens frågor: totaltaket, en nyckel eller riktningen går till ägaren, och en utredning som taket stoppar får \"Behöver ägaren\"",
+            "detalj": "ok"
+          },
+          {
+            "ok": true,
+            "test": "16. rättigheter: svepet, starten och avslutet bara för service_role, ångra bara för ägaren, tabellerna läses av ägaren",
+            "detalj": "ok"
+          }
+        ],
+        "total": 16,
+        "passed": 16,
+        "expected": 16,
+        "function": "zeus_selftest_incidenter_261"
+      }
+    ],
+    "idempotence": true,
+    "explicit_restore": true,
+    "final_row_parity": true,
+    "changed_functions": [
+      "zeus_selftest_byggorder_budget_229()",
+      "zeus_selftest_incidenter_261()",
+      "zeus_selftest_installningar()",
+      "zeus_selftest_larande_kontroll()",
+      "zeus_selftest_larande()",
+      "zeus_selftest_nyckel_till_arbetsyta_248()",
+      "zeus_selftest_nyckelkontroll()",
+      "zeus_selftest_nyckelsidan()",
+      "zeus_selftest_nycklar()"
+    ],
+    "final_catalog_parity": true
+  },
+  "production_changed": false,
+  "baseline_metadata_note": "Fresh production/QA comparison found four missing historical service_role grants on the first four271selftest functions; only QA metadata restored to actual production before unchanged strict candidate guards. All compared bodies matched production.",
+  "price_usd_per_hour": 0.01344,
+  "actual_invoice": "unknown"
+}

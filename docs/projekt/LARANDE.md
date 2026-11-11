@@ -119,7 +119,7 @@ id:n och tidsfönster), urvalet och osäkerheten. ChatGPT äger gränssnittet.
   routningen och är tillåtna i arbetsytan.
 - Granskarens klass, externa köp och utskick samt budget, mandat och
   säkerhetsregler ligger utanför policyn.
-- `larande.modellval` står som `av` från början. Bara ägaren ändrar den.
+- `larande.modellval` står som `av` från början. I dag ändrar bara ägaren den. Enligt [AUTONOMI.md](../zeus/AUTONOMI.md) är modellval BK-A, och Zeus sätter den till `pa` själv i fas 3.
 - Steg 1 tillämpar ingen rekommendation. `pa` beter sig som `skugga` tills
   ägaren godkänt att växeln läser rekommendationen.
 - Ändringar av Zeus egna prompts, routning, kod eller policy är alltid förslag

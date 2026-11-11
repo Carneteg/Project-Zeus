@@ -1,5 +1,73 @@
 # Lessons ledger
 
+2026-11-11, K1/284 efter Codex granskning (Claude): en städning som avbryter
+arbete får inte avgöra på en läsning som gjordes före låset. Lås raden, pröva
+villkoret på den låsta raden och använd hjälparens svar; PERFORM kastar svaret.
+Avbryt bara det som inte har börjat, och lämna det som har slutat till ordinarie
+flöde. En enda UPDATE med NOT EXISTS mot en annan tabell prövar efter en
+låsväntan bara om målraden, inte den andra tabellen: ta radlåset först och läs
+färskt under det. Vänta inte på andras lås i en migrering (SKIP LOCKED) och
+redovisa det som blev kvar. Prova med två sessioner och med en försvagad kopia
+av koden som ska ge rött. Källa: Codex på #730 (comment 6792379138), 284.
+2026-11-11, lokal databaskedja: provdatabasens namn ska matcha
+^zeus_selftest(_|$) (271:s incidentprov vägrar annars). Använd
+ZEUS_TEST_DB=zeus_selftest_<namn> för en egen kopia. Ändra inte
+tests/db/selftest.sh medan den körs: skalet läser filen efter hand, och en
+ändring mitt i en körning gör resten av körningen opålitlig. Kör kedjan från en
+fryst kopia av supabase/ och tests/.
+
+2026-11-11, K1/284 (Claude): sök omdefinitioner utan hänsyn till skiftläge och
+schema (CREATE OR REPLACE FUNCTION public.x). 269 skriver om samma funktion som
+261, och en sökning på gemener missade det. När en ännu inte installerad
+migrering skriver om samma funktion: sätt in tillägget i den installerade
+definitionen i stället för att kopiera hela kroppen, stoppa på okänd text, och
+låt självtestet falla om tillägget försvinner. Källa: 284 och
+docs/reviews/LARM-UTREDS-INTE-284-2026-11-11.md.
+2026-11-11, kvalitetsverktyget: scripts/kvalitet.py klassar varje PR som rör en
+.sql eller supabase/migrations/DRIFT_JA.json som kritisk. Räkna med ägarens
+uttryckliga beslut redan när PR:en planeras. Källa: #727.
+
+2026-11-11, stillestånd (Claude, granskning och åtgärdsplan): en avstängning utan
+orsak, sluttid och ägare blir ett tyst stillestånd; molnet stod av över ett dygn
+utan larm. Kräv alla tre och visa läget där ägaren ser det. En ändring i två
+delar (databas och Växel) är inte klar förrän båda är i drift. Driftsätt aldrig
+en Växel med nytt urval innan kvittona finns och utan brytare: då når inget anrop
+en leverantör och inget prov kan låsa upp det. Källa: docs/granskning/ZEUS_GRANSKNING.md
+(B01–B04) och docs/granskning/ZEUS_ATGARDSPLAN.md.
+2026-11-11, roller: docs/zeus/ROLLER.md är enda rollbeskrivningen. En modell som
+har fått titta på ett uppdrag är inte bemannad. Läs bemanningen där innan en PR
+öppnas, och följ inte äldre rolltexter i andra dokument. Källa: ägarbeslut
+2026-11-11; #726.
+2026-11-11, underlag: leta i stängda PR:er innan ett styrande dokument förklaras
+saknat; planen från 26 oktober låg i #248. Låt en fristående planerare pröva en
+plans ordning mot koden innan den läggs fram; den fann tre fel i utkastet.
+2026-11-11, självtester: ett nattest som förutsätter driftens läge slår fel när
+läget ändras. "mingles nyckel lästes för aurefold" förutsätter att Aurefold
+saknar egen nyckel (038:1340–1358), och 226 vägrar köra med molnet på
+(279:1301–1313). Avgör om testet eller skyddet är fel innan något rättas.
+
+2026-11-10, projektimport 282: bind fixturrättningar till den installerade
+delegatens källhash, inte bara en historisk migrationsfil. Prova positivt exakt
+utrymme separat från tak-/summanekningar och mutera runtimegrinden så att en
+dynamisk provbudget inte maskerar säkerhetsfel. Bevara wrapper/ACL, alla gamla
+testnamn och en provad återställning. Källa: #143/6759058328 och #670/6758994584.
+2026-11-10, audit 283: lägg rapportörsstyrda auditnamn i ett fast namespace
+innan de förenas med inbyggda kontroller. Råfältet kalla är rapportörens text,
+inte bevis på inbyggt ursprung. Bevara lagrad historik och behörigheter;
+reproducera 6-av-5 och prova alla fem namn mot externkollisioner. Ändra inte
+antalet till minst fem och dölj inga rader med DISTINCT. Källa: #143/6759058328.
+
+2026-11-10, Polymorphic: djup läsning i namnordning kan nå 600k före docs/.
+Prioritera dokumentation inom befintliga gränser och blockera ofullständiga
+dokument. Kontrollera de faktiska frysta utdragen innan en analys räknas som
+underlagskomplett; README-länkar och en ny repo-SHA räcker inte.
+
+2026-11-09, baslinjer/ägarunderlag: skilj en saknad rapport från ett väntande ägarsvar.
+Bevara hela ägarfilen i överlappande, transportanpassade delar; kontrollera krav i
+slutet, Unicode och för stora dokument. Styr rapportuppdrag till dess sparverktyg
+så att ett långt textsvar inte kostar ett extra försök. En Drive-länk eller lokal
+kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att dölja felet.
+
 Accumulated project memory. Read in full before starting any task (see `.claude/skills/improvement-loop/`). Append new lessons at the end of the matching section, dated. Never delete — mark superseded entries instead.
 
 ## Working rules (binding)
@@ -698,3 +766,205 @@ Flytta migrationen till `i_drift`, skriv om dess `driftordning`, uppdatera `KART
 ### 2026-11-05 — En ny leverantör rör fler ställen än migrationen
 
 `create or replace function` tar bort en tidigare `set search_path` (191): upprepa den, och uppdatera självtest som jämför med den gamla listan (191:s `zeus_selftest_search_path_konstanter`). Leverantörs-id:n står också i kontraktens enum-listor, `contracts/providers.json`, växelns `IMPLEMENTERADE`/`availability.ts`, nyckelkontrollen och båda nyckelsidornas listor (test-v3-vaxeln kräver samma lista). Kör selftest.sh som `PGUSER=postgres`; som annan roll stoppas den redan vid 159 (trigger måste ägas av postgres).
+
+### 2026-11-06 — Ett stopp ska namnge nästa åtgärd (251)
+
+En regel som slutar med "Zeus slutar försöka" blir ett dött stopp när inget svep startar om ordern (a69c8518). Ge regeln en nästa åtgärd med egen gräns i stället för en fråga, och lägg utredningen på ett eget uppdrag: försöksgränsen i `contracts/zeus/governance.v1.json` räknas per uppdrag, så en utredning på det uppdrag som redan misslyckats eskalerar direkt. Bevis som byggde på en gammal regel (stopp vid kostnadstaket före 245) ska märkas som inaktuella, inte raderas. Nya inställningar ska in i `contracts/installningar.json` (ny kontrollsumma i `tests/test_contracts.py`, statusen i listan där) och sites-admin byggas om.
+
+### 2026-11-06 — Ett läsfel i planeringen är ett uppdrag, inte en plan på gissningar (250)
+
+`fetch_url` läser GitHub utan nyckel, så ett privat projektrepo ger 404 och planeraren gissar sökvägar (Polymorphic v4). Läs projektets repo med appens läsnyckel vid en fast commit och spara trädet, så att sökvägarna kan prövas i databasen. Men en grind får inte bli en broms: ett läsfel ger ett åtkomstuppdrag och väntande koddelar (som planeras om), inte ett avslag, och ägaren frågas bara när bara han kan laga åtkomsten. Tester som kör `run_task` i en egen namnrymd (`cloud/test_runtime.py`) ser inte modulens konstanter; skriv markörer som literaler i `run_task`.
+
+### 2026-11-07 — Läs räkningen innan du byter plattform
+
+En plattform som "känns dyr" var dyr av ett skäl som ingen jämförelse tog upp: Vercels byggminuter (75 % av
+räkningen) från förhandsbyggen per `claude/*`-push, inte trafik eller funktioner. Hämta räkningen per tjänst
+(`list_billing_charges`, en vecka i taget, eftersom en månad överskrider verktygets gräns) innan en flytt
+föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`).
+
+## Cockpitens samstämmighet (2026-11-07, Codex)
+
+- Beräkna faktisk aktivitet per unikt uppdrag en gång och återanvänd objekten i
+  karta, centrum och kort. Leverantör, modell, projekt och molnkörning är olika
+  dimensioner, inte olika uppdrag. En global worker-puls är inte uppdragsbevis.
+- `agent_completed` avslutar ett agentsteg; workern kan därefter granska och
+  leverera. Uppdragets terminalstatus eller `task_finished` avslutar uppdraget.
+- Visuell åldring kan ändra hela vyn även när nätuppdateringen pausats för
+  textinmatning. Bevara oskickat utkast, fokus och textmarkering vid omritning.
+
+## Visuell leverans kräver hela skalet (2026-11-07, Codex)
+
+En rättad dataprojektion innebär inte att en godkänd mockup är implementerad. Jämför också navigation, typografi, proportioner, kort, verktyg och responsivitet. Kontrollera både karta och Följ arbetet mot samma data. Vid omritning måste tangentbordsfokus återställas till en synlig kontroll i rätt dialogkontext; samma åtgärd kan finnas både i ett hopfällt kort och i en öppen detaljlåda.
+
+## Arbetsrummet: tom kö är inte ett frisktecken (2026-11-07, Codex)
+
+Visa väntande ägarbeslut och stoppat/avbrutet arbete även när uppdragskön är tom. Använd neutral tomgång;
+grönt kräver faktiskt pågående arbete. Händelsen vaxel_reservation_slappt markerar osäker kostnad som
+fortfarande räknas mot taket, inte återbetalning. Visa begripliga händelsenamn och skilj agentens avslutade
+delsteg från färdig leverans. Reproducera motsägelsen i hela webbläsarvyn och kontrollera både mobil och bred skärm.
+
+## Permanent samordning kräver ett samlat skrivägarskap (2026-11-07, Codex)
+
+Samla ledning, byggkö och skrivägarskap hos den utsedda samordnaren. Stäm av separata direkta ägarorder och
+registrera dem som avgränsade undantag; låt dem inte bli ett parallellt ledningsspår. Ge den oberoende
+granskaren läsuppdrag på exakt head, inte stående bygg-, merge- eller driftuppdrag. En skickad rollavgränsning
+är inte en mottagningskvittens. Samordnaren ansvarar för att avvikelser upptäcks och reds ut.
+
+## Begränsad historik bevisar inte API-beredskap (2026-11-08, Codex)
+
+Skriv "Inga anrop visas" när underlaget bara är de senaste anropen och månadens kostnad; "aldrig använd"
+kräver livstidsbevis. Tomgång betyder "Inget aktivt jobb", inte verifierad nyckel/pris/routning. Håll okänd
+månadskostnad skild från nollförbrukning även i detaljtexten. Ändra inte arbetsstatus eller godkänd rörelse
+för att rätta formuleringar. Källa: [API-utredningen i #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6715039396).
+## 2026-11-08 — Pröva modellval mot den faktiskt stödda verktygsvägen
+
+Jämför databasens explicita modellista med Växelns i ordinarie CI; fristående prov av varje lista
+fångar inte drift mellan dem (Claude NACK på #642, kommentar 6710747651). Mutera båda källorna
+var för sig och kräv rött kontrakt. Skilj Vault-nyckel i rätt arbetsyta från krediter och adapterstöd.
+Bevara andra rotorsakers kod i historiken när en PR avgränsas; grön lokal Postgres med stubbar
+ersätter varken Supabase-gren, oberoende ACK eller ägarens drift-ja.
+
+
+## 2026-11-08 — Bevara leverantörsorsaken genom hela återförsökskedjan
+
+Källa: verkliga kontrollförsök #650 kommentar 6717662992 (Mistral 429 i run 42450069302 och DeepSeek 402 i run 42450206959).
+Leverantörsfel kändes igen i Växeln men slutkuvertet blev 502; databasen schemalade därför samma modell igen.
+Pröva både gatewayns faktiska HTTP-svar och klientens feltext mot databasens aktuella återförsöksklassning.
+Kopiera inte leverantörens fria feltext till texten som styr återförsök: en siffra eller ”rate_limited” kan ändra utfallet.
+Skilj ett låst utredningsförsök från ett vanligt uppdrag. Nästa utredningsmodell väljs av databasen inom befintligt tak,
+inte genom att klienten rundar låset. Okänd transport/usage/bokföring är fortfarande okänd kostnad, aldrig en säker avvisning.
+En manuellt startad reservmodell är inget bevis för automatisk återhämtning; efter driftsättning behövs ett nytt liveprov.
+
+Qodo #652/6717799196 på 8c82f82: ett oläsligt HTML-401/403 kan komma från en proxy/WAF, inte leverantörens nyckelkontroll.
+Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant svar; pröva också ett senare anrop genom samma nyckel.
+
+### 2026-11-08 — begränsad maskinväg för läskvitton
+
+- Skilj maskinens HTTP-läsrätt från mäklarprocessens interna servernyckel. Lämna inte ut service_role till ett workflow och kalla den read-only; använd signerad kortlivad identitet, exakt issuer/audience/repo/ref/workflow-bindning och en fast, parameterbegränsad läsfunktion.
+- Kräva verklig PostgREST-session även på nya ägar-/server-RPC:er. Testa direkt SQL med falska claims separat från authenticator-vägen. Avsaknad av loggrader och icke-finit kostnad ska ge okänd avräkning, inte ett slutligt 0-kronorskvitto.
+- Kör också nattens faktiska självteststartare. Den läser kolumnerna `test`, `ok`, `detalj`; en felaktig kolumn `namn` gav rött trots att det direkt anropade katalogprovet var grönt. Rätta producentens format, inte runnerns kontroll. Nya skyddade workflow-miljöer måste klassas i behörighetsinventeringen även när de bara använder OIDC och saknar DB-hemligheter.
+- Dokumentera ett uttryckligt ägarundantag som undantag, aldrig som oberoende ACK. För en leverans där anslutningen saknar miljö-/secret-API: använd en fast main-bunden aktiveringsrutin i de befintliga skyddade CI-miljöerna; flytta aldrig deras nycklar till läsklienten. Supabase-grenen kan stanna på en äldre vy-kolumnkonflikt före den nya migrationen; skilj historiskt replayfel från den nya funktionens testutfall.
+- Qodo #654/6718871048: anta aldrig att ZEUS_PRODUKTER_TOKEN når Carneteg/Project-Zeus; dokumenterat scope är produktorganisationen. Ett ägarundantag från separat review ersätter inte läsning av redan postade blockerande fynd. Codex missade kommentaren före merge och rättar före aktivering. Miljöadministrationen tas bort, ägaren skapar main-only-miljön och ingen ny bred nyckel införs. Mutationstesta varje credentialjobs checkout- och main/repo-grind. Ett headerlöst 401 är bara ett rökprov: prova tillförd ogiltig identitet och kräv sedan faktiskt giltigt OIDC-kvitto innan drift påstås verifierad.
+- PostgREST översätter no_data_found/P0002 till HTTP 500. Verifiera det exakta SQLSTATE-svaret vid negativa HTTP-prov; acceptera aldrig ett godtyckligt 500 som bevis på behörighetsisolering. Katalogprov och lyckade positiva läsningar ersätter inte parameterproven efter det första avslaget.
+- GitHub-repos skapade efter 2026-07-15 använder oföränderliga owner-/repo-ID:n i OIDC-subject. Matcha dokumenterade exakta former mot faktiska signerade claims och bevara separata ID-, workflow-, miljö- och main-grindar. Godkända 401-rökprov är inte bevis för att ett giltigt workflow kan läsa; kräv faktisk positiv OIDC-läsning.
+
+### 2026-11-09 — befolkad dagsbaslinje och senare självtestkontrakt
+
+- Ett självtest som stänger gamla ärenden kan ändå kollidera med dagens signatur:261:s svep skapar avsiktligt högst en dagsrapport även när en tidigare rad är stängd. Isolera signaturen endast inne i befintligt rollbackfall; bevisa tom/öppen/stängd baslinje, samma nattfel före rättning och helradsparitet efter varje körning.
+- En äldre kopierad självtestkropp får inte skriva över senare migrationskontrakt. Bevara269:s beslutade261-anpassning och prova271 både på aktuell261/266 och på hela main-kedjan. DDL-vaktens mutationsloggar hör till uppställningens snapshot, inte till det anropade testets effekter. Ingen borttagen assertion eller budgetändring.
+
+
+### 2026-11-09 — Separera HTTP-diagnos från behörighetsantagande
+
+En generell kontrollkategori som ersatt HTTPError bevisar inte 403 eller saknad
+rättighet. Logga bara validerad numerisk HTTP-status, aldrig headers/svar/URL.
+Kontrollera producentens checkout-SHA: ett pull_request_target-jobb som kör main
+prövar inte PR:ens föreslagna rättning. Redovisa införandespärren utan att bredda
+scopes, flytta skrivtoken till PR-kod eller kalla en simulering för löst driftfel.
+
+GitHubs faktiska branchmetadata ska avgöra vilka kontroller som är obligatoriska;
+total röd status och blockerande required-check är olika uppgifter. Tolka endast
+en sluten mängd kända X-Accepted-GitHub-Permissions-värden till fasta etiketter;
+komma är AND, semikolon OR, okänd form förblir okänd. Logga aldrig råheadern.
+
+2026-11-09, Kimi-granskningsväg: en namngiven granskare är inte en startad
+modell. Skilj OIDC-identitet för läsning från identitet som får reservera
+modellkostnad. Kör bara main-kod, läs hela PR via verifierade blobbar, bind
+offert/kvittens till exakt bas/head och behåll kostnadskvittot även vid
+headbyte eller ogiltigt utlåtande. Aktivera inte bootstrap utan rätt grind.
+
+
+2026-11-09, #688: en avslutad utredningsrapport är inte en verifierad leverans.
+Ge endast mergeutredningen läsning av den incidentbundna PR:ens låsta kod/diff;
+måltext är inte behörighet. Bind task, claimtid, försök, körning och mergeärende
+före och efter läsning. Slutför med villkorad uppdatering av samma claim och
+kräv en matchad rad. Frys evidens före terminalstatus; en avsiktligt avslutad
+task får inte felklassas som återkallad efteråt. Respektera att DB:s feltrigger
+kan öka försöksnummer och schemalägga återförsök efter en giltig uppdatering.
+Saknat underlag ska ge sista åtgärd VÄNTA, inte ett modellgissat STÄNG.
+## 2026-11-08 — Ett äldre driftkvitto får inte skriva tillbaka senare drift
+
+Synka kvittogrenen med aktuell main och för in bara dess migrationsrad. Bevara senare Advisors-baslinje och högsta kartnummer. Bokfört äldre ja kräver motsvarande testfixtur; grön produktionskontroll friskförklarar inte kvitto-PR:ens CI. Källa: #650, röda jobb128635484032/128635484099.
+
+## 2026-11-09 — Textutredning ska rapportera utan filgodkännande
+
+Begränsa 261-utredarens verktyg både i modellbegäran och före verklig dispatch;
+prompttext ensam stoppar inte `write_file` från att skapa ett ägarkort. Tillämpa
+begränsningen även när DDL-utredningen saknar merge-läsare. Behåll underlagets
+claim-/behörighetskontroll och övriga verktygspolicyer; en tillåten verktygstyp
+ger ingen ny reporätt. Prova både molnadapter och direkt worker med ett oanmält
+skrivanrop, bevarad VÄNTA-rapport och nästa vanliga uppdrags approvalgrind.
+Källa: #143/6736685666 och run42621991877, parkerad `write_file`-begäran.
+Gemini #694: behandla ett ensamt verktygsnamn som ett namn, inte en teckenmängd;
+återställ hela RUN_CONFIG mellan tester så att verktygsfiltret inte läcker.
+### 2026-11-09 — Aktiva rollpekare ska följa senaste ägarbeslutet (#649/#681)
+
+Rätta aktiva ingångsinstruktioner till Codex permanenta samordnings- och byggansvar. Bevara äldre
+daterade rollbeslut som tydlig historik. När ett äldre roll-PR återupptas, ta inte med dess ersatta
+generella AI-ACK-krav: #681:s riskbaserade verifiering och befintliga säkerhets-/ägargrindar gäller.
+Läsgranskaren rapporterar utan att ändra head; Codex följer upp dess källbundna lärdomar i nästa
+skrivande pass. Källa: #649/6715928050, #649/6716029394 och ägarbeslut #681.
+
+### 2026-11-09 — äldre PR och separata åtkomstfel
+
+- Grön CI på gammalt head överförs inte genom en konfliktlösning. Pröva kvarvarande konkreta fynd innan en gammal PR kallas ersatt eller färdig.
+- En copyright-rad är inte ett betrott ägarfält. En denylist för villkorsord gör inte en licensparser fail-closed; neka tvetydig fri text och bevara kraven.
+- Skilj Envoys CONNECT403 från produktionsserverns HTTP-status. Ett synligt Vercelteam med osynliga kända projekt och nekad deploymentlista visar anslutningens resursosynlighet, inte exakt vilken grant eller SSO-åtgärd som löser den.
+- Ett nytt avvikelsebeslut ska dateras nu och kopplas till den exakta historiska incidenten. Skapa aldrig ett retroaktivt ja för att fylla en revisionslucka.
+
+- Läs om riktiga ägarbeslut före slutstatus: ett svar kan ha kommit under arbetet. Ett nej ersätter inte väntan med ett eget ja; behåll bundna incidenter öppna och ställ inte samma avslagna fråga igen.
+
+## 2026-11-09 — Objektivt modellval och köplats utan falska bevis
+
+- Skilj lyckat API-anrop från godkänd leverans. Använd uttryckliga kvalitetsomdömen och samma prior för alla leverantörer; listordning är inte kvalitet. Spara kostnadsestimat, belastning, aktuellt rollkvitto och uteslutningar före betalt anrop.
+- Bevara förmågekvittots ursprungliga tid och pröva utgång före reservation och transport. Ett nytt urvalsbeslut förnyar aldrig ett gammalt kvitto. Ett begränsat historikutdrag bevisar inte ledig kapacitet; läs aktiv belastning separat. Ett kandidatspecifikt läsfel ska inte stoppa en frisk, oberoende kandidat.
+- Låt inte ett väntande kontrollplansuppdrag hindra att befintlig byggkö prövas. Behåll låsordningen orderrad före globalbudget; kalla inte bygget från en redan budgetlåst kontrollgren. Aktiv kontrollplans-exklusivitet får tas bort först när worker-/claim-/filisolering är bevisad.
+- Budgetens gemensamma5000kr och Växelns separata2000kr är olika samtidiga gränser. Bevara den striktare gränsen; en totalram höjer inte tyst varje delbudget. Källor: sessionens P1-order, #688, #675/#273 och skrivskyddad snapshot16:14UTC; ingen ny produktionskörning påstås.
+
+### 2026-11-10 — Baslinjer: API-val, svarstak och ägarsession
+
+#706 löste den verifierade `tool_choice`-avvisningen. Omgång 6 tog emot alla fem fullständiga dokument men nådde `max_tokens=16000`: 272 148 in, 16 000 ut; 9,2419 kr modell och 0,24 kr moln. Det bevisar accepterat anrop, inte sparad rapport. Den historiska responsens innehållsfördelning är okänd.
+
+#709 förberedde befintlig låg standardansträngning för baslinjer och säkra räknare vid tokenstopp. Uttryckliga val och alla verifierings-, citat-, budget- och ägargrindar består. Automatisk godkännandekontroll avvisade merge som risk för betalda analyser/rapportkvalitet. Exakt-head-bundet ägarbeslut krävs; en annan mergeväg får inte kringgå avvisningen.
+
+Kontrollera molnkvittot innan en pausad task utlovas kunna återupptas: omgång 5 hade inget modellanrop men redan avslutat klar-kvitto med orsak `null`. Omgång 6 låg då i felkön och kunde efter godkänt införande återstartas med ägarens befintliga Kör igen, med samma frysta underlag. SQL-anslutningen är varken admin eller ägarsession; inga claims, räknare eller kvitton manipuleras.
+
+#709 godkändes därefter uttryckligen av Tobias på exakt head `61282dd` och mergades som `da34015` genom ordinarie verktyg. Main-preflight med exakt mergeversion passerade utan exekverare. Det kvittot får inte kallas lyckad liveanalys. Ägaren har senare valt Kör igen; färsk kontroll 10 november 17:45:43 UTC visar samma uppdrag pending utanför felkön, utan claim, bakom fortsatt molnpaus. Den faktiska rapport-/frågekedjan återstår.
+### 2026-11-10: prova hela självtestbatchens tid
+
+Fem gröna sviter i en liten provgren är inte ett tidsbevis för en gemensam DO-sats på produktionshistorik.279 stoppades vid serverns120sekunder efter verifierad278. Reproducera med representativ storlek och mät varje hel svit. Paketstyrd delning till separata rollback-anrop bevarar alla assertioner, transaktionsvakter och tidsgränser. Kräv full katalog-/dataparitet efter både misslyckat och godkänt prov. Se279-PERFORMANCE-protokollet; inga historiska migrationer ändrades.
+
+### 2026-11-11 — återuppta äldre självtest-PR mot faktisk drift
+
+En senare migration kan äga fler självtestkroppar än dess huvudfunktion:
+279/280 ändrar226,227,229 och lägger modellbevis i261. Jämför alla berörda
+pg_proc-kroppar och metadata mot verklig drift innan en äldre kopia införs.
+Behåll senare funktioner och historiska regressioner. Versionsvakten ska
+stoppa okänd bas; lägg bara till exakt verifierade kanoniska föreversioner.
+
+
+## 2026-11-08 — Veckofrys och sanningsrättning
+
+Veckan 8–15 november ska Zeus leverera Polymorphic del 1 och rätta drift/tester, inte bygga nya egna funktioner. Håll nya PR till uttrycklig veckopunkt. Bevara historiska migrationer; rätta 255:s testförväntan framåtriktat utan budgetskrivning. Skilj DDL-spår från migrationshistorik och saknad nattlogg från grönt test. Oförändrade riktiga nycklar och isolerade testfixturer gäller även när nattproven är röda. Gemini granskar den faktiskt levererade headen; ingen egen ACK och ingen snävare C-lista före verifierad #645-drift.
+
+## 2026-11-09 — DDL-spår och kroppshash är komponentbevis
+
+Veckopunkt5/#660, Qodo6724414270: kalla inte en saknad migrationsrad bekräftad bokföringslucka innan hela filens lagrade SQL, senare ersättningar, data och ACL stämts av. Skilj MD5(prosrc), MD5(pg_get_functiondef) och filhash. Sex matchande241-kroppar och aktuella eftervillkor bevisar inte historisk DML/ärvda ACL. Behåll oklassificerat tills proveniensen räcker.
+
+Vid avstämning av äldre SQL: jämför avvikande kroppar med senare definitioner på den angivna main-revisionen innan de kallas driftfel.230 har20 originalkroppar och fyra kroppar från237/261/262; också cron-kommandot har senare tillägg. Återinstallera inte äldre SQL för att återställa ett ursprungligt fingeravtryck. Katalog-/cron-konfiguration och historiskt gröna tester bevisar inte aktuell körning eller originalets dataåterfyllning. (2026-11-09, veckopunkt5.)
+
+### 2026-11-09 — roller och historiska bevislänkar
+
+- Jämför övergångsregler med aktuella ägarbeslut, inte bara dokumentets inledning. Rätta vem som samordnar/granskar utan att utöka mandat eller ändra C-listan. Äldre frysta agentpekare ska markeras, inte användas som tillstånd.
+- När ett historiskt dokument flyttas ändras basen för relativa länkar. Behåll arkivkopian orörd och länka läsaren till en verifierad oföränderlig originalversion på rätt plats. Kontrollera varje relativt mål i just den revisionen; en aktuell fil på main bevisar inte ett historiskt länkmål.
+
+2026-11-09, veckopunkt5/229: ta med schema-prefix när CREATE OR REPLACE-kroppar
+söks i senare källor.252 deklarerar självtestet som public.zeus_selftest_byggorder_budget_229;
+en parser som bara söker oprefixat namn missar korrekt match. Jämför också
+uttryckliga rollvillkor separat från hela historiska ACL-kedjan.
+
+2026-11-09, veckopunkt5/228: räkna inte DO-blockens dynamiska omskrivningar som
+fullständigt jämförda CREATE OR REPLACE-kroppar. Märk separat vad som bara har
+markör-/fingeravtrycksbevis; identiska kroppar i228/230 bevisar inte vilken
+fil som installerades.245:s korta253-omslag är inte hela självtestet; jämför
+också fore253-kroppen, som matchar252, innan någon testförlust påstås.

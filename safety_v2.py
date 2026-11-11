@@ -390,7 +390,8 @@ _HEMLIGA_MONSTER = (
     re.compile(r"\b(\d{2})?\d{6}[-+]?\d{4}\b"),  # personnummer, 10 eller 12 siffror
     re.compile(r"\b(?:\d[ -]?){13,19}\b"),  # kortnummer
 )
-_INNEHALLSFALT = frozenset({"content", "text", "value", "body", "page_excerpt", "stdout", "stderr", "html"})
+# "innehall" (250): filinnehåll som repo_las läser ur projektets privata repo når aldrig loggar eller händelser.
+_INNEHALLSFALT = frozenset({"content", "text", "value", "body", "page_excerpt", "stdout", "stderr", "html", "innehall"})
 
 
 def maskera_text(text):

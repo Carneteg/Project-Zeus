@@ -1,0 +1,12 @@
+{
+  "p": {
+    "namn": "Mingle",
+    "repo": "Carneteg/Mingle",
+    "fas": "Lansering",
+    "mandat": "Bygg vidare på appen.",
+    "motivering": "Prov med fel fas.",
+    "las_forst": [
+      "README.md"
+    ]
+  }
+}

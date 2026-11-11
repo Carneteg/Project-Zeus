@@ -1,0 +1,23 @@
+name: Zeus readback isolated Supabase test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: zeus-readback-stage
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Carneteg/Project-Zeus' && github.actor_id == '83163288' && github.triggering_actor == 'Carneteg'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: zeus-drift
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Real branch RPC authentication, workspace isolation and accounting
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 -m scripts.readback_stage

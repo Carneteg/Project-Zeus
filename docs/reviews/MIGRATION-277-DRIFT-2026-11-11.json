@@ -1,0 +1,562 @@
+{
+  "verified_at": "2026-11-11 00:07:47.664579+00",
+  "repository": "Carneteg/Project-Zeus",
+  "main_commit": "c07687fd7ce236edef5cfc675758088a3f7dba02",
+  "owner_order": {
+    "datum": "2026-11-11",
+    "citat": "merga  723, 697 och 698 och sätt dem i drift",
+    "fortydligande": "ja, 696",
+    "kalla": "Tobias i aktuell Codex-chatt, uttrycklig merge-/driftorder och därefter direkt bekräftelse att #698 avsåg #696 (Cockpit-kontrollen med SQL277). Ordagranna två chattsvar. Hashen hade redovisats i föregående beslutsunderlag och är oförändrad på den godkända PR:en. Orderkvitto #143/6782192279. Normal integration av aktuell main, grön slut-CI och ordinarie torrkörning, efterprov, lagrad hash och advisors före slutkvitto. Inga nycklar, budgetar, historiska nej, incidentåterstarter eller andra migrationer godkänns.",
+    "sql_sha256": "43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79"
+  },
+  "merged": {
+    "723": "bd4226918852eb1274211f543e44b5514c5c12fe",
+    "697": "81968897207d63241bebfccac259105fa0f1de9f",
+    "696": "c07687fd7ce236edef5cfc675758088a3f7dba02"
+  },
+  "exact_head_proof": {
+    "697": {
+      "pr": 697,
+      "head": "deb396896d2dcbdbf606623023faf6d14412ce2a",
+      "base": "bd4226918852eb1274211f543e44b5514c5c12fe",
+      "files": 5,
+      "patch_sha256": "fbfbdd787d3465c196333ca627588b668701b8163d8ac18a63c463a5b2891ac6"
+    },
+    "696": {
+      "pr": 696,
+      "head": "6bcb72990d1c9f26151879c360e9a5dec12dad5e",
+      "base": "81968897207d63241bebfccac259105fa0f1de9f",
+      "files": 15,
+      "patch_sha256": "0093aa27cfd025e78f8f1312de95af7449bfbcade870a38be28c372680c7e54a"
+    }
+  },
+  "migration_ledger": [
+    {
+      "md5": "cca04b48c35311dc250082da8befe134",
+      "name": "277_cockpit_mergebevis",
+      "version": "20261111000709",
+      "statements": 1
+    }
+  ],
+  "plan": {
+    "main": "c07687fd7ce236edef5cfc675758088a3f7dba02",
+    "source_sha256": "43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79",
+    "apply_md5": "cca04b48c35311dc250082da8befe134",
+    "apply_sha256": "d942e80fb54c12bd7dc247bf6c896182ddd52c1da5d5a8307bacceffbf450e76",
+    "rollback_sha256": "fda67ca8c8427c5c2fbcc09b3df3bb2ab6c3905d24a3241df73cda2be9a5f097",
+    "expected_bodies": {
+      "zeus_merge_identitet_277(jsonb,integer,text)": "8b4a376f4205a5d6cfae7c514582a2cc",
+      "zeus_cockpit_merge_ja_277(integer,text,jsonb)": "4463f8d9f218fbea6cbb9791fb0a559a",
+      "zeus_merge_vakt()": "fda35687a0849e1e4a1745b1a4347e50",
+      "zeus_cockpit_rapportera_272(jsonb)": "1863c2c6cb1d36b06ff1af4881cbdeb5",
+      "zeus_selftest_cockpit_atgarder_272()": "2d12f3409377b9c2e1dd8962470fcfe3"
+    },
+    "suite_counts": {
+      "zeus_selftest_cockpit_atgarder_272": 2,
+      "zeus_selftest_merge_auto_246": 6,
+      "zeus_selftest_riskbaserad_kvalitet_274": 6,
+      "zeus_selftest_intern_verifiering_275": 2
+    },
+    "marker": "277 Tobias ja i supabase/migrations/DRIFT_JA.json, Codex direkt Supabase MCP #143/6782192279, main c07687fd7ce236edef5cfc675758088a3f7dba02, klientdatum 2026-11-11"
+  },
+  "database_checks": {
+    "dryrun": {
+      "ok": true,
+      "rows": [
+        {
+          "ok": true,
+          "test": "kolumnerna, zeus_merge_rapportera med p_auto, självändringen merge och cron-jobbet finns",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "BK-A-merge (auto, full bevisning): ingen fråga, en rad i zeus_sjalvandring, en gång",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "rapport utan bedömning (tre argument): ett incidentärende \"Merge utan leveranskvitto\" (253), ingen fråga",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "bedömning som inte håller (auto, pr, sha, head, kvalitet, squash, CI, C-lista, skäl, form) och push utan PR: ett ärende (253)",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "samma sha igen (med auto) ändrar inte den första rapporten",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "bara service_role sätter auto; anon och authenticated kör ingen funktion; ingen app-roll skriver rapporten",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "Cockpit: riskbaserad kvalitet utan AI-ACK, tre lägen, saknad köfråga, dubblett, befintligt ja, ändrad head, läsfel och verifierat mergeutfall",
+          "suite": "zeus_selftest_cockpit_atgarder_272",
+          "detalj": "ok"
+        },
+        {
+          "ok": true,
+          "test": "Cockpit: bara service_role rapporterar, infoärenden ger ingen modellutredning",
+          "suite": "zeus_selftest_cockpit_atgarder_272",
+          "detalj": "ok"
+        },
+        {
+          "ok": true,
+          "test": "Intern verifiering275: realistiskt bygge/projekt, fullscope, samtliga kriterier, ägar-/filgränser, idempotens och gamla fynd",
+          "suite": "zeus_selftest_intern_verifiering_275",
+          "detalj": "56 positiva/negativa fixturekontroller, helt återställda"
+        },
+        {
+          "ok": true,
+          "test": "Intern verifiering275: bara service_role når nya RPC; ingen app-roll skriver direkt i kvitton",
+          "suite": "zeus_selftest_intern_verifiering_275",
+          "detalj": "ok"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: lag med exakta versionsbundna bevis utan AI-ACK",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: medel med exakta versionsbundna bevis utan AI-ACK",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: hog med exakta versionsbundna bevis utan AI-ACK",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: kritisk med exakta versionsbundna bevis utan AI-ACK",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: fel version/head, osäkra fynd och saknade kritiska kontroller nekas",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: bara betrodd producent når verifieringsfunktionen",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok"
+        }
+      ],
+      "error": null,
+      "phase": "dry",
+      "sqlstate": null,
+      "data_equal": true,
+      "failed_rows": [],
+      "catalog_after": "9e50fe0b32342ee51383dbfb3fa84f76",
+      "catalog_before": "9e50fe0b32342ee51383dbfb3fa84f76",
+      "changed_tables": [],
+      "candidate_bodies": {
+        "zeus_merge_vakt()": "fda35687a0849e1e4a1745b1a4347e50",
+        "zeus_cockpit_rapportera_272(jsonb)": "1863c2c6cb1d36b06ff1af4881cbdeb5",
+        "zeus_selftest_cockpit_atgarder_272()": "2d12f3409377b9c2e1dd8962470fcfe3",
+        "zeus_merge_identitet_277(jsonb,integer,text)": "8b4a376f4205a5d6cfae7c514582a2cc",
+        "zeus_cockpit_merge_ja_277(integer,text,jsonb)": "4463f8d9f218fbea6cbb9791fb0a559a"
+      }
+    },
+    "post": {
+      "ok": true,
+      "rows": [
+        {
+          "ok": true,
+          "test": "kolumnerna, zeus_merge_rapportera med p_auto, självändringen merge och cron-jobbet finns",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "BK-A-merge (auto, full bevisning): ingen fråga, en rad i zeus_sjalvandring, en gång",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "rapport utan bedömning (tre argument): ett incidentärende \"Merge utan leveranskvitto\" (253), ingen fråga",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "bedömning som inte håller (auto, pr, sha, head, kvalitet, squash, CI, C-lista, skäl, form) och push utan PR: ett ärende (253)",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "samma sha igen (med auto) ändrar inte den första rapporten",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "bara service_role sätter auto; anon och authenticated kör ingen funktion; ingen app-roll skriver rapporten",
+          "suite": "zeus_selftest_merge_auto_246",
+          "detalj": null
+        },
+        {
+          "ok": true,
+          "test": "Cockpit: riskbaserad kvalitet utan AI-ACK, tre lägen, saknad köfråga, dubblett, befintligt ja, ändrad head, läsfel och verifierat mergeutfall",
+          "suite": "zeus_selftest_cockpit_atgarder_272",
+          "detalj": "ok"
+        },
+        {
+          "ok": true,
+          "test": "Cockpit: bara service_role rapporterar, infoärenden ger ingen modellutredning",
+          "suite": "zeus_selftest_cockpit_atgarder_272",
+          "detalj": "ok"
+        },
+        {
+          "ok": true,
+          "test": "Intern verifiering275: realistiskt bygge/projekt, fullscope, samtliga kriterier, ägar-/filgränser, idempotens och gamla fynd",
+          "suite": "zeus_selftest_intern_verifiering_275",
+          "detalj": "56 positiva/negativa fixturekontroller, helt återställda"
+        },
+        {
+          "ok": true,
+          "test": "Intern verifiering275: bara service_role når nya RPC; ingen app-roll skriver direkt i kvitton",
+          "suite": "zeus_selftest_intern_verifiering_275",
+          "detalj": "ok"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: lag med exakta versionsbundna bevis utan AI-ACK",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: medel med exakta versionsbundna bevis utan AI-ACK",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: hog med exakta versionsbundna bevis utan AI-ACK",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: kritisk med exakta versionsbundna bevis utan AI-ACK",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok; kvalitetsberedskap är inte verkställighetsmandat"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: fel version/head, osäkra fynd och saknade kritiska kontroller nekas",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok"
+        },
+        {
+          "ok": true,
+          "test": "Kvalitet274: bara betrodd producent når verifieringsfunktionen",
+          "suite": "zeus_selftest_riskbaserad_kvalitet_274",
+          "detalj": "ok"
+        }
+      ],
+      "error": null,
+      "phase": "post",
+      "sqlstate": null,
+      "data_equal": true,
+      "failed_rows": [],
+      "catalog_after": "068a62e7e207aca5ded1e23e695838be",
+      "catalog_before": "068a62e7e207aca5ded1e23e695838be",
+      "changed_tables": [],
+      "candidate_bodies": {
+        "zeus_merge_vakt()": "fda35687a0849e1e4a1745b1a4347e50",
+        "zeus_cockpit_rapportera_272(jsonb)": "1863c2c6cb1d36b06ff1af4881cbdeb5",
+        "zeus_selftest_cockpit_atgarder_272()": "2d12f3409377b9c2e1dd8962470fcfe3",
+        "zeus_merge_identitet_277(jsonb,integer,text)": "8b4a376f4205a5d6cfae7c514582a2cc",
+        "zeus_cockpit_merge_ja_277(integer,text,jsonb)": "4463f8d9f218fbea6cbb9791fb0a559a"
+      }
+    }
+  },
+  "probe_sha256": {
+    "dry": "a9d88ad2c5543cf425e20dff6537445984724ea1127af6cae3c6ab636fed7226",
+    "post": "ce8d0e541fcdc460ba2499e05f2b767bacd405d1e955536875f4a1660e728e25"
+  },
+  "before_functions": [
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "sig": "zeus_cockpit_rapportera_272(jsonb)",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "body_md5": "d0e2348f2244691ce006ac39bec9c7a9",
+      "definition_md5": "442596785f567b8cf99fe8aae88a1c58"
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "sig": "zeus_merge_vakt()",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "body_md5": "a888984ef759de9f87d5cccae27c2592",
+      "definition_md5": "71aee77271e624d40c323602fb97ea90"
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "sig": "zeus_selftest_cockpit_atgarder_272()",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "body_md5": "18b0d500fa83e8471e586b73295bfdaf",
+      "definition_md5": "8b97b16d954eab79e8c4b560c2c2005a"
+    }
+  ],
+  "after_functions": [
+    {
+      "acl": "{postgres=X/postgres}",
+      "sig": "zeus_cockpit_merge_ja_277(integer,text,jsonb)",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "body_md5": "4463f8d9f218fbea6cbb9791fb0a559a",
+      "definition_md5": "3ece71f2da274b90cc1ba4ef939fb31d"
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "sig": "zeus_cockpit_rapportera_272(jsonb)",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "body_md5": "1863c2c6cb1d36b06ff1af4881cbdeb5",
+      "definition_md5": "fd76b10b3fb18d71dbbbea757aff699f"
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "sig": "zeus_merge_identitet_277(jsonb,integer,text)",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "body_md5": "8b4a376f4205a5d6cfae7c514582a2cc",
+      "definition_md5": "af833f403c05488d4a5a6eaddbfe6b77"
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "sig": "zeus_merge_vakt()",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "body_md5": "fda35687a0849e1e4a1745b1a4347e50",
+      "definition_md5": "3a3f115f83b5a20ff1306502d3255b82"
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "sig": "zeus_selftest_cockpit_atgarder_272()",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "body_md5": "2d12f3409377b9c2e1dd8962470fcfe3",
+      "definition_md5": "6b19c4316edad395b0c9e6e2818058fe"
+    }
+  ],
+  "advisors": {
+    "security": {
+      "added": [],
+      "removed": [],
+      "same_finding_identities": true,
+      "ignored_volatile_field": "observed_at",
+      "before": [
+        {
+          "name": "rls_enabled_no_policy",
+          "level": "INFO",
+          "count": 20
+        },
+        {
+          "name": "authenticated_security_definer_function_executable",
+          "level": "WARN",
+          "count": 157
+        },
+        {
+          "name": "auth_leaked_password_protection",
+          "level": "WARN",
+          "count": 1
+        }
+      ],
+      "after": [
+        {
+          "name": "rls_enabled_no_policy",
+          "level": "INFO",
+          "count": 20
+        },
+        {
+          "name": "authenticated_security_definer_function_executable",
+          "level": "WARN",
+          "count": 157
+        },
+        {
+          "name": "auth_leaked_password_protection",
+          "level": "WARN",
+          "count": 1
+        }
+      ],
+      "canonical_full_response_sha256": "323b60a21f1697d438db951aebd265801c01a9ff9183d903537c1640a84883cf",
+      "full_response_equal_except_observed_at": true
+    },
+    "performance": {
+      "added": [],
+      "removed": [],
+      "same_finding_identities": true,
+      "ignored_volatile_field": "observed_at",
+      "before": [
+        {
+          "name": "unindexed_foreign_keys",
+          "level": "INFO",
+          "count": 158
+        },
+        {
+          "name": "unused_index",
+          "level": "INFO",
+          "count": 11
+        },
+        {
+          "name": "auth_db_connections_absolute",
+          "level": "INFO",
+          "count": 1
+        }
+      ],
+      "after": [
+        {
+          "name": "unindexed_foreign_keys",
+          "level": "INFO",
+          "count": 158
+        },
+        {
+          "name": "unused_index",
+          "level": "INFO",
+          "count": 11
+        },
+        {
+          "name": "auth_db_connections_absolute",
+          "level": "INFO",
+          "count": 1
+        }
+      ],
+      "canonical_full_response_sha256": "323c665a28847de10eb51e78b8d890aca4964472607c469254d083050b434215",
+      "full_response_equal_except_observed_at": true
+    },
+    "health": {
+      "added": [],
+      "removed": [],
+      "same_finding_identities": true,
+      "ignored_volatile_field": "observed_at",
+      "before": [],
+      "after": [],
+      "canonical_full_response_sha256": "402f31452201fcc89a258ca489d5de6bdbe66c50cdede3709f37fb4d6aca1883",
+      "full_response_equal_except_observed_at": true
+    }
+  },
+  "ddl": [
+    {
+      "id": 3153,
+      "marker": "277 Tobias ja i supabase/migrations/DRIFT_JA.json, Codex direkt Supabase MCP #143/6782192279, main c07687fd7ce236edef5cfc675758088a3f7dba02, klientdatum 2026-11-11",
+      "command": "CREATE FUNCTION",
+      "objects": [
+        "public.zeus_merge_identitet_277(pg_catalog.jsonb,integer,pg_catalog.text)"
+      ],
+      "incident": "5c42bf85-dd5f-4735-b9fa-38b75252f962",
+      "owner_yes": null,
+      "outside_flow": true
+    },
+    {
+      "id": 3154,
+      "marker": "277 Tobias ja i supabase/migrations/DRIFT_JA.json, Codex direkt Supabase MCP #143/6782192279, main c07687fd7ce236edef5cfc675758088a3f7dba02, klientdatum 2026-11-11",
+      "command": "CREATE FUNCTION",
+      "objects": [
+        "public.zeus_cockpit_merge_ja_277(integer,pg_catalog.text,pg_catalog.jsonb)"
+      ],
+      "incident": "5c42bf85-dd5f-4735-b9fa-38b75252f962",
+      "owner_yes": null,
+      "outside_flow": true
+    },
+    {
+      "id": 3155,
+      "marker": "277 Tobias ja i supabase/migrations/DRIFT_JA.json, Codex direkt Supabase MCP #143/6782192279, main c07687fd7ce236edef5cfc675758088a3f7dba02, klientdatum 2026-11-11",
+      "command": "CREATE FUNCTION",
+      "objects": [
+        "public.zeus_merge_vakt()"
+      ],
+      "incident": "5c42bf85-dd5f-4735-b9fa-38b75252f962",
+      "owner_yes": null,
+      "outside_flow": true
+    },
+    {
+      "id": 3156,
+      "marker": "277 Tobias ja i supabase/migrations/DRIFT_JA.json, Codex direkt Supabase MCP #143/6782192279, main c07687fd7ce236edef5cfc675758088a3f7dba02, klientdatum 2026-11-11",
+      "command": "CREATE FUNCTION",
+      "objects": [
+        "public.zeus_cockpit_rapportera_272(pg_catalog.jsonb)"
+      ],
+      "incident": "5c42bf85-dd5f-4735-b9fa-38b75252f962",
+      "owner_yes": null,
+      "outside_flow": true
+    },
+    {
+      "id": 3157,
+      "marker": "277 Tobias ja i supabase/migrations/DRIFT_JA.json, Codex direkt Supabase MCP #143/6782192279, main c07687fd7ce236edef5cfc675758088a3f7dba02, klientdatum 2026-11-11",
+      "command": "CREATE FUNCTION",
+      "objects": [
+        "public.zeus_selftest_cockpit_atgarder_272()"
+      ],
+      "incident": "5c42bf85-dd5f-4735-b9fa-38b75252f962",
+      "owner_yes": null,
+      "outside_flow": true
+    }
+  ],
+  "final_maintenance": {
+    "observed_at": "2026-11-11 00:07:47.664579+00",
+    "cloud_enabled": false,
+    "monthly_cap": 5000,
+    "enabled_workers": 0,
+    "cloud_builds": 0,
+    "claimed_tasks": 0
+  },
+  "notes": [
+    "Direct Supabase MCP, no Actions installation claimed.",
+    "All 32 raw selftest rows retained; no failed rows; all original tests retained.",
+    "Public function definitions and public table row hashes compare exactly before/after each rollback probe; sequence counters are not included in row parity.",
+    "Five DDL events have the exact owner-order marker; known 253 incident preserved, no fabricated DB owner answer.",
+    "No new Supabase branch, model invocation, permission, schedule or automation created.",
+    "SQL 282 not authorized and not installed.",
+    "New #697 pulse not yet observed when this receipt snapshot was created; subsequent live evidence is recorded in issue #143."
+  ]
+}

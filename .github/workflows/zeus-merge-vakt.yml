@@ -3,6 +3,8 @@ name: Zeus mergevakt
 # 217: varje push till main rapporteras till databasen (zeus_merge_rapportera) med PR-nummer och vem som
 # mergade. Databasen lägger en fråga i beslutskön när mergen inte gick via verkställaren (zeus-agarbeslut.yml)
 # eller när main ändrades utan PR. Workflowet läser bara i GitHub och är inte en obligatorisk kontroll.
+# 246: skriptet läser också check runs och commit-statusar på PR:ens head (checks och statuses, bara läsrätt) för
+# att pröva om mergen var en BK-A-merge (docs/zeus/AUTONOMI.md); en sådan ger ingen fråga utan loggas.
 on:
   push:
     branches: [main]
@@ -10,6 +12,8 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  checks: read
+  statuses: read
 
 concurrency:
   group: zeus-merge-vakt-${{ github.sha }}
@@ -22,7 +26,18 @@ jobs:
     timeout-minutes: 5
     environment: zeus-cloud
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      # 246 (granskningen av #578): skriptet körs från commiten före pushen, så att en PR som ändrar mergevakten
+      # aldrig bedöms av sin egen nya kod. Pushen som rapporteras är fortfarande github.sha (GITHUB_SHA nedan).
+      - id: fore
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.before }}
+          persist-credentials: false
+      # Går commiten före pushen inte att hämta (till exempel efter en force-push eller en ny gren) blir jobbet inte
+      # rött: skriptet körs från den nya commiten med --utan-auto, så mergen rapporteras alltid utan auto.
+      - if: steps.fore.outcome != 'success'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -33,6 +48,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_SHA: ${{ github.sha }}
+          FORE_HAMTAD: ${{ steps.fore.outcome }}
           SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: python3 scripts/merge_vakt.py
+        run: |
+          if [ "$FORE_HAMTAD" = "success" ]; then
+            python3 scripts/merge_vakt.py
+          else
+            echo "::warning::commiten före pushen kunde inte hämtas; mergen rapporteras utan auto"
+            python3 scripts/merge_vakt.py --utan-auto
+          fi
