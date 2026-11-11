@@ -160,4 +160,17 @@ begin
   execute d;
   raise notice '270: Adjust, paus, generation och felisolering verifierade';
 end $isolering$;
+-- Driftpaketets hashbundna prov (scripts/driftpaket/699.json) körs här i CI: adaptern som
+-- ersätter `set session authorization` med en rollbackbunden dubbel prövas ord för ord.
+\ir ../../scripts/driftpaket/baslinjehinder_270.sql
+do $drift270$
+declare n int; nfel int;
+begin
+  select count(*), count(*) filter (where ok is not true) into n, nfel
+    from public.zeus_selftest_drift_baslinjehinder_270();
+  if n <> 14 or nfel > 0 then
+    raise exception '270 driftpaket: % av % rader ok (förväntat 14/14)', n - nfel, n;
+  end if;
+  raise notice '270 driftpaket: 14/14 rollbackbundna rader gröna i CI';
+end $drift270$;
 rollback;

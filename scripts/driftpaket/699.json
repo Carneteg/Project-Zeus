@@ -41,6 +41,18 @@
         "zeus_selftest_drift_scheduler_281": 14
       }
     },
+    "270": {
+      "sql_sha256": "fa8319fa453c049271cd4cbb15b22cbc32079e4f4e8dfd750dc4cea1ee41ba7e",
+      "kraver": ["237", "265"],
+      "testfil": "scripts/driftpaket/baslinjehinder_270.sql",
+      "test_sha256": "54439d7a2b2a71802d77fe4cd46d4004e4e10fb81d103188c871979c7e0663ce",
+      "sjalvtester": [
+        "zeus_selftest_drift_baslinjehinder_270"
+      ],
+      "antal": {
+        "zeus_selftest_drift_baslinjehinder_270": 14
+      }
+    },
     "285": {
       "sql_sha256": "f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d",
       "kraver": [

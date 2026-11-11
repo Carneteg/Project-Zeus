@@ -226,6 +226,19 @@ class Package699(unittest.TestCase):
         self.assertEqual(hashlib.sha256(z.migrationsfil('271').read_bytes()).hexdigest(),
                          'ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e')
 
+    def test_baslinjehinder_270_package_is_hashbound_and_rollback_only(self):
+        # Som för 285: paketets koppling prövas oavsett om 270 hunnit i drift.
+        status = json.loads((ROOT / 'supabase/migrations/STATUS.json').read_text(encoding='utf-8'))
+        status['i_drift'] = [n for n in status.get('i_drift') or [] if n != '270']
+        status['ej_i_drift'] = sorted(set(status.get('ej_i_drift') or []) | {'270'})
+        plan = z.forbered(['270'], status=status)[0]
+        self.assertEqual(plan['kraver'], ['237', '265'])
+        self.assertEqual(plan['sjalvtester'], ['zeus_selftest_drift_baslinjehinder_270'])
+        self.assertEqual(plan['antal'], {'zeus_selftest_drift_baslinjehinder_270': 14})
+        self.assertFalse(z.transaktionskontroll(plan['testtext']))
+        self.assertFalse(z.transaktionskontroll(plan['text']))
+        self.assertIn('ZP270', plan['testtext'])
+
     def test_recovery_package_integrity_and_transaction_compatibility(self):
         package = json.loads((ROOT / 'scripts/driftpaket/699-recovery.json').read_text())
         self.assertFalse(package['production_applied'])
