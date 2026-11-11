@@ -107,10 +107,14 @@ begin
     select * into c from zeus_modellanslutningar
      where workspace_id = w.id and provider = r.provider and model = r.model and access_path = 'vaxel'
        for update;
+    -- Kortets egna tider (next_probe_at, detected_at) följer den riktiga klockan, inte p_nu: 273 avgör med now() om
+    -- ett kort är förfallet och vilka anrop som räknas som bevis. p_nu styr bara urvalet av kandidater.
     if c.id is null then
-      insert into zeus_modellanslutningar (workspace_id, provider, model, klass, capability, status, reason, assumption,
-                                           secret_id, secret_group, secret_set_at, next_probe_at, blocked_step)
-      values (w.id, r.provider, r.model, r.klass, 'tools', 'ready_to_probe', 'temporary', v_antagande,
+      -- access_path skrivs ut, så att raden hamnar på den väg som frågan ovan och konfliktmålet nedan gäller, också
+      -- om kolumnens standardvärde ändras.
+      insert into zeus_modellanslutningar (workspace_id, provider, model, access_path, klass, capability, status, reason,
+                                           assumption, secret_id, secret_group, secret_set_at, next_probe_at, blocked_step)
+      values (w.id, r.provider, r.model, 'vaxel', r.klass, 'tools', 'ready_to_probe', 'temporary', v_antagande,
               s.id, s.grupp_id, s.nyckel_satt_den, now(), 'Startprov väntar på molnets kontroll')
       on conflict (workspace_id, provider, model, access_path) do nothing;
       if found then

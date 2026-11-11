@@ -41,7 +41,7 @@ Ett kontrollprov spärrar parets vanliga anrop i arbetsytan tills provet är kla
 
 Lokalt mot PostgreSQL 16 med repots stubbar. Hela kedjan på slutversionen körs av CI på PR:en; det är det bindande beviset.
 
-De fem första raderna gäller provomgången den 11 november kl. 11–12 UTC, då migreringen hette 286 och låg ovanpå `c67e233`. Samma prov ingår i databaskedjan och körs om där på 287.
+De fem första raderna är körda om på den här versionen (287, efter ändringen nedan) den 11 november kl. 15:46 UTC, i en kopia av en provdatabas där 273, 279 och 284 är installerade. Samma prov ingår i databaskedjan.
 
 | Prov | Utfall |
 |---|---|
@@ -53,6 +53,13 @@ De fem första raderna gäller provomgången den 11 november kl. 11–12 UTC, d�
 | Hela databaskedjan (`tests/db/selftest.sh`), som 286 ovanpå `c67e233` | grön, slutkod 0, på andra körningen. Den första föll i ett orelaterat prov (`tests/db/modellval_279.sql` rad 175), på ett tabellås utan väntan som är tidsberoende; anmält till köägaren |
 | Hela databaskedjan, som 287 ovanpå main `7a52886` | körs när detta skrivs; utfallet förs in här |
 | Hela Python-sviten (`python3 -m unittest discover -s tests`), som 287 ovanpå main `7a52886` | 1 275 OK, 78 överhoppade |
+
+## Ändrat efter Geminis granskning, 11 november kl. 15:45 UTC
+
+Gemini lämnade två anmärkningar på [PR 734](https://github.com/Carneteg/Project-Zeus/pull/734), båda med prioritet medel.
+
+1. **Tagen.** Kortet läggs nu med `access_path` utskriven (`'vaxel'`) i stället för kolumnens standardvärde. Frågan före och konfliktmålet efter gäller just den vägen. Ändras standardvärdet någon gång hade startvägen annars slutat lägga kort utan att något syntes. I dag är det ingen skillnad: standardvärdet är `'vaxel'`, och 273 lägger sina egna kort på samma sätt (273:242–248).
+2. **Inte tagen.** Förslaget var att kortets tider (`next_probe_at`, `detected_at`) ska sättas från klockparametern `p_nu` i stället för `now()`. De ska följa den riktiga klockan: 273 avgör med `now()` om ett kort är förfallet (273:363) och räknar bevis från `detected_at` (273:98). I drift är `p_nu` lika med `now()`, så förslaget ändrar inget där. I självtestet ställs `p_nu` två dygn fram, och då hade kortet aldrig blivit förfallet. `p_nu` styr bara urvalet av kandidater. En kommentar i koden säger det nu.
 
 ## Risk
 
