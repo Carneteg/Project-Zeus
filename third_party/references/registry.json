@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-08",
+  "updated_at": "2026-11-11",
   "policy": {
     "purpose": "knowledge_and_decision_support_only",
     "coverage": "seeded_not_exhaustive",
@@ -2418,6 +2418,165 @@
       ],
       "evidence": [
         "docs/scouting/GITHUB-LANKINTAG-2026-11-08.md"
+      ]
+    },
+    {
+      "id": "ai-orchestrator",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "RobBrautigam/ai-orchestrator",
+        "url": "https://github.com/RobBrautigam/ai-orchestrator",
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "7622989978b2fc4e86ce747ea1f2663a0ecfdfb2",
+        "assessed_at": "2026-11-11"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "the three selected scripts under scripts/",
+        "notice": "Keep the copyright and permission notice; LICENSES/ai-orchestrator-MIT.txt carries it and each copied file points to it.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/RobBrautigam/ai-orchestrator/blob/7622989978b2fc4e86ce747ea1f2663a0ecfdfb2/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "adopted_code",
+        "rationale": "Owner decision 2026-11-11: take the code and place it where it belongs. Three standard-library checks give Zeus what it had only as prose: a dispatch prompt must name an observable finish state and a timed stop, owed work is compared with main before it is dispatched again, and text about to be published is scanned for key shapes."
+      },
+      "integration_status": "integrated_main",
+      "reuse_units": [
+        {
+          "upstream_path": "scripts/prompt-check.py",
+          "fingerprint_sha256": "b180e5a71f8c5d873f71b92c2ca52c2b64456066f5f353edcfbed74becfa0857",
+          "mode": "copy_with_attribution",
+          "intended_value": "Refuse a dispatch prompt with no DONE MEANS state, no readable HARD STOP, an instruction to ask the owner, or a read-first path that does not exist.",
+          "target_paths": [
+            "scripts/prompt_check.py"
+          ]
+        },
+        {
+          "upstream_path": "scripts/done-on-main.py",
+          "fingerprint_sha256": "09e0af5f4bb9bdf23f21299edd4ba08c6bdf901b1cad9394a090274730eb3de4",
+          "mode": "copy_with_attribution",
+          "intended_value": "Name the commits on main that already touched an owed item's files or share its title words, before the item is dispatched again.",
+          "target_paths": [
+            "scripts/done_on_main.py"
+          ]
+        },
+        {
+          "upstream_path": "scripts/wall-check.py",
+          "fingerprint_sha256": "d9f0a26f18554bba9303a57e687f401ce985121a6116d6e784483caab04955a6",
+          "mode": "copy_with_attribution",
+          "intended_value": "Scan a PR body, a comment, staged files or the lines a range adds for listed terms and secret shapes before they are published.",
+          "target_paths": [
+            "scripts/wall_check.py"
+          ]
+        }
+      ],
+      "risks": [
+        "The CI gate reads only the lines a pull request adds and skips tests and migrations (their self-tests carry synthetic keys on purpose); a real key added there is not caught.",
+        "The tracked tree holds synthetic key-shaped test fixtures (134 hits for the api key shape), so a full-tree gate is not usable; use --text-file and --added.",
+        "The marker tokens (DONE MEANS, HARD STOP, EXPECTED, Read first) stay English; the Swedish additions cover time words and asks only.",
+        "done_on_main matches title words heuristically; a clean answer is not proof that the work is undone."
+      ],
+      "overlap": [
+        "docs/SAMARBETE.md SAMORDNING-3 lists the same task fields as prose.",
+        "cloud/skydd.py masks secrets at build runtime; it does not read PR text."
+      ],
+      "do_not_take": [
+        "scripts/fold-check.py and templates/QUEUE.md: a markdown queue would be a second source of truth beside the database and #143.",
+        "scripts/rotate-worktree.py: local standing worktrees; Zeus agents run in cloud sessions.",
+        "hooks/commit-msg: refuses every Co-Authored-By trailer.",
+        "The chair method, adapters and autopilot documents: the chair is still a chat session."
+      ],
+      "evidence": [
+        "scripts/prompt_check.py",
+        "scripts/done_on_main.py",
+        "scripts/wall_check.py",
+        "tests/test_externa_skript.py",
+        "LICENSES/ai-orchestrator-MIT.txt"
+      ]
+    },
+    {
+      "id": "paperclip",
+      "project_scopes": [
+        "zeus-core"
+      ],
+      "repository": {
+        "full_name": "paperclipai/paperclip",
+        "url": "https://github.com/paperclipai/paperclip",
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "4529dfb77f2fe2716be18c7e49d8b0f10f775e64",
+        "assessed_at": "2026-11-11"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "the two selected files under server/src/services/; nothing else in the repository",
+        "notice": "Keep the copyright and permission notice; LICENSES/paperclip-MIT.txt carries it and the copied file points to it.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/paperclipai/paperclip/blob/4529dfb77f2fe2716be18c7e49d8b0f10f775e64/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "adopted_code",
+        "rationale": "Owner decision 2026-11-11: take the code and place it where it belongs. The Vaxel read only the Retry-After header; a provider that states its reset in the error text instead left the connection waiting a blind hour. The two dependency-free files read that wording; recovery.ts bounds what is accepted."
+      },
+      "integration_status": "integrated_main",
+      "reuse_units": [
+        {
+          "upstream_path": "server/src/services/provider-quota-reset.ts",
+          "fingerprint_sha256": "5de10425cc3639c00f64161ac914ad3302ed77a08d98ee746659cd3992ea7f6b",
+          "mode": "copy_with_attribution",
+          "intended_value": "Read a provider's stated quota reset (clock or calendar date, optional time zone) from its error text.",
+          "target_paths": [
+            "supabase/functions/vaxel/provider_quota_reset.ts"
+          ]
+        },
+        {
+          "upstream_path": "server/src/services/provider-retry-after.ts",
+          "fingerprint_sha256": "17f966eeb322147e56c1c97071f608d6412c744970bdc42ff4ef5af8c6a63bd9",
+          "mode": "copy_with_attribution",
+          "intended_value": "A Retry-After reading capped at 24 hours; recovery.ts uses it for the one same-route retry after a short rate limit.",
+          "target_paths": [
+            "supabase/functions/vaxel/provider_quota_reset.ts"
+          ]
+        }
+      ],
+      "risks": [
+        "The wording the parser reads comes from subscription CLI messages; raw API error bodies may rarely carry it, so the gain is unmeasured.",
+        "A misread reset delays the next connection probe; recovery.ts accepts a text reset only when it lies ahead and within eight days.",
+        "The change reaches production only when the vaxel edge function is deployed, which is a separate owner-gated step.",
+        "Merged code is not runtime proof: no provider response with this wording has been observed in Zeus."
+      ],
+      "overlap": [
+        "supabase/functions/vaxel/recovery.ts providerResetAt already reads the Retry-After header and still does so first.",
+        "supabase/migrations/273_modellanslutning_aterprov.sql already stores provider_reset_at and adds the one-minute margin."
+      ],
+      "do_not_take": [
+        "The heartbeat engine, scheduler, budgets, adapters, approvals and skills subsystem: Zeus has its own, and importing them would be a second platform.",
+        "heartbeat/provider-limit-wait.ts: coupled to paperclip's run model."
+      ],
+      "evidence": [
+        "supabase/functions/vaxel/provider_quota_reset.ts",
+        "supabase/functions/vaxel/provider_quota_reset_test.ts",
+        "supabase/functions/vaxel/recovery.ts",
+        "tests/test_externa_skript.py",
+        "LICENSES/paperclip-MIT.txt"
       ]
     }
   ]
