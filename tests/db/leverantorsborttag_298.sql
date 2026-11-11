@@ -14,7 +14,10 @@ do $prov298$
 declare n int; nfel int;
 begin
   select count(*), count(*) filter (where ok is not true) into n, nfel from zeus_selftest_leverantorsborttag_298();
-  if n <> 8 or nfel > 0 then raise exception '298: % av % rader ok efter installation', n - nfel, n; end if;
+  if n <> 8 or nfel > 0 then
+    raise exception '298: % av % rader ok efter installation: %', n - nfel, n,
+      (select string_agg(test || ' — ' || coalesce(detalj, ''), ' | ') from zeus_selftest_leverantorsborttag_298() where ok is not true);
+  end if;
 end $prov298$;
 
 -- Omkörning av samma migration ändrar inget (kopian bevarar första före-tillståndet).
@@ -23,7 +26,7 @@ do $prov298b$
 declare n int; nfel int;
 begin
   select count(*), count(*) filter (where ok is not true) into n, nfel from zeus_selftest_leverantorsborttag_298();
-  if n <> 8 or nfel > 0 then raise exception '298: % av % rader ok efter omkörning', n - nfel, n; end if;
+  if n <> 8 or nfel > 0 then raise exception '298: % av % rader ok efter omkörning: %', n - nfel, n, (select string_agg(test, ' | ') from zeus_selftest_leverantorsborttag_298() where ok is not true); end if;
 end $prov298b$;
 
 -- Rollbacken: allt kommer tillbaka, spärrarna med, och kopian plockas bort.
@@ -65,7 +68,7 @@ do $prov298c$
 declare n int; nfel int;
 begin
   select count(*), count(*) filter (where ok is not true) into n, nfel from zeus_selftest_leverantorsborttag_298();
-  if n <> 8 or nfel > 0 then raise exception '298: % av % rader ok efter återapplicering', n - nfel, n; end if;
+  if n <> 8 or nfel > 0 then raise exception '298: % av % rader ok efter återapplicering: %', n - nfel, n, (select string_agg(test, ' | ') from zeus_selftest_leverantorsborttag_298() where ok is not true); end if;
 end $prov298c$;
 raise notice '298: idempotent, självtest 8/8 tre gånger, rollback återställer och historik orörd';
 rollback;

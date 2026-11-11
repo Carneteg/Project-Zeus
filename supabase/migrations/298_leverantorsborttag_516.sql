@@ -131,7 +131,9 @@ begin
   ok := not exists (select 1 from zeus_workspaces where tillatna_leverantorer && array['deepinfra', 'nebius']::text[]);
   detalj := case when ok then 'ok' else 'en arbetsyta tillåter fortfarande dem' end; return next;
 
-  -- 4. Spärrarna håller: varken leverantören eller nyckeltypen kan läggas tillbaka av misstag.
+  -- 4. Spärrarna håller: varken leverantören eller nyckeltypen kan läggas tillbaka av misstag,
+  --    men en kvarvarande nyckeltyp (stripe) går fortfarande att lägga. Samtliga NOT NULL-kolumner
+  --    fylls, så att det enda möjliga felet är spärren.
   msg := null;
   begin
     begin
@@ -141,15 +143,23 @@ begin
     end;
     if msg is null then
       begin
-        insert into zeus_secrets (workspace_id, kind, label) values ((select id from zeus_workspaces where slug = 'zeus'), 'glasser', 'x');
+        insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4)
+        values (gen_random_uuid(), (select id from zeus_workspaces where slug = 'zeus'), 'glasser', 'x', gen_random_uuid(), 'xxxx');
         msg := 'glasser kunde läggas tillbaka i zeus_secrets';
       exception when check_violation then null;
+      end;
+    end if;
+    if msg is null then
+      begin
+        insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4)
+        values (gen_random_uuid(), (select id from zeus_workspaces where slug = 'zeus'), 'stripe', 'x', gen_random_uuid(), 'xxxx');
+      exception when others then msg := 'en kvarvarande nyckeltyp (stripe) gick inte att lägga: ' || sqlerrm;
       end;
     end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := 'spärrarna nekar återinförande av deepinfra och glasser';
+  test := 'spärrarna nekar återinförande, kvarvarande nyckeltyper kan läggas';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 5. Ordningen i routingen är tät per klass (första valet är 1, inga hål).
@@ -161,13 +171,13 @@ begin
     where r.ordning <> r.forvantat);
   detalj := case when ok then 'ok' else 'det finns hål i ordningsföljden' end; return next;
 
-  -- 6. De övriga leverantörerna är orörda.
-  test := 'övriga leverantörer, priser och nyckeltyper finns kvar';
+  -- 6. De övriga leverantörerna är orörda. (Nycklar finns bara i drift, inte i en ren
+  --    replay; att en kvarvarande nyckeltyp kan läggas prövas i kontroll 4.)
+  test := 'övriga leverantörer, routing och priser finns kvar';
   ok := (select count(*) from zeus_providers where id in ('anthropic', 'openai', 'gemini_aistudio', 'gemini_vertex_eu',
                                                           'moonshot', 'mistral', 'jev', 'deepseek', 'xiaomi_mimo')) = 9
     and exists (select 1 from zeus_routing where provider = 'anthropic')
-    and exists (select 1 from zeus_model_prices where provider = 'anthropic')
-    and exists (select 1 from zeus_secrets where kind in ('stripe', 'github', 'supabase', 'vercel'));
+    and exists (select 1 from zeus_model_prices where provider = 'anthropic');
   detalj := case when ok then 'ok' else 'något annat saknas' end; return next;
 
   -- 7. Återställningskopian har allt som togs bort plus hela ordningsläget (krävs av rollbacken).
