@@ -6,6 +6,7 @@
 > Claude Codes motpartsgranskning och slut-CI återstår före merge/drift.
 > [Prov, risk och blockerare](docs/reviews/BUDGETFIXTUR-285-2026-11-11.md).
 
+> **Startväg för kvittona, 287 (ej i drift):** en byggväg som bara saknar ett färskt kvitto och inte har någon trafik får ett kontrollprov, så att den kan väljas igen. Det gäller både när Zeus bygger ett projekt och när den bygger sig själv. Ägarbeslut 11 november, steg K3 i [åtgärdsplanen](docs/granskning/ZEUS_ATGARDSPLAN.md). Kräver att molnet är på. [Prov, risk och införande](docs/reviews/STARTVAG-KVITTON-287-2026-11-11.md).
 
 > **Självtestisolering #673 återupptagen 11 november:** äldre kandidat jämförs med nuvarande 279/280 och produktionsdefinitioner. Alla kontrollfall bevaras; ingen installation påstås.
 

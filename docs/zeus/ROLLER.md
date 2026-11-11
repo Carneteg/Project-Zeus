@@ -12,10 +12,14 @@ Tobias ord 2026-11-11, ordagrant:
 
 > "Jag lät kimi titta på ett uppdrag och ge förslag på lösning men den är inte koordinator."
 
+Förtydligat samma dag:
+
+> "När jag ber dig bygga saker gällande Zeus, så bestämmer jag om jag använder codex eller claude. Men Zeus bestämmer vilken modell den använder av alla ai leverantörer när det gäller att bygga sig själv eller när denne bygger ett projekt"
+
 | Vem | Gör | Gör aldrig |
 |---|---|---|
 | Tobias, ägare | Sätter mål och budget. Beställer bygge genom att be Claude Code eller Codex. Ger de ja som alltid kräver ägaren: kostnader, nycklar och konton, C-listan och byte av bemanning | – |
-| Zeus, systemet | Koordinator. Äger uppdragen, både dem till modellerna i Växeln och dem till assistenterna. Väljer själv modell och leverantör för det den skickar ut, efter bevis | Markerar overifierat arbete som lyckat. Ändrar sina egna tak och spärrar |
+| Zeus, systemet | Koordinator. Äger uppdragen, både dem till modellerna i Växeln och dem till assistenterna. Väljer själv modell bland alla leverantörer, efter bevis, både när den bygger sig själv och när den bygger ett projekt | Markerar overifierat arbete som lyckat. Ändrar sina egna tak och spärrar. Väljer mellan Claude Code och Codex: det gör ägaren |
 | Claude Code | Bygger det ägaren ber Claude om. Kvalitetsgranskar Codex större jobb | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe |
 | Codex | Bygger det ägaren ber Codex om. Kvalitetsgranskar Claudes större jobb. Äger kön: #143 och `docs/zeus/LAGE.md` | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe. Delar ut uppdrag till andra |
 | Kimi och andra modeller i chatt | Ger förslag när ägaren ber om det | Har ingen stående roll. Är inte koordinator. Mergar och installerar inget |
@@ -26,7 +30,7 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 
 **Köägaren** ser till att varje uppdrag i #143 har en ägare och blir klart, för in kvitton i `docs/zeus/LAGE.md` och börjar varje pass med att läsa läget. Rött där går före allt annat. Köägaren fördelar inte arbete. Det gör ägaren, och på sikt Zeus.
 
-**Samma namn, två olika saker.** Claude Code och Codex är assistenter som bygger Zeus. Claude-, OpenAI- och Kimi-modellerna i Växeln är arbetare som Zeus anropar för projektens uppdrag. Vilka modeller som får arbete avgörs av prov, inte av listans ordning. Läget per modell den 11 november står i [åtgärdsplanen](../granskning/ZEUS_ATGARDSPLAN.md).
+**Samma namn, två olika saker.** Claude Code och Codex är assistenter som bygger Zeus när ägaren ber dem. Vem av dem som får ett jobb avgör ägaren, aldrig Zeus. Claude-, OpenAI-, Kimi- och övriga modeller i Växeln är arbetare som Zeus anropar, både när Zeus bygger ett projekt och när Zeus bygger sig själv. Där väljer Zeus modell bland alla leverantörer. Båda sorters bygge går samma väg i koden: arbetsytan `projekt`, klasserna `koda-liten` och `koda-stor` och samma rankning. Vilka modeller som får arbete avgörs av prov, inte av listans ordning. Läget per modell den 11 november står i [åtgärdsplanen](../granskning/ZEUS_ATGARDSPLAN.md).
 
 **Tills uppdragen till assistenterna ligger i Zeus** (steg Ä7 i åtgärdsplanen) gäller: ett uppdrag är det ägaren har bett en assistent om. Assistenten anmäler uppdraget och sitt skrivområde i #143 innan den skriver. En skrivare per fil.
 
