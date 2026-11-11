@@ -85,3 +85,15 @@ end $ordning295b$;
 
 drop function if exists zeus_selftest_leverantorsborttag_295();
 drop table if exists zeus_leverantorsborttag_295;
+
+-- 276:s självtest får tillbaka sin ursprungliga deepinfra-referens (leverantören finns igen).
+do $anropbar295b$
+declare d text;
+begin
+  if to_regprocedure('public.zeus_selftest_modellval_anropbar()') is not null then
+    d := pg_get_functiondef('zeus_selftest_modellval_anropbar()'::regprocedure);
+    if position('qodo' in d) > 0 and position('deepinfra' in d) = 0 then
+      execute replace(d, 'qodo', 'deepinfra');
+    end if;
+  end if;
+end $anropbar295b$;

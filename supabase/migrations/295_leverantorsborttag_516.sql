@@ -81,6 +81,27 @@ alter table zeus_secrets add constraint zeus_secrets_kind_check
                   'deepseek', 'xiaomi_mimo',
                   'stripe', 'github', 'supabase', 'instantly', 'vercel', 'qodo', 'annan'));
 
+-- 276:s självtest zeus_selftest_modellval_anropbar använde deepinfra som "leverantören utan
+-- anropsväg" och satte en deepinfra-nyckel i provet — det bryter mot den nya kind-spärren.
+-- Scenariot flyttas till den syntetiska nyckeltypen qodo (aldrig en modellväg): samma
+-- nekanden ("kan inte anropas av växeln"), samma utfall. Kroppen är 276:s, bara namnet bytt.
+do $anropbar295$
+declare d text;
+begin
+  if to_regprocedure('public.zeus_selftest_modellval_anropbar()') is null then
+    raise exception '295: 276:s zeus_selftest_modellval_anropbar saknas';
+  end if;
+  d := pg_get_functiondef('zeus_selftest_modellval_anropbar()'::regprocedure);
+  if position('deepinfra' in d) = 0 then
+    raise exception '295: oväntad version av zeus_selftest_modellval_anropbar (ingen deepinfra-referens)';
+  end if;
+  execute replace(d, 'deepinfra', 'qodo');
+  d := pg_get_functiondef('zeus_selftest_modellval_anropbar()'::regprocedure);
+  if position('deepinfra' in d) > 0 or position('qodo' in d) = 0 then
+    raise exception '295: ersättningen av anropbar-selftestet slog fel';
+  end if;
+end $anropbar295$;
+
 -- ================================================================ 4. självtest
 create or replace function zeus_selftest_leverantorsborttag_295()
 returns table (test text, ok boolean, detalj text)
