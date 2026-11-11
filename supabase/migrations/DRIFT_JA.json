@@ -221,6 +221,13 @@
       "citat": "okey, då tycker jag att vi tar oss an en etapp. och installerar de här 270, 271 och 285 är ännu inte installerade.",
       "kalla": "Tobias uttryckliga aktuella installationsorder i Codex-chatten. Avgränsad till oförändrad mergad SQL270 med nedanstående SHA256. Detta registrerar beslutet men påstår ingen genomförd installation. Main-, gransknings-, Supabase-native-, återställnings-, torrkörnings-, efterprovs-, hash/DDL- och advisorgrindar kvarstår. Driftpaket/självtest saknas ännu för270; inget kringgående via alternativ installväg. 285 ska föregå271 på grund av dess budgetfixtur.",
       "sql_sha256": "fa8319fa453c049271cd4cbb15b22cbc32079e4f4e8dfd750dc4cea1ee41ba7e"
+    },
+    "287": {
+      "datum": "2026-11-11",
+      "citat": "hur kan 555, 556 och 736 vara öppna? pusha och merga och driftsätt dem\njag menar 734",
+      "kalla": "Tobias aktuella uttryckliga merge-/driftorder för734, förtydligad från736. Avgränsad till oförändrad SQL287 med denna hash. Native-/rollback-/slut-CI-, gransknings-, torrkörnings-, efterprovs- och advisorgrindar består. Inget ja till att kringgå säkerhets- eller modellbudgetgrindar. Installationen ändrar inte molnflaggan; verklig provtrafik kräver att K2 tillåter molnstart. Ingen installation påstås av denna post.",
+      "sql_sha256": "e06ede7155e0505d4ed8c99cffb0607aadd3d8f5a6852dc6bd406e380c3977e2",
+      "rollback_sha256": "b4eb4873b1450b2a71bb2219e3a0130622c4f3de4372a3f7b3a27e630ff02ff1"
     }
   },
   "readback_environment_audit": {
