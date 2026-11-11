@@ -1,10 +1,12 @@
 # Project Zeus
 
-> **Projektimportens nattprov, 282 mergad / inväntar DRIFT_JA:** den positiva
+> **Självtestisolering #673 återupptagen 11 november:** äldre kandidat jämförs med nuvarande 279/280 och produktionsdefinitioner. Alla kontrollfall bevaras; ingen installation påstås.
+
+> **Projektimportens nattprov, 282 mergad / DRIFT_JA bekräftat:** den positiva
 > 500-kronorsfixturen anpassas till provpopulationens befintliga budgetsumma.
 > Produktionens tak/grind, de 22 testnamnen och 265-wrappern bevaras.
 > [Prov, risk och införande](docs/reviews/PROJEKTIMPORT-282-2026-11-10.md).
-> #703 är mergad som 73e2f66. SQL-koden är inte installerad; eget hashbundet DRIFT_JA återstår.
+> #703 är mergad som 73e2f66. SQL-koden är inte installerad; Tobias har bekräftat separat DRIFT_JA 11 november. Ordinarie driftprov återstår.
 > Produktion och nästa verkliga natt är ännu inte verifierade.
 >
 > **Audit, 283 i drift / veckopunkt 4:** externa rapporter får en separat

@@ -12,6 +12,10 @@ Ingen automatisk klassning. Grindarna är fyra:
 1. **Listan:** numret står i `supabase/migrations/DRIFT_JA.json`, med Tobias citat och datum. `forbered` vägrar
    ett nummer som inte står där, och `kor` läser listan igen från samma checkout (`github.sha`). Filen ligger under
    `supabase/migrations/`, så den är C-listad och bara Tobias ändrar den. Det är "Tobias ja per migration" i repot.
+   **Ägarbeslut 2026-11-11 ("Zeus avgör lågrisk själv"):** för en lågriskmigrering (BK-A, se
+   [ROLLER.md](ROLLER.md)) för byggaren själv in posten, med datum, det citatet och som källa PR:en och, för ett
+   större jobb, granskarens kvitto. En PR som bara för in en sådan post och raden i `STATUS.json` räknas som
+   lågrisk. Migrationer på C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver som förut Tobias eget ja.
    Listan har nu 237, 243, 247, 248, 249, 250, 251, 252 och 253, med Tobias ja i chatten 2026-11-06 (för 237, 247,
    248 och 250 återgivet av koordinatorn). Fältet `beslut_utan_vantan` bär beslutet från 2026-11-07 att en körning
    inte väntar på ett godkännande i GitHub.

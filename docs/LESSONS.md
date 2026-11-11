@@ -1,5 +1,24 @@
 # Lessons ledger
 
+2026-11-11, stillestånd (Claude, granskning och åtgärdsplan): en avstängning utan
+orsak, sluttid och ägare blir ett tyst stillestånd; molnet stod av över ett dygn
+utan larm. Kräv alla tre och visa läget där ägaren ser det. En ändring i två
+delar (databas och Växel) är inte klar förrän båda är i drift. Driftsätt aldrig
+en Växel med nytt urval innan kvittona finns och utan brytare: då når inget anrop
+en leverantör och inget prov kan låsa upp det. Källa: docs/granskning/ZEUS_GRANSKNING.md
+(B01–B04) och docs/granskning/ZEUS_ATGARDSPLAN.md.
+2026-11-11, roller: docs/zeus/ROLLER.md är enda rollbeskrivningen. En modell som
+har fått titta på ett uppdrag är inte bemannad. Läs bemanningen där innan en PR
+öppnas, och följ inte äldre rolltexter i andra dokument. Källa: ägarbeslut
+2026-11-11; #726.
+2026-11-11, underlag: leta i stängda PR:er innan ett styrande dokument förklaras
+saknat; planen från 26 oktober låg i #248. Låt en fristående planerare pröva en
+plans ordning mot koden innan den läggs fram; den fann tre fel i utkastet.
+2026-11-11, självtester: ett nattest som förutsätter driftens läge slår fel när
+läget ändras. "mingles nyckel lästes för aurefold" förutsätter att Aurefold
+saknar egen nyckel (038:1340–1358), och 226 vägrar köra med molnet på
+(279:1301–1313). Avgör om testet eller skyddet är fel innan något rättas.
+
 2026-11-10, projektimport 282: bind fixturrättningar till den installerade
 delegatens källhash, inte bara en historisk migrationsfil. Prova positivt exakt
 utrymme separat från tak-/summanekningar och mutera runtimegrinden så att en
@@ -802,6 +821,10 @@ Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant 
 - PostgREST översätter no_data_found/P0002 till HTTP 500. Verifiera det exakta SQLSTATE-svaret vid negativa HTTP-prov; acceptera aldrig ett godtyckligt 500 som bevis på behörighetsisolering. Katalogprov och lyckade positiva läsningar ersätter inte parameterproven efter det första avslaget.
 - GitHub-repos skapade efter 2026-07-15 använder oföränderliga owner-/repo-ID:n i OIDC-subject. Matcha dokumenterade exakta former mot faktiska signerade claims och bevara separata ID-, workflow-, miljö- och main-grindar. Godkända 401-rökprov är inte bevis för att ett giltigt workflow kan läsa; kräv faktisk positiv OIDC-läsning.
 
+### 2026-11-09 — befolkad dagsbaslinje och senare självtestkontrakt
+
+- Ett självtest som stänger gamla ärenden kan ändå kollidera med dagens signatur:261:s svep skapar avsiktligt högst en dagsrapport även när en tidigare rad är stängd. Isolera signaturen endast inne i befintligt rollbackfall; bevisa tom/öppen/stängd baslinje, samma nattfel före rättning och helradsparitet efter varje körning.
+- En äldre kopierad självtestkropp får inte skriva över senare migrationskontrakt. Bevara269:s beslutade261-anpassning och prova271 både på aktuell261/266 och på hela main-kedjan. DDL-vaktens mutationsloggar hör till uppställningens snapshot, inte till det anropade testets effekter. Ingen borttagen assertion eller budgetändring.
 
 
 ### 2026-11-09 — Separera HTTP-diagnos från behörighetsantagande
@@ -883,3 +906,11 @@ Kontrollera molnkvittot innan en pausad task utlovas kunna återupptas: omgång 
 ### 2026-11-10: prova hela självtestbatchens tid
 
 Fem gröna sviter i en liten provgren är inte ett tidsbevis för en gemensam DO-sats på produktionshistorik.279 stoppades vid serverns120sekunder efter verifierad278. Reproducera med representativ storlek och mät varje hel svit. Paketstyrd delning till separata rollback-anrop bevarar alla assertioner, transaktionsvakter och tidsgränser. Kräv full katalog-/dataparitet efter både misslyckat och godkänt prov. Se279-PERFORMANCE-protokollet; inga historiska migrationer ändrades.
+
+### 2026-11-11 — återuppta äldre självtest-PR mot faktisk drift
+
+En senare migration kan äga fler självtestkroppar än dess huvudfunktion:
+279/280 ändrar226,227,229 och lägger modellbevis i261. Jämför alla berörda
+pg_proc-kroppar och metadata mot verklig drift innan en äldre kopia införs.
+Behåll senare funktioner och historiska regressioner. Versionsvakten ska
+stoppa okänd bas; lägg bara till exakt verifierade kanoniska föreversioner.
