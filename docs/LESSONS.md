@@ -828,6 +828,13 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
 
 ## Cockpitens samstämmighet (2026-11-07, Codex)
 
+- 2026-11-11, importer och idékort: 237 skapar en godkänd importidé med
+  project_id och kortets problem/import.repo, inte de åtta idéfälten. Läs
+  importer som projekt i Portfölj. Avgränsa idétrattens/Mottagets frågor före
+  validering, limit och exakt sidräkning; hitta inte på saknade idéfält eller
+  gör kontraktet svagare. Prova en blandad lista med riktig importform och
+  kontrollera också att ett trasigt vanligt idékort fortfarande ger källfel.
+  Källa: #143/6805103413 och 6805404969, 237:s zeus_projekt_importera.
 - Beräkna faktisk aktivitet per unikt uppdrag en gång och återanvänd objekten i
   karta, centrum och kort. Leverantör, modell, projekt och molnkörning är olika
   dimensioner, inte olika uppdrag. En global worker-puls är inte uppdragsbevis.

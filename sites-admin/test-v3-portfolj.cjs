@@ -55,13 +55,14 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, rpcFe
       limit(n) { q.limit = n; return k; },
       range(a, b) { q.range = [a, b]; return k; },
       eq(c, v) { q.filter.push(['eq', c, v]); return k; },
+      neq(c, v) { q.filter.push(['neq', c, v]); return k; },
       in(c, v) { q.filter.push(['in', c, v]); return k; },
       not(c, op, v) { q.filter.push(['notnull', c]); return k; },
       or(s) { q.filter.push(['or', s]); return k; },
       then(f, r) {
         fragorDb.push([tabell, q]);
         if (tabell === felTabell) return Promise.resolve({ data: null, error: { message: 'nej' } }).then(f, r);
-        const passar = (x) => q.filter.every(([op, c, v]) => op === 'in' ? v.includes(x[c]) : op === 'eq' ? x[c] === v : op === 'notnull' ? x[c] != null
+        const passar = (x) => q.filter.every(([op, c, v]) => op === 'in' ? v.includes(x[c]) : op === 'eq' ? x[c] === v : op === 'neq' ? x[c] !== v : op === 'notnull' ? x[c] != null
           : c.split(/,(?=\w+\.in\.)/).some((del) => { const m = /^(\w+)\.in\.\((.*)\)$/.exec(del); return m && m[2].split(',').includes(x[m[1]]); }));
         let rader = (data[tabell] || []).filter(passar);
         const totalt = rader.length;
@@ -89,6 +90,12 @@ const sektion = (h, id) => { const i = h.indexOf('id="ark-' + id + '"'); assert(
 (async () => {
   let s = setup(bas());
   for (const r of ['portfolj', 'byggkarta', 'arkiv']) assert.equal(typeof s.ctx.BYGGDA[r], 'function', r + ' är registrerad');
+
+  // Ett importprojekt har inte ett fullständigt idékort, men ska ligga kvar i projektportföljen.
+  const medImport = bas();
+  medImport.zeus_ide_status.push({ ...medImport.zeus_ide_status[0], ide_id: U(700), titel: 'Importerat projekt', kalla: 'import', status: 'godkand', project_id: A, kort: { problem: 'Befintligt projekt', import: { repo: 'https://github.com/Carneteg/importprov' } } });
+  const importer = setup(medImport); await importer.ctx.vyPortfolj();
+  assert(importer.h().includes('data-pf-projekt="' + A + '"') && !importer.h().includes('<b>Källa otillgänglig:</b> zeus_ide_status'), '237-importen visas som projekt och slår inte ut Portföljs Mottaget');
 
   // ---- Portfölj ----
   await s.ctx.vyPortfolj();

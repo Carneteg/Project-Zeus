@@ -51,6 +51,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, rpcFe
     const q = { filter: [], skriv: null, range: null };
     const k = {
       select() { return k; }, order() { return k; }, limit() { return k; },
+      neq(c, v) { q.filter.push(['neq', c, v]); return k; },
       range(a, b) { q.range = [a, b]; return k; },
       eq(c, v) { q.filter.push(['eq', c, v]); return k; },
       like(c, v) { q.filter.push(['like', c, v]); return k; },
@@ -58,7 +59,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, rpcFe
       then(f, r) {
         anrop.push(['las', tabell]);
         if (tabell === felTabell) return Promise.resolve({ data: null, error: { message: 'nej' } }).then(f, r);
-        const passar = (x) => q.filter.every(([op, c, v]) => op === 'like' ? String(x[c]).startsWith(v.replace(/%$/, '')) : x[c] === v);
+        const passar = (x) => q.filter.every(([op, c, v]) => op === 'like' ? String(x[c]).startsWith(v.replace(/%$/, '')) : op === 'neq' ? x[c] !== v : x[c] === v);
         let rader = (data[tabell] || []).filter(passar);
         if (q.skriv) { anrop.push(['update', tabell, q.skriv, q.filter]); rader = rader.map((x) => ({ ...x, ...q.skriv })); }
         const count = rader.length;
@@ -161,6 +162,19 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert(h.includes('Licens: MIT') && h.includes('högsta antalet ronder (3) är nått') && !h.includes('data-ide-form="research"'), 'github-kort och tak för ronder');
 
   // Okända källor är okända, inte tomma.
+  // 237 skapar ett projekt med ett kort som bara har problem och import.repo.
+  // Det är ingen ny idé och ska inte slå ut de vanliga idékorten.
+  const medImport = bas();
+  medImport.zeus_ide_status.push(ide(700, { titel: 'Importerat projekt', kalla: 'import', status: 'godkand', project_id: U(50), kort: { problem: 'Ett befintligt projekt', import: { repo: 'https://github.com/Carneteg/importprov' } } }));
+  s = setup(medImport); await s.ctx.vy(); h = s.h();
+  assert(h.includes('data-ide-valj="' + U(1) + '"'), 'en riktig237-import får inte underkänna de vanliga idéerna');
+  await s.ctx.flik('godkand'); h = s.h();
+  assert(h.includes('data-ide-valj="' + U(4) + '"') && !h.includes('Importerat projekt'), 'vanliga godkända idéer finns kvar, importprojekt läses i Portfölj');
+  const trasigtKort = bas();
+  trasigtKort.zeus_ide_status[0].kort = { problem: 'Ofullständig vanlig idé' };
+  s = setup(trasigtKort); await s.ctx.vy();
+  assert(s.h().includes('En idé följer inte kontraktet'), 'en vanlig idé utan de obligatoriska fälten nekas fortfarande');
+
   s = setup(bas(), { felTabell: 'zeus_ide_status' }); await s.ctx.vy(); h = s.h();
   assert(h.includes('Idéerna kunde inte läsas') && h.includes('Inget visas som OK') && !h.includes('data-ide-flik') && !h.includes('Inga idéer väntar'), 'okända idéer');
   assert(h.includes('disabled>Skicka idékortet') && h.includes('disabled>Ladda upp och analysera'), 'inga skrivningar utan lästa idéer');
