@@ -3,7 +3,7 @@
   "source_main": "e9bf5ef",
   "function": "public.zeus_selftest_byggorder_budget_229()",
   "before_body_md5": "7b2e648659def1561ee6eb04762298e5",
-  "installed_body_md5": "ab6d876ad67475171b163f0f67eba180",
+  "installed_body_md5": "0f54ee63d8e72390069461cbdc9f06f9",
   "before_metadata": [
     "postgres",
     "{postgres=X/postgres}",

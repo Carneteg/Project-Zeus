@@ -24,8 +24,8 @@ declare
  target_name text:='280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak';
 begin
  foreach population in array array['factory','mimo','gemini','both','prior_usage','old_mimo','old_gemini',
-   'cap_always_allow','cap_always_deny','own_skip_cap','missing_negative_cost'] loop
-  expected_bad:=population in ('old_mimo','old_gemini','cap_always_allow','cap_always_deny','own_skip_cap','missing_negative_cost');
+   'cap_always_allow','cap_always_deny','own_skip_cap','missing_negative_cost','missing_fixture_rollback'] loop
+  expected_bad:=population in ('old_mimo','old_gemini','cap_always_allow','cap_always_deny','own_skip_cap','missing_negative_cost','missing_fixture_rollback');
   base_rows:=pg_temp.snapshot285();
   select jsonb_object_agg(p.oid::regprocedure::text,jsonb_build_array(pg_get_functiondef(p.oid),p.proacl::text,p.proconfig,p.prosecdef,pg_get_userbyid(p.proowner)))
    into before_catalog from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public';
@@ -63,6 +63,11 @@ begin
     if (length(variant)-length(replace(variant,'update zeus_vaxel_log set kostnad_sek=kostnad_sek+0.01 where id=fixture_log;','')))
        /length('update zeus_vaxel_log set kostnad_sek=kostnad_sek+0.01 where id=fixture_log;')<>1 then raise exception '285: mutant saknar ett öreskostnadsmål';end if;
     execute replace(variant,'update zeus_vaxel_log set kostnad_sek=kostnad_sek+0.01 where id=fixture_log;','-- QA-mutation: den negativa kostnaden utelämnas');
+   elsif population='missing_fixture_rollback' then
+    variant:=pg_get_functiondef('public.zeus_selftest_byggorder_budget_229()'::regprocedure);
+    if (length(variant)-length(replace(variant,'raise exception using errcode=''P0285'',message=''285_monthly_fixture_expected_rollback'';','')))
+       /length('raise exception using errcode=''P0285'',message=''285_monthly_fixture_expected_rollback'';')<>1 then raise exception '285: mutant saknar ett rollbackmål';end if;
+    execute replace(variant,'raise exception using errcode=''P0285'',message=''285_monthly_fixture_expected_rollback'';','-- QA-mutation: budgetfallet rullas inte tillbaka');
    end if;
    -- DDL-loggar och syntetisk population tillhör uppställningen; självtestet ska lämna även dem oförändrade.
    before_rows:=pg_temp.snapshot285();
@@ -73,17 +78,18 @@ begin
       coalesce(bool_or(x->>'test'=target_name and (x->>'ok')::boolean is not true),false)
     into n,k,names,target_bad from jsonb_array_elements(rows285) with ordinality t(x,ord);
    if reference_names is null then reference_names:=names;end if;
-   if population='missing_negative_cost' then
+   if population in ('missing_negative_cost','missing_fixture_rollback') then
     -- Avsiktligt ogiltig uppställning ska avbrytas av den nya fixturvakten före fallkörningen.
     if n<>1 or k<>0 or not exists(select 1 from jsonb_array_elements(rows285) x
-       where x->>'detalj' like '%285: den negativa uppställningen ligger inte ett öre över månadstaket%') then
+       where (population='missing_negative_cost' and x->>'detalj' like '%285: den negativa uppställningen ligger inte ett öre över månadstaket%')
+          or (population='missing_fixture_rollback' and x->>'detalj' like '%285: budgetfallet lämnade syntetiska rader före nästa testfall%')) then
       raise exception '285: ogiltig negativ uppställning stoppades inte uttryckligen: %',rows285;end if;
    elsif n<>26 or names is distinct from reference_names or exists(select 1 from unnest(names) x where nullif(btrim(x),'') is null) then
     raise exception '285: % ändrade de 26 testfallen: %',population,n;end if;
    for r in select * from jsonb_to_recordset(rows285) x(test text,ok boolean,detalj text) where ok is not true loop
     raise notice '285 population=% expected_failure=% test=% ok=false detalj=%',population,expected_bad,r.test,r.detalj;
    end loop;
-   if (not expected_bad and k<>26) or (expected_bad and population<>'missing_negative_cost' and not target_bad) then
+   if (not expected_bad and k<>26) or (expected_bad and population not in ('missing_negative_cost','missing_fixture_rollback') and not target_bad) then
     raise exception '285: % gav %/26, target_bad=%, raw=%',population,k,target_bad,rows285;
    end if;
    raise exception using errcode='P0285',message='285_population_expected_rollback';

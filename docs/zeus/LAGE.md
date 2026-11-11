@@ -7,10 +7,12 @@ klarlagd i [#143/6792242990](https://github.com/Carneteg/Project-Zeus/issues/143
 1 kr är inte uttömt för modeller som kostar 0,40 eller 0,92 kr med ingen
 förbrukning. Nya 285 använder en ny syntetisk arbetsyta/reservation i den
 befintliga 229/280-sviten, med alla 26 fall kvar. Exakt tak ska tillåtas;
-ett öre över ska nekas. Alla runtimefunktioner och rättigheter bevaras.
+ett öre över ska nekas. Budgetfallet återställer sina egna rader omedelbart
+före nästa fall; borttagen återställning fångas av ett negativt kontrollprov.
+Alla runtimefunktioner och rättigheter bevaras.
 [Risk/prov/överlämning](../reviews/BUDGETFIXTUR-285-2026-11-11.md).
 
-SQL 285 SHA256 `663ab3031fbda7dffce91bf4ea5cf13601833fc00d0ac4f186a28e7d502fabf8`.
+SQL 285 SHA256 `f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d`.
 BK-A-mandatet registreras enligt #727, men inga införandegrindar passeras
 av registreringen: Claude Code ska granska exakt slutversion före merge/drift.
 Lokala katalog-, omkörnings-, återställnings- och populations-/mutationsprov

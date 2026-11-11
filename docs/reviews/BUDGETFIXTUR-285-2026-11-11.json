@@ -1,14 +1,38 @@
 {
   "date": "2026-11-11",
   "source_main": "e9bf5ef",
-  "sql285_sha256": "663ab3031fbda7dffce91bf4ea5cf13601833fc00d0ac4f186a28e7d502fabf8",
+  "sql285_sha256": "f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d",
   "approved_sql271_sha256": "ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e",
-  "after_body_md5": "ab6d876ad67475171b163f0f67eba180",
+  "after_body_md5": "0f54ee63d8e72390069461cbdc9f06f9",
   "local_postgres16": {
     "network": "none",
     "population_results": {
+      "factory": {
+        "passed": 26,
+        "total": 26
+      },
+      "mimo": {
+        "passed": 26,
+        "total": 26
+      },
+      "gemini": {
+        "passed": 26,
+        "total": 26
+      },
       "both": {
         "passed": 26,
+        "total": 26
+      },
+      "prior_usage": {
+        "passed": 26,
+        "total": 26
+      },
+      "old_mimo": {
+        "passed": 25,
+        "total": 26
+      },
+      "old_gemini": {
+        "passed": 25,
         "total": 26
       },
       "cap_always_allow": {
@@ -19,37 +43,17 @@
         "passed": 20,
         "total": 26
       },
-      "factory": {
-        "passed": 26,
-        "total": 26
-      },
-      "gemini": {
-        "passed": 26,
-        "total": 26
-      },
-      "mimo": {
-        "passed": 26,
+      "own_skip_cap": {
+        "passed": 25,
         "total": 26
       },
       "missing_negative_cost": {
         "passed": 0,
         "total": 1
       },
-      "old_gemini": {
-        "passed": 25,
-        "total": 26
-      },
-      "old_mimo": {
-        "passed": 25,
-        "total": 26
-      },
-      "own_skip_cap": {
-        "passed": 25,
-        "total": 26
-      },
-      "prior_usage": {
-        "passed": 26,
-        "total": 26
+      "missing_fixture_rollback": {
+        "passed": 0,
+        "total": 1
       }
     },
     "all_non_ok_rows": [
@@ -63,16 +67,18 @@
       "285 population=cap_always_deny expected_failure=t test=(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja ok=false detalj=hindret för omförsöket loggades inte",
       "285 population=cap_always_deny expected_failure=t test=280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak ok=false detalj=285: ett modellval exakt på månadstaket nekades",
       "285 population=own_skip_cap expected_failure=t test=280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak ok=false detalj=280: monthly model cap was bypassed by own choice {\"cap\": 1, \"used\": 0.61, \"model\": \"mimo-v2.6-pro\", \"forecast\": 0.40, \"provider\": \"xiaomi_mimo\", \"own_choice\": {\"egen\": true, \"niva\": 2, \"model\": \"mimo-v2.6-pro\", \"prognos\": 0.40, \"provider\": \"xiaomi_mimo\", \"per_godkand\": 0.40}, \"within_cap\": false}",
-      "285 population=missing_negative_cost expected_failure=t test=uppställning ok=false detalj=285: den negativa uppställningen ligger inte ett öre över månadstaket"
+      "285 population=missing_negative_cost expected_failure=t test=uppställning ok=false detalj=285: den negativa uppställningen ligger inte ett öre över månadstaket",
+      "285 population=missing_fixture_rollback expected_failure=t test=uppställning ok=false detalj=285: budgetfallet lämnade syntetiska rader före nästa testfall"
     ],
-    "raw_log_sha256": "34195c5ac9b47f6d971cbd29abfb8f461d100e2f10ad02fce444c1957959a087",
+    "raw_log_sha256": "d13be1d619de183617141cd45746ef8003ac2396c0f44f4ba186f3fe4918a4d0",
     "catalog_idempotence_explicit_restore": "passed",
     "public_vault_rows_and_public_function_catalog_rollback": "passed for each population",
-    "note": "10 populations execute all26 cases each. A separate deliberately invalid fixture is stopped before cases and returns its1 expected setup failure; no historical test was removed.",
+    "note": "10 populations execute all26 cases each. Two deliberately invalid fixtures are stopped before cases with1 expected setup failure each; all historical cases retained.",
     "full_selftest_chain_exit_code": 0,
-    "full_selftest_log_sha256": "87b468c93fba1b28e3b1554a6adc9883cbb3b080e799a6b10e22fe7dc1642594",
-    "full_chain_installed_285_body_md5": "ab6d876ad67475171b163f0f67eba180",
-    "targeted_python_tests": 106
+    "full_selftest_log_sha256": "0f2f8d2f510ab6fa68adb750e7a90972e390e66d722f3de3036cedcbb7cbcbe8",
+    "full_chain_installed_285_body_md5": "0f54ee63d8e72390069461cbdc9f06f9",
+    "targeted_python_tests": 106,
+    "full_selftest_script_sha256": "32d6020dc6cdabed811360c731bb1e59fd10c7874e4a588215bf01ccab2c428e"
   },
   "native_supabase": {
     "status": "blocked_before_existing_273",
@@ -94,5 +100,11 @@
   "github_ci": {
     "status": "not_run",
     "reason": "Three open PRs726/730/731; no fourth PR created. Kontrakt triggers only main-push or pull_request."
+  },
+  "production_readonly": {
+    "checked_at": "2026-11-11 11:55:26.338482+00",
+    "sql271_installed": false,
+    "sql285_installed": false,
+    "body229_md5": "7b2e648659def1561ee6eb04762298e5"
   }
 }

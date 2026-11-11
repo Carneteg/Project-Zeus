@@ -27,7 +27,9 @@ fall bevaras. Den gamla negativa kontrollen stärks med en positiv gräns:
    `zeus_modell_inom_tak` och `zeus_byggorder_egen_modell` ska tillåta valet.
 4. Ett öre läggs till på samma nya reservation. Båda funktionerna ska nu
    neka valet. Exakta summeringar kontrolleras före respektive anrop.
-5. Den vanliga självtest-rollbacken återställer all uppställning.
+5. Budgetfallet rullar omedelbart tillbaka sin egen arbetsyta, reservation
+   och modellbudget. En uttrycklig kontroll kräver att provraderna är borta
+   innan nästa fall körs. Den vanliga självtest-rollbacken återställer resten.
 
 Prognosvakten 0–100 kr verifierar den befintliga testkontextens orderbudget
 på 100 kr. Det är ingen ny runtimegräns. NaN/oändliga/ogiltiga uppställningar
@@ -51,9 +53,9 @@ SQL271:s godkända SHA256 är oförändrad:
 - Tre runtime-mutanter: takkontrollen alltid tillåtande, alltid nekande,
   samt eget-val-funktionen utan månadstak. Alla måste fångas av samma
   budgetfall. Varje icke-ok-rad loggas med namn och detalj.
-- En separat avsiktligt ogiltig fixtur saknar det negativa öret. Den ska
-  stoppas före fallkörningen med ett uttryckligt uppställningsfel. Dess
-  enda felrad är ingen ersättning för de 26 fallen i giltiga uppställningar.
+- Två avsiktligt ogiltiga fixturer saknar det negativa öret respektive
+  budgetfallets egen rollback. Var och en ska stoppas före fallkörningen
+  med en uttrycklig felrad. De ersätter inga av de 26 giltiga testfallen.
 - Alla public/vault-bastabellers radfingeravtryck och hela funktionskatalogen
   jämförs efter varje rollback. Sekvensräknare ingår inte i radpariteten.
 
@@ -80,12 +82,12 @@ inte i detta uppdrag.
 - Hela `tests/db/selftest.sh` med Postgres 16 och nätet avstängt: exit 0,
   inklusive alla bevarade historiska prov, nya 285, kombinationen med 271:s
   168 fall och nattkedjan. Inget produktions-/nativeutfall härleds från detta.
-- Installerad kropp i den lokala slutkedjan: `ab6d876ad67475171b163f0f67eba180`.
+- Installerad kropp i den lokala slutkedjan: `0f54ee63d8e72390069461cbdc9f06f9`.
 - Fem giltiga populationer ger 26/26 var. Gamla fixturen ger 25/26 i båda
   billiga populationerna. Bypass-mutanterna ger 25/26 respektive25/26;
   alltid-nekande budgetvakt ger 20/26 och fångas även av det positiva gränsfallet.
-- Ogiltig negativ uppställning stoppas uttryckligen med sin enda felrad
-  före fallkörningen. Alla 11 icke-ok-rader från kontrollproven loggas med detalj.
+- Båda ogiltiga uppställningarna stoppas uttryckligen med varsin felrad
+  före fallkörningen. Alla 12 icke-ok-rader från kontrollproven loggas med detalj.
 
 [Maskinunderlag och alla negativa rader](BUDGETFIXTUR-285-2026-11-11.json).
 
