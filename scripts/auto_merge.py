@@ -497,9 +497,11 @@ def hantera(gh, skriv, zeus, k, gren):
         return MERGAD + _efter_merge(zeus, am, k, nr, head, svar["sha"])
     # Läs PR:en igen innan beslutet återgår: mergen kan ha gått igenom trots ett fel i svaret.
     code2, nu_pr = gh.get("/pulls/%d" % nr)
-    if code2 == 200 and isinstance(nu_pr, dict) and nu_pr.get("merged") \
-            and v.SHA.fullmatch(str(nu_pr.get("merge_commit_sha"))):
-        return MERGAD + _efter_merge(zeus, am, k, nr, head, nu_pr["merge_commit_sha"])
+    if code2 == 200 and isinstance(nu_pr, dict) and nu_pr.get("merged"):
+        bevis = _mergebelagg(nu_pr, nr, head)
+        if bevis is None:
+            return "#%d: avvikande mergeidentitet; beslutet står kvar, inget auto-mergkvitto skrivs" % nr
+        return MERGAD + _efter_merge(zeus, am, k, nr, head, bevis["merge_sha"])
     if code2 != 200 or not isinstance(nu_pr, dict):
         return "#%d: mergens utfall är okänt (HTTP %s, sedan %s); beslutet står kvar och prövas nästa körning" % (
             nr, code, code2)
@@ -524,6 +526,14 @@ def _efter_merge(zeus, am, k, nr, head, merge_sha, redan=False):
     return "#%d auto-mergad som %s" % (nr, merge_sha[:7])
 
 
+def _mergebelagg(pr, nr, head):
+    """Återhämtning kräver faktisk merge av exakt beslutad kod i rätt repo."""
+    if v._head_repo(pr) != v.REPO:
+        return None
+    bevis = merge_vakt.merge_identity(pr, nr, pr.get("merge_commit_sha"))
+    return bevis if bevis is not None and bevis["head_sha"] == head else None
+
+
 def stada(gh, zeus, lage):
     """Ett beslut utan rapporterad merge (körningen avbröts): mergad PR rapporteras, annars återgår frågan."""
     ut = []
@@ -533,9 +543,13 @@ def stada(gh, zeus, lage):
         if code != 200 or not isinstance(pr, dict):
             ut.append("beslut %s: #%d kunde inte läsas (HTTP %s)" % (b["id"], nr, code))
             continue
-        if pr.get("merged") and v.SHA.fullmatch(str(pr.get("merge_commit_sha"))):
+        if pr.get("merged"):
+            bevis = _mergebelagg(pr, nr, b["head_sha"])
+            if bevis is None:
+                ut.append("beslut %s: #%d har avvikande mergeidentitet; inget auto-mergkvitto skrivs" % (b["id"], nr))
+                continue
             ut.append(_efter_merge(zeus, b["id"], {**b, "fraga": b["fraga"]}, nr, b["head_sha"],
-                                   pr["merge_commit_sha"], redan=True))
+                                   bevis["merge_sha"], redan=True))
         else:
             zeus.atergang(b["id"], "körningen avbröts före mergen")
             ut.append("beslut %s: #%d mergades inte; frågan väntar igen" % (b["id"], nr))

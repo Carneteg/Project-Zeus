@@ -506,7 +506,8 @@ class Skarpning(unittest.TestCase):
         # GitHub svarar fel men PR:en är mergad: mergen rapporteras, ingen återgång.
         z, gh = FakeZeus(), FakeGitHub(merge=(502, {"message": "Bad gateway"}))
         skriv = FakeGitHub(merge=(502, {"message": "Bad gateway"}))
-        laser = iter([pr(), pr(merged=True, state="closed", merge_commit_sha=MERGE)])
+        laser = iter([pr(), pr(merged=True, state="closed", merge_commit_sha=MERGE,
+                               merged_at="2026-11-11T14:00:00Z")])
         gh.get = lambda path, _g=gh.get: (200, next(laser)) if path == "/pulls/551" else _g(path)
         ut = am.hantera(gh, skriv, z, kandidat(), None)
         self.assertEqual(z.namn(), ["besluta", "mergad", "sjalv_mergad", "verkstall"])
@@ -671,12 +672,39 @@ class EfterMerge(unittest.TestCase):
     def test_avbrutet_beslut_rapporteras_eller_atergar(self):
         b = {"id": 42, "pr_nummer": 551, "fraga": "f1", "order_id": ORDER, "granskad_head": R, "head_sha": R}
         lage = {"beslutade": [b], "bevaka": []}
-        gh, z = FakeGitHub(pr(merged=True, state="closed", merge_commit_sha=MERGE)), FakeZeus()
+        gh, z = FakeGitHub(pr(merged=True, state="closed", merge_commit_sha=MERGE,
+                              merged_at="2026-11-11T14:00:00Z")), FakeZeus()
         am.stada(gh, z, lage)
         self.assertEqual(z.namn(), ["mergad", "sjalv_mergad", "verkstall"])
         gh, z = FakeGitHub(pr()), FakeZeus()
         am.stada(gh, z, lage)
         self.assertEqual(z.namn(), ["atergang"])
+
+    def test_annan_eller_ofullstandig_mergeidentitet_ger_inget_kvitto(self):
+        mutations = ({"head": {"sha": "c" * 40}},
+                     {"head": {"repo": {"full_name": "annan/repo"}}},
+                     {"number": 999}, {"base": {"ref": "annan"}},
+                     {"merged_at": None}, {"merged_at": "ogiltig"},
+                     {"merge_commit_sha": "ogiltig"})
+        for mutation in mutations:
+            with self.subTest(mutation=mutation):
+                actual = pr(merged=True, state="closed", merge_commit_sha=MERGE,
+                            merged_at="2026-11-11T14:00:00Z", **{
+                                k: v for k, v in mutation.items() if k not in ("merged_at", "merge_commit_sha")})
+                actual.update({k: v for k, v in mutation.items() if k in ("merged_at", "merge_commit_sha")})
+                b = dict(kandidat(), id=42, head_sha=R)
+                z, gh = FakeZeus(), FakeGitHub(actual)
+                result = am.stada(gh, z, {"beslutade": [b]})
+                self.assertEqual(z.anrop, [], result)
+                self.assertIn("avvikande mergeidentitet", result[0])
+                # Samma skydd även när PUT misslyckades och PR:en läses igen.
+                z, gh = FakeZeus(), FakeGitHub()
+                laser = iter([pr(), actual])
+                original = gh.get
+                gh.get = lambda path: (200, next(laser)) if path == "/pulls/551" else original(path)
+                result = am.hantera(gh, FakeGitHub(merge=(502, {})), z, kandidat(), None)
+                self.assertEqual(z.namn(), ["besluta"], result)
+                self.assertIn("avvikande mergeidentitet", result)
 
     def test_fore_236_gors_ingenting(self):
         z = FakeZeus(lage=None)
