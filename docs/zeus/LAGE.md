@@ -1,5 +1,23 @@
 # Läget och planen för Zeus
 
+## 292: avslutat är inte godkänt (punkt 4, Ä5) — 2026-11-11
+
+Ägarbeslut Tobias 2026-11-11. Ett uppdrag blir `completed` när körningen tar
+slut, oavsett omdöme. Migration 292 lägger två läsvyer: `zeus_uppdrag_utfall`
+(en rad per avslutat uppdrag med utfallet godkänd, underkänd, stoppad eller ej
+bedömd, läst ur byggordern, annars granskningen, annars försöket) och
+`zeus_leveranser_summering` (per arbetsyta). Kommandobryggans kort "Zeus egna
+uppdrag" visar omdömet per uppdrag och räknar godkända skilt från avslutade; går
+vyn inte att läsa står omdömet som okänt, aldrig som godkänt.
+
+Samma klassning körd som läsfråga mot drift i dag: 262 avslutade uppdrag, varav
+8 godkända, 10 underkända, 2 stoppade och 242 utan omdöme.
+
+**Inte gjort:** 292 är inte installerad (driftgrinden, Tobias ja). Lokalt har
+testdatabasen inga avslutade uppdrag, så självtestets radräkning (del 5–6) är
+bara prövad mot en tom mängd; klassningen (del 1–4) är prövad uttömmande.
+`zeus_projekt_forlopp.bygg_klara` räknar fortfarande avslutade byggen och är inte
+ändrad här.
 ## 270-provpaket byggt; native-ägarflöde fortfarande blockerat — 2026-11-11
 
 SQL270 är oförändrad. Tolv rollbackbundna driftkontroller ger12/12 iSupabase;

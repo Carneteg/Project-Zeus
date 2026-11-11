@@ -222,6 +222,12 @@
       "kalla": "Tobias uttryckliga aktuella installationsorder i Codex-chatten. Avgränsad till oförändrad mergad SQL270 med nedanstående SHA256. Detta registrerar beslutet men påstår ingen genomförd installation. Main-, gransknings-, Supabase-native-, återställnings-, torrkörnings-, efterprovs-, hash/DDL- och advisorgrindar kvarstår. Driftpaket/självtest saknas ännu för270; inget kringgående via alternativ installväg. 285 ska föregå271 på grund av dess budgetfixtur. Uppdatering: driftpaket med12rollbackbundna kontroller byggt; Supabase12/12, återställning/omkörning och negativa vakter gröna. Fullt native-ägarflöde ej verifierat: SQL-sessionbytet nekas och HTTP-provet proxyblockeras403. Slutgranskning/slut-CI och denna begränsning återstår; inget införande påstås.",
       "sql_sha256": "fa8319fa453c049271cd4cbb15b22cbc32079e4f4e8dfd750dc4cea1ee41ba7e",
       "rollback_query_sha256": "5ee6cfb2c99b19ff445fc7af9a2dd6b7238b56296838822e711e9179eb131df9"
+    },
+    "292": {
+      "datum": "2026-11-11",
+      "citat": "fortsätt med punkt 1, provbänken\nInstallera 292",
+      "kalla": "Tobias uttryckliga installationsorder i Claude Code-chatten 2026-11-11, efter att 292 redovisats som byggd och inte installerad. Avgränsad till oförändrad SQL292 med nedanstående SHA256: två läsvyer, en ren klassningsfunktion och ett självtest; inga tabeller, spärrar, tak, behörigheter eller larm ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "978f12b61040c40fe49a1f863e633c2f3f79a5c80ee223c42b70268de7244755"
     }
   },
   "readback_environment_audit": {

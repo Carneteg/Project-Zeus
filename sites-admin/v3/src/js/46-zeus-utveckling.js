@@ -29,7 +29,8 @@ const UTV_V3={
  eskArgs:@contract("rpc/zeus_eskalering_svara.args.schema.json"),
  eskSvar:@contract("rpc/zeus_eskalering_svara.response.schema.json"),
  byggArgs:@contract("rpc/zeus_bygguppdrag_skapa.args.schema.json"),
- byggSvar:@contract("rpc/zeus_bygguppdrag_skapa.response.schema.json")
+ byggSvar:@contract("rpc/zeus_bygguppdrag_skapa.response.schema.json"),
+ utfall:@contract("views/zeus_uppdrag_utfall.row.schema.json")
 };
 // schemaCheck prövar inte "not" och "exclusiveMinimum"; de läses här ur samma kontrakt.
 function utvKontraktExtra(s,args){
@@ -255,15 +256,25 @@ async function lasZeusUppdrag(){
  if(!d.every(t=>arUppdrag(t,ws)))throw new Error('Zeus uppdrag har oväntad form');
  return d;
 }
+// 292: avslutat är inte godkänt. Omdömet läses ur vyn zeus_uppdrag_utfall. Går vyn inte att läsa (till exempel
+// innan migration 292 är i drift) visas omdömet som okänt, aldrig som godkänt.
+const UTV_UTFALL={godkand:['Godkänt','projekt'],underkand:['Avslutat, underkänt','fel'],stoppad:['Avslutat, stoppat','fel'],ej_bedomd:['Avslutat, inget omdöme','']};
+async function lasZeusUtfall(){
+ const ws=await zeusWorkspaceId();if(!ws)throw new Error('Zeus arbetsyta kunde inte hittas');
+ return (await lasVy('zeus_uppdrag_utfall',UTV_V3.utfall,q=>q.eq('workspace_id',ws).order('completed_at',{ascending:false}).limit(500))).filter(u=>u.workspace_id===ws);
+}
 function ritaZeusUppdrag(d){
  if(d.uppdrag.fel)return kortFel('Zeus egna uppdrag',d.uppdrag.fel,'zeusUppdrag');
  const r=d.uppdrag.data,n=f=>r.filter(f).length;
+ const utf=d.utfall&&!d.utfall.fel&&Array.isArray(d.utfall.data)?new Map(d.utfall.data.map(u=>[u.task_id,u.utfall])):null;
+ const omdome=t=>t.status!=='completed'?null:!utf?['Avslutat, omdöme okänt','']:UTV_UTFALL[utf.get(t.id)]||UTV_UTFALL.ej_bedomd;
+ const godkanda=utf?n(t=>t.status==='completed'&&utf.get(t.id)==='godkand'):null;
  const rubrik=t=>{const g=String(t.goal||'Namnlöst uppdrag').trim(),a=Array.from(g);return a.length>120?a.slice(0,119).join('')+'…':g;};
  const chip=s=>s==='completed'||s==='done_test'?'projekt':s==='failed'?'fel':s==='waiting_approval'?'hog':UTV_AVBRYTBAR.includes(s)?'zeus':'';
- return '<section class="kort" id="zeusUppdrag"><h2>Zeus egna uppdrag</h2><p class="dampad">De 50 senaste uppdragen i Zeus arbetsyta: '+n(t=>['pending','claimed','running'].includes(t.status))+' pågår · '+n(t=>t.status==='waiting_approval')+' väntar på dig · '+n(t=>t.status==='completed')+' klara · '+n(t=>t.status==='failed')+' misslyckade. Projektens uppdrag syns i projektets arbetsrum.</p>'
+ return '<section class="kort" id="zeusUppdrag"><h2>Zeus egna uppdrag</h2><p class="dampad">De 50 senaste uppdragen i Zeus arbetsyta: '+n(t=>['pending','claimed','running'].includes(t.status))+' pågår · '+n(t=>t.status==='waiting_approval')+' väntar på dig · '+n(t=>t.status==='completed')+' avslutade'+(utf?', varav '+godkanda+' godkända':' (omdömena kunde inte läsas)')+' · '+n(t=>t.status==='failed')+' misslyckade. Projektens uppdrag syns i projektets arbetsrum.</p>'
   +(r.length?tabell('Zeus egna uppdrag',['Uppdrag','Läge','Kostnad','Skapat',''],r.map(t=>[
     '<b>'+esc(rubrik(t))+'</b><details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||'–')+'</p><p class="utv-text"><span class="dampad">'+(t.status==='failed'?'Fel':'Resultat')+':</span> '+esc(t.status==='failed'?t.error||t.result||'–':t.result||'–')+'</p><p class="dampad">Id <code>'+esc(t.id)+'</code>'+(t.i_felko?' · ligger i felkön (se Läge och drift)':'')+'</p></details>',
-    '<span class="chip '+chip(t.status)+'">'+esc(UTV_UPPDRAG_STATUS[t.status])+'</span>',
+    '<span class="chip '+(omdome(t)?omdome(t)[1]:chip(t.status))+'">'+esc(omdome(t)?omdome(t)[0]:UTV_UPPDRAG_STATUS[t.status])+'</span>',
     '<span class="num">'+kr(t.cost_sek)+'</span>',
     '<span class="dampad">'+esc(tid(t.created_at))+'</span>',
     UTV_AVBRYTBAR.includes(t.status)?'<button type="button" class="farlig" data-utv-avbryt="'+esc(t.id)+'">Avbryt</button>':''])):'<p class="dampad">Inga uppdrag i Zeus arbetsyta.</p>')
@@ -316,7 +327,7 @@ function ritaSystemhalsa(d){
 // ---- läsning och ritning ----
 async function lasUtveckling(){
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko]=await Promise.all([
+ const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko,utfall]=await Promise.all([
   del('zeus_arbetslage',UTV_V3.arbetslage,q=>q.order('ordning',{ascending:true}).limit(200)),
   las(async()=>(await lasVy('zeus_agarbeslut',UTV_V3.agarbeslut,q=>q.is('project_id',null).order('skapad_at',{ascending:false}).limit(100))).filter(r=>r.project_id==null)),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
@@ -331,9 +342,10 @@ async function lasUtveckling(){
   las(async()=>{const {data,error}=await sb.rpc('zeus_driftstatus');if(error||!giltigDriftstatus(data))throw new Error('Körstatus kunde inte verifieras');return data;}),
   del('zeus_selftest_logg',DRIFT_V3.sjalvtest,q=>q.order('kord_at',{ascending:false}).limit(300)),
   las(lasCeller),
-  las(lasBeslutsko)
+  las(lasBeslutsko),
+  las(lasZeusUtfall)
  ]);
- return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko};
+ return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko,utfall};
 }
 function ritaUtveckling(d){
  $('vy').innerHTML=ritaBygglogg(d)+ritaRadet(d)+ritaZeusUppdrag(d)+ritaUtveckla(d)+ritaAiArbete(d)+ritaSystemhalsa(d);
