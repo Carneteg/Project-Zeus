@@ -709,7 +709,7 @@ Deno.serve(async (req: Request) => {
           if (recoveryEnabled && (lastProviderFailure || status === 429 || status === 402 || status === 401 || status === 403)) {
             await db("rpc/zeus_modellanslutning_rapport", {method: "POST", body: JSON.stringify({
               p_anrop_id: anropId, p_reason: recoveryReason(status, data),
-              p_reset_at: providerResetAt(res.headers), p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
+              p_reset_at: providerResetAt(res.headers, Date.now(), data), p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
             })});
             if (recoveryProbe) await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
               body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false})});

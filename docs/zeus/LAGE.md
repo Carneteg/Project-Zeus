@@ -18,6 +18,44 @@ testdatabasen inga avslutade uppdrag, så självtestets radräkning (del 5–6) 
 bara prövad mot en tom mängd; klassningen (del 1–4) är prövad uttömmande.
 `zeus_projekt_forlopp.bygg_klara` räknar fortfarande avslutade byggen och är inte
 ändrad här.
+## Stoppet för nya funktioner hävt; extern kod införd (punkt 5 och 6) — 2026-11-11
+
+**Ägarbeslut (Tobias i chatten 2026-11-11):** "ok, häv stoppet helt och börja med
+punkt 5 och 6". Stoppet för nya Zeus-funktioner 8–15 november är därmed hävt i
+sin helhet. Det stod inte i repot eller i databasens inställningar, bara i
+analysuppdraget för de externa repona (Drive, `EXTERNA_REPON_UTVARDERING`,
+avsnitt 8) och i chatten; det här stycket är beslutets post. Budgettak, mandat,
+nödstopp, C-listan och driftgrindarna är oförändrade.
+
+Tobias beslutade samtidigt att färdig extern kod ska tas in där den hör hemma i
+stället för att skrivas om. Första delen är införd i denna PR:
+
+- **Punkt 5, tre kontrollskript från ai-orchestrator** (MIT, commit `7622989`):
+  `scripts/prompt_check.py` nekar ett uppdrag utan observerbart klart-tillstånd,
+  utan tidssatt stopp, med en uppmaning att fråga ägaren eller med en
+  läs-först-fil som inte finns. `scripts/done_on_main.py` visar om arbetet redan
+  är gjort på main innan det delas ut igen. `scripts/wall_check.py` söker
+  nyckelformer och listade ord i text som ska publiceras. Zeus-ändringarna är
+  märkta i koden: svenska tids- och frågeord, å/ä/ö, `--shape` och `--added`.
+- **Punkt 6, paperclips kvotläsare i Växeln** (MIT, commit `4529dfb`):
+  `supabase/functions/vaxel/provider_quota_reset.ts` är oförändrad upstreamkod.
+  `recovery.ts` läser som förut `Retry-After` först; saknas den läses
+  leverantörens egen uppgift i feltexten ("resets 2am (UTC)"), men bara om texten
+  bär ett klockslag (am/pm, kolon eller tidszon) och tiden ligger framåt och inom
+  åtta dygn. Databasen (273) är oförändrad.
+
+Återbruket står i `third_party/references/registry.json` som `adopted_code`,
+licenserna i `LICENSES/`. Prov: `tests/test_externa_skript.py` 18/18 och Växelns
+Deno-svit 136/136 (fem nya prov).
+
+**Inte gjort:** Växeln är inte driftsatt, så punkt 6 gäller först efter en egen
+edge-deploy. Ingen CI-grind kör `wall_check` på PR:er; hela trädet går inte att
+använda som grind (134 syntetiska testnycklar), och ett steg som läser bara
+tillagda rader kräver en ändring i `kontrakt.yml`. Att Växeln ska försöka igen
+hos samma leverantör vid kort `Retry-After` är inte infört: det rör regeln om
+högst två leverantörsanrop per begäran och är ett ägarbeslut. Punkt 1–4
+(provbänk, körväg för Claude Code/Codex, OpenAI med verktyg, avslutat ≠ godkänt)
+återstår.
 
 ## Aktuell drift och granskning — 2026-11-11
 
