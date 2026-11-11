@@ -1,5 +1,28 @@
 # Läget och planen för Zeus
 
+## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
+
+Tobias: "lös detta: Samlat slutkvitto och status för 287, 555 och 556".
+[Slutkvitto](../reviews/SLUTKVITTO-287-555-556-2026-11-11.md).
+
+- **287** är mergad (#734, `137c4d4d`) och installerad 18:48 CET av Codex.
+  Jobbet går var femtonde minut.
+- **#555** är mergad (`69a3aa76`). Ingen migration.
+- **#556 / 286** är inte mergad och inte installerad. CI föll i ett befintligt
+  prov för 279 (låsfel) och är omstartad. Codex äger den.
+
+**Två fel i 287, båda prövade:**
+1. Startvägen kan väcka ett kort samtidigt som en reservation går igenom. Då
+   stängs leverantörens alla modeller i arbetsytan (`reconcile`). NACK/P1 från
+   den oberoende granskningen är bekräftad i verkliga samtidiga sessioner.
+2. Med molnet av stänger 287 vägarna: fyra kort i arbetsytan `projekt`
+   (Sonnet 5.5, Opus 5.5, Fable 5.1, Kimi K3) står som `ready_to_probe` och
+   nekar vanliga anrop tills molnets prov har gått. Inget prov har tagits.
+
+**Inte gjort:** inget är ändrat i drift. Tobias avgör om korten ska tas bort,
+om jobbet ska pausas och när 287 ska rättas. Ingen skada har skett: `projekt`
+har inga öppna uppdrag och `zeus` berörs inte.
+
 ## 292: avslutat är inte godkänt (punkt 4, Ä5) — 2026-11-11
 
 Ägarbeslut Tobias 2026-11-11. Ett uppdrag blir `completed` när körningen tar
