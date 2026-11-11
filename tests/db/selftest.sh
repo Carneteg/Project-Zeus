@@ -608,6 +608,14 @@ fi
 #provet committar sina fixturer.
 if [ -n "$m295" ]; then
   applicera "$m295"
+  # Självtestsvepet ovan körs före 287, 294 och 295. Efter 295 prövas därför dess eget självtest, och 273:s, 287:s
+  # och 294:s en gång till mot de ändrade funktionerna.
+  for st in zeus_selftest_startvag_las_295:4 zeus_selftest_kvitto_startvag_287:7 zeus_selftest_startvag_paus_294:3 zeus_selftest_modellanslutning_273:12; do
+    fn=${st%%:*}; vantat=${st##*:}
+    utfall=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from $fn()")
+    echo "$fn efter 295: $utfall"
+    if [ "$utfall" != "$vantat/$vantat" ]; then echo "$fn efter 295: $utfall, väntade $vantat/$vantat" >&2; exit 1; fi
+  done
   db295="${DB}_295_$$"
   createdb --template="$DB" -- "$db295"
   if PGDATABASE="$db295" python3 "$DIR/startvag_295_samtidighet.py" >/dev/null; then
