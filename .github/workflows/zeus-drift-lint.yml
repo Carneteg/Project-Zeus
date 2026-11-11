@@ -1,7 +1,7 @@
 name: Zeus drift-lint (information)
 
 # Fas 2, steg 6: klassar nya och ändrade migrationsfiler i en PR med scripts/drift_klassa.py och visar orsaken och
-# hur filen kan skrivas för att driftflödet zeus-drift ska kunna köra den utan människa (BK-A). Bara information:
+# hur filen kan skrivas för att en lågriskpost ska godtas av zeus-drift-godkand (BK-A, #555). Bara information:
 # steget stoppar aldrig en merge, och det är inte en obligatorisk kontroll. Inga hemligheter och ingen miljö.
 on:
   pull_request:

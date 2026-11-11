@@ -1,8 +1,8 @@
 """Information i CI: klassar nya och ändrade migrationsfiler i en PR med scripts/drift_klassa.py.
 
-Körs av .github/workflows/zeus-drift-lint.yml. Skriptet visar för varje fil om driftflödet zeus-drift skulle
-köra den utan människa (BK-A) eller stoppa (BK-C), varför, och hur filen kan skrivas om för att bli BK-A.
-Det stoppar aldrig en merge (avslutar alltid med 0). Alla migrationer är ändå BK-C i merge-steget.
+Körs av .github/workflows/zeus-drift-lint.yml. Skriptet visar för varje fil om en lågriskpost i DRIFT_JA.json
+skulle godtas av driftflödet zeus-drift-godkand (klassaren säger BK-A) eller om Tobias eget ja krävs (BK-C), varför,
+och hur filen kan skrivas om för att bli BK-A. Det stoppar aldrig en merge (avslutar alltid med 0).
 
 Mallen för nya migrationer står i docs/zeus/DRIFT.md under "Mall för nya migrationer".
 
@@ -104,7 +104,7 @@ def rapport(filer):
         r = drift_klassa.klassa_fil(f)
         rader.append("### %s: %s" % (Path(f).name, r.klass))
         if r.klass == "BK-A":
-            rader.append("Driftflödet zeus-drift kan köra filen utan människa%s." % (
+            rader.append("En lågriskpost i DRIFT_JA.json godtas för filen%s." % (
                 " (dataändring: %s)" % "; ".join(r.dataandringar) if r.dataandringar else ""))
         else:
             sedda = set()

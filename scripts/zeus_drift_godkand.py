@@ -495,6 +495,7 @@ def forbered(nummer, status=None, rot=None):
     i_drift = set(status.get("i_drift") or [])
     ej = list(status.get("ej_i_drift") or [])
     ja = las_drift_ja(rot)
+    lagrisk = lagrisk_nummer(rot)
     plan, fore = [], set(i_drift)
     for nr in nummer:
         if nr not in ja:
@@ -526,7 +527,9 @@ def forbered(nummer, status=None, rot=None):
         plan.append({**{k: v for k, v in paket.items() if k not in ('kraver', 'sjalvtester')},
                      "nr": nr, "fil": p.relative_to(rot).as_posix(), "namn": p.name[:-4],
                      "sha256": hashlib.sha256(data).hexdigest(), "storlek": len(data), "sjalvtester": tester,
-                     "destruktiva": destruktiva_rader(text), "kraver": krav, "text": text, "ja": ja[nr]})
+                     "destruktiva": destruktiva_rader(text), "kraver": krav, "text": text, "ja": ja[nr],
+                     "lagrisk": nr in lagrisk,
+                     "klassning": lagrisk_klassning(p, rot) if nr in lagrisk else None})
         fore.add(nr)
     return plan
 
@@ -561,6 +564,154 @@ def las_drift_ja(rot=None):
     return ut
 
 
+# ---------------------------------------------------------------- lågrisk: klassaren som extra grind (#555)
+#
+# Ägarbeslutet 2026-11-11 ("Zeus avgör lågrisk själv", docs/zeus/ROLLER.md och DRIFT.md): för en lågriskmigrering
+# (BK-A) för byggaren själv in posten i DRIFT_JA.json med det citatet. En sådan post körs bara om den statiska
+# klassaren (scripts/drift_klassa.py, från #555) också säger BK-A. Klassaren och migrationshistoriken tas från
+# föräldern till den commit på mains första-förälder-kedja som förde in filen, inte från main-HEAD, så att en
+# migration inte kan komma in tillsammans med en ändrad grind. Allt klassaren inte godkänner kräver Tobias eget ja.
+# Poster med Tobias eget citat påverkas inte. Det finns fortfarande bara en väg till drift: det här workflowet.
+
+LAGRISK_CITAT = "Zeus avgör lågrisk själv"
+KLASSAREN = "scripts/drift_klassa.py"
+# Grindens filer. Ändrar commiten som förde in migrationen någon av dem godtas inte lågriskposten.
+GRINDFILER = (KLASSAREN, "scripts/zeus_drift_godkand.py", ".github/workflows/zeus-drift-godkand.yml",
+              ".github/CODEOWNERS")
+MIGRATIONSKATALOG = "supabase/migrations"
+# Filer i supabase/migrations som samma commit får ändra utöver den nya migrationen.
+TILLATNA_ANDRINGAR = re.compile(r"^supabase/migrations/(STATUS\.json|DRIFT_JA\.json|CHECKSUMS[A-Za-z0-9_.-]*)$")
+NAMN_OK = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+_KLASSARE = {}
+
+
+def lagrisk_nummer(rot=None):
+    """Numren vars post i DRIFT_JA.json är byggarens lågriskpost (citatet LAGRISK_CITAT). En sådan post måste vara
+    bunden till filen med sql_sha256 (las_drift_ja prövar värdet)."""
+    p = (rot or ROOT) / "supabase" / "migrations" / "DRIFT_JA.json"
+    if p.is_symlink() or not p.is_file():
+        return set()   # las_drift_ja stoppar redan när filen saknas
+    m = json.loads(p.read_text(encoding="utf-8")).get("migrationer") or {}
+    ut = set()
+    for nr, ja in m.items():
+        if re.sub(r"\s+", " ", str(ja.get("citat") or "")).strip().rstrip(".").casefold() \
+                != LAGRISK_CITAT.casefold():
+            continue
+        if "sql_sha256" not in ja:
+            raise Stopp("%s: lågriskposten i DRIFT_JA.json saknar sql_sha256; posten måste bindas till filen" % nr)
+        ut.add(nr)
+    return ut
+
+
+def _git(rot, *args, binar=False):
+    r = subprocess.run(["git", *args], cwd=rot, capture_output=True, text=not binar, timeout=120)
+    if r.returncode != 0:
+        raise Stopp("git %s misslyckades; lågrisk kan inte prövas (kräver hela historiken i utcheckningen)"
+                    % args[0])
+    return r.stdout if binar else r.stdout.strip()
+
+
+def prova_inforandet(rot, inford, rel):
+    """Ger föräldern till commiten som förde in filen. Stopp om commiten saknar förälder, ändrar grindens filer eller
+    en annan befintlig migrationsfil, om filen ändrats efter att den kom in, eller om numret inte är högre än alla
+    migrationsfiler i föräldern (då stämmer inte klassarens historik)."""
+    try:
+        forald = _git(rot, "rev-parse", "--verify", "%s^1" % inford)
+    except Stopp:
+        raise Stopp("%s saknar förälder; klassaren kan inte tas från före migrationen" % inford[:7]) from None
+    andrade = _git(rot, "diff", "--name-only", forald, inford, "--", *GRINDFILER).split()
+    if andrade:
+        raise Stopp("grindens filer (%s) ändrades i samma commit som migrationen (%s)" % (
+            ", ".join(andrade), inford[:7]))
+    for rad in _git(rot, "diff", "--name-status", "--no-renames", forald, inford, "--",
+                    MIGRATIONSKATALOG).splitlines():
+        delar = rad.split("\t")
+        if len(delar) != 2:
+            raise Stopp("%s: oväntad rad i git diff" % inford[:7])
+        status, namn = delar
+        if namn == rel:
+            if status != "A":
+                raise Stopp("%s ändrades efter att den kom in på main (%s %s)" % (rel, status, inford[:7]))
+            continue
+        if status == "A" or TILLATNA_ANDRINGAR.match(namn):
+            continue
+        raise Stopp("commiten %s ändrar också den befintliga migrationsfilen %s (%s)" % (inford[:7], namn, status))
+    nummer = Path(rel).name[:3]
+    tidigare = [Path(n).name[:3] for n in _git(rot, "ls-tree", "--name-only", forald, MIGRATIONSKATALOG + "/").split()
+                if FILNAMN.match(Path(n).name)]
+    if tidigare and nummer <= max(tidigare):
+        raise Stopp("%s har nummer %s, men föräldern har redan %s" % (rel, nummer, max(tidigare)))
+    return forald
+
+
+def klassare_for(rot, forald):
+    """Klassaren och migrationshistoriken från föräldern, uppackade i en tempkatalog."""
+    if forald in _KLASSARE:
+        return _KLASSARE[forald]
+    import importlib.util
+    import io
+    import tarfile
+    import tempfile
+    try:
+        kod = _git(rot, "show", "%s:%s" % (forald, KLASSAREN))
+    except Stopp:
+        raise Stopp("klassaren finns inte i %s" % forald[:7]) from None
+    katalog = Path(tempfile.mkdtemp(prefix="zeus-klassare-"))
+    (katalog / "scripts").mkdir()
+    (katalog / MIGRATIONSKATALOG).mkdir(parents=True)
+    fil = katalog / "scripts" / ("drift_klassa_%s.py" % forald[:12])
+    fil.write_text(kod + "\n", encoding="utf-8")
+    with tarfile.open(fileobj=io.BytesIO(_git(rot, "archive", "--format=tar", forald, MIGRATIONSKATALOG,
+                                              binar=True))) as tar:
+        for m in tar.getmembers():
+            namn = Path(m.name).name
+            if m.isfile() and m.name == "%s/%s" % (MIGRATIONSKATALOG, namn) and FILNAMN.match(namn):
+                (katalog / MIGRATIONSKATALOG / namn).write_bytes(tar.extractfile(m).read())
+    spec = importlib.util.spec_from_file_location("drift_klassa_%s" % forald[:12], fil)
+    modul = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(modul)
+    except Exception as e:  # noqa: BLE001 — en klassare som inte går att ladda stoppar
+        raise Stopp("klassaren i %s går inte att ladda (%s)" % (forald[:7], type(e).__name__)) from None
+    if not hasattr(modul, "satt_rot") or not hasattr(modul, "klassa_fil"):
+        raise Stopp("klassaren i %s saknar satt_rot eller klassa_fil" % forald[:7])
+    modul.satt_rot(katalog)
+    _KLASSARE[forald] = modul
+    return modul
+
+
+def lagrisk_klassning(fil, rot=None):
+    """Klassar en migration med byggarens lågriskpost. BK-C stoppar: då krävs Tobias eget ja."""
+    rot = rot or ROOT
+    rel = fil.relative_to(rot).as_posix()
+    inford = _git(rot, "log", "-1", "--first-parent", "--format=%H", "HEAD", "--", rel)
+    if not SHA.match(inford):
+        raise Stopp("%s: commiten som förde in filen på main hittas inte" % rel)
+    forald = prova_inforandet(rot, inford, rel)
+    r = klassare_for(rot, forald).klassa_fil(fil)
+    if r.klass != "BK-A":
+        raise Stopp("%s har en lågriskpost i DRIFT_JA.json, men klassaren säger %s: %s. Tobias eget ja krävs"
+                    % (fil.name[:3], r.klass, "; ".join(r.orsaker[:3])[:400]))
+    nya = getattr(r, "nya_objekt", None)
+    if not isinstance(nya, dict):
+        raise Stopp("klassaren i %s redovisar inte nya objekt" % forald[:7])
+    nya = {"relationer": sorted(nya.get("relationer") or []), "funktioner": sorted(nya.get("funktioner") or [])}
+    for n in nya["relationer"] + nya["funktioner"]:
+        if not NAMN_OK.match(str(n)):
+            raise Stopp("namnet %r går inte att pröva i katalogen" % str(n)[:40])
+    return {"klass": "BK-A", "inford": inford, "klassare_fran": forald, "nya_objekt": nya}
+
+
+def finns_redan_sql(klassning):
+    """En läsfråga: finns något av det klassaren kallar nytt redan i drift? Då stämmer inte klassningen."""
+    villkor = ["to_regclass('public.%s') is not null" % n for n in klassning["nya_objekt"]["relationer"]]
+    villkor += ["exists (select 1 from pg_catalog.pg_proc p join pg_catalog.pg_namespace s on s.oid = p.pronamespace"
+                " where s.nspname = 'public' and p.proname = '%s')" % n for n in klassning["nya_objekt"]["funktioner"]]
+    if not villkor:
+        return None
+    return "select (%s) as finns;" % " or ".join(villkor)
+
+
 def plan_till_json(plan):
     return json.dumps([{"nr": p["nr"], "fil": p["fil"], "sha256": p["sha256"],
                        **({'paket_sha256': p['paket_sha256']} if 'paket_sha256' in p else {}),
@@ -578,7 +729,9 @@ def plan_md(plan, sha):
                   "| | |", "|---|---|",
                   "| sha256 | `%s` |" % p["sha256"],
                   "| Storlek | %d byte |" % p["storlek"],
-                  "| Tobias ja (DRIFT_JA.json) | %s |" % p["ja"].replace("|", "/"),
+                  ("| Lågrisk: byggarens post i DRIFT_JA.json och klassaren (från `%s`) säger BK-A | %s |" % (
+                      p["klassning"]["klassare_fran"][:7], p["ja"].replace("|", "/")) if p.get("lagrisk") else
+                   "| Tobias ja (DRIFT_JA.json) | %s |" % p["ja"].replace("|", "/")),
                   "| Kräver i drift | %s |" % (", ".join(p["kraver"]) or "inget som går att läsa"),
                   "| Självtester | %s |" % ", ".join("`%s`" % t for t in p["sjalvtester"]), "",
                   "Rader med drop, delete eller truncate (%d):" % len(p["destruktiva"]), ""]
@@ -1014,6 +1167,15 @@ class Korning:
         elif arenden or nr == "253":
             self.logg("%s: inget ja på drift_migration i beslutskön. 253:s DDL-vakt gör körningen till ett "
                       "incidentärende (känt brus, se docs/zeus/DRIFT.md)." % nr)
+        if p.get("lagrisk"):
+            # Lågriskposten (#555): det klassaren kallar nytt får inte redan finnas i drift.
+            sql = finns_redan_sql(p["klassning"])
+            if sql:
+                rad = self.sb.rader(sql)
+                if not rad or rad[0].get("finns") is not False:
+                    raise Stopp("%s: något som klassaren kallar nytt finns redan i drift (eller kunde inte "
+                                "prövas); lågrisk gäller inte, Tobias eget ja krävs" % nr)
+            self.logg("%s: lågrisk, klassaren (från %s) säger BK-A" % (nr, p["klassning"]["klassare_fran"][:7]))
         kortext = korttext(p["text"], nr, self.run_id)
         # Torrkörning.
         ok, torr = kor_sjalvtestprov(self.sb, p, self.torr_ok, self.torr_fel, kortext=kortext)
@@ -1021,7 +1183,8 @@ class Korning:
         k = {"nr": nr, "namn": namn, "fil": p["fil"], "main": self.main, "run_id": self.run_id,
              "godkand_av": godkand_av, "fil_sha256": p["sha256"], "md5": md5(kortext), "sha256": sha256(kortext),
              "marke": marke(nr, self.run_id), "torr": torr, "installerad": self.nu(), "stopp": None,
-             "ja_fraga": ja_id, "advisors_fore": hinkar_text(fore), "ja_lista": p.get("ja")}
+             "ja_fraga": ja_id, "advisors_fore": hinkar_text(fore), "ja_lista": p.get("ja"),
+             "lagrisk": bool(p.get("lagrisk"))}
         for field in ('paket_sha256', 'test_sha256'):
             if field in p:
                 k[field] = p[field]
@@ -1238,10 +1401,15 @@ def kvitto_md(k):
                  "- Numret står kvar under `ej_i_drift` i `STATUS.json`. Senare nummer i samma körning kördes inte.",
                  "- Claude utreder och föreslår rättning eller återställning i en egen PR.", ""]
     else:
-        lines = ["# Kvitto: %s i drift (%s)" % (k["nr"], datum_av(k)), "",
-                 "**Beslut:** Tobias ja för %s står i `supabase/migrations/DRIFT_JA.json` (%s). GitHub Actions run "
-                 "%s körde från main utan att vänta på ett godkännande i GitHub, med den fil och den sha256 som "
-                 "jobbet `forbered` visade." % (k["nr"], k.get("ja_lista") or "?", k["run_id"]), ""]
+        lines = ["# Kvitto: %s i drift (%s)" % (k["nr"], datum_av(k)), ""]
+        if k.get("lagrisk"):
+            lines += ["**Lågrisk:** posten är byggarens lågriskpost enligt ägarbeslutet 2026-11-11 (\"Zeus avgör "
+                      "lågrisk själv\"), inte Tobias eget ja per migration. Klassaren `scripts/drift_klassa.py` "
+                      "sade BK-A.", ""]
+        lines += ["**Beslut:** %s för %s står i `supabase/migrations/DRIFT_JA.json` (%s). GitHub Actions run "
+                  "%s körde från main utan att vänta på ett godkännande i GitHub, med den fil och den sha256 som "
+                  "jobbet `forbered` visade." % ("Lågriskposten" if k.get("lagrisk") else "Tobias ja", k["nr"],
+                                                 k.get("ja_lista") or "?", k["run_id"]), ""]
     lines += [
         "## Drift", "",
         "| Bevis | Värde |", "|---|---|",
@@ -1428,6 +1596,7 @@ def kvitton_fran_json(text):
                 d[falt] = _maska(str(d[falt]).replace("|", "/").replace("\n", " ").replace("`", "'"))[:SVAR_MAX]
         if d.get("version") is not None and not re.match(r"^[0-9]{14}$", str(d["version"])):
             d["version"] = None
+        d["lagrisk"] = d.get("lagrisk") is True
         if d.get("ja_lista") is not None:
             d["ja_lista"] = _maska(str(d["ja_lista"]).replace("|", "/").replace("\n", " ").replace("`", "'"))[:240]
         if d.get("ja_fraga") is not None and not re.match(r"^[0-9a-f]{8}$", str(d["ja_fraga"])):
@@ -1505,10 +1674,10 @@ def kvitto_pr_text(kvitton):
     if okanda or efter:
         text += ["**STOPP. Mergas inte som ett lyckat kvitto.**", ""]
     if not (okanda or efter or fore or ej):
-        text += ["Tobias ja står i `supabase/migrations/DRIFT_JA.json`. `zeus-drift-godkand` (run %s) installerade %s, "
+        text += ["Tobias ja eller lågriskposten står i `supabase/migrations/DRIFT_JA.json`. `zeus-drift-godkand` (run %s) installerade %s, "
                  "och alla kontroller efter installationen höll." % (sista["run_id"], nr(lyckade)), ""]
     else:
-        text += ["Tobias ja står i `supabase/migrations/DRIFT_JA.json`. Körningen (run %s) stoppade; utfallet per "
+        text += ["Tobias ja eller lågriskposten står i `supabase/migrations/DRIFT_JA.json`. Körningen (run %s) stoppade; utfallet per "
                  "nummer:" % sista["run_id"], ""]
         if lyckade:
             text.append("- **Lyckades** (alla kontroller höll): %s." % nr(lyckade))

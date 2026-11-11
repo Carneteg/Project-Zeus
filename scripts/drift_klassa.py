@@ -1,8 +1,8 @@
-"""Statisk klassning av en migration före drift (fas 2, steg 6: zeus-drift.yml).
+"""Statisk klassning av en migration före drift (#555, i zeus-drift-godkand sedan 2026-11-11).
 
-Driftflödet kör en mergad migration utan människa bara när den är BK-A enligt docs/zeus/AUTONOMI.md.
-Det här skriptet läser filen och svarar BK-A eller BK-C. BK-C betyder att flödet stannar och lägger en
-fråga i beslutskön i stället för att köra.
+Driftflödet zeus-drift-godkand godtar byggarens lågriskpost i DRIFT_JA.json bara när klassaren säger BK-A.
+Det här skriptet läser filen och svarar BK-A eller BK-C. BK-C betyder att flödet stannar före körningen;
+då krävs Tobias eget ja i DRIFT_JA.json.
 
 Princip (granskningen av #555, 2026-11-05): en migration är BK-A bara om varje sats har en form som klassaren
 känner igen som säker. Allt okänt är BK-C.
