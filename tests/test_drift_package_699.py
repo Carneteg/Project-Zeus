@@ -216,14 +216,18 @@ class Package699(unittest.TestCase):
                          {'zeus_selftest_drift_scheduler_278': 12})
 
     def test_baseline_270_has_hash_bound_probe_and_actual_recovery(self):
-        plan = z.forbered(['270'])[0]
+        # Paketkontraktet ska prövas även efter att driftkvittot flyttat 270.
+        status = json.loads((ROOT / 'supabase/migrations/STATUS.json').read_text(encoding='utf-8'))
+        status['i_drift'] = [n for n in status.get('i_drift') or [] if n != '270']
+        status['ej_i_drift'] = sorted(set(status.get('ej_i_drift') or []) | {'270'})
+        plan = z.forbered(['270'], status=status)[0]
         self.assertEqual(plan['sha256'], 'fa8319fa453c049271cd4cbb15b22cbc32079e4f4e8dfd750dc4cea1ee41ba7e')
         self.assertEqual(plan['kraver'], ['237', '265'])
         self.assertEqual(plan['sjalvtester'], ['zeus_selftest_drift_baslinje_270'])
         self.assertEqual(plan['antal'], {'zeus_selftest_drift_baslinje_270': 12})
         self.assertFalse(z.transaktionskontroll(plan['testtext']))
         self.assertNotRegex(plan['testtext'], r'(?im)^\s*set\s+(?:local\s+)?session\s+authorization')
-        recovery = json.loads((ROOT / 'docs/reviews/RECOVERY-270-2026-11-11.json').read_text())
+        recovery = json.loads((ROOT / 'docs/reviews/RECOVERY-270-2026-11-11.json').read_text(encoding='utf-8'))
         self.assertEqual(hashlib.sha256(recovery['query'].encode()).hexdigest(), recovery['query_sha256'])
         self.assertFalse(z.transaktionskontroll(recovery['query']))
         self.assertIn('unknown installed body', recovery['query'])
