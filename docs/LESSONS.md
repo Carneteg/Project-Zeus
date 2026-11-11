@@ -1,5 +1,49 @@
 # Lessons ledger
 
+2026-11-11, nummerkrock K3 (Claude): ett migreringsnummer är inte säkrat förrän
+filen är pushad. Reservationen i #143 räckte inte: PR 556 tog 286 medan K3 låg
+lokalt. Pusha grenen tidigt, även utan PR när taket på tre är nått, och
+kontrollera main och öppna grenar precis före push (git ls-tree på
+supabase/migrations). Källa: #143 (comment 6798777447).
+2026-11-11, annan skrivare på byggarens gren (Claude): lägger granskaren en
+integrationscommit på grenen, kontrollera nyttolasten själv. Räkna om SHA-256
+ur PR:ens filinnehåll och jämför fil för fil med den granskade versionen; lita
+inte på kvittots egna ord. Källa: PR 730, commit 85cd522.
+2026-11-11, gemensamma filer: en synk mot main kan tappa en annans rad utan
+krock i sak. #733 ersatte README-raden om 284 med raden om 285. Sök efter varje
+nummer som fanns före, efter varje sammanfogning av README och STATUS.json.
+Källa: git diff 58465e7 7a52886 -- README.md.
+2026-11-11, kön före molnstart: fallna utredningsuppdrag med passerad
+omförsökstid körs inte om. Molnets urval tar bara väntande uppdrag (210,
+zeus_moln_nasta_uppdrag), och 261:s tillfälliga svep hoppar över
+utredningsuppdrag. Läs kön på status pending. Källa: läsning i drift
+2026-11-11 15:31 UTC.
+2026-11-11, molnet och installationer: installationerna 277, 268 och 284
+gjordes med molnet av. Slå inte på molnet mitt i en installationsetapp. Fråga
+köägaren i #143 och sätt en sista tid, så att pausen inte blir stående (B01).
+Källa: docs/reviews/MIGRATION-284-DRIFT-2026-11-11.md i #732.
+2026-11-11, ägarens klick (Claude): ett verktygsanrop som kräver ägarens
+godkännande hänger när ägaren är borta, och turen avbryts. Samla läsningarna
+mot drift i en fråga och kör dem när ägaren just har svarat. Källa: sessionen
+11 november, tre avbrutna turer.
+2026-11-11, kravbild (ägarbeslut): ägaren väljer assistent (Claude Code eller
+Codex) för bygge i Zeus. Zeus väljer modell bland alla leverantörer, både när den
+bygger sig själv och ett projekt. Föreslå aldrig att Zeus ska välja assistent.
+Källa: Tobias ord i #143 (comment 6794442866), docs/zeus/ROLLER.md.
+2026-11-11, K3/287 (Claude): läs hela kedjan innan ett steg lovas. Planen antog
+att ett kontrollprov kunde ge varje väg ett kvitto; 273 nekar par med osäkra
+anrop, och bara ägaren får stämma av dem. Fråga rankningen efter hindret, men
+kontrollera också det som rankningen inte visar (claim i 273). En självtest kan
+inte lägga loggrader bakåt i tiden (033 sätter tiden): ge funktionen en klocka
+som parameter, som 273 gör, och prova riktiga tidsgränser i tests/db med
+session_replication_role. En fråga ser inte det som en funktion i samma sats
+har skrivit: anropa först, kontrollera i nästa sats. Källa: 287,
+docs/reviews/STARTVAG-KVITTON-287-2026-11-11.md.
+2026-11-11, osäkra anrop: ett anrop med status osaker avslutas bara av ägaren
+(zeus_vaxel_avstam) och saknar knapp. Visa exakt sats, kör torrkörning som
+avbryter sig själv, och kontrollera det som ska ändras mot exakt belopp. Källa:
+#143 (comment 6794486336).
+
 2026-11-11, K1/284 efter Codex granskning (Claude): en städning som avbryter
 arbete får inte avgöra på en läsning som gjordes före låset. Lås raden, pröva
 villkoret på den låsta raden och använd hjälparens svar; PERFORM kastar svaret.
