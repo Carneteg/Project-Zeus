@@ -441,6 +441,7 @@ printf '%s\n' "$d252" | sed -n 's/^.*NOTICE:  //p'
 
 fail=0
 if ! $Q -d "$DB" -f "$DIR/baslinjehinder_270.sql"; then fail=1; fi
+if ! $Q -d "$DB" -f "$DIR/driftdata_270.sql"; then fail=1; fi
 # 269: terminal utredning måste synas i beslutskön, utan nya modellförsök.
 if ! $Q -d "$DB" -f "$DIR/utredning_beslut_269.sql"; then fail=1; fi
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
