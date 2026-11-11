@@ -395,6 +395,9 @@ Kostnad Codex/CI/granskning okänd; inga nya betalda modellprov i kodpasset.
 
 Tobias godkände ägar-/maskinvägen för kontrollkvitton. Codex ensam skrivägare på `codex/scoped-drift-readback`, bas main577ebd7; den tidigare valideringsgrenen bevaras. Migration267, fast kvitto-RPC, OIDC-mäklare för ett bundet GitHub-main-workflow, klientskript och UI för båda Kommandobryggorna har byggts. Inga befintliga ägarspärrar eller tabellrättigheter ändras. Maskinidentiteten får bara en begränsad HTTP-läsrätt; mäklarens befintliga servernyckel stannar internt. Ingen kostnad för modell-API, ingen nyckel/produktion/aktivering. Oberoende review, Supabase-gren och ordinarie C-listad leveransgrind återstår. Spec: `docs/specs/DRIFT-LASKVITTO.md`. GitHub-identiteten Carneteg och commit-identitet tobias.carneteg@gmail.com har verifierats mot bekräftat OWNER-medlemskap i Vercel-teamet via anslutna verktyg före eventuell commit/push.
 
+### 2026-11-09 — Veckopunkt4, nattens261-fixtur i befintliga673
+
+Root ensam skrivägare enligt #143/6730848410, från51a3f7c7; normal main-integration bevarar269/270/272. Ny faktisk natt156loggar:144gröna/12röda, ursprungliga154142gröna,266/267nya gröna.255-försämringen hör till268/#660.261:s fall11 reproduceras lokalt15/16 med tidigare dagsrapport; uppställningen isoleras i rollback, alla16 fall bevaras och269:s senare kontrakt kvarstår villkorat. Ursprungliga271-funktioner/152fall är oförändrade;11sviter/168fall provas plus tom/öppen/stängd dagsbaslinje och gamla-fixturmutationer före/efter269. Inga runtimefunktioner, gamla migrationer, nycklar, budgetgränser eller produktion ändras. Lokalt Postgres16 är en nätisolerad kastbar Docker-databas, inte en Supabase-gren och ingen återstart av avbruten kostnadsåtgärd.198 Python-tester och build-check godkända; full lokal kedja/nyCI/Gemini ska kvitteras separat. Inga nya modelluppdrag; chatt/CI-kostnad okänd.
 9nov, Codex: Kimi-startväg, scope #143/6733261171; isolerade prov, ej drift/ACK.
 
 
@@ -435,3 +438,13 @@ Zeus befintliga gränssnitt. Ingen ny publiceringsautomation eller API-start.
 Arbetsstatus, säkra händelsetexter och begränsad historik provas i klient och
 riktig Chromium med fejkad Supabase; ingen DB-, budget- eller schemaändring.
 Sluthead, obligatorisk CI och faktisk Vercel-publicering kvitteras i #143.
+
+### 2026-11-11 — återuppta673 på samma gren
+
+Tobias återupptar673 och bekräftar separat DRIFT_JA för703/282. Root är ensam
+byggare; normal mainintegration med b221c01 bevarar alla senare prov och
+roller enligt681. Åtta kvarvarande fixturrättningar provas med elva sviter/
+168fall;226/227/229 från279/280 ändras inte. Inget271-drift-ja eller ny
+betald provgren antas. Produktionsläsning, katalog-/återställningsprov och
+fyra faktiska städvägsfelinjiceringar kvitteras i PR-underlaget/#143. Full
+CI och senare nativeprov hålls separata från lokal Postgres med stubbar.
