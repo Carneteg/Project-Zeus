@@ -51,8 +51,8 @@ De fem första raderna är körda om på den här versionen (287, efter ändring
 | Återställningen tar bort funktionerna, och 287 går att lägga på igen | grönt |
 | Tio medvetna försvagningar (mutationsprov), var och en fångad på väntat fall | 10 av 10 |
 | Hela databaskedjan (`tests/db/selftest.sh`), som 286 ovanpå `c67e233` | grön, slutkod 0, på andra körningen. Den första föll i ett orelaterat prov (`tests/db/modellval_279.sql` rad 175), på ett tabellås utan väntan som är tidsberoende; anmält till köägaren |
-| Hela databaskedjan, som 287 ovanpå main `7a52886` | körs när detta skrivs; utfallet förs in här |
-| Hela Python-sviten (`python3 -m unittest discover -s tests`), som 287 ovanpå main `7a52886` | 1 275 OK, 78 överhoppade |
+| Hela databaskedjan på den här versionen (efter ändringen nedan, med main `32fbc21` inmergad) | grön, slutkod 0, på första körningen. `mutationsprov 287: 10/10`. Proven för 284 är orörda: `varianter 284: 4/4`, `mutationsprov 284: 6/6`, `kapplöpning 284: ok`, `spärrar 284: 3/3` |
+| Hela Python-sviten (`python3 -m unittest discover -s tests`) på den här versionen | 1 275 OK, 78 överhoppade |
 
 ## Ändrat efter Geminis granskning, 11 november kl. 15:45 UTC
 
