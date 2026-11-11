@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_leveranser_summering.row.v1.json",
+  "title": "Vy zeus_leveranser_summering: avslutade uppdrag fördelade på utfall, per arbetsyta (292)",
+  "description": "Bara ägaren och Zeus (security_invoker). En rad per arbetsyta, räknad ur zeus_uppdrag_utfall. avslutade är summan av godkanda, underkanda, stoppade och ej_bedomda. Måttet på levererat resultat är godkanda, inte avslutade. senaste_godkanda_at är null när inget uppdrag i arbetsytan är godkänt.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "workspace_id",
+    "avslutade",
+    "godkanda",
+    "underkanda",
+    "stoppade",
+    "ej_bedomda",
+    "senaste_godkanda_at"
+  ],
+  "properties": {
+    "workspace_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "avslutade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "godkanda": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "underkanda": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stoppade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ej_bedomda": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "senaste_godkanda_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}
