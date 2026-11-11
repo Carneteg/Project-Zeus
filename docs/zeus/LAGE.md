@@ -1,5 +1,18 @@
 # Läget och planen för Zeus
 
+## 294: startvägen (287) pausas, orörda startkort tas bort — 2026-11-11
+
+Tobias: "ok, då följer vi din rekommendation", efter slutkvittot för 287.
+Migration 294 pausar jobbet `zeus-kvitto-startvag-287` och tar bort de kort
+som 287 har lagt och som ingenting har rört. I drift är det fyra kort i
+arbetsytan `projekt` (Sonnet 5.5, Opus 5.5, Fable 5.1, Kimi K3), som annars
+nekar vanliga anrop så länge molnet är av. 287:s funktioner ligger kvar.
+
+**Inte gjort:** 294 är inte installerad (driftgrinden efter merge). Felet i
+287 (kort väcks mitt i trafik) är inte rättat; det kräver en egen migration
+där reservationsvakten och startvägen tar samma lås. Jobbet slås på igen
+först när det är gjort och molnet är på.
+
 ## 292: avslutat är inte godkänt (punkt 4, Ä5) — 2026-11-11
 
 Ägarbeslut Tobias 2026-11-11. Ett uppdrag blir `completed` när körningen tar

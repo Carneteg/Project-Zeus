@@ -234,6 +234,12 @@
       "kalla": "Tobias aktuella uttryckliga merge-/driftorder för734, förtydligad från736. Avgränsad till oförändrad SQL287 med denna hash. Native-/rollback-/slut-CI-, gransknings-, torrkörnings-, efterprovs- och advisorgrindar består. Inget ja till att kringgå säkerhets- eller modellbudgetgrindar. Installationen ändrar inte molnflaggan; verklig provtrafik kräver att K2 tillåter molnstart. Ingen installation påstås av denna post.",
       "sql_sha256": "e06ede7155e0505d4ed8c99cffb0607aadd3d8f5a6852dc6bd406e380c3977e2",
       "rollback_sha256": "b4eb4873b1450b2a71bb2219e3a0130622c4f3de4372a3f7b3a27e630ff02ff1"
+    },
+    "294": {
+      "datum": "2026-11-11",
+      "citat": "ok, då följer vi din rekommendation",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-11 på rekommendationen \"att jobbet zeus-kvitto-startvag-287 pausas och korten tas bort tills 287 är rättad och molnet är på\", efter att de två felen i 287 redovisats (docs/reviews/SLUTKVITTO-287-555-556-2026-11-11.md). Avgränsad till oförändrad SQL294 med nedanstående SHA256: pausar ett cronjobb, tar bort 287:s orörda startkort och lägger ett självtest. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "12a50517c4d9b5e287ecf093708b72d57c09e3320a07b75ff188e928972dc6bc"
     }
   },
   "readback_environment_audit": {
