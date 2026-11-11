@@ -1,5 +1,7 @@
 # Project Zeus
 
+> **SQL 284 i drift, 11 november:** merge- och installationslarm loggas utan automatiska utredningar. Torrkörning och efterprov 6/6; 26 väntande utredningar avbrutna, 82 ärenden stängda med historiken kvar. Molnet är fortsatt pausat och budgeten 5 000 kr. [Verifierat driftkvitto](docs/reviews/MIGRATION-284-DRIFT-2026-11-11.md).
+
 > **Budgetfixtur 285 för SQL271, byggd kandidat 11 november:** alla 26 testfall
 > bevaras och modellbudgeten prövas exakt på taket och ett öre över.
 > SQL271:s godkända bytes ändras inte. Nativeprov är grönt: fem populationer 26/26 och 285+271 168/168.
