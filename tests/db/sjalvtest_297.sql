@@ -7,7 +7,7 @@ create table cron.job (jobid bigint, jobname text, active boolean, command text)
 create function pg_temp.del2() returns text language sql as
   $$ select ok::text || ':' || detalj from zeus_selftest_startvag_paus_294() where test like '2.%' $$;
 do $$
-declare v text;
+declare v text; k text;
 begin
   v := pg_temp.del2();
   if v <> 'true:jobbet finns inte' then raise exception '297: utan jobb gav %', v; end if;
@@ -16,7 +16,26 @@ begin
   if v <> 'true:pausat' then raise exception '297: pausat jobb gav %', v; end if;
   update cron.job set active = true;
   v := pg_temp.del2();
-  if v <> 'false:jobbet är aktivt och anropar 287 direkt' then raise exception '297: aktivt direktanrop gav %', v; end if;
+  if v <> 'false:jobbet är aktivt med ett annat kommando än det molnvillkorade anropet' then raise exception '297: aktivt direktanrop gav %', v; end if;
+  -- Kommandon som bara nämner det skyddade anropet, eller gör mer än det, är röda (Codex P2 på #746).
+  foreach k in array array[
+    'select public.zeus_kvitto_startvag_287(); -- zeus_kvitto_startvag_schemalagd_295',
+    'select public.zeus_kvitto_startvag_schemalagd_295(); select public.zeus_kvitto_startvag_287();',
+    'select other_schema.zeus_kvitto_startvag_schemalagd_295()',
+    'select zeus_kvitto_startvag_schemalagd_295()',
+    'select public.zeus_kvitto_startvag_schemalagd_295(''zeus'')'] loop
+    update cron.job set command = k;
+    v := pg_temp.del2();
+    if v not like 'false:%' then raise exception '297: kommandot "%" godtogs (%)', k, v; end if;
+  end loop;
+  -- Skiftläge, blanktecken och ett avslutande semikolon spelar ingen roll.
+  foreach k in array array[
+    'SELECT public.zeus_kvitto_startvag_schemalagd_295();',
+    '  select   public.zeus_kvitto_startvag_schemalagd_295( )  '] loop
+    update cron.job set command = k;
+    v := pg_temp.del2();
+    if v <> 'true:aktivt med molnvillkoret från 295' then raise exception '297: kommandot "%" nekades (%)', k, v; end if;
+  end loop;
   update cron.job set command = 'select public.zeus_kvitto_startvag_schemalagd_295()';
   v := pg_temp.del2();
   if v <> 'true:aktivt med molnvillkoret från 295' then raise exception '297: aktivt med 295:s kommando gav %', v; end if;

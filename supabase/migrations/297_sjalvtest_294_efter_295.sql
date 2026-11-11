@@ -6,8 +6,8 @@
 -- avsedda. Testkedjan såg det inte, eftersom den saknar pg_cron.
 --
 -- Den här migrationen ersätter bara självtestet. Del 2 godtar nu ett pausat jobb, eller ett aktivt jobb som kör
--- zeus_kvitto_startvag_schemalagd_295. Ett aktivt jobb som anropar zeus_kvitto_startvag_287 direkt är fortfarande
--- rött. Del 1 och 3 är oförändrade. Ingen funktion i drift, ingen spärr och inget jobb ändras.
+-- exakt `select public.zeus_kvitto_startvag_schemalagd_295()`. Varje annat aktivt kommando är rött: ett direkt anrop
+-- till zeus_kvitto_startvag_287, en extra sats, en kommentar som bara nämner namnet, eller ett annat schema. Del 1 och 3 är oförändrade. Ingen funktion i drift, ingen spärr och inget jobb ändras.
 --
 -- Återställning: kör om självtestet ur 294.
 
@@ -40,12 +40,15 @@ begin
     ok := true; detalj := 'ingen pg_cron i den här databasen';
   else
     -- 297: 295 slog på jobbet igen med kommandot zeus_kvitto_startvag_schemalagd_295, som inte lägger något när
-    -- molnet är av. Det läget är godkänt. Ett aktivt jobb som anropar 287 direkt är det inte.
-    execute $q$select bool_or(active), bool_or(active and command not like '%zeus_kvitto_startvag_schemalagd_295%')
+    -- molnet är av. Det läget är godkänt.
+    -- Bara exakt det skyddade anropet godtas: en sats, schemat public, inga argument. En kommentar, en sats till
+    -- eller ett annat schema räknas som ett annat kommando.
+    execute $q$select bool_or(active),
+                      bool_or(active and command !~* '^\s*select\s+public\.zeus_kvitto_startvag_schemalagd_295\(\s*\)\s*;?\s*$')
                  from cron.job where jobname = 'zeus-kvitto-startvag-287'$q$ into aktiv, direkt;
     ok := direkt is not true;
     detalj := case when aktiv is null then 'jobbet finns inte' when not aktiv then 'pausat'
-                   when direkt then 'jobbet är aktivt och anropar 287 direkt' else 'aktivt med molnvillkoret från 295' end;
+                   when direkt then 'jobbet är aktivt med ett annat kommando än det molnvillkorade anropet' else 'aktivt med molnvillkoret från 295' end;
   end if;
   return next;
 
