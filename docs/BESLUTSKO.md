@@ -1,5 +1,7 @@
 # Beslutskön (183)
 
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
 Tobias 2026-10-30: "här vill jag kunna ta beslut i zeus". Frågor till ägaren ställs i Zeus, inte bara i chatten
 eller som en länk till GitHub.
 

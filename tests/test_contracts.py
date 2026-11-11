@@ -36,6 +36,8 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
+    "merge-identity.schema.json": "b05329a6a37dcb368fbc674deade2b6fa134ca1a5261ce87d8195d0fd83c8427",
+    "rpc/zeus_modellanslutning_atgard.args.schema.json": "d99f58894091dea35c168fd530988e2bb0abddc53d579d62fff8d7717e7584cc",
     "rpc/zeus_kontrollkvitto.args.schema.json": "d134388f5e51aecae778efcfaf0818b84182cd0e7f207a6f941d25c3691cc562",
     "rpc/zeus_kontrollkvitto.response.schema.json": "114e44bd2ba1119912da8d065526213ece0d1404751b015334d409ae5dd69de9",
     "views/zeus_projekt_kanvas_huvud.row.schema.json": "e3aab05e4acf0f0d7fb3940a872baf4490ec6956fa1edfb3ba28d322a6b11fd3",
@@ -256,7 +258,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "90ac00774918247b296d5c290f0a757e4826a901cdfef56f5c3de944f8db924a",
+    "sites-access.json": "b06a4ee72dabdc3aa8dbaec14c46b946fa08b65036c0da74c68e8fdc6d4efa80",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
@@ -266,7 +268,7 @@ CHECKSUMS = {
     "zeus/governance.undantag.v1.json": "943af85485f481b13ce6c04b179e08af957e103c9c853d82fce8d51e99c5f4f9",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "798bb217ef7d2cfca1395d35e5dfd211b4eb4e02138e07635c0bfd878a824e6f",
-    "vaxel/request.schema.json": "bd84a9019f407ec884668ee01086542c7ee210277ccf68ffb29d00534b8b9867",
+    "vaxel/request.schema.json": "11cc5ab934281839636da0672ed39779019f197970a55894fbd032af651f356a",
     "vaxel/response.schema.json": "825777c54766e8f51db4febde07416be9d073b2d845f0717b3afec189118515c",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",

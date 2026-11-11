@@ -1,0 +1,594 @@
+{
+  "m1-recovery/source/agents/SOURCE_MANIFEST.json": {
+    "commit": "3efbfd2d0a38e5c85bde8609213371917fe34c9d",
+    "files": [
+      {
+        "path": "cloud_runtime.py",
+        "blob_sha": "626fd1a2560364d1680e9bdee4c92c62313345b0"
+      },
+      {
+        "path": "worker_v1_2.py",
+        "blob_sha": "6f2dd2e4d5663190f593125908b18968fda0410b"
+      },
+      {
+        "path": "desktop_agent_v1_2.py",
+        "blob_sha": "d3577cd59b469fc0225d2169cb9978118d906854"
+      },
+      {
+        "path": "cloud/test_agent_job.py",
+        "blob_sha": "fbada90956e788f28409eb8258eb144060b76eb2"
+      },
+      {
+        "path": "cloud/v172_dispatch.py",
+        "blob_sha": "cdbc56465306e87e43e7abbdb1683c38680e407e"
+      },
+      {
+        "path": "cloud/test_checkpoint_rpc.py",
+        "blob_sha": "fd69e2debf7715811e0f8612171a46967d234aad"
+      },
+      {
+        "path": "cloud/checkpoint_rpc.py",
+        "blob_sha": "f60101d0a5de21b617744f4a0af5d7ed074e7fb1"
+      },
+      {
+        "path": "cloud/test_agent_base.py",
+        "blob_sha": "9e752110dc4ed75ced9df821e55872d00f267c53"
+      },
+      {
+        "path": "cloud/test_v172_dispatch.py",
+        "blob_sha": "92faffcea629a4ab0a282a8a19efbb5294ca8b23"
+      },
+      {
+        "path": "cloud/agent_base.py",
+        "blob_sha": "c562702b29f53318989784285fa6a2843fd09254"
+      },
+      {
+        "path": "cloud/test_deployment_checkpoint.py",
+        "blob_sha": "1c03c22ca4b213a9af6827cdfb67e7154e6a833e"
+      },
+      {
+        "path": "cloud/deployment_checkpoint.py",
+        "blob_sha": "3b962077e2c9f025129440f4aa3befdfac408c80"
+      },
+      {
+        "path": "cloud/agent_job.py",
+        "blob_sha": "cf12d1f16fc87ee455faab508d6862a74d16bfcc"
+      },
+      {
+        "path": "docs/specs/MODELLROLLER.md",
+        "blob_sha": "74b5bea6826312b73dc39dd262b57a618451d3e1"
+      },
+      {
+        "path": ".github/workflows/zeus-cloud-run.yml",
+        "blob_sha": "e5f93fbe3e4ad6e407874320d52ea09b6df734c2"
+      },
+      {
+        "path": "supabase/migrations/212_parallelbygge_budget.sql",
+        "blob_sha": "4ef96dcb3c3a779e2a8efb0a7b09a6baf37bb55b"
+      },
+      {
+        "path": "supabase/migrations/199_modellval_efter_uppgift.sql",
+        "blob_sha": "1f6d49d111288d2ac3a2e2e4bf2e2946978ebeaf"
+      },
+      {
+        "path": "supabase/migrations/180_fordelaren.sql",
+        "blob_sha": "b85b8e9236460703051eca02e6135606b19c2d6e"
+      },
+      {
+        "path": "supabase/migrations/221_agentaktivitet.sql",
+        "blob_sha": "dc0e3736de2279b6460754e316c713fc1b32a42b"
+      },
+      {
+        "path": "supabase/migrations/266_incidentverktyg.sql",
+        "blob_sha": "13743bc30cd2b7ac8b5312e4630cfb0d5f9e9c5d"
+      },
+      {
+        "path": "supabase/functions/vaxel/availability.ts",
+        "blob_sha": "9411d29377aa60e511f4ab7b6543ee4580b621ac"
+      },
+      {
+        "path": "supabase/functions/vaxel/index.ts",
+        "blob_sha": "a610589885dfa62f5556ae13b086192bf175b18e"
+      },
+      {
+        "path": "supabase/functions/vaxel/core.ts",
+        "blob_sha": "cb67e646d0ad59b2f212143c4c2aeddbb8bd2372"
+      },
+      {
+        "path": "supabase/functions/vaxel/provider_failure.ts",
+        "blob_sha": "53ebbaba5bba28d424862742b35931376618d129"
+      },
+      {
+        "path": "contracts/fordelning/agenter/fordelaren.json",
+        "blob_sha": "00e1795a31287b3836004cedb0c9d82a8d0abea0"
+      }
+    ],
+    "all_exact": true
+  },
+  "m1-recovery/source/paperclip/SOURCE_MANIFEST.json": {
+    "commit": "7d92b6a7cd6274b36ba4c8434fd64bf0daa0470d",
+    "files": [
+      {
+        "path": "README.md",
+        "blob_sha": "55bd531668fec3334762d9983a0da1b255d42698"
+      },
+      {
+        "path": "LICENSE",
+        "blob_sha": "a63594a5150d0ae00c3ddc36b61fa8f708c3ca8c"
+      },
+      {
+        "path": "package.json",
+        "blob_sha": "55889627a043b8ac82c32dee1200f576500d0d1c"
+      },
+      {
+        "path": "server/package.json",
+        "blob_sha": "f6d4ab6491cfbaeded3e29b883eebf9949ddacc8"
+      },
+      {
+        "path": "server/src/__tests__/budget-live-attempts.test.ts",
+        "blob_sha": "39e35adc0a684f1f295aa7dd6062f4ad1770b9b9"
+      },
+      {
+        "path": "server/src/__tests__/agent-project-access.test.ts",
+        "blob_sha": "5b7b26baa34a301dfa67157c48fd9353b4c183bc"
+      },
+      {
+        "path": "server/src/__tests__/agent-file-checkpoints.test.ts",
+        "blob_sha": "55157c91c3a832344ee3805f1de964207aa299e9"
+      },
+      {
+        "path": "server/src/services/skill-package-inspection.ts",
+        "blob_sha": "58cb186645d8a14ac077e4c8c00b79c8611f8f16"
+      },
+      {
+        "path": "server/src/services/company-skill-policy.ts",
+        "blob_sha": "1c61e02da5ed5bed2f2893eeaad8c5e8fd5e85ed"
+      },
+      {
+        "path": "server/src/services/issue-hierarchy.ts",
+        "blob_sha": "3147da8b0aca7b41ed1b8b279b92e6479a6dbf93"
+      },
+      {
+        "path": "server/src/services/skill-snapshot.ts",
+        "blob_sha": "482bfa9f68adb52567c2887d1c97788f784af302"
+      },
+      {
+        "path": "server/src/services/budget-reservations.ts",
+        "blob_sha": "c9fec7555c553ddc7338778ce42674fd335b339f"
+      },
+      {
+        "path": "server/src/services/agents.ts",
+        "blob_sha": "8c660e74792cee056e306b80bdd5db316080ce84"
+      },
+      {
+        "path": "server/src/services/skill-local-import-boundary.ts",
+        "blob_sha": "ab5ad833486026b5f8b6467f021d42b05316ce8c"
+      },
+      {
+        "path": "server/src/services/agent-project-access.ts",
+        "blob_sha": "feb183924c1beef2c52630b6e043036365db29bd"
+      },
+      {
+        "path": "server/src/services/agent-provider-rate-limits.ts",
+        "blob_sha": "63afa4cd0515128ed44bc1803a2ccea69c824b44"
+      },
+      {
+        "path": "server/src/services/agent-file-durability.ts",
+        "blob_sha": "1fbb927fd9d6ec5d46aa641bc1f3decb1603233e"
+      },
+      {
+        "path": "server/src/services/issue-assignment-wakeup.ts",
+        "blob_sha": "96ec5d963183b1ff9a853170809ffe38c1377ba0"
+      },
+      {
+        "path": "server/src/services/agent-file-checkpoints.ts",
+        "blob_sha": "980576ee198d99976267c1f1fc4f2d0602569c09"
+      },
+      {
+        "path": "server/src/services/skill-source-retry.ts",
+        "blob_sha": "9b1ba3f09a3d4dc757b08e0fa64bfdf20e99020b"
+      },
+      {
+        "path": "server/src/services/skill-source-branches.ts",
+        "blob_sha": "8b53b99014b37342f73e24c478fd94f130ce718b"
+      },
+      {
+        "path": "server/src/services/skill-source-problems.ts",
+        "blob_sha": "7acb375a5f28b709807778c59a8fdcde0b44db77"
+      },
+      {
+        "path": "server/src/services/ai-connection-router.ts",
+        "blob_sha": "61bfdac9c2ea031edb99079b1ddfdc64941207ba"
+      },
+      {
+        "path": "server/src/services/skill-source-scan-limit.ts",
+        "blob_sha": "7d7bff410b309368752b9234f70a78cb405ca1f1"
+      },
+      {
+        "path": "server/src/services/live-events.ts",
+        "blob_sha": "4224e8db9fb237fcac5576acbc13b58f1a77cc01"
+      },
+      {
+        "path": "server/src/services/approvals.ts",
+        "blob_sha": "301a12abb3e893f9971a26c752883a29b22922c1"
+      },
+      {
+        "path": "server/src/services/agent-start-lock.ts",
+        "blob_sha": "38cbaf74c6e3ea93a55ae4eda645839cff54cedf"
+      },
+      {
+        "path": "server/src/services/heartbeat/provider-limit-wait.ts",
+        "blob_sha": "154bed8250c749daa4b9851039031b5824a4bc6e"
+      },
+      {
+        "path": "server/src/services/heartbeat/dispatch-work.ts",
+        "blob_sha": "9c95e123f2f2973b5b84bfff4d40e5b7fc91b449"
+      },
+      {
+        "path": "server/src/services/heartbeat/idle-recovery-schedule.test.ts",
+        "blob_sha": "b15327b4327bbb899588014f998e33891433774d"
+      },
+      {
+        "path": "server/src/services/heartbeat/process-settlement.ts",
+        "blob_sha": "8b43b28b5f6f26f8302ee42bf17fba63034c6cb2"
+      },
+      {
+        "path": "server/src/services/heartbeat/idle-timer-schedule.ts",
+        "blob_sha": "e72f9b3c3c5e19b44ab3361df7e907787dc2e91e"
+      },
+      {
+        "path": "server/src/services/heartbeat/scheduling.ts",
+        "blob_sha": "7ed62fe501596a50e362f54f4a552a0610c59835"
+      }
+    ],
+    "all_exact": true
+  },
+  "m1-recovery/source/reviews-a/READ_MANIFEST.json": {
+    "date": "2026-11-09",
+    "mode": "read-only static analysis; upstream not installed or executed",
+    "files": [
+      {
+        "repo": "obra/superpowers",
+        "path": "LICENSE",
+        "sha": "abf0390320aa14406af7a520b9b0739fdda9bf08",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/LICENSE"
+      },
+      {
+        "repo": "obra/superpowers",
+        "path": "package.json",
+        "sha": "b85349517b645d5aab26e34812a69d59758ce28c",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/package.json"
+      },
+      {
+        "repo": "obra/superpowers",
+        "path": "skills/subagent-driven-development/scripts/sdd-workspace",
+        "sha": "ca3ac3b087fed24e460a249b6686910ea4ef5a95",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development/scripts/sdd-workspace"
+      },
+      {
+        "repo": "obra/superpowers",
+        "path": "tests/claude-code/test-sdd-workspace.sh",
+        "sha": "bbf0fca2468cd7e3b3f73905c058b992c4c5b8be",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/tests/claude-code/test-sdd-workspace.sh"
+      },
+      {
+        "repo": "obra/superpowers",
+        "path": "skills/subagent-driven-development/references/resuming.md",
+        "sha": "409b826eb8c875c51dd3799add37fcaab43b69b3",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development/references/resuming.md"
+      },
+      {
+        "repo": "obra/superpowers",
+        "path": "skills/subagent-driven-development/references/handling-reports.md",
+        "sha": "cf91cdcddde1e051bf2fc51329197af4063b9dbc",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development/references/handling-reports.md"
+      },
+      {
+        "repo": "obra/superpowers",
+        "path": "skills/writing-skills/references/testing-skills-with-subagents.md",
+        "sha": "e5bf682cb4099b220d3a2fa65d170f3b9e62af21",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/writing-skills/references/testing-skills-with-subagents.md"
+      },
+      {
+        "repo": "obra/superpowers",
+        "path": "hooks/session-start",
+        "sha": "d88e50f0f2a45dbe4a8e72c20cb61ea38366bacd",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/hooks/session-start"
+      },
+      {
+        "repo": "obra/superpowers",
+        "path": "tests/hooks/test-session-start.sh",
+        "sha": "1fc6ace87a897ed958b867ad67ff310b8404f524",
+        "url": "https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/tests/hooks/test-session-start.sh"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "LICENSE",
+        "sha": "fbf46fc17dacb1f65e03e2b6290eb53ba94b149d",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/LICENSE"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "package.json",
+        "sha": "faf04c0f2779de845b37f29b74f46cc43e017c7e",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/package.json"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "src/cli/orchestration-mutation-recovery.ts",
+        "sha": "bb4a2eddf5a9e863b5e9cb5fed02a97ebd600165",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/src/cli/orchestration-mutation-recovery.ts"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "src/cli/orchestration-mutation-recovery.test.ts",
+        "sha": "4d417506c90f9474ec78f009bcdb5891a42abfae",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/src/cli/orchestration-mutation-recovery.test.ts"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "src/shared/resolved-worktree-lineage.ts",
+        "sha": "58b629ce96cb9698936db35b4acc582d4a510966",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/src/shared/resolved-worktree-lineage.ts"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "src/shared/resolved-worktree-lineage.test.ts",
+        "sha": "e7815c10f2d0d3de7f112998d5f912edc1fb5242",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/src/shared/resolved-worktree-lineage.test.ts"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "src/main/runtime/orchestration/db/dispatch-context/worker-report-settlement.ts",
+        "sha": "9152202ada92425a4d3c34a5c0d98b51a5e55101",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/src/main/runtime/orchestration/db/dispatch-context/worker-report-settlement.ts"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "src/main/runtime/orchestration/db/dispatch-context/db-task-dispatch-races.test.ts",
+        "sha": "b1a005f436eee6702225174ce435ade790865dc9",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/src/main/runtime/orchestration/db/dispatch-context/db-task-dispatch-races.test.ts"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "src/main/runtime/orchestration/db/tasks/task-status-transition.ts",
+        "sha": "5020f9490d8f40af0c6b228ddb7b9e7f98d839f0",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/src/main/runtime/orchestration/db/tasks/task-status-transition.ts"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "src/main/runtime/orchestration/coordinator/dispatch/coordinator-task-dispatch.ts",
+        "sha": "8c8635255a4baacaca2b9310d09f0b5b6b6b2e4e",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/src/main/runtime/orchestration/coordinator/dispatch/coordinator-task-dispatch.ts"
+      },
+      {
+        "repo": "stablyai/orca",
+        "path": "src/main/runtime/orchestration/db/dispatch-context/dispatch-context-store.ts",
+        "sha": "7aac9cae1433dfbdad7627829a5bdfc3adea4752",
+        "url": "https://github.com/stablyai/orca/blob/c897ae4649b717221fff0785fa9041bb29d84e33/src/main/runtime/orchestration/db/dispatch-context/dispatch-context-store.ts"
+      }
+    ]
+  },
+  "m1-recovery/source/reviews-c/SOURCE_MANIFEST.json": [
+    {
+      "repo": "public-apis/public-apis",
+      "path": "README.md",
+      "commit": "88706670ac0ffaad7bf3c6307747e2515f638bed",
+      "blob": "340599b11181467835c66b38581f066f9b1671e4",
+      "url": "https://github.com/public-apis/public-apis/blob/88706670ac0ffaad7bf3c6307747e2515f638bed/README.md",
+      "local": "m1-recovery/source/reviews-c/public-apis__public-apis/README.md",
+      "sha256": "baefd1738848a9dbbbf2b373501212cbbfb726daff24e895547d3f12c4c148c7",
+      "local_blob": "340599b11181467835c66b38581f066f9b1671e4",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "public-apis/public-apis",
+      "path": "LICENSE",
+      "commit": "88706670ac0ffaad7bf3c6307747e2515f638bed",
+      "blob": "196b23b178fbf71317fc55c3d3e01d481b5760e5",
+      "url": "https://github.com/public-apis/public-apis/blob/88706670ac0ffaad7bf3c6307747e2515f638bed/LICENSE",
+      "local": "m1-recovery/source/reviews-c/public-apis__public-apis/LICENSE",
+      "sha256": "07704fa08e479d81930b0ad53c7c1d634c766736d27f725044949f982c1c9447",
+      "local_blob": "196b23b178fbf71317fc55c3d3e01d481b5760e5",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "public-apis/public-apis",
+      "path": "scripts/validate/links.py",
+      "commit": "88706670ac0ffaad7bf3c6307747e2515f638bed",
+      "blob": "94a9817e71056dde5c50504d56476b6f518aea2b",
+      "url": "https://github.com/public-apis/public-apis/blob/88706670ac0ffaad7bf3c6307747e2515f638bed/scripts/validate/links.py",
+      "local": "m1-recovery/source/reviews-c/public-apis__public-apis/scripts/validate/links.py",
+      "sha256": "8ee27355dfcf8955c99ef0a01bf9ea75d9239495ef8a9601933e65604bfc2bed",
+      "local_blob": "94a9817e71056dde5c50504d56476b6f518aea2b",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "public-apis/public-apis",
+      "path": "scripts/validate/format.py",
+      "commit": "88706670ac0ffaad7bf3c6307747e2515f638bed",
+      "blob": "092595dc0015c1d76d19b8631754e35ecd8af7fd",
+      "url": "https://github.com/public-apis/public-apis/blob/88706670ac0ffaad7bf3c6307747e2515f638bed/scripts/validate/format.py",
+      "local": "m1-recovery/source/reviews-c/public-apis__public-apis/scripts/validate/format.py",
+      "sha256": "5350ec136fbbcdca859b472d6f21e2a684c3f8b9ad5768343d282f175c012c5c",
+      "local_blob": "092595dc0015c1d76d19b8631754e35ecd8af7fd",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "public-apis/public-apis",
+      "path": "scripts/requirements.txt",
+      "commit": "88706670ac0ffaad7bf3c6307747e2515f638bed",
+      "blob": "3f35bb8c56b6fd5db15af0b3630dbb2e6a0f12a7",
+      "url": "https://github.com/public-apis/public-apis/blob/88706670ac0ffaad7bf3c6307747e2515f638bed/scripts/requirements.txt",
+      "local": "m1-recovery/source/reviews-c/public-apis__public-apis/scripts/requirements.txt",
+      "sha256": "72fa2a8f1dc1ab5165521f7807c210a9b303007d65ea7bef060bbd998d844833",
+      "local_blob": "3f35bb8c56b6fd5db15af0b3630dbb2e6a0f12a7",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "public-apis/public-apis",
+      "path": "scripts/tests/test_validate_links.py",
+      "commit": "88706670ac0ffaad7bf3c6307747e2515f638bed",
+      "blob": "99939ae5f55144a64efa6be5be755e883fbd18ac",
+      "url": "https://github.com/public-apis/public-apis/blob/88706670ac0ffaad7bf3c6307747e2515f638bed/scripts/tests/test_validate_links.py",
+      "local": "m1-recovery/source/reviews-c/public-apis__public-apis/scripts/tests/test_validate_links.py",
+      "sha256": "665593bdb7fb9ed62d0596193cff69b53bea38a73a404eb28d2e6b26c41c922e",
+      "local_blob": "99939ae5f55144a64efa6be5be755e883fbd18ac",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "public-apis/public-apis",
+      "path": "scripts/tests/test_validate_format.py",
+      "commit": "88706670ac0ffaad7bf3c6307747e2515f638bed",
+      "blob": "7cf55604e31cd335244ca1e5b161c033cd988d06",
+      "url": "https://github.com/public-apis/public-apis/blob/88706670ac0ffaad7bf3c6307747e2515f638bed/scripts/tests/test_validate_format.py",
+      "local": "m1-recovery/source/reviews-c/public-apis__public-apis/scripts/tests/test_validate_format.py",
+      "sha256": "33132b291e289d21a72b7f6239793bf0a589f39c468323051af860a125ae576b",
+      "local_blob": "7cf55604e31cd335244ca1e5b161c033cd988d06",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "public-apis/public-apis",
+      "path": ".github/workflows/test_of_validate_package.yml",
+      "commit": "88706670ac0ffaad7bf3c6307747e2515f638bed",
+      "blob": "f739df81d75929c8a489c3d5e21b0d0d5bbd68c6",
+      "url": "https://github.com/public-apis/public-apis/blob/88706670ac0ffaad7bf3c6307747e2515f638bed/.github/workflows/test_of_validate_package.yml",
+      "local": "m1-recovery/source/reviews-c/public-apis__public-apis/.github/workflows/test_of_validate_package.yml",
+      "sha256": "3707515707ca46de281770b5b1d200a0461f7793aa0fd7eec54f869c480ef006",
+      "local_blob": "f739df81d75929c8a489c3d5e21b0d0d5bbd68c6",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "README.md",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "567d03f771487fd0be47cb5ac764d359cb281d2a",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/README.md",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/README.md",
+      "sha256": "1b2642bc182969047627fc3568c785bad291fb9a2c7d655b19813608bf69ce27",
+      "local_blob": "567d03f771487fd0be47cb5ac764d359cb281d2a",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "LICENSE.md",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "f85f59baa906530c26cee26e0c9ddd6bd5f86dbd",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/LICENSE.md",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/LICENSE.md",
+      "sha256": "d2f621f59aa4c10eab79b6333e59d9d3d5b53307dcfd16dbd75e40e679e84965",
+      "local_blob": "f85f59baa906530c26cee26e0c9ddd6bd5f86dbd",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "LICENSE_EE.md",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "b47966a6c05809c90723aa4beaf47cbbd34fac1b",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/LICENSE_EE.md",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/LICENSE_EE.md",
+      "sha256": "6110c69fd3b92928328a89e863dc2c862ea449f2335c352a9c4a137a36b13040",
+      "local_blob": "b47966a6c05809c90723aa4beaf47cbbd34fac1b",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "package.json",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "e964566a8d06debd32eb9d09b90319aada651f87",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/package.json",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/package.json",
+      "sha256": "f90b1c792fd3d8d35d099d2521dfd6e0dce2b2b780e967b4a584ce81ac4957f5",
+      "local_blob": "e964566a8d06debd32eb9d09b90319aada651f87",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "packages/nodes-base/package.json",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "c9612fd5e875e4272f19df7ac284c3cb717e644a",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/packages/nodes-base/package.json",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/packages/nodes-base/package.json",
+      "sha256": "a707a8f4aecf575797b2ceaae3282b2e6dd68563652f6b78b7334ad0e5b89457",
+      "local_blob": "c9612fd5e875e4272f19df7ac284c3cb717e644a",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "packages/nodes-base/nodes/RssFeedRead/RssFeedRead.node.ts",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "c1d37f5d91f2e1cca8f173489509033c2a7484c9",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/packages/nodes-base/nodes/RssFeedRead/RssFeedRead.node.ts",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/packages/nodes-base/nodes/RssFeedRead/RssFeedRead.node.ts",
+      "sha256": "638bc06dc687aa3147a7af931076cafdbb205b09a8067b8409053f7890e2c8fd",
+      "local_blob": "c1d37f5d91f2e1cca8f173489509033c2a7484c9",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "packages/nodes-base/nodes/RssFeedRead/GenericFunctions.ts",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "f3dba260131dbff607629ad3fc215138af475957",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/packages/nodes-base/nodes/RssFeedRead/GenericFunctions.ts",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/packages/nodes-base/nodes/RssFeedRead/GenericFunctions.ts",
+      "sha256": "bfbad4b36f5366e07b79b671af3228b2ac3b00be1ba3bd99fd61c18da27b6b23",
+      "local_blob": "f3dba260131dbff607629ad3fc215138af475957",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "packages/nodes-base/nodes/RssFeedRead/test/RssFeedRead.test.ts",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "53cfcb0d6099542225daf8fe3c8c935b3d5122f7",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/packages/nodes-base/nodes/RssFeedRead/test/RssFeedRead.test.ts",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/packages/nodes-base/nodes/RssFeedRead/test/RssFeedRead.test.ts",
+      "sha256": "2b09106786f31735fc9c12f4ac64dd95bbceb7292939fc956ee5eae5060979aa",
+      "local_blob": "53cfcb0d6099542225daf8fe3c8c935b3d5122f7",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "packages/cli/src/executions/enqueued-execution-recovery.service.ts",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "057809d15acf40d898a796fe2323e48afeb1816b",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/packages/cli/src/executions/enqueued-execution-recovery.service.ts",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/packages/cli/src/executions/enqueued-execution-recovery.service.ts",
+      "sha256": "e92086dc9ae0c5462644d431a9134d1b0f29cb118f00b7955abb41eb37d17d51",
+      "local_blob": "057809d15acf40d898a796fe2323e48afeb1816b",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "packages/cli/src/executions/__tests__/enqueued-execution-recovery.service.test.ts",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "d4c5c454dca770177a0dbbaba3c88ddb394bdac1",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/packages/cli/src/executions/__tests__/enqueued-execution-recovery.service.test.ts",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/packages/cli/src/executions/__tests__/enqueued-execution-recovery.service.test.ts",
+      "sha256": "34b366bce3dd953a6f24e8ea644d66da15e55d5c0f2eb50a5ffbf73fb6d79b2e",
+      "local_blob": "d4c5c454dca770177a0dbbaba3c88ddb394bdac1",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "packages/cli/src/scaling/scaling.service.ts",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "7077c9e0f7c14b4b6389675d56fb840fad9fe39c",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/packages/cli/src/scaling/scaling.service.ts",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/packages/cli/src/scaling/scaling.service.ts",
+      "sha256": "0bd27184b231af922e0115a07a0dceac86704e116e2d8643876c1a5a79490504",
+      "local_blob": "7077c9e0f7c14b4b6389675d56fb840fad9fe39c",
+      "exact_blob_match": true
+    },
+    {
+      "repo": "n8n-io/n8n",
+      "path": "packages/cli/src/scaling/__tests__/scaling.service.test.ts",
+      "commit": "fd1a479662c7fc2db8ca9d614a70a60df472210d",
+      "blob": "ef478d70f04d4f0f3c6006bd7b7955d16674c5d5",
+      "url": "https://github.com/n8n-io/n8n/blob/fd1a479662c7fc2db8ca9d614a70a60df472210d/packages/cli/src/scaling/__tests__/scaling.service.test.ts",
+      "local": "m1-recovery/source/reviews-c/n8n-io__n8n/packages/cli/src/scaling/__tests__/scaling.service.test.ts",
+      "sha256": "530799d2be7c3a303f126f171927180fd54e64e0f8332f6960121b92c99e6532",
+      "local_blob": "ef478d70f04d4f0f3c6006bd7b7955d16674c5d5",
+      "exact_blob_match": true
+    }
+  ]
+}

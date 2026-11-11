@@ -12,7 +12,8 @@ import re
 import urllib.error
 import urllib.request
 
-from merge_vakt import c_traffar
+from merge_vakt import c_traffar, merge_identity
+import kvalitet
 
 REPO = "Carneteg/Project-Zeus"
 ROOT = "https://api.github.com/repos/" + REPO
@@ -64,17 +65,27 @@ def ci(runs, head):
 
 
 def review(reviews, comments, head):
+    # Optional review is still evidence of concrete faults, whatever provider
+    # raised them. An unavailable reviewer cannot erase another provider's high.
+    # REST cannot prove resolution of an old inline finding. A new commit must
+    # not silently clear it now that a fresh AI review is no longer mandatory.
+    current = [r for r in reviews if r.get('state') != 'DISMISSED']
+    ids_all = {r.get('id') for r in current}
+    findings = any(r.get('state') == 'CHANGES_REQUESTED' or HIGH.search(r.get('body') or '') for r in current)
+    findings |= any(c.get('pull_request_review_id') in ids_all and HIGH.search(c.get('body') or '') for c in comments)
     matching = [r for r in reviews if r.get("commit_id") == head
                 and r.get("user", {}).get("id") == GEMINI_ID
                 and r.get("user", {}).get("login") == "gemini-code-assist[bot]"
                 and r.get("state") in ("COMMENTED", "APPROVED", "CHANGES_REQUESTED")]
+    if findings and not matching:
+        return 'fynd', None
     if not matching:
         return "saknas", None
     last = max(matching, key=lambda r: int(r.get("id", 0)))
     # REST does not prove that a finding has been resolved. Retain every high on
     # this exact head, including an earlier review; a new commit needs new review.
     ids = {r.get("id") for r in matching}
-    high = any(r.get("state") == "CHANGES_REQUESTED" or HIGH.search(r.get("body") or "") for r in matching)
+    high = findings or any(r.get("state") == "CHANGES_REQUESTED" or HIGH.search(r.get("body") or "") for r in matching)
     high |= any(c.get("pull_request_review_id") in ids and HIGH.search(c.get("body") or "")
                 for c in comments)
     link = last.get("html_url")
@@ -91,7 +102,7 @@ def evidence(pr, runs, token, get, now):
            "byggare": "Codex" if "codex" in pr.get("head", {}).get("ref", "") else "Zeus",
            "kontrollerad_at": now.isoformat(), "ci": "okand", "granskning": "okand",
            "granskning_url": None, "agare_kravs": None, "kallor_ok": False,
-           "pr_lage": "oppen", "utkast": bool(pr.get("draft")), "merge_sha": None, "merge_ci": "okand", "redo": False,
+           "pr_lage": "oppen", "utkast": bool(pr.get("draft")), "merge_sha": None, "merge_identity": None, "merge_ci": "okand", "redo": False,
            "lank": f"{WEB}/pull/{nr}", "ci_url": f"{WEB}/commit/{pr.get('head', {}).get('sha', '')}/checks"}
     try:
         if not SHA.fullmatch(out["head_sha"] or ""):
@@ -102,27 +113,38 @@ def evidence(pr, runs, token, get, now):
         files = pages(f"{ROOT}/pulls/{nr}/files", token, get)
         if not files or any(not isinstance(f.get("filename"), str) for f in files):
             raise ValueError("Ändrade filer saknas")
+        if detail.get('changed_files') is not None and len(files) != detail['changed_files']:
+            raise ValueError('Filinventeringen är ofullständig')
         out["agare_kravs"] = bool(c_traffar(files))
         out["ci"] = ci(runs, out["head_sha"])
         reviews = pages(f"{ROOT}/pulls/{nr}/reviews", token, get)
         comments = pages(f"{ROOT}/pulls/{nr}/comments", token, get)
         out["granskning"], out["granskning_url"] = review(reviews, comments, out["head_sha"])
+        out['kvalitet'] = kvalitet.fran_ci(files, runs, out['head_sha'], protected=c_traffar(files),
+                                         ci_gron=out['ci'] == 'gron',
+                                         blockerande_fynd=out['granskning'] == 'fynd')
+        out['agare_kravs'] |= out['kvalitet']['riskklass'] == 'kritisk'
         out["pr_lage"] = "mergad" if detail.get("merged") else "stangd" if detail.get("state") == "closed" else "oppen"
         if out["pr_lage"] == "mergad":
             merge = detail.get("merge_commit_sha")
-            if not SHA.fullmatch(merge or ""):
-                raise ValueError("Mergebevis saknar commit")
+            out['merge_identity'] = merge_identity(detail, nr, merge)
+            if out['merge_identity'] is None:
+                raise ValueError("Mergebevis saknar exakt GitHub-identitet eller tid")
             out["merge_sha"] = merge
             out["merge_ci"] = ci(pages(f"{ROOT}/commits/{merge}/check-runs", token, get, "check_runs"), merge)
         out["redo"] = bool(out["pr_lage"] == "oppen" and not detail.get("draft")
                            and detail.get("base", {}).get("ref") == "main"
                            and detail.get("mergeable_state") == "clean"
-                           and out["ci"] == "gron" and out["granskning"] == "klar")
+                           and out["ci"] == "gron" and out["granskning"] != "fynd"
+                           and kvalitet.giltig(out['kvalitet'], out['head_sha']))
         # A second read fences the complete evidence set. No stale-head question.
         final = get(f"{ROOT}/pulls/{nr}", token)
         if (final.get("head", {}).get("sha") != out["head_sha"]
                 or bool(final.get("merged")) != bool(detail.get("merged"))
-                or final.get("state") != detail.get("state")):
+                or final.get("state") != detail.get("state")
+                or final.get('base', {}).get('ref') != detail.get('base', {}).get('ref')
+                or final.get('merge_commit_sha') != detail.get('merge_commit_sha')
+                or final.get('merged_at') != detail.get('merged_at')):
             raise ValueError("PR ändrades under kontrollen")
         out["kallor_ok"] = True
     except (ValueError, KeyError, TypeError, OSError):
@@ -142,9 +164,12 @@ def apply_to_row(row, item):
         row.update(lage="klar" if verified else "vantar", ansvarig="codex",
                    vantar_pa="" if verified else "Verifiering av mergens resultat",
                    nasta="Merge verifierad; drift verifieras separat." if verified else "Mergad kod är inte en verifierad leverans. Zeus kontrollerar resultatet.")
-    elif item.get("granskning") != "klar":
-        row.update(lage="vantar", ansvarig="codex", vantar_pa="Blockerad av granskning (Gemini)",
-                   nasta="Gemini granskar exakt head; Zeus rättar fynd. Därefter stäms beslutskön och tidigare ja av.")
+    elif item.get("granskning") == "fynd":
+        row.update(lage="vantar", ansvarig="codex", vantar_pa="Blockerande granskningsfynd",
+                   nasta="Zeus rättar fynd och verifierar den ändrade kodversionen.")
+    elif not kvalitet.giltig(item.get('kvalitet'), item.get('head_sha')):
+        row.update(lage='vantar', ansvarig='codex', vantar_pa='Riskbaserad verifiering återstår',
+                   nasta='Zeus slutför kvalitetsproven för riskklassen. AI-granskning är frivillig.')
     elif not item.get("redo"):
         row.update(lage="vantar", ansvarig="codex", vantar_pa="Kontroller eller beroenden återstår",
                    nasta="Zeus slutför kontroller och synkar rätt kodversion; inget nytt ägarsvar behövs ännu.")

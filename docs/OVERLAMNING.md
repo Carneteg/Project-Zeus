@@ -1,21 +1,16 @@
 # Överlämningar: öppna punkter
 
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
 Det här är öppna punkter som någon måste göra något åt. Det är ingen logg: en
 punkt tas bort när den är klar. Allt som är avslutat ligger i
 `docs/overlamningar/arkiv/`, och historiken finns i git.
 
-**Rollerna ändrades 2026-11-04 och 2026-11-05 (Tobias).** Claude är
-koordinator och granskare sedan 2026-11-05 (ersätter Kimi, som var det från
-2026-11-04; grenprefixet `koordinator/` står kvar och visas i Kommandobryggan
-som Claude (koordinator)): planerar, delar upp arbetet i isolerade paket,
-granskar exakt head före merge och ger utlåtandet. Byggandet görs av modeller
-via Zeus egen växel (anthropic, gemini_vertex_eu, moonshot, mistral; deepseek och
-xiaomi_mimo när 225 är i drift, docs/specs/MODELLROLLER.md) genom
-byggorderflödet (185/188/190/211/212). Ägarbeslutet 2026-10-30 om Claude som
-enda byggare är ersatt. Att Codex och ChatGPT inte tar bygg- eller
-granskningspass gäller fortsatt; Codex kan efter explicit ägar-ja per
-tillfälle användas som migrationsoperatör (som vid 216). Arbetsordningen står
-i `docs/plan/KOORDINERING-2026-11-04.md`.
+**Aktuellt ansvar:** Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
+Codex fördelar avgränsade uppdrag, verifierar mottagning och följer upp resultat. En skrivägare per fil
+gäller; modeller räknas inte aktiva genom enbart en skickad order. Claude gör endast beställda
+läsgranskningar utan stående bygg-, merge- eller driftuppdrag. Kvalitet följer #681 ovan.
+Äldre daterade rollbeslut och tabeller är historiska underlag, inte nya uppdrag eller behörigheter.
 
 **`README.md` läses först och uppdateras i samma PR** när ändringen påverkar vad
 som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
@@ -33,7 +28,7 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 3. **En punkt som rör någon annans arbete skrivs här eller på PR:en**, och
    svaret antecknas innan PR:en slås ihop. Byggaren i en byggorder äger de
    filer ordern rör — en skrivare per fil. Koordinatorn granskar och skriver
-   inte i de filerna i samma pass. Koordinatorn äger
+   inte i den utsedda skrivarens filer parallellt. Codex samordnar ägarskapet för
    `docs/plan/KOORDINERING-2026-11-04.md` och den här filen.
 4. **Före "klart" kontrolleras driftstatus**: `zeus_driftstatus()`, workerns
    faktiska commit och migrationerna. Kör workern inte main är leveransen inte
@@ -43,7 +38,7 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
    klienttester; Kontrakt, Sites, databas och worker; Migrationer och
    självtester; Växeln). Administratörer kan inte kringgå skyddet, och force
    push och radering är avstängda. GitHub kräver inget godkännande, så
-   koordinatorns granskning skrivs här eller på PR:en.
+   kvalitetsbeviset enligt #681 skrivs här eller på PR:en.
 
 ## Öppna punkter just nu
 
@@ -56,7 +51,7 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 | WP-1 (BO-ZEUS-03→04, molnexekvering) | Startar när aktiveringspaketet är gjort; orderspec och fas A-belägg i koordineringsdokumentet |
 | Migration 237 (projektimport och baslinje) | Draft-PR #560 från `claude/237-projektimport`. Innehåller `cloud/github_app.py` (C-listan): merge kräver Tobias. Efter merge och drift importeras Mingle och Aurefold med `docs/projekt/import/mingle.import.json` och `aurefold.import.json`. Importen kräver ägarens riktiga session (`zeus_agarens_session()`, PostgREST som i Kommandobryggan; falska claims i direkt SQL nekas), eller en migration med driftmarkören `zeus.drift_ja` utan claims (en orsak på 10–200 tecken, som loggas ordagrant), och då börjar projektet i fasen Validering (Bygge sätts bara av ägaren, 057/230). Importen loggar vägen, `application_name` och `session_user`. Rapporterna blir version 1 och en fråga var i beslutskön; Tobias svarar Proceed eller Adjust där, aldrig via SQL. Platstaket blir 8 med 237 (Tobias 2026-11-05). Polymorphics godkända plan och ordrar körs vidare; nästa plan kräver Proceed. Byggordrar i ett importerat repo körs inte förrän byggvägen får en egen importväg (240): molnets urval (`zeus_moln_nasta_bygge`) och återställningen av kod (`zeus_aterstall_kontroll`) tar aldrig en rad med `importerad`, och därför kan även ett importerat repo i `projekt.github_org` aldrig byggas. Importen tar bara repon vars ägare är Carneteg eller `projekt.github_org` (`zeus_projekt_import_repo_giltigt`; 186:s `zeus_projekt_repo_giltigt` oförändrad); provisioneringen nekar fork, arkiverat repo och fel ägare. Läsdjup `standard`/`djup` (`zeus_projekt_underlag_djup`, importens `djup`; Polymorphic sätts till djup). Ett läshinder (t.ex. 404 när appen Zeus byggare inte är installerad på repot; Polymorphic-planen f96c2350 2026-11-06 fick 404 för att `fetch_url` läser utan inloggning) ger orsak i klartext och en fråga i beslutskön (`projekt_las_hinder`). Baslinjen kräver `admin_sida` och `klass` A/B per gapsteg (B gatar inget i 237; det kommer med canvas PR 2). Kunddataspärren för DeepSeek/MiMo är borttagen ur 237 så att 241 inte återkallas. Spärren "läs hela rapporten före Proceed" finns bara i Kommandobryggan (`41-beslut.js`, `svaraBeslut`/`beslutRapportLast`); databasen godtar Ja utan läskvitto. Det är ett medvetet godtaget klientskydd (Qodo #560, High): bara ägaren kan svara, så en förbigång är ägarens eget RPC-anrop. Ett läshinder som ägaren sagt Nej till frågas inte igen medan samma hinder står kvar. Öppet: är appen installerad på Carneteg/Mingle och Carneteg/Aurefold, och kostnaden för en djup analys (cirka 150k tokens). 240 ska ta bort spärren i 237:s kopior, och innan dess måste BK-B-kategorierna och `publicering_vid_merge` spärras i databasen. 237 bygger på 230 (ad0a749): baslinjen ligger i 230:s `zeus_nasta_plan_hinder`, och `zeus_byggplan_planera` och `zeus_byggplan_planeringsmal` ändras inte |
 
-## Beslut 2026-11-04
+## Historiska beslut 2026-11-04 (roller ersatta enligt ovan)
 
 - **Rollbyte till Kimi som koordinator** (se rubriken ovan). Ersätter
   2026-10-30-beslutet om Claude som enda byggare; övriga delar av
@@ -178,3 +173,20 @@ oberoende ACK. Inloggad ägarvy har inte liveprovats i denna session. Den faktis
 maskinkedjan och begränsningarna står i DB-LASKVITTO-DRIFT-2026-11-08.md;
 fullständigt SQL-kvitto finns i MIGRATION-267-DRIFT-2026-11-08.md. Kvitto-PR #657
 samlar verifierat läge, STATUS och byggd karta och mergas först efter grön CI.
+
+### Historisk rollbeskrivning 2026-11-04–05
+
+Följande tidigare inledning bevaras som historik. Den ger inget stående uppdrag och ersätts av aktuellt ansvar ovan.
+
+**Rollerna ändrades 2026-11-04 och 2026-11-05 (Tobias).** Claude är
+koordinator och granskare sedan 2026-11-05 (ersätter Kimi, som var det från
+2026-11-04; grenprefixet `koordinator/` står kvar och visas i Kommandobryggan
+som Claude (koordinator)): planerar, delar upp arbetet i isolerade paket,
+granskar exakt head före merge och ger utlåtandet. Byggandet görs av modeller
+via Zeus egen växel (anthropic, gemini_vertex_eu, moonshot, mistral; deepseek och
+xiaomi_mimo när 225 är i drift, docs/specs/MODELLROLLER.md) genom
+byggorderflödet (185/188/190/211/212). Ägarbeslutet 2026-10-30 om Claude som
+enda byggare är ersatt. Att Codex och ChatGPT inte tar bygg- eller
+granskningspass gäller fortsatt; Codex kan efter explicit ägar-ja per
+tillfälle användas som migrationsoperatör (som vid 216). Arbetsordningen står
+i `docs/plan/KOORDINERING-2026-11-04.md`.

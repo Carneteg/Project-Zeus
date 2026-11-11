@@ -231,6 +231,81 @@ class ReceiptTests(unittest.TestCase):
             self.assertNotIn(hostile, text)
 
 
+class OutcomeTests(unittest.TestCase):
+    def receipt(self, root_status="completed", others=()):
+        receipt = copy.deepcopy(RECEIPT)
+        receipt["tasks"][0]["status"] = root_status
+        for number, status in enumerate(others, 1):
+            task = copy.deepcopy(receipt["tasks"][0])
+            task.update(id=f"00000000-0000-0000-0000-{number:012d}", status=status)
+            receipt["tasks"].insert(0, task)
+        return receipt
+
+    def test_live_shape_finds_root_by_id_and_preserves_failed_linked_task(self):
+        receipt = self.receipt(others=("failed",))
+        for tasks in (receipt["tasks"], list(reversed(receipt["tasks"]))):
+            receipt["tasks"] = tasks
+            text = m.render(PR, RUN, receipt, None, NOW)
+            self.assertIn("| Uppdragets registrerade status | Klart |", text)
+            self.assertIn("| Kedjan: klara / misslyckade / avbrutna / ej avslutade / okända | 1 / 1 / 0 / 0 / 0 |", text)
+
+    def test_paid_settled_failure_is_not_success_even_with_completed_child(self):
+        receipt = self.receipt("failed", ("completed",))
+        self.assertTrue(receipt["accounting"]["settled"])
+        text = m.render(PR, RUN, receipt, None, NOW)
+        self.assertIn("| Uppdragets registrerade status | Misslyckat |", text)
+        self.assertNotIn("| Uppdragets registrerade status | Klart |", text)
+
+    def test_unfinished_states_have_fixed_labels_and_are_not_completed(self):
+        for state, label in (("pending", "Väntar"), ("claimed", "Tilldelat"),
+                             ("running", "Pågår"), ("waiting_approval", "Väntar på beslut")):
+            with self.subTest(state=state):
+                text = m.render(PR, RUN, self.receipt(state), None, NOW)
+                self.assertIn(f"| Uppdragets registrerade status | {label} |", text)
+                self.assertIn("| 0 / 0 / 0 / 1 / 0 |", text)
+
+    def test_cancelled_is_separate_from_failed_and_completed(self):
+        text = m.render(PR, RUN, self.receipt("cancelled"), None, NOW)
+        self.assertIn("| Uppdragets registrerade status | Avbrutet |", text)
+        self.assertIn("| 0 / 0 / 1 / 0 / 0 |", text)
+
+    def test_untrusted_or_test_status_is_unknown_without_echo(self):
+        for state in ("completed\nprivate-status sk-secret", "<script>@all</script>",
+                      "COMPLETED", "done_test", "klar", ""):
+            with self.subTest(case=repr(state)):
+                text = m.render(PR, RUN, self.receipt(state), None, NOW)
+                self.assertIn("| Uppdragets registrerade status | Okänt |", text)
+                self.assertIn("| 0 / 0 / 0 / 0 / 1 |", text)
+                for private in ("private-status", "sk-secret", "<script>", "@all", "done_test"):
+                    self.assertNotIn(private, text)
+
+    def test_missing_root_does_not_infer_success_from_related_tasks(self):
+        receipt = self.receipt(others=("completed",))
+        receipt["tasks"] = [task for task in receipt["tasks"] if task["id"] != TASK]
+        self.assertEqual(m.task_outcomes(receipt), ("Okänt", "1 / 0 / 0 / 0 / 0"))
+
+    def test_duplicate_identity_fails_closed_even_outside_root(self):
+        for root in (True, False):
+            receipt = self.receipt(others=("failed",))
+            original = receipt["tasks"][-1 if root else 0]
+            duplicate = copy.deepcopy(original)
+            duplicate["status"] = "completed"
+            receipt["tasks"].append(duplicate)
+            self.assertEqual(m.task_outcomes(receipt), ("Okänt", "Okänt"))
+
+    def test_empty_chain_has_unknown_root_and_zero_counts(self):
+        receipt = self.receipt()
+        receipt["tasks"] = []
+        self.assertEqual(m.task_outcomes(receipt), ("Okänt", "0 / 0 / 0 / 0 / 0"))
+
+    def test_outcome_is_snapshot_fact_and_never_an_ack(self):
+        text = m.render(PR, RUN, self.receipt(), None, NOW + dt.timedelta(hours=2))
+        self.assertIn("Inaktuellt underlag", text)
+        self.assertIn("Uppdragets registrerade status", text)
+        self.assertIn("inget ACK", text)
+        self.assertIn("varken PR-koden eller hela Zeus drift", text)
+
+
 class PublishTests(unittest.TestCase):
     def test_invalid_pr_structure_is_skipped_without_any_write(self):
         invalid = [None, [], "invalid"]
@@ -378,6 +453,116 @@ class PublishTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
+    def test_permission_diagnosis_uses_closed_labels_not_raw_headers(self):
+        for header, expected in (("issues=write, pull_requests=write", "issues_and_pr_write"),
+                                 ("pull_requests=write,issues=write", "issues_and_pr_write"),
+                                 ("issues=write; pull_requests=write", "issues_or_pr_write"),
+                                 ("PULL_REQUESTS=WRITE", "pr_write"), ("issues=write", "issues_write"),
+                                 ("Authorization: private-token", "unknown"),
+                                 ("pull_requests=write\r\nprivate-token", "unknown"),
+                                 ("x" * 201, "unknown"), (None, "unknown"), (True, "unknown")):
+            with self.subTest(header=header):
+                self.assertEqual(m.HTTPFailure(403, header).permission_hint, expected)
+
+    def test_actual_http_header_rule_is_emitted_without_other_headers_or_body(self):
+        api = m.GitHub("private-token")
+        class Opener:
+            def open(self, req, timeout):
+                raise urllib.error.HTTPError(req.full_url, 403, "private-message",
+                    {"X-Accepted-GitHub-Permissions": "issues=write,pull_requests=write",
+                     "Authorization": "private-header"}, io.BytesIO(b"private-response"))
+        api.opener = Opener()
+        error = io.StringIO()
+        def denied(*_):
+            m.stage("kommentarskrivning")
+            api.request("/issues/123/comments", "POST", {"body": "report"})
+        env = {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/heads/main",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "ZEUS_REPORT_GITHUB_TOKEN": "private-token"}
+        with patch.dict(os.environ, env, clear=True), patch.object(m, "publish", side_effect=denied), \
+                patch.object(m.sys, "stderr", error):
+            self.assertEqual(m.entrypoint(), 1)
+        self.assertIn("http_status=403; permission_hint=issues_and_pr_write", error.getvalue())
+        for private in ("private-token", "private-message", "private-header", "private-response",
+                        "Authorization", "X-Accepted", "issues=write", "https://"):
+            self.assertNotIn(private, error.getvalue())
+
+    def test_http_diagnosis_preserves_status_for_distinct_causes(self):
+        for status in (400, 401, 403, 404, 409, 422, 429, 500, 503):
+            with self.subTest(status=status):
+                api = m.GitHub("private-token")
+                class UnreadableBody(io.BytesIO):
+                    def read(self, *_):
+                        raise AssertionError("error response must not be read")
+                class Opener:
+                    def open(self, req, timeout):
+                        raise urllib.error.HTTPError(req.full_url, status, "private-message",
+                                                     {"Authorization": "private-header"}, UnreadableBody(b"private-body"))
+                api.opener = Opener()
+                with self.assertRaises(m.HTTPFailure) as caught:
+                    api.request("/issues/123/comments", "POST", {"body": "report"})
+                self.assertEqual(caught.exception.status, status)
+                self.assertEqual(str(caught.exception), "GitHub-anropet misslyckades")
+
+    def test_http_error_response_closes_without_read_before_failure_or_redirect(self):
+        for status, archive, location in ((403, False, None),
+                                          (302, True, 'https://results.blob.core.windows.net/artifact'),
+                                          (302, True, 'https://untrusted.example/artifact')):
+            with self.subTest(status=status, archive=archive, location=location):
+                class ErrorBody(io.BytesIO):
+                    def read(self, *_):
+                        raise AssertionError('HTTP error body must not be read')
+                body = ErrorBody(b'private-response')
+                error = urllib.error.HTTPError('https://api.github.com/private', status,
+                                                'private-message', {'Location': location}, body)
+                class Response(io.BytesIO):
+                    status = 200
+                class Opener:
+                    calls = 0
+                    def open(inner, req, timeout):
+                        inner.calls += 1
+                        if inner.calls == 1:
+                            raise error
+                        self.assertTrue(body.closed, 'close redirect response before following it')
+                        return Response(b'zip')
+                api = m.GitHub('private-token')
+                api.opener = Opener()
+                if status == 403:
+                    with self.assertRaises(m.HTTPFailure) as caught:
+                        api.request('/issues/123/comments', 'POST', {'body': 'report'})
+                    self.assertEqual(caught.exception.status, 403)
+                elif 'untrusted' in location:
+                    with self.assertRaises(m.Invalid):
+                        api.request('/actions/artifacts/77/zip', archive=True)
+                    self.assertEqual(api.opener.calls, 1)
+                else:
+                    self.assertEqual(api.request('/actions/artifacts/77/zip', archive=True), b'zip')
+                self.assertTrue(body.closed)
+
+    def test_malformed_http_status_never_enters_diagnostic_output(self):
+        for status in (True, False, 200, 302, 399, 600, "403 private-token", None, float("nan")):
+            with self.subTest(status=status):
+                self.assertEqual(m.HTTPFailure(status).status, 0)
+
+    def test_http_denial_reports_only_fixed_status_and_no_response_details(self):
+        api = m.GitHub("test-private-token")
+        class Opener:
+            def open(self, req, timeout):
+                raise urllib.error.HTTPError(req.full_url, 403, "Bearer private-token",
+                                             {"Authorization": "secret"}, io.BytesIO(b"private-response"))
+        api.opener = Opener()
+        error = io.StringIO()
+        env = {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/heads/main",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "ZEUS_REPORT_GITHUB_TOKEN": "test-token"}
+        def write_denied(*_):
+            m.stage("kommentarskrivning")
+            return api.request("/issues/123/comments", "POST", {"body": "report"})
+        with patch.dict(os.environ, env, clear=True), patch.object(m, "publish", side_effect=write_denied), \
+                patch.object(m.sys, "stderr", error):
+            self.assertEqual(m.entrypoint(), 1)
+        self.assertIn("Steg=kommentarskrivning; kategori=http; http_status=403", error.getvalue())
+        for secret in ("private-token", "private-response", "Bearer", "Authorization", "https://"):
+            self.assertNotIn(secret, error.getvalue())
+
     def assert_checkout_hardened(self, text):
         # Inspect each actual step, not occurrences in comments or other steps.
         steps = list(re.finditer(r"^( +)- (?:uses|name):.*$", text, re.MULTILINE))
@@ -427,11 +612,36 @@ class TransportTests(unittest.TestCase):
         self.assertIn("pull_request_target:", text)
         self.assertIn("workflow_run:", text)
         self.assert_checkout_hardened(text)
-        self.assertIn("issues: write", text)
+        self.assertIn("issues: read", text)
         self.assertIn("actions: read", text)
-        self.assertIn("pull-requests: read", text)
+        self.assertIn("pull-requests: write", text)
+        block = re.search(r"(?ms)^permissions:\n(.*?)(?=^\S|\Z)", text).group(1)
+        grants = re.findall(r"(?m)^  ([\w-]+): (\w+)$", block)
+        self.assertEqual(sorted(grants), sorted({"contents": "read", "actions": "read",
+                                                "pull-requests": "write", "issues": "read"}.items()))
         for forbidden in ("secrets.", "id-token:", "actions: write", "contents: write", "pull_request.head", "github.event."):
             self.assertNotIn(forbidden, text)
+
+    def test_workflow_permission_boundary_rejects_extra_or_old_write_scopes(self):
+        text = (ROOT / ".github/workflows/zeus-pr-drift-report.yml").read_text()
+        expected = {"contents": "read", "actions": "read",
+                    "pull-requests": "write", "issues": "read"}
+        def check(candidate):
+            block = re.search(r"(?ms)^permissions:\n(.*?)(?=^\S|\Z)", candidate)
+            self.assertIsNotNone(block)
+            grants = re.findall(r"(?m)^  ([\w-]+): (\w+)$", block.group(1))
+            self.assertEqual(sorted(grants), sorted(expected.items()))
+        check(text)
+        for wrong in (
+            text.replace("  issues: read", "  issues: write"),
+            text.replace("  pull-requests: write", "  pull-requests: read"),
+            text.replace("  contents: read", "  contents: write"),
+            text.replace("  actions: read", "  actions: write"),
+            text.replace("permissions:\n", "permissions:\n  id-token: write\n"),
+            text.replace("permissions:\n", "permissions:\n  checks: write\n"),
+        ):
+            with self.subTest(candidate=wrong), self.assertRaises(AssertionError):
+                check(wrong)
 
     def test_checkout_guard_rejects_removed_hardening_even_with_decoy_text(self):
         text = (ROOT / ".github/workflows/zeus-pr-drift-report.yml").read_text()

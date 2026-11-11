@@ -1,0 +1,54 @@
+name: Zeus Kimi independent review
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number in Carneteg/Project-Zeus
+        required: true
+        type: string
+      head:
+        description: Exact current full PR head SHA
+        required: true
+        type: string
+      cap:
+        description: Maximum reservation in SEK (at most 50, no budget increase)
+        default: '50'
+        type: string
+      execute:
+        description: Run one paid review after quote and database budget approval
+        default: false
+        type: boolean
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  id-token: write
+concurrency:
+  group: zeus-kimi-review
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/main' && github.actor == 'Carneteg' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: zeus-readback
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read immutable blobs and request quote or one review
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REVIEW_PR: ${{ inputs.pr }}
+          REVIEW_HEAD: ${{ inputs.head }}
+          REVIEW_CAP: ${{ inputs.cap }}
+          REVIEW_EXECUTE: ${{ inputs.execute }}
+        run: python3 scripts/kimi_review.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: kimi-review-${{ github.run_id }}
+          path: kimi-review-receipt.json
+          if-no-files-found: ignore
+          retention-days: 7

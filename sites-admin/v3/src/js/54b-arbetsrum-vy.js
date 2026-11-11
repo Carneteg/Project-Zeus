@@ -19,6 +19,32 @@ function arbUtfallChip(d,t){
 const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><h2>'+esc(rubrik)+'</h2><p class="tom" role="alert">'+esc(fel)+'. Inget visas som tomt. Uppdatera och försök igen.</p></section>';
 
 // ---- vänster: projektets huvud ----
+function arbNuHtml(d){
+ const p=d.projekt.data,r=d.forlopp.fel?null:d.forlopp.data;
+ const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(d.pid,d.uppdrag.data);
+ const rows=d.uppdrag.fel?[]:d.uppdrag.data.rader.filter(t=>arbHor(t,d.pid));
+ const dig=pfVantar(p,r),vantar=rows.find(t=>t.status==='waiting_approval');
+ const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
+ const beslut='<a href="#beslut">Öppna beslutskön →</a>';
+ const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
+  +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
+ const okandNot=nu.lage==='okand'?' '+okandText:'';
+ if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
+  +(dig.length?' <span>Projektet har också något som väntar på dig.</span>':''));
+ if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
+ if(dig.length){const a=arbVantarAtgard(dig[0],r,d.pid);
+  return ruta('vantar','<b>Väntar på dig.</b> '+esc(a.vad)+' <a href="'+esc(a.href)+'">'+esc(a.knapp)+' →</a>'+okandNot);}
+ if(nu.lage==='ko')return ruta('','<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag)));
+ if(nu.lage==='okand')return ruta('',okandText);
+ const order=d.order?.fel?null:arbSenasteOrdrar(d.order?.data).sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))[0];
+ if(order&&['stoppad','underkand'].includes(order.status))return ruta('stopp','<b>Senaste byggdelen '
+  +(order.status==='stoppad'?'stoppades':'underkändes')+'.</b> Öppna Styrning för orsak och nästa steg.');
+ const senaste=[...rows].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
+ if(senaste&&['failed',...ARB_AVBRUTEN].includes(senaste.status))return ruta('stopp','<b>Senaste uppdraget '
+  +(senaste.status==='failed'?'fastnade':'avbröts')+'.</b> Inget nytt uppdrag körs eller är köat.');
+ return ruta('','<b>Inget uppdrag körs just nu.</b> '
+  +(d.forlopp.fel?'Det som väntar på dig är okänt eftersom förloppet inte kunde läsas.':'Inget väntar i uppdragskön. Se Plan för nästa steg.'));
+}
 function arbHuvud(d){
  const p=d.projekt.data,pid=d.pid;
  const status=p?{aktiv:['Aktivt','projekt'],pausad:['Pausat','fel'],dödad:['Avvecklat','']}[p.status]:null;
@@ -31,11 +57,7 @@ function arbHuvud(d){
  h+='<dl class="arb-fakta"><div><dt>Steg</dt><dd>'+(i>=0?'<b>'+(i+1)+' av '+PF_FASER.length+'</b> · '+esc(p.phase):p.phase?esc(p.phase):'<span class="dampad">Ingen fas satt</span>')+'</dd></div>'
   +'<div><dt>Budget kvar</dt><dd>'+budget+'</dd></div></dl>';
  // Vad Zeus gör nu för projektet (24c projektHuvudHtml). Okända uppdrag visas som okänt.
- const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(pid,d.uppdrag.data);
- h+='<p class="arb-nu">'+(nu.lage==='kor'?'<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
-  :nu.lage==='ko'?'<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag))
-  :nu.lage==='okand'?'<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '+(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.')
-  :'<b>Zeus arbetar inte med projektet just nu.</b> Inget körs eller väntar i kön.')+'</p>';
+ h+=arbNuHtml(d);
  h+='<p><a href="#projekt/'+esc(pid)+'/styrning">Plan, budget och mandat i Styrning →</a></p>';
  h+='<p role="status" aria-live="polite" id="arbStatus" class="'+(arbOsaker?'styr-fel':'dampad')+'">'+esc(arbMeddelande)+'</p>'
   +(arbOsaker?'<div class="rad"><button type="button" data-arb-atgard="kontrollerat">Jag har kontrollerat läget</button><span class="dampad">Uppdatera och kontrollera först om åtgärden redan genomförts. Ingen automatisk omsändning.</span></div>':'');
@@ -161,9 +183,10 @@ function arbLiveHtml(d){
  }).join('')+'</section>';
 }
 function arbHandelseRad(ev){
- const {t,pre}=arbHandelseText(ev),text=pre==null?'':String(pre);
+ const {t,pre,teknisk}=arbHandelseText(ev),text=pre==null?'':String(pre);
  return '<li><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(ev.created_at))+'</span></div>'
-  +(text?(text.length>700?'<details><summary>Visa texten</summary><pre>'+esc(text)+'</pre></details>':'<pre>'+esc(text)+'</pre>'):'')+'</li>';
+  +(teknisk?'<details><summary>Tekniska detaljer</summary><pre>'+esc(teknisk)+(text?'\n'+esc(text):'')+'</pre></details>'
+   :text?(text.length>700?'<details><summary>Visa texten</summary><pre>'+esc(text)+'</pre></details>':'<pre>'+esc(text)+'</pre>'):'')+'</li>';
 }
 // ---- mitten: agenthändelser och Up next ----
 function arbHandelserHtml(d){
@@ -202,7 +225,8 @@ function arbUppdragHtml(d){
     +(ARB_AVBRYTBAR.includes(t.status)?arbKnapp('avbryt','Avbryt',' data-task="'+esc(t.id)+'"','farlig'):'')+'</div>'
     +'<details><summary>Tekniska detaljer</summary><dl class="arb-teknik"><dt>Uppdrags-id</dt><dd><code>'+esc(t.id)+'</code></dd><dt>Instruktion till agenten</dt><dd>'+esc(t.goal||'–')+'</dd><dt>'+(fel?'Fel':'Resultat')+'</dt><dd>'+esc(t.result||t.error||'–')+'</dd></dl></details>'
     +arbTidslinjeHtml(t)+'</article>';
-  }).join(''):'<p class="dampad">Projektet har inga uppdrag ännu.</p>')+'</section>';
+  }).join(''):d.uppdrag.data.rader.length?'<p class="dampad">Det lästa urvalet innehåller bara avbrutna eller avslagna uppdrag. De finns i <a href="#arkiv">Arkiv</a>.</p>'
+   :'<p class="dampad">Projektet har inga uppdrag ännu.</p>')+'</section>';
 }
 
 // ---- höger: resultatpanelen (24a, 12) ----

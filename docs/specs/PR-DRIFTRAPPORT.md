@@ -1,7 +1,9 @@
 # Driftrapport som PR-kommentar
 
-Beställning: Tobias 2026-11-08. Byggare: Codex. Slutgranskare: Gemini Code Assist.
-Workflow-filen är C-listad och väntar på Tobias även efter grön CI och granskning.
+Beställning: Tobias 2026-11-08, förtydligad 2026-11-09: felsök utan bredare
+GitHub-behörigheter eller undantag från CI. Veckopunkt6. Byggare: Codex.
+Utsedd oberoende granskare följer senaste ägarbeslut; en skickad begäran är inget ACK.
+Den befintliga publiceringsworkflowen är C-listad och ändras inte av diagnostiken.
 Ingen produktionsmigration eller ny modellkörning ingår.
 
 ## Läsning och publicering
@@ -11,9 +13,10 @@ OIDC-identitet. Dess behörigheter, Edge-funktion och databas ändras inte.
 
 Det separata `zeus-pr-drift-report.yml` publicerar en sanerad sammanställning av
 kvittot från senast beställda läsning som en vanlig PR-kommentar. Gemini kan läsa kommentaren.
-Publiceraren får `contents:read`, `actions:read`, `pull-requests:read` och
-`issues:write` för GitHub;
-den har ingen databasnyckel, OIDC-behörighet, skrivrätt till kod eller mergerätt.
+Publiceraren behåller `contents:read`, `actions:read`, `pull-requests:write` och
+`issues:read` för GitHub. Den har ingen databasnyckel, OIDC-behörighet eller
+skrivrätt till kod. #669:s tidigare förslag om PR-skrivscope är borttaget ur
+slutdiffen enligt det senare direktuppdraget. Samma token och API-anrop används.
 Publiceraren lämnar inga nycklar eller skrivrättigheter till kod/databas till Gemini.
 Efter separat ägarbeslut är Geminis GitHub-app installerad för enbart
 `Carneteg/Project-Zeus`, med läsrätt till kod/metadata och skrivrätt till issues/PR
@@ -71,7 +74,15 @@ Authorization-header. Signerade URL:er och svarskroppar loggas aldrig.
 
 Vid publiceringsfel skrivs bara en fast operationsetikett och en fast felkategori.
 Det går att skilja exempelvis underlagsläsning från kommentarskrivning utan att
-logga undantagstext, tokens, råa svar eller signerade URL:er.
+logga undantagstext, tokens, råa svar eller signerade URL:er. HTTP-fel visar enbart
+validerad numerisk status (400–599, annars 0) samt en sluten tolkningskod för
+`X-Accepted-GitHub-Permissions`, aldrig rå svarskropp eller råa headers.
+Endast kända kombinationer av issues/pull_requests=write ger en namngiven kod;
+saknat, för långt eller annat värde ger `unknown`. Svarskroppen läses inte.
+GitHubs dokumenterade kommatecken betyder krav tillsammans och semikolon
+alternativa uppsättningar; ingen av formerna får tolkas som den andra.
+Koden redovisar endpunktens rapporterade krav, inte automatiskt hela nekandeorsaken.
+Källa: [GitHubs REST-felsökning](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#resource-not-accessible).
 
 Endast en kommentar med rätt markör **och** verifierad `github-actions[bot]`-
 identitet uppdateras. Mänskliga markörkopior skrivs inte över. Äldre källkörning
@@ -85,7 +96,93 @@ inte ett äldre kvitto och får inte låsa kvar en tidigare positiv rapport.
 
 Läsvägen från #653 och rättningarna #655/#656/#658 har redan ett historiskt
 driftkvitto. Denna PR påstår ingen ny aktivering. Ny aktivering kräver Tobias
-villkor: grön CI och faktisk Gemini-granskning på relevant exakt kodversion.
-Publiceringsworkflowen mergas av Tobias enligt C-listan, efter Gemini-granskning
+villkor: grön CI och faktisk oberoende granskning på relevant exakt kodversion.
+Publiceringsworkflowen mergas av Tobias enligt C-listan, efter utsedd granskning
 och grön CI på dess egen head. Då kan en manuell publiceringskörning fylla
 kommentarer på redan öppna PR:er utan ny databasläsning.
+
+## Faktisk driftkontroll och föreslagen rättning 2026-11-08
+
+#663 mergades som f8b9db0 efter Gemini-bekräftelse på ed7da5e5 och fyra gröna
+obligatoriska jobb i42497621514. Första verkliga publiceringen42498357091
+(job128785502640) checkade ut rätt main-SHA men misslyckades vid
+kommentarskrivning/kategorikontroll. Ingen lyckad automatisk publicering påstås.
+
+Sannolik orsak: GitHubs runtime kan kräva PR-skrivscope för tidslinjekommentarer,
+trots REST-dokumentationens alternativa issues-scope. GitHubs eget ärende
+[rest-api-description#6994](https://github.com/github/rest-api-description/issues/6994)
+redovisar samma konfiguration med403 och ett GITHUB_TOKEN-prov2november där
+PR:write/Issues:read fungerade. Vår ursprungliga logg visade inte HTTP-status;
+orsaken är därför ännu en välunderbyggd hypotes, inte ett eget verifierat403.
+
+Det tidigare scope-förslaget finns bevarat i #669:s historik men ingår inte i
+slutdiffen efter Tobias förtydligande9november. Det föreslagna nästa steget är
+bara säker HTTP-diagnostik med oförändrade behörigheter. Den rättar det dolda
+felnumret, inte ett ännu okänt GitHub-nekande. Den gör inga extra API-försök.
+
+## Verifierad begränsning och fortsättning 2026-11-09
+
+Run42572255472/job129012055383 körde main3efbfd2 med Issues:write och
+PullRequests:read. Felet uppstod vid kommentarskrivning och gav kategori=kontroll.
+På main översätts varje HTTPError till samma Invalid-fel; det går inte att
+återskapa den bortkastade statusen ur den loggen. 401,403,422,429 eller annat
+HTTP-fel får därför inte anges som observerad rotorsak.
+
+Det reproducerande, isolerade403-provet ger samma generella fel med gammal
+kod och säker http_status=403 med diagnostiken. Andra HTTP-fall skiljs åt;
+ett rapporterat behörighetskrav kan återges som en fast kod utan rå header.
+headers, svarskropp, URL och rå undantagstext kopieras aldrig till loggen.
+Provet använder ingen riktig token och bevisar inte att driften gav403.
+
+PR-publiceringen är pull_request_target och checkout använder github.sha,
+alltså betrodd main. Kandidatens ändrade skript körs inte i det publiceringsjobbet
+före merge. Dess röda publicering kan därför inte bevisa att kandidatens
+diagnostik misslyckas, men får heller inte markeras grön eller hoppas över.
+Att köra PR-kod med skrivtoken eller ge granskaren samma token är inte en lösning.
+
+Faktisk branchmetadata9nov visar att `publish` inte är required_status_check.
+Alla obligatoriska kontroller och oberoende granskning krävs ändå på exakt head.
+Den säkra ordningen är därför Kimi-bootstrap enligt678:s ägarundantag,
+separat verklig Kimi-granskning av669, normala gröna mergekontroller och sedan
+verkligt publiceringsprov från ny main. Ingen token behöver lämnas till PR-kod.
+Röd publicering ska fortfarande redovisas röd tills verklig skrivning fungerar.
+
+Ordinarie granskning/CI och godkänd införandeväg återstår för diagnostiken.
+Ingen merge, behörighetsändring, CI-omklassning eller produktion utförs här.
+Efter ett giltigt införande behövs ett verkligt utfall med säker felkod,
+orsaksrättning inom befintliga rättigheter och lyckad publicering följd av en
+andra körning som uppdaterar samma botkommentar utan dubbletter. Först det
+bevisar att rapportpubliceringen är rättad i drift. #678:s engångsundantag
+omfattar inte #669 eller dess CI.
+
+
+
+## Verifierad läsning och registrerat utfall, 2026-11-09
+
+Den senaste läsningen42469358676 var avbruten, inte ett verifierat databasfel.
+Samma befintliga read-only-jobb återupptogs som försök2 med befintlig OIDC-grind
+och lyckades: jobb129093416137, snapshot2026-11-09T09:58:40Z. Artefakt13664287523
+har verifierad SHA256
+`9bf82c52c7d0c0c10cf98544f15bffbab3709ba5e6b8eb435e7b68d9a210e56f`.
+Kvittot innehåller två uppgifter: det beställda huvuduppdraget är completed,
+en annan uppgift i samma kedja är failed. Kostnaden är0,0896SEK, inget reserverat,
+fyra anrop och slutreglerad bokföring. Detta är ett uppdragsutfall, inte
+godkännande av den PR där kommentaren visas.
+
+Publiceraren visar nu fasta svenska etiketter för huvuduppdragets registrerade
+status och antal klara/misslyckade/avbrutna/ej avslutade/okända uppgifter i kedjan.
+Huvuduppdraget väljs med exakt task_id, aldrig listordning, en lyckad deluppgift
+eller bokföringsstatus. Dubbla uppgiftsidentiteter ger okänt utfall. Okända och
+fria statussträngar visas aldrig ordagrant, även om de innehåller instruktioner
+eller hemligheter. Statusens betydelse gäller angiven snapshot och den befintliga
+färskhetsgränsen; completed är ingen ny verifiering av PR-kod, drift eller mål.
+
+#687:s ägargodkända publiceringsscope är infört som b319e1e1 och verifierat genom
+faktisk skapad, oförändrad och uppdaterad botkommentar. Inga scopes, workflows,
+kontrakt, databasanrop eller credentials ändras av denna presentationsrättning.
+Råa modellnamn, orsaker, resultat, statussträngar och nycklar är fortsatt dolda.
+
+Vid upprättandet av denna rättning är själva läsningen och publiceringen återställda.
+Utfallsprojektionen i PR #689 är byggd och provad med 51 riktade tester samt den
+SHA256-verifierade verkliga artefakten ovan; den ska inte beskrivas som driftsatt
+före eget grönt CI-kvitto, normal merge och återläst botkommentar från nya main.

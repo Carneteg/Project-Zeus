@@ -9,6 +9,11 @@ Follow `SAMORDNING-1`–`SAMORDNING-8` and `MODELLRUTT-1`–`MODELLRUTT-7` in
 `docs/SAMARBETE.md`. Those contracts are authoritative; this skill is the
 execution checklist.
 
+Owner decision #681 and `docs/zeus/KVALITET.md` govern this checklist: AI review
+is optional, internal verification is labelled internal, and evidence must match
+the exact final head. Risk-based tests, blocking findings and owner-reserved
+decisions remain mandatory; an unavailable AI reviewer is not a blocker.
+
 ## 1. Classify and split
 
 1. Read current `main`, `docs/LESSONS.md`, `docs/OVERLAMNING.md` and the
@@ -38,8 +43,8 @@ time, and security/correctness/external-effect risk.
 Route simple checks to a fast inexpensive model, bounded code to a strong code
 model, architecture/security/root-cause work to the strongest verified
 reasoning model within budget, and visual QA to a visually strong model. Pick a
-separate builder and reviewer, preferably using different verified agents or
-models.
+separate builder and reviewer when a separate AI review is requested, preferably
+using different verified agents or models. This does not add a general AI-ACK gate.
 
 ## 3. Dispatch and supervise
 
@@ -53,11 +58,15 @@ models.
 
 ## 4. Review and failure handling
 
-- The builder cannot be the sole final reviewer. Review the complete diff on
-  the exact final head and require green mandatory checks.
-- Every code, workflow, SQL or runtime diff must be code-reviewed by
-  Codex/ChatGPT or Claude, separately from the builder. Other models may add a
-  complementary review but cannot replace this ownership review.
+- Verify the complete diff and relevant risk-based evidence on the exact final
+  head and require green mandatory checks with no blocking findings.
+- Code, workflow, SQL and runtime changes follow #681. Medium risk adds functional
+  tests and code analysis; high risk adds security and negative tests with a
+  documented risk; critical risk also requires real isolated testing, a working
+  rollback path and an explicit owner decision before execution.
+- AI review is optional. When requested, assign it separately from the builder
+  and keep it read-only. Internal verification is never an independent AI-ACK.
+  Missing AI review does not waive any test, version, security or owner gate.
 - On failure, preserve the evidence, reclassify the problem and choose another
   model or strategy. Never blindly rerun.
 - Recheck price and reservation before every new paid attempt. Unknown price,

@@ -1,46 +1,14 @@
-"""Mergevakten (217, 246): rapporterar varje push till main till databasen.
+"""Mergevakten: versionsbundet efterhandskvitto för push till main.
 
-Körs av .github/workflows/zeus-merge-vakt.yml vid varje push till main. Skriptet slår upp vilken PR
-commiten (GITHUB_SHA) hör till (GitHub /commits/{sha}/pulls), vem som mergade den (merged_by) och
-rapporterar sha, PR-nummer och login med zeus_merge_rapportera. Databasen (zeus_merge_vakt, pg_cron var
-tionde minut) prövar sedan om mergen gick via verkställaren (en fråga merge_pr med status verkstalld) och
-lägger annars en fråga i beslutskön. En push utan PR rapporteras utan PR-nummer och ger också en fråga.
-
-246 (Tobias 2026-11-06: "yes, build 246"): en merge som Claude gör själv som BK-A (docs/zeus/AUTONOMI.md) ska
-inte ge en fråga utan loggas. Skriptet prövar därför också, bara genom att läsa i GitHub, om mergen höll alla
-villkor och skickar bedömningen med (zeus_merge_rapportera med fyra argument, p_auto):
-  1. pushen är PR:ens egen merge-commit (merge_commit_sha) och bevisat en squash: en förälder, en annan commit än
-     PR:ens head och en rubrik som slutar med " (#N)" (GitHubs squashform); med flera commits hör föräldern inte
-     till samma PR (en rebase-merge gör det), med en commit skiljer sig PR:ens commitmeddelande från
-     merge-commitens (en rebase-merge behåller det). Räcker bevisen inte blir det ingen auto;
-  2. alla check runs och commit-statusar på PR:ens head är klara och gröna (success, neutral, skipped), minst en
-     check run med success, ingen röd och ingen som väntar;
-  3. ingen ändrad fil (eller tidigare namn vid flytt) står i C-listan (C_MAPPAR, C_FILER och C_NAMN nedan, från
-     docs/zeus/AUTONOMI.md). Varje ändring under supabase/migrations/ och supabase/functions/ räknas som träff
-     (granskningen av #578: ett radmönster kan inte avgöra om SQL är destruktiv eller rör RLS/auth), utom en
-     ändring av exakt supabase/migrations/STATUS.json som inte är en flytt (STATUS_UNDANTAG, för kvitton);
-  4. en kommentar eller review på PR:en från ägaren, en medlem eller en medarbetare (author_association OWNER,
-     MEMBER eller COLLABORATOR), skriven och senast ändrad före mergen, har en egen rad utanför kodblock
-     (inramade eller indragna med fyra blanksteg) och HTML-kommentarer exakt
-        Oberoende granskning: ACK <hela head-sha:n, 40 tecken>
-     för PR:ens slutliga head, och ingen sådan rad säger NACK för samma head. En review med begärda ändringar
-     eller som avfärdats räknas inte som ACK.
-Dessutom ger en PR som ändrar mergevakten själv (EGEN_KOD: skriptet, .github/ och migrationerna 217 och 246) aldrig
-auto, oberoende av C-listan. Workflowet kör skriptet från commiten före pushen (github.event.before), så att en PR
-aldrig bedöms av sin egen nya kod. Alla agenter kommenterar i dag med ägarens GitHub-konto: att granskaren är
-oberoende är en överenskommelse som ACK-raden intygar, inte något skriptet kan kontrollera.
-Databasen prövar bedömningen igen (bara service_role kan skicka den) och ställer ingen fråga för en merge som
-håller allt; den loggas i zeus_sjalvandring. Allt annat ger frågan som förut. Går en del av bedömningen inte att
-göra (fel från GitHub) rapporteras mergen ändå, utan auto, och frågan ställs. Finns inte 246 i databasen än
-rapporteras med tre argument som före 246.
-
-Kan workflowet inte hämta commiten före pushen (till exempel efter en force-push) körs skriptet från den nya
-commiten med --utan-auto: mergen rapporteras ändå, alltid utan auto, så frågan ställs.
-
-Skriptet ändrar ingenting i GitHub. Går uppslaget av PR:en inte att göra rapporteras inget (då vore varje fel ett
-falskt larm om en push utan PR); körningen blir röd i stället. Nycklarna loggas aldrig.
+Ägarbeslut #681 ersätter generellt AI-ACK med riskbaserade kvalitetsbevis.
+Gamla ACK läses bara som historiskt underlag; NACK/fynd förblir blockerare.
+Squash, CI, C-lista, självä̈ndringsskydd och databassidans mandat består.
+Workflowet kör föregående betrodda revision; ny kod bedömer inte sin egen merge.
+Inget skript här mergar, svarar ja eller ändrar GitHub-skyddsregler.
+DB274 krävs för kvalitetskvitton; DB277 för den headbundna manuella Cockpit-vägen.
 """
 import fnmatch
+import datetime as dt
 import json
 import os
 import re
@@ -48,12 +16,18 @@ import sys
 import urllib.error
 import urllib.request
 
+try:
+    from scripts import kvalitet
+except ModuleNotFoundError:  # Direct script invocation from the trusted checkout.
+    import kvalitet
+
 REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 GRON = {"success", "neutral", "skipped"}
 BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
 # Högst tre blanksteg först: fyra blanksteg eller en tabb är ett indraget kodblock i Markdown och räknas inte.
 ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
+HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
 # C-listan i docs/zeus/AUTONOMI.md ("C-listan": mergas aldrig som BK-A). Vid tvekan den strängare läsningen:
@@ -73,12 +47,16 @@ C_FILER = (
     "CLAUDE.md",
     "AGENTS.md",
     "docs/zeus/AUTONOMI.md",
+    "docs/zeus/KVALITET.md",
     "docs/SAMARBETE.md",
     "docs/cloud/KONTEXT.md",
     "docs/ZEUS-UPPDRAG.md",
     "docs/zeus/UPPDRAG.md",
     "docs/BESLUTSKO.md",
     "scripts/merge_vakt.py",
+    "scripts/kvalitet.py",
+    "scripts/cockpit_atgarder.py",
+    "cloud/intern_verifiering.py",
     "scripts/agarbeslut_verkstall.py",
     "cloud/sjalvbygge.py",
     "cloud/sjalvvakt.py",
@@ -112,7 +90,9 @@ STATUS_UNDANTAG = "supabase/migrations/STATUS.json"
 # Mergevaktens egen kod: en PR som ändrar något av detta får aldrig auto, oavsett vad C-listan ovan säger.
 EGEN_KOD_MAPPAR = (".github/",)
 EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
-                  "supabase/migrations/246_mergevakt_bk_a.sql")
+                  "supabase/migrations/246_mergevakt_bk_a.sql", "scripts/kvalitet.py",
+                  "scripts/cockpit_atgarder.py", "supabase/migrations/274_riskbaserad_kvalitet.sql",
+                  "docs/zeus/KVALITET.md", "cloud/intern_verifiering.py")
 KODBLOCK = re.compile(r"^[ \t]*(```|~~~).*?(^[ \t]*\1[^\n]*$|\Z)", re.M | re.S)
 # HTML-kommentarer syns inte i den renderade kommentaren; en ACK-rad där räknas inte (en oavslutad till slutet).
 HTML_KOMMENTAR = re.compile(r"<!--.*?(-->|\Z)", re.S)
@@ -293,9 +273,38 @@ def ack(kommentarer, head, merged_at=None):
     return acks[-1], None
 
 
+def merge_identity(pr, nr, sha):
+    """Exact GitHub merge evidence, independent of optional auto qualification.
+
+    No control time or commit timestamp substitutes for GitHub merged_at.
+    Unknown evidence is None and cannot authorize the Cockpit approval route.
+    """
+    if (REPO != 'Carneteg/Project-Zeus' or not isinstance(pr, dict)
+            or type(nr) is not int or nr < 1
+            or type(pr.get('number')) is not int or pr['number'] != nr
+            or pr.get('merged') is not True or not isinstance(pr.get('base'), dict)
+            or pr['base'].get('ref') != 'main'
+            or not isinstance(sha, str) or not SHA.fullmatch(sha)
+            or pr.get('merge_commit_sha') != sha):
+        return None
+    head = (pr.get('head') or {}).get('sha') if isinstance(pr.get('head'), dict) else None
+    at = pr.get('merged_at')
+    if (not isinstance(head, str) or not SHA.fullmatch(head)
+            or not isinstance(at, str)
+            or not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z', at)):
+        return None
+    try:
+        dt.datetime.fromisoformat(at.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return {'version': 1, 'repo': 'Carneteg/Project-Zeus', 'base': 'main',
+            'pr': nr, 'head_sha': head, 'merge_sha': sha, 'merged_at': at}
+
+
 def bedom(gh, sha, nr, pr):
     """Bedömningen som skickas som p_auto. auto är true bara när alla villkor håller; varje fel ger skäl."""
     skal = []
+    filer, runs = [], []
     head = ((pr.get("head") or {}).get("sha") or "").lower()
     ut = {"version": 1, "auto": False, "pr": nr, "sha": sha, "head_sha": head or None, "squash": False,
           "ci": "okand", "c_lista": [], "ack_sha": None, "ack_av": None, "ack_url": None, "skal": skal}
@@ -372,15 +381,32 @@ def bedom(gh, sha, nr, pr):
         skal.append(str(e))
     try:
         kommentarer = gh.alla("/issues/%d/comments" % nr) + gh.alla("/pulls/%d/reviews" % nr)
+        inline = gh.alla('/pulls/%d/comments' % nr)
         if not pr.get("merged_at"):
             raise RuntimeError("PR:ens merged_at saknas")
+        # #681: absence of an AI opinion is not a quality failure. A real
+        # rejection remains blocking; never invent an ACK for internal checks.
         k, orsak = ack(kommentarer, head, pr["merged_at"])
-        if k is None:
-            skal.append(orsak)
-        else:
-            ut["ack_sha"] = head
-            ut["ack_av"] = (k.get("user") or {}).get("login")
-            ut["ack_url"] = k.get("html_url")
+        reviews = [c for c in kommentarer if c.get('commit_id') and c.get('state') != 'DISMISSED']
+        dismissed = {c.get('id') for c in kommentarer if c.get('state') == 'DISMISSED'}
+        blockerare = bool(orsak and orsak.startswith("NACK")) or any(
+            c.get('state') == 'CHANGES_REQUESTED' for c in reviews)
+        # A head change is not a resolution receipt. Retain older findings until
+        # GitHub records dismissal; this GET-only consumer cannot prove thread
+        # resolution, so it never guesses that a security finding was fixed.
+        blockerare |= any(HIGH.search(c.get('body') or '') for c in reviews)
+        blockerare |= any(c.get('pull_request_review_id') not in dismissed
+                          and HIGH.search(c.get('body') or '') for c in inline)
+        if blockerare:
+            skal.append(orsak if orsak and orsak.startswith('NACK') else 'Blockerande granskningsfynd')
+        if k is not None:
+            ut['ack_sha'], ut['ack_av'], ut['ack_url'] = head, (k.get('user') or {}).get('login'), k.get('html_url')
+        ut['kvalitet'] = kvalitet.fran_ci(filer, runs, head, protected=ut['c_lista'],
+                                         ci_gron=ut['ci'] == 'gron', blockerande_fynd=blockerare)
+        if not kvalitet.giltig(ut['kvalitet'], head):
+            skal.append('Riskbaserade kvalitetsbevis saknas eller är röda')
+        if ut['kvalitet']['riskklass'] == 'kritisk':
+            skal.append('Kritisk kvalitetsrisk kräver separat ägarbeslut')
     except RuntimeError as e:
         skal.append(str(e))
     ut["auto"] = not skal
@@ -407,6 +433,9 @@ def kor(gh, zeus, sha, utan_auto=False):
     if utan_auto:
         auto["auto"] = False
         auto.setdefault("skal", []).append(UTAN_AUTO_SKAL)
+    # Preserve authority evidence even if quality assessment failed. The DB
+    # still checks quality separately; identity alone never authorizes a merge.
+    auto['merge_identity'] = None if utan_auto else merge_identity(pr, nr, sha)
     zeus.rapportera(sha, nr, login, auto)
     return "%s: PR #%d (mergad av %s) rapporterad, %s" % (
         sha[:7], nr, login or "okänd",

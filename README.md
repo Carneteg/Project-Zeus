@@ -1,14 +1,70 @@
 # Project Zeus
 
-> **Veckouppdrag punkt 4, byggd kandidat9nov:** 271 rättar tio ursprungliga sviter samt261:s dagsbaslinje. Ursprungliga152 kontrollfall bevaras,261:s16 tillkommer oförändrade:168 totalt. Faktisk natt9nov02:15 är144/156 gröna (ursprungliga142/154, nya266/2672/2),12 röda;255:s rättning är separat268/#660. NyCI/Gemini, Supabase-gren, rollback och godkänd drift återstår. Se [testrapporten](docs/reviews/SJALVTESTER-271-2026-11-08.md).
+> **Självtestisolering #673 återupptagen 11 november:** äldre kandidat jämförs med nuvarande 279/280 och produktionsdefinitioner. Alla kontrollfall bevaras; ingen installation påstås.
 
-> **Leverantörsfel, byggd rättning 2026-11-08 (ej driftsatt):** Växeln bevarar saldofel (402), nyckelfel
+> **Projektimportens nattprov, 282 mergad / DRIFT_JA bekräftat:** den positiva
+> 500-kronorsfixturen anpassas till provpopulationens befintliga budgetsumma.
+> Produktionens tak/grind, de 22 testnamnen och 265-wrappern bevaras.
+> [Prov, risk och införande](docs/reviews/PROJEKTIMPORT-282-2026-11-10.md).
+> #703 är mergad som 73e2f66. SQL-koden är inte installerad; Tobias har bekräftat separat DRIFT_JA 11 november. Ordinarie driftprov återstår.
+> Produktion och nästa verkliga natt är ännu inte verifierade.
+>
+> **Audit, 283 i drift / veckopunkt 4:** externa rapporter får en separat
+> kontrollidentitet i vyn. Historiska poster och deras källa bevaras, medan
+> fem inbyggda kontroller förblir exakt fem. [Risk och prov](docs/reviews/AUDIT-283-2026-11-10.md).
+
+> **Dokumentprioritet, kandidat 2026-11-10:** djup repoinsamling läser textdokument i
+> `docs/` före övrig kod inom samma tecken-/filgränser. Dokument som inte ryms
+> fullständigt ger ett synligt läshinder. Det rättar ett verifierat fall där
+> Polymorphics kod fyllde gränsen innan ägarens utvecklingsunderlag lästes.
+> En sparad repokopia är fortfarande inte ett bevis på modelläsning.
+
+> **Baslinjer och ägarunderlag, kandidat 2026-11-09:** rapportanrop väljer uttryckligen
+> `finish_task` och ber om högst 12 000 tecken med bibehållet schema. Ägarfiler läses
+> i överlappande delar i stället för att kapas efter 12 000 tecken. För stora
+> ägarunderlag blir ett uttryckligt läshinder. [Prov och införande](docs/reviews/BASLINJE-AGARUNDERLAG-2026-11-09.md).
+
+> **Aktuella roller:** Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
+> Andra modeller får avgränsade uppdrag med verifierad mottagning och en skrivägare per fil.
+> Claude gör läsgranskningar när de beställs; inga äldre rolltexter startar stående pass.
+> [Riskbaserad kvalitet](docs/zeus/KVALITET.md) enligt #681 gäller: AI-granskning är frivillig,
+> intern verifiering märks som intern och befintliga säkerhets-, budget- och ägargrindar består.
+
+> **Routingrättning 277 i drift:** Befintlig mergevakt och Cockpit verifierar ett äkta headbundet ja före faktisk GitHub-mergetid. Installerad 20261111000709, torrkörning och efterprov 16/16 vardera, oförändrade advisors. [Driftkvitto](docs/reviews/MIGRATION-277-DRIFT-2026-11-11.md). #652:s historiska nej och öppna incident består.
+## Objektivt modellval och rättvis kö — 278–281 installerade, liveacceptans återstår
+
+Ägarens P1-uppdrag 2026-11-09 genomförs i befintlig Växel, byggkö och Cockpit. Kandidaten jämför verifierad rollförmåga, godkänd kvalitet, förväntad kostnad och belastning samt sparar urvalsskäl. Migrationerna 278–281 är nu verifierade i drift. 279/280 passerade 82/82 efterprov vardera och 281 14/14, med oförändrade advisors; molnet är fortsatt pausat. [Driftkvitto 281](docs/reviews/MIGRATION-281-DRIFT-2026-11-10.md). Tidigare gemensamma självtestbatcher stoppade före apply och ersattes av de verifierade, rollbackbundna proven. [Avgränsad rättning och provbevis](docs/reviews/279-PERFORMANCE-2026-11-10.md). Slutbeviset med tre samtidiga uppdrag på två leverantörer återstår. [Ändringar, testbevis och införandegrindar](docs/reviews/MODELLFORDELNING-PARALLELLITET-2026-11-09.md).
+
+## GitHub-länkintag och selektivt återbruk — under utveckling
+
+`cloud/repo_aterbruk.py` förbereder skrivskyddad läsning vid låst commit,
+beslutsutfall och ett isolerat importförslag utan skrivning eller körning.
+Det är ännu inte kopplat till Beställ, databasen eller appen Zeus byggare i drift.
+[Tolv förberedda bedömningar](docs/scouting/GITHUB-LANKINTAG-2026-11-08.md)
+finns i det befintliga referensregistret; inga kandidater är importerade eller
+ägarbesvarade. [Leveranskontraktet](docs/specs/GITHUB-LANKINTAG.md) skiljer lokala
+prov från återstående driftkrav. Scoutens #559 och självbyggets vakt återanvänds;
+ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
+
+> **Utredningsunderlag, mergat för molnkörning 2026-11-09:** Rättningen under #688 binder
+> mergeutredningens kod och diff till incidentens exakta PR och merge-SHA. En färdig rapport
+> betyder inte verifierad leverans. Saknat underlag ger VÄNTA utan ett blint modellförsök.
+> Se [driftkvittot](docs/reviews/MIGRATION-273-276-DRIFT-2026-11-09.md). #692 är mergad; DB273–276 och Växeln23 är installerade;
+> #652:s revisionsavvikelse är öppen. Ägaren har nu beställt merge/drift av kontrollerade leveranser.
+
+> **Textutredning 261, begränsad rapportväg:** incidentutredaren lämnar rapporten i
+> `finish_task.summary` och begränsas till anteckning, befintlig webbläsning och redan behörighetsbundna
+> repoläsningar. Filskrivning, shell och kontrollplansändringar nekas före godkännandehanteringen,
+> även om inget merge-underlag finns. Vanliga uppdrags filgodkännanden är oförändrade.
+> Befintliga beslutskort stängs inte av rättningen. Molnarbetaren hämtar main vid nästa ordinarie start; liveutfallet för en verklig utredning är ännu inte omprovat.
+
+> **Leverantörsfel, installerad rättning 2026-11-09:** Växeln bevarar saldofel (402), nyckelfel
 > (401/403) och anropsgräns (429) i ett strukturerat felkuvert. Workern avslutar ett modelllåst
 > utredningsförsök vid dessa säkra avvisningar; befintligt databassvep väljer nästa modell inom samma
-> försöksgräns. Vanliga 429-fel behåller ordinarie väntande återförsök. Merge, oberoende granskning,
-> publicering av Växeln och nytt liveprov återstår. Inga krediter fylls på och inga nycklar ändras.
+> försöksgräns. Vanliga 429-fel behåller ordinarie väntande återförsök. Merge och publicering av Växeln är genomförda;
+> nytt betalt liveprov är inte utfört. Inga krediter fylls på och inga nycklar ändras.
 
-> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 10 000 kr i månaden (migration 255), är det enda penningtaket.
+> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 5 000 kr i månaden (ägarbeslut 2026-11-08), är det enda penningtaket.
 >
 > **Styrande uppdrag: [Zeus v2.0](docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version, och AUTONOMI.md före båda.
 
@@ -22,12 +78,26 @@ kvitto är verifierat mot databasens taskstatus, modellförsök, körningar och 
 redovisar tester, kodparitet och den inloggade ägarvyns verifieringsbegränsning.
 Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKVITTO.md).
 
+## Koordinatorns puls — införande godkänt 2026-11-11
+
+Pulsen beskriver endast lästa kontrollutfall, med okända och överhoppade
+kontroller skilda från lyckade tester. Den utfärdar inget mergebeslut eller
+ACK. Befintligt timschema återanvänds; faktiskt driftutfall kvitteras i #143.
+
 ## Läget just nu
+
+**Cockpitens status (i drift, #648):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
+uppdragskö. Agenthändelser visas med begripliga namn; osäker kostnad beskrivs utan att antyda återbetalning.
+Mergad som 639ea76 efter grön slut-CI; serverad HTML är verifierat byteexakt mot main.
+Leverantörskartan säger nu "Inga anrop visas" för tomt historikunderlag och "Inget aktivt jobb" vid känd
+tomgång. Det är inte ett test av API-tillgång; okänd månadskostnad beskrivs som okänd. Aktivitetsregler,
+layout och rörelse behålls, och inga uppdrag eller leverantörer startas av visningen.
 
 > **Den aktuella planen och vad som väntar på vem står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).** Läs den före varje nytt uppdrag (Tobias 2026-11-07).
 
 **Uppdaterad 2026-11-07.** Sektionen beskriver vad som körs och finns, och uppdateras i samma PR som ändringen; den får aldrig beskriva något som inte längre finns. Planen, alltså vad som väntar på vem och nästa steg, står i [docs/zeus/LAGE.md](docs/zeus/LAGE.md).
 
+- **Incidentutredarens modellval 266:** i drift 2026-11-08 06:04 svensk tid. Slutgrenprov 8/8 och fyra mutationer; produktionstorrkörning och efterprov 266 8/8 + 261 16/16, advisors oförändrade. Ingen historisk incident återstartad. Se [driftkvittot](docs/reviews/MIGRATION-266-DRIFT-2026-11-08.md).
 - **I drift:** Supabase-kontrollplanet, molnexekveringen och Kommandobryggan på Vercel. PC:n behövs inte för molnkörningar. Migration 212 för säkra parallellbyggen är installerad och verifierad enligt STATUS.json. Inget projekt är live och ingen intäkt är verifierad.
 - **Driftmätning 218:** installerad 2026-11-04, självtest 7/7. Det nya måttet för körning på begäran börjar 2026-11-05; tidigare dygn behåller pulsmåttet. Manuellt hälsoprov och schemaproven 4 november kl. 09:30 och 09:40 svensk tid var utan hinder. Första avslutade dygnet är ännu inte verifierat. Se [driftkvittot](docs/reviews/MIGRATION-218-DRIFT-2026-11-04.md).
 - **Prognos och export 219:** installerad 2026-11-05, självtest 3/3, advisors oförändrade. Se [driftkvittot](docs/reviews/MIGRATION-219-DRIFT-2026-11-05.md).
@@ -69,7 +139,7 @@ Lösning och behörighetsgräns finns i [DRIFT-LASKVITTO](docs/specs/DRIFT-LASKV
 
 **Modellväxeln är en kärnfunktion:** modellval ska väga kvalitet, faktisk kostnad och tid per uppgift. Betalda modellsteg ska gå genom samma budgetkontroll och loggning.
 
-**Budget:** totaltaket för all förbrukning är **10 000 kr i månaden** (`budget.manadstak_totalt_sek`; Tobias 2026-11-06, migration 255) och står kvar oförändrat (Tobias 2026-11-07). Sedan migration 252 kom i drift 2026-11-07 är totaltaket det enda penningtaket i databasen, även för molnkörningar och Zeus egen cell: taken per order, plan, cell och körning, uppdragets och arbetsytans budget i växeln, modellernas månadstak och budgetfrågorna stoppar inte längre, och `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara information. Kvar är skyddet mot loopar, takt-larmet 500 kr i timmen (`zeus.takt_larm_sek_per_timme`, bara ett meddelande) och nödstoppet. Tobias ramar 2026-11-07: Codex-ordrarna #603 och #610 har tillsammans en egen ram på högst **2 500 kr**, och den första piloten, i projektet Polymorphic, högst cirka **300 kr**; båda ryms under totaltaket. Zeus höjer en budget själv bara inom cellens och planens ram; totaltaket höjer bara Tobias (AUTONOMI.md).
+**Budget:** totaltaket för all förbrukning är **5 000 kr i månaden** (`budget.manadstak_totalt_sek`; Tobias 2026-11-08: ”Ändra budget permanent till 5000”). Värdet är sparat i produktion 2026-11-08 05:11:38 UTC och återläst som 5000. Ändringslogg b81712af-0762-407b-b286-8a02f3dfb0c2 visar 10 000 → 5 000. Det ersätter både äldre chattinstruktioners 500 kr och 255:s tidigare 10 000 kr; inga övriga skyddsregler ändras. Sedan migration 252 kom i drift 2026-11-07 är totaltaket det enda penningtaket i databasen, även för molnkörningar och Zeus egen cell: taken per order, plan, cell och körning, uppdragets och arbetsytans budget i växeln, modellernas månadstak och budgetfrågorna stoppar inte längre, och `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara information. Kvar är skyddet mot loopar, takt-larmet 500 kr i timmen (`zeus.takt_larm_sek_per_timme`, bara ett meddelande) och nödstoppet. Tobias ramar 2026-11-07: Codex-ordrarna #603 och #610 har tillsammans en egen ram på högst **2 500 kr**, och den första piloten, i projektet Polymorphic, högst cirka **300 kr**; båda ryms under totaltaket. Zeus höjer en budget själv bara inom cellens och planens ram; totaltaket höjer bara Tobias (AUTONOMI.md).
 
 **Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton och domäner skapar Tobias, och första avtalet per projekt kräver hans ja. Ändringar i Zeus egen kod mergas enligt BK-A i AUTONOMI.md; ändringar i Zeus regler kräver hans klick. Produktkod får publiceras inom projektets mandat efter hans första ja per projekt. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 
@@ -92,7 +162,7 @@ nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 | `safety_v2.py` | Semantisk säkerhetsgrind: GREEN / RED (kräver godkännande) / BLOCKED (aldrig, inte ens med godkännande) |
 | `worker_v1_2.py` | Hämtar uppdrag ur Supabase, kör agenten, relayar godkännanden, rapporterar kostnad och förmågor |
 | `browser_controller.py` | Persistent Chromium (Playwright), text-/etikettbaserad interaktion |
-| `sites-admin/index.html` | Kommandobryggan, ägarens adminyta på Vercel från main (`https://project-zeus-sites-admin.vercel.app`): portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden. Ägs av Claude sedan 2026-10-18 |
+| `sites-admin/index.html` | Kommandobryggan, ägarens adminyta på Vercel från main (`https://project-zeus-sites-admin.vercel.app`): portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden. Codex samordnar nuvarande filägarskap; äldre Claude-ägarskap är historik |
 | `admin/index.html` | Den gamla Vercel-adminen, samma funktioner. Låses när Kommandobryggan klarar allt |
 | `docs/SAMARBETE.md` | Vem gör vad (ägaren, ChatGPT, Claude, Board OS), reglerna och passloggen |
 | `ship/` | Tidigare publiceringsyta. Produktpublicering enligt v2.0 beskrivs i `docs/projekt/INSTALLATION.md`; Zeus-repot förblir privat |
@@ -114,7 +184,7 @@ bredvid filen (aldrig mot drift samtidigt som molnet är på: en exekverare åt 
 
 Full genomgång: `OPERATIONS.md`.
 
-Migrationer i drift: Claude startar `zeus-drift-godkand.yml` med numret. Det körs bara om numret står i
+Migrationer i drift: den utsedda operatören startar `zeus-drift-godkand.yml` med numret inom befintligt mandat; Codex samordnar. Det körs bara om numret står i
 `supabase/migrations/DRIFT_JA.json` (Tobias ja per migration), från main, och ingen väntar på ett godkännande i
 GitHub. Därefter torrkörning, apply, kontroller och kvitto-PR:
 [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
@@ -178,3 +248,8 @@ Versionsbindning, provomfattning och driftsättningsgräns står i
 [leveransbeskrivningen](docs/reviews/OMRITNING-INFLIGHT-2026-11-08.md).
 
 
+## Kvalitetsmodell från 9 november 2026
+
+Ägarbeslut #681 avskaffar generellt obligatoriskt AI-ACK. [Riskbaserad kvalitet](docs/zeus/KVALITET.md) skiljer verifiering från mandat; befintliga säkerhets- och ägargrindar består. PR:en förbereder första producent-/DB-steget; den innebär inte att hela M3 eller produktionen är verifierad.
+
+275 förbereder [intern verifiering med bevarad kravbindning](docs/reviews/INTERN-VERIFIERING-275-2026-11-09.md): explicit workeradapter, verkliga kriteriebevis och typade kvitton utan AI-leverantör. DB275 är installerad enligt driftkvittot; ingen automatisk workeromkoppling är aktiverad.

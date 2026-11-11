@@ -56,6 +56,7 @@ jobs:
           node sites-admin/test-v3-paritet-a.cjs
           node sites-admin/test-v3-drift.cjs
           node sites-admin/test-v3-vaxeln.cjs
+          node sites-admin/test-v3-modellanslutningar.cjs
           node sites-admin/test-v3-installningar.cjs
           node sites-admin/test-v3-utveckling.cjs
           node sites-admin/test-v3-fasgrind.cjs
@@ -102,7 +103,7 @@ jobs:
       - name: Nyckelkontrollens HTTP-test utan nätverk
         run: node --experimental-strip-types supabase/functions/nyckelkontroll/http-test.mjs
       - name: Växelns bokföringsfel utan nätverk
-        run: node --experimental-strip-types --test tests/vaxel-accounting.test.mjs
+        run: node --experimental-strip-types --test tests/vaxel-accounting.test.mjs tests/vaxel-recovery.test.mjs tests/vaxel-selection.test.mjs
       - name: Uppdragsformat v1 (kontroll, graf, stor kontext, prompter)
         run: node --experimental-strip-types --test tests/uppdrag.test.mjs
       - name: Portföljvyn i båda adminsidorna
@@ -128,11 +129,16 @@ jobs:
           ZEUS_KRAV_WEBBLASARE: "1"
           ZEUS_WEBBLASARKANAL: "chrome"
         run: python3 -m unittest tests.test_mission_control -v
+      - name: Modellanslutningar i webbläsare (Supabase fejkad)
+        env:
+          ZEUS_KRAV_WEBBLASARE: "1"
+          ZEUS_WEBBLASARKANAL: "chrome"
+        run: python3 -m unittest tests.test_modellanslutningar_browser -v
 
   databas:
     name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -149,11 +155,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Alla migrationer och alla zeus_selftest_*
+        env:
+          ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
         run: sh tests/db/selftest.sh
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
         run: sh tests/db/samtidighet_099.sh
       - name: Gemensamt budgettak med två samtidiga sessioner (146)
         run: sh tests/db/larande_kontroll.sh
+      - name: Exakt 5000 kr med två samtidiga reservationer
+        run: sh tests/db/budget_5000_parallel.sh
 
   vaxel:
     name: Växeln (Edge Function)

@@ -1,5 +1,279 @@
 # Läget och planen för Zeus
 
+## Återupptagen #673 och bekräftat DRIFT_JA för282 — 2026-11-11
+
+Tobias har bekräftat separat DRIFT_JA för #703/SQL282 med orden
+"703 har mitt separata drift_ja". Oförändrad SQL-hash
+`fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150`
+binds till den nya bekräftelsen i DRIFT_JA.json; tidigare QA-ja omtolkas inte.
+282 är inte installerad enligt färsk ledgerläsning. Inget282-driftpass startas
+av denna registrering; ordinarie torrkörning/efterprov/hash/advisors återstår.
+
+#673 är återöppnad på samma bevarade gren. Codex bygger ensam, med main
+b221c01 som bas, intern verifiering enligt681. De gamla226/227/229-kopiorna
+tas ur migrationskandidaten eftersom279/280 redan äger de aktuella gröna
+versionerna. Åtta andra fixturrättningar kvarstår; samtliga elva sviter/168
+kontrollfall provas fortsatt. Ingen runtimefunktion, timeout, budget,
+nyckel, behörighet eller verklig historik ändras av installationen.
+Inget DRIFT_JA för271 antas av återupptagandet. Aktuell fullCI, verkligt
+isolerat Supabase-prov och återställningskvitto krävs före slutligt införande.
+En tidigare avbruten kostnadsåtgärd återstartas inte utan nytt giltigt mandat.
+
+Nattens120s-avbrott i46289 är en separat observerad blockerare. Lokal
+diagnos nådde99sviter/735fall vid120s men är inte en produktionsorsak eller
+grön natt. Detta fixturpass påstår inte att hela nattens tidsproblem är löst.
+#697:s senare schema26 och manuella27 är faktiskt verifierade i
+[#143/6787611387](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6787611387);
+00:07-anteckningen nedan är tidigare ögonblicksbild, inte en kvarstående pulsblockerare.
+
+## #723, #697 och #696 mergade; SQL 277 i drift — 2026-11-11
+
+Tobias uttryckliga merge-/driftorder och förtydligande "ja, 696" är utförda:
+#723 `bd422691`, #697 `81968897`, #696 `c07687fd`. Alla fyra obligatoriska
+CI-jobb och kvalitet var gröna på respektive exakt sluthead. #696:s sluthead
+är `6bcb729`, Kontrakt 42926385643; 256 riktade prov gröna. #697:s sluthead
+är `deb3968`, Kontrakt 42923910620; 60 riktade prov gröna. Båda fulla
+kodpatcherna har återställts byteexakt till respektive main i borttagna
+isolerade kopior. Intern verifiering enligt #681, ingen oberoende ACK påstås.
+
+SQL 277 är installerad som `20261111000709 / 277_cockpit_mergebevis`, från
+main `c07687fd7ce236edef5cfc675758088a3f7dba02`. Källhash
+`43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79`,
+lagrad md5 `cca04b48c35311dc250082da8befe134`, en statement. Torrkörning
+16/16 och efterprov 16/16, alla rader sparade, full katalog-/tabellradparitet
+före/efter rollback. Advisors oförändrade 20/0/157/1, performance 170,
+health 0. DDL 5/5 med egen markör, 0 andra; känt 253-incidentbrus bevarat.
+[Drift- och maskinkvitto](../reviews/MIGRATION-277-DRIFT-2026-11-11.md).
+[Slutkvitto #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6782877044).
+
+#697:s nya pulskod finns på main i det befintliga workflowet och oförändrade
+timschemat. Vid kvittots produktionsavstämning 00:07 UTC var en ny faktisk
+publicerad puls ännu inte observerad; den senaste var 22:17 UTC från gamla
+main. Anslutningen saknar workflow_dispatch och CLI-token är ogiltig. Codex
+följer ordinarie schema och redovisar ny körningslänk, head och faktiskt
+publicerat utfall i #143; ingen manuell kommentar räknas som workflowbevis.
+Om schemat inte kör behöver Tobias starta befintliga `zeus-koordinator.yml`
+på main, varefter Codex verifierar utfallet. Inget nytt schema skapas.
+
+Molnet är fortfarande pausat, budgeten 5 000 kr och inga arbetare, molnbyggen
+eller faktiskt claimade uppdrag var aktiva vid efterkontrollen. Inga nya
+Supabase-grenar eller betalda modellprov skapades. #698/278 var redan i drift
+och installerades inte om. SQL 282 är fortsatt **inte godkänd eller installerad**.
+#652:s verkliga nej och historiska öppna incident består; den nya vägen
+friskförklarar varken den eller sin egen införandemerge retroaktivt.
+Det finns inga öppna agent-PR:er när detta kvitto förbereds; endast detta
+avslutande dokumentationskvitto öppnas. Idéköns tio parkerade PR:er bevaras.
+
+## PR-kö: fyra leveranser mergade, två ägarbeslut återstår — 2026-11-10
+
+#708, #694, #648 och #703 är mergade i beställd ordning. Tio andra PR:er
+är parkerade och stängda först efter att deras rader fanns på main i
+[IDEKO.md](IDEKO.md); originalgrenarna är behållna. #720 var mergad före
+någon stängning. Inget parkerat arbete återupptas utan ägarens ja.
+
+#703 är mergad som `73e2f66` från `3913886` efter grön slut-CI 42879071106.
+SQL 282 och rollback är byteexakta mot det gröna nativeprovet; alla 22 fall
+och negativa budgetprov består. **282 är inte installerad:** eget hashbundet
+DRIFT_JA saknas. SQL-hash `fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150`,
+rollback `c40c241832e63429ad728253ca4da1e1e1989d9db15f32b88c4a92682e9f8c9c`.
+Därefter återstår produktionstorrkörning, efterprov och advisors enligt grinden.
+Kvitto #143/6776705244. QA-ja är inget produktionsbeslut.
+
+#648 är mergad som `639ea76`, sluthead `5389201`, samtliga obligatoriska
+kontroller gröna. Faktisk HTTPS 200 och serverad HTML byteexakt mot main,
+SHA256 e3c39e236bde52589349b7f67b769a3ed555fc38b39afb18dbd5fe0d74904f9f.
+64 klienttestfiler, 15 riktiga Chromium-prov och 18 åtgärdsprov gröna.
+Arbetsstatus skiljer väntan, avbrott och okända källor från tomgång;
+leverantörshistorik påstår ingen verifierad API-tillgång. Kvitto #143/6776183834.
+
+#694 är mergad som `b459f7b` med grön slut-CI, 15 riktade prov,
+1 189 Pythonprov (15 befintliga skips), 985 molnprov, tre fångade mutationer
+och verklig isolerad återställning. Textutredningar har avgränsad läs-/rapport-
+väg och nekande dispatch. Vanliga uppdrags approvalgrindar består. Worker
+hämtar main vid nästa normala start; lyckat liveincidentutfall påstås inte.
+Ingen gammal approval besvarades och inget uppdrag startades om.
+Kvitto #143/6775807502. Molnet förblir pausat.
+
+Efter dokumentationskvittot återstår bara #697 och #696 i PR-kön. Ägaren har
+uttryckligen reserverat deras beslut. Codex synkar kandidaterna med aktuell
+main och verifierar samtliga obligatoriska kontroller på exakt sluthead
+innan frågorna tas upp. Faktiska slutheads och CI-länkar finns på respektive PR.
+Ingen av dem mergas av denna dokumentation.
+
+- [#697](https://github.com/Carneteg/Project-Zeus/pull/697): beslutet gäller
+  införande av pulsen som redovisar lästa kontrollutfall utan att påstå
+  mergeklarhet. Åtta nätfria pulstestmetoder och totalt 60 riktade prov gröna;
+  tre regressioner faller på gamla main. Nettot är tre filer, ingen workflow-
+  eller rättighetsändring. Kritisk C-listegrind och ägarbeslut består.
+- [#696](https://github.com/Carneteg/Project-Zeus/pull/696): beslutet gäller
+  framåträttad bindning mellan verkligt Cockpit-ja och exakt GitHub-merge.
+  SQL 277 är oförändrad mot tidigare verkligt native-/rollbackprov,
+  SHA256 `43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79`.
+  172 riktade prov gröna; bool som PR-nummer nekas. 277 är varken mergad
+  eller installerad och saknar eget DRIFT_JA. #652:s nej/historik består.
+
+[Samlat kökvitto och införandegränser](../reviews/PR-KO-2026-11-10.md).
+Nya idéer stannar i idékön; inget nytt funktionsarbete har startats.
+
+## 18-rapport, #720 och 281 verifierade; PR-kön städas — 2026-11-10
+
+Kvällens schemakörning startade 18:04:23 svensk tid och avslutades 18:07:17.
+Rapporten skrevs 18:06:53 med rånyckeln zeus_veckorapport_20261110 och
+återlästes via zeus_audit som extern:zeus_veckorapport_20261110; separat
+DB-jämförelse bekräftar samma innehåll och ingen oprefixad rad i vyn.
+Körnings-ID a06a4aa1-c7dc-8321-adec-e382e7f68e67, kvitto #143/6773870269.
+
+#720 är mergad som `3eee9cf6` efter samtliga gröna körda kontroller på
+`fc6de296`. ROLLER/IDEKO:s PR-tak och parkeringsregel gäller.
+281 är installerad som `20261110173829`, oförändrad godkänd källhash
+`6ccd4a80…45a2750`. Torrkörning och efterprov 14/14, alla fall bevarade;
+lagrad md5 `4f5910b902c1b31a530bd1cabc3d5769`, exakt en statement.
+Katalogparitet och DDL-markör verifierade. Security-advisors 20/0/157/1,
+performance/health oförändrade. Molnet är av, budgeten 5 000 kr. Inget
+Polymorphic-/M6-uppdrag har startats i detta pass.
+[281-kvitto](../reviews/MIGRATION-281-DRIFT-2026-11-10.md).
+
+#708 har nu slutförts, inklusive detta driftkvitto och
+parkeringsraderna i [idékön](IDEKO.md). #676, #673 och #660 parkeras enligt
+ägarens uttryckliga order. Äldre behörighets-/autonomiförslag #565, #562,
+#558, #557, #556, #555 och #552 bevaras också som parkerat arbete med
+återstående grindar i samma kö. Raderna sparas före stängning och grenarna
+behålls. Därefter slutförs #694, #648 och #703 en i taget. #697/#696 bereds
+innan endast ägarens konkreta beslut återstår. Ingen ny PR öppnas över taket.
+
+## 279/280 i drift och verifierade — 2026-11-10
+
+#718 är mergad som `305bcce3` efter grön CI. Tobias förtydligade uttryckligen
+ja till vanlig CREATE INDEX i det pausade fönstret för befintliga hashvärden.
+Före start: exakt 3 805 loggrader; båda index byggdes på 30,513 ms sammanlagt
+på produktionsdata i ett rollbackprov. Låsväntan är begränsad till 1 s och
+installations-DDL till 60 s per sats. Godkända SQL-källhashar är oförändrade.
+
+279 är installerad som `20261110162450`, 280 som `20261110163212`.
+Torrkörning: 279 82/82, 280 59/59. Efterprov: 82/82 efter vardera steget,
+alla rader loggade. Lagrade checksummor, en statement, full katalogparitet och
+DDL-markörer verifierade. Security-advisors 20/0/157/1; performance/health
+också oförändrade. Molnet är fortsatt pausat, budgettaket 5 000 kr.
+Inga aktiva byggen eller claimade uppdrag. 281 installerades senare i samma pausade läge; se kvittot ovan.
+Kartan står kvar på 283, högsta installerade migrationsnummer.
+
+Slutkvittot är mergat i #721; det tidigare stoppet där är historik.
+[279](../reviews/MIGRATION-279-DRIFT-2026-11-10.md),
+[280](../reviews/MIGRATION-280-DRIFT-2026-11-10.md),
+[alla produktionsrader](../reviews/MIGRATION-279-280-DRIFT-2026-11-10.json).
+Nativeprovgrenen är borttagen. Ingen historisk incident eller Polymorphic/M6
+har återstartats. Kvittot och den lokala resursstädningen är klara.
+
+## 279/280: återupptagbart kontrolluppdrag störde självtest — 2026-11-10
+
+Run19/20 stoppade på33/36 före apply. De tre felen reproducerades: ett godkänt
+waiting_approval-uppdrag valdes före testbygget. Ny kandidatfix isolerar alla
+icke-avslutade uppdrag inne i226:s befintliga rollbackblock, med alla testfall
+kvar. Låsgranskningen ledde till avgränsad Zeus-städning och en underhållsgrind
+före DDL, självtest och efterprov. Samtidiga aktiveringar spärras och andra
+arbetsytors uppdrag lämnas skrivbara. [Låsbevis](../reviews/718-LOCK-FENCES-2026-11-10.md).
+Nytt ägarbeslut efter grönt Supabase-nativeprov registreras i#718 för
+279 `89b958e4…16043c5` och280 `ad735c42…cc7c01`. Fem sviter82/82 efter
+vardera steget, populationsregression och samtidighetsprov gröna; provgrenen
+är borttagen. [Nativekvitto](../reviews/718-NATIVE-2026-11-10.md).
+Installationen är genomförd i pausat fönster; aktuellt driftkvitto finns ovan. [Underlag](../reviews/279-NONTERMINAL-FIXTURE-2026-11-10.md).
+Polymorphics parkerade utredning följs separat i#717; den är godkänd men molnet
+är avstängt. Ingen återstart eller statusändring är gjord.
+
+## 279/280: nativeprov grönt och #715 mergad — 2026-11-10
+
+#715 är mergad som `eace5e9`. Exakt SQL 279 och 280 har prövats i isolerad
+Supabase PostgreSQL 17.11: fem sviter 82/82 efter vardera steget och native
+populations-/mutationsregression grön. Alla slutrader finns i kvittot; inga
+ordinarie självtestrader var inte ok. Inget test borttaget. Tobias villkorade
+DRIFT_JA för 279 `c8d80b34…1e63a27` och 280 `5ee523a9…602eb464` registreras
+i #716. Ingen ny produktionsinstallation påstås. Ordinarie driftgrind gäller.
+[Nativekvitto](../reviews/715-NATIVE-2026-11-10.md).
+
+## Polymorphic: #709-kvitto och köad återstart bakom molnpaus — 2026-11-10
+
+Aktuell läsning 17:45:43 UTC: samma task c09b85f4 är pending, i_felko=false,
+`claimed_by` är `null`. Molnet är fortsatt av. Ingen ny återstart eller modellkörning
+görs i detta dokumentationspass. Nedan bevaras det daterade förloppet från morgonen.
+
+#700, #702, #704 och #706 är mergade. #706 är `a8817fe` och löste den
+verifierade `tool_choice`-avvisningen. Växeln 24 är fortfarande ACTIVE vid denna
+kontroll. Main har senare nått `b490740` genom #699; det betyder inte att dess
+Edge-/databasdelar påstås driftsatta i detta Polymorphic-kvitto.
+
+Ägaren begärde omgång 6 genom sin riktiga session. Insamling `42770826149`
+och worker `42771264586` använder `a8817fe`. Alla fem Drive-källor är
+fullständiga i åtta delar, exakta mot verifierade original, och varje
+neutraliserad del finns i uppdragets faktiska mål. Projektets frysta repo är
+`29cf751`. Leverantören accepterade anropet: 272 148 in och 16 000 utgående
+token, bokfört 9,2419 kr; molnkostnad 0,24 kr. Modellen nådde max_tokens.
+Task `c09b85f4-23c1-4748-8b2d-be32953aaddb` var då failed i felkön. Ingen
+sparad rapport eller Proceed/Adjust-fråga finns. Inga automatiska omförsök görs.
+Detta bevisar komplett underlag och accepterat anrop, inte en färdig rapport
+eller att modellens innehållsförståelse verifierats. Svarets blockfördelning
+fanns inte i den historiska loggen.
+
+**#709 är godkänd av Tobias och mergad som
+`da3401507e08eeacfebe01fbe232ae3d7b67c0f1`.** Tobias svarade ”o, då sätter
+vi det i merge och produktion” på exakt sluthead
+`61282dd1bcf50d7cb8ed0225bf975b6f30e8922e`. Mergeverktyget använde samma
+expected_head_sha. Agentkod, tester och protokoll är återlästa byteidentiska
+mot den godkända versionen. Ingen extra Edge-publicering krävs av denna patch:
+molnarbetaren hämtar main enligt det befintliga produktionsflödet.
+
+Main-körning `42776274819`, workerjobb `129695385723`, har hämtat exakt
+`da34015`, passerat 985 cloudprov och preflight med executor_started=false.
+Det är verifierad kod/preflight på produktionsgrenen, inte en ny liveanalys.
+Den använder befintlig effort=low som baslinjestandard för rapport och
+slutverifiering, med bevarat uttryckligt val. Hela underlaget, max_tokens=16000,
+modeller, citatkontroll, ägargrindar och nekande verifiering består.
+Stopp-event får endast fasta blocktypsräknare och textteckenantal, inga
+svarstexter, tankeinnehåll eller verktygsdata. Mindre modellansträngning kan
+försämra rapportkvalitet; ingen lyckad liveeffekt påstås.
+
+Intern verifiering efter basuppdatering: 1 169 Pythonprov (15 befintliga
+undantag), 985 cloudprov, 10/10 isolerade rapportprov från exakt sluthead och
+verklig omvänd patch som återställer alla 1 703 basfiler byteexakt.
+Alla fyra obligatoriska kodjobb, kvalitet och cloud preflight är gröna på
+exakt sluthead 61282dd. **Automatisk godkännandekontroll avvisade merge**
+för påverkan på betalda analyser och rapportkvalitet samt saknat exakt-head-
+bundet ägarbeslut. Hög statisk klassning ersätter inte den högre
+införandespärren: kritisk risk och uttryckligt ägarbeslut gäller. Detta
+ägarbeslut finns nu på exakt head; ordinarie mergeväg användes efter svaret.
+Den tidigare avvisningen bevaras som historik, inte som ett aktuellt stopp.
+
+Ägaren har nu valt **Kör igen** för omgång 6: event `felko_kor_igen`
+2026-11-10 08:42:28 svensk tid på samma task c09b85f4. Den är pending,
+i_felko=false, först enligt zeus_moln_nasta_uppdrag; tidigare kostnad och
+samma frysta dokument bevaras genom ordinarie funktion. Inget nytt
+modellanrop har gjorts efter klicket.
+
+**Driftstoppet vid morgonens kontroll var molnet_av**, inte en saknad ägarbeställning.
+exekverare.molnet sattes true→false 08:03:30 svensk tid, logg
+84ffd9e0-59ba-4d38-8031-a8aedb1e86cb. Drift 42776226861 installerade 278;
+279:s tidigare torrkörning stoppade då före apply, och 280–281 kördes inte i den tidigare körningen. Dessa migrationer har senare installerats och verifierats; se aktuella driftkvitton ovan. #143:s
+[6761820800](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6761820800)
+anger uttryckligen att molnpaus20555 behålls tills säkert mellanläge bedömts.
+[6761881673](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6761881673)
+bekräftar pågående avgränsad prestandautredning. Det arbetets skrivägare och
+avsiktliga driftpaus lämnas intakta; inget nytt driftförsök, ändrad flagga
+eller alternativ exekverare startas i Polymorphic-spåret.
+
+Ordinarie molnsvep är konfigurerat för varje minut; detta kvitto bevisar inte att varje schemapass faktiskt körts. Uppdraget kan tas när den behöriga
+driftåtgärden häver pausen. Ägaren behöver inte klicka igen. SQL-anslutningen
+är varken admin eller ägarsession; inga claims, räknare eller kvitton
+manipuleras. Ingen liveeffekt av låg effort påstås innan uppdraget faktiskt
+har körts med #709.
+
+Följ sedan faktiskt modellsvar, `finish_task`, slutverifiering, sparad rapport
+för aktuell omgång och svarbar Proceed/Adjust. Separat Proceed/Adjust återstår
+innan plan/bygge. Migration 270 saknas fortfarande; ingen installation sker
+utanför gällande driftflöde. Projektstoppet är inte slutkvitterat.
+[Ändring och risk](../reviews/BASLINJE-EFFORT-2026-11-10.md).
+[Verktygsrättning](../reviews/BASLINJE-TOOL-COMPAT-2026-11-10.md).
+
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
 **Läs den här filen före varje nytt uppdrag** (Tobias 2026-11-07). Den gäller alla som arbetar i repot: Claude,
 Zeus egna byggare och granskare, och andra assistenter och modeller. Den är den gemensamma, aktuella planen.
 
@@ -19,6 +293,44 @@ drift står i [`supabase/migrations/STATUS.json`](../../supabase/migrations/STAT
 regel om hur planen får användas (nedan).
 
 **Senast uppdaterad:** 2026-11-07 21:03 svensk tid, main `0487a7f`. Drift-/passkontrollerna nedan är daterade 19:26 UTC; de påstås inte vara omkörda. Claudes handoff bevaras som daterat underlag.
+
+## Verifierad milstolpe — 2026-11-08 06:04 svensk tid
+
+**266 är nu i drift**, version 20261108050442. Supabase-anslutningen fungerade vid återupptagandet.
+Codex körde slutversionens 8/8, fyra mutationer, modellval och idempotens i en isolerad, rekonstruerad Supabase-gren, därefter torrkörning med rollback och apply av endast mergad 266 i produktion.
+Efterprov: 266 8/8 och 261 16/16. Security Advisor oförändrad 15/0/154/1. Lagrad SQL innehåller exakt mergad fil.
+Testgrenen är verifierat borttagen. Ingen historisk incident återstartad, inget nytt modell-API-uppdrag.
+Claude ACK på c5f05ff finns i #642 kommentar 6716012213; merge 9568445 är verifierad.
+Driften gjordes direkt via Supabase MCP; ingen Actions-körning påstås, och DRIFT_JA-registret kompletteras efteråt.
+[Kvitto](../reviews/MIGRATION-266-DRIFT-2026-11-08.md). Tidigare vänteläge nedan är daterad historik.
+Nästa rotorsak och verkligt modellutfall efter 266 återstår; systemet är inte därmed friskförklarat.
+## Äldre PR:er och revisionsåtgärd — 2026-11-09
+
+Aktiva rollpekare följer nu permanent Codexsamordning och #681. En passiv strikt licensparser från #559 och
+apptoken-rättningen för den befintliga manuella publiceringsvägen #567 införs som avgränsade delmål.
+Scout-discovery, automatisk import och nytt publiceringsjobb aktiveras inte av detta införande.
+[Leveransscope och bevis](../reviews/OLDER-PRS-688-DELIVERY-2026-11-09.md).
+
+#652:s incident är fortsatt öppen. Ägaren svarade nej på avvikelsebeslut `b5a199d5-04e9-40c3-a9dc-67ce8f554ba1`;
+ingen acceptans eller stängning görs och samma fråga ställs inte igen. #562 är fortfarande blockerad för aktivering: Node/Qodo-processens
+nyckelgräns är olöst, och nyckelfritt verkligt Actions-prov stoppade på DNS för den låsta klientens värd.
+Vercelanslutningens projekt-/deploymentåtkomst kräver separat klarläggande av befintliga grants; miljöns
+CONNECT403 är ett annat fel och säger inget om produktionssidans HTTP-status.
+[Alla 16 äldre PR-spår](../reviews/OLDER-PRS-688-2026-11-09.md) har separata kvarstående krav.
+
+## Kontrollerat införande — 2026-11-09
+
+#686 och #692 är mergade. Databas273–276 och Växeln23 är installerade från main6b753; exakta SQL-hashar, produktionsprov och Edge-källparitet är återlästa. Vercels GitHub-status säger att sites-admin-bygget är klart, men full produktionsläsning/aliasverifiering återstår på grund av anslutningens403/404. #652:s historiska revisionsärende och egna DDL-avvikelser hålls öppna. M1/M6 är inte slutkvitterade.
+[Driftkvitto](../reviews/MIGRATION-273-276-DRIFT-2026-11-09.md).
+
+## Ägarbeslut om budget — 2026-11-08
+
+Tobias: **”Ändra budget permanent till 5000”**. Gällande månadsram är 5 000 kr.
+Codex sparade budget.manadstak_totalt_sek = 5000 i produktion 2026-11-08 05:11:38 UTC och återläste värdet.
+Ändringslogg b81712af-0762-407b-b286-8a02f3dfb0c2: 10000 → 5000, aktör sql. Inga egna claims, ändrade funktioner eller kringgång av validering användes.
+Detta ersätter den äldre instruktionstextens 500 kr och tidigare databasvärde 10000. Befintliga kostnader och reservationer ligger kvar; ingen budget nollställdes.
+Det tidigare begärda modellprovet återupptogs som avgränsat TEXTLÄGE-uppdrag bac3e85d-5b9b-4771-b812-c8aa37014fc0 genom ordinarie kö, med befintlig standardbudget 10 kr. Efterkontroll: uppdraget är completed med exakt svar ZEUS_266_LIVE_OK_20261108; molnkörning 42449824450 är klar utan orsak/fel. Två verkliga Växelanrop till anthropic/claude-sonnet-5-5 är klar, totalt bokfört 0,2247 kr. Detta verifierar ordinarie modell-/molnkedja, inte incidentutredarens alternativa modellval eller hela Zeus.
+Operatör OpenAI Codex. Inga kodändringar eller migrationer ingår i budgetbeslutet.
 
 ## Aktuellt direktuppdrag — 2026-11-08 02:40 svensk tid
 
@@ -315,3 +627,18 @@ och ”Miljön är skapad med endast main och utan secrets”. Miljörevisionen 
 registrerad med tid och kodhash i DRIFT_JA.json. Codex fortsätter de redan
 godkända stegen; testgrenen ska tas bort efter provet. Drift påstås först efter
 verifierad installation och faktiskt giltigt OIDC-kvitto.
+
+
+### 2026-11-09 — genomförande av #681
+
+M1 inventerad på main2bd7038. Första M2/M3-steget är byggt separat: kvalitetsklasser och merge-/Cockpitproducenter, framåtriktad DB274 samt negativa tester. M3 är inte komplett: modellval, worker och krav-/leveransbindning har äldre AI-grindar kvar. Ingen merge eller drift i detta pass; #670:s övriga leveranser och gamla C-listan består. Se KVALITET.md och AI-ACK-INVENTERING-681-2026-11-09.md.
+
+### Säkerhetsfortsättning #681 — 9 november
+
+Ägarens ”då kör vi säkerhetsarbetet” verkställs i befintlig #682. Intern verifiering275 förbereds med bevarade FK-/kravbindningar, låst task-/worker-/versionsscope och kriteriemappning; automatisk drift är inte aktiverad.224 riktade Pythonprov(4befintliga skips) och70 kvalitetsprov i ren standardmiljö är gröna lokalt. Ny exakt-head-CI och faktisk SQL-provning återstår innan 275 kan kvitteras testad. Inga produktioner eller testgrenar har ändrats av detta pass. Separat ägare återställer isolerad274-testgren; #273-grenen är orörd.
+
+2026-11-09, #681: kandidat276 skiljer byggstart från slutverifiering. Ingen AI-granskare krävs för start; saknade kriteriebevis ger fortsatt verifieringsarbete utan automatgodkännande eller betald rättningsloop. Ej mergat/driftsatt. Verkligt isoleringsprov blockerat av #683, ingen grön rollback. Se [276-protokollet](../reviews/GRANSKARE-VALFRI-276-2026-11-09.md).
+
+## Framåträttning av Cockpit-mergebevis — 2026-11-09
+
+277 är byggd och provad i lokal full SQL-kedja samt verklig isolerad Supabase-rollback. Exakt PR/head/merge-SHA och GitHubs merged_at binds till ett riktigt tidigare Cockpit-ja; inga gamla ägarposter ändras. #652:s ägare har avböjt avvikelseacceptans och incidenten hålls öppen. Ingen installation/DRIFT_JA finns för277. Tidigare head e7130c8 hade 4/4 CI; normal integration med main72c7a5a kräver nya exakt-head-kontroller och slutgranskning. Inget versionsbundet produktionsmandat skapas här; ordinarie C-/ägar-/driftgrindar återstår. [Bevis och införandegräns](../reviews/COCKPIT-MERGE-PROOF-277-2026-11-09.md).

@@ -62,14 +62,55 @@ prov261() {
   echo "mutationsprov 261: $n261/$v261"
   if [ "$n261" != "$v261" ]; then echo "mutationsprov 261: $n261 av $v261 mutationer fångades" >&2; exit 1; fi
 }
+prov253() {
+# 253: beslutskön bara för affärsbeslut (Tobias 2026-11-06): routningen, mandatet, ärendena, leveranskvittot och
+# vakterna, med mutationsprov. 246:s prov körs direkt efter migration 246 (prov246 ovan).
+m253=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/beslutsrouting_253.sql") || { echo "mutationsprov 253 misslyckades" >&2; exit 1; }
+n253=$(printf '%s\n' "$m253" | grep -c ' fångas av ' || true)
+v253=$(grep -cE '^select pg_temp\.(rott|mutera253)\(' "$DIR/beslutsrouting_253.sql")
+echo "mutationsprov 253: $n253/$v253"
+if [ "$n253" != "$v253" ]; then echo "mutationsprov 253: $n253 av $v253 mutationer fångades" >&2; exit 1; fi
+# 253: spärren överst kräver 252 (granskningen av #593), och omkörningen.
+ZEUS_TEST_DB="$DB" sh "$DIR/ordning_253.sh" || { echo "ordning_253 misslyckades" >&2; exit 1; }
+# 253: ägarens riktiga väg till mandatet (session_user authenticator), som 237:s projektimport_agare_237.sql.
+a253=$(psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/mandat_agare_253.sql" 2>&1) || { echo "ägarens väg 253 misslyckades: $a253" >&2; exit 1; }
+r253=$(printf '%s\n' "$a253" | sed -n 's/.*ägarens väg 253: \([0-9]*\/[0-9]*\).*/\1/p' | tail -1)
+echo "ägarens väg 253: ${r253:-okänt}"
+if [ "$r253" != "4/4" ]; then echo "ägarens väg 253: fel antal ($r253)" >&2; exit 1; fi
+}
 # Samma ordning som i drift: en migration vars första rad är "-- körs efter: NNN" körs direkt efter
 # migration NNN (143 kom efter 145, som redan låg i drift). Övriga i nummerordning.
 uppskjutna=""
+m276=""
+m279=""
+m280=""
+m281=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
+  # 276 changes the historical reviewer assertions. Run all retained legacy
+  # tests against275 first; apply276 before the final nightly chain below.
+  if [ "$(basename "$f")" = "276_granskare_valfri_fore_bygge.sql" ]; then m276="$f"; continue; fi
+  if [ "$(basename "$f")" = "279_objektivt_modellval.sql" ]; then m279="$f"; continue; fi
+  if [ "$(basename "$f")" = "280_providerparallelitet.sql" ]; then m280="$f"; continue; fi
+  if [ "$(basename "$f")" = "281_scheduler_fallthrough.sql" ]; then m281="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
+  if [ "$(basename "$f")" = "273_modellanslutning_aterprov.sql" ]; then
+    $Q -d "$DB" -f "$DIR/advisor_delta_273_276.sql"
+  fi
+  if [ "$(basename "$f")" = "271_sjalvtester_isolerade_fixturer.sql" ]; then
+    $Q -d "$DB" -f "$DIR/sjalvtest_katalog_271.sql"
+  fi
   applicera "$f"
+  if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
+    $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
+  fi
+  if [ "$(basename "$f")" = "277_cockpit_mergebevis.sql" ]; then
+    $Q -d "$DB" -f "$DIR/cockpit_mergebevis_277.sql"
+  fi
+  if [ "$(basename "$f")" = "275_intern_verifiering.sql" ]; then
+    $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
+  fi
   if [ "$(basename "$f")" = "163_zeus_styrkontrakt.sql" ]; then
     # Bevisa 163:s egen mellanversion före 164:s CREATE OR REPLACE.
     $Q -d "$DB" -f "$DIR/vaxel_avstam_acl_163.sql"
@@ -90,6 +131,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "228_personuppgifter_nya_leverantorer.sql" ]; then prov228; fi
   if [ "$(basename "$f")" = "246_mergevakt_bk_a.sql" ]; then prov246; fi
   if [ "$(basename "$f")" = "249_kostnad_och_miljofel.sql" ]; then prov249; fi
+  if [ "$(basename "$f")" = "253_beslutsrouting.sql" ]; then prov253; fi
   nr=$(basename "$f" | cut -c1-3)
   kvar=""
   for u in $uppskjutna; do
@@ -99,18 +141,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
-# Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
-# Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
-db271="${DB}_271_$"
-createdb --template="$DB" -- "$db271"
-if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql" \
-   && $Q -d "$db271" -f "$DIR/incident_populationer_271.sql"; then
-  dropdb --if-exists -- "$db271"
-else
-  status271=$?
-  dropdb --if-exists -- "$db271" || true
-  exit "$status271"
-fi
+# 273: run the focused direct/owner cases before the broader regression suite.
+# This transaction rolls all fixtures back; nightly tests still exercise it too.
+$Q -d "$DB" -f "$DIR/modellanslutning_273.sql"
 
 # Regression 159: exercise the real trigger as the same role used by the Edge Function.
 $Q -d "$DB" -f "$DIR/vaxel_budget_trigger_acl_159.sql"
@@ -150,20 +183,6 @@ n244=$(printf '%s\n' "$m244" | grep -c ' fångas av ' || true)
 v244=$(grep -cE '^select pg_temp\.(rott|mutera244)\(' "$DIR/openai_aistudio_244.sql")
 echo "mutationsprov 244: $n244/$v244"
 if [ "$n244" != "$v244" ]; then echo "mutationsprov 244: $n244 av $v244 mutationer fångades" >&2; exit 1; fi
-# 253: beslutskön bara för affärsbeslut (Tobias 2026-11-06): routningen, mandatet, ärendena, leveranskvittot och
-# vakterna, med mutationsprov. 246:s prov körs direkt efter migration 246 (prov246 ovan).
-m253=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/beslutsrouting_253.sql") || { echo "mutationsprov 253 misslyckades" >&2; exit 1; }
-n253=$(printf '%s\n' "$m253" | grep -c ' fångas av ' || true)
-v253=$(grep -cE '^select pg_temp\.(rott|mutera253)\(' "$DIR/beslutsrouting_253.sql")
-echo "mutationsprov 253: $n253/$v253"
-if [ "$n253" != "$v253" ]; then echo "mutationsprov 253: $n253 av $v253 mutationer fångades" >&2; exit 1; fi
-# 253: spärren överst kräver 252 (granskningen av #593), och omkörningen.
-ZEUS_TEST_DB="$DB" sh "$DIR/ordning_253.sh" || { echo "ordning_253 misslyckades" >&2; exit 1; }
-# 253: ägarens riktiga väg till mandatet (session_user authenticator), som 237:s projektimport_agare_237.sql.
-a253=$(psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/mandat_agare_253.sql" 2>&1) || { echo "ägarens väg 253 misslyckades: $a253" >&2; exit 1; }
-r253=$(printf '%s\n' "$a253" | sed -n 's/.*ägarens väg 253: \([0-9]*\/[0-9]*\).*/\1/p' | tail -1)
-echo "ägarens väg 253: ${r253:-okänt}"
-if [ "$r253" != "4/4" ]; then echo "ägarens väg 253: fel antal ($r253)" >&2; exit 1; fi
 # 245: körningstaket ur modellens historik och en omstart vid kostnadstaket (Tobias 2026-11-06), med mutationsprov.
 m245=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/korningstak_245.sql") || { echo "mutationsprov 245 misslyckades" >&2; exit 1; }
 n245=$(printf '%s\n' "$m245" | grep -c ' fångas av ' || true)
@@ -337,7 +356,59 @@ else
   if [ "$n240" != "$v240" ]; then echo "mutationsprov 240: $n240 av $v240 mutationer fångades" >&2; fail=1; fi
 fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
+if [ -n "$m276" ]; then
+  applicera "$m276"
+  $Q -d "$DB" -f "$DIR/granskare_valfri_276.sql"
+fi
+#278: preserve the canonical matrix and concurrent lock/budget cases before281.
+$Q -d "$DB" -f "$DIR/m3m4_scheduler.sql"
+if [ -n "${ZEUS_M4A_CI_CONTAINER:-}" ]; then
+  ZEUS_M4A_BASE_DB="$DB" python3 "$REPO/tests/test_m3m4_scheduler_contract.py" --postgres-container "$ZEUS_M4A_CI_CONTAINER"
+fi
+#279 replaces candidate sorting after all retained historical tests.
+if [ -n "$m279" ]; then
+  applicera "$m279"
+  $Q -d "$DB" -f "$DIR/modellval_279.sql"
+  $Q -d "$DB" -f "$DIR/fixture_population_279.sql"
+  sh "$DIR/locks_279.sh" "$DB"
+  $Q -d "$DB" -f "$DIR/checkpoint_279.sql"
+fi
+#280 replaces provider-only exclusion after retained279 behavior tests.
+if [ -n "$m280" ]; then
+  applicera "$m280"
+  $Q -d "$DB" -f "$DIR/providerparallelitet_280.sql"
+  $Q -d "$DB" -f "$DIR/fixture_population_279.sql"
+  sh "$DIR/locks_279.sh" "$DB"
+  # Provider preference changes must preserve checkpoint and money behavior.
+  $Q -d "$DB" -f "$DIR/checkpoint_279.sql"
+fi
+#281 adds bounded idle fairness after all retained279/280 fixtures.
+if [ -n "$m281" ]; then
+  applicera "$m281"
+  $Q -d "$DB" -f "$DIR/scheduler_fallthrough_281.sql"
+  $Q -d "$DB" -f "$DIR/m3m4_scheduler.sql"
+
+fi
+# Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
+# Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
+db271="${DB}_271_$$"
+createdb --template="$DB" -- "$db271"
+if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql" \
+   && $Q -d "$db271" -f "$DIR/incident_populationer_271.sql"; then
+  dropdb --if-exists -- "$db271"
+else
+  status271=$?
+  dropdb --if-exists -- "$db271" || true
+  exit "$status271"
+fi
+
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
+# 282: samma22fall i olika verkliga budgetpopulationer, båda sessionstyper,
+# gammal-fixtur-reproduktion, summaspärrmutation och katalog-/rollbackparitet.
+$Q -d "$DB" -f "$DIR/projektimport_migration_282.sql"
+ZEUS_TEST_DB="$DB" sh "$DIR/projektimport_populationer_282.sh"
+# 283: bevara extern historik, entydig källa/identitet och strikt fyra-falls självtest.
+$Q -d "$DB" -f "$DIR/audit_kallidentitet_283.sql"
 # 167 behöver flera verkliga databassessioner och körs sist så dess beständiga
 # testfixturer inte påverkar nattens rollback-självtester.
 if ! sh "$DIR/v5_budget_idempotency_167.sh"; then fail=1; fi
@@ -351,6 +422,8 @@ if ! sh "$DIR/retire_kain_159.sh"; then fail=1; fi
 if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
 # 267: actual owner/server/anon identities, no receipt writes.
 $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
+# 274: riskbaserade kvalitetsbevis, ägarspärr, fynd, versionsbindning och återspelning.
+$Q -d "$DB" -f "$DIR/riskbaserad_kvalitet_274.sql"
+# 275: intern verifiering behåller FK, claim, kravbindning och immutable utfall.
+$Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
 exit $fail
-
-

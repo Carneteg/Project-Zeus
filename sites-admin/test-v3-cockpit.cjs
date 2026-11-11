@@ -141,7 +141,10 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(!/class="flode[^"]*aktiv/.test(h) && !/class="nod [^"]*arbetar[^"]*" data-ck-k/.test(h), 'baslinjen animerar inget');
   // Cockpit A: statusraden ersätter SYSTEM LIVE, och navet arbetar inte när inget jobb körs.
   assert(!h.includes('SYSTEM LIVE'), 'ingen fast SYSTEM LIVE-text');
-  for (const t of ['Webb ansluten', 'Schemaläggare: okänd', 'Redo', 'uppdaterad för 0 s sedan', 'data-farsk="cockpit"']) assert(h.includes(t), 'statusraden: ' + t);
+  for (const t of ['Webb ansluten', 'Schemaläggare: okänd', 'Inget aktivt jobb', 'uppdaterad för 0 s sedan', 'data-farsk="cockpit"']) assert(h.includes(t), 'statusraden: ' + t);
+  assert(!/>Redo</.test(h), 'känd tomgång påstår inte verifierad API-beredskap');
+  const okandManad = vm.runInContext('ckLevUppgift({pagar:[],lage:"aldrig",b:null})', s.ctx);
+  assert(okandManad.includes('okänd') && !okandManad.includes('ingen förbrukning'), 'okänd månadskostnad får inte bli ett påstående om ingen förbrukning');
   assert(/<g class="nod redo hub"/.test(h) && !/class="nod arbetar hub"/.test(h), 'navet är redo men arbetar inte utan jobb');
   assert(!h.includes('prick pulserar'), 'ingen kortprick pulserar utan jobb (ett anrop för 3 min sedan är inget pågående jobb)');
   // Agentfliken: leverantörer som noder och kort, hubben är kontrollplanet.
@@ -446,8 +449,9 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert(/class="flode avstangd" data-ck-linje="lev:nebius"/.test(ph), 'avstängd linje');
     assert(ph.includes('■ AVSTÄNGD') && ph.includes('badge avst">AVSTÄNGD') && ph.includes('AVSTÄNGD — Nyckeln avvisas av DeepInfra.') && !ph.includes('Pausad tills vidare'), 'anteckningens första mening');
     assert(ph.includes('AVSTÄNGD — avstängd'), 'utan anteckning står bara avstängd');
-    // Aldrig använd: aktiv men inga anrop och ingen förbrukning.
-    assert(/class="nod alder-aldrig vilar"[^>]*data-ck-nodg="lev:gemini_aistudio"/.test(ph) && ph.includes('ALDRIG ANVÄND'), 'aktiv utan anrop ger aldrig');
+    // Avgränsat underlag kan inte bevisa att leverantören aldrig använts.
+    assert(/class="nod alder-aldrig vilar"[^>]*data-ck-nodg="lev:gemini_aistudio"/.test(ph) && ph.includes('INGA ANROP VISAS'), 'tom historik avser läst underlag');
+    assert(!ph.includes('ALDRIG ANVÄND') && ph.includes('API-tillgång är inte verifierad här'), 'historik är inte ett API-test eller en livstidslogg');
     // Namn ur zeus_providers; för långa namn kortas på kartan men står hela i kortet.
     assert(ph.includes('>Gemini (Vertex EU)</text>') && ph.includes('Google Gemini (Vertex AI, EU)') && ph.includes('Mistral (EU)'), 'namn ur zeus_providers, kort på kartan');
     // Blekning med ålder och "senast X sedan" i underraden.
@@ -463,7 +467,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     // Körningen blir klar: markeringen släpper vid nästa läsning.
     g.zeus_trad_korningar = g.zeus_trad_korningar.map((k) => ({ ...k, status: 'completed', klar_at: min(0) }));
     await ps.ctx.vyCockpit();
-    assert(!/class="flode[^"]*aktiv" data-ck-linje="lev:jev"/.test(ps.h()) && !ps.ctx.ckLive.pagar.has('lev:jev') && ps.h().includes('>Redo</text>'), 'klar körning släpper markeringen');
+    assert(!/class="flode[^"]*aktiv" data-ck-linje="lev:jev"/.test(ps.h()) && !ps.ctx.ckLive.pagar.has('lev:jev') && ps.h().includes('>Inget aktivt jobb</text>'), 'klar körning släpper markeringen');
     assert(/class="nod alder-nu vilar"[^>]*data-ck-nodg="lev:jev"/.test(ps.h()), 'avslutat uppdrag blir vilande och dess historiska modellanrop finns kvar');
     // Lådan för en avstängd leverantör.
     ps.ctx.ckOppnaLada('lev:deepinfra');
