@@ -215,6 +215,17 @@ class Package699(unittest.TestCase):
         self.assertEqual(z.driftpaket('278', hashlib.sha256(z.migrationsfil('278').read_bytes()).hexdigest(), ROOT)['antal'],
                          {'zeus_selftest_drift_scheduler_278': 12})
 
+    def test_budget_fixture_285_runs_all_26_cases_and_preserves_approved_271(self):
+        plan = z.forbered(['285'])[0]
+        self.assertEqual(plan['kraver'], ['280'])
+        self.assertEqual(plan['sjalvtester'], ['zeus_selftest_drift_budget_285'])
+        self.assertEqual(plan['antal'], {'zeus_selftest_drift_budget_285': 26})
+        self.assertTrue(plan['delade_sjalvtester'])
+        self.assertEqual(plan['destruktiva'], [])
+        self.assertFalse(z.transaktionskontroll(plan['text']))
+        self.assertEqual(hashlib.sha256(z.migrationsfil('271').read_bytes()).hexdigest(),
+                         'ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e')
+
     def test_recovery_package_integrity_and_transaction_compatibility(self):
         package = json.loads((ROOT / 'scripts/driftpaket/699-recovery.json').read_text())
         self.assertFalse(package['production_applied'])

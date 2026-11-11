@@ -1,5 +1,28 @@
 # Läget och planen för Zeus
 
+## SQL 284 installerad; budgetfixtur 285 redo för slutprövning — 2026-11-11
+
+Tobias godkände hela QA-paketet 3fc32c0b…6ddcaa. Alla 46 befintliga beroenden
+återskapades i en isolerad Supabase-gren med cron pausad, utan riktiga
+användare, modellnycklar eller aktiva arbetare. Grenen är borttagen.
+
+Budgetfixtur 285: fem giltiga populationer ger 26/26 vardera. Gamla fixturer,
+bypass-mutanter och bruten uppställning/rollback fångas; alla 12 avsiktliga
+felrader loggas med rånamn/detalj. Kombination 285+271 ger 168/168, exakt nio
+ändrade självtestfunktioner, idempotens, explicit katalogåterställning och
+radparitet. [Nativeunderlag](../reviews/NATIVE-285-271-2026-11-11.md).
+SQL 285:s hash f0248a44…aaeb5d och 271:s godkända ca6239c1…5472e är oförändrade.
+Claude Codes granskning av Codex exakta slutversion återstår före merge/drift.
+
+#726 är mergad som 8ff7a003; #731 var redan mergad. #730 är nu mergad som
+58465e7 efter grön slut-CI på 85cd522. SQL 284 installerades som 20261111141121:
+torrkörning 6/6, efterprov 6/6, lagrad hash/DDL/metadata och oförändrade advisors
+verifierade. 26 väntande utredningar avbröts, 82 ärenden stängdes och fyra
+ägarärenden finns kvar. Molnet pausat, budget 5 000 kr. Kvitto #143/6798248631
+och [PR #732](https://github.com/Carneteg/Project-Zeus/pull/732).
+268, 285 och 271 är inte installerade av detta pass. Claude Codes granskning
+på budgetfixturens exakta sluthead återstår; inget eget slutgodkännande påstås.
+
 ## #731 mergad, #726 nativeprovat; #730/285/271 väntar på QA-beroenden — 2026-11-11
 
 Tobias aktuella order gäller merge/drift av #726, #730 och #731 och uttryckligt ja
