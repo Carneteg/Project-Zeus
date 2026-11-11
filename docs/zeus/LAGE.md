@@ -1,68 +1,40 @@
 # Läget och planen för Zeus
 
-## SQL 268 installerad och verifierad — 2026-11-11
+## Aktuell drift och granskning — 2026-11-11
 
-Tobias godkände Kimi som granskare för 268. Nativeunderlag och grön CI på
-sluthead/merge är kontrollerade. Installation 20261111145639 från main58465e7:
-torrkörning 1/1, efterprov 1/1, lagrad hash/metadata/DDL verifierade. Advisors
-20/0/157/1 och performance170/health0 har samma faktiska fynd före/efter.
-Budget5000 oförändrad, molnet pausat. [Driftkvitto](../reviews/MIGRATION-268-DRIFT-2026-11-11.md).
-285/271 är ännu inte installerade; motpartsgranskning av #733 återstår.
+SQL 268 och 284 är installerade och verifierade med oförändrade advisors.
+Torrkörning/efterprov: 268 1/1 vardera, 284 6/6 vardera. Budgeten 5 000 kr
+är oförändrad och molnet pausat. Kvitton finns i #732 och respektive
+MIGRATION-268/284-DRIFT-2026-11-11.md.
+#733 är redan mergad som 7a528865 på grön slut-CI; SQL 285 och 271 är inte
+installerade av detta pass. Kimi har lämnat ett granskningsutlåtande på #733,
+men Codex påstår inget oberoende slutgodkännande av sin egen kod.
+Codex hanterar Tobias beställda rättningar av fynden i #555 och #556;
+motpartsgranskning av nya rättningsheads återstår. Ingen ny automation eller
+SQL-installation ingår i detta rättnings-/granskningspass.
 
-## #730 mergad och SQL 284 verifierad i drift — 2026-11-11
+## SQL 284 installerad; budgetfixtur 285 redo för slutprövning — 2026-11-11
 
-#730 mergad som 58465e7fbeaa89c864d4e2e66f13a29609da2605 efter fyra gröna
-kodjobb/kvalitet på 85cd522 och Codex läsgranskning av Claudes oförändrade SQL.
-284 är installerad som 20261111141121 / 284_larm_utreds_inte_automatiskt.
-Torrkörning 6/6 och efterprov 6/6, alla råa rader gröna; lagrad körtext/md5
-matchar exakt, tre DDL-rader med egen markör och inga andra. Advisors
-20/0/157/1, performance 170, health 0, samma fynd. [Driftkvitto](../reviews/MIGRATION-284-DRIFT-2026-11-11.md).
+Tobias godkände hela QA-paketet 3fc32c0b…6ddcaa. Alla 46 befintliga beroenden
+återskapades i en isolerad Supabase-gren med cron pausad, utan riktiga
+användare, modellnycklar eller aktiva arbetare. Grenen är borttagen.
 
-Faktiskt städutfall: 26 utredningar avbrutna, 82 ärenden stängda med historiken
-kvar, 0 pågående utredningar kvar för de två larmkällorna. Fyra ägarärenden är
-fortfarande öppna. Molnet false, budget 5000 och inga aktiva byggen/claimade
-uppdrag. Ingen historisk återstart eller ny automation. 269/270 kördes inte.
-Rollbackfilen återställer funktionen men återupplivar inte avslutad historik.
+Budgetfixtur 285: fem giltiga populationer ger 26/26 vardera. Gamla fixturer,
+bypass-mutanter och bruten uppställning/rollback fångas; alla 12 avsiktliga
+felrader loggas med rånamn/detalj. Kombination 285+271 ger 168/168, exakt nio
+ändrade självtestfunktioner, idempotens, explicit katalogåterställning och
+radparitet. [Nativeunderlag](../reviews/NATIVE-285-271-2026-11-11.md).
+SQL 285:s hash f0248a44…aaeb5d och 271:s godkända ca6239c1…5472e är oförändrade.
+Claude Codes granskning av Codex exakta slutversion återstår före merge/drift.
 
-Hela QA-paketet 3fc32c0b…6ddcaa är genomfört och provgrenen borttagen. Native 284
-har 6/6, 13 städningsfixturer och 6 mutanter gröna, med exakt katalog-/radåterställning.
-Ett extra native-tvåsessionstest var inkonklusivt och räknas inte som godkänt;
-den faktiska ordinarie tvåsessionsregressionen i slut-CI är grön.
-
-#731 och #726 är mergade och görs inte om. 268 är inte installerad av detta
-pass. Budgetfixtur 285 har fem nativepopulationer 26/26, alla negativa kontroller
-fångade och kombination 285+271 ger 168/168 med exakt återställning. SQL 285/271
-är oförändrade; Claude-granskning av Codex exakta slutversion, grön slut-CI
-samt ordinarie main-/driftgrindar återstår. Inget nytt 271-ja efterfrågas.
-Codex slutför först 284:s kvittobokföring och därefter 285-PR:en.
-
-## QA-paket klart; #730 synkas för slut-CI — 2026-11-11
-
-Tobias godkände hela QA-paketet 3fc32c0b…6ddcaa. Samtliga 46 befintliga
-beroenden återskapades i en tillfällig Supabase-gren med cron pausad.
-Grenen a48a820f-d6a2-4760-b749-a799efea69c8 är borttagen; bara main kvar.
-Ingen produktionsskrivning i QA-passet.
-
-#730:s oförändrade SQL 284 (SHA256 5c2da142…26d999) har nu verkligt nativeprov:
-6/6 kärnfall, 13 städningsfixturer och 12 ursprungliga transaktionsavsnitt,
-inklusive 6 mutanter. Alla 14 avsiktligt röda mutantrader är individuellt loggade.
-Explicit återställning gav hela funktionskatalogen tillbaka; tabellraderna
-var oförändrade efter hela QA-rollbacken. [Underlag](../reviews/NATIVE-284-2026-11-11.md).
-Extra native-tvåsessionstest blev inkonklusivt och räknas inte som godkänt.
-Det separata riktiga tvåsessionsprovet i c67:s CI är grönt och körs om på sluthead.
-
-#726 är parallellt mergad som 8ff7a003 på grönt 7b8f1cd. Ingen ny merge görs.
-Läsning 13:38 UTC: 268/284/285/271 ännu inte installerade, totaltak 5000.
-Codex synkar endast 730:s mainkonflikt och registrerar befintlig ägarorder.
-SQL 284, 269-spärren, rollbacken och de tre testfilerna bevaras byteexakt mot
-Claude c67. Drift först efter grön slut-CI, Codex läsgranskning av samma
-oförändrade payload och ordinarie main/torrkörning/efterprov/hash/DDL/advisors.
-
-Budgetfixtur 285 har verkligt nativeprov: fem giltiga populationer 26/26 och
-alla negativa kontroller fångade. Kombination 285+271 ger 168/168 samt
-idempotens, exakt nio ändrade självtestfunktioner, katalog-/radåterställning.
-SQL 285/271 är oförändrade. Claude Codes granskning av Codex slutversion
-återstår; ingen själv-ACK eller installation påstås för dessa.
+#726 är mergad som 8ff7a003; #731 var redan mergad. #730 är nu mergad som
+58465e7 efter grön slut-CI på 85cd522. SQL 284 installerades som 20261111141121:
+torrkörning 6/6, efterprov 6/6, lagrad hash/DDL/metadata och oförändrade advisors
+verifierade. 26 väntande utredningar avbröts, 82 ärenden stängdes och fyra
+ägarärenden finns kvar. Molnet pausat, budget 5 000 kr. Kvitto #143/6798248631
+och [PR #732](https://github.com/Carneteg/Project-Zeus/pull/732).
+268, 285 och 271 är inte installerade av detta pass. Claude Codes granskning
+på budgetfixturens exakta sluthead återstår; inget eget slutgodkännande påstås.
 
 ## #731 mergad, #726 nativeprovat; #730/285/271 väntar på QA-beroenden — 2026-11-11
 

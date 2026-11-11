@@ -256,6 +256,7 @@ m276=""
 m279=""
 m280=""
 m281=""
+m285=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
@@ -263,6 +264,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "279_objektivt_modellval.sql" ]; then m279="$f"; continue; fi
   if [ "$(basename "$f")" = "280_providerparallelitet.sql" ]; then m280="$f"; continue; fi
   if [ "$(basename "$f")" = "281_scheduler_fallthrough.sql" ]; then m281="$f"; continue; fi
+  if [ "$(basename "$f")" = "285_sjalvtest_budgetgrans.sql" ]; then m285="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -570,6 +572,12 @@ if [ -n "$m281" ]; then
   $Q -d "$DB" -f "$DIR/scheduler_fallthrough_281.sql"
   $Q -d "$DB" -f "$DIR/m3m4_scheduler.sql"
 
+fi
+# 285 körs efter de bevarade historiska 279/280/281-proven; katalog, populationer och mutanter rullas tillbaka.
+if [ -n "$m285" ]; then
+  $Q -d "$DB" -f "$DIR/budgetfixtur_katalog_285.sql"
+  $Q -d "$DB" -f "$DIR/budgetfixtur_populationer_285.sql"
+  applicera "$m285"
 fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
