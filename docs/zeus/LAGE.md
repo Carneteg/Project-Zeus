@@ -1,5 +1,73 @@
 # Läget och planen för Zeus
 
+## Aktuell drift och granskning — 2026-11-11
+
+SQL 268 och 284 är installerade och verifierade med oförändrade advisors.
+Torrkörning/efterprov: 268 1/1 vardera, 284 6/6 vardera. Budgeten 5 000 kr
+är oförändrad och molnet pausat. Kvitton finns i #732 och respektive
+MIGRATION-268/284-DRIFT-2026-11-11.md.
+#733 är redan mergad som 7a528865 på grön slut-CI; SQL 285 och 271 är inte
+installerade av detta pass. Kimi har lämnat ett granskningsutlåtande på #733,
+men Codex påstår inget oberoende slutgodkännande av sin egen kod.
+Codex hanterar Tobias beställda rättningar av fynden i #555 och #556;
+motpartsgranskning av nya rättningsheads återstår. Ingen ny automation eller
+SQL-installation ingår i detta rättnings-/granskningspass.
+
+## SQL 284 installerad; budgetfixtur 285 redo för slutprövning — 2026-11-11
+
+Tobias godkände hela QA-paketet 3fc32c0b…6ddcaa. Alla 46 befintliga beroenden
+återskapades i en isolerad Supabase-gren med cron pausad, utan riktiga
+användare, modellnycklar eller aktiva arbetare. Grenen är borttagen.
+
+Budgetfixtur 285: fem giltiga populationer ger 26/26 vardera. Gamla fixturer,
+bypass-mutanter och bruten uppställning/rollback fångas; alla 12 avsiktliga
+felrader loggas med rånamn/detalj. Kombination 285+271 ger 168/168, exakt nio
+ändrade självtestfunktioner, idempotens, explicit katalogåterställning och
+radparitet. [Nativeunderlag](../reviews/NATIVE-285-271-2026-11-11.md).
+SQL 285:s hash f0248a44…aaeb5d och 271:s godkända ca6239c1…5472e är oförändrade.
+Claude Codes granskning av Codex exakta slutversion återstår före merge/drift.
+
+#726 är mergad som 8ff7a003; #731 var redan mergad. #730 är nu mergad som
+58465e7 efter grön slut-CI på 85cd522. SQL 284 installerades som 20261111141121:
+torrkörning 6/6, efterprov 6/6, lagrad hash/DDL/metadata och oförändrade advisors
+verifierade. 26 väntande utredningar avbröts, 82 ärenden stängdes och fyra
+ägarärenden finns kvar. Molnet pausat, budget 5 000 kr. Kvitto #143/6798248631
+och [PR #732](https://github.com/Carneteg/Project-Zeus/pull/732).
+268, 285 och 271 är inte installerade av detta pass. Claude Codes granskning
+på budgetfixturens exakta sluthead återstår; inget eget slutgodkännande påstås.
+
+## #731 mergad, #726 nativeprovat; #730/285/271 väntar på QA-beroenden — 2026-11-11
+
+Tobias aktuella order gäller merge/drift av #726, #730 och #731 och uttryckligt ja
+att återskapa 273 endast i provgrenen. #731 är mergad som 0b196f48 efter Codex
+läsgranskning på 880404fb och fyra gröna kodjobb. Bara dokumentation; ingen SQL.
+
+#726 synkas med main utan ändrade SQL-bytes för 268. SHA256
+`0cd26cfc89cf463797965fa5e98707e060e99a14754fccbb239c8f1e98c153ec`.
+Verkligt Supabase-prov: 5000 godkänns; 2500/10000 nekas. Gamla 255-fixturen är
+röd vid 5000. Omkörning, stängd app-ACL, explicit katalogåterställning och
+alla public/vault-raders paritet är gröna. [Underlag](../reviews/NATIVE-268-2026-11-11.md).
+Ett beroendefynd avfärdas med körd verklig parser:268 kräver redan 255 genom
+SQL-spärrens feltext; ingen header-/SQL-rättning behövs. Hashbundet 268-ja
+registrerat från Tobias aktuella order. Slut-CI och Claude Codes granskning
+av det nya integrationsheadet återstår före merge/drift.
+
+Provgrenen 35b7a9bb-0562-4c3e-9653-090a6e68985c är borttagen och list_branches
+visar bara main. Native 268 är ett separat oberoende prov på befintliga 255;
+229 återuppbyggdes inte via någon annan väg. **0 nya nativefall för 284/285/271.**
+Automatisk godkännandegranskning avvisade befintliga 229 två gånger även efter
+verifierad isolering/beroendekedja. Ditt 273-ja godtogs inte som ett 229-ja.
+Codex behöver Tobias uttryckliga ja till hela versionsbundna beroendepaketet
+för att undvika en ny fråga för varje redan befintlig QA-migration.
+
+#730:s284 är kritisk/C-listad och återstår som nativeprov/återställning,
+giltigt driftbeslut påmain och ordinarie grind. Tobias aktuella order gäller
+730:s oförändrade SQL; ingen ny 273-produktionsinstallation är beställd.
+271/285-uppdraget kvarstår enligt #143/6795356851; SQL 285 är lokalt grön med
+SHA256 f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d,
+men native och Claude-granskning återstår. Ingen produktionsinstallation
+utförd i detta pass. Molnet och budgeten ändras inte.
+
 ## #673 mergad; SQL271 stoppad före installation — 2026-11-11
 
 #673 mergad som `5bbf41b9554738a904f7a55d706a69f58c037eac` efter grön CI på

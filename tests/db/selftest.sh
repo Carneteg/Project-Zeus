@@ -78,6 +78,177 @@ r253=$(printf '%s\n' "$a253" | sed -n 's/.*ägarens väg 253: \([0-9]*\/[0-9]*\)
 echo "ägarens väg 253: ${r253:-okänt}"
 if [ "$r253" != "4/4" ]; then echo "ägarens väg 253: fel antal ($r253)" >&2; exit 1; fi
 }
+# 284: engångsstädningen i försvagade varianter, var och en i en kastbar kopia som har fixturerna från
+# larm_fore_284.sql men inte 284. Provet av städningen (larm_stadning_284.sql) ska bli rött på varje variant, med
+# just det läge (ärende/utredning/uppdrag) som varianten ger. Körs direkt före migration 284.
+varianter284() {
+m284="$REPO/supabase/migrations/284_larm_utreds_inte_automatiskt.sql"
+variant284() {
+  # $1 = namn, $2 = sed-skript som försvagar migrationen (får vara tomt), $3 = SQL som körs före migrationen
+  # (får vara tom), $4 = läget som provet ska rapportera
+  dbv284="${DB}_284v_$$"
+  fil284="${TMPDIR:-/tmp}/prov284_variant_$$.sql"
+  createdb --template="$DB" -- "$dbv284"
+  if [ -n "$2" ]; then sed "$2" "$m284" > "$fil284"; else cp "$m284" "$fil284"; fi
+  if [ -n "$2" ] && cmp -s "$m284" "$fil284"; then
+    rm -f "$fil284"; dropdb --if-exists -- "$dbv284" || true
+    echo "variant 284 ($1): försvagningen ändrade inte migrationen" >&2; exit 1
+  fi
+  if [ -n "$3" ]; then $Q -d "$dbv284" -c "$3"; fi
+  if ! utv284=$(psql -X -v ON_ERROR_STOP=1 -q -d "$dbv284" -f "$fil284" 2>&1); then
+    rm -f "$fil284"; dropdb --if-exists -- "$dbv284" || true
+    echo "variant 284 ($1): den försvagade migrationen gick inte att köra: $utv284" >&2; exit 1
+  fi
+  rm -f "$fil284"
+  if utv284=$(psql -X -v ON_ERROR_STOP=1 -q -d "$dbv284" -f "$DIR/larm_stadning_284.sql" 2>&1); then
+    dropdb --if-exists -- "$dbv284" || true
+    echo "variant 284 ($1): provet av städningen blev grönt på en försvagad städning" >&2; exit 1
+  fi
+  dropdb --if-exists -- "$dbv284" || true
+  case "$utv284" in
+    *"$4"*) ;;
+    *) echo "variant 284 ($1): provet föll av annat skäl än väntat ($4): $utv284" >&2; exit 1 ;;
+  esac
+}
+# De tre raderna i städningen som avgör vad som avbryts: urvalet av uppdrag, radlåsen och hjälparens svar.
+bredare284="s/^       and (t\.status = 'pending' or .*\$/       and t.status not in ('claimed', 'running', 'waiting_approval')/"
+utanlas284="s/^     for update of t, u, x skip locked\$/     for update of u/"
+utansvar284="s/^    if zeus_utredning_avbryt_uppdrag(r\.task_id, \(.*\)) then\$/    if zeus_utredning_avbryt_uppdrag(r.task_id, \1) is not null then/"
+vagrar284="create or replace function zeus_utredning_avbryt_uppdrag(p_task uuid, p_orsak text) returns boolean language sql security definer set search_path = public as \$f\$ select false \$f\$"
+# 1. Städningens första steg som det var före rättningen: brett urval, inget lås på uppdraget, hjälparens svar
+#    ignoreras. Ett klart uppdrags utredning märks då som avbruten innan svepet har läst resultatet, och ärendet stängs.
+variant284 "urval, lås och svar som före rättningen" "$bredare284
+$utanlas284
+$utansvar284" "" "prov284:merge:klart är stangd/avbruten/completed"
+# 2. Bara urvalet breddat: hjälparen avbryter också ett uppdrag som har fallit för gott, så svepet räknar aldrig försöket.
+variant284 "urvalet för brett" "$bredare284" "" "prov284:ddl:fallet är stangd/avbruten/cancelled"
+# 3. Hjälparen avbryter inget och svarar nej: då får ingen utredning märkas som avbruten och inget av de ärendena stängas.
+variant284 "hjälparen svarar nej" "" "$vagrar284" "prov284:merge:koad är pagar/pagar/pending"
+# 4. Samma, men hjälparens svar ignoreras: utredningen märks som avbruten fast uppdraget väntar kvar.
+variant284 "hjälparens svar ignoreras" "$utansvar284" "$vagrar284" "prov284:merge:koad är stangd/avbruten/pending"
+echo "varianter 284: 4/4"
+}
+prov284() {
+# 284: merge- och installationslarm utreds inte automatiskt (ägarbeslut Tobias 2026-11-11). Självtest, engångsstädning,
+# svepets fönster, idempotens, återställning, vägen som i drift (261:s definition) och mutationsprov.
+m284=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/larm_utreds_inte_284.sql") || { echo "prov 284 misslyckades" >&2; exit 1; }
+n284=$(printf '%s\n' "$m284" | grep -c ' fångas av ' || true)
+v284=$(grep -cE '^select pg_temp\.mutera284\(' "$DIR/larm_utreds_inte_284.sql")
+echo "mutationsprov 284: $n284/$v284"
+if [ "$n284" != "$v284" ]; then echo "mutationsprov 284: $n284 av $v284 mutationer fångades" >&2; exit 1; fi
+# Kapplöpningen och spärrarna provas i en kastbar kopia.
+db284="${DB}_284_$$"
+createdb --template="$DB" -- "$db284"
+m284="$REPO/supabase/migrations/284_larm_utreds_inte_automatiskt.sql"
+# Kapplöpning: medan städningen körs håller en annan session ett uppdrag som den just har tagit och ett ärende som
+# den just lägger en utredning på (som zeus_utredning_starta före 284). Städningen får inte vänta på låsen och inte
+# röra något av dem. När den andra sessionen är klar står uppdraget som taget med sin utredning pågående och sitt
+# ärende öppet, och den nya utredningen står kvar tills städningen körs igen.
+fifo284="${TMPDIR:-/tmp}/prov284_$$.fifo"
+pid284=""
+fel284() {
+  echo "kapplöpning 284: $1" >&2
+  exec 3>&- || true
+  if [ -n "$pid284" ]; then kill "$pid284" 2>/dev/null || true; fi
+  rm -f "$fifo284" "$fifo284.ut"
+  dropdb --if-exists -- "$db284" || true
+  exit 1
+}
+lage284() {
+  psql -X -q -A -t -d "$db284" -c "select coalesce(string_agg(a.signatur || '=' || a.status || '/' || coalesce(u.status, '-') || '/' || coalesce(t.status, '-'), ' ' order by a.signatur), '') from zeus_arende a left join zeus_utredning u on u.arende_id = a.id left join agent_tasks t on t.id = u.task_id where a.signatur like 'prov284:kapp:%'"
+}
+haller284() {
+  psql -X -q -A -t -d "$db284" -c "select count(*) from pg_locks l join pg_stat_activity s on s.pid = l.pid where l.locktype = 'advisory' and l.objid = 284284 and l.granted and s.application_name = 'prov284_a' and s.datname = current_database()"
+}
+$Q -d "$db284" <<'SQL'
+do $$
+declare ws uuid := (select id from zeus_workspaces where slug = 'zeus'); a uuid; t uuid;
+begin
+  a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'merge_vakt', 'signatur', 'prov284:kapp:tas',
+    'ansvarig', 'claude', 'rubrik', 'Prov 284: uppdraget tas under städningen', 'beskrivning', 'Fixtur för prov 284.'));
+  insert into agent_tasks (goal, workspace_id)
+  values ('[TEXTLÄGE] [KLASS:skriva] Prov 284: kapplöpning (fixtur, körs aldrig).', ws) returning id into t;
+  insert into zeus_utredning (arende_id, forsok, task_id, leverantor, modell, tak_sek) values (a, 1, t, 'prov', 'prov-modell', 20);
+  update zeus_arende set status = 'pagar', forsok = 1, uppdaterad_at = now() where id = a;
+  perform zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'ddl_vakt', 'signatur', 'prov284:kapp:start',
+    'ansvarig', 'claude', 'rubrik', 'Prov 284: en utredning läggs under städningen', 'beskrivning', 'Fixtur för prov 284.'));
+end $$;
+SQL
+l284=$(lage284)
+if [ "$l284" != "prov284:kapp:start=oppen/-/- prov284:kapp:tas=pagar/pagar/pending" ]; then fel284 "fixturerna har fel läge: $l284"; fi
+mkfifo "$fifo284"
+PGAPPNAME=prov284_a psql -X -q -v ON_ERROR_STOP=1 -d "$db284" <"$fifo284" >"$fifo284.ut" 2>&1 &
+pid284=$!
+exec 3>"$fifo284"
+cat >&3 <<'SQL'
+begin;
+select set_config('zeus.uppdrag_fn', '1', true);
+update agent_tasks set status = 'claimed', claimed_at = now()
+ where id = (select u.task_id from zeus_utredning u join zeus_arende a on a.id = u.arende_id where a.signatur = 'prov284:kapp:tas');
+select set_config('zeus.uppdrag_fn', '', true);
+do $$
+declare ws uuid := (select id from zeus_workspaces where slug = 'zeus'); a uuid; t uuid;
+begin
+  select id into a from zeus_arende where signatur = 'prov284:kapp:start' for update;
+  insert into agent_tasks (goal, workspace_id)
+  values ('[TEXTLÄGE] [KLASS:skriva] Prov 284: kapplöpning (fixtur, körs aldrig).', ws) returning id into t;
+  insert into zeus_utredning (arende_id, forsok, task_id, leverantor, modell, tak_sek) values (a, 1, t, 'prov', 'prov-modell', 20);
+  update zeus_arende set status = 'pagar', forsok = 1, uppdaterad_at = now() where id = a;
+end $$;
+select pg_advisory_xact_lock(284284);
+SQL
+i284=0
+until [ "$(haller284)" = "1" ]; do
+  i284=$((i284 + 1))
+  if [ "$i284" -gt 30 ]; then fel284 "den andra sessionen kom inte fram till sina lås: $(cat "$fifo284.ut" 2>/dev/null || true)"; fi
+  sleep 1
+done
+# Städningen (hela 284 en gång till) medan den andra sessionen håller sina lås. Väntar den på ett lås avbryts den.
+if ! ut284=$(PGOPTIONS="-c lock_timeout=5000" psql -X -v ON_ERROR_STOP=1 -q -d "$db284" -f "$m284" 2>&1); then
+  fel284 "städningen väntade på ett lås eller föll: $ut284"
+fi
+if [ "$(haller284)" != "1" ]; then fel284 "den andra sessionen höll inte sina lås medan städningen kördes"; fi
+l284=$(lage284)
+if [ "$l284" != "prov284:kapp:start=oppen/-/- prov284:kapp:tas=pagar/pagar/pending" ]; then fel284 "städningen rörde det den andra sessionen höll: $l284"; fi
+printf 'commit;\n' >&3
+exec 3>&-
+if ! wait "$pid284"; then pid284=""; fel284 "den andra sessionen föll: $(cat "$fifo284.ut" 2>/dev/null || true)"; fi
+pid284=""
+l284=$(lage284)
+if [ "$l284" != "prov284:kapp:start=pagar/pagar/pending prov284:kapp:tas=pagar/pagar/claimed" ]; then fel284 "fel läge efter den andra sessionen: $l284"; fi
+# En andra körning tar den utredning som lades under den första. Det tagna uppdraget lämnas fortfarande.
+if ! ut284=$(psql -X -v ON_ERROR_STOP=1 -q -d "$db284" -f "$m284" 2>&1); then fel284 "den andra körningen föll: $ut284"; fi
+l284=$(lage284)
+if [ "$l284" != "prov284:kapp:start=stangd/avbruten/cancelled prov284:kapp:tas=pagar/pagar/claimed" ]; then fel284 "fel läge efter den andra körningen: $l284"; fi
+rm -f "$fifo284" "$fifo284.ut"
+echo "kapplöpning 284: ok"
+# Spärrarna: 269 ska stanna när 284 är installerad, och 284 ska stanna på okänd källtext.
+vakt284() {
+  # $1 = SQL som förbereder kopian (får vara tom), $2 = filen som ska stanna, $3 = text som felet ska innehålla
+  if [ -n "$1" ]; then $Q -d "$db284" -c "$1"; fi
+  if ut284=$(psql -X -v ON_ERROR_STOP=1 -q -d "$db284" -f "$2" 2>&1); then
+    dropdb --if-exists -- "$db284" || true
+    echo "284: $(basename "$2") gick igenom trots att den skulle stanna ($3)" >&2; exit 1
+  fi
+  case "$ut284" in
+    *"$3"*) ;;
+    *) dropdb --if-exists -- "$db284" || true; echo "284: $(basename "$2") föll av annat skäl än väntat ($3): $ut284" >&2; exit 1 ;;
+  esac
+}
+# 269 skriver om zeus_utredning_starta och skulle ta bort tillägget: den ska stanna när 284 är installerad.
+vakt284 "" "$REPO/supabase/migrations/269_utredning_till_beslut.sql" "269: 284 är installerad"
+if ! psql -X -q -A -t -d "$db284" -c "select position('if zeus_utredning_undantagen(a.kalla) then' in pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure)) > 0" | grep -qx t; then
+  dropdb --if-exists -- "$db284" || true; echo "284: tillägget försvann när 269 stannade" >&2; exit 1
+fi
+vakt284 "do \$\$ begin execute replace(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure), 'if zeus_utredning_undantagen(a.kalla) then', 'if zeus_utredning_undantagen(a.kalla) and true then'); end \$\$" \
+  "$m284" "nämner undantaget men har inte tilläggets exakta text"
+$Q -d "$db284" -c "do \$\$ begin execute replace(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure), 'if zeus_utredning_undantagen(a.kalla) and true then', 'if zeus_utredning_undantagen(a.kalla) then'); end \$\$"
+$Q -d "$db284" -f "$REPO/supabase/rollback/284_larm_utreds_inte_automatiskt.sql" >/dev/null
+vakt284 "do \$\$ begin execute replace(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure), 'or a.ansvarig = ''agaren''', 'or a.ansvarig = ''agaren'' or false'); end \$\$" \
+  "$m284" "har en okänd källtext"
+dropdb --if-exists -- "$db284"
+echo "spärrar 284: 3/3"
+}
 # Samma ordning som i drift: en migration vars första rad är "-- körs efter: NNN" körs direkt efter
 # migration NNN (143 kom efter 145, som redan låg i drift). Övriga i nummerordning.
 uppskjutna=""
@@ -85,6 +256,8 @@ m276=""
 m279=""
 m280=""
 m281=""
+m285=""
+m287=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
@@ -92,6 +265,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "279_objektivt_modellval.sql" ]; then m279="$f"; continue; fi
   if [ "$(basename "$f")" = "280_providerparallelitet.sql" ]; then m280="$f"; continue; fi
   if [ "$(basename "$f")" = "281_scheduler_fallthrough.sql" ]; then m281="$f"; continue; fi
+  if [ "$(basename "$f")" = "285_sjalvtest_budgetgrans.sql" ]; then m285="$f"; continue; fi
+  if [ "$(basename "$f")" = "287_startvag_for_kvitton.sql" ]; then m287="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -100,6 +275,12 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   fi
   if [ "$(basename "$f")" = "271_sjalvtester_isolerade_fixturer.sql" ]; then
     $Q -d "$DB" -f "$DIR/sjalvtest_katalog_271.sql"
+  fi
+  if [ "$(basename "$f")" = "284_larm_utreds_inte_automatiskt.sql" ]; then
+    # 284: fixturerna som engångsstädningen ska hantera läggs före migrationen, och städningen provas först i
+    # försvagade varianter.
+    $Q -d "$DB" -f "$DIR/larm_fore_284.sql"
+    varianter284
   fi
   applicera "$f"
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
@@ -132,6 +313,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "246_mergevakt_bk_a.sql" ]; then prov246; fi
   if [ "$(basename "$f")" = "249_kostnad_och_miljofel.sql" ]; then prov249; fi
   if [ "$(basename "$f")" = "253_beslutsrouting.sql" ]; then prov253; fi
+  if [ "$(basename "$f")" = "284_larm_utreds_inte_automatiskt.sql" ]; then prov284; fi
   nr=$(basename "$f" | cut -c1-3)
   kvar=""
   for u in $uppskjutna; do
@@ -140,6 +322,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   uppskjutna=$kvar
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
+
+# 268: driftens tak är 5000 (ägarbeslut); replayen av 255 lämnar 10000 i testdatabasen,
+# så värdet pinnas direkt efter replayen före alla självtester.
+$Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
 
 # 273: run the focused direct/owner cases before the broader regression suite.
 # This transaction rolls all fixtures back; nightly tests still exercise it too.
@@ -389,6 +575,22 @@ if [ -n "$m281" ]; then
   $Q -d "$DB" -f "$DIR/m3m4_scheduler.sql"
 
 fi
+# 285 körs efter de bevarade historiska 279/280/281-proven; katalog, populationer och mutanter rullas tillbaka.
+if [ -n "$m285" ]; then
+  $Q -d "$DB" -f "$DIR/budgetfixtur_katalog_285.sql"
+  $Q -d "$DB" -f "$DIR/budgetfixtur_populationer_285.sql"
+  applicera "$m285"
+fi
+#287 (startväg för kvittona) kräver 279:s rankning och körs därför efter 279–281, som i drift.
+if [ -n "$m287" ]; then
+  applicera "$m287"
+  # Självtest, tidsgränser med riktig klocka, idempotens, återställning och mutationsprov.
+  u287=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/startvag_287.sql") || { echo "prov 287 misslyckades" >&2; exit 1; }
+  n287=$(printf '%s\n' "$u287" | grep -c ' fångas av fall ' || true)
+  v287=$(grep -cE '^select pg_temp\.mutera287\(' "$DIR/startvag_287.sql")
+  echo "mutationsprov 287: $n287/$v287"
+  if [ "$n287" != "$v287" ]; then echo "mutationsprov 287: $n287 av $v287 mutationer fångades" >&2; exit 1; fi
+fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
 db271="${DB}_271_$$"
@@ -426,4 +628,8 @@ $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 $Q -d "$DB" -f "$DIR/riskbaserad_kvalitet_274.sql"
 # 275: intern verifiering behåller FK, claim, kravbindning och immutable utfall.
 $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
+# 268 skriver bara en testdefinition; inget budgetvärde ändras av migrationsfilen. Körs sist så
+# takvärdet inte påverkar senare prov.
+$Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
+$Q -d "$DB" -f "$DIR/totaltak_5000_268.sql"
 exit $fail

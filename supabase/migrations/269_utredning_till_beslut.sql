@@ -6,6 +6,14 @@ do $ordning$ begin
     raise exception '269 kräver 266';
   end if;
 end $ordning$;
+-- 284 (ägarbeslut Tobias 2026-11-11): 269 skriver om zeus_utredning_starta och skulle ta bort 284:s tillägg, så att
+-- merge- och installationslarm utreds automatiskt igen. Är 284 installerad stannar 269 här, innan något ändras,
+-- tills 269 har fått samma tillägg (supabase/migrations/284_larm_utreds_inte_automatiskt.sql).
+do $kraver284$ begin
+  if to_regprocedure('zeus_utredning_undantagen(text)') is not null then
+    raise exception '269: 284 är installerad. 269 skriver över tillägget i zeus_utredning_starta; ge 269 samma tillägg före installation.';
+  end if;
+end $kraver284$;
 
 create or replace function zeus_utredning_agarfraga_269(p_arende uuid)
 returns uuid language plpgsql security definer set search_path = public as $$

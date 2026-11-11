@@ -1,5 +1,76 @@
 # Lessons ledger
 
+2026-11-11, nummerkrock K3 (Claude): ett migreringsnummer är inte säkrat förrän
+filen är pushad. Reservationen i #143 räckte inte: PR 556 tog 286 medan K3 låg
+lokalt. Pusha grenen tidigt, även utan PR när taket på tre är nått, och
+kontrollera main och öppna grenar precis före push (git ls-tree på
+supabase/migrations). Källa: #143 (comment 6798777447).
+2026-11-11, annan skrivare på byggarens gren (Claude): lägger granskaren en
+integrationscommit på grenen, kontrollera nyttolasten själv. Räkna om SHA-256
+ur PR:ens filinnehåll och jämför fil för fil med den granskade versionen; lita
+inte på kvittots egna ord. Källa: PR 730, commit 85cd522.
+2026-11-11, gemensamma filer: en synk mot main kan tappa en annans rad utan
+krock i sak. #733 ersatte README-raden om 284 med raden om 285. Sök efter varje
+nummer som fanns före, efter varje sammanfogning av README och STATUS.json.
+Källa: git diff 58465e7 7a52886 -- README.md.
+2026-11-11, kön före molnstart: fallna utredningsuppdrag med passerad
+omförsökstid körs inte om. Molnets urval tar bara väntande uppdrag (210,
+zeus_moln_nasta_uppdrag), och 261:s tillfälliga svep hoppar över
+utredningsuppdrag. Läs kön på status pending. Källa: läsning i drift
+2026-11-11 15:31 UTC.
+2026-11-11, molnet och installationer: installationerna 277, 268 och 284
+gjordes med molnet av. Slå inte på molnet mitt i en installationsetapp. Fråga
+köägaren i #143 och sätt en sista tid, så att pausen inte blir stående (B01).
+Källa: docs/reviews/MIGRATION-284-DRIFT-2026-11-11.md i #732.
+2026-11-11, ägarens klick (Claude): ett verktygsanrop som kräver ägarens
+godkännande hänger när ägaren är borta, och turen avbryts. Samla läsningarna
+mot drift i en fråga och kör dem när ägaren just har svarat. Källa: sessionen
+11 november, tre avbrutna turer.
+2026-11-11, kravbild (ägarbeslut): ägaren väljer assistent (Claude Code eller
+Codex) för bygge i Zeus. Zeus väljer modell bland alla leverantörer, både när den
+bygger sig själv och ett projekt. Föreslå aldrig att Zeus ska välja assistent.
+Källa: Tobias ord i #143 (comment 6794442866), docs/zeus/ROLLER.md.
+2026-11-11, K3/287 (Claude): läs hela kedjan innan ett steg lovas. Planen antog
+att ett kontrollprov kunde ge varje väg ett kvitto; 273 nekar par med osäkra
+anrop, och bara ägaren får stämma av dem. Fråga rankningen efter hindret, men
+kontrollera också det som rankningen inte visar (claim i 273). En självtest kan
+inte lägga loggrader bakåt i tiden (033 sätter tiden): ge funktionen en klocka
+som parameter, som 273 gör, och prova riktiga tidsgränser i tests/db med
+session_replication_role. En fråga ser inte det som en funktion i samma sats
+har skrivit: anropa först, kontrollera i nästa sats. Källa: 287,
+docs/reviews/STARTVAG-KVITTON-287-2026-11-11.md.
+2026-11-11, osäkra anrop: ett anrop med status osaker avslutas bara av ägaren
+(zeus_vaxel_avstam) och saknar knapp. Visa exakt sats, kör torrkörning som
+avbryter sig själv, och kontrollera det som ska ändras mot exakt belopp. Källa:
+#143 (comment 6794486336).
+
+2026-11-11, K1/284 efter Codex granskning (Claude): en städning som avbryter
+arbete får inte avgöra på en läsning som gjordes före låset. Lås raden, pröva
+villkoret på den låsta raden och använd hjälparens svar; PERFORM kastar svaret.
+Avbryt bara det som inte har börjat, och lämna det som har slutat till ordinarie
+flöde. En enda UPDATE med NOT EXISTS mot en annan tabell prövar efter en
+låsväntan bara om målraden, inte den andra tabellen: ta radlåset först och läs
+färskt under det. Vänta inte på andras lås i en migrering (SKIP LOCKED) och
+redovisa det som blev kvar. Prova med två sessioner och med en försvagad kopia
+av koden som ska ge rött. Källa: Codex på #730 (comment 6792379138), 284.
+2026-11-11, lokal databaskedja: provdatabasens namn ska matcha
+^zeus_selftest(_|$) (271:s incidentprov vägrar annars). Använd
+ZEUS_TEST_DB=zeus_selftest_<namn> för en egen kopia. Ändra inte
+tests/db/selftest.sh medan den körs: skalet läser filen efter hand, och en
+ändring mitt i en körning gör resten av körningen opålitlig. Kör kedjan från en
+fryst kopia av supabase/ och tests/.
+
+2026-11-11, K1/284 (Claude): sök omdefinitioner utan hänsyn till skiftläge och
+schema (CREATE OR REPLACE FUNCTION public.x). 269 skriver om samma funktion som
+261, och en sökning på gemener missade det. När en ännu inte installerad
+migrering skriver om samma funktion: sätt in tillägget i den installerade
+definitionen i stället för att kopiera hela kroppen, stoppa på okänd text, och
+låt självtestet falla om tillägget försvinner. Källa: 284 och
+docs/reviews/LARM-UTREDS-INTE-284-2026-11-11.md.
+2026-11-11, kvalitetsverktyget: scripts/kvalitet.py klassar varje PR som rör en
+.sql eller supabase/migrations/DRIFT_JA.json som kritisk. Räkna med ägarens
+uttryckliga beslut redan när PR:en planeras. Källa: #727.
+
 2026-11-11, stillestånd (Claude, granskning och åtgärdsplan): en avstängning utan
 orsak, sluttid och ägare blir ett tyst stillestånd; molnet stod av över ett dygn
 utan larm. Kräv alla tre och visa läget där ägaren ser det. En ändring i två
@@ -914,3 +985,30 @@ En senare migration kan äga fler självtestkroppar än dess huvudfunktion:
 pg_proc-kroppar och metadata mot verklig drift innan en äldre kopia införs.
 Behåll senare funktioner och historiska regressioner. Versionsvakten ska
 stoppa okänd bas; lägg bara till exakt verifierade kanoniska föreversioner.
+
+
+## 2026-11-08 — Veckofrys och sanningsrättning
+
+Veckan 8–15 november ska Zeus leverera Polymorphic del 1 och rätta drift/tester, inte bygga nya egna funktioner. Håll nya PR till uttrycklig veckopunkt. Bevara historiska migrationer; rätta 255:s testförväntan framåtriktat utan budgetskrivning. Skilj DDL-spår från migrationshistorik och saknad nattlogg från grönt test. Oförändrade riktiga nycklar och isolerade testfixturer gäller även när nattproven är röda. Gemini granskar den faktiskt levererade headen; ingen egen ACK och ingen snävare C-lista före verifierad #645-drift.
+
+## 2026-11-09 — DDL-spår och kroppshash är komponentbevis
+
+Veckopunkt5/#660, Qodo6724414270: kalla inte en saknad migrationsrad bekräftad bokföringslucka innan hela filens lagrade SQL, senare ersättningar, data och ACL stämts av. Skilj MD5(prosrc), MD5(pg_get_functiondef) och filhash. Sex matchande241-kroppar och aktuella eftervillkor bevisar inte historisk DML/ärvda ACL. Behåll oklassificerat tills proveniensen räcker.
+
+Vid avstämning av äldre SQL: jämför avvikande kroppar med senare definitioner på den angivna main-revisionen innan de kallas driftfel.230 har20 originalkroppar och fyra kroppar från237/261/262; också cron-kommandot har senare tillägg. Återinstallera inte äldre SQL för att återställa ett ursprungligt fingeravtryck. Katalog-/cron-konfiguration och historiskt gröna tester bevisar inte aktuell körning eller originalets dataåterfyllning. (2026-11-09, veckopunkt5.)
+
+### 2026-11-09 — roller och historiska bevislänkar
+
+- Jämför övergångsregler med aktuella ägarbeslut, inte bara dokumentets inledning. Rätta vem som samordnar/granskar utan att utöka mandat eller ändra C-listan. Äldre frysta agentpekare ska markeras, inte användas som tillstånd.
+- När ett historiskt dokument flyttas ändras basen för relativa länkar. Behåll arkivkopian orörd och länka läsaren till en verifierad oföränderlig originalversion på rätt plats. Kontrollera varje relativt mål i just den revisionen; en aktuell fil på main bevisar inte ett historiskt länkmål.
+
+2026-11-09, veckopunkt5/229: ta med schema-prefix när CREATE OR REPLACE-kroppar
+söks i senare källor.252 deklarerar självtestet som public.zeus_selftest_byggorder_budget_229;
+en parser som bara söker oprefixat namn missar korrekt match. Jämför också
+uttryckliga rollvillkor separat från hela historiska ACL-kedjan.
+
+2026-11-09, veckopunkt5/228: räkna inte DO-blockens dynamiska omskrivningar som
+fullständigt jämförda CREATE OR REPLACE-kroppar. Märk separat vad som bara har
+markör-/fingeravtrycksbevis; identiska kroppar i228/230 bevisar inte vilken
+fil som installerades.245:s korta253-omslag är inte hela självtestet; jämför
+också fore253-kroppen, som matchar252, innan någon testförlust påstås.
