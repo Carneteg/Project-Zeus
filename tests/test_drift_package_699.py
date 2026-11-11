@@ -236,7 +236,12 @@ class Package699(unittest.TestCase):
         self.assertNotRegex(recovery['query'].lower(), r'\b(?:delete|truncate)\b')
 
     def test_budget_fixture_285_runs_all_26_cases_and_preserves_approved_271(self):
-        plan = z.forbered(['285'])[0]
+        # Paketets koppling prövas oavsett om 285 redan hunnit i drift: förbered
+        # stannar annars på att numret står under i_drift i STATUS.json.
+        status = json.loads((ROOT / 'supabase/migrations/STATUS.json').read_text(encoding='utf-8'))
+        status['i_drift'] = [n for n in status.get('i_drift') or [] if n != '285']
+        status['ej_i_drift'] = sorted(set(status.get('ej_i_drift') or []) | {'285'})
+        plan = z.forbered(['285'], status=status)[0]
         self.assertEqual(plan['kraver'], ['280'])
         self.assertEqual(plan['sjalvtester'], ['zeus_selftest_drift_budget_285'])
         self.assertEqual(plan['antal'], {'zeus_selftest_drift_budget_285': 26})
