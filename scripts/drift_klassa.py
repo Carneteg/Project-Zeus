@@ -307,6 +307,11 @@ HARDA_MARKORER_KROPP = ("vault.", "secret", "zeus_tokens", "nyckelformat")
 # Granskningen av d847635 (P1-2): taken och budgetspärrarna. Filerna som skapar dem, och namnformerna.
 TAK_FILER = frozenset({"025", "028", "044", "146"})
 TAK_NAMN = re.compile(r"^enforce_|^zeus_budget_|^board_.*cap|_caps?$|(^|_)tak($|_)")
+# Codex NACK på c633969 (#555, P1): dagens grindar (kvalitet 274, mandat och leveranskvitto 253, merge, ägarbeslut,
+# drift, självändring, nödstopp). Ersättning eller drop av en befintlig funktion med ett sådant namn är hård C, även
+# när den nya kroppen börjar med en rollkontroll.
+GRIND_NAMN = re.compile(r"kvalitet|mandat|leverans|merge|agarbeslut|drift|grind|sjalvandring|nodstopp|godkann|"
+                        r"granskning|(^|_)ack($|_)")
 # set_config som är BK-C överallt, även i interna funktioner.
 ALLTID_FORBJUDNA_GUC = frozenset({"zeus.drift_ja", "zeus.angra", "request.jwt.claims"})
 # Namn eller kropp som gör ett befintligt objekt skyddat.
@@ -632,7 +637,7 @@ def _hard(namn, nummer):
     """Hård C vid ersättning (Tobias 2026-11-05): listan SKYDDADE, vakt- och nyckelnamn och tidigare kroppar som
     rör nycklar."""
     k = kort_namn(namn)
-    if k in SKYDDADE or any(m in k for m in HARDA_MARKORER_NAMN) or TAK_NAMN.search(k):
+    if k in SKYDDADE or any(m in k for m in HARDA_MARKORER_NAMN) or TAK_NAMN.search(k) or GRIND_NAMN.search(k):
         return True
     return k in _harda_ur_historiken(nummer) or any(
         t == "funktion" and n == k and any(m in d["text"] for m in HARDA_MARKORER_KROPP)

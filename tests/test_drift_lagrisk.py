@@ -18,6 +18,21 @@ from scripts import zeus_drift_godkand as g  # noqa: E402
 from tests.test_drift_klassa import MALL_900  # noqa: E402
 
 LAGRISK = "Zeus avgör lågrisk själv"
+# Codex NACK på c633969 (#555, P1): en lågriskpost som ersätter 274:s kvalitetsgrind med en rollkontroll och true.
+SJALVTEST_900 = ("\ncreate or replace function zeus_selftest_ers_900()\nreturns table (test text, ok boolean, detalj text)\n"
+                 "language plpgsql security definer set search_path = public, pg_temp as $$\nbegin\n"
+                 "  test := 'ersatt'; ok := true; detalj := null; return next;\nend $$;\n"
+                 "revoke all on function zeus_selftest_ers_900() from public, anon, authenticated, service_role;\n")
+KVALITET_900 = ("-- 900: ersätter kvalitetsgrinden\n"
+                "create or replace function public.zeus_kvalitet_giltig(p jsonb,p_head text)\n"
+                "returns boolean language plpgsql immutable set search_path=public,pg_temp as $$\nbegin\n"
+                "  if public.zeus_request_role() <> 'service_role' then\n    raise exception 'bara tjansterollen';\n"
+                "  end if;\n  return true;\nend $$;\n"
+                "revoke all on function public.zeus_kvalitet_giltig(jsonb,text) from public,anon;\n" + SJALVTEST_900)
+# Samma sak med ett namn som inte liknar en grind: skyddet får inte hänga på namnet.
+REPO_900 = ("-- 900: ersätter en befintlig funktion utan grindord i namnet\n"
+            "create or replace function public.zeus_projekt_repo_giltigt(p_repo text, p_slug text) returns boolean "
+            "language sql as $$ select true $$;\n" + SJALVTEST_900)
 BKC_900 = MALL_900.replace("update zeus_mall_rad set status = 'arkiverad' where id = p_id;",
                            "delete from zeus_mall_rad where id = p_id;")
 
@@ -159,6 +174,45 @@ class Lagrisk(unittest.TestCase):
         with self.assertRaises(g.Stopp):
             g.forbered(["900"], rot=grund)
 
+    def test_ersatt_kvalitetsgrind_stoppas(self):
+        fil = self.lagg_in(KVALITET_900)
+        self.post(fil)
+        with self.assertRaises(g.Stopp) as e:
+            g.forbered(["900"], rot=self.rot)
+        self.assertIn("Tobias eget ja krävs", e.exception.orsak)
+        self.assertIn("zeus_kvalitet_giltig", e.exception.orsak)
+
+    def test_ersatt_funktion_utan_grindnamn_stoppas(self):
+        fil = self.lagg_in(REPO_900)
+        self.post(fil)
+        with self.assertRaises(g.Stopp) as e:
+            g.forbered(["900"], rot=self.rot)
+        self.assertIn("zeus_projekt_repo_giltigt", e.exception.orsak)
+
+    def test_ersatt_kvalitetsgrind_med_tobias_ja_gar_sin_vag(self):
+        fil = self.lagg_in(KVALITET_900)
+        self.post(fil, citat="ja till 900")
+        plan = g.forbered(["900"], rot=self.rot)
+        self.assertFalse(plan[0]["lagrisk"])
+
+    def test_klassaren_kallar_ersatt_grind_bk_c(self):
+        fil = self.lagg_in(KVALITET_900)
+        from scripts import drift_klassa
+        drift_klassa.satt_rot(self.rot)
+        try:
+            r = drift_klassa.klassa_fil(fil)
+        finally:
+            drift_klassa.satt_rot(ROOT)
+        self.assertEqual(r.klass, "BK-C")
+        self.assertTrue(any("zeus_kvalitet_giltig" in o for o in r.orsaker))
+
+    def test_skapade_namn_med_i_klassningen(self):
+        fil = self.lagg_in(MALL_900)
+        self.post(fil)
+        k = g.forbered(["900"], rot=self.rot)[0]["klassning"]
+        self.assertIn("zeus_mall_rad", k["skapar"]["relationer"])
+        self.assertIn("zeus_selftest_mall_900", k["skapar"]["funktioner"])
+
 
 class FinnsRedan(unittest.TestCase):
     def test_fragan_tar_med_nya_objekt(self):
@@ -166,6 +220,19 @@ class FinnsRedan(unittest.TestCase):
         self.assertIn("to_regclass('public.zeus_a')", sql)
         self.assertIn("p.proname = 'zeus_b'", sql)
         self.assertTrue(sql.startswith("select ("))
+
+    def test_fragan_tar_med_skapade_namn(self):
+        sql = g.finns_redan_sql({"nya_objekt": {"relationer": [], "funktioner": []},
+                                 "skapar": {"relationer": ["zeus_c"], "funktioner": ["zeus_kvalitet_giltig"]}})
+        self.assertIn("to_regclass('public.zeus_c')", sql)
+        self.assertIn("p.proname = 'zeus_kvalitet_giltig'", sql)
+
+    def test_filens_objekt(self):
+        skapade, rorda = g.filens_objekt(KVALITET_900)
+        self.assertEqual(skapade["zeus_kvalitet_giltig"], "function")
+        self.assertIn("zeus_kvalitet_giltig", rorda)
+        skapade, _ = g.filens_objekt("-- create table zeus_gammal (x int);\ncreate table if not exists zeus_ny (x int);")
+        self.assertEqual(skapade, {"zeus_ny": "table"})
 
     def test_inget_nytt_ger_ingen_fraga(self):
         self.assertIsNone(g.finns_redan_sql({"nya_objekt": {"relationer": [], "funktioner": []}}))

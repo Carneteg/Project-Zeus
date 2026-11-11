@@ -583,6 +583,45 @@ MIGRATIONSKATALOG = "supabase/migrations"
 TILLATNA_ANDRINGAR = re.compile(r"^supabase/migrations/(STATUS\.json|DRIFT_JA\.json|CHECKSUMS[A-Za-z0-9_.-]*)$")
 NAMN_OK = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 _KLASSARE = {}
+# Codex NACK på c633969 (P1): en lågriskpost får bara skapa nytt. Objekt som filen skapar, ändrar, tar bort eller
+# ändrar rättigheter på prövas mot förälderns migrationsfiler, oberoende av klassarens version och objektens namn.
+_KVAL = r"(?:\"?public\"?\s*\.\s*)?\"?([a-z_][a-z0-9_]*)"
+_SKAPAR = re.compile(r"\bcreate\s+(?:or\s+replace\s+)?(?:(?:temp|temporary|unlogged|materialized|recursive|unique|"
+                     r"constraint)\s+)*(function|procedure|view|table|type|trigger|sequence|index|policy|rule|"
+                     r"aggregate|domain)\s+(?:if\s+not\s+exists\s+)?(?:concurrently\s+)?" + _KVAL, re.I)
+_ANDRAR = re.compile(r"\b(?:alter|drop|comment\s+on)\s+(?:materialized\s+)?(function|procedure|view|table|type|"
+                     r"trigger|sequence|index|policy|rule|aggregate|domain)\s+(?:if\s+exists\s+)?(?:only\s+)?" + _KVAL,
+                     re.I)
+_RATT = re.compile(r"\b(?:grant|revoke)\b[^;]*?\bon\s+(?:(function|procedure|table|sequence)\s+)?" + _KVAL, re.I)
+RELATIONSTYPER = ("view", "table", "sequence", "index")
+
+
+def _utan_kommentarer(text):
+    return re.sub(r"--[^\n]*", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S))
+
+
+def filens_objekt(text):
+    """(skapade, rörda): skapade = {namn: typ} för create, rörda = namn som filen ändrar, tar bort eller sätter
+    rättigheter på."""
+    text = _utan_kommentarer(text).lower()
+    skapade = {m.group(2): m.group(1).lower() for m in _SKAPAR.finditer(text)}
+    rorda = {m.group(2) for m in _ANDRAR.finditer(text)} | {m.group(2) for m in _RATT.finditer(text)}
+    return skapade, rorda
+
+
+def befintliga_namn(rot, forald, namn):
+    """De namn som redan står (som hela ord) i någon migrationsfil hos föräldern."""
+    namn = sorted(set(namn))
+    if not namn:
+        return set()
+    args = ["git", "grep", "-h", "-o", "-i", "-w", "-F"]
+    for n in namn:
+        args += ["-e", n]
+    r = subprocess.run(args + [forald, "--", MIGRATIONSKATALOG + "/*.sql"], cwd=rot, capture_output=True,
+                       text=True, timeout=120)
+    if r.returncode not in (0, 1):
+        raise Stopp("git grep misslyckades; lågrisk kan inte prövas")
+    return {rad.strip().lower() for rad in r.stdout.splitlines() if rad.strip()} & set(namn)
 
 
 def lagrisk_nummer(rot=None):
@@ -688,6 +727,14 @@ def lagrisk_klassning(fil, rot=None):
     if not SHA.match(inford):
         raise Stopp("%s: commiten som förde in filen på main hittas inte" % rel)
     forald = prova_inforandet(rot, inford, rel)
+    skapade, rorda = filens_objekt(fil.read_text(encoding="utf-8"))
+    for n in list(skapade) + sorted(rorda):
+        if not NAMN_OK.match(n):
+            raise Stopp("namnet %r går inte att pröva" % n[:40])
+    gamla = befintliga_namn(rot, forald, list(skapade) + sorted(rorda - set(skapade)))
+    if gamla:
+        raise Stopp("%s har en lågriskpost i DRIFT_JA.json, men filen ersätter eller ändrar befintliga objekt (%s). "
+                    "En lågriskpost får bara skapa nytt. Tobias eget ja krävs" % (fil.name[:3], ", ".join(sorted(gamla))[:300]))
     r = klassare_for(rot, forald).klassa_fil(fil)
     if r.klass != "BK-A":
         raise Stopp("%s har en lågriskpost i DRIFT_JA.json, men klassaren säger %s: %s. Tobias eget ja krävs"
@@ -699,14 +746,23 @@ def lagrisk_klassning(fil, rot=None):
     for n in nya["relationer"] + nya["funktioner"]:
         if not NAMN_OK.match(str(n)):
             raise Stopp("namnet %r går inte att pröva i katalogen" % str(n)[:40])
-    return {"klass": "BK-A", "inford": inford, "klassare_fran": forald, "nya_objekt": nya}
+    skapar = {"relationer": sorted(n for n, t in skapade.items() if t in RELATIONSTYPER),
+              "funktioner": sorted(n for n, t in skapade.items() if t in ("function", "procedure", "aggregate"))}
+    return {"klass": "BK-A", "inford": inford, "klassare_fran": forald, "nya_objekt": nya, "skapar": skapar}
 
 
 def finns_redan_sql(klassning):
-    """En läsfråga: finns något av det klassaren kallar nytt redan i drift? Då stämmer inte klassningen."""
-    villkor = ["to_regclass('public.%s') is not null" % n for n in klassning["nya_objekt"]["relationer"]]
+    """En läsfråga: finns något av det klassaren kallar nytt, eller något som filen skapar, redan i drift? Då stämmer
+    inte klassningen."""
+    skapar = klassning.get("skapar") or {}
+    rel = sorted(set(klassning["nya_objekt"]["relationer"]) | set(skapar.get("relationer") or []))
+    fn = sorted(set(klassning["nya_objekt"]["funktioner"]) | set(skapar.get("funktioner") or []))
+    for n in rel + fn:
+        if not NAMN_OK.match(str(n)):
+            raise Stopp("namnet %r går inte att pröva i katalogen" % str(n)[:40])
+    villkor = ["to_regclass('public.%s') is not null" % n for n in rel]
     villkor += ["exists (select 1 from pg_catalog.pg_proc p join pg_catalog.pg_namespace s on s.oid = p.pronamespace"
-                " where s.nspname = 'public' and p.proname = '%s')" % n for n in klassning["nya_objekt"]["funktioner"]]
+                " where s.nspname = 'public' and p.proname = '%s')" % n for n in fn]
     if not villkor:
         return None
     return "select (%s) as finns;" % " or ".join(villkor)

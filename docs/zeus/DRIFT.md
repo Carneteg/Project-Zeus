@@ -46,8 +46,14 @@ igen i `kor`:
    `.github/CODEOWNERS`) och ingen annan befintlig migrationsfil. `STATUS.json`, `DRIFT_JA.json` och `CHECKSUMS*`
    får ändras. Filen har inte ändrats efter att den kom in, och numret är högre än alla migrationsfiler i
    föräldern.
-4. Klassaren och migrationshistoriken tas från föräldern, inte från main-HEAD, och klassaren säger BK-A.
-5. I `kor`, före torrkörningen: inget som klassaren kallar nytt (tabeller, vyer och funktioner) finns redan i drift.
+4. Filen skapar bara nytt. Inget objekt som filen skapar (även med `create or replace`), ändrar, tar bort eller
+   sätter rättigheter på får stå i någon migrationsfil hos föräldern. Detta prövas av grinden från main-HEAD,
+   oberoende av klassarens version och av objektens namn (Codex NACK på c633969: en ersatt kvalitetsgrind).
+5. Klassaren och migrationshistoriken tas från föräldern, inte från main-HEAD, och klassaren säger BK-A. Klassaren
+   räknar dessutom ersättning av en befintlig grindfunktion (kvalitet, mandat, leverans, merge, ägarbeslut, drift,
+   självändring, nödstopp) som hård C.
+6. I `kor`, före torrkörningen: inget som klassaren kallar nytt eller som filen skapar (tabeller, vyer och
+   funktioner) finns redan i drift.
 
 Allt annat stoppar före torrkörningen, och då krävs Tobias eget ja i `DRIFT_JA.json`. Klassaren är medvetet
 strängare än definitionen av lågrisk i [ROLLER.md](ROLLER.md): den godkänner bara satsformer den känner igen
