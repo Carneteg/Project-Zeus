@@ -1,5 +1,17 @@
 # Läget och planen för Zeus
 
+## #673: nativeprov klart, merge och drift271 godkända — 2026-11-11
+
+Tobias har uttryckligen godkänt merge av #673 och produktionsinstallation
+av SQL271 med SHA256 `ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e`.
+Beslutet är registrerat i DRIFT_JA.json och [#143/6790443914](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6790443914).
+Supabase-nativeprovet på oförändrad SQL gav168/168, katalog-/idempotensprov,
+sex lärandepopulationer/tre mutationer och tre incidentpopulationer gröna.
+Alla provgrenar är borttagna. [Provkvitto](../reviews/NATIVE-271-2026-11-11.md).
+Codex slutför grön CI på nytt dokumentations-/beslutshead, merge och därefter
+ordinarie torrkörning/install/efterprov/advisors.271 är ännu inte installerad
+vid denna anteckning. SQL282 omfattas inte av detta pass.
+
 ## Återupptagen #673 och bekräftat DRIFT_JA för282 — 2026-11-11
 
 Tobias har bekräftat separat DRIFT_JA för #703/SQL282 med orden
