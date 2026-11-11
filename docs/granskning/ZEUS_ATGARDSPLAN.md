@@ -14,6 +14,21 @@
 - Raden att klistra in till Codex blir i stället: "Läs `docs/zeus/ROLLER.md` och `docs/granskning/ZEUS_ATGARDSPLAN.md` på main. Du äger kön och börjar varje pass med att läsa läget. Kvalitetsgranska Claudes PR för K1 på exakt version. Gör klart installationen av 271 (K8) och avgör Kimis förslag i Carneteg/Project-Zeus#726. Bygg sedan Ä1; Claude granskar."
 - Molnet var fortfarande avstängt kl. 08:31 UTC.
 
+## Ändrat 11 november kl. 11:30 UTC
+
+- **Kravbilden förtydligad av Tobias:** "När jag ber dig bygga saker gällande Zeus, så bestämmer jag om jag använder codex eller claude. Men Zeus bestämmer vilken modell den använder av alla ai leverantörer när det gäller att bygga sig själv eller när denne bygger ett projekt". Du väljer assistent, Zeus väljer modell. Koden gör redan så: Zeus eget bygge och projektbyggen går samma väg och samma rankning. Meningen under "Samma namn, två olika saker" och steg Ä7 är rättade efter det.
+- **K3 fick nummer 286.** Codex tog 285 för fixturrättningen till 229 och SQL271. Numret ändrades senare samma dag, se nedan.
+- **Elva osäkra anrop är bokförda** till reserverat belopp, 68,97 kr, på Tobias beslut. Ett osäkert anrop hindrar kontrollprovet för den modellen. Utan bokföringen hade K3 inte kunnat ge Kimi eller Fable 5.1 något kvitto.
+- **K3 täcker också Anthropic-byggarna.** Byggmodellerna har bara byggtrafik i arbetsytan `projekt`, så ett prov stör ingen annan trafik medan ingen byggare är valbar.
+
+## Läget 11 november kl. 16:00 UTC
+
+- **K1, migrering 284, är i drift.** [PR 730](https://github.com/Carneteg/Project-Zeus/pull/730) mergades kl. 14:07 UTC, och Codex installerade den kl. 14:11 på Tobias order till Codex. 26 väntande utredningar avbröts och 82 larmärenden stängdes. Fyra ärenden som ligger hos Tobias är kvar öppna. Fyra nya larm efter installationen blev loggrader, och ingen ny utredning startades (läst i drift kl. 15:31 UTC). Texten om K1 längre ner beskriver beställningen, inte läget: 284 ska inte beställas eller installeras igen.
+- **270 ligger hos Codex.** Tobias beställde installationen av 270, 285 och 271 av Codex kl. 15:14 UTC. 270 saknar ett prov som går att köra vid installationen, och Codex bygger det.
+- **K3 heter nu migrering 287.** 285 är Codex fixturrättning, och 286 används av [PR 556](https://github.com/Carneteg/Project-Zeus/pull/556).
+- **Molnet är fortfarande av.** K2 görs när 285, 271 och 270 är installerade, dock senast torsdag 12 november kl. 10:00 svensk tid. Skälet till ordningen: Codex installationer har hittills gjorts med molnet av. Skälet till sista tiden: en avstängning inför en installation blev stående i ett dygn.
+- **Kön när molnet slås på** (läst kl. 15:31 UTC): tre uppdrag väntar, två analysomgångar för Polymorphic och en systemkarta. Ett uppdrag väntar på godkännande.
+
 ## Varför
 
 Zeus spärrar och bokför men levererar inte. Molnet är avstängt sedan i går morse och var det fortfarande kl. 07:55 UTC i dag. Ingen modell var valbar när jag mätte kl. 07:05. Växeln och databasen kör olika versioner av samma ändring. Ingenting larmar. Dina ja slutar som "misslyckad".
@@ -43,7 +58,7 @@ Det här avsnittet läggs in som repots enda rollbeskrivning (`docs/zeus/ROLLER.
 
 **Större jobb** är allt som ändrar databasen, Växeln, arbetaren eller molnkörningen, och allt med kvalitetsrisk medel eller högre enligt `docs/zeus/KVALITET.md`. Små rättningar och rena textändringar räknas inte dit.
 
-**Samma namn, två olika saker.** Claude Code och Codex är assistenter som bygger Zeus. Claude-, OpenAI- och Kimi-modellerna i Växeln är arbetare som Zeus anropar för projektens uppdrag. I Växelns lista står i dag "Claude Code", "Codex" och "Jules" först för stor kodning, men ingen kod kan anropa dem (FAKTA). Raderna tas bort i K6 tills Zeus faktiskt kan ge en assistent ett uppdrag (Ä7).
+**Samma namn, två olika saker.** Claude Code och Codex är assistenter som bygger Zeus när du ber dem, och du avgör vem av dem som får ett jobb. Claude-, OpenAI-, Kimi- och övriga modeller i Växeln är arbetare som Zeus anropar, både när Zeus bygger ett projekt och när den bygger sig själv. Där väljer Zeus modell bland alla leverantörer. I Växelns lista står i dag "Claude Code", "Codex" och "Jules" först för stor kodning, men ingen kod kan anropa dem (FAKTA). Raderna tas bort i K6 tills Zeus faktiskt kan ge en assistent ett uppdrag (Ä7).
 
 **Modellerna som Zeus anropar genom Växeln, läget i dag (FAKTA)**
 
@@ -126,7 +141,7 @@ Ordningen är bindande; skälen står under tabellen. K1–K3 är din beställni
 
 **Okänt:** om en order i dag kan bli godkänd utan vare sig granskande modell eller människa. Granskningsanrop kräver godkända modeller, och den interna verifieringen är inte färdigkopplad (`docs/zeus/KVALITET.md:38`). Det ska visas i K7. Går det inte räcker inte K3, och provbänken i K4 måste komma före.
 
-**Det K1–K3 ändrar i drift:** tre installationer genom driftflödet (284, 270 och 285), avfärdade utredningar och stängda ärenden genom befintliga funktioner, och inställningen som slår på molnet. Inget raderas. Krävs direkt SQL som skriver över data visar jag den exakta texten för dig först, enligt ditt SQL-villkor. 284 rör larmen och frågar dig därför med knapp.
+**Det K1–K3 ändrar i drift:** tre installationer genom driftflödet (284, 270 och K3, som nu heter 287), avfärdade utredningar och stängda ärenden genom befintliga funktioner, och inställningen som slår på molnet. Inget raderas. Krävs direkt SQL som skriver över data visar jag den exakta texten för dig först, enligt ditt SQL-villkor. 284 rör larmen och skulle därför fråga dig med knapp. Så blev det inte: den installerades den 11 november på din order till Codex, se läget överst.
 
 ## Del Ä: Zeus ska gå att förstå och prata med
 
@@ -176,7 +191,7 @@ Om Zeely: jag har inte hittat något offentligt programgränssnitt. En katalogsi
 
 **Ä7. Uppdragen till assistenterna ligger i Zeus (1–2 dagar, sedan ett senare steg).**
 - Nu: varje uppdrag till Claude Code eller Codex blir en rad i Zeus: vem som bad, vad, vem som bygger, vem som granskar, läge och kvitto. Det syns i Kommandobryggan och ersätter beställningar som bara finns i chatten. "Säg till Claude" finns redan till hälften och byggs ut till båda.
-- Senare, när kedjan är bevisad (efter K7): Zeus föreslår själv vilken assistent som passar ett större kodjobb, efter utfall. Hur Zeus väcker en assistent är inte löst. Det kräver en nyckel per tjänst och är därmed ditt beslut.
+- Zeus väljer inte assistent. Vem av Claude Code och Codex som får ett jobb avgör du (förtydligat 11 november). Zeus håller reda på uppdragen och deras läge.
 - Klart när: ett uppdrag du lägger i Kommandobryggan tas emot, byggs, granskas och kvitteras utan att du klistrar text mellan chattar.
 
 ## Spärrar mot att det händer igen
@@ -214,7 +229,7 @@ Om Zeely: jag har inte hittat något offentligt programgränssnitt. En katalogsi
 - **Vecka 2:** K5 i skarpt läge, K6, K7. K8 (Codex). Ä2 och Ä4.
 - **Vecka 3–4:** K9 och K10. Ä3, Ä5, Ä6 och Ä7.
 
-Tre till fyra veckors kalendertid till en förbättring i drift i ett riktigt projekt. GISSNING. Tar jag allt själv blir det närmare fem. Varje databasändring rör två gemensamma filer (`supabase/migrations/STATUS.json` och `tests/db/selftest.sh`), så databasändringar mergas en i taget i den ordning Codex för i kön. Nästa lediga nummer är 284. Förslag som reserveras i [ärende 143](https://github.com/Carneteg/Project-Zeus/issues/143): 284–285 kedjan, 286–287 läget, 288 beslut, 289–290 behov, 291 samtal.
+Tre till fyra veckors kalendertid till en förbättring i drift i ett riktigt projekt. GISSNING. Tar jag allt själv blir det närmare fem. Varje databasändring rör två gemensamma filer (`supabase/migrations/STATUS.json` och `tests/db/selftest.sh`), så databasändringar mergas en i taget i den ordning Codex för i kön. Nummer reserveras i [ärende 143](https://github.com/Carneteg/Project-Zeus/issues/143) när ett bygge börjar. Den 11 november kl. 16:00 UTC är 284 och 285 mergade, 286 används av PR 556 och 287 av K3. Förslaget som stod här (284–291) gäller inte längre.
 
 ## Det här gör jag när du godkänner planen
 
@@ -236,7 +251,7 @@ Varje steg kvitteras i [ärende 143](https://github.com/Carneteg/Project-Zeus/is
 
 **K2.** `exekverare.molnet` i `zeus_installningar`; hindret läses i `zeus_moln_hinder` (252:423). Ändringen loggas i `zeus_installning_logg`. Efterkontroll: `zeus_exekverare_prova` (218:245–280) utan hinder och en ny körning i `zeus-cloud-run.yml`.
 
-**K3 (285).** Provkort för vägar vars enda hinder är `fresh_role_receipt_missing`, begränsat till arbetsytan `projekt` och byggklasserna, aldrig för par med levande trafik. Befintligt jobb och körare: `zeus_modellanslutning_koa` (273:970–996), `scripts/modellanslutning_aterprov.py`; inställningen `vaxel.connection_recovery.v1` är redan på (273:627). Provvägen är undantagen från urvalet i den driftsatta Växeln (`supabase/functions/vaxel/index.ts:374–375`). Kvitton är bundna till arbetsyta och klass (279:118, :143, :340–342, :511). Risk: ett kort som inte är tillgängligt spärrar vanliga reservationer (273:612–619). Från läsning av koden, inte körd; provas i en kopia först.
+**K3 (287; först tänkt som 285, sedan 286).** Provkort för vägar vars enda hinder är `fresh_role_receipt_missing`, begränsat till arbetsytan `projekt` och byggklasserna, aldrig för par med levande trafik. Befintligt jobb och körare: `zeus_modellanslutning_koa` (273:970–996), `scripts/modellanslutning_aterprov.py`; inställningen `vaxel.connection_recovery.v1` är redan på (273:627). Provvägen är undantagen från urvalet i den driftsatta Växeln (`supabase/functions/vaxel/index.ts:374–375`). Kvitton är bundna till arbetsyta och klass (279:118, :143, :340–342, :511). Risk: ett kort som inte är tillgängligt spärrar vanliga reservationer (273:612–619). Från läsning av koden, inte körd; provas i en kopia först.
 
 **K5.** `supabase/functions/vaxel/index.ts:311–323, 391–441`, `selection.ts`, `recovery.ts:28` (prov nekar i dag research och typat_beslut), brytarmönstret i `availability.ts:37–44`. Driftsatt version bokförs i `scripts/zeus_drift_godkand.py:1294` och rapporteras till `zeus_audit` (283:85–89), som redan styr bannern på startsidan (`sites-admin/v3/src/js/40-hem.js:62–63`).
 
