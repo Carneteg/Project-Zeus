@@ -108,7 +108,7 @@ ny kategori ger en ny BK-B-fråga.
 - att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`) eller larmet om takten (`zeus.takt_larm_sek_per_timme`), och att återinföra ett tak per order, plan eller körning (borttagna i 252);
 - juridik utöver avtal och villkor;
 - nödstopp;
-- att ändra totaltaket (10 000 kr i månaden sedan Tobias beslut 2026-11-06, `budget.manadstak_totalt_sek`, 177 och 255), det enda penningtaket. Det är Tobias ram,
+- att ändra totaltaket (5 000 kr i månaden sedan Tobias beslut 2026-11-08, `budget.manadstak_totalt_sek`, 177 och 255), det enda penningtaket. Det är Tobias ram,
   och Zeus fördelar fritt inom den;
 - merge av en ändring i C-listan.
 
@@ -177,7 +177,7 @@ Beslutsklasserna, C-listan och säkerhetsräckena ovan och nedan gäller oförä
 
 Tobias beslut 2026-11-05 (migration 235, planerad) är att Zeus egen cell inte har något penningtak alls. Migration
 252, i drift sedan 2026-11-07, tar bort småtaken för alla projekt (nedan) men håller Zeus egen cell under totaltaket på
-10 000 kr, tills Tobias beslutar annat.
+5 000 kr (Tobias beslut 2026-11-08, ändringslogg b81712af), tills Tobias beslutar annat.
 
 **Ändrat 2026-11-06: inga småtak för något projekt.** Tobias: "Remove per-order, per-plan and per-run caps and the
 budget questions for all projects (like Zeus's own cell already has). Keep one monthly total as the only ceiling, the
@@ -191,7 +191,7 @@ inaktuella. Borta för alla projekt, även Zeus egen cell: budgeten per order, p
 `sjalvbygge.budget_sek`), taket per körning i kronor, uppdragets budget i växeln, arbetsytornas månadsbudget i växeln,
 modellernas månadstak och budgetfrågorna. Delgränserna `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara
 information. Kvar:
-- totaltaket, 10 000 kr i månaden (`budget.manadstak_totalt_sek`), det enda penningtaket, för all förbrukning och även
+- totaltaket, 5 000 kr i månaden (`budget.manadstak_totalt_sek`, Tobias beslut 2026-11-08), det enda penningtaket, för all förbrukning och även
   för Zeus egen cell. Molnets kostnad (avslutade körningar i månaden, och begärda eller startade körningar med sitt
   värsta fall) räknas in i totalen (`zeus_budget_global_total`), så varje grind som prövar taket räknar den. Om Zeus
   egen cell ska stå utanför totaltaket (beslutet 2026-11-05) avgör Tobias;
@@ -202,7 +202,7 @@ information. Kvar:
 - Board OS köpspärr för köp (pengar som lämnar Tobias konto, klass C) och de små taken utanför byggvägen (idéanalysens
   tak per idé, 128, v5-kedjan, 167, och modulernas arbetsytebudget); de rör inte byggordrar och ändrades inte av 252.
 
-**Beslut 2026-11-07 (Tobias): totaltaket står kvar på 10 000 kr i månaden** (migration 255). Inom det har
+**Beslut 2026-11-08 (Tobias): totaltaket är 5 000 kr i månaden**, återläst i databasen och ändringslogg `b81712af-0762-407b-b286-8a02f3dfb0c2` (ersätter 255:s 10 000-beslut från 2026-11-07). Inom det har
 Codex-ordrarna #603 och #610 tillsammans en egen ram på högst 2 500 kr, och den första piloten, i projektet
 Polymorphic, högst cirka 300 kr. Att höja totaltaket är fortfarande klass C.
 

@@ -191,6 +191,21 @@
       "kalla": "Tobias i aktuell Codex-chatt. Uttrycklig merge-/produktionsorder efter nativeprov #143/6790409230; beslutskvitto #143/6790443914. Nämnd hash är fullständigt redovisad SHA256 nedan. Oförändrad SQL; ordinarie main-, torrkörnings-, efterprovs-, hash- och advisorgrindar består. Ingen annan migration eller kostnad godkänns.",
       "sql_sha256": "ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e",
       "rollback_query_sha256": "37c7df6170d0d48e36add509dddd6cf5b2324babca2076f78f2e7255f7beafb7"
+    },
+    "268": {
+      "datum": "2026-11-11",
+      "citat": "godkänenr sql 273\nkan vi merga och driftsätta 726, 730 och 731?",
+      "kalla": "Tobias aktuella uttryckliga merge-/driftorder för PR726. Avgränsad till oförändrad SQL268 med SHA256 nedan; inte ett ja till ändrad SQL eller till att kringgå native-, motpartsgransknings-, main-, CI- eller driftgrindar. SQL273-delen gäller endast återskapande i provgren, aldrig produktion. Native268 och återställning är verifierade, granskning/slut-CI kvarstår; ingen installation påstås. Kvitto #143/6795547249.",
+      "sql_sha256": "0cd26cfc89cf463797965fa5e98707e060e99a14754fccbb239c8f1e98c153ec",
+      "rollback_query_sha256": "ef6b00658c88de038d813621499e174cc933aa813ac9847cded32cc243b569b9"
+    },
+    "284": {
+      "datum": "2026-11-11",
+      "citat": "kan vi merga och driftsätta 726, 730 och 731?",
+      "pr": 730,
+      "kalla": "Tobias aktuella uttryckliga merge-/driftorder för PR730, vars enda nya produktionsmigration är284. Exakt granskadSQL c67e233, SHA256 nedan, oförändrad efter mekanisk mainintegration. 269:s spärr på samma PR gäller endast den ännu oinstallerade269-filen, ingen269-installation beställs. Native284 och återställning verifierade på sammaSQL. Kritisk/C-listad ändring: larmutredning stoppas för merge_vakt/ddl_vakt och dokumenterad engångsstädning; larmhistorik bevaras. Ordinarie sluthead-CI, Codex läsgranskning av Claudes oförändradepayload, main-, torrkörnings-, efterprovs-, hash/DDL- och advisorgrindar består. QA-paketets separata ja ger ingen produktionsrätt; produktionsrätten kommer från denna tidigare PRorder. Inget införande påstås av posten. Källa #143/6796210113 och #730/6796173218.",
+      "sql_sha256": "5c2da1426a4de9bc133b44c09a33f1e081a49a677dc888e08da607e3ed26d999",
+      "rollback_sha256": "91424680292b91b91f4a9063dcd24c4208edca93e3d9af6e110320fcccae6b9f"
     }
   },
   "readback_environment_audit": {

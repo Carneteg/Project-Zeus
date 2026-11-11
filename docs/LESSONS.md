@@ -941,3 +941,30 @@ En senare migration kan äga fler självtestkroppar än dess huvudfunktion:
 pg_proc-kroppar och metadata mot verklig drift innan en äldre kopia införs.
 Behåll senare funktioner och historiska regressioner. Versionsvakten ska
 stoppa okänd bas; lägg bara till exakt verifierade kanoniska föreversioner.
+
+
+## 2026-11-08 — Veckofrys och sanningsrättning
+
+Veckan 8–15 november ska Zeus leverera Polymorphic del 1 och rätta drift/tester, inte bygga nya egna funktioner. Håll nya PR till uttrycklig veckopunkt. Bevara historiska migrationer; rätta 255:s testförväntan framåtriktat utan budgetskrivning. Skilj DDL-spår från migrationshistorik och saknad nattlogg från grönt test. Oförändrade riktiga nycklar och isolerade testfixturer gäller även när nattproven är röda. Gemini granskar den faktiskt levererade headen; ingen egen ACK och ingen snävare C-lista före verifierad #645-drift.
+
+## 2026-11-09 — DDL-spår och kroppshash är komponentbevis
+
+Veckopunkt5/#660, Qodo6724414270: kalla inte en saknad migrationsrad bekräftad bokföringslucka innan hela filens lagrade SQL, senare ersättningar, data och ACL stämts av. Skilj MD5(prosrc), MD5(pg_get_functiondef) och filhash. Sex matchande241-kroppar och aktuella eftervillkor bevisar inte historisk DML/ärvda ACL. Behåll oklassificerat tills proveniensen räcker.
+
+Vid avstämning av äldre SQL: jämför avvikande kroppar med senare definitioner på den angivna main-revisionen innan de kallas driftfel.230 har20 originalkroppar och fyra kroppar från237/261/262; också cron-kommandot har senare tillägg. Återinstallera inte äldre SQL för att återställa ett ursprungligt fingeravtryck. Katalog-/cron-konfiguration och historiskt gröna tester bevisar inte aktuell körning eller originalets dataåterfyllning. (2026-11-09, veckopunkt5.)
+
+### 2026-11-09 — roller och historiska bevislänkar
+
+- Jämför övergångsregler med aktuella ägarbeslut, inte bara dokumentets inledning. Rätta vem som samordnar/granskar utan att utöka mandat eller ändra C-listan. Äldre frysta agentpekare ska markeras, inte användas som tillstånd.
+- När ett historiskt dokument flyttas ändras basen för relativa länkar. Behåll arkivkopian orörd och länka läsaren till en verifierad oföränderlig originalversion på rätt plats. Kontrollera varje relativt mål i just den revisionen; en aktuell fil på main bevisar inte ett historiskt länkmål.
+
+2026-11-09, veckopunkt5/229: ta med schema-prefix när CREATE OR REPLACE-kroppar
+söks i senare källor.252 deklarerar självtestet som public.zeus_selftest_byggorder_budget_229;
+en parser som bara söker oprefixat namn missar korrekt match. Jämför också
+uttryckliga rollvillkor separat från hela historiska ACL-kedjan.
+
+2026-11-09, veckopunkt5/228: räkna inte DO-blockens dynamiska omskrivningar som
+fullständigt jämförda CREATE OR REPLACE-kroppar. Märk separat vad som bara har
+markör-/fingeravtrycksbevis; identiska kroppar i228/230 bevisar inte vilken
+fil som installerades.245:s korta253-omslag är inte hela självtestet; jämför
+också fore253-kroppen, som matchar252, innan någon testförlust påstås.
