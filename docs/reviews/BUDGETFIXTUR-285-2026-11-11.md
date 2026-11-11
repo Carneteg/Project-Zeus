@@ -93,16 +93,16 @@ inte i detta uppdrag.
 
 ## Nativeprov blockerat — inte grönt
 
-Uppdatering efter Tobias uttryckliga273-ja: en andra provgren skapades och
-befintliga218–228 återskapades. Automatisk godkännandegranskning avvisade
-befintliga229 två gånger trots verifierad tom och pausad provgren. 273-ja
-godtogs inte som229-ja. Inga nya285/271-nativefall kördes och ingen annan
-väg användes för att köra avvisad229. Grenen35b7a9bb-0562-4c3e-9653-090a6e68985c
-är borttagen. Ett separat268-prov, vars enda beroende är255, blev grönt; det
-ersätter inte285/271-provet.
+Uppdatering efter Tobias uttryckliga ja till 273: en andra provgren skapades och
+befintliga 218–228 återskapades. Automatisk godkännandegranskning avvisade
+befintliga 229 två gånger trots verifierad tom och pausad provgren. 273-ja
+godtogs inte som 229-ja. Inga nya 285/271-nativefall kördes och ingen annan
+väg användes för att köra avvisad 229. Grenen 35b7a9bb-0562-4c3e-9653-090a6e68985c
+är borttagen. Ett separat 268-prov, vars enda beroende är 255, blev grönt; det
+ersätter inte 285/271-provet.
 
 Det [versionsbundna QA-paketet](QA-BEROENDEN-268-284-285-271-2026-11-11.json)
-listar alla46befintliga beroenden, deras hashvärden, ordning och isoleringsvillkor.
+listar alla 46 befintliga beroenden, deras hashvärden, ordning och isoleringsvillkor.
 Tobias behöver godkänna hela paketet för att undvika en fråga per beroende.
 
 Följande beskriver första försöket före273-godkännandet:
@@ -145,16 +145,17 @@ Nuvarande ROLLER från #727 kräver Claude Codes granskning av Codex större
 jobb på exakt slutversion. Codex bygger och äger kön, slutgranskar inte sig
 själv och beställer inte andra assistenters uppdrag.
 
-Tobias har nu godkänt273. Hela det versionsbundna QA-beroendepaketet behöver
-godkännas efter det nya229-avslaget. Claude-granskning av exakt sluthead
-återstår enligtROLLER.
+Tobias har nu godkänt 273. Hela det versionsbundna QA-beroendepaketet behöver
+godkännas efter det nya 229-avslaget. Claude-granskning av exakt sluthead
+återstår enligt ROLLER.
 Efter godkänt nativeprov, faktisk motpartsgranskning och grön slut-CI följer
 285-drift och sedan oförändrad 271, med torrkörning, efterprov, lagrad hash,
 DDL-kontroll, advisors och kvitto i #143/LAGE. Ingen installation har gjorts.
 
 ## Kö och granskningsbar leverans
 
-#731 är nu mergad på Tobias uttryckliga order. #726 och#730 är öppna, så
-285 kan öppnas som tredjePR. Ingen fjärde öppnas. GitHub-CI körs på den
-faktiska PR-versionen och redovisas separat från lokala/nativeprov.
-Claude-granskning krävs på exakt slutversion; intern verifiering är ingen ACK.
+#731 är nu mergad på Tobias uttryckliga order, men #555 återöppnades under
+passet. Kön är åter full med #555, #726 och #730. Ingen fjärde PR öppnas;
+285 ligger kvar på pushad granskningsbar gren. GitHub-CI har därför inte
+körts för denna gren. Claude-granskning krävs på exakt slutversion;
+intern verifiering är ingen ACK.

@@ -24,8 +24,9 @@ verifierad isolering. Hela QA-beroendepaketet behöver godkännas. Alla provgren
 
 #731 är mergad som0b196f48 på Tobias order. #726 har ett separat grönt268-nativeprov
 och nytt integrationsheadf0f9ddf, men slut-CI/Claude-granskning återstår. #730
-väntar på nativeprov. 285 öppnas som tredjePR; ingen fjärde öppnas. GitHub-CI
-är ännu inte klar för denna gren.
+väntar på nativeprov. #555 återöppnades under passet, så kön är full med
+#555, #726 och #730. Ingen fjärde PR öppnas; GitHub-CI är därför inte körd
+för budgetfixturens gren.
 
 Codex är byggare/köägare. Inget uppdrag skickas till Claude av Codex; Tobias
 beställer motpartsgranskning enligt nuvarande ROLLER. Produktionens 271/285
