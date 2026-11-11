@@ -236,6 +236,18 @@
       "sql_sha256": "e06ede7155e0505d4ed8c99cffb0607aadd3d8f5a6852dc6bd406e380c3977e2",
       "rollback_sha256": "b4eb4873b1450b2a71bb2219e3a0130622c4f3de4372a3f7b3a27e630ff02ff1"
     },
+    "294": {
+      "datum": "2026-11-11",
+      "citat": "ok, då följer vi din rekommendation",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-11 på rekommendationen \"att jobbet zeus-kvitto-startvag-287 pausas och korten tas bort tills 287 är rättad och molnet är på\", efter att de två felen i 287 redovisats (docs/reviews/SLUTKVITTO-287-555-556-2026-11-11.md). Avgränsad till oförändrad SQL294 med nedanstående SHA256: pausar ett cronjobb, tar bort 287:s orörda startkort och lägger ett självtest. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "12a50517c4d9b5e287ecf093708b72d57c09e3320a07b75ff188e928972dc6bc"
+    },
+    "295": {
+      "datum": "2026-11-11",
+      "citat": "installera 295, slå på jobbet igen och kontrollera att molnet är på",
+      "kalla": "Tobias uttryckliga installationsorder i Claude Code-chatten 2026-11-11, efter att 295 redovisats som byggd, prövad och inte installerad, och efter frågan om jobbet skulle slås på igen. Avgränsad till oförändrad SQL295 med nedanstående SHA256: ett gemensamt lås i reservationsvakten (273) och i startvägen (287), ett molnvillkor för det schemalagda anropet, jobbet zeus-kvitto-startvag-287 påslaget igen, och ett självtest. Ordern slår inte på molnet (exekverare.molnet); den ber om en kontroll av det. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "55af9af3aa905511108321e3faa3b2700eefbef17a9161e78df545d228f6f965"
+    },
     "286": {
       "datum": "2026-11-11",
       "citat": "hur kan 555, 556 och 736 vara öppna? pusha och merga och driftsätt dem",
