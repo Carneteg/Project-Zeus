@@ -78,6 +78,44 @@ r253=$(printf '%s\n' "$a253" | sed -n 's/.*ägarens väg 253: \([0-9]*\/[0-9]*\)
 echo "ägarens väg 253: ${r253:-okänt}"
 if [ "$r253" != "4/4" ]; then echo "ägarens väg 253: fel antal ($r253)" >&2; exit 1; fi
 }
+prov284() {
+# 284: merge- och installationslarm utreds inte automatiskt (ägarbeslut Tobias 2026-11-11). Självtest, engångsstädning,
+# svepets fönster, idempotens, återställning, vägen som i drift (261:s definition) och mutationsprov.
+m284=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/larm_utreds_inte_284.sql") || { echo "prov 284 misslyckades" >&2; exit 1; }
+n284=$(printf '%s\n' "$m284" | grep -c ' fångas av ' || true)
+v284=$(grep -cE '^select pg_temp\.mutera284\(' "$DIR/larm_utreds_inte_284.sql")
+echo "mutationsprov 284: $n284/$v284"
+if [ "$n284" != "$v284" ]; then echo "mutationsprov 284: $n284 av $v284 mutationer fångades" >&2; exit 1; fi
+# Spärrarna provas i en kastbar kopia: 269 ska stanna när 284 är installerad, och 284 ska stanna på okänd källtext.
+db284="${DB}_284_$$"
+createdb --template="$DB" -- "$db284"
+vakt284() {
+  # $1 = SQL som förbereder kopian (får vara tom), $2 = filen som ska stanna, $3 = text som felet ska innehålla
+  if [ -n "$1" ]; then $Q -d "$db284" -c "$1"; fi
+  if ut284=$(psql -X -v ON_ERROR_STOP=1 -q -d "$db284" -f "$2" 2>&1); then
+    dropdb --if-exists -- "$db284" || true
+    echo "284: $(basename "$2") gick igenom trots att den skulle stanna ($3)" >&2; exit 1
+  fi
+  case "$ut284" in
+    *"$3"*) ;;
+    *) dropdb --if-exists -- "$db284" || true; echo "284: $(basename "$2") föll av annat skäl än väntat ($3): $ut284" >&2; exit 1 ;;
+  esac
+}
+m284="$REPO/supabase/migrations/284_larm_utreds_inte_automatiskt.sql"
+# 269 skriver om zeus_utredning_starta och skulle ta bort tillägget: den ska stanna när 284 är installerad.
+vakt284 "" "$REPO/supabase/migrations/269_utredning_till_beslut.sql" "269: 284 är installerad"
+if ! psql -X -q -A -t -d "$db284" -c "select position('if zeus_utredning_undantagen(a.kalla) then' in pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure)) > 0" | grep -qx t; then
+  dropdb --if-exists -- "$db284" || true; echo "284: tillägget försvann när 269 stannade" >&2; exit 1
+fi
+vakt284 "do \$\$ begin execute replace(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure), 'if zeus_utredning_undantagen(a.kalla) then', 'if zeus_utredning_undantagen(a.kalla) and true then'); end \$\$" \
+  "$m284" "nämner undantaget men har inte tilläggets exakta text"
+$Q -d "$db284" -c "do \$\$ begin execute replace(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure), 'if zeus_utredning_undantagen(a.kalla) and true then', 'if zeus_utredning_undantagen(a.kalla) then'); end \$\$"
+$Q -d "$db284" -f "$REPO/supabase/rollback/284_larm_utreds_inte_automatiskt.sql" >/dev/null
+vakt284 "do \$\$ begin execute replace(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure), 'or a.ansvarig = ''agaren''', 'or a.ansvarig = ''agaren'' or false'); end \$\$" \
+  "$m284" "har en okänd källtext"
+dropdb --if-exists -- "$db284"
+echo "spärrar 284: 3/3"
+}
 # Samma ordning som i drift: en migration vars första rad är "-- körs efter: NNN" körs direkt efter
 # migration NNN (143 kom efter 145, som redan låg i drift). Övriga i nummerordning.
 uppskjutna=""
@@ -100,6 +138,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   fi
   if [ "$(basename "$f")" = "271_sjalvtester_isolerade_fixturer.sql" ]; then
     $Q -d "$DB" -f "$DIR/sjalvtest_katalog_271.sql"
+  fi
+  if [ "$(basename "$f")" = "284_larm_utreds_inte_automatiskt.sql" ]; then
+    # 284: fixturerna som engångsstädningen ska hantera läggs före migrationen.
+    $Q -d "$DB" -f "$DIR/larm_fore_284.sql"
   fi
   applicera "$f"
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
@@ -132,6 +174,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "246_mergevakt_bk_a.sql" ]; then prov246; fi
   if [ "$(basename "$f")" = "249_kostnad_och_miljofel.sql" ]; then prov249; fi
   if [ "$(basename "$f")" = "253_beslutsrouting.sql" ]; then prov253; fi
+  if [ "$(basename "$f")" = "284_larm_utreds_inte_automatiskt.sql" ]; then prov284; fi
   nr=$(basename "$f" | cut -c1-3)
   kvar=""
   for u in $uppskjutna; do

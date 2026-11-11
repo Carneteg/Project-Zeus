@@ -1,5 +1,7 @@
 # Project Zeus
 
+> **Larm utreds inte automatiskt, 284 (PR, ej i drift; C-listad):** merge- och installationslarm får ingen automatisk utredning. De står kvar som öppna loggrader, och andra källor utreds som förut. Köade utredningar och öppna larmärenden städas en gång. Ägarbeslut 11 november, steg K1 i [åtgärdsplanen](docs/granskning/ZEUS_ATGARDSPLAN.md). [Prov, risk och införande](docs/reviews/LARM-UTREDS-INTE-284-2026-11-11.md).
+
 > **Självtestisolering #673 återupptagen 11 november:** äldre kandidat jämförs med nuvarande 279/280 och produktionsdefinitioner. Alla kontrollfall bevaras; ingen installation påstås.
 
 > **Projektimportens nattprov, 282 mergad / DRIFT_JA bekräftat:** den positiva

@@ -1,5 +1,16 @@
 # Lessons ledger
 
+2026-11-11, K1/284 (Claude): sök omdefinitioner utan hänsyn till skiftläge och
+schema (CREATE OR REPLACE FUNCTION public.x). 269 skriver om samma funktion som
+261, och en sökning på gemener missade det. När en ännu inte installerad
+migrering skriver om samma funktion: sätt in tillägget i den installerade
+definitionen i stället för att kopiera hela kroppen, stoppa på okänd text, och
+låt självtestet falla om tillägget försvinner. Källa: 284 och
+docs/reviews/LARM-UTREDS-INTE-284-2026-11-11.md.
+2026-11-11, kvalitetsverktyget: scripts/kvalitet.py klassar varje PR som rör en
+.sql eller supabase/migrations/DRIFT_JA.json som kritisk. Räkna med ägarens
+uttryckliga beslut redan när PR:en planeras. Källa: #727.
+
 2026-11-11, stillestånd (Claude, granskning och åtgärdsplan): en avstängning utan
 orsak, sluttid och ägare blir ett tyst stillestånd; molnet stod av över ett dygn
 utan larm. Kräv alla tre och visa läget där ägaren ser det. En ändring i två
