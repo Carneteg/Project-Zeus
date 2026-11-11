@@ -1,5 +1,10 @@
 # Installationsetapp 270, 285 och 271 — beredskapskontroll
 
+**Uppdatering:**270-provpaketet och faktisk återställning är nu byggda och
+provade, driftkontroller12/12 iSupabase. Fullt native-ägarflöde är fortfarande
+nätblockerat, inte godkänt. Se [aktuellt protokoll](NATIVE-270-2026-11-11.md).
+Nedan bevaras den ursprungliga stoppkontrollen som historik.
+
 Tobias beställde installationerna den 11 november 2026. Ingen ny ägarbekräftelse
 behövs för den uttryckliga ordern. Beslutet för 270 registreras hashbundet i
 DRIFT_JA.json genom denna ändring; posten måste vara på main före drift.

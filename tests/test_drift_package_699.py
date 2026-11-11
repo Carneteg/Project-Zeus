@@ -215,6 +215,22 @@ class Package699(unittest.TestCase):
         self.assertEqual(z.driftpaket('278', hashlib.sha256(z.migrationsfil('278').read_bytes()).hexdigest(), ROOT)['antal'],
                          {'zeus_selftest_drift_scheduler_278': 12})
 
+    def test_baseline_270_has_hash_bound_probe_and_actual_recovery(self):
+        plan = z.forbered(['270'])[0]
+        self.assertEqual(plan['sha256'], 'fa8319fa453c049271cd4cbb15b22cbc32079e4f4e8dfd750dc4cea1ee41ba7e')
+        self.assertEqual(plan['kraver'], ['237', '265'])
+        self.assertEqual(plan['sjalvtester'], ['zeus_selftest_drift_baslinje_270'])
+        self.assertEqual(plan['antal'], {'zeus_selftest_drift_baslinje_270': 12})
+        self.assertFalse(z.transaktionskontroll(plan['testtext']))
+        self.assertNotRegex(plan['testtext'], r'(?im)^\s*set\s+(?:local\s+)?session\s+authorization')
+        recovery = json.loads((ROOT / 'docs/reviews/RECOVERY-270-2026-11-11.json').read_text())
+        self.assertEqual(hashlib.sha256(recovery['query'].encode()).hexdigest(), recovery['query_sha256'])
+        self.assertFalse(z.transaktionskontroll(recovery['query']))
+        self.assertIn('unknown installed body', recovery['query'])
+        self.assertIn('unknown metadata', recovery['query'])
+        self.assertIn('changed trigger definition', recovery['query'])
+        self.assertNotRegex(recovery['query'].lower(), r'\b(?:delete|truncate)\b')
+
     def test_budget_fixture_285_runs_all_26_cases_and_preserves_approved_271(self):
         plan = z.forbered(['285'])[0]
         self.assertEqual(plan['kraver'], ['280'])

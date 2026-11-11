@@ -55,6 +55,21 @@
         "zeus_selftest_drift_budget_285": 26
       },
       "delade_sjalvtester": true
+    },
+    "270": {
+      "sql_sha256": "fa8319fa453c049271cd4cbb15b22cbc32079e4f4e8dfd750dc4cea1ee41ba7e",
+      "kraver": [
+        "237",
+        "265"
+      ],
+      "testfil": "scripts/driftpaket/baslinjehinder_270.sql",
+      "test_sha256": "dc0f05c9c3836ca57acb51e28b989d62dfa1a379df218d54b028e7122b1d3a90",
+      "sjalvtester": [
+        "zeus_selftest_drift_baslinje_270"
+      ],
+      "antal": {
+        "zeus_selftest_drift_baslinje_270": 12
+      }
     }
   }
 }

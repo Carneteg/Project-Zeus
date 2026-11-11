@@ -1,5 +1,20 @@
 # Läget och planen för Zeus
 
+## 270-provpaket byggt; native-ägarflöde fortfarande blockerat — 2026-11-11
+
+SQL270 är oförändrad. Tolv rollbackbundna driftkontroller ger12/12 iSupabase;
+återställning, omkörning, rad-/katalogparitet och tre negativa kontroller gröna.
+De ursprungliga CI-testfallen är bevarade och gröna lokalt. Fullt nativeprov
+av ägarens ja/nej-väg är inte godkänt: SQL-sessionbytet nekas och HTTP-provet
+blockeras av nätproxy403. Ingen ägarspärr lättas. QA-grenen är borttagen.
+Två cron-körningar under grenlivstiden redovisas; cron var pausad vid proven.
+Paketet finns på Codex arbetsgren med råa resultat och faktiskt rollbackpaket;
+#732 har under tiden mergats som32fbc21. Ny PR får inte överskrida kötaket.
+Annan driftkörning har installerat285/version20261111154218 och
+271/version20261111154400, verifierat i ledgern. Kvitto i #735. De körs inte om.
+Slut-CI och motpartsgranskning återstår. Ingen installation gjord.
+
+
 ## Aktuell drift och granskning — 2026-11-11
 
 SQL 268 och 284 är installerade och verifierade med oförändrade advisors.
