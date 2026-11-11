@@ -1,6 +1,7 @@
 -- 284: merge- och installationslarm utreds inte automatiskt (ägarbeslut Tobias 2026-11-11). Provet visar att
 --   A. självtestet zeus_selftest_larm_utreds_inte_284 är grönt i alla sex delar,
---   B. engångsstädningen gjorde rätt sak med fixturerna som larm_fore_284.sql lade före migrationen,
+--   B. engångsstädningen gjorde rätt sak med fixturerna som larm_fore_284.sql lade före migrationen
+--      (larm_stadning_284.sql), och det som städningen lämnade avslutas av ordinarie svep,
 --   C. svepets fönster på tio inte fylls: larmärenden blir loggrader och en annan källa når fram,
 --   D. migrationen är idempotent och bara lägger till: utan tillägget är funktionen exakt som före 284,
 --   E. återställningen (supabase/rollback/284_...) ger exakt samma text som före 284, och 284 går att lägga på igen,
@@ -23,28 +24,54 @@ begin
 end $$;
 rollback;
 
--- B. Engångsstädningen: köade utredningar avbrutna med sina uppdrag, larmärendena stängda, övrigt orört.
+-- B. Engångsstädningen: bara utredningar vars uppdrag inte har börjat avbryts, med sina uppdrag. Deras ärenden och
+--    det öppna larmärendet stängs. Uppdrag som har tagits, körs, väntar på godkännande eller har slutat lämnas, med
+--    sin utredning och sitt ärende.
+\ir larm_stadning_284.sql
+-- B2. Det städningen lämnade tar ordinarie svep (261) hand om, också efter 284. Ett klart resultat läses och
+--     ärendet stängs av 261. Ett fallet eller avbrutet uppdrag räknas som ett misslyckat försök, och ärendet blir
+--     sedan en loggrad i stället för att få en andra utredning. Uppdrag som körs lämnas också av svepet.
+begin;
 do $$
-declare n int; v text;
+declare v_fel text; n int;
 begin
-  select count(*) into n
-    from zeus_utredning u join zeus_arende a on a.id = u.arende_id
-   where a.signatur in ('prov284:merge:koad', 'prov284:ddl:koad')
-     and u.status = 'avbruten' and u.avslutad_at is not null
-     and u.utfall like 'Avbruten i klump enligt ägarbeslut 2026-11-11 (284)%'
-     and exists (select 1 from agent_tasks t where t.id = u.task_id and t.status = 'cancelled'
-                    and t.felko_orsak like '%Avbruten enligt ägarbeslut 2026-11-11 (284).%');
-  if n <> 2 then raise exception '284: städningen avbröt % av 2 köade utredningar med uppdrag', n; end if;
+  perform set_config('zeus.incident_261_prov', '', true);
+  perform set_config('zeus.modellbudget_prov', '', true);
+  update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+  -- Svepet startar nya utredningar för de tio äldsta öppna ärendena; fixturerna ställs först.
+  update zeus_arende set skapad_at = now() - interval '30 days'
+   where signatur in ('prov284:ddl:fallet', 'prov284:merge:avbrutet');
+  perform zeus_utredning_svep();
+  with vantat(signatur, lage) as (values
+    ('prov284:ddl:fallet',        'oppen/info/misslyckad/-/failed'),
+    ('prov284:ddl:kors',          'pagar/incident/pagar/-/running'),
+    ('prov284:merge:avbrutet',    'oppen/info/misslyckad/-/cancelled'),
+    ('prov284:merge:godkannande', 'pagar/incident/pagar/-/waiting_approval'),
+    ('prov284:merge:klart',       'stangd/incident/klar/stang/completed'),
+    ('prov284:merge:tagen',       'pagar/incident/pagar/-/claimed')),
+  nu as (
+    select a.signatur, a.status || '/' || a.klass || '/' || u.status || '/' || coalesce(u.atgard, '-') || '/' || t.status as lage
+      from zeus_arende a join zeus_utredning u on u.arende_id = a.id join agent_tasks t on t.id = u.task_id
+     where a.signatur like 'prov284:%')
+  select string_agg(v.signatur || ' är ' || coalesce(x.lage, 'borta') || ', väntat ' || v.lage, '; ' order by v.signatur)
+    into v_fel
+    from vantat v left join nu x on x.signatur = v.signatur
+   where x.lage is distinct from v.lage;
+  if v_fel is not null then
+    raise exception '284: svepet efter städningen gav fel läge (ärende/klass/utredning/åtgärd/uppdrag): %', v_fel;
+  end if;
+  select count(*) into n from zeus_utredning u join zeus_arende a on a.id = u.arende_id
+   where a.signatur in ('prov284:ddl:fallet', 'prov284:merge:avbrutet', 'prov284:merge:klart');
+  if n <> 3 then raise exception '284: svepet lade en ny utredning på ett larmärende (% utredningar, väntade 3)', n; end if;
   select count(*) into n from zeus_arende a
-   where a.signatur in ('prov284:merge:oppen', 'prov284:merge:koad', 'prov284:ddl:koad')
-     and a.status = 'stangd' and a.stangd_at is not null and a.klass = 'incident'
-     and a.utfall like '%Stängt i klump enligt ägarbeslut 2026-11-11 (284)%';
-  if n <> 3 then raise exception '284: städningen stängde % av 3 larmärenden', n; end if;
-  select status || '/' || klass || '/' || ansvarig into v from zeus_arende where signatur = 'prov284:merge:agaren';
-  if v is distinct from 'oppen/incident/agaren' then raise exception '284: ärendet hos ägaren ändrades (%)', v; end if;
-  select status || '/' || klass || '/' || ansvarig into v from zeus_arende where signatur = 'prov284:annan';
-  if v is distinct from 'oppen/incident/zeus' then raise exception '284: ärendet från en annan källa ändrades (%)', v; end if;
+   where a.signatur in ('prov284:ddl:fallet', 'prov284:merge:avbrutet') and a.underlag ? 'undantag_284'
+     and a.utfall like 'Utredning 1 av % misslyckades (261)%';
+  if n <> 2 then raise exception '284: % av 2 ärenden med misslyckad utredning blev loggrader med 261:s utfall', n; end if;
+  if not exists (select 1 from zeus_arende a where a.signatur = 'prov284:merge:klart' and a.utfall like 'Utredd (261), stängd:%') then
+    raise exception '284: det klara resultatet lästes inte av svepet';
+  end if;
 end $$;
+rollback;
 
 -- C. Svepet: elva gamla larmärenden och ett ärende från en annan källa. Efter två svep är alla elva loggrader
 --    utan utredning, och det tolfte har nåtts (utredning startad, eller flyttat till ägaren för att ingen modell
@@ -82,8 +109,22 @@ begin
 end $$;
 rollback;
 
--- D. Idempotens: en andra körning ändrar ingen definition.
+-- D. Idempotens: en andra körning ändrar ingen definition och stänger ingen loggrad. Ett larm som har kommit efter
+--    284 och blivit en öppen loggrad ska stå kvar för köägaren, också om migreringen körs en gång till.
 begin;
+do $$
+declare v_arende uuid;
+begin
+  perform set_config('zeus.incident_261_prov', '', true);
+  perform set_config('zeus.modellbudget_prov', '', true);
+  update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+  v_arende := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'ddl_vakt', 'signatur', 'prov284:loggrad',
+    'ansvarig', 'claude', 'rubrik', 'Prov 284: loggrad före omkörning', 'beskrivning', 'Fixtur för prov 284.'));
+  perform zeus_utredning_starta(v_arende, 'prov284');
+  if (select klass || '/' || status from zeus_arende where id = v_arende) <> 'info/oppen' then
+    raise exception '284: fixturen blev inte en öppen loggrad';
+  end if;
+end $$;
 create temp table fore_284 as
   select md5(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure)
              || pg_get_functiondef('zeus_utredning_undantagen(text)'::regprocedure)
@@ -95,6 +136,9 @@ begin
              || pg_get_functiondef('zeus_utredning_undantagen(text)'::regprocedure)
              || pg_get_functiondef('zeus_selftest_larm_utreds_inte_284()'::regprocedure)) then
     raise exception '284: en andra körning av migrationen ändrade något';
+  end if;
+  if (select klass || '/' || status from zeus_arende where signatur = 'prov284:loggrad') <> 'info/oppen' then
+    raise exception '284: en andra körning av migrationen stängde en loggrad';
   end if;
 end $$;
 rollback;

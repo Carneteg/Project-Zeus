@@ -1,5 +1,21 @@
 # Lessons ledger
 
+2026-11-11, K1/284 efter Codex granskning (Claude): en städning som avbryter
+arbete får inte avgöra på en läsning som gjordes före låset. Lås raden, pröva
+villkoret på den låsta raden och använd hjälparens svar; PERFORM kastar svaret.
+Avbryt bara det som inte har börjat, och lämna det som har slutat till ordinarie
+flöde. En enda UPDATE med NOT EXISTS mot en annan tabell prövar efter en
+låsväntan bara om målraden, inte den andra tabellen: ta radlåset först och läs
+färskt under det. Vänta inte på andras lås i en migrering (SKIP LOCKED) och
+redovisa det som blev kvar. Prova med två sessioner och med en försvagad kopia
+av koden som ska ge rött. Källa: Codex på #730 (comment 6792379138), 284.
+2026-11-11, lokal databaskedja: provdatabasens namn ska matcha
+^zeus_selftest(_|$) (271:s incidentprov vägrar annars). Använd
+ZEUS_TEST_DB=zeus_selftest_<namn> för en egen kopia. Ändra inte
+tests/db/selftest.sh medan den körs: skalet läser filen efter hand, och en
+ändring mitt i en körning gör resten av körningen opålitlig. Kör kedjan från en
+fryst kopia av supabase/ och tests/.
+
 2026-11-11, K1/284 (Claude): sök omdefinitioner utan hänsyn till skiftläge och
 schema (CREATE OR REPLACE FUNCTION public.x). 269 skriver om samma funktion som
 261, och en sökning på gemener missade det. När en ännu inte installerad

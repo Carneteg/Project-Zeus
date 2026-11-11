@@ -13,8 +13,11 @@
 --      Tillägget sätts in i den definition som är installerad, i stället för att hela funktionen skrivs om:
 --      261 är i drift, men 269 (ännu inte i drift) skriver om samma funktion. Båda får samma tillägg, och ingen
 --      av dem skrivs över. Saknas den väntade raden att sätta in efter stoppar migreringen utan ändring.
---   3. Engångsstädning: köade utredningar för de två källorna avbryts, och deras öppna ärenden stängs. Ärenden
---      som ligger hos ägaren, har en utredning som körs eller håller en order väntande lämnas orörda.
+--   3. Engångsstädning: utredningar för de två källorna vars uppdrag inte har börjat avbryts tillsammans med
+--      uppdraget, och öppna incidentärenden från källorna stängs. Stängs inte: ärenden hos ägaren, ärenden som en
+--      order väntar på, ärenden vars utredning inte är avslutad och loggrader. En utredning vars uppdrag har
+--      tagits, körs eller redan har slutat (klart, fallet eller avbrutet) avslutas av ordinarie svep, inte av
+--      städningen.
 --
 -- Vad som inte ändras: larmen själva (zeus_merge_vakt, zeus_ddl_vakt) öppnar och loggar ärenden som förut. Svepet
 -- (zeus_utredning_svep) är orört, också dess billiga stängning av mergeärenden som GitHubs rapport godkänner.
@@ -84,40 +87,71 @@ end $tillagg284$;
 do $stadning284$
 declare
   r record;
+  n int;
   v_utr int := 0;
   v_ar int := 0;
+  v_kvar int;
 begin
-  -- Köade utredningar för de undantagna källorna. Bara uppdrag som väntar eller har fallit avbryts; ett uppdrag
-  -- som körs får gå klart.
+  -- Utredningar för de undantagna källorna vars uppdrag inte har börjat: uppdraget väntar, eller har fallit och
+  -- väntar på ett nytt försök. Det är just de uppdrag som svepet i 261 (punkt b) inte tar hand om och som inte körs.
+  -- Uppdragsraden, utredningsraden och ärenderaden låses innan något avgörs, och villkoret prövas på de låsta
+  -- raderna. En rad som en annan session håller hoppas över i stället för att väntas på. Utredningen märks som
+  -- avbruten bara när hjälparen i 261 svarar att den avbröt uppdraget, och ärendet ställs då tillbaka som öppet
+  -- (som när ägaren ångrar en utredning i 261). Allt annat lämnas orört: ett uppdrag som har tagits, körs eller
+  -- väntar på godkännande får gå klart, och ett uppdrag som har slutat (klart, fallet eller avbrutet) avslutas av
+  -- ordinarie svep, som läser resultatet och räknar kostnaden.
   for r in
-    select u.id, u.task_id
-      from zeus_utredning u join zeus_arende a on a.id = u.arende_id
-     where u.status = 'pagar' and zeus_utredning_undantagen(a.kalla)
-       and not exists (select 1 from agent_tasks t
-                        where t.id = u.task_id and t.status in ('claimed', 'running', 'waiting_approval'))
+    select u.id, u.task_id, u.arende_id
+      from zeus_utredning u
+      join zeus_arende x on x.id = u.arende_id
+      join agent_tasks t on t.id = u.task_id
+     where u.status = 'pagar' and zeus_utredning_undantagen(x.kalla)
+       and (t.status = 'pending' or (t.status = 'failed' and not t.i_felko and t.nasta_forsok_at is not null))
      order by u.skapad_at
-     for update of u
+     for update of t, u, x skip locked
   loop
-    if r.task_id is not null then
-      perform zeus_utredning_avbryt_uppdrag(r.task_id, 'Avbruten enligt ägarbeslut 2026-11-11 (284).');
+    if zeus_utredning_avbryt_uppdrag(r.task_id, 'Avbruten enligt ägarbeslut 2026-11-11 (284).') then
+      update zeus_utredning
+         set status = 'avbruten', avslutad_at = now(),
+             utfall = 'Avbruten i klump enligt ägarbeslut 2026-11-11 (284): merge- och installationslarm utreds inte automatiskt.'
+       where id = r.id and status = 'pagar';
+      get diagnostics n = row_count;
+      v_utr := v_utr + n;
+      update zeus_arende a
+         set status = 'oppen', uppdaterad_at = now(),
+             nasta_atgard = 'Utredningen avbröts enligt ägarbeslut 2026-11-11 (284). Ärendet utreds inte automatiskt.'
+       where a.id = r.arende_id and a.status = 'pagar';
     end if;
-    update zeus_utredning
-       set status = 'avbruten', avslutad_at = now(),
-           utfall = 'Avbruten i klump enligt ägarbeslut 2026-11-11 (284): merge- och installationslarm utreds inte automatiskt.'
-     where id = r.id;
-    v_utr := v_utr + 1;
   end loop;
-  -- Öppna ärenden från de två källorna stängs. Undantag: ärenden hos ägaren, ärenden med en utredning som
-  -- fortfarande körs och ärenden som en order väntar på.
-  update zeus_arende a
-     set status = 'stangd', stangd_at = now(), uppdaterad_at = now(),
-         utfall = left(coalesce(a.utfall || ' ', '')
-                       || 'Stängt i klump enligt ägarbeslut 2026-11-11 (284). Ärendet utreddes inte automatiskt.', 2000)
-   where a.status in ('oppen', 'pagar') and zeus_utredning_undantagen(a.kalla) and a.ansvarig <> 'agaren'
-     and not exists (select 1 from zeus_utredning u where u.arende_id = a.id and u.status = 'pagar')
-     and not exists (select 1 from zeus_utredning_hall h where h.arende_id = a.id and h.slappt_at is null);
-  get diagnostics v_ar = row_count;
-  raise notice '284: % köade utredningar avbrutna, % ärenden stängda', v_utr, v_ar;
+  -- Öppna incidentärenden från de två källorna stängs, ett i taget under ärenderadens lås. Det är samma lås som
+  -- zeus_utredning_starta tar först, så ingen ny utredning kan läggas på ärendet medan det avgörs, och
+  -- kontrollerna nedan läser färskt under låset. Ett ärende som en annan session håller hoppas över. Undantag:
+  -- ärenden hos ägaren, ärenden med en utredning som inte är avslutad och ärenden som en order väntar på.
+  -- Loggrader (klass info) stängs inte: det är larm som har kommit efter 284 och som köägaren ska läsa, så en
+  -- omkörning av migreringen stänger dem inte.
+  for r in
+    select x.id
+      from zeus_arende x
+     where x.status in ('oppen', 'pagar') and x.klass = 'incident' and zeus_utredning_undantagen(x.kalla)
+       and x.ansvarig <> 'agaren'
+     order by x.skapad_at, x.id
+     for update of x skip locked
+  loop
+    if exists (select 1 from zeus_utredning u where u.arende_id = r.id and u.status = 'pagar')
+       or exists (select 1 from zeus_utredning_hall h where h.arende_id = r.id and h.slappt_at is null) then
+      continue;
+    end if;
+    update zeus_arende a
+       set status = 'stangd', stangd_at = now(), uppdaterad_at = now(),
+           utfall = left(coalesce(a.utfall || ' ', '')
+                         || 'Stängt i klump enligt ägarbeslut 2026-11-11 (284). Ärendet utreddes inte automatiskt.', 2000)
+     where a.id = r.id;
+    v_ar := v_ar + 1;
+  end loop;
+  select count(*) into v_kvar
+    from zeus_utredning u join zeus_arende x on x.id = u.arende_id
+   where u.status = 'pagar' and zeus_utredning_undantagen(x.kalla);
+  raise notice '284: % utredningar avbrutna, % ärenden stängda, % utredningar lämnade till ordinarie svep', v_utr, v_ar, v_kvar;
 end $stadning284$;
 
 -- ================================================================ självtest
