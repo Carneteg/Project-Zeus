@@ -11,8 +11,12 @@ molnvillkoret. Första körningen 20:45 CET lade inga kort. Molnet är av.
 pausat, och 295 slog på det igen. Självtestet ger därför 2/3 i drift. Det är
 testet som är fel, inte driften. Migration 297 ersätter bara självtestet.
 
-**Inte gjort:** 297 är inte installerad och har inget installations-ja.
-Nattens självtest blir rött på den raden tills den är inne.
+**Ägarbeslut 2026-11-12:** "Ja till 297" och "Molnet skall slås på". Migration
+298 sätter bara `exekverare.molnet` till true. Båda står i `DRIFT_JA.json`.
+
+**Inte gjort:** 297 och 298 är inte installerade (driftgrinden efter merge).
+När molnet slås på tar molnsvepet de fyra väntande uppdragen i arbetsytan zeus,
+ett i taget, inom taken (moln 100 kr per månad, totalt 5 000 kr).
 
 ## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
 
