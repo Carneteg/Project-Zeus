@@ -2482,7 +2482,7 @@
         }
       ],
       "risks": [
-        "The scripts are tools an agent runs; nothing in CI calls wall_check on a PR yet, so they prevent nothing until they are used.",
+        "The CI gate reads only the lines a pull request adds and skips tests and migrations (their self-tests carry synthetic keys on purpose); a real key added there is not caught.",
         "The tracked tree holds synthetic key-shaped test fixtures (134 hits for the api key shape), so a full-tree gate is not usable; use --text-file and --added.",
         "The marker tokens (DONE MEANS, HARD STOP, EXPECTED, Read first) stay English; the Swedish additions cover time words and asks only.",
         "done_on_main matches title words heuristically; a clean answer is not proof that the work is undone."
@@ -2551,7 +2551,7 @@
           "upstream_path": "server/src/services/provider-retry-after.ts",
           "fingerprint_sha256": "17f966eeb322147e56c1c97071f608d6412c744970bdc42ff4ef5af8c6a63bd9",
           "mode": "copy_with_attribution",
-          "intended_value": "A Retry-After reading capped at 24 hours; copied with the parser and not yet called by the Vaxel.",
+          "intended_value": "A Retry-After reading capped at 24 hours; recovery.ts uses it for the one same-route retry after a short rate limit.",
           "target_paths": [
             "supabase/functions/vaxel/provider_quota_reset.ts"
           ]

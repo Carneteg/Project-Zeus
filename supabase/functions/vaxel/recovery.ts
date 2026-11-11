@@ -1,6 +1,6 @@
 // Connection recovery is a database decision, never an owner assertion of health.
 import type { VaxelRequest } from "./core.ts";
-import { parseProviderQuotaClockReset } from "./provider_quota_reset.ts";
+import { parseProviderQuotaClockReset, providerRetryAt } from "./provider_quota_reset.ts";
 export const RECOVERY_SETTING = "vaxel.connection_recovery.v1";
 export type RecoveryClaim = { probe_id: string; connection_id: string; workspace: string;
   workspace_id: string; provider: string; model: string; klass: string;
@@ -38,6 +38,27 @@ export function providerResetAt(headers: Headers, now = Date.now(), data: unknow
   const at = parseProviderQuotaClockReset(text, new Date(now))?.getTime();
   return at !== undefined && Number.isFinite(at) && at > now && at <= now + TEXT_RESET_MAX_MS
     ? new Date(at).toISOString() : null;
+}
+
+// One retry on the same route, inside the rule of at most two provider calls per request
+// (owner decision 2026-11-11). A 429 that is a rate limit, not spent credit or quota, and that
+// carries a Retry-After of at most SAME_ROUTE_RETRY_MAX_MS, is waited out and tried once more on
+// the same route as the request's second call, instead of moving to another model and marking the
+// connection unavailable. The failed first call is already settled as "fel" for 0 kr. Never for
+// classes with a single attempt (research, typat_beslut, las-stor, recovery probes): the caller
+// says so with `eligible` and `attemptsLeft`. Returns the wait in milliseconds, or null.
+export const SAME_ROUTE_RETRY_MAX_MS = 30_000;
+export function sameRouteRetryMs(status: number, data: unknown, headers: Headers,
+  state: {alreadyRetried: boolean; attemptsLeft: number; eligible: boolean}, now = Date.now()): number | null {
+  if (status !== 429 || state.alreadyRetried || !state.eligible || state.attemptsLeft < 1) return null;
+  if (recoveryReason(status, data) !== "quota") return null; // credits: waiting does not help
+  const raw = headers.get("retry-after");
+  if (!raw) return null; // no stated wait: the text reset and the DB decide, not a guess here
+  if (/^\s*0+\s*$/.test(raw)) return 1000; // "retry now": one second, never a tight loop
+  const at = providerRetryAt(raw, now);
+  if (at === undefined) return null;
+  const wait = at - now;
+  return wait <= SAME_ROUTE_RETRY_MAX_MS ? Math.max(wait, 1000) : null;
 }
 
 // The provider's error message, wherever the common response shapes put it.
