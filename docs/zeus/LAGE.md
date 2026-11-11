@@ -1,5 +1,35 @@
 # Läget och planen för Zeus
 
+## Provbänken för kodning (punkt 1, K4) — 2026-11-11
+
+Tobias: "fortsätt med punkt 1, provbänken", och i frågorna: bara kodning,
+skarpt med tak 50 kr, egen testyta med undantag, egen tabell och bara visning.
+Varför: inget prov visar i dag att en leverantör klarar en uppgift (G1/B04).
+
+**Gjort (i PR, inte i drift):**
+- `cloud/provbank/`: sex egna uppgifter (tre `koda-liten`, tre `koda-stor`)
+  med dolda tester och facit, `anropa.ts` (frågar varje kandidat genom den
+  riktiga Växeln, låst till en modell i taget, inga omförsök, stopp vid taket
+  eller vid ett osäkert anrop), `ratta.py` (kör svaret mot testerna i
+  sandlådan, utan nycklar och nät) och `bokfor.py`.
+- Matrisen körs av paperclips provkärna, oförändrad (`kernel.ts`, MIT, commit
+  `4529dfb7`; fingeravtrycket låst i `cloud/test_provbank.py`).
+- `.github/workflows/zeus-provbank.yml`: bara handstart från main, tre jobb.
+  Jobbet som kör modellens kod har ingen nyckel och ingen miljö.
+- Migration 293: testarbetsytan `provbank` (budget 50 kr per månad), modellås
+  bara där (går ut efter fem minuter), resultattabell och vyn
+  `zeus_provbank_senaste`. Kommandobryggan, Växeln, visar raden per modell.
+- Kandidaterna: klassens vägar i routingen, och de Mistral- och Vertex-modeller
+  som Zeus redan använder i andra klasser.
+
+**Inte gjort:** ingen skarp körning. 293 är inte installerad (driftgrinden,
+Tobias ja för numret). Ägaren behöver binda nycklar till arbetsytan `provbank`
+före körningen. Resultatet styr inte modellvalet: `zeus_modell_godkannande`
+och `zeus_routing` skrivs inte. Registerposten för provkärnan i
+`third_party/references/registry.json` följer med grenen
+`claude/externa-koder-5-6`, som redan har paperclip-posten. En leverantör som
+Växeln saknar kod för bokförs som ej prövad.
+
 ## 292: avslutat är inte godkänt (punkt 4, Ä5) — 2026-11-11
 
 Ägarbeslut Tobias 2026-11-11. Ett uppdrag blir `completed` när körningen tar

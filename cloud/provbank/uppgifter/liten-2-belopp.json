@@ -1,0 +1,8 @@
+{
+  "id": "liten-2-belopp",
+  "klass": "koda-liten",
+  "titel": "Tolka svenska belopp",
+  "fil": "losning.py",
+  "prompt": "Skriv funktionen `tolka_belopp(text)` i filen losning.py.\n\nDen tar en sträng med ett svenskt belopp och returnerar beloppet i ören som heltal. Regler:\n- decimaltecknet är komma, med högst två decimaler: \"12,5\" är 1250 ören;\n- mellanslag (även hårt mellanslag, U+00A0) får användas som tusentalsavgränsare: \"1 234,50\" är 123450;\n- ett avslutande \"kr\" med eller utan mellanslag före är tillåtet: \"99 kr\" är 9900;\n- ett inledande minustecken (\"-\" eller \"−\", U+2212) ger ett negativt belopp;\n- allt annat (tom sträng, punkt som decimaltecken, tre decimaler, bokstäver) ska ge ValueError.\n\nSvara med hela filen losning.py i ett enda kodblock (```python). Ingen annan text behövs. Bara Pythons standardbibliotek.",
+  "tester": "import unittest\nfrom losning import tolka_belopp\n\nclass TolkaBelopp(unittest.TestCase):\n    def test_heltal_och_decimaler(self):\n        self.assertEqual(tolka_belopp(\"12\"), 1200)\n        self.assertEqual(tolka_belopp(\"12,5\"), 1250)\n        self.assertEqual(tolka_belopp(\"0,07\"), 7)\n    def test_tusental_och_kr(self):\n        self.assertEqual(tolka_belopp(\"1 234,50\"), 123450)\n        self.assertEqual(tolka_belopp(\"1\\u00a0234 kr\"), 123400)\n        self.assertEqual(tolka_belopp(\"99kr\"), 9900)\n    def test_negativt(self):\n        self.assertEqual(tolka_belopp(\"-5,25\"), -525)\n        self.assertEqual(tolka_belopp(\"\\u22125 kr\"), -500)\n    def test_ogiltigt(self):\n        for fel in (\"\", \"  \", \"12.50\", \"1,234\", \"tolv\", \"12,5 euro\", \"1,2,3\", \"kr\"):\n            with self.assertRaises(ValueError, msg=fel):\n                tolka_belopp(fel)\n"
+}

@@ -24,6 +24,7 @@ const V3_VAXEL={
  rek:@contract("views/zeus_vaxel_rekommendation.row.schema.json"),
  routing:@contract("views/zeus_routing.row.schema.json"),
  godk:@contract("views/zeus_modell_godkannande.row.schema.json"),
+ prov:@contract("views/zeus_provbank_senaste.row.schema.json"),
  stat:@contract("views/zeus_vaxel_statistik.row.schema.json"),
  las:@contract("views/zeus_model_locks.row.schema.json"),
  lev:@contract("views/zeus_providers.row.schema.json"),
@@ -279,7 +280,7 @@ async function kopieraNyckel(){
 async function lasVaxeln(){
  const wid=await zeusWorkspaceId();
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [rek,routing,godk,stat,lasRader,lev,pris,logg,budget]=await Promise.all([
+ const [rek,routing,godk,stat,lasRader,lev,pris,logg,budget,prov]=await Promise.all([
   del('zeus_vaxel_rekommendation',V3_VAXEL.rek,q=>q),
   del('zeus_routing',V3_VAXEL.routing,q=>q.order('klass').order('ordning')),
   del('zeus_modell_godkannande',V3_VAXEL.godk,q=>q.order('klass')),
@@ -288,9 +289,10 @@ async function lasVaxeln(){
   del('zeus_providers',V3_VAXEL.lev,q=>q.order('id')),
   del('zeus_model_prices_idag',V3_VAXEL.pris,q=>q.order('provider')),
   del('zeus_vaxel_log',V3_VAXEL.logg,q=>q.eq('workspace_id',wid).order('created_at',{ascending:false}).limit(50)),
-  del('zeus_modell_budget_status',V3_VAXEL.budget,q=>q.order('provider').order('model'))
+  del('zeus_modell_budget_status',V3_VAXEL.budget,q=>q.order('provider').order('model')),
+  del('zeus_provbank_senaste',V3_VAXEL.prov,q=>q.order('klass').order('provider').order('model').limit(200))
  ]);
- return {rek,routing,godk,stat,las:lasRader,lev,pris,logg,budget};
+ return {rek,routing,godk,stat,las:lasRader,lev,pris,logg,budget,prov};
 }
 const tabell=(etikett,huvud,rader)=>'<div class="tabell-rull" tabindex="0" role="region" aria-label="'+esc(etikett)+'"><table class="tabell"><thead><tr>'+huvud.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rader.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 function delkort(rubrik,del,rita,tomText){
@@ -307,6 +309,8 @@ function ritaVaxeln(d){
    +'<div class="rad"><button type="submit" class="primar"'+(budgetLast?' disabled':'')+'>Spara tak</button><span class="dampad" role="status" id="budgetStatus">'+(budgetLast?'Förra ändringen kunde inte bekräftas. Ladda om sidan och kontrollera taket.':'Ändringen loggas.')+'</span></div></form>','Inga modeller med pris i kodklasserna.');
  h+=delkort('Routning',d.routing,r=>tabell('Routning',['Klass','Ordning','Modell','Verktyg'],r.map(x=>[esc(x.klass),esc(x.ordning),esc(x.provider+' / '+x.model),esc((Array.isArray(x.verktyg)?x.verktyg:[]).join(', ')||'–')])),'Ingen routning.');
  h+=delkort('Godkända modeller per klass',d.godk,r=>tabell('Godkända modeller',['Klass','Modell','Prov','Läge'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.klarade+' av '+x.totalt),'<span class="chip '+(x.godkand?'projekt':'fel')+'">'+(x.godkand?'Godkänd':'Inte godkänd')+'</span>'])),'Inga provuppgifter i denna källa. Ett nytt modellval kräver verifierad relevant förmåga och anropbarhet; listordning räcker inte.');
+ // 293: provbänken. Bara visning; raden styr inte modellvalet. Ett anrop som föll är varken godkänt eller underkänt.
+ h+=delkort('Provbänken: kodning per modell',d.prov,r=>tabell('Provbänken',['Klass','Modell','Klarade','Läge','Kostnad','Prövad'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.godkanda+' av '+x.uppgifter),'<span class="chip '+(x.klarar?'projekt':x.fel?'':'fel')+'">'+(x.klarar?'Klarar proven':x.fel?'Inte prövad fullt ut ('+esc(x.fel)+' anrop föll)':'Klarar inte proven')+'</span>',kr(x.kostnad_sek),esc(String(x.provad_at).slice(0,10))])),'Ingen provkörning än. Resultatet visas här och styr inte modellvalet.');
  h+=delkort('Statistik',d.stat,r=>tabell('Statistik',['Klass','Modell','Anrop','Godkända','Underkända','Kostnad'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.anrop),esc(x.godkanda),esc(x.underkanda),kr(x.kostnad_sek)])),'Inga anrop än.');
  h+=delkort('Modellås',d.las,r=>tabell('Modellås',['Modell','Klass','Orsak','Gäller till'],r.map(x=>[esc(x.provider+' / '+x.model),esc(x.klass||'Alla klasser'),esc(x.orsak),esc(tid(x.giltig_till))])),'Inga modellås.');
  h+=delkort('Leverantörer',d.lev,r=>tabell('Leverantörer',['Leverantör','Region','Personuppgifter (bara information, 228)','Läge'],r.map(x=>[esc(x.namn),esc(x.region),x.personuppgifter_ok?'Tillåtna':'Nej (styr inget)','<span class="chip '+(x.aktiv?'projekt':'')+'">'+(x.aktiv?'Aktiv':'Avstängd')+'</span>'])),'Inga leverantörer.');
