@@ -1,5 +1,18 @@
 # Läget och planen för Zeus
 
+## Aktuell drift och granskning — 2026-11-11
+
+SQL 268 och 284 är installerade och verifierade med oförändrade advisors.
+Torrkörning/efterprov: 268 1/1 vardera, 284 6/6 vardera. Budgeten 5 000 kr
+är oförändrad och molnet pausat. Kvitton finns i #732 och respektive
+MIGRATION-268/284-DRIFT-2026-11-11.md.
+#733 är redan mergad som 7a528865 på grön slut-CI; SQL 285 och 271 är inte
+installerade av detta pass. Kimi har lämnat ett granskningsutlåtande på #733,
+men Codex påstår inget oberoende slutgodkännande av sin egen kod.
+Codex hanterar Tobias beställda rättningar av fynden i #555 och #556;
+motpartsgranskning av nya rättningsheads återstår. Ingen ny automation eller
+SQL-installation ingår i detta rättnings-/granskningspass.
+
 ## SQL 284 installerad; budgetfixtur 285 redo för slutprövning — 2026-11-11
 
 Tobias godkände hela QA-paketet 3fc32c0b…6ddcaa. Alla 46 befintliga beroenden

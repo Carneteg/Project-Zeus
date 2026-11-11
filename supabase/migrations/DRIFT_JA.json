@@ -215,6 +215,12 @@
       "kvalitetsrisk": "hog",
       "sql_sha256": "f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d",
       "rollback_query_sha256": "c96d6ee36e4f756ff52cbcfadce2bf36aba0c6eb7ea9669006e096ad86ef2ea2"
+    },
+    "270": {
+      "datum": "2026-11-11",
+      "citat": "okey, då tycker jag att vi tar oss an en etapp. och installerar de här 270, 271 och 285 är ännu inte installerade.",
+      "kalla": "Tobias uttryckliga aktuella installationsorder i Codex-chatten. Avgränsad till oförändrad mergad SQL270 med nedanstående SHA256. Detta registrerar beslutet men påstår ingen genomförd installation. Main-, gransknings-, Supabase-native-, återställnings-, torrkörnings-, efterprovs-, hash/DDL- och advisorgrindar kvarstår. Driftpaket/självtest saknas ännu för270; inget kringgående via alternativ installväg. 285 ska föregå271 på grund av dess budgetfixtur.",
+      "sql_sha256": "fa8319fa453c049271cd4cbb15b22cbc32079e4f4e8dfd750dc4cea1ee41ba7e"
     }
   },
   "readback_environment_audit": {
