@@ -1,5 +1,12 @@
 # Project Zeus
 
+> **Budgetfixtur 285 för SQL271, byggd kandidat 11 november:** alla 26 testfall
+> bevaras och modellbudgeten prövas exakt på taket och ett öre över.
+> SQL271:s godkända bytes ändras inte. Nativeprov och Claude Codes
+> motpartsgranskning återstår före merge/drift.
+> [Prov, risk och blockerare](docs/reviews/BUDGETFIXTUR-285-2026-11-11.md).
+
+
 > **Självtestisolering #673 återupptagen 11 november:** äldre kandidat jämförs med nuvarande 279/280 och produktionsdefinitioner. Alla kontrollfall bevaras; ingen installation påstås.
 
 > **Projektimportens nattprov, 282 mergad / DRIFT_JA bekräftat:** den positiva

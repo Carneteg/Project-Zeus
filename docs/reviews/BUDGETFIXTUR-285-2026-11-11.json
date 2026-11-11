@@ -1,0 +1,98 @@
+{
+  "date": "2026-11-11",
+  "source_main": "e9bf5ef",
+  "sql285_sha256": "663ab3031fbda7dffce91bf4ea5cf13601833fc00d0ac4f186a28e7d502fabf8",
+  "approved_sql271_sha256": "ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e",
+  "after_body_md5": "ab6d876ad67475171b163f0f67eba180",
+  "local_postgres16": {
+    "network": "none",
+    "population_results": {
+      "both": {
+        "passed": 26,
+        "total": 26
+      },
+      "cap_always_allow": {
+        "passed": 25,
+        "total": 26
+      },
+      "cap_always_deny": {
+        "passed": 20,
+        "total": 26
+      },
+      "factory": {
+        "passed": 26,
+        "total": 26
+      },
+      "gemini": {
+        "passed": 26,
+        "total": 26
+      },
+      "mimo": {
+        "passed": 26,
+        "total": 26
+      },
+      "missing_negative_cost": {
+        "passed": 0,
+        "total": 1
+      },
+      "old_gemini": {
+        "passed": 25,
+        "total": 26
+      },
+      "old_mimo": {
+        "passed": 25,
+        "total": 26
+      },
+      "own_skip_cap": {
+        "passed": 25,
+        "total": 26
+      },
+      "prior_usage": {
+        "passed": 26,
+        "total": 26
+      }
+    },
+    "all_non_ok_rows": [
+      "285 population=old_mimo expected_failure=t test=280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak ok=false detalj=280: monthly model cap was bypassed by own choice",
+      "285 population=old_gemini expected_failure=t test=280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak ok=false detalj=280: monthly model cap was bypassed by own choice",
+      "285 population=cap_always_allow expected_failure=t test=280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak ok=false detalj=280: monthly model cap was bypassed by own choice {\"cap\": 1, \"used\": 0.61, \"model\": \"mimo-v2.6-pro\", \"forecast\": 0.40, \"provider\": \"xiaomi_mimo\", \"own_choice\": {\"egen\": true, \"niva\": 2, \"model\": \"mimo-v2.6-pro\", \"prognos\": 0.40, \"provider\": \"xiaomi_mimo\", \"per_godkand\": 0.40}, \"within_cap\": true}",
+      "285 population=cap_always_deny expected_failure=t test=(j) förbedömningen höjer själv utan fråga, stoppar när höjningen inte ryms ok=false detalj=delen byggdes inte: {\"bygg\": false, \"orsak\": \"Budgeten räcker inte: xiaomi_mimo/mimo-v2.6-pro (nivå 2) väntas kosta 0.40 kr; 0.01 kr kvar, och modellens månadstak nås.\", \"alternativ\": [\"Höj budgeten\", \"Dela delen\", \"Avbryt delen\"], \"rekommendation\": \"Höj orderns budget med 1 kr och kör delen.\", \"delningsforslag\": []}",
+      "285 population=cap_always_deny expected_failure=t test=(r) taket: Zeus höjer samma order högst en gång per dygn och bara efter ett nytt försök ok=false detalj=förbedömningen byggde inte efter modellvalets höjning: Budgeten räcker inte: xiaomi_mimo/mimo-v2.6-pro (nivå 2) väntas kosta 8.04 kr; 3.01 kr kvar, och modellens månadstak nås.",
+      "285 population=cap_always_deny expected_failure=t test=280: budgeten höjs inom ramarna för billigaste kompatibla modell trots aktivt syskon ok=false detalj=provets första förbedömning valde ingen leverantör: {\"bygg\": false, \"orsak\": \"Budgeten räcker inte: xiaomi_mimo/mimo-v2.6-pro (nivå 2) väntas kosta 0.40 kr; 300 kr kvar, och modellens månadstak nås.\", \"alternativ\": [\"Höj budgeten\", \"Dela delen\", \"Avbryt delen\"], \"rekommendation\": \"Höj orderns budget med 0 kr och kör delen.\", \"delningsforslag\": []}",
+      "285 population=cap_always_deny expected_failure=t test=280: väntaflaggan ändrar inte budgethöjning eller dess månadstak ok=false detalj=delen byggdes inte: {\"bygg\": false, \"orsak\": \"Budgeten räcker inte: xiaomi_mimo/mimo-v2.6-pro (nivå 2) väntas kosta 0.40 kr; 0.01 kr kvar, och modellens månadstak nås.\", \"alternativ\": [\"Höj budgeten\", \"Dela delen\", \"Avbryt delen\"], \"rekommendation\": \"Höj orderns budget med 1 kr och kör delen.\", \"delningsforslag\": []}",
+      "285 population=cap_always_deny expected_failure=t test=(z) ett omförsök utan nytt försök höjer inte igen; efter ett försök får förbedömningen höja ok=false detalj=hindret för omförsöket loggades inte",
+      "285 population=cap_always_deny expected_failure=t test=280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak ok=false detalj=285: ett modellval exakt på månadstaket nekades",
+      "285 population=own_skip_cap expected_failure=t test=280: budgetbrist stoppas öppet och eget val respekterar modellens månadstak ok=false detalj=280: monthly model cap was bypassed by own choice {\"cap\": 1, \"used\": 0.61, \"model\": \"mimo-v2.6-pro\", \"forecast\": 0.40, \"provider\": \"xiaomi_mimo\", \"own_choice\": {\"egen\": true, \"niva\": 2, \"model\": \"mimo-v2.6-pro\", \"prognos\": 0.40, \"provider\": \"xiaomi_mimo\", \"per_godkand\": 0.40}, \"within_cap\": false}",
+      "285 population=missing_negative_cost expected_failure=t test=uppställning ok=false detalj=285: den negativa uppställningen ligger inte ett öre över månadstaket"
+    ],
+    "raw_log_sha256": "34195c5ac9b47f6d971cbd29abfb8f461d100e2f10ad02fce444c1957959a087",
+    "catalog_idempotence_explicit_restore": "passed",
+    "public_vault_rows_and_public_function_catalog_rollback": "passed for each population",
+    "note": "10 populations execute all26 cases each. A separate deliberately invalid fixture is stopped before cases and returns its1 expected setup failure; no historical test was removed.",
+    "full_selftest_chain_exit_code": 0,
+    "full_selftest_log_sha256": "87b468c93fba1b28e3b1554a6adc9883cbb3b080e799a6b10e22fe7dc1642594",
+    "full_chain_installed_285_body_md5": "ab6d876ad67475171b163f0f67eba180",
+    "targeted_python_tests": 106
+  },
+  "native_supabase": {
+    "status": "blocked_before_existing_273",
+    "test_cases_executed": 0,
+    "existing_273_sha256": "8198a01cc0e791f188d96fcfa1b96f40fdcb26cf9a65a555c8ef14e1a9c2d005",
+    "temporary_branch_deleted": true,
+    "production_changed": false,
+    "reason": "Automatic approval rejected the273dependency replay twice and requires explicit trusted user authorization for exact previously rejected mutation, despite fresh empty-target and dependency evidence."
+  },
+  "review": {
+    "required": "Claude Code on exact final version per ROLLER2026-11-11",
+    "performed": false,
+    "builder_verification": "internal"
+  },
+  "deployment": {
+    "285_installed": false,
+    "271_installed": false
+  },
+  "github_ci": {
+    "status": "not_run",
+    "reason": "Three open PRs726/730/731; no fourth PR created. Kontrakt triggers only main-push or pull_request."
+  }
+}

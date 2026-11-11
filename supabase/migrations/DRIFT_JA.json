@@ -191,6 +191,15 @@
       "kalla": "Tobias i aktuell Codex-chatt. Uttrycklig merge-/produktionsorder efter nativeprov #143/6790409230; beslutskvitto #143/6790443914. Nämnd hash är fullständigt redovisad SHA256 nedan. Oförändrad SQL; ordinarie main-, torrkörnings-, efterprovs-, hash- och advisorgrindar består. Ingen annan migration eller kostnad godkänns.",
       "sql_sha256": "ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e",
       "rollback_query_sha256": "37c7df6170d0d48e36add509dddd6cf5b2324babca2076f78f2e7255f7beafb7"
+    },
+    "285": {
+      "datum": "2026-11-11",
+      "citat": "Zeus avgör lågrisk själv",
+      "kalla": "Ägarbeslut 2026-11-11 i ROLLER.md/DRIFT.md (#727). Byggaren registrerar BK-A för enbart befintlig229/280-självtestfixtur: inga runtimefunktioner, riktiga data, budgettak, behörigheter eller larm ändras vid installation. Tobias aktuella uppdrag: gör fixturrättningen och sql271 installationen, kvitto #143/6793187649. Större databasjobb: merge och drift först efter Claude Codes kvalitetsgranskning på exakt slutversion, grön CI, verkligt isolerat Supabase-prov och ordinarie driftgrind. De två senare bevisen är ännu inte klara; posten påstår inget genomfört införande. SQL271 behåller sitt separata redan givna hashbundna ja.",
+      "mandatklass": "BK-A",
+      "kvalitetsrisk": "hog",
+      "sql_sha256": "663ab3031fbda7dffce91bf4ea5cf13601833fc00d0ac4f186a28e7d502fabf8",
+      "rollback_query_sha256": "c96d6ee36e4f756ff52cbcfadce2bf36aba0c6eb7ea9669006e096ad86ef2ea2"
     }
   },
   "readback_environment_audit": {

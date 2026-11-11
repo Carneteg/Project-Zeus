@@ -1,5 +1,31 @@
 # Läget och planen för Zeus
 
+## 285 byggd: budgetfixtur för 271; nativeprov och Claude-granskning återstår — 2026-11-11
+
+Tobias beställer fixturrättningen och SQL 271-installationen. Rotorsaken är
+klarlagd i [#143/6792242990](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6792242990):
+1 kr är inte uttömt för modeller som kostar 0,40 eller 0,92 kr med ingen
+förbrukning. Nya 285 använder en ny syntetisk arbetsyta/reservation i den
+befintliga 229/280-sviten, med alla 26 fall kvar. Exakt tak ska tillåtas;
+ett öre över ska nekas. Alla runtimefunktioner och rättigheter bevaras.
+[Risk/prov/överlämning](../reviews/BUDGETFIXTUR-285-2026-11-11.md).
+
+SQL 285 SHA256 `663ab3031fbda7dffce91bf4ea5cf13601833fc00d0ac4f186a28e7d502fabf8`.
+BK-A-mandatet registreras enligt #727, men inga införandegrindar passeras
+av registreringen: Claude Code ska granska exakt slutversion före merge/drift.
+Lokala katalog-, omkörnings-, återställnings- och populations-/mutationsprov
+är gröna; hela lokala SQL-kedjan har exit 0 och kombinationen med 271:s 168 fall är grön. De 106 riktade Pythonproven är gröna. Verkligt Supabase-nativeprov är **inte kört**: den automatiska
+godkännandegranskningen avvisade återspelning av befintliga 273 även efter
+beroende-/isoleringsbevis och kräver uttryckligt ja till just den åtgärden.
+Provgrenen är borttagen; inga nya 285-/271-nativefall påstås.
+
+Kön har tre öppna PR:er (#726, #730, #731). Ingen fjärde öppnas; 285 publiceras på egen granskningsbar gren tills plats finns. GitHub-CI kräver PR och är ännu inte körd för denna gren.
+
+Codex är byggare/köägare. Inget uppdrag skickas till Claude av Codex; Tobias
+beställer motpartsgranskning enligt nuvarande ROLLER. Produktionens 271/285
+är inte installerade. SQL 271 behåller oförändrad godkänd hash
+`ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e`.
+
 ## #673 mergad; SQL271 stoppad före installation — 2026-11-11
 
 #673 mergad som `5bbf41b9554738a904f7a55d706a69f58c037eac` efter grön CI på

@@ -40,6 +40,21 @@
       "antal": {
         "zeus_selftest_drift_scheduler_281": 14
       }
+    },
+    "285": {
+      "sql_sha256": "663ab3031fbda7dffce91bf4ea5cf13601833fc00d0ac4f186a28e7d502fabf8",
+      "kraver": [
+        "280"
+      ],
+      "testfil": "scripts/driftpaket/budget_fixture_285.sql",
+      "test_sha256": "f079ddbb3da34ccc43f0d4e7a74c4e4fcd8ed3da6963a7a181d739024bcdd40d",
+      "sjalvtester": [
+        "zeus_selftest_drift_budget_285"
+      ],
+      "antal": {
+        "zeus_selftest_drift_budget_285": 26
+      },
+      "delade_sjalvtester": true
     }
   }
 }
