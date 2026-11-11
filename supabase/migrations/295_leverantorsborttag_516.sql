@@ -92,13 +92,13 @@ begin
     raise exception '295: 276:s zeus_selftest_modellval_anropbar saknas';
   end if;
   d := pg_get_functiondef('zeus_selftest_modellval_anropbar()'::regprocedure);
-  if position('deepinfra' in d) = 0 then
-    raise exception '295: oväntad version av zeus_selftest_modellval_anropbar (ingen deepinfra-referens)';
+  if position('deepinfra' in d) > 0 then
+    execute replace(d, 'deepinfra', 'qodo');
+    d := pg_get_functiondef('zeus_selftest_modellval_anropbar()'::regprocedure);
   end if;
-  execute replace(d, 'deepinfra', 'qodo');
-  d := pg_get_functiondef('zeus_selftest_modellval_anropbar()'::regprocedure);
+  -- Omkörning: redan lappad (qodo, ingen deepinfra) är ok; något annat är en oväntad version.
   if position('deepinfra' in d) > 0 or position('qodo' in d) = 0 then
-    raise exception '295: ersättningen av anropbar-selftestet slog fel';
+    raise exception '295: oväntad version av zeus_selftest_modellval_anropbar';
   end if;
 end $anropbar295$;
 

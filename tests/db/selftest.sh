@@ -258,6 +258,7 @@ m280=""
 m281=""
 m285=""
 m287=""
+m295=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
@@ -267,6 +268,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "281_scheduler_fallthrough.sql" ]; then m281="$f"; continue; fi
   if [ "$(basename "$f")" = "285_sjalvtest_budgetgrans.sql" ]; then m285="$f"; continue; fi
   if [ "$(basename "$f")" = "287_startvag_for_kvitton.sql" ]; then m287="$f"; continue; fi
+  # 295 lappar 276:s zeus_selftest_modellval_anropbar och måste därför appliceras efter m276.
+  if [ "$(basename "$f")" = "295_leverantorsborttag_516.sql" ]; then m295="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -544,6 +547,12 @@ fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 if [ -n "$m276" ]; then
   applicera "$m276"
+  # 295 lappar 276:s anropbar-selftest (deepinfra -> qodo) och måste ligga efter 276
+  # men före fixturen som kör selftestet med den åtdragna kind-spärren.
+  if [ -n "$m295" ]; then
+    applicera "$m295"
+    $Q -d "$DB" -f "$DIR/leverantorsborttag_295.sql" || { echo "prov 295 misslyckades" >&2; exit 1; }
+  fi
   $Q -d "$DB" -f "$DIR/granskare_valfri_276.sql"
 fi
 #278: preserve the canonical matrix and concurrent lock/budget cases before281.
@@ -592,7 +601,9 @@ if [ -n "$m287" ]; then
   if [ "$n287" != "$v287" ]; then echo "mutationsprov 287: $n287 av $v287 mutationer fångades" >&2; exit 1; fi
 fi
 # 295 (#516): leverantörsborttaget — idempotens, självtest 8/8 och rollback-återställning.
-if [ -f "$REPO/supabase/migrations/295_leverantorsborttag_516.sql" ]; then
+# Hålls tillbaka tills efter m276, eftersom migrationen lappar 276:s anropbar-selftest.
+if [ -n "$m295" ] && [ -z "$m276" ]; then
+  applicera "$m295"
   $Q -d "$DB" -f "$DIR/leverantorsborttag_295.sql" || { echo "prov 295 misslyckades" >&2; exit 1; }
 fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
