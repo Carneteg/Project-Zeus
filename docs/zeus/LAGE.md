@@ -1,5 +1,43 @@
 # Läget och planen för Zeus
 
+## #673: nativeprov klart, merge och drift271 godkända — 2026-11-11
+
+Tobias har uttryckligen godkänt merge av #673 och produktionsinstallation
+av SQL271 med SHA256 `ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e`.
+Beslutet är registrerat i DRIFT_JA.json och [#143/6790443914](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6790443914).
+Supabase-nativeprovet på oförändrad SQL gav168/168, katalog-/idempotensprov,
+sex lärandepopulationer/tre mutationer och tre incidentpopulationer gröna.
+Alla provgrenar är borttagna. [Provkvitto](../reviews/NATIVE-271-2026-11-11.md).
+Codex slutför grön CI på nytt dokumentations-/beslutshead, merge och därefter
+ordinarie torrkörning/install/efterprov/advisors.271 är ännu inte installerad
+vid denna anteckning. SQL282 omfattas inte av detta pass.
+
+## Återupptagen #673 och bekräftat DRIFT_JA för282 — 2026-11-11
+
+Tobias har bekräftat separat DRIFT_JA för #703/SQL282 med orden
+"703 har mitt separata drift_ja". Oförändrad SQL-hash
+`fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150`
+binds till den nya bekräftelsen i DRIFT_JA.json; tidigare QA-ja omtolkas inte.
+282 är inte installerad enligt färsk ledgerläsning. Inget282-driftpass startas
+av denna registrering; ordinarie torrkörning/efterprov/hash/advisors återstår.
+
+#673 är återöppnad på samma bevarade gren. Codex bygger ensam, med main
+b221c01 som bas, intern verifiering enligt681. De gamla226/227/229-kopiorna
+tas ur migrationskandidaten eftersom279/280 redan äger de aktuella gröna
+versionerna. Åtta andra fixturrättningar kvarstår; samtliga elva sviter/168
+kontrollfall provas fortsatt. Ingen runtimefunktion, timeout, budget,
+nyckel, behörighet eller verklig historik ändras av installationen.
+Inget DRIFT_JA för271 antas av återupptagandet. Aktuell fullCI, verkligt
+isolerat Supabase-prov och återställningskvitto krävs före slutligt införande.
+En tidigare avbruten kostnadsåtgärd återstartas inte utan nytt giltigt mandat.
+
+Nattens120s-avbrott i46289 är en separat observerad blockerare. Lokal
+diagnos nådde99sviter/735fall vid120s men är inte en produktionsorsak eller
+grön natt. Detta fixturpass påstår inte att hela nattens tidsproblem är löst.
+#697:s senare schema26 och manuella27 är faktiskt verifierade i
+[#143/6787611387](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6787611387);
+00:07-anteckningen nedan är tidigare ögonblicksbild, inte en kvarstående pulsblockerare.
+
 ## #723, #697 och #696 mergade; SQL 277 i drift — 2026-11-11
 
 Tobias uttryckliga merge-/driftorder och förtydligande "ja, 696" är utförda:
