@@ -87,7 +87,7 @@ WORKFLOWS = {
         # miljön zeus-drift (bara main, ingen required reviewer; bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Token bara i körsteget
         # (steg 2) i jobbet kor; forbered, bygg och kvitto har ingen miljö och ingen hemlighet. Spärrarna i övrigt:
         # tests/test_zeus_drift_godkand.py.
-        "blob": "f52371b163d800d8490f6366c66cfce9e2c0a5f7",
+        "blob": "86f93c38c77f48a1b08294f82a0db508aad6475b",
         "environment": "zeus-drift",
         "jobs": {"kor": {"SUPABASE_ACCESS_TOKEN"}},
         "placements": [("kor", 2, "SUPABASE_ACCESS_TOKEN")],
