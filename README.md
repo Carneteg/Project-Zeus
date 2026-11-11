@@ -2,8 +2,8 @@
 
 > **Budgetfixtur 285 för SQL271, byggd kandidat 11 november:** alla 26 testfall
 > bevaras och modellbudgeten prövas exakt på taket och ett öre över.
-> SQL271:s godkända bytes ändras inte. Nativeprov och Claude Codes
-> motpartsgranskning återstår före merge/drift.
+> SQL271:s godkända bytes ändras inte. Nativeprov är grönt: fem populationer 26/26 och 285+271 168/168.
+> Claude Codes motpartsgranskning och slut-CI återstår före merge/drift.
 > [Prov, risk och blockerare](docs/reviews/BUDGETFIXTUR-285-2026-11-11.md).
 
 

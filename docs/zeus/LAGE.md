@@ -1,6 +1,6 @@
 # Läget och planen för Zeus
 
-## QA-paket godkänt och klart: native285 +271 gröna — 2026-11-11
+## SQL 284 installerad; budgetfixtur 285 redo för slutprövning — 2026-11-11
 
 Tobias godkände hela QA-paketet 3fc32c0b…6ddcaa. Alla 46 befintliga beroenden
 återskapades i en isolerad Supabase-gren med cron pausad, utan riktiga
@@ -14,17 +14,14 @@ radparitet. [Nativeunderlag](../reviews/NATIVE-285-271-2026-11-11.md).
 SQL 285:s hash f0248a44…aaeb5d och 271:s godkända ca6239c1…5472e är oförändrade.
 Claude Codes granskning av Codex exakta slutversion återstår före merge/drift.
 
-#726 är parallellt mergad som 8ff7a003 på grönt 7b8f1cd. #731 var redan mergad.
-#730 har separat grönt nativeprov 6/6, 13 fixturer, 6 mutanter och återställning;
-extra native-tvåsessionstest blev inkonklusivt, inte godkänt. Det tidigare
-verkliga tvåsessionsprovet i CI är separat grönt och körs om på synkat head 85cd522.
-SQL 284/rollback/testfilerna är byteexakta mot c67; endast main-/besluts-/kvitto-
-integration. Ny slut-CI pågår. #555 berörs inte av detta pass.
-
-Läskontroll 13:38 UTC: 268/284/285/271 ej installerade, totaltak 5000. Ingen
-produktionsskrivning i QA-passet. Codex fortsätter auktoriserad release enligt
-respektive huvud-/CI-/gransknings-/driftgrind; inga extra ägarja för oförändrade
-SQL 271 eller redan beställda PR-installationer fabriceras eller efterfrågas.
+#726 är mergad som 8ff7a003; #731 var redan mergad. #730 är nu mergad som
+58465e7 efter grön slut-CI på 85cd522. SQL 284 installerades som 20261111141121:
+torrkörning 6/6, efterprov 6/6, lagrad hash/DDL/metadata och oförändrade advisors
+verifierade. 26 väntande utredningar avbröts, 82 ärenden stängdes och fyra
+ägarärenden finns kvar. Molnet pausat, budget 5 000 kr. Kvitto #143/6798248631
+och [PR #732](https://github.com/Carneteg/Project-Zeus/pull/732).
+268, 285 och 271 är inte installerade av detta pass. Claude Codes granskning
+på budgetfixturens exakta sluthead återstår; inget eget slutgodkännande påstås.
 
 ## #731 mergad, #726 nativeprovat; #730/285/271 väntar på QA-beroenden — 2026-11-11
 
