@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_uppdrag_utfall.row.v1.json",
+  "title": "Vy zeus_uppdrag_utfall: utfallet för varje avslutat uppdrag, läst ur beviset (292)",
+  "description": "Bara ägaren och Zeus (security_invoker). En rad per uppdrag med status completed; testuppdrag (done_test) ingår inte. utfall är skilt från körningens status: godkand, underkand, stoppad eller ej_bedomd. ej_bedomd betyder att inget omdöme finns eller att ordern inte är färdigbedömd, och är aldrig ett godkännande. kalla säger vilket bevis som avgjorde: uppdragets senaste byggorder, annars dess senaste granskning, annars dess senaste försök; null när inget bevis finns.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "workspace_id",
+    "projekt_typ",
+    "completed_at",
+    "utfall",
+    "kalla"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "workspace_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "projekt_typ": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "completed_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "utfall": {
+      "enum": [
+        "godkand",
+        "underkand",
+        "stoppad",
+        "ej_bedomd"
+      ]
+    },
+    "kalla": {
+      "enum": [
+        "byggorder",
+        "granskning",
+        "forsok",
+        null
+      ]
+    }
+  }
+}

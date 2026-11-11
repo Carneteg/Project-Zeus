@@ -71,6 +71,14 @@ const bas = () => ({
     { id: U(30), goal: 'Skriv veckorapporten', status: 'running', cost_sek: 0.4, created_at: T, result: null, error: null, i_felko: false, workspace_id: ZWS },
     { id: U(31), goal: 'Klar uppgift', status: 'completed', cost_sek: 1.2, created_at: T, result: 'Klart <script>', error: null, i_felko: false, workspace_id: ZWS },
     { id: U(32), goal: 'Projektets uppdrag', status: 'running', cost_sek: 9, created_at: T, result: null, error: null, i_felko: false, workspace_id: PWS },
+    { id: U(34), goal: 'Underkänt bygge', status: 'completed', cost_sek: 2, created_at: T, result: 'x', error: null, i_felko: false, workspace_id: ZWS },
+    { id: U(35), goal: 'Obedömd analys', status: 'completed', cost_sek: 1, created_at: T, result: 'x', error: null, i_felko: false, workspace_id: ZWS },
+  ],
+  // 292: avslutat är inte godkänt. U(35) saknar rad med flit: utan omdöme, aldrig godkänt.
+  zeus_uppdrag_utfall: [
+    { task_id: U(31), workspace_id: ZWS, projekt_typ: 'bygg', completed_at: T, utfall: 'godkand', kalla: 'byggorder' },
+    { task_id: U(34), workspace_id: ZWS, projekt_typ: 'bygg', completed_at: T, utfall: 'underkand', kalla: 'byggorder' },
+    { task_id: U(36), workspace_id: PWS, projekt_typ: 'bygg', completed_at: T, utfall: 'godkand', kalla: 'byggorder' },
   ],
   zeus_selftest_logg: [{ id: U(33), kord_at: T, funktion: 'zeus_selftest_a', ok: 4, totalt: 4, fel: [] }],
   zeus_cell_ekonomi: [
@@ -155,6 +163,10 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
   assert(h.includes('Skriv veckorapporten') && !h.includes('Projektets uppdrag'), 'bara Zeus egna uppdrag');
   assert(h.includes('data-utv-avbryt="' + U(30) + '"') && !h.includes('data-utv-avbryt="' + U(31) + '"'), 'bara pågående uppdrag kan avbrytas');
   assert(h.includes('Klart &lt;script&gt;'), 'resultat escapas');
+  // 292: tre avslutade, ett godkänt. Ett underkänt uppdrag heter inte Klart, och ett utan omdöme är inte godkänt.
+  assert(h.includes('3 avslutade, varav 1 godkända'), 'avslutade och godkända räknas var för sig');
+  assert(h.includes('Avslutat, underkänt') && h.includes('Avslutat, inget omdöme') && h.includes('>Godkänt<'), 'omdömet visas per uppdrag');
+  assert(!/<span class="chip [a-z]*">Klart<\/span>/.test(h), 'ett avslutat uppdrag kallas inte Klart utan omdöme');
 
   // Utveckla Zeus, AI-arbete och systemhälsa.
   assert(h.includes('href="https://github.com/Carneteg/Project-Zeus/issues/77"') && !h.includes('evil.example'), 'bara Zeus-ärenden länkas');
@@ -163,6 +175,10 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
   assert(!/service_role|sb_secret_/.test(html), 'inga serverroller i sidan');
 
   // Okända källor visas som okända, aldrig som tomma.
+  s = setup(bas(), { felTabell: 'zeus_uppdrag_utfall' }); await s.ctx.vy(); h = s.h();
+  assert(h.includes('3 avslutade (omdömena kunde inte läsas)') && h.includes('Avslutat, omdöme okänt') && !h.includes('>Godkänt<'), 'okänt omdöme är aldrig godkänt');
+  { const trasig = bas(); trasig.zeus_uppdrag_utfall[0].utfall = 'klar'; s = setup(trasig); await s.ctx.vy(); h = s.h();
+    assert(h.includes('Avslutat, omdöme okänt') && !h.includes('>Godkänt<'), 'en rad utanför kontraktet ger okänt omdöme'); }
   s = setup(bas(), { felTabell: 'zeus_arbetslage' }); await s.ctx.vy(); h = s.h();
   assert(h.includes('Arbetsläget kunde inte läsas') && h.includes('Pågår · okänt') && h.includes('Väntar på dig · 2') && !h.includes('Inget pågår just nu'), 'okänt arbetsläge är inte tomt');
   s = setup(bas(), { felTabell: 'zeus_bestallning_status' }); await s.ctx.vy(); h = s.h();
