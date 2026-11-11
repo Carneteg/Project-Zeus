@@ -125,6 +125,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
+# 268: driftens tak är 5000 (ägarbeslut); replayen av 255 lämnar 10000 i testdatabasen,
+# så värdet pinnas direkt efter replayen före alla självtester.
+$Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
+
 # 273: run the focused direct/owner cases before the broader regression suite.
 # This transaction rolls all fixtures back; nightly tests still exercise it too.
 $Q -d "$DB" -f "$DIR/modellanslutning_273.sql"
@@ -373,9 +377,6 @@ if [ -n "$m281" ]; then
   $Q -d "$DB" -f "$DIR/m3m4_scheduler.sql"
 
 fi
-# 268: driftens tak är 5000 (ägarbeslut); replayen av 255 lämnar 10000 i testdatabasen,
-# så värdet pinnas före nattkedjan som kör zeus_selftest_totaltak_255.
-$Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 282: samma22fall i olika verkliga budgetpopulationer, båda sessionstyper,
 # gammal-fixtur-reproduktion, summaspärrmutation och katalog-/rollbackparitet.
