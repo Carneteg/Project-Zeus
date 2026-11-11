@@ -58,6 +58,11 @@ C_FILER = (
     "scripts/cockpit_atgarder.py",
     "cloud/intern_verifiering.py",
     "scripts/agarbeslut_verkstall.py",
+    # #557: edge-deployens grindkod och styrfiler (supabase/functions/ och .env står redan i C-listan).
+    "scripts/edge_deploy.py",
+    "supabase/config.toml",
+    "deno.json",
+    "deno.jsonc",
     "cloud/sjalvbygge.py",
     "cloud/sjalvvakt.py",
     "cloud/github_app.py",

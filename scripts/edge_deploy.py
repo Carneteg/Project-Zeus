@@ -759,6 +759,63 @@ def styrfiler_vid(commit):
     return styrfiler(f for f in ut.split("\0") if f)
 
 
+# #557 (2026-11-11): main har styrfiler som bara gäller enskilda funktioner (drift-lasare och pr-granskare, #653 och
+# #678): en egen deno.json i funktionens katalog och en sektion [functions.<namn>] med bara verify_jwt i
+# supabase/config.toml. De gör bara den funktionen otillgänglig för automatisk deploy. Den rena katalogen (Ren)
+# tar aldrig med repots config.toml utan genererar en egen. Allt annat i config.toml, och varje annan styrfil,
+# stoppar fortfarande hela deployen.
+FUNKTIONS_STYRFIL = re.compile(r"supabase/functions/([a-z0-9][a-z0-9-]{0,62})/(?:deno\.jsonc?|package\.json|"
+                               r"import_map[^/]*\.json)")
+CONFIG_SEKTION = re.compile(r"\[functions\.([a-z0-9][a-z0-9-]{0,62})\]")
+CONFIG_VERIFY = re.compile(r"verify_jwt\s*=\s*(?:true|false)")
+
+
+def config_funktioner(text):
+    """Funktionerna i en supabase/config.toml som bara har [functions.<namn>] med verify_jwt (och kommentarer),
+    annars None."""
+    namn, aktuell = set(), None
+    for rad in (text or "").splitlines():
+        r = rad.strip()
+        if not r or r.startswith("#"):
+            continue
+        m = CONFIG_SEKTION.fullmatch(r)
+        if m:
+            aktuell = m.group(1)
+            namn.add(aktuell)
+        elif aktuell is not None and CONFIG_VERIFY.fullmatch(r):
+            continue
+        else:
+            return None
+    return namn
+
+
+def styrfiler_delade(commit):
+    """(globala, per_funktion): styrfiler vid commiten som stoppar allt, och funktioner med egna styrfiler."""
+    globala, per_funktion = [], set()
+    for s in styrfiler_vid(commit):
+        m = FUNKTIONS_STYRFIL.fullmatch(s)
+        if m and not m.group(1).startswith("_"):
+            per_funktion.add(m.group(1))
+            continue
+        if s == "supabase/config.toml":
+            namn = config_funktioner(las_vid(commit, s))
+            if namn:
+                per_funktion |= namn
+                continue
+        globala.append(s)
+    return globala, per_funktion
+
+
+def prova_styrfiler(commit, namn):
+    """KravFel om commiten har globala styrfiler eller om funktionen har egna."""
+    globala, per_funktion = styrfiler_delade(commit)
+    if globala:
+        raise KravFel("styrfiler i repot vid %s: %s" % (commit[:7], ", ".join(globala)))
+    if namn in per_funktion:
+        raise KravFel("%s har egna styrfiler vid %s (deno.json eller config.toml); deployas inte automatiskt"
+                      % (namn, commit[:7]))
+
+
 def krav_vid(commit, namn):
     """kraver.json vid commiten, annars den på main (en äldre commit kan sakna filen). None om ingen finns."""
     sokvag = "%s/%s/%s" % (FUNKTIONER, namn, KRAVFIL)
@@ -797,9 +854,7 @@ class Ren:
         self.katalog = Path(tempfile.mkdtemp(prefix="edge-ren-"))
 
     def __enter__(self):
-        styr = styrfiler_vid(self.commit)
-        if styr:
-            raise KravFel("styrfiler i repot vid %s: %s" % (self.commit[:7], ", ".join(styr)))
+        prova_styrfiler(self.commit, self.namn)
         las = las_commit(self.commit)
         for sokvag in sorted(importstangning(None, self.namn, las)):
             mal = self.katalog / sokvag
@@ -1003,7 +1058,7 @@ def planera(sb, handelse, fore, efter, funktion="", commit="", rot=None):
     rader = ["## Zeus edge-deploy: plan", "", "Händelse `%s`, main `%s`." % (handelse, efter[:7]), ""]
     if not sb.nodstopp_av():
         return [], rader + ["**Nödstoppet är på (eller kunde inte läsas). Inget deployas.**"]
-    styr = styrfiler_vid(efter)
+    styr, _ = styrfiler_delade(efter)
     if styr:
         raise Stopp("styrfiler på main som kan ändra deployen: %s" % ", ".join(styr))
     kandidater, lage = valj(handelse, fore, efter, funktion, commit, rot)
@@ -1022,9 +1077,8 @@ def planera(sb, handelse, fore, efter, funktion="", commit="", rot=None):
             las = las_commit(mal)
             filer = importstangning(rot, namn, las)
             texter = {f: las(f) for f in filer}
-            styr = styrfiler_vid(mal)
-            if styr:
-                raise KravFel("styrfiler vid %s: %s" % (mal[:7], ", ".join(styr)))
+            prova_styrfiler(mal, namn)
+            prova_styrfiler(efter, namn)
             krav = krav_vid(mal, namn)
         except KravFel as e:
             rader.append("- `%s`: %s; deployas inte automatiskt" % (namn, e))

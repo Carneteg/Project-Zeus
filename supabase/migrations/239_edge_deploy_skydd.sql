@@ -60,6 +60,18 @@ alter table zeus_agarbeslut add column if not exists bindning text
   check (bindning is null or bindning ~ '^edge-deploy:[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{40}$');
 create unique index if not exists zeus_agarbeslut_en_bindning on zeus_agarbeslut (bindning) where bindning is not null;
 
+-- 253:s routning (#557, 2026-11-11): en fråga utan matchande regel blir ett tekniskt ärende och läggs aldrig i kön.
+-- En fråga från edge-deploy (BK-B: en funktion som når andra människor, BK-C: nyckelkontroll) är en ägaråtgärd:
+-- bara ägarens ja deployar. Regeln har prioritet 12, före de allmänna reglerna.
+insert into zeus_beslut_regel (prioritet, fragat_av, falt, klass, ny_kategori, ansvarig, motivering)
+values (12, 'edge-deploy', 'alla', 'agaratgard', 'edge_deploy', 'agaren',
+        'Edge-deploy (#557, 239): en deploy av en funktion som når andra människor (BK-B) eller läser nycklar (BK-C) '
+        || 'görs bara efter ägarens ja för exakt funktionen och commiten.')
+on conflict (prioritet) do update
+  set fragat_av = excluded.fragat_av, typ = null, kategori = null, bunt = null, falt = excluded.falt, monster = null,
+      klass = excluded.klass, ny_kategori = excluded.ny_kategori, arende_klass = null, ansvarig = excluded.ansvarig,
+      nasta_atgard = null, motivering = excluded.motivering, aktiv = true, bara_kostnad = false;
+
 create or replace function zeus_edge_rubrik(p_bindning text)
 returns text[] language sql immutable set search_path = public as $$
   select array['BK-B: deploy av ' || f || ' väntar på ditt ja', 'BK-C: deploy av ' || f || ' kräver en människa']
@@ -142,14 +154,19 @@ begin
     if new.besvarad_at is distinct from old.besvarad_at and not (v_svar and old.besvarad_at is null) then
       raise exception 'zeus_spärr: besvarad_at för edge-deploy sätts bara av ägarens svar (239)';
     end if;
-    -- P2-A: allt utom svaret och resultatet är låst efter INSERT.
-    if (to_jsonb(new) - array['status', 'besvarad_at', 'besvarad_via', 'kommentar', 'resultat', 'verkstalld_at'])
+    -- P2-A: allt utom svaret och resultatet är låst efter INSERT. svar och svar_av (253) skrivs av
+    -- zeus_agarbeslut_svar_spara när ägaren svarar, och godtas bara då.
+    if (to_jsonb(new) - array['status', 'besvarad_at', 'besvarad_via', 'kommentar', 'resultat', 'verkstalld_at',
+                              'svar', 'svar_av'])
        is distinct from
-       (to_jsonb(old) - array['status', 'besvarad_at', 'besvarad_via', 'kommentar', 'resultat', 'verkstalld_at']) then
+       (to_jsonb(old) - array['status', 'besvarad_at', 'besvarad_via', 'kommentar', 'resultat', 'verkstalld_at',
+                              'svar', 'svar_av']) then
       raise exception 'zeus_spärr: en fråga från edge-deploy ändras aldrig efter att den ställts (239)';
     end if;
-    if new.kommentar is distinct from old.kommentar and not v_svar then
-      raise exception 'zeus_spärr: kommentaren för edge-deploy skrivs bara av ägarens svar (239)';
+    if (new.kommentar is distinct from old.kommentar
+        or to_jsonb(new) -> 'svar' is distinct from to_jsonb(old) -> 'svar'
+        or to_jsonb(new) -> 'svar_av' is distinct from to_jsonb(old) -> 'svar_av') and not v_svar then
+      raise exception 'zeus_spärr: kommentaren och svaret för edge-deploy skrivs bara av ägarens svar (239)';
     end if;
     if (new.resultat is distinct from old.resultat or new.verkstalld_at is distinct from old.verkstalld_at)
        and not (new.status is distinct from old.status and new.status in ('verkstalld', 'misslyckad', 'inaktuell')) then
@@ -398,7 +415,7 @@ begin
     end if;
     if msg is null then
       perform set_config('request.jwt.claims', agent_claims, true);
-      b2 := zeus_agarbeslut_skapa('ovrigt', 'Prov 239 annan', 'Självtest: en annan fråga blir edge-deploy.', 'Gör.', 'Gör inte.');
+      b2 := zeus_agarbeslut_skapa('ovrigt', 'Prov 239 annan riktning', 'Självtest: en annan fråga blir edge-deploy.', 'Gör.', 'Gör inte.');
       perform set_config('request.jwt.claims', '', true);
       begin
         update zeus_agarbeslut set fragat_av = 'edge-deploy' where id = b2;
@@ -434,11 +451,12 @@ begin
   test := 'slutgiltigt: en fråga från edge-deploy går aldrig tillbaka, tas aldrig bort, byter aldrig bindning';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-  -- 3. Andra frågor fungerar som förut, men ett ja utan ägaren räknas aldrig som ägarens svar.
+  -- 3. Andra frågor fungerar som förut, men ett ja utan ägaren räknas aldrig som ägarens svar. Frågorna i provet
+  --    har ordet riktning i rubriken, så att 253:s routning lägger dem i kön (regel 91) och inte gör dem till ärenden.
   msg := null;
   begin
     perform set_config('request.jwt.claims', agent_claims, true);
-    b := zeus_agarbeslut_skapa('ovrigt', 'Prov 239 annan', 'Självtest: en annan fråga.', 'Gör.', 'Gör inte.');
+    b := zeus_agarbeslut_skapa('ovrigt', 'Prov 239 annan riktning', 'Självtest: en annan fråga.', 'Gör.', 'Gör inte.');
     update zeus_agarbeslut set status = 'ja', besvarad_at = now() where id = b;
     if (select besvarad_via from zeus_agarbeslut where id = b) is not null then
       msg := 'ett ja utan ägaren fick besvarad_via';
@@ -456,7 +474,7 @@ begin
     -- P1-A: 183:s is_admin()-grind släpper igenom ägarens claims i direkt SQL för andra frågor (uppföljning),
     -- men svaret räknas aldrig som ägarens.
     if msg is null then
-      b := zeus_agarbeslut_skapa('ovrigt', 'Prov 239 claims', 'Självtest: falska claims på en annan fråga.', 'Gör.', 'Gör inte.');
+      b := zeus_agarbeslut_skapa('ovrigt', 'Prov 239 claims riktning', 'Självtest: falska claims på en annan fråga.', 'Gör.', 'Gör inte.');
       perform set_config('request.jwt.claims', owner_claims, true);
       perform zeus_agarbeslut_svara(b, 'ja', null);
       if (select coalesce(besvarad_via, '-') from zeus_agarbeslut where id = b) <> '-' then

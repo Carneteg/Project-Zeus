@@ -261,9 +261,10 @@ class Krav(unittest.TestCase):
         self.assertEqual(ed.berorda(ROOT, {"supabase/functions/_shared/instantly.ts"}),
                          ["avregistrera", "drift-lasare", "pr-granskare", "utskick"])
         self.assertEqual(ed.berorda(ROOT, {"supabase/functions/nyckelkontroll/kontroll.ts"}),
-                         ["nyckelkontroll", "publicera", "stripe", "utskick"])
-        # uppdrag.ts importeras inte av någon funktion (växeln nämner den bara i en kommentar).
-        self.assertEqual(ed.berorda(ROOT, {"supabase/functions/_shared/uppdrag.ts"}), [])
+                         ["drift-lasare", "nyckelkontroll", "pr-granskare", "publicera", "stripe", "utskick"])
+        # uppdrag.ts importeras inte av någon funktion (växeln nämner den bara i en kommentar); bara de två med
+        # npm-importer räknas, försiktigt.
+        self.assertEqual(ed.berorda(ROOT, {"supabase/functions/_shared/uppdrag.ts"}), ["drift-lasare", "pr-granskare"])
 
 
 class Migrationer(unittest.TestCase):
@@ -541,8 +542,7 @@ class Driftsattning(unittest.TestCase):
         self.assertIn("verify_jwt", text)
 
     def test_styrfiler_i_repot_stoppar_deployen(self):
-        for fil in ("supabase/config.toml", "supabase/.env", "supabase/functions/deno.json",
-                    "supabase/functions/vaxel/import_map.json", "deno.json"):
+        for fil in ("supabase/config.toml", "supabase/.env", "supabase/functions/deno.json", "deno.json"):
             with self.subTest(fil=fil):
                 self.repo.skriv({fil: "x"})
                 c = self.repo.commit("styr", "2026-11-04T10:00:00Z")
@@ -556,6 +556,36 @@ class Driftsattning(unittest.TestCase):
                 self.repo.commit("bort", "2026-11-04T11:00:00Z")
         self.assertEqual(ed.styrfiler(["supabase/functions/deno.lock", "supabase/migrations/STATUS.json",
                                        "sites-admin/package.json"]), [])
+
+    def test_styrfiler_per_funktion_galler_bara_funktionen(self):
+        # #557 (2026-11-11): en funktions egen deno.json eller import map, och en config.toml med bara
+        # [functions.<namn>] och verify_jwt, utesluter bara den funktionen. Planen stoppar inte.
+        for filer, namn in (({"supabase/functions/vaxel/import_map.json": "{}"}, "vaxel"),
+                            ({"supabase/functions/vaxel/deno.json": "{}"}, "vaxel"),
+                            ({"supabase/config.toml": "# x\n[functions.vaxel]\nverify_jwt = false\n"}, "vaxel")):
+            with self.subTest(filer=filer):
+                self.repo.skriv(filer)
+                c = self.repo.commit("styr", "2026-11-04T10:00:00Z")
+                globala, per = ed.styrfiler_delade(c)
+                self.assertEqual((globala, per), ([], {namn}))
+                with self.assertRaisesRegex(ed.KravFel, "egna styrfiler"):
+                    with ed.Ren(c, namn, False):
+                        pass
+                plan, rader = ed.planera(FakeSb(), "schedule", "", c)
+                self.assertNotIn(namn, {p["namn"] for p in plan})
+                self.assertTrue(any("egna styrfiler" in r for r in rader), rader)
+                for fil in filer:
+                    _git(self.repo.rot, "rm", "-q", fil)
+                self.repo.commit("bort", "2026-11-04T11:00:00Z")
+
+    def test_config_toml_med_annat_an_verify_jwt_stoppar_allt(self):
+        for text in ("[functions.vaxel]\nverify_jwt = false\nimport_map = './x.json'\n",
+                     "[api]\nport = 1\n", "verify_jwt = false\n",
+                     "[functions.vaxel]\nentrypoint = 'ond.ts'\n", "[functions.Ond_Namn]\nverify_jwt = true\n"):
+            with self.subTest(text=text):
+                self.assertIsNone(ed.config_funktioner(text))
+        self.assertEqual(ed.config_funktioner("[functions.a]\nverify_jwt = true\n\n[functions.b-c]\n"
+                                              "verify_jwt = false\n"), {"a", "b-c"})
 
     def test_cli_far_bara_ren_miljo(self):
         with mock.patch.dict(os.environ, {"SUPABASE_API_URL": "https://ond.example", "PATH": "/bin"}):
@@ -900,7 +930,12 @@ class ForstaKorningen(unittest.TestCase):
             if post["namn"] in ed.MANNISKA:
                 self.assertEqual(post["fraga"], "skapa", post["namn"])
         self.assertTrue({"publicera", "utskick"} <= {p["namn"] for p in plan})
-        self.assertFalse({"vaxel", "nyckelkontroll"} & {p["namn"] for p in plan})  # väntar på 225
+        # 225 är i drift sedan #557 skrevs: växeln (BK-A) planeras utan fråga, nyckelkontroll bara som BK-C-fråga.
+        per_namn = {p["namn"]: p for p in plan}
+        if "vaxel" in per_namn:
+            self.assertIsNone(per_namn["vaxel"]["fraga"])
+        if "nyckelkontroll" in per_namn:
+            self.assertEqual(per_namn["nyckelkontroll"]["fraga"], "skapa")
         deploy = mock.Mock()
         d = ed.Driftsattare(sb, "sbp_x", deploy=deploy, prov=mock.Mock())
         for post in plan:

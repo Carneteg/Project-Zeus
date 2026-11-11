@@ -115,10 +115,10 @@ begin;
 select pg_temp.mutera('zeus_agarbeslut_svarsgrind()',
   'if (to_jsonb(new) - array', 'if false and (to_jsonb(new) - array', 'låst');
 rollback;
--- 15: P2-A, kommentaren
+-- 15: P2-A, kommentaren (och 253:s svar och svar_av, som bara ägarens svar skriver)
 begin;
 select pg_temp.mutera('zeus_agarbeslut_svarsgrind()',
-  'if new.kommentar is distinct from old.kommentar and not v_svar then', 'if false then', 'låst');
+  'if (new.kommentar is distinct from old.kommentar', 'if false and (new.kommentar is distinct from old.kommentar', 'låst');
 rollback;
 -- 16: P2-A, resultatet
 begin;

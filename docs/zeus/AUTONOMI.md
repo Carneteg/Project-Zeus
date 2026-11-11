@@ -65,12 +65,12 @@ ett flöde i Kommandobryggan, inte i beslutskön.
   `bygge.zeus_samma_fel_max`), larmet om takten (`zeus.takt_larm_sek_per_timme`) eller nödstoppet, eller att återinföra
   ett småtak, är fortfarande BK-C; likaså skyddsreglerna F36, ägarspärrarna (057, 059), RLS och auth;
 - grindkoden: `scripts/merge_vakt.py`, `scripts/agarbeslut_verkstall.py`, `scripts/edge_deploy.py` och varje annan fil
-  i `scripts/` som körs med `SUPABASE_ACCESS_TOKEN` eller `SUPABASE_EDGE_DEPLOY_TOKEN`, `cloud/sjalvbygge.py`,
+  i katalogen scripts som körs med `SUPABASE_ACCESS_TOKEN` eller `SUPABASE_EDGE_DEPLOY_TOKEN`, `cloud/sjalvbygge.py`,
   `cloud/sjalvvakt.py`, `cloud/github_app.py`, `cloud_runtime.py` och eskaleringskoden i `worker_v1_2.py` (`eskalera`
   och anropet till `zeus_eskalera`);
 - det som styr deployen av edge functions (Tobias 2026-11-05): `supabase/functions/*/kraver.json` (migrationskrav,
   `rokprov`, `verify_jwt` och märkningen `"manniska"`), `supabase/functions/deno.lock`, `supabase/config.toml`,
-  `supabase/.env*`, `deno.json`, `deno.jsonc` och import maps under `supabase/` och i roten, och listorna `MANNISKA`
+  `supabase/.env*`, `deno.json`, `deno.jsonc` och import maps under katalogen supabase och i roten, och listorna `MANNISKA`
   (når andra människor, BK-B per commit) och `NYCKLAR` (nycklar, BK-C) och den statiska spärren i
   `scripts/edge_deploy.py`, reglaget `ZEUS_EDGE_DEPLOY` (repo-variabel) och miljön `zeus-edge-deploy`, och migration
   239 (`zeus_agarbeslut_svarsgrind`, `besvarad_via`, `bindning`, `zeus_agarbeslut_svara`, `zeus_edge_direkt_sql`,
