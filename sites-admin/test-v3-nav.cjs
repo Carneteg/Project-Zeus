@@ -50,3 +50,5 @@ assert(html.includes("'/v2/#projects'") && html.includes('href="/v2/'), 'v3 län
 const gammal = read('index.html');
 assert(gammal.includes('new URL("/v2/", window.location.href)'), 'den gamla sidans inloggningslänk leder tillbaka till /v2/');
 console.log('test-v3-nav: ok');
+// Navigationsprovet körs i ordinarie CI. Ta också med omritningens asynkrona regressionsprov.
+require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'test-v3-omritning.cjs')],{stdio:'inherit'});

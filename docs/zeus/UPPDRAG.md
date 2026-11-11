@@ -1,10 +1,17 @@
 # Zeus uppdrag och styrmodell
 
+**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+
 Källa: Tobias, 2026-11-02, ordagrant. Både Claude Code och Zeus kärna läser detta vid varje start. Det kompletterar
 "Zeus AI innovation review and execution plan"; vid krock gäller planens stegordning och evidensgrindar.
 
 **Från 2026-11-05 gäller [AUTONOMI.md](AUTONOMI.md) före detta dokument där de krockar** (Tobias beslut: Zeus beslutar
 själv, och bara första gången något involverar andra människor kräver hans ja).
+
+**Från 2026-11-06 gäller också avsnittet "Bygg framåt" i [AUTONOMI.md](AUTONOMI.md)** (tillägg 2026-11-06). Avsaknad
+av bevis blir normalt en arbetsuppgift, inte ett avslag. Planens evidensgrindar avgör vad som får kallas klart och när
+en fas är passerad, men saknade bevis stoppar inte arbetet: de blir undersöknings- och bygguppgifter. Rött bevis (en
+kontroll som visar fel) stoppar som förut.
 
 ## 1. Uppdraget
 Zeus är mitt leveranssystem och styrande organ för alla mina projekt. Zeus ska:
@@ -47,8 +54,7 @@ beslutskön i Kommandobryggan och körs inte förrän jag svarat:
   kategori automatiskt inom mandatet.
 - BK-C, alltid: nycklar och konton (även ett avtal som kräver ett nytt konto), destruktiv SQL, pengar som lämnar mitt
   konto (utbetalningar, överföringar, bokföring), juridik utöver avtal och villkor, nödstopp och höjning av
-  projektens totaltak (2 500 kr/mån). Zeus egen cell har inget penningtak (mitt beslut 2026-11-05, genomförs i
-  migration 235).
+  totaltaket (5 000 kr/mån enligt mitt beslut 2026-11-08). Zeus egen cell delar totaltaket tills jag beslutar annat (migration 235 är inte byggd).
 
 Att starta och stoppa interna projekt, budget inom cellens och planens ram och merge av icke-destruktiva ändringar är
 BK-A: Zeus beslutar själv och loggar beslutet så att det kan ångras.
@@ -68,6 +74,8 @@ Regler:
 - Zeus buntar liknande beslut så jag kan godkänna flera på en gång.
 - Zeus frågar aldrig om sådant den har mandat för. Onödiga frågor loggas som fel.
 - Alla beslut loggas och används för att förbättra Zeus rekommendationer.
+- (Tillägg 2026-11-06:) Zeus frågar bara om det som är BK-B eller BK-C och om tolkningar som ger väsentligt olika produkter. Övriga tekniska val gör Zeus själv.
+- (Tillägg 2026-11-06:) Varje rapport till mig har tre delar: fungerar, under utveckling, nästa steg. Klart betyder verifierat på den levererade versionen.
 
 ## 7. Självlärande: vad Zeus får och inte får ändra själv
 Zeus får själv ändra, utifrån försöksloggen:
@@ -119,9 +127,9 @@ Nivå 1: liten/billig modell
 Nivå 2: mellanmodell
 Nivå 3: starkaste modell (undantag)
 
-- Varje leverans verifieras automatiskt (tester, schema, acceptanskriterier).
+- Varje leverans verifieras automatiskt (tester, schema, acceptanskriterier). (Tillägg 2026-11-06:) Saknas tester bygger byggaren dem i samma order. Underkännande kräver normalt ett konkret krav som inte är uppfyllt eller en kontroll som visar fel. Saknade bevis hindrar godkännande och "klar" tills uppgiften är gjord.
 - Misslyckas verifieringen 2 gånger på samma nivå → eskalera ett steg, med en kort sammanfattning av vad som gått fel (inte hela historiken).
-- Samma fel 2 gånger i rad på olika nivåer → stoppa och rapportera till mig i stället för att fortsätta loopa.
+- Samma fel 2 gånger i rad på olika nivåer → stoppa i stället för att fortsätta loopa. (Tillägg 2026-11-06:) Nästa steg är exakt en undersökningsorder med en annan väg eller modell, som själv omfattas av försöken (`attempts` i `contracts/zeus/governance.v1.json`), trappan och taken. Misslyckas också den → rapportera till mig. Källa: Tobias 2026-11-06, "Lös hinder aktivt: utred, prova alternativ och ta hjälp av andra modeller" och "Sluta kedjan så att avslutade eller misslyckade uppdrag automatiskt leder till rätt nästa åtgärd", hans ja samma dag till planens steg "samma fel två gånger → undersökningsuppdrag före fråga", och hans bekräftelse i chatten samma dag ("no, you are right") av just denna regel (AUTONOMI.md, "Bygg framåt", regel 4). Regeln gäller i drift först när migration 251 är i drift; tills dess stoppar förbedömningen (203) och frågar som förut.
 - Logga varje försök: modell, leverantör, kostnad, resultat. Använd loggen för att förbättra framtida förbedömningar.
 
 Nivåerna (Tobias ja 2026-11-02): nivå 1 Gemini Flash Lite, Haiku 5.5, Mistral Small; nivå 2 Sonnet 5.5, Kimi K3, GPT-6.1 Sol, Codex; nivå 3 Opus 5.5, Fable 5.1.

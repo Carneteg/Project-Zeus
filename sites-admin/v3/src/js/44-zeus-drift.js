@@ -153,7 +153,8 @@ function ritaVersion(d){
 async function vyZeusDrift(){
  [driftData]=await Promise.all([lasDrift(),pcLasHandelser()]);
  const d=driftData;
- $('vy').innerHTML=ritaNodstopp(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d)+pcHandelserHtml();
+ $('vy').innerHTML=ritaNodstopp(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d)+pcHandelserHtml()+'<section class="kort" id="kontrollkvittoMount"></section>';
+ mountKvitto(document.getElementById('kontrollkvittoMount'));
 }
 // ---------- skrivningar: alltid efter bekräftelse, aldrig utan verifierat läge ----------
 async function satNodstopp(pa){

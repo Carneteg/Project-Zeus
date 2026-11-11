@@ -927,6 +927,16 @@
    "motivering": "Flyttad till roadmapen (Tobias 2026-11-04: \"flytta MCP och import\"). Import av befintligt projekt i karantän är ett eget produktsteg med karantänrepo, licens- och hemlighetsskanning och godkännandeflöde, inte ett krav för att byta från gamla sidan. Steg 1 finns i projektmottagningen (#434)."
   },
   {
+   "id": "projekt.importera",
+   "funktion": "Importera projekt: ägaren importerar ett befintligt repo (Mingle, Aurefold eller ett annat) med zeus_projekt_importera",
+   "idag": "",
+   "ny": "#portfolj",
+   "niva": "projekt",
+   "skiva": 8,
+   "status": "byggd",
+   "motivering": "Nytt i v3 (Tobias 2026-11-07). Kortet Importera projekt i Portföljen anropar 237:s zeus_projekt_importera med ägarens inloggning, efter en bekräftelse. Mingle och Aurefold har bara namn, repo och skyddade sökvägar (ett skydd) ur docs/projekt/import/ (build.mjs), med ett generiskt mandat och README.md som läs-först: sidan är statisk, så inget om projektens innehåll finns i den. Zeus skriver baslinjen ur repot. Ingen karantän: det är spec.import, som är struken."
+  },
+  {
    "id": "spec.stripe",
    "funktion": "Stripe, intäkt, annonser och besök per cell",
    "idag": "",
@@ -1024,7 +1034,7 @@
   },
   {
    "id": "cockpit.projekt",
-   "funktion": "Cockpit: projektkarta med cellerna, fas, status, budget och intäkt (zeus_projekt_status, zeus_cell_ekonomi)",
+   "funktion": "Cockpit: projektkarta med cellerna, fas, status, budget och intäkt; Zeus egen cell som självbygge bredvid hubben, aldrig i en faskolumn (zeus_projekt_status, zeus_cell_ekonomi, zeus_projekt_infrastruktur)",
    "idag": null,
    "ny": "#cockpit",
    "niva": "global",

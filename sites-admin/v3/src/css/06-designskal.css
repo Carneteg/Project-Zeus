@@ -1,0 +1,116 @@
+/* Godkänd designstudie 2026-11-07: appskal och navigationshierarki.
+   Samma routes, inloggning och datakällor; inga simulerade produktionskontroller. */
+:root{
+ --font:"DM Sans","Segoe UI",system-ui,sans-serif;
+ --display:"Manrope","Segoe UI",system-ui,sans-serif;
+ --bg:light-dark(#f4f6fb,#10141f);
+ --yta:light-dark(#fff,#1b2231);
+ --yta-2:light-dark(#f0f3f9,#242d40);
+ --kant:light-dark(#dce2ed,#354157);
+ --text:light-dark(#19243a,#edf1fb);
+ --dampad:light-dark(#566680,#a0aec5);
+ --lank:light-dark(#315fb3,#a0bdff);
+ --glas:light-dark(#fff,#1b2231);
+ --glas-2:light-dark(#f0f3f9,#242d40);
+ --glas-kant:light-dark(#dce2ed,#354157);
+ --glas-kant-2:light-dark(#bcc8dc,#596780);
+ --sidofalt:light-dark(#fff,#131824);
+ --sidobredd:205px;
+ --bg-glod:none;
+}
+body{font-size:14px;line-height:1.5;background:var(--bg)}
+h1,h2,h3{font-family:var(--display)}
+.app{display:block;min-height:100vh;padding-left:var(--sidobredd)}
+.sidofalt{position:fixed;inset:0 auto 0 0;z-index:30;width:var(--sidobredd);padding:17px 15px 15px;background:var(--sidofalt);border-right:1px solid var(--kant);display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin}
+.marke{display:flex;align-items:center;gap:12px;color:var(--text);font-size:24px;font-weight:800;letter-spacing:2px;margin:0 10px 39px;text-decoration:none;flex:none}
+.marke-symbol{width:38px;height:43px;border:1px solid light-dark(#b7a5dc,#8e7fd66b);background:light-dark(#eee7fa,#302943);border-radius:16px;display:grid;place-items:center;color:light-dark(#7154ad,#c6b7ff);font:40px/1 Georgia}
+.marke small{display:block;font:6px var(--font);letter-spacing:1.35px;color:var(--dampad);margin-top:1px;white-space:nowrap}
+.meny{background:none;border:0;padding:0;display:flex;flex-direction:column;gap:0;max-width:none;flex:1 0 auto;width:100%;backdrop-filter:none;-webkit-backdrop-filter:none}
+.meny-rubrik{margin:0 14px 13px;padding:0;color:var(--dampad);font:700 10px var(--font);letter-spacing:1.7px;text-transform:uppercase}
+.meny-rubrik::before{display:none}
+.meny-primar{display:grid;gap:7px}
+.meny .meny-val{width:100%;display:flex;align-items:center;gap:12px;min-height:54px;padding:10px;border-radius:17px;border:1px solid transparent;color:var(--dampad);font-size:14px;font-weight:600;transition:background .2s,border-color .2s}
+.meny .meny-val.bla{--nav-color:light-dark(#315fb3,#a0bdff);--nav-bg:light-dark(#e6edfd,#2c3d5e)}
+.meny .meny-val.gron{--nav-color:light-dark(#14725c,#85ddc7);--nav-bg:light-dark(#e0f4ed,#203e3a)}
+.meny .meny-val.orange{--nav-color:light-dark(#8e4d0b,#f4c58e);--nav-bg:light-dark(#fff1df,#493728)}
+.meny .meny-val.cyan{--nav-color:light-dark(#197587,#8bd6e0);--nav-bg:light-dark(#e2f2f6,#24414a)}
+.meny .meny-val.violett{--nav-color:light-dark(#7154ad,#c3b4f3);--nav-bg:light-dark(#eee7fa,#3b304f)}
+.meny .meny-val:hover{background:var(--yta-2);color:var(--text)}
+.meny a.meny-val.aktiv-grupp,.meny a.meny-val[aria-current="page"]{color:var(--text);background:var(--nav-bg);border-color:color-mix(in srgb,var(--nav-color) 45%,transparent);box-shadow:inset 3px 0 var(--nav-color)}
+.meny-ikon{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:10px;color:var(--nav-color);background:var(--nav-bg);font-size:19px;font-weight:400}
+.meny-pil{margin-left:auto;color:var(--dampad)}
+.meny .antal{margin-left:auto;background:light-dark(#f2be78,#f4c58e);color:#38220d;padding:0 6px;border-radius:6px;font:600 11px/21px var(--font);animation:none}
+.meny-not{margin-top:27px;padding:25px 13px;border-top:1px solid var(--kant);color:var(--dampad);font-size:12px}
+.meny-not i{display:block;width:30px;height:6px;margin-bottom:15px;border-radius:8px;background:linear-gradient(90deg,var(--zeus),transparent)}
+.meny-not strong{font-size:11px;font-weight:600;color:var(--text)}
+.meny-not p{font-size:12px;line-height:1.8;margin:8px 0 0}
+.meny-system{margin-top:auto;padding-top:25px}
+.sidofot{margin-top:14px;padding-top:13px;border-top:1px solid var(--kant);flex:none}
+.sidofot-lank{display:flex;align-items:center;gap:12px;min-height:44px;width:100%;padding:8px 12px;border:0;background:none;color:var(--dampad);font-size:12px;text-align:left;text-decoration:none;box-shadow:none}
+.sidofot-lank:hover{color:var(--text);background:var(--yta-2)}
+.sidofot-lank>span:first-child{width:19px;text-align:center;font-size:17px;flex:none}
+#temaVaxlaText{font-size:12px}
+.agarprofil{display:flex;align-items:center;gap:10px;margin:12px 8px 0;font-size:11px;min-width:0}
+.agarprofil>div{min-width:0}
+#vem{display:block;overflow-wrap:anywhere}
+.agarprofil small{display:block;color:var(--dampad);font-size:10px}
+.agar-avatar{flex:none;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--kant);background:var(--yta-2);border-radius:50%;color:var(--dampad);font-size:19px}
+.logga-ut{padding-left:50px;font-size:11px;min-height:32px}
+.topp{height:56px;min-height:56px;margin-left:var(--sidobredd);padding:0 26px;display:flex;flex-wrap:nowrap;align-items:center;gap:15px;background:var(--bg);border-bottom:1px solid var(--kant);position:sticky;top:0;z-index:20;backdrop-filter:none;-webkit-backdrop-filter:none}
+.brodsmula{display:flex;align-items:center;gap:16px;color:var(--dampad);font-size:12px;white-space:nowrap}
+.brodsmula b{font-weight:600;color:var(--text)}
+.topp-hoger{display:flex;flex-wrap:nowrap;gap:16px;margin-left:auto;align-items:center}
+.topp-status{font:11px var(--font);color:var(--dampad)}
+.nodstopp-lank{min-height:32px;padding:6px 11px;border:1px solid var(--kant);border-radius:12px;background:none;color:var(--text);font-size:11px;font-weight:600;white-space:nowrap}
+.nodstopp-lank:hover{border-color:var(--fel);color:var(--fel)}
+.mobil-marke{display:none}
+.innehall{padding:24px 26px 110px;max-width:none;width:100%;min-width:0}
+.innehall h1{margin:5px 0 4px;font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1.25}
+.vy-niva,.vy-niva.global{font:800 9px var(--font);letter-spacing:1.8px;color:var(--zeus);margin:0}
+#vyBeskrivning{font-size:12px;line-height:1.6;margin:5px 0 19px}
+.sekunder-meny{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 22px;padding-bottom:16px;border-bottom:1px solid var(--kant)}
+.sekunder-meny a{display:inline-flex;align-items:center;min-height:36px;padding:6px 10px;border-radius:9px;border:1px solid transparent;color:var(--dampad);font-size:12px;text-decoration:none}
+.sekunder-meny a:hover{background:var(--yta-2);color:var(--text)}
+.sekunder-meny a[aria-current="page"]{border-color:var(--kant);background:var(--yta);color:var(--text);font-weight:600}
+.fraga-flytande{position:fixed;bottom:22px;right:30px;z-index:25;display:flex;align-items:center;gap:11px;padding:12px 17px;border:1px solid light-dark(#b7a5dc,#8c77c777);border-radius:20px;background:light-dark(#eee7fa,#3b304f);color:var(--text);font-size:12px;font-weight:600;text-decoration:none;box-shadow:0 12px 40px #0002}
+.fraga-flytande span:first-child{color:var(--zeus);font:24px/1 Georgia}
+.fraga-flytande span:last-child{color:var(--zeus)}
+.toast{z-index:60;bottom:84px}
+/* Hide the desktop gutter while signed out; the authentication form retains its ids. */
+body:has(#app[hidden]) .topp{margin-left:0}
+body:has(#app[hidden]) .mobil-marke{display:inline-flex;color:var(--text);text-decoration:none;font-weight:800;letter-spacing:2px}
+@media(max-height:820px) and (min-width:761px){.meny-not{padding:16px 13px;margin-top:18px}.marke{margin-bottom:29px}.meny-system{padding-top:16px}}
+@media(max-width:1100px){.topp{padding:0 20px}.innehall{padding:24px 20px 110px}.topp-hoger{gap:10px}}
+@media(max-width:760px){
+ :root{--sidobredd:0px}
+ .app{padding-left:0;min-height:100vh}
+ .sidofalt{position:relative;width:100%;padding:14px 16px 8px;border-right:0;border-bottom:1px solid var(--kant);display:block;overflow:visible}
+ .marke{display:inline-flex;margin:0 0 15px;font-size:21px;gap:9px}
+ .marke-symbol{width:31px;height:34px;font-size:31px;border-radius:12px}
+ .marke small{font-size:6px}
+ .meny{display:block}
+ .meny>.meny-rubrik,.meny-not,.meny-system>.meny-rubrik{display:none}
+ .meny-primar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .meny .meny-val{padding:7px 5px;gap:6px;min-height:44px;justify-content:center;font-size:11px;border-radius:12px}
+ .meny-ikon{width:23px;height:25px;border-radius:8px;font-size:16px}
+ .meny .antal{font-size:9px;line-height:17px;margin-left:0;padding:0 4px}
+ .meny-system{position:absolute;right:16px;top:15px;margin:0;padding:0}
+ .meny-system .meny-val{width:auto;padding:5px 9px;font-size:11px;min-height:34px}
+ .meny-system .meny-pil{display:none}
+ .sidofot{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:9px 0 0;padding-top:7px}
+ .sidofot-lank{width:auto;min-height:32px;font-size:10px;padding:4px 7px;gap:5px}
+ #temaVaxlaText{font-size:10px}
+ .sidofot-lank>span:first-child{font-size:14px;width:15px}
+ .agarprofil{display:none}
+ .logga-ut{margin-left:auto}
+ .topp{margin-left:0;position:relative;height:auto;min-height:50px;padding:8px 16px;flex-wrap:wrap;gap:5px}
+ .brodsmula{font-size:10px;gap:8px;white-space:normal}
+ .topp-status{font-size:10px;max-width:150px}
+ .nodstopp-lank{font-size:10px;padding:5px 8px;min-height:30px}
+ .innehall{padding:23px 17px 110px}
+ .innehall h1{font-size:28px}
+ #vyBeskrivning{font-size:12px}
+ .sekunder-meny{gap:3px}.sekunder-meny a{font-size:11px;padding:5px 8px}
+ .fraga-flytande{right:17px;bottom:18px;font-size:11px;padding:10px 14px}
+}
+@media(max-width:390px){.meny .meny-val{gap:4px;font-size:10px}.meny-ikon{width:19px;height:23px;font-size:14px}.topp-hoger{gap:6px}.topp-status{max-width:125px}}

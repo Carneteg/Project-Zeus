@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_nyckel_byt_varde.response.v1.json",
+  "title": "RPC zeus_nyckel_byt_varde(): svar",
+  "description": "Gruppens aktiva rader efter bytet, en per arbetsyta. check = true: raden väntar på nyckelkontrollen. Aldrig värdet, Vault-id eller sista fyra tecknen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rotated",
+    "keys"
+  ],
+  "properties": {
+    "rotated": {
+      "const": true
+    },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workspace_id",
+          "check"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "workspace_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "check": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

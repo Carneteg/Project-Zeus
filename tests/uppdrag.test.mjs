@@ -93,7 +93,7 @@ test("json-svar visar schemat ordagrant i svarsformatet", () => {
 });
 
 test("225: modellrollerna följer docs/specs/MODELLROLLER.md och 225:s routning", () => {
-  assert.deepEqual(Object.keys(MODELLROLLER).sort(), ["deepseek", "xiaomi_mimo"]);
+  assert.deepEqual(Object.keys(MODELLROLLER).sort(), ["deepseek", "jev", "xiaomi_mimo"]);
   assert.ok(Object.isFrozen(MODELLROLLER) && Object.isFrozen(MODELLROLLER.deepseek.klasser));
   // Samma klasser som routningsraderna i migration 225.
   const sql = readFileSync(new URL("../supabase/migrations/225_nya_leverantorer.sql", import.meta.url), "utf8");
@@ -109,4 +109,40 @@ test("225: modellrollerna följer docs/specs/MODELLROLLER.md och 225:s routning"
   for (const lev of ["deepseek", "xiaomi_mimo", "anthropic"]) assert.match(modellrollHinder(lev, "las", "las-stor"), /bara till Vertex AI i EU/);
   assert.equal(modellrollHinder("gemini_vertex_eu", "las", "las-stor"), null);
   assert.equal(modellrollHinder("anthropic", "bygg", "koda-stor"), null, "leverantörer utan roll här styrs bara av routningen");
+});
+
+test("241: kunddata och personuppgifter är tillåtna för DeepSeek och MiMo, aldrig nycklar (Tobias 2026-11-06)", () => {
+  for (const lev of ["deepseek", "xiaomi_mimo"]) {
+    const aldrig = MODELLROLLER[lev].aldrig.split(", ");
+    assert.ok(!aldrig.includes("kunddata"), `${lev}: kunddata står kvar i aldrig`);
+    assert.ok(!aldrig.includes("personuppgifter"), `${lev}: personuppgifter står kvar i aldrig`);
+    assert.ok(aldrig.includes("nycklar"), `${lev}: nycklar saknas i aldrig`);
+    assert.ok(aldrig.includes("las-stor"), `${lev}: las-stor saknas i aldrig`);
+  }
+  // Nyckeltipsen i Kommandobryggan (båda vyerna) säger samma sak och citerar beslutet.
+  for (const fil of ["../sites-admin/v3/src/js/45-zeus-vaxeln.js", "../sites-admin/src/js/01-keys.js"]) {
+    const src = readFileSync(new URL(fil, import.meta.url), "utf8");
+    for (const lev of ["deepseek", "xiaomi_mimo"]) {
+      const tips = src.match(new RegExp(lev + ":'([^']*)'"))[1];
+      assert.match(tips, /Kunddata och personuppgifter tillåtna \(Tobias 2026-11-06: "inga begränsningar", 241\)/, `${fil} ${lev}`);
+      assert.match(tips, /aldrig nycklar/, `${fil} ${lev}`);
+      assert.doesNotMatch(tips, /aldrig (kunddata|personuppgifter)/, `${fil} ${lev}`);
+    }
+  }
+  // Mutationsprov: kunddata tillbaka i listan fångas.
+  const muterad = ("kunddata, " + MODELLROLLER.deepseek.aldrig).split(", ");
+  assert.ok(muterad.includes("kunddata"));
+});
+
+test("247: Jev tar aldrig ett uppdrag: ingen roll och ingen klass (Tobias Jev-profil 2026-11-06)", () => {
+  assert.deepEqual([...MODELLROLLER.jev.roller], []);
+  assert.deepEqual([...MODELLROLLER.jev.klasser], []);
+  for (const roll of ["bygg", "granska", "las", "typa"]) {
+    for (const klass of ["klassa", "sammanfatta", "skriva", "koda-liten", "koda-stor", "granska", "research"]) {
+      assert.match(modellrollHinder("jev", roll, klass), /jev har inte rollen/);
+    }
+  }
+  for (const ord of ["validera uppdrag", "granska andra agenters utdata", "källkod"]) assert.ok(MODELLROLLER.jev.aldrig.includes(ord), ord);
+  assert.equal(JSON.parse(readFileSync(new URL("../contracts/uppdrag/uppdrag.v1.schema.json", import.meta.url), "utf8"))
+    .properties.klass.enum.includes("typat_beslut"), false, "typat_beslut är ingen uppdragsklass");
 });

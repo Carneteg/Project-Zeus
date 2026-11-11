@@ -1,0 +1,87 @@
+# Roller och definition av klart
+
+Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots enda rollbeskrivning. Rolltexter i andra dokument är historik.
+
+## Vem gör vad (ägarbeslut 2026-11-11)
+
+Tobias ord 2026-11-11, ordagrant:
+
+> "Jag tycker att när jag ber dig koda i claude code, så gör du det medans jag ber codex, så gör codex det men granskning skall göras av respektive motpart när det är större jobb men zeus som koordinator skall själv värdera vilken ai modell och leverantör som passar bäst när denne skickar uppdrag"
+
+> "Codex skall äga kön men zeus skall äga uppdagen till assisternerna. Vid större jobb så kvalitetsgranskar claude codex och codex claude"
+
+> "Jag lät kimi titta på ett uppdrag och ge förslag på lösning men den är inte koordinator."
+
+| Vem | Gör | Gör aldrig |
+|---|---|---|
+| Tobias, ägare | Sätter mål och budget. Beställer bygge genom att be Claude Code eller Codex. Ger de ja som alltid kräver ägaren: kostnader, nycklar och konton, C-listan och byte av bemanning | – |
+| Zeus, systemet | Koordinator. Äger uppdragen, både dem till modellerna i Växeln och dem till assistenterna. Väljer själv modell och leverantör för det den skickar ut, efter bevis | Markerar overifierat arbete som lyckat. Ändrar sina egna tak och spärrar |
+| Claude Code | Bygger det ägaren ber Claude om. Kvalitetsgranskar Codex större jobb | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe |
+| Codex | Bygger det ägaren ber Codex om. Kvalitetsgranskar Claudes större jobb. Äger kön: #143 och `docs/zeus/LAGE.md` | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe. Delar ut uppdrag till andra |
+| Kimi och andra modeller i chatt | Ger förslag när ägaren ber om det | Har ingen stående roll. Är inte koordinator. Mergar och installerar inget |
+
+Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något annat ändras.
+
+**Större jobb** är allt som ändrar databasen, Växeln, arbetaren eller molnkörningen, och allt med kvalitetsrisk medel eller högre enligt [KVALITET.md](KVALITET.md). Små rättningar och rena textändringar räknas inte dit. Den som har byggt en ändring är aldrig slutgranskare av samma ändring. Granskaren läser exakt slutversion, rapporterar fynd med allvarlighetsgrad och ändrar inte koden den granskar.
+
+**Köägaren** ser till att varje uppdrag i #143 har en ägare och blir klart, för in kvitton i `docs/zeus/LAGE.md` och börjar varje pass med att läsa läget. Rött där går före allt annat. Köägaren fördelar inte arbete. Det gör ägaren, och på sikt Zeus.
+
+**Samma namn, två olika saker.** Claude Code och Codex är assistenter som bygger Zeus. Claude-, OpenAI- och Kimi-modellerna i Växeln är arbetare som Zeus anropar för projektens uppdrag. Vilka modeller som får arbete avgörs av prov, inte av listans ordning. Läget per modell den 11 november står i [åtgärdsplanen](../granskning/ZEUS_ATGARDSPLAN.md).
+
+**Tills uppdragen till assistenterna ligger i Zeus** (steg Ä7 i åtgärdsplanen) gäller: ett uppdrag är det ägaren har bett en assistent om. Assistenten anmäler uppdraget och sitt skrivområde i #143 innan den skriver. En skrivare per fil.
+
+## Bemanning (ändras endast av ägaren)
+
+| Roll | Nu | Ändrad |
+|---|---|---|
+| Ägare | Tobias | 2026-11-10 |
+| Koordinator | Zeus, systemet | 2026-11-11 |
+| Köägare | Codex | 2026-11-11 |
+| Byggare | Claude Code eller Codex, den som ägaren ber | 2026-11-11 |
+| Granskare | Den andra av Claude Code och Codex, vid större jobb | 2026-11-11 |
+| Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
+
+En roll som saknar bemanning utförs inte. Ta inte en roll du inte har.
+
+## Lågrisk avgörs utan ägarens ja (ägarbeslut 2026-11-11)
+
+Tobias svar 2026-11-11 på frågan hur ändringar ska godkännas: "Zeus avgör lågrisk själv". Alternativets hela text löd: "Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen."
+
+- **Lågrisk** är det som [AUTONOMI.md](AUTONOMI.md) kallar BK-A: ändringar som inte raderar eller skriver över data och inte rör något på C-listan där. Dit hör bland annat arbetsflödena i GitHub, styrdokumenten, nycklar och konton, budgettak, nödstopp, ägarspärrar, RLS och inloggning, larmen i 217 och grindkoden.
+- Byggaren mergar en lågriskändring efter gröna obligatoriska kontroller på exakt version. Ett större jobb mergas först efter den andra assistentens kvalitetsgranskning av samma version.
+- En lågriskmigrering installeras genom driftflödet utan ägarens ja per migrering. Byggaren för in posten i `supabase/migrations/DRIFT_JA.json` enligt [DRIFT.md](DRIFT.md). Drift körs aldrig utanför driftflödet.
+- Allt annat kräver ägarens ja i beslutskön, som förut: BK-B, BK-C, C-listan, destruktiv SQL och kritisk kvalitetsrisk enligt [KVALITET.md](KVALITET.md). Vid tvekan gäller den strängare klassen.
+- Nya tabeller och funktioner som följer samma skyddsmönster som de befintliga räknas som lågrisk. Ändringar i befintliga spärrar, behörigheter eller larm gör det inte.
+
+## Ett uppdrag, en ägare
+
+Den som startar ett uppdrag äger det tills det är klart. Det lämnas över bara uttryckligen, med mottagarens bekräftelse i #143. En modell som får en roll tar först över de öppna uppdragen för rollen i #143 och `LAGE.md`, innan något nytt påbörjas.
+
+## Högst tre öppna PR:er
+
+Högst 3 PR:er som agenter har öppnat får vara öppna samtidigt i repot. Kvitto-PR:er som driftflödet skapar automatiskt räknas inte. Är taket nått: slutför eller stäng en befintlig PR innan en ny öppnas, även om ägaren ber om något nytt; lägg det nya i idékön. En PR utan aktivitet i 2 dygn tas upp med ägaren med ett förslag: slutför eller stäng. Att stänga en PR är inte att kasta arbete; grenen finns kvar och kan öppnas igen.
+
+En PR som stängs utan merge läggs alltid som en rad i `docs/zeus/IDEKO.md` innan den stängs: länk till PR:en, grenens namn, vad som återstod och varför den stängdes, med status `parkerad`. Idékön är den enda listan över det som är kvar; ingen stängd PR får finnas bara i GitHub. En parkerad punkt återupptas bara med ägarens ja, och då öppnas den gamla grenen igen i stället för att arbetet görs om.
+
+## Definition av klart
+
+Ett uppdrag är klart först när allt nedan stämmer. Grön CI eller öppen PR är inte klart.
+
+1. Ändringen är mergad till main, eller PR:en är stängd med skäl.
+2. En migration är installerad i drift via driftflödet och efterprovet är grönt.
+3. Tillfälliga resurser är borttagna: provgrenar i Supabase, arbetskopior, testdata. Tillfälliga nätregler och behörigheter är redovisade.
+4. Allt som beror på ändringen, som automationer, rapporter och instruktioner, stämmer med det som faktiskt är i drift.
+5. Kvitto finns i #143 och `LAGE.md` är uppdaterad.
+
+## Kontrollera i början
+
+Kontrollera före bygget att din roll har det som krävs för varje steg fram till klart: merge, start av workflows, Supabase och kostnadsgodkännande. Saknas något, säg det till ägaren direkt, inte när arbetet är gjort.
+
+## Slut på varje svar
+
+Avsluta varje svar med en av två rader:
+
+- `Klart.`
+- `Inte klart: <vad återstår> – <vem gör det> – <vad ägaren konkret ska göra, om något>.`
+
+Avsluta aldrig med något som återstår utan namngiven ägare. Nya idéer från ägaren under ett uppdrag hanteras enligt `docs/zeus/IDEKO.md`.

@@ -1,8 +1,0 @@
-{
-  "beskrivning": "Baslinjen för Security Advisor i drift (zxxxmxrhvhxpvgqebqhb), räknad per lint och nivå (namn|nivå). Driftflödet zeus-drift (scripts/zeus_drift.py) stannar om läget före en körning skiljer sig från baslinjen eller om en körning ger ett nytt fynd. Baslinjen ändras bara i en PR, när en människa har bedömt fyndet. 13/0/135/1 sedan migration 128 (2026-11-05, docs/reviews/MIGRATION-128-DRIFT-2026-11-05.md).",
-  "security": {
-    "rls_enabled_no_policy|INFO": 13,
-    "authenticated_security_definer_function_executable|WARN": 135,
-    "auth_leaked_password_protection|WARN": 1
-  }
-}

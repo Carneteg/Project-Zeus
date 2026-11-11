@@ -1,0 +1,53 @@
+{
+  "as_of": "2026-11-09",
+  "currency": "SEK",
+  "previous_polymorphic_attempt": {
+    "project_id": "14ba21a7-1037-47fc-9eba-d9390f8303c8",
+    "task_id": "6aa78287-e0ae-44aa-8bff-1c00ee7cda42",
+    "model_actual_sek": 11.2901,
+    "cloud_actual_sek": 0.4,
+    "total_actual_sek": 11.6901,
+    "attribution": "Polymorphic; not external M1"
+  },
+  "current_analysis": {
+    "actual_sek": null,
+    "actual_state": "Ej verifierat",
+    "estimate_sek": null,
+    "estimate_state": "Ej verifierat",
+    "zeus_calls_initiated_by_this_recovery": 0,
+    "zeus_reservations_initiated_by_this_recovery": 0,
+    "chat_tools_ci_sek": null,
+    "free_execution_claim": false
+  },
+  "combined_total": {
+    "known_component_sek": 11.6901,
+    "unknown_component": "Codex/ChatGPT, tools and triggered CI costs",
+    "exact_total_sek": null
+  },
+  "contributors": [
+    {
+      "role": "coordinator",
+      "provider": "OpenAI",
+      "label": "Codex",
+      "exact_model_id": "Ej verifierat"
+    },
+    {
+      "role": "bounded_analyses",
+      "provider": "OpenAI",
+      "agents": [
+        "m1_agents",
+        "m1_skills",
+        "m1_governance",
+        "m1_cockpit"
+      ],
+      "exact_model_id": "Ej verifierat"
+    },
+    {
+      "role": "prior_failed_Polymorphic_attempt",
+      "provider": "Anthropic",
+      "model": "claude-sonnet-5-5",
+      "new_run": false
+    }
+  ],
+  "independent_other_provider_ack": false
+}

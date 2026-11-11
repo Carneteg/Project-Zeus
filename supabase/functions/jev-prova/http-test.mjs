@@ -24,7 +24,11 @@ function setup(opts={}) {
   if(req.url.includes('zeus_workspaces?'))return json([{id:'ws',status:opts.workspace??'aktiv',vaxel_pa:opts.switchOn??true,tillatna_leverantorer:['jev']}]);
   if(req.url.includes('zeus_providers?'))return json([{aktiv:opts.providerActive??true}]);
   if(req.url.includes('zeus_model_prices_idag?'))return json([{aktiv:true,sek_per_mtok_in:'price' in opts?opts.price:0.47,sek_per_mtok_out:0}]);
-  if(req.method==='POST'&&req.url.endsWith('/zeus_vaxel_log'))return opts.daily?json({message:'vaxel_spärr: dygnets Jev-tak (jev.prov_per_dygn) '+secret},400):json([{id:'log-1'}]);
+  if(req.method==='POST'&&req.url.endsWith('/zeus_vaxel_log')){
+   if(opts.daily)return json({message:'vaxel_spärr: dygnets Jev-tak (jev.prov_per_dygn) '+secret},400);
+   if(opts.duplicate)return json({code:'23505',message:'duplicate key value violates unique constraint "zeus_vaxel_log_idempotency" '+secret},409);
+   return json([{id:'log-1'}]);
+  }
   if(req.url.endsWith('/rpc/zeus_edge_read_secret'))return opts.keyError?json({message:secret},500):json(opts.key??secret);
   if(req.method==='PATCH'){
    if(opts.patchFailOnce&&!patchFailed){patchFailed=true;return json({message:secret},500);}
@@ -92,4 +96,18 @@ test('invalid decision with verified usage charges the real known amount on erro
 
 test('Jev key verification uses the free models endpoint and header-only credential',()=>{
  const r=kontrollFor('jev',secret);assert.equal(r.url,'https://api.typesafe.ai/v1/models');assert.equal(r.headers.Authorization,'Bearer '+secret);assert(!r.url.includes(secret));
+});
+test('247: the reservation is in class typat_beslut with the fixed questions fingerprint',async()=>{
+ const a=setup();assert.equal((await a.invoke()).status,200);
+ const row=a.calls.find(c=>c.method==='POST'&&c.url.endsWith('/zeus_vaxel_log')).body;
+ assert.equal(row.klass,'typat_beslut');assert.match(row.beslutsschema_sha256,/^[0-9a-f]{64}$/);
+});
+test('247: a second trial the same day after a finished one is 429 already used, not 503',async()=>{
+ const a=setup({duplicate:true});const r=await a.invoke();assert.equal(r.status,429);assert(r.text.includes('redan använt'));
+ assert.equal(providerCalls(a).length,0);assert(!a.calls.some(c=>c.url.includes('zeus_edge_read_secret')));assert.equal(patches(a).length,0);
+});
+test('247: the trial row carries the governance exemption and no stamp',async()=>{
+ const a=setup();assert.equal((await a.invoke()).status,200);
+ const row=a.calls.find(c=>c.method==='POST'&&c.url.endsWith('/zeus_vaxel_log')).body;
+ assert.equal(row.styrkontrakt_undantag,'jev_typat_beslut');assert.equal(row.styrkontrakt_version,undefined);assert.equal(row.styrkontrakt_sha256,undefined);
 });

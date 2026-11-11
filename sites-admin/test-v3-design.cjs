@@ -7,6 +7,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const tokens = read('v3/src/css/00-tokens.css');
+const shell = read('v3/src/css/06-designskal.css');
 const skin = read('v3/src/css/04-mission-control.css');
 const css = read('v3/src/css/01-base.css') + read('v3/src/css/02-komponenter.css') + skin;
 const html = read('v3/index.html');
@@ -59,9 +60,9 @@ for (const [t, namn] of Object.entries(tema)) for (const [fg, bg] of par) {
   assert(k >= 4.5, `kontrast ${t}: --${fg} på --${bg} är ${k.toFixed(2)}, kravet är 4,5`);
 }
 
-assert(/--font:\s*"Source Sans 3"/.test(tokens) && /--display:\s*"Bricolage Grotesque"/.test(tokens) && /--mono:\s*"JetBrains Mono"/.test(tokens), 'typsnitten');
-assert(/h1,h2,h3\{font-family:var\(--display\)/.test(css), 'rubrikerna i Bricolage Grotesque');
-assert(html.includes('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque') && html.includes('Source+Sans+3') && html.includes('JetBrains+Mono'), 'sidan laddar typsnitten');
+assert(/--font:\s*"DM Sans"/.test(shell) && /--display:\s*"Manrope"/.test(shell) && /--mono:\s*"JetBrains Mono"/.test(tokens), 'typsnitten');
+assert(/h1,h2,h3\{font-family:var\(--display\)/.test(css), 'rubrikerna i display-typsnittet');
+assert(html.includes('https://fonts.googleapis.com/css2?family=DM+Sans') && html.includes('Manrope') && html.includes('JetBrains+Mono'), 'sidan laddar typsnitten');
 assert(html.includes(tokens.trim().split('\n').slice(-3).join('\n')), 'den byggda sidan har tokenkällan');
 
 // Det som väntar på ägaren bär du-färgen.
@@ -77,7 +78,7 @@ for (const [sel, krav] of [['.beslut{', 'border-left:4px solid var(--du)'], ['.b
   assert(i02 > 0 && i04 > i02, 'skinnet 04-mission-control laddas efter 02-komponenter');
   assert(!html.includes('id="v3-cockpit"') && !fs.existsSync(path.join(__dirname, 'v3/src/css/03-cockpit.css')), 'ingen separat cockpit-stil kvar');
   const rm = skin.slice(skin.lastIndexOf('@media (prefers-reduced-motion:reduce)'));
-  assert(/\*,\*::before,\*::after\{animation:none!important;transition:none!important/.test(rm), 'reduced-motion stänger av all animation och alla övergångar globalt');
+  assert(rm.includes('*:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)') && rm.includes('animation:none!important;transition:none!important'), 'reduced-motion gäller överallt utom cockpitens uttryckliga på-val');
   assert(!/color:#fff\b|color:white\b/i.test(skin), 'skinnet har ingen vit text på färgade ytor');
   // 01/02 har vit text på primär-, farlig- och ja-knappen; skinnet ersätter den med ytans färg eller tonad bakgrund.
   for (const sel of ['button.primar{color:var(--yta)}', 'button.farlig{background:var(--fel-bg);border-color:var(--fel);color:var(--fel)}', '.beslut .ja,.beslut.niva-zeus .ja{background:var(--projekt-ton)'])
@@ -124,3 +125,5 @@ assert(html.includes('$(\'vy\').innerHTML=temaKort()+ritaInstallningar(instData)
   assert.equal(rot.dataset.theme, 'dark');
 }
 console.log('test-v3-design: ok');
+
+require('./test-v3-designskal.cjs');

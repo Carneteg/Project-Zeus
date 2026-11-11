@@ -5,9 +5,3 @@
 /desktop_agent_v1_2.py @Carneteg
 /safety_v2.py @Carneteg
 /cloud/ @Carneteg
-/scripts/drift_klassa.py @Carneteg
-/scripts/zeus_drift.py @Carneteg
-/supabase/advisors_baslinje.json @Carneteg
-/tests/test_drift_klassa.py @Carneteg
-/tests/test_zeus_drift.py @Carneteg
-/scripts/drift_lint.py @Carneteg

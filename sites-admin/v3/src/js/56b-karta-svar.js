@@ -11,13 +11,15 @@
 // Knapparna visas bara när frågans rad i zeus_agarbeslut faktiskt lästes, med status vantar och med vid_ja och
 // vid_nej. Kunde raden inte läsas (lasAgarbeslutRader ger då en tom lista) visas inga knappar, bara en länk till
 // Beslutskön, så att ingen svarar utan att se vad svaret betyder.
+// 237 (Qodo #560, fynd 3): en baslinje (bunt baslinje) besvaras bara i Beslutskön, där hela rapporten med citaten
+// visas innan Proceed släpps; här står bara länken dit.
 let kartaSvarVid=new Map();   // id -> {ja,nej,status} ur zeus_agarbeslut; saknas raden är svaren olästa
 const kartaSvarLage={};       // id -> {upptagen:'ja'|'nej'|'', last, klar, text}
 // Läser bara; kartaSvarSatt gör ögonblicksbilden gällande när vyKarta vet att omläsningen fortfarande är den senaste.
 async function kartaSvarLas(ko){
  const ids=ko&&!ko.fel&&Array.isArray(ko.data)?ko.data.filter(r=>r.kalla==='agarbeslut').map(r=>r.id):[];
  const rader=await lasAgarbeslutRader(ids),text=v=>typeof v==='string'?v.trim():'';
- return {ko,ids,vid:new Map(rader.map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),status:a.status}]))};
+ return {ko,ids,vid:new Map(rader.map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),status:a.status,bunt:a.bunt}]))};
 }
 function kartaSvarSatt(b){
  kartaSvarVid=b.vid;
@@ -30,12 +32,14 @@ function kartaSvarSatt(b){
   if(borta||(!s.klar&&!s.last&&status&&status!=='vantar'))delete kartaSvarLage[id];
  }
 }
-// 'ok' när frågan kan besvaras här, 'olast' när den väntar i kön men svaren inte kunde läsas, annars null.
+// 'ok' när frågan kan besvaras här, 'olast' när den väntar i kön men svaren inte kunde läsas, 'baslinje' för en
+// baslinje (svaras i Beslutskön efter hela rapporten), annars null.
 function kartaSvarStatus(o){
  const id=o&&o.svar;if(!id||!UUID_RE.test(id))return null;
  const v=kartaSvarVid.get(id);
  if(!v)return 'olast';
  if(v.status!=='vantar')return null;
+ if(v.bunt==='baslinje')return 'baslinje';
  return v.ja&&v.nej?'ok':'olast';
 }
 // Frågans id om den kan besvaras här, annars null.
@@ -47,7 +51,8 @@ function kartaSvarHtml(o,panel){
  const id=o.svar,s=kartaSvarLage[id]||{},vid=kartaSvarVid.get(id)||{},av=s.upptagen||s.last||s.klar?' disabled':'';
  const kort=String(o.text||'').trim();
  if(!panel)return '<span class="karta-svar dampad" data-karta-svar-rad="'+esc(id)+'">'+(kort?esc(kort.length>140?kort.slice(0,140)+'…':kort)+' ':'')
-  +'<b>'+(lage==='ok'?'Öppna för att svara Ja eller Nej.':'Svara i Beslutskön.')+'</b>'+(s.text?' '+esc(s.text):'')+'</span>';
+  +'<b>'+(lage==='ok'?'Öppna för att svara Ja eller Nej.':lage==='baslinje'?'Läs hela rapporten och svara i Beslutskön.':'Svara i Beslutskön.')+'</b>'+(s.text?' '+esc(s.text):'')+'</span>';
+ if(lage==='baslinje')return '<div class="karta-svar" data-karta-svar-baslinje="'+esc(id)+'"><p role="status">Läs hela rapporten med filcitaten innan du svarar. Den visas i Beslutskön, där du svarar Proceed eller Adjust.</p><div class="rad"><a class="knapp-lank" href="#beslut">Öppna beslutskön →</a></div></div>';
  if(lage==='olast')return '<div class="karta-svar" data-karta-svar-olast="'+esc(id)+'"><p role="status">Svaren kunde inte läsas – svara i Beslutskön.</p><div class="rad"><a class="knapp-lank" href="#beslut">Öppna beslutskön →</a></div></div>';
  const belopp=(kartaData?.ko?.data||[]).find(r=>r.id===id)?.belopp_sek;
  const knapp=(v,t)=>'<button type="button"'+(v==='ja'?' class="primar"':'')+' data-karta-ja="'+v+'"'+av+'>'+(s.upptagen===v?'Sparar…':t)+'</button>';

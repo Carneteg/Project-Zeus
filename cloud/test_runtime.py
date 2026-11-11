@@ -582,7 +582,11 @@ class RuntimeTests(unittest.TestCase):
         fn = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == 'run_task')
         statuses = []
         scope = {'time': time, 'os': os, 'STALE_PLACEHOLDERS': [], 'REMOVED_TOOLS': [], 'BOARD_MODE_MARKER': '[BOARD]', 'set_task_status': lambda c, tid, f, owner=None: statuses.append((f['status'], owner)), 'now_iso': lambda: 'now', 'log_db_event': lambda *a, **kw: None, 'usage_fields': lambda *a: {}, 'make_approval_handler': lambda *a: None, 'make_abort_check': lambda *a: lambda: False, 'make_nudge_reader': lambda *a: None, 'make_board_ops': lambda *a: None, 'IDEA_SCOUT_MARKER': '[IDÉBEVAKNING]', 'IDEA_UNDERLAG_MARKER': '[IDÉUNDERLAG]', 'SYSTEMKARTA_MARKER': '[SYSTEMKARTA]', 'make_systemkarta_ops': lambda *a: None, 'FORDELNING_MARKER': '[FORDELNING]', 'FORDELNING_BESLUT_MARKER': '[FORDELNING-BESLUT]', 'FORDELNING_UTFALL_MARKER': '[FORDELNING-UTFALL]', 'make_fordelning_beslut_ops': lambda *a: None, 'make_fordelning_ops': lambda *a: None, 'make_idea_ops': lambda *a: None, 'UTSKICK_MARKER': '[UTSKICK]', 'make_utskick_ops': lambda *a: None, 'make_vaxel_client': lambda *a: None, 'make_text_policy': lambda root: None, 'Path': Path, '__file__': __file__, 'vaxel_usage': lambda f, v: f, 'sync_reports': lambda *a: None, 'agent': types.SimpleNamespace(run_agent=lambda *a, **kw: self.fail('Global runner used'))}
-        exec(compile(ast.Module(body=[fn], type_ignores=[]), '<worker>', 'exec'), scope)
+        # 228: run_task nekar intern kod med INTERN_KOD_NEJ; konstanten följer med från arbetarens källa.
+        hinder = [x for x in source.body
+                  if isinstance(x, ast.Assign) and any(getattr(t, 'id', '') == 'INTERN_KOD_NEJ' for t in x.targets)]
+        self.assertEqual(len(hinder), 1)
+        exec(compile(ast.Module(body=hinder + [fn], type_ignores=[]), '<worker>', 'exec'), scope)
         scope['run_task'](None, 'wid', {'id': 'tid', 'goal': 'work'}, 180, runner=lambda *a, **kw: {'status': 'completed', 'summary': 'done'})
         self.assertEqual(statuses, [('running', 'wid'), ('completed', 'wid')])
 
