@@ -17,11 +17,15 @@ BK-A-mandatet registreras enligt #727, men inga införandegrindar passeras
 av registreringen: Claude Code ska granska exakt slutversion före merge/drift.
 Lokala katalog-, omkörnings-, återställnings- och populations-/mutationsprov
 är gröna; hela lokala SQL-kedjan har exit 0 och kombinationen med 271:s 168 fall är grön. De 106 riktade Pythonproven är gröna. Verkligt Supabase-nativeprov är **inte kört**: den automatiska
-godkännandegranskningen avvisade återspelning av befintliga 273 även efter
-beroende-/isoleringsbevis och kräver uttryckligt ja till just den åtgärden.
-Provgrenen är borttagen; inga nya 285-/271-nativefall påstås.
+godkännandegranskningen avvisade först273. Tobias har nu gett uttryckligt273-ja.
+Andra provförsöket stoppade i stället före befintliga229, två avslag även efter
+verifierad isolering. Hela QA-beroendepaketet behöver godkännas. Alla provgrenar
+är borttagna; inga nya285-/271-nativefall påstås.
 
-Kön har tre öppna PR:er (#726, #730, #731). Ingen fjärde öppnas; 285 publiceras på egen granskningsbar gren tills plats finns. GitHub-CI kräver PR och är ännu inte körd för denna gren.
+#731 är mergad som0b196f48 på Tobias order. #726 har ett separat grönt268-nativeprov
+och nytt integrationsheadf0f9ddf, men slut-CI/Claude-granskning återstår. #730
+väntar på nativeprov. 285 öppnas som tredjePR; ingen fjärde öppnas. GitHub-CI
+är ännu inte klar för denna gren.
 
 Codex är byggare/köägare. Inget uppdrag skickas till Claude av Codex; Tobias
 beställer motpartsgranskning enligt nuvarande ROLLER. Produktionens 271/285

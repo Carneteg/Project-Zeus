@@ -81,12 +81,16 @@
     "full_selftest_script_sha256": "32d6020dc6cdabed811360c731bb1e59fd10c7874e4a588215bf01ccab2c428e"
   },
   "native_supabase": {
-    "status": "blocked_before_existing_273",
+    "status": "blocked_before_existing_229_in_second_attempt",
     "test_cases_executed": 0,
     "existing_273_sha256": "8198a01cc0e791f188d96fcfa1b96f40fdcb26cf9a65a555c8ef14e1a9c2d005",
     "temporary_branch_deleted": true,
     "production_changed": false,
-    "reason": "Automatic approval rejected the273dependency replay twice and requires explicit trusted user authorization for exact previously rejected mutation, despite fresh empty-target and dependency evidence."
+    "reason": "Automatic approval rejected canonical229 replay twice, despite verified isolated empty QA branch; explicit273approval was not accepted as229authorization. No alternative execution path used.",
+    "first_attempt_reason": "Automatic approval rejected the273dependency replay twice and requires explicit trusted user authorization for exact previously rejected mutation, despite fresh empty-target and dependency evidence.",
+    "existing_273_replay_explicitly_approved": true,
+    "latest_branch_id": "35b7a9bb-0562-4c3e-9653-090a6e68985c",
+    "latest_branch_deleted": true
   },
   "review": {
     "required": "Claude Code on exact final version per ROLLER2026-11-11",
@@ -98,8 +102,8 @@
     "271_installed": false
   },
   "github_ci": {
-    "status": "not_run",
-    "reason": "Three open PRs726/730/731; no fourth PR created. Kontrakt triggers only main-push or pull_request."
+    "status": "pending PR creation after731 merged",
+    "reason": "731merged, two open PRs726730; this branch can now open its own PR, mandatory checks pending."
   },
   "production_readonly": {
     "checked_at": "2026-11-11 11:55:26.338482+00",

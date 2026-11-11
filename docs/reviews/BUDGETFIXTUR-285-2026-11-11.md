@@ -93,6 +93,20 @@ inte i detta uppdrag.
 
 ## Nativeprov blockerat — inte grönt
 
+Uppdatering efter Tobias uttryckliga273-ja: en andra provgren skapades och
+befintliga218–228 återskapades. Automatisk godkännandegranskning avvisade
+befintliga229 två gånger trots verifierad tom och pausad provgren. 273-ja
+godtogs inte som229-ja. Inga nya285/271-nativefall kördes och ingen annan
+väg användes för att köra avvisad229. Grenen35b7a9bb-0562-4c3e-9653-090a6e68985c
+är borttagen. Ett separat268-prov, vars enda beroende är255, blev grönt; det
+ersätter inte285/271-provet.
+
+Det [versionsbundna QA-paketet](QA-BEROENDEN-268-284-285-271-2026-11-11.json)
+listar alla46befintliga beroenden, deras hashvärden, ordning och isoleringsvillkor.
+Tobias behöver godkänna hela paketet för att undvika en fråga per beroende.
+
+Följande beskriver första försöket före273-godkännandet:
+
 En tillfällig schema-only Supabase-gren skapades till den redan redovisade
 kostnaden 0,01344 USD/timme plus användning. Automatisk schemaåterspelning
 stoppade före 218 på det historiska 071-vyberoendet. Privata originalvyer
@@ -131,17 +145,16 @@ Nuvarande ROLLER från #727 kräver Claude Codes granskning av Codex större
 jobb på exakt slutversion. Codex bygger och äger kön, slutgranskar inte sig
 själv och beställer inte andra assistenters uppdrag.
 
-Tobias behöver därför godkänna den avvisade 273-återspelningen i en ny
-isolerad provgren och beställa Claude-granskning av den färdiga PR-versionen.
+Tobias har nu godkänt273. Hela det versionsbundna QA-beroendepaketet behöver
+godkännas efter det nya229-avslaget. Claude-granskning av exakt sluthead
+återstår enligtROLLER.
 Efter godkänt nativeprov, faktisk motpartsgranskning och grön slut-CI följer
 285-drift och sedan oförändrad 271, med torrkörning, efterprov, lagrad hash,
 DDL-kontroll, advisors och kvitto i #143/LAGE. Ingen installation har gjorts.
 
 ## Kö och granskningsbar leverans
 
-Vid färdigställandet har kön tre öppna PR:er: #726, #730 och #731. Ingen
-fjärde PR öppnas. Rättningen publiceras därför först på egen gren, med
-exakt commit för Claude-granskning. De obligatoriska GitHub-kontrollerna
-startar på pull_request och kan inte påstås gröna innan en PR-plats finns.
-Lokala resultat redovisas separat. Codex tar inte över eller stänger de
-andra uppdragen för att kringgå gränsen.
+#731 är nu mergad på Tobias uttryckliga order. #726 och#730 är öppna, så
+285 kan öppnas som tredjePR. Ingen fjärde öppnas. GitHub-CI körs på den
+faktiska PR-versionen och redovisas separat från lokala/nativeprov.
+Claude-granskning krävs på exakt slutversion; intern verifiering är ingen ACK.
