@@ -200,6 +200,19 @@ class WallCheck(Repo):
         self.assertIn("ny.txt:", ut.stdout)
         self.assertNotIn("gammal.txt", ut.stdout)
         self.assertEqual(self.kor("--shape", "api key shape", "--added", "finns-inte..HEAD").returncode, 2)
+        self.assertNotIn(self.NYCKEL, ut.stdout)             # grinden skriver inte ut den funna nyckeln
+        # En tillagd rad som ser ut som ett filhuvud flyttar inte resten till en undantagen sökväg.
+        self.fil("smyg.txt", f"++ b/tests/falsk.py\nläckt {self.NYCKEL}\n")
+        self.commit("smyg")
+        ut = self.kor("--shape", "api key shape", "--added", "HEAD~1..HEAD", "--skip", "tests/*")
+        self.assertEqual(ut.returncode, 1, ut.stdout)
+        self.assertIn("smyg.txt:", ut.stdout)
+        # En sökväg med å, ä och ö läses, inte citeras och hoppas över.
+        self.fil("räkmacka.txt", f"läckt {self.NYCKEL}\n")
+        self.commit("svenska tecken")
+        ut = self.kor("--shape", "api key shape", "--added", "HEAD~1..HEAD")
+        self.assertEqual(ut.returncode, 1, ut.stdout)
+        self.assertIn("räkmacka.txt:", ut.stdout)
         # Zeus: en lokal git-inställning utan a/ och b/ får inte göra grinden blind.
         git(self.rot, "config", "diff.noprefix", "true")
         self.assertEqual(self.kor("--shape", "api key shape", "--added", f"{bas}..HEAD").returncode, 1)

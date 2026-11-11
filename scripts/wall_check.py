@@ -182,9 +182,18 @@ def sources(args: argparse.Namespace, root: str):
     if args.added:  # Zeus: only the lines the range adds, per file
         added: dict[str, list[str]] = {}
         rel = None
-        for line in git_or_exit(root, "diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=ACMR", args.added).decode("utf-8", "replace").splitlines():
-            if line.startswith("+++ "):
-                rel = line[6:] if line.startswith("+++ b/") else None
+        # Zeus: a file header is only read between "diff --git" and the first hunk. After "@@" every "+" line is
+        # content, so an added line that looks like "+++ b/tests/x" cannot move what follows to an exempt path.
+        # core.quotePath=false keeps non-ASCII paths readable instead of quoted (and then skipped).
+        header = False
+        for line in git_or_exit(root, "-c", "core.quotePath=false", "diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=ACMR", args.added).decode("utf-8", "replace").splitlines():
+            if line.startswith("diff --git "):
+                header, rel = True, None
+            elif line.startswith("@@"):
+                header = False
+            elif header:
+                if line.startswith("+++ "):
+                    rel = line[6:] if line.startswith("+++ b/") else None
             elif line.startswith("+") and rel and os.path.splitext(rel)[1].lower() not in SKIP_EXT and not skipped(rel, args.skip):
                 added.setdefault(rel, []).append(line[1:])
         for rel, lines in added.items():
@@ -264,14 +273,15 @@ def main() -> int:
                     if inside_allowed(line, m.start(), m.end(), args.allow):
                         continue
                     hits += 1
-                    print(f"{rel}:{lineno}: term '{term}': {line.strip()[:160]}")
+                    print(f"{rel}:{lineno}: term '{term}'" + ("" if args.added else f": {line.strip()[:160]}"))
             if not args.no_built_in:
                 for name, pat in shapes.items():
                     for m in pat.finditer(line):
                         if inside_allowed(line, m.start(), m.end(), args.allow):
                             continue
                         hits += 1
-                        print(f"{rel}:{lineno}: {name}: {line.strip()[:160]}")
+                        # Zeus: in --added (the CI gate) the line is not echoed; a hit must not copy a key into the log.
+                        print(f"{rel}:{lineno}: {name}" + ("" if args.added else f": {line.strip()[:160]}"))
     print(f"wall-check: {scanned} files scanned, {len(terms)} terms, {0 if args.no_built_in else len(shapes)} built-in shapes, {hits} hits")
     return 1 if hits else 0
 
