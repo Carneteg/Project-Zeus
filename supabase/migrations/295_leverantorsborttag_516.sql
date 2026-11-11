@@ -1,55 +1,55 @@
--- 293: ta bort deepinfra, nebius, glasser och composio helt ur Zeus (#516).
+-- 295: ta bort deepinfra, nebius, glasser och composio helt ur Zeus (#516).
 -- Ägarbeslut Tobias 2026-11-05: "ta bort deepinfra, nebius, glasser och composio — jag ser inget värde med dem".
 -- DeepInfra och Nebius är redan avstängda i drift (aktiv=false sedan 2026-11-05); detta är själva borttagandet.
 -- Kräver ingenting. Varje borttagen rad kopieras först till återställningstabellen
--- zeus_leverantorsborttag_293, så att rollbacken kan sätta tillbaka exakt det som togs bort —
+-- zeus_leverantorsborttag_295, så att rollbacken kan sätta tillbaka exakt det som togs bort —
 -- inklusive nyckelradernas vault-referenser (själva hemligheterna i vault rörs aldrig).
 -- Växelns anrops- och kostnadshistorik (zeus_vaxel_log) rörs inte. Inställningarna marknadsdata.*
 -- (glasser) lämnas vilande enligt ärendets bedömning. Omkörning är säker: kopian skrivs bara
 -- om tabellen är tom (första körningens före-tillstånd bevaras).
 
 -- ================================================================ 1. återställningskopian
-create table if not exists zeus_leverantorsborttag_293 (
+create table if not exists zeus_leverantorsborttag_295 (
   tabell text primary key,
   rader jsonb not null
 );
-revoke all on zeus_leverantorsborttag_293 from public, anon, authenticated, service_role;
+revoke all on zeus_leverantorsborttag_295 from public, anon, authenticated, service_role;
 
-do $kopia293$
+do $kopia295$
 begin
-  if (select count(*) from zeus_leverantorsborttag_293) > 0 then
+  if (select count(*) from zeus_leverantorsborttag_295) > 0 then
     return; -- omkörning: första körningens före-tillstånd gäller
   end if;
-  insert into zeus_leverantorsborttag_293 (tabell, rader)
+  insert into zeus_leverantorsborttag_295 (tabell, rader)
   select 'zeus_routing', coalesce(jsonb_agg(to_jsonb(r) order by r.klass, r.ordning), '[]'::jsonb)
     from zeus_routing r where r.provider in ('deepinfra', 'nebius');
-  insert into zeus_leverantorsborttag_293 (tabell, rader)
+  insert into zeus_leverantorsborttag_295 (tabell, rader)
   select 'zeus_model_prices', coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
     from zeus_model_prices r where r.provider in ('deepinfra', 'nebius');
-  insert into zeus_leverantorsborttag_293 (tabell, rader)
+  insert into zeus_leverantorsborttag_295 (tabell, rader)
   select 'zeus_model_price_schedule', coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
     from zeus_model_price_schedule r where r.provider in ('deepinfra', 'nebius');
-  insert into zeus_leverantorsborttag_293 (tabell, rader)
+  insert into zeus_leverantorsborttag_295 (tabell, rader)
   select 'zeus_modell_budget', coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
     from zeus_modell_budget r where r.provider in ('deepinfra', 'nebius');
-  insert into zeus_leverantorsborttag_293 (tabell, rader)
+  insert into zeus_leverantorsborttag_295 (tabell, rader)
   select 'zeus_modellanslutningar', coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
     from zeus_modellanslutningar r where r.provider in ('deepinfra', 'nebius');
-  insert into zeus_leverantorsborttag_293 (tabell, rader)
+  insert into zeus_leverantorsborttag_295 (tabell, rader)
   select 'zeus_secrets', coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
     from zeus_secrets r where r.kind in ('deepinfra', 'nebius', 'composio', 'glasser');
-  insert into zeus_leverantorsborttag_293 (tabell, rader)
+  insert into zeus_leverantorsborttag_295 (tabell, rader)
   select 'zeus_providers', coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
     from zeus_providers r where r.id in ('deepinfra', 'nebius');
-  insert into zeus_leverantorsborttag_293 (tabell, rader)
+  insert into zeus_leverantorsborttag_295 (tabell, rader)
   select 'zeus_workspaces', coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'tillatna_leverantorer', w.tillatna_leverantorer)), '[]'::jsonb)
     from zeus_workspaces w where w.tillatna_leverantorer && array['deepinfra', 'nebius']::text[];
   -- Hela ordningsläget (borttaget tätar stegen; rollbacken ska kunna återställa även
   -- de rader som blev kvar, så kopian räcker inte till bara de borttagna).
-  insert into zeus_leverantorsborttag_293 (tabell, rader)
+  insert into zeus_leverantorsborttag_295 (tabell, rader)
   select 'zeus_routing_ordning', coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'ordning', r.ordning)), '[]'::jsonb)
     from zeus_routing r;
-end $kopia293$;
+end $kopia295$;
 
 -- ================================================================ 2. borttaget (barn före föräldrar)
 delete from zeus_routing where provider in ('deepinfra', 'nebius');
@@ -82,7 +82,7 @@ alter table zeus_secrets add constraint zeus_secrets_kind_check
                   'stripe', 'github', 'supabase', 'instantly', 'vercel', 'qodo', 'annan'));
 
 -- ================================================================ 4. självtest
-create or replace function zeus_selftest_leverantorsborttag_293()
+create or replace function zeus_selftest_leverantorsborttag_295()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
@@ -151,17 +151,17 @@ begin
 
   -- 7. Återställningskopian har allt som togs bort plus hela ordningsläget (krävs av rollbacken).
   test := 'återställningskopian innehåller de borttagna raderna och ordningsläget';
-  ok := (select count(*) from zeus_leverantorsborttag_293 where tabell in
+  ok := (select count(*) from zeus_leverantorsborttag_295 where tabell in
            ('zeus_routing', 'zeus_routing_ordning', 'zeus_model_prices', 'zeus_model_price_schedule', 'zeus_modell_budget',
             'zeus_modellanslutningar', 'zeus_secrets', 'zeus_providers', 'zeus_workspaces')) = 9
-    and (select jsonb_array_length(rader) from zeus_leverantorsborttag_293 where tabell = 'zeus_providers') = 2;
+    and (select jsonb_array_length(rader) from zeus_leverantorsborttag_295 where tabell = 'zeus_providers') = 2;
   detalj := case when ok then 'ok' else 'kopian är ofullständig' end; return next;
 
   -- 8. Kopian är inte läsbar för approllerna (den bär nyckelmetadata).
   test := 'återställningskopian är stängd för approller';
-  ok := not has_table_privilege('anon', 'zeus_leverantorsborttag_293', 'select')
-    and not has_table_privilege('authenticated', 'zeus_leverantorsborttag_293', 'select')
-    and not has_table_privilege('service_role', 'zeus_leverantorsborttag_293', 'select');
+  ok := not has_table_privilege('anon', 'zeus_leverantorsborttag_295', 'select')
+    and not has_table_privilege('authenticated', 'zeus_leverantorsborttag_295', 'select')
+    and not has_table_privilege('service_role', 'zeus_leverantorsborttag_295', 'select');
   detalj := case when ok then 'ok' else 'en approll kan läsa kopian' end; return next;
 end $$;
-revoke all on function zeus_selftest_leverantorsborttag_293() from public, anon, authenticated, service_role;
+revoke all on function zeus_selftest_leverantorsborttag_295() from public, anon, authenticated, service_role;
