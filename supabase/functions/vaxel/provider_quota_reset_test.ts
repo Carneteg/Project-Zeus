@@ -3,7 +3,7 @@
 // LICENSES/paperclip-MIT.txt), flyttade från vitest till Deno.test. Resten prövar Växelns koppling.
 import assert from "node:assert/strict";
 import { parseProviderQuotaClockReset, providerRetryAt } from "./provider_quota_reset.ts";
-import { providerErrorText, providerResetAt, TEXT_RESET_MAX_MS } from "./recovery.ts";
+import { providerErrorText, providerResetAt, sameRouteRetryMs, SAME_ROUTE_RETRY_MAX_MS, TEXT_RESET_MAX_MS } from "./recovery.ts";
 
 Deno.test("quota reset text: paperclip's cases read the same here", () => {
   const nov = new Date("2026-11-10T20:06:33.000Z");
@@ -75,4 +75,39 @@ Deno.test("connection recovery: the error text comes from the known shapes only,
   assert.equal(providerErrorText({ error: { message: "  " } }), null);
   assert.equal(providerErrorText({ detail: "d" }), null);
   assert.equal(providerErrorText({ error: { message: "x".repeat(5000) } })!.length, 2000);
+});
+
+Deno.test("same-route retry: a short stated rate limit is waited out once, inside the two-call rule", () => {
+  const now = Date.parse("2026-07-15T20:00:00.000Z");
+  const rate = { error: { type: "rate_limit_error", message: "Too many requests" } };
+  const first = { alreadyRetried: false, attemptsLeft: 1, eligible: true };
+  const h = (v: string) => new Headers({ "retry-after": v });
+  assert.equal(sameRouteRetryMs(429, rate, h("5"), first, now), 5000);
+  assert.equal(sameRouteRetryMs(429, rate, h("30"), first, now), SAME_ROUTE_RETRY_MAX_MS);
+  assert.equal(sameRouteRetryMs(429, rate, h(new Date(now + 12_000).toUTCString()), first, now), 12_000);
+  assert.equal(sameRouteRetryMs(429, rate, h("0"), first, now), 1000);   // "now" is never a tight loop
+  assert.equal(sameRouteRetryMs(429, {}, h("2"), first, now), 2000);
+});
+
+Deno.test("same-route retry: everything else falls back as before", () => {
+  const now = Date.parse("2026-07-15T20:00:00.000Z");
+  const rate = { error: { type: "rate_limit_error" } };
+  const first = { alreadyRetried: false, attemptsLeft: 1, eligible: true };
+  const h = (v: string) => new Headers({ "retry-after": v });
+  assert.equal(sameRouteRetryMs(429, rate, h("31"), first, now), null);             // too long to wait in a request
+  assert.equal(sameRouteRetryMs(429, rate, h("3600"), first, now), null);
+  assert.equal(sameRouteRetryMs(429, rate, new Headers(), first, now), null);        // no stated wait, no guess
+  assert.equal(sameRouteRetryMs(429, rate, h("soon"), first, now), null);
+  assert.equal(sameRouteRetryMs(429, rate, h("-3"), first, now), null);
+  assert.equal(sameRouteRetryMs(429, rate, h(new Date(now - 1000).toUTCString()), first, now), null);
+  // Spent credit or quota: waiting does not help.
+  assert.equal(sameRouteRetryMs(429, { error: { type: "insufficient_quota" } }, h("5"), first, now), null);
+  assert.equal(sameRouteRetryMs(429, { error: { code: "billing_hard_limit" } }, h("5"), first, now), null);
+  assert.equal(sameRouteRetryMs(402, rate, h("5"), first, now), null);
+  // Only 429.
+  for (const status of [400, 401, 403, 404, 422, 500, 502, 503, 529]) assert.equal(sameRouteRetryMs(status, rate, h("5"), first, now), null, String(status));
+  // At most once, only with a call left, and never for single-attempt classes.
+  assert.equal(sameRouteRetryMs(429, rate, h("5"), { ...first, alreadyRetried: true }, now), null);
+  assert.equal(sameRouteRetryMs(429, rate, h("5"), { ...first, attemptsLeft: 0 }, now), null);
+  assert.equal(sameRouteRetryMs(429, rate, h("5"), { ...first, eligible: false }, now), null);
 });

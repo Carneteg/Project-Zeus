@@ -257,6 +257,7 @@ m279=""
 m280=""
 m281=""
 m285=""
+m287=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
@@ -265,6 +266,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "280_providerparallelitet.sql" ]; then m280="$f"; continue; fi
   if [ "$(basename "$f")" = "281_scheduler_fallthrough.sql" ]; then m281="$f"; continue; fi
   if [ "$(basename "$f")" = "285_sjalvtest_budgetgrans.sql" ]; then m285="$f"; continue; fi
+  if [ "$(basename "$f")" = "287_startvag_for_kvitton.sql" ]; then m287="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -578,6 +580,16 @@ if [ -n "$m285" ]; then
   $Q -d "$DB" -f "$DIR/budgetfixtur_katalog_285.sql"
   $Q -d "$DB" -f "$DIR/budgetfixtur_populationer_285.sql"
   applicera "$m285"
+fi
+#287 (startväg för kvittona) kräver 279:s rankning och körs därför efter 279–281, som i drift.
+if [ -n "$m287" ]; then
+  applicera "$m287"
+  # Självtest, tidsgränser med riktig klocka, idempotens, återställning och mutationsprov.
+  u287=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/startvag_287.sql") || { echo "prov 287 misslyckades" >&2; exit 1; }
+  n287=$(printf '%s\n' "$u287" | grep -c ' fångas av fall ' || true)
+  v287=$(grep -cE '^select pg_temp\.mutera287\(' "$DIR/startvag_287.sql")
+  echo "mutationsprov 287: $n287/$v287"
+  if [ "$n287" != "$v287" ]; then echo "mutationsprov 287: $n287 av $v287 mutationer fångades" >&2; exit 1; fi
 fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
