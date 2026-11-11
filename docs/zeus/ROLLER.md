@@ -1,28 +1,57 @@
 # Roller och definition av klart
 
-Ägarbeslut Tobias 2026-11-10. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består.
+Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots enda rollbeskrivning. Rolltexter i andra dokument är historik.
 
-## Roller, inte modeller
+## Vem gör vad (ägarbeslut 2026-11-11)
 
-Reglerna i detta repo gäller roller. Vilken modell som har vilken roll står i Bemanning nedan. Tobias kan byta modell utan att något annat ändras. En modell kan ha flera roller, men den som byggt en ändring får aldrig vara slutgranskare av samma ändring när granskning krävs.
+Tobias ord 2026-11-11, ordagrant:
 
-| Roll | Ansvarar för | Gör aldrig |
+> "Jag tycker att när jag ber dig koda i claude code, så gör du det medans jag ber codex, så gör codex det men granskning skall göras av respektive motpart när det är större jobb men zeus som koordinator skall själv värdera vilken ai modell och leverantör som passar bäst när denne skickar uppdrag"
+
+> "Codex skall äga kön men zeus skall äga uppdagen till assisternerna. Vid större jobb så kvalitetsgranskar claude codex och codex claude"
+
+> "Jag lät kimi titta på ett uppdrag och ge förslag på lösning men den är inte koordinator."
+
+| Vem | Gör | Gör aldrig |
 |---|---|---|
-| Ägare | Ger DRIFT_JA, godkänner kostnader, nycklar och konton, prioriterar idékön, byter bemanning | – |
-| Koordinator | Uppdragskön, #143 och `docs/zeus/LAGE.md`. Ser till att varje uppdrag har en ägare och blir klart. Fördelar arbete mellan roller | Ger DRIFT_JA eller godkänner kostnad åt ägaren |
-| Byggare | Bygger, testar och driver sitt uppdrag hela vägen till klart enligt definitionen nedan | Slutgranskar sin egen ändring, kör drift utan DRIFT_JA |
-| Granskare | Granskar exakt slutversion och rapporterar fynd med allvarlighetsgrad | Bygger eller ändrar den kod den granskar |
+| Tobias, ägare | Sätter mål och budget. Beställer bygge genom att be Claude Code eller Codex. Ger de ja som alltid kräver ägaren: kostnader, nycklar och konton, C-listan och byte av bemanning | – |
+| Zeus, systemet | Koordinator. Äger uppdragen, både dem till modellerna i Växeln och dem till assistenterna. Väljer själv modell och leverantör för det den skickar ut, efter bevis | Markerar overifierat arbete som lyckat. Ändrar sina egna tak och spärrar |
+| Claude Code | Bygger det ägaren ber Claude om. Kvalitetsgranskar Codex större jobb | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe |
+| Codex | Bygger det ägaren ber Codex om. Kvalitetsgranskar Claudes större jobb. Äger kön: #143 och `docs/zeus/LAGE.md` | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe. Delar ut uppdrag till andra |
+| Kimi och andra modeller i chatt | Ger förslag när ägaren ber om det | Har ingen stående roll. Är inte koordinator. Mergar och installerar inget |
+
+Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något annat ändras.
+
+**Större jobb** är allt som ändrar databasen, Växeln, arbetaren eller molnkörningen, och allt med kvalitetsrisk medel eller högre enligt [KVALITET.md](KVALITET.md). Små rättningar och rena textändringar räknas inte dit. Den som har byggt en ändring är aldrig slutgranskare av samma ändring. Granskaren läser exakt slutversion, rapporterar fynd med allvarlighetsgrad och ändrar inte koden den granskar.
+
+**Köägaren** ser till att varje uppdrag i #143 har en ägare och blir klart, för in kvitton i `docs/zeus/LAGE.md` och börjar varje pass med att läsa läget. Rött där går före allt annat. Köägaren fördelar inte arbete. Det gör ägaren, och på sikt Zeus.
+
+**Samma namn, två olika saker.** Claude Code och Codex är assistenter som bygger Zeus. Claude-, OpenAI- och Kimi-modellerna i Växeln är arbetare som Zeus anropar för projektens uppdrag. Vilka modeller som får arbete avgörs av prov, inte av listans ordning. Läget per modell den 11 november står i [åtgärdsplanen](../granskning/ZEUS_ATGARDSPLAN.md).
+
+**Tills uppdragen till assistenterna ligger i Zeus** (steg Ä7 i åtgärdsplanen) gäller: ett uppdrag är det ägaren har bett en assistent om. Assistenten anmäler uppdraget och sitt skrivområde i #143 innan den skriver. En skrivare per fil.
 
 ## Bemanning (ändras endast av ägaren)
 
 | Roll | Nu | Ändrad |
 |---|---|---|
 | Ägare | Tobias | 2026-11-10 |
-| Koordinator | Codex | 2026-11-10 |
-| Byggare | Codex | 2026-11-10 |
-| Granskare | ingen aktiv; granskning frivillig enligt #681 | 2026-11-10 |
+| Koordinator | Zeus, systemet | 2026-11-11 |
+| Köägare | Codex | 2026-11-11 |
+| Byggare | Claude Code eller Codex, den som ägaren ber | 2026-11-11 |
+| Granskare | Den andra av Claude Code och Codex, vid större jobb | 2026-11-11 |
+| Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 
 En roll som saknar bemanning utförs inte. Ta inte en roll du inte har.
+
+## Lågrisk avgörs utan ägarens ja (ägarbeslut 2026-11-11)
+
+Tobias svar 2026-11-11 på frågan hur ändringar ska godkännas: "Zeus avgör lågrisk själv". Alternativets hela text löd: "Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen."
+
+- **Lågrisk** är det som [AUTONOMI.md](AUTONOMI.md) kallar BK-A: ändringar som inte raderar eller skriver över data och inte rör något på C-listan där. Dit hör bland annat arbetsflödena i GitHub, styrdokumenten, nycklar och konton, budgettak, nödstopp, ägarspärrar, RLS och inloggning, larmen i 217 och grindkoden.
+- Byggaren mergar en lågriskändring efter gröna obligatoriska kontroller på exakt version. Ett större jobb mergas först efter den andra assistentens kvalitetsgranskning av samma version.
+- En lågriskmigrering installeras genom driftflödet utan ägarens ja per migrering. Byggaren för in posten i `supabase/migrations/DRIFT_JA.json` enligt [DRIFT.md](DRIFT.md). Drift körs aldrig utanför driftflödet.
+- Allt annat kräver ägarens ja i beslutskön, som förut: BK-B, BK-C, C-listan, destruktiv SQL och kritisk kvalitetsrisk enligt [KVALITET.md](KVALITET.md). Vid tvekan gäller den strängare klassen.
+- Nya tabeller och funktioner som följer samma skyddsmönster som de befintliga räknas som lågrisk. Ändringar i befintliga spärrar, behörigheter eller larm gör det inte.
 
 ## Ett uppdrag, en ägare
 

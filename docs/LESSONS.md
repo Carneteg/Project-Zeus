@@ -1,5 +1,24 @@
 # Lessons ledger
 
+2026-11-11, stillestånd (Claude, granskning och åtgärdsplan): en avstängning utan
+orsak, sluttid och ägare blir ett tyst stillestånd; molnet stod av över ett dygn
+utan larm. Kräv alla tre och visa läget där ägaren ser det. En ändring i två
+delar (databas och Växel) är inte klar förrän båda är i drift. Driftsätt aldrig
+en Växel med nytt urval innan kvittona finns och utan brytare: då når inget anrop
+en leverantör och inget prov kan låsa upp det. Källa: docs/granskning/ZEUS_GRANSKNING.md
+(B01–B04) och docs/granskning/ZEUS_ATGARDSPLAN.md.
+2026-11-11, roller: docs/zeus/ROLLER.md är enda rollbeskrivningen. En modell som
+har fått titta på ett uppdrag är inte bemannad. Läs bemanningen där innan en PR
+öppnas, och följ inte äldre rolltexter i andra dokument. Källa: ägarbeslut
+2026-11-11; #726.
+2026-11-11, underlag: leta i stängda PR:er innan ett styrande dokument förklaras
+saknat; planen från 26 oktober låg i #248. Låt en fristående planerare pröva en
+plans ordning mot koden innan den läggs fram; den fann tre fel i utkastet.
+2026-11-11, självtester: ett nattest som förutsätter driftens läge slår fel när
+läget ändras. "mingles nyckel lästes för aurefold" förutsätter att Aurefold
+saknar egen nyckel (038:1340–1358), och 226 vägrar köra med molnet på
+(279:1301–1313). Avgör om testet eller skyddet är fel innan något rättas.
+
 2026-11-10, projektimport 282: bind fixturrättningar till den installerade
 delegatens källhash, inte bara en historisk migrationsfil. Prova positivt exakt
 utrymme separat från tak-/summanekningar och mutera runtimegrinden så att en
