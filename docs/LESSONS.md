@@ -1,5 +1,24 @@
 # Lessons ledger
 
+2026-11-11, stillestånd (Claude, granskning och åtgärdsplan): en avstängning utan
+orsak, sluttid och ägare blir ett tyst stillestånd; molnet stod av över ett dygn
+utan larm. Kräv alla tre och visa läget där ägaren ser det. En ändring i två
+delar (databas och Växel) är inte klar förrän båda är i drift. Driftsätt aldrig
+en Växel med nytt urval innan kvittona finns och utan brytare: då når inget anrop
+en leverantör och inget prov kan låsa upp det. Källa: docs/granskning/ZEUS_GRANSKNING.md
+(B01–B04) och docs/granskning/ZEUS_ATGARDSPLAN.md.
+2026-11-11, roller: docs/zeus/ROLLER.md är enda rollbeskrivningen. En modell som
+har fått titta på ett uppdrag är inte bemannad. Läs bemanningen där innan en PR
+öppnas, och följ inte äldre rolltexter i andra dokument. Källa: ägarbeslut
+2026-11-11; #726.
+2026-11-11, underlag: leta i stängda PR:er innan ett styrande dokument förklaras
+saknat; planen från 26 oktober låg i #248. Låt en fristående planerare pröva en
+plans ordning mot koden innan den läggs fram; den fann tre fel i utkastet.
+2026-11-11, självtester: ett nattest som förutsätter driftens läge slår fel när
+läget ändras. "mingles nyckel lästes för aurefold" förutsätter att Aurefold
+saknar egen nyckel (038:1340–1358), och 226 vägrar köra med molnet på
+(279:1301–1313). Avgör om testet eller skyddet är fel innan något rättas.
+
 2026-11-10, projektimport 282: bind fixturrättningar till den installerade
 delegatens källhash, inte bara en historisk migrationsfil. Prova positivt exakt
 utrymme separat från tak-/summanekningar och mutera runtimegrinden så att en
@@ -802,6 +821,10 @@ Bevara den försiktiga reservationen och demotera inte nyckeln för ett sådant 
 - PostgREST översätter no_data_found/P0002 till HTTP 500. Verifiera det exakta SQLSTATE-svaret vid negativa HTTP-prov; acceptera aldrig ett godtyckligt 500 som bevis på behörighetsisolering. Katalogprov och lyckade positiva läsningar ersätter inte parameterproven efter det första avslaget.
 - GitHub-repos skapade efter 2026-07-15 använder oföränderliga owner-/repo-ID:n i OIDC-subject. Matcha dokumenterade exakta former mot faktiska signerade claims och bevara separata ID-, workflow-, miljö- och main-grindar. Godkända 401-rökprov är inte bevis för att ett giltigt workflow kan läsa; kräv faktisk positiv OIDC-läsning.
 
+### 2026-11-09 — befolkad dagsbaslinje och senare självtestkontrakt
+
+- Ett självtest som stänger gamla ärenden kan ändå kollidera med dagens signatur:261:s svep skapar avsiktligt högst en dagsrapport även när en tidigare rad är stängd. Isolera signaturen endast inne i befintligt rollbackfall; bevisa tom/öppen/stängd baslinje, samma nattfel före rättning och helradsparitet efter varje körning.
+- En äldre kopierad självtestkropp får inte skriva över senare migrationskontrakt. Bevara269:s beslutade261-anpassning och prova271 både på aktuell261/266 och på hela main-kedjan. DDL-vaktens mutationsloggar hör till uppställningens snapshot, inte till det anropade testets effekter. Ingen borttagen assertion eller budgetändring.
 
 
 ### 2026-11-09 — Separera HTTP-diagnos från behörighetsantagande
@@ -883,3 +906,38 @@ Kontrollera molnkvittot innan en pausad task utlovas kunna återupptas: omgång 
 ### 2026-11-10: prova hela självtestbatchens tid
 
 Fem gröna sviter i en liten provgren är inte ett tidsbevis för en gemensam DO-sats på produktionshistorik.279 stoppades vid serverns120sekunder efter verifierad278. Reproducera med representativ storlek och mät varje hel svit. Paketstyrd delning till separata rollback-anrop bevarar alla assertioner, transaktionsvakter och tidsgränser. Kräv full katalog-/dataparitet efter både misslyckat och godkänt prov. Se279-PERFORMANCE-protokollet; inga historiska migrationer ändrades.
+
+### 2026-11-11 — återuppta äldre självtest-PR mot faktisk drift
+
+En senare migration kan äga fler självtestkroppar än dess huvudfunktion:
+279/280 ändrar226,227,229 och lägger modellbevis i261. Jämför alla berörda
+pg_proc-kroppar och metadata mot verklig drift innan en äldre kopia införs.
+Behåll senare funktioner och historiska regressioner. Versionsvakten ska
+stoppa okänd bas; lägg bara till exakt verifierade kanoniska föreversioner.
+
+
+## 2026-11-08 — Veckofrys och sanningsrättning
+
+Veckan 8–15 november ska Zeus leverera Polymorphic del 1 och rätta drift/tester, inte bygga nya egna funktioner. Håll nya PR till uttrycklig veckopunkt. Bevara historiska migrationer; rätta 255:s testförväntan framåtriktat utan budgetskrivning. Skilj DDL-spår från migrationshistorik och saknad nattlogg från grönt test. Oförändrade riktiga nycklar och isolerade testfixturer gäller även när nattproven är röda. Gemini granskar den faktiskt levererade headen; ingen egen ACK och ingen snävare C-lista före verifierad #645-drift.
+
+## 2026-11-09 — DDL-spår och kroppshash är komponentbevis
+
+Veckopunkt5/#660, Qodo6724414270: kalla inte en saknad migrationsrad bekräftad bokföringslucka innan hela filens lagrade SQL, senare ersättningar, data och ACL stämts av. Skilj MD5(prosrc), MD5(pg_get_functiondef) och filhash. Sex matchande241-kroppar och aktuella eftervillkor bevisar inte historisk DML/ärvda ACL. Behåll oklassificerat tills proveniensen räcker.
+
+Vid avstämning av äldre SQL: jämför avvikande kroppar med senare definitioner på den angivna main-revisionen innan de kallas driftfel.230 har20 originalkroppar och fyra kroppar från237/261/262; också cron-kommandot har senare tillägg. Återinstallera inte äldre SQL för att återställa ett ursprungligt fingeravtryck. Katalog-/cron-konfiguration och historiskt gröna tester bevisar inte aktuell körning eller originalets dataåterfyllning. (2026-11-09, veckopunkt5.)
+
+### 2026-11-09 — roller och historiska bevislänkar
+
+- Jämför övergångsregler med aktuella ägarbeslut, inte bara dokumentets inledning. Rätta vem som samordnar/granskar utan att utöka mandat eller ändra C-listan. Äldre frysta agentpekare ska markeras, inte användas som tillstånd.
+- När ett historiskt dokument flyttas ändras basen för relativa länkar. Behåll arkivkopian orörd och länka läsaren till en verifierad oföränderlig originalversion på rätt plats. Kontrollera varje relativt mål i just den revisionen; en aktuell fil på main bevisar inte ett historiskt länkmål.
+
+2026-11-09, veckopunkt5/229: ta med schema-prefix när CREATE OR REPLACE-kroppar
+söks i senare källor.252 deklarerar självtestet som public.zeus_selftest_byggorder_budget_229;
+en parser som bara söker oprefixat namn missar korrekt match. Jämför också
+uttryckliga rollvillkor separat från hela historiska ACL-kedjan.
+
+2026-11-09, veckopunkt5/228: räkna inte DO-blockens dynamiska omskrivningar som
+fullständigt jämförda CREATE OR REPLACE-kroppar. Märk separat vad som bara har
+markör-/fingeravtrycksbevis; identiska kroppar i228/230 bevisar inte vilken
+fil som installerades.245:s korta253-omslag är inte hela självtestet; jämför
+också fore253-kroppen, som matchar252, innan någon testförlust påstås.

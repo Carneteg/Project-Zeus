@@ -395,6 +395,9 @@ Kostnad Codex/CI/granskning okänd; inga nya betalda modellprov i kodpasset.
 
 Tobias godkände ägar-/maskinvägen för kontrollkvitton. Codex ensam skrivägare på `codex/scoped-drift-readback`, bas main577ebd7; den tidigare valideringsgrenen bevaras. Migration267, fast kvitto-RPC, OIDC-mäklare för ett bundet GitHub-main-workflow, klientskript och UI för båda Kommandobryggorna har byggts. Inga befintliga ägarspärrar eller tabellrättigheter ändras. Maskinidentiteten får bara en begränsad HTTP-läsrätt; mäklarens befintliga servernyckel stannar internt. Ingen kostnad för modell-API, ingen nyckel/produktion/aktivering. Oberoende review, Supabase-gren och ordinarie C-listad leveransgrind återstår. Spec: `docs/specs/DRIFT-LASKVITTO.md`. GitHub-identiteten Carneteg och commit-identitet tobias.carneteg@gmail.com har verifierats mot bekräftat OWNER-medlemskap i Vercel-teamet via anslutna verktyg före eventuell commit/push.
 
+### 2026-11-09 — Veckopunkt4, nattens261-fixtur i befintliga673
+
+Root ensam skrivägare enligt #143/6730848410, från51a3f7c7; normal main-integration bevarar269/270/272. Ny faktisk natt156loggar:144gröna/12röda, ursprungliga154142gröna,266/267nya gröna.255-försämringen hör till268/#660.261:s fall11 reproduceras lokalt15/16 med tidigare dagsrapport; uppställningen isoleras i rollback, alla16 fall bevaras och269:s senare kontrakt kvarstår villkorat. Ursprungliga271-funktioner/152fall är oförändrade;11sviter/168fall provas plus tom/öppen/stängd dagsbaslinje och gamla-fixturmutationer före/efter269. Inga runtimefunktioner, gamla migrationer, nycklar, budgetgränser eller produktion ändras. Lokalt Postgres16 är en nätisolerad kastbar Docker-databas, inte en Supabase-gren och ingen återstart av avbruten kostnadsåtgärd.198 Python-tester och build-check godkända; full lokal kedja/nyCI/Gemini ska kvitteras separat. Inga nya modelluppdrag; chatt/CI-kostnad okänd.
 9nov, Codex: Kimi-startväg, scope #143/6733261171; isolerade prov, ej drift/ACK.
 
 
@@ -435,3 +438,23 @@ Zeus befintliga gränssnitt. Ingen ny publiceringsautomation eller API-start.
 Arbetsstatus, säkra händelsetexter och begränsad historik provas i klient och
 riktig Chromium med fejkad Supabase; ingen DB-, budget- eller schemaändring.
 Sluthead, obligatorisk CI och faktisk Vercel-publicering kvitteras i #143.
+
+### 2026-11-11 — återuppta673 på samma gren
+
+Tobias återupptar673 och bekräftar separat DRIFT_JA för703/282. Root är ensam
+byggare; normal mainintegration med b221c01 bevarar alla senare prov och
+roller enligt681. Åtta kvarvarande fixturrättningar provas med elva sviter/
+168fall;226/227/229 från279/280 ändras inte. Inget271-drift-ja eller ny
+betald provgren antas. Produktionsläsning, katalog-/återställningsprov och
+fyra faktiska städvägsfelinjiceringar kvitteras i PR-underlaget/#143. Full
+CI och senare nativeprov hålls separata från lokal Postgres med stubbar.
+
+### 2026-11-09 — Veckopunkt5, Codex rättar för stark migrationsklassning
+
+Skrivägare root enligt #143/6729354763 på befintliga660. Endast dokumentationsrättning: alla fem larm provisoriska/ej klassificerade, data/ACL/SQL-luckor per rad. Skrivskyddad241-jämförelse gav sex identiska prosrc-kroppar, observerade revoke-/dataeftervillkor och sju DDL-spår men ingen lagrad original-SQL. Ingen funktion, självtest, nyckel, budget, migration eller provgren ändrad/körd. Tidigare Gemini på2a00dc7 gäller inte ny head; öppet provgrens-High i6724414270 och publish-fel kvarstår. Kostnad okänd, inga betalda modellprov.
+
+### 2026-11-09 — Veckopunkt5, komponentbevis för230
+
+Root ensam skrivägare enligt #143/6730105084, bas660/de508040 och main3efbfd2. Skrivskyddad katalogjämförelse:20 av24 kroppar matchar230, fyra matchar senare237/261/262, samtliga med MD5/SHA256/byteantal och rätt deklaration. Aktuella ACL/triggers/vymetadata/cron/check-villkor lästa;37 DDL-spår, men lagrad original-SQL och historiska återfyllningsdata saknas. Rapport+referenser och denna lärdom är enda egna diffen.230 behålls provisorisk. Inga applikationsfunktioner/självtester/planer körda i produktion, inga schema-/budget-/nyckeländringar eller kostnadsåterförsök. Ny head kräver egen CI och faktisk Gemini; ingen egen ACK/merge. Chatt/CI-kostnad okänd, inga nya modelluppdrag.
+
+9nov/660:228/245 #143/6732903792;28 kroppar,119 ACL; CI/Gemini/kostnad okända.

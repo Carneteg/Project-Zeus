@@ -5,6 +5,11 @@
     "citat": "det är okej att den inte väntar på mig",
     "kalla": "Tobias om #596: repot är privat utan required reviewers, så en körning väntar inte på ett godkännande i GitHub. Gäller hela listan."
   },
+  "lagrisk_utan_agarens_ja": {
+    "datum": "2026-11-11",
+    "citat": "Zeus avgör lågrisk själv",
+    "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
+  },
   "migrationer": {
     "237": {
       "datum": "2026-11-06",
@@ -173,6 +178,26 @@
       "fortydligande": "ja, 696",
       "kalla": "Tobias i aktuell Codex-chatt, uttrycklig merge-/driftorder och därefter direkt bekräftelse att #698 avsåg #696 (Cockpit-kontrollen med SQL277). Ordagranna två chattsvar. Hashen hade redovisats i föregående beslutsunderlag och är oförändrad på den godkända PR:en. Orderkvitto #143/6782192279. Normal integration av aktuell main, grön slut-CI och ordinarie torrkörning, efterprov, lagrad hash och advisors före slutkvitto. Inga nycklar, budgetar, historiska nej, incidentåterstarter eller andra migrationer godkänns.",
       "sql_sha256": "43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79"
+    },
+    "282": {
+      "datum": "2026-11-11",
+      "citat": "703 har mitt separata drift_ja",
+      "kalla": "Tobias bekräftar separat driftgodkännande för #703 i aktuell Codex-chatt. Detta är hans ordagranna nya bekräftelse; inget tidigare QA-ja omtolkas och inget okänt tidigare beslutsdatum fabriceras. Oförändrad SQL på main, ursprungligt native-/rollbackkvitto #703/6760797171; produktionstorrkörning, efterprov, lagrad hash och advisors återstår före installationskvitto. Aktuellt uppdrag återupptar673; ingen282-installation påstås av registreringen.",
+      "sql_sha256": "fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150"
+    },
+    "271": {
+      "datum": "2026-11-11",
+      "citat": "ja till provgrenen.\nMerga och produktionsinstallation. Codex utför- Godkännt merge av 673 och drift ja för SQL271 med nämnd hash",
+      "kalla": "Tobias i aktuell Codex-chatt. Uttrycklig merge-/produktionsorder efter nativeprov #143/6790409230; beslutskvitto #143/6790443914. Nämnd hash är fullständigt redovisad SHA256 nedan. Oförändrad SQL; ordinarie main-, torrkörnings-, efterprovs-, hash- och advisorgrindar består. Ingen annan migration eller kostnad godkänns.",
+      "sql_sha256": "ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e",
+      "rollback_query_sha256": "37c7df6170d0d48e36add509dddd6cf5b2324babca2076f78f2e7255f7beafb7"
+    },
+    "268": {
+      "datum": "2026-11-11",
+      "citat": "godkänenr sql 273\nkan vi merga och driftsätta 726, 730 och 731?",
+      "kalla": "Tobias aktuella uttryckliga merge-/driftorder för PR726. Avgränsad till oförändrad SQL268 med SHA256 nedan; inte ett ja till ändrad SQL eller till att kringgå native-, motpartsgransknings-, main-, CI- eller driftgrindar. SQL273-delen gäller endast återskapande i provgren, aldrig produktion. Native268 och återställning är verifierade, granskning/slut-CI kvarstår; ingen installation påstås. Kvitto #143/6795547249.",
+      "sql_sha256": "0cd26cfc89cf463797965fa5e98707e060e99a14754fccbb239c8f1e98c153ec",
+      "rollback_query_sha256": "ef6b00658c88de038d813621499e174cc933aa813ac9847cded32cc243b569b9"
     }
   },
   "readback_environment_audit": {

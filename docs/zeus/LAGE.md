@@ -1,5 +1,89 @@
 # Läget och planen för Zeus
 
+## #731 mergad, #726 nativeprovat; #730/285/271 väntar på QA-beroenden — 2026-11-11
+
+Tobias aktuella order gäller merge/drift av #726, #730 och #731 och uttryckligt ja
+att återskapa 273 endast i provgrenen. #731 är mergad som 0b196f48 efter Codex
+läsgranskning på 880404fb och fyra gröna kodjobb. Bara dokumentation; ingen SQL.
+
+#726 synkas med main utan ändrade SQL-bytes för 268. SHA256
+`0cd26cfc89cf463797965fa5e98707e060e99a14754fccbb239c8f1e98c153ec`.
+Verkligt Supabase-prov: 5000 godkänns; 2500/10000 nekas. Gamla 255-fixturen är
+röd vid 5000. Omkörning, stängd app-ACL, explicit katalogåterställning och
+alla public/vault-raders paritet är gröna. [Underlag](../reviews/NATIVE-268-2026-11-11.md).
+Ett beroendefynd avfärdas med körd verklig parser:268 kräver redan 255 genom
+SQL-spärrens feltext; ingen header-/SQL-rättning behövs. Hashbundet 268-ja
+registrerat från Tobias aktuella order. Slut-CI och Claude Codes granskning
+av det nya integrationsheadet återstår före merge/drift.
+
+Provgrenen 35b7a9bb-0562-4c3e-9653-090a6e68985c är borttagen och list_branches
+visar bara main. Native 268 är ett separat oberoende prov på befintliga 255;
+229 återuppbyggdes inte via någon annan väg. **0 nya nativefall för 284/285/271.**
+Automatisk godkännandegranskning avvisade befintliga 229 två gånger även efter
+verifierad isolering/beroendekedja. Ditt 273-ja godtogs inte som ett 229-ja.
+Codex behöver Tobias uttryckliga ja till hela versionsbundna beroendepaketet
+för att undvika en ny fråga för varje redan befintlig QA-migration.
+
+#730:s284 är kritisk/C-listad och återstår som nativeprov/återställning,
+giltigt driftbeslut påmain och ordinarie grind. Tobias aktuella order gäller
+730:s oförändrade SQL; ingen ny 273-produktionsinstallation är beställd.
+271/285-uppdraget kvarstår enligt #143/6795356851; SQL 285 är lokalt grön med
+SHA256 f0248a44a974d453f0ced4a65727216b50863274d22f64a5e62c20a3e7aaeb5d,
+men native och Claude-granskning återstår. Ingen produktionsinstallation
+utförd i detta pass. Molnet och budgeten ändras inte.
+
+## #673 mergad; SQL271 stoppad före installation — 2026-11-11
+
+#673 mergad som `5bbf41b9554738a904f7a55d706a69f58c037eac` efter grön CI på
+sluthead `c50b9d7`. Tobias hashbundna DRIFT_JA 271 finns på main och gäller
+oförändrad SQL-SHA256 `ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e`.
+**271 är inte installerad.** Torrkörningen stoppade i den befintliga 229-sviten:
+25/26; test **280: budgetbrist stoppas öppet och eget val respekterar modellens
+månadstak**, detalj **280: monthly model cap was bypassed by own choice**.
+Ingen apply anropad och inga tester ändrade. Alla åtta föredefinitioner
+återlästa oförändrade. [Stoppkvitto](../reviews/MIGRATION-271-STOPP-2026-11-11.md).
+Codex äger kvarvarande 271-installation. Nästa steg är att klarlägga den
+befintliga 280-test-/dataskillnaden; 271 ändrar inte 229. Inget nytt drift-ja
+för oförändrad 271 efterfrågas. En eventuell ändrad SQL kräver eget nytt beslut.
+
+## #673: nativeprov klart, merge och drift271 godkända — 2026-11-11
+
+Tobias har uttryckligen godkänt merge av #673 och produktionsinstallation
+av SQL271 med SHA256 `ca6239c1177d6e532d0dad6f309e64eb57d664e5b5806069b29894ebc685472e`.
+Beslutet är registrerat i DRIFT_JA.json och [#143/6790443914](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6790443914).
+Supabase-nativeprovet på oförändrad SQL gav168/168, katalog-/idempotensprov,
+sex lärandepopulationer/tre mutationer och tre incidentpopulationer gröna.
+Alla provgrenar är borttagna. [Provkvitto](../reviews/NATIVE-271-2026-11-11.md).
+Codex slutför grön CI på nytt dokumentations-/beslutshead, merge och därefter
+ordinarie torrkörning/install/efterprov/advisors.271 är ännu inte installerad
+vid denna anteckning. SQL282 omfattas inte av detta pass.
+
+## Återupptagen #673 och bekräftat DRIFT_JA för282 — 2026-11-11
+
+Tobias har bekräftat separat DRIFT_JA för #703/SQL282 med orden
+"703 har mitt separata drift_ja". Oförändrad SQL-hash
+`fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150`
+binds till den nya bekräftelsen i DRIFT_JA.json; tidigare QA-ja omtolkas inte.
+282 är inte installerad enligt färsk ledgerläsning. Inget282-driftpass startas
+av denna registrering; ordinarie torrkörning/efterprov/hash/advisors återstår.
+
+#673 är återöppnad på samma bevarade gren. Codex bygger ensam, med main
+b221c01 som bas, intern verifiering enligt681. De gamla226/227/229-kopiorna
+tas ur migrationskandidaten eftersom279/280 redan äger de aktuella gröna
+versionerna. Åtta andra fixturrättningar kvarstår; samtliga elva sviter/168
+kontrollfall provas fortsatt. Ingen runtimefunktion, timeout, budget,
+nyckel, behörighet eller verklig historik ändras av installationen.
+Inget DRIFT_JA för271 antas av återupptagandet. Aktuell fullCI, verkligt
+isolerat Supabase-prov och återställningskvitto krävs före slutligt införande.
+En tidigare avbruten kostnadsåtgärd återstartas inte utan nytt giltigt mandat.
+
+Nattens120s-avbrott i46289 är en separat observerad blockerare. Lokal
+diagnos nådde99sviter/735fall vid120s men är inte en produktionsorsak eller
+grön natt. Detta fixturpass påstår inte att hela nattens tidsproblem är löst.
+#697:s senare schema26 och manuella27 är faktiskt verifierade i
+[#143/6787611387](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6787611387);
+00:07-anteckningen nedan är tidigare ögonblicksbild, inte en kvarstående pulsblockerare.
+
 ## #723, #697 och #696 mergade; SQL 277 i drift — 2026-11-11
 
 Tobias uttryckliga merge-/driftorder och förtydligande "ja, 696" är utförda:
