@@ -7,7 +7,10 @@
 --
 -- Zeus mergar en självbyggd PR (211) utan ägarens klick bara när allt håller:
 --   databasen (zeus_automerge_hinder, prövas igen i samma transaktion som beslutet):
---     nödstoppet av; ett aktivt mandat för merge (zeus_mandat_aktivt('merge'), som bara Tobias sätter och återkallar);
+--     nödstoppet av; ett aktivt mandat med BÅDE åtgärden automerge och merge (zeus_automerge_mandat(), som bara
+--     Tobias sätter och återkallar). Rutinmandatet från 253 har merge men inte automerge, så det räcker inte: inget
+--     mergas automatiskt förrän Tobias ger ett nytt mandat med automerge (granskningen 2026-11-11 av driften: mandat 1
+--     har merge sedan 2026-11-07);
 --     auto-merge inte pausad; en i taget; frågan är en väntande merge_pr från självbygget; ordern hör till Zeus egen
 --     cell och granskas; ingen skyddsregel (F36) har slagit till för ordern.
 --   beslutet (zeus_automerge_besluta):
@@ -69,6 +72,39 @@ begin
   execute format('alter table zeus_sjalvandring add constraint zeus_sjalvandring_vad_check check (vad in (%s))',
                  (select string_agg(quote_literal(v), ', ' order by n) from unnest(v_vals) with ordinality as y(v, n)));
 end $vad$;
+
+-- Åtgärden automerge i mandatet (253), till de åtgärder som finns när 286 körs (som vad-villkoret ovan).
+do $atgard$
+declare
+  v_def text;
+  v_vals text[];
+begin
+  select pg_get_constraintdef(c.oid) into v_def
+    from pg_constraint c where c.conname = 'zeus_mandat_atgarder_check' and c.conrelid = 'zeus_mandat'::regclass;
+  select array_agg(m[1] order by n) into v_vals
+    from regexp_matches(coalesce(v_def, ''), '''([a-z_]+)''', 'g') with ordinality as x(m, n);
+  if coalesce(array_length(v_vals, 1), 0) < 5 or not ('merge' = any (v_vals)) then
+    raise exception '286: zeus_mandat_atgarder_check har oväntad form: %', v_def;
+  end if;
+  if 'automerge' = any (v_vals) then
+    return;
+  end if;
+  v_vals := v_vals || 'automerge'::text;
+  execute 'alter table zeus_mandat drop constraint zeus_mandat_atgarder_check';
+  execute format('alter table zeus_mandat add constraint zeus_mandat_atgarder_check check (cardinality(atgarder) >= 1 '
+                 || 'and atgarder <@ array[%s]::text[])',
+                 (select string_agg(quote_literal(v), ', ' order by n) from unnest(v_vals) with ordinality as y(v, n)));
+end $atgard$;
+
+-- Mandatet för auto-merge: det senaste giltiga mandatet med både automerge och merge (merge behövs för 253:s
+-- leveranskvitto). Rutinmandatet (bara merge) räcker inte.
+create or replace function zeus_automerge_mandat()
+returns bigint language sql stable security definer set search_path = public as $$
+  select m.id from zeus_mandat m
+   where zeus_mandat_giltigt(m.id, 'automerge') and zeus_mandat_giltigt(m.id, 'merge')
+   order by m.id desc limit 1
+$$;
+revoke all on function zeus_automerge_mandat() from public, anon, authenticated, service_role;
 
 insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster, enhet, beskrivning) values
   ('automerge.max_risk', '"lag"', '"lag"', 'text', null, null, '^(lag|medel|hog)$', null,
@@ -159,8 +195,8 @@ begin
   if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
     return 'nödstoppet är på';
   end if;
-  if zeus_mandat_aktivt('merge') is null then
-    return 'inget aktivt mandat för merge (Tobias sätter det med zeus_mandat_satt)';
+  if zeus_automerge_mandat() is null then
+    return 'inget aktivt mandat för automerge (Tobias sätter det med zeus_mandat_satt; rutinmandatet räcker inte)';
   end if;
   p := zeus_automerge_paus();
   if p.id is not null then
@@ -239,7 +275,7 @@ begin
   end if;
   p := zeus_automerge_paus();
   return jsonb_build_object(
-    'mandat', zeus_mandat_aktivt('merge'),
+    'mandat', zeus_automerge_mandat(),
     'max_risk', zeus_automerge_max_risk(),
     'nodstopp', coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false),
     'pausad', p.id is not null, 'paus_pr', p.pr_nummer,
@@ -315,7 +351,7 @@ begin
   if p_gren is null or p_gren !~ ('^zeus/s-' || left(o.id::text, 8) || '-[1-9][0-9]{0,19}$') then
     raise exception 'zeus_spärr: auto-merge nekas: grenen hör inte till ordern';
   end if;
-  v_mandat := zeus_mandat_aktivt('merge');
+  v_mandat := zeus_automerge_mandat();
   -- Leveranskvittot (253): mandatet, grön CI och tom C-lista för exakt headen. Leverantörerna är spårbarhet.
   v_kvitto := zeus_leveranskvitto_registrera(jsonb_build_object(
     'repo', 'Carneteg/Project-Zeus', 'pr_nummer', a.pr_nummer, 'head_sha', p_head, 'atgard', 'merge',
@@ -703,6 +739,10 @@ begin
     update zeus_automerge set status = 'atergang' where status = 'beslutad';
     perform set_config('zeus.mandat_fn', '1', true);
     update zeus_mandat set aterkallad_at = now(), aterkallad_skal = 'självtest 286' where aterkallad_at is null;
+    -- Som rutinmandatet i drift (253): merge men inte automerge. Det får aldrig räcka.
+    insert into zeus_mandat (namn, atgarder, kontroller, policy_version, beslut_ref, skapad_av)
+    values ('Självtest 286 rutin', array['merge', 'migration_icke_destruktiv', 'edge_deploy', 'omstart', 'modellbyte'],
+            array['ci'], 'prov-286', 'Självtest 286, som rutinmandatet, rullas tillbaka.', 'självtest');
     perform set_config('zeus.mandat_fn', '', true);
     select kand ->> 'leverantor', kand ->> 'modell' into bl, bm
       from jsonb_array_elements(zeus_modell_forslag('koda-liten') -> 'kandidater') kand limit 1;
@@ -721,7 +761,7 @@ begin
     q := (zeus_sjalv_granskad(o, 4851, sha1, 'Selftest 286: granskaren godkände och CI är grön.') ->> 'fraga')::uuid;
     g1 := 'zeus/s-' || left(o::text, 8) || '-42';
 
-    -- 0. Utan mandat för merge: hinder, och inget beslut.
+    -- 0. Med bara rutinmandatet (merge utan automerge): hinder, och inget beslut.
     msg := null;
     if coalesce(zeus_automerge_hinder(q), '') not like 'inget aktivt mandat%' then
       msg := 'utan mandat: ' || coalesce(zeus_automerge_hinder(q), 'inget hinder');
@@ -732,13 +772,13 @@ begin
     exception when others then
       if sqlerrm not like '%inget aktivt mandat%' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
     end;
-    test := 'utan aktivt mandat för merge: hinder, inget beslut (inget aktiveras utan Tobias mandat)';
+    test := 'bara rutinmandatet (merge utan automerge): hinder, inget beslut (inget aktiveras utan Tobias nya mandat)';
     ok := msg is null; detalj := msg; return next;
 
     perform set_config('request.jwt.claims', '', true);
     perform set_config('zeus.mandat_fn', '1', true);
     insert into zeus_mandat (namn, atgarder, kontroller, policy_version, beslut_ref, skapad_av)
-    values ('Självtest 286', array['merge'], array['ci'], 'prov-286', 'Självtest 286, rullas tillbaka.', 'självtest')
+    values ('Självtest 286', array['merge', 'automerge'], array['ci'], 'prov-286', 'Självtest 286, rullas tillbaka.', 'självtest')
     returning id into v_mandat;
     perform set_config('zeus.mandat_fn', '', true);
     perform set_config('request.jwt.claims', agent_claims, true);

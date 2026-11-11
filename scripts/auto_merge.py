@@ -7,7 +7,8 @@ håller. Annars görs ingenting, orsaken skrivs i körningens logg och frågan s
 Villkoren, i den ordning de prövas:
 
   databasen   zeus_automerge_kandidater() (286) ger hindret för varje väntande merge_pr-fråga från självbygget:
-              nödstoppet av, ett aktivt mandat för merge (zeus_mandat, som bara Tobias sätter och återkallar),
+              nödstoppet av, ett aktivt mandat med automerge och merge (zeus_mandat, som bara Tobias sätter och återkallar;
+              rutinmandatet från 253 har bara merge och räcker inte),
               auto-merge inte pausad, en i taget, ordern i Zeus egen cell och granskas, ingen skyddsregel (F36).
               zeus_automerge_besluta prövar samma hinder igen i samma transaktion som beslutet.
   PR:en       öppen, mot main, i Zeus eget repo (ingen fork), på självbyggets gren för just ordern.
