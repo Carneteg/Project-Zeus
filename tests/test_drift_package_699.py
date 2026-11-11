@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 from unittest.mock import patch
 
 from scripts import zeus_drift_godkand as z
@@ -216,7 +217,21 @@ class Package699(unittest.TestCase):
                          {'zeus_selftest_drift_scheduler_278': 12})
 
     def test_budget_fixture_285_runs_all_26_cases_and_preserves_approved_271(self):
-        plan = z.forbered(['285'])[0]
+        # Paketets koppling prövas oavsett om 285 redan hunnit i drift: förbered
+        # stannar annars på att numret står under i_drift i STATUS.json.
+        status = json.loads((ROOT / 'supabase/migrations/STATUS.json').read_text(encoding='utf-8'))
+        status['i_drift'] = [n for n in status.get('i_drift') or [] if n != '285']
+        status['ej_i_drift'] = sorted(set(status.get('ej_i_drift') or []) | {'285'})
+        # 285 står med byggarens lågriskpost, men filen ersätter befintliga självtester och kör dynamisk
+        # SQL. Lågriskgrinden (#555) släpper därför inte igenom den: utan Tobias eget ja körs inget.
+        # (Skälet beror på hur mycket historik utcheckningen har; att den stoppar gör det inte.)
+        self.assertIn('285', z.lagrisk_nummer(ROOT))
+        with self.assertRaises(z.Stopp):
+            z.forbered(['285'], status=status)
+        # Paketets koppling prövas som när Tobias eget ja gäller, alltså utan lågriskgrinden.
+        with mock.patch.object(z, 'lagrisk_nummer', return_value=set()):
+            plan = z.forbered(['285'], status=status)[0]
+        self.assertFalse(plan['lagrisk'])
         self.assertEqual(plan['kraver'], ['280'])
         self.assertEqual(plan['sjalvtester'], ['zeus_selftest_drift_budget_285'])
         self.assertEqual(plan['antal'], {'zeus_selftest_drift_budget_285': 26})

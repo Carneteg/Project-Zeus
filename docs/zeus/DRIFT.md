@@ -8,7 +8,7 @@ okej att den inte väntar på mig". Workflow: `.github/workflows/zeus-drift-godk
 **Så körs det:** Claude startar workflowet med numret (Actions → Zeus drift efter godkännande → Run workflow,
 `migration` = `NNN` eller `NNN,MMM`). Ingen människa trycker på något: körningen väntar inte på ett godkännande.
 
-Ingen automatisk klassning. Grindarna är fyra:
+Tobias egna ja klassas inte automatiskt. Byggarens lågriskpost prövas också av klassaren (se Lågrisk nedan). Grindarna är fyra:
 1. **Listan:** numret står i `supabase/migrations/DRIFT_JA.json`, med Tobias citat och datum. `forbered` vägrar
    ett nummer som inte står där, och `kor` läser listan igen från samma checkout (`github.sha`). Filen ligger under
    `supabase/migrations/`, så den är C-listad och bara Tobias ändrar den. Det är "Tobias ja per migration" i repot.
@@ -16,6 +16,8 @@ Ingen automatisk klassning. Grindarna är fyra:
    [ROLLER.md](ROLLER.md)) för byggaren själv in posten, med datum, det citatet och som källa PR:en och, för ett
    större jobb, granskarens kvitto. En PR som bara för in en sådan post och raden i `STATUS.json` räknas som
    lågrisk. Migrationer på C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver som förut Tobias eget ja.
+   En lågriskpost har citatet "Zeus avgör lågrisk själv", måste ha `sql_sha256` och körs bara om klassaren säger
+   BK-A (se [Lågrisk: klassaren som extra grind](#lågrisk-klassaren-som-extra-grind-555)).
    Listan har nu 237, 243, 247, 248, 249, 250, 251, 252 och 253, med Tobias ja i chatten 2026-11-06 (för 237, 247,
    248 och 250 återgivet av koordinatorn). Fältet `beslut_utan_vantan` bär beslutet från 2026-11-07 att en körning
    inte väntar på ett godkännande i GitHub.
@@ -27,6 +29,74 @@ Ingen automatisk klassning. Grindarna är fyra:
 körningen som ett incidentärende, men stoppar den inte (se nedan). Flödet är det
 i [SAMARBETE.md](../SAMARBETE.md), "Drift av migrationer från 2026-11-04". Kvittot följer
 [DRIFTKVITTO.md](../DRIFTKVITTO.md).
+
+## Lågrisk: klassaren som extra grind (#555)
+
+Ägarbeslutet 2026-11-11 låter byggaren föra in posten för en lågriskmigrering (BK-A). Den statiska klassaren
+`scripts/drift_klassa.py` (från #555) är en extra grind för just de posterna. Det finns fortfarande bara en väg
+till drift: det här workflowet. #555:s eget workflow, som körde mergade migrationer utan någon post, finns inte.
+
+En post räknas som byggarens lågriskpost när citatet är "Zeus avgör lågrisk själv". Då gäller, i `forbered` och
+igen i `kor`:
+
+1. Posten har `sql_sha256` för exakt filen. Annars körs inget.
+2. Commiten som förde in filen på mains första-förälder-kedja hittas, och dess förälder finns. Utcheckningen har
+   hela historiken (`fetch-depth: 0`); en grund utcheckning stoppar.
+3. Den commiten ändrar inte grindens filer (klassaren, `scripts/zeus_drift_godkand.py`, workflowet och
+   `.github/CODEOWNERS`) och ingen annan befintlig migrationsfil. `STATUS.json`, `DRIFT_JA.json` och `CHECKSUMS*`
+   får ändras. Filen har inte ändrats efter att den kom in, och numret är högre än alla migrationsfiler i
+   föräldern.
+4. Filen skapar bara nytt. Inget objekt som filen skapar (även med `create or replace`), ändrar, tar bort eller
+   sätter rättigheter på får stå i någon migrationsfil hos föräldern. Detta prövas av grinden från main-HEAD,
+   oberoende av klassarens version och av objektens namn (Codex NACK på c633969: en ersatt kvalitetsgrind).
+   Grinden läser filen med en egen SQL-lexer (Codex NACK på 0c39d1d): kommentarer, även nästlade, skiljer tokens
+   åt, strängar och citerade namn läses som i Postgres och dollar-kroppar lexas som SQL. Det som inte går att
+   inventera säkert stoppar: dynamisk SQL (`execute`), ett annat schema, en oavslutad kommentar eller sträng, och
+   DDL-former utanför listan.
+5. Klassaren och migrationshistoriken tas från föräldern, inte från main-HEAD, och klassaren säger BK-A. Klassaren
+   räknar dessutom ersättning av en befintlig grindfunktion (kvalitet, mandat, leverans, merge, ägarbeslut, drift,
+   självändring, nödstopp) som hård C.
+6. I `kor`, före torrkörningen: inget som klassaren kallar nytt eller som filen skapar (tabeller, vyer och
+   funktioner) finns redan i drift.
+
+Allt annat stoppar före torrkörningen, och då krävs Tobias eget ja i `DRIFT_JA.json`. Klassaren är medvetet
+strängare än definitionen av lågrisk i [ROLLER.md](ROLLER.md): den godkänner bara satsformer den känner igen
+(standardnej), så de flesta äldre migrationer skulle kräva Tobias ja (`python3 scripts/drift_klassa.py --alla`).
+Reglerna står i klassarens dokumentation överst i `scripts/drift_klassa.py`. Kvittot och kvitto-PR:en säger att
+det var en lågriskpost och inte Tobias eget ja. Markören `zeus.drift_ja` är oförändrad.
+
+I en PR som ändrar `supabase/migrations/**` visar `.github/workflows/zeus-drift-lint.yml` (`scripts/drift_lint.py`)
+om klassaren skulle godta filen och hur den kan skrivas om. Klassaren och lint-skriptet tas från PR:ens bas-sha och
+körs med `python3 -I`; PR:ens utcheckning läses bara som data. Det är bara information och stoppar aldrig en merge.
+
+## Mall för nya migrationer
+
+En ny migration blir BK-A när den följer de här reglerna:
+
+1. **Security definer:** `set search_path = public, pg_temp`. Direkt efter `create function` står
+   `revoke all on function <namn>(<typer>) from public, anon, authenticated;`, med samma signatur.
+   - En intern funktion får grant bara till `service_role`.
+   - En funktion för ägaren får `grant execute … to authenticated` bara om första satsen är
+     `if not public.is_admin() then raise exception '…'; end if;`. Då stängs den bara för public och anon.
+2. **Självtest:**
+   - funktionen heter `zeus_selftest_*` och returnerar `table (test text, ok boolean, detalj text)`;
+   - alla skrivningar, och `set_config('request.jwt.claims', …, true)`, står i ett inre `begin … exception`-block
+     som är rak kod och slutar med `raise exception 'zeus_selftest_rollback';`;
+   - funktionen stängs med `revoke all … from public, anon, authenticated, service_role` och har ingen grant;
+   - migrationen anropar den aldrig själv;
+   - testet läser inte tabelldata in i variabler eller utdata, utom ur tabeller som filen själv skapar.
+3. **Ingen `delete` i funktionskroppar.** Markera raden i stället, till exempel `status = 'arkiverad'`.
+4. **`zeus_installningar`:**
+   - nya rader läggs till med `insert … (…, nyckel, …) values (…)` och `on conflict (nyckel) do nothing`, med en
+     ny nyckel som ensam strängliteral och utan ord som rör tak, budget, kostnad, nödstopp eller rättigheter;
+   - en rad som samma fil lägger in får uppdateras med `where nyckel = '<nyckel>'`. Befintliga inställningar ändras
+     aldrig av en BK-A-migration.
+5. **Vyer:** `with (security_invoker = true)`.
+6. **Policyer:** `to authenticated using (public.is_admin())`, utan or och utan true.
+7. **Skrivningar vid installationen** bara i nya tabeller som filen skapar. Triggers bara på dem, med egna
+   funktioner. `revoke … from authenticated` bara på egna objekt.
+
+Exemplet `MALL_900` i `tests/test_drift_klassa.py` följer mallen och ger BK-A.
 
 ## Det Tobias gör en gång
 

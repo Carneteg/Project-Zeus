@@ -1,11 +1,14 @@
 # Project Zeus
 
+> **SQL 284 i drift, 11 november:** merge- och installationslarm loggas utan automatiska utredningar. Torrkörning och efterprov 6/6; 26 väntande utredningar avbrutna, 82 ärenden stängda med historiken kvar. Molnet är fortsatt pausat och budgeten 5 000 kr. [Verifierat driftkvitto](docs/reviews/MIGRATION-284-DRIFT-2026-11-11.md).
+
 > **Budgetfixtur 285 för SQL271, byggd kandidat 11 november:** alla 26 testfall
 > bevaras och modellbudgeten prövas exakt på taket och ett öre över.
 > SQL271:s godkända bytes ändras inte. Nativeprov är grönt: fem populationer 26/26 och 285+271 168/168.
 > Claude Codes motpartsgranskning och slut-CI återstår före merge/drift.
 > [Prov, risk och blockerare](docs/reviews/BUDGETFIXTUR-285-2026-11-11.md).
 
+> **Startväg för kvittona, 287 (ej i drift):** en byggväg som bara saknar ett färskt kvitto och inte har någon trafik får ett kontrollprov, så att den kan väljas igen. Det gäller både när Zeus bygger ett projekt och när den bygger sig själv. Ägarbeslut 11 november, steg K3 i [åtgärdsplanen](docs/granskning/ZEUS_ATGARDSPLAN.md). Kräver att molnet är på. [Prov, risk och införande](docs/reviews/STARTVAG-KVITTON-287-2026-11-11.md).
 
 > **Självtestisolering #673 återupptagen 11 november:** äldre kandidat jämförs med nuvarande 279/280 och produktionsdefinitioner. Alla kontrollfall bevaras; ingen installation påstås.
 

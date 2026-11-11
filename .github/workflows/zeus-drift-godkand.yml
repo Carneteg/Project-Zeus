@@ -48,6 +48,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          # Hela historiken: en lågriskpost klassas med klassaren från före migrationen (#555).
+          fetch-depth: 0
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
@@ -79,6 +81,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
