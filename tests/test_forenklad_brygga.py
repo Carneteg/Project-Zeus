@@ -27,6 +27,7 @@ class ForenkladBrygga(unittest.TestCase):
         if urlparse(route.request.url).hostname == "esm.sh":
             stub = fixture.STUB.replace("export function createClient(){", SEED + "\nexport function createClient(){")
             stub = stub.replace("if(n==='is_admin')", "if(n==='zeus_contract_version')return {data:{nycklar:2,arbetsytor:2,vaxel:2,installningar:2},error:null};if(n==='is_admin')")
+            stub = stub.replace("if(n==='is_admin')", "if(n==='zeus_bestallning_skapa'){if(window.__fkDelay)await new Promise(r=>window.__fkResolve=r);return {data:{bestallning_id:U(700),rad_id:U(701),mapp:'prov',experter:1,status:'utvardering'},error:null};}if(n==='is_admin')")
             return route.fulfill(content_type="application/javascript", body=stub)
         return fixture.CockpitLive._svara(self, route)
 
@@ -87,6 +88,34 @@ class ForenkladBrygga(unittest.TestCase):
         p.wait_for_selector('.fk-installningar')
         self.assertIn('Okänt', p.locator('.fk-installningar').inner_text())
         self.assertNotIn('5\u00a0000', p.locator('.fk-installningar').inner_text())
+        self.assertFalse(errors, errors)
+
+    def test_confirmed_order_keeps_current_view_and_does_not_duplicate(self):
+        p, errors = self._sida()
+        p.fill('#hemBestallTitel', 'En bekräftad leverans')
+        p.press('#hemBestallTitel', 'Enter')
+        p.fill('#hemBestallFraga', 'Skapa en tydlig leverans med underlag')
+        p.check('#hemBestallForm input[name="skill"]')
+        p.evaluate("window.__fkDelay=true;window.confirm=()=>true")
+        p.click('#hemBestallForm button[type="submit"]')
+        p.wait_for_function("typeof window.__fkResolve==='function'")
+        p.click('.meny-primar a[href="#ekonomi"]')
+        p.wait_for_selector('#vyRubrik:has-text("Ekonomi")')
+        p.evaluate("async()=>{window.__fkResolve();await new Promise(r=>setTimeout(r,0));}")
+        self.assertEqual(p.locator('#hemBestall').count(), 0, 'Ett sent svar får inte rita Hem över Ekonomi')
+        self.assertEqual(p.locator('#ckSkal').count(), 0)
+        self.assertEqual(p.evaluate("window.__ckRpc.filter(([n])=>n==='zeus_bestallning_skapa').length"), 1)
+        p.click('.meny-primar a[href="#cockpit"]')
+        p.wait_for_selector('#ckSkal')
+        p.fill('#hemBestallTitel', 'Nästa tydliga leverans')
+        p.press('#hemBestallTitel', 'Enter')
+        p.fill('#hemBestallFraga', 'Skapa nästa rapport med tydligt underlag')
+        p.check('#hemBestallForm input[name="skill"]')
+        p.evaluate('window.__fkDelay=false')
+        p.click('#hemBestallForm button[type="submit"]')
+        p.wait_for_function("document.querySelector('#hemBestallTitel')?.value===''")
+        self.assertTrue(p.locator('#ckSkal').is_visible())
+        self.assertEqual(p.evaluate("window.__ckRpc.filter(([n])=>n==='zeus_bestallning_skapa').length"), 2)
         self.assertFalse(errors, errors)
 
 

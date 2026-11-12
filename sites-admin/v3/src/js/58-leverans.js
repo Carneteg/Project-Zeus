@@ -96,7 +96,9 @@ async function hemBestall(){
   const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
   if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
   toast('Beställningen är skapad. Rådet utvärderar.');
-  if(aktuellRutt?.id==='cockpit'){$('hemBestallForm')?.reset?.();await vyCockpit();}else await vyHem();return true;
+  if(aktuellRutt?.id==='cockpit'){$('hemBestallForm')?.reset?.();await vyCockpit();}
+  else if(aktuellRutt?.id==='hem')await vyHem();
+  return true;
  }catch{hemBestallOsaker=true;meddela('Beställningen kunde inte bekräftas. Kontrollera förloppet innan du försöker igen.');return false;}
  finally{hemUpptagen.delete('bestall');}
 }
