@@ -4,8 +4,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const read = p => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
 // Check the effective palette, including the last-loaded shell overrides.
-const shellCss = read('v3/src/css/06-designskal.css');
-assert(html.includes(shellCss.trim()), 'the tested build contains the new shell CSS');
+const shellCss = read('v3/src/css/06-designskal.css') + '\n' + read('v3/src/css/07-forenklad.css');
+for (const file of ['06-designskal.css','07-forenklad.css']) assert(html.includes(read('v3/src/css/'+file).trim()), 'the tested build contains '+file);
 assert(html.indexOf('id="v3-designskal"') > html.indexOf('id="v3-cockpit-arbete"'), 'shell CSS wins the intended cascade');
 const palette = { light: {}, dark: {} };
 function color(value) {
@@ -110,9 +110,9 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   assert.equal(api.parse('#unknown-route').rutt.id, 'hem');
   api.renderMenu(api.routes.find(r => r.id === 'cockpit'));
   const menu = element('meny').innerHTML;
-  const primary = menu.slice(menu.indexOf('class="meny-primar"'), menu.indexOf('class="meny-not"'));
-  assert.deepEqual(links(primary), ['#cockpit', '#portfolj', '#beslut', '#ekonomi'], 'only four primary choices, in mockup order');
-  assert(links(menu).includes('#zeus'), 'system entry remains reachable');
+  const primary = menu.slice(menu.indexOf('class="meny-primar"'));
+  assert.deepEqual(links(primary), ['#cockpit', '#portfolj', '#ekonomi', '#zeus/installningar'], 'four primary choices follow the November 12 reference');
+  assert(reachable.has('#zeus'), 'system entry remains reachable in its contextual navigation');
   assert.equal(element('sekunderMeny').hidden, true, 'cockpit is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'portfolj'));
   assert.equal(element('sekunderMeny').hidden, false, 'project tools appear in their context');

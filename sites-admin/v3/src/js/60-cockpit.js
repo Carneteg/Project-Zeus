@@ -722,16 +722,18 @@ function ckVyHtml(d){
   +(ckFel?'<div class="kalla-otillganglig" role="alert"><b>Källa otillgänglig.</b> '+esc(ckFel.text)+'. Visar senast kända data; all rörelse är stoppad.</div>':'')
   +'<div class="ck-karta" style="--ck-width:'+ckZoom+'%;--ck-min-width:'+620*ckZoom/100+'px">'+karta+'</div>'
   +'<div class="ck-legend"><span><i class="working"></i>Arbetar</span><span><i></i>Vilar</span><span><i class="waiting"></i>Behöver dig</span><small>Noder = '+(ckFlik==='agenter'?'leverantörer · exakt modell och uppdrag vid klick':'projekt · status och uppdrag vid klick')+'</small></div></section></div>'
-  +'<div class="ck-hoger">'+ckBeslutStack(d)+'<section class="ck-events"><h2>Händelser</h2>'
+  +'<div class="ck-hoger">'+ckBeslutStack(d)+'</div></div>'
+  +fkHemSammanfattning(d)
+  +'<details class="fk-arbete"><summary>Följ arbetet och händelser</summary><div class="fk-arbete-innehall"><section class="ck-events"><h2>Händelser</h2>'
   +'<div class="ck-terminal" data-ck-lista="terminal">'+logg+'</div>'
   +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')
   +'<p class="ck-event-foot">Spår av arbetssteg, beslut och resultat</p></section>'
-  +'<button type="button" class="ck-upcoming" data-ck-nod="next"><span aria-hidden="true">↗</span><span><strong>Runt hörnet</strong><small>Nästa uppgifter och beroenden</small></span><span aria-hidden="true">→</span></button></div></div>'
-  +ckFoljArbetet(d)
+  +'<button type="button" class="ck-upcoming" data-ck-nod="next"><span aria-hidden="true">↗</span><span><strong>Runt hörnet</strong><small>Nästa uppgifter och beroenden</small></span><span aria-hidden="true">→</span></button>'
+  +'</div></details>'+ckFoljArbetet(d)
   +'<details class="ck-extra"><summary>Fler detaljer</summary>'+huvud+'<div class="ck-kortrad">'+kort+'</div>'
   +(ckFlik==='projekt'?'<div class="ck-mottaget" data-ck-k="mottaget">'+mottagetHtml(d.mottaget)+'</div>':'')
   +(ckFlik==='agenter'?'<div class="ck-paneltitel ck-byggtitel">Byggagenter · GitHub <span class="live-tag gh">'+esc(CK_BYGG_KALLA)+'</span></div><div class="ck-byggyta"><div class="ck-byggrad">'+bygg+'</div></div>':'')
-  +'</details>'
+  +'</details><details class="fk-arbete" id="fkModeller"><summary>Modeller och anslutningar</summary><section id="modellanslutningar" class="kort ma-section" aria-label="Modellanslutningar"></section><section id="modellfordelning" class="kort ma-section" aria-label="Modellfördelning"></section></details>'+fkMerLankar()
   +'<div class="cockpit-bakgrund'+(ckLive.lada?' oppna':'')+'" id="ckBakgrund" data-ck-k="bakgrund"></div>'
   +'<aside class="cockpit-lada'+(ckLive.lada?' oppna':'')+'" id="ckLada" data-ck-k="lada" aria-label="Detaljer"'+(ckLive.lada?' role="dialog" aria-modal="true"':'')+'>'+ckLadaHtml(d,ckLive.lada)+'</aside>'
   +(ckLive.modal?ckModalHtml(d):'<div data-ck-k="modal" hidden></div>')
@@ -764,9 +766,10 @@ function ckListaSynka(levande,ny){
 }
 function ckApplicera(d){
  const vy=$('vy');if(!vy)return 'saknas';
+ const formulartillstand=fkFormTa(vy);
  // Åldring och rörelseval kan rita om medan ett riktningsutkast är öppet.
  const falt=vy.querySelector?.('#ckRiktningText'),utkast=falt?{value:falt.value,start:falt.selectionStart,end:falt.selectionEnd,focus:document.activeElement===falt}:null;
- const aterstall=()=>{if(!utkast)return;const f=vy.querySelector?.('#ckRiktningText');if(!f)return;f.value=utkast.value;if(utkast.focus){f.focus();f.setSelectionRange?.(utkast.start,utkast.end);}};
+ const aterstall=()=>{fkFormSatt(vy,formulartillstand);if(!utkast)return;const f=vy.querySelector?.('#ckRiktningText');if(!f)return;f.value=utkast.value;if(utkast.focus){f.focus();f.setSelectionRange?.(utkast.start,utkast.end);}};
  const html=ckVyHtml(d),sig=ckSignatur(d);
  const skal=vy.querySelector?vy.querySelector('#ckSkal'):null;
  if(!skal||skal.__ckGen!==ckLive.gen||ckLive.sig!==sig||typeof document.createElement!=='function'){
@@ -896,8 +899,8 @@ async function vyCockpit(){
  // Sekvensnumret: en äldre läsning som blir klar efter en nyare ritar aldrig (överlappande hämtningar).
  const nr=sekvNy('cockpit');
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null)]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget,hem]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemLeverans().catch(()=>null)]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   // Livssignalerna läses för uppdragen som körs och för körningarna som säger att de pågår.
@@ -914,7 +917,8 @@ async function vyCockpit(){
    if(kallor[k]!=null){ckKallTid[k]=Date.now();continue;}
    if(ckData&&ckData[k]!=null){kallor[k]=ckData[k];gamla[k]=ckKallTid[k]||Date.now();}
   }
-  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag};
+  hemData=hem;
+  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag,hem};
   ckBildUppdatera(ckData);
   ckLevRader=new Map((kallor.leverantorer||[]).map(r=>[r.id,r]));
   ckLive.pagar=ckPagarIds(ckData);

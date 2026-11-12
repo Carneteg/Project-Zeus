@@ -1,0 +1,121 @@
+/* Tobias 12 november: förenklad brygga efter Zeus- och Inställningar-skisserna.
+   Befintliga datavyer, tangentbordsflöden och ljus/system-tema finns kvar. */
+:root{
+ --bg:light-dark(#f5f6fb,#0e1320);--yta:light-dark(#ffffff,#171e30);
+ --yta-2:light-dark(#eef0f7,#1d263b);--kant:light-dark(#d8ddea,#2b344b);
+ --text:light-dark(#20283c,#edf0f8);--dampad:light-dark(#57627b,#a7b1c8);
+ --glas:light-dark(#ffffff,#171e30);--glas-2:light-dark(#eef0f7,#1d263b);
+ --glas-kant:light-dark(#d8ddea,#2b344b);--sidofalt:light-dark(#ffffff,#121829);
+ --sidobredd:220px;--fk-lila:light-dark(#6844c7,#b4a1ff);
+}
+body{font-size:14px;line-height:1.55}
+.sidofalt{padding:34px 16px 20px}
+.marke{font-size:22px;letter-spacing:2px;margin:0 16px 44px;gap:0}
+.marke-symbol,.marke small,.meny>.meny-rubrik{display:none}
+.meny-primar{gap:6px}
+.meny .meny-val{min-height:44px;border-radius:8px;padding:10px 14px;font-weight:500;gap:12px}
+.meny .meny-ikon{background:none;color:var(--dampad);width:19px;height:22px;font-size:18px;border-radius:0}
+.meny a.meny-val.aktiv-grupp,.meny a.meny-val[aria-current="page"]{background:light-dark(#eee9fb,#28243f);border-color:transparent;box-shadow:none;color:var(--fk-lila)}
+.meny .aktiv-grupp .meny-ikon{color:var(--fk-lila)}
+.meny .antal{margin-left:auto;background:var(--du);color:var(--yta);font-size:11px;border-radius:5px}
+.sidofot{border:0;padding:0;margin-top:45px}
+.sidofot-lank{font-size:12px;min-height:34px}
+.agarprofil{margin-top:22px}
+.topp{position:absolute;top:36px;right:40px;min-height:0;height:auto;margin:0;padding:0;background:none;border:0;z-index:21;max-width:calc(100% - 480px)}
+.brodsmula{display:none}.topp-hoger{gap:14px}.topp-status{font-size:11px}
+.nodstopp-lank{border-color:color-mix(in srgb,var(--fel) 65%,var(--kant));color:var(--fel);border-radius:6px;font-size:12px}
+.innehall,.innehall:has(#ckSkal.ck-modern){padding:38px 40px 48px;max-width:1020px;margin:0 auto}
+.innehall h1{font-size:28px;line-height:1.3;font-weight:700;letter-spacing:-.6px;margin:0 0 28px}
+.vy-niva{margin-top:40px}
+body[data-vy="cockpit"] .vy-niva,body[data-vy="zeus/installningar"] .vy-niva,
+body[data-vy="cockpit"] #vyBeskrivning,body[data-vy="zeus/installningar"] #vyBeskrivning{display:none}
+body[data-vy="zeus/installningar"] .innehall{max-width:840px}
+.kort,.siffra,.projektkort{border:1px solid var(--kant);border-radius:10px;background:var(--yta);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.kort{padding:22px 24px;margin:0 0 18px}
+.kort h2{font-size:15px;line-height:1.5;font-weight:600;margin:0 0 15px;letter-spacing:0}
+button,input,textarea,select{border-radius:6px}
+button.primar{background:light-dark(#6844c7,#7655d6);border-color:transparent;color:#fff}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--fk-lila);outline-offset:3px}
+.fraga-flytande{display:none}
+#ckSkal.ck-modern{max-width:none}
+#ckSkal.ck-modern .ck-overview{padding:0 0 15px;background:none;border:0;border-radius:0;box-shadow:none;min-height:0;font-size:11px;gap:8px;flex-wrap:wrap}
+#ckSkal.ck-modern .ck-overview-items{gap:14px;flex-wrap:wrap}
+#ckSkal.ck-modern .ck-overview-fresh{font-size:10px}
+#ckSkal.ck-modern .ck-layout{display:flex;flex-direction:column;gap:18px}
+#ckSkal.ck-modern .ck-vanster,#ckSkal.ck-modern .ck-hoger{width:100%;min-width:0}
+#ckSkal.ck-modern .ck-map-panel{justify-content:flex-start;background:var(--yta);border:1px solid var(--kant);border-radius:10px;box-shadow:none;padding:16px 18px 0;overflow:hidden}
+#ckSkal.ck-modern .ck-tools{gap:10px;padding:0;flex-wrap:wrap;min-height:36px}
+#ckSkal.ck-modern .cockpit-flikar{padding:3px;background:var(--bg);border:1px solid var(--kant);border-radius:7px;gap:3px}
+#ckSkal.ck-modern .cockpit-flikar button{font-size:12px;padding:5px 16px;border:0;border-radius:4px;min-height:30px;background:none;color:var(--dampad)}
+#ckSkal.ck-modern .cockpit-flikar button[aria-selected="true"]{background:var(--yta-2);color:var(--text);box-shadow:none}
+#ckSkal.ck-modern .ck-guide{display:none}
+#ckSkal.ck-modern .ck-motion{margin-left:auto;font-size:11px;padding:5px 8px}
+#ckSkal.ck-modern .ck-zoom{display:flex;gap:1px}#ckSkal.ck-modern .ck-zoom button{padding:3px 7px;font-size:11px;min-height:30px}
+#ckSkal.ck-modern .ck-karta{flex:none;min-height:0;height:auto;aspect-ratio:900/560;border:0;background:none;padding:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#ckSkal.ck-modern .ck-svg{width:var(--ck-width,100%);min-width:var(--ck-min-width,620px);min-height:0}
+#ckSkal.ck-modern .ck-legend{border-top:1px solid var(--kant);padding:13px 0;margin:0;display:flex;flex-wrap:wrap;gap:16px;font-size:11px}
+#ckSkal.ck-modern .ck-legend small{font-size:10px;color:var(--dampad)}
+#ckSkal.ck-modern .ck-beslut-stack{position:static;width:100%;max-width:none;max-height:none;margin:0;gap:12px;overflow:visible}
+#ckSkal.ck-modern .ck-beslut-kort{padding:20px 24px;border-radius:10px;border:1px solid var(--du);background:light-dark(#fff8e9,#242132);box-shadow:none}
+#ckSkal.ck-modern .ck-beslut-kort h3{font-size:16px}#ckSkal.ck-modern .ck-beslut-kort p{font-size:13px}
+.fk-bestall{margin-top:18px}.fk-bestall .kort{margin:0 0 18px}
+.fk-bestall summary{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--kant);background:var(--bg);padding:12px 14px;border-radius:6px;color:var(--dampad);list-style:none;cursor:pointer}
+.fk-bestall summary::after{content:'→';color:var(--fk-lila);font-size:12px}
+.fk-bestall details[open] summary{margin-bottom:18px}.fk-bestall .formular{max-width:none}
+.fk-bestall-kort .formular>label:first-child{margin-bottom:12px}.fk-bestall-kort input{width:100%;min-height:44px}
+.fk-lasfel{padding:12px 16px;border-left:3px solid var(--fel);color:var(--fel);background:var(--fel-bg);font-size:12px;border-radius:6px;margin:0 0 18px}
+.fk-matt-rad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.fk-matt{display:flex;flex-direction:column;gap:6px;border:1px solid var(--kant);border-radius:10px;background:var(--yta);padding:20px;text-decoration:none;color:var(--text)}
+.fk-matt>span{font-size:12px;color:var(--dampad)}.fk-matt strong{font:600 24px var(--font);letter-spacing:-.5px}.fk-matt small{font-size:11px;color:var(--dampad)}
+.fk-kortrubrik{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.fk-kortrubrik>a{font-size:12px;text-decoration:none}
+.fk-projektrad{display:flex;align-items:center;gap:12px;padding:15px 0;border-top:1px solid var(--kant);color:var(--text);text-decoration:none}
+.fk-projektikon{display:grid;place-items:center;width:33px;height:33px;border-radius:8px;background:var(--yta-2);color:var(--fk-lila);font-size:18px;flex:none}
+.fk-projektrad b{font-size:13px;font-weight:500}.fk-projektrad small{display:block;font-size:11px;color:var(--dampad)}
+.fk-projektlage{font-size:11px;color:var(--dampad);margin-left:auto;text-align:right}
+.fk-systemrad{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;border-top:1px solid var(--kant);text-decoration:none;color:var(--text);font-size:12px}
+.fk-systemrad>span:last-child{color:var(--dampad);text-align:right}
+.fk-fotnot{font-size:11px;color:var(--dampad);margin:10px 0 0}
+.fk-arbete,#ckSkal.ck-modern .ck-extra{border:1px dashed var(--kant);border-radius:10px;background:none;padding:15px 20px;margin:18px 0}
+.fk-arbete>summary,#ckSkal.ck-modern .ck-extra>summary{font-size:12px;color:var(--dampad);cursor:pointer}
+.fk-arbete-innehall{margin-top:18px}.fk-arbete .ck-events{min-height:0}.fk-arbete .ck-terminal{max-height:260px}.fk-arbete .ck-work-grid{margin-top:15px}
+.fk-mer{border-top:1px solid var(--kant);display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:24px;padding:20px 0;font-size:11px;color:var(--dampad)}
+.fk-mer a{text-decoration:none;color:var(--dampad)}.fk-mer a:hover,.fk-systemrad:hover,.fk-projektrad:hover{color:var(--fk-lila)}
+.fk-installningar .kort>p{font-size:12px;margin-bottom:0}
+.fk-inst-rad{display:flex;align-items:center;gap:15px;border-top:1px solid var(--kant);padding:15px 0;font-size:12px}
+.fk-inst-rad>span:first-child{flex:1}.fk-inst-rad>span:nth-child(2){text-align:right}
+.fk-inst-rad a,.fk-lankknapp{font-size:12px;color:var(--lank);text-decoration:none;background:none;border:0;padding:3px 0;box-shadow:none;cursor:pointer;white-space:nowrap}
+.fk-installningar .tema-kort{margin-bottom:22px}.fk-installningar .tema-val{margin-top:18px;flex-wrap:wrap}.fk-installningar .tema-alt{font-size:12px;padding:9px 12px}
+.fk-avancerat{border:1px dashed var(--kant);border-radius:10px;padding:20px 24px}
+.fk-avancerat>summary{display:flex;align-items:center;gap:10px;color:var(--dampad);cursor:pointer;list-style:none;font-size:12px}.fk-avancerat>summary strong{font-weight:500;color:var(--text)}.fk-avancerat>summary>span:last-child{margin-left:auto}
+.fk-avancerat[open]>summary{padding-bottom:20px}.fk-sokfalt{margin:0 0 20px}.fk-sokfalt label{display:block;font-size:12px;margin-bottom:8px}.fk-sokfalt input{width:100%}
+.fk-avancerat .inst-kalla{font-size:11px}.fk-avancerat .kort{padding:18px}.fk-avancerat .inst-omrade h2{font-size:14px}
+[hidden]{display:none!important}
+@media(min-width:1800px){.innehall:has(#ckSkal.ck-modern){max-width:1600px}}
+@media(max-width:1000px){.topp{right:24px}.topp-status{max-width:170px}.innehall,.innehall:has(#ckSkal.ck-modern){padding:34px 24px 50px}}
+@media(max-width:760px){
+ :root{--sidobredd:0px}.sidofalt{padding:20px 16px 12px}.marke{margin:0 0 18px 10px;font-size:19px}
+ .meny .meny-val{padding:9px 4px;gap:6px;min-height:44px;font-size:11px}.meny .meny-ikon{font-size:15px;width:17px}
+ .sidofot{margin-top:10px;border-top:1px solid var(--kant);padding-top:8px}.sidofot-lank{font-size:10px}
+ .topp{position:relative;top:auto;right:auto;max-width:none;min-height:44px;padding:8px 16px;border-bottom:1px solid var(--kant);background:var(--sidofalt)}
+ .topp-status{max-width:none}.innehall,.innehall:has(#ckSkal.ck-modern){padding:24px 16px 72px}.innehall h1{font-size:26px;margin-bottom:20px}
+ .kort{padding:18px}#ckSkal.ck-modern .ck-overview{font-size:10px}#ckSkal.ck-modern .ck-overview-items{gap:6px 12px}
+ #ckSkal.ck-modern .ck-map-panel{padding:12px 10px 0}#ckSkal.ck-modern .ck-karta{aspect-ratio:auto;height:auto;overflow-x:auto;overscroll-behavior-x:contain}
+ #ckSkal.ck-modern .ck-svg{height:auto;width:max(var(--ck-width,100%),var(--ck-min-width,620px));min-height:370px}
+ #ckSkal.ck-modern .ck-motion{margin-left:auto;font-size:10px}#ckSkal.ck-modern .ck-zoom{margin-left:auto}
+ #ckSkal.ck-modern .ck-legend{font-size:10px;gap:8px 12px}#ckSkal.ck-modern .ck-legend small{width:100%;font-size:10px}
+ #ckSkal.ck-modern .ck-beslut-kort{padding:18px}.fk-matt-rad{gap:8px}.fk-matt{padding:14px 10px}.fk-matt>span,.fk-matt small{font-size:10px}.fk-matt strong{font-size:20px}
+ .fk-projektrad{gap:8px}.fk-projektlage{max-width:110px}.fk-inst-rad{flex-wrap:wrap;gap:8px;font-size:12px}.fk-inst-rad>span:first-child{flex-basis:55%}
+ .fk-inst-rad>a,.fk-inst-rad>button{margin-left:auto}.fk-avancerat{padding:18px 14px}.fk-avancerat>summary{flex-wrap:wrap;gap:6px}
+ .fk-arbete,#ckSkal.ck-modern .ck-extra{padding:14px}.fk-bestall summary::after{font-size:11px}.fk-mer{gap:10px 15px}
+}
+@media(max-width:390px){.meny .meny-ikon{display:none}.meny .meny-val{font-size:11px}.fk-matt strong{font-size:18px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+#ckSkal.ck-modern .ck-atgarder{border-color:var(--du);background:light-dark(#fff9ed,#211f2e);border-radius:10px;padding:20px 24px;display:block}
+#ckSkal.ck-modern .ck-atgarder h2{font-size:15px;margin:0 0 12px}
+#ckSkal.ck-modern .ck-atgard-kort{background:transparent;border:0;border-radius:0;padding:0;margin:12px 0}
+#ckSkal.ck-modern .ck-atgard-kort h4{font-size:15px}
+#ckSkal.ck-modern .ck-atgard-kort dl{grid-template-columns:100px minmax(0,1fr);font-size:12px}
+#ckSkal.ck-modern .ck-atgard-kort p{font-size:12px}
+#ckSkal.ck-modern .ck-atgard-grupp{margin-top:12px;padding-top:12px}
+#ckSkal.ck-modern .ck-atgard-grupp h3{font-size:12px;color:var(--dampad)}

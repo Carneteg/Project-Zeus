@@ -150,7 +150,7 @@ function ritaInstLogg(d){
     angrade.has(x.id)?'Ångrad':x.angrar?'<span class="dampad">Ångring</span>':INST_ANGRA_PA&&d.klar?'<button type="button" data-inst-angra="'+esc(x.id)+'">Ångra hela ändringen</button>':'<span class="dampad">Avstängd</span>'])):'<p class="dampad">Inga ändringar loggade.</p>')
   +'<p class="dampad" role="status" id="instLoggStatus"></p></section>';
 }
-function ritaInstallningar(d){
+function ritaInstRegister(d){
  const omraden=[];
  for(const item of INST_REGISTER){let o=omraden.find(x=>x.namn===item.omrade);if(!o)omraden.push(o={namn:item.omrade,poster:[]});o.poster.push(item);}
  const nya=INST_REGISTER.filter(i=>i.sites==='att_bygga').length;
@@ -164,10 +164,12 @@ function ritaInstallningar(d){
  }
  return h+ritaInstLogg(d);
 }
+function ritaInstallningar(d){return fkInstallningar(d);}
 async function vyZeusInstallningar(){
  const oppna=[...($('vy').querySelectorAll?.('details[open][data-inst]')||[])].map(x=>x.dataset.inst);
  instData=await lasInstallningar();
- $('vy').innerHTML=temaKort()+ritaInstallningar(instData);
+ $('vy').innerHTML=ritaInstallningar(instData);
+ fkInstFiltrera(fkInstSokOrd);
  for(const id of oppna){const x=$('vy').querySelector?.('details[data-inst="'+id+'"]');if(x)x.open=true;}
 }
 // ---------- skrivningar: saveSetting, removeLock och undoSetting ----------

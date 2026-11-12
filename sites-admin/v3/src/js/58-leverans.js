@@ -43,15 +43,15 @@ function hemHanderNu(d){
 function ritaHanderNu(d){
  return '<section class="kort" id="handerNu"><h2>Vad händer nu</h2><div class="lage-rader">'+hemHanderNu(d).map(([rubrik,[text,klass],href])=>'<div class="lage-rad"><b>'+esc(rubrik)+'</b><a href="'+esc(href)+'"><span class="chip '+klass+'">'+esc(text)+'</span></a></div>').join('')+'</div></section>';
 }
-function ritaHemBestall(d){
- let h='<section class="kort" id="hemBestall"><h2>Vad ska Zeus leverera?</h2><details'+(hemBestallOsaker?' open':'')+'><summary>Beställ</summary>';
- if(d.katalog.fel)return h+'<p class="tom" role="alert">Okänt: expertgranskningarna kunde inte läsas ('+esc(d.katalog.fel)+'). Inget kan beställas förrän katalogen är verifierad.</p></details></section>';
+function ritaHemBestall(d,kompakt=false){
+ let h='<section class="kort'+(kompakt?' fk-bestall-kort':'')+'" id="hemBestall"><h2>Vad ska Zeus leverera?</h2>'+(kompakt?'':'<details'+(hemBestallOsaker?' open':'')+'><summary>Beställ</summary>');
+ if(d.katalog.fel)return h+'<p class="tom" role="alert">Okänt: expertgranskningarna kunde inte läsas ('+esc(d.katalog.fel)+'). Inget kan beställas förrän katalogen är verifierad.</p>'+(kompakt?'':'</details>')+'</section>';
  const skills=utvTillgangligaSkills(d.katalog.data).sort((a,b)=>a.namn.localeCompare(b.namn,'sv'));
- h+='<form id="hemBestallForm" class="formular">'+utvFalt('hemBestallTitel','Titel','<input maxlength="200" required>')+utvFalt('hemBestallFraga','Vad ska levereras?','<textarea maxlength="4000" required></textarea>')
+ h+='<form id="hemBestallForm" class="formular">'+utvFalt('hemBestallTitel','Titel','<input maxlength="200" placeholder="Beskriv vad du vill få gjort…" required>')+(kompakt?'<details'+(hemBestallOsaker?' open':'')+'><summary>Fortsätt med underlag och expertgranskning</summary>':'')+utvFalt('hemBestallFraga','Vad ska levereras?','<textarea maxlength="4000" required></textarea>')
   +'<fieldset class="arbetsytor"><legend>Expertgranskningar (1–8)</legend>'+(skills.length?skills.map(s=>'<label title="'+esc(s.beskrivning)+'"><input type="checkbox" name="skill" value="'+esc(s.id)+'"> '+esc(s.namn)+'</label>').join(''):'<p class="dampad">Inga expertgranskningar är tillgängliga för Zeus.</p>')+'</fieldset>'
   +'<div class="rad"><button type="submit" class="primar"'+(hemBestallOsaker||!skills.length?' disabled':'')+'>Beställ</button>'+(hemBestallOsaker?'<button type="button" data-hem-kontrollerat="bestall">Jag har kontrollerat beställningarna</button>':'')
-  +'<span class="dampad" role="status" id="hemBestallStatus">'+(hemBestallOsaker?'Förra beställningen kunde inte bekräftas. Kontrollera förloppet först.':'Rådet utvärderar först. Inget bygge startar utan ditt godkännande.')+'</span></div></form>';
- return h+'</details></section>';
+  +'<span class="dampad" role="status" id="hemBestallStatus">'+(hemBestallOsaker?'Förra beställningen kunde inte bekräftas. Kontrollera förloppet först.':'Rådet utvärderar först. Inget bygge startar utan ditt godkännande.')+'</span></div>'+(kompakt?'</details>':'')+'</form>';
+ return h+(kompakt?'':'</details>')+'</section>';
 }
 function ritaForlopp(d){
  let h='<section class="kort" id="hemForlopp"><h2>Beställning till leverans</h2><p class="dampad">'+LEV_STEG.map(esc).join(' → ')+'</p>';
@@ -95,7 +95,8 @@ async function hemBestall(){
  try{
   const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
   if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
-  toast('Beställningen är skapad. Rådet utvärderar.');await vyHem();return true;
+  toast('Beställningen är skapad. Rådet utvärderar.');
+  if(aktuellRutt?.id==='cockpit'){$('hemBestallForm')?.reset?.();await vyCockpit();}else await vyHem();return true;
  }catch{hemBestallOsaker=true;meddela('Beställningen kunde inte bekräftas. Kontrollera förloppet innan du försöker igen.');return false;}
  finally{hemUpptagen.delete('bestall');}
 }
