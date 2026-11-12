@@ -35,6 +35,8 @@ class ForenkladBrygga(unittest.TestCase):
         for theme in ("dark", "light"):
             with self.subTest(theme=theme):
                 p, errors = self._sida(tema=theme)
+                p.goto('https://kommandobryggan.test/v3/')
+                p.wait_for_selector('#ckSkal')
                 self.assertEqual(p.locator('.meny-primar a').all_text_contents(), ['◎Zeus', '▦Projekt', '↗Ekonomi', '⚙Inställningar'])
                 self.assertEqual(p.locator('.meny-primar a').evaluate_all("es=>es.map(e=>e.hash)"), ['#cockpit', '#portfolj', '#ekonomi', '#zeus/installningar'])
                 p.click('.fk-mer [data-ck-nod="kp"]')
