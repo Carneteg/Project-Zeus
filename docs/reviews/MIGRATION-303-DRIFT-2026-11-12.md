@@ -103,3 +103,14 @@ select set_config('zeus.drift_ja', '303 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude Code, 2026-11-12 21:15 CET, bara SELECT)
+
+- `supabase_migrations.schema_migrations`: senaste rad `20261112201237` / `303_leverantorsborttag_516`.
+- `zeus_selftest_leverantorsborttag_303()`: 9 av 9 delar ok.
+- `zeus_providers`: anthropic, deepseek, gemini_aistudio, gemini_vertex_eu, jev, mistral, moonshot, openai, xiaomi_mimo (9). deepinfra och nebius finns inte kvar.
+- `zeus_routing` och `zeus_model_prices` för deepinfra och nebius: 0 rader.
+- Nycklar av typerna deepinfra, nebius, composio, glasser och qodo: 16 rader kvar, 0 aktiva.
+- `zeus_secret_audit` för dessa nycklar: 254 rader (238 före migrationen plus 16 loggrader 'inaktiverad'); historiken är orörd.
+- `zeus_leverantorsborttag_303` (återställningskopian): 12 rader.
+- Supabase advisors (security): 20 INFO / 0 ERROR / 159 WARN (authenticated_security_definer_function_executable) / 1 WARN (auth_leaked_password_protection), oförändrat mot före.
