@@ -266,6 +266,12 @@
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om molnet ska slås på (åtgärdsplanen K2). Avgränsad till oförändrad SQL299 (omnumrerad från 298, som är reserverad för leverantörsborttaget i #745; samma innehåll utom numret) med nedanstående SHA256: sätter bara exekverare.molnet till true och lägger ett läsande självtest; inga tak, spärrar eller behörigheter ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "5dad6287552f963f520eb6dc00e3357f53ca720a34827481551b52598c93fe49"
     },
+    "286": {
+      "datum": "2026-11-11",
+      "citat": "hur kan 555, 556 och 736 vara öppna? pusha och merga och driftsätt dem",
+      "kalla": "Tobias aktuella uttryckliga order att merga och driftsätta556. Bindning till den rättade SQL286 med separat automerge-mandatkrav enligt Claude dee4f9e, inte till den fällda varianten som skulle använda rutinmandatet. Detta installerar funktionen men skapar inget automerge-mandat och aktiverar inte automatisk merge via det gamla rutinmandatet. Nya mandat ges fortsatt av ägaren. Native/rollback, slut-CI, motpartsgranskning, main/torrkörning/efterprov/hash/DDL/advisors består.",
+      "sql_sha256": "17c62839cbc8a10ccce88c251168742309640de7d41bce7e47d82dc9438aa16a"
+    },
     "300": {
       "datum": "2026-11-12",
       "citat": "3. Ja",
