@@ -102,8 +102,47 @@ benchmark eller ägar-HTTP-acceptans sluts av den. Hela befintliga auditfrågan
 gav47rader på1454.741ms i ett separat nativeprov; dess grindgren tog1247.281ms.
 Den fulla auditvyn har inte ersatts i något prov.
 
-Innan en faktisk grindvy ändras: pröva C-lista/mandat och kvalitetsrisk,
-gränsfall och negativa rättighetsprov, full auditparitet, exakta
+## Gränsfallsprov, pass52
+
+[Provgeneratorn](../../tests/db/cockpit_grindar_lasprov.py) läser det faktiska
+SELECT-förslaget och ersätter enbart indata med CTE-fixturer. Den skapar ingen
+anslutning eller några databasobjekt. Genererad fråga använder bara VALUES,
+CTE:er och PostgreSQL:s inbyggda funktioner, utan produktionsrelationer,
+egendefinierade DB-funktioner, roller eller sessionsändringar.
+
+Faktiskt kört i PostgreSQL med fasta förväntade svar: **24/24 fall,
+168/168 grindrader**. Fallen täcker tomt underlag,13/14/15dygn, verifierad/
+overifierad/negativ intäkt, exakt tröskel och ett öre under5000/25000/50000/
+75000, två/tre månader, senaste/mellersta avbrott, innevarande ofullständig
+månad, fyraveckorsfönstrets båda kanter samt medelvärde vid/över/under300min.
+
+Alla **6/6 mutationer fångades** av sina avsedda fall: strikt dygnsgräns,
+strikt månadsgräns, ofullständig månad medräknad, overifierad intäkt
+medräknad samt ändrad vänster/höger veckogräns. Åtta lokala negativa
+kontroller nekar saknat/felaktigt kvitto, överlevande/felriktad mutation
+och främmande eller extra SQL. Inga befintliga tester har tagits bort.
+
+Det befintliga intäktsvillkoret är >0 trots visat krav1; provet med0,01
+bevarar det uttryckligen. Provet ändrar ingen affärsregel. Detta är interna
+semantikprov, inte negativa RLS-/ägarprov eller en installerad vy.
+
+Återskapa frågan och kontrollera det verkliga JSON-svaret separat:
+
+```sh
+python3 tests/db/cockpit_grindar_lasprov.py --sql /tmp/cockpit-grindar.sql
+# Kör enbart den genererade SELECT-frågan i PostgreSQL; spara svarets JSON-rader.
+python3 tests/db/cockpit_grindar_lasprov.py --check-results /tmp/cockpit-grindar-result.json
+```
+
+Under samma molnyta: pass52-fixture-query.sql SHA256
+`21a8dde26d18775f686bef758603990eec078231edd0500a3ac3d086baab6835`,
+pass52-fixture-results.json SHA256
+`1796a09292a657e091ca23db1138bc9f8db5eba0019522ad88c1539122893bd5`.
+Förslagets bytes är oförändrade: SHA256
+`ee9048b5c6f2b855c3faa001c94c78f4334b8878a52f7d28c03d26ec8a2a8a16`.
+
+Innan en faktisk grindvy ändras återstår C-lista/mandat och kvalitetsrisk,
+negativa rättighets-/ägarprov, full auditparitet, exakta
 före-definitioner/ACL och återställning samt granskning och CI på sluthead.
 Skyddade grindar kräver giltigt ägarbeslut och ordinarie driftflöde; detta
 protokoll ger inget införande-ja. Ingen SQL-migration eller nummerserie
