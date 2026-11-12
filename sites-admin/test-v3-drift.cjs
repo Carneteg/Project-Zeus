@@ -251,6 +251,33 @@ function setup(data, { driftstatus = status, confirmSvar = true, uppdateraFel = 
     await s.ctx.aterkallaAutomerge();
     assert.equal(mandatAnrop(s).length, 0, 'nej i bekräftelsen återkallar inget');
 
+    // Giltigheten bedöms med databasens klocka (genererad_at), inte webbläsarens. Datorn efter servern: ett mandat
+    // som enligt datorn ännu inte börjat gäller ändå, och inget nytt mandat erbjuds.
+    const fram = { ...status, genererad_at: '2031-01-01T00:00:00+00:00' };
+    s = setup(pa({ giltig_fran: '2030-12-31T23:59:00+00:00' }), { driftstatus: fram });
+    await s.ctx.vyZeusDrift();
+    h = nbsp(s.nod('vy').innerHTML);
+    assert(h.includes('✓ Automerge är på inom mandat #9') && !h.includes('data-automerge="ge"'), 'datorn efter servern: mandatet räknas som på');
+    // Datorn före servern: ett mandat som enligt datorn redan gått ut gäller fortfarande i databasen.
+    s = setup(pa({ giltig_till: '2026-11-01T16:00:00+00:00' }));
+    await s.ctx.vyZeusDrift();
+    assert(nbsp(s.nod('vy').innerHTML).includes('✓ Automerge är på inom mandat #9'), 'datorn före servern: mandatet räknas fortfarande som på');
+    // Och ett mandat som gått ut enligt databasen visas som av.
+    s = setup(pa({ giltig_till: '2026-11-01T14:00:00+00:00' }));
+    await s.ctx.vyZeusDrift();
+    assert(nbsp(s.nod('vy').innerHTML).includes('Automerge är av: inget mandat'), 'utgånget enligt databasen är av');
+    // Okänd databasklocka: giltighetstiden prövas inte, oåterkallade mandat räknas som på, och inget mandat ges.
+    s = setup(pa({ giltig_fran: '2031-01-01T00:00:00+00:00' }), { driftstatus: { trasig: true } });
+    await s.ctx.vyZeusDrift();
+    h = nbsp(s.nod('vy').innerHTML);
+    assert(h.includes('Databasens klocka kunde inte läsas') && h.includes('✓ Automerge är på inom mandat #9'), 'okänd klocka: aldrig av när det kan vara på');
+    s = setup(bas(), { driftstatus: { trasig: true } });
+    await s.ctx.vyZeusDrift();
+    h = nbsp(s.nod('vy').innerHTML);
+    assert(!h.includes('data-automerge="ge"') && h.includes('Mandatet kan ges först när databasens klocka har kunnat läsas'), 'okänd klocka: ingen ge-knapp');
+    await s.ctx.geAutomerge();
+    assert.equal(mandatAnrop(s).length, 0, 'okänd klocka: handlern ger inget mandat');
+
     // Slutdatum, utgånget mandat och mandat utan merge.
     s = setup(pa({ giltig_till: '2099-01-01T00:00:00Z' }));
     await s.ctx.vyZeusDrift();

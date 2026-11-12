@@ -405,6 +405,15 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert.deepEqual(kop.map((a) => a[2].p_ersatt), [true], 'Ersätt skickas');
   assert(fragor.some((t) => t.includes('I refraim inaktiveras den egna nyckeln "Gammal" (slutar på old1), och den kopierade gäller.')), 'bekräftelsen säger vilken nyckel som gäller');
   assert(fragor.every((t) => !t.includes('inaktiveras för alla arbetsytor')), 'inget löfte om en inaktivering som ingen knapp gör');
+  // Status och Kontrollera gäller den gällande nyckeln: en ersatt nyckel som fungerar visar aldrig leverantören som
+  // fungerande, och Kontrollera skickar den gällande radens id.
+  {
+    const s2 = setup({ data: { ...ui, keys: ui.keys.map((k) => (k.id === U(3) ? { ...k, status: 'exhausted' } : k)) } });
+    await s2.ctx.vyZeusVaxeln();
+    const rad = nbsp(s2.nod('vy').innerHTML).split('<div class="nyckel-rad">').find((x) => x.includes("<b>Anthropic (Claude)</b>"));
+    assert(rad && rad.includes('Saldo slut') && !rad.includes('>Fungerar<'), 'den ersatta, fungerande nyckeln gör inte leverantören fungerande');
+    assert(rad.includes('data-nyckel-kontroll="' + U(3) + '"') && !rad.includes('data-nyckel-kontroll="' + U(13) + '"'), 'Kontrollera gäller den gällande nyckeln, inte den ersatta');
+  }
   // En arbetsyta som redan har den här nyckeln kan inte väljas.
   s = setup({ data: { ...ui, keys: ui.keys.map((k) => (k.id === U(3) ? { ...k, shared_with: [U(2)] } : k)).concat([{ id: U(15), workspace_id: U(2), provider: 'anthropic', label: 'Zeus', last4: 'abcd', status: 'checking', checked_at: null, rotate_due: false, shared_with: [U(1)], superseded: false }]) } });
   await s.ctx.vyZeusVaxeln();

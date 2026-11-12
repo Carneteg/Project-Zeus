@@ -70,8 +70,11 @@ function rensaNyckellage(data,wid){
  const andra=data.workspaces.filter(w=>w.id!==wid).map(w=>({id:w.id,name:w.name,allowed_providers:w.allowed_providers,har:[...new Set(data.keys.filter(k=>k.workspace_id===w.id).map(k=>k.provider))],nycklar:data.keys.filter(k=>k.workspace_id===w.id&&NYCKEL_MODELLER.includes(k.provider)&&!k.superseded).map(k=>({id:k.id,provider:k.provider,label:k.label,last4:k.last4,shared_with:k.shared_with||[]}))}));
  return {providers:data.providers,workspaces:ws,andra,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>namn.has(a.workspace_name))};
 }
+// Status och Kontrollera gäller bara nycklar som inte är ersatta; för en modellnyckel bara den gällande, den som
+// växeln använder (248). En äldre, ersatt nyckel som fungerar får aldrig visa leverantören som fungerande.
 function nyckelStatus(lage,p){
- const rader=lage.keys.filter(k=>k.provider===p);
+ const ejErsatta=lage.keys.filter(k=>k.provider===p&&!k.superseded),g=NYCKEL_MODELLER.includes(p)?gallandeNyckel(lage,p):null;
+ const rader=g?[g]:ejErsatta;
  if(!rader.length)return {state:'saknas',text:'Saknas',klass:'hog'};
  if(p==='jev'&&rader.some(k=>k.status==='working'))return {state:'ok',text:'Nyckel verifierad',klass:'projekt'};
  if(rader.some(k=>k.status==='working'))return {state:'ok',text:'Fungerar',klass:'projekt',tid:rader.map(k=>k.checked_at).filter(Boolean).sort().pop()};

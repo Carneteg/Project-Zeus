@@ -28,14 +28,19 @@ const arWorker=w=>w&&typeof w.id==='string'&&typeof w.name==='string'&&typeof w.
 // zeus_mandat har inget radkontrakt; formen prövas här innan något visas.
 const arTid=t=>t===null||typeof t==='string'&&Number.isFinite(Date.parse(t));
 const arMandat=m=>m&&Number.isInteger(m.id)&&m.id>0&&typeof m.namn==='string'&&Array.isArray(m.atgarder)&&m.atgarder.every(a=>typeof a==='string')&&typeof m.giltig_fran==='string'&&Number.isFinite(Date.parse(m.giltig_fran))&&arTid(m.giltig_till)&&arTid(m.aterkallad_at);
+// Databasens klocka: skillnaden mot webbläsaren mäts när zeus_driftstatus läses (genererad_at är serverns now()).
+// Mandatets giltighet bedöms med den tiden, aldrig med datorns klocka. Okänd klocka ger null.
+let klockSkillnad=null;
+const serverNu=()=>klockSkillnad===null?null:Date.now()+klockSkillnad;
 // Alla giltiga mandat som ger automerge (både merge och automerge), senaste först. Databasen
 // (zeus_automerge_mandat()) använder det senaste, men flera kan vara aktiva samtidigt: automerge är av först
-// när ingen av dem finns kvar.
-function automergeMandatAlla(rader,nu=Date.now()){
- return rader.filter(m=>m.aterkallad_at===null&&Date.parse(m.giltig_fran)<=nu&&(m.giltig_till===null||Date.parse(m.giltig_till)>nu)&&m.atgarder.includes('merge')&&m.atgarder.includes('automerge')).sort((a,b)=>b.id-a.id);
+// när ingen av dem finns kvar. Med okänd databastid (nu === null) prövas inte giltighetstiden: varje
+// oåterkallat automerge-mandat räknas då, så att läget aldrig visas som av när det kan vara på.
+function automergeMandatAlla(rader,nu=serverNu()){
+ return rader.filter(m=>m.aterkallad_at===null&&(nu===null||Date.parse(m.giltig_fran)<=nu&&(m.giltig_till===null||Date.parse(m.giltig_till)>nu))&&m.atgarder.includes('merge')&&m.atgarder.includes('automerge')).sort((a,b)=>b.id-a.id);
 }
 // Det mandat databasen använder (zeus_automerge_mandat()): det senaste giltiga med både merge och automerge.
-function automergeMandat(rader,nu=Date.now()){return automergeMandatAlla(rader,nu)[0]||null;}
+function automergeMandat(rader,nu=serverNu()){return automergeMandatAlla(rader,nu)[0]||null;}
 // Riskgränsen är verifierad bara om raden gick att läsa och värdet är ett av de tre.
 const automergeRiskKand=d=>!!d&&!d.maxRisk?.fel&&Object.hasOwn(AUTOMERGE_RISK,d.maxRisk?.data?.varde);
 const arSchema=s=>s&&typeof s.id==='string'&&typeof s.name==='string'&&typeof s.enabled==='boolean'&&/^\d{2}:\d{2}/.test(String(s.run_at));
@@ -86,7 +91,7 @@ async function lasDrift(){
   las(async()=>{const d=await lasTabell(sb.from('agent_workers').select('*').order('name'),'Köragenterna');if(!d.every(arWorker))throw new Error('Köragenterna har oväntad form');return d;}),
   las(async()=>(await lasTabell(sb.from('zeus_moln_korningar').select('status,begard_at,startad_at,klar_at').order('begard_at',{ascending:false}).limit(1),'Molnkörningarna'))[0]||null),
   las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];}),
-  las(async()=>{const {data,error}=await sb.rpc('zeus_driftstatus');if(error||!giltigDriftstatus(data))throw new Error('Körstatus kunde inte verifieras');return data;}),
+  las(async()=>{klockSkillnad=null;const {data,error}=await sb.rpc('zeus_driftstatus');if(error||!giltigDriftstatus(data))throw new Error('Körstatus kunde inte verifieras');klockSkillnad=Date.parse(data.genererad_at)-Date.now();return data;}),
   las(()=>lasVy('zeus_felko',DRIFT_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(100))),
   las(()=>lasVy('zeus_drift_dygn',DRIFT_V3.dygn,q=>q.order('dag',{ascending:false}).limit(7))),
   las(()=>lasVy('zeus_selftest_logg',DRIFT_V3.sjalvtest,q=>q.order('kord_at',{ascending:false}).limit(300))),
@@ -118,13 +123,14 @@ function ritaAutomerge(d){
  let h='<section class="kort" id="automerge"><h2>Automerge</h2>';
  const riskKand=automergeRiskKand(d);
  if(d.mandat.fel)h+='<div class="rad"><span class="chip hog">Okänt: '+esc(d.mandat.fel)+'</span><span class="dampad" role="alert">Automergens läge kunde inte verifieras. Inget visas som av eller på. Uppdatera sidan och försök igen.</span></div>';
- else{const alla=automergeMandatAlla(d.mandat.data),m=alla[0];
+ else{const klocka=serverNu()!==null,alla=automergeMandatAlla(d.mandat.data),m=alla[0];
+  if(!klocka)h+='<p class="tom" role="alert">Databasens klocka kunde inte läsas, så giltighetstiden prövas inte: varje oåterkallat automerge-mandat räknas som på.</p>';
   h+=m?'<div class="rad"><span class="chip projekt">✓ Automerge är på inom mandat #'+esc(m.id)+' ('+(m.giltig_till?'gäller till '+esc(tid(m.giltig_till)):'gäller tills vidare')+')</span><span class="dampad">Zeus mergar själv pull requests inom riskgränsen nedan.</span></div>'
     +(alla.length>1?'<p class="tom" role="alert">'+alla.length+' mandat ger automerge just nu: '+alla.map(x=>'#'+esc(x.id)).join(', ')+'. Automerge är av först när alla är återkallade.</p>':'')
     +'<div class="rad"><button type="button" class="farlig" data-automerge="aterkalla">Återkalla automerge'+(alla.length>1?' (alla '+alla.length+' mandat)':'')+'</button></div>'
    :'<div class="rad"><span class="chip">Automerge är av: inget mandat</span><span class="dampad">Zeus mergar ingenting själv. Rutinmandatet räcker inte för automerge.</span></div>'
-    +(riskKand?'<div class="rad"><button type="button" class="primar" data-automerge="ge">Ge automerge-mandat</button></div>'
-      :'<p class="dampad">Mandatet kan ges först när riskgränsen har kunnat läsas.</p>');}
+    +(riskKand&&klocka?'<div class="rad"><button type="button" class="primar" data-automerge="ge">Ge automerge-mandat</button></div>'
+      :'<p class="dampad">Mandatet kan ges först när '+(riskKand?'databasens klocka':'riskgränsen')+' har kunnat läsas.</p>');}
  if(d.maxRisk.fel)h+='<p class="tom" role="alert">Riskgräns: okänd. '+esc(d.maxRisk.fel)+'. Inget visas som OK.</p>';
  else{const v=d.maxRisk.data.varde;
   h+='<div class="rad"><label for="automergeRisk">Riskgräns: <b>'+esc(AUTOMERGE_RISK[v])+'</b></label><select id="automergeRisk">'+Object.entries(AUTOMERGE_RISK).map(([k,t])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'
@@ -221,6 +227,8 @@ async function geAutomerge(knapp){
  if(!rader||automergeMandat(rader)||automergeUpptagen)return;
  // Ingen aktivering utan verifierad riskgräns: mandatet ska aldrig ges mot en gräns som är okänd.
  if(!automergeRiskKand(driftData)){automergeStatus('Riskgränsen kunde inte läsas. Inget mandat ges förrän den är känd.');return;}
+ // Utan databasens klocka kan ett nyss givet mandat se ogiltigt ut; inget nytt ges då.
+ if(serverNu()===null){automergeStatus('Databasens klocka kunde inte läsas. Inget mandat ges förrän mandatens giltighet kan prövas.');return;}
  const args={p:{...AUTOMERGE_MANDAT,atgarder:[...AUTOMERGE_MANDAT.atgarder],kontroller:[...AUTOMERGE_MANDAT.kontroller]}};
  if(!schemaCheck(DRIFT_V3.mandatArgs,args)){automergeStatus('Mandatet stämmer inte med kontraktet. Inget skickades.');return;}
  const risk=AUTOMERGE_RISK[driftData.maxRisk.data.varde];
