@@ -747,7 +747,7 @@ class Leverantorer(unittest.TestCase):
     def test_ids_are_the_owners(self):
         # Tobias 0.8 plus mistral (0.11, migration 046).
         # deepseek och xiaomi_mimo: Tobias 2026-11-05, migration 225 (docs/specs/MODELLROLLER.md).
-        # deepinfra och nebius borttagna helt: Tobias 2026-11-05, migration 298 (#516).
+        # deepinfra och nebius borttagna helt: Tobias 2026-11-05, migration 303 (#516).
         self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot",
                                     "mistral", "jev", "deepseek", "xiaomi_mimo"])
 
@@ -757,7 +757,7 @@ class Leverantorer(unittest.TestCase):
                             r"add constraint zeus_providers_id_check\s+check) \(id in \(([^)]*)\)", self.all_sql)
         self.assertEqual(re.findall(r"'([a-z_]+)'", checks[-1]), self.ids)
         seeded = re.findall(r"^\s*\('([a-z_]+)', '[^']+', '(?:anthropic_messages|openai_chat|gemini|vertex_gemini|jev)'", self.all_sql, re.M)
-        # Framåtriktade borttag (298, #516) räknas av: en leverantör som tagits bort i en senare
+        # Framåtriktade borttag (303, #516) räknas av: en leverantör som tagits bort i en senare
         # migration ska inte finnas i den aktuella listan, men seeden i den gamla migrationen ändras aldrig.
         borttagna = {x for m in re.finditer(r"delete from zeus_providers where id in \(([^)]*)\)", self.all_sql)
                      for x in re.findall(r"'([a-z_]+)'", m.group(1))}
@@ -807,7 +807,7 @@ class Leverantorer(unittest.TestCase):
                 slugs = [m.group(2)] if m.group(2) else re.findall(r"'([a-z]+)'", m.group(3))
                 if slug in slugs:
                     found = re.findall(r"'([a-z_]+)'", m.group(1))
-            # 298 (#516): borttagna leverantörer stryks ur 038:s seed via array_remove i den nya migrationen.
+            # 303 (#516): borttagna leverantörer stryks ur 038:s seed via array_remove i den nya migrationen.
             borttagna = {x for m in re.finditer(r"delete from zeus_providers where id in \(([^)]*)\)", self.all_sql)
                          for x in re.findall(r"'([a-z_]+)'", m.group(1))}
             if found is not None:

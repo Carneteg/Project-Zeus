@@ -262,7 +262,7 @@ m294=""
 m295=""
 m297=""
 m299=""
-m298=""
+m303=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
@@ -276,8 +276,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "295_startvag_las.sql" ]; then m295="$f"; continue; fi
   if [ "$(basename "$f")" = "297_sjalvtest_294_efter_295.sql" ]; then m297="$f"; continue; fi
   if [ "$(basename "$f")" = "299_molnet_pa.sql" ]; then m299="$f"; continue; fi
-  # 298 lappar 276:s zeus_selftest_modellval_anropbar och måste därför appliceras efter m276.
-  if [ "$(basename "$f")" = "298_leverantorsborttag_516.sql" ]; then m298="$f"; continue; fi
+  # 303 (leverantörsborttaget, #516) lappar 276:s zeus_selftest_modellval_anropbar och körs i drift efter 301;
+  # den prövas därför sist, efter 276 och efter 301:s prov (se slutet).
+  if [ "$(basename "$f")" = "303_leverantorsborttag_516.sql" ]; then m303="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -556,12 +557,6 @@ fi
 # Exercise the actual cron entrypoint, including role switching and a populated portfolio.
 if [ -n "$m276" ]; then
   applicera "$m276"
-  # 298 lappar 276:s anropbar-selftest (deepinfra -> qodo) och måste ligga efter 276
-  # men före fixturen som kör selftestet med den åtdragna kind-spärren.
-  if [ -n "$m298" ]; then
-    applicera "$m298"
-    $Q -d "$DB" -f "$DIR/leverantorsborttag_298.sql" || { echo "prov 298 misslyckades" >&2; exit 1; }
-  fi
   $Q -d "$DB" -f "$DIR/granskare_valfri_276.sql"
 fi
 #278: preserve the canonical matrix and concurrent lock/budget cases before281.
@@ -742,4 +737,20 @@ if printf '%s\n' "$a301" | grep -q '^FEL'; then echo "301: $a301" >&2; fail=1
 elif printf '%s\n' "$a301" | grep -qx 'antal 11' && printf '%s\n' "$a301" | grep -qx 'efter_ater:1' \
      && printf '%s\n' "$a301" | grep -qx 'st301:3/3'; then echo "301: 11 prov, återställning och omkörning ok"
 else echo "301: $a301" >&2; fail=1; fi
+# 303: leverantörsborttaget (#516) körs i drift efter 301 och prövas därför sist, i en kastbar kopia. Först det
+# driftlika underlaget (aktiva nycklar med loggrader, modellbudget, historik), sedan migrationen, en omkörning,
+# rollbacken (exakt återställning) och en ny körning. En migration som raderar nyckelrader stoppas av underlaget.
+if [ -n "$m303" ]; then
+  db303="${DB}_303_$$"
+  createdb --template="$DB" -- "$db303"
+  if a303=$(cd "$DIR" && { cat "$DIR/leverantorsborttag_fore_303.sql"; echo; cat "$DIR/leverantorsborttag_303.sql"; } \
+            | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db303" 2>&1); then
+    dropdb -- "$db303"
+  else
+    dropdb -- "$db303"; echo "303 prov misslyckades: $a303" >&2; fail=1
+  fi
+  if printf '%s\n' "$a303" | grep -q '^FEL'; then echo "303: $a303" >&2; fail=1
+  elif printf '%s\n' "$a303" | grep -qx 'antal 13'; then echo "303: 13 prov (driftlikt underlag, omkörning, rollback, ny körning) ok"
+  else echo "303: $a303" >&2; fail=1; fi
+fi
 exit $fail
