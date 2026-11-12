@@ -47,7 +47,7 @@ Proven bokfördes som fel för 0 kr men avslutades aldrig. Leasen gick ut, och b
 
 ## Inte prövat än
 
-Inget kontrollprov har ännu gått genom version 26. Opus och Kimi stäms av och provas om när Tobias trycker på "Prova nu" i Modellanslutningar. Sonnet provas därefter av sig själv. Utfallet läses av separat.
+Inget kontrollprov har ännu gått genom version 26. Opus och Kimi stäms av och provas om när Tobias trycker på "Stäm av och pröva nu" i Modellanslutningar (#763, mergad som `9f3fdef4`). Sonnet provas därefter av sig själv. Utfallet läses av separat.
 
 ## Återställning
 
