@@ -49,6 +49,11 @@ const vaxel = {
   zeus_vaxel_rekommendation: [{ klass: 'skriva', nuvarande_provider: 'anthropic', nuvarande_model: 'dyr', rekommenderad_provider: 'deepinfra', rekommenderad_model: 'billig', rekommenderad_kostnad_per_godkant_sek: 0.02, underlag_godkanda: 12 }],
   zeus_routing: [{ id: U(7), klass: 'skriva', ordning: 1, provider: 'anthropic', model: 'dyr', verktyg: [], updated_at: T }],
   zeus_modell_godkannande: [{ klass: 'skriva', provider: 'deepinfra', model: 'billig', godkand: true, klarade: 9, totalt: 10, kontrollerad_at: T }],
+  zeus_provbank_senaste: [
+    { klass: 'koda-liten', provider: 'mistral', model: '<i>m</i>', korning: '77-1', godkanda: 3, underkanda: 0, fel: 0, uppgifter: 3, klarar: true, kostnad_sek: 0.42, provad_at: T },
+    { klass: 'koda-liten', provider: 'moonshot', model: 'k3', korning: '77-1', godkanda: 1, underkanda: 2, fel: 0, uppgifter: 3, klarar: false, kostnad_sek: 0.3, provad_at: T },
+    { klass: 'koda-stor', provider: 'deepinfra', model: 'q', korning: '77-1', godkanda: 2, underkanda: 0, fel: 1, uppgifter: 3, klarar: false, kostnad_sek: 0.1, provad_at: T },
+  ],
   zeus_vaxel_statistik: [{ workspace_id: U(1), klass: 'skriva', provider: 'anthropic', model: 'dyr', anrop: 4, godkanda: 4, underkanda: 0, kostnad_sek: 1.25 }],
   zeus_model_locks: [], zeus_providers: [{ id: 'anthropic', namn: 'Anthropic', region: 'us', nyckelformat: 'api_nyckel', personuppgifter_ok: true, aktiv: true }],
   zeus_model_prices_idag: [], zeus_vaxel_log: [], zeus_workspaces: [{ id: U(1) }],
@@ -107,6 +112,9 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert(!h.includes('Projektets nyckel') && !h.includes(U(6)), 'bara Zeus arbetsyta visas');
   assert(h.includes('value="openai" disabled') || h.includes('<option value="openai" disabled'), 'avstängd leverantör kan inte väljas');
   assert(h.includes('Sätt först') && h.includes('deepinfra / billig') && h.includes('9 av 10'), 'växeln visar rekommendation och godkännande');
+  // 293: provbänken visas per klass och modell. Ett anrop som föll är varken godkänt eller underkänt.
+  assert(h.includes('Provbänken: kodning per modell') && h.includes('mistral / &lt;i&gt;m&lt;/i&gt;') && h.includes('3 av 3') && h.includes('>Klarar proven<'), 'provbänken visar den som klarar proven, escapad');
+  assert(h.includes('>Klarar inte proven<') && h.includes('Inte prövad fullt ut (1 anrop föll)'), 'underkänd och ofullständigt prövad hålls isär');
 
   // 225: DeepSeek, Xiaomi MiMo och Qodo finns i rullgardinen med vänliga namn, och syftet står vid fältet.
   for (const [id, namn] of [['deepseek', 'DeepSeek (V4.1 Flash)'], ['xiaomi_mimo', 'Xiaomi MiMo (V2.6-Pro)'], ['qodo', 'Qodo (testarbetare, pilot)']]) {

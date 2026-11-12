@@ -13,7 +13,7 @@ plan, audit och arbetsläge var för sig: en felande källa döljer inte en läs
 källa och blir inte en tom, frisk lista. Strikta kontrakt och projektnivåer
 består. Detta är byggt och provat i klienten, inte infört i produktion.
 
-På just `2bb9771`: 85 klienttestfiler och 144 Python-tester passerade, liksom
+På just `2bb9771`: 85 klientprov och 144 Python-tester passerade, liksom
 Chromium mot byggd sida med isolerad Supabase-fixtur. Browserprovet prövar
 importformen, det trasiga vanliga kortet samt nekad audit respektive nekad
 plan. Inga produktionsanrop gjordes från det provet. Bygget är reproducerbart.
@@ -186,9 +186,33 @@ uttryckligen inte påstår snabbare enskilda runtimeanrop.
 ## Kvar och ansvar
 
 Codex äger fortsatt A:s säkra rättningsförslag, faktiska HTTP-/UI-acceptans,
-PR och införandekvitto. Tre ordinarie PR:er fyller taket (#556/#740/#745);
-bot#748 är separat. Ingen ny PR öppnas över taket. A:s gren och klientfix
-bevaras, B/C väntar efter A och Claudes D/E rörs inte.
+PR och införandekvitto. Vid pass50 fyllde tre ordinarie PR:er taket
+(#556/#740/#745); bot#748 var separat. A:s gren och klientfix bevarades.
+B/C väntar efter A och Claudes D/E rörs inte.
+
+## Aktuell klientleverans, pass54 06:34 UTC
+
+Main `3174b060a0099dd1de978261858cf9de6af3cd48` är intagen. #740 och #749
+är nu mergade; kvar vid köläsningen är två ordinarie PR:er (#556/#745) och
+det automatiska driftkvittot #750. Klientförslaget ryms därför i en egen PR
+utan att något annat arbete stängs.
+
+Idéer och Mottaget filtrerar importer före kontraktsvalidering och paginering;
+Portföljens importer bevaras. Roadmap isolerar nekad/felaktig audit respektive
+plan och visar okänt för den oläsbara delen. Den gamla fasta roll-/frysmeningen
+i Roadmap är ersatt med en beskrivning av den faktiska arbetslägessynken;
+ingen historisk granskare utses i gränssnittet.
+
+Detta förslag ändrar inga databasobjekt, åtkomsträttigheter, grindar eller
+modellanslutningar. SELECT-provet ovan är fortsatt ett utredningsunderlag,
+inte en installerad prestandarättning. Den kvarvarande audit-timeouten
+behöver egna ägar-/negativa rättighetsprov och återställningsbevis före
+eventuellt backendinförande. Klientens felisolering kan granskas separat.
+
+Efter mainsynken passerade 85 klientprov, 144 Pythonprov och Chromiumresan
+med simulerad Supabase. Dessa lokala källor omfattar ingen riktig ägarsession
+eller produktionsacceptans. Efter ändringen av den fasta meningen passerade
+åter 85 klientprov och Chromiumresan. Sluthead och CI redovisas på PR:en.
 
 ## Underlag i den befintliga molnmiljön
 

@@ -14,7 +14,7 @@ async function vyRoadmap(niva,projekt){
   const rader=(road.data||[]).filter(egen),kontroller=(audit.data||[]).filter(egen);
   let h='';
   if(niva==='zeus'){
-   h+='<section class="kort"><h2>Aktuellt arbete · Codex samordnar</h2><p>Endast rättningar av Kommandobryggan tills driftluckorna är lösta. Gemini granskar exakt kodversion före merge.</p>';
+   h+='<section class="kort"><h2>Aktuellt arbete</h2><p>Aktuella uppdrag och nästa steg från den senaste synken.</p>';
    if(arbete.fel)h+='<p role="alert">Aktuellt arbete kunde inte läsas. Pågående arbete är okänt.</p>';
    else{
     const rader=arbete.data.filter(r=>r.lage!=='klar');

@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, type Evidence, timestampMicros} from './selection.ts';
+import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, PROVBANK_REASON, type Evidence, timestampMicros} from './selection.ts';
 const now=new Date('2026-11-09T12:00:00Z');
 const request={max_tokens:100,messages:[{role:'user',content:'test'}]};
 const route=(provider: string,ordning=1)=>({provider,model:'model',ordning});
@@ -61,4 +61,19 @@ Deno.test('key epochs preserve microseconds and do not renew previous-key capabi
  const a=candidate(r,{history:[old],capability_not_before:'2026-11-09T11:00:00.123457Z'}).assessment;
  assert.equal(a.eligible,false);
  assert.equal(candidate(r,{history:[old],capability_not_before:old.created_at}).assessment.eligible,true);
+});
+Deno.test('293: provbank lock may run without a receipt; nothing else is relaxed',()=>{
+  const r=route('mistral');
+  const utan=assess(r,price(r),{history:[],active:0,blocker:null},request,'ws','koda-liten',now);
+  assert.equal(utan.eligible,false);assert.equal(utan.reason,'fresh_role_receipt_missing');
+  const prov=assess(r,price(r),{history:[],active:0,blocker:null,provbank:true},request,'ws','koda-liten',now);
+  assert.equal(prov.eligible,true);assert.equal(prov.reason,PROVBANK_REASON);assert.equal(prov.receipt_id,null);
+  assert.equal(prov.acceptance_probability,0.5);
+  // A blocker, a missing price or an unknown load still stops it.
+  assert.equal(assess(r,price(r),{history:[],active:0,blocker:'active_key_missing',provbank:true},request,'ws','koda-liten',now).eligible,false);
+  assert.equal(assess(r,undefined,{history:[],active:0,blocker:null,provbank:true},request,'ws','koda-liten',now).eligible,false);
+  assert.equal(assess(r,price(r),{history:[],active:-1,blocker:null,provbank:true},request,'ws','koda-liten',now).eligible,false);
+  // With a fresh receipt the ordinary reason is kept.
+  const med=assess(r,price(r),{history:[{...receipt(r),klass:'koda-liten'}],active:0,blocker:null,provbank:true},request,'ws','koda-liten',now);
+  assert.equal(med.reason,'eligible');
 });

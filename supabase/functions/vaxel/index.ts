@@ -49,7 +49,7 @@ import {
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
-import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, type Assessment } from "./selection.ts";
+import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, type Assessment } from "./selection.ts";
 import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { definiteProviderRefusal, providerErrorSummary, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
@@ -245,8 +245,8 @@ Deno.serve(async (req: Request) => {
         return json(409, errorBody("ingen_modell", "zeus_spärr: research otillgänglig: sökpriset (vaxel.websok_sek_per_sokning) är okänt", trace));
       }
     }
-    const ws = await db(`zeus_workspaces?slug=eq.${encodeURIComponent(r.workspace)}&select=id,status,vaxel_pa,tillatna_leverantorer`) as
-      { id: string; status: string; vaxel_pa: boolean; tillatna_leverantorer: string[] }[];
+    const ws = await db(`zeus_workspaces?slug=eq.${encodeURIComponent(r.workspace)}&select=id,status,vaxel_pa,tillatna_leverantorer,is_test`) as
+      { id: string; status: string; vaxel_pa: boolean; tillatna_leverantorer: string[]; is_test?: boolean }[];
     if (!ws.length) return json(403, errorBody("workspace_ej_tillaten", "okänd arbetsyta", trace));
     if (!ws[0].vaxel_pa) {
       return json(403, errorBody("workspace_ej_tillaten", `växeln är inte påslagen för arbetsytan ${r.workspace} (Kommandobryggan)`, trace));
@@ -302,6 +302,9 @@ Deno.serve(async (req: Request) => {
     }
     const lock = recoveryProbe ? {provider: recoveryProbe.provider, model: recoveryProbe.model} : utredningLock(utredningar) ?? orderLock(byggordrar, r.klass)
       ?? locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
+    // 293: the workspace's own lock for this class, set by zeus_provbank_las. Never an order's or an inquiry's.
+    const provbankLock = !recoveryProbe && !utredningLock(utredningar) && !orderLock(byggordrar, r.klass)
+      ? locks.find((l) => l.klass === r.klass) ?? null : null;
     // Research: bara Anthropic, ingen reservleverantör (en annan skulle tyst tappa sökningen).
     // las-stor: bara Vertex EU. Ett lås till en annan leverantör följs inte ut ur EU: det loggas som hoppat
     // nedan och anropet stoppas (databasens låsregel skulle ändå neka en reservation hos Vertex).
@@ -374,7 +377,7 @@ Deno.serve(async (req: Request) => {
     const proofFresh = (route:Route): boolean => {
       if (recoveryProbe) return true;
       const a=selectionCandidates.find(x=>x.route.provider===route.provider&&x.route.model===route.model)?.assessment;
-      return a?.eligible === true && freshCapability(a.receipt_at,new Date());
+      return a?.eligible === true && (freshCapability(a.receipt_at,new Date()) || a.reason === PROVBANK_REASON);
     };
     const saveAttemptChoice = async (route:Route|null, phase="attempt"): Promise<void> => {
       if (recoveryProbe) return;
@@ -417,7 +420,11 @@ Deno.serve(async (req: Request) => {
         }
         if (!blocker && !recoveredAvailable) blocker = keySkipReason(nyckel.get(route.provider),new Date(),viloMinuter);
         const observed = blocker ? {history:[],active:0,blocker} : await evidence(db,route,wsId,r.klass);
-        return {route,assessment:assess(route,price,{...observed,capability_not_before:keyEpoch??undefined},r.request,wsId,r.klass,new Date())};
+        // 293: only the provbank test workspace, only its own lock (not an order's, an inquiry's or a probe's),
+        // only the locked route. Keys, prices, budget, connection and load gates above still apply.
+        const provbank = r.workspace === "provbank" && ws[0].is_test === true && !recoveryProbe && provbankLock !== null &&
+          provbankLock.provider === route.provider && provbankLock.model === route.model;
+        return {route,assessment:assess(route,price,{...observed,capability_not_before:keyEpoch??undefined,provbank},r.request,wsId,r.klass,new Date())};
       }));
       selectionCandidates = assessed;
       const ranked = rank(assessed,r.task_id ?? r.idempotency_key ?? r.trace_id);
