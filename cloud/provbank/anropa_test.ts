@@ -11,7 +11,7 @@ const KAND = [{ provider: "mistral", model: "m-1", ordning: 1 }, { provider: "de
 
 type Anrop = { url: string; body: Record<string, unknown> };
 function varld(svar: (b: Record<string, unknown>, las: Record<string, unknown> | null) => Response | Promise<Response>,
-  kandidater: unknown = KAND) {
+  kandidater: unknown = KAND, implementerade: string[] = ["anthropic", "mistral"]) {
   const logg: Anrop[] = [];
   let las: Record<string, unknown> | null = null;
   const hamta = async (url: string, init: RequestInit) => {
@@ -20,7 +20,7 @@ function varld(svar: (b: Record<string, unknown>, las: Record<string, unknown> |
     const h = init.headers as Record<string, string>;
     assert.equal(h.Authorization, "Bearer hemlig-nyckel");
     if (url.endsWith("/rpc/zeus_provbank_kandidater")) return Response.json(body.p_klass === "koda-liten" ? kandidater : []);
-    if (url.endsWith("/rpc/zeus_vaxel_implementerade")) return Response.json(["anthropic", "mistral"]);
+    if (url.endsWith("/rpc/zeus_vaxel_implementerade")) return Response.json(implementerade);
     if (url.endsWith("/rpc/zeus_provbank_las")) { las = body; return Response.json({ ok: true }); }
     if (url.endsWith("/rpc/zeus_provbank_las_slapp")) { las = null; return Response.json(1); }
     if (url.endsWith("/functions/v1/vaxel")) return await svar(body, las);
@@ -91,7 +91,7 @@ Deno.test("provbank: ett svar från en annan modell än den låsta är ett fel, 
   assert.equal(ut.forbrukat_sek, 0.3);
 });
 
-Deno.test("provbank: en nekad begäran är ett fel utan omförsök; ett osäkert anrop stoppar körningen", async () => {
+Deno.test("provbank: en nekad begäran är ett fel utan omförsök; ett osäkert anrop stoppar bara den leverantören", async () => {
   let n = 0;
   const nekad = varld(() => { n++; return Response.json({ fel: "budget_slut", anrop_id: null }, { status: 409 }); });
   let ut = await kor({ ...bas, hamta: nekad.hamta });
@@ -99,19 +99,55 @@ Deno.test("provbank: en nekad begäran är ett fel utan omförsök; ett osäkert
   assert.ok(ut.rader.filter((r) => r.provider !== "deepinfra").every((r) => r.fel === "Växeln svarade 409: budget_slut"));
   assert.equal(ut.stoppad, null);
 
+  // Mistral ger 502 vid första anropet; Anthropic svarar. Mistral prövas inte mer, Anthropic får båda uppgifterna.
   n = 0;
-  const osaker = varld(() => { n++; return Response.json({ fel: "leverantor_osaker" }, { status: 502 }); });
+  const osaker = varld((b, las) => {
+    n++;
+    return las?.p_provider === "mistral" ? Response.json({ fel: "leverantor_fel" }, { status: 502 }) : ok(b, las);
+  });
   ut = await kor({ ...bas, hamta: osaker.hamta });
-  assert.equal(n, 1);
-  assert.match(ut.stoppad!, /osäkert/);
-  assert.equal(ut.rader.filter((r) => r.fel?.startsWith("ej prövad: ett anrop blev osäkert")).length, 3);
+  assert.equal(n, 3);
+  assert.equal(ut.stoppad, null);
+  const mistral = ut.rader.filter((r) => r.provider === "mistral");
+  assert.equal(mistral.filter((r) => r.provad).length, 1);
+  assert.equal(mistral.filter((r) => r.fel === "ej prövad: mistral gav ett osäkert anrop (HTTP 502)").length, 1);
+  assert.equal(ut.rader.filter((r) => r.provider === "anthropic" && r.status === "svar").length, 2);
 
+  // Tidsgräns: samma sak, bara den leverantören.
   n = 0;
-  const tyst = varld(() => { n++; throw new Error("timeout"); });
+  const tyst = varld((b, las) => { n++; if (las?.p_provider === "mistral") throw new Error("timeout"); return ok(b, las); });
   ut = await kor({ ...bas, hamta: tyst.hamta });
-  assert.equal(n, 1);
-  assert.match(ut.stoppad!, /osäkert/);
+  assert.equal(n, 3);
+  assert.equal(ut.stoppad, null);
+  assert.ok(ut.rader.some((r) => r.fel === "ej prövad: mistral gav ett osäkert anrop (tidsgräns eller nätfel)"));
   assert.equal(osaker.logg.at(-1)!.url, "/rest/v1/rpc/zeus_provbank_las_slapp");   // låset släpps också efter ett stopp
+});
+
+Deno.test("provbank: tre leverantörer med osäkra anrop stoppar hela körningen", async () => {
+  const fyra = [{ provider: "mistral", model: "m-1", ordning: 1 }, { provider: "openai", model: "o-1", ordning: 2 },
+    { provider: "moonshot", model: "k-3", ordning: 3 }, { provider: "anthropic", model: "c-1", ordning: 4 }];
+  let n = 0;
+  const v = varld(() => { n++; return Response.json({ fel: "leverantor_fel" }, { status: 502 }); }, fyra,
+    ["mistral", "openai", "moonshot", "anthropic"]);
+  const ut = await kor({ ...bas, hamta: v.hamta });
+  assert.equal(n, 3);                                    // den fjärde leverantören anropas aldrig
+  assert.match(ut.stoppad!, /^3 leverantörer gav osäkra anrop/);
+  assert.ok(ut.rader.filter((r) => r.provider === "anthropic").every((r) => r.provad === false && r.fel?.startsWith("ej prövad: 3 leverantörer")));
+  assert.equal(ut.rader.length, 8);                       // varje par har en rad
+});
+
+Deno.test("provbank: ett svar utan kostnad stoppar bara den leverantören", async () => {
+  let n = 0;
+  const v = varld((b, las) => {
+    n++;
+    if (las?.p_provider === "mistral") return Response.json({ contract_version: 2, anrop_id: "11111111-1111-4111-8111-111111111111",
+      provider: "mistral", model: "m-1", content: [] });
+    return ok(b, las);
+  });
+  const ut = await kor({ ...bas, hamta: v.hamta });
+  assert.equal(n, 3);
+  assert.equal(ut.stoppad, null);
+  assert.ok(ut.rader.some((r) => r.fel === "ej prövad: mistral gav ett osäkert anrop (svaret saknade kostnad)"));
 });
 
 Deno.test("provbank: kandidater med oväntad form stoppar körningen innan något anrop, och svarsfilen skrivs", async () => {
