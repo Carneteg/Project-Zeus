@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK, probeForm, probeStopp} from '../supabase/functions/vaxel/recovery.ts';
+import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK, probeForm, probeStopp, PROBE_MAX_TOKENS} from '../supabase/functions/vaxel/recovery.ts';
 let handler;
 globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
@@ -17,7 +17,7 @@ test('provider time is evidence without double margin; missing/invalid stays unk
 });
 test('synthetic relevant capability must return exact nonce and correct tool',()=>{
   const c={...claim,capability:'tools'},r=probeRequest(c);
-  assert.equal(r.request.max_tokens,96);assert.equal(r.task_id,undefined);
+  assert.equal(PROBE_MAX_TOKENS,1000);assert.equal(r.request.max_tokens,1000);assert.equal(probeRequest(claim).request.max_tokens,1000);assert.equal(r.task_id,undefined);
   assert.ok(probeCapabilityOK(c,[{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]));
   // Inget tvingat verktyg: Opus 5.5, Sonnet 5.5 och Fable 5.1/5.2 avvisar tool_choice tool/any med 400.
   assert.deepEqual(r.request.tool_choice,{type:'auto',disable_parallel_tool_use:true});
