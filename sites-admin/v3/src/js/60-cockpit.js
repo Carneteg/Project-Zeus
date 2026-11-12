@@ -35,10 +35,10 @@ const CK_SCHEMAS={
  riktningArgs:@contract("rpc/zeus_riktning_korrigera.args.schema.json"),
  riktningSvar:@contract("rpc/zeus_riktning_korrigera.response.schema.json"),
 };
-const CK_FARG={anthropic:'light-dark(#9d5038,#e9af96)',mistral:'var(--zeus)',gemini_vertex_eu:'var(--projekt)',gemini_aistudio:'var(--projekt)',moonshot:'light-dark(#286c76,#9adce1)',openai:'var(--lank)',jev:'var(--varning)',deepinfra:'var(--du)',nebius:'var(--zeus)',deepseek:'var(--moln)',xiaomi_mimo:'light-dark(#985a91,#deb1d7)'};
+const CK_FARG={anthropic:'light-dark(#9d5038,#e9af96)',mistral:'var(--zeus)',gemini_vertex_eu:'var(--projekt)',gemini_aistudio:'var(--projekt)',moonshot:'light-dark(#286c76,#9adce1)',openai:'var(--lank)',jev:'var(--varning)',deepseek:'var(--moln)',xiaomi_mimo:'light-dark(#985a91,#deb1d7)'};
 const ckFarg=p=>CK_FARG[p]||'var(--lank)';
 // Codex är ett eget GitHub-agentflöde, inte växeln; OpenAI här är växelns GPT-anrop.
-const CK_LEV_NAMN={anthropic:'Anthropic (Claude)',mistral:'Mistral',gemini_vertex_eu:'Gemini (Vertex EU)',gemini_aistudio:'Gemini (AI Studio)',moonshot:'Moonshot (Kimi)',openai:'OpenAI (GPT)',jev:'Jev',deepinfra:'DeepInfra (Kimi)',nebius:'Nebius (Kimi, EU)',deepseek:'DeepSeek (Flash)',xiaomi_mimo:'Xiaomi MiMo (Pro)'};
+const CK_LEV_NAMN={anthropic:'Anthropic (Claude)',mistral:'Mistral',gemini_vertex_eu:'Gemini (Vertex EU)',gemini_aistudio:'Gemini (AI Studio)',moonshot:'Moonshot (Kimi)',openai:'OpenAI (GPT)',jev:'Jev',deepseek:'DeepSeek (Flash)',xiaomi_mimo:'Xiaomi MiMo (Pro)'};
 // Namnet ur zeus_providers när det finns (ägaren kan ändra det), annars det inbyggda. På kartan används
 // det korta namnet när ägarens är för långt för att få plats mellan noderna; hela namnet står i lådan.
 let ckLevRader=new Map();

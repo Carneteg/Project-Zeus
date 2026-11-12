@@ -85,9 +85,9 @@ function instFalt(tabell,kol,rad,klar,wid){
  const tomt=typer.includes('null'),attr='name="'+esc(kol)+'" data-column="'+esc(kol)+'"'+(klar?'':' disabled');
  let f;
  if(kol==='workspace_id')f='<input '+attr+' value="'+esc(wid)+'" readonly>';
- else if(s.enum)f='<select '+attr+'>'+s.enum.map(x=>'<option value="'+esc(x??'')+'"'+(x===v?' selected':'')+'>'+esc(x??'Alla klasser')+'</option>').join('')+'</select>';
+ else if(s.enum)f='<select '+attr+'>'+s.enum.filter(x=>!NYCKEL_UTGANGNA.includes(x)||x===v).map(x=>'<option value="'+esc(x??'')+'"'+(x===v?' selected':'')+'>'+esc(x??'Alla klasser')+'</option>').join('')+'</select>';
  else if(typer.includes('boolean'))f='<select '+attr+'><option value="true"'+(v===true?' selected':'')+'>Ja</option><option value="false"'+(v===false?' selected':'')+'>Nej</option></select>';
- else if(typer.includes('array')&&s.items?.enum)f='<select '+attr+' multiple size="'+Math.min(s.items.enum.length,7)+'">'+s.items.enum.map(x=>'<option value="'+esc(x)+'"'+((v||[]).includes(x)?' selected':'')+'>'+esc(NYCKEL_LEVERANTORER[x]||x)+'</option>').join('')+'</select><small class="dampad">Välj en eller flera.</small>';
+ else if(typer.includes('array')&&s.items?.enum)f='<select '+attr+' multiple size="'+Math.min(s.items.enum.length,7)+'">'+s.items.enum.filter(x=>!NYCKEL_UTGANGNA.includes(x)||(v||[]).includes(x)).map(x=>'<option value="'+esc(x)+'"'+((v||[]).includes(x)?' selected':'')+'>'+esc(NYCKEL_LEVERANTORER[x]||x)+'</option>').join('')+'</select><small class="dampad">Välj en eller flera.</small>';
  else if(typer.includes('integer')||typer.includes('number'))f='<input '+attr+' type="number" step="'+(typer.includes('integer')?'1':'any')+'" value="'+esc(v??'')+'"'+(s.minimum!==undefined?' min="'+esc(s.minimum)+'"':'')+(s.maximum!==undefined?' max="'+esc(s.maximum)+'"':'')+'>';
  else f='<textarea '+attr+' rows="'+(['rules','purpose','goal','beskrivning'].includes(kol)?3:1)+'">'+esc(v??'')+'</textarea>';
  return '<label>'+esc(INST_FALT[kol]||INST_EXTRA_ETIKETT[kol]||kol)+f+(tomt?'<small class="dampad">Tomt = inget värde.</small>':'')+'</label>';
