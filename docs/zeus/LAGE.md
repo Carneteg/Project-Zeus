@@ -2,11 +2,12 @@
 
 ## Köavstämning och integrationsbas — 2026-11-12, fortsättningspass
 
-Main är återläst som `e5b2b5f9` efter #776:s driftkvitto för 303. #775:s
+Main är återläst som `d272f70c` efter #776:s driftkvitto för 303 och #770:s
+färdiga roadmapdokument. Inget nytt roadmapbygge startas; våg 0 återstår. #775:s
 föregående head `8fbccab8` har nu faktiskt fyra gröna kodjobb i
 [CI 43300849658](https://github.com/Carneteg/Project-Zeus/actions/runs/43300849658),
 med separat grön kvalitet och publish. Designgrenen har därefter synkats med
-aktuell main; den nya sammansatta headen får egen CI och motpartsläsning.
+main med #776 och därefter #770; slutheaden får egen CI och motpartsläsning.
 Ingen granskning eller CI för `8fbccab8` flyttas till den nya versionen.
 
 - **Cockpit B/C, Codex:** A är levererad via #751 och kvitterad i #766.
@@ -21,10 +22,12 @@ Ingen granskning eller CI för `8fbccab8` flyttas till den nya versionen.
   3/run51723 misslyckades 12 november 02:15–02:17 UTC med statement_timeout
   i incidentprovets pris-/ranking-/byggorderkedja. Även föregående natt var
   failed; inget tre-nätterskvitto finns och ingen historisk körning återstartas.
-- **Idéköns skrivägare:** #770/`ed5e3d53` innehåller en aktiv IDEKO-ändring
-  hos Claude. Codex lämnar därför statusförslag för raderna 9 och 12 i
-  [#770](https://github.com/Carneteg/Project-Zeus/pull/770) och #143, med
-  idérader och parkeringshistorik bevarade. Filen ändras inte parallellt.
+- **Idéköns skrivordning:** Claude behöll IDEKO-filen tills #770 var
+  mergad som `d272f70c`. Därefter tog Codex sekventiellt de två
+  statuscellerna i raderna 9 och 12 enligt
+  [#143/6836585429](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6836585429).
+  De visar nu K8:s kvarvarande nattacceptans och B/C:s avstämning mot #775.
+  Originalidéer, parkeringshistorik och #770:s nya rad 13 är bevarade.
 
 ## Pågående designuppdrag — 2026-11-12
 
@@ -32,7 +35,7 @@ Tobias har bett Codex bygga om Kommandobryggan efter två bifogade HTML-referens
 Zeus startsida och Inställningar. Skrivområdet och den sekventiella integrationen
 efter #745 är registrerade i [#143/6834601965](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6834601965).
 Kandidaten ligger på `codex/kommandobryggan-forenklad-20261112`, med main
-`e5b2b5f9` som integrationsbas. Fyrmeny, karta följd av beslut, befintlig beställning,
+`d272f70c` som integrationsbas. Fyrmeny, karta följd av beslut, befintlig beställning,
 ekonomi/projekt och grupperade inställningar med sökbart avancerat register är byggda.
 Referensernas provsiffror och reglage används inte som driftdata eller mandat.
 
