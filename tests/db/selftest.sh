@@ -715,4 +715,22 @@ else
   dropdb -- "$db300"; echo "300 återställning och omkörning misslyckades: $a300" >&2; fail=1
 fi
 if printf '%s\n' "$a300" | grep -qx 'st300:4/4'; then echo "300: återställning och omkörning ok"; else echo "300: $a300" >&2; fail=1; fi
+# 301: provbänken delar zeus nycklar. Proven i en kastbar kopia (nycklar läggs in där), sedan återställningen och
+# en ny körning av 301: återställningen inaktiverar bara 301:s delningar, och självtestet ska ge 3/3 igen.
+db301="${DB}_301_$$"
+createdb --template="$DB" -- "$db301"
+if a301=$({ cat "$DIR/provbank_nycklar_301.sql"; echo;
+            cat "$REPO/supabase/rollback/301_provbank_nycklar.sql"; echo;
+            echo "select 'efter_ater:' || count(*) from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id where w.slug = 'provbank' and s.aktiv;";
+            cat "$REPO/supabase/migrations/301_provbank_nycklar.sql"; echo;
+            echo "select 'st301:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_provbank_nycklar_301();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db301" 2>&1); then
+  dropdb -- "$db301"
+else
+  dropdb -- "$db301"; echo "301 prov, återställning och omkörning misslyckades: $a301" >&2; fail=1
+fi
+if printf '%s\n' "$a301" | grep -q '^FEL'; then echo "301: $a301" >&2; fail=1
+elif printf '%s\n' "$a301" | grep -qx 'antal 11' && printf '%s\n' "$a301" | grep -qx 'efter_ater:1' \
+     && printf '%s\n' "$a301" | grep -qx 'st301:3/3'; then echo "301: 11 prov, återställning och omkörning ok"
+else echo "301: $a301" >&2; fail=1; fi
 exit $fail

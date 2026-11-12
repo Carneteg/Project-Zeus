@@ -1,5 +1,34 @@
 # Läget och planen för Zeus
 
+## Aktuell avstämning — 2026-11-12 09:33 UTC
+
+Källa: aktuell main `e0dfc3df`, färsk migrationsledger och #143. De äldre
+avsnitten nedan är daterade kvitton; deras väntelägen och rollnamn är inte
+dagens uppdragsfördelning.
+
+- **Cockpit A, #751:** Codex bygger på den befintliga grenen. Claude har
+  granskat `dd8a9f2c` i [6818700429](https://github.com/Carneteg/Project-Zeus/pull/751#issuecomment-6818700429),
+  inklusive negativa importprov. Main är nu intagen utan ändring av A:s tre
+  runtimefiler eller SQL-provgeneratorn. 149 Pythonprov,85 klientprov och
+  Chromiumresan är gröna på de integrerade källorna. Nya headets CI och
+  granskning av integrationen/nulägesnoteringen redovisas på PR:en; ingen
+  merge eller publicering av A är utförd. Auditens backend-timeout och
+  ägar-/återställningsbevis återstår separat. B/C står efter A i idékön;
+  Claudes D/E ändras inte här.
+- **#556 / 286:** Claude har mergat #556 som `2fc08a73` och installerat286
+  genom drift43184638444. Ledger: `20261112083935`, advisors20/0/159/1.
+  [Driftkvitto](../reviews/MIGRATION-286-DRIFT-2026-11-12.md). Den tidigare
+  noteringen att Codex väntar på merge/install är historisk. Ingen ny
+  automerge-auktoritet eller modellaktivering följer av denna lägesnotering.
+- **Övrig verifierad ledger:** 294,295,297,299,300,293 och301 är installerade.
+  Molninställningarna är på och totaltaket5000kr är oförändrat vid läsningen.
+  Installation är inte bevis för att modellernas startprov har lyckats.
+- **Nattkontroll:** run51723 misslyckades02:17 med timeout; ingen omkörning
+  gjordes i detta pass. Kimi/Opus står i reconcile, Sonnet i ready_to_probe;
+  last_success_at saknas för de tre lästa korten. Faktisk automatisk
+  kontinuitet kan inte beläggas från automationsschemat; körningsdetaljerna
+  saknas fortfarande. Senaste GHA-körningar och DB-synktid står i #143.
+
 ## Molnet är på: 297 och 299 i drift — 2026-11-12
 
 297 och 299 installerades 01:38 CET (zeus-drift-godkand run 43128638660), på

@@ -2592,6 +2592,22 @@
       "status": "migration 261",
       "sites": "att_bygga",
       "anmarkning": "2 (0–3, 0 = av): så många gånger kör Zeus själv igen ett uppdrag i felkön med ett tillfälligt fel (HTTP 5xx, leverantörsfel, inaktuell budgetspärr) innan stoppvakten tar det (261). Skyddet mot loopar: klass C."
+    },
+    {
+      "id": "automerge.max_risk",
+      "omrade": "självbygget och auto-merge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "automerge.max_risk"
+      },
+      "kommandobryggan": {
+        "vy": "Bygge",
+        "falt": "automerge.max_risk"
+      },
+      "angra": true,
+      "status": "migration 286",
+      "sites": "att_bygga",
+      "anmarkning": "Högsta kvalitetsrisk (#681) som Zeus mergar själv inom mandatet (286, #556). lag = bara dokument. medel och hog kräver Tobias beslut (C-listan); kritisk mergas aldrig automatiskt. Utan ett aktivt mandat med automerge (zeus_mandat; rutinmandatet räcker inte) mergas inget alls."
     }
   ],
   "ej_styrande_kolumner": {
