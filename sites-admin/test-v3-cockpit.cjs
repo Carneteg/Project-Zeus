@@ -131,6 +131,18 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     dd.vaxel = [vrad(8, 'mistral', 'reserverad', 0), ...dd.vaxel];
     assert.equal(b.ctx.ckDiff(dd).length, 1, 'en ny rad ger exakt en händelse');
   }
+  // Ett växelanrop med okänt utfall (status osaker, tillåtet i tabellen sedan 146) är vad en
+  // modellanslutning i avstämning bygger på. Kartan med Zeus i mitten ska ritas ändå; tidigare föll
+  // hela cockpiten till "Källa otillgänglig" och bara Modellanslutningar syntes.
+  {
+    const g = grund();
+    g.zeus_vaxel_log = [vrad(9, 'gemini_vertex_eu', 'osaker', 1, { kostnad_sek: 0.01, godkand: false, idempotency_key: 'connection-probe:' + U(701) }), ...g.zeus_vaxel_log];
+    const so = setup(g);
+    await so.ctx.vyCockpit();
+    const ho = so.h();
+    assert(!ho.includes('kalla-otillganglig') && !ho.includes('följer inte kontraktet'), 'en osäker växelrad fäller inte cockpiten');
+    assert(/<section class="ck-map-panel"[^>]*>[\s\S]*?<svg[\s\S]*?data-ck-k="hub"/.test(ho), 'systemkartan med Zeus-navet ritas när en anslutning stäms av');
+  }
   const d = grund();
   let s = setup(d);
   await s.ctx.vyCockpit();

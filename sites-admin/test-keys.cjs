@@ -307,6 +307,9 @@ async function main(){
  // Any lifetime router row excludes task aggregates, including rows in another month.
  a.ctx.inputsCost.logs=[{...log,created_at:'2026-11-01T01:00:00+00:00'}];a.ctx.inputsCost.modules=[];a.ctx.inputsCost.purchases=[];
  assert.equal(a.run('buildCostLedger(inputsCost,bounds).rows.filter(r=>r.taskId===inputsCost.tasks[0].id).length'),0);
+ // Ett osäkert anrop (osaker) räknas inte som förbrukat: det bär reservationen som värsta fall tills ägaren stämt av.
+ { const osak=a.run("(()=>{const i=JSON.parse(JSON.stringify(inputsCost));i.logs.push({id:'unsure',task_id:null,workspace_id:i.workspaces[0].id,klass:'koda-liten',provider:'gemini_aistudio',model:'flash',steg:1,status:'osaker',kostnad_sek:'0.1014',created_at:'2026-10-12T16:23:16+00:00'});const l=buildCostLedger(i,bounds);const r=l.rows.find(x=>x.id==='unsure');return {s:String(l.totals.spent),res:String(l.totals.reserved),st:r.status,sp:String(r.spent)};})()");
+   const bas=a.run('(()=>{const l=buildCostLedger(inputsCost,bounds);return {s:String(l.totals.spent),res:String(l.totals.reserved)};})()');assert.equal(osak.s,bas.s);assert.equal(osak.res,String(BigInt(bas.res)+1014n));assert.equal(osak.st,'uncertain');assert.equal(osak.sp,'0');console.log('PASS osäkert anrop är inte förbrukat'); }
  a.ctx.edge={created_at:'2026-10-31T23:00:00+00:00'};assert.equal(a.run('costInMonth(edge,bounds)'),false);
  a.ctx.edge={created_at:'2026-09-30T22:00:00+00:00'};assert.equal(a.run('costInMonth(edge,bounds)'),true);
  console.log('PASS exact costs, Stockholm DST boundaries, reserved/purchase separation, legacy dedup and escaped details');
