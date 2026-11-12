@@ -10,7 +10,7 @@ Planen gäller [roadmapen](ROADMAP-FORMAGOR-2026-11-12.md). Den är underordnad 
 
 1. **Kimi och Gemini bygger inte som assistenter.** De fasta paketen till Kimi och Gemini i utkastet är borttagna. Svaret var: "Nej, de skall inte bygga på det sättet."
 2. **Zeus är hjärnan, inte ett projekt.** Zeus fördelar uppdragen till modellerna. Ordagrant: "Zeus är ju hjärnan som styr alla projekten så jag vill verkligen inte kalla det ett projekt utan det är mastermind som har högsta prioritering jämt i jämförelse med projekten. Zeus födelar uppdragen till modellerna".
-3. **En roadmap:** Tobias bad om ett annat förslag. Det står under Förslag om en roadmap och väntar på hans svar.
+3. **En roadmap:** Kommandobryggans roadmap. Tobias bad först om ett annat förslag och valde sedan, samma dag: "Kommandobryggans roadmap". Se Förslag om en roadmap.
 4. **Start:** "När våg 0 är klar."
 
 ## Slutsats
@@ -75,7 +75,7 @@ Cockpit B är startsidan med fyra block. Den är förutsättningen för roadmape
 | Paket | Innehåll | Byggare (förslag) | Granskare | Risk |
 |---|---|---|---|---|
 | R0.1 | Kapacitetsregistret stäms av mot main och databasen. Varje rad får ett bevis daterat i november, eller "okänt" | Claude Code | Codex | Låg |
-| R0.2 | En enda roadmap, enligt Tobias svar på förslaget nedan | Codex | Claude Code | Låg till medel, beroende på svaret |
+| R0.2 | En enda roadmap: Kommandobryggans Roadmap-vy (`zeus_roadmap`) visar steg 0–7 med grind, läge och bevis och vågens paket; de 61 gamla posterna arkiveras; övriga planer får en pekare (se Förslag om en roadmap) | Codex | Claude Code | Större jobb (databas och vy) |
 | R0.3 | De tre motsägelserna i styrningen rättas: AUTONOMI rad 47 mot beslutet 8 november, och totaltaket. Chattprojektets instruktion ligger utanför repot och ändras av Tobias | Claude Code | Codex | C-listad, kräver Tobias ja |
 
 **Grind:** varje rad i registret har ett bevis daterat i november, och det finns en enda roadmap.
@@ -133,7 +133,7 @@ Planeras efter grind R4.5, enligt roadmapen och skalregeln:
 - **Steg 6:** en andra produkttyp.
 - **Steg 7:** portfölj.
 
-## Förslag om en roadmap (Tobias fråga 3)
+## Förslag om en roadmap (Tobias fråga 3, beslutat: Kommandobryggans roadmap)
 
 **Läget:** det finns minst fem ställen som bär en egen stegordning:
 
@@ -161,7 +161,7 @@ Kommandobryggans vy "Roadmap och audit" visar dessutom en sjätte: databasvyn `z
 ## Uppföljning
 
 - **Kvitton per paket:** i #143 och `LAGE.md`, som köägaren redan sköter.
-- **Status:** den roadmap som Tobias väljer under Förslag om en roadmap.
+- **Status:** Kommandobryggans roadmap, när R0.2 är byggd. Fram till dess står läget i #143 och `LAGE.md`.
 - **Ägartid:** mäts från våg 2. Åtgärdsplanens Ä5 visar den i dag som okänd. Grinden i steg 7 kräver högst 5 timmar i veckan, så mätningen måste finnas långt innan dess.
 - **Avstämning med Tobias:** efter varje grind. Han får en kort rapport med vad som passerade, vad som kostade och vad nästa våg behöver av honom.
 
@@ -177,5 +177,4 @@ Kommandobryggans vy "Roadmap och audit" visar dessutom en sjätte: databasvyn `z
 
 ## Väntar på Tobias
 
-- Svar på Förslag om en roadmap: Kommandobryggans roadmap eller byggordningarnas index.
 - Roadmapens frågor 1–5 behövs först inför våg 3.
