@@ -13,6 +13,14 @@ Planen gäller [roadmapen](ROADMAP-FORMAGOR-2026-11-12.md). Den är underordnad 
 3. **En roadmap:** Kommandobryggans roadmap. Tobias bad först om ett annat förslag och valde sedan, samma dag: "Kommandobryggans roadmap". Se Förslag om en roadmap.
 4. **Start:** "När våg 0 är klar."
 
+## Tobias svar på roadmapens frågor (2026-11-12)
+
+1. **Ja varje gång för allt utåt, med en paus.** "Ja, men ibland vill jag bara skjuta upp något, bygga något mer så det bör finnas en paus knapp som jag kan trycka på och sedan godkänn när jag är klar." Varje åtgärd som väntar på hans ja har därför fyra val: godkänn, avslå, ändra och **pausa**. En pausad åtgärd ligger kvar orörd, utan tidsgräns, tills han godkänner, ändrar eller avslår den. Den går aldrig ut av sig själv. Stoppfönster förtjänas per kategori som i roadmapen.
+2. **Polymorphic går hela vägen, men först byggt och bevisat.** "Polymorphic men det måste byggas klart, bevisa att det fungerar innan jag kan ta betalt." Betalning (R4.1–R4.5) kopplas inte på Polymorphic förrän produkten är verifierad på den levererade versionen. Grinden står i våg 3.
+3. **Kundsvar kräver alltid hans ja i början.** "I början tills jag kan lita på zeus, så måste jag alltid godkänna det." Supporten får inget stoppfönster förrän Tobias själv säger att han litar på Zeus. Det räcker inte att kategorin har förtjänat det enligt tioregeln.
+4. **Vem bygger vad.** "Som jag sagt, alla modeller kan bygga allt men bara claude och codex kan bygga zeus". Zeus egen kod (databas, Växeln, Kommandobryggan, molnet och styrdokumenten) byggs bara av Claude Code eller Codex. I projekten kan alla modeller bygga, och Zeus väljer modell.
+5. **Idékön:** besvarad tidigare. Punkt 13 startar efter våg 0.
+
 ## Slutsats
 
 Roadmapen byggs i fyra vågor:
@@ -38,7 +46,7 @@ Högst tre av agenternas PR:er får vara öppna samtidigt (`ROLLER.md`). Det bet
 | Byggare | Vem väljer | Bygger | Granskas av |
 |---|---|---|---|
 | **Claude Code eller Codex** (assistenterna) | Tobias, per uppdrag | Plattformen: databas, Växeln, driftflöde, Kommandobryggan, köns verktyg, molnadaptern | Den andra assistenten, vid större jobb |
-| **Zeus via Växeln** (modellerna: Claude, Kimi, Gemini och övriga) | Zeus, efter provbänkens kvitton | Uppdrag i Zeus egen byggkedja: arbetsytan `zeus` för Zeus själv, och arbetsytorna för projekten | Zeus grindar (prov, kvalitetskvitto) och därefter en assistent vid större jobb |
+| **Zeus via Växeln** (modellerna: Claude, Kimi, Gemini och övriga) | Zeus, efter provbänkens kvitton | Bara projekten (Polymorphic, Mingle, pilotprojekt), aldrig Zeus egen kod (Tobias svar 4) | Zeus grindar (prov, kvalitetskvitto) och därefter en assistent vid större jobb |
 
 Paketen nedan står på "Claude Code eller Codex" när Tobias väljer assistent, och på "Zeus" när Zeus ger uppdraget till en modell. Förslaget till assistent i tabellerna är bara ett förslag; Tobias väljer.
 
@@ -104,7 +112,7 @@ Allt i våg 2 provas först i Zeus eget arbete (Zeus egna uppdrag och arbetsytan
 | R2.1 | **Behovslista** för Zeus och per projekt (åtgärdsplanens Ä4): nyckel, konto, API, MCP-server, domän, betalkonto, med status behövs, finns, provat eller saknas. Kontrolleras mot nyckelregistret när en plan skapas | 237, 248, 250 | Claude Code | Codex | Större jobb (databas) |
 | R2.2 | **Hinderklassning och hinderkort:** sex klasser, ett kort per hinder (samma hinder uppdaterar kortet) och de sju fälten i roadmapen. Zeus återupptar själv när åtkomsten är provad | 250, 251, 253, 270 | Codex | Claude Code | Större jobb |
 | R2.3 | **Fyra rader** (Nu, Varför, Härnäst, Behöver dig): först för Zeus överst, sedan en per projekt. En vy i databasen som Cockpit B:s block "På gång" läser. Varför citerar ägarens avsikt (265); saknas ett citat blir det en fråga | 243, 265, Cockpit B | Claude Code (vy), Codex (block) | Korsvis | Större jobb |
-| R2.4 | **Förhandsredovisning per paket och kvitto efteråt**, där byggt, verifierat, driftsatt, sålt och levererat hålls isär. Textmallar och prov | 292, byggjournalen | **Zeus** (modellen väljs av Zeus) | Claude Code | Låg |
+| R2.4 | **Förhandsredovisning per paket och kvitto efteråt**, där byggt, verifierat, driftsatt, sålt och levererat hålls isär. Textmallar och prov | 292, byggjournalen | Claude Code eller Codex (Zeus egen kod) | Den andra | Låg |
 | R2.5 | **Stopp per steg**, och frågan "vad var fel?" som sparas som en rad i avsikten | 265, projektpausen | Codex | Claude Code | Medel |
 | R2.6 | **Grindprov:** ett framkallat nyckelhinder i Zeus eget bygge ger ett kort, och arbetet återupptas själv. Därefter samma prov i Mingle | R2.1–R2.3 | **Zeus** | Claude Code och Codex läser kvittot | – |
 
@@ -114,15 +122,17 @@ Allt i våg 2 provas först i Zeus eget arbete (Zeus egna uppdrag och arbetsytan
 
 ## Våg 3: steg 3 och 4, första affären
 
-Våg 3 startar inte förrän Tobias har svarat på roadmapens fråga 1 (ja varje gång utåt) och fråga 2 (vilket projekt). Paketen nedan är en ordning och en bemanning; specen skrivs när våg 2 är klar.
+Tobias har svarat: ja varje gång utåt med en pausknapp, Polymorphic som projekt och kundsvar alltid med hans ja i början. Paketen nedan är en ordning och en bemanning; specen skrivs när våg 2 är klar.
+
+**Grind före betalning:** Polymorphic byggs klart och bevisas först. Det röda testet är lagat (K9), produkten är byggd och publicerad efter Tobias ja (R3.1), och den fungerar på den levererade versionen enligt ett prov som Tobias har sett. Först därefter kopplas R4.1–R4.5 på Polymorphic.
 
 | Paket | Innehåll | Byggare (förslag) | Granskare | Kräver |
 |---|---|---|---|---|
-| R3.1 | Första affärsmallen: en digital produkt från mall till publicerad sida (BO-ZEUS-05) | **Zeus** | Claude Code och Codex | BK-B publicering |
+| R3.1 | Polymorphic byggs klart från mall till publicerad sida (BO-ZEUS-05). Verifierat på den levererade versionen, utan betalning | **Zeus** (projektkod; Zeus väljer modell) | Claude Code och Codex | K9, BK-B publicering |
 | R4.1 | **Affärsmandat v2:** ramar per handling (kanaler, målgrupp, påståenden, prisband, belopp, support, stoppvillkor, stoppfönster), versionerat, med spärrar som triggrar | Claude Code | Codex | C-listad, Tobias ja |
-| R4.2 | **Outbox med tre zoner.** Zonen sätts av databasen. Stoppfönstret går i skuggläge och loggar bara | Codex | Claude Code | Tobias ja |
-| R4.3 | Leverans efter köp: fil, åtkomst eller licens utan handgrepp (BO-ZEUS-06). Betalkopplingen byggs av Claude Code, själva leveransen av Zeus | Claude Code och **Zeus** | Codex | R4.1 |
-| R4.4 | **Supportinkorg och mallsvar inom mandatet.** Klagomål, återbetalning och personuppgifter går alltid till Tobias | Codex | Claude Code | R4.1, R4.2, BK-B |
+| R4.2 | **Outbox med tre zoner.** Zonen sätts av databasen. Varje väntande åtgärd har godkänn, avslå, ändra och **pausa**; en pausad åtgärd väntar utan tidsgräns och går aldrig ut av sig själv. Stoppfönstret går i skuggläge och loggar bara | Codex | Claude Code | Tobias ja |
+| R4.3 | Leverans efter köp: fil, åtkomst eller licens utan handgrepp (BO-ZEUS-06). Leveransmekanismen i Zeus byggs av Claude Code; det Polymorphic levererar byggs i projektet av Zeus | Claude Code och **Zeus** (projektdelen) | Codex | R4.1, grinden före betalning |
+| R4.4 | **Supportinkorg och föreslagna svar.** Varje kundsvar väntar på Tobias ja tills han själv säger att han litar på Zeus. Klagomål, återbetalning och personuppgifter går alltid till honom | Codex | Claude Code | R4.1, R4.2, BK-B |
 | R4.5 | **Grindprov:** ett avstämt köp, en levererad produkt, ett besvarat ärende och en återbetalning som Tobias utför | **Zeus** | Claude Code och Codex | Allt ovan |
 
 ## Steg 5–7
@@ -177,4 +187,4 @@ Kommandobryggans vy "Roadmap och audit" visar dessutom en sjätte: databasvyn `z
 
 ## Väntar på Tobias
 
-- Roadmapens frågor 1–5 behövs först inför våg 3.
+- Inget just nu. Roadmapens frågor är besvarade (se ovan).
