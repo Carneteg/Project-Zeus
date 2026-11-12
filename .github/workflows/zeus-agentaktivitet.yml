@@ -4,13 +4,21 @@ name: Zeus agentaktivitet
 # minut till databasen (zeus_agent_pr_rapportera) så att Kommandobryggan visar verklig aktivitet. Agenten
 # härleds i databasen ur grenens prefix. Workflowet läser bara i GitHub.
 #
-# Inga pull_request-triggers: en gren får aldrig köra koden som ser service-nyckeln. Manuell start
-# (workflow_dispatch, Tobias 2026-11-05) körs bara från main: jobbet kräver refs/heads/main och checkar ut main.
-# Inte en obligatorisk kontroll.
+# Schemat körs i praktiken bara några gånger per dygn. Därför startar också varje PR-händelse mot main och varje
+# push till main en rapport (304, Tobias 2026-11-12: "Ja, samma härdning"). pull_request_target kör workflowet
+# från main, aldrig från PR:en: github.ref är refs/heads/main, jobbet checkar ut main (inte PR:ens head) utan
+# sparade inloggningsuppgifter och kör bara main:s skript, som läser PR:erna via API:t. En gren kan alltså
+# aldrig köra kod som ser service-nyckeln. Samma härdning som zeus-pr-drift-report.yml. Manuell start
+# (workflow_dispatch, Tobias 2026-11-05) körs bara från main. Inte en obligatorisk kontroll.
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, closed]
 
 permissions:
   contents: read

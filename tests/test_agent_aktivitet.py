@@ -289,13 +289,21 @@ class Arbetsflode(unittest.TestCase):
     def test_schema_och_manuell_start_med_lasratt(self):
         on = re.search(r"^on:\n((?:  .*\n)+)", self.text, re.M).group(1)
         # Manuell start utan indata; jobbets villkor och utcheckningen håller den på main.
-        self.assertEqual(on, "  schedule:\n    - cron: '*/10 * * * *'\n  workflow_dispatch:\n")
-        self.assertIn("ref: main", self.text)
+        # 304 (Tobias 2026-11-12, "Ja, samma härdning"): PR-händelser mot main och push till main startar också en
+        # rapport, men bara som pull_request_target (workflowet från main), aldrig pull_request (PR:ens kod).
+        self.assertEqual(on, "  schedule:\n    - cron: '*/10 * * * *'\n  workflow_dispatch:\n"
+                             "  push:\n    branches: [main]\n"
+                             "  pull_request_target:\n    branches: [main]\n"
+                             "    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, closed]\n")
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.text, re.M).group(1)
         self.assertEqual(perms, "  contents: read\n  pull-requests: read\n")
         self.assertIn("environment: zeus-cloud", self.text)
         kod = "\n".join(r for r in self.text.splitlines() if not r.lstrip().startswith("#"))
-        self.assertNotRegex(kod, r"pull_request(_target)?\s*:")
+        # Härdningen: aldrig pull_request, och PR:ens head checkas aldrig ut eller nämns.
+        self.assertNotRegex(kod, r"(?m)^\s*pull_request\s*:")
+        self.assertNotRegex(kod, r"github\.event\.pull_request|github\.head_ref|head\.sha|head\.ref")
+        self.assertEqual(re.findall(r"^\s*ref:\s*(\S+)", kod, re.M), ["main"])
+        self.assertIn("persist-credentials: false", kod)
         self.assertIn("if: github.ref == 'refs/heads/main'", self.text)
 
     def test_actions_ar_lasta_som_mergevaktens(self):
