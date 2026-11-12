@@ -124,18 +124,26 @@ grant select on zeus_ide_underlag_status to authenticated;
 
 -- De fem underlagen (ägarbeslut). Bara de som finns, har utfallet ofullstandigt och ingen idé; idempotent.
 do $arkiv300$
-declare n int;
+declare
+  n int;
+  v_fem uuid[] := array['a19eb85d-8170-4f25-a560-76c0c8b3dd12', '33cdebd8-feaa-4584-9b2d-3c06092179a7',
+                        '07b9a511-52b9-4551-869d-c28e5121ac45', '7f1fe1d6-c2e4-4451-adc1-41a631a02778',
+                        '734956ec-27c4-4cf0-afd7-649d06863ce8']::uuid[];
 begin
   perform set_config('zeus.ideunderlag_fn', '1', true);
   update zeus_ide_underlag
      set arkiverad_at = now(),
          arkiverad_orsak = 'Ägarbeslut Tobias 2026-11-12: misslyckad uppladdning av Polymorphic-specifikationen; den sjätte uppladdningen blev idén (300).'
-   where id in ('a19eb85d-8170-4f25-a560-76c0c8b3dd12', '33cdebd8-feaa-4584-9b2d-3c06092179a7',
-                '07b9a511-52b9-4551-869d-c28e5121ac45', '7f1fe1d6-c2e4-4451-adc1-41a631a02778',
-                '734956ec-27c4-4cf0-afd7-649d06863ce8')
+   where id = any (v_fem)
      and arkiverad_at is null and status = 'ofullstandigt' and ide_id is null;
   get diagnostics n = row_count;
   perform set_config('zeus.ideunderlag_fn', '', true);
+  -- Finns underlagen (drift) ska alla fem vara arkiverade efteråt, annars stannar migrationen. En tom databas
+  -- (testkedjan) har inga av dem.
+  if exists (select 1 from zeus_ide_underlag where id = any (v_fem))
+     and (select count(*) from zeus_ide_underlag where id = any (v_fem) and arkiverad_at is not null) <> 5 then
+    raise exception '300: alla fem underlag kunde inte arkiveras (ett saknas eller matchar inte längre villkoren)';
+  end if;
   raise notice '300: % underlag arkiverade', n;
 end $arkiv300$;
 

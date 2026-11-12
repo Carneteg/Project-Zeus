@@ -2775,8 +2775,8 @@ function fdSkuggaHtml(d){
  return '<div class="tabell-rull" tabindex="0" role="region" aria-label="Skuggjämförelse"><table class="tabell"><thead><tr><th>Förslag</th><th>Projekt</th><th class="num">Föreslaget</th><th class="num">Förbrukat</th><th class="num">Intäkt</th><th class="num">Leveranser</th></tr></thead><tbody>'+rader.join('')+'</tbody></table></div>';
 }
 // Skuggläget i korthet (Tobias 2026-11-12: sidan var överinformativ): en rad om senaste förslaget, ingen rubrik för
-// en begäran som inte finns, och förslagens motivering och skuggjämförelsen hopfällda. En begäran, ett fel eller ett
-// osäkert svar visas som förut.
+// en begäran som inte finns, och förslagens motivering och skuggjämförelsen hopfällda. En begäran, ett läsfel i
+// någon av källorna eller ett osäkert svar visas som förut, så att inget fel göms i den hopfällda delen.
 function fdSkuggKortHtml(d){
  const f=!d.forslag.fel&&d.forslag.data.length?d.forslag.data[0]:null;
  const poster=f?f.poster.map(p=>esc(d.namn.get(p.project_id)||'Okänt projekt')+' '+fdKr(p.belopp_sek)).join(', '):'';
@@ -2785,7 +2785,8 @@ function fdSkuggKortHtml(d){
 }
 async function ekFordelningHtml(){
  fdData=await lasFordelning();
- const kort=fdData.lage.data==='skugga'&&!fdOsaker&&!fdData.begaran.fel&&!fdData.begaran.data.length;
+ const kort=fdData.lage.data==='skugga'&&!fdOsaker&&!fdData.begaran.fel&&!fdData.begaran.data.length
+  &&!fdData.forslag.fel&&!fdData.beslut.fel&&!fdData.utfall.fel;
  if(kort)return '<section class="kort" id="ekFordelning"><h2>Fördelning av pengar</h2>'+fdLageHtml(fdData)+fdSkuggKortHtml(fdData)
   +'<p class="dampad" role="status" id="fdStatus">'+esc(fdMeddelande)+'</p>'
   +'<details><summary>Förslagen med motivering och skuggjämförelsen</summary><h3>Fördelarens förslag</h3>'+fdForslagHtml(fdData)+'<h3>Skuggjämförelse</h3>'+fdSkuggaHtml(fdData)+'</details></section>';
