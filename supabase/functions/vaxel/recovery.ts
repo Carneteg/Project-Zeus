@@ -95,13 +95,29 @@ export function probeRequest(claim: RecoveryClaim): VaxelRequest {
 // Tankeblock (thinking, redacted_thinking) räknas inte: modeller med ständigt tänkande, som Opus 5.5 och
 // Sonnet 5.5, svarar med ett tankeblock före verktygsanropet eller texten.
 const TANKEBLOCK = new Set(["thinking", "redacted_thinking"]);
+const blockTyp = (b: unknown) => b && typeof b === "object" ? (b as {type?: unknown}).type : undefined;
 export function probeCapabilityOK(claim: RecoveryClaim, content: unknown): boolean {
   if (!Array.isArray(content)) return false;
-  const svar = content.filter(b => !(b && typeof b === "object" && TANKEBLOCK.has((b as {type?: unknown}).type as string)));
-  if (svar.length !== 1) return false;
-  const b = svar[0];
+  const svar = content.filter(b => !TANKEBLOCK.has(blockTyp(b) as string));
+  // Verktygsprovet: text bredvid anropet räknas inte (Kimi K3 skriver en mening före function-anropet, som
+  // OpenAI-formatet lämnar som ett textblock). Förmågan är bevisad av exakt ett korrekt verktygsanrop; andra
+  // blocktyper eller fler anrop underkänner som förut.
+  const kandidater = claim.capability === "tools" ? svar.filter(b => blockTyp(b) !== "text") : svar;
+  if (kandidater.length !== 1) return false;
+  const b = kandidater[0];
   if (!b || typeof b !== "object") return false;
   return claim.capability === "tools"
     ? b.type === "tool_use" && b.name === "recovery_echo" && b.input?.nonce === claim.probe_id && Object.keys(b.input).length === 1
     : b.type === "text" && b.text?.trim() === `RECOVERY_OK:${claim.probe_id}`;
+}
+
+/** Svarets form för loggen när ett kontrollprov underkänns: bara blocktyper och verktygsnamn, aldrig innehåll. */
+export function probeForm(content: unknown): string {
+  if (!Array.isArray(content)) return "ingen-lista";
+  return content.map(b => {
+    const typ = String(blockTyp(b) ?? "?").replace(/[^a-z_]/g, "").slice(0, 24) || "?";
+    if (typ !== "tool_use") return typ;
+    const namn = String((b as {name?: unknown}).name ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+    return `${typ}(${namn === "recovery_echo" ? namn : "annat"})`;
+  }).join("+") || "tomt";
 }
