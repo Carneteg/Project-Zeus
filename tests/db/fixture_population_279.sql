@@ -7,6 +7,15 @@ do $$ begin
     raise exception '279 population regression requires disposable zeus_* database';
   end if;
 end $$;
+-- zeus_selftest_utforska_226 fences maintenance with LOCK agent_workers IN SHARE MODE NOWAIT. Autovacuum and
+-- autoanalyze hold SHARE UPDATE EXCLUSIVE on agent_workers for a few milliseconds whenever the rolled-back selftest
+-- updates leave dead tuples there, so any of its five calls per run of this file could return the single row
+-- 'uppställning' (could not obtain lock on relation "agent_workers") instead of 36 rows. That is the likely cause of
+-- the CI failure of the task-isolation mutant below on 2026-11-12 (green on rerun). Take that lock once for the whole
+-- transaction (waiting cancels a running autovacuum); autovacuum then skips the table until rollback. Our own lock
+-- never conflicts with the selftest's SHARE lock, so every call still takes its fences and the mutants prove exactly
+-- what they did.
+lock table agent_workers in share update exclusive mode;
 create function pg_temp.assert_population279(ok boolean, label text)
 returns void language plpgsql as $$ begin
   if ok is not true then raise exception '279 population: %', label; end if;
@@ -109,6 +118,7 @@ begin
     before_data := pg_temp.data_population279();
     select count(*),count(*) filter(where ok is true),array_agg(test order by test) filter(where ok is not true)
       into n,good,failed from zeus_selftest_utforska_226();
+    raise notice '279 population task-isolation mutant: n=% good=% failed=%', n, good, failed;
     perform pg_temp.assert_population279(n=36 and good=33 and cardinality(failed)=3 and failed @> array[
         'molnet: modellkravet med den effektiva byggaren (utan modell och ägarval väljs ordern inte, med ägarval väljs den); starten ger ägarens modell och en granskare från en annan leverantör',
         'molnet: går ägarens val inte att använda vid starten avbryts körningen före start',
