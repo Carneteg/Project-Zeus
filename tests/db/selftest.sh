@@ -701,4 +701,18 @@ $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
 # takvärdet inte påverkar senare prov.
 $Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
 $Q -d "$DB" -f "$DIR/totaltak_5000_268.sql"
+# 300: arkivet för underlag. Återställningen och en ny körning av 300 i en kastbar kopia: vyn och vakten ska
+# fungera efter båda, och självtestet ska ge 4/4 igen.
+db300="${DB}_300_$$"
+createdb --template="$DB" -- "$db300"
+if a300=$({ cat "$REPO/supabase/rollback/300_underlag_arkiv.sql"; echo;
+            echo "select 'efter_ater:' || count(*) from zeus_ide_underlag_status;";
+            cat "$REPO/supabase/migrations/300_underlag_arkiv.sql"; echo;
+            echo "select 'st300:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_underlag_arkiv_300();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db300" 2>&1); then
+  dropdb -- "$db300"
+else
+  dropdb -- "$db300"; echo "300 återställning och omkörning misslyckades: $a300" >&2; fail=1
+fi
+if printf '%s\n' "$a300" | grep -qx 'st300:4/4'; then echo "300: återställning och omkörning ok"; else echo "300: $a300" >&2; fail=1; fi
 exit $fail

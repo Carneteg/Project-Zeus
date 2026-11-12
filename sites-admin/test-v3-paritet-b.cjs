@@ -274,6 +274,23 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   s = setup(bas(), { lage: 'konstigt', felTabell: 'zeus_budgetbegaran' }); s.ctx.satt('ekonomi'); await s.ctx.ekonomi();
   assert(s.h().includes('Fördelarens läge kunde inte läsas') && s.h().includes('Begäran om mer pengar kunde inte läsas') && s.h().includes('Boardens tak den här månaden: <b class="num">okänt'), 'okänt visas som okänt, aldrig 0');
 
+  // Skuggläge utan begäran: kort rad, ingen rubrik för begäran, motiveringen hopfälld (Tobias 2026-11-12).
+  d = bas(); d.zeus_budgetbegaran = [];
+  s = setup(d); s.ctx.satt('ekonomi'); await s.ctx.ekonomi();
+  h = s.h();
+  assert(h.includes('Fördelning av pengar') && !h.includes('Fördelning och mer pengar') && !h.includes('<h3>Begäran om mer pengar</h3>'), 'ingen rubrik för en begäran som inte finns');
+  assert(h.includes('Senaste förslag (' + nuManad + '): <b class="num">200 kr</b> av 1 000 kr · Alfa: butik 200 kr.') && h.includes('Ingen begäran om mer pengar.'), 'senaste förslaget på en rad');
+  assert(/<details><summary>Förslagen med motivering och skuggjämförelsen<\/summary>[\s\S]*Säljer &lt;bäst&gt;[\s\S]*150 kr[\s\S]*<\/details>/.test(h), 'motivering och skuggjämförelse hopfällda');
+  assert(!h.includes('data-fd-form'), 'inget formulär utan begäran');
+  // Ett läsfel i förslag, beslut eller utfall göms aldrig i den hopfällda delen: då visas allt som förut.
+  for (const tabell of ['zeus_fordelning_forslag', 'zeus_fordelning_beslut', 'zeus_fordelning_utfall']) {
+    s = setup(d, { felTabell: tabell }); s.ctx.satt('ekonomi'); await s.ctx.ekonomi();
+    assert(s.h().includes('Fördelning och mer pengar') && !s.h().includes('<details><summary>Förslagen med motivering'), tabell + ' fel visas öppet');
+  }
+  // Skarpt läge utan begäran visar som förut.
+  s = setup(d, { lage: 'skarp' }); s.ctx.satt('ekonomi'); await s.ctx.ekonomi();
+  assert(s.h().includes('Fördelning och mer pengar') && s.h().includes('Boarden har inte begärt mer pengar'), 'skarpt läge oförändrat');
+
   // ---- paritetslistan ----
   const { rader } = JSON.parse(read('v3/PARITET.json'));
   for (const id of ['projekt.drift', 'projekt.rapporter', 'projekt.filer', 'projekt.repo', 'projekt.board', 'pengar.kostnader', 'pengar.fordelning', 'pengar.budgetbegaran'])
