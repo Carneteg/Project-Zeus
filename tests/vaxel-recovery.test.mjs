@@ -35,10 +35,19 @@ test('synthetic relevant capability must return exact nonce and correct tool',()
   const c={...claim,capability:'tools'},r=probeRequest(c);
   assert.equal(r.request.max_tokens,96);assert.equal(r.task_id,undefined);
   assert.ok(probeCapabilityOK(c,[{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]));
+  // Inget tvingat verktyg: Opus 5.5, Sonnet 5.5 och Fable 5.1/5.2 avvisar tool_choice tool/any med 400.
+  assert.deepEqual(r.request.tool_choice,{type:'auto',disable_parallel_tool_use:true});
+  assert.ok(r.request.messages[0].content.includes('recovery_echo'));
+  // Tankeblock före svaret räknas inte; två verktygsanrop gör det.
+  assert.ok(probeCapabilityOK(c,[{type:'thinking',thinking:''},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]));
+  assert.ok(probeCapabilityOK(c,[{type:'redacted_thinking',data:'x'},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]));
+  assert.equal(probeCapabilityOK(c,[{type:'tool_use',name:'recovery_echo',input:{nonce:id}},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]),false);
+  assert.equal(probeCapabilityOK(c,[{type:'thinking',thinking:''}]),false);
+  assert.ok(probeCapabilityOK(claim,[{type:'thinking',thinking:''},{type:'text',text:`RECOVERY_OK:${id}`}]));
   for(const body of [[{type:'text',text:'OK'}],[{type:'tool_use',name:'other',input:{nonce:id}}],[{type:'tool_use',name:'recovery_echo',input:{nonce:id,extra:true}}]]) assert.equal(probeCapabilityOK(c,body),false);
 });
 for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified','locked-quota-fallback','locked-already-unavailable','locked-uncertain','other-operation-uncertain','standalone-uncertain','gate-unavailable','gate-read-failed','pause-before-reserve','pause-before-transport',
-  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','report-failed']) {
+  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-thinking-success','probe-bad-request','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','report-failed']) {
   test(`actual Edge recovery: ${scenario}`,async()=>{
     const probe=scenario.startsWith('probe'),locked=scenario.startsWith('locked');let providerCalls=0,gates=0,consumes=0;const rows=[],reports=[],completed=[],sent=[],transfers=[],aborted=[];
     globalThis.fetch=async(url,init={})=>{
@@ -49,10 +58,11 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
         if(scenario==='transport-unknown')throw new Error('sensitive-transport-value');
         if(scenario==='server-uncertain')return Response.json({error:{type:'overloaded'}},{status:503});
         if(scenario==='refusal-with-usage')return Response.json({error:{type:'rate_limit'},usage:{input_tokens:10,output_tokens:3}},{status:429});
+        if(scenario==='probe-bad-request')return Response.json({type:'error',error:{type:'invalid_request_error',message:'tool_choice: type "tool" and "any" are not supported for this model.'}},{status:400});
         if((['quota-fallback','credit-fallback','fallback-unverified','locked-quota-fallback','report-failed'].includes(scenario)&&providerCalls===1)||scenario==='probe-refusal')return Response.json({error:{type:'rate_limit'}},{status:scenario==='credit-fallback'?402:429,headers:{'Retry-After':'120'}});
         const text=scenario==='probe-wrong-output'?'Not the nonce':probe?`RECOVERY_OK:${id}`:'OK';
         if(b.model==='second-model')return Response.json({choices:[{message:{content:text},finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:3}});
-        return Response.json({content:[{type:'text',text}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:3}});
+        return Response.json({content:[...(scenario==='probe-thinking-success'?[{type:'thinking',thinking:''}]:[]),{type:'text',text}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:3}});
       }
       if(path==='zeus_modellanslutning_prov_las')return Response.json({...claim,probe_id:scenario==='probe-wrong-id'?'wrong':id});
       if(path==='zeus_modellanslutning_kandidat')return Response.json({allowed:scenario!=='fallback-unverified'});
@@ -106,11 +116,13 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
       assert.equal(providerCalls,1);assert.notEqual(res.status,200);assert.equal(rows[0].status,scenario==='report-failed'?'fel':'reserverad');
       if(scenario!=='report-failed')assert.ok(rows[0].kostnad_sek>0);
       assert.equal(aborted.length,0); // uncertain provider/accounting outcomes remain locked
-    } else if(scenario==='probe-success'||scenario==='probe-wrong-output'){
+    } else if(['probe-success','probe-thinking-success','probe-wrong-output'].includes(scenario)){
       assert.equal(res.status,200,body);assert.equal(providerCalls,1);assert.equal(consumes,1);
-      assert.equal(completed[0].p_capability_ok,scenario==='probe-success');assert.ok(!JSON.stringify(sent).includes('original work state'));
-    } else if(scenario==='probe-refusal'){
-      assert.equal(providerCalls,1);assert.equal(completed[0].p_capability_ok,false);assert.notEqual(res.status,200);
+      assert.equal(completed.length,1);assert.equal(completed[0].p_capability_ok,scenario!=='probe-wrong-output');assert.ok(!JSON.stringify(sent).includes('original work state'));
+    } else if(scenario==='probe-refusal'||scenario==='probe-bad-request'){
+      // Varje avvisat prov avslutas exakt en gång med bokfört fel (0 kr), även ett oklassat 400; ingen annan väg prövas.
+      assert.equal(providerCalls,1);assert.equal(completed.length,1);assert.equal(completed[0].p_capability_ok,false);assert.notEqual(res.status,200);
+      assert.equal(rows[0].status,'fel');assert.equal(rows[0].kostnad_sek,0);assert.equal(aborted.length,0);
     } else {
       assert.equal(providerCalls,0);assert.notEqual(res.status,200);
       if(scenario==='pause-before-transport')assert.equal(rows[0].kostnad_sek,0);
