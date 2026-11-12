@@ -1,5 +1,5 @@
 // ---------- v3: Zeus · systemet → Läge och drift ----------
-// Nödstopp (globalt och per köragent), läget i korthet, samlad körstatus (zeus_driftstatus),
+// Nödstopp (globalt och per köragent), automerge (mandat och riskgräns, 286), läget i korthet, samlad körstatus (zeus_driftstatus),
 // fastnade uppdrag (zeus_felko, båda arbetsytorna), stabil körning, scheman och version.
 // Samma källor och skrivningar som nuvarande sidas Kör och Översikt; varje kort läses för sig så
 // att ett fel i en källa aldrig visas som OK i en annan.
@@ -14,10 +14,24 @@ const DRIFT_V3={
  felkoSvar:@contract("rpc/zeus_felko_atgard.response.schema.json"),
  dygn:@contract("views/zeus_drift_dygn.row.schema.json"),
  sjalvtest:@contract("views/zeus_selftest_logg.row.schema.json"),
- installning:@contract("views/zeus_installningar.row.schema.json")
+ installning:@contract("views/zeus_installningar.row.schema.json"),
+ // Bara argumentens form bäddas in: kontraktets beskrivning nämner serverroller, som aldrig får stå i sidan.
+ mandatArgs:{type:'object',additionalProperties:false,required:['p'],properties:@contract("rpc/zeus_mandat_satt.args.schema.json#properties")},
+ mandatSvar:@contract("rpc/zeus_mandat_satt.response.schema.json")
 };
+// Automerge (286): Zeus mergar själv bara inom ett aktivt mandat med både merge och automerge, och bara upp till
+// riskgränsen automerge.max_risk. Mandatet ges och återkallas av ägaren via zeus_mandat_satt (253).
+const AUTOMERGE_RISK={lag:'låg (bara dokument)',medel:'medel',hog:'hög'};
+const AUTOMERGE_MANDAT={namn:'Automerge inom kvalitetsgränsen',atgarder:['merge','automerge'],omfang:'alla',kontroller:['ci_gron_pa_exakt_head','kvalitetskvitto_exakt_head','risk_hogst_automerge_max_risk','inom_totaltaket'],policy_version:'286 automerge 2026-11-12',beslut_ref:'Tobias 2026-11-12 i Claude Code: automerge upp till hög risk, tills vidare',motivering:'Tobias 2026-11-12: automerge upp till hög risk, tills vidare.'};
 // Köragenter och scheman har inget radkontrakt; formen prövas här innan något visas eller skrivs.
 const arWorker=w=>w&&typeof w.id==='string'&&typeof w.name==='string'&&typeof w.enabled==='boolean';
+// zeus_mandat har inget radkontrakt; formen prövas här innan något visas.
+const arTid=t=>t===null||typeof t==='string'&&Number.isFinite(Date.parse(t));
+const arMandat=m=>m&&Number.isInteger(m.id)&&m.id>0&&typeof m.namn==='string'&&Array.isArray(m.atgarder)&&m.atgarder.every(a=>typeof a==='string')&&typeof m.giltig_fran==='string'&&Number.isFinite(Date.parse(m.giltig_fran))&&arTid(m.giltig_till)&&arTid(m.aterkallad_at);
+// Det mandat databasen använder (zeus_automerge_mandat()): det senaste giltiga med både merge och automerge.
+function automergeMandat(rader,nu=Date.now()){
+ return rader.filter(m=>m.aterkallad_at===null&&Date.parse(m.giltig_fran)<=nu&&(m.giltig_till===null||Date.parse(m.giltig_till)>nu)&&m.atgarder.includes('merge')&&m.atgarder.includes('automerge')).sort((a,b)=>b.id-a.id)[0]||null;
+}
 const arSchema=s=>s&&typeof s.id==='string'&&typeof s.name==='string'&&typeof s.enabled==='boolean'&&/^\d{2}:\d{2}/.test(String(s.run_at));
 function giltigDriftstatus(d){
  if(!d||d.version!==1||!Number.isFinite(Date.parse(d.genererad_at))||!d.granser||d.granser.version!==1||!d.sammanfattning||!Array.isArray(d.delar))return false;
@@ -62,7 +76,7 @@ async function las(fn){try{return {data:await fn()};}catch(e){return {fel:e.mess
 async function lasTabell(q,namn){const {data,error}=await q;if(error||!Array.isArray(data))throw new Error(namn+' kunde inte läsas');return data;}
 let driftData=null;
 async function lasDrift(){
- const [workers,korning,nodstopp,status,felko,dygn,tester,scheman,version]=await Promise.all([
+ const [workers,korning,nodstopp,status,felko,dygn,tester,scheman,version,mandat,maxRisk]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('agent_workers').select('*').order('name'),'Köragenterna');if(!d.every(arWorker))throw new Error('Köragenterna har oväntad form');return d;}),
   las(async()=>(await lasTabell(sb.from('zeus_moln_korningar').select('status,begard_at,startad_at,klar_at').order('begard_at',{ascending:false}).limit(1),'Molnkörningarna'))[0]||null),
   las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];}),
@@ -71,9 +85,11 @@ async function lasDrift(){
   las(()=>lasVy('zeus_drift_dygn',DRIFT_V3.dygn,q=>q.order('dag',{ascending:false}).limit(7))),
   las(()=>lasVy('zeus_selftest_logg',DRIFT_V3.sjalvtest,q=>q.order('kord_at',{ascending:false}).limit(300))),
   las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
-  las(async()=>{const r=await fetch('/version.json',{cache:'no-store'});if(!r.ok)throw new Error('Versionen kunde inte läsas');const v=await r.json();if(typeof v?.version!=='string')throw new Error('Versionen kunde inte läsas');return v.version;})
+  las(async()=>{const r=await fetch('/version.json',{cache:'no-store'});if(!r.ok)throw new Error('Versionen kunde inte läsas');const v=await r.json();if(typeof v?.version!=='string')throw new Error('Versionen kunde inte läsas');return v.version;}),
+  las(async()=>{const d=await lasTabell(sb.from('zeus_mandat').select('id,namn,atgarder,omfang,giltig_fran,giltig_till,aterkallad_at').is('aterkallad_at',null).order('id',{ascending:false}),'Mandaten');if(!d.every(arMandat))throw new Error('Mandaten har oväntad form');return d;}),
+  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','automerge.max_risk'),'Riskgränsen');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||!Object.hasOwn(AUTOMERGE_RISK,d[0].varde))throw new Error('Riskgränsen för automerge kunde inte verifieras');return d[0];})
  ]);
- return {workers,korning,nodstopp,status,felko,dygn,tester,scheman,version};
+ return {workers,korning,nodstopp,status,felko,dygn,tester,scheman,version,mandat,maxRisk};
 }
 const kortFel=(rubrik,fel,id)=>'<section class="kort"'+(id?' id="'+id+'"':'')+'><h2>'+esc(rubrik)+'</h2><p class="tom" role="alert">'+esc(fel)+'. Inget visas som OK. Uppdatera sidan och försök igen.</p></section>';
 const jaNej=b=>b?'<span class="chip projekt">✓</span>':'<span class="chip fel">✕</span>';
@@ -91,6 +107,21 @@ function ritaNodstopp(d){
     +'<button type="button" class="'+(w.enabled?'farlig':'')+'" data-worker="'+esc(w.id)+'" data-pa="'+(w.enabled?'nej':'ja')+'">'+(w.enabled?'Stoppa '+esc(w.name):'Starta '+esc(w.name)+' igen')+'</button></div>';}).join('')||'<p class="dampad">Ingen aktiv köragent registrerad.</p>';
  if(rest.length)h+='<details><summary>Pensionerade köragenter ('+rest.length+')</summary><p class="dampad">De kör inte och kan inte startas härifrån.</p>'+rest.map(w=>'<div class="rad"><b>'+esc(w.name)+'</b><span class="dampad">'+esc(pensionerad(w))+'</span></div>').join('')+'</details>';
  return h+'</section>';
+}
+function ritaAutomerge(d){
+ let h='<section class="kort" id="automerge"><h2>Automerge</h2>';
+ if(d.mandat.fel)h+='<div class="rad"><span class="chip hog">Okänt: '+esc(d.mandat.fel)+'</span><span class="dampad" role="alert">Automergens läge kunde inte verifieras. Inget visas som av eller på. Uppdatera sidan och försök igen.</span></div>';
+ else{const m=automergeMandat(d.mandat.data);
+  h+=m?'<div class="rad"><span class="chip projekt">✓ Automerge är på inom mandat #'+esc(m.id)+' ('+(m.giltig_till?'gäller till '+esc(tid(m.giltig_till)):'gäller tills vidare')+')</span><span class="dampad">Zeus mergar själv pull requests inom riskgränsen nedan.</span></div>'
+    +'<div class="rad"><button type="button" class="farlig" data-automerge="aterkalla" data-mandat="'+esc(m.id)+'">Återkalla</button></div>'
+   :'<div class="rad"><span class="chip">Automerge är av: inget mandat</span><span class="dampad">Zeus mergar ingenting själv. Rutinmandatet räcker inte för automerge.</span></div>'
+    +'<div class="rad"><button type="button" class="primar" data-automerge="ge">Ge automerge-mandat</button></div>';}
+ if(d.maxRisk.fel)h+='<p class="tom" role="alert">Riskgräns: okänd. '+esc(d.maxRisk.fel)+'. Inget visas som OK.</p>';
+ else{const v=d.maxRisk.data.varde;
+  h+='<div class="rad"><label for="automergeRisk">Riskgräns: <b>'+esc(AUTOMERGE_RISK[v])+'</b></label><select id="automergeRisk">'+Object.entries(AUTOMERGE_RISK).map(([k,t])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'
+   +'<button type="button" data-automerge="risk">Spara riskgräns</button></div>';}
+ return h+'<p class="dampad">Kritisk risk mergas aldrig automatiskt. Grön CI och kvalitetskvitto på exakt samma head krävs alltid.</p>'
+  +'<p class="dampad" role="status" id="automergeStatus"></p></section>';
 }
 function ritaKorthet(d){
  const rad=(namn,text,klass)=>'<div class="lage-rad"><b>'+esc(namn)+'</b><span class="chip '+klass+'">'+esc(text)+'</span></div>';
@@ -153,7 +184,7 @@ function ritaVersion(d){
 async function vyZeusDrift(){
  [driftData]=await Promise.all([lasDrift(),pcLasHandelser()]);
  const d=driftData;
- $('vy').innerHTML=ritaNodstopp(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d)+pcHandelserHtml()+'<section class="kort" id="kontrollkvittoMount"></section>';
+ $('vy').innerHTML=ritaNodstopp(d)+ritaAutomerge(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d)+pcHandelserHtml()+'<section class="kort" id="kontrollkvittoMount"></section>';
  mountKvitto(document.getElementById('kontrollkvittoMount'));
 }
 // ---------- skrivningar: alltid efter bekräftelse, aldrig utan verifierat läge ----------
@@ -167,6 +198,56 @@ async function satNodstopp(pa){
  const {data,error}=await q.select('*');
  if(error||!Array.isArray(data)||data.length!==1||data[0].varde!==pa){if(status)status.textContent='Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera läget före nytt försök.';return;}
  toast(pa?'Nödstopp aktiverat.':'Nödstoppet är släppt.');await vyZeusDrift();
+}
+// Ett anrop i taget: ett dubbelklick ger aldrig två mandat eller två skrivningar.
+let automergeUpptagen=false;
+async function automergeAnrop(knapp,fn){
+ if(automergeUpptagen)return;
+ automergeUpptagen=true;if(knapp)knapp.disabled=true;
+ try{await fn();}finally{automergeUpptagen=false;if(knapp&&knapp.isConnected!==false)knapp.disabled=false;}
+}
+function automergeStatus(t){const s=$('automergeStatus');if(s)s.textContent=t;}
+async function geAutomerge(knapp){
+ const rader=driftData?.mandat?.data;
+ if(!rader||automergeMandat(rader)||automergeUpptagen)return;
+ const args={p:{...AUTOMERGE_MANDAT,atgarder:[...AUTOMERGE_MANDAT.atgarder],kontroller:[...AUTOMERGE_MANDAT.kontroller]}};
+ if(!schemaCheck(DRIFT_V3.mandatArgs,args)){automergeStatus('Mandatet stämmer inte med kontraktet. Inget skickades.');return;}
+ const risk=driftData?.maxRisk?.data?AUTOMERGE_RISK[driftData.maxRisk.data.varde]:'okänd';
+ if(!confirm('Ge Zeus mandat att automerga? Zeus mergar då själv pull requests upp till riskgränsen ('+risk+') när CI är grön och kvalitetskvittot gäller exakt samma head. Kritisk risk mergas aldrig automatiskt. Mandatet gäller tills vidare, tills du återkallar det.'))return;
+ await automergeAnrop(knapp,async()=>{
+  automergeStatus('Skickar…');
+  const {data,error}=await sb.rpc('zeus_mandat_satt',args);
+  if(error||!schemaCheck(DRIFT_V3.mandatSvar,data)||!Number.isInteger(data.mandat_id)||data.mandat_id<1){automergeStatus('Mandatet kunde inte bekräftas. Uppdatera sidan och kontrollera läget före nytt försök.');return;}
+  toast('Automerge-mandat #'+data.mandat_id+' är givet.');await vyZeusDrift();
+ });
+}
+async function aterkallaAutomerge(id,knapp){
+ const m=driftData?.mandat?.data?automergeMandat(driftData.mandat.data):null;
+ if(!m||m.id!==id||automergeUpptagen)return;
+ const args={p:{aterkalla:id,motivering:'Återkallat av Tobias i Kommandobryggan.'}};
+ if(!schemaCheck(DRIFT_V3.mandatArgs,args)){automergeStatus('Återkallelsen stämmer inte med kontraktet. Inget skickades.');return;}
+ if(!confirm('Återkalla automerge-mandat #'+id+'? Zeus slutar då merga själv; varje merge väntar på dig.'))return;
+ await automergeAnrop(knapp,async()=>{
+  automergeStatus('Skickar…');
+  const {data,error}=await sb.rpc('zeus_mandat_satt',args);
+  if(error||!schemaCheck(DRIFT_V3.mandatSvar,data)||data.aterkallat!==id){automergeStatus('Återkallelsen kunde inte bekräftas. Uppdatera sidan och kontrollera läget före nytt försök.');return;}
+  toast('Automerge-mandat #'+id+' är återkallat.');await vyZeusDrift();
+ });
+}
+// Samma skrivväg som nödstoppet: bara nyckeln, bara oförändrad rad, och klar först när databasen bekräftar värdet.
+async function satAutomergeRisk(varde,knapp){
+ const rad=driftData?.maxRisk?.data;
+ if(!rad||!Object.hasOwn(AUTOMERGE_RISK,varde)||automergeUpptagen)return;
+ if(varde===rad.varde){automergeStatus('Riskgränsen är redan '+AUTOMERGE_RISK[varde]+'.');return;}
+ if(!confirm('Ändra riskgränsen för automerge till '+AUTOMERGE_RISK[varde]+'? Zeus mergar då själv upp till den nivån inom mandatet. Kritisk risk mergas aldrig automatiskt.'))return;
+ await automergeAnrop(knapp,async()=>{
+  automergeStatus('Sparar…');
+  let q=sb.from('zeus_installningar').update({varde}).eq('nyckel','automerge.max_risk');
+  if(rad.updated_at)q=q.eq('updated_at',rad.updated_at);
+  const {data,error}=await q.select('*');
+  if(error||!Array.isArray(data)||data.length!==1||data[0].varde!==varde){automergeStatus('Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera läget före nytt försök.');return;}
+  toast('Riskgränsen för automerge är '+AUTOMERGE_RISK[varde]+'.');await vyZeusDrift();
+ });
 }
 async function satWorker(id,pa){
  const w=driftData?.workers?.data?.find(x=>x.id===id);
@@ -202,8 +283,11 @@ async function skapaSchema(){
  toast('Schemat är skapat och pausat.');await vyZeusDrift();
 }
 document.addEventListener('click',e=>{
- const t=e.target.closest?.('[data-nodstopp],[data-worker],[data-felko],[data-schema]');if(!t)return;
- if(t.dataset.nodstopp)satNodstopp(t.dataset.nodstopp==='pa');
+ const t=e.target.closest?.('[data-nodstopp],[data-automerge],[data-worker],[data-felko],[data-schema]');if(!t||t.disabled)return;
+ if(t.dataset.automerge==='ge')geAutomerge(t);
+ else if(t.dataset.automerge==='aterkalla')aterkallaAutomerge(Number(t.dataset.mandat),t);
+ else if(t.dataset.automerge==='risk')satAutomergeRisk($('automergeRisk')?.value,t);
+ else if(t.dataset.nodstopp)satNodstopp(t.dataset.nodstopp==='pa');
  else if(t.dataset.worker)satWorker(t.dataset.worker,t.dataset.pa==='ja');
  else if(t.dataset.felko)felkoAtgard(t.dataset.felko,t.dataset.atgard);
  else if(t.dataset.schema)satSchema(t.dataset.schema,t.dataset.pa==='ja');
