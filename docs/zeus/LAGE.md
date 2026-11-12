@@ -1,5 +1,61 @@
 # Läget och planen för Zeus
 
+## Aktuell avstämning — 2026-11-12 09:33 UTC
+
+Källa: aktuell main `e0dfc3df`, färsk migrationsledger och #143. De äldre
+avsnitten nedan är daterade kvitton; deras väntelägen och rollnamn är inte
+dagens uppdragsfördelning.
+
+- **Cockpit A, #751:** Codex bygger på den befintliga grenen. Claude har
+  granskat `dd8a9f2c` i [6818700429](https://github.com/Carneteg/Project-Zeus/pull/751#issuecomment-6818700429),
+  inklusive negativa importprov. Main är nu intagen utan ändring av A:s tre
+  runtimefiler eller SQL-provgeneratorn. 149 Pythonprov,85 klientprov och
+  Chromiumresan är gröna på de integrerade källorna. Nya headets CI och
+  granskning av integrationen/nulägesnoteringen redovisas på PR:en; ingen
+  merge eller publicering av A är utförd. Auditens backend-timeout och
+  ägar-/återställningsbevis återstår separat. B/C står efter A i idékön;
+  Claudes D/E ändras inte här.
+- **#556 / 286:** Claude har mergat #556 som `2fc08a73` och installerat286
+  genom drift43184638444. Ledger: `20261112083935`, advisors20/0/159/1.
+  [Driftkvitto](../reviews/MIGRATION-286-DRIFT-2026-11-12.md). Den tidigare
+  noteringen att Codex väntar på merge/install är historisk. Ingen ny
+  automerge-auktoritet eller modellaktivering följer av denna lägesnotering.
+- **Övrig verifierad ledger:** 294,295,297,299,300,293 och301 är installerade.
+  Molninställningarna är på och totaltaket5000kr är oförändrat vid läsningen.
+  Installation är inte bevis för att modellernas startprov har lyckats.
+- **Nattkontroll:** run51723 misslyckades02:17 med timeout; ingen omkörning
+  gjordes i detta pass. Kimi/Opus står i reconcile, Sonnet i ready_to_probe;
+  last_success_at saknas för de tre lästa korten. Faktisk automatisk
+  kontinuitet kan inte beläggas från automationsschemat; körningsdetaljerna
+  saknas fortfarande. Senaste GHA-körningar och DB-synktid står i #143.
+
+## Molnet är på: 297 och 299 i drift — 2026-11-12
+
+297 och 299 installerades 01:38 CET (zeus-drift-godkand run 43128638660), på
+Tobias ja ("Ja till 297", "Molnet skall slås på"). Självtester i drift:
+`zeus_selftest_startvag_paus_294` 3/3 och `zeus_selftest_molnet_299` 2/2.
+Advisors oförändrade (20/0/157/1).
+
+Avläst 01:39 CET: `exekverare.molnet` är true och `zeus_moln_hinder()` ger
+`korning_pagar`. Den första körningen är Polymorphic omgång 1 (6aa78287), med
+Tobias ja till den betalda körningen. Kvar i kön: omgång 6, systemkartan och
+anslutningskontrollen, en i taget inom taken (moln 100 kr/månad, totalt
+5 000 kr).
+
+Återställning för 295 (om den behövs): `supabase/rollback/295_startvag_las.sql`,
+inte anvisningen i migrationens huvud.
+
+## Qodo borttagen ur repot — 2026-11-12
+
+Tobias: "Qodo skall tas bort". Testpiloten är borta: `zeus-qodo-tester.yml`,
+`cloud/qodo_tester.py`, `cloud/qodo/` och deras prov, posterna i
+hemlighetsinventeringarna och i mergevaktens C-lista.
+
+**Inte gjort, kräver ägaren (GitHub-inställningar):** avinstallera appen
+qodo-code-review, ta bort hemligheten `QODO_API_KEY` i miljön `zeus-cloud` och
+variabeln `QODO_PILOT_ISOLERAD`. Nyckeltypen `qodo` i databasen och
+Kommandobryggan tas bort tillsammans med de andra borttagna leverantörerna (#516).
+
 ## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
 
 Tobias: "lös detta: Samlat slutkvitto och status för 287, 555 och 556".
@@ -53,6 +109,34 @@ nekar vanliga anrop så länge molnet är av. 287:s funktioner ligger kvar.
 287 (kort väcks mitt i trafik) är inte rättat; det kräver en egen migration
 där reservationsvakten och startvägen tar samma lås. Jobbet slås på igen
 först när det är gjort och molnet är på.
+## Provbänken för kodning (punkt 1, K4) — 2026-11-11
+
+Tobias: "fortsätt med punkt 1, provbänken", och i frågorna: bara kodning,
+skarpt med tak 50 kr, egen testyta med undantag, egen tabell och bara visning.
+Varför: inget prov visar i dag att en leverantör klarar en uppgift (G1/B04).
+
+**Gjort (i PR, inte i drift):**
+- `cloud/provbank/`: sex egna uppgifter (tre `koda-liten`, tre `koda-stor`)
+  med dolda tester och facit, `anropa.ts` (frågar varje kandidat genom den
+  riktiga Växeln, låst till en modell i taget, inga omförsök, stopp vid taket
+  eller vid ett osäkert anrop), `ratta.py` (kör svaret mot testerna i
+  sandlådan, utan nycklar och nät) och `bokfor.py`.
+- Matrisen körs av paperclips provkärna, oförändrad (`kernel.ts`, MIT, commit
+  `4529dfb7`; fingeravtrycket låst i `cloud/test_provbank.py`).
+- `.github/workflows/zeus-provbank.yml`: bara handstart från main, tre jobb.
+  Jobbet som kör modellens kod har ingen nyckel och ingen miljö.
+- Migration 293: testarbetsytan `provbank` (budget 50 kr per månad), modellås
+  bara där (går ut efter fem minuter), resultattabell och vyn
+  `zeus_provbank_senaste`. Kommandobryggan, Växeln, visar raden per modell.
+- Kandidaterna: klassens vägar i routingen, och de Mistral- och Vertex-modeller
+  som Zeus redan använder i andra klasser.
+
+**Inte gjort:** ingen skarp körning. 293 är inte installerad (driftgrinden,
+Tobias ja för numret). Ägaren behöver binda nycklar till arbetsytan `provbank`
+före körningen. Resultatet styr inte modellvalet: `zeus_modell_godkannande`
+och `zeus_routing` skrivs inte. Provkärnan står i paperclip-posten i
+`third_party/references/registry.json`. En leverantör som
+Växeln saknar kod för bokförs som ej prövad.
 
 ## 292: avslutat är inte godkänt (punkt 4, Ä5) — 2026-11-11
 

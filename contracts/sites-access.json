@@ -15,6 +15,7 @@
     "zeus_routing_satt_forst": "rpc/zeus_routing_satt_forst.args.schema.json",
     "zeus_bygguppdrag_skapa": "rpc/zeus_bygguppdrag_skapa.args.schema.json",
     "zeus_felko_atgard": "rpc/zeus_felko_atgard.args.schema.json",
+    "zeus_mandat_satt": "rpc/zeus_mandat_satt.args.schema.json",
     "zeus_rad_starta": "rpc/zeus_rad_starta.args.schema.json",
     "zeus_rad_infor_schema": "rpc/zeus_rad_infor_schema.args.schema.json",
     "zeus_bygg_godkann": "rpc/zeus_bygg_godkann.args.schema.json",
@@ -130,6 +131,7 @@
     "zeus_vaxel_rekommendation",
     "zeus_bygguppdrag",
     "zeus_modell_godkannande",
+    "zeus_provbank_senaste",
     "zeus_felko",
     "zeus_projekt_forlopp",
     "zeus_uppdrag_utfall",
@@ -200,7 +202,8 @@
     "zeus_projekt_kanvas_huvud",
     "zeus_kanvas_logg",
     "zeus_kanvas_samtal",
-    "zeus_arende"
+    "zeus_arende",
+    "zeus_mandat"
   ],
   "forbidden": [
     "zeus_secrets",

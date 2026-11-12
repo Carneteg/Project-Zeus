@@ -1,8 +1,0 @@
-{
-  "name": "zeus-qodo-pilot",
-  "private": true,
-  "description": "Qodo-piloten (225): Qodo Command låst med lockfil, installeras med npm ci.",
-  "dependencies": {
-    "@qodo/command": "0.36.0"
-  }
-}

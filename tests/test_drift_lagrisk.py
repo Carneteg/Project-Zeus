@@ -122,6 +122,42 @@ class Lagrisk(unittest.TestCase):
             g.forbered(["900"], rot=self.rot)
         self.assertIn("Tobias eget ja krävs", e.exception.orsak)
 
+    def _flerobjekt_kraver_agarja(self, sats):
+        fil = self.lagg_in(MALL_900 + "\n" + sats + "\n")
+        self.post(fil)
+        with self.assertRaisesRegex(g.Stopp, "flera objekt"):
+            g.forbered(["900"], rot=self.rot)
+        self.post(fil, citat="ja till 900")
+        self.assertFalse(g.forbered(["900"], rot=self.rot)[0]["lagrisk"])
+
+    def test_revoke_far_inte_gomma_befintlig_tabell_som_andra_mal(self):
+        self._flerobjekt_kraver_agarja(
+            "revoke all on table zeus_mall_rad, public.zeus_workspaces from service_role;")
+
+    def test_grant_far_inte_gomma_befintlig_funktion_efter_signatur(self):
+        self._flerobjekt_kraver_agarja(
+            "grant execute on function zeus_mall_arkivera(uuid), public.is_admin() to service_role;")
+
+    def test_drop_tabellista_kraver_agarja(self):
+        self._flerobjekt_kraver_agarja("drop table if exists zeus_mall_rad, public.zeus_workspaces;")
+
+    def test_drop_funktionslista_kraver_agarja(self):
+        self._flerobjekt_kraver_agarja(
+            "drop function zeus_mall_arkivera(uuid), public.is_admin();")
+
+    def test_plan_binder_blandat_tillstand_utan_att_kalla_lagrisk_agarja(self):
+        fil = self.lagg_in(MALL_900)
+        self.post(fil)
+        plan = g.forbered(["900"], rot=self.rot)
+        text = g.plan_md(plan, "0" * 40)
+        self.assertIn("lågrisknummer: 900", text)
+        self.assertNotIn("varje nummer har Tobias ja i", text)
+        blandad = [dict(plan[0], nr="901", lagrisk=False, klassning=None, ja="Tobias: ja till 901"), plan[0]]
+        text = g.plan_md(blandad, "0" * 40)
+        self.assertIn("Tobias eget ja eller byggarens lågriskpost", text)
+        self.assertIn("lågrisknummer: 900", text)
+        self.assertIn("Tobias: ja till 901", text)
+
     def test_tobias_eget_ja_klassas_inte(self):
         fil = self.lagg_in(BKC_900)
         self.post(fil, citat="ja till 900")
@@ -286,6 +322,11 @@ class Lagrisk(unittest.TestCase):
 
 
 class FinnsRedan(unittest.TestCase):
+    def test_signaturkomman_ar_inte_flera_objekt_och_roller_far_vara_flera(self):
+        _, rorda = g.filens_objekt(
+            "revoke all on function public.zeus_ny(uuid,numeric(10,2)) from public,anon,authenticated;")
+        self.assertEqual(rorda, {"zeus_ny"})
+
     def test_fragan_tar_med_nya_objekt(self):
         sql = g.finns_redan_sql({"nya_objekt": {"relationer": ["zeus_a"], "funktioner": ["zeus_b"]}})
         self.assertIn("to_regclass('public.zeus_a')", sql)
@@ -336,21 +377,52 @@ class FinnsRedan(unittest.TestCase):
 
 
 class Kvitto(unittest.TestCase):
-    def test_lagrisk_syns_i_kvittot(self):
+    def kvitto(self, lagrisk=True):
         import datetime
         k = {"nr": "900", "namn": "900_mall", "fil": "supabase/migrations/900_mall.sql", "main": "a" * 40,
-             "run_id": "1", "godkand_av": "Carneteg", "fil_sha256": "b" * 64, "md5": "c" * 32, "sha256": "d" * 64,
+             "run_id": "1", "godkand_av": g.LAGRISK_AKTOR if lagrisk else g.AGARE,
+             "fil_sha256": "b" * 64, "md5": "c" * 32, "sha256": "d" * 64,
              "marke": g.marke("900", "1"), "torr": "ok", "installerad": datetime.datetime(
                  2026, 11, 11, tzinfo=datetime.timezone.utc), "stopp": None, "ja_fraga": None,
-             "advisors_fore": "15/0/154/1", "ja_lista": '2026-11-11: "%s"' % LAGRISK, "lagrisk": True,
+             "advisors_fore": "15/0/154/1", "ja_lista": '2026-11-11: "%s"' % (LAGRISK if lagrisk else "ja till 900"),
+             "lagrisk": lagrisk,
              "version": "20261111000000", "sjalvtest": "ok", "advisors_efter": "15/0/154/1", "ddl": {},
              "larm_efter": [], "ej_korda": []}
+        return k
+
+    def test_lagrisk_syns_i_kvittot(self):
+        k = self.kvitto()
         try:
             text = g.kvitto_md(k)
         except KeyError as e:  # kvittot kan kräva fler fält; då prövas bara texten för lågrisk
             self.skipTest("kvitto_md kräver fältet %s" % e)
         self.assertIn("Lågrisk", text)
         self.assertIn("Lågriskposten för 900", text)
+        self.assertIn("byggarens lågriskpost", g.status_rad(k))
+        self.assertNotIn("Carneteg ja", g.status_rad(k))
+        maskin = json.loads(text.split("```json\n", 1)[1].split("```", 1)[0])
+        self.assertNotIn("Carneteg", maskin["verified_by"])
+        self.assertIn("byggarens lågriskpost", maskin["verified_by"])
+
+    def test_lagriskkalla_overlever_jobbartefakten(self):
+        k = g.kvitton_fran_json(g.kvitton_till_json([self.kvitto()]))[0]
+        self.assertTrue(k["lagrisk"])
+        self.assertEqual(k["godkand_av"], g.LAGRISK_AKTOR)
+
+    def test_aktorer_far_inte_byta_tillstandsgrund(self):
+        for lagrisk, aktor in ((True, g.AGARE), (False, g.LAGRISK_AKTOR)):
+            with self.subTest(lagrisk=lagrisk, aktor=aktor):
+                k = dict(self.kvitto(lagrisk), godkand_av=aktor)
+                with self.assertRaisesRegex(g.Stopp, "godkännandekälla"):
+                    g.kvitton_fran_json(g.kvitton_till_json([k]))
+
+    def test_explicit_agarja_bevaras(self):
+        k = g.kvitton_fran_json(g.kvitton_till_json([self.kvitto(False)]))[0]
+        self.assertFalse(k["lagrisk"])
+        self.assertEqual(k["godkand_av"], g.AGARE)
+        self.assertIn("Carneteg ja", g.status_rad(k))
+        maskin = json.loads(g.kvitto_md(k).split("```json\n", 1)[1].split("```", 1)[0])
+        self.assertIn("Carneteg (ja i DRIFT_JA.json)", maskin["verified_by"])
 
 
 if __name__ == "__main__":

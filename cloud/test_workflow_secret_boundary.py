@@ -59,9 +59,11 @@ WORKFLOWS = {
     ".github/workflows/zeus-agarbeslut.yml": {
         # 183: verkställer ägarens ja i beslutskön; hemligheterna bara i sista steget.
         # 211: appens nyckel (Zeus byggare) för att ta in main i en självbyggd PR så att CI startar.
-        "blob": "62970d177d623abf6897a68fff5bee93111edf15",
+        # 286: auto-merge inom mandat (scripts/auto_merge.py) i steget före, med samma två nycklar.
+        "blob": "9267251c9f58c916d5fa30a4511131e30a86c8ff",
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
-        "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY")],
+        "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY"),
+                       ("verkstall", 4, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 4, "ZEUS_BYGGARE_APP_KEY")],
     },
     ".github/workflows/zeus-forhandsvisning.yml": {
         # Alternativ A (Tobias 2026-11-05): förhandsvisning av zeus/-grenar hos Vercel. pull_request_target från main,
@@ -72,14 +74,6 @@ WORKFLOWS = {
         "jobs": {"forhandsvisning": {"VERCEL_TOKEN"}},
         "placements": [("forhandsvisning", 6, "VERCEL_TOKEN")],
     },
-    ".github/workflows/zeus-qodo-tester.yml": {
-        # 225/228: Qodo-piloten. QODO_API_KEY bara i Qodo-steget (testa, steg 5, efter grinden QODO_PILOT_ISOLERAD
-        # i steg 0) och i publiceringssteget (publicera, steg 3), där den bara används för att pröva testfilerna mot
-        # nyckeln; jobbet plats har ingen hemlighet. Spärrarna i övrigt: cloud/test_qodo_tester.py.
-        "blob": "d530140bca4c91fd0c945c882dc1c8e64e63c9fb",
-        "jobs": {"testa": {"QODO_API_KEY"}, "publicera": {"QODO_API_KEY"}},
-        "placements": [("testa", 5, "QODO_API_KEY"), ("publicera", 3, "QODO_API_KEY")],
-    },
     ".github/workflows/zeus-drift-godkand.yml": {
         # Tobias 2026-11-06/07: en mergad migration i drift bara med hans ja i supabase/migrations/DRIFT_JA.json, i
         # miljön zeus-drift (bara main, ingen required reviewer; bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Token bara i körsteget
@@ -89,6 +83,14 @@ WORKFLOWS = {
         "environment": "zeus-drift",
         "jobs": {"kor": {"SUPABASE_ACCESS_TOKEN"}},
         "placements": [("kor", 2, "SUPABASE_ACCESS_TOKEN")],
+    },
+    ".github/workflows/zeus-provbank.yml": {
+        # K4 (Tobias 2026-11-11): provbänken. Exekverarens nyckel bara i anropssteget (anropa, steg 4) och i
+        # bokföringssteget (bokfor, steg 3). Jobbet ratta, som kör modellens kod i sandlådan, har ingen hemlighet
+        # och ingen miljö. Spärrarna i övrigt: cloud/test_provbank.py.
+        "blob": "7fc93fa44402cda7a388495b8a4b60e8957cb1f4",
+        "jobs": {"anropa": {"SUPABASE_SERVICE_ROLE_KEY"}, "bokfor": {"SUPABASE_SERVICE_ROLE_KEY"}},
+        "placements": [("anropa", 4, "SUPABASE_SERVICE_ROLE_KEY"), ("bokfor", 3, "SUPABASE_SERVICE_ROLE_KEY")],
     },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")

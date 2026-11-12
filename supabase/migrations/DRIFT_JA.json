@@ -248,12 +248,41 @@
       "kalla": "Tobias uttryckliga installationsorder i Claude Code-chatten 2026-11-11, efter att 295 redovisats som byggd, prövad och inte installerad, och efter frågan om jobbet skulle slås på igen. Avgränsad till oförändrad SQL295 med nedanstående SHA256: ett gemensamt lås i reservationsvakten (273) och i startvägen (287), ett molnvillkor för det schemalagda anropet, jobbet zeus-kvitto-startvag-287 påslaget igen, och ett självtest. Ordern slår inte på molnet (exekverare.molnet); den ber om en kontroll av det. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "55af9af3aa905511108321e3faa3b2700eefbef17a9161e78df545d228f6f965"
     },
-    "298": {
+    "293": {
       "datum": "2026-11-11",
-      "citat": "Drift_ja 298 är ok",
-      "kalla": "Tobias uttryckliga driftgodkännande i Kimi-sessionen 2026-11-11, efter PR #745 (leverantörsborttaget, #516). Avgränsad till oförändrad SQL298 med nedanstående SHA256. Destruktiv del redovisad: nio delete-rader (routing, priser, prisschema, modellbudget, anslutningar, nyckelrader, providers) plus tätnad av ordningen och åtdragna check-spärrar; full återställningskopia skrivs före varje radering. Grindar kvarstår: grön CI, motpartsgranskning, torrkörning med rollback, efterprov, hash- och advisorkontroll. Uppdatering: hash ombunden efter självtesträttningen (samma ändringsinnehåll, Tobias ja gäller oförändrat); bindningen prövas av las_drift_ja.",
-      "sql_sha256": "f79befb2558a11e99ce77894e1776855a23dc0d8e05390bb9aa3194dc9664408",
-      "rollback_query_sha256": "a5644d62c8e6e22ec488e707e438a4103c243679ac2703f6b1b175fb180aa933"
+      "citat": "ja, installera 293 när den är mergad",
+      "kalla": "Tobias uttryckliga installationsorder i Claude Code-chatten 2026-11-11, efter att 293 redovisats som byggd och inte installerad. Avgränsad till oförändrad SQL293 med nedanstående SHA256: testarbetsytan provbank med månadsbudget 50 kr, tabellen zeus_provbank_resultat, provbänkens fyra funktioner, vyn zeus_provbank_senaste och ett självtest. Modellvalet ändras inte; zeus_modell_godkannande och zeus_routing skrivs inte. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består. Ombunden 2026-11-12 till rättad SQL293 efter Tobias svar \"Bygg om nu\" på Qodo-fynden på #740: zeus_provbank_senaste räknar bara körningar där modellen prövades, vyn zeus_vaxel_rekommendation (038) räknar bort arbetsytan provbank, återställningstexten har rätt signatur, och kolumnen provad skiljer ett skickat anrop utan svar från \"ej prövad\". Inget annat i beslutet ändras.",
+      "sql_sha256": "998ee88152332bf8fdea55534602bd37ac0a61003990650e6eeb14c0b9acb8c6"
+    },
+    "297": {
+      "datum": "2026-11-12",
+      "citat": "Ja till 297",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12, efter att 297 redovisats som byggd, prövad och inte installerad (självtestet för 294 ger 2/3 i drift sedan 295 slog på jobbet igen). Avgränsad till oförändrad SQL297 med nedanstående SHA256, efter rättningen av Codex P2 på #746: bara självtestet zeus_selftest_startvag_paus_294 ersätts. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "74384356ca5b211c9cd1254995e04043c9fd2af8c0582a3c8c4970fea4632559"
+    },
+    "299": {
+      "datum": "2026-11-12",
+      "citat": "Molnet skall slås på",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om molnet ska slås på (åtgärdsplanen K2). Avgränsad till oförändrad SQL299 (omnumrerad från 298, som är reserverad för leverantörsborttaget i #745; samma innehåll utom numret) med nedanstående SHA256: sätter bara exekverare.molnet till true och lägger ett läsande självtest; inga tak, spärrar eller behörigheter ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "5dad6287552f963f520eb6dc00e3357f53ca720a34827481551b52598c93fe49"
+    },
+    "286": {
+      "datum": "2026-11-11",
+      "citat": "hur kan 555, 556 och 736 vara öppna? pusha och merga och driftsätt dem",
+      "kalla": "Tobias aktuella uttryckliga order att merga och driftsätta556. Bindning till den rättade SQL286 med separat automerge-mandatkrav enligt Claude dee4f9e, inte till den fällda varianten som skulle använda rutinmandatet. Detta installerar funktionen men skapar inget automerge-mandat och aktiverar inte automatisk merge via det gamla rutinmandatet. Nya mandat ges fortsatt av ägaren. Native/rollback, slut-CI, motpartsgranskning, main/torrkörning/efterprov/hash/DDL/advisors består.",
+      "sql_sha256": "17c62839cbc8a10ccce88c251168742309640de7d41bce7e47d82dc9438aa16a"
+    },
+    "300": {
+      "datum": "2026-11-12",
+      "citat": "3. Ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om de fem gamla underlagen (misslyckade uppladdningar av Polymorphic-specifikationen 30–31 oktober) ska arkiveras. Avgränsad till oförändrad SQL300 med nedanstående SHA256: kolumnerna arkiverad_at och arkiverad_orsak, vakten släpper igenom en arkivering, ägarfunktionen zeus_ide_underlag_arkivera, vyn zeus_ide_underlag_status visar inte arkiverade underlag (samma kolumner), de fem underlagen arkiveras med id och ett självtest. Inget raderas. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "ef0be6a8b33c48cc6f736b6a96de01dd9c6e1c9fd06fe4ebb1a12b7a62a02645"
+    },
+    "301": {
+      "datum": "2026-11-12",
+      "citat": "yes, install 301",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om 301 får installeras i drift (arbetsytan provbank delar arbetsytan zeus tio fungerande modellnycklar, samma Vault-post). Avgränsad till 301, inget annat.",
+      "sql_sha256": "6b95ffd60f9575e8ae077491f32193d4fc754649e8cbacf2957573bfe80b29bc"
     }
   },
   "readback_environment_audit": {

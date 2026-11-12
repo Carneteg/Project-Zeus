@@ -6,13 +6,20 @@ name: Zeus ägarbeslut (verkställ ja)
 # 211: en självbyggd PR som ligger efter main får main intagen av skriptet (merge, ombyggda genererade filer,
 # samma prov på de egna ändringarna). Pushen görs med appen Zeus byggare så att Kontrakt startar; node finns
 # redan på runnern för sites-admin/build.mjs.
+# 286: auto-merge inom mandat (scripts/auto_merge.py) körs först. Zeus mergar en självbyggd PR utan ägarens klick
+# när Tobias har gett ett aktivt mandat för merge, CI är grön på exakt head, kvalitetskvittot (#681) ur CI håller
+# inom automerge.max_risk, ingen skyddsregel slog till och ingen fil i C-listan ändras, och bevakar CI på main
+# efteråt (revert-PR och paus vid röd). Var tionde minut, när Kontrakt blir klart och vid check_suite completed.
+# Samma concurrency som verkställningen, så att de två aldrig mergar samma PR samtidigt.
 on:
   workflow_dispatch:
   workflow_run:
     workflows: ['Kontrakt']
     types: [completed]
+  check_suite:
+    types: [completed]
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/10 * * * *'
 
 permissions:
   contents: write
@@ -27,7 +34,7 @@ jobs:
   verkstall:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment: zeus-cloud
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -39,7 +46,16 @@ jobs:
           python-version: '3.12'
       - name: Node för sites-admin/build.mjs (förinstallerad på runnern)
         run: node --version
+      - name: Auto-merge inom mandat (286)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
+          ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
+        run: python3 scripts/auto_merge.py
       - name: Verkställ ägarens ja
+        if: ${{ !cancelled() }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co

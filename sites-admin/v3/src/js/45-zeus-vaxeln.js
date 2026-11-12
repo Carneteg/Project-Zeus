@@ -24,6 +24,7 @@ const V3_VAXEL={
  rek:@contract("views/zeus_vaxel_rekommendation.row.schema.json"),
  routing:@contract("views/zeus_routing.row.schema.json"),
  godk:@contract("views/zeus_modell_godkannande.row.schema.json"),
+ prov:@contract("views/zeus_provbank_senaste.row.schema.json"),
  stat:@contract("views/zeus_vaxel_statistik.row.schema.json"),
  las:@contract("views/zeus_model_locks.row.schema.json"),
  lev:@contract("views/zeus_providers.row.schema.json"),
@@ -69,8 +70,11 @@ function rensaNyckellage(data,wid){
  const andra=data.workspaces.filter(w=>w.id!==wid).map(w=>({id:w.id,name:w.name,allowed_providers:w.allowed_providers,har:[...new Set(data.keys.filter(k=>k.workspace_id===w.id).map(k=>k.provider))],nycklar:data.keys.filter(k=>k.workspace_id===w.id&&NYCKEL_MODELLER.includes(k.provider)&&!k.superseded).map(k=>({id:k.id,provider:k.provider,label:k.label,last4:k.last4,shared_with:k.shared_with||[]}))}));
  return {providers:data.providers,workspaces:ws,andra,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>namn.has(a.workspace_name))};
 }
+// Status och Kontrollera gäller bara nycklar som inte är ersatta; för en modellnyckel bara den gällande, den som
+// växeln använder (248). En äldre, ersatt nyckel som fungerar får aldrig visa leverantören som fungerande.
 function nyckelStatus(lage,p){
- const rader=lage.keys.filter(k=>k.provider===p);
+ const ejErsatta=lage.keys.filter(k=>k.provider===p&&!k.superseded),g=NYCKEL_MODELLER.includes(p)?gallandeNyckel(lage,p):null;
+ const rader=g?[g]:ejErsatta;
  if(!rader.length)return {state:'saknas',text:'Saknas',klass:'hog'};
  if(p==='jev'&&rader.some(k=>k.status==='working'))return {state:'ok',text:'Nyckel verifierad',klass:'projekt'};
  if(rader.some(k=>k.status==='working'))return {state:'ok',text:'Fungerar',klass:'projekt',tid:rader.map(k=>k.checked_at).filter(Boolean).sort().pop()};
@@ -110,7 +114,12 @@ function oppnaKopiera(id){
  const k=NYCKEL_UUID.test(String(id))&&nyckelLage?.keys.find(x=>x.id===id);
  if(!k||kopieraKalla(nyckelLage,k.provider)?.id!==id||!kopieraMal(nyckelLage,k.provider).length)return false;
  if(nyckelKopiera?.id!==id)nyckelKopiera={id,valda:[],req:crypto.randomUUID(),text:''};
- visaKopiera();return true;
+ visaKopiera();
+ // Rutan ligger längst ned i sektionen: visa den och flytta fokus dit, annars ser det ut som att inget hände.
+ const ruta=$('nyckelKopieraRuta');
+ if(ruta&&typeof ruta.scrollIntoView==='function')ruta.scrollIntoView({block:'nearest'});
+ const forsta=ruta?.querySelector?.('input[type="checkbox"]:not([disabled])');if(forsta&&typeof forsta.focus==='function')forsta.focus();
+ return true;
 }
 function visaKopiera(){const r=$('nyckelKopieraRuta');if(r&&nyckelLage)r.innerHTML=ritaKopiera(nyckelLage);}
 async function lasNycklar(){
@@ -121,7 +130,7 @@ async function lasNycklar(){
 function ritaNycklar(lage){
  const alla=[...NYCKEL_MODELLER,...NYCKEL_TJANSTER],st=Object.fromEntries(alla.map(p=>[p,nyckelStatus(lage,p)]));
  const n=s=>alla.filter(p=>st[p].state===s).length;
- const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status),kalla=kopieraKalla(lage,p);
+ const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget','exhausted','invalid'].includes(s.status),kalla=kopieraKalla(lage,p);
   // Resultatet av en kontroll (status, tid, detaljtext) står kvar vid raden även när vyn ritas om (510).
   const svarText=lage.keys.filter(k=>k.provider===p).map(k=>nyckelSvar[k.id]).find(Boolean)||'';
   const pagar=kontroll&&(nyckelPagar.has(s.id)||nyckelPagar.has('alla'));
@@ -131,7 +140,9 @@ function ritaNycklar(lage){
    // 248: vilka andra arbetsytor som delar den gällande nyckeln (ett byte gäller dem alla).
    +(()=>{const a=gallandeNyckel(lage,p),n=a?nyckelArbetsytor(lage,a).slice(1):[];return n.length?'<span class="dampad nyckel-delad">Delas med '+esc(n.join(', '))+'</span>':'';})()
    +(kontroll||svarText?'<span class="dampad nyckel-svar" role="status"'+(kontroll?' id="nyckelSvar-'+esc(s.id)+'"':'')+'>'+esc(svarText)+'</span>':'')
-   +(kontroll?'<button type="button" id="nyckelKnapp-'+esc(s.id)+'" data-nyckel-kontroll="'+esc(s.id)+'"'+(pagar?' disabled>Kontrollerar…':'>Kontrollera')+'</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')
+      // Saldo slut och Fel nyckel kan kontrolleras igen (t.ex. efter påfyllda krediter) bredvid Ersätt nyckel.
+   +(kontroll?'<button type="button" id="nyckelKnapp-'+esc(s.id)+'" data-nyckel-kontroll="'+esc(s.id)+'"'+(pagar?' disabled>Kontrollerar…':'>Kontrollera')+'</button>':'')
+   +((!kontroll||['exhausted','invalid'].includes(s.status))&&s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')
    // 248: en modellnyckel kan kopieras till en annan arbetsyta som tillåter leverantören.
    +(kalla&&kopieraMal(lage,p).length?'<button type="button" data-nyckel-kopiera="'+esc(kalla.id)+'">Kopiera till arbetsyta</button>':'')+'</span></div>';};
  let h='<section class="kort" id="nycklar"><h2>Nycklar och kopplingar</h2><section class="rutnat"><div class="siffra"><div class="etikett">Fungerar</div><div class="varde">'+n('ok')+'</div></div><div class="siffra"><div class="etikett">Saknas</div><div class="varde">'+n('saknas')+'</div></div><div class="siffra"><div class="etikett">Fel eller okänd status</div><div class="varde">'+n('problem')+'</div></div></section>'
@@ -279,7 +290,7 @@ async function kopieraNyckel(){
 async function lasVaxeln(){
  const wid=await zeusWorkspaceId();
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [rek,routing,godk,stat,lasRader,lev,pris,logg,budget]=await Promise.all([
+ const [rek,routing,godk,stat,lasRader,lev,pris,logg,budget,prov]=await Promise.all([
   del('zeus_vaxel_rekommendation',V3_VAXEL.rek,q=>q),
   del('zeus_routing',V3_VAXEL.routing,q=>q.order('klass').order('ordning')),
   del('zeus_modell_godkannande',V3_VAXEL.godk,q=>q.order('klass')),
@@ -288,9 +299,10 @@ async function lasVaxeln(){
   del('zeus_providers',V3_VAXEL.lev,q=>q.order('id')),
   del('zeus_model_prices_idag',V3_VAXEL.pris,q=>q.order('provider')),
   del('zeus_vaxel_log',V3_VAXEL.logg,q=>q.eq('workspace_id',wid).order('created_at',{ascending:false}).limit(50)),
-  del('zeus_modell_budget_status',V3_VAXEL.budget,q=>q.order('provider').order('model'))
+  del('zeus_modell_budget_status',V3_VAXEL.budget,q=>q.order('provider').order('model')),
+  del('zeus_provbank_senaste',V3_VAXEL.prov,q=>q.order('klass').order('provider').order('model').limit(200))
  ]);
- return {rek,routing,godk,stat,las:lasRader,lev,pris,logg,budget};
+ return {rek,routing,godk,stat,las:lasRader,lev,pris,logg,budget,prov};
 }
 const tabell=(etikett,huvud,rader)=>'<div class="tabell-rull" tabindex="0" role="region" aria-label="'+esc(etikett)+'"><table class="tabell"><thead><tr>'+huvud.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rader.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 function delkort(rubrik,del,rita,tomText){
@@ -307,6 +319,8 @@ function ritaVaxeln(d){
    +'<div class="rad"><button type="submit" class="primar"'+(budgetLast?' disabled':'')+'>Spara tak</button><span class="dampad" role="status" id="budgetStatus">'+(budgetLast?'Förra ändringen kunde inte bekräftas. Ladda om sidan och kontrollera taket.':'Ändringen loggas.')+'</span></div></form>','Inga modeller med pris i kodklasserna.');
  h+=delkort('Routning',d.routing,r=>tabell('Routning',['Klass','Ordning','Modell','Verktyg'],r.map(x=>[esc(x.klass),esc(x.ordning),esc(x.provider+' / '+x.model),esc((Array.isArray(x.verktyg)?x.verktyg:[]).join(', ')||'–')])),'Ingen routning.');
  h+=delkort('Godkända modeller per klass',d.godk,r=>tabell('Godkända modeller',['Klass','Modell','Prov','Läge'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.klarade+' av '+x.totalt),'<span class="chip '+(x.godkand?'projekt':'fel')+'">'+(x.godkand?'Godkänd':'Inte godkänd')+'</span>'])),'Inga provuppgifter i denna källa. Ett nytt modellval kräver verifierad relevant förmåga och anropbarhet; listordning räcker inte.');
+ // 293: provbänken. Bara visning; raden styr inte modellvalet. Ett anrop som föll är varken godkänt eller underkänt.
+ h+=delkort('Provbänken: kodning per modell',d.prov,r=>tabell('Provbänken',['Klass','Modell','Klarade','Läge','Kostnad','Prövad'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.godkanda+' av '+x.uppgifter),'<span class="chip '+(x.klarar?'projekt':x.fel?'':'fel')+'">'+(x.klarar?'Klarar proven':x.fel?'Inte prövad fullt ut ('+esc(x.fel)+' anrop föll)':'Klarar inte proven')+'</span>',kr(x.kostnad_sek),esc(String(x.provad_at).slice(0,10))])),'Ingen provkörning än. Resultatet visas här och styr inte modellvalet.');
  h+=delkort('Statistik',d.stat,r=>tabell('Statistik',['Klass','Modell','Anrop','Godkända','Underkända','Kostnad'],r.map(x=>[esc(x.klass),esc(x.provider+' / '+x.model),esc(x.anrop),esc(x.godkanda),esc(x.underkanda),kr(x.kostnad_sek)])),'Inga anrop än.');
  h+=delkort('Modellås',d.las,r=>tabell('Modellås',['Modell','Klass','Orsak','Gäller till'],r.map(x=>[esc(x.provider+' / '+x.model),esc(x.klass||'Alla klasser'),esc(x.orsak),esc(tid(x.giltig_till))])),'Inga modellås.');
  h+=delkort('Leverantörer',d.lev,r=>tabell('Leverantörer',['Leverantör','Region','Personuppgifter (bara information, 228)','Läge'],r.map(x=>[esc(x.namn),esc(x.region),x.personuppgifter_ok?'Tillåtna':'Nej (styr inget)','<span class="chip '+(x.aktiv?'projekt':'')+'">'+(x.aktiv?'Aktiv':'Avstängd')+'</span>'])),'Inga leverantörer.');

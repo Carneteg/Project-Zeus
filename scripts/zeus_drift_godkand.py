@@ -87,6 +87,7 @@ PROJEKT_REF = "zxxxmxrhvhxpvgqebqhb"
 API = "https://api.supabase.com/v1/projects/%s"
 MILJO = "zeus-drift"
 AGARE = "Carneteg"   # Tobias GitHub-konto; ja per migration står i DRIFT_JA.json
+LAGRISK_AKTOR = "Zeus lågriskgrind"
 MIGRATIONER = ROOT / "supabase" / "migrations"
 STATUS = MIGRATIONER / "STATUS.json"
 DRIFT_JA = MIGRATIONER / "DRIFT_JA.json"
@@ -706,6 +707,26 @@ def _namn_vid(t, k):
     return t[k][1], k + 1
 
 
+def _ensamt_objekt(t, k):
+    """Hoppa en funktionssignatur; fler mål kräver ägarvägen, inte ofullständig inventering."""
+    if k < len(t) and t[k] == ("tecken", "("):
+        djup = 1
+        k += 1
+        while k < len(t) and djup:
+            if t[k] == ("tecken", "("):
+                djup += 1
+            elif t[k] == ("tecken", ")"):
+                djup -= 1
+            elif t[k] == ("tecken", ";"):
+                raise Osaker("oavslutad objektsignatur")
+            k += 1
+        if djup:
+            raise Osaker("oavslutad objektsignatur")
+    if k < len(t) and t[k] == ("tecken", ","):
+        raise Osaker("flera objekt i samma sats; skriv separata satser eller använd Tobias eget ja")
+    return k
+
+
 def _hoppa(t, k, *ord_):
     while k < len(t) and t[k][0] == "ord" and t[k][1] in ord_:
         k += 1
@@ -760,6 +781,7 @@ def filens_objekt(text):
                 objslag = t[j][1]
                 j = _hoppa(t, j + 1, "if", "exists", "only")
                 namn, j2 = _namn_vid(t, j)
+                j2 = _ensamt_objekt(t, j2)
                 rorda.add(namn)
                 if objslag in PA_TABELL:
                     rorda.add(_pa_tabell(t, j2))
@@ -799,6 +821,7 @@ def filens_objekt(text):
                                                                     "tablespace", "parameter"):
                     raise Osaker("%s on %s" % (v, t[j][1]))
                 namn, j2 = _namn_vid(t, j)
+                j2 = _ensamt_objekt(t, j2)
                 rorda.add(namn)
                 k = j2
                 continue
@@ -983,10 +1006,14 @@ def plan_till_json(plan):
 
 
 def plan_md(plan, sha):
+    tillstand = ("varje nummer har Tobias ja i `supabase/migrations/DRIFT_JA.json`"
+                 if not any(p.get("lagrisk") for p in plan) else
+                 "varje nummer har Tobias eget ja eller byggarens lågriskpost (klassaren BK-A) i "
+                 "`supabase/migrations/DRIFT_JA.json`; lågrisknummer: "
+                 + ", ".join(p["nr"] for p in plan if p.get("lagrisk")))
     rader = ["## Zeus drift: vad som körs", "",
              "main `%s`. Jobbet `kor` kör migrationerna nedan i den här ordningen, utan att vänta på ett "
-             "godkännande i GitHub: varje nummer har Tobias ja i `supabase/migrations/DRIFT_JA.json`. Första fel "
-             "stoppar." % sha, ""]
+             "godkännande i GitHub: %s. Första fel stoppar." % (sha, tillstand), ""]
     for p in plan:
         rader += ["### %s `%s`" % (p["nr"], p["fil"]), "",
                   "| | |", "|---|---|",
@@ -1444,7 +1471,8 @@ class Korning:
         ok, torr = kor_sjalvtestprov(self.sb, p, self.torr_ok, self.torr_fel, kortext=kortext)
         self.logg("%s torrkörning: %s %s" % (nr, "ok" if ok else "FEL", torr))
         k = {"nr": nr, "namn": namn, "fil": p["fil"], "main": self.main, "run_id": self.run_id,
-             "godkand_av": godkand_av, "fil_sha256": p["sha256"], "md5": md5(kortext), "sha256": sha256(kortext),
+             "godkand_av": LAGRISK_AKTOR if p.get("lagrisk") else godkand_av,
+             "fil_sha256": p["sha256"], "md5": md5(kortext), "sha256": sha256(kortext),
              "marke": marke(nr, self.run_id), "torr": torr, "installerad": self.nu(), "stopp": None,
              "ja_fraga": ja_id, "advisors_fore": hinkar_text(fore), "ja_lista": p.get("ja"),
              "lagrisk": bool(p.get("lagrisk"))}
@@ -1580,10 +1608,11 @@ def kvitto_sokvag(k):
 
 
 def status_rad(k):
-    s = ("Driftsatt %s UTC av zeus-drift-godkand med %s ja i supabase/migrations/DRIFT_JA.json, run %s, från main"
+    tillstand = ("byggarens lågriskpost (klassaren BK-A)" if k.get("lagrisk") else "%s ja" % k["godkand_av"])
+    s = ("Driftsatt %s UTC av zeus-drift-godkand med %s i supabase/migrations/DRIFT_JA.json, run %s, från main"
          " %s, som Supabase-migration %s / %s. Markör zeus.drift_ja: '%s'. Lagrad md5 %s = markörraden plus filen"
          " utan sista radbrytning. Torrkörning: %s. Självtest i drift: %s. Advisors %s. Kvitto: %s." % (
-             k["installerad"].strftime("%Y-%m-%d %H:%M"), k["godkand_av"], k["run_id"], k["main"][:8],
+             k["installerad"].strftime("%Y-%m-%d %H:%M"), tillstand, k["run_id"], k["main"][:8],
              k.get("version", "?"), k["namn"], k["marke"], k["md5"], k["torr"], k.get("sjalvtest") or "–",
              k.get("advisors_efter") or "?", kvitto_sokvag(k)))
     for field in ('paket_sha256', 'test_sha256'):
@@ -1733,7 +1762,9 @@ def kvitto_md(k):
         "evidence_refs": ["GitHub Actions run %s" % k["run_id"],
                           "supabase/migrations/DRIFT_JA.json på main_commit: %s" % (k.get("ja_lista") or "?"),
                           "supabase_migrations.schema_migrations %s" % (k.get("version") or "okänd")],
-        "verified_by": "zeus-drift-godkand (körning och kontroll); %s (ja i DRIFT_JA.json)" % k["godkand_av"],
+        "verified_by": ("zeus-drift-godkand (körning och kontroll); byggarens lågriskpost, klassaren BK-A; "
+                        "inget nytt ägar-ja per migration" if k.get("lagrisk") else
+                        "zeus-drift-godkand (körning och kontroll); %s (ja i DRIFT_JA.json)" % k["godkand_av"]),
     }
     lines += ["## Maskinläsbart kvitto (docs/DRIFTKVITTO.md)", "", "```json",
               json.dumps(maskin, indent=2, ensure_ascii=False), "```", ""]
@@ -1820,7 +1851,8 @@ def las_bygget(katalog):
 
 KVITTO_FALT = {"nr": NUMMER, "namn": re.compile(r"^[0-9]{3}_[a-z0-9_]+$"),
                "fil": re.compile(r"^supabase/migrations/[0-9]{3}_[a-z0-9_]+\.sql$"), "main": SHA, "run_id": RUN_ID,
-               "godkand_av": re.compile(r"^%s$" % AGARE), "fil_sha256": re.compile(r"^[0-9a-f]{64}$"),
+               "godkand_av": re.compile(r"^(?:%s|%s)$" % (re.escape(AGARE), re.escape(LAGRISK_AKTOR))),
+               "fil_sha256": re.compile(r"^[0-9a-f]{64}$"),
                "md5": re.compile(r"^[0-9a-f]{32}$"), "sha256": re.compile(r"^[0-9a-f]{64}$")}
 HINK_TEXT = re.compile(r"^[0-9]+/[0-9]+/[0-9]+/[0-9]+( \(\+[0-9]+ övriga\))?$")
 
@@ -1860,6 +1892,8 @@ def kvitton_fran_json(text):
         if d.get("version") is not None and not re.match(r"^[0-9]{14}$", str(d["version"])):
             d["version"] = None
         d["lagrisk"] = d.get("lagrisk") is True
+        if d["godkand_av"] != (LAGRISK_AKTOR if d["lagrisk"] else AGARE):
+            raise Stopp("kvittots godkännandekälla stämmer inte med lågriskflaggan")
         if d.get("ja_lista") is not None:
             d["ja_lista"] = _maska(str(d["ja_lista"]).replace("|", "/").replace("\n", " ").replace("`", "'"))[:240]
         if d.get("ja_fraga") is not None and not re.match(r"^[0-9a-f]{8}$", str(d["ja_fraga"])):

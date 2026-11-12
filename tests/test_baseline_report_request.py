@@ -20,11 +20,15 @@ class BaselineRequest(unittest.TestCase):
                 agent.ask_agent(goal, [], {})
         return client.messages.create.call_args.kwargs
 
-    def test_baseline_must_submit_report_instead_of_an_unsaved_text_answer(self):
+    def test_baseline_returns_structured_report_without_tools(self):
+        # Inga verktyg och inget tool_choice: tvingat verktyg ger 400 på Sonnet 5.5/Opus 5.5, och med
+        # auto svarade Sonnet 5.5 med rapporten som text. Rapporten kommer som strukturerad utdata.
         request = self.request(GOAL)
-        self.assertEqual(request['tool_choice'], {
-            'type': 'auto', 'disable_parallel_tool_use': True})
-        self.assertEqual([t['name'] for t in request['tools']], ['finish_task'])
+        self.assertNotIn('tools', request)
+        self.assertNotIn('tool_choice', request)
+        self.assertEqual(request['output_config']['format'], agent.BASELINE_FORMAT)
+        self.assertEqual(agent.BASELINE_FORMAT['schema']['required'], ['summary'])
+        self.assertFalse(agent.BASELINE_FORMAT['schema']['additionalProperties'])
         text = '\n'.join(b['text'] for b in request['system'])
         self.assertIn('12 000 tecken', text)
         self.assertIn('ägarens utvecklingsdokument', text)
@@ -33,13 +37,12 @@ class BaselineRequest(unittest.TestCase):
     def test_baseline_defaults_to_low_effort_without_changing_caps(self):
         with mock.patch.object(agent, '_output_config', return_value=None):
             req = self.request(GOAL)
-        self.assertEqual(req['output_config'], {'effort': 'low'})
+        self.assertEqual(req['output_config'], {'effort': 'low', 'format': agent.BASELINE_FORMAT})
         self.assertEqual(req['max_tokens'], 16000)
-        self.assertEqual([t['name'] for t in req['tools']], ['finish_task'])
 
     def test_explicit_effort_is_preserved_and_other_tasks_are_unchanged(self):
         with mock.patch.object(agent, '_output_config', return_value={'effort': 'high'}):
-            self.assertEqual(self.request(GOAL)['output_config'], {'effort': 'high'})
+            self.assertEqual(self.request(GOAL)['output_config'], {'effort': 'high', 'format': agent.BASELINE_FORMAT})
         with mock.patch.object(agent, '_output_config', return_value=None):
             self.assertNotIn('output_config', self.request('ordinary task'))
 
@@ -77,8 +80,39 @@ class BaselineRequest(unittest.TestCase):
         self.assertEqual(event['text_chars'], len('PRIVATE_TEXT'))
         self.assertNotIn('PRIVATE_', repr(event))
 
+    def test_structured_report_goes_through_finish_and_verification(self):
+        report = '{"rapport": {"projektets_namn": "P"}}'
+        import json as _json
+        for blocks in ([SimpleNamespace(type='text', text=_json.dumps({'summary': report}))],
+                       [SimpleNamespace(type='thinking', thinking=''),
+                        SimpleNamespace(type='text', text=_json.dumps({'summary': report}))]):
+            with self.subTest(blocks=len(blocks)), \
+                 mock.patch.object(agent, 'ask_agent', return_value=SimpleNamespace(
+                     content=blocks, stop_reason='end_turn')) as ask, \
+                 mock.patch.object(agent, 'verify_completion', return_value={'verified': True}) as verify:
+                outcome = agent._run_agent(GOAL)
+            self.assertEqual(outcome['status'], 'completed')
+            self.assertEqual(outcome['summary'], report)
+            self.assertEqual(ask.call_count, 1)
+            self.assertEqual(verify.call_args.args[:2], (GOAL, report))
+
+    def test_structured_output_only_counts_for_baselines(self):
+        import json as _json
+        text = _json.dumps({'summary': 'x'})
+        with mock.patch.object(agent, 'ask_agent', return_value=SimpleNamespace(
+                content=[SimpleNamespace(type='text', text=text)], stop_reason='end_turn')), \
+             mock.patch.object(agent, 'verify_completion') as verify:
+            outcome = agent._run_agent('ordinary task')
+        self.assertNotEqual(outcome['status'], 'completed')
+        verify.assert_not_called()
+
     def test_baseline_without_tool_stops_after_one_call(self):
-        for content in ([], [SimpleNamespace(type='text', text='unsaved report')]):
+        # Allt som inte är exakt schemats objekt med en icke-tom summary stoppar som förut.
+        for content in ([], [SimpleNamespace(type='text', text='unsaved report')],
+                        [SimpleNamespace(type='text', text='{"summary": ""}')],
+                        [SimpleNamespace(type='text', text='{"summary": "r", "extra": 1}')],
+                        [SimpleNamespace(type='text', text='["summary"]')],
+                        [SimpleNamespace(type='text', text='{"summary": 5}')]):
             with self.subTest(content=content), \
                  mock.patch.object(agent, 'ask_agent', return_value=SimpleNamespace(
                      content=content, stop_reason='end_turn')) as ask, \
@@ -88,7 +122,7 @@ class BaselineRequest(unittest.TestCase):
                 self.assertEqual(outcome['status'], 'stopped')
                 self.assertIn('finish_task', outcome['summary'])
                 self.assertEqual(ask.call_count, 1)
-                if content:
+                if content and content[0].text == 'unsaved report':
                     self.assertIn('unsaved report', outcome['summary'])
                     self.assertIn('inte godkänd rapport', outcome['summary'])
                 execute.assert_not_called()

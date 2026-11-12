@@ -48,7 +48,7 @@ function setup(data, { fel = new Set() } = {}) {
   const noder = new Map(), lyssnare = {}, from = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const q = (t) => { const f = []; const k = { select() { return k; }, order() { return k; }, limit() { return k; }, range() { return k; }, not() { return k; }, or() { return k; },
-    eq(c, v) { f.push((r) => r[c] === v); return k; }, in(c, v) { f.push((r) => v.includes(r[c])); return k; },
+    eq(c, v) { f.push((r) => r[c] === v); return k; }, neq(c, v) { f.push((r) => r[c] !== v); return k; }, in(c, v) { f.push((r) => v.includes(r[c])); return k; },
     gte(c, v) { f.push((r) => Date.parse(r[c]) >= Date.parse(v)); return k; }, lt(c, v) { f.push((r) => Date.parse(r[c]) < Date.parse(v)); return k; },
     then(ok, nej) { from.push(t); if (fel.has(t)) return Promise.resolve({ data: null, error: { message: 'nekad' } }).then(ok, nej); return Promise.resolve({ data: (data[t] || []).filter((r) => f.every((fn) => fn(r))), error: null }).then(ok, nej); } }; return k; };
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: q,
@@ -58,7 +58,7 @@ function setup(data, { fel = new Set() } = {}) {
     window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval(fn, ms) { intervall.push([fn, ms]); }, setTimeout() {}, clearTimeout() {}, fetch: async () => ({ ok: false }),
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyHem=vyHem;this.vyEkonomi=vyEkonomi;this.lasJobbLage=lasJobbLage;this.jobbText=jobbText;this.jobbAntal=jobbAntal;this.levKostnad=levKostnad;this.lasVaxelManad=lasVaxelManad;'
+  vm.runInContext(kod + ';this.vyHem=vyHem;this.cockpitProjekt=()=>{ckFlik="projekt";aktuellRutt={id:"cockpit"};return vyCockpit();};this.vyEkonomi=vyEkonomi;this.lasJobbLage=lasJobbLage;this.jobbText=jobbText;this.jobbAntal=jobbAntal;this.levKostnad=levKostnad;this.lasVaxelManad=lasVaxelManad;'
     + 'this.farskText=farskText;this.farskStampla=farskStampla;this.SENAST_OK=SENAST_OK;this.kallaOtillganglig=kallaOtillganglig;this.arArkiverad=arArkiverad;this.lasMottaget=lasMottaget;this.mottagetHtml=mottagetHtml;'
     + 'this.sekvNy=sekvNy;this.sekvAktuell=sekvAktuell;this.omritaAktuell=omritaAktuell;this.BYGGDA=BYGGDA;this.sattRutt=(r)=>{aktuellRutt=r;aktuellNyckel=r.id+"|";};', ctx);
   return { ctx, nod, lyssnare, from, intervall, h: () => nbsp(nod('vy').innerHTML) };
@@ -156,6 +156,19 @@ function setup(data, { fel = new Set() } = {}) {
     assert.deepEqual(m.rader.map((r) => r.titel).sort(), ['Frisörbokning', 'Väntande idé', 'kund.md'], 'idéer utan projekt och underlag som inte blivit idé; inte avslagna, misslyckade eller redan projekt');
     const mh = s.ctx.mottagetHtml(m);
     assert(mh.includes('Mottaget · inte projekt än') && mh.includes('saknar malgrupp, kostnad') && mh.includes('href="#ideer"'), 'Mottaget med läge och länk');
+    const medImport = bas();
+    medImport.zeus_ide_status.push({ ...ide(90, 'Importerat projekt', 'godkand', P1), kalla: 'import', kort: { problem: 'Befintligt projekt', import: { repo: 'https://github.com/Carneteg/importprov' } } });
+    const importer = setup(medImport), mi = await importer.ctx.lasMottaget();
+    assert.deepEqual(mi.fel, [], '237-importen får inte göra Mottagets idékälla otillgänglig');
+    assert.deepEqual(mi.rader.map((r) => r.titel).sort(), ['Frisörbokning', 'Väntande idé', 'kund.md'], 'importen är ett projekt; vanliga idéer och underlag finns kvar');
+    // Ekonomiproven använder avsiktligt partiella loggrader. Cockpit läser hela
+    // loggkontraktet; i detta idéprov finns inga anrop eller modellbudgetrader.
+    medImport.zeus_vaxel_log = []; medImport.zeus_modell_budget_status = [];
+    await importer.ctx.cockpitProjekt();
+    assert(importer.h().includes('Frisörbokning') && !importer.h().includes('<b>Källa otillgänglig:</b> zeus_ide_status'), 'Hem visar Mottaget även när ett237-projekt har importerats');
+    const trasigtKort = bas(); trasigtKort.zeus_ide_status[0].kort = { problem: 'Ofullständig vanlig idé' };
+    const mt = await setup(trasigtKort).ctx.lasMottaget();
+    assert(mt.fel.includes('zeus_ide_status'), 'ett riktigt fel i ett vanligt idékort blir inte dolt');
     const m2 = await setup(bas(), { fel: new Set(['zeus_ide_underlag_status']) }).ctx.lasMottaget();
     const mh2 = s.ctx.mottagetHtml(m2);
     assert(mh2.includes('Källa otillgänglig') && mh2.includes('minst 2'), 'en oläsbar källa: minst, aldrig ett exakt tal');

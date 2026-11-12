@@ -260,6 +260,8 @@ m285=""
 m287=""
 m294=""
 m295=""
+m297=""
+m299=""
 m298=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
@@ -272,6 +274,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "287_startvag_for_kvitton.sql" ]; then m287="$f"; continue; fi
   if [ "$(basename "$f")" = "294_startvag_287_pausad.sql" ]; then m294="$f"; continue; fi
   if [ "$(basename "$f")" = "295_startvag_las.sql" ]; then m295="$f"; continue; fi
+  if [ "$(basename "$f")" = "297_sjalvtest_294_efter_295.sql" ]; then m297="$f"; continue; fi
+  if [ "$(basename "$f")" = "299_molnet_pa.sql" ]; then m299="$f"; continue; fi
   # 298 lappar 276:s zeus_selftest_modellval_anropbar och måste därför appliceras efter m276.
   if [ "$(basename "$f")" = "298_leverantorsborttag_516.sql" ]; then m298="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
@@ -616,6 +620,10 @@ fi
 #295 (rättningen av 287) körs efter 294. Samtidigheten prövas med verkliga sessioner i en kastbar kopia, eftersom
 #provet committar sina fixturer.
 if [ -n "$m295" ]; then
+  # Definitionerna före 295, för återställningsprovet nedan.
+  fore295() { psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -c "select md5(pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') || p.proowner::regrole::text) from pg_proc p where p.oid = '$1'::regprocedure"; }
+  fore_vakt=$(fore295 'zeus_modellanslutning_reserve_guard()')
+  fore_start=$(fore295 'zeus_kvitto_startvag_287(text,timestamptz)')
   applicera "$m295"
   # Självtestsvepet ovan körs före 287, 294 och 295. Efter 295 prövas därför dess eget självtest, och 273:s, 287:s
   # och 294:s en gång till mot de ändrade funktionerna.
@@ -632,6 +640,34 @@ if [ -n "$m295" ]; then
   else
     dropdb -- "$db295"; echo "samtidighetsprov 295 misslyckades" >&2; exit 1
   fi
+  # Återställningspaketet: i en kastbar kopia, två gånger, mot definitionerna före 295.
+  createdb --template="$DB" -- "$db295"
+  if a295=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db295" -v paket="$REPO/supabase/rollback/295_startvag_las.sql" \
+       -v fore_vakt="$fore_vakt" -v fore_start="$fore_start" -f "$DIR/aterstallning_295.sql" 2>&1); then
+    dropdb -- "$db295"
+  else
+    dropdb -- "$db295"; echo "återställning 295 misslyckades: $a295" >&2; exit 1
+  fi
+  for rad in '295 åter: 7/7' '273 åter: 12/12' '295 åter: prov klart'; do
+    printf '%s\n' "$a295" | grep -qx "$rad" || { echo "återställning 295: saknar \"$rad\": $a295" >&2; exit 1; }
+  done
+  echo "återställning 295: ok"
+fi
+#297 (självtestet för 294 efter 295) kräver båda och körs sist av de tre. Provet låtsas en cron.job.
+if [ -n "$m297" ]; then
+  applicera "$m297"
+  u297=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -f "$DIR/sjalvtest_297.sql") || { echo "prov 297 misslyckades" >&2; exit 1; }
+  printf '%s\n' "$u297" | grep -q '297: prov klart' || { echo "prov 297 gav inget slutbesked" >&2; exit 1; }
+  echo "prov 297: ok"
+fi
+#299 slår på molnet (ägarbeslut). Den kräver 295 och prövas sist, i en transaktion som rullas tillbaka, så att
+#flaggan inte ändrar senare prov i kedjan. Självtestet ska ge 2/2 och en andra körning ska inte ändra något.
+if [ -n "$m299" ]; then
+  u299=$({ echo "begin;"; cat "$m299"; echo; cat "$m299"; echo;
+           echo "select 'st299:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_molnet_299();";
+           echo "rollback;"; } | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB") || { echo "prov 299 misslyckades" >&2; exit 1; }
+  printf '%s\n' "$u299" | grep -q '^st299:2/2$' || { echo "prov 299: $u299" >&2; exit 1; }
+  echo "prov 299: 2/2"
 fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
@@ -674,4 +710,36 @@ $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
 # takvärdet inte påverkar senare prov.
 $Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
 $Q -d "$DB" -f "$DIR/totaltak_5000_268.sql"
+# 300: arkivet för underlag. Återställningen och en ny körning av 300 i en kastbar kopia: vyn och vakten ska
+# fungera efter båda, och självtestet ska ge 4/4 igen.
+db300="${DB}_300_$$"
+createdb --template="$DB" -- "$db300"
+if a300=$({ cat "$REPO/supabase/rollback/300_underlag_arkiv.sql"; echo;
+            echo "select 'efter_ater:' || count(*) from zeus_ide_underlag_status;";
+            cat "$REPO/supabase/migrations/300_underlag_arkiv.sql"; echo;
+            echo "select 'st300:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_underlag_arkiv_300();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db300" 2>&1); then
+  dropdb -- "$db300"
+else
+  dropdb -- "$db300"; echo "300 återställning och omkörning misslyckades: $a300" >&2; fail=1
+fi
+if printf '%s\n' "$a300" | grep -qx 'st300:4/4'; then echo "300: återställning och omkörning ok"; else echo "300: $a300" >&2; fail=1; fi
+# 301: provbänken delar zeus nycklar. Proven i en kastbar kopia (nycklar läggs in där), sedan återställningen och
+# en ny körning av 301: återställningen inaktiverar bara 301:s delningar, och självtestet ska ge 3/3 igen.
+db301="${DB}_301_$$"
+createdb --template="$DB" -- "$db301"
+if a301=$({ cat "$DIR/provbank_nycklar_301.sql"; echo;
+            cat "$REPO/supabase/rollback/301_provbank_nycklar.sql"; echo;
+            echo "select 'efter_ater:' || count(*) from zeus_secrets s join zeus_workspaces w on w.id = s.workspace_id where w.slug = 'provbank' and s.aktiv;";
+            cat "$REPO/supabase/migrations/301_provbank_nycklar.sql"; echo;
+            echo "select 'st301:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_provbank_nycklar_301();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db301" 2>&1); then
+  dropdb -- "$db301"
+else
+  dropdb -- "$db301"; echo "301 prov, återställning och omkörning misslyckades: $a301" >&2; fail=1
+fi
+if printf '%s\n' "$a301" | grep -q '^FEL'; then echo "301: $a301" >&2; fail=1
+elif printf '%s\n' "$a301" | grep -qx 'antal 11' && printf '%s\n' "$a301" | grep -qx 'efter_ater:1' \
+     && printf '%s\n' "$a301" | grep -qx 'st301:3/3'; then echo "301: 11 prov, återställning och omkörning ok"
+else echo "301: $a301" >&2; fail=1; fi
 exit $fail

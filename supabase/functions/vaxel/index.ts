@@ -49,8 +49,8 @@ import {
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
-import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, type Assessment } from "./selection.ts";
-import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
+import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, type Assessment } from "./selection.ts";
+import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, probeForm, probeStopp, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { definiteProviderRefusal, providerErrorSummary, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
 import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, jevReservationSek, type JevSchema,
@@ -245,8 +245,8 @@ Deno.serve(async (req: Request) => {
         return json(409, errorBody("ingen_modell", "zeus_spärr: research otillgänglig: sökpriset (vaxel.websok_sek_per_sokning) är okänt", trace));
       }
     }
-    const ws = await db(`zeus_workspaces?slug=eq.${encodeURIComponent(r.workspace)}&select=id,status,vaxel_pa,tillatna_leverantorer`) as
-      { id: string; status: string; vaxel_pa: boolean; tillatna_leverantorer: string[] }[];
+    const ws = await db(`zeus_workspaces?slug=eq.${encodeURIComponent(r.workspace)}&select=id,status,vaxel_pa,tillatna_leverantorer,is_test`) as
+      { id: string; status: string; vaxel_pa: boolean; tillatna_leverantorer: string[]; is_test?: boolean }[];
     if (!ws.length) return json(403, errorBody("workspace_ej_tillaten", "okänd arbetsyta", trace));
     if (!ws[0].vaxel_pa) {
       return json(403, errorBody("workspace_ej_tillaten", `växeln är inte påslagen för arbetsytan ${r.workspace} (Kommandobryggan)`, trace));
@@ -302,6 +302,9 @@ Deno.serve(async (req: Request) => {
     }
     const lock = recoveryProbe ? {provider: recoveryProbe.provider, model: recoveryProbe.model} : utredningLock(utredningar) ?? orderLock(byggordrar, r.klass)
       ?? locks.find((l) => l.klass === r.klass) ?? locks.find((l) => l.klass === null) ?? null;
+    // 293: the workspace's own lock for this class, set by zeus_provbank_las. Never an order's or an inquiry's.
+    const provbankLock = !recoveryProbe && !utredningLock(utredningar) && !orderLock(byggordrar, r.klass)
+      ? locks.find((l) => l.klass === r.klass) ?? null : null;
     // Research: bara Anthropic, ingen reservleverantör (en annan skulle tyst tappa sökningen).
     // las-stor: bara Vertex EU. Ett lås till en annan leverantör följs inte ut ur EU: det loggas som hoppat
     // nedan och anropet stoppas (databasens låsregel skulle ändå neka en reservation hos Vertex).
@@ -374,7 +377,7 @@ Deno.serve(async (req: Request) => {
     const proofFresh = (route:Route): boolean => {
       if (recoveryProbe) return true;
       const a=selectionCandidates.find(x=>x.route.provider===route.provider&&x.route.model===route.model)?.assessment;
-      return a?.eligible === true && freshCapability(a.receipt_at,new Date());
+      return a?.eligible === true && (freshCapability(a.receipt_at,new Date()) || a.reason === PROVBANK_REASON);
     };
     const saveAttemptChoice = async (route:Route|null, phase="attempt"): Promise<void> => {
       if (recoveryProbe) return;
@@ -417,7 +420,11 @@ Deno.serve(async (req: Request) => {
         }
         if (!blocker && !recoveredAvailable) blocker = keySkipReason(nyckel.get(route.provider),new Date(),viloMinuter);
         const observed = blocker ? {history:[],active:0,blocker} : await evidence(db,route,wsId,r.klass);
-        return {route,assessment:assess(route,price,{...observed,capability_not_before:keyEpoch??undefined},r.request,wsId,r.klass,new Date())};
+        // 293: only the provbank test workspace, only its own lock (not an order's, an inquiry's or a probe's),
+        // only the locked route. Keys, prices, budget, connection and load gates above still apply.
+        const provbank = r.workspace === "provbank" && ws[0].is_test === true && !recoveryProbe && provbankLock !== null &&
+          provbankLock.provider === route.provider && provbankLock.model === route.model;
+        return {route,assessment:assess(route,price,{...observed,capability_not_before:keyEpoch??undefined,provbank},r.request,wsId,r.klass,new Date())};
       }));
       selectionCandidates = assessed;
       const ranked = rank(assessed,r.task_id ?? r.idempotency_key ?? r.trace_id);
@@ -721,8 +728,6 @@ Deno.serve(async (req: Request) => {
               p_anrop_id: anropId, p_reason: recoveryReason(status, data),
               p_reset_at: providerResetAt(res.headers, Date.now(), data), p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
             })});
-            if (recoveryProbe) await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
-              body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false})});
             if (!recoveryProbe && r.task_id && lock && forsok < maxForsok) {
               // The database transfers ONLY the current role on the same task/head.
               // Its old findings, counters and reservations remain attached.
@@ -733,6 +738,13 @@ Deno.serve(async (req: Request) => {
                 order.push(replacement);
               }
             }
+          }
+          // Ett kontrollprov som leverantören avvisade är ett avslutat, underkänt prov med bokfört utfall (0 kr).
+          // Det avslutas här för varje fel, även ett 400 som inte klassas som leverantörsfel; annars löper
+          // leasen ut och anslutningen fastnar i avstämning (2026-11-12: Opus 5.5 och Kimi K3).
+          if (recoveryProbe) {
+            await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
+              body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false})});
           }
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
           // resten av anropet och kommande anrop hoppar över leverantören.
@@ -750,6 +762,7 @@ Deno.serve(async (req: Request) => {
           // las-stor: inget nästa försök. Är Vertex EU nere eller utan krediter blir det las_stor_eu_nere;
           // ett felaktigt anrop blir leverantor_fel som i andra klasser.
           if (lasStor && shouldFallBack(status, data)) return lasStorNere(lastError, anropId);
+          if (recoveryProbe) return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
           if (!lasStor && shouldFallBack(status, data)) continue;
           // Ett översatt anrop som leverantören avvisade (400/404/422) prövas hos nästa modell, inom vaxel.max_forsok;
           // försöket är bokfört ovan som fel för 0 kr med HTTP-koden. Anthropics eget format och las-stor ger
@@ -856,8 +869,13 @@ Deno.serve(async (req: Request) => {
           ...cacheFields(usage),
         });
         if (recoveryProbe) {
+          const formOK = probeCapabilityOK(recoveryProbe, svar.content);
+          // Underkänt prov: logga bara svarets form (blocktyper och verktygsnamn), aldrig innehåll.
+          if (!formOK) console.log(JSON.stringify({kontrollprov: "underkant", probe: recoveryProbe.probe_id,
+            capability: recoveryProbe.capability, form: probeForm(svar.content),
+            stop_reason: probeStopp(svar.stop_reason)}));
           await db("rpc/zeus_modellanslutning_slutfor", {method: "POST", body: JSON.stringify({
-            p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: probeCapabilityOK(recoveryProbe, svar.content),
+            p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: formOK,
           })});
         }
         return json(200, responseBody({

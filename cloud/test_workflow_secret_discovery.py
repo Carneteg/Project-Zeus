@@ -29,9 +29,10 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-merge-vakt.yml",
     ".github/workflows/zeus-koordinator.yml",
     ".github/workflows/zeus-agentaktivitet.yml",
-    ".github/workflows/zeus-qodo-tester.yml",
     ".github/workflows/zeus-forhandsvisning.yml",
     ".github/workflows/zeus-drift-godkand.yml",
+    # K4: provbänken. Bara handstart från main; nyckeln i anrops- och bokföringssteget, aldrig där modellkod körs.
+    ".github/workflows/zeus-provbank.yml",
     # Separate protected environment and short-lived OIDC, with no database secrets.
     ".github/workflows/zeus-readback.yml",
     # Approved release only; environment setup and flag setting use separate jobs.

@@ -82,18 +82,49 @@ export function probeRequest(claim: RecoveryClaim): VaxelRequest {
   if (claim.capability === "tools") {
     request.tools = [{name: "recovery_echo", description: "Return the test nonce without external effects",
       input_schema: {type: "object", properties: {nonce: {type: "string", enum: [nonce]}}, required: ["nonce"], additionalProperties: false}}];
-    request.tool_choice = {type: "tool", name: "recovery_echo"};
+    // Tvingat verktyg (tool_choice tool eller any) avvisas med 400 av Opus 5.5, Sonnet 5.5 och Fable 5.1/5.2,
+    // och Kimi K3 nekar det översatta function-valet. auto med ett enda verktyg och en uttrycklig instruktion
+    // prövar samma förmåga; högst ett anrop.
+    request.tool_choice = {type: "auto", disable_parallel_tool_use: true};
   }
   return {contract_version: 2, workspace: claim.workspace, klass: claim.klass,
     recovery_probe_id: claim.probe_id, trace_id: `recovery:${nonce}`, prompt_version: "connection-probe-v1",
     exekverare: "connection-recovery", idempotency_key: claim.idempotency_key, request};
 }
 
+// Tankeblock (thinking, redacted_thinking) räknas inte: modeller med ständigt tänkande, som Opus 5.5 och
+// Sonnet 5.5, svarar med ett tankeblock före verktygsanropet eller texten.
+const TANKEBLOCK = new Set(["thinking", "redacted_thinking"]);
+const blockTyp = (b: unknown) => b && typeof b === "object" ? (b as {type?: unknown}).type : undefined;
 export function probeCapabilityOK(claim: RecoveryClaim, content: unknown): boolean {
-  if (!Array.isArray(content) || content.length !== 1) return false;
-  const b = content[0];
+  if (!Array.isArray(content)) return false;
+  const svar = content.filter(b => !TANKEBLOCK.has(blockTyp(b) as string));
+  // Verktygsprovet: text bredvid anropet räknas inte (Kimi K3 skriver en mening före function-anropet, som
+  // OpenAI-formatet lämnar som ett textblock). Förmågan är bevisad av exakt ett korrekt verktygsanrop; andra
+  // blocktyper eller fler anrop underkänner som förut.
+  const kandidater = claim.capability === "tools" ? svar.filter(b => blockTyp(b) !== "text") : svar;
+  if (kandidater.length !== 1) return false;
+  const b = kandidater[0];
   if (!b || typeof b !== "object") return false;
   return claim.capability === "tools"
     ? b.type === "tool_use" && b.name === "recovery_echo" && b.input?.nonce === claim.probe_id && Object.keys(b.input).length === 1
     : b.type === "text" && b.text?.trim() === `RECOVERY_OK:${claim.probe_id}`;
+}
+
+/** Stoppskälet för loggen: bara kända värden; leverantörens egen text loggas aldrig. */
+const KANDA_STOPP = new Set(["end_turn", "tool_use", "max_tokens", "stop_sequence", "refusal", "pause_turn"]);
+export const probeStopp = (r: unknown): string => typeof r === "string" && KANDA_STOPP.has(r) ? r : r == null ? "inget" : "annat";
+
+const KANDA_BLOCK = new Set(["text", "tool_use", "thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result", "image", "document"]);
+
+/** Svarets form för loggen när ett kontrollprov underkänns: bara blocktyper och verktygsnamn, aldrig innehåll. */
+export function probeForm(content: unknown): string {
+  if (!Array.isArray(content)) return "ingen-lista";
+  return content.map(b => {
+    const t = blockTyp(b);
+    const typ = typeof t === "string" && KANDA_BLOCK.has(t) ? t : "annat";
+    if (typ !== "tool_use") return typ;
+    const namn = String((b as {name?: unknown}).name ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+    return `${typ}(${namn === "recovery_echo" ? namn : "annat"})`;
+  }).join("+") || "tomt";
 }
