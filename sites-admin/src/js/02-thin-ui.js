@@ -153,9 +153,9 @@ function fieldHtml(table,col,row){
   const nullable=types.includes('null'),label=FIELD_LABELS[col]||col,attr=`name="${esc(col)}" data-column="${esc(col)}" ${!thinReady?'disabled':''}`;
   let input;
   if(col==='workspace_id')input=`<input ${attr} value="${esc(thinWorkspace.id)}" readonly>`;
-  else if(schema.enum)input=`<select ${attr}>${schema.enum.map(x=>`<option value="${esc(x??'')}" ${x===value?'selected':''}>${esc(x??'Alla klasser')}</option>`).join('')}</select>`;
+  else if(schema.enum)input=`<select ${attr}>${schema.enum.filter(x=>!KEY_RETIRED.includes(x)||x===value).map(x=>`<option value="${esc(x??'')}" ${x===value?'selected':''}>${esc(x??'Alla klasser')}</option>`).join('')}</select>`;
   else if(types.includes('boolean'))input=`<select ${attr}><option value="true" ${value===true?'selected':''}>Ja</option><option value="false" ${value===false?'selected':''}>Nej</option></select>`;
-  else if(types.includes('array')&&schema.items?.enum)input=`<select ${attr} multiple size="${Math.min(schema.items.enum.length,7)}">${schema.items.enum.map(x=>`<option value="${esc(x)}" ${(value||[]).includes(x)?'selected':''}>${esc(KEY_PROVIDERS[x]||x)}</option>`).join('')}</select><small>Välj en eller flera.</small>`;
+  else if(types.includes('array')&&schema.items?.enum)input=`<select ${attr} multiple size="${Math.min(schema.items.enum.length,7)}">${schema.items.enum.filter(x=>!KEY_RETIRED.includes(x)||(value||[]).includes(x)).map(x=>`<option value="${esc(x)}" ${(value||[]).includes(x)?'selected':''}>${esc(KEY_PROVIDERS[x]||x)}</option>`).join('')}</select><small>Välj en eller flera.</small>`;
   else if(types.includes('integer')||types.includes('number'))input=`<input ${attr} type="number" step="${types.includes('integer')?'1':'any'}" value="${esc(value??'')}" ${schema.minimum!==undefined?`min="${schema.minimum}"`:''} ${schema.maximum!==undefined?`max="${schema.maximum}"`:''}>`;
   else input=`<textarea ${attr} rows="${['rules','purpose','goal','beskrivning'].includes(col)?3:1}">${esc(value??'')}</textarea>`;
   return `<label>${esc(label)}${input}${nullable?'<small>Tomt = inget värde.</small>':''}</label>`;

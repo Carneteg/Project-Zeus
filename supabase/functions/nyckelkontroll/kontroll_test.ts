@@ -34,7 +34,7 @@ Deno.test("varje leverantör med automatisk kontroll prövas mot modellistan, ny
   assertEquals(github.headers.Authorization, "Bearer GITHUB-TOKEN");
 });
 
-Deno.test("225: DeepSeek och MiMo prövas mot sina modellistor, Qodo har ingen kontroll och blir okänd", () => {
+Deno.test("225: DeepSeek och MiMo prövas mot sina modellistor; den borttagna typen qodo (303) har ingen kontroll", () => {
   assertEquals(kontrollFor("deepseek", "K")!.url, "https://api.deepseek.com/models");
   assertEquals(kontrollFor("xiaomi_mimo", "K")!.url, "https://api.xiaomimimo.com/v1/models");
   // Adresserna är fasta: en inställning styr inte om nyckeln.
@@ -45,7 +45,7 @@ Deno.test("225: DeepSeek och MiMo prövas mot sina modellistor, Qodo har ingen k
   assertEquals(kontrollFor("qodo", "K"), null);
   const q = ingenKontroll("qodo");
   assertEquals(q.status, "okant");
-  assert(q.detalj.includes("Qodo-pilotens körning"));
+  assert(q.detalj.includes("ingen automatisk kontroll"));
 });
 
 Deno.test("svar blir rätt status", () => {

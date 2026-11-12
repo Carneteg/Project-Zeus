@@ -116,8 +116,9 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert(h.includes('Provbänken: kodning per modell') && h.includes('mistral / &lt;i&gt;m&lt;/i&gt;') && h.includes('3 av 3') && h.includes('>Klarar proven<'), 'provbänken visar den som klarar proven, escapad');
   assert(h.includes('>Klarar inte proven<') && h.includes('Inte prövad fullt ut (1 anrop föll)'), 'underkänd och ofullständigt prövad hålls isär');
 
-  // 225: DeepSeek, Xiaomi MiMo och Qodo finns i rullgardinen med vänliga namn, och syftet står vid fältet.
-  for (const [id, namn] of [['deepseek', 'DeepSeek (V4.1 Flash)'], ['xiaomi_mimo', 'Xiaomi MiMo (V2.6-Pro)'], ['qodo', 'Qodo (testarbetare, pilot)']]) {
+  // 225: DeepSeek och Xiaomi MiMo finns i rullgardinen med vänliga namn, och syftet står vid fältet. Qodo är borttagen (303).
+  assert(!h.includes('<option value="qodo"') && !h.includes('data-nyckel-lagg="qodo"'), 'qodo går inte att välja');
+  for (const [id, namn] of [['deepseek', 'DeepSeek (V4.1 Flash)'], ['xiaomi_mimo', 'Xiaomi MiMo (V2.6-Pro)']]) {
     assert(new RegExp('<option value="' + id + '"[^>]*>' + namn.replace(/[()]/g, '\\$&')).test(h), 'rullgardinen har ' + namn);
   }
   assert(/<p class="dampad nyckel-syfte" id="nyckelSyfte" role="status">[^<]+<\/p>/.test(h), 'syftet för det förvalda valet står där från början');
@@ -136,7 +137,7 @@ const tick = () => new Promise((klar) => setImmediate(klar));
     assert.deepEqual(slut.anrop.filter((x) => x[0] === 'fn').map((x) => x[2]), [{ contract_version: 2, secret_id: U(4) }], 'kontrollen gäller nyckeln med Saldo slut');
   }
   assert(!h.includes('data-nyckel-kontroll="' + U(3) + '"'), 'en fungerande nyckel har ingen Kontrollera-knapp vid raden');
-  for (const [id, ord] of [['deepseek', 'stora volymer'], ['xiaomi_mimo', 'Komplexa uppgifter'], ['qodo', 'Mergar aldrig']]) {
+  for (const [id, ord] of [['deepseek', 'stora volymer'], ['xiaomi_mimo', 'Komplexa uppgifter']]) {
     s.nod('nyckelLev').value = id; s.ctx.visaNyckelSyfte();
     assert(s.nod('nyckelSyfte').textContent.includes(ord), 'syftet för ' + id + ' visas när det väljs');
   }
@@ -559,5 +560,32 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   valj('anthropic', 'claude-opus-5-5', '300'); await s.ctx.sattModellTak();
   assert.equal(s.anrop.filter((a) => a[1] === 'zeus_modell_budget_satt').length, 1, 'ett obekräftat svar låser formuläret');
   assert(s.nod('budgetStatus').textContent.includes('kunde inte bekräftas'));
+  // 303 (#516): sidan publiceras före migrationen, och raderna finns igen efter en rollback. Ett svar med en borttagen
+  // leverantör och dess nycklar läses utan att nyckelregistret underkänns; de går inte att välja eller spara.
+  {
+    const kvar = {
+      ...ui,
+      providers: [...ui.providers, { id: 'deepinfra', name: 'DeepInfra (Kimi K3)', region: 'us', key_format: 'api_nyckel', personal_data_ok: true, active: true }, { id: 'nebius', name: 'Nebius', region: 'eu', key_format: 'api_nyckel', personal_data_ok: true, active: true }],
+      workspaces: ui.workspaces.map((w) => (w.id === U(1) ? { ...w, allowed_providers: [...w.allowed_providers, 'deepinfra', 'nebius'] } : w)),
+      keys: [...ui.keys,
+        { id: U(31), workspace_id: U(1), provider: 'deepinfra', label: 'Gammal DeepInfra', last4: 'di01', status: 'working', checked_at: T, rotate_due: false },
+        { id: U(32), workspace_id: U(1), provider: 'composio', label: 'Gammal Composio', last4: 'co01', status: 'invalid', checked_at: T, rotate_due: false },
+        { id: U(33), workspace_id: U(1), provider: 'glasser', label: 'Gammal Glasser', last4: 'gl01', status: 'unknown', checked_at: null, rotate_due: false },
+        { id: U(34), workspace_id: U(1), provider: 'qodo', label: 'Gammal Qodo', last4: 'qo01', status: 'unknown', checked_at: null, rotate_due: false }],
+    };
+    const r = setup({ data: kvar });
+    await r.ctx.vyZeusVaxeln();
+    const hr = nbsp(r.nod('vy').innerHTML);
+    assert(hr.includes('id="nyckelLev"') && hr.includes('Fungerar') && !hr.includes('följer inte kontraktet') && !hr.includes('kunde inte läsas'), 'nyckelregistret läses trots en borttagen leverantör');
+    for (const id of ['deepinfra', 'nebius', 'composio', 'glasser', 'qodo']) {
+      assert(!hr.includes('<option value="' + id + '"') && !hr.includes('data-nyckel-lagg="' + id + '"'), id + ' går inte att välja för en ny nyckel');
+      formular(r, id, 'Namn', 'sk-test-0123456789'); await r.ctx.sparaNyckel();
+    }
+    assert(!r.anrop.some((a) => a[1] === 'zeus_save_workspace_secret'), 'en borttagen typ sparas aldrig');
+    // Ett id som inget kontrakt känner till underkänns fortfarande.
+    const f = setup({ data: { ...kvar, providers: [...kvar.providers, { ...ui.providers[0], id: 'okand_leverantor' }] } });
+    await f.ctx.vyZeusVaxeln();
+    assert(!nbsp(f.nod('vy').innerHTML).includes('id="nyckelLev"'), 'ett okänt id underkänner fortfarande svaret');
+  }
   console.log('test-v3-vaxeln: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

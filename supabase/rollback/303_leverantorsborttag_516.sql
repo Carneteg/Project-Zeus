@@ -1,10 +1,11 @@
 -- Återställning 303: sätter tillbaka exakt det som återställningskopian zeus_leverantorsborttag_303 fångade
--- före borttaget. Styrraderna (providers, priser, prisschema, modellbudget, anslutningar, routing med hela
+-- före borttaget. Styrraderna (providers, priser, prisschema, modellås, godkännanden, modellbudget, anslutningar, routing med hela
 -- ordningsläget, arbetsytornas tillåtna leverantörer) läggs tillbaka; arbetsytornas updated_at sätts av
 -- deras spärr (033) och blir tidpunkten för återställningen. Nyckelraderna raderades aldrig: de som
 -- 303 inaktiverade återaktiveras (med sina tidigare updated_at), och varje återaktivering får en loggrad
 -- ('återaktiverad', 'återställning 303'); loggen ändras aldrig bakåt, så 303:s 'inaktiverad'-rader står kvar.
--- Vault-hemligheterna rördes aldrig, så nycklarna lever igen. Spärrarna får tillbaka 225:s fulla listor (validerade).
+-- Vault-hemligheterna rördes aldrig, så nycklarna lever igen. Spärrarna får tillbaka 225:s fulla listor (validerade),
+-- med qodo.
 -- Kräver att kopian finns; annars stoppas allt utan ändring. Ingen transaktionskontroll i filen: grinden kör den
 -- i en transaktion.
 do $rollback303$
@@ -15,9 +16,10 @@ begin
     raise exception '303 rollback: återställningskopian zeus_leverantorsborttag_303 saknas — inget återställs';
   end if;
   select string_agg(t.tabell, ', ') into saknad
-    from (values ('zeus_routing'), ('zeus_routing_ordning'), ('zeus_model_prices'), ('zeus_model_price_schedule'),
+    from (values ('zeus_routing'), ('zeus_routing_ordning'), ('zeus_model_locks'), ('zeus_modell_godkannande'),
+                 ('zeus_model_prices'), ('zeus_model_price_schedule'),
                  ('zeus_modell_budget'), ('zeus_modellanslutningar'), ('zeus_secrets'),
-                 ('zeus_providers'), ('zeus_workspaces')) as t(tabell)
+                 ('zeus_providers'), ('zeus_workspaces'), ('funktioner')) as t(tabell)
    where not exists (select 1 from zeus_leverantorsborttag_303 k where k.tabell = t.tabell);
   if saknad is not null then
     raise exception '303 rollback: återställningskopian saknar tabell(er): % — inget återställs', saknad;
@@ -84,6 +86,18 @@ insert into zeus_model_price_schedule
     (select rader from zeus_leverantorsborttag_303 where tabell = 'zeus_model_price_schedule'))
 on conflict (provider, model, giltig_fran) do nothing;
 
+-- Modellås och godkännanden pekar på priserna och läggs därför tillbaka efter dem. Låsens spärr (038) kortar en
+-- giltighetstid som går längre än modellas.max_dagar från nu; ett lås som redan gått ut kommer tillbaka som det var.
+insert into zeus_model_locks
+  select * from jsonb_populate_recordset(null::zeus_model_locks,
+    (select rader from zeus_leverantorsborttag_303 where tabell = 'zeus_model_locks'))
+on conflict do nothing;
+
+insert into zeus_modell_godkannande
+  select * from jsonb_populate_recordset(null::zeus_modell_godkannande,
+    (select rader from zeus_leverantorsborttag_303 where tabell = 'zeus_modell_godkannande'))
+on conflict (klass, provider, model) do nothing;
+
 -- Routingen: skjuv de berörda klasserna förbi unikvillkoret, lägg tillbaka de borttagna, och återställ sedan
 -- samtliga raders ordning och updated_at ur helhetsläget.
 update zeus_routing set ordning = ordning + 10000
@@ -105,18 +119,16 @@ update zeus_routing r
  where r.id = (e.value ->> 'id')::uuid
    and (r.ordning, r.updated_at) is distinct from ((e.value ->> 'ordning')::int, (e.value ->> 'updated_at')::timestamptz);
 
--- 276:s självtest får tillbaka sin ursprungliga kropp: deepinfra (leverantören finns igen) och inaktiveringen av
--- alla nycklar i arbetsytan projekt.
+-- De två lappade självtesterna (276:s anropbar och 225:s nya leverantörer) får tillbaka sina ursprungliga kroppar,
+-- ordagrant ur kopian.
 do $anropbar303b$
-declare d text;
+declare f record;
 begin
-  if to_regprocedure('public.zeus_selftest_modellval_anropbar()') is not null then
-    d := pg_get_functiondef('zeus_selftest_modellval_anropbar()'::regprocedure);
-    if position('qodo' in d) > 0 and position('deepinfra' in d) = 0 then
-      execute replace(replace(d, 'qodo', 'deepinfra'),
-                      'set aktiv = false where workspace_id = ws and aktiv;', 'set aktiv = false where workspace_id = ws;');
-    end if;
-  end if;
+  for f in select e.key, e.value from jsonb_each_text((select rader from zeus_leverantorsborttag_303 where tabell = 'funktioner')) e
+            where e.key in ('zeus_selftest_modellval_anropbar', 'zeus_selftest_nya_leverantorer_225')
+  loop
+    execute f.value;
+  end loop;
 end $anropbar303b$;
 
 drop function if exists zeus_selftest_leverantorsborttag_303();

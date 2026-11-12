@@ -33,6 +33,34 @@ async function main(){
  b=setup({invoke:async()=>({data:{contract_version:2,kontrollerade:1,secret_value:'DO-NOT-RENDER'}})});await b.run('loadKeys(true)');await b.run('checkKeys()');assert(!b.node('keyMessage').textContent.includes('DO-NOT-RENDER'));console.log('PASS check refuses response outside schema');
  let late;const later=new Promise(r=>late=r);b=setup({invoke:()=>later});await b.run('loadKeys(true)');const out=b.run('checkKeys()');b.run('resetKeys()');late({data:{contract_version:2,kontrollerade:1}});await out;assert(b.node('keySave').disabled);assert.equal(b.node('keyList').innerHTML,'');console.log('PASS late check after logout cannot restore metadata');
  for(const [name,schema] of Object.entries(b.run('KEY_CHECK_SCHEMAS')))assert.deepEqual(JSON.parse(JSON.stringify(schema)),JSON.parse(fs.readFileSync(root+'nyckelkontroll/'+name+'.schema.json')));console.log('PASS exact embedded key-check schemas');
+ {// 303 (#516): sidan publiceras före migrationen, och raderna finns igen efter en rollback. Ett svar med en borttagen
+  // leverantör och dess nycklar ska läsas utan att nyckelsidan låser sig; de går inte att välja eller spara.
+  const st=clone(fixture);
+  st.providers.push({id:'deepinfra',name:'DeepInfra (Kimi K3)',region:'us',key_format:'api_nyckel',personal_data_ok:true,active:true},{id:'nebius',name:'Nebius',region:'eu',key_format:'api_nyckel',personal_data_ok:true,active:true});
+  st.workspaces[0].allowed_providers.push('deepinfra','nebius');
+  st.keys.push({...clone(fixture.keys[0]),id:'7a3c1f6e-0000-4000-8000-0000000000d1',provider:'deepinfra',label:'Gammal DeepInfra',last4:'di01',status:'working'},{...clone(fixture.keys[0]),id:'7a3c1f6e-0000-4000-8000-0000000000c1',provider:'composio',label:'Gammal Composio',last4:'co01',status:'invalid'},{...clone(fixture.keys[0]),id:'7a3c1f6e-0000-4000-8000-0000000000e1',provider:'glasser',label:'Gammal Glasser',last4:'gl01',status:'unknown'},{...clone(fixture.keys[0]),id:'7a3c1f6e-0000-4000-8000-0000000000f1',provider:'qodo',label:'Gammal Qodo',last4:'qo01',status:'unknown'});
+  const r=setup({state:st});await r.run('loadKeys(true)');
+  assert(!r.node('keySave').disabled,'nyckelsidan låser sig inte av en borttagen leverantör');
+  assert(!r.node('keyMessage').textContent.includes('kunde inte läsas'));
+  const lista=r.node('keyList').innerHTML;
+  assert(lista.includes('••••1234')&&lista.includes('Gammal DeepInfra')&&lista.includes('Gammal Composio')&&lista.includes('<h4>deepinfra</h4>')&&lista.includes('<h4>Composio</h4>')&&!lista.includes('undefined'),'kvarvarande nycklar visas med namn');
+  const val=r.node('keyProvider').innerHTML;
+  for(const id of ['deepinfra','nebius','composio','glasser','qodo'])assert(!val.includes('value="'+id+'"'),id+' går inte att välja för en ny nyckel');
+  assert(!/data-key-add="(deepinfra|nebius|composio|glasser|qodo)"/.test(r.node('keyIntegrationStatus').innerHTML),'översikten erbjuder inte de borttagna');
+  for(const id of ['deepinfra','nebius','composio','glasser','qodo']){r.node('keyProvider').value=id;r.node('keyValue').value='TEST-secret-value';await r.node('keySave').onclick();}
+  assert(!r.calls.some(c=>c[0]==='zeus_save_workspace_secret'),'en borttagen typ sparas aldrig');
+  for(const id of ['deepinfra','nebius','composio','glasser','qodo'])assert(!r.run("schemaCheck(KEY_SAVE_SCHEMA,{p_request_id:'"+kid+"',p_provider:'"+id+"',p_label:'x',p_secret_value:'TEST-secret-value',p_workspace_ids:['"+wid+"']})"),id+' nekas av sparkontraktet');
+  // Inställningsformulären (routing, priser, arbetsytor) bygger sina val ur läskontrakten: de borttagna erbjuds inte,
+  // men en rad som fortfarande bär en av dem visar sitt värde.
+  const ny=r.run("fieldHtml('zeus_routing','provider',{provider:'anthropic'})"),gammal=r.run("fieldHtml('zeus_routing','provider',{provider:'nebius'})");
+  assert(ny.includes('value="anthropic" selected')&&!ny.includes('deepinfra')&&!ny.includes('nebius'),'routningen erbjuder inte de borttagna');
+  assert(gammal.includes('value="nebius" selected')&&!gammal.includes('deepinfra'),'en kvarvarande rad visar sitt värde');
+  const tillatna=r.run("fieldHtml('zeus_workspaces','tillatna_leverantorer',{tillatna_leverantorer:['anthropic','deepinfra']})");
+  assert(tillatna.includes('value="deepinfra" selected')&&!tillatna.includes('nebius'),'arbetsytans lista visar bara en borttagen som redan står där');
+  // Ett id som inget kontrakt känner till låser fortfarande sidan (kontrollen är inte avslagen).
+  const ok=clone(st);ok.providers.push({...ok.providers[0],id:'okand_leverantor'});
+  const f=setup({state:ok});await f.run('loadKeys(true)');assert(f.node('keySave').disabled,'ett okänt id underkänns fortfarande');
+  console.log('PASS 303: borttagna leverantörer i svaret låser inte nyckelsidan och går inte att välja eller spara');}
  let a=setup();await a.run('loadKeys(true)');assert(!a.node('keySave').disabled);assert(a.node('keyList').innerHTML.includes('••••1234'));assert(a.node('keyList').innerHTML.includes('Väntar på budget'));assert(a.node('keyProvider').innerHTML.includes('gemini_vertex_eu'));assert(!a.node('keyProvider').innerHTML.includes('value="gemini"'));console.log('PASS v2 metadata, exact providers, last4 and budget status');
  for(const [name,changed,versions] of [
    ['old version',{...fixture,contract_version:1},{...version,nycklar:1}],

@@ -41,17 +41,17 @@ end $$;
 -- Driftens arbetsytor och nycklar (zeus_workspaces och zeus_secrets 2026-11-07, utan värden).
 set local session_replication_role = replica;
 update zeus_workspaces set tillatna_leverantorer = array['anthropic','openai','gemini_aistudio','gemini_vertex_eu','moonshot',
-  'jev','mistral','deepseek','xiaomi_mimo'] where slug = 'zeus';
+  'deepinfra','nebius','jev','mistral','deepseek','xiaomi_mimo'] where slug = 'zeus';
 update zeus_workspaces set vaxel_pa = (slug in ('zeus', 'projekt'));
 create temp table driftnycklar (ws text, kind text, label text, status text, skapad timestamptz, kontrollerad timestamptz) on commit drop;
 insert into driftnycklar values
   ('projekt', 'anthropic', 'Zeus (delad från zeus)', 'fungerar', '2026-11-01 11:23+00', '2026-11-06 15:39+00'),
   ('zeus', 'anthropic', 'Zeus', 'fungerar', '2026-10-11 18:10+00', '2026-10-18 14:52+00'),
-  ('zeus', 'qodo', 'Zeus', 'fungerar', '2026-10-18 14:50+00', '2026-11-06 15:39+00'),
-  ('zeus', 'qodo', 'Zeus', 'fel_nyckel', '2026-10-18 14:52+00', '2026-11-06 15:39+00'),
-  ('zeus', 'openai', 'Zeus', 'fel_nyckel', '2026-10-18 14:26+00', '2026-10-23 15:56+00'),
-  ('zeus', 'openai', 'Kimi3', 'fel_nyckel', '2026-10-23 15:26+00', '2026-11-06 15:39+00'),
-  ('zeus', 'openai', 'Zeus', 'fungerar', '2026-11-06 15:36+00', '2026-11-06 15:39+00'),
+  ('zeus', 'composio', 'Zeus', 'fungerar', '2026-10-18 14:50+00', '2026-11-06 15:39+00'),
+  ('zeus', 'composio', 'Zeus', 'fel_nyckel', '2026-10-18 14:52+00', '2026-11-06 15:39+00'),
+  ('zeus', 'deepinfra', 'Zeus', 'fel_nyckel', '2026-10-18 14:26+00', '2026-10-23 15:56+00'),
+  ('zeus', 'deepinfra', 'Kimi3', 'fel_nyckel', '2026-10-23 15:26+00', '2026-11-06 15:39+00'),
+  ('zeus', 'deepinfra', 'Zeus', 'fungerar', '2026-11-06 15:36+00', '2026-11-06 15:39+00'),
   ('zeus', 'deepseek', 'Zeus', 'fel_nyckel', '2026-11-06 06:18+00', '2026-11-06 15:39+00'),
   ('zeus', 'deepseek', 'Zeus', 'fungerar', '2026-11-06 15:36+00', '2026-11-06 15:39+00'),
   ('zeus', 'gemini_aistudio', 'Zeus', 'fungerar', '2026-10-18 14:30+00', '2026-11-06 06:18+00'),
@@ -63,7 +63,7 @@ insert into driftnycklar values
   ('zeus', 'mistral', 'Zeus', 'fungerar', '2026-10-18 14:40+00', '2026-11-06 15:37+00'),
   ('projekt', 'moonshot', 'Zeus (delad från zeus)', 'fungerar', '2026-11-01 11:23+00', '2026-11-06 15:39+00'),
   ('zeus', 'moonshot', 'Zeus', 'fungerar', '2026-10-18 14:29+00', '2026-11-05 11:24+00'),
-  ('zeus', 'mistral', 'Zeus', 'fungerar', '2026-11-06 15:37+00', '2026-11-06 15:39+00'),
+  ('zeus', 'nebius', 'Zeus', 'fungerar', '2026-11-06 15:37+00', '2026-11-06 15:39+00'),
   ('zeus', 'openai', 'Zeus Open AI', 'fungerar', '2026-10-18 13:49+00', '2026-10-18 14:53+00'),
   ('zeus', 'stripe', 'Zeus', 'fungerar', '2026-10-18 14:47+00', '2026-11-06 15:39+00'),
   ('zeus', 'supabase', 'Zeus', 'fungerar', '2026-10-23 15:56+00', '2026-11-06 15:39+00'),

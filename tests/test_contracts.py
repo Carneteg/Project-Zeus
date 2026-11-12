@@ -124,7 +124,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "68065e560727d9f6f944fd53106e38e52691e3285e70a66733a5e5c6a0d9f7e4",
+    "providers.json": "58096ce5fe8df05c2364d48ee23b9e0445af41b118ba928ef0bd35e54090077b",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -169,7 +169,7 @@ CHECKSUMS = {
     "rpc/zeus_ide_underlag_skicka.response.schema.json": "9e3c98ea5dec876bbad25fcc28192ead251d85918d90f3e41ca7e682e5d9e18d",
     "rpc/zeus_installning_angra.args.schema.json": "d7531e73db4742ffb03f7a8116d9684105ea3696f220dd8748f27b3683350bde",
     "rpc/zeus_installning_angra.response.schema.json": "d01e75ebdffcaf0747da5c825e26a1dfcc87716df449d7481aba0871b2a86870",
-    "rpc/zeus_key_ui_state.response.schema.json": "608c023a453068f159daf0cc4732f7342d7e57d2a3b36f4eb99d60186e4ac0d0",
+    "rpc/zeus_key_ui_state.response.schema.json": "f57b6db1e5bc02f965e55f9ed0041a3d78aff686c7cfaf500580b02f62e1f1b3",
     "rpc/zeus_leveransrapport_nu.response.schema.json": "7ca3df85355205a46b3e8cb6b7867b6dab86014661b7beaaabb0a063761b9de9",
     "rpc/zeus_mandat_satt.args.schema.json": "411c76dc8631c32785d0696c38d889fac2efdc4db407b51889cfce2228fe4b5b",
     "rpc/zeus_mandat_satt.response.schema.json": "6b6a72740e933e9f7200812686e7f85d044826bc9d274b88638d00404a8a706b",
@@ -206,7 +206,7 @@ CHECKSUMS = {
     "rpc/zeus_nyckel_till_arbetsyta.response.schema.json": "ea9f7f4f209dd1bd842f7855652d25d7001dd57ca4b86a6d367d9c7ef0c02abc",
     "rpc/zeus_nyckel_byt_varde.args.schema.json": "f32eb63041428d6d6dd3962583614eb1457d01d93be796b4093c650e27058480",
     "rpc/zeus_nyckel_byt_varde.response.schema.json": "50ca0f4903efffa7b1c21a2c470ee2ea4dfb213eff9b960071e68e762b284155",
-    "rpc/zeus_save_workspace_secret.args.schema.json": "669cb571499a0283a5f052ed1ff8cf7bb2cae221d52b2ddaf55f36c3e8031509",
+    "rpc/zeus_save_workspace_secret.args.schema.json": "b4755bbd1de55ad61e13645f674f7d651102502d1968c2a97889740ebfbcdfb9",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
     "rpc/zeus_systemkarta_rita_om.args.schema.json": "0c3706a71e27078a1b66d20d66c2e1b9e5d8bb6c55ab914d1fc1cac90da0c26b",
     "rpc/zeus_systemkarta_rita_om.response.schema.json": "40398550d2d8031320aed39e900f763eca91fd25a8e2e9d501981fcb44bdc712",
@@ -288,11 +288,11 @@ CHECKSUMS = {
     "views/zeus_klasser.row.schema.json": "1e10da8f2e5df4d4049a911d2e15455e915507003260f25c7fa08c9945b9cebe",
     "views/zeus_leveranssteg_status.row.schema.json": "2a8ff2a5e10206b8878f7b28a808f79d5dc6c51503c0f516a67b8c80c96b5d9c",
     "views/zeus_manuell_tid.row.schema.json": "1cc19e7b22621c902bd4e85d005283b299bdaa195dba9030f55501ca89f9ebb4",
-    "views/zeus_model_locks.row.schema.json": "97a1d5936019dbafe8a044ec57a7ee31a9e43d85df86b6fdc4d9da9739d4ea0a",
-    "views/zeus_model_price_schedule.row.schema.json": "147ea2c6fd06377c40ba908d2146714b8e16d1683f4d3ffd8e76ed94271fb332",
-    "views/zeus_model_prices.row.schema.json": "65a47d3c19e7eb5a855af03d3799201419fbfeb2188318ded2f7319eace0ff44",
+    "views/zeus_model_locks.row.schema.json": "76e19ffc23aaa610b2e57b72e1feec9c293527f230c30d1cf1776c532dcab608",
+    "views/zeus_model_price_schedule.row.schema.json": "0c8c5fff12f9abb64d6dc96e716ac302526e98b182f0513440da1609e01292e0",
+    "views/zeus_model_prices.row.schema.json": "81698de453797fba4a6878a63f094405543bc1a9b39b29378de7e6aeeb23e1cf",
     "views/zeus_model_prices_idag.row.schema.json": "b2205ac2894a9744e53b966049c81c570fae027b50ec50db05a975cd61fddfd4",
-    "views/zeus_modell_godkannande.row.schema.json": "f7db528de5387456746dc11607726eebfcfa52996216a379a08bc1d9a7b9fa26",
+    "views/zeus_modell_godkannande.row.schema.json": "87d2107b5b05c0d85cdd557109b9e1f4edd50e49f93d90890f7aa2c953c5ea16",
     "views/zeus_provbank_senaste.row.schema.json": "730756188c7e7709d756789fb510745a42c1f3cae11106f54b931c2b27ed3b25",
     "views/zeus_modul_anrop.row.schema.json": "090cc844aad3f8af638acb4afcf7648efcb0342e8727db3e3a8d072f7236ee81",
     "views/zeus_moduler.row.schema.json": "a4c7cbd058c67462971efdd3b4a55e09d2bf35b4dbcf320784dc286c2f171084",
@@ -304,10 +304,10 @@ CHECKSUMS = {
     "views/zeus_leveranser_summering.row.schema.json": "7e4f808925083a5e7097861e144e1e7916d405c98fd22e11a8fee21ac7bf58b9",
     "views/zeus_projekt_status.row.schema.json": "da62f6e1eb8839fa46b117b1f811b7d3bfc67111d3e63c16cf896a39c1670d35",
     "views/zeus_projekt_utforande.row.schema.json": "3b31edf5b287cfcbb2bcd6520bcd20601cacf87dc079be066b0de9732d704f8c",
-    "views/zeus_providers.row.schema.json": "c667cdb42b70167bbc079c646820ad44ca8b6144d459ab2a801cf00068d8abb2",
+    "views/zeus_providers.row.schema.json": "c2b17e1de3414466922e8446e0b708d35fe3f69cf25edcbe69a90272a3d7f809",
     "views/zeus_rad_katalog.row.schema.json": "aa2c1390ff4e7d817dd90c7a19b238c5dadf787fc4d2b2543534f6778df3d977",
     "views/zeus_rad_status.row.schema.json": "577b8010520d3fb0c0c89fa0b36aa92250850ab7b2d4248bd1eda4754c786e76",
-    "views/zeus_routing.row.schema.json": "e932e4fbcf3f28f0dbc0ee64d10789709f2d1328f45605b8e69b5c67838ea1e0",
+    "views/zeus_routing.row.schema.json": "ed1ab69cfafc2df0362c2eef6dc2860a3660917463f2cadd574d7d7c9acf532d",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_systemkarta_status.row.schema.json": "168566219c286cabeb32923dab325ddba92c04a35f9224e1d8b86558c30fbb99",
     "views/zeus_tidslogg.row.schema.json": "88cb649ae1fe5dd5e71f64a939d193c44914c56e179013f8c83f9ac7e889ecae",
@@ -320,7 +320,7 @@ CHECKSUMS = {
     "views/zeus_vaxel_statistik.row.schema.json": "92b59daa93ee239a4aabb5a3a130213e0b3aa5fdab88913db0c7be4463a742b2",
     "views/zeus_workspace_moduler.row.schema.json": "92ad62967da3371021d102dcbfed268e459f8d0cb20047d760c89c5ac6e0a992",
     "views/zeus_workspace_oversikt.row.schema.json": "f5515b6c97d70ef41becb9467ac2a606d1daa077b69b72ade0fbcfa40c774401",
-    "views/zeus_workspaces.row.schema.json": "b71ea7138a854cff1f181821064b9d330fc84247b4631f929c3bafbefdbdbac8",
+    "views/zeus_workspaces.row.schema.json": "7a443346553db24374c42f39d76c7bb384de70acf9bdb576aaab68aee55f2640",
 }
 
 
@@ -767,13 +767,26 @@ class Leverantorer(unittest.TestCase):
                          self.ids + [k if k != "other" else "annan" for k in self.prov["ovriga_nyckeltyper"]])
 
     def test_contracts_use_the_same_ids(self):
+        """Skrivkontrakten och växelns svar bär bara dagens id:n. Läskontrakten (det databasen kan lämna ut) godtar
+        dessutom de borttagna (303, #516): raderna finns i drift tills migrationen har körts och igen efter en
+        rollback, och sidan publiceras vid merge, före migrationen. Annars underkänner klienten hela svaret."""
+        utgangna, utgangna_typer = ["deepinfra", "nebius"], ["composio", "glasser", "qodo"]
+        self.assertFalse(set(utgangna + utgangna_typer) & set(self.ids + self.prov["ovriga_nyckeltyper"]))
         self.assertEqual(load("rpc/zeus_save_workspace_secret.args.schema.json")["properties"]["p_provider"]["enum"],
                          self.ids + self.prov["ovriga_nyckeltyper"])
-        self.assertEqual(load("views/zeus_routing.row.schema.json")["properties"]["provider"]["enum"], self.ids)
+        self.assertEqual(load("rpc/zeus_routing_satt_forst.args.schema.json")["properties"]["p_provider"]["enum"], self.ids)
         self.assertEqual(load("vaxel/response.schema.json")["properties"]["provider"]["enum"], self.ids)
+        las = sorted(self.ids + utgangna)
+        for vy in ("zeus_routing", "zeus_providers", "zeus_model_prices", "zeus_model_price_schedule", "zeus_model_locks",
+                   "zeus_modell_godkannande"):
+            falt = "id" if vy == "zeus_providers" else "provider"
+            self.assertEqual(sorted(load("views/%s.row.schema.json" % vy)["properties"][falt]["enum"]), las, vy)
+        self.assertEqual(sorted(load("views/zeus_workspaces.row.schema.json")["properties"]["tillatna_leverantorer"]["items"]["enum"]), las)
         ui = load("rpc/zeus_key_ui_state.response.schema.json")["properties"]
-        self.assertEqual(ui["providers"]["items"]["properties"]["id"]["enum"], self.ids)
-        self.assertEqual(ui["keys"]["items"]["properties"]["provider"]["enum"], self.ids + self.prov["ovriga_nyckeltyper"])
+        self.assertEqual(sorted(ui["providers"]["items"]["properties"]["id"]["enum"]), las)
+        self.assertEqual(sorted(ui["workspaces"]["items"]["properties"]["allowed_providers"]["items"]["enum"]), las)
+        self.assertEqual(sorted(ui["keys"]["items"]["properties"]["provider"]["enum"]),
+                         sorted(self.ids + utgangna + self.prov["ovriga_nyckeltyper"] + utgangna_typer))
 
     def test_edge_function_calls_only_what_the_contract_says(self):
         src = (VAXEL / "contract.ts").read_text(encoding="utf-8")

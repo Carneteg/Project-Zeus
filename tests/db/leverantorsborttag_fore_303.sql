@@ -2,7 +2,9 @@
 -- Speglar driften 2026-11-12 (select): aktiva nycklar av typerna deepinfra, nebius och composio i arbetsytorna
 -- zeus, projekt, refraim, aurefold och provbank (två med fel_nyckel), var och en med rader i zeus_secret_audit,
 -- en modellbudget för deepinfra och nebius, och historik i zeus_provbank_resultat och zeus_modell_formaga.
--- Utöver driften: en redan inaktiv deepinfra-nyckel (ska lämnas orörd) och en rad i prisschemat.
+-- Utöver driften: en redan inaktiv deepinfra-nyckel (ska lämnas orörd), en aktiv qodo-nyckel, en rad i prisschemat,
+-- ett modellås som provbänken (293) kan lämna för en kandidat och ett godkännande; de två sista har FK mot
+-- priserna utan ON DELETE och stoppar en migration som raderar priserna först.
 -- Routing och priser för de två leverantörerna finns redan i replayen (038/225), som i drift.
 -- Den gamla 298 (delete from zeus_secrets) stoppas här: av nyckelsidans spärr och av loggens FK.
 \set ON_ERROR_STOP 1
@@ -29,6 +31,7 @@ begin
       ('refraim', 'deepinfra', 'Zeus (delad från zeus)', 'fungerar', true), ('refraim', 'nebius', 'Zeus (delad från zeus)', 'fungerar', true),
       ('aurefold', 'deepinfra', 'Zeus (delad från zeus)', 'fungerar', true), ('aurefold', 'nebius', 'Zeus (delad från zeus)', 'fungerar', true),
       ('provbank', 'deepinfra', 'Zeus', 'okontrollerad', true), ('provbank', 'nebius', 'Zeus', 'okontrollerad', true),
+      ('zeus', 'qodo', 'Qodo (pilot)', 'okant', true),
       ('zeus', 'anthropic', 'Zeus (fixtur 303)', 'fungerar', true)
     ) as t(ws, kind, label, status, aktiv)
   loop
@@ -60,3 +63,10 @@ select case k when 'koda-liten' then '303-1' else '303-2' end, k, p, 'moonshotai
 insert into zeus_modell_formaga (provider, model, niva, vag, anteckning)
 values ('deepinfra', 'moonshotai/Kimi-K3', 3, 'api', 'fixtur 303'), ('nebius', 'moonshotai/Kimi-K3', 3, 'api', 'fixtur 303')
 on conflict do nothing;
+insert into zeus_model_locks (workspace_id, klass, provider, model, orsak, giltig_till)
+values ((select id from zeus_workspaces where slug = 'provbank'), 'koda-liten', 'nebius', 'moonshotai/Kimi-K3',
+        'Provbänken (293): ett provanrop till exakt den här modellen', now() + interval '5 minutes'),
+       ((select id from zeus_workspaces where slug = 'provbank'), 'koda-stor', 'deepinfra', 'moonshotai/Kimi-K3',
+        'Provbänken (293): ett lås som gått ut', now() - interval '1 day');
+insert into zeus_modell_godkannande (klass, provider, model, godkand, klarade, totalt, promptversion, kontrollerad_at)
+values ('koda-liten', 'deepinfra', 'moonshotai/Kimi-K3', true, 9, 10, 'fixtur 303', '2026-11-06 15:00+00');

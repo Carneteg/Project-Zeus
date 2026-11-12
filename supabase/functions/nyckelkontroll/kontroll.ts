@@ -107,11 +107,6 @@ export function utfall(kind: string, httpStatus: number | null): Utfall {
 }
 
 export function ingenKontroll(kind: string): Utfall {
-  if (kind === "qodo") {
-    // 225: Qodo har ingen dokumenterad kostnadsfri kontroll av en nyckel. Nyckeln prövas först när
-    // Qodo-piloten körs (docs/specs/MODELLROLLER.md); statusen är okänd tills dess.
-    return { status: "okant", detalj: "qodo: ingen kostnadsfri kontroll finns; nyckeln prövas först i Qodo-pilotens körning" };
-  }
   return { status: "okant", detalj: `${kind}: ingen automatisk kontroll för den här leverantören än` };
 }
 
