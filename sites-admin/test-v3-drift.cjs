@@ -78,7 +78,7 @@ function setup(data, { driftstatus = status, confirmSvar = true, uppdateraFel = 
   const fragor = [];
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: true, json: async () => ({ version: '2026-11-01-prov' }) }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyZeusDrift=vyZeusDrift;this.satNodstopp=satNodstopp;this.satWorker=satWorker;this.felkoAtgard=felkoAtgard;this.satSchema=satSchema;this.skapaSchema=skapaSchema;this.nastaSchema=nastaSchema;this.korlage=korlage;this.geAutomerge=geAutomerge;this.aterkallaAutomerge=aterkallaAutomerge;this.satAutomergeRisk=satAutomergeRisk;this.automergeMandat=automergeMandat;this.DRIFT_V3=DRIFT_V3;', ctx);
+  vm.runInContext(kod + ';this.vyZeusDrift=vyZeusDrift;this.automergeMandatAlla=automergeMandatAlla;this.satNodstopp=satNodstopp;this.satWorker=satWorker;this.felkoAtgard=felkoAtgard;this.satSchema=satSchema;this.skapaSchema=skapaSchema;this.nastaSchema=nastaSchema;this.korlage=korlage;this.geAutomerge=geAutomerge;this.aterkallaAutomerge=aterkallaAutomerge;this.satAutomergeRisk=satAutomergeRisk;this.automergeMandat=automergeMandat;this.DRIFT_V3=DRIFT_V3;', ctx);
   return { ctx, nod, anrop, fragor };
 }
 
@@ -199,23 +199,56 @@ function setup(data, { driftstatus = status, confirmSvar = true, uppdateraFel = 
     }
 
     // På: mandat #9 gäller tills vidare; Återkalla skickar aterkalla och rör aldrig rutinmandatet.
-    s = setup(pa(), { rpcSvar: { zeus_mandat_satt: (a) => ({ data: { mandat_id: null, aterkallat: a.p.aterkalla }, error: null }) } });
+    // Svaret från zeus_mandat_satt sätter aterkallad_at i låtsasdatabasen, så omläsningen ser det verkliga läget.
+    const aterkallaI = (d, vagra = []) => (a) => {
+      if (vagra.includes(a.p.aterkalla)) return { data: null, error: { message: 'nej' } };
+      const m = d.zeus_mandat.find((x) => x.id === a.p.aterkalla); if (m) m.aterkallad_at = T;
+      return { data: { mandat_id: null, aterkallat: a.p.aterkalla }, error: null };
+    };
+    let d1 = pa();
+    s = setup(d1, { rpcSvar: { zeus_mandat_satt: aterkallaI(d1) } });
     await s.ctx.vyZeusDrift();
     h = nbsp(s.nod('vy').innerHTML);
-    assert(h.includes('✓ Automerge är på inom mandat #9 (gäller tills vidare)') && h.includes('data-automerge="aterkalla" data-mandat="9"') && !h.includes('data-automerge="ge"'), 'på inom mandatet');
+    assert(h.includes('✓ Automerge är på inom mandat #9 (gäller tills vidare)') && h.includes('data-automerge="aterkalla"') && !h.includes('data-automerge="ge"') && !h.includes('mandat ger automerge just nu'), 'på inom mandatet');
     await s.ctx.geAutomerge();
-    await s.ctx.aterkallaAutomerge(1);
-    assert.equal(mandatAnrop(s).length, 0, 'inget nytt mandat när ett finns, och rutinmandatet återkallas inte härifrån');
-    await s.ctx.aterkallaAutomerge(9);
-    assert.deepEqual(mandatAnrop(s), [{ p: { aterkalla: 9, motivering: 'Återkallat av Tobias i Kommandobryggan.' } }]);
-    assert(s.fragor.some((t) => t.includes('Återkalla automerge-mandat #9')));
-    s = setup(pa(), { rpcSvar: { zeus_mandat_satt: { data: { mandat_id: null, aterkallat: 1 }, error: null } } });
+    assert.equal(mandatAnrop(s).length, 0, 'inget nytt mandat när ett finns');
+    await s.ctx.aterkallaAutomerge();
+    assert.deepEqual(mandatAnrop(s), [{ p: { aterkalla: 9, motivering: 'Återkallat av Tobias i Kommandobryggan.' } }], 'bara automerge-mandatet, aldrig rutinmandatet #1');
+    assert(s.fragor.some((t) => t.includes('Återkalla automerge-mandat #9') && t.includes('Rutinmandatet rörs inte')));
+    assert(s.nod('automergeStatus').textContent.includes('Automerge är av: inget automerge-mandat finns kvar'), 'av först efter omläsning');
+    assert(nbsp(s.nod('vy').innerHTML).includes('Automerge är av: inget mandat'), 'vyn ritas om från databasen');
+
+    // Två giltiga mandat (#8 och #9): kortet säger det, återkallelsen tar båda, och av sägs först när inget finns kvar.
+    const tva = () => { const d = pa(); d.zeus_mandat.push({ id: 8, namn: 'Automerge (annan flik)', atgarder: ['merge', 'automerge'], omfang: 'alla', giltig_fran: T, giltig_till: null, aterkallad_at: null }); return d; };
+    d1 = tva();
+    s = setup(d1, { rpcSvar: { zeus_mandat_satt: aterkallaI(d1) } });
     await s.ctx.vyZeusDrift();
-    await s.ctx.aterkallaAutomerge(9);
-    assert(s.nod('automergeStatus').textContent.includes('Återkallelsen kunde inte bekräftas'), 'fel mandat i svaret visas som obekräftat');
+    h = nbsp(s.nod('vy').innerHTML);
+    assert(h.includes('2 mandat ger automerge just nu: #9, #8') && h.includes('Återkalla automerge (alla 2 mandat)'), 'flera aktiva mandat visas');
+    await s.ctx.aterkallaAutomerge();
+    assert.deepEqual(mandatAnrop(s).map((x) => x.p.aterkalla), [9, 8], 'båda återkallas');
+    assert(s.fragor.some((t) => t.includes('alla 2 automerge-mandat (#9, #8)')), 'bekräftelsen listar båda');
+    assert.deepEqual(s.ctx.automergeMandatAlla(d1.zeus_mandat), [], 'inget automerge-mandat kvar i databasen');
+    assert(s.nod('automergeStatus').textContent.includes('Automerge är av'), 'av efter verifierad omläsning');
+
+    // Negativt: återkallelsen av #8 går inte igenom. Sidan lovar inget stopp och visar att #8 finns kvar.
+    d1 = tva();
+    s = setup(d1, { rpcSvar: { zeus_mandat_satt: aterkallaI(d1, [8]) } });
+    await s.ctx.vyZeusDrift();
+    await s.ctx.aterkallaAutomerge();
+    const st = s.nod('automergeStatus').textContent;
+    assert(st.includes('Automerge är fortfarande på: #8 finns kvar') && st.includes('#8 kunde inte bekräftas') && !st.includes('Automerge är av'), 'kvarvarande mandat visas, inget falskt stopp');
+    assert(nbsp(s.nod('vy').innerHTML).includes('✓ Automerge är på inom mandat #8'), 'kortet visar mandatet som fortfarande gäller');
+
+    // Fel form i svaret räknas som obekräftat; omläsningen avgör läget.
+    d1 = pa();
+    s = setup(d1, { rpcSvar: { zeus_mandat_satt: { data: { mandat_id: null, aterkallat: 1 }, error: null } } });
+    await s.ctx.vyZeusDrift();
+    await s.ctx.aterkallaAutomerge();
+    assert(s.nod('automergeStatus').textContent.includes('Automerge är fortfarande på: #9 finns kvar'), 'obekräftad återkallelse visas som kvarvarande');
     s = setup(pa(), { confirmSvar: false });
     await s.ctx.vyZeusDrift();
-    await s.ctx.aterkallaAutomerge(9);
+    await s.ctx.aterkallaAutomerge();
     assert.equal(mandatAnrop(s).length, 0, 'nej i bekräftelsen återkallar inget');
 
     // Slutdatum, utgånget mandat och mandat utan merge.
@@ -244,6 +277,10 @@ function setup(data, { driftstatus = status, confirmSvar = true, uppdateraFel = 
       assert(h.includes('Riskgräns: okänd') && !h.includes('id="automergeRisk"') && !h.includes('Riskgräns: <b>'), 'okänd riskgräns visas som okänd');
       await s.ctx.satAutomergeRisk('hog');
       assert(!s.anrop.some((a) => a[0] === 'update'), 'okänd riskgräns skrivs inte');
+      assert(!h.includes('data-automerge="ge"') && h.includes('Mandatet kan ges först när riskgränsen har kunnat läsas'), 'ingen ge-knapp med okänd riskgräns');
+      await s.ctx.geAutomerge();
+      assert.equal(mandatAnrop(s).length, 0, 'handlern ger inget mandat med okänd riskgräns');
+      assert(!s.fragor.some((t) => t.includes('okänd')), 'ingen bekräftelse med okänd riskgräns');
     }
 
     // Riskgränsen: samma skrivväg som nödstoppet, bara efter bekräftelse och bara giltiga värden.

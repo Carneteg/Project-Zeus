@@ -28,10 +28,16 @@ const arWorker=w=>w&&typeof w.id==='string'&&typeof w.name==='string'&&typeof w.
 // zeus_mandat har inget radkontrakt; formen prövas här innan något visas.
 const arTid=t=>t===null||typeof t==='string'&&Number.isFinite(Date.parse(t));
 const arMandat=m=>m&&Number.isInteger(m.id)&&m.id>0&&typeof m.namn==='string'&&Array.isArray(m.atgarder)&&m.atgarder.every(a=>typeof a==='string')&&typeof m.giltig_fran==='string'&&Number.isFinite(Date.parse(m.giltig_fran))&&arTid(m.giltig_till)&&arTid(m.aterkallad_at);
-// Det mandat databasen använder (zeus_automerge_mandat()): det senaste giltiga med både merge och automerge.
-function automergeMandat(rader,nu=Date.now()){
- return rader.filter(m=>m.aterkallad_at===null&&Date.parse(m.giltig_fran)<=nu&&(m.giltig_till===null||Date.parse(m.giltig_till)>nu)&&m.atgarder.includes('merge')&&m.atgarder.includes('automerge')).sort((a,b)=>b.id-a.id)[0]||null;
+// Alla giltiga mandat som ger automerge (både merge och automerge), senaste först. Databasen
+// (zeus_automerge_mandat()) använder det senaste, men flera kan vara aktiva samtidigt: automerge är av först
+// när ingen av dem finns kvar.
+function automergeMandatAlla(rader,nu=Date.now()){
+ return rader.filter(m=>m.aterkallad_at===null&&Date.parse(m.giltig_fran)<=nu&&(m.giltig_till===null||Date.parse(m.giltig_till)>nu)&&m.atgarder.includes('merge')&&m.atgarder.includes('automerge')).sort((a,b)=>b.id-a.id);
 }
+// Det mandat databasen använder (zeus_automerge_mandat()): det senaste giltiga med både merge och automerge.
+function automergeMandat(rader,nu=Date.now()){return automergeMandatAlla(rader,nu)[0]||null;}
+// Riskgränsen är verifierad bara om raden gick att läsa och värdet är ett av de tre.
+const automergeRiskKand=d=>!!d&&!d.maxRisk?.fel&&Object.hasOwn(AUTOMERGE_RISK,d.maxRisk?.data?.varde);
 const arSchema=s=>s&&typeof s.id==='string'&&typeof s.name==='string'&&typeof s.enabled==='boolean'&&/^\d{2}:\d{2}/.test(String(s.run_at));
 function giltigDriftstatus(d){
  if(!d||d.version!==1||!Number.isFinite(Date.parse(d.genererad_at))||!d.granser||d.granser.version!==1||!d.sammanfattning||!Array.isArray(d.delar))return false;
@@ -110,12 +116,15 @@ function ritaNodstopp(d){
 }
 function ritaAutomerge(d){
  let h='<section class="kort" id="automerge"><h2>Automerge</h2>';
+ const riskKand=automergeRiskKand(d);
  if(d.mandat.fel)h+='<div class="rad"><span class="chip hog">Okänt: '+esc(d.mandat.fel)+'</span><span class="dampad" role="alert">Automergens läge kunde inte verifieras. Inget visas som av eller på. Uppdatera sidan och försök igen.</span></div>';
- else{const m=automergeMandat(d.mandat.data);
+ else{const alla=automergeMandatAlla(d.mandat.data),m=alla[0];
   h+=m?'<div class="rad"><span class="chip projekt">✓ Automerge är på inom mandat #'+esc(m.id)+' ('+(m.giltig_till?'gäller till '+esc(tid(m.giltig_till)):'gäller tills vidare')+')</span><span class="dampad">Zeus mergar själv pull requests inom riskgränsen nedan.</span></div>'
-    +'<div class="rad"><button type="button" class="farlig" data-automerge="aterkalla" data-mandat="'+esc(m.id)+'">Återkalla</button></div>'
+    +(alla.length>1?'<p class="tom" role="alert">'+alla.length+' mandat ger automerge just nu: '+alla.map(x=>'#'+esc(x.id)).join(', ')+'. Automerge är av först när alla är återkallade.</p>':'')
+    +'<div class="rad"><button type="button" class="farlig" data-automerge="aterkalla">Återkalla automerge'+(alla.length>1?' (alla '+alla.length+' mandat)':'')+'</button></div>'
    :'<div class="rad"><span class="chip">Automerge är av: inget mandat</span><span class="dampad">Zeus mergar ingenting själv. Rutinmandatet räcker inte för automerge.</span></div>'
-    +'<div class="rad"><button type="button" class="primar" data-automerge="ge">Ge automerge-mandat</button></div>';}
+    +(riskKand?'<div class="rad"><button type="button" class="primar" data-automerge="ge">Ge automerge-mandat</button></div>'
+      :'<p class="dampad">Mandatet kan ges först när riskgränsen har kunnat läsas.</p>');}
  if(d.maxRisk.fel)h+='<p class="tom" role="alert">Riskgräns: okänd. '+esc(d.maxRisk.fel)+'. Inget visas som OK.</p>';
  else{const v=d.maxRisk.data.varde;
   h+='<div class="rad"><label for="automergeRisk">Riskgräns: <b>'+esc(AUTOMERGE_RISK[v])+'</b></label><select id="automergeRisk">'+Object.entries(AUTOMERGE_RISK).map(([k,t])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'
@@ -210,9 +219,11 @@ function automergeStatus(t){const s=$('automergeStatus');if(s)s.textContent=t;}
 async function geAutomerge(knapp){
  const rader=driftData?.mandat?.data;
  if(!rader||automergeMandat(rader)||automergeUpptagen)return;
+ // Ingen aktivering utan verifierad riskgräns: mandatet ska aldrig ges mot en gräns som är okänd.
+ if(!automergeRiskKand(driftData)){automergeStatus('Riskgränsen kunde inte läsas. Inget mandat ges förrän den är känd.');return;}
  const args={p:{...AUTOMERGE_MANDAT,atgarder:[...AUTOMERGE_MANDAT.atgarder],kontroller:[...AUTOMERGE_MANDAT.kontroller]}};
  if(!schemaCheck(DRIFT_V3.mandatArgs,args)){automergeStatus('Mandatet stämmer inte med kontraktet. Inget skickades.');return;}
- const risk=driftData?.maxRisk?.data?AUTOMERGE_RISK[driftData.maxRisk.data.varde]:'okänd';
+ const risk=AUTOMERGE_RISK[driftData.maxRisk.data.varde];
  if(!confirm('Ge Zeus mandat att automerga? Zeus mergar då själv pull requests upp till riskgränsen ('+risk+') när CI är grön och kvalitetskvittot gäller exakt samma head. Kritisk risk mergas aldrig automatiskt. Mandatet gäller tills vidare, tills du återkallar det.'))return;
  await automergeAnrop(knapp,async()=>{
   automergeStatus('Skickar…');
@@ -221,17 +232,32 @@ async function geAutomerge(knapp){
   toast('Automerge-mandat #'+data.mandat_id+' är givet.');await vyZeusDrift();
  });
 }
-async function aterkallaAutomerge(id,knapp){
- const m=driftData?.mandat?.data?automergeMandat(driftData.mandat.data):null;
- if(!m||m.id!==id||automergeUpptagen)return;
- const args={p:{aterkalla:id,motivering:'Återkallat av Tobias i Kommandobryggan.'}};
- if(!schemaCheck(DRIFT_V3.mandatArgs,args)){automergeStatus('Återkallelsen stämmer inte med kontraktet. Inget skickades.');return;}
- if(!confirm('Återkalla automerge-mandat #'+id+'? Zeus slutar då merga själv; varje merge väntar på dig.'))return;
+// Återkallar alla giltiga mandat som ger automerge, ett i taget, och läser sedan om läget. Automerge sägs vara
+// av först när omläsningen visar att inget sådant mandat finns kvar; annars visas vilka som återstår.
+async function aterkallaAutomerge(knapp){
+ const alla=driftData?.mandat?.data?automergeMandatAlla(driftData.mandat.data):[];
+ if(!alla.length||automergeUpptagen)return;
+ const argsFor=id=>({p:{aterkalla:id,motivering:'Återkallat av Tobias i Kommandobryggan.'}});
+ if(!alla.every(m=>schemaCheck(DRIFT_V3.mandatArgs,argsFor(m.id)))){automergeStatus('Återkallelsen stämmer inte med kontraktet. Inget skickades.');return;}
+ const lista=alla.map(m=>'#'+m.id).join(', ');
+ if(!confirm('Återkalla '+(alla.length>1?'alla '+alla.length+' automerge-mandat ('+lista+')':'automerge-mandat '+lista)+'? Rutinmandatet rörs inte. Läget läses om efteråt, och automerge är av först när inget automerge-mandat finns kvar.'))return;
  await automergeAnrop(knapp,async()=>{
   automergeStatus('Skickar…');
-  const {data,error}=await sb.rpc('zeus_mandat_satt',args);
-  if(error||!schemaCheck(DRIFT_V3.mandatSvar,data)||data.aterkallat!==id){automergeStatus('Återkallelsen kunde inte bekräftas. Uppdatera sidan och kontrollera läget före nytt försök.');return;}
-  toast('Automerge-mandat #'+id+' är återkallat.');await vyZeusDrift();
+  const obekraftade=[];
+  for(const m of alla){
+   let ok=false;
+   try{const {data,error}=await sb.rpc('zeus_mandat_satt',argsFor(m.id));ok=!error&&schemaCheck(DRIFT_V3.mandatSvar,data)&&data.aterkallat===m.id;}catch{ok=false;}
+   if(!ok)obekraftade.push(m.id);
+  }
+  // Omläsning: det är databasens läge efteråt som avgör vad som sägs, inte svaren ovan.
+  let kvar=null;
+  try{const d=await lasTabell(sb.from('zeus_mandat').select('id,namn,atgarder,omfang,giltig_fran,giltig_till,aterkallad_at').is('aterkallad_at',null).order('id',{ascending:false}),'Mandaten');
+   if(d.every(arMandat))kvar=automergeMandatAlla(d);}catch{kvar=null;}
+  await vyZeusDrift();
+  if(kvar===null){automergeStatus('Återkallelsen kunde inte bekräftas: läget gick inte att läsa om. Automerge kan fortfarande vara på. Uppdatera sidan och kontrollera.');return;}
+  if(kvar.length){automergeStatus('Automerge är fortfarande på: '+kvar.map(m=>'#'+m.id).join(', ')+' finns kvar'+(obekraftade.length?' (återkallelsen av '+obekraftade.map(i=>'#'+i).join(', ')+' kunde inte bekräftas)':'')+'.');return;}
+  toast('Automerge är av: inget automerge-mandat finns kvar.');
+  automergeStatus('Automerge är av: inget automerge-mandat finns kvar.');
  });
 }
 // Samma skrivväg som nödstoppet: bara nyckeln, bara oförändrad rad, och klar först när databasen bekräftar värdet.
@@ -285,7 +311,7 @@ async function skapaSchema(){
 document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-nodstopp],[data-automerge],[data-worker],[data-felko],[data-schema]');if(!t||t.disabled)return;
  if(t.dataset.automerge==='ge')geAutomerge(t);
- else if(t.dataset.automerge==='aterkalla')aterkallaAutomerge(Number(t.dataset.mandat),t);
+ else if(t.dataset.automerge==='aterkalla')aterkallaAutomerge(t);
  else if(t.dataset.automerge==='risk')satAutomergeRisk($('automergeRisk')?.value,t);
  else if(t.dataset.nodstopp)satNodstopp(t.dataset.nodstopp==='pa');
  else if(t.dataset.worker)satWorker(t.dataset.worker,t.dataset.pa==='ja');
