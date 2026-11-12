@@ -111,6 +111,10 @@ export function probeCapabilityOK(claim: RecoveryClaim, content: unknown): boole
     : b.type === "text" && b.text?.trim() === `RECOVERY_OK:${claim.probe_id}`;
 }
 
+/** Stoppskälet för loggen: bara kända värden; leverantörens egen text loggas aldrig. */
+const KANDA_STOPP = new Set(["end_turn", "tool_use", "max_tokens", "stop_sequence", "refusal", "pause_turn"]);
+export const probeStopp = (r: unknown): string => typeof r === "string" && KANDA_STOPP.has(r) ? r : r == null ? "inget" : "annat";
+
 /** Svarets form för loggen när ett kontrollprov underkänns: bara blocktyper och verktygsnamn, aldrig innehåll. */
 export function probeForm(content: unknown): string {
   if (!Array.isArray(content)) return "ingen-lista";
