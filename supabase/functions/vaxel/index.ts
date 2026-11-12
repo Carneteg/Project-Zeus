@@ -50,7 +50,7 @@ import {
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, type Assessment } from "./selection.ts";
-import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
+import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, probeForm, probeStopp, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { definiteProviderRefusal, providerErrorSummary, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
 import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, jevReservationSek, type JevSchema,
@@ -869,8 +869,13 @@ Deno.serve(async (req: Request) => {
           ...cacheFields(usage),
         });
         if (recoveryProbe) {
+          const formOK = probeCapabilityOK(recoveryProbe, svar.content);
+          // Underkänt prov: logga bara svarets form (blocktyper och verktygsnamn), aldrig innehåll.
+          if (!formOK) console.log(JSON.stringify({kontrollprov: "underkant", probe: recoveryProbe.probe_id,
+            capability: recoveryProbe.capability, form: probeForm(svar.content),
+            stop_reason: probeStopp(svar.stop_reason)}));
           await db("rpc/zeus_modellanslutning_slutfor", {method: "POST", body: JSON.stringify({
-            p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: probeCapabilityOK(recoveryProbe, svar.content),
+            p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: formOK,
           })});
         }
         return json(200, responseBody({

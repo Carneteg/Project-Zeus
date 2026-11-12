@@ -213,7 +213,9 @@ function ideKartaHtml(row,dis=''){
 async function ideLasRader(){
  const rader=[];let offset=0,total=null;
  do{
-  const r=await sb.from('zeus_ide_status').select('*',{count:'exact'}).order('created_at',{ascending:false}).order('ide_id',{ascending:false}).range(offset,offset+199);
+  // Importerna i237 har redan projekt och inget fullständigt idékort. Filtrera på
+  // servern så att även sidräkning/totalantal gäller samma vanliga idéer.
+  const r=await sb.from('zeus_ide_status').select('*',{count:'exact'}).neq('kalla','import').order('created_at',{ascending:false}).order('ide_id',{ascending:false}).range(offset,offset+199);
   if(r.error||!Array.isArray(r.data)||!Number.isInteger(r.count))throw new Error('Idéerna kunde inte läsas');
   if(r.data.some(x=>!schemaCheck(IDE_V3.rad,x)))throw new Error('En idé följer inte kontraktet');
   if(total!==null&&r.count!==total)throw new Error('Idélistan ändrades under läsningen');total=r.count;

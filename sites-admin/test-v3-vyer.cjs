@@ -37,13 +37,13 @@ const audit = [
 ];
 const handelser = [{ tid: T, niva: 'projekt', project_id: U(9), typ: 'byggorder', rubrik: 'Del 1: Bryggans behörighet', detalj: 'godkand', kostnad_sek: 31.75, aktor: 'zeus', kalla_id: U(5) }];
 
-function setup(data, rpcFel = {}) {
+function setup(data, rpcFel = {}, lasFel = []) {
   const noder = new Map(), rpc = [], from = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, onclick: null, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
-  const svar = (rows) => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return this; }, in() { return this; }, then(f, r) { return Promise.resolve({ data: rows, error: null }).then(f, r); } });
+  const svar = (rows, error = null) => ({ select() { return this; }, eq() { return this; }, neq(c, v) { rows = rows.filter(r => r[c] !== v); return this; }, order() { return this; }, limit() { return this; }, in() { return this; }, then(f, r) { return Promise.resolve({ data: error ? null : rows, error }).then(f, r); } });
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
-    from: (v) => { from.push(v); return svar(data[v] || []); },
+    from: (v) => { from.push(v); return svar(data[v] || [], lasFel.includes(v) ? { message: 'nekad källa' } : null); },
     rpc: async (n, a) => { rpc.push([n, a]); if (rpcFel[n]) return { data: null, error: { message: rpcFel[n] } }; return n === 'board_ladder_status' ? { data: [{ step: 0, next_threshold: null, net_this_month: 0 }], error: null } : { data: n === 'is_admin' ? false : { id: a?.p_id, status: a?.p_svar }, error: null }; },
   };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
@@ -104,6 +104,20 @@ function setup(data, rpcFel = {}) {
   h = nbsp(s.nod('vy').innerHTML);
   assert(h.includes('Del 1: Bryggans') && h.includes('Del 2: Modelladapter') && !h.includes('Skiva 0') && !h.includes('Stabil drift'), 'projektets roadmap och audit visar bara projektet');
   assert(!h.includes('javascript:'), 'en osäker länk visas aldrig');
+  // En nekad auditkälla får inte dölja den läsbara planen, och får inte bli tom/grön.
+  const nekadAudit = setup(ok, {}, ['zeus_audit']);
+  await nekadAudit.ctx.vyRoadmap('zeus', null);
+  h = nbsp(nekadAudit.nod('vy').innerHTML);
+  assert(h.includes('Skiva 0') && h.includes('Merga 194'), 'läsbar roadmap finns kvar när audit nekas');
+  assert(h.includes('Kontrollerna kunde inte läsas. Deras läge är okänt.') && !h.includes('Inga kontroller ännu.'), 'nekad audit är okänd, aldrig en tom frisk kontrollista');
+  const trasigAudit = setup({ ...ok, zeus_audit: [{ ...audit[0], lage: 'ogiltigt' }] });
+  await trasigAudit.ctx.vyRoadmap('projekt', U(9));
+  h = nbsp(trasigAudit.nod('vy').innerHTML);
+  assert(h.includes('Del 1: Bryggans') && h.includes('Kontrollerna kunde inte läsas.') && !h.includes('Stabil drift'), 'ogiltig audit släpps inte igenom och nivågränsen består');
+  const nekadPlan = setup(ok, {}, ['zeus_roadmap']);
+  await nekadPlan.ctx.vyRoadmap('zeus', null);
+  h = nbsp(nekadPlan.nod('vy').innerHTML);
+  assert(h.includes('Planen kunde inte läsas. Läget är okänt.') && h.includes('Stabil drift') && !h.includes('Byggt · 0'), 'läsbar audit finns kvar när planen nekas, utan påhittade nollor');
   const felRoad = setup({...ok,zeus_arbetslage:[{...arbete[0],lage:'ogiltigt'}]});
   await felRoad.ctx.vyRoadmap('zeus',null);
   assert(felRoad.nod('vy').innerHTML.includes('Pågående arbete är okänt') && !felRoad.nod('vy').innerHTML.includes('Terminal utredning till beslutskön'), 'felaktig arbetskälla visas som okänd, inte tom eller aktiv');
