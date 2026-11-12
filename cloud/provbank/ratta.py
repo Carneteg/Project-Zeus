@@ -10,15 +10,25 @@ gick igenom.
 
   godkand    filen fanns och alla tester gick igenom
   underkand  modellen svarade, men filen saknas, är för stor, eller testerna föll
-  fel        inget svar att rätta (leverantören nekade, anropet var osäkert, taket nåddes)
+  fel        inget svar att rätta (leverantören nekade, anropet var osäkert, taket nåddes), eller
+             rättningens tidsgräns nåddes före raden
 
 Indata är data från en opålitlig källa och begränsas innan något körs.
+
+Modellens kod körs i samma Python-process som testerna (sandlådan har ingen separat process för den). Ett
+svar kan därför i princip läsa testerna eller skriva ut ett falskt testresultat. Två spärrar gör det svårt
+(Qodo-fynd på #740): koden granskas statiskt före körningen (bara en lista med ofarliga standardmoduler,
+inga filer, ingen process- eller tolkåtkomst, inga dunder-attribut utöver vanliga metodnamn), och godkänt
+kräver att exakt lika många tester kördes som den dolda sviten har. Det är en spärr, inte isolering;
+resultaten visas bara och styr aldrig modellvalet.
 """
 import argparse
+import ast
 import json
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +40,16 @@ KLASSER = ("koda-liten", "koda-stor")
 MAX_KOD_BYTES = 50_000
 MAX_RADER = 400
 TEST_TIMEOUT_S = 60
+# Hela rättningen ska bli klar och skriva sin fil före jobbets tidsgräns (60 min i zeus-provbank.yml).
+RATTNING_BUDGET_S = 45 * 60
+TILLATNA_MODULER = frozenset({"re", "collections", "fractions", "itertools", "functools", "dataclasses", "typing",
+                              "heapq", "bisect", "math", "decimal", "datetime", "string", "enum", "operator"})
+FORBJUDNA_NAMN = frozenset({"open", "exec", "eval", "compile", "__import__", "globals", "locals", "vars", "exit",
+                            "quit", "SystemExit", "breakpoint", "input", "__builtins__", "help", "memoryview"})
+TILLATNA_DUNDER = frozenset({"__init__", "__repr__", "__str__", "__len__", "__contains__", "__iter__", "__next__",
+                             "__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__", "__hash__", "__getitem__",
+                             "__setitem__", "__delitem__", "__bool__", "__post_init__", "__slots__", "__name__",
+                             "__all__", "__add__", "__sub__", "__mul__", "__truediv__", "__neg__"})
 SCHEMA = "zeus-provbank-resultat-v1"
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{2,60}$")
 _NAMN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$")
@@ -72,6 +92,36 @@ def kod_ur_svar(text):
     return text if re.search(r"^(def|class|import|from) ", text, re.M) else None
 
 
+def otillaten_kod(kod):
+    """Första otillåtna konstruktionen i svaret, eller None. Allt som inte går att tolka är otillåtet."""
+    try:
+        trad = ast.parse(kod)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return "koden går inte att tolka"
+    for nod in ast.walk(trad):
+        if isinstance(nod, ast.Import):
+            for a in nod.names:
+                if a.name.split(".")[0] not in TILLATNA_MODULER:
+                    return "importen %s" % a.name[:60]
+        elif isinstance(nod, ast.ImportFrom):
+            if nod.level or (nod.module or "").split(".")[0] not in TILLATNA_MODULER:
+                return "importen från %s" % (nod.module or ".")[:60]
+        elif isinstance(nod, ast.Name) and nod.id in FORBJUDNA_NAMN:
+            return "namnet %s" % nod.id
+        elif isinstance(nod, ast.Attribute) and nod.attr.startswith("__") and nod.attr not in TILLATNA_DUNDER:
+            return "attributet %s" % nod.attr[:60]
+        elif isinstance(nod, ast.Name) and nod.id.startswith("__") and nod.id not in TILLATNA_DUNDER:
+            return "namnet %s" % nod.id[:60]
+    return None
+
+
+def antal_dolda_tester(tester):
+    """Antalet testmetoder i uppgiftens dolda svit, räknat ur betrodd källkod."""
+    trad = ast.parse(tester)
+    return sum(1 for k in ast.walk(trad) if isinstance(k, ast.ClassDef)
+               for f in k.body if isinstance(f, ast.FunctionDef) and f.name.startswith("test"))
+
+
 def _run_tests(tree):
     from cloud import sandlada
     return sandlada.run_tests(tree, "0" * 40, timeout=TEST_TIMEOUT_S)
@@ -90,6 +140,10 @@ def ratta_rad(rad, uppgift, run_tests=_run_tests):
         return {**bas, "utfall": "underkand", "orsak": "filen är större än %d byte" % MAX_KOD_BYTES, "tester": 0}
     if "\x00" in kod:
         return {**bas, "utfall": "underkand", "orsak": "filen innehåller NUL", "tester": 0}
+    otillatet = otillaten_kod(kod)
+    if otillatet:
+        return {**bas, "utfall": "underkand", "orsak": ("svaret använder %s, som inte tillåts i provbänken" % otillatet)[:200],
+                "tester": 0}
     with tempfile.TemporaryDirectory(prefix="zeus-provbank-") as tmp:
         tree = Path(tmp) / "w"
         (tree / "tests").mkdir(parents=True)
@@ -97,10 +151,12 @@ def ratta_rad(rad, uppgift, run_tests=_run_tests):
         (tree / "tests" / "test_uppgift.py").write_text(uppgift["tester"], encoding="utf-8")
         tree.chmod(0o755)
         resultat = run_tests(tree)
-    ok = resultat.get("ok") is True and int(resultat.get("antal") or 0) > 0
-    return {**bas, "utfall": "godkand" if ok else "underkand",
-            "orsak": "testerna gick igenom" if ok else str(resultat.get("fel") or "testerna föll")[:200],
-            "tester": int(resultat.get("antal") or 0)}
+    antal, vantat = int(resultat.get("antal") or 0), antal_dolda_tester(uppgift["tester"])
+    ok = resultat.get("ok") is True and antal == vantat > 0
+    orsak = ("testerna gick igenom" if ok else
+             "%d tester kördes, sviten har %d" % (antal, vantat) if resultat.get("ok") is True else
+             str(resultat.get("fel") or "testerna föll"))
+    return {**bas, "utfall": "godkand" if ok else "underkand", "orsak": orsak[:200], "tester": antal}
 
 
 def validera_svar(data, uppgifter):
@@ -125,11 +181,19 @@ def validera_svar(data, uppgifter):
     return data["rader"]
 
 
-def ratta(data, uppgifter=None, run_tests=_run_tests):
+def ratta(data, uppgifter=None, run_tests=_run_tests, budget_s=RATTNING_BUDGET_S, klocka=time.monotonic):
     uppgifter = uppgifter or las_uppgifter()
     rader = validera_svar(data, uppgifter)
-    return {"schema": SCHEMA, "korning": data["korning"],
-            "rader": [ratta_rad(rad, uppgifter[rad["uppgift"]], run_tests) for rad in rader]}
+    slut, ut = klocka() + budget_s, []
+    for rad in rader:
+        if klocka() >= slut:
+            # Resten rättas inte: raden bokförs som fel, inte som underkänd, och filen skrivs i tid.
+            bas = {k: rad[k] for k in ("uppgift", "klass", "provider", "model")}
+            ut.append({**bas, "kostnad_sek": rad.get("kostnad_sek", 0), "anrop_id": rad.get("anrop_id"),
+                       "utfall": "fel", "orsak": "ej rättad: rättningens tidsgräns nåddes", "tester": 0})
+            continue
+        ut.append(ratta_rad(rad, uppgifter[rad["uppgift"]], run_tests))
+    return {"schema": SCHEMA, "korning": data["korning"], "rader": ut}
 
 
 def main(argv=None):

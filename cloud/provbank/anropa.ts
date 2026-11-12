@@ -79,14 +79,27 @@ export async function kor(opts: { key: string; korning: string; takSek: number; 
     klass: u.klass, provider: k.provider, model: k.model, status: "fel", text: null, kostnad_sek: 0, anrop_id: anropId,
     fel: orsak.slice(0, 200) });
 
+  // Varje rad sparas i svarsfilen så fort den finns. Ett fel mitt i körningen (låset, kandidatlistan, en
+  // förkontroll) stoppar körningen men tar aldrig bort rader som redan är gjorda och betalda.
+  const har = (u: Uppgift, k: Kandidat) => ut.rader.some((x) => x.uppgift === u.id && x.provider === k.provider && x.model === k.model);
+  const spara = (rad: Rad): Rad => { if (!ut.rader.some((x) => x.uppgift === rad.uppgift && x.provider === rad.provider
+    && x.model === rad.model)) ut.rader.push(rad); return rad; };
   try {
     for (const klass of KLASSER) {
       const uppgifter = opts.uppgifter.filter((u) => u.klass === klass);
       if (!uppgifter.length) continue;
-      const { korbara, utanKod } = await kandidater(hamta, opts.key, klass);
-      for (const u of uppgifter) for (const k of utanKod) ut.rader.push(fel(u, k, "Växeln har ingen kod för leverantören"));
+      let korbara: Kandidat[] = [];
+      try {
+        const kand = await kandidater(hamta, opts.key, klass);
+        korbara = kand.korbara;
+        for (const u of uppgifter) for (const k of kand.utanKod) spara(fel(u, k, "Växeln har ingen kod för leverantören"));
+      } catch (e) {
+        ut.stoppad ??= `kandidaterna för ${klass} kunde inte läsas (${e instanceof Error ? e.message : "okänt fel"})`;
+        continue;
+      }
       if (!korbara.length) continue;
-      const resultat = await runPaperclipEvalMatrix<Uppgift, Kandidat, Rad, null>({
+      try {
+      await runPaperclipEvalMatrix<Uppgift, Kandidat, Rad, null>({
         scenarios: uppgifter.map((u) => ({ id: u.id, input: u })),
         candidates: korbara.map((k) => ({ id: kid(k), config: k,
           // Fail-closed: kandidaten ska fortfarande stå i databasens lista när matrisen startar.
@@ -94,12 +107,18 @@ export async function kor(opts: { key: string; korning: string; takSek: number; 
             const nu = await kandidater(hamta, opts.key, klass);
             if (!nu.korbara.some((x) => kid(x) === kid(k))) throw new Error(`${kid(k)} är inte längre en körbar kandidat`);
           } })),
-        execute: async ({ scenario, candidate }) => {
+        execute: async ({ scenario, candidate }) => spara(await (async (): Promise<Rad> => {
           const u = scenario.input, k = candidate.config;
           if (ut.stoppad) return fel(u, k, "ej prövad: " + ut.stoppad);
           if (ut.forbrukat_sek >= opts.takSek) return fel(u, k, "ej prövad: taket nåddes");
           if (opts.max !== undefined && anrop >= opts.max) return fel(u, k, "ej prövad: körningen var begränsad");
-          await rpc(hamta, opts.key, "zeus_provbank_las", { p_klass: klass, p_provider: k.provider, p_model: k.model });
+          try {
+            await rpc(hamta, opts.key, "zeus_provbank_las", { p_klass: klass, p_provider: k.provider, p_model: k.model });
+          } catch (e) {
+            // Inget anrop har gjorts: låset sattes inte, så ingenting kan ha gått till en annan modell.
+            ut.stoppad ??= `låset kunde inte sättas (${e instanceof Error ? e.message : "okänt fel"})`;
+            return fel(u, k, "ej prövad: " + ut.stoppad);
+          }
           anrop++;
           let res: Response;
           try {
@@ -129,10 +148,14 @@ export async function kor(opts: { key: string; korning: string; takSek: number; 
           }
           return { uppgift: u.id, klass, provider: k.provider, model: k.model, status: "svar", text: textUr(body.content),
             kostnad_sek: kostnad, anrop_id: anropId, fel: null };
-        },
+        })()),
         score: () => null,
       });
-      for (const r of resultat) ut.rader.push(r.output);
+      } catch (e) {
+        ut.stoppad ??= `körningen av ${klass} avbröts (${e instanceof Error ? e.message : "okänt fel"})`;
+      }
+      // Varje uppgift och kandidat får en rad, också de som aldrig hann prövas.
+      for (const u of uppgifter) for (const k of korbara) if (!har(u, k)) spara(fel(u, k, "ej prövad: " + (ut.stoppad ?? "körningen avbröts")));
     }
   } finally {
     // Låset går ut av sig självt efter fem minuter; släpp det ändå, och låt ett fel här inte dölja körningens utfall.

@@ -16,8 +16,9 @@
 --   * zeus_provbank_senaste: senaste utfallet per klass och modell.
 --
 -- Återställning: drop view zeus_provbank_senaste; drop function zeus_provbank_registrera(jsonb),
--- zeus_provbank_las(text, text, text), zeus_provbank_las_slapp(text), zeus_provbank_kandidater(text),
--- zeus_selftest_provbank_293(); drop table zeus_provbank_resultat. Arbetsytan `provbank` pausas av ägaren.
+-- zeus_provbank_las(text, text, text), zeus_provbank_las_slapp(), zeus_provbank_kandidater(text),
+-- zeus_selftest_provbank_293(); drop table zeus_provbank_resultat; vyn zeus_vaxel_rekommendation från 038.
+-- Arbetsytan `provbank` pausas av ägaren.
 
 do $ordning293$ begin
   if to_regclass('zeus_model_locks') is null or to_regclass('zeus_routing') is null
@@ -179,10 +180,13 @@ grant execute on function zeus_provbank_registrera(jsonb) to service_role;
 
 -- Senaste körningen per klass och modell. `klarar` kräver att minst tre uppgifter rättades, att alla gick igenom
 -- och att inget anrop föll. Ett anrop som föll är varken godkänt eller underkänt: modellen är då inte prövad.
+-- Bara en körning där modellen faktiskt prövades räknas som senaste (ett svar rättades, eller ett anrop gjordes).
+-- Ett rökprov eller en stoppad körning som bara har "ej prövad" döljer alltså inte ett tidigare fullt resultat.
 create or replace view zeus_provbank_senaste with (security_invoker = true) as
 with senaste as (
   select distinct on (r.klass, r.provider, r.model) r.klass, r.provider, r.model, r.korning
     from zeus_provbank_resultat r
+   where r.utfall in ('godkand', 'underkand') or r.anrop_id is not null
    order by r.klass, r.provider, r.model, r.skapad_at desc, r.id desc
 )
 select r.klass, r.provider, r.model, r.korning,
@@ -200,6 +204,41 @@ select r.klass, r.provider, r.model, r.korning,
 revoke all on zeus_provbank_senaste from public, anon, authenticated, service_role;
 grant select on zeus_provbank_senaste to authenticated, service_role;
 
+-- Rekommendationen i Växeln (038) räknar kostnad per godkänt svar ur loggen. Provbänkens anrop har kostnad men
+-- aldrig ett godkännande, så de skulle göra en modell dyrare än den är. Vyn är 038:s, ordagrant, utom att
+-- arbetsytan provbank räknas bort. Kostnaden ligger kvar i arbetsytans budget.
+create or replace view zeus_vaxel_rekommendation with (security_invoker = true) as
+with stat as (
+  select l.klass, l.provider, l.model,
+         count(*) filter (where l.godkand) as godkanda,
+         sum(l.kostnad_sek) / nullif(count(*) filter (where l.godkand), 0) as kpg,
+         avg(l.latency_ms) as ms
+  from zeus_vaxel_log l
+  where l.status in ('klar', 'fel')
+    and l.created_at > now() - make_interval(days => (zeus_installning('rekommendation.dagar') #>> '{}')::int)
+    and l.workspace_id is distinct from (select w.id from zeus_workspaces w where w.slug = 'provbank')
+  group by l.klass, l.provider, l.model),
+nu as (
+  select distinct on (r.klass) r.klass, r.provider, r.model
+  from zeus_routing r where r.klass <> 'topp' order by r.klass, r.ordning)
+select n.klass,
+       n.provider as nuvarande_provider, n.model as nuvarande_model,
+       sn.kpg as nuvarande_kostnad_per_godkant_sek,
+       b.provider as rekommenderad_provider, b.model as rekommenderad_model,
+       b.kpg as rekommenderad_kostnad_per_godkant_sek,
+       b.godkanda as underlag_godkanda
+from nu n
+left join stat sn on (sn.klass, sn.provider, sn.model) = (n.klass, n.provider, n.model)
+join lateral (
+  select s.* from stat s
+  join zeus_modell_godkannande g on (g.klass, g.provider, g.model) = (s.klass, s.provider, s.model) and g.godkand
+  join zeus_routing r on (r.klass, r.provider, r.model) = (s.klass, s.provider, s.model)
+  where s.klass = n.klass and (s.provider, s.model) <> (n.provider, n.model)
+    and s.godkanda >= (zeus_installning('rekommendation.min_godkanda') #>> '{}')::int
+    and (sn.kpg is null or s.kpg < sn.kpg)
+  order by s.kpg, s.ms nulls last
+  limit 1) b on true;
+
 -- ================================================================ självtest
 -- Körs i en egen transaktionsdel och rullas tillbaka. Inga anrop görs och inga nycklar läses.
 create or replace function zeus_selftest_provbank_293()
@@ -213,7 +252,7 @@ declare
     '4. nödstoppet och en pausad testyta stoppar låset',
     '5. resultaten tas emot allt eller inget, och samma körning ger inga dubbletter',
     '6. senaste körningen avgör, och ett anrop som föll är inte ett godkännande',
-    '7. modellvalet är orört: provbänken skriver aldrig i godkännandetabellen eller routingen',
+    '7. modellvalet är orört: provbänken skriver aldrig i godkännandetabellen eller routingen, och rekommendationen räknar bort den',
     '8. rättigheter: bara exekveraren kör provbänken, och ingen roll skriver i resultattabellen'];
   utfall boolean[] := array[false, false, false, false, false, false, false, false];
   fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd'];
@@ -386,6 +425,15 @@ begin
     if msg is null and (s.klarar is not false or s.korning <> '293-3' or s.fel <> 1 or s.godkanda <> 3 or s.uppgifter <> 4) then
       msg := format('andra körningen: %s', to_jsonb(s));
     end if;
+    -- En senare körning där modellen inte prövades (bara fel utan anrop) döljer inte 293-3.
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    perform zeus_provbank_registrera(jsonb_build_object('schema', 'zeus-provbank-resultat-v1', 'korning', '293-4', 'rader', jsonb_build_array(
+      jsonb_build_object('klass', 'koda-liten', 'provider', k.provider, 'model', k.model, 'uppgift', 'prov-293-a', 'utfall', 'fel', 'orsak', 'ej prövad', 'tester', 0))));
+    perform set_config('request.jwt.claims', '', true);
+    select * into s from zeus_provbank_senaste where (klass, provider, model) = ('koda-liten', k.provider, k.model);
+    if msg is null and s.korning is distinct from '293-3' then
+      msg := format('en oprövad körning dolde den senaste prövade: %s', to_jsonb(s));
+    end if;
     utfall[6] := msg is null; fel[6] := coalesce(msg, 'ok');
 
     -- 7
@@ -395,6 +443,9 @@ begin
     if msg is null and exists (select 1 from pg_proc p where p.proname like 'zeus\_provbank\_%'
          and p.prosrc ~* '(insert into|update|delete from)\s+(public\.)?(zeus_modell_godkannande|zeus_routing)') then
       msg := 'en provbänksfunktion skriver i godkännandetabellen eller routingen';
+    end if;
+    if msg is null and pg_get_viewdef('zeus_vaxel_rekommendation'::regclass) !~ 'provbank' then
+      msg := 'rekommendationen räknar provbänkens anrop';
     end if;
     utfall[7] := msg is null; fel[7] := coalesce(msg, 'ok');
 

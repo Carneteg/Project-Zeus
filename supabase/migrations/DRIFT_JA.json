@@ -251,8 +251,8 @@
     "293": {
       "datum": "2026-11-11",
       "citat": "ja, installera 293 när den är mergad",
-      "kalla": "Tobias uttryckliga installationsorder i Claude Code-chatten 2026-11-11, efter att 293 redovisats som byggd och inte installerad. Avgränsad till oförändrad SQL293 med nedanstående SHA256: testarbetsytan provbank med månadsbudget 50 kr, tabellen zeus_provbank_resultat, provbänkens fyra funktioner, vyn zeus_provbank_senaste och ett självtest. Modellvalet ändras inte; zeus_modell_godkannande och zeus_routing skrivs inte. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "f83eee66a706b56e77f64245f450c8ebe73cdc01d2e28e3fe57fee196feb0fa8"
+      "kalla": "Tobias uttryckliga installationsorder i Claude Code-chatten 2026-11-11, efter att 293 redovisats som byggd och inte installerad. Avgränsad till oförändrad SQL293 med nedanstående SHA256: testarbetsytan provbank med månadsbudget 50 kr, tabellen zeus_provbank_resultat, provbänkens fyra funktioner, vyn zeus_provbank_senaste och ett självtest. Modellvalet ändras inte; zeus_modell_godkannande och zeus_routing skrivs inte. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består. Ombunden 2026-11-12 till rättad SQL293 efter Tobias svar \"Bygg om nu\" på Qodo-fynden på #740: zeus_provbank_senaste räknar bara körningar där modellen prövades, vyn zeus_vaxel_rekommendation (038) räknar bort arbetsytan provbank, och återställningstexten har rätt signatur. Inget annat i beslutet ändras.",
+      "sql_sha256": "fd6b8d78c1e5363cd8743ef40235e8e5feae94115aa7ca61bb803b149b5ba512"
     },
     "297": {
       "datum": "2026-11-12",

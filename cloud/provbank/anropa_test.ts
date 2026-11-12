@@ -114,10 +114,13 @@ Deno.test("provbank: en nekad begäran är ett fel utan omförsök; ett osäkert
   assert.equal(osaker.logg.at(-1)!.url, "/rest/v1/rpc/zeus_provbank_las_slapp");   // låset släpps också efter ett stopp
 });
 
-Deno.test("provbank: kandidater med oväntad form stoppar körningen innan något anrop", async () => {
+Deno.test("provbank: kandidater med oväntad form stoppar körningen innan något anrop, och svarsfilen skrivs", async () => {
   for (const trasig of [[{ provider: "mistral" }], [{ provider: "a b", model: "x" }], { rader: [] }]) {
     const v = varld((b, las) => ok(b, las), trasig);
-    await assert.rejects(kor({ ...bas, hamta: v.hamta }));
+    // Körningen stoppas utan något anrop, men svarsfilen skrivs ändå (inget betalt går förlorat).
+    const ut = await kor({ ...bas, hamta: v.hamta });
+    assert.ok(ut.stoppad && ut.stoppad.includes("kandidaterna"));
+    assert.equal(ut.rader.length, 0);
     assert.equal(v.logg.filter((a) => a.url === "/functions/v1/vaxel").length, 0);
   }
   await assert.rejects(kor({ ...bas, korning: "../x", hamta: varld((b, las) => ok(b, las)).hamta }));
@@ -127,4 +130,33 @@ Deno.test("provbank: nyckeln förekommer aldrig i svarsfilen", async () => {
   const v = varld((b, las) => ok(b, las));
   const ut = await kor({ ...bas, hamta: v.hamta });
   assert.ok(!JSON.stringify(ut).includes("hemlig-nyckel"));
+});
+
+Deno.test("provbank: ett fel mitt i körningen behåller betalda svar och ger varje par en rad", async () => {
+  const v = varld((b, las) => ok(b, las));
+  let lasAnrop = 0;
+  const hamta = async (url: string, init: RequestInit) => {
+    if (url.endsWith("/rpc/zeus_provbank_las") && ++lasAnrop === 2) return new Response("fel", { status: 503 });
+    return await v.hamta(url, init);
+  };
+  const ut = await kor({ ...bas, hamta });
+  assert.equal(ut.rader.filter((r) => r.status === "svar").length, 1, "det första, betalda svaret finns kvar");
+  assert.equal(ut.forbrukat_sek, 0.4);
+  assert.ok(ut.stoppad && ut.stoppad.includes("låset kunde inte sättas"));
+  // 2 uppgifter × 3 kandidater, varje par exakt en gång.
+  const par = new Set(ut.rader.map((r) => `${r.uppgift}|${r.provider}|${r.model}`));
+  assert.equal(par.size, ut.rader.length);
+  assert.equal(ut.rader.length, 6);
+  assert.equal(v.logg.filter((a) => a.url === "/functions/v1/vaxel").length, 1, "inget anrop efter stoppet");
+});
+
+Deno.test("provbank: kandidatlistan som fallerar ger en svarsfil i stället för ett avbrott", async () => {
+  const hamta = async (url: string) => {
+    if (url.endsWith("/rpc/zeus_provbank_kandidater")) return new Response("fel", { status: 500 });
+    if (url.endsWith("/rpc/zeus_provbank_las_slapp")) return Response.json(1);
+    throw new Error("oväntat anrop " + url);
+  };
+  const ut = await kor({ ...bas, hamta });
+  assert.ok(ut.stoppad && ut.stoppad.includes("kandidaterna"));
+  assert.equal(ut.rader.length, 0);
 });

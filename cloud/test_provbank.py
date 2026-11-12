@@ -133,6 +133,40 @@ class Rattning(unittest.TestCase):
         self.assertEqual({(r["provider"], r["model"]) for r in ut["rader"]},
                          {("mistral", "prov-modell"), ("mistral", "annan-modell"), ("moonshot", "prov-modell")})
 
+    def test_fusk_stoppas_fore_korningen(self):
+        # Qodo-fynd på #740: koden körs i samma process som testerna. Försök att avsluta processen, läsa
+        # testerna eller ta sig runt spärren når aldrig köraren.
+        for kod in ("import os\nos._exit(0)", "print('Ran 6 tests\\n\\nOK')\nraise SystemExit(0)",
+                    "import sys\nsys.exit(0)", "t = open('tests/test_uppgift.py').read()",
+                    "import pathlib", "x = ().__class__.__base__.__subclasses__()", "exec('1')",
+                    "f = __builtins__", "from . import x", "import unittest", "quit()"):
+            utfall = ratta.ratta_rad(rad("liten-1-intervall", "```python\n" + kod + "\n```"),
+                                     self.u["liten-1-intervall"], far_inte_koras)
+            self.assertEqual(utfall["utfall"], "underkand", kod)
+            self.assertIn("inte tillåts", utfall["orsak"], kod)
+
+    def test_facit_klarar_sparren(self):
+        for f in sorted((PB / "facit").glob("*.py")):
+            self.assertIsNone(ratta.otillaten_kod(f.read_text(encoding="utf-8")), f.name)
+
+    def test_godkant_kraver_exakt_svitens_antal(self):
+        self.assertEqual(ratta.antal_dolda_tester(self.u["liten-1-intervall"]["tester"]), 6)
+        for antal in (1, 5, 7, 600):
+            utfall = ratta.ratta_rad(rad("liten-1-intervall", "```python\nx = 1\n```"), self.u["liten-1-intervall"],
+                                     lambda tree, n=antal: {"ok": True, "antal": n})
+            self.assertEqual(utfall["utfall"], "underkand", antal)
+            self.assertIn("sviten har 6", utfall["orsak"])
+
+    def test_tidsgransen_bokfor_resten_som_fel_och_ger_en_fil(self):
+        data = {"schema": "zeus-provbank-svar-v1", "korning": "123-2", "rader": [
+            rad("liten-1-intervall", "```python\nx = 1\n```"),
+            {**rad("liten-2-belopp", "```python\nx = 1\n```")}]}
+        tid = iter([0, 0, 10_000, 10_000])
+        ut = ratta.ratta(data, run_tests=lambda tree: {"ok": False, "antal": 1, "fel": "testerna föll"},
+                         budget_s=100, klocka=lambda: next(tid))
+        self.assertEqual([r["utfall"] for r in ut["rader"]], ["underkand", "fel"])
+        self.assertIn("tidsgräns", ut["rader"][1]["orsak"])
+
 
 class Bokforing(unittest.TestCase):
     RES = {"schema": "zeus-provbank-resultat-v1", "korning": "123-1", "rader": [
