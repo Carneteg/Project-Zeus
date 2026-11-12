@@ -1,8 +1,10 @@
-"""Generate a SELECT-only fixture/mutation test of the actual Cockpit A proposal.
+"""Generate fixtures from the exact reviewed Cockpit A proposal.
 
 No connection, DDL, role switch, real table, selftest or model call is used.
 Run --sql PATH, execute that single SELECT in PostgreSQL, then --check-results
-PATH with the returned JSON rows. This is semantic coverage, not an RLS test.
+PATH with the returned JSON rows. Inspect the generated SQL before execution in
+an isolated database, with a least-privilege role and a read-only transaction.
+The textual checks are not a SQL sandbox. This is not an RLS/deployment test.
 """
 import argparse
 import hashlib
@@ -12,6 +14,9 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "docs/reviews/COCKPIT-A-PLAN-GRINDAR-LASPROV-2026-11-12.sql"
+# Reviewed source, not an arbitrary SELECT supplied by an operator. Any change
+# requires inspection of source/output, a new review and an explicit pin update.
+REVIEWED_SOURCE_SHA256 = "ee9048b5c6f2b855c3faa001c94c78f4334b8878a52f7d28c03d26ec8a2a8a16"
 GRINDS = [
     (0, "Stabilisera: 14 dygn i rad med stabil drift", 14, "dygn"),
     (1, "Första intäkten: första verifierade kronan", 1, "kr"),
@@ -103,6 +108,8 @@ def quote(value):
 
 def fixture_query(source):
     """Replace only input boundaries; keep the actual seven-row SELECT body."""
+    if hashlib.sha256(source.encode("utf-8")).hexdigest() != REVIEWED_SOURCE_SHA256:
+        raise ValueError("Proposal differs from reviewed source; inspect and review before updating the pin")
     replacements = {
         "select * from public.zeus_manad_netto_totalt(24) where hel_manad":
             "select * from fixture_months where hel_manad",
@@ -199,10 +206,11 @@ def main():
     if not args.sql and not args.check_results:
         parser.error("--sql or --check-results is required")
     if args.sql:
-        source = SOURCE.read_text()
+        source = SOURCE.read_text(encoding="utf-8")
         args.sql.write_text(build_sql(source))
-        print("Proposal SHA256:", hashlib.sha256(SOURCE.read_bytes()).hexdigest())
+        print("Proposal SHA256:", hashlib.sha256(source.encode("utf-8")).hexdigest())
         print("Generated SELECT SHA256:", hashlib.sha256(args.sql.read_bytes()).hexdigest())
+        print("Inspect SQL; execute only in an isolated least-privilege read-only transaction. Not a SQL sandbox.")
     if args.check_results:
         check_results(json.loads(args.check_results.read_text()))
 

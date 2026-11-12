@@ -40,7 +40,7 @@ const handelser = [{ tid: T, niva: 'projekt', project_id: U(9), typ: 'byggorder'
 function setup(data, rpcFel = {}, lasFel = []) {
   const noder = new Map(), rpc = [], from = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, onclick: null, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
-  const svar = (rows, error = null) => ({ select() { return this; }, eq() { return this; }, order() { return this; }, limit() { return this; }, in() { return this; }, then(f, r) { return Promise.resolve({ data: error ? null : rows, error }).then(f, r); } });
+  const svar = (rows, error = null) => ({ select() { return this; }, eq() { return this; }, neq(c, v) { rows = rows.filter(r => r[c] !== v); return this; }, order() { return this; }, limit() { return this; }, in() { return this; }, then(f, r) { return Promise.resolve({ data: error ? null : rows, error }).then(f, r); } });
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
     from: (v) => { from.push(v); return svar(data[v] || [], lasFel.includes(v) ? { message: 'nekad källa' } : null); },

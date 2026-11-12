@@ -110,6 +110,22 @@ anslutning eller några databasobjekt. Genererad fråga använder bara VALUES,
 CTE:er och PostgreSQL:s inbyggda funktioner, utan produktionsrelationer,
 egendefinierade DB-funktioner, roller eller sessionsändringar.
 
+Detta gäller den exakt granskade källan med SHA256
+`ee9048b5c6f2b855c3faa001c94c78f4334b8878a52f7d28c03d26ec8a2a8a16`,
+som generatorn nu kräver före omvandling. Textkontrollerna i sig är ingen
+SQL-sandlåda: även en SELECT kan innehålla funktioner med sidoeffekter.
+En ändrad källa kräver ny läsgranskning av både källa och genererad SQL innan
+hashpinnen får ändras. Kontrollera även generatorn; en hashpinne ersätter
+inte kodgranskning eller databasens skydd.
+
+Kör bara den inspekterade fixturen i en isolerad testdatabas med en roll utan
+superuser, BYPASSRLS, DDL-/skrivrättigheter eller åtkomst till produktionsdata.
+Kör inom en uttrycklig READ ONLY-transaktion och avsluta med ROLLBACK.
+READ ONLY ensamt stoppar inte alla sessionssidoeffekter; isolering och
+minsta behörighet behövs också. Använd aldrig ägar-/produktionssessionen för
+att köra SQL från en ändrad PR. Detta är ett krav på ett eventuellt framtida
+omprov, ingen instruktion att skapa en ny provgren eller ändra roller här.
+
 Faktiskt kört i PostgreSQL med fasta förväntade svar: **24/24 fall,
 168/168 grindrader**. Fallen täcker tomt underlag,13/14/15dygn, verifierad/
 overifierad/negativ intäkt, exakt tröskel och ett öre under5000/25000/50000/
@@ -213,6 +229,29 @@ Efter mainsynken passerade 85 klientprov, 144 Pythonprov och Chromiumresan
 med simulerad Supabase. Dessa lokala källor omfattar ingen riktig ägarsession
 eller produktionsacceptans. Efter ändringen av den fasta meningen passerade
 åter 85 klientprov och Chromiumresan. Sluthead och CI redovisas på PR:en.
+
+## Granskningsfynd rättade, pass55
+
+Qodo6816665804:s Medium var reproducerbart: den gamla generatorn accepterade
+`pg_catalog.set_config(...)` i den behållna SELECT-kroppen. Reproduktionen
+genererade bara text och körde ingen SQL. Generatorn kräver nu det exakta
+granskade källfingeravtrycket före omvandling, och instruktionen ovan kräver
+inspektion, isolerad testdatabas, minsta behörighet och READ ONLY/ROLLBACK.
+Det är inte ett påstående att textkontroller eller hashpinnen är en sandlåda.
+
+Fem automatiska regressionsprov bevarar det granskade resultatet och nekar
+ändrad semantik, extrasats och funktionsanrop för sessionsinställningar,
+notifiering och advisory-lås. Nekad indata får inte skriva över en tidigare
+inspekterad utdatafil. Proven föll före rättningen och är gröna efter den.
+Källans SHA256 är fortsatt ee9048b5…a8a16 och genererad SQL är byteidentisk,
+SHA256 21a8dde2…b6835; inga nya PostgreSQL-/RLS-/driftprov påstås.
+
+Geminis Medium4547156059 är också rättat: vymockens `neq` finns nu och
+filtrerar faktiskt rader, i stället för att bara vara en tom kedjemetod.
+Ingen runtimekod ändras av dessa två provrättningar. Main82d163ca är intagen;
+85 klientprov, 149 Pythonprov inklusive de fem nya samt Chromiumresan
+passerar på de nya källorna. CI och slutgranskning måste gälla nya headet,
+inte #751:s tidigare gröna dd2a2dc.
 
 ## Underlag i den befintliga molnmiljön
 
