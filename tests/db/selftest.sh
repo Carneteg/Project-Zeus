@@ -262,6 +262,7 @@ m294=""
 m295=""
 m297=""
 m299=""
+m302=""
 m303=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
@@ -276,6 +277,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "295_startvag_las.sql" ]; then m295="$f"; continue; fi
   if [ "$(basename "$f")" = "297_sjalvtest_294_efter_295.sql" ]; then m297="$f"; continue; fi
   if [ "$(basename "$f")" = "299_molnet_pa.sql" ]; then m299="$f"; continue; fi
+  if [ "$(basename "$f")" = "302_las_vantar_kort.sql" ]; then m302="$f"; continue; fi
   # 303 (leverantörsborttaget, #516) lappar 276:s zeus_selftest_modellval_anropbar och körs i drift efter 301;
   # den prövas därför sist, efter 276 och efter 301:s prov (se slutet).
   if [ "$(basename "$f")" = "303_leverantorsborttag_516.sql" ]; then m303="$f"; continue; fi
@@ -663,6 +665,20 @@ if [ -n "$m299" ]; then
            echo "rollback;"; } | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB") || { echo "prov 299 misslyckades" >&2; exit 1; }
   printf '%s\n' "$u299" | grep -q '^st299:2/2$' || { echo "prov 299: $u299" >&2; exit 1; }
   echo "prov 299: 2/2"
+fi
+#302 (tabellåsen i 226:s självtest och i den bundna nyckelläsningen väntar högst 3 s) ändrar 279:s och 280:s
+#funktioner och körs därför efter dem, som i drift. Definitionerna före 302 läses av för återställningsprovet nedan.
+#279:s låsprov körs igen mot den ändrade funktionen: aktiveringsspärren och 36/36 ska stå sig.
+if [ -n "$m302" ]; then
+  fore302() { psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -c "select md5(pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') || p.proowner::regrole::text) from pg_proc p where p.oid = '$1'::regprocedure"; }
+  fore302_226=$(fore302 'zeus_selftest_utforska_226()')
+  fore302_key=$(fore302 'zeus_edge_read_secret_bunden(text,text,uuid,timestamptz)')
+  applicera "$m302"
+  sh "$DIR/locks_279.sh" "$DB"
+  # Väntan på tabellåsen med en annan session som håller autovacuums låsläge, återställningen och spärren, i en
+  # kastbar kopia. Här, innan 167/170 lägger beständiga fixturer (aktiva workers, ett taget uppdrag) som gör att
+  # 226:s självtest vägrar köra utanför ett lugnt underhållsfönster.
+  ZEUS_TEST_DB="$DB" FORE302_226="$fore302_226" FORE302_KEY="$fore302_key" sh "$DIR/las_vantar_kort_302.sh"
 fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
