@@ -460,6 +460,8 @@ class CockpitLive(unittest.TestCase):
         p.clock.install()
         p.goto(HEM)
         p.wait_for_selector('#ckSkal')
+        # 12 november: händelserna finns kvar i en hopfälld fördjupning.
+        p.locator('.fk-arbete > summary').first.click()
         def ny_loggrad(nummer):
             p.evaluate("""n => { const D=window.__ckD, tid=new Date().toISOString();
                 D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log.find(r=>r.provider==='anthropic'),
@@ -487,6 +489,7 @@ class CockpitLive(unittest.TestCase):
                         'opt-in ger ingen rörelse utanför cockpit')
         p.reload()
         p.wait_for_selector('#ckSkal.ck-motion-optin')
+        p.locator('.fk-arbete > summary').first.click()
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true',
                          'ägarens på-val sparas över omladdning även med reduced-motion')
         p.wait_for_function("() => getComputedStyle(document.querySelector('.hub .kropp')).animationName !== 'none'")
@@ -791,6 +794,13 @@ class CockpitLive(unittest.TestCase):
                 self.assertEqual(p.evaluate("() => (window.__ckRpc||[]).filter(([n])=>n==='zeus_agarbeslut_svara').length"), 0)
                 self.assertLessEqual(p.evaluate('() => document.documentElement.scrollWidth'), width+1)
                 self.assertEqual(fel, [])
+
+
+def load_tests(loader, tests, pattern):
+    # Samma befintliga CI-steg kör även ägarens nya navigations-/inställningsresa.
+    from tests import test_forenklad_brygga
+    tests.addTests(loader.loadTestsFromModule(test_forenklad_brygga))
+    return tests
 
 
 if __name__ == "__main__":
