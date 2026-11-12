@@ -62,7 +62,10 @@ async function main(){
   const f=setup({state:ok});await f.run('loadKeys(true)');assert(f.node('keySave').disabled,'ett okänt id underkänns fortfarande');
   // Den byggda sidan bär inga val och ingen inbäddad katalog med de borttagna (Qodo på #745): den gamla kopian
   // PROVIDER_CONTRACT är borttagen, och rullgardinen i layouten har bara dagens typer.
-  const valet=html.slice(html.indexOf('id="keyProvider"'),html.indexOf('</select>',html.indexOf('id="keyProvider"')));
+  const start=html.indexOf('id="keyProvider"'),slut=html.indexOf('</select>',start);
+  assert(start>=0&&slut>start,'rullgardinen keyProvider finns i den byggda sidan');
+  const valet=html.slice(start,slut);
+  assert(valet.includes('value="anthropic"'),'rullgardinen har dagens typer');
   for(const id of ['deepinfra','nebius','composio','glasser','qodo'])assert(!valet.includes('value="'+id+'"'),id+' finns inte i den byggda rullgardinen');
   assert(!html.includes('const PROVIDER_CONTRACT='),'ingen inbäddad leverantörskatalog utanför kontrakten');
   console.log('PASS 303: borttagna leverantörer i svaret låser inte nyckelsidan och går inte att välja eller spara');}
