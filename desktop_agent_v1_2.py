@@ -1667,6 +1667,38 @@ def _is_baseline_goal(goal):
     return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\]", goal))
 
 
+# Baslinjens rapport lämnas som strukturerad utdata (output_config.format) i stället för som ett
+# finish_task-anrop. Med tool_choice auto svarade Sonnet 5.5 med rapporten som text (2026-11-12,
+# omgång 7 och 8), och tvingat verktyg ger HTTP 400 på Sonnet 5.5, Opus 5.5 och Fable 5.1/5.2.
+# Schemat är exakt finish_task:s indata, så rapporten går samma väg som förut: radtak,
+# verify_completion och sparande.
+BASELINE_FORMAT = {"type": "json_schema", "schema": {
+    "type": "object",
+    "properties": {"summary": {"type": "string"}},
+    "required": ["summary"],
+    "additionalProperties": False,
+}}
+
+
+def _baseline_finish_call(content):
+    """Den strukturerade baslinjerapporten som ett finish_task-anrop, eller None när svaret
+    inte är exakt ett JSON-objekt med en icke-tom summary (då stoppar loopen som förut)."""
+    text = "\n".join(getattr(b, "text", "") for b in content
+                     if getattr(b, "type", None) == "text").strip()
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict) or set(data) != {"summary"}:
+        return None
+    summary = data["summary"]
+    if not isinstance(summary, str) or not summary.strip():
+        return None
+    return type("BaselineFinish", (), {"type": "tool_use", "name": "finish_task",
+                                        "id": "baseline-structured-output",
+                                        "input": {"summary": summary}})()
+
+
 def _request_output_config(goal):
     # Preserve explicit run/environment choices. Frozen baseline reports use
     # low effort by default instead of leaving it to the provider's high default.
@@ -1733,14 +1765,17 @@ def ask_agent(goal, history, task_state):
     if effort:
         request["output_config"] = effort
 
-    # Baselines expose only the report submission tool. Keep the same auto
-    # choice used by ordinary tasks: the live provider rejected named forced
-    # choice (HTTP 400, request_cause=tool_choice_invalid). A reply without
-    # finish_task stops below; it is never accepted or automatically retried.
+    # Baselines return the report as structured output (BASELINE_FORMAT): no
+    # tools, no tool_choice. Named forced choice is rejected (HTTP 400,
+    # request_cause=tool_choice_invalid), and with auto the model sometimes
+    # answered with the report as plain text. A reply that is not exactly the
+    # schema's object stops below; it is never accepted or automatically retried.
     if _is_baseline_goal(goal):
-        request["tools"] = [t for t in request["tools"] if t["name"] == "finish_task"]
+        del request["tools"]
+        del request["tool_choice"]
+        request["output_config"] = {**(request.get("output_config") or {}), "format": BASELINE_FORMAT}
         request["system"].append({"type": "text", "text": (
-            "Baslinjerapport: lämna ett enda finish_task-anrop. Hela summary, "
+            "Baslinjerapport: svara med ett enda JSON-objekt med fältet summary. Hela summary, "
             "inklusive JSON, ska rymmas inom 12 000 tecken. Behåll alla obligatoriska "
             "fält och deras schema; använd korta texter, ett kort ordagrant citat "
             "per påstående och minsta tillåtna antal poster per lista. Behåll exakt "
@@ -2273,6 +2308,10 @@ def _run_agent(
             }
 
         calls = [b for b in response.content if b.type == "tool_use"]
+        if not calls and _is_baseline_goal(goal):
+            finish = _baseline_finish_call(response.content)
+            if finish is not None:
+                calls = [finish]
 
         if not calls:
             text = "\n".join(
