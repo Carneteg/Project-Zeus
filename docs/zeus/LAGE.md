@@ -1,5 +1,36 @@
 # Läget och planen för Zeus
 
+## Kvittosynk — 2026-11-12 15:28 UTC
+
+Källor: main `7558ee5e`, faktisk GitHub-CI, skrivskyddad DB-läsning och
+[#143/6827366202](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6827366202).
+Detta ersätter vänteläget för Cockpit A i avstämningen 09:33 nedan. Äldre
+daterade kvitton bevaras som historik.
+
+- **Cockpit A, #751, levererad:** squash-mergad som `7558ee5eb17770a558e48d5bf858e649e72c32fb`
+  15:06:44 UTC enligt Tobias order. Faktisk Claude-kvittens på sluthead
+  `206cce23fca2ec38c5d40d1782fbba07cbae2c16`: [6826748055](https://github.com/Carneteg/Project-Zeus/pull/751#issuecomment-6826748055).
+  [PR-CI 43240078711](https://github.com/Carneteg/Project-Zeus/actions/runs/43240078711)
+  har fyra gröna kodjobb, kvalitet och båda publish-jobben gröna. Main-trädet
+  är byteidentiskt med kandidaten. Även separat [main-CI 43244253685](https://github.com/Carneteg/Project-Zeus/actions/runs/43244253685)
+  har nu fyra gröna kodjobb; PR-kvittot har inte återanvänts som main-kvitto.
+- **Publicering och kvarvarande acceptans:** Vercels GitHub-status på
+  `7558ee5e` säger att sites-admin-publiceringen är klar; admin/ship ignorerades.
+  Full produktions-HTTP-/ägaracceptans är okänd: molnets proxy nekade CONNECT
+  med 403, och Vercel-API-läsningen nekades separat. Auditens backend-timeout
+  återstår separat. B/C ligger kvar efter A i idékön; D/E har andra ägare.
+- **Faktisk tillsyn:** DB-synk 15:17:45 UTC. Senaste schemalagda koordinator
+  var 09:41 UTC och agentaktivitet 07:43 UTC; båda är försenade vid läsningen.
+  Samordningsautomationens faktiska run_details saknas fortfarande. Dagliga
+  rapporten har däremot ett completed-run och auditkvitto från 11 november
+  17:03 UTC; leveransstatus är okänd. Inga scheman ändrades i detta pass.
+- **Natt och modellkort:** senaste nattkörning för jobb 3 är 51723, failed
+  02:17 UTC med timeout; ingen omkörning här. Opus/Sonnet är registrerade
+  available, Kimi/Fable unavailable och provbankens Gemini reconcile vid
+  SELECT-läsningen. Äldre modellnoteringar nedan är daterade observationer.
+  Totaltaket är återläst som 5000 kr. Codex startade inga modellprov eller
+  reservationer; chatt-, CI- och granskningskostnad är okänd.
+
 ## Aktuell avstämning — 2026-11-12 09:33 UTC
 
 Källa: aktuell main `e0dfc3df`, färsk migrationsledger och #143. De äldre
