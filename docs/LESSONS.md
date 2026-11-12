@@ -828,6 +828,13 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
 
 ## Cockpitens samstämmighet (2026-11-07, Codex)
 
+- 2026-11-11, importer och idékort: 237 skapar en godkänd importidé med
+  project_id och kortets problem/import.repo, inte de åtta idéfälten. Läs
+  importer som projekt i Portfölj. Avgränsa idétrattens/Mottagets frågor före
+  validering, limit och exakt sidräkning; hitta inte på saknade idéfält eller
+  gör kontraktet svagare. Prova en blandad lista med riktig importform och
+  kontrollera också att ett trasigt vanligt idékort fortfarande ger källfel.
+  Källa: #143/6805103413 och 6805404969, 237:s zeus_projekt_importera.
 - Beräkna faktisk aktivitet per unikt uppdrag en gång och återanvänd objekten i
   karta, centrum och kort. Leverantör, modell, projekt och molnkörning är olika
   dimensioner, inte olika uppdrag. En global worker-puls är inte uppdragsbevis.
@@ -1012,3 +1019,14 @@ fullständigt jämförda CREATE OR REPLACE-kroppar. Märk separat vad som bara h
 markör-/fingeravtrycksbevis; identiska kroppar i228/230 bevisar inte vilken
 fil som installerades.245:s korta253-omslag är inte hela självtestet; jämför
 också fore253-kroppen, som matchar252, innan någon testförlust påstås.
+
+2026-11-12, Cockpit A (Codex): heltabells-SELECT=false bevisar inte att en
+security_invoker-vy saknar läsrätt. Kontrollera SELECT på varje refererad
+kolumn samt funktions- och RLS-beroenden. I zeus_secrets är metadatakolumnerna
+läsbara medan vault_secret_id förblir nekad. Pass49:s motsatta grundorsak
+återtogs i #143/6811800152. Native-läsning är inte ägarens HTTP-kvitto.
+Pass51 hittade befintlig autentiserad GET500/57014 efter8098ms och
+tidsmatchande PostgREST-stack i månadsmätningen, samt senare GET200.
+Läs faktiska loggar med query_logs innan en ny behörighetsväg föreslås;
+avbrottsstället bevisar inte en enskild funktions hela körtid. Se
+[läsprovet](reviews/COCKPIT-A-LASPROV-2026-11-12.md).

@@ -160,7 +160,9 @@ const MOTTAGET_UNDERLAG={analyseras:'Underlaget analyseras',ofullstandigt:'Under
 async function lasMottaget(){
  const ut={rader:[],fel:[],partiell:false};
  const [ideer,underlag]=await Promise.all([
-  lasVy('zeus_ide_status',IDE_V3.rad,q=>q.order('created_at',{ascending:false}).limit(MOTTAGET_MAX)).catch(()=>null),
+  // 237:s importer är redan projekt och har ett annat kortformat. De läses i Portfölj,
+  // inte som nya idékort. Avgränsa före kontraktsvalidering och radgräns.
+  lasVy('zeus_ide_status',IDE_V3.rad,q=>q.neq('kalla','import').order('created_at',{ascending:false}).limit(MOTTAGET_MAX)).catch(()=>null),
   lasVy('zeus_ide_underlag_status',IDE_V3.underlag,q=>q.order('created_at',{ascending:false}).limit(MOTTAGET_MAX)).catch(()=>null)]);
  // Fler rader än gränsen: listan är ofullständig och talet ett minimum.
  ut.partiell=(ideer||[]).length>=MOTTAGET_MAX||(underlag||[]).length>=MOTTAGET_MAX;
