@@ -11,15 +11,17 @@ declare
   v_key text := pg_get_functiondef('zeus_edge_read_secret_bunden(text,text,uuid,timestamptz)'::regprocedure);
   v_226_gammal text := $ankare$    lock table agent_workers in share mode nowait;
 $ankare$;
-  v_226_ny text := $ny$    -- 302: tabellåset väntar högst 3 s i stället för NOWAIT. Autovacuum/autoanalyze håller SHARE UPDATE
-    -- EXCLUSIVE på agent_workers i några millisekunder; med NOWAIT blev självtestet då falskt rött. En väntande
-    -- process ber autovacuum avbryta efter deadlock_timeout (1 s som standard), därför 3 s. Hinner låset inte
-    -- tas blir det ett lock_timeout-fel och raden uppställning som förut. lock_timeout sätts tillbaka direkt
-    -- efter låset. Radlåsen nedan väntar inte (NOWAIT).
+  v_226_ny text := $ny$    -- 302: tabellåset väntar högst 3 s i stället för NOWAIT, eller kortare om anroparen redan har en kortare
+    -- lock_timeout (0 = obegränsat ger 3 s). Autovacuum/autoanalyze håller SHARE UPDATE EXCLUSIVE på
+    -- agent_workers i några millisekunder; med NOWAIT blev självtestet då falskt rött. En väntande process ber
+    -- autovacuum avbryta efter deadlock_timeout (1 s som standard), därför 3 s. Hinner låset inte tas blir det
+    -- ett lock_timeout-fel och raden uppställning som förut. lock_timeout sätts tillbaka direkt efter låset.
+    -- Radlåsen nedan väntar inte (NOWAIT).
     declare
       v_lt302 text := current_setting('lock_timeout');
+      v_ms302 bigint := (select s.setting::bigint from pg_settings s where s.name = 'lock_timeout');
     begin
-      perform set_config('lock_timeout', '3s', true);
+      perform set_config('lock_timeout', case when v_ms302 > 0 and v_ms302 < 3000 then v_lt302 else '3s' end, true);
       lock table agent_workers in share mode;
       perform set_config('lock_timeout', v_lt302, true);
     end;
@@ -38,12 +40,15 @@ $ankare$;
   -- first). Why wait at all: autovacuum/autoanalyze hold SHARE
   -- UPDATE EXCLUSIVE for milliseconds, and NOWAIT refused the read then. A
   -- waiter asks autovacuum to cancel after deadlock_timeout (1 s by default),
-  -- hence 3 s. lock_timeout is restored right after the lock. The row lock
-  -- below still never waits (NOWAIT).
+  -- hence 3 s. A caller's shorter nonzero lock_timeout is kept (0 = unlimited
+  -- gives 3 s), so this never weakens a caller's limit. lock_timeout is
+  -- restored right after the lock. The row lock below still never waits
+  -- (NOWAIT).
   declare
     v_lt302 text := current_setting('lock_timeout');
+    v_ms302 bigint := (select s.setting::bigint from pg_settings s where s.name = 'lock_timeout');
   begin
-    perform set_config('lock_timeout', '3s', true);
+    perform set_config('lock_timeout', case when v_ms302 > 0 and v_ms302 < 3000 then v_lt302 else '3s' end, true);
     lock table public.zeus_secrets in share mode;
     perform set_config('lock_timeout', v_lt302, true);
   end;
