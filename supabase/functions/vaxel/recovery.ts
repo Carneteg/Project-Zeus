@@ -115,11 +115,14 @@ export function probeCapabilityOK(claim: RecoveryClaim, content: unknown): boole
 const KANDA_STOPP = new Set(["end_turn", "tool_use", "max_tokens", "stop_sequence", "refusal", "pause_turn"]);
 export const probeStopp = (r: unknown): string => typeof r === "string" && KANDA_STOPP.has(r) ? r : r == null ? "inget" : "annat";
 
+const KANDA_BLOCK = new Set(["text", "tool_use", "thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result", "image", "document"]);
+
 /** Svarets form för loggen när ett kontrollprov underkänns: bara blocktyper och verktygsnamn, aldrig innehåll. */
 export function probeForm(content: unknown): string {
   if (!Array.isArray(content)) return "ingen-lista";
   return content.map(b => {
-    const typ = String(blockTyp(b) ?? "?").replace(/[^a-z_]/g, "").slice(0, 24) || "?";
+    const t = blockTyp(b);
+    const typ = typeof t === "string" && KANDA_BLOCK.has(t) ? t : "annat";
     if (typ !== "tool_use") return typ;
     const namn = String((b as {name?: unknown}).name ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
     return `${typ}(${namn === "recovery_echo" ? namn : "annat"})`;
