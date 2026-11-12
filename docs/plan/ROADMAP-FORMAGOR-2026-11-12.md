@@ -202,7 +202,7 @@ Den största risken är att planen ökar bruset i stället för att minska det. 
 
 | Risk | Varför den är verklig | Motåtgärd i planen |
 | --- | --- | --- |
-| Mer brus i Kommandobryggan | Du klagade på just det i dag. Planen lägger till kort. | Varje kort ersätter något. Grinden i steg 3 mäter om du faktiskt hittar svaret på en minut. |
+| Mer brus i Kommandobryggan | Du klagade på just det i dag. Planen lägger till kort. | Varje kort ersätter något. Grinden i steg 2 mäter om du faktiskt hittar svaret på en minut. |
 | Stoppfönstret blir ett tyst ja | Tittar du inte går saker ut ändå. | Ja varje gång först. Fönster förtjänas per kategori och tas tillbaka vid första stopp. |
 | Bredd före bevis | Ingen kapacitet är verifierad i drift, och planen talar om sju förmågor. | Ett projekt hela vägen i steg 5 innan en andra produkttyp. |
 | Supporten skadar förtroende | En AI svarar kunder i bolagets namn, och återbetalningar väntar på dig. | Bara mallsvar inom mandat. Allt annat till dig. |
@@ -219,7 +219,7 @@ Tre saker stämmer inte med varandra och bör rättas oavsett den här planen.
 ## Öppna frågor
 
 1. Ja varje gång för allt utåt i första projektet, med stoppfönster som förtjänas per kategori? Jag rekommenderar det.
-2. Vilket projekt ska gå hela vägen i steg 5? Det måste vara ett som tar betalt, annars prövas inte betalning, leverans och återbetalning.
+2. Vilket projekt ska gå hela vägen till steg 5? Det måste vara ett som tar betalt, annars prövas inte betalning, leverans och återbetalning i steg 4.
 3. Får Zeus skicka mallsvar till kunder när kategorin har förtjänat stoppfönster, eller ska varje kundsvar alltid ha ditt ja?
 4. Vem bygger: Claude Code eller Codex? Det är ditt val enligt `ROLLER.md`, och den andra granskar.
 5. Ska utkastet in på idékön som nästa punkt, efter Cockpit A–C?
