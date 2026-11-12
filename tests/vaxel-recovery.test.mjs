@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK, probeForm, probeStopp} from '../supabase/functions/vaxel/recovery.ts';
+import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK, probeForm, probeStopp, PROBE_MAX_TOKENS} from '../supabase/functions/vaxel/recovery.ts';
 let handler;
 globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
@@ -17,7 +17,7 @@ test('provider time is evidence without double margin; missing/invalid stays unk
 });
 test('synthetic relevant capability must return exact nonce and correct tool',()=>{
   const c={...claim,capability:'tools'},r=probeRequest(c);
-  assert.equal(r.request.max_tokens,96);assert.equal(r.task_id,undefined);
+  assert.equal(PROBE_MAX_TOKENS,1000);assert.equal(r.request.max_tokens,1000);assert.equal(probeRequest(claim).request.max_tokens,1000);assert.equal(r.task_id,undefined);
   assert.ok(probeCapabilityOK(c,[{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]));
   // Inget tvingat verktyg: Opus 5.5, Sonnet 5.5 och Fable 5.1/5.2 avvisar tool_choice tool/any med 400.
   assert.deepEqual(r.request.tool_choice,{type:'auto',disable_parallel_tool_use:true});
@@ -45,7 +45,7 @@ test('synthetic relevant capability must return exact nonce and correct tool',()
   assert.equal(probeStopp('tool_use'),'tool_use');assert.equal(probeStopp('hemlig prompttext'),'annat');assert.equal(probeStopp(null),'inget');
 });
 for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified','locked-quota-fallback','locked-already-unavailable','locked-uncertain','other-operation-uncertain','standalone-uncertain','gate-unavailable','gate-read-failed','pause-before-reserve','pause-before-transport',
-  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-thinking-success','probe-bad-request','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','report-failed']) {
+  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-thinking-success','probe-bad-request','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','probe-reservation-refused','report-failed']) {
   test(`actual Edge recovery: ${scenario}`,async()=>{
     const probe=scenario.startsWith('probe'),locked=scenario.startsWith('locked');let providerCalls=0,gates=0,consumes=0;const rows=[],reports=[],completed=[],sent=[],transfers=[],aborted=[];
     globalThis.fetch=async(url,init={})=>{
@@ -79,6 +79,7 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
       }
       if(path==='zeus_modellanslutning_slutfor'){completed.push(b);return Response.json({available:b.p_capability_ok});}
       if(path==='zeus_vaxel_log'){
+        if(init.method==='POST'&&scenario==='probe-reservation-refused')return Response.json({message:'zeus_spärr: budget_spärr: arbetsytans budget räcker inte'},{status:400});
         if(init.method==='POST'){const row={...b,id:`log-${rows.length}`,status:b.status??'reserverad'};rows.push(row);return Response.json([row]);}
         if(init.method==='PATCH'){Object.assign(rows.find(x=>'eq.'+x.id===u.searchParams.get('id')),b);return new Response(null,{status:204});}
       }
@@ -100,6 +101,10 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
     } else if(['probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late'].includes(scenario)){
       assert.equal(res.status,409,body);assert.equal(providerCalls,0);assert.equal(consumes,0);assert.equal(aborted.length,1);
       if(scenario==='probe-route-removed-late')assert.equal(rows[0].kostnad_sek,0);
+    } else if(scenario==='probe-reservation-refused'){
+      // Reservationen nekas före leverantören: provet avbryts som oskickat, exakt en gång, och inget anrop görs.
+      assert.notEqual(res.status,200,body);assert.equal(providerCalls,0);assert.equal(consumes,0);assert.equal(rows.length,0);
+      assert.equal(aborted.length,1);assert.equal(aborted[0].p_reason,'reservation_refused_before_transport');assert.equal(completed.length,0);
     } else if(scenario==='locked-quota-fallback'||scenario==='locked-already-unavailable'){
       assert.equal(res.status,200,body);assert.equal(providerCalls,scenario==='locked-quota-fallback'?2:1);assert.equal(transfers.length,1);
       assert.equal(transfers[0].p_task,id);assert.equal(transfers[0].p_klass,'koda-liten');assert.equal(rows.at(-1).task_id,id);
