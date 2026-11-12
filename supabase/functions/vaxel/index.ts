@@ -644,6 +644,10 @@ Deno.serve(async (req: Request) => {
         const fel = mapDbError(String((e as Error).message));
         const orsak = research ? null : budgetSkip(fel, route);
         if (orsak) { await skip(route, steg, orsak); continue; }
+        // Kontrollprovet: reservationen nekades (budget eller annan spärr) innan någon leverantör anropades. Provet
+        // avbryts som oskickat, annars löper leasen ut till reconcile och kräver ägarens avstämning. SQL avgör ur
+        // loggen; ett osäkert läge (raden finns ändå) förblir låst.
+        if (recoveryProbe && anropId === null) await abortUnsentProbe("reservation_refused_before_transport");
         return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
       }
 
