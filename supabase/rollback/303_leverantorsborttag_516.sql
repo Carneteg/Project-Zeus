@@ -6,6 +6,8 @@
 -- ('återaktiverad', 'återställning 303'); loggen ändras aldrig bakåt, så 303:s 'inaktiverad'-rader står kvar.
 -- Vault-hemligheterna rördes aldrig, så nycklarna lever igen. Spärrarna får tillbaka 225:s fulla listor (validerade),
 -- med qodo.
+-- Arbetsytornas hela listor över tillåtna leverantörer och hela routingens ordning skrivs över med kopians läge,
+-- så en ändring av dem som gjorts efter 303 tas också bort och får göras om efter återställningen.
 -- Kräver att kopian finns; annars stoppas allt utan ändring. Ingen transaktionskontroll i filen: grinden kör den
 -- i en transaktion.
 do $rollback303$

@@ -60,6 +60,11 @@ async function main(){
   // Ett id som inget kontrakt känner till låser fortfarande sidan (kontrollen är inte avslagen).
   const ok=clone(st);ok.providers.push({...ok.providers[0],id:'okand_leverantor'});
   const f=setup({state:ok});await f.run('loadKeys(true)');assert(f.node('keySave').disabled,'ett okänt id underkänns fortfarande');
+  // Den byggda sidan bär inga val och ingen inbäddad katalog med de borttagna (Qodo på #745): den gamla kopian
+  // PROVIDER_CONTRACT är borttagen, och rullgardinen i layouten har bara dagens typer.
+  const valet=html.slice(html.indexOf('id="keyProvider"'),html.indexOf('</select>',html.indexOf('id="keyProvider"')));
+  for(const id of ['deepinfra','nebius','composio','glasser','qodo'])assert(!valet.includes('value="'+id+'"'),id+' finns inte i den byggda rullgardinen');
+  assert(!html.includes('const PROVIDER_CONTRACT='),'ingen inbäddad leverantörskatalog utanför kontrakten');
   console.log('PASS 303: borttagna leverantörer i svaret låser inte nyckelsidan och går inte att välja eller spara');}
  let a=setup();await a.run('loadKeys(true)');assert(!a.node('keySave').disabled);assert(a.node('keyList').innerHTML.includes('••••1234'));assert(a.node('keyList').innerHTML.includes('Väntar på budget'));assert(a.node('keyProvider').innerHTML.includes('gemini_vertex_eu'));assert(!a.node('keyProvider').innerHTML.includes('value="gemini"'));console.log('PASS v2 metadata, exact providers, last4 and budget status');
  for(const [name,changed,versions] of [
