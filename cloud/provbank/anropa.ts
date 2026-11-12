@@ -7,8 +7,10 @@
 //   * Kandidaterna och vilka leverantörer Växeln har kod för kommer från databasen, inte härifrån.
 //   * Före varje anrop sätts testarbetsytans modellås (zeus_provbank_las). Svarar Växeln med en annan
 //     modell än den låsta räknas anropet som fel, aldrig som den modellens svar.
-//   * Inga omförsök. Ett osäkert anrop (tidsgräns, nätfel, 5xx) kan ha kostat pengar: då stoppas hela
-//     körningen, och resten av matrisen bokförs som ej prövad.
+//   * Inga omförsök. Ett osäkert anrop (tidsgräns, nätfel, 5xx, svar utan kostnad) kan ha kostat pengar: då
+//     prövas den leverantören inte mer i körningen, och dess resterande par bokförs som ej prövade. Andra
+//     leverantörer prövas vidare. Ger tre leverantörer osäkra anrop är felet troligen gemensamt (Växeln eller
+//     nätet), och då stoppas hela körningen. Ett osäkert anrops reservation räknas mot databasens budget.
 //   * Taket räknas på Växelns egen kostnad per anrop. Det hårda taket är testarbetsytans budget i databasen.
 import { runPaperclipEvalMatrix } from "./kernel.ts";
 
@@ -18,6 +20,8 @@ export const KLASSER = ["koda-liten", "koda-stor"] as const;
 export const MAX_TOKENS: Record<string, number> = { "koda-liten": 2000, "koda-stor": 4000 };
 export const MAX_SVAR_TECKEN = 200_000;
 const ANROP_TIMEOUT_MS = 180_000;
+/** Så många leverantörer med osäkra anrop stoppar hela körningen (felet är då troligen gemensamt). */
+export const MAX_OSAKRA_LEVERANTORER = 3;
 const NAMN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,119}$/;
 
 export type Uppgift = { id: string; klass: string; prompt: string };
@@ -77,6 +81,14 @@ export async function kor(opts: { key: string; korning: string; takSek: number; 
   const ut: Svarsfil = { schema: "zeus-provbank-svar-v1", korning: opts.korning, tak_sek: opts.takSek, forbrukat_sek: 0,
     stoppad: null, rader: [] };
   let anrop = 0;
+  // Leverantörer som gav ett osäkert anrop, med orsaken. De prövas inte mer i körningen.
+  const osakra = new Map<string, string>();
+  const osaker = (k: Kandidat, orsak: string) => {
+    if (!osakra.has(k.provider)) osakra.set(k.provider, `${k.provider} gav ett osäkert anrop (${orsak})`);
+    if (osakra.size >= MAX_OSAKRA_LEVERANTORER) {
+      ut.stoppad ??= `${osakra.size} leverantörer gav osäkra anrop (${[...osakra.keys()].join(", ")})`;
+    }
+  };
   const fel = (u: Uppgift, k: Kandidat, orsak: string, anropId: string | null = null, provad = false): Rad => ({
     uppgift: u.id, klass: u.klass, provider: k.provider, model: k.model, status: "fel", text: null, kostnad_sek: 0,
     anrop_id: anropId, fel: orsak.slice(0, 200), provad });
@@ -112,6 +124,8 @@ export async function kor(opts: { key: string; korning: string; takSek: number; 
         execute: async ({ scenario, candidate }) => spara(await (async (): Promise<Rad> => {
           const u = scenario.input, k = candidate.config;
           if (ut.stoppad) return fel(u, k, "ej prövad: " + ut.stoppad);
+          const levStopp = osakra.get(k.provider);
+          if (levStopp) return fel(u, k, "ej prövad: " + levStopp);
           if (ut.forbrukat_sek >= opts.takSek) return fel(u, k, "ej prövad: taket nåddes");
           if (opts.max !== undefined && anrop >= opts.max) return fel(u, k, "ej prövad: körningen var begränsad");
           try {
@@ -130,19 +144,19 @@ export async function kor(opts: { key: string; korning: string; takSek: number; 
                 idempotency_key: `provbank:${opts.korning}:${u.id}:${kid(k)}`,
                 request: { max_tokens: MAX_TOKENS[klass], messages: [{ role: "user", content: u.prompt }] } }) });
           } catch {
-            ut.stoppad = "ett anrop blev osäkert (tidsgräns eller nätfel)";
+            osaker(k, "tidsgräns eller nätfel");
             return fel(u, k, "osäkert anrop: inget svar inom tidsgränsen", null, true);
           }
           let body: Record<string, unknown> | null = null;
           try { body = await res.json(); } catch { body = null; }
           const anropId = body && typeof body.anrop_id === "string" ? body.anrop_id : null;
           if (res.status !== 200 || !body) {
-            if (res.status >= 500 || !body) ut.stoppad = `ett anrop blev osäkert (HTTP ${res.status})`;
+            if (res.status >= 500 || !body) osaker(k, `HTTP ${res.status}`);
             return fel(u, k, `Växeln svarade ${res.status}: ${body && typeof body.fel === "string" ? body.fel : "okänt fel"}`, anropId, true);
           }
           const kostnad = typeof body.kostnad_sek === "number" && Number.isFinite(body.kostnad_sek) && body.kostnad_sek >= 0
             ? body.kostnad_sek : null;
-          if (kostnad === null) { ut.stoppad = "ett svar saknade kostnad"; return fel(u, k, "svaret saknade kostnad", anropId, true); }
+          if (kostnad === null) { osaker(k, "svaret saknade kostnad"); return fel(u, k, "svaret saknade kostnad", anropId, true); }
           ut.forbrukat_sek = Math.round((ut.forbrukat_sek + kostnad) * 10000) / 10000;
           if (body.provider !== k.provider || body.model !== k.model) {
             return { ...fel(u, k, `Växeln svarade med ${String(body.provider)}/${String(body.model)}, inte den låsta modellen`, anropId, true),
