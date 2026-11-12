@@ -74,14 +74,6 @@ WORKFLOWS = {
         "jobs": {"forhandsvisning": {"VERCEL_TOKEN"}},
         "placements": [("forhandsvisning", 6, "VERCEL_TOKEN")],
     },
-    ".github/workflows/zeus-qodo-tester.yml": {
-        # 225/228: Qodo-piloten. QODO_API_KEY bara i Qodo-steget (testa, steg 5, efter grinden QODO_PILOT_ISOLERAD
-        # i steg 0) och i publiceringssteget (publicera, steg 3), där den bara används för att pröva testfilerna mot
-        # nyckeln; jobbet plats har ingen hemlighet. Spärrarna i övrigt: cloud/test_qodo_tester.py.
-        "blob": "d530140bca4c91fd0c945c882dc1c8e64e63c9fb",
-        "jobs": {"testa": {"QODO_API_KEY"}, "publicera": {"QODO_API_KEY"}},
-        "placements": [("testa", 5, "QODO_API_KEY"), ("publicera", 3, "QODO_API_KEY")],
-    },
     ".github/workflows/zeus-drift-godkand.yml": {
         # Tobias 2026-11-06/07: en mergad migration i drift bara med hans ja i supabase/migrations/DRIFT_JA.json, i
         # miljön zeus-drift (bara main, ingen required reviewer; bara SUPABASE_ACCESS_TOKEN), aldrig zeus-cloud. Token bara i körsteget

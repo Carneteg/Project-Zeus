@@ -1,5 +1,32 @@
 # Läget och planen för Zeus
 
+## Molnet är på: 297 och 299 i drift — 2026-11-12
+
+297 och 299 installerades 01:38 CET (zeus-drift-godkand run 43128638660), på
+Tobias ja ("Ja till 297", "Molnet skall slås på"). Självtester i drift:
+`zeus_selftest_startvag_paus_294` 3/3 och `zeus_selftest_molnet_299` 2/2.
+Advisors oförändrade (20/0/157/1).
+
+Avläst 01:39 CET: `exekverare.molnet` är true och `zeus_moln_hinder()` ger
+`korning_pagar`. Den första körningen är Polymorphic omgång 1 (6aa78287), med
+Tobias ja till den betalda körningen. Kvar i kön: omgång 6, systemkartan och
+anslutningskontrollen, en i taget inom taken (moln 100 kr/månad, totalt
+5 000 kr).
+
+Återställning för 295 (om den behövs): `supabase/rollback/295_startvag_las.sql`,
+inte anvisningen i migrationens huvud.
+
+## Qodo borttagen ur repot — 2026-11-12
+
+Tobias: "Qodo skall tas bort". Testpiloten är borta: `zeus-qodo-tester.yml`,
+`cloud/qodo_tester.py`, `cloud/qodo/` och deras prov, posterna i
+hemlighetsinventeringarna och i mergevaktens C-lista.
+
+**Inte gjort, kräver ägaren (GitHub-inställningar):** avinstallera appen
+qodo-code-review, ta bort hemligheten `QODO_API_KEY` i miljön `zeus-cloud` och
+variabeln `QODO_PILOT_ISOLERAD`. Nyckeltypen `qodo` i databasen och
+Kommandobryggan tas bort tillsammans med de andra borttagna leverantörerna (#516).
+
 ## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
 
 Tobias: "lös detta: Samlat slutkvitto och status för 287, 555 och 556".
@@ -87,6 +114,58 @@ Annan driftkörning har installerat285/version20261111154218 och
 Hela lokala Postgreskedjan exit0, Python1209OK(15skipped),113 riktade prov
 gröna. Slut-CI och motpartsgranskning återstår. Ingen270-installation gjord.
 
+## Stoppet för nya funktioner hävt; extern kod införd (punkt 5 och 6) — 2026-11-11
+
+**Ägarbeslut (Tobias i chatten 2026-11-11):** "ok, häv stoppet helt och börja med
+punkt 5 och 6". Stoppet för nya Zeus-funktioner 8–15 november är därmed hävt i
+sin helhet. Det stod inte i repot eller i databasens inställningar, bara i
+analysuppdraget för de externa repona (Drive, `EXTERNA_REPON_UTVARDERING`,
+avsnitt 8) och i chatten; det här stycket är beslutets post. Budgettak, mandat,
+nödstopp, C-listan och driftgrindarna är oförändrade.
+
+Tobias beslutade samtidigt att färdig extern kod ska tas in där den hör hemma i
+stället för att skrivas om. Första delen är införd i denna PR:
+
+- **Punkt 5, tre kontrollskript från ai-orchestrator** (MIT, commit `7622989`):
+  `scripts/prompt_check.py` nekar ett uppdrag utan observerbart klart-tillstånd,
+  utan tidssatt stopp, med en uppmaning att fråga ägaren eller med en
+  läs-först-fil som inte finns. `scripts/done_on_main.py` visar om arbetet redan
+  är gjort på main innan det delas ut igen. `scripts/wall_check.py` söker
+  nyckelformer och listade ord i text som ska publiceras. Zeus-ändringarna är
+  märkta i koden: svenska tids- och frågeord, å/ä/ö, `--shape` och `--added`.
+- **Punkt 6, paperclips kvotläsare i Växeln** (MIT, commit `4529dfb`):
+  `supabase/functions/vaxel/provider_quota_reset.ts` är oförändrad upstreamkod.
+  `recovery.ts` läser som förut `Retry-After` först; saknas den läses
+  leverantörens egen uppgift i feltexten ("resets 2am (UTC)"), men bara om texten
+  bär ett klockslag (am/pm, kolon eller tidszon) och tiden ligger framåt och inom
+  åtta dygn. Databasen (273) är oförändrad.
+
+Återbruket står i `third_party/references/registry.json` som `adopted_code`,
+licenserna i `LICENSES/`. Prov: `tests/test_externa_skript.py` 18/18 och Växelns
+Deno-svit 136/136 (fem nya prov).
+
+**Tillägg samma dag (Tobias: "Driftsätt växeln. Ändra kontraktet. Inför omförsök
+kravet"):**
+
+- **Omförsök på samma väg, inom regeln om två leverantörsanrop.** En 429 som är
+  en taktgräns (inte slut på saldo eller kvot) och som bär `Retry-After` på högst
+  30 sekunder väntas ut, och begärans andra anrop går till samma väg i stället
+  för till nästa modell. Högst en gång per begäran, aldrig för research, typat
+  beslut, las-stor eller återprov. Styrkontraktet och `vaxel.max_forsok` är
+  oförändrade (`recovery.ts`, `sameRouteRetryMs`).
+- **Publiceringsgrind i CI.** `kontrakt.yml` kör `wall_check` på de rader en PR
+  lägger till. Tester och migrationer är undantagna, eftersom deras självtester
+  bär syntetiska nycklar.
+- **Växeln i drift är version 25** sedan 2026-11-11 18:20 CET: version 24 plus
+  enbart kvotläsaren och omförsöket, inte huvudversionens nya urval
+  (åtgärdsplanen K5). Driftsatt källa är läst tillbaka och byte-lik
+  `drift/vaxel-v25` (`ee68824f`).
+  [Driftkvitto](../reviews/VAXEL-V25-DRIFT-2026-11-11.md).
+
+**Inte gjort:** omförsöket i `index.ts` är typkontrollerat och dess regel prövad
+som ren funktion, men inget prov kör hela anropskedjan med en 429. Punkt 1–4
+(provbänk, körväg för Claude Code/Codex, OpenAI med verktyg, avslutat ≠ godkänt)
+återstår.
 
 ## Aktuell drift och granskning — 2026-11-11
 

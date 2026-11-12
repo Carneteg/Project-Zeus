@@ -33,14 +33,13 @@ MAX_SIDOR = 30
 # C-listan i docs/zeus/AUTONOMI.md ("C-listan": mergas aldrig som BK-A). Vid tvekan den strängare läsningen:
 # hela mappen där listan nämner en del av den (contracts/, .github/), och hela filen där listan nämner en del av den
 # (worker_v1_2.py). Tobias 2026-11-06 nämnde också zeus-drift, edge-deploy (båda under .github/), auto-merge
-# (cloud/projektpr.py, cloud/sjalvbygge.py), Scout (idébevakningen i desktop_agent_v1_2.py) och Qodo.
+# (cloud/projektpr.py, cloud/sjalvbygge.py), och Scout (idébevakningen i desktop_agent_v1_2.py).
 C_MAPPAR = (
     ".github/",
     "supabase/migrations/",
     "supabase/functions/",
     ".claude/",
     "contracts/",
-    "cloud/qodo/",
     "supabase/functions/nyckelkontroll/",
 )
 C_FILER = (
@@ -63,7 +62,6 @@ C_FILER = (
     "cloud/github_app.py",
     "cloud/projektpr.py",
     "cloud/skydd.py",
-    "cloud/qodo_tester.py",
     "cloud_runtime.py",
     "worker_v1_2.py",
     "desktop_agent_v1_2.py",

@@ -427,13 +427,13 @@ class SitesAdmin(unittest.TestCase):
         return gh, skriv, z, am.hantera(gh, skriv, z, kandidat(), None)
 
     def test_undantaget_for_klientprov_ar_avstangt(self):
-        """P3-2: zeus-qodo-tester.yml kör PR-kod med QODO_API_KEY; tills den är rättad är klientprov C."""
+        """P3-2: även efter ägarbeställd Qodo-borttagning (#747) förblir klientprov C."""
         self.assertIs(am.KLIENTPROV_UNDANTAG, False)
         gh, skriv, z, ut = kor(filer=self.PROV)
         self.assertEqual((skriv.puts(), z.anrop), ([], []))
         self.assertIn("undantaget för klientproven är avstängt", ut)
-        wf = (REPO / ".github" / "workflows" / "zeus-qodo-tester.yml").read_text(encoding="utf-8")
-        self.assertIn("QODO_API_KEY", wf, "läckan finns kvar; slå på undantaget först när den är rättad")
+        self.assertFalse((REPO / ".github" / "workflows" / "zeus-qodo-tester.yml").exists(),
+                         "Qodo-workflowen är borttagen enligt #747; klientundantaget förblir avstängt")
         kod = (REPO / "scripts" / "auto_merge.py").read_text(encoding="utf-8")
         self.assertIn("undantaget för klientproven är avstängt", kod)
 
