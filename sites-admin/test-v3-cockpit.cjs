@@ -131,6 +131,18 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     dd.vaxel = [vrad(8, 'mistral', 'reserverad', 0), ...dd.vaxel];
     assert.equal(b.ctx.ckDiff(dd).length, 1, 'en ny rad ger exakt en händelse');
   }
+  // Ett växelanrop med okänt utfall (status osaker, tillåtet i tabellen sedan 146) är vad en
+  // modellanslutning i avstämning bygger på. Kartan med Zeus i mitten ska ritas ändå; tidigare föll
+  // hela cockpiten till "Källa otillgänglig" och bara Modellanslutningar syntes.
+  {
+    const g = grund();
+    g.zeus_vaxel_log = [vrad(9, 'gemini_vertex_eu', 'osaker', 1, { kostnad_sek: 0.01, godkand: false, idempotency_key: 'connection-probe:' + U(701) }), ...g.zeus_vaxel_log];
+    const so = setup(g);
+    await so.ctx.vyCockpit();
+    const ho = so.h();
+    assert(!ho.includes('kalla-otillganglig') && !ho.includes('följer inte kontraktet'), 'en osäker växelrad fäller inte cockpiten');
+    assert(/<section class="ck-map-panel"[^>]*>[\s\S]*?<svg[\s\S]*?data-ck-k="hub"/.test(ho), 'systemkartan med Zeus-navet ritas när en anslutning stäms av');
+  }
   const d = grund();
   let s = setup(d);
   await s.ctx.vyCockpit();
@@ -423,9 +435,9 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     const lev = (id, namn, aktiv, anteckning = null) => ({ id, namn, api: 'openai_chat', region: 'eu', nyckelformat: 'api_nyckel', personuppgifter_ok: false, aktiv, anteckning, updated_at: min(60) });
     const kor = (i, status, startad, klar, modell, extra = {}) => ({ meddelande_id: U(700 + i), trad_id: U(690), project_id: P1, kalla: 'uppdrag', via: 'byggorder', korning_id: U(710 + i), task_id: U(710 + i), status, kostnad_sek: null, i_budget: true, modell, anrop: modell ? 1 : 0, startad_at: startad, klar_at: klar, ...extra });
     const g = grund();
-    g.zeus_providers = [lev('anthropic', 'Anthropic (Claude)', true), lev('deepinfra', 'DeepInfra (Kimi K3)', false, 'Nyckeln avvisas av DeepInfra. Pausad tills vidare.'),
+    g.zeus_providers = [lev('anthropic', 'Anthropic (Claude)', true), lev('deepseek', 'DeepSeek (V4.1 Flash)', false, 'Nyckeln avvisas av DeepSeek. Pausad tills vidare.'),
       lev('gemini_aistudio', 'Google Gemini (AI Studio)', true), lev('gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)', true), lev('jev', 'Jev (TypeSafe AI)', true),
-      lev('mistral', 'Mistral (EU)', true), lev('moonshot', 'Moonshot (Kimi K3)', true), lev('nebius', 'Nebius Token Factory (Kimi K3, EU)', false), lev('openai', 'OpenAI (GPT)', true)];
+      lev('mistral', 'Mistral (EU)', true), lev('moonshot', 'Moonshot (Kimi K3)', true), lev('xiaomi_mimo', 'Xiaomi MiMo (V2.6-Pro)', false), lev('openai', 'OpenAI (GPT)', true)];
     // Gammalt anrop för Gemini (2 d), en pågående körning hos Jev, en klar och en för gammal (zombie) körning.
     g.zeus_vaxel_log.push(vrad(20, 'gemini_vertex_eu', 'klar', 60 * 48));
     g.zeus_trad_korningar = [kor(1, 'running', min(4), null, 'jev/jev-kod'), kor(1, 'running', min(4), null, 'jev/jev-kod', { meddelande_id: U(799) }),
@@ -440,14 +452,14 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     const noder = [...ph.matchAll(/data-ck-nodg="lev:([a-z_]+)"/g)].map((x) => x[1]);
     assert.deepEqual([...noder].sort(), g.zeus_providers.map((r) => r.id).sort(), 'varje rad i zeus_providers ger exakt en nod');
     assert.equal(noder.length, 9, 'nio noder');
-    assert(noder.indexOf('deepinfra') > noder.indexOf('gemini_aistudio') && noder.slice(-2).sort().join() === 'deepinfra,nebius', 'avstängda sist, efter aldrig använda');
+    assert(noder.indexOf('deepseek') > noder.indexOf('gemini_aistudio') && noder.slice(-2).sort().join() === 'deepseek,xiaomi_mimo', 'avstängda sist, efter aldrig använda');
     assert.equal(noder[0], 'jev', 'bara faktiskt pågående arbete sorteras först, historiska anrop är vilande');
     const pos = [...ph.matchAll(/<g class="nod [^"]*"[^>]*data-ck-nodg="lev:[a-z_]+"[^>]*>\s*<circle class="statusring" cx="(\d+)" cy="(\d+)"/g)].map((x) => x[1] + ',' + x[2]);
     assert.equal(new Set(pos).size, 9, 'nio olika positioner, ingen nod på en annan');
     // Avstängd: klass och text, anteckningens första mening i kort och låda.
-    assert(/class="nod avstangd"[^>]*data-ck-nodg="lev:deepinfra"/.test(ph) && /class="nod avstangd"[^>]*data-ck-nodg="lev:nebius"/.test(ph), 'aktiv=false ger avstängd-läge');
-    assert(/class="flode avstangd" data-ck-linje="lev:nebius"/.test(ph), 'avstängd linje');
-    assert(ph.includes('■ AVSTÄNGD') && ph.includes('badge avst">AVSTÄNGD') && ph.includes('AVSTÄNGD — Nyckeln avvisas av DeepInfra.') && !ph.includes('Pausad tills vidare'), 'anteckningens första mening');
+    assert(/class="nod avstangd"[^>]*data-ck-nodg="lev:deepseek"/.test(ph) && /class="nod avstangd"[^>]*data-ck-nodg="lev:xiaomi_mimo"/.test(ph), 'aktiv=false ger avstängd-läge');
+    assert(/class="flode avstangd" data-ck-linje="lev:xiaomi_mimo"/.test(ph), 'avstängd linje');
+    assert(ph.includes('■ AVSTÄNGD') && ph.includes('badge avst">AVSTÄNGD') && ph.includes('AVSTÄNGD — Nyckeln avvisas av DeepSeek.') && !ph.includes('Pausad tills vidare'), 'anteckningens första mening');
     assert(ph.includes('AVSTÄNGD — avstängd'), 'utan anteckning står bara avstängd');
     // Avgränsat underlag kan inte bevisa att leverantören aldrig använts.
     assert(/class="nod alder-aldrig vilar"[^>]*data-ck-nodg="lev:gemini_aistudio"/.test(ph) && ph.includes('INGA ANROP VISAS'), 'tom historik avser läst underlag');
@@ -470,8 +482,8 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert(!/class="flode[^"]*aktiv" data-ck-linje="lev:jev"/.test(ps.h()) && !ps.ctx.ckLive.pagar.has('lev:jev') && ps.h().includes('>Inget aktivt jobb</text>'), 'klar körning släpper markeringen');
     assert(/class="nod alder-nu vilar"[^>]*data-ck-nodg="lev:jev"/.test(ps.h()), 'avslutat uppdrag blir vilande och dess historiska modellanrop finns kvar');
     // Lådan för en avstängd leverantör.
-    ps.ctx.ckOppnaLada('lev:deepinfra');
-    assert(ps.h().includes('Avstängd i zeus_providers') && ps.h().includes('DeepInfra (Kimi K3)'), 'lådan säger avstängd');
+    ps.ctx.ckOppnaLada('lev:deepseek');
+    assert(ps.h().includes('Avstängd i zeus_providers') && ps.h().includes('DeepSeek (V4.1 Flash)'), 'lådan säger avstängd');
     // Läsfel kraschar inte kartan, men blir aldrig tom data: statusraden säger vilka källor som är otillgängliga.
     const fel = grund(); fel.zeus_providers = [{ id: 'okand' }]; fel.zeus_trad_korningar = [{ trasig: true }];
     const fs2 = setup(fel); await fs2.ctx.vyCockpit();
@@ -592,13 +604,13 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert(JSON.parse(read('v3/PARITET.json')).rader.find((r) => r.id === 'cockpit.agenter').funktion.includes('zeus_agent_aktivitet'), 'PARITET nämner vyn');
   }
 
-  // ---- Tobias 2026-11-06: elva leverantörer (225, 228, 241, 244) och upp till 14 får var sin plats ----
+  // ---- 293 (#516): nio leverantörer efter borttaget, och upp till 19 får var sin plats ----
   // Den gamla koden tog CK_D_POS[i%9], så leverantör 10 och 11 hamnade ovanpå 1 och 2. Etiketternas rutor
   // räknas ur den ritade SVG:n med en bred uppskattning (DejaVu Sans, som i CI): namnet 8,2 och underraden
   // 7,4 enheter per tecken. Rutorna får inte överlappa varandra, någon nods kropp, navet eller händelseloggen.
   {
-    const ELVA = [['anthropic', 'Anthropic (Claude)'], ['openai', 'OpenAI (GPT)'], ['gemini_aistudio', 'Google Gemini (AI Studio)'], ['gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)'],
-      ['moonshot', 'Moonshot (Kimi K3)'], ['deepinfra', 'DeepInfra (Kimi K3)'], ['nebius', 'Nebius Token Factory (Kimi K3, EU)'], ['mistral', 'Mistral (EU)'], ['jev', 'Jev (TypeSafe AI)'],
+    const NIO = [['anthropic', 'Anthropic (Claude)'], ['openai', 'OpenAI (GPT)'], ['gemini_aistudio', 'Google Gemini (AI Studio)'], ['gemini_vertex_eu', 'Google Gemini (Vertex AI, EU)'],
+      ['moonshot', 'Moonshot (Kimi K3)'], ['mistral', 'Mistral (EU)'], ['jev', 'Jev (TypeSafe AI)'],
       ['deepseek', 'DeepSeek (V4 Flash)'], ['xiaomi_mimo', 'Xiaomi MiMo (V2.5 Pro)']];
     // zeus_providers.id är en enum (nya leverantörer kommer via migration); nummer 12–14 syns som i en
     // framtida migration före kontraktet: bara i budgeten, med id som namn (kortat till 20 tecken på kartan).
@@ -615,8 +627,8 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     });
     const over = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     // 19: två fler än de 17 fasta platserna; de läggs på en extra rad och viewBox växer.
-    for (const extra of [[], FRAMTIDA, FRAMTIDA.concat(['framtida_d', 'framtida_e', 'framtida_f', 'framtida_g', 'framtida_h'])]) {
-      const g = grund(), lista = ELVA.concat(extra); g.zeus_providers = ELVA.map(lev);
+    for (const extra of [[], FRAMTIDA.concat(['framtida_d', 'framtida_e']), FRAMTIDA.concat(['framtida_d', 'framtida_e', 'framtida_f', 'framtida_g', 'framtida_h', 'framtida_i', 'framtida_j', 'framtida_k', 'framtida_l', 'framtida_m'])]) {
+      const g = grund(), lista = NIO.concat(extra); g.zeus_providers = NIO.map(lev);
       for (const p of extra) g.zeus_modell_budget_status.push({ ...g.zeus_modell_budget_status[0], provider: p, forbrukat_manad_sek: 5, kvar_manad_sek: 895 });
       const es = setup(g); await es.ctx.vyCockpit();
       const svg = es.h().slice(es.h().indexOf('<svg class="ck-svg"'), es.h().indexOf('</svg>'));

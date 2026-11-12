@@ -26,7 +26,8 @@ Deno.test("classification: catalog, adapters, tests, live proof and separate run
     assert.equal(providerAvailability(id).implemented, true, id);
     assert.equal(providerAvailability(id, true, true).callable, true, id);
   }
-  for (const id of ["deepinfra", "nebius", "unknown"]) {
+  // Okända id:n, och de borttagna leverantörerna (303, #516), är aldrig implementerade eller anropbara.
+  for (const id of ["okand_leverantor", "unknown", "deepinfra"]) {
     assert.equal(providerAvailability(id).implemented, false, id);
     assert.equal(providerAvailability(id, true, true).callable, false, id);
   }
