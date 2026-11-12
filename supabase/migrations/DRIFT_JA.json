@@ -259,6 +259,12 @@
       "citat": "Molnet skall slås på",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om molnet ska slås på (åtgärdsplanen K2). Avgränsad till oförändrad SQL299 (omnumrerad från 298, som är reserverad för leverantörsborttaget i #745; samma innehåll utom numret) med nedanstående SHA256: sätter bara exekverare.molnet till true och lägger ett läsande självtest; inga tak, spärrar eller behörigheter ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "5dad6287552f963f520eb6dc00e3357f53ca720a34827481551b52598c93fe49"
+    },
+    "300": {
+      "datum": "2026-11-12",
+      "citat": "3. Ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om de fem gamla underlagen (misslyckade uppladdningar av Polymorphic-specifikationen 30–31 oktober) ska arkiveras. Avgränsad till oförändrad SQL300 med nedanstående SHA256: kolumnerna arkiverad_at och arkiverad_orsak, vakten släpper igenom en arkivering, ägarfunktionen zeus_ide_underlag_arkivera, vyn zeus_ide_underlag_status visar inte arkiverade underlag (samma kolumner), de fem underlagen arkiveras med id och ett självtest. Inget raderas. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "ef0be6a8b33c48cc6f736b6a96de01dd9c6e1c9fd06fe4ebb1a12b7a62a02645"
     }
   },
   "readback_environment_audit": {
