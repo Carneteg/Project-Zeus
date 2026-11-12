@@ -82,6 +82,14 @@ WORKFLOWS = {
         "jobs": {"kor": {"SUPABASE_ACCESS_TOKEN"}},
         "placements": [("kor", 2, "SUPABASE_ACCESS_TOKEN")],
     },
+    ".github/workflows/zeus-provbank.yml": {
+        # K4 (Tobias 2026-11-11): provbänken. Exekverarens nyckel bara i anropssteget (anropa, steg 4) och i
+        # bokföringssteget (bokfor, steg 3). Jobbet ratta, som kör modellens kod i sandlådan, har ingen hemlighet
+        # och ingen miljö. Spärrarna i övrigt: cloud/test_provbank.py.
+        "blob": "7fc93fa44402cda7a388495b8a4b60e8957cb1f4",
+        "jobs": {"anropa": {"SUPABASE_SERVICE_ROLE_KEY"}, "bokfor": {"SUPABASE_SERVICE_ROLE_KEY"}},
+        "placements": [("anropa", 4, "SUPABASE_SERVICE_ROLE_KEY"), ("bokfor", 3, "SUPABASE_SERVICE_ROLE_KEY")],
+    },
 }
 SECRET_WORD = re.compile(r"\bsecrets\b")
 SECRET_REFERENCE = re.compile(
