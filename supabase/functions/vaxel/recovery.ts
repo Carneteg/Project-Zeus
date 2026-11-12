@@ -82,16 +82,24 @@ export function probeRequest(claim: RecoveryClaim): VaxelRequest {
   if (claim.capability === "tools") {
     request.tools = [{name: "recovery_echo", description: "Return the test nonce without external effects",
       input_schema: {type: "object", properties: {nonce: {type: "string", enum: [nonce]}}, required: ["nonce"], additionalProperties: false}}];
-    request.tool_choice = {type: "tool", name: "recovery_echo"};
+    // Tvingat verktyg (tool_choice tool eller any) avvisas med 400 av Opus 5.5, Sonnet 5.5 och Fable 5.1/5.2,
+    // och Kimi K3 nekar det översatta function-valet. auto med ett enda verktyg och en uttrycklig instruktion
+    // prövar samma förmåga; högst ett anrop.
+    request.tool_choice = {type: "auto", disable_parallel_tool_use: true};
   }
   return {contract_version: 2, workspace: claim.workspace, klass: claim.klass,
     recovery_probe_id: claim.probe_id, trace_id: `recovery:${nonce}`, prompt_version: "connection-probe-v1",
     exekverare: "connection-recovery", idempotency_key: claim.idempotency_key, request};
 }
 
+// Tankeblock (thinking, redacted_thinking) räknas inte: modeller med ständigt tänkande, som Opus 5.5 och
+// Sonnet 5.5, svarar med ett tankeblock före verktygsanropet eller texten.
+const TANKEBLOCK = new Set(["thinking", "redacted_thinking"]);
 export function probeCapabilityOK(claim: RecoveryClaim, content: unknown): boolean {
-  if (!Array.isArray(content) || content.length !== 1) return false;
-  const b = content[0];
+  if (!Array.isArray(content)) return false;
+  const svar = content.filter(b => !(b && typeof b === "object" && TANKEBLOCK.has((b as {type?: unknown}).type as string)));
+  if (svar.length !== 1) return false;
+  const b = svar[0];
   if (!b || typeof b !== "object") return false;
   return claim.capability === "tools"
     ? b.type === "tool_use" && b.name === "recovery_echo" && b.input?.nonce === claim.probe_id && Object.keys(b.input).length === 1
