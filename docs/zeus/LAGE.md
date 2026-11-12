@@ -1,5 +1,16 @@
 # Läget och planen för Zeus
 
+## Qodo borttagen ur repot — 2026-11-12
+
+Tobias: "Qodo skall tas bort". Testpiloten är borta: `zeus-qodo-tester.yml`,
+`cloud/qodo_tester.py`, `cloud/qodo/` och deras prov, posterna i
+hemlighetsinventeringarna och i mergevaktens C-lista.
+
+**Inte gjort, kräver ägaren (GitHub-inställningar):** avinstallera appen
+qodo-code-review, ta bort hemligheten `QODO_API_KEY` i miljön `zeus-cloud` och
+variabeln `QODO_PILOT_ISOLERAD`. Nyckeltypen `qodo` i databasen och
+Kommandobryggan tas bort tillsammans med de andra borttagna leverantörerna (#516).
+
 ## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
 
 Tobias: "lös detta: Samlat slutkvitto och status för 287, 555 och 556".
