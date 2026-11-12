@@ -2555,6 +2555,15 @@
           "target_paths": [
             "supabase/functions/vaxel/provider_quota_reset.ts"
           ]
+        },
+        {
+          "upstream_path": "packages/paperclip-eval-kernel/src/index.ts",
+          "fingerprint_sha256": "189c0201d68c25c2ac7b31ca0161cd7dfb71a76eb4b58a987e7c095983f15a21",
+          "mode": "copy_with_attribution",
+          "intended_value": "Run the provbänk matrix (task x model) with a fail-closed preflight per candidate; the grader and the Växel call are Zeus own.",
+          "target_paths": [
+            "cloud/provbank/kernel.ts"
+          ]
         }
       ],
       "risks": [

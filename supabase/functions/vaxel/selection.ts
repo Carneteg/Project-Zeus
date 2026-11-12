@@ -8,7 +8,10 @@ export type Receipt = {
   status: string; created_at: string; tokens_out: number | null;
   kostnad_sek: number | string | null; godkand: boolean | null;
 };
-export type Evidence = { history: Receipt[]; active: number; blocker: string | null; capability_not_before?: string };
+export type Evidence = { history: Receipt[]; active: number; blocker: string | null; capability_not_before?: string;
+  /** 293: the provbank workspace's own short model lock points at this route. A benchmark call there is
+   * itself how capability is established, so a missing receipt is not a blocker. Nothing else is relaxed. */
+  provbank?: boolean };
 export type Assessment = {
   provider: string; model: string; eligible: boolean; reason: string;
   receipt_id: string | null; receipt_at: string | null; approved: number; rejected: number;
@@ -63,8 +66,8 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
     Number.isSafeInteger(r.tokens_out) && Number(r.tokens_out) > 0 && freshCapability(r.created_at,now) &&
     (keyEpoch===null || timestampMicros(r.created_at)!>=keyEpoch))
     .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-  if (!receipt) { a.reason='fresh_role_receipt_missing'; return a; }
-  a.receipt_id=receipt.id; a.receipt_at=receipt.created_at;
+  if (!receipt && evidence.provbank !== true) { a.reason='fresh_role_receipt_missing'; return a; }
+  if (receipt) { a.receipt_id=receipt.id; a.receipt_at=receipt.created_at; }
   a.approved=history.filter(r=>r.godkand === true && r.status === 'klar').length;
   a.rejected=history.filter(r=>r.godkand === false && ['klar','fel'].includes(r.status)).length;
   a.acceptance_probability=(a.approved+1)/(a.approved+a.rejected+2);
@@ -72,8 +75,9 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
   const expected=reservation/a.acceptance_probability;
   if (!Number.isFinite(expected) || expected <= 0) { a.reason='cost_unknown'; return a; }
   a.expected_cost_sek=expected;
-  a.eligible=true; a.reason='eligible'; return a;
+  a.eligible=true; a.reason=receipt ? 'eligible' : PROVBANK_REASON; return a;
 }
+export const PROVBANK_REASON = 'provbank_without_receipt';
 
 /** Neutral tie break rotates by logical operation, never provider name or list
  * position. This is not randomness used to promote an ineligible model. */
