@@ -124,7 +124,7 @@ CHECKSUMS = {
     "moln/korning.schema.json": "0ba18d9b527b502f06a9a3fb7e97ce619d9b6ae5a5eda3f505e829aa31a73317",
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
-    "providers.json": "9e87beac64b35a409508233c4515022b0b6671f8f54fcd5e6432bd36260778e8",
+    "providers.json": "58096ce5fe8df05c2364d48ee23b9e0445af41b118ba928ef0bd35e54090077b",
     "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
@@ -200,13 +200,13 @@ CHECKSUMS = {
     "rpc/zeus_rad_infor_schema.response.schema.json": "b5e4758db1dae0bc5333c1cca9220c482f1d190280302512686f46905bb06163",
     "rpc/zeus_rad_starta.args.schema.json": "8b6f7867fa570885dc06f022e29305088df93b2b7eb0d0942764af4193bfb70e",
     "rpc/zeus_rad_starta.response.schema.json": "06d7ff0d46853cf88137d43540e7749ddd0eb9226173fe3727ad9af55a19593f",
-    "rpc/zeus_routing_satt_forst.args.schema.json": "739300286869857e0b85f934ed41e2de6548ddc6257d40876b3486b8e6ff1752",
+    "rpc/zeus_routing_satt_forst.args.schema.json": "8ddfc5310e46a7d6eff3f12042f3166e75d34787c331c7c0cfa33251cb4efe01",
     "rpc/zeus_routing_satt_forst.response.schema.json": "d28c2d4d9b6104f32b9d8cfaffbe832c4464884fae8d3bdb055319c11ee2cccd",
     "rpc/zeus_nyckel_till_arbetsyta.args.schema.json": "599197a5706cf54193bde8cbcd427e9138b93fe4062b38a2119be40023d71e70",
     "rpc/zeus_nyckel_till_arbetsyta.response.schema.json": "ea9f7f4f209dd1bd842f7855652d25d7001dd57ca4b86a6d367d9c7ef0c02abc",
     "rpc/zeus_nyckel_byt_varde.args.schema.json": "f32eb63041428d6d6dd3962583614eb1457d01d93be796b4093c650e27058480",
     "rpc/zeus_nyckel_byt_varde.response.schema.json": "50ca0f4903efffa7b1c21a2c470ee2ea4dfb213eff9b960071e68e762b284155",
-    "rpc/zeus_save_workspace_secret.args.schema.json": "46cd9c4850bc130ddab93edfacceda558461ac27ff34d319abb39b9eb3fa6d26",
+    "rpc/zeus_save_workspace_secret.args.schema.json": "b4755bbd1de55ad61e13645f674f7d651102502d1968c2a97889740ebfbcdfb9",
     "rpc/zeus_save_workspace_secret.response.schema.json": "7dd71eae087a6202520bba3d511477b5337821c6a9027286470a8d43ca7a2755",
     "rpc/zeus_systemkarta_rita_om.args.schema.json": "0c3706a71e27078a1b66d20d66c2e1b9e5d8bb6c55ab914d1fc1cac90da0c26b",
     "rpc/zeus_systemkarta_rita_om.response.schema.json": "40398550d2d8031320aed39e900f763eca91fd25a8e2e9d501981fcb44bdc712",
@@ -270,7 +270,7 @@ CHECKSUMS = {
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "798bb217ef7d2cfca1395d35e5dfd211b4eb4e02138e07635c0bfd878a824e6f",
     "vaxel/request.schema.json": "11cc5ab934281839636da0672ed39779019f197970a55894fbd032af651f356a",
-    "vaxel/response.schema.json": "825777c54766e8f51db4febde07416be9d073b2d845f0717b3afec189118515c",
+    "vaxel/response.schema.json": "4ca5723f66c3b7dc58de98ab1f5a5565d55c078ede49ad946217e082b2929034",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
     "views/zeus_bygg_status.row.schema.json": "e080e0319dcf17fa2a26a322bea31a8bcf78b58a2e9bc4721bd1807d9327370c",
@@ -745,11 +745,11 @@ class Leverantorer(unittest.TestCase):
         cls.all_sql = migration_text()
 
     def test_ids_are_the_owners(self):
-        # Tobias 0.8 plus nebius (beslut 2026-10-11: EU-väg för Kimi K3) och
-        # mistral (0.11, migration 046).
+        # Tobias 0.8 plus mistral (0.11, migration 046).
         # deepseek och xiaomi_mimo: Tobias 2026-11-05, migration 225 (docs/specs/MODELLROLLER.md).
-        self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot", "deepinfra",
-                                    "nebius", "mistral", "jev", "deepseek", "xiaomi_mimo"])
+        # deepinfra och nebius borttagna helt: Tobias 2026-11-05, migration 303 (#516).
+        self.assertEqual(self.ids, ["anthropic", "openai", "gemini_aistudio", "gemini_vertex_eu", "moonshot",
+                                    "mistral", "jev", "deepseek", "xiaomi_mimo"])
 
     def test_database_has_the_same_ids(self):
         """Det senaste läget över alla migrationer (038 och tillägg som 046)."""
@@ -757,19 +757,36 @@ class Leverantorer(unittest.TestCase):
                             r"add constraint zeus_providers_id_check\s+check) \(id in \(([^)]*)\)", self.all_sql)
         self.assertEqual(re.findall(r"'([a-z_]+)'", checks[-1]), self.ids)
         seeded = re.findall(r"^\s*\('([a-z_]+)', '[^']+', '(?:anthropic_messages|openai_chat|gemini|vertex_gemini|jev)'", self.all_sql, re.M)
-        self.assertEqual(sorted(seeded), sorted(self.ids))
+        # Framåtriktade borttag (303, #516) räknas av: en leverantör som tagits bort i en senare
+        # migration ska inte finnas i den aktuella listan, men seeden i den gamla migrationen ändras aldrig.
+        borttagna = {x for m in re.finditer(r"delete from zeus_providers where id in \(([^)]*)\)", self.all_sql)
+                     for x in re.findall(r"'([a-z_]+)'", m.group(1))}
+        self.assertEqual(sorted(x for x in seeded if x not in borttagna), sorted(self.ids))
         kinds = re.findall(r"add constraint zeus_secrets_kind_check\s+check \(kind in \(([^)]*)\)", self.all_sql)[-1]
         self.assertEqual(re.findall(r"'([a-z_]+)'", kinds),
                          self.ids + [k if k != "other" else "annan" for k in self.prov["ovriga_nyckeltyper"]])
 
     def test_contracts_use_the_same_ids(self):
+        """Skrivkontrakten och växelns svar bär bara dagens id:n. Läskontrakten (det databasen kan lämna ut) godtar
+        dessutom de borttagna (303, #516): raderna finns i drift tills migrationen har körts och igen efter en
+        rollback, och sidan publiceras vid merge, före migrationen. Annars underkänner klienten hela svaret."""
+        utgangna, utgangna_typer = ["deepinfra", "nebius"], ["composio", "glasser", "qodo"]
+        self.assertFalse(set(utgangna + utgangna_typer) & set(self.ids + self.prov["ovriga_nyckeltyper"]))
         self.assertEqual(load("rpc/zeus_save_workspace_secret.args.schema.json")["properties"]["p_provider"]["enum"],
                          self.ids + self.prov["ovriga_nyckeltyper"])
-        self.assertEqual(load("views/zeus_routing.row.schema.json")["properties"]["provider"]["enum"], self.ids)
+        self.assertEqual(load("rpc/zeus_routing_satt_forst.args.schema.json")["properties"]["p_provider"]["enum"], self.ids)
         self.assertEqual(load("vaxel/response.schema.json")["properties"]["provider"]["enum"], self.ids)
+        las = sorted(self.ids + utgangna)
+        for vy in ("zeus_routing", "zeus_providers", "zeus_model_prices", "zeus_model_price_schedule", "zeus_model_locks",
+                   "zeus_modell_godkannande"):
+            falt = "id" if vy == "zeus_providers" else "provider"
+            self.assertEqual(sorted(load("views/%s.row.schema.json" % vy)["properties"][falt]["enum"]), las, vy)
+        self.assertEqual(sorted(load("views/zeus_workspaces.row.schema.json")["properties"]["tillatna_leverantorer"]["items"]["enum"]), las)
         ui = load("rpc/zeus_key_ui_state.response.schema.json")["properties"]
-        self.assertEqual(ui["providers"]["items"]["properties"]["id"]["enum"], self.ids)
-        self.assertEqual(ui["keys"]["items"]["properties"]["provider"]["enum"], self.ids + self.prov["ovriga_nyckeltyper"])
+        self.assertEqual(sorted(ui["providers"]["items"]["properties"]["id"]["enum"]), las)
+        self.assertEqual(sorted(ui["workspaces"]["items"]["properties"]["allowed_providers"]["items"]["enum"]), las)
+        self.assertEqual(sorted(ui["keys"]["items"]["properties"]["provider"]["enum"]),
+                         sorted(self.ids + utgangna + self.prov["ovriga_nyckeltyper"] + utgangna_typer))
 
     def test_edge_function_calls_only_what_the_contract_says(self):
         src = (VAXEL / "contract.ts").read_text(encoding="utf-8")
@@ -803,6 +820,11 @@ class Leverantorer(unittest.TestCase):
                 slugs = [m.group(2)] if m.group(2) else re.findall(r"'([a-z]+)'", m.group(3))
                 if slug in slugs:
                     found = re.findall(r"'([a-z_]+)'", m.group(1))
+            # 303 (#516): borttagna leverantörer stryks ur 038:s seed via array_remove i den nya migrationen.
+            borttagna = {x for m in re.finditer(r"delete from zeus_providers where id in \(([^)]*)\)", self.all_sql)
+                         for x in re.findall(r"'([a-z_]+)'", m.group(1))}
+            if found is not None:
+                found = [x for x in found if x not in borttagna]
             self.assertEqual(found, expected, slug)
         self.assertNotIn("moonshot", self.prov["standard_tillatna"]["mingle"], "0.8: inte Moonshot i mingle")
         # Tobias beslut 2026-10-12: Mistral tillåts ingenstans förrän han slår på den. Det gäller standardlistorna (038)

@@ -84,7 +84,7 @@ function setup({ data = bas(), version = { nycklar: 2, arbetsytor: 2, vaxel: 2, 
   const bekraftelser = [];
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { bekraftelser.push(t); return bekrafta; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyZeusInstallningar;this.spara=instSpara;this.taBort=instTaBortLas;this.angra=instAngra;this.saFunkar=vySaFunkar;this.reg=INST_REGISTER;this.angraPa=INST_ANGRA_PA;this.BYGGDA=BYGGDA;', ctx);
+  vm.runInContext(kod + ';this.vy=vyZeusInstallningar;this.spara=instSpara;this.taBort=instTaBortLas;this.angra=instAngra;this.saFunkar=vySaFunkar;this.reg=INST_REGISTER;this.angraPa=INST_ANGRA_PA;this.BYGGDA=BYGGDA;this.instFalt=instFalt;', ctx);
   const skrivningar = () => anrop.filter((a) => a[0] !== 'rpc' || a[1] !== 'zeus_contract_version');
   return { ctx, nod, anrop, skrivningar, fragor, bekraftelser };
 }
@@ -241,5 +241,15 @@ function formular(itemId, rad, falt) {
   const texter = (x) => [...x.replace(/<[^>]+>/g, '\n').split('\n')].map((t) => t.trim()).filter((t) => t.length > 1);
   for (const t of texter(flode)) assert(h.includes(t.replace(/&amp;/g, '&')), `"${t}" finns i Så funkar Zeus`);
   assert.equal(s.fragor.length + s.anrop.length, 0, 'ingen databas');
+  // 303 (#516): läskontrakten godtar de borttagna leverantörerna (raderna finns i drift tills migrationen har körts),
+  // men formulären erbjuder dem inte; en rad som fortfarande bär en av dem visar sitt värde.
+  {
+    const ny = s.ctx.instFalt('zeus_routing', 'provider', { provider: 'anthropic' }, true, U(1));
+    const gammal = s.ctx.instFalt('zeus_routing', 'provider', { provider: 'nebius' }, true, U(1));
+    assert(ny.includes('value="anthropic" selected') && !ny.includes('deepinfra') && !ny.includes('nebius'), 'routningen erbjuder inte de borttagna');
+    assert(gammal.includes('value="nebius" selected') && !gammal.includes('deepinfra'), 'en kvarvarande rad visar sitt värde');
+    const lista = s.ctx.instFalt('zeus_workspaces', 'tillatna_leverantorer', { tillatna_leverantorer: ['anthropic', 'deepinfra'] }, true, U(1));
+    assert(lista.includes('value="deepinfra" selected') && !lista.includes('nebius'), 'arbetsytans lista visar bara en borttagen som redan står där');
+  }
   console.log('test-v3-installningar: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
