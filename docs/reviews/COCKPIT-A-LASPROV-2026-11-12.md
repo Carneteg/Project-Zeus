@@ -141,8 +141,30 @@ pass52-fixture-results.json SHA256
 Förslagets bytes är oförändrade: SHA256
 `ee9048b5c6f2b855c3faa001c94c78f4334b8878a52f7d28c03d26ec8a2a8a16`.
 
+## Full native-auditparitet, pass52
+
+Den aktuella auditdefinitionen lästes ur pg_get_viewdef. I en ren SELECT
+skuggades bara dess grindkälla med förslaget som lokal MATERIALIZED-CTE;
+ingen faktisk vy ersattes. Tvåvägs EXCEPT ALL över alla åtta kolumner gav
+**47 före,47 efter,0 avvikande rader** i samma databasfråga/snapshot.
+
+En separat negativ SELECT-variant utelämnade med avsikt den externa
+samordningsrapporten i kandidatresultatet:47före,46efter,1avvikelse. Jämförelsen
+fångar alltså en förlorad extern rad. Ingen extern rapport raderades eller
+ändrades i databasen.
+
+Före/efter-läsning bekräftade identisk auditdefinition,
+MD5 `f421558ca5a974fbc684b4d54fbb487f`, ägare postgres, befintlig ACL och
+`security_invoker=true`. Det är läs-/metadatabevis; ingen installation eller
+återställning har körts. Rollen och RLS-vägen i ett faktiskt ägar-HTTP-anrop
+är fortfarande separata acceptansprov.
+
+Fullt fråge-/resultatunderlag: pass52-full-audit-evidence.json SHA256
+`227bf83ca1632be6860e76a7d1d2784aef26cb6db3ebc58f07de53c4e7bc3f23`
+under den befintliga molnytan.
+
 Innan en faktisk grindvy ändras återstår C-lista/mandat och kvalitetsrisk,
-negativa rättighets-/ägarprov, full auditparitet, exakta
+negativa rättighets-/ägarprov, exakta
 före-definitioner/ACL och återställning samt granskning och CI på sluthead.
 Skyddade grindar kräver giltigt ägarbeslut och ordinarie driftflöde; detta
 protokoll ger inget införande-ja. Ingen SQL-migration eller nummerserie
