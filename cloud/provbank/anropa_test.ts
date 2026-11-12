@@ -160,3 +160,13 @@ Deno.test("provbank: kandidatlistan som fallerar ger en svarsfil i stället för
   assert.ok(ut.stoppad && ut.stoppad.includes("kandidaterna"));
   assert.equal(ut.rader.length, 0);
 });
+
+Deno.test("provbank: ett skickat anrop är prövat också utan svar; ej prövade är det inte", async () => {
+  let n = 0;
+  const v = varld((b, las) => { if (++n === 1) throw new Error("tidsgräns"); return ok(b, las); });
+  const ut = await kor({ ...bas, hamta: v.hamta });
+  const forsta = ut.rader.find((r) => r.status === "fel" && r.fel?.startsWith("osäkert"));
+  assert.ok(forsta && forsta.provad === true && forsta.anrop_id === null);
+  assert.ok(ut.rader.filter((r) => r.fel?.startsWith("ej prövad")).every((r) => r.provad === false));
+  assert.ok(ut.rader.filter((r) => r.status === "svar").every((r) => r.provad === true));
+});

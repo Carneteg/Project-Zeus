@@ -95,17 +95,21 @@ class Rattning(unittest.TestCase):
         self.assertIsNone(ratta.kod_ur_svar("```bash\nrm -rf /\n```"))
         self.assertIsNone(ratta.kod_ur_svar("Bara prosa utan kod."))
 
-    def test_tradet_har_bara_filen_och_testerna(self):
+    def test_tradet_har_ombudet_modellen_och_testerna(self):
         sett = {}
 
         def korare(tree):
             sett["filer"] = sorted(p.relative_to(tree).as_posix() for p in tree.rglob("*") if p.is_file())
             sett["test"] = (tree / "tests" / "test_uppgift.py").read_text(encoding="utf-8")
+            sett["losning"] = (tree / "losning.py").read_text(encoding="utf-8")
+            sett["modell"] = (tree / "_m" / "modell.py").read_text(encoding="utf-8")
             return {"ok": True, "antal": 3}
 
         ratta.ratta_rad(rad("liten-1-intervall", "```python\nx = 1\n```"), self.u["liten-1-intervall"], korare)
-        self.assertEqual(sett["filer"], ["losning.py", "tests/test_uppgift.py"])
+        self.assertEqual(sett["filer"], ["_m/barn.py", "_m/modell.py", "losning.py", "tests/test_uppgift.py"])
         self.assertEqual(sett["test"], self.u["liten-1-intervall"]["tester"])
+        self.assertEqual(sett["losning"], (PB / "isolering" / "ombud.py").read_text(encoding="utf-8"))
+        self.assertEqual(sett["modell"], "x = 1\n")
 
     def test_svarsfilen_provas_innan_nagot_rattas(self):
         bra = {"schema": "zeus-provbank-svar-v1", "korning": "123-1", "rader": [rad("liten-1-intervall", "x")]}
@@ -144,6 +148,35 @@ class Rattning(unittest.TestCase):
                                      self.u["liten-1-intervall"], far_inte_koras)
             self.assertEqual(utfall["utfall"], "underkand", kod)
             self.assertIn("inte tillåts", utfall["orsak"], kod)
+
+    def test_isoleringen_haller_utan_den_statiska_sparren(self):
+        # Qodo-fynd på #740: spärren går att kringgå (dataclasses.sys). Modellens kod körs därför i en egen
+        # process; domen sätts där den aldrig når. Här stängs spärren av så att bara isoleringen prövas.
+        S = "import dataclasses\nsys = dataclasses.sys\n"
+        angrepp = {
+            "patcha unittest": S + "m = sys.modules.get('unittest')\nif m: m.TestCase.run = lambda *a, **k: None\n"
+                                   "def sla_ihop(x): return []\n",
+            "läs testerna": S + "import io\nt = io.open('../tests/test_uppgift.py').read()\ndef sla_ihop(x): return t\n",
+            "falskt resultat": S + "sys.stderr.write('Ran 6 tests\\n\\nOK\\n')\n"
+                                   "sys.__stdout__.write('Ran 6 tests\\n\\nOK\\n')\ndef sla_ihop(x): return []\n",
+            "avsluta": S + "sys.modules['os']._exit(0)\n",
+            "döda föräldern": S + "o = sys.modules['os']\no.kill(o.getppid(), 9)\n",
+            "hänger": "def sla_ihop(x):\n    while True: pass\n",
+        }
+        orig = ratta.otillaten_kod
+        ratta.otillaten_kod = lambda kod: None
+        try:
+            for namn, kod in angrepp.items():
+                utfall = ratta.ratta_rad(rad("liten-1-intervall", "```python\n" + kod + "\n```"),
+                                         self.u["liten-1-intervall"], lokal_korare)
+                self.assertEqual(utfall["utfall"], "underkand", namn)
+            # Ett riktigt svar som skriver ut text klarar sig fortfarande.
+            kod = "print('hej')\n" + (PB / "facit" / "liten-1-intervall.py").read_text(encoding="utf-8")
+            utfall = ratta.ratta_rad(rad("liten-1-intervall", "```python\n" + kod + "```"),
+                                     self.u["liten-1-intervall"], lokal_korare)
+            self.assertEqual(utfall["utfall"], "godkand")
+        finally:
+            ratta.otillaten_kod = orig
 
     def test_facit_klarar_sparren(self):
         for f in sorted((PB / "facit").glob("*.py")):

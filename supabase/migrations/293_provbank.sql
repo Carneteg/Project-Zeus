@@ -47,6 +47,8 @@ create table if not exists zeus_provbank_resultat (
   tester int not null default 0 check (tester between 0 and 10000),
   kostnad_sek numeric(12,4) not null default 0 check (kostnad_sek between 0 and 1000),
   anrop_id uuid,
+  -- Ett anrop skickades till Växeln, också om svaret aldrig kom (tidsgräns). Skiljer ett försök från "ej prövad".
+  provad boolean not null default false,
   skapad_at timestamptz not null default now(),
   unique (korning, uppgift, provider, model)
 );
@@ -163,12 +165,14 @@ begin
       raise exception 'zeus_spärr: en resultatrad gäller ingen kandidat (% / % / %)',
         r ->> 'klass', r ->> 'provider', r ->> 'model';
     end if;
-    insert into zeus_provbank_resultat (korning, klass, provider, model, uppgift, utfall, orsak, tester, kostnad_sek, anrop_id)
+    insert into zeus_provbank_resultat (korning, klass, provider, model, uppgift, utfall, orsak, tester, kostnad_sek, anrop_id,
+                                        provad)
     values (p ->> 'korning', r ->> 'klass', r ->> 'provider', r ->> 'model', r ->> 'uppgift', r ->> 'utfall',
             left(coalesce(nullif(btrim(r ->> 'orsak'), ''), 'ingen orsak angiven'), 200),
             coalesce((r ->> 'tester')::int, 0), coalesce((r ->> 'kostnad_sek')::numeric, 0),
             case when r ->> 'anrop_id' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-                 then (r ->> 'anrop_id')::uuid end)
+                 then (r ->> 'anrop_id')::uuid end,
+            coalesce(r ->> 'provad', 'false') = 'true')
     on conflict (korning, uppgift, provider, model) do nothing;
     get diagnostics m = row_count;
     n := n + m;
@@ -180,13 +184,14 @@ grant execute on function zeus_provbank_registrera(jsonb) to service_role;
 
 -- Senaste körningen per klass och modell. `klarar` kräver att minst tre uppgifter rättades, att alla gick igenom
 -- och att inget anrop föll. Ett anrop som föll är varken godkänt eller underkänt: modellen är då inte prövad.
--- Bara en körning där modellen faktiskt prövades räknas som senaste (ett svar rättades, eller ett anrop gjordes).
+-- Bara en körning där modellen faktiskt prövades räknas som senaste (ett svar rättades, ett anrop gjordes eller
+-- ett anrop skickades utan svar).
 -- Ett rökprov eller en stoppad körning som bara har "ej prövad" döljer alltså inte ett tidigare fullt resultat.
 create or replace view zeus_provbank_senaste with (security_invoker = true) as
 with senaste as (
   select distinct on (r.klass, r.provider, r.model) r.klass, r.provider, r.model, r.korning
     from zeus_provbank_resultat r
-   where r.utfall in ('godkand', 'underkand') or r.anrop_id is not null
+   where r.utfall in ('godkand', 'underkand') or r.anrop_id is not null or r.provad
    order by r.klass, r.provider, r.model, r.skapad_at desc, r.id desc
 )
 select r.klass, r.provider, r.model, r.korning,
@@ -433,6 +438,15 @@ begin
     select * into s from zeus_provbank_senaste where (klass, provider, model) = ('koda-liten', k.provider, k.model);
     if msg is null and s.korning is distinct from '293-3' then
       msg := format('en oprövad körning dolde den senaste prövade: %s', to_jsonb(s));
+    end if;
+    -- Ett anrop som skickades men aldrig fick svar (tidsgräns) är ett försök och blir senaste.
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    perform zeus_provbank_registrera(jsonb_build_object('schema', 'zeus-provbank-resultat-v1', 'korning', '293-5', 'rader', jsonb_build_array(
+      jsonb_build_object('klass', 'koda-liten', 'provider', k.provider, 'model', k.model, 'uppgift', 'prov-293-a', 'utfall', 'fel', 'orsak', 'osäkert anrop', 'tester', 0, 'provad', true))));
+    perform set_config('request.jwt.claims', '', true);
+    select * into s from zeus_provbank_senaste where (klass, provider, model) = ('koda-liten', k.provider, k.model);
+    if msg is null and (s.korning is distinct from '293-5' or s.klarar is not false) then
+      msg := format('ett anrop utan svar räknades inte som försök: %s', to_jsonb(s));
     end if;
     utfall[6] := msg is null; fel[6] := coalesce(msg, 'ok');
 

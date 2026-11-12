@@ -23,7 +23,9 @@ const NAMN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,119}$/;
 export type Uppgift = { id: string; klass: string; prompt: string };
 export type Kandidat = { provider: string; model: string };
 export type Rad = { uppgift: string; klass: string; provider: string; model: string; status: "svar" | "fel";
-  text: string | null; kostnad_sek: number; anrop_id: string | null; fel: string | null };
+  text: string | null; kostnad_sek: number; anrop_id: string | null; fel: string | null;
+  /** Ett anrop skickades till Växeln, också om svaret aldrig kom (tidsgräns). Skiljer ett försök från "ej prövad". */
+  provad: boolean };
 export type Svarsfil = { schema: "zeus-provbank-svar-v1"; korning: string; tak_sek: number; forbrukat_sek: number;
   stoppad: string | null; rader: Rad[] };
 type Hamta = (url: string, init: RequestInit) => Promise<Response>;
@@ -75,9 +77,9 @@ export async function kor(opts: { key: string; korning: string; takSek: number; 
   const ut: Svarsfil = { schema: "zeus-provbank-svar-v1", korning: opts.korning, tak_sek: opts.takSek, forbrukat_sek: 0,
     stoppad: null, rader: [] };
   let anrop = 0;
-  const fel = (u: Uppgift, k: Kandidat, orsak: string, anropId: string | null = null): Rad => ({ uppgift: u.id,
-    klass: u.klass, provider: k.provider, model: k.model, status: "fel", text: null, kostnad_sek: 0, anrop_id: anropId,
-    fel: orsak.slice(0, 200) });
+  const fel = (u: Uppgift, k: Kandidat, orsak: string, anropId: string | null = null, provad = false): Rad => ({
+    uppgift: u.id, klass: u.klass, provider: k.provider, model: k.model, status: "fel", text: null, kostnad_sek: 0,
+    anrop_id: anropId, fel: orsak.slice(0, 200), provad });
 
   // Varje rad sparas i svarsfilen så fort den finns. Ett fel mitt i körningen (låset, kandidatlistan, en
   // förkontroll) stoppar körningen men tar aldrig bort rader som redan är gjorda och betalda.
@@ -129,25 +131,25 @@ export async function kor(opts: { key: string; korning: string; takSek: number; 
                 request: { max_tokens: MAX_TOKENS[klass], messages: [{ role: "user", content: u.prompt }] } }) });
           } catch {
             ut.stoppad = "ett anrop blev osäkert (tidsgräns eller nätfel)";
-            return fel(u, k, "osäkert anrop: inget svar inom tidsgränsen");
+            return fel(u, k, "osäkert anrop: inget svar inom tidsgränsen", null, true);
           }
           let body: Record<string, unknown> | null = null;
           try { body = await res.json(); } catch { body = null; }
           const anropId = body && typeof body.anrop_id === "string" ? body.anrop_id : null;
           if (res.status !== 200 || !body) {
             if (res.status >= 500 || !body) ut.stoppad = `ett anrop blev osäkert (HTTP ${res.status})`;
-            return fel(u, k, `Växeln svarade ${res.status}: ${body && typeof body.fel === "string" ? body.fel : "okänt fel"}`, anropId);
+            return fel(u, k, `Växeln svarade ${res.status}: ${body && typeof body.fel === "string" ? body.fel : "okänt fel"}`, anropId, true);
           }
           const kostnad = typeof body.kostnad_sek === "number" && Number.isFinite(body.kostnad_sek) && body.kostnad_sek >= 0
             ? body.kostnad_sek : null;
-          if (kostnad === null) { ut.stoppad = "ett svar saknade kostnad"; return fel(u, k, "svaret saknade kostnad", anropId); }
+          if (kostnad === null) { ut.stoppad = "ett svar saknade kostnad"; return fel(u, k, "svaret saknade kostnad", anropId, true); }
           ut.forbrukat_sek = Math.round((ut.forbrukat_sek + kostnad) * 10000) / 10000;
           if (body.provider !== k.provider || body.model !== k.model) {
-            return { ...fel(u, k, `Växeln svarade med ${String(body.provider)}/${String(body.model)}, inte den låsta modellen`, anropId),
+            return { ...fel(u, k, `Växeln svarade med ${String(body.provider)}/${String(body.model)}, inte den låsta modellen`, anropId, true),
               kostnad_sek: kostnad };
           }
           return { uppgift: u.id, klass, provider: k.provider, model: k.model, status: "svar", text: textUr(body.content),
-            kostnad_sek: kostnad, anrop_id: anropId, fel: null };
+            kostnad_sek: kostnad, anrop_id: anropId, fel: null, provad: true };
         })()),
         score: () => null,
       });
@@ -188,6 +190,11 @@ if (import.meta.main) {
   const uppgifter = await lasUppgifter(new URL("./uppgifter", import.meta.url).pathname);
   const svar = await kor({ key, korning, takSek: tak, uppgifter, max: max === undefined ? undefined : Number(max) });
   await Deno.writeTextFile(ut, JSON.stringify(svar));
+  if (!svar.rader.length) {
+    // Inget att rätta: jobbet ska bli rött här, med orsaken, inte i rättningen.
+    console.error(`provbank: inga rader att rätta${svar.stoppad ? ` (${svar.stoppad})` : ""}`);
+    Deno.exit(1);
+  }
   console.log(`provbank: ${svar.rader.length} rader, ${svar.rader.filter((r) => r.status === "svar").length} svar, `
     + `${svar.forbrukat_sek} kr av ${svar.tak_sek} kr` + (svar.stoppad ? `, stoppad: ${svar.stoppad}` : ""));
 }

@@ -15,12 +15,13 @@ gick igenom.
 
 Indata är data från en opålitlig källa och begränsas innan något körs.
 
-Modellens kod körs i samma Python-process som testerna (sandlådan har ingen separat process för den). Ett
-svar kan därför i princip läsa testerna eller skriva ut ett falskt testresultat. Två spärrar gör det svårt
-(Qodo-fynd på #740): koden granskas statiskt före körningen (bara en lista med ofarliga standardmoduler,
-inga filer, ingen process- eller tolkåtkomst, inga dunder-attribut utöver vanliga metodnamn), och godkänt
-kräver att exakt lika många tester kördes som den dolda sviten har. Det är en spärr, inte isolering;
-resultaten visas bara och styr aldrig modellvalet.
+Modellens kod körs i en egen process (isolering/barn.py), inte i testernas. Testerna importerar ett betrott
+ombud som `losning` (isolering/ombud.py) och når modellens funktioner och objekt genom en JSON-rad per
+anrop. Domen sätts av unittest i ombudets process, som modellens kod aldrig når, och barnets stderr
+kastas. I barnet stoppar en audit-hook filer (utom modellens egen och standardbiblioteket), processer,
+signaler och nät, så att de dolda testerna inte kan läsas. En statisk spärr (otillaten_kod) stoppar dessutom
+det uppenbara före körningen, och godkänt kräver att exakt så många tester kördes som sviten har (Qodo-fynd
+på #740). Resultaten visas bara och styr aldrig modellvalet.
 """
 import argparse
 import ast
@@ -36,6 +37,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 UPPGIFTER = Path(__file__).resolve().parent / "uppgifter"
+ISOLERING = Path(__file__).resolve().parent / "isolering"
 KLASSER = ("koda-liten", "koda-stor")
 MAX_KOD_BYTES = 50_000
 MAX_RADER = 400
@@ -130,7 +132,7 @@ def _run_tests(tree):
 def ratta_rad(rad, uppgift, run_tests=_run_tests):
     """Utfallet för ett svar. run_tests får ett färdigt träd och ger sandlådans resultat."""
     bas = {k: rad[k] for k in ("uppgift", "klass", "provider", "model")}
-    bas.update(kostnad_sek=rad.get("kostnad_sek", 0), anrop_id=rad.get("anrop_id"))
+    bas.update(kostnad_sek=rad.get("kostnad_sek", 0), anrop_id=rad.get("anrop_id"), provad=rad.get("provad") is True)
     if rad.get("status") != "svar":
         return {**bas, "utfall": "fel", "orsak": str(rad.get("fel") or "inget svar")[:200], "tester": 0}
     kod = kod_ur_svar(rad.get("text"))
@@ -147,9 +149,14 @@ def ratta_rad(rad, uppgift, run_tests=_run_tests):
     with tempfile.TemporaryDirectory(prefix="zeus-provbank-") as tmp:
         tree = Path(tmp) / "w"
         (tree / "tests").mkdir(parents=True)
-        (tree / uppgift["fil"]).write_text(kod, encoding="utf-8")
+        (tree / "_m").mkdir()
+        # Testerna importerar ombudet som `losning`; modellens kod ligger i _m och körs i en egen process.
+        (tree / uppgift["fil"]).write_text((ISOLERING / "ombud.py").read_text(encoding="utf-8"), encoding="utf-8")
+        (tree / "_m" / "barn.py").write_text((ISOLERING / "barn.py").read_text(encoding="utf-8"), encoding="utf-8")
+        (tree / "_m" / "modell.py").write_text(kod, encoding="utf-8")
         (tree / "tests" / "test_uppgift.py").write_text(uppgift["tester"], encoding="utf-8")
-        tree.chmod(0o755)
+        for d in (tree, tree / "_m", tree / "tests"):
+            d.chmod(0o755)
         resultat = run_tests(tree)
     antal, vantat = int(resultat.get("antal") or 0), antal_dolda_tester(uppgift["tester"])
     ok = resultat.get("ok") is True and antal == vantat > 0
@@ -172,7 +179,8 @@ def validera_svar(data, uppgifter):
                 or not all(isinstance(rad.get(k), str) and _NAMN.fullmatch(rad[k]) for k in ("provider", "model"))
                 or rad.get("status") not in ("svar", "fel")
                 or not isinstance(rad.get("kostnad_sek", 0), (int, float)) or isinstance(rad.get("kostnad_sek", 0), bool)
-                or not 0 <= rad.get("kostnad_sek", 0) <= 1000):
+                or not 0 <= rad.get("kostnad_sek", 0) <= 1000
+                or not isinstance(rad.get("provad", False), bool)):
             raise OgiltigIndata("en rad i svarsfilen har fel form")
         nyckel = (rad["uppgift"], rad["provider"], rad["model"])
         if nyckel in sedda:
@@ -190,6 +198,7 @@ def ratta(data, uppgifter=None, run_tests=_run_tests, budget_s=RATTNING_BUDGET_S
             # Resten rättas inte: raden bokförs som fel, inte som underkänd, och filen skrivs i tid.
             bas = {k: rad[k] for k in ("uppgift", "klass", "provider", "model")}
             ut.append({**bas, "kostnad_sek": rad.get("kostnad_sek", 0), "anrop_id": rad.get("anrop_id"),
+                       "provad": rad.get("provad") is True,
                        "utfall": "fel", "orsak": "ej rättad: rättningens tidsgräns nåddes", "tester": 0})
             continue
         ut.append(ratta_rad(rad, uppgifter[rad["uppgift"]], run_tests))
