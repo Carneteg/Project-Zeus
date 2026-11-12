@@ -17,6 +17,10 @@ består. Lokalt är build-kontrollen, 35 v3-klientsviter och 20 webbläsarprov g
 (Supabase fejkad, inklusive fem nya resor). Befintliga provfall är bevarade;
 loggprovet öppnar nu den hopfällda loggen även efter omladdning. Kommande CI
 och exakta head-kvitton redovisas separat i PR och #143.
+Dessutom är sju stilprov och sex modellkortsprov gröna lokalt. De äldre
+glaskraven följer nu ägarens platta design, och modellkortens prov öppnar den
+nya fördjupningen. Två Gemini-Medium om saknad DOM-vakt har rättats och
+kontrollerats med negativa prov; detta ersätter inte motpartens slutgranskning.
 Inga nycklar, budgetar, mandat, scheman eller produktionsdata ändras av designen.
 
 ## Kvittosynk — 2026-11-12 15:28 UTC

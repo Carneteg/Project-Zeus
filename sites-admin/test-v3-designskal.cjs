@@ -78,7 +78,7 @@ vm.createContext(ctx);
 vm.runInContext(code + `
 this.api={routes:RUTTER,renderMenu:ritaMeny,parse:tolkaHash,href:ruttHref,
  renderCockpit:vyCockpit,themeSet:temaSatt,themeRead:temaLas, overview:ckOverview,snapshot:()=>ckData,live:ckLive,openDrawer:ckOppnaLada,openModal:ckOppnaModal,
- selectProject:id=>{valtProjekt=id;},zoom:()=>ckZoom};`, ctx);
+ selectProject:id=>{valtProjekt=id;},zoom:()=>ckZoom,filterSettings:fkInstFiltrera};`, ctx);
 function click(selector, attrs = {}) {
   const target = { closest: s => s === selector ? { getAttribute: k => attrs[k] ?? null } : null, matches: () => false };
   for (const listener of listeners.click || []) listener({ target, preventDefault() {}, stopPropagation() {} });
@@ -277,5 +277,11 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   keydown('Escape');
   assert.equal(document.activeElement, element('selected-map-tab'), 'missing origin falls back to current map tab');
   assert(rpcCalls.slice(before).every(([name]) => name === 'zeus_projekt_puls'), 'zoom performs no write RPC');
+  // Gemini 4555799255/4555799290: a detached view must not throw from a delegated event.
+  const lookup = document.getElementById;
+  document.getElementById = id => id === 'vy' ? null : lookup(id);
+  assert.doesNotThrow(() => api.filterSettings('budget'), 'search tolerates an unmounted view');
+  assert.doesNotThrow(() => click('[data-fk-installning],[data-fk-logg]', {'data-fk-installning':'budget.manadstak_totalt_sek'}), 'settings shortcut tolerates an unmounted view');
+  document.getElementById = lookup;
   console.log('test-v3-designskal: ok (routes, theme, contrast, sources, panel, zoom, focus, no write effects)');
 })().catch(error => { console.error(error); process.exitCode = 1; });

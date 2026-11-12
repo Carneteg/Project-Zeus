@@ -62,6 +62,7 @@ function fkInstallningar(d){
 }
 function fkInstFiltrera(varde){
  fkInstSokOrd=String(varde||'');const sok=fkInstSokOrd.trim().toLocaleLowerCase('sv'),vy=$('vy');let antal=0;
+ if(!vy)return;
  for(const rad of vy.querySelectorAll?.('[data-inst]')||[]){rad.hidden=!String(rad.textContent).toLocaleLowerCase('sv').includes(sok);if(!rad.hidden)antal++;}
  for(const grupp of vy.querySelectorAll?.('.inst-omrade')||[])grupp.hidden=![...grupp.querySelectorAll('[data-inst]')].some(r=>!r.hidden);
  const text=$('fkInstAntal');if(text)text.textContent=antal+' inställningar matchar';
@@ -72,9 +73,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='hemB
 }});
 document.addEventListener('click',e=>{
  const knapp=e.target?.closest?.('[data-fk-installning],[data-fk-logg]');if(!knapp)return;
- const avancerat=$('fkAvancerat');if(!avancerat)return;avancerat.open=true;
+ const avancerat=$('fkAvancerat'),vy=$('vy');if(!avancerat||!vy)return;avancerat.open=true;
  const sok=$('fkInstSok');if(sok){sok.value='';fkInstFiltrera('');}
  const id=knapp.getAttribute('data-fk-installning');
- const mal=id?[...($('vy').querySelectorAll('[data-inst]'))].find(r=>r.dataset.inst===id):$('instLogg');
+ const mal=id?[...vy.querySelectorAll('[data-inst]')].find(r=>r.dataset.inst===id):$('instLogg');
  if(mal){if(id)mal.open=true;mal.scrollIntoView?.({block:'start',behavior:'instant'});const fokus=mal.querySelector?.('summary,h2');if(fokus){fokus.setAttribute('tabindex','-1');fokus.focus();}}
 });
