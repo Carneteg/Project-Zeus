@@ -60,4 +60,3 @@ UNION ALL
     COALESCE(( SELECT avg(zeus_agartid_vecka.minuter) AS avg
            FROM zeus_agartid_vecka
           WHERE zeus_agartid_vecka.vecka >= (date_trunc('week'::text, (now() AT TIME ZONE 'Europe/Stockholm'::text))::date - 28) AND zeus_agartid_vecka.vecka < date_trunc('week'::text, (now() AT TIME ZONE 'Europe/Stockholm'::text))::date), 0::numeric) <= 300::numeric AS uppfylld;
-

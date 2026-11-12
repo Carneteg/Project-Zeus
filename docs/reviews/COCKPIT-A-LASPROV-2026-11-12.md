@@ -148,8 +148,8 @@ Samordning:
 
 - `pass51-source-evidence.json`, SHA256
   `019d5e7c07c3a6ab0710da722baa049603e3db4da74196e76d471abd1e205bc2`.
-- `pass51-plan-grindar-read-proposal-v2.sql`, SHA256
-  `3df18933c75ab5d0010ae731b9521c4db4822f296a69ca3b91102da7c03bfe49`.
+- `pass51-plan-grindar-read-proposal-v2-clean.sql`, SHA256
+  `ee9048b5c6f2b855c3faa001c94c78f4334b8878a52f7d28c03d26ec8a2a8a16`.
 
 Båda finns i samma `/workspace/zeus-audit283-evidence/`. Källpaketet innehåller
 faktiska API-/Postgres-loggutdrag, definitioner, planer och paritetssvar.
