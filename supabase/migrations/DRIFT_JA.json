@@ -283,6 +283,12 @@
       "citat": "yes, install 301",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om 301 får installeras i drift (arbetsytan provbank delar arbetsytan zeus tio fungerande modellnycklar, samma Vault-post). Avgränsad till 301, inget annat.",
       "sql_sha256": "6b95ffd60f9575e8ae077491f32193d4fc754649e8cbacf2957573bfe80b29bc"
+    },
+    "302": {
+      "datum": "2026-11-12",
+      "citat": "302 kör",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om 302 får köras i drift (efter \"Ja för migrationen för låsen\" samma dag). Avgränsad till oförändrad SQL302 (#768, main a60efe13) med nedanstående SHA256: tabellåset i zeus_selftest_utforska_226 och zeus_edge_read_secret_bunden tas utan NOWAIT med lock_timeout högst 3 s (en kortare hos anroparen behålls) och ett läsande självtest. Radlåsen, rättigheter och data ändras inte. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "2621def9b991f7c8032a785717c9522ff48f392a3069cbffcdda48e607450c69"
     }
   },
   "readback_environment_audit": {
