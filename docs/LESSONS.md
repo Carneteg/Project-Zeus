@@ -1019,3 +1019,11 @@ fullständigt jämförda CREATE OR REPLACE-kroppar. Märk separat vad som bara h
 markör-/fingeravtrycksbevis; identiska kroppar i228/230 bevisar inte vilken
 fil som installerades.245:s korta253-omslag är inte hela självtestet; jämför
 också fore253-kroppen, som matchar252, innan någon testförlust påstås.
+
+2026-11-12, Cockpit A (Codex): heltabells-SELECT=false bevisar inte att en
+security_invoker-vy saknar läsrätt. Kontrollera SELECT på varje refererad
+kolumn samt funktions- och RLS-beroenden. I zeus_secrets är metadatakolumnerna
+läsbara medan vault_secret_id förblir nekad. Pass49:s motsatta grundorsak
+återtogs i #143/6811800152. Native-läsning är inte ägarens HTTP-kvitto;
+grundorsaken för audit kvarstår som okänd. Se
+[läsprovet](reviews/COCKPIT-A-LASPROV-2026-11-12.md).
