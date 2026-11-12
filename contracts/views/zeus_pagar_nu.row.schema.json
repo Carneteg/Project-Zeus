@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_pagar_nu.row.v1.json",
+  "title": "Vy zeus_pagar_nu: det som pågår just nu, för Kommandobryggans startsida (304)",
+  "description": "Security invoker över zeus_agent_pr och zeus_drift_vantar, så bara ägaren ser rader. En rad per pågående sak. typ pr: en öppen PR eller ett utkast i zeus_agent_pr; agent härleds i databasen ur grenen (221, 304), nummer är PR-numret, rubrik är PR:ens titel och uppdaterad_at PR:ens uppdaterad_at. typ drift: en mergad migration som inte är i drift (STATUS.json, ej_i_drift), rapporterad av scripts/agent_aktivitet.py; agent är null, nummer är migrationsnumret, rubrik är 'Migration NNN är godkänd och väntar på installation' när Tobias ja står i DRIFT_JA.json och annars 'Migration NNN väntar på ditt ja', och uppdaterad_at är rapporttiden. En migration som redan finns i supabase_migrations.schema_migrations sparas inte av rapporteringen. kalla_at är senaste rapporterad_at i radens källa (zeus_agent_pr respektive zeus_drift_vantar).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "typ",
+    "agent",
+    "nummer",
+    "rubrik",
+    "uppdaterad_at",
+    "kalla_at"
+  ],
+  "properties": {
+    "typ": {
+      "type": "string",
+      "enum": [
+        "pr",
+        "drift"
+      ]
+    },
+    "agent": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "claude_code",
+        "codex",
+        "kimi",
+        "zeus_byggare",
+        "research",
+        "drift",
+        "annat",
+        null
+      ]
+    },
+    "nummer": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rubrik": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "uppdaterad_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "kalla_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "typ": {
+            "const": "drift"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "agent": {
+            "type": "null"
+          },
+          "nummer": {
+            "maximum": 999
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "typ": {
+            "const": "pr"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "agent": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

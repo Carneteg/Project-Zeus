@@ -1,9 +1,12 @@
-"""221: agentaktiviteten rapporterar byggagenternas PR:er (mappning, fönster, fel och workflowet)."""
+"""221: agentaktiviteten rapporterar byggagenternas PR:er (mappning, fönster, fel och workflowet).
+
+304: därefter de väntande driftinstallationerna (STATUS.json och DRIFT_JA.json till zeus_drift_vantar_rapportera)."""
 import datetime as dt
 import importlib.util
 import io
 import json
 import re
+import tempfile
 import unittest
 import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
@@ -18,6 +21,7 @@ spec.loader.exec_module(v)
 NYCKEL = "hemlig-service-nyckel-221"
 GH = "https://api.github.com/repos/Carneteg/Project-Zeus"
 RPC = "https://zeus.example/rest/v1/rpc/zeus_agent_pr_rapportera"
+RPC_DRIFT = "https://zeus.example/rest/v1/rpc/zeus_drift_vantar_rapportera"
 NU = dt.datetime(2026, 11, 5, 12, 0, tzinfo=dt.timezone.utc)
 
 
@@ -58,12 +62,15 @@ def pr(nr, gren, uppd="2026-11-05T11:00:00Z", state="open", draft=False, merged_
             "head": {"ref": gren, "sha": sha or ("%040x" % nr)}}
 
 
-def kor(svar):
+def kor(svar, rot=None):
+    # 304: de väntande installationerna rapporteras efter PR:erna; utan eget svar i provet godtar RPC:n listan.
+    svar = {("POST", RPC_DRIFT): (200, {"antal": 0}), **svar}
     http = FalskHttp(svar)
     ut, fel = io.StringIO(), io.StringIO()
     env = {"GITHUB_TOKEN": "gh-token", "SUPABASE_URL": "https://zeus.example", "SUPABASE_SERVICE_ROLE_KEY": NYCKEL}
     with mock.patch.dict("os.environ", env), mock.patch.object(v.urllib.request, "urlopen", http), \
-            mock.patch.object(v.dt, "datetime", wraps=dt.datetime) as d, redirect_stdout(ut), redirect_stderr(fel):
+            mock.patch.object(v.dt, "datetime", wraps=dt.datetime) as d, redirect_stdout(ut), redirect_stderr(fel), \
+            mock.patch.object(v, "ROT", rot or v.ROT):
         d.now.return_value = NU
         d.strptime = dt.datetime.strptime
         kod = v.main()
@@ -128,7 +135,7 @@ class Korning(unittest.TestCase):
             ("POST", RPC): (200, {"nya": 1, "uppdaterade": 1}),
         })
         self.assertEqual(kod, 0, logg)
-        poster = [a[3]["p_rader"] for a in http.anrop if a[0] == "POST"]
+        poster = [a[3]["p_rader"] for a in http.anrop if a[0] == "POST" and a[1] == RPC]
         self.assertEqual([len(p) for p in poster], [100, 30])
 
     def test_github_fel_ger_rod_korning_utan_rapport(self):
@@ -156,6 +163,125 @@ class Korning(unittest.TestCase):
         self.assertEqual(kod, 0)
         self.assertIn("221 inte i drift", logg)
         self.assertNotIn(NYCKEL, logg)
+
+def rot304(ej_i_drift, migrationer):
+    """En repo-rot med bara STATUS.json och DRIFT_JA.json, som skriptet läser dem."""
+    d = tempfile.TemporaryDirectory()
+    mig = Path(d.name) / "supabase" / "migrations"
+    mig.mkdir(parents=True)
+    (mig / "STATUS.json").write_text(json.dumps({"i_drift": ["221"], "ej_i_drift": ej_i_drift}), encoding="utf-8")
+    (mig / "DRIFT_JA.json").write_text(json.dumps({"migrationer": migrationer}), encoding="utf-8")
+    return d
+
+
+class Vantande(unittest.TestCase):
+    """304: väntande driftinstallationer ur STATUS.json och DRIFT_JA.json."""
+
+    JA = {"221": {"datum": "2026-11-05", "citat": "ja"},
+          "303": {"datum": "2026-11-12", "citat": "303 ja", "sql_sha256": "f" * 64}}
+
+    def test_raderna_har_ja_och_sha_ur_drift_ja(self):
+        with rot304(["131", "303", "304"], self.JA) as d:
+            rader = v.vantande(Path(d))
+        self.assertEqual(rader, [{"nummer": "131", "har_ja": False, "sql_sha256": None},
+                                 {"nummer": "303", "har_ja": True, "sql_sha256": "f" * 64},
+                                 {"nummer": "304", "har_ja": False, "sql_sha256": None}])
+
+    def test_ja_utan_sha_ger_null(self):
+        with rot304(["221"], self.JA) as d:
+            self.assertEqual(v.vantande(Path(d)), [{"nummer": "221", "har_ja": True, "sql_sha256": None}])
+
+    def test_repots_filer_gar_att_lasa(self):
+        rader = v.vantande()
+        status = json.loads((REPO / "supabase" / "migrations" / "STATUS.json").read_text(encoding="utf-8"))
+        self.assertEqual([r["nummer"] for r in rader], status["ej_i_drift"])
+        for r in rader:
+            self.assertRegex(r["nummer"], r"^\d{3}$")
+            if r["sql_sha256"] is not None:
+                self.assertTrue(r["har_ja"])
+                self.assertRegex(r["sql_sha256"], r"^[0-9a-f]{64}$")
+
+    def test_hela_listan_skickas_efter_pr_rapporten(self):
+        with rot304(["303", "304"], self.JA) as d:
+            kod, http, logg = kor({
+                ("GET", lista()): (200, [pr(40, "kimi/a", state="closed")]),
+                ("POST", RPC): (200, {"nya": 1, "uppdaterade": 0}),
+                ("POST", RPC_DRIFT): (200, {"antal": 2}),
+            }, rot=Path(d))
+        self.assertEqual(kod, 0, logg)
+        poster = [(a[1], a[3]) for a in http.anrop if a[0] == "POST"]
+        self.assertEqual([u for u, _ in poster], [RPC, RPC_DRIFT])
+        self.assertEqual(poster[1][1], {"p_rader": [{"nummer": "303", "har_ja": True, "sql_sha256": "f" * 64},
+                                                    {"nummer": "304", "har_ja": False, "sql_sha256": None}]})
+        self.assertEqual(http.anrop[-1][2].get("Authorization"), "Bearer " + NYCKEL)
+        self.assertIn("2 väntande installationer rapporterade", logg)
+        self.assertNotIn(NYCKEL, logg)
+
+    def test_tom_lista_skickas_ocksa(self):
+        with rot304([], self.JA) as d:
+            kod, http, logg = kor({
+                ("GET", lista()): (200, []),
+                ("POST", RPC_DRIFT): (200, {"antal": 0}),
+            }, rot=Path(d))
+        self.assertEqual(kod, 0, logg)
+        self.assertEqual([a[3] for a in http.anrop if a[1] == RPC_DRIFT], [{"p_rader": []}])
+
+    def test_fore_drift_av_304_ar_korningen_gron_och_tyst(self):
+        with rot304(["304"], self.JA) as d:
+            kod, http, logg = kor({
+                ("GET", lista()): (200, [pr(41, "codex/a", state="closed")]),
+                ("POST", RPC): (200, {"nya": 1, "uppdaterade": 0}),
+                ("POST", RPC_DRIFT): (404, {"code": "PGRST202", "message": "Could not find the function"}),
+            }, rot=Path(d))
+        self.assertEqual(kod, 0, logg)
+        self.assertIn("304 inte i drift", logg)
+        self.assertNotIn(NYCKEL, logg)
+
+    def test_annat_rpc_fel_ger_rod_korning(self):
+        for status, body in ((404, {"code": "PGRST205", "message": "annat"}), (400, {"message": "zeus_spärr: x"}),
+                             (500, {"message": "fel"})):
+            with self.subTest(status=status), rot304(["304"], self.JA) as d:
+                kod, http, logg = kor({
+                    ("GET", lista()): (200, []),
+                    ("POST", RPC_DRIFT): (status, body),
+                }, rot=Path(d))
+                self.assertEqual(kod, 1)
+                self.assertIn("HTTP %d" % status, logg)
+                self.assertNotIn(NYCKEL, logg)
+
+    def test_pr_fel_hoppar_over_driftsteget(self):
+        with rot304(["304"], self.JA) as d:
+            kod, http, logg = kor({
+                ("GET", lista()): (200, [pr(42, "codex/a", state="closed")]),
+                ("POST", RPC): (400, {"message": "zeus_spärr: okänt tillstånd"}),
+            }, rot=Path(d))
+        self.assertEqual(kod, 1)
+        self.assertFalse([a for a in http.anrop if a[1] == RPC_DRIFT])
+
+    def test_221_saknas_men_driftsteget_kors(self):
+        with rot304(["304"], self.JA) as d:
+            kod, http, logg = kor({
+                ("GET", lista()): (200, [pr(43, "codex/a", state="closed")]),
+                ("POST", RPC): (404, {"code": "PGRST202", "message": "Could not find the function"}),
+                ("POST", RPC_DRIFT): (200, {"antal": 1}),
+            }, rot=Path(d))
+        self.assertEqual(kod, 0, logg)
+        self.assertIn("1 väntande installationer rapporterade", logg)
+
+    def test_trasiga_filer_ger_rod_korning_utan_anrop(self):
+        with rot304(["304"], self.JA) as d:
+            (Path(d) / "supabase" / "migrations" / "STATUS.json").write_text("{", encoding="utf-8")
+            kod, http, logg = kor({("GET", lista()): (200, [])}, rot=Path(d))
+        self.assertEqual(kod, 1)
+        self.assertFalse([a for a in http.anrop if a[1] == RPC_DRIFT])
+
+    def test_fler_an_50_nekas_fore_anropet(self):
+        with rot304(["%03d" % i for i in range(100, 151)], self.JA) as d:
+            kod, http, logg = kor({("GET", lista()): (200, [])}, rot=Path(d))
+        self.assertEqual(kod, 1)
+        self.assertIn("fler än 50", logg)
+        self.assertFalse([a for a in http.anrop if a[1] == RPC_DRIFT])
+
 
 class Arbetsflode(unittest.TestCase):
     text = (REPO / ".github" / "workflows" / "zeus-agentaktivitet.yml").read_text(encoding="utf-8")
