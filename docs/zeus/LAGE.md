@@ -1,12 +1,38 @@
 # Läget och planen för Zeus
 
+## Köavstämning och integrationsbas — 2026-11-12, fortsättningspass
+
+Main är återläst som `e5b2b5f9` efter #776:s driftkvitto för 303. #775:s
+föregående head `8fbccab8` har nu faktiskt fyra gröna kodjobb i
+[CI 43300849658](https://github.com/Carneteg/Project-Zeus/actions/runs/43300849658),
+med separat grön kvalitet och publish. Designgrenen har därefter synkats med
+aktuell main; den nya sammansatta headen får egen CI och motpartsläsning.
+Ingen granskning eller CI för `8fbccab8` flyttas till den nya versionen.
+
+- **Cockpit B/C, Codex:** A är levererad via #751 och kvitterad i #766.
+  B/C finns kvar som godkänt arbete och avstäms mot pågående #775, så att
+  ombyggnaden efter HTML-referenserna och de äldre B/C-kraven inte dubbelbyggs.
+  #775 är ännu inte mergad eller införd.
+- **K8, Codex:** #673 är redan mergad. Migration 271 finns i den återlästa
+  produktionsledgern som `20261111154400`, med
+  [driftkvitto](../reviews/MIGRATION-271-DRIFT-2026-11-11.md). Kvar är
+  åtgärdsplanens acceptans: tre gröna nätter i rad med molnet på. Molnflaggan
+  är true och totaltaket är 5000 vid den faktiska läsningen. Senaste nattjobb
+  3/run51723 misslyckades 12 november 02:15–02:17 UTC med statement_timeout
+  i incidentprovets pris-/ranking-/byggorderkedja. Även föregående natt var
+  failed; inget tre-nätterskvitto finns och ingen historisk körning återstartas.
+- **Idéköns skrivägare:** #770/`ed5e3d53` innehåller en aktiv IDEKO-ändring
+  hos Claude. Codex lämnar därför statusförslag för raderna 9 och 12 i
+  [#770](https://github.com/Carneteg/Project-Zeus/pull/770) och #143, med
+  idérader och parkeringshistorik bevarade. Filen ändras inte parallellt.
+
 ## Pågående designuppdrag — 2026-11-12
 
 Tobias har bett Codex bygga om Kommandobryggan efter två bifogade HTML-referenser:
 Zeus startsida och Inställningar. Skrivområdet och den sekventiella integrationen
 efter #745 är registrerade i [#143/6834601965](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6834601965).
 Kandidaten ligger på `codex/kommandobryggan-forenklad-20261112`, med main
-`592717c6` som integrationsbas. Fyrmeny, karta följd av beslut, befintlig beställning,
+`e5b2b5f9` som integrationsbas. Fyrmeny, karta följd av beslut, befintlig beställning,
 ekonomi/projekt och grupperade inställningar med sökbart avancerat register är byggda.
 Referensernas provsiffror och reglage används inte som driftdata eller mandat.
 
