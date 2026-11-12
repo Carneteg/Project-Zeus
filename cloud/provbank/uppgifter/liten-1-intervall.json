@@ -1,0 +1,8 @@
+{
+  "id": "liten-1-intervall",
+  "klass": "koda-liten",
+  "titel": "Slå ihop överlappande intervall",
+  "fil": "losning.py",
+  "prompt": "Skriv funktionen `sla_ihop(intervall)` i filen losning.py.\n\n`intervall` är en lista med par `(start, slut)` av heltal där start <= slut. Returnera en ny lista med par (tupler),\nsorterad på start, där alla intervall som överlappar eller ligger kant i kant (slut == nästa start) är sammanslagna.\nIndatat får inte ändras. En tom lista ger en tom lista.\n\nSvara med hela filen losning.py i ett enda kodblock (```python). Ingen annan text behövs. Bara Pythons standardbibliotek.",
+  "tester": "import unittest\nfrom losning import sla_ihop\n\nclass SlaIhop(unittest.TestCase):\n    def test_tom(self):\n        self.assertEqual(sla_ihop([]), [])\n    def test_overlapp_och_ordning(self):\n        self.assertEqual(sla_ihop([(8, 10), (1, 3), (2, 6), (15, 18)]), [(1, 6), (8, 10), (15, 18)])\n    def test_kant_i_kant(self):\n        self.assertEqual(sla_ihop([(1, 4), (4, 5)]), [(1, 5)])\n    def test_inneslutet(self):\n        self.assertEqual(sla_ihop([(1, 10), (2, 3), (4, 5)]), [(1, 10)])\n    def test_negativa_och_punkter(self):\n        self.assertEqual(sla_ihop([(-5, -1), (-1, -1), (0, 0)]), [(-5, -1), (0, 0)])\n    def test_andrar_inte_indata(self):\n        data = [(3, 4), (1, 2)]\n        sla_ihop(data)\n        self.assertEqual(data, [(3, 4), (1, 2)])\n"
+}

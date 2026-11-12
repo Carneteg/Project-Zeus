@@ -1,0 +1,124 @@
+name: Zeus provbänk (koda-liten och koda-stor)
+# Startas bara för hand, bara från main. Tre jobb, så att modellens kod aldrig körs där en nyckel finns:
+#   anropa: har exekverarens nyckel, frågar modellerna genom Växeln och sparar svaren som text. Kör ingen modellkod.
+#   ratta:  inga hemligheter. Kör varje svar mot uppgiftens tester i sandlådan (utan nät).
+#   bokfor: har exekverarens nyckel, läser bara rättningens resultatfil och skriver utfallet till databasen.
+# Taket är högst 50 kr per körning; testarbetsytans budget i databasen är det hårda taket. Resultatet visas bara,
+# det styr inte modellvalet.
+on:
+  workflow_dispatch:
+    inputs:
+      tak_sek:
+        description: Tak i kronor för körningen (högst 50)
+        required: true
+        default: '50'
+        type: string
+      rokprov:
+        description: Rökprov – gör ett enda anrop
+        required: true
+        default: true
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: zeus-provbank
+  cancel-in-progress: false
+jobs:
+  anropa:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: zeus-cloud
+    env:
+      SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+    steps:
+      - name: Pröva taket innan någon nyckel finns
+        env:
+          TAK_SEK: ${{ inputs.tak_sek }}
+        run: |
+          if [[ ! "$TAK_SEK" =~ ^([1-9]|[1-4][0-9]|50)$ ]]; then
+            echo "Taket ska vara ett heltal mellan 1 och 50" >&2
+            exit 64
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Deno 2.5.6 från officiellt npm-paket, låst SHA-512
+        run: python3 scripts/install_ci_deno.py
+      - name: Typkontroll och prov utan nät och utan nyckel
+        run: |
+          deno check cloud/provbank/anropa.ts
+          deno test --allow-read cloud/provbank/
+      - name: Fråga modellerna genom Växeln
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TAK_SEK: ${{ inputs.tak_sek }}
+          ROKPROV: ${{ inputs.rokprov }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/svar"
+          extra=()
+          if [[ "$ROKPROV" == "true" ]]; then extra=(--max 1); fi
+          deno run --allow-read=cloud/provbank --allow-write="$RUNNER_TEMP/svar" \
+            --allow-env=SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,GITHUB_REF,GITHUB_EVENT_NAME \
+            --allow-net=zxxxmxrhvhxpvgqebqhb.supabase.co cloud/provbank/anropa.ts \
+            --ut "$RUNNER_TEMP/svar/svar.json" --korning "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --tak "$TAK_SEK" "${extra[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: provbank-svar-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/svar/svar.json
+          if-no-files-found: error
+          retention-days: 7
+  ratta:
+    needs: anropa
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: provbank-svar-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/svar/
+      - name: Hämta den låsta sandlådebilden
+        run: docker pull "$(python -c 'from cloud.sandlada import IMAGE; print(IMAGE)')"
+      - name: Rätta svaren i sandlådan (inga nycklar, inget nät)
+        run: |
+          mkdir -p "$RUNNER_TEMP/resultat"
+          python -m cloud.provbank.ratta --svar "$RUNNER_TEMP/svar/svar.json" --ut "$RUNNER_TEMP/resultat/resultat.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: provbank-resultat-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/resultat/resultat.json
+          if-no-files-found: error
+          retention-days: 30
+  bokfor:
+    needs: ratta
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: zeus-cloud
+    env:
+      SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: provbank-resultat-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/resultat/
+      - name: Bokför utfallet
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python -m cloud.provbank.bokfor --resultat "$RUNNER_TEMP/resultat/resultat.json" --korning "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
