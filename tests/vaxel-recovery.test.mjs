@@ -16,7 +16,7 @@ function selectionFixture(url,init) {
 }
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK, probeForm} from '../supabase/functions/vaxel/recovery.ts';
+import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK, probeForm, probeStopp} from '../supabase/functions/vaxel/recovery.ts';
 let handler;
 globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
@@ -57,6 +57,7 @@ test('synthetic relevant capability must return exact nonce and correct tool',()
   const form=probeForm([{type:'thinking',thinking:'hemligt'},{type:'text',text:'hemligt'},{type:'tool_use',name:'recovery_echo',input:{nonce:'hemligt'}},{type:'tool_use',name:'hemligt namn',input:{}}]);
   assert.equal(form,'thinking+text+tool_use(recovery_echo)+tool_use(annat)');assert.ok(!form.includes('hemligt'));
   assert.equal(probeForm(null),'ingen-lista');assert.equal(probeForm([]),'tomt');
+  assert.equal(probeStopp('tool_use'),'tool_use');assert.equal(probeStopp('hemlig prompttext'),'annat');assert.equal(probeStopp(null),'inget');
 });
 for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified','locked-quota-fallback','locked-already-unavailable','locked-uncertain','other-operation-uncertain','standalone-uncertain','gate-unavailable','gate-read-failed','pause-before-reserve','pause-before-transport',
   'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-thinking-success','probe-bad-request','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','report-failed']) {
@@ -134,7 +135,7 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
       assert.equal(completed.length,1);assert.equal(completed[0].p_capability_ok,scenario!=='probe-wrong-output');assert.ok(!JSON.stringify(sent).includes('original work state'));
       // Underkänt prov loggar bara formen (blocktyper), aldrig svarets text; godkänt prov loggar inget.
       const formrader=loggat.filter(x=>x.includes('kontrollprov'));
-      if(scenario==='probe-wrong-output'){assert.equal(formrader.length,1);assert.equal(JSON.parse(formrader[0]).form,'text');assert.ok(!formrader[0].includes('Not the nonce'));}
+      if(scenario==='probe-wrong-output'){assert.equal(formrader.length,1);assert.equal(JSON.parse(formrader[0]).form,'text');assert.equal(JSON.parse(formrader[0]).stop_reason,'end_turn');assert.ok(!formrader[0].includes('Not the nonce'));}
       else assert.equal(formrader.length,0);
     } else if(scenario==='probe-refusal'||scenario==='probe-bad-request'){
       // Varje avvisat prov avslutas exakt en gång med bokfört fel (0 kr), även ett oklassat 400; ingen annan väg prövas.
