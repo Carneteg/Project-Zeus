@@ -149,7 +149,8 @@ jobs:
   databas:
     name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Kedjan tar 14–23 minuter; 25 gav ett avbrott mitt i proven på en långsam löpare (#755, 2026-11-12).
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:16
@@ -157,7 +158,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       PGHOST: localhost
       PGPORT: "5432"
@@ -165,6 +166,12 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
+      # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
+      # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
+      - name: Testdatabasen utan fsync
+        run: >-
+          psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
+          -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       - name: Alla migrationer och alla zeus_selftest_*
         env:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}

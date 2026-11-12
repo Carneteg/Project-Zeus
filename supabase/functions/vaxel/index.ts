@@ -728,8 +728,6 @@ Deno.serve(async (req: Request) => {
               p_anrop_id: anropId, p_reason: recoveryReason(status, data),
               p_reset_at: providerResetAt(res.headers, Date.now(), data), p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
             })});
-            if (recoveryProbe) await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
-              body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false})});
             if (!recoveryProbe && r.task_id && lock && forsok < maxForsok) {
               // The database transfers ONLY the current role on the same task/head.
               // Its old findings, counters and reservations remain attached.
@@ -740,6 +738,13 @@ Deno.serve(async (req: Request) => {
                 order.push(replacement);
               }
             }
+          }
+          // Ett kontrollprov som leverantören avvisade är ett avslutat, underkänt prov med bokfört utfall (0 kr).
+          // Det avslutas här för varje fel, även ett 400 som inte klassas som leverantörsfel; annars löper
+          // leasen ut och anslutningen fastnar i avstämning (2026-11-12: Opus 5.5 och Kimi K3).
+          if (recoveryProbe) {
+            await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
+              body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false})});
           }
           // Slut på krediter eller avvisad nyckel: nyckelns status sätts, så att
           // resten av anropet och kommande anrop hoppar över leverantören.
@@ -757,6 +762,7 @@ Deno.serve(async (req: Request) => {
           // las-stor: inget nästa försök. Är Vertex EU nere eller utan krediter blir det las_stor_eu_nere;
           // ett felaktigt anrop blir leverantor_fel som i andra klasser.
           if (lasStor && shouldFallBack(status, data)) return lasStorNere(lastError, anropId);
+          if (recoveryProbe) return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
           if (!lasStor && shouldFallBack(status, data)) continue;
           // Ett översatt anrop som leverantören avvisade (400/404/422) prövas hos nästa modell, inom vaxel.max_forsok;
           // försöket är bokfört ovan som fel för 0 kr med HTTP-koden. Anthropics eget format och las-stor ger
