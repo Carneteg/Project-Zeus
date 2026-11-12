@@ -289,6 +289,12 @@
       "citat": "302 kör",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om 302 får köras i drift (efter \"Ja för migrationen för låsen\" samma dag). Avgränsad till oförändrad SQL302 (#768, main a60efe13) med nedanstående SHA256: tabellåset i zeus_selftest_utforska_226 och zeus_edge_read_secret_bunden tas utan NOWAIT med lock_timeout högst 3 s (en kortare hos anroparen behålls) och ett läsande självtest. Radlåsen, rättigheter och data ändras inte. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "2621def9b991f7c8032a785717c9522ff48f392a3069cbffcdda48e607450c69"
+    },
+    "303": {
+      "datum": "2026-11-12",
+      "citat": "303 ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om 303 får köras i drift. Avgränsad till oförändrad SQL303 (#745) med nedanstående SHA256: styrraderna för deepinfra och nebius tas bort (routing, modellås, godkännanden, priser, prisschema, modellbudget, anslutningar, tillåtna leverantörer, providers), aktiva nycklar av typerna deepinfra, nebius, composio, glasser och qodo inaktiveras med en loggrad var och zeus_secrets_kind_check läggs NOT VALID. Varje ändrad rad kopieras först till zeus_leverantorsborttag_303; nyckelrader, Vault, zeus_vaxel_log och historik raderas inte. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "f39a98132a0b6b7a0c48e93bc42e6406d84823db1648e505bc760bb0db72f540"
     }
   },
   "readback_environment_audit": {
