@@ -70,8 +70,11 @@ function rensaNyckellage(data,wid){
  const andra=data.workspaces.filter(w=>w.id!==wid).map(w=>({id:w.id,name:w.name,allowed_providers:w.allowed_providers,har:[...new Set(data.keys.filter(k=>k.workspace_id===w.id).map(k=>k.provider))],nycklar:data.keys.filter(k=>k.workspace_id===w.id&&NYCKEL_MODELLER.includes(k.provider)&&!k.superseded).map(k=>({id:k.id,provider:k.provider,label:k.label,last4:k.last4,shared_with:k.shared_with||[]}))}));
  return {providers:data.providers,workspaces:ws,andra,keys:data.keys.filter(k=>k.workspace_id===wid),audit:data.audit.filter(a=>namn.has(a.workspace_name))};
 }
+// Status och Kontrollera gäller bara nycklar som inte är ersatta; för en modellnyckel bara den gällande, den som
+// växeln använder (248). En äldre, ersatt nyckel som fungerar får aldrig visa leverantören som fungerande.
 function nyckelStatus(lage,p){
- const rader=lage.keys.filter(k=>k.provider===p);
+ const ejErsatta=lage.keys.filter(k=>k.provider===p&&!k.superseded),g=NYCKEL_MODELLER.includes(p)?gallandeNyckel(lage,p):null;
+ const rader=g?[g]:ejErsatta;
  if(!rader.length)return {state:'saknas',text:'Saknas',klass:'hog'};
  if(p==='jev'&&rader.some(k=>k.status==='working'))return {state:'ok',text:'Nyckel verifierad',klass:'projekt'};
  if(rader.some(k=>k.status==='working'))return {state:'ok',text:'Fungerar',klass:'projekt',tid:rader.map(k=>k.checked_at).filter(Boolean).sort().pop()};
@@ -111,7 +114,12 @@ function oppnaKopiera(id){
  const k=NYCKEL_UUID.test(String(id))&&nyckelLage?.keys.find(x=>x.id===id);
  if(!k||kopieraKalla(nyckelLage,k.provider)?.id!==id||!kopieraMal(nyckelLage,k.provider).length)return false;
  if(nyckelKopiera?.id!==id)nyckelKopiera={id,valda:[],req:crypto.randomUUID(),text:''};
- visaKopiera();return true;
+ visaKopiera();
+ // Rutan ligger längst ned i sektionen: visa den och flytta fokus dit, annars ser det ut som att inget hände.
+ const ruta=$('nyckelKopieraRuta');
+ if(ruta&&typeof ruta.scrollIntoView==='function')ruta.scrollIntoView({block:'nearest'});
+ const forsta=ruta?.querySelector?.('input[type="checkbox"]:not([disabled])');if(forsta&&typeof forsta.focus==='function')forsta.focus();
+ return true;
 }
 function visaKopiera(){const r=$('nyckelKopieraRuta');if(r&&nyckelLage)r.innerHTML=ritaKopiera(nyckelLage);}
 async function lasNycklar(){
@@ -122,7 +130,7 @@ async function lasNycklar(){
 function ritaNycklar(lage){
  const alla=[...NYCKEL_MODELLER,...NYCKEL_TJANSTER],st=Object.fromEntries(alla.map(p=>[p,nyckelStatus(lage,p)]));
  const n=s=>alla.filter(p=>st[p].state===s).length;
- const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget'].includes(s.status),kalla=kopieraKalla(lage,p);
+ const rad=p=>{const s=st[p],kontroll=s.id&&['unknown','checking','pending_budget','exhausted','invalid'].includes(s.status),kalla=kopieraKalla(lage,p);
   // Resultatet av en kontroll (status, tid, detaljtext) står kvar vid raden även när vyn ritas om (510).
   const svarText=lage.keys.filter(k=>k.provider===p).map(k=>nyckelSvar[k.id]).find(Boolean)||'';
   const pagar=kontroll&&(nyckelPagar.has(s.id)||nyckelPagar.has('alla'));
@@ -132,7 +140,9 @@ function ritaNycklar(lage){
    // 248: vilka andra arbetsytor som delar den gällande nyckeln (ett byte gäller dem alla).
    +(()=>{const a=gallandeNyckel(lage,p),n=a?nyckelArbetsytor(lage,a).slice(1):[];return n.length?'<span class="dampad nyckel-delad">Delas med '+esc(n.join(', '))+'</span>':'';})()
    +(kontroll||svarText?'<span class="dampad nyckel-svar" role="status"'+(kontroll?' id="nyckelSvar-'+esc(s.id)+'"':'')+'>'+esc(svarText)+'</span>':'')
-   +(kontroll?'<button type="button" id="nyckelKnapp-'+esc(s.id)+'" data-nyckel-kontroll="'+esc(s.id)+'"'+(pagar?' disabled>Kontrollerar…':'>Kontrollera')+'</button>':s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')
+      // Saldo slut och Fel nyckel kan kontrolleras igen (t.ex. efter påfyllda krediter) bredvid Ersätt nyckel.
+   +(kontroll?'<button type="button" id="nyckelKnapp-'+esc(s.id)+'" data-nyckel-kontroll="'+esc(s.id)+'"'+(pagar?' disabled>Kontrollerar…':'>Kontrollera')+'</button>':'')
+   +((!kontroll||['exhausted','invalid'].includes(s.status))&&s.state!=='ok'&&tillaten(lage,p)?'<button type="button" data-nyckel-lagg="'+esc(p)+'">'+(s.state==='saknas'?'Lägg till':'Ersätt nyckel')+'</button>':'')
    // 248: en modellnyckel kan kopieras till en annan arbetsyta som tillåter leverantören.
    +(kalla&&kopieraMal(lage,p).length?'<button type="button" data-nyckel-kopiera="'+esc(kalla.id)+'">Kopiera till arbetsyta</button>':'')+'</span></div>';};
  let h='<section class="kort" id="nycklar"><h2>Nycklar och kopplingar</h2><section class="rutnat"><div class="siffra"><div class="etikett">Fungerar</div><div class="varde">'+n('ok')+'</div></div><div class="siffra"><div class="etikett">Saknas</div><div class="varde">'+n('saknas')+'</div></div><div class="siffra"><div class="etikett">Fel eller okänd status</div><div class="varde">'+n('problem')+'</div></div></section>'

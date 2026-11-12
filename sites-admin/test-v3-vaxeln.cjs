@@ -124,6 +124,18 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert(h.includes('<details id="nyckelFormular" class="nyckel-sektion">') && h.includes('<details class="nyckel-sektion"><summary>Ändringslogg'), 'sektionerna är tydliga hopfällbara rutor');
   assert(/<span class="nyckel-lage"><span class="chip hog">Saknas<\/span><button type="button" data-nyckel-lagg="anthropic">|data-nyckel-lagg="deepinfra">Ersätt nyckel<\/button>(<button type="button" data-nyckel-kopiera="[^"]+">Kopiera till arbetsyta<\/button>)?<\/span><\/div>/.test(h), 'knappen ligger i linje med statusbrickan');
   assert(h.includes('<span class="chip hog">Saknas</span>') && h.includes('<span class="chip projekt">Fungerar</span>') && h.includes('<span class="chip fel">Fel nyckel</span>'), 'statusbrickan har färg efter status');
+  // Tobias 2026-11-12: Fel nyckel och Saldo slut kan kontrolleras igen (t.ex. efter påfyllda krediter), bredvid Ersätt nyckel.
+  assert(h.includes('<button type="button" id="nyckelKnapp-' + U(4) + '" data-nyckel-kontroll="' + U(4) + '">Kontrollera</button><button type="button" data-nyckel-lagg="deepinfra">Ersätt nyckel</button>'), 'Fel nyckel: Kontrollera bredvid Ersätt nyckel');
+  {
+    const slut = setup({ data: { ...ui, keys: ui.keys.map((k) => (k.id === U(4) ? { ...k, status: 'exhausted' } : k)) } });
+    await slut.ctx.vyZeusVaxeln();
+    const hs = nbsp(slut.nod('vy').innerHTML);
+    assert(hs.includes('<span class="chip fel">Saldo slut</span>') && hs.includes('data-nyckel-kontroll="' + U(4) + '">Kontrollera</button><button type="button" data-nyckel-lagg="deepinfra">Ersätt nyckel</button>'), 'Saldo slut: Kontrollera bredvid Ersätt nyckel');
+    assert(!hs.includes('data-nyckel-kopiera="' + U(4) + '"'), 'en nyckel med Saldo slut kopieras fortfarande inte');
+    assert.equal(await slut.ctx.kontrolleraNycklar(U(4)), true);
+    assert.deepEqual(slut.anrop.filter((x) => x[0] === 'fn').map((x) => x[2]), [{ contract_version: 2, secret_id: U(4) }], 'kontrollen gäller nyckeln med Saldo slut');
+  }
+  assert(!h.includes('data-nyckel-kontroll="' + U(3) + '"'), 'en fungerande nyckel har ingen Kontrollera-knapp vid raden');
   for (const [id, ord] of [['deepseek', 'stora volymer'], ['xiaomi_mimo', 'Komplexa uppgifter'], ['qodo', 'Mergar aldrig']]) {
     s.nod('nyckelLev').value = id; s.ctx.visaNyckelSyfte();
     assert(s.nod('nyckelSyfte').textContent.includes(ord), 'syftet för ' + id + ' visas när det väljs');
@@ -304,6 +316,16 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert(h.includes('id="nyckelKopieraRuta"></div>'), 'rutan är stängd från början');
   let ruta;
   assert.equal(s.ctx.oppnaKopiera(U(5)), false, 'en tjänstehemlighet öppnas inte');
+  {
+    // Rutan ligger längst ned: den rullas fram och fokus flyttas till första valbara kryssrutan.
+    const r = s.nod('nyckelKopieraRuta'); let rullad = null, fokus = null;
+    r.scrollIntoView = (o) => { rullad = o; };
+    r.querySelector = (sel) => (/checkbox/.test(sel) ? { focus() { fokus = sel; } } : null);
+    assert.equal(s.ctx.oppnaKopiera(U(12)), true);
+    assert.deepEqual(JSON.parse(JSON.stringify(rullad)), { block: 'nearest' }, 'rutan rullas in i vyn');
+    assert(fokus && fokus.includes('checkbox') && fokus.includes(':not([disabled])'), 'fokus flyttas till första valbara kryssrutan');
+    delete r.scrollIntoView; r.querySelector = () => null;
+  }
   assert.equal(s.ctx.oppnaKopiera(U(12)), true);
   ruta = nbsp(s.nod('nyckelKopieraRuta').innerHTML);
   assert(ruta.includes('value="' + U(2) + '" disabled> projekt · leverantören är inte tillåten') && ruta.includes('value="' + U(11) + '"> refraim'), 'en arbetsyta som inte tillåter leverantören kan inte väljas');
@@ -383,6 +405,15 @@ const tick = () => new Promise((klar) => setImmediate(klar));
   assert.deepEqual(kop.map((a) => a[2].p_ersatt), [true], 'Ersätt skickas');
   assert(fragor.some((t) => t.includes('I refraim inaktiveras den egna nyckeln "Gammal" (slutar på old1), och den kopierade gäller.')), 'bekräftelsen säger vilken nyckel som gäller');
   assert(fragor.every((t) => !t.includes('inaktiveras för alla arbetsytor')), 'inget löfte om en inaktivering som ingen knapp gör');
+  // Status och Kontrollera gäller den gällande nyckeln: en ersatt nyckel som fungerar visar aldrig leverantören som
+  // fungerande, och Kontrollera skickar den gällande radens id.
+  {
+    const s2 = setup({ data: { ...ui, keys: ui.keys.map((k) => (k.id === U(3) ? { ...k, status: 'exhausted' } : k)) } });
+    await s2.ctx.vyZeusVaxeln();
+    const rad = nbsp(s2.nod('vy').innerHTML).split('<div class="nyckel-rad">').find((x) => x.includes("<b>Anthropic (Claude)</b>"));
+    assert(rad && rad.includes('Saldo slut') && !rad.includes('>Fungerar<'), 'den ersatta, fungerande nyckeln gör inte leverantören fungerande');
+    assert(rad.includes('data-nyckel-kontroll="' + U(3) + '"') && !rad.includes('data-nyckel-kontroll="' + U(13) + '"'), 'Kontrollera gäller den gällande nyckeln, inte den ersatta');
+  }
   // En arbetsyta som redan har den här nyckeln kan inte väljas.
   s = setup({ data: { ...ui, keys: ui.keys.map((k) => (k.id === U(3) ? { ...k, shared_with: [U(2)] } : k)).concat([{ id: U(15), workspace_id: U(2), provider: 'anthropic', label: 'Zeus', last4: 'abcd', status: 'checking', checked_at: null, rotate_due: false, shared_with: [U(1)], superseded: false }]) } });
   await s.ctx.vyZeusVaxeln();

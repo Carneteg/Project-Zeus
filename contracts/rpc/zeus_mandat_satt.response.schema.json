@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_mandat_satt.response.v1.json",
+  "title": "RPC zeus_mandat_satt(p): svar",
+  "description": "mandat_id är det nya mandatets id (null när anropet bara återkallar); aterkallat är id:t för mandatet som återkallades (aterkalla eller ersatter), annars null.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mandat_id",
+    "aterkallat"
+  ],
+  "properties": {
+    "mandat_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "aterkallat": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    }
+  }
+}
