@@ -1,22 +1,20 @@
 # Läget och planen för Zeus
 
-## 294 och 295 i drift; självtestet för 294 behöver följa med (297) — 2026-11-11
+## Molnet är på: 297 och 299 i drift — 2026-11-12
 
-294 och 295 installerades 20:32 CET (zeus-drift-godkand run 43088003179), på
-Tobias två ja. Avläst i drift: de fyra startkorten i `projekt` är borta,
-reservationsvakten och startvägen har parets lås, och jobbet går igen med
-molnvillkoret. Första körningen 20:45 CET lade inga kort. Molnet är av.
+297 och 299 installerades 01:38 CET (zeus-drift-godkand run 43128638660), på
+Tobias ja ("Ja till 297", "Molnet skall slås på"). Självtester i drift:
+`zeus_selftest_startvag_paus_294` 3/3 och `zeus_selftest_molnet_299` 2/2.
+Advisors oförändrade (20/0/157/1).
 
-**Fel som följde med:** `zeus_selftest_startvag_paus_294` kräver att jobbet är
-pausat, och 295 slog på det igen. Självtestet ger därför 2/3 i drift. Det är
-testet som är fel, inte driften. Migration 297 ersätter bara självtestet.
+Avläst 01:39 CET: `exekverare.molnet` är true och `zeus_moln_hinder()` ger
+`korning_pagar`. Den första körningen är Polymorphic omgång 1 (6aa78287), med
+Tobias ja till den betalda körningen. Kvar i kön: omgång 6, systemkartan och
+anslutningskontrollen, en i taget inom taken (moln 100 kr/månad, totalt
+5 000 kr).
 
-**Ägarbeslut 2026-11-12:** "Ja till 297" och "Molnet skall slås på". Migration
-299 sätter bara `exekverare.molnet` till true (numret 298 är Kimis, #745). Båda står i `DRIFT_JA.json`.
-
-**Inte gjort:** 297 och 299 är inte installerade (driftgrinden efter merge).
-När molnet slås på tar molnsvepet de fyra väntande uppdragen i arbetsytan zeus,
-ett i taget, inom taken (moln 100 kr per månad, totalt 5 000 kr).
+Återställning för 295 (om den behövs): `supabase/rollback/295_startvag_las.sql`,
+inte anvisningen i migrationens huvud.
 
 ## Qodo borttagen ur repot — 2026-11-12
 
