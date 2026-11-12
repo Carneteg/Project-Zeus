@@ -1,20 +1,20 @@
 # Läget och planen för Zeus
 
-## Pågående designuppdrag — 2026-11-12 20:10 UTC
+## Pågående designuppdrag — 2026-11-12
 
 Tobias har bett Codex bygga om Kommandobryggan efter två bifogade HTML-referenser:
 Zeus startsida och Inställningar. Skrivområdet och den sekventiella integrationen
 efter #745 är registrerade i [#143/6834601965](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6834601965).
 Kandidaten ligger på `codex/kommandobryggan-forenklad-20261112`, med main
-`a6b527ac` som integrationsbas. Fyrmeny, karta följd av beslut, befintlig beställning,
+`592717c6` som integrationsbas. Fyrmeny, karta följd av beslut, befintlig beställning,
 ekonomi/projekt och grupperade inställningar med sökbart avancerat register är byggda.
 Referensernas provsiffror och reglage används inte som driftdata eller mandat.
 
 Detta är **byggt och under verifiering, inte mergat eller infört**. Codex äger
 bygge, tester och kökvitto. Claude Code är motpart för slutgranskningen enligt
 ROLLER; faktisk kvittens på sluthead saknas ännu. Gällande publiceringsgrind
-består. Lokalt är build-kontrollen, 35 v3-klientsviter och 19 webbläsarprov gröna
-(Supabase fejkad, inklusive fyra nya resor). Befintliga provfall är bevarade;
+består. Lokalt är build-kontrollen, 35 v3-klientsviter och 20 webbläsarprov gröna
+(Supabase fejkad, inklusive fem nya resor). Befintliga provfall är bevarade;
 loggprovet öppnar nu den hopfällda loggen även efter omladdning. Kommande CI
 och exakta head-kvitton redovisas separat i PR och #143.
 Inga nycklar, budgetar, mandat, scheman eller produktionsdata ändras av designen.

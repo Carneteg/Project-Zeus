@@ -80,6 +80,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 .fk-arbete-innehall{margin-top:18px}.fk-arbete .ck-events{min-height:0}.fk-arbete .ck-terminal{max-height:260px}.fk-arbete .ck-work-grid{margin-top:15px}
 .fk-mer{border-top:1px solid var(--kant);display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:24px;padding:20px 0;font-size:11px;color:var(--dampad)}
 .fk-mer a{text-decoration:none;color:var(--dampad)}.fk-mer a:hover,.fk-systemrad:hover,.fk-projektrad:hover{color:var(--fk-lila)}
+.fk-mer .fk-lankknapp{font-size:11px;color:var(--dampad);padding:0}
 .fk-installningar .kort>p{font-size:12px;margin-bottom:0}
 .fk-inst-rad{display:flex;align-items:center;gap:15px;border-top:1px solid var(--kant);padding:15px 0;font-size:12px}
 .fk-inst-rad>span:first-child{flex:1}.fk-inst-rad>span:nth-child(2){text-align:right}

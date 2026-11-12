@@ -37,6 +37,9 @@ class ForenkladBrygga(unittest.TestCase):
                 p, errors = self._sida(tema=theme)
                 self.assertEqual(p.locator('.meny-primar a').all_text_contents(), ['◎Zeus', '▦Projekt', '↗Ekonomi', '⚙Inställningar'])
                 self.assertEqual(p.locator('.meny-primar a').evaluate_all("es=>es.map(e=>e.hash)"), ['#cockpit', '#portfolj', '#ekonomi', '#zeus/installningar'])
+                p.click('.fk-mer [data-ck-nod="kp"]')
+                self.assertIn('Händelseloggen', p.locator('#ckLada h3').inner_text())
+                p.keyboard.press('Escape')
                 for width in (390, 768, 1280):
                     p.set_viewport_size({'width': width, 'height': 900})
                     self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), width + 1)
