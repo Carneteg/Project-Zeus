@@ -103,3 +103,10 @@ select set_config('zeus.drift_ja', '302 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-12 19:14 CET, bara SELECT)
+
+- Ledger: `supabase_migrations.schema_migrations` har version `20261112180640` / `302_las_vantar_kort`.
+- `zeus_selftest_las_vantar_kort_302()`: 5/5 ok. Väntan högst 3 s i självtestet 226 och i nyckelläsningen, där anroparens kortare gräns gäller och `lock_timeout` återställs. Radlåsen har kvar NOWAIT, `deadlock_timeout` är 1s och rättigheterna är oförändrade.
+- Definitionerna i drift: både `zeus_selftest_utforska_226` och `zeus_edge_read_secret_bunden` innehåller den nya väntan, och ingen av dem har kvar `in share mode nowait`.
+- Tobias ja: "302 kör" (DRIFT_JA.json, #769), bundet till sha256 `2621def9b991f7c8032a785717c9522ff48f392a3069cbffcdda48e607450c69`.
