@@ -253,6 +253,18 @@
       "citat": "ja, installera 293 när den är mergad",
       "kalla": "Tobias uttryckliga installationsorder i Claude Code-chatten 2026-11-11, efter att 293 redovisats som byggd och inte installerad. Avgränsad till oförändrad SQL293 med nedanstående SHA256: testarbetsytan provbank med månadsbudget 50 kr, tabellen zeus_provbank_resultat, provbänkens fyra funktioner, vyn zeus_provbank_senaste och ett självtest. Modellvalet ändras inte; zeus_modell_godkannande och zeus_routing skrivs inte. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "f83eee66a706b56e77f64245f450c8ebe73cdc01d2e28e3fe57fee196feb0fa8"
+    },
+    "297": {
+      "datum": "2026-11-12",
+      "citat": "Ja till 297",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12, efter att 297 redovisats som byggd, prövad och inte installerad (självtestet för 294 ger 2/3 i drift sedan 295 slog på jobbet igen). Avgränsad till oförändrad SQL297 med nedanstående SHA256, efter rättningen av Codex P2 på #746: bara självtestet zeus_selftest_startvag_paus_294 ersätts. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "74384356ca5b211c9cd1254995e04043c9fd2af8c0582a3c8c4970fea4632559"
+    },
+    "299": {
+      "datum": "2026-11-12",
+      "citat": "Molnet skall slås på",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om molnet ska slås på (åtgärdsplanen K2). Avgränsad till oförändrad SQL299 (omnumrerad från 298, som är reserverad för leverantörsborttaget i #745; samma innehåll utom numret) med nedanstående SHA256: sätter bara exekverare.molnet till true och lägger ett läsande självtest; inga tak, spärrar eller behörigheter ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "5dad6287552f963f520eb6dc00e3357f53ca720a34827481551b52598c93fe49"
     }
   },
   "readback_environment_audit": {

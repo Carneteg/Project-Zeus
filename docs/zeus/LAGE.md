@@ -1,5 +1,34 @@
 # Läget och planen för Zeus
 
+## 294 och 295 i drift; självtestet för 294 behöver följa med (297) — 2026-11-11
+
+294 och 295 installerades 20:32 CET (zeus-drift-godkand run 43088003179), på
+Tobias två ja. Avläst i drift: de fyra startkorten i `projekt` är borta,
+reservationsvakten och startvägen har parets lås, och jobbet går igen med
+molnvillkoret. Första körningen 20:45 CET lade inga kort. Molnet är av.
+
+**Fel som följde med:** `zeus_selftest_startvag_paus_294` kräver att jobbet är
+pausat, och 295 slog på det igen. Självtestet ger därför 2/3 i drift. Det är
+testet som är fel, inte driften. Migration 297 ersätter bara självtestet.
+
+**Ägarbeslut 2026-11-12:** "Ja till 297" och "Molnet skall slås på". Migration
+299 sätter bara `exekverare.molnet` till true (numret 298 är Kimis, #745). Båda står i `DRIFT_JA.json`.
+
+**Inte gjort:** 297 och 299 är inte installerade (driftgrinden efter merge).
+När molnet slås på tar molnsvepet de fyra väntande uppdragen i arbetsytan zeus,
+ett i taget, inom taken (moln 100 kr per månad, totalt 5 000 kr).
+
+## Qodo borttagen ur repot — 2026-11-12
+
+Tobias: "Qodo skall tas bort". Testpiloten är borta: `zeus-qodo-tester.yml`,
+`cloud/qodo_tester.py`, `cloud/qodo/` och deras prov, posterna i
+hemlighetsinventeringarna och i mergevaktens C-lista.
+
+**Inte gjort, kräver ägaren (GitHub-inställningar):** avinstallera appen
+qodo-code-review, ta bort hemligheten `QODO_API_KEY` i miljön `zeus-cloud` och
+variabeln `QODO_PILOT_ISOLERAD`. Nyckeltypen `qodo` i databasen och
+Kommandobryggan tas bort tillsammans med de andra borttagna leverantörerna (#516).
+
 ## Slutkvitto 287, #555, #556: 287 i drift med två öppna fel — 2026-11-11
 
 Tobias: "lös detta: Samlat slutkvitto och status för 287, 555 och 556".
