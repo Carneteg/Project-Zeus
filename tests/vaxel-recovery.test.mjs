@@ -16,7 +16,7 @@ function selectionFixture(url,init) {
 }
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK} from '../supabase/functions/vaxel/recovery.ts';
+import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK, probeForm} from '../supabase/functions/vaxel/recovery.ts';
 let handler;
 globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
@@ -45,6 +45,18 @@ test('synthetic relevant capability must return exact nonce and correct tool',()
   assert.equal(probeCapabilityOK(c,[{type:'thinking',thinking:''}]),false);
   assert.ok(probeCapabilityOK(claim,[{type:'thinking',thinking:''},{type:'text',text:`RECOVERY_OK:${id}`}]));
   for(const body of [[{type:'text',text:'OK'}],[{type:'tool_use',name:'other',input:{nonce:id}}],[{type:'tool_use',name:'recovery_echo',input:{nonce:id,extra:true}}]]) assert.equal(probeCapabilityOK(c,body),false);
+  // Kimi K3: text bredvid exakt ett korrekt verktygsanrop godkänns; text ensam, fel anrop, två anrop eller okänd blocktyp underkänns.
+  assert.ok(probeCapabilityOK(c,[{type:'text',text:'Jag anropar verktyget.'},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]));
+  assert.ok(probeCapabilityOK(c,[{type:'thinking',thinking:''},{type:'text',text:'x'},{type:'tool_use',name:'recovery_echo',input:{nonce:id}},{type:'text',text:'klart'}]));
+  for(const body of [[{type:'text',text:'x'},{type:'tool_use',name:'other',input:{nonce:id}}],[{type:'text',text:'x'},{type:'tool_use',name:'recovery_echo',input:{nonce:'fel'}}],
+    [{type:'text',text:'x'},{type:'tool_use',name:'recovery_echo',input:{nonce:id}},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}],
+    [{type:'image',source:{}},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}],[{type:'text',text:`{"nonce":"${id}"}`}]]) assert.equal(probeCapabilityOK(c,body),false);
+  // Textprovet är oförändrat: extra text bredvid RECOVERY_OK underkänns.
+  assert.equal(probeCapabilityOK(claim,[{type:'text',text:'Här:'},{type:'text',text:`RECOVERY_OK:${id}`}]),false);
+  // Formen i loggen bär bara blocktyper och verktygsnamn, aldrig innehåll.
+  const form=probeForm([{type:'thinking',thinking:'hemligt'},{type:'text',text:'hemligt'},{type:'tool_use',name:'recovery_echo',input:{nonce:'hemligt'}},{type:'tool_use',name:'hemligt namn',input:{}}]);
+  assert.equal(form,'thinking+text+tool_use(recovery_echo)+tool_use(annat)');assert.ok(!form.includes('hemligt'));
+  assert.equal(probeForm(null),'ingen-lista');assert.equal(probeForm([]),'tomt');
 });
 for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified','locked-quota-fallback','locked-already-unavailable','locked-uncertain','other-operation-uncertain','standalone-uncertain','gate-unavailable','gate-read-failed','pause-before-reserve','pause-before-transport',
   'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-thinking-success','probe-bad-request','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','report-failed']) {
@@ -95,7 +107,8 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
       assert.ok(path in data,path);return Response.json(data[path]);
     };
     const request={contract_version:2,workspace:'zeus',klass:locked?'koda-liten':'skriva',...(locked?{task_id:id}:{}),trace_id:'recovery-test',prompt_version:'test',exekverare:'test',idempotency_key:'same-task-step',request:{max_tokens:100,messages:[{role:'user',content:'original work state and findings'}]},...(probe?{recovery_probe_id:id}:{})};
-    const res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},body:JSON.stringify(request)}));
+    const loggat=[],origLog=console.log;console.log=(...a)=>loggat.push(a.join(' '));
+    let res;try{res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},body:JSON.stringify(request)}));}finally{console.log=origLog;}
     const body=await res.text();assert.ok(!body.includes('sensitive-transport-value'));
     if(scenario==='other-operation-uncertain'){
       assert.equal(res.status,200,body);assert.equal(providerCalls,1);assert.equal(sent[0].model,'second-model');assert.equal(transfers.length,0);
@@ -119,6 +132,10 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
     } else if(['probe-success','probe-thinking-success','probe-wrong-output'].includes(scenario)){
       assert.equal(res.status,200,body);assert.equal(providerCalls,1);assert.equal(consumes,1);
       assert.equal(completed.length,1);assert.equal(completed[0].p_capability_ok,scenario!=='probe-wrong-output');assert.ok(!JSON.stringify(sent).includes('original work state'));
+      // Underkänt prov loggar bara formen (blocktyper), aldrig svarets text; godkänt prov loggar inget.
+      const formrader=loggat.filter(x=>x.includes('kontrollprov'));
+      if(scenario==='probe-wrong-output'){assert.equal(formrader.length,1);assert.equal(JSON.parse(formrader[0]).form,'text');assert.ok(!formrader[0].includes('Not the nonce'));}
+      else assert.equal(formrader.length,0);
     } else if(scenario==='probe-refusal'||scenario==='probe-bad-request'){
       // Varje avvisat prov avslutas exakt en gång med bokfört fel (0 kr), även ett oklassat 400; ingen annan väg prövas.
       assert.equal(providerCalls,1);assert.equal(completed.length,1);assert.equal(completed[0].p_capability_ok,false);assert.notEqual(res.status,200);
