@@ -1024,6 +1024,9 @@ också fore253-kroppen, som matchar252, innan någon testförlust påstås.
 security_invoker-vy saknar läsrätt. Kontrollera SELECT på varje refererad
 kolumn samt funktions- och RLS-beroenden. I zeus_secrets är metadatakolumnerna
 läsbara medan vault_secret_id förblir nekad. Pass49:s motsatta grundorsak
-återtogs i #143/6811800152. Native-läsning är inte ägarens HTTP-kvitto;
-grundorsaken för audit kvarstår som okänd. Se
+återtogs i #143/6811800152. Native-läsning är inte ägarens HTTP-kvitto.
+Pass51 hittade befintlig autentiserad GET500/57014 efter8098ms och
+tidsmatchande PostgREST-stack i månadsmätningen, samt senare GET200.
+Läs faktiska loggar med query_logs innan en ny behörighetsväg föreslås;
+avbrottsstället bevisar inte en enskild funktions hela körtid. Se
 [läsprovet](reviews/COCKPIT-A-LASPROV-2026-11-12.md).

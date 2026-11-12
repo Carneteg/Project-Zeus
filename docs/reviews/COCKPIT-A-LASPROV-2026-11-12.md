@@ -59,23 +59,75 @@ where c.oid = 'public.zeus_secrets'::regclass
 order by a.attnum;
 ```
 
-## Kvar innan audit kan kallas lagad
+## Faktisk HTTP-timeout verifierad i pass51
 
-Codex äger fortsatt A. Nästa diagnossteg är ett verkligt läskvitto från
-ägarens befintliga inloggade flöde för `zeus_audit?select=*&limit=200`:
-tid, HTTP-status, svarstid och eventuell felkod/meddelande. JWT, cookies,
-API-nycklar och hemliga värden ska inte tas med i kvittot. Ingen sådan
-ägarinloggad browser-/logganslutning har verifierats i detta pass.
+Befintliga Supabase-loggar lästes med `query_logs` för 11 november03:30 till
+12 november03:30UTC. Bara metod, sökväg, roll, status och tidsmått valdes ur
+API-loggen. Inga JWT, cookies, API-nycklar eller nya anrop användes.
 
-Om svaret är 200 jämförs just den nyttolasten med klientens kontrakt.
-Ett nekad-svar utreds mot det namngivna objektet; en faktisk timeout utreds
-som prestandafel. Katalogrättigheter, native-läsning och ett fungerande
-fixturprov ersätter inte detta kvitto. Grundorsaken är tills dess **okänd**.
+| Tid UTC, 11 november | GET /rest/v1/zeus_audit |
+| --- | --- |
+| 17:33:49.520, requesttid | authenticated, HTTP500, `PostgREST; error=57014`, upstream8098ms |
+| 23:22:38.212 | authenticated, HTTP200, upstream4388ms |
+| 23:22:46.319 | authenticated, HTTP200, upstream5753ms |
+| 23:23:01.407 | authenticated, HTTP200, upstream4429ms |
 
-Tre ordinarie PR:er fyller taket: #556, #740 och #745. Botkvittot #748 är
-separat. Ingen ny PR öppnas över taket. A:s gren och tidigare felisolering
-bevaras. B/C väntar efter A; Claudes D/E och andra skrivägares filer ändras
-inte. Detta protokoll ger inga nya merge-, drift- eller behörighetsrättigheter.
+PostgREST14.5-loggen17:33:57.615, cirka8,1s efter requesttiden, visar
+SQLSTATE57014 i kedjan
+`zeus_manader_i_rad → zeus_manad_netto_totalt(24) → zeus_manad_netto`.
+Det belägger ett avbrott i månadsmätningen och visar senare lyckade anrop.
+Det bevisar inte att alla tidigare UI-fel hade samma orsak, vilken ägarsession
+varje loggrad avsåg, eller en bestämd framtida svarstid. Inget
+behörighetsbygge motiveras av den återtagna ACL-slutsatsen.
+
+## Reproducerbart SELECT-förslag, inget införande
+
+[Läsprovet](COCKPIT-A-PLAN-GRINDAR-LASPROV-2026-11-12.sql) beräknar
+månadsmätningen en gång med MATERIALIZED och återanvänder den. Den befintliga
+STABLE-dygnsmätningen återanvänds också en gång. Alla sju grindrader, trösklar,
+kolumner och beräkningsregler bevaras. Det är enbart en SELECT-fråga:
+ingen vy/funktion ersätts och inga åtkomsträttigheter ändras.
+
+Tvåvägs EXCEPT ALL mot befintlig grindvy på aktuell native-läst population:
+**7 före,7 efter,0 avvikande rader**.
+
+| Native EXPLAIN ANALYZE | Rader | Exekvering ms | Shared hit blocks | Read / written |
+| --- | ---: | ---: | ---: | ---: |
+| Befintlig grindvy | 7 | 1252.988 | 132530 | 0 / 0 |
+| Bara månadsmätning återanvänd | 7 | 782.672 | 83540 | 0 / 0 |
+| Månad + STABLE-dygn återanvänd | 7 | 437.151 | 46714 | 0 / 0 |
+
+En enda mätföljd med cache och native-behörigheter: ingen SLA, statistisk
+benchmark eller ägar-HTTP-acceptans sluts av den. Hela befintliga auditfrågan
+gav47rader på1454.741ms i ett separat nativeprov; dess grindgren tog1247.281ms.
+Den fulla auditvyn har inte ersatts i något prov.
+
+Innan en faktisk grindvy ändras: pröva C-lista/mandat och kvalitetsrisk,
+gränsfall och negativa rättighetsprov, full auditparitet, exakta
+före-definitioner/ACL och återställning samt granskning och CI på sluthead.
+Skyddade grindar kräver giltigt ägarbeslut och ordinarie driftflöde; detta
+protokoll ger inget införande-ja. Ingen SQL-migration eller nummerserie
+har skapats. Den tidigare8s-gränsen har inte höjts.
+
+## Nattavbrottet är separat
+
+Cron51723 den12nov02:15–02:17 avbröts efter120s i självtest261 genom
+modellrankning/prisuppslag. Installerad nattkörare, MD5
+`73347d9a394fb224628ca28965f41eab`, kör alla sviter alfabetiskt i ett
+enda cronanrop. Stacken bevisar inte en svits hela körtid eller att den
+innersta prisfunktionen ensam tog120s.
+
+Ett rent prisvy-uppslag skannade30rader på1.756ms; det ersätter inte ett prov
+av rankningen eller nattbatchen. Ingen natt-/självtestkörning eller modellstart
+gjordes. Se även [279-batchprotokollet](279-PERFORMANCE-2026-11-10.md), som
+uttryckligen inte påstår snabbare enskilda runtimeanrop.
+
+## Kvar och ansvar
+
+Codex äger fortsatt A:s säkra rättningsförslag, faktiska HTTP-/UI-acceptans,
+PR och införandekvitto. Tre ordinarie PR:er fyller taket (#556/#740/#745);
+bot#748 är separat. Ingen ny PR öppnas över taket. A:s gren och klientfix
+bevaras, B/C väntar efter A och Claudes D/E rörs inte.
 
 ## Underlag i den befintliga molnmiljön
 
@@ -88,3 +140,17 @@ Filerna finns under `/workspace/zeus-audit283-evidence/`. Källpaketet innehåll
 de faktiska katalogresultaten och den rekursiva läsfrågan. Testloggar från
 `pass49-*` gäller den ovan angivna klientkandidaten och återanvänds inte som
 nya CI-/granskningskvitton. Chatt-, CI- och anslutningskostnad är okänd.
+
+## Nytt underlag från pass51
+
+Samordning:
+[#143/6813558725](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6813558725).
+
+- `pass51-source-evidence.json`, SHA256
+  `019d5e7c07c3a6ab0710da722baa049603e3db4da74196e76d471abd1e205bc2`.
+- `pass51-plan-grindar-read-proposal-v2.sql`, SHA256
+  `3df18933c75ab5d0010ae731b9521c4db4822f296a69ca3b91102da7c03bfe49`.
+
+Båda finns i samma `/workspace/zeus-audit283-evidence/`. Källpaketet innehåller
+faktiska API-/Postgres-loggutdrag, definitioner, planer och paritetssvar.
+Inga nya Zeus-modellanrop eller reservationer gjordes; kostnad är okänd.
