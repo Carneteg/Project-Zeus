@@ -56,6 +56,7 @@ test('synthetic relevant capability must return exact nonce and correct tool',()
   // Formen i loggen bär bara blocktyper och verktygsnamn, aldrig innehåll.
   const form=probeForm([{type:'thinking',thinking:'hemligt'},{type:'text',text:'hemligt'},{type:'tool_use',name:'recovery_echo',input:{nonce:'hemligt'}},{type:'tool_use',name:'hemligt namn',input:{}}]);
   assert.equal(form,'thinking+text+tool_use(recovery_echo)+tool_use(annat)');assert.ok(!form.includes('hemligt'));
+  assert.equal(probeForm([{type:'secretprompttext'},{type:'text',text:'x'},null]),'annat+text+annat');
   assert.equal(probeForm(null),'ingen-lista');assert.equal(probeForm([]),'tomt');
   assert.equal(probeStopp('tool_use'),'tool_use');assert.equal(probeStopp('hemlig prompttext'),'annat');assert.equal(probeStopp(null),'inget');
 });
