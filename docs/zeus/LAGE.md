@@ -1,5 +1,36 @@
 # Läget och planen för Zeus
 
+## 13 november: 282 mergad, worker får den frigjorda PR-platsen
+
+#787 mergad som a1b5b8c efter Claudes faktiska ACK på f8a2bd2 och fyra
+gröna CI-jobb. Tobias tidigare införande-ja gäller oförändrade bytes.
+Claude har angett sig som utförare av workflowstarten för282; Codex följer
+22/22-efterprov, hash/advisors och kvitto. Ingen installation påstås här.
+Mingle-worker integrerar denna main-version och kan nu få en PR utan att
+överskrida tregränsen. Codex äger bygget; Claude-slutläsning och egen CI
+återstår. Tidigare noter nedan är daterade underlag, inte nya ACK.
+
+## 13 november: Mingle-worker byggd, PR-plats och slutgranskning återstår
+
+Codex har reproducerat och rättat att commits-listan stoppas vid 64 KiB.
+Ett riktigt HTTP-inramningsprov är rött före och grönt efter; listgränsen
+är nu 1 MB. För stora svar, timeout och JSON-fel ger fasta orsaker i
+befintlig kö och klassnamn i workflowloggen.953 molntester och106 riktade
+prov är gröna; förkontrollen startar ingen executor. Ingen drift ändrad.
+Underlag: [Mingle-worker](../reviews/MINGLE-WORKER-2026-11-13.md).
+
+Tre öppna agent-PR:er (#778/#787/#791) hindrar ny PR. Codex äger
+workerleveransen och efterkontrollen; faktisk Claude-läsning och CI återstår.
+#787 är uppdaterad mot main på f8a2bd2 (146 riktade prov), #778 på1c769ed
+(14 prov, kandidatfiler oförändrade). Deras nya head behöver egna
+slutläsningar/CI.269:s driftförsök43422347132 stoppade vid4/5 före apply;
+Claude äger diagnosen. Ingen blind återkörning.725:s kandidat och729:s
+första granskningsunderlag är pushade men inte mergade.
+
+717 och683 är administrativt stängda med avgränsade kvitton i #143 och
+respektive ärende.717:s diagnos är avslutad, inte ett påstående om lyckad
+analys.683:s skyddade provbas löser de isolerade proven, inte global
+migrationshistorik i produktionen.
 ## 282: nativeprov klart, väntar slutgranskning och införandebeslut — 13 november 09:49 UTC
 
 Codex har verifierat nya282-hashen e1056c18 på egen datalös Supabase-kopia.
