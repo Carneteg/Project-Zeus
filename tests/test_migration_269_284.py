@@ -48,6 +48,11 @@ class Migration269Och284(unittest.TestCase):
         """Codex på #786: driftflödet kör bara självtester som filen själv skapar. Utan ett eget stoppar forbered."""
         self.assertEqual(z.sjalvtester(self.m269), ["zeus_selftest_utredning_till_beslut_269"])
         status = json.loads((MIG / "STATUS.json").read_text(encoding="utf-8"))
+        # Provet gäller planen före installationen: efter kvittot står 269 under i_drift, och forbered vägrar då
+        # (med rätta) att planera den igen. Statusen återställs till läget före drift.
+        status["i_drift"] = [n for n in status.get("i_drift") or [] if n != "269"]
+        if "269" not in (status.get("ej_i_drift") or []):
+            status["ej_i_drift"] = list(status.get("ej_i_drift") or []) + ["269"]
         with mock.patch.object(z, "las_drift_ja", lambda rot=None: {"269": '2026-11-13: "prov"'}):
             plan = z.forbered(["269"], status)
         self.assertEqual(plan[0]["sjalvtester"], ["zeus_selftest_utredning_till_beslut_269"])
