@@ -61,6 +61,17 @@ def public_addresses(host):
         raise PublicationPending('Preview DNS unavailable or denied') from None
 
 
+class ResponseTooLarge(PublicationPending):
+    """Fixed transport classification, containing no remote data."""
+    def __init__(self):
+        super().__init__('Preview HTTP response unavailable or denied')
+
+
+class ResponseTimeout(PublicationPending):
+    def __init__(self):
+        super().__init__('Preview HTTP response unavailable or denied')
+
+
 class _PinnedTLS(http.client.HTTPSConnection):
     def __init__(self, host, address):
         super().__init__(host, timeout=10, context=ssl.create_default_context())
@@ -123,8 +134,10 @@ def _bounded_request(host, path, headers, maximum, *, method, body, methods):
         if response.getheader('Content-Encoding', 'identity') != 'identity':
             raise ValueError()
         size = response.getheader('Content-Length')
-        if size is not None and (not size.isdigit() or int(size) > maximum):
+        if size is not None and not size.isdigit():
             raise ValueError()
+        if size is not None and int(size) > maximum:
+            raise ResponseTooLarge()
         deadline = time.monotonic() + 15
         chunks = bytearray()
         while len(chunks) <= maximum:
@@ -134,9 +147,15 @@ def _bounded_request(host, path, headers, maximum, *, method, body, methods):
             if not chunk:
                 break
             chunks.extend(chunk)
-        if len(chunks) > maximum or (size is not None and len(chunks) != int(size)):
+        if len(chunks) > maximum:
+            raise ResponseTooLarge()
+        if size is not None and len(chunks) != int(size):
             raise ValueError()
         return response.status, bytes(chunks)
+    except ResponseTooLarge:
+        raise
+    except TimeoutError:
+        raise ResponseTimeout() from None
     except Exception:
         raise PublicationPending('Preview HTTP response unavailable or denied') from None
     finally:
