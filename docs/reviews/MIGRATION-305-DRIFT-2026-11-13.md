@@ -103,3 +103,12 @@ select set_config('zeus.drift_ja', '305 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude Code, 2026-11-13 08:05 CET, bara SELECT)
+
+- `supabase_migrations.schema_migrations`: `20261113070106` / `305_pagar_nu_rapport` (efter `20261113051559` / `304_pagar_nu`).
+- `zeus_selftest_pagar_nu_305()`: 3 av 3 delar ok. `zeus_selftest_pagar_nu_304()`: 6 av 6 delar ok.
+- `zeus_agent_pr_rapport_klar()` finns; bara service_role får köra den (authenticated och anon nekas).
+- `zeus_agent_pr_rapport.senast_at` = 2026-11-13 08:01:31 CET. Agentaktivitetens körning efter mergen anropade alltså `zeus_agent_pr_rapport_klar()` efter sista omgången.
+- `zeus_pagar_nu`: 3 PR-rader (#775 codex, #778 codex, #782 claude_code) med `kalla_at` 08:01 (= `senast_at`), och 4 driftrader (131, 222, 269 väntar på ja; 282 godkänd och väntar på installation).
+- Supabase advisors (security): 20 INFO / 0 ERROR / 159 WARN (authenticated_security_definer_function_executable) / 1 WARN (auth_leaked_password_protection), oförändrat.
