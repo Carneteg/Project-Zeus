@@ -6,14 +6,10 @@ do $ordning$ begin
     raise exception '269 kräver 266';
   end if;
 end $ordning$;
--- 284 (ägarbeslut Tobias 2026-11-11): 269 skriver om zeus_utredning_starta och skulle ta bort 284:s tillägg, så att
--- merge- och installationslarm utreds automatiskt igen. Är 284 installerad stannar 269 här, innan något ändras,
--- tills 269 har fått samma tillägg (supabase/migrations/284_larm_utreds_inte_automatiskt.sql).
-do $kraver284$ begin
-  if to_regprocedure('zeus_utredning_undantagen(text)') is not null then
-    raise exception '269: 284 är installerad. 269 skriver över tillägget i zeus_utredning_starta; ge 269 samma tillägg före installation.';
-  end if;
-end $kraver284$;
+-- 284 (ägarbeslut Tobias 2026-11-11, omskrivning Tobias 2026-11-13 "ja till omskrivning av 131, 222, 269"): 269 skriver om
+-- zeus_utredning_starta. Är 284 installerad (drift) läggs 284:s tillägg tillbaka direkt efter omskrivningen, med
+-- 284:s egen ankarrad och exakta text (blocket $tillagg269$ nedan). Körs 269 före 284 (migrationskedjan) gör
+-- blocket ingenting, och 284 lägger in tillägget själv. Så får funktionen samma innehåll i båda ordningarna.
 
 create or replace function zeus_utredning_agarfraga_269(p_arende uuid)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -279,6 +275,45 @@ begin
   return v_id;
 end $function$;
 
+-- 284:s tillägg i den nya zeus_utredning_starta när 284 redan är installerad. Samma ankare och samma text som i
+-- supabase/migrations/284_larm_utreds_inte_automatiskt.sql (tests/test_migration_269_284.py håller dem lika).
+do $tillagg269$
+declare
+  v_def text := pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure);
+  v_ankare text := $ankare$  if a.id is null or a.status <> 'oppen' or a.klass = 'info' or a.ansvarig = 'agaren'
+     or (a.klass = 'arbete' and a.ansvarig <> 'zeus') then
+    return null;
+  end if;
+$ankare$;
+  v_tillagg text := $tillagg$  -- 284 (ägarbeslut 2026-11-11): merge- och installationslarm utreds inte automatiskt. Larmet står kvar som en
+  -- öppen loggrad (klass info), så att svepet inte väljer det igen. Ingen utredning, inget uppdrag, ingen fråga.
+  if zeus_utredning_undantagen(a.kalla) then
+    update zeus_arende
+       set klass = 'info', uppdaterad_at = now(),
+           nasta_atgard = 'Loggat larm (284): utreds inte automatiskt. Köägaren går igenom det i sitt pass.',
+           underlag = underlag || jsonb_build_object('undantag_284', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+     where id = a.id;
+    return null;
+  end if;
+$tillagg$;
+  n int;
+begin
+  if to_regprocedure('zeus_utredning_undantagen(text)') is null then
+    return;  -- 284 är inte installerad: 284 lägger själv in tillägget när den körs.
+  end if;
+  if position(v_tillagg in v_def) > 0 then
+    return;
+  end if;
+  n := (length(v_def) - length(replace(v_def, v_ankare, ''))) / length(v_ankare);
+  if n <> 1 then
+    raise exception '269: ankarraden för 284:s tillägg finns % gånger i zeus_utredning_starta. Ingenting ändrat.', n;
+  end if;
+  execute replace(v_def, v_ankare, v_ankare || v_tillagg);
+  if position(v_tillagg in pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure)) = 0 then
+    raise exception '269: 284:s tillägg kunde inte läggas in i zeus_utredning_starta';
+  end if;
+end $tillagg269$;
+
 
 CREATE OR REPLACE FUNCTION public.zeus_utredning_svep()
  RETURNS jsonb
@@ -398,6 +433,9 @@ end $function$;
 do $testkontrakt$
 declare v text := pg_get_functiondef('zeus_selftest_incidenter_261()'::regprocedure);
 begin
+  if position('utredning269:' in v) > 0 then
+    return;  -- redan ändrat (omkörning): en andra replace skulle lägga villkoret två gånger.
+  end if;
   v := replace(v, 'from zeus_agarbeslut where status = ''vantar''',
                     'from zeus_agarbeslut where status = ''vantar'' and coalesce(bunt, '''') not like ''utredning269:%''');
   v := replace(v, 'or (select nasta_atgard from zeus_arende where id = a) not like ''Utredd 2 gånger utan resultat%''',

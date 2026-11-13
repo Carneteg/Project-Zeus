@@ -222,7 +222,7 @@ l284=$(lage284)
 if [ "$l284" != "prov284:kapp:start=stangd/avbruten/cancelled prov284:kapp:tas=pagar/pagar/claimed" ]; then fel284 "fel läge efter den andra körningen: $l284"; fi
 rm -f "$fifo284" "$fifo284.ut"
 echo "kapplöpning 284: ok"
-# Spärrarna: 269 ska stanna när 284 är installerad, och 284 ska stanna på okänd källtext.
+# Spärrarna: 269 behåller 284:s tillägg när 284 är installerad, och 284 ska stanna på okänd källtext.
 vakt284() {
   # $1 = SQL som förbereder kopian (får vara tom), $2 = filen som ska stanna, $3 = text som felet ska innehålla
   if [ -n "$1" ]; then $Q -d "$db284" -c "$1"; fi
@@ -235,10 +235,13 @@ vakt284() {
     *) dropdb --if-exists -- "$db284" || true; echo "284: $(basename "$2") föll av annat skäl än väntat ($3): $ut284" >&2; exit 1 ;;
   esac
 }
-# 269 skriver om zeus_utredning_starta och skulle ta bort tillägget: den ska stanna när 284 är installerad.
-vakt284 "" "$REPO/supabase/migrations/269_utredning_till_beslut.sql" "269: 284 är installerad"
-if ! psql -X -q -A -t -d "$db284" -c "select position('if zeus_utredning_undantagen(a.kalla) then' in pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure)) > 0" | grep -qx t; then
-  dropdb --if-exists -- "$db284" || true; echo "284: tillägget försvann när 269 stannade" >&2; exit 1
+# 269 skriver om zeus_utredning_starta. Sedan omskrivningen (Tobias 2026-11-13) stannar den inte när 284 är
+# installerad utan lägger tillbaka 284:s tillägg: efter 269 ska tillägget finnas exakt en gång.
+if ! ut284=$(psql -X -v ON_ERROR_STOP=1 -q -d "$db284" -f "$REPO/supabase/migrations/269_utredning_till_beslut.sql" 2>&1); then
+  dropdb --if-exists -- "$db284" || true; echo "284: 269 föll med 284 installerad: $ut284" >&2; exit 1
+fi
+if ! psql -X -q -A -t -d "$db284" -c "select (length(d) - length(replace(d, 'if zeus_utredning_undantagen(a.kalla) then', ''))) / length('if zeus_utredning_undantagen(a.kalla) then') = 1 from pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure) d" | grep -qx t; then
+  dropdb --if-exists -- "$db284" || true; echo "284: tillägget finns inte exakt en gång efter 269" >&2; exit 1
 fi
 vakt284 "do \$\$ begin execute replace(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure), 'if zeus_utredning_undantagen(a.kalla) then', 'if zeus_utredning_undantagen(a.kalla) and true then'); end \$\$" \
   "$m284" "nämner undantaget men har inte tilläggets exakta text"
@@ -795,4 +798,30 @@ if [ -n "$fore304" ]; then
 else
   echo "304: fingeravtrycket före 304 lästes inte" >&2; fail=1
 fi
+# 269 (omskrivning Tobias 2026-11-13): i drift är 284 installerad före 269. I en kastbar kopia av den färdiga kedjan:
+# en ny körning av 269 (då med 284 på plats) ska ge exakt samma zeus_utredning_starta som kedjan (269 före 284),
+# rollbacken ska ta bort 269 och låta 261:s och 284:s självtester vara gröna, och en ny körning efter rollbacken ska
+# ge samma starta igen med alla tre självtester gröna.
+db269="${DB}_269_$$"
+createdb --template="$DB" -- "$db269"
+m269="$REPO/supabase/migrations/269_utredning_till_beslut.sql"
+s269="select 'starta:' || md5(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure));"
+t269="select 'st261:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_incidenter_261();
+select 'st284:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_larm_utreds_inte_284();"
+if a269=$({ echo "$s269"; cat "$m269"; echo; echo "$s269"; echo "$t269";
+            cat "$REPO/supabase/rollback/269_utredning_till_beslut.sql"; echo;
+            echo "select 'efter_ater:' || count(*) from pg_proc where proname like 'zeus_utredning_agarfraga%269';"; echo "$t269";
+            cat "$m269"; echo; echo "$s269"; echo "$t269"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db269" 2>&1); then
+  dropdb -- "$db269"
+else
+  dropdb -- "$db269"; echo "269 omkörning, återställning och ny körning misslyckades: $a269" >&2; fail=1
+fi
+n269=$(printf '%s\n' "$a269" | grep '^starta:' | sort -u | wc -l)
+if [ "$n269" = 1 ] && [ "$(printf '%s\n' "$a269" | grep -c '^starta:')" = 3 ] \
+   && printf '%s\n' "$a269" | grep -qx 'efter_ater:0' \
+   && [ "$(printf '%s\n' "$a269" | grep -E '^st(261|284):' | awk -F'[:/]' '$2!=$3' | wc -l)" = 0 ] \
+   && [ "$(printf '%s\n' "$a269" | grep -cE '^st(261|284):')" = 6 ]; then
+  echo "269: omkörning med 284, återställning och ny körning ok"
+else echo "269: $a269" >&2; fail=1; fi
 exit $fail
