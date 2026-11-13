@@ -49,7 +49,7 @@ import {
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
-import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, type Assessment } from "./selection.ts";
+import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, type Assessment } from "./selection.ts";
 import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, probeForm, probeStopp, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { definiteProviderRefusal, providerErrorSummary, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
@@ -386,7 +386,7 @@ Deno.serve(async (req: Request) => {
     const proofFresh = (route:Route): boolean => {
       if (recoveryProbe) return true;
       const a=selectionCandidates.find(x=>x.route.provider===route.provider&&x.route.model===route.model)?.assessment;
-      return a?.eligible === true && (freshCapability(a.receipt_at,new Date()) || a.reason === PROVBANK_REASON);
+      return a?.eligible === true && (freshCapability(a.receipt_at,new Date()) || a.reason === PROVBANK_REASON || a.reason === UNVERIFIED_REASON);
     };
     const saveAttemptChoice = async (route:Route|null, phase="attempt"): Promise<void> => {
       if (recoveryProbe) return;
@@ -454,7 +454,7 @@ Deno.serve(async (req: Request) => {
       if (lock && !order.length && assessed.some(x=>x.assessment.reason === "connection_unavailable")) {
         order = permitted;
       }
-      if (!order.length) return json(409,errorBody("ingen_modell","ingen kandidat har verifierad förmåga, tillgänglighet och kostnad",trace,null,hoppade));
+      if (!order.length) return json(409,errorBody("ingen_modell","ingen kandidat har förmåga, tillgänglighet och kostnad; en modell som inte har kvitterat sitt senaste arbete får inget mer (driftstörning)",trace,null,hoppade));
     }
 
     let lastError = "leverantören svarade inte";
