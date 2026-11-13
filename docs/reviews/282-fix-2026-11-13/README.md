@@ -195,3 +195,14 @@ driftskriptets fallnamn förutsätter självtestkolumnen `test text`, vilket
 redan står i DRIFT.md:s mall. Äldre037:s zeus_selftest_rattigheter saknar
 kolumnen och skulle därför stoppa före apply om en framtida migration
 återskapar den. Den sviten ingår inte i282; ingen kompatibilitet påstås.
+
+Qodos läsning av24d0ee4 påtalade en motstridig STATUS-rad. Den är omskriven
+till aktuellt läge med gammalt ja som historik, nytt nativebevis och nya
+beslutet. Två andra kommentarer gäller maskinell kontroll av reviewvillkor
+och skript-/rollbackhashar. Gränsen är uttrycklig: listgrinden verifierar
+SQL-hashen. Övriga hashar dokumenterar ägarbeslutets omfattning, de är inte
+nya körspärrar och rollback körs inte av282:s installationssteg. Villkoret
+om granskning/CI ska uppfyllas **före merge**; workflowet får enbart köra
+main. Ingen merge/dispatch beställs innan det. Detta är byggarens
+avgränsning av fynden, ingen egen slut-ACK eller påstående om maskinellt
+verifierad Claude-granskning. Motparten får bedöma avgränsningen.
