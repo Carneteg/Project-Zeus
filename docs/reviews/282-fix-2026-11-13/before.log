@@ -1,0 +1,42 @@
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3500
+(1 row)
+
+ set_config 
+------------
+ drift
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:tests/db/projektimport_populationer_282.sql:211: ERROR:  282: rättad fixtur gav 21/22; fall: platstaket är 8: alla får plats, ett nionde nekas: taket är 8 med 9 aktiva projekt
+CONTEXT:  PL/pgSQL function inline_code_block line 39 at RAISE

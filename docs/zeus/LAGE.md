@@ -30,6 +30,83 @@ Tre agent-PR öppna; ingen fjärde eller aktiv migration skapas. Kandidaten
 bevaras på codex/725-textlage-retry. Codex tar #775 härnäst och återupptar
 #725:s PR/integrationsprov när plats finns. Full SQL-/Supabase-verifiering,
 Claude-granskning och införandegrindar återstår. Ingen drift ändrad.
+## 13 november: 282 mergad, worker får den frigjorda PR-platsen
+
+#787 mergad som a1b5b8c efter Claudes faktiska ACK på f8a2bd2 och fyra
+gröna CI-jobb. Tobias tidigare införande-ja gäller oförändrade bytes.
+Claude har angett sig som utförare av workflowstarten för282; Codex följer
+22/22-efterprov, hash/advisors och kvitto. Ingen installation påstås här.
+Mingle-worker integrerar denna main-version och kan nu få en PR utan att
+överskrida tregränsen. Codex äger bygget; Claude-slutläsning och egen CI
+återstår. Tidigare noter nedan är daterade underlag, inte nya ACK.
+
+## 13 november: Mingle-worker byggd, PR-plats och slutgranskning återstår
+
+Codex har reproducerat och rättat att commits-listan stoppas vid 64 KiB.
+Ett riktigt HTTP-inramningsprov är rött före och grönt efter; listgränsen
+är nu 1 MB. För stora svar, timeout och JSON-fel ger fasta orsaker i
+befintlig kö och klassnamn i workflowloggen.953 molntester och106 riktade
+prov är gröna; förkontrollen startar ingen executor. Ingen drift ändrad.
+Underlag: [Mingle-worker](../reviews/MINGLE-WORKER-2026-11-13.md).
+
+Tre öppna agent-PR:er (#778/#787/#791) hindrar ny PR. Codex äger
+workerleveransen och efterkontrollen; faktisk Claude-läsning och CI återstår.
+#787 är uppdaterad mot main på f8a2bd2 (146 riktade prov), #778 på1c769ed
+(14 prov, kandidatfiler oförändrade). Deras nya head behöver egna
+slutläsningar/CI.269:s driftförsök43422347132 stoppade vid4/5 före apply;
+Claude äger diagnosen. Ingen blind återkörning.725:s kandidat och729:s
+första granskningsunderlag är pushade men inte mergade.
+
+717 och683 är administrativt stängda med avgränsade kvitton i #143 och
+respektive ärende.717:s diagnos är avslutad, inte ett påstående om lyckad
+analys.683:s skyddade provbas löser de isolerade proven, inte global
+migrationshistorik i produktionen.
+## 282: nativeprov klart, väntar slutgranskning och införandebeslut — 13 november 09:49 UTC
+
+Codex har verifierat nya282-hashen e1056c18 på egen datalös Supabase-kopia.
+Sju normala populationer gav22/22 två gånger; gamla budget-/platsfel och
+mutationer av båda runtime-spärrarna fångades exakt. Katalogparitet,
+idempotens, explicit rollback och advisors-delta passerade. Båda egna
+provkopiorna är raderade, bara main återstår. Ingen produktion ändrad.
+Historisk217-bas rekonstruerades med recovery683 och repo-beroenden;
+orelaterade271 stoppades av sin föreversionsguard och utelämnades, vilket
+redovisas i [nativekvittot](../reviews/282-fix-2026-11-13/README.md).
+
+Tobias uttryckliga provja kom efter automatisk avvisning av det breda
+återspelningspaketet; det gäller provkopian, inte drift. d3ca4b3:s fyra
+obligatoriska CI-jobb är gröna. Codex publicerar bevispaketet i #787.
+Claude-slutgranskning och nya konkreta SQL-/C-listbeslut återstår innan
+merge och ordinarie driftflöde. Codex äger282;725 följer därefter.
+
+Efter nativekvittot svarade Tobias "godkänt" på den konkreta frågan om
+merge/införande av282:s SQL e1056c18 och C-skript e1b43a0f, villkorat av
+grön exakt CI och Claudes slutgranskning. Ny hashbunden282-post registreras;
+ägarja återstår alltså inte längre. Claudes tidigare ACK/P3 gäller f1d2b2f4,
+inte den slutliga integrationsversionen. Codex följer kvarvarande grindar.
+
+## 282: fallande prov identifierat och rättningskandidat — 13 november
+
+Tobias beställde282:s fixturrättning och fallnamn i driftloggens felutskrift.
+Torrkörning43383357486 stoppade före apply med21/22. Driftläsningen visar
+3aktiva projekt (2ejZeus), budget5000, startplatser8 och molnet på;282 finns
+inte i ledgern. Fall20 började med9aktiva eftersom tidigare delprov skapade
+6egna projekt. Kandidaten pausar enbart sina egna nyskapade projekt inför
+åtta-/nio-kontrollen. Samtliga22namn/assertioner och runtime-spärrar bevaras.
+
+14normala population/session-kombinationer gav22/22 två gånger; negativa
+budget-/platstaksmutationer och gammalt fel fångas exakt.140Python-/dokumentprov gröna;
+privat delegat är enda ändrade funktion, rollback/katalogparitet passerar.
+Driftskriptets nya utskrift visar fallnamnet vid samma21/22-fel och kör
+sviten bara en gång. [Underlag och hashar](../reviews/282-fix-2026-11-13/README.md).
+
+Gamla282-ja:t är borttaget ur kandidatens DRIFT_JA.json; ingen ny hash är
+godkänd. SQL och C-listat driftskript behöver nya konkreta ägarbeslut efter
+granskning/verifiering. Ingen installation, produktionsskrivning eller betald
+körning. Codex äger beredningen; ny Claude-läsning/CI och nativeprov återstår.
+#725:s kandidat bevaras på egen gren. #775 och #785 är nu mergade;
+PR-taksblockeraren är hävd. Codex tar in main13dc6de och öppnar282-kandidaten
+för granskning/CI. Inget nytt ja eller införande följer av köändringen.
+
 ## #775: sena svar rättade, #725 kandidat väntar PR-plats
 
 Codex återupptog #775 efter #725 enligt Tobias ordning. Main9b45616 och
