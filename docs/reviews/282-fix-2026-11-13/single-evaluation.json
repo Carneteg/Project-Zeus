@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "summary": "zeus_selftest_diag282 1/2 | zeus_selftest_diag282: 1 av 2 rader inte ok fall: \"platstaket är 8: alla får plats, ett nionde nekas\"",
+  "single_evaluation": true,
+  "function_rolled_back": true,
+  "details_not_logged": true,
+  "status": "passed"
+}

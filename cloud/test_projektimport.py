@@ -250,6 +250,31 @@ class UnderlagTests(unittest.TestCase):
         # Standard reads no other source files.
         self.assertNotIn('src/App.tsx', files)
 
+    def test_commit_history_over_64k_is_read_without_truncating_or_writing(self):
+        # Real transport framing and size bound, only DNS/TLS are replaced.
+        from unittest.mock import patch
+        from cloud.test_preview_http_framing import _WireConnection, _wire
+        from cloud.preview_http import bounded_infrastructure_request
+        fake = GitHubFake(self)
+        payload = json.dumps([{'sha': 'c' * 40, 'commit': {
+            'message': 'Pilot fix\n' + 'details' * 1000,
+            'committer': {'date': '2026-11-02T10:00:00Z'}}} for _ in range(15)]).encode()
+        self.assertGreater(len(payload), 65536)
+        def request(host, path, headers, maximum, **kwargs):
+            if '/commits?' not in path:
+                return fake(host, path, headers, maximum, **kwargs)
+            connection = _WireConnection(_wire(payload, len(payload)))
+            with patch('cloud.preview_http.public_addresses', return_value=['8.8.8.8']), \
+                 patch('cloud.preview_http._PinnedTLS', return_value=connection):
+                return bounded_infrastructure_request(host, path, headers, maximum, **kwargs)
+        receipt = run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
+                                  storage=lambda path: self.owner_file, request=request)
+        self.assertEqual(receipt['status'], 'klar')
+        files = [a['p_fil'] for n, a in self.sent if n == 'zeus_projekt_underlag_fil']
+        commits = next(f for f in files if f['sokvag'] == '(commits)')
+        self.assertEqual(len(commits['text'].splitlines()), 15)
+        self.assertTrue(all('Pilot fix' in line for line in commits['text'].splitlines()))
+
     def test_a_changed_owner_file_is_listed_as_unreadable(self):
         run_underlag_one(run_id=9, rpc=self.rpc, github_token=lambda job: 'synthetic-key',
                          storage=lambda path: b'annat innehall', request=GitHubFake(self))

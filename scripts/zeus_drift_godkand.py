@@ -172,12 +172,12 @@ def _http(url, method="GET", headers=None, body=None, timeout=120):
         return 0, {"message": "nätverksfel: %s" % type(e).__name__}
 
 
-def _meddelande(body):
+def _meddelande(body, maxlangd=1500):
     if isinstance(body, dict):
         for k in ("message", "error", "msg"):
             if body.get(k):
-                return str(body[k])[:1500]
-    return json.dumps(body, ensure_ascii=False)[:1500] if body is not None else ""
+                return str(body[k])[:maxlangd]
+    return json.dumps(body, ensure_ascii=False)[:maxlangd] if body is not None else ""
 
 
 def sakert_fel(body):
@@ -1092,17 +1092,21 @@ def sha256(text):
 
 def sjalvtest_block(tester, ok_ord, fel_ord, rader=False, forvantat=None):
     """Ett DO-block som kör självtesterna och alltid slutar med raise, så att inget blir kvar.
-    Meddelandet bär bara räkneverk per självtest (antal ok av antal rader), aldrig testets text."""
+    Meddelandet bär räkneverk och namnen på fallande fall, aldrig detalj/svar.
+    Namn kodas som ett avgränsat hextoken så att de inte kan förfalska markörer."""
     for t in tester:
         if not re.match(r"^zeus_selftest_[a-z0-9_]+$", t):
             raise Stopp("ogiltigt självtestnamn %r" % t)
     delar = []
     for t in tester:
         delar.append(
-            "  select count(*), count(*) filter (where ok is not true) into n, nfel from public.%s();\n"
+            "  select count(*), count(*) filter (where ok is not true),\n"
+            "    coalesce(pg_catalog.string_agg('fall_hex:' || pg_catalog.encode(pg_catalog.convert_to(\n"
+            "      left(coalesce(test,'utan namn'),160),'UTF8'),'hex'), ' ' order by test)\n"
+            "      filter (where ok is not true),'') into n, nfel, fall from public.%s();\n"
             "  sammanf := sammanf || ' %s ' || (n - nfel) || '/' || n;\n"
             "  if n = 0 or nfel > 0 then fel := fel || ' %s: ' || case when n = 0 then 'inga rader'"
-            " else nfel || ' av ' || n || ' rader inte ok' end; end if;\n"
+            " else nfel || ' av ' || n || ' rader inte ok ' || fall end; end if;\n"
             % (t, t, t))
         if forvantat and t in forvantat:
             antal = forvantat[t]
@@ -1110,7 +1114,7 @@ def sjalvtest_block(tester, ok_ord, fel_ord, rader=False, forvantat=None):
                 raise Stopp('ogiltigt förväntat självtestantal')
             delar.append("  if n <> %d then fel := fel || ' %s: fel antal rader'; end if;\n" % (antal, t))
     return ("do $zeus_drift_kontroll$\n"
-            "declare n bigint; nfel bigint; sammanf text := %s; fel text := ''; zeus_drift_sp text;\n"
+            "declare n bigint; nfel bigint; fall text; sammanf text := %s; fel text := ''; zeus_drift_sp text;\n"
             "begin\n%s%s"
             "  if fel = '' then raise exception '%s:%%', sammanf; end if;\n"
             "  raise exception '%s:%% |%%', sammanf, fel;\n"
@@ -1144,14 +1148,26 @@ TX_VAKT = ("  zeus_drift_sp := pg_catalog.current_setting('search_path');\n"
 
 
 def _rakneverk(text):
-    """Bara flödets egen sammanfattning: självtestnamn, tal och flödets egna ord. Allt annat maskas."""
+    """Räkneverk och avgränsade fallnamn; övrig API-text maskas som tidigare."""
     ord_ok = re.compile(r"^(zeus_selftest_[a-z0-9_]+:?|zeus_drift_tx_bruten|[0-9]+(/[0-9]+)?|[0-9?]+|rader:?|av|inte|ok|inga|\|)$")
-    return " ".join(w if ord_ok.match(w) else "***" for w in text.split())
+    def ordet(w):
+        if re.fullmatch(r'fall_hex:(?:[0-9a-f]{2}){1,640}', w):
+            try:
+                namn = bytes.fromhex(w.split(':',1)[1]).decode('utf-8')
+            except (ValueError, UnicodeDecodeError):
+                return '***'
+            namn = re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', namn)
+            namn = re.sub(r'(?i)(?:sbp_|sb_secret_|sb_publishable_|sk-|ghp_|github_pat_|eyJ)[A-Za-z0-9_.-]{8,}', '***', namn)
+            return 'fall: ' + json.dumps(_maska(namn), ensure_ascii=False)
+        return w if ord_ok.match(w) else '***'
+    svar = " ".join(ordet(w) for w in text.split())
+    slut = " [avkortat]"
+    return svar if len(svar) <= SVAR_MAX else svar[:SVAR_MAX-len(slut)] + slut
 
 
 def tolka_raise(code, body, ok_ord, fel_ord):
     """Torrkörningen och självtesterna slutar alltid med ett fel. Bara markören med körningens nonce räknas som ok."""
-    msg = _meddelande(body)
+    msg = _meddelande(body, maxlangd=SVAR_MAX * 8)
     if code in (200, 201):
         return False, "körningen slutade utan det avslutande raise (inget rullades tillbaka?)"
     if msg.count(ok_ord + ":") == 1 and fel_ord not in msg:

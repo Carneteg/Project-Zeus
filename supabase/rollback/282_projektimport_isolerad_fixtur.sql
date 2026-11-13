@@ -21,14 +21,24 @@ declare
     perform set_config('request.jwt.claims', imp, true);
 
     $positiv282$;
+  slots_anchor constant text := '-- 20. platstaket: Tobias "Höj taket till 8" (2026-11-05). Fyll till taket; det nionde aktiva projektet nekas.';
+  slots_addition constant text := $platser282$-- 282: tidigare positiva prov har egna aktiva projekt. De ska inte ta
+    -- platser från detta separata gränsprov. Bara provets namngivna, nyskapade
+    -- rader pausas; äldre/verkliga projekt lämnas orörda. Allt rullas tillbaka.
+    update board_projects set status='pausad'
+     where id=any(array[pm,pz,pa,p1,p2,pd]) and status='aktiv'
+       and created_at>=transaction_timestamp();
+
+    $platser282$;
 begin
   if target is null then raise exception '282 rollback: ursprunglig delegat saknas'; end if;
   select pg_get_functiondef(target),prosrc into definition,body from pg_proc where oid=target;
   if (length(body)-length(replace(body,addition,'')))/length(addition)<>1
-     or md5(replace(body,addition,'')) is distinct from '05081b5aae45202c43ff95ab0ca5caed' then
+     or (length(body)-length(replace(body,slots_addition,'')))/length(slots_addition)>1
+     or md5(replace(replace(body,addition,''),slots_addition,'')) is distinct from '05081b5aae45202c43ff95ab0ca5caed' then
     raise exception '282 rollback: okänd version, inget skrivs';
   end if;
-  execute replace(definition,addition,'');
+  execute replace(replace(definition,addition,''),slots_addition,'');
   if (select md5(prosrc) from pg_proc where oid=target)
        is distinct from '05081b5aae45202c43ff95ab0ca5caed' then
     raise exception '282 rollback: före-versionen återställdes inte exakt';

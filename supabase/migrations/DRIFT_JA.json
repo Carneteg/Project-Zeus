@@ -180,10 +180,13 @@
       "sql_sha256": "43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79"
     },
     "282": {
-      "datum": "2026-11-11",
-      "citat": "703 har mitt separata drift_ja",
-      "kalla": "Tobias bekräftar separat driftgodkännande för #703 i aktuell Codex-chatt. Detta är hans ordagranna nya bekräftelse; inget tidigare QA-ja omtolkas och inget okänt tidigare beslutsdatum fabriceras. Oförändrad SQL på main, ursprungligt native-/rollbackkvitto #703/6760797171; produktionstorrkörning, efterprov, lagrad hash och advisors återstår före installationskvitto. Aktuellt uppdrag återupptar673; ingen282-installation påstås av registreringen.",
-      "sql_sha256": "fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150"
+      "datum": "2026-11-13",
+      "citat": "godkänt",
+      "kalla": "Tobias i aktuell Codex-chatt svarade ordagrant godkänt på den konkreta frågan om merge och ordinarie driftinförande av SQL282 e1056c18974119d7575ddb2b357350f319f0a49956cc7f657c2e530412d2badf och C-listat scripts/zeus_drift_godkand.py e1b43a0ff45c423d0b09071ad3650dac7e35892f329d14e1554905d0f21793cc. Villkor: Claudes faktiska slutgranskning och exakt CI gröna före merge/införande. Separat från tidigare ja till datalös provkopia. Nativebevis i docs/reviews/282-fix-2026-11-13/native-proof.json. Ingen installation påstås av registreringen.",
+      "sql_sha256": "e1056c18974119d7575ddb2b357350f319f0a49956cc7f657c2e530412d2badf",
+      "rollback_sha256": "2276aff397530cf5b1030c335a2939b5bdf7393f68eebd80f159b12d41b6a68f",
+      "driftskript_sha256": "e1b43a0ff45c423d0b09071ad3650dac7e35892f329d14e1554905d0f21793cc",
+      "pr": 787
     },
     "271": {
       "datum": "2026-11-11",
@@ -313,6 +316,18 @@
       "citat": "#786 ja, 269 drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-13, efter Codex granskning utan fynd på #786 (f6f6c834) och med hashen nedan angiven i frågan. Avgränsad till oförändrad SQL269 med nedanstående SHA256: omskriven 269 som behåller 284:s tillägg i zeus_utredning_starta i stället för att vägra, zeus_utredning_agarfraga_269 och _svep_269, ändrat kontrakt i zeus_selftest_incidenter_261 och självtestet zeus_selftest_utredning_till_beslut_269. Inga data raderas. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "50eeaf9914ffea13db5659e2175d83be0c6263552c5990944086ce714865652e"
+    },
+    "306": {
+      "datum": "2026-11-13",
+      "citat": "#791 ja, 306 drift ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-13, efter Codex slutläsning utan blockerande fynd på #791 (a794be39 och integrationshead a5d7ac14) och med hashen nedan angiven i frågan. Avgränsad till oförändrad SQL306 med nedanstående SHA256: tillägg vid exakta ankare i zeus_nasta_plan_hinder och zeus_stoppvakt, inställningen underlag.larm_forsok, zeus_underlag_larm_306 med cron zeus-underlag-larm och självtestet zeus_selftest_underlagshinder_306. Inga data raderas. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "8135b55ff16961e3f338fdc57e89bdf1198404aea58f875ef2a4eefda4b6f520"
+    },
+    "309": {
+      "datum": "2026-11-13",
+      "citat": "#798 ja, 309 drift ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-13, efter Codex granskning utan ändringskrav på #798 (ab06fb9e), grön CI på cf82c730 och med hashen nedan angiven i frågan. Avgränsad till oförändrad SQL309 med nedanstående SHA256: tillägg vid exakta ankare i zeus_beteendevakt_kor och zeus_utredning_agarfraga_269, hjälpfunktionen zeus_beteende_fraga_inaktuell_309 och självtestet zeus_selftest_gamla_larm_309. Inga data raderas och inga befintliga frågor eller ärenden ändras av migrationen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "965741346c0e66b297aa9f3dfba2b6c93ff60697bd4d0f4995db5742b189ec9d"
     }
   },
   "readback_environment_audit": {
