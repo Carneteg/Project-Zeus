@@ -291,6 +291,26 @@ class ForenkladBryggaResor:
         self.assertEqual(p.locator('#beslutAntal').get_attribute('title'), 'Beslutsantal okänt')
         self.assertFalse(errors, errors)
 
+    def test_late_read_error_after_navigation_keeps_current_count(self):
+        # Qodo på #775: en äldre läsning som faller efter ett vybyte får inte skriva "?" över den nya vyns antal
+        # eller rita över den nya vyn.
+        for start, mal in (('hem', 'beslut'), ('beslut', 'hem')):
+            with self.subTest(start=start, mal=mal):
+                p, errors = self._sida()
+                p.evaluate("window.__ckErrors={};window.__ckRelease=null;window.__ckGateOnce={zeus_beslutsko:new Promise(r=>window.__ckRelease=r)};location.hash='#"+start+"'")
+                p.wait_for_function("typeof window.__ckRelease==='function' && !window.__ckGateOnce.zeus_beslutsko")
+                p.evaluate("window.__ckD.zeus_beslutsko=window.__ckD.zeus_beslutsko.slice(0,1);location.hash='#"+mal+"'")
+                p.wait_for_function("document.querySelector('#beslutAntal').textContent==='1'")
+                p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};window.__ckRelease()")
+                p.wait_for_timeout(300)
+                self.assertEqual(p.locator('#beslutAntal').text_content(), '1')
+                self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '1 beslut väntar')
+                self.assertEqual(p.evaluate("location.hash"), '#'+mal)
+                # Den nya vyn står kvar: den äldre läsningen ritade inte över den.
+                self.assertEqual(p.locator('#vy #beslutStatus' if mal == 'beslut' else '#vy #hemBestall').count(), 1)
+                p.evaluate("window.__ckErrors={}")
+                self.assertFalse(errors, errors)
+
     def test_decision_count_label_follows_home_queue_and_read_errors(self):
         p, errors = self._sida()
         self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '2 beslut väntar')

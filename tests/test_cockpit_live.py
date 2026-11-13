@@ -66,9 +66,13 @@ export function createClient(){
   gte(c,v){f.push(r=>r[c]>=v);return k},lt(c,v){f.push(r=>r[c]<v);return k},
   eq(c,v){f.push(r=>r[c]===v);return k},in(c,v){f.push(r=>v.includes(r[c]));return k},maybeSingle:async()=>({data:null}),
   or(s){f.push(r=>s.split(',').some(x=>{const m=/^(\w+)\.eq\.(.*)$/.exec(x);return m&&r[m[1]]===m[2]}));return k},
-  then(ok,nej){if(window.__ckHang?.[t])return new Promise(()=>{});const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));
+  then(ok,nej){if(window.__ckHang?.[t])return new Promise(()=>{});
+   const run=()=>{const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));
    rows.sort((a,b)=>{for(const [c,o] of orders){if(a[c]===b[c])continue;if(a[c]==null)return o.nullsFirst?-1:1;if(b[c]==null)return o.nullsFirst?1:-1;return (a[c]<b[c]?-1:1)*(o.ascending===false?-1:1)}return 0});
-   return Promise.resolve({data:window.__ckErrors?.[t]?null:rows.slice(first,last),error:window.__ckErrors?.[t]||null}).then(ok,nej)}};return k};
+   return {data:window.__ckErrors?.[t]?null:rows.slice(first,last),error:window.__ckErrors?.[t]||null}};
+   // __ckGateOnce[t]: nästa läsning av t väntar på löftet och läser data och fel först när det släpps.
+   const g=window.__ckGateOnce?.[t];if(g){delete window.__ckGateOnce[t];return g.then(run).then(ok,nej);}
+   return Promise.resolve(run()).then(ok,nej)}};return k};
  return {auth:{getSession:async()=>({data:{session:{user:{email:'agare@example.se',id:'1'},access_token:'x'}}}),onAuthStateChange(){},signOut:async()=>({})},
   rpc:async(n,a)=>{window.__ckRpc=(window.__ckRpc||[]).concat([[n,a]]);
    if(n==='zeus_projekt_puls')return {data:window.__ckD.puls,error:null};
