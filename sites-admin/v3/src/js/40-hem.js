@@ -29,7 +29,7 @@ async function vyHem(){
   const iProduktion=drift?drift.filter(r=>r.projekt_status==='aktiv'&&r.bygg_status==='klar'&&r.url&&/^https:/i.test(String(r.url))).length:null;
   const jobbNu=jobbAntal(jobb);
   const nP=ko.filter(r=>r.niva==='projekt').length,nZ=ko.length-nP;
-  const a=$('beslutAntal');if(a){a.hidden=!ko.length;a.textContent=ko.length;}
+  satBeslutAntal(ko.length);
   pcNotisKo(ko);
   const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0),projNetto=proj.reduce((s,c)=>s+Number(c.netto_sek),0),projTotalt=proj.reduce((s,c)=>s+Number(c.forbrukat_totalt_sek),0);
   const nasta=trappa&&trappa.next_threshold?Number(trappa.next_threshold):null;
@@ -84,6 +84,7 @@ async function vyHem(){
   mcRaknaUpp(vy);
  }catch(e){
   const d=await lev;if(!sekvAktuell('hem',nr))return;
+  satBeslutAntal(null);
   // Källan är otillgänglig: senast kända Hem med sin ålder, sedan det som ändå kunde läsas.
   vy.innerHTML=kallaOtillganglig('hem',e)+(SENAST_OK.get('hem')?.html?'':ritaHanderNu(d)+ritaHemBestall(d)+ritaForlopp(d)+ritaTidslogg(d));
  }

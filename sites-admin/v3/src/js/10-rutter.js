@@ -193,3 +193,14 @@ setInterval(()=>{omritningsTick++;if(aktuellRutt?.id==='cockpit'||omritningsTick
 // Fliken blir synlig igen: läs direkt i stället för att vänta upp till 20 s på gammal data.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();});
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
+
+// Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0.
+function satBeslutAntal(n){
+ const a=$('beslutAntal');if(!a)return;
+ const kant=Number.isInteger(n)&&n>=0;
+ const etikett=kant?n+' beslut väntar':'Beslutsantal okänt';
+ a.hidden=kant&&n===0;
+ a.textContent=kant?String(n):'?';
+ a.setAttribute?.('aria-label',etikett);
+ a.setAttribute?.('title',etikett);
+}

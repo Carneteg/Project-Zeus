@@ -1810,6 +1810,17 @@ setInterval(()=>{omritningsTick++;if(aktuellRutt?.id==='cockpit'||omritningsTick
 // Fliken blir synlig igen: läs direkt i stället för att vänta upp till 20 s på gammal data.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();});
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
+
+// Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0.
+function satBeslutAntal(n){
+ const a=$('beslutAntal');if(!a)return;
+ const kant=Number.isInteger(n)&&n>=0;
+ const etikett=kant?n+' beslut väntar':'Beslutsantal okänt';
+ a.hidden=kant&&n===0;
+ a.textContent=kant?String(n):'?';
+ a.setAttribute?.('aria-label',etikett);
+ a.setAttribute?.('title',etikett);
+}
 // ---------- v3: inloggning och åtkomst ----------
 // Samma Zeus-konto och samma kontroll som nuvarande sida: sessionen och is_admin. Ingen nyckel utöver den publika.
 let startGen=0,atkomstForsok=0;
@@ -2206,7 +2217,7 @@ async function vyHem(){
   const iProduktion=drift?drift.filter(r=>r.projekt_status==='aktiv'&&r.bygg_status==='klar'&&r.url&&/^https:/i.test(String(r.url))).length:null;
   const jobbNu=jobbAntal(jobb);
   const nP=ko.filter(r=>r.niva==='projekt').length,nZ=ko.length-nP;
-  const a=$('beslutAntal');if(a){a.hidden=!ko.length;a.textContent=ko.length;}
+  satBeslutAntal(ko.length);
   pcNotisKo(ko);
   const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0),projNetto=proj.reduce((s,c)=>s+Number(c.netto_sek),0),projTotalt=proj.reduce((s,c)=>s+Number(c.forbrukat_totalt_sek),0);
   const nasta=trappa&&trappa.next_threshold?Number(trappa.next_threshold):null;
@@ -2261,6 +2272,7 @@ async function vyHem(){
   mcRaknaUpp(vy);
  }catch(e){
   const d=await lev;if(!sekvAktuell('hem',nr))return;
+  satBeslutAntal(null);
   // Källan är otillgänglig: senast kända Hem med sin ålder, sedan det som ändå kunde läsas.
   vy.innerHTML=kallaOtillganglig('hem',e)+(SENAST_OK.get('hem')?.html?'':ritaHanderNu(d)+ritaHemBestall(d)+ritaForlopp(d)+ritaTidslogg(d));
  }
@@ -2390,10 +2402,10 @@ function ritaBeslut(){
  if(beslutFilter!=='projekt')h+=ritaLevBestallningar();
  h+=mcLadaSkal();
  $('vy').innerHTML=h;
- const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
+ satBeslutAntal(beslutRader.length);
 }
 async function vyBeslut(){
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){satBeslutAntal(null);$('vy').innerHTML=felRuta(e);}
 }
 // Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Frågans hela text står bara här (kortet
 // visar en sammanfattning), med radbrytningarna kvar. Svar ges på kortet, inte i lådan.
@@ -11088,7 +11100,7 @@ async function vyCockpit(){
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
   if(aktuellRutt&&aktuellRutt.id!=='cockpit')return;
   ckFel=null;farskStampla('cockpit');
-  const antal=$('beslutAntal');if(antal){antal.hidden=!beslut.length;antal.textContent=String(beslut.length);antal.setAttribute?.('aria-label',beslut.length+' beslut väntar');}
+  satBeslutAntal(beslut.length);
   // En valfri källa som inte kunde läsas den här gången behåller sin senast kända data, märkt med tiden
   // den lästes (statusraden säger "Källa otillgänglig: … (visar data från HH:MM)"), i stället för att försvinna.
   const kallor={leverantorer,korningar,agentAktivitet,infra,vaxelManad},gamla={};
@@ -11107,7 +11119,7 @@ async function vyCockpit(){
   if($('vy')?.innerHTML)farskStampla('cockpit',$('vy').innerHTML);
  }catch(e){
   if(!sekvAktuell('cockpit',nr)||aktuellRutt&&aktuellRutt.id!=='cockpit')return;
-  const antal=$('beslutAntal');if(antal){antal.hidden=true;antal.textContent='';antal.setAttribute?.('aria-label','Beslutsantal okänt');}
+  satBeslutAntal(null);
   // Källan är otillgänglig: senast kända data står kvar med sin ålder, och all rörelse stannar.
   ckLive.pagar=new Set();
   if(ckData){ckFel={text:String(e?.message||e),senast:SENAST_OK.get('cockpit')?.tid||Date.now()};ckLive.sig='';ckBildUppdatera(ckData);ckApplicera(ckData);}

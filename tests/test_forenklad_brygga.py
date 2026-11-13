@@ -286,8 +286,31 @@ class ForenkladBryggaResor:
         p.wait_for_function("document.querySelector('#beslutAntal').textContent==='2'")
         p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};document.dispatchEvent(new Event('visibilitychange'))")
         p.wait_for_function("document.querySelector('#beslutAntal').getAttribute('aria-label')?.includes('okänt')")
+        self.assertTrue(p.locator('#beslutAntal').is_visible())
+        self.assertEqual(p.locator('#beslutAntal').text_content(), '?')
+        self.assertEqual(p.locator('#beslutAntal').get_attribute('title'), 'Beslutsantal okänt')
+        self.assertFalse(errors, errors)
+
+    def test_decision_count_label_follows_home_queue_and_read_errors(self):
+        p, errors = self._sida()
+        self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '2 beslut väntar')
+        p.evaluate("window.__ckD.zeus_beslutsko=window.__ckD.zeus_beslutsko.slice(0,1);location.hash='#hem'")
+        p.wait_for_selector('#hemBestall')
+        self.assertEqual(p.locator('#beslutAntal').text_content(), '1')
+        self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '1 beslut väntar')
+        p.evaluate("window.__ckD.zeus_beslutsko=[];location.hash='#beslut'")
+        p.wait_for_function("document.querySelector('#beslutAntal').textContent==='0'")
         self.assertTrue(p.locator('#beslutAntal').is_hidden())
-        self.assertEqual(p.locator('#beslutAntal').text_content(), '')
+        self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '0 beslut väntar')
+        for route in ('hem', 'beslut'):
+            with self.subTest(route=route):
+                p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};location.hash='#"+route+"'")
+                p.wait_for_function("document.querySelector('#beslutAntal').textContent==='?'")
+                self.assertTrue(p.locator('#beslutAntal').is_visible())
+                self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), 'Beslutsantal okänt')
+                p.evaluate("window.__ckErrors={};document.dispatchEvent(new Event('visibilitychange'))")
+                p.wait_for_function("document.querySelector('#beslutAntal').textContent==='0'")
+                self.assertEqual(p.locator('#beslutAntal').get_attribute('title'), '0 beslut väntar')
         self.assertFalse(errors, errors)
 
 

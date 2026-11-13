@@ -1,5 +1,34 @@
 # #775: Claudes granskningsfynd rättade
 
+## Uppföljning efter ACK på fae75483
+
+Claudes [granskning 5887013129](https://github.com/Carneteg/Project-Zeus/pull/775#pullrequestreview-5887013129)
+godkände fae75483 med två P3-fynd. De är nu rättade med en gemensam
+`satBeslutAntal(n|null)` i meny-/ruttmodulen. Zeus, Hem och Beslutskön
+använder samma uppdatering av text, hidden, aria-label och title.
+Verifierat noll döljs; okänt visas som `?` med texten ”Beslutsantal okänt”.
+Även Hems och Beslutsköns felvägar använder det synliga okända läget.
+
+Två Chromium-regressioner föll före rättningen: dolt okänt och felaktig
+aria-label efter Cockpit → Hem med ändrat antal. De passerar efter rättning.
+Proven täcker även Hem → Beslutskö med verifierat noll, läsfel i alla tre
+vyerna och återhämtning från fel till noll med uppdaterad title/aria-label.
+Loggarna före/efter finns i passets lokala arbetsmaterial; testerna finns i
+`tests/test_forenklad_brygga.py` och samlas via den kanoniska testklassen.
+
+Efter rättningen: 35/35 `sites-admin/test-v3-*.cjs` gröna. Den samlade
+körningen av cockpit/design, Mission Control, modellanslutningar,
+testupptäckt och styrdokument gav 50/50 gröna utan överhoppning
+(43 Chromium-resor och 7 Pythonkontroller). Byggkontroll och diffkontroll
+passerade. Webbläsaren använder mockad Supabase, inte produktionsdata.
+
+Main 580225b har tagits in med merge-commit och v3/index.html byggts om.
+Ingen egen SQL-, kontrakts-, workflow- eller behörighetsändring görs.
+Ny exakt head kräver egen CI och Claudes omläsning. Tobias har uttryckligen
+reserverat merge-ja i den senaste överlämningen; inget införande görs här.
+
+## Tidigare rättningar (historik)
+
 Tobias direktorder: ”gör 775”. Codex bygger på befintlig designgren.
 Bas main c2bce118 (#777/#779) är intagen oförändrad. Claudes
 [review5886316369](https://github.com/Carneteg/Project-Zeus/pull/775#pullrequestreview-5886316369)

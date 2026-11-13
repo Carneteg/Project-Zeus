@@ -1,5 +1,22 @@
 # Läget och planen för Zeus
 
+## Uppföljning #775/#778/305 — 13 november
+
+Codex rättar de två P3-fynden efter Claudes ACK på #775/fae75483:
+gemensam beslutsräknare för Zeus/Hem/Beslutskö med synligt okänt och
+synkroniserad aria-label/title. Båda regressionerna föll före och passerar
+efter rättningen. 35/35 klientsviter och 50/50 samlade prov är gröna
+(43 Chromium-resor och 7 Pythonkontroller, inga överhoppade).
+Main 580225b är intagen med merge-commit. Ny head ska
+få egna tester/CI och Claude-omläsning. Tobias merge-ja återstår enligt
+senaste överlämningen; ingen publicering görs i rättningspasset.
+
+#778:s tidigare granskningsfynd är redan rättade och pushade på b650517;
+36/36 lokala databasprov och 14 verktygs-/dokumentprov gröna. Kandidaten
+är fortsatt onumrerat underlag, ingen drift. Ny Claude-läsning återstår.
+CI på 305/#781 c567aa5c är nu grön enligt GitHub; Claude äger det separata
+införandepasset. Codex ändrar eller inför inte 305 i detta pass.
+
 ## #775: granskningsfynd rättade på direktorder — 13 november 2026
 
 Tobias bad Codex ”gör 775”. Samma designgren/PR används. Main c2bce118

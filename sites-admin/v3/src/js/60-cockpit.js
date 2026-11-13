@@ -910,7 +910,7 @@ async function vyCockpit(){
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
   if(aktuellRutt&&aktuellRutt.id!=='cockpit')return;
   ckFel=null;farskStampla('cockpit');
-  const antal=$('beslutAntal');if(antal){antal.hidden=!beslut.length;antal.textContent=String(beslut.length);antal.setAttribute?.('aria-label',beslut.length+' beslut väntar');}
+  satBeslutAntal(beslut.length);
   // En valfri källa som inte kunde läsas den här gången behåller sin senast kända data, märkt med tiden
   // den lästes (statusraden säger "Källa otillgänglig: … (visar data från HH:MM)"), i stället för att försvinna.
   const kallor={leverantorer,korningar,agentAktivitet,infra,vaxelManad},gamla={};
@@ -929,7 +929,7 @@ async function vyCockpit(){
   if($('vy')?.innerHTML)farskStampla('cockpit',$('vy').innerHTML);
  }catch(e){
   if(!sekvAktuell('cockpit',nr)||aktuellRutt&&aktuellRutt.id!=='cockpit')return;
-  const antal=$('beslutAntal');if(antal){antal.hidden=true;antal.textContent='';antal.setAttribute?.('aria-label','Beslutsantal okänt');}
+  satBeslutAntal(null);
   // Källan är otillgänglig: senast kända data står kvar med sin ålder, och all rörelse stannar.
   ckLive.pagar=new Set();
   if(ckData){ckFel={text:String(e?.message||e),senast:SENAST_OK.get('cockpit')?.tid||Date.now()};ckLive.sig='';ckBildUppdatera(ckData);ckApplicera(ckData);}
