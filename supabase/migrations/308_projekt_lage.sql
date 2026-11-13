@@ -37,6 +37,7 @@ declare
   bp record; pl record; o record; q record; m record;
   v_station text; v_lage text; v_vem text; v_nasta text; v_varfor text; v_sedan timestamptz;
   v_vantar jsonb; v_antal int; v_mots jsonb; v_pausad boolean; v_hinder text; v_delar int; v_klara int;
+  v_stopp text;
 begin
   if not (public.is_admin() or zeus_request_role() in ('service_role', '')) then
     raise exception 'zeus_spärr: bara ägaren läser projektens läge';
@@ -105,7 +106,7 @@ begin
       v_station := 'bygg';
       v_delar := coalesce(jsonb_array_length(pl.delar), 0);
       select count(distinct x.del_nr) into v_klara from zeus_byggorder x where x.plan_id = pl.id and x.status = 'godkand';
-      select x.del_nr, x.titel, x.status, x.uppdaterad_at into o from zeus_byggorder x
+      select x.id, x.del_nr, x.titel, x.status, x.uppdaterad_at into o from zeus_byggorder x
        where x.plan_id = pl.id and x.status in ('byggs', 'granskas', 'planerad')
        order by case x.status when 'granskas' then 0 when 'byggs' then 1 else 2 end, x.del_nr limit 1;
       if o.del_nr is not null then
@@ -114,6 +115,15 @@ begin
                    || ' del ' || o.del_nr || ' av ' || greatest(v_delar, o.del_nr) || ': ' || left(o.titel, 150);
         v_varfor := v_klara || ' av ' || v_delar || ' delar är klara.';
         v_sedan := o.uppdaterad_at;
+        -- En spärr som stoppvakten (206/276) känner till gör delen blockerad, inte pågående (Codex på #797).
+        -- Nödstopp, avstängda molnbyggen och byggbudget är ägarens att ändra; övriga spärrar rättar Zeus.
+        v_stopp := zeus_stopp_orsak(o.id);
+        if v_stopp is not null and v_stopp not like 'Zeus hittar ingen spärr%' then
+          v_lage := 'blockerad';
+          v_vem := case when v_stopp like 'Nödstoppet%' or v_stopp like 'Molnbyggen%' or v_stopp like 'Byggbudgeten%'
+                        then 'tobias' else 'zeus' end;
+          v_varfor := v_stopp || ' ' || v_varfor;
+        end if;
       else
         v_lage := 'blockerad'; v_vem := 'zeus';
         v_nasta := 'Nästa del har ingen byggorder';
@@ -161,6 +171,10 @@ begin
     v_mots := '[]'::jsonb;
     if bp.waiting_on_owner and v_antal = 0 then
       v_mots := v_mots || jsonb_build_array('Projektet är markerat som väntande på dig, men inget beslut väntar.');
+    elsif not coalesce(bp.waiting_on_owner, false) and v_antal > 0 then
+      -- Codex på #797: också åt andra hållet, när flaggan säger att inget väntar.
+      v_mots := v_mots || jsonb_build_array('Projektet är markerat som att inget väntar på dig, men ' || v_antal
+                                            || case when v_antal = 1 then ' sak väntar.' else ' saker väntar.' end);
     end if;
     if bp.phase in ('Bygge', 'Lansering', 'Intäkt', 'Skala') and v_station in ('ide', 'baslinje', 'byggplan') then
       v_mots := v_mots || jsonb_build_array('Fasen är ' || bp.phase || ', men projektet har ingen godkänd byggplan.');
@@ -187,18 +201,18 @@ declare
   agare text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   annan text := '{"role":"authenticated","email":"nagon.annan@example.com","sub":"00000000-0000-0000-0000-000000000001"}';
   namn text[] := array[
-    '1. stationen och läget räknas fram ur källorna (idé, baslinje, byggplan, bygg, mål, pausad)',
+    '1. stationen och läget räknas fram ur källorna (idé, baslinje, byggplan, bygg med spärr, mål, pausad)',
     '2. ett väntande beslut går före Zeus eget arbete, och stationen står kvar som varför',
     '3. ägarens ärende räknas, en ägarfråga ur 269 räknas en gång, Zeus egna ärenden inte alls',
     '4. väntar på dig är exakt projektets rader i beslutskön plus ägarens ärenden (samma källa som Hem)',
-    '5. motsägelser mellan board_projects och läget visas',
+    '5. motsägelser mellan board_projects och läget visas, åt båda hållen',
     '6. bara ägaren och Zeus får svar',
     '7. varje rad följer kontraktet',
     '8. dödade projekt visas inte'];
   fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd'];
   p uuid[] := array[]::uuid[];
   v_ide uuid; v_plan uuid; v_beslut uuid; v_arende uuid; v_arende2 uuid; v_dod uuid; x uuid;
-  r jsonb; rad jsonb; j int; v_saknas int;
+  r jsonb; rad jsonb; j int; v_saknas int; v_nod jsonb;
 begin
   begin
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
@@ -254,7 +268,11 @@ begin
     values ('ovrigt', 'Självtest 308 beslut', 'Prov för 308.', 'Ingenting startas.', 'Ingenting ändras.', 'zeus', p[8], 'normal', 'vantar', 1)
     returning id into v_beslut;
 
+    -- Nödstoppet ger en känd spärr för byggets del (zeus_stopp_orsak, 276) oberoende av nycklar och modeller.
+    select varde into v_nod from zeus_installningar where nyckel = 'nodstopp';
+    update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
     r := zeus_projekt_lage();
+    update zeus_installningar set varde = v_nod where nyckel = 'nodstopp';
     -- 1
     fel[1] := null;
     for j in 1 .. 7 loop
@@ -263,7 +281,7 @@ begin
         fel[1] := coalesce(fel[1] || '; ', '') || 'projekt ' || j || ' saknas';
       elsif (rad ->> 'station') || '/' || (rad ->> 'lage') is distinct from (array[
                'ide/zeus_arbetar', 'baslinje/vantar_dig', 'baslinje/blockerad', 'byggplan/' || (rad ->> 'lage'),
-               'bygg/zeus_arbetar', 'mal/vantar_dig', (rad ->> 'station') || '/pausad'])[j] then
+               'bygg/blockerad', 'mal/vantar_dig', (rad ->> 'station') || '/pausad'])[j] then
         fel[1] := coalesce(fel[1] || '; ', '') || 'projekt ' || j || ' gav ' || (rad ->> 'station') || '/' || (rad ->> 'lage');
       end if;
     end loop;
@@ -274,6 +292,9 @@ begin
     select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[5]::text;
     if coalesce(rad ->> 'nasta_steg', '') not like 'Står på tur: del 1 av 2: Del ett%' then
       fel[1] := coalesce(fel[1] || '; ', '') || 'byggets nästa steg: ' || coalesce(rad ->> 'nasta_steg', 'inget');
+    end if;
+    if coalesce(rad ->> 'varfor', '') not like 'Nödstoppet är på.%' or rad ->> 'vem' <> 'tobias' then
+      fel[1] := coalesce(fel[1] || '; ', '') || 'spärren syns inte: ' || coalesce(rad ->> 'vem', '?') || ' ' || coalesce(rad ->> 'varfor', 'inget');
     end if;
     fel[1] := coalesce(fel[1], 'ok');
 
@@ -333,6 +354,11 @@ begin
     select e into rad from jsonb_array_elements(zeus_projekt_lage()) e where e ->> 'project_id' = p[5]::text;
     if jsonb_array_length(rad -> 'motsagelser') <> 0 then
       fel[5] := 'ett projekt utan motsägelse fick ' || (rad -> 'motsagelser')::text;
+    end if;
+    -- p[8] har ett väntande beslut men flaggan säger att inget väntar (Codex på #797).
+    select e into rad from jsonb_array_elements(zeus_projekt_lage()) e where e ->> 'project_id' = p[8]::text;
+    if coalesce((rad -> 'motsagelser')::text, '') not like '%inget väntar på dig, men 1 sak väntar%' then
+      fel[5] := 'den omvända motsägelsen syns inte: ' || coalesce((rad -> 'motsagelser')::text, 'inga');
     end if;
 
     -- 6
