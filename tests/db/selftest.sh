@@ -896,7 +896,7 @@ db308="${DB}_308_$$"
 createdb --template="$DB" -- "$db308"
 if a308=$({ echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();";
             cat "$REPO/supabase/rollback/308_projekt_lage.sql"; echo;
-            echo "select 'efter_ater:' || count(*) from pg_proc where proname in ('zeus_projektens_lage', 'zeus_selftest_projekt_lage_308');";
+            echo "select 'efter_ater:' || count(*) from pg_proc where proname in ('zeus_projektens_lage', 'zeus_projekt_planhinder_308', 'zeus_selftest_projekt_lage_308');";
             cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
             cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
             echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();"; } \
@@ -905,8 +905,8 @@ if a308=$({ echo "select 'st308:' || count(*) filter (where ok) || '/' || count(
 else
   dropdb -- "$db308"; echo "308 återställning och omkörning misslyckades: $a308" >&2; fail=1
 fi
-if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:9/9')" = "2" ] && printf '%s\n' "$a308" | grep -qx 'efter_ater:0'; then
-  echo "308: självtest 9/9, återställning, omkörning och självtest 9/9 igen ok"
+if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:10/10')" = "2" ] && printf '%s\n' "$a308" | grep -qx 'efter_ater:0'; then
+  echo "308: självtest 10/10, återställning, omkörning och självtest 10/10 igen ok"
 else
   echo "308: $a308" >&2; fail=1
 fi

@@ -45,7 +45,8 @@ class Migration308(unittest.TestCase):
     def test_aterstallningen(self):
         rader = [r for _, r in z.destruktiva_rader(ATER)]
         self.assertEqual(rader, ["drop function if exists zeus_selftest_projekt_lage_308();",
-                                 "drop function if exists zeus_projektens_lage();"])
+                                 "drop function if exists zeus_projektens_lage();",
+                                 "drop function if exists zeus_projekt_planhinder_308(text, text);"])
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
