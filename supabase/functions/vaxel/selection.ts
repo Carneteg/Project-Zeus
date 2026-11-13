@@ -6,7 +6,7 @@ export const CAPABILITY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export type Receipt = {
   id: string; provider: string; model: string; workspace_id: string; klass: string;
   status: string; created_at: string; tokens_out: number | null;
-  kostnad_sek: number | string | null; godkand: boolean | null;
+  kostnad_sek: number | string | null; godkand: boolean | null; fel?: string | null;
 };
 export type Evidence = { history: Receipt[]; active: number; blocker: string | null; capability_not_before?: string;
   /** 293: the provbank workspace's own short model lock points at this route. A benchmark call there is
@@ -66,16 +66,16 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
     Number.isSafeInteger(r.tokens_out) && Number(r.tokens_out) > 0 && freshCapability(r.created_at,now) &&
     (keyEpoch===null || timestampMicros(r.created_at)!>=keyEpoch))
     .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-  if (!receipt && evidence.provbank !== true) {
-    // Tobias 2026-11-13: ett saknat kvitto efter tystnad är okänt läge, inte ett fel. Modellen får arbeta efter de
-    // verifierade, och det första klara anropet blir kvittot. Har modellen däremot fått arbete och inte kvitterat det
-    // (senaste anropet inom fönstret föll, inget klart efter) får den inget mer arbete; det är en driftstörning
-    // som ska synas och felsökas, inte köas.
-    const recent=history.filter(r=>['klar','fel'].includes(r.status)&&freshCapability(r.created_at,now)&&
-      (keyEpoch===null||timestampMicros(r.created_at)!>=keyEpoch))
-      .sort((x,y)=>Number(timestampMicros(y.created_at)!-timestampMicros(x.created_at)!))[0];
-    if (recent && recent.status==='fel') { a.reason=UNACKNOWLEDGED_REASON; return a; }
-  }
+  // Tobias 2026-11-13: en modell som har fått arbete och inte kvitterat det (senaste anropet inom fönstret, under
+  // gällande nyckel, föll och inget klart har kommit efter) får inget mer arbete; det är en driftstörning som ska
+  // synas och felsökas, inte köas. Gäller också när ett äldre kvitto finns (Codex/Qodo/Gemini på #785). Ett anrop
+  // som aldrig nådde leverantören (fel '…_before_transport', 0 kr) är inte modellens fel och räknas inte.
+  // Provbänkens eget lås undantas: där är ett fallerat prov ett mätresultat, inte en störning.
+  const latest=history.filter(r=>['klar','fel'].includes(r.status)&&freshCapability(r.created_at,now)&&
+    (keyEpoch===null||timestampMicros(r.created_at)!>=keyEpoch)&&
+    !(r.status==='fel'&&typeof r.fel==='string'&&/_before_transport$/.test(r.fel)))
+    .sort((x,y)=>Number(timestampMicros(y.created_at)!-timestampMicros(x.created_at)!))[0];
+  if (latest && latest.status==='fel' && evidence.provbank !== true) { a.reason=UNACKNOWLEDGED_REASON; return a; }
   if (receipt) { a.receipt_id=receipt.id; a.receipt_at=receipt.created_at; }
   a.approved=history.filter(r=>r.godkand === true && r.status === 'klar').length;
   a.rejected=history.filter(r=>r.godkand === false && ['klar','fel'].includes(r.status)).length;
@@ -101,9 +101,10 @@ function tie(seed: string, route: Route): number {
 }
 export function rank(candidates: {route: Route; assessment: Assessment}[], seed: string) {
   const verified=(x: {assessment: Assessment})=>Number(x.assessment.reason!==UNVERIFIED_REASON);
+  // Verifierade först, också före en obekräftad toppmodell (Codex/Qodo på #785); toppen går först inom varje nivå.
   return candidates.filter(x=>x.assessment.eligible).sort((a,b)=>
-    Number(b.route.topp === true)-Number(a.route.topp === true) ||
     verified(b)-verified(a) ||
+    Number(b.route.topp === true)-Number(a.route.topp === true) ||
     a.assessment.expected_cost_sek!-b.assessment.expected_cost_sek! ||
     a.assessment.active-b.assessment.active || tie(seed,a.route)-tie(seed,b.route) ||
     identity(a.route).localeCompare(identity(b.route)));
@@ -118,7 +119,7 @@ export async function evidence(db: ReadDb, route: Route, workspace: string, klas
   const filter=`workspace_id=eq.${encodeURIComponent(workspace)}&${providerFilter}`;
   try {
     const [history,active]=await Promise.all([
-      db(`zeus_vaxel_log?${filter}&klass=eq.${encodeURIComponent(klass)}&select=id,provider,model,workspace_id,klass,status,created_at,tokens_out,kostnad_sek,godkand&status=in.(klar,fel)&order=created_at.desc,id.desc&limit=100`),
+      db(`zeus_vaxel_log?${filter}&klass=eq.${encodeURIComponent(klass)}&select=id,provider,model,workspace_id,klass,status,created_at,tokens_out,kostnad_sek,godkand,fel&status=in.(klar,fel)&order=created_at.desc,id.desc&limit=100`),
       db(`zeus_vaxel_log?${providerFilter}&status=eq.reserverad&select=id&limit=1001`),
     ]);
     if (!Array.isArray(history) || !Array.isArray(active) || active.length>=1001) throw new Error('evidence_unknown');

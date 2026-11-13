@@ -103,6 +103,22 @@ Deno.test('Tobias 2026-11-13: an unverified model may work after verified ones; 
   assert.equal(assess(u,price(u),{history:[gammal],active:0,blocker:null},request,'ws','skriva',now).reason,UNVERIFIED_REASON);
   const nyNyckel=new Date(now.getTime()-1).toISOString(),felFore={...fel,created_at:new Date(now.getTime()-5000).toISOString()};
   assert.equal(assess(u,price(u),{history:[felFore],active:0,blocker:null,capability_not_before:nyNyckel},request,'ws','skriva',now).reason,UNVERIFIED_REASON);
+  // Codex/Qodo/Gemini på #785: ett äldre kvitto släpper inte förbi ett nyare fel.
+  const kvittoForst={...receipt(u),id:'k0',created_at:new Date(now.getTime()-60000).toISOString()};
+  const felSen={...fel,created_at:new Date(now.getTime()-1000).toISOString()};
+  assert.equal(assess(u,price(u),{history:[kvittoForst,felSen],active:0,blocker:null},request,'ws','skriva',now).reason,UNACKNOWLEDGED_REASON);
+  // Ett anrop som aldrig nådde leverantören räknas inte som modellens fel.
+  const osant={...fel,fel:'availability_stopped_before_transport'};
+  assert.equal(assess(u,price(u),{history:[osant],active:0,blocker:null},request,'ws','skriva',now).reason,UNVERIFIED_REASON);
+  assert.equal(assess(u,price(u),{history:[kvittoForst,{...osant,created_at:felSen.created_at}],active:0,blocker:null},request,'ws','skriva',now).reason,'eligible');
+  // Provbänkens lås: ett fallerat prov är ett mätresultat och stoppar inte provet.
+  assert.equal(assess(u,price(u),{history:[fel],active:0,blocker:null,provbank:true},request,'ws','skriva',now).reason,PROVBANK_REASON);
+  // En obekräftad toppmodell går inte före en verifierad vanlig modell; toppen först inom samma nivå.
+  const topp={...route('openai'),topp:true};
+  const obekraftadTopp={route:topp,assessment:{...assess(topp,price(topp),{history:[],active:0,blocker:null},request,'ws','skriva',now),topp:true}};
+  assert.deepEqual(rank([obekraftadTopp,verified],'t').map(x=>x.route.provider),['anthropic','openai']);
+  const verifieradTopp={route:topp,assessment:{...candidate(topp).assessment,topp:true}};
+  assert.deepEqual(rank([verified,verifieradTopp],'t').map(x=>x.route.provider),['openai','anthropic']);
   // Other gates still stop an unverified model.
   assert.equal(assess(u,price(u),{history:[],active:0,blocker:'connection_unavailable'},request,'ws','skriva',now).eligible,false);
   assert.equal(assess(u,undefined,{history:[],active:0,blocker:null},request,'ws','skriva',now).eligible,false);
