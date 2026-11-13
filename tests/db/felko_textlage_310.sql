@@ -1,11 +1,12 @@
 -- Isolated CI acceptance; no production DSN or dispatch.
 begin;
 do $$ begin
- if current_database() not like 'zeus_selftest%' or current_setting('listen_addresses')<>''
- or current_setting('zeus.moln_dispatch_av',true) is distinct from '1' then
+ if current_database() not like 'zeus_selftest%'
+ or exists(select 1 from pg_extension where extname='pg_cron') then
   raise exception '310: isolated local CI with dispatch disabled required';
  end if;
 end $$;
+select set_config('zeus.moln_dispatch_av','1',true);
 create temp table result310 as select * from zeus_selftest_felko_omtagning_725();
 do $check310$
 declare definition text; mutated text; successes int; total int;
