@@ -1,8 +1,9 @@
 # #725: TEXTLÄGE-omtagning — verifierad ordningsbugg och kandidat
 
 Tobias beställde #725 den 13 november. Codex är byggare. Bas main
-`9b45616` innehåller 305/DRIFT_JA från #781/#783. Detta paket är **onumrerat
-underlag**, inte en installerad migration eller ett driftgodkännande.
+`9b45616` innehåller 305/DRIFT_JA från #781/#783. Den aktuella leveransen är **migration310 i PR#799**, inte installerad eller
+driftgodkänd. Tidigare onumrerade pass nedan är historik. Aktuellt native-
+underlag och återstående grindar står sist i dokumentet.
 
 ## Vad driften faktiskt visar
 
@@ -172,3 +173,61 @@ idékön punkt16 bevarar dess gren och kvarvarande arbete.725 är fortfarande
 onumrerat granskningsunderlag. Nativeprov, aktiv migrationspaketering och
 faktisk Claude-läsning av slutversionen återstår före tillämpligt
 hashbundet driftbeslut och ordinarie driftflöde.
+
+## Aktuell leverans310 och avslutat nativeprov — 13 november16:21UTC
+
+310_felko_textlage_omtagning.sql är paketerad i#799. Kanonisk forbered
+hittar självtestet och beroendena042/172/183/192/210/281. Verklig
+förberedelse nekar utan Tobias-ja; ingen ja-post har lagts till.
+
+En faktisk datalös Supabase-kopia skapades16:07:39UTC och är borttagen
+efter avslutat prov16:21UTC. Återläst grenlista visar bara main. Basen
+är historisk217 + skyddad recovery683 + repo-beroenden218–306 i deklarerad
+ordning;271 utelämnades efter tidigare känd, orelaterad föreversionsavvikelse.
+Exakta återspelade filer/hashar finns i native-replay-manifest.json.
+
+Första nativekörningen gav8/10: underlagsbasen saknade fyra SELECT-grants
+som produktionen redan har. Vi läste enbart metadata från produktion: de
+nio källtabellernas RLS-policyhashar var identiska, och authenticated har
+SELECT på alla nio. native-baseline-adapter.sql återställde enbart de fyra
+saknade läsrättigheterna i kopian. Ingen tabellgrant/policy ändras av310.
+Detta är en uttryckligt rekonstruerad nativebas, inte full produktionsparitet.
+
+Efter basrättningen passerade31010/10 och två ytterligare körningar10/10
+vardera.75beteendeassertioner per körning; radfingeravtrycken för samtliga
+211publika tabeller förblev oförändrade över dubbelprovet. GamlaRPC:n
+gav1/10: alla nio start-/hinderfall röda, ickeägarspärren grön.
+Omkörning10/10, även efter att extra EXECUTE först beviljats PUBLIC och
+authenticator med grant option; installationen återkallade alla ickeägarposter.
+OkändRPC och okändvy nekades före ändring. Explicit rollback återställde
+RPC-MD5feb0e20cc204e73c77f65d8a4ccb753c och vy-MD5b3ac8e2f22ea313b98b40c355aba8e23,
+bevarade RPC:s owner/ACL och tog bort självtestet. Ny installation10/10
+och slutlig rollback passerade också. Slutläge0uppdrag/modelloggar/
+molnkörningar/aktiva cronjobb.
+
+Ett strikt prov av sessionsinställningarnas byteidentitet föll först: PG
+kan lämna en tom GUC-platshållare när en tidigare osatt inställning används
+i en tillbakarullad subtransaktion. Korrigerad verifiering jämför null/tomt
+som samma frånvaro. Inga ägarclaims eller dispatch-av-override kvarstår.
+Sekvensluckor är normala och omfattas inte av radparitet. Den första
+RPC-mutationsuppställningen angav inte de befintliga parameternamnen och
+nekades av PostgreSQL; det rättades i provet utan kandidatändring.
+
+Security/performance/health-advisors har samma returnerade fyndnycklar
+och nivåer före/efter, inga tillkomna fynd. Maskinbevis, även första8/10,
+ACL-metadata och uttryckliga begränsningar finns i native-proof-current.json.
+Detta är SQL-simulerade ägar-/ickeägarroller, inget nytt HTTP-/webbläsar-
+ägarbevis. Produktionsdata, nycklar eller historiska uppdrag ändrades inte.
+
+216riktade Python-/kontrakts-/dokumentprov är gröna efter paketeringen.
+Alla lokala kluster, nedladdade binärer och egna Supabase-provkopior är
+borttagna. Offert0,01344/timme utan valuta; högst15min compute ger
+0,00336i offertens valuta. FaktureradSEK och chatt/CI-kostnad okänd; inga
+betalda modellanrop. Stående ägartak50kr användes för provkopian.
+
+Återstår: faktisk Claude-läsning på exakt sluthead, grön slut-CI, Tobias
+konkreta hashbundna driftbeslut och ordinarie workflow. Codex är byggare
+och lämnar inget eget slut-ACK.310 ska inte installeras via direkt SQL.
+
+SQL-SHA256:6ddbd217ab9d2a0aae4e103d4aa423f098a7d3f50943c992bb4653e5a2192206.
+Rollback-SHA256:21a2a3b3ca85b14030f1c63745a58b1c99aae6885c0a86d45e662cbd6aef2be6.

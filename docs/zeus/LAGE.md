@@ -12,8 +12,12 @@ bort provet och återställer ursprunglig RPC/vy. Ingen drift ändrad.
 Färsk SELECT15:57UTC: inga aktiva molnkörningar, globalt hinder=null och
 nästa uppdrag=null. RPC/vy har fortfarande de verifierade före-hasharna.
 Tobias har valt ”Parkera #778 och prioritera 725”; idékön punkt16 bevarar
-K8-gren/underlag och återstående grindar. Codex äger725; nativeprov,
-numrering, faktisk Claude-slutläsning och införandebeslut återstår.
+K8-gren/underlag och återstående grindar. Codex äger725/#799, nu paketerad som310. Native10/10 flera gånger,
+gammalRPC1/10, ACL/omkörning/rollback gröna;211tabellers radfingeravtryck
+oförändrade. Historisk kopia behövde fyra redan existerande produktions-
+läsgrants, RLS-policyhashar identiska; adapter och begränsningar redovisade.
+Kopian och lokala kluster är borttagna.216riktade prov gröna. Faktisk
+Claude-slutläsning, slut-CI och hashbundet införandebeslut återstår.
 
 
 ## 725: full lokal integration provad,282 går före — 13 november
