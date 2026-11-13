@@ -3,7 +3,8 @@
 ## K8 fortsättning på direktorder — 13 november 2026
 
 Tobias bad Codex fortsätta Nattesterna/K8 i befintliga [#778](https://github.com/Carneteg/Project-Zeus/pull/778).
-Samma gren och byggägare används; inga filer i #775/#777 ändras. Nya källor och
+Samma gren och byggägare används. Main c2bce118 med mergade #777/#779 är
+intagen oförändrad; K8:s eget delta ändrar inte deras filer eller driftgodkännande. Nya källor och
 prov finns i [fortsättningsunderlaget](../reviews/k8-job3-2026-11-13/v2/README.md).
 
 - En onumrerad införandekandidat innehåller bara jobb3:s kommandobyte till en
