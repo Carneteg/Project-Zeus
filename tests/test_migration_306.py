@@ -48,6 +48,12 @@ class Migration306(unittest.TestCase):
     def test_larmet(self):
         self.assertIn("'kalla', 'underlag_vakt'", MIG)
         self.assertIn("'ansvarig', 'agaren'", MIG)
+        # Qodo på #791: klass info, så att varken utredningen eller 269:s ägarfrågor tar larmet.
+        self.assertIn("'klass', 'info', 'kalla', 'underlag_vakt'", MIG)
+        self.assertNotIn("'klass', 'incident', 'kalla', 'underlag_vakt'", MIG)
+        # Codex på #791: felen i följd räknas ur kvittona, och gamla larm stängs.
+        self.assertIn("e.event_type = 'projektunderlag'", MIG)
+        self.assertIn("perform zeus_arende_uppdatera(r.id, 'lost'", MIG)
         self.assertIn("'underlag306:' || r.project_id || ':' || r.begaran", MIG)
         self.assertIn("cron.schedule('zeus-underlag-larm', '23 * * * *'", MIG)
         for fn in ("zeus_underlag_larm_306()", "zeus_selftest_underlagshinder_306()"):

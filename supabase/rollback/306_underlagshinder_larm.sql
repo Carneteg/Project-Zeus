@@ -16,11 +16,12 @@ declare
                 from zeus_projekt_underlag_ko q where q.project_id = p_projekt);
     end if;
 $tillagg$;
-  t_vakt text := $tillagg$    -- 306 (Tobias 2026-11-13): utan godkänd plan frågas inte "inget nästa steg" när Zeus själv väntar på projektets
-    -- baslinje (läsningen eller Proceed): ägarens ja skulle bara stoppas av samma spärr (237). Budgetfallet och
-    -- övriga hinder (till exempel bygge.planera_auto av, där ägarens ja fungerar) frågas som förut.
-    continue when v_delar = 0 and not zeus_projekt_baslinje_godkand(p.id)
-                  and coalesce(zeus_nasta_plan_hinder(p.id), '') like 'vantar:%';
+  t_vakt text := $tillagg$    -- 306 (Tobias 2026-11-13): utan godkänd plan frågas inte "inget nästa steg" när spärren svarar att projektets
+    -- baslinje väntar (läsningen eller Proceed): ägarens ja skulle bara stoppas av samma spärr (237). Budgetfallet
+    -- och övriga hinder (till exempel bygge.planera_auto av) frågas som förut.
+    continue when v_delar = 0
+                  and (coalesce(zeus_nasta_plan_hinder(p.id), '') like 'vantar: projektets underlag kunde inte läsas%'
+                       or zeus_nasta_plan_hinder(p.id) = 'vantar: projektets baslinje väntar på ägarens Proceed eller Adjust (237)');
 $tillagg$;
   n1 int;
   n2 int;

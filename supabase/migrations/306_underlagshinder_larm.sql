@@ -14,15 +14,20 @@
 --      underlagskön ingen lyckad omgång (omgång 0) och en felkod, och finns ingen rapport som väntar på svar, är
 --      svaret "vantar: projektets underlag kunde inte läsas (<kod>): <hinder>".
 --   2. zeus_stoppvakt får ett tillägg i grenen för projekt utan nästa steg: saknar projektet godkänd plan (inga
---      delar), är baslinjen inte godkänd och svarar spärren med "vantar:", väntar Zeus själv på läsningen eller på
---      Proceed, och ingen fråga "Projektet har inget nästa steg" skapas (ägarens ja stoppas då alltid av 237:s spärr;
---      270 frågar om baslinjen när det behövs). Budgetfallet ("budget:") och övriga hinder frågas som förut: med
---      bygge.planera_auto av fungerar ägarens ja (208:s självtest prövar det).
---   3. Ny zeus_underlag_larm_306(): ett incidentärende per projekt och begäran (källa underlag_vakt, ansvarig ägaren,
---      så att ingen modell utreder det: zeus_utredning_starta hoppar över ärenden hos ägaren) när underlagskön har en
---      felkod och minst underlag.larm_forsok försök (ny inställning, standard 12). Samma signatur ger aldrig ett nytt
---      ärende. Körs varje timme (pg_cron, zeus-underlag-larm).
---   4. Självtest zeus_selftest_underlagshinder_306 (6 delar), helt i en subtransaktion som rullas tillbaka.
+--      delar) och svarar spärren med en baslinjeorsak (underlaget kunde inte läsas, eller baslinjen väntar på Proceed
+--      eller Adjust), frågas inte "Projektet har inget nästa steg": ägarens ja stoppas då alltid av 237:s spärr, och
+--      270 frågar om baslinjen när det behövs. Budgetfallet och övriga hinder, som bygge.planera_auto av, frågas som
+--      förut (208:s självtest).
+--   3. Ny zeus_underlag_larm_306(): ett ärende per projekt och begäran (källa underlag_vakt, klass info, ansvarig
+--      ägaren) när underlagskön har en felkod och minst underlag.larm_forsok misslyckade läsningar i följd (ny
+--      inställning, standard 12). Felen i följd räknas ur underlagskvittona (agent_events 'projektunderlag', 237)
+--      efter det senaste lyckade, eftersom köns attempts räknar alla anspråk och inte nollställs. Klass info gör att
+--      varken utredningen (261/284), 269:s ägarfrågor, beteendevakten (262) eller sammanfattningen tar larmet,
+--      oavsett installationsordning. Ett öppet larm uppdateras vid varje körning (antal fel, hinder); ett stängt
+--      öppnas inte igen för samma begäran. Ett larm stängs (lost) när kön inte längre har en felkod eller har en ny
+--      begäran. Körs varje timme (pg_cron, zeus-underlag-larm). Kommandobryggan visar öppna larm under
+--      "Behöver min åtgärd nu".
+--   4. Självtest zeus_selftest_underlagshinder_306 (9 delar), helt i en subtransaktion som rullas tillbaka.
 --
 -- Tilläggen 1 och 2 sätts in i den installerade definitionen med exakt ankartext (mönstret från 284 och 302), i
 -- stället för att hela funktionerna skrivs om: då står andra migreringars tillägg kvar. Saknas ankaret, eller finns
@@ -99,11 +104,12 @@ declare
   v_ankare text := $ankare$      continue when v_hinder not like 'budget:%';
     end if;
 $ankare$;
-  v_tillagg text := $tillagg$    -- 306 (Tobias 2026-11-13): utan godkänd plan frågas inte "inget nästa steg" när Zeus själv väntar på projektets
-    -- baslinje (läsningen eller Proceed): ägarens ja skulle bara stoppas av samma spärr (237). Budgetfallet och
-    -- övriga hinder (till exempel bygge.planera_auto av, där ägarens ja fungerar) frågas som förut.
-    continue when v_delar = 0 and not zeus_projekt_baslinje_godkand(p.id)
-                  and coalesce(zeus_nasta_plan_hinder(p.id), '') like 'vantar:%';
+  v_tillagg text := $tillagg$    -- 306 (Tobias 2026-11-13): utan godkänd plan frågas inte "inget nästa steg" när spärren svarar att projektets
+    -- baslinje väntar (läsningen eller Proceed): ägarens ja skulle bara stoppas av samma spärr (237). Budgetfallet
+    -- och övriga hinder (till exempel bygge.planera_auto av) frågas som förut.
+    continue when v_delar = 0
+                  and (coalesce(zeus_nasta_plan_hinder(p.id), '') like 'vantar: projektets underlag kunde inte läsas%'
+                       or zeus_nasta_plan_hinder(p.id) = 'vantar: projektets baslinje väntar på ägarens Proceed eller Adjust (237)');
 $tillagg$;
   n int;
 begin
@@ -138,34 +144,66 @@ declare
   v_grans int := greatest(coalesce((zeus_installning('underlag.larm_forsok') #>> '{}')::int, 12), 1);
   r record;
   v_sig text;
+  v_ny boolean;
   n int := 0;
 begin
+  -- Larm som inte längre gäller stängs: kön har ingen felkod längre, eller en ny begäran har ersatt den i signaturen.
+  -- zeus_arende_uppdatera kräver Zeus (service_role eller direkt SQL utan claims, som cron-jobbet nedan).
   for r in
-    select q.project_id, q.begaran, q.code, q.hinder, q.attempts, q.omgang, q.uppdaterad_at, bp.name, bp.created_at
+    select a.id, q.code, q.begaran, split_part(a.signatur, ':', 3) as sig_begaran
+      from zeus_arende a left join zeus_projekt_underlag_ko q on q.project_id = a.project_id
+     where a.kalla = 'underlag_vakt' and a.status in ('oppen', 'pagar')
+     order by a.skapad_at, a.id
+  loop
+    if r.code is null then
+      perform zeus_arende_uppdatera(r.id, 'lost', 'Läsningen lyckades igen (306): underlagskön har ingen felkod.');
+    elsif r.begaran::text is distinct from r.sig_begaran then
+      perform zeus_arende_uppdatera(r.id, 'lost', 'Läsningen lyckades igen eller begärdes på nytt (306): larmet gällde en tidigare begäran.');
+    end if;
+  end loop;
+  -- Misslyckanden i följd räknas ur underlagskvittona (agent_events 'projektunderlag', 237): kvitton som inte är
+  -- 'klar' efter det senaste som är 'klar'. Köns attempts räknar alla anspråk och nollställs inte vid en lyckad läsning.
+  for r in
+    select q.project_id, q.begaran, q.code, q.hinder, q.omgang, q.attempts, bp.name, bp.created_at, f.antal, f.forsta
       from zeus_projekt_underlag_ko q join board_projects bp on bp.id = q.project_id
+      cross join lateral (
+        select count(*)::int as antal, min(e.created_at) as forsta
+          from agent_events e
+         where e.event_type = 'projektunderlag' and e.data ->> 'project_id' = q.project_id::text
+           and coalesce(e.data ->> 'status', '') <> 'klar'
+           and e.id > coalesce((select max(s.id) from agent_events s
+                                 where s.event_type = 'projektunderlag' and s.data ->> 'project_id' = q.project_id::text
+                                   and s.data ->> 'status' = 'klar'), 0)) f
      where bp.status = 'aktiv' and bp.phase not in ('Pausat', 'Avvecklat') and not zeus_projekt_pausar(bp.id)
-       and q.code is not null and q.attempts >= v_grans
+       and q.code is not null and f.antal >= v_grans
      order by bp.created_at, bp.id
   loop
     v_sig := 'underlag306:' || r.project_id || ':' || r.begaran;
-    -- Ett ärende per projekt och begäran, oavsett status: ett stängt larm öppnas inte igen förrän en ny begäran.
-    continue when exists (select 1 from zeus_arende a where a.kalla = 'underlag_vakt' and a.signatur = v_sig);
+    -- Ett ärende per projekt och begäran: ett stängt larm öppnas inte igen förrän en ny begäran. Ett öppet larm
+    -- uppdateras (zeus_arende_oppna: beskrivning, underlag och senast_sedd_at; antal räknar körningarna), så att
+    -- antalet fel och hindret i Kommandobryggan är aktuella.
+    continue when exists (select 1 from zeus_arende a where a.kalla = 'underlag_vakt' and a.signatur = v_sig
+                            and a.status not in ('oppen', 'pagar'));
+    v_ny := not exists (select 1 from zeus_arende a where a.kalla = 'underlag_vakt' and a.signatur = v_sig);
+    -- Klass info: en loggrad hos ägaren. zeus_utredning_starta (261, 269, 284), 269:s ägarfrågor, beteendevakten (262)
+    -- och sammanfattningen tar bara arbete och incident, så larmet blir varken utredning, fråga eller nytt larm,
+    -- oavsett i vilken ordning 269 och 306 installeras. Kommandobryggan läser det på källan.
     perform zeus_arende_oppna(jsonb_build_object(
-      'klass', 'incident', 'kalla', 'underlag_vakt', 'signatur', v_sig, 'ansvarig', 'agaren',
+      'klass', 'info', 'kalla', 'underlag_vakt', 'signatur', v_sig, 'ansvarig', 'agaren',
       'project_id', r.project_id,
       'rubrik', 'Repot kan inte läsas: ' || left(split_part(r.name, ':', 1), 150),
-      'beskrivning', left('Läsningen av projektets underlag har misslyckats ' || r.attempts || ' gånger i följd.'
+      'beskrivning', left('Läsningen av projektets underlag har misslyckats ' || r.antal || ' gånger i följd sedan '
+        || to_char(r.forsta at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI') || '.'
         || chr(10) || 'Kod: ' || r.code || '. Hinder (underlagskön): ' || coalesce(r.hinder, 'okänt hinder') || '.'
         || chr(10) || case when r.omgang < 1
              then 'Ingen lyckad läsning sedan projektet skapades '
                   || to_char(r.created_at at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI') || '.'
              else 'Senaste lyckade omgång: ' || r.omgang || '.' end
-        || chr(10) || 'Senaste försök: ' || to_char(r.uppdaterad_at at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI') || '.'
         || chr(10) || 'Felet är tekniskt och blir därför ingen fråga i beslutskön (237). Projektet väntar tills läsningen lyckas.', 4000),
-      'nasta_atgard', 'Kontrollera repots åtkomst och provisioneringen (cloud/provision.py). Zeus försöker läsa igen automatiskt; ärendet utreds inte av en modell (306).',
-      'underlag', jsonb_build_object('code', r.code, 'hinder', r.hinder, 'attempts', r.attempts, 'omgang', r.omgang,
-                                     'begaran', r.begaran, 'grans', v_grans)));
-    n := n + 1;
+      'nasta_atgard', 'Felsök läsningen av repot (workern, cloud/provision.py), eller pausa projektet. Zeus försöker läsa igen automatiskt; ärendet utreds inte av en modell (306).',
+      'underlag', jsonb_build_object('code', r.code, 'hinder', r.hinder, 'attempts', r.antal, 'forsok_totalt', r.attempts,
+                                     'omgang', r.omgang, 'begaran', r.begaran, 'grans', v_grans)));
+    if v_ny then n := n + 1; end if;
   end loop;
   return n;
 end $$;
@@ -187,16 +225,22 @@ declare
   namn text[] := array[
     '1. spärren visar läsfelet när underlaget aldrig har kunnat läsas',
     '2. utan felkod, eller efter en lyckad omgång, gäller den gamla texten',
-    '3. stoppvakten frågar inte "inget nästa steg" när Zeus väntar, men frågar fortfarande om budgeten',
-    '4. larmet öppnar exakt ett ärende vid gränsen, inget under den och inget dubblett',
-    '5. larmärendet ligger hos ägaren och startar ingen utredning',
-    '6. rättigheterna och inställningen'];
-  fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', null];
+    '3. stoppvakten frågar inte "inget nästa steg" när Zeus väntar på läsningen, men frågar fortfarande om budgeten',
+    '4. larmet öppnar exakt ett ärende vid gränsen för fel i följd, inget under den, inget dubblett, och räknar upp',
+    '5. larmet är en loggrad hos ägaren: ingen utredning och ingen fråga i beslutskön (269)',
+    '6. rättigheterna och inställningen',
+    '7. med bygge.planera_auto av och obekräftad baslinje frågar stoppvakten som förut',
+    '8. många gamla lyckade läsningar och ett nytt fel ger inget larm',
+    '9. ett larm stängs när en ny begäran kommer och när kön inte längre har en felkod'];
+  fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', null, 'ej körd', 'ej körd', 'ej körd'];
   p uuid;
   pk uuid;
+  p2 uuid;
+  p3 uuid;
   v_grans int := greatest(coalesce((zeus_installning('underlag.larm_forsok') #>> '{}')::int, 12), 1);
   v_sig text;
   a zeus_arende;
+  a2 zeus_arende;
   h text;
   n int;
   i int;
@@ -207,24 +251,49 @@ begin
     update zeus_installningar set varde = 'true'::jsonb where nyckel = 'bygge.planera_auto';
     update zeus_installningar set varde = 'false'::jsonb where nyckel = 'exekverare.molnet';
     update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
-    -- Ett importerat projekt vars repo aldrig har kunnat läsas (som Mingle 2026-11-13), och ett vanligt projekt utan
-    -- plan och mandat (budgetfallet), båda äldre än stoppvaktens gräns.
+    -- Importerade projekt: p vars repo aldrig har kunnat läsas (som Mingle 2026-11-13), p2 utan felkod (väntar på
+    -- Proceed), p3 med många lyckade läsningar och ett nytt fel. pk är ett vanligt projekt utan plan och mandat
+    -- (budgetfallet). Alla äldre än stoppvaktens gräns.
     insert into board_projects (name, thesis, status, phase)
     values ('Självtest 306 läshinder', 'Fixtur för självtest 306. Rullas tillbaka.', 'aktiv', 'Validering') returning id into p;
     insert into board_projects (name, thesis, status, phase)
     values ('Självtest 306 budget', 'Fixtur för självtest 306. Rullas tillbaka.', 'aktiv', 'Validering') returning id into pk;
+    insert into board_projects (name, thesis, status, phase)
+    values ('Självtest 306 baslinje', 'Fixtur för självtest 306. Rullas tillbaka.', 'aktiv', 'Validering') returning id into p2;
+    insert into board_projects (name, thesis, status, phase)
+    values ('Självtest 306 historik', 'Fixtur för självtest 306. Rullas tillbaka.', 'aktiv', 'Validering') returning id into p3;
     perform zeus_forstaelse_skriv_in(p, 'import');
+    perform zeus_forstaelse_skriv_in(p2, 'import');
+    perform zeus_forstaelse_skriv_in(p3, 'import');
     insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv, importerad)
-    values (p, 'sjalvtest306-' || left(p::text, 8), 'Carneteg/sjalvtest306', 'team_sjalvtest306', 'vantar', false, true);
+    values (p, 'sjalvtest306-' || left(p::text, 8), 'Carneteg/sjalvtest306', 'team_sjalvtest306', 'vantar', false, true),
+           (p2, 'sjalvtest306-' || left(p2::text, 8), 'Carneteg/sjalvtest306b', 'team_sjalvtest306', 'vantar', false, true),
+           (p3, 'sjalvtest306-' || left(p3::text, 8), 'Carneteg/sjalvtest306c', 'team_sjalvtest306', 'vantar', false, true);
     perform set_config('zeus.projekt_fn', '1', true);
-    update board_projects set created_at = '2000-01-01T00:00:00Z' where id in (p, pk);
+    update board_projects set created_at = '2000-01-01T00:00:00Z' where id in (p, pk, p2, p3);
     perform set_config('zeus.projekt_fn', '', true);
     perform set_config('zeus.forstaelse_fn', '1', true);
     update zeus_projekt_underlag_ko
        set omgang = 0, behovs = true, code = 'transport', hinder = 'nätverket svarade inte (självtest 306)',
            attempts = v_grans - 1, retry_at = now() + interval '1 day'
      where project_id = p;
+    update zeus_projekt_underlag_ko set retry_at = now() + interval '1 day' where project_id = p2;
+    update zeus_projekt_underlag_ko
+       set omgang = 1, behovs = true, code = 'transport', hinder = 'nätverket svarade inte (självtest 306)',
+           attempts = 1000, retry_at = now() + interval '1 day'
+     where project_id = p3;
     perform set_config('zeus.forstaelse_fn', '', true);
+    -- Kvittona (237): p har v_grans - 1 fel i följd; p3 har många lyckade läsningar och sedan ett fel.
+    insert into agent_events (event_type, data, created_at)
+    select 'projektunderlag', jsonb_build_object('project_id', p, 'status', 'blockerad', 'code', 'transport'),
+           now() - make_interval(mins => 100 - g)
+      from generate_series(1, v_grans - 1) g;
+    insert into agent_events (event_type, data, created_at)
+    select 'projektunderlag', jsonb_build_object('project_id', p3, 'status', 'klar', 'code', null),
+           now() - make_interval(mins => 200 - g)
+      from generate_series(1, v_grans + 20) g;
+    insert into agent_events (event_type, data, created_at)
+    values ('projektunderlag', jsonb_build_object('project_id', p3, 'status', 'blockerad', 'code', 'transport'), now());
 
     -- 1. läsfelet
     h := zeus_nasta_plan_hinder(p);
@@ -248,8 +317,8 @@ begin
 
     -- 3. stoppvakten
     perform zeus_stoppvakt();
-    n := (select count(*) from zeus_agarbeslut b where b.project_id = p and b.rubrik like 'Projektet har inget nästa steg:%');
-    fel[3] := case when n <> 0 then 'stoppvakten frågade "inget nästa steg" för ett projekt som väntar på läsningen' end;
+    n := (select count(*) from zeus_agarbeslut b where b.project_id in (p, p2) and b.rubrik like 'Projektet har inget nästa steg:%');
+    fel[3] := case when n <> 0 then 'stoppvakten frågade "inget nästa steg" för ett projekt som väntar på läsningen eller Proceed' end;
     if coalesce(zeus_nasta_plan_hinder(pk), '') not like 'budget:%' then
       fel[3] := coalesce(fel[3] || '; ', '') || 'kontrollprojektet har inget budgethinder: ' || coalesce(zeus_nasta_plan_hinder(pk), 'inget');
     elsif not exists (select 1 from zeus_agarbeslut b where b.project_id = pk and b.status = 'vantar'
@@ -261,24 +330,38 @@ begin
     v_sig := 'underlag306:' || p || ':' || (select begaran from zeus_projekt_underlag_ko where project_id = p);
     perform zeus_underlag_larm_306();
     n := (select count(*) from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = p);
-    fel[4] := case when n <> 0 then 'ett ärende öppnades under gränsen (' || (v_grans - 1) || ' försök)' end;
-    perform set_config('zeus.forstaelse_fn', '1', true);
-    update zeus_projekt_underlag_ko set attempts = v_grans where project_id = p;
-    perform set_config('zeus.forstaelse_fn', '', true);
+    fel[4] := case when n <> 0 then 'ett ärende öppnades under gränsen (' || (v_grans - 1) || ' fel i följd)' end;
+    insert into agent_events (event_type, data, created_at)
+    values ('projektunderlag', jsonb_build_object('project_id', p, 'status', 'blockerad', 'code', 'transport'), now());
     perform zeus_underlag_larm_306();
     perform zeus_underlag_larm_306();
     n := (select count(*) from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = p);
     select * into a from zeus_arende x where x.kalla = 'underlag_vakt' and x.signatur = v_sig;
     if n <> 1 then
       fel[4] := coalesce(fel[4] || '; ', '') || n || ' ärenden vid gränsen efter två körningar';
-    elsif a.id is null or a.klass <> 'incident' or a.status <> 'oppen' or a.antal <> 1
+    elsif a.id is null or a.klass <> 'info' or a.ansvarig <> 'agaren' or a.status <> 'oppen'
           or a.rubrik <> 'Repot kan inte läsas: Självtest 306 läshinder'
-          or a.beskrivning not like '%' || v_grans || ' gånger%' or a.beskrivning not like '%transport%'
+          or a.beskrivning not like '%' || v_grans || ' gånger i följd%' or a.beskrivning not like '%transport%'
           or a.beskrivning not like '%nätverket svarade inte (självtest 306)%'
-          or a.beskrivning not like '%sedan projektet skapades 2000-01-01%' then
+          or a.beskrivning not like '%sedan projektet skapades 2000-01-01%'
+          or (a.underlag ->> 'attempts')::int <> v_grans then
       fel[4] := coalesce(fel[4] || '; ', '') || 'ärendet har fel innehåll: ' || coalesce(a.klass || '/' || a.status || '/' || a.antal || '/' || a.rubrik, 'saknas');
     end if;
-    if exists (select 1 from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = pk) then
+    -- Ett nytt fel och ett nytt hinder: det öppna larmet visar de aktuella värdena.
+    insert into agent_events (event_type, data, created_at)
+    values ('projektunderlag', jsonb_build_object('project_id', p, 'status', 'blockerad', 'code', 'transport'), now());
+    perform set_config('zeus.forstaelse_fn', '1', true);
+    update zeus_projekt_underlag_ko set hinder = 'nätverket svarade inte igen (självtest 306)' where project_id = p;
+    perform set_config('zeus.forstaelse_fn', '', true);
+    perform zeus_underlag_larm_306();
+    select * into a from zeus_arende x where x.kalla = 'underlag_vakt' and x.signatur = v_sig;
+    if (a.underlag ->> 'attempts')::int is distinct from v_grans + 1
+       or a.underlag ->> 'hinder' is distinct from 'nätverket svarade inte igen (självtest 306)'
+       or a.beskrivning not like '%' || (v_grans + 1) || ' gånger i följd%'
+       or (select count(*) from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = p) <> 1 then
+      fel[4] := coalesce(fel[4] || '; ', '') || 'det öppna larmet uppdaterades inte: ' || coalesce(a.underlag ->> 'attempts', 'inget') || ' fel, ' || coalesce(a.underlag ->> 'hinder', 'inget hinder');
+    end if;
+    if exists (select 1 from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id in (pk, p2)) then
       fel[4] := coalesce(fel[4] || '; ', '') || 'ett projekt utan läsfel fick ett larm';
     end if;
 
@@ -291,17 +374,72 @@ begin
          or exists (select 1 from zeus_utredning u where u.arende_id = a.id) then
         fel[5] := 'larmet fick en utredning';
       end if;
+      -- Utredningssvepet (261), och 269:s ägarfrågor när 269 är installerad, får inte göra larmet till en fråga.
+      perform zeus_utredning_svep();
+      if exists (select 1 from zeus_agarbeslut b where b.bunt = 'utredning269:' || a.id)
+         or exists (select 1 from zeus_agarbeslut b where b.project_id = p and b.status = 'vantar'
+                      and b.rubrik like 'Utredning behöver ditt beslut%') then
+        fel[5] := coalesce(fel[5] || '; ', '') || 'larmet blev en fråga i beslutskön';
+      end if;
+      if to_regprocedure('zeus_utredning_agarfraga_svep_269()') is not null then
+        perform zeus_utredning_agarfraga_svep_269();
+        if exists (select 1 from zeus_agarbeslut b where b.bunt = 'utredning269:' || a.id) then
+          fel[5] := coalesce(fel[5] || '; ', '') || '269:s svep gjorde larmet till en ägarfråga';
+        end if;
+      end if;
       select * into a from zeus_arende x where x.id = a.id;
-      if a.ansvarig <> 'agaren' or a.klass <> 'incident' or a.status <> 'oppen' then
+      if a.ansvarig <> 'agaren' or a.klass <> 'info' or a.status <> 'oppen' then
         fel[5] := coalesce(fel[5] || '; ', '') || 'ärendet ändrades: ' || a.ansvarig || '/' || a.klass || '/' || a.status;
       end if;
     end if;
-    for i in 1 .. 5 loop fel[i] := coalesce(fel[i], 'ok'); end loop;
+
+    -- 7. planera_auto av: spärren svarar inte med en baslinjeorsak, så frågan ställs som förut (208)
+    update zeus_installningar set varde = 'false'::jsonb where nyckel = 'bygge.planera_auto';
+    h := zeus_nasta_plan_hinder(p2);
+    perform zeus_stoppvakt();
+    fel[7] := case when not exists (select 1 from zeus_agarbeslut b where b.project_id = p2 and b.status = 'vantar'
+                                      and b.rubrik like 'Projektet har inget nästa steg:%')
+                   then 'ingen fråga med planera_auto av och obekräftad baslinje (spärren: ' || coalesce(h, 'inget') || ')' end;
+    update zeus_installningar set varde = 'true'::jsonb where nyckel = 'bygge.planera_auto';
+
+    -- 8. fel i följd, inte alla anspråk
+    perform zeus_underlag_larm_306();
+    fel[8] := case when exists (select 1 from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = p3)
+                   then 'ett projekt med ett enda nytt fel (efter ' || (v_grans + 20) || ' lyckade läsningar och 1000 anspråk) larmade' end;
+
+    -- 9. stängning: först en ny begäran, sedan ingen felkod
+    perform set_config('zeus.forstaelse_fn', '1', true);
+    update zeus_projekt_underlag_ko set begaran = begaran + 1 where project_id = p;
+    perform set_config('zeus.forstaelse_fn', '', true);
+    perform zeus_underlag_larm_306();
+    select * into a from zeus_arende x where x.kalla = 'underlag_vakt' and x.signatur = v_sig;
+    select * into a2 from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = p and x.status in ('oppen', 'pagar');
+    fel[9] := case when a.status is distinct from 'lost' or a.stangd_at is null or a.utfall not like 'Läsningen lyckades igen%'
+                   then 'larmet för den gamla begäran stängdes inte: ' || coalesce(a.status, 'saknas') end;
+    if a2.id is null or a2.signatur = v_sig then
+      fel[9] := coalesce(fel[9] || '; ', '') || 'inget nytt larm för den nya begäran medan felet består';
+    else
+      perform set_config('zeus.forstaelse_fn', '1', true);
+      update zeus_projekt_underlag_ko set code = null, hinder = null where project_id = p;
+      perform set_config('zeus.forstaelse_fn', '', true);
+      perform zeus_underlag_larm_306();
+      select * into a2 from zeus_arende x where x.id = a2.id;
+      if a2.status is distinct from 'lost' then
+        fel[9] := coalesce(fel[9] || '; ', '') || 'larmet stängdes inte när kön inte längre hade en felkod: ' || a2.status;
+      end if;
+      if exists (select 1 from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = p and x.status in ('oppen', 'pagar')) then
+        fel[9] := coalesce(fel[9] || '; ', '') || 'ett larm står öppet utan felkod';
+      end if;
+    end if;
+
+    for i in 1 .. 9 loop
+      if i <> 6 then fel[i] := coalesce(fel[i], 'ok'); end if;
+    end loop;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for i in 1 .. 5 loop
-        if fel[i] in ('ok', 'ej körd') or fel[i] is null then fel[i] := 'avbröts: ' || sqlerrm; end if;
+      for i in 1 .. 9 loop
+        if i <> 6 and (fel[i] in ('ok', 'ej körd') or fel[i] is null) then fel[i] := 'avbröts: ' || sqlerrm; end if;
       end loop;
     end if;
   end;
@@ -325,7 +463,7 @@ begin
   end if;
   fel[6] := coalesce(fel[6], 'ok');
 
-  for i in 1 .. 6 loop
+  for i in 1 .. 9 loop
     test := namn[i]; ok := fel[i] = 'ok'; detalj := fel[i]; return next;
   end loop;
 end $$;
