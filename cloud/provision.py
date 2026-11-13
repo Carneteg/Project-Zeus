@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 from urllib.parse import quote
 
-from cloud.preview_http import bounded_infrastructure_request as bounded_request
+from cloud.preview_http import bounded_infrastructure_request as bounded_request, ResponseTooLarge, ResponseTimeout
 from cloud.preview_flow import _uuid
 from cloud.rpc_http import CloudRPC, HOST as SUPABASE_HOST
 from cloud.publish_flow import DatabaseDenied
@@ -27,8 +27,9 @@ class Blocked(Exception):
     # reason: 237, a short fixed text for the owner (never a provider message, key or token).
     # atgard: 237, set only when the owner can act (install the app, choose the repository or the read depth);
     # every other hindrance is technical and is retried without a question.
-    def __init__(self, service, code, status=None, reason=None, atgard=None):
+    def __init__(self, service, code, status=None, reason=None, atgard=None, kind=None):
         self.service, self.code, self.status, self.reason, self.atgard = service, code, status, reason, atgard
+        self.kind = kind
         super().__init__('Infrastructure preparation blocked')
 
 
@@ -48,10 +49,26 @@ class API:
         try:
             body = None if data is None else json.dumps(data, ensure_ascii=True).encode()
             status, raw = self.request(host, path, headers, maximum, method=method, body=body)
-            value = _json(b'{"data":' + raw + b'}', maximum + 24)['data']
-            return status, value
+        except ResponseTooLarge:
+            raise Blocked(self.service, 'configuration', reason='for_stort_svar: svaret överskred läsgränsen',
+                          kind='for_stort_svar') from None
+        except (ResponseTimeout, TimeoutError):
+            raise Blocked(self.service, 'transport', reason='timeout: läsningen tog för lång tid',
+                          kind='timeout') from None
         except Exception:
             raise Blocked(self.service, 'transport') from None
+        # Also bound injected transports; JSON errors are not network errors.
+        if isinstance(raw, (bytes, bytearray)) and len(raw) > maximum:
+            raise Blocked(self.service, 'configuration', reason='for_stort_svar: svaret överskred läsgränsen',
+                          kind='for_stort_svar')
+        try:
+            value = _json(b'{"data":' + raw + b'}', maximum + 24)['data']
+        except Exception:
+            if status >= 400:
+                self.denied(status)
+            raise Blocked(self.service, 'configuration', reason='json: svaret innehöll ogiltig JSON',
+                          kind='json') from None
+        return status, value
 
     def denied(self, status, value=None):
         # Provider messages are used only for bounded classification, never persisted.
@@ -67,7 +84,7 @@ class API:
             code = 'unavailable'
         else:
             code = 'configuration'
-        raise Blocked(self.service, code, status)
+        raise Blocked(self.service, code, status, kind='http_status')
 
 
 JOB_KEYS = {'project_id','slug','repo','team_id','lease','run_id','existing_project'}
@@ -504,7 +521,7 @@ def collect(job, *, gh, storage):
                 blobs[t['path']] = t
         out.append(_utdrag('struktur', '(struktur)', '\n'.join(paths[:1500]), tree.get('sha') if _sha(tree.get('sha')) else None,
                            avkortad=len(paths) > 1500 or bool(tree.get('truncated'))))
-        status, commits = gh.call(path + '/commits?sha=' + head + '&per_page=15')
+        status, commits = gh.call(path + '/commits?sha=' + head + '&per_page=15', maximum=1_000_000)
         if status != 200 or not isinstance(commits, list):
             gh.denied(status, commits)
         rows = []
@@ -602,6 +619,7 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
     if job is None:
         return {'status': 'tom_ko'}
     args = {'p_project': job.get('project_id'), 'p_lease': job.get('lease'), 'p_run_id': run_id}
+    failure_kind = None
     try:
         job = underlag_identity(job)
         gh = API('github', github_token(job), request) if job['repo'] else None
@@ -611,6 +629,7 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
     except Blocked as error:
         # 237: the reason is shown to the owner; a fixed text from this module, never a provider message.
         result = {'status': 'blockerad', 'code': error.code}
+        failure_kind = error.kind
         reason = error.reason or (('GitHub svarade ' + str(error.status) + ' på ' + str(job.get('repo')))
                                   if error.status else None)
         if isinstance(reason, str) and len(reason.strip()) >= 3:
@@ -629,6 +648,8 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
         receipt = rpc('zeus_projekt_underlag_klar', dict(args, p_result={'status': 'blockerad', 'code': 'configuration'}))
     if not isinstance(receipt, dict) or receipt.get('project_id') != job.get('project_id'):
         raise Blocked('system', 'transport')
+    if failure_kind is not None and receipt.get('status') == 'blockerad':
+        return dict(receipt, felklass=failure_kind)
     return receipt
 
 
@@ -732,7 +753,7 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
         except Exception:
             raise Blocked('github', 'conflict') from None
     elif status == 404:
-        status, commits = gh.call(path + '/commits?sha=main&per_page=2')
+        status, commits = gh.call(path + '/commits?sha=main&per_page=2', maximum=1_000_000)
         if status != 200 or not isinstance(commits, list) or len(commits) != 1:
             raise Blocked('github', 'conflict')
         seed_template(gh, path, job, marker, gate)
@@ -859,7 +880,10 @@ def main():
         try:
             for _ in range(3):
                 result = run_underlag_one(run_id=run, rpc=rpc, github_token=underlag_token, storage=storage)
-                print(json.dumps({'underlag': result.get('status')}, ensure_ascii=True))
+                underlag_result = {'underlag': result.get('status')}
+                if result.get('felklass') in ('for_stort_svar', 'timeout', 'json', 'http_status'):
+                    underlag_result['felklass'] = result['felklass']
+                print(json.dumps(underlag_result, ensure_ascii=True))
                 if result['status']=='tom_ko':
                     break
         except Exception:
