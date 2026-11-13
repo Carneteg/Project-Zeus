@@ -39,3 +39,5 @@ Lägg nya punkter längst ned.
 Raderna ovan sparar parkeringsbesluten innan PR:erna stängs. Grenarna behålls; stängningskvitton med faktiskt utfall lämnas i #143 efter att raderna finns på main. Återupptagande kräver ägarens ja.
 
 11 november: Tobias har uttryckligen återupptagit673. Samma bevarade gren/PR används; inga andra parkerade punkter startas.
+
+| 16 | 2026-11-13 | Parkera [#778](https://github.com/Carneteg/Project-Zeus/pull/778), gren `codex/k8-job3-proposal-20261113`, bevarat head `1c769edcb60abdb2183d885dc92a3e5cc42ee3ff`. Underlag och samtliga lokala K8-prov bevaras. Återstår vid uttryckligt återupptagande: aktuell slutläsning, numrering, tillämpliga native-/rollbackprov, hashbundet drift-ja och tre verkliga gröna nätter. Det tidigare avbrutna betalda provsteget återstartas inte. Skäl: Tobias val ”Parkera #778 och prioritera 725” för att frigöra PR-plats. | 725 | parkerad |

@@ -1,5 +1,21 @@
 # Läget och planen för Zeus
 
+## 13 november: 725 återupptagen, K8 parkerad på ägarens order
+
+Tobias bekräftar282 avslutad och beställer725. Aktuell main67ecffc är
+integrerad på befintlig codex/725-textlage-retry; kandidatens ordningsfix
+passerar åter56 minimalprov och84 kontroller i12 fulla lokala scenarier
+med281 återspelade migrationsfiler. Ett kanoniskt acceptansprov ger10/10
+(75 kontroller) två gånger; gammal RPC ger1/10. Explicit rollback tar
+bort provet och återställer ursprunglig RPC/vy. Ingen drift ändrad.
+
+Färsk SELECT15:57UTC: inga aktiva molnkörningar, globalt hinder=null och
+nästa uppdrag=null. RPC/vy har fortfarande de verifierade före-hasharna.
+Tobias har valt ”Parkera #778 och prioritera 725”; idékön punkt16 bevarar
+K8-gren/underlag och återstående grindar. Codex äger725; nativeprov,
+numrering, faktisk Claude-slutläsning och införandebeslut återstår.
+
+
 ## 725: full lokal integration provad,282 går före — 13 november
 
 Codex har på bevarad725-gren tagit in main13dc6de.280migrationsfiler

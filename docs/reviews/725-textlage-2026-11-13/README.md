@@ -142,3 +142,33 @@ Tre agent-PR är öppna778/786/787. Ingen fjärde öppnas. Codex äger725 och
 fortsätter först när282 är införd och PR-plats finns. Aktiv migrationsfil,
 kanoniskt driftkompatibelt självtest, nativeprov, Claude-granskning och
 eventuella konkreta införandebeslut återstår före725:s leverans.
+
+## Återupptagen efter282 — 13 november, aktuell main67ecffc
+
+Tobias bekräftar282 avslutad och prioriterar725. Main67ecffc är integrerad
+på samma bevarade gren. Färsk produktions-SELECT15:57:50UTC visar0 aktiva
+molnkörningar, global spärr=null och urval=null; RPC-före-MD5feb0e20c och
+vy-före-MD5b3ac8e2f är oförändrade. Ingen produktionsskrivning eller nytt
+historiskt omtag har gjorts.
+
+Install/rollback skyddar nu även vyns kända före-/efterdefinition mot
+överskrivning av en okänd version. Ett kanoniskt, SECURITY INVOKER-
+acceptansprov ingår i kandidaten, med alla icke-ägargrants återkallade.
+10 scenarier/75 assertioner använder appens riktiga funktioner och rullar
+tillbaka sina rad-/DDL-/inställnings-/rolländringar även vid provfel.
+Dispatch-GUC sätts inne i varje återställd subtransaktion. Sekvensvärden
+kan lämna vanliga luckor; exakt sekvensparitet påstås inte. Detta är ett
+internt DB-prov, inte ett HTTP-ägaridentitetsbevis.
+
+Ny lokal281-filers replay:56/56 minimalprov och12 scenarier/84 kontroller
+gröna. Acceptansprovet10/10 efter installation och omkörning; den gamla
+RPC:n ger1/10, alltså fångas ordnings-/kvittofelet. Explicit rollback
+återställer RPC/vy och tar bort självtestet. Aktuella rapporter:
+current-full-report.json, current-minimal-report.json och canonical-proof.json.
+Äldre56/84-rapporter ovan är historik för tidigare kandidatbytes.
+
+Tobias har uttryckligen valt att parkera778 för att frigöra PR-plats;
+idékön punkt16 bevarar dess gren och kvarvarande arbete.725 är fortfarande
+onumrerat granskningsunderlag. Nativeprov, aktiv migrationspaketering och
+faktisk Claude-läsning av slutversionen återstår före tillämpligt
+hashbundet driftbeslut och ordinarie driftflöde.

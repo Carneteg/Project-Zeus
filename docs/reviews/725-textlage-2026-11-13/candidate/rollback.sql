@@ -1,5 +1,14 @@
 -- UNNUMBERED rollback candidate. No data rewrite.
+
+do $$ begin if to_regprocedure('public.zeus_selftest_felko_omtagning_725()') is not null and (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.zeus_selftest_felko_omtagning_725()')) is distinct from '56b176fa6c2eed94dd099f43bbcbc4cd' then raise exception '725: selftest source changed; stop'; end if; end $$;
 do $$ begin if exists(select 1 from pg_proc where oid='public.zeus_felko_atgard(uuid,text)'::regprocedure and md5(prosrc) not in ('feb0e20cc204e73c77f65d8a4ccb753c','3851e8b6954c40389c9079779a58c824')) then raise exception '725: felko source changed; stop'; end if; end $$;
+
+do $$ begin
+ if md5(pg_get_viewdef('public.zeus_handelselogg'::regclass,true)) not in
+   ('b3ac8e2f22ea313b98b40c355aba8e23','2529a92927fd52ce37d7f99c63091905') then
+  raise exception '725: event view source changed; stop';
+ end if;
+end $$;
 create or replace function zeus_felko_atgard(p_task_id uuid, p_atgard text)
 returns text language plpgsql security definer set search_path = public as $$
 begin
@@ -73,3 +82,5 @@ select k.klar_at, case when coalesce(o.project_id, t.board_project_id) is null t
   left join zeus_byggorder o on o.id = k.byggorder_id
   left join agent_tasks t on t.id = k.task_id
  where k.klar_at is not null;
+
+drop function if exists zeus_selftest_felko_omtagning_725();

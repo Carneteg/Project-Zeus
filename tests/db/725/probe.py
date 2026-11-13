@@ -93,6 +93,7 @@ try:
     seed(); retry()
     check('original reproduces queued task with no immediate dispatch', sql('select count(*) from dispatched') == '0')
     check('original becomes eligible only after trigger has returned', sql('select zeus_moln_nasta_uppdrag()') == task)
+    sql('create or replace view '+(candidate/'rollback.sql').read_text().split('create or replace view ',1)[1])
     sql((candidate/'install.sql').read_text())
     check('RPC execute ACL unchanged', sql("select proacl::text from pg_proc where oid='zeus_felko_atgard(uuid,text)'::regprocedure") == acl)
     for reason in ('', 'molnet_av', 'korning_pagar', 'manadstak', 'nodstopp'):
