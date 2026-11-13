@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, PROVBANK_REASON, type Evidence, timestampMicros} from './selection.ts';
+import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, PROVBANK_REASON, UNVERIFIED_REASON, UNACKNOWLEDGED_REASON, type Evidence, timestampMicros} from './selection.ts';
 const now=new Date('2026-11-09T12:00:00Z');
 const request={max_tokens:100,messages:[{role:'user',content:'test'}]};
 const route=(provider: string,ordning=1)=>({provider,model:'model',ordning});
@@ -41,7 +41,9 @@ Deno.test('a key or completion alone is not fresh role capability or approved qu
   for(const patch of [{workspace_id:'other'},{klass:'granska'},{provider:'mistral'},{status:'reserverad'},
     {created_at:new Date(now.getTime()-CAPABILITY_MAX_AGE_MS).toISOString()},
     {created_at:new Date(now.getTime()+1).toISOString()},{kostnad_sek:null},{tokens_out:0}]) {
-    assert.equal(candidate(r,{history:[{...receipt(r),...patch}]}).assessment.eligible,false);
+    // Inte verifierad förmåga: valbar bara som obekräftad, efter de verifierade (Tobias 2026-11-13).
+    const a=candidate(r,{history:[{...receipt(r),...patch}]}).assessment;
+    assert.equal(a.reason,UNVERIFIED_REASON);assert.equal(a.receipt_id,null);
   }
   const a=candidate(r).assessment;assert.equal(a.approved,0);assert.equal(a.acceptance_probability,0.5);
   const good=candidate(r,{history:[{...receipt(r),godkand:true}]}).assessment;
@@ -59,13 +61,13 @@ Deno.test('key epochs preserve microseconds and do not renew previous-key capabi
  assert.ok(timestampMicros(old.created_at)!<timestampMicros('2026-11-09T11:00:00.123457+00:00')!);
  assert.equal(timestampMicros(old.created_at),timestampMicros('2026-11-09 12:00:00.123456+01'));
  const a=candidate(r,{history:[old],capability_not_before:'2026-11-09T11:00:00.123457Z'}).assessment;
- assert.equal(a.eligible,false);
- assert.equal(candidate(r,{history:[old],capability_not_before:old.created_at}).assessment.eligible,true);
+ assert.equal(a.reason,UNVERIFIED_REASON);assert.equal(a.receipt_id,null);
+ assert.equal(candidate(r,{history:[old],capability_not_before:old.created_at}).assessment.reason,'eligible');
 });
 Deno.test('293: provbank lock may run without a receipt; nothing else is relaxed',()=>{
   const r=route('mistral');
   const utan=assess(r,price(r),{history:[],active:0,blocker:null},request,'ws','koda-liten',now);
-  assert.equal(utan.eligible,false);assert.equal(utan.reason,'fresh_role_receipt_missing');
+  assert.equal(utan.eligible,true);assert.equal(utan.reason,UNVERIFIED_REASON);
   const prov=assess(r,price(r),{history:[],active:0,blocker:null,provbank:true},request,'ws','koda-liten',now);
   assert.equal(prov.eligible,true);assert.equal(prov.reason,PROVBANK_REASON);assert.equal(prov.receipt_id,null);
   assert.equal(prov.acceptance_probability,0.5);
@@ -76,4 +78,48 @@ Deno.test('293: provbank lock may run without a receipt; nothing else is relaxed
   // With a fresh receipt the ordinary reason is kept.
   const med=assess(r,price(r),{history:[{...receipt(r),klass:'koda-liten'}],active:0,blocker:null,provbank:true},request,'ws','koda-liten',now);
   assert.equal(med.reason,'eligible');
+});
+
+Deno.test('Tobias 2026-11-13: an unverified model may work after verified ones; one that failed without acknowledging gets none',()=>{
+  const v=route('anthropic'),u=route('mistral');
+  const verified=candidate(v);
+  const unverified={route:u,assessment:assess(u,price(u),{history:[],active:0,blocker:null},request,'ws','skriva',now)};
+  assert.equal(unverified.assessment.eligible,true);assert.equal(unverified.assessment.reason,UNVERIFIED_REASON);
+  // Even when cheaper, an unverified model ranks after a verified one; alone it is chosen.
+  unverified.assessment.expected_cost_sek=verified.assessment.expected_cost_sek!/10;
+  assert.deepEqual(rank([unverified,verified],'t').map(x=>x.route.provider),['anthropic','mistral']);
+  assert.equal(rank([unverified],'t')[0],unverified);
+  // Latest call in the window failed with no completion after: excluded, visible as a disturbance.
+  const fel={...receipt(u),id:'f',status:'fel',tokens_out:0,kostnad_sek:0};
+  const stoppad=assess(u,price(u),{history:[fel],active:0,blocker:null},request,'ws','skriva',now);
+  assert.equal(stoppad.eligible,false);assert.equal(stoppad.reason,UNACKNOWLEDGED_REASON);
+  assert.equal(rank([{route:u,assessment:stoppad}],'t').length,0);
+  // A later completed call acknowledges the work again.
+  const efter={...receipt(u),id:'k',created_at:new Date(now.getTime()-1000).toISOString()};
+  const aldreFel={...fel,created_at:new Date(now.getTime()-60000).toISOString()};
+  assert.equal(assess(u,price(u),{history:[aldreFel,efter],active:0,blocker:null},request,'ws','skriva',now).reason,'eligible');
+  // A failure older than the window, or before the current key, does not block.
+  const gammal={...fel,created_at:new Date(now.getTime()-CAPABILITY_MAX_AGE_MS-1).toISOString()};
+  assert.equal(assess(u,price(u),{history:[gammal],active:0,blocker:null},request,'ws','skriva',now).reason,UNVERIFIED_REASON);
+  const nyNyckel=new Date(now.getTime()-1).toISOString(),felFore={...fel,created_at:new Date(now.getTime()-5000).toISOString()};
+  assert.equal(assess(u,price(u),{history:[felFore],active:0,blocker:null,capability_not_before:nyNyckel},request,'ws','skriva',now).reason,UNVERIFIED_REASON);
+  // Codex/Qodo/Gemini på #785: ett äldre kvitto släpper inte förbi ett nyare fel.
+  const kvittoForst={...receipt(u),id:'k0',created_at:new Date(now.getTime()-60000).toISOString()};
+  const felSen={...fel,created_at:new Date(now.getTime()-1000).toISOString()};
+  assert.equal(assess(u,price(u),{history:[kvittoForst,felSen],active:0,blocker:null},request,'ws','skriva',now).reason,UNACKNOWLEDGED_REASON);
+  // Ett anrop som aldrig nådde leverantören räknas inte som modellens fel.
+  const osant={...fel,fel:'availability_stopped_before_transport'};
+  assert.equal(assess(u,price(u),{history:[osant],active:0,blocker:null},request,'ws','skriva',now).reason,UNVERIFIED_REASON);
+  assert.equal(assess(u,price(u),{history:[kvittoForst,{...osant,created_at:felSen.created_at}],active:0,blocker:null},request,'ws','skriva',now).reason,'eligible');
+  // Provbänkens lås: ett fallerat prov är ett mätresultat och stoppar inte provet.
+  assert.equal(assess(u,price(u),{history:[fel],active:0,blocker:null,provbank:true},request,'ws','skriva',now).reason,PROVBANK_REASON);
+  // En obekräftad toppmodell går inte före en verifierad vanlig modell; toppen först inom samma nivå.
+  const topp={...route('openai'),topp:true};
+  const obekraftadTopp={route:topp,assessment:{...assess(topp,price(topp),{history:[],active:0,blocker:null},request,'ws','skriva',now),topp:true}};
+  assert.deepEqual(rank([obekraftadTopp,verified],'t').map(x=>x.route.provider),['anthropic','openai']);
+  const verifieradTopp={route:topp,assessment:{...candidate(topp).assessment,topp:true}};
+  assert.deepEqual(rank([verified,verifieradTopp],'t').map(x=>x.route.provider),['openai','anthropic']);
+  // Other gates still stop an unverified model.
+  assert.equal(assess(u,price(u),{history:[],active:0,blocker:'connection_unavailable'},request,'ws','skriva',now).eligible,false);
+  assert.equal(assess(u,undefined,{history:[],active:0,blocker:null},request,'ws','skriva',now).eligible,false);
 });

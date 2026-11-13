@@ -66,6 +66,114 @@ Cockpit B/C ligger kvar hos Codex i #775, head `8dcb3d96`, med fyra gröna
 kodjobb men utan faktisk Claude-kvittens. Claude äger även rättningen av
 P2-statusfyndet i #777/head `22a27ca`. Dessa kandidater ändras inte av K8:s
 underlag. Äldre daterade kvitton nedan bevaras som historik.
+## #775: sena svar rättade, #725 kandidat väntar PR-plats
+
+Codex återupptog #775 efter #725 enligt Tobias ordning. Main9b45616 och
+Claudes2e20d63 är bevarade. Den senare rättar sena fel över vybyte; Codex
+kompletterar samma ruttvakt för lyckat sent Hem-svar. Nytt skärpt prov
+fångade att beslutsantalet annars ändrades1→2 efter vybyte. Sena fel och
+lyckade svar passerar nu i båda riktningarna Hem/Beslutskö.35/35 klient-
+sviter och52/52 samlade prov (45 Chromium+7 Python) är gröna utan skip.
+
+#725 har en pushad onumrerad kandidat4879369 på codex/725-textlage-retry
+med56/56 isolerade lokala SQL-prov. Ingen produktionsändring. Taket på tre
+agent-PR:er hindrar ny PR tills en befintlig avslutats. Codex äger båda
+uppföljningarna; ny CI och slutgranskning för775 återstår före merge.
+
+## Uppföljning #775/#778/305 — 13 november
+
+Codex rättar de två P3-fynden efter Claudes ACK på #775/fae75483:
+gemensam beslutsräknare för Zeus/Hem/Beslutskö med synligt okänt och
+synkroniserad aria-label/title. Båda regressionerna föll före och passerar
+efter rättningen. 35/35 klientsviter och 50/50 samlade prov är gröna
+(43 Chromium-resor och 7 Pythonkontroller, inga överhoppade).
+Main 580225b är intagen med merge-commit. Ny head ska
+få egna tester/CI och Claude-omläsning. Tobias merge-ja återstår enligt
+senaste överlämningen; ingen publicering görs i rättningspasset.
+
+#778:s tidigare granskningsfynd är redan rättade och pushade på b650517;
+36/36 lokala databasprov och 14 verktygs-/dokumentprov gröna. Kandidaten
+är fortsatt onumrerat underlag, ingen drift. Ny Claude-läsning återstår.
+CI på 305/#781 c567aa5c är nu grön enligt GitHub; Claude äger det separata
+införandepasset. Codex ändrar eller inför inte 305 i detta pass.
+
+## #775: granskningsfynd rättade på direktorder — 13 november 2026
+
+Tobias bad Codex ”gör 775”. Samma designgren/PR används. Main c2bce118
+(#777/#779) är integrerad oförändrad före rättningen. Claudes ACK på
+8dcb3d96 är historiskt och avser den versionen; nya kandidaten får egna
+kontroller och motpartsläsning före införande enligt ROLLER.
+
+- Två P2: återhämtningsknappen för obekräftad beställning ritar den aktuella
+  Zeus-vyn; Avancerat, inre inställning, sökning och fokus bevaras vid spara,
+  borttagning av modellås och ångra.
+- Fyra P3: naturlig Tab-plats för summary behålls; startsidan läser tre visade
+  underlag i stället för hela Hems sju källor, utan att ett nullsvar raderar
+  senast verifierade beställningsdata; Beslutskön får en direktlänk under Mer;
+  webbläsarresorna samlas in en gång via befintlig CI-ingång.
+- Lokalt: fyra nya webbläsarregressioner var först röda. Efter rättning är
+  35 v3-klientsviter och 42 riktiga Chromium-prov gröna (Supabase mockad).
+  Testupptäcktens negativa prov reproducerade dubbelkörningen och är nu grönt.
+- Samtidiga remote80d99c88 är integrerad med båda dess nya provfall bevarade.
+  Två senaste fynd är också rättade: ett nytt oskickat utkast överlever ett
+  äldre svar, och cockpitens beslutsantal uppdateras från kön utan extra läsning.
+  Utförligt underlag: [granskningsfixarna](../reviews/KOMMANDOBRYGGAN-775-GRANSKNINGSFIXAR-2026-11-13.md).
+
+Codex äger rättning och införandeförberedelse, Claude är motpart för den nya
+slutversionen. Ingen produktionspublicering är utförd; inga egna SQL-,
+kontrakts-, mandat-, budget-, nyckel-, policy- eller workflowändringar.
+
+## Köavstämning och integrationsbas — 2026-11-12, fortsättningspass
+
+Main är återläst som `d272f70c` efter #776:s driftkvitto för 303 och #770:s
+färdiga roadmapdokument. Inget nytt roadmapbygge startas; våg 0 återstår. #775:s
+föregående head `8fbccab8` har nu faktiskt fyra gröna kodjobb i
+[CI 43300849658](https://github.com/Carneteg/Project-Zeus/actions/runs/43300849658),
+med separat grön kvalitet och publish. Designgrenen har därefter synkats med
+main med #776 och därefter #770; slutheaden får egen CI och motpartsläsning.
+Ingen granskning eller CI för `8fbccab8` flyttas till den nya versionen.
+
+- **Cockpit B/C, Codex:** A är levererad via #751 och kvitterad i #766.
+  B/C finns kvar som godkänt arbete och avstäms mot pågående #775, så att
+  ombyggnaden efter HTML-referenserna och de äldre B/C-kraven inte dubbelbyggs.
+  #775 är ännu inte mergad eller införd.
+- **K8, Codex:** #673 är redan mergad. Migration 271 finns i den återlästa
+  produktionsledgern som `20261111154400`, med
+  [driftkvitto](../reviews/MIGRATION-271-DRIFT-2026-11-11.md). Kvar är
+  åtgärdsplanens acceptans: tre gröna nätter i rad med molnet på. Molnflaggan
+  är true och totaltaket är 5000 vid den faktiska läsningen. Senaste nattjobb
+  3/run51723 misslyckades 12 november 02:15–02:17 UTC med statement_timeout
+  i incidentprovets pris-/ranking-/byggorderkedja. Även föregående natt var
+  failed; inget tre-nätterskvitto finns och ingen historisk körning återstartas.
+- **Idéköns skrivordning:** Claude behöll IDEKO-filen tills #770 var
+  mergad som `d272f70c`. Därefter tog Codex sekventiellt de två
+  statuscellerna i raderna 9 och 12 enligt
+  [#143/6836585429](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6836585429).
+  De visar nu K8:s kvarvarande nattacceptans och B/C:s avstämning mot #775.
+  Originalidéer, parkeringshistorik och #770:s nya rad 13 är bevarade.
+
+## Pågående designuppdrag — 2026-11-12
+
+Tobias har bett Codex bygga om Kommandobryggan efter två bifogade HTML-referenser:
+Zeus startsida och Inställningar. Skrivområdet och den sekventiella integrationen
+efter #745 är registrerade i [#143/6834601965](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6834601965).
+Kandidaten ligger på `codex/kommandobryggan-forenklad-20261112`, med main
+`d272f70c` som integrationsbas. Fyrmeny, karta följd av beslut, befintlig beställning,
+ekonomi/projekt och grupperade inställningar med sökbart avancerat register är byggda.
+Referensernas provsiffror och reglage används inte som driftdata eller mandat.
+
+Detta är **byggt och under verifiering, inte mergat eller infört**. Codex äger
+bygge, tester och kökvitto. Claude Code är motpart för slutgranskningen enligt
+ROLLER; faktisk kvittens på sluthead saknas ännu. Gällande publiceringsgrind
+består. Lokalt är build-kontrollen, 35 v3-klientsviter och 20 webbläsarprov gröna
+(Supabase fejkad, inklusive fem nya resor). Befintliga provfall är bevarade;
+loggprovet öppnar nu den hopfällda loggen även efter omladdning. Kommande CI
+och exakta head-kvitton redovisas separat i PR och #143.
+Dessutom är sju stilprov och sex modellkortsprov gröna lokalt. De äldre
+glaskraven följer nu ägarens platta design, och modellkortens prov öppnar den
+nya fördjupningen. Två Gemini-Medium om saknad DOM-vakt har rättats och
+kontrollerats med negativa prov; detta ersätter inte motpartens slutgranskning.
+Inga nycklar, budgetar, mandat, scheman eller produktionsdata ändras av designen.
 
 ## Kvittosynk — 2026-11-12 15:28 UTC
 

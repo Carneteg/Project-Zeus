@@ -19,7 +19,7 @@ async function vyHem(){
   // Ja/Nej-texterna till korten under Väntar på dig (samma läsning som Beslutskön); kan de inte läsas visas korten utan dem.
   const vid=await lasStannaIds(ko).then(x=>x.vid).catch(()=>new Map());
   const d=await lev;
-  if(!sekvAktuell('hem',nr))return;
+  if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
   // Arkiverade och avvecklade celler döljs som standard, med samma regel som i Cockpit.
   const statusPer=new Map((status||[]).map(p=>[p.project_id,p]));
   const allaProj=celler.filter(c=>c.niva==='projekt'),arkiverade=allaProj.filter(c=>arArkiverad(statusPer.get(c.project_id)));
@@ -29,7 +29,7 @@ async function vyHem(){
   const iProduktion=drift?drift.filter(r=>r.projekt_status==='aktiv'&&r.bygg_status==='klar'&&r.url&&/^https:/i.test(String(r.url))).length:null;
   const jobbNu=jobbAntal(jobb);
   const nP=ko.filter(r=>r.niva==='projekt').length,nZ=ko.length-nP;
-  const a=$('beslutAntal');if(a){a.hidden=!ko.length;a.textContent=ko.length;}
+  satBeslutAntal(ko.length);
   pcNotisKo(ko);
   const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0),projNetto=proj.reduce((s,c)=>s+Number(c.netto_sek),0),projTotalt=proj.reduce((s,c)=>s+Number(c.forbrukat_totalt_sek),0);
   const nasta=trappa&&trappa.next_threshold?Number(trappa.next_threshold):null;
@@ -83,7 +83,9 @@ async function vyHem(){
   farskStampla('hem',vy.innerHTML);
   mcRaknaUpp(vy);
  }catch(e){
-  const d=await lev;if(!sekvAktuell('hem',nr))return;
+  // En läsning som faller efter ett vybyte får varken skriva över den nya vyn eller dess verifierade beslutsantal.
+  const d=await lev;if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
+  satBeslutAntal(null);
   // Källan är otillgänglig: senast kända Hem med sin ålder, sedan det som ändå kunde läsas.
   vy.innerHTML=kallaOtillganglig('hem',e)+(SENAST_OK.get('hem')?.html?'':ritaHanderNu(d)+ritaHemBestall(d)+ritaForlopp(d)+ritaTidslogg(d));
  }

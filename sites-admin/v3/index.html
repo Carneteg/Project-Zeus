@@ -1351,6 +1351,129 @@ body:has(#app[hidden]) .mobil-marke{display:inline-flex;color:var(--text);text-d
 }
 @media(max-width:390px){.meny .meny-val{gap:4px;font-size:10px}.meny-ikon{width:19px;height:23px;font-size:14px}.topp-hoger{gap:6px}.topp-status{max-width:125px}}
 </style>
+<style id="v3-forenklad">/* Tobias 12 november: förenklad brygga efter Zeus- och Inställningar-skisserna.
+   Befintliga datavyer, tangentbordsflöden och ljus/system-tema finns kvar. */
+:root{
+ --bg:light-dark(#f5f6fb,#0e1320);--yta:light-dark(#ffffff,#171e30);
+ --yta-2:light-dark(#eef0f7,#1d263b);--kant:light-dark(#d8ddea,#2b344b);
+ --text:light-dark(#20283c,#edf0f8);--dampad:light-dark(#57627b,#a7b1c8);
+ --glas:light-dark(#ffffff,#171e30);--glas-2:light-dark(#eef0f7,#1d263b);
+ --glas-kant:light-dark(#d8ddea,#2b344b);--sidofalt:light-dark(#ffffff,#121829);
+ --sidobredd:220px;--fk-lila:light-dark(#6844c7,#b4a1ff);
+}
+body{font-size:14px;line-height:1.55}
+.sidofalt{padding:34px 16px 20px}
+.marke{font-size:22px;letter-spacing:2px;margin:0 16px 44px;gap:0}
+.marke-symbol,.marke small,.meny>.meny-rubrik{display:none}
+.meny-primar{gap:6px}
+.meny .meny-val{min-height:44px;border-radius:8px;padding:10px 14px;font-weight:500;gap:12px}
+.meny .meny-ikon{background:none;color:var(--dampad);width:19px;height:22px;font-size:18px;border-radius:0}
+.meny a.meny-val.aktiv-grupp,.meny a.meny-val[aria-current="page"]{background:light-dark(#eee9fb,#28243f);border-color:transparent;box-shadow:none;color:var(--fk-lila)}
+.meny .aktiv-grupp .meny-ikon{color:var(--fk-lila)}
+.meny .antal{margin-left:auto;background:var(--du);color:var(--yta);font-size:11px;border-radius:5px}
+.sidofot{border:0;padding:0;margin-top:45px}
+.sidofot-lank{font-size:12px;min-height:34px}
+.agarprofil{margin-top:22px}
+.topp{position:absolute;top:36px;right:40px;min-height:0;height:auto;margin:0;padding:0;background:none;border:0;z-index:21;max-width:calc(100% - 480px)}
+.brodsmula{display:none}.topp-hoger{gap:14px}.topp-status{font-size:11px}
+.nodstopp-lank{border-color:color-mix(in srgb,var(--fel) 65%,var(--kant));color:var(--fel);border-radius:6px;font-size:12px}
+.innehall,.innehall:has(#ckSkal.ck-modern){padding:38px 40px 48px;max-width:1020px;margin:0 auto}
+.innehall h1{font-size:28px;line-height:1.3;font-weight:700;letter-spacing:-.6px;margin:0 0 28px}
+.vy-niva{margin-top:40px}
+body[data-vy="cockpit"] .vy-niva,body[data-vy="zeus/installningar"] .vy-niva,
+body[data-vy="cockpit"] #vyBeskrivning,body[data-vy="zeus/installningar"] #vyBeskrivning{display:none}
+body[data-vy="zeus/installningar"] .innehall{max-width:840px}
+.kort,.siffra,.projektkort{border:1px solid var(--kant);border-radius:10px;background:var(--yta);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.kort{padding:22px 24px;margin:0 0 18px}
+.kort h2{font-size:15px;line-height:1.5;font-weight:600;margin:0 0 15px;letter-spacing:0}
+button,input,textarea,select{border-radius:6px}
+button.primar{background:light-dark(#6844c7,#7655d6);border-color:transparent;color:#fff}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--fk-lila);outline-offset:3px}
+.fraga-flytande{display:none}
+#ckSkal.ck-modern{max-width:none}
+#ckSkal.ck-modern .ck-overview{padding:0 0 15px;background:none;border:0;border-radius:0;box-shadow:none;min-height:0;font-size:11px;gap:8px;flex-wrap:wrap}
+#ckSkal.ck-modern .ck-overview-items{gap:14px;flex-wrap:wrap}
+#ckSkal.ck-modern .ck-overview-fresh{font-size:10px}
+#ckSkal.ck-modern .ck-layout{display:flex;flex-direction:column;gap:18px}
+#ckSkal.ck-modern .ck-vanster,#ckSkal.ck-modern .ck-hoger{width:100%;min-width:0}
+#ckSkal.ck-modern .ck-map-panel{justify-content:flex-start;background:var(--yta);border:1px solid var(--kant);border-radius:10px;box-shadow:none;padding:16px 18px 0;overflow:hidden}
+#ckSkal.ck-modern .ck-tools{gap:10px;padding:0;flex-wrap:wrap;min-height:36px}
+#ckSkal.ck-modern .cockpit-flikar{padding:3px;background:var(--bg);border:1px solid var(--kant);border-radius:7px;gap:3px}
+#ckSkal.ck-modern .cockpit-flikar button{font-size:12px;padding:5px 16px;border:0;border-radius:4px;min-height:30px;background:none;color:var(--dampad)}
+#ckSkal.ck-modern .cockpit-flikar button[aria-selected="true"]{background:var(--yta-2);color:var(--text);box-shadow:none}
+#ckSkal.ck-modern .ck-guide{display:none}
+#ckSkal.ck-modern .ck-motion{margin-left:auto;font-size:11px;padding:5px 8px}
+#ckSkal.ck-modern .ck-zoom{display:flex;gap:1px}#ckSkal.ck-modern .ck-zoom button{padding:3px 7px;font-size:11px;min-height:30px}
+#ckSkal.ck-modern .ck-karta{flex:none;min-height:0;height:auto;width:100%;max-width:1200px;align-self:center;aspect-ratio:900/560;border:0;background:none;padding:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#ckSkal.ck-modern .ck-svg{width:var(--ck-width,100%);min-width:var(--ck-min-width,620px);min-height:0}
+#ckSkal.ck-modern .ck-legend{border-top:1px solid var(--kant);padding:13px 0;margin:0;display:flex;flex-wrap:wrap;gap:16px;font-size:11px}
+#ckSkal.ck-modern .ck-legend small{font-size:10px;color:var(--dampad)}
+#ckSkal.ck-modern .ck-beslut-stack{position:static;width:100%;max-width:none;max-height:none;margin:0;gap:12px;overflow:visible}
+#ckSkal.ck-modern .ck-beslut-kort{padding:20px 24px;border-radius:10px;border:1px solid var(--du);background:light-dark(#fff8e9,#242132);box-shadow:none}
+#ckSkal.ck-modern .ck-beslut-kort h3{font-size:16px}#ckSkal.ck-modern .ck-beslut-kort p{font-size:13px}
+.fk-bestall{margin-top:18px}.fk-bestall .kort{margin:0 0 18px}
+.fk-bestall summary{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--kant);background:var(--bg);padding:12px 14px;border-radius:6px;color:var(--dampad);list-style:none;cursor:pointer}
+.fk-bestall summary::after{content:'→';color:var(--fk-lila);font-size:12px}
+.fk-bestall details[open] summary{margin-bottom:18px}.fk-bestall .formular{max-width:none}
+.fk-bestall-kort .formular>label:first-child{margin-bottom:12px}.fk-bestall-kort #hemBestallTitel{width:100%;min-height:44px}
+.fk-lasfel{padding:12px 16px;border-left:3px solid var(--fel);color:var(--fel);background:var(--fel-bg);font-size:12px;border-radius:6px;margin:0 0 18px}
+.fk-matt-rad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.fk-matt{display:flex;flex-direction:column;gap:6px;border:1px solid var(--kant);border-radius:10px;background:var(--yta);padding:20px;text-decoration:none;color:var(--text)}
+.fk-matt>span{font-size:12px;color:var(--dampad)}.fk-matt strong{font:600 24px var(--font);letter-spacing:-.5px}.fk-matt small{font-size:11px;color:var(--dampad)}
+.fk-kortrubrik{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.fk-kortrubrik>a{font-size:12px;text-decoration:none}
+.fk-projektrad{display:flex;align-items:center;gap:12px;padding:15px 0;border-top:1px solid var(--kant);color:var(--text);text-decoration:none}
+.fk-projektikon{display:grid;place-items:center;width:33px;height:33px;border-radius:8px;background:var(--yta-2);color:var(--fk-lila);font-size:18px;flex:none}
+.fk-projektrad b{font-size:13px;font-weight:500}.fk-projektrad small{display:block;font-size:11px;color:var(--dampad)}
+.fk-projektlage{font-size:11px;color:var(--dampad);margin-left:auto;text-align:right}
+.fk-systemrad{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;border-top:1px solid var(--kant);text-decoration:none;color:var(--text);font-size:12px}
+.fk-systemrad>span:last-child{color:var(--dampad);text-align:right}
+.fk-fotnot{font-size:11px;color:var(--dampad);margin:10px 0 0}
+.fk-arbete,#ckSkal.ck-modern .ck-extra{border:1px dashed var(--kant);border-radius:10px;background:none;padding:15px 20px;margin:18px 0}
+.fk-arbete>summary,#ckSkal.ck-modern .ck-extra>summary{font-size:12px;color:var(--dampad);cursor:pointer}
+.fk-arbete-innehall{margin-top:18px}.fk-arbete .ck-events{min-height:0}.fk-arbete .ck-terminal{max-height:260px}.fk-arbete .ck-work-grid{margin-top:15px}
+.fk-mer{border-top:1px solid var(--kant);display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:24px;padding:20px 0;font-size:11px;color:var(--dampad)}
+.fk-mer a{text-decoration:none;color:var(--dampad)}.fk-mer a:hover,.fk-systemrad:hover,.fk-projektrad:hover{color:var(--fk-lila)}
+.fk-mer .fk-lankknapp{font-size:11px;color:var(--dampad);padding:0}
+.fk-installningar .kort>p{font-size:12px;margin-bottom:0}
+.fk-inst-rad{display:flex;align-items:center;gap:15px;border-top:1px solid var(--kant);padding:15px 0;font-size:12px}
+.fk-inst-rad>span:first-child{flex:1}.fk-inst-rad>span:nth-child(2){text-align:right}
+.fk-inst-rad a,.fk-lankknapp{font-size:12px;color:var(--lank);text-decoration:none;background:none;border:0;padding:3px 0;box-shadow:none;cursor:pointer;white-space:nowrap}
+.fk-installningar .tema-kort{margin-bottom:22px}.fk-installningar .tema-val{margin-top:18px;flex-wrap:wrap}.fk-installningar .tema-alt{font-size:12px;padding:9px 12px}
+.fk-avancerat{border:1px dashed var(--kant);border-radius:10px;padding:20px 24px}
+.fk-avancerat>summary{display:flex;align-items:center;gap:10px;color:var(--dampad);cursor:pointer;list-style:none;font-size:12px}.fk-avancerat>summary strong{font-weight:500;color:var(--text)}.fk-avancerat>summary>span:last-child{margin-left:auto}
+.fk-avancerat[open]>summary{padding-bottom:20px}.fk-sokfalt{margin:0 0 20px}.fk-sokfalt label{display:block;font-size:12px;margin-bottom:8px}.fk-sokfalt input{width:100%}
+.fk-avancerat .inst-kalla{font-size:11px}.fk-avancerat .kort{padding:18px}.fk-avancerat .inst-omrade h2{font-size:14px}
+[hidden]{display:none!important}
+@media(min-width:1800px){.innehall:has(#ckSkal.ck-modern){max-width:1600px}}
+@media(max-width:1000px){.topp{right:24px}.topp-status{max-width:170px}.innehall,.innehall:has(#ckSkal.ck-modern){padding:34px 24px 50px}}
+@media(max-width:760px){
+ :root{--sidobredd:0px}.sidofalt{padding:20px 16px 12px}.marke{margin:0 0 18px 10px;font-size:19px}
+ .meny .meny-val{padding:9px 4px;gap:6px;min-height:44px;font-size:11px}.meny .meny-ikon{font-size:15px;width:17px}
+ .sidofot{margin-top:10px;border-top:1px solid var(--kant);padding-top:8px}.sidofot-lank{font-size:10px}
+ .topp{position:relative;top:auto;right:auto;max-width:none;min-height:44px;padding:8px 16px;border-bottom:1px solid var(--kant);background:var(--sidofalt)}
+ .topp-status{max-width:none}.innehall,.innehall:has(#ckSkal.ck-modern){padding:24px 16px 72px}.innehall h1{font-size:26px;margin-bottom:20px}
+ .kort{padding:18px}#ckSkal.ck-modern .ck-overview{font-size:10px}#ckSkal.ck-modern .ck-overview-items{gap:6px 12px}
+ #ckSkal.ck-modern .ck-map-panel{padding:12px 10px 0}#ckSkal.ck-modern .ck-karta{aspect-ratio:auto;height:auto;overflow-x:auto;overscroll-behavior-x:contain}
+ #ckSkal.ck-modern .ck-svg{height:auto;width:max(var(--ck-width,100%),var(--ck-min-width,620px));min-height:370px}
+ #ckSkal.ck-modern .ck-motion{margin-left:auto;font-size:10px}#ckSkal.ck-modern .ck-zoom{margin-left:auto}
+ #ckSkal.ck-modern .ck-legend{font-size:10px;gap:8px 12px}#ckSkal.ck-modern .ck-legend small{width:100%;font-size:10px}
+ #ckSkal.ck-modern .ck-beslut-kort{padding:18px}.fk-matt-rad{gap:8px}.fk-matt{padding:14px 10px}.fk-matt>span,.fk-matt small{font-size:10px}.fk-matt strong{font-size:20px}
+ .fk-projektrad{gap:8px}.fk-projektlage{max-width:110px}.fk-inst-rad{flex-wrap:wrap;gap:8px;font-size:12px}.fk-inst-rad>span:first-child{flex-basis:55%}
+ .fk-inst-rad>a,.fk-inst-rad>button{margin-left:auto}.fk-avancerat{padding:18px 14px}.fk-avancerat>summary{flex-wrap:wrap;gap:6px}
+ .fk-arbete,#ckSkal.ck-modern .ck-extra{padding:14px}.fk-bestall summary::after{font-size:11px}.fk-mer{gap:10px 15px}
+}
+@media(max-width:390px){.meny .meny-ikon{display:none}.meny .meny-val{font-size:11px}.fk-matt strong{font-size:18px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+#ckSkal.ck-modern .ck-atgarder{border-color:var(--du);background:light-dark(#fff9ed,#211f2e);border-radius:10px;padding:20px 24px;display:block}
+#ckSkal.ck-modern .ck-atgarder h2{font-size:15px;margin:0 0 12px}
+#ckSkal.ck-modern .ck-atgard-kort{background:transparent;border:0;border-radius:0;padding:0;margin:12px 0}
+#ckSkal.ck-modern .ck-atgard-kort h4{font-size:15px}
+#ckSkal.ck-modern .ck-atgard-kort dl{grid-template-columns:100px minmax(0,1fr);font-size:12px}
+#ckSkal.ck-modern .ck-atgard-kort p{font-size:12px}
+#ckSkal.ck-modern .ck-atgard-grupp{margin-top:12px;padding-top:12px}
+#ckSkal.ck-modern .ck-atgard-grupp h3{font-size:12px;color:var(--dampad)}
+</style>
 </head>
 <body>
 <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -1385,6 +1508,7 @@ body:has(#app[hidden]) .mobil-marke{display:inline-flex;color:var(--text);text-d
     <div class="sidofot">
       <button id="temaVaxla" class="sidofot-lank" type="button"><span aria-hidden="true">◐</span><span id="temaVaxlaText">Byt tema</span></button>
       <a href="#zeus/sa-funkar" class="sidofot-lank"><span aria-hidden="true">?</span>Så fungerar vyn</a>
+      <a href="#fraga" class="sidofot-lank"><span aria-hidden="true">↗</span>Fråga Zeus</a>
       <div class="agarprofil"><span class="agar-avatar" aria-hidden="true">ϟ</span><div><span id="vem"></span><small>Ägare</small></div></div>
       <button id="loggaUt" type="button" class="sidofot-lank logga-ut" hidden>Logga ut</button>
     </div>
@@ -1392,7 +1516,7 @@ body:has(#app[hidden]) .mobil-marke{display:inline-flex;color:var(--text);text-d
   <main id="innehall" class="innehall" tabindex="-1">
     <nav id="sekunderMeny" class="sekunder-meny" aria-label="Vyer inom området" hidden></nav>
     <p class="vy-niva" id="vyNiva"></p>
-    <h1 id="vyRubrik">Hem</h1>
+    <h1 id="vyRubrik">Zeus</h1>
     <p id="vyBeskrivning" class="dampad"></p>
     <div id="pulsYta" hidden></div>
     <div id="vy" aria-live="polite"></div>
@@ -1498,7 +1622,7 @@ const NIVAER={global:'Global',projekt:'Projekt',zeus:'Zeus · systemet'};
 const RUTTER=[
  {id:'hem',niva:'global',etikett:'Hem',beskrivning:'Beställ, se vad som väntar och hur det går för projekten.'},
  {id:'karta',niva:'global',etikett:'Zeus just nu',beskrivning:'Hur Zeus är byggt, vad som väntar på dig, vad som pågår och vad som kommer härnäst.'},
- {id:'cockpit',niva:'global',etikett:'Cockpit',beskrivning:'Zeus, agenterna och projekten. Samma karta, tydligare arbete.'},
+ {id:'cockpit',niva:'global',etikett:'Zeus',beskrivning:'Arbetet, besluten och projekten på ett ställe.'},
  {id:'beslut',niva:'global',etikett:'Beslutskö',beskrivning:'Alla beslut som väntar på dig, från projekten och från Zeus.'},
  {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
  {id:'arkiv',niva:'global',etikett:'Arkiv',beskrivning:'Avslagna idéer, stoppade projekt och avbrutet arbete.'},
@@ -1523,9 +1647,10 @@ const RUTTER=[
 const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|roadmap|agent|underhuven|drift))?$');
-// Hash -> {rutt, projekt}. Okända adresser leder till Hem.
+// Hash -> {rutt, projekt}. Tom adress öppnar Zeus startsida; äldre djupadresser bevaras.
 function tolkaHash(hash){
  const id=String(hash||'').replace(/^#/,'');
+ if(!id)return {rutt:RUTT.cockpit,projekt:null};
  const cell=CELL_HASH.exec(id);
  if(cell)return {rutt:RUTT['projekt/'+(cell[2]||'arbetsrum')],projekt:cell[1]};
  if(Object.hasOwn(RUTT,id)&&!RUTT[id].cell)return {rutt:RUTT[id],projekt:null};
@@ -1536,21 +1661,21 @@ function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+
 // Fyra arbetsytor; detaljverktygen visas i sitt sammanhang. Alla gamla adresser finns kvar.
 function menyOmrade(r){
  if(r.niva==='projekt')return 'portfolj';
- if(r.niva==='zeus'||['hem','karta','arkiv'].includes(r.id))return 'zeus';
- return ['beslut','ekonomi'].includes(r.id)?r.id:'cockpit';
+ if(r.id==='ekonomi')return 'ekonomi';
+ if(r.niva==='zeus')return 'zeus/installningar';
+ return 'cockpit';
 }
 function ritaMeny(aktiv){
  const omrade=menyOmrade(aktiv);
- const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='beslut'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+(id==='zeus'?'<span class="meny-pil" aria-hidden="true">↗</span>':'')+'</a>';
+ const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='cockpit'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+'</a>';
  $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Arbetsyta</p><div class="meny-primar">'
-  +lank('cockpit','Cockpit','◇','bla')+lank('portfolj','Projekt','▦','gron')+lank('beslut','Beslut','◇','orange')+lank('ekonomi','Ekonomi','↗','cyan')
-  +'</div><div class="meny-not"><i aria-hidden="true"></i><strong>Från idé till leverans.</strong><p>En plats för arbetet.<br>Du behåller riktningen.</p></div>'
-  +'<div class="meny-system"><p class="meny-rubrik">Systemet</p>'+lank('zeus','Zeus','ϟ','violett')+'</div>';
+  +lank('cockpit','Zeus','◎','violett')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('zeus/installningar','Inställningar','⚙','violett')+'</div>';
  const sekundar=$('sekunderMeny');
  if(sekundar){
   let rader=[];
   if(omrade==='portfolj')rader=RUTTER.filter(r=>r.niva==='projekt'&&(!r.cell||valtProjekt));
-  else if(omrade==='zeus')rader=RUTTER.filter(r=>r.niva==='zeus'||['hem','karta','arkiv'].includes(r.id));
+  else if(omrade==='zeus/installningar'&&aktiv.id!=='zeus/installningar')rader=RUTTER.filter(r=>r.niva==='zeus');
+  else if(omrade==='cockpit'&&aktiv.id!=='cockpit')rader=RUTTER.filter(r=>['cockpit','beslut','hem','karta','arkiv'].includes(r.id));
   sekundar.innerHTML=rader.map(r=>'<a class="niva-'+r.niva+'" href="'+ruttHref(r,valtProjekt)+'"'+(r===aktiv?' aria-current="page"':'')+'>'+esc(r.etikett)+'</a>').join('');
   sekundar.hidden=!rader.length;
  }
@@ -1576,6 +1701,7 @@ async function visaRutt(hash,fokus=false){
  const {rutt,projekt}=tolkaHash(hash);
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
+ document.body?.setAttribute?.('data-vy',rutt.id);
  const n=$('vyNiva');n.textContent=rutt.id==='cockpit'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
@@ -1684,6 +1810,17 @@ setInterval(()=>{omritningsTick++;if(aktuellRutt?.id==='cockpit'||omritningsTick
 // Fliken blir synlig igen: läs direkt i stället för att vänta upp till 20 s på gammal data.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();});
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
+
+// Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0.
+function satBeslutAntal(n){
+ const a=$('beslutAntal');if(!a)return;
+ const kant=Number.isInteger(n)&&n>=0;
+ const etikett=kant?n+' beslut väntar':'Beslutsantal okänt';
+ a.hidden=kant&&n===0;
+ a.textContent=kant?String(n):'?';
+ a.setAttribute?.('aria-label',etikett);
+ a.setAttribute?.('title',etikett);
+}
 // ---------- v3: inloggning och åtkomst ----------
 // Samma Zeus-konto och samma kontroll som nuvarande sida: sessionen och is_admin. Ingen nyckel utöver den publika.
 let startGen=0,atkomstForsok=0;
@@ -2070,7 +2207,7 @@ async function vyHem(){
   // Ja/Nej-texterna till korten under Väntar på dig (samma läsning som Beslutskön); kan de inte läsas visas korten utan dem.
   const vid=await lasStannaIds(ko).then(x=>x.vid).catch(()=>new Map());
   const d=await lev;
-  if(!sekvAktuell('hem',nr))return;
+  if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
   // Arkiverade och avvecklade celler döljs som standard, med samma regel som i Cockpit.
   const statusPer=new Map((status||[]).map(p=>[p.project_id,p]));
   const allaProj=celler.filter(c=>c.niva==='projekt'),arkiverade=allaProj.filter(c=>arArkiverad(statusPer.get(c.project_id)));
@@ -2080,7 +2217,7 @@ async function vyHem(){
   const iProduktion=drift?drift.filter(r=>r.projekt_status==='aktiv'&&r.bygg_status==='klar'&&r.url&&/^https:/i.test(String(r.url))).length:null;
   const jobbNu=jobbAntal(jobb);
   const nP=ko.filter(r=>r.niva==='projekt').length,nZ=ko.length-nP;
-  const a=$('beslutAntal');if(a){a.hidden=!ko.length;a.textContent=ko.length;}
+  satBeslutAntal(ko.length);
   pcNotisKo(ko);
   const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0),projNetto=proj.reduce((s,c)=>s+Number(c.netto_sek),0),projTotalt=proj.reduce((s,c)=>s+Number(c.forbrukat_totalt_sek),0);
   const nasta=trappa&&trappa.next_threshold?Number(trappa.next_threshold):null;
@@ -2134,7 +2271,9 @@ async function vyHem(){
   farskStampla('hem',vy.innerHTML);
   mcRaknaUpp(vy);
  }catch(e){
-  const d=await lev;if(!sekvAktuell('hem',nr))return;
+  // En läsning som faller efter ett vybyte får varken skriva över den nya vyn eller dess verifierade beslutsantal.
+  const d=await lev;if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
+  satBeslutAntal(null);
   // Källan är otillgänglig: senast kända Hem med sin ålder, sedan det som ändå kunde läsas.
   vy.innerHTML=kallaOtillganglig('hem',e)+(SENAST_OK.get('hem')?.html?'':ritaHanderNu(d)+ritaHemBestall(d)+ritaForlopp(d)+ritaTidslogg(d));
  }
@@ -2264,10 +2403,12 @@ function ritaBeslut(){
  if(beslutFilter!=='projekt')h+=ritaLevBestallningar();
  h+=mcLadaSkal();
  $('vy').innerHTML=h;
- const a=$('beslutAntal');if(a){a.hidden=!beslutRader.length;a.textContent=beslutRader.length;}
+ satBeslutAntal(beslutRader.length);
 }
 async function vyBeslut(){
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){$('vy').innerHTML=felRuta(e);}
+ // Bara den senaste läsningen, och bara medan Beslutskön visas, får rita vyn eller ändra beslutsantalet (Qodo på #775).
+ const nr=sekvNy('beslut'),aktuell=()=>sekvAktuell('beslut',nr)&&!(aktuellRutt&&aktuellRutt.id!=='beslut');
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);if(!aktuell())return;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){if(!aktuell())return;satBeslutAntal(null);$('vy').innerHTML=felRuta(e);}
 }
 // Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Frågans hela text står bara här (kortet
 // visar en sammanfattning), med radbrytningarna kvar. Svar ges på kortet, inte i lådan.
@@ -4192,7 +4333,7 @@ function ritaInstLogg(d){
     angrade.has(x.id)?'Ångrad':x.angrar?'<span class="dampad">Ångring</span>':INST_ANGRA_PA&&d.klar?'<button type="button" data-inst-angra="'+esc(x.id)+'">Ångra hela ändringen</button>':'<span class="dampad">Avstängd</span>'])):'<p class="dampad">Inga ändringar loggade.</p>')
   +'<p class="dampad" role="status" id="instLoggStatus"></p></section>';
 }
-function ritaInstallningar(d){
+function ritaInstRegister(d){
  const omraden=[];
  for(const item of INST_REGISTER){let o=omraden.find(x=>x.namn===item.omrade);if(!o)omraden.push(o={namn:item.omrade,poster:[]});o.poster.push(item);}
  const nya=INST_REGISTER.filter(i=>i.sites==='att_bygga').length;
@@ -4206,11 +4347,27 @@ function ritaInstallningar(d){
  }
  return h+ritaInstLogg(d);
 }
-async function vyZeusInstallningar(){
+function ritaInstallningar(d){return fkInstallningar(d);}
+async function vyZeusInstallningar(fokuserad=document.activeElement){
+ const tillstand=vyTillstandTa(),rad=fokuserad?.closest?.('[data-inst]'),form=fokuserad?.closest?.('[data-inst-form]');
  const oppna=[...($('vy').querySelectorAll?.('details[open][data-inst]')||[])].map(x=>x.dataset.inst);
+ const fokus=rad?{id:rad.dataset.inst,rad:form?.dataset.instRad,kol:fokuserad.dataset?.column,submit:fokuserad.matches?.('button[type="submit"]')}:null;
+ const loggFokus=fokuserad?.closest?.('#instLogg')?fokuserad.dataset?.instAngra:null;
  instData=await lasInstallningar();
- $('vy').innerHTML=temaKort()+ritaInstallningar(instData);
- for(const id of oppna){const x=$('vy').querySelector?.('details[data-inst="'+id+'"]');if(x)x.open=true;}
+ $('vy').innerHTML=ritaInstallningar(instData);
+ fkInstFiltrera(fkInstSokOrd);
+ for(const detalj of $('vy').querySelectorAll?.('[data-inst]')||[])if(oppna.includes(detalj.dataset.inst))detalj.open=true;
+ vyTillstandSatt(tillstand);
+ if(fokus){
+  const nyRad=[...($('vy').querySelectorAll?.('[data-inst]')||[])].find(x=>x.dataset.inst===fokus.id);
+  const nyForm=[...(nyRad?.querySelectorAll?.('[data-inst-form]')||[])].find(x=>x.dataset.instRad===fokus.rad);
+  const mal=fokus.kol?[...(nyForm?.querySelectorAll?.('[data-column]')||[])].find(x=>x.dataset.column===fokus.kol):fokus.submit?nyForm?.querySelector?.('button[type="submit"]'):null;
+  (mal||nyRad?.querySelector?.('summary'))?.focus?.({preventScroll:true});
+ }else if(loggFokus){
+  const mal=[...($('instLogg')?.querySelectorAll?.('[data-inst-angra]')||[])].find(x=>x.dataset.instAngra===loggFokus)||$('instLogg')?.querySelector?.('h2');
+  if(mal?.tagName==='H2')mal.setAttribute('tabindex','-1');
+  mal?.focus?.({preventScroll:true});
+ }
 }
 // ---------- skrivningar: saveSetting, removeLock och undoSetting ----------
 async function instSpara(form){
@@ -4251,25 +4408,25 @@ async function instSpara(form){
   const fel=!Array.isArray(data)||data.length!==1||(ny?patch.id&&data[0].id!==patch.id:(INST_PK[tabell]||[]).some(k=>!Object.hasOwn(patch,k)&&String(data[0][k])!==String(rad[k])));
   if(fel){meddela('Raden har ändrats eller åtkomst saknas. Uppdatera före nytt försök.');return false;}
   toast(INST_ANGRA_PA?'Sparad och loggad. Ångra finns i ändringsloggen.':'Sparad och loggad. Ångra väntar på migration 039.');
-  delete form.dataset.upptagen;await vyZeusInstallningar();return true;
+  delete form.dataset.upptagen;await vyZeusInstallningar(knapp);return true;
  }catch{meddela('Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera loggen före nytt försök.');return false;}
  finally{delete form.dataset.upptagen;if(knapp&&knapp.isConnected!==false)knapp.disabled=!instData?.klar;}
 }
-async function instTaBortLas(id){
+async function instTaBortLas(id,fokuserad=document.activeElement){
  const d=instData,rad=d?.tabeller.zeus_model_locks?.data?.find(r=>r.id===id);
  if(!d?.klar||!rad||!instOmfang('zeus_model_locks',rad,d.wid))return false;
  if(!confirm('Ta bort modellåset för '+rad.provider+' / '+rad.model+'? Ändringen loggas.'+(INST_ANGRA_PA?'':' Ångra är avstängd.')))return false;
  const {data,error}=await sb.from('zeus_model_locks').delete().eq('id',rad.id).eq('workspace_id',d.wid).eq('giltig_till',rad.giltig_till).select('id');
  if(error||!Array.isArray(data)||data.length!==1||data[0].id!==rad.id){toast('Låset kunde inte tas bort eller har ändrats. Uppdatera och kontrollera loggen.');return false;}
- toast('Modellåset är borttaget och loggat.');await vyZeusInstallningar();return true;
+ toast('Modellåset är borttaget och loggat.');await vyZeusInstallningar(fokuserad);return true;
 }
-async function instAngra(id){
+async function instAngra(id,fokuserad=document.activeElement){
  const d=instData,rad=d?.logg?.data?.find(r=>r.id===id),args={p_logg_id:id},s=$('instLoggStatus');
  if(!INST_ANGRA_PA||!d?.klar||!rad||!schemaCheck(INST_ANGRA_KONTRAKT.args,args))return false;
  if(!confirm('Ångra alla ändringar i transaktion '+rad.transaktion+'? Databasen kontrollerar om något har ändrats sedan dess.'))return false;
  const {data,error}=await sb.rpc('zeus_installning_angra',args);
  if(error||!schemaCheck(INST_ANGRA_KONTRAKT.svar,data)){if(s)s.textContent='Ångra avvisades eller kunde inte bekräftas. Ändringen kan redan vara ångrad eller ha ändrats igen. Uppdatera loggen.';return false;}
- toast('Ångrat: '+data.andringar+' ändringar i samma transaktion.');await vyZeusInstallningar();return true;
+ toast('Ångrat: '+data.andringar+' ändringar i samma transaktion.');await vyZeusInstallningar(fokuserad);return true;
 }
 document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-inst-tabort],[data-inst-angra]');if(!t||t.disabled)return;
@@ -8345,7 +8502,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'304',
+ migration:'305',
  datum:'2026-11-13',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
@@ -9002,18 +9159,25 @@ function levSteg(r){
 }
 let hemData=null,hemBestallOsaker=false,hemTidOsaker=false;
 const hemUpptagen=new Set();
+// Bara dessa tre källor visas på Zeus startsida. Historik/tidslogg läses enbart på Hem.
+async function lasHemBas(){
+ const [katalog,scheman,nodstopp]=await Promise.all([
+  las(()=>lasVy('zeus_rad_katalog',UTV_V3.radKatalog,q=>q)),
+  las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
+  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];})
+ ]);
+ return {katalog,scheman,nodstopp};
+}
 async function lasHemLeverans(){
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [katalog,aktiva,scheman,nodstopp,bestallning,tidslogg,vecka]=await Promise.all([
-  del('zeus_rad_katalog',UTV_V3.radKatalog,q=>q),
+ const [bas,aktiva,bestallning,tidslogg,vecka]=await Promise.all([
+  lasHemBas(),
   las(async()=>{const d=await lasTabell(sb.from('agent_tasks').select('id,status').in('status',LEV_AKTIVA).limit(500),'Uppdragen');if(!d.every(t=>t&&typeof t.id==='string'&&LEV_AKTIVA.includes(t.status)))throw new Error('Uppdragen har oväntad form');return d;}),
-  las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
-  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];}),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
   del('zeus_tidslogg',LEV_V3.tidslogg,q=>q.order('created_at',{ascending:false}).limit(20)),
   del('zeus_agartid_vecka',LEV_V3.vecka,q=>q.order('vecka',{ascending:false}).limit(4))
  ]);
- return {katalog,aktiva,scheman,nodstopp,bestallning,tidslogg,vecka};
+ return {...bas,aktiva,bestallning,tidslogg,vecka};
 }
 // Vad händer nu: tre rader. Okänt skrivs Okänt, aldrig som att inget pågår.
 function hemHanderNu(d){
@@ -9026,15 +9190,15 @@ function hemHanderNu(d){
 function ritaHanderNu(d){
  return '<section class="kort" id="handerNu"><h2>Vad händer nu</h2><div class="lage-rader">'+hemHanderNu(d).map(([rubrik,[text,klass],href])=>'<div class="lage-rad"><b>'+esc(rubrik)+'</b><a href="'+esc(href)+'"><span class="chip '+klass+'">'+esc(text)+'</span></a></div>').join('')+'</div></section>';
 }
-function ritaHemBestall(d){
- let h='<section class="kort" id="hemBestall"><h2>Vad ska Zeus leverera?</h2><details'+(hemBestallOsaker?' open':'')+'><summary>Beställ</summary>';
- if(d.katalog.fel)return h+'<p class="tom" role="alert">Okänt: expertgranskningarna kunde inte läsas ('+esc(d.katalog.fel)+'). Inget kan beställas förrän katalogen är verifierad.</p></details></section>';
+function ritaHemBestall(d,kompakt=false){
+ let h='<section class="kort'+(kompakt?' fk-bestall-kort':'')+'" id="hemBestall"><h2>Vad ska Zeus leverera?</h2>'+(kompakt?'':'<details'+(hemBestallOsaker?' open':'')+'><summary>Beställ</summary>');
+ if(d.katalog.fel)return h+'<p class="tom" role="alert">Okänt: expertgranskningarna kunde inte läsas ('+esc(d.katalog.fel)+'). Inget kan beställas förrän katalogen är verifierad.</p>'+(kompakt?'':'</details>')+'</section>';
  const skills=utvTillgangligaSkills(d.katalog.data).sort((a,b)=>a.namn.localeCompare(b.namn,'sv'));
- h+='<form id="hemBestallForm" class="formular">'+utvFalt('hemBestallTitel','Titel','<input maxlength="200" required>')+utvFalt('hemBestallFraga','Vad ska levereras?','<textarea maxlength="4000" required></textarea>')
+ h+='<form id="hemBestallForm" class="formular">'+utvFalt('hemBestallTitel','Titel','<input maxlength="200" placeholder="Beskriv vad du vill få gjort…" required>')+(kompakt?'<details'+(hemBestallOsaker?' open':'')+'><summary>Fortsätt med underlag och expertgranskning</summary>':'')+utvFalt('hemBestallFraga','Vad ska levereras?','<textarea maxlength="4000" required></textarea>')
   +'<fieldset class="arbetsytor"><legend>Expertgranskningar (1–8)</legend>'+(skills.length?skills.map(s=>'<label title="'+esc(s.beskrivning)+'"><input type="checkbox" name="skill" value="'+esc(s.id)+'"> '+esc(s.namn)+'</label>').join(''):'<p class="dampad">Inga expertgranskningar är tillgängliga för Zeus.</p>')+'</fieldset>'
   +'<div class="rad"><button type="submit" class="primar"'+(hemBestallOsaker||!skills.length?' disabled':'')+'>Beställ</button>'+(hemBestallOsaker?'<button type="button" data-hem-kontrollerat="bestall">Jag har kontrollerat beställningarna</button>':'')
-  +'<span class="dampad" role="status" id="hemBestallStatus">'+(hemBestallOsaker?'Förra beställningen kunde inte bekräftas. Kontrollera förloppet först.':'Rådet utvärderar först. Inget bygge startar utan ditt godkännande.')+'</span></div></form>';
- return h+'</details></section>';
+  +'<span class="dampad" role="status" id="hemBestallStatus">'+(hemBestallOsaker?'Förra beställningen kunde inte bekräftas. Kontrollera förloppet först.':'Rådet utvärderar först. Inget bygge startar utan ditt godkännande.')+'</span></div>'+(kompakt?'</details>':'')+'</form>';
+ return h+(kompakt?'':'</details>')+'</section>';
 }
 function ritaForlopp(d){
  let h='<section class="kort" id="hemForlopp"><h2>Beställning till leverans</h2><p class="dampad">'+LEV_STEG.map(esc).join(' → ')+'</p>';
@@ -9071,14 +9235,23 @@ async function hemBestall(){
  if(!katalog||katalog.fel){meddela('Katalogen är inte verifierad. Inget skickades.');return false;}
  const tillatna=new Set(utvTillgangligaSkills(katalog.data).map(s=>s.id));
  const valda=[...($('hemBestallForm')?.querySelectorAll?.('input[name="skill"]:checked')||[])].map(x=>x.value);
- const args={p_titel:String($('hemBestallTitel')?.value||'').trim(),p_fraga:String($('hemBestallFraga')?.value||'').trim(),p_skills:valda};
+ const utkast={titel:String($('hemBestallTitel')?.value||''),fraga:String($('hemBestallFraga')?.value||'')};
+ const args={p_titel:utkast.titel.trim(),p_fraga:utkast.fraga.trim(),p_skills:valda};
  if(valda.some(id=>!tillatna.has(id))||!utvGiltig(UTV_V3.skapaArgs,args)){meddela('Titel 3–200 tecken, text 10–4 000 tecken och 1–8 expertgranskningar. Inget skickades.');return false;}
  if(!confirm('Beställ "'+args.p_titel+'" med '+valda.length+' expertgranskningar? Rådets utvärdering kostar mot Zeus budget. Inget bygge startar.'))return false;
  hemUpptagen.add('bestall');meddela('Skickar…');
  try{
   const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
   if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
-  toast('Beställningen är skapad. Rådet utvärderar.');await vyHem();return true;
+  toast('Beställningen är skapad. Rådet utvärderar.');
+  if(aktuellRutt?.id==='cockpit'){
+   const form=$('hemBestallForm'),nu=[...(form?.querySelectorAll?.('input[name="skill"]:checked')||[])].map(x=>x.value);
+   const samma=String($('hemBestallTitel')?.value||'')===utkast.titel&&String($('hemBestallFraga')?.value||'')===utkast.fraga&&JSON.stringify(nu)===JSON.stringify(valda);
+   if(samma)form?.reset?.();
+   await vyCockpit();
+  }
+  else if(aktuellRutt?.id==='hem')await vyHem();
+  return true;
  }catch{hemBestallOsaker=true;meddela('Beställningen kunde inte bekräftas. Kontrollera förloppet innan du försöker igen.');return false;}
  finally{hemUpptagen.delete('bestall');}
 }
@@ -9146,7 +9319,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-lev-atgard],[data-lev-godk],[data-hem-kontrollerat]');if(!t)return;
  if(t.dataset.levGodk)levGodkannande(t.dataset.id,t.dataset.levGodk);
  else if(t.dataset.levAtgard)utvAtgard(t.dataset.levAtgard,t.dataset.id,levData,vyBeslut,'beslutStatus');
- else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;vyHem();}}
+ else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;if(aktuellRutt?.id==='cockpit')vyCockpit();else if(aktuellRutt?.id==='hem')vyHem();}}
  else if(t.dataset.hemKontrollerat==='tid'){if(confirm('Har du kontrollerat om posten redan finns i tidsloggen?')){hemTidOsaker=false;vyHem();}}
 });
 document.addEventListener('submit',e=>{
@@ -10742,16 +10915,18 @@ function ckVyHtml(d){
   +(ckFel?'<div class="kalla-otillganglig" role="alert"><b>Källa otillgänglig.</b> '+esc(ckFel.text)+'. Visar senast kända data; all rörelse är stoppad.</div>':'')
   +'<div class="ck-karta" style="--ck-width:'+ckZoom+'%;--ck-min-width:'+620*ckZoom/100+'px">'+karta+'</div>'
   +'<div class="ck-legend"><span><i class="working"></i>Arbetar</span><span><i></i>Vilar</span><span><i class="waiting"></i>Behöver dig</span><small>Noder = '+(ckFlik==='agenter'?'leverantörer · exakt modell och uppdrag vid klick':'projekt · status och uppdrag vid klick')+'</small></div></section></div>'
-  +'<div class="ck-hoger">'+ckBeslutStack(d)+'<section class="ck-events"><h2>Händelser</h2>'
+  +'<div class="ck-hoger">'+ckBeslutStack(d)+'</div></div>'
+  +fkHemSammanfattning(d)
+  +'<details class="fk-arbete"><summary>Följ arbetet och händelser</summary><div class="fk-arbete-innehall"><section class="ck-events"><h2>Händelser</h2>'
   +'<div class="ck-terminal" data-ck-lista="terminal">'+logg+'</div>'
   +(logg?'':'<p class="dampad ck-tomlogg">Inga händelser ännu — loggen fylls när systemet arbetar.</p>')
   +'<p class="ck-event-foot">Spår av arbetssteg, beslut och resultat</p></section>'
-  +'<button type="button" class="ck-upcoming" data-ck-nod="next"><span aria-hidden="true">↗</span><span><strong>Runt hörnet</strong><small>Nästa uppgifter och beroenden</small></span><span aria-hidden="true">→</span></button></div></div>'
-  +ckFoljArbetet(d)
+  +'<button type="button" class="ck-upcoming" data-ck-nod="next"><span aria-hidden="true">↗</span><span><strong>Runt hörnet</strong><small>Nästa uppgifter och beroenden</small></span><span aria-hidden="true">→</span></button>'
+  +'</div></details>'+ckFoljArbetet(d)
   +'<details class="ck-extra"><summary>Fler detaljer</summary>'+huvud+'<div class="ck-kortrad">'+kort+'</div>'
   +(ckFlik==='projekt'?'<div class="ck-mottaget" data-ck-k="mottaget">'+mottagetHtml(d.mottaget)+'</div>':'')
   +(ckFlik==='agenter'?'<div class="ck-paneltitel ck-byggtitel">Byggagenter · GitHub <span class="live-tag gh">'+esc(CK_BYGG_KALLA)+'</span></div><div class="ck-byggyta"><div class="ck-byggrad">'+bygg+'</div></div>':'')
-  +'</details>'
+  +'</details><details class="fk-arbete" id="fkModeller"><summary>Modeller och anslutningar</summary><section id="modellanslutningar" class="kort ma-section" aria-label="Modellanslutningar"></section><section id="modellfordelning" class="kort ma-section" aria-label="Modellfördelning"></section></details>'+fkMerLankar()
   +'<div class="cockpit-bakgrund'+(ckLive.lada?' oppna':'')+'" id="ckBakgrund" data-ck-k="bakgrund"></div>'
   +'<aside class="cockpit-lada'+(ckLive.lada?' oppna':'')+'" id="ckLada" data-ck-k="lada" aria-label="Detaljer"'+(ckLive.lada?' role="dialog" aria-modal="true"':'')+'>'+ckLadaHtml(d,ckLive.lada)+'</aside>'
   +(ckLive.modal?ckModalHtml(d):'<div data-ck-k="modal" hidden></div>')
@@ -10784,9 +10959,10 @@ function ckListaSynka(levande,ny){
 }
 function ckApplicera(d){
  const vy=$('vy');if(!vy)return 'saknas';
+ const formulartillstand=fkFormTa(vy);
  // Åldring och rörelseval kan rita om medan ett riktningsutkast är öppet.
  const falt=vy.querySelector?.('#ckRiktningText'),utkast=falt?{value:falt.value,start:falt.selectionStart,end:falt.selectionEnd,focus:document.activeElement===falt}:null;
- const aterstall=()=>{if(!utkast)return;const f=vy.querySelector?.('#ckRiktningText');if(!f)return;f.value=utkast.value;if(utkast.focus){f.focus();f.setSelectionRange?.(utkast.start,utkast.end);}};
+ const aterstall=()=>{fkFormSatt(vy,formulartillstand);if(!utkast)return;const f=vy.querySelector?.('#ckRiktningText');if(!f)return;f.value=utkast.value;if(utkast.focus){f.focus();f.setSelectionRange?.(utkast.start,utkast.end);}};
  const html=ckVyHtml(d),sig=ckSignatur(d);
  const skal=vy.querySelector?vy.querySelector('#ckSkal'):null;
  if(!skal||skal.__ckGen!==ckLive.gen||ckLive.sig!==sig||typeof document.createElement!=='function'){
@@ -10916,8 +11092,8 @@ async function vyCockpit(){
  // Sekvensnumret: en äldre läsning som blir klar efter en nyare ritar aldrig (överlappande hämtningar).
  const nr=sekvNy('cockpit');
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null)]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget,hem]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemBas().catch(()=>null)]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   // Livssignalerna läses för uppdragen som körs och för körningarna som säger att de pågår.
@@ -10927,6 +11103,7 @@ async function vyCockpit(){
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
   if(aktuellRutt&&aktuellRutt.id!=='cockpit')return;
   ckFel=null;farskStampla('cockpit');
+  satBeslutAntal(beslut.length);
   // En valfri källa som inte kunde läsas den här gången behåller sin senast kända data, märkt med tiden
   // den lästes (statusraden säger "Källa otillgänglig: … (visar data från HH:MM)"), i stället för att försvinna.
   const kallor={leverantorer,korningar,agentAktivitet,infra,vaxelManad},gamla={};
@@ -10934,7 +11111,8 @@ async function vyCockpit(){
    if(kallor[k]!=null){ckKallTid[k]=Date.now();continue;}
    if(ckData&&ckData[k]!=null){kallor[k]=ckData[k];gamla[k]=ckKallTid[k]||Date.now();}
   }
-  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag};
+  if(hem)hemData=hem;
+  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag,hem};
   ckBildUppdatera(ckData);
   ckLevRader=new Map((kallor.leverantorer||[]).map(r=>[r.id,r]));
   ckLive.pagar=ckPagarIds(ckData);
@@ -10944,6 +11122,7 @@ async function vyCockpit(){
   if($('vy')?.innerHTML)farskStampla('cockpit',$('vy').innerHTML);
  }catch(e){
   if(!sekvAktuell('cockpit',nr)||aktuellRutt&&aktuellRutt.id!=='cockpit')return;
+  satBeslutAntal(null);
   // Källan är otillgänglig: senast kända data står kvar med sin ålder, och all rörelse stannar.
   ckLive.pagar=new Set();
   if(ckData){ckFel={text:String(e?.message||e),senast:SENAST_OK.get('cockpit')?.tid||Date.now()};ckLive.sig='';ckBildUppdatera(ckData);ckApplicera(ckData);}
@@ -11366,7 +11545,7 @@ if(typeof BYGGDA!=='undefined'&&BYGGDA.cockpit){const original=BYGGDA.cockpit;BY
 // Återanvänder samma uppdragsprojektion som kartan och läser endast ägarens data.
 const MF_MAX=1000,MF_SIGNAL_MS=600000,MF_CAPABILITY_MS=86400000;
 const mfState={routing:null,events:null,catalogue:null,catalogueError:null,error:null,readAt:null,owner:null,epoch:0,inflight:null};
-const MF_REASON={eligible:'Verifierad rollförmåga, jämförd kostnad och belastning',active_price_missing:'Aktuellt pris saknas',bounded_attempts_or_operation_blocked:'Försöksgräns eller spärr för uppdraget',transport_result_unknown:'Osäkert leverantörsutfall måste stämmas av',active_key_missing:'Aktiv nyckel saknas',key_epoch_unknown:'Nyckelversionen kunde inte verifieras',key_read_unverified:'Nyckelläsningen kunde inte bindas till verifierad version',load_unknown:'Belastningen är okänd',fresh_role_receipt_missing:'Färskt förmågekvitto för arbetsrollen saknas',cost_unknown:'Förväntad kostnad är okänd',evidence_read_failed:'Förmåga eller belastning kunde inte läsas',connection_unavailable:'Anslutningen är otillgänglig',missing_tools:'Verktygsstöd saknas',tools_incompatible:'Verktygsstöd saknas',metadata_and_fresh_role_receipt:'Verifierad rollförmåga, jämförd kostnad och belastning',budget_or_price_ceiling:'Ryms inte i budget eller gällande pristak',previous_attempt_failed:'Tidigare försök med modellen misslyckades',provider_unavailable:'Leverantören är avstängd',key_unavailable:'Verifierad nyckel saknas',adapter_missing:'Anropsväg saknas',provider_not_allowed:'Leverantören är inte tillåten i arbetsytan',workspace_unavailable:'Arbetsytan är inte körbar',no_verified_capable_model:'Ingen verifierad modell klarar uppdragets samlade krav',cost_reconciliation_required:'Tidigare kostnad eller verkställighet måste stämmas av',selection_constraint:'Ingen modell vald efter uppdragets övriga villkor'};
+const MF_REASON={eligible:'Verifierad rollförmåga, jämförd kostnad och belastning',unverified_first_call:'Inget färskt kvitto än: får ett första anrop efter verifierade modeller',unacknowledged_recent_failure:'Driftstörning: senaste anropet misslyckades utan kvitto. Felsök innan modellen får mer arbete',provbank_without_receipt:'Provbänkens kontrollprov utan tidigare kvitto',active_price_missing:'Aktuellt pris saknas',bounded_attempts_or_operation_blocked:'Försöksgräns eller spärr för uppdraget',transport_result_unknown:'Osäkert leverantörsutfall måste stämmas av',active_key_missing:'Aktiv nyckel saknas',key_epoch_unknown:'Nyckelversionen kunde inte verifieras',key_read_unverified:'Nyckelläsningen kunde inte bindas till verifierad version',load_unknown:'Belastningen är okänd',fresh_role_receipt_missing:'Färskt förmågekvitto för arbetsrollen saknas',cost_unknown:'Förväntad kostnad är okänd',evidence_read_failed:'Förmåga eller belastning kunde inte läsas',connection_unavailable:'Anslutningen är otillgänglig',missing_tools:'Verktygsstöd saknas',tools_incompatible:'Verktygsstöd saknas',metadata_and_fresh_role_receipt:'Verifierad rollförmåga, jämförd kostnad och belastning',budget_or_price_ceiling:'Ryms inte i budget eller gällande pristak',previous_attempt_failed:'Tidigare försök med modellen misslyckades',provider_unavailable:'Leverantören är avstängd',key_unavailable:'Verifierad nyckel saknas',adapter_missing:'Anropsväg saknas',provider_not_allowed:'Leverantören är inte tillåten i arbetsytan',workspace_unavailable:'Arbetsytan är inte körbar',no_verified_capable_model:'Ingen verifierad modell klarar uppdragets samlade krav',cost_reconciliation_required:'Tidigare kostnad eller verkställighet måste stämmas av',selection_constraint:'Ingen modell vald efter uppdragets övriga villkor'};
 const mfKey=r=>JSON.stringify([r.provider,r.model]);
 const mfTime=t=>{const n=typeof t==='number'?t:Date.parse(t);return Number.isFinite(n)?n:null;};
 const mfFresh=(t,now,max)=>{const n=mfTime(t);return n!==null&&n<=now&&now-n<max;};
@@ -11382,7 +11561,8 @@ function mfNormalize(e){
  if(!e||(typeof e.id!=='string'&&!Number.isInteger(e.id))||e.event_type!=='modellval'||mfTime(e.created_at)===null
    ||(e.task_id!=null&&typeof e.task_id!=='string')||!e.data||typeof e.data!=='object')return null;
  const d=e.data;
- if(d.version==='objective-routing-1')return mfName(d.klass)&&Array.isArray(d.candidates)&&d.candidates.every(mfCandidate)?e:null;
+ // objective-routing-2 (Växeln, kvittoregeln) har samma kandidatform som -1; bara skälen är fler.
+ if(d.version==='objective-routing-1'||d.version==='objective-routing-2')return mfName(d.klass)&&Array.isArray(d.candidates)&&d.candidates.every(mfCandidate)?e:null;
  if(d.version!=='objective-db-routing-1'||!['byggorder','utredning','reserv','forbedomning'].includes(d.source))return null;
  const selected=d.selected&&{provider:d.selected.provider||d.selected.leverantor,model:d.selected.model||d.selected.modell};
  if(selected&&(!mfName(selected.provider)||!mfName(selected.model)))return null;
@@ -11486,6 +11666,87 @@ async function mfRead(){
 if(typeof ckApplicera==='function'){const original=ckApplicera;ckApplicera=function(...args){const result=original(...args);mfMount();return result;};}
 if(typeof BYGGDA!=='undefined'&&BYGGDA.cockpit){const original=BYGGDA.cockpit;BYGGDA.cockpit=async(...args)=>{await Promise.all([original(...args),mfRead()]);mfMount();};}
 if(typeof sb!=='undefined'&&sb?.auth?.onAuthStateChange)sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session?.user?.id||mfState.owner&&session.user.id!==mfState.owner)mfClear();});
+// Tobias 2026-11-12: presentation efter två bifogade HTML-skisser.
+// Skissernas siffror, leverantörer och på/av-val är inte driftdata eller mandat.
+// Återanvänd befintliga kontraktsprövade läsningar och bekräftade skrivflöden.
+function fkBelopp(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?kr(Number(v)):'Okänt';}
+function fkMerLankar(){
+ return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#beslut">Beslutskö</a><a href="#hem">Beställningar och tidslogg</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a><a href="#zeus/sa-funkar">Så funkar Zeus</a></nav>';
+}
+function fkHemSammanfattning(d){
+ const total=d.celler.find(c=>c.niva==='totalt'),m=ckProjektModell(d),hem=d.hem;
+ const stopp=hem?.nodstopp;
+ const stopptext=stopp&&!stopp.fel?(stopp.data.varde?'Nödstopp på':'Nödstopp av'):'Nödstopp: okänt';
+ const scheman=hem?.scheman;
+ const schematext=scheman&&!scheman.fel?scheman.data.filter(s=>s.enabled).length+' aktiva scheman':'Okänt';
+ const matt=(namn,varde,not)=>'<a href="#ekonomi" class="fk-matt"><span>'+namn+'</span><strong>'+esc(fkBelopp(varde))+'</strong><small>'+esc(not)+'</small></a>';
+ const projekt=m.vanliga.map(q=>'<a class="fk-projektrad" href="#projekt/'+esc(q.p.project_id)+'/arbetsrum"><span class="fk-projektikon" aria-hidden="true">▦</span><span><b>'+esc(q.p.namn)+'</b><small>'+esc(q.p.fas||'Fas okänd')+'</small></span><span class="fk-projektlage">'+esc(q.lage==='arbetar'?'Arbetar':q.lage==='vantar'?'Behöver dig':q.lage==='tyst'?'Ingen färsk arbetssignal':q.p.status||'Okänt')+'</span><span aria-hidden="true">→</span></a>').join('');
+ return '<div class="fk-bestall" data-ck-k="bestall">'+(hem?ritaHemBestall(hem,true):'<section class="kort"><h2>Vad ska Zeus leverera?</h2><p class="dampad" role="alert">Beställningens underlag kunde inte läsas. <a href="#hem">Öppna beställningar</a></p></section>')+'</div>'
+  +'<div class="fk-matt-rad" data-ck-k="ekonomi">'+matt('Kostnad denna månad',total?.forbrukat_manad_sek,'Tak '+fkBelopp(total?.budget_sek))
+  +matt('Verifierad intäkt',total?.intakt_verifierad_sek,'Sedan start')+matt('Netto',total?.netto_sek,'Sedan start')+'</div>'
+  +'<section class="kort fk-projekt" data-ck-k="projektlista"><div class="fk-kortrubrik"><h2>Projekt</h2><a href="#portfolj">Alla projekt →</a></div>'+(projekt||'<p class="dampad">Inga aktuella projekt i det lästa underlaget.</p>')+'</section>'
+  +'<section class="kort fk-system" data-ck-k="system"><h2>System</h2><a class="fk-systemrad" href="#zeus"><span>Körstatus och nödstopp</span><span>'+esc(stopptext)+' →</span></a>'
+  +'<a class="fk-systemrad" href="#zeus"><span>Fastnade uppdrag</span><span>'+esc(String(d.felko.length))+' i felkön →</span></a>'
+  +'<a class="fk-systemrad" href="#zeus"><span>Scheman</span><span>'+esc(schematext)+' →</span></a>'
+  +'<a class="fk-systemrad" href="#zeus"><span>Mandat och automerge</span><span>Visa aktuellt läge →</span></a>'
+  +'<p class="fk-fotnot">Aktiverat schema är inte bevis på en genomförd körning.</p></section>';
+}
+// Spara lokala utkast över både patchning och helomritning av kartan. Inga värden skrivs till DB här.
+function fkFormTa(vy){
+ const form=vy.querySelector?.('#hemBestallForm');
+ const detaljer=[...(vy.querySelectorAll?.('details')||[])].map(d=>({nyckel:d.id||d.querySelector?.('summary')?.textContent,open:d.open}));
+ return {detaljer,oppet:!!(form?.querySelector?.('details')||form?.closest?.('details'))?.open,falt:[...(form?.querySelectorAll?.('input,textarea')||[])].map(f=>({id:f.id,namn:f.name,varde:f.value,checked:f.checked,typ:f.type,fokus:document.activeElement===f,start:f.selectionStart,end:f.selectionEnd}))};
+}
+function fkFormSatt(vy,t){
+ if(!t)return;
+ for(const d of vy.querySelectorAll?.('details')||[]){const gammal=t.detaljer.find(g=>g.nyckel===(d.id||d.querySelector?.('summary')?.textContent));if(gammal)d.open=gammal.open;}
+ const form=vy.querySelector?.('#hemBestallForm');if(!form)return;
+ const details=form.querySelector?.('details')||form.closest?.('details');if(details)details.open=t.oppet;
+ for(const f of form.querySelectorAll?.('input,textarea')||[]){const gammal=t.falt.find(g=>f.id?g.id===f.id:g.namn===f.name&&g.varde===f.value);if(!gammal)continue;if(f.type==='checkbox')f.checked=gammal.checked;else f.value=gammal.varde;if(gammal.fokus){f.focus();if(['text','textarea'].includes(f.type))f.setSelectionRange?.(gammal.start,gammal.end);}}
+}
+function fkInstVarde(d,id){
+ const i=INST_REGISTER.find(i=>i.id===id),r=i&&instRader(i,d);
+ return r?.length===1?r[0].varde:undefined;
+}
+let fkInstSokOrd='';
+function fkInstallningar(d){
+ const budget=fkInstVarde(d,'budget.manadstak_totalt_sek'),risk=fkInstVarde(d,'automerge.max_risk');
+ const providers=d.tabeller.zeus_providers,leverantorer=providers&&!providers.fel?providers.data:null;
+ const rad=(titel,text,atgard)=>'<div class="fk-inst-rad"><span>'+titel+'</span><span>'+text+'</span>'+atgard+'</div>';
+ const val=(id,text='Ändra')=>'<button type="button" class="fk-lankknapp" data-fk-installning="'+id+'">'+text+'</button>';
+ return '<div class="fk-installningar">'+(!d.klar?'<p class="fk-lasfel" role="alert">Redigering är avstängd tills anslutningen och Zeus arbetsyta har verifierats. Tillgängliga värden visas nedan.</p>':'')+'<section class="kort"><h2>Pengar</h2>'
+  +rad('Gemensamt månadstak','<b>'+esc(fkBelopp(budget))+'</b>',val('budget.manadstak_totalt_sek'))
+  +'<p class="dampad">Gäller hela Zeus. Projektens budgetar hanteras i <a href="#portfolj">Projekt →</a></p></section>'
+  +'<section class="kort"><h2>Vad Zeus får göra själv</h2>'
+  +rad('Mandat och automerge','<span class="dampad">Styrs av ditt giltiga mandat</span>','<a href="#zeus">Visa läge →</a>')
+  +rad('Riskgräns för automerge','<b>'+esc(Object.hasOwn(AUTOMERGE_RISK,risk)?AUTOMERGE_RISK[risk]:'Okänt')+'</b>',val('automerge.max_risk'))
+  +'<p class="dampad">Riskgränsen visar inte om automerge är på. <a href="#portfolj">Mandat för varje projekt →</a></p></section>'
+  +'<section class="kort"><h2>AI-leverantörer</h2>'+rad('Tillgängliga för modellval',leverantorer?'<b>'+leverantorer.filter(p=>p.aktiv).length+' av '+leverantorer.length+' på</b>':'<span class="dampad">Okänt</span>','<a href="#zeus/vaxeln">Hantera →</a>')
+  +'<p class="dampad">Nycklar, modeller och kostnadsgränser finns hos varje leverantör. Anslutning ger inget merge- eller driftmandat.</p></section>'
+  +temaKort()
+  +'<details class="fk-avancerat" id="fkAvancerat"><summary><strong>Avancerat</strong><span>'+INST_REGISTER.length+' inställningar och ändringslogg</span><span aria-hidden="true">⌄</span></summary>'
+  +'<div class="fk-sokfalt"><label for="fkInstSok">Sök inställningar</label><input type="search" id="fkInstSok" value="'+esc(fkInstSokOrd)+'" placeholder="Sök namn, område eller beskrivning…"><p class="dampad" id="fkInstAntal" role="status"></p></div>'
+  +ritaInstRegister(d)+'</details><p class="fk-fotnot">Alla ändringar bekräftas innan de sparas. <button type="button" class="fk-lankknapp" data-fk-logg>Öppna ändringsloggen →</button></p></div>';
+}
+function fkInstFiltrera(varde){
+ fkInstSokOrd=String(varde||'');const sok=fkInstSokOrd.trim().toLocaleLowerCase('sv'),vy=$('vy');let antal=0;
+ if(!vy)return;
+ for(const rad of vy.querySelectorAll?.('[data-inst]')||[]){rad.hidden=!String(rad.textContent).toLocaleLowerCase('sv').includes(sok);if(!rad.hidden)antal++;}
+ for(const grupp of vy.querySelectorAll?.('.inst-omrade')||[])grupp.hidden=![...grupp.querySelectorAll('[data-inst]')].some(r=>!r.hidden);
+ const text=$('fkInstAntal');if(text)text.textContent=antal+' inställningar matchar';
+}
+document.addEventListener('input',e=>{if(e.target?.id==='fkInstSok')fkInstFiltrera(e.target.value);});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='hemBestallTitel'&&aktuellRutt?.id==='cockpit'){
+ const details=$('hemBestallForm')?.querySelector?.('details');if(details&&!details.open){e.preventDefault();details.open=true;$('hemBestallFraga')?.focus?.();}
+}});
+document.addEventListener('click',e=>{
+ const knapp=e.target?.closest?.('[data-fk-installning],[data-fk-logg]');if(!knapp)return;
+ const avancerat=$('fkAvancerat'),vy=$('vy');if(!avancerat||!vy)return;avancerat.open=true;
+ const sok=$('fkInstSok');if(sok){sok.value='';fkInstFiltrera('');}
+ const id=knapp.getAttribute('data-fk-installning');
+ const mal=id?[...vy.querySelectorAll('[data-inst]')].find(r=>r.dataset.inst===id):$('instLogg');
+ if(mal){if(id)mal.open=true;mal.scrollIntoView?.({block:'start',behavior:'instant'});const fokus=mal.querySelector?.('summary,h2');if(fokus){if(fokus.tagName!=='SUMMARY')fokus.setAttribute('tabindex','-1');fokus.focus();}}
+});
 // ---------- v3: start ----------
 starta();
 
