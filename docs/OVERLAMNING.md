@@ -45,6 +45,7 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 | Punkt | Läge |
 |---|---|
 | Fördelaren (180, #337–#342) | i drift i skuggläge till 2026-11-27; scheman: fördelning och boardens beslut den 1:a, utfall måndagar. Ger 0 kr tills ett projekt är öppet |
+| Uppföljning av #450 (212), P2 från Claudes granskning 2026-11-03 | Inget blockerar en säker pilot. Kontrollerat mot main 2026-11-13: (1) `cloud/projektbygge.py:159` tillåter fortfarande ändringar i den gemensamma `docs/zeus/BYGGJOURNAL.md`, som ligger utanför sökvägslåsen, så parallella PR:er kan krocka där; (2) `cloud/forbedomning.py:75` läser den gemensamma journalen, inte orderns egen; (3) en byggkörning som redan pågår får köra klart efter ett stopp, så ägarens fråga bör säga det; (4) 212:s självtester för stopp, pilotbudget och molnbudget jämför bara funktionstext eller är sanna per definition, och inget beteendeprov visar att ett planerat syskon inte startar efter ett stopp; (5) schemajobbet `zeus-parallelbygge-fyll` skriver en `moln_begaran_nekad`-rad i minuten vid till exempel `nodstopp` eller `manadstak`. Ägare: Codex (byggare) |
 | Städning som tar bort innehåll | kräver ägarens ja per post; listan står i `README.md` |
 | PR #434 (projektmottagning) | Godkänd av koordinatorn 2026-11-04 (docs-only); väntar på ägarmerge |
 | Koordinering 2026-11-04 (denna PR) | Ägarbeslut om rollbyte + arbetspaket WP-1..WP-6 + aktiveringspaket i `docs/plan/KOORDINERING-2026-11-04.md`. Ägaren: merga, slå på `sjalvbygge.pa`, aktivera Zeus-cellen (B1), kontrollera växelns nycklar per leverantör |
@@ -84,6 +85,41 @@ som körs, vad som finns eller hur man startar det (Tobias 2026-10-30).
 Allt före 2026-10-30 ligger ordagrant i
 `docs/overlamningar/arkiv/2026-10-30.md`. Nya avslutade punkter flyttas dit i
 samma PR som de stängs.
+
+### 2026-11-03 — Claude: oberoende läsgranskning av #450 (migration 212)
+
+Beställd av Tobias som ren läsgranskning; Claude ändrade, committade, pushade,
+kommenterade och mergade ingenting under granskningen. Codex var byggare.
+Antecknad i efterhand 2026-11-13 på Tobias begäran. #450 squash-mergades som
+`3b0764c` och har varit i drift sedan 2026-11-03 (`STATUS.json`). Filerna
+`212_parallelbygge_budget.sql`, `cloud/projektpr.py`, `cloud/projektbygge.py`
+och `tests/test_parallelbygge_212_contract.py` är identiska mellan den
+godkända headen `9f56650` och merge-commiten.
+
+| Head | CI på exakt SHA | Utfall |
+|---|---|---|
+| `7bd9003` | 6/6 gröna | **BLOCKERAD**, 4 × P1 |
+| `f0eae15` | 6/6 gröna | **BLOCKERAD**, 1 × P1 (rättning 2 bara halvt gjord) |
+| `9f56650` | 6/6 gröna, inklusive preflight och de fyra Kontrakt-jobben | **GODKÄND**, 0 × P0, 0 × P1 |
+
+P1-fynd och hur de rättades:
+
+1. **Molnets månadstak och `starter_uteblir` hoppades över vid parallella byggen.**
+   172:s `zeus_moln_hinder` returnerar `korning_pagar` före de kontrollerna.
+   Rättat med `zeus_moln_bygghinder`: kontrollplanet är fortfarande ensamt, och
+   månadstaket reserverar värsta fall för varje aktiv byggkörning plus den nya.
+2. **En stoppad del stoppade inte hela planen**, i strid med 185:361. Rättat i
+   två steg: `zeus_byggorder_nasta` skapar ingen ny order (`f0eae15`), och
+   `zeus_moln_nasta_bygge` startar varken planerade syskon eller rättningsförsök
+   ur en plan med en stoppad order (`9f56650`).
+3. **Pilottaket 250 kr gällde planens uppskattning, inte förbrukningen.**
+   Rättat: `zeus_byggplan_kvar` räknar från den effektiva budgeten för Zeus egen
+   cell (250 kr tills den första piloten har verifierad SHA, därefter 500 kr).
+4. **Parallella projekt-PR:er krockade på `ORDER.md` i roten.** Rättat:
+   orderkvittot ligger i `docs/zeus/orders/<order_id>.md` och journalen i
+   `docs/zeus/builds/<order_id>.md`.
+
+P2-fynd vid godkännandet står som öppen punkt i tabellen ovan.
 
 ### 2026-11-08 — direktuppdrag: DB-läskvitto
 
