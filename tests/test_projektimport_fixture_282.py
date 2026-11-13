@@ -16,11 +16,14 @@ MIGRATION = Path("supabase/migrations/282_projektimport_isolerad_fixtur.sql")
 
 
 class Deployment282(unittest.TestCase):
-    def test_changed_real_sql_has_no_reused_owner_approval(self):
+    def test_real_sql_has_fresh_hash_bound_owner_approval(self):
         approvals = json.loads((ROOT/'supabase/migrations/DRIFT_JA.json').read_text())
-        self.assertNotIn('282', approvals['migrationer'])
-        with self.assertRaisesRegex(drift.Stopp, 'Tobias ja saknas'):
-            drift.forbered(['282'], {'i_drift': ['265'], 'ej_i_drift': ['282']}, ROOT)
+        approval = approvals['migrationer']['282']
+        self.assertEqual(approval['datum'], '2026-11-13')
+        self.assertEqual(approval['sql_sha256'], hashlib.sha256((ROOT/MIGRATION).read_bytes()).hexdigest())
+        self.assertNotEqual(approval['sql_sha256'], 'fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150')
+        plan = drift.forbered(['282'], {'i_drift': ['265'], 'ej_i_drift': ['282']}, ROOT)
+        self.assertEqual(plan[0]['sjalvtester'], ['zeus_selftest_projektimport_237'])
 
     def test_real_parser_selects_existing_full_test_and_dependency(self):
         sql = (ROOT / MIGRATION).read_text(encoding="utf-8")

@@ -18,7 +18,7 @@
   "python_tests": 140,
   "native_proof_of_changed_sql": true,
   "production_changed": false,
-  "new_owner_approval": false,
+  "new_owner_approval": true,
   "runtime_sha256": {
     "postgres.jar": "23da5a044b4fb7a5a081a45008c95749c873305328d73f86aefd56922ce1d29d",
     "client.deb": "9d8558f8dd57c8e92e218a20698383575d53742ca3f9e7c2b7fe5f246d5216ae"
@@ -36,5 +36,6 @@
     "new_pr_created": false
   },
   "native_proof": "native-proof.json",
-  "native_scope": "Reconstructed217+repo dependencies, unrelated271 excluded after guard rejection; real postgres session, not owner HTTP"
+  "native_scope": "Reconstructed217+repo dependencies, unrelated271 excluded after guard rejection; real postgres session, not owner HTTP",
+  "owner_approval_scope": "Merge and canonical deployment for exact SQL and C-listed script, conditional on Claude final-head review and green exact CI"
 }

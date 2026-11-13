@@ -180,3 +180,18 @@ compute, faktisk fakturerad SEK-kostnad okänd. Inga betalda modellanrop.
 Kvar före införande: Claude läser sluthead, aktuell exakt CI, Tobias nya
 hashbundna SQL-ja och ja för C-listat driftskript, därefter ordinarie
 driftflöde med torrkörning/efterprov/kvitto. Provja:t ovan är inget drift-ja.
+
+### Nytt införandebeslut efter provkvittot
+
+Tobias svarade ordagrant **"godkänt"** på den konkreta frågan om merge och
+införande av SQL e1056c18…2badf och C-listat driftskript e1b43a0f…1793cc,
+under förutsättning att Claudes slutgranskning och CI är gröna. Den nya
+282-posten i DRIFT_JA.json återger detta beslut med fullständiga hashar;
+gammalt ja återanvänds inte. Drift är ännu inte utförd.
+
+Claudes kodläsning #143/6848842187 gav ACK med en P3 på f1d2b2f4.
+Den flyttas inte till integrations-/sluthead. P3 är ett dokumenterat krav:
+driftskriptets fallnamn förutsätter självtestkolumnen `test text`, vilket
+redan står i DRIFT.md:s mall. Äldre037:s zeus_selftest_rattigheter saknar
+kolumnen och skulle därför stoppa före apply om en framtida migration
+återskapar den. Den sviten ingår inte i282; ingen kompatibilitet påstås.

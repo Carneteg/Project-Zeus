@@ -17,6 +17,12 @@ obligatoriska CI-jobb är gröna. Codex publicerar bevispaketet i #787.
 Claude-slutgranskning och nya konkreta SQL-/C-listbeslut återstår innan
 merge och ordinarie driftflöde. Codex äger282;725 följer därefter.
 
+Efter nativekvittot svarade Tobias "godkänt" på den konkreta frågan om
+merge/införande av282:s SQL e1056c18 och C-skript e1b43a0f, villkorat av
+grön exakt CI och Claudes slutgranskning. Ny hashbunden282-post registreras;
+ägarja återstår alltså inte längre. Claudes tidigare ACK/P3 gäller f1d2b2f4,
+inte den slutliga integrationsversionen. Codex följer kvarvarande grindar.
+
 ## 282: fallande prov identifierat och rättningskandidat — 13 november
 
 Tobias beställde282:s fixturrättning och fallnamn i driftloggens felutskrift.
