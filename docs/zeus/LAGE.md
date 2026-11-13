@@ -1,5 +1,27 @@
 # Läget och planen för Zeus
 
+## 13 november: Mingle-worker byggd, PR-plats och slutgranskning återstår
+
+Codex har reproducerat och rättat att commits-listan stoppas vid 64 KiB.
+Ett riktigt HTTP-inramningsprov är rött före och grönt efter; listgränsen
+är nu 1 MB. För stora svar, timeout och JSON-fel ger fasta orsaker i
+befintlig kö och klassnamn i workflowloggen.953 molntester och106 riktade
+prov är gröna; förkontrollen startar ingen executor. Ingen drift ändrad.
+Underlag: [Mingle-worker](../reviews/MINGLE-WORKER-2026-11-13.md).
+
+Tre öppna agent-PR:er (#778/#787/#791) hindrar ny PR. Codex äger
+workerleveransen och efterkontrollen; faktisk Claude-läsning och CI återstår.
+#787 är uppdaterad mot main på f8a2bd2 (146 riktade prov), #778 på1c769ed
+(14 prov, kandidatfiler oförändrade). Deras nya head behöver egna
+slutläsningar/CI.269:s driftförsök43422347132 stoppade vid4/5 före apply;
+Claude äger diagnosen. Ingen blind återkörning.725:s kandidat och729:s
+första granskningsunderlag är pushade men inte mergade.
+
+717 och683 är administrativt stängda med avgränsade kvitton i #143 och
+respektive ärende.717:s diagnos är avslutad, inte ett påstående om lyckad
+analys.683:s skyddade provbas löser de isolerade proven, inte global
+migrationshistorik i produktionen.
+
 ## #775: sena svar rättade, #725 kandidat väntar PR-plats
 
 Codex återupptog #775 efter #725 enligt Tobias ordning. Main9b45616 och
